@@ -36,7 +36,22 @@
       <AdditionalDependencies Condition="$(Configuration.Contains('Debug'))">mimalloc-static-debug.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
     <PreBuildEvent>
-      <Command>where /q git
+      <Command>rem --- architecture guard: fail the build on NEW upward includes (see tools/deps) ---
+set "DEPS_CHECK=$(SolutionDir)..\tools\deps\scan_includes.py"
+where /q python
+if not errorlevel 1 (
+  python "%DEPS_CHECK%" --check
+  if errorlevel 1 exit /b 1
+) else (
+  where /q py
+  if not errorlevel 1 (
+    py -3 "%DEPS_CHECK%" --check
+    if errorlevel 1 exit /b 1
+  ) else (
+    echo [deps] WARNING: python not found - upward-include check skipped
+  )
+)
+where /q git
 if errorlevel 1 (
   echo git not found
   goto :EOF
