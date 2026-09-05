@@ -83,15 +83,15 @@ def main():
     files = walk_sources(src)                       # (abs, rel-from-src)
     ext_files = walk_sources(ext, "Externals/")      # for resolution only
 
-    # basename index over src (for bare includes) and a full path set
-    known = {}                                      # rel -> project
-    by_base = defaultdict(set)
+    # Everything is matched case-insensitively so Windows (case-insensitive FS)
+    # and Linux produce the same graph and the same baseline keys.
+    known = {}                                      # rel(lower) -> project
+    by_base = defaultdict(set)                      # basename(lower) -> {rel(lower)}
     for _, rel in files:
-        known[rel] = project_of(rel)
-        by_base[os.path.basename(rel)].add(rel)
-    ext_known = {}
-    for _, rel in ext_files:
-        ext_known[rel] = "Externals"
+        rl = rel.lower()
+        known[rl] = project_of(rel)
+        by_base[os.path.basename(rl)].add(rl)
+    ext_known = set(rel.lower() for _, rel in ext_files)
 
     def resolve(abs_file, rel_file, inc, angle=False):
         inc = inc.replace("\\", "/")
@@ -105,13 +105,13 @@ def main():
         cands.append(os.path.normpath(os.path.join(repo, inc)))
         for c in cands:
             try:
-                r = os.path.relpath(c, src).replace("\\", "/")
+                r = os.path.relpath(c, src).replace("\\", "/").lower()
             except ValueError:
                 continue
             if r in known:
                 return known[r], r, False
             try:
-                re_ = os.path.relpath(c, repo).replace("\\", "/")
+                re_ = os.path.relpath(c, repo).replace("\\", "/").lower()
             except ValueError:
                 continue
             if re_ in ext_known:
@@ -120,8 +120,8 @@ def main():
         # system/external headers; a same-named shim in utils/ must not count)
         if angle:
             return None, None, False
-        base = os.path.basename(inc)
-        owners = {known[r] for r in by_base.get(base, ()) if r.endswith(inc)}
+        base = os.path.basename(inc).lower()
+        owners = {known[r] for r in by_base.get(base, ()) if r.endswith(inc.lower())}
         owners.discard(proj)
         if len(owners) == 1:
             return next(iter(owners)), None, False
@@ -133,7 +133,7 @@ def main():
     ambiguous = []
     files_per_proj = defaultdict(int)
     for abs_file, rel in files:
-        proj = known[rel]
+        proj = known[rel.lower()]
         files_per_proj[proj] += 1
         try:
             with open(abs_file, "r", encoding="utf-8", errors="replace") as fh:
@@ -166,7 +166,7 @@ def main():
         for to, refs in tos.items():
             if cls(frm, to) == "UP":
                 for rel, _, inc in refs:
-                    upward_keys.add(f"{rel} -> {to}")
+                    upward_keys.add(f"{rel.lower()} -> {to}")
 
     # ---------------- check / baseline modes ----------------
     if a.write_baseline:
@@ -281,4 +281,10 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:  # noqa: BLE001 - a tool bug must be visible in the build log, not silent
+        import traceback
+        print("[deps] INTERNAL ERROR in scan_includes.py:")
+        traceback.print_exc()
+        sys.exit(2)
