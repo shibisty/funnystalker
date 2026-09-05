@@ -79,7 +79,7 @@ void dx113DFluidEmitters::ApplyDensity(const CEmitter& Emitter)
     // Draw gaussian ball of color
     RCache.set_Element(m_EmitterTechnique[ET_SimpleGausian]);
 
-    float t = Device.fTimeGlobal;
+    float t = RHost().Frame().fTimeGlobal;
 
     float fRadius = Emitter.m_fRadius;
 
@@ -127,7 +127,7 @@ void dx113DFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
     float fRadius = Emitter.m_fRadius;
     Fvector FlowVelocity = Emitter.m_vFlowVelocity;
 
-    float t = Device.fTimeGlobal;
+    float t = RHost().Frame().fTimeGlobal;
 
     switch (Emitter.m_eType)
     {

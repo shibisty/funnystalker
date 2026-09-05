@@ -2,6 +2,7 @@
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/EnvironmentRender.h"
+#include "Include/xrRender/EnvironmentState.h" // EnvDescriptorData, IEnvironmentState
 #include "xrCore/_vector3d.h"
 #include "xrCore/_quaternion.h"
 #include "xrCommon/xr_vector.h"
@@ -138,7 +139,7 @@ public:
     virtual SSndChannelVec& get_snd_channels() { return m_sound_channels; }
 };
 
-class ENGINE_API CEnvDescriptor
+class ENGINE_API CEnvDescriptor : public EnvDescriptorData // render-facing fields live in the base
 {
 public:
     bool dont_save; // oh
@@ -146,47 +147,17 @@ public:
     float exec_time;
     float exec_time_loaded;
 
-    shared_str sky_texture_name;
-    shared_str sky_texture_env_name;
-    shared_str clouds_texture_name;
 
-    FactoryPtr<IEnvDescriptorRender> m_pDescriptor;
 
-    Fvector4 clouds_color;
-    float clouds_rotation;
-    Fvector3 sky_color;
-    float sky_rotation;
 
-    float far_plane;
 
-    Fvector3 fog_color;
-    float fog_density;
-    float fog_distance;
 
-    float rain_density;
-    Fvector3 rain_color;
 
-    float bolt_period;
-    float bolt_duration;
 
-    float wind_velocity;
-    float wind_direction;
 
-    Fvector3 ambient;
-    Fvector4 hemi_color; // w = R2 correction
-    Fvector3 sun_color;
-    Fvector3 sun_dir;
-    float sun_azimuth; // for dynamic sun dir
-    bool use_dynamic_sun_dir;
 
-    float m_fSunShaftsIntensity;
-    float m_fWaterIntensity;
 
     // SkyLoader: trees wave
-    float m_fTreeAmplitude { 0.005f };
-    float m_fTreeSpeed     { 1.00f };
-    float m_fTreeRotation  { 10.0f };
-    Fvector3 m_fTreeWave   { 0.1f, 0.01f, 0.11f };
 
     CLensFlareDescriptor* lens_flare;
     SThunderboltCollection* thunderbolt;
@@ -217,11 +188,7 @@ public:
 class ENGINE_API CEnvDescriptorMixer : public CEnvDescriptor
 {
 public:
-    float weight;
     float modif_power;
-    float fog_near;
-    float fog_far;
-    Fvector4 env_color;
 
     bool soc_style;
 
@@ -236,7 +203,7 @@ public:
     void ed_show_params(const CEnvironment& env); // ImGui editor
 };
 
-class ENGINE_API CEnvironment : public xray::editor::ide_tool
+class ENGINE_API CEnvironment : public xray::editor::ide_tool, public IEnvironmentState
 {
     friend class xray::render::render_r4::dxEnvironmentRender;
     friend class xray::render::render_gl::dxEnvironmentRender;
@@ -348,10 +315,16 @@ public:
     void on_tool_frame() override;
     void lerp();
 
-    void RenderSky();
-    void RenderClouds();
-    void RenderFlares();
-    void RenderLast();
+    // IEnvironmentState
+    void RenderSky() override;
+    void RenderClouds() override;
+    void RenderFlares() override;
+    void RenderLast() override;
+    void RenderLensFlare(bool bSun, bool bFlares, bool bGradient) override; // Environment_render.cpp
+    EnvDescriptorData& Descriptor() override { return CurrentEnv; }
+    float WindStrengthFactor() const override { return wind_strength_factor; }
+    const xr_vector<Fvector>& CloudVertices() const override { return CloudsVerts; }
+    const xr_vector<u16>& CloudIndices() const override { return CloudsIndices; }
 
     bool SetWeatherFX(shared_str name);
     bool StartWeatherFXFromTime(shared_str name, float time);

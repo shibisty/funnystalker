@@ -2,8 +2,7 @@
 
 #include "r2_R_sun_support.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/IRenderable.h"
+#include "Include/xrEngine/IRenderable.h"
 #include "Layers/xrRender/FBasicVisual.h"
 
 #if defined(USE_DX11)
@@ -50,12 +49,12 @@ static int facetable[6][4] =
 
 void render_rain::init()
 {
-    rain_factor = g_pGamePersistent->Environment().CurrentEnv.rain_density;
+    rain_factor = RHost().Environment().Descriptor().rain_density;
 
     o.active  = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
     o.active &= rain_factor >= EPS_L;
-    o.active &= !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L) ||
-        !Device.vCameraDirectionSaved.similar(Device.vCameraDirection, EPS_L);
+    o.active &= !RHost().View().vCameraPositionSaved.similar(RHost().View().vCameraPosition, EPS_L) ||
+        !RHost().View().vCameraDirectionSaved.similar(RHost().View().vCameraDirection, EPS_L);
 
     if (!o.active)
         return;
@@ -77,8 +76,8 @@ void render_rain::calculate()
 
     static const float source_offset = 10000.f;
     RainLight.direction.set(0.0f, -1.0f, 0.0f);
-    RainLight.position.set(Device.vCameraPosition.x, Device.vCameraPosition.y + source_offset,
-                            Device.vCameraPosition.z);
+    RainLight.position.set(RHost().View().vCameraPosition.x, RHost().View().vCameraPosition.y + source_offset,
+                            RHost().View().vCameraPosition.z);
 
     float fBoundingSphereRadius = 0;
 
@@ -86,8 +85,8 @@ void render_rain::calculate()
     Fmatrix ex_project, ex_full, ex_full_inverse;
     {
         const float fRainFar = ps_r3_dyn_wet_surf_far;
-        ex_project.build_projection(deg2rad(Device.fFOV /* * Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, fRainFar);
-        ex_full.mul(ex_project, Device.mView);
+        ex_project.build_projection(deg2rad(RHost().View().fFOV /* * RHost().View().fASPECT*/), RHost().View().fASPECT, VIEWPORT_NEAR, fRainFar);
+        ex_full.mul(ex_project, RHost().View().mView);
 #if defined(USE_DX11)
         XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full_inverse),
             XMMatrixInverse(nullptr, XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full))));
@@ -102,8 +101,8 @@ void render_rain::calculate()
             //	b^2 = 2RH, B - side enge of the pyramid, h = height
             //	R = b^2/(2*H)
             const float H = fRainFar;
-            const float a = tanf(deg2rad(Device.fFOV) / 2);
-            const float c = tanf(deg2rad(Device.fFOV * Device.fASPECT) / 2);
+            const float a = tanf(deg2rad(RHost().View().fFOV) / 2);
+            const float c = tanf(deg2rad(RHost().View().fFOV * RHost().View().fASPECT) / 2);
             const float b_2 = H * H * (1.0f + a * a + c * c);
             fBoundingSphereRadius = b_2 / (2.0f * H);
         }
@@ -146,9 +145,9 @@ void render_rain::calculate()
 #endif
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, RainLight.direction, -tweak_rain_COP_initial_offs);
-        cull_COP.x += fBoundingSphereRadius * Device.vCameraDirection.x;
-        cull_COP.z += fBoundingSphereRadius * Device.vCameraDirection.z;
+        cull_COP.mad(RHost().View().vCameraPosition, RainLight.direction, -tweak_rain_COP_initial_offs);
+        cull_COP.x += fBoundingSphereRadius * RHost().View().vCameraDirection.x;
+        cull_COP.z += fBoundingSphereRadius * RHost().View().vCameraDirection.z;
 
         // Create frustum for query
         cull_frustum._clear();
@@ -192,9 +191,9 @@ void render_rain::calculate()
         //	Offset RainLight position to center rain shadowmap
         Fvector3 vRectOffset =
         {
-            fBoundingSphereRadius * Device.vCameraDirection.x,
+            fBoundingSphereRadius * RHost().View().vCameraDirection.x,
             0,
-            fBoundingSphereRadius * Device.vCameraDirection.z
+            fBoundingSphereRadius * RHost().View().vCameraDirection.z
         };
         bb.vMin.x = -fBoundingSphereRadius + vRectOffset.x;
         bb.vMax.x = fBoundingSphereRadius + vRectOffset.x;
@@ -347,8 +346,8 @@ void render_rain::flush()
 
     // Restore XForms
     cmd_list_imm.set_xform_world(Fidentity);
-    cmd_list_imm.set_xform_view(Device.mView);
-    cmd_list_imm.set_xform_project(Device.mProject);
+    cmd_list_imm.set_xform_view(RHost().View().mView);
+    cmd_list_imm.set_xform_project(RHost().View().mProject);
 
     // Accumulate
     PIX_EVENT_CTX(cmd_list_imm, RainApply);
@@ -360,6 +359,6 @@ void render_rain::flush()
         RImplementation.Target->rt_MSAADepth
     );
     RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
-    RainLight.frame_render = Device.dwFrame;
+    RainLight.frame_render = RHost().Frame().dwFrame;
 }
 } // namespace xray::render::RENDER_NAMESPACE

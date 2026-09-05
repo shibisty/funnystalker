@@ -12,7 +12,7 @@ public:
 
     virtual void Copy(IThunderboltRender& _in);
 
-    virtual void Render(CEffect_Thunderbolt& owner);
+    virtual void Render(ThunderboltData& owner);
 
 private:
     ref_geom hGeom_model;

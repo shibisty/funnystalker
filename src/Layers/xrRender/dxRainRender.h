@@ -11,7 +11,7 @@ public:
     virtual ~dxRainRender();
     virtual void Copy(IRainRender& _in);
 
-    virtual void Render(CEffect_Rain& owner);
+    virtual void Render(IRainSim& owner);
 
     virtual const Fsphere& GetDropBounds() const;
 

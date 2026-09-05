@@ -2,7 +2,7 @@
 #define StatGraphRender_included
 #pragma once
 
-class CStatGraph;
+struct StatGraphData;   // Include/xrEngine/StatGraphData.h
 
 class IStatGraphRender
 {
@@ -13,7 +13,7 @@ public:
     virtual void OnDeviceCreate() = 0;
     virtual void OnDeviceDestroy() = 0;
 
-    virtual void OnRender(CStatGraph& owner) = 0;
+    virtual void OnRender(StatGraphData& owner) = 0;
 };
 
 #endif //	StatGraphRender_included

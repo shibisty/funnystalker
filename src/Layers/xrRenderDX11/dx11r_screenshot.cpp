@@ -3,7 +3,7 @@
 //#include "xr_effgamma.h"
 
 #include "xrCore/Media/Image.hpp"
-#include "xrEngine/xrImage_Resampler.h"
+#include "Layers/xrRender/xrImage_Resampler.h"
 
 #include <DirectXTex.h>
 #include <wincodec.h>
@@ -68,7 +68,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     {
         string64 t_stemp;
         string_path buf;
-        xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
+        xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), RHost().HasLevel() ? RHost().LevelName().c_str() : "mainmenu");
 
         DirectX::Blob saved;
         auto hr = SaveToWICMemory(*image.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE, GUID_ContainerFormatJpeg, saved);
@@ -84,7 +84,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         // hq
         if (strstr(Core.Params, "-ss_tga"))
         {
-            xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
+            xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), RHost().HasLevel() ? RHost().LevelName().c_str() : "mainmenu");
 
             hr = SaveToTGAMemory(*image.GetImage(0, 0, 0), saved);
             if (FAILED(hr))
@@ -113,7 +113,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         // Swap r and b, but don't kill alpha
         {
             u32* pPixel = (u32*)MappedData.pData;
-            u32* pEnd = pPixel + (Device.dwWidth * Device.dwHeight);
+            u32* pEnd = pPixel + (RHost().Frame().dwWidth * RHost().Frame().dwHeight);
 
             for (; pPixel != pEnd; pPixel++)
             {
@@ -122,13 +122,13 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
             }
         }
         // save
-        u32* data = (u32*)xr_malloc(Device.dwHeight * Device.dwHeight * 4);
-        imf_Process(data, Device.dwHeight, Device.dwHeight, (u32*)MappedData.pData, Device.dwWidth, Device.dwHeight, imf_lanczos3);
+        u32* data = (u32*)xr_malloc(RHost().Frame().dwHeight * RHost().Frame().dwHeight * 4);
+        imf_Process(data, RHost().Frame().dwHeight, RHost().Frame().dwHeight, (u32*)MappedData.pData, RHost().Frame().dwWidth, RHost().Frame().dwHeight, imf_lanczos3);
         HW.get_context(CHW::IMM_CTX_ID)->Unmap(pTex, 0);
 
         if (IWriter* fs = FS.w_open("$screenshots$", buf))
         {
-            XRay::Media::Image img{ Device.dwHeight, Device.dwHeight, data, XRay::Media::ImageDataFormat::RGBA8 };
+            XRay::Media::Image img{ RHost().Frame().dwHeight, RHost().Frame().dwHeight, data, XRay::Media::ImageDataFormat::RGBA8 };
             img.SaveTGA(*fs, true);
             FS.w_close(fs);
         }

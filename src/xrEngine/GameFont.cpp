@@ -222,7 +222,7 @@ void CGameFont::OnRender()
 {
     if (!strings.empty())
     {
-        pFontRender->OnRender(*this);
+        pFontRender->OnRender(*this, *this); // IGameFont half, GameFontData half
         strings.clear();
     }
 }

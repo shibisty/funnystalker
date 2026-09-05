@@ -5,7 +5,6 @@
 #pragma hdrstop
 
 #include "glHW.h"
-#include "xrEngine/XR_IOConsole.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -22,7 +21,7 @@ static_assert(std::is_same_v<decltype(&OnDebugCallback), GLDEBUGPROC>);
 
 void UpdateVSync()
 {
-    if (psDeviceFlags.test(rsVSync))
+    if (RHost().DeviceFlags().test(rsVSync))
     {
         // Try adaptive vsync first
         if (SDL_GL_SetSwapInterval(-1) == -1)
@@ -39,8 +38,8 @@ CHW::CHW()
     if (!ThisInstanceIsGlobal())
         return;
 
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this);
+    RHost().SeqAppActivate().Add(this);
+    RHost().SeqAppDeactivate().Add(this);
 }
 
 CHW::~CHW()
@@ -48,8 +47,8 @@ CHW::~CHW()
     if (!ThisInstanceIsGlobal())
         return;
 
-    Device.seqAppActivate.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
+    RHost().SeqAppActivate().Remove(this);
+    RHost().SeqAppDeactivate().Remove(this);
 }
 
 void CHW::OnAppActivate()
@@ -64,7 +63,7 @@ void CHW::OnAppDeactivate()
 {
     if (m_window)
     {
-        if (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless)
+        if (RHost().DeviceModeInfo().WindowStyle == rsFullscreen || RHost().DeviceModeInfo().WindowStyle == rsFullscreenBorderless)
             SDL_MinimizeWindow(m_window);
     }
 }
@@ -242,8 +241,8 @@ void CHW::Present()
     glBindFramebuffer(GL_READ_FRAMEBUFFER, pFB);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glBlitFramebuffer(
-        0, 0, Device.dwWidth, Device.dwHeight,
-        0, 0, Device.dwWidth, Device.dwHeight,
+        0, 0, RHost().Frame().dwWidth, RHost().Frame().dwHeight,
+        0, 0, RHost().Frame().dwWidth, RHost().Frame().dwHeight,
         GL_COLOR_BUFFER_BIT, GL_NEAREST);
 #endif
 
@@ -261,8 +260,8 @@ std::pair<u32, u32> CHW::GetSurfaceSize()
 {
     return
     {
-        psDeviceMode.Width,
-        psDeviceMode.Height
+        RHost().DeviceModeInfo().Width,
+        RHost().DeviceModeInfo().Height
     };
 }
 

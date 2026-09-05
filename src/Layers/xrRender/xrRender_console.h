@@ -1,7 +1,5 @@
 #pragma once
 
-extern ENGINE_API int ps_r__Supersample;
-
 namespace xray::render::RENDER_NAMESPACE
 {
 // Common

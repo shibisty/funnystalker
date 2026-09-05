@@ -6,9 +6,9 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CMatrix::Calculate()
 {
-    if (dwFrame == Device.dwFrame)
+    if (dwFrame == RHost().Frame().dwFrame)
         return;
-    dwFrame = Device.dwFrame;
+    dwFrame = RHost().Frame().dwFrame;
 
     // Switch on mode
     switch (dwMode)
@@ -18,7 +18,7 @@ void CMatrix::Calculate()
     case modeTCM:
     {
         Fmatrix T;
-        float sU = 1, sV = 1, t = Device.fTimeGlobal;
+        float sU = 1, sV = 1, t = RHost().Frame().fTimeGlobal;
         tc_trans(xform, .5f, .5f);
         if (tcm & tcmRotate)
         {
@@ -47,8 +47,8 @@ void CMatrix::Calculate()
         return;
     case modeS_refl:
     {
-        float Ux = .5f * Device.mView._11, Uy = .5f * Device.mView._21, Uz = .5f * Device.mView._31, Uw = .5f;
-        float Vx = -.5f * Device.mView._12, Vy = -.5f * Device.mView._22, Vz = -.5f * Device.mView._32, Vw = .5f;
+        float Ux = .5f * RHost().View().mView._11, Uy = .5f * RHost().View().mView._21, Uz = .5f * RHost().View().mView._31, Uw = .5f;
+        float Vx = -.5f * RHost().View().mView._12, Vy = -.5f * RHost().View().mView._22, Vz = -.5f * RHost().View().mView._32, Vw = .5f;
 
         xform._11 = Ux;
         xform._12 = Vx;
@@ -70,7 +70,7 @@ void CMatrix::Calculate()
         return;
     case modeC_refl:
     {
-        Fmatrix M = Device.mView;
+        Fmatrix M = RHost().View().mView;
         M._41 = 0.f;
         M._42 = 0.f;
         M._43 = 0.f;

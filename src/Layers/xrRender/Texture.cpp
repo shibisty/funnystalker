@@ -22,9 +22,8 @@ void fix_texture_name(pstr fn)
 }
 
 #ifndef _EDITOR
-ENGINE_API bool is_enough_address_space_available();
 #else
-bool is_enough_address_space_available() { return true; }
+bool RHost().IsEnoughAddressSpaceAvailable() { return true; }
 #endif
 
 int get_texture_load_lod(LPCSTR fn)
@@ -36,34 +35,34 @@ int get_texture_load_lod(LPCSTR fn)
     auto it = it_;
     auto it_e = it_e_;
 
-    static bool enough_address_space_available = is_enough_address_space_available();
+    static bool enough_address_space_available = RHost().IsEnoughAddressSpaceAvailable();
 
     for (; it != it_e; ++it)
     {
         if (strstr(fn, it->first.c_str()))
         {
-            if (psTextureLOD < 1)
+            if (RHost().TextureLOD() < 1)
             {
                 if (enough_address_space_available || RImplementation.GenerationIsR1())
                     return 0;
                 else
                     return 1;
             }
-            else if (psTextureLOD < 3)
+            else if (RHost().TextureLOD() < 3)
                 return 1;
             else
                 return 2;
         }
     }
 
-    if (psTextureLOD < 2)
+    if (RHost().TextureLOD() < 2)
     {
         //if (enough_address_space_available || RImplementation.GenerationIsR1())
         return 0;
         //else
         //    return 1;
     }
-    else if (psTextureLOD < 4)
+    else if (RHost().TextureLOD() < 4)
         return 1;
     else
         return 2;
@@ -288,7 +287,7 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 #else
     Msg("! Can't find texture '%s'", fname);
     dummyTextureExist = FS.exist(fn, "$game_textures$", NOT_EXISTING_TEXTURE, ".dds");
-    if (!ShadowOfChernobylMode)
+    if (!RHost().IsShadowOfChernobylMode())
         R_ASSERT3(dummyTextureExist, "Dummy texture doesn't exist", NOT_EXISTING_TEXTURE);
     if (!dummyTextureExist)
         return nullptr;

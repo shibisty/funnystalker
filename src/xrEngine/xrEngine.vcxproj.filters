@@ -279,18 +279,6 @@
     <ClInclude Include="WaveForm.h">
       <Filter>Render\Execution &amp; 3D\Shaders</Filter>
     </ClInclude>
-    <ClInclude Include="tntQAVI.h">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClInclude>
-    <ClInclude Include="xrImage_Resampler.h">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClInclude>
-    <ClInclude Include="xrTheora_Stream.h">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClInclude>
-    <ClInclude Include="xrTheora_Surface.h">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClInclude>
     <ClInclude Include="Text_Console.h">
       <Filter>Render\Execution &amp; 3D\TextConsole</Filter>
     </ClInclude>
@@ -494,18 +482,6 @@
     <ClCompile Include="GameFont.cpp">
       <Filter>Render\Font output</Filter>
     </ClCompile>
-    <ClCompile Include="tntQAVI.cpp">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClCompile>
-    <ClCompile Include="xrImage_Resampler.cpp">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClCompile>
-    <ClCompile Include="xrTheora_Stream.cpp">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClCompile>
-    <ClCompile Include="xrTheora_Surface.cpp">
-      <Filter>Render\Execution &amp; 3D\Shaders\Textures</Filter>
-    </ClCompile>
     <ClCompile Include="Text_Console.cpp">
       <Filter>Render\Execution &amp; 3D\TextConsole</Filter>
     </ClCompile>
@@ -585,6 +561,12 @@
       <Filter>editor</Filter>
     </ClCompile>
     <ClCompile Include="device.cpp">
+      <Filter>Render\Execution &amp; 3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Device_renderhost.cpp">
+      <Filter>Render\Execution &amp; 3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Device_renderconsole.cpp">
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClCompile>
     <ClCompile Include="Device_create.cpp">

@@ -27,7 +27,6 @@ target_link_libraries(xrRenderPC_R4
     PRIVATE
     xrCore
     xrCDB
-    xrEngine
     xrParticles
     xrScriptEngine
     xrAPI

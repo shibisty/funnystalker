@@ -1,3 +1,5 @@
+// Relocated from xrEngine (architecture step 2b.3a): only the renderer uses
+// this, so it is renderer code and no longer exported from the engine.
 #ifndef xrTheora_SurfaceH
 #define xrTheora_SurfaceH
 #pragma once
@@ -9,7 +11,7 @@
 // refs
 class CTheoraStream;
 
-class ENGINE_API CTheoraSurface
+class CTheoraSurface
 {
 #ifdef SDL_OUTPUT
     // SDL Video playback structures

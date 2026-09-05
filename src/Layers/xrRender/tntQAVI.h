@@ -1,3 +1,5 @@
+// Relocated from xrEngine (architecture step 2b.3a): only the renderer uses
+// this, so it is renderer code and no longer exported from the engine.
 #ifndef tntQAVIH
 #define tntQAVIH
 
@@ -60,7 +62,7 @@ typedef struct
     // RECT rcFrame; - лажа в MSDN
 } AVIStreamHeaderCustom;
 
-class ENGINE_API CAviPlayerCustom
+class CAviPlayerCustom
 {
 protected:
     CAviPlayerCustom* alpha;

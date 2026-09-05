@@ -55,6 +55,14 @@ XRSDK_API int xrsdk_snapshot(float* out4, char* level, int size);
 // Возвращает 1, пока поток движка крутит кадры.
 XRSDK_API int xrsdk_frame_stats(float* out2);
 
+// Hang diagnostics. xrsdk_frame_running_ms: how long the engine frame that is
+// in progress right now has been running (0 between frames). Both calls skip
+// the gate on purpose - they exist for the case where the frame never ends.
+XRSDK_API int xrsdk_frame_running_ms(void);
+// Writes the engine thread's current stack into the engine log (suspends it
+// for the context capture only). Returns the number of frames logged.
+XRSDK_API int xrsdk_dump_engine_stack(const char* reason);
+
 // 0 once the engine has faulted or been stopped. After a fault the only way
 // forward is a new process - the engine's singletons cannot be rebuilt.
 XRSDK_API int xrsdk_alive(void);

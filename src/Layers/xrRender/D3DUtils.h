@@ -47,7 +47,7 @@ class ECORE_API CDrawUtilities : public CDUInterface, public pureRender
     SPrimitiveBuffer m_WireCylinder;
     SPrimitiveBuffer m_SolidBox;
     SPrimitiveBuffer m_WireBox;
-    CGameFont* m_Font;
+    IGameFont* m_Font; // created by the host (RHost().CreateFont)
 
 public:
     ref_geom vs_L;

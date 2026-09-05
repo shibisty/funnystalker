@@ -35,6 +35,22 @@ CGameSpy_Full::~CGameSpy_Full()
     delete_data(m_pGS_GP);
     delete_data(m_pGS_ATLAS);
     gsCoreShutdown();
+
+    // gsCoreShutdown() only *requests* the shutdown: the static core stays in
+    // "shutting down" until gsCoreThink() sees every task dead and clears the
+    // flag. Nobody thinks after the main menu is gone, so the next
+    // gsCoreInitialize() (main menu re-created without unloading the DLL -
+    // renderer switch) would spin in its "someone else is shutting down"
+    // loop forever. Drive the shutdown to completion here; bounded, because
+    // a task that refuses to die must not hang app exit either.
+    for (u32 i = 0; i < 200 && gsCoreIsShutdown() == GSCore_SHUTDOWN_PENDING; ++i)
+    {
+        gsCoreThink(0);
+        if (gsCoreIsShutdown() == GSCore_SHUTDOWN_PENDING)
+            msleep(5);
+    }
+    if (gsCoreIsShutdown() == GSCore_SHUTDOWN_PENDING)
+        Msg("! GameSpy core did not finish shutting down; a re-initialize in this process would hang");
 }
 
 GSUpdateStatus CGameSpy_Full::Update()

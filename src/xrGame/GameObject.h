@@ -162,6 +162,7 @@ public:
     virtual const Fbox& BoundingBox() const override;
     virtual IRender_Sector::sector_id_t Sector() override { return H_Root()->GetSpatialData().sector_id; }
     virtual IRender_ObjectSpecific* ROS() override { return RenderableBase::renderable_ROS(); }
+    IGameObject* renderable_GameObject() override { return this; }
     virtual bool renderable_ShadowGenerate() override { return TRUE; }
     virtual bool renderable_ShadowReceive() override { return TRUE; }
     // Accessors and converters

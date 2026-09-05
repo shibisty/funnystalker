@@ -13,8 +13,8 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
     bool bIntersect = false; // enable_scissor(L);
     L->xform_calc();
     cmd_list.set_xform_world(L->m_xform);
-    cmd_list.set_xform_view(Device.mView);
-    cmd_list.set_xform_project(Device.mProject);
+    cmd_list.set_xform_view(RHost().View().mView);
+    cmd_list.set_xform_project(RHost().View().mProject);
     bIntersect = enable_scissor(L);
     enable_dbt_bounds(L);
 
@@ -29,8 +29,8 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
     // 2D texgen (texture adjustment matrix)
     Fmatrix m_Texgen;
     {
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
+        float _w = float(RHost().Frame().dwWidth);
+        float _h = float(RHost().Frame().dwHeight);
         float o_w = (.5f / _w);
         float o_h = (.5f / _h);
 #if defined(USE_DX11)
@@ -60,8 +60,8 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
     float L_spec;
     L_clr.set(L->color.r, L->color.g, L->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_tiny(L_pos, L->position);
-    Device.mView.transform_dir(L_dir, L->direction);
+    RHost().View().mView.transform_tiny(L_pos, L->position);
+    RHost().View().mView.transform_dir(L_dir, L->direction);
     L_dir.normalize();
 
     {

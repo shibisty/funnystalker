@@ -20,9 +20,7 @@ int get_texture_load_lod(LPCSTR fn)
     CInifile::Sect& sect = pSettings->r_section("reduce_lod_texture_list");
     auto it_ = sect.Data.cbegin();
     auto it_e_ = sect.Data.cend();
-
-    ENGINE_API bool is_enough_address_space_available();
-    static bool enough_address_space_available = is_enough_address_space_available();
+    static bool enough_address_space_available = RHost().IsEnoughAddressSpaceAvailable();
 
     auto it = it_;
     auto it_e = it_e_;
@@ -31,28 +29,28 @@ int get_texture_load_lod(LPCSTR fn)
     {
         if (strstr(fn, it->first.c_str()))
         {
-            if (psTextureLOD < 1)
+            if (RHost().TextureLOD() < 1)
             {
                 if (enough_address_space_available)
                     return 0;
                 else
                     return 1;
             }
-            else if (psTextureLOD < 3)
+            else if (RHost().TextureLOD() < 3)
                 return 1;
             else
                 return 2;
         }
     }
 
-    if (psTextureLOD < 2)
+    if (RHost().TextureLOD() < 2)
     {
         //if (enough_address_space_available)
         return 0;
         //else
         //    return 1;
     }
-    else if (psTextureLOD < 4)
+    else if (RHost().TextureLOD() < 4)
         return 1;
     else
         return 2;

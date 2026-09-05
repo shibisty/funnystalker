@@ -95,15 +95,11 @@
     <ClInclude Include="StringTable\StringTable.h" />
     <ClInclude Include="Text_Console.h" />
     <ClInclude Include="thunderbolt.h" />
-    <ClInclude Include="tntQAVI.h" />
     <ClInclude Include="vis_common.h" />
     <ClInclude Include="vis_object_data.h" />
     <ClInclude Include="WaveForm.h" />
     <ClInclude Include="xrHemisphere.h" />
-    <ClInclude Include="xrImage_Resampler.h" />
     <ClInclude Include="xrSheduler.h" />
-    <ClInclude Include="xrTheora_Stream.h" />
-    <ClInclude Include="xrTheora_Surface.h" />
     <ClInclude Include="xr_collide_form.h" />
     <ClInclude Include="xr_efflensflare.h" />
     <ClInclude Include="xr_input.h" />
@@ -123,6 +119,8 @@
     <ClCompile Include="device.cpp" />
     <ClCompile Include="SdkCamera.cpp" />
     <ClCompile Include="Device_create.cpp" />
+    <ClCompile Include="Device_renderhost.cpp" />
+    <ClCompile Include="Device_renderconsole.cpp" />
     <ClCompile Include="Device_destroy.cpp" />
     <ClCompile Include="Device_imgui.cpp" />
     <ClCompile Include="Device_Initialize.cpp" />
@@ -179,12 +177,8 @@
     <ClCompile Include="Text_Console.cpp" />
     <ClCompile Include="Text_Console_WndProc.cpp" />
     <ClCompile Include="thunderbolt.cpp" />
-    <ClCompile Include="tntQAVI.cpp" />
     <ClCompile Include="xrHemisphere.cpp" />
-    <ClCompile Include="xrImage_Resampler.cpp" />
     <ClCompile Include="xrSheduler.cpp" />
-    <ClCompile Include="xrTheora_Stream.cpp" />
-    <ClCompile Include="xrTheora_Surface.cpp" />
     <ClCompile Include="xr_collide_form.cpp" />
     <ClCompile Include="xr_efflensflare.cpp" />
     <ClCompile Include="xr_input.cpp" />

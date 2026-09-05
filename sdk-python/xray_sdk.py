@@ -116,6 +116,8 @@ class Engine:
             ("xrsdk_time_add", [ctypes.c_uint] * 3, ctypes.c_int),
             ("xrsdk_fps", [], ctypes.c_float),
             ("xrsdk_frame_stats", [ctypes.POINTER(ctypes.c_float)], ctypes.c_int),
+            ("xrsdk_frame_running_ms", [], ctypes.c_int),
+            ("xrsdk_dump_engine_stack", [ctypes.c_char_p], ctypes.c_int),
             ("xrsdk_start_state", [], ctypes.c_int),
             ("xrsdk_snapshot", [ctypes.POINTER(ctypes.c_float), ctypes.c_char_p, ctypes.c_int], ctypes.c_int),
             ("xrsdk_actor_set_visual", [ctypes.c_char_p], ctypes.c_int),
@@ -965,6 +967,18 @@ class Engine:
             rows.append({"id": parts[0], "section": parts[1],
                          "name": parts[2] if len(parts) > 2 else ""})
         return rows
+
+    def frame_running_ms(self) -> int:
+        """How long the engine frame in progress has been running; 0 between frames."""
+        if not self._started or not self._has("xrsdk_frame_running_ms"):
+            return 0
+        return int(self._lib.xrsdk_frame_running_ms())
+
+    def dump_engine_stack(self, reason: str) -> int:
+        """Write the engine thread's stack into the engine log (hang diagnostics)."""
+        if not self._started or not self._has("xrsdk_dump_engine_stack"):
+            return 0
+        return int(self._lib.xrsdk_dump_engine_stack(reason.encode("utf-8")))
 
     def frame_stats(self) -> tuple[float, float] | None:
         """(сколько поток движка ждал хоста, длина кадра) - максимумы в мс с

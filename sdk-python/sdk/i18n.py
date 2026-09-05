@@ -212,6 +212,8 @@ _RU: dict[str, str] = {
     "Settings appear once the engine is running.":
         "Настройки появятся, когда движок запустится.",
     "Changing this requires a restart": "Изменение требует перезапуска",
+    "Switches the renderer; the level is reloaded around the swap - save the scene first":
+        "Переключает рендер; уровень при этом перезагружается — сначала сохрани сцену",
     "Controls": "Управление",
     "Graphics": "Графика",
     "Sound": "Звук",

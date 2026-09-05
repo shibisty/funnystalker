@@ -23,12 +23,12 @@ void r_pixel_calculator::begin()
     RCache.set_ZB(zb->pRT);
 #endif
 
-    R_ASSERT(Device.RenderBegin());
+    R_ASSERT(RHost().RenderBegin());
 }
 
 void r_pixel_calculator::end()
 {
-    Device.RenderEnd();
+    RHost().RenderEnd();
 
     RCache.set_RT(RImplementation.Target->get_base_rt());
     RCache.set_ZB(RImplementation.Target->get_base_zb());
@@ -74,7 +74,7 @@ r_aabb_ssa r_pixel_calculator::calculate(dxRender_Visual* V)
         RCache.set_xform_project(mProject);
 
         // render-0
-        Device.Clear(); // clear-ZB
+        RHost().Clear(); // clear-ZB
         RCache.set_Shader(V->shader);
         V->Render(RCache, 1.f, dsgraph.o.phase == CRender::PHASE_SMAP);
 

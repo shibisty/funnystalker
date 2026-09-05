@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +23,7 @@ from pathlib import Path
 from PyQt6.QtCore import QProcess, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QDockWidget, QLabel, QMainWindow, QMessageBox,
+    QApplication, QDockWidget, QLabel, QMainWindow, QMessageBox,
     QSizePolicy, QTabBar, QTabWidget, QToolBar, QWidget,
 )
 
@@ -170,6 +171,10 @@ class MainWindow(QMainWindow):
             self.project.saves_dir if self.project else None,
             on_engine_restart=self._restart_engine)
         self.resources.file_activated.connect(self._on_resource_activated)
+        if self.resources.settings_panel is not None:
+            # "renderer" in Settings goes through the host: the swap reloads
+            # the level around it (approach A), see switch_renderer.
+            self.resources.settings_panel.on_renderer_switch = self.switch_renderer
         if self.resources.story_panel is not None:
             self.resources.story_panel.open_requested.connect(self._open_story_tab)
 
@@ -300,18 +305,6 @@ class MainWindow(QMainWindow):
         # Телеметрия живёт справа на той же панели, а не в строке состояния:
         # строка состояния занята сообщениями, которые её перетирают, а координаты
         # нужны постоянно — по ним ставят точку старта и сверяют дубли.
-        # Renderer selector. Switching reloads the level around the swap
-        # (approach A), so it goes through the host, not a bare console command.
-        bar.addSeparator()
-        self.renderer_combo = QComboBox()
-        self.renderer_combo.addItems(
-            ["renderer_r2", "renderer_r2.5", "renderer_r3", "renderer_r4"])
-        self.renderer_combo.setCurrentText("renderer_r4")
-        self.renderer_combo.setToolTip(
-            "Switch renderer (reloads the level - save the scene first)")
-        self.renderer_combo.activated.connect(
-            lambda _i: self.switch_renderer(self.renderer_combo.currentText()))
-        bar.addWidget(self.renderer_combo)
 
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -744,6 +737,7 @@ class MainWindow(QMainWindow):
 
     def _finish_start(self) -> None:
         """Движок поднялся: подключить ввод, размер, панели."""
+        self._start_hang_watchdog()
         self.bridge = InputBridge(
             self.engine, self.viewport_page.viewport,
             on_capture_changed=self._on_capture_changed,
@@ -882,6 +876,38 @@ class MainWindow(QMainWindow):
 
         if self.engine.exit_requested:
             self.close()
+
+    # Engine-thread hang watchdog. Lives on its own thread: when the engine
+    # frame never ends, the Qt thread is usually already parked in the gate
+    # behind some xrsdk_* call, so a timer on it would never fire. The two
+    # calls it uses (frame_running_ms / dump_engine_stack) skip the gate.
+    HANG_MS = 8000
+
+    def _start_hang_watchdog(self) -> None:
+        if getattr(self, "_hang_thread", None) is not None:
+            return
+        self._hang_stop = threading.Event()
+        self._hang_thread = threading.Thread(
+            target=self._hang_watchdog, name="engine-hang-watchdog", daemon=True)
+        self._hang_thread.start()
+
+    def _hang_watchdog(self) -> None:
+        reported = False
+        while not self._hang_stop.wait(1.0):
+            try:
+                running = self.engine.frame_running_ms()
+            except Exception:
+                continue
+            if running < self.HANG_MS:
+                reported = False
+                continue
+            if reported:
+                continue
+            reported = True
+            try:
+                self.engine.dump_engine_stack(f"frame running {running} ms")
+            except Exception:
+                pass
 
     def _advance_splash(self) -> None:
         """Ступени заставки по состоянию движка; уходит с готовностью актёра."""
@@ -1683,6 +1709,17 @@ class MainWindow(QMainWindow):
             if app is not None:
                 app.removeEventFilter(guard)
             self.input_guard = None
+
+        # The hang watchdog is a plain daemon thread; let it exit before Qt
+        # tears down its thread storage, or Qt warns about a thread still
+        # waiting on a destroyed QWaitCondition.
+        stop = getattr(self, "_hang_stop", None)
+        if stop is not None:
+            stop.set()
+            thread = getattr(self, "_hang_thread", None)
+            if thread is not None:
+                thread.join(2.0)
+            self._hang_thread = None
 
         if self.search_window is not None:
             self.search_window.close()

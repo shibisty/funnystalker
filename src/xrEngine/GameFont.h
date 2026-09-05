@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrEngine/IGameFont.hpp"
+#include "Include/xrEngine/GameFontData.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/_vector3d.h"
 #ifdef DEBUG
@@ -21,41 +22,24 @@ class dxFontRender;
 
 class IFontRender;
 
-class ENGINE_API CGameFont final : public IGameFont
+class ENGINE_API CGameFont final : public IGameFont, public GameFontData // render-facing data in the base
 {
     friend class xray::render::render_r4::dxFontRender;
     friend class xray::render::render_gl::dxFontRender;
 
 private:
-    struct String
-    {
-        string1024 string;
-        float x, y;
-        float height;
-        u32 c;
-        EAligment align;
-    };
 
 protected:
     Fvector2 vHalfPixel;
-    Ivector2 vTS;
     EAligment eCurrentAlignment;
-    u8 uFlags;
     u32 dwCurrentColor;
     float fCurrentHeight;
     float fCurrentX, fCurrentY;
-    Fvector2 vInterval;
-    float fHeight;
-    float fXStep;
     float fYStep;
-    float fTCHeight;
     u32 nNumChars{ 256 };
-    xr_vector<String> strings;
-    Fvector* TCMap{};
     IFontRender* pFontRender;
 
 protected:
-    const Fvector& GetCharTC(u16 c) const { return TCMap[c]; }
 
 public:
     CGameFont(pcstr section, u8 flags = 0);

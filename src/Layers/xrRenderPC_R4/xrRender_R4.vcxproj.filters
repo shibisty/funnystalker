@@ -183,6 +183,18 @@
     <ClInclude Include="stdafx.h">
       <Filter>Kernel</Filter>
     </ClInclude>
+    <ClInclude Include="..\xrRender\tntQAVI.h">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="..\xrRender\xrTheora_Stream.h">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="..\xrRender\xrTheora_Surface.h">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="..\xrRender\xrImage_Resampler.h">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClInclude>
     <ClInclude Include="..\xrRender\xrRender_console.h">
       <Filter>Kernel</Filter>
     </ClInclude>
@@ -1057,6 +1069,18 @@
     </ClCompile>
     <ClCompile Include="..\xrRender\dxParticleCustom.cpp">
       <Filter>Refactored\Execution &amp; 3D\Visuals</Filter>
+    </ClCompile>
+    <ClCompile Include="..\xrRender\tntQAVI.cpp">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClCompile>
+    <ClCompile Include="..\xrRender\xrTheora_Stream.cpp">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClCompile>
+    <ClCompile Include="..\xrRender\xrTheora_Surface.cpp">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
+    </ClCompile>
+    <ClCompile Include="..\xrRender\xrImage_Resampler.cpp">
+      <Filter>Refactored\Execution &amp; 3D\Shaders</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\FBasicVisual.cpp">
       <Filter>Refactored\Execution &amp; 3D\Visuals</Filter>

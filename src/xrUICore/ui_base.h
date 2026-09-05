@@ -5,7 +5,7 @@
 #include "ui_focus.h"
 #include "FontManager/FontManager.h"
 
-#include "xrEngine/pure.h"
+#include "Include/xrEngine/pure.h"
 #include "xrEngine/device.h"
 
 #include "xrCommon/xr_vector.h"

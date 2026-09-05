@@ -4,8 +4,8 @@
 
 #include "stdafx.h"
 #include "xrXRC.h"
-#include "xrEngine/IGameFont.hpp"
-#include "xrEngine/IPerformanceAlert.hpp"
+#include "Include/xrEngine/IGameFont.hpp"
+#include "Include/xrEngine/IPerformanceAlert.hpp"
 
 XRCDB_API xrXRC XRC("global");
 

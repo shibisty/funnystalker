@@ -1,6 +1,4 @@
 #include "stdafx.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #include "Layers/xrRender/dxEnvironmentRender.h"
 
 #define STENCIL_CULL 0
@@ -14,13 +12,13 @@ void CRenderTarget::phase_combine()
     PIX_EVENT(phase_combine);
 
     //	TODO: DX11: Remove half pixel offset
-    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
+    bool _menu_pp = RHost().OnRenderPPUI_query();
 
     u32 Offset = 0;
     Fvector2 p0, p1;
 
     //*** exposure-pipeline
-    u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
+    u32 gpu_id = RHost().Frame().dwFrame % HW.Caps.iGPUNum;
     {
         t_LUM_src->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 0]->pRT);
         t_LUM_dest->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 1]->pRT);
@@ -63,11 +61,11 @@ void CRenderTarget::phase_combine()
         // RCache.set_ColorWriteEnable					();
         //	Moved to shader!
         // RCache.set_Z(FALSE);
-        g_pGamePersistent->Environment().RenderSky();
+        RHost().Environment().RenderSky();
 
         //	Igor: Render clouds before compine without Z-test
         //	to avoid siluets. HOwever, it's a bit slower process.
-        g_pGamePersistent->Environment().RenderClouds();
+        RHost().Environment().RenderClouds();
 
         //	Moved to shader!
         // RCache.set_Z(TRUE);
@@ -89,9 +87,9 @@ void CRenderTarget::phase_combine()
         static Fmatrix m_saved_viewproj;
 
         // (new-camera) -> (world) -> (old_viewproj)
-        m_previous.mul(m_saved_viewproj, Device.mInvView);
-        m_current.set(Device.mProject);
-        m_saved_viewproj.set(Device.mFullTransform);
+        m_previous.mul(m_saved_viewproj, RHost().View().mInvView);
+        m_current.set(RHost().View().mProject);
+        m_saved_viewproj.set(RHost().View().mFullTransform);
         float scale = ps_r2_mblur / 2.f;
         m_blur_scale.set(scale, -scale).div(12.f);
     }
@@ -101,7 +99,7 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(combine_1);
         // Compute params
-        const auto& envdesc = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& envdesc = RHost().Environment().Descriptor();
         const float minamb = 0.001f;
         Fvector4 ambclr =
         {
@@ -122,11 +120,11 @@ void CRenderTarget::phase_combine()
 
         float fSSAONoise = 2.0f;
         fSSAONoise *= tan(deg2rad(67.5f / 2.0f));
-        fSSAONoise /= tan(deg2rad(Device.fFOV / 2.0f));
+        fSSAONoise /= tan(deg2rad(RHost().View().fFOV / 2.0f));
 
         float fSSAOKernelSize = 150.0f;
         fSSAOKernelSize *= tan(deg2rad(67.5f / 2.0f));
-        fSSAOKernelSize /= tan(deg2rad(Device.fFOV / 2.0f));
+        fSSAOKernelSize /= tan(deg2rad(RHost().View().fFOV / 2.0f));
 
         // sun-params
         {
@@ -135,7 +133,7 @@ void CRenderTarget::phase_combine()
             float L_spec;
             L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
             L_spec = u_diffuse2s(L_clr);
-            Device.mView.transform_dir(L_dir, fuckingsun->direction);
+            RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
             L_dir.normalize();
 
             sunclr.set(L_clr.x, L_clr.y, L_clr.z, L_spec);
@@ -144,8 +142,8 @@ void CRenderTarget::phase_combine()
 
         /*
         // Fill VB
-        //float	_w					= float(Device.dwWidth);
-        //float	_h					= float(Device.dwHeight);
+        //float	_w					= float(RHost().Frame().dwWidth);
+        //float	_h					= float(RHost().Frame().dwHeight);
         //p0.set						(.5f/_w, .5f/_h);
         //p1.set						((_w+.5f)/_w, (_h+.5f)/_h );
         //p0.set						(.5f/_w, .5f/_h);
@@ -165,8 +163,8 @@ void CRenderTarget::phase_combine()
         */
 
         // Fill VB
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-        float scale_Y = float(Device.dwHeight) / float(TEX_jitter);
+        float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+        float scale_Y = float(RHost().Frame().dwHeight) / float(TEX_jitter);
 
         // Fill vertex buffer
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
@@ -187,7 +185,7 @@ void CRenderTarget::phase_combine()
             RCache.set_Element(s_combine_msaa[0]->E[0]);
         RCache.set_Geometry(g_combine);
 
-        RCache.set_c("m_v2w", Device.mInvView);
+        RCache.set_c("m_v2w", RHost().View().mInvView);
         RCache.set_c("L_ambient", ambclr);
 
         RCache.set_c("Ldynamic_color", sunclr);
@@ -224,10 +222,9 @@ void CRenderTarget::phase_combine()
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
         //	TODO: DX11: CHeck this!
-        // g_pGamePersistent->Environment().RenderClouds	();
+        // RHost().Environment().RenderClouds	();
         RImplementation.render_forward();
-        if (g_pGamePersistent)
-            g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+                    RHost().OnRenderPPUI_main(); // PP-UI
     }
 
     //	Igor: for volumetric lights
@@ -286,16 +283,16 @@ void CRenderTarget::phase_combine()
         if (PP_Complex)
             u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Base_Depth); // LDR RT
         else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+            u_setrt(RCache, RHost().Frame().dwWidth, RHost().Frame().dwHeight, get_base_rt(), 0, 0, get_base_zb());
     }
     else
     {
         if (PP_Complex)
             u_setrt(RCache, rt_Color, nullptr, nullptr, rt_Base_Depth); // LDR RT
         else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+            u_setrt(RCache, RHost().Frame().dwWidth, RHost().Frame().dwHeight, get_base_rt(), 0, 0, get_base_zb());
     }
-    //. u_setrt				( Device.dwWidth,Device.dwHeight, get_base_rt(), NULL, NULL, get_base_zb());
+    //. u_setrt				( RHost().Frame().dwWidth,RHost().Frame().dwHeight, get_base_rt(), NULL, NULL, get_base_zb());
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
@@ -315,8 +312,8 @@ void CRenderTarget::phase_combine()
             Fvector4 uv6;
         };
 
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
+        float _w = float(RHost().Frame().dwWidth);
+        float _h = float(RHost().Frame().dwHeight);
         float ddw = 1.f / _w;
         float ddh = 1.f / _h;
         p0.set(.5f / _w, .5f / _h);
@@ -364,7 +361,7 @@ void CRenderTarget::phase_combine()
 
         //	Set up variable
         Fvector2 vDofKernel;
-        vDofKernel.set(0.5f / Device.dwWidth, 0.5f / Device.dwHeight);
+        vDofKernel.set(0.5f / RHost().Frame().dwWidth, 0.5f / RHost().Frame().dwHeight);
         vDofKernel.mul(ps_r2_dof_kernel_size);
 
         // Draw COLOR
@@ -389,7 +386,7 @@ void CRenderTarget::phase_combine()
         RCache.set_c("m_previous", m_previous);
         RCache.set_c("m_blur", m_blur_scale.x, m_blur_scale.y, 0.f, 0.f);
         Fvector3 dof;
-        g_pGamePersistent->GetCurrentDof(dof);
+        RHost().GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);
         //.		RCache.set_c				("dof_params",	ps_r2_dof.x, ps_r2_dof.y, ps_r2_dof.z, ps_r2_dof_sky);
         RCache.set_c("dof_kernel", vDofKernel.x, vDofKernel.y, ps_r2_dof_kernel_size, 0.f);
@@ -402,7 +399,7 @@ void CRenderTarget::phase_combine()
     //	if FP16-BLEND !not! supported - draw flares here, overwise they are already in the bloom target
     /* if (!RImplementation.o.fp16_blend)*/
     PIX_EVENT(LENS_FLARES);
-    g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+    RHost().Environment().RenderFlares(); // lens-flares
 
     //	PP-if required
     if (PP_Complex)
@@ -424,7 +421,7 @@ void CRenderTarget::phase_combine()
 #ifdef DEBUG
     RCache.set_CullMode(CULL_CCW);
     static xr_vector<Fplane> saved_dbg_planes;
-    if (bDebug)
+    if (RHost().DebugEnabled())
         saved_dbg_planes = dbg_planes;
     else
         dbg_planes = saved_dbg_planes;
@@ -450,7 +447,7 @@ void CRenderTarget::phase_combine()
 	}
 
 	static	xr_vector<dbg_line_t>	saved_dbg_lines;
-	if (bDebug)		saved_dbg_lines	= dbg_lines;
+	if (RHost().DebugEnabled())		saved_dbg_lines	= dbg_lines;
 	else			dbg_lines		= saved_dbg_lines;
 	if (1) for (u32 it=0; it<dbg_lines.size(); it++)
 	{
@@ -462,8 +459,8 @@ void CRenderTarget::phase_combine()
     /*
     if (0)		{
         u32		C					= color_rgba	(255,255,255,255);
-        float	_w					= float(Device.dwWidth)/3;
-        float	_h					= float(Device.dwHeight)/3;
+        float	_w					= float(RHost().Frame().dwWidth)/3;
+        float	_h					= float(RHost().Frame().dwHeight)/3;
 
         // draw light-spheres
 #ifdef DEBUG
@@ -552,8 +549,8 @@ void CRenderTarget::phase_combine_volumetric()
     RCache.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
     {
         // Fill VB
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-        float scale_Y = float(Device.dwHeight) / float(TEX_jitter);
+        float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+        float scale_Y = float(RHost().Frame().dwHeight) / float(TEX_jitter);
 
         // Fill vertex buffer
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);

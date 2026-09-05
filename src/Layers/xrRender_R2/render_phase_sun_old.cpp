@@ -52,11 +52,11 @@ void render_sun_old::render_sun()
     Fmatrix ex_project, ex_full;
     XMMATRIX ex_full_inverse;
     {
-        float _far_ = std::min(ps_r2_sun_far, g_pGamePersistent->Environment().CurrentEnv.far_plane);
-        // ex_project.build_projection	(deg2rad(Device.fFOV/* *Device.fASPECT*/),Device.fASPECT,ps_r2_sun_near,_far_);
-        ex_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, _far_);
+        float _far_ = std::min(ps_r2_sun_far, RHost().Environment().Descriptor().far_plane);
+        // ex_project.build_projection	(deg2rad(RHost().View().fFOV/* *RHost().View().fASPECT*/),RHost().View().fASPECT,ps_r2_sun_near,_far_);
+        ex_project.build_projection(deg2rad(RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT, VIEWPORT_NEAR, _far_);
         // VIEWPORT_NEAR
-        ex_full.mul(ex_project, Device.mView);
+        ex_full.mul(ex_project, RHost().View().mView);
         ex_full_inverse = XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&ex_full));
     }
 
@@ -91,7 +91,7 @@ void render_sun_old::render_sun()
         hull.compute_caster_model(cull_planes, sun->direction);
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RHost().View().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -160,13 +160,13 @@ void render_sun_old::render_sun()
     }
 
     //	Prepare to interact with D3DX code
-    const XMMATRIX m_View = XMLoadFloat4x4((XMFLOAT4X4*)(&Device.mView));
+    const XMMATRIX m_View = XMLoadFloat4x4((XMFLOAT4X4*)(&RHost().View().mView));
     const XMFLOAT3 m_lightDir =
         XMFLOAT3(-sun->direction.x, -sun->direction.y, -sun->direction.z);
 
     //  these are the limits specified by the physical camera
     //  gamma is the "tilt angle" between the light and the view direction.
-    float m_fCosGamma = m_lightDir.x * Device.mView._13 + m_lightDir.y * Device.mView._23 + m_lightDir.z * Device.mView._33;
+    float m_fCosGamma = m_lightDir.x * RHost().View().mView._13 + m_lightDir.y * RHost().View().mView._23 + m_lightDir.z * RHost().View().mView._33;
     float m_fTSM_Delta = ps_r2_sun_tsm_projection;
 
     // Compute REAL sheared xform based on receivers/casters information
@@ -381,11 +381,11 @@ void render_sun_old::render_sun()
         b_receivers = view_clipper.clipped_AABB(s_receivers, xform);
         Fmatrix x_project, x_full, x_full_inverse;
         {
-            //x_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, ps_r2_sun_near,
+            //x_project.build_projection(deg2rad(RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT, ps_r2_sun_near,
             //    ps_r2_sun_near + tweak_guaranteed_range);
-            x_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
+            x_project.build_projection(deg2rad(RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT, VIEWPORT_NEAR,
                 ps_r2_sun_near + tweak_guaranteed_range);
-            x_full.mul(x_project, Device.mView);
+            x_full.mul(x_project, RHost().View().mView);
             XMStoreFloat4x4((XMFLOAT4X4*)&x_full_inverse,
                 XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&x_full)));
         }
@@ -479,8 +479,8 @@ void render_sun_old::render_sun()
 
     // Restore XForms
     dsgraph.cmd_list.set_xform_world(Fidentity);
-    dsgraph.cmd_list.set_xform_view(Device.mView);
-    dsgraph.cmd_list.set_xform_project(Device.mProject);
+    dsgraph.cmd_list.set_xform_view(RHost().View().mView);
+    dsgraph.cmd_list.set_xform_project(RHost().View().mProject);
 }
 
 void render_sun_old::render_sun_near()
@@ -490,8 +490,8 @@ void render_sun_old::render_sun_near()
     XMMATRIX ex_full_inverse;
     {
         ex_project.build_projection(
-            deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, ps_r2_sun_near);
-        ex_full.mul(ex_project, Device.mView);
+            deg2rad(RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT, VIEWPORT_NEAR, ps_r2_sun_near);
+        ex_full.mul(ex_project, RHost().View().mView);
         ex_full_inverse = XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&ex_full));
     }
 
@@ -535,7 +535,7 @@ void render_sun_old::render_sun_near()
 #endif
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RHost().View().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -559,19 +559,19 @@ void render_sun_old::render_sun_near()
         /*
         //	Original
         float	_D					= ps_r2_sun_near;
-        float	a0					= deg2rad(Device.fFOV*Device.fASPECT)/2.f;
-        float	a1					= deg2rad(Device.fFOV)/2.f;
+        float	a0					= deg2rad(RHost().View().fFOV*RHost().View().fASPECT)/2.f;
+        float	a1					= deg2rad(RHost().View().fFOV)/2.f;
         float	c0					= _D/_cos(a0);
         float	c1					= _D/_cos(a1);
         float	k0					= 2.f*c0*_sin(a0);
         float	k1					= 2.f*c1*_sin(a1);
-        float	borderalpha			= (Device.fFOV-10) / (90-10);
+        float	borderalpha			= (RHost().View().fFOV-10) / (90-10);
 
         float	nearborder			= 1*borderalpha + 1.136363636364f*(1-borderalpha);
         float	spherical_range		= ps_r2_sun_near_border * nearborder * _max(_max(c0,c1),
         _max(k0,k1)*1.414213562373f );
         Fbox	frustum_bb;			frustum_bb.invalidate	();
-        hull.points.emplace_back		(Device.vCameraPosition);
+        hull.points.emplace_back		(RHost().View().vCameraPosition);
         for (const auto& point : hull.points)	{
         Fvector	xf	= wform		(mdir_View,point);
         frustum_bb.modify		(xf);
@@ -616,7 +616,7 @@ void render_sun_old::render_sun_near()
 
         // snap view-position to pixel
         cull_xform.mul(mdir_Project, mdir_View);
-        Fvector cam_proj = wform(cull_xform, Device.vCameraPosition);
+        Fvector cam_proj = wform(cull_xform, RHost().View().vCameraPosition);
         Fvector cam_pixel = wform(m_viewport, cam_proj);
         cam_pixel.x = floorf(cam_pixel.x);
         cam_pixel.y = floorf(cam_pixel.y);
@@ -705,8 +705,8 @@ void render_sun_old::render_sun_near()
 
     // Restore XForms
     dsgraph.cmd_list.set_xform_world(Fidentity);
-    dsgraph.cmd_list.set_xform_view(Device.mView);
-    dsgraph.cmd_list.set_xform_project(Device.mProject);
+    dsgraph.cmd_list.set_xform_view(RHost().View().mView);
+    dsgraph.cmd_list.set_xform_project(RHost().View().mProject);
 }
 
 void render_sun_old::render_sun_filtered() const

@@ -27,7 +27,7 @@ LAYERS = [
     ("core",       ["xrEngine", "Include/editor"]),
     ("subsystems", ["Layers/xrRender", "Layers/xrRenderDX11", "Layers/xrRenderGL",
                     "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRender_R2",
-                    "Layers/xrAPI", "Include/xrRender", "Include/xrAPI",
+                    "Layers/xrAPI", "Include/xrRender", "Include/xrAPI", "Include/xrEngine",
                     "xrScriptEngine", "xrSound", "xrPhysics", "xrParticles",
                     "xrMaterialSystem", "xrUICore", "xrCDB"]),
     ("platform",   ["xrCore", "xrCommon", "Common"]),

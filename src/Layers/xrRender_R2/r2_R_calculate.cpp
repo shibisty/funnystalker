@@ -1,6 +1,5 @@
 #include "stdafx.h"
 
-#include "xrEngine/CustomHUD.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -46,8 +45,8 @@ void render_main::calculate()
         CPortalTraverser::VQ_HOM | CPortalTraverser::VQ_SSA | CPortalTraverser::VQ_FADE;
     dsgraph_main.o.spatial_traverse_flags = ISpatial_DB::O_ORDERED;
     dsgraph_main.o.spatial_types = STYPE_RENDERABLE | STYPE_LIGHTSOURCE;
-    dsgraph_main.o.view_pos = Device.vCameraPosition;
-    dsgraph_main.o.xform = Device.mFullTransform;
+    dsgraph_main.o.view_pos = RHost().View().vCameraPosition;
+    dsgraph_main.o.xform = RHost().View().mFullTransform;
     dsgraph_main.o.view_frustum = RImplementation.ViewBase;
     dsgraph_main.o.query_box_side = VIEWPORT_NEAR + EPS_L;
     dsgraph_main.o.precise_portals = true;
@@ -68,7 +67,7 @@ void CRender::Calculate()
     ZoneScopedN("r2_calculate");
 
     // Transfer to global space to avoid deep pointer access
-    float fov_factor = _sqr(90.f / Device.fFOV);
+    float fov_factor = _sqr(90.f / RHost().View().fFOV);
     g_fSCREEN = float(Target->get_width(RCache) * Target->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
     r_ssaDISCARD = _sqr(ps_r__ssaDISCARD) / g_fSCREEN;
     r_ssaDONTSORT = _sqr(ps_r__ssaDONTSORT / 3) / g_fSCREEN;
@@ -94,13 +93,13 @@ void CRender::Calculate()
     auto& dsgraph_main = get_imm_context();
 
     // Detect camera-sector
-    if (!Device.vCameraDirectionSaved.similar(Device.vCameraPosition, EPS_L))
+    if (!RHost().View().vCameraDirectionSaved.similar(RHost().View().vCameraPosition, EPS_L))
     {
-        const auto sector_id = dsgraph_main.detect_sector(Device.vCameraPosition);
+        const auto sector_id = dsgraph_main.detect_sector(RHost().View().vCameraPosition);
         if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
             if (sector_id != last_sector_id)
-                g_pGamePersistent->OnSectorChanged(sector_id);
+                RHost().OnSectorChanged(sector_id);
 
             last_sector_id = sector_id;
         }
@@ -111,7 +110,7 @@ void CRender::Calculate()
 
     // Check if we touch some light even trough portal
     static xr_vector<ISpatial*> spatial_lights;
-    g_pGamePersistent->SpatialSpace.q_sphere(spatial_lights, 0, STYPE_LIGHTSOURCE, Device.vCameraPosition, EPS_L);
+    RHost().SpatialSpace().q_sphere(spatial_lights, 0, STYPE_LIGHTSOURCE, RHost().View().vCameraPosition, EPS_L);
     for (auto spatial : spatial_lights)
     {
         const auto& entity_pos = spatial->spatial_sector_point();

@@ -1,9 +1,8 @@
 #include "stdafx.h"
 #include "dx113DFluidObstacles.h"
-#include "xrEngine/xr_object.h"
-#include "xrEngine/IPhysicsShell.h"
-#include "xrEngine/IObjectPhysicsCollision.h"
-#include "xrEngine/IPhysicsGeometry.h"
+#include "Include/xrEngine/IPhysicsShell.h"
+#include "Include/xrEngine/IObjectPhysicsCollision.h"
+#include "Include/xrEngine/IPhysicsGeometry.h"
 #include "dx113DFluidBlenders.h"
 #include "dx113DFluidData.h"
 #include "dx113DFluidGrid.h"
@@ -180,7 +179,7 @@ void dx113DFluidObstacles::ProcessDynamicObstacles(
     box.getradius(size);
 
     // Traverse object database
-    g_pGamePersistent->SpatialSpace.q_box(m_lstRenderables,
+    RHost().SpatialSpace().q_box(m_lstRenderables,
         0, // ISpatial_DB::O_ORDERED,
         STYPE_RENDERABLE, center, size);
 
@@ -199,7 +198,7 @@ void dx113DFluidObstacles::ProcessDynamicObstacles(
         if (!pObject)
             continue;
 
-        const IObjectPhysicsCollision* pCollision = pObject->physics_collision();
+        const IObjectPhysicsCollision* pCollision = RHost().PhysicsCollision(pObject);
         if (!pCollision)
             continue;
 
@@ -280,7 +279,7 @@ void dx113DFluidObstacles::RenderPhysicsElement(
     //  Convert speed
     fVelocityScale /= 30.0f * 2.0f;
 
-    // fVelocityScale *= Device.fTimeDelta;
+    // fVelocityScale *= RHost().Frame().fTimeDelta;
 
     //  Emphasize velocity influence on the fog
     // fVelocityScale *= 10;
@@ -366,7 +365,7 @@ timestep)
 
     fVelocityScale = 1/timestep;
 
-    fVelocityScale *= Device.fTimeDelta;
+    fVelocityScale *= RHost().Frame().fTimeDelta;
 
     AngularVelocity.mul( fVelocityScale );
     TranslationVelocity.mul( fVelocityScale );

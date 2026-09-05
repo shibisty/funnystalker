@@ -1,3 +1,5 @@
+// Relocated from xrEngine (architecture step 2b.3a): only the renderer uses
+// this, so it is renderer code and no longer exported from the engine.
 #ifndef xrTheora_StreamH
 #define xrTheora_StreamH
 #pragma once
@@ -5,7 +7,7 @@
 #include <theora/theora.h>
 #include "xrCore/stream_reader.h"
 
-class ENGINE_API CTheoraStream
+class CTheoraStream
 {
     friend class CTheoraSurface;
 

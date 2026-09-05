@@ -4,6 +4,7 @@
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
+#include "Include/xrEngine/LensFlareData.h"
 
 class ENGINE_API CInifile;
 class ENGINE_API CEnvDescriptorMixer;
@@ -21,44 +22,17 @@ class dxLensFlareRender;
 }
 } // namespace xray::render
 
-class ENGINE_API CLensFlareDescriptor
+class ENGINE_API CLensFlareDescriptor : public LensFlareDescData // render-facing part in the base
 {
 public:
-    struct SFlare
-    {
-        float fOpacity;
-        float fRadius;
-        float fPosition;
-        shared_str texture;
-        shared_str shader;
-        FactoryPtr<IFlareRender> m_pRender;
-        SFlare() { fOpacity = fRadius = fPosition = 0; }
-    };
 
-    struct SSource : public SFlare
-    {
-        bool ignore_color;
-    };
-    using FlareVec = xr_vector<SFlare>;
 
-    FlareVec m_Flares;
 
-    enum
-    {
-        flFlare = (1 << 0),
-        flSource = (1 << 1),
-        flGradient = (1 << 2)
-    };
-    Flags32 m_Flags{};
 
     // source
-    SSource m_Source;
 
     // gradient
-    SFlare m_Gradient;
 
-    float m_StateBlendUpSpeed;
-    float m_StateBlendDnSpeed;
 
     void SetGradient(float fMaxRadius, float fOpacity, pcstr tex_name, pcstr sh_name);
     void SetSource(float fRadius, bool ign_color, pcstr tex_name, pcstr sh_name);
@@ -73,7 +47,7 @@ public:
     void OnDeviceDestroy();
 };
 
-class ENGINE_API CLensFlare
+class ENGINE_API CLensFlare : public LensFlareData // render-facing part in the base
 {
     friend class xray::render::render_r4::dxLensFlareRender;
     friend class xray::render::render_gl::dxLensFlareRender;
@@ -91,22 +65,16 @@ private:
 #endif
 
 protected:
-    float fBlend;
     u32 dwFrame;
 
     Fvector vSunDir;
-    Fvector vecLight;
-    Fvector vecX, vecY, vecDir, vecAxis, vecCenter;
     bool bRender;
 
     // variable
-    Fcolor LightColor;
-    float fGradientValue;
 
     FactoryPtr<ILensFlareRender> m_pRender;
 
     xr_vector<CLensFlareDescriptor*> m_Palette;
-    CLensFlareDescriptor* m_Current;
     CInifile* m_suns_config{};
 
 public:
@@ -120,7 +88,6 @@ public:
 
 protected:
     LFState m_State;
-    float m_StateBlend;
 
 public:
     CLensFlare();

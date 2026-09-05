@@ -22,7 +22,7 @@ void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
     VERIFY2(tw && th, "Noise scale can't be zero in any way");
 
     // calculate shift from FPSes
-    im_noise_time -= Device.fTimeDelta;
+    im_noise_time -= RHost().Frame().fTimeDelta;
     if (im_noise_time < 0)
     {
         im_noise_shift_w = ::Random.randI(tw ? tw : 1);
@@ -36,8 +36,8 @@ void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
     u32 shift_h = im_noise_shift_h;
     float start_u = (float(shift_w) + .5f) / (tw);
     float start_v = (float(shift_h) + .5f) / (th);
-    u32 _w = Device.dwWidth;
-    u32 _h = Device.dwHeight;
+    u32 _w = RHost().Frame().dwWidth;
+    u32 _h = RHost().Frame().dwHeight;
     u32 cnt_w = _w / tw;
     u32 cnt_h = _h / th;
     float end_u = start_u + float(cnt_w) + 1;
@@ -52,7 +52,7 @@ void CRenderTarget::u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l
     // Calculate ordinaty TCs from blur and SS
     float tw = float(dwWidth[RCache.context_id]);
     float th = float(dwHeight[RCache.context_id]);
-    if (dwHeight[RCache.context_id] != Device.dwHeight)
+    if (dwHeight[RCache.context_id] != RHost().Frame().dwHeight)
         param_blur = 1.f;
     Fvector2 shift, p0, p1;
     shift.set(.5f / tw, .5f / th);
@@ -77,7 +77,7 @@ bool CRenderTarget::u_need_PP()
     bool _noise = (param_noise > 0.001f);
     bool _dual = (param_duality_h > 0.001f) || (param_duality_v > 0.001f);
 
-    // bool	_menu_pp= g_pGamePersistent?g_pGamePersistent->OnRenderPPUI_query():false;
+    // bool	_menu_pp= RHost().OnRenderPPUI_query();
 
     bool _cbase = false;
     {
@@ -131,7 +131,7 @@ struct TL_2c3uv
 void CRenderTarget::phase_pp()
 {
     // combination/postprocess
-    u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+    u_setrt(RCache, RHost().Frame().dwWidth, RHost().Frame().dwHeight, get_base_rt(), 0, 0, get_base_zb());
     //	Element 0 for for normal post-process
     //	Element 4 for color map post-process
     bool bCMap = u_need_CM();
@@ -149,8 +149,8 @@ void CRenderTarget::phase_pp()
 
     // Draw full-screen quad textured with our scene image
     u32 Offset;
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RHost().Frame().dwWidth);
+    float _h = float(RHost().Frame().dwHeight);
 
     Fvector2 n0, n1, r0, r1, l0, l1;
     u_calc_tc_duality_ss(r0, r1, l0, l1);

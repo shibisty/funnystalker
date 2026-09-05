@@ -16,8 +16,8 @@ CHW::CHW()
     if (!ThisInstanceIsGlobal())
         return;
 
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this);
+    RHost().SeqAppActivate().Add(this);
+    RHost().SeqAppDeactivate().Add(this);
 }
 
 CHW::~CHW()
@@ -25,8 +25,8 @@ CHW::~CHW()
     if (!ThisInstanceIsGlobal())
         return;
 
-    Device.seqAppActivate.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
+    RHost().SeqAppActivate().Remove(this);
+    RHost().SeqAppDeactivate().Remove(this);
 }
 
 void CHW::OnAppActivate()
@@ -34,7 +34,7 @@ void CHW::OnAppActivate()
     if (m_pSwapChain && !m_ChainDesc.Windowed)
     {
         ShowWindow(m_ChainDesc.OutputWindow, SW_RESTORE);
-        m_pSwapChain->SetFullscreenState(ThisInstanceIsGlobal() ? psDeviceMode.WindowStyle == rsFullscreen : false, NULL);
+        m_pSwapChain->SetFullscreenState(ThisInstanceIsGlobal() ? RHost().DeviceModeInfo().WindowStyle == rsFullscreen : false, NULL);
     }
 }
 
@@ -43,7 +43,7 @@ void CHW::OnAppDeactivate()
     if (m_pSwapChain && !m_ChainDesc.Windowed)
     {
         m_pSwapChain->SetFullscreenState(FALSE, NULL);
-        if (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless)
+        if (RHost().DeviceModeInfo().WindowStyle == rsFullscreen || RHost().DeviceModeInfo().WindowStyle == rsFullscreenBorderless)
             ShowWindow(m_ChainDesc.OutputWindow, SW_MINIMIZE);
     }
 }
@@ -180,7 +180,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         }
         else
         {
-            if (ClearSkyMode)
+            if (RHost().IsClearSkyMode())
             {
                 hD3DCompiler = XRay::LoadModule("d3dcompiler_37");
                 D3DCompile = static_cast<D3DCompileFunc>(hD3DCompiler->GetProcAddress("D3DCompileFromMemory"));
@@ -291,8 +291,8 @@ bool CHW::CreateSwapChain(HWND hwnd)
     ZeroMemory(&sd, sizeof(sd));
 
     // Back buffer
-    sd.BufferDesc.Width = Device.dwWidth;
-    sd.BufferDesc.Height = Device.dwHeight;
+    sd.BufferDesc.Width = RHost().Frame().dwWidth;
+    sd.BufferDesc.Height = RHost().Frame().dwHeight;
 
     //  TODO: DX11: implement dynamic format selection
     constexpr DXGI_FORMAT formats[] =
@@ -326,7 +326,7 @@ bool CHW::CreateSwapChain(HWND hwnd)
 
     sd.OutputWindow = hwnd;
 
-    sd.Windowed = ThisInstanceIsGlobal() ? psDeviceMode.WindowStyle != rsFullscreen : true;
+    sd.Windowed = ThisInstanceIsGlobal() ? RHost().DeviceModeInfo().WindowStyle != rsFullscreen : true;
 
     //  Additional set up
     sd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
@@ -352,8 +352,8 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     DXGI_SWAP_CHAIN_DESC1 desc{};
 
     // Back buffer
-    desc.Width = Device.dwWidth;
-    desc.Height = Device.dwHeight;
+    desc.Width = RHost().Frame().dwWidth;
+    desc.Height = RHost().Frame().dwHeight;
 
     constexpr DXGI_FORMAT formats[] =
     {
@@ -381,7 +381,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     desc.Scaling = DXGI_SCALING_STRETCH;
 
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC fulldesc{};
-    fulldesc.Windowed = ThisInstanceIsGlobal() ? psDeviceMode.WindowStyle != rsFullscreen : true;
+    fulldesc.Windowed = ThisInstanceIsGlobal() ? RHost().DeviceModeInfo().WindowStyle != rsFullscreen : true;
 
     // Additional setup
     desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
@@ -404,7 +404,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     m_pSwapChain->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(&m_pSwapChain2));
 
     if (m_pSwapChain2 && ThisInstanceIsGlobal())
-        Device.PresentationFinished = m_pSwapChain2->GetFrameLatencyWaitableObject();
+        RHost().SetPresentationFinished(m_pSwapChain2->GetFrameLatencyWaitableObject());
 
     return true;
 #else // #ifdef HAS_DX11_2
@@ -462,12 +462,12 @@ void CHW::Reset()
 {
     ZoneScoped;
     DXGI_SWAP_CHAIN_DESC& cd = m_ChainDesc;
-    const bool bWindowed = ThisInstanceIsGlobal() ? psDeviceMode.WindowStyle != rsFullscreen : true;
+    const bool bWindowed = ThisInstanceIsGlobal() ? RHost().DeviceModeInfo().WindowStyle != rsFullscreen : true;
     cd.Windowed = bWindowed;
     m_pSwapChain->SetFullscreenState(!bWindowed, NULL);
     DXGI_MODE_DESC& desc = m_ChainDesc.BufferDesc;
-    desc.Width = Device.dwWidth;
-    desc.Height = Device.dwHeight;
+    desc.Width = RHost().Frame().dwWidth;
+    desc.Height = RHost().Frame().dwHeight;
 
     CHK_DX(m_pSwapChain->ResizeTarget(&desc));
     CHK_DX(m_pSwapChain->ResizeBuffers(
@@ -524,8 +524,8 @@ void CHW::EndScene() { }
 
 void CHW::Present()
 {
-    const bool bUseVSync = psDeviceMode.WindowStyle == rsFullscreen &&
-        psDeviceFlags.test(rsVSync); // xxx: weird tearing glitches when VSync turned on for windowed mode in DX11
+    const bool bUseVSync = RHost().DeviceModeInfo().WindowStyle == rsFullscreen &&
+        RHost().DeviceFlags().test(rsVSync); // xxx: weird tearing glitches when VSync turned on for windowed mode in DX11
 
     switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, 0))
     {

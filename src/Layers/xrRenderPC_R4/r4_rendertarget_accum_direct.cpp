@@ -1,6 +1,4 @@
 #include "stdafx.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -58,8 +56,8 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
     // Common calc for quad-rendering
     u32 Offset;
     u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RHost().Frame().dwWidth);
+    float _h = float(RHost().Frame().dwHeight);
     Fvector2 p0, p1;
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
@@ -70,7 +68,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
     float L_spec;
     L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
+    RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
     L_dir.normalize();
 
     // Perform masking (only once - on the first/near phase)
@@ -144,8 +142,8 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
 
     // recalculate d_Z, to perform depth-clipping
     Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r2_sun_near);
-    Device.mFullTransform.transform(center_pt);
+    center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, ps_r2_sun_near);
+    RHost().View().mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
     // nv-stencil recompression
@@ -190,7 +188,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         {
             Fmatrix xf_project;
             xf_project.mul(m_TexelAdjust, RImplementation.r_sun_old.sun->X.D[sub_phase].combine); // TODO: move into render_sun
-            m_shadow.mul(xf_project, Device.mInvView);
+            m_shadow.mul(xf_project, RHost().View().mInvView);
 
             // tsm-bias
             if ((SE_SUN_FAR == sub_phase) && (RImplementation.o.HW_smap))
@@ -209,18 +207,18 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
             static float w_shift = 0;
             Fmatrix m_xform;
             Fvector direction = fuckingsun->direction;
-            float w_dir = g_pGamePersistent->Environment().CurrentEnv.wind_direction;
-            // float	w_speed				= g_pGamePersistent->Environment().CurrentEnv.wind_velocity	;
+            float w_dir = RHost().Environment().Descriptor().wind_direction;
+            // float	w_speed				= RHost().Environment().Descriptor().wind_velocity	;
             Fvector normal;
             normal.setHP(w_dir, 0);
-            w_shift += 0.003f * Device.fTimeDelta;
+            w_shift += 0.003f * RHost().Frame().fTimeDelta;
             Fvector position;
             position.set(0, 0, 0);
             m_xform.build_camera_dir(position, direction, normal);
             Fvector localnormal;
             m_xform.transform_dir(localnormal, normal);
             localnormal.normalize();
-            m_clouds_shadow.mul(m_xform, Device.mInvView);
+            m_clouds_shadow.mul(m_xform, RHost().View().mInvView);
             m_xform.scale(0.002f, 0.002f, 1.f);
             m_clouds_shadow.mulA_44(m_xform);
             m_xform.translate(localnormal.mul(w_shift));
@@ -229,8 +227,8 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
 
         // Make jitter texture
         Fvector2 j0, j1;
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
+        float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+        // float	scale_Y				= float(RHost().Frame().dwHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
@@ -275,12 +273,12 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
             zMin = ps_r2_sun_near;
             zMax = ps_r2_sun_far;
         }
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMin);
-        Device.mFullTransform.transform(center_pt);
+        center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMin);
+        RHost().View().mFullTransform.transform(center_pt);
         zMin = center_pt.z;
 
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMax);
-        Device.mFullTransform.transform(center_pt);
+        center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMax);
+        RHost().View().mFullTransform.transform(center_pt);
         zMax = center_pt.z;
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT
@@ -372,8 +370,8 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     // Common calc for quad-rendering
     u32 Offset;
     u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RHost().Frame().dwWidth);
+    float _h = float(RHost().Frame().dwHeight);
     Fvector2 p0, p1;
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
@@ -384,7 +382,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     float L_spec;
     L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
+    RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
     L_dir.normalize();
 
     // Perform masking (only once - on the first/near phase)
@@ -458,8 +456,8 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
     // recalculate d_Z, to perform depth-clipping
     Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r2_sun_near);
-    Device.mFullTransform.transform(center_pt);
+    center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, ps_r2_sun_near);
+    RHost().View().mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
     // nv-stencil recompression
@@ -507,7 +505,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         {
             Fmatrix xf_project;
             xf_project.mul(m_TexelAdjust, fuckingsun->X.D[sub_phase].combine);
-            m_shadow.mul(xf_project, Device.mInvView);
+            m_shadow.mul(xf_project, RHost().View().mInvView);
 
             // tsm-bias
             if ((SE_SUN_FAR == sub_phase) && (RImplementation.o.HW_smap))
@@ -526,18 +524,18 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             static float w_shift = 0;
             Fmatrix m_xform;
             Fvector direction = fuckingsun->direction;
-            float w_dir = g_pGamePersistent->Environment().CurrentEnv.wind_direction;
-            // float	w_speed				= g_pGamePersistent->Environment().CurrentEnv.wind_velocity	;
+            float w_dir = RHost().Environment().Descriptor().wind_direction;
+            // float	w_speed				= RHost().Environment().Descriptor().wind_velocity	;
             Fvector normal;
             normal.setHP(w_dir, 0);
-            w_shift += 0.003f * Device.fTimeDelta;
+            w_shift += 0.003f * RHost().Frame().fTimeDelta;
             Fvector position;
             position.set(0, 0, 0);
             m_xform.build_camera_dir(position, direction, normal);
             Fvector localnormal;
             m_xform.transform_dir(localnormal, normal);
             localnormal.normalize();
-            m_clouds_shadow.mul(m_xform, Device.mInvView);
+            m_clouds_shadow.mul(m_xform, RHost().View().mInvView);
             m_xform.scale(0.002f, 0.002f, 1.f);
             m_clouds_shadow.mulA_44(m_xform);
             m_xform.translate(localnormal.mul(w_shift));
@@ -548,14 +546,14 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         Fmatrix m_Texgen;
         m_Texgen.identity();
         cmd_list.xforms.set_W(m_Texgen);
-        cmd_list.xforms.set_V(Device.mView);
-        cmd_list.xforms.set_P(Device.mProject);
+        cmd_list.xforms.set_V(RHost().View().mView);
+        cmd_list.xforms.set_P(RHost().View().mProject);
         u_compute_texgen_screen(cmd_list, m_Texgen);
 
         // Make jitter texture
         Fvector2 j0, j1;
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
+        float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+        // float	scale_Y				= float(RHost().Frame().dwHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
@@ -655,12 +653,12 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             zMin = ps_r2_sun_near;
             zMax = ps_r2_sun_far;
         }
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMin);
-        Device.mFullTransform.transform(center_pt);
+        center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMin);
+        RHost().View().mFullTransform.transform(center_pt);
         zMin = center_pt.z;
 
-        center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMax);
-        Device.mFullTransform.transform(center_pt);
+        center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMax);
+        RHost().View().mFullTransform.transform(center_pt);
         zMax = center_pt.z;
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT
@@ -784,8 +782,8 @@ void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
         // Common calc for quad-rendering
         u32 Offset;
         u32 C = color_rgba(255, 255, 255, 255);
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
+        float _w = float(RHost().Frame().dwWidth);
+        float _h = float(RHost().Frame().dwHeight);
         Fvector2 p0, p1;
         p0.set(.5f / _w, .5f / _h);
         p1.set((_w + .5f) / _w, (_h + .5f) / _h);
@@ -866,8 +864,8 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
     // Common calc for quad-rendering
     u32 Offset;
     u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RHost().Frame().dwWidth);
+    float _h = float(RHost().Frame().dwHeight);
     Fvector2 p0, p1;
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
@@ -878,7 +876,7 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
     float L_spec;
     L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
+    RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
     L_dir.normalize();
 
     // Perform masking (only once - on the first/near phase)
@@ -953,8 +951,8 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
 
     // recalculate d_Z, to perform depth-clipping
     Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r2_sun_near);
-    Device.mFullTransform.transform(center_pt);
+    center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, ps_r2_sun_near);
+    RHost().View().mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
     // nv-stencil recompression
@@ -986,7 +984,7 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         {
             Fmatrix xf_project;
             xf_project.mul(m_TexelAdjust, fuckingsun->X.D[sub_phase].combine);
-            m_shadow.mul(xf_project, Device.mInvView);
+            m_shadow.mul(xf_project, RHost().View().mInvView);
 
             // tsm-bias
             if (SE_SUN_FAR == sub_phase)
@@ -1001,8 +999,8 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
 
         // Make jitter texture
         Fvector2 j0, j1;
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-        // float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
+        float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+        // float	scale_Y				= float(RHost().Frame().dwHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
         j1.set(scale_X, scale_X).add(offset);
@@ -1087,8 +1085,8 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     // Common calc for quad-rendering
     u32 Offset;
     // u32		C					= color_rgba	(255,255,255,255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RHost().Frame().dwWidth);
+    float _h = float(RHost().Frame().dwHeight);
     Fvector2 p0, p1;
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
@@ -1098,7 +1096,7 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     float L_spec;
     L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_dir(L_dir, fuckingsun->direction);
+    RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
     L_dir.normalize();
 
     // nv-stencil recompression
@@ -1112,8 +1110,8 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
 
     // Make jitter texture
     Fvector2 j0, j1;
-    float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-    //		float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
+    float scale_X = float(RHost().Frame().dwWidth) / float(TEX_jitter);
+    //		float	scale_Y				= float(RHost().Frame().dwHeight)/ float(TEX_jitter);
     float offset = (.5f / float(TEX_jitter));
     j0.set(offset, offset);
     j1.set(scale_X, scale_X).add(offset);
@@ -1251,7 +1249,7 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase,
         // Common constants (light-related)
         Fvector L_dir, L_clr;
         L_clr.set(fuckingsun->color.r, fuckingsun->color.g, fuckingsun->color.b);
-        Device.mView.transform_dir(L_dir, fuckingsun->direction);
+        RHost().View().mView.transform_dir(L_dir, fuckingsun->direction);
         L_dir.normalize();
 
         //	Use g_combine_2UV that was set up by accum_direct
@@ -1270,8 +1268,8 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase,
         Fmatrix m_Texgen;
         m_Texgen.identity();
         cmd_list.xforms.set_W(m_Texgen);
-        cmd_list.xforms.set_V(Device.mView);
-        cmd_list.xforms.set_P(Device.mProject);
+        cmd_list.xforms.set_V(RHost().View().mView);
+        cmd_list.xforms.set_P(RHost().View().mProject);
         u_compute_texgen_screen(cmd_list, m_Texgen);
 
         cmd_list.set_c("m_texgen", m_Texgen);
@@ -1280,12 +1278,12 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase,
 
         // nv-DBT
         //Fvector center_pt;
-        //center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMin);
-        //Device.mFullTransform.transform(center_pt);
+        //center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMin);
+        //RHost().View().mFullTransform.transform(center_pt);
         //zMin = center_pt.z;
 
-        //center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, zMax);
-        //Device.mFullTransform.transform(center_pt);
+        //center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, zMax);
+        //RHost().View().mFullTransform.transform(center_pt);
         //zMax = center_pt.z;
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT

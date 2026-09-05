@@ -2,7 +2,7 @@
 #pragma hdrstop
 
 #include "LightTrack.h"
-#include "xrEngine/IRenderable.h"
+#include "Include/xrEngine/IRenderable.h"
 
 #if defined(USE_DX11)
 #include <DirectXMath.h>
@@ -25,7 +25,7 @@ void CBackend::OnFrameBegin()
 {
     if (!GEnv.isDedicatedServer)
     {
-        PGO(Msg("PGO:*****frame[%d]*****", Device.dwFrame));
+        PGO(Msg("PGO:*****frame[%d]*****", RHost().Frame().dwFrame));
 
 #ifndef USE_DX9
         Invalidate();

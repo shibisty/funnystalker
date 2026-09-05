@@ -105,6 +105,10 @@ void CRenderDevice::RendererBringup()
 
     m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
     m_imgui_render->OnDeviceCreate(GetImGuiContext());
+    // The old backend's Shutdown() ran ImGui::DestroyPlatformWindows(), which
+    // dropped the main viewport's platform data; without it the first
+    // NewFrame() dereferences null in Platform_GetWindowMinimized.
+    ImGuiRegisterMainViewport();
 
     Statistic->OnDeviceCreate();
 }

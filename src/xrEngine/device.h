@@ -9,6 +9,7 @@
 #include "pure.h"
 
 #include "xrCore/FTimer.h"
+#include "Include/xrRender/RenderHost.h" // IRenderHost, RenderView, RenderFrame
 #include "Stats.h"
 #include "xrCommon/xr_list.h"
 #include "xrCore/Threading/Event.hpp"
@@ -28,10 +29,13 @@
 // refs
 class Task;
 
-constexpr float VIEWPORT_NEAR = 0.2f;
-constexpr float HUD_VIEWPORT_NEAR = 0.05f;
+#include "Include/xrRender/RenderConfig.h" // VIEWPORT_NEAR, HUD_VIEWPORT_NEAR, R__NUM_*
 
-class ENGINE_API CRenderDevice : public IWindowHandler
+class ENGINE_API CRenderDevice
+    : public IWindowHandler
+    , public IRenderHost   // the renderer's contract with its host
+    , public RenderView    // camera/projection: same member names as before
+    , public RenderFrame   // frame flow/timing/resolution: same member names
 {
 public:
     // Main objects used for creating and rendering the 3D scene
@@ -62,26 +66,13 @@ public:
     void SetHostWindowHandle(void* handle) { m_hostWindowHandle = handle; }
     bool IsEmbedded() const { return m_hostWindowHandle != nullptr; }
 
-    // Engine flow-control
-    u32 dwFrame{};
-    u32 dwPrecacheFrame{};
-    u32 dwPrecacheTotal{};
-
-    // Rendering resolution
-    u32 dwWidth{};
-    u32 dwHeight{};
-
-    float fWidth_2{};
-    float fHeight_2{};
-
-    bool b_is_Ready{};
-    bool b_is_Active{};
-    bool b_is_InFocus{};
+    // dwFrame/dwPrecache*, dwWidth/dwHeight, fWidth_2/fHeight_2, b_is_* now
+    // live in the RenderFrame base (Include/xrRender/RenderHost.h).
 
     bool m_bNearer{};
 
 public:
-    void SetNearer(bool enabled)
+    void SetNearer(bool enabled) override
     {
         if (enabled && !m_bNearer)
         {
@@ -112,56 +103,12 @@ public:
     xr_vector<fastdelegate::FastDelegate0<>> seqParallel;
 
 private:
-    struct RenderDeviceStatistics
-    {
-        CStatTimer RenderTotal; // pureRender
-        CStatTimer EngineTotal; // pureFrame
-        float fFPS, fRFPS, fTPS; // FPS, RenderFPS, TPS
-
-        RenderDeviceStatistics()
-        {
-            fFPS = 30.f;
-            fRFPS = 30.f;
-            fTPS = 0;
-        }
-    };
-
-    RenderDeviceStatistics stats;
+    RenderDeviceStatistics stats; // type defined in Include/xrRender/RenderHost.h
     CStats* Statistic{};
 
 public:
-    // Engine flow-control
-    float fTimeDelta{};
-    float fTimeDeltaReal{};
-    float fTimeGlobal{};
-    u32 dwTimeDelta{};
-    u32 dwTimeGlobal{};
-    u32 dwTimeContinual{};
-
-    // Cameras & projection
-    Fvector vCameraPosition{};
-    Fvector vCameraDirection{};
-    Fvector vCameraTop{};
-    Fvector vCameraRight{};
-
-    Fmatrix mView{};
-    Fmatrix mInvView{};
-    Fmatrix mProject{};
-    Fmatrix mFullTransform{};
-    Fmatrix mInvFullTransform{};
-
-    // Copies of corresponding members. Used for synchronization.
-    Fvector vCameraPositionSaved{};
-    Fvector vCameraDirectionSaved{};
-    Fvector vCameraTopSaved{};
-    Fvector vCameraRightSaved{};
-
-    Fmatrix mViewSaved{};
-    Fmatrix mProjectSaved{};
-    Fmatrix mFullTransformSaved{};
-
-    float fFOV{};
-    float fASPECT{};
+    // Timing (fTime*/dwTime*) and camera/projection (vCamera*, m*, fFOV,
+    // fASPECT) now live in the RenderFrame / RenderView bases.
 
     bool m_allowWindowDrag{}; // For windowed mode
     bool IsAnselActive{};
@@ -169,7 +116,63 @@ public:
     CRenderDevice()
     {
         Timer.Start();
+        GEnv.RenderHost = this; // the renderer reaches the engine only through this
     }
+
+    // -- IRenderHost -------------------------------------------------------
+    RenderView& View() override { return *this; }
+    RenderFrame& Frame() override { return *this; }
+    bool IsReady() const override { return b_is_Ready; }
+    SDL_Window* Window() const override { return m_sdlWnd; }
+    const RenderDeviceStatistics& GetStats() const override { return stats; }
+    void SetPresentationFinished(void* waitable) override { PresentationFinished = (Event)waitable; }
+    MessageRegistry<pureRender>& SeqRender() override { return seqRender; }
+    MessageRegistry<pureFrame>& SeqFrame() override { return seqFrame; }
+    MessageRegistry<pureAppActivate>& SeqAppActivate() override { return seqAppActivate; }
+    MessageRegistry<pureAppDeactivate>& SeqAppDeactivate() override { return seqAppDeactivate; }
+    MessageRegistry<pureDeviceReset>& SeqDeviceReset() override { return seqDeviceReset; }
+    MessageRegistry<pureUIReset>& SeqUIReset() override { return seqUIReset; }
+    // game/level queries - Device_renderhost.cpp
+    bool HasLevel() const override;
+    float VisDistance() const override;
+    bool HUDLeftHanded() const override;
+    IGameFont* CreateFont(pcstr section) override;
+    void DestroyFont(IGameFont*& font) override;
+    IEnvironmentState& Environment() override;
+    ISpatial_DB& SpatialSpace() override;
+    ShadersExternalData& ShaderConstants() override;
+    bool OnRenderPPUI_query() override;
+    void OnRenderPPUI_main() override;
+    void OnRenderPPUI_PP() override;
+    void GetCurrentDof(Fvector3& dof) override;
+    void SetBaseDof(const Fvector3& dof) override;
+    bool MainMenuActiveOrLevelNotExist() override;
+    bool MainMenuCanSkipSceneRendering() override;
+    void OnSectorChanged(IRender_Sector::sector_id_t sector) override;
+    pcstr GameType() const override;
+    void LoadBegin() override;
+    void LoadEnd() override;
+    void LoadTitle(pcstr title) override;
+    CObjectSpace& ObjectSpace() override;
+    IHUDRenderable* HUD() override;
+    shared_str LevelName() override;
+    IRenderable* ViewEntityRenderable() override;
+    ISpatial* ViewEntitySpatial() override;
+    const IObjectPhysicsCollision* PhysicsCollision(IGameObject* obj) override;
+    void BindConsoleVars(const RenderCVar* vars, size_t count) override;
+    void ConsoleExecute(pcstr cmd) override;
+    const Flags32& DeviceFlags() override;
+    const DeviceMode& DeviceModeInfo() override;
+    bool IsRendering() override;
+    bool DebugEnabled() override;
+    float HUDFov() override;
+    const Fvector2& FontScale() override;
+    pcstr PlayerHudSection() override;
+    int TextureLOD() override;
+    bool IsShadowOfChernobylMode() override;
+    bool IsClearSkyMode() override;
+    bool IsEnoughAddressSpaceAvailable() override;
+    pcstr ActionBinding(u32 actionId) override;
 
     void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
     bool Paused();
@@ -188,9 +191,9 @@ public:
 
     void OnCameraUpdated();
     void DoRender();
-    bool RenderBegin();
-    void Clear();
-    void RenderEnd();
+    bool RenderBegin() override;
+    void Clear() override;
+    void RenderEnd() override;
 
     void overdrawBegin();
     void overdrawEnd();
@@ -228,11 +231,14 @@ public:
 
     void InitializeImGui();
     void DestroyImGui();
+    // Attach our SDL window to ImGui's main viewport. Called at start-up and
+    // again after a renderer swap: the render backend's Shutdown() runs
+    // ImGui::DestroyPlatformWindows(), which clears the main viewport too.
+    void ImGuiRegisterMainViewport();
 
     void FillVideoModes();
     void CleanupVideoModes();
 
-    const RenderDeviceStatistics& GetStats() const { return stats; }
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 
     void SetWindowDraggable(bool draggable);
