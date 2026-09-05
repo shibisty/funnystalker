@@ -32,3 +32,10 @@ gone; run `--write-baseline` to lock the gain so it cannot come back.
 
 Rules: a project may include only its own layer or anything below. Skipping
 layers downward is allowed; nothing may include upward.
+
+## Editing the PreBuildEvent (two MSBuild traps)
+
+- `&` must be written `&amp;` inside the `.vcxproj` XML (`2>&1` → `2>&amp;1`).
+- MSBuild unescapes `%XX` when XX are two hex digits: `%DEPS_DIR%` becomes
+  `ÞPS_DIR%` (`%DE` = 0xDE). Name variables so the character after `%` is not
+  a hex digit — that is why they are `GUARD_*`, not `DEPS_*`.

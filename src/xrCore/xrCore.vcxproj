@@ -37,20 +37,30 @@
     </Lib>
     <PreBuildEvent>
       <Command>rem --- architecture guard: fail the build on NEW upward includes (see tools/deps) ---
-set "DEPS_CHECK=$(SolutionDir)..\tools\deps\scan_includes.py"
-where /q python
-if not errorlevel 1 (
-  python "%DEPS_CHECK%" --check
-  if errorlevel 1 exit /b 1
-) else (
-  where /q py
-  if not errorlevel 1 (
-    py -3 "%DEPS_CHECK%" --check
-    if errorlevel 1 exit /b 1
-  ) else (
-    echo [deps] WARNING: python not found - upward-include check skipped
-  )
+setlocal
+set "GUARD_DIR=$(SolutionDir)..\tools\deps"
+set "GUARD_CHECK=%GUARD_DIR%\scan_includes.py"
+set "GUARD_LOG=%GUARD_DIR%\out\check.log"
+if not exist "%GUARD_DIR%\out" mkdir "%GUARD_DIR%\out"
+set "GUARD_PY="
+py -3 -c "import sys" >nul 2>&amp;1
+if not errorlevel 1 set "GUARD_PY=py -3"
+if not defined GUARD_PY python -c "import sys" >nul 2>&amp;1
+if not defined GUARD_PY if not errorlevel 1 set "GUARD_PY=python"
+if not defined GUARD_PY (
+  echo [deps] WARNING: no working python found - upward-include check skipped
+  goto :deps_done
 )
+%GUARD_PY% "%GUARD_CHECK%" --check > "%GUARD_LOG%" 2>&amp;1
+set "GUARD_RC=%errorlevel%"
+type "%GUARD_LOG%"
+if not "%GUARD_RC%"=="0" (
+  echo [deps] check failed with exit code %GUARD_RC% - see %GUARD_LOG%
+  endlocal
+  exit /b 1
+)
+:deps_done
+endlocal
 where /q git
 if errorlevel 1 (
   echo git not found
