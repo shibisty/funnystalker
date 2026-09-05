@@ -2,6 +2,7 @@
 #include "xrEngine/EngineAPI.h"
 #include "xrEngine/EventAPI.h"
 #include "xrEngine/pure.h"
+#include "Include/xrEngine/HUDRender.h"
 
 ENGINE_API extern Flags32 psHUD_Flags;
 #define HUD_CROSSHAIR (1 << 0)
@@ -22,7 +23,8 @@ class IGameObject;
 
 class ENGINE_API XR_NOVTABLE CCustomHUD
     : public IEventReceiver,
-      public CUIResetNotifier
+      public CUIResetNotifier,
+      public IHUDRenderable // renderer contract (Include/xrEngine/HUDRender.h)
 {
 public:
     virtual void Render_First(u32 context_id) = 0;

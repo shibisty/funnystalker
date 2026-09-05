@@ -5,7 +5,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #ifndef _EDITOR
-#include "xrEngine/IGame_Persistent.h"
 #include "xrCore/FMesh.hpp"
 #include "FHierrarhyVisual.h"
 #include "SkeletonAnimated.h"
@@ -25,10 +24,8 @@
 #include "FSkinned.h"
 #include "FHierrarhyVisual.h"
 #include "SkeletonAnimated.h"
-#include "IGame_Persistent.h"
 #endif
 
-extern bool ENGINE_API g_bRendering;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -317,7 +314,7 @@ dxRender_Visual* CModelPool::CreateChild(LPCSTR name, IReader* data)
 
 void CModelPool::DeleteInternal(dxRender_Visual*& V, BOOL bDiscard)
 {
-    VERIFY(!g_bRendering);
+    VERIFY(!RHost().IsRendering());
     if (!V)
         return;
     V->Depart();
@@ -347,7 +344,7 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
 {
     if (nullptr == V)
         return;
-    if (g_bRendering)
+    if (RHost().IsRendering())
     {
         VERIFY(!bDiscard);
         ModelsToDelete.push_back(V);
@@ -423,7 +420,7 @@ void CModelPool::Prefetch()
     Logging(FALSE);
     // prefetch visuals
     string256 section;
-    strconcat(sizeof(section), section, "prefetch_visuals_", g_pGamePersistent->m_game_params.m_game_type);
+    strconcat(sizeof(section), section, "prefetch_visuals_", RHost().GameType());
     const CInifile::Sect& sect = pSettings->r_section(section);
     for (auto I = sect.Data.cbegin(); I != sect.Data.cend(); ++I)
     {

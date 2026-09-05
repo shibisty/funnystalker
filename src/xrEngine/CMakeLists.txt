@@ -308,6 +308,8 @@ target_sources_grouped(
     device.cpp
     device.h
     Device_create.cpp
+    Device_renderhost.cpp
+    Device_renderconsole.cpp
     Device_destroy.cpp
     Device_imgui.cpp
     Device_Initialize.cpp
@@ -329,19 +331,6 @@ target_sources_grouped(
     WaveForm.h
 )
 
-target_sources_grouped(
-    TARGET xrEngine
-    NAME "Render\\Execution & 3D\\Shaders\\Textures"
-    FILES
-    #tntQAVI.cpp
-    #tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
-    xrTheora_Stream.cpp
-    xrTheora_Stream.h
-    xrTheora_Surface.cpp
-    xrTheora_Surface.h
-)
 
 #target_sources_grouped(
 #    TARGET xrEngine

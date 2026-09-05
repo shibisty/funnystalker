@@ -267,3 +267,29 @@ void CRenderDevice::DestroyImGui()
     ImGui::DestroyContext(m_imgui_context);
     m_imgui_context = nullptr;
 }
+
+void CRenderDevice::ImGuiRegisterMainViewport()
+{
+    if (!m_imgui_context)
+        return;
+#ifdef IMGUI_ENABLE_VIEWPORTS
+    // Register main window handle (which is owned by the main application, not by us)
+    // This is mostly for consistency, so that our code can use same logic for main and secondary viewports.
+    ImGuiViewport* main_viewport = ImGui::GetMainViewport();
+    if (main_viewport->PlatformUserData)
+        return; // still attached (normal frame-to-frame state)
+    main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){ m_sdlWnd };
+    main_viewport->PlatformHandle = m_sdlWnd;
+    main_viewport->PlatformHandleRaw = nullptr;
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (SDL_GetWindowWMInfo(m_sdlWnd, &info))
+    {
+#if defined(SDL_VIDEO_DRIVER_WINDOWS)
+        main_viewport->PlatformHandleRaw = (void*)info.info.win.window;
+#elif defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
+        main_viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
+#endif
+    }
+#endif
+}

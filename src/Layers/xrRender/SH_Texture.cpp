@@ -3,8 +3,8 @@
 
 #include "ResourceManager.h"
 
-#include "xrEngine/tntQAVI.h"
-#include "xrEngine/xrTheora_Surface.h"
+#include "Layers/xrRender/tntQAVI.h"
+#include "Layers/xrRender/xrTheora_Surface.h"
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -83,7 +83,7 @@ void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
 
 void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
 {
-    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : Device.dwTimeContinual))
+    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : RHost().Frame().dwTimeContinual))
     {
         R_ASSERT(D3DRTYPE_TEXTURE == pSurface->GetType());
         ID3DTexture2D* T2D = static_cast<ID3DTexture2D*>(pTempSurface);
@@ -131,7 +131,7 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
 void CTexture::apply_seq(CBackend& cmd_list, u32 dwStage)
 {
     // SEQ
-    u32 frame = Device.dwTimeContinual / seqMSPF; // Device.dwTimeGlobal
+    u32 frame = RHost().Frame().dwTimeContinual / seqMSPF; // RHost().Frame().dwTimeGlobal
     u32 frame_data = seqDATA.size();
     if (flags.seqCycles)
     {
@@ -197,7 +197,7 @@ void CTexture::Load()
             {
                 flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
                 BOOL bstop_at_end = (nullptr != strstr(cName.c_str(), "intro" DELIMITER)) || (nullptr != strstr(cName.c_str(), "outro" DELIMITER));
-                pTheora->Play(!bstop_at_end, Device.dwTimeContinual);
+                pTheora->Play(!bstop_at_end, RHost().Frame().dwTimeContinual);
 
                 // Now create texture
                 u32 _w = pTheora->Width(false);
@@ -346,7 +346,7 @@ void CTexture::desc_update()
 void CTexture::video_Play(BOOL looped, u32 _time)
 {
     if (pTheora)
-        pTheora->Play(looped, (_time != 0xFFFFFFFF) ? (m_play_time = _time) : Device.dwTimeContinual);
+        pTheora->Play(looped, (_time != 0xFFFFFFFF) ? (m_play_time = _time) : RHost().Frame().dwTimeContinual);
 }
 
 void CTexture::video_Pause(BOOL state) const

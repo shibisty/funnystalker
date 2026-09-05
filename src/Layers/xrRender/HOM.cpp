@@ -8,8 +8,8 @@
 
 #include "HOM.h"
 #include "occRasterizer.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrEngine/IGameFont.hpp"
+#include "Include/xrEngine/IPerformanceAlert.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,14 +25,14 @@ CHOM::CHOM() : xrc("HOM")
     m_pModel = nullptr;
     m_pTris = nullptr;
 #ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    RHost().SeqRender().Add(this, REG_PRIORITY_LOW - 1000);
 #endif
 }
 
 CHOM::~CHOM()
 {
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    RHost().SeqRender().Remove(this);
 #endif
 }
 
@@ -179,8 +179,8 @@ void CHOM::Render_DB(CFrustum& base)
 #else
 #   error No graphics API selected or enabled!
 #endif
-    m_xform.mul(m_viewport, Device.mFullTransform);
-    m_xform_01.mul(m_viewport_01, Device.mFullTransform);
+    m_xform.mul(m_viewport, RHost().View().mFullTransform);
+    m_xform_01.mul(m_viewport_01, RHost().View().mFullTransform);
 
     // Query DB
     xrc.frustum_query(0, m_pModel, base);
@@ -191,11 +191,11 @@ void CHOM::Render_DB(CFrustum& base)
     auto it = xrc.r_get()->begin();
     auto end = xrc.r_get()->end();
 
-    Fvector COP = Device.vCameraPosition;
+    Fvector COP = RHost().View().vCameraPosition;
     end = std::remove_if(it, end, [this](const CDB::RESULT& _1)
     {
         const occTri& T = m_pTris[_1.id];
-        return T.skip > Device.dwFrame;
+        return T.skip > RHost().Frame().dwFrame;
     });
     std::sort(it, end, [this, &COP](const CDB::RESULT& _1, const CDB::RESULT& _2)
     {
@@ -206,9 +206,9 @@ void CHOM::Render_DB(CFrustum& base)
 
     // Build frustum with near plane only
     CFrustum clip;
-    clip.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_NEAR);
+    clip.CreateFromMatrix(RHost().View().mFullTransform, FRUSTUM_P_NEAR);
     sPoly src, dst;
-    u32 _frame = Device.dwFrame;
+    u32 _frame = RHost().Frame().dwFrame;
     stats.FrustumTriangleCount = static_cast<u32>(xrc.r_count());
     stats.VisibleTriangleCount = 0;
 
@@ -279,7 +279,7 @@ Task& CHOM::DispatchMTRender()
     {
         ZoneScoped;
         CFrustum ViewBase;
-        ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+        ViewBase.CreateFromMatrix(RHost().View().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
         Enable();
         Render(ViewBase);
     });
@@ -347,7 +347,7 @@ BOOL CHOM::visible(const Fbox3& B) const
 {
     if (!bEnabled)
         return TRUE;
-    if (B.contains(Device.vCameraPosition))
+    if (B.contains(RHost().View().vCameraPosition))
         return TRUE;
     return _visible(B, m_xform_01);
 }
@@ -361,7 +361,7 @@ BOOL CHOM::visible(const Fbox2& B, float depth) const
 
 BOOL CHOM::visible(vis_data& vis) const
 {
-    if (Device.dwFrame < vis.hom_frame)
+    if (RHost().Frame().dwFrame < vis.hom_frame)
         return TRUE; // not at this time :)
     if (!bEnabled)
         return TRUE; // return - everything visible
@@ -375,7 +375,7 @@ BOOL CHOM::visible(vis_data& vis) const
     // false;
     // 1. The object was visible, but we must to re-check it		- test		| frame-new, tested-???, hom_res = true;
     // 2. New object slides into view								- delay test| frame-old, tested-old, hom_res = ???;
-    const u32 frame_current = Device.dwFrame;
+    const u32 frame_current = RHost().Frame().dwFrame;
     // u32	frame_prev		= frame_current-1;
 
     const BOOL result = _visible(vis.box, m_xform_01);
@@ -429,7 +429,7 @@ void CHOM::OnRender()
 {
     Raster.on_dbg_render();
 
-    if (psDeviceFlags.is(rsOcclusionDraw))
+    if (RHost().DeviceFlags().is(rsOcclusionDraw))
     {
         if (m_pModel)
         {
@@ -454,35 +454,35 @@ void CHOM::OnRender()
             }
             RCache.set_xform_world(Fidentity);
             // draw solid
-            Device.SetNearer(TRUE);
+            RHost().SetNearer(TRUE);
             RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
             RCache.set_c("tfactor", float(color_get_R(0x80FFFFFF)) / 255.f, float(color_get_G(0x80FFFFFF)) / 255.f, \
                 float(color_get_B(0x80FFFFFF)) / 255.f, float(color_get_A(0x80FFFFFF)) / 255.f);
 #endif
             RCache.dbg_Draw(D3DPT_TRIANGLELIST, &*poly.begin(), poly.size() / 3);
-            Device.SetNearer(FALSE);
+            RHost().SetNearer(FALSE);
             // draw wire
-            if (bDebug)
+            if (RHost().DebugEnabled())
             {
                 RImplementation.rmNear(RCache);
             }
             else
             {
-                Device.SetNearer(TRUE);
+                RHost().SetNearer(TRUE);
             }
             RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
             RCache.set_c("tfactor", 1.f, 1.f, 1.f, 1.f);
 #endif
             RCache.dbg_Draw(D3DPT_LINELIST, &*line.begin(), line.size() / 2);
-            if (bDebug)
+            if (RHost().DebugEnabled())
             {
                 RImplementation.rmNormal(RCache);
             }
             else
             {
-                Device.SetNearer(FALSE);
+                RHost().SetNearer(FALSE);
             }
         }
     }

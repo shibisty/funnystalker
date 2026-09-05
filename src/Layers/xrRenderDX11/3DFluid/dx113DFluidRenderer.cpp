@@ -362,7 +362,7 @@ void dx113DFluidRenderer::Draw(const dx113DFluidData& FluidData)
 
     RImplementation.rmNormal(RCache);
 
-    PrepareCBuffer(FluidData, Device.dwWidth, Device.dwHeight);
+    PrepareCBuffer(FluidData, RHost().Frame().dwWidth, RHost().Frame().dwHeight);
     RCache.set_c(strDiffuseLight, LightData.m_vLightIntencity.x, LightData.m_vLightIntencity.y,
         LightData.m_vLightIntencity.z, 1.0f);
 
@@ -380,7 +380,7 @@ void dx113DFluidRenderer::ComputeRayData(const dx113DFluidData &FluidData)
 
     RImplementation.rmNormal(RCache);
 
-    PrepareCBuffer(FluidData, Device.dwWidth, Device.dwHeight);
+    PrepareCBuffer(FluidData, RHost().Frame().dwWidth, RHost().Frame().dwHeight);
 
     // Render volume back faces
     // We output xyz=(0,-1,0) and w=min(sceneDepth, boxDepth)
@@ -391,7 +391,7 @@ void dx113DFluidRenderer::ComputeRayData(const dx113DFluidData &FluidData)
     //  unless the pixel is occluded by the scene, in which case we output xyzw=(1,0,0,0)
     pTarget->u_setrt(RCache, RT[RRT_RayDataTex], nullptr, nullptr, nullptr); // LDR RT
     RCache.set_Element(m_RendererTechnique[RS_CompRayData_Front]);
-    PrepareCBuffer(FluidData, Device.dwWidth, Device.dwHeight);
+    PrepareCBuffer(FluidData, RHost().Frame().dwWidth, RHost().Frame().dwHeight);
 
     // Render
     DrawBox();
@@ -440,11 +440,11 @@ void dx113DFluidRenderer::CalculateLighting(const dx113DFluidData& FluidData, Fo
 
     const dx113DFluidData::Settings& VolumeSettings = FluidData.GetSettings();
 
-    Fvector4 hemi_color = g_pGamePersistent->Environment().CurrentEnv.hemi_color;
+    Fvector4 hemi_color = RHost().Environment().Descriptor().hemi_color;
     // hemi_color.mul(0.2f);
     hemi_color.mul(VolumeSettings.m_fHemi);
     LightData.m_vLightIntencity.set(hemi_color.x, hemi_color.y, hemi_color.z);
-    LightData.m_vLightIntencity.add(g_pGamePersistent->Environment().CurrentEnv.ambient);
+    LightData.m_vLightIntencity.add(RHost().Environment().Descriptor().ambient);
 
     const Fmatrix& Transform = FluidData.GetTransform();
 
@@ -458,7 +458,7 @@ void dx113DFluidRenderer::CalculateLighting(const dx113DFluidData& FluidData, Fo
     box.getradius(size);
 
     // Traverse object database
-    g_pGamePersistent->SpatialSpace.q_box(m_lstRenderables,
+    RHost().SpatialSpace().q_box(m_lstRenderables,
         0, // ISpatial_DB::O_ORDERED,
         STYPE_LIGHTSOURCE, center, size);
 
@@ -515,7 +515,7 @@ void dx113DFluidRenderer::PrepareCBuffer(const dx113DFluidData &FluidData, u32 R
 
     // The near and far planes are used to unproject the scene's z-buffer values
     RCache.set_c(strZNear, VIEWPORT_NEAR);
-    RCache.set_c(strZFar, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+    RCache.set_c(strZFar, RHost().Environment().Descriptor().far_plane);
 
     const XMMATRIX gridWorld = XMLoadFloat4x4(reinterpret_cast<const XMFLOAT4X4*>(&transform));
     const XMMATRIX View      = XMLoadFloat4x4(reinterpret_cast<const XMFLOAT4X4*>(&RCache.xforms.m_v));

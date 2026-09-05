@@ -4,6 +4,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "IGame_Persistent.h" // g_pGamePersistent (renderer_switch)
 
 #include "EngineAPI.h"
 #include "XR_IOConsole.h"
@@ -167,7 +168,24 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     Msg("~ renderer_switch: %s -> %s", Console->GetString("renderer"), target_mode);
     const u32 t0 = Device.TimerAsync();
 
+    // 0. The game-persistent layer (UI, fonts, environment, main menu) owns
+    //    every renderer object that lives outside a level. Rather than teach
+    //    each holder to re-materialise, take it down the same way app
+    //    shutdown does and bring it back after the swap (approach A: the
+    //    level itself is reloaded by the caller). The main-menu guard in
+    //    CCC_RendererSwitch guarantees no level is loaded here.
+    const bool hadPersistent = g_pGamePersistent != nullptr;
+    if (hadPersistent)
+    {
+        Msg("~ renderer_switch: shutting down the game-persistent layer");
+        FlushLog();
+        g_pGamePersistent->OnAppEnd();
+        gameModule->destroy_persistent(g_pGamePersistent);
+        g_pGamePersistent = nullptr;
+    }
+
     // 1. Release every renderer-created object held across engine/game.
+    FlushLog();
     RenderReset_DetachAll();
 
     // 2. Renderer-scoped teardown -- keeps the window, seq* lists and game.
@@ -194,7 +212,9 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     }
 
     // 6. Bring the new renderer up (new HW device, shaders, RTs, ImGui).
+    FlushLog();
     Device.RendererBringup();
+    FlushLog();
 
     // 7. Re-create renderer-held objects against the new renderer.
     RenderReset_AttachAll();
@@ -203,10 +223,21 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     Device.seqDeviceReset.Process();
     Device.seqUIReset.Process();
 
-    // 9. Warm caches so the first visible frame isn't a hitch.
+    // 9. Bring the game-persistent layer back on top of the new renderer.
+    if (hadPersistent && gameModule)
+    {
+        Msg("~ renderer_switch: restarting the game-persistent layer");
+        FlushLog();
+        g_pGamePersistent = gameModule->create_persistent();
+        R_ASSERT(g_pGamePersistent);
+        g_pGamePersistent->OnAppStart();
+    }
+
+    // 10. Warm caches so the first visible frame isn't a hitch.
     Device.PreCache(20, false);
 
     Msg("~ renderer_switch: done [%s] in %u ms", target_mode, Device.TimerAsync() - t0);
+    FlushLog();
 }
 
 void CEngineAPI::RequestRendererSwitch(pcstr mode)

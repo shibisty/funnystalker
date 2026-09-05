@@ -5,7 +5,7 @@
 #include "FSkinnedTypes.h"
 #include "SkeletonX.h"
 #include "Layers/xrRender/BufferUtils.h"
-#include "xrEngine/EnnumerateVertices.h"
+#include "Include/xrEngine/EnnumerateVertices.h"
 #include "xrCore/xrDebug_macros.h"
 #include "xrCDB/Intersect.hpp"
 

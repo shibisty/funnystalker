@@ -16,7 +16,6 @@
 #endif
 #endif
 
-extern ENGINE_API float psHUD_FOV;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -314,7 +313,7 @@ IC void FillSprite_fpu(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, co
     const Fvector& T = dir;
 
     Fvector R;
-    R.crossproduct(T, Device.vCameraDirection).normalize_safe();
+    R.crossproduct(T, RHost().View().vCameraDirection).normalize_safe();
 
     Fvector Vr, Vt;
 
@@ -419,7 +418,7 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const 
     const Fvector& T = dir;
     Fvector R;
 
-    // R.crossproduct(T,Device.vCameraDirection).normalize_safe();
+    // R.crossproduct(T,RHost().View().vCameraDirection).normalize_safe();
 
     __m128 _t, _t1, _t2, _r, _r1, _r2;
 
@@ -428,8 +427,8 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const 
     _t = _mm_load_ss((float*)&T.x);
     _t = _mm_loadh_pi(_t, (__m64*)&T.y);
 
-    _r = _mm_load_ss((float*)&Device.vCameraDirection.x);
-    _r = _mm_loadh_pi(_r, (__m64*)&Device.vCameraDirection.y);
+    _r = _mm_load_ss((float*)&RHost().View().vCameraDirection.x);
+    _r = _mm_loadh_pi(_r, (__m64*)&RHost().View().vCameraDirection.y);
 
     _t1 = _mm_shuffle_ps(_t, _t, _MM_SHUFFLE(0, 3, 1, 2));
     _t2 = _mm_shuffle_ps(_t, _t, _MM_SHUFFLE(2, 0, 1, 3));
@@ -617,11 +616,11 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Partic
                 {
                     Fvector p;
                     m_XFORM.transform_tiny(p, m.pos);
-                    FillSprite(pv, Device.vCameraTop, Device.vCameraRight, p, lt, rb, r_x, r_y, m.color, sina, cosa);
+                    FillSprite(pv, RHost().View().vCameraTop, RHost().View().vCameraRight, p, lt, rb, r_x, r_y, m.color, sina, cosa);
                 }
                 else
                 {
-                    FillSprite(pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, sina, cosa);
+                    FillSprite(pv, RHost().View().vCameraTop, RHost().View().vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, sina, cosa);
                 }
             }
         }
@@ -644,8 +643,8 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
 
 #ifdef USE_OGL
     // Due to the big impact on performance
-    const float distSQ = Device.vCameraPosition.distance_to_sqr(m_InitialPosition) + EPS;
-    if (distSQ > _sqr(100.f*psVisDistance))
+    const float distSQ = RHost().View().vCameraPosition.distance_to_sqr(m_InitialPosition) + EPS;
+    if (distSQ > _sqr(100.f * RHost().VisDistance()))
         return;
 #endif
 
@@ -669,17 +668,17 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
             if (dwCount)
             {
 #ifndef _EDITOR
-                Fmatrix Pold = Device.mProject;
-                Fmatrix FTold = Device.mFullTransform;
+                Fmatrix Pold = RHost().View().mProject;
+                Fmatrix FTold = RHost().View().mFullTransform;
                 if (GetHudMode())
                 {
-                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                    RHost().View().mProject.build_projection(deg2rad(RHost().HUDFov() * RHost().View().fFOV), RHost().View().fASPECT, HUD_VIEWPORT_NEAR,
+                        RHost().Environment().Descriptor().far_plane);
 
-                    Device.mFullTransform.mul(Device.mProject, Device.mView);
-                    cmd_list.set_xform_project(Device.mProject);
+                    RHost().View().mFullTransform.mul(RHost().View().mProject, RHost().View().mView);
+                    cmd_list.set_xform_project(RHost().View().mProject);
                     RImplementation.rmNear(cmd_list);
-                    ApplyTexgen(cmd_list, Device.mFullTransform);
+                    ApplyTexgen(cmd_list, RHost().View().mFullTransform);
                 }
 #endif
 
@@ -695,10 +694,10 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                 if (GetHudMode())
                 {
                     RImplementation.rmNormal(cmd_list);
-                    Device.mProject = Pold;
-                    Device.mFullTransform = FTold;
-                    cmd_list.set_xform_project(Device.mProject);
-                    ApplyTexgen(cmd_list, Device.mFullTransform);
+                    RHost().View().mProject = Pold;
+                    RHost().View().mFullTransform = FTold;
+                    cmd_list.set_xform_project(RHost().View().mProject);
+                    ApplyTexgen(cmd_list, RHost().View().mFullTransform);
                 }
 #endif
             }
@@ -822,12 +821,12 @@ void CParticleEffect::Render(float, bool)
                     {
                         Fvector p;
                         m_XFORM.transform_tiny(p, m.pos);
-                        FillSprite(pv, Device.vCameraTop, Device.vCameraRight, p, lt, rb, r_x, r_y, m.color, m.rot.x);
+                        FillSprite(pv, RHost().View().vCameraTop, RHost().View().vCameraRight, p, lt, rb, r_x, r_y, m.color, m.rot.x);
                     }
                     else
                     {
                         FillSprite(
-                            pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
+                            pv, RHost().View().vCameraTop, RHost().View().vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
                     }
                 }
             }
@@ -836,17 +835,17 @@ void CParticleEffect::Render(float, bool)
             if (dwCount)
             {
 #ifndef _EDITOR
-                Fmatrix Pold = Device.mProject;
-                Fmatrix FTold = Device.mFullTransform;
+                Fmatrix Pold = RHost().View().mProject;
+                Fmatrix FTold = RHost().View().mFullTransform;
                 if (GetHudMode())
                 {
-                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                    RHost().View().mProject.build_projection(deg2rad(RHost().HUDFov() * RHost().View().fFOV), RHost().View().fASPECT, HUD_VIEWPORT_NEAR,
+                        RHost().Environment().Descriptor().far_plane);
 
-                    Device.mFullTransform.mul(Device.mProject, Device.mView);
-                    RCache.set_xform_project(Device.mProject);
+                    RHost().View().mFullTransform.mul(RHost().View().mProject, RHost().View().mView);
+                    RCache.set_xform_project(RHost().View().mProject);
                     RImplementation.rmNear();
-                    ApplyTexgen(Device.mFullTransform);
+                    ApplyTexgen(RHost().View().mFullTransform);
                 }
 #endif
 
@@ -862,10 +861,10 @@ void CParticleEffect::Render(float, bool)
                 if (GetHudMode())
                 {
                     RImplementation.rmNormal();
-                    Device.mProject = Pold;
-                    Device.mFullTransform = FTold;
-                    RCache.set_xform_project(Device.mProject);
-                    ApplyTexgen(Device.mFullTransform);
+                    RHost().View().mProject = Pold;
+                    RHost().View().mFullTransform = FTold;
+                    RCache.set_xform_project(RHost().View().mProject);
+                    ApplyTexgen(RHost().View().mFullTransform);
                 }
 #endif
             }

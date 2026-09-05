@@ -12,7 +12,7 @@ public:
     virtual void DestroyShader() = 0;
 };
 
-class CLensFlare;
+struct LensFlareData;   // Include/xrEngine/LensFlareData.h
 
 class ILensFlareRender
 {
@@ -20,7 +20,7 @@ public:
     virtual ~ILensFlareRender() { ; }
     virtual void Copy(ILensFlareRender& _in) = 0;
 
-    virtual void Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient) = 0;
+    virtual void Render(LensFlareData& owner, BOOL bSun, BOOL bFlares, BOOL bGradient) = 0;
     virtual void OnDeviceCreate() = 0;
     virtual void OnDeviceDestroy() = 0;
 };

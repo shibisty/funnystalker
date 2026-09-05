@@ -206,7 +206,7 @@ enum class EKeyContext
     Talk,
 };
 
-constexpr char GAME_ACTION_MARK = 27; // escape symbol
+#include "Include/xrEngine/GameFontData.h" // GAME_ACTION_MARK (escape symbol, shared with the font renderer)
 
 struct keyboard_key
 {

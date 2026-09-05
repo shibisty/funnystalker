@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/EngineAPI.h"
+#include "Include/xrEngine/EngineModules.h"
 
 #ifdef XRAY_STATIC_BUILD
 #    define XRRENDER_R4_API

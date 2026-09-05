@@ -1,12 +1,5 @@
 #pragma once
-
-class IPhysicsShell;
-class IPhysicsElement;
-
-class XR_NOVTABLE IObjectPhysicsCollision
-{
-public:
-    virtual ~IObjectPhysicsCollision() = default;
-    virtual const IPhysicsShell* physics_shell() const = 0;
-    virtual const IPhysicsElement* physics_character() const = 0; // depricated
-};
+// Moved to Include/xrEngine/ (architecture step 2a: contracts live below xrEngine).
+// This forwarding stub keeps old include paths compiling; new code should include
+// "Include/xrEngine/IObjectPhysicsCollision.h" directly.
+#include "Include/xrEngine/IObjectPhysicsCollision.h"

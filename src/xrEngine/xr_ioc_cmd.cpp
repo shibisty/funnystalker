@@ -759,6 +759,15 @@ extern int ps_fps_limit;
 extern int psSdkTrace;
 extern int ps_fps_limit_in_menu;
 
+#ifdef DEBUG
+class CCC_SunshaftsIntensity : public CCC_Float
+{
+public:
+    CCC_SunshaftsIntensity(pcstr N, float* V, float _min, float _max) : CCC_Float(N, V, _min, _max) {}
+    void Save(IWriter*) override {}
+};
+#endif
+
 void CCC_Register()
 {
     // General
@@ -798,7 +807,10 @@ void CCC_Register()
 #endif
 
     // Render device states
-    CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 4);
+    CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 8);
+#ifdef DEBUG
+    CMD4(CCC_SunshaftsIntensity, "r__sunshafts_intensity", &SunshaftsIntensity, 0.f, 1.f);
+#endif
     CMD4(CCC_Integer, "r__wallmarks_on_skeleton", &ps_r__WallmarksOnSkeleton, 0, 1);
 
     CMD1(CCC_Editor, "rs_editor");

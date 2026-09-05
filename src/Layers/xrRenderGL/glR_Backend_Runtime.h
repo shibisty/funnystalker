@@ -99,7 +99,7 @@ IC bool CBackend::ClearRTRect(GLuint rt, const Fcolor& color, size_t numRects, c
     {
         // The window space is inverted compared to DX
         // so we have to invert our vertical coordinates
-        const u32 bottom = Device.dwHeight - rects->bottom;
+        const u32 bottom = RHost().Frame().dwHeight - rects->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(rects->left, bottom, rects->width(), rects->height()));
@@ -127,7 +127,7 @@ IC bool CBackend::ClearZBRect(GLuint zb, float depth, size_t numRects, const Ire
     {
         // The window space is inverted compared to DX
         // so we have to invert our vertical coordinates
-        const u32 bottom = Device.dwHeight - rects->bottom;
+        const u32 bottom = RHost().Frame().dwHeight - rects->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(rects->left, bottom, rects->width(), rects->height()));
@@ -359,7 +359,7 @@ IC void CBackend::set_Scissor(const Irect* R)
 
         // The window space is inverted compared to DX,
         // so we have to invert our vertical coordinates
-        u32 bottom = Device.dwHeight - R->bottom;
+        u32 bottom = RHost().Frame().dwHeight - R->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(R->left, bottom, R->width(), R->height()));

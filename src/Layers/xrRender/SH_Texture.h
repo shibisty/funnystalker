@@ -3,7 +3,7 @@
 #include "xrCore/xr_resource.h"
 
 class CAviPlayerCustom;
-class ENGINE_API CTheoraSurface;
+class CTheoraSurface; // renderer-owned since 2b.3a (was ENGINE_API)
 
 namespace xray::render::RENDER_NAMESPACE
 {

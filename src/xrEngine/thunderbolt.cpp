@@ -240,7 +240,7 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     else
     {
         next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
-        current->snd.play_no_feedback(0, 0, dist / 300.f, &pos, 0, 0, &Fvector2().set(dist / 2, dist * 2.f));
+        current_desc()->snd.play_no_feedback(0, 0, dist / 300.f, &pos, 0, 0, &Fvector2().set(dist / 2, dist * 2.f));
     }
 
     current_direction.invert(); // for env-sun
@@ -269,7 +269,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         current_time += Device.fTimeDelta;
         Fvector fClr;
         int frame;
-        u32 uClr = current->color_anim->CalculateRGB(current_time / life_time, frame);
+        u32 uClr = current_desc()->color_anim->CalculateRGB(current_time / life_time, frame);
         fClr.set(clampr(float(color_get_R(uClr) / 255.f), 0.f, 1.f), clampr(float(color_get_G(uClr) / 255.f), 0.f, 1.f),
             clampr(float(color_get_B(uClr) / 255.f), 0.f, 1.f));
 

@@ -83,6 +83,12 @@ target_sources(xrRender_GL PRIVATE
     ../xrRender/dxWallMarkArray.h
     ../xrRender/ETextureParams.cpp
     ../xrRender/ETextureParams.h
+    ../xrRender/xrImage_Resampler.cpp
+    ../xrRender/xrImage_Resampler.h
+    ../xrRender/xrTheora_Stream.cpp
+    ../xrRender/xrTheora_Stream.h
+    ../xrRender/xrTheora_Surface.cpp
+    ../xrRender/xrTheora_Surface.h
     ../xrRender/FBasicVisual.cpp
     ../xrRender/FBasicVisual.h
     ../xrRender/FHierrarhyVisual.cpp
@@ -407,7 +413,6 @@ target_link_libraries(xrRender_GL
     xrAPI
     xrCDB
     xrCore
-    xrEngine
     xrMaterialSystem
     xrParticles
     xrScriptEngine

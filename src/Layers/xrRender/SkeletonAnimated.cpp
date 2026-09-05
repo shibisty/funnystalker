@@ -12,7 +12,6 @@
 #include "xrCore/dump_string.h"
 #endif
 
-extern ENGINE_API shared_str current_player_hud_sect;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -521,9 +520,9 @@ void CKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_ble
         for (; I != E; I++)
         {
             CBlend& B = *(*I);
-            if (!b_force && B.dwFrame == Device.dwFrame)
+            if (!b_force && B.dwFrame == RHost().Frame().dwFrame)
                 continue;
-            B.dwFrame = Device.dwFrame;
+            B.dwFrame = RHost().Frame().dwFrame;
             if (B.update(dt, B.Callback) && !leave_blends)
             {
                 DestroyCycle(B);
@@ -596,23 +595,23 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
 void CKinematicsAnimated::UpdateTracks()
 {
     _DBG_SINGLE_USE_MARKER;
-    if (Update_LastTime == Device.dwTimeGlobal)
+    if (Update_LastTime == RHost().Frame().dwTimeGlobal)
         return;
 
     ZoneScoped;
 
-    u32 DT = Device.dwTimeGlobal - Update_LastTime;
+    u32 DT = RHost().Frame().dwTimeGlobal - Update_LastTime;
     if (DT > 66)
         DT = 66;
     float dt = float(DT) / 1000.f;
 
     if (GetUpdateTracksCalback())
     {
-        if ((*GetUpdateTracksCalback())(float(Device.dwTimeGlobal - Update_LastTime) / 1000.f, *this))
-            Update_LastTime = Device.dwTimeGlobal;
+        if ((*GetUpdateTracksCalback())(float(RHost().Frame().dwTimeGlobal - Update_LastTime) / 1000.f, *this))
+            Update_LastTime = RHost().Frame().dwTimeGlobal;
         return;
     }
-    Update_LastTime = Device.dwTimeGlobal;
+    Update_LastTime = RHost().Frame().dwTimeGlobal;
     LL_UpdateTracks(dt, false, false);
 }
 
@@ -737,7 +736,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
                 Msg("! Can't find motion file '%s'.", nm);
                 return;
 #else
-                xrDebug::Fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, current_player_hud_sect.c_str(), N);
+                xrDebug::Fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, RHost().PlayerHudSection(), N);
 #endif
             }
         }
@@ -756,7 +755,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         else
         {
             m_Motions.pop_back();
-            Msg("! error in model [%s]. Unable to load motion file '%s', section '%s'.", N, _path, current_player_hud_sect.c_str());
+            Msg("! error in model [%s]. Unable to load motion file '%s', section '%s'.", N, _path, RHost().PlayerHudSection());
         }
     };
 
@@ -766,7 +765,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         string_path items_nm;
         data->r_stringZ(items_nm, sizeof(items_nm));
         u32 set_cnt = _GetItemCount(items_nm);
-        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("section '%s'\nmodel '%s'", RHost().PlayerHudSection(), N).c_str());
         m_Motions.reserve(set_cnt);
         string_path nm;
         for (u32 k = 0; k < set_cnt; ++k)
@@ -829,7 +828,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         m_Motions.back().motions.create(nm, data, bones);
     }
 
-    R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+    R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", RHost().PlayerHudSection(), N).c_str());
 
     m_Partition = m_Motions[0].motions.partition();
     m_Partition->load(this, N);

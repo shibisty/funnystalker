@@ -15,6 +15,8 @@
 #include <string>
 #include <thread>
 
+#include "xrCore/Debug/StackTrace.h" // BuildStackTrace(PCONTEXT) for the hang dump
+
 // Always request high performance GPU - same contract as xr_3da/entry_point.cpp,
 // and it must live in the module that the OS loads first for the process.
 extern "C"
@@ -153,6 +155,8 @@ void TakeSnapshot()
 // этот же такт называет виновника.
 std::atomic<u32> s_stat_wait_us{0};
 std::atomic<u32> s_stat_frame_us{0};
+// steady_clock ticks (us) when the current engine frame began; 0 between frames.
+std::atomic<long long> s_frame_begin_us{0};
 
 void StatMax(std::atomic<u32>& stat, u32 value)
 {
@@ -405,7 +409,9 @@ void EngineThread(StartRequest* request)
             const auto before = std::chrono::steady_clock::now();
             SdkGate gate;
             const auto begin = std::chrono::steady_clock::now();
+            s_frame_begin_us.store(std::chrono::duration_cast<std::chrono::microseconds>(begin.time_since_epoch()).count(), std::memory_order_release);
             FrameHere();
+            s_frame_begin_us.store(0, std::memory_order_release);
             const auto end = std::chrono::steady_clock::now();
             StatMax(s_stat_wait_us, u32(std::chrono::duration_cast<std::chrono::microseconds>(begin - before).count()));
             StatMax(s_stat_frame_us, u32(std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count()));
@@ -521,6 +527,45 @@ int xrsdk_frame_stats(float* out2)
     out2[0] = float(s_stat_wait_us.exchange(0)) / 1000.f;
     out2[1] = float(s_stat_frame_us.exchange(0)) / 1000.f;
     return s_running ? 1 : 0;
+}
+
+int xrsdk_frame_running_ms(void)
+{
+    const long long begin = s_frame_begin_us.load(std::memory_order_acquire);
+    if (!begin)
+        return 0;
+    const long long now = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    return int((now - begin) / 1000);
+}
+
+int xrsdk_dump_engine_stack(const char* reason)
+{
+#if defined(XR_PLATFORM_WINDOWS)
+    if (!s_thread.joinable() || std::this_thread::get_id() == s_engine_thread)
+        return 0;
+    HANDLE thread = static_cast<HANDLE>(s_thread.native_handle());
+    // Capture the context while suspended, but walk and log after resuming:
+    // the walk allocates and logs, and the engine thread may be parked inside
+    // the allocator or the log lock. For a hung thread the stack is stable.
+    CONTEXT ctx{};
+    ctx.ContextFlags = CONTEXT_FULL;
+    if (SuspendThread(thread) == DWORD(-1))
+        return 0;
+    const BOOL got = GetThreadContext(thread, &ctx);
+    ResumeThread(thread);
+    if (!got)
+        return 0;
+    xr_vector<xr_string> frames = BuildStackTrace(&ctx, 256);
+    Msg("! xrSdk: engine thread stack (%s), frame running for %d ms:", reason ? reason : "", xrsdk_frame_running_ms());
+    for (const auto& f : frames)
+        Msg("%s", f.c_str());
+    FlushLog();
+    return int(frames.size());
+#else
+    (void)reason;
+    return 0;
+#endif
 }
 
 int xrsdk_alive(void)

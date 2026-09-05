@@ -2,7 +2,7 @@
 
 //#include "xr_effgamma.h"
 #include "xrCore/Media/Image.hpp"
-#include "xrEngine/xrImage_Resampler.h"
+#include "Layers/xrRender/xrImage_Resampler.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,17 +25,17 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         string64 time;
         string_path buf;
         xr_sprintf(buf, sizeof(buf), "ss_%s_%s_(%s).%s", Core.UserName, timestamp(time),
-            g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu", extension);
+            RHost().HasLevel() ? RHost().LevelName().c_str() : "mainmenu", extension);
 
         IWriter* fs = FS.w_open("$screenshots$", buf);
         R_ASSERT(fs);
 
         xr_vector<u8> pixels;
-        pixels.resize(Device.dwWidth * Device.dwHeight * 3);
+        pixels.resize(RHost().Frame().dwWidth * RHost().Frame().dwHeight * 3);
 
-        glReadPixels(0, 0, Device.dwWidth, Device.dwHeight, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+        glReadPixels(0, 0, RHost().Frame().dwWidth, RHost().Frame().dwHeight, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
 
-        Image img{ Device.dwWidth, Device.dwHeight, pixels.data(), ImageDataFormat::RGB8 };
+        Image img{ RHost().Frame().dwWidth, RHost().Frame().dwHeight, pixels.data(), ImageDataFormat::RGB8 };
         if (!img.SaveJPEG(*fs, 100, true))
             Log("! Failed to make a screenshot.");
 

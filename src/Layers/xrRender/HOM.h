@@ -3,8 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Render.h"
+#include "Include/xrRender/Render.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

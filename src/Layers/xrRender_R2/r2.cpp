@@ -3,9 +3,8 @@
 
 #include "xrCore/PostProcess/PPInfo.hpp"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrEngine/IGameFont.hpp"
+#include "Include/xrEngine/IPerformanceAlert.hpp"
 
 #include "Layers/xrRender/FBasicVisual.h"
 #include "Layers/xrRender/SkeletonCustom.h"
@@ -82,16 +81,16 @@ static class cl_pos_decompress_params : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
 #if defined(USE_DX11)
-        const float VertTan = -1.0f * tanf(deg2rad(Device.fFOV / 2.0f));
-        const float HorzTan = -VertTan / Device.fASPECT;
+        const float VertTan = -1.0f * tanf(deg2rad(RHost().View().fFOV / 2.0f));
+        const float HorzTan = -VertTan / RHost().View().fASPECT;
 #elif defined(USE_OGL)
-        const float VertTan = tanf(deg2rad(Device.fFOV / 2.0f));
-        const float HorzTan = VertTan / Device.fASPECT;
+        const float VertTan = tanf(deg2rad(RHost().View().fFOV / 2.0f));
+        const float HorzTan = VertTan / RHost().View().fASPECT;
 #else
 #   error No graphics API selected or enabled!
 #endif
         cmd_list.set_c(
-            C, HorzTan, VertTan, (2.0f * HorzTan) / (float)Device.dwWidth, (2.0f * VertTan) / (float)Device.dwHeight);
+            C, HorzTan, VertTan, (2.0f * HorzTan) / (float)RHost().Frame().dwWidth, (2.0f * VertTan) / (float)RHost().Frame().dwHeight);
     }
 } binder_pos_decompress_params;
 
@@ -99,8 +98,8 @@ static class cl_pos_decompress_params2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, (float)Device.dwWidth, (float)Device.dwHeight, 1.0f / (float)Device.dwWidth,
-            1.0f / (float)Device.dwHeight);
+        cmd_list.set_c(C, (float)RHost().Frame().dwWidth, (float)RHost().Frame().dwHeight, 1.0f / (float)RHost().Frame().dwWidth,
+            1.0f / (float)RHost().Frame().dwHeight);
     }
 } binder_pos_decompress_params2;
 
@@ -108,7 +107,7 @@ static class cl_water_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& env = RHost().Environment().Descriptor();
         const float fValue = env.m_fWaterIntensity;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
@@ -118,7 +117,7 @@ static class cl_sun_shafts_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& env = RHost().Environment().Descriptor();
         const float fValue = env.m_fSunShaftsIntensity;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
@@ -200,7 +199,7 @@ void CRender::create()
 {
     ZoneScoped;
 
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 0x12345678);
+    RHost().SeqFrame().Add(this, REG_PRIORITY_HIGH + 0x12345678);
 
     m_skinning = -1;
     m_MSAASample = -1;
@@ -520,7 +519,7 @@ void CRender::create()
 #if defined(USE_DX11)
     FluidManager.Initialize(70, 70, 70);
     //	FluidManager.Initialize( 100, 100, 100 );
-    FluidManager.SetScreenSize(Device.dwWidth, Device.dwHeight);
+    FluidManager.SetScreenSize(RHost().Frame().dwWidth, RHost().Frame().dwHeight);
 #endif
 }
 
@@ -534,7 +533,7 @@ void CRender::destroy()
     xr_delete(Models);
     xr_delete(Target);
     PSLibrary.OnDestroy();
-    Device.seqFrame.Remove(this);
+    RHost().SeqFrame().Remove(this);
 }
 
 void CRender::reset_begin()
@@ -605,7 +604,7 @@ void CRender::reset_end()
     //-AVO
 
 #if defined(USE_DX11)
-    FluidManager.SetScreenSize(Device.dwWidth, Device.dwHeight);
+    FluidManager.SetScreenSize(RHost().Frame().dwWidth, RHost().Frame().dwHeight);
 #endif
 
     cleanup_contexts();
@@ -620,9 +619,9 @@ void CRender::OnCameraUpdated()
     ZoneScoped;
 
     // Frustum
-    ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+    ViewBase.CreateFromMatrix(RHost().View().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
-    if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
+    if (RHost().MainMenuActiveOrLevelNotExist())
         return;
 
     // Кадр, который не дойдёт до рендера (устройство потеряно, окно ещё не
@@ -647,7 +646,7 @@ void CRender::OnFrame()
 
     Models->DeleteQueue();
 
-    if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
+    if (RHost().MainMenuActiveOrLevelNotExist())
         return;
 }
 

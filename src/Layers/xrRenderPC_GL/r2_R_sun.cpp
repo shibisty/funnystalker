@@ -2,8 +2,7 @@
 
 #include "r2_R_sun_support.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/IRenderable.h"
+#include "Include/xrEngine/IRenderable.h"
 #include "Layers/xrRender/FBasicVisual.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
@@ -62,9 +61,9 @@ void render_sun_old::render_sun()
     // calculate view-frustum bounds in world space
     glm::mat4 ex_full, ex_project, ex_full_inverse;
     {
-        float _far_ = std::min(ps_r2_sun_far, g_pGamePersistent->Environment().CurrentEnv.far_plane);
-        ex_project = glm::perspective(deg2rad(Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, _far_);
-        ex_full = ex_project * glm::make_mat4x4(&Device.mView.m[0][0]);
+        float _far_ = std::min(ps_r2_sun_far, RHost().Environment().Descriptor().far_plane);
+        ex_project = glm::perspective(deg2rad(RHost().View().fFOV), RHost().View().fASPECT, VIEWPORT_NEAR, _far_);
+        ex_full = ex_project * glm::make_mat4x4(&RHost().View().mView.m[0][0]);
         ex_full_inverse = glm::inverse(ex_full);
     }
 
@@ -97,7 +96,7 @@ void render_sun_old::render_sun()
         hull.compute_caster_model(cull_planes, sun->direction);
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RHost().View().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -165,7 +164,7 @@ void render_sun_old::render_sun()
     }
 
     //	Prepare to interact with D3DX code
-    const glm::mat4 m_View = glm::make_mat4x4(&Device.mView.m[0][0]);
+    const glm::mat4 m_View = glm::make_mat4x4(&RHost().View().mView.m[0][0]);
     const glm::mat4 m_Projection = ex_project;
     glm::vec3 m_lightDir = -glm::vec3(sun->direction.x, sun->direction.y, sun->direction.z);
 
@@ -422,10 +421,10 @@ void render_sun_old::render_sun()
         b_receivers = view_clipper.clipped_AABB(s_receivers, xform);
         Fmatrix x_project, x_full, x_full_inverse;
         {
-            //x_project.build_projection	(deg2rad(Device.fFOV),Device.fASPECT,ps_r2_sun_near,ps_r2_sun_near+tweak_guaranteed_range);
-            x_project.build_projection(deg2rad(Device.fFOV), Device.fASPECT,VIEWPORT_NEAR,
+            //x_project.build_projection	(deg2rad(RHost().View().fFOV),RHost().View().fASPECT,ps_r2_sun_near,ps_r2_sun_near+tweak_guaranteed_range);
+            x_project.build_projection(deg2rad(RHost().View().fFOV), RHost().View().fASPECT,VIEWPORT_NEAR,
                                        ps_r2_sun_near + tweak_guaranteed_range);
-            x_full.mul(x_project, Device.mView);
+            x_full.mul(x_project, RHost().View().mView);
             XRMatrixInverse(&x_full_inverse, nullptr, x_full);
         }
         for (const auto& corner : sun::corners)
@@ -525,8 +524,8 @@ void render_sun_old::render_sun()
 
     // Restore XForms
     RCache.set_xform_world(Fidentity);
-    RCache.set_xform_view(Device.mView);
-    RCache.set_xform_project(Device.mProject);
+    RCache.set_xform_view(RHost().View().mView);
+    RCache.set_xform_project(RHost().View().mProject);
 }
 
 void render_sun_old::render_sun_near()
@@ -534,8 +533,8 @@ void render_sun_old::render_sun_near()
     // calculate view-frustum bounds in world space
     glm::mat4 ex_full_inverse;
     {
-        glm::mat4 ex_project = glm::perspective(deg2rad(Device.fFOV), Device.fASPECT,VIEWPORT_NEAR, ps_r2_sun_near);
-        ex_full_inverse = glm::inverse(ex_project * glm::make_mat4x4(&Device.mView.m[0][0]));
+        glm::mat4 ex_project = glm::perspective(deg2rad(RHost().View().fFOV), RHost().View().fASPECT,VIEWPORT_NEAR, ps_r2_sun_near);
+        ex_full_inverse = glm::inverse(ex_project * glm::make_mat4x4(&RHost().View().mView.m[0][0]));
     }
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -576,7 +575,7 @@ void render_sun_old::render_sun_near()
 #endif
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RHost().View().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -621,7 +620,7 @@ void render_sun_old::render_sun_near()
 
         // snap view-position to pixel
         cull_xform = mdir_Project * mdir_View;
-        Fvector cam_proj = wform(cull_xform, Device.vCameraPosition);
+        Fvector cam_proj = wform(cull_xform, RHost().View().vCameraPosition);
         Fvector cam_pixel = wform(m_viewport, cam_proj);
         cam_pixel.x = floorf(cam_pixel.x);
         cam_pixel.y = floorf(cam_pixel.y);
@@ -717,8 +716,8 @@ void render_sun_old::render_sun_near()
 
     // Restore XForms
     RCache.set_xform_world(Fidentity);
-    RCache.set_xform_view(Device.mView);
-    RCache.set_xform_project(Device.mProject);
+    RCache.set_xform_view(RHost().View().mView);
+    RCache.set_xform_project(RHost().View().mProject);
 }
 
 void render_sun_old::render_sun_filtered() const

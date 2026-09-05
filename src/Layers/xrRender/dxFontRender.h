@@ -2,7 +2,7 @@
 
 #include "Include/xrRender/FontRender.h"
 
-#include "xrEngine/GameFont.h"
+#include "Include/xrEngine/GameFontData.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -13,10 +13,10 @@ public:
     ~dxFontRender() override;
 
     void Initialize(cpcstr cShader, cpcstr cTexture) override;
-    void OnRender(CGameFont& owner) override;
+    void OnRender(IGameFont& font, GameFontData& data) override;
 
 private:
-    inline void ImprintChar(Fvector l, const CGameFont& owner, FVF::TL*& v, float& X, float Y2, u32 clr2, float Y, u32 clr, xr_wide_char* wsStr, int j);
+    inline void ImprintChar(Fvector l, const GameFontData& data, FVF::TL*& v, float& X, float Y2, u32 clr2, float Y, u32 clr, xr_wide_char* wsStr, int j);
 
 private:
     ref_shader pShader;

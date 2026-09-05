@@ -22,6 +22,7 @@ class CScriptEngine;
 class AISpaceBase;
 class ISoundManager;
 class UICore;
+class IRenderHost;
 
 class XRAPI_API EngineGlobalEnvironment
 {
@@ -37,6 +38,9 @@ public:
     UICore* UI;
 
     bool isDedicatedServer;
+
+    // Installed by the engine (CRenderDevice); read by the renderer via RHost().
+    IRenderHost* RenderHost;
 };
 
 extern XRAPI_API EngineGlobalEnvironment GEnv;

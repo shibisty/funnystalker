@@ -1,7 +1,7 @@
 #pragma once
 
 #include "xrCore/_flags.h"
-#include "xrEngine/IPhysicsShell.h"
+#include "Include/xrEngine/IPhysicsShell.h"
 
 #include "PHDefs.h"
 #include "PhysicsCommon.h"

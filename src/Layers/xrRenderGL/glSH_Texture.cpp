@@ -4,9 +4,9 @@
 #include "../xrRender/ResourceManager.h"
 
 #ifdef XR_PLATFORM_WINDOWS // TODO
-#include "xrEngine/tntQAVI.h"
+#include "Layers/xrRender/tntQAVI.h"
 #endif
-#include "xrEngine/xrTheora_Surface.h"
+#include "Layers/xrRender/xrTheora_Surface.h"
 
 #define PRIORITY_HIGH   12
 #define PRIORITY_NORMAL 8
@@ -78,7 +78,7 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
     CHK_GL(glActiveTexture(GL_TEXTURE0 + dwStage));
     CHK_GL(glBindTexture(desc, pSurface));
 
-    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : Device.dwTimeContinual))
+    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : RHost().Frame().dwTimeContinual))
     {
         u32* pBits;
         u32 _w = pTheora->Width(true);
@@ -120,7 +120,7 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
 void CTexture::apply_seq(CBackend& cmd_list, u32 dwStage)
 {
     // SEQ
-    u32 frame = Device.dwTimeContinual / seqMSPF; //Device.dwTimeGlobal
+    u32 frame = RHost().Frame().dwTimeContinual / seqMSPF; //RHost().Frame().dwTimeGlobal
     u32 frame_data = seqDATA.size();
     if (flags.seqCycles)
     {
@@ -189,7 +189,7 @@ void CTexture::Load()
         else
         {
             flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
-            pTheora->Play(TRUE, Device.dwTimeContinual);
+            pTheora->Play(TRUE, RHost().Frame().dwTimeContinual);
 
             // Now create texture
             GLuint pTexture = 0;
@@ -348,7 +348,7 @@ void CTexture::desc_update()
 
 void CTexture::video_Play(BOOL looped, u32 _time)
 {
-    if (pTheora) pTheora->Play(looped, _time != 0xFFFFFFFF ? (m_play_time = _time) : Device.dwTimeContinual);
+    if (pTheora) pTheora->Play(looped, _time != 0xFFFFFFFF ? (m_play_time = _time) : RHost().Frame().dwTimeContinual);
 }
 
 void CTexture::video_Pause(BOOL state) const

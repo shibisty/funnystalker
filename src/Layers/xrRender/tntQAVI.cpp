@@ -472,7 +472,7 @@ int CAviPlayerCustom::SetSpeed(int nPercent)
 u32 CAviPlayerCustom::CalcFrame()
 {
     if (0 == m_dwFirstFrameOffset)
-        m_dwFirstFrameOffset = Device.dwTimeContinual - 1;
+        m_dwFirstFrameOffset = RHost().Frame().dwTimeContinual - 1;
 
-    return u32(floor((Device.dwTimeContinual - m_dwFirstFrameOffset) * m_fCurrentRate / 1000.0f)) % m_dwFrameTotal;
+    return u32(floor((RHost().Frame().dwTimeContinual - m_dwFirstFrameOffset) * m_fCurrentRate / 1000.0f)) % m_dwFrameTotal;
 }

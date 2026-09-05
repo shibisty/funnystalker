@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/EnvironmentRender.h"
+#include "Include/xrRender/EnvironmentState.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -11,7 +12,7 @@ class dxEnvDescriptorRender : public IEnvDescriptorRender
     friend class dxEnvironmentRender;
 
 public:
-    virtual void OnDeviceCreate(CEnvDescriptor& owner);
+    virtual void OnDeviceCreate(EnvDescriptorData& owner);
     virtual void OnDeviceDestroy();
 
     virtual void Copy(IEnvDescriptorRender& _in);
@@ -28,12 +29,12 @@ public:
     dxEnvironmentRender();
     virtual void Copy(IEnvironmentRender& _in);
 
-    virtual void RenderSky(CEnvironment& env);
-    virtual void RenderClouds(CEnvironment& env);
+    virtual void RenderSky(IEnvironmentState& env);
+    virtual void RenderClouds(IEnvironmentState& env);
     virtual void OnDeviceCreate();
     virtual void OnDeviceDestroy();
     virtual void Clear();
-    virtual void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB);
+    virtual void lerp(EnvDescriptorData& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB);
     virtual particles_systems::library_interface const& particles_systems_library();
 
 private:

@@ -3,9 +3,7 @@
 #include "FHierrarhyVisual.h"
 #include "SkeletonCustom.h"
 #include "xrCore/Threading/ParallelFor.hpp"
-#include "xrEngine/CustomHUD.h"
-#include "xrEngine/IRenderable.h"
-#include "xrEngine/xr_object.h"
+#include "Include/xrEngine/IRenderable.h"
 
 #include "FLOD.h"
 #include "LightTrack.h"
@@ -28,12 +26,12 @@ float r_ssaHZBvsTEX;
 ICF float CalcSSA(float& distSQ, Fvector& C, dxRender_Visual* V)
 {
     float R = V->vis.sphere.R + 0;
-    distSQ = Device.vCameraPosition.distance_to_sqr(C) + EPS;
+    distSQ = RHost().View().vCameraPosition.distance_to_sqr(C) + EPS;
     return R / distSQ;
 }
 ICF float CalcSSA(float& distSQ, Fvector& C, float R)
 {
-    distSQ = Device.vCameraPosition.distance_to_sqr(C) + EPS;
+    distSQ = RHost().View().vCameraPosition.distance_to_sqr(C) + EPS;
     return R / distSQ;
 }
 
@@ -48,9 +46,9 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
     pVisual->vis.marker[context_id] = marker;
 
 #if RENDER == R_R1
-    if (RI.o.vis_intersect && (pVisual->vis.accept_frame != Device.dwFrame))
+    if (RI.o.vis_intersect && (pVisual->vis.accept_frame != RHost().Frame().dwFrame))
         return;
-    pVisual->vis.accept_frame = Device.dwFrame;
+    pVisual->vis.accept_frame = RHost().Frame().dwFrame;
 #endif
 
     float distSQ;
@@ -165,9 +163,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
     pVisual->vis.marker[context_id] = marker;
 
 #if RENDER == R_R1
-    if (RI.o.vis_intersect && (pVisual->vis.accept_frame != Device.dwFrame))
+    if (RI.o.vis_intersect && (pVisual->vis.accept_frame != RHost().Frame().dwFrame))
         return;
-    pVisual->vis.accept_frame = Device.dwFrame;
+    pVisual->vis.accept_frame = RHost().Frame().dwFrame;
 #endif
 
     float distSQ;
@@ -734,8 +732,8 @@ void R_dsgraph_structure::build_subspace()
 
     if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
     {
-        if (g_pGameLevel)
-            g_pGameLevel->pHUD->Render_Last(context_id);
+        if (RHost().HasLevel())
+            RHost().HUD()->Render_Last(context_id);
         return;
     }
 
@@ -748,7 +746,7 @@ void R_dsgraph_structure::build_subspace()
     static_geo_tasks.resize(PortalTraverser.r_sectors.size());
 #endif
 
-    if (psDeviceFlags.test(rsDrawStatic))
+    if (RHost().DeviceFlags().test(rsDrawStatic))
     {
         for (u32 s_it = 0; s_it < PortalTraverser.r_sectors.size(); s_it++)
         {
@@ -786,12 +784,12 @@ void R_dsgraph_structure::build_subspace()
         }
     }
 
-    const bool collect_dynamic_any = (o.spatial_types != 0) && psDeviceFlags.test(rsDrawDynamic);
+    const bool collect_dynamic_any = (o.spatial_types != 0) && RHost().DeviceFlags().test(rsDrawDynamic);
 
     if (collect_dynamic_any)
     {
         // Traverse object database
-        g_pGamePersistent->SpatialSpace.q_frustum(lstRenderables, o.spatial_traverse_flags, o.spatial_types, o.view_frustum);
+        RHost().SpatialSpace().q_frustum(lstRenderables, o.spatial_traverse_flags, o.spatial_types, o.view_frustum);
 
         if (o.spatial_traverse_flags & ISpatial_DB::O_ORDERED) // this should be inside of query functions
         {
@@ -814,10 +812,10 @@ void R_dsgraph_structure::build_subspace()
                     uID_LTRACK = RImplementation.uLastLTRACK % lstRenderables.size();
 
                 // update light-vis for current entity / actor
-                IGameObject* O = g_pGameLevel->CurrentViewEntity();
+                IRenderable* O = RHost().ViewEntityRenderable();
                 if (O)
                 {
-                    CROS_impl* R = (CROS_impl*)O->ROS();
+                    CROS_impl* R = (CROS_impl*)O->renderable_ROS();
                     if (R)
                         R->update(O);
                 }
@@ -912,7 +910,7 @@ void R_dsgraph_structure::build_subspace()
             }
         }
 
-        if (g_pGameLevel)
+        if (RHost().HasLevel())
         {
 #if RENDER != R_R1
             // Actor Shadow (Sun + Light)
@@ -920,7 +918,7 @@ void R_dsgraph_structure::build_subspace()
             {
                 do
                 {
-                    IGameObject* viewEntity = g_pGameLevel->CurrentViewEntity();
+                    ISpatial* viewEntity = RHost().ViewEntitySpatial();
                     if (viewEntity == nullptr)
                         break;
                     const auto& entity_pos = viewEntity->spatial_sector_point();
@@ -938,14 +936,14 @@ void R_dsgraph_structure::build_subspace()
                             continue;
 
                         // renderable
-                        g_pGameLevel->pHUD->Render_First(context_id);
+                        RHost().HUD()->Render_First(context_id);
                     }
                 } while (0);
             }
 #endif
 
             if (o.is_main_pass)
-                g_pGameLevel->pHUD->Render_Last(context_id);
+                RHost().HUD()->Render_Last(context_id);
         }
     }
 

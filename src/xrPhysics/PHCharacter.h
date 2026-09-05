@@ -6,7 +6,7 @@
 #include "xrServerEntities/alife_space.h"
 #include "PHDisabling.h"
 
-#include "xrEngine/IPhysicsShell.h"
+#include "Include/xrEngine/IPhysicsShell.h"
 
 class IPhysicsShellHolder;
 class IClimableObject;

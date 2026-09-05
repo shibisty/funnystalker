@@ -112,7 +112,7 @@ CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 sam
         CRT* RT = xr_new<CRT>();
         RT->dwFlags |= xr_resource_flagged::RF_REGISTERED;
         m_rtargets.emplace(RT->set_name(Name), RT);
-        if (Device.b_is_Ready)
+        if (RHost().IsReady())
             RT->create(Name, w, h, f, sampleCount, slices_num, flags);
         return RT;
     }
@@ -148,7 +148,7 @@ CRTC* CResourceManager::_CreateRTC(LPCSTR Name, u32 size, D3DFORMAT f)
         CRTC* RT = xr_new<CRTC>();
         RT->dwFlags |= xr_resource_flagged::RF_REGISTERED;
         m_rtargets_c.emplace(RT->set_name(Name), RT);
-        if (Device.b_is_Ready)
+        if (RHost().IsReady())
             RT->create(Name, size, f);
         return RT;
     }
@@ -252,7 +252,7 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
     T->dwFlags |= xr_resource_flagged::RF_REGISTERED;
     m_textures.emplace(T->set_name(Name), T);
     T->Preload();
-    if (Device.b_is_Ready && !bDeferredLoad)
+    if (RHost().IsReady() && !bDeferredLoad)
         T->Load();
     return T;
 }

@@ -421,7 +421,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     // Shadow of Chernobyl compatibility
     // Mirrors xrRenderPC_GL/rgl_shaders.cpp - SoC lightmaps and tonemapping
     // differ from CoP, and the r3 shaders gate those differences on this macro.
-    appendShaderOption(ShadowOfChernobylMode, "USE_SHOC_RESOURCES", "1");
+    appendShaderOption(RHost().IsShadowOfChernobylMode(), "USE_SHOC_RESOURCES", "1");
 
     // Be carefull!!!!! this should be at the end to correctly generate
     // compiled shader name;

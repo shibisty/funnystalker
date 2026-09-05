@@ -105,9 +105,13 @@ BIND_LABELS: dict[str, str] = {
     "next_slot": "Next slot", "prev_slot": "Previous slot",
 }
 
-# Переменные, которые нельзя менять на лету: смена рендера требует перезапуска
-# процесса (см. xr_ioc_cmd.cpp — движок не поддерживает её в рантайме).
-READ_ONLY = {"renderer"}
+# Переменные, которые нельзя менять на лету. Смена рендера ("renderer") живая,
+# но идёт не голой консольной командой, а через хост (on_renderer_switch):
+# движок меняет рендер только без загруженного уровня, поэтому хост выгружает
+# уровень, переключает и грузит его заново.
+READ_ONLY: set[str] = set()
+# Переменные, применение которых делегируется хосту (имя -> атрибут-хук).
+HOST_APPLIED = {"renderer": "on_renderer_switch"}
 
 
 # Развёрнуты те группы, где строк немного и они нужны почти всегда.
@@ -141,6 +145,9 @@ class SettingsPanel(QWidget):
     def __init__(self, engine, parent=None) -> None:
         super().__init__(parent)
         self._engine = engine
+        # Хук хоста для "renderer": callable(mode). Пока не задан, строка
+        # остаётся read-only.
+        self.on_renderer_switch = None
         self._rows: list[_Row] = []
         self._root = None   # корень набора ресурсов: оттуда читаются привязки
 
@@ -338,7 +345,8 @@ class SettingsPanel(QWidget):
 
     def _editor_for(self, row: dict) -> QWidget | None:
         name, kind, value = row["name"], row["kind"], row["value"]
-        read_only = name in READ_ONLY
+        read_only = name in READ_ONLY or (
+            name in HOST_APPLIED and getattr(self, HOST_APPLIED[name], None) is None)
 
         if kind == "bool":
             box = QCheckBox()
@@ -355,6 +363,8 @@ class SettingsPanel(QWidget):
             combo.setEnabled(not read_only)
             if read_only:
                 combo.setToolTip(tr("Changing this requires a restart"))
+            elif name == "renderer":
+                combo.setToolTip(tr("Switches the renderer; the level is reloaded around the swap - save the scene first"))
             combo.currentTextChanged.connect(lambda text, n=name: self._apply(n, text))
             return combo
 
@@ -433,6 +443,12 @@ class SettingsPanel(QWidget):
     # -- применение --------------------------------------------------------
 
     def _apply(self, name: str, value: str) -> None:
+        hook = HOST_APPLIED.get(name)
+        if hook is not None:
+            fn = getattr(self, hook, None)
+            if fn is not None:
+                fn(value)
+                return
         self._engine.console(f"{name} {value}")
 
     @staticmethod

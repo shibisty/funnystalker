@@ -50,6 +50,12 @@ void CEnvironment::RenderFlares()
     eff_LensFlare->Render(false, true, true);
 }
 
+void CEnvironment::RenderLensFlare(bool bSun, bool bFlares, bool bGradient)
+{
+    if (eff_LensFlare)
+        eff_LensFlare->Render(bSun, bFlares, bGradient);
+}
+
 void CEnvironment::RenderLast()
 {
 #ifndef _EDITOR

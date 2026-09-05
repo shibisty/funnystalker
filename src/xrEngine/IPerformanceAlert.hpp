@@ -1,10 +1,5 @@
 #pragma once
-
-class IGameFont;
-
-class IPerformanceAlert
-{
-public:
-    virtual void Reset() = 0;
-    virtual void Print(IGameFont& font, const char* format, ...) = 0;
-};
+// Moved to Include/xrEngine/ (architecture step 2a: contracts live below xrEngine).
+// This forwarding stub keeps old include paths compiling; new code should include
+// "Include/xrEngine/IPerformanceAlert.hpp" directly.
+#include "Include/xrEngine/IPerformanceAlert.hpp"

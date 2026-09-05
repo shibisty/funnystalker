@@ -140,12 +140,12 @@ private:
 public:
     void Register() override
     {
-        Device.seqRender.Add(this, REG_PRIORITY_LOW - 100);
+        RHost().SeqRender().Add(this, REG_PRIORITY_LOW - 100);
     }
 
     void Unregister() override
     {
-        Device.seqRender.Remove(this);
+        RHost().SeqRender().Remove(this);
     }
 
     void OnRender()

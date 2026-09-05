@@ -307,7 +307,7 @@ inline XMFLOAT2 BuildTSMProjectionMatrix_caster_depth_bounds(FXMMATRIX lightSpac
 
     Fmatrix minmax_xform;
     {
-        XMMATRIX view      = XMLoadFloat4x4((XMFLOAT4X4*)&Device.mView);
+        XMMATRIX view      = XMLoadFloat4x4((XMFLOAT4X4*)&RHost().View().mView);
         XMMATRIX minmax_xf = XMMatrixMultiply(view, lightSpaceBasis);
         XMStoreFloat4x4((XMFLOAT4X4*)&minmax_xform, minmax_xf);
     }
@@ -565,7 +565,7 @@ struct DumbClipper
 inline glm::vec2 BuildTSMProjectionMatrix_caster_depth_bounds(glm::mat4& lightSpaceBasis, const xr_vector<Fbox>& casters)
 {
     float min_z = 1e32f, max_z = -1e32f;
-    glm::mat4 minmax_xform = glm::make_mat4x4(&Device.mView.m[0][0]) * lightSpaceBasis;
+    glm::mat4 minmax_xform = glm::make_mat4x4(&RHost().View().mView.m[0][0]) * lightSpaceBasis;
     for (auto& caster : casters)
     {
         Fvector3 pt;

@@ -27,7 +27,7 @@ public:
 
     LPCSTR _get_level()
     {
-        const shared_str level_name = g_pGameLevel->name();
+        const shared_str level_name = RHost().LevelName();
         return level_name.c_str();
     }
 };

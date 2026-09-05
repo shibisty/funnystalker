@@ -1,10 +1,9 @@
 #include "stdafx.h"
 #include "dxLensFlareRender.h"
-#include "xrEngine/xr_efflensflare.h"
-#include "xrEngine/IGame_Persistent.h"
+#include "Include/xrEngine/LensFlareData.h"
 #define MAX_Flares 24
 
-#define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
+#define FAR_DIST RHost().Environment().Descriptor().far_plane
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -17,7 +16,7 @@ void dxFlareRender::CreateShader(LPCSTR sh_name, LPCSTR tex_name)
 
 void dxFlareRender::DestroyShader() { hShader.destroy(); }
 void dxLensFlareRender::Copy(ILensFlareRender& _in) { *this = *(dxLensFlareRender*)&_in; }
-void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
+void dxLensFlareRender::Render(LensFlareData& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
 {
     Fcolor dwLight;
     Fcolor color;
@@ -34,7 +33,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
 
     if (bSun)
     {
-        if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flSource))
+        if (owner.m_Current->m_Flags.is(LensFlareDescData::flSource))
         {
             vecSx.mul(owner.vecX, owner.m_Current->m_Source.fRadius * fDistance);
             vecSy.mul(owner.vecY, owner.m_Current->m_Source.fRadius * fDistance);
@@ -65,12 +64,12 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
         {
             vecDx.normalize(owner.vecAxis);
             vecDy.crossproduct(vecDx, owner.vecDir);
-            if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flFlare))
+            if (owner.m_Current->m_Flags.is(LensFlareDescData::flFlare))
             {
                 for (auto it = owner.m_Current->m_Flares.begin();
                      it != owner.m_Current->m_Flares.end(); ++it)
                 {
-                    CLensFlareDescriptor::SFlare& F = *it;
+                    LensFlareDescData::SFlare& F = *it;
                     vec.mul(owner.vecAxis, F.fPosition);
                     vec.add(owner.vecCenter);
                     vecSx.mul(vecDx, F.fRadius * fDistance);
@@ -94,7 +93,7 @@ void dxLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL 
         // gradient
         if (bGradient && (owner.fGradientValue >= EPS_L))
         {
-            if (owner.m_Current->m_Flags.is(CLensFlareDescriptor::flGradient))
+            if (owner.m_Current->m_Flags.is(LensFlareDescData::flGradient))
             {
                 vecSx.mul(owner.vecX, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);
                 vecSy.mul(owner.vecY, owner.m_Current->m_Gradient.fRadius * owner.fGradientValue * fDistance);

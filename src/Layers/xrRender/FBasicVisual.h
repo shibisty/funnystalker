@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/vis_common.h"
+#include "Include/xrEngine/vis_common.h"
 
 #include "Include/xrRender/RenderVisual.h"
 

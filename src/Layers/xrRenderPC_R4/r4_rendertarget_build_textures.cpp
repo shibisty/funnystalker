@@ -34,8 +34,8 @@ void CRenderTarget::build_textures()
     // Texture for async sreenshots
     {
         D3D_TEXTURE2D_DESC desc;
-        desc.Width = Device.dwWidth;
-        desc.Height = Device.dwHeight;
+        desc.Width = RHost().Frame().dwWidth;
+        desc.Height = RHost().Frame().dwHeight;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.SampleDesc.Count = 1;

@@ -27,17 +27,17 @@ int get_texture_load_lod(LPCSTR fn)
     {
         if (strstr(fn, item.first.c_str()))
         {
-            if (psTextureLOD < 1)
+            if (RHost().TextureLOD() < 1)
                 return 0;
-            if (psTextureLOD < 3)
+            if (RHost().TextureLOD() < 3)
                 return 1;
             return 2;
         }
     }
 
-    if (psTextureLOD < 2)
+    if (RHost().TextureLOD() < 2)
         return 0;
-    if (psTextureLOD < 4)
+    if (RHost().TextureLOD() < 4)
         return 1;
     return 2;
 }

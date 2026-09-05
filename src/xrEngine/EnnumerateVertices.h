@@ -1,6 +1,3 @@
 #pragma once
-
-struct SEnumVerticesCallback
-{
-    virtual void operator()(const Fvector& p) = 0;
-};
+// Moved to Include/xrEngine/ (architecture step 2b.3a). Forwarding stub.
+#include "Include/xrEngine/EnnumerateVertices.h"

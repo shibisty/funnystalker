@@ -1,8 +1,7 @@
 #include "stdafx.h"
 #include "dxRainRender.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Rain.h"
+#include "Include/xrEngine/RainData.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -42,9 +41,9 @@ dxRainRender::dxRainRender()
 dxRainRender::~dxRainRender() { RImplementation.model_Delete(DM_Drop); }
 void dxRainRender::Copy(IRainRender& _in) { *this = *(dxRainRender*)&_in; }
 
-void dxRainRender::Render(CEffect_Rain& owner)
+void dxRainRender::Render(IRainSim& owner)
 {
-    float factor = g_pGamePersistent->Environment().CurrentEnv.rain_density;
+    float factor = RHost().Environment().Descriptor().rain_density;
     if (factor < EPS_L)
         return;
 
@@ -56,7 +55,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         owner.items.reserve(desired_items);
         while (owner.items.size() < desired_items)
         {
-            CEffect_Rain::Item one;
+            IRainSim::Item one;
             owner.Born(one, source_radius);
             owner.items.push_back(one);
         }
@@ -64,7 +63,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
 
     // visual
     const float factor_visual = factor / 2.f + .5f;
-    const Fvector3 f_rain_color = g_pGamePersistent->Environment().CurrentEnv.rain_color;
+    const Fvector3 f_rain_color = RHost().Environment().Descriptor().rain_color;
     const u32 u_rain_color = color_rgba_f(f_rain_color.x, f_rain_color.y, f_rain_color.z, factor_visual);
 
     const float b_radius_wrap_sqr = _sqr((source_radius + .5f));
@@ -73,28 +72,28 @@ void dxRainRender::Render(CEffect_Rain& owner)
     Fplane src_plane;
     Fvector norm = {0.f, -1.f, 0.f};
     Fvector upper;
-    upper.set(Device.vCameraPosition.x, Device.vCameraPosition.y + source_offset, Device.vCameraPosition.z);
+    upper.set(RHost().View().vCameraPosition.x, RHost().View().vCameraPosition.y + source_offset, RHost().View().vCameraPosition.z);
     src_plane.build(upper, norm);
 
     // perform update
     u32 vOffset;
     FVF::LIT* verts = (FVF::LIT*)RImplementation.Vertex.Lock(desired_items * 4, hGeom_Rain->vb_stride, vOffset);
     FVF::LIT* start = verts;
-    const Fvector& vEye = Device.vCameraPosition;
+    const Fvector& vEye = RHost().View().vCameraPosition;
     for (u32 I = 0; I < desired_items; I++)
     {
         // physics and time control
-        CEffect_Rain::Item& one = owner.items[I];
+        IRainSim::Item& one = owner.items[I];
 
-        if (one.dwTime_Hit < Device.dwTimeGlobal)
+        if (one.dwTime_Hit < RHost().Frame().dwTimeGlobal)
             owner.Hit(one.Phit);
-        if (one.dwTime_Life < Device.dwTimeGlobal)
+        if (one.dwTime_Life < RHost().Frame().dwTimeGlobal)
             owner.Born(one, source_radius);
 
         // последняя дельта ??
-        //.		float xdt		= float(one.dwTime_Hit-Device.dwTimeGlobal)/1000.f;
-        //.		float dt		= Device.fTimeDelta;//xdt<Device.fTimeDelta?xdt:Device.fTimeDelta;
-        float dt = Device.fTimeDelta;
+        //.		float xdt		= float(one.dwTime_Hit-RHost().Frame().dwTimeGlobal)/1000.f;
+        //.		float dt		= RHost().Frame().fTimeDelta;//xdt<RHost().Frame().fTimeDelta?xdt:RHost().Frame().fTimeDelta;
+        float dt = RHost().Frame().fTimeDelta;
         one.P.mad(one.D, one.fSpeed * dt);
         Fvector wdir;
         wdir.set(one.P.x - vEye.x, 0, one.P.z - vEye.z);
@@ -201,12 +200,12 @@ void dxRainRender::Render(CEffect_Rain& owner)
     }
 
     // Particles
-    CEffect_Rain::Particle* P = owner.particle_active;
+    IRainSim::Particle* P = owner.particle_active;
     if (nullptr == P)
         return;
 
     {
-        float dt = Device.fTimeDelta;
+        float dt = RHost().Frame().fTimeDelta;
         _IndexStream& _IS = RImplementation.Index;
         RCache.set_Shader(DM_Drop->shader);
 
@@ -220,7 +219,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         u16* i_ptr = _IS.Lock(iCount_Lock, i_offset);
         while (P)
         {
-            CEffect_Rain::Particle* next = P->next;
+            IRainSim::Particle* next = P->next;
 
             // Update
             // P can be zero sometimes and it crashes

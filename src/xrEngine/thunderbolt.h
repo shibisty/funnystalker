@@ -7,6 +7,7 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
 #include "Include/xrRender/ThunderboltDescRender.h"
+#include "Include/xrEngine/ThunderboltData.h"
 #include "Include/xrRender/ThunderboltRender.h"
 
 // refs
@@ -26,36 +27,13 @@ class dxThunderboltRender;
 }
 } // namespace xray::render
 
-struct ENGINE_API SThunderboltDesc
+struct ENGINE_API SThunderboltDesc : public ThunderboltDescData // render-facing part in the base
 {
     // geom
     // IRender_DetailModel* l_model;
-    FactoryPtr<IThunderboltDescRender> m_pRender;
     // sound
     ref_sound snd;
     // gradient
-    struct SFlare
-    {
-        float fOpacity{};
-        Fvector2 fRadius{};
-        shared_str shader;
-        shared_str texture;
-
-        FactoryPtr<IFlareRender> m_pFlare;
-
-        SFlare() = default;
-        SFlare(float opacity, Fvector2 radius, pcstr sh, pcstr tex)
-            : fOpacity(opacity), fRadius(radius), shader(sh), texture(tex)
-        {
-            m_pFlare->CreateShader(shader.c_str(), texture.c_str());
-        }
-        ~SFlare()
-        {
-            m_pFlare->DestroyShader();
-        }
-    };
-    SFlare* m_GradientTop;
-    SFlare* m_GradientCenter;
     shared_str name;
     CLAItem* color_anim;
 
@@ -83,17 +61,18 @@ struct ENGINE_API SThunderboltCollection
 
 #define THUNDERBOLT_CACHE_SIZE 8
 //
-class ENGINE_API CEffect_Thunderbolt
+class ENGINE_API CEffect_Thunderbolt : public ThunderboltData // render-facing part in the base
 {
     friend class xray::render::render_r4::dxThunderboltRender;
     friend class xray::render::render_gl::dxThunderboltRender;
 
 protected:
     xr_vector<SThunderboltCollection*> collections;
-    SThunderboltDesc* current;
+    // 'current' lives in ThunderboltData typed as the contract base; the engine
+    // needs the full descriptor (sound, colour animation) here.
+    SThunderboltDesc* current_desc() const { return static_cast<SThunderboltDesc*>(current); }
 
 private:
-    Fmatrix current_xform;
     Fvector3 current_direction;
 
     FactoryPtr<IThunderboltRender> m_pRender;
@@ -108,9 +87,6 @@ private:
 
     // ref_geom hGeom_gradient;
 
-    Fvector lightning_center;
-    float lightning_size;
-    float lightning_phase;
 
     float life_time;
     float current_time;
