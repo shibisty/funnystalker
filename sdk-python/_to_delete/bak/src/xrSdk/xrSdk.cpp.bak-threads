@@ -1,0 +1,905 @@
+#include "stdafx.h"
+
+#include "xrSdk.h"
+
+#include "xrEngine/x_ray.h"
+#include "xrEngine/SdkCamera.h"
+#include "xrGame/xrGame.h"
+#include "Include/xrRender/xrRender.h"
+
+#include <SDL.h>
+
+// Always request high performance GPU - same contract as xr_3da/entry_point.cpp,
+// and it must live in the module that the OS loads first for the process.
+extern "C"
+{
+XR_EXPORT u32 NvOptimusEnablement = 0x00000001;            // NVIDIA Optimus
+XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // AMD PowerXpress
+}
+
+namespace
+{
+std::array<RendererModule*, 2> s_render_modules =
+{
+#ifdef XR_PLATFORM_WINDOWS
+    xray::render::render_r4::GetRendererModule(),
+#endif
+    xray::render::render_gl::GetRendererModule(),
+};
+
+CApplication* s_app = nullptr;
+bool s_dead = false;
+
+// Stamped into SDL_MouseMotionEvent::which (and the button/wheel equivalents)
+// on everything this bridge injects. Real devices report their own instance id,
+// starting at 0, so the value only has to be one no device will produce.
+constexpr Uint32 SDK_HOST_MOUSE = 0x58525344u; // 'XRSD'
+
+// The engine adopts the host's window, so SDL keeps subclassing its WndProc and
+// keeps queueing the real pointer's events - including relative motion, which
+// CInput::MouseUpdate() feeds straight into IR_OnMouseMove. The camera then
+// turns whenever the pointer merely passes over the widget, and during capture
+// it turns twice: once from the warp and once from the delta the host computed.
+// The host is the only input source by contract (see the -i flag), so drop
+// every pointer event that did not come from it. SDL's internal mouse state is
+// updated before the filter runs, so SDL_GetMouseState() - and with it the
+// in-game cursor in dialogs - keeps working.
+int SDLCALL HostMouseFilter(void*, SDL_Event* event)
+{
+    switch (event->type)
+    {
+    case SDL_MOUSEMOTION: return event->motion.which == SDK_HOST_MOUSE;
+    case SDL_MOUSEBUTTONDOWN:
+    case SDL_MOUSEBUTTONUP: return event->button.which == SDK_HOST_MOUSE;
+    case SDL_MOUSEWHEEL: return event->wheel.which == SDK_HOST_MOUSE;
+    default: return 1;
+    }
+}
+
+bool ExecuteConsole(const char* command)
+{
+    // ExecuteConsoleCommand() lives in xrEngine and does the Console null check.
+    return s_app && ExecuteConsoleCommand(command);
+}
+} // namespace
+
+#if defined(XR_PLATFORM_WINDOWS)
+namespace
+{
+// Runs while the faulting frame is still on the stack, so BuildStackTrace() can
+// walk it. Symbols come from the .pdb files sitting next to the DLLs.
+int EngineExceptionFilter(EXCEPTION_POINTERS* ep, pcstr stage)
+{
+    // Latch here, in the FILTER, not in the handler below. Once the engine
+    // faults hard enough its stack is unusable, and unwinding to the handler
+    // can itself fault - which re-enters this filter and never reaches the
+    // assignment. That is how one real fault turned into 330 identical lines
+    // at address 0 and a log truncated mid-write.
+    if (s_dead)
+        return EXCEPTION_CONTINUE_SEARCH;
+    s_dead = true;
+
+    Msg("! xrSdk: unhandled exception 0x%08X at %p during %s",
+        ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, stage);
+
+    // The filter runs before unwinding, so the faulting frames are still live
+    // and the walk from here reaches them. BuildStackTrace() itself is not
+    // exported from xrCore, but xrDebug::LogStackTrace() is.
+    xrDebug::LogStackTrace("! xrSdk: stack of the faulting frame");
+
+    FlushLog();
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+} // namespace
+#endif
+
+int xrsdk_start(void* hostWindow, const char* commandLine)
+{
+    // s_dead too: once a start has faulted, the half-built CApplication is
+    // still hanging off s_app and must not be touched again.
+    if (s_app || s_dead)
+        return 0;
+
+    if (!commandLine)
+        commandLine = "";
+
+    // Must happen before CApplication is constructed: its constructor runs all
+    // the way through CRenderDevice::Initialize(), which is where the window is
+    // adopted, and it reads Device.IsEmbedded() to decide about the splash
+    // screen and the process-wide crash handlers.
+    Device.SetHostWindowHandle(hostWindow);
+
+    auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
+
+    // Guarded exactly like the frame below, and for the same reason. Everything
+    // heavy happens in here - the render device, the render target, every
+    // blender and shader the set declares - and until now a fault in any of it
+    // came back to the host as a bare access violation: no dialog, no stack, an
+    // engine log cut off mid-word. "A silent crash with no errors" is not a
+    // property of the bug, it is a property of the missing handler.
+#if defined(XR_PLATFORM_WINDOWS)
+    __try
+    {
+        s_app = xr_new<CApplication>(commandLine, game, s_render_modules);
+        s_app->Begin();
+    }
+    __except (EngineExceptionFilter(GetExceptionInformation(), "engine start"))
+    {
+        s_dead = true;
+        return 0;
+    }
+#else
+    s_app = xr_new<CApplication>(commandLine, game, s_render_modules);
+    s_app->Begin();
+#endif
+
+    // After Begin(): SDL is initialised by then, and nothing in the engine
+    // installs a filter of its own to displace.
+    SDL_SetEventFilter(HostMouseFilter, nullptr);
+
+    // Начальное состояние редактора. Именно здесь, а не в конструкторе `ide`:
+    // тот отрабатывает при статической инициализации `Device`, задолго до того,
+    // как InitSettings() увидит "-sdk" в командной строке. Панель создаётся
+    // тоже здесь, а не глобально: ide_tool в конструкторе трогает Device, и
+    // порядок статической инициализации между модулями не определён.
+    // Панель живёт в xrGame: ImGui слинкован туда (там же CHudTuner), а в
+    // xrSdk - нет, и тянуть его сюда только ради одного окна незачем. Заодно
+    // панель стоит рядом с выделением, которое она показывает.
+    if (SdkMode)
+    {
+        xrGameSdkPanel(true);
+        Device.editor().SetState(xray::editor::ide::visible_state::light);
+    }
+
+    // The host restarts the engine by unloading this DLL and loading it again,
+    // which is only safe if the unload really happens: every engine singleton
+    // is a static inside these modules. If this ever prints anything but #1,
+    // the DLL stayed resident and the second engine inherited the first one's
+    // globals - which is exactly the shape of "the second resource set crashes
+    // where a cold start of the same set does not".
+    static int s_starts = 0;
+    Msg("* xrSdk: engine start #%d in this process", ++s_starts);
+    return 1;
+}
+
+
+void xrsdk_frame(void)
+{
+    if (!s_app || s_dead)
+        return;
+
+#if defined(XR_PLATFORM_WINDOWS)
+    __try
+    {
+        // Before the frame: the light rides the camera the frame is about to
+        // render, so setting it here costs nothing and never lags a frame.
+        SdkLightFrame();
+        s_app->Frame();
+    }
+    __except (EngineExceptionFilter(GetExceptionInformation(), "the engine frame"))
+    {
+        s_dead = true;
+    }
+#else
+    s_app->Frame();
+#endif
+}
+
+int xrsdk_alive(void)
+{
+    return (s_app && !s_dead) ? 1 : 0;
+}
+
+int xrsdk_exit_requested(void)
+{
+    if (s_dead)
+        return 1;
+    return (s_app && s_app->ExitRequested()) ? 1 : 0;
+}
+
+void xrsdk_stop(void)
+{
+    if (!s_app)
+        return;
+
+    SDL_SetEventFilter(nullptr, nullptr);
+    SdkLightShutdown();
+    // До End(): деструктор ide_tool снимает себя с учёта в Device.editor().
+    xrGameSdkPanel(false);
+    // До End(): дальше звук разбирается, а очередь задач его ещё доигрывает.
+    xrGameSdkShutdown();
+    s_app->End();
+    xr_delete(s_app);
+}
+
+int xrsdk_console(const char* command)
+{
+    return ExecuteConsole(command) ? 1 : 0;
+}
+
+int xrsdk_lua(const char* chunk)
+{
+    if (!chunk || !*chunk)
+        return 0;
+
+    // 'run_string' is registered by xrGame (console_commands.cpp) and keeps the
+    // argument's case, unlike most console commands.
+    string4096 line;
+    xr_sprintf(line, "run_string %s", chunk);
+    return ExecuteConsole(line) ? 1 : 0;
+}
+
+// --- input bridge ---------------------------------------------------------
+
+namespace
+{
+Uint32 HostWindowID()
+{
+    return Device.m_sdlWnd ? SDL_GetWindowID(Device.m_sdlWnd) : 0;
+}
+} // namespace
+
+void xrsdk_push_key(int scancode, int down)
+{
+    if (!s_app || scancode <= 0 || scancode >= SDL_NUM_SCANCODES)
+        return;
+
+    SDL_Event event{};
+    event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    event.key.timestamp = SDL_GetTicks();
+    event.key.windowID = HostWindowID();
+    event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+    event.key.repeat = 0;
+    event.key.keysym.scancode = static_cast<SDL_Scancode>(scancode);
+    event.key.keysym.sym = SDL_GetKeyFromScancode(event.key.keysym.scancode);
+    SDL_PushEvent(&event);
+}
+
+void xrsdk_push_text(const char* utf8)
+{
+    if (!s_app || !utf8 || !*utf8)
+        return;
+
+    SDL_Event event{};
+    event.type = SDL_TEXTINPUT;
+    event.text.timestamp = SDL_GetTicks();
+    event.text.windowID = HostWindowID();
+    SDL_strlcpy(event.text.text, utf8, sizeof(event.text.text));
+    SDL_PushEvent(&event);
+}
+
+void xrsdk_push_mouse_motion(int x, int y, int dx, int dy)
+{
+    if (!s_app)
+        return;
+
+    SDL_Event event{};
+    event.type = SDL_MOUSEMOTION;
+    event.motion.timestamp = SDL_GetTicks();
+    event.motion.windowID = HostWindowID();
+    event.motion.which = SDK_HOST_MOUSE;
+    event.motion.x = x;
+    event.motion.y = y;
+    event.motion.xrel = dx;
+    event.motion.yrel = dy;
+    SDL_PushEvent(&event);
+}
+
+void xrsdk_push_mouse_button(int button, int down, int x, int y)
+{
+    if (!s_app || button < 1)
+        return;
+
+    SDL_Event event{};
+    event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    event.button.timestamp = SDL_GetTicks();
+    event.button.windowID = HostWindowID();
+    event.button.which = SDK_HOST_MOUSE;
+    event.button.button = static_cast<Uint8>(button);
+    event.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    event.button.clicks = 1;
+    event.button.x = x;
+    event.button.y = y;
+    SDL_PushEvent(&event);
+}
+
+void xrsdk_push_mouse_wheel(int dx, int dy)
+{
+    if (!s_app)
+        return;
+
+    SDL_Event event{};
+    event.type = SDL_MOUSEWHEEL;
+    event.wheel.timestamp = SDL_GetTicks();
+    event.wheel.windowID = HostWindowID();
+    event.wheel.which = SDK_HOST_MOUSE;
+    event.wheel.x = dx;
+    event.wheel.y = dy;
+    // CInput::MouseUpdate() accumulates preciseX/preciseY for IR_OnMouseWheel
+    // and only uses x/y for the raw axis state - leaving these at zero would
+    // swallow every scroll.
+    event.wheel.preciseX = static_cast<float>(dx);
+    event.wheel.preciseY = static_cast<float>(dy);
+    event.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+    SDL_PushEvent(&event);
+}
+
+int xrsdk_ui_cursor_visible(void)
+{
+    return (s_app && !s_dead && xrGameUICursorVisible()) ? 1 : 0;
+}
+
+void xrsdk_resize(int width, int height)
+{
+    if (!s_app || width <= 0 || height <= 0)
+        return;
+
+    // CRenderDevice::ProcessEvent() already handles SIZE_CHANGED and resizes
+    // the swapchain, so there is nothing engine-side to add here.
+    SDL_Event event{};
+    event.type = SDL_WINDOWEVENT;
+    event.window.timestamp = SDL_GetTicks();
+    event.window.windowID = HostWindowID();
+    event.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+    event.window.data1 = width;
+    event.window.data2 = height;
+    SDL_PushEvent(&event);
+}
+
+// --- camera & capture -----------------------------------------------------
+
+int xrsdk_camera_attach(void)
+{
+    return (s_app && SdkCameraAttach()) ? 1 : 0;
+}
+
+void xrsdk_camera_detach(void)
+{
+    if (s_app)
+        SdkCameraDetach();
+}
+
+int xrsdk_camera_attached(void)
+{
+    return (s_app && SdkCameraAttached()) ? 1 : 0;
+}
+
+int xrsdk_camera_set(float x, float y, float z, float h, float p, float b, float fov)
+{
+    if (!s_app)
+        return 0;
+
+    return SdkCameraSet(Fvector().set(x, y, z), Fvector().set(h, p, b), fov) ? 1 : 0;
+}
+
+int xrsdk_camera_get(float* out7)
+{
+    if (!s_app || !out7)
+        return 0;
+
+    Fvector position, hpb;
+    float fov = 0.0f;
+    if (!SdkCameraGet(position, hpb, fov))
+        return 0;
+
+    out7[0] = position.x; out7[1] = position.y; out7[2] = position.z;
+    out7[3] = hpb.x;      out7[4] = hpb.y;      out7[5] = hpb.z;
+    out7[6] = fov;
+    return 1;
+}
+
+void xrsdk_screenshot(int mode, const char* name)
+{
+    if (s_app)
+        SdkScreenshot(static_cast<u32>(mode), name);
+}
+
+// --- actor ----------------------------------------------------------------
+
+int xrsdk_actor_ready(void)
+{
+    return (s_app && !s_dead && xrGameActorReady()) ? 1 : 0;
+}
+
+int xrsdk_actor_get_position(float* out3)
+{
+    return (s_app && !s_dead && xrGameActorGetPosition(out3)) ? 1 : 0;
+}
+
+int xrsdk_actor_set_position(float x, float y, float z)
+{
+    return (s_app && !s_dead && xrGameActorSetPosition(x, y, z)) ? 1 : 0;
+}
+
+int xrsdk_actor_get_direction(float* outHeading)
+{
+    return (s_app && !s_dead && xrGameActorGetDirection(outHeading)) ? 1 : 0;
+}
+
+int xrsdk_actor_set_visual(const char* visual)
+{
+    return (s_app && !s_dead && xrGameActorSetVisual(visual)) ? 1 : 0;
+}
+
+int xrsdk_level_list(char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(xrGameLevelList(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_actor_third_person(int on)
+{
+    return (s_app && !s_dead && xrGameActorThirdPerson(on != 0)) ? 1 : 0;
+}
+
+int xrsdk_actor_get_health(float* current, float* maximum)
+{
+    return (s_app && !s_dead && xrGameActorGetHealth(current, maximum)) ? 1 : 0;
+}
+
+int xrsdk_actor_set_health(float current, float maximum)
+{
+    return (s_app && !s_dead && xrGameActorSetHealth(current, maximum)) ? 1 : 0;
+}
+
+void xrsdk_hud_enable(int on)
+{
+    if (s_app && !s_dead)
+        SdkHudEnable(on != 0);
+}
+
+int xrsdk_hud_enabled(void)
+{
+    return (s_app && !s_dead && SdkHudEnabled()) ? 1 : 0;
+}
+
+int xrsdk_light_add(void)
+{
+    return (s_app && !s_dead) ? SdkLightAdd() : -1;
+}
+
+int xrsdk_light_remove(int id)
+{
+    return (s_app && !s_dead && SdkLightRemove(id)) ? 1 : 0;
+}
+
+void xrsdk_light_clear(void)
+{
+    if (s_app && !s_dead)
+        SdkLightClear();
+}
+
+int xrsdk_light_count(void)
+{
+    return (s_app && !s_dead) ? SdkLightCount() : 0;
+}
+
+int xrsdk_light_exists(int id)
+{
+    return (s_app && !s_dead && SdkLightExists(id)) ? 1 : 0;
+}
+
+int xrsdk_light_configure(int id, int type, float r, float g, float b, float brightness,
+    float range, float cone_degrees, int shadow)
+{
+    return (s_app && !s_dead &&
+               SdkLightConfigure(id, type, r, g, b, brightness, range, cone_degrees, shadow != 0))
+        ? 1
+        : 0;
+}
+
+int xrsdk_light_place(int id, float x, float y, float z, float dx, float dy, float dz)
+{
+    if (!s_app || s_dead)
+        return 0;
+
+    Fvector position;
+    position.set(x, y, z);
+    Fvector direction;
+    direction.set(dx, dy, dz);
+    return SdkLightPlace(id, position, direction) ? 1 : 0;
+}
+
+int xrsdk_light_follow_camera(int id, int follow)
+{
+    return (s_app && !s_dead && SdkLightFollowCamera(id, follow != 0)) ? 1 : 0;
+}
+
+int xrsdk_light_activate(int id, int on)
+{
+    return (s_app && !s_dead && SdkLightActivate(id, on != 0)) ? 1 : 0;
+}
+
+int xrsdk_light_is_active(int id)
+{
+    return (s_app && !s_dead && SdkLightIsActive(id)) ? 1 : 0;
+}
+
+int xrsdk_light_get(int id, float* out6)
+{
+    if (!s_app || s_dead || !out6)
+        return 0;
+
+    Fvector position, direction;
+    if (!SdkLightGetPosition(id, position, direction))
+        return 0;
+
+    out6[0] = position.x;
+    out6[1] = position.y;
+    out6[2] = position.z;
+    out6[3] = direction.x;
+    out6[4] = direction.y;
+    out6[5] = direction.z;
+    return 1;
+}
+
+// --- staging ---------------------------------------------------------------
+
+int xrsdk_npc_spawn(const char* section, float x, float y, float z)
+{
+    if (!s_app || s_dead)
+        return -1;
+    const u32 id = xrGameSpawnNpc(section, x, y, z);
+    return (id == u32(-1)) ? -1 : static_cast<int>(id);
+}
+
+int xrsdk_npc_alive(int id)
+{
+    return (s_app && !s_dead && id >= 0 && xrGameNpcAlive(static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_npc_position(int id, float* out3)
+{
+    return (s_app && !s_dead && id >= 0 && xrGameNpcGetPosition(static_cast<u32>(id), out3)) ? 1 : 0;
+}
+
+int xrsdk_npc_script(int id, int on)
+{
+    return (s_app && !s_dead && id >= 0 && xrGameNpcScriptControl(static_cast<u32>(id), on != 0)) ? 1 : 0;
+}
+
+int xrsdk_npc_has_animation(int id, const char* animation)
+{
+    return (s_app && !s_dead && id >= 0 && xrGameNpcHasAnimation(static_cast<u32>(id), animation)) ? 1 : 0;
+}
+
+int xrsdk_npc_action(int id, const char* animation, const float* move_to, const float* look_at)
+{
+    return (s_app && !s_dead && id >= 0 &&
+               xrGameNpcAction(static_cast<u32>(id), animation, move_to, look_at))
+        ? 1
+        : 0;
+}
+
+int xrsdk_npc_clear(int id)
+{
+    return (s_app && !s_dead && id >= 0 && xrGameNpcClearActions(static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_npc_info(int id, char* buffer, int size)
+{
+    if (!s_app || s_dead || id < 0)
+        return 0;
+    return static_cast<int>(xrGameNpcInfo(static_cast<u32>(id), buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_npc_animations(int id, char* buffer, int size)
+{
+    if (!s_app || s_dead || id < 0)
+        return 0;
+    return static_cast<int>(xrGameNpcAnimations(static_cast<u32>(id), buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+// --- editor ---------------------------------------------------------------
+
+int xrsdk_sdk_mode(void)
+{
+    return SdkMode ? 1 : 0;
+}
+
+int xrsdk_ide_state(void)
+{
+    if (!s_app || s_dead)
+        return -1;
+    return static_cast<int>(Device.editor().GetState());
+}
+
+int xrsdk_ide_set_state(int state)
+{
+    if (!s_app || s_dead || state < 0 || state > 2)
+        return 0;
+    Device.editor().SetState(static_cast<xray::editor::ide::visible_state>(state));
+    return 1;
+}
+
+int xrsdk_pick(float nx, float ny, int* out_id, float* out_pos3)
+{
+    if (!s_app || s_dead)
+        return 0;
+
+    u32 id = u32(-1);
+    if (!xrGamePick(nx, ny, &id, out_pos3))
+        return 0;
+    if (out_id)
+        *out_id = (id == u32(-1)) ? -1 : static_cast<int>(id);
+    return 1;
+}
+
+int xrsdk_select(int id)
+{
+    return (s_app && !s_dead && xrGameSelect(id < 0 ? u32(-1) : static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_selected(void)
+{
+    if (!s_app || s_dead)
+        return -1;
+    const u32 id = xrGameSelected();
+    return (id == u32(-1)) ? -1 : static_cast<int>(id);
+}
+
+int xrsdk_drag_begin(float nx, float ny, int mode, int axis)
+{
+    return (s_app && !s_dead && xrGameDragBegin(nx, ny, mode, axis)) ? 1 : 0;
+}
+
+int xrsdk_drag_to(float nx, float ny, float* out9)
+{
+    return (s_app && !s_dead && xrGameDragTo(nx, ny, out9)) ? 1 : 0;
+}
+
+void xrsdk_drag_end(void)
+{
+    if (s_app && !s_dead)
+        xrGameDragEnd();
+}
+
+void xrsdk_drag_mode(int mode)
+{
+    if (s_app && !s_dead)
+        xrGameSetDragMode(mode);
+}
+
+int xrsdk_object_transform(int id, float* out9)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameObjectTransform(static_cast<u32>(id), out9)) ? 1 : 0;
+}
+
+// --- постановка -----------------------------------------------------------
+
+int xrsdk_npc_inventory(int id, char* buffer, int size)
+{
+    if (!s_app || s_dead || id < 0)
+        return 0;
+    return static_cast<int>(xrGameNpcInventory(static_cast<u32>(id), buffer,
+        size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_npc_set_health(int id, float health)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcSetHealth(static_cast<u32>(id), health)) ? 1 : 0;
+}
+
+int xrsdk_npc_get_health(int id, float* out)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcGetHealth(static_cast<u32>(id), out)) ? 1 : 0;
+}
+
+int xrsdk_npc_set_visual(int id, const char* visual)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcSetVisual(static_cast<u32>(id), visual)) ? 1 : 0;
+}
+
+int xrsdk_npc_give_item(int id, const char* section)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcGiveItem(static_cast<u32>(id), section)) ? 1 : 0;
+}
+
+int xrsdk_npc_drop_item(int item_id)
+{
+    return (s_app && !s_dead && item_id >= 0
+        && xrGameNpcDropItem(static_cast<u32>(item_id))) ? 1 : 0;
+}
+
+int xrsdk_npc_active_item(int id, int item_id)
+{
+    return (s_app && !s_dead && id >= 0 && item_id >= 0
+        && xrGameNpcActiveItem(static_cast<u32>(id), static_cast<u32>(item_id))) ? 1 : 0;
+}
+
+int xrsdk_npc_freeze(int id, int on)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcFreeze(static_cast<u32>(id), on != 0)) ? 1 : 0;
+}
+
+int xrsdk_npc_frozen(int id)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcFrozen(static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_npc_say(int id, const char* sound)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcSay(static_cast<u32>(id), sound)) ? 1 : 0;
+}
+
+int xrsdk_npc_say_stop(int id)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameNpcSayStop(static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_object_pin(int id, int on)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameObjectPin(static_cast<u32>(id), on != 0)) ? 1 : 0;
+}
+
+int xrsdk_object_pinned(int id)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameObjectPinned(static_cast<u32>(id))) ? 1 : 0;
+}
+
+int xrsdk_object_set_transform(int id, const float* in9)
+{
+    return (s_app && !s_dead && id >= 0
+        && xrGameObjectSetTransform(static_cast<u32>(id), in9)) ? 1 : 0;
+}
+
+int xrsdk_community_list(char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(xrGameCommunityList(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_community_relation_get(const char* from, const char* to, int* out)
+{
+    return (s_app && !s_dead && xrGameCommunityRelationGet(from, to, out)) ? 1 : 0;
+}
+
+int xrsdk_community_relation_set(const char* from, const char* to, int value)
+{
+    return (s_app && !s_dead && xrGameCommunityRelationSet(from, to, value)) ? 1 : 0;
+}
+
+int xrsdk_npc_nearby(float radius, char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(xrGameNpcNearby(radius, buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_view_get(float* out6)
+{
+    if (!s_app || s_dead || !out6)
+        return 0;
+
+    Fvector position, direction;
+    if (!SdkViewGet(position, direction))
+        return 0;
+
+    out6[0] = position.x;
+    out6[1] = position.y;
+    out6[2] = position.z;
+    out6[3] = direction.x;
+    out6[4] = direction.y;
+    out6[5] = direction.z;
+    return 1;
+}
+
+int xrsdk_actor_inventory(char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(xrGameActorInventory(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+float xrsdk_fps(void)
+{
+    return (s_app && !s_dead) ? SdkFps() : 0.0f;
+}
+
+int xrsdk_actor_set_direction(float heading)
+{
+    return (s_app && !s_dead && xrGameActorSetDirection(heading)) ? 1 : 0;
+}
+
+int xrsdk_actor_inspect(void)
+{
+    return (s_app && !s_dead && xrGameActorInspect()) ? 1 : 0;
+}
+
+void xrsdk_fun_mode(int on)
+{
+    if (s_app && !s_dead)
+        xrGameSetFunMode(on != 0);
+}
+
+int xrsdk_fun_mode_get(void)
+{
+    return (s_app && !s_dead && xrGameFunMode()) ? 1 : 0;
+}
+
+int xrsdk_grabbing(void)
+{
+    return (s_app && !s_dead && xrGameSdkGrabbing()) ? 1 : 0;
+}
+
+void xrsdk_highlight(int id)
+{
+    if (s_app && !s_dead)
+        xrGameHighlight(id < 0 ? u32(-1) : u32(id));
+}
+
+void xrsdk_npc_hold(int id, int on)
+{
+    if (s_app && !s_dead && id >= 0)
+        xrGameSdkHold(u32(id), on != 0);
+}
+
+// --- world ----------------------------------------------------------------
+
+void xrsdk_pause(int on)
+{
+    if (s_app && !s_dead)
+        SdkPause(on != 0);
+}
+
+int xrsdk_paused(void)
+{
+    return (s_app && !s_dead && SdkPaused()) ? 1 : 0;
+}
+
+int xrsdk_weather_list(char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(SdkWeatherList(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+const char* xrsdk_weather_current(void)
+{
+    return (s_app && !s_dead) ? SdkWeatherCurrent() : "";
+}
+
+int xrsdk_weather_set(const char* name, int forced)
+{
+    return (s_app && !s_dead && SdkWeatherSet(name, forced != 0)) ? 1 : 0;
+}
+
+float xrsdk_rain_factor(void)
+{
+    return (s_app && !s_dead) ? SdkRainFactor() : 0.0f;
+}
+
+int xrsdk_time_get(unsigned* days, unsigned* hours, unsigned* mins)
+{
+    return (s_app && !s_dead && xrGameTimeGet(days, hours, mins)) ? 1 : 0;
+}
+
+int xrsdk_time_add(unsigned days, unsigned hours, unsigned mins)
+{
+    return (s_app && !s_dead && xrGameTimeAdd(days, hours, mins)) ? 1 : 0;
+}
+
+const char* xrsdk_level_name(void)
+{
+    return (s_app && !s_dead) ? SdkLevelName() : "";
+}
+
+int xrsdk_settings_dump(char* buffer, int size)
+{
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(SdkDumpSettings(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}

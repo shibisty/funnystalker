@@ -1,0 +1,638 @@
+"""Предпросмотр .ogf: показать модель до того, как её применят.
+
+Без движка и без OpenGL. Оказалось, что этого и не нужно: позиции вершин в
+.ogf лежат уже в пространстве модели, так что от файла до картинки — поворот,
+отсев задних граней, сортировка по глубине и заливка многоугольников. Всё это
+делает обычный QPainter.
+
+Геометрия берётся из xrPreview.dll. Питоновский разбор (sdk/ogf.py) UV не
+отдавал: раскладка вершин в скиненной модели зависит от числа костных связей,
+и брать смещение наугад нельзя. В библиотеке она сверена со структурами
+движка, поэтому здесь появилась настоящая развёртка вместо среднего цвета
+части. Если DLL нет — C++ не пересобран, у пользователя обновился только
+питон — откатываемся на прежний парсер и прежний средний цвет: превью должно
+открываться и без сборки, просто без текстур.
+
+Анимации библиотека отдаёт вместе с моделью: у сталкера их две с половиной
+тысячи, поэтому список сделан с поиском по подстроке, а не простым
+выпадающим. Пока анимация играет, рисуется грубый набор граней — по той же
+причине, по которой он рисуется при вращении.
+
+Треугольников в моделях до девяноста тысяч, и рисовать их все незачем: на
+превью в двести пикселей силуэт от шести тысяч и от девяноста неразличим, а
+считается первый за шесть миллисекунд вместо пятидесяти. Поэтому грани
+прореживаются равномерно — не первые N, а каждая k-я, иначе от модели остался
+бы один рукав.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PyQt6.QtCore import QPointF, Qt, QTimer
+from PyQt6.QtGui import QColor, QPainter, QPolygonF
+from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QPushButton, QVBoxLayout,
+                             QWidget)
+
+from . import dds, ogf
+from .i18n import tr
+from .widgets import searchable
+
+# Два потолка, а не один. Проекция считается на КАЖДУЮ перерисовку, а не один
+# раз на модель: поворот мышью — это поток кадров, и шестьдесят тысяч граней в
+# питоновском цикле превращают его в слайд-шоу. Поэтому пока модель крутят,
+# рисуется грубый набор, а как отпустили — полный. Стоя модель разглядывают
+# долго, крутят секунду, и терять детали стоит только на эту секунду.
+TRIANGLE_BUDGET = 24000
+TRIANGLE_BUDGET_DRAG = 4000
+LIGHT = (-0.4, 0.6, -0.7)   # направление света в пространстве камеры
+
+# Тридцать кадров в секунду, а не шестьдесят: на кадр приходится пересборка
+# вершин из позы плюс проекция, и запас надёжнее лишней плавности.
+PLAY_INTERVAL = 33
+
+# Текстуры S.T.A.L.K.E.R. тёмные сами по себе — их считает движок с освещением
+# и тонмаппингом, которых здесь нет. Средний цвет комбинезона выходит (49,50,48),
+# и модель на экране была почти чёрной. Поэтому яркость подтягивается к этому
+# потолку. Коэффициент считается ОДИН раз на часть модели, по её среднему
+# цвету, и применяется ко всем её граням: нормируй мы каждую грань отдельно,
+# все они вышли бы одной яркости и рисунок текстуры пропал бы — ради него всё
+# и затевалось.
+COLOUR_TARGET = 205
+AMBIENT = 0.45   # нижняя граница затенения: ниже неё грань уже не читается
+
+# Средний цвет части берётся сеткой мелких проб по всей площади: 3x3 квадрата
+# по 32 пикселя. Один квадрат из угла врал — у головы там оказались волосы, у
+# комбинезона фон атласа. Нужен он теперь не как цвет модели, а как опора для
+# яркости и как запасной вариант, когда текстуры нет.
+SWATCH = 32
+SWATCH_GRID = 3
+
+# Текстура раскладывается в маленькую сетку, и цвет берётся на грань — из
+# середины её треугольника на развёртке. Треугольник на превью в двести
+# пикселей занимает доли пикселя, так что цвет на грань визуально неотличим от
+# попиксельной выборки, а стоит одно обращение к списку вместо аффинного
+# преобразования с текстурной кистью на каждый треугольник. Сетка снимается
+# через dds.thumbnail: он берёт по опорному цвету с блока DXT, не распаковывая
+# индексы, и на атласе 2048x2048 это сотые доли секунды.
+TEXTURE_GRID = 128
+
+_LIBRARY = None
+_LIBRARY_TRIED = False
+
+
+def _library():
+    """xrPreview.dll, если она собрана. Ищется один раз на процесс.
+
+    Молча не откатываемся: без библиотеки не будет текстур, и причину стоит
+    увидеть в консоли, а не гадать, почему превью серое.
+    """
+    global _LIBRARY, _LIBRARY_TRIED
+    if _LIBRARY_TRIED:
+        return _LIBRARY
+    _LIBRARY_TRIED = True
+    try:
+        import xray_preview
+
+        from . import settings as app_settings
+
+        bin_dir = app_settings.get(app_settings.open_settings(), "paths/bin_dir")
+        if bin_dir:
+            _LIBRARY = xray_preview.Library.instance(bin_dir)
+    except Exception as error:
+        print(f"model_preview: xrPreview недоступна, превью без текстур: {error}")
+        _LIBRARY = None
+    return _LIBRARY
+
+
+class ModelPreview(QWidget):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._model = None
+        self._faces: list = []
+        self._error = ""
+        self._yaw = 0.5
+        self._pitch = 0.1
+        self._zoom = 1.0
+        self._drag: tuple[int, int] | None = None
+        self._textures: Path | None = None
+        self._coarse: list = []
+        self._grids: dict = {}
+
+        # Грани хранятся описаниями — часть, три номера вершин и цвет, — а не
+        # готовыми координатами. При анимации вершины меняются каждый кадр, а
+        # цвет и отбор граней остаются: пересобирать надо только координаты.
+        self._defs: list = []
+        self._defs_coarse: list = []
+        self._vertices: list = []
+
+        self._motion = -1
+        self._time = 0.0
+        self._playing = False
+
+        # Пока крутят или приближают, рисуем грубо. Возврат к деталям — по
+        # таймеру молчания: колесо крутят очередями, и переключаться на полный
+        # набор между щелчками значило бы подвешивать окно на каждом из них.
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.setInterval(200)
+        self._settle.timeout.connect(self.update)
+
+        self._play = QTimer(self)
+        self._play.setInterval(PLAY_INTERVAL)
+        self._play.timeout.connect(self._advance)
+
+        # Список анимаций и кнопка поверх картинки, снизу. Модель нарисована
+        # по центру с запасом у краёв, так что полоса в двадцать пять пикселей
+        # её не закрывает, зато не требует места от панели, которая нас
+        # разместила: обе панели кладут превью одним виджетом.
+        self._motions = searchable(QComboBox())
+        self._motions.lineEdit().setPlaceholderText(tr("filter animations"))
+        self._motions.currentIndexChanged.connect(self._motion_chosen)
+
+        self._button = QPushButton(tr("Play"))
+        self._button.setMaximumWidth(90)
+        self._button.clicked.connect(self._toggle_play)
+
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self._motions, 1)
+        row.addWidget(self._button)
+
+        self._controls = QWidget(self)
+        self._controls.setLayout(row)
+        self._controls.setVisible(False)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.addStretch(1)
+        layout.addWidget(self._controls)
+
+        self.setMinimumSize(180, 220)
+        self.setToolTip(tr("Drag to turn, wheel to zoom"))
+
+    # -- данные ------------------------------------------------------------
+
+    def clear(self) -> None:
+        self._close_model()
+        self._faces, self._coarse, self._error = [], [], ""
+        self._defs, self._defs_coarse, self._vertices = [], [], []
+        self._fill_motions()
+        self.update()
+
+    def _close_model(self) -> None:
+        """Модель из библиотеки держит хэндл в C++ — его надо отдать."""
+        self._halt()
+        close = getattr(self._model, "close", None)
+        if close is not None:
+            try:
+                close()
+            except Exception:
+                pass
+        self._model = None
+
+    def show_model(self, path) -> bool:
+        path = Path(path)
+        if not path.suffix:
+            path = path.with_suffix(".ogf")
+
+        self._close_model()
+        model, error = self._load(path)
+        if model is None:
+            self._faces, self._coarse = [], []
+            self._error = error
+            self.update()
+            return False
+
+        self._model = model
+        self._error = ""
+        self._prepare()
+        self._fill_motions()
+        self.update()
+        return True
+
+    def _load(self, path: Path):
+        """Сначала библиотека — она даёт UV; при её отсутствии старый разбор."""
+        library = _library()
+        if library is not None:
+            try:
+                return library.open(path, self._meshes_root(path)), ""
+            except Exception as error:
+                print(f"model_preview: {path.name}: {error}")
+        try:
+            return ogf.read(path), ""
+        except ogf.OgfError as error:
+            return None, str(error)
+
+    @staticmethod
+    def _meshes_root(path: Path):
+        """Корень meshes: пути к внешним .omf и дочерним моделям записаны
+        внутри .ogf относительно него, сам по себе файл их не находит."""
+        for parent in path.parents:
+            if parent.name.lower() == "meshes":
+                return parent
+        return None
+
+    def set_textures_root(self, root) -> None:
+        """Где искать .dds. Это `gamedata/textures` набора ресурсов."""
+        self._textures = Path(root) if root else None
+        self._grids = {}
+
+    def _prepare(self) -> None:
+        """Отбор граней и цвет — один раз на модель.
+
+        Цвет грани зависит от развёртки, а она от позы не зависит: при смене
+        кадра меняются только координаты вершин. Поэтому здесь считается всё
+        дорогое — выборка из текстуры и прореживание, — а на кадр остаётся
+        сборка координат в `_rebuild`.
+        """
+        self._defs, self._vertices = [], []
+        model = self._model
+        if model is None:
+            self._faces, self._coarse, self._defs_coarse = [], [], []
+            return
+
+        total = max(1, model.triangle_count)
+        step = max(1, total // TRIANGLE_BUDGET)
+
+        for number, mesh in enumerate(model.meshes):
+            vertices, uvs, triangles = self._mesh_arrays(mesh)
+            self._vertices.append(vertices)
+            average = self._mesh_colour(mesh)
+            gain = self._gain(average)
+            plain = self._brighten(average)
+            grid = self._grid(getattr(mesh, "texture", "")) if uvs else None
+
+            for a, b, c in triangles[::step]:
+                if grid is None:
+                    colour = plain
+                else:
+                    u = (uvs[a][0] + uvs[b][0] + uvs[c][0]) / 3.0
+                    v = (uvs[a][1] + uvs[b][1] + uvs[c][1]) / 3.0
+                    red, green, blue = self._texel(grid, u, v)
+                    colour = (min(255, int(red * gain)),
+                              min(255, int(green * gain)),
+                              min(255, int(blue * gain)))
+                self._defs.append((number, a, b, c, colour))
+
+        # Грубый набор для вращения и проигрывания: каждая k-я из отобранных.
+        step = max(1, len(self._defs) // TRIANGLE_BUDGET_DRAG)
+        self._defs_coarse = self._defs[::step]
+        self._rebuild(full=True)
+
+    def _rebuild(self, full: bool) -> None:
+        """Собрать координаты граней из текущих вершин.
+
+        Пока анимация играет, полный набор не собирается: всё равно рисуется
+        грубый, а двадцать четыре тысячи кортежей на кадр — это те же
+        потерянные кадры, из-за которых грубый набор и появился. Полный
+        досчитывается один раз, когда проигрывание остановили.
+        """
+        vertices = self._vertices
+        self._coarse = [(vertices[m][a], vertices[m][b], vertices[m][c], colour)
+                        for m, a, b, c, colour in self._defs_coarse]
+        if full:
+            self._faces = [(vertices[m][a], vertices[m][b], vertices[m][c], colour)
+                           for m, a, b, c, colour in self._defs]
+
+    # -- анимация ----------------------------------------------------------
+
+    def _fill_motions(self) -> None:
+        """Наполнить список анимациями модели.
+
+        Список прячется целиком, когда анимаций нет: у ящика или у дерева их
+        не бывает, и пустая полоса под ними только занимала бы место.
+        """
+        self._halt()
+        self._motion, self._time = -1, 0.0
+
+        self._motions.blockSignals(True)
+        self._motions.clear()
+        self._motions.addItem(tr("bind pose"), -1)
+        motions = list(getattr(self._model, "motions", None) or [])
+        for motion in motions:
+            self._motions.addItem(motion.name, motion.index)
+        self._motions.setCurrentIndex(0)
+        self._motions.blockSignals(False)
+
+        self._controls.setVisible(bool(motions))
+        self._button.setEnabled(False)
+
+    def _motion_chosen(self, row: int) -> None:
+        data = self._motions.itemData(row)
+        self._motion = -1 if data is None else int(data)
+        self._time = 0.0
+        self._button.setEnabled(self._motion >= 0)
+        if self._motion < 0:
+            self._halt()
+        self._apply_pose()
+        self.update()
+
+    def _toggle_play(self) -> None:
+        if self._playing:
+            self._stop_play()
+        elif self._motion >= 0:
+            self._playing = True
+            self._button.setText(tr("Pause"))
+            self._play.start()
+        self.update()
+
+    def _halt(self) -> None:
+        """Просто остановить часы, ничего не пересобирая."""
+        if not self._playing:
+            return
+        self._playing = False
+        self._play.stop()
+        self._button.setText(tr("Play"))
+
+    def _stop_play(self) -> None:
+        """Остановиться и вернуть детали.
+
+        Полный набор граней при проигрывании не пересобирался, поэтому на
+        остановке он устарел на все проигранные кадры — досчитываем, иначе
+        модель прыгнула бы в позу, с которой начали.
+
+        Там, где сразу за остановкой всё равно идёт пересборка — смена модели,
+        возврат к исходной позе — зовётся `_halt`: досчитывать набор, который
+        через мгновение выбросят, это те же двадцать четыре тысячи кортежей
+        впустую.
+        """
+        if not self._playing:
+            return
+        self._halt()
+        self._rebuild(full=True)
+
+    def _advance(self) -> None:
+        if self._model is None or self._motion < 0:
+            self._stop_play()
+            return
+        self._time += PLAY_INTERVAL / 1000.0
+        self._apply_pose()
+        self.update()
+
+    def _apply_pose(self) -> None:
+        """Поставить модель в позу и пересобрать грани.
+
+        Время библиотека заворачивает сама, поэтому здесь его достаточно
+        копить. Модель из старого парсера поз не умеет — тогда список анимаций
+        и не показан, но проверка дешевле, чем разбираться потом.
+        """
+        model = self._model
+        pose = getattr(model, "pose", None)
+        if pose is None:
+            return
+        try:
+            pose(self._motion, self._time)
+        except Exception as error:
+            print(f"model_preview: поза {self._motion}: {error}")
+            self._stop_play()
+            return
+
+        for number, mesh in enumerate(model.meshes):
+            flat = list(mesh.positions)
+            self._vertices[number] = [(flat[i], flat[i + 1], flat[i + 2])
+                                      for i in range(0, len(flat), 3)]
+        self._rebuild(full=not self._playing)
+
+    @staticmethod
+    def _mesh_arrays(mesh):
+        """Вершины, UV и треугольники в одном виде для обеих реализаций.
+
+        У питоновского разбора UV нет — возвращаем None, и часть рисуется
+        средним цветом, как и раньше.
+        """
+        if hasattr(mesh, "triangles"):
+            return mesh.vertices, None, mesh.triangles
+
+        # xray_preview.Mesh отдаёт плоские ctypes-массивы. Разворачиваем их
+        # один раз на модель: обращение к ctypes-массиву в питоновском цикле
+        # заметно дороже, чем к списку, а цикл здесь на десятки тысяч граней.
+        flat = list(mesh.positions)
+        vertices = [(flat[i], flat[i + 1], flat[i + 2])
+                    for i in range(0, len(flat), 3)]
+        flat = list(mesh.uvs)
+        uvs = [(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)]
+        flat = list(mesh.indices)
+        triangles = [(flat[i], flat[i + 1], flat[i + 2])
+                     for i in range(0, len(flat), 3)]
+        return vertices, uvs, triangles
+
+    def _grid(self, texture: str):
+        """Уменьшенная копия текстуры части. Кэш на модель: части делят атласы."""
+        if not texture or self._textures is None:
+            return None
+        key = texture.lower()
+        if key in self._grids:
+            return self._grids[key]
+
+        path = self._textures / (texture.replace("\\", "/") + ".dds")
+        grid = None
+        try:
+            width, height, pixels = dds.thumbnail(path, TEXTURE_GRID)
+            if width > 0 and height > 0:
+                grid = (width, height, pixels)
+        except (OSError, ValueError):
+            grid = None
+        self._grids[key] = grid
+        return grid
+
+    @staticmethod
+    def _texel(grid, u: float, v: float) -> tuple[int, int, int]:
+        """Цвет из сетки по координатам развёртки.
+
+        UV в моделях регулярно выходят за [0,1] — так задан повтор текстуры,
+        поэтому координата заворачивается, а не обрезается: обрезка размазала
+        бы весь повторяющийся участок в одну кромку атласа.
+
+        Строки идут сверху вниз, и v=0 — верх картинки: это соглашение
+        Direct3D, в котором игра и сделана, переворачивать не нужно.
+        """
+        width, height, pixels = grid
+        x = int((u % 1.0) * width)
+        y = int((v % 1.0) * height)
+        if x >= width:
+            x = width - 1
+        if y >= height:
+            y = height - 1
+        i = (y * width + x) * 4
+        return pixels[i], pixels[i + 1], pixels[i + 2]
+
+    @staticmethod
+    def _gain(colour: tuple[int, int, int]) -> float:
+        """Во сколько раз поднять яркость части, чтобы она читалась.
+
+        Нормируем по самому светлому каналу, а не по каждому отдельно:
+        поканально серое стало бы белым, а цветное выцвело бы — у бандита
+        пропала бы разница между курткой и головой.
+        """
+        peak = max(colour)
+        if peak <= 0:
+            return 1.0
+        return max(1.0, COLOUR_TARGET / peak)
+
+    @classmethod
+    def _brighten(cls, colour: tuple[int, int, int]) -> tuple[int, int, int]:
+        gain = cls._gain(colour)
+        if gain <= 1.0:
+            return colour
+        return tuple(min(255, int(channel * gain)) for channel in colour)
+
+    def _mesh_colour(self, mesh) -> tuple[int, int, int]:
+        """Средний цвет диффузной текстуры этой части модели.
+
+        Нужен для двух вещей: задать яркость, общую на всю часть (см.
+        COLOUR_TARGET), и заменить текстуру целиком, когда её нет на диске или
+        модель загрузилась старым парсером без UV.
+
+        Здесь, в отличие от выборки на грань, читается настоящая альфа:
+        прозрачное не в счёт, иначе у листвы и ремней половина проб — дырки, и
+        усреднение вместе с ними тянет цвет в чёрный.
+        """
+        fallback = (150, 150, 158)
+        texture = getattr(mesh, "texture", "")
+        if not texture or self._textures is None:
+            return fallback
+
+        path = self._textures / (texture.replace("\\", "/") + ".dds")
+        try:
+            width, height, _fourcc, _off = dds.header(path)
+        except (OSError, ValueError):
+            return fallback
+
+        red = green = blue = count = 0
+        for row in range(SWATCH_GRID):
+            for column in range(SWATCH_GRID):
+                x = int(width * (column + 0.5) / SWATCH_GRID) - SWATCH // 2
+                y = int(height * (row + 0.5) / SWATCH_GRID) - SWATCH // 2
+                try:
+                    _w, _h, pixels = dds.decode_rect(path, max(0, x), max(0, y),
+                                                     SWATCH, SWATCH)
+                except (OSError, ValueError):
+                    return fallback
+
+                for i in range(0, len(pixels), 4):
+                    if pixels[i + 3] < 128:
+                        continue
+                    red += pixels[i]
+                    green += pixels[i + 1]
+                    blue += pixels[i + 2]
+                    count += 1
+
+        if not count:
+            return fallback
+        return (red // count, green // count, blue // count)
+
+    # -- рисование ---------------------------------------------------------
+
+    def _busy(self) -> bool:
+        return self._drag is not None or self._settle.isActive() or self._playing
+
+    def paintEvent(self, _event):  # noqa: N802 - именование Qt
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(26, 26, 30))
+
+        if self._error:
+            painter.setPen(QColor(190, 120, 120))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._error)
+            return
+        if self._model is None:
+            painter.setPen(QColor(110, 110, 118))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+                             tr("no model selected"))
+            return
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        for _depth, polygon, shade, base in self._project():
+            colour = QColor(min(255, int(base[0] * shade)),
+                            min(255, int(base[1] * shade)),
+                            min(255, int(base[2] * shade)))
+            # Кисть и перо одного цвета: разный дал бы сетку по швам между
+            # гранями, а это и читалось как «модель в артефактах».
+            painter.setPen(colour)
+            painter.setBrush(colour)
+            painter.drawPolygon(polygon)
+
+    def _project(self):
+        model = self._model
+        low, high = model.bbox_min, model.bbox_max
+        centre = tuple((low[i] + high[i]) / 2 for i in range(3))
+        size = max(high[i] - low[i] for i in range(3)) or 1.0
+
+        scale = min(self.width(), self.height()) * 0.42 * self._zoom / size
+        ox, oy = self.width() / 2, self.height() / 2
+
+        cy, sy = math.cos(self._yaw), math.sin(self._yaw)
+        cp, sp = math.cos(self._pitch), math.sin(self._pitch)
+
+        def to_camera(v):
+            x, y, z = v[0] - centre[0], v[1] - centre[1], v[2] - centre[2]
+            x, z = x * cy + z * sy, -x * sy + z * cy
+            y, z = y * cp - z * sp, y * sp + z * cp
+            return x, y, z
+
+        # Пока крутят ИЛИ приближают — грубый набор, иначе полный.
+        #
+        # Раньше здесь стоял только self._drag, и колесо оставалось на полном
+        # наборе: каждый щелчок пересчитывал двадцать четыре тысячи граней в
+        # питоновском цикле, отсюда и «зум подвешивает окно». Колесо крутят
+        # очередями, поэтому детали возвращаются не сразу, а по таймеру
+        # молчания.
+        faces = self._coarse if self._busy() else self._faces
+
+        out = []
+        for a, b, c, base in faces:
+            pa, pb, pc = to_camera(a), to_camera(b), to_camera(c)
+            # Отсев задних граней по знаку площади на экране: дешевле, чем
+            # считать нормаль, и работает без нормалей вовсе.
+            ux, uy = pb[0] - pa[0], pb[1] - pa[1]
+            vx, vy = pc[0] - pa[0], pc[1] - pa[1]
+            cross = ux * vy - uy * vx
+            if cross <= 0:
+                continue
+
+            # Освещение из нормали грани в пространстве камеры.
+            nz = cross
+            nx = uy * (pc[2] - pa[2]) - (pb[2] - pa[2]) * vy
+            ny = (pb[2] - pa[2]) * vx - ux * (pc[2] - pa[2])
+            length = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+            shade = max(AMBIENT, min(1.0, (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2])
+                                     / length * 0.5 + 0.62))
+
+            polygon = QPolygonF([
+                QPointF(ox + pa[0] * scale, oy - pa[1] * scale),
+                QPointF(ox + pb[0] * scale, oy - pb[1] * scale),
+                QPointF(ox + pc[0] * scale, oy - pc[1] * scale),
+            ])
+            out.append(((pa[2] + pb[2] + pc[2]), polygon, shade, base))
+
+        # Дальние первыми: художник рисует задник до переднего плана. Сортировка
+        # общая на всю модель, а не по частям: части пересекаются в
+        # пространстве (голова внутри капюшона, ремень поверх куртки), и
+        # рисовать их по очереди значит показывать капюшон сквозь голову.
+        out.sort(key=lambda row: row[0])
+        return out
+
+    # -- мышь --------------------------------------------------------------
+
+    def mousePressEvent(self, event):  # noqa: N802 - именование Qt
+        point = event.position().toPoint()
+        self._drag = (point.x(), point.y())
+
+    def mouseMoveEvent(self, event):  # noqa: N802 - именование Qt
+        if self._drag is None:
+            return
+        point = event.position().toPoint()
+        self._yaw += (point.x() - self._drag[0]) * 0.01
+        self._pitch = max(-1.4, min(1.4, self._pitch + (point.y() - self._drag[1]) * 0.01))
+        self._drag = (point.x(), point.y())
+        self.update()
+
+    def mouseReleaseEvent(self, _event):  # noqa: N802 - именование Qt
+        self._drag = None
+
+    def wheelEvent(self, event):  # noqa: N802 - именование Qt
+        self._zoom = max(0.3, min(6.0, self._zoom *
+                                  (1.15 if event.angleDelta().y() > 0 else 1 / 1.15)))
+        self._settle.start()
+        self.update()
