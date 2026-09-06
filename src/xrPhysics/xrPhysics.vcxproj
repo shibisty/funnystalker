@@ -28,7 +28,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\xrServerEntities\PHNetState.cpp">
+    <ClCompile Include="PHNetState.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ActorCameraCollision.cpp" />
@@ -101,7 +101,8 @@
     <ClCompile Include="xrPhysics.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\xrServerEntities\PHNetState.h" />
+    <ClInclude Include="PHNetState.h" />
+    <ClInclude Include="PHSynchronize.h" />
     <ClInclude Include="ActorCameraCollision.h" />
     <ClInclude Include="BlockAllocator.h" />
     <ClInclude Include="CalculateTriangle.h" />

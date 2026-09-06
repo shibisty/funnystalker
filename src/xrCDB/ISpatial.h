@@ -93,6 +93,7 @@ enum
 class ISpatial_NODE;
 class ISpatial_DB;
 class IGameObject;
+class ICollidable;
 namespace Feel
 {
 class Sound;
@@ -124,6 +125,7 @@ public:
     virtual Fvector spatial_sector_point() = 0;
     virtual void spatial_updatesector(IRender_Sector::sector_id_t sector_id) = 0;
     virtual IGameObject* dcast_GameObject() = 0;
+    virtual ICollidable* dcast_Collidable() = 0;
     virtual Feel::Sound* dcast_FeelSound() = 0;
     virtual IRenderable* dcast_Renderable() = 0;
     virtual IRender_Light* dcast_Light() = 0;
@@ -154,6 +156,7 @@ public:
     }
 
     virtual IGameObject* dcast_GameObject() override { return nullptr; }
+    virtual ICollidable* dcast_Collidable() override { return nullptr; }
     virtual Feel::Sound* dcast_FeelSound() override { return nullptr; }
     virtual IRenderable* dcast_Renderable() override { return nullptr; }
     virtual IRender_Light* dcast_Light() override { return nullptr; }

@@ -6,7 +6,6 @@
 
 #include "FMesh.hpp"
 #include "Motion.hpp"
-#include "Include/xrRender/Kinematics.h"
 
 motions_container* g_pMotionsContainer = nullptr;
 
@@ -22,7 +21,7 @@ u16 CPartition::part_id(const shared_str& name) const
     return u16(-1);
 }
 
-void CPartition::load(IKinematics* V, pcstr model_name)
+void CPartition::load(const std::function<u16(pcstr)>& bone_id, pcstr model_name)
 {
     string_path fn, fn_full;
     xr_strcpy(fn, sizeof(fn), model_name);
@@ -58,7 +57,7 @@ void CPartition::load(IKinematics* V, pcstr model_name)
             }
             else
             {
-                u32 bid = V->LL_BoneID(I.first.c_str());
+                u32 bid = bone_id(I.first.c_str());
                 P[i].bones.push_back(bid);
             }
         }

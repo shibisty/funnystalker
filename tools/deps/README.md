@@ -33,6 +33,33 @@ gone; run `--write-baseline` to lock the gain so it cannot come back.
 Rules: a project may include only its own layer or anything below. Skipping
 layers downward is allowed; nothing may include upward.
 
+## Layers (top to bottom) and the state after step 2
+
+| layer      | projects                                                        |
+|------------|-----------------------------------------------------------------|
+| tools      | xrSdk, editors, utils                                           |
+| entry      | xr_3da, xrPreview                                               |
+| game       | xrGame, xrServerEntities                                        |
+| services   | xrAICore                                                        |
+| framework  | xrUICore, xrPhysics — engine-dependent toolkits the game is built from |
+| core       | xrEngine                                                        |
+| subsystems | Layers/xrRender*, Include/xrRender, Include/xrEngine, xrScriptEngine, xrSound, xrParticles, xrMaterialSystem, xrCDB, xrNetServer, xrGameSpy |
+| platform   | xrCore, xrCommon, Common, Layers/xrAPI, Include/xrAPI           |
+
+Step 2 (architecture roadmap) ended with **0 upward includes**, so the baseline
+is empty and `--check` now means "none allowed". Definitions shared across
+layers live where their *lowest* consumer can see them: renderer/engine
+contracts in `Include/xrRender` and `Include/xrEngine` (host interface,
+plain-data structs, the `*_space.h` enum headers, `GameTypes.h`), collision
+contracts in `xrCDB` (`ICollisionForm`, `ICollidable`), physics net state in
+`xrPhysics`, shared file formats in `Common` (`LevelStructure.hpp`, `R_light.h`).
+Old paths are kept as one-line stubs.
+
+Link-level check: `link_deps.py <consumer.lib> <provider.lib>` lists the
+symbols one static library needs from another (needs objects built without
+`/GL`; Release uses LTCG, so run it on a build with WholeProgramOptimization
+off for the libraries under test).
+
 ## Editing the PreBuildEvent (two MSBuild traps)
 
 - `&` must be written `&amp;` inside the `.vcxproj` XML (`2>&1` → `2>&amp;1`).

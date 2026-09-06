@@ -632,13 +632,26 @@ void CLevel::script_gc()
     ZoneScoped;
     AIStats.LuaGC.Begin();
 
+    // Owner of LUA_GCSTOP/LUA_GCRESTART: the console command only stores the
+    // mode (it can run with no VM at all, see CCC_LuaGCMethod), so the switch
+    // has to be applied here, the first frame after it changes.
+    lua_State* const L = GEnv.ScriptEngine->lua();
+    static u32 applied_method = u32(-1);
+    static lua_State* applied_state = nullptr; // a restarted VM starts running again
+    if (applied_method != ps_lua_gc_method || applied_state != L)
+    {
+        applied_method = ps_lua_gc_method;
+        applied_state = L;
+        lua_gc(L, ps_lua_gc_method == 0 ? LUA_GCSTOP : LUA_GCRESTART, 0);
+    }
+
     switch (ps_lua_gc_method)
     {
     case 0:
         break;
 
     case 2:
-        if (lua_gc(GEnv.ScriptEngine->lua(), LUA_GCTIMEOUT, psLUA_GCTIMEOUT) >= 0)
+        if (lua_gc(L, LUA_GCTIMEOUT, psLUA_GCTIMEOUT) >= 0)
             break;
         // LUA_GCTIMEOUT is unsupported, fallback to LUA_GCSTEP
         [[fallthrough]];
@@ -647,7 +660,7 @@ void CLevel::script_gc()
         ps_lua_gc_method = 1;
 
     case 1:
-        lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTEP, psLUA_GCSTEP);
+        lua_gc(L, LUA_GCSTEP, psLUA_GCSTEP);
         break;
     }
 

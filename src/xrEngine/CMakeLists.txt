@@ -310,6 +310,8 @@ target_sources_grouped(
     Device_create.cpp
     Device_renderhost.cpp
     Device_renderconsole.cpp
+    FrameProfile.cpp
+    FrameProfile.h
     Device_destroy.cpp
     Device_imgui.cpp
     Device_Initialize.cpp
@@ -416,6 +418,7 @@ target_link_libraries(xrEngine
     xrMaterialSystem
     xrCore
     xrSound
+    xrParticles
     xrScriptEngine
     xrNetServer
     xrImGui

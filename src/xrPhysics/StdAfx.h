@@ -8,7 +8,7 @@
 
 #include "xrEngine/Engine.h"
 
-#include "xrServerEntities/smart_cast.h"
+#include "xrCore/smart_cast.h"
 
 #include "xrCDB/xrCDB.h"
 #include "xrSound/Sound.h"

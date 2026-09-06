@@ -1,6 +1,6 @@
 #include "stdafx.h"
 #include "GameSpy_Browser.h"
-#include "xrServerEntities/gametype_chooser.h"
+#include "Include/xrEngine/GameTypes.h" // EGameIDs, ParseStringToGameType
 #include "GameSpy_Keys.h"
 #include "Common/object_broker.h"
 

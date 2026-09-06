@@ -71,6 +71,12 @@
     <ClInclude Include="ISpatial.h">
       <Filter>engine</Filter>
     </ClInclude>
+    <ClInclude Include="ICollidable.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="ICollisionForm.h">
+      <Filter>engine</Filter>
+    </ClInclude>
     <ClInclude Include="xr_area.h">
       <Filter>engine</Filter>
     </ClInclude>

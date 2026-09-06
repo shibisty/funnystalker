@@ -13,8 +13,8 @@
 #include "debug_output.h"
 #endif
 
-#include "xrServerEntities/PHSynchronize.h"
-#include "xrServerEntities/PHNetState.h"
+#include "PHSynchronize.h"
+#include "PHNetState.h"
 #include "GeometryBits.h"
 #include "console_vars.h"
 #include "PHCommander.h"

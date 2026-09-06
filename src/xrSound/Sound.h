@@ -215,6 +215,12 @@ protected:
 public:
     virtual ~ISoundManager() = default;
 
+    // Decode the file header into the shared source cache and drop the result.
+    // Safe to call from a worker thread: the cache takes its own lock and the
+    // decode itself works on a stack object (SoundRender_Core_SourceManager).
+    // A later create() of the same name is then a cache hit.
+    virtual void prefetch(pcstr fName) = 0;
+
     virtual ISoundScene* create_scene() = 0;
     virtual void destroy_scene(ISoundScene*&) = 0;
 

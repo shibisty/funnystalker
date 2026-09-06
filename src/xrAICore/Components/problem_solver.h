@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrEngine/profiler.h" // START_PROFILE zones (problem_solver_inline.h)
+
 #include "xrCore/Containers/AssociativeVector.hpp"
 #include "Common/object_broker.h"
 

@@ -117,6 +117,8 @@ class Engine:
             ("xrsdk_fps", [], ctypes.c_float),
             ("xrsdk_frame_stats", [ctypes.POINTER(ctypes.c_float)], ctypes.c_int),
             ("xrsdk_frame_running_ms", [], ctypes.c_int),
+            ("xrsdk_profile_enable", [ctypes.c_int], None),
+            ("xrsdk_frame_profile", [ctypes.c_char_p, ctypes.c_int], ctypes.c_uint),
             ("xrsdk_dump_engine_stack", [ctypes.c_char_p], ctypes.c_int),
             ("xrsdk_start_state", [], ctypes.c_int),
             ("xrsdk_snapshot", [ctypes.POINTER(ctypes.c_float), ctypes.c_char_p, ctypes.c_int], ctypes.c_int),
@@ -967,6 +969,19 @@ class Engine:
             rows.append({"id": parts[0], "section": parts[1],
                          "name": parts[2] if len(parts) > 2 else ""})
         return rows
+
+    def profile_enable(self, on: bool) -> None:
+        """Turn per-frame statistics gathering on/off (no on-screen overlay)."""
+        if self._has("xrsdk_profile_enable"):
+            self._lib.xrsdk_profile_enable(1 if on else 0)
+
+    def frame_profile(self) -> tuple[int, str]:
+        """(frame, text) - the engine's statistics lines for the last frame."""
+        if not self._has("xrsdk_frame_profile"):
+            return 0, ""
+        buf = ctypes.create_string_buffer(16384)
+        frame = int(self._lib.xrsdk_frame_profile(buf, len(buf)))
+        return frame, buf.value.decode("utf-8", "replace")
 
     def frame_running_ms(self) -> int:
         """How long the engine frame in progress has been running; 0 between frames."""

@@ -194,6 +194,7 @@ call .GitInfo.cmd</Command>
       <FileType>CppHeader</FileType>
     </ClInclude>
     <ClInclude Include="Debug\StackTrace.h" />
+    <ClInclude Include="smart_cast.h" />
     <ClInclude Include="dump_string.h" />
     <ClInclude Include="Events\Notifier.h" />
     <ClInclude Include="fastdelegate.h" />

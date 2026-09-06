@@ -17,8 +17,8 @@
 #endif // DEBUG
 
 #include "PHDynamicData.h"
-#include "xrServerEntities/PHSynchronize.h"
-#include "xrServerEntities/PHNetState.h"
+#include "PHSynchronize.h"
+#include "PHNetState.h"
 
 namespace detail::activation_shape
 {

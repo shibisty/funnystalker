@@ -68,7 +68,18 @@ IC bool CProblemSolverAbstract::actual() const
             i = std::lower_bound(i, e, (*I).condition(), evaluators().value_comp());
         VERIFY(i != e);
         VERIFY((*i).first == (*I).condition());
-        if ((*i).second->evaluate() != (*I).value())
+        if (g_bEnableStatGather)
+        {
+            // Which world property is expensive to answer? The condition id
+            // identifies the evaluator (see the *PropertyEvaluator enums).
+            CTimer timer;
+            timer.Start();
+            const bool mismatch = (*i).second->evaluate() != (*I).value();
+            FrameProfile::NoteDetail("evaluator", u32((*I).condition()), timer.GetElapsed_sec() * 1000.f);
+            if (mismatch)
+                return (false);
+        }
+        else if ((*i).second->evaluate() != (*I).value())
             return (false);
     }
     return (true);
@@ -358,8 +369,13 @@ IC void CProblemSolverAbstract::solve()
 #ifndef AI_COMPILER
     m_solution_changed = false;
 
-    if (actual())
-        return;
+    {
+        // Re-running every evaluator to see whether the plan still holds.
+        START_PROFILE("problem_solver/evaluate")
+        if (actual())
+            return;
+        STOP_PROFILE
+    }
 
     m_actuality = true;
     m_solution_changed = true;

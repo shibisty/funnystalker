@@ -107,6 +107,10 @@ private:
     CStats* Statistic{};
 
 public:
+    // Per-frame statistics collector (text lines for external consumers such
+    // as the SDK host; the rs_stats overlay draws the same lines).
+    CStats* Statistics() { return Statistic; }
+
     // Timing (fTime*/dwTime*) and camera/projection (vCamera*, m*, fFOV,
     // fASPECT) now live in the RenderFrame / RenderView bases.
 

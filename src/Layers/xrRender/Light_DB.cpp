@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Common/_d3d_extensions.h"
 #include "Common/LevelStructure.hpp"
-#include "utils/xrLC_Light/R_light.h"
+#include "Common/R_light.h"
 #include "Light_DB.h"
 
 namespace xray::render::RENDER_NAMESPACE

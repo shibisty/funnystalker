@@ -8,7 +8,7 @@
 #include "xrCDB/Intersect.hpp"
 
 #ifndef _EDITOR
-#include "xrServerEntities/smart_cast.h"
+#include "xrCore/smart_cast.h"
 #else
 #include "Include/xrAPI/xrAPI.h"
 #endif

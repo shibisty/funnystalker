@@ -1,16 +1,8 @@
 #pragma once
 
-class ICollisionForm;
-
-class XR_NOVTABLE ICollidable
-{
-public:
-    virtual ~ICollidable() = 0;
-    virtual void SetCForm(ICollisionForm* cform) = 0;
-    virtual ICollisionForm* GetCForm() const = 0;
-};
-
-inline ICollidable::~ICollidable() = default;
+// The ICollidable contract lives in xrCDB/ICollidable.h (the object space is
+// its consumer); this header adds the engine-side base class only.
+#include "xrCDB/ICollidable.h"
 
 // XXX: merge into IGameObject
 // XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day

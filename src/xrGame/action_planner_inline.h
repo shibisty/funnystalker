@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "xrEngine/profiler.h" // START_PROFILE zones
 #ifdef LOG_ACTION
 #include "ai_space.h"
 #endif
@@ -50,9 +52,13 @@ IC _object_type& CPlanner::object() const
 TEMPLATE_SPECIALIZATION
 void CPlanner::update()
 {
-    m_solving = true;
-    this->solve();
-    m_solving = false;
+    {
+        START_PROFILE("action_planner/solve")
+        m_solving = true;
+        this->solve();
+        m_solving = false;
+        STOP_PROFILE
+    }
 
 #ifdef LOG_ACTION
     // printing solution
@@ -120,7 +126,11 @@ void CPlanner::update()
         Msg("DEBUG: Action [%s] executing", current_action().m_action_name);
     //-Alundaio: Debug Action
 
-    current_action().execute();
+    {
+        START_PROFILE("action_planner/execute")
+        current_action().execute();
+        STOP_PROFILE
+    }
 }
 
 TEMPLATE_SPECIALIZATION

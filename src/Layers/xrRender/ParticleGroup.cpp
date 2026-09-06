@@ -3,7 +3,7 @@
 #include "xrParticles/psystem.h"
 
 #ifndef _EDITOR
-#include "xrServerEntities/smart_cast.h"
+#include "xrCore/smart_cast.h"
 #endif
 
 #include "ParticleGroup.h"

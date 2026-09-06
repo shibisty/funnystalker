@@ -6,7 +6,7 @@
 #include "PHDefs.h"
 #include "PhysicsCommon.h"
 #include "ICollideValidator.h"
-#include "xrServerEntities/alife_space.h"
+#include "Include/xrEngine/alife_space.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 

@@ -63,6 +63,13 @@ XRSDK_API int xrsdk_frame_running_ms(void);
 // for the context capture only). Returns the number of frames logged.
 XRSDK_API int xrsdk_dump_engine_stack(const char* reason);
 
+// Frame profile: the engine's per-frame statistics (the same lines the rs_stats
+// overlay draws) as text, without the overlay. Enable first; the timers only
+// gather while enabled. xrsdk_frame_profile copies the last frame's lines,
+// '\n'-separated, and returns the frame number they belong to (0 = nothing yet).
+XRSDK_API void xrsdk_profile_enable(int on);
+XRSDK_API unsigned xrsdk_frame_profile(char* out, int size);
+
 // 0 once the engine has faulted or been stopped. After a fault the only way
 // forward is a new process - the engine's singletons cannot be rebuilt.
 XRSDK_API int xrsdk_alive(void);

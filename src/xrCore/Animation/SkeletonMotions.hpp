@@ -2,6 +2,8 @@
 #ifndef SkeletonMotionsH
 #define SkeletonMotionsH
 
+#include <functional>
+
 #include "Bone.hpp"
 #include "SkeletonMotionDefs.hpp"
 #include "xrCore/_quaternion.h"
@@ -189,7 +191,9 @@ public:
     IC const CPartDef& part(u16 id) const { return P[id]; }
     [[nodiscard]] u16 part_id(const shared_str& name) const;
     [[nodiscard]] u32 mem_usage() const { return P[0].mem_usage() * MAX_PARTS; }
-    void load(IKinematics* V, pcstr model_name);
+    // bone_id resolves a bone name to its index (BI_NONE-style sentinel when
+    // unknown); the caller owns the skeleton, xrCore does not know kinematics.
+    void load(const std::function<u16(pcstr)>& bone_id, pcstr model_name);
 
     [[nodiscard]] u8 count() const
     {

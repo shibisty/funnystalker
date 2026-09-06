@@ -3,7 +3,7 @@
 #include "IGame_Persistent.h"
 #include "IGame_ObjectPool.h"
 #include "xr_object.h"
-#include "xrServerEntities/smart_cast.h"
+#include "xrCore/smart_cast.h"
 
 IGame_ObjectPool::IGame_ObjectPool(void) {}
 IGame_ObjectPool::~IGame_ObjectPool(void) { R_ASSERT(m_PrefetchObjects.empty()); }

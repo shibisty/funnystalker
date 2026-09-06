@@ -96,6 +96,7 @@ public:
 
     // Sound interface
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
+    void prefetch(pcstr fName) override;
     void attach_tail(CSound& S, pcstr fName) override;
 
     void destroy(CSound& S) override;
