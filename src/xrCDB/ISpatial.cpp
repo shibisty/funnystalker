@@ -6,12 +6,6 @@
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-#include "xrEngine/Engine.h"
-
-#ifdef DEBUG
-#include "xrEngine/xr_object.h"
-#include "xrEngine/PS_instance.h"
-#endif
 
 Fvector c_spatial_offset[8] = {
     {-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
@@ -271,26 +265,11 @@ void ISpatial_DB::insert(ISpatial* S)
     bool bValid = _valid(spatialData.sphere.R) && _valid(spatialData.sphere.P);
     if (!bValid)
     {
-        IGameObject* O = dynamic_cast<IGameObject*>(S);
-        if (O)
-            xrDebug::Fatal(DEBUG_INFO, "Invalid OBJECT position or radius (%s)", O->cName().c_str());
-        else
-        {
-#ifdef XR_PLATFORM_WINDOWS
-            CPS_Instance* P = dynamic_cast<CPS_Instance*>(S);
-            if (P)
-                xrDebug::Fatal(DEBUG_INFO, "Invalid PS spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-            else
-                xrDebug::Fatal(DEBUG_INFO, "Invalid OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#else
-            // In Linux there is a linking issue because `CPS_Instance` belongs to xrEngine
-            // and is not available to xrCDB due to source code organization
-            xrDebug::Fatal(DEBUG_INFO, "Invalid PS or OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#endif
-        }
+        // xrCDB does not know the concrete object types (they live above it);
+        // the kind is enough to point at the culprit, the stack does the rest.
+        xrDebug::Fatal(DEBUG_INFO, "Invalid %s spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
+            S->dcast_GameObject() ? "OBJECT" : (S->dcast_Renderable() ? "RENDERABLE" : "OTHER"),
+            VPUSH(spatialData.sphere.P), spatialData.sphere.R);
     }
 #endif
 

@@ -1,8 +1,8 @@
 #include "stdafx.h"
 #include "xr_area.h"
 #include "ISpatial.h"
-#include "xrEngine/xr_collide_form.h"
-#include "xrEngine/xr_object.h"
+#include "ICollisionForm.h"
+#include "ICollidable.h"
 #include "Intersect.hpp"
 
 #ifdef DEBUG
@@ -42,14 +42,14 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
         // Determine visibility for dynamic part of scene
         for (auto spatial : r_spatial)
         {
-            IGameObject* collidable = spatial->dcast_GameObject();
-            if (collidable && (collidable != ignore_object))
+            ICollidable* collidable = spatial->dcast_Collidable();
+            ICollisionForm* cform = collidable ? collidable->GetCForm() : nullptr;
+            if (cform && (cform->Owner() != ignore_object))
             {
-                ECollisionFormType tp = collidable->GetCForm()->Type();
-                if ((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject) &&
-                    collidable->GetCForm()->_RayQuery(Q, r_temp))
+                ECollisionFormType tp = cform->Type();
+                if ((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject) && cform->_RayQuery(Q, r_temp))
                     return TRUE;
-                if ((tgt & rqtShape) && (tp == cftShape) && collidable->GetCForm()->_RayQuery(Q, r_temp))
+                if ((tgt & rqtShape) && (tp == cftShape) && cform->_RayQuery(Q, r_temp))
                     return TRUE;
             }
         }
@@ -144,17 +144,18 @@ bool CObjectSpace::_RayPick(
 #endif
         for (auto* spatial : r_spatial)
         {
-            IGameObject* collidable = spatial->dcast_GameObject();
-            if (0 == collidable)
+            ICollidable* collidable = spatial->dcast_Collidable();
+            ICollisionForm* cform = collidable ? collidable->GetCForm() : nullptr;
+            if (0 == cform)
                 continue;
-            if (collidable == ignore_object)
+            if (cform->Owner() == ignore_object)
                 continue;
-            ECollisionFormType tp = collidable->GetCForm()->Type();
+            ECollisionFormType tp = cform->Type();
             if (((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) || ((tgt & rqtShape) && (tp == cftShape)))
             {
                 u32 C = color_xrgb(64, 64, 64);
                 Q.range = R.range;
-                if (collidable->GetCForm()->_RayQuery(Q, r_temp))
+                if (cform->_RayQuery(Q, r_temp))
                 {
                     C = color_xrgb(128, 128, 196);
                     R.set_if_less(r_temp.r_begin());
@@ -215,16 +216,17 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
         SpatialSpace->q_ray(r_spatial, 0, d_flags, R.start, R.dir, R.range);
         for (auto& p_spatial : r_spatial)
         {
-            IGameObject* collidable = p_spatial->dcast_GameObject();
-            if (0 == collidable)
+            ICollidable* collidable = p_spatial->dcast_Collidable();
+            ICollisionForm* cform = collidable ? collidable->GetCForm() : nullptr;
+            if (0 == cform)
                 continue;
-            if (collidable == ignore_object)
+            IGameObject* owner = cform->Owner();
+            if (owner == ignore_object)
                 continue;
-            ICollisionForm* cform = collidable->GetCForm();
             ECollisionFormType tp = cform->Type();
             if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) || ((R.tgt & rqtShape) && (tp == cftShape)))
             {
-                if (tb && !tb(R, collidable, user_data))
+                if (tb && !tb(R, owner, user_data))
                     continue;
                 cform->_RayQuery(R, r_temp);
             }
@@ -295,17 +297,18 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
             SpatialSpace->q_ray(r_spatial, 0, d_flags, d_rd.start, d_rd.dir, d_rd.range);
             for (auto& p_spatial : r_spatial)
             {
-                IGameObject* collidable = p_spatial->dcast_GameObject();
-                if (0 == collidable)
+                ICollidable* collidable = p_spatial->dcast_Collidable();
+                ICollisionForm* cform = collidable ? collidable->GetCForm() : nullptr;
+                if (0 == cform)
                     continue;
-                if (collidable == ignore_object)
+                IGameObject* owner = cform->Owner();
+                if (owner == ignore_object)
                     continue;
-                ICollisionForm* cform = collidable->GetCForm();
                 ECollisionFormType tp = cform->Type();
                 if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) ||
                     ((R.tgt & rqtShape) && (tp == cftShape)))
                 {
-                    if (tb && !tb(d_rd, collidable, user_data))
+                    if (tb && !tb(d_rd, owner, user_data))
                         continue;
                     u32 r_cnt = r_temp.r_count();
                     cform->_RayQuery(d_rd, r_temp);
@@ -402,17 +405,18 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
                 // Determine visibility for dynamic part of scene
                 for (auto& p_spatial : r_spatial)
                 {
-                    IGameObject* collidable = p_spatial->dcast_GameObject();
-                    if (0 == collidable)
+                    ICollidable* collidable = p_spatial->dcast_Collidable();
+                    ICollisionForm* cform = collidable ? collidable->GetCForm() : nullptr;
+                    if (0 == cform)
                         continue;
-                    if (collidable == ignore_object)
+                    IGameObject* owner = cform->Owner();
+                    if (owner == ignore_object)
                         continue;
-                    ICollisionForm* cform = collidable->GetCForm();
                     ECollisionFormType tp = cform->Type();
                     if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) ||
                         ((R.tgt & rqtShape) && (tp == cftShape)))
                     {
-                        if (tb && !tb(d_rd, collidable, user_data))
+                        if (tb && !tb(d_rd, owner, user_data))
                             continue;
                         cform->_RayQuery(d_rd, r_temp);
                     }

@@ -10,6 +10,7 @@
 #include "x_ray.h"
 
 #include "embedded_resources_management.h"
+#include "xrParticles/psystem.h" // PAPI::g_soc_particle_format
 
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrNetServer/NET_AuthCheck.h"
@@ -91,6 +92,7 @@ void set_shoc_mode()
     CallOfPripyatMode = false;
     ShadowOfChernobylMode = true;
     ClearSkyMode = false;
+    PAPI::g_soc_particle_format = true;
 }
 
 void set_cs_mode()
@@ -98,6 +100,7 @@ void set_cs_mode()
     CallOfPripyatMode = false;
     ShadowOfChernobylMode = false;
     ClearSkyMode = true;
+    PAPI::g_soc_particle_format = false;
 }
 
 void set_cop_mode()
@@ -105,6 +108,7 @@ void set_cop_mode()
     CallOfPripyatMode = true;
     ShadowOfChernobylMode = false;
     ClearSkyMode = false;
+    PAPI::g_soc_particle_format = false;
 }
 
 void set_free_mode()
@@ -112,6 +116,7 @@ void set_free_mode()
     CallOfPripyatMode = false;
     ShadowOfChernobylMode = false;
     ClearSkyMode = false;
+    PAPI::g_soc_particle_format = false;
 }
 
 void InitSettings()

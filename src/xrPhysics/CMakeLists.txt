@@ -186,7 +186,9 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\PHNet"
     FILES
-    ../xrServerEntities/PHNetState.cpp
+    PHNetState.cpp
+    PHNetState.h
+    PHSynchronize.h
     ../xrServerEntities/PHNetState.h
 )
 

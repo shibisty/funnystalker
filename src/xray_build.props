@@ -79,6 +79,10 @@
   <ItemDefinitionGroup Condition="$(Configuration.Contains('Release'))">
     <ClCompile>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- Profiling build: set the XR_TRACY=1 environment variable before opening VS / running msbuild
+           and rebuild everything. Tracy zones are compiled in, but recording only starts when the
+           Tracy profiler GUI (v0.11.1, matching Externals/tracy) connects (TRACY_ON_DEMAND). -->
+      <PreprocessorDefinitions Condition="'$(XR_TRACY)'=='1'">TRACY_ENABLE;TRACY_ON_DEMAND;TRACY_NO_FRAME_IMAGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WholeProgramOptimization>true</WholeProgramOptimization>
       <Optimization>MaxSpeed</Optimization>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>

@@ -445,3 +445,8 @@ void pDomain::transform_dir(const pDomain& domain, const Fmatrix& m)
     M.c.set(0, 0, 0);
     transform(domain, M);
 }
+
+namespace PAPI
+{
+bool g_soc_particle_format = false;
+}

@@ -6,6 +6,8 @@ target_sources_grouped(
     FILES
     ISpatial.cpp
     ISpatial.h
+    ICollidable.h
+    ICollisionForm.h
     ISpatial_q_box.cpp
     ISpatial_q_frustum.cpp
     ISpatial_q_ray.cpp

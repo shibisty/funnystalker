@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrSheduler.h"
+#include <iterator> // std::size
 #include "xr_object.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
@@ -46,6 +47,35 @@ void CSheduler::Destroy()
     Registration.clear();
 }
 
+void CSheduler::SchedulerStatistics::NoteObject(const ISheduled* obj, float ms, float cpuMs, bool realtime)
+{
+    Note(obj, ms, realtime);
+    if (ms <= PeakObjMs)
+        return;
+    PeakObjMs = ms;
+    PeakObjCpuMs = cpuMs;
+    PeakObj.name = obj->shedule_Name();
+    PeakObj.ms = ms;
+    PeakObj.realtime = realtime;
+    PeakObjZoneCount = FrameProfile::Snapshot(PeakObjZones, std::size(PeakObjZones));
+    PeakObjDetail = FrameProfile::WorstDetail();
+}
+
+void CSheduler::SchedulerStatistics::Note(const ISheduled* obj, float ms, bool realtime)
+{
+    if (ms <= Top[4].ms)
+        return;
+    int i = 4;
+    while (i > 0 && Top[i - 1].ms < ms)
+    {
+        Top[i] = Top[i - 1];
+        --i;
+    }
+    Top[i].name = obj->shedule_Name();
+    Top[i].ms = ms;
+    Top[i].realtime = realtime;
+}
+
 void CSheduler::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     stats.FrameEnd();
@@ -53,6 +83,48 @@ void CSheduler::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Object Scheduler:");
     font.OutNext("- update:     %2.2fms, %2.1f%%", stats.Update.result, percentage);
     font.OutNext("- load:       %2.2fms", stats.Load);
+    font.OutNext("- objects:    %u rt / %u sheduled", stats.UpdatedRT, stats.UpdatedSheduled);
+    for (const auto& t : stats.Top)
+    {
+        if (t.ms <= 0.f)
+            break;
+        font.OutNext("  %5.2fms %s%s", t.ms, t.realtime ? "[rt] " : "", t.name.c_str());
+    }
+    if (stats.PeakObjMs > 0.f)
+    {
+        if (stats.PeakObjCpuMs >= 0.f)
+            font.OutNext("- worst object: %2.2fms (cpu %2.2fms) %s%s", stats.PeakObjMs, stats.PeakObjCpuMs,
+                stats.PeakObj.realtime ? "[rt] " : "", stats.PeakObj.name.c_str());
+        else
+            font.OutNext("- worst object: %2.2fms %s%s", stats.PeakObjMs, stats.PeakObj.realtime ? "[rt] " : "", stats.PeakObj.name.c_str());
+        for (u32 i = 0; i < stats.PeakObjZoneCount; ++i)
+        {
+            const auto& z = stats.PeakObjZones[i];
+            if (z.ms < 0.01f)
+                break;
+            if (z.cpuMs >= 0.f)
+                font.OutNext("  %5.2fms (cpu %5.2f) x%u %s", z.ms, z.cpuMs, z.count, z.id);
+            else
+                font.OutNext("  %5.2fms x%u %s", z.ms, z.count, z.id);
+        }
+        if (stats.PeakObjDetail.kind && stats.PeakObjDetail.ms > 0.f)
+            font.OutNext("  worst %s: id %u, %5.2fms", stats.PeakObjDetail.kind,
+                stats.PeakObjDetail.id, stats.PeakObjDetail.ms);
+    }
+    if (stats.PeakMs > 0.f)
+    {
+        if (stats.PeakCpuMs >= 0.f)
+            font.OutNext("- peak:       %2.2fms (cpu %2.2fms) @%u (%u rt / %u sheduled)", stats.PeakMs,
+                stats.PeakCpuMs, stats.PeakFrame, stats.PeakRT, stats.PeakSheduled);
+        else
+            font.OutNext("- peak:       %2.2fms @%u (%u rt / %u sheduled)", stats.PeakMs, stats.PeakFrame, stats.PeakRT, stats.PeakSheduled);
+        for (const auto& t : stats.PeakTop)
+        {
+            if (t.ms <= 0.f)
+                break;
+            font.OutNext("  %5.2fms %s%s", t.ms, t.realtime ? "[rt] " : "", t.name.c_str());
+        }
+    }
     if (alert && stats.Update.result > 3.0f)
         alert->Print(font, "Update    > 3ms:  %3.1f", stats.Update.result);
     stats.FrameStart();
@@ -368,8 +440,23 @@ void CSheduler::ProcessStep()
 
         m_current_step_obj = item.Object;
 
-        item.Object->shedule_Update(
-            clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000)))));
+        const u32 dtClamped = clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000))));
+        if (g_bEnableStatGather)
+        {
+            CTimer t;
+            FrameProfile::Reset();
+            const u64 c0 = FrameProfile::ThreadCycles();
+            t.Start();
+            item.Object->shedule_Update(dtClamped);
+            const float ms = t.GetElapsed_sec() * 1000.f;
+            const u64 cycles = FrameProfile::ThreadCycles() - c0;
+            FrameProfile::CalibrateCycles(cycles, ms);
+            if (m_current_step_obj)
+                stats.NoteObject(m_current_step_obj, ms, FrameProfile::CyclesToMs(cycles), false);
+            ++stats.UpdatedSheduled;
+        }
+        else
+            item.Object->shedule_Update(dtClamped);
         if (!m_current_step_obj)
         {
 #ifdef DEBUG_SCHEDULER
@@ -428,6 +515,9 @@ void CSheduler::Update()
 
     // Initialize
     stats.Update.Begin();
+    CTimer frameTimer;
+    const u64 frameCycles0 = FrameProfile::ThreadCycles();
+    frameTimer.Start();
     cycles_start = CPU::QPC();
     cycles_limit = CPU::qpc_freq * u64(iCeil(psShedulerCurrent)) / 1000ul + cycles_start;
     internal_Registration();
@@ -459,7 +549,21 @@ void CSheduler::Update()
         VERIFY(item.Object->GetSchedulerData().dbg_startframe != Device.dwFrame);
         item.Object->GetSchedulerData().dbg_startframe = Device.dwFrame;
 #endif
-        item.Object->shedule_Update(Elapsed);
+        if (g_bEnableStatGather)
+        {
+            CTimer t;
+            FrameProfile::Reset();
+            const u64 c0 = FrameProfile::ThreadCycles();
+            t.Start();
+            item.Object->shedule_Update(Elapsed);
+            const float ms = t.GetElapsed_sec() * 1000.f;
+            const u64 cycles = FrameProfile::ThreadCycles() - c0;
+            FrameProfile::CalibrateCycles(cycles, ms);
+            stats.NoteObject(item.Object, ms, FrameProfile::CyclesToMs(cycles), true);
+            ++stats.UpdatedRT;
+        }
+        else
+            item.Object->shedule_Update(Elapsed);
         item.dwTimeOfLastExecute = dwTime;
     }
 
@@ -477,4 +581,11 @@ void CSheduler::Update()
     isSheduleInProgress = false;
     internal_Registration();
     stats.Update.End();
+    if (g_bEnableStatGather)
+    {
+        const float frameMs = frameTimer.GetElapsed_sec() * 1000.f;
+        const u64 frameCycles = FrameProfile::ThreadCycles() - frameCycles0;
+        FrameProfile::CalibrateCycles(frameCycles, frameMs);
+        stats.EndFrame(frameMs, FrameProfile::CyclesToMs(frameCycles), Device.dwFrame);
+    }
 }

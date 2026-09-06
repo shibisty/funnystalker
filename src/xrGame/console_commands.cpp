@@ -1459,21 +1459,20 @@ public:
         const auto prev = *value;
         CCC_Token::Execute(args);
 
-        switch (*value)
+        // This command is saved to user.ltx and replayed at startup, long
+        // before the script engine exists - dereferencing it here faulted the
+        // whole engine start. Stopping and restarting the collector is now owned
+        // by CLevel::script_gc(), which runs only when there is a VM; all this
+        // has to do is store the mode.
+        lua_State* const L = GEnv.ScriptEngine ? GEnv.ScriptEngine->lua() : nullptr;
+        if (!L)
+            return;
+
+        if (*value == 3)
         {
-        case 0:
-            lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTOP, 0);
-            break;
-        case 1:
-        case 2:
-            if (prev == 0)
-                lua_gc(GEnv.ScriptEngine->lua(), LUA_GCRESTART, 0);
-            break;
-        case 3:
             // Perform a full garbage collection cycle and return to previous strategy.
-            lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOLLECT, 0);
+            lua_gc(L, LUA_GCCOLLECT, 0);
             *value = prev;
-            break;
         }
     }
 };

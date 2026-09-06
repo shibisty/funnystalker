@@ -7,6 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include <atomic>
+#include <memory>
+
 #include "CustomMonster.h"
 #include "object_handler.h"
 #include "AI_PhraseDialogManager.h"
@@ -117,7 +120,17 @@ private:
 
     // best item/ammo selection members
 public:
-    bool m_sdk_snd_loaded;   // SDK: deferred LoadSounds done?
+    // SDK: voice loading. LoadSounds() builds ~30 sound collections; cold, that
+    // is ~200 ms of OGG header decoding on the game thread (measured: the only
+    // spike above 10 ms in a crowded base). Now a worker warms the shared source
+    // cache first and LoadSounds() runs a frame later as cache hits.
+    bool m_sdk_snd_loaded;   // collections built?
+    // Work + completion flag of the warm task. Shared so it outlives the
+    // stalker: the task holds its own reference and never touches the object.
+    // One shared_ptr is also all the task captures - Task has ~40 bytes of
+    // inline storage for the callable.
+    struct SdkVoiceWarm;
+    std::shared_ptr<SdkVoiceWarm> m_sdk_snd_warm;
     bool m_item_actuality;
     CInventoryItem* m_best_item_to_kill;
     float m_best_item_value;

@@ -4,9 +4,6 @@
 #include "ETextureParams.h"
 #include "xrCore/xr_token.h"
 
-#ifdef _EDITOR
-#include "xrServerEntities/PropertiesListHelper.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {

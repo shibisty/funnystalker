@@ -212,6 +212,16 @@ _RU: dict[str, str] = {
     "Settings appear once the engine is running.":
         "Настройки появятся, когда движок запустится.",
     "Changing this requires a restart": "Изменение требует перезапуска",
+    "Engine frame": "Кадр движка",
+    "Freeze": "Замереть",
+    "Capture": "Записать",
+    "Stop and save": "Стоп и сохранить",
+    "no statistics yet - is the engine running?": "статистики пока нет — движок запущен?",
+    "capturing… {n} frames": "запись… {n} кадров",
+    "frame {n}": "кадр {n}",
+    "saved {n} samples to {path}": "сохранено {n} снимков в {path}",
+    "save failed": "не удалось сохранить",
+    "Engine frame statistics appear here while the panel is visible": "Статистика кадра движка появится здесь, пока панель видна",
     "Switches the renderer; the level is reloaded around the swap - save the scene first":
         "Переключает рендер; уровень при этом перезагружается — сначала сохрани сцену",
     "Controls": "Управление",

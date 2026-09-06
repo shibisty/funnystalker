@@ -126,6 +126,20 @@ CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_
     return snd;
 }
 
+void CSoundRender_Core::prefetch(pcstr fName)
+{
+    if (!bPresent || !fName || !fName[0])
+        return;
+
+    string_path fn;
+    xr_strcpy(fn, fName);
+    if (strext(fn))
+        *strext(fn) = 0;
+
+    // The source stays owned by the cache; nothing to release here.
+    i_create_source(fn);
+}
+
 void CSoundRender_Core::attach_tail(CSound& snd, pcstr fName)
 {
     if (!bPresent)

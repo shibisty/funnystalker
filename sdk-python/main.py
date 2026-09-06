@@ -32,6 +32,7 @@ from sdk import i18n, keybinds, projects as proj, settings as cfg
 from sdk.i18n import tr
 from sdk.panels import ConsolePanel, ResourcesPanel, StepsPanel
 from sdk.freecam import FreeCamera
+from sdk.frame_panel import FramePanel
 from sdk.recorder import LogTail, StepRecorder, VideoRecorder, window_rect
 from sdk.script_panel import ScriptPanel
 from sdk.story_view import StoryView
@@ -196,7 +197,14 @@ class MainWindow(QMainWindow):
                                          Qt.DockWidgetArea.RightDockWidgetArea)
         self.dock_console = self._dock("dock_console", self.console,
                                        Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.docks = (self.dock_steps, self.dock_resources, self.dock_console)
+        # Engine frame breakdown (step 3 groundwork). Hidden by default; the
+        # engine gathers statistics only while the dock is visible.
+        self.frame_panel = FramePanel(self.engine)
+        if self.project:
+            self.frame_panel.save_dir = self.project.log_path.parent
+        self.dock_frame = self._dock("dock_frame", self.frame_panel, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.dock_frame.hide()
+        self.docks = (self.dock_steps, self.dock_resources, self.dock_console, self.dock_frame)
 
     def _dock(self, name: str, widget: QWidget, area) -> QDockWidget:
         dock = QDockWidget(self)
@@ -491,6 +499,8 @@ class MainWindow(QMainWindow):
         self.dock_steps.setWindowTitle(tr("Steps"))
         self.dock_resources.setWindowTitle(tr("Resources"))
         self.dock_console.setWindowTitle(tr("Console"))
+        self.dock_frame.setWindowTitle(tr("Engine frame"))
+        self.frame_panel.retranslate()
 
         for panel in (self.steps, self.resources, self.console, self.viewport_page):
             panel.retranslate()
@@ -633,6 +643,8 @@ class MainWindow(QMainWindow):
         self.act_freeze.setChecked(False)
         self.recorder.set_engine(self.engine)
         self.recorder.clear()
+        self.frame_panel.set_engine(self.engine)
+        self.frame_panel.save_dir = self.project.log_path.parent
         self.resources.set_engine(self.engine)
         self.resources.set_root(self.project.path / "gamedata")
         if self.resources.saves_panel is not None:

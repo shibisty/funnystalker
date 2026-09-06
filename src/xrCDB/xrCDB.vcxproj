@@ -63,6 +63,8 @@
     <ClInclude Include="Intersect.hpp" />
     <ClInclude Include="Frustum.h" />
     <ClInclude Include="ISpatial.h" />
+    <ClInclude Include="ICollidable.h" />
+    <ClInclude Include="ICollisionForm.h" />
     <ClInclude Include="StdAfx.h" />
     <ClInclude Include="xrCDB.h" />
     <ClInclude Include="xrXRC.h" />

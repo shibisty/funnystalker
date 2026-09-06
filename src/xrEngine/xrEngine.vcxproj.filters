@@ -569,6 +569,7 @@
     <ClCompile Include="Device_renderconsole.cpp">
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClCompile>
+    <ClCompile Include="FrameProfile.cpp" />
     <ClCompile Include="Device_create.cpp">
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClCompile>

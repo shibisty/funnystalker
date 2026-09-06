@@ -8,6 +8,8 @@
 
 #include "StdAfx.h"
 #include "sound_player.h"
+#include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Threading/Lock.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai/stalker/ai_stalker_space.h"
 #include "ai_space.h"
@@ -234,11 +236,84 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
     return (l_tMatrix.c);
 }
 
+namespace
+{
+// Which files a collection is built from is a pure function of its params, but
+// finding them costs up to 30 x 100 FS.exist() probes - ~12 ms per voice, on
+// the game thread, in the middle of a frame. The warm task (CAI_Stalker) runs
+// enumerate() on a worker; the answer is kept here so the collection ctor can
+// skip the probing entirely.
+//
+// Only the names are shared. Building the collection itself stays on the game
+// thread: CSoundCollectionStorage hands out references into a vector it may
+// reallocate, which is not safe to touch from two threads.
+Lock s_names_lock;
+xr_unordered_map<xr_string, xr_vector<xr_string>> s_names_cache;
+
+xr_string NamesKey(const CSoundPlayer::CSoundCollectionParams& params)
+{
+    string256 tail;
+    xr_sprintf(tail, "|%u|%u", params.m_max_count, u32(params.m_type));
+    xr_string key(params.m_sound_prefix.c_str() ? params.m_sound_prefix.c_str() : "");
+    key += "|";
+    key += params.m_sound_player_prefix.c_str() ? params.m_sound_player_prefix.c_str() : "";
+    key += tail;
+    return key;
+}
+
+bool CachedNames(const CSoundPlayer::CSoundCollectionParams& params, xr_vector<xr_string>& out)
+{
+    ScopeLock scope(&s_names_lock);
+    const auto it = s_names_cache.find(NamesKey(params));
+    if (it == s_names_cache.end())
+        return false;
+    out = it->second; // copied under the lock: a rehash would dangle a reference
+    return true;
+}
+} // namespace
+
+void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& params, xr_vector<xr_string>& names)
+{
+    for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
+    {
+        string_path fn, s, temp;
+        pstr S = (pstr)&s;
+        _GetItem(params.m_sound_prefix.c_str(), j, temp);
+        strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
+        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+            names.emplace_back(S);
+        for (u32 i = 0; i < params.m_max_count; ++i)
+        {
+            string256 name;
+            xr_sprintf(name, "%s%d", S, i);
+            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+                names.emplace_back(name);
+        }
+    }
+
+    ScopeLock scope(&s_names_lock);
+    s_names_cache[NamesKey(params)] = names;
+}
+
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
     : m_last_sound_id(u32(-1))
 {
     seed(u32(CPU::QPC() & 0xffffffff));
     m_sounds.clear();
+
+    // Warmed by a worker? Then the file list is known and no probing is needed.
+    xr_vector<xr_string> cached;
+    if (CachedNames(params, cached))
+    {
+        m_sounds.reserve(cached.size());
+        for (const auto& name : cached)
+        {
+            if (ref_sound* sound = add(params.m_type, name.c_str()))
+                m_sounds.push_back(sound);
+        }
+        return;
+    }
+
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
     {
         string_path fn, s, temp;

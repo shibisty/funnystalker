@@ -9,6 +9,8 @@
 #include "pch_script.h"
 #include "xrGame.h" // правка на ходу: пока держим, ИИ не думает
 #include "ai_stalker.h"
+#include "xrCore/Threading/TaskManager.hpp" // deferred voice loading
+#include "xrCore/Threading/ScopeLock.hpp"
 #include "ai/ai_monsters_misc.h"
 #include "Weapon.h"
 #include "Hit.h"
@@ -118,6 +120,7 @@ void CAI_Stalker::reinit()
     // and inaudible, so defer it to shedule_Update once the actor is near; play()
     // no-ops on not-yet-loaded sounds (check_sound_legacy).
     m_sdk_snd_loaded = false;
+    m_sdk_snd_warm.reset();
 
     m_pPhysics_support->in_Init();
 
@@ -186,71 +189,6 @@ void CAI_Stalker::reinit()
     m_update_rotation_on_frame = false;
 }
 
-// SDK: warm the generic stalker voice sound collections under the loading
-// screen. CAI_Stalker::LoadSounds builds ~30 collections per stalker on first
-// online (cold OGG header loads, ~75 ms) - deferred, it still hitches once per
-// unique human voice as the actor nears a group. Pre-building the collections
-// for human_0X x faction (the generic mass) makes those loads warm cache hits.
-// Cache key is {sound_prefix, player_prefix, max_count=100, type}; masks and
-// internal types are not part of it, so only (value,type) x voice is needed.
-// Resumable background warm: processes voice x key collections within a small
-// per-frame budget (called from actor_binder:update), so all generic stalker
-// voices become warm over the first seconds of play - no 16 s load spike, no
-// per-encounter cold hitch. Returns true when the whole list is warmed.
-bool warm_stalker_voice_sounds_step(u32 budget_ms)
-{
-    static u32 s_vi = 0, s_ki = 0; static bool s_done = false;
-    if (s_done) return true;
-    if (!pSettings->section_exist("stalker")) { s_done = true; return true; }
-    LPCSTR section = "stalker";
-    static const char* voices[] = { "characters_voice\\human_01\\stalker\\","characters_voice\\human_02\\stalker\\","characters_voice\\human_03\\stalker\\","characters_voice\\human_01\\bandit\\","characters_voice\\human_02\\bandit\\","characters_voice\\human_03\\bandit\\","characters_voice\\human_01\\dolg\\","characters_voice\\human_02\\dolg\\","characters_voice\\human_03\\dolg\\","characters_voice\\human_01\\freedom\\","characters_voice\\human_02\\freedom\\","characters_voice\\human_03\\freedom\\","characters_voice\\human_01\\killer\\","characters_voice\\human_02\\killer\\","characters_voice\\human_03\\killer\\","characters_voice\\human_01\\monolith\\","characters_voice\\human_02\\monolith\\","characters_voice\\human_03\\monolith\\","characters_voice\\human_01\\military\\","characters_voice\\human_02\\military\\","characters_voice\\human_03\\military\\","characters_voice\\human_01\\zombied\\","characters_voice\\human_02\\zombied\\","characters_voice\\human_03\\zombied\\" };
-    struct K { const char* key; ESoundTypes type; };
-    static const K keys[] = {
-        {"sound_death", SOUND_TYPE_MONSTER_DYING}, {"sound_anomaly_death", SOUND_TYPE_MONSTER_DYING},
-        {"sound_hit", SOUND_TYPE_MONSTER_INJURING}, {"sound_friendly_fire", SOUND_TYPE_MONSTER_INJURING},
-        {"sound_panic_human", SOUND_TYPE_MONSTER_TALKING}, {"sound_panic_monster", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_grenade_alarm", SOUND_TYPE_MONSTER_TALKING}, {"sound_friendly_grenade_alarm", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_tolls", SOUND_TYPE_MONSTER_TALKING}, {"sound_wounded", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_alarm", SOUND_TYPE_MONSTER_TALKING}, {"sound_attack_no_allies", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_attack_allies_single_enemy", SOUND_TYPE_MONSTER_TALKING}, {"sound_attack_allies_several_enemies", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_backup", SOUND_TYPE_MONSTER_TALKING}, {"sound_detour", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_search1_no_allies", SOUND_TYPE_MONSTER_TALKING}, {"sound_search1_with_allies", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_enemy_lost_no_allies", SOUND_TYPE_MONSTER_TALKING}, {"sound_enemy_lost_with_allies", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_humming", SOUND_TYPE_MONSTER_TALKING}, {"sound_need_backup", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_running_in_danger", SOUND_TYPE_MONSTER_TALKING}, {"sound_kill_wounded", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_enemy_critically_wounded", SOUND_TYPE_MONSTER_TALKING}, {"sound_enemy_killed_or_wounded", SOUND_TYPE_MONSTER_TALKING},
-        {"sound_throw_grenade", SOUND_TYPE_MONSTER_TALKING},
-    };
-    const u32 nvoices = (u32)(sizeof(voices) / sizeof(voices[0]));
-    const u32 nkeys = (u32)(sizeof(keys) / sizeof(keys[0]));
-    CTimer __t; __t.Start();
-    while (s_vi < nvoices)
-    {
-        while (s_ki < nkeys)
-        {
-            const K& k = keys[s_ki++];
-            if (!pSettings->line_exist(section, k.key))
-                continue;
-            LPCSTR val = pSettings->r_string(section, k.key);
-            if (!val || !val[0] || val[0] == ';')
-                continue;
-            CSoundPlayer::CSoundCollectionParams p;
-            p.m_sound_prefix = val;
-            p.m_sound_player_prefix = voices[s_vi];
-            p.m_max_count = 100;
-            p.m_type = k.type;
-            sound_collection_storage().object(p);
-            if (__t.GetElapsed_ns() / 1000000 >= budget_ms)
-                return false;
-        }
-        s_ki = 0;
-        ++s_vi;
-        if (__t.GetElapsed_ns() / 1000000 >= budget_ms)
-            return false;
-    }
-    s_done = true;
-    return true;
-}
 
 void CAI_Stalker::LoadSounds(LPCSTR section)
 {
@@ -975,6 +913,15 @@ void CAI_Stalker::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
 CPHDestroyable* CAI_Stalker::ph_destroyable() { return smart_cast<CPHDestroyable*>(character_physics_support()); }
 #include "enemy_manager.h"
 
+// Payload of the deferred voice warm: the collections to resolve and the flag
+// the game thread polls. Lives on the heap so the task never dereferences the
+// stalker, which may die while the task is in flight.
+struct CAI_Stalker::SdkVoiceWarm
+{
+    xr_vector<CSoundPlayer::CSoundCollectionParams> work;
+    std::atomic<bool> done{false};
+};
+
 void CAI_Stalker::shedule_Update(u32 DT)
 {
     // SDK: deferred stalker sound load (see reinit). Load when the actor is
@@ -985,14 +932,60 @@ void CAI_Stalker::shedule_Update(u32 DT)
         const float __d2 = Position().distance_to_sqr(Device.vCameraPosition);
         if (__d2 < 300.f * 300.f)
         {
-            static u32 s_sdk_snd_frame = 0; static u32 s_sdk_snd_count = 0;
-            if (Device.dwFrame != s_sdk_snd_frame) { s_sdk_snd_frame = Device.dwFrame; s_sdk_snd_count = 0; }
-            if (s_sdk_snd_count < 1)
+            if (!m_sdk_snd_warm)
             {
-                ++s_sdk_snd_count;
+                // Phase 1: hand the file work to a worker. Reading the ini and
+                // creating the shared_str keys stays here on the game thread;
+                // the task only walks the filesystem and decodes OGG headers
+                // into the sound render's source cache, which takes its own
+                // lock and builds each source on the stack (see
+                // SoundRender_Core_SourceManager.cpp).
                 sound().sound_prefix(SpecificCharacter().sound_voice_prefix());
+
+                CSoundPlayer::CSoundCollectionParams params;
+                params.m_sound_player_prefix = SpecificCharacter().sound_voice_prefix();
+                params.m_max_count = 100;
+                params.m_type = SOUND_TYPE_MONSTER_TALKING; // not part of the source cache key
+
+                auto warm = std::make_shared<SdkVoiceWarm>();
+                const CInifile::Sect& section = pSettings->r_section(cNameSect());
+                for (const auto& item : section.Data)
+                {
+                    if (strncmp(item.first.c_str(), "sound_", 6) != 0)
+                        continue;
+                    if (!item.second || !item.second[0])
+                        continue;
+                    params.m_sound_prefix = item.second;
+                    warm->work.push_back(params);
+                }
+
+                m_sdk_snd_warm = warm;
+                // Serialised on purpose: a squad going online at once would
+                // otherwise post a task per stalker, and the file work of all
+                // of them at the same time is felt on the game thread.
+                TaskScheduler->AddTask([warm]
+                {
+                    static Lock s_warm_lock;
+                    ScopeLock scope(&s_warm_lock);
+
+                    xr_vector<xr_string> names;
+                    for (const auto& p : warm->work)
+                    {
+                        names.clear();
+                        CSoundPlayer::CSoundCollection::enumerate(p, names);
+                        for (const auto& n : names)
+                            GEnv.Sound->prefetch(n.c_str());
+                    }
+                    warm->done.store(true, std::memory_order_release);
+                });
+            }
+            else if (m_sdk_snd_warm->done.load(std::memory_order_acquire))
+            {
+                // Phase 2: build the collections. Every source is now cached,
+                // so this is bookkeeping instead of file I/O.
                 LoadSounds(cNameSect().c_str());
                 m_sdk_snd_loaded = true;
+                m_sdk_snd_warm.reset();
             }
         }
     }

@@ -83,6 +83,140 @@ static void DumpSpatialStatistics(IGameFont& font, IPerformanceAlert* alert, ISp
 #endif
 }
 
+
+namespace
+{
+// IGameFont that records OutNext() lines instead of drawing them; everything
+// else is a no-op. Used by CStats::Collect() to run the Dump*() chain for an
+// external consumer.
+class CStatTextSink final : public IGameFont
+{
+public:
+    xr_vector<xr_string> lines;
+
+    void Initialize(pcstr, pcstr) override {}
+    void SetColor(u32) override {}
+    u32 GetColor() const override { return 0xffffffff; }
+    void SetHeightI(float) override {}
+    void SetHeight(float) override {}
+    float GetHeight() const override { return 1.f; }
+    void SetInterval(float, float) override {}
+    void SetInterval(const Fvector2&) override {}
+    void SetAligment(EAligment) override {}
+    float SizeOf_(pcstr) override { return 0.f; }
+    float SizeOf_(const xr_wide_char*) override { return 0.f; }
+    float SizeOf_(const char) override { return 0.f; }
+    float CurrentHeight_() override { return 1.f; }
+    void OutSetI(float, float) override {}
+    void OutSet(float, float) override { lines.emplace_back(); } // column break -> blank line
+    Fvector2 GetPosition() const override { return {}; }
+    void MasterOut(bool, bool, bool, bool, float, float, float, pcstr fmt, va_list args) override { Add(fmt, args); }
+    u32 smart_strlen(pcstr S) override { return xr_strlen(S); }
+    std::pair<u32, u32> get_actions_text_length(pcstr) override { return {0, 0}; }
+    bool IsMultibyte() const override { return false; }
+    u16 SplitByWidth(u16*, u16, float, pcstr) override { return 0; }
+    u16 GetCutLengthPos(float, pcstr) override { return 0; }
+    void OutI(float, float, pcstr fmt, ...) override { va_list a; va_start(a, fmt); Add(fmt, a); va_end(a); }
+    void Out(float, float, pcstr fmt, ...) override { va_list a; va_start(a, fmt); Add(fmt, a); va_end(a); }
+    void OutNext(pcstr fmt, ...) override { va_list a; va_start(a, fmt); Add(fmt, a); va_end(a); }
+    void OutNextVA(pcstr fmt, va_list args) override { Add(fmt, args); }
+    void OutSkip(float) override { lines.emplace_back(); }
+    void OnRender() override {}
+    void Clear() override { lines.clear(); }
+
+private:
+    void Add(pcstr fmt, va_list args)
+    {
+        char buf[512];
+        vsnprintf(buf, sizeof(buf), fmt, args);
+        buf[sizeof(buf) - 1] = 0;
+        lines.emplace_back(buf);
+    }
+};
+
+class CStatTextAlert final : public IPerformanceAlert
+{
+public:
+    void Reset() override {}
+    void Print(IGameFont& font, const char* fmt, ...) override
+    {
+        char buf[512];
+        va_list a;
+        va_start(a, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, a);
+        va_end(a);
+        buf[sizeof(buf) - 1] = 0;
+        font.OutNext("! %s", buf);
+    }
+};
+} // namespace
+
+void CStats::DumpAll(IGameFont& font, IPerformanceAlert* alertPtr)
+{
+    auto engineTotal = Device.GetStats().EngineTotal.result;
+#if defined(FS_DEBUG)
+    font.OutNext("Mapped:       %d", g_file_mapped_memory);
+#endif
+    Device.DumpStatistics(font, alertPtr);
+    if (g_pGameLevel)
+        g_pGameLevel->DumpStatistics(font, alertPtr);
+    Engine.Sheduler.DumpStatistics(font, alertPtr);
+    DumpTaskManagerStatistics(font, alertPtr);
+    if (g_pGamePersistent)
+    {
+        g_pGamePersistent->DumpStatistics(font, alertPtr);
+        DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpace, engineTotal);
+        DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpacePhysic, engineTotal);
+    }
+    font.OutSet(200, 0);
+    GEnv.Render->DumpStatistics(font, alertPtr);
+    font.OutSkip();
+    GEnv.Sound->DumpStatistics(font, alertPtr);
+    font.OutSkip();
+    pInput->DumpStatistics(font, alertPtr);
+    font.OutSkip();
+    font.OutNext("TEST 0:      %2.2fms, %d", gTestTimer0.result, gTestTimer0.count);
+    font.OutNext("TEST 1:      %2.2fms, %d", gTestTimer1.result, gTestTimer1.count);
+    font.OutNext("TEST 2:      %2.2fms, %d", gTestTimer2.result, gTestTimer2.count);
+    font.OutNext("TEST 3:      %2.2fms, %d", gTestTimer3.result, gTestTimer3.count);
+    font.OutSkip();
+    font.OutNext("QPC: %u", CPU::qpc_counter);
+    CPU::qpc_counter = 0;
+}
+
+void CStats::RequestDump(u32 frames)
+{
+    m_dumpFrames = frames;
+    if (frames)
+    {
+        m_gatherWasExternal = m_externalGather;
+        m_externalGather = true;
+        Msg("~ stat_dump: %u frames", frames);
+    }
+}
+
+void CStats::Collect()
+{
+    CStatTextSink sink;
+    CStatTextAlert alert;
+    DumpAll(sink, g_bDisableRedText ? nullptr : &alert);
+    m_lines.swap(sink.lines);
+    m_linesFrame = Device.dwFrame;
+
+    if (m_dumpFrames)
+    {
+        Msg("### frame %u", m_linesFrame);
+        for (const auto& line : m_lines)
+            Msg("%s", line.c_str());
+        if (--m_dumpFrames == 0)
+        {
+            m_externalGather = m_gatherWasExternal;
+            Msg("~ stat_dump: done");
+            FlushLog();
+        }
+    }
+}
+
 void CStats::Show()
 {
     gTestTimer0.FrameEnd();
@@ -93,43 +227,28 @@ void CStats::Show()
     if (GEnv.isDedicatedServer)
         return;
     auto& font = *statsFont;
-    auto engineTotal = Device.GetStats().EngineTotal.result;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;
 
-    // Show them
-    if (psDeviceFlags.test(rsStatistic))
+    // The Dump*() chain pairs FrameEnd/FrameStart on every stat timer, so it
+    // may run only once per frame. External gather owns that run; the overlay
+    // then just prints the collected lines.
+    if (m_externalGather)
+    {
+        Collect();
+        if (psDeviceFlags.test(rsStatistic))
+        {
+            font.SetColor(0xFFFFFFFF);
+            font.OutSet(0, 0);
+            for (const auto& line : m_lines)
+                font.OutNext("%s", line.c_str());
+        }
+    }
+    else if (psDeviceFlags.test(rsStatistic))
     {
         font.SetColor(0xFFFFFFFF);
         font.OutSet(0, 0);
-#if defined(FS_DEBUG)
-        font.OutNext("Mapped:       %d", g_file_mapped_memory);
-#endif
-        Device.DumpStatistics(font, alertPtr);
-        if (g_pGameLevel)
-            g_pGameLevel->DumpStatistics(font, alertPtr);
-        Engine.Sheduler.DumpStatistics(font, alertPtr);
-        DumpTaskManagerStatistics(font, alertPtr);
-        if (g_pGamePersistent)
-        {
-            g_pGamePersistent->DumpStatistics(font, alertPtr);
-            DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpace, engineTotal);
-            DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpacePhysic, engineTotal);
-        }
-        font.OutSet(200, 0);
-        GEnv.Render->DumpStatistics(font, alertPtr);
-        font.OutSkip();
-        GEnv.Sound->DumpStatistics(font, alertPtr);
-        font.OutSkip();
-        pInput->DumpStatistics(font, alertPtr);
-        font.OutSkip();
-        font.OutNext("TEST 0:      %2.2fms, %d", gTestTimer0.result, gTestTimer0.count);
-        font.OutNext("TEST 1:      %2.2fms, %d", gTestTimer1.result, gTestTimer1.count);
-        font.OutNext("TEST 2:      %2.2fms, %d", gTestTimer2.result, gTestTimer2.count);
-        font.OutNext("TEST 3:      %2.2fms, %d", gTestTimer3.result, gTestTimer3.count);
-        font.OutSkip();
-        font.OutNext("QPC: %u", CPU::qpc_counter);
-        CPU::qpc_counter = 0;
+        DumpAll(font, alertPtr);
     }
     if (psDeviceFlags.test(rsCameraPos))
     {

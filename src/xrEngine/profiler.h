@@ -99,6 +99,14 @@ inline CProfiler& profiler();
 #define STOP_PROFILE }
 
 #else // !USE_PROFILER
-#define START_PROFILE(a) {
+
+// Release: the markers stay, backed by the lightweight zone table. They cost
+// a timer pair only while statistics are being gathered. See FrameProfile.h.
+#include "xrEngine/Engine.h" // ENGINE_API, and it brings FrameProfile.h in with it
+#include "xrEngine/FrameProfile.h"
+
+#define START_PROFILE(a)                       \
+    {                                          \
+        FrameProfileScope __profile_portion__(a);
 #define STOP_PROFILE }
 #endif

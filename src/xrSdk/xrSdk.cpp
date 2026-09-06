@@ -4,6 +4,8 @@
 
 #include "xrEngine/x_ray.h"
 #include "xrEngine/SdkCamera.h"
+#include "xrEngine/Stats.h"
+#include "xrEngine/Engine.h" // Engine.Sheduler
 #include "xrGame/xrGame.h"
 #include "Include/xrRender/xrRender.h"
 
@@ -136,6 +138,41 @@ struct SdkSnapshot
 };
 std::mutex s_snapshot_lock;
 SdkSnapshot s_snapshot;
+
+// Frame profile, published the same way as the snapshot above and for the
+// same reason. Reading it through the gate made the ENGINE wait for the host:
+// if Windows preempted the Qt thread while it held the gate, the engine stood
+// still for a scheduling quantum. Measured: 8-13 ms spikes that landed on
+// whatever the game happened to be updating - and vanished entirely in a
+// standalone run (worst object 4.1 ms over 300 frames).
+std::mutex s_profile_lock;
+std::string s_profile_text;
+std::atomic<unsigned> s_profile_frame{0};
+std::atomic<bool> s_profile_wanted{false};
+
+void TakeProfileSnapshot()
+{
+    auto* stats = Device.Statistics();
+    if (!stats)
+        return;
+
+    const bool wanted = s_profile_wanted.load(std::memory_order_acquire);
+    if (stats->ExternalGather() != wanted)
+        stats->RequestExternalGather(wanted);
+    if (!wanted)
+        return;
+
+    std::string text;
+    for (const auto& line : stats->Lines())
+    {
+        text += line.c_str();
+        text += '\n';
+    }
+
+    std::lock_guard<std::mutex> lock(s_profile_lock);
+    s_profile_text.swap(text);
+    s_profile_frame.store(stats->LinesFrame(), std::memory_order_release);
+}
 
 void TakeSnapshot()
 {
@@ -423,6 +460,7 @@ void EngineThread(StartRequest* request)
             s_cursor_visible = !s_dead && xrGameUICursorVisible();
             if (!s_dead)
                 TakeSnapshot();
+                TakeProfileSnapshot();
         }
         // Передача хода. Мьютекс не справедлив: отпустив его, этот поток
         // тут же взял бы его снова, и вызов хоста ждал бы не конец кадра, а
@@ -527,6 +565,36 @@ int xrsdk_frame_stats(float* out2)
     out2[0] = float(s_stat_wait_us.exchange(0)) / 1000.f;
     out2[1] = float(s_stat_frame_us.exchange(0)) / 1000.f;
     return s_running ? 1 : 0;
+}
+
+void xrsdk_profile_enable(int on)
+{
+    // No gate: the engine thread picks this up at the end of its next frame.
+    s_profile_wanted.store(on != 0, std::memory_order_release);
+}
+
+unsigned xrsdk_frame_profile(char* out, int size)
+{
+    if (!out || size <= 0)
+        return 0;
+    out[0] = 0;
+    if (!s_app || s_dead)
+        return 0;
+
+    // No gate: read the copy the engine thread published after its last frame.
+    unsigned frame;
+    {
+        std::lock_guard<std::mutex> lock(s_profile_lock);
+        const int len = int(std::min(s_profile_text.size(), size_t(size - 1)));
+        memcpy(out, s_profile_text.data(), size_t(len));
+        out[len] = 0;
+        frame = s_profile_frame.load(std::memory_order_acquire);
+    }
+
+    // The reader has seen this window's worst frame - start a new one. Racy by
+    // design: at worst one peak is attributed to the neighbouring window.
+    Engine.Sheduler.ResetPeakStatistics();
+    return frame;
 }
 
 int xrsdk_frame_running_ms(void)

@@ -19,18 +19,32 @@ import argparse, json, os, re, sys
 from collections import defaultdict
 
 # ---- TARGET LAYERS (top -> bottom). Edit freely. ---------------------------
+# Top to bottom. A project may include only from its own layer or below.
+#  tools/entry  - hosts of the engine (SDK, exe, editors, offline tools)
+#  game         - gameplay: xrGame + the entity definitions shared with utils
+#  services     - engine-dependent services the game consumes (AI core)
+#  framework    - engine-dependent toolkits the game is built from: the UI
+#                 framework and gameplay physics (shells, characters, capture).
+#                 Both need the engine (input, fonts, console, objects) and are
+#                 needed by the game - a layer of its own, not a subsystem
+#                 under the engine.
+#  core         - xrEngine
+#  subsystems   - what the engine drives through contracts: render, sound,
+#                 collision, particles, script VM, network transport (+GameSpy)
+#  platform     - xrCore/Common and the global environment table (xrAPI)
 LAYERS = [
     ("tools",      ["xrSdk", "editors", "utils"]),
     ("entry",      ["xr_3da", "xrPreview"]),
-    ("game",       ["xrGame", "xrServerEntities", "xrGameSpy"]),
-    ("services",   ["xrNetServer", "xrAICore"]),
+    ("game",       ["xrGame", "xrServerEntities"]),
+    ("services",   ["xrAICore"]),
+    ("framework",  ["xrUICore", "xrPhysics"]),
     ("core",       ["xrEngine", "Include/editor"]),
     ("subsystems", ["Layers/xrRender", "Layers/xrRenderDX11", "Layers/xrRenderGL",
                     "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRender_R2",
-                    "Layers/xrAPI", "Include/xrRender", "Include/xrAPI", "Include/xrEngine",
-                    "xrScriptEngine", "xrSound", "xrPhysics", "xrParticles",
-                    "xrMaterialSystem", "xrUICore", "xrCDB"]),
-    ("platform",   ["xrCore", "xrCommon", "Common"]),
+                    "Include/xrRender", "Include/xrEngine",
+                    "xrScriptEngine", "xrSound", "xrParticles",
+                    "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy"]),
+    ("platform",   ["xrCore", "xrCommon", "Common", "Layers/xrAPI", "Include/xrAPI"]),
     ("externals",  ["Externals"]),
 ]
 SKIP_DIRS = {"packages", "dummy", ".git", "build", "bin"}

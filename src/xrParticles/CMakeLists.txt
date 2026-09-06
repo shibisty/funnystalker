@@ -38,7 +38,6 @@ target_link_libraries(xrParticles
     PRIVATE
     xrCore
     xrMiscMath
-    xrEngine
 )
 
 target_compile_definitions(xrParticles

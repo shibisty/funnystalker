@@ -235,7 +235,11 @@ u16 map_has_object_spot(u16 id, LPCSTR spot_type) { return Level().MapManager().
 bool patrol_path_exists(LPCSTR patrol_path) { return (!!ai().patrol_paths().path(patrol_path, true)); }
 void prefetch_sound(LPCSTR name) { Level().PrefetchSound(name); }
 void prefetch_sound_collection(LPCSTR sound_prefix, LPCSTR player_prefix, u32 max_count, u32 type) { Level().PrefetchSoundCollection(sound_prefix, player_prefix, max_count, type); }
-bool warm_stalker_sounds_step(u32 budget_ms) { extern bool warm_stalker_voice_sounds_step(u32); return warm_stalker_voice_sounds_step(budget_ms); }
+// Deprecated: stalker voices are warmed per stalker on a worker thread now
+// (CAI_Stalker::shedule_Update), for every section and voice prefix, so no
+// script-side warming is needed. Kept so existing gamedata keeps working:
+// it reports "warming finished" immediately.
+bool warm_stalker_sounds_step(u32 /*budget_ms*/) { return true; }
 CClientSpawnManager& get_client_spawn_manager() { return (Level().client_spawn_manager()); }
 
 void start_stop_menu(CUIDialogWnd* pDialog, bool bDoHideIndicators)

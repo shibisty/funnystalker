@@ -185,10 +185,7 @@ bool CRenderDevice::BeforeFrame()
         return false;
     }
 
-    if (psDeviceFlags.test(rsStatistic))
-        g_bEnableStatGather = true; // XXX: why not use either rsStatistic or g_bEnableStatGather?
-    else
-        g_bEnableStatGather = false;
+    g_bEnableStatGather = psDeviceFlags.test(rsStatistic) || (Statistic && Statistic->ExternalGather());
 
     if (!g_loading_events.empty())
     {

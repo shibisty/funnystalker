@@ -27,6 +27,11 @@
 
 namespace PAPI
 {
+// Particle file format quirks. Shadow of Chernobyl stores PATargetColor
+// without the time range; the host (engine) tells the library which game
+// it is loading instead of the library reading an engine global.
+extern PARTICLES_API bool g_soc_particle_format;
+
 class pVector : public Fvector
 {
 public:

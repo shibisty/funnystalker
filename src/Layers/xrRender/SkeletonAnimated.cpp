@@ -831,7 +831,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", RHost().PlayerHudSection(), N).c_str());
 
     m_Partition = m_Motions[0].motions.partition();
-    m_Partition->load(this, N);
+    m_Partition->load([this](pcstr bone) { return LL_BoneID(bone); }, N);
 
     // initialize motions
     for (auto &m_it : m_Motions)

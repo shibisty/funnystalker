@@ -11,9 +11,9 @@
 #include "ICollidable.h"
 #include "EngineAPI.h"
 
-#include "xrGame/game_object_space.h"
-#include "xrServerEntities/alife_space.h"
-#include "xrServerEntities/xrServer_Space.h"
+#include "Include/xrEngine/game_object_space.h"
+#include "Include/xrEngine/alife_space.h"
+#include "Include/xrEngine/xrServer_Space.h"
 
 // fwd. decl.
 class IRender_Sector;

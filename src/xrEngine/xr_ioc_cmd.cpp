@@ -768,6 +768,24 @@ public:
 };
 #endif
 
+class CCC_StatDump : public IConsole_Command
+{
+public:
+    CCC_StatDump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr args) override
+    {
+        u32 frames = 120;
+        if (args && args[0])
+            sscanf(args, "%u", &frames);
+        clamp(frames, u32(1), u32(2000));
+        if (Device.Statistics())
+            Device.Statistics()->RequestDump(frames);
+    }
+
+    void Info(TInfo& I) override { xr_strcpy(I, "dump per-frame statistics to the log for N frames (default 120)"); }
+};
+
 void CCC_Register()
 {
     // General
@@ -824,6 +842,7 @@ void CCC_Register()
     CMD1(CCC_Fullscreen, "rs_fullscreen");
     CMD1(CCC_Refresh60hz, "rs_refresh_60hz");
     CMD3(CCC_Mask, "rs_stats", &psDeviceFlags, rsStatistic);
+    CMD1(CCC_StatDump, "stat_dump");
     CMD3(CCC_Mask, "rs_fps", &psDeviceFlags, rsShowFPS);
     CMD3(CCC_Mask, "rs_fps_graph", &psDeviceFlags, rsShowFPSGraph);
     CMD4(CCC_Float, "rs_vis_distance", &psVisDistance, 0.4f, 1.5f);

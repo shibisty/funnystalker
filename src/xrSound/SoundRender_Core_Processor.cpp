@@ -1,8 +1,7 @@
 #include "stdafx.h"
 
-#include "xrEngine/Engine.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrEngine/IGameFont.hpp"
+#include "Include/xrEngine/IPerformanceAlert.hpp"
 #include "xrCDB/Intersect.hpp"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"

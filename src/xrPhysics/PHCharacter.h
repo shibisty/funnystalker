@@ -2,8 +2,8 @@
 
 #include "PHObject.h"
 #include "PHInterpolation.h"
-#include "xrServerEntities/PHSynchronize.h"
-#include "xrServerEntities/alife_space.h"
+#include "PHSynchronize.h"
+#include "Include/xrEngine/alife_space.h"
 #include "PHDisabling.h"
 
 #include "Include/xrEngine/IPhysicsShell.h"

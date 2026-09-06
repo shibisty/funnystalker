@@ -29,8 +29,31 @@ public:
     void OnDeviceCreate(void);
     void OnDeviceDestroy(void);
 
+    // External consumers (the SDK host) can ask for the per-frame statistics
+    // as text without turning the on-screen overlay on. While requested, the
+    // stat timers gather every frame and Collect() runs the same Dump*()
+    // chain the overlay uses - exactly once per frame, so the timers'
+    // FrameStart/FrameEnd pairing stays intact whether or not the overlay is
+    // also visible.
+    void RequestExternalGather(bool on) { m_externalGather = on; }
+    // Write the per-frame statistics into the engine log for the next N
+    // frames ("stat_dump"). The SDK host reads them over its own channel;
+    // this is how a standalone run gets the same numbers.
+    void RequestDump(u32 frames);
+    bool ExternalGather() const { return m_externalGather; }
+    const xr_vector<xr_string>& Lines() const { return m_lines; }
+    u32 LinesFrame() const { return m_linesFrame; }
+
 private:
     void FilteredLog(const char* s);
+    void DumpAll(class IGameFont& font, class IPerformanceAlert* alert);
+    void Collect();
+
+    bool m_externalGather{};
+    bool m_gatherWasExternal{};
+    u32 m_dumpFrames{};
+    xr_vector<xr_string> m_lines;
+    u32 m_linesFrame{};
 };
 
 enum

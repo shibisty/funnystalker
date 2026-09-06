@@ -58,6 +58,12 @@ public:
         u32 m_last_sound_id;
 
         CSoundCollection(const CSoundCollectionParams& params);
+        // Names the ctor would load, without touching the sound render.
+        // Used to warm the source cache from a worker thread first.
+        // xr_string, not shared_str: this runs on a worker, and interning a
+        // shared_str takes str_container's global lock - the same one the game
+        // thread touches constantly.
+        static void enumerate(const CSoundCollectionParams& params, xr_vector<xr_string>& names);
         ~CSoundCollection();
         IC ref_sound* add(ESoundTypes type, LPCSTR name) const;
         const ref_sound& random(u32 id);

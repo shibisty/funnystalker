@@ -12,7 +12,7 @@
 #include "PHInterpolation.h"
 #include "PHFracture.h"
 
-#include "xrServerEntities/PHSynchronize.h"
+#include "PHSynchronize.h"
 
 struct SPHImpact;
 class CPHShell;
