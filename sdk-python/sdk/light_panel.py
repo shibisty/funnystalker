@@ -46,6 +46,12 @@ class LightRow:
     range: float = 25.0
     cone: float = 60.0
     shadow: bool = True
+    # Ставилось раньше присваиванием прямо на объект, из трёх мест, каждое из
+    # которых сначала куда-то помещало источник. У строки, которую ещё не
+    # ставили, атрибута просто не было, и выбор её в списке ронял панель - так
+    # падал фонарик камеры, он не ставится никогда. Поле со значением по
+    # умолчанию: атрибут есть всегда, с момента создания строки.
+    position: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 class LightPanel(QWidget):
@@ -252,6 +258,11 @@ class LightPanel(QWidget):
         self._set_editors_enabled(True)
         self.btn_here.setEnabled(not row.follow_camera)
         self.btn_remove.setEnabled(not row.follow_camera)
+        # У фонарика камеры позиция своя, её задаёт камера. Оставлять поля
+        # включёнными - обещать правку, которую _push_position всё равно
+        # отбросит.
+        for widget in (self.pos_x, self.pos_y, self.pos_z):
+            widget.setEnabled(not row.follow_camera)
 
     def _set_editors_enabled(self, on: bool) -> None:
         for widget in (self.on, self.kind, self.color_button, self.brightness,

@@ -28,7 +28,7 @@ from PyQt6.QtWidgets import (
 )
 
 from qt_input import InputBridge, install_alt_menu_blocker
-from sdk import i18n, keybinds, projects as proj, settings as cfg
+from sdk import compat, i18n, keybinds, projects as proj, settings as cfg
 from sdk.i18n import tr
 from sdk.panels import ConsolePanel, ResourcesPanel, StepsPanel
 from sdk.freecam import FreeCamera
@@ -59,6 +59,16 @@ class MainWindow(QMainWindow):
         self.projects_root = Path(cfg.get(self.settings, "paths/projects_root"))
         self.projects = proj.scan(self.projects_root)
         self.project = proj.pick(self.projects, cfg.get(self.settings, "project/selected"))
+
+        # Правки совместимости накладываются до всего остального: без них набор
+        # ресурсов просто не запускается (шейдеры Чистого неба - X3650 и чёрный
+        # экран), а SDK умел о них рассказать, но не умел вернуть. Базой для
+        # учёта изменений становится рабочее состояние, а не заводское.
+        if self.project:
+            restored = compat.apply(self.project)
+            if restored:
+                print(f"compat: восстановлено файлов: {len(restored)}"
+                      f" ({', '.join(restored[:3])}{'...' if len(restored) > 3 else ''})")
 
         self._start_applied = False
         self._start_entered = False

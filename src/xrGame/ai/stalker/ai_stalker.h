@@ -285,6 +285,14 @@ private:
     bool m_can_kill_enemy;
     float m_pick_distance;
     u32 m_pick_frame_id;
+    // True while Think() is on the stack for this stalker. Kept after the
+    // can_kill experiment was reverted: it is the only cheap way to tell a
+    // planner-side call from a per-frame one, and that distinction is what the
+    // experiment turned on. See doc/traces/README.md.
+    bool m_in_think;
+    // Last logged answer to "is this stalker under script control", 2 = never
+    // logged. Diagnostics only, see the note in shedule_Update.
+    u8 m_trace_control_state;
     collide::rq_results rq_storage;
 
 private:

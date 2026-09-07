@@ -23,11 +23,35 @@ void AISpaceBase::Load(const char* levelName)
     auto& crossHeader = cross_table().header();
     auto& levelHeader = level_graph().header();
     auto& gameHeader = game_graph().header();
-    R_ASSERT2(crossHeader.level_guid() == levelHeader.guid(), "cross_table doesn't correspond to the AI-map");
-    R_ASSERT2(crossHeader.game_guid() == gameHeader.guid(), "graph doesn't correspond to the cross table");
+
+    // These three used to fail with the reason and nothing else - no level name,
+    // no values. On a transition that means the game dies and the log does not
+    // say which level's data is wrong, so finding it is a manual sweep. The data
+    // needed to say it is right here; it just was not being printed.
+    const auto guid_pair = [](string256& out, const xrGUID& a, const xrGUID& b)
+    {
+        xr_sprintf(out, "%016llx%016llx vs %016llx%016llx", a.g[0], a.g[1], b.g[0], b.g[1]);
+    };
+    string256 pair;
+    string512 message;
+
+    guid_pair(pair, crossHeader.level_guid(), levelHeader.guid());
+    xr_sprintf(message, "level '%s': cross table does not correspond to the AI-map (level.gct/level.ai) - %s",
+        levelName, pair);
+    R_ASSERT2(crossHeader.level_guid() == levelHeader.guid(), message);
+
+    guid_pair(pair, crossHeader.game_guid(), gameHeader.guid());
+    xr_sprintf(message, "level '%s': cross table does not correspond to the game graph (level.gct/game.graph) - %s",
+        levelName, pair);
+    R_ASSERT2(crossHeader.game_guid() == gameHeader.guid(), message);
+
     u32 vertexCount = _max(gameHeader.vertex_count(), levelHeader.vertex_count());
     m_graph_engine = xr_new<CGraphEngine>(vertexCount);
-    R_ASSERT2(currentLevel.guid() == levelHeader.guid(), "graph doesn't correspond to the AI-map");
+
+    guid_pair(pair, currentLevel.guid(), levelHeader.guid());
+    xr_sprintf(message, "level '%s': game graph does not correspond to the AI-map (game.graph/level.ai) - %s",
+        levelName, pair);
+    R_ASSERT2(currentLevel.guid() == levelHeader.guid(), message);
     if (!xr_strcmp(currentLevel.name(), levelName))
         Validate(currentLevel.id());
     level_graph().level_id(currentLevel.id());

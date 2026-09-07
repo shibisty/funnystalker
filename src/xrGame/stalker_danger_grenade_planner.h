@@ -21,6 +21,10 @@ protected:
     void add_evaluators();
     void add_actions();
 
+private:
+    // Owned by the solver; kept here only to reach prepare() from update().
+    class CStalkerPropertyEvaluatorDangerUnknownCoverActual* m_cover_actual{};
+
 public:
     CStalkerDangerGrenadePlanner(CAI_Stalker* object = 0, LPCSTR action_name = "");
     virtual void setup(CAI_Stalker* object, CPropertyStorage* storage);

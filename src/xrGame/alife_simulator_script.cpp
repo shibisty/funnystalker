@@ -53,11 +53,26 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, pcstr name)
 {
     VERIFY(self);
 
+    if (!name)
+        return nullptr;
+
     for (CALifeObjectRegistry::OBJECT_REGISTRY::const_iterator it = self->objects().objects().begin();
          it != self->objects().objects().end(); ++it)
     {
         CSE_ALifeDynamicObject* obj = it->second;
-        if (xr_strcmp(obj->name_replace(), name) == 0)
+        if (!obj)
+            continue;
+
+        // CSE_Abstract::s_name_replace starts as nullptr and stays that way for
+        // anything nobody named - the rest of that file guards it with
+        // "s_name_replace ? s_name_replace : \"\"", this scan did not. One
+        // unnamed object among the twenty-odd thousand was enough to make
+        // alife():object("name") from a script kill the game inside xr_strcmp.
+        pcstr const object_name = obj->name_replace();
+        if (!object_name)
+            continue;
+
+        if (xr_strcmp(object_name, name) == 0)
             return (it->second);
     }
 

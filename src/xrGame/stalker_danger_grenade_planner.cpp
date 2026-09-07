@@ -25,6 +25,8 @@ CStalkerDangerGrenadePlanner::CStalkerDangerGrenadePlanner(CAI_Stalker* object, 
 void CStalkerDangerGrenadePlanner::setup(CAI_Stalker* object, CPropertyStorage* storage)
 {
     inherited::setup(object, storage);
+    // clear() destroys the evaluators the solver owns, this one included.
+    m_cover_actual = nullptr;
     clear();
     add_evaluators();
     add_actions();
@@ -38,13 +40,20 @@ void CStalkerDangerGrenadePlanner::initialize()
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyLookedAround, false);
 }
 
-void CStalkerDangerGrenadePlanner::update() { inherited::update(); }
+void CStalkerDangerGrenadePlanner::update()
+{
+    // Perception before decision. See the comment on prepare().
+    if (m_cover_actual)
+        m_cover_actual->prepare();
+
+    inherited::update();
+}
 void CStalkerDangerGrenadePlanner::finalize() { inherited::finalize(); }
 void CStalkerDangerGrenadePlanner::add_evaluators()
 {
     add_evaluator(eWorldPropertyDanger, xr_new<CStalkerPropertyEvaluatorDangers>(m_object, "danger"));
-    add_evaluator(eWorldPropertyCoverActual,
-        xr_new<CStalkerPropertyEvaluatorDangerUnknownCoverActual>(m_object, "danger grenade : cover actual"));
+    m_cover_actual = xr_new<CStalkerPropertyEvaluatorDangerUnknownCoverActual>(m_object, "danger grenade : cover actual");
+    add_evaluator(eWorldPropertyCoverActual, m_cover_actual);
     add_evaluator(
         eWorldPropertyCoverReached, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
                                         eWorldPropertyCoverReached, true, true, "danger grenade : cover reached"));

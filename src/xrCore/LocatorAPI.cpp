@@ -1034,6 +1034,31 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     const size_t M2 = Memory.mem_usage();
     Msg("FS: %zu files cached %zu archives, %zuKb memory used.", m_files.size(), m_archives.size(), (M2 - M1) / 1024);
 
+    // Where the game graph and the AI maps actually come from.
+    //
+    // Register() overwrites on a duplicate name, so the archive mounted last
+    // wins, and the mount order is the order of the lines in fsgame.ltx. When a
+    // level's AI map and the game graph disagree, the useful question is not
+    // "which file is wrong" but "which copy of each file did we load" - and
+    // until now nothing in the log answered it, so the answer was reconstructed
+    // by hand from file dates and byte scans of the archives. This costs a few
+    // dozen lines once, at startup.
+    for (size_t i = 0; i < m_archives.size(); ++i)
+        Msg("FS: archive[%zu] %s", i, m_archives[i].path.c_str());
+
+    for (const auto& f : m_files)
+    {
+        if (!f.name)
+            continue;
+        if (!strstr(f.name, "game.graph") && !strstr(f.name, "level.ai"))
+            continue;
+
+        if (f.vfs == VFS_STANDARD_FILE)
+            Msg("FS: %s <- loose file", f.name);
+        else
+            Msg("FS: %s <- archive[%zu] %s", f.name, f.vfs, m_archives[f.vfs].path.c_str());
+    }
+
     m_Flags.set(flReady, true);
 
     Msg("Init FileSystem %f sec", t.GetElapsed_sec());

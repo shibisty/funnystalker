@@ -126,9 +126,9 @@ digraph deps {
  "utils" -> "xrCommon" [label="1", color=gray30];
  "xrAICore" -> "xrCore" [label="20", color=gray30];
  "xrAICore" -> "Common" [label="12", color=gray30];
+ "xrAICore" -> "xrEngine" [label="3", color=gray30];
  "xrAICore" -> "xrScriptEngine" [label="8", color=gray30];
  "xrAICore" -> "xrCommon" [label="3", color=gray30];
- "xrAICore" -> "xrEngine" [label="2", color=gray30];
  "xrCDB" -> "xrCore" [label="35", color=gray30];
  "xrCDB" -> "Common" [label="5", color=gray30];
  "xrCDB" -> "Externals" [label="6", color=gray30];
@@ -137,10 +137,10 @@ digraph deps {
  "xrCDB" -> "Include/xrEngine" [label="2", color=gray60, style=dashed];
  "xrCDB" -> "Include/xrRender" [label="2", color=gray60, style=dashed];
  "xrCommon" -> "xrCore" [label="5", color=gray60, style=dashed];
- "xrCore" -> "xrCommon" [label="46", color=gray60, style=dashed];
+ "xrCore" -> "xrCommon" [label="47", color=gray60, style=dashed];
  "xrCore" -> "Common" [label="8", color=gray60, style=dashed];
  "xrCore" -> "Externals" [label="2", color=gray30];
- "xrEngine" -> "xrCore" [label="65", color=gray30];
+ "xrEngine" -> "xrCore" [label="67", color=gray30];
  "xrEngine" -> "xrCommon" [label="16", color=gray30];
  "xrEngine" -> "Include/xrRender" [label="32", color=gray30];
  "xrEngine" -> "Include/xrEngine" [label="26", color=gray30];
@@ -149,9 +149,10 @@ digraph deps {
  "xrEngine" -> "xrCDB" [label="21", color=gray30];
  "xrEngine" -> "xrSound" [label="5", color=gray30];
  "xrEngine" -> "xrMaterialSystem" [label="1", color=gray30];
+ "xrEngine" -> "xrParticles" [label="1", color=gray30];
  "xrEngine" -> "xrNetServer" [label="1", color=gray30];
  "xrEngine" -> "Externals" [label="1", color=gray30];
- "xrGame" -> "xrEngine" [label="444", color=gray30];
+ "xrGame" -> "xrEngine" [label="446", color=gray30];
  "xrGame" -> "xrAICore" [label="297", color=gray30];
  "xrGame" -> "xrGameSpy" [label="36", color=gray30];
  "xrGame" -> "Common" [label="167", color=gray30];
@@ -160,7 +161,7 @@ digraph deps {
  "xrGame" -> "xrCDB" [label="18", color=gray30];
  "xrGame" -> "Include/xrRender" [label="224", color=gray30];
  "xrGame" -> "xrScriptEngine" [label="132", color=gray30];
- "xrGame" -> "xrCore" [label="186", color=gray30];
+ "xrGame" -> "xrCore" [label="192", color=gray30];
  "xrGame" -> "xrUICore" [label="519", color=gray30];
  "xrGame" -> "xrCommon" [label="31", color=gray30];
  "xrGame" -> "xrMaterialSystem" [label="19", color=gray30];
@@ -201,7 +202,7 @@ digraph deps {
  "xrScriptEngine" -> "Include/xrAPI" [label="1", color=gray30];
  "xrScriptEngine" -> "Externals" [label="1", color=gray30];
  "xrSdk" -> "Common" [label="1", color=gray30];
- "xrSdk" -> "xrEngine" [label="3", color=gray30];
+ "xrSdk" -> "xrEngine" [label="5", color=gray30];
  "xrSdk" -> "xrGame" [label="1", color=gray30];
  "xrSdk" -> "Include/xrRender" [label="1", color=gray30];
  "xrSdk" -> "xrCore" [label="1", color=gray30];

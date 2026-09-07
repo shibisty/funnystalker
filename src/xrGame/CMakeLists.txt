@@ -127,6 +127,8 @@ target_sources(xrGame PRIVATE
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
     ai_sounds.cpp
+    ai_trace.cpp
+    ai_trace.h
     ai_space.cpp
     ai_space.h
     ai_space_inline.h

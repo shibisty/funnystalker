@@ -49,6 +49,21 @@ static void DumpTaskManagerStatistics(IGameFont& font, IPerformanceAlert* alert)
     static size_t pushedPrev{};
     static size_t finishedPrev{};
 
+    // The frame graph, one line per stage. Stages on the same level run at the
+    // same time, so these do not sum to the frame - which is the point: the
+    // longest stage on a level is what that level costs.
+    size_t stageCount = 0;
+    if (const auto* stages = Device.JobStageTimes(stageCount))
+    {
+        if (stageCount)
+        {
+            font.OutNext("Frame graph:       ");
+            for (size_t i = 0; i < stageCount; ++i)
+                font.OutNext("- %-14s %2.2fms%s", stages[i].name, stages[i].ms,
+                    stages[i].main_thread ? " [main]" : "");
+        }
+    }
+
     font.OutNext("Task scheduler:    ");
     font.OutNext("- threads:       %zu", TaskScheduler->GetWorkersCount());
     font.OutNext("- tasks:           ");

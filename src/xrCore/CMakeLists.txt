@@ -402,6 +402,8 @@ target_sources_grouped(
     FILES
     Threading/Event.cpp
     Threading/Event.hpp
+    Threading/Jobs.cpp
+    Threading/Jobs.hpp
     Threading/Lock.cpp
     Threading/Lock.hpp
     Threading/ParallelFor.hpp

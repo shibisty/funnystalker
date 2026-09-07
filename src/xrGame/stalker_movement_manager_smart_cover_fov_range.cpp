@@ -57,9 +57,16 @@ bool stalker_movement_manager_smart_cover::enemy_in_fov() const
 bool stalker_movement_manager_smart_cover::in_fov(
     shared_str const& cover_id, shared_str const& loophole_id, Fvector const& object_position) const
 {
-    cover_type const& cover = *(ai().cover_manager().smart_cover(cover_id));
-    loophole_type const& loophole = this->loophole(cover, loophole_id);
-    return (cover.is_position_in_fov(loophole, object_position));
+    // smart_cover() now reports a removed cover as null instead of handing back
+    // a dereferenced end iterator. "The cover is gone" is not in field of view
+    // and not in range - answering false is the honest reply, and it keeps a
+    // stalker whose cover vanished from crashing on the way to it.
+    cover_type const* const found = ai().cover_manager().smart_cover(cover_id);
+    if (!found)
+        return false;
+
+    loophole_type const& loophole = this->loophole(*found, loophole_id);
+    return (found->is_position_in_fov(loophole, object_position));
 }
 
 bool stalker_movement_manager_smart_cover::in_current_loophole_fov(Fvector const& position) const
@@ -70,9 +77,13 @@ bool stalker_movement_manager_smart_cover::in_current_loophole_fov(Fvector const
         return (m_current.cover()->is_position_in_fov(*m_current.cover_loophole(), position));
 
     smart_cover::cover const* cover = ai().cover_manager().smart_cover(m_enter_cover_id);
-    VERIFY(cover);
+    if (!cover)
+        return false;
 
     smart_cover::loophole const* loophole = cover->get_description()->get_loophole(m_enter_loophole_id);
+    if (!loophole)
+        return false;
+
     return (cover->is_position_in_fov(*loophole, position));
 }
 
@@ -84,24 +95,42 @@ bool stalker_movement_manager_smart_cover::in_current_loophole_range(Fvector con
         return (m_current.cover()->is_position_in_range(*m_current.cover_loophole(), position));
 
     smart_cover::cover const* cover = ai().cover_manager().smart_cover(m_enter_cover_id);
-    VERIFY(cover);
+    if (!cover)
+        return false;
 
     smart_cover::loophole const* loophole = cover->get_description()->get_loophole(m_enter_loophole_id);
+    if (!loophole)
+        return false;
+
     return (cover->is_position_in_range(*loophole, position));
 }
 
 bool stalker_movement_manager_smart_cover::in_range(
     shared_str const& cover_id, shared_str const& loophole_id, Fvector const& object_position) const
 {
-    cover_type const& cover = *(ai().cover_manager().smart_cover(cover_id));
-    loophole_type const& loophole = this->loophole(cover, loophole_id);
-    return (cover.is_position_in_range(loophole, object_position));
+    // smart_cover() now reports a removed cover as null instead of handing back
+    // a dereferenced end iterator. "The cover is gone" is not in field of view
+    // and not in range - answering false is the honest reply, and it keeps a
+    // stalker whose cover vanished from crashing on the way to it.
+    cover_type const* const found = ai().cover_manager().smart_cover(cover_id);
+    if (!found)
+        return false;
+
+    loophole_type const& loophole = this->loophole(*found, loophole_id);
+    return (found->is_position_in_range(loophole, object_position));
 }
 
 bool stalker_movement_manager_smart_cover::in_min_acceptable_range(
     shared_str const& cover_id, shared_str const& loophole_id, Fvector const& position, float const& min_range) const
 {
-    cover_type const& cover = *(ai().cover_manager().smart_cover(cover_id));
-    loophole_type const& loophole = this->loophole(cover, loophole_id);
-    return (cover.in_min_acceptable_range(loophole, position, min_range));
+    // smart_cover() now reports a removed cover as null instead of handing back
+    // a dereferenced end iterator. "The cover is gone" is not in field of view
+    // and not in range - answering false is the honest reply, and it keeps a
+    // stalker whose cover vanished from crashing on the way to it.
+    cover_type const* const found = ai().cover_manager().smart_cover(cover_id);
+    if (!found)
+        return false;
+
+    loophole_type const& loophole = this->loophole(*found, loophole_id);
+    return (found->in_min_acceptable_range(loophole, position, min_range));
 }

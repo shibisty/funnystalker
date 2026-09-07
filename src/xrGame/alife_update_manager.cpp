@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_update_manager.h"
+#include "ai_trace.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
 #include "alife_graph_registry.h"
@@ -88,6 +89,35 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
 {
     if (init_ef)
         init_ef_storage();
+
+    // Измерение для шага 4a, поведение не меняется.
+    //
+    // CSE_ALifeSchedulable::need_update() требует !m_bOnline, поэтому объект,
+    // ушедший в онлайн, выпадает из реестра расписания и его мозг больше не
+    // обновляется. Это не недосмотр: brain().update() в конце зовёт
+    // movement().update(), то есть тащит объект по графу игры, а позицию
+    // онлайнового объекта уже ведёт клиент - было бы два хозяина у одной
+    // координаты.
+    //
+    // Прежде чем менять контракт, надо знать цену: сколько объектов добавится в
+    // расписание, если снять это условие. Считаем обе стороны - сколько сейчас
+    // в реестре и сколько всего живых объектов, из которых онлайновые и есть
+    // разница.
+    if (ai_trace::enabled())
+    {
+        static u32 s_ticks = 0;
+        ++s_ticks;
+        if (s_ticks == 1 || (s_ticks % 200) == 0)
+        {
+            size_t online = 0;
+            for (const auto& it : objects().objects())
+                if (it.second && it.second->m_bOnline)
+                    ++online;
+
+            ai_trace::note(nullptr, "alife_sched", "tick=%u;scheduled=%u;objects=%u;online=%u",
+                s_ticks, u32(scheduled().objects().size()), u32(objects().objects().size()), u32(online));
+        }
+    }
 
     START_PROFILE("ALife/scheduled");
     scheduled().update();

@@ -33,7 +33,7 @@
   },
   "xrGame": {
    "layer": "game",
-   "files": 2356
+   "files": 2358
   },
   "xrServerEntities": {
    "layer": "game",
@@ -57,7 +57,7 @@
   },
   "xrEngine": {
    "layer": "core",
-   "files": 156
+   "files": 158
   },
   "Include/xrEngine": {
    "layer": "subsystems",
@@ -137,7 +137,7 @@
   },
   "xrCore": {
    "layer": "platform",
-   "files": 189
+   "files": 191
   },
   "Externals": {
    "layer": "externals",
@@ -597,6 +597,12 @@
   },
   {
    "from": "xrAICore",
+   "to": "xrEngine",
+   "count": 3,
+   "class": "down"
+  },
+  {
+   "from": "xrAICore",
    "to": "xrScriptEngine",
    "count": 8,
    "class": "down"
@@ -605,12 +611,6 @@
    "from": "xrAICore",
    "to": "xrCommon",
    "count": 3,
-   "class": "down"
-  },
-  {
-   "from": "xrAICore",
-   "to": "xrEngine",
-   "count": 2,
    "class": "down"
   },
   {
@@ -664,7 +664,7 @@
   {
    "from": "xrCore",
    "to": "xrCommon",
-   "count": 46,
+   "count": 47,
    "class": "same"
   },
   {
@@ -682,7 +682,7 @@
   {
    "from": "xrEngine",
    "to": "xrCore",
-   "count": 65,
+   "count": 67,
    "class": "down"
   },
   {
@@ -735,6 +735,12 @@
   },
   {
    "from": "xrEngine",
+   "to": "xrParticles",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrEngine",
    "to": "xrNetServer",
    "count": 1,
    "class": "down"
@@ -748,7 +754,7 @@
   {
    "from": "xrGame",
    "to": "xrEngine",
-   "count": 444,
+   "count": 446,
    "class": "down"
   },
   {
@@ -802,7 +808,7 @@
   {
    "from": "xrGame",
    "to": "xrCore",
-   "count": 186,
+   "count": 192,
    "class": "down"
   },
   {
@@ -1048,7 +1054,7 @@
   {
    "from": "xrSdk",
    "to": "xrEngine",
-   "count": 3,
+   "count": 5,
    "class": "down"
   },
   {

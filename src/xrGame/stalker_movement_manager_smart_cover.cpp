@@ -186,7 +186,22 @@ void stalker_movement_manager_smart_cover::reach_enter_location(u32 const& time_
     m_current.m_body_state = m_target.m_body_state;
     m_current.m_movement_type = m_target.m_movement_type;
 
-    VERIFY(m_target.cover());
+    // The smart cover can be removed while a stalker is still walking up to it.
+    // VERIFY is compiled out in release, so this used to dereference a loophole
+    // that no longer exists. Do nothing this frame instead: the planner sees the
+    // same missing cover through its own evaluator and re-decides on the next
+    // update, which is the honest answer to "the thing I was heading for is
+    // gone".
+    if (!m_target.cover() || !m_target.cover_loophole())
+    {
+        static bool reported = false;
+        if (!reported)
+        {
+            reported = true;
+            Msg("! smart cover disappeared while its enter location was being reached - the goal is dropped");
+        }
+        return;
+    }
 
     smart_cover::loophole const& target_loophole = *m_target.cover_loophole();
     smart_cover::loophole const& loophole =

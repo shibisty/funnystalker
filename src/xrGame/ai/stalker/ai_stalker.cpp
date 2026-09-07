@@ -39,6 +39,7 @@
 #include "object_handler_planner.h"
 #include "object_handler_space.h"
 #include "memory_manager.h"
+#include "ai_trace.h"
 #include "sight_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
@@ -54,6 +55,8 @@
 #include "mt_config.h"
 #include "EffectorShot.h"
 #include "visual_memory_manager.h"
+#include "sound_memory_manager.h"
+#include "hit_memory_manager.h"
 #include "enemy_manager.h"
 #include "xrServerEntities/alife_human_brain.h"
 #include "xrEngine/profiler.h"
@@ -150,6 +153,8 @@ void CAI_Stalker::reinit()
     m_can_kill_member = false;
     m_pick_distance = 0.f;
     m_pick_frame_id = 0;
+    m_in_think = false;
+    m_trace_control_state = 2;
 
     m_weapon_shot_random_seed = s32(Level().timeServer_Async());
 
@@ -940,10 +945,27 @@ void CAI_Stalker::shedule_Update(u32 DT)
                 // into the sound render's source cache, which takes its own
                 // lock and builds each source on the stack (see
                 // SoundRender_Core_SourceManager.cpp).
-                sound().sound_prefix(SpecificCharacter().sound_voice_prefix());
+                const shared_str voice_prefix = SpecificCharacter().sound_voice_prefix();
+                sound().sound_prefix(voice_prefix);
+
+                // A character with no voice prefix has nothing to warm, and
+                // handing the worker an empty shared_str killed it: c_str() is
+                // nullptr when empty (xrstring.h), and enumerate() feeds that
+                // straight into _GetItemCount and strconcat. The prefix built
+                // from the ini was checked here; this one was not. Load the
+                // ordinary way instead - that is what happened before the
+                // warm-up existed.
+                pcstr const voice = voice_prefix.c_str();
+                if (!voice || !voice[0])
+                {
+                    LoadSounds(cNameSect().c_str());
+                    m_sdk_snd_loaded = true;
+                }
+                else
+                {
 
                 CSoundPlayer::CSoundCollectionParams params;
-                params.m_sound_player_prefix = SpecificCharacter().sound_voice_prefix();
+                params.m_sound_player_prefix = voice_prefix;
                 params.m_max_count = 100;
                 params.m_type = SOUND_TYPE_MONSTER_TALKING; // not part of the source cache key
 
@@ -960,6 +982,11 @@ void CAI_Stalker::shedule_Update(u32 DT)
                 }
 
                 m_sdk_snd_warm = warm;
+                // —читаем задачу незавершЄнной уже здесь, на игровом потоке:
+                // между AddTask и стартом задачи звук может быть снесЄн, и
+                // счЄтчик, подн€тый внутри задачи, этого промежутка не
+                // закрывает. ќпускаетс€ в самом конце задачи.
+                sound_prefetch_begin();
                 // Serialised on purpose: a squad going online at once would
                 // otherwise post a task per stalker, and the file work of all
                 // of them at the same time is felt on the game thread.
@@ -971,13 +998,33 @@ void CAI_Stalker::shedule_Update(u32 DT)
                     xr_vector<xr_string> names;
                     for (const auto& p : warm->work)
                     {
+                        // CSoundManager::Destroy() nulls GEnv.Sound and then
+                        // deletes the renderer, and this task holds nothing
+                        // that keeps either alive - it only holds 'warm'. In
+                        // the SDK the engine is stopped and restarted
+                        // constantly, so a queued warm-up outliving the sound
+                        // system is routine, and calling a virtual through the
+                        // null pointer is an access violation on a worker with
+                        // no context in the log.
+                        //
+                        // This closes the observed window, not the race: the
+                        // pointer can still go null between the check and the
+                        // call. The principled fix is to drain outstanding
+                        // warm-ups before Destroy(); noted in doc/roadmap.md.
+                        ISoundManager* const snd = GEnv.Sound;
+                        if (!snd)
+                            break;
+
                         names.clear();
                         CSoundPlayer::CSoundCollection::enumerate(p, names);
                         for (const auto& n : names)
-                            GEnv.Sound->prefetch(n.c_str());
+                            snd->prefetch(n.c_str());
                     }
                     warm->done.store(true, std::memory_order_release);
+                    sound_prefetch_end();
                 });
+
+                } // voice prefix present
             }
             else if (m_sdk_snd_warm->done.load(std::memory_order_acquire))
             {
@@ -1077,7 +1124,26 @@ void CAI_Stalker::shedule_Update(u32 DT)
         // here is monster AI call
         VERIFY(_valid(Position()));
         m_fTimeUpdateDelta = dt;
+
         Level().AIStats.Think.Begin();
+
+        // Under script control the whole GOAP side is skipped - ProcessScripts()
+        // runs instead of Think(), so no planner and no evaluator of this
+        // stalker executes at all. Without this line a trace with no planner
+        // activity in it is ambiguous between "the branch was never chosen" and
+        // "the planner never ran", and those need different answers. Logged on
+        // change only, so it costs a handful of lines per stalker per session.
+        if (ai_trace::enabled())
+        {
+            const u8 control = GetScriptControl() ? 1 : 0;
+            if (m_trace_control_state != control)
+            {
+                m_trace_control_state = control;
+                ai_trace::note(this, "think_mode", "script_control=%u", u32(control));
+            }
+        }
+
+        m_in_think = true;
         if (GetScriptControl())
             ProcessScripts();
         else
@@ -1085,6 +1151,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
             if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
             Think();
+        m_in_think = false;
         m_dwLastUpdateTime = Device.dwTimeGlobal;
         Level().AIStats.Think.End();
         VERIFY(_valid(Position()));
@@ -1235,6 +1302,21 @@ void CAI_Stalker::SelectAnimation(const Fvector& view, const Fvector& move, floa
 
 const SRotation CAI_Stalker::Orientation() const { return (movement().m_head.current); }
 const MonsterSpace::SBoneRotation& CAI_Stalker::head_orientation() const { return (movement().head_orientation()); }
+// Audit of the remove_links protocol, measurement only.
+//
+// The engine already has a way to drop references to a dying object:
+// net_Relcase fans out to sight, movement, the agent manager (corpses, enemies,
+// explosives, locations, members, memory, brain) and physics. Step 5 is not
+// about inventing handles - it is about finding where that protocol does not
+// reach, and today's blockpost crash was one such place: nothing cleared
+// stalker_movement_params::m_cover.
+//
+// So instead of reading the code and guessing, ask at the one moment when the
+// answer is certain: right after the protocol has run for object O, does
+// anything still point at O? Every line logged here is a hole, named.
+//
+// Off unless ai_trace is on, and it costs one walk of this stalker's own memory
+// per destroyed object.
 void CAI_Stalker::net_Relcase(IGameObject* O)
 {
     inherited::net_Relcase(O);
@@ -1242,11 +1324,66 @@ void CAI_Stalker::net_Relcase(IGameObject* O)
     sight().remove_links(O);
     movement().remove_links(O);
 
-    if (!g_Alive())
+    // Note for the audit: a dead stalker skips the agent manager entirely, so
+    // its squad-side links to O are never dropped. Whether that matters is what
+    // the 'alive=0' cases in the trace will show.
+    const bool alive = !!g_Alive();
+
+    if (alive)
+    {
+        agent_manager().remove_links(O);
+        m_pPhysics_support->in_NetRelcase(O);
+    }
+
+    if (!ai_trace::enabled() || !O)
         return;
 
-    agent_manager().remove_links(O);
-    m_pPhysics_support->in_NetRelcase(O);
+    static u32 s_leaks = 0;
+    auto leak = [&](pcstr where)
+    {
+        ++s_leaks;
+        if (s_leaks <= 200 || (s_leaks % 200) == 0)
+            ai_trace::note(this, "relcase_leak", "where=%s;alive=%d;n=%u", where, alive ? 1 : 0, s_leaks);
+    };
+
+    // Denominator: without it "no leaks" cannot be told from "nobody died".
+    static u32 s_calls = 0;
+    ++s_calls;
+    if (s_calls == 1 || (s_calls % 100) == 0)
+        ai_trace::note(this, "relcase_check", "n=%u", s_calls);
+
+    if (memory().enemy().selected() == O)
+        leak("enemy.selected");
+
+    if (movement().current_params().cover_fire_object() == O)
+        leak("movement.cover_fire_object");
+
+    // has_objects() перед каждым обходом: контейнеры пам€ти живут за
+    // указател€ми, которые переставл€ютс€ на общие контейнеры отр€да, и до
+    // этого момента нулевые. ѕерва€ верси€ этого аудита сама на этом и упала.
+    if (memory().visual().has_objects())
+        for (const auto& it : memory().visual().objects())
+            if (it.m_object == O)
+            {
+                leak("memory.visual");
+                break;
+            }
+
+    if (memory().sound().has_objects())
+        for (const auto& it : memory().sound().objects())
+            if (it.m_object == O)
+            {
+                leak("memory.sound");
+                break;
+            }
+
+    if (memory().hit().has_objects())
+        for (const auto& it : memory().hit().objects())
+            if (it.m_object == O)
+            {
+                leak("memory.hit");
+                break;
+            }
 }
 
 CMovementManager* CAI_Stalker::create_movement_manager()

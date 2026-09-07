@@ -97,6 +97,7 @@ public:
     void enable(const IGameObject* object, bool enable);
 
 public:
+    IC bool has_objects() const { return m_sounds != nullptr; }
     IC const SOUNDS& objects() const;
 #ifdef USE_SELECTED_SOUND
     IC const CSoundObject* sound() const;

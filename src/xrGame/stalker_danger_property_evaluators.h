@@ -100,9 +100,21 @@ protected:
 
 private:
     Fvector m_cover_selection_position;
+    u32 m_last_frame_id;
+    bool m_last_result;
+
+    // Everything this property needs to decide, including the writes: the cover
+    // search, the squad reservation via make_suitable(), and CoverReached on the
+    // planner blackboard.
+    _value_type compute();
 
 public:
     CStalkerPropertyEvaluatorDangerUnknownCoverActual(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
+
+    // Perception phase. Called from the owning planner's update(), immediately
+    // before solve(). After this, evaluate() is a read.
+    void prepare();
+
     virtual _value_type evaluate();
 };
 

@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "stalker_danger_property_evaluators.h"
+#include "ai_trace.h"
 #include "ai/stalker/ai_stalker.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -141,11 +142,74 @@ _value_type CStalkerPropertyEvaluatorDangerBySound::evaluate()
 
 CStalkerPropertyEvaluatorDangerUnknownCoverActual::CStalkerPropertyEvaluatorDangerUnknownCoverActual(
     CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : 0, evaluator_name), m_last_frame_id(u32(-1)),
+      m_last_result(false)
 {
 }
 
+// Why this property is computed outside evaluate().
+//
+// It does not answer a question about the world - it changes the world and then
+// reports what it did. compute() picks a cover, reserves it for this stalker in
+// the squad through make_suitable(), and writes CoverReached on the planner
+// blackboard. Two consequences, both observed rather than reasoned about:
+//
+// 1. One solve() asks this property up to twice - once from actual(), once from
+//    the graph search rebuilding current_state - and the two calls disagreed by
+//    construction. The first reserved a cover; the second read that reservation
+//    back as "the cover I already hold" and returned true where the first
+//    returned false. The A* searched from a world state actual() had rejected.
+//    doc/traces/cs-can_kill_info-after-2.txt, frames 23749 and 23971: one frame,
+//    one stalker, identical logged inputs, result=0 then result=1.
+//
+// 2. CoverReached (id 63) is evaluated by CPropertyEvaluatorMember, which reads
+//    the same blackboard this one writes. actual() walks conditions in id order
+//    and CoverActual is id 62, so this evaluator changes the answer another
+//    evaluator gives later in the same pass.
+//
+// Both go away once the work happens once per tick, before the solver starts.
+// prepare() is called from the owning planner's update(); CActionPlanner::update()
+// begins with solve(), and nothing runs in between, so the inputs prepare() sees
+// are the ones the first evaluate() would have seen.
+//
+// Per planner, not per stalker, on purpose: there are two instances of this
+// evaluator - one in the danger-unknown planner, one in the grenade planner -
+// and each keeps its own m_cover_selection_position and reads its own planner's
+// blackboard. A stalker-wide preparation phase would merge them, which is a
+// behaviour change wearing a refactor's clothes.
+void CStalkerPropertyEvaluatorDangerUnknownCoverActual::prepare()
+{
+    m_last_frame_id = Device.dwFrame;
+    m_last_result = compute();
+}
+
 _value_type CStalkerPropertyEvaluatorDangerUnknownCoverActual::evaluate()
+{
+    if (m_last_frame_id == Device.dwFrame)
+    {
+        // Logged on purpose. "The solver no longer sees two answers" is only
+        // proof if the repeated call still arrives - otherwise a quiet session
+        // is indistinguishable from a fix.
+        if (ai_trace::enabled())
+            ai_trace::note(m_object, "danger_cover_read", "result=%d", m_last_result ? 1 : 0);
+        return (m_last_result);
+    }
+
+    // Reached without a preparation phase for this frame. There is no shadow
+    // check on this evaluator - recomputing it costs a squad reservation and a
+    // blackboard write that cannot be cheaply undone, and a measurement that
+    // changes the game is worse than none - so this counter is the whole
+    // verification: it must stay at zero. The equivalent counter on the
+    // can_kill attempt is what told the truth there when reasoning did not.
+    if (ai_trace::enabled())
+        ai_trace::note(m_object, "danger_cover_unprepared", "frame_delta=%d",
+            int(Device.dwFrame - m_last_frame_id));
+
+    prepare();
+    return (m_last_result);
+}
+
+_value_type CStalkerPropertyEvaluatorDangerUnknownCoverActual::compute()
 {
     if (!object().memory().danger().selected())
         return (false);
@@ -202,6 +266,14 @@ _value_type CStalkerPropertyEvaluatorDangerUnknownCoverActual::evaluate()
 
     if (!result)
         m_storage->set_property(eWorldPropertyCoverReached, false);
+
+    if (ai_trace::enabled())
+    {
+        const Fvector p = point ? point->position() : Fvector().set(0.f, 0.f, 0.f);
+        ai_trace::note(m_object, "danger_unknown_cover_actual",
+            "result=%d;point=%.2f,%.2f,%.2f;sel=%.2f,%.2f,%.2f",
+            result ? 1 : 0, VPUSH(p), VPUSH(m_cover_selection_position));
+    }
 
     return (result);
 }
