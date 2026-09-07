@@ -38,15 +38,17 @@ void CSE_ALifeDynamicObject::on_register()
 }
 
 void CSE_ALifeDynamicObject::on_before_register() {}
-#include "Level.h"
-#include "map_manager.h"
+
+alife_object_unregister_notify g_alife_on_object_unregister = nullptr;
 
 void CSE_ALifeDynamicObject::on_unregister()
 {
     luabind::functor<void> funct;
     if (GEnv.ScriptEngine->functor("_G.CSE_ALifeDynamicObject_on_unregister", funct))
         funct(ID);
-    Level().MapManager().OnObjectDestroyNotify(ID);
+
+    if (g_alife_on_object_unregister)
+        g_alife_on_object_unregister(ID);
 }
 
 void CSE_ALifeDynamicObject::switch_online()

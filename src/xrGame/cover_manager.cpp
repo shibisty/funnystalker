@@ -18,6 +18,7 @@
 #include "smart_cover.h"
 #include "smart_cover_loophole.h"
 #include "smart_cover_storage.h"
+#include "ai_trace.h"
 #include "smart_cover_object.h"
 
 #define MIN_COVER_VALUE 16
@@ -224,14 +225,44 @@ void CCoverManager::actualize_smart_covers() const
 
 CCoverManager::Cover* CCoverManager::smart_cover(shared_str const& cover_id) const
 {
+    // Denominator. Without it "no stale lines" cannot be told apart from "this
+    // function was never called", and those need opposite conclusions. First
+    // call plus every 2000th, so it costs a handful of lines per session.
+    if (ai_trace::enabled())
+    {
+        static u32 s_lookups = 0;
+        ++s_lookups;
+        if (s_lookups == 1 || (s_lookups % 200) == 0)
+            ai_trace::note(nullptr, "cover_lookup", "n=%u", s_lookups);
+    }
+
     if (!m_smart_covers_actual)
         actualize_smart_covers();
 
     SmartCovers::iterator found =
         std::lower_bound(m_smart_covers.begin(), m_smart_covers.end(), cover_id, id_predicate_less());
 
-    VERIFY2(((found != m_smart_covers.end()) && ((*found)->id()._get() == cover_id._get())),
-        make_string("smart_cover [%s] not found", cover_id.c_str()));
+    // lower_bound returns end() when the id is not there, and VERIFY2 is
+    // compiled out in release - so this used to dereference the end iterator
+    // and hand back garbage that looked like a live cover. Callers then crashed
+    // deep inside it (best_loophole on a bogus this) with nothing pointing back
+    // here. A cover that is gone has to be reported as gone.
+    if ((found == m_smart_covers.end()) || ((*found)->id()._get() != cover_id._get()))
+    {
+        // Step 5 wants to know how bad the raw-pointer problem actually is, and
+        // this is the cheapest place to count it: every miss here is somebody
+        // still holding the identity of a cover that no longer exists.
+        //
+        // Bounded on purpose - a stalker with a stale id asks once per tick, and
+        // the trace flushes every line. First 200 in full, then a running total
+        // every 500, so the last line always carries the real count.
+        static u32 s_misses = 0; // AI runs on the game thread; diagnostics only
+        ++s_misses;
+        if (ai_trace::enabled() && (s_misses <= 200 || (s_misses % 500) == 0))
+            ai_trace::note(nullptr, "cover_id_stale", "id=%s;miss=%u", cover_id.c_str(), s_misses);
+
+        return nullptr;
+    }
 
     return (*found);
 }

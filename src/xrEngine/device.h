@@ -13,6 +13,7 @@
 #include "Stats.h"
 #include "xrCommon/xr_list.h"
 #include "xrCore/Threading/Event.hpp"
+#include "xrCore/Threading/Jobs.hpp"
 #include "xrCore/fastdelegate.h"
 #include "xrCore/ModuleLookup.hpp"
 
@@ -105,6 +106,30 @@ public:
 private:
     RenderDeviceStatistics stats; // type defined in Include/xrRender/RenderHost.h
     CStats* Statistic{};
+
+    // The shape of one frame: which stages exist, what they depend on, and
+    // which of them are only allowed to run on this thread. Built once, run
+    // every frame. See xrCore/Threading/Jobs.hpp.
+    xrJobs::Graph m_frame_graph;
+    void BuildFrameGraph();
+
+    static void StageParallelSequence(void* self);
+    static void StageRender(void* self);
+
+public:
+    // One entry per stage of the last frame. Written by whichever thread ran
+    // the stage and read by the stats overlay: a torn float is the worst that
+    // can happen, and this is diagnostics, not accounting.
+    struct JobStageTime
+    {
+        pcstr name{};
+        float ms{};
+        bool main_thread{};
+    };
+    // Returns the table and its length; the order matches the compiled schedule.
+    const JobStageTime* JobStageTimes(size_t& count) const;
+
+private:
 
 public:
     // Per-frame statistics collector (text lines for external consumers such

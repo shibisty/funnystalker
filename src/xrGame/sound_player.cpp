@@ -274,12 +274,22 @@ bool CachedNames(const CSoundPlayer::CSoundCollectionParams& params, xr_vector<x
 
 void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& params, xr_vector<xr_string>& names)
 {
-    for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
+    // Both prefixes go into _GetItemCount and strconcat below, and an empty
+    // shared_str yields nullptr rather than "" (xrstring.h). This runs on a
+    // worker, where a null dereference is a bare access violation with no
+    // context - so refuse the work here instead of crashing inside a string
+    // routine.
+    pcstr const sound_prefix = params.m_sound_prefix.c_str();
+    pcstr const player_prefix = params.m_sound_player_prefix.c_str();
+    if (!sound_prefix || !player_prefix)
+        return;
+
+    for (int j = 0, N = _GetItemCount(sound_prefix); j < N; ++j)
     {
         string_path fn, s, temp;
         pstr S = (pstr)&s;
-        _GetItem(params.m_sound_prefix.c_str(), j, temp);
-        strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
+        _GetItem(sound_prefix, j, temp);
+        strconcat(sizeof(s), S, player_prefix, temp);
         if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
             names.emplace_back(S);
         for (u32 i = 0; i < params.m_max_count; ++i)

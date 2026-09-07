@@ -307,6 +307,89 @@ void CRenderDevice::DoRender()
     stats.RenderTotal.accum = renderTotalReal.accum;
 }
 
+namespace
+{
+// Stage timing. Stages are few and their names are string literals, so the
+// table is fixed and keyed by insertion order - no hashing, no allocation.
+constexpr size_t MAX_JOB_STAGES = 16;
+
+CRenderDevice::JobStageTime s_stage_times[MAX_JOB_STAGES];
+size_t s_stage_count = 0;
+
+// A stage runs once per frame on one thread, but different stages run on
+// different threads at the same time - hence thread_local rather than a member.
+thread_local CTimer s_stage_timer;
+thread_local size_t s_stage_slot = size_t(-1);
+
+size_t StageSlot(pcstr name)
+{
+    for (size_t i = 0; i < s_stage_count; ++i)
+        if (s_stage_times[i].name == name) // literal identity, not strcmp
+            return i;
+    return size_t(-1);
+}
+
+void JobsStageBegin(pcstr name)
+{
+    s_stage_slot = StageSlot(name);
+    if (s_stage_slot != size_t(-1))
+        s_stage_timer.Start();
+}
+
+void JobsStageEnd(pcstr /*name*/)
+{
+    if (s_stage_slot == size_t(-1))
+        return;
+    s_stage_times[s_stage_slot].ms = s_stage_timer.GetElapsed_sec() * 1000.f;
+    s_stage_slot = size_t(-1);
+}
+} // namespace
+
+const CRenderDevice::JobStageTime* CRenderDevice::JobStageTimes(size_t& count) const
+{
+    count = s_stage_count;
+    return s_stage_times;
+}
+
+void CRenderDevice::StageParallelSequence(void* self)
+{
+    ZoneScopedN("ProcessParallelSequence");
+    auto& device = *static_cast<CRenderDevice*>(self);
+    for (u32 pit = 0; pit < device.seqParallel.size(); pit++)
+        device.seqParallel[pit]();
+    device.seqParallel.clear();
+    device.seqFrameMT.Process();
+}
+
+void CRenderDevice::StageRender(void* self) { static_cast<CRenderDevice*>(self)->DoRender(); }
+
+void CRenderDevice::BuildFrameGraph()
+{
+    const auto parallel = m_frame_graph.AddStage("parallel_seq");
+    const auto render = m_frame_graph.AddStage("render", xrJobs::Affinity::MainThread);
+
+    m_frame_graph.SetWork(parallel, &CRenderDevice::StageParallelSequence, this);
+    m_frame_graph.SetWork(render, &CRenderDevice::StageRender, this);
+
+    R_ASSERT2(m_frame_graph.Compile(), "xrJobs: the frame graph did not compile");
+    m_frame_graph.DumpSchedule();
+
+    // Register the stages for timing in the order the schedule lists them, then
+    // let the graph call us around each one. Without this the graph works but is
+    // invisible, and every later split of a stage would have to be judged by the
+    // total - the same aggregate number that has misled us before.
+    s_stage_count = 0;
+    for (xrJobs::StageId id = 0; id < xrJobs::StageId(m_frame_graph.StageCount()) && s_stage_count < MAX_JOB_STAGES; ++id)
+    {
+        s_stage_times[s_stage_count].name = m_frame_graph.StageName(id);
+        s_stage_times[s_stage_count].ms = 0.f;
+        s_stage_times[s_stage_count].main_thread = (id == render);
+        ++s_stage_count;
+    }
+
+    m_frame_graph.SetHooks({ &JobsStageBegin, &JobsStageEnd });
+}
+
 void CRenderDevice::ProcessFrame()
 {
     ZoneScoped;
@@ -326,18 +409,16 @@ void CRenderDevice::ProcessFrame()
 
     OnCameraUpdated();
 
-    const auto& processSeqParallel = TaskScheduler->AddTask([this]
-    {
-        ZoneScopedN("ProcessParallelSequence");
-        for (u32 pit = 0; pit < seqParallel.size(); pit++)
-            seqParallel[pit]();
-        seqParallel.clear();
-        seqFrameMT.Process();
-    });
+    // The frame's parallel section, declared instead of implied. Two stages on
+    // one level: they have no dependency on each other, which is exactly what
+    // the hand-written version did by starting one as a task and running the
+    // other here. The difference is that 'render' now says out loud that it
+    // owns the main thread, so anything reaching for main-thread-only state
+    // from a worker fails at the call site (xrJobs::AssertMainThreadStage).
+    if (!m_frame_graph.IsCompiled())
+        BuildFrameGraph();
 
-    DoRender();
-
-    TaskScheduler->Wait(processSeqParallel);
+    m_frame_graph.Run();
 
     const u64 frameEndTime = TimerGlobal.GetElapsed_ms();
     const u64 frameTime = frameEndTime - frameStartTime;

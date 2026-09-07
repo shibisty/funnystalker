@@ -14,7 +14,13 @@
 #include "script_ini_file.h"
 
 pcstr get_section_name(const CSE_Abstract* abstract) { return (abstract->name()); }
-pcstr get_name(const CSE_Abstract* abstract) { return (abstract->name_replace()); }
+pcstr get_name(const CSE_Abstract* abstract)
+{
+    // Same nullable field as in alife_object(name): handing a nullptr to Lua as
+    // a string is a crash waiting for the first script that concatenates it.
+    pcstr const result = abstract ? abstract->name_replace() : nullptr;
+    return (result ? result : "");
+}
 CScriptIniFile* get_spawn_ini(CSE_Abstract* abstract) { return ((CScriptIniFile*)&abstract->spawn_ini()); }
 
 template <typename T>

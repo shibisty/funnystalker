@@ -315,6 +315,28 @@ CStalkerPropertyEvaluatorSmartTerrainTask::CStalkerPropertyEvaluatorSmartTerrain
 {
 }
 
+// Restored after a crash: doc/traces/README.md.
+//
+// select_task() is a write, and it does not belong in a predicate: it scores
+// every smart terrain on the map, assigns m_smart_terrain_id and calls
+// register_npc(), which takes a job slot. Asking the question makes it true.
+//
+// It cannot simply be deleted either. CSE_ALifeSchedulable::need_update()
+// requires !m_bOnline, so an object that goes online leaves the ALife schedule
+// registry and never gets brain().update() again. For an online stalker this
+// evaluator is the only caller of select_task(); without it nobody gets a job.
+//
+// What does NOT work is hoisting it into a preparation phase in the planner's
+// update(), the way the danger-cover evaluator was fixed. That evaluator is
+// asked once per tick - measured, 33 calls over 12.2 frames each. This one is
+// not: actual() walks conditions in id order and returns at the first
+// mismatch, and eWorldPropertySmartTerrainTask (5) sits behind ALife (3) and
+// PuzzleSolved (4). Preparing every tick therefore reaches states the original
+// never reached, and it crashed inside the server-object lookup.
+//
+// The real fix is elsewhere: give online stalkers their brain update back,
+// instead of smuggling one call to it through a predicate. That is a change to
+// the ALife scheduling contract, not to this file.
 _value_type CStalkerPropertyEvaluatorSmartTerrainTask::evaluate()
 {
     if (!ai().get_alife())

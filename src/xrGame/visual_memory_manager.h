@@ -134,6 +134,10 @@ public:
     IC void enable(bool value);
 
 public:
+    // objects() возвращает *m_objects, а указатель переставляется на общий
+    // контейнер отряда и до этого нулевой. VERIFY внутри в релизе вырезан, так
+    // что вызов без этой проверки - разыменование нуля.
+    IC bool has_objects() const { return m_objects != nullptr; }
     IC const VISIBLES& objects() const;
     IC const RAW_VISIBLES& raw_objects() const;
     IC const NOT_YET_VISIBLES& not_yet_visible_objects() const;

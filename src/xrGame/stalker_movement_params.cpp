@@ -16,6 +16,7 @@
 #include "smart_cover.h"
 #include "smart_cover_description.h"
 #include "stalker_movement_manager_smart_cover.h"
+#include "ai_trace.h"
 
 static const u32 time_before_selection = 2000;
 
@@ -151,9 +152,49 @@ void stalker_movement_params::cover_loophole_id(shared_str const& loophole_id)
 
 void stalker_movement_params::actualize_loophole() const
 {
+    // m_cover is a raw pointer handed out by the cover manager, and nothing ever
+    // clears it: when a smart cover is removed the pointer is left dangling, and
+    // a null check cannot see that - it crashed inside best_loophole() with a
+    // non-null this. Ask the owner instead of trusting the pointer: the manager
+    // answers honestly, and an id that no longer resolves means the cover is
+    // gone. (This is the raw-pointer fragility that handles are meant to remove;
+    // until then, re-resolve at the point of use.)
+    // Denominator, same reason as in CCoverManager::smart_cover(): a session
+    // where this never ran must not read as a session where nothing went stale.
+    if (ai_trace::enabled())
+    {
+        static u32 s_checks = 0;
+        ++s_checks;
+        if (s_checks == 1 || (s_checks % 50) == 0)
+            ai_trace::note(nullptr, "cover_check", "n=%u;id=%s", s_checks,
+                m_cover_id.size() ? m_cover_id.c_str() : "<none>");
+    }
+
+    cover_type const* const cover = m_cover_id.size() ? ai().cover_manager().smart_cover(m_cover_id) : nullptr;
+
+    // The number step 5 is built on: how often the cached pointer disagrees with
+    // what the id resolves to. Every hit here is a pointer that was about to be
+    // used and would have been wrong - which is exactly what crashed inside
+    // best_loophole(). Counted, not just guarded.
+    if (ai_trace::enabled() && m_cover != cover)
+    {
+        static u32 s_stale = 0;
+        ++s_stale;
+        if (s_stale <= 200 || (s_stale % 500) == 0)
+            ai_trace::note(nullptr, "cover_ptr_stale", "id=%s;cached=%p;resolved=%p;n=%u",
+                m_cover_id.size() ? m_cover_id.c_str() : "<none>", (const void*)m_cover, (const void*)cover, s_stale);
+    }
+
+    if (!cover)
+    {
+        m_cover_selected_loophole = nullptr;
+        m_selected_loophole_actual = false;
+        return;
+    }
+
     if (m_selected_loophole_actual)
     {
-        if (!m_cover || !m_cover_selected_loophole || m_cover->get_description()->get_loophole(m_cover_selected_loophole->id()))
+        if (!m_cover_selected_loophole || cover->get_description()->get_loophole(m_cover_selected_loophole->id()))
         {
             if (m_last_selection_time + time_before_selection > Device.dwTimeGlobal)
                 return;
@@ -166,7 +207,7 @@ void stalker_movement_params::actualize_loophole() const
     float value;
     Fvector position = m_manager->position_to_cover_from();
     m_cover_selected_loophole =
-        m_cover->best_loophole(position, value, true, m_manager->current_params().cover() == m_cover);
+        cover->best_loophole(position, value, true, m_manager->current_params().cover() == cover);
 }
 
 LPCSTR stalker_movement_params::cover_loophole_id() const

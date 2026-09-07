@@ -126,6 +126,7 @@ call .GitInfo.cmd</Command>
     <ClCompile Include="Threading\Event.cpp" />
     <ClCompile Include="Threading\ScopeLock.cpp" />
     <ClCompile Include="Threading\Lock.cpp" />
+    <ClCompile Include="Threading\Jobs.cpp" />
     <ClCompile Include="Threading\TaskManager.cpp" />
     <ClCompile Include="Threading\ThreadUtil.cpp" />
     <ClCompile Include="XML\tinystr.cpp" />
@@ -230,6 +231,7 @@ call .GitInfo.cmd</Command>
     <ClInclude Include="string_concatenations_inline.h" />
     <ClInclude Include="Text\StringConversion.hpp" />
     <ClInclude Include="Threading\Event.hpp" />
+    <ClInclude Include="Threading\Jobs.hpp" />
     <ClInclude Include="Threading\ParallelFor.hpp" />
     <ClInclude Include="Threading\ParallelForEach.hpp" />
     <ClInclude Include="Threading\ScopeLock.hpp" />

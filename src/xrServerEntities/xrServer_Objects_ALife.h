@@ -292,6 +292,18 @@ public:
 #endif
 };
 
+// Уведомление о том, что объект снят с учёта.
+//
+// A-Life сообщает факт, а дальше дело принимающей стороны. Раньше здесь стоял
+// прямой вызов Level().MapManager().OnObjectDestroyNotify(ID) - симуляция,
+// которой предстоит уехать в другой процесс, своей рукой снимала метку с карты
+// игрока. Строкой выше в том же месте уже есть правильная форма: скриптам
+// сообщают через functor, а не зовут их логику.
+//
+// Ставит обработчик тот, кому он нужен (CMapManager), и снимает его за собой.
+using alife_object_unregister_notify = void (*)(u16 object_id);
+extern alife_object_unregister_notify g_alife_on_object_unregister;
+
 class CSE_ALifeDynamicObject : public CSE_ALifeObject
 {
     using inherited = CSE_ALifeObject;

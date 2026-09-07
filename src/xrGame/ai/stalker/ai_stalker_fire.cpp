@@ -38,6 +38,7 @@
 #include "ai_stalker_space.h"
 #include "EffectorShot.h"
 #include "BoneProtections.h"
+#include "ai_trace.h"
 #include "RadioactiveZone.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -770,6 +771,22 @@ void CAI_Stalker::update_can_kill_info()
     VERIFY(inventory().ActiveItem());
     g_fireParams(0, position, direction);
     can_kill_entity_from(position, direction, start_pick_distance());
+
+    // Trace point, off unless ai_trace is on. Kept after the preparation phase
+    // was reverted: this raycast is still the most frequent AI-side spatial
+    // query, and it is the cheapest place to watch decisions change.
+    //
+    // What the experiment established, so nobody re-runs it: this is NOT called
+    // from any evaluator. Every caller is either an action's execute() or the
+    // per-frame steering in UpdateCL (object handler, sight manager). Moving
+    // the raycast into a preparation phase before Think() therefore bought no
+    // purity at all, and made the value staler for the per-frame callers that
+    // are its only real consumers. See doc/traces/README.md.
+    if (ai_trace::enabled())
+    {
+        ai_trace::note(this, "can_kill_info", "enemy=%d;member=%d;pick=%.2f;pos=%.2f,%.2f,%.2f",
+            m_can_kill_enemy ? 1 : 0, m_can_kill_member ? 1 : 0, m_pick_distance, VPUSH(position));
+    }
 }
 
 bool CAI_Stalker::undetected_anomaly()

@@ -625,6 +625,7 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
 }
 
 #include "UIGameCustom.h"
+#include "ai_trace.h"
 
 class CCC_ALifeSave : public IConsole_Command
 {
@@ -1499,6 +1500,30 @@ public:
 
         MainMenu()->Activate(bWhatToDo);
     }
+};
+
+class CCC_AiTrace : public IConsole_Command
+{
+public:
+    CCC_AiTrace(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR args)
+    {
+        // Echo the invocation: the console does not log what was typed, so
+        // "no output" is ambiguous between "not typed" and "typed, parsed as
+        // off". This line removes the ambiguity.
+        const bool on = args && args[0] && atoi(args) != 0;
+        Msg("* ai_trace: command received, args='%s' -> %s", args ? args : "", on ? "on" : "off");
+        ai_trace::set_enabled(on);
+    }
+    virtual void Info(TInfo& I)
+    {
+        xr_strcpy(I, "1/0 - record AI decisions into logs/xray_ai_trace.txt for before/after comparison");
+    }
+    // Persist through user.ltx. Without this the flag lives only until the next
+    // restart, and a before/after comparison needs the same flag set on both
+    // runs without anyone remembering to type it into a console that is not
+    // always reachable from the SDK host.
+    virtual void GetStatus(TStatus& S) { xr_strcpy(S, ai_trace::enabled() ? "1" : "0"); }
 };
 
 class CCC_UIStyle : public CCC_Token
@@ -2568,6 +2593,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "con_sensitive", &g_console_sensitive, 0.01f, 1.0f);
     CMD4(CCC_Integer, "wpn_aim_toggle", &b_toggle_weapon_aim, 0, 1);
 
+    CMD1(CCC_AiTrace, "ai_trace");
     CMD1(CCC_UIStyle, "ui_style");
     CMD1(CCC_UIRestart, "ui_restart");
 

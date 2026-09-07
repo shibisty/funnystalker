@@ -1,6 +1,6 @@
 # Dependency map (src/)
 
-Files scanned: 4617. Layers (top→bottom): tools → entry → game → services → framework → core → subsystems → platform → externals
+Files scanned: 4623. Layers (top→bottom): tools → entry → game → services → framework → core → subsystems → platform → externals
 
 **Upward dependencies: 0 project pairs, 0 include lines, 0 distinct file→project pairs.**
 
@@ -10,16 +10,16 @@ Files scanned: 4617. Layers (top→bottom): tools → entry → game → service
 |---|---|---:|---|---|---|
 | editors | tools | 208 | Common(32), Include/editor(36), Include/xrRender(1), xrCore(5), xrEngine(23), xrSound(2) |  |  |
 | utils | tools | 489 | Common(8), xrCommon(1), xrCore(24) |  |  |
-| xrSdk | tools | 4 | Common(1), Include/xrRender(1), xrCore(1), xrEngine(3), xrGame(1) |  |  |
+| xrSdk | tools | 4 | Common(1), Include/xrRender(1), xrCore(1), xrEngine(5), xrGame(1) |  |  |
 | xrPreview | entry | 6 |  |  |  |
 | xr_3da | entry | 4 | Common(1), Include/xrRender(1), xrCore(1), xrEngine(2), xrGame(1) |  |  |
-| xrGame | game | 2356 | Common(167), Include/xrEngine(1), Include/xrRender(224), xrAICore(297), xrCDB(18), xrCommon(31), xrCore(186), xrEngine(444), xrGameSpy(36), xrMaterialSystem(19), xrNetServer(68), xrPhysics(228), xrScriptEngine(132), xrSound(2), xrUICore(519) | xrServerEntities(680) |  |
+| xrGame | game | 2358 | Common(167), Include/xrEngine(1), Include/xrRender(224), xrAICore(297), xrCDB(18), xrCommon(31), xrCore(192), xrEngine(446), xrGameSpy(36), xrMaterialSystem(19), xrNetServer(68), xrPhysics(228), xrScriptEngine(132), xrSound(2), xrUICore(519) | xrServerEntities(680) |  |
 | xrServerEntities | game | 111 | Common(13), Include/xrEngine(4), Include/xrRender(2), xrAICore(3), xrCDB(2), xrCommon(7), xrCore(31), xrEngine(6), xrPhysics(2), xrScriptEngine(13), xrSound(2), xrUICore(3) | xrGame(213) |  |
-| xrAICore | services | 96 | Common(12), xrCommon(3), xrCore(20), xrEngine(2), xrScriptEngine(8) |  |  |
+| xrAICore | services | 96 | Common(12), xrCommon(3), xrCore(20), xrEngine(3), xrScriptEngine(8) |  |  |
 | xrPhysics | framework | 160 | Common(3), Externals(13), Include/xrEngine(6), Include/xrRender(14), xrCDB(13), xrCommon(3), xrCore(40), xrEngine(20), xrMaterialSystem(1), xrScriptEngine(8), xrSound(1) |  |  |
 | xrUICore | framework | 119 | Common(4), Include/xrEngine(1), Include/xrRender(8), xrCDB(1), xrCommon(7), xrCore(22), xrEngine(25), xrScriptEngine(3), xrSound(1) |  |  |
 | Include/editor | core | 4 |  |  |  |
-| xrEngine | core | 156 | Common(11), Externals(1), Include/xrEngine(26), Include/xrRender(32), xrCDB(21), xrCommon(16), xrCore(65), xrMaterialSystem(1), xrNetServer(1), xrScriptEngine(10), xrSound(5) |  |  |
+| xrEngine | core | 158 | Common(11), Externals(1), Include/xrEngine(26), Include/xrRender(32), xrCDB(21), xrCommon(16), xrCore(67), xrMaterialSystem(1), xrNetServer(1), xrParticles(1), xrScriptEngine(10), xrSound(5) |  |  |
 | Include/xrEngine | subsystems | 26 | xrCommon(10), xrCore(12) | Include/xrRender(6), xrCDB(1) |  |
 | Include/xrRender | subsystems | 32 | Include/xrAPI(2), xrCommon(1), xrCore(10) | Include/xrEngine(7), Layers/xrRender(3), xrCDB(3) |  |
 | Layers/xrRender | subsystems | 302 | Common(5), Externals(5), Include/xrAPI(3), xrCommon(2), xrCore(49) | Include/xrEngine(20), Include/xrRender(29), Layers/xrRenderDX11(11), Layers/xrRenderGL(6), Layers/xrRenderPC_R4(1), xrCDB(9), xrMaterialSystem(2), xrParticles(1), xrScriptEngine(3) |  |
@@ -39,7 +39,7 @@ Files scanned: 4617. Layers (top→bottom): tools → entry → game → service
 | Include/xrAPI | platform | 1 |  |  |  |
 | Layers/xrAPI | platform | 3 |  | Common(1), Include/xrAPI(1) |  |
 | xrCommon | platform | 15 |  | xrCore(5) |  |
-| xrCore | platform | 189 | Externals(2) | Common(8), xrCommon(46) |  |
+| xrCore | platform | 191 | Externals(2) | Common(8), xrCommon(47) |  |
 | Externals | externals | 0 |  |  |  |
 
 ## Upward dependencies (lower layer → higher layer)
