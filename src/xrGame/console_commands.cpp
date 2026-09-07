@@ -10,6 +10,7 @@
 #include "xrScriptEngine/script_debugger.hpp"
 #include "ai_debug.h"
 #include "alife_simulator.h"
+#include "xrServer_Objects_ALife.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
 #include "game_sv_single.h"
@@ -1526,6 +1527,36 @@ public:
     virtual void GetStatus(TStatus& S) { xr_strcpy(S, ai_trace::enabled() ? "1" : "0"); }
 };
 
+// Шаг 4a под ключом. Правка меняет то, как ALife обновляет всё живое, поэтому
+// сравнение "до/после" должно делаться в одной сессии переключением, а не двумя
+// сборками: две сборки различаются не только ключом.
+class CCC_ALifeOnlineUpdate : public IConsole_Command
+{
+public:
+    CCC_ALifeOnlineUpdate(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR args)
+    {
+        const bool on = args && args[0] && atoi(args) != 0;
+        Msg("* alife_online_update: args='%s' -> %s", args ? args : "", on ? "on" : "off");
+        g_alife_online_update = on;
+
+        // Одного флага мало. Объект попадает в реестр только в момент смены
+        // онлайн/офлайн, а те, кто уже в онлайне, эту точку прошли. Без
+        // пересборки переключение подействовало бы лишь на тех, кто выйдет в
+        // онлайн потом, и замер сравнивал бы не то, что кажется.
+        //
+        // Пересобирает не эта команда, а сам симулятор в начале своего апдейта:
+        // отсюда доступен только константный ai().alife(), и это правильно -
+        // реестр не место, куда лезут из консоли посреди кадра.
+        g_alife_online_update_dirty = true;
+    }
+    virtual void Info(TInfo& I)
+    {
+        xr_strcpy(I, "1/0 - keep online objects in the ALife schedule registry (job selection without offline movement)");
+    }
+    virtual void GetStatus(TStatus& S) { xr_strcpy(S, g_alife_online_update ? "1" : "0"); }
+};
+
 class CCC_UIStyle : public CCC_Token
 {
     u32 m_id = 0;
@@ -2594,6 +2625,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "wpn_aim_toggle", &b_toggle_weapon_aim, 0, 1);
 
     CMD1(CCC_AiTrace, "ai_trace");
+    CMD1(CCC_ALifeOnlineUpdate, "alife_online_update");
     CMD1(CCC_UIStyle, "ui_style");
     CMD1(CCC_UIRestart, "ui_restart");
 

@@ -201,7 +201,15 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
     if (!update_registries)
         return;
 
-    object->alife().scheduled().remove(object);
+    // То же, что в CSE_ALifeDynamicObject::add_online, и это не дублирование по
+    // недосмотру: существа сюда и ходят, а туда - нет. Сталкеры идут
+    // CSE_ALifeHumanAbstract -> CSE_ALifeTraderAbstract::add_online -> сюда,
+    // монстры - CSE_ALifeMonsterBase::add_online -> сюда напрямую. Первая версия
+    // правки 4a трогала только базовый CSE_ALifeDynamicObject::add_online и
+    // поэтому не подействовала ровно на тех, ради кого делалась.
+    if (!g_alife_online_update)
+        object->alife().scheduled().remove(object);
+
     object->alife().graph().remove(object, object->m_tGraphID, false);
 }
 
@@ -253,7 +261,10 @@ void add_offline_impl(
     if (!update_registries)
         return;
 
-    object->alife().scheduled().add(object);
+    // С ключом объект из расписания не выходил, повторное add() - ошибка.
+    if (!object->alife().scheduled().object(object->ID, true))
+        object->alife().scheduled().add(object);
+
     object->alife().graph().add(object, object->m_tGraphID, false);
 }
 

@@ -18,6 +18,9 @@
 #include "script_space_forward.hpp"
 #include "Functor.hpp"
 
+#include <cstdio>
+#include <cstring>
+
 #ifndef MASTER_GOLD
 #define USE_DEBUGGER
 #define USE_LUA_STUDIO
@@ -153,11 +156,44 @@ public:
     bool object(LPCSTR caNamespaceName, LPCSTR caIdentifier, int type);
     luabind::object name_space(LPCSTR namespace_name);
 
+    // Логгер не имеет права убивать процесс, а xr_sprintf это делает: под ним
+    // vsprintf_s, который при переполнении буфера зовёт invalid_parameter_handler,
+    // а тот у нас поднимает FATAL ERROR. Сообщение об ошибке Lua несёт в себе
+    // текст C++-утверждения вместе со стеком и легко переваливает за 4 КБ - и
+    // тогда настоящая ошибка подменяется бессмысленной «invalid parameter»
+    // со стеком самого логгера. Ровно это и произошло 7 сентября на спавнере:
+    // «There is no patrol path» превратилось в отчёт про _stdio_common_vswprintf.
+    //
+    // snprintf вместо этого обрезает. Обрезанное помечается, чтобы хвост не
+    // выглядел как конец сообщения.
+    template <size_t count, typename... Args>
+    static int format_truncating(char (&destination)[count], cpcstr format, Args&&... args)
+    {
+        const int written = std::snprintf(destination, count, format, std::forward<Args>(args)...);
+
+        if (written < 0)
+        {
+            destination[0] = '\0';
+            return 0;
+        }
+
+        if (size_t(written) >= count)
+        {
+            constexpr cpcstr mark = " ...[cut]";
+            constexpr size_t mark_size = sizeof(" ...[cut]");
+            static_assert(count > mark_size, "log buffer is smaller than the truncation mark");
+            std::memcpy(destination + count - mark_size, mark, mark_size);
+            return int(count - 1);
+        }
+
+        return written;
+    }
+
     template<typename... Args>
     int error_log(cpcstr format, Args... args)
     {
         string4096 log;
-        const int result = xr_sprintf(log, format, std::forward<Args>(args)...);
+        const int result = format_truncating(log, format, std::forward<Args>(args)...);
         constexpr cpcstr header = "! [LUA][ERROR] ";
         Log(header, log);
         return result;
@@ -171,7 +207,7 @@ public:
         if (message == LuaMessageType::Error || g_LuaDebug.test(1))
         {
             string4096 log;
-            result = xr_sprintf(log, format, std::forward<Args>(args)...);
+            result = format_truncating(log, format, std::forward<Args>(args)...);
 
             auto [logHeader, luaLogHeader] = get_message_headers(message);
             Log(logHeader, log);

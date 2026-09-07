@@ -27,6 +27,7 @@
 #include "space_restrictor.h"
 #include "client_spawn_manager.h"
 #include "autosave_manager.h"
+#include "alife_host_notify.h"
 #include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
@@ -68,6 +69,43 @@ extern CUISequencer* g_tutorial2;
 
 float g_cl_lvInterp = 0.1;
 u32 lvInterpSteps = 0;
+
+// Шаг 5. Симуляция больше не зовёт уровень по имени - уровень подписывается сам.
+// Проверка g_pGameLevel никуда не делась, но переехала на принимающую сторону:
+// раньше её делала A-Life, то есть знала о существовании уровня, чтобы решить,
+// стоит ли ему что-то сообщать. Теперь она стоит там, где ей место, а симуляция
+// просто объявляет событие в никуда, если слушателя нет.
+//
+// Снятие обработчиков стоит последней строкой деструктора, а не первой:
+// ~CALifeSimulatorBase выполняется внутри разрушения уровня, и раннее снятие
+// проглотило бы уведомление, которое сегодня доходит.
+// Все три обработчика трогают то, что конструктор создаёт только при
+// !GEnv.isDedicatedServer. У m_autosave_manager аксессор защищён `VERIFY`,
+// которого в релизе нет, а у MapManager() и GameTaskManager() нет и его -
+// голое `return *m_map_manager`. Условие здесь то же, что в конструкторе, и
+// стоит один раз на всех.
+static bool level_receives_alife_events()
+{
+    return g_pGameLevel && !GEnv.isDedicatedServer;
+}
+
+static void level_on_alife_simulator_loaded()
+{
+    if (level_receives_alife_events())
+        Level().OnAlifeSimulatorLoaded();
+}
+
+static void level_on_alife_simulator_unloaded()
+{
+    if (level_receives_alife_events())
+        Level().OnAlifeSimulatorUnLoaded();
+}
+
+static void level_on_alife_game_loaded()
+{
+    if (level_receives_alife_events())
+        Level().autosave_manager().on_game_loaded();
+}
 
 CLevel::CLevel()
     : IPureClient(Device.GetTimerGlobal())
@@ -112,6 +150,10 @@ CLevel::CLevel()
     pHUD = xr_new<CHUDManager>();
     g_player_hud = xr_new<player_hud>();
     g_player_hud->load_default();
+
+    g_alife_on_simulator_loaded = &level_on_alife_simulator_loaded;
+    g_alife_on_simulator_unloaded = &level_on_alife_simulator_unloaded;
+    g_alife_on_game_loaded = &level_on_alife_game_loaded;
 }
 
 CLevel::~CLevel()
@@ -198,6 +240,13 @@ CLevel::~CLevel()
         StopSaveDemo();
     }
     deinit_compression();
+
+    if (g_alife_on_simulator_loaded == &level_on_alife_simulator_loaded)
+        g_alife_on_simulator_loaded = nullptr;
+    if (g_alife_on_simulator_unloaded == &level_on_alife_simulator_unloaded)
+        g_alife_on_simulator_unloaded = nullptr;
+    if (g_alife_on_game_loaded == &level_on_alife_game_loaded)
+        g_alife_on_game_loaded = nullptr;
 }
 
 shared_str CLevel::name() const { return map_data.m_name; }

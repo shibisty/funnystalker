@@ -13,6 +13,7 @@
 #include "alife_time_manager.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
+#include "alife_host_notify.h"
 #include "alife_spawn_registry.h"
 #include "alife_object_registry.h"
 #include "ef_storage.h"
@@ -90,6 +91,46 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
     if (init_ef)
         init_ef_storage();
 
+    // Ключ alife_online_update переключили. Пересобирать реестр надо здесь, а не
+    // в консольной команде: объект попадает в него только в момент смены
+    // онлайн/офлайн, и те, кто уже в онлайне, эту точку прошли - без пересборки
+    // переключение подействовало бы лишь на будущих, а замер сравнивал бы не то,
+    // что кажется. Плюс отсюда доступен неконстантный scheduled(), а из консоли
+    // нет, и это правильно.
+    if (g_alife_online_update_dirty)
+    {
+        g_alife_online_update_dirty = false;
+
+        u32 changed = 0;
+        for (const auto& it : objects().objects())
+        {
+            CSE_ALifeDynamicObject* const object = it.second;
+            if (!object || !object->m_bOnline)
+                continue;
+
+            const bool present = scheduled().object(object->ID, true) != nullptr;
+            if (g_alife_online_update == present)
+                continue;
+
+            if (g_alife_online_update)
+                scheduled().add(object);
+            else
+                scheduled().remove(object, true);
+
+            // Считать надо следствие, а не попытку: scheduled().add() сам
+            // делает smart_cast и need_update и молча выходит для тех, кто не
+            // подходит. Первая версия увеличивала счётчик до проверки и
+            // напечатала 1785 при реально добавленных 57 - ровно правило 13,
+            // написанное двумя часами раньше.
+            if ((scheduled().object(object->ID, true) != nullptr) != present)
+                ++changed;
+        }
+
+        Msg("* alife_online_update=%d: %u online object(s) %s the schedule registry, %u scheduled now",
+            g_alife_online_update ? 1 : 0, changed, g_alife_online_update ? "added to" : "removed from",
+            u32(scheduled().objects().size()));
+    }
+
     // Измерение для шага 4a, поведение не меняется.
     //
     // CSE_ALifeSchedulable::need_update() требует !m_bOnline, поэтому объект,
@@ -109,13 +150,56 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
         ++s_ticks;
         if (s_ticks == 1 || (s_ticks % 200) == 0)
         {
+            // Считаем не всех онлайновых, а тех, кто попал бы в расписание, если
+            // снять !m_bOnline: CSE_ALifeSchedulable::need_update() требует ещё
+            // m_bDirectControl и used_ai_locations(), то есть существ, а не
+            // патроны и аптечки. Первая версия счётчика мерила всех подряд и
+            // завысила добавку почти на порядок.
+            // Первая версия этого счётчика считала только m_bDirectControl и
+            // used_ai_locations() и давала завышенное число: scheduled().add()
+            // перед этим делает smart_cast<CSE_ALifeSchedulable*> и молча
+            // выходит, если объект не расписуемый. Предметы в онлайне проходили
+            // первую проверку и попадали в would_add, хотя в реестр не попали бы
+            // никогда. Здесь воспроизведён весь путь add(), а need_update()
+            // разложен вручную - вызвать его нельзя, он вернёт false по m_bOnline.
             size_t online = 0;
+            size_t online_schedulable = 0;
+            size_t online_creatures = 0;
+            size_t online_humans = 0;
             for (const auto& it : objects().objects())
-                if (it.second && it.second->m_bOnline)
-                    ++online;
+            {
+                CSE_ALifeDynamicObject* const object = it.second;
+                if (!object || !object->m_bOnline)
+                    continue;
 
-            ai_trace::note(nullptr, "alife_sched", "tick=%u;scheduled=%u;objects=%u;online=%u",
-                s_ticks, u32(scheduled().objects().size()), u32(objects().objects().size()), u32(online));
+                ++online;
+
+                CSE_ALifeSchedulable* const schedulable = smart_cast<CSE_ALifeSchedulable*>(object);
+                if (!schedulable)
+                    continue;
+
+                if (!object->m_bDirectControl || !object->used_ai_locations())
+                    continue;
+
+                ++online_schedulable;
+
+                CSE_ALifeMonsterAbstract* const monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
+                if (!monster || monster->get_health() <= EPS_L)
+                    continue;
+
+                ++online_creatures;
+
+                if (smart_cast<CSE_ALifeHumanAbstract*>(object))
+                    ++online_humans;
+            }
+
+            // budget - бюджет обхода на тик. Добавка в реестр не стоит процессора,
+            // она разрежает ротацию: цикл удлиняется в (scheduled+add)/scheduled раз.
+            ai_trace::note(nullptr, "alife_sched",
+                "tick=%u;scheduled=%u;budget=%u;objects=%u;online=%u;would_add=%u;creatures=%u;humans=%u",
+                s_ticks, u32(scheduled().objects().size()), scheduled().objects_per_update(),
+                u32(objects().objects().size()), u32(online), u32(online_schedulable),
+                u32(online_creatures), u32(online_humans));
         }
     }
 
@@ -292,8 +376,8 @@ void CALifeUpdateManager::load(LPCSTR game_name, bool no_assert, bool new_only)
         new_game(game_name);
     }
 
-    if (g_pGameLevel)
-        Level().OnAlifeSimulatorLoaded();
+    if (g_alife_on_simulator_loaded)
+        g_alife_on_simulator_loaded();
 
 #ifdef DEBUG
     Msg("* Loading alife simulator is successfully completed (%7.3f Mb)",

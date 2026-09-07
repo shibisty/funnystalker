@@ -1440,10 +1440,21 @@ CSE_ALifeSchedulable::CSE_ALifeSchedulable(LPCSTR caSection)
 }
 
 CSE_ALifeSchedulable::~CSE_ALifeSchedulable() {}
+bool g_alife_online_update = false;
+bool g_alife_online_update_dirty = false;
+
 bool CSE_ALifeSchedulable::need_update(CSE_ALifeDynamicObject* object)
 {
-    return (!object ||
-    (object->m_bDirectControl && /**object->interactive() && **/ object->used_ai_locations() && !object->m_bOnline));
+    if (!object)
+        return true;
+
+    if (!object->m_bDirectControl || /**!object->interactive() || **/ !object->used_ai_locations())
+        return false;
+
+    if (object->m_bOnline)
+        return g_alife_online_update;
+
+    return true;
 }
 
 CSE_Abstract* CSE_ALifeSchedulable::init() { return (base()); }

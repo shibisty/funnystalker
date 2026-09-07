@@ -21,7 +21,7 @@
 #include "xrServer.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "inventory_upgrade_manager.h"
-#include "Level.h"
+#include "alife_host_notify.h"
 
 #ifdef DEBUG
 #include "alife_simulator_base_inline.h"
@@ -66,8 +66,8 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_upgrade_manager);
     m_initialized = false;
 
-    if (g_pGameLevel)
-        Level().OnAlifeSimulatorUnLoaded();
+    if (g_alife_on_simulator_unloaded)
+        g_alife_on_simulator_unloaded();
 }
 
 void CALifeSimulatorBase::reload(LPCSTR section)
@@ -375,3 +375,7 @@ shared_str CALifeSimulatorBase::level_name() const
 {
     return (ai().game_graph().header().level(ai().level_graph().level_id()).name());
 }
+
+alife_host_notify g_alife_on_simulator_loaded = nullptr;
+alife_host_notify g_alife_on_simulator_unloaded = nullptr;
+alife_host_notify g_alife_on_game_loaded = nullptr;

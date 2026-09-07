@@ -12,6 +12,7 @@
 #include "stalker_alife_task_actions.h"
 #include "stalker_decision_space.h"
 #include "stalker_property_evaluators.h"
+#include "ai_trace.h"
 #include "ai/stalker/ai_stalker.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -27,6 +28,30 @@ void CStalkerALifePlanner::setup(CAI_Stalker* object, CPropertyStorage* storage)
     clear();
     add_evaluators();
     add_actions();
+}
+
+// Знаменатель к smart_task_rate. Первая запись дала ноль вызовов эвалюатора
+// за 17208 строк трассы, и ноль сам по себе неоднозначен: планировщик мог не
+// тикать вовсе (бой держал верхний уровень в другой ветке), а мог тикать и не
+// спрашивать про работу. Это разные ответы, и различает их только счётчик
+// тиков рядом со счётчиком вызовов - правило 7.
+void CStalkerALifePlanner::update()
+{
+    if (ai_trace::enabled())
+    {
+        static u32 s_ticks = 0;
+        static u32 s_first_frame = 0;
+
+        ++s_ticks;
+        if (s_ticks == 1)
+            s_first_frame = Device.dwFrame;
+
+        if (s_ticks == 1 || (s_ticks % 200) == 0)
+            ai_trace::note(m_object, "alife_planner_tick", "ticks=%u;frames=%u", s_ticks,
+                u32(Device.dwFrame - s_first_frame));
+    }
+
+    inherited::update();
 }
 
 void CStalkerALifePlanner::add_evaluators()

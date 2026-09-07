@@ -13,8 +13,8 @@ Files scanned: 4623. Layers (top→bottom): tools → entry → game → service
 | xrSdk | tools | 4 | Common(1), Include/xrRender(1), xrCore(1), xrEngine(5), xrGame(1) |  |  |
 | xrPreview | entry | 6 |  |  |  |
 | xr_3da | entry | 4 | Common(1), Include/xrRender(1), xrCore(1), xrEngine(2), xrGame(1) |  |  |
-| xrGame | game | 2358 | Common(167), Include/xrEngine(1), Include/xrRender(224), xrAICore(297), xrCDB(18), xrCommon(31), xrCore(192), xrEngine(446), xrGameSpy(36), xrMaterialSystem(19), xrNetServer(68), xrPhysics(228), xrScriptEngine(132), xrSound(2), xrUICore(519) | xrServerEntities(680) |  |
-| xrServerEntities | game | 111 | Common(13), Include/xrEngine(4), Include/xrRender(2), xrAICore(3), xrCDB(2), xrCommon(7), xrCore(31), xrEngine(6), xrPhysics(2), xrScriptEngine(13), xrSound(2), xrUICore(3) | xrGame(213) |  |
+| xrGame | game | 2358 | Common(167), Include/xrEngine(1), Include/xrRender(224), xrAICore(297), xrCDB(18), xrCommon(31), xrCore(193), xrEngine(446), xrGameSpy(36), xrMaterialSystem(19), xrNetServer(68), xrPhysics(228), xrScriptEngine(132), xrSound(2), xrUICore(518) | xrServerEntities(681) |  |
+| xrServerEntities | game | 111 | Common(13), Include/xrEngine(4), Include/xrRender(2), xrAICore(3), xrCDB(2), xrCommon(7), xrCore(33), xrEngine(6), xrPhysics(2), xrScriptEngine(13), xrSound(2), xrUICore(1) | xrGame(207) |  |
 | xrAICore | services | 96 | Common(12), xrCommon(3), xrCore(20), xrEngine(3), xrScriptEngine(8) |  |  |
 | xrPhysics | framework | 160 | Common(3), Externals(13), Include/xrEngine(6), Include/xrRender(14), xrCDB(13), xrCommon(3), xrCore(40), xrEngine(20), xrMaterialSystem(1), xrScriptEngine(8), xrSound(1) |  |  |
 | xrUICore | framework | 119 | Common(4), Include/xrEngine(1), Include/xrRender(8), xrCDB(1), xrCommon(7), xrCore(22), xrEngine(25), xrScriptEngine(3), xrSound(1) |  |  |

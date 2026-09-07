@@ -72,7 +72,13 @@ void CSE_ALifeDynamicObject::add_online(const bool& update_registries)
     if (!update_registries)
         return;
 
-    alife().scheduled().remove(this);
+    // При включённом ключе объект остаётся в расписании и в онлайне: снимать
+    // его отсюда - это и есть тот отказ симуляции от владения, который целевая
+    // модель запрещает. Из графа он уходит в любом случае: граф хранит
+    // офлайновые позиции, а онлайновая приходит с клиента.
+    if (!g_alife_online_update)
+        alife().scheduled().remove(this);
+
     alife().graph().remove(this, m_tGraphID, false);
 }
 
@@ -82,7 +88,11 @@ void CSE_ALifeDynamicObject::add_offline(
     if (!update_registries)
         return;
 
-    alife().scheduled().add(this);
+    // С ключом объект из расписания не выходил, и повторное add() по тому же
+    // идентификатору - ошибка, а не пустая операция.
+    if (!alife().scheduled().object(ID, true))
+        alife().scheduled().add(this);
+
     alife().graph().add(this, m_tGraphID, false);
 }
 

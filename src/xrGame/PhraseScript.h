@@ -9,12 +9,12 @@
 
 class CGameObject;
 class CInventoryOwner;
-class CUIXml;
+class XMLDocument;
 
 class CDialogScriptHelper
 {
 public:
-    void Load(CUIXml* ui_xml, XML_NODE phrase_node);
+    void Load(XMLDocument* ui_xml, XML_NODE phrase_node);
 
     bool Precondition(const CGameObject* pSpeaker, LPCSTR dialog_id, LPCSTR phrase_id) const;
     void Action(const CGameObject* pSpeaker, LPCSTR dialog_id, LPCSTR phrase_id) const;
@@ -40,7 +40,7 @@ public:
 protected:
     //загрузка содержания последовательности тагов в контейнер строк
     template <class T>
-    void LoadSequence(CUIXml* ui_xml, XML_NODE phrase_node, LPCSTR tag, T& str_vector);
+    void LoadSequence(XMLDocument* ui_xml, XML_NODE phrase_node, LPCSTR tag, T& str_vector);
 
     //манипуляции с информацией во время вызовов Precondition и Action
     virtual bool CheckInfo(const CInventoryOwner* pOwner) const;

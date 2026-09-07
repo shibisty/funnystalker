@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_storage_manager.h"
+#include "alife_host_notify.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
 #include "alife_spawn_registry.h"
@@ -142,7 +143,8 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     if (!g_pGameLevel)
         return;
 
-    Level().autosave_manager().on_game_loaded();
+    if (g_alife_on_game_loaded)
+        g_alife_on_game_loaded();
 
 	//Neloreck: For consistency with before/after save callbacks.
     luabind::functor<void> funct2;

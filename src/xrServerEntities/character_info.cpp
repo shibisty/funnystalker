@@ -6,7 +6,7 @@
 #include "StdAfx.h"
 #include "character_info.h"
 
-#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrCore/XML/XMLDocument.hpp"
 #include "PhraseDialog.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
@@ -36,7 +36,7 @@ void CCharacterInfo::load_shared(LPCSTR)
 {
     const ITEM_DATA& item_data = *id_to_index::GetById(m_ProfileId);
 
-    CUIXml* pXML = item_data._xml;
+    XMLDocument* pXML = item_data._xml;
     pXML->SetLocalRoot(pXML->GetRoot());
 
     XML_NODE item_node = pXML->NavigateToNode(id_to_index::tag_name, item_data.pos_in_file);
