@@ -934,7 +934,7 @@ bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, 
     return true;
 }
 
-bool CUIXmlInitBase::InitTexture(const CUIXml& xml_doc, pcstr path, int index, ITextureOwner* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitTexture(const XMLDocument& xml_doc, pcstr path, int index, ITextureOwner* pWnd, bool fatal /*= true*/)
 {
     bool result = true;
 
@@ -1378,7 +1378,7 @@ bool CUIXmlInitBase::InitComboBox(CUIXml& xml_doc, pcstr path, int index, CUICom
 }
 
 void CUIXmlInitBase::AssignColor(pcstr name, u32 clr) { (*m_pColorDefs)[name] = clr; }
-u32 CUIXmlInitBase::GetColor(const CUIXml& xml_doc, pcstr path, int index, u32 def_clr)
+u32 CUIXmlInitBase::GetColor(const XMLDocument& xml_doc, pcstr path, int index, u32 def_clr)
 {
     if (cpcstr clr_def = xml_doc.ReadAttrib(path, index, "color", nullptr))
     {

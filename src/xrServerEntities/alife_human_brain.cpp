@@ -24,10 +24,6 @@
 #include "alife_smart_terrain_registry.h"
 #include "alife_time_manager.h"
 #include "date_time.h"
-#ifdef DEBUG
-#include "Level.h"
-#include "map_manager.h"
-#endif
 
 CALifeHumanBrain::CALifeHumanBrain(object_type* object) : inherited(object)
 {

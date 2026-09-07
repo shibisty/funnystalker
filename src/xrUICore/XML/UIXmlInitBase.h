@@ -58,7 +58,7 @@ public:
     static bool InitTextureOffset(const CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd);
     static bool InitSound(const CUIXml& xml_doc, pcstr path, int index, CUI3tButton* pWnd);
     static bool InitMultiTexture(const CUIXml& xml_doc, pcstr path, int index, CUI3tButton* pWnd);
-    static bool InitTexture(const CUIXml& xml_doc, pcstr path, int index, ITextureOwner* pWnd, bool fatal = true);
+    static bool InitTexture(const XMLDocument& xml_doc, pcstr path, int index, ITextureOwner* pWnd, bool fatal = true);
     static bool InitOptionsItem(const CUIXml& xml_doc, pcstr paht, int index, CUIOptionsItem* pWnd);
     static bool InitScrollView(CUIXml& xml_doc, pcstr path, int index, CUIScrollView* pWnd, bool fatal = true);
     static bool InitListWnd(const CUIXml& xml_doc, pcstr path, int index, CUIListWnd* pWnd, bool fatal = true);
@@ -67,7 +67,7 @@ public:
     static bool InitTrackBar(CUIXml& xml_doc, pcstr path, int index, CUITrackBar* pWnd, bool fatal = true);
     static Frect GetFRect(const CUIXml& xml_doc, pcstr path, int index);
 
-    static u32 GetColor(const CUIXml& xml_doc, pcstr path, int index, u32 def_clr);
+    static u32 GetColor(const XMLDocument& xml_doc, pcstr path, int index, u32 def_clr);
     static bool GetColor(pcstr color_name, u32& color);
 
     static bool InitAlignment(const CUIXml& xml_doc, const char* path, int index, float& x, float& y, CUIWindow* pWnd);

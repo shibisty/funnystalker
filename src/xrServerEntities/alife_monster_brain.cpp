@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_monster_brain.h"
+#include "ai_trace.h"
 #include "Common/object_broker.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
@@ -23,10 +24,6 @@
 #include "alife_smart_terrain_registry.h"
 #include "alife_time_manager.h"
 #include "date_time.h"
-#ifdef DEBUG
-#include "Level.h"
-#include "map_manager.h"
-#endif
 
 CALifeMonsterBrain::CALifeMonsterBrain(object_type* object)
 {
@@ -82,18 +79,81 @@ void CALifeMonsterBrain::process_task()
     movement().detail().target(*task);
 }
 
+// Замер 4a, вторая попытка. Первая считала следствие - сменился ли
+// смарт-террейн, - и получила ноль, у которого два разных смысла: «правка
+// безобидна» и «правка ничего не делает». Различает их только то, какой из
+// ранних выходов сработал, поэтому считаются они, а не результат.
+//
+// has_terrain - работа уже есть, поиск не нужен (первая строка функции);
+// cant_choose - объекту запрещено выбирать работу;
+// too_soon    - интервал поиска ещё не вышел;
+// searched    - поиск действительно выполнен; assigned - и нашёл.
+namespace
+{
+struct select_task_stats
+{
+    u32 total{};
+    u32 has_terrain{};
+    u32 cant_choose{};
+    u32 too_soon{};
+    u32 searched{};
+    u32 assigned{};
+
+    void note(pcstr kind)
+    {
+        if (total == 1 || (total % 20) == 0)
+            ai_trace::note(nullptr, "alife_online_select",
+                "kind=%s;total=%u;has_terrain=%u;cant_choose=%u;too_soon=%u;searched=%u;assigned=%u", kind, total,
+                has_terrain, cant_choose, too_soon, searched, assigned);
+    }
+};
+
+select_task_stats s_online_select;
+} // namespace
+
 void CALifeMonsterBrain::select_task(const bool forced)
 {
+    const bool traced = ai_trace::enabled() && object().m_bOnline;
+    if (traced)
+        ++s_online_select.total;
+
     if (object().m_smart_terrain_id != 0xffff)
+    {
+        if (traced)
+        {
+            ++s_online_select.has_terrain;
+            s_online_select.note("any");
+        }
         return;
+    }
 
     if (!can_choose_alife_tasks())
+    {
+        if (traced)
+        {
+            ++s_online_select.cant_choose;
+            s_online_select.note("any");
+        }
         return;
+    }
 
     ALife::_TIME_ID current_time = ai().alife().time_manager().game_time();
 
     if (!forced && m_last_search_time + m_time_interval > current_time)
+    {
+        if (traced)
+        {
+            ++s_online_select.too_soon;
+            s_online_select.note("any");
+        }
         return;
+    }
+
+    if (traced)
+    {
+        ++s_online_select.searched;
+        s_online_select.note("any");
+    }
 
     m_last_search_time = current_time;
 
@@ -117,29 +177,39 @@ void CALifeMonsterBrain::select_task(const bool forced)
     {
         smart_terrain().register_npc(&object());
         m_last_search_time = 0;
+
+        // Поиск для онлайнового объекта закончился назначением - единственное
+        // событие шага, которое действительно что-то меняет. Пишется каждое.
+        if (traced)
+        {
+            ++s_online_select.assigned;
+            ai_trace::note(nullptr, "alife_online_assign", "id=%u;terrain=%u;total=%u", u32(object().ID),
+                u32(object().m_smart_terrain_id), s_online_select.assigned);
+        }
     }
 }
 
 void CALifeMonsterBrain::update(const bool forced)
 {
-#if 0 // def DEBUG
-    if (!Level().MapManager().HasMapLocation("debug_stalker",object().ID)) {
-        CMapLocation				*map_location =
-            Level().MapManager().AddMapLocation(
-                "debug_stalker",
-                object().ID
-            );
-
-        map_location->SetHint		(object().name_replace());
-    }
-#endif
-
     select_task(forced);
 
     if (object().m_smart_terrain_id != 0xffff)
         process_task();
     else
         default_behaviour();
+
+    // Онлайновому объекту офлайновая локомоция противопоказана:
+    // movement().update() ведёт к detail().update() -> follow_path(), который
+    // двигает o_Position серверного объекта по игровому графу, тогда как у
+    // онлайнового позиция приходит с клиента. Двое тянут её в разные стороны.
+    //
+    // Выбор работы при этом остаётся: process_task() только ставит цель пути,
+    // и когда объект уйдёт в офлайн, локомоция подхватит её с места.
+    //
+    // До включения ключа alife_online_update сюда не приходят онлайновые
+    // объекты вовсе - ветка мертва и ничего не меняет.
+    if (object().m_bOnline)
+        return;
 
     movement().update();
 }

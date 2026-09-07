@@ -5,7 +5,7 @@
 
 #include "StdAfx.h"
 #include "encyclopedia_article.h"
-#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrCore/XML/XMLDocument.hpp"
 #include "ui/UIXmlInit.h"
 #include "ui/UIInventoryUtilities.h"
 #include "Common/object_broker.h"
@@ -52,7 +52,7 @@ void CEncyclopediaArticle::load_shared(LPCSTR)
 {
     const ITEM_DATA& item_data = *id_to_index::GetById(m_ArticleId);
 
-    CUIXml* pXML = item_data._xml;
+    XMLDocument* pXML = item_data._xml;
     pXML->SetLocalRoot(pXML->GetRoot());
 
     // loading from XML

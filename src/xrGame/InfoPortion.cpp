@@ -36,7 +36,7 @@ void CInfoPortion::load_shared(LPCSTR)
         return;
     }
 
-    CUIXml* pXML = item_data->_xml;
+    XMLDocument* pXML = item_data->_xml;
     pXML->SetLocalRoot(pXML->GetRoot());
 
     //loading from XML
@@ -107,7 +107,7 @@ void _destroy_item_data_vector_cont(T_VECTOR* vec)
     auto it = vec->begin();
     auto it_e = vec->end();
 
-    xr_vector<CUIXml*> _tmp;
+    xr_vector<XMLDocument*> _tmp;
     for (; it != it_e; ++it)
     {
         auto it_f = std::find(_tmp.begin(), _tmp.end(), (*it)._xml);

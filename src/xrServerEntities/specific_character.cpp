@@ -26,7 +26,7 @@ void CSpecificCharacter::load_shared(LPCSTR)
 #endif
     const ITEM_DATA& item_data = *id_to_index::GetById(m_OwnId);
 
-    CUIXml* pXML = item_data._xml;
+    XMLDocument* pXML = item_data._xml;
 
     pXML->SetLocalRoot(pXML->GetRoot());
 

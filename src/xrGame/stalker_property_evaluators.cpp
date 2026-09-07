@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "stalker_property_evaluators.h"
+#include "ai_trace.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
@@ -339,6 +340,30 @@ CStalkerPropertyEvaluatorSmartTerrainTask::CStalkerPropertyEvaluatorSmartTerrain
 // the ALife scheduling contract, not to this file.
 _value_type CStalkerPropertyEvaluatorSmartTerrainTask::evaluate()
 {
+    // Замер под 4a: какова сейчас фактическая ротация select_task() для
+    // онлайновых сталкеров. Строка стоит до всех ранних выходов - иначе пустая
+    // трасса и "фаза не отработала" выглядят одинаково.
+    // calls/objects/frames даёт средний интервал на одного сталкера; это и есть
+    // частота, которую должен воспроизвести отдельный реестр расписания.
+    if (ai_trace::enabled())
+    {
+        static u32 s_calls = 0;
+        static u32 s_first_frame = 0;
+        static xr_vector<u16> s_ids;
+
+        ++s_calls;
+        if (s_calls == 1)
+            s_first_frame = Device.dwFrame;
+
+        const u16 id = m_object->ID();
+        if (std::find(s_ids.begin(), s_ids.end(), id) == s_ids.end())
+            s_ids.push_back(id);
+
+        if (s_calls == 1 || (s_calls % 200) == 0)
+            ai_trace::note(m_object, "smart_task_rate", "calls=%u;objects=%u;frames=%u", s_calls,
+                u32(s_ids.size()), u32(Device.dwFrame - s_first_frame));
+    }
+
     if (!ai().get_alife())
         return (false);
 

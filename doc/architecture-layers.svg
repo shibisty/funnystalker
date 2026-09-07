@@ -22,9 +22,9 @@
 <rect class="row" x="146" y="1184" width="1506" height="64" rx="7"/>
 <text class="lay" x="28" y="1220">внешние</text>
 <path class="same" d="M852,326 C852,300 208,300 208,382"/>
-<text class="note" text-anchor="middle" x="530" y="296">680</text>
+<text class="note" text-anchor="middle" x="530" y="296">681</text>
 <path class="same" d="M208,382 C208,300 852,300 852,326"/>
-<text class="note" text-anchor="middle" x="530" y="296">213</text>
+<text class="note" text-anchor="middle" x="530" y="296">207</text>
 <rect class="box" x="160" y="74" width="971" height="44" rx="5"/>
 <text class="nm" x="169" y="93">utils</text>
 <text class="fc" x="169" y="108">489</text>

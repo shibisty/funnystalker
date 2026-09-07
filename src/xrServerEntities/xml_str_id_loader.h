@@ -2,7 +2,7 @@
 
 #include "Common/object_broker.h"
 
-#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrCore/XML/XMLDocument.hpp"
 
 // T_INIT -  класс где определена статическая InitXmlIdToIndex
 //          функция инициализации file_str и tag_name
@@ -14,7 +14,7 @@ struct ITEM_DATA
     shared_str id;
     int index;
     int pos_in_file;
-    CUIXml* _xml;
+    XMLDocument* _xml;
 };
 typedef xr_vector<ITEM_DATA> T_VECTOR;
 
@@ -132,7 +132,7 @@ void CSXML_IdToIndex::InitInternal(bool crashOnFail /*= true*/, bool ignoreMissi
     {
         _GetItem(file_str, it, xml_file);
 
-        CUIXml* uiXml = xr_new<CUIXml>();
+        XMLDocument* uiXml = xr_new<XMLDocument>();
         xr_string xml_file_full;
         xml_file_full = xml_file;
         xml_file_full += ".xml";

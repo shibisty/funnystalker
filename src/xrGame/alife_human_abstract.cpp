@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "ai_trace.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_human_brain.h"
 #include "alife_human_object_handler.h"
@@ -18,6 +19,52 @@ void CSE_ALifeHumanAbstract::update()
 {
     if (!bfActive())
         return;
+
+    // Замер 4a. Три числа на одну строку, потому что поодиночке каждое врёт:
+    //   online   - сколько обновлений досталось онлайновым (правило 9: доказать,
+    //              что ветка вообще работает, иначе пустая трасса неотличима);
+    //   assigned - сколько из них закончились назначенной работой;
+    //   changed  - сколько сменили смарт-террейн. Именно changed отвечает на
+    //              вопрос, делает ли правка что-нибудь, а не просто крутится.
+    if (ai_trace::enabled())
+    {
+        static u32 s_online = 0;
+        static u32 s_assigned = 0;
+        static u32 s_changed = 0;
+
+        const bool online = m_bOnline;
+        const u16 before = m_smart_terrain_id;
+
+        brain().update();
+
+        if (online)
+        {
+            ++s_online;
+            if (m_smart_terrain_id != 0xffff)
+                ++s_assigned;
+
+            // Шаг обхода реестра - 10 объектов на тик при тысяче в нём, то есть
+            // одно обновление на объект примерно раз в сто тиков. Печатать раз
+            // в 200 срабатываний, как у частых счётчиков, здесь бессмысленно:
+            // первая запись дала "online=1" и больше ничего, и по ней нельзя
+            // отличить единицу от ста девяноста девяти.
+            if (s_online == 1 || (s_online % 20) == 0)
+                ai_trace::note(nullptr, "alife_online_brain", "kind=%s;online=%u;assigned=%u;changed=%u", "human",
+                    s_online, s_assigned, s_changed);
+
+            // Смена работы - редкое событие и главный ответ шага, поэтому
+            // пишется каждая, а не счётчиком. Если их окажется много - счётчик
+            // рядом это покажет, и тогда правка отбирает работу у скриптов.
+            if (m_smart_terrain_id != before)
+            {
+                ++s_changed;
+                ai_trace::note(nullptr, "alife_online_task", "kind=%s;id=%u;from=%u;to=%u;total=%u", "human", u32(ID),
+                    u32(before), u32(m_smart_terrain_id), s_changed);
+            }
+        }
+
+        return;
+    }
 
     brain().update();
 }

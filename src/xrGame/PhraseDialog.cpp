@@ -199,7 +199,7 @@ void CPhraseDialog::load_shared(LPCSTR)
 {
     const ITEM_DATA& item_data = *id_to_index::GetById(m_DialogId);
 
-    CUIXml* pXML = item_data._xml;
+    XMLDocument* pXML = item_data._xml;
     pXML->SetLocalRoot(pXML->GetRoot());
 
     // loading from XML
@@ -282,7 +282,7 @@ CPhrase* CPhraseDialog::AddPhrase(
 }
 
 void CPhraseDialog::AddPhrase(
-    CUIXml* pXml, XML_NODE phrase_node, const shared_str& phrase_id, const shared_str& prev_phrase_id)
+    XMLDocument* pXml, XML_NODE phrase_node, const shared_str& phrase_id, const shared_str& prev_phrase_id)
 {
     LPCSTR sText = pXml->Read(phrase_node, "text", 0, "");
     int gw = pXml->ReadInt(phrase_node, "goodwill", 0, -10000);

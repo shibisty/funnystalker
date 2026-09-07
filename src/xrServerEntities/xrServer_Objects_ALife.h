@@ -304,6 +304,18 @@ public:
 using alife_object_unregister_notify = void (*)(u16 object_id);
 extern alife_object_unregister_notify g_alife_on_object_unregister;
 
+// Шаг 4a. Держать ли онлайновые объекты в реестре расписания ALife.
+// Исторически они из него выпадали (need_update требовал !m_bOnline), потому что
+// их обновление кончалось офлайновой локомоцией, а она дралась бы за позицию с
+// клиентом. Локомоция теперь отделена, но правка меняет то, как ALife обновляет
+// всё живое, поэтому она под ключом: консольная команда alife_online_update,
+// по умолчанию 0 - поведение ровно как прежде.
+extern bool g_alife_online_update;
+
+// Ключ переключили - реестр расписания надо пересобрать по текущим объектам.
+// Флаг снимает сам симулятор, сделав это.
+extern bool g_alife_online_update_dirty;
+
 class CSE_ALifeDynamicObject : public CSE_ALifeObject
 {
     using inherited = CSE_ALifeObject;

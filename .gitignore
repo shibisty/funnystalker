@@ -22,3 +22,4 @@
 
 # exclude doxygen output
 doc/doxygen/html/*
+__pycache__

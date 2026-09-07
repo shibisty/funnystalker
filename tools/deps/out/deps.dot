@@ -156,13 +156,13 @@ digraph deps {
  "xrGame" -> "xrAICore" [label="297", color=gray30];
  "xrGame" -> "xrGameSpy" [label="36", color=gray30];
  "xrGame" -> "Common" [label="167", color=gray30];
- "xrGame" -> "xrServerEntities" [label="680", color=gray60, style=dashed];
+ "xrGame" -> "xrServerEntities" [label="681", color=gray60, style=dashed];
  "xrGame" -> "xrPhysics" [label="228", color=gray30];
  "xrGame" -> "xrCDB" [label="18", color=gray30];
  "xrGame" -> "Include/xrRender" [label="224", color=gray30];
  "xrGame" -> "xrScriptEngine" [label="132", color=gray30];
- "xrGame" -> "xrCore" [label="192", color=gray30];
- "xrGame" -> "xrUICore" [label="519", color=gray30];
+ "xrGame" -> "xrCore" [label="193", color=gray30];
+ "xrGame" -> "xrUICore" [label="518", color=gray30];
  "xrGame" -> "xrCommon" [label="31", color=gray30];
  "xrGame" -> "xrMaterialSystem" [label="19", color=gray30];
  "xrGame" -> "xrNetServer" [label="68", color=gray30];
@@ -208,10 +208,9 @@ digraph deps {
  "xrSdk" -> "xrCore" [label="1", color=gray30];
  "xrServerEntities" -> "Include/xrEngine" [label="4", color=gray30];
  "xrServerEntities" -> "Common" [label="13", color=gray30];
- "xrServerEntities" -> "xrGame" [label="213", color=gray60, style=dashed];
+ "xrServerEntities" -> "xrGame" [label="207", color=gray60, style=dashed];
  "xrServerEntities" -> "xrAICore" [label="3", color=gray30];
- "xrServerEntities" -> "xrCore" [label="31", color=gray30];
- "xrServerEntities" -> "xrUICore" [label="3", color=gray30];
+ "xrServerEntities" -> "xrCore" [label="33", color=gray30];
  "xrServerEntities" -> "xrCommon" [label="7", color=gray30];
  "xrServerEntities" -> "xrEngine" [label="6", color=gray30];
  "xrServerEntities" -> "xrScriptEngine" [label="13", color=gray30];
@@ -219,6 +218,7 @@ digraph deps {
  "xrServerEntities" -> "xrCDB" [label="2", color=gray30];
  "xrServerEntities" -> "xrSound" [label="2", color=gray30];
  "xrServerEntities" -> "Include/xrRender" [label="2", color=gray30];
+ "xrServerEntities" -> "xrUICore" [label="1", color=gray30];
  "xrSound" -> "xrCore" [label="11", color=gray30];
  "xrSound" -> "xrCommon" [label="2", color=gray30];
  "xrSound" -> "Include/xrAPI" [label="1", color=gray30];
