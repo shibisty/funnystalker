@@ -10,6 +10,8 @@
 #ifndef STALKER_MOVEMENT_PARAMS_H_INCLUDED
 #define STALKER_MOVEMENT_PARAMS_H_INCLUDED
 
+#include "alife_space.h"
+
 namespace MonsterSpace
 {
 enum EBodyState : u32;
@@ -78,8 +80,12 @@ public:
     loophole_type const* cover_loophole() const;
 
 public:
-    IC void cover_fire_object(CGameObject const* object);
+    // Не IC: setter теперь спрашивает у объекта его идентификатор, а для этого
+    // нужен полный тип, которого в этом заголовке нет и тащить его сюда незачем -
+    // setter зовут скрипты и умное укрытие, а не кадровый код.
+    void cover_fire_object(CGameObject const* object);
     IC CGameObject const* cover_fire_object() const;
+    IC ALife::_OBJECT_ID cover_fire_object_id() const;
 
 public:
     IC void cover_fire_position(Fvector const* position);
@@ -111,7 +117,15 @@ private:
     shared_str m_cover_loophole_id{ "" };
     loophole_type const* m_cover_loophole{};
 
+    // Тот же приём, что уже применён здесь же к укрытию и бойнице: рядом с
+    // указателем лежит идентификатор, а указатель остаётся кэшем. Сравнение в
+    // equal_to_target идёт по идентификатору и потому не разыменовывает ничего -
+    // а именно протухший указатель в этом классе уронил игру 7 сентября.
+    //
+    // Переиспользование идентификатора не опасно: remove_links чистит указатель
+    // через тот же setter, то есть идентификатор гаснет одновременно с ним.
     CGameObject const* m_cover_fire_object{};
+    ALife::_OBJECT_ID m_cover_fire_object_id{ ALife::INVALID_OBJECT_ID };
     Fvector m_cover_fire_position_impl{ flt_max, flt_max, flt_max };
     Fvector const* m_cover_fire_position{};
 

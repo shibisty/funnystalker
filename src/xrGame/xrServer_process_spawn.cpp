@@ -53,7 +53,7 @@ CSE_Abstract* xrServer::Process_spawn(
     }
 
     CSE_Abstract* e_parent = 0;
-    if (E->ID_Parent != 0xffff)
+    if (E->ID_Parent != ALife::INVALID_OBJECT_ID)
     {
         e_parent = ID_to_entity(E->ID_Parent);
         if (!e_parent)
@@ -73,7 +73,7 @@ CSE_Abstract* xrServer::Process_spawn(
     }
 
     // check for respawn-capability and create phantom as needed
-    if (E->RespawnTime && (0xffff == E->ID_Phantom))
+    if (E->RespawnTime && (ALife::INVALID_OBJECT_ID == E->ID_Phantom))
     {
         // Create phantom
         CSE_Abstract* Phantom = entity_Create(E->s_name.c_str());
@@ -134,7 +134,7 @@ CSE_Abstract* xrServer::Process_spawn(
     {
         game->OnCreate(E->ID);
 
-        if (0xffff != E->ID_Parent)
+        if (ALife::INVALID_OBJECT_ID != E->ID_Parent)
         {
             R_ASSERT(e_parent);
 

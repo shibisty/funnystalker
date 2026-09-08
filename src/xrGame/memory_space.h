@@ -126,6 +126,15 @@ struct SMemoryObject
 template <typename T>
 struct CMemoryObject : public SMemoryObject
 {
+    // Шаг 5. Указатель нельзя положить в снимок, а идентичность записи и так
+    // определялась по нему: operator== сравнивал object_id(m_object). Теперь
+    // идентификатор хранится, а указатель остаётся живым кэшем для кода в
+    // процессе - поэтому ни одна из ~100 точек чтения m_object не тронута.
+    //
+    // Побочно: сравнение перестаёт разыменовывать указатель, то есть переживает
+    // его протухание, чего прежняя версия не умела.
+    // Тип, а не u16: ширина идентификатора должна жить в одном месте, см. 5b.
+    ALife::_OBJECT_ID m_object_id;
     const T* m_object;
     CObjectParams<T> m_object_params;
     CObjectParams<T> m_self_params;

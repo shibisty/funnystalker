@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "alife_space.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 
@@ -12,7 +13,7 @@ template <typename _registry_type>
 class CALifeRegistryWrapper
 {
 public:
-    IC CALifeRegistryWrapper() { holder_id = 0xffff; }
+    IC CALifeRegistryWrapper() { holder_id = ALife::INVALID_OBJECT_ID; }
     virtual ~CALifeRegistryWrapper() { delete_data(local_registry); }
     IC void init(u16 id) { holder_id = id; }
     typename _registry_type::_data& objects();
@@ -47,7 +48,7 @@ const typename _registry_type::_data* CALifeRegistryWrapper<_registry_type>::obj
         return (&(*I).second);
     }
 
-    VERIFY(0xffff != id);
+    VERIFY(ALife::INVALID_OBJECT_ID != id);
 
     typename _registry_type::_data* registy_container = ai().alife().registry((_registry_type*)NULL).object(id, true);
     return registy_container;

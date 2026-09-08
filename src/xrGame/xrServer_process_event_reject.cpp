@@ -47,7 +47,7 @@ bool xrServer::Process_event_reject(
         return false;
     }
 
-    if (0xffff == e_entity->ID_Parent)
+    if (ALife::INVALID_OBJECT_ID == e_entity->ID_Parent)
     {
 #ifndef MASTER_GOLD
         Msg("! ERROR: can't detach independant object. entity[%s][%d], parent[%s][%d], section[%s]",
@@ -70,7 +70,7 @@ bool xrServer::Process_event_reject(
     game->OnDetach(id_parent, id_entity);
 
     // R_ASSERT3(C.end()!=c,e_entity->name_replace(),e_parent->name_replace());
-    e_entity->ID_Parent = 0xffff;
+    e_entity->ID_Parent = ALife::INVALID_OBJECT_ID;
     C.erase(c);
 
     // Signal to everyone (including sender)

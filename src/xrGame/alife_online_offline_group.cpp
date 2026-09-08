@@ -77,7 +77,7 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
         if (m_bOnline)
         {
             object->switch_online();
-            VERIFY(object->ID_Parent == 0xffff);
+            VERIFY(object->ID_Parent == ALife::INVALID_OBJECT_ID);
             alife().graph().level().remove(object);
         }
         else
@@ -92,10 +92,10 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
         {
             switch_online();
         }
-        VERIFY(object->ID_Parent == 0xffff);
+        VERIFY(object->ID_Parent == ALife::INVALID_OBJECT_ID);
         alife().graph().level().remove(object);
     }
-    VERIFY((monster->m_group_id == 0xffff) || (monster->m_group_id == ID));
+    VERIFY((monster->m_group_id == ALife::INVALID_OBJECT_ID) || (monster->m_group_id == ID));
     monster->m_group_id = ID;
     m_members.emplace(member_id, monster);
 
@@ -119,7 +119,7 @@ void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
     MEMBERS::iterator I = m_members.find(member_id);
     VERIFY(I != m_members.end());
     VERIFY((*I).second->m_group_id == ID);
-    (*I).second->m_group_id = 0xffff;
+    (*I).second->m_group_id = ALife::INVALID_OBJECT_ID;
 
     graph.update((*I).second);
     alife().scheduled().add((*I).second);

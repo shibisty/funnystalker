@@ -6,7 +6,7 @@ void xrServer::SLS_Load(IReader& fs)
 {
     // Generate spawn+update
     NET_Packet P;
-    u16 u_id = 0xffff;
+    u16 u_id = ALife::INVALID_OBJECT_ID;
     u32 C;
     for (IReader* F = fs.open_chunk_iterator(C); F; F = fs.open_chunk_iterator(C, F))
     {

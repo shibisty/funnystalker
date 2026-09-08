@@ -17,6 +17,7 @@
 #include "smart_cover_description.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "ai_trace.h"
+#include "GameObject.h"
 
 static const u32 time_before_selection = 2000;
 
@@ -37,6 +38,7 @@ stalker_movement_params& stalker_movement_params::operator=(stalker_movement_par
     m_cover_id = rhs.m_cover_id;
     m_cover_loophole_id = rhs.m_cover_loophole_id;
     m_cover_fire_object = rhs.m_cover_fire_object;
+    m_cover_fire_object_id = rhs.m_cover_fire_object_id;
 
     m_cover_fire_position_impl = rhs.m_cover_fire_position_impl;
     m_cover_fire_position = rhs.m_cover_fire_position ? &m_cover_fire_position_impl : 0;
@@ -74,7 +76,9 @@ bool stalker_movement_params::equal_to_target(stalker_movement_params const& tar
     if (m_cover_id != target.m_cover_id)
         return (false);
 
-    if (m_cover_fire_object != target.m_cover_fire_object)
+    // По идентификатору, а не по указателю: сравнение перестаёт зависеть от
+    // того, жив ли объект, к которому указатель ведёт.
+    if (m_cover_fire_object_id != target.m_cover_fire_object_id)
         return (false);
 
     if (!m_cover_fire_position_impl.similar(target.m_cover_fire_position_impl))
@@ -114,6 +118,18 @@ void stalker_movement_params::cover_id(shared_str const& cover_id)
     }
 
     m_cover = ai().cover_manager().smart_cover(cover_id);
+}
+
+void stalker_movement_params::cover_fire_object(CGameObject const* object)
+{
+    m_cover_fire_object = object;
+    m_cover_fire_object_id = object ? ALife::_OBJECT_ID(object->ID()) : ALife::INVALID_OBJECT_ID;
+
+    if (!object)
+        return;
+
+    m_cover_fire_position = 0;
+    m_cover_fire_position_impl.set(flt_max, flt_max, flt_max);
 }
 
 void stalker_movement_params::cover_loophole_id(shared_str const& loophole_id)

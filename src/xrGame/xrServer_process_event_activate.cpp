@@ -24,7 +24,7 @@ void xrServer::Process_event_activate(
     if (!game->OnActivate(id_parent, id_entity))
         return;
 
-    if (0xffff == e_entity->ID_Parent)
+    if (ALife::INVALID_OBJECT_ID == e_entity->ID_Parent)
     {
 #ifndef MASTER_GOLD
         Msg("~ ERROR: can't activate independant object. entity[%s:%d], parent[%s:%d], section[%s]",

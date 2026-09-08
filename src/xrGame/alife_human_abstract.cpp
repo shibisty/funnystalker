@@ -40,7 +40,7 @@ void CSE_ALifeHumanAbstract::update()
         if (online)
         {
             ++s_online;
-            if (m_smart_terrain_id != 0xffff)
+            if (m_smart_terrain_id != ALife::INVALID_TERRAIN_ID)
                 ++s_assigned;
 
             // Шаг обхода реестра - 10 объектов на тик при тысяче в нём, то есть

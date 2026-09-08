@@ -97,7 +97,7 @@ CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& pos
     abstract->s_RP = 0xff;
     abstract->ID = server().PerformIDgen(0xffff);
     abstract->ID_Parent = parent_id;
-    abstract->ID_Phantom = 0xffff;
+    abstract->ID_Phantom = ALife::INVALID_OBJECT_ID;
     abstract->o_Position = position;
     abstract->m_wVersion = SPAWN_VERSION;
 
@@ -259,7 +259,7 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
 //[%d][%d][%s][%s]",dynamic_object->ID,dynamic_object->ID_Parent,dynamic_object->name(),dynamic_object->name_replace());
 #endif
 
-    if (0xffff != dynamic_object->ID_Parent)
+    if (ALife::INVALID_OBJECT_ID != dynamic_object->ID_Parent)
     {
         u16 id = dynamic_object->ID_Parent;
         CSE_ALifeDynamicObject* parent = objects().object(id);
@@ -267,7 +267,7 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
         dynamic_object->m_tGraphID = parent->m_tGraphID;
         dynamic_object->o_Position = parent->o_Position;
         dynamic_object->m_tNodeID = parent->m_tNodeID;
-        dynamic_object->ID_Parent = 0xffff;
+        dynamic_object->ID_Parent = ALife::INVALID_OBJECT_ID;
         register_object(dynamic_object, true);
         dynamic_object->ID_Parent = id;
     }

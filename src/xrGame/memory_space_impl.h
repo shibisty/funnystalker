@@ -10,7 +10,14 @@
 
 #include "memory_space.h"
 #include "GameObject.h"
+#include "ai_trace.h"
+#ifdef USE_GAME_TIME
+// Единственное, ради чего здесь нужен Level(), - строка m_game_time в fill(), и
+// она под этим же ключом, который выключен. Включение переехало под ключ, чтобы
+// зависимость существовала ровно тогда, когда существует код: иначе слой памяти
+// тянет за собой уровень ради мёртвой строки.
 #include "Level.h"
+#endif
 #include "ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
@@ -53,12 +60,42 @@ IC CMemoryObject<T>::CMemoryObject()
 {
     m_squad_mask.one();
     m_object = 0;
+    m_object_id = ALife::_OBJECT_ID(-1);
 }
 
 template <typename T>
 IC bool CMemoryObject<T>::operator==(u16 id) const
 {
-    return (object_id(m_object) == id);
+    // Прибор к самой правке: поле должно совпадать с тем, что даёт указатель.
+    // Расхождение означает либо незаполненную запись, либо протухший указатель -
+    // и то и другое надо увидеть до того, как на поле начнут полагаться.
+    // Совпадения считаются знаменателем, расхождения пишутся все: они редки, а
+    // счётчик редкого события не разрешает (урок замеров 4a).
+    if (ai_trace::enabled())
+    {
+        static u32 s_checks = 0;
+        static u32 s_mismatches = 0;
+
+        ++s_checks;
+        const u16 from_pointer = object_id(m_object);
+        if (from_pointer != m_object_id)
+        {
+            ++s_mismatches;
+
+            // Потолок обязателен. «Событие редкое, пишем каждое» - правильное
+            // правило ровно до тех пор, пока событие действительно редкое;
+            // 8 сентября расхождений оказалось 770 829 на 1.3 млн сверок, и
+            // трасса выросла до 65 МБ. Первые двадцать строк показывают вид
+            // расхождения, дальше хватает счётчика.
+            if (s_mismatches <= 20 || (s_mismatches % 10000) == 0)
+                ai_trace::note(nullptr, "memory_id_mismatch", "stored=%u;pointer=%u;checks=%u;total=%u",
+                    u32(m_object_id), u32(from_pointer), s_checks, s_mismatches);
+        }
+        else if (s_checks == 1 || (s_checks % 100000) == 0)
+            ai_trace::note(nullptr, "memory_id_check", "checks=%u;mismatches=%u", s_checks, s_mismatches);
+    }
+
+    return (m_object_id == id);
 }
 
 template <typename T>
@@ -80,6 +117,7 @@ IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_
     m_level_time = Device.dwTimeGlobal;
 #endif
     m_object = game_object;
+    m_object_id = object_id(game_object);
     m_object_params.fill(game_object);
     m_self_params.fill(self);
     m_squad_mask.assign(mask);
@@ -87,7 +125,7 @@ IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_
 }
 
 template <typename T>
-IC u16 object_id(const T* object)
+IC ALife::_OBJECT_ID object_id(const T* object)
 {
-    return (object ? u16(object->ID()) : u16(0xffff));
+    return (object ? ALife::_OBJECT_ID(object->ID()) : ALife::INVALID_OBJECT_ID);
 }

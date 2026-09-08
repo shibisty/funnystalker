@@ -80,7 +80,7 @@ CSE_Abstract* xrServer::ID_to_entity(u16 ID)
 
     #pragma todo("??? to all : ID_to_entity - must be replaced to 'game->entity_from_eid()'")
 
-    if (0xffff == ID)
+    if (ALife::INVALID_OBJECT_ID == ID)
         return 0;
     xrS_entities::iterator I = entities.find(ID);
     if (entities.end() != I)
@@ -925,7 +925,7 @@ bool xrServer::verify_entities() const
 void xrServer::verify_entity(const CSE_Abstract* entity) const
 {
     VERIFY(entity->m_wVersion != 0);
-    if (entity->ID_Parent != 0xffff)
+    if (entity->ID_Parent != ALife::INVALID_OBJECT_ID)
     {
         xrS_entities::const_iterator J = entities.find(entity->ID_Parent);
         VERIFY2(J != entities.end(),
