@@ -47,7 +47,7 @@ void CSE_ALifeMonsterAbstract::on_unregister()
     inherited1::on_unregister();
     RELATION_REGISTRY().ClearRelations(ID);
     brain().on_unregister();
-    if (m_group_id != 0xffff)
+    if (m_group_id != ALife::INVALID_OBJECT_ID)
         ai().alife().groups().object(m_group_id).unregister_member(ID);
 }
 
@@ -76,7 +76,7 @@ void CSE_ALifeMonsterAbstract::update()
         if (online)
         {
             ++s_online;
-            if (m_smart_terrain_id != 0xffff)
+            if (m_smart_terrain_id != ALife::INVALID_TERRAIN_ID)
                 ++s_assigned;
 
             // Шаг обхода реестра - 10 объектов на тик при тысяче в нём, то есть

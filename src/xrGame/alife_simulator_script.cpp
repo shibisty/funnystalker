@@ -35,7 +35,7 @@ CALifeSimulator* alife() { return (const_cast<CALifeSimulator*>(ai().get_alife()
 bool valid_object_id(const CALifeSimulator* self, ALife::_OBJECT_ID object_id)
 {
     VERIFY(self);
-    return (object_id != 0xffff);
+    return (object_id != ALife::INVALID_OBJECT_ID);
 }
 
 CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, ALife::_OBJECT_ID object_id)

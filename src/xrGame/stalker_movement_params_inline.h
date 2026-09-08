@@ -51,17 +51,8 @@ IC void stalker_movement_params::desired_direction(Fvector const* direction)
 IC Fvector const* stalker_movement_params::desired_direction() const { return (m_desired_direction); }
 IC shared_str const& stalker_movement_params::cover_id() const { return (m_cover_id); }
 IC smart_cover::cover const* stalker_movement_params::cover() const { return (m_cover); }
-IC void stalker_movement_params::cover_fire_object(CGameObject const* object)
-{
-    m_cover_fire_object = object;
-    if (!object)
-        return;
-
-    m_cover_fire_position = 0;
-    m_cover_fire_position_impl.set(flt_max, flt_max, flt_max);
-}
-
 IC CGameObject const* stalker_movement_params::cover_fire_object() const { return (m_cover_fire_object); }
+IC ALife::_OBJECT_ID stalker_movement_params::cover_fire_object_id() const { return (m_cover_fire_object_id); }
 IC void stalker_movement_params::cover_fire_position(Fvector const* position)
 {
     if (!position)
@@ -72,6 +63,7 @@ IC void stalker_movement_params::cover_fire_position(Fvector const* position)
     }
 
     m_cover_fire_object = 0;
+    m_cover_fire_object_id = ALife::INVALID_OBJECT_ID;
     m_cover_fire_position_impl = *position;
     m_cover_fire_position = &m_cover_fire_position_impl;
 }

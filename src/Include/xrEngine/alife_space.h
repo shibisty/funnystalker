@@ -46,6 +46,17 @@ typedef u16 _TERRAIN_ID; // Terrain ID
 typedef u32 _STORY_ID; // Story ID
 typedef u32 _SPAWN_STORY_ID; // Spawn Story ID
 
+// Шаг 5b. Смысл «объекта нет» до сих пор жил литералом 0xffff в 163 местах, и
+// расширение _OBJECT_ID такое не поймает: получилось бы молчаливое усечение,
+// заметное только через сейв или сеть. Именованные константы нужны раньше самой
+// ширины - с ними расширение становится правкой одной строки.
+//
+// Раздельные константы не педантизм: 0xffff в m_smart_terrain_id и в m_tGraphID
+// - это другие пространства идентификаторов, и слить их в одну значило бы
+// заложить ошибку, которую потом не найти.
+constexpr _OBJECT_ID INVALID_OBJECT_ID = _OBJECT_ID(-1);
+constexpr _TERRAIN_ID INVALID_TERRAIN_ID = _TERRAIN_ID(-1);
+
 struct SSumStackCell
 {
     int i1;

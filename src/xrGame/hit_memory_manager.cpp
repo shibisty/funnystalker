@@ -263,14 +263,38 @@ void CHitMemoryManager::save(NET_Packet& packet) const
     if (!m_object->g_Alive())
         return;
 
+    // Счётчик записей пишется одним байтом, а размер контейнера ничем не
+    // ограничен (у зрительной памяти есть m_max_object_count, у звуковой и
+    // ударной нет вовсе). Переполнение здесь не теряет записи, а сдвигает
+    // читателя: следом за памятью в том же пакете лежит план, и он будет
+    // разобран из чужих байт. Поэтому строка обязательная, а не под ai_trace.
+    {
+        const size_t save_count = objects().size();
+        if (save_count > 255)
+            Msg("! memory save overflow: hit %u records, count is written as u8 - save will be unreadable",
+                u32(save_count));
+
+        if (ai_trace::enabled())
+        {
+            static u32 s_max = 0;
+            if (u32(save_count) > s_max)
+            {
+                s_max = u32(save_count);
+                ai_trace::note(m_object, "memory_save_size", "kind=hit;count=%u", s_max);
+            }
+        }
+    }
+
     packet.w_u8((u8)objects().size());
 
     HITS::const_iterator I = objects().begin();
     HITS::const_iterator E = objects().end();
     for (; I != E; ++I)
     {
-        VERIFY((*I).m_object);
-        packet.w_u16((*I).m_object->ID());
+        // Идентификатор берётся из записи, а не из объекта: сохранение больше не
+        // зависит от того, жив ли указатель. VERIFY выше это как раз и стерегло,
+        // но в релизе его нет.
+        packet.w_u16((*I).m_object_id);
         // object params
         packet.w_u32((*I).m_object_params.m_level_vertex_id);
         packet.w_vec3((*I).m_object_params.m_position);
@@ -318,6 +342,10 @@ void CHitMemoryManager::load(IReader& packet)
         delayed_object.m_object_id = packet.r_u16();
 
         CHitObject& object = delayed_object.m_hit_object;
+        // Загрузка заполняет запись в обход fill(), поэтому идентификатор надо
+        // ставить здесь же: иначе он остаётся INVALID при живом указателе, и
+        // поиск по памяти после загрузки сейва перестаёт находить объект.
+        object.m_object_id = delayed_object.m_object_id;
         object.m_object = smart_cast<CEntityAlive*>(Level().Objects.net_Find(delayed_object.m_object_id));
         // object params
         object.m_object_params.m_level_vertex_id = packet.r_u32();
@@ -406,6 +434,7 @@ void CHitMemoryManager::on_requested_spawn(IGameObject* object)
         if (m_object->g_Alive())
         {
             (*I).m_hit_object.m_object = smart_cast<CEntityAlive*>(object);
+            (*I).m_hit_object.m_object_id = ALife::_OBJECT_ID(object->ID());
             VERIFY((*I).m_hit_object.m_object);
             add((*I).m_hit_object);
         }

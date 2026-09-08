@@ -136,7 +136,7 @@ void CSE_ALifeDynamicObject::detach(
     if (!bALifeRequest)
         return;
 
-    tpALifeInventoryItem->base()->ID_Parent = 0xffff;
+    tpALifeInventoryItem->base()->ID_Parent = ALife::INVALID_OBJECT_ID;
 
     if (I)
     {

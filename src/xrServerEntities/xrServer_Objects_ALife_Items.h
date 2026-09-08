@@ -86,7 +86,7 @@ private:
 public:
     // end of the virtual inheritance dependant code
 
-    IC bool attached() const { return (base()->ID_Parent < 0xffff); }
+    IC bool attached() const { return (base()->ID_Parent < ALife::INVALID_OBJECT_ID); }
     virtual bool bfUseful();
 
     /////////// network ///////////////

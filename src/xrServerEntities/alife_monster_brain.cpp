@@ -62,7 +62,7 @@ void CALifeMonsterBrain::on_unregister() {}
 void CALifeMonsterBrain::on_location_change() {}
 CSE_ALifeSmartZone& CALifeMonsterBrain::smart_terrain()
 {
-    VERIFY(object().m_smart_terrain_id != 0xffff);
+    VERIFY(object().m_smart_terrain_id != ALife::INVALID_TERRAIN_ID);
     if (m_smart_terrain && (object().m_smart_terrain_id == m_smart_terrain->ID))
         return (*m_smart_terrain);
 
@@ -117,7 +117,7 @@ void CALifeMonsterBrain::select_task(const bool forced)
     if (traced)
         ++s_online_select.total;
 
-    if (object().m_smart_terrain_id != 0xffff)
+    if (object().m_smart_terrain_id != ALife::INVALID_TERRAIN_ID)
     {
         if (traced)
         {
@@ -173,7 +173,7 @@ void CALifeMonsterBrain::select_task(const bool forced)
         }
     }
 
-    if (object().m_smart_terrain_id != 0xffff)
+    if (object().m_smart_terrain_id != ALife::INVALID_TERRAIN_ID)
     {
         smart_terrain().register_npc(&object());
         m_last_search_time = 0;
@@ -193,7 +193,7 @@ void CALifeMonsterBrain::update(const bool forced)
 {
     select_task(forced);
 
-    if (object().m_smart_terrain_id != 0xffff)
+    if (object().m_smart_terrain_id != ALife::INVALID_TERRAIN_ID)
         process_task();
     else
         default_behaviour();

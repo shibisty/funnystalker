@@ -66,14 +66,14 @@ void xrServer::Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u
             Process_event_destroy(P, sender, time, *e_dest->children.begin(), pEventPack);
     };
 
-    if (0xffff == parent_id && NULL == pEventPack)
+    if (ALife::INVALID_OBJECT_ID == parent_id && NULL == pEventPack)
     {
         SendBroadcast(BroadcastCID, P, MODE);
     }
     else
     {
         NET_Packet tmpP;
-        if (0xffff != parent_id && Process_event_reject(P, sender, time, parent_id, ID, false))
+        if (ALife::INVALID_OBJECT_ID != parent_id && Process_event_reject(P, sender, time, parent_id, ID, false))
         {
             game->u_EventGen(tmpP, GE_OWNERSHIP_REJECT, parent_id);
             tmpP.w_u16(id_dest);

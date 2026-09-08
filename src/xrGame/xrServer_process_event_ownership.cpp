@@ -58,7 +58,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
         return;
     }
 
-    if (0xffff != e_entity->ID_Parent)
+    if (ALife::INVALID_OBJECT_ID != e_entity->ID_Parent)
         return;
 
     xrClientData* c_parent = e_parent->owner;

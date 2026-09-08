@@ -122,7 +122,7 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
         CSE_Abstract* e_entity = game->get_entity_from_eid(id_entity); // кто отдает
         if (!e_entity)
             break;
-        if (0xffff != e_entity->ID_Parent)
+        if (ALife::INVALID_OBJECT_ID != e_entity->ID_Parent)
             break; // this item already taken
         xrClientData* c_parent = e_parent->owner;
         xrClientData* c_from = ID_to_client(sender);

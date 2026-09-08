@@ -57,9 +57,9 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
     m_editor_flags.zero();
     RespawnTime = 0;
     net_Ready = FALSE;
-    ID = 0xffff;
-    ID_Parent = 0xffff;
-    ID_Phantom = 0xffff;
+    ID = ALife::INVALID_OBJECT_ID;
+    ID_Parent = ALife::INVALID_OBJECT_ID;
+    ID_Phantom = ALife::INVALID_OBJECT_ID;
     owner = nullptr;
     m_gameType.SetDefaults();
     //.	s_gameid					= 0;

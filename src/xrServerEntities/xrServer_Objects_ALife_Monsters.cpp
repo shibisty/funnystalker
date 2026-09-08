@@ -1000,7 +1000,7 @@ void CSE_ALifeCreatureAbstract::set_killer_id(ALife::_OBJECT_ID const killer_id)
 CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection)
     : CSE_ALifeCreatureAbstract(caSection), CSE_ALifeSchedulable(caSection)
 {
-    m_group_id = 0xffff;
+    m_group_id = ALife::INVALID_OBJECT_ID;
 
     m_tNextGraphID = m_tGraphID;
     m_tPrevGraphID = m_tGraphID;
@@ -1052,7 +1052,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection)
     m_tpBestDetector = this;
 
     m_brain = nullptr;
-    m_smart_terrain_id = 0xffff;
+    m_smart_terrain_id = ALife::INVALID_TERRAIN_ID;
     m_task_reached = false;
 
     m_rank = (pSettings->line_exist(caSection, "rank")) ? pSettings->r_s32(caSection, "rank") : 0;
@@ -1168,7 +1168,7 @@ bool CSE_ALifeMonsterAbstract::need_update(CSE_ALifeDynamicObject* object)
 #ifdef XRGAME_EXPORTS
 void CSE_ALifeMonsterAbstract::kill()
 {
-    if (m_group_id != 0xffff)
+    if (m_group_id != ALife::INVALID_OBJECT_ID)
         ai().alife().groups().object(m_group_id).unregister_member(ID);
     set_health(0.f);
 }
@@ -1667,7 +1667,7 @@ CSE_ALifeMonsterBase::CSE_ALifeMonsterBase(LPCSTR caSection)
     : CSE_ALifeMonsterAbstract(caSection), CSE_PHSkeleton(caSection)
 {
     set_visual(pSettings->r_string(caSection, "visual"));
-    m_spec_object_id = 0xffff;
+    m_spec_object_id = ALife::INVALID_OBJECT_ID;
 }
 
 CSE_ALifeMonsterBase::~CSE_ALifeMonsterBase() {}
