@@ -32,7 +32,31 @@ IC void CLevelManagerTemplate::build_path(const _vertex_id_type start_vertex_id,
 {
     START_PROFILE("Build Path/Level Path");
 
-    THROW(ai().level_graph().valid_vertex_id(start_vertex_id) && ai().level_graph().valid_vertex_id(dest_vertex_id));
+    // Проверка была, но только для отладочной сборки.
+    //
+    // THROW в релизе разворачивается в VERIFY, а VERIFY в релизе - в пустоту.
+    // Недействительный номер узла шёл дальше в A* и падал уже внутри поиска, да
+    // ещё и в рабочем потоке (CLevelPathBuilder::process_impl исполняется
+    // задачей), где стек читается хуже всего. Это четвёртое место подряд, куда
+    // приходит `u32(-1)` от объекта, чьё положение на ИИ-сетке ещё не
+    // пересчитано; корень - прыжок игрового времени после свопа.
+    //
+    // Отвечаем тем же, чем базовый класс отвечает на заведомо непроходимую пару:
+    // путь пуст, поиск провален, актуальность снята. Вызывающие эту ветку умеют
+    // - на неё же они попадают, когда пути честно нет.
+    if (!ai().level_graph().valid_vertex_id(start_vertex_id) ||
+        !ai().level_graph().valid_vertex_id(dest_vertex_id))
+    {
+        Msg("! level path: build_path with an invalid node (start %u, dest %u)",
+            u32(start_vertex_id), u32(dest_vertex_id));
+
+        this->m_path.clear();
+        this->m_failed = true;
+        this->m_current_index = _index_type(-1);
+        this->m_intermediate_index = _index_type(-1);
+        this->m_actuality = false;
+        return;
+    }
 
     inherited::build_path(start_vertex_id, dest_vertex_id);
 

@@ -54,5 +54,10 @@ public:
     u32 occq_begin(u32& ID); // returns 'order'
     void occq_end(u32& ID);
     occq_result occq_get(u32& ID);
+
+    // Return a query to the pool without waiting for its result. Used when the
+    // issuer no longer wants the answer: without this the query object stays in
+    // 'used' forever and permanently holds one device object.
+    void occq_cancel(u32& ID);
 };
 } // namespace xray::render::RENDER_NAMESPACE

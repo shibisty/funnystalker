@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "Layers/xrRender/BufferUtils.h"
+#include "Layers/xrRender/DeviceObjectCounters.h"
 
 #include <FlexibleVertexFormat.h>
 
@@ -33,6 +34,7 @@ static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSi
     D3D_SUBRESOURCE_DATA subData;
     subData.pSysMem = pData;
 
+    xray::render::note_device_object(xray::render::dok_buffer);
     HRESULT res = HW.pDevice->CreateBuffer(
         &desc,
         pData ? &subData : nullptr,

@@ -203,5 +203,31 @@ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRA
         m_objects[game_vertex_id].objects().remove(object->ID);
     }
     if (update && m_level)
-        level().remove(object, ai().game_graph().vertex(game_vertex_id)->level_id() != level().level_id());
+    {
+        const bool other_level =
+            ai().game_graph().vertex(game_vertex_id)->level_id() != level().level_id();
+
+        // Объекта может не оказаться в реестре уровня, хотя вершина графа
+        // говорит, что он здесь.
+        //
+        // Тогда `remove` бросала исключение ("Specified object hasn't been found
+        // in the specified registry"), и это был не отлов ошибки, а падение
+        // движка: 0xE06D7363 из CALifeUpdateManager::teleport_object, когда
+        // монстр переходит между уровнями по глобальному пути. Ловилось на CoP
+        // после нескольких смен рендера.
+        //
+        // Ветка `no_assert` в самом реестре - штатная, она просто ничего не
+        // делает. Разница только в том, что исключение не даёт узнать, КТО и
+        // ОТКУДА, а строка лога даёт. Поэтому здесь мы сначала спрашиваем, есть
+        // ли объект, и если нет - называем его поимённо и идём дальше.
+        if (!other_level && !level().object(object->ID, true))
+        {
+            Msg("! alife: object [%s][%u] is not in the level registry [%u] "
+                "while leaving graph point %u - removal skipped",
+                object->s_name.c_str(), u32(object->ID), u32(level().level_id()), u32(game_vertex_id));
+            return;
+        }
+
+        level().remove(object, other_level);
+    }
 }

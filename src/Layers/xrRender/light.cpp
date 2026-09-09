@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRender/RenderHolderCounters.h"
 #include "light.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -7,6 +8,7 @@ static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
 
 light::light() : SpatialBase(RHost().SpatialSpace())
 {
+    note_render_holder(rhk_light, +1);
     spatial.type = STYPE_LIGHTSOURCE;
     flags.type = POINT;
     flags.bStatic = false;
@@ -45,7 +47,9 @@ light::light() : SpatialBase(RHost().SpatialSpace())
 
 light::~light()
 {
+    note_render_holder(rhk_light, -1);
 #if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
+    vis_cancel(); // otherwise the query object is never returned to the pool
     for (auto& f : omnipart)
         xr_delete(f);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4) || (RENDER==R_GL)
@@ -62,6 +66,8 @@ light::~light()
 #if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
 void light::set_texture(LPCSTR name)
 {
+    m_texture_name = name;
+
     if ((nullptr == name) || (0 == name[0]))
     {
         // default shaders
@@ -103,6 +109,37 @@ void light::set_texture(LPCSTR name)
 #if RENDER == R_R1
 void light::set_texture(LPCSTR name) {}
 #endif
+
+void light::renderer_release()
+{
+#if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
+    // Шейдеры принадлежат ресурсному менеджеру, который умрёт вместе с рендером.
+    vis_cancel();
+    s_spot.destroy();
+    s_point.destroy();
+    s_volumetric.destroy();
+#if (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
+    for (auto& sh : s_spot_msaa)
+        sh.destroy();
+    for (auto& sh : s_point_msaa)
+        sh.destroy();
+    for (auto& sh : s_volumetric_msaa)
+        sh.destroy();
+#endif
+
+    // Список невидимых теневых кастеров указывает на визуалы старого уровня.
+    for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
+        svis[id].invalidate();
+#endif
+}
+
+void light::renderer_rebuild()
+{
+#if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
+    if (m_texture_name.size())
+        set_texture(m_texture_name.c_str());
+#endif
+}
 
 void light::set_active(bool a)
 {

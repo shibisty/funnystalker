@@ -604,6 +604,7 @@ void xrRender_initconsole()
 #endif // DEBUG
 
     CV.push_back(RenderCVar::M("r__actor_shadow", &ps_r__common_flags, RFLAG_ACTOR_SHADOW));
+    CV.push_back(RenderCVar::M("r__reset_refs_watch", &ps_r__common_flags, RFLAG_RESET_REFS_WATCH));
 
     CV.push_back(RenderCVar::I("r__tf_aniso", &ps_r__tf_Anisotropic, 1, 16).Changed(tf_aniso_apply).Status(tf_aniso_apply));
     CV.push_back(RenderCVar::F("r1_tf_mipbias", &ps_r__tf_Mipbias, -3.f, +3.f).Changed(tf_mipbias_apply).Status(tf_mipbias_apply));

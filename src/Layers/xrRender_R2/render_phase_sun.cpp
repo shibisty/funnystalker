@@ -33,7 +33,10 @@ void render_sun::init()
         o.active = false;
 
     if (!o.active)
+    {
+        report_sun_state("sun", false, sun_color, nullptr, 0);
         return;
+    }
 
     // pre-allocate contexts
     for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
@@ -44,6 +47,39 @@ void render_sun::init()
 
     o.mt_calc_enabled = RImplementation.o.mt_calculate;
     o.mt_draw_enabled = RImplementation.o.mt_render;
+
+    report_sun_state("sun", o.active, sun_color, contexts_ids, R__NUM_SUN_CASCADES);
+}
+
+void report_sun_state(pcstr who, bool active, const Fcolor& sun_color, const u32* contexts, u32 context_count)
+{
+    const bool flag_sun = ps_r2_ls_flags.test(R2FLAG_SUN);
+    const bool sunstatic = RImplementation.o.sunstatic;
+    const bool old_cascades = RImplementation.o.oldshadowcascades;
+
+    const u32 state = (active ? 1u : 0u) | (flag_sun ? 2u : 0u) | (sunstatic ? 4u : 0u) | (old_cascades ? 8u : 0u);
+    static u32 s_reported = u32(-1);
+    if (state == s_reported)
+        return;
+    s_reported = state;
+
+    if (!active)
+    {
+        Msg("! render_%s: OFF - R2FLAG_SUN=%d sunstatic=%d oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f",
+            who, flag_sun ? 1 : 0, sunstatic ? 1 : 0, old_cascades ? 1 : 0,
+            sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale);
+        return;
+    }
+
+    string256 ctx{};
+    for (u32 i = 0; i < context_count; ++i)
+    {
+        string32 one;
+        xr_sprintf(one, "%s%u", i ? " " : "", contexts[i]);
+        xr_strcat(ctx, one);
+    }
+    Msg("~ render_%s: ON - oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f ctx(%s)",
+        who, old_cascades ? 1 : 0, sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale, ctx);
 }
 
 void render_sun::calculate()

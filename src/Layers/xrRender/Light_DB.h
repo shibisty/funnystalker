@@ -29,5 +29,12 @@ public:
 
     CLight_DB();
     ~CLight_DB();
+
+    // Для описи загрузки уровня: сколько источников реально доехало.
+    // Полусферические лежат в build.lights - отдельном файле, который читает
+    // LoadHemi(), и его отсутствие ничем себя не выдаёт: сцена просто теряет
+    // общий свет при живых солнце и тенях.
+    size_t static_count() const { return v_static.size(); }
+    size_t hemi_count() const { return v_hemi.size(); }
 };
 } // namespace xray::render::RENDER_NAMESPACE

@@ -121,6 +121,14 @@ public:
         else
             return objects_sleeping[_it - objects_active.size()];
     }
+
+    // Очередь на уничтожение. Объект уже снят с активных и спящих, но ещё жив и
+    // ещё раз обновится у планировщика - а значит, его визуал ещё разыменуют.
+    // Смене рендера на лету он нужен наравне с остальными.
+    [[nodiscard]]
+    IC u32 o_destroy_count() const { return u32(destroy_queue.size()); }
+
+    IC IGameObject* o_get_destroy_by_iterator(u32 _it) { return destroy_queue[_it]; }
     bool dump_all_objects();
 
 public:

@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Include/xrRender/WallMarkArray.h"
+#include "RendererRebuildable.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class dxWallMarkArray : public IWallMarkArray
+class dxWallMarkArray : public IWallMarkArray, public renderer_rebuildable
 {
 public:
     virtual ~dxWallMarkArray();
@@ -17,9 +18,16 @@ public:
 
     ref_shader* dxGenerateWallmark();
 
+    void renderer_release() override;
+    void renderer_rebuild() override;
+
 private:
     using ShaderVec = xr_vector<ref_shader>;
 
     ShaderVec m_CollideMarks;
+
+    // Списки текстур, из которых собраны следы: единственное, что переживает
+    // смену рендера.
+    xr_vector<shared_str> m_MarkNames;
 };
 } // namespace xray::render::RENDER_NAMESPACE

@@ -24,6 +24,12 @@ void light::vis_prepare(CBackend& cmd_list)
     if (frame < vis.frame2test)
         return;
 
+    // A query still pending here belongs to an earlier frame whose vis_update()
+    // never ran (the light left the package, or the frame was cut short).
+    // frame2test is only advanced by vis_update(), so we get here every frame
+    // and would otherwise overwrite query_id, leaking the query object.
+    vis_cancel();
+
     float safe_area = VIEWPORT_NEAR;
     {
         float a0 = deg2rad(RHost().View().fFOV * RHost().View().fASPECT / 2.f);
@@ -64,6 +70,14 @@ void light::vis_prepare(CBackend& cmd_list)
         cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
     RImplementation.Target->draw_volume(cmd_list, this);
     RImplementation.occq_end(vis.query_id);
+}
+
+void light::vis_cancel()
+{
+    if (!vis.pending)
+        return;
+    RImplementation.occq_cancel(vis.query_id);
+    vis.pending = false;
 }
 
 void light::vis_update()

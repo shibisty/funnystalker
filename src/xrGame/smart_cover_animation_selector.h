@@ -30,7 +30,6 @@ private:
     CPropertyStorage* m_storage;
     CAI_Stalker* m_object;
     animation_planner* m_planner;
-    IKinematicsAnimated* m_skeleton_animated;
     shared_str m_animation;
     float m_previous_time{ flt_max };
     bool m_first_time{ true };
@@ -38,6 +37,18 @@ private:
 
 private:
     action_base* current_operator() const;
+
+    // Скелет спрашиваем у объекта каждый раз, а не храним.
+    //
+    // Раньше он снимался один раз в конструкторе и жил столько же, сколько сам
+    // селектор, - то есть пока сталкер сидит в укрытии. Визуал за это время
+    // может смениться (смена рендера на лету пересоздаёт все скелеты уровня), и
+    // тогда указатель ведёт в освобождённую память: падение 0xC0000005 в
+    // select_animation на ID_Cycle. `animation().reload()` этот селектор не
+    // чинит - он про менеджер анимаций, а не про планировщик укрытия.
+    //
+    // Стоит запрос один dcast и делается не каждый кадр, а на смену анимации.
+    IKinematicsAnimated* skeleton() const;
 
 public:
     animation_selector(CAI_Stalker* object);

@@ -85,6 +85,13 @@ void CEnvironment::OnDeviceCreate()
             envDescriptor->on_device_create();
     }
 
+    // Пара была несимметричной: OnDeviceDestroy снимает CurrentEnv, а создать
+    // его обратно было некому. Пока OnDeviceCreate звали только из конструктора
+    // CEnvironment (больше ниоткуда), это не мешало - смешанного описания там
+    // ещё нет. Смене рендера на лету мешает: CurrentEnv - это то, что реально
+    // рисуется, и без его текстур небо остаётся чёрным.
+    CurrentEnv.on_device_create();
+
     Invalidate();
     OnFrame();
 }

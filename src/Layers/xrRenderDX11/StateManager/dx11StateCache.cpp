@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dx11StateCache.h"
+#include "Layers/xrRender/DeviceObjectCounters.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -46,6 +47,7 @@ template <>
 void dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC>::CreateState(
     D3D_RASTERIZER_DESC desc, ID3DRasterizerState** ppIState)
 {
+    xray::render::note_device_object(xray::render::dok_state);
     CHK_DX(HW.pDevice->CreateRasterizerState(&desc, ppIState));
 
 //	TODO: DX11: Remove this.
@@ -58,6 +60,7 @@ template <>
 void dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
     D3D_DEPTH_STENCIL_DESC desc, ID3DDepthStencilState** ppIState)
 {
+    xray::render::note_device_object(xray::render::dok_state);
     CHK_DX(HW.pDevice->CreateDepthStencilState(&desc, ppIState));
 
 //	TODO: DX11: Remove this.
@@ -69,6 +72,7 @@ void dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
 template <>
 void dx11StateCache<ID3DBlendState, D3D_BLEND_DESC>::CreateState(D3D_BLEND_DESC desc, ID3DBlendState** ppIState)
 {
+    xray::render::note_device_object(xray::render::dok_state);
     CHK_DX(HW.pDevice->CreateBlendState(&desc, ppIState));
 
 //	TODO: DX11: Remove this.

@@ -30,5 +30,14 @@ public:
 
     IGame_ObjectPool();
     virtual ~IGame_ObjectPool();
+
+    // Заготовленные объекты - тоже держатели визуалов.
+    //
+    // prefetch() создаёт их заранее и складывает сюда; в CObjectList они не
+    // попадают вовсе, поэтому смена рендера их не видела и оставляла с
+    // указателями в пул моделей умершего рендера. Наружу это выходило на выходе
+    // из игры: ObjectPool::clear() -> ~CGameObject -> cNameVisual_set ->
+    // model_Delete -> CModelPool::DeleteInternal падал на V->Depart().
+    const xr_vector<IGameObject*>& prefetched() const { return m_PrefetchObjects; }
 };
 //-----------------------------------------------------------------------------------------------------------

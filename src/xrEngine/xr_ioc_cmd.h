@@ -30,6 +30,12 @@
 
 extern ENGINE_API bool renderer_allow_override; // allows to change renderer setting
 
+// Поднят на время самого свопа. Шаг 5 в CEngineAPI::SwitchRenderer пишет
+// консольную переменную "renderer", чтобы GetString отражал новый режим, - а
+// запись в эту переменную теперь сама заказывает своп. Без флага получился бы
+// лишний полный своп следом за каждым настоящим.
+extern ENGINE_API bool renderer_switch_applying;
+
 class ENGINE_API IConsole_Command
 {
 public:

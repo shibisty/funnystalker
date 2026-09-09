@@ -123,6 +123,8 @@ target_sources(xrRender_GL PRIVATE
     ../xrRender/Light_Render_Direct.cpp
     ../xrRender/Light_Render_Direct.h
     ../xrRender/light_smapvis.cpp
+    ../xrRender/RendererRebuildable.cpp
+    ../xrRender/RendererRebuildable.h
     ../xrRender/light_smapvis.h
     ../xrRender/LightTrack.cpp
     ../xrRender/LightTrack.h

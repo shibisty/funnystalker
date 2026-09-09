@@ -311,6 +311,15 @@ public:
 #endif
 public:
     IC IKinematics* PKinematics() { return m_pKinematics; }
+
+    // Перенацелить оболочку на другой скелет ТОЙ ЖЕ модели.
+    //
+    // Единственный указатель на скелет во всей оболочке - вот этот: элементы
+    // (CPHElement) хранят только НОМЕР кости и ходят к скелету через
+    // m_shell->PKinematics(). Поэтому смена рендера, которая пересоздаёт визуал,
+    // чинится парой ZeroCallbacks() до подмены и SetKinematics() + SetCallbacks()
+    // после, без перестройки самой оболочки и без потери физического состояния.
+    IC void SetKinematics(IKinematics* K) { m_pKinematics = K; }
     ////////////////////////////////////////////////////IPhysicsShell///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual const Fmatrix& XFORM() const { return CPhysicsBase::XFORM(); }
     virtual const IPhysicsElement& Element(u16 index) const { return *get_ElementByStoreOrder(index); };

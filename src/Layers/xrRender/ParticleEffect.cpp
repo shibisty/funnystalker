@@ -91,6 +91,8 @@ CParticleEffect::CParticleEffect()
     m_DestroyCallback = nullptr;
     m_CollisionCallback = nullptr;
     m_XFORM.identity();
+    m_ParentXFORM.identity();
+    m_ParentUsesXFORM = FALSE;
 }
 CParticleEffect::~CParticleEffect()
 {
@@ -126,6 +128,9 @@ void CParticleEffect::RefreshShader()
 
 void CParticleEffect::UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM)
 {
+    m_ParentXFORM.set(m);
+    m_ParentUsesXFORM = bXFORM;
+
     m_RT_Flags.set(flRT_XFORM, bXFORM);
     if (bXFORM)
         m_XFORM.set(m);

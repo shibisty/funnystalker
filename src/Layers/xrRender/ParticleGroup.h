@@ -77,6 +77,11 @@ class ECORE_API CParticleGroup : public dxParticleCustom
     const CPGDef* m_Def{};
     float m_CurrentTime{};
     Fvector m_InitialPosition{};
+
+    // Последнее, что пришло в UpdateParent(): матрица и признак того, как её
+    // применили. Объект этого не хранит - см. IParticleCustom::GetParent.
+    Fmatrix m_ParentXFORM{};
+    BOOL m_ParentUsesXFORM{ FALSE };
     Lock render_lock{};
 
 public:
@@ -159,6 +164,14 @@ public:
     }
 
     virtual u32 ParticlesCount();
+
+    // См. IParticleCustom::GetParent: место эффекта знает визуал, а не объект.
+    // Новые виртуальные методы - строго в конец класса (правило 17).
+    virtual void GetParent(Fmatrix& m, BOOL& bXFORM) const
+    {
+        m.set(m_ParentXFORM);
+        bXFORM = m_ParentUsesXFORM;
+    }
 };
 }
 //----------------------------------------------------

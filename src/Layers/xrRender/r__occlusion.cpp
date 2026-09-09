@@ -2,6 +2,7 @@
 #include "r__occlusion.h"
 
 #include "QueryHelper.h"
+#include "DeviceObjectCounters.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -62,6 +63,7 @@ u32 R_occlusion::occq_begin(u32& ID)
     }
 
     RImplementation.BasicStats.OcclusionQueries++;
+    note_device_object(dok_query_begin);
     if (!fids.empty())
     {
         ID = fids.back();
@@ -127,10 +129,42 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
         pool.emplace(pool.begin() + it + 1, std::move(Q));
     }
 
+    note_device_object(dok_query_get);
+
     // remove from used and shrink as nesessary
     used[ID].Q = 0;
     fids.emplace_back(ID);
     ID = 0;
     return fragments;
+}
+
+void R_occlusion::occq_cancel(u32& ID)
+{
+    if (!enabled || ID == iInvalidHandle)
+        return;
+
+    ScopeLock lock{ &render_lock };
+
+    if (ID >= used.size() || !used[ID].Q)
+    {
+        // the pool has already been destroyed, or the id is stale
+        ID = 0;
+        return;
+    }
+
+    // The result is deliberately not read: GetData would spin on D3D11 and
+    // block outright on GL. Both APIs allow the object to be begun again with
+    // the previous result simply discarded - which is what we want here.
+    Query& Q = used[ID];
+    // insert at the front - such a query is reused last, so the GPU gets the
+    // maximum time before the object is begun again
+    pool.emplace(pool.begin(), std::move(Q));
+
+    note_device_object(dok_query_get);
+    note_device_object(dok_query_cancel);
+
+    used[ID].Q = 0;
+    fids.emplace_back(ID);
+    ID = 0;
 }
 } // namespace xray::render::RENDER_NAMESPACE

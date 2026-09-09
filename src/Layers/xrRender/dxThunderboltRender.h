@@ -1,10 +1,13 @@
 #pragma once
 
 #include "Include/xrRender/ThunderboltRender.h"
+#include "RendererRebuildable.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class dxThunderboltRender : public IThunderboltRender
+// См. dxRainRender: описания геометрии построены поверх динамических буферов
+// рендера и свопа не переживают.
+class dxThunderboltRender : public IThunderboltRender, public renderer_rebuildable
 {
 public:
     dxThunderboltRender();
@@ -14,7 +17,12 @@ public:
 
     virtual void Render(ThunderboltData& owner);
 
+    void renderer_release() override;
+    void renderer_rebuild() override;
+
 private:
+    void create_resources();
+
     ref_geom hGeom_model;
     ref_geom hGeom_gradient;
 };

@@ -652,6 +652,11 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
             ShaderTypeTraits<T>::GetShaderExt());
         FS.update_path(cname, "$game_shaders$", cname);
 
+        // Запомнить до подмены на заглушку: ниже cname перезаписывается путём
+        // stub_default, и сообщение об ошибке назвало бы не тот шейдер.
+        string_path requested;
+        xr_strcpy(requested, cname);
+
         // Try to open
         IReader* file = FS.r_open(cname);
 
@@ -717,7 +722,22 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
             goto fallback;
         }
 
-        CHECK_OR_EXIT(!FAILED(_hr), "Your video card doesn't meet game requirements.\n\nTry to lower game settings.");
+        // Долг закрыт: сообщение называет шейдер, цель компиляции и код ошибки.
+        // Без них диалог отправлял искать неисправность в настройках, тогда как
+        // виноват мог быть один конкретный шейдер - именно так выглядел переход
+        // R2 -> R4 при смене рендера на лету, где устройство осталось уровня
+        // DX10 и ps_5_0 не создавался. Компиляторные ошибки по-прежнему выше в
+        // логе, здесь только опознание.
+        if (FAILED(_hr))
+        {
+            string512 detail;
+            xr_sprintf(detail,
+                "Shader failed: %s (%s), hr = 0x%08x.\n\n"
+                "The compiler errors are in the log above.\n"
+                "Your video card may not meet game requirements - try to lower game settings.",
+                requested, c_target, u32(_hr));
+            CHECK_OR_EXIT(false, detail);
+        }
 
         return sh;
     }

@@ -5,6 +5,7 @@
 
 #include "stdafx.h"
 #include "IGame_Persistent.h" // g_pGamePersistent (renderer_switch)
+#include "IGame_Level.h"      // g_pGameLevel      (renderer_switch)
 
 #include "EngineAPI.h"
 #include "XR_IOConsole.h"
@@ -127,6 +128,7 @@ void CEngineAPI::Destroy()
 }
 
 extern ENGINE_API bool renderer_allow_override;
+extern ENGINE_API bool renderer_switch_applying;
 
 void CEngineAPI::SwitchRenderer(pcstr mode)
 {
@@ -165,17 +167,82 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         return;
     }
 
+    // Подложка на время свопа: имя текстуры и имя файла под ним.
+    constexpr pcstr backdrop_texture = "renderer_switch_backdrop";
+    constexpr pcstr backdrop_file = "renderer_switch_backdrop.dds";
+
     Msg("~ renderer_switch: %s -> %s", Console->GetString("renderer"), target_mode);
     const u32 t0 = Device.TimerAsync();
 
+    // Память до и после - чтобы «растёт при каждом свопе» стало числом.
+    //
+    // Разделяет две разные беды: рост кучи (объекты игры и рендера, которые
+    // никто не удалил) и удержание устройства D3D (объекты живы, но кучу почти
+    // не занимают). Лечатся они в разных местах, а на глаз выглядят одинаково.
+    const size_t mem_before = Memory.mem_usage();
+
+    // Экран загрузки на время свопа - в минимальный режим: остаётся строка
+    // стадии, заставка с логотипом уровня и советами не рисуется. Смысл горячей
+    // смены рендера в том, чтобы видеть, как меняется картинка, а не в том,
+    // чтобы закрыть её на две секунды заставкой.
+    const bool minimal_loading_screen = (g_pGameLevel != nullptr);
+    if (g_pGamePersistent && minimal_loading_screen)
+    {
+        // Подложка: снимок последнего кадра ДО сноса устройства.
+        //
+        // Иначе минимальный экран чистит буфер в чёрный, и полторы секунды
+        // свопа зритель смотрит в темноту - ровно то, чего мы избегали, убирая
+        // заставку. Снимок кладём в $game_saves$: загрузчик текстур ищет и там,
+        // так что подложка потом создаётся обычным InitTexture по имени, без
+        // отдельного пути для сырых пикселей.
+        //
+        // Снимаем ДО всего остального: дальше по коду устройство умрёт, и цели
+        // кадра уже не будет.
+        string_path backdrop_path;
+        FS.update_path(backdrop_path, "$game_saves$", backdrop_file);
+        GEnv.Render->Screenshot(IRender::SM_FOR_BACKDROP, backdrop_path);
+
+        g_pGamePersistent->SetLoadingScreenBackdrop(backdrop_texture);
+        g_pGamePersistent->SetLoadingScreenMinimal(true);
+    }
+
+    // Остановить игровое время на время свопа.
+    //
+    // Своп идёт полторы-три секунды, и всё это время часы шли. Планировщик
+    // потом догонял пропуск одним огромным шагом, монстры успевали подумать
+    // раньше, чем пересчитано их положение на ИИ-сетке, и в сетку уходил
+    // u32(-1). Пять падений подряд - разные функции, одна причина: дог в
+    // CControlPathBuilder, CRestrictedObject::accessible, CControlDirection,
+    // CBaseLevelPathManager, CControlPathBuilderBase.
+    //
+    // Заслоны в этих пяти местах остаются страховкой, но настоящий ответ здесь:
+    // обычная загрузка уровня время тоже не пускает, и своп ничем от неё не
+    // отличается. bTimer - да, bSound - нет: звук за две секунды тишины никто
+    // не поблагодарит, а его пауза тянет за собой отдельную механику эмиттеров.
+    const bool pause_time = (g_pGameLevel != nullptr);
+    if (pause_time)
+        Device.Pause(true, true, false, "renderer_switch");
+
     // 0. The game-persistent layer (UI, fonts, environment, main menu) owns
-    //    every renderer object that lives outside a level. Rather than teach
-    //    each holder to re-materialise, take it down the same way app
-    //    shutdown does and bring it back after the swap (approach A: the
-    //    level itself is reloaded by the caller). The main-menu guard in
-    //    CCC_RendererSwitch guarantees no level is loaded here.
-    const bool hadPersistent = g_pGamePersistent != nullptr;
-    if (hadPersistent)
+    //    every renderer object that lives outside a level. From the main menu
+    //    it is the *only* holder, so taking it down the way app shutdown does
+    //    and bringing it back after the swap is the whole job.
+    //
+    //    With a level loaded that is not an option. OnAppEnd() is application
+    //    shutdown, not a renderer step: besides the UI it runs
+    //    clean_game_globals() and GMLib.Unload(), and the live level holds
+    //    references into both. It also deletes GEnv.UI, which the in-game UI
+    //    rebuild (CHUDManager::OnUIReset) dereferences - that is exactly how
+    //    the forced attempt died, in CUIFocusSystem::UnregisterFocusable on a
+    //    null UI core.
+    //
+    //    So with a level loaded the layer stays, and the reset notifiers at
+    //    the end do the re-materialising instead.
+    const bool levelLoaded = g_pGameLevel != nullptr;
+    const bool cyclePersistent = (g_pGamePersistent != nullptr) && !levelLoaded;
+    if (levelLoaded)
+        Msg("~ renderer_switch: level is loaded - keeping the game-persistent layer");
+    if (cyclePersistent)
     {
         Msg("~ renderer_switch: shutting down the game-persistent layer");
         FlushLog();
@@ -184,9 +251,38 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         g_pGamePersistent = nullptr;
     }
 
-    // 1. Release every renderer-created object held across engine/game.
+    // 1. Release every renderer-created object held across engine/game. The
+    //    holders live in the game module (CRendererSwitchHolder): object
+    //    visuals, particles, the player HUD, the environment. Everything they
+    //    hold was minted by the old model pool and resource manager, both of
+    //    which die two steps below - that is why the first *completed* swap
+    //    died at address 0 on the very next frame.
     FlushLog();
+    GEnv.Render->log_device_refs_named("before holders detach");
     RenderReset_DetachAll();
+    GEnv.Render->log_device_refs_named("after holders detach");
+
+    // 1b. The renderer's own level state - sectors, portals, static visuals,
+    //     HOM, details, level shaders - which the new renderer has never seen.
+    //     After the holders, because model_Delete has to reach a live pool.
+    if (levelLoaded)
+    {
+        GEnv.Render->log_device_refs_named("before level_Unload");
+        GEnv.Render->level_Unload();
+        GEnv.Render->log_device_refs_named("after level_Unload");
+        Msg("~ renderer_switch: renderer-side level state unloaded");
+        FlushLog();
+    }
+
+    // 1c. Renderer-side wrappers that hold a ref_shader of their own: UI
+    //     shaders, fonts, wallmark arrays, textured lights. Until this ran, the
+    //     old device kept 2462 live references at HW.DestroyDevice() - it was
+    //     never destroyed at all, and a second full device next to it made the
+    //     driver reset the GPU in the middle of loading the new level.
+    GEnv.Render->log_device_refs_named("before renderer_detach");
+    GEnv.Render->renderer_detach();
+    GEnv.Render->log_device_refs_named("after renderer_detach");
+    FlushLog();
 
     // 2. Renderer-scoped teardown -- keeps the window, seq* lists and game.
     Device.RendererDrop();
@@ -205,9 +301,11 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     {
         const bool prev = renderer_allow_override;
         renderer_allow_override = true;
+        renderer_switch_applying = true; // иначе запись заказала бы ещё один своп
         string64 buf;
         xr_sprintf(buf, "renderer %s", target_mode);
         Console->Execute(buf);
+        renderer_switch_applying = false;
         renderer_allow_override = prev;
     }
 
@@ -216,15 +314,44 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     Device.RendererBringup();
     FlushLog();
 
-    // 7. Re-create renderer-held objects against the new renderer.
+    // 6b. Mirror of 1c, and it has to come FIRST: level_Load() drives the
+    //     loading screen, the loading screen draws text, and text needs the
+    //     font shader that 1c released. Doing this after level_Load faulted in
+    //     dxFontRender::OnRender on a null shader. Nothing here depends on
+    //     level state - UI shaders, fonts, wallmarks and light accumulators are
+    //     all global blenders, available as soon as the device is up.
+    GEnv.Render->renderer_attach();
+    FlushLog();
+
+    // 6b'. Подложку - заново, ДО загрузки уровня.
+    //
+    //      level_Load() гоняет экран загрузки со сменой стадий, то есть рисует
+    //      кадры, а текстура подложки к этому моменту принадлежала мёртвому
+    //      ресурсному менеджеру. Шейдер себя пересобирает сам (dxUIShader -
+    //      renderer_rebuildable), но объект текстуры надо завести заново на
+    //      новом менеджере, иначе всю загрузку зритель смотрит в чёрное - это и
+    //      были те самые «часть времени».
+    if (g_pGamePersistent && minimal_loading_screen)
+        g_pGamePersistent->SetLoadingScreenBackdrop(backdrop_texture);
+
+    // 6c. Mirror of 1b. The level files stay mounted under $level$ for the whole
+    //     session, so re-opening the stream is all it takes.
+    if (levelLoaded)
+    {
+        IReader* levelStream = FS.r_open("$level$", "level");
+        R_ASSERT2(levelStream, "renderer_switch: cannot reopen the level file");
+        GEnv.Render->level_Load(levelStream);
+        FS.r_close(levelStream);
+        Msg("~ renderer_switch: renderer-side level state loaded");
+        FlushLog();
+    }
+
+    // 7. Re-create what the holders released, now against the new renderer and
+    //    on top of the level it has just loaded.
     RenderReset_AttachAll();
 
-    // 8. Nudge reset-aware subsystems to rebuild swap-chain/UI state.
-    Device.seqDeviceReset.Process();
-    Device.seqUIReset.Process();
-
-    // 9. Bring the game-persistent layer back on top of the new renderer.
-    if (hadPersistent && gameModule)
+    // 8. Bring the game-persistent layer back on top of the new renderer.
+    if (cyclePersistent && gameModule)
     {
         Msg("~ renderer_switch: restarting the game-persistent layer");
         FlushLog();
@@ -233,8 +360,56 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         g_pGamePersistent->OnAppStart();
     }
 
-    // 10. Warm caches so the first visible frame isn't a hitch.
-    Device.PreCache(20, false);
+    // 9. Only now nudge the reset-aware subsystems. Order matters: with a level
+    //    loaded CHUDManager::OnUIReset() rebuilds the whole in-game UI, and a
+    //    rebuild needs GEnv.UI to exist. Doing this before step 8 worked only
+    //    because the main menu has no CHUDManager to notify.
+    Device.seqDeviceReset.Process();
+    Device.seqUIReset.Process();
+
+    // 10. Загрузить текстуры. Это не прогрев, а обязательный шаг.
+    //
+    //     Текстура, созданная ресурсным менеджером, поднимается с диска ЛЕНИВО -
+    //     на первой привязке (CTexture::apply_load зовёт Load()). Пока её никто
+    //     не привязал, surface у неё нулевой, а surface_get() ничего не грузит и
+    //     молча отдаёт ноль.
+    //
+    //     Почти всем текстурам это безразлично: их привязывает шейдер в первом
+    //     же кадре. Но есть те, чью поверхность только ЧИТАЮТ и перекладывают в
+    //     чужой $user$-объект. Такова `sky_texture_env` - куб окружения: его
+    //     поверхность копируется в $user$env_s0/s1, и привязывают уже их. Сам он
+    //     не привязывается никогда.
+    //
+    //     При обычной загрузке уровня всё это грузит DeferredUpload() внутри
+    //     PreCache ("Loading textures..."). Своп на загруженном уровне PreCache
+    //     не заказывает - и куб окружения оставался пустым НАВСЕГДА. В кадре это
+    //     выглядело так: прямое солнце и тени от него идеальны, а всё затенённое
+    //     - ровная чернота, потому что затенённые пиксели берут `env_color`,
+    //     помноженный на выборку из пустого куба. Замер назвал это одной
+    //     строкой: `env cubes: e0=NULL e1=NULL`.
+    //
+    //     Поэтому загрузку текстур зовём всегда, а прогревом кадров по-прежнему
+    //     не пользуемся - он поднимает load_screen_renderer и показывает экран
+    //     загрузки поверх картинки всё время прогрева.
+    GEnv.Render->ResourcesDeferredUpload();
+
+    if (!levelLoaded)
+        Device.PreCache(20, false);
+
+    if (g_pGamePersistent && minimal_loading_screen)
+    {
+        g_pGamePersistent->SetLoadingScreenBackdrop(nullptr);
+        g_pGamePersistent->SetLoadingScreenMinimal(false);
+        g_pGamePersistent->ShowLoadingScreen(false);
+    }
+
+    if (pause_time)
+        Device.Pause(false, true, false, "renderer_switch");
+
+    const size_t mem_after = Memory.mem_usage();
+    Msg("~ renderer_switch: heap %u Kb -> %u Kb (%+d Kb)",
+        u32(mem_before / 1024), u32(mem_after / 1024),
+        int(s64(mem_after) - s64(mem_before)) / 1024);
 
     Msg("~ renderer_switch: done [%s] in %u ms", target_mode, Device.TimerAsync() - t0);
     FlushLog();

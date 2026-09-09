@@ -45,16 +45,42 @@ void CStateGroupDragAbstract::initialize()
         IKinematics* m_K;
         u16 const* use_bones;
         int m_bone_number;
-        callback(IKinematics* K, u16 const* ub, int const& bone_number)
-            : m_K(K), use_bones(ub), m_bone_number(bone_number)
+        shared_str m_visual;
+        callback(IKinematics* K, u16 const* ub, int const& bone_number, const shared_str& visual)
+            : m_K(K), use_bones(ub), m_bone_number(bone_number), m_visual(visual)
         {
         }
 
         bool operator()(u16 bone)
         {
+            // Подъём по иерархии костей от кости элемента физической оболочки к
+            // корню скелета. Своего ограничителя у цикла нет: он верит, что
+            // номер кости принадлежит ЭТОМУ скелету и что цепочка родителей
+            // упирается в корень. Номер приходит из CPHElement::m_SelfID, то
+            // есть из оболочки, а скелет берётся из текущего визуала трупа - две
+            // разные сущности, обязанные совпадать, но проверки на это нигде
+            // нет. Стоит им разойтись (чужой номер, оборванная цепочка) -
+            // LL_GetData() читает за границей вектора, родитель приходит
+            // случайный, и кадр не кончается никогда: движок висит намертво,
+            // процесс приходится убивать.
+            //
+            // Ограничитель ниже стоит ровно два сравнения и превращает зависание
+            // в строку лога с именем модели.
+            const u16 root = m_K->LL_GetBoneRoot();
+            const u16 bone_count = m_K->LL_BoneCount();
+
             u16 bi = bone;
-            for (; m_K->LL_GetBoneRoot() != bi;)
+            for (u16 step = 0; bi != root; ++step)
             {
+                if (bi >= bone_count || step > bone_count)
+                {
+                    Msg("! capture bone callback: bone %u of [%s] does not reach root %u "
+                        "(%u bones, %u step(s) walked) - skeleton and physics shell disagree",
+                        u32(bone), m_visual.size() ? m_visual.c_str() : "?", u32(root),
+                        u32(bone_count), u32(step));
+                    return false;
+                }
+
                 struct cmp_pred
                 {
                     cmp_pred(u16 i) : m_id(i) {}
@@ -70,7 +96,7 @@ void CStateGroupDragAbstract::initialize()
             }
             return false;
         }
-    } cb(K, vbones, bone_number);
+    } cb(K, vbones, bone_number, this->object->EatedCorpse->cNameVisual());
 
     this->object->character_physics_support()->movement()->PHCaptureObject(
         const_cast<CEntityAlive*>(this->object->EatedCorpse), &cb);

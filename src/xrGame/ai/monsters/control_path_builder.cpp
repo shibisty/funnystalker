@@ -247,6 +247,26 @@ bool CControlPathBuilder::is_moving_on_path()
 bool CControlPathBuilder::get_node_in_radius(
     u32 src_node, float min_radius, float max_radius, u32 attempts, u32& dest_node)
 {
+    // Номер узла приходит снаружи и бывает недействительным.
+    //
+    // Половина вызывающих передаёт сюда `ai_location().level_vertex_id()`, а он
+    // равен u32(-1), пока положение объекта на ИИ-сетке не пересчитано. Дальше
+    // `vertex_position()` индексирует массив узлов без проверки (VERIFY внутри
+    // из релиза вырезан) и читает за его границей - падение 0xC0000005 в
+    // CLevelGraph::vertex_position, пришедшее из CMonsterHome::
+    // get_place_in_mid_home. Ниже по этой же функции автор действительность
+    // номера проверяет, а на входе - нет.
+    //
+    // Возврат false здесь безопасен: все вызывающие либо проверяют результат,
+    // либо оставляют dest_node нетронутым и разбираются с u32(-1) сами.
+    if (!ai().level_graph().valid_vertex_id(src_node))
+    {
+        Msg("! %s: get_node_in_radius called with an invalid node %u",
+            CControl_Com::m_object ? CControl_Com::m_object->cName().c_str() : "?", src_node);
+        dest_node = u32(-1);
+        return false;
+    }
+
     Fvector vertex_position = ai().level_graph().vertex_position(src_node);
 
     for (u32 i = 0; i < attempts; i++)
