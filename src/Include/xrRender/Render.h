@@ -151,6 +151,15 @@ public:
         SM_FOR_CUBEMAP = 1, // tga, name used as postfix
         SM_FOR_GAMESAVE = 2, // dds/dxt1,name used as full-path
         SM_FOR_LEVELMAP = 3, // tga, name used as postfix (level_name)
+
+        // Подложка для смены рендера: несжатый dds по полному пути, name -
+        // полный путь. Кадр уменьшается вдвое - подложка живёт полторы секунды
+        // и разглядывать её никто не будет, а запись вчетверо короче.
+        //
+        // Значение добавлено В КОНЕЦ: перечисление расширяется без сдвига чего
+        // бы то ни было, а сам Screenshot() уже есть в интерфейсе, так что
+        // таблица виртуальных методов не меняется (правило 17).
+        SM_FOR_BACKDROP = 4,
     };
 
     enum RenderContext
@@ -279,6 +288,7 @@ public:
     virtual void level_Load(IReader* fs) = 0;
     virtual void level_Unload() = 0;
 
+
     void shader_option_skinning(s32 mode) { m_skinning = mode; }
     virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
         void*& result) = 0;
@@ -400,6 +410,26 @@ public:
 
     virtual RenderContext GetCurrentContext() const = 0;
     virtual void MakeContextCurrent(RenderContext context) = 0;
+
+    // ВНИМАНИЕ: новые методы добавлять ТОЛЬКО В КОНЕЦ этого класса.
+    // Вставка в середину сдвигает все последующие слоты таблицы виртуальных
+    // функций, а модули собираются по отдельности: xrGame, собранный до
+    // вставки, вызовет по старому номеру уже другой метод. 8 сентября это
+    // стоило цикла - `GEnv.Render->model_Create()` из непересобранного xrGame
+    // ушёл мимо и уронил загрузку уровня в player_hud::load().
+    //
+    // Смена рендера на лету. Обёртки, которые держат ref_shader/ref_texture
+    // (шейдеры интерфейса, шрифты, массивы следов, свет с текстурой), отпускают
+    // их до сноса устройства и создают заново по имени после подъёма. Без этого
+    // старое устройство не уничтожается вовсе, и второе живёт рядом с ним - что
+    // и заканчивалось DXGI_ERROR_DEVICE_REMOVED посреди загрузки уровня.
+    virtual void renderer_detach() {}
+    virtual void renderer_attach() {}
+
+    // Число живых ссылок на устройство с меткой фазы. Своп разбирает рендер в
+    // пять шагов, и одна цифра «на выходе» говорит только «не отпустили», но не
+    // говорит где. 0 - устройства нет или API его не считает.
+    virtual u32 log_device_refs_named(pcstr /*stage*/) { return 0; }
 };
 
 // resources: destruction goes back to the active renderer

@@ -5,12 +5,13 @@
 #if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER==R_GL)
 #include "Light_Package.h"
 #include "light_smapvis.h"
+#include "RendererRebuildable.h"
 #include "light_gi.h"
 #endif //(RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4) || (RENDER==R_GL)
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class light : public IRender_Light, public SpatialBase
+class light : public IRender_Light, public SpatialBase, public renderer_rebuildable
 {
 public:
     struct
@@ -55,6 +56,11 @@ public:
     ref_shader s_spot;
     ref_shader s_point;
     ref_shader s_volumetric;
+
+    // Имя проективной текстуры: шейдеры света создаются только из set_texture(),
+    // и после смены рендера восстановить их можно лишь по нему. У большинства
+    // динамических источников оно пустое - шейдеров у них и нет.
+    shared_str m_texture_name;
 
 #if (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
     ref_shader s_spot_msaa[8];
@@ -162,6 +168,10 @@ public:
     void xform_calc();
     void vis_prepare(CBackend& cmd_list);
     void vis_update();
+    void vis_cancel(); // drop an outstanding visibility query nobody will read
+
+    void renderer_release() override;
+    void renderer_rebuild() override;
     void Export(light_Package& dest);
     void set_attenuation_params(float a0, float a1, float a2, float fo);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4) || (RENDER==R_GL)

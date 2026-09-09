@@ -119,6 +119,19 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         createDeviceFlags |= D3D_CREATE_DEVICE_DEBUG;
 #endif
 
+    // Слой отладки по требованию и в релизе тоже.
+    //
+    // Без него ReportLiveDeviceObjects не отвечает ничего, а искать утечку
+    // устройства больше нечем. Слой ставится отдельным компонентом Windows
+    // ("Graphics Tools"), поэтому создание с ним может не удаться - ниже стоит
+    // повтор без флага.
+    const bool want_debug_layer = strstr(Core.Params, "-d3d_debug") != nullptr;
+    if (want_debug_layer)
+    {
+        createDeviceFlags |= D3D_CREATE_DEVICE_DEBUG;
+        Log("~ D3D11 debug layer requested (-d3d_debug)");
+    }
+
     HRESULT R;
 
     D3D_FEATURE_LEVEL featureLevels[] =
@@ -165,6 +178,22 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         R = createDevice(featureLevels, std::size(featureLevels));
         if (FAILED(R))
             R = createDevice(featureLevels2, std::size(featureLevels2));
+    }
+
+    // Слоя отладки может не оказаться в системе - тогда повторяем без него,
+    // иначе запуск с -d3d_debug просто не поднимется.
+    if (FAILED(R) && want_debug_layer)
+    {
+        Log("! D3D11 debug layer is not available, creating the device without it");
+        createDeviceFlags &= ~u32(D3D_CREATE_DEVICE_DEBUG);
+        if (DX10Only)
+            R = createDevice(featureLevels3, std::size(featureLevels3));
+        else
+        {
+            R = createDevice(featureLevels, std::size(featureLevels));
+            if (FAILED(R))
+                R = createDevice(featureLevels2, std::size(featureLevels2));
+        }
     }
 
     if (SUCCEEDED(R))
@@ -419,6 +448,73 @@ bool CHW::ThisInstanceIsGlobal() const
     return this == &HW;
 }
 
+void CHW::ReportLiveObjects(pcstr when)
+{
+    if (!pDevice)
+        return;
+
+    ID3D11Debug* debug = nullptr;
+    if (FAILED(pDevice->QueryInterface(__uuidof(ID3D11Debug), reinterpret_cast<void**>(&debug))) || !debug)
+    {
+        Msg("~ live objects [%s]: the D3D11 debug layer is off - start with -d3d_debug", when);
+        return;
+    }
+
+    ID3D11InfoQueue* queue = nullptr;
+    pDevice->QueryInterface(__uuidof(ID3D11InfoQueue), reinterpret_cast<void**>(&queue));
+    if (queue)
+    {
+        // По умолчанию очередь хранит 1024 сообщения и молча теряет остальные -
+        // первый отчёт упёрся в этот предел и не показал ни итоговой строки, ни
+        // объектов других типов.
+        //
+        // Снимает ограничение UINT64_MAX, а НЕ ноль: ноль означает «не хранить
+        // ничего». С нулём GetNumStoredMessages() вернула 0xFFFFFFFE, цикл ниже
+        // пошёл забирать четыре миллиарда сообщений, и движок завис на свопе -
+        // моё же правило 19, нарушенное в моём же приборе.
+        queue->SetMessageCountLimit(UINT64_MAX);
+        queue->ClearStoredMessages();
+    }
+
+    debug->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
+
+    if (queue)
+    {
+        // Ограничитель на всякий случай: сколько бы очередь ни назвала, столько
+        // строк в лог не нужно, а зависать на выдуманном числе - тем более.
+        constexpr u64 max_lines = 8192;
+
+        // Числу сообщений верить нельзя: GetNumStoredMessages() возвращает здесь
+        // 0xFFFFFFFE. Идём, пока GetMessage отдаёт сообщения, и считаем сами.
+        u64 printed = 0;
+        for (u64 i = 0; i < max_lines; ++i)
+        {
+            SIZE_T length = 0;
+            if (FAILED(queue->GetMessage(i, nullptr, &length)) || !length)
+                break;
+
+            auto* message = static_cast<D3D11_MESSAGE*>(xr_malloc(length));
+            if (SUCCEEDED(queue->GetMessage(i, message, &length)) && message->pDescription)
+            {
+                Msg("~   %s", message->pDescription);
+                ++printed;
+            }
+            xr_free(message);
+        }
+        Msg("~ live objects [%s]: %u line(s)%s", when, u32(printed),
+            (printed == max_lines) ? " (truncated)" : "");
+
+        queue->ClearStoredMessages();
+        _RELEASE(queue);
+    }
+    else
+    {
+        Msg("! live objects [%s]: no info queue - the report went to the debugger output", when);
+    }
+
+    _RELEASE(debug);
+}
+
 void CHW::DestroyDevice()
 {
     if (ThisInstanceIsGlobal()) // only if we are global HW
@@ -451,6 +547,10 @@ void CHW::DestroyDevice()
     _RELEASE(pDevice3);
 #endif
     _SHOW_REF("refCount:pDevice:", pDevice);
+
+    // Последний момент, когда ещё можно спросить устройство, кто его держит.
+    ReportLiveObjects("before the last release");
+
     _RELEASE(pDevice);
     DestroyD3D();
 }

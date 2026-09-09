@@ -33,6 +33,14 @@ public:
     Fmatrix m_XFORM;
 
 protected:
+    // Последнее, что пришло в UpdateParent(): матрица и признак того, как её
+    // применили. m_XFORM хранит только ветку bXFORM==TRUE, а вторая ветка уходит
+    // в список действий и обратно не читается. Для восстановления эффекта на
+    // новом визуале нужны обе.
+    Fmatrix m_ParentXFORM;
+    BOOL m_ParentUsesXFORM;
+
+protected:
     DestroyCallback m_DestroyCallback;
     CollisionCallback m_CollisionCallback;
 
@@ -99,6 +107,12 @@ public:
     void SetBirthDeadCB(PAPI::OnBirthParticleCB bc, PAPI::OnDeadParticleCB dc, void* owner, u32 p) const;
 
     virtual u32 ParticlesCount();
+
+    virtual void GetParent(Fmatrix& m, BOOL& bXFORM) const
+    {
+        m.set(m_ParentXFORM);
+        bXFORM = m_ParentUsesXFORM;
+    }
 };
 void OnEffectParticleBirth(void* owner, u32 param, PAPI::Particle& m, u32 idx);
 void OnEffectParticleDead(void* owner, u32 param, PAPI::Particle& m, u32 idx);

@@ -23,7 +23,11 @@ const int max_particles = 1000;
 const int particles_cache = 400;
 const float particles_time = .3f;
 
-dxRainRender::dxRainRender()
+dxRainRender::dxRainRender() { create_resources(); }
+
+dxRainRender::~dxRainRender() { destroy_resources(); }
+
+void dxRainRender::create_resources()
 {
     IReader* F = FS.r_open("$game_meshes$", "dm" DELIMITER "rain.dm");
     VERIFY3(F, "Can't open file.", "dm" DELIMITER "rain.dm");
@@ -38,7 +42,18 @@ dxRainRender::dxRainRender()
     FS.r_close(F);
 }
 
-dxRainRender::~dxRainRender() { RImplementation.model_Delete(DM_Drop); }
+void dxRainRender::destroy_resources()
+{
+    hGeom_Rain.destroy();
+    hGeom_Drops.destroy();
+    SH_Rain.destroy();
+    if (DM_Drop)
+        RImplementation.model_Delete(DM_Drop);
+    DM_Drop = nullptr;
+}
+
+void dxRainRender::renderer_release() { destroy_resources(); }
+void dxRainRender::renderer_rebuild() { create_resources(); }
 void dxRainRender::Copy(IRainRender& _in) { *this = *(dxRainRender*)&_in; }
 
 void dxRainRender::Render(IRainSim& owner)

@@ -16,7 +16,23 @@ dxFontRender::~dxFontRender()
 
 void dxFontRender::Initialize(cpcstr cShader, cpcstr cTexture)
 {
+    m_shader_name = cShader;
+    m_texture_name = cTexture;
     pShader.create(cShader, cTexture);
+    pGeom.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+}
+
+void dxFontRender::renderer_release()
+{
+    pShader.destroy();
+    pGeom.destroy();
+}
+
+void dxFontRender::renderer_rebuild()
+{
+    if (!m_shader_name.size())
+        return;
+    pShader.create(m_shader_name.c_str(), m_texture_name.c_str());
     pGeom.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 }
 

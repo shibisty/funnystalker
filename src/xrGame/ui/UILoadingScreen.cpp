@@ -96,7 +96,77 @@ void UILoadingScreen::Update(const int stagesCompleted, const int stagesTotal)
 void UILoadingScreen::Draw()
 {
     ScopeLock scope(&loadingLock);
+
+    // В минимальном режиме рисуем ОДНУ строку стадии, а не прячем остальное по
+    // одному. Первая попытка была именно такой - скрыть поля по именам, - и она
+    // не сработала: заставка это безымянный auto_static внутри узла
+    // <background>, указателя на него здесь нет вовсе. Да и Show(true) на каждой
+    // стадии сбрасывал бы видимость обратно.
+    if (minimalMode)
+    {
+        // Подложка вместо чистки.
+        //
+        // Кадровый буфер RenderBegin() не трогает, а заставка в минимальном
+        // режиме не рисуется - без затирания текст каждой стадии ложился бы
+        // поверх предыдущего и сливался в кашу. Затирать чёрным - значит
+        // потерять ровно то, ради чего своп и делался на лету: видеть сцену,
+        // пока меняется рендер. Поэтому если подложка есть - растягиваем на
+        // весь экран снятый перед свопом кадр, и только если её нет, чистим.
+        if (backdrop)
+            backdrop->Draw();
+        else
+            GEnv.Render->ClearTarget();
+
+        if (loadingStage)
+            loadingStage->Draw();
+        return;
+    }
+
     CUIWindow::Draw();
+}
+
+void UILoadingScreen::SetMinimalMode(bool minimal)
+{
+    ScopeLock scope(&loadingLock);
+    minimalMode = minimal;
+}
+
+void UILoadingScreen::SetBackdrop(pcstr texture_name)
+{
+    ScopeLock scope(&loadingLock);
+
+    if (!texture_name || !texture_name[0])
+    {
+        // Пустое имя - снять подложку. Сам объект держим: следующий своп
+        // случится с тем же именем файла, а пересоздавать окно каждый раз
+        // незачем.
+        backdropTexture = nullptr;
+        if (backdrop)
+            backdrop->Show(false);
+        return;
+    }
+
+    if (!backdrop)
+    {
+        backdrop = xr_new<CUIStatic>("loading backdrop");
+        backdrop->SetStretchTexture(true);
+        // Ребёнком - ради времени жизни: окно удалит его само. Рисуем мы его
+        // руками, а в обычном режиме он скрыт, так что CUIWindow::Draw() его не
+        // трогает.
+        AttachChild(backdrop);
+        backdrop->SetAutoDelete(true);
+    }
+
+    Frect screen;
+    screen.set(0.0f, 0.0f, UI_BASE_WIDTH, UI_BASE_HEIGHT);
+    backdrop->SetWndRect(screen);
+
+    // Имя одно и то же от свопа к свопу, а файл под ним каждый раз новый.
+    // Ресурсный менеджер к этому моменту уже пересоздан вместе с рендером, то
+    // есть его кэш пуст, и InitTexture честно перечитает файл с диска.
+    backdropTexture = texture_name;
+    backdrop->InitTexture(texture_name);
+    backdrop->Show(true);
 }
 
 void UILoadingScreen::SetLevelLogo(const char* name)
@@ -109,8 +179,10 @@ void UILoadingScreen::SetLevelLogo(const char* name)
 void UILoadingScreen::SetStageTitle(const char* title)
 {
     // Only if enabled by user or forced to be displayed by XML
-    // And if exist at all
-    if ((psActorFlags.test(AF_LOADING_STAGES) || alwaysShowStage) && loadingStage)
+    // And if exist at all.
+    // В минимальном режиме строка стадии - единственное, что вообще рисуется,
+    // так что настройка игрока её здесь не выключает.
+    if ((psActorFlags.test(AF_LOADING_STAGES) || alwaysShowStage || minimalMode) && loadingStage)
     {
         ScopeLock scope(&loadingLock);
 

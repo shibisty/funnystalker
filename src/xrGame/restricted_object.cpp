@@ -141,6 +141,25 @@ bool CRestrictedObject::accessible(u32 level_vertex_id) const
 bool CRestrictedObject::accessible(u32 level_vertex_id, float radius) const
 {
     START_PROFILE("Restricted Object/Accessible");
+
+    // Единственное узкое место, через которое проходят обе перегрузки.
+    //
+    // Номер узла приходит от вызывающего и бывает недействительным: у объекта,
+    // чьё положение на ИИ-сетке ещё не пересчитано, `ai_location().
+    // level_vertex_id()` равен u32(-1). Дальше `CSpaceRestrictionBase::inside`
+    // индексирует сетку без проверки, и чтение уходит за границу массива -
+    // падение 0xC0000005 из CMonsterHome::get_place_in_min_home. VERIFY ниже
+    // автор поставил, но в релизе его нет.
+    //
+    // «Недоступен» - честный ответ для несуществующего узла, и все вызывающие
+    // его умеют обрабатывать.
+    if (!ai().level_graph().valid_vertex_id(level_vertex_id))
+    {
+        Msg("! %s: accessible() asked about an invalid node %u",
+            object().cName().c_str(), level_vertex_id);
+        return false;
+    }
+
     VERIFY(ai().level_graph().valid_vertex_id(level_vertex_id));
     return (Level().space_restriction_manager().accessible(object().ID(), level_vertex_id, radius));
     STOP_PROFILE;

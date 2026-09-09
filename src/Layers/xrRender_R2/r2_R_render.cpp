@@ -234,6 +234,24 @@ void CRender::Render()
         Stats.l_unshadowed = LP.v_point.size() + LP.v_spot.size();
         Stats.l_total = Stats.l_shadowed + Stats.l_unshadowed;
 
+        // Сколько источников реально дошло до накопления.
+        //
+        // «Не хватает общего света» при живых солнце и тенях - это либо меньше
+        // источников, либо меньше их вклад. Первое видно отсюда бесплатно:
+        // счётчики уже считаются, надо только напечатать их на изменение. Числа
+        // округляем до десятка, иначе строка полезет на каждый шаг камеры.
+        {
+            const u32 bucket = (u32(Stats.l_shadowed) / 10) | ((u32(Stats.l_unshadowed) / 10) << 8);
+            static u32 s_reported = u32(-1);
+            if (bucket != s_reported)
+            {
+                s_reported = bucket;
+                Msg("~ lights accumulated: shadowed=%u unshadowed=%u (point=%u spot=%u)",
+                    u32(Stats.l_shadowed), u32(Stats.l_unshadowed),
+                    u32(LP.v_point.size()), u32(LP.v_spot.size()));
+            }
+        }
+
         // perform tests
         size_t count = 0;
         count = _max(count, LP.v_point.size());
@@ -325,7 +343,7 @@ void CRender::Render()
                 continue;
             try
             {
-                for (int id = 0; id < 3; ++id)
+                for (int id = 0; id < R__NUM_CONTEXTS; ++id)
                     Lights_LastFrame[it]->svis[id].flushoccq();
             }
             catch (...)
@@ -363,8 +381,29 @@ void CRender::Render()
         // Нормали - отдельным флагом и по умолчанию нетронутые. Распрямлённые
         // (в видовом пространстве - строго на камеру) дают равномерную заливку:
         // видно расположение источников, но не рельеф.
+        //
+        // Отдельной цели нормалей может не быть вовсе: при gbuffer_opt они
+        // упакованы в цель позиции, и rt_Normal тогда не создаётся (см.
+        // CRenderTarget - create() стоит под `if (!options.gbuffer_opt)`).
+        // Прежняя запись разыменовывала её без проверки и падала на CoP, где
+        // этот режим включён по умолчанию.
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_FLAT_NORMALS))
-            dsgraph.cmd_list.ClearRT(Target->rt_Normal, { 0.f, 0.f, 1.f, 0.f });
+        {
+            if (Target->rt_Normal._get())
+            {
+                dsgraph.cmd_list.ClearRT(Target->rt_Normal, { 0.f, 0.f, 1.f, 0.f });
+            }
+            else
+            {
+                static bool s_reported = false;
+                if (!s_reported)
+                {
+                    s_reported = true;
+                    Msg("! flat normals: there is no separate normal target - "
+                        "nothing to flatten while gbuffer_opt is on");
+                }
+            }
+        }
     }
 
     // Directional light - fucking sun

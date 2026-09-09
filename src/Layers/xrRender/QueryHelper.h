@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DeviceObjectCounters.h"
+
 namespace xray::render::RENDER_NAMESPACE
 {
 //	Interface
@@ -28,6 +30,7 @@ IC HRESULT CreateQuery(ID3DQuery** ppQuery, D3D_QUERY type)
     D3D_QUERY_DESC desc;
     desc.MiscFlags = 0;
     desc.Query = type;
+    xray::render::note_device_object(xray::render::dok_query);
     return HW.pDevice->CreateQuery(&desc, ppQuery);
 }
 

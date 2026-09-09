@@ -941,6 +941,8 @@ target_sources(xrGame PRIVATE
     player_account.cpp
     player_account.h
     player_hud.cpp
+    renderer_switch_holder.cpp
+    renderer_switch_holder.h
     player_hud.h
     player_hud_tune.cpp
     player_hud_tune.h

@@ -105,10 +105,9 @@ BIND_LABELS: dict[str, str] = {
     "next_slot": "Next slot", "prev_slot": "Previous slot",
 }
 
-# Переменные, которые нельзя менять на лету. Смена рендера ("renderer") живая,
-# но идёт не голой консольной командой, а через хост (on_renderer_switch):
-# движок меняет рендер только без загруженного уровня, поэтому хост выгружает
-# уровень, переключает и грузит его заново.
+# Переменные, которые нельзя менять на лету. Смена рендера ("renderer") живая и
+# идёт через хост (on_renderer_switch) - одной командой renderer_switch, прямо
+# на загруженном уровне: сцена и камера остаются на месте.
 READ_ONLY: set[str] = set()
 # Переменные, применение которых делегируется хосту (имя -> атрибут-хук).
 HOST_APPLIED = {"renderer": "on_renderer_switch"}
@@ -364,7 +363,7 @@ class SettingsPanel(QWidget):
             if read_only:
                 combo.setToolTip(tr("Changing this requires a restart"))
             elif name == "renderer":
-                combo.setToolTip(tr("Switches the renderer; the level is reloaded around the swap - save the scene first"))
+                combo.setToolTip(tr("Switches the renderer without leaving the level"))
             combo.currentTextChanged.connect(lambda text, n=name: self._apply(n, text))
             return combo
 

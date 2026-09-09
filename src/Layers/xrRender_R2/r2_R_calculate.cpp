@@ -34,7 +34,13 @@ void render_main::calculate()
 
     dsgraph_main.o.phase = CRender::PHASE_NORMAL;
     dsgraph_main.r_pmask(true, true, true); // enable priority "0,1",+ capture wmarks
-    if (RImplementation.r_sun.o.active && RImplementation.o.oldshadowcascades)
+    // Спрашивали не ту фазу. Каскадов две реализации, и при oldshadowcascades
+    // работает r_sun_old, а r_sun::init() не зовётся вовсе - его o.active так и
+    // остаётся нулём с момента старта процесса. То есть условие «старые каскады И
+    // солнце включено» не выполнялось НИКОГДА, и запись грубой структуры для
+    // солнечного прохода не включалась. Спрашиваем ту фазу, которая на этом
+    // режиме действительно работает; её init() отрабатывает выше по коду.
+    if (RImplementation.o.oldshadowcascades && RImplementation.r_sun_old.o.active)
         dsgraph_main.set_Recorder(&RImplementation.main_coarse_structure); // this is a show-stopper. Can't be paralleled with sun
     else
         dsgraph_main.set_Recorder(nullptr);

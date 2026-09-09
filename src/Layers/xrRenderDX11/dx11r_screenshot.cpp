@@ -64,6 +64,79 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         }
         break;
     }
+    case IRender::SM_FOR_BACKDROP:
+    {
+        VERIFY(name);
+
+        // Перевод формата - только если он ДРУГОЙ.
+        //
+        // Прежняя запись звала Convert безусловно и падала с E_INVALIDARG
+        // (0x80070057): базовая цель кадра здесь уже R8G8B8A8_UNORM, а Convert
+        // отказывается переводить формат сам в себя. Подложка при этом не
+        // записывалась вовсе - отсюда и «показывается не всю загрузку»: на
+        // экране был файл от прошлого запуска или ничего.
+        //
+        // Гамма-кривая (SRGB_OUT) нужна только из линейного, то есть плавающего
+        // формата. Из целочисленного кадр уже в пространстве вывода, и лишний
+        // перевод осветлил бы его вдвое.
+        const DXGI_FORMAT src_format = image.GetMetadata().format;
+        const DirectX::Image* src_image = image.GetImage(0, 0, 0);
+
+        DirectX::ScratchImage converted;
+        HRESULT hr = S_OK;
+
+        if (src_format != DXGI_FORMAT_R8G8B8A8_UNORM)
+        {
+            const bool linear_src =
+                src_format == DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                src_format == DXGI_FORMAT_R32G32B32A32_FLOAT ||
+                src_format == DXGI_FORMAT_R11G11B10_FLOAT;
+
+            DirectX::TEX_FILTER_FLAGS filter = DirectX::TEX_FILTER_DEFAULT;
+            if (linear_src)
+                filter = filter | DirectX::TEX_FILTER_SRGB_OUT;
+
+            hr = Convert(*src_image, DXGI_FORMAT_R8G8B8A8_UNORM, filter,
+                DirectX::TEX_THRESHOLD_DEFAULT, converted);
+            if (FAILED(hr))
+            {
+                Msg("! backdrop: convert from format %u failed, hr=0x%08x", u32(src_format), u32(hr));
+                goto _end_;
+            }
+            src_image = converted.GetImage(0, 0, 0);
+        }
+
+        const size_t w = _max<size_t>(1, src_image->width / 2);
+        const size_t h = _max<size_t>(1, src_image->height / 2);
+
+        DirectX::ScratchImage resized;
+        hr = Resize(*src_image, w, h, DirectX::TEX_FILTER_BOX, resized);
+        if (FAILED(hr))
+        {
+            Msg("! backdrop: resize to %ux%u failed, hr=0x%08x", u32(w), u32(h), u32(hr));
+            goto _end_;
+        }
+
+        DirectX::Blob saved;
+        hr = SaveToDDSMemory(*resized.GetImage(0, 0, 0), DirectX::DDS_FLAGS_FORCE_DX9_LEGACY, saved);
+        if (FAILED(hr))
+        {
+            Msg("! backdrop: dds encode failed, hr=0x%08x", u32(hr));
+            goto _end_;
+        }
+
+        if (IWriter* fs = FS.w_open(name))
+        {
+            fs->w(saved.GetBufferPointer(), saved.GetBufferSize());
+            FS.w_close(fs);
+            Msg("~ backdrop: %ux%u written to [%s]", u32(w), u32(h), name);
+        }
+        else
+        {
+            Msg("! backdrop: cannot write [%s]", name);
+        }
+        break;
+    }
     case IRender::SM_NORMAL:
     {
         string64 t_stemp;

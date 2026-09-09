@@ -3,6 +3,33 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+namespace
+{
+// Попала ли в карту теней хоть одна поверхность.
+//
+// Солнце после свопа включено (o.active), точечные источники накапливаются
+// нормально - значит теряется именно оно. Ветка ниже это и решает:
+// phase_smap_direct() зовётся ТОЛЬКО если в подпространстве что-то есть, а она
+// же карту теней и чистит. Пусто - карта остаётся с прежним содержимым, и
+// accum_direct читает из неё что попало; сцена выглядит так, будто мир целиком
+// в тени. Печатаем на изменение состояния: одна строка на переход.
+void report_smap_state(pcstr which, bool normal, bool special, size_t n0, size_t m0, size_t n1, size_t m1, size_t sorted)
+{
+    const u32 state = (normal ? 1u : 0u) | (special ? 2u : 0u);
+    static u32 s_reported[2]{ u32(-1), u32(-1) };
+    const int slot = which[0] == 'n' ? 0 : 1;
+    if (s_reported[slot] == state)
+        return;
+    s_reported[slot] = state;
+
+    if (normal || special)
+        Msg("~ sun smap %s: rendered - normal=%u/%u special=%u/%u sorted=%u",
+            which, u32(n0), u32(m0), u32(n1), u32(m1), u32(sorted));
+    else
+        Msg("! sun smap %s: EMPTY - nothing to cast a shadow, depth buffer left as it was", which);
+}
+} // namespace
+
 void render_sun_old::init()
 {
     u32 cascade_count = R__NUM_SUN_CASCADES;
@@ -34,13 +61,18 @@ void render_sun_old::init()
         o.active = false;
 
     if (!o.active)
+    {
+        report_sun_state("sun_old", false, sun_color, nullptr, 0);
         return;
+    }
 
     o.mt_calc_enabled = false;
 
     // pre-allocate context
     context_id = RImplementation.alloc_context();
     VERIFY(context_id != R_dsgraph_structure::INVALID_CONTEXT_ID);
+
+    report_sun_state("sun_old", true, sun_color, &context_id, 1);
 }
 
 void render_sun_old::render_sun()
@@ -437,6 +469,8 @@ void render_sun_old::render_sun()
 
     // Finalize & Cleanup
     XMStoreFloat4x4((XMFLOAT4X4*)&sun->X.D[SE_SUN_FAR].combine, m_LightViewProj);
+    dbg_receivers = u32(s_receivers.size());
+    dbg_casters = u32(s_casters.size());
     s_receivers.clear();
     s_casters.clear();
 
@@ -446,6 +480,9 @@ void render_sun_old::render_sun()
         bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
         bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
             !dsgraph.mapSorted.empty();
+        report_smap_state("far ", bNormal, bSpecial, dsgraph.mapNormalPasses[0][0].size(),
+            dsgraph.mapMatrixPasses[0][0].size(), dsgraph.mapNormalPasses[1][0].size(),
+            dsgraph.mapMatrixPasses[1][0].size(), dsgraph.mapSorted.size());
         if (bNormal || bSpecial)
         {
             RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_FAR);
@@ -670,6 +707,9 @@ void render_sun_old::render_sun_near()
         bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
         bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
             !dsgraph.mapSorted.empty();
+        report_smap_state("near", bNormal, bSpecial, dsgraph.mapNormalPasses[0][0].size(),
+            dsgraph.mapMatrixPasses[0][0].size(), dsgraph.mapNormalPasses[1][0].size(),
+            dsgraph.mapMatrixPasses[1][0].size(), dsgraph.mapSorted.size());
         if (bNormal || bSpecial)
         {
             RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_NEAR);
@@ -727,6 +767,29 @@ void render_sun_old::render()
     render_sun_near();
     render_sun();
     render_sun_filtered();
+
+    // Матрицы каскадов - последнее звено между «солнце считается» и «солнце
+    // видно». Дальний каскад строится из грубых коробок приёмников
+    // (main_coarse_structure) и отбрасывателей; если список пуст, коробка
+    // остаётся невалидной, ширина выходит бесконечной, и матрица уводит выборку
+    // карты теней за её пределы - сцена читается как полностью затенённая.
+    // Ни падения, ни предупреждения при этом нет. Печатаем на изменение
+    // состояния: одна строка на переход.
+    {
+        const bool near_ok = _valid(sun->X.D[SE_SUN_NEAR].combine);
+        const bool far_ok = _valid(sun->X.D[SE_SUN_FAR].combine);
+        const u32 state = (near_ok ? 1u : 0u) | (far_ok ? 2u : 0u) |
+            (dbg_receivers ? 4u : 0u) | (dbg_casters ? 8u : 0u);
+        static u32 s_reported = u32(-1);
+        if (state != s_reported)
+        {
+            s_reported = state;
+            Msg("%s sun cascades: near=%s far=%s receivers=%u casters=%u",
+                (near_ok && far_ok && dbg_receivers && dbg_casters) ? "~" : "!",
+                near_ok ? "ok" : "INVALID", far_ok ? "ok" : "INVALID",
+                dbg_receivers, dbg_casters);
+        }
+    }
 }
 
 void render_sun_old::flush()

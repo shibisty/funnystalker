@@ -175,7 +175,21 @@ static void get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
         if (keys.blends[0][i] == control_blend)
             key = &keys.keys[0][i];
     }
-    VERIFY(key);
+
+    // Бленда может не оказаться среди тех, что отдал скелет.
+    //
+    // Дальше по коду стоит `keys.keys[0][0] = *key;` без единой проверки:
+    // VERIFY из релиза вырезан, и нулевой ключ - это 0xC0000005. Так падало
+    // после смены рендера, когда контроллер переживал своп с указателем на
+    // CBlend из умершего пула. Причину чинит вызывающая сторона, но само
+    // разыменование остаётся без страховки, а стоит она одно сравнение.
+    if (!key)
+    {
+        Msg("! animation movement: control blend %p is not among the blends of this skeleton",
+            (void*)control_blend);
+        pos.identity();
+        return;
+    }
 
     float sv_amount = control_blend->blendAmount;
     control_blend->blendAmount = 1.f;

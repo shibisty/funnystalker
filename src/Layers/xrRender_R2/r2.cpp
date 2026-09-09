@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "Layers/xrRender/RenderHolderCounters.h"
+#include "Layers/xrRender/RendererRebuildable.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "xrCore/PostProcess/PPInfo.hpp"
@@ -26,7 +28,8 @@ public:
     bool bActive;
 
 public:
-    CGlow() : bActive(false) {}
+    CGlow() : bActive(false) { note_render_holder(rhk_glow, +1); }
+    ~CGlow() override { note_render_holder(rhk_glow, -1); }
     virtual void set_active(bool b) { bActive = b; }
     virtual bool get_active() { return bActive; }
     virtual void set_position(const Fvector& P) {}
@@ -515,12 +518,60 @@ void CRender::create()
     rmNormal(RCache);
     q_sync_point.Create();
 
+    report_options();
+
     //	TODO: OGL: Implement FluidManager.
 #if defined(USE_DX11)
     FluidManager.Initialize(70, 70, 70);
     //	FluidManager.Initialize( 100, 100, 100 );
     FluidManager.SetScreenSize(RHost().Frame().dwWidth, RHost().Frame().dwHeight);
 #endif
+}
+
+// Опись настроек рендера - по одной строке на подъём.
+//
+// Тот же приём, что и с описью уровня: она уже доказала, что уровень после свопа
+// перезагружается до числа одинаково. Значит расходится что-то в самом рендере, а
+// полей у него полсотни, и половина вычисляется из консольных значений, половина -
+// из возможностей железа. Перебирать их по одному дороже, чем напечатать все разом
+// и сравнить две строки: чистый подъём и подъём после свопа обязаны совпасть, а
+// разошедшееся поле назовёт себя само.
+void CRender::report_options()
+{
+    // Оговорка про mt_stale: o.mt_calculate/o.mt_render присваиваются не здесь, а
+    // в Calculate() на каждом кадре. На чистом подъёме они ещё нули, после свопа
+    // хранят значение прошлого кадра - расхождение 0/0 против 1/1 в двух описях
+    // является следствием момента съёмки, а не разной настройкой.
+    //
+    // DX10Only и FeatureLevel есть только у DX-версии CHW: этот файл собирается
+    // ещё и в xrRender_GL, где такого поля нет. Отсюда две ветки.
+#if defined(USE_DX11)
+    const u32 api_a = u32(HW.DX10Only);
+    const u32 api_b = u32(HW.FeatureLevel);
+#else
+    const u32 api_a = 0;
+    const u32 api_b = 0;
+#endif
+
+    Msg("~ renderer options [api=%u/%X]: smap=%u rain_smap=%u advpp=%u sunstatic=%u oldcascades=%u rtarrays=%u "
+        "hwsmap=%u/%u/%u fmt=%u depth16=%u mrt=%u mrtmixdepth=%u fp16=%u/%u albedo_wo=%u nullrt=%u "
+        "sm4_1=%u msaa=%u/%u/%u/%u minmax=%u gbuf_opt=%u distortion=%u volfog=%u mblur=%u sunfilter=%u "
+        "sjitter=%u noshadows=%u tshadows=%u gloss=%u/%.3f mt_stale=%u/%u",
+        api_a, api_b, u32(o.smapsize), u32(o.rain_smapsize), u32(o.advancedpp), u32(o.sunstatic),
+        u32(o.oldshadowcascades), u32(o.support_rt_arrays), u32(o.HW_smap), u32(o.HW_smap_PCF),
+        u32(o.HW_smap_FETCH4), u32(o.HW_smap_FORMAT), u32(o.depth16), u32(o.mrt), u32(o.mrtmixdepth),
+        u32(o.fp16_filter), u32(o.fp16_blend), u32(o.albedo_wo), u32(o.nullrt), u32(o.dx11_sm4_1),
+        u32(o.msaa), u32(o.msaa_samples), u32(o.msaa_opt), u32(o.msaa_hybrid), u32(o.minmax_sm),
+        u32(o.gbuffer_opt), u32(o.distortion), u32(o.volumetricfog), u32(o.mblur), u32(o.sunfilter),
+        u32(o.sjitter), u32(o.noshadows), u32(o.Tshadows), u32(o.forcegloss), o.forcegloss_v,
+        u32(o.mt_calculate), u32(o.mt_render));
+
+    Msg("~ renderer scalars: ls_flags=%08X ext=%08X gmaterial=%.3f tonemap(amount=%.3f mid=%.3f adapt=%.3f low=%.3f) "
+        "sun_lumscale=%.3f/hemi=%.3f/amb=%.3f slight_fade=%.3f ssao=%u/%u sun_quality=%u sun_shafts=%u",
+        ps_r2_ls_flags.flags, ps_r2_ls_flags_ext.flags, ps_r2_gmaterial,
+        ps_r2_tonemap_amount, ps_r2_tonemap_middlegray, ps_r2_tonemap_adaptation, ps_r2_tonemap_low_lum,
+        ps_r2_sun_lumscale, ps_r2_sun_lumscale_hemi, ps_r2_sun_lumscale_amb, ps_r2_slight_fade,
+        ps_r_ssao, ps_r_ssao_mode, ps_r_sun_quality, ps_r_sun_shafts);
 }
 
 void CRender::destroy()
@@ -559,7 +610,7 @@ void CRender::reset_begin()
                 continue;
             try
             {
-                for (int id = 0; id < 3; ++id)
+                for (int id = 0; id < R__NUM_CONTEXTS; ++id)
                     Lights_LastFrame[it]->svis[id].resetoccq();
             }
             catch (...)
@@ -664,14 +715,40 @@ void CRender::MakeContextCurrent(RenderContext context)
 #endif
 
 // Implementation
-IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }
-void CRender::ros_destroy(IRender_ObjectSpecific*& p) { xr_delete(p); }
-IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data) { return Models->Create(name, data); }
-IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data) { return Models->CreateChild(name, data); }
-IRenderVisual* CRender::model_Duplicate(IRenderVisual* V) { return Models->Instance_Duplicate((dxRender_Visual*)V); }
+void CRender::renderer_detach() { renderer_rebuildable::release_all(); }
+void CRender::renderer_attach() { renderer_rebuildable::rebuild_all(); }
+
+IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent)
+{
+    note_render_holder(rhk_ros, +1);
+    return xr_new<CROS_impl>();
+}
+void CRender::ros_destroy(IRender_ObjectSpecific*& p)
+{
+    if (p)
+        note_render_holder(rhk_ros, -1);
+    xr_delete(p);
+}
+IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data)
+{
+    note_render_holder(rhk_visual, +1);
+    return Models->Create(name, data);
+}
+IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data)
+{
+    note_render_holder(rhk_visual, +1);
+    return Models->CreateChild(name, data);
+}
+IRenderVisual* CRender::model_Duplicate(IRenderVisual* V)
+{
+    note_render_holder(rhk_visual, +1);
+    return Models->Instance_Duplicate((dxRender_Visual*)V);
+}
 
 void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
 {
+    if (V)
+        note_render_holder(rhk_visual, -1);
     dxRender_Visual* pVisual = (dxRender_Visual*)V;
     Models->Delete(pVisual, bDiscard);
     V = nullptr;
@@ -679,6 +756,7 @@ void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
 
 IRender_DetailModel* CRender::model_CreateDM(IReader* F)
 {
+    note_render_holder(rhk_dm, +1);
     CDetail* D = xr_new<CDetail>();
     D->Load(F);
     return D;
@@ -688,6 +766,7 @@ void CRender::model_Delete(IRender_DetailModel*& F)
 {
     if (F)
     {
+        note_render_holder(rhk_dm, -1);
         CDetail* D = (CDetail*)F;
         D->Unload();
         xr_delete(D);
@@ -699,6 +778,7 @@ IRenderVisual* CRender::model_CreatePE(LPCSTR name)
 {
     PS::CPEDef* SE = PSLibrary.FindPED(name);
     R_ASSERT3(SE, "Particle effect doesn't exist", name);
+    note_render_holder(rhk_visual, +1);
     return Models->CreatePE(SE);
 }
 
@@ -706,10 +786,14 @@ IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
 {
     PS::CPEDef* SE = PSLibrary.FindPED(name);
     if (SE)
+    {
+        note_render_holder(rhk_visual, +1);
         return Models->CreatePE(SE);
+    }
 
     PS::CPGDef* SG = PSLibrary.FindPGD(name);
     R_ASSERT3(SG, "Particle effect or group doesn't exist", name);
+    note_render_holder(rhk_visual, +1);
     return Models->CreatePG(SG);
 }
 void CRender::models_Prefetch() { Models->Prefetch(); }

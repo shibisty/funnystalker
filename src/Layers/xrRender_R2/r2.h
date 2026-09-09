@@ -130,6 +130,23 @@ struct render_rain : public i_render_phase
     float rain_factor{ 0.0f };
 };
 
+// Почему солнце выключено или включено - одной строкой и только на изменение.
+//
+// После смены рендера сцена теряет прямой солнечный свет: небо, туман и рассеянный
+// свет на месте, теней нет, всё выглядит так, будто мир целиком в тени. Отсюда до
+// причины три развилки, и все три - обычные значения, которые дешевле напечатать,
+// чем угадывать (правило 6):
+//   R2FLAG_SUN  - консольный флаг мог не пережить перерегистрацию команд;
+//   sunstatic   - режим рендера мог включить статическое солнце (его ставит r2a);
+//   color       - светобаза берёт цвет из окружения, и ноль здесь гасит солнце.
+// Плюс номера контекстов: alloc_context() при исчерпании отдаёт INVALID_CONTEXT_ID,
+// а проверка на него - VERIFY, которого в релизе нет.
+//
+// Каскады бывают старые и новые (o.oldshadowcascades зависит от набора шейдеров,
+// то есть от режима), поэтому зовут её обе фазы - иначе прибор мог бы оказаться в
+// той, которая на этом режиме не работает.
+void report_sun_state(pcstr who, bool active, const Fcolor& sun_color, const u32* contexts, u32 context_count);
+
 struct render_sun : public i_render_phase
 {
     render_sun() : i_render_phase("sun_render") {}
@@ -166,6 +183,13 @@ struct render_sun_old : public i_render_phase
     xr_vector<Fbox> s_casters;
     light* sun{ nullptr };
     u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
+
+    // Замер: чистый r3 рисует солнце, r3 после свопа - нет, при том что фаза
+    // включена и карта теней наполняется. Значит теряется не свет, а его
+    // геометрия: матрица каскада строится из грубых коробок приёмников и
+    // отбрасывателей, и пустой список даёт невалидную матрицу молча.
+    u32 dbg_receivers{ 0 };
+    u32 dbg_casters{ 0 };
 };
 //----
 
@@ -340,6 +364,9 @@ public:
 private:
     // Loading / Unloading
     void LoadBuffers(CStreamReader* fs, bool alternative);
+    // Опись настроек рендера - см. определение.
+    void report_options();
+
     void LoadVisuals(IReader* fs);
     void LoadLights(IReader* fs);
     void LoadSectors(IReader* fs);
@@ -375,6 +402,7 @@ public:
     u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
     void occq_end(u32& ID) { HWOCC.occq_end(ID); }
     auto occq_get(u32& ID) { return HWOCC.occq_get(ID); }
+    void occq_cancel(u32& ID) { HWOCC.occq_cancel(ID); }
 
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
     {
@@ -420,6 +448,9 @@ public:
 
     void level_Load(IReader*) override;
     void level_Unload() override;
+
+    void renderer_detach() override;
+    void renderer_attach() override;
 
 #if defined(USE_DX11)
     ID3DBaseTexture* texture_load(pcstr fname, u32& msize);

@@ -7,7 +7,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-dxThunderboltRender::dxThunderboltRender()
+dxThunderboltRender::dxThunderboltRender() { create_resources(); }
+
+void dxThunderboltRender::create_resources()
 {
     // geom
     hGeom_model.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
@@ -19,6 +21,14 @@ dxThunderboltRender::~dxThunderboltRender()
     hGeom_model.destroy();
     hGeom_gradient.destroy();
 }
+
+void dxThunderboltRender::renderer_release()
+{
+    hGeom_model.destroy();
+    hGeom_gradient.destroy();
+}
+
+void dxThunderboltRender::renderer_rebuild() { create_resources(); }
 
 void dxThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(dxThunderboltRender*)&_in; }
 void dxThunderboltRender::Render(ThunderboltData& owner)

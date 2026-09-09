@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRender/DeviceObjectCounters.h"
 #pragma hdrstop
 
 #include "Layers/xrRender/ResourceManager.h"
@@ -117,6 +118,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
             }
 
             _RELEASE(srv_all);
+            xray::render::note_device_object(xray::render::dok_view);
             CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_all));
 
             srv_per_slice.resize(desc.ArraySize);
@@ -134,6 +136,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
                     ViewDesc.Texture2DMSArray.ArraySize = 1;
                     ViewDesc.Texture2DMSArray.FirstArraySlice = id;
                 }
+                xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_per_slice[id]));
             }
             set_slice(-1);
@@ -141,6 +144,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
         else
         {
             _RELEASE(m_pSRView);
+            xray::render::note_device_object(xray::render::dok_view);
             CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
         }
     }
@@ -369,6 +373,7 @@ void CTexture::Load()
             desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
+            xray::render::note_device_object(xray::render::dok_texture);
             HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
 
             pSurface = pTexture;
@@ -382,6 +387,7 @@ void CTexture::Load()
             }
             else
             {
+                xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
             }
         }
@@ -414,6 +420,7 @@ void CTexture::Load()
             desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
+            xray::render::note_device_object(xray::render::dok_texture);
             HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
 
             pSurface = pTexture;
@@ -427,6 +434,7 @@ void CTexture::Load()
             }
             else
             {
+                xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
             }
         }
@@ -460,6 +468,7 @@ void CTexture::Load()
                 {
                     seqDATA.push_back(pSurface);
                     m_seqSRView.push_back(0);
+                    xray::render::note_device_object(xray::render::dok_view);
                     HW.pDevice->CreateShaderResourceView(seqDATA.back(), NULL, &m_seqSRView.back());
                     flags.MemoryUsage += mem;
                 }
@@ -478,6 +487,7 @@ void CTexture::Load()
         if (pSurface)
         {
             flags.MemoryUsage = mem;
+            xray::render::note_device_object(xray::render::dok_view);
             CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
         }
     }
@@ -512,14 +522,50 @@ void CTexture::Unload()
         seqDATA.clear();
         m_seqSRView.clear();
         pSurface = 0;
+
+        // У анимированной текстуры m_pSRView - тоже ПСЕВДОНИМ: apply_seq()
+        // назначает его из m_seqSRView на текущий кадр, а сами виды уже
+        // отпущены циклом выше. Без этой строки проверка ниже видела не-нулевой
+        // указатель, не находила его среди srv_all/срезов и отпускала второй
+        // раз - слой отладки ловил это исключением прямо в Unload().
+        m_pSRView = nullptr;
     }
 
     _RELEASE(pSurface);
+
+    // m_pSRView отпускался нигде - вот и вся утечка.
+    //
+    // У обычной текстуры вид создаётся отдельно (CreateShaderResourceView в
+    // surface_set/Load) и принадлежит ей. Unload отпускала pSurface, srv_all и
+    // срезы, а m_pSRView оставляла жить - а он держит ссылку на саму текстуру,
+    // поэтому та не освобождалась вовсе. Перепись живых объектов после свопа
+    // показала ровно это: тысяча с лишним ID3D11ShaderResourceView с одной
+    // ссылкой и без внутренних, плюс полтора гигабайта кучи на каждый своп.
+    //
+    // В игре это не всплывало: текстуры выгружаются один раз, на выходе из
+    // процесса. Смена рендера на лету делает то же самое каждые пару секунд.
+    //
+    // Тонкость: у массивов, целей рендера и анимированных текстур m_pSRView -
+    // НЕ владелец, а псевдоним: set_slice() назначает его из srv_all или
+    // srv_per_slice, apply_seq() - из m_seqSRView. Отпустить его там значило бы
+    // освободить чужой объект дважды, поэтому сначала проверяем, не псевдоним ли
+    // это (случай последовательности закрыт выше обнулением).
+    const bool srv_is_alias = m_pSRView &&
+        (m_pSRView == srv_all ||
+         std::find(srv_per_slice.begin(), srv_per_slice.end(), m_pSRView) != srv_per_slice.end());
+
+    if (srv_is_alias)
+        m_pSRView = nullptr;
+    else
+        _RELEASE(m_pSRView);
+
     _RELEASE(srv_all);
     for (auto& srv : srv_per_slice)
     {
         _RELEASE(srv);
     }
+    srv_per_slice.clear();
+    curr_slice = -1;
 
 
     xr_delete(pAVI);

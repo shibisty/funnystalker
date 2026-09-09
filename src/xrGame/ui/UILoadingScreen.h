@@ -19,6 +19,14 @@ class UILoadingScreen final : public ILoadingScreen, public CUIWindow
     Lock loadingLock;
     bool alwaysShowStage;
 
+    // Минимальный режим смены рендера: рисуется только строка стадии.
+    bool minimalMode{ false };
+
+    // Подложка минимального режима - снятый перед свопом кадр. Создаётся по
+    // требованию, чтобы обычная загрузка уровня за неё не платила.
+    CUIStatic* backdrop{ nullptr };
+    shared_str backdropTexture;
+
     CUIProgressBar* loadingProgress;
     CUIStatic* loadingProgressPercent;
     CUIStatic* loadingLogo;
@@ -44,6 +52,8 @@ public:
     void SetLevelLogo(const char* name) override;
     void SetStageTitle(const char* title) override;
     void SetStageTip(const char* header, const char* tipNumber, const char* tip) override;
+    void SetMinimalMode(bool minimal) override;
+    void SetBackdrop(pcstr texture_name) override;
 
     pcstr GetDebugType() override { return "UILoadingScreen"; }
 };
@@ -63,4 +73,6 @@ public:
     void SetLevelLogo(cpcstr /*name*/) override {}
     void SetStageTitle(cpcstr /*title*/) override {}
     void SetStageTip(cpcstr /*header*/, cpcstr /*tipNumber*/, cpcstr /*tip*/) override {}
+    void SetMinimalMode(bool /*minimal*/) override {}
+    void SetBackdrop(pcstr /*texture_name*/) override {}
 };

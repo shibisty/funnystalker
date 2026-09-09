@@ -77,14 +77,6 @@ class MainWindow(QMainWindow):
         self._restarting = False
 
         # Renderer hot-swap (approach A: reload the level around the swap).
-        # State machine driven from _tick; see switch_renderer / _rsw_advance.
-        self._rsw_state = 0            # 0 = idle
-        self._rsw_mode = ""
-        self._rsw_level = ""
-        self._rsw_cam = None
-        self._rsw_freecam_was = False
-        self._rsw_frames = 0
-        self._rsw_deadline = 0.0
         self.bridge = None
         self._last_tick = time.perf_counter()
 
@@ -889,7 +881,6 @@ class MainWindow(QMainWindow):
         self._last_tick = now
 
         self._apply_start_state()
-        self._rsw_advance()
         self._advance_splash()
         # Полёт живёт в кадре хоста, а не в движке: CSdkCamera только принимает
         # позицию, поэтому без этого вызова картинка стоит на месте.
@@ -1006,84 +997,20 @@ class MainWindow(QMainWindow):
             self._start_applied = True
 
     def switch_renderer(self, mode: str) -> None:
-        """Renderer hot-swap, approach A: reload the level around the swap.
+        """Смена рендера на лету, прямо на загруженном уровне.
 
-        The engine can only swap the renderer with no level loaded (that is the
-        safe path already built in the engine), so the host orchestrates it as
-        a small state machine driven from _tick: unload -> swap -> reload the
-        session (reusing the boot path) -> restore the free-camera pose. Scene
-        edits that were not saved are lost, so save the scenario first.
+        Раньше здесь был автомат на семь шагов: выгрузить уровень, свопнуть без
+        него, загрузить заново, вернуть камеру. Всё это переехало в движок -
+        `renderer_switch` работает с загруженной локацией, - и от хоста осталась
+        одна строка. Сцена, камера и несохранённые правки при этом на месте.
         """
-        if self._rsw_state != 0:
-            self.statusBar().showMessage(tr("renderer switch already in progress"))
-            return
         if self.engine.start_state() != 2:
             self.statusBar().showMessage(tr("engine is not ready"))
             return
 
-        self._rsw_mode = mode
-        self._rsw_level = self.engine.level_name() or (
-            self.project.level if self.project else "")
-        self._rsw_cam = self.freecam.get_pose()
-        self._rsw_freecam_was = self.freecam.active
-        if self.freecam.active:
-            # Detach directly (not via the toolbar toggle) to avoid re-entrancy;
-            # the pose is restored and the camera re-attached at the end.
-            self.freecam.detach()
-
-        self._rsw_state = 1
-        self._rsw_frames = 0
-        self._rsw_deadline = time.perf_counter() + 60.0
+        self.engine.console("renderer_switch " + mode)
         self.console.append(f"[renderer_switch] -> {mode}")
         self.statusBar().showMessage(f"{tr('switching renderer')}: {mode}")
-
-    def _rsw_advance(self) -> None:
-        """One step of the renderer-switch state machine (called each frame)."""
-        if self._rsw_state == 0:
-            return
-        if time.perf_counter() > self._rsw_deadline:
-            self.console.append("[renderer_switch] timeout - aborted")
-            self.statusBar().showMessage(tr("renderer switch timed out"))
-            self._rsw_state = 0
-            return
-
-        st = self._rsw_state
-        if st == 1:                                   # unload the level
-            self.engine.disconnect()
-            self._rsw_frames = 0
-            self._rsw_state = 2
-        elif st == 2:                                 # wait until it is gone
-            if not (self.engine.level_name() or ""):
-                self._rsw_frames += 1
-                if self._rsw_frames >= 2:
-                    self._rsw_state = 3
-        elif st == 3:                                 # swap (no level loaded)
-            self.engine.console("renderer_switch " + self._rsw_mode)
-            self._rsw_frames = 0
-            self._rsw_state = 4
-        elif st == 4:                                 # let the queued swap apply
-            self._rsw_frames += 1
-            if self._rsw_frames >= 4:
-                self._rsw_state = 5
-        elif st == 5:                                 # reload, reusing boot path
-            self._start_applied = False
-            self._start_entered = False
-            self._start_tries = 0
-            self._start_next = 0.0
-            self.engine.new_game()
-            self._rsw_state = 6
-        elif st == 6:                                 # wait for level+actor back
-            if (self._start_applied and self.engine.actor_ready
-                    and (self.engine.level_name() or "")):
-                self._rsw_state = 7
-        elif st == 7:                                 # restore the free camera
-            if self._rsw_freecam_was:
-                if self.freecam.attach() and self._rsw_cam:
-                    self.freecam.set_pose(*self._rsw_cam)
-            self.console.append(f"[renderer_switch] done -> {self._rsw_mode}")
-            self.statusBar().showMessage(
-                f"{tr('renderer switched')}: {self._rsw_mode}")
-            self._rsw_state = 0
 
     def _open_docs(self) -> None:
         """Show the docs panel in its own window (moved out of Resources tabs)."""

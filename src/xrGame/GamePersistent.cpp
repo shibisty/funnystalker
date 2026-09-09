@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "GamePersistent.h"
+#include "renderer_switch_holder.h" // держатели объектов рендера при hot switch
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -46,9 +47,16 @@
 
 #include "xrEngine/xr_level_controller.h"
 
+// Единственный реализатор IRenderResettable. Живёт столько же, сколько игровой
+// модуль: смена рендера может случиться в любой момент, а регистрация в реестре
+// дешёвая и ничего не делает, пока свопа нет.
+static CRendererSwitchHolder s_renderer_switch_holder;
+
 CGamePersistent::CGamePersistent()
 {
     ZoneScoped;
+
+    RenderReset_Register(&s_renderer_switch_holder);
 
     m_game_params.m_e_game_type = eGameIDNoGame;
 
@@ -76,6 +84,8 @@ CGamePersistent::CGamePersistent()
 CGamePersistent::~CGamePersistent()
 {
     ZoneScoped;
+
+    RenderReset_Unregister(&s_renderer_switch_holder);
 
     FS.r_close(pDemoFile);
     Device.seqFrame.Remove(this);

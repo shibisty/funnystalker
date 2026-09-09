@@ -549,6 +549,17 @@ void IGame_Persistent::ShowLoadingScreen(bool show) const
     m_pLoadingScreen->Show(show);
 }
 
+void IGame_Persistent::SetLoadingScreenBackdrop(pcstr texture_name) const
+{
+    if (m_pLoadingScreen)
+        m_pLoadingScreen->SetBackdrop(texture_name);
+}
+
+void IGame_Persistent::SetLoadingScreenMinimal(bool minimal) const
+{
+    m_pLoadingScreen->SetMinimalMode(minimal);
+}
+
 void IGame_Persistent::OnFrame()
 {
     ZoneScoped;

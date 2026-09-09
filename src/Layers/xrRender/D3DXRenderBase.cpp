@@ -1,6 +1,8 @@
 #include "stdafx.h"
 
 #include "D3DXRenderBase.h"
+#include "DeviceObjectCounters.h"
+#include "RenderHolderCounters.h"
 #include "D3DUtils.h"
 #include "dxUIRender.h"
 #include "Include/xrEngine/IGameFont.hpp"
@@ -15,6 +17,19 @@
 #ifdef USE_RENDERDOC
 #include <renderdoc/renderdoc_app.h>
 #endif
+
+namespace xray::render
+{
+u32 g_device_objects[dok_count] = {};
+
+int g_render_holders[rhk_count] = {};
+const char* g_render_holder_names[rhk_count] = {
+    "visual", "dm", "ros", "light", "glow",
+    "ui_shader", "ui_video", "stat_graph", "wm_array", "flare",
+    "tbolt", "tbolt_desc", "rain", "lens_flare", "imgui",
+    "environment", "env_desc", "font", "obj_space",
+};
+}
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -44,6 +59,7 @@ void D3DXRenderBase::updateGamma()
 
 void D3DXRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
+    log_device_refs_named("OnDeviceDestroy entry");
     if (!GEnv.isDedicatedServer)
     {
         UIRenderImpl.DestroyUIGeom();
@@ -53,9 +69,12 @@ void D3DXRenderBase::OnDeviceDestroy(bool bKeepTextures)
         m_SelectionShader.destroy();
         m_WireShader.destroy();
     }
+    log_device_refs_named("after engine geom");
     destroy();
+    log_device_refs_named("after CRender::destroy");
 
     Resources->OnDeviceDestroy(bKeepTextures);
+    log_device_refs_named("after Resources->ODD");
 #if RENDER == R_R4
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
@@ -65,48 +84,152 @@ void D3DXRenderBase::OnDeviceDestroy(bool bKeepTextures)
     RCache.OnDeviceDestroy();
 #endif
 
+    log_device_refs_named("after cmd lists");
+
     // Quad
     QuadIB.Release();
 
     // streams
     Index.Destroy();
     Vertex.Destroy();
+
+    log_device_refs_named("OnDeviceDestroy exit");
+}
+
+// Опись держателей печатается безусловно в момент сноса рендера: это тот самый
+// список объектов, которые после свопа будут принадлежать мёртвому модулю, и
+// он нужен в логе независимо от того, включил ли кто-нибудь наблюдение.
+void D3DXRenderBase::log_render_holders(pcstr when)
+{
+    using namespace xray::render;
+
+    string512 line;
+    line[0] = 0;
+    int total = 0;
+    for (int k = 0; k < rhk_count; ++k)
+    {
+        if (g_render_holders[k] == 0)
+            continue;
+        total += g_render_holders[k];
+        string64 one;
+        xr_sprintf(one, " %s=%d", g_render_holder_names[k], g_render_holders[k]);
+        xr_strcat(line, one);
+    }
+    Msg("~ render holders (%s): total=%d%s", when, total, line[0] ? line : " (none)");
 }
 
 void D3DXRenderBase::Destroy()
 {
+    log_render_holders("renderer teardown");
+    log_device_refs_named("Destroy entry");
+    FlushLog();
     xr_delete(Resources);
+    log_device_refs_named("after ~CResourceManager");
+    FlushLog();
     HW.DestroyDevice();
+}
+
+// Долг по сбросу устройства: движок переживает примерно половину рестартов,
+// дальше CreateTexture2D возвращает "Not enough memory resources" на пустой
+// сцене при 8 ГБ на карте. Путь сброса при этом корректен - цель удаляется до
+// HW.Reset() и создаётся после, - значит ресурсы предыдущего устройства кто-то
+// держит.
+//
+// Приборы для ответа в коде были, но не работали, и по разным причинам:
+//   * _SHOW_REF компилируется в Release (MASTER_GOLD выключен), но оба вызова
+//     здесь стояли под "#if defined(DEBUG)" - то есть в Release их не было;
+//   * Resources->Dump(true) как раз печатался, но только ПОСЛЕ сброса. Пары
+//     "до/после" не получалось, а без неё цифра ничего не значит: в логе
+//     8 сентября два дампа отличаются втрое просто потому, что второй снят
+//     после загрузки уровня, а первый - до.
+//
+// Здесь снимается именно пара, с номером сброса, чтобы её можно было
+// сопоставить. Растущее число живых ссылок между парами и есть ответ.
+// Первый замер ответил на вопрос «растёт ли»: за десять сбросов ссылки на
+// устройство выросли с 11201 до 12751, то есть примерно на 257 за цикл, при
+// том что опись ресурсного менеджера стоит на месте (textures 1227 -> 1228,
+// rtargets 27 -> 27, ps 213 -> 213). Значит держит не CResourceManager, а
+// что-то, что он не учитывает.
+//
+// Второй вопрос - в какой фазе. Отсюда промежуточные отметки: одна цифра до и
+// после сброса говорит, что утечка есть, но не говорит где, а перебирать
+// кандидатов чтением кода - ровно тот способ, который правило 6 запрещает.
+u32 D3DXRenderBase::log_device_refs(pcstr stage, u32 index)
+{
+    u32 refs = 0;
+
+#ifdef USE_DX11
+    if (HW.pDevice)
+    {
+        HW.pDevice->AddRef();
+        refs = u32(HW.pDevice->Release());
+    }
+#endif
+
+    Msg("~ reset #%u %-22s pDevice=%u", index, stage, refs);
+    return refs;
+}
+
+u32 D3DXRenderBase::log_device_refs_named(pcstr stage)
+{
+    u32 refs = 0;
+
+#ifdef USE_DX11
+    if (HW.pDevice)
+    {
+        HW.pDevice->AddRef();
+        refs = u32(HW.pDevice->Release());
+    }
+#endif
+
+    Msg("~ device refs [%-24s] pDevice=%u", stage, refs);
+    return refs;
+}
+
+void D3DXRenderBase::log_reset_state(pcstr when, u32 index)
+{
+    Msg("~ render reset #%u %s", index, when);
+
+#ifdef USE_DX11
+    _SHOW_REF("~   refCount:pDevice", HW.pDevice);
+    _SHOW_REF("~   refCount:m_pSwapChain", HW.m_pSwapChain);
+    _SHOW_REF("~   refCount:m_pAdapter", HW.m_pAdapter);
+#endif
+
+    if (Resources)
+        Resources->Dump(true);
 }
 
 void D3DXRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
     ZoneScoped;
-#if defined(DEBUG) && defined(USE_DX11)
-    _SHOW_REF("*ref -CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
-#endif // DEBUG
+
+    static u32 s_reset_index = 0;
+    ++s_reset_index;
+
+    log_reset_state("before", s_reset_index);
+    log_device_refs("entry", s_reset_index);
 
     reset_begin();
+    log_device_refs("after reset_begin", s_reset_index);
+
     Memory.mem_compact();
 
     HW.Reset();
+    log_device_refs("after HW.Reset", s_reset_index);
 
     std::tie(dwWidth, dwHeight) = HW.GetSurfaceSize();
     fWidth_2 = float(dwWidth / 2);
     fHeight_2 = float(dwHeight / 2);
 
     Resources->reset_end();
+    log_device_refs("after Resources", s_reset_index);
 
     // create everything, renderer may use
     reset_end();
+    log_device_refs("after reset_end", s_reset_index);
 
-#ifndef MASTER_GOLD
-    Resources->Dump(true);
-#endif
-
-#if defined(DEBUG) && defined(USE_DX11)
-    _SHOW_REF("*ref +CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
-#endif
+    log_reset_state("after", s_reset_index);
 }
 
 void D3DXRenderBase::ObtainRequiredWindowFlags(u32& windowFlags)
@@ -312,6 +435,52 @@ void D3DXRenderBase::End()
 
     HW.EndScene();
     HW.Present();
+
+    // Промежуточный замер сузил утечку до неожиданного места. По фазам сброса
+    // видно, что сам сброс работает: teardown отпускает одно и то же число
+    // ссылок каждый раз (6480), а восстановление добавляет одно и то же (6470).
+    // Растёт не сброс, а ОСТАТОК после него - и ровно на столько, сколько
+    // прибавилось между сбросами во время обычной игры:
+    //
+    //   после reset_end #2  11172 -> вход в #3  11409   (+237 наиграно)
+    //   остаток после reset_begin: 4700 -> 4929         (+229 осталось)
+    //
+    // То есть ссылки утекают в обычной игре, а сброс их не создаёт и не чистит,
+    // он лишь делает утечку видимой. Значит и запись долга сформулирована
+    // неверно: дело не в том, что сброс не переживает повторов.
+    //
+    // Эта строка проверяет вывод напрямую: если счётчик растёт без единого
+    // сброса - утечка в кадре, и искать надо там.
+    if (ps_r__common_flags.test(RFLAG_RESET_REFS_WATCH))
+    {
+        static u32 s_frame = 0;
+        if ((++s_frame % 300) == 0)
+        {
+            u32 refs = 0;
+#ifdef USE_DX11
+            if (HW.pDevice)
+            {
+                HW.pDevice->AddRef();
+                refs = u32(HW.pDevice->Release());
+            }
+#endif
+            using namespace xray::render;
+            // begin-get и есть число брошенных запросов: каждый из них держит
+            // один объект устройства и никогда его не отпускает.
+            const u32 begun = g_device_objects[dok_query_begin];
+            const u32 got = g_device_objects[dok_query_get];
+
+            Msg("~ device refs: frame=%u pDevice=%u | query=%u layout=%u buffer=%u state=%u tex=%u view=%u"
+                " | occq begin=%u get=%u cancel=%u abandoned=%d",
+                s_frame, refs, g_device_objects[dok_query], g_device_objects[dok_input_layout],
+                g_device_objects[dok_buffer], g_device_objects[dok_state], g_device_objects[dok_texture],
+                g_device_objects[dok_view], begun, got, g_device_objects[dok_query_cancel],
+                int(begun) - int(got));
+
+            // Опись держателей: остаток по каждому семейству.
+            log_render_holders("watch");
+        }
+    }
 }
 
 void D3DXRenderBase::ResourcesDestroyNecessaryTextures()

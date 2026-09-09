@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "xrGame.h"
+#include "visual_rebind.h"
 
 #include "GamePersistent.h"
 #include "object_factory.h"
@@ -1223,6 +1224,56 @@ bool __cdecl xrGameNpcGetHealth(u32 id, float* out)
     return true;
 }
 
+
+// Пересборка всего, что привязано к скелету, после подмены визуала.
+// Объявление и объяснение - в visual_rebind.h.
+void rebind_after_visual_change(CGameObject* object)
+{
+    if (!object || !object->Visual())
+        return;
+
+    // Менеджер анимаций: reload() перечитывает привязку к скелету (m_visual,
+    // m_skeleton_animated, таблицу анимаций), reinit() сбрасывает состояние
+    // поверх неё. Именно reload() игра зовёт при спавне сталкера -
+    // ai_stalker.cpp, сразу после net_Spawn. Одного reinit() мало: он к скелету
+    // не притрагивается вовсе.
+    if (CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(object))
+    {
+        if (smart_cast<IKinematicsAnimated*>(object->Visual()))
+        {
+            stalker->animation().reload();
+            stalker->animation().reinit();
+        }
+    }
+    else if (CCustomMonster* monster = smart_cast<CCustomMonster*>(object))
+    {
+        monster->reload(monster->cNameSect().c_str());
+        monster->reinit();
+    }
+
+    // Физподдержка строится ПО ВИЗУАЛУ и смену его не переживает.
+    //
+    // Главное здесь - контроллер IK. CIKLimbsController::Create разбирает
+    // скелет один раз: берёт из user data визуала число конечностей и
+    // запоминает цепочки костей. После подмены модели цепочки продолжают
+    // указывать на кости ПРЕЖНЕГО скелета, и доводка ступней к земле считается
+    // по чужим костям - персонаж уезжает вверх. Заодно пересобираются анимации
+    // смерти и попаданий, тоже снятые со старого скелета.
+    if (CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object))
+    {
+        if (CCharacterPhysicsSupport* support = holder->character_physics_support())
+            support->in_ChangeVisual();
+    }
+
+    // И пересчёт костей, как это делает CActor::ChangeVisual: без него первый
+    // кадр после смены рисуется по старым матрицам.
+    if (IKinematics* kinematics = smart_cast<IKinematics*>(object->Visual()))
+    {
+        kinematics->CalculateBones_Invalidate();
+        kinematics->CalculateBones(TRUE);
+    }
+}
+
 bool __cdecl xrGameNpcSetVisual(u32 id, pcstr visual)
 {
     CGameObject* object = SdkGameObject(id);
@@ -1254,59 +1305,19 @@ bool __cdecl xrGameNpcSetVisual(u32 id, pcstr visual)
     //
     // Без reload() менеджер продолжал показывать на СТАРЫЙ скелет: новая модель
     // оставалась в позе привязки, то есть висела в воздухе пустой оболочкой.
-    if (CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(object))
+    if (smart_cast<CAI_Stalker*>(object) && !smart_cast<IKinematicsAnimated*>(object->Visual()))
     {
         // reload() берёт IKinematicsAnimated нового визуала и лезет в таблицу
         // анимаций этого скелета. Если визуал не анимированный - выбрали модель
         // предмета, декорации, чего угодно из meshes, - smart_cast вернёт
         // nullptr, VERIFY в Release промолчит, и следующая строка обратится по
         // нулевому адресу. Это и был access violation при чтении 0xC8.
-        if (!smart_cast<IKinematicsAnimated*>(object->Visual()))
-        {
-            SdkTrace("~ sdk visual: [%s] is not an animated model, refusing", visual);
-            object->cNameVisual_set(previous);
-            return false;
-        }
-
-        stalker->animation().reload();   // привязка к новому скелету
-        stalker->animation().reinit();   // и чистое состояние поверх неё
-    }
-    else if (CCustomMonster* monster = smart_cast<CCustomMonster*>(object))
-    {
-        // У монстра тот же порядок: reload перечитывает всё, что зависит от
-        // визуала, reinit сбрасывает состояние.
-        monster->reload(monster->cNameSect().c_str());
-        monster->reinit();
+        SdkTrace("~ sdk visual: [%s] is not an animated model, refusing", visual);
+        object->cNameVisual_set(previous);
+        return false;
     }
 
-    // Физподдержка строится ПО ВИЗУАЛУ и смену его не переживает.
-    //
-    // Главное здесь — контроллер IK. CIKLimbsController::Create разбирает
-    // скелет один раз: берёт из user data визуала число конечностей и
-    // запоминает цепочки костей. После подмены модели цепочки продолжают
-    // указывать на кости ПРЕЖНЕГО скелета, и доводка ступней к земле считается
-    // по чужим костям — персонаж и уезжает вверх. Заодно пересобираются
-    // анимации смерти и попаданий, тоже снятые со старого скелета.
-    //
-    // Так это лечится и у остальных: CActor::OnChangeVisual зовёт
-    // in_ChangeVisual (Actor_Network.cpp), и кровосос (bloodsucker.cpp) тоже.
-    // Ветка sdk была единственной, где смена визуала проходила мимо неё.
-    //
-    // Порядок как у актёра: сначала анимации на новый скелет, потом
-    // физподдержка, и только затем пересчёт костей.
-    if (CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object))
-    {
-        if (CCharacterPhysicsSupport* support = holder->character_physics_support())
-            support->in_ChangeVisual();
-    }
-
-    // И пересчёт костей, как это делает CActor::ChangeVisual: без него первый
-    // кадр после смены рисуется по старым матрицам.
-    if (IKinematics* kinematics = smart_cast<IKinematics*>(object->Visual()))
-    {
-        kinematics->CalculateBones_Invalidate();
-        kinematics->CalculateBones(TRUE);
-    }
+    rebind_after_visual_change(object);
     return true;
 }
 

@@ -141,11 +141,10 @@ void dxEnvDescriptorRender::OnDeviceDestroy()
 
 dxEnvironmentRender::dxEnvironmentRender()
 {
-    tsky0.create(r2_T_sky0);
-    tsky1.create(r2_T_sky1);
-    t_envmap_0.create(r2_T_envs0);
-    t_envmap_1.create(r2_T_envs1);
-    tonemap.create(r2_RT_luminance_cur);
+    // Сами текстуры заводит OnDeviceCreate(): они принадлежат ресурсному
+    // менеджеру, а тот переживает не всякую смену устройства. Конструктор их
+    // больше не создаёт - иначе объект, выданный ПРОШЛЫМ менеджером, жил бы
+    // здесь вечно.
 }
 
 void dxEnvironmentRender::Clear()
@@ -195,6 +194,32 @@ void dxEnvironmentRender::lerp(EnvDescriptorData& currentEnv, IEnvDescriptorRend
     const bool menu_pp = RHost().OnRenderPPUI_query();
     e0 = menu_pp ? 0 : pA->sky_texture_env->surface_get();
     e1 = menu_pp ? 0 : pB->sky_texture_env->surface_get();
+
+    // Кубы окружения - то, чем светятся ТЕНЕВЫЕ пиксели.
+    //
+    // Прямое солнце phase_combine берёт из цвета источника и в этих кубах не
+    // нуждается вовсе. А затенённая часть кадра получает `env_color` (это
+    // hemi_color, удвоенный) ПОМНОЖЕННЫЙ на выборку из куба: пустой куб - и
+    // тени становятся равномерно чёрными при совершенно исправном солнце.
+    // Ровно эта картинка и наблюдается после смены рендера.
+    //
+    // Печатаем на изменение состояния: есть ли поверхность у обоих кубов, и с
+    // какими числами пришло окружение. Строка одна на переход.
+    {
+        const u32 state = (menu_pp ? 1u : 0u) | (e0 ? 2u : 0u) | (e1 ? 4u : 0u);
+        static u32 s_reported = u32(-1);
+        if (state != s_reported)
+        {
+            s_reported = state;
+            Msg("%s env cubes: e0=%s e1=%s menu_pp=%d - env_color(%.3f %.3f %.3f w=%.3f) "
+                "hemi(%.3f %.3f %.3f) amb(%.3f %.3f %.3f)",
+                (e0 && e1) ? "~" : "!", e0 ? "set" : "NULL", e1 ? "set" : "NULL", menu_pp ? 1 : 0,
+                currentEnv.env_color.x, currentEnv.env_color.y, currentEnv.env_color.z,
+                currentEnv.env_color.w,
+                currentEnv.hemi_color.x, currentEnv.hemi_color.y, currentEnv.hemi_color.z,
+                currentEnv.ambient.x, currentEnv.ambient.y, currentEnv.ambient.z);
+        }
+    }
 #   ifdef USE_OGL
     t_envmap_0->surface_set(GL_TEXTURE_CUBE_MAP, e0);
     t_envmap_1->surface_set(GL_TEXTURE_CUBE_MAP, e1);
@@ -341,6 +366,19 @@ void dxEnvironmentRender::OnDeviceCreate()
     if (GEnv.isDedicatedServer)
         return;
 
+    // Небо, кубы окружения и карта яркости. Раньше они создавались один раз в
+    // конструкторе, а OnDeviceDestroy() только обнулял их поверхность
+    // (surface_set(nullptr)) - сами объекты оставались от прежнего ресурсного
+    // менеджера. При смене рендера на лету менеджер сносится, и небо рисовалось
+    // мёртвыми CTexture: чёрный небосвод, пустые кубы окружения и, как
+    // следствие, нулевое hemi-освещение - вся сцена уходила в темноту при
+    // совершенно правильных значениях солнца и амбиента в CurrentEnv.
+    tsky0.create(r2_T_sky0);
+    tsky1.create(r2_T_sky1);
+    t_envmap_0.create(r2_T_envs0);
+    t_envmap_1.create(r2_T_envs1);
+    tonemap.create(r2_RT_luminance_cur);
+
     if (RImplementation.o.ffp)
     {
         // XXX: We need better blender with multitexturing
@@ -408,6 +446,15 @@ void dxEnvironmentRender::OnDeviceDestroy()
     sh_2geom.destroy();
     clouds_sh.destroy();
     clouds_geom.destroy();
+
+    // Отпускаем и сами текстуры, а не только их поверхности: держать объект
+    // умершего ресурсного менеджера - то же самое, что держать висячий
+    // указатель, только тише.
+    tsky0.destroy();
+    tsky1.destroy();
+    t_envmap_0.destroy();
+    t_envmap_1.destroy();
+    tonemap.destroy();
 
     tsky0_tstage = 0;
     tsky1_tstage = 0;

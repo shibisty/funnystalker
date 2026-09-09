@@ -29,6 +29,22 @@ public:
     virtual void Destroy() override;
     virtual void Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) override;
 
+    // Снимок состояния вокруг сброса: живые ссылки на устройство и количество
+    // ресурсов. Печатается парой "до/после" с номером сброса - по одиночному
+    // снимку про утечку сказать нечего.
+    void log_reset_state(pcstr when, u32 index);
+
+    // Число живых ссылок на устройство в конкретной точке сброса. Возвращает
+    // его же, чтобы вызывающий мог сравнивать фазы, не разбирая лог.
+    u32 log_device_refs(pcstr stage, u32 index);
+
+    // Опись держателей объектов рендера (см. RenderHolderCounters.h): остаток по
+    // каждому семейству. Это список работы для смены рендера на загруженном
+    // уровне - всё, что здесь ненулевое, после свопа принадлежит мёртвому модулю.
+    void log_render_holders(pcstr when);
+
+    u32 log_device_refs_named(pcstr stage) override;
+
     //	Init
     virtual void ObtainRequiredWindowFlags(u32& /*windowFlags*/) override;
     virtual void SetupStates() override;

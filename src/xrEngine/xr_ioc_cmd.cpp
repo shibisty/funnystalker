@@ -556,6 +556,7 @@ virtual void Save (IWriter *F) {};
 */
 
 ENGINE_API bool renderer_allow_override = false;
+ENGINE_API bool renderer_switch_applying = false;
 
 class CCC_renderer : public CCC_Token
 {
@@ -576,16 +577,40 @@ public:
              * an application command line argument. This setting should
              * have the highest priority over other command invocations
              * (e.g. user config loading).
-             * Since the Engine doesn't support switches between renderers
-             * in runtime, it's safe to disable this command until restart.
              */
             Msg("Renderer is overrided by command line argument");
             return;
         }
 
+        // Значение до записи: своп нужен только если режим действительно
+        // сменился. Иначе загрузка user.ltx на старте, где эта команда
+        // выполняется первый раз, заказывала бы своп сама на себя.
+        const u32 previous = renderer_value;
+
         inherited::Execute(args);
 
         cmd_lock = true;
+
+        // Единая точка. Список рендеров в игровом меню
+        // (ui_mm_opt: options_item entry="renderer") и панель настроек SDK
+        // пишут ровно эту переменную - и обе теперь меняют рендер на лету,
+        // без отдельной команды и без перезапуска. Пометка depend="restart"
+        // в разметке меню осталась от прежнего поведения и больше не
+        // соответствует действительности.
+        //
+        // GEnv.Render == nullptr - это старт: конфиг читается ДО того, как
+        // рендер выбран (CEngineAPI::Initialize берёт значение уже отсюда),
+        // и свопать там нечего.
+        if (GEnv.Render && !renderer_switch_applying && renderer_value != previous)
+        {
+            // Имя режима спрашиваем у самой команды, а не ищем по значению:
+            // в VidQualityToken id - это номер режима внутри модуля рендера, а
+            // не порядок в списке, и собственный поиск по нему легко разошёлся
+            // бы с тем, что читает CEngineAPI::SelectRenderer.
+            TStatus current;
+            GetStatus(current);
+            Engine.External.RequestRendererSwitch(current);
+        }
     }
 
     void Save(IWriter* F) override
@@ -608,8 +633,12 @@ public:
 bool CCC_renderer::cmd_lock = false;
 
 // Runtime renderer switch (hot-swap). Queues a request that CEngineAPI applies
-// at the next frame boundary. Step 1: allowed only from the main menu, since
-// live scene visuals are not yet re-materialised across a swap.
+// at the next frame boundary. Works with a level loaded: the game-side holders
+// (CRendererSwitchHolder) release and re-materialise everything that belongs to
+// the dying renderer, and the level is re-loaded into the new one in place.
+//
+// The 'force' word from the measuring days is accepted and ignored, so that
+// notes and scripts written back then keep working.
 class CCC_RendererSwitch : public IConsole_Command
 {
     typedef IConsole_Command inherited;
@@ -624,14 +653,14 @@ public:
             return;
         }
 
-        if (g_pGameLevel)
-        {
-            Msg("! renderer_switch: supported only from the main menu for now (no level loaded)");
-            return;
-        }
+        string256 mode;
+        xr_strcpy(mode, args);
 
-        Engine.External.RequestRendererSwitch(args);
-        Msg("~ renderer_switch: queued [%s]", args);
+        if (char* space = strchr(mode, ' '))
+            *space = 0; // прежнее слово 'force' принимаем и игнорируем
+
+        Engine.External.RequestRendererSwitch(mode);
+        Msg("~ renderer_switch: queued [%s]", mode);
     }
 
     void Info(TInfo& I) override

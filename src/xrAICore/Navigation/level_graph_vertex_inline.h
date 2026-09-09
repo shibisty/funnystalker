@@ -636,6 +636,21 @@ IC float CLevelGraph::low_cover_in_direction(float angle, u32 vertex_id) const
 IC u32 CLevelGraph::check_position_in_direction(
     u32 start_vertex_id, const Fvector2& start_position, const Fvector2& finish_position) const
 {
+    // Узкое место всей семьи падений после смены рендера.
+    //
+    // Сюда сходятся почти все обращения ИИ монстров к сетке по номеру узла, и
+    // номер этот приходит от объекта, чьё положение на сетке может быть ещё не
+    // пересчитано - тогда он равен u32(-1). Дальше inside() индексирует массив
+    // узлов без проверки (VERIFY внутри из релиза вырезан) и читает за его
+    // границей.
+    //
+    // u32(-1) - штатный ответ этой функции: «узла в этом направлении нет».
+    // Все вызывающие его проверяют, потому что получают его и в нормальной
+    // работе. Проверка стоит одно сравнение и закрывает разом то, что до сих
+    // пор чинилось по одному месту за раунд.
+    if (!valid_vertex_id(start_vertex_id))
+        return u32(-1);
+
     if (inside(start_vertex_id, finish_position))
         return (start_vertex_id);
     return (check_position_in_direction_slow(start_vertex_id, start_position, finish_position));

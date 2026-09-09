@@ -94,10 +94,27 @@ int run_server(std::uint16_t port)
     // 33 мс, что и клиент, и тогда измеренный RTT был суммой двух периодов сна,
     // то есть числом про стенд, а не про транспорт: 33.65 мс при ping=0 у самого
     // GNS. Темп задаёт клиент; сервер обязан только не задерживать.
+    std::uint64_t next_report = now_us() + 1000 * 1000;
+
     for (;;)
     {
         h->poll();
         pump(*h, true);
+
+        // Сервер печатает свою статистику не для красоты: q_remote у клиента
+        // держится -1 («данных нет»), и понять, не ходят ли отчёты о качестве
+        // только в одну сторону, можно лишь посмотрев на второй конец.
+        if (now_us() >= next_report && g_peer != xrNet2::invalid_peer)
+        {
+            next_report += 1000 * 1000;
+
+            xrNet2::stats s{};
+            if (h->get_stats(g_peer, s))
+                std::printf("server: ping=%dms q_local=%.3f q_remote=%.3f in=%.0fB/s out=%.0fB/s\n", s.ping_ms,
+                    double(s.quality_local), double(s.quality_remote), double(s.in_bytes_per_sec),
+                    double(s.out_bytes_per_sec));
+        }
+
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }
@@ -157,9 +174,50 @@ int run_client(const char* address, std::uint16_t port, int seconds)
     const std::uint64_t finish = now_us() + std::uint64_t(seconds) * 1000 * 1000;
     std::uint64_t next_report = now_us() + 1000 * 1000;
 
+    // Темп отправки и темп опроса разведены намеренно, и это вторая половина
+    // той же ошибки, что была у сервера. Пока цикл был «отправить - поспать 33
+    // мс - прочитать», измеренный RTT равнялся периоду сна при любом, сколь
+    // угодно быстром транспорте: эхо приходило через доли миллисекунды, а
+    // читалось на следующей итерации. Так устроен и настоящий клиент: рисует с
+    // частотой кадров, шлёт с частотой тика.
+    constexpr std::uint64_t send_period_us = 1000000 / 30;
+    std::uint64_t next_send = now_us();
+
     while (now_us() < finish)
     {
         h->poll();
+
+        if (now_us() < next_send)
+        {
+            // Принять и разобрать пришедшее надо и в этой итерации, иначе
+            // задержка снова окажется числом про стенд.
+            xrNet2::message idle[64];
+            const std::uint32_t idle_count = h->receive(idle, 64);
+            for (std::uint32_t i = 0; i < idle_count; ++i)
+            {
+                if (idle[i].size == sizeof(ping))
+                {
+                    ping echoed{};
+                    std::memcpy(&echoed, idle[i].data, sizeof(echoed));
+
+                    const std::uint64_t rtt = now_us() - echoed.sent_us;
+                    rtt_sum_us += rtt;
+                    if (rtt > rtt_max_us)
+                        rtt_max_us = rtt;
+                    ++received;
+
+                    if (echoed.sequence < returned.size())
+                        returned[echoed.sequence] = true;
+                }
+
+                h->release(idle[i]);
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
+
+        next_send += send_period_us;
 
         ping p{ sent, now_us() };
         if (h->send(peer, xrNet2::channel::unreliable, &p, sizeof(p)))
@@ -227,7 +285,7 @@ int run_client(const char* address, std::uint16_t port, int seconds)
                 out_per_packet, double(s.in_bytes_per_sec), s.pending_unreliable);
         }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(33));
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
     std::printf("--- итог: отправлено %u, зачтено %u, потеряно %u (%.2f%%), средний RTT %.2f мс\n", sent, judged,

@@ -10,11 +10,21 @@ namespace xray::render::RENDER_NAMESPACE
 void dxFlareRender::Copy(IFlareRender& _in) { *this = *(dxFlareRender*)&_in; }
 void dxFlareRender::CreateShader(LPCSTR sh_name, LPCSTR tex_name)
 {
+    m_shader_name = sh_name;
+    m_texture_name = tex_name;
     if (tex_name && tex_name[0])
         hShader.create(sh_name, tex_name);
 }
 
 void dxFlareRender::DestroyShader() { hShader.destroy(); }
+
+void dxFlareRender::renderer_release() { hShader.destroy(); }
+
+void dxFlareRender::renderer_rebuild()
+{
+    if (m_texture_name.size())
+        hShader.create(m_shader_name.c_str(), m_texture_name.c_str());
+}
 void dxLensFlareRender::Copy(ILensFlareRender& _in) { *this = *(dxLensFlareRender*)&_in; }
 void dxLensFlareRender::Render(LensFlareData& owner, BOOL bSun, BOOL bFlares, BOOL bGradient)
 {
@@ -135,4 +145,7 @@ void dxLensFlareRender::Render(LensFlareData& owner, BOOL bSun, BOOL bFlares, BO
 
 void dxLensFlareRender::OnDeviceCreate() { hGeom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB); }
 void dxLensFlareRender::OnDeviceDestroy() { hGeom.destroy(); }
+
+void dxLensFlareRender::renderer_release() { hGeom.destroy(); }
+void dxLensFlareRender::renderer_rebuild() { OnDeviceCreate(); }
 } // namespace xray::render::RENDER_NAMESPACE

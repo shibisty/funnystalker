@@ -467,6 +467,8 @@ u32 CParticleGroup::SItem::ParticlesCount()
 CParticleGroup::CParticleGroup()
 {
     m_RT_Flags.zero();
+    m_ParentXFORM.identity();
+    m_ParentUsesXFORM = FALSE;
 }
 
 CParticleGroup::~CParticleGroup()
@@ -535,6 +537,8 @@ void CParticleGroup::OnFrame(u32 u_dt)
 void CParticleGroup::UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM)
 {
     ScopeLock lock{ &render_lock };
+    m_ParentXFORM.set(m);
+    m_ParentUsesXFORM = bXFORM;
     m_InitialPosition = m.c;
     for (auto& item : items)
         item.UpdateParent(m, velocity, bXFORM);

@@ -129,6 +129,17 @@ void CControlDirection::pitch_correction()
 
     // get current plane
     u32 node = m_object->ai_location().level_vertex_id();
+
+    // Третье место подряд, где узел объекта на ИИ-сетке приходит
+    // недействительным и индексирует её без проверки. Раньше падало в
+    // CControlPathBuilder::get_node_in_radius и в CRestrictedObject::accessible;
+    // здесь тот же u32(-1) уходит в vertex() и vertex_position().
+    //
+    // Наклон корпуса без узла просто не пересчитываем - предыдущее значение
+    // остаётся, как и на ветке выше по коду.
+    if (!ai().level_graph().valid_vertex_id(node))
+        return;
+
     Fplane P;
     pvDecompress(P.n, ai().level_graph().vertex(node)->plane());
     P.d = -P.n.dotproduct(ai().level_graph().vertex_position(node));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "StateManager/dx11ShaderResourceStateCache.h"
+#include "Layers/xrRender/DeviceObjectCounters.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -532,6 +533,7 @@ IC void CBackend::ApplyVertexLayout()
     {
         ID3DInputLayout* pLayout;
 
+        xray::render::note_device_object(xray::render::dok_input_layout);
         CHK_DX(HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0], decl->dx11_dcl_code.size() - 1,
             m_pInputSignature->GetBufferPointer(), m_pInputSignature->GetBufferSize(), &pLayout));
 

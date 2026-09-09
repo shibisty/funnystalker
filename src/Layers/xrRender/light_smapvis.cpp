@@ -11,11 +11,20 @@ smapvis::smapvis()
 }
 smapvis::~smapvis()
 {
-    flushoccq();
+    // invalidate() reclaims the outstanding query; flushoccq() must not be used
+    // here - its frame check would silently drop it
     invalidate();
+}
+void smapvis::reclaimoccq()
+{
+    if (!testQ_pending)
+        return;
+    RImplementation.occq_cancel(testQ_id);
+    testQ_pending = false;
 }
 void smapvis::invalidate()
 {
+    reclaimoccq();
     state = state_counting;
     testQ_V = 0;
     frame_sleep = RHost().Frame().dwFrame + ps_r__LightSleepFrames;
@@ -32,6 +41,9 @@ void smapvis::begin()
         break;
     case state_working:
         // mark already known to be invisible visuals, set breakpoint
+        // a query left over from a frame whose result nobody read must go back
+        // to the pool before testQ_id is overwritten
+        reclaimoccq();
         testQ_V = 0;
         testQ_id = 0;
         mark();
@@ -74,6 +86,7 @@ void smapvis::end()
             dsgraph.insert_static(testQ_V);
             dsgraph.render_graph(0);
             RImplementation.occq_end(testQ_id);
+            testQ_pending = true;
             testQ_frame = RHost().Frame().dwFrame + 1; // get result on next frame
         }
         break;
@@ -86,11 +99,24 @@ void smapvis::end()
 void smapvis::flushoccq()
 {
     // the tough part
-    if (testQ_frame != RHost().Frame().dwFrame)
+    if (!testQ_pending)
         return;
-    if ((state != state_working) || (!testQ_V))
+
+    const u32 frame = RHost().Frame().dwFrame;
+    if (testQ_frame > frame)
+        return; // the result is due later - keep waiting
+
+    // Past this point the query does not survive the call in any branch: either
+    // its result is read, or it goes back to the pool. Returning while it is
+    // still outstanding is what leaked one device object per abandoned query.
+    if ((testQ_frame != frame) || (state != state_working) || (!testQ_V))
+    {
+        reclaimoccq();
         return;
+    }
+
     const auto fragments = RImplementation.occq_get(testQ_id);
+    testQ_pending = false;
     if (0 == fragments)
     {
         // this is invisible shadow-caster, register it
