@@ -1,0 +1,119 @@
+# Binding surface of the simulation-side modules, Clear Sky, 2026-09-09
+# tools/state/scan_scripts.py --help-file lua_help.script --only sim_*,se_*,smart_terrain,gulag_general,db,modules,utils
+
+files: 20  set=behaviour
+game_object methods exported: 323  cse_* union: 64  overlap: 12
+
+file                                  go  both    se  sim   lua  level   db  alife
+db                                     0    14     0    0     2      0    0      0
+gulag_general                          0    11     3    0    17     26    0      0
+modules                                0     0     0    0     0      0    0      0
+se_actor                               0     0     3    0     7      0    0      0
+se_item                                0     0    43    0    22      0    0      0
+se_monster                             0     4    18    2    19      0    0      2
+se_respawn                             0    16     6   12    28      1    0      8
+se_smart_cover                         0     2     6    2     3      0    0      0
+se_stalker                             0     4    20    2    27      0    0      2
+se_zones                               0     0    13    0    13      0    0      0
+sim_board                              2    11    10    7    76      1    0      5
+sim_combat                             3     5     1    3   114      0    0      3
+sim_faction                            0     5     5    2    99      4    0      2
+sim_faction_brain_human                4     1     1    2    34      0    0      0
+sim_faction_brain_mutant               0     0     1    0    12      0    0      0
+sim_objects                            0     7     2    1     1      2    0      1
+sim_squad_generic                     12    10    14   25   186      7    0     22
+sim_squad_scripted                     6     1     5    1    49      0    0      1
+smart_terrain                          7    30    17    7    82      7    0      3
+utils                                 12    10     0    3    66      5    0      0
+TOTAL                                 46   131   168   69   857     53    0     49
+
+== game_object ONLY (no server-side equivalent by name): 21 distinct, 46 calls
+      9  game_vertex_id                       files= 4  sim_squad_generic:3, sim_faction_brain_human:2, sim_squad_scripted:2
+      5  object                               files= 2  smart_terrain:4, sim_squad_generic:1
+      5  level_vertex_id                      files= 2  sim_squad_generic:3, sim_squad_scripted:2
+      4  give_task                            files= 3  sim_faction_brain_human:2, sim_combat:1, sim_squad_generic:1
+      2  invulnerable                         files= 1  sim_squad_scripted:2
+      2  inside                               files= 2  sim_combat:1, utils:1
+      2  get_physics_shell                    files= 1  utils:2
+      2  general_goodwill                     files= 1  sim_squad_generic:2
+      2  direction                            files= 1  utils:2
+      2  community_goodwill                   files= 2  sim_squad_generic:1, smart_terrain:1
+      1  set_movement_type                    files= 1  utils:1
+      1  set_dest_level_vertex_id             files= 1  utils:1
+      1  set_character_community              files= 1  sim_board:1
+      1  motivation_action_manager            files= 1  sim_combat:1
+      1  iterate_inventory_box                files= 1  sim_squad_generic:1
+      1  get_ammo_in_magazine                 files= 1  utils:1
+      1  command                              files= 1  utils:1
+      1  character_community                  files= 1  sim_board:1
+      1  active_item                          files= 1  utils:1
+      1  accessible_nearest                   files= 1  utils:1
+      1  accessible                           files= 1  utils:1
+
+== BOTH sides by name: 7 distinct, 131 calls
+     86  name                                 files=12  smart_terrain:24, se_respawn:13, gulag_general:11
+     17  position                             files= 7  utils:5, sim_combat:4, sim_board:2
+     11  id                                   files= 5  db:4, smart_terrain:3, sim_squad_generic:2
+      9  spawn_ini                            files= 7  se_monster:2, se_stalker:2, se_respawn:1
+      4  alive                                files= 4  se_monster:1, se_respawn:1, se_stalker:1
+      3  rank                                 files= 2  sim_squad_generic:2, sim_squad_scripted:1
+      1  clsid                                files= 1  sim_objects:1
+
+== server entity (cse_*): 24 distinct, 168 calls
+     32  section_name                         files= 2  se_item:28, se_zones:4
+     21  update                               files=11  sim_squad_generic:5, sim_squad_scripted:3, se_monster:2
+     17  name                                 files= 6  sim_board:9, sim_squad_generic:3, gulag_general:2
+     16  on_register                          files= 9  se_item:7, se_zones:2, se_actor:1
+     12  on_unregister                        files= 6  se_item:7, se_monster:1, se_smart_cover:1
+      9  register_npc                         files= 6  sim_squad_generic:3, smart_terrain:2, se_monster:1
+      9  STATE_Write                          files= 8  se_zones:2, se_actor:1, se_monster:1
+      9  STATE_Read                           files= 8  se_zones:2, se_actor:1, se_monster:1
+      7  switch_online                        files= 3  se_monster:3, se_stalker:3, sim_squad_generic:1
+      6  unregister_npc                       files= 4  sim_squad_generic:2, smart_terrain:2, se_monster:1
+      4  smart_terrain_id                     files= 4  se_monster:1, se_respawn:1, se_stalker:1
+      4  on_before_register                   files= 4  se_monster:1, se_smart_cover:1, se_stalker:1
+      3  keep_saved_data_anyway               files= 3  se_item:1, se_stalker:1, se_zones:1
+      3  brain                                files= 3  se_monster:1, se_respawn:1, se_stalker:1
+      2  switch_offline                       files= 2  se_monster:1, se_stalker:1
+      2  smart_terrain_task_activate          files= 1  smart_terrain:2
+      2  on_death                             files= 2  se_monster:1, se_stalker:1
+      2  clear_smart_terrain                  files= 1  smart_terrain:2
+      2  can_switch_online                    files= 2  se_monster:1, se_stalker:1
+      2  can_switch_offline                   files= 2  se_monster:1, se_stalker:1
+      1  task                                 files= 1  smart_terrain:1
+      1  spawn_ini                            files= 1  gulag_general:1
+      1  on_spawn                             files= 1  se_stalker:1
+      1  community                            files= 1  sim_objects:1
+
+== alife_simulator: 8 distinct, 69 calls
+     25  object                               files= 8  sim_squad_generic:9, sim_board:4, sim_combat:3
+     16  level_id                             files= 6  smart_terrain:4, sim_board:3, sim_squad_generic:3
+     11  actor                                files= 3  sim_squad_generic:8, smart_terrain:2, utils:1
+      9  create                               files= 3  se_respawn:6, sim_squad_generic:2, sim_squad_scripted:1
+      3  release                              files= 2  sim_squad_generic:2, se_respawn:1
+      2  level_name                           files= 2  sim_squad_generic:1, smart_terrain:1
+      2  create_ammo                          files= 1  se_respawn:2
+      1  story_object                         files= 1  se_respawn:1
+
+== namespace calls
+     28  game.get_game_time                    files= 6
+     27  level.patrol_path_exists               files= 2
+     25  alife().object                           files= 8
+     19  game_graph().vertex                           files= 6
+     10  alife().actor                            files= 2
+      7  level.map_remove_object_spot           files= 4
+      6  level.get_time_hours                   files= 3
+      5  level.map_add_object_spot              files= 4
+      5  alife().create                           files= 3
+      4  game.CTime                            files= 2  (not in lua_help)
+      3  level.map_change_spot_hint             files= 3
+      3  alife().release                          files= 2
+      2  level.name                             files= 2
+      2  game.translate_string                 files= 2
+      2  alife().level_name                       files= 2
+      2  alife().create_ammo                      files= 1
+      1  level.vertex_position                  files= 1
+      1  level.object_by_id                     files= 1
+      1  level.map_has_object_spot              files= 1
+      1  alife().story_object                     files= 1
+      1  alife().level_id                         files= 1

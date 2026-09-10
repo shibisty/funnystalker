@@ -1557,6 +1557,31 @@ public:
     virtual void GetStatus(TStatus& S) { xr_strcpy(S, g_alife_online_update ? "1" : "0"); }
 };
 
+// Шаг 8a. Все сталкеры на клиенте - марионетки: Think() не зовётся, биндер
+// схем приостановлен. Первое состояние шага, нужно для переписи сторон (см.
+// CAI_Stalker::report_side_census), а не для игры: думать за них пока некому.
+extern u32 g_ai_stalker_remote;
+class CCC_AiStalkerRemote : public IConsole_Command
+{
+public:
+    CCC_AiStalkerRemote(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR args)
+    {
+        int mode = (args && args[0]) ? atoi(args) : 0;
+        if (mode < 0)
+            mode = 0;
+        if (mode > 2)
+            mode = 2;
+        Msg("* ai_stalker_remote: args='%s' -> %d", args ? args : "", mode);
+        g_ai_stalker_remote = u32(mode);
+    }
+    virtual void Info(TInfo& I)
+    {
+        xr_strcpy(I, "0 - as is; 1 - every stalker on the client is a puppet, nobody thinks for it; 2 - puppet, the simulation side thinks (in-process seam). Step 8a");
+    }
+    virtual void GetStatus(TStatus& S) { xr_sprintf(S, "%u", g_ai_stalker_remote); }
+};
+
 class CCC_UIStyle : public CCC_Token
 {
     u32 m_id = 0;
@@ -2626,6 +2651,7 @@ void CCC_RegisterCommands()
 
     CMD1(CCC_AiTrace, "ai_trace");
     CMD1(CCC_ALifeOnlineUpdate, "alife_online_update");
+    CMD1(CCC_AiStalkerRemote, "ai_stalker_remote");
     CMD1(CCC_UIStyle, "ui_style");
     CMD1(CCC_UIRestart, "ui_restart");
 

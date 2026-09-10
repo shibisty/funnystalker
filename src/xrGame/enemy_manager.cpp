@@ -52,26 +52,56 @@ CEnemyManager::CEnemyManager(CCustomMonster* object)
 }
 
 bool CEnemyManager::is_useful(const CEntityAlive* entity_alive) const { return (m_object->useful(this, entity_alive)); }
+// Probe: why a second player's actor (not Actor()) is or is not a useful enemy.
+// One line per second per reason; removed once the puppet client fights.
+static void probe_second_player(const CCustomMonster* npc, const CEntityAlive* entity, pcstr reason)
+{
+    if (!smart_cast<const CActor*>(entity) || entity == Actor())
+        return;
+    static u32 s_last_time = 0;
+    if (Device.dwTimeGlobal - s_last_time < 1000)
+        return;
+    s_last_time = Device.dwTimeGlobal;
+    Msg("~ enemy probe: [%s] vs player #%u: %s", npc->cName().c_str(), entity->ID(), reason);
+}
+
 bool CEnemyManager::useful(const CEntityAlive* entity_alive) const
 {
     if (!entity_alive->g_Alive())
         return (false);
 
     if ((entity_alive->spatial.type & STYPE_VISIBLEFORAI) != STYPE_VISIBLEFORAI)
+    {
+        probe_second_player(m_object, entity_alive, "not STYPE_VISIBLEFORAI");
+        return (false);
+    }
+
+    if (m_object->ID() == entity_alive->ID())
         return (false);
 
-    if ((m_object->ID() == entity_alive->ID()) || !m_object->is_relation_enemy(entity_alive))
+    if (!m_object->is_relation_enemy(entity_alive))
+    {
+        string128 reason;
+        xr_sprintf(reason, "relation is not enemy (type %d)", int(m_object->tfGetRelationType(entity_alive)));
+        probe_second_player(m_object, entity_alive, reason);
         return (false);
+    }
 
     if (!ai().get_level_graph() || !ai().level_graph().valid_vertex_id(entity_alive->ai_location().level_vertex_id()))
+    {
+        probe_second_player(m_object, entity_alive, "invalid level vertex");
         return (false);
+    }
 
     if (m_object->human_being() && !entity_alive->human_being() && !expedient(entity_alive) &&
         (evaluate(entity_alive) >= m_ignore_monster_threshold) &&
         (m_object->Position().distance_to(entity_alive->Position()) >= m_max_ignore_distance))
         return (false);
 
-    return (m_useful_callback ? m_useful_callback(m_object->lua_game_object(), entity_alive->lua_game_object()) : true);
+    const bool result =
+        m_useful_callback ? m_useful_callback(m_object->lua_game_object(), entity_alive->lua_game_object()) : true;
+    probe_second_player(m_object, entity_alive, result ? "USEFUL" : "rejected by script callback");
+    return (result);
 }
 
 float CEnemyManager::do_evaluate(const CEntityAlive* object) const { return (m_object->evaluate(this, object)); }

@@ -614,6 +614,14 @@ void stalker_movement_manager_base::setup_speed_from_animation(const float& spee
     set_desirable_speed(object().m_fCurSpeed = speed);
 }
 
+void stalker_movement_manager_base::set_remote_state(
+    EBodyState body_state, EMovementType movement_type, EMentalState mental_state)
+{
+    m_current.m_body_state = m_target.m_body_state = body_state;
+    m_current.m_movement_type = m_target.m_movement_type = movement_type;
+    m_current.m_mental_state = m_target.m_mental_state = mental_state;
+}
+
 void stalker_movement_manager_base::on_build_path()
 {
     m_last_query_object = 0;

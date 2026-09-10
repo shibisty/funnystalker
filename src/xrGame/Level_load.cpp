@@ -10,6 +10,7 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "level_sounds.h"
 #include "GamePersistent.h"
+#include "object_item_script.h"
 
 bool CLevel::Load_GameSpecific_Before()
 {
@@ -19,9 +20,24 @@ bool CLevel::Load_GameSpecific_Before()
     g_pGamePersistent->LoadTitle("st_loading_ai_objects");
     string_path fn_game;
 
+    // Клиент одиночной игры без A-Life (второй игрок через /listen): у него
+    // нет симулятора, который принёс бы game graph, поэтому граф берётся
+    // напрямую из спавна, а уровень (level.ai, level.gct) грузится как
+    // у хоста. Без этого CCustomMonster::net_Spawn падает в moving_objects.
     if (GamePersistent().GameType() == eGameIDSingle && !ai().get_alife() && FS.exist(fn_game, "$level$", "level.ai") &&
-        !net_Hosts.empty())
+        net_IsRemoteConnection())
+    {
+        if (!ai().get_game_graph())
+            ai().load_game_graph(g_pGamePersistent->m_game_params.m_game_or_spawn);
         ai().load(net_SessionName());
+
+        // Серверные и клиентские объекты скриптовых классов (se_smart_terrain,
+        // se_sim_faction, se_stalker...) создаются из их C++ предков: Lua-часть
+        // (STATE_Read с alife():object(), sim_board) - логика хоста. Снимается
+        // в net_Stop.
+        CObjectItemScript::cpp_bases_only(true);
+        Msg("* puppet client: script classes are created from their C++ bases");
+    }
 
     if (!GEnv.isDedicatedServer && !ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
     {

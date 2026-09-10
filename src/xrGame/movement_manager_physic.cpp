@@ -35,6 +35,9 @@ float CMovementManager::speed(CPHMovementControl* movement_control) const
     if (fis_zero(m_speed))
         return (0.f);
 
+    if (m_speed_from_remote)
+        return (m_speed);
+
     if (movement_control->IsCharacterEnabled())
         return (movement_control->GetXZActVelInGoingDir());
 

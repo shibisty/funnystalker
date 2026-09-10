@@ -41,6 +41,12 @@ public:
     virtual void net_Relcase(IGameObject* object);
     void set_object(CScriptBinderObject* object);
     IC CScriptBinderObject* object();
+
+    // Шаг 8a. Тот же апдейт, но по воле стороны симуляции: приостановка
+    // касается клиентского тика, а не схемы как таковой. Зовётся из
+    // CAI_Stalker::simulate(), когда биндер у клиента приостановлен ключом
+    // ai_stalker_remote и схемы должны тикать вместе с мозгом, а не с кадром.
+    void update_from_simulation(u32 time_delta);
 };
 
 #include "script_binder_inline.h"

@@ -152,8 +152,19 @@ void CPHDestroyable::Destroy(u16 source_id /*=u16(-1)*/, LPCSTR section /*="ph_s
 
     if (IsGameTypeSingle())
     {
-        for (; e != i; ++i)
-            GenSpawnReplace(source_id, section, *i);
+        if (OnServer())
+        {
+            for (; e != i; ++i)
+                GenSpawnReplace(source_id, section, *i);
+        }
+        else
+        {
+            // Puppet-клиент: осколки спавнит хост, они приходят как M_SPAWN с
+            // source_id = мы. Без счётчика NotificateDestroy отнимал от нуля,
+            // осколки гасились PhysicallyRemovePart и никогда не оживали -
+            // стекло у клиента просто исчезало.
+            m_depended_objects = u16(m_destroyed_obj_visual_names.size());
+        }
     };
     ///////////////////////////////////////////////////////////////////////////
     m_flags.set(fl_destroyed, true);
@@ -345,7 +356,20 @@ void CPHDestroyable::NotificatePart(CPHDestroyableNotificate* dn)
 
 void CPHDestroyable::NotificateDestroy(CPHDestroyableNotificate* dn)
 {
-    VERIFY(m_depended_objects);
+    // Puppet-клиент: осколок от хоста пришёл раньше, чем наш собственный
+    // подсчёт хитов дошёл до разрушения (или не дошёл вовсе) - разрушаемся
+    // по факту, хост уже решил.
+    if (!OnServer() && CanDestroy())
+    {
+        Msg("~ destroyable [%d] destroyed by host parts before local hit accounting", PPhysicsShellHolder()->ID());
+        Destroy();
+    }
+    if (!m_depended_objects)
+    {
+        Msg("! destroyable [%d]: part [%d] without pending parts - ignored", PPhysicsShellHolder()->ID(),
+            dn->PPhysicsShellHolder()->ID());
+        return;
+    }
     VERIFY(!physics_world()->Processing());
     m_depended_objects--;
     PhysicallyRemovePart(dn);

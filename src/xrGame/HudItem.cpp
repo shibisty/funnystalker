@@ -122,7 +122,12 @@ void CHudItem::OnStateSwitch(u32 S, u32 oldState)
 {
     SetState(S);
 
-    if (object().Remote())
+    // Состояние ведёт хозяин (сервер). У Remote-копии next-state равен
+    // пришедшему всегда. На puppet-клиенте его собственное оружие Local, но
+    // SwitchState там пустышка (OnClient), и next-state никто не двигал:
+    // после eFire от хоста GetNextState() != GetState(), UpdateCL не входил в
+    // state_Fire - клиент не видел ни вспышки, ни анимации своего выстрела.
+    if (object().Remote() || OnClient())
         SetNextState(S);
 
     switch (S)

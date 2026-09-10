@@ -452,6 +452,28 @@ void EngineThread(StartRequest* request)
             const auto end = std::chrono::steady_clock::now();
             StatMax(s_stat_wait_us, u32(std::chrono::duration_cast<std::chrono::microseconds>(begin - before).count()));
             StatMax(s_stat_frame_us, u32(std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count()));
+            // Перепись ворот раз в секунду: сколько поток движка ждал хоста
+            // (интерфейс SDK держит SdkGate) и сколько шёл сам кадр. Если при
+            // втором игроке кадры редкие, а wait большой - движок стоит в
+            // воротах, а не в рендере.
+            {
+                static long long s_report_us = 0;
+                static u32 s_frames = 0;
+                static long long s_wait_us = 0, s_frame_us = 0;
+                const long long now_us = SdkGate::NowUs();
+                ++s_frames;
+                s_wait_us += std::chrono::duration_cast<std::chrono::microseconds>(begin - before).count();
+                s_frame_us += std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count();
+                if (now_us - s_report_us >= 1000000)
+                {
+                    if (s_report_us)
+                        Msg("~ sdk gate census: frames=%u in %u ms, wait=%u ms, frame=%u ms", s_frames,
+                            u32((now_us - s_report_us) / 1000), u32(s_wait_us / 1000), u32(s_frame_us / 1000));
+                    s_report_us = now_us;
+                    s_frames = 0;
+                    s_wait_us = s_frame_us = 0;
+                }
+            }
             if (s_app && s_app->ExitRequested())
                 s_exit_requested = true;
             // Снимок для хоста: он спрашивает про курсор каждый такт, а

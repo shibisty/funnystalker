@@ -5,23 +5,15 @@
 #include "NET_Messages.h"
 #include "NET_Log.h"
 #include "xrCore/Threading/Lock.hpp"
+#include "xrNet2/xrNet2.h"
+#include "xrCore/Threading/ThreadUtil.h"
 
 #include "xrGameSpy/xrGameSpy_MainDefs.h"
-
-#include "xrCore/Debug/dxerr.h"
 
 #include <WINSOCK2.H>
 #include <Ws2tcpip.h>
 
 static INetLog* pClNetLog = nullptr;
-
-void dump_URL(pcstr p, IDirectPlay8Address* A)
-{
-    string256 aaaa;
-    DWORD aaaa_s = sizeof(aaaa);
-    R_CHK(A->GetURLA(aaaa, &aaaa_s));
-    Log(p, aaaa);
-}
 
 INetQueue::INetQueue()
 #ifdef CONFIG_PROFILE_LOCKS
@@ -203,8 +195,9 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
 {
     MSYS_PING* cfg = (MSYS_PING*)data;
     net_Statistic.dwBytesReceived += data_size;
+    ++m_messages_received;
 
-    if ((data_size >= 2 * sizeof(u32)) && (cfg->sign1 == 0x12071980) && (cfg->sign2 == 0x26111975))
+    if ((data_size >= 2 * sizeof(u32)) && (cfg->sign1 == NET_SYS_SIGN1) && (cfg->sign2 == NET_SYS_SIGN2))
     {
         // Internal system message
         if (data_size == sizeof(MSYS_PING))
@@ -224,6 +217,35 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
             net_Connected = EnmConnectionCompleted;
             return;
         }
+
+        if (data_size == sizeof(MSYS_DESCR) && ((const MSYS_DESCR*)data)->kind == NET_SYS_DESCR)
+        {
+            const MSYS_DESCR* d = (const MSYS_DESCR*)data;
+            xr_strcpy(m_game_description.map_name, d->map_name);
+            xr_strcpy(m_game_description.map_version, d->map_version);
+            xr_strcpy(m_game_description.download_url, d->download_url);
+            xr_strcpy(m_game_description.game_type, d->game_type);
+            xr_strcpy(m_game_description.spawn_name, d->spawn_name);
+            m_session_name = m_game_description.map_name;
+            m_descr_received = true;
+            return;
+        }
+
+        if (data_size == sizeof(MSYS_REJECT) && ((const MSYS_REJECT*)data)->kind == NET_SYS_REJECT)
+        {
+            const MSYS_REJECT* r = (const MSYS_REJECT*)data;
+            Msg("! IPureClient : connection rejected: %s", r->reason);
+            switch (r->code)
+            {
+            case NET_REJECT_PASSWORD: OnInvalidPassword(); break;
+            case NET_REJECT_FULL: OnSessionFull(); break;
+            default: OnConnectRejected(); break;
+            }
+            net_Connected = EnmConnectionFails;
+            net_Disconnected = true;
+            return;
+        }
+
         Msg("! Unknown system message");
         return;
     }
@@ -247,13 +269,13 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
 //==============================================================================
 
 IPureClient::IPureClient(CTimer* timer)
-    : device_timer(timer), NET(nullptr), net_Address_device(nullptr), net_Address_server(nullptr),
-#ifdef CONFIG_PROFILE_LOCKS
-    , net_csEnumeration(MUTEX_PROFILE_ID(IPureClient::net_csEnumeration)),
-#endif // CONFIG_PROFILE_LOCKS
+    : device_timer(timer), m_net(nullptr), m_server_peer(xrNet2::invalid_peer),
+      m_net_thread_run(false), m_net_thread_alive(false), m_server_port(0), m_descr_received(false),
+      m_messages_received(0), m_messages_sent(0),
       net_Connected(EnmConnectionFails), net_Syncronised(false), net_Disconnected(true), net_Statistic(timer),
       net_Time_LastUpdate(0), net_TimeDelta(0), net_TimeDelta_Calculated(0), net_TimeDelta_User(0)
 {
+    m_user_name[0] = m_user_pass[0] = m_session_password[0] = m_server_address[0] = 0;
     pClNetLog = nullptr; // new INetLog("logs\\net_cl_log.log", timeServer());
 }
 
@@ -264,6 +286,37 @@ IPureClient::~IPureClient()
     psNET_direct_connect = false;
 }
 
+namespace
+{
+void option_value(pcstr options, pcstr key, pstr out, u32 out_size)
+{
+    out[0] = 0;
+    pcstr p = strstr(options, key);
+    if (!p)
+        return;
+    p += xr_strlen(key);
+    pcstr e = strchr(p, '/');
+    const u32 n = e ? u32(e - p) : xr_strlen(p);
+    strncpy_s(out, out_size, p, n < out_size - 1 ? n : out_size - 1);
+}
+
+// Имя хоста -> IPv4 текстом. GNS принимает только числовой адрес.
+bool resolve_host(pcstr name, pstr out, u32 out_size)
+{
+    addrinfo hints;
+    ZeroMemory(&hints, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    addrinfo* res = nullptr;
+    if (0 != getaddrinfo(name, nullptr, &hints, &res) || !res)
+        return false;
+    const sockaddr_in* sa = reinterpret_cast<const sockaddr_in*>(res->ai_addr);
+    const bool ok = inet_ntop(AF_INET, &sa->sin_addr, out, out_size) != nullptr;
+    freeaddrinfo(res);
+    return ok;
+}
+} // namespace
+
 bool IPureClient::Connect(pcstr options)
 {
     R_ASSERT(options);
@@ -272,384 +325,99 @@ bool IPureClient::Connect(pcstr options)
     if (!psNET_direct_connect)
     {
         string256 server_name = "";
-        //xr_strcpy(server_name,options);
         if (strchr(options, '/'))
             strncpy_s(server_name, options, strchr(options, '/') - options);
-        if (strchr(server_name, '/'))
-            *strchr(server_name, '/') = 0;
+        else
+            xr_strcpy(server_name, options);
 
-        string64 password_str = "";
-        if (strstr(options, "psw="))
-        {
-            const char* PSW = strstr(options, "psw=") + 4;
-            if (strchr(PSW, '/'))
-                strncpy_s(password_str, PSW, strchr(PSW, '/') - PSW);
-            else
-                xr_strcpy(password_str, PSW);
-        }
+        option_value(options, "psw=", m_session_password, sizeof(m_session_password));
+        option_value(options, "name=", m_user_name, sizeof(m_user_name));
+        option_value(options, "pass=", m_user_pass, sizeof(m_user_pass));
 
-        string64 user_name_str = "";
-        if (strstr(options, "name="))
-        {
-            const char* NM = strstr(options, "name=") + 5;
-            if (strchr(NM, '/'))
-                strncpy_s(user_name_str, NM, strchr(NM, '/') - NM);
-            else
-                xr_strcpy(user_name_str, NM);
-        }
-
-        string64 user_pass = "";
-        if (strstr(options, "pass="))
-        {
-            const char* UP = strstr(options, "pass=") + 5;
-            if (strchr(UP, '/'))
-                strncpy_s(user_pass, UP, strchr(UP, '/') - UP);
-            else
-                xr_strcpy(user_pass, UP);
-        }
-
+        string64 tmp;
         int psSV_Port = START_PORT_LAN_SV;
-        if (strstr(options, "port="))
+        option_value(options, "port=", tmp, sizeof(tmp));
+        if (tmp[0])
         {
-            string64 portstr;
-            xr_strcpy(portstr, strstr(options, "port=") + 5);
-            if (strchr(portstr, '/'))
-                *strchr(portstr, '/') = 0;
-            psSV_Port = atol(portstr);
+            psSV_Port = atol(tmp);
             clamp(psSV_Port, int(START_PORT), int(END_PORT));
         }
+        // portcl= принимался DirectPlay для локального порта клиента; GNS
+        // выбирает исходящий порт сам, опция читается и игнорируется.
 
-        bool bPortWasSet = false;
-        int psCL_Port = START_PORT_LAN_CL;
-        if (strstr(options, "portcl="))
-        {
-            string64 portstr;
-            xr_strcpy(portstr, strstr(options, "portcl=") + 7);
-            if (strchr(portstr, '/'))
-                *strchr(portstr, '/') = 0;
-            psCL_Port = atol(portstr);
-            clamp(psCL_Port, int(START_PORT), int(END_PORT));
-            bPortWasSet = true;
-        }
-        //Msg("* Client connect on port %d\n", psNET_Port);
-
-        //
         net_Connected = EnmConnectionWait;
         net_Syncronised = false;
         net_Disconnected = false;
+        m_descr_received = false;
+        m_session_name = server_name;
+        m_server_port = u32(psSV_Port);
 
-        //---------------------------
-        string1024 tmp = "";
-        //HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
-        //if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
-        //{
-        //    DXTRACE_ERR(tmp, CoInitializeExRes);
-        //    CHK_DX(CoInitializeExRes);
-        //}
-        //---------------------------
-        // Create the IDirectPlay8Client object.
-        HRESULT CoCreateInstanceRes = CoCreateInstance(
-            CLSID_DirectPlay8Client, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Client, (LPVOID*)&NET);
-        //---------------------------
-        if (CoCreateInstanceRes != S_OK)
+        // Что дал DirectPlay-транспорту хост по имени, GNS хочет адресом.
+        if (!resolve_host(server_name, m_server_address, sizeof(m_server_address)))
         {
-            DXTRACE_ERR(tmp, CoCreateInstanceRes);
-            CHK_DX(CoCreateInstanceRes);
-        }
-        //---------------------------
-
-        // Initialize IDirectPlay8Client object.
-        const auto Handler = (PFNDPNMESSAGEHANDLER)[](PVOID pvUserContext, DWORD dwMessageType, PVOID pMessage)
-        {
-            auto* C = (IPureClient*)pvUserContext;
-            return C->net_Handler(dwMessageType, pMessage);
-        };
-#ifdef DEBUG
-        R_CHK(NET->Initialize(this, Handler, 0));
-#else
-        R_CHK(NET->Initialize(this, Handler, DPNINITIALIZE_DISABLEPARAMVAL));
-#endif
-        bool bSimulator = false;
-        if (strstr(Core.Params, "-netsim"))
-            bSimulator = true;
-
-        // Create our IDirectPlay8Address Device Address, --- Set the SP for our Device Address
-        net_Address_device = nullptr;
-        R_CHK(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-            (LPVOID*)&net_Address_device));
-        R_CHK(net_Address_device->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
-
-        // Create our IDirectPlay8Address Server Address, --- Set the SP for our Server Address
-        WCHAR ServerNameUNICODE[256];
-        R_CHK(MultiByteToWideChar(CP_ACP, 0, server_name, -1, ServerNameUNICODE, 256));
-
-        net_Address_server = nullptr;
-        R_CHK(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-            (LPVOID*)&net_Address_server));
-        R_CHK(net_Address_server->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
-
-        R_CHK(net_Address_server->AddComponent(DPNA_KEY_HOSTNAME,
-            ServerNameUNICODE, 2 * u32(wcslen(ServerNameUNICODE) + 1), DPNA_DATATYPE_STRING));
-
-        R_CHK(net_Address_server->AddComponent(DPNA_KEY_PORT, &psSV_Port, sizeof(psSV_Port), DPNA_DATATYPE_DWORD));
-
-        // Debug
-        // dump_URL		("! cl ",	net_Address_device);
-        // dump_URL		("! en ",	net_Address_server);
-
-        // Now set up the Application Description
-        DPN_APPLICATION_DESC dpAppDesc;
-        ZeroMemory(&dpAppDesc, sizeof(DPN_APPLICATION_DESC));
-        dpAppDesc.dwSize = sizeof(DPN_APPLICATION_DESC);
-        dpAppDesc.guidApplication = NET_GUID;
-
-        // Setup client info
-        /*xr_strcpy( tmp, server_name );
-        xr_strcat( tmp, "/name=" );
-        xr_strcat( tmp, user_name_str );
-        xr_strcat( tmp, "/" );*/
-
-        WCHAR ClientNameUNICODE[256];
-        R_CHK(MultiByteToWideChar(CP_ACP, 0, user_name_str, -1, ClientNameUNICODE, 256));
-
-        {
-            DPN_PLAYER_INFO Pinfo;
-            ZeroMemory(&Pinfo, sizeof(Pinfo));
-            Pinfo.dwSize = sizeof(Pinfo);
-            Pinfo.dwInfoFlags = DPNINFO_NAME | DPNINFO_DATA;
-            Pinfo.pwszName = ClientNameUNICODE;
-
-            SClientConnectData cl_data;
-            cl_data.process_id = GetCurrentProcessId();
-            xr_strcpy(cl_data.name, user_name_str);
-            xr_strcpy(cl_data.pass, user_pass);
-
-            Pinfo.pvData = &cl_data;
-            Pinfo.dwDataSize = sizeof(cl_data);
-
-            R_CHK(NET->SetClientInfo(&Pinfo, nullptr, nullptr, DPNSETCLIENTINFO_SYNC));
+            Msg("! IPureClient : cannot resolve host '%s'", server_name);
+            OnInvalidHost();
+            net_Connected = EnmConnectionFails;
+            return false;
         }
 
-        if (xr_stricmp(server_name, "localhost") == 0)
+        char err[256] = {};
+        if (!xrNet2::initialize(err, sizeof(err)))
         {
-            WCHAR SessionPasswordUNICODE[4096];
-            if (xr_strlen(password_str))
+            Msg("! IPureClient : transport init failed: %s", err);
+            net_Connected = EnmConnectionFails;
+            return false;
+        }
+
+        m_net = xrNet2::create_host();
+        if (!m_net)
+        {
+            net_Connected = EnmConnectionFails;
+            return false;
+        }
+        m_net->set_peer_callback(&IPureClient::net_PeerCallback, this);
+
+        m_server_peer = m_net->connect(m_server_address, u16(psSV_Port));
+        if (m_server_peer == xrNet2::invalid_peer)
+        {
+            Msg("! IPureClient : connect to %s:%d failed", m_server_address, psSV_Port);
+            OnInvalidHost();
+            net_Connected = EnmConnectionFails;
+            return false;
+        }
+        Msg("- IPureClient : connecting to %s:%d", m_server_address, psSV_Port);
+
+        m_net_thread_run = true;
+        m_net_thread_alive = true;
+        Threading::SpawnThread("net-client-recv", [this]
+        {
+            net_Thread();
+        });
+
+        // DirectPlay соединялся синхронно и описание игры знал ещё до
+        // соединения (перечисление хостов). Здесь ждём того же результата:
+        // соединение установлено, HELLO ушёл, описание пришло - или отказ.
+        const u32 deadline = TimerAsync(device_timer) + 15000;
+        while (!m_descr_received && !net_Disconnected && net_Connected != EnmConnectionFails)
+        {
+            if (TimerAsync(device_timer) > deadline)
             {
-                CHK_DX(MultiByteToWideChar(CP_ACP, 0, password_str, -1, SessionPasswordUNICODE, 4096));
-                dpAppDesc.dwFlags |= DPNSESSION_REQUIREPASSWORD;
-                dpAppDesc.pwszPassword = SessionPasswordUNICODE;
-            }
-
-            u32 c_port = u32(psCL_Port);
-            HRESULT res = S_FALSE;
-            while (res != S_OK)
-            {
-                R_CHK(net_Address_device->AddComponent(DPNA_KEY_PORT, &c_port, sizeof(c_port), DPNA_DATATYPE_DWORD));
-                res = NET->Connect(&dpAppDesc, // pdnAppDesc
-                    net_Address_server, // pHostAddr
-                    net_Address_device, // pDeviceInfo
-                    nullptr, // pdnSecurity
-                    nullptr, // pdnCredentials
-                    nullptr, 0, // pvUserConnectData/Size
-                    nullptr, // pvAsyncContext
-                    nullptr, // pvAsyncHandle
-                    DPNCONNECT_SYNC); // dwFlags
-
-                if (res != S_OK)
-                {
-                    //			xr_string res = xrDebug::ErrorToString(HostSuccess);
-
-                    if (bPortWasSet)
-                    {
-                        Msg("! IPureClient : port %d is BUSY!", c_port);
-                        return false;
-                    }
-                    Msg("! IPureClient : port %d is BUSY!", c_port);
-
-                    c_port++;
-                    if (c_port > END_PORT_LAN)
-                    {
-                        return false;
-                    }
-                }
-                else
-                {
-                    Msg("- IPureClient : created on port %d!", c_port);
-                }
-            }
-
-            //		R_CHK(res);
-            if (res != S_OK)
-                return false;
-
-            // Create ONE node
-            HOST_NODE NODE;
-
-            // Copy the Host Address
-            R_CHK(net_Address_server->Duplicate(&NODE.pHostAddress));
-
-            // Retreive session name
-            char desc[4096];
-            ZeroMemory(desc, sizeof(desc));
-            DPN_APPLICATION_DESC* dpServerDesc = (DPN_APPLICATION_DESC*)desc;
-            DWORD dpServerDescSize = sizeof(desc);
-            dpServerDesc->dwSize = sizeof(DPN_APPLICATION_DESC);
-            R_CHK(NET->GetApplicationDesc(dpServerDesc, &dpServerDescSize, 0));
-            if (!dpServerDesc->dwApplicationReservedDataSize || !dpServerDesc->pvApplicationReservedData)
-            {
+                Msg("! IPureClient : connection to %s:%d timed out", m_server_address, psSV_Port);
                 OnInvalidHost();
-                return false;
+                net_Connected = EnmConnectionFails;
+                break;
             }
-            CopyMemory(&m_game_description, dpServerDesc->pvApplicationReservedData,
-                dpServerDesc->dwApplicationReservedDataSize);
-            if (dpServerDesc->pwszSessionName)
-            {
-                string4096 dpSessionName;
-                R_CHK(WideCharToMultiByte(
-                    CP_ACP, 0, dpServerDesc->pwszSessionName, -1, dpSessionName, sizeof(dpSessionName), nullptr, nullptr));
-                NODE.dpSessionName = (pstr)&dpSessionName[0];
-            }
-            net_Hosts.push_back(NODE);
+            Sleep(1);
         }
-        else
+
+        if (!m_descr_received)
         {
-            string64 EnumData;
-            EnumData[0] = 0;
-            xr_strcat(EnumData, "ToConnect");
-            u32 EnumSize = xr_strlen(EnumData) + 1;
-            // We now have the host address so lets enum
-            u32 c_port = psCL_Port;
-            HRESULT res = S_FALSE;
-            while (res != S_OK && c_port <= END_PORT)
-            {
-                R_CHK(net_Address_device->AddComponent(DPNA_KEY_PORT, &c_port, sizeof(c_port), DPNA_DATATYPE_DWORD));
-
-                res = NET->EnumHosts(&dpAppDesc, // pApplicationDesc - for unknown reason
-                    net_Address_server, // pdpaddrHost
-                    net_Address_device, // pdpaddrDeviceInfo
-                    EnumData, EnumSize, // pvUserEnumData, size
-                    10, // dwEnumCount
-                    1000, // dwRetryInterval
-                    1000, // dwTimeOut
-                    nullptr, // pvUserContext
-                    nullptr, // pAsyncHandle
-                    DPNENUMHOSTS_SYNC // dwFlags
-                );
-
-                if (res != S_OK)
-                {
-                    //xr_string res = xrDebug::ErrorToString(HostSuccess);
-                    switch (res)
-                    {
-                    case DPNERR_INVALIDHOSTADDRESS:
-                    {
-                        OnInvalidHost();
-                        return false;
-                    }
-
-                    case DPNERR_SESSIONFULL:
-                    {
-                        OnSessionFull();
-                        return false;
-                    }
-                    } // switch (res)
-
-                    if (bPortWasSet)
-                    {
-                        Msg("! IPureClient : port %d is BUSY!", c_port);
-                        return false;
-                    }
-#ifdef DEBUG
-                    Msg("! IPureClient : port %d is BUSY!", c_port);
-
-                    //pcstr x = DXGetErrorString9(res);
-                    string1024 tmp2 = "";
-                    DXTRACE_ERR(tmp2, res);
-#endif
-                    c_port++;
-                }
-                else
-                    Msg("- IPureClient : created on port %d!", c_port);
-            }
-
-            // ****** Connection
-            IDirectPlay8Address* pHostAddress = nullptr;
-            if (net_Hosts.empty())
-            {
-                OnInvalidHost();
-                return false;
-            }
-
-            WCHAR SessionPasswordUNICODE[4096];
-            if (xr_strlen(password_str))
-            {
-                CHK_DX(MultiByteToWideChar(CP_ACP, 0, password_str, -1, SessionPasswordUNICODE, 4096));
-                dpAppDesc.dwFlags |= DPNSESSION_REQUIREPASSWORD;
-                dpAppDesc.pwszPassword = SessionPasswordUNICODE;
-            }
-
-            net_csEnumeration.Enter();
-            // real connect
-            for (u32 I = 0; I < net_Hosts.size(); I++)
-                Msg("* HOST #%d: %s\n", I + 1, net_Hosts[I].dpSessionName.c_str());
-
-            R_CHK(net_Hosts.front().pHostAddress->Duplicate(&pHostAddress));
-            // dump_URL		("! c2s ",	pHostAddress);
-            res = NET->Connect(&dpAppDesc, // pdnAppDesc
-                pHostAddress, // pHostAddr
-                net_Address_device, // pDeviceInfo
-                nullptr, // pdnSecurity
-                nullptr, // pdnCredentials
-                nullptr, 0, // pvUserConnectData/Size
-                nullptr, // pvAsyncContext
-                nullptr, // pvAsyncHandle
-                DPNCONNECT_SYNC); // dwFlags
-            //R_CHK(res);
-            net_csEnumeration.Leave();
-            _RELEASE(pHostAddress);
-#ifdef DEBUG
-            //pcstr x = DXGetErrorString9(res);
-            string1024 tmp2 = "";
-            DXTRACE_ERR(tmp2, res);
-#endif
-            switch (res)
-            {
-            case DPNERR_INVALIDPASSWORD:
-            {
-                OnInvalidPassword();
-            }
-                break;
-            case DPNERR_SESSIONFULL:
-            {
-                OnSessionFull();
-            }
-                break;
-            case DPNERR_CANTCREATEPLAYER:
-            {
-                Msg("! Error: Can\'t create player");
-            }
-                break;
-            }
-            if (res != S_OK)
-                return false;
+            Disconnect();
+            net_Connected = EnmConnectionFails;
+            return false;
         }
-
-        // Caps
-        /*
-        GUID			sp_guid;
-        DPN_SP_CAPS		sp_caps;
-
-        net_Address_device->GetSP(&sp_guid);
-        ZeroMemory		(&sp_caps,sizeof(sp_caps));
-        sp_caps.dwSize	= sizeof(sp_caps);
-        R_CHK			(NET->GetSPCaps(&sp_guid,&sp_caps,0));
-        sp_caps.dwSystemBufferSize	= 0;
-        R_CHK			(NET->SetSPCaps(&sp_guid,&sp_caps,0));
-        R_CHK			(NET->GetSPCaps(&sp_guid,&sp_caps,0));
-        */
     } // psNET_direct_connect
 
-    // Sync
     net_TimeDelta = 0;
     return true;
 }
@@ -658,203 +426,95 @@ void IPureClient::Disconnect()
 {
     ZoneScoped;
 
-    if (NET)
-        NET->Close(0);
-
-    // Clean up Host _list_
-    net_csEnumeration.Enter();
-    for (u32 i = 0; i < net_Hosts.size(); i++)
+    if (m_net)
     {
-        HOST_NODE& N = net_Hosts[i];
-        _RELEASE(N.pHostAddress);
-    }
-    net_Hosts.clear();
-    net_csEnumeration.Leave();
+        m_net_thread_run = false;
+        while (m_net_thread_alive)
+            Sleep(1);
 
-    // Release interfaces
-    _SHOW_REF("cl_netADR_Server", net_Address_server);
-    _RELEASE(net_Address_server);
-    _SHOW_REF("cl_netADR_Device", net_Address_device);
-    _RELEASE(net_Address_device);
-    _SHOW_REF("cl_netCORE", NET);
-    _RELEASE(NET);
+        if (m_server_peer != xrNet2::invalid_peer)
+            m_net->disconnect(m_server_peer, "client disconnect");
+        m_server_peer = xrNet2::invalid_peer;
+
+        xrNet2::destroy_host(m_net);
+        m_net = nullptr;
+    }
 
     net_Connected = EnmConnectionWait;
     net_Syncronised = false;
 }
 
-HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
+//------------------------------------------------------------------------------
+
+void IPureClient::net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context)
 {
-    // HRESULT     hr = S_OK;
+    IPureClient* self = static_cast<IPureClient*>(context);
+    if (peer != self->m_server_peer)
+        return;
 
-    switch (dwMessageType)
+    if (event == xrNet2::peer_event::connected)
     {
-    case DPN_MSGID_ENUM_HOSTS_RESPONSE:
-    {
-        PDPNMSG_ENUM_HOSTS_RESPONSE pEnumHostsResponseMsg;
-        const DPN_APPLICATION_DESC* pDesc;
-        // HOST_NODE*                      pHostNode = NULL;
-        // WCHAR*                          pwszSession = NULL;
-
-        pEnumHostsResponseMsg = (PDPNMSG_ENUM_HOSTS_RESPONSE)pMessage;
-        pDesc = pEnumHostsResponseMsg->pApplicationDescription;
-
-        if (pDesc->dwApplicationReservedDataSize && pDesc->pvApplicationReservedData)
-        {
-            R_ASSERT(pDesc->dwApplicationReservedDataSize == sizeof(m_game_description));
-            CopyMemory(&m_game_description, pDesc->pvApplicationReservedData, pDesc->dwApplicationReservedDataSize);
-        }
-
-        // Insert each host response if it isn't already present
-        net_csEnumeration.Enter();
-        bool bHostRegistered = false;
-        for (u32 I = 0; I < net_Hosts.size(); I++)
-        {
-            HOST_NODE& N = net_Hosts[I];
-            if (pDesc->guidInstance == N.pdpAppDesc->guidInstance)
-            {
-                // This host is already in the list
-                bHostRegistered = true;
-                break;
-            }
-        }
-
-        if (!bHostRegistered)
-        {
-            // This host session is not in the list then so insert it.
-            HOST_NODE NODE;
-
-            // Copy the Host Address
-            R_CHK(pEnumHostsResponseMsg->pAddressSender->Duplicate(&NODE.pHostAddress));
-            CopyMemory(NODE.pdpAppDesc, pDesc, sizeof(DPN_APPLICATION_DESC));
-
-            // Null out all the pointers we aren't copying
-            NODE.pdpAppDesc->pwszSessionName = nullptr;
-            NODE.pdpAppDesc->pwszPassword = nullptr;
-            NODE.pdpAppDesc->pvReservedData = nullptr;
-            NODE.pdpAppDesc->dwReservedDataSize = 0;
-            NODE.pdpAppDesc->pvApplicationReservedData = nullptr;
-            NODE.pdpAppDesc->dwApplicationReservedDataSize = 0;
-
-            if (pDesc->pwszSessionName)
-            {
-                string4096 dpSessionName;
-                R_CHK(WideCharToMultiByte(
-                    CP_ACP, 0, pDesc->pwszSessionName, -1, dpSessionName, sizeof(dpSessionName), nullptr, nullptr));
-                NODE.dpSessionName = (pstr)(&dpSessionName[0]);
-            }
-
-            net_Hosts.push_back(NODE);
-        }
-        net_csEnumeration.Leave();
+        self->net_SendHello();
+        return;
     }
-        break;
 
-    case DPN_MSGID_RECEIVE:
+    // Отвалились. Причина - в текст, как это делал DPN_MSGID_TERMINATE_SESSION.
+    self->net_Disconnected = true;
+    if (self->net_Connected == EnmConnectionWait)
+        self->net_Connected = EnmConnectionFails;
+    self->OnSessionTerminate(reason && reason[0] ? reason : "connection lost");
+    Msg("- IPureClient : session terminated: %s", reason ? reason : "");
+}
+
+void IPureClient::net_SendHello()
+{
+    MSYS_HELLO h;
+    ZeroMemory(&h, sizeof(h));
+    h.sign1 = NET_SYS_SIGN1;
+    h.sign2 = NET_SYS_SIGN2;
+    h.kind = NET_SYS_HELLO;
+    xr_strcpy(h.name, m_user_name[0] ? m_user_name : psNET_Name);
+    xr_strcpy(h.pass, m_user_pass);
+    xr_strcpy(h.session_password, m_session_password);
+    h.process_id = u32(GetCurrentProcessId());
+    m_net->send(m_server_peer, xrNet2::channel::reliable, &h, sizeof(h));
+}
+
+void IPureClient::net_Thread()
+{
+    while (m_net_thread_run)
     {
-        PDPNMSG_RECEIVE pMsg = (PDPNMSG_RECEIVE)pMessage;
-
-        RecievePacket(pMsg->pReceiveData, pMsg->dwReceiveDataSize);
+        net_Pump();
+        Sleep(1);
     }
-        break;
-    case DPN_MSGID_TERMINATE_SESSION:
-    {
-        PDPNMSG_TERMINATE_SESSION pMsg = (PDPNMSG_TERMINATE_SESSION)pMessage;
-        auto m_data = (pstr)pMsg->pvTerminateData;
-        u32 m_size = pMsg->dwTerminateDataSize;
-        HRESULT m_hResultCode = pMsg->hResultCode;
+    m_net_thread_alive = false;
+}
 
-        net_Disconnected = true;
+void IPureClient::net_Pump()
+{
+    if (!m_net)
+        return;
 
-        if (m_size != 0)
-        {
-            OnSessionTerminate(m_data);
-#ifdef DEBUG
-            //Msg("- Session terminated : %s", m_data);
-#endif
-        }
-        else
-        {
-#ifdef DEBUG
-            OnSessionTerminate((xrDebug::ErrorToString(m_hResultCode)));
-            Msg("- Session terminated : %s", (xrDebug::ErrorToString(m_hResultCode)));
-#endif
-        }
-    }
-        break;
-    default:
+    m_net->poll();
+
+    xrNet2::message msgs[64];
+    const u32 count = m_net->receive(msgs, 64);
+    for (u32 i = 0; i < count; ++i)
     {
-#if 1
-        pcstr msg = "";
-        switch (dwMessageType)
+        xrNet2::message& m = msgs[i];
+        if (m.from == m_server_peer)
         {
-        case DPN_MSGID_ADD_PLAYER_TO_GROUP: msg = "DPN_MSGID_ADD_PLAYER_TO_GROUP";
-            break;
-        case DPN_MSGID_ASYNC_OP_COMPLETE: msg = "DPN_MSGID_ASYNC_OP_COMPLETE";
-            break;
-        case DPN_MSGID_CLIENT_INFO: msg = "DPN_MSGID_CLIENT_INFO";
-            break;
-        case DPN_MSGID_CONNECT_COMPLETE:
-        {
-            PDPNMSG_CONNECT_COMPLETE pMsg = (PDPNMSG_CONNECT_COMPLETE)pMessage;
-#ifdef DEBUG
-            //pcstr x = DXGetErrorString9(pMsg->hResultCode);
-            if (pMsg->hResultCode != S_OK)
-            {
-                string1024 tmp = "";
-                DXTRACE_ERR(tmp, pMsg->hResultCode);
-            }
-#endif
-            if (pMsg->dwApplicationReplyDataSize)
-            {
-                string256 ResStr = "";
-                strncpy_s(ResStr, (char*)pMsg->pvApplicationReplyData, pMsg->dwApplicationReplyDataSize);
-                Msg("Connection result : %s", ResStr);
-            }
+            // Описание игры и отказ сервер шлёт сырыми, минуя склейку
+            // (клиента в его списке ещё нет); всё остальное - через
+            // multipacket, как и раньше.
+            const u32* w = static_cast<const u32*>(m.data);
+            if (m.size >= 2 * sizeof(u32) && w[0] == NET_SYS_SIGN1 && w[1] == NET_SYS_SIGN2)
+                _Recieve(m.data, m.size, 0);
             else
-                msg = "DPN_MSGID_CONNECT_COMPLETE";
+                RecievePacket(m.data, m.size);
         }
-            break;
-        case DPN_MSGID_CREATE_GROUP: msg = "DPN_MSGID_CREATE_GROUP";
-            break;
-        case DPN_MSGID_CREATE_PLAYER: msg = "DPN_MSGID_CREATE_PLAYER";
-            break;
-        case DPN_MSGID_DESTROY_GROUP: msg = "DPN_MSGID_DESTROY_GROUP";
-            break;
-        case DPN_MSGID_DESTROY_PLAYER: msg = "DPN_MSGID_DESTROY_PLAYER";
-            break;
-        case DPN_MSGID_ENUM_HOSTS_QUERY: msg = "DPN_MSGID_ENUM_HOSTS_QUERY";
-            break;
-        case DPN_MSGID_GROUP_INFO: msg = "DPN_MSGID_GROUP_INFO";
-            break;
-        case DPN_MSGID_HOST_MIGRATE: msg = "DPN_MSGID_HOST_MIGRATE";
-            break;
-        case DPN_MSGID_INDICATE_CONNECT: msg = "DPN_MSGID_INDICATE_CONNECT";
-            break;
-        case DPN_MSGID_INDICATED_CONNECT_ABORTED: msg = "DPN_MSGID_INDICATED_CONNECT_ABORTED";
-            break;
-        case DPN_MSGID_PEER_INFO: msg = "DPN_MSGID_PEER_INFO";
-            break;
-        case DPN_MSGID_REMOVE_PLAYER_FROM_GROUP: msg = "DPN_MSGID_REMOVE_PLAYER_FROM_GROUP";
-            break;
-        case DPN_MSGID_RETURN_BUFFER: msg = "DPN_MSGID_RETURN_BUFFER";
-            break;
-        case DPN_MSGID_SEND_COMPLETE: msg = "DPN_MSGID_SEND_COMPLETE";
-            break;
-        case DPN_MSGID_SERVER_INFO: msg = "DPN_MSGID_SERVER_INFO";
-            break;
-        case DPN_MSGID_TERMINATE_SESSION: msg = "DPN_MSGID_TERMINATE_SESSION";
-            break;
-        default: msg = "???";
-            break;
-        }
-        //Msg("! ************************************ : %s", msg);
-#endif
+        m_net->release(m);
     }
-        break;
-    }
-
-    return S_OK;
 }
 
 void IPureClient::OnMessage(void* data, u32 size)
@@ -891,31 +551,19 @@ void IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
         if (pClNetLog)
             pClNetLog->LogData(timeServer(), data, size);
     }
-    DPN_BUFFER_DESC desc;
-
-    desc.dwBufferSize = size;
-    desc.pBufferData = (u8*)data;
 
     net_Statistic.dwBytesSended += size;
+    ++m_messages_sent;
 
-    // verify
-    VERIFY(desc.dwBufferSize);
-    VERIFY(desc.pBufferData);
-    VERIFY(NET);
+    VERIFY(size);
+    VERIFY(data);
+    if (!m_net || m_server_peer == xrNet2::invalid_peer)
+        return;
 
-    DPNHANDLE hAsync = 0;
-    HRESULT hr = NET->Send(&desc, 1, dwTimeout, nullptr, &hAsync, dwFlags | DPNSEND_COALESCE);
-
-    //	Msg("- Client::SendTo_LL [%d]", size);
-    if (FAILED(hr))
-    {
-        Msg("! ERROR: Failed to send net-packet, reason: %s", xrDebug::ErrorToString(hr));
-        //pcstr x = DXGetErrorString9(hr);
-        string1024 tmp = "";
-        DXTRACE_ERR(tmp, hr);
-    }
-
-    //	UpdateStatistic();
+    const xrNet2::channel via =
+        (dwFlags & DPNSEND_GUARANTEED) ? xrNet2::channel::reliable : xrNet2::channel::unreliable;
+    if (!m_net->send(m_server_peer, via, data, size))
+        Msg("! ERROR: Failed to send net-packet");
 }
 
 void IPureClient::Send(NET_Packet& packet, u32 dwFlags, u32 dwTimeout)
@@ -948,15 +596,14 @@ bool IPureClient::net_HasBandwidth()
     }
     if (0 != psNET_ClientUpdate && (dwTime - net_Time_LastUpdate) > dwInterval)
     {
-        HRESULT hr;
-        R_ASSERT(NET);
-        // check queue for "empty" state
-        DWORD dwPending = 0;
-        hr = NET->GetSendQueueInfo(&dwPending, nullptr, 0);
-        if (FAILED(hr))
+        xrNet2::stats st;
+        if (!m_net || !m_net->get_stats(m_server_peer, st))
             return false;
 
-        if (dwPending > u32(psNET_ClientPending))
+        // Порог тот же по смыслу, что у DirectPlay: psNET_ClientPending
+        // пакетов размером с MTU в очереди - и обновление пропускается.
+        const int pending = st.pending_reliable + st.pending_unreliable;
+        if (pending > _max(psNET_ClientPending * 1400, 64 * 1024))
         {
             net_Statistic.dwTimesBlocked++;
             return false;
@@ -964,7 +611,6 @@ bool IPureClient::net_HasBandwidth()
 
         UpdateStatistic();
 
-        // ok
         net_Time_LastUpdate = dwTime;
         return true;
     }
@@ -973,65 +619,47 @@ bool IPureClient::net_HasBandwidth()
 
 void IPureClient::UpdateStatistic()
 {
-    // Query network statistic for this client
-    DPN_CONNECTION_INFO CI;
-    ZeroMemory(&CI, sizeof(CI));
-    CI.dwSize = sizeof(CI);
-    HRESULT hr = NET->GetConnectionInfo(&CI, 0);
-    if (FAILED(hr))
+    xrNet2::stats st;
+    if (!m_net || !m_net->get_stats(m_server_peer, st))
         return;
 
-    net_Statistic.Update(CI);
+    net_Statistic.Update(st, m_messages_received, m_messages_sent);
 }
 
 void IPureClient::Sync_Thread()
 {
     MSYS_PING clPing;
 
-    //***** Ping server
     net_DeltaArray.clear();
-    R_ASSERT(NET);
-    for (; NET && !net_Disconnected;)
+    for (; m_net && !net_Disconnected;)
     {
-        // Waiting for queue empty state
         if (net_Syncronised)
             break; // Sleep(2000);
-        DWORD dwPending = 0;
-        do
+
+        // Дождаться, пока очередь отправки пуста: пинг меряется на свободном
+        // канале, иначе в него войдёт время ожидания своих же пакетов.
+        for (;;)
         {
-            R_CHK(NET->GetSendQueueInfo(&dwPending, nullptr, 0));
+            xrNet2::stats st;
+            if (!m_net || net_Disconnected || !m_net->get_stats(m_server_peer, st))
+                break;
+            if (st.pending_reliable + st.pending_unreliable == 0)
+                break;
             Sleep(1);
         }
-        while (dwPending);
+        if (!m_net || net_Disconnected)
+            break;
 
-        // Construct message
-        clPing.sign1 = 0x12071980;
-        clPing.sign2 = 0x26111975;
+        clPing.sign1 = NET_SYS_SIGN1;
+        clPing.sign2 = NET_SYS_SIGN2;
         clPing.dwTime_ClientSend = TimerAsync(device_timer);
 
-        // Send it
-        __try
-        {
-            DPN_BUFFER_DESC desc;
-            DPNHANDLE hAsync = 0;
-            desc.dwBufferSize = sizeof(clPing);
-            desc.pBufferData = (u8*)(&clPing);
-            if (nullptr == NET || net_Disconnected)
-                break;
-
-            if (FAILED(NET->Send(&desc, 1, 0, nullptr, &hAsync, net_flags(false, false, true))))
-            {
-                Msg("* CLIENT: SyncThread: EXIT. (failed to send - disconnected?)");
-                break;
-            }
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
+        if (!m_net->send(m_server_peer, xrNet2::channel::unreliable, &clPing, sizeof(clPing)))
         {
             Msg("* CLIENT: SyncThread: EXIT. (failed to send - disconnected?)");
             break;
         }
 
-        // Waiting for reply-packet to arrive
         if (!net_Syncronised)
         {
             u32 old_size = net_DeltaArray.size();
@@ -1043,7 +671,6 @@ void IPureClient::Sync_Thread()
             {
                 net_Syncronised = true;
                 net_TimeDelta = net_TimeDelta_Calculated;
-                //Msg("* CL_TimeSync: DELTA: %d", net_TimeDelta);
             }
         }
     }
@@ -1086,63 +713,13 @@ void IPureClient::ClearStatistic()
     net_Statistic.Clear();
 }
 
-IPureClient::HOST_NODE::HOST_NODE() :
-    pdpAppDesc(xr_new<DPN_APPLICATION_DESC>()),
-    pHostAddress(nullptr) {}
-
-IPureClient::HOST_NODE::HOST_NODE(const HOST_NODE& rhs) :
-    pdpAppDesc(xr_new<DPN_APPLICATION_DESC>())
-{
-    *pdpAppDesc = *rhs.pdpAppDesc;
-    pHostAddress = rhs.pHostAddress;
-    dpSessionName = rhs.dpSessionName;
-}
-
-IPureClient::HOST_NODE::HOST_NODE(HOST_NODE&& rhs) noexcept :
-    pdpAppDesc(rhs.pdpAppDesc)
-{
-    pHostAddress = rhs.pHostAddress;
-    dpSessionName.swap(rhs.dpSessionName);
-    rhs.pdpAppDesc = nullptr;
-    rhs.pHostAddress = nullptr;
-}
-
-IPureClient::HOST_NODE::~HOST_NODE() noexcept
-{
-    xr_delete(pdpAppDesc);
-}
-
 bool IPureClient::GetServerAddress(ip_address& pAddress, u32* pPort)
 {
     *pPort = 0;
-    if (!net_Address_server)
+    if (!m_net || !m_server_address[0])
         return false;
 
-    WCHAR wstrHostname[2048] = {0};
-    DWORD dwHostNameSize = sizeof(wstrHostname);
-    DWORD dwHostNameDataType = DPNA_DATATYPE_STRING;
-    CHK_DX(
-        net_Address_server->GetComponentByName(DPNA_KEY_HOSTNAME, wstrHostname, &dwHostNameSize, &dwHostNameDataType));
-
-    string2048 HostName;
-    CHK_DX(WideCharToMultiByte(CP_ACP, 0, wstrHostname, -1, HostName, sizeof(HostName), nullptr, nullptr));
-
-    hostent* pHostEnt = gethostbyname(HostName);
-    pstr localIP = inet_ntoa(*(struct in_addr*)*pHostEnt->h_addr_list);
-    pHostEnt = gethostbyname(pHostEnt->h_name);
-    localIP = inet_ntoa(*(struct in_addr*)*pHostEnt->h_addr_list);
-    pAddress.set(localIP);
-
-    //pAddress[0] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_net;
-    //pAddress[1] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_host;
-    //pAddress[2] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_lh;
-    //pAddress[3] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_impno;
-
-    u32 dwPort = 0;
-    DWORD dwPortSize = sizeof(dwPort);
-    DWORD dwPortDataType = DPNA_DATATYPE_DWORD;
-    CHK_DX(net_Address_server->GetComponentByName(DPNA_KEY_PORT, &dwPort, &dwPortSize, &dwPortDataType));
-    *pPort = dwPort;
-
+    pAddress.set(m_server_address);
+    *pPort = m_server_port;
     return true;
 }

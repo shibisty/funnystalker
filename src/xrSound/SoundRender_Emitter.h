@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/_std_extensions.h"
+#include <memory>
 
 #include "SoundRender.h"
 #include "SoundRender_Environment.h"
@@ -82,7 +83,11 @@ private:
     OggVorbis_File* ovf{};
 
     xr_vector<u8> temp_buf[sdef_target_count_prefill];
-    std::atomic<Task*> prefill_task{};
+    mutable std::atomic<Task*> prefill_task{}; // mutable: wait_prefill() const снимает указатель
+    // Жизнь эмиттера глазами задачи предзаполнения. Задача захватывает this;
+    // если она переживёт эмиттер (на выходе ~TaskManager доигрывает очередь),
+    // флаг не даст ей тронуть освобождённую память.
+    std::shared_ptr<std::atomic<bool>> prefill_alive = std::make_shared<std::atomic<bool>>(true);
 
     size_t current_block{};
     int filled_blocks{};

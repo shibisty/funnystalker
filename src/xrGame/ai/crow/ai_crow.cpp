@@ -369,7 +369,10 @@ void CAI_Crow::shedule_Update(u32 DT)
         if (fGoalChangeTime <= 0)
         {
             fGoalChangeTime += fGoalChangeDelta + fGoalChangeDelta * Random.randF(-0.5f, 0.5f);
-            Fvector vP = Actor()->Position();
+            // Вороны кружат над тем, кто смотрит: у второго игрока (/listen)
+            // Actor() пуст, а смотрит он глазами спектатора.
+            IGameObject* anchor = Actor() ? static_cast<IGameObject*>(Actor()) : Level().CurrentViewEntity();
+            Fvector vP = anchor ? anchor->Position() : Position();
             vP.y += +fMinHeight;
             vGoalDir.x = vP.x + vVarGoal.x * Random.randF(-0.5f, 0.5f);
             vGoalDir.y = vP.y + vVarGoal.y * Random.randF(-0.5f, 0.5f);

@@ -110,6 +110,11 @@ public:
 
     virtual bool get_stats(peer_id peer, stats& out) const = 0;
 
+    // Адрес пира текстом ("1.2.3.4", без порта) и порт отдельно. Серверу
+    // нужен для бана и фильтра по подсети - то, что раньше давал
+    // IDirectPlay8Address.
+    virtual bool get_address(peer_id peer, char* out, std::uint32_t out_size, std::uint16_t* port) const = 0;
+
     virtual void set_peer_callback(peer_callback callback, void* context) = 0;
 };
 

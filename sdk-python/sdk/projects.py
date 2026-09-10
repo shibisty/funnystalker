@@ -42,6 +42,9 @@ spawn = {spawn}
 ; дополнительные аргументы. -i не даёт движку захватывать мышь глобально,
 ; ввод ему подаёт хост
 extra_args = -i -nosplash
+; true — сервер одиночной игры открывает сокет (порт 5445) для вторых
+; клиентов: xrEngine.exe -{mode} -nosplash -start client(127.0.0.1)
+listen = false
 
 [view]
 ; размер рендера при старте: "Fit to panel" или "1280 x 720" и т.п.
@@ -72,6 +75,9 @@ class Project:
     heading: float
     skip_intro: bool
     render_preset: str
+    # Открыть сокет для вторых клиентов (шаг 7/10): "/listen" рядом с
+    # "/single". Хост владеет NPC, второй xrEngine.exe видит их марионетками.
+    listen: bool = False
 
     @property
     def gamedata(self) -> Path:
@@ -93,8 +99,9 @@ class Project:
         # -sdk всегда: это и есть SDK. Ключ ортогонален режиму игры и включает
         # то, чему в игре делать нечего — встроенную ImGui-панель и инструменты
         # редактирования.
+        server = f"{self.spawn}/single/alife" + ("/listen" if self.listen else "")
         parts = [f"-{self.mode}", "-sdk", self.extra_args.strip(),
-                 f"-start server({self.spawn}/single/alife) client(localhost)"]
+                 f"-start server({server}) client(localhost)"]
         return " ".join(p for p in parts if p)
 
 
@@ -146,6 +153,7 @@ def _read(path: Path) -> Project:
         heading=heading,
         skip_intro=get("start", "skip_intro", "false").lower() in ("1", "true", "yes", "on"),
         render_preset=get("view", "render_preset", "Fit to panel") or "Fit to panel",
+        listen=get("engine", "listen", "false").lower() in ("1", "true", "yes", "on"),
     )
 
 

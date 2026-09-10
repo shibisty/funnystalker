@@ -8,6 +8,9 @@
 #include "PHMoveStorage.h"
 #include "dRayMotions.h"
 #include "PHCollideValidator.h"
+#include "PHCharacter.h"
+#include "IPhysicsShellHolder.h"
+#include "xrEngine/device.h"
 #include "console_vars.h"
 #ifdef DEBUG
 #include "debug_output.h"
@@ -137,6 +140,23 @@ void CPHObject::Collide()
         CollideStatic(dSpacedGeom(), this);
     m_flags.set(st_dirty, FALSE);
 }
+// Probe: character-vs-character pairs seen by the broad phase and whether the
+// validator lets them collide. Players' capsules share a group and must never
+// reach NearCallback; this shows it per second. Remove once pass-through is
+// smooth.
+static u32 s_char_pairs = 0;
+static u32 s_char_pairs_collided = 0;
+static u32 s_char_pairs_report = 0;
+static string256 s_char_pair_last;
+
+static pcstr ph_character_name(CPHObject* o)
+{
+    if (o->CastType() != CPHObject::tpCharacter)
+        return "?";
+    IPhysicsShellHolder* ref = static_cast<CPHCharacter*>(o)->PhysicsRefObject();
+    return ref ? ref->ObjectName() : "no-ref";
+}
+
 void CPHObject::CollideDynamics()
 {
     g_pGamePersistent->SpatialSpacePhysic.q_box(ph_world->r_spatial, 0, STYPE_PHYSIC, spatial.sphere.P, AABB);
@@ -148,8 +168,28 @@ void CPHObject::CollideDynamics()
         VERIFY(obj2);
         if (obj2 == this || !obj2->m_flags.test(st_dirty))
             continue;
-        if (CPHCollideValidator::DoCollide(*this, *obj2))
+        const bool do_collide = CPHCollideValidator::DoCollide(*this, *obj2);
+        if (CastType() == tpCharacter && obj2->CastType() == tpCharacter)
+        {
+            ++s_char_pairs;
+            if (do_collide)
+            {
+                ++s_char_pairs_collided;
+                xr_sprintf(s_char_pair_last, "[%s](grp %u/%d) x [%s](grp %u/%d)", ph_character_name(this),
+                    u32(collide_bits()), int(CPHCollideValidator::IsGroupObject(*this)), ph_character_name(obj2),
+                    u32(obj2->collide_bits()), int(CPHCollideValidator::IsGroupObject(*obj2)));
+            }
+        }
+        if (do_collide)
             NearCallback(this, obj2, dSpacedGeom(), obj2->dSpacedGeom());
+    }
+    if (s_char_pairs && Device.dwTimeGlobal - s_char_pairs_report >= 1000)
+    {
+        Msg("~ ph chars: pairs=%u collided=%u last=%s", s_char_pairs, s_char_pairs_collided,
+            s_char_pairs_collided ? s_char_pair_last : "-");
+        s_char_pairs_report = Device.dwTimeGlobal;
+        s_char_pairs = 0;
+        s_char_pairs_collided = 0;
     }
 }
 void CPHObject::reinit_single()

@@ -9,6 +9,7 @@
 #include "space_restriction_manager.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "object_item_script.h"
 #include "stalker_animation_data_storage.h"
 #include "client_spawn_manager.h"
 #include "seniority_hierarchy_holder.h"
@@ -21,6 +22,7 @@
 
 #include "xrPhysics/PhysicsCommon.h"
 #include "xrPhysics/PHCommander.h"
+#include "ai/stalker/ai_stalker.h"
 
 const int max_objects_size = 2 * 1024;
 const int max_objects_size_in_save = 8 * 1024;
@@ -121,6 +123,12 @@ void CLevel::net_Stop()
 {
     Msg("- Disconnect");
 
+    // Шаг 8a: перепись сторон за уровень, одной строкой, всегда.
+    CAI_Stalker::report_side_census("net_Stop");
+
+    // Клиент-марионетка: объекты снова из скриптовых классов (см. Level_load).
+    CObjectItemScript::cpp_bases_only(false);
+
     if (CurrentGameUI())
     {
         CurrentGameUI()->HideShownDialogs();
@@ -170,8 +178,23 @@ void CLevel::net_Stop()
 #endif // DEBUG
 }
 
+bool CLevel::net_MinimizeUpdates() const
+{
+    if (GameID() != eGameIDSingle)
+        return false;
+    if (net_IsRemoteConnection())
+        return false; // второй игрок: клиент по сети
+    if (Server && Server->GetClientsCount() > 1)
+        return false; // хост с сетевыми клиентами
+    return true;
+}
+
 void CLevel::ClientSend()
 {
+    // Клиенты могли подключиться или уйти после последнего спавна, а флаг
+    // читают и клиентская, и серверная полоса пропускания - держим его свежим.
+    psNET_Flags.set(NETFLAG_MINIMIZEUPDATES, net_MinimizeUpdates());
+
     if (GameID() == eGameIDSingle || OnClient())
     {
         if (!net_HasBandwidth())

@@ -235,6 +235,19 @@ public:
     void assign_bone_blend_callbacks(bool const& forward_direction);
     bool forward_blend_callbacks() const;
     bool backward_blend_callbacks() const;
+
+    // Марионетка (второй игрок): анимации по пяти слотам приходят с хоста
+    // готовыми MotionID (global, head, torso, legs, script), планировщик и
+    // выбор анимаций здесь не работают - update_impl() только проигрывает.
+public:
+    void set_remote_animations(const u32 (&animations)[5]);
+    bool remote_animations() const { return m_remote_animations; }
+
+private:
+    void update_remote();
+    void play_remote(CStalkerAnimationPair& pair, u32 animation, PlayCallback callback, bool continue_interrupted);
+    u32 m_remote_animation[5]{u32(-1), u32(-1), u32(-1), u32(-1), u32(-1)};
+    bool m_remote_animations{false};
 };
 
 #include "stalker_animation_manager_inline.h"

@@ -326,6 +326,16 @@ void game_sv_GameState::net_Export_Update(NET_Packet& P, ClientID id_to, ClientI
 
 void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
 {
+    // Прибор к дрейфу часов второго игрока: что именно уходит с сервера и по
+    // какому времени оно считается. Раз в секунду.
+    static u32 s_last_report = 0;
+    if (Device.dwTimeGlobal - s_last_report > 1000)
+    {
+        s_last_report = Device.dwTimeGlobal;
+        Msg("~ sv clock: game=%llu env=%llu factor=%.2f tglobal=%u tasync=%u tserver=%u", u64(GetGameTime()),
+            u64(GetEnvironmentGameTime()), GetGameTimeFactor(), Device.dwTimeGlobal, Device.TimerAsync(),
+            Level().timeServer());
+    }
     //#pragma todo("It should be done via single message, why always pass this data?")
     //#if 0
     // Syncronize GameTime

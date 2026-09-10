@@ -13,13 +13,61 @@
 
 #include "object_item_script.h"
 #include "object_factory.h"
+#include "xrScriptEngine/script_engine.hpp"
+#include <luabind/detail/class_rep.hpp>
+
+bool CObjectItemScript::s_cpp_bases_only = false;
+
+// Класс в Lua - userdata с class_rep внутри. Для Lua-класса идём по первому
+// предку, пока не упрёмся в C++-класс (cse_alife_smart_zone, CSpaceRestrictor);
+// его и возвращаем как конструктор. C++-класс или класс без предков - как есть.
+luabind::object CObjectItemScript::nearest_cpp_class(luabind::object const& lua_class)
+{
+    using luabind::detail::class_rep;
+    lua_State* L = lua_class.interpreter();
+    lua_class.push(L);
+    class_rep* crep = luabind::detail::is_class_rep(L, -1) ? static_cast<class_rep*>(lua_touserdata(L, -1)) : nullptr;
+    lua_pop(L, 1);
+    if (!crep)
+        return lua_class;
+
+    while (crep->get_class_type() == class_rep::lua_class)
+    {
+        if (crep->bases().empty())
+            return lua_class;
+        crep = crep->bases().front().base;
+    }
+
+    luabind::object cpp_class;
+    if (!GEnv.ScriptEngine->function_object(crep->name(), cpp_class, LUA_TUSERDATA))
+    {
+        Msg("! object factory: C++ base class '%s' is not visible from Lua", crep->name());
+        return lua_class;
+    }
+    return cpp_class;
+}
+
+void CObjectItemScript::resolve_cpp_creators() const
+{
+    if (m_cpp_creators_resolved)
+        return;
+    m_cpp_creators_resolved = true;
+    m_client_cpp_creator = nearest_cpp_class(m_client_creator);
+    m_server_cpp_creator = nearest_cpp_class(m_server_creator);
+}
 
 ObjectFactory::ClientObjectBaseClass* CObjectItemScript::client_object() const
 {
     ObjectFactory::ClientObjectBaseClass* object = nullptr;
     try
     {
-        object = m_client_creator();
+        if (s_cpp_bases_only)
+        {
+            resolve_cpp_creators();
+            object = m_client_cpp_creator();
+        }
+        else
+            object = m_client_creator();
     }
     catch (...)
     {
@@ -35,7 +83,13 @@ ObjectFactory::ServerObjectBaseClass* CObjectItemScript::server_object(LPCSTR se
 
     try
     {
-        object = m_server_creator(section);
+        if (s_cpp_bases_only)
+        {
+            resolve_cpp_creators();
+            object = m_server_cpp_creator(section);
+        }
+        else
+            object = m_server_creator(section);
     }
     catch (const std::exception& e)
     {

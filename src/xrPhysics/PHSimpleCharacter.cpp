@@ -2015,6 +2015,10 @@ void CPHSimpleCharacter::update_last_material()
 }
 
 void CPHSimpleCharacter::SetNonInteractive(bool v) { b_non_interactive = v; }
+void CPHSimpleCharacter::RegisterToPlayersGroup()
+{
+    CPHCollideValidator::RegisterObjToGroup(CPHCollideValidator::PlayersGroup(), *this);
+}
 void CPHSimpleCharacter::Collide()
 {
     OnStartCollidePhase();

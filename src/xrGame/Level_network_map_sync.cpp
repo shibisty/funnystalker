@@ -32,6 +32,12 @@ void CLevel::CalculateLevelCrc32()
 }
 
 bool CLevel::IsChecksumsEqual(u32 check_sum) const { return check_sum == map_data.m_level_geom_crc32; }
+
+void CLevel::EnsureLevelCrc32()
+{
+    if (map_data.m_level_geom_crc32 == 0)
+        CalculateLevelCrc32();
+}
 bool CLevel::synchronize_map_data()
 {
     ZoneScoped;
@@ -78,6 +84,7 @@ bool CLevel::synchronize_map_data()
     }
     if (map_data.IsInvalidClientChecksum())
     {
+        Msg("! level.geom checksum differs from server's, disconnecting");
         connected_to_server = FALSE;
         return false; //!!!
     }

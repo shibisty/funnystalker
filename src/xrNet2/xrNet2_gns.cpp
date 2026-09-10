@@ -26,17 +26,35 @@ bool g_initialized = false;
 // (а тестовый стенд шага 7 именно этого и хочет).
 class gns_host;
 gns_host* host_from(HSteamNetConnection conn);
+// Список живых хостов: колбэк входящего соединения приходит без владельца и
+// ищет его по слушающему сокету. Объявление здесь обязательно - friend внутри
+// класса имя в пространство имён не вводит, и MSVC на for(... : hosts())
+// спотыкался именно об это.
+std::vector<gns_host*>& hosts();
 
 int send_flags(channel via)
 {
-    // Поток кадров позы: без Nagle и без задержки. Склеивать кадры бессмысленно,
-    // они устаревают быстрее, чем накопится пакет, а повтор доставил бы
-    // устаревшую позу - потерю лечит следующий кадр и экстраполяция.
+    // Поток кадров позы: без Nagle. Склеивать кадры бессмысленно, они
+    // устаревают быстрее, чем накопится пакет, а повтор доставил бы устаревшую
+    // позу - потерю лечит следующий кадр и экстраполяция. NoDelay здесь не
+    // нужен: с ним GNS выбрасывает сообщение, если канал в этот миг занят, и
+    // при 30 Гц с двумя десятками существ кадры терялись пачками.
     if (via == channel::unreliable)
-        return k_nSteamNetworkingSend_UnreliableNoDelay;
+        return k_nSteamNetworkingSend_UnreliableNoNagle;
 
     return k_nSteamNetworkingSend_Reliable;
 }
+
+// Параметры соединения. GNS по умолчанию шлёт не быстрее 256 КБ/с - это не
+// оценка канала, а жёсткий предел (так и написано в steamnetworkingtypes.h).
+// Тридцать кадров позы в секунду на пару десятков существ упираются в него,
+// очередь отправки растёт, HasBandwidth у сервера и клиента видит её и
+// перестаёт слать своё, а часы и актёры приходят пачками раз в полсекунды.
+// Для локальной сети и loopback предел поднят; на настоящем канале его надо
+// будет оценивать, а не задавать.
+constexpr int k_send_rate_bytes_per_sec = 16 * 1024 * 1024;
+constexpr int k_send_buffer_bytes = 4 * 1024 * 1024;
+
 
 class gns_host final : public host
 {
@@ -64,6 +82,16 @@ public:
             m_sockets->CloseListenSocket(m_listen);
     }
 
+    static int fill_connection_options(SteamNetworkingConfigValue_t* opt)
+    {
+        opt[0].SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
+            reinterpret_cast<void*>(on_status_changed));
+        opt[1].SetInt32(k_ESteamNetworkingConfig_SendRateMin, k_send_rate_bytes_per_sec);
+        opt[2].SetInt32(k_ESteamNetworkingConfig_SendRateMax, k_send_rate_bytes_per_sec);
+        opt[3].SetInt32(k_ESteamNetworkingConfig_SendBufferSize, k_send_buffer_bytes);
+        return 4;
+    }
+
     bool listen(std::uint16_t port) override
     {
         if (!m_sockets)
@@ -73,11 +101,10 @@ public:
         addr.Clear();
         addr.m_port = port;
 
-        SteamNetworkingConfigValue_t opt;
-        opt.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
-            reinterpret_cast<void*>(on_status_changed));
+        SteamNetworkingConfigValue_t opt[4];
+        const int count = fill_connection_options(opt);
 
-        m_listen = m_sockets->CreateListenSocketIP(addr, 1, &opt);
+        m_listen = m_sockets->CreateListenSocketIP(addr, count, opt);
         return m_listen != k_HSteamListenSocket_Invalid;
     }
 
@@ -92,11 +119,10 @@ public:
             return invalid_peer;
         addr.m_port = port;
 
-        SteamNetworkingConfigValue_t opt;
-        opt.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
-            reinterpret_cast<void*>(on_status_changed));
+        SteamNetworkingConfigValue_t opt[4];
+        const int count = fill_connection_options(opt);
 
-        const HSteamNetConnection conn = m_sockets->ConnectByIPAddress(addr, 1, &opt);
+        const HSteamNetConnection conn = m_sockets->ConnectByIPAddress(addr, count, opt);
         if (conn == k_HSteamNetConnection_Invalid)
             return invalid_peer;
 
@@ -191,6 +217,21 @@ public:
         out.in_bytes_per_sec = s.m_flInBytesPerSec;
         out.pending_unreliable = s.m_cbPendingUnreliable;
         out.pending_reliable = s.m_cbPendingReliable;
+        return true;
+    }
+
+    bool get_address(peer_id peer, char* out, std::uint32_t out_size, std::uint16_t* port) const override
+    {
+        if (!m_sockets || peer == invalid_peer || !out || !out_size)
+            return false;
+
+        SteamNetConnectionInfo_t info{};
+        if (!m_sockets->GetConnectionInfo(HSteamNetConnection(peer), &info))
+            return false;
+
+        info.m_addrRemote.ToString(out, out_size, false);
+        if (port)
+            *port = info.m_addrRemote.m_port;
         return true;
     }
 

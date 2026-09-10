@@ -199,6 +199,11 @@ public:
 public:
     CPHCharacter(void);
     virtual ~CPHCharacter(void);
+
+public:
+    // Капсула игрока - в общую группу игроков (см. CPHCollideValidator):
+    // игроки проходят друг сквозь друга, всё остальное сталкивается как прежде.
+    virtual void RegisterToPlayersGroup() = 0;
 };
 
 XRPHYSICS_API void virtual_move_collide_callback(

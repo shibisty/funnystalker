@@ -16,6 +16,7 @@
 #include "xrNetServer/NET_AuthCheck.h"
 
 #include "IGame_Persistent.h"
+#include "IGame_Level.h"
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
 
@@ -328,6 +329,20 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
 CApplication::~CApplication()
 {
     FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
+
+    // Закрытие окна крестиком: SDL_WINDOWEVENT_CLOSE откладывает
+    // KERNEL:disconnect и KERNEL:quit, но SDL_QuitRequested() истинно уже в
+    // этом кадре, и цикл Run() выходит раньше, чем очередь событий дошла бы до
+    // disconnect. Уровень доживал до этого деструктора: его сцена звука не
+    // разбиралась ("! sound: 1 scene(s) still alive at shutdown"), эмиттеры с
+    // задачами подкачки доживали до ~TaskManager и падали в fill_block.
+    // Гасим уровень тем же обработчиком, что и штатный disconnect, только
+    // синхронно.
+    if (g_pGameLevel)
+    {
+        Msg("! application shutdown with a live level - disconnecting now");
+        Engine.Event.Signal("KERNEL:disconnect");
+    }
 
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppEnd();

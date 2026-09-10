@@ -9,6 +9,8 @@
 
 struct ip_address;
 
+#include "xrNet2/xrNet2.h"
+
 class XRNETSERVER_API INetQueue : Noncopyable
 {
     Lock cs;
@@ -29,14 +31,6 @@ public:
 
 //==============================================================================
 
-// DPlay
-extern "C"
-{
-    typedef struct _DPN_APPLICATION_DESC DPN_APPLICATION_DESC;
-    struct IDirectPlay8Address;
-    struct IDirectPlay8Client;
-}
-
 class XRNETSERVER_API IPureClient : MultipacketReciever, MultipacketSender, Noncopyable
 {
     enum ConnectionState
@@ -49,28 +43,29 @@ class XRNETSERVER_API IPureClient : MultipacketReciever, MultipacketSender, Nonc
     friend void sync_thread(void*);
 
 protected:
-    struct HOST_NODE : Noncopyable // deprecated...
-    {
-        HOST_NODE();
-        HOST_NODE(const HOST_NODE& rhs);
-        HOST_NODE(HOST_NODE&& rhs) noexcept;
-        ~HOST_NODE() noexcept;
-
-        DPN_APPLICATION_DESC* pdpAppDesc;
-        IDirectPlay8Address* pHostAddress;
-        shared_str dpSessionName;
-    };
-
     GameDescriptionData m_game_description;
     CTimer* device_timer;
 
 protected:
-    IDirectPlay8Client* NET;
-    IDirectPlay8Address* net_Address_device;
-    IDirectPlay8Address* net_Address_server;
-
-    Lock net_csEnumeration;
-    xr_vector<HOST_NODE> net_Hosts;
+    // Транспорт (шаг 7): GNS через xrNet2. Нулевой при прямом соединении.
+    xrNet2::host* m_net;
+    xrNet2::peer_id m_server_peer;
+    // Поток приёма - по той же причине, что и у сервера (см. NET_Server.h):
+    // игра ждёт сообщения из чужого потока, как их отдавал DirectPlay.
+    volatile bool m_net_thread_run;
+    volatile bool m_net_thread_alive;
+    // Что послать в HELLO и куда мы подключались.
+    string64 m_user_name;
+    string64 m_user_pass;
+    string64 m_session_password;
+    string256 m_server_address;
+    u32 m_server_port;
+    shared_str m_session_name;
+    volatile bool m_descr_received;
+    // Счётчики сообщений для статистики (GNS отдаёт байты и пакеты в секунду,
+    // а панель хочет сообщения).
+    u32 m_messages_received;
+    u32 m_messages_sent;
 
     NET_Compressor net_Compressor;
 
@@ -89,13 +84,17 @@ protected:
     void Sync_Thread();
     void Sync_Average();
 
+    void net_Thread();
+    void net_Pump();
+    void net_SendHello();
+    static void net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context);
+
     void SetClientID(ClientID const& local_client) { net_ClientID = local_client; }
     virtual void SendTo_LL(void* data, u32 size, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
 
 public:
     IPureClient(CTimer* tm);
     virtual ~IPureClient();
-    HRESULT net_Handler(u32 dwMessageType, PVOID pMessage);
 
     bool Connect(pcstr server_name);
     void Disconnect();
@@ -106,7 +105,12 @@ public:
     bool net_isCompleted_Sync() const { return net_Syncronised; }
     bool net_isDisconnected() const { return net_Disconnected; }
     GameDescriptionData const& get_net_DescriptionData() const { return m_game_description; }
-    pcstr net_SessionName() { return net_Hosts.front().dpSessionName.c_str(); }
+    // Имя сессии - это имя карты из описания игры, как его давал DirectPlay
+    // (dpSessionName); до рукопожатия - адрес сервера.
+    pcstr net_SessionName() { return m_session_name.c_str(); }
+    // Соединение по сети, а не прямое в памяти. Раньше это узнавали по
+    // непустому списку хостов DirectPlay (net_Hosts).
+    bool net_IsRemoteConnection() const { return m_net != nullptr; }
 
     // receive
     void StartProcessQueue() { net_Queue.Lock(); } // WARNING ! after Start must be End !!! <-

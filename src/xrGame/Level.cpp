@@ -1020,6 +1020,40 @@ void CLevel::make_NetCorrectionPrediction()
     }
     physics_world()->UnFreeze();
     physics_world()->StepsNum() = NumPhSteps;
+
+    // Перепись коррекции-предсказания у второго игрока: этот механизм писался
+    // под мультиплеер и запускается каждым M_UPDATE_OBJECTS (SetNumCrSteps),
+    // то есть 25 раз в секунду; каждый вызов замораживает мир физики и
+    // прогоняет его на m_dwNumSteps + lvInterpSteps шагов вперёд. Сколько
+    // вызовов и шагов в секунду - здесь; подозреваемый в дрожании физических
+    // предметов на клиенте.
+    {
+        static u32 s_report_time = 0;
+        static u32 s_calls = 0;
+        static u32 s_steps = 0;
+        ++s_calls;
+        s_steps += m_dwNumSteps + (InterpolationDisabled() ? 0 : lvInterpSteps);
+        if (Device.dwTimeGlobal - s_report_time >= 1000)
+        {
+            // ping - то, что уходит в dTime при расчёте числа шагов (M_UPDATE_OBJECTS
+            // берёт GetStatistic().getPing()); wpn_events - GE_WPN_STATE_CHANGE,
+            // принятых оружием за секунду (подозреваемый в дрожании HUD).
+            extern u32 g_wpn_state_events;
+            // ping - то, что уходит в dTime при расчёте числа шагов (M_UPDATE_OBJECTS
+            // берёт GetStatistic().getPing()); wpn_events - GE_WPN_STATE_CHANGE,
+            // принятых оружием за секунду (подозреваемый в дрожании HUD).
+            // ObjectsNumber() в IPHWorld доступен только в DEBUG - без общего
+            // счётчика активных физ. объектов, оставляем то, что есть.
+            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u", s_calls,
+                s_steps, Device.dwTimeGlobal - s_report_time, u32(pObjects4CrPr.size()), u32(pActors4CrPr.size()),
+                GetStatistic().getPing(), g_wpn_state_events);
+            g_wpn_state_events = 0;
+            s_report_time = Device.dwTimeGlobal;
+            s_calls = 0;
+            s_steps = 0;
+        }
+    }
+
     m_dwNumSteps = 0;
     m_bIn_CrPr = false;
     pObjects4CrPr.clear();

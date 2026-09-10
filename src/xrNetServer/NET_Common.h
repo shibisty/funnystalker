@@ -12,6 +12,10 @@ struct GameDescriptionData
     string128 map_name;
     string128 map_version;
     string512 download_url;
+    // Одиночная игра с /listen: второму клиенту нужно знать, что это single
+    // и из какого спавна брать game graph, ещё до загрузки уровня.
+    string64 game_type;
+    string128 spawn_name;
 };
 
 #define NET_MERGE_PACKETS 1

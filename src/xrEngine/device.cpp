@@ -404,10 +404,13 @@ void CRenderDevice::ProcessFrame()
         return;
 
     const u64 frameStartTime = TimerGlobal.GetElapsed_ms();
+    const u64 moveStartUs = TimerMM.GetElapsed_ns() / 1000;
 
     FrameMove();
 
     OnCameraUpdated();
+
+    const u64 moveEndUs = TimerMM.GetElapsed_ns() / 1000;
 
     // The frame's parallel section, declared instead of implied. Two stages on
     // one level: they have no dependency on each other, which is exactly what
@@ -431,11 +434,42 @@ void CRenderDevice::ProcessFrame()
     else if (Paused() || g_pGameLevel == nullptr)
         updateDelta = 1000 / ps_fps_limit_in_menu;
 
+    const u64 graphEndUs = TimerMM.GetElapsed_ns() / 1000;
+
     if (frameTime < updateDelta)
         Sleep(updateDelta - frameTime);
 
     if (!b_is_Active)
         Sleep(1);
+
+    // Перепись кадра по стенным часам (TimerMM не знает пауз и time_factor):
+    // сколько кадров за секунду и куда ушло время - в логику (FrameMove с
+    // pureFrame: сервер, уровень, планировщик), в граф кадра (рендер и
+    // параллельные стадии) или в сон под ограничителем fps. Нужна, когда
+    // кадры хоста проваливаются при втором игроке: 2 fps по счётчику кадров
+    // при 24 раундах рассылки в секунду друг другу противоречат.
+    {
+        static u64 s_report_us = 0;
+        static u32 s_frames = 0;
+        static u64 s_move_us = 0, s_graph_us = 0, s_sleep_us = 0, s_max_us = 0;
+        const u64 endUs = TimerMM.GetElapsed_ns() / 1000;
+        ++s_frames;
+        s_move_us += moveEndUs - moveStartUs;
+        s_graph_us += graphEndUs - moveEndUs;
+        s_sleep_us += endUs - graphEndUs;
+        s_max_us = std::max(s_max_us, endUs - moveStartUs);
+        if (endUs - s_report_us >= 1000000)
+        {
+            if (s_report_us)
+                Msg("~ frame census: frames=%u in %u ms, move=%u ms, graph=%u ms, sleep=%u ms, longest=%u ms, "
+                    "tglobal=%u",
+                    s_frames, u32((endUs - s_report_us) / 1000), u32(s_move_us / 1000), u32(s_graph_us / 1000),
+                    u32(s_sleep_us / 1000), u32(s_max_us / 1000), dwTimeGlobal);
+            s_report_us = endUs;
+            s_frames = 0;
+            s_move_us = s_graph_us = s_sleep_us = s_max_us = 0;
+        }
+    }
 }
 
 void CRenderDevice::ProcessEvent(const SDL_Event& event)
@@ -745,7 +779,14 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         {
             app_inactive_time_start = TimerMM.GetElapsed_ms();
             seqAppDeactivate.Process();
-            TaskScheduler->Pause(true);
+            // rs_always_active обещает, что окно без фокуса продолжает жить,
+            // и игра (CGamePersistent::OnAppDeactivate) его чтит - а планировщик
+            // задач здесь останавливался безусловно. Кадр при этом не ставился
+            // на паузу, но граф кадра ждал рабочие потоки, которые спят до
+            // возврата фокуса: клиент замирал целиком, стоило переключиться в
+            // окно хоста. Рабочих усыпляем только вместе с игрой.
+            if (!psDeviceFlags.test(rsAlwaysActive))
+                TaskScheduler->Pause(true);
         }
     }
 }

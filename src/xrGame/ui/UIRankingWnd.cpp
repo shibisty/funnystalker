@@ -14,6 +14,7 @@
 #include "UIHelper.h"
 #include "UIInventoryUtilities.h"
 #include "Actor.h"
+#include "Level.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -281,6 +282,11 @@ void CUIRankingWnd::add_achievement(CUIXml& xml, shared_str const& achiev_id)
 
 void CUIRankingWnd::update_info()
 {
+    // Рейтинг, достижения и статистика собираются Lua (pda.script) из db.actor и
+    // sim_board - у второго игрока (/listen) этого нет, окно остаётся пустым.
+    if (Level().IsPuppetClient())
+        return;
+
     for (const auto& achievement : m_achieves_vec)
         achievement->Update();
 

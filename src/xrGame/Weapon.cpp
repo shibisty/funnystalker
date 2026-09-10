@@ -723,6 +723,8 @@ void CWeapon::load(IReader& input_packet)
     load_data(m_bRememberActorNVisnStatus, input_packet);
 }
 
+u32 g_wpn_state_events = 0;
+
 void CWeapon::OnEvent(NET_Packet& P, u16 type)
 {
     switch (type)
@@ -737,6 +739,7 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
 
     case GE_WPN_STATE_CHANGE:
     {
+        ++g_wpn_state_events;
         u8 state;
         P.r_u8(state);
         P.r_u8(m_sub_state);

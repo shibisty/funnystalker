@@ -71,6 +71,19 @@ void CSoundManager::Destroy()
 
     GEnv.Sound = nullptr;
 
+    // Стоп-кран подкачки: ни одна задача prefill после этой строки не тронет
+    // эмиттер и источник, даже если доживёт до ~TaskManager. Остановка
+    // эмиттеров дожидается уже идущих задач; счётчик сцен - диагностика: сцены
+    // должен был разобрать ~IGame_Persistent, и живая сцена здесь - утечка.
+    extern std::atomic<bool> g_sound_prefill_enabled;
+    g_sound_prefill_enabled.store(false, std::memory_order_release);
+    // Живая сцена здесь - уровень, переживший выход (закрытие окна крестиком,
+    // остановка из SDK). Её эмиттеры трогать нельзя: их ref_sound живут в
+    // объектах уровня, и i_stop() падал в resptr_base<CSound>::_dec. Только
+    // сообщение; задачи подкачки уже остановлены флагом выше.
+    if (SoundRender->scenes_count())
+        Msg("! sound: %u scene(s) still alive at shutdown", u32(SoundRender->scenes_count()));
+
     SoundRender->_clear();
     xr_delete(SoundRender);
 

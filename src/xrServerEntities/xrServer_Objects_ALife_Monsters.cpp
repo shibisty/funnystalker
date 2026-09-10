@@ -1122,6 +1122,8 @@ void CSE_ALifeMonsterAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
     }
 }
 
+BOOL CSE_ALifeMonsterAbstract::Net_Relevant() { return TRUE; }
+
 void CSE_ALifeMonsterAbstract::UPDATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::UPDATE_Write(tNetPacket);
@@ -1830,6 +1832,15 @@ void CSE_ALifeHumanStalker::UPDATE_Write(NET_Packet& tNetPacket)
     inherited1::UPDATE_Write(tNetPacket);
     inherited2::UPDATE_Write(tNetPacket);
     tNetPacket.w_stringZ(m_start_dialog);
+    tNetPacket.w_u8(m_puppet_body_state);
+    tNetPacket.w_u8(m_puppet_movement_type);
+    tNetPacket.w_u8(m_puppet_mental_state);
+    for (const u32 animation : m_puppet_animation)
+        tNetPacket.w_u32(animation);
+    tNetPacket.w_u8(m_puppet_active_slot);
+    tNetPacket.w_u8(m_puppet_attached_count);
+    for (u8 i = 0; i < m_puppet_attached_count; ++i)
+        tNetPacket.w_u16(m_puppet_attached[i]);
 }
 
 void CSE_ALifeHumanStalker::UPDATE_Read(NET_Packet& tNetPacket)
@@ -1837,6 +1848,17 @@ void CSE_ALifeHumanStalker::UPDATE_Read(NET_Packet& tNetPacket)
     inherited1::UPDATE_Read(tNetPacket);
     inherited2::UPDATE_Read(tNetPacket);
     tNetPacket.r_stringZ(m_start_dialog);
+    tNetPacket.r_u8(m_puppet_body_state);
+    tNetPacket.r_u8(m_puppet_movement_type);
+    tNetPacket.r_u8(m_puppet_mental_state);
+    for (u32& animation : m_puppet_animation)
+        tNetPacket.r_u32(animation);
+    tNetPacket.r_u8(m_puppet_active_slot);
+    tNetPacket.r_u8(m_puppet_attached_count);
+    if (m_puppet_attached_count > 4)
+        m_puppet_attached_count = 4;
+    for (u8 i = 0; i < m_puppet_attached_count; ++i)
+        tNetPacket.r_u16(m_puppet_attached[i]);
 }
 
 void CSE_ALifeHumanStalker::load(NET_Packet& tNetPacket)

@@ -6,9 +6,9 @@
 #include "Common/Common.hpp"
 
 #include "xrEngine/stdafx.h" // XXX: This seems bad. PCH's are for internal (building) use.
-#if defined(XR_PLATFORM_WINDOWS)
-#include "DPlay/dplay8.h"
-#endif
+// DPlay/dplay8.h отсюда ушёл вместе с транспортом (шаг 7): флаги DPNSEND_*
+// теперь определяет xrNetServer/NET_Messages.h, и второе определение из
+// заголовка DirectPlay давало C4005 на всю игру.
 // xrEngine src file count is ~1100.
 // Comments following individual includes refers to number of times they are included in xrEngine as a whole.
 //#include <assert.h> // ~440 - but it has no include guard! Perhaps that's intentional?
@@ -146,7 +146,7 @@
 #include "xrEngine/StringTable/StringTable.h" // ~100, somewhat heavy to compile
 #include "xrGame/WeaponMagazined.h" // ~70, VERY heavy to compile
 #include "visual_memory_manager.h" // only ~40, quite heavy to compile
-#include "xrNetServer/NET_Messages.h" // only ~60, depends on dplay macros
+#include "xrNetServer/NET_Messages.h" // only ~60, defines the DPNSEND_* flags
 #include "xrPhysics/DamageSource.h" // only ~65, very small
 #include "xrPhysics/debug_output.h" // only ~60, quite heavy to compile
 #include "xrServerEntities/alife_monster_brain.h" // only ~30, very heavy to compile

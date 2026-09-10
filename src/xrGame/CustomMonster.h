@@ -110,6 +110,9 @@ public:
     };
     xr_deque<net_update> NET;
     net_update NET_Last;
+    // Задержка проигрывания кадров позы (мс): NET_Latency для своих, больше
+    // для Remote() - см. g_puppet_interp_delay в CustomMonster.cpp.
+    u32 net_interpolation_delay() const;
     BOOL NET_WasInterpolating; // previous update was by interpolation or by extrapolation
     u32 NET_Time; // server time of last update
     //------------------------------
@@ -326,6 +329,12 @@ public:
     xr_vector<trajectory_pick> m_jump_picks;
     xr_vector<Fvector> m_jump_collide_tris;
 #endif // #ifdef DEBUG
+
+    // Перепись марионетки (Remote()): положение XFORM в конце прошлого кадра,
+    // чтобы отличить путь, который проходит модель по кадрам позы с хоста, от
+    // сдвигов, которые делает с XFORM кто-то ещё между кадрами.
+    Fvector m_puppet_prev_pos{};
+    bool m_puppet_prev_valid{false};
 };
 
 #include "CustomMonster_inline.h"

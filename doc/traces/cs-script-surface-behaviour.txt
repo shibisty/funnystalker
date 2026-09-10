@@ -1,0 +1,293 @@
+# Binding surface of the behaviour layer, Clear Sky gamedata/scripts, 2026-09-09
+# tools/state/scan_scripts.py --help-file lua_help.script --set behaviour
+
+files: 51  set=behaviour
+game_object methods exported: 323  cse_* union: 64  overlap: 12
+
+file                                  go  both    se  sim   lua  level   db  alife
+bind_monster                          16    42     3    6    16      1    2      6
+bind_stalker                          28    10     5    2    68      8    2      0
+move_mgr                              10    29     2    0    60      1    0      0
+post_combat_idle                       3     8     0    0    17      0    0      0
+stalker_generic                       14     8     2    0     1     13    0      0
+state_lib                              0     0     0    0     0      0    0      0
+state_mgr                             42    20     5    0    87      1    0      0
+state_mgr_animation                   36     7     1    0    82      0    0      0
+state_mgr_animation_list               0     0     0    0    18      0    0      0
+state_mgr_animstate                    9     0     1    0    81      0    0      0
+state_mgr_bodystate                    9     0     0    0    26      0    0      0
+state_mgr_direction                    8     5     0    0    25      4    0      0
+state_mgr_goap                         2     0     0    0   400      0    0      0
+state_mgr_mental                      11     0     0    0    26      0    0      0
+state_mgr_movement                    14     0     0    0    49      0    0      0
+state_mgr_weapon                      33     9     0    0    36      0    0      0
+xr_abuse                               4     5     3    0    26      0    0      0
+xr_camper                             25    14     3    0    73      0    0      0
+xr_combat                              6     2     0    0     6      0    0      0
+xr_combat_camper                       7     8     0    0    36      0    0      0
+xr_combat_ignore                      10    30     0    2     8      0    0      2
+xr_combat_monolith                    21     7     0    0    53      0    0      0
+xr_combat_zombied                     22    13     0    0    40      1    0      0
+xr_companion                          16    10     0    0    21      6    0      0
+xr_conditions                         51    76     2    3    28     10    0      1
+xr_cover                              10     6     0    1    28      3    0      1
+xr_danger                             11    37     0    0    13      0    0      0
+xr_death                               0     6     0    0     2      0    0      0
+xr_effects                           109    91     6   27    72     54    0     26
+xr_guide                               7     7     2    0    24      2    0      0
+xr_gulag                               3     6     1    5    10      0    0      5
+xr_heli_hunter                         7    15     0    0    14      0    0      0
+xr_hit                                 0     8     0    0     2      0    0      0
+xr_info                                1     4     0    0     3      0    0      0
+xr_kamp                               26    19     3    0    74      3    0      0
+xr_logic                              15    37     0    1    42      2    0      0
+xr_meet                               43    18     2    1    41      0    0      0
+xr_motivator                          17    60     4    3    33      0    5      3
+xr_patrol                             13    40     4    0    72      3    0      0
+xr_reach_task                          7     3     0    0    15      0    0      0
+xr_remark                              4     3     3    0    25      1    0      0
+xr_sleeper                             4     6     1    0    28      0    0      0
+xr_smartcover                         42    14     0    1    65      6    0      0
+xr_sound                               0     0     0    0    28      0    0      0
+xr_sounds                             97     0     0    0     2      0    0      0
+xr_state                              16     5     0    0    24      0    0      0
+xr_surge_hide                         14    10     0    5    64      9    0      3
+xr_use                                 7     6     0    0     2      0    0      0
+xr_walker                              4     2     1    0    24      1    0      0
+xr_wounded                            39     9     3    2    46      0    0      0
+xr_zones                               6    21     0    1    14      0    0      0
+TOTAL                                899   736    57   60  2050    129    9     47
+
+== game_object ONLY (no server-side equivalent by name): 152 distinct, 899 calls
+     95  add_sound                            files= 1  xr_sounds:95
+     36  action                               files=20  state_mgr:7, xr_wounded:5, xr_heli_hunter:3
+     35  set_callback                         files= 7  bind_stalker:17, bind_monster:6, xr_motivator:5
+     34  level_vertex_id                      files=11  xr_effects:11, xr_combat_zombied:5, xr_companion:5
+     34  best_enemy                           files=12  xr_combat_monolith:8, xr_combat_camper:5, xr_camper:4
+     33  motivation_action_manager            files=22  state_mgr:4, xr_meet:3, xr_smartcover:3
+     29  object                               files=11  xr_wounded:6, xr_kamp:5, state_mgr_animation:3
+     26  character_community                  files= 8  xr_kamp:8, xr_conditions:7, xr_danger:3
+     23  set_desired_direction                files=16  xr_kamp:3, xr_patrol:3, xr_combat_monolith:2
+     19  best_weapon                          files= 2  state_mgr_weapon:10, state_mgr:9
+     16  set_desired_position                 files=13  xr_combat_monolith:2, xr_kamp:2, xr_patrol:2
+     16  is_talking                           files= 4  xr_meet:9, xr_conditions:5, bind_stalker:1
+     15  set_item                             files= 2  state_mgr:9, state_mgr_weapon:6
+     15  animation_count                      files= 3  state_mgr_animation:9, xr_state:4, state_mgr_animstate:2
+     14  see                                  files=11  xr_conditions:4, state_mgr:1, xr_camper:1
+     14  add_animation                        files= 3  xr_state:7, state_mgr_animstate:4, state_mgr_animation:3
+     14  active_item                          files= 6  state_mgr_weapon:5, xr_meet:5, state_mgr_animation:1
+     13  game_vertex_id                       files= 3  xr_effects:11, xr_conditions:1, xr_wounded:1
+     12  set_path_type                        files= 9  move_mgr:2, xr_combat_monolith:2, xr_combat_zombied:2
+     11  relation                             files= 6  xr_conditions:3, xr_meet:3, xr_danger:2
+     11  hit                                  files= 4  xr_effects:8, bind_monster:1, state_mgr_animation:1
+     11  clear_animations                     files= 4  state_mgr_animation:5, xr_state:3, xr_guide:2
+     10  set_sight                            files= 3  state_mgr_direction:5, state_mgr_movement:3, state_mgr_animation:2
+     10  set_relation                         files= 3  xr_effects:8, xr_gulag:1, xr_logic:1
+     10  set_movement_type                    files= 2  state_mgr_movement:9, xr_smartcover:1
+     10  inside                               files= 4  xr_conditions:7, xr_gulag:1, xr_motivator:1
+      9  enable_memory_object                 files= 3  xr_combat_ignore:7, xr_combat_camper:1, xr_combat_monolith:1
+      8  set_mental_state                     files= 2  state_mgr_mental:6, state_mgr_bodystate:2
+      8  set_dest_level_vertex_id             files= 7  xr_smartcover:2, xr_combat_zombied:1, xr_companion:1
+      8  inventory_for_each                   files= 1  xr_effects:8
+      8  best_danger                          files= 6  state_mgr:2, xr_combat_zombied:2, state_mgr_animstate:1
+      8  accessible                           files= 6  xr_companion:2, xr_smartcover:2, xr_combat_zombied:1
+      7  give_info_portion                    files= 5  bind_stalker:2, xr_effects:2, stalker_generic:1
+      7  get_hanging_lamp                     files= 1  xr_effects:7
+      7  direction                            files= 5  xr_companion:2, xr_patrol:2, state_mgr_animation:1
+      6  wounded                              files= 2  xr_effects:4, xr_wounded:2
+      6  special_danger_move                  files= 1  state_mgr:6
+      6  set_detail_path_type                 files= 4  xr_combat_monolith:2, xr_combat_zombied:2, move_mgr:1
+      6  section                              files= 4  xr_effects:3, move_mgr:1, xr_combat:1
+      6  in_smart_cover                       files= 3  xr_smartcover:4, state_mgr:1, xr_conditions:1
+      6  disable_talk                         files= 2  xr_meet:3, xr_wounded:3
+      6  active_sound_count                   files= 3  state_mgr_animation:4, xr_kamp:1, xr_use:1
+      6  accessible_nearest                   files= 5  xr_smartcover:2, xr_combat_zombied:1, xr_cover:1
+      5  weapon_strapped                      files= 3  state_mgr_weapon:3, state_mgr_animation:1, xr_state:1
+      5  set_smart_cover_target               files= 1  xr_smartcover:5
+      4  weapon_unstrapped                    files= 1  state_mgr_weapon:4
+      4  target_mental_state                  files= 1  state_mgr_mental:4
+      4  sniper_update_rate                   files= 1  xr_camper:4
+      4  set_smart_cover_target_selector      files= 1  xr_smartcover:4
+      4  set_body_state                       files= 1  state_mgr_bodystate:4
+      4  restore_weapon                       files= 2  bind_stalker:2, xr_effects:2
+      4  hide_weapon                          files= 2  bind_stalker:2, xr_effects:2
+      4  get_script                           files= 2  xr_logic:3, bind_monster:1
+      4  get_helicopter                       files= 1  xr_conditions:4
+      4  enable_talk                          files= 3  xr_meet:2, xr_companion:1, xr_wounded:1
+      4  enable_attachable_item               files= 1  state_mgr_animation:4
+      4  critically_wounded                   files= 2  xr_wounded:3, xr_combat_ignore:1
+      4  bind_object                          files= 4  bind_monster:1, bind_stalker:1, xr_motivator:1
+      4  aim_time                             files= 1  state_mgr_weapon:4
+      3  target_body_state                    files= 1  state_mgr_bodystate:3
+      3  stop_talk                            files= 2  xr_meet:2, xr_effects:1
+      3  set_start_dialog                     files= 2  xr_meet:2, xr_wounded:1
+      3  set_patrol_extrapolate_callback      files= 2  xr_motivator:2, bind_monster:1
+      3  set_level_changer_invitation         files= 1  xr_effects:3
+      3  restore_default_start_dialog         files= 1  xr_meet:3
+      3  play_sound                           files= 2  xr_sounds:2, xr_camper:1
+      3  kill                                 files= 1  xr_effects:3
+      3  invulnerable                         files= 1  stalker_generic:3
+      3  give_task                            files= 2  xr_effects:2, xr_surge_hide:1
+      3  enable_trade                         files= 3  xr_meet:1, xr_use:1, xr_wounded:1
+      3  eat                                  files= 1  xr_wounded:3
+      3  drop_item                            files= 1  xr_effects:3
+      3  disable_trade                        files= 3  xr_meet:1, xr_use:1, xr_wounded:1
+      3  disable_info_portion                 files= 3  stalker_generic:1, xr_effects:1, xr_logic:1
+      2  use_smart_covers_only                files= 1  xr_smartcover:2
+      2  target_movement_type                 files= 1  state_mgr_movement:2
+      2  start_particles                      files= 2  xr_effects:1, xr_motivator:1
+      2  sniper_fire_mode                     files= 1  xr_effects:2
+      2  sight_params                         files= 2  state_mgr_direction:1, state_mgr_mental:1
+      2  set_tip_text                         files= 1  bind_monster:2
+      2  set_patrol_path                      files= 1  move_mgr:2
+      2  set_manual_invisibility              files= 1  xr_logic:2
+      2  set_enemy_callback                   files= 1  xr_combat_ignore:2
+      2  set_actor_position                   files= 2  bind_stalker:1, xr_effects:1
+      2  set_actor_direction                  files= 2  bind_stalker:1, xr_effects:1
+      2  script                               files= 1  xr_logic:2
+      2  run_talk_dialog                      files= 1  xr_meet:2
+      2  patrol                               files= 2  bind_monster:1, xr_motivator:1
+      2  movement_enabled                     files= 1  xr_wounded:2
+      2  money                                files= 1  xr_effects:2
+      2  memory_time                          files= 1  xr_camper:2
+      2  memory_position                      files= 1  xr_camper:2
+      2  item_in_slot                         files= 2  state_mgr_weapon:1, xr_conditions:1
+      2  is_talk_enabled                      files= 2  bind_monster:1, xr_use:1
+      2  in_current_loophole_fov              files= 2  xr_conditions:1, xr_smartcover:1
+      2  has_info                             files= 1  xr_conditions:2
+      2  get_current_point_index              files= 2  bind_monster:1, move_mgr:1
+      2  general_goodwill                     files= 2  stalker_generic:1, xr_conditions:1
+      2  enable_level_changer                 files= 1  xr_effects:2
+      2  change_team                          files= 2  stalker_generic:1, xr_effects:1
+      1  transfer_item                        files= 1  xr_effects:1
+      1  take_items_enabled                   files= 1  stalker_generic:1
+      1  story_id                             files= 1  xr_conditions:1
+      1  stop_particles                       files= 1  xr_effects:1
+      1  set_tip_text_default                 files= 1  bind_monster:1
+      1  set_sympathy                         files= 1  xr_logic:1
+      1  set_start_point                      files= 1  move_mgr:1
+      1  set_smart_cover_target_lookout       files= 1  xr_smartcover:1
+      1  set_smart_cover_target_idle          files= 1  xr_smartcover:1
+      1  set_smart_cover_target_fire_no_lookout files= 1  xr_smartcover:1
+      1  set_smart_cover_target_fire          files= 1  xr_smartcover:1
+      1  set_smart_cover_target_default       files= 1  xr_smartcover:1
+      1  set_nonscript_usable                 files= 1  xr_logic:1
+      1  set_goodwill                         files= 1  xr_gulag:1
+      1  set_dest_smart_cover                 files= 1  xr_smartcover:1
+      1  set_dest_loophole                    files= 1  xr_smartcover:1
+      1  set_const_force                      files= 1  xr_effects:1
+      1  set_community_goodwill               files= 1  xr_effects:1
+      1  set_character_community              files= 1  xr_effects:1
+      1  restore_max_ignore_monster_distance  files= 1  stalker_generic:1
+      1  restore_ignore_monster_threshold     files= 1  stalker_generic:1
+      1  patrol_path_make_inactual            files= 1  move_mgr:1
+      1  mental_state                         files= 1  state_mgr_direction:1
+      1  max_ignore_monster_distance          files= 1  stalker_generic:1
+      1  make_object_visible_somewhen         files= 1  xr_effects:1
+      1  make_item_active                     files= 1  xr_effects:1
+      1  lookout_min_time                     files= 1  xr_smartcover:1
+      1  lookout_max_time                     files= 1  xr_smartcover:1
+      1  location_on_path                     files= 1  xr_patrol:1
+      1  is_trade_enabled                     files= 1  xr_use:1
+      1  is_body_turning                      files= 1  state_mgr_direction:1
+      1  ignore_monster_threshold             files= 1  stalker_generic:1
+      1  idle_min_time                        files= 1  xr_smartcover:1
+      1  idle_max_time                        files= 1  xr_smartcover:1
+      1  group_throw_time_interval            files= 1  xr_motivator:1
+      1  give_money                           files= 1  xr_effects:1
+      1  get_monster_hit_info                 files= 1  xr_conditions:1
+      1  get_enemy                            files= 1  xr_conditions:1
+      1  get_car                              files= 1  xr_conditions:1
+      1  get_artefact                         files= 1  bind_stalker:1
+      1  explode                              files= 1  xr_effects:1
+      1  enable_anomaly                       files= 1  xr_effects:1
+      1  drop_item_and_teleport               files= 1  xr_effects:1
+      1  disable_anomaly                      files= 1  xr_effects:1
+      1  debug_planner                        files= 1  state_mgr_goap:1
+      1  center                               files= 1  xr_conditions:1
+      1  best_cover                           files= 1  xr_cover:1
+      1  apply_loophole_direction_distance    files= 1  xr_motivator:1
+      1  animation_slot                       files= 1  state_mgr_animation:1
+      1  allow_break_talk_dialog              files= 1  xr_meet:1
+      1  active_slot                          files= 1  xr_effects:1
+      1  activate_slot                        files= 1  xr_effects:1
+
+== BOTH sides by name: 10 distinct, 736 calls
+    351  id                                   files=42  xr_effects:35, xr_motivator:34, xr_conditions:33
+    182  name                                 files=30  xr_danger:22, move_mgr:21, xr_combat_ignore:19
+    126  position                             files=21  xr_effects:37, xr_conditions:19, xr_heli_hunter:10
+     46  alive                                files=16  xr_conditions:15, xr_effects:5, xr_patrol:5
+     15  clsid                                files= 3  xr_zones:8, bind_monster:6, xr_logic:1
+      7  profile_name                         files= 2  xr_motivator:6, xr_conditions:1
+      6  spawn_ini                            files= 4  xr_motivator:3, xr_guide:1, xr_logic:1
+      1  team                                 files= 1  stalker_generic:1
+      1  squad                                files= 1  stalker_generic:1
+      1  group                                files= 1  xr_conditions:1
+
+== server entity (cse_*): 9 distinct, 57 calls
+     44  update                               files=19  bind_stalker:5, state_mgr:5, xr_patrol:4
+      3  name                                 files= 3  xr_abuse:1, xr_conditions:1, xr_effects:1
+      3  id                                   files= 3  bind_monster:1, xr_effects:1, xr_motivator:1
+      2  visible_for_map                      files= 1  stalker_generic:2
+      1  unregister_npc                       files= 1  xr_kamp:1
+      1  register_npc                         files= 1  xr_kamp:1
+      1  o_torso                              files= 1  xr_effects:1
+      1  community                            files= 1  xr_conditions:1
+      1  clsid                                files= 1  xr_effects:1
+
+== alife_simulator: 6 distinct, 60 calls
+     25  object                               files= 8  xr_effects:10, bind_monster:4, xr_gulag:4
+     13  create                               files= 2  xr_effects:12, xr_wounded:1
+      9  level_id                             files= 5  xr_surge_hide:4, xr_conditions:2, bind_stalker:1
+      6  release                              files= 4  bind_monster:2, xr_effects:2, xr_motivator:1
+      5  story_object                         files= 5  xr_effects:1, xr_gulag:1, xr_logic:1
+      2  level_name                           files= 2  bind_stalker:1, xr_effects:1
+
+== namespace calls
+     25  alife().object                           files= 8
+     17  level.vertex_position                  files= 7
+     12  alife().create                           files= 1
+     11  level.add_cam_effector                 files= 2
+     10  level.add_pp_effector                  files= 2
+      9  level.object_by_id                     files= 5
+      8  level.map_has_object_spot              files= 2
+      7  level.set_weather_fx                   files= 2
+      7  level.map_remove_object_spot           files= 2
+      7  level.get_time_hours                   files= 1
+      7  game.get_game_time                    files= 3
+      6  game_graph().vertex                           files= 4
+      5  level.vertex_in_direction              files= 3
+      5  level.set_pp_effector_factor           files= 2
+      5  level.name                             files= 3
+      5  level.enable_input                     files= 2
+      5  alife().release                          files= 3
+      4  level.show_indicators                  files= 2
+      4  level.patrol_path_exists               files= 4
+      3  level.remove_pp_effector               files= 1
+      3  level.remove_cam_effector              files= 1
+      3  level.hide_indicators_safe             files= 1
+      3  level.disable_input                    files= 1
+      3  game.start_tutorial                   files= 1
+      2  relation_registry.community_goodwill               files= 1
+      2  level.vertex_id                        files= 2
+      2  level.add_cam_effector2                files= 1
+      2  level.actor                            files= 1  (not in lua_help)
+      2  db.delete_enemy                     files= 1
+      2  db.del_obj                          files= 2
+      2  db.add_obj                          files= 2
+      2  alife().story_object                     files= 2
+      2  alife().level_id                         files= 1
+      1  level.set_weather                      files= 1
+      1  level.map_add_object_spot_ser          files= 1
+      1  level.map_add_object_spot              files= 1
+      1  level.hide_indicators                  files= 1
+      1  level.get_time_minutes                 files= 1
+      1  level.get_time_factor                  files= 1
+      1  level.get_game_difficulty              files= 1
+      1  game.translate_string                 files= 1
+      1  game.time                             files= 1
+      1  game.has_active_tutorial              files= 1
+      1  db.del_actor                        files= 1
+      1  db.add_enemy                        files= 1
+      1  db.add_actor                        files= 1
+      1  alife().level_name                       files= 1
