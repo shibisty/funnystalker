@@ -14,6 +14,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "Common/object_broker.h"
 #include "xrEngine/Engine.h"
+#include "xrNet2/xrNet2.h" // stats в переписи рассылки
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/XR_IOConsole.h"
@@ -97,18 +98,16 @@ IClient* xrServer::client_Find_Get(ClientID ID)
     DWORD dwPort = 0;
     ip_address tmp_ip_address;
 
-    if (!psNET_direct_connect)
-        GetClientAddress(ID, tmp_ip_address, &dwPort);
-    else
+    // Адрес спрашиваем у транспорта всегда: на listen-сервере (одиночная игра
+    // с "/listen") локальный клиент в памяти, а остальные - по сети, и
+    // различает их не глобальный флаг, а то, знает ли транспорт такого пира.
+    if (!GetClientAddress(ID, tmp_ip_address, &dwPort))
         tmp_ip_address.set("127.0.0.1");
 
     IClient* newCL = client_Create();
     newCL->ID = ID;
-    if (!psNET_direct_connect)
-    {
-        newCL->m_cAddress = tmp_ip_address;
-        newCL->m_dwPort = dwPort;
-    }
+    newCL->m_cAddress = tmp_ip_address;
+    newCL->m_dwPort = dwPort;
 
     newCL->server = this;
     net_players.AddNewClient(newCL);
@@ -335,7 +334,10 @@ void xrServer::SendUpdatesToAll()
 {
     ZoneScoped;
 
-    if (IsGameTypeSingle())
+    // Хосту одиночной игры слать некому: его клиент живёт в этом же процессе.
+    // Но со вторым игроком (/listen) без M_UPDATE он не увидит ни движения
+    // сталкеров, ни актёра хоста, ни игрового времени.
+    if (IsGameTypeSingle() && GetClientsCount() <= 1)
         return;
 
     KickCheaters();
@@ -349,6 +351,44 @@ void xrServer::SendUpdatesToAll()
     {
         MakeUpdatePackets();
         SendUpdatePacketsToAll();
+
+        // Перепись рассылки: сколько раз в секунду собираются пакеты
+        // обновлений и сколько байт уходит; рядом - очередь и блокировки по
+        // каждому сетевому клиенту. Рывки у второго игрока начинаются здесь,
+        // если частота ниже psNET_ServerUpdate или очередь не пуста.
+        {
+            static u32 s_report_time = 0;
+            static u32 s_rounds = 0;
+            static u32 s_bytes = 0;
+            ++s_rounds;
+            s_bytes += m_last_updates_size;
+            if (Device.dwTimeGlobal - s_report_time >= 1000)
+            {
+                struct client_report
+                {
+                    xrServer* self;
+                    void operator()(IClient* C)
+                    {
+                        if (C == self->GetServerClient())
+                            return;
+                        xrNet2::stats st;
+                        int pending = -1;
+                        if (self->m_net && self->m_net->get_stats(C->ID.value(), st))
+                            pending = st.pending_reliable + st.pending_unreliable;
+                        Msg("~ sv updates: client 0x%08x pending=%d blocked=%u ready=%d pass=%d", C->ID.value(), pending,
+                            C->stats.dwTimesBlocked, static_cast<xrClientData*>(C)->net_Ready ? 1 : 0,
+                            static_cast<xrClientData*>(C)->net_PassUpdates ? 1 : 0);
+                    }
+                };
+                Msg("~ sv updates: rounds=%u bytes=%u in %u ms, entities=%u", s_rounds, s_bytes,
+                    Device.dwTimeGlobal - s_report_time, u32(entities.size()));
+                client_report r{this};
+                ForEachClientDo(r);
+                s_report_time = Device.dwTimeGlobal;
+                s_rounds = 0;
+                s_bytes = 0;
+            }
+        }
 
 #ifdef DEBUG
         g_sv_SendUpdate = false;
@@ -734,7 +774,12 @@ bool xrServer::CheckAdminRights(const shared_str& user, const shared_str& pass, 
 
 void xrServer::SendTo_LL(ClientID ID, void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 {
-    if ((SV_Client && SV_Client->ID == ID) || (psNET_direct_connect))
+    // Локальный клиент хоста - в память, минуя транспорт. В прямом режиме у
+    // него всегда ID 1 (create_direct_client); прежняя проверка "любой ID при
+    // psNET_direct_connect" заворачивала бы в память и сетевых клиентов
+    // listen-сервера.
+    const bool local = (SV_Client && SV_Client->ID == ID) || (psNET_direct_connect && ID.value() == 1);
+    if (local)
     {
         // optimize local traffic
         Level().OnMessage(data, size);
@@ -971,6 +1016,23 @@ void xrServer::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 }
 
 shared_str xrServer::level_name(const shared_str& server_options) const { return (game->level_name(server_options)); }
+
+void xrServer::net_DescribeGame(GameDescriptionData& descr)
+{
+    IPureServer::net_DescribeGame(descr);
+    // Одиночная игра: карта - тот уровень, что сейчас загружен у хоста, а не
+    // имя спавна из строки сервера. Зовётся с потока приёма; имя уровня -
+    // shared_str, живущий всё время жизни CLevel.
+    if (game && game->Type() == eGameIDSingle && g_pGameLevel)
+        xr_strcpy(descr.map_name, Level().name().c_str());
+    // Тип игры и спавн - строки из параметров запуска хоста, они не меняются
+    // за время жизни сервера, так что читать их с потока приёма безопасно.
+    if (g_pGamePersistent)
+    {
+        xr_strcpy(descr.game_type, g_pGamePersistent->m_game_params.m_game_type);
+        xr_strcpy(descr.spawn_name, g_pGamePersistent->m_game_params.m_game_or_spawn);
+    }
+}
 shared_str xrServer::level_version(const shared_str& server_options) const
 {
     return (game_sv_GameState::parse_level_version(server_options));

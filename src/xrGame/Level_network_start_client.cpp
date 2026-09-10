@@ -92,6 +92,23 @@ bool CLevel::net_start_client3()
             level_ver = get_net_DescriptionData().map_version;
             download_url = get_net_DescriptionData().download_url;
             rescan_mp_archives(); // because if we are using psNET_direct_connect, we not download map...
+
+            // Сервер сказал, во что играет. Второй клиент одиночной игры должен
+            // знать это до Load(): от типа зависит, грузить ли level.ai и game
+            // graph (Load_GameSpecific_Before). В обычном мультиплеере тип
+            // приходил только с конфигурацией, после загрузки уровня.
+            GameDescriptionData const& descr = get_net_DescriptionData();
+            if (descr.game_type[0])
+            {
+                IGame_Persistent::params& p = g_pGamePersistent->m_game_params;
+                if (xr_strcmp(p.m_game_type, descr.game_type) || xr_strcmp(p.m_game_or_spawn, descr.spawn_name))
+                {
+                    xr_strcpy(p.m_game_type, descr.game_type);
+                    xr_strcpy(p.m_game_or_spawn, descr.spawn_name);
+                    g_pGamePersistent->UpdateGameType();
+                    Msg("* client: server game type '%s', spawn '%s'", p.m_game_type, p.m_game_or_spawn);
+                }
+            }
         }
         // Determine internal level-ID
         const int level_id = g_pGamePersistent->Level_ID(level_name, level_ver, true);
@@ -120,7 +137,9 @@ bool CLevel::net_start_client3()
         // Load level
         R_ASSERT2(Load(level_id), "Loading failed.");
         map_data.m_level_geom_crc32 = 0;
-        if (!IsGameTypeSingle())
+        // Сервер сверяет level.geom у любого удалённого клиента, включая
+        // второго клиента одиночной игры.
+        if (!IsGameTypeSingle() || net_IsRemoteConnection())
             CalculateLevelCrc32();
     }
     return true;

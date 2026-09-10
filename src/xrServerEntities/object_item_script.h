@@ -21,7 +21,22 @@ protected:
     mutable luabind::functor<ObjectFactory::ClientObjectBaseClass*, luabind::policy::adopt<0>> m_client_creator;
     mutable luabind::functor<ObjectFactory::ServerObjectBaseClass*, luabind::policy::adopt<0>> m_server_creator;
 
+    // Ближайшие C++ предки скриптовых классов (cse_alife_smart_zone для
+    // se_smart_terrain и т.п.). Клиент-марионетка создаёт объекты из них,
+    // минуя Lua-часть: её STATE_Read/net_spawn рассчитаны на хост с A-Life.
+    mutable luabind::functor<ObjectFactory::ClientObjectBaseClass*, luabind::policy::adopt<0>> m_client_cpp_creator;
+    mutable luabind::functor<ObjectFactory::ServerObjectBaseClass*, luabind::policy::adopt<0>> m_server_cpp_creator;
+    mutable bool m_cpp_creators_resolved = false;
+    void resolve_cpp_creators() const;
+    static luabind::object nearest_cpp_class(luabind::object const& lua_class);
+
+    static bool s_cpp_bases_only;
+
 public:
+    // Режим клиента-марионетки: скриптовые классы подменяются их C++ предками.
+    static void cpp_bases_only(bool on) { s_cpp_bases_only = on; }
+    static bool cpp_bases_only() { return s_cpp_bases_only; }
+
     CObjectItemScript(luabind::object client_creator,luabind::object server_creator,
         const CLASS_ID& clsid, LPCSTR script_clsid);
 

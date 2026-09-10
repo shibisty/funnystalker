@@ -653,7 +653,7 @@ void CUIMainIngameWnd::UpdateMainIndicators()
         return;
 
     UpdateQuickSlots();
-    if (IsGameTypeSingle())
+    if (IsGameTypeSingle() && !Level().IsPuppetClient())
         CurrentGameUI()->GetPdaMenu().UpdateRankingWnd();
 
     u8 flags = 0;

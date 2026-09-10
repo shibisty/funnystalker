@@ -230,6 +230,21 @@ void CActor::TryToTalk()
 
 void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
 {
+    // Второй игрок (/listen): диалоги - Lua на хосте (dialog_manager, инфопоршни,
+    // db.actor), у марионетки ничего этого нет, а окно разговора первым делом
+    // ищет character info собеседника и падает в ch_info_get_from_id. Пока
+    // разговоры второму игроку недоступны; торговля и задания - тем более.
+    if (Level().IsPuppetClient())
+    {
+        static bool reported = false;
+        if (!reported)
+        {
+            reported = true;
+            Msg("* puppet client: talk dialogs are not available");
+        }
+        return;
+    }
+
     //предложить поговорить с нами
     if (talk_partner->OfferTalk(this))
     {

@@ -364,12 +364,24 @@ u16 CInventoryOwner::object_id() const { return smart_cast<const CGameObject*>(t
 //////////////////////////////////////////////////////////////////////////
 //установка группировки на клиентском и серверном объкте
 
+// Серверная сущность владельца в реестре A-Life. Актёра второго игрока там
+// нет (он вне A-Life), а у клиента-марионетки нет и самого A-Life; реестр с
+// no_assert=false на этом падал (RELATION_REGISTRY::Action -> SetReputation
+// при первом же выстреле по НПС, 10 сентября). Без сущности эти сеттеры
+// просто не трогают серверную копию.
+static CSE_Abstract* inventory_owner_alife_entity(u16 id)
+{
+    if (!ai().get_alife())
+        return nullptr;
+    return ai().alife().objects().object(id, true);
+}
+
 void CInventoryOwner::SetCommunity(CHARACTER_COMMUNITY_INDEX new_community)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
     VERIFY(EA);
 
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
+    CSE_Abstract* e_entity = inventory_owner_alife_entity(EA->ID());
     if (!e_entity)
         return;
 
@@ -399,7 +411,7 @@ void CInventoryOwner::SetRank(CHARACTER_RANK_VALUE rank)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
     VERIFY(EA);
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
+    CSE_Abstract* e_entity = inventory_owner_alife_entity(EA->ID());
     if (!e_entity)
         return;
     CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
@@ -415,7 +427,7 @@ void CInventoryOwner::SetReputation(CHARACTER_REPUTATION_VALUE reputation)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
     VERIFY(EA);
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
+    CSE_Abstract* e_entity = inventory_owner_alife_entity(EA->ID());
     if (!e_entity)
         return;
 

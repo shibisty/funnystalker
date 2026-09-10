@@ -44,12 +44,21 @@ CALifeSimulator::CALifeSimulator(IPureServer* server, shared_str* command_line)
     R_ASSERT2(xr_strlen(p.m_game_or_spawn) && !xr_strcmp(p.m_alife, "alife") && !xr_strcmp(p.m_game_type, "single"),
         "Invalid server options!");
 
+    // Строка сервера пересобирается из трёх разобранных полей, и всё, что в
+    // ней было сверх них, здесь пропадало. "/listen" (сокет для вторых
+    // клиентов, шаг 7) - как раз такое: без этой строки IPureServer::Connect
+    // получал 'all/single/alife' и сокет не открывал, а по логу это было
+    // неотличимо от "опция не дошла".
+    const bool listen = strstr(command_line->c_str(), "/listen") != nullptr;
+
     string256 temp;
     xr_strcpy(temp, p.m_game_or_spawn);
     xr_strcat(temp, "/");
     xr_strcat(temp, p.m_game_type);
     xr_strcat(temp, "/");
     xr_strcat(temp, p.m_alife);
+    if (listen)
+        xr_strcat(temp, "/listen");
     *command_line = temp;
 
     const bool isNewGame = xr_strcmp(p.m_new_or_load, "new") != -1;

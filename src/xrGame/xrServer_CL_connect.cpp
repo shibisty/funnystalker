@@ -34,14 +34,22 @@ void xrServer::Perform_connect_spawn(CSE_Abstract* E, xrClientData* CL, NET_Pack
     Flags16 save = E->s_flags;
     //-------------------------------------------------
     E->s_flags.set(M_SPAWN_UPDATE, TRUE);
-    if (0 == E->owner)
+    // Бесхозную сущность усыновляет подключившийся клиент - так устроен
+    // мультиплеер, и так же хост одиночной игры получает свой мир локальным.
+    // Второй клиент одиночной игры усыновлять не должен ничего: ни актора
+    // хоста (у того ASPLAYER и owner == 0, отсюда было падение на CL->ps),
+    // ни объекты ALife - иначе они станут у него Local() и начнут думать сами,
+    // а смысл второго клиента ровно в обратном: он смотрит на марионеток.
+    const bool may_own = !IsGameTypeSingle() || (CL == GetServerClient());
+    if (0 == E->owner && may_own)
     {
         // PROCESS NAME; Name this entity
         if (E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
         {
             CL->owner = E;
             VERIFY(CL->ps);
-            E->set_name_replace(CL->ps->getName());
+            if (CL->ps)
+                E->set_name_replace(CL->ps->getName());
         }
 
         // Associate
@@ -206,6 +214,11 @@ bool xrServer::NeedToCheckClient_BuildVersion(IClient* CL)
 
     if (g_SV_Disable_Auth_Check)
         return false;
+    // Вызов нельзя пропускать и в одиночной игре: на него клиент отвечает не
+    // только хэшем, но и M_CREATE_PLAYER_STATE - без него у клиента нет ps, и
+    // Perform_connect_spawn падает на CL->ps->getName() (VERIFY в релизе пуст).
+    // Первая версия правки пропускала вызов целиком - и получила ровно это.
+    // Снисходительность к хэшу - в OnBuildVersionRespond.
     CL->flags.bVerified = FALSE;
     NET_Packet P;
     P.w_begin(M_AUTH_CHALLENGE);
@@ -226,7 +239,13 @@ void xrServer::OnBuildVersionRespond(IClient* CL, NET_Packet& P)
     _our = MP_DEBUG_AUTH;
 #endif // USE_DEBUG_AUTH
 
-    if (_our != _him && !g_sv_ignore_version_mismatch)
+    // Одиночная игра с "/listen": хэш геймдаты (FS.auth_get) сервер считает
+    // только для сетевых типов игры (xrServer::Connect), так что здесь у него
+    // ноль, у клиента - настоящий, и второй клиент получал "Data verification
+    // failed. Cheater?" (меню показывает это как "разные версии"). Проверка
+    // нужна против чужих сборок в мультиплеере; наблюдателю одиночной игры
+    // проверять нечего.
+    if (_our != _him && !g_sv_ignore_version_mismatch && !IsGameTypeSingle())
     {
         SendConnectResult(CL, 0, ecr_data_verification_failed, "Data verification failed. Cheater?");
     }

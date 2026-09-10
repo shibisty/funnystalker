@@ -1,5 +1,2 @@
-
-#if defined(_WIN32)
-#define INITGUID
-#include <DPlay/dplay8.h>
-#endif
+// DirectPlay GUIDs are gone with the transport (step 7); file kept so the
+// project layout does not change.

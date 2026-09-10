@@ -116,9 +116,17 @@ protected:
 
 protected:
     float m_speed;
+    // Марионетка: скорость приходит с хоста (считается по позициям из NET), а не
+    // из физического контроллера - у Remote() он объект не ведёт.
+    bool m_speed_from_remote{false};
 
 public:
     CBoneRotation m_body;
+    void set_remote_speed(float speed)
+    {
+        m_speed = speed;
+        m_speed_from_remote = true;
+    }
 
 protected:
     bool m_path_actuality;

@@ -1547,6 +1547,19 @@ void CActor::shedule_Update(u32 DT)
 void CActor::renderable_Render(u32 context_id, IRenderable* root)
 {
     VERIFY(_valid(XFORM()));
+    // Игроки проходят друг сквозь друга, и камера может оказаться внутри
+    // чужой модели: чужого актёра ближе 0.65 м от камеры (до оси его
+    // капсулы) не рисуем, как принято в сетевых играх. Тень остаётся.
+    if (this != Level().CurrentViewEntity())
+    {
+        const Fvector& camera = Device.vCameraPosition;
+        Fvector axis_point = Position();
+        const float feet = axis_point.y;
+        axis_point.y = camera.y;
+        clamp(axis_point.y, feet, feet + 1.8f);
+        if (axis_point.distance_to(camera) < 0.65f)
+            return;
+    }
     inherited::renderable_Render(context_id, root);
     CInventoryOwner::renderable_Render(context_id, root);
 }

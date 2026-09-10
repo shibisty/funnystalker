@@ -205,6 +205,49 @@ void CAI_Space::unload(bool reload)
     GEnv.ScriptEngine->unload();
     m_doors_manager.reset(nullptr);
     AISpaceBase::Unload(reload);
+    if (!reload)
+        unload_game_graph();
+}
+
+// Game graph из файла спавна, без A-Life. Повторяет CALifeSpawnRegistry::load:
+// у спавнов CS/CoP граф лежит в чанке 4, у SoC - отдельным game.graph.
+void CAI_Space::load_game_graph(LPCSTR spawn_name)
+{
+    VERIFY(!m_game_graph);
+    VERIFY(!m_alife_simulator);
+    VERIFY(!m_own_game_graph);
+
+    string_path file_name;
+    R_ASSERT3(FS.exist(file_name, "$game_spawn$", spawn_name, ".spawn"), "Can't find spawn file:", spawn_name);
+    m_own_graph_file = FS.r_open(file_name);
+    m_own_graph_chunk = m_own_graph_file->open_chunk(4);
+    if (m_own_graph_chunk)
+        m_own_game_graph = xr_new<CGameGraph>(*m_own_graph_chunk);
+    else
+    {
+        FS.r_close(m_own_graph_file);
+        FS.update_path(file_name, "$game_data$", GRAPH_NAME);
+        m_own_game_graph = xr_new<CGameGraph>(file_name);
+    }
+    SetGameGraph(m_own_game_graph);
+    Msg("* ai space: game graph loaded from '%s' without alife (%u vertices)", spawn_name,
+        game_graph().header().vertex_count());
+}
+
+void CAI_Space::unload_game_graph()
+{
+    if (!m_own_game_graph)
+        return;
+    VERIFY(m_game_graph == m_own_game_graph);
+    SetGameGraph(nullptr);
+    xr_delete(m_own_game_graph);
+    if (m_own_graph_chunk)
+    {
+        m_own_graph_chunk->close();
+        m_own_graph_chunk = nullptr;
+        FS.r_close(m_own_graph_file);
+    }
+    m_own_graph_file = nullptr;
 }
 
 void CAI_Space::set_alife(CALifeSimulator* alife_simulator)

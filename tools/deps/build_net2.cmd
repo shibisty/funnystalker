@@ -31,12 +31,23 @@ if not exist "Externals\GameNetworkingSockets\CMakeLists.txt" (
 set BUILD=%ROOT%\build\deps
 set STAGE=%ROOT%\build\deps\stage
 
+rem Генератор задаётся явно, и это не вкус. Без него cmake берёт самую новую
+rem студию на машине, а движок собирается VS 2022 (MSVC 14.44). Первый прогон
+rem собрал GNS и protobuf под VS 18 2026, и их STL ссылалась на __std_rotate,
+rem которого в msvcprt.lib 2022 нет: "неразрешённый внешний символ" при
+rem линковке xrNetServer. Тулчейн зависимостей обязан совпадать с движком.
+set GEN=-G "Visual Studio 17 2022" -A x64
+
+rem Кэши сносятся оба: смена генератора в существующем кэше - ошибка cmake.
+if exist "%BUILD%\protobuf\CMakeCache.txt" del /q "%BUILD%\protobuf\CMakeCache.txt"
+if exist "%BUILD%\gns\CMakeCache.txt" del /q "%BUILD%\gns\CMakeCache.txt"
+
 echo === protobuf 21.12 (static, protoc)
 rem protobuf_WITH_ZLIB выключен явно: GNS сжатие не использует, а включённый по
 rem умолчанию поиск zlib на Windows чаще находит не то, чем ничего.
 rem protobuf_MSVC_STATIC_RUNTIME=OFF - движок собран с /MD, рантайм должен
 rem совпадать, иначе линковка пройдёт, а падать будет на границе аллокаций.
-cmake -S "%ROOT%\Externals\protobuf" -B "%BUILD%\protobuf" -A x64 ^
+cmake -S "%ROOT%\Externals\protobuf" -B "%BUILD%\protobuf" %GEN% ^
     -Dprotobuf_BUILD_TESTS=OFF ^
     -Dprotobuf_BUILD_CONFORMANCE=OFF ^
     -Dprotobuf_BUILD_EXAMPLES=OFF ^
@@ -69,7 +80,7 @@ rem строк достаточно и раскладывать SDK под ож�
 rem
 rem SSL не задаём: GNS пользуется только OpenSSL::Crypto, а libssl.lib в SDK нет
 rem и не требуется - в списке обязательных переменных FindOpenSSL его тоже нет.
-cmake -S "%ROOT%\Externals\GameNetworkingSockets" -B "%BUILD%\gns" -A x64 ^
+cmake -S "%ROOT%\Externals\GameNetworkingSockets" -B "%BUILD%\gns" %GEN% ^
     -DBUILD_STATIC_LIB=ON ^
     -DBUILD_SHARED_LIB=OFF ^
     -DBUILD_TESTS=OFF ^

@@ -20,6 +20,7 @@
 #include "CaptureBoneCallback.h"
 #include "Level.h"
 #include "PhysicsShellHolder.h"
+#include "Actor.h"
 #include "xrCore/xr_token.h"
 #ifdef DEBUG
 #include "PHDebug.h"
@@ -1203,6 +1204,16 @@ void CPHMovementControl::CreateCharacter()
 {
     dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
     m_character->Create(size);
+    // Игроки проходят друг сквозь друга (несколько актёров на карте): все
+    // капсулы актёров - в одной группе столкновений. Здесь, а не в net_Spawn
+    // актёра, потому что капсула пересоздаётся (выход из машины, снятие
+    // рэгдолла), а группа живёт в капсуле.
+    if (smart_cast<CActor*>(pObject))
+    {
+        m_character->RegisterToPlayersGroup();
+        Msg("* players group: capsule of [%s] #%u registered (local=%d)", pObject->cName().c_str(), pObject->ID(),
+            int(pObject->Local()));
+    }
     m_character->SetMaterial(m_material);
     m_character->SetAirControlFactor(fAirControlParam);
 #ifdef DEBUG

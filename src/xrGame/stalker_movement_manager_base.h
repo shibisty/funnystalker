@@ -69,6 +69,9 @@ public:
     void set_nearest_accessible_position(Fvector desired_position, u32 level_vertex_id);
     float speed(const EMovementDirection& movement_direction);
     void setup_speed_from_animation(const float& speed);
+    // Марионетка (клиент по сети): состояние движения приходит с хоста, а не из
+    // планировщика, и кладётся сразу в текущее и целевое - update() тут не зовут.
+    void set_remote_state(EBodyState body_state, EMovementType movement_type, EMentalState mental_state);
 
 public:
     IC SBoneRotation const& head_orientation() const;

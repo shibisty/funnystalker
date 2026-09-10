@@ -112,7 +112,7 @@ void xrServer::AttachNewClient(IClient* CL)
     msgConfig.sign1 = 0x12071980;
     msgConfig.sign2 = 0x26111975;
 
-    if (psNET_direct_connect) // single_game
+    if (psNET_direct_connect && CL->ID.value() == 1) // single_game: клиент хоста в памяти
     {
         SV_Client = CL;
         CL->flags.bLocal = 1;

@@ -289,6 +289,7 @@ protected:
 
 protected:
     virtual void update_last_material();
+    virtual void RegisterToPlayersGroup();
 
 public:
 #ifdef DEBUG

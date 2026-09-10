@@ -46,13 +46,10 @@ enum
 IC u32 TimeGlobal(CTimer* timer) { return timer->GetElapsed_ms(); }
 IC u32 TimerAsync(CTimer* timer) { return TimeGlobal(timer); }
 
-#if defined(XR_PLATFORM_WINDOWS)
-// DPlay
-extern "C"
+namespace xrNet2
 {
-    typedef struct _DPN_CONNECTION_INFO DPN_CONNECTION_INFO;
+struct stats;
 }
-#endif
 
 class XRNETSERVER_API IClientStatistic
 {
@@ -64,9 +61,9 @@ public:
     IClientStatistic(const IClientStatistic& rhs); // Required due to probable bug in CLevel::ProcessCompressedUpdate
     ~IClientStatistic();
 
-#if defined(XR_PLATFORM_WINDOWS)
-    void Update(DPN_CONNECTION_INFO& CI);
-#endif
+    // Снимок статистики соединения от транспорта (GNS): пинг, полоса,
+    // качество. Сообщения в секунду считаются здесь по своим счётчикам.
+    void Update(const xrNet2::stats& st, u32 messages_received, u32 messages_sent);
 
     u32 getPing() const;
     u32 getBPS() const;

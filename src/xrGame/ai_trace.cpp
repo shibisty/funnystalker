@@ -24,6 +24,19 @@ void open_if_needed()
 
     string_path fn;
     FS.update_path(fn, "$logs$", "xray_ai_trace.txt");
+
+    // Прошлая трасса уезжает в .prev, как движок делает с логом (.bkp).
+    // Сравнение "до/после" - это два процесса подряд, и первая версия
+    // затирала первый из них на старте второго: сравнивать было нечего,
+    // пока копию не делали руками.
+    if (FS.exist(fn))
+    {
+        string_path prev;
+        FS.update_path(prev, "$logs$", "xray_ai_trace.prev.txt");
+        FS.file_delete(prev);
+        FS.file_rename(fn, prev, true);
+    }
+
     s_writer = FS.w_open(fn);
     if (!s_writer)
     {

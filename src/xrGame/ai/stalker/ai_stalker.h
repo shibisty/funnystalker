@@ -835,6 +835,28 @@ private:
     ignored_touched_objects_type m_ignored_touched_objects;
 
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject, CScriptActionPlannerExport);
+
+public:
+    // Шаг 8a: две стороны одного сталкера. simulate() - всё, что решает
+    // (схемы, планировщик, осязание, ключевой кадр в NET); playback_tick() -
+    // клиентский тик марионетки. Перепись сторон печатается раз в 3000 тиков
+    // и на net_Stop, счётчики накопительные за процесс. См. ai_stalker.cpp.
+    void simulate(u32 DT);
+    void playback_tick(u32 DT);
+    static void report_side_census(pcstr when);
+
+private:
+    // Биндер схем приостановлен ключом ai_stalker_remote именно нами, а не
+    // кем-то ещё; только в этом случае мы его и возвращаем.
+    bool m_binder_suspended_by_remote;
+    // Последнее записанное в трассу действие планировщика, u32(-1) = ещё нет.
+    u32 m_trace_last_action;
+
+public:
+    // Марионетка: активный слот инвентаря с хоста (предмет в руках); 0xff -
+    // пусто. Пока только хранится - см. net_Import.
+    u8 m_puppet_active_slot{0xff};
+    void report_animation_census(pcstr side, u32 legs, u32 torso);
 };
 
 #include "ai_stalker_inline.h"

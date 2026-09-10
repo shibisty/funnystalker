@@ -340,7 +340,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     VERIFY(!g_Alive() || processing_enabled());
     // Queue shrink
     VERIFY(_valid(Position()));
-    u32 dwTimeCL = Level().timeServer() - NET_Latency;
+    u32 dwTimeCL = Level().timeServer() - net_interpolation_delay();
     VERIFY(!NET.empty());
     while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
         NET.pop_front();
@@ -444,6 +444,39 @@ void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMons
 }
 
 void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
+// Перепись стороны проигрывания (второй игрок): чем кончается каждый кадр
+// Remote()-существа - интерполяцией между двумя кадрами позы, экстраполяцией
+// (свежий кадр ещё не пришёл) или дырой (кадры есть, но время между ними не
+// попало). Много экстраполяции при 30 Гц с хоста - часы клиента и метки хоста
+// разошлись; дыры - кадры приходят пачками.
+u32 g_puppet_interp = 0;
+u32 g_puppet_extrap = 0;
+u32 g_puppet_gap = 0;
+// Суммарный возраст последнего кадра при экстраполяции, мс: делённый на
+// extrap даёт среднее "насколько кадр опоздал к окну". Десятки мс - окно
+// тесное; сотни - часы клиента ушли вперёд от меток хоста.
+u32 g_puppet_extrap_age = 0;
+
+// Задержка проигрывания для Remote()-существ. NET_Latency = 50 мс писался
+// под актёров с коррекцией физики; для кадров позы в 30 Гц с loopback это
+// полтора кадра, и любое дрожание доставки или оценки часов выбрасывает в
+// экстраполяцию (census: interp=2107 против extrap=16374 при 30 Гц). Три
+// кадра запаса - 100 мс - ценой такой же задержки картинки.
+u32 g_puppet_interp_delay = 100;
+
+// Что видно на экране у марионетки: сколько кадров UpdateCL прошло у
+// Remote()-существ, какой путь прошла модель по кадрам позы (vis_path), на
+// сколько XFORM сдвинули между нашими кадрами IK, физика или анимация
+// (drift), сколько кадров модель вёл контроллер анимации (XFORM не наш) и
+// сколько кадров существо было мертво (XFORM не трогаем).
+u32 g_puppet_frames = 0;
+float g_puppet_vis_path = 0.f;
+float g_puppet_drift = 0.f;
+u32 g_puppet_anim_ctrl_frames = 0;
+u32 g_puppet_dead_frames = 0;
+
+u32 CCustomMonster::net_interpolation_delay() const { return Remote() ? g_puppet_interp_delay : NET_Latency; }
+
 void CCustomMonster::UpdateCL()
 {
     START_PROFILE("CustomMonster/client_update")
@@ -494,12 +527,18 @@ void CCustomMonster::UpdateCL()
     m_dwCurrentTime = Device.dwTimeGlobal;
 
     // distinguish interpolation/extrapolation
-    u32 dwTime = Level().timeServer() - NET_Latency;
+    u32 dwTime = Level().timeServer() - net_interpolation_delay();
     net_update& N = NET.back();
     if ((dwTime > N.dwTimeStamp) || (NET.size() < 2))
     {
         // BAD.	extrapolation
         NET_Last = N;
+        if (Remote())
+        {
+            ++g_puppet_extrap;
+            if (dwTime > N.dwTimeStamp)
+                g_puppet_extrap_age += dwTime - N.dwTimeStamp;
+        }
     }
     else
     {
@@ -512,6 +551,8 @@ void CCustomMonster::UpdateCL()
             if ((NET[id].dwTimeStamp <= dwTime) && (dwTime <= NET[id + 1].dwTimeStamp))
                 select = id;
         }
+        if (Remote())
+            ++((select >= 0) ? g_puppet_interp : g_puppet_gap);
         if (select >= 0)
         {
             // Interpolate state
@@ -552,6 +593,17 @@ void CCustomMonster::UpdateCL()
         UpdatePositionAnimation();
     }
 
+    if (Remote())
+    {
+        ++g_puppet_frames;
+        if (m_puppet_prev_valid)
+            g_puppet_drift += XFORM().c.distance_to(m_puppet_prev_pos);
+        if (animation_movement_controlled())
+            ++g_puppet_anim_ctrl_frames;
+        if (!g_Alive())
+            ++g_puppet_dead_frames;
+    }
+
     // Use interpolated/last state
     if (g_Alive())
     {
@@ -566,6 +618,23 @@ void CCustomMonster::UpdateCL()
             M.setHPB(0.0f, -NET_Last.o_torso.pitch, 0.0f);
             XFORM().mulB_43(M);
         }
+
+        // Марионетка: капсулу физики никто не ведёт - move_along_path зовётся
+        // только у Local(). Она оставалась в точке спавна: второй игрок
+        // упирался в пустоту там, где НПС стоял при подключении, и проходил
+        // сквозь модель там, где он стоит сейчас. Ведём капсулу за кадром
+        // позы, как CActor::make_Interpolation ведёт капсулу чужого актёра.
+        if (Remote() && !animation_movement_controlled() && character_physics_support() &&
+            character_physics_support()->movement() && character_physics_support()->movement()->CharacterExist())
+            character_physics_support()->movement()->SetPosition(NET_Last.p_pos);
+    }
+
+    if (Remote())
+    {
+        if (m_puppet_prev_valid)
+            g_puppet_vis_path += XFORM().c.distance_to(m_puppet_prev_pos);
+        m_puppet_prev_pos = XFORM().c;
+        m_puppet_prev_valid = true;
     }
 
 #ifdef DEBUG

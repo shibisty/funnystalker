@@ -48,6 +48,10 @@ public:
     static void SetClassSmall(CPHObject& obj);
     static void SetClassSmallNotCollide(CPHObject& obj);
     static void Init();
+    // Группа капсул игроков: объекты одной группы друг с другом не
+    // сталкиваются, и игроки проходят друг сквозь друга. Регистрируется в
+    // Init() сразу после сброса счётчика групп.
+    static CGID PlayersGroup() { return playersGroupID; }
 
     static IC bool DoCollide(const CPHObject& obj1, const CPHObject& obj2)
     {
@@ -81,6 +85,7 @@ private:
 
     static IC CLClassBits CollideType(CLClassBits cb1, CLClassBits cb2) { return ((cb1 & cb2) & NonTypeFlags.flags); }
     static CGID freeGroupID;
+    static CGID playersGroupID;
     static _flags<CLClassBits> ClassFlags;
     static _flags<CLClassBits> ClassNCFlags;
     static _flags<CLClassBits> NonTypeFlags;

@@ -18,15 +18,25 @@
     <Import Project="..\xray.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <!-- Шаг 7: транспорт - GameNetworkingSockets через xrNet2. Библиотеки собирает
+       tools\deps\build_net2.cmd в build\deps\stage (только Release);
+       STEAMNETWORKINGSOCKETS_STATIC_LINK обязателен для статической линковки,
+       иначе заголовки расставят dllimport. -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>XR_NETSERVER_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>XR_NETSERVER_EXPORTS;STEAMNETWORKINGSOCKETS_STATIC_LINK;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)..\build\deps\stage\include\GameNetworkingSockets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>Ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>GameNetworkingSockets_s.lib;libprotobuf.lib;libcrypto.lib;Ws2_32.lib;Crypt32.lib;Winmm.lib;Iphlpapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\build\deps\stage\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\xrNet2\xrNet2_gns.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
     <ClCompile Include="guids.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -42,6 +52,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\xrNet2\xrNet2.h" />
     <ClInclude Include="ip_filter.h" />
     <ClInclude Include="NET_AuthCheck.h" />
     <ClInclude Include="NET_Client.h" />

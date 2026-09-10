@@ -319,11 +319,18 @@ BOOL CSE_Abstract::Spawn_Read(NET_Packet& tNetPacket)
     }
 
     u16 size;
+    const u32 state_position = tNetPacket.r_tell();
     tNetPacket.r_u16(size); // size
     bool b1 = (m_tClassID == CLSID_SPECTATOR);
     bool b2 = (size > sizeof(size)) || (tNetPacket.inistream != nullptr);
     R_ASSERT3((b1 || b2), "cannot read object, which is not successfully saved :(", name_replace());
     STATE_Read(tNetPacket, size);
+    // Spawn_Write записал размер блока состояния (вместе с самим u16). После
+    // полного чтения мы и так стоим на его конце; если читал только C++-предок
+    // скриптового класса (клиент-марионетка), хвост Lua-полей пропускаем,
+    // чтобы UPDATE_Read дальше начался с правильного места.
+    if (!tNetPacket.inistream && size > sizeof(size))
+        tNetPacket.r_seek(state_position + size);
     return TRUE;
 }
 

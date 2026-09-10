@@ -45,7 +45,17 @@ void xrServer::Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u
     xrClientData* c_dest = e_dest->owner; // клиент, чей юнит
     R_ASSERT(c_dest);
     xrClientData* c_from = ID_to_client(sender); // клиент, кто прислал
-    R_ASSERT(c_dest == c_from); // assure client ownership of event
+    // Чужое GE_DESTROY (клиент прислал уничтожение сущности, которой не
+    // владеет) в мультиплеере считалось невозможным - здесь, со вторым
+    // игроком в одиночной игре, оно приходит при первой же атаке клиента
+    // (10 сентября). Не роняем сервер: пишем, кто и что, и не уничтожаем -
+    // владелец пришлёт своё, если сущность действительно должна уйти.
+    if (c_dest != c_from)
+    {
+        Msg("! SV:ge_destroy: [%d][%s:%s] from client 0x%08x, owner 0x%08x - ignored", id_dest, e_dest->name(),
+            e_dest->name_replace(), sender.value(), c_dest->ID.value());
+        return;
+    }
     u16 parent_id = e_dest->ID_Parent;
 
 #ifdef MP_LOGGING

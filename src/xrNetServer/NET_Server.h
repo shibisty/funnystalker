@@ -140,13 +140,9 @@ struct ClientIdSearchPredicate
 class CSE_Abstract;
 class CServerInfo;
 class IServerGameState;
+struct MSYS_HELLO;
 
-// DPlay
-extern "C"
-{
-    struct IDirectPlay8Server;
-    struct IDirectPlay8Address;
-}
+#include "xrNet2/xrNet2.h"
 
 class XRNETSERVER_API IPureServer : private MultipacketReciever
 {
@@ -160,8 +156,26 @@ public:
 
 protected:
     shared_str connect_options;
-    IDirectPlay8Server* NET;
-    IDirectPlay8Address* net_Address_device;
+
+    // Транспорт (шаг 7): GNS через xrNet2. Нулевой при прямом соединении в
+    // памяти (psNET_direct_connect, одиночная игра) - тогда сокета нет вовсе.
+    xrNet2::host* m_net;
+    // Поток приёма. DirectPlay отдавал сообщения из своих потоков, и весь
+    // xrServer написан под это (csMessage, отложенные пакеты); GNS надо
+    // опрашивать, поэтому опрос живёт в своём потоке и отдаёт сообщения
+    // тем же путём - иначе пришлось бы менять модель потоков всей игры.
+    volatile bool m_net_thread_run;
+    volatile bool m_net_thread_alive;
+    // Клиенты, которых отключили мы (DisconnectClient): у GNS локальное
+    // закрытие не рождает события, поэтому OnCL_Disconnected/client_Destroy
+    // для них делает поток приёма на следующем обороте - как это делал
+    // DPN_MSGID_DESTROY_PLAYER.
+    Lock csPending;
+    xr_vector<u32> m_pending_destroy;
+
+    u32 m_max_players;
+    string64 m_session_password;
+    GameDescriptionData m_game_descr;
 
     NET_Compressor net_Compressor;
 
@@ -190,7 +204,13 @@ protected:
     IClient* ID_to_client(ClientID ID, bool ScanAll = false);
 
     virtual IClient* new_client(SClientConnectData* cl_data) = 0;
-    bool GetClientAddress(IDirectPlay8Address* pClientAddress, ip_address& Address, DWORD* pPort = nullptr);
+
+    void net_Thread();
+    void net_Pump();
+    void net_OnHello(u32 peer, const MSYS_HELLO& hello);
+    void net_OnPeerLost(u32 peer, pcstr reason);
+    void net_Reject(u32 peer, u32 code, pcstr reason);
+    static void net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context);
 
     IBannedClient* GetBannedClient(const ip_address& Address);
     void BannedList_Save();
@@ -204,7 +224,6 @@ protected:
 public:
     IPureServer(CTimer* timer, bool Dedicated = false);
     virtual ~IPureServer();
-    HRESULT net_Handler(u32 dwMessageType, PVOID pMessage);
 
     virtual EConnect Connect(pcstr session_name, GameDescriptionData& game_descr);
     virtual void Disconnect();
@@ -330,6 +349,13 @@ public:
     virtual void Perform_destroy(CSE_Abstract* entity, u32 mode) = 0;
     virtual CSE_Abstract* Process_spawn(NET_Packet& packet, ClientID sender, bool mainEntityAsParent = false,
         CSE_Abstract* currentEntity = nullptr) = 0;
+
+    // Описание игры для подключающегося (карта, версия, url) - в момент
+    // рукопожатия, а не в Connect: сервер одиночной игры узнаёт текущий
+    // уровень только после загрузки ALife, а в Connect его "карта" - это
+    // имя спавна ('all'), и клиент шёл искать уровень с таким именем.
+    // Виртуальный метод - в конец класса (правило 17).
+    virtual void net_DescribeGame(GameDescriptionData& descr) { descr = m_game_descr; }
 
 private:
 #ifdef DEBUG

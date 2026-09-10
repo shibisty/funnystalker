@@ -20,6 +20,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "Inventory.h"
+#include "HudItem.h"
 #include "Artefact.h"
 #include "PHMovementControl.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -27,6 +28,8 @@
 #include "xrServer.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "xrCommon/xr_set.h"
 #include "xrServerEntities/character_info.h"
 #include "Actor.h"
 #include "relation_registry.h"
@@ -81,6 +84,103 @@ using namespace StalkerSpace;
 
 extern int g_AI_inactive_time;
 
+// Шаг 8a. Клиентская сторона сталкера как марионетка.
+//
+// 0 - как есть: Think() и биндер схем работают у всех локальных сталкеров.
+// 1 - каждый сталкер на клиенте ведёт себя как Remote(): Think() не зовётся,
+//     биндер схем (motivator_binder:update, переключение секций xr_logic)
+//     приостановлен. Считать за него некому - первое состояние шага, нужно
+//     ровно для того, чтобы перепись показала ноль Think() при живом уровне.
+// 2 - то же на клиенте, но за сталкера считает сторона симуляции через шов
+//     stalker_sim::tick -> CAI_Stalker::simulate(). В одном процессе это тот
+//     же объект и тот же DT; проверяется, что мозг целиком вынимается из
+//     клиентского тика без потерь (сталкеры ходят и воюют как при 0).
+//
+// Биндер выключается отдельно от Think(), потому что зовётся он не из ветки
+// else, а из CGameObject::shedule_Update, то есть у Remote() он работал и
+// раньше. Две стороны, переключающие секции наперегонки, - ровно то, чего
+// перепись должна не допустить.
+u32 g_ai_stalker_remote = 0;
+
+namespace
+{
+// Перепись сторон. Признак приёмки 8a - "Think() на клиенте не вызывается ни
+// разу за сессию" - это число, а не наблюдение. Счётчики накопительные за
+// процесс и печатаются всегда: раз в 3000 тиков сталкеров прямо из
+// shedule_Update и на net_Stop. Первая версия печатала только на net_Stop -
+// а SDK останавливает движок мимо него (в логе нет ни "- Disconnect", ни
+// "- Destroying level"), и строка не появилась ни разу. Правило 15.
+u32 s_think_calls = 0;
+u32 s_puppet_ticks = 0;
+u32 s_binder_suspended_ticks = 0;
+u32 s_simulate_calls = 0;
+u32 s_ticks = 0; // все тики shedule_Update, только для шага печати
+// Сторона проигрывания у второго игрока: сколько пакетов позы пришло с хоста
+// (net_Import) и сколько тиков марионетка считала себя движущейся. Ноль в
+// первом при живых сталкерах - обновления не доходят; ноль во втором при
+// ненулевом первом - позиции не меняются, и ноги не при чём.
+u32 s_puppet_imports = 0;
+u32 s_puppet_moving_ticks = 0;
+// Качество кадров позы, как они приходят в net_Import: путь по кадрам
+// (net_path), кадры с той же позицией, что и предыдущий (dup_pos - хост
+// прислал свежую метку со старым положением), скачки больше метра (jump_pos),
+// кадры с не более новой меткой (stale - net_Import их выбрасывает) и сумма
+// интервалов между метками соседних кадров (для среднего шага).
+float s_puppet_net_path = 0.f;
+u32 s_puppet_dup_pos = 0;
+u32 s_puppet_jump_pos = 0;
+u32 s_puppet_stale = 0;
+u32 s_puppet_sample_dt = 0;
+// Возраст кадра в момент прихода по часам клиента, мс, со знаком: сумма
+// (timeServer() - метка кадра) по свежим кадрам. Среднее около нуля -
+// часы клиента идут вровень с метками хоста; растущее от окна к окну - часы
+// клиента отстают, и курсор проигрывания (timeServer - 100) уходит назад:
+// модель едет замедленно, а при подтяжке часов прыгает вперёд.
+s64 s_puppet_import_age = 0;
+// Сторона хоста: сколько кадров позы ушло в net_Export и в скольких из них
+// Position() не сдвинулась с прошлого кадра в NET.
+u32 s_export_total = 0;
+u32 s_export_dup_pos = 0;
+} // namespace
+
+extern u32 g_puppet_interp;
+extern u32 g_puppet_extrap;
+extern u32 g_puppet_gap;
+extern u32 g_puppet_extrap_age;
+extern u32 g_puppet_frames;
+extern float g_puppet_vis_path;
+extern float g_puppet_drift;
+extern u32 g_puppet_anim_ctrl_frames;
+extern u32 g_puppet_dead_frames;
+extern u32 g_cl_update_packets;
+extern u32 g_actor_imports;
+extern u32 g_actor_interp_frames;
+extern u32 g_actor_snap_frames;
+
+namespace stalker_sim
+{
+void tick(CAI_Stalker& stalker, u32 DT);
+}
+
+void CAI_Stalker::report_side_census(pcstr when)
+{
+    Msg("* stalker side census [%s]: t=%u think=%u simulate=%u puppet_ticks=%u binder_suspended_ticks=%u "
+        "ai_stalker_remote=%u imports=%u moving_ticks=%u update_packets=%u interp=%u extrap=%u gap=%u "
+        "extrap_age_avg=%u actor_imports=%u actor_interp=%u actor_snap=%u",
+        when, Device.dwTimeGlobal, s_think_calls, s_simulate_calls, s_puppet_ticks, s_binder_suspended_ticks,
+        g_ai_stalker_remote, s_puppet_imports, s_puppet_moving_ticks, g_cl_update_packets, g_puppet_interp,
+        g_puppet_extrap, g_puppet_gap, g_puppet_extrap ? g_puppet_extrap_age / g_puppet_extrap : 0, g_actor_imports,
+        g_actor_interp_frames, g_actor_snap_frames);
+    const u32 fresh_imports = s_puppet_imports - s_puppet_stale;
+    Msg("* stalker puppet census [%s]: frame=%u tserver=%u frames=%u vis_path=%.1f net_path=%.1f drift=%.1f "
+        "dup_pos=%u jump_pos=%u stale=%u sample_dt_avg=%u import_age_sum=%lld anim_ctrl=%u dead=%u export=%u "
+        "export_dup=%u",
+        when, Device.dwFrame, Level().timeServer(), g_puppet_frames, g_puppet_vis_path, s_puppet_net_path,
+        g_puppet_drift, s_puppet_dup_pos, s_puppet_jump_pos, s_puppet_stale,
+        fresh_imports ? s_puppet_sample_dt / fresh_imports : 0, s_puppet_import_age, g_puppet_anim_ctrl_frames,
+        g_puppet_dead_frames, s_export_total, s_export_dup_pos);
+}
+
 CAI_Stalker::CAI_Stalker()
     : m_sniper_update_rate(false), m_sniper_fire_mode(false), m_take_items_enabled(true), m_death_sound_enabled(true)
 {
@@ -95,6 +195,8 @@ CAI_Stalker::CAI_Stalker()
     m_dbg_hud_draw = false;
 #endif // DEBUG
     m_registered_in_combat_on_migration = false;
+    m_binder_suspended_by_remote = false;
+    m_trace_last_action = u32(-1);
 }
 
 CAI_Stalker::~CAI_Stalker()
@@ -489,6 +591,12 @@ void CAI_Stalker::Die(IGameObject* who)
     //запретить использование слотов в инвенторе
     inventory().SetSlotsUseful(false);
 
+    // Копия на puppet-клиенте не владеет объектом: GE_DESTROY патронов шлёт
+    // только хозяин, иначе сервер получает чужой destroy
+    // ("SV:ge_destroy: ammo_12x70_buck ... from client ... - ignored").
+    if (Remote())
+        return;
+
     if (inventory().GetActiveSlot() == NO_ACTIVE_SLOT)
         return;
 
@@ -669,12 +777,63 @@ void CAI_Stalker::net_Save(NET_Packet& P)
 }
 
 bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || (PPhysicsShell() != NULL)); }
+// Перепись анимаций по визуалу, один раз на визуал и сторону: число наборов
+// анимаций и MotionID нескольких известных имён. MotionID - индексы в
+// наборах визуала; если SDK-хост и клиент грузят наборы в разном порядке,
+// один и тот же MotionID значит разные анимации (НПС патрулирует сидя).
+// Имён по MotionID в релизе нет (LL_MotionDefName_dbg только под DEBUG),
+// поэтому сравниваем в обратную сторону - по именам.
+void CAI_Stalker::report_animation_census(pcstr side, u32 legs, u32 torso)
+{
+    static xr_set<shared_str> s_reported;
+    if (!s_reported.insert(cNameVisual()).second)
+        return;
+    IKinematicsAnimated* skeleton = smart_cast<IKinematicsAnimated*>(Visual());
+    if (!skeleton)
+        return;
+    static pcstr const s_probe[] = {"norm_idle_0", "norm_walk_fwd_0", "norm_1_idle_0", "cr_idle_0"};
+    xr_string probes;
+    for (pcstr name : s_probe)
+    {
+        const MotionID id = skeleton->ID_Cycle_Safe(name);
+        string64 buffer;
+        xr_sprintf(buffer, " %s=%u:%u", name, u32(id.slot), u32(id.idx));
+        probes += buffer;
+    }
+    Msg("* anim census [%s]: visual=%s slots=%u legs=%u:%u torso=%u:%u%s", side, cNameVisual().c_str(),
+        u32(skeleton->LL_MotionsSlotCount()), legs >> 16, legs & 0xffff, torso >> 16, torso & 0xffff,
+        probes.c_str());
+}
+
 void CAI_Stalker::net_Export(NET_Packet& P)
 {
     R_ASSERT(Local());
 
-    // export last known packet
+    // Свежий кадр позы на каждый экспорт, а не последний из simulate().
+    // simulate() кладёт кадр раз в тик планировщика (100-250 мс), а сервер
+    // рассылает обновления 30 раз в секунду: второй игрок получал один и тот
+    // же кадр с одной меткой времени, net_Import его отбрасывал, и между
+    // кадрами оставалось 100-250 мс при окне интерполяции NET_Latency = 50.
+    // Итог - экстраполяция почти в каждом кадре (census: extrap=17363 против
+    // interp=408) и движение рывками по тикам планировщика. Кадр с текущего
+    // положения даёт 30 Гц и ровные метки; кадр из simulate() рядом с ним не
+    // мешает - его метка старее.
     R_ASSERT(!NET.empty());
+    if (!Level().net_MinimizeUpdates() && NET.back().dwTimeStamp < Level().timeServer())
+    {
+        ++s_export_total;
+        if (NET.back().p_pos.similar(Position(), 0.001f))
+            ++s_export_dup_pos;
+        net_update fresh = NET.back();
+        fresh.dwTimeStamp = Level().timeServer();
+        fresh.o_model = movement().m_body.current.yaw;
+        fresh.o_torso = movement().m_head.current;
+        fresh.p_pos = Position();
+        fresh.fHealth = GetfHealth();
+        NET.push_back(fresh);
+    }
+
+    // export last known packet
     net_update& N = NET.back();
     //	P.w_float						(inventory().TotalWeight());
     //	P.w_u32							(m_dwMoney);
@@ -712,18 +871,59 @@ void CAI_Stalker::net_Export(NET_Packet& P)
     }
 
     P.w_stringZ(m_sStartDialog);
+
+    // Дискретное состояние движения - для марионетки на другом клиенте.
+    P.w_u8(u8(movement().body_state()));
+    P.w_u8(u8(movement().movement_type()));
+    P.w_u8(u8(movement().mental_state()));
+
+    // Анимации по пяти слотам менеджера - готовым выбором, а не состоянием:
+    // у марионетки нет ни планировщика, ни очереди скриптовых анимаций, и по
+    // трём байтам состояния она выбирала только ноги. MotionID один и тот же в
+    // обоих процессах - это индексы в наборах анимаций визуала. Рядом -
+    // активный слот инвентаря, чтобы показать предмет в руках.
+    P.w_u32(animation().global().animation().val);
+    P.w_u32(animation().head().animation().val);
+    P.w_u32(animation().torso().animation().val);
+    P.w_u32(animation().legs().animation().val);
+    P.w_u32(animation().script().animation().val);
+    report_animation_census("host", animation().legs().animation().val, animation().torso().animation().val);
+    // Старший бит - оружие за спиной (strapped_mode ставит планировщик
+    // предметов: сидящие у костра, идущие без опасности). Без него марионетка
+    // рисовала бы всем ствол в руках при позе, где руки свободны.
+    const u16 active_slot = inventory().GetActiveSlot();
+    u8 active_slot_byte = 0xff;
+    if (active_slot != NO_ACTIVE_SLOT)
+    {
+        active_slot_byte = u8(active_slot & 0x7f);
+        if (const CWeapon* weapon = smart_cast<const CWeapon*>(inventory().ActiveItem()))
+            if (weapon->strapped_mode())
+                active_slot_byte |= 0x80;
+    }
+    P.w_u8(active_slot_byte);
+
+    // Присоединённые предметы: гитара, гармошка, еда, бутылка. На хосте их
+    // включает скрипт (enable_attachable_item -> CAttachableItem::enable), а
+    // рисует владелец через CAttachmentOwner::renderable_Render. По сети
+    // уходят идентификаторы включённых - до четырёх.
+    const xr_vector<CAttachableItem*>& attached = attached_objects();
+    const u8 attached_count = u8(std::min<size_t>(attached.size(), 4));
+    P.w_u8(attached_count);
+    for (u8 i = 0; i < attached_count; ++i)
+        P.w_u16(attached[i]->item().object().ID());
 }
 
 void CAI_Stalker::net_Import(NET_Packet& P)
 {
     R_ASSERT(Remote());
+    ++s_puppet_imports;
     net_update N;
 
     u8 flags;
 
-    P.r_float();
-    set_money(P.r_u32(), false);
-
+    // Формат - зеркало CSE_ALifeHumanStalker::UPDATE_Write (он же net_Export):
+    // начинается со здоровья. Прежние два поля (float + деньги) в потоке
+    // никогда не было - код не исполнялся, пока сталкер не бывал Remote().
     float health;
     P.r_float(health);
     SetfHealth(health);
@@ -747,14 +947,103 @@ void CAI_Stalker::net_Import(NET_Packet& P)
 
     if (NET.empty() || (NET.back().dwTimeStamp < N.dwTimeStamp))
     {
+        if (!NET.empty())
+        {
+            const float step = NET.back().p_pos.distance_to(N.p_pos);
+            s_puppet_net_path += step;
+            if (step < 0.001f)
+                ++s_puppet_dup_pos;
+            else if (step > 1.f)
+                ++s_puppet_jump_pos;
+            s_puppet_sample_dt += N.dwTimeStamp - NET.back().dwTimeStamp;
+        }
+        s_puppet_import_age += s64(s32(Level().timeServer() - N.dwTimeStamp));
         NET.push_back(N);
         NET_WasInterpolating = TRUE;
     }
+    else
+        ++s_puppet_stale;
 
     P.r_float();
     P.r_float();
 
     P.r_stringZ(m_sStartDialog);
+
+    // Марионетка: состояние движения и повороты - с хоста. Планировщик и
+    // movement().update() здесь не работают, поэтому текущее = целевое.
+    const MonsterSpace::EBodyState body_state = MonsterSpace::EBodyState(P.r_u8());
+    const MonsterSpace::EMovementType movement_type = MonsterSpace::EMovementType(P.r_u8());
+    const MonsterSpace::EMentalState mental_state = MonsterSpace::EMentalState(P.r_u8());
+    movement().set_remote_state(body_state, movement_type, mental_state);
+    movement().m_body.current.yaw = movement().m_body.target.yaw = N.o_model;
+    movement().m_head.current = movement().m_head.target = N.o_torso;
+
+    u32 animations[5];
+    for (u32& animation_id : animations)
+        P.r_u32(animation_id);
+    animation().set_remote_animations(animations);
+    report_animation_census("puppet", animations[3], animations[2]);
+    P.r_u8(m_puppet_active_slot);
+
+    // Предмет в руках. Рисует его владелец: CInventoryOwner::renderable_Render
+    // зовёт renderable_Render у inventory().ActiveItem(), а тот рисует мировую
+    // модель, пока состояние не eHidden. CInventory::Activate на клиенте -
+    // пустышка (OnServer()), поэтому слот ставим напрямую, как
+    // CActor::net_Import_Base. Состояние: события GE_WPN_STATE_CHANGE с хоста
+    // приходят и сюда, но только с момента подключения - предмет, который
+    // уже был в руках, поднимаем из eHidden сами.
+    const bool strapped = m_puppet_active_slot != 0xff && (m_puppet_active_slot & 0x80) != 0;
+    const u16 active_slot = m_puppet_active_slot == 0xff ? NO_ACTIVE_SLOT : u16(m_puppet_active_slot & 0x7f);
+    if (inventory().GetActiveSlot() != active_slot)
+    {
+        if (PIItem previous = inventory().ActiveItem())
+            if (CHudItem* hud_item = previous->cast_hud_item())
+                hud_item->SetState(CHUDState::eHidden);
+        inventory().SetActiveSlot(active_slot);
+        if (PIItem current = inventory().ActiveItem())
+            if (CHudItem* hud_item = current->cast_hud_item())
+                if (hud_item->IsHidden())
+                    hud_item->SetState(CHUDState::eIdle);
+    }
+    if (CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem()))
+        weapon->strapped_mode(strapped);
+
+    // Присоединённые предметы: включаем те, что в списке хоста, выключаем
+    // остальные. enable(true) присоединяет только из выключенного состояния,
+    // а предмет мог остаться включённым, но не присоединённым (взят в
+    // инвентарь до того, как владелец был готов) - тогда присоединяем прямо.
+    u8 attached_count = P.r_u8();
+    u16 attached_ids[4];
+    if (attached_count > 4)
+        attached_count = 4;
+    for (u8 i = 0; i < attached_count; ++i)
+        P.r_u16(attached_ids[i]);
+    for (PIItem item : inventory().m_all)
+    {
+        CAttachableItem* attachable = item->cast_attachable_item();
+        if (!attachable)
+            continue;
+        const u16 item_id = item->object().ID();
+        bool wanted = false;
+        for (u8 i = 0; i < attached_count; ++i)
+            wanted |= attached_ids[i] == item_id;
+        if (wanted)
+        {
+            if (attached(item))
+                continue;
+            if (attachable->enabled())
+                attach(item);
+            else
+                attachable->enable(true);
+        }
+        else
+        {
+            if (attachable->enabled())
+                attachable->enable(false);
+            if (attached(item))
+                detach(item);
+        }
+    }
 
     setVisible(TRUE);
     setEnabled(TRUE);
@@ -835,7 +1124,9 @@ void CAI_Stalker::UpdateCL()
     START_PROFILE("stalker/client_update")
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
-    if (g_Alive())
+    // Марионетка: планировщик предметов не работает - предмет в руках, его
+    // состояние и strapped_mode приходят с хоста.
+    if (g_Alive() && !Remote())
     {
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
@@ -982,10 +1273,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
                 }
 
                 m_sdk_snd_warm = warm;
-                // ������� ������ ������������� ��� �����, �� ������� ������:
-                // ����� AddTask � ������� ������ ���� ����� ���� �����, �
-                // �������, �������� ������ ������, ����� ���������� ��
-                // ���������. ���������� � ����� ����� ������.
+                // Считаем задачу незавершённой уже здесь, на игровом потоке:
+                // между AddTask и стартом задачи звук может быть снесён, и
+                // счётчик, поднятый внутри задачи, этого промежутка не
+                // закрывает. Опускается в самом конце задачи.
                 sound_prefetch_begin();
                 // Serialised on purpose: a squad going online at once would
                 // otherwise post a task per stalker, and the file work of all
@@ -1068,12 +1359,11 @@ void CAI_Stalker::shedule_Update(u32 DT)
     //		Msg				("[%6d][SH][%s]",Device.dwTimeGlobal,*cName());
     // Queue shrink
     VERIFY(_valid(Position()));
-    u32 dwTimeCL = Level().timeServer() - NET_Latency;
+    u32 dwTimeCL = Level().timeServer() - net_interpolation_delay();
     VERIFY(!NET.empty());
     while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
         NET.pop_front();
 
-    Fvector vNewPosition = Position();
     VERIFY(_valid(Position()));
     // *** general stuff
     float dt = float(DT) / 1000.f;
@@ -1112,84 +1402,50 @@ void CAI_Stalker::shedule_Update(u32 DT)
         STOP_PROFILE
     }
 
+    // Марионетка: настоящий Remote() (мультиплеер) или все сталкеры по ключу
+    // ai_stalker_remote. Ключ действует на биндер до inherited-вызова, потому
+    // что именно там (CGameObject::shedule_Update) биндер и дёргается.
+    const bool puppet = Remote() || (g_ai_stalker_remote != 0);
+
+    // Приостановка обратимая и своя: если биндер приостановил кто-то другой
+    // (SDK), его решение не трогаем и не снимаем.
+    if (g_ai_stalker_remote != 0)
+    {
+        if (!m_binder_suspended_by_remote && !scriptBinder.suspended())
+        {
+            scriptBinder.suspend(true);
+            m_binder_suspended_by_remote = true;
+        }
+    }
+    else if (m_binder_suspended_by_remote)
+    {
+        scriptBinder.suspend(false);
+        m_binder_suspended_by_remote = false;
+    }
+    if (m_binder_suspended_by_remote)
+        ++s_binder_suspended_ticks;
+
     START_PROFILE("stalker/schedule_update/inherited")
     CEntityAlive::shedule_Update(DT);
     STOP_PROFILE
 
-    if (Remote())
+    if ((++s_ticks % 3000) == 0)
+        report_side_census("watch");
+
+    if (puppet)
     {
+        playback_tick(DT);
+
+        // Шов стороны симуляции. В одном процессе она тикает сразу за
+        // клиентским тиком, тем же DT: часы общие до шага 9, где этот вызов
+        // станет сокетом. Настоящий Remote() (мультиплеер) не считаем - за
+        // него считает чужой сервер.
+        if (g_ai_stalker_remote == 2 && !Remote())
+            stalker_sim::tick(*this, DT);
     }
     else
     {
-        // here is monster AI call
-        VERIFY(_valid(Position()));
-        m_fTimeUpdateDelta = dt;
-
-        Level().AIStats.Think.Begin();
-
-        // Under script control the whole GOAP side is skipped - ProcessScripts()
-        // runs instead of Think(), so no planner and no evaluator of this
-        // stalker executes at all. Without this line a trace with no planner
-        // activity in it is ambiguous between "the branch was never chosen" and
-        // "the planner never ran", and those need different answers. Logged on
-        // change only, so it costs a handful of lines per stalker per session.
-        if (ai_trace::enabled())
-        {
-            const u8 control = GetScriptControl() ? 1 : 0;
-            if (m_trace_control_state != control)
-            {
-                m_trace_control_state = control;
-                ai_trace::note(this, "think_mode", "script_control=%u", u32(control));
-            }
-        }
-
-        m_in_think = true;
-        if (GetScriptControl())
-            ProcessScripts();
-        else
-#ifdef DEBUG
-            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
-#endif
-            Think();
-        m_in_think = false;
-        m_dwLastUpdateTime = Device.dwTimeGlobal;
-        Level().AIStats.Think.End();
-        VERIFY(_valid(Position()));
-
-        // Look and action streams
-        float temp = conditions().health();
-        if (temp > 0)
-        {
-            START_PROFILE("stalker/schedule_update/feel_touch")
-            Fvector C;
-            float R;
-            Center(C);
-            R = Radius();
-            feel_touch_update(C, R);
-            STOP_PROFILE
-
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
-        }
-        else
-        {
-            START_PROFILE("stalker/schedule_update/net_update")
-            net_update uNext;
-            uNext.dwTimeStamp = Level().timeServer();
-            uNext.o_model = movement().m_body.current.yaw;
-            uNext.o_torso = movement().m_head.current;
-            uNext.p_pos = vNewPosition;
-            uNext.fHealth = GetfHealth();
-            NET.push_back(uNext);
-            STOP_PROFILE
-        }
+        simulate(DT);
     }
     VERIFY(_valid(Position()));
 
@@ -1226,6 +1482,130 @@ void CAI_Stalker::spawn_supplies()
     inherited::spawn_supplies();
     CObjectHandler::spawn_supplies();
 }
+
+// Сторона симуляции: всё, что решает, - схемы, планировщик, осязание,
+// ключевой кадр в NET. Ровно бывшая ветка else в shedule_Update; здесь она
+// вызывается либо оттуда же (ключ 0), либо через шов stalker_sim::tick
+// (ключ 2). Единственное отличие от прежнего кода - биндер схем: при ключе он
+// у клиента приостановлен, поэтому симуляция зовёт его сама и первым, как и
+// было в цепочке inherited (там он стоял последним в CGameObject).
+void CAI_Stalker::simulate(u32 DT)
+{
+    ++s_simulate_calls;
+
+    if (m_binder_suspended_by_remote && !GEnv.isDedicatedServer)
+        scriptBinder.update_from_simulation(DT);
+
+    const float dt = float(DT) / 1000.f;
+    const Fvector vNewPosition = Position();
+
+    // here is monster AI call
+    VERIFY(_valid(Position()));
+    m_fTimeUpdateDelta = dt;
+
+    Level().AIStats.Think.Begin();
+
+    // Under script control the whole GOAP side is skipped - ProcessScripts()
+    // runs instead of Think(), so no planner and no evaluator of this
+    // stalker executes at all. Without this line a trace with no planner
+    // activity in it is ambiguous between "the branch was never chosen" and
+    // "the planner never ran", and those need different answers. Logged on
+    // change only, so it costs a handful of lines per stalker per session.
+    if (ai_trace::enabled())
+    {
+        const u8 control = GetScriptControl() ? 1 : 0;
+        if (m_trace_control_state != control)
+        {
+            m_trace_control_state = control;
+            ai_trace::note(this, "think_mode", "script_control=%u", u32(control));
+        }
+    }
+
+    m_in_think = true;
+    if (GetScriptControl())
+        ProcessScripts();
+    else
+#ifdef DEBUG
+        if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
+#endif
+    {
+        ++s_think_calls;
+        Think();
+    }
+    m_in_think = false;
+    m_dwLastUpdateTime = Device.dwTimeGlobal;
+    Level().AIStats.Think.End();
+    VERIFY(_valid(Position()));
+
+    // Трасса намерений: смена текущего действия верхнего планировщика. Это
+    // то, по чему сравниваются прогоны "до/после" (ключ 0 против 2 на одном
+    // сейве): не позиции и не время, а последовательность решений каждого
+    // сталкера. Пишется только на смене, поэтому стоит копейки.
+    if (ai_trace::enabled() && brain().initialized())
+    {
+        const u32 action = brain().current_action_id();
+        if (action != m_trace_last_action)
+        {
+            m_trace_last_action = action;
+            ai_trace::note(this, "intent", "action=%u", action);
+        }
+    }
+
+    // Look and action streams
+    if (conditions().health() > 0)
+    {
+        START_PROFILE("stalker/schedule_update/feel_touch")
+        Fvector C;
+        float R;
+        Center(C);
+        R = Radius();
+        feel_touch_update(C, R);
+        STOP_PROFILE
+    }
+
+    START_PROFILE("stalker/schedule_update/net_update")
+    net_update uNext;
+    uNext.dwTimeStamp = Level().timeServer();
+    uNext.o_model = movement().m_body.current.yaw;
+    uNext.o_torso = movement().m_head.current;
+    uNext.p_pos = vNewPosition;
+    uNext.fHealth = GetfHealth();
+    NET.push_back(uNext);
+    STOP_PROFILE
+}
+
+// Сторона проигрывания. Пока только учёт: интерполяция из NET и анимация из
+// движения живут в CCustomMonster::UpdateCL и включаются настоящим Remote();
+// в одном процессе объект общий, и позицию ему уже дала симуляция.
+void CAI_Stalker::playback_tick(u32 /*DT*/)
+{
+    ++s_puppet_ticks;
+
+    // Настоящая марионетка (Remote() - второй игрок): скорость для выбора
+    // анимации ног считается по двум последним кадрам позы с хоста. Физический
+    // контроллер у Remote() объект не ведёт, а без скорости standing() всегда
+    // истинно и сталкер стоит, даже когда едет.
+    if (!Remote())
+        return;
+
+    float speed = 0.f;
+    if (NET.size() >= 2)
+    {
+        const net_update& A = NET[NET.size() - 2];
+        const net_update& B = NET.back();
+        const u32 dt = B.dwTimeStamp - A.dwTimeStamp;
+        if (dt > 0 && B.dwTimeStamp > A.dwTimeStamp)
+            speed = A.p_pos.distance_to(B.p_pos) * 1000.f / float(dt);
+    }
+    movement().set_remote_speed(speed);
+    if (speed > 0.1f)
+        ++s_puppet_moving_ticks;
+}
+
+namespace stalker_sim
+{
+void tick(CAI_Stalker& stalker, u32 DT) { stalker.simulate(DT); }
+} // namespace stalker_sim
 
 void CAI_Stalker::Think()
 {
@@ -1358,9 +1738,9 @@ void CAI_Stalker::net_Relcase(IGameObject* O)
     if (movement().current_params().cover_fire_object() == O)
         leak("movement.cover_fire_object");
 
-    // has_objects() ����� ������ �������: ���������� ������ ����� ��
-    // �����������, ������� �������������� �� ����� ���������� ������, � ��
-    // ����� ������� �������. ������ ������ ����� ������ ���� �� ���� � �����.
+    // has_objects() перед каждым обходом: контейнеры памяти живут за
+    // указателями, которые переставляются на общие контейнеры отряда, и до
+    // этого момента нулевые. Первая версия этого аудита сама на этом и упала.
     if (memory().visual().has_objects())
         for (const auto& it : memory().visual().objects())
             if (it.m_object == O)

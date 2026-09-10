@@ -137,7 +137,12 @@ void CActor::net_Export(NET_Packet& P) // export to server
     /////////////////////////////////////////////////
     u16 NumItems = PHGetSyncItemsNumber();
 
-    if (H_Parent() || (GameID() == eGameIDSingle) || ((NumItems > 1) && OnClient()))
+    // Физическое состояние (позиция, скорость, кватернион) - единственное, по
+    // чему другая сторона двигает чужого актёра: net_Import_Base кладёт p_pos в
+    // NET, но применяется позиция только через CrPr из net_Import_Physic. В
+    // одиночной игре в одном процессе это не нужно и не слалось; со вторым
+    // игроком без этого оба стоят друг для друга на месте спавна.
+    if (H_Parent() || Level().net_MinimizeUpdates() || ((NumItems > 1) && OnClient()))
         NumItems = 0;
 
     if (!g_Alive())
@@ -306,8 +311,16 @@ void CActor::net_ExportDeadBody(NET_Packet& P)
     };
 };
 
+// Перепись чужого актёра (второй игрок у хоста, хост у второго игрока):
+// сколько пакетов дошло и чем кончается кадр - интерполяцией по CrPr или
+// прыжком на последнее состояние.
+u32 g_actor_imports = 0;
+u32 g_actor_interp_frames = 0;
+u32 g_actor_snap_frames = 0;
+
 void CActor::net_Import(NET_Packet& P) // import from server
 {
+    ++g_actor_imports;
     //-----------------------------------------------
     net_Import_Base(P);
     //-----------------------------------------------
@@ -395,12 +408,21 @@ void CActor::net_Import_Base(NET_Packet& P)
     if (OnClient())
     //------------------------------------------------
     {
-        if (ActiveSlot == NO_ACTIVE_SLOT)
+        // В пакете слот - байт: NO_ACTIVE_SLOT (0xffff) приходит как 0xff.
+        // CInventory::Activate на клиенте - пустышка (OnServer()), а без
+        // активного предмета CActor::shedule_Update не цепляет HUD-модель:
+        // второй игрок не видел своего оружия. Слот ставим напрямую - его
+        // выбрала хостовая копия актёра, она же ведёт состояния оружия.
+        if (ActiveSlot == 0xff)
             inventory().SetActiveSlot(NO_ACTIVE_SLOT);
         else
         {
             if (inventory().GetActiveSlot() != u16(ActiveSlot))
+            {
                 inventory().Activate(ActiveSlot);
+                if (inventory().GetActiveSlot() != u16(ActiveSlot) && inventory().ItemFromSlot(ActiveSlot))
+                    inventory().SetActiveSlot(ActiveSlot);
+            }
         };
     }
 
@@ -1254,6 +1276,8 @@ int actInterpType = 0;
 void CActor::make_Interpolation()
 {
     m_dwILastUpdateTime = Level().timeServer();
+
+    ++((g_Alive() && m_bInInterpolation) ? g_actor_interp_frames : g_actor_snap_frames);
 
     if (g_Alive() && m_bInInterpolation)
     {

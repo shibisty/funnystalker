@@ -18,8 +18,20 @@ void xrServer::OnProcessClientMapData(NET_Packet& P, ClientID const& clientID)
     P.r_stringZ_s(client_map_version);
     P.r_u32(client_geom_crc32);
 
-    LPCSTR server_map_name = Level().get_net_DescriptionData().map_name;
-    LPCSTR server_map_version = Level().get_net_DescriptionData().map_version;
+    // Раньше сервер сверял карту клиента с описанием, которое его собственный
+    // клиент получил при подключении. У хоста одиночной игры соединение
+    // прямое, описания у него нет - пустые строки, и любой второй клиент
+    // уходил в "Incorect map or version, reconnecting..." по кругу. Источник
+    // правды - тот же, что при рукопожатии: net_DescribeGame().
+    GameDescriptionData descr;
+    ZeroMemory(&descr, sizeof(descr));
+    net_DescribeGame(descr);
+    LPCSTR server_map_name = descr.map_name;
+    LPCSTR server_map_version = descr.map_version;
+
+    // Хост одиночной игры level.geom не хэшировал - досчитываем здесь, иначе
+    // сравнение с нулём даёт InvalidChecksum и клиент молча роняет соединение.
+    Level().EnsureLevelCrc32();
 
     responseP.w_begin(M_SV_MAP_NAME);
 

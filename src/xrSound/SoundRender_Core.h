@@ -102,6 +102,7 @@ public:
     void destroy(CSound& S) override;
 
     void stop_emitters() override;
+    size_t scenes_count() const { return m_scenes.size(); } // for shutdown diagnostics
     int pause_emitters(bool pauseState) override;
 
     void set_master_volume(float f) override = 0;

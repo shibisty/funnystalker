@@ -22,6 +22,7 @@ public:
     //	virtual		CSE_Abstract*		get_entity_from_eid		(u16 id);
 
     virtual void OnCreate(u16 id_who);
+    virtual void OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID) override;
     virtual BOOL OnTouch(u16 eid_who, u16 eid_what, BOOL bForced = FALSE);
     virtual void OnDetach(u16 eid_who, u16 eid_what);
 
@@ -59,9 +60,24 @@ public:
         return (*m_server);
     }
 
+    // Шаг 7/10: второму клиенту одиночной игры (listen-сервер) мир уезжает
+    // марионетками, но своего объекта у него нет - ни актора, ни камеры.
+    // Здесь ему спавнится наблюдатель, как это делает game_sv_mp::SpawnPlayer
+    // для мультиплеера.
+    virtual void OnPlayerConnect(ClientID id_who) override;
+
     IC CALifeSimulator& alife() const
     {
         VERIFY(m_alife_simulator);
         return (*m_alife_simulator);
     }
+
+    // Стартовая позиция игры - положение актёра хоста в момент его создания
+    // (новая игра: точка из all.spawn; загрузка: сохранённая). Сюда встают
+    // подключающиеся игроки. Заполняется в OnCreate.
+    bool m_start_known{false};
+    Fvector m_start_position{};
+    Fvector m_start_angle{};
+    u32 m_start_node{u32(-1)};
+    u16 m_start_graph{u16(-1)};
 };

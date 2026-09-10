@@ -180,9 +180,11 @@ void CActorCondition::UpdateCondition()
 
         m_fAlcohol += m_fV_Alcohol * m_fDeltaTime;
         clamp(m_fAlcohol, 0.0f, 1.0f);
+        // Состояние принадлежит m_object, не "локальному актёру": у второго
+        // игрока (/listen) актёр хоста - Remote(), а Actor() там пуст.
         if (IsGameTypeSingle())
         {
-            CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
+            CEffectorCam* ce = m_object->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
             if (ce)
                 RemoveEffector(m_object, effAlcohol);
         }
@@ -236,7 +238,7 @@ void CActorCondition::UpdateCondition()
 
     if (IsGameTypeSingle())
     {
-        CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
+        CEffectorCam* ce = m_object->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
         if ((m_fAlcohol > 0.0001f))
         {
             if (!ce)

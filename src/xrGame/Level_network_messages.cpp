@@ -55,6 +55,9 @@ static bool SimmulateNetworkLag()
 }
 #endif
 
+// Пакеты обновлений объектов, принятые клиентом (перепись стороны проигрывания).
+u32 g_cl_update_packets = 0;
+
 void CLevel::ClientReceive()
 {
     ZoneScoped;
@@ -141,6 +144,7 @@ void CLevel::ClientReceive()
         break;
         case M_UPDATE_OBJECTS:
         {
+            ++g_cl_update_packets;
             Objects.net_Import(P);
 
             if (OnClient())
@@ -161,6 +165,7 @@ void CLevel::ClientReceive()
         break;
         case M_COMPRESSED_UPDATE_OBJECTS:
         {
+            ++g_cl_update_packets;
             Flags8 compression_type;
             P->r_u8(compression_type.flags);
             ProcessCompressedUpdate(*P, compression_type);

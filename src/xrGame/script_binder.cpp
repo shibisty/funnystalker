@@ -18,6 +18,7 @@
 #include "CustomMonster.h"
 #include "movement_manager.h"
 #include "patrol_path_manager.h"
+#include "Actor.h"
 
 // comment next string when commiting
 //#define DBG_DISABLE_SCRIPTS
@@ -81,6 +82,34 @@ void CScriptBinder::reload(LPCSTR section)
     VERIFY(!m_object);
     if (!pSettings->line_exist(section, "script_binding"))
         return;
+
+    // У клиента-марионетки биндеры не создаются вовсе: скрипты CS рассчитаны
+    // на хост с A-Life (alife(), db.actor, sim_board) и падают на первом же
+    // объекте. Без m_object все остальные вызовы биндера - пустые.
+    if (Level().IsPuppetClient())
+    {
+        static bool reported = false;
+        if (!reported)
+        {
+            reported = true;
+            Msg("* puppet client: script binders are not created (first: %s)", section);
+        }
+        return;
+    }
+
+    // Второй актёр (игрок-клиент) на хосте: bind_stalker написан под одного
+    // актёра - его net_spawn пишет db.actor = self.object, net_destroy
+    // обнуляет db.actor, update гонит on_actor_update и sim_board. Пока
+    // клиент был в игре, db.actor смотрел на его актёра; когда он вышел и
+    // актёр был уничтожен, db.actor стал nil - вылет в xrs_dyn_music (10
+    // сентября). Биндер актёра получает только Actor() - тот, кем управляет
+    // этот процесс; остальные актёры для скриптов невидимы.
+    if (IsGameTypeSingle() && smart_cast<CActor*>(owner) && owner != Actor())
+    {
+        Msg("* single/listen: script binder is not created for actor #%u [%s] - not the local player", owner->ID(),
+            owner->cName().c_str());
+        return;
+    }
 
     luabind::functor<void> lua_function;
     if (!GEnv.ScriptEngine->functor(pSettings->r_string(section, "script_binding"), lua_function))
@@ -183,6 +212,20 @@ void CScriptBinder::shedule_Update(u32 time_delta)
         {
             clear();
         }
+    }
+}
+
+void CScriptBinder::update_from_simulation(u32 time_delta)
+{
+    if (!m_object)
+        return;
+    try
+    {
+        m_object->shedule_Update(time_delta);
+    }
+    catch (...)
+    {
+        clear();
     }
 }
 

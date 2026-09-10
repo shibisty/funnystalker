@@ -273,6 +273,10 @@ protected:
 
 public:
     bool IsChecksumsEqual(u32 check_sum) const;
+    // Хост одиночной игры контрольную сумму level.geom не считает (ему не с кем
+    // сверяться), а второй клиент через /listen её присылает. Считаем лениво,
+    // по первому запросу от сервера.
+    void EnsureLevelCrc32();
 
     // sounds
     xr_vector<ref_sound*> static_Sounds;
@@ -415,6 +419,17 @@ public:
     IC CBulletManager& BulletManager() { return *m_pBulletManager; }
     bool IsServer();
     bool IsClient();
+    // Второй игрок одиночной игры (/listen): уровень загружен, но ни сервера,
+    // ни A-Life у него нет, все объекты - Remote(). Их логика (Lua-биндеры,
+    // схемы, спавн артефактов, симуляция фракций) живёт на хосте; здесь
+    // только воспроизведение того, что хост прислал.
+    bool IsPuppetClient() const { return !Server && g_pGamePersistent && g_pGamePersistent->GameType() == eGameIDSingle; }
+    // NETFLAG_MINIMIZEUPDATES - оптимизация одиночной игры в одном процессе:
+    // клиент шлёт серверу обновления раз в секунду, сервер клиенту - тоже. По
+    // сети это неприемлемо: второй игрок видел бы мир рывками раз в секунду
+    // (интерполяция сталкеров не запускается, а его собственный актёр у хоста
+    // стоит). Флаг снимается, как только соединение или клиенты сетевые.
+    bool net_MinimizeUpdates() const;
     CSE_Abstract* spawn_item(
         LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item = false);
 

@@ -149,9 +149,17 @@ bool CObjectHandler::goal_reached() { return (planner().solution().size() < 2); 
 void CObjectHandler::weapon_bones(int& b0, int& b1, int& b2) const
 {
     CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-    if (!weapon || !planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped))
+    // Марионетка (второй игрок): планировщик предметов здесь не работает и его
+    // свойство eWorldPropertyStrapped всегда пусто, а strapped_mode оружия
+    // приходит с хоста (CAI_Stalker::net_Import). Решаем по нему и не трогаем
+    // - иначе эта функция каждый кадр сбрасывала флаг и вела ствол в руки у
+    // всех, включая сидящих у костра.
+    const bool remote = planner().m_object->Remote();
+    const bool strapped = weapon && (remote ? weapon->strapped_mode() :
+        !!planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped));
+    if (!weapon || !strapped)
     {
-        if (weapon)
+        if (weapon && !remote)
             weapon->strapped_mode(false);
         b0 = m_r_hand;
         b1 = m_r_finger2;
@@ -169,7 +177,8 @@ void CObjectHandler::weapon_bones(int& b0, int& b1, int& b2) const
         m_strap_object_id = weapon->ID();
     }
 
-    weapon->strapped_mode(true);
+    if (!remote)
+        weapon->strapped_mode(true);
     b0 = m_strap_bone0;
     b1 = m_strap_bone1;
     b2 = b1;

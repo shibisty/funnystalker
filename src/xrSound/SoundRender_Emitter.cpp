@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <atomic>
 
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Core.h"
@@ -50,6 +51,7 @@ CSoundRender_Emitter::~CSoundRender_Emitter()
     // try to release dependencies, events, for example
     Event_ReleaseOwner();
     wait_prefill();
+    prefill_alive->store(false, std::memory_order_release);
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -250,17 +252,35 @@ void CSoundRender_Emitter::fill_all_blocks()
     filled_blocks = sdef_target_count_prefill;
 }
 
+// Общий стоп-кран для задач подкачки: CSoundManager::Destroy() опускает его
+// до разбора звука. Задача, которая после этого всё же дошла до исполнения
+// (~TaskManager в xrCore::_destroy доигрывает очередь), выходит, не трогая
+// ни эмиттер, ни источник - они к тому моменту могут быть разобраны, даже
+// если сам эмиттер почему-то не удалён (флаг alive у него ещё поднят).
+std::atomic<bool> g_sound_prefill_enabled{true};
+
 void CSoundRender_Emitter::dispatch_prefill()
 {
     wait_prefill();
     if (filled_blocks >= sdef_target_count_prefill)
         return;
+    if (!g_sound_prefill_enabled.load(std::memory_order_acquire))
+        return;
 
-    const auto task = &TaskScheduler->AddTask([this]
+    // Указатель на задачу хранит эмиттер, а не задача: раньше задача сама
+    // обнуляла prefill_task в конце, и если воркер успевал доиграть её до
+    // store() ниже, в поле оставался указатель на уже законченную задачу.
+    // Здесь задача поле не трогает - его снимает wait_prefill() после Wait.
+    const auto alive = prefill_alive;
+    const auto task = &TaskScheduler->AddTask([this, alive]
     {
+        if (!alive->load(std::memory_order_acquire) || !g_sound_prefill_enabled.load(std::memory_order_acquire))
+            return; // эмиттер уже удалён или звук разбирается (выход из игры: ~TaskManager доигрывает очередь)
+
         size_t next_block_to_fill = (current_block + filled_blocks) % sdef_target_count_prefill;
 
-        while (filled_blocks < sdef_target_count_prefill)
+        while (filled_blocks < sdef_target_count_prefill && alive->load(std::memory_order_acquire) &&
+            g_sound_prefill_enabled.load(std::memory_order_acquire))
         {
             auto& block = temp_buf[next_block_to_fill];
 
@@ -269,8 +289,6 @@ void CSoundRender_Emitter::dispatch_prefill()
             next_block_to_fill = (next_block_to_fill + 1) % sdef_target_count_prefill;
             filled_blocks++;
         }
-
-        prefill_task.store(nullptr, std::memory_order_release);
     });
 
     prefill_task.store(task, std::memory_order_release);
@@ -278,7 +296,7 @@ void CSoundRender_Emitter::dispatch_prefill()
 
 void CSoundRender_Emitter::wait_prefill() const
 {
-    if (const auto task = prefill_task.load(std::memory_order_acquire))
+    if (const auto task = prefill_task.exchange(nullptr, std::memory_order_acq_rel))
         TaskScheduler->Wait(*task);
 }
 

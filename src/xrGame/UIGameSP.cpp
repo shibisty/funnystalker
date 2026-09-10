@@ -117,6 +117,33 @@ bool CUIGameSP::IR_UIOnKeyboardPress(int dik)
     if (!pActor->g_Alive())
         return false;
 
+    // Марионетка: инвентарь, ПДА, карта, контакты и задания ходят в серверные
+    // сущности (ch_info_get_from_id через alife() или Level().Server - у
+    // второго игрока нет ни того, ни другого, вылет 10 сентября по клавише
+    // инвентаря) и в менеджер заданий. Своё хранилище прогресса и свой ПДА -
+    // шаг 5c; до него эти клавиши глушим.
+    if (Level().IsPuppetClient())
+    {
+        switch (GetBindedAction(dik))
+        {
+        case kACTIVE_JOBS:
+        case kMAP:
+        case kCONTACTS:
+        case kINVENTORY:
+        case kSCORES:
+        {
+            static bool reported = false;
+            if (!reported)
+            {
+                reported = true;
+                Msg("* puppet client: inventory and PDA are not available yet");
+            }
+            return true;
+        }
+        default: break;
+        }
+    }
+
     switch (GetBindedAction(dik))
     {
     case kACTIVE_JOBS:

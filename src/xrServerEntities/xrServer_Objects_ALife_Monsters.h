@@ -355,6 +355,10 @@ public:
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
     virtual CSE_ALifeMonsterAbstract* cast_monster_abstract() { return this; };
+    // Сервер шлёт обновления только "относящимся к сети" сущностям; раньше это
+    // были одни актёры (в мультиплеере других существ нет). Второму игроку
+    // одиночной игры нужны и монстры, и сталкеры хоста.
+    virtual BOOL Net_Relevant();
     IC CALifeMonsterBrain& brain() const
     {
         VERIFY(m_brain);
@@ -689,6 +693,21 @@ class CSE_ALifeHumanStalker : public CSE_ALifeHumanAbstract, public CSE_PHSkelet
 
 public:
     shared_str m_start_dialog;
+    // Состояние движения для марионетки на другом клиенте (шаг 8, дискретное
+    // состояние): по нему её менеджер анимаций выбирает ноги без планировщика.
+    // Идёт только в UPDATE, в сейв не попадает.
+    u8 m_puppet_body_state{1}; // eBodyStateStand
+    u8 m_puppet_movement_type{2}; // eMovementTypeStand
+    u8 m_puppet_mental_state{1}; // eMentalStateFree
+    // Анимации по пяти слотам менеджера (global, head, torso, legs, script) -
+    // готовый выбор хоста, MotionID::val; u32(-1) - слот пуст. И активный
+    // слот инвентаря (предмет в руках), 0xff - пусто.
+    u32 m_puppet_animation[5]{u32(-1), u32(-1), u32(-1), u32(-1), u32(-1)};
+    u8 m_puppet_active_slot{0xff};
+    // Присоединённые предметы (гитара, еда, бутылка - CAttachableItem с
+    // enable(true) у хоста): идентификаторы, не больше четырёх.
+    u8 m_puppet_attached_count{0};
+    u16 m_puppet_attached[4]{};
 
     CSE_ALifeHumanStalker(LPCSTR caSection);
     virtual ~CSE_ALifeHumanStalker();

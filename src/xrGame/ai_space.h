@@ -57,10 +57,18 @@ private:
 
     CALifeSimulator* m_alife_simulator = nullptr;
 
+    // Game graph, загруженный без A-Life (клиент одиночной игры по сети).
+    // С A-Life графом владеет CALifeSpawnRegistry; здесь - мы сами.
+    IReader* m_own_graph_file = nullptr;
+    IReader* m_own_graph_chunk = nullptr;
+    CGameGraph* m_own_game_graph = nullptr;
+
 private:
     void init();
     void load(LPCSTR level_name);
     void unload(bool reload = false);
+    void load_game_graph(LPCSTR spawn_name);
+    void unload_game_graph();
     void set_alife(CALifeSimulator* alife_simulator);
     void LoadCommonScripts();
     void RegisterScriptClasses();

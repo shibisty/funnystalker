@@ -44,6 +44,30 @@ game_cl_GameState::~game_cl_GameState()
     xr_delete(local_player);
 }
 
+// Часы с сервера приходят с каждым обновлением (30 раз в секунду), а задержка
+// доставки плавает. Переставлять клиентские часы на каждое - значит дёргать
+// игровое время на миллисекунды туда-сюда, помноженные на множитель времени:
+// в одиночной игре с ускоренными сутками от этого мерцают солнце и тени.
+// Часы клиента идут сами; сервер их подправляет, только когда расхождение
+// вышло за порог или сменился множитель.
+static bool clock_needs_reset(pcstr what, u64 local, u64 remote, float local_factor, float remote_factor)
+{
+    const u64 tolerance = u64(500.f * _max(1.f, remote_factor)); // мс игрового времени
+    const u64 drift = (local > remote) ? (local - remote) : (remote - local);
+    const bool reset = !fsimilar(local_factor, remote_factor) || drift > tolerance;
+    // Каждая переустановка - рывок часов; если их много, мерцание солнца и
+    // теней объясняется ими, если нет - искать в другом месте. Печатаются оба
+    // значения и знак: замер 10 сентября показал дрейф ~5 с при каждом пакете
+    // сразу после переустановки, то есть либо переустановка не действует, либо
+    // часы хоста и клиента идут с разной скоростью.
+    if (reset)
+        Msg("~ clock reset [%s]: local=%llu remote=%llu drift=%s%llu ms (tolerance %llu), factor %.2f -> %.2f, "
+            "tserver=%u tasync=%u",
+            what, u64(local), u64(remote), (local > remote) ? "+" : "-", u64(drift), u64(tolerance), local_factor,
+            remote_factor, Level().timeServer(), Level().timeServer_Async());
+    return reset;
+}
+
 void game_cl_GameState::net_import_GameTime(NET_Packet& P)
 {
     u64 GameTime;
@@ -51,7 +75,8 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
     float TimeFactor;
     P.r_float(TimeFactor);
 
-    Level().SetGameTimeFactor(GameTime, TimeFactor);
+    if (clock_needs_reset("game", Level().GetGameTime(), GameTime, Level().GetGameTimeFactor(), TimeFactor))
+        Level().SetGameTimeFactor(GameTime, TimeFactor);
 
     u64 GameEnvironmentTime;
     P.r_u64(GameEnvironmentTime);
@@ -59,9 +84,13 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
     P.r_float(EnvironmentTimeFactor);
 
     u64 OldTime = Level().GetEnvironmentGameTime();
-    Level().SetEnvironmentGameTimeFactor(GameEnvironmentTime, EnvironmentTimeFactor);
-    if (OldTime > GameEnvironmentTime)
-        GamePersistent().Environment().Invalidate();
+    if (clock_needs_reset("environment", OldTime, GameEnvironmentTime, Level().GetEnvironmentTimeFactor(),
+            EnvironmentTimeFactor))
+    {
+        Level().SetEnvironmentGameTimeFactor(GameEnvironmentTime, EnvironmentTimeFactor);
+        if (OldTime > GameEnvironmentTime)
+            GamePersistent().Environment().Invalidate();
+    }
 }
 
 struct not_exsiting_clients_deleter

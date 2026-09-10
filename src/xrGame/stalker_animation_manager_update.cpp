@@ -198,10 +198,86 @@ void CStalkerAnimationManager::play_legs()
     object().movement().setup_speed_from_animation(speed);
 }
 
+void CStalkerAnimationManager::set_remote_animations(const u32 (&animations)[5])
+{
+    for (size_t i = 0; i < 5; ++i)
+        m_remote_animation[i] = animations[i];
+    m_remote_animations = true;
+}
+
+void CStalkerAnimationManager::play_remote(
+    CStalkerAnimationPair& pair, u32 animation, PlayCallback callback, bool continue_interrupted)
+{
+    MotionID id;
+    id.val = animation;
+    if (!id.valid())
+    {
+        pair.reset();
+        return;
+    }
+    pair.animation(id);
+    pair.play(m_skeleton_animated, callback, false, false, continue_interrupted);
+}
+
+// Тот же порядок, что в update_impl(): script перекрывает всё, global -
+// торс и ноги, иначе три части по отдельности. Отличие одно: анимации не
+// выбираются, а берутся из последнего кадра с хоста. Скриптовые и глобальные
+// играют без контроллера движения - положение и так идёт по сети; если у
+// анимации есть флаг движения, play_global_animation включит контроллер сам,
+// и на её время XFORM ведёт она.
+void CStalkerAnimationManager::update_remote()
+{
+    if (!object().g_Alive())
+        return;
+
+    update_tracks();
+    play_delayed_callbacks();
+
+    MotionID script_animation;
+    script_animation.val = m_remote_animation[4];
+    MotionID global_animation;
+    global_animation.val = m_remote_animation[0];
+
+    if (script_animation.valid())
+    {
+        clear_unsafe_callbacks();
+        global().reset();
+        torso().reset();
+        legs().reset();
+        script().animation(script_animation);
+        script().play(m_skeleton_animated, script_play_callback, false, true, false, m_script_bone_part_mask);
+        play_remote(head(), m_remote_animation[1], head_play_callback, false);
+        return;
+    }
+
+    script().reset();
+    if (global_animation.valid())
+    {
+        torso().reset();
+        legs().reset();
+        global().animation(global_animation);
+        global().play(m_skeleton_animated, global_play_callback, false, true, false, m_script_bone_part_mask, true);
+        play_remote(head(), m_remote_animation[1], head_play_callback, false);
+        return;
+    }
+
+    global().reset();
+    play_remote(head(), m_remote_animation[1], head_play_callback, false);
+    play_remote(torso(), m_remote_animation[2], torso_play_callback, false);
+    play_remote(legs(), m_remote_animation[3], legs_play_callback, !standing());
+    torso().synchronize(m_skeleton_animated, m_legs);
+}
+
 void CStalkerAnimationManager::update_impl()
 {
     if (!object().g_Alive())
         return;
+
+    if (m_remote_animations)
+    {
+        update_remote();
+        return;
+    }
 
     update_tracks();
     play_delayed_callbacks();
