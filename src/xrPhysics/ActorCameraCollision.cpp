@@ -45,6 +45,14 @@ static void cammera_shell_collide_callback_common(
     if (oposite_data && oposite_data->ph_ref_object &&
         !oposite_data->ph_ref_object->IsCollideWithActorCamera()) //--#SM+#--
         return;
+    // net81: капсулы игроков не сталкиваются друг с другом (группа в
+    // PHMovementControl::CreateCharacter), но оболочка камеры - отдельный
+    // CPhysicsShell, и она выталкивала камеру из капсулы второго игрока:
+    // при проходе сквозь него камера прыгала на ~1 м за кадр (зонд net80:
+    // cam_step_max=0.9-1.0 при шаге капсулы 0.06). Чужого актёра для камеры
+    // не существует - как и для капсулы.
+    if (oposite_data && oposite_data->ph_ref_object && oposite_data->ph_ref_object->IsActor())
+        return;
     if (c.geom.depth > camera_collision_sckin_depth / 2.f)
         cam_collided = true;
 

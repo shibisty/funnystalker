@@ -1090,6 +1090,13 @@ void CActor::UpdateCL()
     {
         for (auto& it : feel_touch)
         {
+            // net81: второй игрок проходит сквозь (капсулы в одной группе) -
+            // механику "актёр упёрся в персонажа" (UpdateObjectBox: обнуление
+            // ускорения и предела скорости капсулы, выбор рестриктора) к чужим
+            // актёрам не применяем: на хосте она каждый кадр тормозила
+            // server-копию проходящего игрока.
+            if (smart_cast<CActor*>(it))
+                continue;
             auto sh = smart_cast<CPhysicsShellHolder*>(it);
             if (sh)
             {
