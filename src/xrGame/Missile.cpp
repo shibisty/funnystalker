@@ -501,6 +501,13 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
     {
         P.r_u16(id);
         CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(id));
+        // net40: на клиенте событие может прийти для уже уничтоженной или ещё
+        // не заспавненной гранаты - без проверки здесь был nullptr.
+        if (!missile)
+        {
+            Msg("! CMissile: GE_OWNERSHIP_TAKE id=%u not found, holder=[%s][%d]", id, cNameSect().c_str(), ID());
+            break;
+        }
         m_fake_missile = missile;
         missile->H_SetParent(this);
         missile->Position().set(Position());
@@ -650,14 +657,59 @@ void CMissile::activate_physic_shell()
     else
         a_vel.set(0.f, 0.f, 0.f);
 
+    // net53: вылет "callback kils bone matrix" при броске гранаты НПС, если
+    // рядом второй игрок (зонд net40: фейковая граната [grenade_rgd5] с
+    // родителем-гранатой в руках НПС, bones=3, fake=1). На клиенте-марионетке
+    // Throw() для чужой гранаты не вызывается: m_throw_matrix остаётся
+    // единичной (позиция 0,0,0), а кости фейка ни разу не считались - он висел
+    // на невидимом предмете инвентаря НПС. create_physic_shell() строил тело
+    // по этим мусорным костям, и коллбек шелла возвращал NaN. Две правки:
+    // 1) если бросковая матрица не задана - берём положение владельца;
+    // 2) считаем кости ДО создания шелла, чтобы он строился по валидным.
+    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(H_Root());
+    const bool throw_matrix_set = _valid(m_throw_matrix) && !fis_zero(m_throw_matrix.c.square_magnitude());
+    if (!throw_matrix_set)
+    {
+        // net58: после net53 на клиенте появился фриз ~1.5 с на взрыве гранаты
+        // НПС (frame census: move=1544 ms). Стартовая точка "корень + 1.5 м"
+        // попадает внутрь капсулы бросающего или в стену - физика давится
+        // контактами. Берём положение гранаты в руке (родитель, его XFORM
+        // ведёт кость руки НПС и на клиенте валиден), направление - вперёд
+        // по корню; корень + 1.5 м остаётся запасным вариантом.
+        IGameObject* root = H_Root();
+        IGameObject* holder = H_Parent();
+        const bool holder_ok = holder && _valid(holder->XFORM()) && !fis_zero(holder->XFORM().c.square_magnitude());
+        if (holder_ok || (root && _valid(root->XFORM())))
+        {
+            if (holder_ok)
+                m_throw_matrix.set(holder->XFORM());
+            else
+            {
+                m_throw_matrix.set(root->XFORM());
+                m_throw_matrix.c.y += 1.5f;
+            }
+            m_throw_direction.set(root ? root->XFORM().k : m_throw_matrix.k);
+            l_vel.set(m_throw_direction);
+            l_vel.normalize_safe();
+            l_vel.mul(m_fThrowForce);
+        }
+        else
+            m_throw_matrix.identity();
+    }
+
     XFORM().set(m_throw_matrix);
 
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(H_Root());
     if (entity_alive && entity_alive->character_physics_support())
     {
         Fvector parent_vel;
         entity_alive->character_physics_support()->movement()->GetCharacterVelocity(parent_vel);
         l_vel.add(parent_vel);
+    }
+
+    if (IKinematics* pre_kinematics = smart_cast<IKinematics*>(Visual()))
+    {
+        pre_kinematics->CalculateBones_Invalidate();
+        pre_kinematics->CalculateBones(TRUE);
     }
 
     R_ASSERT(!m_pPhysicsShell);

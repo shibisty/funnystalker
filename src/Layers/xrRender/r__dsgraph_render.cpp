@@ -220,7 +220,15 @@ void __fastcall render_item(u32 context_id, const T& item)
     hud_transform_helper::apply_custom_state(dsgraph.cmd_list);
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
     //RCache.hemi.c_update(V);
-    V->Render(dsgraph.cmd_list, calcLOD(item.first, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
+    // net66: LOD второго прохода должен совпадать с LOD первого. Ключ карты
+    // (item.first) - это distSQ, квадрат расстояния до камеры, а calcLOD ждёт
+    // ssa (площадь на экране); distSQ почти всегда больше единицы, и LOD здесь
+    // выходил 1.0 - самая подробная прогрессивная сетка, тогда как G-буфер
+    // рисовал ту же модель по ssa, то есть другим окном индексов
+    // (FProgressive / CSkeletonX_PM выбирают nSWI.sw[lod_id]). Разная
+    // триангуляция - разная глубина, и второй проход (самосвет, стекло, вода)
+    // проигрывал бы тест глубины против G-буфера. ssa лежит в самом элементе.
+    V->Render(dsgraph.cmd_list, calcLOD(item.second.ssa, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
 
 template<class T>

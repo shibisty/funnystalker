@@ -266,11 +266,12 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             else
             {
                 character_physics_support()->movement()->EnableCharacter();
-                bool Crouched = false;
-                if (isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-                    Crouched = character_physics_support()->movement()->ActivateBoxDynamic(1);
-                else
-                    Crouched = character_physics_support()->movement()->ActivateBoxDynamic(2);
+                // net45: было два уровня приседа - box(1) (лёгкий, обычный
+                // Crouch) и box(2) (глубокий, когда вместе с Crouch держали
+                // ещё и Accel/Ctrl). Пользователь попросил один присед -
+                // самый низкий (как было на Crouch+Ctrl). Берём box(2) всегда,
+                // без оглядки на isActorAccelerated.
+                bool Crouched = character_physics_support()->movement()->ActivateBoxDynamic(2);
 
                 if (Crouched)
                     mstate_real |= mcCrouch;
@@ -327,24 +328,9 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         // mask input into "real" state
         u32 move = mcAnyMove | mcAccel;
 
-        if (mstate_real & mcCrouch)
-        {
-            if (!isActorAccelerated(mstate_real, IsZoomAimingMode()) &&
-                isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-            {
-                character_physics_support()->movement()->EnableCharacter();
-                if (!character_physics_support()->movement()->ActivateBoxDynamic(1))
-                    move &= ~mcAccel;
-            }
-
-            if (isActorAccelerated(mstate_real, IsZoomAimingMode()) &&
-                !isActorAccelerated(mstate_wf, IsZoomAimingMode()))
-            {
-                character_physics_support()->movement()->EnableCharacter();
-                if (character_physics_support()->movement()->ActivateBoxDynamic(2))
-                    mstate_real &= ~mcAccel;
-            }
-        }
+        // net45: раньше при смене Accel на ходу (уже в приседе) код переключал
+        // box между 1 и 2 - это и был второй уровень приседа. Теперь crouch
+        // всегда box(2) (см. выше), переключать нечего - блок убран.
 
         // Fun Mod: спринт включён сам, пока идём вперёд и не держим Shift.
         // Shift здесь остаётся тем же, чем был в игре, - переходом на шаг.

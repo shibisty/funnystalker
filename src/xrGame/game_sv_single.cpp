@@ -332,6 +332,43 @@ void game_sv_Single::OnDetach(u16 eid_who, u16 eid_what)
 void game_sv_Single::Update()
 {
     inherited::Update();
+
+    // net44: net42 davala hostu startovyy nabor (PM + 60 patronov) v OnCreate,
+    // no OnCreate dlya aktera hosta NE vyzyvaetsya - A-Life podnimaet ego online
+    // kak uzhe suschestvuyuschuyu suschnost (tpExistedEntity v Process_spawn, sm.
+    // kommentariy vyshe pro m_start_known). Log eto podtverdil: "start kit for
+    // host" ni razu ne poyavilsya. Perenosim vydachu syuda i pollim kazhdyy kadr,
+    // poka graph().actor() ne stanet validen (t.e. aktor hosta deystvitelno online).
+    if (!m_host_kit_given && ai().get_alife() && ai().alife().graph().actor())
+    {
+        m_host_kit_given = true;
+        CSE_ALifeCreatureActor* host_actor = ai().alife().graph().actor();
+        xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+        if (host)
+        {
+            const ClientID host_client_id = host->ID;
+            const u16 host_id = host_actor->ID;
+            const auto spawn_child = [&](pcstr section, u16 elapsed) -> CSE_Abstract* {
+                CSE_Abstract* item = spawn_begin(section);
+                item->ID_Parent = host_id;
+                item->o_Position.set(host_actor->o_Position);
+                if (CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(item))
+                    weapon->a_elapsed = weapon->get_ammo_magsize();
+                if (CSE_ALifeItemAmmo* ammo = smart_cast<CSE_ALifeItemAmmo*>(item))
+                    ammo->a_elapsed = elapsed;
+                return spawn_end(item, host_client_id);
+            };
+            spawn_child("wpn_pm", 0);
+            const u16 box_size = pSettings->r_u16("ammo_9x18_fmj", "box_size");
+            for (u16 left = 60; left;)
+            {
+                const u16 in_box = std::min(left, box_size);
+                spawn_child("ammo_9x18_fmj", in_box);
+                left -= in_box;
+            }
+            Msg("* single/listen: start kit for host: wpn_pm, 60 x ammo_9x18_fmj");
+        }
+    }
     /*	switch(phase) 	{
             case GAME_PHASE_PENDING : {
                 OnRoundStart();
