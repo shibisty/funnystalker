@@ -1369,7 +1369,14 @@ void CGameObject::UpdateCL()
 #endif
     spatial_update(base_spu_epsP * 5, base_spu_epsR * 5);
     // crow
-    if (Parent == g_pGameLevel->CurrentViewEntity() || AlwaysTheCrow())
+    // net59: предметы второго игрока на хосте. Ворона (покадровый UpdateCL) -
+    // только у детей CurrentViewEntity и у объектов рядом с камерой; оружие
+    // актёра второго игрока вдали от хоста обновлялось лишь из shedule_Update,
+    // 5 раз в секунду (зонд net57: UpdateCL calls 70 -> 30 -> 5 по мере
+    // удаления). Таймер между выстрелами у него почти не шёл: сервер стрелял
+    // 17 раз на 105 кликов, а клиент по его событиям - 77. Дети объектов,
+    // которые сами всегда вороны (CActor), тоже всегда вороны.
+    if (Parent == g_pGameLevel->CurrentViewEntity() || AlwaysTheCrow() || (Parent && Parent->AlwaysTheCrow()))
         MakeMeCrow();
     else
     {

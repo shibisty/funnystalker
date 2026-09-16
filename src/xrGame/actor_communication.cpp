@@ -245,6 +245,17 @@ void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
         return;
     }
 
+    // net46: симметричный случай - хост нажимает Use, глядя на ВТОРОГО игрока
+    // (m_pPersonWeLookingAt может указывать и на другого актёра, не только на
+    // NPC). talk_partner->OfferTalk() не отличает игрока от NPC, и диалог
+    // доходит до ch_info_get_from_id(id) с ID актёра второго игрока - тот вне
+    // A-Life (m_bALifeControl=false, см. game_sv_single.cpp), реестр объектов
+    // его не находит и падает с no_assert "Specified object hasn't been found
+    // in the object registry!" (подтверждено логом). Другого актёра (то есть
+    // другого игрока) собеседником не считаем.
+    if (smart_cast<CActor*>(talk_partner))
+        return;
+
     //предложить поговорить с нами
     if (talk_partner->OfferTalk(this))
     {

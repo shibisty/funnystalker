@@ -1309,9 +1309,14 @@ void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHit
         default: NODEFAULT;
         }
     }
-    // hit
-    if (hit_type == ALife::eHitTypeExplosion || hit_type == ALife::eHitTypeWound)
-        ApplyImpulse(dir, P);
+    // net43: раньше тут был ApplyImpulse(dir, P) для взрыва/ранения - у
+    // игрока (эта ветка вообще выполняется только для CastActorCharacter(),
+    // то есть только для актёров, не НПС) это выглядело как отлёт с плавным
+    // возвратом у второго игрока (сетевая коррекция позиции тянет его
+    // обратно). НПС физическим импульсом не толкает - они получают отдачу
+    // только через рэгдолл (applyHit на m_pPhysicsShell). Отключаем импульс
+    // для актёров совсем - хиты по-прежнему останавливают движение (см. выше),
+    // просто больше не швыряют игрока.
 }
 
 void CPHMovementControl::SetFrictionFactor(float f) { m_character->FrictionFactor() = f; }

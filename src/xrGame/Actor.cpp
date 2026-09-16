@@ -1117,7 +1117,16 @@ void CActor::UpdateCL()
 
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
-    Device.OnCameraUpdated();
+    // net79: кэш матриц кадра в рендере (Device.OnCameraUpdated -> SetCacheXform)
+    // обновляется только тем актёром, который камеру и применил (cam_Update ->
+    // Cameras().ApplyDevice() при CurrentEntity() == this). На клиенте актёр
+    // хоста - тоже CActor, его UpdateCL идёт раньше локального (меньший id),
+    // и вызов отсюда с ещё прошлокадровым Device.mView запирал однократный
+    // за кадр OnCameraUpdated: G-буфер рисовался старой камерой, а emissive /
+    // forward / HUD - новой (RHost().View()). Отсюда мерцание экранов, стёкол,
+    // воды и дрожь оружия только у второго игрока.
+    if (Level().CurrentEntity() == this)
+        Device.OnCameraUpdated();
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
     {

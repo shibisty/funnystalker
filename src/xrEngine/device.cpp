@@ -200,8 +200,14 @@ bool CRenderDevice::BeforeFrame()
 
 void CRenderDevice::OnCameraUpdated()
 {
+    // net79: раз за кадр - но только если камера с прошлого вызова не менялась.
+    // Иначе ранний вызов с устаревшей камерой (см. CActor::UpdateCL) запирал
+    // кэш рендера на весь кадр, и G-буфер рисовался не той камерой, что
+    // последующие проходы.
     static u32 frame{ u32(-1) };
-    if (frame == dwFrame)
+    static Fmatrix cached_view{}, cached_project{};
+    if (frame == dwFrame && 0 == memcmp(&cached_view, &mView, sizeof(Fmatrix)) &&
+        0 == memcmp(&cached_project, &mProject, sizeof(Fmatrix)))
         return;
 
     ZoneScoped;
@@ -217,6 +223,8 @@ void CRenderDevice::OnCameraUpdated()
         vCameraRight.crossproduct(vCameraTop, vCameraDirection);
         mView.build_camera_dir(vCameraPosition, vCameraDirection, vCameraTop);
     }
+    cached_view = mView;
+    cached_project = mProject;
 
     // Matrices
     mInvView.invert(mView);

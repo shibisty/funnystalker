@@ -23,3 +23,5 @@
 # exclude doxygen output
 doc/doxygen/html/*
 __pycache__
+
+Claude outputs

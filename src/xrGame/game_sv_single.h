@@ -80,4 +80,8 @@ public:
     Fvector m_start_angle{};
     u32 m_start_node{u32(-1)};
     u16 m_start_graph{u16(-1)};
+
+    // net44 (bylo net42, no OnCreate ne vyzyvaetsya dlya aktera hosta): vydan
+    // li hostu startovyy nabor (PM + 60 patronov) - sm. Update().
+    bool m_host_kit_given{false};
 };
