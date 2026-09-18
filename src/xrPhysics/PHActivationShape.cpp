@@ -278,6 +278,19 @@ bool CPHActivationShape::Activate(
     bool ret = false;
     V_PH_WORLD_STATE temp_state;
     ph_world->GetState(temp_state);
+    // net83: этот цикл разрешает пересечение коробки с миром и в худшем случае
+    // делает steps * 10 попыток * 15 итераций ПОЛНЫХ шагов мира физики (для
+    // взрыва steps=1, то есть до 150 шагов). Пока коробка не может разойтись с
+    // геометрией, он выбирает весь запас: это и есть фриз на взрыве гранаты
+    // (перепись кадра показывала move=1544 мс). Ставим бюджет времени: считаем
+    // шаги и время, и если разойтись не удалось за budget_ms - выходим с тем,
+    // что есть. Нормальный случай расходится за единицы шагов и бюджета не
+    // видит.
+    const float budget_ms = 20.f;
+    CTimer budget_timer;
+    budget_timer.Start();
+    u32 budget_steps = 0;
+    bool budget_hit = false;
     for (int m = 0; steps > m; ++m)
     {
         // float param =fnum_steps_r*(1+m);
@@ -292,6 +305,7 @@ bool CPHActivationShape::Activate(
             {
                 max_depth = 0.f;
                 ph_world->Step();
+                ++budget_steps;
                 CHECK_POS(Position(), "pos after ph_world->Step()", false);
                 ph_world->CutVelocity(max_vel, max_a_vel);
                 CHECK_POS(Position(), "pos after CutVelocity", true);
@@ -301,13 +315,25 @@ bool CPHActivationShape::Activate(
                     ret = true;
                     break;
                 }
+                if (budget_timer.GetElapsed_sec() * 1000.f > budget_ms)
+                {
+                    budget_hit = true;
+                    break;
+                }
             }
             attempts--;
-        } while (!ret && attempts > 0);
+        } while (!ret && !budget_hit && attempts > 0);
 #ifdef DEBUG
 //		Msg("correction attempts %d",10-attempts);
 #endif
+        if (budget_hit)
+            break;
     }
+    // net83: печатаем только дорогие случаи - обычная активация молчит.
+    const float budget_spent = budget_timer.GetElapsed_sec() * 1000.f;
+    if (budget_hit || budget_spent > 5.f)
+        Msg("~ activation shape: steps=%u in %.1f ms%s (resolved=%d, size %.2fx%.2fx%.2f)", budget_steps, budget_spent,
+            budget_hit ? " [budget]" : "", int(ret), size.x, size.y, size.z);
     RestoreVelocityState(temp_state);
     CHECK_POS(Position(), "pos after RestoreVelocityState(temp_state);", true);
     if (!un_freeze_later)

@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrGame.h" // net91: гасим лампы SDK, заведённые по сети
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
 #include "xrServer.h"
@@ -23,6 +24,8 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "xrPhysics/PHCommander.h"
 #include "ai/stalker/ai_stalker.h"
+
+#include <cstring> // net106: std::memcpy / std::memset в переписи отправок
 
 const int max_objects_size = 2 * 1024;
 const int max_objects_size_in_save = 8 * 1024;
@@ -122,6 +125,9 @@ extern CUISequencer* g_tutorial2;
 void CLevel::net_Stop()
 {
     Msg("- Disconnect");
+
+    // net91: лампы, заведённые по сети, гасим до того, как уедет рендер.
+    xrGameSdkNetLightsReset();
 
     // Шаг 8a: перепись сторон за уровень, одной строкой, всегда.
     CAI_Stalker::report_side_census("net_Stop");
@@ -313,6 +319,118 @@ void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 {
     if (IsDemoPlayStarted() || IsDemoPlayFinished())
         return;
+
+    // net106: перепись того, чем клиент распоряжается.
+    //
+    // Шаг 8а требует, чтобы клиент перестал РЕШАТЬ и только показывал. Перебрать
+    // места решений по исходникам нельзя: u_EventGen вызывают из полутора сотен
+    // точек, и какие из них живы в одиночной игре - вопрос к замеру, а не к
+    // чтению. Зато горло у всех решений одно: наружу они уходят только отсюда.
+    // Считаем по типу сообщения и, для M_EVENT, по типу события. Что попало в
+    // перепись - тем клиент и распоряжается, и список полон по построению.
+    //
+    // Только на кукле: у хоста этот же вызов идёт в собственный сервер через
+    // psNET_direct_connect и решением стороны не является.
+    if (IsPuppetClient())
+    {
+        constexpr u32 MSG_MAX = 64;
+        constexpr u32 EV_MAX = 96;
+        constexpr u32 SECT_MAX = 48;
+        static u32 s_msg[MSG_MAX] = {};
+        static u32 s_ev[EV_MAX] = {};
+        static string64 s_sect_name[SECT_MAX] = {};
+        static u32 s_sect_count[SECT_MAX] = {};
+        static u32 s_sect_used = 0;
+        static u32 s_total = 0;
+        static u32 s_report = 0;
+
+        u16 msg = u16(-1);
+        u16 ev = u16(-1);
+        if (P.B.count >= sizeof(u16))
+            std::memcpy(&msg, P.B.data, sizeof(u16));
+        // Раскладка события задаётся u_EventGen: u16 сообщение, u32 время
+        // сервера, u16 тип события, u16 адресат.
+        if (msg == M_EVENT && P.B.count >= sizeof(u16) + sizeof(u32) + sizeof(u16))
+            std::memcpy(&ev, P.B.data + sizeof(u16) + sizeof(u32), sizeof(u16));
+
+        // net108: одного числа спавнов мало. Счёт сказал "98 M_SPAWN", но не
+        // сказал, кто их шлёт, и правка ушла не в ту из двух одноимённых
+        // spawn_supplies. Имя секции отвечает на это сразу: Spawn_Write кладёт
+        // s_name первым полем тела, строкой с нулём на конце.
+        if (msg == M_SPAWN && P.B.count > sizeof(u16))
+        {
+            pcstr sect = (pcstr)(P.B.data + sizeof(u16));
+            const u32 room = P.B.count - sizeof(u16);
+            if (std::memchr(sect, 0, room)) // строка закончилась внутри пакета
+            {
+                u32 slot = 0;
+                for (; slot < s_sect_used; ++slot)
+                    if (0 == xr_strcmp(s_sect_name[slot], sect))
+                        break;
+                if (slot == s_sect_used && s_sect_used < SECT_MAX)
+                {
+                    xr_strcpy(s_sect_name[s_sect_used], sect);
+                    s_sect_count[s_sect_used] = 0;
+                    ++s_sect_used;
+                }
+                if (slot < SECT_MAX)
+                    ++s_sect_count[slot];
+            }
+        }
+
+        if (msg < MSG_MAX)
+            ++s_msg[msg];
+        if (ev < EV_MAX)
+            ++s_ev[ev];
+        ++s_total;
+
+        if (!s_report)
+            s_report = Device.dwTimeGlobal;
+        else if (Device.dwTimeGlobal - s_report >= 1000)
+        {
+            s_report = Device.dwTimeGlobal;
+
+            string4096 line;
+            string128 one; // имя секции плюс счётчик - в string64 может не влезть
+            xr_sprintf(line, "~ puppet sends: total=%u | msg:", s_total);
+            for (u32 i = 0; i < MSG_MAX; ++i)
+                if (s_msg[i])
+                {
+                    xr_sprintf(one, " m%u=%u", i, s_msg[i]);
+                    xr_strcat(line, one);
+                }
+
+            xr_strcat(line, " | events:");
+            bool any = false;
+            for (u32 i = 0; i < EV_MAX; ++i)
+                if (s_ev[i])
+                {
+                    xr_sprintf(one, " ge%u=%u", i, s_ev[i]);
+                    xr_strcat(line, one);
+                    any = true;
+                }
+            if (!any)
+                xr_strcat(line, " -");
+
+            if (s_sect_used)
+            {
+                xr_strcat(line, " | spawn:");
+                for (u32 i = 0; i < s_sect_used; ++i)
+                {
+                    xr_sprintf(one, " %s=%u", s_sect_name[i], s_sect_count[i]);
+                    xr_strcat(line, one);
+                }
+            }
+
+            Msg("%s", line);
+
+            std::memset(s_msg, 0, sizeof(s_msg));
+            std::memset(s_ev, 0, sizeof(s_ev));
+            std::memset(s_sect_count, 0, sizeof(s_sect_count));
+            s_sect_used = 0;
+            s_total = 0;
+        }
+    }
     // optimize the case when server located in our memory
     if (psNET_direct_connect)
     {

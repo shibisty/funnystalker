@@ -551,6 +551,50 @@ bool SdkLightIsActive(int id)
     return slot && slot->light->get_active();
 }
 
+bool SdkLightEnsure(int id)
+{
+    // net91: слот с конкретным номером - у клиента идентификаторы приходят от
+    // хоста, а SdkLightAdd раздаёт их сам и первым же несовпадением развёл бы
+    // лампы по разным номерам.
+    if (id < 0 || !GEnv.Render)
+        return false;
+    if (LightAt(id))
+        return true;
+
+    auto* slot = xr_new<SdkLight>();
+    slot->light = GEnv.Render->light_create();
+    if (!slot->light)
+    {
+        xr_delete(slot);
+        return false;
+    }
+    ApplyLightParams(*slot);
+
+    if (static_cast<size_t>(id) >= s_lights.size())
+        s_lights.resize(static_cast<size_t>(id) + 1, nullptr);
+    s_lights[id] = slot;
+    return true;
+}
+
+bool SdkLightGetState(int id, int& type, float& r, float& g, float& b, float& brightness, float& range,
+    float& coneDegrees, bool& shadow, bool& active, Fvector& position, Fvector& direction)
+{
+    SdkLight* slot = LightAt(id);
+    if (!slot)
+        return false;
+
+    type = slot->type;
+    r = slot->r;
+    g = slot->g;
+    b = slot->b;
+    brightness = slot->brightness;
+    range = slot->range;
+    coneDegrees = slot->cone;
+    shadow = slot->shadow;
+    active = slot->light && slot->light->get_active();
+    return SdkLightGetPosition(id, position, direction);
+}
+
 bool SdkLightGetPosition(int id, Fvector& position, Fvector& direction)
 {
     SdkLight* slot = LightAt(id);

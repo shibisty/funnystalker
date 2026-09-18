@@ -8,6 +8,7 @@
 
 #include "xrMessages.h"
 #include "CharacterPhysicsSupport.h"
+#include "Level.h" // net103: урон от столкновения шлёт только сервер
 void CPHCollisionDamageReceiver::BoneInsert(u16 id, float k)
 {
     R_ASSERT2(FindBone(id) == m_controled_bones.end(), "duplicate bone!");
@@ -37,6 +38,15 @@ void CPHCollisionDamageReceiver::Init()
 const static float hit_threthhold = 5.f;
 void CPHCollisionDamageReceiver::CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos)
 {
+    // net103: столкновение, случившееся ТОЛЬКО в мире клиента, слало отсюда
+    // настоящий GE_HIT хосту - единственное место, где клиентская физика
+    // меняла авторитетное состояние. А физика у клиента расходится
+    // гарантированно: он крутит весь мир ODE каждым кадром и ещё от трёх до
+    // семидесяти шагов в коррекции 25 раз в секунду, против состояния,
+    // которое сервер присылает 25 раз в секунду. Урон решает сервер.
+    if (!OnServer())
+        return;
+
     DAMAGE_BONES_I i = FindBone(bone_id);
     if (i == m_controled_bones.end())
         return;

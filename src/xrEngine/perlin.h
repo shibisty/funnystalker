@@ -1,6 +1,8 @@
 #ifndef perlinH
 #define perlinH
 
+#include "xrCore/_random.h" // net97: свой генератор вместо общего rand()
+
 #define PERLIN_SAMPLE_SIZE 256
 
 class ENGINE_API CPerlinNoiseCustom
@@ -8,6 +10,12 @@ class ENGINE_API CPerlinNoiseCustom
 protected:
     int mSeed;
     bool mReady{};
+
+    // net97: таблицы шума заполнялись сишным rand(), а mSeed ставился через
+    // srand() - то есть погода сбрасывала глобальный поток, из которого берут
+    // знак разброса пули и критический удар кровососа. Свой генератор делает
+    // шум ровно таким же воспроизводимым от mSeed, но никого больше не трогает.
+    CRandom mNoiseRandom;
 
     int p[PERLIN_SAMPLE_SIZE + PERLIN_SAMPLE_SIZE + 2];
 

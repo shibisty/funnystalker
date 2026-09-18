@@ -34,13 +34,13 @@ void CPerlinNoise1D::init()
     for (i = 0; i < B; i++)
     {
         p[i] = i;
-        g1[i] = (float)((rand() % (B + B)) - B) / B;
+        g1[i] = (float)(mNoiseRandom.randI(B + B) - B) / B; // net97
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = mNoiseRandom.randI(B)]; // net97
         p[j] = k;
     }
 
@@ -60,7 +60,7 @@ float CPerlinNoise1D::noise(float arg)
 
     if (!mReady)
     {
-        srand(mSeed);
+        mNoiseRandom.seed(mSeed); // net97: свой поток, а не общий сишный
         mReady = true;
         init();
     }
@@ -123,14 +123,14 @@ void CPerlinNoise2D::init()
     {
         p[i] = i;
         for (j = 0; j < 2; j++)
-            g2[i][j] = (float)((rand() % (B + B)) - B) / B;
+            g2[i][j] = (float)(mNoiseRandom.randI(B + B) - B) / B; // net97
         normalize(g2[i]);
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = mNoiseRandom.randI(B)]; // net97
         p[j] = k;
     }
 
@@ -150,7 +150,7 @@ float CPerlinNoise2D::noise(const Fvector2& vec)
 
     if (!mReady)
     {
-        srand(mSeed);
+        mNoiseRandom.seed(mSeed); // net97: свой поток, а не общий сишный
         mReady = true;
         init();
     }
@@ -225,14 +225,14 @@ void CPerlinNoise3D::init()
     {
         p[i] = i;
         for (j = 0; j < 3; j++)
-            g3[i][j] = (float)((rand() % (B + B)) - B) / B;
+            g3[i][j] = (float)(mNoiseRandom.randI(B + B) - B) / B; // net97
         normalize(g3[i]);
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = mNoiseRandom.randI(B)]; // net97
         p[j] = k;
     }
 
@@ -252,7 +252,7 @@ float CPerlinNoise3D::noise(const Fvector3& vec)
 
     if (!mReady)
     {
-        srand(mSeed);
+        mNoiseRandom.seed(mSeed); // net97: свой поток, а не общий сишный
         mReady = true;
         init();
     }

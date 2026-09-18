@@ -173,6 +173,8 @@ void CEnvironment::SetWeather(shared_str name, bool forced)
     if (name.size())
     {
         //. bAlready = true;
+        ++m_weather_revision; // net86: клиенту - чтобы отличить повтор от новой смены
+        m_weather_forced = forced;
         auto it = WeatherCycles.find(name);
         if (it == WeatherCycles.end())
         {
@@ -213,6 +215,7 @@ bool CEnvironment::SetWeatherFX(shared_str name)
         return false;
     if (name.size())
     {
+        ++m_weather_revision; // net86
         auto it = WeatherFXs.find(name);
         R_ASSERT3(it != WeatherFXs.end(), "Invalid weather effect name.", name.c_str());
         EnvVec* PrevWeather = CurrentWeather;

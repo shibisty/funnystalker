@@ -89,8 +89,29 @@ void CPHObject::spatial_move()
     m_flags.set(st_dirty, TRUE);
 }
 
+static pcstr ph_character_name(CPHObject* o); // net93
+
 void CPHObject::Collide()
 {
+    // net93: страховка от нечисловых координат. Оболочка, которую унесло в NaN,
+    // стоит в столкновении со статикой уровня ~150 мс за шаг - отсюда и брался
+    // полуторасекундный кадр. Источник NaN у гранаты закрыт в CExplosive
+    // (ненормированное направление взрывной волны), но сама проверка остаётся:
+    // NaN в физике может прийти откуда угодно, а цена у него всегда такая же.
+    // Такой объект в этом шаге просто не сталкиваем - и говорим об этом вслух.
+    if (!_valid(spatial.sphere.P) || !_valid(spatial.sphere.R) || !_valid(AABB))
+    {
+        static u32 s_nan_report = 0;
+        if (Device.dwTimeGlobal - s_nan_report > 1000)
+        {
+            s_nan_report = Device.dwTimeGlobal;
+            Msg("! ph collide: object at non-finite coords, collision skipped | %s type=%d raymotion=%d",
+                ph_character_name(this), int(CastType()), int(IsRayMotion()));
+        }
+        m_flags.set(st_dirty, FALSE);
+        return;
+    }
+
     if (m_flags.test(fl_ray_motions))
     {
         CPHMoveStorage* tracers = MoveStorage();

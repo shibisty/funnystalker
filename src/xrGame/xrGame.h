@@ -197,6 +197,23 @@ XRGAME_API bool __cdecl xrGameObjectPinned(u32 id);
 // Из CLevel::OnFrame: заново накладывает масштаб, который движок не хранит.
 XRGAME_API void __cdecl xrGameSdkFrame();
 
+// net87: правка SDK, пришедшая с хоста по сети. Клиент применяет её тем же
+// кодом, которым хост применяет свою (SdkApplyTransform), поэтому объект
+// встаёт ровно так же. Возвращает false, если объекта с таким id здесь нет.
+XRGAME_API bool __cdecl xrGameSdkApplyRemoteEdit(u32 id, const Fvector& position, const Fvector& angles,
+    const Fvector& scale, bool pinned, bool with_transform, pcstr visual);
+
+// net91: лампа SDK, пришедшая с хоста. Свет, поставленный в SDK, это рендерный
+// источник в процессе хоста, а не сущность мира, поэтому сам по себе он до
+// клиента не доезжал. present=false означает «лампу убрали».
+XRGAME_API bool __cdecl xrGameSdkApplyRemoteLight(u32 id, bool present, bool active, bool shadow, int type,
+    float r, float g, float b, float brightness, float range, float coneDegrees, const Fvector& position,
+    const Fvector& direction);
+
+// Гасит лампы, заведённые по сети. Зовётся из CLevel::net_Stop: ref_light не
+// должен пережить рендер.
+XRGAME_API void __cdecl xrGameSdkNetLightsReset();
+
 XRGAME_API u32 __cdecl xrGameCommunityList(pstr buffer, u32 size);
 XRGAME_API bool __cdecl xrGameCommunityRelationGet(pcstr from, pcstr to, int* out);
 XRGAME_API bool __cdecl xrGameCommunityRelationSet(pcstr from, pcstr to, int value);

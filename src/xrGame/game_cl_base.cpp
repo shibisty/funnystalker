@@ -91,6 +91,40 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
         if (OldTime > GameEnvironmentTime)
             GamePersistent().Environment().Invalidate();
     }
+
+    // net82: погода (пишется в game_sv_base.cpp, net_Export_GameTime). Цикл
+    // ставим без forced - переход идёт обычной интерполяцией, как на хосте;
+    // эффект (выброс) запускаем, если он идёт на сервере, а у нас ещё нет.
+    u32 revision;
+    P.r_u32(revision);
+    const bool forced = !!P.r_u8();
+    string256 cycle, wfx;
+    P.r_stringZ_s(cycle);
+    P.r_stringZ_s(wfx);
+    CEnvironment& env = GamePersistent().Environment();
+    const shared_str current = env.GetWeatherCycle();
+
+    // net86: применяем, когда сервер сообщил о НОВОЙ смене (своя ревизия) или
+    // когда имя цикла всё-таки разошлось - второе спасает того, кто подключился
+    // в середине. Флаг forced приезжает от того, кто менял погоду (в SDK это
+    // галочка): резко - сразу пересобрать окружение, плавно - как обычно.
+    static u32 s_applied_revision = u32(-1);
+    const bool name_differs = cycle[0] && (!current.size() || 0 != xr_strcmp(current.c_str(), cycle));
+    if (cycle[0] && (revision != s_applied_revision || name_differs))
+    {
+        s_applied_revision = revision;
+        if (name_differs || forced)
+        {
+            Msg("* weather: %s -> %s (from server, %s)", current.size() ? current.c_str() : "-", cycle,
+                forced ? "forced" : "smooth");
+            env.SetWeather(cycle, forced);
+        }
+    }
+    if (wfx[0] && !env.IsWFXPlaying())
+    {
+        Msg("* weather fx: %s (from server)", wfx);
+        env.SetWeatherFX(wfx);
+    }
 }
 
 struct not_exsiting_clients_deleter

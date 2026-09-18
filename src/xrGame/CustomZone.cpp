@@ -1266,6 +1266,14 @@ void CCustomZone::ZoneDisable() { SwitchZoneState(eZoneStateDisabled); };
 
 void CCustomZone::BornArtefact()
 {
+    // net103: рождение артефакта - решение о состоянии мира, а не картинка.
+    // У клиента-марионетки IsGameTypeSingle() истинно, поэтому выброс считался
+    // и здесь: свой бросок кубика, свой PrefetchArtefacts, а тот уходит в
+    // Level().spawn_item, который с клиента шлёт серверу запрос на спавн. Итог -
+    // артефакт мог родиться дважды. Считает сервер.
+    if (!OnServer())
+        return;
+
     if (!m_zone_flags.test(eSpawnBlowoutArtefacts) || m_SpawnedArtefacts.empty())
         return;
 

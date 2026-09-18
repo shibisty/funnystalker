@@ -97,6 +97,17 @@ ENGINE_API bool SdkLightActivate(int id, bool on);
 ENGINE_API bool SdkLightIsActive(int id);
 ENGINE_API bool SdkLightGetPosition(int id, Fvector& position, Fvector& direction);
 
+// net91: свет, поставленный в SDK хоста, живёт только в его процессе - это
+// рендерный ref_light, а не сущность мира, поэтому сеть о нём не знает и у
+// клиента его нет. Эти две функции дают каналу репликации то, чего не хватало:
+// снять состояние лампы целиком и завести лампу с ЗАДАННЫМ номером, чтобы
+// идентификаторы у клиента совпадали с хостовыми. Позиция отдаётся уже
+// разрешённой: у лампы, привязанной к камере, - позиция камеры, потому что у
+// клиента своя камера и «следовать» ему нечему.
+ENGINE_API bool SdkLightGetState(int id, int& type, float& r, float& g, float& b, float& brightness,
+    float& range, float& coneDegrees, bool& shadow, bool& active, Fvector& position, Fvector& direction);
+ENGINE_API bool SdkLightEnsure(int id); // заводит лампу в слоте id, если его ещё нет
+
 // Call once per frame: puts every light where it belongs. Separate from
 // ProcessCam because the camera light must also work with the actor's camera.
 ENGINE_API void SdkLightFrame();
