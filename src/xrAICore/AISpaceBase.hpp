@@ -32,6 +32,9 @@ protected:
     void Unload(bool reload);
     void Initialize();
     void Validate(u32 levelId) const;
+    // net84: сверка геймдаты со всеми уровнями графа - зовётся из SetGameGraph,
+    // то есть один раз при загрузке графа, до первого перехода.
+    void ValidateGameData() const;
     void patrol_path_storage_raw(IReader& stream);
     void patrol_path_storage(IReader& stream);
     void SetGameGraph(CGameGraph* gameGraph);

@@ -66,7 +66,15 @@ bool CLevel::net_start_client2()
 void rescan_mp_archives()
 {
     ZoneScoped;
-    FS_Path* mp_archs_path = FS.get_path("$game_arch_mp$");
+    // net95: пересканирование архивов карт мультиплеера - тех, что клиент мог
+    // скачать с сервера. Псевдоним $game_arch_mp$ объявлен не во всех играх: в
+    // ТЧ он закомментирован намеренно (геймдата распакована на диск, .db не
+    // нужны), а FS.get_path(pcstr) на незнакомый псевдоним падает с R_ASSERT.
+    // Паре хост-клиент в одном процессе качать нечего в принципе, так что
+    // отсутствие пути - это не ошибка, а «сканировать нечего».
+    FS_Path* mp_archs_path = nullptr;
+    if (!FS.get_path("$game_arch_mp$", &mp_archs_path))
+        return;
     FS.rescan_path(mp_archs_path->m_Path, mp_archs_path->m_Flags.is(FS_Path::flRecurse));
 }
 

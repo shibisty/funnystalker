@@ -16,6 +16,7 @@
 #include "file_transfer.h"
 #include "Message_Filter.h"
 #include "xrPhysics/IPHWorld.h"
+#include "xrGame.h" // net87: приём правок SDK
 
 extern LPCSTR map_ver_string;
 pstr remove_version_option(LPCSTR opt_str, pstr new_opt_str, u32 new_opt_str_size)
@@ -161,6 +162,53 @@ void CLevel::ClientReceive()
 
             u32 NumSteps = physics_world()->CalcNumSteps(dTime);
             SetNumCrSteps(NumSteps);
+        }
+        break;
+        case M_SDK_EDIT:
+        {
+            // net87: правка объекта из SDK хоста - положение/поворот/масштаб,
+            // закрепление и визуал. Применяем тем же кодом, что и хост.
+            u16 id;
+            P->r_u16(id);
+            u8 flags;
+            P->r_u8(flags);
+            Fvector position, angles, scale;
+            P->r_vec3(position);
+            P->r_vec3(angles);
+            P->r_vec3(scale);
+            string256 visual;
+            P->r_stringZ_s(visual);
+            xrGameSdkApplyRemoteEdit(
+                id, position, angles, scale, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) ? visual : "");
+        }
+        break;
+        case M_SDK_LIGHT:
+        {
+            // net91: лампа из SDK хоста. Заводим её у себя под тем же номером.
+            u16 id;
+            P->r_u16(id);
+            u8 flags;
+            P->r_u8(flags);
+            const bool present = (flags & 1) != 0;
+            const bool active = (flags & 2) != 0;
+            const bool shadow = (flags & 4) != 0;
+            u8 type = 0;
+            float r = 0.f, g = 0.f, b = 0.f, brightness = 0.f, range = 0.f, cone = 0.f;
+            Fvector position{}, direction{ 0.f, 0.f, 1.f };
+            if (present)
+            {
+                P->r_u8(type);
+                P->r_float(r);
+                P->r_float(g);
+                P->r_float(b);
+                P->r_float(brightness);
+                P->r_float(range);
+                P->r_float(cone);
+                P->r_vec3(position);
+                P->r_vec3(direction);
+            }
+            xrGameSdkApplyRemoteLight(
+                id, present, active, shadow, int(type), r, g, b, brightness, range, cone, position, direction);
         }
         break;
         case M_COMPRESSED_UPDATE_OBJECTS:

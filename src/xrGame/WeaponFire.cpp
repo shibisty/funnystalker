@@ -29,7 +29,11 @@ float _nrand(float sigma)
     {
         y = -logf(Random.randF());
     } while (Random.randF() > expf(-_sqr(y - 1.0f) * 0.5f));
-    if (rand() & 0x1)
+    // net97: знак разброса брался из сишного rand() - третьего глобального
+    // потока, который нигде не сеется и который вдобавок сбрасывает srand() из
+    // шума погоды. Величину разброса даёт Random двумя строками выше; берём
+    // оттуда и знак, чтобы у пули был один источник случайности, а не два.
+    if (Random.randI(2))
         return y * sigma * ONE_OVER_SIGMA_EXP;
     else
         return -y * sigma * ONE_OVER_SIGMA_EXP;

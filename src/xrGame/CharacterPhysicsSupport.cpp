@@ -585,6 +585,48 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 
         UpdateDeathAnims();
 
+        // net98: «скукоживание» трупа - кости рагдолла сходятся в одну точку.
+        // Видели дважды: при перетаскивании трупа через SDK и теперь сами
+        // собой. Общее у обоих случаев - оболочка скелета, поэтому меряем её
+        // саму: габарит облака элементов. У лежащего человека он около метра с
+        // лишним по длинной стороне; всё, что схлопнулось ниже 0.4 м, - это
+        // сложившийся скелет, а не поза. Считаем раз в 500 мс и только для
+        // мёртвых, чтобы не платить за живых.
+        {
+            static u32 s_collapse_last = 0;
+            const u16 elements = m_pPhysicsShell->get_ElementsNumber();
+            if (!m_EntityAlife.g_Alive() && elements > 1 && Device.dwTimeGlobal - s_collapse_last > 500)
+            {
+                Fvector lo{ flt_max, flt_max, flt_max };
+                Fvector hi{ -flt_max, -flt_max, -flt_max };
+                u16 counted = 0;
+                for (u16 i = 0; i < elements; ++i)
+                {
+                    CPhysicsElement* element = m_pPhysicsShell->get_ElementByStoreOrder(i);
+                    if (!element)
+                        continue;
+                    Fvector pos;
+                    element->GetGlobalPositionDynamic(&pos);
+                    if (!_valid(pos))
+                        continue;
+                    lo.x = _min(lo.x, pos.x); lo.y = _min(lo.y, pos.y); lo.z = _min(lo.z, pos.z);
+                    hi.x = _max(hi.x, pos.x); hi.y = _max(hi.y, pos.y); hi.z = _max(hi.z, pos.z);
+                    ++counted;
+                }
+                if (counted > 1)
+                {
+                    const float dx = hi.x - lo.x, dy = hi.y - lo.y, dz = hi.z - lo.z;
+                    if (_max(dx, _max(dy, dz)) < 0.4f)
+                    {
+                        s_collapse_last = Device.dwTimeGlobal;
+                        Msg("! ph collapse: %s [%u] elements=%u/%u size=%.2fx%.2fx%.2f at %.1f,%.1f,%.1f",
+                            m_EntityAlife.cName().c_str(), u32(m_EntityAlife.ID()), u32(counted), u32(elements), dx,
+                            dy, dz, (lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f);
+                    }
+                }
+            }
+        }
+
         m_character_shell_control.UpdateFrictionAndJointResistanse(m_pPhysicsShell);
     }
     // else if ( !m_EntityAlife.g_Alive( ))

@@ -552,12 +552,14 @@ void CLevel::OnFrame()
             GameTaskManager().UpdateTasks();
         }
     }
+
     // Inherited update
     inherited::OnFrame();
 
     // После обновления объектов: XFORM к этому моменту уже переписан физикой и
     // анимацией, и наложить редакторский масштаб можно только теперь.
     xrGameSdkFrame();
+
     // Draw client/server stats
     if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
     {
@@ -1044,9 +1046,11 @@ void CLevel::make_NetCorrectionPrediction()
             // принятых оружием за секунду (подозреваемый в дрожании HUD).
             // ObjectsNumber() в IPHWorld доступен только в DEBUG - без общего
             // счётчика активных физ. объектов, оставляем то, что есть.
-            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u", s_calls,
+            // net50: кто именно в pObjects4CrPr (на клиенте стабильно objects=1).
+            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u first=%s", s_calls,
                 s_steps, Device.dwTimeGlobal - s_report_time, u32(pObjects4CrPr.size()), u32(pActors4CrPr.size()),
-                GetStatistic().getPing(), g_wpn_state_events);
+                GetStatistic().getPing(), g_wpn_state_events,
+                (!pObjects4CrPr.empty() && pObjects4CrPr[0]) ? pObjects4CrPr[0]->cName().c_str() : "-");
             g_wpn_state_events = 0;
             s_report_time = Device.dwTimeGlobal;
             s_calls = 0;
@@ -1109,13 +1113,37 @@ void CLevel::PhisStepsCallback(u32 Time0, u32 Time1)
 void CLevel::SetNumCrSteps(u32 NumSteps)
 {
     m_bNeed_CrPr = true;
+
+    // net85: число шагов коррекции считается из dTime = timeServer - timeReceive
+    // + ping, то есть из оценки серверного времени. Стоит этой оценке дёрнуться
+    // (а она дёргается: строки "clock reset" с дрейфом в 5-13 секунд), и dTime
+    // превращается в секунды, а CalcNumSteps - в сотни ПОЛНЫХ шагов мира физики
+    // внутри одного кадра. Замер у клиента сразу после броска гранаты:
+    // "crpr: calls=1 steps=153 in 1514 ms" при обычных ~11 шагах на вызов, кадр
+    // 1.5 с целиком в игровой логике, и следом второй такой же - длинный кадр
+    // снова увеличивает дрейф. Это и есть "фриз на взрыве": взрыв лишь делает
+    // первый кадр дорогим, а в секунды его растягивает эта петля.
+    //
+    // Ограничение в коде было и раньше, но только под ключом отладки
+    // (g_bDebugDumpPhysicsStep в make_NetCorrectionPrediction), то есть в релизе
+    // число шагов не ограничено ничем. Предсказание дальше 10 шагов (0.2 с) и
+    // так бессмысленно: за ним придёт следующий апдейт.
+    constexpr u32 max_correction_steps = 10;
+    if (NumSteps > max_correction_steps)
+    {
+        static u32 s_last_report = 0;
+        if (Device.dwTimeGlobal - s_last_report > 1000)
+        {
+            s_last_report = Device.dwTimeGlobal;
+            Msg("~ crpr: %u correction steps requested, clamped to %u (server time estimate jumped?)", NumSteps,
+                max_correction_steps);
+        }
+        NumSteps = max_correction_steps;
+    }
+
     if (m_dwNumSteps > NumSteps)
         return;
     m_dwNumSteps = NumSteps;
-    if (m_dwNumSteps > 1000000)
-    {
-        VERIFY(0);
-    }
 }
 
 ALife::_TIME_ID CLevel::GetStartGameTime() { return (game->GetStartGameTime()); }

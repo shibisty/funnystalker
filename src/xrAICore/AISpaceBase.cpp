@@ -129,6 +129,143 @@ void AISpaceBase::patrol_path_storage(IReader& stream)
     m_patrol_path_storage->load(stream);
 }
 
+// net84: проверка целостности геймдаты одним проходом по всем уровням графа.
+//
+// Раньше несовпадение GUID или несобранный уровень всплывали только на самом
+// переходе: игра падала на R_ASSERT в Load, а какой именно уровень испорчен и
+// чем - приходилось выяснять руками (дважды за один день это стоило часов).
+// Данные для ответа есть уже в момент загрузки графа, до того как игрок куда-то
+// пойдёт. Здесь мы называем все проблемы сразу и ничего не роняем: жёсткие
+// проверки на переходе остаются на своём месте и по-прежнему ловят то, что сюда
+// не попало.
+void AISpaceBase::ValidateGameData() const
+{
+    if (GEnv.isDedicatedServer || !m_game_graph)
+        return;
+
+    ZoneScoped;
+
+    CTimer timer;
+    timer.Start();
+
+    CGameGraph& graph = game_graph();
+    const CGameGraph::CHeader& gameHeader = graph.header();
+
+    // У CS/CoP кросс-таблицы лежат внутри самого графа, и достать любую можно
+    // прямо здесь. У SoC это отдельный файл рядом с уровнем, который читается
+    // через $level$ - без загруженного уровня его не открыть, поэтому там
+    // сверяем только level.ai.
+    const bool embedded_cross_tables = gameHeader.version() >= XRAI_VERSION_PRIQUEL;
+
+    Msg("* gamedata check: game graph v%u, guid %016llx%016llx, %u level(s)%s", u32(gameHeader.version()),
+        gameHeader.guid().g[0], gameHeader.guid().g[1], u32(gameHeader.levels().size()),
+        embedded_cross_tables ? "" : " (cross tables are per-level files, not checked here)");
+
+    u32 missing = 0, mismatched = 0;
+
+    for (const auto& pair : gameHeader.levels())
+    {
+        const GameGraph::SLevel& level = pair.second;
+        pcstr name = level.name().c_str();
+        const u32 id = u32(level.id());
+
+        string_path folder, relative, full;
+        strconcat(sizeof(folder), folder, name, "\\");
+
+        // Тот же набор, по которому движок решает, что уровень вообще собран
+        // (IGame_Persistent::Level_Append). Без него переход не состоится, даже
+        // если AI-сетка на месте.
+        bool files_ok = true;
+        for (pcstr file : { "level", "level.ltx", "level.geom", "level.cform" })
+        {
+            strconcat(sizeof(relative), relative, folder, file);
+            if (!FS.exist("$game_levels$", relative))
+            {
+                Msg("! gamedata check: level '%s' (id %u): %s is missing", name, id, relative);
+                files_ok = false;
+            }
+        }
+
+        strconcat(sizeof(relative), relative, folder, LEVEL_GRAPH_NAME);
+        if (!FS.exist(full, "$game_levels$", relative))
+        {
+            Msg("! gamedata check: level '%s' (id %u): %s is missing - AI is not compiled for this level", name, id,
+                relative);
+            ++missing;
+            continue;
+        }
+        if (!files_ok)
+            ++missing;
+
+        // Читаем только заголовок: level.ai весит десятки мегабайт, а нужны
+        // первые sizeof(hdrNODES) байт.
+        hdrNODES header = {};
+        IReader* reader = FS.r_open(full);
+        if (!reader || reader->elapsed() < int(sizeof(header)))
+        {
+            Msg("! gamedata check: level '%s' (id %u): %s is unreadable or truncated", name, id, relative);
+            if (reader)
+                FS.r_close(reader);
+            ++missing;
+            continue;
+        }
+        reader->r(&header, sizeof(header));
+        FS.r_close(reader);
+
+        bool ok = true;
+        if (header.version < XRAI_VERSION_ALLOWED || header.version > XRAI_CURRENT_VERSION)
+        {
+            Msg("! gamedata check: level '%s' (id %u): level.ai version %u, engine supports %u..%u", name, id,
+                header.version, u32(XRAI_VERSION_ALLOWED), u32(XRAI_CURRENT_VERSION));
+            ok = false;
+        }
+        if (header.guid != level.guid())
+        {
+            Msg("! gamedata check: level '%s' (id %u): level.ai guid %016llx%016llx, game graph expects "
+                "%016llx%016llx - a transition to this level would fail",
+                name, id, header.guid.g[0], header.guid.g[1], level.guid().g[0], level.guid().g[1]);
+            ok = false;
+        }
+
+        if (embedded_cross_tables)
+        {
+            graph.set_current_level(level.id());
+            const CGameLevelCrossTable::CHeader& cross = graph.cross_table().header();
+            if (cross.level_guid() != header.guid)
+            {
+                Msg("! gamedata check: level '%s' (id %u): cross table does not correspond to the AI-map - "
+                    "%016llx%016llx vs %016llx%016llx",
+                    name, id, cross.level_guid().g[0], cross.level_guid().g[1], header.guid.g[0], header.guid.g[1]);
+                ok = false;
+            }
+            if (cross.game_guid() != gameHeader.guid())
+            {
+                Msg("! gamedata check: level '%s' (id %u): cross table does not correspond to the game graph - "
+                    "%016llx%016llx vs %016llx%016llx",
+                    name, id, cross.game_guid().g[0], cross.game_guid().g[1], gameHeader.guid().g[0],
+                    gameHeader.guid().g[1]);
+                ok = false;
+            }
+            if (cross.level_vertex_count() != header.count)
+            {
+                Msg("! gamedata check: level '%s' (id %u): cross table knows %u vertices, level.ai has %u", name, id,
+                    cross.level_vertex_count(), header.count);
+                ok = false;
+            }
+        }
+
+        if (!ok)
+            ++mismatched;
+    }
+
+    if (missing || mismatched)
+        Msg("! gamedata check: %u level(s) in %.3fs - %u incomplete, %u mismatched, see '!' lines above",
+            u32(gameHeader.levels().size()), timer.GetElapsed_sec(), missing, mismatched);
+    else
+        Msg("* gamedata check: %u level(s) in %.3fs - everything matches", u32(gameHeader.levels().size()),
+            timer.GetElapsed_sec());
+}
+
 void AISpaceBase::SetGameGraph(CGameGraph* gameGraph)
 {
     if (gameGraph)
@@ -137,6 +274,7 @@ void AISpaceBase::SetGameGraph(CGameGraph* gameGraph)
         m_game_graph = gameGraph;
         xr_delete(m_graph_engine);
         m_graph_engine = xr_new<CGraphEngine>(game_graph().header().vertex_count());
+        ValidateGameData(); // net84
     }
     else
     {

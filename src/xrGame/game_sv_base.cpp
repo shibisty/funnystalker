@@ -10,6 +10,7 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrNetServer/NET_Messages.h"
+#include "xrEngine/Environment.h" // net82: погода уходит клиенту вместе со временем
 
 #include "debug_renderer.h"
 #include "xrGameSpyServer.h"
@@ -345,6 +346,17 @@ void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
     P.w_u64(GetEnvironmentGameTime());
     P.w_float(GetEnvironmentGameTimeFactor());
     //#endif
+    // net82: погода. Время синхронизировалось, а погода - нет: цикл задаёт
+    // SetWeather, а его зовут только скрипты (level.set_weather), и живут они
+    // на хосте. У клиента оставался тот цикл, с которым он загрузился. Кладём
+    // в тот же пакет имя цикла и, если играет эффект (выброс), его имя.
+    CEnvironment& env = g_pGamePersistent->Environment();
+    const shared_str cycle = env.GetWeatherCycle();
+    const shared_str wfx = env.IsWFXPlaying() ? env.GetWeather() : shared_str();
+    P.w_u32(env.GetWeatherRevision()); // net86: номер смены
+    P.w_u8(env.GetWeatherForced() ? 1 : 0); // net86: резко или плавно - как выбрали в SDK
+    P.w_stringZ(cycle.size() ? cycle.c_str() : "");
+    P.w_stringZ(wfx.size() ? wfx.c_str() : "");
 };
 
 void game_sv_GameState::OnPlayerConnect(ClientID /**id_who**/) { signal_Syncronize(); }

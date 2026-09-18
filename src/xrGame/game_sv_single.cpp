@@ -138,6 +138,13 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
     };
     spawn_child("novice_outfit", 0);
     spawn_child("wpn_pm", 0);
+    // net82: фонарик. Механика переключения у второго игрока работает целиком
+    // (kTORCH -> GE_INV_ACTION -> IR_OnKeyboardPress на хосте -> CTorch::Switch
+    // -> флаг в net_Export -> net_Import у клиента), не хватало самого предмета:
+    // актёр клиента спавнится пустым, а фонарь в ЧН - обычный предмет слота 9
+    // (device_torch, slot=9, default_to_ruck=false), и только из слота он
+    // цепляется к костяку (CTorch::can_be_attached -> inventory().InSlot).
+    spawn_child("device_torch", 0);
     const u16 box_size = pSettings->r_u16("ammo_9x18_fmj", "box_size");
     for (u16 left = 60; left; )
     {
@@ -145,7 +152,8 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
         spawn_child("ammo_9x18_fmj", in_box);
         left -= in_box;
     }
-    Msg("* single/listen: start kit for client 0x%08x: novice_outfit, wpn_pm, 60 x ammo_9x18_fmj", id_who.value());
+    Msg("* single/listen: start kit for client 0x%08x: novice_outfit, wpn_pm, device_torch, 60 x ammo_9x18_fmj",
+        id_who.value());
 }
 
 // Переписать владельца сущности и всех её детей (предметов в инвентаре) на

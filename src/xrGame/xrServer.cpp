@@ -11,6 +11,8 @@
 #include "game_sv_mp.h"
 #include "game_cl_base_weapon_usage_statistic.h"
 #include "ai_space.h"
+#include "alife_simulator.h"        // net96: настоящее имя спавна - у симулятора
+#include "alife_spawn_registry.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "Common/object_broker.h"
 #include "xrEngine/Engine.h"
@@ -1030,7 +1032,22 @@ void xrServer::net_DescribeGame(GameDescriptionData& descr)
     if (g_pGamePersistent)
     {
         xr_strcpy(descr.game_type, g_pGamePersistent->m_game_params.m_game_type);
-        xr_strcpy(descr.spawn_name, g_pGamePersistent->m_game_params.m_game_or_spawn);
+
+        // net96: m_game_or_spawn - это «имя спавна ИЛИ имя сохранения»: нулевое
+        // поле в разборе строки сервера (IGame_Persistent::params). При новой
+        // игре там «all», а после загрузки сейва - имя сейва, и обратно его
+        // никто не переписывает. Клиент брал эту строку как имя спавна и шёл
+        // искать «<имя сейва>.spawn», которого нет.
+        //
+        // Настоящее имя спавна лежит в самом сохранении (чанк SPAWN_CHUNK_DATA)
+        // и после загрузки живёт у реестра спавна. Берём его оттуда, а строку
+        // запуска оставляем запасным вариантом - для новой игры и для режимов
+        // без A-Life. Читать с потока приёма так же безопасно, как имя уровня:
+        // после загрузки оно не меняется.
+        pcstr spawn_name = g_pGamePersistent->m_game_params.m_game_or_spawn;
+        if (ai().get_alife() && ai().alife().spawns().get_spawn_name().size())
+            spawn_name = ai().alife().spawns().get_spawn_name().c_str();
+        xr_strcpy(descr.spawn_name, spawn_name);
     }
 }
 shared_str xrServer::level_version(const shared_str& server_options) const

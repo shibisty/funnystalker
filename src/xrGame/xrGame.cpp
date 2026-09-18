@@ -28,6 +28,10 @@
 #include "script_game_object_impl.h" // CScriptGameObject::object() живёт здесь
 #include "script_entity_action.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrMessages.h" // net87: M_SDK_EDIT
+#include "xrNetServer/NET_Messages.h"    // net87: net_flags
+#include "xrServer.h"                    // net87: рассылка правок клиентам
+#include "xrEngine/SdkCamera.h"          // net91: лампы SDK у клиента
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Inventory.h"
 #include "inventory_item.h"
@@ -234,6 +238,16 @@ bool SdkVisualExists(pcstr visual)
         || FS.exist(found, "$game_meshes$", name);
 }
 
+// net87: смена модели - такая же правка SDK, как перенос, и по сети сама не
+// ходит: GE_CHANGE_VISUAL правит только серверную сущность и никому не
+// рассылается. Определение - рядом с остальным каналом правок, ниже по файлу;
+// объявление здесь в том же безымянном пространстве, иначе это будут две разные
+// функции, и линковщик не найдёт вторую.
+namespace
+{
+void SdkNetVisualChanged(CGameObject* object, pcstr visual);
+}
+
 bool __cdecl xrGameActorSetVisual(pcstr visual)
 {
     if (!visual || !*visual || !xrGameActorReady())
@@ -249,6 +263,7 @@ bool __cdecl xrGameActorSetVisual(pcstr visual)
     // restarts the animation and recalculates the bones. It is the path the
     // game itself uses when an outfit is put on (CustomOutfit.cpp:333).
     g_actor->ChangeVisual(visual);
+    SdkNetVisualChanged(g_actor, visual); // net87
     return true;
 }
 
@@ -1285,6 +1300,7 @@ bool __cdecl xrGameNpcSetVisual(u32 id, pcstr visual)
     if (CActor* actor = smart_cast<CActor*>(object))
     {
         actor->ChangeVisual(visual);
+        SdkNetVisualChanged(object, visual); // net87
         return true;
     }
 
@@ -1318,6 +1334,7 @@ bool __cdecl xrGameNpcSetVisual(u32 id, pcstr visual)
     }
 
     rebind_after_visual_change(object);
+    SdkNetVisualChanged(object, visual); // net87
     return true;
 }
 
@@ -1696,6 +1713,279 @@ Fvector SdkDragNormal(int axis)
 
 // Запись правки. Заводится из текущего XFORM, чтобы первый же поворот не
 // сбросил тот угол, с которым объект заспавнился.
+// net87: правки SDK - хосту в руки, клиентам по сети.
+//
+// Всё, что делает SDK, он делает прямо в своём процессе: пишет XFORM, двигает
+// физическую оболочку, меняет визуал. Сеть об этом не знает. Позиции НПС до
+// клиента доезжают попутно - их и так экспортирует сервер каждым апдейтом, - а
+// ящики, масштаб и смена модели не уходят никуда: масштаба в сетевом протоколе
+// нет вовсе, а спящую физическую оболочку сервер не экспортирует.
+//
+// Поэтому у правок свой канал: M_SDK_EDIT с идентификатором объекта, матрицей
+// (позиция, углы, масштаб), признаком закрепления и - когда менялся - именем
+// визуала. Клиент применяет его тем же SdkApplyTransform, что и хост.
+//
+// Шлём не каждый кадр: во время перетаскивания правка меняется непрерывно, а
+// закреплённые объекты SdkApplyTransform трогает КАЖДЫЙ кадр, чтобы удержать
+// их на месте. Поэтому объект помечается «изменился» только при реальном
+// отличии от последнего отправленного состояния, а отправка идёт пачкой из
+// кадрового хука, не чаще 10 раз в секунду; конец перетаскивания шлёт сразу.
+namespace
+{
+struct SdkNetSent
+{
+    Fvector position{};
+    Fvector angles{};
+    Fvector scale{ 1.f, 1.f, 1.f };
+    bool pinned = false;
+    bool valid = false;
+};
+
+xr_map<u16, SdkNetSent> s_net_sent;
+xr_vector<u16> s_net_dirty;
+u32 s_net_last_flush = 0;
+
+bool SdkNetActive()
+{
+    // Правки уходят только с хоста и только когда есть кому их слушать.
+    return g_pGameLevel && Level().Server && Level().IsServer();
+}
+
+void SdkNetMarkDirty(u16 id)
+{
+    if (!SdkNetActive())
+        return;
+    if (std::find(s_net_dirty.begin(), s_net_dirty.end(), id) == s_net_dirty.end())
+        s_net_dirty.push_back(id);
+}
+
+enum SdkNetFlags : u8
+{
+    sdk_net_pinned = 1 << 0,
+    sdk_net_transform = 1 << 1,
+    sdk_net_visual = 1 << 2,
+};
+
+void SdkNetSend(CGameObject* object, const SdkEdit& edit, const Fvector& position, pcstr visual, bool with_transform)
+{
+    if (!SdkNetActive() || !object)
+        return;
+
+    u8 flags = 0;
+    if (edit.pinned)
+        flags |= sdk_net_pinned;
+    if (with_transform)
+        flags |= sdk_net_transform;
+    if (visual && *visual)
+        flags |= sdk_net_visual;
+    if (!(flags & (sdk_net_transform | sdk_net_visual)))
+        return;
+
+    NET_Packet P;
+    P.w_begin(M_SDK_EDIT);
+    P.w_u16(object->ID());
+    P.w_u8(flags);
+    P.w_vec3(position);
+    P.w_vec3(edit.angles);
+    P.w_vec3(edit.scale);
+    P.w_stringZ(visual ? visual : "");
+
+    // Своему же клиенту не шлём: правку он уже применил напрямую.
+    ClientID exclude = BroadcastCID;
+    if (IClient* host = Level().Server->GetServerClient())
+        exclude = host->ID;
+    Level().Server->SendBroadcast(exclude, P, net_flags(TRUE, TRUE));
+
+    // Серверная сущность - чтобы тот, кто подключится позже, получил объект уже
+    // на новом месте и в новой модели.
+    if (CSE_Abstract* entity = Level().Server->ID_to_entity(object->ID()))
+    {
+        if (with_transform)
+        {
+            entity->o_Position.set(position);
+            entity->o_Angle.set(edit.angles);
+        }
+        if (visual && *visual)
+            if (CSE_Visual* visual_entity = smart_cast<CSE_Visual*>(entity))
+                visual_entity->set_visual(visual);
+    }
+
+    SdkNetSent& sent = s_net_sent[object->ID()];
+    sent.position = position;
+    sent.angles = edit.angles;
+    sent.scale = edit.scale;
+    sent.pinned = edit.pinned;
+    sent.valid = true;
+}
+
+void SdkNetRemember(u16 id, const Fvector& position, const Fvector& angles, const Fvector& scale, bool pinned)
+{
+    SdkNetSent& sent = s_net_sent[id];
+    sent.position = position;
+    sent.angles = angles;
+    sent.scale = scale;
+    sent.pinned = pinned;
+    sent.valid = true;
+}
+
+void SdkNetFlush(bool force)
+{
+    if (!SdkNetActive() || s_net_dirty.empty())
+        return;
+    if (!force && Device.dwTimeGlobal - s_net_last_flush < 100)
+        return;
+    s_net_last_flush = Device.dwTimeGlobal;
+
+    for (const u16 id : s_net_dirty)
+    {
+        CGameObject* object = SdkGameObject(id);
+        if (!object)
+            continue;
+        const auto it = s_edits.find(id);
+        if (it == s_edits.end())
+            continue;
+        SdkNetSend(object, it->second, object->Position(), nullptr, true);
+    }
+    s_net_dirty.clear();
+}
+
+// net91: лампы SDK - клиентам.
+//
+// Лампа, поставленная в SDK, это не сущность мира, а ref_light в процессе
+// хоста: ни спавна, ни апдейта объектов у неё нет, поэтому у клиента её и не
+// было. Заводить ради неё серверную сущность не нужно - те же функции
+// SdkLight* лежат в движке (ENGINE_API) и у клиента работают ровно так же.
+// Поэтому канал простой: хост опрашивает свои лампы, а изменившиеся шлёт
+// сообщением M_SDK_LIGHT, клиент заводит у себя лампу под тем же номером.
+//
+// Опрос, а не уведомление из движка: лампу двигает кто угодно - обёртка SDK,
+// скрипт, будущий редактор, - и ловить каждую точку вызова означало бы тянуть
+// сеть в xrEngine, чего слой не разрешает. Сравнение с последним отправленным
+// состоянием делает опрос дешёвым: пока рига не трогают, по сети не идёт ничего.
+struct SdkLightNetState
+{
+    int type{};
+    float r{}, g{}, b{}, brightness{}, range{}, cone{};
+    bool shadow{};
+    bool active{};
+    Fvector position{};
+    Fvector direction{};
+    bool present{};
+};
+
+xr_map<u16, SdkLightNetState> s_light_sent;
+u32 s_light_last_flush = 0;
+u32 s_light_last_resend = 0;
+
+enum SdkLightNetFlags : u8
+{
+    sdk_light_present = 1 << 0,
+    sdk_light_active = 1 << 1,
+    sdk_light_shadow = 1 << 2,
+};
+
+bool SdkLightNetSame(const SdkLightNetState& a, const SdkLightNetState& b)
+{
+    // Позицию сравниваем с допуском: лампа на камере дрожит на доли миллиметра
+    // каждый кадр, и точное сравнение гнало бы пакет десять раз в секунду.
+    return a.present == b.present && a.active == b.active && a.shadow == b.shadow && a.type == b.type &&
+        fsimilar(a.r, b.r) && fsimilar(a.g, b.g) && fsimilar(a.b, b.b) && fsimilar(a.brightness, b.brightness) &&
+        fsimilar(a.range, b.range) && fsimilar(a.cone, b.cone) &&
+        a.position.similar(b.position, 0.01f) && a.direction.similar(b.direction, 0.01f);
+}
+
+void SdkLightNetSend(u16 id, const SdkLightNetState& state)
+{
+    if (!SdkNetActive())
+        return;
+
+    u8 flags = 0;
+    if (state.present)
+        flags |= sdk_light_present;
+    if (state.active)
+        flags |= sdk_light_active;
+    if (state.shadow)
+        flags |= sdk_light_shadow;
+
+    NET_Packet P;
+    P.w_begin(M_SDK_LIGHT);
+    P.w_u16(id);
+    P.w_u8(flags);
+    if (state.present)
+    {
+        P.w_u8(u8(state.type));
+        P.w_float(state.r);
+        P.w_float(state.g);
+        P.w_float(state.b);
+        P.w_float(state.brightness);
+        P.w_float(state.range);
+        P.w_float(state.cone);
+        P.w_vec3(state.position);
+        P.w_vec3(state.direction);
+    }
+
+    // Своему клиенту не шлём: у хоста лампа уже стоит.
+    ClientID exclude = BroadcastCID;
+    if (IClient* host = Level().Server->GetServerClient())
+        exclude = host->ID;
+    Level().Server->SendBroadcast(exclude, P, net_flags(TRUE, TRUE));
+}
+
+void SdkLightNetFlush(bool force)
+{
+    if (!SdkNetActive())
+        return;
+    if (!force && Device.dwTimeGlobal - s_light_last_flush < 100)
+        return;
+    s_light_last_flush = Device.dwTimeGlobal;
+
+    // Раз в пять секунд забываем отправленное и шлём риг целиком. Так лампы
+    // получает и тот, кто подключился уже после того, как их поставили, - без
+    // отдельного хука на подключение, которого у канала правок тоже нет.
+    if (Device.dwTimeGlobal - s_light_last_resend > 5000)
+    {
+        s_light_last_resend = Device.dwTimeGlobal;
+        s_light_sent.clear();
+    }
+
+    const int count = SdkLightCount();
+    for (int id = 0; id < count; ++id)
+    {
+        SdkLightNetState now;
+        now.present = SdkLightGetState(id, now.type, now.r, now.g, now.b, now.brightness, now.range, now.cone,
+            now.shadow, now.active, now.position, now.direction);
+
+        const auto it = s_light_sent.find(u16(id));
+        if (it != s_light_sent.end() && SdkLightNetSame(it->second, now))
+            continue;
+        if (it == s_light_sent.end() && !now.present)
+            continue; // слот пуст и всегда был пуст - рассказывать нечего
+
+        if (it == s_light_sent.end() || it->second.present != now.present)
+            Msg("~ sdk light: id=%d %s (type=%d range=%.1f cone=%.0f shadow=%d active=%d)", id,
+                now.present ? "broadcast" : "removed", now.type, now.range, now.cone, int(now.shadow),
+                int(now.active));
+
+        SdkLightNetSend(u16(id), now);
+        s_light_sent[u16(id)] = now;
+    }
+
+    // Слоты, которые хост успел отдать совсем: список ламп мог укоротиться.
+    for (auto& sent : s_light_sent)
+    {
+        if (!sent.second.present || int(sent.first) < count)
+            continue;
+        sent.second.present = false;
+        sent.second.active = false;
+        SdkLightNetSend(sent.first, sent.second);
+    }
+}
+
+// Клиент: список того, что мы завели по сети, - чтобы на выходе с уровня
+// погасить именно их. Держать ref_light дольше рендера нельзя.
+xr_vector<u16> s_light_remote;
+} // namespace
+
 SdkEdit& SdkEditOf(CGameObject* object)
 {
     const auto it = s_edits.find(object->ID());
@@ -1705,6 +1995,13 @@ SdkEdit& SdkEditOf(CGameObject* object)
     SdkEdit fresh;
     object->XFORM().getXYZ(fresh.angles);
     return s_edits.emplace(object->ID(), fresh).first->second;
+}
+
+void SdkNetVisualChanged(CGameObject* object, pcstr visual)
+{
+    if (!object || !visual || !*visual)
+        return;
+    SdkNetSend(object, SdkEditOf(object), object->Position(), visual, false);
 }
 
 // Пока объект не поворачивали руками, его угол берётся из живого XFORM. Иначе
@@ -1975,6 +2272,13 @@ void SdkApplyTransform(CGameObject* object, SdkEdit& edit, const Fvector& positi
             // её текущее положение, считает разницу и раздаёт её всем телам
             // через TransformPosition (PHShell.cpp:494). Ящику с одним телом
             // разницы нет, ему оставляем прежний путь.
+            //
+            // net99-101 мерили этот вызов зондом и сняли с него подозрение:
+            // раздаваемая разница ортонормальна (det=0.9904), масштаб единичный,
+            // габарит облака тел до и после одинаков (1.38 -> 1.38). Скукоживание
+            // трупа приходило не отсюда, и переписывать этот путь не нужно.
+            // Перетаскивание рагдолла с тех пор идёт физганом (net102) и сюда
+            // вообще не заходит; жёсткий путь остаётся для всего остального.
             if (shell->get_ElementsNumber() > 1)
                 shell->SetGlTransformDynamic(rigid);
             else
@@ -1982,6 +2286,18 @@ void SdkApplyTransform(CGameObject* object, SdkEdit& edit, const Fvector& positi
         }
         object->spatial_move();
 
+    }
+
+    // net87: правку надо унести клиентам, но только если она действительно
+    // изменилась: закреплённые объекты проходят здесь каждым кадром, и без этой
+    // проверки канал был бы забит повторами одного и того же.
+    {
+        const auto sent = s_net_sent.find(object->ID());
+        const bool changed = sent == s_net_sent.end() || !sent->second.valid ||
+            !sent->second.position.similar(position, EPS_L) || !sent->second.angles.similar(edit.angles, EPS_L) ||
+            !sent->second.scale.similar(edit.scale, EPS_L) || sent->second.pinned != edit.pinned;
+        if (changed)
+            SdkNetMarkDirty(object->ID());
     }
 
     // Масштаб физика и ForceTransform не переносят - оболочка ортонормальна по
@@ -2075,6 +2391,19 @@ bool s_grab_hold = false;    // предмет висит на луче взгл
 // одного - в руке оказывался другой.
 u16 s_grab_id = u16(-1);
 float s_grab_dist = 2.f;     // на каком расстоянии он висит
+
+// net102: физган. Схваченная кость рагдолла; u16(-1) означает «жёсткий режим»,
+// то есть прежнее поведение для ящиков и всего односоставного.
+//
+// Рагдолл нельзя носить как ящик. Жёсткий путь переставляет ВСЕ тела скелета
+// каждый кадр, а шаг физики тут же тянет их обратно к суставам - зонд это и
+// показал: мы ставим габарит 1.38, через десяток кадров он приходит к нам
+// уже 0.17. Спор с физикой рагдолл всегда проигрывает.
+//
+// Физган спорить не пытается. Он цепляет ОДНУ кость и правит только её
+// скорость, а остальное висит, качается и соблюдает пределы суставов само -
+// потому что ими занимается ODE, а не мы.
+u16 s_grab_element = u16(-1);
 bool s_grab_mmb_was = false; // фронт средней кнопки
 
 // Что делает колесо, пока предмет в руке. Одно колесо на три задачи, потому что
@@ -2129,6 +2458,83 @@ int SdkGrabAxis()
 
 // Определена ниже, рядом с удержанием: гасит физику и анимацию у предмета в
 // руке и возвращает их, когда его отпускают.
+// net102: какую кость схватили. Берём ближайшую к точке, куда ткнули лучом, -
+// как физган: тянешь за ногу, тело идёт ногой вперёд.
+u16 SdkGrabPickElement(CPhysicsShell* shell, const Fvector& at)
+{
+    const u16 elements = shell ? shell->get_ElementsNumber() : 0;
+    if (elements < 2)
+        return u16(-1);
+
+    u16 best = u16(-1);
+    float best_dist = flt_max;
+    for (u16 i = 0; i < elements; ++i)
+    {
+        CPhysicsElement* element = shell->get_ElementByStoreOrder(i);
+        if (!element)
+            continue;
+        Fvector pos;
+        element->GetGlobalPositionDynamic(&pos);
+        if (!_valid(pos))
+            continue;
+        const float dist = pos.distance_to_sqr(at);
+        if (dist < best_dist)
+        {
+            best_dist = dist;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// net102: тяга схваченной кости к точке под курсором.
+//
+// Не сустав и не телепорт, а заданная скорость: расстояние до цели делим на
+// время, за которое хотим его пройти. Получается пружина без пружины - кость
+// догоняет курсор и останавливается на нём, потому что у цели расстояние, а
+// значит и скорость, обращается в ноль.
+//
+// Потолок скорости обязателен: рывок мыши на десять метров без него
+// превращается в выстрел телом сквозь стену.
+void SdkRagdollPull(CPhysicsShell* shell, u16 element_index, const Fvector& target)
+{
+    CPhysicsElement* element = shell ? shell->get_ElementByStoreOrder(element_index) : nullptr;
+    if (!element)
+        return;
+
+    // Тела ODE засыпают, когда долго стоят на месте. Спящее не отреагирует на
+    // скорость, поэтому будим каждый кадр - в отличие от жёсткого пути, где
+    // будить было нельзя, тут никто с нами не спорит.
+    shell->Enable();
+
+    Fvector pos;
+    element->GetGlobalPositionDynamic(&pos);
+    if (!_valid(pos))
+        return;
+
+    Fvector delta;
+    delta.sub(target, pos);
+    const float dist = delta.magnitude();
+
+    Fvector velocity;
+    velocity.set(0.f, 0.f, 0.f);
+    if (dist > EPS_S)
+    {
+        const float reach_time = 0.1f; // за сколько секунд хотим дойти
+        float speed = dist / reach_time;
+        const float speed_limit = 15.f; // метров в секунду
+        if (speed > speed_limit)
+            speed = speed_limit;
+        velocity.mul(delta, speed / dist);
+    }
+    element->set_LinearVel(velocity);
+
+    // Схваченную кость держим и по повороту - иначе тело крутится вокруг точки
+    // захвата, как рыба на крючке. Остальные кости не трогаем: их болтанка и
+    // есть то, ради чего всё затевалось.
+    element->set_AngularVel(Fvector().set(0.f, 0.f, 0.f));
+}
+
 void SdkHoldQuiet(CGameObject* object, bool quiet);
 
 void SdkGrabStop()
@@ -2145,11 +2551,15 @@ void SdkGrabStop()
     {
         if (s_grab_id != u16(-1) && g_pGameLevel)
         {
+            // net102: физган оболочку не усыплял, значит и будить нечего -
+            // отпустить рагдолл означает просто перестать его тянуть.
             if (CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(s_grab_id)))
-                SdkHoldQuiet(object, false);
+                if (s_grab_element == u16(-1))
+                    SdkHoldQuiet(object, false);
         }
         s_grab_hold = false;
     }
+    s_grab_element = u16(-1); // net102
     s_grab_id = u16(-1);
 }
 
@@ -2169,10 +2579,13 @@ void SdkGrabThrow()
         ? nullptr
         : smart_cast<CGameObject*>(Level().Objects.net_Find(s_grab_id));
     s_grab_hold = false;
+    const bool was_ragdoll = s_grab_element != u16(-1); // net102
+    s_grab_element = u16(-1);
     if (!object)
         return;
 
-    SdkHoldQuiet(object, false);
+    if (!was_ragdoll)
+        SdkHoldQuiet(object, false);
 
     // Пришпиливание снимаем: брошенное должно лететь, а пришпиленному кадровый
     // хук каждый кадр возвращает XFORM и никакой полёт невозможен.
@@ -2298,6 +2711,20 @@ void SdkGrabHoldFrame()
 
     Fvector target;
     target.mad(origin, direction, s_grab_dist);
+
+    // net102: рагдолл ведём тягой за схваченную кость и на жёсткий путь не
+    // сворачиваем вовсе - ни XFORM, ни переноса тел, ни спора с физикой.
+    if (s_grab_element != u16(-1))
+    {
+        CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object);
+        CPhysicsShell* shell = holder ? holder->PPhysicsShell() : nullptr;
+        if (shell && shell->isActive() && s_grab_element < shell->get_ElementsNumber())
+        {
+            SdkRagdollPull(shell, s_grab_element, target);
+            return;
+        }
+        s_grab_element = u16(-1); // оболочки не стало - дальше как обычно
+    }
 
     SdkEdit& edit = SdkEditOf(object);
 
@@ -2441,6 +2868,8 @@ void __cdecl xrGameSdkFrame()
     if (!g_pGameLevel)
         return;
 
+    SdkNetFlush(false); // net87: накопленные правки - клиентам, не чаще 10 раз в секунду
+    SdkLightNetFlush(false); // net91: и состояние ламп SDK, тем же темпом
     SdkInspectHotkey();
     SdkGrabHotkey();
     SdkGrabModeHotkey();
@@ -2734,8 +3163,42 @@ bool __cdecl xrGameSdkGrabCommand(int cmd, bool press)
         s_grab_dist = object ? Device.vCameraPosition.distance_to(object->Position()) : 2.f;
         clamp(s_grab_dist, SDK_HOLD_MIN, SDK_HOLD_MAX);
         s_grab_hold = true;
+
+        // net102: труп со скелетом берём физганом, всё остальное - как раньше.
+        // Живых сюда не пускаем: у них свой путь с контроллером персонажа, и
+        // тянуть за кость живого сталкера значит спорить уже с ним.
+        s_grab_element = u16(-1);
         if (object)
-            SdkHoldQuiet(object, true);
+        {
+            CPhysicsShellHolder* grab_holder = smart_cast<CPhysicsShellHolder*>(object);
+            CPhysicsShell* grab_shell = grab_holder ? grab_holder->PPhysicsShell() : nullptr;
+            const CEntityAlive* grab_alive = smart_cast<const CEntityAlive*>(object);
+            const bool corpse = grab_alive && !grab_alive->g_Alive();
+            if (corpse && grab_shell && grab_shell->isActive() && grab_shell->get_ElementsNumber() > 1)
+            {
+                Fvector hit;
+                hit.set(at[0], at[1], at[2]);
+                s_grab_element = SdkGrabPickElement(grab_shell, hit);
+            }
+        }
+
+        if (object)
+        {
+            if (s_grab_element == u16(-1))
+            {
+                SdkHoldQuiet(object, true);
+            }
+            else
+            {
+                // Физгану усыплять оболочку нельзя - он ею и живёт. И
+                // пришпиливание снимаем: закреплённому объекту кадровый хук
+                // возвращает XFORM каждый кадр, а это ровно тот жёсткий путь,
+                // от которого мы уходим.
+                if (const auto it = s_edits.find(object->ID()); it != s_edits.end())
+                    it->second.pinned = false;
+                SdkTrace("~ sdk grab: ragdoll mode, element %u grabbed", u32(s_grab_element));
+            }
+        }
         SdkTrace("~ sdk grab: holding [%u] at %.1f m, wheel = %s", id, s_grab_dist,
             SdkHoldModeName(s_hold_mode));
         return true;
@@ -2911,9 +3374,90 @@ bool __cdecl xrGameDragTo(float nx, float ny, float* out9)
     return true;
 }
 
+// net87: правка SDK, пришедшая с хоста. Применяем ровно тем же кодом, каким
+// хост применил свою: SdkApplyTransform умеет и ящик с физической оболочкой, и
+// труп-рэгдолл, и живого, и знает, что масштаб дописывается в XFORM после
+// физики. Визуал - через ту же смену модели, что и в SDK.
+bool __cdecl xrGameSdkApplyRemoteEdit(u32 id, const Fvector& position, const Fvector& angles, const Fvector& scale,
+    bool pinned, bool with_transform, pcstr visual)
+{
+    CGameObject* object = SdkGameObject(id);
+    if (!object)
+        return false;
+
+    if (visual && *visual && 0 != xr_strcmp(object->cNameVisual().c_str(), visual))
+    {
+        // Тот же путь, что у SDK: у актёра переопределённый ChangeVisual, у
+        // остальных - смена имени и перепривязка анимаций.
+        xrGameNpcSetVisual(id, visual);
+        object = SdkGameObject(id); // визуал мог пересоздать оболочку
+        if (!object)
+            return false;
+    }
+
+    // Приехал только визуал - положение не трогаем: у живых оно и так идёт по
+    // сети, а ForceTransform посреди чужого движения телепортировал бы объект.
+    if (!with_transform)
+        return true;
+
+    SdkEdit& edit = SdkEditOf(object);
+    edit.angles = angles;
+    edit.rotated = true;
+    edit.scale = scale;
+    edit.pinned = pinned;
+    SdkApplyTransform(object, edit, position, pinned);
+
+    // Присланное состояние уже применено - обратно хосту его отправлять не надо
+    // (да и некому: канал односторонний, но пометка бы осталась висеть).
+    SdkNetRemember(id, position, angles, scale, pinned);
+    return true;
+}
+
+
+// net91: лампа SDK, пришедшая с хоста. Заводим её у себя под тем же номером и
+// тем же набором функций, которым её ставил хост, - поэтому светит она так же.
+// Позиция уже разрешённая, «следовать за камерой» на клиенте не включаем: своя
+// камера у него в другом месте, и лампа уехала бы за ней.
+bool __cdecl xrGameSdkApplyRemoteLight(u32 id, bool present, bool active, bool shadow, int type, float r, float g,
+    float b, float brightness, float range, float coneDegrees, const Fvector& position, const Fvector& direction)
+{
+    const u16 slot = u16(id);
+
+    if (!present)
+    {
+        SdkLightRemove(int(id));
+        const auto it = std::find(s_light_remote.begin(), s_light_remote.end(), slot);
+        if (it != s_light_remote.end())
+            s_light_remote.erase(it);
+        return true;
+    }
+
+    if (!SdkLightEnsure(int(id)))
+        return false;
+    if (std::find(s_light_remote.begin(), s_light_remote.end(), slot) == s_light_remote.end())
+        s_light_remote.push_back(slot);
+
+    SdkLightConfigure(int(id), type, r, g, b, brightness, range, coneDegrees, shadow);
+    // Включаем до постановки: погашенную лампу движок не переставляет.
+    SdkLightActivate(int(id), active);
+    SdkLightPlace(int(id), position, direction);
+    return true;
+}
+
+// Выход с уровня: гасим то, что завели по сети. Рендер уезжает раньше, чем
+// выгружается модуль, и переживший его ref_light роняет движок.
+void __cdecl xrGameSdkNetLightsReset()
+{
+    for (const u16 slot : s_light_remote)
+        SdkLightRemove(int(slot));
+    s_light_remote.clear();
+    s_light_sent.clear();
+}
+
 void __cdecl xrGameDragEnd()
 {
     s_dragging = false;
+    SdkNetFlush(true); // net87: отпустили - клиенты должны увидеть это сразу
 }
 
 bool __cdecl xrGameObjectPin(u32 id, bool on)

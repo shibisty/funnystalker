@@ -275,6 +275,8 @@ public:
 
     bool bWFX{};
     float wfx_time;
+    u32 m_weather_revision{}; // net86
+    bool m_weather_forced{};  // net86
     CEnvDescriptor* WFX_end_desc[2];
 
     EnvVec* CurrentWeather{};
@@ -333,6 +335,15 @@ public:
 
     void SetWeather(shared_str name, bool forced = false);
     shared_str GetWeather() { return CurrentWeatherName; }
+    // net82: имя текущего ЦИКЛА погоды. GetWeather() во время эффекта (выброс)
+    // возвращает имя эффекта, а синхронизировать клиенту нужно именно цикл -
+    // SetWeather ждёт имя из WeatherCycles.
+    shared_str GetWeatherCycle() { return CurrentCycleName; }
+    // net86: счётчик смен погоды и флаг последней. Клиенту мало имени цикла:
+    // "применить резко" (forced) и "применить повторно то же самое" по одному
+    // имени не отличить, а SDK даёт выбирать и то, и другое.
+    u32 GetWeatherRevision() const { return m_weather_revision; }
+    bool GetWeatherForced() const { return m_weather_forced; }
     void ChangeGameTime(float game_time);
     void SetGameTime(float game_time, float time_factor);
 
