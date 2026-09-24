@@ -1,16 +1,10 @@
+# net174 (I1): только версии actions, раз в месяц. Подмодули (LuaJIT,
+# protobuf, GNS...) не поднимаются автоматически: их версии выбраны
+# сознательно (protobuf 21.12 - последняя без abseil, см. build_net2.cmd).
 version: 2
 updates:
-- package-ecosystem: gitsubmodule
-  directory: "/"
-  schedule:
-    interval: weekly
-  open-pull-requests-limit: 10
-  labels:
-  - External (3rd party)
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
-    interval: weekly
-  open-pull-requests-limit: 10
-  labels:
-  - External (3rd party)
+    interval: monthly
+  open-pull-requests-limit: 5

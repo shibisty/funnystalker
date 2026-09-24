@@ -1,0 +1,60 @@
+# net174 (I1): сборка форка. Вместо унаследованного от OpenXRay cibuild.yml
+# (~50 заданий: msbuild x64/x86 в 4 конфигурациях, CMake под Linux/macOS/BSD,
+# Flatpak) - одна сборка Windows x64 Release тем же путём, каким собирается
+# игра: engine.sln + зависимости транспорта из tools/deps/build_net2.cmd.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows Release x64
+    # Закреплено: build_net2.cmd собирает GNS/protobuf генератором
+    # "Visual Studio 17 2022", и тулчейн зависимостей обязан совпадать с
+    # движком (иначе неразрешённые символы STL при линковке xrNetServer).
+    runs-on: windows-2022
+    timeout-minutes: 150
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # Зависимости транспорта собираются минутами, а меняются только со
+      # сменой подмодулей или скрипта - ключ кэша ровно из этого.
+      - name: Transport dependencies key
+        id: deps
+        shell: bash
+        run: |
+          gns=$(git rev-parse HEAD:Externals/GameNetworkingSockets)
+          pb=$(git rev-parse HEAD:Externals/protobuf)
+          echo "key=net2-vs2022-${gns}-${pb}-${{ hashFiles('tools/deps/build_net2.cmd') }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: deps-cache
+        with:
+          path: build/deps/stage
+          key: ${{ steps.deps.outputs.key }}
+
+      - name: Build transport dependencies (GNS, protobuf)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: tools\deps\build_net2.cmd
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore src\engine.sln
+
+      - name: Build engine.sln
+        run: msbuild src\engine.sln /m /nologo /v:minimal /p:Configuration=Release /p:Platform=x64
