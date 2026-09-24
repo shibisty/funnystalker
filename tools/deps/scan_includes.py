@@ -43,7 +43,8 @@ LAYERS = [
                     "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRender_R2",
                     "Include/xrRender", "Include/xrEngine",
                     "xrScriptEngine", "xrSound", "xrParticles",
-                    "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy"]),
+                    "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy",
+                    "xrNet2"]),  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)
     ("platform",   ["xrCore", "xrCommon", "Common", "Layers/xrAPI", "Include/xrAPI"]),
     ("externals",  ["Externals"]),
 ]

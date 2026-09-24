@@ -41,6 +41,11 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
 
     m_section._set(section_str);
 
+    // net171: у менеджера клиента-марионетки функторы не заводятся и не
+    // зовутся - условия, цену и подсказки считает сервер (remote_upgrade).
+    m_scripted = manager_r.scripted();
+    if (m_scripted)
+    {
     // precondition_functor
     LPCSTR precondition_functor_str = pSettings->r_string(id(), "precondition_functor");
     m_preconditions.parameter = pSettings->r_string(id(), "precondition_parameter");
@@ -68,6 +73,7 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
     R_ASSERT2(GEnv.ScriptEngine->functor(prereq_functor_str, m_prerequisites.functr),
         make_string("Failed to get prerequisites functor in section[%s], functor[%s]", id_str(), prereq_functor_str));
     m_prerequisites();
+    } // if (m_scripted)
 
     /*R_ASSERT2(
         GEnv.ScriptEngine->functor( tooltip_functor_str, m_tooltip.functr ),
@@ -159,7 +165,7 @@ UpgradeStateResult Upgrade::can_install(CInventoryItem& item, bool loading)
 
     res = m_parent_group->can_install(item, *this, loading);
 
-    int script_res = m_preconditions();
+    int script_res = m_scripted ? m_preconditions() : int(result_script_ok);
 
     switch (script_res)
     {
@@ -194,10 +200,12 @@ bool Upgrade::check_scheme_index(Ivector2 const& scheme_index)
     return (m_scheme_index.x == scheme_index.x && m_scheme_index.y == scheme_index.y);
 }
 
-LPCSTR Upgrade::get_prerequisites() { return m_prerequisites(); }
+LPCSTR Upgrade::get_prerequisites() { return m_scripted ? m_prerequisites() : ""; }
 
 void Upgrade::run_effects(bool loading)
 {
+    if (!m_scripted) // net171
+        return;
     m_effects.parameter3 = loading ? 1 : 0;
     m_effects();
 }

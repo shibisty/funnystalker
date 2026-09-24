@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "remote_talk.h" // net162
 #include "xrGame.h" // Fun Mod: без урона от падения
 #include "Actor_Flags.h"
 #include "HUDManager.h"
@@ -42,6 +43,7 @@
 #include "Inventory.h"
 
 #include "Level.h"
+#include "xrServer.h" // net131: GetClientsCount - есть ли рядом второй игрок
 #include "GamePersistent.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
@@ -839,11 +841,65 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
     }
 }
 void start_tutorial(LPCSTR name);
+
+// net131: точка старта уровня, её ведёт game_sv_single.cpp.
+extern bool g_level_start_known;
+extern Fvector g_level_start_position;
+extern Fvector g_level_start_angle;
+
+// net131: смерть хоста в одиночной игре безальтернативна - экран game_over и
+// загрузка сейва. А загрузка на listen-сервере перезапускает уровень у ОБОИХ:
+// xrServer::OnMessage отвечает на M_LOAD_GAME широковещалкой (xrServer.cpp:597),
+// и клиент уходит в MakeReconnect (Level_network_messages.cpp:354).
+//
+// Воскресить уже умершего актёра движок не умеет (у CEntityAlive нет обратной
+// операции к Die), а хостовый актёр - это ещё и актёр A-Life: пересоздать его,
+// как второго игрока в net128, нельзя, на нём держатся сейвы, сюжет и
+// graph().actor(). Поэтому не воскрешаем, а НЕ ДАЁМ УМЕРЕТЬ: поднимаем
+// состояние и переносим на точку старта.
+//
+// Перехват стоит в CEntity::KillEntity - это единственная воронка смерти: туда
+// ведут и CEntityAlive::shedule_Update (здоровье дошло до нуля), и CEntity::Hit
+// (удар убил сразу). Здоровье поднимаем прямо здесь, иначе следующий же тик
+// shedule_Update снова увидит !g_Alive() и позовёт KillEntity.
+bool CActor::try_coop_respawn()
+{
+    if (!IsGameTypeSingle() || !OnServer())
+        return false;
+    if (Level().CurrentControlEntity() != this)
+        return false; // актёр второго игрока - у него свой респавн (net128)
+    if (!Level().Server || Level().Server->GetClientsCount() < 2)
+        return false; // обычная одиночная игра: смерть остаётся смертью
+    if (!g_level_start_known)
+        return false;
+
+    CActorCondition& c = conditions();
+    c.ClearWounds();
+    c.SetHealth(c.GetMaxHealth());
+    c.SetPower(1.f);
+    c.ChangeRadiation(-c.GetRadiation());
+    c.ChangePsyHealth(1.f - c.GetPsyHealth());
+
+    MoveActor(g_level_start_position, g_level_start_angle);
+
+    Msg("* single/listen: host would have died - respawned at level start [%f,%f,%f]", g_level_start_position.x,
+        g_level_start_position.y, g_level_start_position.z);
+    return true;
+}
+
 void CActor::Die(IGameObject* who)
 {
 #ifdef DEBUG
     Msg("--- Actor [%s] dies !", this->Name());
 #endif // #ifdef DEBUG
+
+    // net127: отметка о смерти актёра в обоих логах - чтобы сопоставить её по
+    // времени с тем, кто и почему следом рвёт уровень (см. net127 в net_Stop
+    // и MakeReconnect).
+    Msg("~ net127 actor die: id=%u local=%d server=%d puppet=%d control=%d killer=[%s]", u32(ID()), Local() ? 1 : 0,
+        OnServer() ? 1 : 0, Level().IsPuppetClient() ? 1 : 0,
+        (Level().CurrentControlEntity() == this) ? 1 : 0, who ? who->cName().c_str() : "none");
+
     inherited::Die(who);
 
     if (OnServer())
@@ -937,8 +993,28 @@ void CActor::Die(IGameObject* who)
         else if (xr_strcmp("fixedlook", camera) == 0)
             cam_Set(eacFixedLookAt);
 
-        CurrentGameUI()->HideShownDialogs();
-        start_tutorial("game_over");
+        // net129: вот здесь одиночная игра и объявляется законченной -
+        // start_tutorial("game_over") запускает CUISequencer с экраном смерти,
+        // который блокирует управление и заканчивается меню только с загрузкой
+        // сейва. Условие выше спрашивает про РЕЖИМ ИГРЫ, а не про то, чья это
+        // смерть, - знакомое семейство ошибок (IsGameTypeSingle() истинен и у
+        // хоста, и у клиента-марионетки). Последствий два:
+        //
+        //   * CActor::Die для актёра ВТОРОГО игрока выполняется и на хосте
+        //     (зонд net127 показал там local=1 server=1) - хост получал экран
+        //     "game over" из-за чужой смерти;
+        //   * клиент получал его же и после респавна (net128) оставался в нём
+        //     навсегда: новый актёр жив, а экран ждёт загрузки сейва.
+        //
+        // Правильный вопрос: кончается ли игра ИМЕННО НА ЭТОЙ МАШИНЕ, то есть
+        // умер ли актёр, которым здесь играют, и не второй ли это игрок
+        // (второго мы возрождаем сами - game_sv_Single::respawn_client).
+        const bool game_over_here = (Level().CurrentControlEntity() == this) && !Level().IsPuppetClient();
+        if (game_over_here)
+        {
+            CurrentGameUI()->HideShownDialogs();
+            start_tutorial("game_over");
+        }
     }
     else
     {
@@ -1065,6 +1141,8 @@ float CActor::currentFOV()
 
 void CActor::UpdateCL()
 {
+    if (OnServer())
+        remote_talk::update(*this); // net162: разговор удалённого игрока прерван на сервере
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
         if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !m_holder)
@@ -1090,13 +1168,6 @@ void CActor::UpdateCL()
     {
         for (auto& it : feel_touch)
         {
-            // net81: второй игрок проходит сквозь (капсулы в одной группе) -
-            // механику "актёр упёрся в персонажа" (UpdateObjectBox: обнуление
-            // ускорения и предела скорости капсулы, выбор рестриктора) к чужим
-            // актёрам не применяем: на хосте она каждый кадр тормозила
-            // server-копию проходящего игрока.
-            if (smart_cast<CActor*>(it))
-                continue;
             auto sh = smart_cast<CPhysicsShellHolder*>(it);
             if (sh)
             {
@@ -1134,6 +1205,57 @@ void CActor::UpdateCL()
     // воды и дрожь оружия только у второго игрока.
     if (Level().CurrentEntity() == this)
         Device.OnCameraUpdated();
+
+    // net50 зонд: "дрожь худа рук и оружия вниз" у второго игрока. Раз в секунду:
+    // сколько кадров актёр смещался вниз/вверх по Y, сколько раз знак dy
+    // менялся (дрожь = много смен знака при стоянии на месте), максимальные
+    // амплитуды и то же для камеры. Обычная ходьба по ровному даёт down~0,
+    // flips~0; проседание с возвратом - down+up с flips каждый кадр.
+    if (Level().CurrentControlEntity() == this)
+    {
+        static float s_prev_y = 0.f, s_prev_cam_y = 0.f;
+        static u32 s_time = 0, s_frames = 0, s_down = 0, s_up = 0, s_flips = 0;
+        static float s_max_down = 0.f, s_max_up = 0.f, s_cam_max = 0.f;
+        static int s_last_sign = 0;
+        const float y = Position().y;
+        const float cam_y = Device.vCameraPosition.y;
+        if (s_frames)
+        {
+            const float dy = y - s_prev_y;
+            const float dcam = cam_y - s_prev_cam_y;
+            const int sign = dy < -0.001f ? -1 : (dy > 0.001f ? 1 : 0);
+            if (sign < 0)
+            {
+                ++s_down;
+                s_max_down = std::max(s_max_down, -dy);
+            }
+            if (sign > 0)
+            {
+                ++s_up;
+                s_max_up = std::max(s_max_up, dy);
+            }
+            if (sign && s_last_sign && sign != s_last_sign)
+                ++s_flips;
+            if (sign)
+                s_last_sign = sign;
+            s_cam_max = std::max(s_cam_max, _abs(dcam));
+        }
+        ++s_frames;
+        s_prev_y = y;
+        s_prev_cam_y = cam_y;
+        if (Device.dwTimeGlobal - s_time >= 1000)
+        {
+            Msg("~ cam census: frames=%u down=%u up=%u flips=%u max_down=%.3f max_up=%.3f cam_dy_max=%.3f y=%.3f "
+                "mstate=%08x env=%d",
+                s_frames, s_down, s_up, s_flips, s_max_down, s_max_up, s_cam_max, y, mstate_real,
+                int(character_physics_support()->movement()->Environment()));
+            s_time = Device.dwTimeGlobal;
+            s_frames = 0;
+            s_down = s_up = s_flips = 0;
+            s_max_down = s_max_up = s_cam_max = 0.f;
+            s_last_sign = 0;
+        }
+    }
 
     if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
     {

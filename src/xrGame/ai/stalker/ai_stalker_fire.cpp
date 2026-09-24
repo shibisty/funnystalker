@@ -310,7 +310,19 @@ void CAI_Stalker::Hit(SHit* pHDS)
 
         if (!already_critically_wounded)
         {
-            const CCoverPoint* cover = agent_manager().member().member(this).cover();
+            // net135: на марионетке сталкер в списке агента не числится -
+            // групповой мозг там не работает (net116). member() при промахе
+            // разыменовывал end(), и первый же GE_HIT по сталкеру ронял
+            // клиента. Ровно это и случилось, когда монстры наконец начали
+            // драться.
+            // net147: а agent_manager() тут - тот же ноль, что в net122/net138:
+            // у куклы группа без менеджера отряда, ссылка на *nullptr,
+            // member_safe() читал m_members по адресу около нуля. Вылет
+            // клиента 23.09 04:17, ai_stalker_fire.cpp:318, первый GE_HIT по
+            // сталкеру, которого подстрелил сам клиент. В net138 я счёл Hit
+            // "путём мозга" и не закрыл - неверно: GE_HIT приходит кукле.
+            CMemberOrder* const order = has_agent_manager() ? agent_manager().member().member_safe(this) : nullptr;
+            const CCoverPoint* cover = order ? order->cover() : nullptr;
             if (!invulnerable() && cover && HDS.initiator() && (HDS.initiator()->ID() != ID()) &&
                 !fis_zero(HDS.damage()) && brain().affect_cover())
             {
@@ -923,6 +935,9 @@ void CAI_Stalker::notify_on_wounded_or_killed(IGameObject* object)
 
     typedef CAgentCorpseManager::MEMBER_CORPSES MEMBER_CORPSES;
 
+    if (!has_agent_manager()) // net147
+        return;
+
     const MEMBER_CORPSES& corpses = agent_manager().corpse().corpses();
     if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())
         return;
@@ -963,6 +978,9 @@ void CAI_Stalker::wounded(bool value)
         return;
 
     character_physics_support()->movement()->DestroyCharacter();
+
+    if (!has_agent_manager()) // net147: wounded() доходит до куклы через Hit
+        return;
 
     if (!agent_manager().member().registered_in_combat(this))
         return;
@@ -1175,7 +1193,8 @@ bool CAI_Stalker::critical_wound_external_conditions_suitable()
     default: return (false);
     }
 
-    if (!agent_manager().member().registered_in_combat(this))
+    // net147: update_critical_wounded зовётся из Hit - и у куклы тоже
+    if (!has_agent_manager() || !agent_manager().member().registered_in_combat(this))
         return (false);
 
     //	Msg								("%6d executing critical hit",Device.dwTimeGlobal);

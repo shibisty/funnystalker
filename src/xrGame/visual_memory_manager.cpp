@@ -647,7 +647,7 @@ squad_mask_type CVisualMemoryManager::mask() const
     if (!m_stalker)
         return (squad_mask_type(-1));
 
-    return (m_stalker->agent_manager().member().mask(m_stalker));
+    return (m_stalker->squad_mask()); // net138
 }
 
 void CVisualMemoryManager::update(float time_delta)

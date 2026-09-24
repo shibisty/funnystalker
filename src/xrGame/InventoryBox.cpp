@@ -10,6 +10,34 @@
 #include "UIGameCustom.h"
 #include "inventory_item.h"
 
+// net173: предмет -> (ящик, время), вынутые на сервере не через окно хоста.
+static xr_map<u16, std::pair<u16, u32>> s_released;
+
+void CInventoryBox::on_actor_took(CActor& actor, CGameObject& item)
+{
+    if (s_released.empty())
+        return;
+    const u32 now = Device.dwTimeGlobal;
+    const auto it = s_released.find(item.ID());
+    u16 box_id = u16(-1);
+    if (it != s_released.end())
+    {
+        if (now - it->second.second < 5000)
+            box_id = it->second.first;
+        s_released.erase(it);
+    }
+    if (s_released.size() > 256) // вынутые, но не взятые актёром (скрипт, НПС)
+    {
+        for (auto i = s_released.begin(); i != s_released.end();)
+            i = now - i->second.second > 5000 ? s_released.erase(i) : std::next(i);
+    }
+    CInventoryBox* box = smart_cast<CInventoryBox*>(Level().Objects.net_Find(box_id));
+    if (!box)
+        return;
+    Msg("~ net173 box take: actor #%u took [%s] from box #%u", u32(actor.ID()), item.cName().c_str(), u32(box_id));
+    actor.callback(GameObject::eInvBoxItemTake)(box->lua_game_object(), item.lua_game_object());
+}
+
 CInventoryBox::CInventoryBox()
 {
     m_in_use = false;
@@ -70,6 +98,15 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
         {
             CGameObject* GO = smart_cast<CGameObject*>(itm);
             Actor()->callback(GameObject::eInvBoxItemTake)(this->lua_game_object(), GO->lua_game_object());
+        }
+        else if (OnServer())
+        {
+            // net173: m_in_use ставит окно обыска - у игрока на клиенте, где
+            // скриптов нет; на сервере колбэк не звался никогда. Запомнить,
+            // из какого ящика вынут предмет: следом придёт его взятие актёром
+            // (move_item_from_to шлёт SELL ящику, затем BUY актёру), и колбэк
+            // получит тот, кто взял, а не Actor() сервера.
+            s_released[id] = {ID(), Device.dwTimeGlobal};
         }
     }
     break;

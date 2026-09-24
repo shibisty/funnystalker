@@ -697,6 +697,21 @@ void CActor::ActorUse()
 
     if (m_pUsableObject && NULL == m_pObjectWeLookingAt->cast_inventory_item())
     {
+        // net158 (шаг 17.2): у клиента-марионетки скриптов нет - use() ниже
+        // зовёт колбэк use_object в пустоту, и скриптовые двери, рычаги,
+        // тайники не отзывались (открывались только толчком физики). Намерение
+        // уходит на сервер, там use() исполняется с этим актёром. Живых
+        // существ пока не шлём: use по НПС - это начало разговора (xr_meet ->
+        // run_talk_dialog), а диалог через сервер - шаг 17.4.
+        // net162: НПС тоже - разговор начинается на сервере (xr_meet ->
+        // run_talk_dialog), окно откроет вид с сервера (remote_talk.h).
+        if (Level().IsPuppetClient())
+        {
+            NET_Packet P;
+            u_EventGen(P, GE_PLAYER_USE_OBJECT, ID());
+            P.w_u16(m_pUsableObject->ID());
+            u_EventSend(P);
+        }
         m_pUsableObject->use(this);
     }
 

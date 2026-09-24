@@ -187,7 +187,14 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_online()
             "personal "
             "properties",
             (*I).second->name_replace());
-        if (alife().graph().actor()->o_Position.distance_to((*I).second->o_Position) > alife().online_distance())
+        // net117: отряд поднимается online, если ХОТЬ ОДИН его участник близко к
+        // ХОТЬ ОДНОМУ якорю. В net114 я заменил тест расстояния в трёх местах и
+        // решил, что обошёл все, - а в Call of Pripyat сталкеры живут отрядами
+        // (CSE_ALifeOnlineOfflineGroup, он же sim_squad_scripted), и у отряда
+        // свой тест, здесь. Поэтому на CS правка сработала, а на CoP клиент
+        // видел одиночных мутантов и почти ни одного сталкера: перепись
+        // показала sense_skipped=91 у клиента против sense=4530 у хоста.
+        if (alife().graph().anchor_distance((*I).second->o_Position) > alife().online_distance())
         {
             continue;
         }
@@ -228,7 +235,9 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_offline()
             "properties",
             (*I).second->name_replace());
 
-        if (alife().graph().actor()->o_Position.distance_to((*I).second->o_Position) <= alife().offline_distance())
+        // net117: и обратно - отряд уходит offline только когда все участники
+        // далеки от всех якорей, иначе он гас бы под вторым игроком.
+        if (alife().graph().anchor_distance((*I).second->o_Position) <= alife().offline_distance())
             return;
     }
 

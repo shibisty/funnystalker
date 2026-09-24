@@ -97,6 +97,11 @@ void CMonsterSquad::UpdateGoal(CEntity* pE, const SMemberGoal& goal)
 {
     auto it = m_goals.find(pE);
     VERIFY(it != m_goals.end());
+    // net123: VERIFY в релизе пуст, а искомого в этом отряде может не быть -
+    // тройка team/squad/group у куклы меняется на ходу, и поиск попадает не
+    // туда. Приказ несуществующему участнику просто не отдаём.
+    if (it == m_goals.end())
+        return;
 
     it->second = goal;
 }
@@ -119,6 +124,8 @@ void CMonsterSquad::UpdateCommand(const CEntity* pE, const SSquadCommand& com)
 {
     MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
     VERIFY(it != m_commands.end());
+    if (it == m_commands.end()) // net123
+        return;
 
     it->second = com;
 }
@@ -127,6 +134,15 @@ SMemberGoal& CMonsterSquad::GetGoal(CEntity* pE)
 {
     auto it = m_goals.find(pE);
     VERIFY(it != m_goals.end());
+    // net123: вернуть ссылку обязаны, поэтому для чужого участника отдаём общую
+    // пустую цель. Писать в неё бессмысленно - и это ровно та семантика, какая
+    // нужна: участника в этом отряде нет, его решения никуда не идут.
+    if (it == m_goals.end())
+    {
+        static SMemberGoal s_nobody;
+        s_nobody = SMemberGoal();
+        return s_nobody;
+    }
 
     return it->second;
 }
@@ -135,6 +151,12 @@ SSquadCommand& CMonsterSquad::GetCommand(CEntity* pE)
 {
     MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);
     VERIFY(it != m_commands.end());
+    if (it == m_commands.end()) // net123: см. GetGoal
+    {
+        static SSquadCommand s_nobody = {};
+        s_nobody = SSquadCommand{};
+        return s_nobody;
+    }
     return it->second;
 }
 

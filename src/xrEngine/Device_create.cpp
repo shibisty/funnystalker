@@ -32,11 +32,20 @@ void CRenderDevice::Create()
     fFOV = 90.f;
     fASPECT = 1.f;
 
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142
         psDeviceMode.WindowStyle = rsWindowed;
 
     UpdateWindowProps();
     GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
+
+    // net145: без показа текстуры на видеокарте не нужны. Отложенная загрузка
+    // остаётся включённой навсегда: CResourceManager::_CreateTexture тогда
+    // только читает заголовок, а выгрузку (ResourcesDeferredUpload) на этом
+    // пути никто не зовёт - в Level_network_start_client она закрыта net143,
+    // прогрев (Prefetch) отключается ключом -noprefetch. В прогоне 23.09 без
+    // этого у безголового сервера было textures[339995 K].
+    if (g_headless)
+        GEnv.Render->DeferredLoad(TRUE);
 
     Memory.mem_compact();
     b_is_Ready = true;

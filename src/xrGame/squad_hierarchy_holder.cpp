@@ -16,7 +16,18 @@
 CSquadHierarchyHolder::~CSquadHierarchyHolder() { delete_data(m_groups); }
 CGroupHierarchyHolder& CSquadHierarchyHolder::group(u32 group_id) const
 {
+    // net123: см. seniority_hierarchy_holder.cpp - номер приходит по сети.
     VERIFY3(group_id < max_group_count, "Group id is invalid : ", SeniorityHierarchy::to_string(group_id).c_str());
+    if (group_id >= max_group_count)
+    {
+        static u32 s_report = 0;
+        if (Device.dwTimeGlobal - s_report > 1000)
+        {
+            s_report = Device.dwTimeGlobal;
+            Msg("! seniority: group id %u is out of range (max %u), quarantined", group_id, u32(max_group_count));
+        }
+        group_id = max_group_count - 1;
+    }
     if (!m_groups[group_id])
         m_groups[group_id] = xr_new<CGroupHierarchyHolder>(const_cast<CSquadHierarchyHolder*>(this));
     return (*m_groups[group_id]);

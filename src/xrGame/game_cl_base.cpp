@@ -108,9 +108,21 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
     // когда имя цикла всё-таки разошлось - второе спасает того, кто подключился
     // в середине. Флаг forced приезжает от того, кто менял погоду (в SDK это
     // галочка): резко - сразу пересобрать окружение, плавно - как обычно.
+    // net143: у listen-хоста его собственный клиент делит CEnvironment с
+    // сервером - это один объект g_pGamePersistent->Environment(). Применять
+    // к нему присланную погоду нельзя: SetWeather поднимает m_weather_revision,
+    // сервер в следующем же пакете шлёт новую ревизию, клиент видит "новую
+    // смену" и применяет снова - петля на частоте кадра. С forced=1 она к тому
+    // же гонит Invalidate() всем сетевым клиентам 22 раза в секунду (лог
+    // клиента 22.09 16:55: 1189 строк "weather ... forced" за минуту) и
+    // спамит Msg на хосте. Без SDK хост первым же set_weather из
+    // level_weathers.script в неё и въезжал. Хозяин окружения на хосте - сам
+    // сервер, читать пакет надо, применять - нет.
     static u32 s_applied_revision = u32(-1);
     const bool name_differs = cycle[0] && (!current.size() || 0 != xr_strcmp(current.c_str(), cycle));
-    if (cycle[0] && (revision != s_applied_revision || name_differs))
+    if (Level().Server)
+        s_applied_revision = revision;
+    else if (cycle[0] && (revision != s_applied_revision || name_differs))
     {
         s_applied_revision = revision;
         if (name_differs || forced)
@@ -120,10 +132,34 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
             env.SetWeather(cycle, forced);
         }
     }
-    if (wfx[0] && !env.IsWFXPlaying())
+    if (wfx[0] && !env.IsWFXPlaying() && !Level().Server) // net143: та же петля через SetWeatherFX
     {
         Msg("* weather fx: %s (from server)", wfx);
         env.SetWeatherFX(wfx);
+    }
+
+    // net112: перепись сняла свой вопрос и уходит. Она показала, что имя цикла и
+    // время совпадали всегда, а расходилась выборка описателей среды - это
+    // закрыто в CEnvironment::SetGameTime (net111), и краски сошлись до третьего
+    // знака. Печатать их каждую секунду больше незачем.
+    //
+    // Остаётся сторож на то, что может заклинить молча: имя цикла приехало, а
+    // применить его не вышло - SetWeather отвергает незнакомое имя и просто
+    // возвращается, ничего не сказав наружу. Сравниваем ПОСЛЕ всех попыток выше,
+    // поэтому берём имя заново, а не то, что читали до них. Пока сходится -
+    // молчит.
+    {
+        const shared_str settled = env.GetWeatherCycle();
+        const bool stuck = cycle[0] && (!settled.size() || 0 != xr_strcmp(settled.c_str(), cycle));
+        static u32 s_stuck_report = 0;
+        if (stuck && Device.dwTimeGlobal - s_stuck_report >= 5000)
+        {
+            s_stuck_report = Device.dwTimeGlobal;
+            u32 hh = 0, mm = 0, ss = 0;
+            env.GetGameTime(hh, mm, ss);
+            Msg("! weather stuck: server=[%s] ours=[%s] rev=%u applied=%u forced=%d at %02u:%02u:%02u", cycle,
+                settled.size() ? settled.c_str() : "-", revision, s_applied_revision, int(forced), hh, mm, ss);
+        }
     }
 }
 

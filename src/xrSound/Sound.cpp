@@ -42,6 +42,21 @@ std::atomic<int> g_sound_prefetch_pending{ 0 };
 void sound_prefetch_begin() { g_sound_prefetch_pending.fetch_add(1, std::memory_order_relaxed); }
 void sound_prefetch_end() { g_sound_prefetch_pending.fetch_sub(1, std::memory_order_release); }
 
+bool sound_prefetch_drain(float timeout_sec) // net157, см. Sound.h
+{
+    if (g_sound_prefetch_pending.load(std::memory_order_acquire) <= 0)
+        return true;
+    CTimer timer;
+    timer.Start();
+    while (g_sound_prefetch_pending.load(std::memory_order_acquire) > 0)
+    {
+        if (timer.GetElapsed_sec() > timeout_sec)
+            return false;
+        std::this_thread::yield();
+    }
+    return true;
+}
+
 void CSoundManager::Destroy()
 {
     ZoneScoped;

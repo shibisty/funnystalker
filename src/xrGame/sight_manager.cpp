@@ -40,6 +40,19 @@ void CSightManager::reinit()
     m_current.m_head.m_factor = s_free_factors.x;
     m_current.m_shoulder.m_factor = s_free_factors.y;
     m_current.m_spine.m_factor = s_free_factors.z;
+
+    // net137: Fmatrix - POD без конструктора, а bone_parameters_base его не
+    // инициализирует. До первого Exec_Look callback_rotation (см.
+    // stalker_animation_callbacks.cpp) умножает кость ровно на эти матрицы,
+    // то есть на мусор из кучи. R_ASSERT(_valid(...)) там не спасает: он
+    // проверяет "не NaN", а не "осмысленно" - тот же род дефекта, что net126.
+    m_current.m_head.m_rotation = Fidentity;
+    m_current.m_shoulder.m_rotation = Fidentity;
+    m_current.m_spine.m_rotation = Fidentity;
+
+    m_target.m_head.m_rotation = Fidentity;
+    m_target.m_shoulder.m_rotation = Fidentity;
+    m_target.m_spine.m_rotation = Fidentity;
 }
 
 void CSightManager::reload(LPCSTR section)
@@ -114,6 +127,28 @@ void CSightManager::Exec_Look(float time_delta)
     head.current.pitch = angle_normalize_signed(head.current.pitch);
     head.target.yaw = angle_normalize_signed(head.target.yaw);
     head.target.pitch = angle_normalize_signed(head.target.pitch);
+
+    // net137: на марионетке углы уже пришли с хоста - CAI_Stalker::net_Import
+    // кладёт o_model в m_body.current.yaw, o_torso - в m_head.current. Всё
+    // остальное в этой функции - догон собственных целей, а цели марионетка
+    // считает сама: current_action().on_frame() -> SetDirectionLook()
+    // перезаписывает и m_head.target, и m_body.target из GetDirectionAngles(),
+    // то есть из несуществующего на клиенте пути. За ~100 мс между пакетами
+    // углы успевали уехать на десятки градусов. Отсюда две картинки из записи:
+    // запрокинутая голова с уехавшим вперёд оружием (process_action
+    // раскладывает разницу head-body по трём костям - head, shoulder, spine, -
+    // и сумма факторов равна 1, так что вся разница видна на модели) и корпус,
+    // развёрнутый не туда.
+    //
+    // Достаточно приравнять цель текущему: vfValidateAngleDependency при
+    // нулевой разнице выходит сразу, а все четыре angle_lerp_bounds
+    // превращаются в пустышку. Отдельно гасим только выбор цели - on_frame().
+    const bool puppet = object().Remote();
+    if (puppet)
+    {
+        body.target = body.current;
+        head.target = head.current;
+    }
 
     float body_speed = body.speed;
     if (current_action().change_body_speed())
@@ -203,8 +238,12 @@ void CSightManager::Exec_Look(float time_delta)
 
     if (enabled())
     {
+        // compute_aiming при m_aiming_type == aiming_none - это process_action:
+        // он только раскладывает разницу head-body по костям для отрисовки и
+        // целей не трогает. Марионетке нужен именно он.
         compute_aiming(time_delta, head_speed);
-        current_action().on_frame();
+        if (!puppet)
+            current_action().on_frame();
     }
 
 #ifdef DEBUG
@@ -216,8 +255,17 @@ void CSightManager::Exec_Look(float time_delta)
     if (object().animation_movement_controlled())
         return;
 
+    // net152: у сталкера курс модели кладёт только эта функция -
+    // CCustomMonster::UpdateCL его не трогает (m_update_rotation_on_frame =
+    // false, ai_stalker.cpp:304). На марионетке m_body.current.yaw - это
+    // o_model ПОСЛЕДНЕГО пакета (CAI_Stalker::net_Import), без интерполяции:
+    // курс ступенчато опережал позицию на ~100 мс и дёргался с частотой
+    // пакетов, хотя сама позиция едет по интерполированному NET_Last.
+    // Берём курс оттуда же, откуда позицию. Формула ниже (h = -yaw) - та же,
+    // что у хоста, она и есть rotateY(+yaw); см. разбор знаков в
+    // CCustomMonster::UpdateCL (net152).
     Fmatrix& m = m_object->XFORM();
-    float h = -body.current.yaw;
+    float h = -(object().Remote() ? object().NET_Last.o_model : body.current.yaw);
     float _sh = _sin(h), _ch = _cos(h);
     m.i.set(_ch, 0.f, _sh);
     m._14_ = 0.f;
@@ -247,6 +295,19 @@ void CSightManager::update()
 
     if (!enabled())
         return;
+
+    // net137: марионетка не решает, куда повернуть корпус. Ветка ниже - это
+    // "разворот на месте": она пишет m_body.target.yaw из m_head.current.yaw,
+    // а Exec_Look потом тянет туда m_body.current.yaw и кладёт результат в
+    // XFORM(). На клиенте movement().speed() всегда 0 (менеджер движения не
+    // работает), поэтому марионетка гарантированно попадала сюда и крутила
+    // модель против присланного с хоста o_model. Тот же род дефекта, что
+    // net129: код спрашивает про скорость вместо "я ли хозяин объекта".
+    if (object().Remote())
+    {
+        inherited::update();
+        return; // STOP_PROFILE тут нельзя: макрос - это закрывающая скобка
+    }
 
     if (!fis_zero(object().movement().speed()))
     {

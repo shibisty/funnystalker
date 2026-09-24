@@ -122,7 +122,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
         CHitObject hit_object;
 
         hit_object.fill(entity_alive, m_object,
-            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+            !m_stalker ? squad_mask_type(-1) : m_stalker->squad_mask()); // net138
 
 #ifdef USE_FIRST_GAME_TIME
         hit_object.m_first_game_time = Level().GetGameTime();
@@ -144,8 +144,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     else
     {
         (*J).fill(entity_alive, m_object,
-            (!m_stalker ? (*J).m_squad_mask.get() :
-                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+            (!m_stalker ? (*J).m_squad_mask.get() : // net138
+                          ((*J).m_squad_mask.get() | m_stalker->squad_mask())));
         (*J).m_amount = _max(amount, (*J).m_amount);
     }
 }
@@ -162,7 +162,10 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
         return;
 
     CHitObject hit_object = _hit_object;
-    hit_object.m_squad_mask.set(m_stalker->agent_manager().member().mask(m_stalker), TRUE);
+    // net138: здесь m_stalker вообще не проверялся - для монстра он null.
+    // Путь живой: CHitMemoryManager::add(CHitObject) зовётся при раздаче
+    // попадания по отряду, а монстры теперь дерутся (net132-134).
+    hit_object.m_squad_mask.set(m_stalker ? m_stalker->squad_mask() : squad_mask_type(-1), TRUE);
 
     const CEntityAlive* entity_alive = hit_object.m_object;
     HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(entity_alive));

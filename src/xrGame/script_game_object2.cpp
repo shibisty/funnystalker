@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "player_present.h" // net169
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
 #include "ai_space.h"
@@ -354,6 +355,9 @@ void CScriptGameObject::SetActorPosition(Fvector pos)
         Fmatrix F = actor->XFORM();
         F.c = pos;
         actor->ForceTransform(F);
+        // net169: позицией актёра удалённого игрока владеет его клиент -
+        // телепорт скрипта сервера уходит туда (player_present.h).
+        player_present::set_actor_position(*actor, pos);
         //		actor->XFORM().c = pos;
     }
     else
@@ -385,6 +389,7 @@ void CScriptGameObject::SetActorDirection(float dir)
     if (actor)
     {
         actor->cam_Active()->Set(dir, 0, 0);
+        player_present::set_actor_direction(*actor, dir); // net169
         //		actor->XFORM().setXYZ(0,dir,0);
     }
     else

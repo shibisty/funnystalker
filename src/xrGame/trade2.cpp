@@ -13,6 +13,8 @@
 #include "script_game_object.h"
 #include "game_object_space.h"
 #include "trade_parameters.h"
+#include <functional> // net166
+#include "pda_projection.h" // net167
 
 bool CTrade::CanTrade()
 {
@@ -63,8 +65,39 @@ bool CTrade::CanTrade()
     return true;
 }
 
+// net166 (шаг 17.4b): у клиента-марионетки сделку проводит сервер. Здесь
+// сделка шла целиком на стороне того, кто нажал кнопку: события перемещения
+// предмета уходили на сервер, а деньги менялись только локально (set_money без
+// события) - серверный актёр, у которого скрипты спрашивают db.actor:money(),
+// о них не узнавал. Клиент шлёт намерение, сервер повторяет эту же функцию со
+// своими объектами (там же цена по серверным параметрам торговца, проверка
+// денег, колбэки торговли для скриптов); деньги возвращаются проекцией ПДА.
+static void send_trade_intent(u8 op, CTrade& trade, const std::function<void(NET_Packet&)>& payload)
+{
+    CActor* actor = Actor();
+    if (!actor)
+        return;
+    NET_Packet P;
+    CGameObject::u_EventGen(P, GE_PLAYER_TRADE, actor->ID());
+    P.w_u8(op);
+    P.w_u16(smart_cast<CGameObject*>(trade.pThis.inv_owner)->ID());
+    P.w_u16(smart_cast<CGameObject*>(trade.pPartner.inv_owner)->ID());
+    payload(P);
+    CGameObject::u_EventSend(P);
+}
+
 void CTrade::TransferItem(CInventoryItem* pItem, bool bBuying, bool bFree /*= false*/)
 {
+    if (Level().IsPuppetClient())
+    {
+        send_trade_intent(1, *this, [&](NET_Packet& P) {
+            P.w_u16(pItem->object().ID());
+            P.w_u8(bBuying ? 1 : 0);
+            P.w_u8(bFree ? 1 : 0);
+        });
+        return;
+    }
+
     // сумма сделки учитывая ценовой коэффициент
     // актер цену не говорит никогда, все делают за него
     u32 dwTransferMoney = GetItemPrice(pItem, bBuying, bFree);
@@ -141,6 +174,20 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
 {
     if (bFree)
         return 0;
+
+    // net167: у клиента-марионетки цены - с сервера. Цена зависит от
+    // параметров торговли собеседника и скидок trade_manager.script - всё это
+    // выставляют скрипты хоста; клиентский вызов trade_manager.get_buy_discount
+    // падал (у клиента таблица торговцев пуста: «attempt to index a nil value»,
+    // trade_manager.script:219). Сервер считает цены этой же функцией и шлёт
+    // таблицу (раздел trade проекции ПДА), пока идёт разговор.
+    if (Level().IsPuppetClient())
+    {
+        u32 price;
+        if (pda_projection::client_trade_price(smart_cast<CGameObject*>(pThis.inv_owner)->ID(),
+                pItem->object().ID(), b_buying, price))
+            return price;
+    }
 
     CArtefact* pArtefact = smart_cast<CArtefact*>(pItem);
 
@@ -228,8 +275,14 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     u32 result = iFloor(base_cost * condition_factor * action_factor * deficit_factor);
 
     // use some script discounts
+    // net167: у марионетки скриптов торговли нет - без скидки (сюда она
+    // попадает, только если цены с сервера ещё не пришли).
     luabind::functor<float> func;
-    if (b_buying)
+    if (Level().IsPuppetClient())
+    {
+        // без скидки
+    }
+    else if (b_buying)
         GEnv.ScriptEngine->functor("trade_manager.get_buy_discount", func);
     else
         GEnv.ScriptEngine->functor("trade_manager.get_sell_discount", func);

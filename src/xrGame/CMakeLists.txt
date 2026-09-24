@@ -784,6 +784,14 @@ target_sources(xrGame PRIVATE
     map_location.h
     map_manager.cpp
     map_manager.h
+    pda_projection.cpp
+    pda_projection.h
+    remote_upgrade.cpp
+    remote_upgrade.h
+    player_db_actor.cpp
+    player_db_actor.h
+    player_context.h
+    remote_talk.h
     map_script.cpp
     map_spot.cpp
     map_spot.h

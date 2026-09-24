@@ -141,6 +141,7 @@ protected:
     //	VoidFunctor			m_tooltip;
 
     bool m_highlight;
+    bool m_scripted = true; // net171: см. Manager::scripted
 };
 
 } // namespace upgrade

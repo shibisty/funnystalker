@@ -475,6 +475,149 @@ float g_puppet_drift = 0.f;
 u32 g_puppet_anim_ctrl_frames = 0;
 u32 g_puppet_dead_frames = 0;
 
+// net148: "монстры не такие плавные, как НПС". По видео 2026-09-23 05-22-00
+// (60 к/с) поза бегущей собаки держится ровно 5 кадров (~83 мс) и меняется
+// скачком, тогда как ноги сталкера рядом переставляются каждый кадр; позиция
+// собаки при этом едет ровно. Значит, дело не в сетевых кадрах (census:
+// interp=162632 против extrap=349) и не в XFORM, а в скелете: кости собаки
+// пересчитываются ~12 раз в секунду. У сталкера кости каждый кадр считает
+// IK (CalculateBones(TRUE) из in_UpdateCL), у монстра IK нет - он целиком
+// зависит от того, кто и когда позовёт CalculateBones. Зонд: сигнатура позы
+// (суммы model-space матриц первых костей) от кадра к кадру, число пропущенных
+// кадров UpdateCL - отдельно по монстрам и по остальным Remote()-существам.
+namespace net148
+{
+struct SPose
+{
+    u32 frame{u32(-1)};
+    float signature{0.f};
+    bool monster{false};
+    bool local{false};
+    Fvector pos{};
+    u32 time{0};
+};
+struct SAgg
+{
+    u32 objs{}, calls{}, miss{}, pose_changed{};
+    // net149: пропуски UpdateCL делятся на два сорта - объект был нарисован
+    // с прошлого вызова (miss_seen: видимый, но не ворона) и не был. Плюс
+    // вызовы при выключенной обработке (proc_off): тогда UpdateCL приходит
+    // только из shedule_Update, 5-10 раз в секунду.
+    u32 miss_seen{}, proc_off{};
+    // net151: курс модели против направления движения. "Бег задом/боком":
+    // считаем кадры с движением > 0.5 м/с и делим по углу между XFORM().k и
+    // вектором перемещения в плоскости XZ: fwd (cos > 0.5), side, back
+    // (cos < -0.5). На сервере (local) и на клиенте (puppet) одна и та же
+    // мера: если задом бежит и хост - это поведение/анимация, если только
+    // марионетка - провод или lerp курса.
+    u32 mov{}, side{}, back{};
+    void reset() { *this = SAgg(); }
+};
+static xr_map<const CCustomMonster*, SPose> s_pose;
+static SAgg s_monsters, s_others;
+// net150: то же для Local() - на бесголовом сервере, где нет рендера и
+// вороной никого не делают. Строка "~ net150 local census".
+static SAgg s_local_monsters, s_local_others;
+static u32 s_report_time = 0;
+
+static float pose_signature(IKinematics& K)
+{
+    const u16 n = std::min<u16>(K.LL_BoneCount(), u16(32));
+    float s = 0.f;
+    for (u16 b = 0; b < n; ++b)
+    {
+        const Fmatrix& m = K.LL_GetTransform(b);
+        s += m.c.x + 3.f * m.c.y + 7.f * m.c.z + 11.f * m.k.x + 13.f * m.k.z;
+    }
+    return s;
+}
+
+static void probe(CCustomMonster& self, IRenderVisual* visual, bool is_monster, bool local)
+{
+    IKinematics* K = smart_cast<IKinematics*>(visual);
+    if (!K)
+        return;
+    SAgg& agg = local ? (is_monster ? s_local_monsters : s_local_others) : (is_monster ? s_monsters : s_others);
+    SPose& st = s_pose[&self];
+    st.monster = is_monster;
+    st.local = local;
+    ++agg.calls;
+    const float sig = pose_signature(*K);
+    if (!self.processing_enabled())
+        ++agg.proc_off;
+    if (st.frame != u32(-1))
+    {
+        if (Device.dwFrame > st.frame + 1)
+        {
+            const u32 gap = Device.dwFrame - st.frame - 1;
+            agg.miss += gap;
+            if (visual->getVisData().hom_frame > st.frame)
+                agg.miss_seen += gap; // net149: рисовался, но UpdateCL не звали
+        }
+        if (!fsimilar(sig, st.signature, EPS_S))
+            ++agg.pose_changed;
+        // net151: курс против движения
+        const u32 dt_ms = Device.dwTimeGlobal - st.time;
+        if (dt_ms > 0)
+        {
+            Fvector d = self.XFORM().c;
+            d.sub(st.pos);
+            d.y = 0.f;
+            const float speed = d.magnitude() * 1000.f / float(dt_ms);
+            if (speed > 0.5f)
+            {
+                ++agg.mov;
+                Fvector k = self.XFORM().k;
+                k.y = 0.f;
+                const float dot = d.normalize().dotproduct(k.normalize_safe());
+                if (dot < -0.5f)
+                    ++agg.back;
+                else if (dot < 0.5f)
+                    ++agg.side;
+            }
+        }
+    }
+    st.pos = self.XFORM().c;
+    st.time = Device.dwTimeGlobal;
+    st.frame = Device.dwFrame;
+    st.signature = sig;
+
+    if (Device.dwTimeGlobal - s_report_time < 1000)
+        return;
+    s_report_time = Device.dwTimeGlobal;
+    for (const auto& it : s_pose)
+    {
+        if (it.second.frame + 1 < Device.dwFrame)
+            continue;
+        if (it.second.local)
+            ++(it.second.monster ? s_local_monsters : s_local_others).objs;
+        else
+            ++(it.second.monster ? s_monsters : s_others).objs;
+    }
+    if (s_local_monsters.calls || s_local_others.calls)
+        Msg("~ net150 local census: monsters objs=%u calls=%u miss=%u miss_seen=%u proc_off=%u pose_chg=%u "
+            "mov=%u side=%u back=%u | others objs=%u calls=%u miss=%u miss_seen=%u proc_off=%u pose_chg=%u "
+            "mov=%u side=%u back=%u",
+            s_local_monsters.objs, s_local_monsters.calls, s_local_monsters.miss, s_local_monsters.miss_seen,
+            s_local_monsters.proc_off, s_local_monsters.pose_changed, s_local_monsters.mov, s_local_monsters.side,
+            s_local_monsters.back, s_local_others.objs, s_local_others.calls, s_local_others.miss,
+            s_local_others.miss_seen, s_local_others.proc_off, s_local_others.pose_changed, s_local_others.mov,
+            s_local_others.side, s_local_others.back);
+    s_local_monsters.reset();
+    s_local_others.reset();
+    if (s_monsters.calls || s_others.calls)
+    Msg("~ net148 pose census: monsters objs=%u calls=%u miss=%u miss_seen=%u proc_off=%u pose_chg=%u "
+        "mov=%u side=%u back=%u | others objs=%u calls=%u miss=%u miss_seen=%u proc_off=%u pose_chg=%u "
+        "mov=%u side=%u back=%u",
+        s_monsters.objs, s_monsters.calls, s_monsters.miss, s_monsters.miss_seen, s_monsters.proc_off,
+        s_monsters.pose_changed, s_monsters.mov, s_monsters.side, s_monsters.back, s_others.objs, s_others.calls,
+        s_others.miss, s_others.miss_seen, s_others.proc_off, s_others.pose_changed, s_others.mov, s_others.side,
+        s_others.back);
+    s_monsters.reset();
+    s_others.reset();
+}
+} // namespace net148
+
 u32 CCustomMonster::net_interpolation_delay() const { return Remote() ? g_puppet_interp_delay : NET_Latency; }
 
 void CCustomMonster::UpdateCL()
@@ -593,8 +736,12 @@ void CCustomMonster::UpdateCL()
         UpdatePositionAnimation();
     }
 
+    if (Local() && g_Alive())
+        net148::probe(*this, Visual(), !!smart_cast<CBaseMonster*>(this), true); // net150: такт сервера
+
     if (Remote())
     {
+        net148::probe(*this, Visual(), !!smart_cast<CBaseMonster*>(this), false); // net148: поза от кадра к кадру
         ++g_puppet_frames;
         if (m_puppet_prev_valid)
             g_puppet_drift += XFORM().c.distance_to(m_puppet_prev_pos);
@@ -607,6 +754,33 @@ void CCustomMonster::UpdateCL()
     // Use interpolated/last state
     if (g_Alive())
     {
+        // net152: плюс (возврат к исходному OpenXRay; net133 ставил минус по
+        // ошибке). Хост строит курс так (control_direction.cpp:96 у монстра,
+        // CSightManager::Exec_Look у сталкера - одна и та же формула):
+        //
+        //     XFORM().setHPB(-m_body.current.yaw, ...)
+        //
+        // а setHPB и rotateY крутят в РАЗНЫЕ стороны (utils/xrMiscMath/
+        // matrix.cpp): setHPB(h) даёт k = (-sin h, 0, cos h), rotateY(a) даёт
+        // k = (sin a, 0, cos a), то есть setHPB(h) == rotateY(-h). Значит курс
+        // хоста - это rotateY(+yaw), k = (sin yaw, 0, cos yaw), и в провод
+        // уходит именно yaw (o_model). Марионетка обязана наложить
+        // rotateY(+o_model); rotateY(-o_model) - это зеркало относительно оси
+        // Z: вдоль Z существо шло правильно, вдоль X - задом, по диагонали -
+        // боком. Ровно это дала перепись направлений net150: на сервере у
+        // монстров back=0 side=0 всегда, у клиента одна собака целыми
+        // секундами mov=61 back=61, стая - вперемешку side/back.
+        //
+        // Сталкеров зеркало не задело: у них m_update_rotation_on_frame =
+        // false (ai_stalker.cpp:304), эта строка не выполняется, а курс
+        // кладёт CSightManager::Exec_Look той же формулой, что и хост
+        // (h = -yaw). Монстрам же менеджер управления на марионетке выключен
+        // (net134), и зеркало отсюда доходило до экрана. Exec_Look марионетки
+        // с net152 берёт курс из интерполированного NET_Last.o_model, как и
+        // эта строка, - чтобы курс не опережал позицию на кадр сети.
+        //
+        // Тангаж строчкой ниже кладётся через setHPB(0, -pitch, 0) - там
+        // минус правильный, потому что и хост кладёт его через setHPB.
         if (!animation_movement_controlled() && m_update_rotation_on_frame)
             XFORM().rotateY(NET_Last.o_model);
         if (!animation_movement_controlled())

@@ -275,6 +275,11 @@ public:
     virtual bool unlimited_ammo();
     virtual void spawn_supplies();
     IC CAgentManager& agent_manager() const;
+    bool has_agent_manager() const; // net122
+    // net138: маска отряда без разыменования нуля. Тип - u64, он же
+    // MemorySpace::squad_mask_type (memory_space.h:45); пишем u64, чтобы не
+    // тащить memory_space.h в этот заголовок.
+    u64 squad_mask() const;
 
     virtual bool human_being() const { return (true); }
     bool undetected_anomaly();

@@ -4,6 +4,7 @@
 #include "xrServer_Objects.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "Level.h"
+#include "game_sv_single.h" // net156
 #include "xrNetServer/NET_Messages.h"
 
 void xrServer::Perform_connect_spawn(CSE_Abstract* E, xrClientData* CL, NET_Packet& P)
@@ -61,6 +62,17 @@ void xrServer::Perform_connect_spawn(CSE_Abstract* E, xrClientData* CL, NET_Pack
         VERIFY(object);
         if (!object->keep_saved_data_anyway())
             object->client_data.clear();
+    }
+    else if (E->owner == CL && IsGameTypeSingle() && CL != GetServerClient())
+    {
+        // net156: сущность уже принадлежит подключающемуся клиенту - это
+        // A-Life-актёр #0 и его инвентарь, отданные ему game_sv_Single::
+        // hand_alife_actor прямо перед SendConnectionData. Шлём локальной:
+        // у клиента актёр станет Local() и, благодаря ASPLAYER, управляемым
+        // (Level_network_spawn.cpp). client_data не чистим: реестры актёра
+        // (инфопорции, метки, задания) на сервере нужны и дальше.
+        E->Spawn_Write(P, TRUE);
+        E->UPDATE_Write(P);
     }
     else
     {
@@ -122,6 +134,10 @@ void xrServer::OnCL_Connected(IClient* _CL)
     // csPlayers.Enter					();	//sychronized by a parent call
     Export_game_type(CL);
     Perform_game_export();
+    // net156 (шаг 1b): до рассылки мира - чтобы A-Life-актёр ушёл этому
+    // клиенту локальным (см. Perform_connect_spawn).
+    if (game_sv_Single* single = smart_cast<game_sv_Single*>(game))
+        single->hand_alife_actor(CL);
     SendConnectionData(CL);
 
     VERIFY2(CL->ps, "Player state not created");

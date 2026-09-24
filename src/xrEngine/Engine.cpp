@@ -31,7 +31,9 @@ CEngine::~CEngine() {}
 
 void CheckAndSetupRenderer()
 {
-    if (GEnv.isDedicatedServer)
+    // net142: без показа рендер нужен только как загрузчик визуалов и
+    // скелетов - берём самый дешёвый, как и dedicated.
+    if (GEnv.isDedicatedServer || g_headless)
     {
         Console->Execute("renderer renderer_r1");
         return;

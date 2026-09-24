@@ -42,6 +42,9 @@ public:
     void highlight_hierarchy(shared_str const& upgrade_id);
     void reset_highlight();
 
+    // net171: все апгрейды предмета (сервер строит по ним вид окна).
+    xr_vector<Upgrade*> const& contained_upgrades() const { return m_contained_upgrades; }
+
 protected:
     shared_str m_upgrade_scheme;
     Upgrades_vec m_contained_upgrades;

@@ -162,7 +162,8 @@ void CSE_ALifeGroupAbstract::try_switch_offline()
                 // to switch offline
                 break;
 
-            if (I->alife().graph().actor()->o_Position.distance_to(tpGroupMember->o_Position) <=
+            // net114: группа уходит в offline только когда далеко от ВСЕХ якорей.
+            if (I->alife().graph().anchor_distance(tpGroupMember->o_Position) <=
                 I->alife().offline_distance())
                 // so, it is not ready, breaking a cycle, because we can't
                 // switch group offline since not all the group members are ready

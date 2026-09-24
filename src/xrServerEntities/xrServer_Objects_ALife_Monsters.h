@@ -591,6 +591,15 @@ class CSE_ALifeMonsterBase : public CSE_ALifeMonsterAbstract, public CSE_PHSkele
 public:
     u16 m_spec_object_id;
 
+    // net132: кадр анимации для клиента-марионетки. Три слота
+    // CControlAnimation (global, legs, torso) готовым MotionID::val и
+    // скорость глобального слота; u32(-1) - слот пуст. Только UPDATE, в сейв
+    // не идёт. Живёт здесь, а не в CSE_ALifeMonsterAbstract: тот общий со
+    // сталкерами, у которых свой кодек на пять слотов.
+    u32 m_puppet_animation[3]{u32(-1), u32(-1), u32(-1)};
+    u8 m_puppet_animation_seq[3]{0, 0, 0}; // net151: номера запусков слотов
+    float m_puppet_animation_speed{-1.f};
+
     CSE_ALifeMonsterBase(LPCSTR caSection); // constructor for variable initialization
     virtual ~CSE_ALifeMonsterBase();
     virtual void load(NET_Packet& tNetPacket);

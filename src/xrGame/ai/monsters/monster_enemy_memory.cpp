@@ -81,7 +81,8 @@ void CMonsterEnemyMemory::update()
                     if (self_is_dog)
                     {
                         CMonsterSquad* const squad = monster_squad().get_squad(monster);
-                        squad->set_home_in_danger();
+                        if (squad) // net151: у марионетки и у одиночки отряда может не быть
+                            squad->set_home_in_danger();
                     }
                 }
             }

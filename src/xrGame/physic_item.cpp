@@ -106,7 +106,30 @@ void CPhysicItem::activate_physic_shell()
 {
     IGameObject* object = smart_cast<IGameObject*>(H_Parent());
     R_ASSERT(object);
-    XFORM().set(object->XFORM());
+
+    // net125: предмет при выбросе копирует матрицу владельца и по ней строит
+    // физический шелл. Если матрица владельца битая (NaN), NaN уходит в ODE,
+    // коллбек кости возвращает NaN и вылетает R_ASSERT2 "callback kils bone
+    // matrix" в CKinematics::CLBone (SkeletonRigid.cpp:223). Поймано на
+    // клиенте в net_Stop -> ClearAllObjects: там сбрасывается ВЕСЬ инвентарь,
+    // и каждый предмет наследует матрицу владельца. Битую не берём и
+    // сообщаем, от кого она пришла.
+    if (_valid(object->XFORM()))
+        XFORM().set(object->XFORM());
+    else
+    {
+        static u32 s_reported = 0;
+        if (s_reported < 8)
+        {
+            ++s_reported;
+            Msg("! net125: [%d][%s] не берёт битую матрицу владельца [%d][%s]; своя матрица %s", ID(),
+                cName().c_str(), object->ID(), object->cName().c_str(),
+                _valid(XFORM()) ? "валидна" : "тоже битая");
+        }
+        if (!_valid(XFORM()))
+            XFORM().identity();
+    }
+
     inherited::activate_physic_shell();
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     if (K)

@@ -157,7 +157,7 @@ bool IGame_Level::Load(u32 dwNum)
     FS.r_close(LL_Stream);
     bReady = true;
 
-    if (!GEnv.isDedicatedServer)
+    if (!GEnv.isDedicatedServer && !g_headless) // net142: ни ввода, ни рендера
     {
         IR_Capture();
         Device.seqRender.Add(this);

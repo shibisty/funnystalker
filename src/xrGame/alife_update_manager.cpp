@@ -214,12 +214,90 @@ void CALifeUpdateManager::update()
     update_scheduled(false);
 }
 
+// net114: пересборка якорей.
+//
+// Собирать надо на ГЛАВНОМ потоке: при mtALife сам update() уезжает в
+// seqParallel, а перебирать там список клиентов нельзя - в этом месте у нас и
+// так живёт гонка с уничтожением объектов (purecall). Поэтому позиции
+// снимаются здесь, до раздачи, а проход переключения читает уже готовый
+// список.
+static void alife_refresh_anchors(CALifeGraphRegistry& registry, IPureServer& srv)
+{
+    registry.anchors_clear();
+
+    struct collector
+    {
+        CALifeGraphRegistry* registry;
+        u16 simulator_actor;
+
+        void operator()(IClient* client)
+        {
+            xrClientData* data = static_cast<xrClientData*>(client);
+            if (!data || !data->owner)
+                return;
+
+            CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(data->owner);
+            if (!actor)
+                return;
+
+            // Актёр симулятора учитывается отдельно и всегда - в списке он был
+            // бы вторым экземпляром той же точки.
+            if (actor->ID == simulator_actor)
+                return;
+
+            registry->anchor_add(actor->o_Position);
+        }
+    };
+
+    collector functor;
+    functor.registry = &registry;
+    functor.simulator_actor = registry.actor() ? registry.actor()->ID : u16(-1);
+    srv.ForEachClientDo(functor);
+
+    // Пока механизм молодой - говорим вслух, сколько якорей нашлось и где они.
+    // Ноль лишних якорей при подключённом втором игроке означает, что его
+    // серверная сущность до нас не доходит, и искать надо там, а не в
+    // расстояниях.
+    static u32 s_report = 0;
+    if (Device.dwTimeGlobal - s_report >= 1000)
+    {
+        s_report = Device.dwTimeGlobal;
+        // net115: к каждому якорю печатаем расстояние до актёра симулятора.
+        // Без него строка говорит только "якорь есть", но не отвечает на
+        // главное: покрывают ли якоря РАЗНЫЕ куски мира. Если игроки стоят
+        // рядом, второй якорь ничего не меняет, и такой прогон ничего не
+        // доказывает - расстояние это сразу показывает.
+        const CSE_ALifeCreatureActor* simulator = registry.actor();
+        string512 where;
+        where[0] = 0;
+        for (const Fvector& anchor : registry.anchors())
+        {
+            string128 one;
+            if (simulator)
+                xr_sprintf(one, " (%.0f,%.0f,%.0f d=%.0f)", anchor.x, anchor.y, anchor.z,
+                    simulator->o_Position.distance_to(anchor));
+            else
+                xr_sprintf(one, " (%.0f,%.0f,%.0f)", anchor.x, anchor.y, anchor.z);
+            xr_strcat(where, one);
+        }
+        if (simulator)
+            Msg("~ alife anchors: extra=%u actor=(%.0f,%.0f,%.0f) online=%.0f offline=%.0f |%s",
+                registry.anchor_count(), simulator->o_Position.x, simulator->o_Position.y,
+                simulator->o_Position.z, ai().alife().online_distance(), ai().alife().offline_distance(),
+                where[0] ? where : " -");
+        else
+            Msg("~ alife anchors: extra=%u actor=no |%s", registry.anchor_count(), where[0] ? where : " -");
+    }
+}
+
 void CALifeUpdateManager::shedule_Update(u32 dt)
 {
     ScheduledBase::shedule_Update(dt);
 
     if (!initialized())
         return;
+
+    alife_refresh_anchors(graph(), server()); // net114
 
     if (!m_first_time && g_mt_config.test(mtALife))
     {

@@ -1023,6 +1023,17 @@ void CSE_ALifeObjectPhysic::UPDATE_Read(NET_Packet& tNetPacket)
 #endif
         freezed = true;
     }
+    // net161: pose of every shell element (mirror of CPhysicObject::net_Export).
+    const u8 element_count = tNetPacket.r_u8();
+    m_net_elements.resize(element_count);
+    for (SNetElementPose& e : m_net_elements)
+    {
+        tNetPacket.r_vec3(e.position);
+        tNetPacket.r_float(e.quaternion.x);
+        tNetPacket.r_float(e.quaternion.y);
+        tNetPacket.r_float(e.quaternion.z);
+        tNetPacket.r_float(e.quaternion.w);
+    }
 }
 
 void CSE_ALifeObjectPhysic::UPDATE_Write(NET_Packet& tNetPacket)
@@ -1084,6 +1095,17 @@ void CSE_ALifeObjectPhysic::UPDATE_Write(NET_Packet& tNetPacket)
     }
     //. Msg("--- Sync PH [%d].", ID);
     tNetPacket.w_u8(1); // not freezed - doesn't mean anything..
+
+    // net161: pose of every shell element (mirror of CPhysicObject::net_Import).
+    tNetPacket.w_u8(u8(m_net_elements.size()));
+    for (const SNetElementPose& e : m_net_elements)
+    {
+        tNetPacket.w_vec3(e.position);
+        tNetPacket.w_float(e.quaternion.x);
+        tNetPacket.w_float(e.quaternion.y);
+        tNetPacket.w_float(e.quaternion.z);
+        tNetPacket.w_float(e.quaternion.w);
+    }
 
 #ifdef XRGAME_EXPORTS
 #ifdef DEBUG

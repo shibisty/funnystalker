@@ -41,10 +41,22 @@ IC CMemberOrder& CAgentMemberManager::member(const CAI_Stalker* object)
     return (**I);
 }
 
+IC CMemberOrder* CAgentMemberManager::member_safe(const CAI_Stalker* object)
+{
+    iterator I = std::find_if(members().begin(), members().end(), CMemberPredicate(object));
+    if (I == members().end())
+        return nullptr;
+    return (*I);
+}
+
 IC MemorySpace::squad_mask_type CAgentMemberManager::mask(const CAI_Stalker* object) const
 {
     const_iterator I = std::find_if(members().begin(), members().end(), CMemberPredicate(object));
     VERIFY(I != members().end());
+    // net135: то же семейство - без регистрации получался сдвиг на size(),
+    // то есть чужая маска. Ноль означает "ни в одном отряде".
+    if (I == members().end())
+        return MemorySpace::squad_mask_type(0);
     return (MemorySpace::squad_mask_type(1) << (I - members().begin()));
 }
 

@@ -38,6 +38,10 @@
 #include "script_game_object.h"
 #include "detail_path_manager.h"
 #include "agent_manager.h"
+#include "seniority_hierarchy_holder.h" // net122
+#include "team_hierarchy_holder.h"      // net122
+#include "squad_hierarchy_holder.h"     // net122
+#include "group_hierarchy_holder.h"     // net122
 #include "agent_corpse_manager.h"
 #include "object_handler_planner.h"
 #include "object_handler_space.h"
@@ -80,6 +84,60 @@
 #include "map_manager.h"
 #endif // DEBUG
 
+#include <condition_variable> // net168
+#include <deque> // net168
+#include <functional> // net168
+#include <mutex> // net168
+#include <thread> // net168
+
+// net168: прогрев голосов - на своём потоке, а не в TaskScheduler.
+//
+// Клиент 23.09 (19:26) упал в xrJobs::Graph::Run -> TaskManager::CreateTask
+// (Jobs.cpp:239) без верхних кадров, когда к нему разом вышла в онлайн группа
+// сталкеров (метки +15, марионеток 19). Механизм: задачи TaskManager живут в
+// кольцевом распределителе на поток (TaskManager.cpp: 4096 задач, проверка
+// переполнения - только VERIFY, в Release её нет). Он рассчитан на задачи
+// длиной в кадр, а прогрев голосов - задача на секунды: задачи прогрева
+// выстроены замком одна за другой, и каждая, ожидая замка, ещё и занимает
+// рабочий поток. Главный поток создаёт десятки задач за кадр (граф кадра,
+// рендер), кольцо обегает 4096 ячеек за секунду-две и затирает ячейку ещё не
+// выполненной задачи прогрева. Отдельный поток с обычной очередью снимает
+// обе беды: у долгой работы нет ячейки в кольце, рабочие потоки не стоят на
+// замке. Порядок и последовательность прогрева - прежние (один поток).
+namespace net168
+{
+static std::mutex s_mutex;
+static std::condition_variable s_cv;
+static std::deque<std::function<void()>> s_queue;
+static bool s_started{false};
+
+static void voice_warm_enqueue(std::function<void()> job)
+{
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        s_queue.emplace_back(std::move(job));
+        if (!s_started)
+        {
+            s_started = true;
+            std::thread([] {
+                for (;;)
+                {
+                    std::function<void()> next;
+                    {
+                        std::unique_lock<std::mutex> lock(s_mutex);
+                        s_cv.wait(lock, [] { return !s_queue.empty(); });
+                        next = std::move(s_queue.front());
+                        s_queue.pop_front();
+                    }
+                    next();
+                }
+            }).detach();
+        }
+    }
+    s_cv.notify_one();
+}
+} // namespace net168
+
 using namespace StalkerSpace;
 
 extern int g_AI_inactive_time;
@@ -114,6 +172,10 @@ u32 s_think_calls = 0;
 u32 s_puppet_ticks = 0;
 u32 s_binder_suspended_ticks = 0;
 u32 s_simulate_calls = 0;
+// net116: восприятие и групповой мозг - сколько раз отработали и сколько раз
+// пропущены у марионетки.
+u32 s_sense_calls = 0;
+u32 s_sense_skipped = 0;
 u32 s_ticks = 0; // все тики shedule_Update, только для шага печати
 // Сторона проигрывания у второго игрока: сколько пакетов позы пришло с хоста
 // (net_Import) и сколько тиков марионетка считала себя движущейся. Ноль в
@@ -166,11 +228,11 @@ void CAI_Stalker::report_side_census(pcstr when)
 {
     Msg("* stalker side census [%s]: t=%u think=%u simulate=%u puppet_ticks=%u binder_suspended_ticks=%u "
         "ai_stalker_remote=%u imports=%u moving_ticks=%u update_packets=%u interp=%u extrap=%u gap=%u "
-        "extrap_age_avg=%u actor_imports=%u actor_interp=%u actor_snap=%u",
+        "extrap_age_avg=%u actor_imports=%u actor_interp=%u actor_snap=%u sense=%u sense_skipped=%u",
         when, Device.dwTimeGlobal, s_think_calls, s_simulate_calls, s_puppet_ticks, s_binder_suspended_ticks,
         g_ai_stalker_remote, s_puppet_imports, s_puppet_moving_ticks, g_cl_update_packets, g_puppet_interp,
         g_puppet_extrap, g_puppet_gap, g_puppet_extrap ? g_puppet_extrap_age / g_puppet_extrap : 0, g_actor_imports,
-        g_actor_interp_frames, g_actor_snap_frames);
+        g_actor_interp_frames, g_actor_snap_frames, s_sense_calls, s_sense_skipped);
     const u32 fresh_imports = s_puppet_imports - s_puppet_stale;
     Msg("* stalker puppet census [%s]: frame=%u tserver=%u frames=%u vis_path=%.1f net_path=%.1f drift=%.1f "
         "dup_pos=%u jump_pos=%u stale=%u sample_dt_avg=%u import_age_sum=%lld anim_ctrl=%u dead=%u export=%u "
@@ -1278,10 +1340,12 @@ void CAI_Stalker::shedule_Update(u32 DT)
                 // счётчик, поднятый внутри задачи, этого промежутка не
                 // закрывает. Опускается в самом конце задачи.
                 sound_prefetch_begin();
+                extern std::atomic<u32> g_stalker_voice_warm_queued; // net161, Level.cpp
+                g_stalker_voice_warm_queued.fetch_add(1, std::memory_order_relaxed);
                 // Serialised on purpose: a squad going online at once would
                 // otherwise post a task per stalker, and the file work of all
                 // of them at the same time is felt on the game thread.
-                TaskScheduler->AddTask([warm]
+                net168::voice_warm_enqueue([warm]
                 {
                     static Lock s_warm_lock;
                     ScopeLock scope(&s_warm_lock);
@@ -1305,6 +1369,18 @@ void CAI_Stalker::shedule_Update(u32 DT)
                         ISoundManager* const snd = GEnv.Sound;
                         if (!snd)
                             break;
+                        // net157: уровень сносится - не трогаем FS. CLevel::
+                        // ~CLevel поднимает флаг и ждёт очередь (вылет сервера
+                        // 23.09 при выходе: CLocatorAPI::update_path на воркере
+                        // из CSoundCollection::enumerate, пока главный поток
+                        // выгружал уровень и рендер).
+                        extern std::atomic<bool> g_stalker_voice_warm_cancel;
+                        if (g_stalker_voice_warm_cancel.load(std::memory_order_acquire))
+                        {
+                            extern std::atomic<u32> g_stalker_voice_warm_cancelled;
+                            g_stalker_voice_warm_cancelled.fetch_add(1, std::memory_order_relaxed);
+                            break;
+                        }
 
                         names.clear();
                         CSoundPlayer::CSoundCollection::enumerate(p, names);
@@ -1312,6 +1388,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
                             snd->prefetch(n.c_str());
                     }
                     warm->done.store(true, std::memory_order_release);
+                    extern std::atomic<u32> g_stalker_voice_warm_finished; // net161
+                    g_stalker_voice_warm_finished.fetch_add(1, std::memory_order_relaxed);
                     sound_prefetch_end();
                 });
 
@@ -1368,44 +1446,69 @@ void CAI_Stalker::shedule_Update(u32 DT)
     // *** general stuff
     float dt = float(DT) / 1000.f;
 
+    // net116: марионетка не должна ни воспринимать, ни координировать группу.
+    //
+    // Флаг считался НИЖЕ этого блока, поэтому восприятие и групповой мозг
+    // работали у всех, включая кукольных сталкеров: разделение касалось только
+    // планирования (simulate). Клиент при этом ничего не решает - думать ему
+    // нечем и незачем, - а работа делалась и выбрасывалась.
+    //
+    // На Call of Pripyat это перестало быть просто тратой: якоря (net114) дают
+    // залп сразу сотен сталкеров и собак, и agent_manager().update() -
+    // групповой мозг, ходящий по составу отряда и его врагам, - падает на
+    // клиенте (ai_stalker.cpp:1376 в стеке). У хоста те же НПС, и он цел:
+    // состав отряда у него согласован, а у куклы часть участников ещё не
+    // приехала или уже уничтожается.
+    const bool puppet = Remote() || (g_ai_stalker_remote != 0);
+
     if (g_Alive())
     {
+        // Отложенные обратные вызовы анимации - это показ, а не решение.
         animation().play_delayed_callbacks();
 
+        if (puppet)
+            ++s_sense_skipped;
+        else
+            ++s_sense_calls;
+
+        if (!puppet)
+        {
+
 #ifndef USE_SCHEDULER_IN_AGENT_MANAGER
-        agent_manager().update();
+            agent_manager().update();
 #endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
-//		bool			check = !!memory().enemy().selected();
+    //		bool			check = !!memory().enemy().selected();
 #if 0 // def DEBUG
-		memory().visual().check_visibles();
+    		memory().visual().check_visibles();
 #endif
-        if (false && g_mt_config.test(mtAiVision))
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
-        else
-        {
-            START_PROFILE("stalker/schedule_update/vision")
-            Exec_Visibility();
+            if (false && g_mt_config.test(mtAiVision))
+                Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+            else
+            {
+                START_PROFILE("stalker/schedule_update/vision")
+                Exec_Visibility();
+                STOP_PROFILE
+            }
+
+            START_PROFILE("stalker/schedule_update/memory")
+
+            START_PROFILE("stalker/schedule_update/memory/process")
+            process_enemies();
+            STOP_PROFILE
+
+            START_PROFILE("stalker/schedule_update/memory/update")
+            memory().update(dt);
+            STOP_PROFILE
+
             STOP_PROFILE
         }
-
-        START_PROFILE("stalker/schedule_update/memory")
-
-        START_PROFILE("stalker/schedule_update/memory/process")
-        process_enemies();
-        STOP_PROFILE
-
-        START_PROFILE("stalker/schedule_update/memory/update")
-        memory().update(dt);
-        STOP_PROFILE
-
-        STOP_PROFILE
     }
 
     // Марионетка: настоящий Remote() (мультиплеер) или все сталкеры по ключу
     // ai_stalker_remote. Ключ действует на биндер до inherited-вызова, потому
     // что именно там (CGameObject::shedule_Update) биндер и дёргается.
-    const bool puppet = Remote() || (g_ai_stalker_remote != 0);
+    // net116: флаг поднят выше, к блоку восприятия.
 
     // Приостановка обратимая и своя: если биндер приостановил кто-то другой
     // (SDK), его решение не трогаем и не снимаем.
@@ -1711,7 +1814,16 @@ void CAI_Stalker::net_Relcase(IGameObject* O)
 
     if (alive)
     {
-        agent_manager().remove_links(O);
+        // net122: менеджер отряда может отсутствовать, и это законно - его
+        // заводит первый сталкер группы и сносит последний уходящий. Прежде
+        // такой сталкер сюда просто не доходил; с якорями (net114) и отрядами
+        // CoP (net117) их стало много, тройка team/squad/group у куклы
+        // приезжает с хоста и меняется прямо на ходу, и поиск стал попадать в
+        // группу без менеджера. agent_manager() защищён только VERIFY - в
+        // релизе он пуст, и разыменование нуля дало вылет в CAgentManager::
+        // remove_links, первая же строка (corpse()).
+        if (has_agent_manager())
+            agent_manager().remove_links(O);
         m_pPhysics_support->in_NetRelcase(O);
     }
 
@@ -1856,9 +1968,38 @@ void CAI_Stalker::fill_bones_body_parts(LPCSTR bone_id, const ECriticalWoundType
         m_bones_body_parts.emplace(kinematics->LL_BoneID((*I).first), u32(wound_type));
 }
 
+// net122: тот же поиск, но без разыменования нуля.
+bool CAI_Stalker::has_agent_manager() const
+{
+    return Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).has_agent_manager();
+}
+
+// net138: менеджеры памяти (звук, попадания, зрение) работают и на
+// марионетке - их дёргает движок из SoundEvent_Dispatch/feel_touch, а не
+// мозг сталкера, поэтому гейта по Remote() там нет и быть не должно. А
+// тройка team/squad/group у куклы приезжает с хоста и меняется на ходу, и
+// группа запросто оказывается без менеджера отряда (тот же случай, что
+// net122). agent_manager() защищён только VERIFY - в Release он пуст, и
+// agent_manager().member() даёт адрес около нуля. Вылет:
+// CSoundMemoryManager::add() -> sound_memory_manager.cpp:277.
+u64 CAI_Stalker::squad_mask() const
+{
+    // Без отряда - маска "все биты": так одиночка видит собственные записи
+    // в памяти (CMemoryManager::update фильтрует их же маской), а не теряет
+    // их, как было бы при нуле. Ноль в net135 означал другое - член не
+    // зарегистрирован в существующем менеджере.
+    if (!has_agent_manager())
+        return u64(-1);
+
+    return agent_manager().member().mask(this);
+}
+
 void CAI_Stalker::on_before_change_team()
 {
-    m_registered_in_combat_on_migration = agent_manager().member().registered_in_combat(this);
+    // net122: смена команды - ровно тот момент, когда тройка расходится, так
+    // что здесь нулевой менеджер вероятнее всего.
+    m_registered_in_combat_on_migration =
+        has_agent_manager() && agent_manager().member().registered_in_combat(this);
 }
 
 void CAI_Stalker::on_after_change_team()
@@ -1866,7 +2007,9 @@ void CAI_Stalker::on_after_change_team()
     if (!m_registered_in_combat_on_migration)
         return;
 
-    agent_manager().member().register_in_combat(this);
+    // net122: в новой группе менеджера может не быть вовсе.
+    if (has_agent_manager())
+        agent_manager().member().register_in_combat(this);
 }
 
 float CAI_Stalker::shedule_Scale() const

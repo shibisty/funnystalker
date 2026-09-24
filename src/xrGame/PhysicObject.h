@@ -138,6 +138,25 @@ protected:
     bool m_just_after_spawn;
     bool m_activated;
 
+    // net161 (шаг 17.8): репликация позы физобъекта по элементам в одиночной
+    // игре с удалёнными клиентами (двери, скриптовая физика, толкаемые НПС
+    // ящики). Сервер: экспорт, пока оболочка бодрствует, и один кадр при
+    // засыпании. Клиент: цели каждого элемента, элементы зафиксированы и
+    // доводятся к цели сглаживанием - своей динамики у удалённой копии нет.
+    void net_Export_elements(NET_Packet& P);
+    void net_apply_element_targets();
+    static bool net_replicate_physics();
+    struct SNetElementTarget
+    {
+        Fvector position;
+        Fquaternion quaternion;
+    };
+    xr_vector<SNetElementTarget> m_net_targets;
+    bool m_net_targets_active{false};
+    bool m_net_was_enabled{false};
+    bool m_net_elements_fixed{false};
+    u32 m_net_epoch{0}; // net170: поздний вход - см. g_physics_resync_epoch
+
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };

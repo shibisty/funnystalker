@@ -245,6 +245,14 @@ void CInventoryItem::OnEvent(NET_Packet& P, u16 type)
         Detach(i_name, true);
     }
     break;
+    case GE_INSTALL_UPGRADE: // net171: клиент - апгрейд, установленный сервером
+    {
+        shared_str upgrade_id;
+        P.r_stringZ(upgrade_id);
+        if (!OnServer())
+            net_install_upgrade(upgrade_id);
+    }
+    break;
     case GE_CHANGE_POS:
     {
         Fvector p;

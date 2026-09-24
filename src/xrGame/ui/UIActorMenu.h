@@ -203,6 +203,7 @@ public:
     void SetActor(CInventoryOwner* io);
     void SetPartner(CInventoryOwner* io);
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
+    void RemoteUpgradeRefresh(u16 item_id); // net171: вид окна апгрейда с сервера
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
 private:

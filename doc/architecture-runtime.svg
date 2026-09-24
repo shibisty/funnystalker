@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1191" viewBox="0 0 1680 1191" font-family="Inter, Segoe UI, sans-serif">
+<style>
+.bg{fill:#12151a}.col{fill:#191d24;stroke:#2a313c;stroke-width:1}
+.ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.sub{fill:#8b94a3;font-size:12px}
+.h{fill:#e6e9ee;font-size:14px;font-weight:700;letter-spacing:.02em}.hs{fill:#8b94a3;font-size:11px}
+.box{fill:#232a34;stroke:#39424f;stroke-width:1}
+.ok{stroke:#5fb37a;stroke-width:1.5}.wip{stroke:#c98a3e;stroke-width:1.5}.plan{stroke:#6d7787;stroke-width:1.2;stroke-dasharray:5 4;fill:#1c2129}.tmp{stroke:#b8534d;stroke-width:1.5}
+.nm{fill:#e6e9ee;font-size:12.5px;font-weight:600}.fc{fill:#8b94a3;font-size:11px}
+.arr{stroke:#8b94a3;stroke-width:1.4;fill:none}.arrl{fill:#b3bac6;font-size:10.5px}
+.note{fill:#8b94a3;font-size:12px}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b94a3"/></marker></defs>
+<rect class="bg" width="1680" height="1191"/>
+<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 23 сентября 2026</text>
+<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, онлайн — уровень детализации в кадре игрока; клиент проигрывает, не думает. Сегодня это два процесса на одной машине.</text>
+<rect class="box ok" x="1180" y="30" width="14" height="14" rx="3"/><text class="fc" x="1200" y="42">работает</text>
+<rect class="box wip" x="1272.4" y="30" width="14" height="14" rx="3"/><text class="fc" x="1292.4" y="42">в работе</text>
+<rect class="plan" x="1364.8000000000002" y="30" width="14" height="14" rx="3"/><text class="fc" x="1384.8000000000002" y="42">план</text>
+<rect class="box tmp" x="1432.0000000000002" y="30" width="14" height="14" rx="3"/><text class="fc" x="1452.0000000000002" y="42">временно / долг</text>
+<rect class="col" x="28" y="84" width="520" height="887" rx="8"/>
+<text class="h" x="44" y="110">СИМУЛЯЦИЯ — сервер -headless (процесс мира)</text><text class="hs" x="44" y="127">xr_3da -headless: xrEngine + xrGame без картинки; 95 fps, parallel_seq ≈ 90 мс/с</text>
+<rect class="col" x="572" y="84" width="420" height="887" rx="8"/>
+<text class="h" x="588" y="110">ТРАНСПОРТ — xrNetServer (GNS)</text><text class="hs" x="588" y="127">два канала; протокол IPureClient / IPureServer, Multipacket + LZO</text>
+<rect class="col" x="1016" y="84" width="636" height="887" rx="8"/>
+<text class="h" x="1032" y="110">КЛИЕНТ — тонкий: проигрывание, рендер, ввод</text><text class="hs" x="1032" y="127">xr_3da: xrEngine + xrGame + рендер; 60 fps (rs_fps_limit 60 — общий GPU с сервером)</text>
+<rect class="box ok" x="44" y="142" width="488" height="63" rx="5"/>
+<text class="nm" x="54" y="161">xrServer + game_sv_single — авторитет мира</text>
+<text class="fc" x="54" y="175">спавн и уничтожение, переключение A-Life онлайн/офлайн, время и погода;</text>
+<text class="fc" x="54" y="189">обратная связь погоды с клиента разорвана (net143)</text>
+<rect class="box ok" x="44" y="213" width="229" height="66" rx="5"/>
+<text class="nm" x="54" y="232">A-Life: граф, работы,</text>
+<text class="nm" x="54" y="249">отношения</text>
+<text class="fc" x="54" y="263">грубая симуляция, всегда здесь</text>
+<rect class="box ok" x="283" y="213" width="229" height="63" rx="5"/>
+<text class="nm" x="293" y="232">Детальный ИИ сталкера</text>
+<text class="fc" x="293" y="246">GOAP + Lua-схемы, память, укрытия,</text>
+<text class="fc" x="293" y="260">путь; шов stalker_sim::tick</text>
+<rect class="box ok" x="44" y="287" width="229" height="63" rx="5"/>
+<text class="nm" x="54" y="306">Монстры: control manager</text>
+<text class="fc" x="54" y="320">путь, направление, выбор анимации</text>
+<text class="fc" x="54" y="334">— здесь</text>
+<rect class="box ok" x="283" y="287" width="229" height="80" rx="5"/>
+<text class="nm" x="293" y="306">Физика ODE: персонажи,</text>
+<text class="nm" x="293" y="323">предметы</text>
+<text class="fc" x="293" y="337">позиции авторитетны, попадания</text>
+<text class="fc" x="293" y="351">считаются здесь</text>
+<rect class="box ok" x="44" y="375" width="488" height="63" rx="5"/>
+<text class="nm" x="54" y="394">Экспорт кадров позы: свежий кадр на каждый экспорт (net133)</text>
+<text class="fc" x="54" y="408">позиция, курс, торс, здоровье + слоты анимаций (сталкер 5, монстр 3,</text>
+<text class="fc" x="54" y="422">net132); ~24 Гц на объект</text>
+<rect class="box tmp" x="44" y="446" width="229" height="77" rx="5"/>
+<text class="nm" x="54" y="465">SV_Client — «призрак» хоста</text>
+<text class="fc" x="54" y="479">A-Life-актёр #0 привязан к нему;</text>
+<text class="fc" x="54" y="493">db.actor — призрак, НПС не воюют с</text>
+<text class="fc" x="54" y="507">клиентом → шаг 1b</text>
+<rect class="box tmp" x="283" y="446" width="229" height="77" rx="5"/>
+<text class="nm" x="293" y="465">Рендер r1 без seqRender</text>
+<text class="fc" x="293" y="479">текстур нет (1.5 МБ), но геометрия</text>
+<text class="fc" x="293" y="493">уровня в куче: RAM ~800 МБ, окно</text>
+<text class="fc" x="293" y="507">видно → снять после 1b</text>
+<rect class="box ok" x="44" y="531" width="229" height="80" rx="5"/>
+<text class="nm" x="54" y="550">Текстовая консоль</text>
+<text class="nm" x="54" y="567">(net144/146)</text>
+<text class="fc" x="54" y="581">WM_PAINT валидируется; без этого</text>
+<text class="fc" x="54" y="595">22 fps</text>
+<rect class="box ok" x="283" y="531" width="229" height="63" rx="5"/>
+<text class="nm" x="293" y="550">Часы сервера — эталон</text>
+<text class="fc" x="293" y="564">timeServer(); клиент</text>
+<text class="fc" x="293" y="578">подстраивается по MSYS_PING</text>
+<text class="h" x="44" y="635">Ещё не разрезано — по целевой модели сюда</text>
+<rect class="plan" x="44" y="645" width="229" height="63" rx="5"/>
+<text class="nm" x="54" y="664">Сейв = снимок мира (5c)</text>
+<text class="fc" x="54" y="678">сейчас память и план NPC пишет</text>
+<text class="fc" x="54" y="692">клиент в свой сейв</text>
+<rect class="plan" x="283" y="645" width="229" height="63" rx="5"/>
+<text class="nm" x="293" y="664">ID объекта шире u16 (5b)</text>
+<text class="fc" x="293" y="678">решается в кодеке (8); ~22 000</text>
+<text class="fc" x="293" y="692">объектов на уровне ЧН</text>
+<rect class="plan" x="44" y="716" width="229" height="63" rx="5"/>
+<text class="nm" x="54" y="735">Состояние ИИ вне процесса (5)</text>
+<text class="fc" x="54" y="749">99 полей / 31 указатель в памяти</text>
+<text class="fc" x="54" y="763">сталкера — разобраны</text>
+<rect class="plan" x="283" y="716" width="229" height="77" rx="5"/>
+<text class="nm" x="293" y="735">xrAiHost (9)</text>
+<text class="fc" x="293" y="749">Lua-поверхность биндингов,</text>
+<text class="fc" x="293" y="763">разделение factory (5a); после 8a</text>
+<text class="fc" x="293" y="777">— переезд</text>
+<rect class="plan" x="44" y="801" width="488" height="49" rx="5"/>
+<text class="nm" x="54" y="820">Роли и доступ: player / sdk, логин-пароль, ключ; БД — потом</text>
+<text class="fc" x="54" y="834">SDK — тот же клиент с привилегиями, не третий процесс</text>
+<text class="h" x="44" y="874">Запасной режим</text>
+<rect class="box wip" x="44" y="884" width="488" height="63" rx="5"/>
+<text class="nm" x="54" y="903">/listen — хост и сервер в одном процессе</text>
+<text class="fc" x="54" y="917">SV_Client = прямой клиент хоста, общий Environment и CLevel; так был сделан</text>
+<text class="fc" x="54" y="931">«второй игрок на карте» 10.09</text>
+<rect class="box ok" x="588" y="142" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="161">Ненадёжный, nodelay — поток кадров позы</text>
+<text class="fc" x="598" y="175">потеря лечится следующим кадром, повтор вреден. Сервер →</text>
+<text class="fc" x="598" y="189">клиент: NPC и монстры; клиент → сервер: свой актёр</text>
+<rect class="box ok" x="588" y="213" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="232">Надёжный — спавн, уход, дискретные смены</text>
+<text class="fc" x="598" y="246">спавн, события M_EVENT (попадания, оружие, инвентарь);</text>
+<text class="fc" x="598" y="260">пропуск ломает картину до полной сверки</text>
+<rect class="box ok" x="588" y="284" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="303">Синхронизация часов (net139)</text>
+<text class="fc" x="598" y="317">MSYS_PING 1 Гц, ресинк по выбросу: было +6802 мс, стало ≈</text>
+<text class="fc" x="598" y="331">+15 мс возраста кадров</text>
+<rect class="box wip" x="588" y="355" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="374">Маршрутизация событий: только SV_Client</text>
+<text class="fc" x="598" y="388">xrServer_process_event.cpp:72-321 пересылает прямому клиенту</text>
+<text class="fc" x="598" y="402">хоста; второй игрок «вне A-Life» → шаг 1b</text>
+<rect class="plan" x="588" y="426" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="445">Слияние xrNet2 → xrNetServer/transport (7, 23.09)</text>
+<text class="fc" x="598" y="459">домен xrNet2 и probe удаляются; xrGame включает xrNet2</text>
+<text class="fc" x="598" y="473">напрямую (1 место) — убрать; CMake живой, правится</text>
+<rect class="plan" x="588" y="497" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="516">Кодек кадров и дискретных состояний (8)</text>
+<text class="fc" x="598" y="530">в кадре нет: оружие в руках, поза в укрытии, бросок,</text>
+<text class="fc" x="598" y="544">перезарядка, скриптовая анимация — добавить</text>
+<rect class="plan" x="588" y="568" width="388" height="77" rx="5"/>
+<text class="nm" x="598" y="587">Качество модуля (14)</text>
+<text class="fc" x="598" y="601">doctest + xrNetServer_tests, clock_sync util, loopback-тест;</text>
+<text class="fc" x="598" y="615">компрессор измерить; xrNetServer → xrGameSpy</text>
+<text class="fc" x="598" y="629">(4 включения) — мёртвое</text>
+<rect class="plan" x="588" y="653" width="388" height="63" rx="5"/>
+<text class="nm" x="598" y="672">Чат между игроками (10)</text>
+<text class="fc" x="598" y="686">надёжный канал есть; M_CHAT_MESSAGE и CUIChatWnd — из</text>
+<text class="fc" x="598" y="700">мультиплеера</text>
+<text class="note" x="588" y="742">Владение объектом не передаётся никогда:</text>
+<text class="note" x="588" y="760">онлайн — переключение подробности, не миграция.</text>
+<text class="note" x="588" y="778">PerformMigration / SelectBestClientToMigrateTo —</text>
+<text class="note" x="588" y="796">заглушки, и это правильно.</text>
+<rect class="box ok" x="1032" y="142" width="604" height="63" rx="5"/>
+<text class="nm" x="1042" y="161">Марионетки: очередь NET, интерполяция 100 мс, экстраполяция</text>
+<text class="fc" x="1042" y="175">Remote() для всех NPC и монстров; census: interp 162632 / extrap 349 / gap 47 — кадры приходят</text>
+<text class="fc" x="1042" y="189">ровно</text>
+<rect class="box ok" x="1032" y="213" width="287" height="63" rx="5"/>
+<text class="nm" x="1042" y="232">Анимация сталкера: 5 слотов</text>
+<text class="fc" x="1042" y="246">голова и прицел — только проигрывание</text>
+<text class="fc" x="1042" y="260">(net137); IK считает кости каждый кадр</text>
+<rect class="box wip" x="1329" y="213" width="287" height="63" rx="5"/>
+<text class="nm" x="1339" y="232">Анимация монстра: 3 слота (net132)</text>
+<text class="fc" x="1339" y="246">поза держится 5 кадров (83 мс) — кости ~12</text>
+<text class="fc" x="1339" y="260">Гц; зонд net148 + ключ -net148_bones</text>
+<rect class="box ok" x="1032" y="284" width="287" height="63" rx="5"/>
+<text class="nm" x="1042" y="303">Менеджеры без agent_manager</text>
+<text class="fc" x="1042" y="317">squad_mask(), has_agent_manager() в памяти,</text>
+<text class="fc" x="1042" y="331">Hit, wounded, useful (net138/147)</text>
+<rect class="box wip" x="1329" y="284" width="287" height="77" rx="5"/>
+<text class="nm" x="1339" y="303">Капсулы физики марионеток</text>
+<text class="fc" x="1339" y="317">ведутся за кадром позы (SetPosition);</text>
+<text class="fc" x="1339" y="331">char-char коллизии собак 400/с — лишняя</text>
+<text class="fc" x="1339" y="345">работа ODE</text>
+<rect class="box wip" x="1032" y="369" width="604" height="63" rx="5"/>
+<text class="nm" x="1042" y="388">Свой актёр: ввод, камера, оружие, кадры на сервер</text>
+<text class="fc" x="1042" y="402">g_actor = #0 (призрак хоста, net130) → после 1b свой; попадания по НПС регистрируются, ответа</text>
+<text class="fc" x="1042" y="416">нет (скрипты)</text>
+<rect class="box ok" x="1032" y="440" width="287" height="63" rx="5"/>
+<text class="nm" x="1042" y="459">Lua на клиенте: биндеры косметики</text>
+<text class="fc" x="1042" y="473">костры, аномалии, двери — состояние по</text>
+<text class="fc" x="1042" y="487">умолчанию</text>
+<rect class="box ok" x="1329" y="440" width="287" height="66" rx="5"/>
+<text class="nm" x="1339" y="459">UI, ПДА, реестры — у каждого актёра</text>
+<text class="nm" x="1339" y="476">свои</text>
+<text class="fc" x="1339" y="490">решение 10.09: не синхронизировать</text>
+<text class="h" x="1032" y="530">Рендер (13)</text>
+<rect class="box ok" x="1032" y="540" width="287" height="77" rx="5"/>
+<text class="nm" x="1042" y="559">r2 / r3 / r4 (DX11) — своп на лету</text>
+<text class="fc" x="1042" y="573">renderer — обычная настройка (13b);</text>
+<text class="fc" x="1042" y="587">IRenderHost, RenderFrame; держатели</text>
+<text class="fc" x="1042" y="601">перечислимы (13a)</text>
+<rect class="box wip" x="1329" y="540" width="287" height="77" rx="5"/>
+<text class="nm" x="1339" y="559">Своп: 1.5–3 с, время стоит</text>
+<text class="fc" x="1339" y="573">игра теряет управление; GL не участвует</text>
+<text class="fc" x="1339" y="587">(vtable) → 13f: зонд по этапам, прогрев на</text>
+<text class="fc" x="1339" y="601">воркерах</text>
+<rect class="plan" x="1032" y="625" width="194" height="63" rx="5"/>
+<text class="nm" x="1042" y="644">13d RenderDoc</text>
+<text class="fc" x="1042" y="658">in-app API, rdoc_capture,</text>
+<text class="fc" x="1042" y="672">маркеры фаз</text>
+<rect class="plan" x="1236" y="625" width="194" height="63" rx="5"/>
+<text class="nm" x="1246" y="644">13e Граф фаз кадра</text>
+<text class="fc" x="1246" y="658">r__step; один контракт для</text>
+<text class="fc" x="1246" y="672">r2…r4 / GL / DG</text>
+<rect class="plan" x="1440" y="625" width="196" height="63" rx="5"/>
+<text class="nm" x="1450" y="644">13c DG (Diligent)</text>
+<text class="fc" x="1450" y="658">DX11/12/Vulkan → PBR → RT →</text>
+<text class="fc" x="1450" y="672">GI по альбедо</text>
+<rect class="plan" x="1032" y="696" width="604" height="49" rx="5"/>
+<text class="nm" x="1042" y="715">Инстансинг (6): Primitives 4.93 мс на ~1700 вызовах</text>
+<text class="fc" x="1042" y="729">трава, детали, партиклы на GPU; DoRender на стадиях xrJobs</text>
+<text class="h" x="1032" y="769">SDK = тот же клиент с привилегиями</text>
+<rect class="plan" x="1032" y="779" width="604" height="49" rx="5"/>
+<text class="nm" x="1042" y="798">Роль sdk: редактирование мира через сервер, свой логин/ключ</text>
+<text class="fc" x="1042" y="812">панель кадров и настроек SDK уже читает те же переменные (renderer, VidQualityToken)</text>
+<text class="note" x="1032" y="854">Худший случай принят: при плохой связи персонажи дёргаются,</text>
+<text class="note" x="1032" y="872">как в любой онлайновой игре. Это не повод вернуть владение клиенту.</text>
+<path class="arr" marker-start="url(#a)" marker-end="url(#a)" d="M548,176 L572,176"/>
+<text class="arrl" text-anchor="middle" x="560" y="171">позы</text>
+<path class="arr" marker-start="url(#a)" marker-end="url(#a)" d="M548,240 L572,240"/>
+<text class="arrl" text-anchor="middle" x="560" y="235">события</text>
+<path class="arr" marker-end="url(#a)" d="M992,176 L1016,176"/>
+<text class="arrl" text-anchor="middle" x="1004" y="171">позы</text>
+<path class="arr" marker-end="url(#a)" d="M992,240 L1016,240"/>
+<text class="arrl" text-anchor="middle" x="1004" y="235">спавн</text>
+<path class="arr" marker-start="url(#a)" marker-end="url(#a)" d="M992,300 L1016,300"/>
+<text class="arrl" text-anchor="middle" x="1004" y="295">ping</text>
+<path class="arr" marker-start="url(#a)" d="M992,356 L1016,356"/>
+<text class="arrl" text-anchor="middle" x="1004" y="351">ввод</text>
+<rect class="col" x="28" y="991" width="1624" height="176" rx="8"/>
+<text class="h" x="44" y="1017">Где стоим и что дальше — порядок из doc/roadmap.md</text>
+<text class="note" x="44" y="1041">1. Бесголовый сервер как процесс симуляции: net148 (кости монстров) → net147 (проверка) → шаг 1b (актёр #0 первому клиенту, скрипты «любой человеческий актёр — игрок») → -headless без окна, с -noprefetch → RAM.</text>
+<text class="note" x="44" y="1061">2. Сеть в одном модуле: xrNet2 → xrNetServer/transport, домен и probe удалить, CMake править. Затем кодек (8): дискретные состояния в кадре.</text>
+<text class="note" x="44" y="1081">3. Качество по модулям (14): doctest + xrNetServer_tests, clock_sync, компрессор измерить, loopback-тест; дальше xrServerEntities, net_utils, сетевая часть xrGame.</text>
+<text class="note" x="44" y="1101">4. Рендер (13): зонд по этапам свопа → RenderDoc in-app (13d) → граф фаз (13e) → прогрев на воркерах и тени из снапшота (13f) → DG на Diligent (13c): паритет с R4, своё устройство, PBR, RT, GI по альбедо.</text>
+<text class="note" x="44" y="1121">Ждёт очереди: сейв как снимок мира (5c), ID шире u16 (5b, в кодеке), состояние ИИ вне процесса (5), xrAiHost (9), ПДА и задания на несколько актёров (10), инстансинг (6), рефлексия (11), ECS (12).</text>
+<text class="sub" x="44" y="1149">Слои сборки — doc/architecture-layers.svg (34 проекта, 4634 файла, восходящих зависимостей 0). Своп рендера — doc/renderer-hot-switch.md. Сеть — doc/step3-network-plan.md. Не пересобирается скриптом — правится руками вместе с roadmap.md.</text>
+</svg>

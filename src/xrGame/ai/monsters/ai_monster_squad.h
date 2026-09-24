@@ -92,6 +92,10 @@ public:
 
     void RegisterMember(CEntity* pE);
     void RemoveMember(CEntity* pE);
+    // net120: состоит ли объект в этом отряде. Нужно, чтобы снятие умело найти
+    // тот отряд, где он ДЕЙСТВИТЕЛЬНО числится, а не тот, на который указывает
+    // его нынешняя тройка team/squad/group.
+    bool HasMember(CEntity* pE) const { return m_goals.find(pE) != m_goals.end(); }
 
     bool SquadActive();
     u8 squad_alife_count();

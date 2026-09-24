@@ -20,6 +20,7 @@
 #include "inventory_upgrade.h"
 
 #include "UIInventoryUpgradeWnd.h"
+#include "remote_upgrade.h" // net171
 
 UIUpgrade::UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder)
     : CUIWindow("UIInvUpgrade"), m_point(nullptr)
@@ -64,7 +65,7 @@ void UIUpgrade::init_upgrade(LPCSTR upgrade_id, CInventoryItem& item)
 
 UIUpgrade::Upgrade_type* UIUpgrade::get_upgrade()
 {
-    Upgrade_type* res = ai().alife().inventory_upgrade_manager().get_upgrade(m_upgrade_id);
+    Upgrade_type* res = inventory::upgrade::manager().get_upgrade(m_upgrade_id); // net171
     VERIFY(res);
     return res;
 }
@@ -360,7 +361,17 @@ void UIUpgrade::update_item(CInventoryItem* inv_item)
     VERIFY(get_upgrade());
     VERIFY(inv_item->m_section_id.size());
 
-    inventory::upgrade::UpgradeStateResult res = get_upgrade()->can_install(*inv_item, false);
+    inventory::upgrade::UpgradeStateResult res;
+    if (remote_upgrade::remote())
+    {
+        // net171: состояние ячейки посчитал сервер (условия - скрипты мира).
+        const remote_upgrade::SUpgrade* ru = remote_upgrade::find(inv_item->object_id(), m_upgrade_id);
+        res = ru && ru->state < inventory::upgrade::result_count ?
+            inventory::upgrade::UpgradeStateResult(ru->state) :
+            inventory::upgrade::result_e_unknown;
+    }
+    else
+        res = get_upgrade()->can_install(*inv_item, false);
 
     m_item->SetTextureColor(color_rgba(100, 100, 100, 255));
     switch (res)

@@ -6,6 +6,8 @@
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "CharacterPhysicsSupport.h"
+#include "Level.h"            // net133: timeServer / net_MinimizeUpdates
+#include "movement_manager.h" // net133: movement().m_body
 
 void CBaseMonster::net_Save(NET_Packet& P)
 {
@@ -18,8 +20,27 @@ void CBaseMonster::net_Export(NET_Packet& P)
 {
     R_ASSERT(Local());
 
-    // export last known packet
+    // net133: свежий кадр позы на каждый экспорт. То же, что уже сделано
+    // сталкерам (ai_stalker.cpp:816): NET у локального существа пополняется в
+    // shedule_Update, то есть раз в тик планировщика (100-250 мс), а сервер
+    // рассылает обновления 30 раз в секунду. Марионетка получала один и тот же
+    // кадр с одной меткой времени, net_Import его отбрасывал - и между
+    // пригодными кадрами оставалось 100-250 мс при окне интерполяции
+    // NET_Latency = 50 мс. Всё остальное время монстр экстраполировался: полз
+    // по прямой мимо анимации. Это и есть вторая половина "скользят".
     R_ASSERT(!NET.empty());
+    if (!Level().net_MinimizeUpdates() && NET.back().dwTimeStamp < Level().timeServer())
+    {
+        net_update fresh = NET.back();
+        fresh.dwTimeStamp = Level().timeServer();
+        fresh.o_model = movement().m_body.current.yaw;
+        fresh.o_torso = movement().m_body.current;
+        fresh.p_pos = Position();
+        fresh.fHealth = GetfHealth();
+        NET.push_back(fresh);
+    }
+
+    // export last known packet
     net_update& N = NET.back();
     P.w_float(GetfHealth());
     P.w_u32(N.dwTimeStamp);
@@ -51,6 +72,21 @@ void CBaseMonster::net_Export(NET_Packet& P)
         P.w(&f1, sizeof(f1));
         P.w(&f1, sizeof(f1));
     }
+
+    // net132: кадр анимации - три слота CControlAnimation (global, legs,
+    // torso) готовым MotionID::val плюс скорость глобального слота.
+    // Марионетке выбирать нечем: построителя пути и целей у неё нет, и
+    // SelectAnimation на клиенте крутится вхолостую - отсюда монстры "едут
+    // не по анимациям". Сделано по образцу сталкеров (ai_stalker.cpp:889).
+    u32 animations[3];
+    u8 sequences[3];
+    float animation_speed = -1.f;
+    control().animation().get_remote_animations(animations, sequences, animation_speed);
+    for (const u32 animation : animations)
+        P.w_u32(animation);
+    for (const u8 sequence : sequences) // net151: номера запусков слотов
+        P.w_u8(sequence);
+    P.w_float(animation_speed);
 }
 
 void CBaseMonster::net_Import(NET_Packet& P)
@@ -100,6 +136,17 @@ void CBaseMonster::net_Import(NET_Packet& P)
         P.r(&f1, sizeof(f1));
         P.r(&f1, sizeof(f1));
     }
+
+    // net132: кадр анимации с хоста (см. net_Export).
+    u32 animations[3];
+    for (u32& animation : animations)
+        P.r_u32(animation);
+    u8 sequences[3];
+    for (u8& sequence : sequences)
+        P.r_u8(sequence);
+    float animation_speed = -1.f;
+    P.r_float(animation_speed);
+    control().animation().set_remote_animations(animations, sequences, animation_speed);
 
     setVisible(TRUE);
     setEnabled(TRUE);

@@ -341,6 +341,7 @@ public:
     CGameTask* GetTask(LPCSTR id, bool only_inprocess);
 
     bool IsTalking();
+    CScriptGameObject* GetTalkPartner(); // net173
     void StopTalk();
     void EnableTalk();
     void DisableTalk();

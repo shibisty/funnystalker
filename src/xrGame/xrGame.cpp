@@ -994,6 +994,14 @@ u32 __cdecl xrGameSelected()
     return SdkSelectedObject() ? u32(s_selected) : u32(-1);
 }
 
+// net130: скорость броска предметов из руки SDK, метров в секунду. Одна на всех
+// независимо от массы. Регистрируется как g_sdk_throw_speed в
+// console_commands.cpp, поэтому определение обязано лежать в ГЛОБАЛЬНОЙ области
+// видимости: ниже по файлу всё завёрнуто в анонимные namespace, а у их членов
+// внутреннее связывание - линковщик такую переменную из другого файла не видит
+// ("неразрешенный внешний символ float g_sdk_throw_speed").
+float g_sdk_throw_speed = 6.f;
+
 namespace
 {
 // Состояние удержания объявлено ниже, вместе с остальным кодом правки, но
@@ -2392,6 +2400,7 @@ bool s_grab_hold = false;    // предмет висит на луче взгл
 u16 s_grab_id = u16(-1);
 float s_grab_dist = 2.f;     // на каком расстоянии он висит
 
+
 // net102: физган. Схваченная кость рагдолла; u16(-1) означает «жёсткий режим»,
 // то есть прежнее поведение для ящиков и всего односоставного.
 //
@@ -2592,17 +2601,49 @@ void SdkGrabThrow()
     if (const auto it = s_edits.find(object->ID()); it != s_edits.end())
         it->second.pinned = false;
 
+    // net130: бросок должен уносить на одно расстояние независимо от веса.
+    // Для жёстких тел это уже так: set_LinearVel задаёт СКОРОСТЬ, а не импульс,
+    // и CPHShell::set_LinearVel раздаёт её всем элементам оболочки. А вот у
+    // живого существа физической оболочки нет вовсе - оно ходит контроллером
+    // персонажа (CPHMovementControl), m_pPhysicsShell у него пуст. Поэтому
+    // бросок живого до сих пор не делал РОВНО НИЧЕГО: проверка ниже не
+    // проходила, объект просто падал под ноги. Это и выглядело как "тяжёлое
+    // кинуть невозможно".
+    //
+    // Контроллер принимает импульс, то есть массу на скорость. Массу спрашиваем
+    // у него же - получается та же скорость, что и у бочки. Тот же приём уже
+    // применён в NoGravityZone.cpp:60.
     CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object);
     CPhysicsShell* shell = holder ? holder->PPhysicsShell() : nullptr;
+
+    Fvector push;
+    push.set(Device.vCameraDirection).mul(g_sdk_throw_speed); // метров в секунду
+
+    pcstr how = "no physics";
+    float mass = 0.f;
+
     if (shell && shell->isActive())
     {
         shell->Enable();
-        Fvector push;
-        push.set(Device.vCameraDirection).mul(6.f); // метров в секунду
         shell->set_LinearVel(push);
+        how = "shell";
+    }
+    else if (holder)
+    {
+        CCharacterPhysicsSupport* support = holder->character_physics_support();
+        CPHMovementControl* movement = support ? support->movement() : nullptr;
+        if (movement)
+        {
+            mass = movement->GetMass();
+            if (mass < EPS_L)
+                mass = 100.f; // масса не задана - считаем как за человека
+            movement->ApplyImpulse(Device.vCameraDirection, mass * g_sdk_throw_speed);
+            how = "character";
+        }
     }
 
-    SdkTrace("~ sdk grab: dropped [%d]", object->ID());
+    SdkTrace("~ sdk grab: dropped [%d] via %s, speed %.1f m/s, mass %.1f", object->ID(), how,
+        g_sdk_throw_speed, mass);
 }
 
 // Щелчок колеса переключает то, что колесо делает. Читаем кнопку напрямую у

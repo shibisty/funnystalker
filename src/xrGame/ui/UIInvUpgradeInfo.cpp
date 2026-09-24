@@ -19,6 +19,8 @@
 #include "inventory_upgrade.h"
 #include "inventory_upgrade_property.h"
 #include "UIHelper.h"
+#include "inventory_item.h"
+#include "remote_upgrade.h" // net171
 
 UIInvUpgradeInfo::UIInvUpgradeInfo() : CUIWindow(UIInvUpgradeInfo::GetDebugType()) {}
 
@@ -70,16 +72,33 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
     m_name->SetText(m_upgrade->name());
     m_desc->SetText(m_upgrade->description_text());
 
-    if (m_upgrade->is_known())
+    // net171: на клиенте-марионетке известность, цена, состояние и подсказка -
+    // из вида сервера (скрипты считают их по деньгам актёра и механику).
+    const bool remote = remote_upgrade::remote();
+    const remote_upgrade::SUpgrade* ru = remote ? remote_upgrade::find(inv_item->object_id(), m_upgrade->id()) : nullptr;
+    const bool known = remote ? (ru && ru->known) : m_upgrade->is_known();
+    auto prerequisites = [&]() -> pcstr
+    {
+        if (!remote)
+            return m_upgrade->get_prerequisites();
+        return ru && ru->prereq.size() ? ru->prereq.c_str() : "";
+    };
+
+    if (known)
     {
         m_prereq->Show(true);
         m_properties_wnd->Show(true);
         if (m_cost)
         {
-            luabind::functor<LPCSTR> cost_func;
-            pcstr cost_func_str = "inventory_upgrades.get_upgrade_cost";
-            R_ASSERT2(GEnv.ScriptEngine->functor(cost_func_str, cost_func), "Failed to get cost");
-            m_cost->SetText(cost_func(m_upgrade->section()));
+            if (remote)
+                m_cost->SetText(ru && ru->cost.size() ? ru->cost.c_str() : " ");
+            else
+            {
+                luabind::functor<LPCSTR> cost_func;
+                pcstr cost_func_str = "inventory_upgrades.get_upgrade_cost";
+                R_ASSERT2(GEnv.ScriptEngine->functor(cost_func_str, cost_func), "Failed to get cost");
+                m_cost->SetText(cost_func(m_upgrade->section()));
+            }
             m_cost->Show(true);
         }
 
@@ -107,7 +126,10 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
             }
         };
 
-        const auto upg_res = m_upgrade->can_install(*inv_item, false);
+        const auto upg_res = !remote ? m_upgrade->can_install(*inv_item, false) :
+            ru && ru->state < inventory::upgrade::result_count ?
+            inventory::upgrade::UpgradeStateResult(ru->state) :
+            inventory::upgrade::result_e_unknown;
         switch (upg_res)
         {
         case inventory::upgrade::result_e_installed:
@@ -139,7 +161,7 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
             case inventory::upgrade::result_e_precondition_quest:
                 if (ClearSkyMode)
                 {
-                    m_prereq->SetText(m_upgrade->get_prerequisites());
+                    m_prereq->SetText(prerequisites());
                     break;
                 }
 
@@ -148,7 +170,7 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
                 [[fallthrough]];
 
             default:
-                strconcat(str_res, StringTable().translate("st_upgr_disable").c_str(), ":\\n", m_upgrade->get_prerequisites());
+                strconcat(str_res, StringTable().translate("st_upgr_disable").c_str(), ":\\n", prerequisites());
 
                 if (upg_res == inventory::upgrade::result_e_parents)
                     set_result_string("st_upgr_parents", true);

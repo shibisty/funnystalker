@@ -23,6 +23,40 @@ public:
 
     virtual void OnCreate(u16 id_who);
     virtual void OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID) override;
+
+    // net128: респавн второго игрока после смерти. Его актёр живёт вне A-Life,
+    // поэтому ни один штатный механизм одиночной игры его не воскрешает и не
+    // убирает - раньше смерть клиента не заканчивалась ничем, сессию закрывали
+    // руками. Возрождаем как в мультиплеере: сносим труп и заводим нового
+    // актёра тем же кодом, что и при подключении (spawn_player_actor).
+    struct SPendingRespawn
+    {
+        ClientID client;
+        u16 dead_id;
+        u32 at_time;
+    };
+    xr_vector<SPendingRespawn> m_pending_respawn;
+
+    // Пауза перед респавном: камера смерти отыгрывает несколько секунд.
+    static constexpr u32 s_respawn_delay_ms = 5000;
+
+    CSE_Abstract* spawn_player_actor(ClientID id_who, bool at_start);
+
+    // net156 (шаг 1b): на бесголовом сервере A-Life-актёр #0 - тот, кого
+    // скрипты хоста знают как db.actor, - отдаётся первому живому клиенту.
+    // Вызывается из xrServer::OnCL_Connected ДО SendConnectionData, чтобы
+    // клиент получил #0 и его инвентарь локальными (Perform_connect_spawn,
+    // ветка owner == CL). true - актёр отдан этому клиенту, свой ему не нужен.
+    bool hand_alife_actor(xrClientData* CL);
+    // Клиент, которому отдан #0; пустой ID - актёр у сервера.
+    ClientID m_alife_actor_client{};
+    // net170: когда поднять эпоху пересылки физики (0 - не надо); см.
+    // g_physics_resync_epoch в PhysicObject.cpp. Два раза: через 5 и 15 с
+    // после подключения - на случай, если клиент ещё не принимал обновления.
+    u32 m_physics_resync_at[2]{};
+    void schedule_client_respawn(CSE_Abstract* e_dest);
+    void respawn_client(ClientID id_who, u16 dead_id);
+
     virtual BOOL OnTouch(u16 eid_who, u16 eid_what, BOOL bForced = FALSE);
     virtual void OnDetach(u16 eid_who, u16 eid_what);
 

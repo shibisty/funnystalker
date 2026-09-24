@@ -97,7 +97,8 @@ void CMemoryManager::update_enemies(const bool& registered_in_combat)
                                                  smart_cast<const CAI_Stalker*>(enemy().selected())->wounded())) &&
         registered_in_combat)
     {
-        m_stalker->agent_manager().enemy().distribute_enemies();
+        if (m_stalker->has_agent_manager()) // net138
+            m_stalker->agent_manager().enemy().distribute_enemies();
 
         if (visual().enabled())
             update(visual().objects(), true);
@@ -121,7 +122,7 @@ void CMemoryManager::update(float time_delta)
     hit().update();
 
     bool registered_in_combat = false;
-    if (m_stalker)
+    if (m_stalker && m_stalker->has_agent_manager()) // net138
         registered_in_combat = m_stalker->agent_manager().member().registered_in_combat(m_stalker);
 
     // update enemies and items
@@ -151,7 +152,7 @@ void CMemoryManager::enable(const IGameObject* object, bool enable)
 template <typename T>
 void CMemoryManager::update(const xr_vector<T>& objects, bool add_enemies)
 {
-    squad_mask_type mask = m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : 0;
+    squad_mask_type mask = m_stalker ? m_stalker->squad_mask() : 0; // net138
     auto I = objects.cbegin();
     auto E = objects.cend();
     for (; I != E; ++I)
@@ -189,7 +190,7 @@ CMemoryInfo CMemoryManager::memory(const IGameObject* object) const
     u32 level_time = 0;
     const CGameObject* game_object = smart_cast<const CGameObject*>(object);
     VERIFY(game_object);
-    squad_mask_type mask = m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1);
+    squad_mask_type mask = m_stalker ? m_stalker->squad_mask() : squad_mask_type(-1); // net138
 
     {
         xr_vector<CVisibleObject>::const_iterator I =
@@ -333,7 +334,7 @@ void CMemoryManager::on_restrictions_change()
 
 void CMemoryManager::make_object_visible_somewhen(const CEntityAlive* enemy)
 {
-    squad_mask_type mask = stalker().agent_manager().member().mask(&stalker());
+    squad_mask_type mask = stalker().squad_mask(); // net138
     MemorySpace::CVisibleObject* obj = visual().visible_object(enemy);
     //	if (obj) {
     //		Msg						("------------------------------------------------------");

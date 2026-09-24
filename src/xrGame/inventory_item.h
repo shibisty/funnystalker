@@ -288,6 +288,7 @@ public:
     bool has_upgrade_group(const shared_str& upgrade_group_id);
     bool has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id);
     void add_upgrade(const shared_str& upgrade_id, bool loading);
+    void net_install_upgrade(const shared_str& upgrade_id); // net171
     bool get_upgrades_str(string2048& res) const;
     Upgrades_type get_upgrades() { return m_upgrades; } //Alundaio
 

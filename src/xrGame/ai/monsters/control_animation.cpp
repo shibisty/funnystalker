@@ -48,7 +48,10 @@ void CControlAnimation::update_frame()
     STOP_PROFILE;
 
     START_PROFILE("BaseMonster/Animation/Play");
-    play();
+    if (m_remote_animations) // net132: марионетка проигрывает присланное
+        play_remote();
+    else
+        play();
     STOP_PROFILE;
 
     START_PROFILE("BaseMonster/Animation/Check Events");
@@ -102,6 +105,75 @@ void CControlAnimation::play()
     }
 }
 
+// net132: снять текущий кадр для отправки клиенту. Берём то, что реально
+// играет, а не то, что выбрал планировщик: скорость читаем у живого blend'а
+// глобального слота - именно её крутит play() выше.
+void CControlAnimation::get_remote_animations(u32 (&animations)[3], u8 (&seqs)[3], float& speed)
+{
+    animations[0] = m_data.global.get_motion().val;
+    animations[1] = m_data.legs.get_motion().val;
+    animations[2] = m_data.torso.get_motion().val;
+    seqs[0] = m_data.global.seq;
+    seqs[1] = m_data.legs.seq;
+    seqs[2] = m_data.torso.seq;
+    speed = m_data.global.blend ? m_data.global.blend->speed : -1.f;
+}
+
+// net132: принять кадр. Флаг взводится с первым же пакетом и больше не
+// снимается - как у сталкеров: объект, который хоть раз получил анимацию с
+// хоста, до конца жизни идёт по удалённому пути.
+void CControlAnimation::set_remote_animations(const u32 (&animations)[3], const u8 (&seqs)[3], float speed)
+{
+    m_remote_animations = true;
+    for (u32 i = 0; i < 3; ++i)
+    {
+        m_remote_animation[i] = animations[i];
+        m_remote_seq[i] = seqs[i];
+    }
+    m_remote_speed = speed;
+}
+
+// Запускаем слот только когда присланный MotionID сменился: LL_PlayCycle
+// каждый кадр сбрасывал бы фазу и превращал ходьбу в дрожь. play_part при
+// этом переиспользуется целиком - вместе с переносом фазы, событиями и
+// уведомлением шагомера.
+void CControlAnimation::play_remote_part(
+    SAnimationPart& part, u32 animation, u8 seq, u32& played, u8& played_seq, PlayCallback callback)
+{
+    // net151: тот же id, но новый номер запуска - хост стартовал анимацию
+    // заново (удар, прыжок); повторяем за ним.
+    if (animation == played && seq == played_seq && part.blend)
+        return;
+
+    played = animation;
+    played_seq = seq;
+
+    MotionID id;
+    id.val = animation;
+    if (!id.valid())
+        return; // слот пуст - оставляем как есть, гасить нечего
+
+    part.set_motion(id);
+    part.actual = false;
+    play_part(part, callback);
+    ++m_remote_restarts; // net148
+}
+
+void CControlAnimation::play_remote()
+{
+    play_remote_part(m_data.global, m_remote_animation[0], m_remote_seq[0], m_remote_played[0],
+        m_remote_played_seq[0], global_animation_end_callback);
+    play_remote_part(m_data.legs, m_remote_animation[1], m_remote_seq[1], m_remote_played[1],
+        m_remote_played_seq[1], legs_animation_end_callback);
+    play_remote_part(m_data.torso, m_remote_animation[2], m_remote_seq[2], m_remote_played[2],
+        m_remote_played_seq[2], torso_animation_end_callback);
+
+    // Скорость - только у глобального слота, как и в play(). Она приходит с
+    // хоста: на клиенте её неоткуда взять, SelectVelocities крутится вхолостую.
+    if (m_data.global.blend && m_remote_speed > 0.f)
+        m_data.global.blend->speed = m_remote_speed;
+}
+
 void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 {
     VERIFY(part.get_motion().valid());
@@ -130,6 +202,7 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     part.time_started = Device.dwTimeGlobal;
     part.actual = true;
+    ++part.seq; // net151: каждый старт слота - новый номер, уходит в кадр позы
 
     m_man->notify(ControlCom::eventAnimationStart, 0);
 

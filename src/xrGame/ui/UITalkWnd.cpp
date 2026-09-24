@@ -45,6 +45,22 @@ void CUITalkWnd::InitTalkWnd()
 
 void CUITalkWnd::InitTalkDialog()
 {
+    // net162: в удалённом режиме собеседники заданы в RemoteApply, диалоговых
+    // менеджеров у окна нет - только имена, портреты и кнопки.
+    if (m_remote)
+    {
+        UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());
+        UITalkDialogWnd->UICharacterInfoRight.InitCharacter(m_pOthersInvOwner->object_id());
+        UITalkDialogWnd->SetOurName(m_pOurInvOwner->Name());
+        UITalkDialogWnd->SetOthersName(m_pOthersInvOwner->Name());
+        UITalkDialogWnd->ClearAll();
+        UITalkDialogWnd->mechanic_mode = m_remote_mechanic;
+        UITalkDialogWnd->SetOsoznanieMode(false);
+        UITalkDialogWnd->Show();
+        UITalkDialogWnd->UpdateButtonsLayout(b_disable_break, m_remote_trade);
+        return;
+    }
+
     m_pActor = Actor();
     if (m_pActor && !m_pActor->IsTalking())
         return;
@@ -189,6 +205,21 @@ void UpdateCameraDirection(CGameObject* pTo)
 
 void CUITalkWnd::Update()
 {
+    // net162: удалённый режим - разговор закрывает сервер (RemoteClose), вопросы
+    // приходят с сервера; здесь только поворот камеры и кнопки.
+    if (m_remote)
+    {
+        CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
+        if (pGameSP && pGameSP->TopInputReceiver() == this && !UITalkDialogWnd->IsShown())
+            UITalkDialogWnd->Show();
+        inherited::Update();
+        if (CGameObject* other = smart_cast<CGameObject*>(m_pOthersInvOwner))
+            UpdateCameraDirection(other);
+        UITalkDialogWnd->mechanic_mode = m_remote_mechanic;
+        UITalkDialogWnd->UpdateButtonsLayout(b_disable_break, m_remote_trade);
+        return;
+    }
+
     //остановить разговор, если нужно
     if (g_actor && m_pActor && !m_pActor->IsTalking())
     {
@@ -243,6 +274,19 @@ void CUITalkWnd::Show(bool status)
         UITalkDialogWnd->Hide();
         InventoryUtilities::SendInfoToLuaScripts("ui_talk_hide");
 
+        // net162: окно закрыл игрок - сказать серверу; закрыл сервер - молчим.
+        if (m_remote)
+        {
+            if (!m_remote_closing)
+                RemoteSend(GE_PLAYER_DIALOG_CLOSE, nullptr);
+            m_remote = false;
+            m_remote_closing = false;
+            m_pActor = nullptr;
+            m_pOurInvOwner = nullptr;
+            m_pOthersInvOwner = nullptr;
+            return;
+        }
+
         if (m_pActor)
         {
             ToTopicMode();
@@ -259,6 +303,13 @@ bool CUITalkWnd::TopicMode() { return NULL == m_pCurrentDialog.get(); }
 void CUITalkWnd::ToTopicMode() { m_pCurrentDialog = DIALOG_SHARED_PTR((CPhraseDialog*)NULL); }
 void CUITalkWnd::AskQuestion()
 {
+    // net162: выбор уходит на сервер, ответ придёт новым видом.
+    if (m_remote)
+    {
+        if (UITalkDialogWnd->m_ClickedQuestionID.size())
+            RemoteSend(GE_PLAYER_DIALOG_SELECT, UITalkDialogWnd->m_ClickedQuestionID.c_str());
+        return;
+    }
     if (m_bNeedToUpdateQuestions)
         return; // quick dblclick:(
     shared_str phrase_id;
@@ -319,9 +370,76 @@ void CUITalkWnd::AddAnswer(const shared_str& text, LPCSTR SpeakerName)
     UITalkDialogWnd->AddAnswer(SpeakerName, StringTable().translate(text).c_str(), i_am);
 }
 
+// net162: удалённый режим, см. remote_talk.h.
+void CUITalkWnd::RemoteSend(u16 type, pcstr value)
+{
+    if (!Actor())
+        return;
+    NET_Packet P;
+    CGameObject::u_EventGen(P, type, Actor()->ID());
+    if (value)
+        P.w_stringZ(value);
+    CGameObject::u_EventSend(P);
+}
+
+void CUITalkWnd::RemoteApply(CActor* actor, CInventoryOwner* partner, bool disable_break, const SRemoteView& view)
+{
+    const bool opening = !m_remote || !IsShown() || m_pOthersInvOwner != partner;
+    m_remote = true;
+    m_remote_closing = false;
+    m_pActor = actor;
+    m_pOurInvOwner = smart_cast<CInventoryOwner*>(actor);
+    m_pOthersInvOwner = partner;
+    m_pOurDialogManager = nullptr;
+    m_pOthersDialogManager = nullptr;
+    b_disable_break = disable_break;
+    m_remote_trade = view.trade;       // net166
+    m_remote_mechanic = view.mechanic; // net166
+    if (opening)
+    {
+        CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
+        if (pGameSP && pGameSP->TopInputReceiver() && pGameSP->TopInputReceiver() != this)
+            pGameSP->TopInputReceiver()->HideDialog();
+        if (!IsShown())
+            ShowDialog(true); // Show -> InitTalkDialog (ветка m_remote)
+    }
+
+    for (const SRemoteLine& line : view.answers)
+    {
+        if (line.text.size() == 0)
+            continue;
+        PlaySnd(line.text.c_str());
+        UITalkDialogWnd->AddAnswer(line.speaker.c_str(), StringTable().translate(line.text).c_str(), line.is_me);
+    }
+    UITalkDialogWnd->ClearQuestions();
+    int number = 0;
+    for (const SRemoteOption& option : view.options)
+        AddQuestion(option.text, option.value, number++, option.finalizer);
+    if (pInput->IsCurrentInputTypeController())
+        UITalkDialogWnd->FocusOnFirstQuestion();
+}
+
+void CUITalkWnd::RemoteClose()
+{
+    if (!m_remote)
+        return;
+    m_remote_closing = true;
+    if (IsShown())
+        HideDialog();
+    else
+    {
+        m_remote = false;
+        m_remote_closing = false;
+    }
+}
+
 void CUITalkWnd::SwitchToTrade()
 {
-    if (m_pOurInvOwner->IsTradeEnabled() && m_pOthersInvOwner->IsTradeEnabled())
+    // net166: удалённый режим - окно торговли открывается у клиента, сделки
+    // проводит сервер (CTrade::TransferItem -> GE_PLAYER_TRADE).
+    if (m_remote && !m_remote_trade)
+        return;
+    if (m_remote || (m_pOurInvOwner->IsTradeEnabled() && m_pOthersInvOwner->IsTradeEnabled()))
     {
         CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
         if (pGameSP)
@@ -336,6 +454,10 @@ void CUITalkWnd::SwitchToTrade()
 
 void CUITalkWnd::SwitchToUpgrade()
 {
+    // net171: у механика - окно апгрейда; состояния, установка и ремонт идут
+    // через сервер (remote_upgrade.h).
+    if (m_remote && !m_remote_mechanic)
+        return;
     // if ( m_pOurInvOwner->IsInvUpgradeEnabled() && m_pOthersInvOwner->IsInvUpgradeEnabled() )
     {
         CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());

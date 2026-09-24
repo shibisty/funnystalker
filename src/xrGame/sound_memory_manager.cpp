@@ -274,8 +274,12 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
     {
         CSoundObject sound_object;
 
+        // net138: squad_mask() вместо agent_manager().member().mask() - см.
+        // CAI_Stalker::squad_mask. Здесь и был вылет: у куклы на клиенте
+        // группа без менеджера отряда, а agent_manager() пуст только под
+        // VERIFY.
         sound_object.fill(game_object, self, ESoundTypes(sound_type), sound_power,
-            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+            !m_stalker ? squad_mask_type(-1) : m_stalker->squad_mask());
         if (!game_object)
             sound_object.m_object_params.m_position = position;
 #ifdef USE_FIRST_GAME_TIME
@@ -289,8 +293,8 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
     else
     {
         (*J).fill(game_object, self, ESoundTypes(sound_type), sound_power,
-            (!m_stalker ? (*J).m_squad_mask.get() :
-                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+            (!m_stalker ? (*J).m_squad_mask.get() : // net138
+                          ((*J).m_squad_mask.get() | m_stalker->squad_mask())));
         if (!game_object)
             (*J).m_object_params.m_position = position;
     }

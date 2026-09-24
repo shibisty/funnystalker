@@ -13,6 +13,20 @@
 #include "xrNetServer/NET_Messages.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 #include "alife_spawn_registry.h"
+#include <atomic> // net156
+
+// net129: куда возрождать второго игрока - 0 рядом с хостом, 1 в стартовую
+// точку уровня. Консольная переменная g_p2_respawn_at_start, регистрируется в
+// console_commands.cpp; читается на хосте в момент респавна.
+int g_p2_respawn_at_start = 0;
+
+// net131: точка старта уровня. Её знает только серверная игра, а нужна она в
+// CActor::try_coop_respawn - хост, умерев рядом со вторым игроком, встаёт
+// здесь вместо загрузки сейва. game_sv_Single::m_start_* оттуда недостижим
+// (xrServer::game защищён), поэтому выносим наружу.
+bool g_level_start_known = false;
+Fvector g_level_start_position{};
+Fvector g_level_start_angle{};
 
 game_sv_Single::game_sv_Single()
 {
@@ -43,13 +57,66 @@ CSE_Abstract*		game_sv_Single::get_entity_from_eid		(u16 id)
 }
 **/
 
+// net156: передача A-Life-актёра клиенту. Серверный CLevel применяет её в
+// своём OnFrame (главный поток): актёр #0 перестаёт быть CurrentControlEntity
+// и ведётся импортами M_CL_UPDATE клиента - ровно так хост ведёт актёра
+// второго игрока (CActor::shedule_Update, ветка make_Interpolation). Значения:
+// id актёра - отдать клиенту; g_alife_actor_restore - вернуть серверу.
+static void reown_entity_tree(xrServer& server, CSE_Abstract* E, xrClientData* owner); // ниже
+std::atomic<u16> g_alife_actor_handed{u16(-1)};
+std::atomic<u16> g_alife_actor_restore{u16(-1)};
+
+bool game_sv_Single::hand_alife_actor(xrClientData* CL)
+{
+    // Только бесголовый сервер: у него нет живого игрока, #0 - призрак,
+    // стоящий на точке спавна (шаг 1b в roadmap). На listen-хосте #0 - сам
+    // хост, отдавать нечего.
+    if (!g_headless || !CL || CL == m_server->GetServerClient() || !ai().get_alife())
+        return false;
+    if (m_alife_actor_client.value() != 0)
+        return false; // уже отдан другому клиенту - этот получит своего актёра
+
+    CSE_ALifeCreatureActor* actor = ai().alife().graph().actor();
+    xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+    if (!actor || !host || actor->owner != host)
+    {
+        Msg("! net156: alife actor is not available for handover (actor=%s owner=%s)", actor ? "yes" : "no",
+            actor && actor->owner ? (actor->owner == host ? "server" : "other") : "none");
+        return false;
+    }
+
+    reown_entity_tree(*m_server, actor, CL);
+    CL->owner = actor;
+    if (CL->ps)
+        CL->ps->SetGameID(actor->ID);
+    m_alife_actor_client = CL->ID;
+    g_alife_actor_restore = u16(-1);
+    g_alife_actor_handed = actor->ID;
+    Msg("* net156: alife actor #%u [%s] handed to client 0x%08x (children=%u) - it is db.actor now",
+        u32(actor->ID), actor->name_replace(), CL->ID.value(), u32(actor->children.size()));
+    return true;
+}
+
 void game_sv_Single::OnPlayerConnect(ClientID id_who)
 {
     inherited::OnPlayerConnect(id_who);
+    m_physics_resync_at[0] = Device.dwTimeGlobal + 5000;  // net170
+    m_physics_resync_at[1] = Device.dwTimeGlobal + 15000; // net170
+    // net156: клиенту, получившему A-Life-актёра, свой актёр не нужен.
+    if (m_alife_actor_client.value() != 0 && m_alife_actor_client == id_who)
+        return;
+    spawn_player_actor(id_who, true);
+}
 
+// net128: создание актёра для клиента вынесено из OnPlayerConnect, чтобы тем же
+// кодом пользовался респавн после смерти. at_start = true - подключение, игрок
+// встаёт в стартовую точку игры; false - респавн, игрок встаёт рядом с актёром
+// хоста.
+CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
+{
     xrClientData* CL = m_server->ID_to_client(id_who);
     if (!CL || CL == m_server->GetServerClient())
-        return;
+        return nullptr;
 
     // Второй игрок получает собственного актёра, а не наблюдателя: своё тело,
     // камеру и инвентарь; влияет на мир как хост. Встаёт рядом с актёром хоста
@@ -68,7 +135,7 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
     // уже существующую сущность (tpExistedEntity в Process_spawn). Поэтому
     // стартовую точку берём из реестра спавна - это позиция актёра из all.spawn,
     // с которой начинается игра.
-    if (!m_start_known && ai().get_alife())
+    if (at_start && !m_start_known && ai().get_alife())
     {
         // spawns() без const - protected, берём const-перегрузку.
         const CALifeSimulator& alife = ai().alife();
@@ -85,6 +152,9 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
             m_start_angle.set(start_actor->o_Angle);
             m_start_node = start_actor->m_tNodeID;
             m_start_graph = start_actor->m_tGraphID;
+            g_level_start_known = true; // net131
+            g_level_start_position.set(m_start_position);
+            g_level_start_angle.set(m_start_angle);
             Msg("* single/listen: start position [%f,%f,%f] from spawn registry (node %u, graph %u)",
                 m_start_position.x, m_start_position.y, m_start_position.z, u32(m_start_node), u32(m_start_graph));
             break;
@@ -93,31 +163,50 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
             Msg("! single/listen: no actor in the spawn registry, start position unknown");
     }
 
-    if (m_start_known && player)
+    // net128: при респавне стартовая точка не годится - игрок должен вернуться
+    // к хосту, а не на другой конец уровня. Берём положение актёра хоста; если
+    // его почему-то нет - откатываемся на стартовую точку.
+    CSE_ALifeObject* host_actor = host ? smart_cast<CSE_ALifeObject*>(host->owner) : nullptr;
+    pcstr where = "no position";
+
+    if (!at_start && host_actor)
+    {
+        E->o_Position.set(host_actor->o_Position);
+        E->o_Position.x += 1.5f;
+        E->o_Angle.set(host_actor->o_Angle);
+        if (player)
+        {
+            player->m_tNodeID = host_actor->m_tNodeID;
+            player->m_tGraphID = host_actor->m_tGraphID;
+        }
+        where = " (next to host)";
+    }
+    else if (m_start_known && player)
     {
         E->o_Position.set(m_start_position);
         E->o_Angle.set(m_start_angle);
         player->m_tNodeID = m_start_node;
         player->m_tGraphID = m_start_graph;
+        where = " (start position)";
     }
-    else if (host && host->owner)
+    else if (host_actor)
     {
-        E->o_Position.set(host->owner->o_Position);
+        E->o_Position.set(host_actor->o_Position);
         E->o_Position.x += 1.5f;
-        E->o_Angle.set(host->owner->o_Angle);
-        CSE_ALifeObject* host_actor = smart_cast<CSE_ALifeObject*>(host->owner);
-        if (host_actor && player)
+        E->o_Angle.set(host_actor->o_Angle);
+        if (player)
         {
             player->m_tNodeID = host_actor->m_tNodeID;
             player->m_tGraphID = host_actor->m_tGraphID;
         }
+        where = " (next to host)";
     }
 
     Msg("* single/listen: actor for client 0x%08x at [%f,%f,%f]%s", id_who.value(), E->o_Position.x,
-        E->o_Position.y, E->o_Position.z, m_start_known ? " (start position)" : "");
+        E->o_Position.y, E->o_Position.z, where);
     CSE_Abstract* N = spawn_end(E, id_who);
     if (!N)
-        return;
+        return nullptr;
     if (CL->ps)
         CL->ps->SetGameID(N->ID);
 
@@ -145,6 +234,22 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
     // (device_torch, slot=9, default_to_ruck=false), и только из слота он
     // цепляется к костяку (CTorch::can_be_attached -> inventory().InSlot).
     spawn_child("device_torch", 0);
+    // net155: ПДА. В одиночной игре он приходит актёру из all.spawn, у актёра
+    // клиента его не было вовсе: перепись net153/154 показала
+    // `pda_contacts=0 rel_locs=0` при сталкерах в упор - CPda::shedule_Update
+    // (feel_touch по radius=68) просто некому исполнять, а без него нет
+    // ни контактов, ни меток отношений на миникарте. ПДА включается только
+    // у первого владельца (CPda::OnH_A_Chield: H_Parent()->ID() ==
+    // m_idOriginalOwner), поэтому m_original_owner = актёр, как в
+    // CInventoryOwner::spawn_supplies.
+    {
+        CSE_Abstract* pda = spawn_begin("device_pda");
+        pda->ID_Parent = N->ID;
+        pda->o_Position.set(N->o_Position);
+        if (CSE_ALifeItemPDA* se_pda = smart_cast<CSE_ALifeItemPDA*>(pda))
+            se_pda->m_original_owner = N->ID;
+        spawn_end(pda, id_who);
+    }
     const u16 box_size = pSettings->r_u16("ammo_9x18_fmj", "box_size");
     for (u16 left = 60; left; )
     {
@@ -152,8 +257,10 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
         spawn_child("ammo_9x18_fmj", in_box);
         left -= in_box;
     }
-    Msg("* single/listen: start kit for client 0x%08x: novice_outfit, wpn_pm, device_torch, 60 x ammo_9x18_fmj",
+    Msg("* single/listen: start kit for client 0x%08x: novice_outfit, wpn_pm, device_torch, device_pda, 60 x ammo_9x18_fmj",
         id_who.value());
+
+    return N;
 }
 
 // Переписать владельца сущности и всех её детей (предметов в инвентаре) на
@@ -184,6 +291,26 @@ void game_sv_Single::OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID)
     // сентября). В мультиплеере то же делает AllowDeadBodyRemove.
     CSE_Abstract* E = get_entity_from_eid(GameID);
     xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+
+    // net156: ушёл клиент, которому был отдан A-Life-актёр, - возвращаем его
+    // серверу вместе с инвентарём. Актёр остаётся в мире (он в A-Life), сервер
+    // снова им управляет (стоит на месте), следующий клиент получит его же.
+    if (m_alife_actor_client.value() != 0 && m_alife_actor_client == id_who)
+    {
+        CSE_ALifeCreatureActor* actor = ai().get_alife() ? ai().alife().graph().actor() : nullptr;
+        if (actor && host)
+        {
+            reown_entity_tree(*m_server, actor, host);
+            g_alife_actor_handed = u16(-1);
+            g_alife_actor_restore = actor->ID;
+            Msg("* net156: alife actor #%u returned to server (client 0x%08x left)", u32(actor->ID),
+                id_who.value());
+        }
+        m_alife_actor_client = ClientID();
+        inherited::OnPlayerDisconnect(id_who, Name, GameID);
+        return;
+    }
+
     if (E && host && smart_cast<CSE_ALifeCreatureActor*>(E) && E != host->owner && !E->m_bALifeControl)
     {
         Msg("* single/listen: actor #%u of client 0x%08x destroyed", u32(GameID), id_who.value());
@@ -193,7 +320,81 @@ void game_sv_Single::OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID)
         Level().Send(P, net_flags(TRUE, TRUE));
     }
 
+    // net128: если клиент ушёл, пока ждал респавна - снимаем заявку.
+    for (u32 i = 0; i < m_pending_respawn.size();)
+    {
+        if (m_pending_respawn[i].client == id_who)
+            m_pending_respawn.erase(m_pending_respawn.begin() + int(i));
+        else
+            ++i;
+    }
+
     inherited::OnPlayerDisconnect(id_who, Name, GameID);
+}
+
+// net128: смерть актёра второго игрока. До этого исхода не было вовсе - клиент
+// оставался лежать трупом, и сессию приходилось закрывать руками (логи от
+// 20 сентября: обе стороны после смерти жили дальше на полном fps, игру
+// закрывал человек). Ставим респавн в очередь.
+//
+// Именно в очередь, а не сразу: сюда мы попадаем из xrServer::Process_event,
+// который вызван из CLevel::Send по петле loopback (psNET_direct_connect), то
+// есть прямо внутри CEntity::KillEntity умирающего актёра. Трогать сущности в
+// этот момент - ровно тот сценарий, которым хост падал в net124.
+void game_sv_Single::schedule_client_respawn(CSE_Abstract* e_dest)
+{
+    CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(e_dest);
+    if (!actor)
+        return;
+
+    xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+    if (!actor->owner || actor->owner == host)
+        return; // актёр хоста: его смерть - обычный game over одиночной игры
+    if (actor->m_bALifeControl)
+        return; // актёр второго игрока живёт вне A-Life (см. OnCreate)
+
+    for (const SPendingRespawn& p : m_pending_respawn)
+        if (p.dead_id == actor->ID)
+            return;
+
+    SPendingRespawn pending;
+    pending.client = actor->owner->ID;
+    pending.dead_id = actor->ID;
+    pending.at_time = Device.dwTimeGlobal + s_respawn_delay_ms;
+    m_pending_respawn.push_back(pending);
+
+    Msg("* single/listen: actor #%u of client 0x%08x died, respawn in %u ms", u32(actor->ID),
+        pending.client.value(), s_respawn_delay_ms);
+}
+
+void game_sv_Single::respawn_client(ClientID id_who, u16 dead_id)
+{
+    // Сначала новый актёр, потом снос трупа. Process_spawn с флагом
+    // M_SPAWN_OBJECT_ASPLAYER переключает у клиента CurrentEntity на нового
+    // (Level_network_spawn.cpp:117), и к моменту GE_DESTROY труп уже не
+    // является управляемой сущностью - клиент не остаётся без неё ни на кадр.
+    CSE_Abstract* N = spawn_player_actor(id_who, g_p2_respawn_at_start != 0);
+    if (!N)
+    {
+        Msg("! single/listen: respawn for client 0x%08x failed - no actor spawned", id_who.value());
+        return;
+    }
+
+    CSE_Abstract* dead = get_entity_from_eid(dead_id);
+    xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+    if (dead && host && smart_cast<CSE_ALifeCreatureActor*>(dead))
+    {
+        // Тот же путь, что и при отключении клиента: владельца трупа и всех его
+        // вещей переписываем на хоста, иначе Process_event_destroy упрётся в
+        // R_ASSERT(c_dest == c_from).
+        reown_entity_tree(*m_server, dead, host);
+        NET_Packet P;
+        u_EventGen(P, GE_DESTROY, dead_id);
+        Level().Send(P, net_flags(TRUE, TRUE));
+    }
+
+    Msg("* single/listen: client 0x%08x respawned as actor #%u (old body #%u removed)", id_who.value(),
+        u32(N->ID), u32(dead_id));
 }
 
 void game_sv_Single::OnCreate(u16 id_who)
@@ -219,6 +420,9 @@ void game_sv_Single::OnCreate(u16 id_who)
         m_start_angle.set(alife_object->o_Angle);
         m_start_node = alife_object->m_tNodeID;
         m_start_graph = alife_object->m_tGraphID;
+        g_level_start_known = true; // net131
+        g_level_start_position.set(m_start_position);
+        g_level_start_angle.set(m_start_angle);
         Msg("* single/listen: start position [%f,%f,%f] from actor #%u", m_start_position.x, m_start_position.y,
             m_start_position.z, u32(id_who));
     }
@@ -341,6 +545,33 @@ void game_sv_Single::Update()
 {
     inherited::Update();
 
+    // net128: отложенные респавны второго игрока. Здесь мы в обычном кадре
+    // сервера, а не внутри обработки GE_KILL, поэтому сносить труп и заводить
+    // нового актёра безопасно.
+    for (u32 i = 0; i < m_pending_respawn.size();)
+    {
+        if (Device.dwTimeGlobal < m_pending_respawn[i].at_time)
+        {
+            ++i;
+            continue;
+        }
+        const SPendingRespawn pending = m_pending_respawn[i];
+        m_pending_respawn.erase(m_pending_respawn.begin() + int(i));
+        respawn_client(pending.client, pending.dead_id);
+    }
+
+    // net170: пересылка позы всех физобъектов подключившемуся клиенту.
+    for (u32& at : m_physics_resync_at)
+    {
+        if (at && Device.dwTimeGlobal >= at)
+        {
+            at = 0;
+            extern std::atomic<u32> g_physics_resync_epoch;
+            const u32 epoch = g_physics_resync_epoch.fetch_add(1) + 1;
+            Msg("* net170 physics resync for late join: epoch %u", epoch);
+        }
+    }
+
     // net44: net42 davala hostu startovyy nabor (PM + 60 patronov) v OnCreate,
     // no OnCreate dlya aktera hosta NE vyzyvaetsya - A-Life podnimaet ego online
     // kak uzhe suschestvuyuschuyu suschnost (tpExistedEntity v Process_spawn, sm.
@@ -354,7 +585,9 @@ void game_sv_Single::Update()
         xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
         if (host)
         {
-            const ClientID host_client_id = host->ID;
+            // net156: владелец набора - владелец актёра (актёр мог уже уйти
+            // клиенту), иначе предметы в его руках окажутся чужими.
+            const ClientID host_client_id = host_actor->owner ? host_actor->owner->ID : host->ID;
             const u16 host_id = host_actor->ID;
             const auto spawn_child = [&](pcstr section, u16 elapsed) -> CSE_Abstract* {
                 CSE_Abstract* item = spawn_begin(section);
@@ -540,6 +773,9 @@ shared_str game_sv_Single::level_name(const shared_str& server_options) const
 void game_sv_Single::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)
 {
     inherited::on_death(e_dest, e_src);
+
+    // net128: до обращения к A-Life - актёр второго игрока в ней не числится.
+    schedule_client_respawn(e_dest);
 
     if (!ai().get_alife())
         return;

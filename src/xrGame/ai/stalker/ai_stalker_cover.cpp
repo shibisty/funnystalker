@@ -242,7 +242,8 @@ const CCoverPoint* CAI_Stalker::best_cover(const Fvector& position_to_cover_from
 
     if (m_best_cover_actual)
     {
-        agent_manager().member().member(this).cover(m_best_cover);
+        if (CMemberOrder* const order = agent_manager().member().member_safe(this)) // net135
+            order->cover(m_best_cover);
         return (m_best_cover);
     }
 
@@ -259,7 +260,8 @@ const CCoverPoint* CAI_Stalker::best_cover(const Fvector& position_to_cover_from
 
     m_best_cover_value = m_best_cover ? best_cover_value(position_to_cover_from) : flt_max;
 
-    agent_manager().member().member(this).cover(m_best_cover);
+    if (CMemberOrder* const order = agent_manager().member().member_safe(this)) // net135
+        order->cover(m_best_cover);
 
     return (m_best_cover);
 }

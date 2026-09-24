@@ -8,6 +8,8 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "pda_projection.h" // net169
+#include "Level.h" // net169
 
 CUIAchievements::CUIAchievements(CUIScrollView* parent)
     : CUIWindow(CUIAchievements::GetDebugType()), m_parent(parent)
@@ -42,9 +44,20 @@ void CUIAchievements::Update()
     if (ParentHasMe() && !m_repeat)
         return;
 
-    luabind::functor<bool> f;
-    R_ASSERT(GEnv.ScriptEngine->functor(m_functor_str, f));
-    if (f())
+    // net169: у клиента-марионетки значение функтора (Lua хоста) - с сервера.
+    bool value = false;
+    if (Level().IsPuppetClient())
+    {
+        if (!pda_projection::client_achievement(m_functor_str, value))
+            return;
+    }
+    else
+    {
+        luabind::functor<bool> f;
+        R_ASSERT(GEnv.ScriptEngine->functor(m_functor_str, f));
+        value = f();
+    }
+    if (value)
     {
         if (!ParentHasMe())
         {

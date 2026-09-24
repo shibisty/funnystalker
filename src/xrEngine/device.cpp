@@ -35,9 +35,11 @@ ref_light precache_light = 0;
 
 using namespace xray;
 
+ENGINE_API bool g_headless = false; // net142
+
 bool CRenderDevice::RenderBegin()
 {
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142
         return true;
 
     ZoneScoped;
@@ -67,7 +69,7 @@ void CRenderDevice::Clear() { GEnv.Render->Clear(); }
 
 void CRenderDevice::RenderEnd(void)
 {
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142
         return;
 
     ZoneScoped;
@@ -127,7 +129,7 @@ void CRenderDevice::PreCacheAbort()
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142: прогревать нечего
         amount = 0;
     else if (GEnv.Render->GetForceGPU_REF())
         amount = 0;
@@ -269,9 +271,37 @@ static void SdkImGuiProbe()
         io.DisplaySize.x, io.DisplaySize.y, Device.b_is_Active ? 1 : 0);
 }
 
+// net141: стадия render хоста проваливается до 400-650 мс на кадр, когда
+// клиент смотрит на группу монстров (лог 22.09 15:18, frame census:
+// render=1085/571 при parallel_seq=1/1). Стадия - это три разные вещи:
+// сцена (seqRender: Calculate + Render, процессор), оверлей ImGui/SDK и
+// Present (ожидание GPU и второго окна на том же адаптере). Считаем каждую
+// отдельно, сумму и худший кадр за секунду; печатает frame census.
+namespace render_split
+{
+static CTimer s_timer;
+static bool s_started = false;
+static u64 s_sum[3] = {}, s_max[3] = {};
+static pcstr s_name[3] = {"scene", "overlay", "present"};
+static IC u64 now_us()
+{
+    if (!s_started)
+    {
+        s_timer.Start();
+        s_started = true;
+    }
+    return s_timer.GetElapsed_ns() / 1000;
+}
+static IC void account(u32 i, u64 us)
+{
+    s_sum[i] += us;
+    s_max[i] = std::max(s_max[i], us);
+}
+} // namespace render_split
+
 void CRenderDevice::DoRender()
 {
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142
         return;
 
     ZoneScoped;
@@ -281,10 +311,12 @@ void CRenderDevice::DoRender()
     renderTotalReal.Begin();
     if (b_is_Active && RenderBegin())
     {
+        const u64 t0 = render_split::now_us();
         {
             ZoneScopedN("Render process");
             seqRender.Process(); // all rendering is done here
         }
+        const u64 t1 = render_split::now_us();
 
         CalcFrameStats();
         Statistic->Show();
@@ -293,8 +325,13 @@ void CRenderDevice::DoRender()
         m_imgui_render->Render(ImGui::GetDrawData());
         SdkImGuiProbe();
         UpdateViewports();
+        const u64 t2 = render_split::now_us();
 
         RenderEnd(); // Present goes here
+        const u64 t3 = render_split::now_us();
+        render_split::account(0, t1 - t0);
+        render_split::account(1, t2 - t1);
+        render_split::account(2, t3 - t2);
         ++dwRenderedFrames;
     }
     else
@@ -408,11 +445,30 @@ void CRenderDevice::ProcessFrame()
     if (Engine.External.HasPendingRendererSwitch())
         Engine.External.ApplyPendingRendererSwitch();
 
+    // net145: время вне замера. Безголовый сервер даёт 22 кадра в секунду при
+    // move+graph = 18 мс на кадр: ~29 мс на кадр уходят где-то между концом
+    // одного ProcessFrame и началом секции move следующего - в BeforeFrame,
+    // в SDL_PumpEvents (туда же приходят WM_PAINT текстовой консоли) или в
+    // UpdateDiscordStatus. Считаем отдельно "до move" и "между кадрами".
+    const u64 enterUs = TimerMM.GetElapsed_ns() / 1000;
+    static u64 s_prev_end_us = 0;
+    static u64 s_outside_us = 0, s_outside_max_us = 0, s_before_us = 0, s_before_max_us = 0;
+    if (s_prev_end_us)
+    {
+        s_outside_us += enterUs - s_prev_end_us;
+        s_outside_max_us = std::max(s_outside_max_us, enterUs - s_prev_end_us);
+    }
+
     if (!BeforeFrame())
+    {
+        s_prev_end_us = TimerMM.GetElapsed_ns() / 1000;
         return;
+    }
 
     const u64 frameStartTime = TimerGlobal.GetElapsed_ms();
     const u64 moveStartUs = TimerMM.GetElapsed_ns() / 1000;
+    s_before_us += moveStartUs - enterUs;
+    s_before_max_us = std::max(s_before_max_us, moveStartUs - enterUs);
 
     FrameMove();
 
@@ -436,7 +492,10 @@ void CRenderDevice::ProcessFrame()
 
     u32 updateDelta = 1000 / ps_fps_limit;
 
-    if (GEnv.isDedicatedServer)
+    // net142: безголовый сервер шагает с частотой sv_dedicated_server_update_rate
+    // (по умолчанию 100 Гц), а не rs_fps_limit (501): иначе кадр без рендера
+    // занимает 3-5 мс, и сервер молотит 200-300 раундов рассылки в секунду.
+    if (GEnv.isDedicatedServer || g_headless)
         updateDelta = 1000 / g_svDedicateServerUpdateReate;
 
     else if (Paused() || g_pGameLevel == nullptr)
@@ -460,23 +519,64 @@ void CRenderDevice::ProcessFrame()
         static u64 s_report_us = 0;
         static u32 s_frames = 0;
         static u64 s_move_us = 0, s_graph_us = 0, s_sleep_us = 0, s_max_us = 0;
+        // net140: граф кадра - это две стадии, render (главный поток) и
+        // parallel_seq (seqParallel + seqFrameMT: сетевой процессор, зрение
+        // сталкеров). Хост при бое клиента с монстрами проваливается до 2-5
+        // кадров в секунду, и весь провал в "graph" (1100 мс из 1200) - но
+        // это сумма двух разных вещей. Считаем каждую стадию отдельно: сумму
+        // и худший кадр. JobsStageEnd пишет ms в s_stage_times после каждой
+        // стадии, здесь они уже готовы - граф отработал выше.
+        static float s_stage_sum[MAX_JOB_STAGES] = {};
+        static float s_stage_max[MAX_JOB_STAGES] = {};
         const u64 endUs = TimerMM.GetElapsed_ns() / 1000;
         ++s_frames;
         s_move_us += moveEndUs - moveStartUs;
         s_graph_us += graphEndUs - moveEndUs;
         s_sleep_us += endUs - graphEndUs;
         s_max_us = std::max(s_max_us, endUs - moveStartUs);
+        for (size_t i = 0; i < s_stage_count; ++i)
+        {
+            s_stage_sum[i] += s_stage_times[i].ms;
+            s_stage_max[i] = std::max(s_stage_max[i], s_stage_times[i].ms);
+        }
         if (endUs - s_report_us >= 1000000)
         {
             if (s_report_us)
+            {
+                string256 stages = "";
+                for (size_t i = 0; i < s_stage_count; ++i)
+                {
+                    string64 one;
+                    xr_sprintf(one, " %s=%u/%u", s_stage_times[i].name, u32(s_stage_sum[i]), u32(s_stage_max[i]));
+                    xr_strcat(stages, one);
+                }
+                for (u32 i = 0; i < 3; ++i) // net141: чем занят render
+                {
+                    string64 one;
+                    xr_sprintf(one, " %s=%u/%u", render_split::s_name[i], u32(render_split::s_sum[i] / 1000),
+                        u32(render_split::s_max[i] / 1000));
+                    xr_strcat(stages, one);
+                    render_split::s_sum[i] = render_split::s_max[i] = 0;
+                }
+                {
+                    string64 one; // net145
+                    xr_sprintf(one, " before=%u/%u outside=%u/%u", u32(s_before_us / 1000), u32(s_before_max_us / 1000),
+                        u32(s_outside_us / 1000), u32(s_outside_max_us / 1000));
+                    xr_strcat(stages, one);
+                    s_before_us = s_before_max_us = s_outside_us = s_outside_max_us = 0;
+                }
                 Msg("~ frame census: frames=%u in %u ms, move=%u ms, graph=%u ms, sleep=%u ms, longest=%u ms, "
-                    "tglobal=%u",
+                    "tglobal=%u | stages sum/max ms:%s",
                     s_frames, u32((endUs - s_report_us) / 1000), u32(s_move_us / 1000), u32(s_graph_us / 1000),
-                    u32(s_sleep_us / 1000), u32(s_max_us / 1000), dwTimeGlobal);
+                    u32(s_sleep_us / 1000), u32(s_max_us / 1000), dwTimeGlobal, stages);
+            }
             s_report_us = endUs;
             s_frames = 0;
             s_move_us = s_graph_us = s_sleep_us = s_max_us = 0;
+            for (size_t i = 0; i < s_stage_count; ++i)
+                s_stage_sum[i] = s_stage_max[i] = 0.f;
         }
+        s_prev_end_us = endUs; // net145
     }
 }
 
@@ -701,7 +801,7 @@ ENGINE_API bool bShowPauseString = true;
 void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
 {
     static int snd_emitters_ = -1;
-    if (g_bBenchmark || GEnv.isDedicatedServer)
+    if (g_bBenchmark || GEnv.isDedicatedServer || g_headless) // net142: сервер не ставится на паузу
         return;
 
     if (bOn)
@@ -767,7 +867,7 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         return;
     }
 
-    if (!GEnv.isDedicatedServer && activated)
+    if (!GEnv.isDedicatedServer && !g_headless && activated) // net142
         pInput->GrabInput(true);
     else
         pInput->GrabInput(false);

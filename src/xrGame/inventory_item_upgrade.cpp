@@ -30,7 +30,7 @@ bool CInventoryItem::has_upgrade_group(const shared_str& upgrade_group_id)
 
     for (; it != it_e; ++it)
     {
-        inventory::upgrade::Upgrade* upgrade = ai().alife().inventory_upgrade_manager().get_upgrade(*it);
+        inventory::upgrade::Upgrade* upgrade = inventory::upgrade::manager().get_upgrade(*it);
         if (upgrade->parent_group_id() == upgrade_group_id)
             return true;
     }
@@ -39,7 +39,7 @@ bool CInventoryItem::has_upgrade_group(const shared_str& upgrade_group_id)
 
 bool CInventoryItem::has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id)
 {
-    inventory::upgrade::Upgrade* upgrade = ai().alife().inventory_upgrade_manager().get_upgrade(upgrade_id);
+    inventory::upgrade::Upgrade* upgrade = inventory::upgrade::manager().get_upgrade(upgrade_id);
 
     if (!upgrade)
     {
@@ -83,7 +83,7 @@ bool CInventoryItem::get_upgrades_str(string2048& res) const
     inventory::upgrade::Upgrade* upgr;
     for (; ib != ie; ++ib)
     {
-        upgr = ai().alife().inventory_upgrade_manager().get_upgrade(*ib);
+        upgr = inventory::upgrade::manager().get_upgrade(*ib);
         if (!upgr)
         {
             continue;
@@ -151,7 +151,10 @@ void CInventoryItem::log_upgrades()
 
 void CInventoryItem::net_Spawn_install_upgrades(CSE_Abstract* DC) // net_Spawn
 {
-    if (!IsGameTypeSingle() || !ai().get_alife())
+    // net171: и на клиенте-марионетке - его менеджер без скриптов
+    // (inventory::upgrade::manager()). Раньше без A-Life выход: клиентская
+    // копия улучшенного оружия/костюма жила с базовыми параметрами.
+    if (!IsGameTypeSingle())
     {
         return;
     }
@@ -166,12 +169,26 @@ void CInventoryItem::net_Spawn_install_upgrades(CSE_Abstract* DC) // net_Spawn
 
     m_upgrades.clear();
 
-    ai().alife().inventory_upgrade_manager().init_install(*this); // from pSettings
+    inventory::upgrade::manager().init_install(*this); // from pSettings
 
     for (const auto& upgrade : saved_upgrades)
     {
-        ai().alife().inventory_upgrade_manager().upgrade_install(*this, upgrade.c_str(), true);
+        inventory::upgrade::manager().upgrade_install(*this, upgrade.c_str(), true);
     }
+}
+
+// net171: клиент - апгрейд, установленный сервером (GE_INSTALL_UPGRADE или вид
+// окна апгрейда). Ставится как при загрузке: без условий, эффектов скриптов и
+// pre_install_upgrade (разрядку магазина и снятие аддонов сделал сервер, их
+// итог приходит своими событиями). Повторная установка того же апгрейда
+// удвоила бы параметры (can_install при loading не проверяет has_upgrade),
+// отсюда проверка.
+void CInventoryItem::net_install_upgrade(const shared_str& upgrade_id)
+{
+    inventory::upgrade::Manager& mgr = inventory::upgrade::manager();
+    if (!upgrade_id.size() || has_upgrade(upgrade_id) || !mgr.get_root(m_section_id) || !mgr.get_upgrade(upgrade_id))
+        return;
+    mgr.upgrade_install(*this, upgrade_id, true);
 }
 
 bool CInventoryItem::install_upgrade(LPCSTR section) { return install_upgrade_impl(section, false); }

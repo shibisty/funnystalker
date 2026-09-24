@@ -14,6 +14,7 @@
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "inventory_upgrade.h"
 #include "UITalkWnd.h"
+#include "remote_upgrade.h" // net171
 
 void CUIActorMenu::InitUpgradeMode()
 {
@@ -26,6 +27,8 @@ void CUIActorMenu::InitUpgradeMode()
     InitInventoryContents(m_pLists[eInventoryBagList]);
     VERIFY(m_pPartnerInvOwner);
     m_pPartnerInvOwner->StartTrading();
+    if (remote_upgrade::remote() && m_pPartnerInvOwner) // net171: новый механик - свежие виды
+        remote_upgrade::begin(m_pPartnerInvOwner->object_id());
     //-	UpdateUpgradeItem();
 }
 
@@ -75,7 +78,16 @@ void CUIActorMenu::SetupUpgradeItem()
     {
         m_upgrade_selected = CurrentItem();
         m_upgrade_selected->Mark(true);
-        can_upgrade = CanUpgradeItem(item);
+        if (remote_upgrade::remote())
+        {
+            // net171: спросить у сервера вид предмета; пока он в пути - то,
+            // что пришло раньше (или окно без схемы), ответ перерисует окно.
+            remote_upgrade::request(item->object_id());
+            const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+            can_upgrade = v && v->can_upgrade;
+        }
+        else
+            can_upgrade = CanUpgradeItem(item);
     }
 
     m_pUpgradeWnd->InitInventory(CurrentItem(), can_upgrade);
@@ -85,6 +97,25 @@ void CUIActorMenu::SetupUpgradeItem()
     }
 
     UpdateUpgradeItem();
+}
+
+// net171: пришёл вид сервера для предмета - перестроить окно, если он выбран.
+void CUIActorMenu::RemoteUpgradeRefresh(u16 item_id)
+{
+    const bool installed = remote_upgrade::take_installed(item_id);
+    if (m_currMenuMode != mmUpgrade || !m_pUpgradeWnd || !IsShown())
+        return;
+    PIItem item = get_upgrade_item();
+    if (!item || item->object_id() != item_id)
+        return;
+    const remote_upgrade::SView* v = remote_upgrade::view(item_id);
+    m_pUpgradeWnd->InitInventory(m_upgrade_selected, v && v->can_upgrade);
+    if (m_upgrade_info)
+        m_upgrade_info->init_upgrade(nullptr, nullptr); // подсказка перечитает вид при наведении
+    m_upgrade_selected->UpdateConditionProgressBar();
+    UpdateActor();
+    if (installed)
+        SeparateUpgradeItem(); // как после установки в одиночной игре
 }
 
 void CUIActorMenu::UpdateUpgradeItem()

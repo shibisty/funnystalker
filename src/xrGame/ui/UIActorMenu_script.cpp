@@ -16,6 +16,7 @@
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrGame/ui/UIMainIngameWnd.h"
 #include "eatable_item.h"
+#include "remote_upgrade.h" // net171
 
 void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)
 {
@@ -36,6 +37,22 @@ void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)
         bool allow_repair = !!READ_IF_EXISTS(pSettings, r_bool, item_name, "allow_repair", false);
         if (!allow_repair)
             return;
+    }
+
+    if (remote_upgrade::remote())
+    {
+        // net171: можно ли и за сколько - решил сервер (деньги актёра, механик).
+        const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+        if (!v || !v->repair)
+            return;
+        if (v->repair == 1)
+        {
+            m_repair_mode = true;
+            CallMessageBoxYesNo(v->repair_question.c_str());
+        }
+        else
+            CallMessageBoxOK(v->repair_question.c_str());
+        return;
     }
 
     LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
@@ -66,6 +83,12 @@ void CUIActorMenu::RepairEffect_CurItem()
     {
         return;
     }
+    if (remote_upgrade::remote())
+    {
+        // net171: чинит и берёт деньги сервер; состояние придёт видом.
+        remote_upgrade::repair(item->object_id());
+        return;
+    }
     LPCSTR item_name = item->m_section_id.c_str();
 
     luabind::functor<void> funct;
@@ -82,6 +105,11 @@ void CUIActorMenu::RepairEffect_CurItem()
 bool CUIActorMenu::CanUpgradeItem(PIItem item)
 {
     VERIFY(item && m_pPartnerInvOwner);
+    if (remote_upgrade::remote()) // net171: решает сервер
+    {
+        const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+        return v && v->can_upgrade;
+    }
     LPCSTR item_name = item->m_section_id.c_str();
     LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
 

@@ -47,6 +47,11 @@ void CGroupHierarchyHolder::register_in_group(CEntity* member)
 {
     VERIFY(member);
     VERIFY3(std::find(m_members.begin(), m_members.end(), member) == m_members.cend(), "Specified group member has already been found", member->cName().c_str());
+    // net123: VERIFY3 в релизе пуст, и повторная запись добавляла второй
+    // экземпляр. Снятие убирает только один - второй остаётся висячим
+    // указателем, по которому потом пойдёт обход группы.
+    if (std::find(m_members.begin(), m_members.end(), member) != m_members.end())
+        return;
 
     if (m_members.empty())
     {
@@ -104,6 +109,21 @@ void CGroupHierarchyHolder::unregister_in_group(CEntity* member)
     VERIFY(member);
     MEMBER_REGISTRY::iterator I = std::find(m_members.begin(), m_members.end(), member);
     VERIFY3(I != m_members.end(), "Specified group member cannot be found", member->cName().c_str());
+    // net118: VERIFY3 в релизе пуст, и erase(end()) уезжал memmove-ом за конец
+    // вектора - именно так падал выход из Call of Pripyat. Корень (снятие не из
+    // того холдера) закрыт в CEntity, но стирать end() нельзя ни при каких
+    // обстоятельствах, поэтому страховка остаётся. Если она сработает - значит
+    // есть ещё один путь, и строка его назовёт.
+    if (I == m_members.end())
+    {
+        static u32 s_report = 0;
+        if (Device.dwTimeGlobal - s_report > 1000)
+        {
+            s_report = Device.dwTimeGlobal;
+            Msg("! group hierarchy: [%s] is not in this group, nothing to unregister", member->cName().c_str());
+        }
+        return;
+    }
     m_members.erase(I);
 }
 

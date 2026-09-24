@@ -88,6 +88,7 @@ public:
     void DisableInvUpgrade() { m_bAllowInvUpgrade = false; }
     bool IsInvUpgradeEnabled() { return m_bAllowInvUpgrade; }
     CInventoryOwner* GetTalkPartner() { return m_pTalkPartner; }
+    CInventoryOwner* latest_talker_to_me(); // net173
     virtual void NewPdaContact(CInventoryOwner*);
     virtual void LostPdaContact(CInventoryOwner*);
 
@@ -105,6 +106,7 @@ protected:
     bool m_bTrading;
     bool m_bTalking;
     CInventoryOwner* m_pTalkPartner;
+    u32 m_talk_started = 0; // net173: время начала разговора (кто заговорил последним)
 
     bool m_bAllowTalk;
     bool m_bAllowTrade;

@@ -12,6 +12,49 @@
 #include "xrNetServer/NET_Messages.h"
 #include "xrServerEntities/xrMessages.h"
 
+pcstr net153_event_name(u16 type); // Level.cpp
+
+// net153 (зонд): перепись событий, пришедших серверу от ЧУЖИХ клиентов
+// (не от SV_Client), по типам, и судьба запросов на владение
+// (Process_event_ownership выходит молча по шести причинам - считаем каждую).
+// Раз в секунду при изменении. См. клиентскую половину в Level.cpp.
+namespace net153
+{
+xr_map<u16, u32> s_from_clients;
+u32 s_total{0}, s_no_receiver{0};
+u32 own_take{0}, own_ok{0}, own_no_parent{0}, own_no_entity{0}, own_parent_invalid{0}, own_entity_invalid{0},
+    own_has_parent{0}, own_untrusted{0}, own_dead{0}, own_touch_reject{0};
+static u32 s_last_report{0}, s_reported{0};
+
+void report()
+{
+    const u32 now = Device.dwTimeGlobal;
+    if (now - s_last_report < 1000)
+        return;
+    const u32 sum = s_total + s_no_receiver + own_take;
+    if (sum == s_reported)
+        return;
+    s_last_report = now;
+    s_reported = sum;
+    string2048 out;
+    out[0] = 0;
+    string64 tmp;
+    for (const auto& [type, count] : s_from_clients)
+    {
+        pcstr name = net153_event_name(type);
+        if (name)
+            xr_sprintf(tmp, "%s=%u ", name, count);
+        else
+            xr_sprintf(tmp, "#%u=%u ", u32(type), count);
+        xr_strcat(out, tmp);
+    }
+    Msg("~ net153 sv events from clients: {%s} no_receiver=%u | ownership: take=%u ok=%u no_parent=%u "
+        "no_entity=%u parent_invalid=%u entity_invalid=%u has_parent=%u untrusted=%u dead=%u touch_reject=%u",
+        out, s_no_receiver, own_take, own_ok, own_no_parent, own_no_entity, own_parent_invalid, own_entity_invalid,
+        own_has_parent, own_untrusted, own_dead, own_touch_reject);
+}
+} // namespace net153
+
 void xrServer::Process_event(NET_Packet& P, ClientID sender)
 {
 #ifdef SLOW_VERIFY_ENTITIES
@@ -31,6 +74,14 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     P.r_u16(destination);
 
     CSE_Abstract* receiver = game->get_entity_from_eid(destination);
+    if (ID_to_client(sender) != GetServerClient()) // net153
+    {
+        ++net153::s_from_clients[type];
+        ++net153::s_total;
+        if (!receiver)
+            ++net153::s_no_receiver;
+        net153::report();
+    }
     if (receiver)
     {
         R_ASSERT(receiver->owner);
@@ -64,6 +115,29 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
         Process_event_activate(P, sender, timestamp, destination, P.r_u16(), true);
         break;
     };
+    case GE_PLAYER_DIALOG_VIEW: // net162: только сервер -> клиент; от клиента не принимаем
+    case GE_PLAYER_PDA_STATE: // net163: то же
+    case GE_PLAYER_PRESENT: break; // net169: то же
+    case GE_PLAYER_USE_OBJECT:
+    case GE_PLAYER_DIALOG_SELECT: // net162
+    case GE_PLAYER_DIALOG_CLOSE: // net162
+    case GE_PLAYER_TRADE: // net166
+    case GE_PLAYER_UPGRADE: // net171 (ответ сервера - SendTo, мимо этого разбора)
+    {
+        // net158: намерение игрока. Доверяем только владельцу актёра, от
+        // имени которого оно пришло; исполняет серверный уровень
+        // (CActor::OnEvent на SV_Client), там же проверка дистанции.
+        xrClientData* CL = ID_to_client(sender);
+        if (!receiver || !CL || receiver->owner != CL)
+        {
+            Msg("! net158 use intent rejected: actor #%u, sender 0x%08x is not its owner", u32(destination),
+                sender.value());
+            break;
+        }
+        if (SV_Client)
+            SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
+    }
+    break;
     case GE_INV_ACTION:
     {
         xrClientData* CL = ID_to_client(sender);
@@ -228,7 +302,11 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
 
         xrClientData* c_src = e_src->owner; // клиент, чей юнит убил
 
-        if (c_src->owner->ID == id_src)
+        // net124: e_src - это не обязательно чей-то юнит. Убить может NPC,
+        // аномалия или сам мир: у такой серверной сущности owner == nullptr
+        // (а у клиента может быть пустой owner-юнит). Проверка "главный юнит
+        // клиента" ниже разыменовывала c_src и c_src->owner без проверок.
+        if (c_src && c_src->owner && c_src->owner->ID == id_src)
         {
             // Main unit
             P.w_begin(M_EVENT);
@@ -266,6 +344,20 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     break;
     case GE_INSTALL_UPGRADE:
     {
+        // net171: апгрейд ставит только мир сервера (Manager::upgrade_install
+        // после условий и оплаты скриптом). Раньше событие принималось от
+        // кого угодно - клиент мог дописать себе апгрейд даром. И раньше оно
+        // не уходило клиентам: их копии предмета апгрейда не видели (до
+        // пересоздания объекта). Теперь - рассылка всем, кроме серверного
+        // клиента (он поставил апгрейд сам); клиенты ставят его как при
+        // загрузке (CInventoryItem::net_install_upgrade).
+        IClient* sv_client = GetServerClient(); // IPureServer: IClient*
+        if (sv_client && sender != sv_client->ID)
+        {
+            Msg("! net171 GE_INSTALL_UPGRADE from client 0x%08x rejected (object #%u)", sender.value(),
+                u32(destination));
+            break;
+        }
         shared_str upgrade_id;
         P.r_stringZ(upgrade_id);
         CSE_ALifeInventoryItem* iitem = smart_cast<CSE_ALifeInventoryItem*>(receiver);
@@ -274,6 +366,8 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
             break;
         }
         iitem->add_upgrade(upgrade_id);
+        if (sv_client)
+            SendBroadcast(sv_client->ID, P, net_flags(TRUE, TRUE));
     }
     break;
     case GE_INV_BOX_STATUS:
@@ -362,4 +456,5 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     break;
     default: R_ASSERT2(0, "Game Event not implemented!!!"); break;
     }
+    net153::report(); // после обработки: счётчики владения обновились
 }

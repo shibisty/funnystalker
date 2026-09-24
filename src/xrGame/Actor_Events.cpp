@@ -18,12 +18,23 @@
 #include "holder_custom.h"
 //.#include "ui/uiinventoryWnd.h"
 #include "game_base_space.h"
+#include "player_context.h" // net158
+#include "remote_talk.h" // net162
+#include "pda_projection.h" // net163
+#include "trade.h" // net166
+#include "player_present.h" // net169
+#include "InventoryBox.h" // net173
+#include "remote_upgrade.h" // net171
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
 
 void CActor::OnEvent(NET_Packet& P, u16 type)
 {
+    // net173: события актёра - его ход. Колбэки скриптов, которые они
+    // вызывают (on_item_take, on_item_drop, инфопорции, торговля), идут в
+    // контексте этого игрока: db.actor в них - он (player_db_actor.h).
+    player_context acting(this);
     inherited::OnEvent(P, type);
     CInventoryOwner::OnEvent(P, type);
 
@@ -63,6 +74,8 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
 #endif // MP_LOGGING
 
             inventory().Take(_GO, false, true);
+            if (OnServer())
+                CInventoryBox::on_actor_took(*this, *_GO); // net173
 
             SelectBestWeapon(Obj);
         }
@@ -307,6 +320,152 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
     }
     break;
     case GE_ACTOR_MAX_HEALTH: { SetfHealth(GetMaxHealth());
+    }
+    break;
+    case GE_PLAYER_USE_OBJECT:
+    {
+        // net158 (шаг 17.2): «игрок использовал объект» - исполняется на
+        // сервере, от имени этого актёра. Контекст игрока (17.1) открыт на
+        // время вызова: скрипт, спросивший level.acting_actor(), получит его.
+        const u16 id = P.r_u16();
+        if (!OnServer())
+            break;
+        CGameObject* O = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
+        if (!O)
+        {
+            Msg("! net158 use: actor #%u -> #%u: object not found", u32(ID()), u32(id));
+            break;
+        }
+        // Клиент видел объект под прицелом; на сервере проверяем только, что
+        // он рядом (рассинхрон позы - доли метра), чтобы намерение нельзя было
+        // послать на другой конец уровня.
+        const float dist = Position().distance_to(O->Position());
+        const float max_dist = 4.f + O->Radius();
+        if (dist > max_dist)
+        {
+            Msg("! net158 use: actor #%u -> [%s] #%u rejected: dist=%.1f > %.1f", u32(ID()), O->cName().c_str(),
+                u32(id), dist, max_dist);
+            break;
+        }
+        bool result;
+        {
+            player_context ctx(this);
+            result = O->use(this);
+            // net162: движковый путь разговора (CActor::ActorUse): НПС без
+            // скриптового use - разговор начинает сам движок.
+            CInventoryOwner* person = smart_cast<CInventoryOwner*>(O);
+            CEntityAlive* alive = smart_cast<CEntityAlive*>(O);
+            if (person && alive && alive->g_Alive() && O->nonscript_usable() && !IsTalking())
+                RunTalkDialog(person, false);
+        }
+        Msg("~ net158 use: actor #%u -> [%s] #%u dist=%.1f result=%d", u32(ID()), O->cName().c_str(), u32(id), dist,
+            result ? 1 : 0);
+    }
+    break;
+    case GE_PLAYER_DIALOG_SELECT: // net162: сервер, выбор игрока
+    {
+        shared_str value;
+        P.r_stringZ(value);
+        if (OnServer())
+        {
+            player_context ctx(this);
+            remote_talk::select(*this, value.c_str());
+        }
+    }
+    break;
+    case GE_PLAYER_DIALOG_CLOSE: // net162: сервер, игрок закрыл окно
+    {
+        if (OnServer())
+        {
+            player_context ctx(this);
+            remote_talk::close(*this);
+        }
+    }
+    break;
+    case GE_PLAYER_DIALOG_VIEW: // net162: клиент, вид разговора с сервера
+    {
+        if (!OnServer())
+            remote_talk::apply_view(*this, P);
+    }
+    break;
+    case GE_PLAYER_TRADE: // net166: сервер, сделка игрока (см. CTrade::TransferItem)
+    {
+        const u8 op = P.r_u8();
+        const u16 this_id = P.r_u16();
+        const u16 partner_id = P.r_u16();
+        if (!OnServer())
+            break;
+        // Сделка - только между этим актёром и его собеседником.
+        CInventoryOwner* talk_partner = GetTalkPartner();
+        const u16 other_id = this_id == ID() ? partner_id : this_id;
+        if ((this_id != ID() && partner_id != ID()) || !IsTalking() || !talk_partner ||
+            talk_partner->object_id() != other_id)
+        {
+            Msg("! net166 trade rejected: actor #%u, this #%u partner #%u, talking=%d", u32(ID()), u32(this_id),
+                u32(partner_id), IsTalking() ? 1 : 0);
+            break;
+        }
+        CInventoryOwner* this_owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(this_id));
+        CInventoryOwner* partner_owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(partner_id));
+        if (!this_owner || !partner_owner)
+            break;
+        CTrade* trade = this_owner->GetTrade();
+        if (trade->pPartner.inv_owner != partner_owner)
+            trade->StartTradeEx(partner_owner);
+
+        player_context ctx(this);
+        if (op == 0) // итог сделки
+        {
+            const u32 money_get = P.r_u32();
+            const u32 money_put = P.r_u32();
+            trade->OnPerformTrade(money_get, money_put);
+            break;
+        }
+        // op == 1: перевод предмета
+        const u16 item_id = P.r_u16();
+        const bool buying = P.r_u8() != 0;
+        const bool free = P.r_u8() != 0;
+        PIItem item = smart_cast<PIItem>(Level().Objects.net_Find(item_id));
+        // pThis покупает (buying) - предмет у pPartner, иначе у pThis.
+        CInventoryOwner* seller = buying ? partner_owner : this_owner;
+        CInventoryOwner* buyer = buying ? this_owner : partner_owner;
+        if (!item || !item->object().H_Parent() || item->object().H_Parent()->ID() != seller->object_id())
+        {
+            Msg("! net166 trade: item #%u is not in the seller's inventory", u32(item_id));
+            break;
+        }
+        const u32 price = trade->GetItemPrice(item, buying, free);
+        if (!free && !buyer->InfinitiveMoney() && buyer->get_money() < price)
+        {
+            Msg("! net166 trade: [%s] can't afford [%s] (%u > %u)", buyer->Name(), item->object().cName().c_str(),
+                price, buyer->get_money());
+            break;
+        }
+        trade->TransferItem(item, buying, free);
+        this_owner->set_money(this_owner->get_money(), true);
+        partner_owner->set_money(partner_owner->get_money(), true);
+        Msg("~ net166 trade: [%s] -> [%s] item [%s] price %u, money %u/%u", seller->Name(), buyer->Name(),
+            item->object().cName().c_str(), price, this_owner->get_money(), partner_owner->get_money());
+    }
+    break;
+    case GE_PLAYER_PRESENT: // net169: клиент, «вид игрока» от скрипта сервера
+    {
+        if (!OnServer())
+            player_present::client_apply(*this, P);
+    }
+    break;
+    case GE_PLAYER_UPGRADE: // net171: сервер - намерение у механика, клиент - вид окна
+    {
+        if (OnServer())
+            remote_upgrade::server_handle(*this, P);
+        else
+            remote_upgrade::client_apply(*this, P);
+    }
+    break;
+    case GE_PLAYER_PDA_STATE: // net163: клиент, раздел ПДА с сервера
+    {
+        if (!OnServer())
+            pda_projection::client_receive(*this, P);
     }
     break;
     case GEG_PLAYER_ATTACH_HOLDER:

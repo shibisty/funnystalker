@@ -122,4 +122,15 @@ public:
 
 private:
     bool m_registered_member;
+    // net118: КУДА объект был записан. Снимать его надо оттуда же, а не из
+    // холдера по текущим team/squad/group: на клиенте эта тройка приезжает с
+    // хоста и меняется напрямую, мимо ChangeTeam, - и снятие уходило в чужой
+    // список, где объекта нет.
+    int m_registered_team;
+    int m_registered_squad;
+    int m_registered_group;
+
+private:
+    void register_in_hierarchy();
+    void unregister_from_hierarchy();
 };
