@@ -38,7 +38,7 @@ jobs:
           pb=$(git rev-parse HEAD:Externals/protobuf)
           echo "key=net2-vs2022-${gns}-${pb}-${{ hashFiles('tools/deps/build_net2.cmd') }}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: deps-cache
         with:
           path: build/deps/stage
