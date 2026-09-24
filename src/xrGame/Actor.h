@@ -644,6 +644,10 @@ public:
     //	virtual void			UpdatePosStack	( u32 Time0, u32 Time1 );
     virtual void MoveActor(Fvector NewPos, Fvector NewDir);
 
+    // net131: вместо смерти - возрождение на точке старта уровня. Зовётся из
+    // CEntity::KillEntity; true означает "этот актёр не умирает".
+    bool try_coop_respawn();
+
     virtual void SpawnAmmoForWeapon(CInventoryItem* pIItem);
     virtual void RemoveAmmoForWeapon(CInventoryItem* pIItem);
     virtual void spawn_supplies();

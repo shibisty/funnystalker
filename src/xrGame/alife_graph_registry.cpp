@@ -67,6 +67,46 @@ void CALifeGraphRegistry::update(CSE_ALifeDynamicObject* object)
         add(object, object->m_tGraphID);
 }
 
+// net114: якоря.
+//
+// Переключение online/offline меряло расстояние до ОДНОГО актёра, а актёр
+// второго игрока в симулятор не регистрируется вовсе: game_sv_single снимает
+// ему m_bALifeControl и пишет в лог "actor #N stays outside alife". Отсюда
+// и наблюдение: вокруг клиента мир не оживал - сталкеры не спавнились, двери
+// оставались offline и открывались простым толчком.
+//
+// Сделать второго актёра полноправным в симуляторе дёшево нельзя: на одном
+// актёре завязаны сохранение, выбор текущего уровня (setup_current_level
+// берёт его m_tGraphID) и менеджер выброса. Поэтому владение оставлено как
+// было, а для РАССТОЯНИЯ заведён отдельный список: позиции актёров всех
+// подключённых клиентов. Актёр симулятора в список не кладётся - он учтён
+// отдельно и всегда.
+void CALifeGraphRegistry::anchors_clear() { m_anchors.clear(); }
+
+void CALifeGraphRegistry::anchor_add(const Fvector& position)
+{
+    // Нечисловая позиция превратила бы минимум в NaN и заморозила бы
+    // переключение всему уровню - такой якорь просто не берём.
+    if (_valid(position))
+        m_anchors.push_back(position);
+}
+
+float CALifeGraphRegistry::anchor_distance(const Fvector& position) const
+{
+    float best = flt_max;
+    if (m_actor)
+        best = m_actor->o_Position.distance_to(position);
+
+    for (const Fvector& anchor : m_anchors)
+    {
+        const float distance = anchor.distance_to(position);
+        if (distance < best)
+            best = distance;
+    }
+
+    return best;
+}
+
 void CALifeGraphRegistry::setup_current_level()
 {
     m_level = xr_new<CALifeLevelRegistry>(ai().game_graph().vertex(actor()->m_tGraphID)->level_id());

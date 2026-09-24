@@ -50,7 +50,15 @@ void xrServer::Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u
     // игроком в одиночной игре, оно приходит при первой же атаке клиента
     // (10 сентября). Не роняем сервер: пишем, кто и что, и не уничтожаем -
     // владелец пришлёт своё, если сущность действительно должна уйти.
-    if (c_dest != c_from)
+    // net160: сервер (его собственный уровень, SV_Client) уничтожать может
+    // всё - он и есть власть; так же уже устроено владение
+    // (Process_event_ownership доверяет GetServerClient()). Без этого после
+    // передачи A-Life-актёра клиенту (net156: owner вещей = клиент) серверная
+    // копия брошенной гранаты не могла её удалить - «! SV:ge_destroy:
+    // [1003][grenade_rgd5] from client 0x00000001, owner … - ignored», -
+    // граната оставалась в инвентаре и бросалась снова: две гранаты, шесть
+    // взрывов (прогон 23.09, 14:28).
+    if (c_dest != c_from && c_from != GetServerClient())
     {
         Msg("! SV:ge_destroy: [%d][%s:%s] from client 0x%08x, owner 0x%08x - ignored", id_dest, e_dest->name(),
             e_dest->name_replace(), sender.value(), c_dest->ID.value());

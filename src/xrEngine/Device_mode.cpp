@@ -224,7 +224,7 @@ void CRenderDevice::SelectResolution(const bool windowed)
 {
     // Dedicated server hardcoded resolution
     // XXX: to be removed
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142
     {
         psDeviceMode.Width = 640;
         psDeviceMode.Height = 480;

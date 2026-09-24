@@ -313,7 +313,17 @@ void CEntityAlive::Die(IGameObject* who)
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
     callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
 
-    if (!getDestroy() && (GameID() == eGameIDSingle))
+    // net113: кто кого убил - решение хозяина мира. Охраной служил только режим
+    // игры, а eGameIDSingle на кукле истинно, поэтому каждую увиденную смерть
+    // клиент объявлял хосту сам, со своим значением who. Перепись отправок
+    // поймала это как GE_ASSIGN_KILLER с клиента: net112 закрыл такой же вызов
+    // в CEntity::shedule_Update (забывание убийцы через три минуты), но событий
+    // осталось ровно столько же - потому что отправителей два, и этот второй.
+    //
+    // Соседний GE_DIE в CEntity::KillEntity сделан правильно, через OnServer();
+    // здесь то же самое. OnServer() - это Level().IsServer(), то есть Server !=
+    // nullptr: у куклы сервера нет, и условие честно закрывается.
+    if (!getDestroy() && (GameID() == eGameIDSingle) && OnServer())
     {
         NET_Packet P;
         u_EventGen(P, GE_ASSIGN_KILLER, ID());

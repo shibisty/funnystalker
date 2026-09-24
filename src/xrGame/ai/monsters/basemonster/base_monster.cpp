@@ -309,6 +309,83 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
     }
 }
 
+// net148: вторая половина зонда (первая - net148::probe в CustomMonster.cpp,
+// поза от кадра к кадру). Здесь - что происходит с blend'ом глобального слота
+// марионетки между кадрами: идёт ли у него время (timeCurrent), какая
+// скорость, сколько перезапусков play_part, меняется ли сам указатель. Если
+// время идёт каждый кадр, а поза меняется ~12 раз в секунду - кости считает
+// не каждый кадр (сторона рендера/CalculateBones); если время само идёт
+// рывками - причина на нашей стороне (UpdateTracks/скорость с хоста).
+//
+// Эксперимент тем же билдом: ключ -net148_bones заставляет марионетку монстра
+// считать кости в UpdateCL сама, CalculateBones(TRUE), как это де-факто
+// делает IK у сталкера. Если с ключом собака бежит плавно - диагноз
+// подтверждён и это же будет исправлением.
+namespace net148
+{
+struct SBlendState
+{
+    const CBlend* blend{nullptr};
+    float time{-1.f};
+    u32 restarts{0};
+};
+static xr_map<const CBaseMonster*, SBlendState> s_state;
+static u32 s_calls, s_null, s_time_adv, s_ptr_chg, s_restarts;
+static float s_time_sum, s_speed_min = flt_max, s_speed_max = -flt_max, s_amount_min = flt_max,
+             s_amount_max = -flt_max;
+static u32 s_report_time = 0;
+
+static void puppet_probe(CBaseMonster& self)
+{
+    // net149: по видео 23.09 06-08 с ключом поза собаки меняется каждый кадр,
+    // без ключа (06-00, кабан) держится по 4 кадра. Делаем штатно; ключ
+    // -net148_nobones оставлен, чтобы сравнить ещё раз тем же билдом.
+    static const bool force_bones = !strstr(Core.Params, "-net148_nobones");
+    if (force_bones)
+    {
+        if (IKinematics* K = smart_cast<IKinematics*>(self.Visual()))
+            K->CalculateBones(TRUE);
+    }
+
+    CControlAnimation& anim = self.control().animation();
+    const CBlend* B = anim.remote_global_blend();
+    SBlendState& st = s_state[&self];
+    ++s_calls;
+    if (!B)
+        ++s_null;
+    else
+    {
+        if (st.blend && st.blend != B)
+            ++s_ptr_chg;
+        if (st.blend == B && st.time >= 0.f && !fsimilar(B->timeCurrent, st.time, EPS_S))
+        {
+            ++s_time_adv;
+            s_time_sum += _abs(B->timeCurrent - st.time);
+        }
+        s_speed_min = std::min(s_speed_min, B->speed);
+        s_speed_max = std::max(s_speed_max, B->speed);
+        s_amount_min = std::min(s_amount_min, B->blendAmount);
+        s_amount_max = std::max(s_amount_max, B->blendAmount);
+        st.time = B->timeCurrent;
+    }
+    st.blend = B;
+    s_restarts += anim.m_remote_restarts - st.restarts;
+    st.restarts = anim.m_remote_restarts;
+
+    if (Device.dwTimeGlobal - s_report_time < 1000)
+        return;
+    s_report_time = Device.dwTimeGlobal;
+    Msg("~ net148 monster blend census: calls=%u null=%u time_adv=%u time_sum=%.2f speed=%.2f..%.2f "
+        "amount=%.2f..%.2f restarts=%u ptr_chg=%u remote_speed=%.2f force_bones=%d",
+        s_calls, s_null, s_time_adv, s_time_sum, s_speed_min, s_speed_max, s_amount_min, s_amount_max, s_restarts,
+        s_ptr_chg, anim.remote_speed(), int(force_bones));
+    s_calls = s_null = s_time_adv = s_ptr_chg = s_restarts = 0;
+    s_time_sum = 0.f;
+    s_speed_min = s_amount_min = flt_max;
+    s_speed_max = s_amount_max = -flt_max;
+}
+} // namespace net148
+
 void CBaseMonster::UpdateCL()
 {
 #ifdef DEBUG
@@ -330,15 +407,45 @@ void CBaseMonster::UpdateCL()
 
     inherited::UpdateCL();
 
+    // net134: на марионетке монстром никто не управляет - ни целей, ни
+    // построителя пути. Но менеджер управления здесь крутился как ни в чём не
+    // бывало, и строкой ниже нас CControlDirection::update_frame каждый кадр
+    // переписывал поворот своим локальным углом:
+    //
+    //     m_object->XFORM().setHPB(-m_body.current.yaw, -m_body.current.pitch, 0);
+    //
+    // то есть ровно поверх той матрицы, которую мы только что собрали из двух
+    // сетевых кадров в inherited::UpdateCL. Интерполяция и ком дрались за
+    // XFORM в каждом кадре - отсюда рывки и "направление не всегда
+    // правильное". Перепись это подтверждает с другой стороны:
+    // interp=730436 против extrap=196, то есть кадры приходят ровно, и дело
+    // не в них.
+    //
+    // Туда же update_pos_by_grouping_behaviour - он двигает Position() своим
+    // ускорением стаи (base_monster.cpp:137), второй несогласованный движитель.
+    //
+    // Тот же приём, что у сталкеров (ai_stalker.cpp:1388): марионетка не
+    // думает, а только проигрывает. Анимацию оставляем - это наш кадр с хоста.
+    const bool puppet = Remote();
+
     if (g_Alive())
     {
-        update_enemy_accessible_and_at_home_info();
-        CStepManager::update(false);
+        if (!puppet)
+            update_enemy_accessible_and_at_home_info();
 
-        update_pos_by_grouping_behaviour();
+        CStepManager::update(false); // шаги - это звук, XFORM не трогает
+
+        if (!puppet)
+            update_pos_by_grouping_behaviour();
     }
 
-    control().update_frame();
+    if (puppet)
+    {
+        control().animation().update_frame(); // только проигрывание, без рулёжки
+        net148::puppet_probe(*this);
+    }
+    else
+        control().update_frame();
 
     m_pPhysics_support->in_UpdateCL();
 }
@@ -765,7 +872,12 @@ void CBaseMonster::net_Relcase(IGameObject* O)
         EnemyMan.remove_links(O);
         CorpseMan.remove_links(O);
 
-        UpdateMemory();
+        // net151: на марионетке память не обновляем - у неё нет ни отряда
+        // (get_squad -> nullptr, вылет в CMonsterEnemyMemory::update:84 при
+        // исчезновении объекта), ни своего мозга: Think() на Remote() не
+        // зовётся, и памяти незачем оживать только в net_Relcase.
+        if (!Remote())
+            UpdateMemory();
 
         monster_squad().remove_links(O);
     }

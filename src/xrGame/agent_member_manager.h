@@ -41,6 +41,13 @@ public:
     void add(CEntity* member);
     void remove(CEntity* member);
     IC CMemberOrder& member(const CAI_Stalker* object);
+
+    // net135: безопасный поиск. member() выше делает find_if, потом VERIFY, а
+    // в Release VERIFY пуст - и незарегистрированный сталкер получает
+    // разыменование end(). На марионетке это норма: группового мозга там нет
+    // (net116), в список агента её сталкеры не попадают. Вылет в
+    // CAI_Stalker::Hit (ai_stalker_fire.cpp:313) пришёл ровно оттуда.
+    IC CMemberOrder* member_safe(const CAI_Stalker* object);
     CMemberOrder* get_member(const ALife::_OBJECT_ID& id);
     IC const MEMBER_STORAGE& members() const;
     IC MEMBER_STORAGE& members();

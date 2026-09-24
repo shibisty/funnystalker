@@ -196,9 +196,103 @@ void CPhysicsShellHolder::correct_spawn_pos()
     PPhysicsShell()->GetGlobalTransformDynamic(&XFORM());
 }
 
+// net125/net126: через activate_physic_shell проходят ВСЕ выбросы предметов
+// (инвентарь -> мир), броски гранат и отрывы от владельца. Матрица объекта
+// уходит в шелл, а коллбек кости (CPHElement::BonesCallBack) делает с ней вот
+// что (PHElementInline.h):
+//
+//     Fmatrix parent;
+//     parent.invert( m_shell->mXFORM );          // <- ОБРАЩЕНИЕ
+//     bone_transform.mul_43( parent, mXFORM );
+//
+// то есть матрицу шелла ОБРАЩАЮТ. Fmatrix::invert делит на детерминант без
+// проверки, а _valid() вырожденную матрицу пропускает: нули - это конечные
+// числа. Значит det==0 -> Inf/NaN в костной матрице -> R_ASSERT2
+// "callback kils bone matrix" в CKinematics::CLBone (SkeletonRigid.cpp:223).
+// Поэтому net125 (проверка на _valid) этот вылет не поймал: проверять надо
+// ОБРАТИМОСТЬ, а не конечность.
+//
+// Откуда берётся вырожденная матрица у предмета из инвентаря:
+// CInventoryItem::activate_physic_shell -> UpdateXForm (inventory_item.cpp)
+// заканчивается строкой object().Position().set(mRes.c) - выставляется ТОЛЬКО
+// позиция, базис (i/j/k) остаётся таким, каким был. Затем эта же функция
+// вызывает object().CPhysicsShellHolder::activate_physic_shell() напрямую,
+// минуя CPhysicItem::activate_physic_shell (который единственный копирует
+// матрицу владельца целиком) - поэтому правка net125 в physic_item.cpp на
+// этот путь не попадает.
+static float net126_basis_det(const Fmatrix& m)
+{
+    Fvector n;
+    n.crossproduct(m.i, m.j);
+    return n.dotproduct(m.k);
+}
+
+static bool net126_invertible(const Fmatrix& m) { return _valid(m) && fabsf(net126_basis_det(m)) > 1.e-6f; }
+
+// Позицию держим, базис делаем единичным: обратимая матрица, предмет ложится
+// осями по миру. Вертикали инвентарные предметы при выбросе всё равно не
+// сохраняют - UpdateXForm им её и не задаёт.
+static void net126_repair(Fmatrix& m, const Fvector& fallback_pos)
+{
+    Fvector pos = m.c;
+    if (!_valid(pos))
+        pos.set(fallback_pos);
+    m.identity();
+    m.c.set(pos);
+}
+
+// Проверяем ровно те два сомножителя, которые перемножает коллбек: матрицу
+// шелла (её обращают) и mXFORM каждого элемента.
+static bool net126_shell_transforms_ok(CPhysicsShell* shell, float& out_det)
+{
+    out_det = 0.f;
+    if (!shell || !shell->isActive())
+        return true;
+
+    out_det = net126_basis_det(shell->XFORM());
+    if (!net126_invertible(shell->XFORM()))
+        return false;
+
+    const u16 count = shell->get_ElementsNumber();
+    for (u16 i = 0; i < count; ++i)
+    {
+        const CPhysicsElement* e = shell->get_ElementByStoreOrder(i);
+        if (!e)
+            continue;
+        if (!_valid(e->mXFORM))
+            return false;
+        Fmatrix m;
+        e->GetGlobalTransformDynamic(&m);
+        if (!_valid(m))
+            return false;
+    }
+    return true;
+}
+
 void CPhysicsShellHolder::activate_physic_shell()
 {
     VERIFY(!m_pPhysicsShell);
+
+    // net126: входная матрица должна быть ОБРАТИМОЙ, а не просто конечной.
+    if (!net126_invertible(XFORM()))
+    {
+        static u32 s_reported_in = 0;
+        if (s_reported_in < 8)
+        {
+            ++s_reported_in;
+            Msg("! net126: activate_physic_shell: необратимая XFORM у [%d][%s] visual[%s] parent[%s] det=%g "
+                "i=(%g,%g,%g) j=(%g,%g,%g) k=(%g,%g,%g) c=(%g,%g,%g)",
+                ID(), cName().c_str(), cNameVisual().c_str(), H_Parent() ? H_Parent()->cName().c_str() : "none",
+                net126_basis_det(XFORM()), XFORM().i.x, XFORM().i.y, XFORM().i.z, XFORM().j.x, XFORM().j.y,
+                XFORM().j.z, XFORM().k.x, XFORM().k.y, XFORM().k.z, XFORM().c.x, XFORM().c.y, XFORM().c.z);
+        }
+        Fvector fallback;
+        fallback.set(0.f, 0.f, 0.f);
+        if (H_Parent() && _valid(H_Parent()->XFORM()))
+            fallback.set(H_Parent()->XFORM().c);
+        net126_repair(XFORM(), fallback);
+    }
+
     create_physic_shell();
     Fvector l_fw, l_up;
     l_fw.set(XFORM().k);
@@ -213,6 +307,31 @@ void CPhysicsShellHolder::activate_physic_shell()
     l_p2.c.add(l_fw);
 
     m_pPhysicsShell->Activate(l_p1, 0, l_p2);
+
+    // net126: последний рубеж. Матрица объекта была обратимой, но шелл мог
+    // переписать свою mXFORM в TransformPosition (PHShellActivate.cpp:57), и
+    // элементы могли получить NaN из ODE. Следующей же строкой считаются
+    // кости - там коллбек и упадёт. Гасим шелл (Deactivate снимает коллбеки
+    // костей) и выходим: объект остаётся без физики, но живой.
+    {
+        float shell_det = 0.f;
+        if (!net126_shell_transforms_ok(m_pPhysicsShell, shell_det))
+        {
+            static u32 s_reported_out = 0;
+            if (s_reported_out < 8)
+            {
+                ++s_reported_out;
+                Msg("! net126: activate_physic_shell: шелл негоден после Activate у [%d][%s] visual[%s] "
+                    "parent[%s] shell_det=%g elements=%u",
+                    ID(), cName().c_str(), cNameVisual().c_str(),
+                    H_Parent() ? H_Parent()->cName().c_str() : "none", shell_det,
+                    u32(m_pPhysicsShell->get_ElementsNumber()));
+            }
+            m_pPhysicsShell->Deactivate();
+            return;
+        }
+    }
+
     if (H_Parent() && H_Parent()->Visual())
     {
         smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones_Invalidate();
@@ -252,6 +371,23 @@ void CPhysicsShellHolder::activate_physic_shell()
 void CPhysicsShellHolder::setup_physic_shell()
 {
     VERIFY(!m_pPhysicsShell);
+
+    // net126: тот же вход в шелл, что и в activate_physic_shell, - та же
+    // проверка на обратимость.
+    if (!net126_invertible(XFORM()))
+    {
+        static u32 s_reported_setup = 0;
+        if (s_reported_setup < 8)
+        {
+            ++s_reported_setup;
+            Msg("! net126: setup_physic_shell: необратимая XFORM у [%d][%s] visual[%s] det=%g", ID(),
+                cName().c_str(), cNameVisual().c_str(), net126_basis_det(XFORM()));
+        }
+        Fvector fallback;
+        fallback.set(0.f, 0.f, 0.f);
+        net126_repair(XFORM(), fallback);
+    }
+
     create_physic_shell();
     m_pPhysicsShell->Activate(XFORM(), 0, XFORM());
     smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();

@@ -13,6 +13,9 @@
 #include <WINSOCK2.H>
 #include <Ws2tcpip.h>
 
+#include <chrono>
+#include <cstdlib>
+
 static INetLog* pClNetLog = nullptr;
 
 INetQueue::INetQueue()
@@ -154,7 +157,9 @@ public:
         if (write == syncQueueSize)
             write = 0;
 
-        if (count <= syncQueueSize)
+        // net139: было "<=" - count доходил до 513, и end() указывал за
+        // table[], а Sync_Average усреднял лишнее слово за массивом.
+        if (count < syncQueueSize)
             count++;
     }
 
@@ -168,6 +173,36 @@ public:
         count = 0;
     }
 } net_DeltaArray;
+
+// net139: подстройка часов после первой синхронизации.
+//
+// Замер 22.09: на клиенте timeServer() отставал от хоста на ~35 с всю
+// сессию. Механизм: Sync_Thread меряет смещение один раз, при подключении, и
+// выходит. Потом клиент грузит уровень и стоит на экране "нажмите любую
+// клавишу" - лог: "phase time: 40009 ms", tglobal и tserver замерли
+// (62201 / 42700), потому что device_timer на паузе. Хост в это время идёт
+// дальше. После паузы таймер клиента продолжает с того же места, смещение
+// уже неверно на длину паузы, а пересчитать его некому.
+//
+// Следствие для кукол: CCustomMonster::UpdateCL проигрывает позу на момент
+// timeServer() - 100 мс, а метки кадров - хостовые, то есть на 35 с "в
+// будущем". Очередь NET при этом не подрезается (NET[1] всегда новее
+// dwTimeCL), копит всю историю, и интерполяция находит пару кадров
+// 35-секундной давности. Отсюда "поведение сильно отстаёт". Подтверждение -
+// перепись сталкеров: import_age_sum/imports = -31...-36 с.
+//
+// Лечение: пинг раз в секунду из сетевого потока (он живёт ровно столько же,
+// сколько m_net, и Disconnect его дожидается - отдельный поток тут дал бы
+// гонку с destroy_host) и скачок смещения, если три замера подряд согласно
+// показывают другое значение. Одиночный выброс пинга скачка не вызовет, а
+// во время самой паузы замеры плывут на секунду каждый - и тоже не
+// совпадают, так что прыгаем один раз, когда пауза кончилась.
+static constexpr s32 s_resync_step_ms = 1000; // расхождение, которое считаем скачком
+static constexpr s32 s_resync_agree_ms = 250; // насколько должны совпасть замеры подряд
+static constexpr u32 s_resync_confirm = 3; // сколько замеров подряд
+static constexpr u32 s_resync_period_ms = 1000; // период пинга после синхронизации
+static u32 s_resync_outliers = 0;
+static s32 s_resync_last = 0;
 
 //-------
 XRNETSERVER_API Flags32 psNET_Flags = {0};
@@ -206,6 +241,34 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
             u32 time = TimerAsync(device_timer);
             u32 ping = time - (cfg->dwTime_ClientSend);
             u32 delta = cfg->dwTime_Server + ping / 2 - time;
+
+            // net139: скачок часов (пауза клиента) - см. комментарий у
+            // s_resync_step_ms.
+            if (net_Syncronised && net_DeltaArray.size())
+            {
+                const s32 sample = s32(delta);
+                if (std::abs(sample - net_TimeDelta) > s_resync_step_ms)
+                {
+                    if (s_resync_outliers && std::abs(sample - s_resync_last) <= s_resync_agree_ms)
+                        ++s_resync_outliers;
+                    else
+                        s_resync_outliers = 1;
+                    s_resync_last = sample;
+
+                    if (s_resync_outliers >= s_resync_confirm)
+                    {
+                        Msg("~ net139: clock step %+d ms (delta %d -> %d, ping %u) - resync", sample - net_TimeDelta,
+                            net_TimeDelta, sample, ping);
+                        s_resync_outliers = 0;
+                        net_DeltaArray.clear();
+                        net_DeltaArray.push(delta);
+                        net_TimeDelta_Calculated = sample;
+                        net_TimeDelta = sample;
+                    }
+                    return; // выброс в среднее не пускаем
+                }
+                s_resync_outliers = 0;
+            }
 
             net_DeltaArray.push(delta);
             Sync_Average();
@@ -482,9 +545,27 @@ void IPureClient::net_SendHello()
 
 void IPureClient::net_Thread()
 {
+    // net139: часы для периода пинга - настенные, не device_timer: тот стоит
+    // на паузе, а пинговать нужно как раз тогда, когда он стоял.
+    using clock = std::chrono::steady_clock;
+    clock::time_point next_resync = clock::now();
+
     while (m_net_thread_run)
     {
         net_Pump();
+
+        if (net_Syncronised && !net_Disconnected && m_net && m_server_peer != xrNet2::invalid_peer &&
+            clock::now() >= next_resync)
+        {
+            next_resync = clock::now() + std::chrono::milliseconds(s_resync_period_ms);
+
+            MSYS_PING ping{};
+            ping.sign1 = NET_SYS_SIGN1;
+            ping.sign2 = NET_SYS_SIGN2;
+            ping.dwTime_ClientSend = TimerAsync(device_timer);
+            m_net->send(m_server_peer, xrNet2::channel::unreliable, &ping, sizeof(ping));
+        }
+
         Sleep(1);
     }
     m_net_thread_alive = false;

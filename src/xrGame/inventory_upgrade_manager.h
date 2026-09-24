@@ -40,8 +40,15 @@ private:
     typedef AssociativeVector<shared_str, Upgrade*, shared_str_predicate> Upgrades_type;
 
 public:
-    Manager();
+    // net171: scripted = false - менеджер клиента-марионетки: то же дерево
+    // апгрейдов из конфигов, но без функторов условий/эффектов/подсказок
+    // (inventory_upgrades.script считает деньги и условия через db.actor и
+    // механика - это мир сервера). Состояния апгрейдов клиент берёт из вида,
+    // присланного сервером (remote_upgrade.h).
+    Manager(bool scripted = true);
     virtual ~Manager(); // change this to debug_make_final<Manager>();
+
+    bool scripted() const { return m_scripted; }
 
 public:
     Root* get_root(shared_str const& root_id);
@@ -95,7 +102,21 @@ private:
 public:
     Properties_type m_properties;
 
+private:
+    bool m_scripted;
+
 }; // class Manager
+
+// net171: менеджер апгрейдов этого процесса. Где есть A-Life (хост, сервер) -
+// его менеджер; на клиенте-марионетке - свой, без скриптов, создаётся по
+// первому обращению и живёт до сноса уровня (destroy_client_manager в
+// ~CLevel: держит luabind-функторы свойств, их надо отпустить до Lua).
+// Раньше клиент не имел менеджера вовсе: окно апгрейда не строилось, а
+// установленные апгрейды предметов на клиенте не применялись
+// (net_Spawn_install_upgrades выходил без A-Life) - оружие клиента жило с
+// базовыми характеристиками.
+Manager& manager();
+void destroy_client_manager();
 
 } // namespace upgrade
 } // namespace inventory

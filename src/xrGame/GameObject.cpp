@@ -4,6 +4,8 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "ai_space.h"
+#include "alife_simulator.h"        // net121: ai().alife()
+#include "alife_graph_registry.h"   // net121: graph().anchor_distance()
 #include "CustomMonster.h"
 #include "PhysicObject.h"
 #include "HangingLamp.h"
@@ -691,24 +693,38 @@ void CGameObject::net_Load(IReader& ireader)
 
 void CGameObject::save(NET_Packet& output_packet) {}
 void CGameObject::load(IReader& input_packet) {}
+// net121: как часто планировщик будет звать этот объект.
+//
+// Было: расстояние до СВОЕЙ камеры, делённое на 200. В xrSheduler это число
+// превращается в интервал между вызовами (dwMin + (dwMax-dwMin)*scale), то
+// есть чем дальше от камеры - тем реже объект думает и двигается.
+//
+// Для одного игрока это верно: камера и есть игрок. Для второго - нет. Якоря
+// (net114) довели мир до клиента, и монстры вокруг него появились, но хост
+// звал их по расстоянию до СЕБЯ: с девятисот метров множитель 4.5 упирается в
+// потолок, и собака в упор к клиенту думает раз в секунду. Отсюда и картинка -
+// монстры есть, стоят рядом, ранены нашими попаданиями и никак не реагируют.
+//
+// Меряем до ближайшего якоря: в него входит и актёр симулятора, и остальные
+// игроки. У клиента своего симулятора нет, там остаётся прежнее поведение - и
+// правильно, его планировщик всё равно ничего не решает.
+float CGameObject::shedule_Scale() const
+{
+    float distance = Device.vCameraPosition.distance_to(Position());
+
+    if (ai().get_alife())
+    {
+        const float to_anchor = ai().alife().graph().anchor_distance(Position());
+        if (to_anchor < distance)
+            distance = to_anchor;
+    }
+
+    return distance / 200.f;
+}
+
 void CGameObject::spawn_supplies()
 {
     if (!spawn_ini() || ai().get_alife())
-        return;
-
-    // net107: комплект из секции [spawn] - это рождение предметов в мире, то
-    // есть решение хозяина, а не картинка. Защита выше спрашивает не то: она
-    // проверяет, есть ли симулятор A-Life У МЕНЯ. В одиночной игре у хоста он
-    // есть и сам раздаёт комплекты, поэтому там всё верно. У куклы своего
-    // симулятора нет - он на хосте, - и защита открывалась настежь: клиент
-    // заново рождал комплект каждому объекту, который к нему приехал, и слал
-    // хосту настоящий M_SPAWN.
-    //
-    // Перепись отправок (net106) показала это числом: 105 M_SPAWN в первую же
-    // секунду после входа в игру, молча принятых хостом. То есть каждое
-    // подключение клиента засоряло мир сотней дубликатов чужих комплектов.
-    // Спрашивать надо не про свой симулятор, а про власть.
-    if (Level().IsPuppetClient())
         return;
 
     if (!spawn_ini()->section_exist("spawn"))

@@ -26,6 +26,7 @@
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ui_base.h"
 #include "UIOutfitSlot.h"
+#include "game_type.h" // net171
 
 namespace detail::actor_menu
 {
@@ -284,7 +285,7 @@ void CUIActorMenu::InitializeUniversal(CUIXml& uiXml)
     //-	m_ItemInfo->SetAutoDelete			(true);
     //-	AttachChild							(m_ItemInfo);
 
-    if (ai().get_alife())
+    if (ai().get_alife() || IsGameTypeSingle()) // net171: и клиент-марионетка
     {
         m_upgrade_info = xr_new<UIInvUpgradeInfo>();
         m_upgrade_info->SetAutoDelete(true);

@@ -32,6 +32,7 @@
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "script_game_object.h" //Alundaio
+#include "remote_upgrade.h" // net171
 
 const LPCSTR g_inventory_upgrade_xml = "inventory_upgrade.xml";
 
@@ -152,7 +153,9 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
     }
     m_btn_repair->Enable(false);
 
-    if (ai().get_alife() && m_inv_item)
+    // net171: и на клиенте-марионетке - дерево из его менеджера без скриптов,
+    // состояния ячеек - из вида сервера (remote_upgrade).
+    if (m_inv_item)
     {
         if (install_item(*m_inv_item, can_upgrade))
         {
@@ -323,6 +326,15 @@ void CUIInventoryUpgradeWnd::AskUsing(LPCSTR text, LPCSTR upgrade_name)
 
 void CUIInventoryUpgradeWnd::OnMesBoxYes()
 {
+    if (remote_upgrade::remote())
+    {
+        // net171: ставит сервер (условия, оплата, скрипты); окно обновит его
+        // вид (CUIActorMenu::RemoteUpgradeRefresh).
+        if (m_inv_item)
+            remote_upgrade::install(m_inv_item->object_id(), m_cur_upgrade_id);
+        UpdateAllUpgrades();
+        return;
+    }
     if (get_manager().upgrade_install(*m_inv_item, m_cur_upgrade_id, false))
     {
         VERIFY(m_pParentWnd);
@@ -384,5 +396,5 @@ void CUIInventoryUpgradeWnd::set_info_cur_upgrade(Upgrade_type* upgrade)
 
 CUIInventoryUpgradeWnd::Manager_type& CUIInventoryUpgradeWnd::get_manager()
 {
-    return ai().alife().inventory_upgrade_manager();
+    return inventory::upgrade::manager(); // net171
 }

@@ -160,7 +160,8 @@ void CSE_ALifeDynamicObject::try_switch_online()
         return;
     }
 
-    if (alife().graph().actor()->o_Position.distance_to(o_Position) > alife().online_distance())
+    // net114: меряем до ближайшего якоря, а не до единственного актёра.
+    if (alife().graph().anchor_distance(o_Position) > alife().online_distance())
     {
         on_failed_switch_online();
         return;
@@ -180,7 +181,9 @@ void CSE_ALifeDynamicObject::try_switch_offline()
         return;
     }
 
-    if (alife().graph().actor()->o_Position.distance_to(o_Position) <= alife().offline_distance())
+    // net114: то же самое на уход в offline - иначе мир гасился бы прямо под
+    // вторым игроком.
+    if (alife().graph().anchor_distance(o_Position) <= alife().offline_distance())
         return;
 
     alife().switch_offline(this);

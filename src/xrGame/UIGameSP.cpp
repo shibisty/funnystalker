@@ -117,32 +117,18 @@ bool CUIGameSP::IR_UIOnKeyboardPress(int dik)
     if (!pActor->g_Alive())
         return false;
 
-    // Марионетка: инвентарь, ПДА, карта, контакты и задания ходят в серверные
-    // сущности (ch_info_get_from_id через alife() или Level().Server - у
-    // второго игрока нет ни того, ни другого, вылет 10 сентября по клавише
-    // инвентаря) и в менеджер заданий. Своё хранилище прогресса и свой ПДА -
-    // шаг 5c; до него эти клавиши глушим.
-    if (Level().IsPuppetClient())
-    {
-        switch (GetBindedAction(dik))
-        {
-        case kACTIVE_JOBS:
-        case kMAP:
-        case kCONTACTS:
-        case kINVENTORY:
-        case kSCORES:
-        {
-            static bool reported = false;
-            if (!reported)
-            {
-                reported = true;
-                Msg("* puppet client: inventory and PDA are not available yet");
-            }
-            return true;
-        }
-        default: break;
-        }
-    }
+    // Марионетка. Инвентарь (kINVENTORY) с net154 открывается: единственное
+    // обращение окна к серверным сущностям - ch_info_get_from_id - научено
+    // жить без них (UICharacterInfo.cpp), а сами действия с предметами и без
+    // того идут событиями GE_*/GEG_PLAYER_* на сервер (OnClient()-ветки в
+    // CInventory и CUIActorMenu - протокол мультиплеера; net153 показал, что
+    // подбор по нему доходит). ПДА, карта, контакты и статистика пока глушатся:
+    // их окна зовут Lua `pda.*` (pda.set_active_subdialog, pda.get_stat,
+    // pda.property_box_*), а те читают db.actor и реестры актёра - на клиенте
+    // ни того, ни другого (шаг 17: реестры - проекция с сервера).
+    // net163: ПДА у клиента открывается - задания, метки и новости приходят
+    // проекцией с сервера (pda_projection.h); вкладка статистики пока пустая
+    // (CUIRankingWnd::update_info у марионетки выходит - её данные в Lua хоста).
 
     switch (GetBindedAction(dik))
     {

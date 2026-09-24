@@ -41,13 +41,18 @@ bool CAI_Stalker::useful(const CItemManager* manager, const CGameObject* object)
 {
     const CExplosive* explosive = smart_cast<const CExplosive*>(object);
 
-    if (explosive && smart_cast<const CInventoryItem*>(object))
+    // net147: менеджеры памяти работают и у куклы (net138), а менеджера
+    // отряда у неё может не быть - без него отрядные записи просто не ведём.
+    const bool squad = has_agent_manager();
+
+    if (explosive && squad && smart_cast<const CInventoryItem*>(object))
         agent_manager().location().add(xr_new<CDangerObjectLocation>(
             object, Device.dwTimeGlobal, DANGER_INFINITE_INTERVAL, DANGER_EXPLOSIVE_DISTANCE));
 
     if (explosive && (explosive->CurrentParentID() != 0xffff))
     {
-        agent_manager().explosive().register_explosive(explosive, object);
+        if (squad)
+            agent_manager().explosive().register_explosive(explosive, object);
         CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(Level().Objects.net_Find(explosive->CurrentParentID()));
         if (entity_alive)
             memory().danger().add(CDangerObject(entity_alive, object->Position(), Device.dwTimeGlobal,
@@ -82,7 +87,7 @@ float CAI_Stalker::evaluate(const CItemManager* manager, const CGameObject* obje
 
 bool CAI_Stalker::useful(const CEnemyManager* manager, const CEntityAlive* object) const
 {
-    if (!agent_manager().enemy().useful_enemy(object, this))
+    if (has_agent_manager() && !agent_manager().enemy().useful_enemy(object, this)) // net147
         return (false);
 
     return (memory().enemy().useful(object));
@@ -105,7 +110,10 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType(const CEntityAlive* tpEntity
 
 void CAI_Stalker::react_on_grenades()
 {
-    CMemberOrder::CGrenadeReaction& reaction = agent_manager().member().member(this).grenade_reaction();
+    CMemberOrder* const order = agent_manager().member().member_safe(this); // net135
+    if (!order)
+        return;
+    CMemberOrder::CGrenadeReaction& reaction = order->grenade_reaction();
     if (!reaction.m_processing)
         return;
 
@@ -152,7 +160,10 @@ void CAI_Stalker::react_on_grenades()
 
 void CAI_Stalker::react_on_member_death()
 {
-    CMemberOrder::CMemberDeathReaction& reaction = agent_manager().member().member(this).member_death_reaction();
+    CMemberOrder* const order = agent_manager().member().member_safe(this); // net135
+    if (!order)
+        return;
+    CMemberOrder::CMemberDeathReaction& reaction = order->member_death_reaction();
     if (!reaction.m_processing)
         return;
 

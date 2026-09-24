@@ -187,6 +187,17 @@ bool CScriptGameObject::IsTalking()
     return pInventoryOwner->IsTalking();
 }
 
+// net173: собеседник (последний заговоривший, если их несколько); nil - не
+// говорит. xr_meet поворачивает НПС к нему.
+CScriptGameObject* CScriptGameObject::GetTalkPartner()
+{
+    CInventoryOwner* owner = smart_cast<CInventoryOwner*>(&object());
+    if (!owner || !owner->IsTalking())
+        return nullptr;
+    CGameObject* partner = smart_cast<CGameObject*>(owner->GetTalkPartner());
+    return partner ? partner->lua_game_object() : nullptr;
+}
+
 void CScriptGameObject::StopTalk()
 {
     CInventoryOwner* pInventoryOwner = smart_cast<CInventoryOwner*>(&object());

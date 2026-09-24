@@ -239,7 +239,10 @@ bool CLevel::net_start_client5()
         // HUD
 
         // Textures
-        if (!GEnv.isDedicatedServer)
+        // net143: безголовому серверу (-headless, см. xrEngine/device.h)
+        // текстуры на видеокарте не нужны, а это ~750 МБ: у клиента лог
+        // показывает textures[753660 K]. Визуалы и скелеты грузятся без них.
+        if (!GEnv.isDedicatedServer && !g_headless)
         {
             g_pGamePersistent->LoadTitle("st_loading_textures");
             GEnv.Render->DeferredLoad(FALSE);

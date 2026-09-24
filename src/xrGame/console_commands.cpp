@@ -80,6 +80,8 @@ extern int psLUA_GCSTEP;
 extern int psLUA_GCTIMEOUT;
 extern u32 ps_lua_gc_method;
 extern int g_auto_ammo_unload;
+extern int g_p2_respawn_at_start; // net129, game_sv_single.cpp
+extern float g_sdk_throw_speed;   // net130, xrGame.cpp
 
 extern int x_m_x;
 extern int x_m_z;
@@ -2442,6 +2444,14 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "g_unload_ammo_after_pick_up", &g_auto_ammo_unload, 0, 1);
     CMD4(CCC_Integer, "g_normalize_mouse_sens", &g_normalize_mouse_sens, 0, 1);
     CMD4(CCC_Integer, "g_normalize_upgrade_mouse_sens", &g_normalize_upgrade_mouse_sens, 0, 1);
+
+    // net129: куда возрождать второго игрока после смерти (game_sv_single.cpp).
+    // 0 - рядом с актёром хоста, 1 - в стартовую точку уровня. Читается на
+    // хосте в момент респавна, менять можно на лету.
+    CMD4(CCC_Integer, "g_p2_respawn_at_start", &g_p2_respawn_at_start, 0, 1);
+
+    // net130: скорость броска предмета из руки SDK, м/с. Одна для всех масс.
+    CMD4(CCC_Float, "g_sdk_throw_speed", &g_sdk_throw_speed, 0.5f, 60.f);
 
     CMD4(CCC_Float, "g_look_intensity_min", &psLookIntensityMin, 10.f, 100.f);
     CMD4(CCC_Float, "g_look_intensity_max", &psLookIntensityMax, 10.f, 100.f);

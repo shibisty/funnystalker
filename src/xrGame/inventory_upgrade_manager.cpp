@@ -13,6 +13,8 @@
 #include "inventory_upgrade_root.h"
 #include "inventory_upgrade_group.h"
 #include "inventory_upgrade_property.h"
+#include "ai_space.h"
+#include "alife_simulator.h"
 
 int g_upgrades_log = 0;
 
@@ -26,7 +28,7 @@ namespace upgrade
 // using inventory::upgrade::Root;
 // using inventory::upgrade::Group;
 
-Manager::Manager()
+Manager::Manager(bool scripted) : m_scripted(scripted)
 {
     load_all_properties(); // first
     load_all_inventory();
@@ -512,6 +514,23 @@ void Manager::reset_highlight(CInventoryItem& item)
         return;
     }
 }
+
+// net171: см. inventory_upgrade_manager.h
+static Manager* s_client_manager = nullptr;
+
+Manager& manager()
+{
+    if (ai().get_alife())
+        return ai().alife().inventory_upgrade_manager();
+    if (!s_client_manager)
+    {
+        s_client_manager = xr_new<Manager>(false);
+        Msg("~ net171 client upgrade manager created");
+    }
+    return *s_client_manager;
+}
+
+void destroy_client_manager() { xr_delete(s_client_manager); }
 
 } // namespace upgrade
 } // namespace inventory

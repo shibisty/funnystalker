@@ -54,6 +54,33 @@ public:
 
     pcstr GetDebugType() override { return "CUITalkWnd"; }
 
+    // net162 (шаг 17.4): удалённый режим - окно клиента-марионетки. Логика
+    // диалога идёт на сервере (remote_talk.h), окно только показывает вид и
+    // отправляет выбор/закрытие.
+    struct SRemoteLine
+    {
+        bool is_me;
+        shared_str speaker;
+        shared_str text;
+    };
+    struct SRemoteOption
+    {
+        shared_str text;
+        shared_str value;
+        bool finalizer;
+    };
+    struct SRemoteView
+    {
+        bool topic;
+        bool trade{false};    // net166
+        bool mechanic{false}; // net166
+        xr_vector<SRemoteLine> answers;
+        xr_vector<SRemoteOption> options;
+    };
+    void RemoteApply(CActor* actor, CInventoryOwner* partner, bool disable_break, const SRemoteView& view);
+    void RemoteClose();
+    bool IsRemote() const { return m_remote; }
+
 protected:
     //диалог
     void InitTalkDialog();
@@ -81,6 +108,12 @@ protected:
 
     //текущий диалог, если NULL, то переходим в режим выбора темы
     DIALOG_SHARED_PTR m_pCurrentDialog;
+
+    bool m_remote{false};         // net162: окно ведёт сервер
+    bool m_remote_closing{false}; // net162: закрытие пришло с сервера - не отвечать ему
+    bool m_remote_trade{false};    // net166: сервер разрешил торговлю
+    bool m_remote_mechanic{false}; // net166: собеседник - механик
+    void RemoteSend(u16 type, pcstr value);
     bool TopicMode();
     void ToTopicMode();
 };

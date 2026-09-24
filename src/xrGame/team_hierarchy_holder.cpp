@@ -15,7 +15,18 @@
 CTeamHierarchyHolder::~CTeamHierarchyHolder() { delete_data(m_squads); }
 CSquadHierarchyHolder& CTeamHierarchyHolder::squad(u32 squad_id) const
 {
+    // net123: см. seniority_hierarchy_holder.cpp - номер приходит по сети.
     VERIFY3(squad_id < max_squad_count, "Squad id is invalid : ", SeniorityHierarchy::to_string(squad_id).c_str());
+    if (squad_id >= max_squad_count)
+    {
+        static u32 s_report = 0;
+        if (Device.dwTimeGlobal - s_report > 1000)
+        {
+            s_report = Device.dwTimeGlobal;
+            Msg("! seniority: squad id %u is out of range (max %u), quarantined", squad_id, u32(max_squad_count));
+        }
+        squad_id = max_squad_count - 1;
+    }
     if (!m_squads[squad_id])
         m_squads[squad_id] = xr_new<CSquadHierarchyHolder>(const_cast<CTeamHierarchyHolder*>(this));
     return (*m_squads[squad_id]);

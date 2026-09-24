@@ -333,9 +333,27 @@ void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
     if (Device.dwTimeGlobal - s_last_report > 1000)
     {
         s_last_report = Device.dwTimeGlobal;
-        Msg("~ sv clock: game=%llu env=%llu factor=%.2f tglobal=%u tasync=%u tserver=%u", u64(GetGameTime()),
-            u64(GetEnvironmentGameTime()), GetGameTimeFactor(), Device.dwTimeGlobal, Device.TimerAsync(),
-            Level().timeServer());
+        // net110: к часам добавлена погода. Механизм переноса (net82/net86) на
+        // месте, но клиент ни разу не напечатал "* weather:", то есть ничего не
+        // применил. Причин может быть две: хост шлёт пустое имя цикла, либо имена
+        // и так совпадают, а расходится что-то другое. Строка разделяет эти два
+        // случая, не гадая. Заодно видно ревизию: m_weather_revision объявлена,
+        // но нигде не увеличивается, так что по проводу всегда идёт ноль.
+        CEnvironment& env_dbg = g_pGamePersistent->Environment();
+        const shared_str cycle_dbg = env_dbg.GetWeatherCycle();
+        const shared_str wfx_dbg = env_dbg.GetWeather();
+        // net111: к именам добавлены сами краски. Имя цикла и время совпадали, а
+        // небо было разное - значит сравнивать надо то, что нарисовано.
+        u32 hh = 0, mm = 0, ss = 0;
+        env_dbg.GetGameTime(hh, mm, ss);
+        const auto& d = env_dbg.Descriptor();
+        Msg("~ sv clock: game=%llu env=%llu factor=%.2f tglobal=%u tasync=%u tserver=%u | weather=[%s] name=[%s] "
+            "wfx=%d rev=%u forced=%d | %02u:%02u:%02u sun(%.3f,%.3f,%.3f) sky(%.3f,%.3f,%.3f) fog=%.3f/%.0f",
+            u64(GetGameTime()), u64(GetEnvironmentGameTime()), GetGameTimeFactor(), Device.dwTimeGlobal,
+            Device.TimerAsync(), Level().timeServer(), cycle_dbg.size() ? cycle_dbg.c_str() : "",
+            wfx_dbg.size() ? wfx_dbg.c_str() : "", int(env_dbg.IsWFXPlaying()), env_dbg.GetWeatherRevision(),
+            int(env_dbg.GetWeatherForced()), hh, mm, ss, d.sun_color.x, d.sun_color.y, d.sun_color.z,
+            d.sky_color.x, d.sky_color.y, d.sky_color.z, d.fog_density, d.fog_far);
     }
     //#pragma todo("It should be done via single message, why always pass this data?")
     //#if 0

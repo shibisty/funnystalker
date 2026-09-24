@@ -64,6 +64,10 @@ protected:
     SCachedValues m_cached;
 
 protected:
+    bool m_remote_position{false}; // net163
+    Fvector m_remote_pos{};
+    shared_str m_remote_level;
+
     void UpdateSpot(CUICustomMap* map, CMapSpot* sp);
     void UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp);
     void CalcLevelName();
@@ -87,6 +91,17 @@ public:
     const CMiniMapSpot* MiniMapSpot() const { return m_minimap_spot; }
     Fvector2 SpotSize();
     void InitUserSpot(const shared_str& level_name, const Fvector& pos);
+
+    // net163 (шаг 17.5): метка, пришедшая с сервера (pda_projection.h). Если
+    // объекта на клиенте нет (офлайн, другой уровень), положение и уровень -
+    // серверные; объект есть - берётся его живое положение.
+    void SetRemotePosition(const Fvector& pos, const shared_str& level_name)
+    {
+        m_remote_position = true;
+        m_remote_pos = pos;
+        m_remote_level = level_name;
+    }
+    bool IsRemoteProjected() const { return m_remote_position; }
     void HighlightSpot(bool state, const Fcolor& color);
     IC bool IsUserDefined() const { return !!m_flags.test(eUserDefined); }
     IC void SetUserDefinedFlag(BOOL state) { m_flags.set(eUserDefined, state); }

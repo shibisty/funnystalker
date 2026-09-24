@@ -12,6 +12,7 @@
 #include "PhysicsShellHolder.h"
 #include "UIWpnParams.h"
 #include "ui_af_params.h"
+#include "game_type.h" // net171
 #include "UIInvUpgradeProperty.h"
 #include "UIOutfitInfo.h"
 #include "UIBoosterInfo.h"
@@ -126,7 +127,7 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
         // UIDesc_line->SetAutoDelete		(true);
         // xml_init.InitStatic				(uiXml, "description_line", 0, UIDesc_line);
 
-        if (ai().get_alife()) // (-designer)
+        if (ai().get_alife() || IsGameTypeSingle()) // (-designer); net171: и клиент-марионетка
         {
             UIProperties = xr_new<UIInvUpgPropertiesWnd>();
             if (!UIProperties->init_from_xml("actor_menu_item.xml"))

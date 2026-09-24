@@ -255,6 +255,11 @@ public:
 // увидеть ноль и снести всё под уже стоящей в очереди работой.
 XRSOUND_API void sound_prefetch_begin();
 XRSOUND_API void sound_prefetch_end();
+// net157: дождаться, пока все поставленные задачи подкачки закончатся (не
+// дольше timeout_sec). true - очередь пуста. Нужна перед сносом уровня:
+// задача прогрева голосов сталкера перебирает файлы через FS на воркере, а
+// главный поток при выгрузке уровня меняет таблицу путей CLocatorAPI.
+XRSOUND_API bool sound_prefetch_drain(float timeout_sec);
 
 class XRSOUND_API CSoundManager
 {

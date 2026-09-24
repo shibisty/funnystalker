@@ -204,6 +204,11 @@ void CGameTaskManager::UpdateTasks()
             CGameTask* const t = taskKey.game_task;
             if (t->GetTaskState() != eTaskStateInProgress)
                 continue;
+            // net163: у клиента-марионетки задания - проекция с сервера
+            // (pda_projection.h); состояние решает сервер (инфопорции и
+            // Lua-условия там), здесь не проверяем.
+            if (Level().IsPuppetClient())
+                continue;
 
             const auto objectives = t->GetObjectivesCount();
             for (TASK_OBJECTIVE_ID i = 0; i < objectives; ++i)

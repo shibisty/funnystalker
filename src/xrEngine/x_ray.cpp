@@ -164,7 +164,7 @@ void InitConsole()
 {
     ZoneScoped;
 
-    if (GEnv.isDedicatedServer)
+    if (GEnv.isDedicatedServer || g_headless) // net142: рисовать консоль негде
         Console = xr_new<CTextConsole>();
     else
         Console = xr_new<CConsole>();
@@ -221,6 +221,9 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
 
     if (strstr(commandLine, "-dedicated"))
         GEnv.isDedicatedServer = true;
+
+    if (strstr(commandLine, "-headless")) // net142
+        g_headless = true;
 
     // Embedded is decided by the host calling Device.SetHostWindowHandle()
     // before constructing us, so it cannot get out of sync with a flag.

@@ -276,6 +276,11 @@ void CMapLocation::CalcPosition()
             m_position_global = m_owner_se_object->draw_level_position();
             m_cached.m_Position.set(m_position_global.x, m_position_global.z);
         }
+        else if (m_remote_position) // net163: объекта у клиента нет - позиция с сервера
+        {
+            m_position_global = m_remote_pos;
+            m_cached.m_Position.set(m_position_global.x, m_position_global.z);
+        }
     }
     else
     {
@@ -330,6 +335,10 @@ void CMapLocation::CalcLevelName()
             m_cached.m_graphID = m_owner_se_object->m_tGraphID;
         }
     }
+    else if (m_remote_position && m_remote_level.size() && !Level().Objects.net_Find(m_objectID))
+    {
+        m_cached.m_LevelName = m_remote_level; // net163
+    }
     else
     {
         m_cached.m_LevelName = Level().name();
@@ -352,7 +361,17 @@ bool CMapLocation::Update() // returns actual
 
     IGameObject* pObject = Level().Objects.net_Find(m_objectID);
 
-    if (m_owner_se_object || (!IsGameTypeSingle() && pObject))
+    // net154: метка актуальна, если известно, где объект: есть серверная
+    // сущность ИЛИ клиентский объект. Было `m_owner_se_object ||
+    // (!IsGameTypeSingle() && pObject)` - у клиента-марионетки одиночной игры
+    // серверных сущностей нет (m_owner_se_object = nullptr, alife на
+    // сервере), а режим одиночный, поэтому ни одна метка - в том числе
+    // CRelationMapLocation, которые CPda::feel_touch исправно заводил, - не
+    // считалась актуальной и не рисовалась: «миникарта не показывает НПС
+    // поблизости». Семейство #1: код спрашивает режим игры вместо «что я
+    // знаю об объекте». CalcLevelName/CalcPosition ниже обе ветки без
+    // серверной сущности переживают (берут Level().name() и pObject).
+    if (m_owner_se_object || pObject || m_remote_position) // net163: + метка с сервера
     {
         m_cached.m_Actuality = true;
         if (IsGameTypeSingle())
@@ -381,7 +400,14 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
 {
     if (map->MapName() == GetLevelName())
     {
-        bool b_alife = !!ai().get_alife();
+        // net154: серверной сущности может не быть и при живом alife -
+        // объект вне A-Life (актёр клиента: «actor #12800 stays outside
+        // alife», game_sv_single.cpp). Раньше такая метка до сюда не доходила
+        // (CMapLocation::Update считал её неактуальной), с net154 доходит -
+        // и ниже разыменовывался nullptr (вылет сервера 23.09, лог 10-34-41).
+        // Для объекта без сущности «онлайн» и «виден на карте» - по факту
+        // клиентского объекта: он есть, значит онлайн; флага скрытия нет.
+        bool b_alife = !!ai().get_alife() && m_owner_se_object;
 
         if (b_alife && m_flags.test(eHideInOffline) && !m_owner_se_object->m_bOnline)
         {
@@ -460,7 +486,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
         if (b_pointer)
             UpdateSpotPointer(map, GetSpotPointer(sp));
     }
-    else if (Level().name() == map->MapName() && GetSpotPointer(sp))
+    else if (Level().name() == map->MapName() && GetSpotPointer(sp) && m_owner_se_object) // net154: без сущности некуда вести
     {
         GameGraph::_GRAPH_ID dest_graph_id;
 

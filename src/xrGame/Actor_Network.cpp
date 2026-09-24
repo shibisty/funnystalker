@@ -577,8 +577,25 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
         E->s_flags.set(M_SPAWN_OBJECT_LOCAL, TRUE);
     }
 
+    // net130 (зонд): строкой выше сервер принудительно объявляет ЛЮБОГО актёра
+    // локальным ("force actor to be local on server client"), а актёр второго
+    // игрока заводится с M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER
+    // (game_sv_single.cpp). Значит на хосте это условие для чужого актёра тоже
+    // истинно, и глобальный g_actor - то, что возвращает Actor(), - может
+    // перевестись на второго игрока. Зонд net127 уже показал в хостовом логе
+    // "actor die: id=12803 local=1 server=1", то есть чужой актёр на хосте
+    // действительно Local(). Проверяем, перехватывается ли Actor().
     if (TRUE == E->s_flags.test(M_SPAWN_OBJECT_LOCAL) && TRUE == E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
+    {
+        if (g_actor && g_actor != this)
+            Msg("! net130: g_actor перехвачен: был #%u, стал #%u (server=%d puppet=%d control=#%d)",
+                u32(g_actor->ID()), u32(ID()), OnServer() ? 1 : 0, Level().IsPuppetClient() ? 1 : 0,
+                Level().CurrentControlEntity() ? int(Level().CurrentControlEntity()->ID()) : -1);
+        else
+            Msg("~ net130: g_actor = #%u (server=%d puppet=%d)", u32(ID()), OnServer() ? 1 : 0,
+                Level().IsPuppetClient() ? 1 : 0);
         g_actor = this;
+    }
 
     VERIFY(m_pActorEffector == NULL);
 

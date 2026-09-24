@@ -25,7 +25,48 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CEntity::CEntity() { m_registered_member = false; }
+CEntity::CEntity()
+{
+    m_registered_member = false;
+    m_registered_team = 0;
+    m_registered_squad = 0;
+    m_registered_group = 0;
+}
+
+// net118: запись в иерархию отрядов и снятие из неё - парой, по одной и той же
+// тройке.
+//
+// Раньше снятие искало холдер по ТЕКУЩИМ g_Team()/g_Squad()/g_Group(). Пока
+// тройка не менялась, это работало. Но у куклы она приезжает с хоста и
+// присваивается напрямую, минуя ChangeTeam, - и net_Destroy шёл снимать объект
+// из холдера, в который его никогда не записывали.
+//
+// Дальше срабатывала вторая беда: CGroupHierarchyHolder::unregister_in_group
+// защищён только VERIFY3, а он в релизе пуст, поэтому erase(end()) уезжал
+// memmove-ом за конец вектора. Стек вылета при выходе из CoP показал ровно
+// это: memmove -> unregister_member -> CEntity::net_Destroy.
+void CEntity::register_in_hierarchy()
+{
+    m_registered_member = true;
+    m_registered_team = g_Team();
+    m_registered_squad = g_Squad();
+    m_registered_group = g_Group();
+    CGroupHierarchyHolder& holder =
+        Level().seniority_holder().team(m_registered_team).squad(m_registered_squad).group(m_registered_group);
+    holder.register_member(this);
+    ++holder.m_dwAliveCount;
+}
+
+void CEntity::unregister_from_hierarchy()
+{
+    if (!m_registered_member)
+        return;
+
+    m_registered_member = false;
+    Level().seniority_holder().team(m_registered_team).squad(m_registered_squad).group(m_registered_group)
+        .unregister_member(this);
+}
+
 CEntity::~CEntity() { xr_delete(m_entity_condition); }
 CEntityConditionSimple* CEntity::create_entity_condition(CEntityConditionSimple* ec)
 {
@@ -73,10 +114,10 @@ void CEntity::Die(IGameObject* who)
     if (IsGameTypeSingle())
     {
         VERIFY(m_registered_member);
+        unregister_from_hierarchy(); // net118
     }
-    m_registered_member = false;
-    if (IsGameTypeSingle())
-        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+    else
+        m_registered_member = false;
 }
 
 //обновление состояния
@@ -206,9 +247,7 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
 
     if (g_Alive() && IsGameTypeSingle())
     {
-        m_registered_member = true;
-        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
-        ++Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).m_dwAliveCount;
+        register_in_hierarchy(); // net118
     }
 
     if (!g_Alive())
@@ -241,9 +280,10 @@ void CEntity::net_Destroy()
 {
     if (m_registered_member)
     {
-        m_registered_member = false;
         if (IsGameTypeSingle())
-            Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+            unregister_from_hierarchy(); // net118
+        else
+            m_registered_member = false;
     }
 
     inherited::net_Destroy();
@@ -253,6 +293,15 @@ void CEntity::net_Destroy()
 
 void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 {
+    // net131: единственная воронка смерти - сюда ведут и
+    // CEntityAlive::shedule_Update (здоровье дошло до нуля), и CEntity::Hit
+    // (удар убил сразу). Хост, пока рядом играет второй игрок, вместо смерти
+    // встаёт на точке старта: иначе он уходит в game_over и загрузку сейва, а
+    // загрузка на listen-сервере перезапускает уровень у обоих.
+    if (CActor* actor = smart_cast<CActor*>(this))
+        if (actor->try_coop_respawn())
+            return;
+
     if (IsGameTypeSingle() && this->ID() == Actor()->ID())
     {
         Actor()->use_HolderEx(nullptr, true);
@@ -370,14 +419,19 @@ void CEntity::ChangeTeam(int team, int squad, int group)
         VERIFY(m_registered_member);
     }
     // remove from current team
+    // net118: снимаем оттуда, куда записывали, и возвращаем только если объект
+    // там действительно был - иначе мёртвый, не записанный при спавне, попадал
+    // бы в иерархию через смену команды.
+    const bool was_registered = m_registered_member;
     on_before_change_team();
-    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+    unregister_from_hierarchy();
 
     id_Team = team;
     id_Squad = squad;
     id_Group = group;
 
     // add to new team
-    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
+    if (was_registered)
+        register_in_hierarchy();
     on_after_change_team();
 }

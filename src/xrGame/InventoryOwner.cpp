@@ -203,9 +203,21 @@ void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
     {
         //если наш собеседник перестал говорить с нами,
         //то и нам нечего ждать.
-        if (!m_pTalkPartner->IsTalking())
+        // net173: у НПС - если с ним говорит ещё кто-то из игроков, разговор
+        // продолжается с последним из них (к нему и повернуться); актёр же, как
+        // раньше, заканчивает, когда закончил НПС.
+        const bool partner_left = !m_pTalkPartner->IsTalking() ||
+            (!smart_cast<CActor*>(this) && m_pTalkPartner->GetTalkPartner() != this);
+        if (partner_left)
         {
-            StopTalk();
+            CInventoryOwner* next = smart_cast<CActor*>(this) ? nullptr : latest_talker_to_me();
+            if (next)
+            {
+                m_pTalkPartner = next;
+                m_talk_started = next->m_talk_started;
+            }
+            else
+                StopTalk();
         }
 
         //если мы умерли, то тоже не говорить
@@ -251,8 +263,28 @@ bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
 
 void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
 {
+    // net173: у НПС собеседников может быть несколько (игроки говорят с ним
+    // одновременно, у каждого - своя сессия на сервере, remote_talk.h);
+    // m_pTalkPartner - последний заговоривший, к нему НПС и повёрнут
+    // (xr_meet: npc:talk_partner()).
     m_bTalking = true;
     m_pTalkPartner = talk_partner;
+    m_talk_started = Device.dwTimeGlobal;
+}
+
+// net173: НПС - самый поздний из актёров, которые ещё говорят именно с ним.
+CInventoryOwner* CInventoryOwner::latest_talker_to_me()
+{
+    CInventoryOwner* best = nullptr;
+    for (u32 i = 0, n = Level().Objects.o_count(); i < n; ++i)
+    {
+        CActor* actor = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(i));
+        if (!actor || !actor->IsTalking() || actor->GetTalkPartner() != this)
+            continue;
+        if (!best || actor->m_talk_started > best->m_talk_started)
+            best = actor;
+    }
+    return best;
 }
 #include "UIGameSP.h"
 #include "ui/UITalkWnd.h"
@@ -575,7 +607,10 @@ void CInventoryOwner::set_money(u32 amount, bool bSendEvent)
     else
         m_money = amount;
 
-    if (bSendEvent)
+    // net166: у клиента-марионетки деньги - проекция с сервера; своё значение
+    // серверу не сообщаем (иначе CUIActorMenu::TransferItems перезаписывал
+    // серверную сущность устаревшими клиентскими суммами).
+    if (bSendEvent && !Level().IsPuppetClient())
     {
         CGameObject* object = smart_cast<CGameObject*>(this);
         NET_Packet packet;

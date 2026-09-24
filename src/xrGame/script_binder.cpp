@@ -19,6 +19,20 @@
 #include "movement_manager.h"
 #include "patrol_path_manager.h"
 #include "Actor.h"
+#include "player_context.h" // net172
+#include "player_db_actor.h" // net172
+#include <optional>
+
+// net172 (шаг 17.6): биндер актёра (actor_binder) - игроковый код: его
+// net_spawn/update/net_destroy идут в контексте игрока-владельца, и db.actor
+// в них - этот актёр (player_db_actor.h). Для A-Life-актёра это то же, что
+// раньше; для второго и следующих игроков - раньше они в db.actor не
+// попадали вовсе, а их net_spawn/net_destroy переписывали db.actor мира.
+static void open_player_context(std::optional<player_context>& ctx, CGameObject* owner)
+{
+    if (CActor* actor = owner ? owner->cast_actor() : nullptr)
+        ctx.emplace(actor);
+}
 
 // comment next string when commiting
 //#define DBG_DISABLE_SCRIPTS
@@ -149,6 +163,8 @@ BOOL CScriptBinder::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeObject* object = smart_cast<CSE_ALifeObject*>(abstract);
     if (object && m_object)
     {
+        std::optional<player_context> ctx; // net172
+        open_player_context(ctx, owner);
         try
         {
             return ((BOOL)m_object->net_Spawn(object));
@@ -169,6 +185,8 @@ void CScriptBinder::net_Destroy()
 #ifdef _DEBUG
         Msg("* Core object %s is UNbinded from the script object", owner->cName().c_str());
 #endif // _DEBUG
+        std::optional<player_context> ctx; // net172
+        open_player_context(ctx, owner);
         try
         {
             m_object->net_Destroy();
@@ -198,21 +216,59 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
     }
 }
 
+// net157 (зонд, шаг 1b): после передачи A-Life-актёра клиенту (net156)
+// серверный db.actor идёт за игроком (alife anchors это показали), а сцены,
+// двери и реплики «без изменений». Первый подозреваемый - сам Lua: любое
+// исключение из update биндера молча стирает биндер (catch (...) { clear(); })
+// и объект навсегда остаётся без скрипта, в логе - ничего. Считаем апдейты
+// биндеров, отдельно - биндера актёра, и называем каждый стёртый. Раз в
+// секунду при изменении.
+namespace net157
+{
+static u32 s_updates{0}, s_actor_updates{0}, s_cleared{0}, s_last_report{0}, s_reported{0};
+static void report()
+{
+    const u32 now = Device.dwTimeGlobal;
+    if (now - s_last_report < 1000)
+        return;
+    s_last_report = now;
+    const u32 sum = s_updates + s_cleared;
+    if (sum == s_reported)
+        return;
+    s_reported = sum;
+    Msg("~ net157 binder census: updates=%u actor_updates=%u cleared=%u actor=#%d binder=%d", s_updates,
+        s_actor_updates, s_cleared, g_actor ? int(g_actor->ID()) : -1,
+        g_actor ? (g_actor->GetScriptBinderObject() ? 1 : 0) : -1);
+    s_updates = s_actor_updates = 0;
+}
+} // namespace net157
+
 void CScriptBinder::shedule_Update(u32 time_delta)
 {
     // Единственное место, откуда схема каждый апдейт выдаёт свои команды. Пока
     // персонаж у SDK, её здесь и глушим: не удаляя, а просто не давая слова.
     if (m_object && !m_suspended)
     {
+        ++net157::s_updates;
+        if (owner && owner == static_cast<CGameObject*>(g_actor))
+            ++net157::s_actor_updates;
+        std::optional<player_context> ctx; // net172
+        open_player_context(ctx, owner);
+        if (ctx && owner->ID() != player_db_actor::world_actor_id())
+            ++player_db_actor::g_player_binder_updates;
         try
         {
             m_object->shedule_Update(time_delta);
         }
         catch (...)
         {
+            ++net157::s_cleared;
+            Msg("! net157: script binder of [%s] #%u threw in update - binder cleared, its scripts stop",
+                owner ? owner->cName().c_str() : "?", owner ? u32(owner->ID()) : 0u);
             clear();
         }
     }
+    net157::report();
 }
 
 void CScriptBinder::update_from_simulation(u32 time_delta)

@@ -18,6 +18,7 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "pda_projection.h" // net169
 #include "character_community.h"
 #include "character_reputation.h"
 #include "relation_registry.h"
@@ -282,16 +283,17 @@ void CUIRankingWnd::add_achievement(CUIXml& xml, shared_str const& achiev_id)
 
 void CUIRankingWnd::update_info()
 {
-    // Рейтинг, достижения и статистика собираются Lua (pda.script) из db.actor и
-    // sim_board - у второго игрока (/listen) этого нет, окно остаётся пустым.
-    if (Level().IsPuppetClient())
-        return;
-
+    // net169: у клиента-марионетки значения Lua (pda.script: xr_statistic,
+    // db.actor) приходят с сервера (раздел stats проекции ПДА) - сами функции
+    // здесь не зовутся.
     for (const auto& achievement : m_achieves_vec)
         achievement->Update();
 
-    for (const auto& ranking : m_coc_ranking_vec)
-        ranking->Update();
+    if (!Level().IsPuppetClient())
+    {
+        for (const auto& ranking : m_coc_ranking_vec)
+            ranking->Update();
+    }
 
     get_statistic();
     get_best_monster();
@@ -359,6 +361,20 @@ void CUIRankingWnd::get_statistic() const
         idx = 1;
     }
 
+    if (Level().IsPuppetClient()) // net169
+    {
+        for (u8 i = idx; i < size; ++i)
+        {
+            shared_str str;
+            if (!pda_projection::client_stat(i, str))
+                continue;
+            m_stat_info[i]->SetTextColor(color_rgba(170, 170, 170, 255));
+            m_stat_info[i]->TextItemControl()->SetColoringMode(true);
+            m_stat_info[i]->SetTextST(str.c_str());
+        }
+        return;
+    }
+
     luabind::functor<pcstr> funct;
     if (!GEnv.ScriptEngine->functor("pda.get_stat", funct))
         return;
@@ -376,10 +392,16 @@ void CUIRankingWnd::get_best_monster()
 {
     pcstr str;
     luabind::functor<pcstr> functor;
+    // net169: у марионетки - значения с сервера.
+    const bool puppet = Level().IsPuppetClient();
+    shared_str projected;
 
-    if (GEnv.ScriptEngine->functor("pda.get_monster_back", functor))
+    if (puppet ? pda_projection::client_named_string("pda.get_monster_back", projected) :
+                 GEnv.ScriptEngine->functor("pda.get_monster_back", functor))
     {
-        str = functor();
+        str = puppet ? projected.c_str() : functor();
+        if (!str)
+            str = "";
         if (!xr_strcmp(str, ""))
             return;
 
@@ -394,9 +416,12 @@ void CUIRankingWnd::get_best_monster()
         }
     }
 
-    if (GEnv.ScriptEngine->functor("pda.get_monster_icon", functor))
+    if (puppet ? pda_projection::client_named_string("pda.get_monster_icon", projected) :
+                 GEnv.ScriptEngine->functor("pda.get_monster_icon", functor))
     {
-        str = functor();
+        str = puppet ? projected.c_str() : functor();
+        if (!str)
+            str = "";
         if (!xr_strcmp(str, ""))
             return;
 
@@ -415,9 +440,15 @@ void CUIRankingWnd::get_best_monster()
 void CUIRankingWnd::get_favorite_weapon()
 {
     luabind::functor<pcstr> functor;
-    if(!GEnv.ScriptEngine->functor("pda.get_favorite_weapon", functor))
+    shared_str projected; // net169: у марионетки - значение с сервера
+    if (Level().IsPuppetClient())
+    {
+        if (!pda_projection::client_named_string("pda.get_favorite_weapon", projected) || !projected.size())
+            return;
+    }
+    else if (!GEnv.ScriptEngine->functor("pda.get_favorite_weapon", functor))
         return;
-    cpcstr str = functor();
+    cpcstr str = Level().IsPuppetClient() ? projected.c_str() : functor();
 
     if (!xr_strcmp(str, ""))
         return;

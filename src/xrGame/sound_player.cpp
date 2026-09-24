@@ -201,9 +201,21 @@ void CSoundPlayer::play(
     **/
     sound_single.m_sound->clone((*I).second.second->random(id), st_Effect, sg_SourceType);
 
+    // net145: без звукового устройства (-nosound) CSoundRender_Core::create
+    // возвращает nullptr, коллекция состоит из пустых ref_sound, а clone() от
+    // пустого молча оставляет p_ пустым. Дальше стояли два разыменования
+    // _get()-> и VERIFY(_handle()) - в Release это чтение нуля. Так упал
+    // безголовый сервер на первом же попадании по сталкеру: CAI_Stalker::Hit
+    // -> play(eStalkerSoundInjuring) (логи 22.09 16:54 и 23.09 03:46, оба
+    // прогона). Семейство net124/net135: VERIFY вместо проверки.
+    if (!sound_single.m_sound->_get())
+    {
+        xr_delete(sound_single.m_sound);
+        return;
+    }
+
     sound_single.m_sound->_get()->g_object = m_object;
     sound_single.m_sound->_get()->g_userdata = (*I).second.first.m_data;
-    VERIFY(sound_single.m_sound->_handle());
 
     VERIFY(max_start_time >= min_start_time);
     VERIFY(max_stop_time >= min_stop_time);

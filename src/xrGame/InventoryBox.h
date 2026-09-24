@@ -2,6 +2,8 @@
 #include "inventory_space.h"
 #include "GameObject.h"
 
+class CActor;
+
 class CInventoryBox : public CGameObject
 {
     typedef CGameObject inherited;
@@ -32,6 +34,10 @@ public:
     IC bool can_take() const { return m_can_take; }
     void set_closed(bool status, LPCSTR reason);
     IC bool closed() const { return m_closed; }
+
+    // net173: сервер - актёр взял предмет; если тот только что вынут из ящика,
+    // вызвать колбэк take_item_from_box у этого актёра (см. OnEvent).
+    static void on_actor_took(CActor& actor, CGameObject& item);
 protected:
     void SE_update_status();
 };

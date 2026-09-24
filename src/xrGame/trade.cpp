@@ -151,6 +151,23 @@ void CTrade::TradeCB(bool bStart)
 
 void CTrade::OnPerformTrade(u32 money_get, u32 money_put)
 {
+    // net166: у марионетки итог сделки - намерением на сервер (колбэк торговца
+    // для скриптов живёт там), см. CTrade::TransferItem.
+    if (Level().IsPuppetClient())
+    {
+        CActor* actor = Actor();
+        if (!actor)
+            return;
+        NET_Packet P;
+        CGameObject::u_EventGen(P, GE_PLAYER_TRADE, actor->ID());
+        P.w_u8(0);
+        P.w_u16(smart_cast<CGameObject*>(pThis.inv_owner)->ID());
+        P.w_u16(smart_cast<CGameObject*>(pPartner.inv_owner)->ID());
+        P.w_u32(money_get);
+        P.w_u32(money_put);
+        CGameObject::u_EventSend(P);
+        return;
+    }
     if (pThis.type == TT_TRADER)
         smart_cast<CAI_Trader*>(pThis.base)->callback(GameObject::eTradePerformTradeOperation)(money_get, money_put);
 }

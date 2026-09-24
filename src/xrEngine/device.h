@@ -380,6 +380,16 @@ public:
 extern ENGINE_API CRenderDevice Device;
 
 extern ENGINE_API bool g_bBenchmark;
+
+// net142: безголовый процесс - ключ "-headless". Это НЕ isDedicatedServer:
+// тот в xrGame выключает мозги (ai_location, память актёра, биндеры
+// скриптов, CAI_Space, скрипты уровня и игры - см. GameObject.cpp:78,
+// ai_space.cpp:44, Level_load.cpp:163), потому что рассчитан на MP. Нам
+// нужно обратное: полный одиночный сервер с A-Life и ИИ, у которого просто
+// нет показа - кадр не рисуется, окно не показывается, консоль текстовая.
+// Звук и ввод гасятся штатными "-nosound" и "-i". xrGame ключ не видит: для
+// него это обычный listen-хост.
+extern ENGINE_API bool g_headless;
 extern ENGINE_API int psSdkTrace;
 // Диагностическая строка SDK в лог - только под sdk_trace.
 #define SdkTrace(...) do { if (psSdkTrace) Msg(__VA_ARGS__); } while (0)

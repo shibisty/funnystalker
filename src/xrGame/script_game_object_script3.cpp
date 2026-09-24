@@ -214,6 +214,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
 
         .def("is_talking", &CScriptGameObject::IsTalking)
         .def("stop_talk", &CScriptGameObject::StopTalk)
+        .def("talk_partner", &CScriptGameObject::GetTalkPartner) // net173
         .def("enable_talk", &CScriptGameObject::EnableTalk)
         .def("disable_talk", &CScriptGameObject::DisableTalk)
         .def("is_talk_enabled", &CScriptGameObject::IsTalkEnabled)

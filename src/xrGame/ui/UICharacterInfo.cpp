@@ -29,10 +29,23 @@ CSE_ALifeTraderAbstract* ch_info_get_from_id(u16 id)
     {
         return smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(id));
     }
-    else
-    {
-        return smart_cast<CSE_ALifeTraderAbstract*>(Level().Server->GetGameState()->get_entity_from_eid(id));
-    }
+    // net154: у клиента-марионетки нет ни alife, ни Level().Server - раньше
+    // здесь был разыменован нулевой Server (вылет 10 сентября по клавише
+    // инвентаря, после чего клавиши заглушили в CUIGameSP). Возвращаем
+    // nullptr; вызывающие берут CCharacterInfo из клиентского объекта -
+    // CInventoryOwner::CharacterInfo() заполняется из спавн-пакета и есть у
+    // каждого владельца инвентаря, которого прислал сервер.
+    if (!Level().Server)
+        return nullptr;
+    return smart_cast<CSE_ALifeTraderAbstract*>(Level().Server->GetGameState()->get_entity_from_eid(id));
+}
+
+// net154: сведения о персонаже по id без серверной сущности - из клиентского
+// объекта. nullptr, если объекта нет в Level().Objects.
+static const CCharacterInfo* ch_info_from_client_object(u16 id)
+{
+    CInventoryOwner* owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(id));
+    return owner ? &owner->CharacterInfo() : nullptr;
 }
 
 void CUICharacterInfo::InitCharacterInfo(Fvector2 pos, Fvector2 size, CUIXml* xml_doc)
@@ -129,12 +142,32 @@ void CUICharacterInfo::InitCharacter(u16 id)
 
     CSE_ALifeTraderAbstract* T = ch_info_get_from_id(m_ownerID);
 
-    CCharacterInfo chInfo;
-    chInfo.Init(T);
+    // net154: без серверной сущности - сведения клиентского объекта.
+    CCharacterInfo chInfoLocal;
+    const CCharacterInfo* pInfo = nullptr;
+    pcstr character_name = nullptr;
+    if (T)
+    {
+        chInfoLocal.Init(T);
+        pInfo = &chInfoLocal;
+        character_name = T->m_character_name.c_str();
+    }
+    else
+    {
+        pInfo = ch_info_from_client_object(m_ownerID);
+        if (!pInfo)
+        {
+            Msg("! net154: CUICharacterInfo::InitCharacter: no server entity and no client object for #%u", u32(id));
+            return;
+        }
+        CInventoryOwner* owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_ownerID));
+        character_name = owner->Name();
+    }
+    const CCharacterInfo& chInfo = *pInfo;
 
     if (m_icons[eName])
     {
-        m_icons[eName]->TextItemControl()->SetTextST(T->m_character_name.c_str());
+        m_icons[eName]->TextItemControl()->SetTextST(character_name);
     }
     if (m_icons[eRank])
     {
@@ -295,7 +328,19 @@ void CUICharacterInfo::UpdateRelation()
         CSE_ALifeTraderAbstract* T = ch_info_get_from_id(m_ownerID);
         CSE_ALifeTraderAbstract* TA = ch_info_get_from_id(Actor()->ID());
 
-        SetRelation(RELATION_REGISTRY().GetRelationType(T, TA), RELATION_REGISTRY().GetAttitude(T, TA));
+        if (T && TA)
+            SetRelation(RELATION_REGISTRY().GetRelationType(T, TA), RELATION_REGISTRY().GetAttitude(T, TA));
+        else
+        {
+            // net154: у клиента-марионетки - по клиентским объектам (тот же
+            // шаблон RELATION_REGISTRY, что для CInventoryOwner в
+            // CRelationMapLocation). Личный goodwill здесь пока пустой -
+            // он живёт на сервере, проекция - шаг 17.
+            CInventoryOwner* O = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_ownerID));
+            CInventoryOwner* A = smart_cast<CInventoryOwner*>(Actor());
+            if (O && A)
+                SetRelation(RELATION_REGISTRY().GetRelationType(O, A), RELATION_REGISTRY().GetAttitude(O, A));
+        }
     }
 }
 

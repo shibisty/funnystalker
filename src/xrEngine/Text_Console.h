@@ -50,6 +50,7 @@ public:
 
     void AddString(pcstr string);
     void OnPaint();
+    void OnConsolePaint(HWND hWnd); // net146: WM_PAINT родительского окна
 
 }; // class TextConsole
 

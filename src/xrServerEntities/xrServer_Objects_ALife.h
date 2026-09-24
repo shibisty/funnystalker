@@ -543,6 +543,15 @@ public:
     bool prev_freezed;
     bool freezed;
     SPHNetState State;
+    // net161 (шаг 17.8): поза КАЖДОГО элемента оболочки (дверь - рама и
+    // створка), не только корня. Пишется/читается сразу за байтом freezed,
+    // только при m_u8NumItems != 0; зеркало CPhysicObject::net_Export/Import.
+    struct SNetElementPose
+    {
+        Fvector position;
+        Fquaternion quaternion;
+    };
+    xr_vector<SNetElementPose> m_net_elements;
 
     virtual BOOL Net_Relevant();
 

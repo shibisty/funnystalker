@@ -879,7 +879,18 @@ u32 CSE_ALifeCreatureAbstract::ef_detector_type() const
 void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract* killer)
 {
     //VERIFY(!m_game_death_time);
-    m_game_death_time = ai().get_alife() ? alife().time_manager().game_time() : Level().GetGameTime();
+    // net124 (восстановлено в net136 - правку затёрло, см. ниже): условие
+    // спрашивает у ai() (глобальный симулятор), а тело брало alife() - это
+    // CSE_ALifeObject::alife(), то есть m_alife_simulator САМОГО объекта. Он
+    // ставится только в CALifeSimulator::setup_simulator при регистрации в
+    // A-Life, а актёр второго игрока туда не попадает намеренно
+    // (game_sv_single.cpp: "actor #%u stays outside alife"). Значит у него
+    // m_alife_simulator == nullptr, VERIFY внутри alife() в Release пуст -
+    // return *nullptr и 0xC0000005 прямо здесь. Путь: смерть клиента ->
+    // GE_KILL -> CEntity::KillEntity -> CLevel::Send (loopback) ->
+    // xrServer::Process_event -> game_sv_Single::on_death -> Lua on_death.
+    // Спрашиваем и берём у одного источника.
+    m_game_death_time = ai().get_alife() ? ai().alife().time_manager().game_time() : Level().GetGameTime();
     fHealth = -1.f;
 }
 #endif // XRGAME_EXPORTS
@@ -1695,12 +1706,30 @@ void CSE_ALifeMonsterBase::UPDATE_Read(NET_Packet& tNetPacket)
 {
     inherited1::UPDATE_Read(tNetPacket);
     inherited2::UPDATE_Read(tNetPacket);
+    // net132: кадр анимации. Именно ЗДЕСЬ, а не в CSE_ALifeMonsterAbstract:
+    // от него наследуется и CSE_ALifeHumanAbstract (строка 634 заголовка), то
+    // есть сталкеры, а CAI_Stalker::net_Export эти байты не пишет - у него
+    // свой кодек на пять слотов. Блок в общей базе означал, что сервер ждёт с
+    // каждого сталкера 16 лишних байт, и Process_update валился на первом же
+    // апдейте. CSE_ALifeMonsterBase - ровно те классы, чьи объекты идут через
+    // CBaseMonster::net_Export (см. object_factory_register.cpp:219-236).
+    for (u32& animation : m_puppet_animation)
+        tNetPacket.r_u32(animation);
+    for (u8& sequence : m_puppet_animation_seq) // net151
+        tNetPacket.r_u8(sequence);
+    tNetPacket.r_float(m_puppet_animation_speed);
 }
 
 void CSE_ALifeMonsterBase::UPDATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::UPDATE_Write(tNetPacket);
     inherited2::UPDATE_Write(tNetPacket);
+    // net132
+    for (const u32 animation : m_puppet_animation)
+        tNetPacket.w_u32(animation);
+    for (const u8 sequence : m_puppet_animation_seq) // net151
+        tNetPacket.w_u8(sequence);
+    tNetPacket.w_float(m_puppet_animation_speed);
 }
 
 void CSE_ALifeMonsterBase::load(NET_Packet& tNetPacket)

@@ -36,8 +36,7 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
 }
 
 void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& Center)
-{
-    ZoneScoped;
+{    ZoneScoped;
 
     CRender& RI = RImplementation;
 

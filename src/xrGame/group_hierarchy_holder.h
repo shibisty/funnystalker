@@ -85,6 +85,11 @@ public:
     IC CGroupHierarchyHolder(CSquadHierarchyHolder* squad);
     virtual ~CGroupHierarchyHolder();
     IC CAgentManager& agent_manager() const;
+    // net122: менеджер отряда существует не всегда. Его заводит первый же
+    // сталкер в группе (register_in_agent_manager) и сносит последний уходящий
+    // (unregister_in_agent_manager, xr_delete). Сам agent_manager() защищён
+    // только VERIFY, а он в релизе пуст - значит спрашивать надо заранее.
+    IC bool has_agent_manager() const { return m_agent_manager != nullptr; }
     IC const MEMBER_REGISTRY& members() const;
     void register_member(CEntity* member);
     void unregister_member(CEntity* member);

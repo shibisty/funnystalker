@@ -5,7 +5,7 @@
 
 extern char const* const ioc_prompt;
 constexpr pcstr ch_cursor = "_";
-int g_svTextConsoleUpdateRate = 1;
+int g_svTextConsoleUpdateRate = 4; // net144: раз в 250 мс; было 1 и не использовалось
 
 CTextConsole::CTextConsole()
 {
@@ -182,6 +182,18 @@ void CTextConsole::Destroy()
 }
 
 void CTextConsole::OnRender() {} // disable СConsole::OnRender()
+
+// net146: подтверждаем область родительского окна и просим перерисовать
+// окно лога - оно получит свой WM_PAINT, и OnPaint отработает по назначению.
+void CTextConsole::OnConsolePaint(HWND hWnd)
+{
+    PAINTSTRUCT ps;
+    BeginPaint(hWnd, &ps);
+    EndPaint(hWnd, &ps);
+    if (m_hLogWnd)
+        InvalidateRect(m_hLogWnd, NULL, FALSE);
+}
+
 void CTextConsole::OnPaint()
 {
     RECT wRC;
@@ -322,11 +334,15 @@ inherited::IR_OnKeyboardPress( dik );
 void CTextConsole::OnFrame()
 {
     inherited::OnFrame();
-    /* if ( !m_bNeedUpdate && m_dwLastUpdateTime + 1000/g_svTextConsoleUpdateRate > Device.dwTimeGlobal )
-     {
-     return;
-     }
-     */ InvalidateRect(m_hConsoleWnd, NULL, FALSE);
+    // net144: окно перерисовывалось каждый кадр - InvalidateRect без
+    // ограничителя, а OnPaint через DrawLog выводит GDI-текстом весь видимый
+    // лог. На безголовом сервере это ~29 мс на кадр вне замера frame census
+    // (WM_PAINT приходит из SDL_PumpEvents), и 100 Гц превращались в 22.
+    // Ограничитель здесь и задуман (g_svTextConsoleUpdateRate), он просто был
+    // закомментирован.
+    if (m_dwLastUpdateTime + 1000 / u32(_max(1, g_svTextConsoleUpdateRate)) > Device.dwTimeGlobal)
+        return;
+    m_dwLastUpdateTime = Device.dwTimeGlobal;
+    InvalidateRect(m_hConsoleWnd, NULL, FALSE);
     SetCursor(LoadCursor(NULL, IDC_ARROW));
-    // m_bNeedUpdate = true;
 }

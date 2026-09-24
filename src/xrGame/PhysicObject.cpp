@@ -4,6 +4,8 @@
 
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
+#include "xrServer.h" // net161: GetClientsCount
+#include <atomic> // net170
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/xr_collide_form.h"
@@ -337,6 +339,8 @@ void CPhysicObject::UpdateCL()
     {
         Interpolate();
     }
+    else if (m_net_targets_active && !Local())
+        net_apply_element_targets(); // net161
 
     m_anim_script_callback.update(*this);
     PHObjectPositionUpdate();
@@ -509,12 +513,65 @@ net_updatePhData* CPhysicObject::NetSync()
     return m_net_updateData;
 }
 
+// net161: есть ли кому слать физику - сервер одиночной игры с удалёнными
+// клиентами (второй игрок по /listen, клиенты бесголового сервера).
+// net170: эпоха пересылки физики. Сервер поднимает её, когда подключается
+// клиент (game_sv_Single::Update, через несколько секунд - клиент должен уже
+// принимать обновления): каждый физобъект один раз шлёт позу своих элементов,
+// даже спящий. Иначе дверь, открытая до входа игрока, приходила к нему
+// закрытой - спящие объекты не пишут состояние (net161).
+std::atomic<u32> g_physics_resync_epoch{0};
+
+bool CPhysicObject::net_replicate_physics()
+{
+    return OnServer() && Level().Server && Level().Server->GetClientsCount() > 1;
+}
+
+void CPhysicObject::net_Export_elements(NET_Packet& P)
+{
+    const u16 count = PPhysicsShell() ? PHGetSyncItemsNumber() : 0;
+    P.w_u8(u8(count));
+    for (u16 i = 0; i < count; ++i)
+    {
+        SPHNetState state;
+        PHGetSyncItem(i)->get_State(state);
+        P.w_vec3(state.position);
+        P.w_float(state.quaternion.x);
+        P.w_float(state.quaternion.y);
+        P.w_float(state.quaternion.z);
+        P.w_float(state.quaternion.w);
+    }
+}
+
 void CPhysicObject::net_Export(NET_Packet& P)
 {
-    if (this->H_Parent() || IsGameTypeSingle())
+    // net161 (шаг 17.8): в одиночной игре физика не реплицировалась вовсе
+    // (`H_Parent() || IsGameTypeSingle()` -> 0; семейство #1: режим вместо
+    // «есть ли кому»), а мультиплеерный кодек знал только корень. Скриптовая
+    // дверь (ph_door: снять фиксацию со створки, мотор сустава) открывалась
+    // на сервере - `net158 use ... zat_a2_physic_door result=1`, - а у
+    // клиента стояла. Теперь: есть удалённые клиенты и оболочка бодрствует
+    // (или только что уснула) - пишем корень по старому формату и позу
+    // каждого элемента (net_Export_elements); иначе 0, как раньше.
+    if (this->H_Parent())
     {
         P.w_u8(0);
         return;
+    }
+    if (IsGameTypeSingle())
+    {
+        const bool enabled = PPhysicsShell() && PPhysicsShell()->isEnabled();
+        const u32 epoch = g_physics_resync_epoch.load(std::memory_order_relaxed);
+        const bool resync = epoch != m_net_epoch;
+        const bool send = net_replicate_physics() && PPhysicsShell() && (enabled || m_net_was_enabled || resync);
+        m_net_was_enabled = enabled;
+        if (send)
+            m_net_epoch = epoch;
+        if (!send)
+        {
+            P.w_u8(0);
+            return;
+        }
     }
 
     CPHSynchronize* pSyncObj = NULL;
@@ -556,6 +613,7 @@ void CPhysicObject::net_Export(NET_Packet& P)
     {
         P.w_u8(0); // freezed
     }
+    net_Export_elements(P); // net161
 };
 
 void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask_num_items& num_items)
@@ -649,8 +707,36 @@ void CPhysicObject::net_Import(NET_Packet& P)
     ////////////////////////////////////////////
     P.r_u8(); // freezed or not..
 
+    // net161: поза каждого элемента (зеркало net_Export_elements).
+    const u8 element_count = P.r_u8();
+    m_net_targets.resize(element_count);
+    for (SNetElementTarget& t : m_net_targets)
+    {
+        P.r_vec3(t.position);
+        P.r_float(t.quaternion.x);
+        P.r_float(t.quaternion.y);
+        P.r_float(t.quaternion.z);
+        P.r_float(t.quaternion.w);
+    }
+
     if (this->cast_game_object()->Local())
     {
+        return;
+    }
+
+    // net161: одиночная игра - свой путь (net_apply_element_targets в
+    // UpdateCL), мультиплеерная коррекция-предсказание корня не нужна.
+    if (IsGameTypeSingle())
+    {
+        if (element_count)
+        {
+            m_net_targets_active = true;
+            if (!m_activated)
+            {
+                processing_activate();
+                m_activated = true;
+            }
+        }
         return;
     }
 
@@ -681,6 +767,83 @@ void CPhysicObject::net_Import(NET_Packet& P)
         m_activated = true;
     }
 };
+
+// net161: клиент доводит каждый элемент удалённой физкопии к позе с сервера.
+// Элементы фиксируются (Fix: без собственной динамики, позу ставим мы), затем
+// каждый кадр - экспоненциальное сглаживание позиции и slerp поворота с
+// постоянной ~80 мс: между пакетами (10-20 Гц) створка идёт плавно, а после
+// последнего пакета догоняет конечную позу и доводка выключается.
+namespace net161
+{
+static u32 s_applied_objects{0}, s_applied_frames{0}, s_last_report{0};
+}
+
+void CPhysicObject::net_apply_element_targets()
+{
+    CPhysicsShell* shell = PPhysicsShell();
+    if (!shell)
+    {
+        m_net_targets_active = false;
+        return;
+    }
+    const u16 count = std::min<u16>(PHGetSyncItemsNumber(), u16(m_net_targets.size()));
+    if (!count)
+    {
+        m_net_targets_active = false;
+        return;
+    }
+    if (!m_net_elements_fixed)
+    {
+        for (u16 i = 0; i < count; ++i)
+            shell->get_ElementByStoreOrder(i)->Fix();
+        m_net_elements_fixed = true;
+        ++net161::s_applied_objects;
+    }
+    if (!shell->isEnabled())
+        shell->Enable();
+
+    const float k = 1.f - expf(-Device.fTimeDelta / 0.08f);
+    bool settled = true;
+    for (u16 i = 0; i < count; ++i)
+    {
+        const SNetElementTarget& target = m_net_targets[i];
+        CPHSynchronize* sync = PHGetSyncItem(i);
+        SPHNetState state;
+        sync->get_State(state);
+
+        Fvector position;
+        position.lerp(state.position, target.position, k);
+        Fquaternion quaternion;
+        quaternion.slerp(state.quaternion, target.quaternion, k);
+
+        if (position.distance_to_sqr(target.position) > 1e-6f ||
+            _abs(quaternion.x - target.quaternion.x) + _abs(quaternion.y - target.quaternion.y) +
+                    _abs(quaternion.z - target.quaternion.z) + _abs(quaternion.w - target.quaternion.w) >
+                1e-4f)
+            settled = false;
+
+        state.previous_position = state.position;
+        state.previous_quaternion = state.quaternion;
+        state.position = position;
+        state.quaternion = quaternion;
+        state.linear_vel.set(0.f, 0.f, 0.f);
+        state.angular_vel.set(0.f, 0.f, 0.f);
+        state.force.set(0.f, 0.f, 0.f);
+        state.torque.set(0.f, 0.f, 0.f);
+        sync->set_State(state);
+    }
+    ++net161::s_applied_frames;
+    if (settled)
+        m_net_targets_active = false;
+
+    if (Device.dwTimeGlobal - net161::s_last_report >= 1000)
+    {
+        net161::s_last_report = Device.dwTimeGlobal;
+        Msg("~ net161 physics census [client]: objects_following=%u apply_frames=%u last=[%s] elements=%u settled=%d",
+            net161::s_applied_objects, net161::s_applied_frames, cName().c_str(), u32(count), settled ? 1 : 0);
+        net161::s_applied_frames = 0;
+    }
+}
 
 void CPhysicObject::net_Import_PH_Params(NET_Packet& P, net_update_PItem& N, mask_num_items& num_items)
 {

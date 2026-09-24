@@ -58,6 +58,19 @@ void CAgentMemberManager::remove(CEntity* member)
 
     iterator I = std::find_if(m_members.begin(), m_members.end(), CMemberPredicate(stalker));
     VERIFY(I != m_members.end());
+    // net118: та же форма, что в CGroupHierarchyHolder, и хуже: здесь end() ещё
+    // и разыменовывают. Зовётся сразу следом за ним, так что без этой страховки
+    // вылет просто переехал бы на строку ниже.
+    if (I == m_members.end())
+    {
+        static u32 s_report = 0;
+        if (Device.dwTimeGlobal - s_report > 1000)
+        {
+            s_report = Device.dwTimeGlobal;
+            Msg("! agent members: [%s] is not in this squad, nothing to remove", stalker->cName().c_str());
+        }
+        return;
+    }
     xr_delete(*I);
     m_members.erase(I);
 }

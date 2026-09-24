@@ -8002,6 +8002,15 @@
     <ClCompile Include="map_manager.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClCompile>
+    <ClCompile Include="pda_projection.cpp">
+      <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
+    </ClCompile>
+    <ClCompile Include="remote_upgrade.cpp">
+      <Filter>Core\Client\Objects\inventory</Filter>
+    </ClCompile>
+    <ClCompile Include="player_db_actor.cpp">
+      <Filter>Core\Client\Objects\inventory</Filter>
+    </ClCompile>
     <ClCompile Include="Inventory.cpp">
       <Filter>Core\Client\Objects\inventory</Filter>
     </ClCompile>
