@@ -9,7 +9,7 @@
 #include "map_location.h"
 #include "GametaskManager.h"
 #include "xrServer.h"
-// Ради объявления g_alife_on_object_unregister - подписку ставим ниже.
+// Р Р°РґРё РѕР±СЉСЏРІР»РµРЅРёСЏ g_alife_on_object_unregister - РїРѕРґРїРёСЃРєСѓ СЃС‚Р°РІРёРј РЅРёР¶Рµ.
 #include "xrServer_Objects_ALife.h"
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -82,9 +82,9 @@ void CMapLocationRegistry::save(IWriter& stream)
     }
 }
 
-// Подписка на снятие объекта с учёта в A-Life. Раньше симуляция сама звала
-// Level().MapManager(); теперь она только сообщает, а знает про карту тот, кому
-// карта принадлежит.
+// РџРѕРґРїРёСЃРєР° РЅР° СЃРЅСЏС‚РёРµ РѕР±СЉРµРєС‚Р° СЃ СѓС‡С‘С‚Р° РІ A-Life. Р Р°РЅСЊС€Рµ СЃРёРјСѓР»СЏС†РёСЏ СЃР°РјР° Р·РІР°Р»Р°
+// Level().MapManager(); С‚РµРїРµСЂСЊ РѕРЅР° С‚РѕР»СЊРєРѕ СЃРѕРѕР±С‰Р°РµС‚, Р° Р·РЅР°РµС‚ РїСЂРѕ РєР°СЂС‚Сѓ С‚РѕС‚, РєРѕРјСѓ
+// РєР°СЂС‚Р° РїСЂРёРЅР°РґР»РµР¶РёС‚.
 static void map_manager_on_object_unregister(u16 id)
 {
     if (g_pGameLevel)
@@ -103,7 +103,7 @@ CMapManager::CMapManager()
 
 CMapManager::~CMapManager()
 {
-    // Снимаем только свой обработчик: чужой затирать нельзя.
+    // РЎРЅРёРјР°РµРј С‚РѕР»СЊРєРѕ СЃРІРѕР№ РѕР±СЂР°Р±РѕС‚С‡РёРє: С‡СѓР¶РѕР№ Р·Р°С‚РёСЂР°С‚СЊ РЅРµР»СЊР·СЏ.
     if (g_alife_on_object_unregister == &map_manager_on_object_unregister)
         g_alife_on_object_unregister = nullptr;
 
