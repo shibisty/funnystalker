@@ -3229,6 +3229,25 @@ Lua-скидки.
 (`Process_event_reject/ownership`, проверка продавца в net166).
 `level.player_count/player_actor` — один проход по объектам на кадр.
 
+**24.09 — перед продолжением 17.6 рефакторинг сетевого слоя (17R):**
+план — `doc/refactor_mp.md` (структура `xrGame/mp/`, что убрать и совместить,
+проверки на этапе компиляции, тесты, этапы R0–R7).
+
+**net174 (24.09) — I1, новый `.github`.** Удалено унаследованное от OpenXRay:
+`cibuild.yml` (~50 заданий), `stylecheck.yml`, `mirror.yml`, `labeler.yml` и
+4 конфига меток, `CODEOWNERS`, `FUNDING.yml`, `ISSUE_TEMPLATE`. Новое:
+`build.yml` — `windows-2022`, x64 Release, кэш `build/deps/stage` по SHA
+подмодулей GNS/protobuf и хэшу `build_net2.cmd`, при промахе —
+`build_net2.cmd`, затем `nuget restore` и `msbuild engine.sln`; `checks.yml` —
+те же три проверки стиля (sdk-python исключён как игровые данные;
+clang-format — только изменённые строки и пока не блокирует); `cmake.yml` —
+Ubuntu gcc Release раз в сутки. `dependabot.yml` — только actions, раз в
+месяц; подмодули не поднимаются. `.gitattributes`: `*.cmd`/`*.bat` — CRLF.
+Нормализация: 6 файлов с комментариями в cp1251 → UTF-8 (построчно:
+строки, уже бывшие UTF-8, не тронуты), пробелы в `src/xrEngine/*.txt`.
+Debug в CI вернётся после I2: зависимости транспорта собраны только в
+Release (/MD), с Debug-движком не слинкуются.
+
 **Остаётся в 17:** 17.6 — по замеру: разрез `actor_binder`, мировые места
 чтения `db.actor`, реестры «на игрока»; актёры всех игроков в A-Life.
 

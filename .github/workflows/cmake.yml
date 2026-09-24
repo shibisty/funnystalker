@@ -1,0 +1,35 @@
+# net174 (I1): CMake живой - он нужен для сборок вне Windows. Одна сборка
+# Ubuntu раз в сутки и по кнопке; не блокирует push/PR. Транспорт GNS в
+# CMake подключается на этапе I2 (слияние xrNet2 -> xrNetServer), до того
+# xrNetServer в CMake собирается на заглушках.
+name: CMake (Ubuntu)
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  ubuntu:
+    name: Ubuntu gcc Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CFLAGS: "-w"
+      CXXFLAGS: "-w"
+    steps:
+      - name: Install packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y libsdl2-dev liblzo2-dev libjpeg-dev libopenal-dev \
+              libogg-dev libtheora-dev libvorbis-dev libssl-dev
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_UNITY_BUILD=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4

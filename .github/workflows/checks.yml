@@ -1,0 +1,88 @@
+# net174 (I1): проверки без сборки. Три проверки стиля унаследованы от
+# OpenXRay (stylecheck.yml); к ним на этапе R0 добавятся luacheck и
+# «ворота» из doc/refactor_mp.md §5.10.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Каталоги, которые не наши: сторонний код и игровые данные (шейдеры
+# sdk-python - контент в кодировке игры).
+env:
+  PRUNE: >-
+    -path ./Externals -o -path ./sdk -o -path ./sdk-python -o -path ./res
+    -o -path ./src/utils/mp_gpprof_server/libraries
+
+jobs:
+  spacing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install
+        run: sudo apt-get install -y moreutils
+
+      - name: Fix spacing
+        run: |
+          # Табы в текстовых форматах
+          find . \( $PRUNE \) -prune -o -iregex '.*\.\(cs\|yaml\|yml\|md\|txt\|cmake\|sh\)' -type f -exec bash -c 'expand -t 4 "$0" | sponge "$0"' {} \;
+          # Хвостовые пробелы
+          find . \( $PRUNE \) -prune -o -iregex '.*\.\(h\|hpp\|inl\|c\|cpp\|cs\|yaml\|yml\|md\|txt\|cmake\|sh\)' -type f -exec sed -i -e 's/[[:space:]]*$//' {} \;
+          # Перевод строки в конце файла
+          find . \( $PRUNE \) -prune -o -iregex '.*\.\(h\|hpp\|inl\|c\|cpp\|cs\|yaml\|yml\|md\|txt\|cmake\|sh\)' -type f -exec bash -c 'tail -c1 < "$0" | read -r _ || echo >> "$0"' {} \;
+
+      - name: Report result
+        run: |
+          if [ -z "$(git status -s)" ]; then
+            echo "Everything seems to be in order"
+          else
+            echo "Formatting problems found!"
+            git diff --color=always --minimal
+            exit 1
+          fi
+
+  encoding:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check UTF-8 without BOM, LF
+        run: |
+          bad=0
+          while IFS= read -r -d '' f; do
+            if ! iconv -f UTF-8 -t UTF-8 "$f" > /dev/null 2>&1; then echo "not UTF-8: $f"; bad=1; fi
+            if [ "$(head -c3 "$f" | od -An -tx1 | tr -d ' ')" = "efbbbf" ]; then echo "BOM: $f"; bad=1; fi
+            if grep -q $'\r' "$f"; then echo "CRLF: $f"; bad=1; fi
+          done < <(find . \( $PRUNE \) -prune -o -iregex '.*\.\(h\|hpp\|inl\|c\|cpp\|yaml\|yml\|md\|txt\|cmake\|sh\)' -type f -print0)
+          exit $bad
+
+  clang-format:
+    runs-on: ubuntu-latest
+    env:
+      LLVM_VERSION: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install clang-format
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh ${{ env.LLVM_VERSION }}
+          rm -f llvm.sh
+          sudo apt-get install -y clang-format-${{ env.LLVM_VERSION }}
+          git config --global clangFormat.binary "clang-format-${{ env.LLVM_VERSION }}"
+
+      # Только изменённые строки. Пока код до рефакторинга не приведён к
+      # .clang-format, проверка сообщает, но не валит (see doc/refactor_mp.md;
+      # для src/xrGame/mp станет обязательной на этапе R0).
+      - name: Check formatting of changed lines
+        continue-on-error: true
+        run: |
+          base=${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'HEAD~1' }}
+          git clang-format-${{ env.LLVM_VERSION }} "$base" --diff -- src ':!src/utils/mp_gpprof_server/libraries' | tee format.diff
+          test ! -s format.diff || ! grep -q '^[-+]' format.diff
