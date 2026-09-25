@@ -20,10 +20,10 @@ void xrServer::Process_update(NET_Packet& P, ClientID sender)
     {
         // find entity
         u16 ID;
-        u8 size;
+        u16 size; // net188: u16 - см. CObjectList::net_Export
 
         P.r_u16(ID);
-        P.r_u8(size);
+        P.r_u16(size);
         u32 _pos = P.r_tell();
         CSE_Abstract* E = ID_to_entity(ID);
 

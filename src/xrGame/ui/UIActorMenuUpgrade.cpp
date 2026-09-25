@@ -14,7 +14,7 @@
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "inventory_upgrade.h"
 #include "UITalkWnd.h"
-#include "remote_upgrade.h" // net171
+#include "mp/client/upgrade.h" // net171, net192
 
 void CUIActorMenu::InitUpgradeMode()
 {
@@ -27,8 +27,8 @@ void CUIActorMenu::InitUpgradeMode()
     InitInventoryContents(m_pLists[eInventoryBagList]);
     VERIFY(m_pPartnerInvOwner);
     m_pPartnerInvOwner->StartTrading();
-    if (remote_upgrade::remote() && m_pPartnerInvOwner) // net171: новый механик - свежие виды
-        remote_upgrade::begin(m_pPartnerInvOwner->object_id());
+    if (mp::client::upgrade::active() && m_pPartnerInvOwner) // net171: новый механик - свежие виды
+        mp::client::upgrade::begin(m_pPartnerInvOwner->object_id());
     //-	UpdateUpgradeItem();
 }
 
@@ -78,12 +78,12 @@ void CUIActorMenu::SetupUpgradeItem()
     {
         m_upgrade_selected = CurrentItem();
         m_upgrade_selected->Mark(true);
-        if (remote_upgrade::remote())
+        if (mp::client::upgrade::active())
         {
             // net171: спросить у сервера вид предмета; пока он в пути - то,
             // что пришло раньше (или окно без схемы), ответ перерисует окно.
-            remote_upgrade::request(item->object_id());
-            const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+            mp::client::upgrade::request(item->object_id());
+            const mp::client::upgrade::SView* v = mp::client::upgrade::view(item->object_id());
             can_upgrade = v && v->can_upgrade;
         }
         else
@@ -102,13 +102,13 @@ void CUIActorMenu::SetupUpgradeItem()
 // net171: пришёл вид сервера для предмета - перестроить окно, если он выбран.
 void CUIActorMenu::RemoteUpgradeRefresh(u16 item_id)
 {
-    const bool installed = remote_upgrade::take_installed(item_id);
+    const bool installed = mp::client::upgrade::take_installed(item_id);
     if (m_currMenuMode != mmUpgrade || !m_pUpgradeWnd || !IsShown())
         return;
     PIItem item = get_upgrade_item();
     if (!item || item->object_id() != item_id)
         return;
-    const remote_upgrade::SView* v = remote_upgrade::view(item_id);
+    const mp::client::upgrade::SView* v = mp::client::upgrade::view(item_id);
     m_pUpgradeWnd->InitInventory(m_upgrade_selected, v && v->can_upgrade);
     if (m_upgrade_info)
         m_upgrade_info->init_upgrade(nullptr, nullptr); // подсказка перечитает вид при наведении

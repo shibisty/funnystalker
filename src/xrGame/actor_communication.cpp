@@ -29,9 +29,10 @@
 #include "CustomDetector.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/trader/ai_trader.h"
-#include "remote_talk.h" // net162
 #include "Phrase.h" // net162
-#include "xrServerEntities/xrMessages.h" // net162
+#include "player_msg.h" // net186
+#include "mp/core/session.h" // net187
+#include "mp/server/talk.h" // net190
 
 void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
 {
@@ -237,11 +238,11 @@ void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
     // db.actor), у марионетки ничего этого нет, а окно разговора первым делом
     // ищет character info собеседника и падает в ch_info_get_from_id. Пока
     // разговоры второму игроку недоступны; торговля и задания - тем более.
-    if (Level().IsPuppetClient())
+    if (mp::current_role() == mp::Role::client) // net187
     {
         // net162: разговор клиента начинается на сервере - намерением use
         // (F по НПС уходит на сервер, xr_meet там зовёт run_talk_dialog), и
-        // окно открывает вид с сервера (remote_talk::apply_view). Сюда клиент
+        // окно открывает вид с сервера (mp::client::talk::apply_view). Сюда клиент
         // попадает только по движковому пути TryToTalk - его не исполняем.
         return;
     }
@@ -258,13 +259,14 @@ void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
         return;
 
     // net162 (шаг 17.4): актёр удалённого игрока на сервере - разговор идёт
-    // здесь без окна, окно - у его клиента (remote_talk.h).
-    if (remote_talk::is_remote_player(*this))
+    // здесь без окна, окно - у его клиента (mp/server/talk.h).
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server();
+        server && mp::session::is_remote_player(*server, *this))
     {
         if (!IsTalking() && talk_partner->OfferTalk(this))
         {
             StartTalk(talk_partner);
-            remote_talk::start(*this, talk_partner, talk_partner->bDisableBreakDialog);
+            mp::server::talk::start(*server, *this, talk_partner, talk_partner->bDisableBreakDialog);
         }
         return;
     }
@@ -366,335 +368,3 @@ bool CActor::OnDialogSoundHandlerStop(CInventoryOwner* inv_owner)
 #ifdef DEBUG
 void CActor::DumpTasks() { Level().GameTaskManager().DumpTasks(); }
 #endif // DEBUG
-
-// ---------------------------------------------------------------------------
-// net162 (шаг 17.4): разговор игрока через сервер - см. remote_talk.h.
-namespace remote_talk
-{
-struct SAnswer
-{
-    bool is_me;
-    shared_str speaker;
-    shared_str text;
-};
-struct SOption
-{
-    shared_str text;
-    shared_str value;
-    bool finalizer;
-};
-struct SSession
-{
-    u16 partner{u16(-1)};
-    DIALOG_SHARED_PTR current;
-    bool disable_break{false};
-};
-
-static xr_map<u16, SSession> s_sessions;
-static xr_vector<SAnswer>* s_sink = nullptr; // реплики идущего шага
-static constexpr u32 max_lines = 48;
-
-static xrClientData* owner_client(CActor& actor)
-{
-    if (!OnServer() || !Level().Server)
-        return nullptr;
-    CSE_Abstract* e = Level().Server->ID_to_entity(actor.ID());
-    if (!e || !e->owner || e->owner == Level().Server->GetServerClient())
-        return nullptr;
-    return e->owner;
-}
-
-bool is_remote_player(CActor& actor) { return owner_client(actor) != nullptr; }
-
-bool capture_answer(pcstr text, pcstr speaker)
-{
-    if (!s_sink)
-        return false;
-    s_sink->push_back({false, speaker, text});
-    return true;
-}
-
-static void send_view(CActor& actor, const SSession* s, const xr_vector<SAnswer>& answers,
-    const xr_vector<SOption>& options, bool topic)
-{
-    xrClientData* cl = owner_client(actor);
-    if (!cl)
-        return;
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_PLAYER_DIALOG_VIEW, actor.ID());
-    P.w_u8(s ? 1 : 0); // 1 - окно открыто/обновлено, 0 - закрыть
-    if (s)
-    {
-        P.w_u16(s->partner);
-        // net166: флаги окна - как их видит сервер (торговлю разрешают
-        // скрипты хоста: xr_meet -> enable_trade).
-        u8 flags = s->disable_break ? 1 : 0;
-        if (CInventoryOwner* partner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(s->partner)))
-        {
-            if (partner->IsTradeEnabled() && smart_cast<CInventoryOwner*>(&actor)->IsTradeEnabled())
-                flags |= 2;
-            if (partner->SpecificCharacter().upgrade_mechanic())
-                flags |= 4;
-        }
-        P.w_u8(flags);
-        P.w_u8(topic ? 1 : 0);
-        const u32 na = std::min<u32>(u32(answers.size()), max_lines);
-        P.w_u8(u8(na));
-        for (u32 i = 0; i < na; ++i)
-        {
-            P.w_u8(answers[i].is_me ? 1 : 0);
-            P.w_stringZ(answers[i].speaker);
-            P.w_stringZ(answers[i].text);
-        }
-        const u32 no = std::min<u32>(u32(options.size()), max_lines);
-        P.w_u8(u8(no));
-        for (u32 i = 0; i < no; ++i)
-        {
-            P.w_stringZ(options[i].text);
-            P.w_stringZ(options[i].value);
-            P.w_u8(options[i].finalizer ? 1 : 0);
-        }
-    }
-    Level().Server->SendTo(cl->ID, P, net_flags(TRUE, TRUE));
-    Msg("~ net162 talk view -> client 0x%08x: actor #%u %s answers=%u options=%u topic=%d", cl->ID.value(),
-        u32(actor.ID()), s ? "open" : "close", u32(answers.size()), u32(options.size()), topic ? 1 : 0);
-}
-
-static void say(CActor& actor, SSession& s, const shared_str& phrase_id, xr_vector<SAnswer>& answers)
-{
-    CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    answers.push_back({true, actor.Name(), s.current->GetPhraseText(phrase_id)});
-    our->SayPhrase(s.current, phrase_id); // ответ НПС - через capture_answer
-    if (!s.current || s.current->IsFinished())
-        s.current = DIALOG_SHARED_PTR((CPhraseDialog*)nullptr);
-}
-
-// Зеркало CUITalkWnd::UpdateQuestions. true - режим выбора темы.
-// net173: предусловие фразы на текущий момент - как его считает
-// CPhraseDialog::SayPhrase при построении списка: говорит актёр, предыдущую
-// фразу сказал собеседник.
-static bool phrase_still_valid(CActor& actor, CInventoryOwner* partner, const SSession& s, CPhrase* phrase)
-{
-    const CGameObject* speaker = &actor;
-    const CGameObject* listener = smart_cast<const CGameObject*>(partner);
-    return phrase->GetScriptHelper()->Precondition(speaker, listener, s.current->GetDialogID().c_str(),
-        s.current->GetLastPhraseID().c_str(), phrase->GetID().c_str());
-}
-
-// recheck (net173): после отклонённого выбора список фраз надо перепроверить -
-// он строился шаг назад и мог устареть.
-static bool build_options(CActor& actor, SSession& s, CInventoryOwner* partner, xr_vector<SAnswer>& answers,
-    xr_vector<SOption>& options, bool recheck = false)
-{
-    CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
-    for (int guard = 0; guard < 16; ++guard)
-    {
-        options.clear();
-        if (!s.current)
-        {
-            our->UpdateAvailableDialogs(other);
-            for (const DIALOG_SHARED_PTR& d : our->AvailableDialogs())
-                options.push_back({d->DialogCaption(), d->GetDialogID(), d->GetPhrase("0")->IsFinalizer()});
-            return true;
-        }
-        if (!s.current->IsWeSpeaking(our))
-            return false;
-        // Одна «пустышка» - игрок ничего не выбирает, фраза говорится сама.
-        if (!s.current->PhraseList().empty() && s.current->allIsDummy())
-        {
-            CPhrase* phrase = s.current->PhraseList()[Random.randI(int(s.current->PhraseList().size()))];
-            say(actor, s, phrase->GetID(), answers);
-            continue;
-        }
-        for (CPhrase* phrase : s.current->PhraseList())
-            if (!recheck || phrase_still_valid(actor, partner, s, phrase))
-                options.push_back({s.current->GetPhraseText(phrase->GetID()), phrase->GetID(), phrase->IsFinalizer()});
-        return false;
-    }
-    return !s.current;
-}
-
-static CInventoryOwner* partner_of(CActor& actor, const SSession& s)
-{
-    CInventoryOwner* partner = actor.GetTalkPartner();
-    if (!partner)
-        partner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(s.partner));
-    return partner;
-}
-
-void start(CActor& actor, CInventoryOwner* partner, bool disable_break)
-{
-    SSession& s = s_sessions[actor.ID()];
-    s = SSession();
-    s.partner = partner->object_id();
-    s.disable_break = disable_break;
-
-    xr_vector<SAnswer> answers;
-    xr_vector<SOption> options;
-    s_sink = &answers;
-    // Зеркало CUITalkWnd::InitOthersStartDialog: собеседник начинает сам.
-    CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
-    other->UpdateAvailableDialogs(our);
-    if (!other->AvailableDialogs().empty())
-    {
-        s.current = other->AvailableDialogs().front();
-        other->InitDialog(our, s.current);
-        answers.push_back({false, partner->Name(), s.current->GetPhraseText("0")});
-        other->SayPhrase(s.current, "0");
-        if (!s.current || s.current->IsFinished())
-            s.current = DIALOG_SHARED_PTR((CPhraseDialog*)nullptr);
-    }
-    const bool topic = build_options(actor, s, partner, answers, options);
-    s_sink = nullptr;
-    Msg("* net162 talk start: actor #%u with [%s] #%u", u32(actor.ID()), partner->Name(), u32(s.partner));
-    send_view(actor, &s, answers, options, topic);
-}
-
-void select(CActor& actor, pcstr value)
-{
-    auto it = s_sessions.find(actor.ID());
-    if (it == s_sessions.end() || !actor.IsTalking())
-    {
-        Msg("! net162 talk select [%s]: actor #%u is not talking", value, u32(actor.ID()));
-        return;
-    }
-    SSession& s = it->second;
-    CInventoryOwner* partner = partner_of(actor, s);
-    if (!partner)
-    {
-        close(actor);
-        return;
-    }
-    CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
-    const shared_str id = value;
-
-    xr_vector<SAnswer> answers;
-    xr_vector<SOption> options;
-    s_sink = &answers;
-    shared_str phrase_id;
-    bool valid = false;
-    if (!s.current)
-    {
-        // Зеркало CUITalkWnd::AskQuestion, режим тем.
-        // net173: список тем строился шаг назад; с тем же НПС мог говорить
-        // другой игрок и изменить мир (взять/сдать квест) - пересчитать.
-        our->UpdateAvailableDialogs(other);
-        if (our->HaveAvailableDialog(id))
-        {
-            s.current = our->GetDialogByID(id);
-            our->InitDialog(other, s.current);
-            phrase_id = "0";
-            valid = true;
-        }
-    }
-    else
-    {
-        for (CPhrase* phrase : s.current->PhraseList())
-            if (phrase->GetID() == id)
-            {
-                // net173: предусловие фразы проверялось, когда строился
-                // список (CPhraseDialog::SayPhrase), а действие исполняется без
-                // проверки. Два игрока у одного НПС видят одну «сдать квест» -
-                // награда сработала бы дважды. Проверка на момент выбора, с теми
-                // же аргументами: говорит актёр, предыдущую фразу сказал НПС.
-                if (phrase_still_valid(actor, partner, s, phrase))
-                {
-                    phrase_id = id;
-                    valid = true;
-                }
-                else
-                    Msg("~ net173 talk select [%s]: precondition no longer holds for actor #%u", value,
-                        u32(actor.ID()));
-                break;
-            }
-    }
-    if (valid)
-        say(actor, s, phrase_id, answers);
-    else
-        Msg("! net162 talk select [%s]: not available for actor #%u - resending view", value, u32(actor.ID()));
-    const bool topic = build_options(actor, s, partner, answers, options, !valid);
-    s_sink = nullptr;
-    send_view(actor, &s, answers, options, topic);
-}
-
-void close(CActor& actor)
-{
-    auto it = s_sessions.find(actor.ID());
-    if (it != s_sessions.end())
-        s_sessions.erase(it);
-    if (actor.IsTalking())
-        actor.StopTalk();
-    send_view(actor, nullptr, {}, {}, false);
-}
-
-void update(CActor& actor)
-{
-    if (s_sessions.empty())
-        return;
-    auto it = s_sessions.find(actor.ID());
-    if (it == s_sessions.end())
-        return;
-    // Партнёр прервал (бой, смерть, скрипт) - закрыть окно у клиента.
-    if (!actor.IsTalking() || !partner_of(actor, it->second))
-    {
-        Msg("* net162 talk ended on server for actor #%u", u32(actor.ID()));
-        close(actor);
-    }
-}
-
-void apply_view(CActor& actor, NET_Packet& P)
-{
-    CUIGameSP* ui = smart_cast<CUIGameSP*>(CurrentGameUI());
-    if (!ui)
-        return;
-    const bool open = P.r_u8() != 0;
-    if (!open)
-    {
-        ui->TalkMenu->RemoteClose();
-        return;
-    }
-    const u16 partner_id = P.r_u16();
-    const u8 flags = P.r_u8(); // net166: 1 - нельзя прервать, 2 - торговля, 4 - механик
-    const bool disable_break = (flags & 1) != 0;
-    const bool topic = P.r_u8() != 0;
-
-    CUITalkWnd::SRemoteView view;
-    view.topic = topic;
-    const u8 na = P.r_u8();
-    for (u8 i = 0; i < na; ++i)
-    {
-        CUITalkWnd::SRemoteLine line;
-        line.is_me = P.r_u8() != 0;
-        P.r_stringZ(line.speaker);
-        P.r_stringZ(line.text);
-        view.answers.push_back(line);
-    }
-    const u8 no = P.r_u8();
-    for (u8 i = 0; i < no; ++i)
-    {
-        CUITalkWnd::SRemoteOption option;
-        P.r_stringZ(option.text);
-        P.r_stringZ(option.value);
-        option.finalizer = P.r_u8() != 0;
-        view.options.push_back(option);
-    }
-    CInventoryOwner* partner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(partner_id));
-    if (!partner)
-    {
-        Msg("! net162 talk view: partner #%u not found on client", u32(partner_id));
-        return;
-    }
-    // net166: разрешение торговли на клиенте - как на сервере (окно торговли
-    // проверяет его у обоих).
-    if (flags & 2)
-        partner->EnableTrade();
-    else
-        partner->DisableTrade();
-    view.trade = (flags & 2) != 0;
-    view.mechanic = (flags & 4) != 0;
-    ui->TalkMenu->RemoteApply(&actor, partner, disable_break, view);
-}
-} // namespace remote_talk

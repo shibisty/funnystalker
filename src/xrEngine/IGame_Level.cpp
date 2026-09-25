@@ -9,6 +9,7 @@
 #include "CameraManager.h"
 #include "xr_object.h"
 #include "Feel_Sound.h"
+#include "Include/xrEngine/ai_sounds.h" // net195: SOUND_TYPE_*
 
 ENGINE_API IGame_Level* g_pGameLevel = NULL;
 extern bool g_bLoaded;
@@ -267,6 +268,59 @@ void IGame_Level::SetViewEntity(IGameObject* O)
     pCurrentViewEntity = O;
 }
 
+// net195 (S0, doc/sound_plan.md): перепись событий звука для ИИ на уровне -
+// сколько событий пришло из звука (по классу источника), сколько адресатов
+// (Feel::Sound) их получило. Строка "~ snd.census" раз в 5 с при -snd_diag,
+// вместе со счётчиками xrSound (sound_census()).
+namespace
+{
+struct LevelSoundCensus
+{
+    u32 registered{}, weapon{}, monster{}, item{}, world{}, anomaly{}, other{};
+    u32 delegates{}, dispatched{};
+    u32 last_report{};
+};
+LevelSoundCensus s_level_census;
+
+void count_event_class(u32 g_type)
+{
+    LevelSoundCensus& c = s_level_census;
+    ++c.registered;
+    if (g_type & SOUND_TYPE_WEAPON)
+        ++c.weapon;
+    else if (g_type & SOUND_TYPE_MONSTER)
+        ++c.monster;
+    else if (g_type & SOUND_TYPE_ITEM)
+        ++c.item;
+    else if (g_type & SOUND_TYPE_WORLD)
+        ++c.world;
+    else if (g_type & SOUND_TYPE_ANOMALY)
+        ++c.anomaly;
+    else
+        ++c.other;
+}
+
+void report_sound_census()
+{
+    if (!sound_census_enabled())
+        return;
+    LevelSoundCensus& c = s_level_census;
+    if (Device.dwTimeGlobal - c.last_report < 5000)
+        return;
+    c.last_report = Device.dwTimeGlobal;
+    const SoundCensus& s = sound_census();
+    Msg("~ snd.census: create=%u (no_device=%u no_source=%u) play=%u (no_device=%u no_handle=%u) "
+        "target=%u steal=%u events=%u | level: registered=%u [weapon=%u monster=%u item=%u world=%u anomaly=%u "
+        "other=%u] delegates=%u dispatched=%u | targets=%u busy_max=%u emitters_max=%u update_avg=%.3f "
+        "update_max=%.3f ms",
+        s.create, s.create_no_device,
+        s.create_no_source, s.play, s.play_no_device, s.play_no_handle, s.to_target, s.steals, s.events,
+        c.registered, c.weapon, c.monster, c.item, c.world, c.anomaly, c.other, c.delegates, c.dispatched,
+        s.targets, s.targets_busy_max, s.emitters_max, s.updates ? float(s.update_us) / s.updates / 1000.f : 0.f,
+        float(s.update_us_max) / 1000.f);
+}
+} // namespace
+
 void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 {
     if (!g_bLoaded)
@@ -280,6 +334,8 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
     }
     if (0 == S->feedback)
         return;
+
+    count_event_class(S->g_type); // net195
 
     clamp(range, 0.1f, 500.f);
 
@@ -329,6 +385,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             {
                 _esound_delegate D = {L, S, Power};
                 snd_Events.push_back(D);
+                ++s_level_census.delegates; // net195
             }
         }
     }
@@ -338,12 +395,14 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 void IGame_Level::SoundEvent_Dispatch()
 {
     ZoneScoped;
+    report_sound_census(); // net195
     while (!snd_Events.empty())
     {
         _esound_delegate& D = snd_Events.back();
         VERIFY(D.dest && D.source);
         if (D.source->feedback)
         {
+            ++s_level_census.dispatched; // net195
             D.dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
 
                 D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,

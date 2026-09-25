@@ -1,5 +1,6 @@
 #include "pch_script.h"
-#include "remote_talk.h" // net162
+#include "mp/core/role.h" // net187
+#include "mp/server/talk.h" // net162, net190
 #include "xrGame.h" // Fun Mod: без урона от падения
 #include "Actor_Flags.h"
 #include "HUDManager.h"
@@ -26,7 +27,6 @@
 #include "UIGameCustom.h"
 #include "xrPhysics/matrix_utils.h"
 #include "clsid_game.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "Grenade.h"
 #include "Torch.h"
 
@@ -34,6 +34,7 @@
 #include "xrEngine/xr_input.h"
 //
 #include "Actor.h"
+#include "mp/diag/diag.h" // net194
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
@@ -738,12 +739,6 @@ void CActor::Hit(SHit* pHDS)
         HDS.power = hit_power;
         HDS.add_wound = true;
         inherited::Hit(&HDS);
-
-        if (OnServer() && !g_Alive() && HDS.hit_type == ALife::eHitTypeExplosion)
-        {
-            game_PlayerState* ps = Game().GetPlayerByGameID(ID());
-            Game().m_WeaponUsageStatistic->OnExplosionKill(ps, HDS);
-        }
     }
 }
 
@@ -963,12 +958,6 @@ void CActor::Die(IGameObject* who)
                         continue;
                     }
                 }
-
-                if (l_it->object().CLS_ID == CLSID_OBJECT_PLAYERS_BAG)
-                {
-                    l_it->SetDropManual(true);
-                    continue;
-                }
             }
         }
     }
@@ -1141,8 +1130,8 @@ float CActor::currentFOV()
 
 void CActor::UpdateCL()
 {
-    if (OnServer())
-        remote_talk::update(*this); // net162: разговор удалённого игрока прерван на сервере
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
+        mp::server::talk::update(*server, *this); // net162: разговор удалённого игрока прерван на сервере
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
         if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !m_holder)
@@ -1206,12 +1195,13 @@ void CActor::UpdateCL()
     if (Level().CurrentEntity() == this)
         Device.OnCameraUpdated();
 
-    // net50 зонд: "дрожь худа рук и оружия вниз" у второго игрока. Раз в секунду:
-    // сколько кадров актёр смещался вниз/вверх по Y, сколько раз знак dy
-    // менялся (дрожь = много смен знака при стоянии на месте), максимальные
-    // амплитуды и то же для камеры. Обычная ходьба по ровному даёт down~0,
-    // flips~0; проседание с возвратом - down+up с flips каждый кадр.
-    if (Level().CurrentControlEntity() == this)
+    // net50: "дрожь худа рук и оружия вниз" у второго игрока (канал -mp_diag
+    // camera). Раз в секунду: сколько кадров актёр смещался вниз/вверх по Y,
+    // сколько раз знак dy менялся (дрожь = много смен знака при стоянии на
+    // месте), максимальные амплитуды и то же для камеры. Обычная ходьба по
+    // ровному даёт down~0, flips~0; проседание с возвратом - down+up с flips
+    // каждый кадр.
+    if (Level().CurrentControlEntity() == this && mp::diag::enabled(mp::diag::Channel::camera))
     {
         static float s_prev_y = 0.f, s_prev_cam_y = 0.f;
         static u32 s_time = 0, s_frames = 0, s_down = 0, s_up = 0, s_flips = 0;
@@ -1245,8 +1235,8 @@ void CActor::UpdateCL()
         s_prev_cam_y = cam_y;
         if (Device.dwTimeGlobal - s_time >= 1000)
         {
-            Msg("~ cam census: frames=%u down=%u up=%u flips=%u max_down=%.3f max_up=%.3f cam_dy_max=%.3f y=%.3f "
-                "mstate=%08x env=%d",
+            mp::diag::log(mp::diag::Channel::camera,
+                "frames=%u down=%u up=%u flips=%u max_down=%.3f max_up=%.3f cam_dy_max=%.3f y=%.3f mstate=%08x env=%d",
                 s_frames, s_down, s_up, s_flips, s_max_down, s_max_up, s_cam_max, y, mstate_real,
                 int(character_physics_support()->movement()->Environment()));
             s_time = Device.dwTimeGlobal;
@@ -1437,7 +1427,7 @@ void CActor::shedule_Update(u32 DT)
 
     //----------- for E3 -----------------------------
     //	if (Local() && (OnClient() || Level().CurrentEntity()==this))
-    if (Level().CurrentControlEntity() == this && !Level().IsDemoPlay())
+    if (Level().CurrentControlEntity() == this)
     //------------------------------------------------
     {
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
@@ -1481,7 +1471,6 @@ void CActor::shedule_Update(u32 DT)
         {
             f_DropPower = 0.f;
         }
-        if (!Level().IsDemoPlay())
         {
             mstate_wishful &= ~mcAccel;
             mstate_wishful &= ~mcLStrafe;

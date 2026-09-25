@@ -2670,6 +2670,20 @@ RTGI первого отскока поверх отложенного ренд�
 
 ### 16. Звук: xrSound на miniaudio, кодеки и акустика
 
+**25.09: план — `doc/sound_plan.md`.** Решения: два бэкенда за общим
+интерфейсом — OpenAL (legacy, без новых эффектов, по умолчанию до приёмки
+эха) и miniaudio (новый, граф узлов), плюс null для сервера; переключение
+`snd_backend` и `snd_restart` на загруженном уровне. Форматы wav/flac/mp3/ogg
+и 5.1/7.1 (позиционируется только моно). Манифеста нет: формат, частота,
+каналы и длина — из файла, параметры геймплея — у вызывающего, затем
+ogg-комментарий, затем умолчания по типу звука. Оглушение — геймплей (игрок
+и НПС, из событий звука). Замер 25.09: ЗП/ЧН/ТЧ — 12 250/14 509/16 306 ogg,
+все 44,1 кГц, стерео 53/116/0, комментарий v3 почти у всех; `level.snd_env`
+только на трёх уровнях ТЧ, в ЗП нет ни `snd_env`, ни `som` — среда
+определяется лучами по CFORM; без устройства `Scene::play` не порождает
+событий для ИИ (сервер `-nosound`, проверить в S0). Этапы S0–S7. Пункт 3 и
+манифест из пункта 2 ниже заменены этим планом.
+
 Поставлено 23 сентября: следующий модуль на переработку после xrNetServer
 (шаг 14). Что есть сейчас: бэкенд OpenAL (`SoundRender_CoreA`,
 `SoundRender_TargetA`), реверберация EAX/EFX через
@@ -3247,6 +3261,447 @@ Ubuntu gcc Release раз в сутки. `dependabot.yml` — только actio
 строки, уже бывшие UTF-8, не тронуты), пробелы в `src/xrEngine/*.txt`.
 Debug в CI вернётся после I2: зависимости транспорта собраны только в
 Release (/MD), с Debug-движком не слинкуются.
+
+**net175 (24.09) — I2, `xrNet2` → `xrNetServer/transport`.** `git mv`:
+`xrNet2.h` → `transport/transport.h`, `xrNet2_gns.cpp` →
+`transport/transport_gns.cpp`, пространство имён `xrNet2` → `transport`
+(потребители: `NET_Client`, `NET_Server`, `xrGame/xrServer.cpp`). Удалены
+`src/xrNet2` целиком (стенд `probe`, его CMake), `tools/deps/build_net2_probe.cmd`,
+заглушки `xrNetServer/empty/`, пустой `guids.cpp`. Порты
+(`START_PORT_LAN_SV` и др.) — в `xrNetServer/NET_Ports.h` с прежними
+значениями, xrNetServer больше не включает заголовки GameSpy (подготовка
+I3). `NET_Client.cpp`: winsock — только на Windows, на прочих — POSIX
+(`getaddrinfo`/`inet_ntop`). В `.filters` — папки `transport` и `protocol`
+(файлы `NET_*` физически не переносились: пути `xrNetServer/NET_*.h`
+включает весь движок). Зависимости: `build_net2.cmd` собирает protobuf и
+GNS в Release **и Debug** в `build/deps/stage/{Release,Debug}` (старая плоская
+раскладка удаляется скриптом); `xrNetServer.vcxproj` берёт папку по
+конфигурации, в Debug — `libprotobufd.lib`. CMake: `xrNetServer` на
+настоящем транспорте; GNS — готовая сборка через `find_package` или
+подмодуль `add_subdirectory` (нужны системные protobuf и OpenSSL), ночной
+Ubuntu ставит `libprotobuf-dev protobuf-compiler libssl-dev`.
+
+**net176 (24.09) — I2, зависимости транспорта — проекты решения.**
+`tools/deps/build_net2.cmd` (отдельный шаг перед сборкой) удалён. В
+`engine.sln` (папка Externals) — `Externals/protobuf-proj/libprotobuf.vcxproj`
+(84 файла, полная libprotobuf 21.12) и
+`Externals/GameNetworkingSockets-proj/GameNetworkingSockets.vcxproj` (39
+файлов, статическая GNS 1.6.0, OpenSSL из `sdk/`, ICE включён): списки файлов
+и определения сняты с проектов, которые сгенерировал CMake при прежней
+сборке, так что код тот же. Оба — C++17, без `/permissive-`, `/fp:precise`,
+предупреждения выключены (сторонний код); GNS без RTTI и исключений, как у
+CMake. `*.pb.cc/.pb.h` (protoc 21.12) лежат в
+`GameNetworkingSockets-proj/generated/` — protoc в решении не собирается,
+перегенерация описана в `GameNetworkingSockets-proj/README.md`.
+`xrNetServer.vcxproj` ссылается на оба проекта (ProjectReference), папки
+`build/deps/stage` больше нет; конфигурация и рантайм (/MD, /MDd) у
+зависимостей теперь всегда те же, что у движка, — Debug и x86 собираются
+тем же путём. CI: шаги кэша и `build_net2.cmd` убраны из `build.yml`.
+
+**net177 (24.09) — платформы: Windows и Linux, x64 и ARM64.** macOS и
+Android — в планах (их ветки не трогались). Windows: из
+`xray_project_configurations.props` и `engine.sln` убраны Win32 и ARM
+(32-bit) — остались Debug/Mixed/Release/Release Master Gold × x64/ARM64;
+вычищены условия `'$(Platform)'=='Win32'`/`x86` в props и 11 проектах
+(nvapi x86, SSE2, копирование `libcrypto-3.dll`, AssemblerOutput,
+ExcludedFromBuild, SafeSEH); удалены `sdk/libraries/x86`, `sdk/binaries/x86`.
+CMake: корневой `CMakeLists.txt` останавливается на неподдерживаемой
+системе (не Windows/Linux/Darwin/Android) или архитектуре (не
+x86_64/ARM64); из `XRay.Compiler.*.cmake` убраны ветки FreeBSD, ARM 32-bit,
+E2K, PowerPC, SSE2 для 32-bit MSVC; BSD/Haiku-условия в xrCore и imgui,
+хак lcc (E2K) в xrGame. Код: `Common/Platform.hpp` — `#error` на BSD,
+Haiku, 32-bit x86/ARM, RISC-V, PowerPC, E2K (оставшиеся в ~25 файлах ветки
+этих макросов мертвы — вычищаются по мере правок); удалены
+`Common/PlatformBSD.inl`, `Externals/sse2rvv` (RISC-V, не подключался).
+Ночной CMake — Ubuntu x86_64 и ARM64. Пробел: для Windows ARM64 в
+`sdk/libraries/ARM64` есть только ogg/theora/vorbis/lzo — нет OpenAL,
+libcrypto, BugTrap, jpeg, mimalloc, Discord, Ansel; ARM64 соберётся, но не
+слинкуется, пока их нет.
+
+**net178 (24.09) — упаковка и старые утилиты MP.** Удалены упаковка под
+дистрибутивы Linux от OpenXRay (`ArchLinux/`, `debian/`, `misc/flatpak`,
+`cmake/XRay.Packaging.cmake` — cpack) и утилиты старого мультиплеера
+`src/utils/mp_balancer`, `src/utils/mp_gpprof_server` (в сборку не входили,
+держали Win32). `install()` в CMake и `misc/linux` (desktop-файлы, иконки)
+оставлены. `checks.yml` больше не исключает `mp_gpprof_server/libraries`.
+
+**net179 (24.09) — геймдата репозитория в одном месте, `res/`.**
+`sdk-python/gamedata-presets` → `res/games` (`git mv`; `soc|cs|cop` с
+`fixes/` и `defaults/`), `res/gamedata` — слой движка OpenXRay, как был;
+`res/README.md` описывает раскладку. `sdk-python/sdk/compat.py` берёт правки
+из `res/games`. В `res/games/cop/fixes` добавлены правки ЗП, которые жили
+только в папке игры и не были в репозитории: `xr_meet.script` (net173),
+`bind_stalker`/`sound_theme`/`xr_motivator` (отложенные голоса НПС), `_g`
+(прогрев схем), `object_collection`/`sim_board` (`callstack()`),
+`smart_terrain`, `ui_mm_main*.xml` (без «Сетевой игры») — найдены сравнением
+`gamedata/` с `rawdata/` игры. Для ЧН и ТЧ (без `rawdata/`) — по файлам
+`.bak`/`.stock` рядом: добавлены ЧН `configs/localization.ltx`, во все три —
+`fsgame_client.ltx` (профиль клиента на той же машине) и
+`defaults/_appdata_client/user.ltx`; `defaults/` обновлены по рабочим
+установкам. `anims/*.bak` ТЧ — оригиналы игры, не правки.
+
+**net180 (24.09) — сборка решения не встаёт.** `xray_build.props`:
+`UseMultiToolTask` + `EnforceProcessCountAcrossBuilds` — один пул компиляций
+на всё решение вместо `/MP` в каждом проекте (при полной пересборке
+стартовало ядер² `cl.exe`, память кончалась, сборка висела на первом шаге).
+
+**net181 (24.09) — I3: GameSpy и старые режимы мультиплеера удалены.**
+Удалены проект `xrGameSpy`, `Externals/GameSpy` (+`GameSpy.vcxproj`, запись
+в `.gitmodules`), `utils/mp_configs_verifyer` и из xrGame ~220 файлов:
+режимы DM/TDM/AHunt/CTA (`game_sv_*`/`game_cl_*`/`UIGame*`, `game_sv_mp`,
+`game_cl_mp`), `CActorMP`/`CSE_ActorMP`, наблюдатель (`CSpectator`),
+`CMPPlayersBag`, CTA-артефакт, MP-интерфейс (покупка, статистика, голосования,
+админ-меню, список серверов и карт, CD-key), логин/аккаунт/профили GameSpy,
+античит-дампы (`IAnticheatDumpable`, `configs_dumper`, скриншоты с
+клиентов), `WeaponUsageStatistic`, бан-лист по cd-key, digest клиента и
+сетевое демо MP (`Level_network_Demo`, `DemoInfo`, `demoplay_control`,
+`message_filter`, `KERNEL:start_mp_demo`; камерное `demo_play/demo_record`
+остались). Что пережило и куда:
+- сетевые консольные команды (`net_*`, `sv_listplayers`, `sv_kick_id`,
+  `sv_no_auth_check`, `sv_client_reconnect_time`, `net_compressor_*` и др.)
+  — `console_commands_net.cpp`, остальное из `console_commands_mp.cpp` ушло
+  с режимами;
+- имя игрока — `RegistryFuncs` (`GetPlayerName_FromRegistry`,
+  `player_name_max_length` вместо `GP_UNIQUENICK_LEN`); `player_account` —
+  только имя (формат пакета player state стал короче: без profile id, клана,
+  онлайна, наград); `CUIOptConCom` — только `mm_net_player_name`;
+- `CMainMenu` без GameSpy/патчей/скачивания карт; `EErrorDlg` — 7 общих
+  диалогов, `static_assert` на совпадение с шаблонами, слот на каждый шаблон
+  (раньше `pop_back` сдвигал индексы); `GetGameVersion` (сборка движка),
+  `GetGSVer` оставлен именем для стоковых скриптов;
+- подключение клиента: проверка хэша геймдаты → подтверждение; ветка
+  cd-key → digest → бан-лист убрана (`xrServer::AttachNewClient`,
+  `OnBuildVersionRespond`), `xrClientsPool` сравнивает только имя;
+- фабрика: актёр всегда `CActor`/`CSE_ALifeCreatureActor`
+  (`CObjectItemClientServerSingleMp` удалён), CLSID режимов/CTA/сумки убраны.
+Скрипты `res/gamedata`: удалены `ui_mp_main`, `ui_mm_mp_gamespy`,
+`ui_mm_mp_localnet` и разметка `ui_mm_mp*`/`mp_buy_menu*`; из главного меню
+— «Сетевая игра» и логин, из опций — прогресс патча и «проверить
+обновления». Не тронуто (этап R): `EGameIDs` и проверки
+`GameID() != eGameIDSingle`, поля DM в `game_PlayerState`, MP-сообщения
+в `xrMessages.h`/`NET_Messages.h`, ключи `secure_messaging`, страница сети
+в `CUIMMShniaga` (необязательная, в разметке её больше нет).
+Первый запуск упал в конструкторе главного меню: игры грузят свои
+распакованные `ui_main_menu.script`/`ui_mm_opt_main.script` из папки игры, а
+не из `res/gamedata`, и стоковые вызывали `GetLoginMngr`/`GetPatchProgress`.
+Для всех трёх игр правленые копии (без MP-меню, логина, патчей, «проверить
+обновления») положены в папку игры (оригинал рядом как `.stock`) и в
+`res/games/<игра>/fixes`; у ЧН ещё `ui_mm_main*.xml` без `btn_multiplayer`.
+У ТЧ разметка меню в архиве — кнопка «Сетевая игра» осталась и ничего не
+делает. Второе: клиент писал `cannot resolve host '127.0.0.1'` — `getaddrinfo`
+без `WSAStartup`. Его делал GameSpy при создании `CMainMenu`, а GNS — только
+в `transport::initialize`, которая идёт после разрешения имени;
+`resolve_host` (`NET_Client.cpp`) теперь сам держит ссылку WinSock.
+
+**net182 (24.09) — окно клиента: мышь без фокуса и меню по ESC.**
+- `CInput::OnFrame`: окно без `SDL_WINDOW_INPUT_FOCUS` ввода не получает,
+  события клавиатуры/мыши/геймпада выбрасываются. С `rs_always_active` SDL
+  слал `SDL_MOUSEMOTION` окну клиента, когда курсор просто проходил над ним,
+  и камера сбивалась при работе во втором окне.
+- Клиент-марионетка в меню ведёт себя как сетевой: `CMainMenu::Activate` не
+  останавливает ему таймер и кадр уровня (время мира серверное),
+  `CanBePaused()` для него ложно, клавиша паузы не работает; надпись «пауза»
+  не показывается. Шняга даёт ему `menu_main_mm` (вернуться, настройки,
+  отключиться, выход) вместо одиночного (сохранить/загрузить).
+- Если окно меню не создалось (ошибка `ui_main_menu`, пропущенная в диалоге
+  Lua), пауза откатывается и в лог пишется причина — раньше оставались
+  пауза и курсор без меню.
+- `ui_main_menu.script` трёх игр и `res/gamedata`: ESC в меню возвращает в
+  игру и без `db.actor` у клиента (`alife() == nil`), «Отключиться»
+  спрашивает про отключение, а не про выход из одиночной игры.
+
+**net183 (24.09) — оконный режим как у Source.**
+- Мышь в меню: `CInput::SetUIPointerMode` (включает `CMainMenu::Activate`).
+  В оконных режимах, пока открыто меню, окно не запирает мышь и не держит
+  относительный режим: курсор игры идёт за системным (`CUICursor` берёт
+  абсолютные координаты, пока мышь не относительная) и на краю окна выходит
+  в систему. В игре захват прежний.
+- Окно с рамкой (`vid_window_mode st_opt_windowed`) создавалось в (0, 0)
+  клиентской областью - заголовок уезжал за верх экрана. При переходе в этот
+  режим окно ставится в рабочую область монитора (без панели задач), по
+  центру, если помещается (`place_bordered_window`, `Device_mode.cpp`).
+
+**net184 (24.09) — меню по ESC у клиента пустое.** Зонды: окно меню создано,
+стоит в списке и рисуется каждый кадр, кадры выводятся, консоль поверх видна
+- но у корня окна `rect(0 0 0 0) children=0`, а в меню до загрузки уровня
+тот же класс даёт фон, шнягу и версию. Причина - net158: у марионетки
+`CObjectItemScript::cpp_bases_only` создаёт скриптовые классы из C++
+предков (Lua-часть объектов мира - дело хоста), и под это попадало окно
+`MAIN_MNU`: вместо `ui_main_menu.main_menu` - голый `CUIScriptWnd`.
+`CMainMenu::ReloadUI` создаёт меню с выключенным `cpp_bases_only`. Зонды
+убраны.
+
+**net185 (24.09) — R0 рефакторинга: основа без кода игры** (doc/refactor_mp.md §7).
+- Тесты: `Externals/doctest` (2.4.11, один заголовок), проект `src/xrTests`
+  (vcxproj в `engine.sln` и CMake + `add_test`). Первые тесты — `NET_Packet`
+  (round-trip всех типов, `w_stringZ`, `r_elapsed`), вложенность и
+  `thread_local` у `player_context`, `mp/core`.
+- `src/xrGame/mp/`: пока `core/expect.h` (`XR_EXPECT` — проверка, живая в
+  Release, с подменяемым приёмником для тестов) и `core/ids.h` (`ObjectId` —
+  `enum class` без неявных преобразований, затравка для R2). Файлы `mp/**`
+  собираются с `/W4 /permissive- /we4062 /we4700 /we4701`
+  (`xrMpStrictOptions` в `xray_build.props`; в CMake — `XRAY_MP_STRICT_OPTIONS`,
+  для gcc/clang `-Werror=switch/uninitialized/return-type`).
+- luacheck: `res/.luacheckrc` генерирует `tools/lua/gen_luacheckrc.py` (имена
+  движка из `lua_help` трёх игр, модули скриптов, классы luabind), проверка
+  `tools/ci/luacheck_gate.py` против базовой линии (35 предупреждений стоковых
+  скриптов — «новое» ломает, «исчезло» — подсказка обновить). Первой находкой
+  стал `zone_no_weapon.script` ТЧ: комментарий `//` вместо `--` в строке 8 —
+  синтаксическая ошибка, скрипт не загружался (исправлен в `res` и в папке игры).
+- Метрика `tools/metrics/db_actor.py` и ворота `tools/ci/gates.py`: в `mp/` нет
+  `IsPuppetClient`/`IsGameTypeSingle`/`VERIFY(`; `namespace netNNN` вне
+  `mp/diag` и `db.actor` по файлам `res/` не растут (`tools/ci/baseline/gates.json`).
+- CI: `build.yml` запускает `xrTests.exe`, `cmake.yml` — `ctest`; в `checks.yml`
+  задания `gates` и `luacheck`, clang-format 21 обязателен целиком для
+  `src/xrGame/mp` и `src/xrTests`. `src/.clang-format` не читался clang-format
+  ≥ 17 (`AlignConsecutiveShortCaseStatements` — структура, `InsertTrailingCommas:
+  None`, `QualifierOrder` без `QualifierAlignment: Custom` — ошибка) — исправлен.
+  К тому же он, как и `res/.luacheckrc`, попадал под `.*` в `.gitignore` и в
+  репозиторий не входил: проверка «изменённых строк» в CI шла со стилем LLVM
+  по умолчанию. Оба файла теперь исключены из правила.
+  Локально всё сразу: `python tools/ci/run_checks.py`.
+
+**net186 (24.09) — R1: протокол сообщений игрока** (doc/refactor_mp.md §5.1–5.2).
+- `src/xrGame/mp/protocol/`: восемь `GE_PLAYER_*` описаны структурами (`use.h`,
+  `talk.h`, `trade.h`, `upgrade.h`, `present.h`, `pda.h`) с одной функцией
+  `serialize(ar)`: ею же пишет `Writer`, читает `Reader`, меряет `Sizer`
+  (`codec.h`). Асимметрия записи и чтения невозможна по построению.
+- `Reader` не доверяет пакету: чтение за конец, строка без нуля, список
+  длиннее предела, неизвестная операция (`wire_valid`), лишние байты в конце —
+  сообщение отбрасывается целиком (`! net186 <имя>: malformed`). Раньше
+  `NET_Packet::r` в Release читал за границу буфера (`VERIFY` пуст).
+  `Writer` не выходит за 16 КБ пакета и откатывает недописанное.
+- Реестр `messages.h`: `msg_traits<PlayerMsg::X>` — событие, имя, нагрузка в
+  каждую сторону. Из него строятся белый список сервера
+  (`xrServer::Process_event`: от клиента только `to_server`, только от
+  владельца актёра), имена переписи (`net153_event_name`; `upgrade_intent`
+  стал `upgrade`) и разбор у получателя (`CActor::OnPlayerMsg` →
+  `receive<Side>`). Сообщение без `msg_traits`, нагрузка без обработчика,
+  перечисление без `wire_valid`, отправка вида на сервер — не собираются.
+- Отправка — `player_msg::to_server/to_client` (`player_msg.h`): событие
+  берётся из реестра по типу нагрузки (`event_of<P>`). Ручных `w_*`/`r_*` в
+  восьми сообщениях не осталось; `id` в сообщениях — `mp::ObjectId`.
+- Обработчики `use` и `trade` вынесены из `switch` в
+  `CActor::OnPlayerUse/OnPlayerTrade` (в `mp/server` — на R3).
+- Формат байт не менялся (тест «wire format»). Тесты `xrTests/test_protocol.cpp`:
+  round-trip всех сообщений на случайных данных, каждый обрезанный пакет,
+  лишний байт, неизвестные операции, предел списков и пакета, приём по реестру.
+
+**net187 (24.09) — R2: роли, жетоны, сессия** (doc/refactor_mp.md §4, §5.3).
+- `mp/core/role.h`: роль процесса — `none` / `server` / `client` (уровень без
+  сервера; после I3 это и есть «марионетка»). Жетоны `ServerAuthority` и
+  `ClientView` создаются только `as_server()` / `as_client()` и только в своей
+  роли. Серверные функции модели 17a принимают `const ServerAuthority&`
+  (`remote_talk::start/select/close/update`, `remote_upgrade::server_handle`,
+  `pda_projection::server_update`, `player_present::set_actor_*`,
+  `CActor::OnPlayerUse/OnPlayerTrade`, `player_msg::to_client`), клиентские —
+  `const ClientView&` (применители видов, `player_msg::to_server`). Жетон
+  берут точки входа: приём сообщения (`CActor::OnPlayerMsg`), кадр
+  (`CActor::UpdateCL`, `CLevel::OnFrame`), вызовы скриптов, кнопки UI.
+  Серверную функцию без жетона не вызвать — не соберётся; жетоны разных
+  сторон не преобразуются друг в друга (тест `test_mp_core.cpp`).
+- `mp/core/session.h`: `owner_of(server, actor)` — клиент-владелец актёра, одна
+  функция вместо четырёх копий `owner_client`/`remote_owner` (разговор,
+  апгрейд, ПДА, вид игрока); `send_to_owner(server, actor, payload)`.
+- `IsPuppetClient()` в путях отправки намерений (use, торговля, апгрейд,
+  разговор) заменён ролью. `player_context.h` перенесён в `mp/core` как есть.
+- Первые `.cpp` в `mp/` (`role.cpp`, `session.cpp`) — со строгими флагами
+  каталога; заголовки движка вне PCH подключаются под `warning(push, 2)`.
+  PCH собран на уровне движка, поэтому у правила `mp\**\*.cpp` ещё `/wd4652`
+  (иначе «уровень предупреждений не совпадает с PCH» под `/WX` — ошибка).
+
+**net188 (24.09) — ТЧ: «Beer from the creator of 'O_PHYS_S'» при входе клиента.**
+Сервер падал в `xrServer::Process_update` (id 284, прочитано 307 байт при
+заявленных `size`): размер обновления объекта в `M_UPDATE`/`M_UPDATE_OBJECTS` —
+`u8`, а физобъект с net161 пишет позу каждого элемента (28 байт), и при
+поздней пересылке (net170, эпоха при входе игрока) объект из 8+ элементов
+перерос 255 байт — размер обрезался, чтение уходило в соседа. Проявилось на
+ТЧ (первый такой объект рядом с игроком на Кордоне), не связано с R1/R2.
+Размер стал `u16` во всех четырёх местах формата: `CObjectList::net_Export`/
+`net_Import` (xrEngine), `xrServer::Process_update`, сборка обновлений сервера
+(`xrServer.cpp`, `w_chunk_open16`). Падение клиента в `CLevel::ClearAllObjects`
+(`pObj->H_Parent()==NULL`) в том же прогоне — следствие: сервер умер, пока
+клиент грузил уровень.
+
+**net189 (24.09) — ТЧ: «actor is nil» в схеме НПС при старте сервера.**
+`xr_walker` → `xr_logic.try_switch_to_another_section(npc, st, db.actor)` →
+`abort` (в логе ещё и сломанный `printf` ТЧ: `%s` без аргумента). Гонка
+загрузки бесголового сервера: в одном прогоне первый кадр шёл 4,2 с и актёр
+хоста (`net130: g_actor = #0`, биндер `actor net spawn`) появлялся раньше
+первого `Think` НПС, в другом — порция спавна с НПС обогнала актёра. В
+одиночной игре актёр спавнится первым. `CAI_Stalker::simulate`: на сервере без
+`g_actor` планировщик НПС не обновляется (ни `Think`, ни `ProcessScripts`) —
+до спавна актёра хоста, то есть на первые кадры уровня.
+
+**net190 (24.09) — R3: намерения игрока в `mp/server`** (doc/refactor_mp.md §2, §4).
+- Обработчики переехали без изменения логики: `use.cpp` и `trade.cpp` (из
+  `CActor::OnPlayerUse/OnPlayerTrade`, `Actor_Events.cpp`), `talk.cpp`
+  (серверная половина разговора из `actor_communication.cpp`), `upgrade.cpp`
+  (серверная половина `remote_upgrade.cpp`), `present.cpp` (адресация «вида
+  игрока» из `level_script.cpp`). Клиентские половины (`remote_talk::apply_view`,
+  окно апгрейда, `player_present::client_apply`) остались на месте — это R4.
+- Диспетчер `mp::server::on_intent` (`intents.cpp`): `CActor::OnPlayerMsg` на
+  сервере отдаёт ему пакет, нагрузка — обработчику по реестру.
+- `IntentGuard` (`intent_guard.h`): `require_talking_to`, `require_held_by`,
+  `require_near` и `reject`; отказ — одна строка
+  `! mp intent <имя> rejected: actor #<id>: <причина>` вместо трёх форматов
+  net158/net166/net171. Решения — чистые функции `mp/server/rules.h`
+  (тесты `test_intent_rules.cpp`: чужая сделка, закрытый разговор, предмет на
+  земле, дистанция, деньги).
+- Файлы `mp/**/*.cpp` собираются с `/external:I` для `src`, `Externals`, `sdk`
+  и `ExternalWarningLevel=Level2`: `/W4` и `/we*` действуют на код `mp/`, а не
+  на шаблоны движка и luabind, которые он разворачивает. `.obj` файлов `mp/` —
+  в подкаталогах `IntDir` (`ObjectFileName=$(IntDir)%(RelativeDir)`): первая
+  сборка R3 положила `mp\server\trade.obj` поверх `trade.obj` игры, и
+  компоновщик не нашёл `CTrade`.
+- Попутно — Linux/CMake: `Level.h`, `xrServer.h`, `game_sv_base.h` на
+  не-Windows подключали `xrNetServer/empty/`, удалённый в I2 (net175); CMake
+  переведён на C++20 (как `engine.sln`): протокол R1 требует концептов.
+
+**net191 (24.09, зонд) — ЗП, сцена zat_b20: экран остаётся чёрным.** Дымовой
+прогон R3: все команды вида дошли до клиента (`present <- op` 4, 5, 2 —
+`disable_ui`; 15, 15 — затемнение; 18, 17 — телепорт), дальше сцена стоит.
+`zat_b20_quest_line.ltx`: `sr_idle@enable_ui` ждёт инфопоршень
+`zat_b20_stop_postprocess`, его ставит Ной (`zat_b20_noah_teleport.ltx`,
+`on_signal = ready | {=see_actor}`) — Ной должен увидеть актёра. Сцена в
+прогонах встретилась впервые (в прежних логах `zat_b20_actor` нет) — не
+регрессия R1–R3, а дыра модели: зрение НПС по актёру удалённого игрока. Зонд в
+`CScriptEntity::CheckObjectVisibility`: раз в секунду на НПС, спросившего
+`see` про актёра, — результат, память, список `Feel::Vision`, дистанция,
+освещённость, флаги пространства.
+Замер (25.09): Ной в 4,4 м, `feel=1` (геометрически виден), `memory=0`,
+`lum=0.000` — во всех 698 строках у всех НПС. Освещённость объекта считает
+рендер (`CROS_impl::update` при построении кадра), безголовый сервер ничего не
+рисует — `get_luminocity()` всегда 0, и НПС на нём видят живых только в
+пределах `always_visible_distance`. Касается не только сцены: любое зрение НПС
+на бесголовом сервере (бой, `see_actor` в логике). Исправление:
+`CVisualMemoryManager::object_luminocity` при `g_headless` берёт оценку по погоде
+сервера (`headless_luminocity`: окружение + небо + солнце, небо и солнце — если
+луч к солнцу не упирается в статику; раз в 500 мс на объект). Проверка
+(25.09): `lum` 1.000 снаружи, 0.020 под крышей; Ной видит актёра, сцена
+проходит (камера, `enable_ui`). Зонд снят.
+
+**net192 (25.09) — R4: клиентская сторона в `mp/client`** (doc/refactor_mp.md §2).
+- Применители видов переехали без изменения логики: окно разговора
+  (`talk.cpp`, из `actor_communication.cpp`), окно апгрейда (`upgrade.cpp`,
+  весь клиентский `remote_upgrade.cpp`: кэш видов, намерения, `apply`), «вид
+  игрока» (`present.cpp`, из `level_script.cpp`; функции `level.*`, которые он
+  зовёт, объявлены в `level_script_view.h`). `remote_talk.h`,
+  `remote_upgrade.h/.cpp`, `player_present.h` удалены.
+- Диспетчер `mp::client::on_view` (`views.cpp`): `CActor::OnPlayerMsg` в роли
+  клиента отдаёт ему пакет (как серверу — `mp::server::on_intent`).
+- Намерения — только через `mp/client`: `use_object`, `trade`
+  (`intents.h`), `talk::select/close`, `upgrade::request/install/repair`. Окна
+  (`CUITalkWnd`, окна апгрейда) и `CTrade` пакетов не собирают;
+  `remote_upgrade::remote()` стал `mp::client::upgrade::active()` (роль, не
+  режим игры).
+- Клиентская половина ПДА (`pda_projection::client_receive` и разделы) —
+  на R5.
+
+**net193 (25.09) — R5: ПДА — разделы в `mp/protocol`, сбор на сервере, применение на клиенте** (doc/refactor_mp.md §2).
+- Формат всех семи разделов — сообщения кодека в `mp/protocol/pda.h`:
+  `PdaMap`, `PdaPositions`, `PdaTasks`, `PdaNews`, `PdaPlayer`, `PdaTrade`,
+  `PdaStats`. Раздел больше пакета, поэтому кодек теперь пишет и читает не
+  только `NET_Packet`, но и вектор байт (`BasicWriter<PacketOut|BytesOut>`,
+  `BasicReader<PacketIn|BytesIn>`, `encode`/`decode`); прежний API
+  (`write`/`read`/`encoded_size`) не менялся. Резка на куски —
+  `split_section`, сборка — `PdaAssembly`; `PdaChunk.section` — перечисление
+  `PdaSection` (тот же байт; неизвестный раздел отвергается при чтении).
+- Байты разделов изменились только там, где состояние движка шло без длины:
+  метка (`CMapLocation::save`) — `bytes<u16>`, новость
+  (`GAME_NEWS_DATA::save`) — `bytes<u32>`, активные задания — список с
+  числом. `player`, `trade`, `stats`, `pos` — прежняя раскладка (тест
+  держит её для `player` и `trade`). Сервер и клиент — одна сборка.
+- Сборка кусков строже: кусок не той длины или число кусков, не
+  сходящееся с размером раздела, сбрасывает сборку (раньше копировалось,
+  что влезет). Раздел, который не разбирается, отбрасывается целиком с
+  записью `! net193 pda <- ...` (раньше `IReader` читал мусор).
+- `mp/server/pda.cpp` — сбор из мира (метки с CRC состава без позиций,
+  задания, новости добавкой, деньги, цены у собеседника, статистика Lua от
+  имени актёра); `mp/client/pda.cpp` — применение (задания на месте, метки
+  разницей, цены, статистика, новости). UI и `CTrade` зовут
+  `mp::client::pda::trade_price/stat/named_string/achievement`.
+  `pda_projection.h/.cpp` удалены. Логика и порядок разделов (метки раньше
+  заданий) прежние, строки лога `net163 pda` тоже.
+- Тесты `xrTests/test_pda.cpp` (9 случаев): round-trip всех разделов с
+  обрезкой и лишним байтом, раскладка `player`/`trade`, инварианты новостей
+  и цен, откат `encode`, резка и сборка при размерах 0…5×12 КБ, сбои сборки
+  и восстановление с куска 0, раздел целиком через пакеты, неизвестный
+  раздел.
+
+**net194 (25.09) — R6: диагностика в `mp/diag`, ключ `-mp_diag`** (doc/refactor_mp.md §3–4).
+- Сняты зонды закрытых задач: поза и курс монстров net148/net150/net151
+  (`CustomMonster.cpp`, `base_monster.cpp`; держали карту указателей на
+  монстров, которая не чистилась), перепись биндеров net157
+  (`script_binder.cpp`; строка `! net157: script binder ... threw in update`
+  осталась), перепись физики net161 (`PhysicObject.cpp`; сама доводка
+  элементов осталась). Исправление net149 — марионетка монстра считает кости
+  каждый кадр — стало штатным кодом, ключ-эксперимент `-net148_nobones` убран.
+- Переписи по умолчанию выключены. Ключ `-mp_diag <каналы через запятую>`
+  (`all` или ключ без списка — все): `events` (события M_EVENT клиента и
+  сервера и исходы запросов владения, бывший net153, `mp/diag/census`),
+  `stalkers` (стороны сталкеров и кадры позы марионеток, шаг 8a), `anim`
+  (наборы анимаций визуала), `camera` (дрожь камеры net50), `timing`
+  (`net_Update`, net140), `frame` (кадр движка; xrEngine печатает при
+  `g_frame_census`, флаг ставит xrGame). Все строки — `~ diag.<канал>: ...`;
+  при старте уровня — `* diag: channels [...]`. Разбор ключа — constexpr,
+  тесты `xrTests/test_diag.cpp`.
+- Сторож зависаний net165 — `mp/diag/hang_watchdog` без изменения логики,
+  по-прежнему включён всегда (`-no_hang_watchdog`, `-hang_ms`); строки
+  `* diag.hang: watchdog on` и `! diag.hang: main thread stuck ...`.
+- Прогрев голосов сталкеров (поток net168, стоп-кран net157/net161) —
+  `ai/stalker/stalker_voice_warmup.{h,cpp}`: не диагностика, поэтому не в
+  `mp/diag`. Строка `net161 voice warm-up at level destroy` прежняя.
+- `namespace netNNN` в коде не осталось, базовая линия ворот
+  (`tools/ci/baseline/gates.json`, `net_namespaces`) — пустая.
+- Не тронуты: одиночные строки событий (`net127` выход/переподключение,
+  `net130`, `net139` шаг часов, `net171`, `net173`) и метрика `db.actor`
+  net172 раз в минуту — она нужна R7.
+
+**net195 (25.09) — S0 звука: перепись `-snd_diag`** (doc/sound_plan.md §7).
+- Счётчики xrSound (`sound_census()`): создание звука (отказ — нет
+  устройства / нет файла), просьбы сыграть (отказ — нет устройства / нет
+  дескриптора), выдача голоса и вытеснение, события для ИИ
+  (`Event_Propagade`), голоса занятые максимум, эмиттеры максимум, время
+  `update`. Счётчики уровня (`IGame_Level`): события, дошедшие до уровня, по
+  классу источника (оружие, монстр, предмет, мир, аномалия), адресаты
+  (`Feel::Sound`) и доставленные `feel_sound_new`.
+- Строка `~ snd.census: ...` раз в 5 с только с ключом `-snd_diag`,
+  счётчики накопительные.
+- Вопрос замера: на сервере `-headless -nosound` `Scene::play` выходит до
+  эмиттера (`!bPresent`) — должны быть `play_no_device` > 0 при
+  `registered=0`, то есть ИИ сервера ничего не слышит.
+- Прогон 25.09 10:05 (ЗП, только клиент с `-snd_diag`; сервер шёл без
+  ключа — его замер повторить): отказов нет (`no_device=0`,
+  `no_source=0`); создано 11 396 звуков, просьб сыграть 11 997; **голосов
+  не хватает** — `busy_max=32` из 32, голос выдан 26 154 раза, из них
+  22 971 (88 %) с вытеснением чужого звука; эмиттеров одновременно до 633;
+  `update` в среднем 0,22 мс, худший 35,6 мс. События для ИИ на клиенте:
+  3157 (оружие 2115, монстры 1042), доставлено 8024 адресатам.
+  Вывод для плана: 32 голоса — узкое место уже сейчас, число голосов — в S1
+  (OpenAL: сколько даст устройство) и S4.
+
+**net196 (25.09) — вылет в `str_container::clean` при выходе в меню.**
+- Стек: `CMainMenu::Activate` → `stat_memory` → `mem_compact` →
+  `str_container::clean` (xrstring.cpp:209), клиент того же прогона. Первый
+  такой вылет в логах.
+- Механизм: счётчик ссылок `str_value::dwReference` менялся обычным `++/--`
+  из нескольких потоков — главного, TaskScheduler (подкачка звука) и потока
+  прогрева голосов (net168: `prefetch` → `CSoundRender_Source::load` берёт
+  `shared_str` имени файла). Потерянное обновление даёт ноль у живой строки,
+  `clean()` её освобождает, следующая запись владельца портит кучу — и
+  следующий `clean()` идёт по битой цепочке. Второе окно: `dock()` отдавал
+  строку со счётчиком 0 уже после выхода из замка, и `clean()` на другом
+  потоке мог освободить её до увеличения счётчика у вызывающего.
+- Исправление: счётчик — через `std::atomic_ref<u32>` (`str_ref_add`,
+  `str_ref_sub`), раскладка `str_value` прежняя; `dock()` берёт ссылку под
+  замком пула, `shared_str::_set(pcstr)` больше не увеличивает её сам;
+  `clean()` читает счётчик атомарно. Тест `xrTests/test_shared_str.cpp`:
+  4 потока × 100 000 взятий/копий одной строки при непрерывном `clean()` на
+  главном потоке, в конце у строки ровно одна ссылка.
+- Тот же приём (`++/--` без атомарности) в `smem_value` (`xrsharedmem.h`) —
+  не тронут: из потоков звука его не зовут; проверить при следующем вылете
+  в куче.
 
 **Остаётся в 17:** 17.6 — по замеру: разрез `actor_binder`, мировые места
 чтения `db.actor`, реестры «на игрока»; актёры всех игроков в A-Life.

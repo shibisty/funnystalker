@@ -8,7 +8,7 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "pda_projection.h" // net169
+#include "mp/client/pda.h" // net169, net193
 #include "Level.h" // net169
 
 CUIAchievements::CUIAchievements(CUIScrollView* parent)
@@ -48,7 +48,7 @@ void CUIAchievements::Update()
     bool value = false;
     if (Level().IsPuppetClient())
     {
-        if (!pda_projection::client_achievement(m_functor_str, value))
+        if (!mp::client::pda::achievement(m_functor_str, value))
             return;
     }
     else

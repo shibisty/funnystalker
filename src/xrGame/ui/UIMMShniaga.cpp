@@ -11,9 +11,7 @@
 #include <math.h>
 #include "Actor.h"
 #include "saved_game_wrapper.h"
-#include "login_manager.h"
 #include "MainMenu.h"
-#include "xrGameSpy/GameSpy_Full.h"
 #include "UIHelper.h"
 
 extern string_path g_last_saved_game;
@@ -121,7 +119,10 @@ void CUIMMShniaga::InitShniaga(CUIXml& xml_doc, LPCSTR path)
     }
     else
     {
-        if (GameID() == eGameIDSingle)
+        // net182: у клиента-марионетки одиночные пункты (сохранить, загрузить,
+        // последнее сохранение) бессмысленны - мир и сейвы на сервере. Ему
+        // сетевое меню: вернуться, настройки, отключиться, выход.
+        if (GameID() == eGameIDSingle && !Level().IsPuppetClient())
         {
             VERIFY(Actor());
             if (Actor() && !Actor()->g_Alive())

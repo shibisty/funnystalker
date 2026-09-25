@@ -457,7 +457,6 @@ target_include_directories(xrCore
 target_link_libraries(xrCore
     PUBLIC
     pthread
-    $<$<PLATFORM_ID:FreeBSD,OpenBSD,NetBSD,DragonFlyBSD>:execinfo>
     SDL2::SDL2
 
     PRIVATE
@@ -467,7 +466,7 @@ target_link_libraries(xrCore
     LZO::LZO
 )
 
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "OpenBSD" AND NOT CMAKE_SYSTEM_NAME STREQUAL "NetBSD" AND NOT WIN32 AND NOT HAIKU)
+if (NOT WIN32)
     target_link_libraries(xrCore
         PRIVATE
         dl

@@ -37,7 +37,6 @@ void XRNETSERVER_API fill_auth_check_params(xr_auth_strings_t& ignore, xr_auth_s
     check.push_back(shared_str("xrCDB"));
     check.push_back(shared_str("xrCore"));
     //check.push_back(shared_str("xrGame"));
-    check.push_back(shared_str("xrGameSpy"));
     check.push_back(shared_str("xrMaterialSystem"));
     check.push_back(shared_str("xrNetServer"));
     check.push_back(shared_str("xrParticles"));

@@ -11,7 +11,6 @@
 #include "WeaponAmmo.h"
 
 #include "Actor.h"
-#include "Spectator.h"
 #include "game_cl_base.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
@@ -209,12 +208,7 @@ void CShootingObject::StartParticles(
     pParticles = CParticlesObject::Create(particles_name, (BOOL)auto_remove_flag);
 
     UpdateParticles(pParticles, pos, vel);
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
     bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
     // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
     if (ShadowOfChernobylMode)
@@ -300,12 +294,7 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
     particles_pos.c.set(play_pos);
 
     pShellParticles->UpdateParent(particles_pos, parent_vel);
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
     bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
     // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
     if (ShadowOfChernobylMode)
@@ -338,12 +327,7 @@ void CShootingObject::StartFlameParticles()
     m_pFlameParticles = CParticlesObject::Create(m_sFlameParticlesCurrent.c_str(), FALSE);
     UpdateFlameParticles();
 
-    CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
     bool in_hud_mode = IsHudModeNow();
-    if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
     // XXX: Particle positions in Shoc configs were made for disabled hud mode
     // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
     if (ShadowOfChernobylMode)

@@ -100,8 +100,13 @@ void CSoundRender_Core::_restart()
 
 CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_type)
 {
+    SoundCensus& census = sound_census(); // net195
+    ++census.create;
     if (!bPresent)
+    {
+        ++census.create_no_device;
         return nullptr;
+    }
 
     string_path fn;
     xr_strcpy(fn, fName);
@@ -110,7 +115,10 @@ CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_
 
     CSoundRender_Source* handle = i_create_source(fn);
     if (!handle)
+    {
+        ++census.create_no_source;
         return nullptr;
+    }
 
     auto* snd = xr_new<CSound>(handle);
 

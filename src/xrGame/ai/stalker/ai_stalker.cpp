@@ -84,59 +84,8 @@
 #include "map_manager.h"
 #endif // DEBUG
 
-#include <condition_variable> // net168
-#include <deque> // net168
-#include <functional> // net168
-#include <mutex> // net168
-#include <thread> // net168
-
-// net168: прогрев голосов - на своём потоке, а не в TaskScheduler.
-//
-// Клиент 23.09 (19:26) упал в xrJobs::Graph::Run -> TaskManager::CreateTask
-// (Jobs.cpp:239) без верхних кадров, когда к нему разом вышла в онлайн группа
-// сталкеров (метки +15, марионеток 19). Механизм: задачи TaskManager живут в
-// кольцевом распределителе на поток (TaskManager.cpp: 4096 задач, проверка
-// переполнения - только VERIFY, в Release её нет). Он рассчитан на задачи
-// длиной в кадр, а прогрев голосов - задача на секунды: задачи прогрева
-// выстроены замком одна за другой, и каждая, ожидая замка, ещё и занимает
-// рабочий поток. Главный поток создаёт десятки задач за кадр (граф кадра,
-// рендер), кольцо обегает 4096 ячеек за секунду-две и затирает ячейку ещё не
-// выполненной задачи прогрева. Отдельный поток с обычной очередью снимает
-// обе беды: у долгой работы нет ячейки в кольце, рабочие потоки не стоят на
-// замке. Порядок и последовательность прогрева - прежние (один поток).
-namespace net168
-{
-static std::mutex s_mutex;
-static std::condition_variable s_cv;
-static std::deque<std::function<void()>> s_queue;
-static bool s_started{false};
-
-static void voice_warm_enqueue(std::function<void()> job)
-{
-    {
-        std::lock_guard<std::mutex> lock(s_mutex);
-        s_queue.emplace_back(std::move(job));
-        if (!s_started)
-        {
-            s_started = true;
-            std::thread([] {
-                for (;;)
-                {
-                    std::function<void()> next;
-                    {
-                        std::unique_lock<std::mutex> lock(s_mutex);
-                        s_cv.wait(lock, [] { return !s_queue.empty(); });
-                        next = std::move(s_queue.front());
-                        s_queue.pop_front();
-                    }
-                    next();
-                }
-            }).detach();
-        }
-    }
-    s_cv.notify_one();
-}
-} // namespace net168
+#include "stalker_voice_warmup.h" // net168, net194
+#include "mp/diag/diag.h" // net194
 
 using namespace StalkerSpace;
 
@@ -164,10 +113,9 @@ namespace
 {
 // Перепись сторон. Признак приёмки 8a - "Think() на клиенте не вызывается ни
 // разу за сессию" - это число, а не наблюдение. Счётчики накопительные за
-// процесс и печатаются всегда: раз в 3000 тиков сталкеров прямо из
-// shedule_Update и на net_Stop. Первая версия печатала только на net_Stop -
-// а SDK останавливает движок мимо него (в логе нет ни "- Disconnect", ни
-// "- Destroying level"), и строка не появилась ни разу. Правило 15.
+// процесс; печатаются (канал -mp_diag stalkers) раз в 3000 тиков сталкеров
+// прямо из shedule_Update и на net_Stop: SDK останавливает движок мимо
+// net_Stop (в логе нет ни "- Disconnect", ни "- Destroying level").
 u32 s_think_calls = 0;
 u32 s_puppet_ticks = 0;
 u32 s_binder_suspended_ticks = 0;
@@ -226,7 +174,9 @@ void tick(CAI_Stalker& stalker, u32 DT);
 
 void CAI_Stalker::report_side_census(pcstr when)
 {
-    Msg("* stalker side census [%s]: t=%u think=%u simulate=%u puppet_ticks=%u binder_suspended_ticks=%u "
+    if (!mp::diag::enabled(mp::diag::Channel::stalkers)) // net194: -mp_diag stalkers
+        return;
+    mp::diag::log(mp::diag::Channel::stalkers, "side [%s]: t=%u think=%u simulate=%u puppet_ticks=%u binder_suspended_ticks=%u "
         "ai_stalker_remote=%u imports=%u moving_ticks=%u update_packets=%u interp=%u extrap=%u gap=%u "
         "extrap_age_avg=%u actor_imports=%u actor_interp=%u actor_snap=%u sense=%u sense_skipped=%u",
         when, Device.dwTimeGlobal, s_think_calls, s_simulate_calls, s_puppet_ticks, s_binder_suspended_ticks,
@@ -234,7 +184,7 @@ void CAI_Stalker::report_side_census(pcstr when)
         g_puppet_extrap, g_puppet_gap, g_puppet_extrap ? g_puppet_extrap_age / g_puppet_extrap : 0, g_actor_imports,
         g_actor_interp_frames, g_actor_snap_frames, s_sense_calls, s_sense_skipped);
     const u32 fresh_imports = s_puppet_imports - s_puppet_stale;
-    Msg("* stalker puppet census [%s]: frame=%u tserver=%u frames=%u vis_path=%.1f net_path=%.1f drift=%.1f "
+    mp::diag::log(mp::diag::Channel::stalkers, "puppet [%s]: frame=%u tserver=%u frames=%u vis_path=%.1f net_path=%.1f drift=%.1f "
         "dup_pos=%u jump_pos=%u stale=%u sample_dt_avg=%u import_age_sum=%lld anim_ctrl=%u dead=%u export=%u "
         "export_dup=%u",
         when, Device.dwFrame, Level().timeServer(), g_puppet_frames, g_puppet_vis_path, s_puppet_net_path,
@@ -847,6 +797,8 @@ bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || 
 // поэтому сравниваем в обратную сторону - по именам.
 void CAI_Stalker::report_animation_census(pcstr side, u32 legs, u32 torso)
 {
+    if (!mp::diag::enabled(mp::diag::Channel::anim)) // net194: -mp_diag anim
+        return;
     static xr_set<shared_str> s_reported;
     if (!s_reported.insert(cNameVisual()).second)
         return;
@@ -862,7 +814,7 @@ void CAI_Stalker::report_animation_census(pcstr side, u32 legs, u32 torso)
         xr_sprintf(buffer, " %s=%u:%u", name, u32(id.slot), u32(id.idx));
         probes += buffer;
     }
-    Msg("* anim census [%s]: visual=%s slots=%u legs=%u:%u torso=%u:%u%s", side, cNameVisual().c_str(),
+    mp::diag::log(mp::diag::Channel::anim, "[%s]: visual=%s slots=%u legs=%u:%u torso=%u:%u%s", side, cNameVisual().c_str(),
         u32(skeleton->LL_MotionsSlotCount()), legs >> 16, legs & 0xffff, torso >> 16, torso & 0xffff,
         probes.c_str());
 }
@@ -1340,12 +1292,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
                 // счётчик, поднятый внутри задачи, этого промежутка не
                 // закрывает. Опускается в самом конце задачи.
                 sound_prefetch_begin();
-                extern std::atomic<u32> g_stalker_voice_warm_queued; // net161, Level.cpp
-                g_stalker_voice_warm_queued.fetch_add(1, std::memory_order_relaxed);
                 // Serialised on purpose: a squad going online at once would
                 // otherwise post a task per stalker, and the file work of all
                 // of them at the same time is felt on the game thread.
-                net168::voice_warm_enqueue([warm]
+                stalker_voice_warmup::enqueue([warm]
                 {
                     static Lock s_warm_lock;
                     ScopeLock scope(&s_warm_lock);
@@ -1369,18 +1319,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
                         ISoundManager* const snd = GEnv.Sound;
                         if (!snd)
                             break;
-                        // net157: уровень сносится - не трогаем FS. CLevel::
-                        // ~CLevel поднимает флаг и ждёт очередь (вылет сервера
-                        // 23.09 при выходе: CLocatorAPI::update_path на воркере
-                        // из CSoundCollection::enumerate, пока главный поток
-                        // выгружал уровень и рендер).
-                        extern std::atomic<bool> g_stalker_voice_warm_cancel;
-                        if (g_stalker_voice_warm_cancel.load(std::memory_order_acquire))
-                        {
-                            extern std::atomic<u32> g_stalker_voice_warm_cancelled;
-                            g_stalker_voice_warm_cancelled.fetch_add(1, std::memory_order_relaxed);
+                        // net157: уровень сносится - не трогаем FS (см.
+                        // stalker_voice_warmup.h).
+                        if (stalker_voice_warmup::cancel_requested())
                             break;
-                        }
 
                         names.clear();
                         CSoundPlayer::CSoundCollection::enumerate(p, names);
@@ -1388,8 +1330,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
                             snd->prefetch(n.c_str());
                     }
                     warm->done.store(true, std::memory_order_release);
-                    extern std::atomic<u32> g_stalker_voice_warm_finished; // net161
-                    g_stalker_voice_warm_finished.fetch_add(1, std::memory_order_relaxed);
+                    stalker_voice_warmup::finished();
                     sound_prefetch_end();
                 });
 
@@ -1625,7 +1566,15 @@ void CAI_Stalker::simulate(u32 DT)
     }
 
     m_in_think = true;
-    if (GetScriptControl())
+    if (!g_actor && OnServer())
+    {
+        // net189: схемы НПС (ТЧ: xr_logic.try_switch_to_another_section)
+        // требуют db.actor, его ставит биндер актёра хоста (CActor::net_Spawn).
+        // На бесголовом сервере порция спавна с НПС может прийти раньше
+        // актёра - первый Think шёл при db.actor == nil (abort скрипта). В
+        // одиночной игре актёр спавнится первым, здесь это не срабатывает.
+    }
+    else if (GetScriptControl())
         ProcessScripts();
     else
 #ifdef DEBUG

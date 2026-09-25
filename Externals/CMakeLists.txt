@@ -12,8 +12,23 @@ add_subdirectory(ode)
 # Silence all warnings for external libraries
 add_compile_options(${XRAY_DISABLE_WARNINGS})
 
-add_subdirectory(GameSpy)
 add_subdirectory(imgui-proj)
+
+# net175 (I2): транспорт xrNetServer - GameNetworkingSockets, статически.
+# На Windows (engine.sln) его собирает tools/deps/build_net2.cmd; здесь, если
+# готовой сборки нет (Linux, macOS), - из подмодуля. Нужны protobuf и OpenSSL
+# системы (Ubuntu: libprotobuf-dev protobuf-compiler libssl-dev).
+find_package(GameNetworkingSockets CONFIG QUIET)
+if (NOT TARGET GameNetworkingSockets::static)
+    set(BUILD_STATIC_LIB ON CACHE BOOL "" FORCE)
+    set(BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+    set(USE_STEAMWEBRTC OFF CACHE BOOL "" FORCE)
+    set(USE_CRYPTO "OpenSSL" CACHE STRING "" FORCE)
+    add_subdirectory(GameNetworkingSockets EXCLUDE_FROM_ALL)
+endif()
 
 if (NOT TARGET xrLuabind)
     message(FATAL_ERROR

@@ -14,7 +14,6 @@
 #include "xrEngine/xr_level_controller.h"
 #include "UIGameCustom.h"
 #include "Common/object_broker.h"
-#include "MPPlayersBag.h"
 #include "ui/UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "game_object_space.h"
@@ -515,12 +514,6 @@ void CWeaponMagazined::state_Fire(float dt)
 
         if (!H_Parent())
             return;
-        if (smart_cast<CMPPlayersBag*>(H_Parent()) != nullptr)
-        {
-            Msg("! WARNING: state_Fire of object [%d][%s] while parent is CMPPlayerBag...", ID(), cNameSect().c_str());
-            return;
-        }
-
         CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
         if (nullptr == io->inventory().ActiveItem())
         {
@@ -718,7 +711,7 @@ void CWeaponMagazined::switch2_Fire()
     m_bFireSingleShot = true;
     m_iShotNum = 0;
 
-    if ((OnClient() || Level().IsDemoPlay()) && !IsWorking())
+    if (OnClient() && !IsWorking())
         FireStart();
 }
 

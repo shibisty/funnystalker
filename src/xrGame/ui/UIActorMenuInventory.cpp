@@ -30,7 +30,6 @@
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "MPPlayersBag.h"
 #include "player_hud.h"
 #include "CustomDetector.h"
 #include "PDA.h"
@@ -434,10 +433,6 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
 
     for (PIItem item : ruck_list)
     {
-        CMPPlayersBag* bag = smart_cast<CMPPlayersBag*>(&item->object());
-        if (bag)
-            continue;
-
         CUICellItem* itm = create_cell_item(item);
         curr_list->SetItem(itm);
         if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)

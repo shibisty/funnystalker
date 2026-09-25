@@ -22,7 +22,6 @@
 *.RTF	 diff=astextplain
 
 # net174: пакетные файлы Windows - только CRLF. cmd.exe разбирает метки и
-# goto по-разному в файлах с одним LF (tools/deps/build_net2.cmd в CI
-# выкладывается на Linux-стороне как LF).
+# goto по-разному в файлах с одним LF.
 *.cmd text eol=crlf
 *.bat text eol=crlf

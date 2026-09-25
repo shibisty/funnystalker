@@ -8,7 +8,6 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
-#include "anticheat_dumpable_object.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -18,7 +17,7 @@ extern const Fvector zero_vel;
 
 #define WEAPON_MATERIAL_NAME "objects" DELIMITER "bullet"
 
-class CShootingObject : public IAnticheatDumpable
+class CShootingObject
 {
     Lock render_lock{};
 protected:
@@ -190,5 +189,4 @@ protected:
     shared_str m_sShotParticles;
 
 public:
-    virtual void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const;
 };

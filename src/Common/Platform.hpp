@@ -7,61 +7,26 @@
 #   define XR_PLATFORM_LINUX
 #   define XR_PLATFORM_POSIX
 #   define _XRAY_PLATFORM_MARKER "Linux"
-#elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__) || defined(BSD)
-#   define XR_PLATFORM_BSD
-#   define XR_PLATFORM_POSIX
-#   if defined(__FreeBSD__)
-#       define XR_PLATFORM_FREEBSD
-#       define _XRAY_PLATFORM_MARKER "FreeBSD"
-#   elif defined(__OpenBSD__)
-#       define XR_PLATFORM_OPENBSD
-#       define _XRAY_PLATFORM_MARKER "OpenBSD"
-#   elif defined(__NetBSD__)
-#       define XR_PLATFORM_NETBSD
-#       define _XRAY_PLATFORM_MARKER "NetBSD"
-#   elif defined(__DragonFly__)
-#       define XR_PLATFORM_DRAGONFLYBSD
-#       define _XRAY_PLATFORM_MARKER "DragonFlyBSD"
-#   else
-#       define _XRAY_PLATFORM_MARKER "*BSD"
-#   endif
 #elif defined(__APPLE__)
 #   define XR_PLATFORM_APPLE
 #   define XR_PLATFORM_POSIX
 #   define _XRAY_PLATFORM_MARKER "Apple"
-#elif defined(__HAIKU__)
-#   define XR_PLATFORM_HAIKU
-#   define XR_PLATFORM_POSIX
-#   define _XRAY_PLATFORM_MARKER "Haiku"
 #else
+// net177: платформы форка - Windows и Linux (Android - ветка __linux__),
+// macOS - в планах. BSD и Haiku убраны; оставшиеся в коде ветки
+// XR_PLATFORM_BSD/XR_PLATFORM_HAIKU мертвы и вычищаются по мере правок.
 #   error Unsupported platform
 #endif
 
-#if defined(_M_IX86) || defined(__i386__) || defined(_X86_)
-#   define XR_ARCHITECTURE_X86
-#   define _XRAY_ARCHITECTURE_MARKER "32-bit"
-#elif defined(_M_X64) || defined(__amd64__) || defined(__x86_64__)
+#if defined(_M_X64) || defined(__amd64__) || defined(__x86_64__)
 #   define XR_ARCHITECTURE_X64
 #   define _XRAY_ARCHITECTURE_MARKER "64-bit"
-#elif defined(_M_ARM) || defined(__arm__)
-#   define XR_ARCHITECTURE_ARM
-#   define _XRAY_ARCHITECTURE_MARKER "ARM 32-bit"
 #elif defined (_M_ARM64) || defined(__aarch64__)
 #   define XR_ARCHITECTURE_ARM64
 #   define _XRAY_ARCHITECTURE_MARKER "ARM 64-bit"
-#elif defined(__riscv) || defined(__riscv__)
-#   define XR_ARCHITECTURE_RISCV
-#   define _XRAY_ARCHITECTURE_MARKER "RISC-V"
-#elif defined(__powerpc64__) || defined(__ppc64__)
-#   define XR_ARCHITECTURE_PPC64
-#   define _XRAY_ARCHITECTURE_MARKER "PowerPC 64-bit"
-#elif defined (_M_PPC) || defined(__powerpc__)
-#   define XR_ARCHITECTURE_PPC
-#   define _XRAY_ARCHITECTURE_MARKER "PowerPC 32-bit"
-#elif defined (__e2k__)
-#   define XR_ARCHITECTURE_E2K
-#   define _XRAY_ARCHITECTURE_MARKER "E2K"
 #else
+// net177: архитектуры - только x86_64 и ARM64. 32-bit x86/ARM, RISC-V,
+// PowerPC, E2K убраны; их ветки в коде мертвы и вычищаются по мере правок.
 #   error Unsupported architecture
 #endif
 
@@ -76,10 +41,8 @@
 
 #if defined(XR_PLATFORM_WINDOWS)
 #include "Common/PlatformWindows.inl"
-#elif defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_HAIKU)
+#elif defined(XR_PLATFORM_LINUX)
 #include "Common/PlatformLinux.inl"
-#elif defined(XR_PLATFORM_BSD)
-#include "Common/PlatformBSD.inl"
 #elif defined(XR_PLATFORM_APPLE)
 #include "Common/PlatformApple.inl"
 #else

@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "trade.h"
+#include "mp/client/intents.h" // net186, net192
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/trader/ai_trader.h"
@@ -153,19 +154,18 @@ void CTrade::OnPerformTrade(u32 money_get, u32 money_put)
 {
     // net166: у марионетки итог сделки - намерением на сервер (колбэк торговца
     // для скриптов живёт там), см. CTrade::TransferItem.
-    if (Level().IsPuppetClient())
+    if (const std::optional<mp::ClientView> client = mp::as_client()) // net187
     {
         CActor* actor = Actor();
         if (!actor)
             return;
-        NET_Packet P;
-        CGameObject::u_EventGen(P, GE_PLAYER_TRADE, actor->ID());
-        P.w_u8(0);
-        P.w_u16(smart_cast<CGameObject*>(pThis.inv_owner)->ID());
-        P.w_u16(smart_cast<CGameObject*>(pPartner.inv_owner)->ID());
-        P.w_u32(money_get);
-        P.w_u32(money_put);
-        CGameObject::u_EventSend(P);
+        mp::protocol::TradeIntent intent; // net186
+        intent.op = mp::protocol::TradeOp::summary;
+        intent.this_id = mp::object_id(smart_cast<CGameObject*>(pThis.inv_owner)->ID());
+        intent.partner_id = mp::object_id(smart_cast<CGameObject*>(pPartner.inv_owner)->ID());
+        intent.money_get = money_get;
+        intent.money_put = money_put;
+        mp::client::trade(*client, *actor, intent); // net192
         return;
     }
     if (pThis.type == TT_TRADER)

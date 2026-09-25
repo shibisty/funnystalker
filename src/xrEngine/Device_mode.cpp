@@ -106,6 +106,38 @@ void CRenderDevice::SetWindowDraggable(bool draggable)
     SDL_SetWindowOpacity(Device.m_sdlWnd, m_allowWindowDrag ? 0.95f : 1.0f);
 }
 
+namespace
+{
+// net183: окно создаётся в (0, 0) - это координаты КЛИЕНТСКОЙ области, и у
+// обычного окна с рамкой заголовок уезжает за верх экрана: ни перетащить, ни
+// свернуть, ни закрыть. Ставим окно так, чтобы рамка была в рабочей области
+// монитора (без панели задач), по центру, если помещается. Делается при
+// переходе в режим "окно с рамкой", а не на каждый UpdateWindowProps - иначе
+// окно прыгало бы обратно после каждого перетаскивания/ресайза.
+void place_bordered_window(SDL_Window* wnd, int monitor, int w, int h)
+{
+    int top = 0, left = 0, bottom = 0, right = 0;
+    if (SDL_GetWindowBordersSize(wnd, &top, &left, &bottom, &right) != 0 || top == 0)
+    {
+        // Окно ещё скрыто - Windows может не отдать рамку. Типичная рамка Win10/11.
+        top = 31;
+        left = right = bottom = 8;
+    }
+    SDL_Rect area;
+    if (SDL_GetDisplayUsableBounds(monitor, &area) != 0 && SDL_GetDisplayBounds(monitor, &area) != 0)
+        return;
+
+    const int outer_w = w + left + right;
+    const int outer_h = h + top + bottom;
+    const int x = area.x + left + std::max(0, (area.w - outer_w) / 2);
+    const int y = area.y + top + std::max(0, (area.h - outer_h) / 2);
+    SDL_SetWindowPosition(wnd, x, y);
+    Msg("* window: bordered %dx%d at %d,%d (usable %d,%d %dx%d, frame t%d l%d)", w, h, x, y, area.x, area.y,
+        area.w, area.h, top, left);
+}
+u32 s_applied_window_style = u32(-1);
+} // namespace
+
 void CRenderDevice::UpdateWindowProps()
 {
     ZoneScoped;
@@ -180,6 +212,8 @@ void CRenderDevice::UpdateWindowProps()
         SDL_SetWindowBordered(m_sdlWnd, drawBorders ? SDL_TRUE : SDL_FALSE);
         SDL_SetWindowResizable(m_sdlWnd, !useDesktopFullscreen ? SDL_TRUE : SDL_FALSE);
         SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE);
+        if (drawBorders && s_applied_window_style != rsWindowed)
+            place_bordered_window(m_sdlWnd, static_cast<int>(psDeviceMode.Monitor), psDeviceMode.Width, psDeviceMode.Height);
     }
     else if (b_is_Ready)
     {
@@ -193,6 +227,8 @@ void CRenderDevice::UpdateWindowProps()
         mode.refresh_rate = psDeviceMode.RefreshRate;
         SDL_SetWindowDisplayMode(m_sdlWnd, &mode);
     }
+
+    s_applied_window_style = psDeviceMode.WindowStyle; // net183
 
     SDL_PumpEvents();
     UpdateWindowRects();

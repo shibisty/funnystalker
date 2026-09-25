@@ -11,30 +11,13 @@
 #include <SDL.h>
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "xrGameSpy/GameSpy_Full.h"
-#include "xrGameSpy/GameSpy_HTTP.h"
-#include "xrGameSpy/GameSpy_Available.h"
-#include "xrGameSpy/GameSpy_Browser.h"
-#include "xrGameSpy/xrGameSpy.h"
-#include "CdkeyDecode/cdkeydecode.h"
-#include "xrCore/os_clipboard.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrServerEntities/object_item_script.h"
 #include "xrGame/game_type.h"
-
-#include "DemoInfo.h"
-#include "DemoInfo_Loader.h"
-
-#include "ui/UICDkey.h"
-
-#ifdef XR_PLATFORM_WINDOWS
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
-#endif
+#include "RegistryFuncs.h"
 
 #include "Common/object_broker.h"
 
-#include "account_manager.h"
-#include "login_manager.h"
-#include "profile_store.h"
 #include "xrEngine/xr_input.h"
 
 // fwd. decl.
@@ -42,28 +25,23 @@ extern ENGINE_API bool bShowPauseString;
 
 //#define DEMO_BUILD
 
+// Порядок - как в CMainMenu::EErrorDlg.
 constexpr cpcstr ErrMsgBoxTemplate[] =
 {
     "message_box_invalid_pass",
     "message_box_invalid_host",
     "message_box_session_full",
     "message_box_server_reject",
-    "message_box_cdkey_in_use",
-    "message_box_cdkey_disabled",
-    "message_box_cdkey_invalid",
     "message_box_different_version",
-    "message_box_gs_service_not_available",
-    "message_box_sb_master_server_connect_failed",
-    "msg_box_no_new_patch",
-    "msg_box_connect_to_master_server",
     "msg_box_kicked_by_server",
     "msg_box_error_loading",
-    "message_box_download_level"
 };
+static_assert(std::size(ErrMsgBoxTemplate) == CMainMenu::ErrMax, "ErrMsgBoxTemplate out of sync with EErrorDlg");
 
 extern bool b_shniaganeed_pp;
 
 CMainMenu* MainMenu() { return (CMainMenu*)g_pGamePersistent->m_pMainMenu; };
+
 
 CMainMenu::CMainMenu()
 {
@@ -95,45 +73,27 @@ CMainMenu::CMainMenu()
     g_statHint = NULL;
     m_deactivated_frame = 0;
 
-    m_downloaded_mp_map_url._set("");
-
     //-------------------------------------------
 
     m_NeedErrDialog = ErrNoError;
     m_start_time = 0;
 
     GetPlayerName();
-    GetCDKeyFromRegistry();
-    m_demo_info_loader = NULL;
 
     if (!GEnv.isDedicatedServer)
     {
         g_btnHint = xr_new<CUIButtonHint>();
         g_statHint = xr_new<CUIButtonHint>();
-        m_pGameSpyFull = xr_new<CGameSpy_Full>();
 
+        // net181: слот на каждый шаблон, даже если шаблона нет в xml - раньше
+        // pop_back сдвигал индексы EErrorDlg относительно m_pMB_ErrDlgs.
         for (cpcstr name : ErrMsgBoxTemplate)
         {
-            CUIMessageBoxEx* msgBox = m_pMB_ErrDlgs.emplace_back(xr_new<CUIMessageBoxEx>());
+            CUIMessageBoxEx* msgBox = xr_new<CUIMessageBoxEx>();
             if (!msgBox->InitMessageBox(name))
-            {
-                m_pMB_ErrDlgs.pop_back();
                 xr_delete(msgBox);
-            }
+            m_pMB_ErrDlgs.push_back(msgBox);
         }
-
-        CUIMessageBoxEx* downloadMsg = m_pMB_ErrDlgs[DownloadMPMap];
-        if (downloadMsg)
-        {
-            downloadMsg->AddCallbackStr("button_copy", MESSAGE_BOX_COPY_CLICKED,
-                CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap_CopyURL));
-            downloadMsg->AddCallbackStr(
-                "button_yes", MESSAGE_BOX_YES_CLICKED, CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap));
-        }
-
-        m_account_mngr = xr_new<gamespy_gp::account_manager>(m_pGameSpyFull->GetGameSpyGP());
-        m_login_mngr = xr_new<gamespy_gp::login_manager>(m_pGameSpyFull);
-        m_profile_store = xr_new<gamespy_profile::profile_store>();
     }
 
     Device.seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
@@ -148,12 +108,6 @@ CMainMenu::~CMainMenu()
 
     xr_delete(m_startDialog);
 
-    xr_delete(m_account_mngr);
-    xr_delete(m_login_mngr);
-    xr_delete(m_profile_store);
-    xr_delete(m_pGameSpyFull);
-
-    xr_delete(m_demo_info_loader);
     delete_data(m_pMB_ErrDlgs);
 
     ai().Unsubscribe(m_script_reset_event_cid, CAI_Space::EVENT_SCRIPT_ENGINE_RESET);
@@ -169,7 +123,12 @@ void CMainMenu::Activate(bool bActivate)
         (m_screenshotFrame == Device.dwFrame + 1))
         return;
 
-    bool b_is_single = IsGameTypeSingle();
+    // net182: клиент-марионетка (сетевой клиент одиночной игры) живёт по времени
+    // сервера: останавливать ему таймер и кадр уровня нельзя - мир у него встаёт,
+    // пакеты копятся, а таймер расходится с серверным. Меню у него как в сетевой
+    // игре: паузы таймера нет, уровень продолжает кадры, скрыт только его рендер.
+    const bool puppet = g_pGameLevel && Level().IsPuppetClient();
+    bool b_is_single = IsGameTypeSingle() && !puppet;
 
     if (GEnv.isDedicatedServer && bActivate)
         return;
@@ -178,12 +137,22 @@ void CMainMenu::Activate(bool bActivate)
     {
         b_shniaganeed_pp = true;
         Device.Pause(TRUE, FALSE, TRUE, "mm_activate1");
+        if (puppet)
+            bShowPauseString = FALSE; // net182: мир на сервере не стоит - "пауза" врёт
         m_Flags.set(flActive | flNeedChangeCapture, TRUE);
 
         m_Flags.set(flRestoreCursor, GetUICursor().IsVisible());
 
         if (!ReloadUI())
+        {
+            // net182: окно меню не создалось (ошибка в ui_main_menu, пропущенная в
+            // диалоге ошибки Lua). Раньше игра так и оставалась с надписью паузы,
+            // курсором и без меню - выйти было некуда. Откатываем паузу.
+            Msg("! main menu: ui_main_menu dialog was not created - menu stays closed");
+            Device.Pause(FALSE, FALSE, TRUE, "mm_activate1 failed");
+            bShowPauseString = FALSE;
             return;
+        }
 
         m_Flags.set(flRestoreConsole, Console->bVisible);
 
@@ -211,12 +180,18 @@ void CMainMenu::Activate(bool bActivate)
         };
         Device.seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial
 
+        // net183: в меню оконного режима мышь не заперта в окне; системный
+        // указатель ставим туда, где курсор игры, чтобы он не прыгнул.
+        pInput->SetUIPointerMode(true);
+        GetUICursor().SetUICursorPosition(GetUICursor().GetCursorPosition());
+
         Console->Execute("stat_memory");
     }
     else
     {
         m_deactivated_frame = Device.dwFrame;
         m_Flags.set(flActive, FALSE);
+        pInput->SetUIPointerMode(false); // net183: в игре мышь снова в окне
         m_Flags.set(flNeedChangeCapture, TRUE);
 
         Device.seqRender.Remove(this);
@@ -294,7 +269,16 @@ bool CMainMenu::ReloadUI()
             m_startDialog->HideDialog();
         CleanInternals();
     }
+    // net184: у клиента-марионетки фабрика создаёт скриптовые классы из их C++
+    // предков (net158, CObjectItemScript::cpp_bases_only - Lua-часть объектов
+    // мира исполняет хост). Под это попадало и окно главного меню: вместо
+    // ui_main_menu.main_menu создавался голый CUIScriptWnd без детей - меню
+    // "открывалось", но пустое и глухое к вводу. Интерфейс - не объект мира,
+    // его Lua нужна и марионетке.
+    const bool cpp_bases_only = CObjectItemScript::cpp_bases_only();
+    CObjectItemScript::cpp_bases_only(false);
     IFactoryObject* dlg = NEW_INSTANCE(xray::make_clsid("MAIN_MNU"));
+    CObjectItemScript::cpp_bases_only(cpp_bases_only);
     if (!dlg)
     {
         m_Flags.set(flActive | flNeedChangeCapture, FALSE);
@@ -553,19 +537,6 @@ void CMainMenu::OnFrame()
             Console->Show();
     }
 
-    if (IsActive() || m_sPDProgress.IsInProgress)
-    {
-        GSUpdateStatus status = m_pGameSpyFull->Update();
-        if (status != GSUpdateStatus::ConnectingToMaster)
-            Hide_CTMS_Dialog();
-        switch (status)
-        {
-        case GSUpdateStatus::MasterUnreachable:
-        case GSUpdateStatus::Unknown: SetErrorDialog(ErrMasterServerConnectFailed); break;
-        case GSUpdateStatus::OutOfService: SetErrorDialog(ErrGSServiceFailed); break;
-        }
-    }
-
     if (IsActive())
     {
         CheckForErrorDlg();
@@ -616,7 +587,8 @@ void CMainMenu::CheckForErrorDlg()
 {
     if (m_NeedErrDialog == ErrNoError)
         return;
-    m_pMB_ErrDlgs[m_NeedErrDialog]->ShowDialog(false);
+    if (CUIMessageBoxEx* dlg = size_t(m_NeedErrDialog) < m_pMB_ErrDlgs.size() ? m_pMB_ErrDlgs[m_NeedErrDialog] : nullptr)
+        dlg->ShowDialog(false);
     m_NeedErrDialog = ErrNoError;
 };
 
@@ -648,7 +620,6 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 #endif
 }
 
-void CMainMenu::SwitchToMultiplayerMenu() { m_startDialog->Dispatch(2, 1); };
 void CMainMenu::DestroyInternal(bool bForce)
 {
     if (m_startDialog && ((m_deactivated_frame < Device.dwFrame + 4) || bForce))
@@ -656,17 +627,6 @@ void CMainMenu::DestroyInternal(bool bForce)
         m_startDialog->HideDialog();
         xr_delete(m_startDialog);
     }
-}
-
-void CMainMenu::OnPatchCheck(bool success)
-{
-    if (!success)
-    {
-        m_pMB_ErrDlgs[NoNewPatch]->ShowDialog(false);
-        return;
-    }
-    if (m_sPDProgress.IsInProgress)
-        return;
 }
 
 void CMainMenu::OnSessionTerminate(LPCSTR reason)
@@ -687,7 +647,8 @@ void CMainMenu::OnSessionTerminate(LPCSTR reason)
         STRCONCAT(text, str, " ", reason);
     }
 
-    m_pMB_ErrDlgs[SessionTerminate]->SetText(StringTable().translate(text).c_str());
+    if (m_pMB_ErrDlgs[SessionTerminate])
+        m_pMB_ErrDlgs[SessionTerminate]->SetText(StringTable().translate(text).c_str());
     SetErrorDialog(CMainMenu::SessionTerminate);
 }
 
@@ -697,13 +658,9 @@ void CMainMenu::OnLoadError(LPCSTR module)
     string1024 Text;
     strconcat(sizeof(Text), Text, str, " ");
     xr_strcat(Text, sizeof(Text), module);
-    m_pMB_ErrDlgs[LoadingError]->SetText(Text);
+    if (m_pMB_ErrDlgs[LoadingError])
+        m_pMB_ErrDlgs[LoadingError]->SetText(Text);
     SetErrorDialog(CMainMenu::LoadingError);
-}
-
-void CMainMenu::CancelDownload()
-{
-    m_sPDProgress.IsInProgress = false;
 }
 
 void CMainMenu::SetNeedVidRestart() { m_Flags.set(flNeedVidRestart, TRUE); }
@@ -722,174 +679,18 @@ void CMainMenu::OnUIReset()
 
 // -------------------------------------------------------------------------------------------------
 
-LPCSTR AddHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 j = 0;
-
-    for (u32 i = 1; i <= 3; ++i)
-    {
-        buf[i * 5 - 1] = '-';
-    }
-
-    for (u32 i = 0; i < sz; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[j] = c[i];
-    }
-    buf[sz + iFloor(sz / 4.0f)] = 0;
-
-    return buf;
-}
-
-LPCSTR DelHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 sz1 = _min(iFloor(sz / 4.0f), 3);
-
-    u32 j = 0;
-    for (u32 i = 0; i < sz - sz1; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[i] = c[j];
-    }
-    buf[sz - sz1] = 0;
-
-    return buf;
-}
-
-// extern	int VerifyClientCheck(const char *key, unsigned short cskey);
-
-bool CMainMenu::IsCDKeyIsValid()
-{
-#ifdef XR_PLATFORM_WINDOWS
-    if (!m_pGameSpyFull || !m_pGameSpyFull->GetGameSpyHTTP())
-        return false;
-    string64 CDKey = "";
-    GetCDKey_FromRegistry(CDKey);
-
-#ifndef DEMO_BUILD
-    if (!xr_strlen(CDKey))
-        return true;
-#endif
-
-    int GameID = 0;
-    for (int i = 0; i < 4; i++)
-    {
-        GetGameID(&GameID, i);
-        if (VerifyClientCheck(CDKey, (unsigned short)(GameID)) == 1)
-            return true;
-    };
-    return false;
-#else
-    return true;
-#endif
-}
-
-bool CMainMenu::ValidateCDKey()
-{
-    if (IsCDKeyIsValid())
-        return true;
-    SetErrorDialog(CMainMenu::ErrCDKeyInvalid);
-    return false;
-}
-
-void CMainMenu::Show_CTMS_Dialog()
-{
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer])
-        return;
-    if (m_pMB_ErrDlgs[ConnectToMasterServer]->IsShown())
-        return;
-    m_pMB_ErrDlgs[ConnectToMasterServer]->ShowDialog(false);
-}
-
-void CMainMenu::Hide_CTMS_Dialog()
-{
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer])
-        return;
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer]->IsShown())
-        return;
-    m_pMB_ErrDlgs[ConnectToMasterServer]->HideDialog();
-}
-
-LPCSTR CMainMenu::GetGSVer()
+// net181: раньше - версия GameSpy (GAME_VERSION); теперь версия сборки движка.
+LPCSTR CMainMenu::GetGameVersion()
 {
     static string256 buff;
-    xr_strcpy(buff, GetGameVersion());
+    xr_sprintf(buff, "build %u (%s)", Core.GetBuildId(), Core.GetBuildDate());
     return buff;
 }
 
 LPCSTR CMainMenu::GetPlayerName()
 {
-    gamespy_gp::login_manager* l_mngr = GetLoginMngr();
-    gamespy_gp::profile const* tmp_prof = l_mngr ? l_mngr->get_current_profile() : NULL;
-
-    if (tmp_prof)
-    {
-        m_player_name = tmp_prof->unique_nick();
-    }
-    else
-    {
-        string512 name;
-        GetPlayerName_FromRegistry(name, sizeof(name));
-        m_player_name = name;
-    }
+    string512 name;
+    GetPlayerName_FromRegistry(name, sizeof(name));
+    m_player_name = name;
     return m_player_name.c_str();
-}
-
-LPCSTR CMainMenu::GetCDKeyFromRegistry()
-{
-    string512 key = { 0 };
-    GetCDKey_FromRegistry(key);
-    m_cdkey._set(key);
-    return m_cdkey.c_str();
-}
-
-void CMainMenu::Show_DownloadMPMap(LPCSTR text, LPCSTR url)
-{
-    m_downloaded_mp_map_url._set(url);
-
-    if (CUIMessageBoxEx* downloadMsg = m_pMB_ErrDlgs[DownloadMPMap])
-    {
-        downloadMsg->SetText(text);
-        downloadMsg->SetTextEditURL(url);
-
-        downloadMsg->ShowDialog(false);
-    }
-    else
-    {
-        OnDownloadMPMap(nullptr, nullptr);
-    }
-}
-
-void CMainMenu::OnDownloadMPMap_CopyURL(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-    os_clipboard::copy_to_clipboard(url);
-}
-
-void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-#ifdef XR_PLATFORM_WINDOWS
-    LPCSTR params = NULL;
-    STRCONCAT(params, "/C start ", url);
-    ShellExecute(0, "open", "cmd.exe", params, NULL, SW_SHOW);
-#else
-    std::string command = "xdg-open " + std::string{url};
-    std::ignore = system(command.c_str());
-#endif
-}
-
-demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)
-{
-    if (!m_demo_info_loader)
-    {
-        m_demo_info_loader = xr_new<demo_info_loader>();
-    }
-    return m_demo_info_loader->get_demofile_info(file_name);
 }

@@ -153,9 +153,28 @@ void CSoundRender_Scene::set_geometry_env(IReader* I)
     xr_free(_data);
 }
 
+// net195: перепись - просьба сыграть и почему не сыграли (нет устройства,
+// нет файла). true - играть.
+static bool census_play(const ref_sound& S)
+{
+    SoundCensus& census = sound_census();
+    ++census.play;
+    if (!SoundRender->bPresent)
+    {
+        ++census.play_no_device;
+        return false;
+    }
+    if (!S._handle())
+    {
+        ++census.play_no_handle;
+        return false;
+    }
+    return true;
+}
+
 void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float delay)
 {
-    if (!SoundRender->bPresent || !S._handle())
+    if (!census_play(S)) // net195
         return;
     S->g_object = O;
     if (S._feedback())
@@ -172,7 +191,7 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
 void CSoundRender_Scene::play_no_feedback(
     ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos, float* vol, float* freq, Fvector2* range)
 {
-    if (!SoundRender->bPresent || !S._handle())
+    if (!census_play(S)) // net195
         return;
     const ref_sound orig = S;
     S._set(xr_new<CSound>(orig->handle));
@@ -201,7 +220,7 @@ void CSoundRender_Scene::play_no_feedback(
 
 void CSoundRender_Scene::play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags, float delay)
 {
-    if (!SoundRender->bPresent || !S._handle())
+    if (!census_play(S)) // net195
         return;
     S->g_object = O;
     if (S._feedback())

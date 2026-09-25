@@ -26,7 +26,6 @@ IGame_Persistent::IGame_Persistent()
     eStart = Engine.Event.Handler_Attach("KERNEL:start", this);
     eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
     eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
-    eStartMPDemo = Engine.Event.Handler_Attach("KERNEL:start_mp_demo", this);
 
     Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
     Device.seqAppActivate.Add(this);
@@ -54,7 +53,6 @@ IGame_Persistent::~IGame_Persistent()
     Engine.Event.Handler_Detach(eDisconnect, this);
     Engine.Event.Handler_Detach(eStartLoad, this);
     Engine.Event.Handler_Detach(eStart, this);
-    Engine.Event.Handler_Detach(eStartMPDemo, this);
 
 #ifndef _EDITOR
     xr_delete(pEnvironment);
@@ -302,31 +300,6 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
             }
         }
         Disconnect();
-    }
-    else if (E == eStartMPDemo)
-    {
-        pstr demo_file = pstr(P1);
-
-        R_ASSERT(nullptr == g_pGameLevel);
-
-        Console->Execute("main_menu off");
-        Console->Hide();
-        Device.Reset(false);
-
-        g_pGameLevel = CreateLevel();
-        VERIFY(g_pGameLevel);
-        const shared_str server_options = g_pGameLevel->OpenDemoFile(demo_file);
-
-        //-----------------------------------------------------------
-        PreStart(server_options.c_str());
-        //-----------------------------------------------------------
-
-        LoadBegin();
-        Start(""); // server_options.c_str()); - no prefetch !
-        g_pGameLevel->net_StartPlayDemo();
-        LoadEnd();
-
-        xr_free(demo_file);
     }
 }
 

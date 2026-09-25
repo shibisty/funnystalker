@@ -125,11 +125,6 @@ void xrServer::OnCL_Connected(IClient* _CL)
 {
     xrClientData* CL = (xrClientData*)_CL;
     CL->net_Accepted = TRUE;
-    /*if (Level().IsDemoPlay())
-    {
-        Level().StartPlayDemo();
-        return;
-    };*/
     ///	Server_Client_Check(CL);
     // csPlayers.Enter					();	//sychronized by a parent call
     Export_game_type(CL);
@@ -175,13 +170,6 @@ void xrServer::SendConnectResult(IClient* CL, u8 res, u8 res1, pcstr ResultStr)
         Flush_Clients_Buffers();
         DisconnectClient(CL, ResultStr);
     }
-
-    if (Level().IsDemoPlay())
-    {
-        Level().StartPlayDemo();
-
-        return;
-    }
 };
 
 void xrServer::SendProfileCreationError(IClient* CL, char const* reason)
@@ -201,18 +189,6 @@ void xrServer::SendProfileCreationError(IClient* CL, char const* reason)
         DisconnectClient(CL, reason);
     }
 }
-
-// this method response for client validation on connect state (CLevel::net_start_client2)
-// the first validation is CDKEY, then gamedata checksum (NeedToCheckClient_BuildVersion), then
-// banned or not...
-// WARNING ! if you will change this method see M_AUTH_CHALLENGE event handler
-void xrServer::Check_GameSpy_CDKey_Success(IClient* CL)
-{
-    if (NeedToCheckClient_BuildVersion(CL))
-        return;
-    //-------------------------------------------------------------
-    RequestClientDigest(CL);
-};
 
 BOOL g_SV_Disable_Auth_Check = FALSE;
 BOOL g_sv_ignore_version_mismatch = FALSE;
@@ -277,8 +253,7 @@ void xrServer::OnBuildVersionRespond(IClient* CL, NET_Packet& P)
 
         if (CL->flags.bLocal || bAccessUser)
         {
-            // Check_BuildVersion_Success( CL );
-            RequestClientDigest(CL);
+            Check_BuildVersion_Success(CL);
         }
         else
         {

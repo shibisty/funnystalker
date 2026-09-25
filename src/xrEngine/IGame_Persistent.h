@@ -90,7 +90,6 @@ private:
     EVENT eStart;
     EVENT eStartLoad;
     EVENT eDisconnect;
-    EVENT eStartMPDemo;
 
     u32 ll_dwReference{};
     int load_stage{};

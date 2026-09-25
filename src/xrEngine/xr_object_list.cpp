@@ -384,15 +384,17 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
             (start < objects_active.size()) ? objects_active[start] : objects_sleeping[start - objects_active.size()];
         if (P->net_Relevant() && !P->getDestroy())
         {
+            // net188: размер обновления объекта - u16 (было u8): поза элементов физобъекта
+            // (net161, 28 байт на элемент) не влезала в 255 байт - см. doc/roadmap.md.
             Packet.w_u16(u16(P->ID()));
-            Packet.w_chunk_open8(position);
+            Packet.w_chunk_open16(position);
             // Msg ("cl_export: %d '%s'",P->ID(),*P->cName());
             P->net_Export(Packet);
 
 #ifdef DEBUG
             {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                if (size >= 256)
+                u32 size = u32(Packet.w_tell() - position) - sizeof(u16);
+                if (size >= 65536)
                 {
                     xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
                     P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
@@ -401,10 +403,10 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
 #endif
             if (g_Dump_Export_Obj)
             {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
+                u32 size = u32(Packet.w_tell() - position) - sizeof(u16);
                 Msg("* %s : %d", P->cNameSect().c_str(), size);
             }
-            Packet.w_chunk_close8(position);
+            Packet.w_chunk_close16(position);
             // if (0==(--count))
             // break;
             if (max_object_size >= (NET_PacketSizeLimit - Packet.w_tell()))
@@ -427,8 +429,8 @@ void CObjectList::net_Import(NET_Packet* Packet)
     {
         u16 ID;
         Packet->r_u16(ID);
-        u8 size;
-        Packet->r_u8(size);
+        u16 size; // net188
+        Packet->r_u16(size);
         IGameObject* P = net_Find(ID);
         if (P)
         {

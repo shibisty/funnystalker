@@ -24,7 +24,7 @@
   <PropertyGroup Label="UserMacros" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)xrServerEntities;$(xrExternals)ode/include;$(xrExternals)GameSpy\src;$(xrExternals)OpenAutomate\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)xrServerEntities;$(xrExternals)ode/include;$(xrExternals)OpenAutomate\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_USRDLL;XRGAME_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <DisableSpecificWarnings>4237;4250;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
@@ -42,7 +42,6 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="$(xrExternals)GameSpy\src\GameSpy\md5.h" />
     <ClInclude Include="..\xrEngine\WaveForm.h" />
     <ClInclude Include="..\xrServerEntities\ai_sounds.h" />
     <ClInclude Include="..\xrServerEntities\alife_human_brain.h" />
@@ -111,8 +110,6 @@
     <ClInclude Include="abstract_location_selector_inline.h" />
     <ClInclude Include="abstract_path_manager.h" />
     <ClInclude Include="abstract_path_manager_inline.h" />
-    <ClInclude Include="account_manager.h" />
-    <ClInclude Include="account_manager_console.h" />
     <ClInclude Include="action_base.h" />
     <ClInclude Include="action_base_inline.h" />
     <ClInclude Include="action_management_config.h" />
@@ -138,10 +135,6 @@
     <ClInclude Include="Actor_Flags.h" />
     <ClInclude Include="actor_input_handler.h" />
     <ClInclude Include="actor_memory.h" />
-    <ClInclude Include="actor_mp_client.h" />
-    <ClInclude Include="actor_mp_server.h" />
-    <ClInclude Include="actor_mp_state.h" />
-    <ClInclude Include="actor_mp_state_inline.h" />
     <ClInclude Include="actor_statistic_defs.h" />
     <ClInclude Include="actor_statistic_mgr.h" />
     <ClInclude Include="AdvancedDetector.h" />
@@ -499,6 +492,7 @@
     <ClInclude Include="ai\phantom\phantom.h" />
     <ClInclude Include="ai\position_prediction.h" />
     <ClInclude Include="Ai\Stalker\ai_stalker.h" />
+    <ClInclude Include="ai\stalker\stalker_voice_warmup.h" />
     <ClInclude Include="ai\stalker\ai_stalker_impl.h" />
     <ClInclude Include="ai\stalker\ai_stalker_inline.h" />
     <ClInclude Include="Ai\Stalker\ai_stalker_space.h" />
@@ -580,7 +574,6 @@
     <ClInclude Include="animation_script_callback.h" />
     <ClInclude Include="animation_utils.h" />
     <ClInclude Include="AnselManager.h" />
-    <ClInclude Include="anticheat_dumpable_object.h" />
     <ClInclude Include="antirad.h" />
     <ClInclude Include="Artefact.h" />
     <ClInclude Include="artefact_activation.h" />
@@ -607,9 +600,6 @@
     <ClInclude Include="CarLights.h" />
     <ClInclude Include="CarWeapon.h" />
     <ClInclude Include="car_memory.h" />
-    <ClInclude Include="CdkeyDecode\base32.h" />
-    <ClInclude Include="CdkeyDecode\cdkeydecode.h" />
-    <ClInclude Include="cdkey_ban_list.h" />
     <ClInclude Include="CharacterPhysicsSupport.h" />
     <ClInclude Include="character_community.h" />
     <ClInclude Include="character_hit_animations.h" />
@@ -621,8 +611,6 @@
     <ClInclude Include="client_spawn_manager_inline.h" />
     <ClInclude Include="ClimableObject.h" />
     <ClInclude Include="configs_common.h" />
-    <ClInclude Include="configs_dumper.h" />
-    <ClInclude Include="configs_dump_verifyer.h" />
     <ClInclude Include="controller_state_panic_inline.h" />
     <ClInclude Include="control_action.h" />
     <ClInclude Include="control_action_inline.h" />
@@ -632,8 +620,6 @@
     <ClInclude Include="cover_manager_inline.h" />
     <ClInclude Include="cover_point.h" />
     <ClInclude Include="cover_point_inline.h" />
-    <ClInclude Include="cta_game_artefact.h" />
-    <ClInclude Include="cta_game_artefact_activation.h" />
     <ClInclude Include="CustomDetector.h" />
     <ClInclude Include="CustomMonster.h" />
     <ClInclude Include="CustomMonster_inline.h" />
@@ -661,9 +647,6 @@
     <ClInclude Include="debug_text_tree.h" />
     <ClInclude Include="debug_text_tree_inline.h" />
     <ClInclude Include="DelayedActionFuse.h" />
-    <ClInclude Include="DemoInfo.h" />
-    <ClInclude Include="DemoInfo_Loader.h" />
-    <ClInclude Include="DemoPlay_Control.h" />
     <ClInclude Include="DestroyablePhysicsObject.h" />
     <ClInclude Include="detail_path_builder.h" />
     <ClInclude Include="detail_path_manager.h" />
@@ -717,48 +700,24 @@
     <ClInclude Include="GalantineArtifact.h" />
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GamePersistent.h" />
-    <ClInclude Include="GameSpy\GameSpy_QR2_callbacks.h" />
     <ClInclude Include="GameTask.h" />
     <ClInclude Include="GameTaskDefs.h" />
     <ClInclude Include="GametaskManager.h" />
     <ClInclude Include="game_base.h" />
     <ClInclude Include="game_base_kill_type.h" />
-    <ClInclude Include="game_base_menu_events.h" />
-    <ClInclude Include="game_cl_artefacthunt.h" />
-    <ClInclude Include="game_cl_artefacthunt_snd_msg.h" />
     <ClInclude Include="game_cl_base.h" />
-    <ClInclude Include="game_cl_base_weapon_usage_statistic.h" />
-    <ClInclude Include="game_cl_capturetheartefact_snd_msg.h" />
-    <ClInclude Include="game_cl_capture_the_artefact.h" />
-    <ClInclude Include="game_cl_capture_the_artefact_captions_manager.h" />
-    <ClInclude Include="game_cl_deathmatch.h" />
-    <ClInclude Include="game_cl_deathmatch_snd_messages.h" />
-    <ClInclude Include="game_cl_mp.h" />
-    <ClInclude Include="game_cl_mp_messages_menu.h" />
-    <ClInclude Include="game_cl_mp_script.h" />
-    <ClInclude Include="game_cl_mp_snd_messages.h" />
     <ClInclude Include="game_cl_single.h" />
-    <ClInclude Include="game_cl_teamdeathmatch.h" />
-    <ClInclude Include="game_cl_teamdeathmatch_snd_messages.h" />
     <ClInclude Include="game_location_selector.h" />
     <ClInclude Include="game_location_selector_inline.h" />
     <ClInclude Include="game_news.h" />
     <ClInclude Include="game_object_space.h" />
     <ClInclude Include="game_path_manager.h" />
     <ClInclude Include="game_path_manager_inline.h" />
-    <ClInclude Include="game_sv_artefacthunt.h" />
     <ClInclude Include="game_sv_base.h" />
     <ClInclude Include="game_sv_base_console_vars.h" />
-    <ClInclude Include="game_sv_capture_the_artefact.h" />
-    <ClInclude Include="game_sv_deathmatch.h" />
     <ClInclude Include="game_sv_event_queue.h" />
     <ClInclude Include="game_sv_item_respawner.h" />
-    <ClInclude Include="game_sv_mp.h" />
-    <ClInclude Include="game_sv_mp_script.h" />
-    <ClInclude Include="game_sv_mp_team.h" />
-    <ClInclude Include="game_sv_mp_vote_flags.h" />
     <ClInclude Include="game_sv_single.h" />
-    <ClInclude Include="game_sv_teamdeathmatch.h" />
     <ClInclude Include="game_type.h" />
     <ClInclude Include="GlobalFeelTouch.hpp" />
     <ClInclude Include="GraviArtifact.h" />
@@ -844,7 +803,6 @@
     <ClInclude Include="level_debug.h" />
     <ClInclude Include="level_location_selector.h" />
     <ClInclude Include="level_location_selector_inline.h" />
-    <ClInclude Include="Level_network_Demo.h" />
     <ClInclude Include="Level_network_map_sync.h" />
     <ClInclude Include="level_path_builder.h" />
     <ClInclude Include="level_path_manager.h" />
@@ -852,7 +810,6 @@
     <ClInclude Include="level_sounds.h" />
     <ClInclude Include="location_manager.h" />
     <ClInclude Include="location_manager_inline.h" />
-    <ClInclude Include="login_manager.h" />
     <ClInclude Include="magic_box3.h" />
     <ClInclude Include="magic_box3_inline.h" />
     <ClInclude Include="magic_minimize_1d.h" />
@@ -863,10 +820,37 @@
     <ClInclude Include="map_location.h" />
     <ClInclude Include="map_location_defs.h" />
     <ClInclude Include="map_manager.h" />
-    <ClInclude Include="pda_projection.h" />
-    <ClInclude Include="player_context.h" />
-    <ClInclude Include="remote_talk.h" />
-    <ClInclude Include="remote_upgrade.h" />
+    <ClInclude Include="mp\core\player_context.h" />
+    <ClInclude Include="mp\core\role.h" />
+    <ClInclude Include="mp\core\session.h" />
+    <ClInclude Include="mp\diag\census.h" />
+    <ClInclude Include="mp\diag\diag.h" />
+    <ClInclude Include="mp\diag\hang_watchdog.h" />
+    <ClInclude Include="level_script_view.h" />
+    <ClInclude Include="mp\client\intents.h" />
+    <ClInclude Include="mp\client\present.h" />
+    <ClInclude Include="mp\client\talk.h" />
+    <ClInclude Include="mp\client\pda.h" />
+    <ClInclude Include="mp\client\upgrade.h" />
+    <ClInclude Include="mp\client\views.h" />
+    <ClInclude Include="player_msg.h" />
+    <ClInclude Include="mp\protocol\codec.h" />
+    <ClInclude Include="mp\protocol\messages.h" />
+    <ClInclude Include="mp\protocol\use.h" />
+    <ClInclude Include="mp\protocol\talk.h" />
+    <ClInclude Include="mp\protocol\trade.h" />
+    <ClInclude Include="mp\protocol\upgrade.h" />
+    <ClInclude Include="mp\protocol\present.h" />
+    <ClInclude Include="mp\protocol\pda.h" />
+    <ClInclude Include="mp\core\expect.h" />
+    <ClInclude Include="mp\core\ids.h" />
+    <ClInclude Include="mp\server\rules.h" />
+    <ClInclude Include="mp\server\intent_guard.h" />
+    <ClInclude Include="mp\server\intents.h" />
+    <ClInclude Include="mp\server\talk.h" />
+    <ClInclude Include="mp\server\pda.h" />
+    <ClInclude Include="mp\server\upgrade.h" />
+    <ClInclude Include="mp\server\present.h" />
     <ClInclude Include="player_db_actor.h" />
     <ClInclude Include="map_spot.h" />
     <ClInclude Include="material_manager.h" />
@@ -883,7 +867,6 @@
     <ClInclude Include="memory_space.h" />
     <ClInclude Include="memory_space_impl.h" />
     <ClInclude Include="MercuryBall.h" />
-    <ClInclude Include="Message_Filter.h" />
     <ClInclude Include="MilitaryOutfit.h" />
     <ClInclude Include="Mincer.h" />
     <ClInclude Include="Missile.h" />
@@ -901,8 +884,6 @@
     <ClInclude Include="moving_objects_impl.h" />
     <ClInclude Include="moving_objects_inline.h" />
     <ClInclude Include="moving_object_inline.h" />
-    <ClInclude Include="MPPlayersBag.h" />
-    <ClInclude Include="mp_config_sections.h" />
     <ClInclude Include="mt_config.h" />
     <ClInclude Include="Needles.h" />
     <ClInclude Include="NET_Queue.h" />
@@ -960,9 +941,6 @@
     <ClInclude Include="PostprocessAnimator.h" />
     <ClInclude Include="pp_effector_custom.h" />
     <ClInclude Include="pp_effector_distance.h" />
-    <ClInclude Include="profile_data_types.h" />
-    <ClInclude Include="profile_data_types_script.h" />
-    <ClInclude Include="profile_store.h" />
     <ClInclude Include="property_evaluator.h" />
     <ClInclude Include="property_evaluator_const.h" />
     <ClInclude Include="property_evaluator_inline.h" />
@@ -974,7 +952,6 @@
     <ClInclude Include="purchase_list_inline.h" />
     <ClInclude Include="quadtree.h" />
     <ClInclude Include="quadtree_inline.h" />
-    <ClInclude Include="queued_async_method.h" />
     <ClInclude Include="RadioactiveZone.h" />
     <ClInclude Include="Random.hpp" />
     <ClInclude Include="rat_states.h" />
@@ -1001,7 +978,6 @@
     <ClInclude Include="saved_game_wrapper_inline.h" />
     <ClInclude Include="ScientificOutfit.h" />
     <ClInclude Include="Scope.h" />
-    <ClInclude Include="screenshot_server.h" />
     <ClInclude Include="ScriptXMLInit.h" />
     <ClInclude Include="script_abstract_action.h" />
     <ClInclude Include="script_action_condition.h" />
@@ -1128,8 +1104,6 @@
     <ClInclude Include="space_restriction_shape_inline.h" />
     <ClInclude Include="space_restrictor.h" />
     <ClInclude Include="space_restrictor_inline.h" />
-    <ClInclude Include="Spectator.h" />
-    <ClInclude Include="spectator_camera_first_eye.h" />
     <ClInclude Include="squad_hierarchy_holder.h" />
     <ClInclude Include="squad_hierarchy_holder_inline.h" />
     <ClInclude Include="StalkerOutfit.h" />
@@ -1234,18 +1208,8 @@
     <ClInclude Include="traffic_optimization.h" />
     <ClInclude Include="trajectories.h" />
     <ClInclude Include="UIDialogHolder.h" />
-    <ClInclude Include="UIGameAHunt.h" />
-    <ClInclude Include="UIGameCTA.h" />
     <ClInclude Include="UIGameCustom.h" />
-    <ClInclude Include="UIGameDM.h" />
-    <ClInclude Include="UIGameMP.h" />
     <ClInclude Include="UIGameSP.h" />
-    <ClInclude Include="UIGameTDM.h" />
-    <ClInclude Include="UIPanelsClassFactory.h" />
-    <ClInclude Include="UIPlayerItem.h" />
-    <ClInclude Include="UITeamHeader.h" />
-    <ClInclude Include="UITeamPanels.h" />
-    <ClInclude Include="UITeamState.h" />
     <ClInclude Include="UITimeDilator.h" />
     <ClInclude Include="UIZoneMap.h" />
     <ClInclude Include="ui\ArtefactDetectorUI.h" />
@@ -1255,28 +1219,19 @@
     <ClInclude Include="ui\map_hint.h" />
     <ClInclude Include="ui\MMSound.h" />
     <ClInclude Include="ui\Restrictions.h" />
-    <ClInclude Include="ui\ServerList.h" />
-    <ClInclude Include="ui\TeamInfo.h" />
     <ClInclude Include="ui\UIAchievements.h" />
     <ClInclude Include="ui\UIActorInfo.h" />
     <ClInclude Include="ui\UIActorMenu.h" />
     <ClInclude Include="ui\UIActorStateInfo.h" />
     <ClInclude Include="ui\UIArtefactPanel.h" />
     <ClInclude Include="ui\UIBoosterInfo.h" />
-    <ClInclude Include="ui\UIBuyWeaponTab.h" />
-    <ClInclude Include="ui\UIBuyWndBase.h" />
-    <ClInclude Include="ui\UIBuyWndShared.h" />
     <ClInclude Include="ui\UICarPanel.h" />
-    <ClInclude Include="ui\UICDkey.h" />
     <ClInclude Include="ui\UICellCustomItems.h" />
     <ClInclude Include="ui\UICellItem.h" />
     <ClInclude Include="ui\UICellItemFactory.h" />
-    <ClInclude Include="ui\UIChangeMap.h" />
-    <ClInclude Include="ui\ChangeWeatherDialog.hpp" />
     <ClInclude Include="ui\UICharacterInfo.h" />
     <ClInclude Include="ui\UIChatWnd.h" />
     <ClInclude Include="ui\UIDebugFonts.h" />
-    <ClInclude Include="ui\UIDemoPlayControl.h" />
     <ClInclude Include="ui\UIDialogWnd.h" />
     <ClInclude Include="ui\UIDragDropListEx.h" />
     <ClInclude Include="ui\UIDragDropReferenceList.h" />
@@ -1293,16 +1248,12 @@
     <ClInclude Include="ui\UIInvUpgradeProperty.h" />
     <ClInclude Include="ui\UIItemInfo.h" />
     <ClInclude Include="ui\UIKeyBinding.h" />
-    <ClInclude Include="ui\UIKickPlayer.h" />
-    <ClInclude Include="ui\UIListItemServer.h" />
     <ClInclude Include="ui\UILoadingScreen.h" />
     <ClInclude Include="ui\UILogsWnd.h" />
     <ClInclude Include="ui\UIMainIngameWnd.h" />
     <ClInclude Include="ui\UIMap.h" />
     <ClInclude Include="ui\UIMapFilters.h" />
-    <ClInclude Include="ui\UIMapInfo.h" />
     <ClInclude Include="ui\UIMapLegend.h" />
-    <ClInclude Include="ui\UIMapList.h" />
     <ClInclude Include="ui\UIMapWnd.h" />
     <ClInclude Include="ui\UIMapWndActions.h" />
     <ClInclude Include="ui\UIMapWndActionsSpace.h" />
@@ -1311,12 +1262,6 @@
     <ClInclude Include="ui\UIMMShniaga.h" />
     <ClInclude Include="ui\UIMoneyIndicator.h" />
     <ClInclude Include="ui\UIMotionIcon.h" />
-    <ClInclude Include="ui\UIMPAdminMenu.h" />
-    <ClInclude Include="ui\UIMPChangeMapAdm.h" />
-    <ClInclude Include="ui\UIMpItemsStoreWnd.h" />
-    <ClInclude Include="ui\UIMPPlayersAdm.h" />
-    <ClInclude Include="ui\UIMPServerAdm.h" />
-    <ClInclude Include="ui\UIMpTradeWnd.h" />
     <ClInclude Include="ui\UINewsItemWnd.h" />
     <ClInclude Include="ui\UIOptConCom.h" />
     <ClInclude Include="ui\UIOutfitInfo.h" />
@@ -1325,30 +1270,16 @@
     <ClInclude Include="ui\UIPdaMsgListItem.h" />
     <ClInclude Include="ui\UIPdaWnd.h" />
     <ClInclude Include="ui\UIRankFaction.h" />
-    <ClInclude Include="ui\UIRankIndicator.h" />
     <ClInclude Include="ui\UIRankingsCoC.h" />
     <ClInclude Include="ui\UIRankingWnd.h" />
     <ClInclude Include="ui\UIScriptWnd.h" />
     <ClInclude Include="ui\UISecondTaskWnd.h" />
-    <ClInclude Include="ui\UIServerInfo.h" />
-    <ClInclude Include="ui\UISkinSelector.h" />
     <ClInclude Include="ui\UISleepStatic.h" />
-    <ClInclude Include="ui\UISpawnWnd.h" />
-    <ClInclude Include="ui\UISpeechMenu.h" />
     <ClInclude Include="ui\UIStatix.h" />
-    <ClInclude Include="ui\UIStats.h" />
-    <ClInclude Include="ui\UIStatsIcon.h" />
-    <ClInclude Include="ui\UIStatsPlayerInfo.h" />
-    <ClInclude Include="ui\UIStatsPlayerList.h" />
-    <ClInclude Include="ui\UITabButtonMP.h" />
     <ClInclude Include="ui\UITalkDialogWnd.h" />
     <ClInclude Include="ui\UITalkWnd.h" />
     <ClInclude Include="ui\UITaskWnd.h" />
-    <ClInclude Include="ui\UITextVote.h" />
     <ClInclude Include="ui\UITradeBar.h" />
-    <ClInclude Include="ui\UIVote.h" />
-    <ClInclude Include="ui\UIVoteStatusWnd.h" />
-    <ClInclude Include="ui\UIVotingCategory.h" />
     <ClInclude Include="ui\UIWarState.h" />
     <ClInclude Include="ui\UIWeightBar.h" />
     <ClInclude Include="ui\UIWheelMenu.h" />
@@ -1396,8 +1327,6 @@
     <ClInclude Include="wrapper_abstract_inline.h" />
     <ClInclude Include="xrClientsPool.h" />
     <ClInclude Include="xrGame.h" />
-    <ClInclude Include="xrGameSpyServer.h" />
-    <ClInclude Include="xrGameSpyServer_callbacks.h" />
     <ClInclude Include="xrServer.h" />
     <ClInclude Include="xrServerMapSync.h" />
     <ClInclude Include="xrServer_info.h" />
@@ -1410,9 +1339,6 @@
     <ClInclude Include="ZudaArtifact.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="$(xrExternals)GameSpy\src\GameSpy\md5c.c">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
     <ClCompile Include="..\xrServerEntities\alife_human_brain.cpp" />
     <ClCompile Include="..\xrServerEntities\alife_monster_brain.cpp" />
     <ClCompile Include="..\xrServerEntities\alife_space.cpp" />
@@ -1542,9 +1468,6 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\xrServer_Object_Base.cpp" />
-    <ClCompile Include="account_manager.cpp" />
-    <ClCompile Include="account_manager_console.cpp" />
-    <ClCompile Include="account_manager_script.cpp" />
     <ClCompile Include="action_base_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -1591,13 +1514,6 @@
     <ClCompile Include="actor_input_handler.cpp" />
     <ClCompile Include="actor_memory.cpp" />
     <ClCompile Include="Actor_Movement.cpp" />
-    <ClCompile Include="actor_mp_client.cpp" />
-    <ClCompile Include="actor_mp_client_export.cpp" />
-    <ClCompile Include="actor_mp_client_import.cpp" />
-    <ClCompile Include="actor_mp_server.cpp" />
-    <ClCompile Include="actor_mp_server_export.cpp" />
-    <ClCompile Include="actor_mp_server_import.cpp" />
-    <ClCompile Include="actor_mp_state.cpp" />
     <ClCompile Include="Actor_Network.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -1852,6 +1768,7 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\Zombie\zombie_state_manager.cpp" />
     <ClCompile Include="ai\phantom\phantom.cpp" />
+    <ClCompile Include="ai\stalker\stalker_voice_warmup.cpp" />
     <ClCompile Include="Ai\Stalker\ai_stalker.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2027,13 +1944,6 @@
     <ClCompile Include="CarWeapon.cpp" />
     <ClCompile Include="CarWheels.cpp" />
     <ClCompile Include="car_memory.cpp" />
-    <ClCompile Include="CdkeyDecode\base32.c">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="CdkeyDecode\cdkeydecode.c">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="cdkey_ban_list.cpp" />
     <ClCompile Include="CharacterPhysicsSupport.cpp" />
     <ClCompile Include="character_community.cpp" />
     <ClCompile Include="character_hit_animations.cpp" />
@@ -2050,21 +1960,17 @@
     </ClCompile>
     <ClCompile Include="ClimableObject.cpp" />
     <ClCompile Include="configs_common.cpp" />
-    <ClCompile Include="configs_dumper.cpp" />
-    <ClCompile Include="configs_dump_verifyer.cpp" />
     <ClCompile Include="console_commands.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="console_commands_mp.cpp" />
+    <ClCompile Include="console_commands_net.cpp" />
     <ClCompile Include="cover_evaluators.cpp" />
     <ClCompile Include="cover_manager.cpp" />
     <ClCompile Include="cover_point_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="cta_game_artefact.cpp" />
-    <ClCompile Include="cta_game_artefact_activation.cpp" />
     <ClCompile Include="CustomDetector.cpp" />
     <ClCompile Include="CustomMonster.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -2097,9 +2003,6 @@
     <ClCompile Include="debug_renderer.cpp" />
     <ClCompile Include="debug_text_tree.cpp" />
     <ClCompile Include="DelayedActionFuse.cpp" />
-    <ClCompile Include="DemoInfo.cpp" />
-    <ClCompile Include="DemoInfo_Loader.cpp" />
-    <ClCompile Include="DemoPLay_Control.cpp" />
     <ClCompile Include="DestroyablePhysicsObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2174,7 +2077,6 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="GameSpy\GameSpy_QR2_callbacks.cpp" />
     <ClCompile Include="GameTask.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2194,7 +2096,6 @@
     <ClCompile Include="game_base_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="game_cl_artefacthunt.cpp" />
     <ClCompile Include="game_cl_base.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2202,51 +2103,19 @@
     <ClCompile Include="game_cl_base_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="game_cl_base_weapon_usage_statistic.cpp" />
-    <ClCompile Include="game_cl_base_weapon_usage_statistic_save.cpp" />
-    <ClCompile Include="game_cl_capturetheartefact_buywnd.cpp" />
-    <ClCompile Include="game_cl_capture_the_artefact.cpp" />
-    <ClCompile Include="game_cl_capture_the_artefact_captions_manager.cpp" />
-    <ClCompile Include="game_cl_capture_the_artefact_messages_menu.cpp" />
-    <ClCompile Include="game_cl_deathmatch.cpp" />
-    <ClCompile Include="game_cl_deathmatch_buywnd.cpp" />
-    <ClCompile Include="game_cl_mp.cpp" />
-    <ClCompile Include="game_cl_mp_messages_menu.cpp" />
-    <ClCompile Include="game_cl_mp_script.cpp">
-      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="game_cl_mp_snd_messages.cpp" />
     <ClCompile Include="game_cl_single.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="game_cl_teamdeathmatch.cpp" />
     <ClCompile Include="game_news.cpp" />
-    <ClCompile Include="game_sv_artefacthunt.cpp" />
-    <ClCompile Include="game_sv_artefacthunt_process_event.cpp" />
     <ClCompile Include="game_sv_base.cpp" />
     <ClCompile Include="game_sv_base_console_vars.cpp" />
     <ClCompile Include="game_sv_base_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="game_sv_capture_the_artefact.cpp" />
-    <ClCompile Include="game_sv_capture_the_artefact_buy_event.cpp" />
-    <ClCompile Include="game_sv_capture_the_artefact_myteam_impl.cpp" />
-    <ClCompile Include="game_sv_capture_the_artefact_process_event.cpp" />
-    <ClCompile Include="game_sv_deathmatch.cpp" />
-    <ClCompile Include="game_sv_deathmatch_process_event.cpp" />
-    <ClCompile Include="game_sv_deathmatch_script.cpp">
-      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
-    </ClCompile>
     <ClCompile Include="game_sv_event_queue.cpp" />
     <ClCompile Include="game_sv_item_respawner.cpp" />
-    <ClCompile Include="game_sv_mp.cpp" />
-    <ClCompile Include="game_sv_mp_script.cpp">
-      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
-    </ClCompile>
     <ClCompile Include="game_sv_single.cpp" />
-    <ClCompile Include="game_sv_teamdeathmatch.cpp" />
-    <ClCompile Include="game_sv_teamdeathmatch_process_event.cpp" />
     <ClCompile Include="game_type.cpp" />
     <ClCompile Include="GlobalFeelTouch.cpp" />
     <ClCompile Include="GraviArtifact.cpp" />
@@ -2391,12 +2260,10 @@
     <ClCompile Include="Level_bullet_manager_firetrace.cpp" />
     <ClCompile Include="level_changer.cpp" />
     <ClCompile Include="level_debug.cpp" />
-    <ClCompile Include="Level_GameSpy_Funcs.cpp" />
     <ClCompile Include="LevelGraphDebugRender.cpp" />
     <ClCompile Include="Level_input.cpp" />
     <ClCompile Include="Level_load.cpp" />
     <ClCompile Include="level_map_locations.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="Level_network.cpp">
@@ -2404,8 +2271,6 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="Level_network_compressed_updates.cpp" />
-    <ClCompile Include="Level_network_Demo.cpp" />
-    <ClCompile Include="Level_network_digest_computer.cpp" />
     <ClCompile Include="Level_network_map_sync.cpp" />
     <ClCompile Include="Level_network_messages.cpp" />
     <ClCompile Include="Level_network_spawn.cpp">
@@ -2424,20 +2289,39 @@
     <ClCompile Include="level_sounds.cpp" />
     <ClCompile Include="Level_start.cpp" />
     <ClCompile Include="location_manager.cpp" />
-    <ClCompile Include="login_manager.cpp" />
-    <ClCompile Include="login_manager_script.cpp" />
     <ClCompile Include="magic_box3.cpp" />
     <ClCompile Include="magic_minimize_1d.cpp" />
     <ClCompile Include="MainMenu.cpp" />
     <ClCompile Include="map_location.cpp" />
-    <ClCompile Include="pda_projection.cpp">
+    <ClCompile Include="player_msg.cpp" />
+    <ClCompile Include="mp\core\role.cpp" />
+    <ClCompile Include="mp\core\session.cpp" />
+    <ClCompile Include="mp\diag\census.cpp" />
+    <ClCompile Include="mp\diag\diag.cpp" />
+    <ClCompile Include="mp\diag\hang_watchdog.cpp" />
+    <ClCompile Include="mp\server\intent_guard.cpp" />
+    <ClCompile Include="mp\server\intents.cpp" />
+    <ClCompile Include="mp\server\use.cpp" />
+    <ClCompile Include="mp\server\trade.cpp" />
+    <ClCompile Include="mp\server\present.cpp" />
+    <ClCompile Include="mp\server\talk.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="remote_upgrade.cpp">
+    <ClCompile Include="mp\server\upgrade.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
+    <ClCompile Include="mp\server\pda.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="mp\client\intents.cpp" />
+    <ClCompile Include="mp\client\pda.cpp" />
+    <ClCompile Include="mp\client\present.cpp" />
+    <ClCompile Include="mp\client\talk.cpp" />
+    <ClCompile Include="mp\client\upgrade.cpp" />
+    <ClCompile Include="mp\client\views.cpp" />
     <ClCompile Include="player_db_actor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2462,7 +2346,6 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="MercuryBall.cpp" />
-    <ClCompile Include="Message_Filter.cpp" />
     <ClCompile Include="MilitaryOutfit.cpp" />
     <ClCompile Include="Mincer.cpp" />
     <ClCompile Include="mincer_script.cpp">
@@ -2494,9 +2377,6 @@
     <ClCompile Include="moving_objects_dynamic.cpp" />
     <ClCompile Include="moving_objects_dynamic_collision.cpp" />
     <ClCompile Include="moving_objects_static.cpp" />
-    <ClCompile Include="mpactor_dump_impl.cpp" />
-    <ClCompile Include="MPPlayersBag.cpp" />
-    <ClCompile Include="mp_config_sections.cpp" />
     <ClCompile Include="Needles.cpp" />
     <ClCompile Include="NoGravityZone.cpp" />
     <ClCompile Include="object_actions.cpp" />
@@ -2573,9 +2453,6 @@
     <ClCompile Include="PostprocessAnimator.cpp" />
     <ClCompile Include="pp_effector_custom.cpp" />
     <ClCompile Include="pp_effector_distance.cpp" />
-    <ClCompile Include="profile_data_types_script.cpp" />
-    <ClCompile Include="profile_store.cpp" />
-    <ClCompile Include="profile_store_script.cpp" />
     <ClCompile Include="property_evaluator_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2612,7 +2489,6 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="screenshot_server.cpp" />
     <ClCompile Include="ScriptXMLInit.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2791,7 +2667,6 @@
     <ClCompile Include="seniority_hierarchy_holder.cpp" />
     <ClCompile Include="server_entity_wrapper.cpp" />
     <ClCompile Include="ShootingObject.cpp" />
-    <ClCompile Include="shootingObject_dump_impl.cpp" />
     <ClCompile Include="sight_action.cpp" />
     <ClCompile Include="sight_manager.cpp" />
     <ClCompile Include="sight_manager_target.cpp" />
@@ -2890,8 +2765,6 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Spectator.cpp" />
-    <ClCompile Include="spectator_camera_first_eye.cpp" />
     <ClCompile Include="squad_hierarchy_holder.cpp" />
     <ClCompile Include="StalkerOutfit.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -3048,8 +2921,6 @@
     <ClCompile Include="traffic_optimization.cpp" />
     <ClCompile Include="trajectories.cpp" />
     <ClCompile Include="UIDialogHolder.cpp" />
-    <ClCompile Include="UIGameAHunt.cpp" />
-    <ClCompile Include="UIGameCTA.cpp" />
     <ClCompile Include="UIGameCustom.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -3058,18 +2929,10 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="UIGameDM.cpp" />
-    <ClCompile Include="UIGameMP.cpp" />
     <ClCompile Include="UIGameSP.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="UIGameTDM.cpp" />
-    <ClCompile Include="UIPanelsClassFactory.cpp" />
-    <ClCompile Include="UIPlayerItem.cpp" />
-    <ClCompile Include="UITeamHeader.cpp" />
-    <ClCompile Include="UITeamPanels.cpp" />
-    <ClCompile Include="UITeamState.cpp" />
     <ClCompile Include="UITimeDilator.cpp" />
     <ClCompile Include="UIZoneMap.cpp" />
     <ClCompile Include="ui\ArtefactDetectorUI.cpp" />
@@ -3078,9 +2941,6 @@
     <ClCompile Include="ui\map_hint.cpp" />
     <ClCompile Include="ui\MMSound.cpp" />
     <ClCompile Include="ui\Restrictions.cpp" />
-    <ClCompile Include="ui\ServerList.cpp" />
-    <ClCompile Include="ui\ServerList_GameSpy_func.cpp" />
-    <ClCompile Include="ui\TeamInfo.cpp" />
     <ClCompile Include="ui\UIAchievements.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -3106,22 +2966,15 @@
     <ClCompile Include="ui\UIActorStateInfo.cpp" />
     <ClCompile Include="ui\UIArtefactPanel.cpp" />
     <ClCompile Include="ui\UIBoosterInfo.cpp" />
-    <ClCompile Include="ui\UIBuyWeaponTab.cpp" />
-    <ClCompile Include="ui\UIBuyWndShared.cpp" />
     <ClCompile Include="ui\UICarPanel.cpp" />
-    <ClCompile Include="ui\UICDkey.cpp" />
     <ClCompile Include="ui\UICellCustomItems.cpp" />
     <ClCompile Include="ui\UICellItem.cpp" />
     <ClCompile Include="ui\UICellItemFactory.cpp" />
-    <ClCompile Include="ui\UIChangeMap.cpp" />
-    <ClCompile Include="ui\ChangeWeatherDialog.cpp" />
     <ClCompile Include="ui\UICharacterInfo.cpp" />
     <ClCompile Include="ui\UIChatWnd.cpp" />
     <ClCompile Include="ui\UIDebugFonts.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="ui\UIDemoPlayControl.cpp" />
     <ClCompile Include="ui\UIDialogWnd.cpp" />
     <ClCompile Include="ui\UIDragDropListEx.cpp" />
     <ClCompile Include="ui\UIDragDropReferenceList.cpp" />
@@ -3171,21 +3024,13 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ui\UIKeyBinding.cpp" />
-    <ClCompile Include="ui\UIKickPlayer.cpp" />
-    <ClCompile Include="ui\UIListItemServer.cpp" />
     <ClCompile Include="ui\UILoadingScreen.cpp" />
     <ClInclude Include="ui\UILoadingScreenHardcoded.h" />
     <ClCompile Include="ui\UILogsWnd.cpp" />
     <ClCompile Include="ui\UIMainIngameWnd.cpp" />
     <ClCompile Include="ui\UIMap.cpp" />
     <ClCompile Include="ui\UIMapFilters.cpp" />
-    <ClCompile Include="ui\UIMapInfo.cpp" />
-    <ClCompile Include="ui\UIMapInfo_script.cpp">
-      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
-    </ClCompile>
     <ClCompile Include="ui\UIMapLegend.cpp" />
-    <ClCompile Include="ui\UIMapList.cpp" />
     <ClCompile Include="ui\UIMapWnd.cpp" />
     <ClCompile Include="ui\UIMapWnd2.cpp" />
     <ClCompile Include="ui\UIMapWndActions.cpp" />
@@ -3194,17 +3039,6 @@
     <ClCompile Include="ui\UIMMShniaga.cpp" />
     <ClCompile Include="ui\UIMoneyIndicator.cpp" />
     <ClCompile Include="ui\UIMotionIcon.cpp" />
-    <ClCompile Include="ui\UIMPAdminMenu.cpp" />
-    <ClCompile Include="ui\UIMPChangeMapAdm.cpp" />
-    <ClCompile Include="ui\UIMpItemsStoreWnd.cpp" />
-    <ClCompile Include="ui\UIMPPlayersAdm.cpp" />
-    <ClCompile Include="ui\UIMPServerAdm.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd_init.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd_items.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd_misc.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd_trade.cpp" />
-    <ClCompile Include="ui\UIMpTradeWnd_wpn.cpp" />
     <ClCompile Include="ui\UINewsItemWnd.cpp" />
     <ClCompile Include="ui\UIOptConCom.cpp" />
     <ClCompile Include="ui\UIOutfitInfo.cpp" />
@@ -3213,7 +3047,6 @@
     <ClCompile Include="ui\UIPdaMsgListItem.cpp" />
     <ClCompile Include="ui\UIPdaWnd.cpp" />
     <ClCompile Include="ui\UIRankFaction.cpp" />
-    <ClCompile Include="ui\UIRankIndicator.cpp" />
     <ClCompile Include="ui\UIRankingsCoC.cpp" />
     <ClCompile Include="ui\UIRankingWnd.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -3228,25 +3061,12 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ui\UISecondTaskWnd.cpp" />
-    <ClCompile Include="ui\UIServerInfo.cpp" />
-    <ClCompile Include="ui\UISkinSelector.cpp" />
     <ClCompile Include="ui\UISleepStatic.cpp" />
-    <ClCompile Include="ui\UISpawnWnd.cpp" />
-    <ClCompile Include="ui\UISpeechMenu.cpp" />
     <ClCompile Include="ui\UIStatix.cpp" />
-    <ClCompile Include="ui\UIStats.cpp" />
-    <ClCompile Include="ui\UIStatsIcon.cpp" />
-    <ClCompile Include="ui\UIStatsPlayerInfo.cpp" />
-    <ClCompile Include="ui\UIStatsPlayerList.cpp" />
-    <ClCompile Include="ui\UITabButtonMP.cpp" />
     <ClCompile Include="ui\UITalkDialogWnd.cpp" />
     <ClCompile Include="ui\UITalkWnd.cpp" />
     <ClCompile Include="ui\UITaskWnd.cpp" />
-    <ClCompile Include="ui\UITextVote.cpp" />
     <ClCompile Include="ui\UITradeBar.cpp" />
-    <ClCompile Include="ui\UIVote.cpp" />
-    <ClCompile Include="ui\UIVoteStatusWnd.cpp" />
-    <ClCompile Include="ui\UIVotingCategory.cpp" />
     <ClCompile Include="ui\UIWarState.cpp" />
     <ClCompile Include="ui\UIWeightBar.cpp" />
     <ClCompile Include="ui\UIWheelMenu.cpp" />
@@ -3304,14 +3124,9 @@
     <ClCompile Include="WeaponUpgrade.cpp" />
     <ClCompile Include="WeaponVal.cpp" />
     <ClCompile Include="WeaponVintorez.cpp" />
-    <ClCompile Include="weapon_ammo_dump_impl.cpp" />
-    <ClCompile Include="weapon_dump_impl.cpp" />
     <ClCompile Include="Wound.cpp" />
     <ClCompile Include="xrClientsPool.cpp" />
     <ClCompile Include="xrGame.cpp" />
-    <ClCompile Include="xrGameSpyServer.cpp" />
-    <ClCompile Include="xrGameSpyServer_callbacks.cpp" />
-    <ClCompile Include="xrGameSpy_GameSpyFuncs.cpp" />
     <ClCompile Include="xrgame_dll_detach.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -3354,9 +3169,6 @@
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">
       <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>
-    </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)xrGameSpy\xrGameSpy.vcxproj">
-      <Project>{5535f6b4-7ae6-4b66-8aea-cc31c14d7ab7}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrNetServer\xrNetServer.vcxproj">
       <Project>{435bac9a-b225-457d-ab40-c9bd0cc8838c}</Project>
@@ -3406,6 +3218,26 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <!-- net185 (R0): всё, что появится в mp/, компилируется со строгими флагами
+       каталога (xray_build.props, xrMpStrictOptions). Правило стоит после
+       списка файлов и действует на уже перечисленные в нём mp\*.cpp. -->
+  <!-- net187: /wd4652 - PCH (StdAfx.h) собран на уровне движка, а у файлов mp/
+       свой /W4; C4652 «/W<n> не совпадает с PCH, действует командная строка» - ожидаемо:
+       /W4 действует на код после #include "StdAfx.h", ради этого и правило.
+       net190: /external - заголовки движка и сторонние (src, Externals, sdk) -
+       на уровне движка (/external:W2), включая шаблоны из них, развёрнутые в
+       коде mp/ (smart_cast, luabind): /W4 и /we* - только для самих .cpp mp/.
+       Заголовки mp/ те же флаги получают в xrTests (там они не external).
+       ObjectFileName по подкаталогу: mp\server\trade.cpp и trade.cpp (и
+       будущие mp\client\*.cpp рядом с mp\server\*.cpp) - разные .obj. -->
+  <ItemGroup>
+    <ClCompile Update="mp\**\*.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) /wd4652 /external:I "$(SolutionDir)." /external:I "$(xrExternals)." /external:I "$(xrSdkDir)include" %(AdditionalOptions)</AdditionalOptions>
+      <ExternalWarningLevel>Level2</ExternalWarningLevel>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -6,9 +6,6 @@
 	path = Externals/luabind
 	url = https://github.com/OpenXRay/luabind-deboostified.git
 	branch = xray
-[submodule "Externals/GameSpy"]
-	path = Externals/GameSpy
-	url = https://github.com/OpenXRay/GameSpy.git
 [submodule "Externals/AGS_SDK"]
 	path = Externals/AGS_SDK
 	url = https://github.com/GPUOpen-LibrariesAndSDKs/AGS_SDK.git
@@ -25,9 +22,6 @@
 [submodule "Externals/xrLuaFix"]
 	path = Externals/xrLuaFix
 	url = https://github.com/OpenXRay/xrLuaFix.git
-[submodule "Externals/sse2rvv"]
-	path = Externals/sse2rvv
-	url = https://github.com/pattonkan/sse2rvv.git
 [submodule "Externals/GameNetworkingSockets"]
 	path = Externals/GameNetworkingSockets
 	url = https://github.com/ValveSoftware/GameNetworkingSockets.git

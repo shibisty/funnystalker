@@ -261,6 +261,25 @@ XRSOUND_API void sound_prefetch_end();
 // главный поток при выгрузке уровня меняет таблицу путей CLocatorAPI.
 XRSOUND_API bool sound_prefetch_drain(float timeout_sec);
 
+// net195 (S0, doc/sound_plan.md): перепись звука - сколько звуков просили
+// создать и сыграть, сколько отсеяно (нет устройства, нет файла), сколько
+// получили голос и сколько событий ушло ИИ. Счётчики накопительные за
+// процесс; строку "~ snd.census: ..." печатает уровень (IGame_Level) раз в
+// 5 с при ключе -snd_diag. Нужна замеру «слышит ли ИИ на сервере без
+// звукового устройства» и базовой статистике перед сменой бэкенда.
+struct SoundCensus
+{
+    u32 create{}, create_no_device{}, create_no_source{};
+    u32 play{}, play_no_device{}, play_no_handle{};
+    u32 to_target{}, steals{}; // эмиттер получил голос / вытеснил чужой звук
+    u32 events{};              // Event_Propagade: событие для ИИ поставлено
+    u32 targets{}, targets_busy_max{}, emitters_max{};
+    u32 updates{};
+    u64 update_us{}, update_us_max{};
+};
+XRSOUND_API SoundCensus& sound_census();
+XRSOUND_API bool sound_census_enabled();
+
 class XRSOUND_API CSoundManager
 {
     xr_vector<xr_token> soundDevices;

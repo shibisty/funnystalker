@@ -44,7 +44,7 @@ public:
     // апгрейдов из конфигов, но без функторов условий/эффектов/подсказок
     // (inventory_upgrades.script считает деньги и условия через db.actor и
     // механика - это мир сервера). Состояния апгрейдов клиент берёт из вида,
-    // присланного сервером (remote_upgrade.h).
+    // присланного сервером (mp/client/upgrade.h).
     Manager(bool scripted = true);
     virtual ~Manager(); // change this to debug_make_final<Manager>();
 

@@ -122,9 +122,6 @@ public:
     [[nodiscard]] bool WorldRendered() const { return m_world_rendered; }
     void WorldRendered(bool rendered) { m_world_rendered = rendered; }
 
-    virtual shared_str OpenDemoFile(const char* demo_file_name) = 0;
-    virtual void net_StartPlayDemo() = 0;
-
     // Main interface
     IGameObject* CurrentEntity(void) const { return pCurrentEntity; }
     IGameObject* CurrentViewEntity(void) const { return pCurrentViewEntity; }

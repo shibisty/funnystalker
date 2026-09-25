@@ -13,7 +13,6 @@
 
 #include "Level_Bullet_Manager.h"
 
-#include "game_cl_mp.h"
 
 #define FLAME_TIME 0.05f
 

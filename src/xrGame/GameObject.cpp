@@ -27,8 +27,6 @@
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrPhysics/MathUtils.h"
-#include "game_cl_base_weapon_usage_statistic.h"
-#include "game_cl_mp.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "ai_obstacle.h"
 #include "magic_box3.h"
@@ -299,21 +297,11 @@ void CGameObject::net_Destroy()
     // ~
     setReady(FALSE);
 
-    if (Level().IsDemoPlayStarted() && ID() == u16(-1))
-    {
-        Msg("Destroying demo_spectator object");
-    }
-    else
-    {
-        g_pGameLevel->Objects.net_Unregister(this);
-    }
+    g_pGameLevel->Objects.net_Unregister(this);
 
     if (this == Level().CurrentEntity())
     {
-        if (!Level().IsDemoPlayStarted())
-        {
-            Level().SetControlEntity(0);
-        }
+        Level().SetControlEntity(0);
         Level().SetEntity(0); // do not switch !!!
     }
 
@@ -374,24 +362,8 @@ void CGameObject::OnEvent(NET_Packet& P, u16 type)
         {
             Msg("! ERROR: hitter object [%d] is NULL on client.", HDS.whoID);
         }
-        //-------------------------------------------------------
-        switch (HDS.PACKET_TYPE)
-        {
-        case GE_HIT_STATISTIC:
-        {
-            if (GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->OnBullet_Check_Request(&HDS);
-        }
-        break;
-        }
         SetHitInfo(Hitter, Weapon, HDS.bone(), HDS.p_in_bone_space, HDS.dir);
         Hit(&HDS);
-        //---------------------------------------------------------------------------
-        if (GameID() != eGameIDSingle)
-        {
-            Game().m_WeaponUsageStatistic->OnBullet_Check_Result(false);
-        }
-        //---------------------------------------------------------------------------
     }
     break;
     case GE_DESTROY:
@@ -446,14 +418,6 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     if (E->name_replace()[0])
         cName_set(E->name_replace());
 
-    bool demo_spectator = false;
-
-    if (Level().IsDemoPlayStarted() && E->ID == u16(-1))
-    {
-        Msg("* Spawning demo spectator ...");
-        demo_spectator = true;
-    }
-    else
     {
         //Alundaio:
         //R_ASSERT(Level().Objects.net_Find(E->ID) == nullptr);
@@ -497,17 +461,9 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 
     // Net params
     setLocal(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
-    if (Level().IsDemoPlay()) //&& OnClient())
-    {
-        if (!demo_spectator)
-        {
-            setLocal(FALSE);
-        }
-    };
 
     setReady(TRUE);
-    if (!demo_spectator)
-        g_pGameLevel->Objects.net_Register(this);
+    g_pGameLevel->Objects.net_Register(this);
 
     m_server_flags.one();
     if (O)

@@ -60,6 +60,17 @@ class CActorStatisticMgr;
 
 class CLocationManager;
 
+namespace mp // net187
+{
+class ServerAuthority;
+class ClientView;
+} // namespace mp
+
+namespace mp::protocol // net186
+{
+struct MsgInfo;
+} // namespace mp::protocol
+
 class CActor : public CEntityAlive,
                public IInputReceiver,
                public Feel::Touch,
@@ -99,6 +110,8 @@ public:
     virtual void UpdateCL();
 
     virtual void OnEvent(NET_Packet& P, u16 type);
+    // net186 (R1): сообщения игрока GE_PLAYER_* по реестру mp/protocol (Actor_Events.cpp).
+    void OnPlayerMsg(const mp::protocol::MsgInfo& msg, NET_Packet& P);
 
     // Render
     void renderable_Render(u32 context_id, IRenderable* root) override;

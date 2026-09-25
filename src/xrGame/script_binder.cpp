@@ -19,7 +19,7 @@
 #include "movement_manager.h"
 #include "patrol_path_manager.h"
 #include "Actor.h"
-#include "player_context.h" // net172
+#include "mp/core/player_context.h" // net172
 #include "player_db_actor.h" // net172
 #include <optional>
 
@@ -216,42 +216,12 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
     }
 }
 
-// net157 (зонд, шаг 1b): после передачи A-Life-актёра клиенту (net156)
-// серверный db.actor идёт за игроком (alife anchors это показали), а сцены,
-// двери и реплики «без изменений». Первый подозреваемый - сам Lua: любое
-// исключение из update биндера молча стирает биндер (catch (...) { clear(); })
-// и объект навсегда остаётся без скрипта, в логе - ничего. Считаем апдейты
-// биндеров, отдельно - биндера актёра, и называем каждый стёртый. Раз в
-// секунду при изменении.
-namespace net157
-{
-static u32 s_updates{0}, s_actor_updates{0}, s_cleared{0}, s_last_report{0}, s_reported{0};
-static void report()
-{
-    const u32 now = Device.dwTimeGlobal;
-    if (now - s_last_report < 1000)
-        return;
-    s_last_report = now;
-    const u32 sum = s_updates + s_cleared;
-    if (sum == s_reported)
-        return;
-    s_reported = sum;
-    Msg("~ net157 binder census: updates=%u actor_updates=%u cleared=%u actor=#%d binder=%d", s_updates,
-        s_actor_updates, s_cleared, g_actor ? int(g_actor->ID()) : -1,
-        g_actor ? (g_actor->GetScriptBinderObject() ? 1 : 0) : -1);
-    s_updates = s_actor_updates = 0;
-}
-} // namespace net157
-
 void CScriptBinder::shedule_Update(u32 time_delta)
 {
     // Единственное место, откуда схема каждый апдейт выдаёт свои команды. Пока
     // персонаж у SDK, её здесь и глушим: не удаляя, а просто не давая слова.
     if (m_object && !m_suspended)
     {
-        ++net157::s_updates;
-        if (owner && owner == static_cast<CGameObject*>(g_actor))
-            ++net157::s_actor_updates;
         std::optional<player_context> ctx; // net172
         open_player_context(ctx, owner);
         if (ctx && owner->ID() != player_db_actor::world_actor_id())
@@ -262,13 +232,11 @@ void CScriptBinder::shedule_Update(u32 time_delta)
         }
         catch (...)
         {
-            ++net157::s_cleared;
             Msg("! net157: script binder of [%s] #%u threw in update - binder cleared, its scripts stop",
                 owner ? owner->cName().c_str() : "?", owner ? u32(owner->ID()) : 0u);
             clear();
         }
     }
-    net157::report();
 }
 
 void CScriptBinder::update_from_simulation(u32 time_delta)

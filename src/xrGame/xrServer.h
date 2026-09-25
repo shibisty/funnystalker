@@ -7,11 +7,7 @@
 #define AFX_XRSERVER_H__65728A25_16FC_4A7B_8CCE_D798CA5EC64E__INCLUDED_
 #pragma once
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include "xrNetServer/NET_Server.h"
-#else // XXX: multiplayer on Linux
-#include "xrNetServer/empty/NET_Server.h"
-#endif
+#include "xrNetServer/NET_Server.h" // net190: транспорт GNS - на всех платформах (net175)
 #include "game_sv_base.h"
 #include "id_generator.h"
 #include "xrEngine/mp_logging.h"
@@ -62,7 +58,6 @@ public:
         u32 m_dwLoginTime;
     } m_admin_rights;
 
-    shared_str m_cdkey_digest;
     secure_messaging::key_t m_secret_key;
     s32 m_last_key_sync_request_seed;
 
@@ -78,19 +73,12 @@ struct svs_respawn
     u16 phantom;
 };
 IC bool operator<(const svs_respawn& A, const svs_respawn& B) { return A.timestamp < B.timestamp; }
-struct CheaterToKick
-{
-    shared_str reason;
-    ClientID cheater_id;
-};
-typedef xr_vector<CheaterToKick> cheaters_t;
 
 namespace file_transfer
 {
 class server_site;
 } // namespace file_transfer
 
-class clientdata_proxy;
 class server_info_uploader;
 
 class xrServer : public IPureServer
@@ -99,12 +87,8 @@ private:
     xrS_entities entities;
     xr_multiset<svs_respawn> q_respawn;
     xr_vector<u16> conn_spawned_ids;
-    cheaters_t m_cheaters;
 
     file_transfer::server_site* m_file_transfers;
-    clientdata_proxy* m_screenshot_proxies[MAX_PLAYERS_COUNT * 2];
-    void initialize_screenshot_proxies();
-    void deinitialize_screenshot_proxies();
 
     typedef server_updates_compressor::send_ready_updates_t::const_iterator update_iterator_t;
     update_iterator_t m_update_begin;
@@ -215,11 +199,6 @@ protected:
     virtual IClient* new_client(SClientConnectData* cl_data);
 
     virtual bool Check_ServerAccess(IClient* CL, string512& reason) { return true; }
-    virtual bool NeedToCheckClient_GameSpy_CDKey(IClient* CL) { return false; }
-    virtual void Check_GameSpy_CDKey_Success(IClient* CL);
-    void RequestClientDigest(IClient* CL);
-    void ProcessClientDigest(xrClientData* xrCL, NET_Packet* P);
-    void KickCheaters();
 
     virtual bool NeedToCheckClient_BuildVersion(IClient* CL);
     virtual void Check_BuildVersion_Success(IClient* CL);
@@ -286,12 +265,7 @@ public:
     virtual void Assign_ServerType(string512& res){};
     virtual bool HasPassword() { return false; }
     virtual bool HasProtected() { return false; }
-    void AddCheater(shared_str const& reason, ClientID const& cheaterID);
-    void MakeScreenshot(ClientID const& admin_id, ClientID const& cheater_id);
-    void MakeConfigDump(ClientID const& admin_id, ClientID const& cheater_id);
-
     virtual void GetServerInfo(CServerInfo* si);
-    void SendPlayersInfo(ClientID const& to_client);
 
 public:
     xr_string ent_name_safe(u16 eid);

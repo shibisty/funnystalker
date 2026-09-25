@@ -4,23 +4,14 @@
 #include "xrServer.h"
 #include "game_cl_base.h"
 #include "xrMessages.h"
-#include "xrGameSpyServer.h"
 #include "xrEngine/device.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "MainMenu.h"
 #include "UIGameCustom.h"
-#include "ui/UICDkey.h"
+#include "RegistryFuncs.h"
 #include "xrNetServer/NET_Messages.h"
 
-int g_cl_save_demo = 0;
-
-shared_str CLevel::OpenDemoFile(const char* demo_file_name)
-{
-    PrepareToPlayDemo(demo_file_name);
-    return m_demo_server_options;
-}
-void CLevel::net_StartPlayDemo() { net_Start(m_demo_server_options.c_str(), "localhost"); }
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {
     ZoneScoped;
@@ -70,22 +61,6 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
         };
     };
     m_caServerOptions = op_server;
-    //---------------------------------------------------------------------
-    if (!IsDemoPlay())
-    {
-        LPCSTR pdemosave = strstr(op_client, "/mpdemosave=");
-        bool is_single = m_caServerOptions.size() != 0 ? (strstr(m_caServerOptions.c_str(), "single") != NULL) : false;
-        int save_demo = g_cl_save_demo;
-        if (pdemosave != NULL)
-        {
-            sscanf(pdemosave, "/mpdemosave=%d", &save_demo);
-        }
-        if (!is_single && save_demo)
-        {
-            PrepareToSaveDemo();
-        }
-    }
-    //---------------------------------------------------------------------------
     g_loading_events.push_back(LOADING_EVENT(this, &CLevel::net_start1));
     g_loading_events.push_back(LOADING_EVENT(this, &CLevel::net_start2));
     g_loading_events.push_back(LOADING_EVENT(this, &CLevel::net_start3));
@@ -109,15 +84,9 @@ bool CLevel::net_start1()
 
         typedef IGame_Persistent::params params;
         params& p = g_pGamePersistent->m_game_params;
-        // Connect
-        if (!xr_strcmp(p.m_game_type, "single"))
-        {
-            Server = xr_new<xrServer>();
-        }
-        else
-        {
-            Server = xr_new<xrGameSpyServer>();
-        }
+        // net181: xrGameSpyServer (сервер сетевых режимов DM/TDM/AHunt/CTA) удалён вместе с
+        // режимами; сервер один - xrServer.
+        Server = xr_new<xrServer>();
 
         if (xr_strcmp(p.m_alife, "alife"))
         {
@@ -198,16 +167,6 @@ bool CLevel::net_start3()
             m_caClientOptions = tmp;
         };
     };
-    // setting players GameSpy CDKey if it comes from command line
-    if (strstr(m_caClientOptions.c_str(), "/cdkey="))
-    {
-        string64 CDKey;
-        const char* start = strstr(m_caClientOptions.c_str(), "/cdkey=") + xr_strlen("/cdkey=");
-        sscanf(start, "%[^/]", CDKey);
-        string128 cmd;
-        xr_sprintf(cmd, "cdkey %s", xr_strupr(CDKey));
-        Console->Execute(cmd);
-    }
     return true;
 }
 
@@ -281,15 +240,12 @@ bool CLevel::net_start6()
         {
             g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
             Console->Execute("main_menu on");
-
-            MainMenu()->SwitchToMultiplayerMenu();
         }
         else if (!map_data.m_map_loaded && map_data.m_name.size() &&
             m_bConnectResult) // if (map_data.m_name == "") - level not loaded, see CLevel::net_start_client3
         {
             LPCSTR level_id_string = NULL;
             LPCSTR dialog_string = NULL;
-            LPCSTR download_url = !!map_data.m_map_download_url ? map_data.m_map_download_url.c_str() : "";
             LPCSTR tmp_map_ver = !!map_data.m_map_version ? map_data.m_map_version.c_str() : "";
 
             STRCONCAT(level_id_string, StringTable().translate("st_level"), ":", map_data.m_name.c_str(), "(", tmp_map_ver, "). ");
@@ -298,17 +254,12 @@ bool CLevel::net_start6()
             g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
             Console->Execute("main_menu on");
 
-            if (!GEnv.isDedicatedServer)
-            {
-                MainMenu()->SwitchToMultiplayerMenu();
-                MainMenu()->Show_DownloadMPMap(dialog_string, download_url);
-            }
+            Msg("! %s", dialog_string); // net181: диалог скачивания MP-карты удалён с GameSpy
         }
         else if (map_data.IsInvalidClientChecksum())
         {
             LPCSTR level_id_string = NULL;
             LPCSTR dialog_string = NULL;
-            LPCSTR download_url = !!map_data.m_map_download_url ? map_data.m_map_download_url.c_str() : "";
             LPCSTR tmp_map_ver = !!map_data.m_map_version ? map_data.m_map_version.c_str() : "";
 
             STRCONCAT(level_id_string, StringTable().translate("st_level"), ":", map_data.m_name.c_str(), "(", tmp_map_ver, "). ");
@@ -317,11 +268,7 @@ bool CLevel::net_start6()
             net_Stop();
             g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
             Console->Execute("main_menu on");
-            if (!GEnv.isDedicatedServer)
-            {
-                MainMenu()->SwitchToMultiplayerMenu();
-                MainMenu()->Show_DownloadMPMap(dialog_string, download_url);
-            }
+            Msg("! %s", dialog_string); // net181: диалог скачивания MP-карты удалён с GameSpy
         }
         else
         {

@@ -1,6 +1,8 @@
 # net174 (I1): проверки без сборки. Три проверки стиля унаследованы от
-# OpenXRay (stylecheck.yml); к ним на этапе R0 добавятся luacheck и
-# «ворота» из doc/refactor_mp.md §5.10.
+# OpenXRay (stylecheck.yml).
+# net185 (R0): + ворота doc/refactor_mp.md §5.10 (tools/ci/gates.py), luacheck
+# скриптов res/ с базовой линией, обязательный clang-format для нового кода
+# (src/xrGame/mp, src/xrTests). Локально всё сразу: python tools/ci/run_checks.py
 name: Checks
 
 on:
@@ -14,11 +16,10 @@ on:
 env:
   PRUNE: >-
     -path ./Externals -o -path ./sdk -o -path ./sdk-python -o -path ./res
-    -o -path ./src/utils/mp_gpprof_server/libraries
 
 jobs:
   spacing:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -45,7 +46,7 @@ jobs:
           fi
 
   encoding:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -60,9 +61,12 @@ jobs:
           exit $bad
 
   clang-format:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
-      LLVM_VERSION: 20
+      # net185: 21 - той же версией отформатирован новый код; .clang-format
+      # под неё исправлен (AlignConsecutiveShortCaseStatements - структура,
+      # InsertTrailingCommas: None, QualifierOrder без QualifierAlignment - ошибка).
+      LLVM_VERSION: 21
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,12 +81,44 @@ jobs:
           sudo apt-get install -y clang-format-${{ env.LLVM_VERSION }}
           git config --global clangFormat.binary "clang-format-${{ env.LLVM_VERSION }}"
 
-      # Только изменённые строки. Пока код до рефакторинга не приведён к
-      # .clang-format, проверка сообщает, но не валит (see doc/refactor_mp.md;
-      # для src/xrGame/mp станет обязательной на этапе R0).
+      # net185 (R0): новый код - целиком и обязательно.
+      - name: Check formatting of new code (mp, xrTests)
+        run: |
+          find src/xrGame/mp src/xrTests -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' -o -name '*.inl' \) -print0 |
+            xargs -0 -r clang-format-${{ env.LLVM_VERSION }} --dry-run --Werror
+
+      # Остальное - только изменённые строки. Пока код до рефакторинга не
+      # приведён к .clang-format, проверка сообщает, но не валит.
       - name: Check formatting of changed lines
         continue-on-error: true
         run: |
           base=${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'HEAD~1' }}
-          git clang-format-${{ env.LLVM_VERSION }} "$base" --diff -- src ':!src/utils/mp_gpprof_server/libraries' | tee format.diff
+          git clang-format-${{ env.LLVM_VERSION }} "$base" --diff -- src | tee format.diff
           test ! -s format.diff || ! grep -q '^[-+]' format.diff
+
+  # net185 (R0): grep-ворота (mp/ без IsPuppetClient/IsGameTypeSingle/VERIFY,
+  # namespace netNNN и db.actor не растут относительно базовой линии).
+  gates:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Gates
+        run: python3 tools/ci/gates.py
+
+  # net185 (R0): luacheck по res/ (конфиг res/.luacheckrc генерирует
+  # tools/lua/gen_luacheckrc.py). Сравнение с tools/ci/baseline/luacheck.txt:
+  # новое предупреждение - ошибка.
+  luacheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install luacheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y lua5.1 luarocks
+          sudo luarocks install luacheck 1.2.0-1
+
+      - name: luacheck
+        run: python3 tools/ci/luacheck_gate.py

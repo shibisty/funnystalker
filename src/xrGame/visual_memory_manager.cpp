@@ -291,11 +291,55 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject* game_obje
     return (distance);
 }
 
+// net191: освещённость объекта на безголовом сервере. Её считает рендер
+// (CROS_impl::update при построении кадра), а безголовый процесс ничего не
+// рисует - get_luminocity() там всегда 0, и НПС видели живых только в пределах
+// always_visible_distance (ЗП, zat_b20: Ной в 4,4 м не видел актёра, сцена
+// ждала =see_actor вечно; замер зондом net191: lum=0.000 во всех 698 строках,
+// после - 1.000 снаружи и 0.020 под крышей, сцена проходит).
+// Оценка по той же погоде, что у CROS_impl::update: окружение + небо + солнце,
+// небо и солнце - если луч к солнцу из точки над объектом не упирается в
+// статику (снаружи/под крышей, день/ночь). Раз в 500 мс на объект.
+static float headless_luminocity(const CGameObject* object)
+{
+    struct Sample
+    {
+        u32 time{0};
+        float value{0.f};
+    };
+    static xr_map<u16, Sample> s_samples;
+    Sample& sample = s_samples[object->ID()];
+    if (sample.time && Device.dwTimeGlobal - sample.time < 500)
+        return sample.value;
+    sample.time = Device.dwTimeGlobal;
+
+    const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+    Fvector position = object->Position();
+    position.y += 1.f;
+    Fvector to_sun = env.sun_dir;
+    to_sun.invert();
+    float open = 0.f;
+    if (to_sun.square_magnitude() > EPS)
+    {
+        to_sun.normalize();
+        if (!Level().ObjectSpace.RayTest(
+                position, to_sun, 500.f, collide::rqtStatic, nullptr, const_cast<CGameObject*>(object)))
+            open = 1.f;
+    }
+    Fvector accum = env.ambient;
+    accum.mad(Fvector().set(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z), .5f * open);
+    accum.mad(env.sun_color, open);
+    sample.value = _max(accum.x, _max(accum.y, accum.z));
+    clamp(sample.value, 0.f, 1.f);
+    return sample.value;
+}
+
 float CVisualMemoryManager::object_luminocity(const CGameObject* game_object) const
 {
     if (!smart_cast<CEntityAlive const*>(game_object)) //Alundaio
         return (1.f);
-    float luminocity = const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
+    float luminocity = g_headless ? headless_luminocity(game_object) : // net191
+                                    const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
     float power = log(luminocity > .001f ? luminocity : .001f) * current_state().m_luminocity_factor;
     return (exp(power));
 }

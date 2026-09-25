@@ -98,14 +98,8 @@ bool AnselManager::Init() const
             }
             else
             {
-                const auto spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-                if (spectr)
-                    C = spectr->cam_Active(); // updating spectator in pause (pause ability of demo play)
-                else
-                {
-                    Log("! Failed to find camera for Ansel");
-                    return ansel::kDisallowed;
-                }
+                Log("! Failed to find camera for Ansel");
+                return ansel::kDisallowed;
             }
 
             mutable_this->camera.Set(C->Position(), C->Direction(), C->vNormal);

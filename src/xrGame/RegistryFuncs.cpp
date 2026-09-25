@@ -1,6 +1,16 @@
 #include "StdAfx.h"
 #include "RegistryFuncs.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
+#include "player_name_modifyer.h"
+
+#if defined(XR_PLATFORM_POSIX)
+#include <sys/types.h>
+#include <pwd.h>
+#include <unistd.h>
+#endif
+
+// net181: раньше - из xrGameSpy/xrGameSpy_MainDefs.h
+#define REGISTRY_PATH "Software\\GSC Game World\\STALKER-COP\\"
+#define REGISTRY_VALUE_USERNAME "InstallUserName"
 
 #define REGISTRY_BASE HKEY_LOCAL_MACHINE
 
@@ -186,4 +196,48 @@ void WriteRegistry_BinaryValue(LPCSTR rKeyName, u8 const* buffer_src, u32 const 
 
     RegCloseKey(hKey);
 #endif
+}
+
+void GetPlayerName_FromRegistry(char* name, u32 const name_size)
+{
+    string256 new_name{};
+
+#if defined(XR_PLATFORM_WINDOWS)
+    if (!ReadRegistry_StrValue(REGISTRY_VALUE_USERNAME, name))
+        name[0] = 0;
+#elif defined(XR_PLATFORM_POSIX)
+    name[0] = 0;
+    uid_t uid = geteuid();
+    struct passwd* pw = getpwuid(uid);
+    if (pw)
+    {
+        xr_strcpy(name, name_size, pw->pw_gecos);
+        char* pos = strchr(name, ','); // pw_gecos return string
+        if (NULL != pos)
+            *pos = 0;
+        if (0 == name[0])
+            xr_strcpy(name, name_size, pw->pw_name);
+    }
+#else
+#   error Select or add implementation for your platform
+#endif
+
+    if (!name[0])
+    {
+        Msg("! Player name registry key (%s) not found !", REGISTRY_VALUE_USERNAME);
+        return;
+    }
+
+    if (xr_strlen(name) > player_name_max_length)
+        name[player_name_max_length] = 0;
+
+    modify_player_name(name, new_name);
+    strncpy_s(name, name_size, new_name, player_name_max_length);
+}
+
+void WritePlayerName_ToRegistry(pstr name)
+{
+    if (xr_strlen(name) > player_name_max_length)
+        name[player_name_max_length] = 0;
+    WriteRegistry_StrValue(REGISTRY_VALUE_USERNAME, name);
 }

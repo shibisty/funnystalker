@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "mp/client/talk.h" // net186, net192
 #include "UITalkWnd.h"
 #include "UITalkDialogWnd.h"
 #include "Actor.h"
@@ -278,7 +279,7 @@ void CUITalkWnd::Show(bool status)
         if (m_remote)
         {
             if (!m_remote_closing)
-                RemoteSend(GE_PLAYER_DIALOG_CLOSE, nullptr);
+                RemoteSendClose();
             m_remote = false;
             m_remote_closing = false;
             m_pActor = nullptr;
@@ -307,7 +308,7 @@ void CUITalkWnd::AskQuestion()
     if (m_remote)
     {
         if (UITalkDialogWnd->m_ClickedQuestionID.size())
-            RemoteSend(GE_PLAYER_DIALOG_SELECT, UITalkDialogWnd->m_ClickedQuestionID.c_str());
+            RemoteSendSelect(UITalkDialogWnd->m_ClickedQuestionID);
         return;
     }
     if (m_bNeedToUpdateQuestions)
@@ -370,16 +371,19 @@ void CUITalkWnd::AddAnswer(const shared_str& text, LPCSTR SpeakerName)
     UITalkDialogWnd->AddAnswer(SpeakerName, StringTable().translate(text).c_str(), i_am);
 }
 
-// net162: удалённый режим, см. remote_talk.h.
-void CUITalkWnd::RemoteSend(u16 type, pcstr value)
+// net162: удалённый режим, см. mp/client/talk.h (net192).
+void CUITalkWnd::RemoteSendSelect(const shared_str& value)
 {
-    if (!Actor())
-        return;
-    NET_Packet P;
-    CGameObject::u_EventGen(P, type, Actor()->ID());
-    if (value)
-        P.w_stringZ(value);
-    CGameObject::u_EventSend(P);
+    const std::optional<mp::ClientView> client = mp::as_client(); // net187
+    if (client && Actor())
+        mp::client::talk::select(*client, *Actor(), value); // net192
+}
+
+void CUITalkWnd::RemoteSendClose()
+{
+    const std::optional<mp::ClientView> client = mp::as_client();
+    if (client && Actor())
+        mp::client::talk::close(*client, *Actor());
 }
 
 void CUITalkWnd::RemoteApply(CActor* actor, CInventoryOwner* partner, bool disable_break, const SRemoteView& view)
@@ -455,7 +459,7 @@ void CUITalkWnd::SwitchToTrade()
 void CUITalkWnd::SwitchToUpgrade()
 {
     // net171: у механика - окно апгрейда; состояния, установка и ремонт идут
-    // через сервер (remote_upgrade.h).
+    // через сервер (mp/client/upgrade.h).
     if (m_remote && !m_remote_mechanic)
         return;
     // if ( m_pOurInvOwner->IsInvUpgradeEnabled() && m_pOthersInvOwner->IsInvUpgradeEnabled() )
