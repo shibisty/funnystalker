@@ -205,7 +205,7 @@ void CGameTaskManager::UpdateTasks()
             if (t->GetTaskState() != eTaskStateInProgress)
                 continue;
             // net163: у клиента-марионетки задания - проекция с сервера
-            // (pda_projection.h); состояние решает сервер (инфопорции и
+            // (mp/server/pda.h); состояние решает сервер (инфопорции и
             // Lua-условия там), здесь не проверяем.
             if (Level().IsPuppetClient())
                 continue;

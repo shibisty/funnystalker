@@ -4,10 +4,10 @@
 #include <functional>
 #include "NET_Messages.h"
 #include "NET_Log.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
+#include "NET_Ports.h" // net175: порты - свои, не GameSpy
 #include "xrCore/buffer_vector.h"
 #include "xrCore/Threading/ScopeLock.hpp"
-#include "xrNet2/xrNet2.h"
+#include "xrNetServer/transport/transport.h"
 #include "xrCore/Threading/ThreadUtil.h"
 
 static INetLog* pSvNetLog = nullptr;
@@ -96,7 +96,7 @@ IClient::~IClient() {}
 
 struct ClientStatisticImpl
 {
-    xrNet2::stats st_last;
+    transport::stats st_last;
     u32 mps_receive, mps_receive_base;
     u32 mps_send, mps_send_base;
     u32 dwBaseTime;
@@ -125,7 +125,7 @@ IClientStatistic::~IClientStatistic()
     xr_delete(m_pimpl);
 }
 
-void IClientStatistic::Update(const xrNet2::stats& st, u32 messages_received, u32 messages_sent)
+void IClientStatistic::Update(const transport::stats& st, u32 messages_received, u32 messages_sent)
 {
     const u32 time_global = TimeGlobal(m_pimpl->device_timer);
     if (time_global - m_pimpl->dwBaseTime >= 999)
@@ -339,13 +339,13 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
     if (listen)
     {
         char err[256] = {};
-        if (!xrNet2::initialize(err, sizeof(err)))
+        if (!transport::initialize(err, sizeof(err)))
         {
             Msg("! IPureServer : transport init failed: %s", err);
             return ErrConnect;
         }
 
-        m_net = xrNet2::create_host();
+        m_net = transport::create_host();
         if (!m_net)
         {
             Msg("! IPureServer : cannot create transport host");
@@ -366,7 +366,7 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
             Msg("! IPureServer : port %d is BUSY!", psNET_Port);
             if (bPortWasSet || ++psNET_Port > END_PORT_LAN)
             {
-                xrNet2::destroy_host(m_net);
+                transport::destroy_host(m_net);
                 m_net = nullptr;
                 return ErrConnect;
             }
@@ -408,12 +408,12 @@ void IPureServer::Disconnect()
 
         struct Closer
         {
-            xrNet2::host* net;
+            transport::host* net;
             void operator()(IClient* client) { net->disconnect(client->ID.value(), "server shutdown"); }
         } closer{ m_net };
         net_players.ForEachClientDo(closer);
 
-        xrNet2::destroy_host(m_net);
+        transport::destroy_host(m_net);
         m_net = nullptr;
     }
 }
@@ -422,10 +422,10 @@ void IPureServer::Disconnect()
 // Приём. Поток крутит poll+receive, пока сервер жив; сообщения разбираются
 // здесь же, как раньше в DirectPlay-колбэке.
 
-void IPureServer::net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context)
+void IPureServer::net_PeerCallback(transport::peer_id peer, transport::peer_event event, const char* reason, void* context)
 {
     IPureServer* self = static_cast<IPureServer*>(context);
-    if (event == xrNet2::peer_event::disconnected)
+    if (event == transport::peer_event::disconnected)
         self->net_OnPeerLost(peer, reason);
     // connected: ждём HELLO, клиент появится в net_players только после него
 }
@@ -458,11 +458,11 @@ void IPureServer::net_Pump()
             net_OnPeerLost(peer, "disconnected by server");
     }
 
-    xrNet2::message msgs[64];
+    transport::message msgs[64];
     const u32 count = m_net->receive(msgs, 64);
     for (u32 i = 0; i < count; ++i)
     {
-        xrNet2::message& m = msgs[i];
+        transport::message& m = msgs[i];
         const u32 peer = m.from;
 
         if (is_system_message(m.data, m.size))
@@ -507,7 +507,7 @@ void IPureServer::net_Reject(u32 peer, u32 code, pcstr reason)
     r.kind = NET_SYS_REJECT;
     r.code = code;
     xr_strcpy(r.reason, reason);
-    m_net->send(peer, xrNet2::channel::reliable, &r, sizeof(r));
+    m_net->send(peer, transport::channel::reliable, &r, sizeof(r));
     // Отдать отказ до закрытия: GNS сбрасывает надёжную очередь при
     // disconnect с linger, так что сообщение уйдёт.
     m_net->disconnect(peer, reason);
@@ -564,7 +564,7 @@ void IPureServer::net_OnHello(u32 peer, const MSYS_HELLO& hello)
     xr_strcpy(d.spawn_name, descr.spawn_name);
     Msg("- IPureServer : client 0x%08x gets map '%s' v%s game '%s' spawn '%s'", peer, d.map_name, d.map_version,
         d.game_type, d.spawn_name);
-    m_net->send(peer, xrNet2::channel::reliable, &d, sizeof(d));
+    m_net->send(peer, transport::channel::reliable, &d, sizeof(d));
 
     SClientConnectData cl_data;
     xr_strcpy(cl_data.name, hello.name);
@@ -640,8 +640,8 @@ void IPureServer::SendTo_LL(ClientID ID, void* data, u32 size, u32 dwFlags, u32 
     if (!m_net)
         return; // прямое соединение: локального клиента обслуживает xrServer::SendTo_LL
 
-    const xrNet2::channel via =
-        (dwFlags & DPNSEND_GUARANTEED) ? xrNet2::channel::reliable : xrNet2::channel::unreliable;
+    const transport::channel via =
+        (dwFlags & DPNSEND_GUARANTEED) ? transport::channel::reliable : transport::channel::unreliable;
     m_net->send(ID.value(), via, data, size);
 }
 
@@ -733,7 +733,7 @@ bool IPureServer::HasBandwidth(IClient* C)
 
     if (psNET_ServerUpdate != 0 && (dwTime - C->dwTime_LastUpdate) > dwInterval)
     {
-        xrNet2::stats st;
+        transport::stats st;
         if (!m_net || !m_net->get_stats(C->ID.value(), st))
             return false;
 
@@ -758,7 +758,7 @@ bool IPureServer::HasBandwidth(IClient* C)
 
 void IPureServer::UpdateClientStatistic(IClient* C)
 {
-    xrNet2::stats st;
+    transport::stats st;
     // Локальный клиент хоста через транспорт не ходит - у него статистики нет.
     const bool local = psNET_direct_connect && (C == SV_Client);
     if (!local)

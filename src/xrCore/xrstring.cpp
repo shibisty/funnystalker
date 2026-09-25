@@ -58,7 +58,7 @@ struct str_container_impl
             while (*current != nullptr)
             {
                 str_value* value = *current;
-                if (!value->dwReference)
+                if (0 == std::atomic_ref<u32>(value->dwReference).load(std::memory_order_acquire)) // net196
                 {
                     *current = value->next;
                     xr_free(value);
@@ -198,6 +198,8 @@ str_value* str_container::dock(pcstr value) const
 
         impl->insert(result);
     }
+    if (result)
+        (void)str_ref_add(result); // net196: ссылка - под замком, до возврата
     impl->cs.Leave();
 
     return result;
@@ -348,6 +350,8 @@ str_value* str_container::dock(str_c value)
         impl->container.insert(result);
     }
 
+    if (result)
+        (void)str_ref_add(result); // net196: ссылка - под замком, до возврата
     impl->cs.Leave();
 
     return result;

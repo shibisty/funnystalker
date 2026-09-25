@@ -7,10 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "player_msg.h" // net186
+#include "mp/server/present.h" // net190
 #include "Level.h"
 #include "xrGame.h"
 #include "Actor.h"
-#include "player_context.h" // net158
+#include "mp/core/player_context.h" // net158
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
@@ -44,7 +46,7 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrServer.h" // net169
-#include "player_present.h" // net169
+#include "level_script_view.h" // net192
 #include "xrEngine/CameraBase.h" // net169: cam_Active()->Set
 
 LPCSTR command_line() { return Core.Params; }
@@ -310,76 +312,23 @@ CUIDialogWnd* main_input_receiver()
 }
 
 // net169 (шаг 17.3): пересылка «вида игрока» владельцу актёра - см.
-// player_present.h. Операции - по порядку функций ниже.
+// mp/server/present.h, исполнение у клиента - mp/client/present.cpp (net192).
 namespace player_present
 {
-enum EOp : u8
-{
-    opHideIndicators = 1,
-    opHideIndicatorsSafe,
-    opShowIndicators,
-    opShowWeapon,
-    opDisableInput,
-    opEnableInput,
-    opSetSndVolume,
-    opAddCamEffector,
-    opAddCamEffector2,
-    opRemoveCamEffector,
-    opAddPPEffector,
-    opSetPPEffectorFactor,
-    opSetPPEffectorFactor2,
-    opRemovePPEffector,
-    opAddComplexEffector,
-    opRemoveComplexEffector,
-    opSetActorPosition,
-    opSetActorDirection,
-};
+using Op = mp::protocol::PresentOp; // net186: команды - mp/protocol/present.h
 
-static xrClientData* remote_owner(CActor* actor)
+// Команда владельцу актёра контекста игрока (без контекста - A-Life-актёра),
+// если он удалённый игрок; net190: mp/server/present.h.
+static void forward(const mp::protocol::PresentCmd& cmd)
 {
-    if (!actor || !OnServer() || !Level().Server)
-        return nullptr;
-    CSE_Abstract* e = Level().Server->ID_to_entity(actor->ID());
-    if (!e || !e->owner || e->owner == Level().Server->GetServerClient())
-        return nullptr;
-    return e->owner;
-}
-
-// Готовит пакет, если есть кому слать; target == nullptr - актёр контекста
-// игрока, без контекста - A-Life-актёр.
-static bool begin(NET_Packet& P, u8 op, CActor*& target)
-{
-    if (!OnServer())
-        return false;
-    if (!target)
-        target = player_context::acting();
-    if (!target)
-        target = Actor();
-    if (!remote_owner(target))
-        return false;
-    CGameObject::u_EventGen(P, GE_PLAYER_PRESENT, target->ID());
-    P.w_u8(op);
-    return true;
-}
-
-static void send(NET_Packet& P, CActor* target)
-{
-    if (xrClientData* cl = remote_owner(target))
-        Level().Server->SendTo(cl->ID, P, net_flags(TRUE, TRUE));
-}
-
-static void forward0(u8 op)
-{
-    NET_Packet P;
-    CActor* t = nullptr;
-    if (begin(P, op, t))
-        send(P, t);
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
+        mp::server::present::to_acting(*server, cmd);
 }
 } // namespace player_present
 
 void hide_indicators()
 {
-    player_present::forward0(player_present::opHideIndicators);
+    player_present::forward({.op = player_present::Op::hide_indicators});
     if (CurrentGameUI())
     {
         CurrentGameUI()->HideShownDialogs();
@@ -391,7 +340,7 @@ void hide_indicators()
 
 void hide_indicators_safe()
 {
-    player_present::forward0(player_present::opHideIndicatorsSafe);
+    player_present::forward({.op = player_present::Op::hide_indicators_safe});
     if (CurrentGameUI())
     {
         CurrentGameUI()->ShowGameIndicators(false);
@@ -404,7 +353,7 @@ void hide_indicators_safe()
 
 void show_indicators()
 {
-    player_present::forward0(player_present::opShowIndicators);
+    player_present::forward({.op = player_present::Op::show_indicators});
     if (CurrentGameUI())
     {
         CurrentGameUI()->ShowGameIndicators(true);
@@ -415,15 +364,7 @@ void show_indicators()
 
 void show_weapon(bool b)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opShowWeapon, t))
-        {
-            P.w_u8(b ? 1 : 0);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::show_weapon, .flag = b});
     if (psActorFlags.test(AF_GODMODE) && Actor())
         return;
 
@@ -489,7 +430,7 @@ CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentE
 extern bool g_bDisableAllInput;
 void disable_input()
 {
-    player_present::forward0(player_present::opDisableInput);
+    player_present::forward({.op = player_present::Op::disable_input});
     if (psActorFlags.test(AF_GODMODE) && Actor())
         return;
 
@@ -500,7 +441,7 @@ void disable_input()
 }
 void enable_input()
 {
-    player_present::forward0(player_present::opEnableInput);
+    player_present::forward({.op = player_present::Op::enable_input});
     g_bDisableAllInput = false;
 #ifdef DEBUG
     Msg("input enabled");
@@ -547,17 +488,7 @@ void iterate_sounds2(LPCSTR prefix, u32 max_count, luabind::object object, luabi
 float add_cam_effector(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func)
 {
     // net169: у клиента - без обратного вызова (сцена ждёт его на сервере).
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opAddCamEffector, t))
-        {
-            P.w_stringZ(fn);
-            P.w_s32(id);
-            P.w_u8(cyclic ? 1 : 0);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::add_cam_effector, .name = fn, .id = id, .flag = cyclic});
     CAnimatorCamEffectorScriptCB* e = xr_new<CAnimatorCamEffectorScriptCB>(cb_func);
     e->SetType((ECamEffectorType)id);
     e->SetCyclic(cyclic);
@@ -568,18 +499,8 @@ float add_cam_effector(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func)
 
 float add_cam_effector2(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func, float cam_fov)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opAddCamEffector2, t))
-        {
-            P.w_stringZ(fn);
-            P.w_s32(id);
-            P.w_u8(cyclic ? 1 : 0);
-            P.w_float(cam_fov);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward(
+        {.op = player_present::Op::add_cam_effector2, .name = fn, .id = id, .flag = cyclic, .f1 = cam_fov});
     CAnimatorCamEffectorScriptCB* e = xr_new<CAnimatorCamEffectorScriptCB>(cb_func);
     e->m_bAbsolutePositioning = true;
     e->m_fov = cam_fov;
@@ -592,29 +513,13 @@ float add_cam_effector2(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func, float ca
 
 void remove_cam_effector(int id)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opRemoveCamEffector, t))
-        {
-            P.w_s32(id);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::remove_cam_effector, .id = id});
     Actor()->Cameras().RemoveCamEffector((ECamEffectorType)id);
 }
 float get_snd_volume() { return psSoundVFactor; }
 void set_snd_volume(float v)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opSetSndVolume, t))
-        {
-            P.w_float(v);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::set_snd_volume, .f1 = v});
     psSoundVFactor = v;
     clamp(psSoundVFactor, 0.0f, 1.0f);
 }
@@ -633,45 +538,18 @@ int get_actor_points(LPCSTR sect) { return Actor()->StatisticMgr().GetSectionPoi
 #include "ActorEffector.h"
 void add_complex_effector(LPCSTR section, int id)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opAddComplexEffector, t))
-        {
-            P.w_stringZ(section);
-            P.w_s32(id);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::add_complex_effector, .name = section, .id = id});
     AddEffector(Actor(), id, section);
 }
 void remove_complex_effector(int id)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opRemoveComplexEffector, t))
-        {
-            P.w_s32(id);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::remove_complex_effector, .id = id});
     RemoveEffector(Actor(), id);
 }
 #include "PostprocessAnimator.h"
 void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opAddPPEffector, t))
-        {
-            P.w_stringZ(fn);
-            P.w_s32(id);
-            P.w_u8(cyclic ? 1 : 0);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::add_pp_effector, .name = fn, .id = id, .flag = cyclic});
     CPostprocessAnimator* pp = xr_new<CPostprocessAnimator>(id, cyclic);
     pp->Load(fn);
     Actor()->Cameras().AddPPEffector(pp);
@@ -679,15 +557,7 @@ void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 
 void remove_pp_effector(int id)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opRemovePPEffector, t))
-        {
-            P.w_s32(id);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::remove_pp_effector, .id = id});
     CPostprocessAnimator* pp = smart_cast<CPostprocessAnimator*>(Actor()->Cameras().GetPPEffector((EEffectorPPType)id));
 
     if (pp)
@@ -696,17 +566,7 @@ void remove_pp_effector(int id)
 
 void set_pp_effector_factor(int id, float f, float f_sp)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opSetPPEffectorFactor, t))
-        {
-            P.w_s32(id);
-            P.w_float(f);
-            P.w_float(f_sp);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::set_pp_effector_factor, .id = id, .f1 = f, .f2 = f_sp});
     CPostprocessAnimator* pp = smart_cast<CPostprocessAnimator*>(Actor()->Cameras().GetPPEffector((EEffectorPPType)id));
 
     if (pp)
@@ -715,123 +575,13 @@ void set_pp_effector_factor(int id, float f, float f_sp)
 
 void set_pp_effector_factor2(int id, float f)
 {
-    {
-        NET_Packet P;
-        CActor* t = nullptr;
-        if (player_present::begin(P, player_present::opSetPPEffectorFactor2, t))
-        {
-            P.w_s32(id);
-            P.w_float(f);
-            player_present::send(P, t);
-        }
-    }
+    player_present::forward({.op = player_present::Op::set_pp_effector_factor2, .id = id, .f1 = f});
     CPostprocessAnimator* pp = smart_cast<CPostprocessAnimator*>(Actor()->Cameras().GetPPEffector((EEffectorPPType)id));
 
     if (pp)
         pp->SetCurrentFactor(f);
 }
 
-// net169: актёр и клиентская сторона «вида игрока» - см. player_present.h.
-namespace player_present
-{
-void set_actor_position(CActor& actor, const Fvector& pos)
-{
-    NET_Packet P;
-    CActor* t = &actor;
-    if (begin(P, opSetActorPosition, t))
-    {
-        P.w_vec3(pos);
-        send(P, t);
-    }
-}
-
-void set_actor_direction(CActor& actor, float dir)
-{
-    NET_Packet P;
-    CActor* t = &actor;
-    if (begin(P, opSetActorDirection, t))
-    {
-        P.w_float(dir);
-        send(P, t);
-    }
-}
-
-void client_apply(CActor& actor, NET_Packet& P)
-{
-    const u8 op = P.r_u8();
-    shared_str name;
-    switch (op)
-    {
-    case opHideIndicators: hide_indicators(); break;
-    case opHideIndicatorsSafe: hide_indicators_safe(); break;
-    case opShowIndicators: show_indicators(); break;
-    case opShowWeapon: show_weapon(P.r_u8() != 0); break;
-    case opDisableInput: disable_input(); break;
-    case opEnableInput: enable_input(); break;
-    case opSetSndVolume: set_snd_volume(P.r_float()); break;
-    case opAddCamEffector:
-    {
-        P.r_stringZ(name);
-        const int id = P.r_s32();
-        const bool cyclic = P.r_u8() != 0;
-        add_cam_effector(name.c_str(), id, cyclic, "");
-        break;
-    }
-    case opAddCamEffector2:
-    {
-        P.r_stringZ(name);
-        const int id = P.r_s32();
-        const bool cyclic = P.r_u8() != 0;
-        const float fov = P.r_float();
-        add_cam_effector2(name.c_str(), id, cyclic, "", fov);
-        break;
-    }
-    case opRemoveCamEffector: remove_cam_effector(P.r_s32()); break;
-    case opAddPPEffector:
-    {
-        P.r_stringZ(name);
-        const int id = P.r_s32();
-        const bool cyclic = P.r_u8() != 0;
-        add_pp_effector(name.c_str(), id, cyclic);
-        break;
-    }
-    case opSetPPEffectorFactor:
-    {
-        const int id = P.r_s32();
-        const float f = P.r_float();
-        const float sp = P.r_float();
-        set_pp_effector_factor(id, f, sp);
-        break;
-    }
-    case opSetPPEffectorFactor2:
-    {
-        const int id = P.r_s32();
-        set_pp_effector_factor2(id, P.r_float());
-        break;
-    }
-    case opRemovePPEffector: remove_pp_effector(P.r_s32()); break;
-    case opAddComplexEffector:
-    {
-        P.r_stringZ(name);
-        add_complex_effector(name.c_str(), P.r_s32());
-        break;
-    }
-    case opRemoveComplexEffector: remove_complex_effector(P.r_s32()); break;
-    case opSetActorPosition:
-    {
-        Fvector pos;
-        P.r_vec3(pos);
-        Fmatrix F = actor.XFORM();
-        F.c = pos;
-        actor.ForceTransform(F);
-        break;
-    }
-    case opSetActorDirection: actor.cam_Active()->Set(P.r_float(), 0, 0); break;
-    default: Msg("! net169 present: unknown op %u", u32(op)); return;
-    }
-    Msg("~ net169 present <- op %u", u32(op));
-}
-} // namespace player_present
 
 #include "relation_registry.h"
 

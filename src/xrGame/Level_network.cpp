@@ -25,6 +25,8 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "xrPhysics/PHCommander.h"
 #include "ai/stalker/ai_stalker.h"
+#include "mp/diag/census.h" // net194
+#include "mp/diag/diag.h" // net194
 
 const int max_objects_size = 2 * 1024;
 const int max_objects_size_in_save = 8 * 1024;
@@ -146,7 +148,7 @@ void CLevel::net_Stop()
     // net91: лампы, заведённые по сети, гасим до того, как уедет рендер.
     xrGameSdkNetLightsReset();
 
-    // Шаг 8a: перепись сторон за уровень, одной строкой, всегда.
+    // Шаг 8a: перепись сторон за уровень (канал -mp_diag stalkers).
     CAI_Stalker::report_side_census("net_Stop");
 
     // Клиент-марионетка: объекты снова из скриптовых классов (см. Level_load).
@@ -169,15 +171,6 @@ void CLevel::net_Stop()
 
     if (m_file_transfer)
         xr_delete(m_file_transfer);
-
-    if (IsDemoPlay() && m_current_spectator) // destroying demo spectator ...
-    {
-        m_current_spectator->setDestroy(TRUE);
-        SetControlEntity(NULL); // m_current_spectator == CurrentControlEntity()
-        m_current_spectator = NULL;
-    }
-    else if (IsDemoSave() && !IsDemoInfoSaved())
-        SaveDemoInfo();
 
     remove_objects();
 
@@ -332,16 +325,9 @@ void CLevel::ClientSave()
 // extern	XRPHYSICS_API	float		phTimefactor;
 extern BOOL g_SV_Disable_Auth_Check;
 
-namespace net153
-{
-void on_send(CLevel& level, const NET_Packet& P); // Level.cpp, зонд событий
-}
-
 void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 {
-    if (IsDemoPlayStarted() || IsDemoPlayFinished())
-        return;
-    net153::on_send(*this, P);
+    mp::diag::census::client_sent(P); // net153: перепись событий (-mp_diag events)
     // optimize the case when server located in our memory
     if (psNET_direct_connect)
     {
@@ -375,7 +361,8 @@ void CLevel::net_Update()
     // device.cpp, frame census), и вместе с ним там весь сервер: рассылка,
     // приём, game->Update. Если провал кадра окажется в parallel_seq, надо
     // знать, чья это половина - ClientSend или Server->Update. Считаем по
-    // стенным часам сумму и худший вызов за секунду, печатаем раз в секунду.
+    // стенным часам сумму и худший вызов за секунду, печатаем раз в секунду
+    // (канал -mp_diag timing).
     static u64 s_report_us = 0;
     static u64 s_send_sum = 0, s_send_max = 0, s_server_sum = 0, s_server_max = 0;
     static u32 s_calls = 0;
@@ -408,9 +395,9 @@ void CLevel::net_Update()
     s_server_max = std::max(s_server_max, t2 - t1);
     if (t2 - s_report_us >= 1000000)
     {
-        if (s_report_us && Server && OnServer())
-            Msg("~ net_Update census: calls=%u in %u ms, client_send=%u/%u ms, server_update=%u/%u ms (sum/max)",
-                s_calls, u32((t2 - s_report_us) / 1000), u32(s_send_sum / 1000), u32(s_send_max / 1000),
+        if (s_report_us && Server && OnServer() && mp::diag::enabled(mp::diag::Channel::timing))
+            mp::diag::log(mp::diag::Channel::timing,
+                "net_Update: calls=%u in %u ms, client_send=%u/%u ms, server_update=%u/%u ms (sum/max)", s_calls, u32((t2 - s_report_us) / 1000), u32(s_send_sum / 1000), u32(s_send_max / 1000),
                 u32(s_server_sum / 1000), u32(s_server_max / 1000));
         s_report_us = t2;
         s_calls = 0;
@@ -558,16 +545,6 @@ void CLevel::OnConnectResult(NET_Packet* P)
                 MainMenu()->SetErrorDialog(CMainMenu::ErrDifferentVersion);
         }
         break;
-        case ecr_cdkey_validation_failed: // GameSpy CDKey
-        {
-            if (!xr_strcmp(ResultStr, "Invalid CD Key"))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyInvalid); //, ResultStr);
-            if (!xr_strcmp(ResultStr, "CD Key in use"))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyInUse); //, ResultStr);
-            if (!xr_strcmp(ResultStr, "Your CD Key is disabled. Contact customer service."))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyDisabled); //, ResultStr);
-        }
-        break;
         case ecr_password_verification_failed: // login+password
         {
             MainMenu()->SetErrorDialog(CMainMenu::ErrInvalidPassword);
@@ -599,13 +576,6 @@ void CLevel::OnConnectResult(NET_Packet* P)
         }
     };
     m_sConnectResult = ResultStr;
-    if (IsDemoSave() && result)
-    {
-        P->r_u8(); // server client or not
-        shared_str server_options;
-        P->r_stringZ(server_options);
-        StartSaveDemo(server_options);
-    }
 };
 
 void CLevel::ClearAllObjects()

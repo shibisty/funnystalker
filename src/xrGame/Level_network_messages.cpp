@@ -9,12 +9,10 @@
 #include "xrServer.h"
 #include "Actor.h"
 #include "Artefact.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "ai_space.h"
 #include "saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "file_transfer.h"
-#include "Message_Filter.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrGame.h" // net87: приём правок SDK
 
@@ -66,10 +64,6 @@ void CLevel::ClientReceive()
     m_dwRPC = 0;
     m_dwRPS = 0;
 
-    if (IsDemoPlayStarted())
-    {
-        SimulateServerUpdate();
-    }
 #ifdef DEBUG
     if (SimmulateNetworkLag())
         return;
@@ -77,11 +71,6 @@ void CLevel::ClientReceive()
     StartProcessQueue();
     for (NET_Packet* P = net_msg_Retreive(); P; P = net_msg_Retreive())
     {
-        if (IsDemoSaveStarted())
-        {
-            SavePacket(*P);
-        }
-        //-----------------------------------------------------
         m_dwRPC++;
         m_dwRPS += P->B.count;
         //-----------------------------------------------------
@@ -317,10 +306,6 @@ void CLevel::ClientReceive()
 #ifdef DEBUG
             Msg("- Game configuring : Finished ");
 #endif // #ifdef DEBUG
-            if (IsDemoPlayStarted() && !m_current_spectator)
-            {
-                SpawnDemoSpectator();
-            }
         }
         break;
         case M_MIGRATE_DEACTIVATE: // TO:   Changing server, just deactivate
@@ -386,9 +371,6 @@ void CLevel::ClientReceive()
         case M_SAVE_GAME: { ClientSave();
         }
         break;
-        case M_GAMESPY_CDKEY_VALIDATION_CHALLENGE: { OnGameSpyChallenge(P);
-        }
-        break;
         case M_AUTH_CHALLENGE:
         {
             ClientSendProfileData();
@@ -422,9 +404,6 @@ void CLevel::ClientReceive()
         }
         break;
         case M_SV_MAP_NAME: { map_data.ReceiveServerMapSync(*P);
-        }
-        break;
-        case M_SV_DIGEST: { SendClientDigestToServer();
         }
         break;
         case M_CHANGE_LEVEL_GAME:
@@ -490,32 +469,6 @@ void CLevel::ClientReceive()
         }
         break;
         case M_CHANGE_SELF_NAME: { net_OnChangeSelfName(P);
-        }
-        break;
-        case M_BULLET_CHECK_RESPOND:
-        {
-            if (!game)
-                break;
-            if (GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->On_Check_Respond(P);
-        }
-        break;
-        case M_STATISTIC_UPDATE:
-        {
-            Msg("--- CL: On Update Request");
-            if (!game)
-                break;
-            game_events->insert(*P);
-            if (g_bDebugEvents)
-                ProcessGameEvents();
-        }
-        break;
-        case M_STATISTIC_UPDATE_RESPOND: // deprecated, see  xrServer::OnMessage
-        {
-            /*Msg("--- CL: On Update Respond");
-            if (!game) break;
-            if (GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->OnUpdateRespond(P);*/
         }
         break;
         case M_FILE_TRANSFER:

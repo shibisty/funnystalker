@@ -142,7 +142,7 @@ class CServerInfo;
 class IServerGameState;
 struct MSYS_HELLO;
 
-#include "xrNet2/xrNet2.h"
+#include "xrNetServer/transport/transport.h"
 
 class XRNETSERVER_API IPureServer : private MultipacketReciever
 {
@@ -157,9 +157,9 @@ public:
 protected:
     shared_str connect_options;
 
-    // Транспорт (шаг 7): GNS через xrNet2. Нулевой при прямом соединении в
+    // Транспорт (шаг 7): GNS через transport/ (net175: бывший xrNet2). Нулевой при прямом соединении в
     // памяти (psNET_direct_connect, одиночная игра) - тогда сокета нет вовсе.
-    xrNet2::host* m_net;
+    transport::host* m_net;
     // Поток приёма. DirectPlay отдавал сообщения из своих потоков, и весь
     // xrServer написан под это (csMessage, отложенные пакеты); GNS надо
     // опрашивать, поэтому опрос живёт в своём потоке и отдаёт сообщения
@@ -210,7 +210,7 @@ protected:
     void net_OnHello(u32 peer, const MSYS_HELLO& hello);
     void net_OnPeerLost(u32 peer, pcstr reason);
     void net_Reject(u32 peer, u32 code, pcstr reason);
-    static void net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context);
+    static void net_PeerCallback(transport::peer_id peer, transport::peer_event event, const char* reason, void* context);
 
     IBannedClient* GetBannedClient(const ip_address& Address);
     void BannedList_Save();

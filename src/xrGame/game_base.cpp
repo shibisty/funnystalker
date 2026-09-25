@@ -40,10 +40,6 @@ game_PlayerState::game_PlayerState(NET_Packet* account_info)
         {
             setFlag(GAME_PLAYER_FLAG_SKIP);
         }
-        else
-        {
-            m_account.load_account();
-        }
     }
 }
 
@@ -71,7 +67,6 @@ void game_PlayerState::clear()
     money_added = 0;
     m_aBonusMoney.clear();
     m_player_ip = "";
-    m_player_digest = "";
 }
 
 game_PlayerState::~game_PlayerState()
@@ -226,14 +221,7 @@ CLASS_ID game_GameState::getCLASS_ID(LPCSTR game_type_name, bool isServer)
     {
     case eGameIDSingle: return isServer ? xray::make_clsid("SV_SINGL") : xray::make_clsid("CL_SINGL");
 
-    case eGameIDDeathmatch: return isServer ? xray::make_clsid("SV_DM   ") : xray::make_clsid("CL_DM   ");
-
-    case eGameIDTeamDeathmatch: return isServer ? xray::make_clsid("SV_TDM  ") : xray::make_clsid("CL_TDM  ");
-
-    case eGameIDArtefactHunt: return isServer ? xray::make_clsid("SV_AHUNT") : xray::make_clsid("CL_AHUNT");
-
-    case eGameIDCaptureTheArtefact: return isServer ? xray::make_clsid("SV_CTA  ") : xray::make_clsid("CL_CTA  ");
-
+    // net181: DM/TDM/AHunt/CTA удалены - для них пустой clsid, NEW_INSTANCE вернёт nullptr
     default: return (xray::make_clsid("        "));
     }
 }

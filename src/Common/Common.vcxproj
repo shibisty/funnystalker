@@ -85,7 +85,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="PlatformApple.inl" />
-    <None Include="PlatformBSD.inl" />
   </ItemGroup>
   <ItemGroup>
     <Natvis Include="..\OpenXRay.natvis" />

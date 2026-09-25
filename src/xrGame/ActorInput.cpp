@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "mp/client/intents.h" // net186, net192
 #include "Actor.h"
 #include "xrGame.h" // правка на ходу и Fun Mod: перехват ввода
 #include "Torch.h"
@@ -704,13 +705,10 @@ void CActor::ActorUse()
         // существ пока не шлём: use по НПС - это начало разговора (xr_meet ->
         // run_talk_dialog), а диалог через сервер - шаг 17.4.
         // net162: НПС тоже - разговор начинается на сервере (xr_meet ->
-        // run_talk_dialog), окно откроет вид с сервера (remote_talk.h).
-        if (Level().IsPuppetClient())
+        // run_talk_dialog), окно откроет вид с сервера (mp/client/talk.h).
+        if (const std::optional<mp::ClientView> client = mp::as_client()) // net187
         {
-            NET_Packet P;
-            u_EventGen(P, GE_PLAYER_USE_OBJECT, ID());
-            P.w_u16(m_pUsableObject->ID());
-            u_EventSend(P);
+            mp::client::use_object(*client, *this, mp::object_id(m_pUsableObject->ID())); // net192
         }
         m_pUsableObject->use(this);
     }

@@ -18,7 +18,6 @@
 
 // client entities includes
 #include "Actor.h"
-#include "Spectator.h"
 
 #include "ai/monsters/flesh/flesh.h"
 #include "ai/monsters/chimera/chimera.h"
@@ -68,7 +67,6 @@
 #include "RustyHairArtifact.h"
 #include "GalantineArtifact.h"
 #include "GraviArtifact.h"
-#include "cta_game_artefact.h"
 
 #include "WeaponFN2000.h"
 #include "WeaponAK74.h"
@@ -118,8 +116,6 @@
 
 #include "ExplosiveRocket.h"
 
-#include "MPPlayersBag.h"
-
 #include "CustomZone.h"
 #include "MosquitoBald.h"
 #include "Mincer.h"
@@ -153,31 +149,16 @@
 #include "HolderEntityObject.h"
 
 #include "game_sv_single.h"
-#include "game_sv_deathmatch.h"
-#include "game_sv_teamdeathmatch.h"
-#include "game_sv_artefacthunt.h"
-#include "game_sv_capture_the_artefact.h"
-
 #include "game_cl_single.h"
-#include "game_cl_deathmatch.h"
-#include "game_cl_teamdeathmatch.h"
-#include "game_cl_artefacthunt.h"
-#include "game_cl_capture_the_artefact.h"
-
 #include "UIGameSP.h"
-#include "UIGameAHunt.h"
-#include "UIGameCTA.h"
 #include "ClimableObject.h"
 #include "space_restrictor.h"
 #include "smart_zone.h"
 #include "InventoryBox.h"
 
-#include "actor_mp_server.h"
-#include "actor_mp_client.h"
 #include "smart_cover_object.h"
 
 #define ADD(a, b, c, d) add<a, b>(c, d)
-#define ADD_MP(a, b, c, d, e, f) add(xr_new<CObjectItemClientServerSingleMp<a, b, c, d>>(e, f))
 
 void CObjectFactory::register_classes()
 {
@@ -186,28 +167,15 @@ void CObjectFactory::register_classes()
     ZoneScoped;
 
     // Server Game type
+    // net181: режимы DM/TDM/AHunt/CTA (их game_sv/game_cl/UI и CActorMP/CSE_ActorMP)
+    // удалены; сетевая игра идёт на типе single.
     add<game_sv_Single>(CLSID_SV_GAME_SINGLE, "game_sv_single");
-    add<game_sv_Deathmatch>(CLSID_SV_GAME_DEATHMATCH, "game_sv_deathmatch");
-    add<game_sv_TeamDeathmatch>(CLSID_SV_GAME_TEAMDEATHMATCH, "game_sv_team_deathmatch");
-    add<game_sv_ArtefactHunt>(CLSID_SV_GAME_ARTEFACTHUNT, "game_sv_artefact_hunt");
-    add<game_sv_CaptureTheArtefact>(CLSID_SV_GAME_CAPTURETHEARTEFACT, "game_sv_capture_the_artefact");
     // Client Game type
     add<game_cl_Single>(CLSID_CL_GAME_SINGLE, "game_cl_single");
-    add<game_cl_Deathmatch>(CLSID_CL_GAME_DEATHMATCH, "game_cl_deathmatch");
-    add<game_cl_TeamDeathmatch>(CLSID_CL_GAME_TEAMDEATHMATCH, "game_cl_team_deathmatch");
-    add<game_cl_ArtefactHunt>(CLSID_CL_GAME_ARTEFACTHUNT, "game_cl_artefact_hunt");
-    add<game_cl_CaptureTheArtefact>(CLSID_CL_GAME_CAPTURETHEARTEFACT, "game_cl_capture_the_artefact");
 
     add<CUIGameSP>(CLSID_GAME_UI_SINGLE, "game_ui_single");
-    add<CUIGameDM>(CLSID_GAME_UI_DEATHMATCH, "game_ui_deathmatch");
-    add<CUIGameTDM>(CLSID_GAME_UI_TEAMDEATHMATCH, "game_ui_team_deathmatch");
-    add<CUIGameAHunt>(CLSID_GAME_UI_ARTEFACTHUNT, "game_ui_artefact_hunt");
-    add<CUIGameCTA>(CLSID_GAME_UI_CAPTURETHEARTEFACT, "game_ui_capture_the_artefact");
 
-    if (ShadowOfChernobylMode)
-        ADD(CActor, CSE_ALifeCreatureActor, CLSID_OBJECT_ACTOR, "actor");
-    else
-        ADD_MP(CActor, CActorMP, CSE_ALifeCreatureActor, CSE_ActorMP, CLSID_OBJECT_ACTOR, "actor");
+    ADD(CActor, CSE_ALifeCreatureActor, CLSID_OBJECT_ACTOR, "actor");
 
     // server entities
     add<CSE_ALifeGroupTemplate<CSE_ALifeMonsterBase>>(CLSID_AI_FLESH_GROUP, "flesh_group");
@@ -215,7 +183,6 @@ void CObjectFactory::register_classes()
     add<CSE_ALifeGraphPoint>(CLSID_AI_GRAPH, "graph_point");
     add<CSE_ALifeOnlineOfflineGroup>(CLSID_ONLINE_OFFLINE_GROUP, "online_offline_group");
     // client and server entities
-    ADD(CSpectator, CSE_Spectator, CLSID_SPECTATOR, "spectator");
     ADD(CAI_Flesh, CSE_ALifeMonsterBase, CLSID_AI_FLESH, "flesh");
     ADD(CChimera, CSE_ALifeMonsterBase, CLSID_AI_CHIMERA, "chimera");
     ADD(CAI_Dog, CSE_ALifeMonsterBase, CLSID_AI_DOG_RED, "dog_red");
@@ -260,7 +227,6 @@ void CObjectFactory::register_classes()
     ADD(CGalantineArtefact, CSE_ALifeItemArtefact, CLSID_AF_GALANTINE, "art_galantine");
     ADD(CGraviArtefact, CSE_ALifeItemArtefact, CLSID_AF_GRAVI, "art_gravi");
     ADD(CGraviArtefact, CSE_ALifeItemArtefact, CLSID_ARTEFACT, "artefact");
-    ADD(CtaGameArtefact, CSE_ALifeItemArtefact, CLSID_AF_CTA, "art_cta");
 
     //  [8/15/2006]
     ADD(CWeaponMagazined, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_MAGAZINED, "wpn_wmagaz");
@@ -328,9 +294,6 @@ void CObjectFactory::register_classes()
     ADD(CExplosiveRocket, CSE_Temporary, CLSID_OBJECT_G_RPG7, "wpn_grenade_rpg7");
     ADD(CExplosiveRocket, CSE_Temporary, CLSID_OBJECT_G_FAKE, "wpn_grenade_fake");
 
-    //-----------------------------------------------------------------------------------------------------------------
-    ADD(CMPPlayersBag, CSE_ALifeItem, CLSID_OBJECT_PLAYERS_BAG, "mp_players_bag");
-    //-----------------------------------------------------------------------------------------------------------------
 
     // Zones
     ADD(CCustomZone, CSE_ALifeCustomZone, CLSID_ZONE, "zone");

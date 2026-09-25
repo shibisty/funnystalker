@@ -9,8 +9,6 @@
 #include "ui/UIGameTutorial.h"
 #include "ui/UIMessagesWindow.h"
 #include "ui/UIDialogWnd.h"
-#include "game_cl_base_weapon_usage_statistic.h"
-#include "game_sv_mp_vote_flags.h"
 #include "xrNetServer/NET_Messages.h"
 
 EGameIDs ParseStringToGameType(LPCSTR str);
@@ -19,7 +17,6 @@ LPCSTR GameTypeToString(EGameIDs gt, bool bShort);
 game_cl_GameState::game_cl_GameState()
 {
     local_player = createPlayerState(NULL); // initializing account info
-    m_WeaponUsageStatistic = NULL;
 
     shedule.t_min = 5;
     shedule.t_max = 20;
@@ -28,8 +25,6 @@ game_cl_GameState::game_cl_GameState()
 
     m_u16VotingEnabled = 0;
     m_bServerControlHits = true;
-
-    m_WeaponUsageStatistic = xr_new<WeaponUsageStatistic>();
 }
 
 game_cl_GameState::~game_cl_GameState()
@@ -40,7 +35,6 @@ game_cl_GameState::~game_cl_GameState()
     players.clear();
 
     shedule_unregister();
-    xr_delete(m_WeaponUsageStatistic);
     xr_delete(local_player);
 }
 
@@ -211,7 +205,6 @@ void game_cl_GameState::net_import_state(NET_Packet& P)
     P.r_u32(m_start_time);
     m_u16VotingEnabled = u16(P.r_u8());
     m_bServerControlHits = !!P.r_u8();
-    m_WeaponUsageStatistic->SetCollectData(!!P.r_u8());
 
     // Players
     u16 p_count;
@@ -432,16 +425,6 @@ void game_cl_GameState::shedule_Update(u32 dt)
         if (CurrentGameUI())
             m_game_ui_custom = CurrentGameUI();
     }
-    //---------------------------------------
-    switch (Phase())
-    {
-    case GAME_PHASE_INPROGRESS:
-    {
-        if (!IsGameTypeSingle())
-            m_WeaponUsageStatistic->Update();
-    }
-    break;
-    };
 };
 
 void game_cl_GameState::sv_GameEventGen(NET_Packet& P)
@@ -478,13 +461,7 @@ void game_cl_GameState::u_EventGen(NET_Packet& P, u16 type, u16 dest)
 }
 
 void game_cl_GameState::u_EventSend(NET_Packet& P) { Level().Send(P, net_flags(TRUE, TRUE)); }
-void game_cl_GameState::OnSwitchPhase(u32 old_phase, u32 new_phase)
-{
-    if (new_phase == GAME_PHASE_INPROGRESS)
-    {
-        m_WeaponUsageStatistic->Clear();
-    }
-}
+void game_cl_GameState::OnSwitchPhase(u32 old_phase, u32 new_phase) {}
 
 void game_cl_GameState::SendPickUpEvent(u16 ID_who, u16 ID_what)
 {

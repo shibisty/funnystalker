@@ -16,7 +16,7 @@
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrGame/ui/UIMainIngameWnd.h"
 #include "eatable_item.h"
-#include "remote_upgrade.h" // net171
+#include "mp/client/upgrade.h" // net171, net192
 
 void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)
 {
@@ -39,10 +39,10 @@ void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)
             return;
     }
 
-    if (remote_upgrade::remote())
+    if (mp::client::upgrade::active())
     {
         // net171: можно ли и за сколько - решил сервер (деньги актёра, механик).
-        const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+        const mp::client::upgrade::SView* v = mp::client::upgrade::view(item->object_id());
         if (!v || !v->repair)
             return;
         if (v->repair == 1)
@@ -83,10 +83,10 @@ void CUIActorMenu::RepairEffect_CurItem()
     {
         return;
     }
-    if (remote_upgrade::remote())
+    if (mp::client::upgrade::active())
     {
         // net171: чинит и берёт деньги сервер; состояние придёт видом.
-        remote_upgrade::repair(item->object_id());
+        mp::client::upgrade::repair(item->object_id());
         return;
     }
     LPCSTR item_name = item->m_section_id.c_str();
@@ -105,9 +105,9 @@ void CUIActorMenu::RepairEffect_CurItem()
 bool CUIActorMenu::CanUpgradeItem(PIItem item)
 {
     VERIFY(item && m_pPartnerInvOwner);
-    if (remote_upgrade::remote()) // net171: решает сервер
+    if (mp::client::upgrade::active()) // net171: решает сервер
     {
-        const remote_upgrade::SView* v = remote_upgrade::view(item->object_id());
+        const mp::client::upgrade::SView* v = mp::client::upgrade::view(item->object_id());
         return v && v->can_upgrade;
     }
     LPCSTR item_name = item->m_section_id.c_str();

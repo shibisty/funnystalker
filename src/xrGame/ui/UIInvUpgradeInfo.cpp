@@ -20,7 +20,7 @@
 #include "inventory_upgrade_property.h"
 #include "UIHelper.h"
 #include "inventory_item.h"
-#include "remote_upgrade.h" // net171
+#include "mp/client/upgrade.h" // net171, net192
 
 UIInvUpgradeInfo::UIInvUpgradeInfo() : CUIWindow(UIInvUpgradeInfo::GetDebugType()) {}
 
@@ -74,8 +74,8 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
 
     // net171: на клиенте-марионетке известность, цена, состояние и подсказка -
     // из вида сервера (скрипты считают их по деньгам актёра и механику).
-    const bool remote = remote_upgrade::remote();
-    const remote_upgrade::SUpgrade* ru = remote ? remote_upgrade::find(inv_item->object_id(), m_upgrade->id()) : nullptr;
+    const bool remote = mp::client::upgrade::active();
+    const mp::client::upgrade::SUpgrade* ru = remote ? mp::client::upgrade::find(inv_item->object_id(), m_upgrade->id()) : nullptr;
     const bool known = remote ? (ru && ru->known) : m_upgrade->is_known();
     auto prerequisites = [&]() -> pcstr
     {

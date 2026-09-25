@@ -46,7 +46,7 @@ enum
 IC u32 TimeGlobal(CTimer* timer) { return timer->GetElapsed_ms(); }
 IC u32 TimerAsync(CTimer* timer) { return TimeGlobal(timer); }
 
-namespace xrNet2
+namespace transport
 {
 struct stats;
 }
@@ -63,7 +63,7 @@ public:
 
     // Снимок статистики соединения от транспорта (GNS): пинг, полоса,
     // качество. Сообщения в секунду считаются здесь по своим счётчикам.
-    void Update(const xrNet2::stats& st, u32 messages_received, u32 messages_sent);
+    void Update(const transport::stats& st, u32 messages_received, u32 messages_sent);
 
     u32 getPing() const;
     u32 getBPS() const;

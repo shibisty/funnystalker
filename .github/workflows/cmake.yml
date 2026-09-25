@@ -1,7 +1,7 @@
 # net174 (I1): CMake живой - он нужен для сборок вне Windows. Одна сборка
-# Ubuntu раз в сутки и по кнопке; не блокирует push/PR. Транспорт GNS в
-# CMake подключается на этапе I2 (слияние xrNet2 -> xrNetServer), до того
-# xrNetServer в CMake собирается на заглушках.
+# Ubuntu раз в сутки и по кнопке; не блокирует push/PR.
+# net175 (I2): xrNetServer собирается с настоящим транспортом GNS из
+# подмодуля - нужны protobuf и OpenSSL системы.
 name: CMake (Ubuntu)
 
 on:
@@ -11,8 +11,15 @@ on:
 
 jobs:
   ubuntu:
-    name: Ubuntu gcc Release
-    runs-on: ubuntu-24.04
+    name: Ubuntu gcc Release ${{ matrix.arch }}
+    # net177: целевые архитектуры Linux - x86_64 и ARM64.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os: ubuntu-24.04 }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
       CFLAGS: "-w"
@@ -22,7 +29,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qq -y libsdl2-dev liblzo2-dev libjpeg-dev libopenal-dev \
-              libogg-dev libtheora-dev libvorbis-dev libssl-dev
+              libogg-dev libtheora-dev libvorbis-dev libssl-dev \
+              libprotobuf-dev protobuf-compiler
 
       - uses: actions/checkout@v7
         with:
@@ -33,3 +41,7 @@ jobs:
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
+
+      # net185 (R0): модульные тесты (src/xrTests, add_test).
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure

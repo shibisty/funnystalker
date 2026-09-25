@@ -13,12 +13,10 @@
 #include "xrEngine/Environment.h" // net82: погода уходит клиенту вместе со временем
 
 #include "debug_renderer.h"
-#include "xrGameSpyServer.h"
 
 #define MAPROT_LIST_NAME "maprot_list.ltx"
 string_path MAPROT_LIST = "";
 BOOL net_sv_control_hit = FALSE;
-BOOL g_bCollectStatisticData = TRUE;
 //-----------------------------------------------------------------
 u32 g_sv_base_dwRPointFreezeTime = 0;
 int g_sv_base_iVotingEnabled = 0x00ff;
@@ -286,7 +284,6 @@ void game_sv_GameState::net_Export_State(NET_Packet& P, ClientID to)
     P.w_u32(m_start_time);
     P.w_u8(u8(g_sv_base_iVotingEnabled & 0xff));
     P.w_u8(u8(net_sv_control_hit));
-    P.w_u8(u8(g_bCollectStatisticData));
 
     // Players
     //	u32	p_count			= get_players_count() - ((GEnv.isDedicatedServer)? 1 : 0);
@@ -794,9 +791,6 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
         if (psNET_direct_connect) // IsGameTypeSingle())
             break;
 
-        if (Level().IsDemoPlay())
-            break;
-
         if (GEnv.isDedicatedServer && (CL == m_server->GetServerClient()))
             break;
 
@@ -813,45 +807,9 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
 
 bool game_sv_GameState::CheckNewPlayer(xrClientData* CL)
 {
-    xrGameSpyServer* gs_server = smart_cast<xrGameSpyServer*>(m_server);
-    R_ASSERT(gs_server);
-
-    char const* error_msg = NULL;
-    ClientID tmp_client_id(CL->ID);
-
-    if (gs_server->IsPublicServer())
-    {
-        if (!CL->ps->m_account.is_online())
-        {
-            error_msg = "mp_please_login";
-        }
-        else
-        {
-            if (FindPlayerName(CL->ps->getName(), CL))
-            {
-                error_msg = "mp_already_logged_in";
-            }
-        }
-    }
-    else
-    {
-        if (CL->ps->m_account.is_online())
-        {
-            error_msg = "mp_use_offline_mode";
-        }
-        else
-        {
-            CheckPlayerName(CL);
-        }
-    }
-
-    if (error_msg)
-    {
-        m_server->SendProfileCreationError(CL, error_msg);
-        if (CL != m_server->GetServerClient()) // CL can be NULL
-            CleanDelayedEventFor(tmp_client_id);
-        return false;
-    }
+    // net181: проверки профиля GameSpy (публичный сервер требовал онлайн-логин, частный -
+    // офлайн) удалены; осталась уникализация имени.
+    CheckPlayerName(CL);
     return true;
 }
 
@@ -1279,10 +1237,9 @@ void game_sv_GameState::GenerateNewName(char const* old_name, char* dest, u32 co
 void game_sv_GameState::CheckPlayerName(xrClientData* CL)
 {
     R_ASSERT(CL && CL->ps);
-    R_ASSERT(!CL->ps->m_account.is_online());
 
     char const* current_name = NULL;
-    if (CL->ps->m_account.name().size()) // in case of logging from gamespy login page
+    if (CL->ps->m_account.name().size()) // имя пришло в player state от клиента
     {
         current_name = CL->ps->getName();
     }

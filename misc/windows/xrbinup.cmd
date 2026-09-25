@@ -73,7 +73,6 @@ call :COPY_FILE xrD3D9-Null.dll
 call :COPY_FILE xrAICore.dll
 call :COPY_FILE xrScriptEngine.dll
 call :COPY_FILE xrGame.dll
-call :COPY_FILE xrGameSpy.dll
 call :COPY_FILE xrNetServer.dll
 call :COPY_FILE xrRender_R1.dll
 call :COPY_FILE xrRender_R2.dll

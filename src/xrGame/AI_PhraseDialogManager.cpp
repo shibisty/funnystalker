@@ -23,7 +23,7 @@ void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
 #include "UIGameSP.h"
 #include "Level.h"
 #include "ui/UITalkWnd.h"
-#include "remote_talk.h" // net162
+#include "mp/server/talk.h" // net162, net190
 
 void CAI_PhraseDialogManager::AnswerPhrase(DIALOG_SHARED_PTR& phrase_dialog)
 {
@@ -64,8 +64,8 @@ void CAI_PhraseDialogManager::AnswerPhrase(DIALOG_SHARED_PTR& phrase_dialog)
         shared_str phrase_id = phrase_dialog->PhraseList()[phrase_num]->GetID();
 
         // net162: разговор удалённого игрока идёт на сервере без окна - реплика
-        // уходит в вид для его клиента (remote_talk.h), а не в серверное окно.
-        if (!remote_talk::capture_answer(phrase_dialog->GetPhraseText(phrase_id), pInvOwner->Name()))
+        // уходит в вид для его клиента (mp/server/talk.h), а не в серверное окно.
+        if (!mp::server::talk::capture_answer(phrase_dialog->GetPhraseText(phrase_id), pInvOwner->Name()))
         {
             CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
             pGameSP->TalkMenu->AddAnswer(phrase_dialog->GetPhraseText(phrase_id), pInvOwner->Name());

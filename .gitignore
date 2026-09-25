@@ -3,6 +3,9 @@
 !.git*
 !.appveyor*
 !.editorconfig
+# net185: src/.clang-format (CI clang-format) and res/.luacheckrc (CI luacheck)
+!.clang-format
+!.luacheckrc
 !.vscode
 
 # exclude binaries and temporary files

@@ -22,8 +22,12 @@ void CSoundRender_Core::i_start(CSoundRender_Emitter* E) const
     }
 
     // Stop currently playing
+    ++sound_census().to_target; // net195
     if (T->get_emitter())
+    {
+        ++sound_census().steals;
         T->get_emitter()->cancel();
+    }
 
     // Associate
     E->target = T;

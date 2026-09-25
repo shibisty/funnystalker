@@ -3,7 +3,9 @@
 Это не пользовательские правки и не вкусовщина. Без них движок либо не
 поднимает рендер (шейдеры Чистого неба: `half` в глобальных константах —
 ошибка X3650), либо падает на переходе, либо не показывает HUD. Готовые файлы
-лежат в `gamedata-presets/<часть>/fixes/` деревом от корня установки игры.
+лежат в `res/games/<часть>/fixes/` деревом от корня установки игры (net179:
+раньше - `sdk-python/gamedata-presets`; вся геймдата репозитория теперь в
+`res/`).
 
 Порядок, ради которого модуль и появился: **базой считается рабочее
 состояние**. При старте правки накладываются, и уже поверх них ведётся учёт
@@ -30,8 +32,8 @@ _PRESET_DIR = {"shoc": "soc", "cs": "cs", "cop": "cop"}
 
 
 def presets_root() -> Path:
-    """`sdk-python/gamedata-presets`, рядом с этим пакетом."""
-    return Path(__file__).resolve().parent.parent / "gamedata-presets"
+    """`res/games` в корне репозитория (sdk-python/sdk/compat.py -> ../../../res/games)."""
+    return Path(__file__).resolve().parent.parent.parent / "res" / "games"
 
 
 def preset_files(mode: str) -> list[tuple[Path, str]]:

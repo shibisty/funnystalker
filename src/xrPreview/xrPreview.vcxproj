@@ -47,7 +47,6 @@
       <SubSystem>Windows</SubSystem>
       <ProgramDatabaseFile>$(OutDir)$(ProjectName).pdb</ProgramDatabaseFile>
       <ImportLibrary>$(xrLibDir)xrPreview.lib</ImportLibrary>
-      <ImageHasSafeExceptionHandlers Condition="'$(Configuration)|$(Platform)'=='Release Master Gold|Win32'" />
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>

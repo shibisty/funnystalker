@@ -36,6 +36,7 @@ ref_light precache_light = 0;
 using namespace xray;
 
 ENGINE_API bool g_headless = false; // net142
+ENGINE_API bool g_frame_census = false; // net194: -mp_diag frame
 
 bool CRenderDevice::RenderBegin()
 {
@@ -514,7 +515,8 @@ void CRenderDevice::ProcessFrame()
     // pureFrame: сервер, уровень, планировщик), в граф кадра (рендер и
     // параллельные стадии) или в сон под ограничителем fps. Нужна, когда
     // кадры хоста проваливаются при втором игроке: 2 fps по счётчику кадров
-    // при 24 раундах рассылки в секунду друг другу противоречат.
+    // при 24 раундах рассылки в секунду друг другу противоречат. Печать -
+    // только с g_frame_census (-mp_diag frame).
     {
         static u64 s_report_us = 0;
         static u32 s_frames = 0;
@@ -565,10 +567,11 @@ void CRenderDevice::ProcessFrame()
                     xr_strcat(stages, one);
                     s_before_us = s_before_max_us = s_outside_us = s_outside_max_us = 0;
                 }
-                Msg("~ frame census: frames=%u in %u ms, move=%u ms, graph=%u ms, sleep=%u ms, longest=%u ms, "
-                    "tglobal=%u | stages sum/max ms:%s",
-                    s_frames, u32((endUs - s_report_us) / 1000), u32(s_move_us / 1000), u32(s_graph_us / 1000),
-                    u32(s_sleep_us / 1000), u32(s_max_us / 1000), dwTimeGlobal, stages);
+                if (g_frame_census)
+                    Msg("~ diag.frame: frames=%u in %u ms, move=%u ms, graph=%u ms, sleep=%u ms, longest=%u ms, "
+                        "tglobal=%u | stages sum/max ms:%s",
+                        s_frames, u32((endUs - s_report_us) / 1000), u32(s_move_us / 1000), u32(s_graph_us / 1000),
+                        u32(s_sleep_us / 1000), u32(s_max_us / 1000), dwTimeGlobal, stages);
             }
             s_report_us = endUs;
             s_frames = 0;

@@ -205,6 +205,7 @@ private:
 
     bool exclusiveInput;
     bool inputGrabbed;
+    bool uiPointerMode{}; // net183
 
     SDL_Cursor* mouseCursors[SDL_NUM_SYSTEM_CURSORS]{};
     SDL_Cursor* lastCursor{};
@@ -228,6 +229,15 @@ public:
 
     void GrabInput(const bool grab);
     bool InputIsGrabbed() const;
+
+    // net183: указатель меню в оконном режиме. Пока открыто меню, окно не
+    // держит мышь: курсор игры идёт за системным и на краю окна просто
+    // выходит из него - можно уйти в другое окно, как в Source. В игре
+    // (меню закрыто) захват прежний. В полноэкранных режимах не действует.
+    void SetUIPointerMode(const bool on);
+    bool IsUIPointerMode() const { return uiPointerMode; }
+    // Мышь сейчас в относительном режиме (дельты без системного курсора).
+    bool IsMouseRelative() const;
 
     void ShowCursor(const bool show);
     void SetCursor(const SDL_SystemCursor cursor);

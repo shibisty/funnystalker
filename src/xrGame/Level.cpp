@@ -1,4 +1,7 @@
 #include "pch_script.h"
+#include "mp/protocol/messages.h" // net186
+#include "mp/core/role.h" // net187
+#include "mp/client/upgrade.h" // net192
 #include "xrGame.h"
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
@@ -37,27 +40,18 @@
 #include "sound_collection_storage.h"
 #include "Car.h"
 #include "trade_parameters.h"
-#include "game_cl_base_weapon_usage_statistic.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
-#include "Inventory.h" // net153
-#include "game_type.h" // net153: OnServer()
-#include "PDA.h" // net154
-#include "map_manager.h" // net154
-#include "map_location.h" // net154
 #include <atomic> // net156
-#include "pda_projection.h"
+#include "mp/server/pda.h" // net193
 #include "player_db_actor.h" // net172 // net163
-#include "xrCore/Debug/StackTrace.h" // net165: BuildStackTrace(PCONTEXT)
-#include <thread> // net165
-#include "xrMessages.h" // net153
+#include "mp/diag/census.h" // net194
+#include "mp/diag/diag.h" // net194
+#include "ai/stalker/stalker_voice_warmup.h" // net194
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
 #include "file_transfer.h"
-#include "Message_Filter.h"
-#include "DemoPlay_Control.h"
-#include "DemoInfo.h"
 #include "CustomDetector.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
@@ -118,13 +112,8 @@ static void level_on_alife_game_loaded()
         Level().autosave_manager().on_game_loaded();
 }
 
-namespace net165
-{
-static void start(); // ниже, у стоп-крана прогрева
-}
-
 // net171: менеджер апгрейдов клиента-марионетки (inventory_upgrade_manager.h)
-// и кэш видов окна апгрейда (remote_upgrade.h) - отпускаются в ~CLevel.
+// и кэш видов окна апгрейда (mp/client/upgrade.h) - отпускаются в ~CLevel.
 namespace inventory
 {
 namespace upgrade
@@ -132,10 +121,6 @@ namespace upgrade
 void destroy_client_manager();
 }
 } // namespace inventory
-namespace remote_upgrade
-{
-void reset();
-}
 
 CLevel::CLevel()
     : IPureClient(Device.GetTimerGlobal())
@@ -144,14 +129,11 @@ CLevel::CLevel()
       DemoCS(MUTEX_PROFILE_ID(DemoCS))
 #endif
 {
-    net165::start(); // net165: сторож зависаний (один на процесс)
+    mp::diag::on_level_create(); // net194: каналы -mp_diag, сторож зависаний
 
     // net161: новый уровень - прогрев голосов снова разрешён (стоп-кран
     // поднимает ~CLevel и оставляет поднятым до этой строки).
-    {
-        extern std::atomic<bool> g_stalker_voice_warm_cancel;
-        g_stalker_voice_warm_cancel.store(false, std::memory_order_release);
-    }
+    stalker_voice_warmup::on_level_create();
     ZoneScoped;
 
     g_bDebugEvents = strstr(Core.Params, "-debug_ge") != nullptr;
@@ -194,126 +176,17 @@ CLevel::CLevel()
     g_alife_on_game_loaded = &level_on_alife_game_loaded;
 }
 
-// net165: сторож зависаний. Клиент 23.09 (18:32) завис с открытым ПДА - лог
-// оборвался на полуслове, стека нет: зависание не падение, обработчик
-// исключений не срабатывает. Сторож - отдельный поток: раз в секунду смотрит,
-// идут ли кадры (Device.dwFrame); если кадр стоит дольше порога, снимает стек
-// главного потока - так же, как xrSdk (xrsdk_dump_engine_stack): контекст при
-// остановленном потоке, обход и лог уже после ResumeThread (главный поток
-// может висеть внутри аллокатора или замка лога). Один снимок на каждый
-// «застрявший» кадр; ещё один, если стоит втрое дольше. Порог - ключ
-// -hang_ms <мс> (по умолчанию 5000), выключить - -no_hang_watchdog.
-namespace net165
-{
-static std::atomic<bool> s_started{false};
-// net170: сторож взводится только после первых кадров уровня - загрузка
-// (prefetch, спавн мира) держит главный поток секундами законно, и три
-// снимка прогона 18:49 были именно такими.
-static std::atomic<u32> s_arm_frame{0};
-
-static void dump_main_thread(HANDLE thread, u32 frame, u32 stuck_ms)
-{
-#if defined(XR_PLATFORM_WINDOWS)
-    CONTEXT ctx{};
-    ctx.ContextFlags = CONTEXT_FULL;
-    if (SuspendThread(thread) == DWORD(-1))
-        return;
-    const BOOL got = GetThreadContext(thread, &ctx);
-    ResumeThread(thread);
-    if (!got)
-        return;
-    xr_vector<xr_string> frames = BuildStackTrace(&ctx, 256);
-    Msg("! net165 hang: main thread stuck on frame %u for %u ms, stack:", frame, stuck_ms);
-    for (const auto& f : frames)
-        Msg("%s", f.c_str());
-    FlushLog();
-#endif
-}
-
-static void start()
-{
-#if defined(XR_PLATFORM_WINDOWS)
-    s_arm_frame = Device.dwFrame + 300; // каждый новый уровень
-    if (strstr(Core.Params, "-no_hang_watchdog") || s_started.exchange(true))
-        return;
-    u32 threshold = 5000;
-    if (pcstr p = strstr(Core.Params, "-hang_ms "))
-        threshold = std::max<u32>(1000, u32(atoi(p + 9)));
-    HANDLE main_thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE,
-        GetCurrentThreadId());
-    if (!main_thread)
-        return;
-    std::thread([main_thread, threshold] {
-        u32 last_frame = Device.dwFrame;
-        u32 stuck_since = GetTickCount();
-        u32 dumps_for_frame = 0;
-        for (;;)
-        {
-            Sleep(1000);
-            const u32 frame = Device.dwFrame;
-            const u32 now = GetTickCount();
-            if (frame != last_frame || !g_pGameLevel || frame < s_arm_frame.load())
-            {
-                last_frame = frame;
-                stuck_since = now;
-                dumps_for_frame = 0;
-                continue;
-            }
-            const u32 stuck = now - stuck_since;
-            // net168: главный поток в обработчике падения (окно ошибки) - не
-            // зависание, и dbghelp сейчас занят его же стеком (в логе клиента
-            // 19:26 снимок сторожа влез в отчёт о падении: «SymInitialize
-            // failed with error: 0x87»).
-            if (xrDebug::ProcessingFailure())
-                continue;
-            if ((dumps_for_frame == 0 && stuck >= threshold) || (dumps_for_frame == 1 && stuck >= 3 * threshold))
-            {
-                ++dumps_for_frame;
-                dump_main_thread(main_thread, frame, stuck);
-            }
-        }
-    }).detach();
-    Msg("* net165 hang watchdog: on, threshold %u ms", threshold);
-#endif
-}
-} // namespace net165
-
-// net157: стоп-кран прогрева голосов сталкеров (ai_stalker.cpp).
-std::atomic<bool> g_stalker_voice_warm_cancel{false};
-// net161: перепись прогрева - поставлено / завершено / вышло по стоп-крану.
-std::atomic<u32> g_stalker_voice_warm_queued{0};
-std::atomic<u32> g_stalker_voice_warm_finished{0};
-std::atomic<u32> g_stalker_voice_warm_cancelled{0};
-
 CLevel::~CLevel()
 {
     ZoneScoped;
 
-    // net157: сначала - дождаться задач прогрева звука на воркерах. Они ходят
-    // в FS (CSoundCollection::enumerate -> CLocatorAPI::exist/update_path), а
-    // снос уровня и рендера ниже меняет таблицу путей: сервер 23.09 упал при
-    // выходе на R_ASSERT "Failed to find FS path" в воркере. Очередь
-    // сериализована замком и после выхода стаи в онлайн бывает длинной, поэтому
-    // сначала флаг - оставшиеся задачи выходят сразу, - потом ожидание.
-    //
-    // net161: стоп-кран больше НЕ опускается здесь - только в конструкторе
-    // следующего уровня. Клиент 23.09 упал тем же R_ASSERT "Failed to find FS
-    // path" после строки "! net157: sound warm-up tasks still running after
-    // 10 s": очередь не успела разойтись за 10 с (клиент-марионетка получает
-    // сразу всех онлайн-сталкеров уровня, у каждого десятки звуковых
-    // коллекций по ~100 проверок FS), флаг сразу опускали, и задачи,
-    // стартовавшие позже, - вплоть до выхода из игры, когда FS уже снесена, -
-    // шли в enumerate. С поднятым флагом любая поздняя задача выходит, не
-    // тронув FS.
-    g_stalker_voice_warm_cancel.store(true, std::memory_order_release);
-    const bool drained = sound_prefetch_drain(10.f);
-    Msg("%s net161 voice warm-up at level destroy: queued=%u finished=%u cancelled=%u drained=%d",
-        drained ? "~" : "!", g_stalker_voice_warm_queued.load(), g_stalker_voice_warm_finished.load(),
-        g_stalker_voice_warm_cancelled.load(), drained ? 1 : 0);
+    // net157: сначала - остановить прогрев голосов и дождаться его задач: они
+    // ходят в FS, а снос уровня и рендера ниже меняет таблицу путей.
+    stalker_voice_warmup::on_level_destroy();
 
     // net171: менеджер апгрейдов клиента держит luabind-функторы свойств -
     // отпустить, пока жив Lua (у хоста/сервера его менеджер - в A-Life).
-    remote_upgrade::reset();
+    mp::client::upgrade::reset();
     inventory::upgrade::destroy_client_manager();
 
     xr_delete(g_player_hud);
@@ -379,22 +252,6 @@ CLevel::~CLevel()
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
         g_tutorial2->m_pStoredInputReceiver = nullptr;
-    if (IsDemoPlay())
-    {
-        StopPlayDemo();
-        if (m_reader)
-        {
-            FS.r_close(m_reader);
-            m_reader = nullptr;
-        }
-    }
-    xr_delete(m_msg_filter);
-    xr_delete(m_demoplay_control);
-    xr_delete(m_demo_info);
-    if (IsDemoSave())
-    {
-        StopSaveDemo();
-    }
     deinit_compression();
 
     if (g_alife_on_simulator_loaded == &level_on_alife_simulator_loaded)
@@ -466,186 +323,17 @@ int CLevel::get_RPID(LPCSTR /**name**/)
 
 bool g_bDebugEvents = false;
 
-// net153 (зонд): перепись игровых событий M_EVENT у клиента - сколько и каких
-// он ОТПРАВИЛ серверу (CLevel::Send) и сколько каких ПОЛУЧИЛ
-// (cl_Process_Event), плюс события, пришедшие на неизвестный объект (их
-// молча роняли - Msg только под DEBUG). Раз в секунду, только если что-то
-// изменилось. Рядом - содержимое инвентаря актёра, чтобы видеть, дошёл ли
-// подбор/выброс/покупка до предметов, а не только до пакетов. Шаг 17:
-// протокол инвентаря (GE_OWNERSHIP_*, GE_INV_ACTION, GE_TRADE_*, GEG_PLAYER_*)
-// в движке есть, вопрос - работает ли он у клиента-марионетки. Снять вместе
-// с остальными зондами net5x-15x.
-pcstr net153_event_name(u16 type)
-{
-    switch (type)
-    {
-    case GE_RESPAWN: return "respawn";
-    case GE_OWNERSHIP_TAKE: return "take";
-    case GE_OWNERSHIP_TAKE_MP_FORCED: return "take_forced";
-    case GE_OWNERSHIP_REJECT: return "reject";
-    case GE_TRANSFER_AMMO: return "transfer_ammo";
-    case GE_HIT: return "hit";
-    case GE_DIE: return "die";
-    case GE_ASSIGN_KILLER: return "assign_killer";
-    case GE_DESTROY: return "destroy";
-    case GE_DESTROY_REJECT: return "destroy_reject";
-    case GE_TELEPORT_OBJECT: return "teleport";
-    case GE_BUY: return "buy";
-    case GE_INFO_TRANSFER: return "info";
-    case GE_TRADE_SELL: return "trade_sell";
-    case GE_TRADE_BUY: return "trade_buy";
-    case GE_WPN_AMMO_ADD: return "wpn_ammo_add";
-    case GE_WPN_STATE_CHANGE: return "wpn_state";
-    case GE_ADDON_ATTACH: return "addon_attach";
-    case GE_ADDON_DETACH: return "addon_detach";
-    case GE_ADDON_CHANGE: return "addon_change";
-    case GE_INSTALL_UPGRADE: return "upgrade";
-    case GE_GRENADE_EXPLODE: return "grenade";
-    case GE_INV_ACTION: return "inv_action";
-    case GE_INV_BOX_STATUS: return "inv_box";
-    case GE_INV_OWNER_STATUS: return "inv_owner";
-    case GE_ZONE_STATE_CHANGE: return "zone_state";
-    case GE_MOVE_ACTOR: return "move_actor";
-    case GE_ACTOR_JUMPING: return "jump";
-    case GE_ACTOR_MAX_POWER: return "max_power";
-    case GE_ACTOR_MAX_HEALTH: return "max_health";
-    case GE_CHANGE_POS: return "change_pos";
-    case GE_GAME_EVENT: return "game_event";
-    case GE_CHANGE_VISUAL: return "visual";
-    case GE_MONEY: return "money";
-    case GEG_PLAYER_ACTIVATE_SLOT: return "p_slot";
-    case GEG_PLAYER_ITEM2SLOT: return "p_item2slot";
-    case GEG_PLAYER_ITEM2BELT: return "p_item2belt";
-    case GEG_PLAYER_ITEM2RUCK: return "p_item2ruck";
-    case GEG_PLAYER_ITEM_EAT: return "p_eat";
-    case GEG_PLAYER_ITEM_SELL: return "p_sell";
-    case GEG_PLAYER_ACTIVATEARTEFACT: return "p_artefact";
-    case GEG_PLAYER_WEAPON_HIDE_STATE: return "p_wpn_hide";
-    case GEG_PLAYER_DISABLE_SPRINT: return "p_no_sprint";
-    case GEG_PLAYER_ATTACH_HOLDER: return "p_attach";
-    case GEG_PLAYER_DETACH_HOLDER: return "p_detach";
-    case GEG_PLAYER_USE_BOOSTER: return "p_booster";
-    case GE_HIT_STATISTIC: return "hit_stat";
-    case GE_KILL_SOMEONE: return "kill";
-    case GE_FREEZE_OBJECT: return "freeze";
-    case GE_LAUNCH_ROCKET: return "rocket";
-    case GE_PLAYER_USE_OBJECT: return "use"; // net158
-    case GE_PLAYER_DIALOG_SELECT: return "talk_select"; // net162
-    case GE_PLAYER_DIALOG_CLOSE: return "talk_close"; // net162
-    case GE_PLAYER_DIALOG_VIEW: return "talk_view"; // net162
-    case GE_PLAYER_PDA_STATE: return "pda_state"; // net163
-    case GE_PLAYER_TRADE: return "trade"; // net166
-    case GE_PLAYER_PRESENT: return "present"; // net169
-    case GE_PLAYER_UPGRADE: return "upgrade_intent"; // net171
-    default: return nullptr;
-    }
-}
-
-namespace net153
-{
-struct SCounts
-{
-    xr_map<u16, u32> by_type;
-    u32 total{0};
-    void add(u16 type)
-    {
-        ++by_type[type];
-        ++total;
-    }
-};
-static SCounts s_sent, s_recv;
-static u32 s_unknown_dest{0}, s_last_report{0}, s_reported_total{0};
-
-static void append(string2048& out, pcstr label, const SCounts& c)
-{
-    string64 tmp;
-    xr_strcat(out, label);
-    xr_strcat(out, "{");
-    for (const auto& [type, count] : c.by_type)
-    {
-        pcstr name = net153_event_name(type);
-        if (name)
-            xr_sprintf(tmp, "%s=%u ", name, count);
-        else
-            xr_sprintf(tmp, "#%u=%u ", u32(type), count);
-        xr_strcat(out, tmp);
-    }
-    xr_strcat(out, "} ");
-}
-
-// Вызывается из cl_Process_Event и CLevel::Send; отчёт - не чаще раза в
-// секунду и только при изменении суммы.
-static void report(CLevel& level)
-{
-    const u32 now = Device.dwTimeGlobal;
-    if (now - s_last_report < 1000)
-        return;
-    const u32 total = s_sent.total + s_recv.total + s_unknown_dest;
-    if (total == s_reported_total)
-        return;
-    s_last_report = now;
-    s_reported_total = total;
-
-    string2048 out;
-    out[0] = 0;
-    append(out, "sent", s_sent);
-    append(out, "recv", s_recv);
-
-    string256 inv;
-    inv[0] = 0;
-    if (g_actor)
-    {
-        const CInventory& I = Actor()->inventory();
-        u32 slots = 0;
-        for (u16 i = I.FirstSlot(); i <= I.LastSlot(); ++i)
-            if (I.ItemFromSlot(i))
-                ++slots;
-        // ПДА актёра: сколько контактов чувствует, сколько меток отношений
-        // заведено и сколько из них актуальны (рисуются) - net154.
-        u32 contacts = 0, rel_locs = 0, rel_actual = 0;
-        if (CPda* pda = smart_cast<CPda*>(I.ItemFromSlot(PDA_SLOT)))
-            contacts = pda->ActiveContactsNum();
-        for (const SLocationKey& key : level.MapManager().Locations())
-            if (smart_cast<CRelationMapLocation*>(key.location))
-            {
-                ++rel_locs;
-                if (key.actual) // результат последнего CMapManager::Update
-                    ++rel_actual;
-            }
-        xr_sprintf(inv, "items=%u ruck=%u belt=%u slots=%u money=%u pda_contacts=%u rel_locs=%u rel_actual=%u",
-            u32(I.m_all.size()), u32(I.m_ruck.size()), u32(I.m_belt.size()), slots, Actor()->get_money(), contacts,
-            rel_locs, rel_actual);
-    }
-    Msg("~ net153 inv census [%s]: %sunknown_dest=%u %s", OnServer() ? "host" : "client", out, s_unknown_dest, inv);
-}
-
-// Пакет собран u_EventGen: [u16 M_EVENT][u32 time][u16 type][u16 dest].
-void on_send(CLevel& level, const NET_Packet& P)
-{
-    if (P.B.count < 10)
-        return;
-    u16 msg, type;
-    CopyMemory(&msg, P.B.data, sizeof(msg));
-    if (msg != M_EVENT)
-        return;
-    CopyMemory(&type, P.B.data + 6, sizeof(type));
-    s_sent.add(type);
-    report(level);
-}
-} // namespace net153
-
 void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 {
     ZoneScoped;
 
-    net153::s_recv.add(type);
-    net153::report(*this);
+    mp::diag::census::client_received(type); // net153
 
     // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
     if (0 == O)
     {
-        ++net153::s_unknown_dest; // net153
+        mp::diag::census::client_unknown_dest(); // net153
 #ifdef DEBUG
         Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", type, dest);
 #endif
@@ -763,12 +451,6 @@ void CLevel::ProcessGameEvents(bool budgeted)
                 Send(PRespond, net_flags(TRUE, TRUE));
                 break;
             }
-            case M_STATISTIC_UPDATE:
-            {
-                if (GameID() != eGameIDSingle)
-                    Game().m_WeaponUsageStatistic->OnUpdateRequest(&P);
-                break;
-            }
             case M_FILE_TRANSFER:
             {
                 if (m_file_transfer) // in case of net_Stop
@@ -788,8 +470,6 @@ void CLevel::ProcessGameEvents(bool budgeted)
             }
         }
     }
-    if (OnServer() && GameID() != eGameIDSingle)
-        Game().m_WeaponUsageStatistic->Send_Check_Respond();
 }
 
 void CLevel::MakeReconnect()
@@ -857,7 +537,8 @@ void CLevel::OnFrame()
             // доставаться. См. Process_event_destroy.
             Msg("* net156: server level released control of actor #%u", u32(handed));
         }
-        pda_projection::server_update(); // net163: ПДА игрока - проекция на его клиент
+        if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
+            mp::server::pda::update(*server); // net163: ПДА игрока - проекция на его клиент
         player_db_actor::server_update(); // net172: db.actor - величина контекста игрока
         const u16 restore = g_alife_actor_restore.exchange(u16(-1));
         if (restore != u16(-1) && !CurrentControlEntity())
@@ -1602,18 +1283,12 @@ void CLevel::SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTim
 
 bool CLevel::IsServer()
 {
-    if (!Server || IsDemoPlayStarted())
-        return false;
-    return true;
+    return Server != nullptr;
 }
 
 bool CLevel::IsClient()
 {
-    if (IsDemoPlayStarted())
-        return true;
-    if (Server)
-        return false;
-    return true;
+    return Server == nullptr;
 }
 
 void CLevel::OnAlifeSimulatorUnLoaded()

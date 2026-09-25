@@ -2,11 +2,7 @@
 
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
-#if defined(XR_PLATFORM_WINDOWS)
-#include "xrNetServer/NET_Client.h"
-#else // XXX: multiplayer on Linux
-#include "xrNetServer/empty/NET_Client.h"
-#endif
+#include "xrNetServer/NET_Client.h" // net190: транспорт GNS - на всех платформах (net175)
 #include "xrEngine/StatGraph.h"
 #include "xrMessages.h"
 #include "alife_space.h"
@@ -34,9 +30,6 @@ class LevelGraphDebugRender;
 class CLevelSoundManager;
 class CGameTaskManager;
 class CZoneList;
-class message_filter;
-class demoplay_control;
-class demo_info;
 class CStreamReader;
 
 #ifdef DEBUG
@@ -97,7 +90,6 @@ public:
         }
     };
     AIStatistics AIStats;
-#include "Level_network_Demo.h"
     void ClearAllObjects();
 
 protected:
@@ -207,11 +199,6 @@ private:
     void UpdateDeltaUpd(u32 LastTime);
     void BlockCheatLoad();
     bool Connect2Server(const char* options);
-    void SendClientDigestToServer();
-    shared_str m_client_digest; // for screenshots
-
-public:
-    shared_str const get_cdkey_digest() const { return m_client_digest; }
 
 private:
     bool m_bConnectResultReceived;
@@ -219,7 +206,6 @@ private:
     xr_string m_sConnectResult;
 
 public:
-    void OnGameSpyChallenge(NET_Packet* P);
     void OnBuildVersionChallenge();
     void OnConnectResult(NET_Packet* P);
     // Static particles
@@ -304,8 +290,6 @@ public:
     void OnFrame(void) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    shared_str OpenDemoFile(const char* demo_file_name) override;
-    void net_StartPlayDemo() override;
     void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
     void cl_Process_Spawn(NET_Packet& P);
     // budgeted: разбирать очередь спавнов не всю, а по времени-бюджету

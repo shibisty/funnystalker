@@ -92,7 +92,7 @@ public:
     Fvector2 SpotSize();
     void InitUserSpot(const shared_str& level_name, const Fvector& pos);
 
-    // net163 (шаг 17.5): метка, пришедшая с сервера (pda_projection.h). Если
+    // net163 (шаг 17.5): метка, пришедшая с сервера (mp/client/pda.h). Если
     // объекта на клиенте нет (офлайн, другой уровень), положение и уровень -
     // серверные; объект есть - берётся его живое положение.
     void SetRemotePosition(const Fvector& pos, const shared_str& level_name)

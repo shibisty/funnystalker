@@ -5,13 +5,23 @@
 #include "NET_Messages.h"
 #include "NET_Log.h"
 #include "xrCore/Threading/Lock.hpp"
-#include "xrNet2/xrNet2.h"
+#include "xrNetServer/transport/transport.h"
 #include "xrCore/Threading/ThreadUtil.h"
 
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
+#include "NET_Ports.h" // net175: порты - свои, не GameSpy
 
+// net175 (I2): getaddrinfo/inet_ntop - разрешение имени сервера; на
+// не-Windows те же функции из POSIX (CMake-сборка теперь с настоящим
+// транспортом, а не с заглушками empty/).
+#if defined(XR_PLATFORM_WINDOWS)
 #include <WINSOCK2.H>
 #include <Ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 
 #include <chrono>
 #include <cstdlib>
@@ -332,7 +342,7 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
 //==============================================================================
 
 IPureClient::IPureClient(CTimer* timer)
-    : device_timer(timer), m_net(nullptr), m_server_peer(xrNet2::invalid_peer),
+    : device_timer(timer), m_net(nullptr), m_server_peer(transport::invalid_peer),
       m_net_thread_run(false), m_net_thread_alive(false), m_server_port(0), m_descr_received(false),
       m_messages_received(0), m_messages_sent(0),
       net_Connected(EnmConnectionFails), net_Syncronised(false), net_Disconnected(true), net_Statistic(timer),
@@ -366,6 +376,20 @@ void option_value(pcstr options, pcstr key, pstr out, u32 out_size)
 // Имя хоста -> IPv4 текстом. GNS принимает только числовой адрес.
 bool resolve_host(pcstr name, pstr out, u32 out_size)
 {
+#if defined(XR_PLATFORM_WINDOWS)
+    // net181: getaddrinfo требует WSAStartup. Раньше его делал GameSpy
+    // (CGameSpy_Full в конструкторе CMainMenu), GNS делает свой только в
+    // transport::initialize - а имя разрешается до неё. Без этого
+    // "cannot resolve host '127.0.0.1'". Счётчик WinSock - на процесс, WSACleanup
+    // не зовём: ссылка живёт до выхода.
+    static const bool wsa_ready = []
+    {
+        WSADATA data;
+        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+    }();
+    if (!wsa_ready)
+        return false;
+#endif
     addrinfo hints;
     ZeroMemory(&hints, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -425,14 +449,14 @@ bool IPureClient::Connect(pcstr options)
         }
 
         char err[256] = {};
-        if (!xrNet2::initialize(err, sizeof(err)))
+        if (!transport::initialize(err, sizeof(err)))
         {
             Msg("! IPureClient : transport init failed: %s", err);
             net_Connected = EnmConnectionFails;
             return false;
         }
 
-        m_net = xrNet2::create_host();
+        m_net = transport::create_host();
         if (!m_net)
         {
             net_Connected = EnmConnectionFails;
@@ -441,7 +465,7 @@ bool IPureClient::Connect(pcstr options)
         m_net->set_peer_callback(&IPureClient::net_PeerCallback, this);
 
         m_server_peer = m_net->connect(m_server_address, u16(psSV_Port));
-        if (m_server_peer == xrNet2::invalid_peer)
+        if (m_server_peer == transport::invalid_peer)
         {
             Msg("! IPureClient : connect to %s:%d failed", m_server_address, psSV_Port);
             OnInvalidHost();
@@ -495,11 +519,11 @@ void IPureClient::Disconnect()
         while (m_net_thread_alive)
             Sleep(1);
 
-        if (m_server_peer != xrNet2::invalid_peer)
+        if (m_server_peer != transport::invalid_peer)
             m_net->disconnect(m_server_peer, "client disconnect");
-        m_server_peer = xrNet2::invalid_peer;
+        m_server_peer = transport::invalid_peer;
 
-        xrNet2::destroy_host(m_net);
+        transport::destroy_host(m_net);
         m_net = nullptr;
     }
 
@@ -509,13 +533,13 @@ void IPureClient::Disconnect()
 
 //------------------------------------------------------------------------------
 
-void IPureClient::net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context)
+void IPureClient::net_PeerCallback(transport::peer_id peer, transport::peer_event event, const char* reason, void* context)
 {
     IPureClient* self = static_cast<IPureClient*>(context);
     if (peer != self->m_server_peer)
         return;
 
-    if (event == xrNet2::peer_event::connected)
+    if (event == transport::peer_event::connected)
     {
         self->net_SendHello();
         return;
@@ -540,7 +564,7 @@ void IPureClient::net_SendHello()
     xr_strcpy(h.pass, m_user_pass);
     xr_strcpy(h.session_password, m_session_password);
     h.process_id = u32(GetCurrentProcessId());
-    m_net->send(m_server_peer, xrNet2::channel::reliable, &h, sizeof(h));
+    m_net->send(m_server_peer, transport::channel::reliable, &h, sizeof(h));
 }
 
 void IPureClient::net_Thread()
@@ -554,7 +578,7 @@ void IPureClient::net_Thread()
     {
         net_Pump();
 
-        if (net_Syncronised && !net_Disconnected && m_net && m_server_peer != xrNet2::invalid_peer &&
+        if (net_Syncronised && !net_Disconnected && m_net && m_server_peer != transport::invalid_peer &&
             clock::now() >= next_resync)
         {
             next_resync = clock::now() + std::chrono::milliseconds(s_resync_period_ms);
@@ -563,7 +587,7 @@ void IPureClient::net_Thread()
             ping.sign1 = NET_SYS_SIGN1;
             ping.sign2 = NET_SYS_SIGN2;
             ping.dwTime_ClientSend = TimerAsync(device_timer);
-            m_net->send(m_server_peer, xrNet2::channel::unreliable, &ping, sizeof(ping));
+            m_net->send(m_server_peer, transport::channel::unreliable, &ping, sizeof(ping));
         }
 
         Sleep(1);
@@ -578,11 +602,11 @@ void IPureClient::net_Pump()
 
     m_net->poll();
 
-    xrNet2::message msgs[64];
+    transport::message msgs[64];
     const u32 count = m_net->receive(msgs, 64);
     for (u32 i = 0; i < count; ++i)
     {
-        xrNet2::message& m = msgs[i];
+        transport::message& m = msgs[i];
         if (m.from == m_server_peer)
         {
             // Описание игры и отказ сервер шлёт сырыми, минуя склейку
@@ -638,11 +662,11 @@ void IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 
     VERIFY(size);
     VERIFY(data);
-    if (!m_net || m_server_peer == xrNet2::invalid_peer)
+    if (!m_net || m_server_peer == transport::invalid_peer)
         return;
 
-    const xrNet2::channel via =
-        (dwFlags & DPNSEND_GUARANTEED) ? xrNet2::channel::reliable : xrNet2::channel::unreliable;
+    const transport::channel via =
+        (dwFlags & DPNSEND_GUARANTEED) ? transport::channel::reliable : transport::channel::unreliable;
     if (!m_net->send(m_server_peer, via, data, size))
         Msg("! ERROR: Failed to send net-packet");
 }
@@ -677,7 +701,7 @@ bool IPureClient::net_HasBandwidth()
     }
     if (0 != psNET_ClientUpdate && (dwTime - net_Time_LastUpdate) > dwInterval)
     {
-        xrNet2::stats st;
+        transport::stats st;
         if (!m_net || !m_net->get_stats(m_server_peer, st))
             return false;
 
@@ -700,7 +724,7 @@ bool IPureClient::net_HasBandwidth()
 
 void IPureClient::UpdateStatistic()
 {
-    xrNet2::stats st;
+    transport::stats st;
     if (!m_net || !m_net->get_stats(m_server_peer, st))
         return;
 
@@ -721,7 +745,7 @@ void IPureClient::Sync_Thread()
         // канале, иначе в него войдёт время ожидания своих же пакетов.
         for (;;)
         {
-            xrNet2::stats st;
+            transport::stats st;
             if (!m_net || net_Disconnected || !m_net->get_stats(m_server_peer, st))
                 break;
             if (st.pending_reliable + st.pending_unreliable == 0)
@@ -735,7 +759,7 @@ void IPureClient::Sync_Thread()
         clPing.sign2 = NET_SYS_SIGN2;
         clPing.dwTime_ClientSend = TimerAsync(device_timer);
 
-        if (!m_net->send(m_server_peer, xrNet2::channel::unreliable, &clPing, sizeof(clPing)))
+        if (!m_net->send(m_server_peer, transport::channel::unreliable, &clPing, sizeof(clPing)))
         {
             Msg("* CLIENT: SyncThread: EXIT. (failed to send - disconnected?)");
             break;

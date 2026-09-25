@@ -7,6 +7,29 @@
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
 
+  <!-- net180: общий лимит одновременных компиляций на всё решение. С /MP
+       каждый проект сам запускает по cl.exe на ядро, а msbuild /m собирает
+       проекты параллельно - при старте полной пересборки одновременно
+       стартуют все проекты без зависимостей (ODE, imgui, LuaJIT,
+       а с net176 ещё libprotobuf и GameNetworkingSockets с их тяжёлыми
+       файлами /bigobj): ядер^2 компиляторов, память кончается, сборка
+       встаёт. MultiToolTask раздаёт компиляции из одного пула на все
+       проекты (по числу ядер, либо MultiProcMaxCount). -->
+  <PropertyGroup>
+    <UseMultiToolTask>true</UseMultiToolTask>
+    <EnforceProcessCountAcrossBuilds>true</EnforceProcessCountAcrossBuilds>
+  </PropertyGroup>
+
+  <!-- net185 (R0, doc/refactor_mp.md §5.7): строгие флаги для кода модели 17a
+       (xrGame/mp/**) - движок целиком остаётся на Level2, а новый код с
+       первого дня на Level4 плюс ошибки для забытого case (4062),
+       неинициализированных переменных (4700, 4701) и нестандартного C++.
+       Подключаются к файлам mp/ в xrGame.vcxproj и xrTests.vcxproj вместе с
+       <WarningLevel>Level4</WarningLevel>. -->
+  <PropertyGroup>
+    <xrMpStrictOptions>/permissive- /we4062 /we4700 /we4701</xrMpStrictOptions>
+  </PropertyGroup>
+
   <ItemDefinitionGroup>
     <ClCompile>
       <!--
@@ -30,7 +53,6 @@
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <FunctionLevelLinking>true</FunctionLevelLinking>
-      <EnableEnhancedInstructionSet Condition="'$(Platform)'=='Win32'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
       <FloatingPointModel>Fast</FloatingPointModel>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <RuntimeTypeInfo>true</RuntimeTypeInfo>

@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "mp/client/intents.h" // net186, net192
 #include "trade.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
@@ -14,7 +15,7 @@
 #include "game_object_space.h"
 #include "trade_parameters.h"
 #include <functional> // net166
-#include "pda_projection.h" // net167
+#include "mp/client/pda.h" // net167, net193
 
 bool CTrade::CanTrade()
 {
@@ -72,29 +73,26 @@ bool CTrade::CanTrade()
 // о них не узнавал. Клиент шлёт намерение, сервер повторяет эту же функцию со
 // своими объектами (там же цена по серверным параметрам торговца, проверка
 // денег, колбэки торговли для скриптов); деньги возвращаются проекцией ПДА.
-static void send_trade_intent(u8 op, CTrade& trade, const std::function<void(NET_Packet&)>& payload)
+static void send_trade_intent(const mp::ClientView& client, CTrade& trade, mp::protocol::TradeIntent intent)
 {
     CActor* actor = Actor();
     if (!actor)
         return;
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_PLAYER_TRADE, actor->ID());
-    P.w_u8(op);
-    P.w_u16(smart_cast<CGameObject*>(trade.pThis.inv_owner)->ID());
-    P.w_u16(smart_cast<CGameObject*>(trade.pPartner.inv_owner)->ID());
-    payload(P);
-    CGameObject::u_EventSend(P);
+    intent.this_id = mp::object_id(smart_cast<CGameObject*>(trade.pThis.inv_owner)->ID());
+    intent.partner_id = mp::object_id(smart_cast<CGameObject*>(trade.pPartner.inv_owner)->ID());
+    mp::client::trade(client, *actor, intent); // net192
 }
 
 void CTrade::TransferItem(CInventoryItem* pItem, bool bBuying, bool bFree /*= false*/)
 {
-    if (Level().IsPuppetClient())
+    if (const std::optional<mp::ClientView> client = mp::as_client()) // net187
     {
-        send_trade_intent(1, *this, [&](NET_Packet& P) {
-            P.w_u16(pItem->object().ID());
-            P.w_u8(bBuying ? 1 : 0);
-            P.w_u8(bFree ? 1 : 0);
-        });
+        mp::protocol::TradeIntent intent;
+        intent.op = mp::protocol::TradeOp::transfer;
+        intent.item = mp::object_id(pItem->object().ID());
+        intent.buying = bBuying;
+        intent.for_free = bFree;
+        send_trade_intent(*client, *this, intent);
         return;
     }
 
@@ -184,8 +182,8 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     if (Level().IsPuppetClient())
     {
         u32 price;
-        if (pda_projection::client_trade_price(smart_cast<CGameObject*>(pThis.inv_owner)->ID(),
-                pItem->object().ID(), b_buying, price))
+        if (mp::client::pda::trade_price(mp::object_id(smart_cast<CGameObject*>(pThis.inv_owner)->ID()),
+                mp::object_id(pItem->object().ID()), b_buying, price))
             return price;
     }
 

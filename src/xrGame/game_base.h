@@ -82,10 +82,7 @@ struct game_PlayerState
     player_account m_account;
 
     shared_str m_player_ip;
-    shared_str m_player_digest;
 
-    // if account_info == NULL then constructor call load_account method.
-    // so it MUST be use ONLY for local_player !
     explicit game_PlayerState(NET_Packet* account_info);
     game_PlayerState() : game_PlayerState(nullptr) {}
     ~game_PlayerState();

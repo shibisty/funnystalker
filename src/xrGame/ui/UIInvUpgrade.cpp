@@ -20,7 +20,7 @@
 #include "inventory_upgrade.h"
 
 #include "UIInventoryUpgradeWnd.h"
-#include "remote_upgrade.h" // net171
+#include "mp/client/upgrade.h" // net171, net192
 
 UIUpgrade::UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder)
     : CUIWindow("UIInvUpgrade"), m_point(nullptr)
@@ -362,10 +362,10 @@ void UIUpgrade::update_item(CInventoryItem* inv_item)
     VERIFY(inv_item->m_section_id.size());
 
     inventory::upgrade::UpgradeStateResult res;
-    if (remote_upgrade::remote())
+    if (mp::client::upgrade::active())
     {
         // net171: состояние ячейки посчитал сервер (условия - скрипты мира).
-        const remote_upgrade::SUpgrade* ru = remote_upgrade::find(inv_item->object_id(), m_upgrade_id);
+        const mp::client::upgrade::SUpgrade* ru = mp::client::upgrade::find(inv_item->object_id(), m_upgrade_id);
         res = ru && ru->state < inventory::upgrade::result_count ?
             inventory::upgrade::UpgradeStateResult(ru->state) :
             inventory::upgrade::result_e_unknown;

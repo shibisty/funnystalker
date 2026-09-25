@@ -17,7 +17,6 @@
 
 #include "ActorEffector.h"
 #include "Actor.h"
-#include "Spectator.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
 
@@ -534,14 +533,6 @@ void CGamePersistent::OnFrame()
 
     if (Device.Paused())
     {
-        if (Level().IsDemoPlay())
-        {
-            CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
-            if (tmp_spectr)
-            {
-                tmp_spectr->UpdateCL(); // updating spectator in pause (pause ability of demo play)
-            }
-        }
 #ifndef MASTER_GOLD
         if (Level().CurrentViewEntity() && IsGameTypeSingle())
         {
@@ -781,7 +772,9 @@ void CGamePersistent::OnRenderPPUI_main()
 
 void CGamePersistent::OnRenderPPUI_PP() { MainMenu()->OnRenderPPUI_PP(); }
 
-bool CGamePersistent::CanBePaused() { return IsGameTypeSingle() || (g_pGameLevel && Level().IsDemoPlay()); }
+// net182: таймер клиента-марионетки не останавливается ничем (меню, окна,
+// туториалы) - время мира у него серверное.
+bool CGamePersistent::CanBePaused() { return IsGameTypeSingle() && !(g_pGameLevel && Level().IsPuppetClient()); }
 void CGamePersistent::SetPickableEffectorDOF(bool bSet)
 {
     m_bPickableDOF = bSet;

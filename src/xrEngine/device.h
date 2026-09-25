@@ -390,6 +390,9 @@ extern ENGINE_API bool g_bBenchmark;
 // Звук и ввод гасятся штатными "-nosound" и "-i". xrGame ключ не видит: для
 // него это обычный listen-хост.
 extern ENGINE_API bool g_headless;
+// net194 (R6): перепись кадра ("~ diag.frame: ..." раз в секунду). Включает
+// xrGame по ключу -mp_diag frame (mp/diag/diag.h); по умолчанию выключена.
+extern ENGINE_API bool g_frame_census;
 extern ENGINE_API int psSdkTrace;
 // Диагностическая строка SDK в лог - только под sdk_trace.
 #define SdkTrace(...) do { if (psSdkTrace) Msg(__VA_ARGS__); } while (0)

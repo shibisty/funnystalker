@@ -18,7 +18,7 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "pda_projection.h" // net169
+#include "mp/client/pda.h" // net169, net193
 #include "character_community.h"
 #include "character_reputation.h"
 #include "relation_registry.h"
@@ -366,7 +366,7 @@ void CUIRankingWnd::get_statistic() const
         for (u8 i = idx; i < size; ++i)
         {
             shared_str str;
-            if (!pda_projection::client_stat(i, str))
+            if (!mp::client::pda::stat(i, str))
                 continue;
             m_stat_info[i]->SetTextColor(color_rgba(170, 170, 170, 255));
             m_stat_info[i]->TextItemControl()->SetColoringMode(true);
@@ -396,7 +396,7 @@ void CUIRankingWnd::get_best_monster()
     const bool puppet = Level().IsPuppetClient();
     shared_str projected;
 
-    if (puppet ? pda_projection::client_named_string("pda.get_monster_back", projected) :
+    if (puppet ? mp::client::pda::named_string("pda.get_monster_back", projected) :
                  GEnv.ScriptEngine->functor("pda.get_monster_back", functor))
     {
         str = puppet ? projected.c_str() : functor();
@@ -416,7 +416,7 @@ void CUIRankingWnd::get_best_monster()
         }
     }
 
-    if (puppet ? pda_projection::client_named_string("pda.get_monster_icon", projected) :
+    if (puppet ? mp::client::pda::named_string("pda.get_monster_icon", projected) :
                  GEnv.ScriptEngine->functor("pda.get_monster_icon", functor))
     {
         str = puppet ? projected.c_str() : functor();
@@ -443,7 +443,7 @@ void CUIRankingWnd::get_favorite_weapon()
     shared_str projected; // net169: у марионетки - значение с сервера
     if (Level().IsPuppetClient())
     {
-        if (!pda_projection::client_named_string("pda.get_favorite_weapon", projected) || !projected.size())
+        if (!mp::client::pda::named_string("pda.get_favorite_weapon", projected) || !projected.size())
             return;
     }
     else if (!GEnv.ScriptEngine->functor("pda.get_favorite_weapon", functor))

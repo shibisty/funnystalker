@@ -67,13 +67,8 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT XRAY_USE_DEFAULT_CXX_LIB)
     elseif (XRAY_CXX_LIB STREQUAL "libc++")
         add_compile_options(-stdlib=libc++)
         add_link_options(-stdlib=libc++)
-        if (CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
-            add_compile_options(-lcxxrt)
-            add_link_options(-lcxxrt)
-        else()
-            add_compile_options(-lc++abi)
-            add_link_options(-lc++abi)
-        endif()
+        add_compile_options(-lc++abi)
+        add_link_options(-lc++abi)
     endif()
 endif()
 
@@ -103,28 +98,14 @@ if (XRAY_USE_ASAN)
     )
 endif()
 
-if (CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+# net177: архитектуры - только x86_64 и ARM64 (проверка - в корневом
+# CMakeLists.txt); ARM 32-bit, E2K, PowerPC убраны.
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
     set(PROJECT_PLATFORM_ARM64 TRUE)
-elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "armv*")
-    set(PROJECT_PLATFORM_ARM TRUE)
-elseif (CMAKE_SYSTEM_PROCESSOR STREQUAL "e2k")
-    set(PROJECT_PLATFORM_E2K TRUE)
-elseif (CMAKE_SYSTEM_PROCESSOR STREQUAL "ppc" OR CMAKE_SYSTEM_PROCESSOR STREQUAL "ppc64le")
-    set(PROJECT_PLATFORM_PPC TRUE)
 endif()
 
-if (PROJECT_PLATFORM_ARM)
-    add_compile_options(-mfpu=neon)
-elseif (PROJECT_PLATFORM_ARM64)
+if (PROJECT_PLATFORM_ARM64)
     #add_compile_options()
-elseif (PROJECT_PLATFORM_E2K)
-    add_compile_options(-Wno-unknown-pragmas)
-elseif (PROJECT_PLATFORM_PPC)
-    add_compile_options(
-        -maltivec
-        -mabi=altivec
-    )
-    add_compile_definitions(NO_WARN_X86_INTRINSICS)
 else()
     add_compile_options(
         -mfpmath=sse

@@ -773,10 +773,6 @@ void CPhysicObject::net_Import(NET_Packet& P)
 // каждый кадр - экспоненциальное сглаживание позиции и slerp поворота с
 // постоянной ~80 мс: между пакетами (10-20 Гц) створка идёт плавно, а после
 // последнего пакета догоняет конечную позу и доводка выключается.
-namespace net161
-{
-static u32 s_applied_objects{0}, s_applied_frames{0}, s_last_report{0};
-}
 
 void CPhysicObject::net_apply_element_targets()
 {
@@ -797,7 +793,6 @@ void CPhysicObject::net_apply_element_targets()
         for (u16 i = 0; i < count; ++i)
             shell->get_ElementByStoreOrder(i)->Fix();
         m_net_elements_fixed = true;
-        ++net161::s_applied_objects;
     }
     if (!shell->isEnabled())
         shell->Enable();
@@ -832,17 +827,8 @@ void CPhysicObject::net_apply_element_targets()
         state.torque.set(0.f, 0.f, 0.f);
         sync->set_State(state);
     }
-    ++net161::s_applied_frames;
     if (settled)
         m_net_targets_active = false;
-
-    if (Device.dwTimeGlobal - net161::s_last_report >= 1000)
-    {
-        net161::s_last_report = Device.dwTimeGlobal;
-        Msg("~ net161 physics census [client]: objects_following=%u apply_frames=%u last=[%s] elements=%u settled=%d",
-            net161::s_applied_objects, net161::s_applied_frames, cName().c_str(), u32(count), settled ? 1 : 0);
-        net161::s_applied_frames = 0;
-    }
 }
 
 void CPhysicObject::net_Import_PH_Params(NET_Packet& P, net_update_PItem& N, mask_num_items& num_items)

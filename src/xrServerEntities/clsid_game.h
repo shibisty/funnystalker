@@ -63,7 +63,6 @@ constexpr CLASS_ID CLSID_AF_FADED_BALL              = xray::make_clsid("AF_FBALL
 constexpr CLASS_ID CLSID_AF_ELECTRIC_BALL           = xray::make_clsid("AF_EBALL");
 constexpr CLASS_ID CLSID_AF_RUSTY_HAIR              = xray::make_clsid("AF_RHAIR");
 constexpr CLASS_ID CLSID_AF_GALANTINE               = xray::make_clsid("AF_GALAN");
-constexpr CLASS_ID CLSID_AF_CTA                     = xray::make_clsid("AF_CTA  ");
 
 constexpr CLASS_ID CLSID_ARTEFACT                   = xray::make_clsid("ARTEFACT");
 
@@ -201,7 +200,6 @@ constexpr CLASS_ID CLSID_GRENADE_RGD5               = xray::make_clsid("G_RGD5  
 constexpr CLASS_ID CLSID_OBJECT_G_FAKE              = xray::make_clsid("G_FAKE  ");
 
 //---------------------------------------------------------------------------------
-constexpr CLASS_ID CLSID_OBJECT_PLAYERS_BAG         = xray::make_clsid("MP_PLBAG");
 //---------------------------------------------------------------------------------
 
 // Equipment
@@ -215,22 +213,10 @@ constexpr CLASS_ID CLSID_EQUIPMENT_BACKPACK         = xray::make_clsid("EQ_BAKPK
 
 // Game types
 constexpr CLASS_ID CLSID_SV_GAME_SINGLE             = xray::make_clsid("SV_SINGL");
-constexpr CLASS_ID CLSID_SV_GAME_DEATHMATCH         = xray::make_clsid("SV_DM   ");
-constexpr CLASS_ID CLSID_SV_GAME_TEAMDEATHMATCH     = xray::make_clsid("SV_TDM  ");
-constexpr CLASS_ID CLSID_SV_GAME_ARTEFACTHUNT       = xray::make_clsid("SV_AHUNT");
-constexpr CLASS_ID CLSID_SV_GAME_CAPTURETHEARTEFACT = xray::make_clsid("SV_CTA  ");
 //constexpr CLASS_ID CLSID_GAME_CS                    = xray::make_clsid("SV_CS   ");
 constexpr CLASS_ID CLSID_CL_GAME_SINGLE             = xray::make_clsid("CL_SINGL");
-constexpr CLASS_ID CLSID_CL_GAME_DEATHMATCH         = xray::make_clsid("CL_DM   ");
-constexpr CLASS_ID CLSID_CL_GAME_TEAMDEATHMATCH     = xray::make_clsid("CL_TDM  ");
-constexpr CLASS_ID CLSID_CL_GAME_ARTEFACTHUNT       = xray::make_clsid("CL_AHUNT");
-constexpr CLASS_ID CLSID_CL_GAME_CAPTURETHEARTEFACT = xray::make_clsid("CL_CTA  ");
 
 // Game UI types
 constexpr CLASS_ID CLSID_GAME_UI_SINGLE             = xray::make_clsid("UI_SINGL");
-constexpr CLASS_ID CLSID_GAME_UI_DEATHMATCH         = xray::make_clsid("UI_DM   ");
-constexpr CLASS_ID CLSID_GAME_UI_TEAMDEATHMATCH     = xray::make_clsid("UI_TDM  ");
-constexpr CLASS_ID CLSID_GAME_UI_ARTEFACTHUNT       = xray::make_clsid("UI_AHUNT");
-constexpr CLASS_ID CLSID_GAME_UI_CAPTURETHEARTEFACT = xray::make_clsid("UI_CTA  ");
 
 constexpr CLASS_ID CLSID_ONLINE_OFFLINE_GROUP       = xray::make_clsid("ON_OFF_G");

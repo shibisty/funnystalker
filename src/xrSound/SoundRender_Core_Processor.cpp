@@ -16,6 +16,8 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
         return;
     Stats.Update.Begin();
     isLocked = true;
+    CTimer census_timer; // net195: время обновления для переписи
+    census_timer.Start();
 
     Timer.time_factor(psSoundTimeFactor); //--#SM+#--
     {
@@ -74,6 +76,25 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
     // Events
     for (CSoundRender_Scene* scene : m_scenes)
         scene->update();
+
+    // net195: перепись - голоса, эмиттеры, время обновления.
+    {
+        SoundCensus& census = sound_census();
+        u32 busy = 0;
+        for (const CSoundRender_Target* T : s_targets)
+            if (T->get_emitter())
+                ++busy;
+        size_t emitters = 0;
+        for (CSoundRender_Scene* scene : m_scenes)
+            emitters += scene->get_emitters().size();
+        const u64 us = census_timer.GetElapsed_ns() / 1000;
+        census.targets = u32(s_targets.size());
+        census.targets_busy_max = std::max(census.targets_busy_max, busy);
+        census.emitters_max = std::max(census.emitters_max, u32(emitters));
+        ++census.updates;
+        census.update_us += us;
+        census.update_us_max = std::max(census.update_us_max, us);
+    }
 
     isLocked = false;
     Stats.Update.End();

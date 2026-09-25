@@ -9,7 +9,7 @@
 
 struct ip_address;
 
-#include "xrNet2/xrNet2.h"
+#include "xrNetServer/transport/transport.h"
 
 class XRNETSERVER_API INetQueue : Noncopyable
 {
@@ -47,9 +47,9 @@ protected:
     CTimer* device_timer;
 
 protected:
-    // Транспорт (шаг 7): GNS через xrNet2. Нулевой при прямом соединении.
-    xrNet2::host* m_net;
-    xrNet2::peer_id m_server_peer;
+    // Транспорт (шаг 7): GNS через transport/ (net175: бывший xrNet2). Нулевой при прямом соединении.
+    transport::host* m_net;
+    transport::peer_id m_server_peer;
     // Поток приёма - по той же причине, что и у сервера (см. NET_Server.h):
     // игра ждёт сообщения из чужого потока, как их отдавал DirectPlay.
     volatile bool m_net_thread_run;
@@ -87,7 +87,7 @@ protected:
     void net_Thread();
     void net_Pump();
     void net_SendHello();
-    static void net_PeerCallback(xrNet2::peer_id peer, xrNet2::peer_event event, const char* reason, void* context);
+    static void net_PeerCallback(transport::peer_id peer, transport::peer_event event, const char* reason, void* context);
 
     void SetClientID(ClientID const& local_client) { net_ClientID = local_client; }
     virtual void SendTo_LL(void* data, u32 size, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);

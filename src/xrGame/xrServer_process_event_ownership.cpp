@@ -6,12 +6,9 @@
 #include "xrNetServer/NET_Messages.h"
 #include "xrServerEntities/xrMessages.h"
 
-// net153: счётчики зонда владения, отчёт в xrServer_process_event.cpp
-namespace net153
-{
-extern u32 own_take, own_ok, own_no_parent, own_no_entity, own_parent_invalid, own_entity_invalid, own_has_parent,
-    own_untrusted, own_dead, own_touch_reject;
-}
+#include "mp/diag/census.h" // net153, net194: исходы запроса владения (-mp_diag events)
+
+using mp::diag::census::Ownership;
 
 void ReplaceOwnershipHeader(NET_Packet& P)
 {
@@ -28,7 +25,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
     P.r_u16(id_entity);
     CSE_Abstract* e_parent = game->get_entity_from_eid(id_parent);
     CSE_Abstract* e_entity = game->get_entity_from_eid(id_entity);
-    ++net153::own_take; // net153: каждый выход ниже считается отдельно
+    mp::diag::census::ownership(Ownership::take); // каждый выход ниже считается отдельно
 
 #ifdef MP_LOGGING
     Msg("--- SV: Process ownership take: parent [%d][%s], item [%d][%s]", id_parent,
@@ -37,14 +34,14 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 
     if (!e_parent)
     {
-        ++net153::own_no_parent;
+        mp::diag::census::ownership(Ownership::no_parent);
         Msg("! ERROR on ownership: parent not found. parent_id = [%d], entity_id = [%d], frame = [%d].", id_parent,
             id_entity, Device.dwFrame);
         return;
     }
     if (!e_entity)
     {
-        ++net153::own_no_entity;
+        mp::diag::census::ownership(Ownership::no_entity);
         //		Msg( "! ERROR on ownership: entity not found. parent_id = [%d], entity_id = [%d], frame = [%d].",
         // id_parent, id_entity, Device.dwFrame );
         return;
@@ -52,7 +49,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 
     if (!is_object_valid_on_svclient(id_parent))
     {
-        ++net153::own_parent_invalid;
+        mp::diag::census::ownership(Ownership::parent_invalid);
         Msg("! ERROR on ownership: parent object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame "
             "= "
             "[%d]",
@@ -62,7 +59,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 
     if (!is_object_valid_on_svclient(id_entity))
     {
-        ++net153::own_entity_invalid;
+        mp::diag::census::ownership(Ownership::entity_invalid);
         Msg("! ERROR on ownership: entity object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame "
             "= "
             "[%d]",
@@ -72,7 +69,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 
     if (ALife::INVALID_OBJECT_ID != e_entity->ID_Parent)
     {
-        ++net153::own_has_parent;
+        mp::diag::census::ownership(Ownership::has_parent);
         return;
     }
 
@@ -83,7 +80,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
     if ((GetServerClient() != c_from) && (c_parent != c_from))
     {
         // trust only ServerClient or new_ownerClient
-        ++net153::own_untrusted;
+        mp::diag::census::ownership(Ownership::untrusted);
         return;
     }
 
@@ -93,14 +90,14 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 #ifdef MP_LOGGING
         Msg("--- SV: WARNING: dead player [%d] tries to take item [%d]", id_parent, id_entity);
 #endif //#ifdef MP_LOGGING
-        ++net153::own_dead;
+        mp::diag::census::ownership(Ownership::dead);
         return;
     };
 
     // Game allows ownership of entity
     if (game->OnTouch(id_parent, id_entity, bForced))
     {
-        ++net153::own_ok;
+        mp::diag::census::ownership(Ownership::ok);
         // Perform migration if needed
         if (c_parent != c_entity)
             PerformMigration(e_entity, c_entity, c_parent);
@@ -117,5 +114,5 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
         SendBroadcast(BroadcastCID, P, MODE);
     }
     else
-        ++net153::own_touch_reject; // net153
+        mp::diag::census::ownership(Ownership::touch_reject);
 }

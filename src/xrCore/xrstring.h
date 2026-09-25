@@ -5,11 +5,17 @@
 #include "xr_types.h"
 #include "xrMemory.h"
 
+#include <atomic>
 #include <cstring>
 
 #pragma pack(push, 4)
 #pragma warning(push)
 #pragma warning(disable : 4200)
+// net196: dwReference меняется из нескольких потоков (главный, TaskScheduler,
+// поток прогрева голосов) - только через std::atomic_ref (str_ref_add/str_ref_sub
+// ниже). Обычный ++/-- терял обновления: счётчик доходил до нуля у живой
+// строки, str_container::clean освобождал её, и следующая запись владельца
+// портила кучу - клиент 25.09 упал в str_container::clean при выходе в меню.
 struct XRCORE_API str_value
 {
     u32 dwReference;
@@ -27,6 +33,16 @@ struct XRCORE_API str_value_cmp
 
 #pragma warning(pop)
 
+[[nodiscard]] inline u32 str_ref_add(str_value* v) noexcept // net196
+{
+    return std::atomic_ref<u32>(v->dwReference).fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+[[nodiscard]] inline u32 str_ref_sub(str_value* v) noexcept // net196
+{
+    return std::atomic_ref<u32>(v->dwReference).fetch_sub(1, std::memory_order_acq_rel) - 1;
+}
+
 struct str_container_impl;
 class IWriter;
 //////////////////////////////////////////////////////////////////////////
@@ -36,6 +52,9 @@ public:
     str_container();
     ~str_container();
 
+    // Строка из пула со взятой ссылкой (net196: ссылка берётся под замком
+    // пула, иначе clean() на другом потоке мог освободить строку между
+    // dock() и увеличением счётчика у вызывающего).
     str_value* dock(pcstr value) const;
     void clean() const;
     void dump() const;
@@ -61,17 +80,14 @@ protected:
     {
         if (nullptr == p_)
             return;
-        p_->dwReference--;
-        if (0 == p_->dwReference)
+        if (0 == str_ref_sub(p_))
             p_ = nullptr;
     }
 
 public:
     void _set(pcstr rhs)
     {
-        str_value* v = g_pStringContainer->dock(rhs);
-        if (nullptr != v)
-            v->dwReference++;
+        str_value* v = g_pStringContainer->dock(rhs); // ссылка уже взята (net196)
         _dec();
         p_ = v;
     }
@@ -79,7 +95,7 @@ public:
     {
         str_value* v = rhs.p_;
         if (nullptr != v)
-            v->dwReference++;
+            (void)str_ref_add(v); // net196
         _dec();
         p_ = v;
     }

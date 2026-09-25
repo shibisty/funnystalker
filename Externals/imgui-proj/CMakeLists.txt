@@ -23,10 +23,10 @@ target_include_directories(xrImGui
     "${IMGUI_DIR}"
 )
 
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "OpenBSD" AND NOT CMAKE_SYSTEM_NAME STREQUAL "NetBSD" AND NOT WIN32 AND NOT HAIKU)
+if (NOT WIN32)
     target_link_libraries(xrImGui
         PRIVATE
-        $<$<NOT:$<PLATFORM_ID:OpenBSD>>:dl>
+        dl
     )
 endif()
 

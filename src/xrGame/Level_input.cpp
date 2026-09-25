@@ -95,7 +95,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -139,7 +139,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         if (Device.editor_mode())
             return;
 
-        if (!g_block_pause && (IsGameTypeSingle() || IsDemoPlay()))
+        if (!g_block_pause && IsGameTypeSingle() && !IsPuppetClient()) // net182
         {
 #ifdef MASTER_GOLD
             pcstr reason = "li_pause_key";
@@ -209,7 +209,7 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -521,7 +521,7 @@ void CLevel::IR_OnKeyboardHold(int key)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -573,7 +573,7 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -610,7 +610,7 @@ void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -646,7 +646,7 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 
@@ -672,7 +672,7 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (Device.Paused())
             return;
     }
 

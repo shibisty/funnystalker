@@ -9,8 +9,6 @@
 #include "Actor.h"
 #include "GamePersistent.h"
 #include "mt_config.h"
-#include "game_cl_base_weapon_usage_statistic.h"
-#include "game_cl_mp.h"
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/Kinematics.h"
@@ -194,11 +192,6 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
         sendersweapon_id, e_hit_type, maximum_distance, cartridge, air_resistance_factor, SendHit, iShotNum);
     //	bullet.frame_num			= Device.dwFrame;
     bullet.flags.aim_bullet = AimBullet;
-    if (!IsGameTypeSingle())
-    {
-        if (SendHit)
-            Game().m_WeaponUsageStatistic->OnBullet_Fire(&bullet, cartridge);
-    }
 }
 
 void CBulletManager::UpdateWorkload()
@@ -943,8 +936,6 @@ void CBulletManager::CommitEvents() // @ the start of frame
         }
         case EVENT_REMOVE:
         {
-            if (E.bullet.flags.allow_sendhit && GameID() != eGameIDSingle)
-                Game().m_WeaponUsageStatistic->OnBullet_Remove(&E.bullet);
             m_Bullets[E.tgt_material] = m_Bullets.back();
             m_Bullets.pop_back();
             break;

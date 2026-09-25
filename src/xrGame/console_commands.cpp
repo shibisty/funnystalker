@@ -46,8 +46,6 @@
 #include "character_hit_animations_params.h"
 #include "inventory_upgrade_manager.h"
 
-#include "xrGameSpy/GameSpy_Full.h"
-
 #include "ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
 #include "GametaskManager.h"
@@ -117,7 +115,7 @@ int g_first_person_death = 0;
 int g_normalize_mouse_sens = 0;
 int g_normalize_upgrade_mouse_sens = 0;
 
-void register_mp_console_commands();
+void register_net_console_commands(); // console_commands_net.cpp
 //-----------------------------------------------------------
 
 BOOL g_bCheckTime = FALSE;
@@ -1931,42 +1929,6 @@ public:
     virtual void Execute(LPCSTR) { Level().Objects.dump_all_objects(); }
 };
 
-class CCC_GSCheckForUpdates : public IConsole_Command
-{
-    bool m_informNoPatch = true;
-
-    void SetupCallParams(pcstr args)
-    {
-        m_informNoPatch = true;
-        if (args && *args)
-        {
-            int bInfo = 1;
-            sscanf(args, "%d", &bInfo);
-            m_informNoPatch = (bInfo != 0);
-        }
-    }
-
-public:
-    CCC_GSCheckForUpdates(LPCSTR N) : IConsole_Command(N)
-    {
-        bEmptyArgsHandled = true;
-    };
-
-    virtual void Execute(LPCSTR arguments)
-    {
-        auto mm = MainMenu();
-        if (mm == nullptr)
-            return;
-
-        SetupCallParams(arguments);
-
-        if (m_informNoPatch)
-        {
-            mm->OnPatchCheck(false);
-        }
-    }
-};
-
 class CCC_Net_SV_GuaranteedPacketMode : public CCC_Integer
 {
 protected:
@@ -2633,7 +2595,6 @@ void CCC_RegisterCommands()
         Fvector().set(1000, 1000, 1000));
 #endif // MASTER_GOLD
 
-    CMD1(CCC_GSCheckForUpdates, "check_for_updates");
 #ifdef DEBUG
     CMD1(CCC_Crash, "crash");
     CMD1(CCC_DumpObjects, "dump_all_objects");
@@ -2720,5 +2681,5 @@ void CCC_RegisterCommands()
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_inventory", UITimeDilator::Inventory);
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_pda", UITimeDilator::Pda);
 
-    register_mp_console_commands();
+    register_net_console_commands();
 }

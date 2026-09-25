@@ -174,7 +174,6 @@ constexpr SpawnCategory clsid_to_spawn_category(CLASS_ID clsid)
     case CLSID_AF_ELECTRIC_BALL:
     case CLSID_AF_RUSTY_HAIR:
     case CLSID_AF_GALANTINE:
-    case CLSID_AF_CTA:
     case make_clsid("SCRPTART"):
         return SpawnCategory::Artefacts;
 

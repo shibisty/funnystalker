@@ -93,6 +93,7 @@ void CSoundRender_Emitter::Event_Propagade()
 
     // Inform objects
     scene->get_events().emplace_back(owner_data, range);
+    ++sound_census().events; // net195
 }
 
 void CSoundRender_Emitter::switch_to_2D()

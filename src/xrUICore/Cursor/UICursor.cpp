@@ -99,7 +99,9 @@ void CUICursor::SetUICursorPosition(Fvector2 pos)
 void CUICursor::UpdateCursorPosition(Fvector2 pos)
 {
     vPrevPos = vPos;
-    if (pInput->IsExclusiveMode() || !m_bound_to_system_cursor)
+    // net183: по дельтам - только пока мышь в относительном режиме; в меню
+    // оконного режима (CInput::SetUIPointerMode) курсор идёт за системным.
+    if (pInput->IsMouseRelative() || !m_bound_to_system_cursor)
     {
         constexpr float sens = 1.0f;
         vPos.x += pos.x * sens * correction.x;

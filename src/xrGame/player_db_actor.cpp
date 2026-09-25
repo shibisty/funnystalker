@@ -1,7 +1,7 @@
 // net172 (шаг 17.6): db.actor - величина контекста игрока, см. player_db_actor.h
 #include "pch_script.h"
 #include "player_db_actor.h"
-#include "player_context.h"
+#include "mp/core/player_context.h"
 #include "Actor.h"
 #include "Level.h"
 #include "game_type.h"

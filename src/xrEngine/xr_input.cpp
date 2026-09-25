@@ -628,20 +628,37 @@ bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 
 void CInput::GrabInput(const bool grab)
 {
+    // net183: в меню оконного режима окно захвачено "мягко": системный курсор
+    // над окном скрыт (рисуется курсор игры), но не заперт в окне и не в
+    // относительном режиме - на краю окна он выходит в систему.
+    const bool windowed = psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless;
+    const bool hold = grab && !(uiPointerMode && windowed);
+
     // Self descriptive
     ShowCursor(!grab);
 
     // Clip cursor to the current window
     // If SDL_HINT_GRAB_KEYBOARD is set then the keyboard will be grabbed too
-    SDL_SetWindowGrab(Device.m_sdlWnd, grab ? SDL_TRUE : SDL_FALSE);
+    SDL_SetWindowGrab(Device.m_sdlWnd, hold ? SDL_TRUE : SDL_FALSE);
 
     // Grab the mouse
     if (exclusiveInput)
-        SDL_SetRelativeMouseMode(grab ? SDL_TRUE : SDL_FALSE);
+        SDL_SetRelativeMouseMode(hold ? SDL_TRUE : SDL_FALSE);
 
     // We're done here.
     inputGrabbed = grab;
 }
+
+void CInput::SetUIPointerMode(const bool on)
+{
+    if (uiPointerMode == on)
+        return;
+    uiPointerMode = on;
+    if (inputGrabbed)
+        GrabInput(true); // применить к текущему захвату
+}
+
+bool CInput::IsMouseRelative() const { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
 
 bool CInput::InputIsGrabbed() const
 {
@@ -768,7 +785,22 @@ void CInput::OnFrame(void)
     stats.FrameStart();
     stats.FrameTime.Begin();
 
-    if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
+    // net182: окно без фокуса ввода ввода не получает. С rs_always_active
+    // игра в неактивном окне живёт дальше, а SDL шлёт SDL_MOUSEMOTION и окну
+    // без фокуса, если мышь просто проходит над ним: камера клиента крутилась,
+    // пока курсор шёл через его окно к окну хоста. События выбрасываем, чтобы
+    // они не накопились и не выстрелили разом при возврате фокуса. Встроенный
+    // вьюпорт SDK фокус от SDL не получает (им владеет хост) - его не трогаем.
+    const bool focused = (SDL_GetWindowFlags(Device.m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    if (!focused && !Device.IsEmbedded())
+    {
+        SDL_PumpEvents();
+        SDL_FlushEvents(SDL_KEYDOWN, SDL_TEXTINPUT);
+        SDL_FlushEvents(SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
+        SDL_FlushEvents(SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERBUTTONUP);
+        SDL_FlushEvents(SDL_CONTROLLERTOUCHPADDOWN, SDL_CONTROLLERSENSORUPDATE);
+    }
+    else if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
     {
         ControllerUpdate();
         KeyUpdate();
