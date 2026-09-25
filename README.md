@@ -1,103 +1,180 @@
-<div align="center">
-  <p>
-    <a href="https://github.com/OpenXRay">
-      <img src="misc/media/OpenXRayCover.png" alt="Open for everyone" />
-    </a>
-  </p>
-</div>
+# xray-1.7
 
-<h1 align="center">
-  OpenXRay
-</h1>
+Движок для игр серии S.T.A.L.K.E.R. (Тень Чернобыля, Чистое небо, Зов
+Припяти). Основа — X-Ray 1.6.02 в редакции [OpenXRay](https://github.com/OpenXRay/xray-16)
+через форк [TmLev/xray-16](https://github.com/TmLev/xray-16). С сентября 2026
+проект развивается своим путём и в привычном смысле уже не форк OpenXRay:
+архитектура выполнения, сеть, сборка и часть подсистем переписаны под одну
+цель.
 
-**OpenXRay** is an improved version of the X-Ray Engine, the game engine used in the world-famous S.T.A.L.K.E.R. game series by GSC Game World.
+> **English.** xray-1.7 is an engine for the S.T.A.L.K.E.R. games (SoC, CS,
+> CoP), derived from X-Ray 1.6.02 by way of OpenXRay and the TmLev/xray-16
+> fork. Since September 2026 it follows its own design: the whole A-Life
+> world runs on a headless server, clients only present it, and a second
+> player is simply another client of the same simulation. Documentation and
+> commit history are in Russian.
 
-This is a fan-made project not affiliated with GSC Game World in any way.
-However, they know about many community projects, including this, and support S.T.A.L.K.E.R. community efforts to make the game better.
+Проект любительский и не связан с GSC Game World. Моды и сборки на его основе
+должны соблюдать [EULA](https://www.gsc-game.com/eula/) и
+[правила фанатского контента](https://www.gsc-game.com/guidelines/) GSC.
 
-Installation instructions are on the [How to install and play](https://github.com/OpenXRay/xray-16/wiki/[EN]-How-to-install-and-play) page.
+## Цель
 
-## Supported game platforms
-- Call of Chernobyl 1.4.22.
-- Call of Pripyat 1.6.02.
-- Clear Sky 1.5.10. (minor bugs are possible, but the game is stable finishable. See [#382](https://github.com/OpenXRay/xray-16/issues/382))
+**Весь A-Life живёт в симуляции; онлайн — только уровень детализации в кадре
+игрока. Клиент проигрывает мир, а не думает за него. Второй игрок — ещё один
+клиент той же симуляции.**
 
-Shadow of Chernobyl is **not supported** yet. (see [#392](https://github.com/OpenXRay/xray-16/issues/392)) <br>
-Legends of the Zone/Enhanced Edition is not supported and won't ever be likely. (see [#1865](https://github.com/OpenXRay/xray-16/issues/1865))
+Отсюда всё остальное: мир и его логика (A-Life, ИИ, скрипты, физика с
+авторитетом, инвентарь, задания) — на сервере; клиент получает виды,
+интерполирует и отправляет намерения игрока. Одиночная игра — тот же сервер
+и один клиент.
 
-## Main differences from the original X-Ray
-- Support for 64-bit.
-- Improved performance, better FPS.
-- Original bugs fixes.
-- New features for modmakers.
-- Works on Linux, macOS, *BSDs and supports ARM, ARM64, E2K (Elbrus 2000), PPC64LE architectures.
+## Архитектура
 
-You can see the detailed differences table [here](https://github.com/OpenXRay/xray-16/wiki/%5BEN%5D-Differences-from-original-X‐Ray).
+### Выполнение: сервер и клиенты
 
-## Goals
-1. Clean up engine code, boost performance, and fix original X-Ray Engine bugs that were polluting S.T.A.L.K.E.R. series.
-2. Make it a drop-in replacement for original engine.
-    1. Aim at 99% compatibility and same behaviour, where possible.
-3. Support all three games in the series: SOC/CS/COP.
-4. Introduce a solid platform for modmakers:
-    1. Add frame/render graph for those who want to add new graphics features.
-    2. Add new scripting, development and debugging features.
-    3. New game SDK with new features.
-5. Enhance player's experience with new graphics, gameplay and other features that can be enabled optionally. (by default, we stay close to vanilla)
+```
+            ┌──────────────── сервер (-headless) ────────────────┐
+            │ A-Life · ИИ сталкеров и монстров · Lua-схемы       │
+            │ физика · инвентарь, торговля, задания · события    │
+            │ звука для ИИ · mp/server: намерения → проверка →   │
+            │ мир; виды и проекция ПДА → владельцу               │
+            └───────────────┬─────────────────────▲──────────────┘
+     кадры позы (ненадёжный │                     │ намерения игрока
+     канал), спавн, события │  GameNetworking-    │ (use, talk, trade,
+     и виды (надёжный)      ▼  Sockets, 2 канала  │  upgrade)
+            ┌──────────────── клиент (игрок) ────┴───────────────┐
+            │ рендер · звук · UI · ввод                          │
+            │ НПС и монстры — марионетки: очередь кадров,        │
+            │ интерполяция 100 мс, кодек анимаций                │
+            │ mp/client: применение видов, отправка намерений    │
+            └────────────────────────────────────────────────────┘
+```
 
-## Contributing
-All contributions are more than welcomed. There are several ways how you can contribute:
+* **Бесголовый сервер** (`-headless`): без окна и картинки, без звукового
+  устройства; A-Life и ИИ работают как в игре. Освещённость для зрения НПС
+  на сервере оценивается по погоде и геометрии, а не по рендеру.
+* **Клиент-марионетка.** Мозг сталкера вызывается только на сервере (шов
+  `stalker_sim::tick`); на клиенте НПС и монстры проигрывают кадры позы и
+  анимаций.
+* **Модуль `src/xrGame/mp/`** — вся логика многопользовательской модели, со
+  строгими флагами компилятора:
+  * `protocol/` — сообщения игрока (`GE_PLAYER_*`) с единой функцией
+    `serialize()` для записи, чтения и размера, реестр сообщений, разделы ПДА;
+    полностью покрыт тестами;
+  * `core/` — роли процесса и «жетоны полномочий» (`ServerAuthority`,
+    `ClientView`: серверную логику нельзя вызвать из клиентского пути — не
+    соберётся), сессия «клиент ↔ актёр», строгие id;
+  * `server/` — диспетчер намерений с проверками (`intent_guard`), разговор,
+    торговля, апгрейды, вид игрока, сбор ПДА;
+  * `client/` — применение видов и отправка намерений; UI зовёт только его;
+  * `diag/` — переписи по ключу `-mp_diag`, сторож зависаний.
+* **SDK** (`-sdk`) — привилегированный клиент с инструментами (`xrSdk`,
+  редактор погоды) поверх того же мира.
 
-### Community
-[![Discord](https://img.shields.io/discord/410170555619082240?label=Discord)](https://discord.gg/sjRMQwv)
+### Сборка: слои
 
-Play and enjoy the game, [file an Issue](https://github.com/OpenXRay/xray-16/issues/new/choose) when you encounter any bugs, or you have an enhancement request.
+Проекты разложены по слоям (платформа → ядро → подсистемы → каркас →
+службы → игра → точки входа), и зависимость «вверх» запрещена:
+`tools/deps/scan_includes.py` проверяет это при каждой сборке `xrCore`
+(сейчас восходящих зависимостей 0). Схема —
+[`doc/architecture-layers.svg`](doc/architecture-layers.svg), время
+выполнения — [`doc/architecture-runtime.svg`](doc/architecture-runtime.svg).
 
-Join us on our [Discord](https://discord.gg/sjRMQwv), subscribe to our [YouTube channel](https://www.youtube.com/OpenXRay), join our [VK group](https://vk.com/openxray), leave a comment, put a like and communicate there! <br>
-Also you can put a star on this repository or boost our Discord server :)
+### Подсистемы
 
-### Modding
+| Каталог `src/` | Что внутри |
+|---|---|
+| `xrCore` | память, строки, файловая система, `xrJobs` — граф кадра со стадиями и зависимостями |
+| `xrEngine` | устройство, кадр, консоль, уровень, ввод; контракты рендера в `Include/` |
+| `Layers/` | рендеры: R2 (r2/r2.5), R4 (r3/r4, DX11), GL; переключение на загруженном уровне (`doc/renderer-hot-switch.md`); новый рендер DG (Diligent Engine) — в работе |
+| `xrNetServer` | транспорт на GameNetworkingSockets (надёжный и ненадёжный каналы), клиент и сервер протокола |
+| `xrGame` | игра: A-Life, ИИ, актёр, инвентарь, UI; `mp/` — многопользовательская модель |
+| `xrSound` | звук: OpenAL Soft сейчас; план — два переключаемых бэкенда (OpenAL и miniaudio), любые форматы и 5.1/7.1, акустика сред, эхо выстрела (`doc/sound_plan.md`) |
+| `xrPhysics`, `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles` | физика, коллизии, навигация, серверные объекты, Lua (LuaJIT + luabind), UI, частицы |
+| `xrSdk`, `editors/` | инструменты SDK, редактор погоды |
+| `xrTests` | модульные тесты (doctest): протокол, ПДА, правила намерений, роли, строки, диагностика |
 
-Use OpenXRay as a platform for your work!
+## Состояние
 
-Make sure to follow the official EULA and Fan Content Creation Guidelines when making modifications for S.T.A.L.K.E.R. games: <br>
-https://www.gsc-game.com/eula/ <br>
-https://www.gsc-game.com/guidelines/
+Работает: сервер `-headless` и клиент на одной машине (проверено на ЗП и ТЧ);
+НПС и монстры на клиенте — марионетки, бой, разговор, торговля, апгрейды и
+ПДА игрока идут через сервер; сюжетные сцены ЗП проходят. Рефакторинг
+сетевого слоя (этапы R0–R6) закончен.
 
-### Development
-[![GitHub Actions Build Status](https://github.com/OpenXRay/xray-16/actions/workflows/cibuild.yml/badge.svg)](https://github.com/OpenXRay/xray-16/actions/workflows/cibuild.yml)
-[![Contributors](https://img.shields.io/github/contributors/OpenXRay/xray-16.svg?label=Contributors)](https://github.com/OpenXRay/xray-16/graphs/contributors)
+Дальше — по [`doc/roadmap.md`](doc/roadmap.md): вывод `db.actor` из мировых
+скриптов (игрок как контекст, а не глобальная переменная), звук на двух
+бэкендах, рендер DG.
 
-Join our efforts in making our beloved game better, send pull requests, participate in discussions and code reviews!
+## Документация
 
-It is a place to share ideas on what to implement, gather people that want to work on the engine, and work on the source code. However, the following things should be taken into consideration:
-* We want to keep the game close to the vanilla, so if you want to introduce new gameplay features, make sure it is optional, and doesn't break compatibility with original game resources (i.e. everything in `gamedata` folder and `.db*`/`.xdb` archives). You also may want to add non-gameplay features, fix bugs, or improve engine performance and code quality.
-* Major changes should be discussed before implementation.
+| Файл | О чём |
+|---|---|
+| [`doc/roadmap.md`](doc/roadmap.md) | дорожная карта и журнал правок (`netNNN`): замер, причина, исправление |
+| [`doc/status-2026-09-23.md`](doc/status-2026-09-23.md) | сводка: сделано, где стоим, что осталось |
+| [`doc/refactor_mp.md`](doc/refactor_mp.md) | многопользовательская модель и её рефакторинг (R0–R7) |
+| [`doc/step3-network-plan.md`](doc/step3-network-plan.md) | сеть: транспорт, каналы, часы |
+| [`doc/sound_plan.md`](doc/sound_plan.md) | звук: бэкенды, форматы, акустика (S0–S7) |
+| [`doc/renderer-hot-switch.md`](doc/renderer-hot-switch.md) | смена рендера на лету: инварианты |
+| `doc/procedure/` | правила кода, комментариев и коммитов |
 
-Take a look at our [Issues](https://github.com/openxray/xray-16/issues) page:
-* See issues labeled as [good first issue](https://github.com/OpenXRay/xray-16/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22Good+first+issue%22) to get familiar with the engine code in practice.
-* You may also want to look at issues labeled as [help wanted](https://github.com/OpenXRay/xray-16/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22Help+wanted%22). Some of them are difficult ones, though.
+## Сборка
 
-Make sure to visit our [wiki](https://github.com/OpenXRay/xray-16/wiki):
-* [Build instructions for Windows](https://github.com/OpenXRay/xray-16/wiki/[EN]-How-to-build-and-setup-on-Windows).
-* [Build instructions for Linux and other platforms](https://github.com/OpenXRay/xray-16/wiki/%5BEN%5D-How-to-build-and-setup-on-Linux-and-MacOS).
+**Windows** (основная платформа): Visual Studio 2022 (v143), x64.
 
-The `dev` branch is the default and base branch for the project. It is used for development, and all pull requests should go there. But be aware that this branch sometimes may be broken, and we can only rarely do force pushes to this branch.
+```
+git clone --recursive https://github.com/shibisty/funnystalker.git
+nuget restore src\engine.sln
+msbuild src\engine.sln /m /p:Configuration=Release /p:Platform=x64
+bin\x64\Release\xrTests.exe
+```
 
-The code base is based on X-Ray 1.6.02 that is used in S.T.A.L.K.E.R.: Call of Pripyat and it was greatly refactored.
+GameNetworkingSockets и protobuf собираются как проекты решения. Бинарники —
+в `bin\x64\<конфигурация>`.
 
-### Funding
-[![Sponsors](https://img.shields.io/github/sponsors/openxray?color=brightgreen&label=Sponsors)](https://github.com/sponsors/OpenXRay) [![Patreon](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fwww.patreon.com%2Fapi%2Fcampaigns%2F5950725&query=data.attributes.patron_count&suffix=%20Patrons&color=success&label=Patreon&style=flat)](https://patreon.com/openxray) [![Financial Contributors](https://opencollective.com/openxray/tiers/badge.svg?label=Financial%20contributors)](https://opencollective.com/openxray)
+**CMake** (Linux): поддерживается; в CI — ночная сборка, не блокирующая.
+Основная проверка — Windows.
 
-You may provide financial support for this project by donating via different ways:
-* [GitHub Sponsors](https://github.com/sponsors/OpenXRay), [Patreon](https://patreon.com/openxray), [Open Collective](https://opencollective.com/openxray) – many team members and contributors are located all over the world, and we provide a way to support of us worldwide.
-* [Boosty](https://boosty.to/openxray) – a large part of the team and many contributors are located in Russia, and we provide a way to support us from Russia and Belarus.
-* Please, contact @1yohji in [our Discord](discord.gg/sjRMQwv) if you would like to use cryptocurrency.
+**CI** (`.github/workflows`): сборка и `xrTests` на каждый push; проверки —
+пробелы и кодировка, clang-format для `src/xrGame/mp` и `src/xrTests`,
+luacheck по скриптам,
+«ворота» (`tools/ci/gates.py`: в `mp/` нет проверок режима игры и `VERIFY`,
+не растёт число `db.actor` в скриптах мира).
 
-Raised funds will be used to support our developers and contributors, and also we may use them to pay for paid services on GitHub, etc.
-Thank you for your support!
+## Запуск
+
+Нужна установленная игра (ресурсы GSC); ключ игры — `-soc`, `-cs` или `-cop`.
+
+```
+:: сервер
+xrEngine.exe -cop -headless -i -nosound -noprefetch -nosplash -start server(all/single/alife/listen) client(localhost)
+:: клиент (свой fsgame с отдельной папкой _appdata_client)
+xrEngine.exe -cop -nosplash -start client(127.0.0.1) -fsltx fsgame_client.ltx
+```
+
+Диагностика: `-mp_diag all` (переписи сети и кадра, строки `~ diag.*`),
+`-snd_diag` (перепись звука), `-hang_ms <мс>` / `-no_hang_watchdog` (сторож
+зависаний).
+
+## Как ведётся работа
+
+* Замер до правки; признак приёмки называется до правки.
+* Каждая правка — номер `netNNN` в коде (короткая ссылка) и запись в
+  `doc/roadmap.md` (история, замер, причина).
+* `VERIFY` в Release пуст и проверкой не считается; в `mp/` — `XR_EXPECT`.
+* Этап рефакторинга не меняет поведения: сборка, тесты и прогон «сервер +
+  клиент» до начала следующего.
+
+## Лицензия
+
+[`License.txt`](License.txt): проект — производная работа на основе исходного
+кода X-Ray Engine (GSC Game World) и не является официальным продуктом GSC.
+Изменения и новый код OpenXRay и участников — под лицензией MIT; при
+создании модификаций соблюдайте EULA и правила фанатского контента GSC.
 
 ## Thanks
+* [OpenXRay](https://github.com/OpenXRay/xray-16) – for the engine this project grew out of: x64, years of fixes and refactoring, the build system and the renderers. Everything listed below is their work and their community.
+* [TmLev](https://github.com/TmLev) and the [TmLev/xray-16](https://github.com/TmLev/xray-16) fork – the direct starting point of this repository.
 * [GSC Game World](https://gsc-game.com/) – for creating S.T.A.L.K.E.R. and supporting the community.
 * Loxotron – for making the engine sources available.
 * [All the OpenXRay contributors](https://github.com/OpenXRay/xray-16/graphs/contributors) – for making the project what it is:
@@ -190,4 +267,4 @@ Thank you for your support!
     [![CppDepend logo](https://www.cppdepend.com/images/cppdependlogo.png)](https://www.cppdepend.com)
   * [PVS-Studio LLC](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) – thanks for proving us a [free licence](https://pvs-studio.ru/ru/order/open-source-license/?utm_source=website&utm_medium=github&utm_campaign=open_source) for PVS-Studio, a static analyzer for C, C++, C#, and Java code.
 
-If your work is being used in our project and you are not mentioned here or in the [contributors page](https://github.com/OpenXRay/xray-16/graphs/contributors), please, write to us and we will add you. Or send us a pull request with you added to this list ;)
+If your work is being used in this project and you are not mentioned here or in the [OpenXRay contributors page](https://github.com/OpenXRay/xray-16/graphs/contributors), please open an issue or send a pull request adding yourself to this list.
