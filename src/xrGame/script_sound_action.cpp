@@ -18,7 +18,8 @@ void CScriptSoundAction::SetSound(LPCSTR caSoundToPlay)
     m_tGoalType = eGoalTypeSoundAttached;
     m_bStartedToPlay = false;
     string_path l_caFileName;
-    if (FS.exist(l_caFileName, "$game_sounds$", m_caSoundToPlay.c_str(), ".ogg"))
+    // net200: звук в любом формате (.wav .flac .mp3 .ogg), не только .ogg
+    if (sound_file_exist(l_caFileName, m_caSoundToPlay.c_str()))
     {
         m_bStartedToPlay = false;
         m_bCompleted = false;

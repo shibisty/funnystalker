@@ -16,8 +16,8 @@ class CSoundRender_TargetA : public CSoundRender_Target
     float cache_gain{};
     float cache_pitch{ 1.0f };
 
-    void submit_buffer(ALuint BufferID) const;
-    void submit_all_buffers() const;
+    void submit_buffer(ALuint BufferID);
+    void submit_all_buffers();
 
 public:
     CSoundRender_TargetA();

@@ -61,6 +61,20 @@ private:
     float m_self_sound_factor;
 
 private:
+    // net221 (S6): оглушение НПС - доза громких звуков (выстрел, взрыв) у него,
+    // x2.5 в помещении, x0.35 снаружи, забывание ~4 с; от 2 до 10 - от чистого
+    // слуха до оглушения: звуки для памяти тише до 10 раз. hearing_protection
+    // из секции (0..1) снижает дозу.
+    float m_deaf_dose{};
+    u32 m_deaf_time{};
+    float m_hearing_protection{};
+    bool m_deaf_reported{};
+    void add_deafness(const IGameObject* object, int sound_type, const Fvector& position, float sound_power);
+
+public:
+    float deafness(); // 0..1
+
+private:
     float m_weapon_factor;
     float m_item_factor;
     float m_npc_factor;

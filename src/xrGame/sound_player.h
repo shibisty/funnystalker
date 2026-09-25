@@ -76,22 +76,11 @@ public:
         u32 m_stop_time;
         bool m_started;
         u16 m_bone_id;
+        u32 m_net_id{ 0 }; // net197: номер звука у клиентов (mp/server/world_sound.h)
 
         CSoundSingle() { m_started = false; }
-        void destroy()
-        {
-            VERIFY(m_sound);
-            if (m_sound->_feedback())
-                m_sound->stop();
-
-            xr_delete(m_sound);
-        }
-
-        void play_at_pos(IGameObject* object, const Fvector& position)
-        {
-            m_sound->play_at_pos(object, position);
-            m_started = true;
-        }
+        void destroy();
+        void play_at_pos(IGameObject* object, const Fvector& position);
 
         IC bool started() const { return (m_started); }
     };

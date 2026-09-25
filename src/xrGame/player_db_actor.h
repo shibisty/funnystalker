@@ -28,4 +28,10 @@ void server_update();
 extern u32 g_player_binder_updates;
 // id A-Life-актёра или u16(-1).
 u16 world_actor_id();
+// net208: A-Life-актёр уже на уровне (его объект заспавнен, биндер выставил
+// db.actor). Без A-Life (клиент) или без актёра в A-Life - true.
+bool world_actor_spawned();
+// net208: апдейт скриптового биндера мирового объекта на сервере до спавна
+// A-Life-актёра не выполняется - счётчик пропусков и лог при снятии запрета.
+bool hold_world_binder_update();
 } // namespace player_db_actor

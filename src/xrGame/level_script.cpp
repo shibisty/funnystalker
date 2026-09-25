@@ -457,14 +457,15 @@ void iterate_sounds(LPCSTR prefix, u32 max_count, const CScriptCallbackEx<void>&
         string_path fn, s;
         pstr S = (pstr)&s;
         _GetItem(prefix, j, s);
-        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+        // net200: звук в любом формате (.wav .flac .mp3 .ogg), не только .ogg
+        if (sound_file_exist(fn, S))
             callback(prefix);
 
         for (u32 i = 0; i < max_count; ++i)
         {
             string_path name;
             xr_sprintf(name, "%s%d", S, i);
-            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+            if (sound_file_exist(fn, name))
                 callback(name);
         }
     }
@@ -517,6 +518,8 @@ void remove_cam_effector(int id)
     Actor()->Cameras().RemoveCamEffector((ECamEffectorType)id);
 }
 float get_snd_volume() { return psSoundVFactor; }
+// net221 (S6): оглушение игрока 0..1 (заложенные уши и писк; miniaudio).
+float get_snd_deafness() { return GEnv.Sound ? GEnv.Sound->listener_deafness() : 0.f; }
 void set_snd_volume(float v)
 {
     player_present::forward({.op = player_present::Op::set_snd_volume, .f1 = v});
@@ -968,6 +971,7 @@ void CLevel::script_register(lua_State* luaState)
         def("iterate_sounds", &iterate_sounds1),
         def("iterate_sounds", &iterate_sounds2),
         def("get_snd_volume", &get_snd_volume),
+        def("get_snd_deafness", &get_snd_deafness), // net221
         def("set_snd_volume", &set_snd_volume),
 
         def("add_cam_effector", &add_cam_effector),

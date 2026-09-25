@@ -119,6 +119,17 @@ void CStepManager::on_animation_start(MotionID motion_id, CBlend* blend)
     if (m_object->character_ik_controller())
         m_object->character_ik_controller()->PlayLegs(blend);
 
+    // net215: перезапуск той же анимации до конца её цикла (клиент мультиплеера
+    // переставляет анимацию каждое обновление) - фаза шагов та же. Прогон
+    // 26.09: шаги по рабице ~220 в секунду, все 128 голосов заняты.
+    if (motion_id == m_motion && !m_step_info.disable &&
+        Device.dwTimeGlobal - m_time_anim_started < u32(get_blend_time() * 1000))
+    {
+        ++m_restarts;
+        return;
+    }
+    m_motion = motion_id;
+
     m_time_anim_started = Device.dwTimeGlobal;
 
     // искать текущую анимацию в STEPS_MAP
@@ -152,6 +163,54 @@ void CStepManager::on_animation_start(MotionID motion_id, CBlend* blend)
     VERIFY(m_blend);
 }
 
+// net215: -snd_diag - кто шагает чаще всего (раз в 5 с, если шагов за окно
+// больше 100): имя, id, шагов, перезапусков анимации, цикл, расстояние.
+namespace
+{
+struct StepCount
+{
+    shared_str name;
+    u32 steps{}, restarts{};
+    float cycle{}, distance{};
+};
+xr_map<u16, StepCount> s_step_counts;
+u32 s_step_total{};
+u32 s_step_report{};
+} // namespace
+
+void step_census(CEntityAlive* object, u32 restarts, float cycle)
+{
+    if (!sound_census_enabled())
+        return;
+    StepCount& c = s_step_counts[object->ID()];
+    c.name = object->cName();
+    ++c.steps;
+    c.restarts = restarts;
+    c.cycle = cycle;
+    c.distance = object->Position().distance_to(Device.vCameraPosition);
+    ++s_step_total;
+    if (Device.dwTimeGlobal - s_step_report < 5000)
+        return;
+    s_step_report = Device.dwTimeGlobal;
+    if (s_step_total > 100)
+    {
+        xr_vector<std::pair<u16, StepCount>> top(s_step_counts.begin(), s_step_counts.end());
+        std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) { return a.second.steps > b.second.steps; });
+        string512 line = "";
+        for (size_t i = 0; i < top.size() && i < 4; ++i)
+        {
+            string128 one;
+            xr_sprintf(one, " [%s]#%u=%u(restarts %u, cycle %.2fs, %.0fm)", top[i].second.name.c_str(),
+                u32(top[i].first), top[i].second.steps, top[i].second.restarts, top[i].second.cycle,
+                top[i].second.distance);
+            xr_strcat(line, one);
+        }
+        Msg("~ net215 steps/5s=%u objects=%u:%s", s_step_total, u32(s_step_counts.size()), line);
+    }
+    s_step_counts.clear();
+    s_step_total = 0;
+}
+
 void CStepManager::update(bool b_hud_view)
 {
     START_PROFILE("Step Manager")
@@ -170,6 +229,9 @@ void CStepManager::update(bool b_hud_view)
 
     // время одного цикла анимации
     float cycle_anim_time = get_blend_time() / step.cycles;
+    // net214: анимация короче 50 мс на цикл - шаги по ней не считаем
+    if (cycle_anim_time < 0.05f)
+        return;
 
     // пройти по всем ногам и проверить время
     SGameMtlPair* mtl_pair = 0;
@@ -197,8 +259,25 @@ void CStepManager::update(bool b_hud_view)
                 break;
 
             // Играть звук
+            // net214: не чаще шага в 60 мс. Прогон 26.09: material\human\step\test_rabica*
+            // ~220 запусков в секунду - все 128 голосов, звуки «как зациклены», выстрелы
+            // НПС пропадали.
             if (b_play && is_on_ground())
-                m_step_sound.play_next(mtl_pair, m_object, m_step_info.params.step[i].power, b_hud_view);
+            {
+                if (cur_time - m_last_step_time >= 60)
+                {
+                    m_last_step_time = cur_time;
+                    m_step_sound.play_next(mtl_pair, m_object, m_step_info.params.step[i].power, b_hud_view);
+                    step_census(m_object, m_restarts, cycle_anim_time);
+                }
+                else if (++m_steps_skipped == 50 && !m_storm_reported)
+                {
+                    m_storm_reported = true;
+                    Msg("! net214: step sounds too often on [%s] #%u: cycle %.3f s x %u, anim start %u ms ago - "
+                        "extra steps dropped", m_object->cName().c_str(), u32(m_object->ID()), cycle_anim_time,
+                        u32(step.cycles), cur_time - m_time_anim_started);
+                }
+            }
 
             // Играть партиклы
             if (b_play && !mtl_pair->CollideParticles.empty())
@@ -239,6 +318,11 @@ void CStepManager::update(bool b_hud_view)
     u32 time_anim_end = m_time_anim_started + u32(get_blend_time() * 1000); // время завершения работы анимации
     if (!m_blend->stop_at_end && (time_anim_end < cur_time))
     {
+        // net214: пропущенные циклы (объект не обновлялся) не отыгрываются
+        // по одному за кадр - сразу к текущему циклу.
+        const u32 blend_ms = u32(get_blend_time() * 1000);
+        if (blend_ms && cur_time - time_anim_end >= blend_ms)
+            time_anim_end += ((cur_time - time_anim_end) / blend_ms) * blend_ms;
         m_time_anim_started = time_anim_end;
         m_step_info.cur_cycle = 1;
 

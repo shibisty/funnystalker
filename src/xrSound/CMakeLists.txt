@@ -19,6 +19,34 @@ target_sources_grouped(
     OpenALDeviceList.h
     SoundRender_CoreA.cpp
     SoundRender_CoreA.h
+    SoundRender_CoreNull.cpp
+    SoundRender_CoreNull.h
+    SoundRender_Params.h
+)
+
+# net201 (S4): бэкенд miniaudio - ядро, микшер, голос.
+target_sources_grouped(
+    TARGET xrSound
+    NAME "Core\\miniaudio"
+    FILES
+    SoundRender_CoreM.cpp
+    SoundRender_CoreM.h
+    SoundRender_Mixer.cpp
+    SoundRender_Mixer.h
+    SoundRender_Pan.h
+    SoundRender_Reverb.cpp
+    SoundRender_Reverb.h
+    SoundRender_Echo.cpp
+    SoundRender_Echo.h
+    SoundRender_Layout.h
+)
+
+target_sources_grouped(
+    TARGET xrSound
+    NAME "Target\\miniaudio"
+    FILES
+    SoundRender_TargetM.cpp
+    SoundRender_TargetM.h
 )
 
 target_sources_grouped(
@@ -52,6 +80,7 @@ target_sources_grouped(
     FILES
     SoundRender_Environment.cpp
     SoundRender_Environment.h
+    SoundRender_Probe.h
 )
 
 target_sources_grouped(
@@ -80,9 +109,43 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Source"
     FILES
+    SoundRender_Formats.h
     SoundRender_Source.cpp
     SoundRender_Source.h
+    SoundRender_Stream.cpp
+    SoundRender_Stream.h
 )
+
+# net200: декодеры WAV / FLAC / MP3 - miniaudio (Externals/miniaudio, закреплённая
+# версия). Сторонний код: единица без PCH и без предупреждений.
+target_sources_grouped(
+    TARGET xrSound
+    NAME "Source\\miniaudio"
+    FILES
+    SoundRender_Miniaudio.cpp
+    SoundRender_Miniaudio.h
+    SoundRender_MiniaudioConfig.h
+)
+
+set_source_files_properties(SoundRender_Miniaudio.cpp PROPERTIES
+    SKIP_PRECOMPILE_HEADERS ON
+    INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/Externals"
+    COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>"
+)
+
+# net201: микшер включает miniaudio.h (предупреждения заголовка глушит
+# SoundRender_MiniaudioConfig.h), движок и PCH ему не нужны.
+set_source_files_properties(SoundRender_Mixer.cpp PROPERTIES
+    SKIP_PRECOMPILE_HEADERS ON
+    INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/Externals"
+)
+
+# net204: реверб - без движка и без PCH.
+set_source_files_properties(SoundRender_Reverb.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties(SoundRender_Echo.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON) # net210
+
+# net201: устройство miniaudio - потоки и dlopen бэкендов (ALSA, PulseAudio...).
+find_package(Threads REQUIRED)
 
 target_sources_grouped(
     TARGET xrSound
@@ -99,24 +162,6 @@ target_sources_grouped(
     SoundRender_TargetA.cpp
     SoundRender_TargetA.h
 )
-
-#target_sources_grouped(
-#    TARGET xrSound
-#    NAME "Stream"
-#    FILES
-#    MusicStream.cpp
-#    MusicStream.h
-#    xr_streamsnd.cpp
-#    xr_streamsnd.h
-#)
-
-#target_sources_grouped(
-#    TARGET xrSound
-#    NAME "CDA"
-#    FILES
-#    xr_cda.cpp
-#    xr_cda.h
-#)
 
 target_include_directories(xrSound
     PRIVATE
@@ -135,6 +180,8 @@ target_link_libraries(xrSound
     Ogg::Ogg
     Vorbis::Vorbis
     Vorbis::VorbisFile
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
 )
 
 target_compile_definitions(xrSound

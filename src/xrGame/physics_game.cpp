@@ -201,6 +201,25 @@ void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c,
     }
 }
 
+// net217: звук удара о статику - не чаще раза в 100 мс на геометрию.
+// Прогон 26.09: у клиента мультиплеера два НПС на рабице толкались
+// (`ph chars: collided` - сетевые позиции марионеток наезжают друг на друга),
+// контакт с полом давал звук удара (у пары human x рабица в библиотеке
+// материалов это файлы material\human\step\test_rabica*) на каждом шаге
+// физики за каждый контакт - до ~2800 запусков в секунду, все 128 голосов.
+static bool collide_sound_allowed(const void* geom)
+{
+    static xr_unordered_map<const void*, u32> last;
+    const u32 now = Device.dwTimeGlobal;
+    if (last.size() > 4096)
+        last.clear();
+    u32& t = last[geom];
+    if (t && now - t < 100)
+        return false;
+    t = now;
+    return true;
+}
+
 template <class Pars>
 void TContactShotMark(CDB::TRI* T, dContactGeom* c)
 {
@@ -231,7 +250,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
                 {
                     if (vel_cret > Pars::vel_cret_sound)
                     {
-                        if (!mtl_pair->CollideSounds.empty())
+                        if (!mtl_pair->CollideSounds.empty() && collide_sound_allowed(data))
                         {
                             float volume = collide_volume_min +
                                 vel_cret * (collide_volume_max - collide_volume_min) /

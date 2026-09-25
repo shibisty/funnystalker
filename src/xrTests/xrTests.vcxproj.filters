@@ -14,7 +14,17 @@
     <ClCompile Include="test_intent_rules.cpp" />
     <ClCompile Include="test_pda.cpp" />
     <ClCompile Include="test_diag.cpp" />
+    <ClCompile Include="test_world_sound.cpp" />
     <ClCompile Include="test_shared_str.cpp" />
+    <ClCompile Include="test_sound_params.cpp" />
+    <ClCompile Include="test_sound_formats.cpp" />
+    <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_sound_probe.cpp" />
+    <ClCompile Include="test_sound_reverb.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Miniaudio.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="tests.h" />

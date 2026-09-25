@@ -6,6 +6,11 @@
 #include "SoundRender_Core.h"
 #include "SoundRender_Scene.h"
 #include "SoundRender_Emitter.h"
+#include "SoundRender_Source.h" // net200
+#include "SoundRender_Probe.h"  // net203
+#include "Include/xrEngine/ai_sounds.h" // net215
+
+#include <array>
 
 CSoundRender_Scene::~CSoundRender_Scene()
 {
@@ -48,6 +53,7 @@ void CSoundRender_Scene::set_handler(sound_event* E) { sound_event_handler = E; 
 void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
 {
     geom_MODEL = M;
+    ++m_geometry_generation; // net207: кэш сред источников - заново
 }
 
 void CSoundRender_Scene::set_geometry_som(IReader* I)
@@ -155,10 +161,72 @@ void CSoundRender_Scene::set_geometry_env(IReader* I)
 
 // net195: перепись - просьба сыграть и почему не сыграли (нет устройства,
 // нет файла). true - играть.
-static bool census_play(const ref_sound& S)
+// net213: -snd_diag - какие звуки запускают чаще всего (раз в 5 с - топ в
+// лог, CSoundRender_Core::report_top_sounds). Прогон 26.09: 230 запусков
+// в секунду, все 128 голосов заняты, звуки «как зациклены».
+static xr_unordered_map<const CSound_source*, std::array<u32, 2>> s_play_top; // запуски, перезапуски (rewind)
+
+void sound_play_top(xr_vector<std::pair<const CSound_source*, std::pair<u32, u32>>>& out)
+{
+    out.clear();
+    for (const auto& [src, c] : s_play_top)
+        out.emplace_back(src, std::make_pair(c[0], c[1]));
+    s_play_top.clear();
+}
+
+// net215: предохранитель - один и тот же тихий файл не чаще 40 запусков в
+// секунду (выстрелы и взрывы - без ограничения; net220: только для
+// play_no_feedback). Шторм шагов по рабице
+// (~220 в секунду на 4 файла) занимал все голоса; лишнее отбрасывается.
+struct PlayRate
+{
+    u32 window{};
+    u32 count{};
+};
+static xr_unordered_map<const CSound_source*, PlayRate> s_play_rate;
+static u32 s_play_dropped{};
+
+u32 sound_play_dropped()
+{
+    const u32 n = s_play_dropped;
+    s_play_dropped = 0;
+    return n;
+}
+
+static bool play_rate_ok(const ref_sound& S)
+{
+    if (!S._handle() || (u32(S->g_type) & (SOUND_TYPE_SHOOTING | SOUND_TYPE_OBJECT_EXPLODING)))
+        return true;
+    const u32 now = u32(SoundRender->TimerPersistent.GetElapsed_ms());
+    PlayRate& r = s_play_rate[S._handle()];
+    if (now - r.window >= 1000)
+    {
+        r.window = now;
+        r.count = 0;
+    }
+    if (++r.count <= 40)
+        return true;
+    ++s_play_dropped;
+    return false;
+}
+
+static bool census_play(const ref_sound& S, bool rate_guard = false)
 {
     SoundCensus& census = sound_census();
     ++census.play;
+    // net220: только «выстрелил и забыл» (play_no_feedback: шаги, удары,
+    // попадания). Петли и звуки с обратной связью (аномалии, эмбиент) на
+    // загрузке уровня стартуют сотнями за секунду - прогон 26.09: 61-89
+    // петель buzz_idle отброшено, эти аномалии остались бы немыми.
+    if (rate_guard && !play_rate_ok(S))
+        return false;
+    if (sound_census_enabled() && S._handle())
+    {
+        auto& c = s_play_top[S._handle()];
+        ++c[0];
+        if (S._feedback())
+            ++c[1];
+    }
     if (!SoundRender->bPresent)
     {
         ++census.play_no_device;
@@ -172,6 +240,40 @@ static bool census_play(const ref_sound& S)
     return true;
 }
 
+// net200: 2D по флагу или если звук не моно.
+// net202: многоканальный звук, который просили в 3D у объекта (НПС, предмет),
+// сводится в моно и звучит из мира: стерео-файл перезарядки у НПС больше
+// не играет «в ухо». Без объекта многоканальный звук - 2D-подложка, как было:
+// так играют фоны погоды (ambient\background\*, стерео, play_at_pos без
+// объекта). Раз на файл - строка в лог разработчика.
+static void choose_space(ref_sound& S, IGameObject* O, u32 flags)
+{
+    auto* emitter = static_cast<CSoundRender_Emitter*>(S._feedback());
+    const u16 channels = S._handle()->channels_num();
+    if ((flags & sm_2D) || channels == 1)
+    {
+        if (flags & sm_2D)
+            emitter->switch_to_2D();
+        return;
+    }
+    const bool downmix = O != nullptr;
+#ifndef MASTER_GOLD
+    auto* source = static_cast<CSoundRender_Source*>(S._handle());
+    if (!source->m_warned_3d)
+    {
+        source->m_warned_3d = true;
+        if (downmix)
+            Msg("~ sound: %s: %u channels at an object in 3D - downmixed to mono", source->file_name(), channels);
+        else if (channels > 2)
+            Msg("~ sound: %s: %u channels requested as 3D - played as 2D", source->file_name(), channels);
+    }
+#endif
+    if (!emitter->target) // голос уже звучит в своём формате - не менять на ходу
+        emitter->bDownmix = downmix;
+    if (!emitter->bDownmix)
+        emitter->switch_to_2D();
+}
+
 void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float delay)
 {
     if (!census_play(S)) // net195
@@ -182,8 +284,7 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
     else
         i_play(S, flags, delay);
 
-    if (flags & sm_2D || S._handle()->channels_num() == 2)
-        S._feedback()->switch_to_2D();
+    choose_space(S, O, flags); // net200, net202
 
     S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
 }
@@ -191,7 +292,7 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
 void CSoundRender_Scene::play_no_feedback(
     ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos, float* vol, float* freq, Fvector2* range)
 {
-    if (!census_play(S)) // net195
+    if (!census_play(S, true)) // net195, net220
         return;
     const ref_sound orig = S;
     S._set(xr_new<CSound>(orig->handle));
@@ -204,8 +305,7 @@ void CSoundRender_Scene::play_no_feedback(
 
     i_play(S, flags, delay);
 
-    if (flags & sm_2D || S._handle()->channels_num() == 2)
-        S._feedback()->switch_to_2D();
+    choose_space(S, O, flags); // net200, net202
 
     if (pos)
         S._feedback()->set_position(*pos);
@@ -228,10 +328,8 @@ void CSoundRender_Scene::play_at_pos(ref_sound& S, IGameObject* O, const Fvector
     else
         i_play(S, flags, delay);
 
+    choose_space(S, O, flags); // net200, net202: до позиции - сведённому в моно она нужна
     S._feedback()->set_position(pos);
-
-    if (flags & sm_2D || S._handle()->channels_num() == 2)
-        S._feedback()->switch_to_2D();
 
     S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
 }
@@ -271,6 +369,47 @@ void CSoundRender_Scene::object_relcase(IGameObject* obj)
                         emit->owner_data->g_object = 0;
         }
     }
+}
+
+bool CSoundRender_Scene::probe(const Fvector& P, float* distance, bool* outward)
+{
+    ZoneScoped;
+
+    if (!geom_MODEL)
+        return false;
+    const auto dirs = sound_probe::directions();
+    const Fvector up = { 0.f, 1.f, 0.f };
+    for (unsigned i = 0; i < sound_probe::ray_count; ++i)
+    {
+        const Fvector dir = { dirs[i].x, dirs[i].y, dirs[i].z };
+        geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, P, dir, sound_probe::max_range);
+        distance[i] = geom_DB.r_count() ? geom_DB.r_begin()->range : sound_probe::max_range;
+        if (!outward)
+            continue;
+        // net222: навес, мост, выбитые окна - луч упёрся во что-то снаружи.
+        // Лучи вверх (60° и выше) - это крыша, их не проверяем.
+        bool out = distance[i] >= sound_probe::max_range;
+        if (!out && dirs[i].y < 0.8f && distance[i] > 6.f)
+        {
+            Fvector q;
+            q.mad(P, dir, distance[i] - 0.3f);
+            geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, q, up, 30.f);
+            out = geom_DB.r_count() == 0;
+        }
+        outward[i] = out;
+    }
+    return true;
+}
+
+bool CSoundRender_Scene::ray(const Fvector& P, const Fvector& dir, float range, float& distance)
+{
+    if (!geom_MODEL)
+        return false;
+    geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, P, dir, range);
+    if (!geom_DB.r_count())
+        return false;
+    distance = geom_DB.r_begin()->range;
+    return true;
 }
 
 float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)

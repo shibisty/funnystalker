@@ -1,6 +1,8 @@
 #pragma once
 
-struct OggVorbis_File;
+#include "SoundRender_Params.h" // net199
+
+class SoundStream; // net200: SoundRender_Stream.h
 
 enum class SoundFormat : u8
 {
@@ -20,14 +22,6 @@ struct SoundDataInfo
     u32         bytesPerBuffer{}; // target buffer size
 };
 
-struct SoundSourceInfo
-{
-    float baseVolume{ 1.0f };
-    float minDist   { 1.0f };
-    float maxDist   { 300.0f };
-    float maxAIDist { 300.0f };
-    u32   gameType  {};
-};
 
 class XRSOUND_API CSoundRender_Source final : public CSound_source
 {
@@ -38,12 +32,16 @@ class XRSOUND_API CSoundRender_Source final : public CSound_source
     u32 dwBytesTotal{};
 
     SoundDataInfo m_data_info{};
-    SoundSourceInfo m_info{};
+    // net199: параметры геймплея из файла - спутник <имя>.ltx поверх
+    // ogg-комментария; незаданные поля - умолчания по типу звука при запуске
+    // (SoundRender_Params.h).
+    sound_params::Params m_params{};
+
+public:
+    // net200: уже сказали в лог, что многоканальный звук просили как 3D.
+    mutable bool m_warned_3d{};
 
 private:
-    void i_decompress(OggVorbis_File* ovf, char* dest, u32 size) const;
-    void i_decompress(OggVorbis_File* ovf, float* dest, u32 size) const; // this overload clamps denormalized sounds
-
     bool LoadWave(pcstr name);
 
 public:
@@ -59,13 +57,14 @@ public:
     bool load(pcstr name);
     void unload();
 
-    OggVorbis_File* open() const;
-    void close(OggVorbis_File*& ovf) const;
+    // net200: поток декодера любого формата; nullptr - не открылся (тишина).
+    SoundStream* open() const;
+    void close(SoundStream*& stream) const;
 
-    void decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const;
+    void decompress(void* dest, u32 byte_offset, u32 size, SoundStream* stream) const;
 
     [[nodiscard]] const auto& data_info() const { return m_data_info; }
-    [[nodiscard]] const auto&      info() const { return m_info; }
+    [[nodiscard]] const auto& params() const { return m_params; }
 
     [[nodiscard]] pcstr file_name() const override { return fname.c_str(); }
 
@@ -73,5 +72,5 @@ public:
     [[nodiscard]] u32 bytes_total() const override { return dwBytesTotal; }
 
     [[nodiscard]] u16 channels_num() const override { return data_info().channels; }
-    [[nodiscard]] u32 game_type() const override { return info().gameType; }
+    [[nodiscard]] u32 game_type() const override { return m_params.game_type.value_or(0); }
 };

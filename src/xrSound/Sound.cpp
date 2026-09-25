@@ -1,13 +1,90 @@
 #include "stdafx.h"
 
 #include "SoundRender_CoreA.h"
+#include "SoundRender_CoreM.h"    // net201
+#include "SoundRender_CoreNull.h" // net197
 
 #include <atomic>
 #include <thread>
 
 XRSOUND_API u32 snd_device_id = u32(-1);
 
+static bool s_no_sound = false; // -nosound: только null
+
 ISoundScene* DefaultSoundScene{};
+
+namespace
+{
+// net201: бэкенд по номеру snd_backend (Sound.h).
+CSoundRender_Core* make_backend(CSoundManager& manager, u32 kind)
+{
+    switch (kind)
+    {
+    case snd_backend_miniaudio: return xr_new<CSoundRender_CoreM>(manager);
+    case snd_backend_null: return xr_new<CSoundRender_CoreNull>(manager);
+    default: return xr_new<CSoundRender_CoreA>(manager);
+    }
+}
+
+pcstr backend_name(u32 kind)
+{
+    switch (kind)
+    {
+    case snd_backend_miniaudio: return "miniaudio";
+    case snd_backend_null: return "null";
+    default: return "openal";
+    }
+}
+
+// Не открылся - следующий: miniaudio -> openal -> null.
+u32 fallback_of(u32 kind) { return kind == snd_backend_miniaudio ? snd_backend_openal : snd_backend_null; }
+
+u32 wanted_backend()
+{
+    if (s_no_sound)
+        return snd_backend_null;
+    return psSoundBackend <= snd_backend_miniaudio ? psSoundBackend : snd_backend_openal;
+}
+
+void install(CSoundRender_Core* core)
+{
+    SoundRender = core;
+    GEnv.Sound = core;
+}
+
+// Открыть kind, при отказе - по цепочке. reuse - уже созданный бэкенд того же
+// рода со списком устройств (CoreA из CreateDevicesList), или nullptr.
+CSoundRender_Core* open_chain(CSoundManager& manager, u32 kind, CSoundRender_Core* reuse)
+{
+    for (;;)
+    {
+        CSoundRender_Core* core = reuse && reuse->backend_kind() == kind ? reuse : nullptr;
+        if (reuse && core != reuse)
+        {
+            reuse->release_device();
+            xr_delete(reuse);
+        }
+        reuse = nullptr;
+        if (!core)
+        {
+            core = make_backend(manager, kind);
+            install(core); // перечисление устройств OpenAL смотрит в SoundRender
+            core->_initialize_devices_list();
+        }
+        install(core);
+        if (core->bPresent)
+            core->_initialize();
+        if (core->bPresent)
+            return core;
+        R_ASSERT2(kind != snd_backend_null, "sound: null backend can't fail");
+        const u32 next = fallback_of(kind);
+        Msg("! SOUND: backend %s failed - trying %s", backend_name(kind), backend_name(next));
+        core->release_device();
+        xr_delete(core);
+        kind = next;
+    }
+}
+} // namespace
 
 void CSoundManager::CreateDevicesList()
 {
@@ -15,12 +92,20 @@ void CSoundManager::CreateDevicesList()
 
     static bool noSound = strstr(Core.Params, "-nosound");
 
-    SoundRender = xr_new<CSoundRender_CoreA>(*this);
+    // net197 (S1): без устройства - null-бэкенд, а не отсутствие звука:
+    // эмиттеры симулируются, события для ИИ идут (сервер -nosound/-headless).
+    // Выбор snd_backend из user.ltx - позже, в Create(): список устройств
+    // (OpenAL, он же список snd_device) строится параллельно со стартом, до
+    // чтения настроек.
+    s_no_sound = noSound;
+    if (noSound)
+        SoundRender = xr_new<CSoundRender_CoreNull>(*this);
+    else
+        SoundRender = xr_new<CSoundRender_CoreA>(*this);
 
-    if (!noSound)
-        SoundRender->_initialize_devices_list();
+    SoundRender->_initialize_devices_list();
 
-    if (!SoundRender->bPresent)
+    if (noSound || !SoundRender->bPresent)
         soundDevices.emplace_back(nullptr, -1);
 
     GEnv.Sound = SoundRender;
@@ -30,11 +115,57 @@ void CSoundManager::Create()
 {
     ZoneScoped;
 
-    if (SoundRender->bPresent)
+    // net198: бэкенд - snd_backend (user.ltx прочитан к этому моменту);
+    // нет устройства или оно не открылось - null, а не тишина без событий.
+    // net201: miniaudio -> openal -> null.
+    env_load();
+    const u32 kind = wanted_backend();
+    CSoundRender_Core* core = open_chain(*this, kind, SoundRender);
+    if (core->backend_kind() != kind)
+        Msg("* SOUND: backend %s (wanted %s)", core->backend_name(), backend_name(kind));
+    else
+        Msg("* SOUND: backend %s", core->backend_name());
+}
+
+// net201 (S4): snd_restart. Пересоздаются только устройство и голоса; сцены,
+// источники и эмиттеры переходят новому бэкенду (adopt), игравшие звуки на
+// один кадр уходят в симуляцию и получают голос с того же места.
+void CSoundManager::Restart()
+{
+    ZoneScoped;
+
+    if (!SoundRender || !SoundRender->bReady)
+        return;
+
+    // Подкачка звуков на воркерах держит GEnv.Sound - дождаться её.
+    if (!sound_prefetch_drain(5.f))
     {
-        env_load();
-        SoundRender->_initialize();
+        Msg("! SOUND: snd_restart skipped - sound prefetch is still running");
+        return;
     }
+
+    CTimer timer;
+    timer.Start();
+    CSoundRender_Core* old = SoundRender;
+    const u32 was = old->backend_kind();
+    const bool old_float = old->supports_float_pcm;
+    const u32 old_channels = old->channel_counts;
+
+    old->release_voices();
+    old->release_device();
+
+    CSoundRender_Core* core = open_chain(*this, wanted_backend(), nullptr);
+    core->adopt(*old);
+    xr_delete(old);
+
+    // Источники загружены под формат прежнего бэкенда. Другой формат или
+    // каналы, которых новый не играет, - перечитать (звуки прервутся).
+    const bool reload = core->supports_float_pcm != old_float || (old_channels & ~core->channel_counts) != 0;
+    if (reload)
+        core->refresh_sources();
+    core->env_apply();
+    Msg("* SOUND: snd_restart: %s -> %s%s, %.1f ms", backend_name(was), core->backend_name(),
+        reload ? " (sources reloaded)" : "", timer.GetElapsed_sec() * 1000.f);
 }
 
 std::atomic<int> g_sound_prefetch_pending{ 0 };

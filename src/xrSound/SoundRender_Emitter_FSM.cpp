@@ -61,6 +61,24 @@ void CSoundRender_Emitter::update(float fTime, float dt)
     case stStarting:
         if (iPaused)
             break;
+        // net211: звук идёт до слушателя d/343 с (позиция уже задана - после
+        // play_at_pos/set_position). Только с устройством: на null-бэкенде
+        // (сервер) события ИИ как были. Не дольше 1.5 с.
+        if (!m_propagated)
+        {
+            m_propagated = true;
+            if (psSoundPropagation && !b2D && SoundRender->has_voices())
+            {
+                const float d = SoundRender->listener_position().distance_to(p_source.position);
+                const float delay = std::min(d / 343.3f, 1.5f);
+                if (delay > 0.005f)
+                {
+                    starting_delay = delay;
+                    m_current_state = stStartingDelayed;
+                    break;
+                }
+            }
+        }
         fTimeStarted = fTime;
         fTimeToStop = fTime + (get_length_sec() / p_source.freq); //--#SM+#--
         fTimeToPropagade = fTime;
@@ -360,7 +378,11 @@ float CSoundRender_Emitter::priority() const
     const float dist = SoundRender->listener_position().distance_to(p_source.position);
     float att = p_source.min_distance / (psSoundRolloff * dist);
     clamp(att, 0.f, 1.f);
-    return smooth_volume * att * priority_scale;
+    // net213: выстрел и взрыв важнее прочего - голос им отдают первым (прогон
+    // 26.09: при 128 занятых голосах выстрелы НПС в конце коридора не звучали).
+    const u32 type = owner_data ? u32(owner_data->g_type) : 0;
+    const float loud = type & (SOUND_TYPE_SHOOTING | SOUND_TYPE_OBJECT_EXPLODING) ? 4.f : 1.f;
+    return smooth_volume * att * priority_scale * loud;
 }
 
 void CSoundRender_Emitter::update_environment(float dt)

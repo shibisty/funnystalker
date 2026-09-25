@@ -17,6 +17,7 @@ class CScriptSound
     mutable ref_sound m_sound;
     shared_str m_caSoundToPlay;
     bool m_bIsNoSound = false;
+    u32 m_net_id = 0; // net197: номер звука у клиентов (mp/server/world_sound.h)
 
     friend class CScriptSoundAction;
 
@@ -33,11 +34,11 @@ public:
     void PlayNoFeedback(
         CScriptGameObject* object, u32 flags /*!< Looping */, float delay /*!< Delay */, Fvector pos, float vol);
     IC void AttachTail(LPCSTR caSoundName);
-    IC void Stop();
-    IC void StopDeferred();
-    IC void SetPosition(const Fvector& position);
-    IC void SetFrequency(float frequency);
-    IC void SetVolume(float volume);
+    void Stop();
+    void StopDeferred();
+    void SetPosition(const Fvector& position);
+    void SetFrequency(float frequency);
+    void SetVolume(float volume);
     IC const CSound_params* GetParams();
     IC void SetParams(CSound_params* sound_params);
     void SetMinDistance(const float fMinDistance);

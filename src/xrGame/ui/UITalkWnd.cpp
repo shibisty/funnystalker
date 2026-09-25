@@ -579,7 +579,8 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
     //	strconcat( sizeof(fn), fn, "characters_voice" DELIMITER "dialogs" DELIMITER, text2, ".ogg" );
 
     StopSnd();
-    if (FS.exist("$game_sounds$", fn))
+    string_path found; // net200: реплика в любом формате (.wav .flac .mp3 .ogg)
+    if (sound_file_exist(found, fn))
     {
         VERIFY(m_pActor);
         if (!m_pActor->OnDialogSoundHandlerStart(m_pOthersInvOwner, fn))

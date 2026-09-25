@@ -24,6 +24,14 @@ class CStepManager
     } m_step_sound;
 
     u32 m_time_anim_started;
+    // net214: не чаще одного шага в 60 мс; пропущенные шаги - для лога.
+    u32 m_last_step_time{};
+    u32 m_steps_skipped{};
+    bool m_storm_reported{};
+    // net215: та же анимация, запущенная заново раньше конца цикла, - фаза
+    // шагов не сбрасывается (иначе шаг с временем 0 - на каждый перезапуск).
+    MotionID m_motion{};
+    u32 m_restarts{};
 
 public:
     CStepManager();

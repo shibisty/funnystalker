@@ -31,8 +31,11 @@
 
 ALDeviceList::ALDeviceList()
 {
-    snd_device_id = (u32)-1;
+    // net201: список строится и при смене бэкенда на лету (snd_restart) -
+    // выбор игрока (snd_device) не сбрасываем, только если устройства больше нет.
     Enumerate();
+    if (snd_device_id != (u32)-1 && snd_device_id >= GetNumDevices())
+        snd_device_id = (u32)-1;
 }
 
 void ALDeviceList::IterateAndAddDevicesString(pcstr devices)
@@ -140,6 +143,13 @@ void ALDeviceList::Enumerate()
     const auto _cnt = GetNumDevices();
 
     auto& devices = SoundRender->Parent.GetDevicesList();
+    // net201: повторное перечисление (snd_restart) - список заново, без дублей.
+    for (auto& token : devices)
+    {
+        pstr tokenName = const_cast<pstr>(token.name);
+        xr_free(tokenName);
+    }
+    devices.clear();
     devices.reserve(_cnt + 1);
 
     for (u32 i = 0; i < _cnt; ++i)

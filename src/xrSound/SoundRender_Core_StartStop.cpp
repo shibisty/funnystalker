@@ -30,6 +30,7 @@ void CSoundRender_Core::i_start(CSoundRender_Emitter* E) const
     }
 
     // Associate
+    E->ensure_buffers(); // net201: эмиттер мог начаться без голосов (null) или под другим форматом
     E->target = T;
     E->target->start(E);
 }

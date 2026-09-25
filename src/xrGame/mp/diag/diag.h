@@ -25,9 +25,10 @@ enum class Channel : u8
     camera,   // дрожь камеры и худа управляемого актёра (net50)
     timing,   // net_Update: ClientSend и Server->Update по стенным часам (net140)
     frame,    // кадр движка: логика, граф, стадии, сон (xrEngine, g_frame_census)
+    sound,    // net197: звук мира с сервера - отправлено сервером, принято клиентом
 };
 
-inline constexpr u8 channel_count = 6;
+inline constexpr u8 channel_count = 7;
 
 [[nodiscard]] constexpr u32 bit(Channel c) noexcept
 {
@@ -46,6 +47,7 @@ inline constexpr u32 all_channels = (1u << channel_count) - 1;
     case Channel::camera:   return "camera";
     case Channel::timing:   return "timing";
     case Channel::frame:    return "frame";
+    case Channel::sound:    return "sound";
     }
     return "?";
 }

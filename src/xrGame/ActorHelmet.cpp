@@ -63,6 +63,8 @@ void CHelmet::Load(LPCSTR section)
 
     m_BonesProtectionSect = READ_IF_EXISTS(pSettings, r_string, section, "bones_koeff_protection", "");
     m_fShowNearestEnemiesDistance = READ_IF_EXISTS(pSettings, r_float, section, "nearest_enemies_show_dist", 0.0f);
+    // net221 (S6): защита слуха от оглушения (0..1, нет строки - 0).
+    m_hearing_protection = READ_IF_EXISTS(pSettings, r_float, section, "hearing_protection", 0.0f);
 
     // Added by Axel, to enable optional condition use on any item
     m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", true));

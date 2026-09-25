@@ -198,6 +198,7 @@ void xrServer::Update()
 
     VERIFY(verify_entities());
 
+    ProcessNetQueue(); // net216
     ProceedDelayedPackets();
     // game update
     game->ProcessDelayedEvent();
@@ -471,8 +472,51 @@ u32 xrServer::OnMessageSync(NET_Packet& P, ClientID sender)
 }
 
 extern float g_fCatchObjectTime;
+// net216: см. xrServer.h - очередь сообщений удалённых клиентов.
+void xrServer::ProcessNetQueue()
+{
+    xr_vector<NetQueued> queue;
+    {
+        ScopeLock guard(&csNetQueue);
+        queue.swap(m_net_queue);
+    }
+    m_net_queued_max = std::max(m_net_queued_max, u32(queue.size()));
+    for (NetQueued& m : queue)
+    {
+        if (!ID_to_client(m.sender))
+        {
+            ++m_net_dropped; // клиент ушёл, пока сообщение ждало
+            continue;
+        }
+        NET_Packet P;
+        P.construct(m.data.data(), u32(m.data.size()));
+        csMessage.Enter();
+        OnMessage(P, m.sender);
+        csMessage.Leave();
+        ++m_net_queued;
+    }
+    static u32 last_report = 0;
+    if (Device.dwTimeGlobal - last_report > 60000 && (m_net_queued || m_net_dropped))
+    {
+        last_report = Device.dwTimeGlobal;
+        Msg("~ net216 main-thread messages: %u in 60 s, max per frame %u, dropped (client gone) %u", m_net_queued,
+            m_net_queued_max, m_net_dropped);
+        m_net_queued = m_net_queued_max = m_net_dropped = 0;
+    }
+}
+
 u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadcasting with "flags" as returned
 {
+    // net216: не главный поток (поток приёма) - в очередь, разбор в Update.
+    if (std::this_thread::get_id() != m_main_thread)
+    {
+        ScopeLock guard(&csNetQueue);
+        NetQueued& m = m_net_queue.emplace_back();
+        m.sender = sender;
+        m.data.assign(P.B.data, P.B.data + P.B.count);
+        return 0;
+    }
+
     u16 type;
     P.r_begin(type);
 

@@ -19,6 +19,8 @@
 #include "xrEngine/profiler.h"
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
+#include "mp/client/world_sound.h" // net197
+#include "mp/server/world_sound.h" // net197
 
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {
@@ -29,6 +31,31 @@ CSoundPlayer::CSoundPlayer(IGameObject* object)
 }
 
 CSoundPlayer::~CSoundPlayer() { clear(); }
+
+// net197: голос, который запустил сервер, слышат и клиенты - сервер сообщает
+// о запуске и о прерывании (конец звука клиент видит сам).
+void CSoundPlayer::CSoundSingle::play_at_pos(IGameObject* object, const Fvector& position)
+{
+    m_sound->play_at_pos(object, position);
+    m_started = true;
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server())
+        m_net_id = mp::server::world_sound::play(*server, mp::protocol::WorldSoundSource::voice, *m_sound, object,
+            position, m_bone_name.c_str(), 0, 0.f);
+}
+
+void CSoundPlayer::CSoundSingle::destroy()
+{
+    VERIFY(m_sound);
+    if (m_sound->_feedback())
+    {
+        m_sound->stop();
+        if (m_net_id)
+            if (const std::optional<mp::ServerAuthority> server = mp::as_server())
+                mp::server::world_sound::stop(*server, m_net_id, false); // net197: прерван
+    }
+
+    xr_delete(m_sound);
+}
 void CSoundPlayer::clear()
 {
     m_sounds.clear();
@@ -161,6 +188,12 @@ bool CSoundPlayer::need_bone_data() const
 void CSoundPlayer::play(
     u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)
 {
+    // net197: у марионетки сервера голоса приходят от сервера
+    // (mp/client/world_sound.h) - свой звук дал бы второй голос.
+    if (const std::optional<mp::ClientView> client = mp::as_client())
+        if (mp::client::world_sound::suppress_puppet_voice(*client, *m_object))
+            return;
+
     if (!check_sound_legacy(internal_type))
         return;
 
@@ -302,13 +335,14 @@ void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& par
         pstr S = (pstr)&s;
         _GetItem(sound_prefix, j, temp);
         strconcat(sizeof(s), S, player_prefix, temp);
-        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+        // net200: звук в любом формате (.wav .flac .mp3 .ogg), не только .ogg
+        if (sound_file_exist(fn, S))
             names.emplace_back(S);
         for (u32 i = 0; i < params.m_max_count; ++i)
         {
             string256 name;
             xr_sprintf(name, "%s%d", S, i);
-            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+            if (sound_file_exist(fn, name))
                 names.emplace_back(name);
         }
     }
@@ -342,7 +376,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
         pstr S = (pstr)&s;
         _GetItem(params.m_sound_prefix.c_str(), j, temp);
         strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
-        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+        if (sound_file_exist(fn, S))
         {
             ref_sound* temp = add(params.m_type, S);
             if (temp)
@@ -352,7 +386,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
         {
             string256 name;
             xr_sprintf(name, "%s%d", S, i);
-            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+            if (sound_file_exist(fn, name))
             {
                 ref_sound* temp = add(params.m_type, name);
                 if (temp)

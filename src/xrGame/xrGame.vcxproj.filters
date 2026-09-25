@@ -7674,6 +7674,9 @@
     <ClCompile Include="mp\client\pda.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
+    <ClCompile Include="mp\client\world_sound.cpp">
+      <Filter>Core\Client\Objects\actor</Filter>
+    </ClCompile>
     <ClCompile Include="mp\client\present.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
@@ -7717,6 +7720,9 @@
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
     <ClCompile Include="mp\server\present.cpp">
+      <Filter>Core\Client\Objects\actor</Filter>
+    </ClCompile>
+    <ClCompile Include="mp\server\world_sound.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
     <ClCompile Include="mp\server\talk.cpp">
@@ -8909,4 +8915,4 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
-</Project>
+</Project>

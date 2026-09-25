@@ -58,11 +58,16 @@ class CSoundRender_CoreA : public CSoundRender_Core
     ALCcontext* pContext;
     ALDeviceList* pDeviceList;
 
+    // net200: форматы буфера OpenAL: [float32][каналы], 0 - не играется.
+    ALenum m_formats[2][9]{};
+    void init_formats();
+
 protected:
     void update_listener(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R, float dt) override;
 
 public:
     CSoundRender_CoreA(CSoundManager& p);
+    ~CSoundRender_CoreA() override; // net198: бэкенд могут заменить до _initialize
 
     void _initialize_devices_list() override;
     void _initialize() override;
@@ -70,5 +75,16 @@ public:
     void _restart() override;
 
     void set_master_volume(float f) override;
+
+    // net201: смена бэкенда на лету.
+    void release_device() override;
+    [[nodiscard]] pcstr backend_name() const override { return "openal"; }
+    [[nodiscard]] u32 backend_kind() const override { return snd_backend_openal; }
+
+    // net200: формат AL_FORMAT_* для числа каналов; 0 - устройство не умеет.
+    [[nodiscard]] ALenum al_format(u32 channels, bool float32) const
+    {
+        return channels < 9 ? m_formats[float32 ? 1 : 0][channels] : 0;
+    }
 
 };

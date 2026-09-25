@@ -6,6 +6,7 @@
 #include "SoundRender_Environment.h"
 #include "SoundRender_Effects.h"
 #include "SoundRender_Scene.h"
+#include "SoundRender_Probe.h" // net206
 
 class CSoundRender_Core : public ISoundManager
 {
@@ -51,6 +52,37 @@ protected:
 
     CSoundRender_Environment e_current;
     CSoundRender_Environment e_target;
+    // net203b: то, что уходит в эффекты: e_current с поправкой snd_env_gain.
+    CSoundRender_Environment e_listener;
+
+    // net203 (S5): среда слушателя - level.snd_env, скрипт или probe.
+    Fvector m_probe_position{ flt_max, flt_max, flt_max };
+    float m_probe_time{ -1.f };
+    float m_env_report_time{};
+    float m_top_report_time{}; // net213
+    void report_top_sounds();  // net213: -snd_diag
+    sound_probe::Acoustics m_acoustics{}; // net206: последний замер помещения (для лога)
+
+    // net207: среда в точке по probe (слушатель и источники звука).
+    struct ProbeReport
+    {
+        sound_probe::Estimate estimate{};
+        sound_probe::Weights weights{};
+        sound_probe::Acoustics acoustics{};
+    };
+    bool environment_at(CSoundRender_Scene& scene, const Fvector& P, CSoundRender_Environment& out,
+        ProbeReport* report);
+    xr_unordered_map<u64, CSoundRender_Environment> m_env_cache;
+    u32 m_env_cache_generation{ u32(-1) };
+
+public:
+    // net207: среда источника (кэш по клеткам 2 м, budget новых probe за кадр).
+    bool source_environment(const Fvector& P, CSoundRender_Environment& out, u32& budget);
+    // Среда слушателя - куда стремится e_current (без snd_env_gain).
+    [[nodiscard]] const CSoundRender_Environment& listener_environment_target() const { return e_target; }
+
+protected:
+    void update_environment(const Fvector& P);
     SoundStatistics Stats;
 
 public:
@@ -80,6 +112,10 @@ protected:
 
 public:
     bool supports_float_pcm{};
+    // net200: какие числа каналов играет устройство: бит n - n каналов.
+    // Моно и стерео - всегда; 4, 6, 8 - если есть AL_EXT_MCFORMATS.
+    u32 channel_counts{ (1u << 1) | (1u << 2) };
+    [[nodiscard]] bool plays_channels(u32 n) const { return n < 32 && ((channel_counts >> n) & 1u); }
 
 public:
     CSoundRender_Core(CSoundManager& p);
@@ -119,6 +155,12 @@ public:
 
     void refresh_sources() override;
 
+    // net221 (S6): см. ISoundManager.
+    float outdoor_at(const Fvector& P) override;
+    void set_hearing_protection(float protection) override { m_hearing_protection = std::clamp(protection, 0.f, 0.95f); }
+    float listener_deafness() override { return 0.f; }
+    float m_hearing_protection{};
+
 public:
     CSoundRender_Source* i_create_source(pcstr name);
 
@@ -126,8 +168,29 @@ public:
     void i_start(CSoundRender_Emitter* E) const;
     bool i_allow_play(const CSoundRender_Emitter* E);
     bool i_locked() override { return isLocked; }
+    // net197: есть ли голоса (у null-бэкенда нет - звук только симулируется).
+    [[nodiscard]] bool has_voices() const { return !s_targets.empty(); }
+
+    // net201 (S4): смена бэкенда на лету (CSoundManager::Restart, snd_restart).
+    // Прежний бэкенд: release_voices - эмиттеры с голосом уходят в симуляцию
+    // (у нового получат голос с того же места), release_device - голоса и
+    // устройство закрыть. Новый: adopt - забрать сцены, источники, таймеры и
+    // слушателя; у прежнего остаётся пустая оболочка.
+    void release_voices();
+    virtual void release_device() {}
+    void adopt(CSoundRender_Core& old);
+    [[nodiscard]] virtual pcstr backend_name() const = 0;
+    [[nodiscard]] virtual u32 backend_kind() const = 0;
 
     void env_apply();
 };
 
 extern CSoundRender_Core* SoundRender;
+
+// net203b/net207: громче реверб среды на db дБ (Room до 0 мБ, остаток - в
+// отражения и хвост); identity не трогается.
+void sound_env_add_gain(CSoundRender_Environment& env, float db);
+// net213: запуски звуков за окно (-snd_diag), со сбросом.
+void sound_play_top(xr_vector<std::pair<const CSound_source*, std::pair<u32, u32>>>& out);
+// net215: отброшено предохранителем частоты запусков (со сбросом).
+u32 sound_play_dropped();

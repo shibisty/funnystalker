@@ -25,6 +25,48 @@ u16 world_actor_id()
     return actor ? actor->ID : no_actor;
 }
 
+bool world_actor_spawned()
+{
+    const u16 id = world_actor_id();
+    if (id == no_actor || !g_pGameLevel)
+        return true;
+    return Level().Objects.net_Find(id) != nullptr;
+}
+
+// net208: гонка на сервере (прогон 26.09, -headless, новая игра): смарт
+// zaton обновился раньше, чем на уровень пришёл актёр, и
+// smart_terrain_control.script:65 упал на db.actor == nil. Скрипты ЗП
+// (как и ТЧ/ЧН) предполагают, что пока идут апдейты мира, актёр есть: в
+// одиночной игре актёр спавнится первым. Порядок спавна на сервере с
+// подключением клиента не гарантирован - держим апдейты биндеров мировых
+// объектов, пока A-Life-актёр не заспавнен (net_spawn биндеров идёт как
+// раньше). Нет актёра на уровне (ушёл последний игрок) - мир тоже стоит,
+// вместо падения на первом db.actor.
+static u32 s_held_updates = 0;
+static bool s_holding = false;
+
+bool hold_world_binder_update()
+{
+    if (!OnServer() || world_actor_spawned())
+    {
+        if (s_holding)
+        {
+            Msg("~ net208: world actor #%d is on the level - world script updates resumed (%u held)",
+                int(world_actor_id()), s_held_updates);
+            s_holding = false;
+            s_held_updates = 0;
+        }
+        return false;
+    }
+    if (!s_holding)
+    {
+        Msg("~ net208: world actor #%d is not on the level - world script updates held", int(world_actor_id()));
+        s_holding = true;
+    }
+    ++s_held_updates;
+    return true;
+}
+
 // Сырые C-функции, не luabind: db.actor читается тысячи раз за кадр.
 static int lua_acting_id(lua_State* L)
 {

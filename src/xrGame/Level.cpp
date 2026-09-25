@@ -48,6 +48,7 @@
 #include "player_db_actor.h" // net172 // net163
 #include "mp/diag/census.h" // net194
 #include "mp/diag/diag.h" // net194
+#include "mp/client/world_sound.h" // net197
 #include "ai/stalker/stalker_voice_warmup.h" // net194
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
@@ -187,6 +188,7 @@ CLevel::~CLevel()
     // net171: менеджер апгрейдов клиента держит luabind-функторы свойств -
     // отпустить, пока жив Lua (у хоста/сервера его менеджер - в A-Life).
     mp::client::upgrade::reset();
+    mp::client::world_sound::reset(); // net197: звуки сервера - до сноса звуковой сцены
     inventory::upgrade::destroy_client_manager();
 
     xr_delete(g_player_hud);
@@ -328,6 +330,15 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
     ZoneScoped;
 
     mp::diag::census::client_received(type); // net153
+
+    // net197: звук сервера - до поиска объекта: объекта у клиента может не
+    // быть (не в онлайне), звук тогда играет в точке.
+    if (type == GE_WORLD_SOUND)
+    {
+        if (const std::optional<mp::ClientView> client = mp::as_client())
+            mp::client::world_sound::on_event(*client, dest, P);
+        return;
+    }
 
     // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
@@ -570,6 +581,9 @@ void CLevel::OnFrame()
         psDeviceFlags.set(rsDisableObjectsAsCrows, true);
     else
         psDeviceFlags.set(rsDisableObjectsAsCrows, false);
+    // net197: звуки сервера идут за костью марионетки.
+    if (const std::optional<mp::ClientView> client = mp::as_client())
+        mp::client::world_sound::update(*client);
     // commit events from bullet manager from prev-frame
     stats.BulletManagerCommit.Begin();
     BulletManager().CommitEvents();

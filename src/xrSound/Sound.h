@@ -40,7 +40,6 @@ using Fvector2 = _vector2<float>;
 struct Fbox3;
 using Fbox = Fbox3;
 
-XRSOUND_API extern u32 psSoundModel;
 XRSOUND_API extern float psSoundVEffects;
 XRSOUND_API extern float psSoundVFactor;
 XRSOUND_API extern float psSoundVMusic;
@@ -48,8 +47,45 @@ XRSOUND_API extern float psSoundRolloff;
 XRSOUND_API extern float psSoundOcclusionScale;
 XRSOUND_API extern float psSoundTimeFactor; //--#SM+#--
 XRSOUND_API extern Flags32 psSoundFlags;
-XRSOUND_API extern int psSoundTargets;
-XRSOUND_API extern int psSoundCacheSizeMB;
+// net198: голосов у бэкенда (одновременно звучащих звуков); 0 - сколько даст
+// устройство, но не больше 128. Было snd_targets = 32: в тяжёлой сцене 88 %
+// выдач голоса вытесняли чужой звук (замер net195).
+XRSOUND_API extern int psSoundVoices;
+// net203 (S5): среда слушателя по геометрии уровня (probe), где нет
+// level.snd_env: snd_env_probe 1 - вкл (по умолчанию), 0 - выкл.
+XRSOUND_API extern int psSoundEnvProbe;
+// net203b: громкость реверба среды поверх пресета, дБ (snd_env_gain, 0 - как
+// в библиотеке сред). Пресеты ТЧ снаружи почти беззвучны (замер OpenAL Soft:
+// open_space -32 дБ, yard -35 дБ мокрого сигнала к импульсу).
+XRSOUND_API extern float psSoundEnvGain;
+// net210 (S6): громкость эха громких звуков снаружи (miniaudio), дБ
+// (snd_echo_gain, 0 - по калибровке, -40 - выкл).
+XRSOUND_API extern float psSoundEchoGain;
+// net211: оглушение от громких звуков - заложенные уши и писк (miniaudio),
+// множитель дозы (snd_deafness: 0 - выкл, 1 - как задумано, 2 - вдвое быстрее).
+XRSOUND_API extern float psSoundDeafness;
+// net211: звук идёт до слушателя d/343 с (snd_propagation 1/0) - попадание
+// в 50 м слышно через 0.15 с после выстрела, как в жизни.
+XRSOUND_API extern int psSoundPropagation;
+// net219: каналы выхода miniaudio (snd_channels): 0 - как у устройства,
+// 2 - стерео, 4 - квадро, 6 - 5.1, 8 - 7.1. Применяется snd_restart.
+XRSOUND_API extern int psSoundOutputChannels;
+// net203b: принудительная среда слушателя по имени пресета senvironment.xr
+// (snd_env_force room) - проверить, что реверб вообще слышен; "off" -
+// снять. false - нет такого пресета (в лог - список).
+XRSOUND_API bool sound_env_force(pcstr name);
+// net198: бэкенд звука (snd_backend). net201: применяется при старте и по
+// snd_restart - на загруженном уровне, звуки продолжаются. Не открылся -
+// следующий: miniaudio -> openal -> null.
+// net223 (S7): по умолчанию miniaudio (свой микшер: реверб, эхо, оглушение,
+// 5.1/7.1); openal - по snd_backend openal.
+enum : u32
+{
+    snd_backend_openal = 0,
+    snd_backend_null = 1, // без устройства: звуки симулируются, ИИ слышит
+    snd_backend_miniaudio = 2, // net201 (S4): свой микшер на ma_device
+};
+XRSOUND_API extern u32 psSoundBackend;
 XRSOUND_API extern u32 snd_device_id;
 
 XRSOUND_API extern ISoundScene* DefaultSoundScene;
@@ -57,17 +93,9 @@ XRSOUND_API extern ISoundScene* DefaultSoundScene;
 // Flags
 enum : u32
 {
-    ss_Hardware = 1ul << 1ul, //!< Use hardware mixing only
+    // net223 (S7): бит 1 (ss_Hardware, snd_acceleration) убран - ни на что не влиял.
     ss_EFX = 1ul << 2ul, //!< Use efx
     ss_UseFloat32 = 1ul << 3ul, //!< Use 32-bit float sound instead of 16-bit
-};
-
-enum : u32
-{
-    sq_DEFAULT,
-    sq_NOVIRT,
-    sq_LIGHT,
-    sq_HIGH,
 };
 
 enum : u32
@@ -240,6 +268,16 @@ public:
     virtual const Fvector& listener_position() = 0;
 
     virtual void refresh_sources() = 0;
+
+    // net221 (S6): оглушение - геймплей.
+    // Доля «снаружи» в точке P по probe среды (0 - помещение, 1 - открыто);
+    // -1 - неизвестно (нет геометрии, среда задана уровнем). Работает и на
+    // null-бэкенде (сервер): доза оглушения НПС в помещении больше.
+    virtual float outdoor_at(const Fvector& P) = 0;
+    // Защита слуха слушателя от снаряжения (0..0.95): доза оглушения x (1 - p).
+    virtual void set_hearing_protection(float protection) = 0;
+    // Текущее оглушение слушателя 0..1 (miniaudio; иначе 0) - для скриптов.
+    virtual float listener_deafness() = 0;
 };
 
 // Учёт незавершённых фоновых предзагрузок.
@@ -260,6 +298,13 @@ XRSOUND_API void sound_prefetch_end();
 // задача прогрева голосов сталкера перебирает файлы через FS на воркере, а
 // главный поток при выгрузке уровня меняет таблицу путей CLocatorAPI.
 XRSOUND_API bool sound_prefetch_drain(float timeout_sec);
+
+// net200 (S3): есть ли звук name (путь в $game_sounds$ без расширения) в любом
+// из форматов .wav, .flac, .mp3, .ogg - именно в этом порядке (мод перекрывает
+// архивный .ogg файлом другого формата). fn - полный путь
+// найденного файла; не нашёлся - путь с .ogg (для сообщения об ошибке).
+// Замена FS.exist(fn, "$game_sounds$", name, ".ogg") в игровом коде.
+XRSOUND_API bool sound_file_exist(string_path& fn, pcstr name);
 
 // net195 (S0, doc/sound_plan.md): перепись звука - сколько звуков просили
 // создать и сыграть, сколько отсеяно (нет устройства, нет файла), сколько
@@ -292,6 +337,10 @@ public:
 
     void Create();
     void Destroy();
+    // net201 (S4): snd_restart - пересоздать устройство и голоса бэкенда
+    // snd_backend (сменить бэкенд, если он другой); сцены, источники и
+    // эмиттеры остаются, звуки продолжаются с того же места.
+    void Restart();
 
     [[nodiscard]]
     bool IsSoundEnabled() const;

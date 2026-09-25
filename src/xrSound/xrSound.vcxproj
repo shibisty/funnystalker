@@ -37,6 +37,21 @@
     <ClInclude Include="SoundRender.h" />
     <ClInclude Include="SoundRender_Core.h" />
     <ClInclude Include="SoundRender_CoreA.h" />
+    <ClInclude Include="SoundRender_CoreNull.h" />
+    <ClInclude Include="SoundRender_CoreM.h" />
+    <ClInclude Include="SoundRender_TargetM.h" />
+    <ClInclude Include="SoundRender_Mixer.h" />
+    <ClInclude Include="SoundRender_Pan.h" />
+    <ClInclude Include="SoundRender_Probe.h" />
+    <ClInclude Include="SoundRender_Reverb.h" />
+    <ClInclude Include="SoundRender_Echo.h" />
+    <ClInclude Include="SoundRender_Layout.h" />
+    <ClInclude Include="SoundRender_MiniaudioConfig.h" />
+    <ClInclude Include="SoundRender_Params.h" />
+    <ClInclude Include="SoundRender_Formats.h" />
+    <ClInclude Include="SoundRender_Miniaudio.h" />
+    <ClInclude Include="SoundRender_Stream.h" />
+    <ClInclude Include="..\..\Externals\miniaudio\miniaudio.h" />
     <ClInclude Include="SoundRender_Effects.h" />
     <ClInclude Include="SoundRender_EffectsA_EAX.h" />
     <ClInclude Include="SoundRender_Emitter.h" />
@@ -56,6 +71,20 @@
     <ClCompile Include="Sound.cpp" />
     <ClCompile Include="SoundRender_Core.cpp" />
     <ClCompile Include="SoundRender_CoreA.cpp" />
+    <ClCompile Include="SoundRender_CoreNull.cpp" />
+    <ClCompile Include="SoundRender_CoreM.cpp" />
+    <ClCompile Include="SoundRender_TargetM.cpp" />
+    <!-- net201: микшер miniaudio - без PCH (включает miniaudio.h, движок не нужен). -->
+    <ClCompile Include="SoundRender_Mixer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <!-- net204: реверб - без движка и без PCH. -->
+    <ClCompile Include="SoundRender_Reverb.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Echo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="SoundRender_Core_Processor.cpp" />
     <ClCompile Include="SoundRender_Core_SourceManager.cpp" />
     <ClCompile Include="SoundRender_Core_StartStop.cpp" />
@@ -66,6 +95,13 @@
     <ClCompile Include="SoundRender_Environment.cpp" />
     <ClCompile Include="SoundRender_Scene.cpp" />
     <ClCompile Include="SoundRender_Source.cpp" />
+    <ClCompile Include="SoundRender_Stream.cpp" />
+    <!-- net200: реализация miniaudio (Externals/miniaudio) - сторонний код: без PCH и без предупреждений. -->
+    <ClCompile Include="SoundRender_Miniaudio.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
     <ClCompile Include="SoundRender_Target.cpp" />
     <ClCompile Include="SoundRender_TargetA.cpp" />
     <ClCompile Include="stdafx.cpp">
@@ -95,4 +131,4 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
-</Project>
+</Project>

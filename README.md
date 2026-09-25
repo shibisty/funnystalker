@@ -90,7 +90,7 @@
 | `Layers/` | рендеры: R2 (r2/r2.5), R4 (r3/r4, DX11), GL; переключение на загруженном уровне (`doc/renderer-hot-switch.md`); новый рендер DG (Diligent Engine) — в работе |
 | `xrNetServer` | транспорт на GameNetworkingSockets (надёжный и ненадёжный каналы), клиент и сервер протокола |
 | `xrGame` | игра: A-Life, ИИ, актёр, инвентарь, UI; `mp/` — многопользовательская модель |
-| `xrSound` | звук: OpenAL Soft сейчас; план — два переключаемых бэкенда (OpenAL и miniaudio), любые форматы и 5.1/7.1, акустика сред, эхо выстрела (`doc/sound_plan.md`) |
+| `xrSound` | звук: два бэкенда — OpenAL Soft и miniaudio (свой микшер), переключаются `snd_backend` + `snd_restart` прямо на уровне, без устройства — null (сервер); файлы `.ogg` (libvorbis), `.wav`/`.flac`/`.mp3` (декодеры miniaudio), моно, стерео, квадро, 5.1, 7.1; параметры звука без обязательного конфига. План — акустика сред, эхо выстрела (`doc/sound_plan.md`) |
 | `xrPhysics`, `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles` | физика, коллизии, навигация, серверные объекты, Lua (LuaJIT + luabind), UI, частицы |
 | `xrSdk`, `editors/` | инструменты SDK, редактор погоды |
 | `xrTests` | модульные тесты (doctest): протокол, ПДА, правила намерений, роли, строки, диагностика |
@@ -171,6 +171,8 @@ xrEngine.exe -cop -nosplash -start client(127.0.0.1) -fsltx fsgame_client.ltx
 кода X-Ray Engine (GSC Game World) и не является официальным продуктом GSC.
 Изменения и новый код OpenXRay и участников — под лицензией MIT; при
 создании модификаций соблюдайте EULA и правила фанатского контента GSC.
+Сторонние библиотеки в `Externals/` — под своими лицензиями (например,
+miniaudio — public domain или MIT No Attribution).
 
 ## Thanks
 * [OpenXRay](https://github.com/OpenXRay/xray-16) – for the engine this project grew out of: x64, years of fixes and refactoring, the build system and the renderers. Everything listed below is their work and their community.

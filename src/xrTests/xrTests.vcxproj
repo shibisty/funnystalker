@@ -39,6 +39,19 @@
     <ClCompile Include="test_net_packet.cpp" />
     <ClCompile Include="test_player_context.cpp" />
     <ClCompile Include="test_shared_str.cpp" />
+    <ClCompile Include="test_sound_params.cpp" />
+    <ClCompile Include="test_sound_formats.cpp" />
+    <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_sound_probe.cpp" />
+    <ClCompile Include="test_sound_reverb.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
+    <!-- net200: декодеры miniaudio для test_sound_formats (сторонний код, без предупреждений). -->
+    <ClCompile Include="..\xrSound\SoundRender_Miniaudio.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
     <!-- Заголовки xrGame/mp - со строгими флагами каталога mp/ (xray_build.props). -->
     <ClCompile Include="test_mp_core.cpp">
       <WarningLevel>Level4</WarningLevel>
@@ -60,6 +73,10 @@
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
+    <ClCompile Include="test_world_sound.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="tests.h" />
@@ -74,6 +91,15 @@
     <ClInclude Include="..\xrGame\mp\protocol\upgrade.h" />
     <ClInclude Include="..\xrGame\mp\protocol\present.h" />
     <ClInclude Include="..\xrGame\mp\protocol\pda.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\world_sound.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Params.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Formats.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Miniaudio.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Mixer.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Pan.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Probe.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Reverb.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Echo.h" />
     <ClInclude Include="..\xrGame\mp\diag\diag.h" />
     <ClInclude Include="..\xrGame\mp\core\player_context.h" />
   </ItemGroup>

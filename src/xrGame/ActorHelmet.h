@@ -33,6 +33,7 @@ public:
     float HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type);
 
     float m_fPowerLoss;
+    float m_hearing_protection{}; // net221: защита слуха 0..1 (hearing_protection)
     float m_fHealthRestoreSpeed;
     float m_fRadiationRestoreSpeed;
     float m_fSatietyRestoreSpeed;

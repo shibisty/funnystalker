@@ -3,154 +3,142 @@
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
 
-#include <vorbis/vorbisfile.h>
+#include "SoundRender_Stream.h" // net200
+
+#include <limits>
+
+#include "Include/xrEngine/ai_sounds.h" // net199: static_assert типов звука
 
 CSoundRender_Source::~CSoundRender_Source() { unload(); }
 
-namespace
+// net200: поток декодера - Vorbis или WAV / FLAC / MP3 (SoundRender_Stream.h),
+// кадры уже в формате источника и в порядке каналов OpenAL.
+SoundStream* CSoundRender_Source::open() const
 {
-bool ov_can_continue_read(long res)
-{
-    switch (res)
-    {
-    case 0:
-        return false;
-    // info
-    case OV_HOLE:
-        Msg("Vorbisfile encoutered missing or corrupt data in the bitstream. Recovery is normally automatic and this "
-            "return code is for informational purposes only.");
-        return true;
-    case OV_EBADLINK:
-        Msg("The given link exists in the Vorbis data stream, but is not decipherable due to garbage or corruption.");
-        return true;
-    // error
-    case OV_FALSE: Msg("Not true, or no data available"); return false;
-    case OV_EREAD: Msg("Read error while fetching compressed data for decode"); return false;
-    case OV_EFAULT: Msg("Internal inconsistency in decode state. Continuing is likely not possible."); return false;
-    case OV_EIMPL: Msg("Feature not implemented"); return false;
-    case OV_EINVAL:
-        Msg("Either an invalid argument, or incompletely initialized argument passed to libvorbisfile call");
-        return false;
-    case OV_ENOTVORBIS: Msg("The given file/data was not recognized as Ogg Vorbis data."); return false;
-    case OV_EBADHEADER:
-        Msg("The file/data is apparently an Ogg Vorbis stream, but contains a corrupted or undecipherable header.");
-        return false;
-    case OV_EVERSION: Msg("The bitstream format revision of the given stream is not supported."); return false;
-    case OV_ENOSEEK: Msg("The given stream is not seekable"); return false;
-    }
-    return false;
-}
+    return open_sound_stream(pname.c_str(), m_data_info.format == SoundFormat::Float32);
 }
 
-void CSoundRender_Source::decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const
+void CSoundRender_Source::close(SoundStream*& stream) const
+{
+    xr_delete(stream);
+}
+
+void CSoundRender_Source::decompress(void* dest, u32 byte_offset, u32 size, SoundStream* stream) const
 {
     ZoneScoped;
 
-    // seek
-    const auto sample_offset = ogg_int64_t(byte_offset / m_data_info.blockAlign);
-    const u32 cur_pos = u32(ov_pcm_tell(ovf));
-    if (cur_pos != sample_offset)
-        ov_pcm_seek(ovf, sample_offset);
-
-    // decompress
-    if (m_data_info.format == SoundFormat::Float32)
-        i_decompress(ovf, static_cast<float*>(dest), size);
-    else
-        i_decompress(ovf, static_cast<char*>(dest), size);
-}
-
-void CSoundRender_Source::i_decompress(OggVorbis_File* ovf, char* _dest, u32 size) const
-{
-    long TotalRet = 0;
-
-    // Read loop
-    while (TotalRet < static_cast<long>(size))
+    u8* out = static_cast<u8*>(dest);
+    const u32 frame_bytes = m_data_info.blockAlign;
+    u32 done_bytes = 0;
+    if (stream && frame_bytes)
     {
-        const auto ret = ov_read(ovf, _dest + TotalRet, size - TotalRet, 0, 2, 1, nullptr);
-        if (ret <= 0 && !ov_can_continue_read(ret))
-            break;
-        TotalRet += ret;
-    }
-}
+        // seek
+        const u64 frame = byte_offset / frame_bytes;
+        if (stream->tell() != frame)
+            stream->seek(frame);
 
-void CSoundRender_Source::i_decompress(OggVorbis_File* ovf, float* _dest, u32 size) const
-{
-    s32 left = s32(size / m_data_info.blockAlign);
-    while (left)
-    {
-        float** pcm;
-        long samples = ov_read_float(ovf, &pcm, left, nullptr);
-
-        if (samples <= 0 && !ov_can_continue_read(samples))
-            break;
-
-        if (samples > left)
-            samples = left;
-
-        for (long j = 0; j < samples; j++)
-            for (long i = 0; i < m_data_info.channels; i++)
-                *_dest++ = clampr(pcm[i][j], -1.0f, 1.0f);
-
-        left -= samples;
-    }
-}
-
-constexpr ov_callbacks g_ov_callbacks =
-{
-    // read
-    [](void* ptr, size_t size, size_t nmemb, void* datasource) -> size_t
-    {
-        auto* file = static_cast<IReader*>(datasource);
-        const size_t exist_block = _max(0ul, iFloor(file->elapsed() / (float)size));
-        const size_t read_block = std::min(exist_block, nmemb);
-        file->r(ptr, read_block * size);
-        return read_block;
-    },
-    // seek
-    [](void* datasource, ogg_int64_t offset, int whence) -> int
-    {
-        //SEEK_SET 0 File beginning
-        //SEEK_CUR 1 Current file pointer position
-        //SEEK_END 2 End-of-file
-        switch (whence)
+        // decompress
+        const u32 want = size / frame_bytes;
+        u32 done = 0;
+        while (done < want)
         {
-        case SEEK_SET: ((IReader*)datasource)->seek((int)offset); break;
-        case SEEK_CUR: ((IReader*)datasource)->advance((int)offset); break;
-        case SEEK_END: ((IReader*)datasource)->seek((int)offset + ((IReader*)datasource)->length()); break;
+            const u32 got = stream->read(out + size_t(done) * frame_bytes, want - done);
+            if (!got)
+                break;
+            done += got;
         }
-        return 0;
-    },
-    // close
-    [](void* datasource) -> int
-    {
-        auto* file = static_cast<IReader*>(datasource);
-        FS.r_close(file);
-        return 0;
-    },
-    // tell
-    [](void* datasource) -> long
-    {
-        const auto file = static_cast<IReader*>(datasource);
-        return static_cast<long>(file->tell());
-    },
-};
-
-OggVorbis_File* CSoundRender_Source::open() const
-{
-    const auto file = FS.r_open(pname.c_str());
-    R_ASSERT3(file && file->length(), "Can't open wave file:", pname.c_str());
-
-    const auto ovf = xr_new<OggVorbis_File>();
-    ov_open_callbacks(file, ovf, nullptr, 0, g_ov_callbacks);
-
-    return ovf;
+        done_bytes = done * frame_bytes;
+    }
+    // Недочитанное (конец файла, битый файл, поток не открылся) - тишина,
+    // а не мусор прошлого блока.
+    if (done_bytes < size)
+        memset(out + done_bytes, 0, size - done_bytes);
 }
 
-void CSoundRender_Source::close(OggVorbis_File*& ovf) const
+
+// net199: файл-спутник <имя>.ltx рядом со звуком, секция [sound]:
+// min_dist, max_dist, max_ai_dist, volume, game_type (имя или число).
+// Каждое поле - по желанию; заданные важнее ogg-комментария.
+// net200: заголовок [sound] можно не писать.
+static void load_sidecar(pcstr sound_path, sound_params::Params& params)
 {
-    ov_clear(ovf);
-    xr_delete(ovf);
+    string_path fn;
+    xr_strcpy(fn, sound_path);
+    if (pstr ext = strext(fn))
+        *ext = 0;
+    xr_strcat(fn, ".ltx");
+    if (!FS.exist(fn))
+        return;
+
+    // net200: заголовок [sound] не обязателен - файл из одних строк
+    // «ключ = значение» читается как секция [sound] (CInifile строки вне
+    // секции молча теряет).
+    IReader* file = FS.r_open(fn);
+    if (!file)
+        return;
+    xr_string text;
+    {
+        std::string_view body(static_cast<const char*>(file->pointer()), file->length());
+        if (body.starts_with("\xEF\xBB\xBF"))
+            body.remove_prefix(3); // BOM
+        bool has_section = false;
+        bool line_start = true;
+        for (const char c : body)
+        {
+            if (line_start && c == '[')
+            {
+                has_section = true;
+                break;
+            }
+            if (c == '\n')
+                line_start = true;
+            else if (c != ' ' && c != '\t' && c != '\r')
+                line_start = false; // отступ перед [ - ещё начало строки
+        }
+        if (!has_section)
+            text = "[sound]\n";
+        text.append(body);
+    }
+    FS.r_close(file);
+
+    IReader reader(text.data(), text.size());
+    CInifile ini(&reader, fn);
+    if (!ini.section_exist("sound"))
+    {
+        Msg("! sound: %s: no [sound] section - ignored", fn);
+        return;
+    }
+    sound_params::Params own;
+    const auto read_float = [&](pcstr key, std::optional<float>& value) {
+        if (ini.line_exist("sound", key))
+            value = ini.r_float("sound", key);
+    };
+    read_float("min_dist", own.min_dist);
+    read_float("max_dist", own.max_dist);
+    read_float("max_ai_dist", own.max_ai_dist);
+    read_float("volume", own.volume);
+    if (ini.line_exist("sound", "game_type"))
+    {
+        pcstr name = ini.r_string("sound", "game_type");
+        if (const std::optional<u32> game_type = sound_params::game_type_from_name(name ? name : ""))
+            own.game_type = *game_type;
+        else
+            Msg("! sound: %s: unknown game_type [%s] - ignored", fn, name ? name : "");
+    }
+    params.overlay(own);
 }
+
+// net199: биты типа звука в SoundRender_Params.h - те же, что ESoundTypes.
+static_assert(sound_params::type::weapon == SOUND_TYPE_WEAPON);
+static_assert(sound_params::type::monster == SOUND_TYPE_MONSTER);
+static_assert(sound_params::type::item == SOUND_TYPE_ITEM);
+static_assert(sound_params::type::world == SOUND_TYPE_WORLD);
+static_assert(sound_params::type::anomaly == SOUND_TYPE_ANOMALY);
+static_assert((sound_params::type::weapon | sound_params::type::shooting) == SOUND_TYPE_WEAPON_SHOOTING);
+static_assert((sound_params::type::monster | sound_params::type::talking) == SOUND_TYPE_MONSTER_TALKING);
+static_assert((sound_params::type::world | sound_params::type::ambient) == SOUND_TYPE_WORLD_AMBIENT);
+static_assert((sound_params::type::item | sound_params::type::using_) == SOUND_TYPE_ITEM_USING);
+
 
 bool CSoundRender_Source::LoadWave(pcstr pName)
 {
@@ -158,29 +146,26 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
 
     pname = pName;
 
-    // Load file into memory and parse WAV-format
-    OggVorbis_File ovf;
-    {
-        IReader* wave = FS.r_open(pname.c_str());
-        R_ASSERT3(wave && wave->length(), "Can't open wave file:", pname.c_str());
-        ov_open_callbacks(wave, &ovf, nullptr, 0, g_ov_callbacks);
-    }
-
-    const vorbis_info* ovi = ov_info(&ovf, -1);
-
-    // verify
-    R_ASSERT3_CURE(ovi, "Invalid source info:", pName,
-    {
-        ov_clear(&ovf);
+    const bool float32 = SoundRender->supports_float_pcm;
+    SoundStream* stream = open_sound_stream(pName, float32, true);
+    if (!stream)
         return false;
-    });
+
+    const SoundStream::Info& si = stream->info();
+    // net200: 4, 6 и 8 каналов - если их принимает устройство (AL_EXT_MCFORMATS).
+    if (!SoundRender->plays_channels(si.channels))
+    {
+        Msg("! sound: %s: %u channels - the sound device can't play it", pName, si.channels);
+        xr_delete(stream);
+        return false;
+    }
 
     m_data_info = {};
 
-    m_data_info.samplesPerSec = ovi->rate;
-    m_data_info.channels = u16(ovi->channels);
+    m_data_info.samplesPerSec = si.sample_rate;
+    m_data_info.channels = u16(si.channels);
 
-    if (SoundRender->supports_float_pcm)
+    if (float32)
     {
         m_data_info.format = SoundFormat::Float32;
         m_data_info.bitsPerSample = 32;
@@ -195,63 +180,67 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
     m_data_info.avgBytesPerSec = m_data_info.samplesPerSec * m_data_info.blockAlign;
     m_data_info.bytesPerBuffer = sdef_target_block * m_data_info.avgBytesPerSec / 1000;
 
-    const s64 pcm_total = ov_pcm_total(&ovf, -1);
-    dwBytesTotal = u32(pcm_total * m_data_info.blockAlign);
+    // Курсоры эмиттера - u32 байт: 7.1 float 44.1 кГц - это ~48 минут.
+    const u64 bytes_total = si.frames * m_data_info.blockAlign;
+    if (bytes_total > u64(std::numeric_limits<u32>::max()))
+    {
+        Msg("! sound: %s: too long (%llu bytes of PCM, max 4 GB)", pName, (unsigned long long)bytes_total);
+        xr_delete(stream);
+        return false;
+    }
+    dwBytesTotal = u32(bytes_total);
     fTimeTotal = dwBytesTotal / float(m_data_info.avgBytesPerSec);
 
-    m_info = {};
-
-    const vorbis_comment* ovm = ov_comment(&ovf, -1);
-    if (ovm->comments)
+    // net199: параметры геймплея - спутник <имя>.ltx поверх ogg-комментария;
+    // нет ни того ни другого - звук всё равно играет, с умолчаниями своего
+    // типа (SoundRender_Params.h). net200: у WAV / FLAC / MP3 комментария нет.
+    m_params = {};
+    const std::string_view comment = stream->sdk_comment();
+    if (!comment.empty())
     {
-        IReader F(ovm->user_comments[0], ovm->comment_lengths[0]);
-        const u32 vers = F.r_u32();
-        if (vers == 0x0001)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = 1.f;
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = m_info.maxDist;
-        }
-        else if (vers == 0x0002)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = F.r_float();
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = m_info.maxDist;
-        }
-        else if (vers == OGG_COMMENT_VERSION)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = F.r_float();
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = F.r_float();
-        }
-        else
+        if (!sound_params::parse_ogg_comment(comment.data(), comment.size(), m_params))
         {
 #ifndef MASTER_GOLD
-            Log("! Invalid ogg-comment version, file: ", pName);
+            Msg("~ sound: %s: ogg-comment is not an SDK one or is broken - ignored", pName);
 #endif
         }
     }
-    else
-    {
-#ifndef MASTER_GOLD
-        Log("! Missing ogg-comment, file: ", pName);
-#endif
-    }
+    load_sidecar(pName, m_params);
 
-    R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName,
-    {
-        ov_clear(&ovf);
-        return false;
-    });
-
-    ov_clear(&ovf);
+    xr_delete(stream);
     return true;
+}
+
+// net200: файл звука по имени без расширения - первый существующий из
+// .wav, .flac, .mp3, .ogg (sound_formats::extensions). Расширение в имени
+// отбрасывается, как и раньше. Не нашёлся - в fn путь с .ogg (для лога).
+static bool find_sound_file(string_path& fn, pcstr name, bool level_first)
+{
+    string_path N;
+    xr_strcpy(N, name);
+#ifdef XR_PLATFORM_WINDOWS
+    xr_strlwr(N);
+#endif
+    if (strext(N))
+        *strext(N) = 0;
+
+    for (const std::string_view ext : sound_formats::extensions)
+    {
+        string16 e;
+        xr_strcpy(e, ext.data());
+        if (level_first && FS.exist(fn, "$level$", N, e))
+            return true;
+        if (FS.exist(fn, "$game_sounds$", N, e))
+            return true;
+    }
+    FS.update_path(fn, "$game_sounds$", N);
+    xr_strcat(fn, ".ogg");
+    return false;
+}
+
+bool sound_file_exist(string_path& fn, pcstr name)
+{
+    return find_sound_file(fn, name, false);
 }
 
 bool CSoundRender_Source::load(pcstr name)
@@ -267,27 +256,21 @@ bool CSoundRender_Source::load(pcstr name)
 
     fname = N;
 
-    strconcat(fn, N, ".ogg");
-    if (!FS.exist("$level$", fn))
-        FS.update_path(fn, "$game_sounds$", fn);
-
+    if (!find_sound_file(fn, N, true))
+    {
 #ifndef MASTER_GOLD
-    if (!FS.exist(fn))
-    {
         Msg("~ %s: Can't find sound '%s'", __FUNCTION__, name);
-#   ifdef _EDITOR
-        FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
-#   endif
-    }
 #endif
-
-    if (FS.exist(fn))
-    {
-        if (LoadWave(fn))
-            return true;
+#ifdef _EDITOR
+        FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
+        if (!FS.exist(fn))
+            return false;
+#else
+        return false;
+#endif
     }
 
-    return false;
+    return LoadWave(fn);
 }
 
 void CSoundRender_Source::unload()

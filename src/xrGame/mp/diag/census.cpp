@@ -73,6 +73,7 @@ pcstr event_name(u16 type)
     case GE_KILL_SOMEONE:              return "kill";
     case GE_FREEZE_OBJECT:             return "freeze";
     case GE_LAUNCH_ROCKET:             return "rocket";
+    case GE_WORLD_SOUND:               return "world_sound"; // net197
     default:                           return nullptr;
     }
 }

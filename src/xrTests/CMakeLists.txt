@@ -6,11 +6,21 @@ add_executable(xrTests
     test_net_packet.cpp
     test_player_context.cpp
     test_shared_str.cpp
+    test_sound_params.cpp
+    test_sound_formats.cpp
+    ../xrSound/SoundRender_Miniaudio.cpp
+    test_sound_mixer.cpp
+    test_sound_probe.cpp
+    test_sound_reverb.cpp
+    ../xrSound/SoundRender_Reverb.cpp
+    ../xrSound/SoundRender_Echo.cpp
+    ../xrSound/SoundRender_Mixer.cpp
     test_mp_core.cpp
     test_protocol.cpp
     test_intent_rules.cpp
     test_pda.cpp
     test_diag.cpp
+    test_world_sound.cpp
 )
 
 target_include_directories(xrTests
@@ -19,12 +29,20 @@ target_include_directories(xrTests
     "${CMAKE_SOURCE_DIR}/Externals"
 )
 
+find_package(Threads REQUIRED) # net201: устройство miniaudio в SoundRender_Miniaudio.cpp
 target_link_libraries(xrTests
     PRIVATE
     xrCore
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
 )
 
 # Заголовки xrGame/mp - со строгими флагами каталога mp/ (см. xrGame/CMakeLists.txt).
-set_source_files_properties(test_mp_core.cpp test_protocol.cpp test_intent_rules.cpp test_pda.cpp test_diag.cpp PROPERTIES COMPILE_OPTIONS "${XRAY_MP_STRICT_OPTIONS}")
+set_source_files_properties(test_mp_core.cpp test_protocol.cpp test_intent_rules.cpp test_pda.cpp test_diag.cpp test_world_sound.cpp PROPERTIES COMPILE_OPTIONS "${XRAY_MP_STRICT_OPTIONS}")
+
+# net200: реализация miniaudio - сторонний код, без предупреждений.
+set_source_files_properties(../xrSound/SoundRender_Miniaudio.cpp PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>"
+)
 
 add_test(NAME xrTests COMMAND xrTests)

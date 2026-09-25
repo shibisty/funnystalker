@@ -16,6 +16,8 @@
 #include "xrClientsPool.h"
 #include "xrCommon/xr_unordered_map.h"
 
+#include <thread> // net216
+
 #ifdef DEBUG
 //. #define SLOW_VERIFY_ENTITIES
 #endif
@@ -120,6 +122,23 @@ private:
 
     Lock DelayedPackestCS;
     xr_deque<DelayedPacket> m_aDelayedPackets;
+
+    // net216: сообщения удалённых клиентов разбираются в главном потоке.
+    // Поток приёма (net-server-recv, net190) звал OnMessage сам, как
+    // DirectPlay-колбэк; в оригинале так жил только мультиплеер без A-Life.
+    // Здесь событие уничтожения идёт в A-Life и Lua (on_unregister) -
+    // одновременно с Lua главного потока: прогон 26.09, вылет сервера в
+    // lj_tab_next из CSE_ALifeDynamicObject::on_unregister (поток приёма).
+    struct NetQueued
+    {
+        ClientID sender;
+        xr_vector<u8> data;
+    };
+    Lock csNetQueue;
+    xr_vector<NetQueued> m_net_queue;
+    std::thread::id m_main_thread{ std::this_thread::get_id() };
+    u32 m_net_queued{}, m_net_queued_max{}, m_net_dropped{};
+    void ProcessNetQueue();
     void ProceedDelayedPackets();
     void AddDelayedPacket(NET_Packet& Packet, ClientID Sender);
     u32 OnDelayedMessage(NET_Packet& P, ClientID sender); // Non-Zero means broadcasting with "flags" as returned

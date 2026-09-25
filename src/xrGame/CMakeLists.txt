@@ -704,6 +704,7 @@ target_sources(xrGame PRIVATE
     mp/protocol/upgrade.h
     mp/protocol/present.h
     mp/protocol/pda.h
+    mp/protocol/world_sound.h
     mp/core/expect.h
     mp/core/ids.h
     mp/core/player_context.h
@@ -721,6 +722,8 @@ target_sources(xrGame PRIVATE
     mp/client/intents.h
     mp/client/pda.cpp
     mp/client/pda.h
+    mp/client/world_sound.cpp
+    mp/client/world_sound.h
     mp/client/present.cpp
     mp/client/present.h
     mp/client/talk.cpp
@@ -736,6 +739,8 @@ target_sources(xrGame PRIVATE
     mp/server/intents.h
     mp/server/pda.cpp
     mp/server/pda.h
+    mp/server/world_sound.cpp
+    mp/server/world_sound.h
     mp/server/present.cpp
     mp/server/present.h
     mp/server/rules.h

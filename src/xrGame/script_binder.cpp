@@ -222,6 +222,9 @@ void CScriptBinder::shedule_Update(u32 time_delta)
     // персонаж у SDK, её здесь и глушим: не удаляя, а просто не давая слова.
     if (m_object && !m_suspended)
     {
+        // net208: мир не обновляется, пока на сервере нет A-Life-актёра.
+        if (!owner->cast_actor() && player_db_actor::hold_world_binder_update())
+            return;
         std::optional<player_context> ctx; // net172
         open_player_context(ctx, owner);
         if (ctx && owner->ID() != player_db_actor::world_actor_id())

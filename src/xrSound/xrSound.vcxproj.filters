@@ -16,6 +16,15 @@
     <Filter Include="Source">
       <UniqueIdentifier>{1a016e10-ae18-4f0d-9ed2-40fcf254da83}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Core\miniaudio">
+      <UniqueIdentifier>{9e0c3b51-6f2d-4c1a-b7a4-2d8e5f10c201}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Target\miniaudio">
+      <UniqueIdentifier>{3a61d7c2-8b95-4e07-a1f3-5c9b2e40c201}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\miniaudio">
+      <UniqueIdentifier>{5b7d2c1e-9a40-4f63-8e21-3c0d6a9f200a}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Target">
       <UniqueIdentifier>{704dd21d-adae-4120-a40d-52b6f989eeac}</UniqueIdentifier>
     </Filter>
@@ -54,11 +63,53 @@
     <ClInclude Include="SoundRender_CoreA.h">
       <Filter>Core\OpenAL</Filter>
     </ClInclude>
+    <ClInclude Include="SoundRender_CoreNull.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Params.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="SoundRender_Emitter.h">
       <Filter>Emitter</Filter>
     </ClInclude>
     <ClInclude Include="SoundRender_Source.h">
       <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Formats.h">
+      <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Stream.h">
+      <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_CoreM.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Mixer.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Pan.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Reverb.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Echo.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Layout.h">
+      <Filter>Core\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_TargetM.h">
+      <Filter>Target\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_MiniaudioConfig.h">
+      <Filter>Source\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Miniaudio.h">
+      <Filter>Source\miniaudio</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Externals\miniaudio\miniaudio.h">
+      <Filter>Source\miniaudio</Filter>
     </ClInclude>
     <ClInclude Include="SoundRender_Target.h">
       <Filter>Target</Filter>
@@ -67,6 +118,9 @@
       <Filter>Target\OpenAL</Filter>
     </ClInclude>
     <ClInclude Include="SoundRender_Environment.h">
+      <Filter>Environment</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundRender_Probe.h">
       <Filter>Environment</Filter>
     </ClInclude>
     <ClInclude Include="SoundRender_Effects.h">
@@ -107,6 +161,9 @@
     <ClCompile Include="SoundRender_CoreA.cpp">
       <Filter>Core\OpenAL</Filter>
     </ClCompile>
+    <ClCompile Include="SoundRender_CoreNull.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="SoundRender_Emitter.cpp">
       <Filter>Emitter</Filter>
     </ClCompile>
@@ -118,6 +175,27 @@
     </ClCompile>
     <ClCompile Include="SoundRender_Source.cpp">
       <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Stream.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_CoreM.cpp">
+      <Filter>Core\miniaudio</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Mixer.cpp">
+      <Filter>Core\miniaudio</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Reverb.cpp">
+      <Filter>Core\miniaudio</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Echo.cpp">
+      <Filter>Core\miniaudio</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_TargetM.cpp">
+      <Filter>Target\miniaudio</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Miniaudio.cpp">
+      <Filter>Source\miniaudio</Filter>
     </ClCompile>
     <ClCompile Include="SoundRender_Target.cpp">
       <Filter>Target</Filter>
@@ -138,4 +216,4 @@
   <ItemGroup>
     <Natvis Include="..\OpenXRay.natvis" />
   </ItemGroup>
-</Project>
+</Project>

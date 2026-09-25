@@ -8,12 +8,11 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
-extern u32 psSoundModel;
 extern float psSoundVEffects;
 
 void CSoundRender_Emitter::set_position(const Fvector& pos)
 {
-    if (source()->channels_num() == 1)
+    if (source()->channels_num() == 1 || bDownmix) // net202: сведённый в моно - в мире
         p_source.position = pos;
     else
         p_source.position.set(0, 0, 0);
@@ -124,6 +123,9 @@ void CSoundRender_Emitter::set_cursor(u32 p)
         u32 bt = ((CSoundRender_Source*)owner_data->handle)->bytes_total();
         if (m_stream_cursor >= m_cur_handle_cursor + bt)
         {
+            // net200: поток открыт на прежнем файле - fill_data переоткроет его
+            // на новом (раньше читался старый файл по курсорам нового).
+            ++m_source_generation;
             SoundRender->i_destroy_source((CSoundRender_Source*)owner_data->handle);
             owner_data->handle = SoundRender->i_create_source(owner_data->fn_attached[0].c_str());
             owner_data->fn_attached[0] = owner_data->fn_attached[1];
@@ -148,9 +150,14 @@ void CSoundRender_Emitter::move_cursor(int offset)
 
 void CSoundRender_Emitter::fill_data(void* dest, u32 offset, u32 size)
 {
-    if (!ovf)
-        ovf = source()->open();
-    source()->decompress(dest, offset, size, ovf);
+    if (stream && m_stream_generation != m_source_generation)
+        source()->close(stream); // net200: источник сменился (attach_tail)
+    if (!stream)
+    {
+        stream = source()->open();
+        m_stream_generation = m_source_generation;
+    }
+    source()->decompress(dest, offset, size, stream);
 }
 
 void CSoundRender_Emitter::fill_block(void* ptr, u32 size)

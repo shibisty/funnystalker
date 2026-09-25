@@ -9,6 +9,14 @@ protected:
     bool rendering{};
     float priority{ -1 };
 
+    // net202: каналов на голосе - у источника, или 1, если эмиттер сводится
+    // в моно (многоканальный звук у объекта в мире). Решается в start().
+    u16 m_channels{};
+    bool m_downmix{};
+    xr_vector<u8> m_mono;
+    // Следующий блок подкачки эмиттера - сведённый в моно, если надо.
+    std::pair<u8*, size_t> next_block();
+
 public:
     CSoundRender_Target() = default;
     virtual ~CSoundRender_Target() = default;

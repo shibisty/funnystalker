@@ -69,6 +69,8 @@ void CCustomOutfit::Load(LPCSTR section)
     m_HitTypeProtection[ALife::eHitTypePhysicStrike] = pSettings->read_if_exists<float>(
         section, "physic_strike_protection", m_HitTypeProtection[ALife::eHitTypeStrike]);
     m_HitTypeProtection[ALife::eHitTypeLightBurn] = m_HitTypeProtection[ALife::eHitTypeBurn];
+    // net221 (S6): защита слуха от оглушения (0..1, нет строки - 0).
+    m_hearing_protection = pSettings->read_if_exists<float>(section, "hearing_protection", 0.0f);
 
     if (pSettings->line_exist(section, "hit_fraction_actor"))
     {

@@ -33,6 +33,19 @@ public:
 
     void object_relcase(IGameObject* obj) override;
 
+    // net203 (S5): лучи probe среды (SoundRender_Probe.h) из P по CFORM
+    // уровня. distance - ray_count длин, промах - sound_probe::max_range.
+    // false - геометрии нет.
+    // net222: outward (если есть) - луч ушёл наружу: промах или над точкой
+    // попадания небо (луч вверх оттуда не упёрся за 30 м) - проём.
+    bool probe(const Fvector& P, float* distance, bool* outward = nullptr);
+    // net210: луч из P по CFORM уровня; false - промах или нет геометрии.
+    bool ray(const Fvector& P, const Fvector& dir, float range, float& distance);
+    // Среда задана явно: level.snd_env или скрипт (set_user_env) - главнее probe.
+    [[nodiscard]] bool has_env_source() const { return bUserEnvironment || geom_ENV; }
+    // net207: номер геометрии - растёт при смене CFORM (кэш сред источников).
+    [[nodiscard]] u32 geometry_generation() const { return m_geometry_generation; }
+
 public:
     CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
 
@@ -63,4 +76,5 @@ private:
     CSoundRender_Environment s_user_environment;
 
     int m_iPauseCounter{ 1 };
+    u32 m_geometry_generation{}; // net207
 };

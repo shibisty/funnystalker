@@ -1128,8 +1128,21 @@ float CActor::currentFOV()
     }
 }
 
+// net221 (S6): защита слуха актёра - костюм и шлем (1 - (1 - a)(1 - b)).
+static float actor_hearing_protection(CActor& actor)
+{
+    float open = 1.f;
+    if (const CCustomOutfit* outfit = actor.GetOutfit())
+        open *= 1.f - std::clamp(outfit->m_hearing_protection, 0.f, 1.f);
+    if (const CHelmet* helmet = smart_cast<CHelmet*>(actor.inventory().ItemFromSlot(HELMET_SLOT)))
+        open *= 1.f - std::clamp(helmet->m_hearing_protection, 0.f, 1.f);
+    return 1.f - open;
+}
+
 void CActor::UpdateCL()
 {
+    if (GEnv.Sound && Level().CurrentViewEntity() == this) // net221
+        GEnv.Sound->set_hearing_protection(actor_hearing_protection(*this));
     if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
         mp::server::talk::update(*server, *this); // net162: разговор удалённого игрока прерван на сервере
     if (g_Alive() && Level().CurrentViewEntity() == this)

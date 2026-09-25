@@ -57,6 +57,9 @@ void CSoundMemoryManager::reinit()
     m_last_sound_time = 0;
     m_sound_threshold = m_min_sound_threshold;
     VERIFY(_valid(m_sound_threshold));
+    m_deaf_dose = 0.f; // net221
+    m_deaf_time = Device.dwTimeGlobal;
+    m_deaf_reported = false;
 #ifdef USE_SELECTED_SOUND
     xr_delete(m_selected_sound);
 #endif
@@ -69,6 +72,7 @@ void CSoundMemoryManager::reload(LPCSTR section)
     m_self_sound_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_sound_factor", 0.f);
     m_sound_decrease_quant = READ_IF_EXISTS(pSettings, r_u32, section, "self_decrease_quant", 250);
     m_decrease_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_decrease_factor", .95f);
+    m_hearing_protection = READ_IF_EXISTS(pSettings, r_float, section, "hearing_protection", 0.f); // net221
 
     LPCSTR sound_perceive_section = READ_IF_EXISTS(pSettings, r_string, section, "sound_perceive_section", section);
     m_weapon_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "weapon", 10.f);
@@ -113,6 +117,47 @@ void CSoundMemoryManager::enable(const IGameObject* object, bool enable)
 }
 
 IC bool is_sound_type(int s, const ESoundTypes& t) { return ((s & t) == t); }
+
+// net221 (S6): оглушение НПС, см. sound_memory_manager.h.
+float CSoundMemoryManager::deafness()
+{
+    const u32 now = Device.dwTimeGlobal;
+    if (now != m_deaf_time)
+    {
+        m_deaf_dose *= std::exp(-float(now - m_deaf_time) / 4000.f);
+        m_deaf_time = now;
+    }
+    const float t = std::clamp((m_deaf_dose - 2.f) / 8.f, 0.f, 1.f);
+    return t * t * (3.f - 2.f * t);
+}
+
+void CSoundMemoryManager::add_deafness(
+    const IGameObject* object, int sound_type, const Fvector& position, float sound_power)
+{
+    const bool shot = is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING);
+    const bool blast = is_sound_type(sound_type, SOUND_TYPE_WORLD_OBJECT_EXPLODING);
+    if (!shot && !blast)
+        return;
+    // Близость: громкость на 1 м у выстрела держится до 5 м, у взрыва до 15 м.
+    const float ref = blast ? 15.f : 5.f;
+    const float distance = std::max(position.distance_to(m_object->Position()), 0.5f);
+    const float received = std::min(sound_power, 2.f) * std::min(1.f, ref / distance);
+    const float outdoor = GEnv.Sound ? GEnv.Sound->outdoor_at(m_object->Position()) : -1.f;
+    const float env = outdoor < 0.f ? 1.f : 2.5f + (0.35f - 2.5f) * outdoor;
+    deafness(); // довести забывание до сейчас
+    m_deaf_dose += received * received * env * (1.f - std::clamp(m_hearing_protection, 0.f, 1.f));
+    const float deaf = deafness();
+    if (deaf > 0.5f && !m_deaf_reported)
+    {
+        m_deaf_reported = true;
+        if (sound_census_enabled())
+            Msg("~ net221 npc deaf: [%s] deaf=%.2f dose=%.1f outdoor=%.2f (last from %s at %.1f m)",
+                m_object->cName().c_str(), deaf, m_deaf_dose, outdoor, object ? object->cName().c_str() : "world",
+                distance);
+    }
+    else if (deaf < 0.1f)
+        m_deaf_reported = false;
+}
 void CSoundMemoryManager::feel_sound_new(
     IGameObject* object, int sound_type, CSound_UserDataPtr user_data, const Fvector& position, float sound_power)
 {
@@ -145,6 +190,12 @@ void CSoundMemoryManager::feel_sound_new(
     CEntityAlive* entity_alive = m_object;
     if (!entity_alive->g_Alive())
         return;
+
+    // net221 (S6): оглушённый слышит хуже (до 10 раз тише); громкий звук сам
+    // добавляет дозу - после того, как услышан.
+    const float deaf = deafness();
+    add_deafness(object, sound_type, position, sound_power);
+    sound_power *= 1.f - 0.9f * deaf;
 
     VERIFY(_valid(sound_power));
     if (is_sound_type(sound_type, SOUND_TYPE_WEAPON))

@@ -7,7 +7,7 @@
 #include "SoundRender_Environment.h"
 #include "SoundRender_Scene.h"
 
-struct OggVorbis_File;
+class SoundStream; // net200
 
 class Task;
 
@@ -66,6 +66,9 @@ public:
     bool bStopping{};
     bool bRewind{};
     bool bIgnoringTimeFactor{};
+    bool bDownmix{}; // net202: многоканальный звук у объекта в мире - моно в 3D
+    bool m_propagated{}; // net211: задержка распространения уже учтена
+    u8 reverb_bus{}; // net207: шина реверба miniaudio (0 - среда слушателя)
     float fTimeStarted{}; // time of "Start"
     float fTimeToStop{}; // time to "Stop"
     float fTimeToPropagade{};
@@ -80,7 +83,11 @@ public:
     void move_cursor(int offset);
 
 private:
-    OggVorbis_File* ovf{};
+    SoundStream* stream{}; // net200: был OggVorbis_File*
+    // net200: поколение источника - меняется, когда attach_tail подменяет
+    // файл; поток другого поколения переоткрывается в fill_data.
+    u32 m_source_generation{};
+    u32 m_stream_generation{};
 
     xr_vector<u8> temp_buf[sdef_target_count_prefill];
     mutable std::atomic<Task*> prefill_task{}; // mutable: wait_prefill() const снимает указатель
@@ -134,6 +141,11 @@ public:
     float priority() const;
     void start(const ref_sound& _owner, u32 flags, float delay);
     void cancel(); // manager forces out of rendering
+    // net201: смена бэкенда - отдать голос, продолжить симуляцией.
+    void detach_target();
+    // net201: буферы подкачки под текущий формат источника (эмиттер мог
+    // начаться без голосов - null-бэкенд, - и тогда их нет).
+    void ensure_buffers();
     void update(float time, float dt);
     void render();
     bool update_culling(float dt);

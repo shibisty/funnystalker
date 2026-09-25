@@ -4,6 +4,10 @@
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Source.h"
 
+// net199: потолок усиления голоса. Громкость звука из файла или спутника
+// бывает больше 1 (взрывы - 2.0); OpenAL Soft принимает AL_GAIN > 1.
+static constexpr float s_max_gain = 4.f;
+
 CSoundRender_TargetA::CSoundRender_TargetA()
 {
 }
@@ -17,7 +21,7 @@ bool CSoundRender_TargetA::_initialize()
     {
         A_CHK(alSourcei(pSource, AL_LOOPING, AL_FALSE));
         A_CHK(alSourcef(pSource, AL_MIN_GAIN, 0.f));
-        A_CHK(alSourcef(pSource, AL_MAX_GAIN, 1.f));
+        A_CHK(alSourcef(pSource, AL_MAX_GAIN, s_max_gain)); // net199: громкость звука бывает > 1
         A_CHK(alSourcef(pSource, AL_GAIN, cache_gain));
         A_CHK(alSourcef(pSource, AL_PITCH, cache_pitch));
         return true;
@@ -45,12 +49,12 @@ void CSoundRender_TargetA::start(CSoundRender_Emitter* E)
     inherited::start(E);
 
     const auto& info = m_pEmitter->source()->data_info();
-    const bool mono = info.channels == 1;
 
-    if (info.format == SoundFormat::Float32)
-        dataFormat = mono ? AL_FORMAT_MONO_FLOAT32 : AL_FORMAT_STEREO_FLOAT32;
-    else
-        dataFormat = mono ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+    // net200: 1, 2, 4, 6, 8 каналов; источник, которого устройство не играет,
+    // не загружается (CSoundRender_Source::LoadWave), так что 0 здесь не бывает.
+    const auto* core = static_cast<const CSoundRender_CoreA*>(SoundRender);
+    dataFormat = core->al_format(m_channels, info.format == SoundFormat::Float32); // net202: сведённый - моно
+    VERIFY2(dataFormat, "sound: no OpenAL format for this channel count");
 
     sampleRate = info.samplesPerSec;
 }
@@ -156,7 +160,7 @@ void CSoundRender_TargetA::fill_parameters()
     A_CHK(alSourcef (pSource, AL_ROLLOFF_FACTOR,     psSoundRolloff));
 
     float _gain = m_pEmitter->smooth_volume;
-    clamp(_gain, EPS_S, 1.f);
+    clamp(_gain, EPS_S, s_max_gain); // net199: было до 1 - volume 2.0 из файла пропадал
     if (!fsimilar(_gain, cache_gain, 0.01f))
     {
         cache_gain = _gain;
@@ -175,14 +179,14 @@ void CSoundRender_TargetA::fill_parameters()
     }
 }
 
-void CSoundRender_TargetA::submit_buffer(ALuint BufferID) const
+void CSoundRender_TargetA::submit_buffer(ALuint BufferID)
 {
     R_ASSERT1_CURE(m_pEmitter, { return; });
-    const auto [data, dataSize] = m_pEmitter->obtain_block();
+    const auto [data, dataSize] = next_block(); // net202: сведённый в моно, если надо
     A_CHK(alBufferData(BufferID, dataFormat, data, static_cast<ALsizei>(dataSize), sampleRate));
 }
 
-void CSoundRender_TargetA::submit_all_buffers() const
+void CSoundRender_TargetA::submit_all_buffers()
 {
     for (const auto buffer : pBuffers)
         submit_buffer(buffer);

@@ -96,8 +96,66 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
         census.update_us_max = std::max(census.update_us_max, us);
     }
 
+    report_top_sounds(); // net213
+
     isLocked = false;
     Stats.Update.End();
+}
+
+// net213: -snd_diag, раз в 5 с: чаще всего запускаемые звуки и звуки, у
+// которых больше всего живых эмиттеров (голос / ждут / за стеной).
+void CSoundRender_Core::report_top_sounds()
+{
+    if (!sound_census_enabled() || fTimerPersistent_Value - m_top_report_time < 5.f)
+        return;
+    m_top_report_time = fTimerPersistent_Value;
+
+    xr_vector<std::pair<const CSound_source*, std::pair<u32, u32>>> plays;
+    sound_play_top(plays);
+    std::sort(plays.begin(), plays.end(),
+        [](const auto& a, const auto& b) { return a.second.first > b.second.first; });
+    string1024 line = "";
+    for (size_t i = 0; i < plays.size() && i < 6; ++i)
+    {
+        string128 one;
+        xr_sprintf(one, " %s=%u(rw%u)", plays[i].first->file_name(), plays[i].second.first, plays[i].second.second);
+        xr_strcat(line, one);
+    }
+    const u32 dropped = sound_play_dropped(); // net215
+    if (!plays.empty() || dropped)
+        Msg("~ snd.top plays/5s:%s | dropped(>40/s per file)=%u", line, dropped);
+
+    struct Live
+    {
+        u32 count{}, voiced{}, waiting{}, occluded{};
+        float distance{};
+    };
+    xr_unordered_map<const CSoundRender_Source*, Live> live;
+    for (CSoundRender_Scene* scene : m_scenes)
+        for (CSoundRender_Emitter* E : scene->get_emitters())
+        {
+            if (!E->owner_data)
+                continue;
+            Live& l = live[E->source()];
+            ++l.count;
+            l.voiced += E->target ? 1u : 0u;
+            l.waiting += E->m_current_state == CSoundRender_Emitter::stStartingDelayed ? 1u : 0u;
+            l.occluded += !E->b2D && E->occluder_volume < 0.99f ? 1u : 0u;
+            l.distance += E->b2D ? 0.f : listener_position().distance_to(E->p_source.position);
+        }
+    xr_vector<std::pair<const CSoundRender_Source*, Live>> list(live.begin(), live.end());
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.second.count > b.second.count; });
+    line[0] = 0;
+    for (size_t i = 0; i < list.size() && i < 6; ++i)
+    {
+        const Live& l = list[i].second;
+        string256 one;
+        xr_sprintf(one, " %s=%u(voice%u wait%u occ%u %.0fm)", list[i].first->file_name(), l.count, l.voiced,
+            l.waiting, l.occluded, l.distance / float(l.count));
+        xr_strcat(line, one);
+    }
+    if (!list.empty())
+        Msg("~ snd.top live:%s", line);
 }
 
 void CSoundRender_Core::render()
