@@ -193,7 +193,7 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     return (CScriptEntity::net_Spawn(DC) && R);
 }
 
-void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
     if (!do_colide)
     {
@@ -1739,13 +1739,13 @@ void CCar::CarExplode()
     if (CPHDestroyable::CanDestroy())
         CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
 }
-// void CCar::object_contactCallbackFun(bool& do_colide,dContact& c,SGameMtl * ,SGameMtl * )
+// void CCar::object_contactCallbackFun(bool& do_colide,ph::Contact& c,SGameMtl * ,SGameMtl * )
 //{
 //
 //	dxGeomUserData *l_pUD1 = NULL;
 //	dxGeomUserData *l_pUD2 = NULL;
-//	l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-//	l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
+//	l_pUD1 = c.data1();
+//	l_pUD2 = c.data2();
 //
 //	if(! l_pUD1) return;
 //	if(!l_pUD2) return;

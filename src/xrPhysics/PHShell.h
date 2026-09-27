@@ -111,8 +111,8 @@ public:
     virtual void setMass(float M);
 
     virtual void setMass1(float M);
-    virtual void setEquelInertiaForEls(const dMass& M);
-    virtual void addEquelInertiaToEls(const dMass& M);
+    void setEquelInertiaForEls(const dMass& M); // net239: не в интерфейсе CPhysicsShell
+    void addEquelInertiaToEls(const dMass& M);
     virtual void MassAddBox(float mass, const Fvector& full_size);
     virtual float getMass();
     virtual void setDensity(float M);

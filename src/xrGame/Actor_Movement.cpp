@@ -49,6 +49,9 @@ constexpr float SDK_AIR_ACCEL = 12.f;  // безразмерный коэффи�
 // Три обычные скорости бега - это уже быстро, но с этим ещё можно воевать.
 constexpr float SDK_AIR_MAX = 12.f;    // метров в секунду
 
+// net248: Fun Mod - прыжок дольше: скорость вверх ×1.25 (высота ×1.56, полёт ×1.25)
+constexpr float SDK_FUN_JUMP = 1.25f;
+
 void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
 {
     // Lookout
@@ -84,7 +87,10 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
     // тоже, поэтому развернувшись на месте ты всё равно улетал туда, куда бежал
     // раньше. Скорость - это модуль; куда её направить, решает уже разгон в
     // воздухе, а он идёт по текущему взгляду.
-    if (xrGameFunMode())
+    // net248: на физике Jolt разгон в воздухе считает физика (правила Source) во всех
+    // режимах - игровой разгон Fun Mod не нужен
+    const bool jolt_move = character_physics_support()->movement()->JoltMove();
+    if (xrGameFunMode() && !jolt_move)
     {
         if (mstate_real & (mcJump | mcFall))
         {
@@ -117,7 +123,9 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
         // на время mcLanding actor теряет спринт (см. блок ниже, где mcSprint
         // снимается, как только isActorAccelerated даёт false), и разогнаться
         // заново он успевает не всегда. Банихоп без этого не банихоп.
-        if (xrGameFunMode())
+        // net248: на физике Jolt мягкое приземление тоже без задержки (банни-хоп во всех
+        // режимах); ушибся (mcLanding2) - задержка остаётся
+        if (xrGameFunMode() || (jolt_move && !(mstate_real & mcLanding2)))
             m_fLandingTime = 0.f;
 
         m_fLandingTime -= dt;
@@ -297,7 +305,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             // Скорость переносится, но НЕ прибавляется: прыжок сам по себе не
             // разгоняет. Прибавить можно только в воздухе, довернув мышью, -
             // это и есть техника, а не кнопка.
-            if (xrGameFunMode() && m_sdk_air_speed > EPS_S)
+            if (xrGameFunMode() && m_sdk_air_speed > EPS_S && !character_physics_support()->movement()->JoltMove())
             {
                 Fvector velocity = character_physics_support()->movement()->GetVelocity();
                 const float speed = _sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
@@ -314,6 +322,10 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
                     character_physics_support()->movement()->SetVelocity(velocity);
                 }
             }
+
+            // net248: Fun Mod - прыжок дольше и выше (скорость вверх ×SDK_FUN_JUMP)
+            character_physics_support()->movement()->SetJumpUpVelocity(
+                pSettings->r_float(cNameSect(), "jump_speed") * (xrGameFunMode() ? SDK_FUN_JUMP : 1.f));
 
             mstate_real |= mcJump;
             m_bJumpKeyPressed = TRUE;
@@ -348,8 +360,8 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             mstate_real |= mcSprint;
         else
             mstate_real &= ~mcSprint;
-        const bool keep_sprint = xrGameFunMode() && (mstate_real & (mcJump | mcFall))
-            && (mstate_wf & mcFwd);
+        const bool keep_sprint = (xrGameFunMode() || character_physics_support()->movement()->JoltMove())
+            && (mstate_real & (mcJump | mcFall)) && (mstate_wf & mcFwd);
         if (!keep_sprint
             && (!(mstate_real & (mcFwd | mcLStrafe | mcRStrafe)) || mstate_real & (mcCrouch | mcClimb)
                 || !isActorAccelerated(mstate_wf, IsZoomAimingMode())))
@@ -374,7 +386,14 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             if (scale > EPS)
             {
                 scale = m_fWalkAccel / scale;
-                if (bAccelerated)
+                // net249: в приседе - скорость шага, бег её не меняет (было ×crouch_coef 0.3
+                // от бега: 1.1 м/с против 1.9 шагом)
+                if (mstate_real & mcCrouch)
+                {
+                    if (mstate_real & mcBack)
+                        scale *= m_fWalkBackFactor;
+                }
+                else if (bAccelerated)
                     if (mstate_real & mcBack)
                         scale *= m_fRunBackFactor;
                     else
@@ -382,8 +401,6 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
                 else if (mstate_real & mcBack)
                     scale *= m_fWalkBackFactor;
 
-                if (mstate_real & mcCrouch)
-                    scale *= m_fCrouchFactor;
                 if (mstate_real & mcClimb)
                     scale *= m_fClimbFactor;
                 if (mstate_real & mcSprint)
@@ -918,7 +935,8 @@ bool CActor::CanJump()
 {
     // Fun Mod: банихоп. Убраны задержка m_fJumpTime и требование отпустить
     // клавишу - именно они и превращают серию прыжков в шаг с остановками.
-    if (xrGameFunMode())
+    // net248: на физике Jolt - банни-хоп во всех режимах (прыжок держится клавишей)
+    if (xrGameFunMode() || character_physics_support()->movement()->JoltMove())
         return !character_physics_support()->movement()->PHCapture() && !IsZoomAimingMode();
 
     bool can_Jump = !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump) == 0) &&

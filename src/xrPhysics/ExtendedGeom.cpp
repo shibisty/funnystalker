@@ -1,8 +1,9 @@
 #include "StdAfx.h"
 #include "ExtendedGeom.h"
 #include "dcylinder/dCylinder.h"
-bool IsCyliderContact(const dContact& c)
+bool IsCyliderContact(const ph::Contact& contact)
 {
+    const dContact& c = ode_contact(contact);
     int geomClass = -1;
     if (dGeomGetBody(c.geom.g1))
     {

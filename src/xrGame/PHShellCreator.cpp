@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "PHShellCreator.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net245
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
 #include "Include/xrRender/Kinematics.h"
@@ -20,7 +21,7 @@ void CPHShellSimpleCreator::CreatePhysicsShell()
 
     phys_shell_verify_object_model(*owner);
 
-    owner->PPhysicsShell() = P_create_Shell();
+    owner->PPhysicsShell() = P_create_ItemShell(pKinematics); // net245: Jolt при ph_backend jolt
 #ifdef DEBUG
     owner->PPhysicsShell()->dbg_obj = owner;
 #endif

@@ -88,6 +88,7 @@ public:
 private:
     ContactCallbackFun* m_default_contact_shotmark;
     ContactCallbackFun* m_default_character_contact_shotmark;
+    CharacterImpactFun* m_character_impact{nullptr}; // net252
     PhysicsStepTimeCallback* physics_step_time_callback;
 
 public:
@@ -130,6 +131,8 @@ public:
     ContactCallbackFun* default_character_contact_shotmark() { return m_default_character_contact_shotmark; }
     void set_default_contact_shotmark(ContactCallbackFun* f) { m_default_contact_shotmark = f; }
     void set_default_character_contact_shotmark(ContactCallbackFun* f) { m_default_character_contact_shotmark = f; }
+    CharacterImpactFun* character_impact_callback() { return m_character_impact; } // net252
+    void set_character_impact_callback(CharacterImpactFun* f) { m_character_impact = f; }
     void NetRelcase(CPhysicsShell* s);
     CObjectSpace& ObjectSpace()
     {

@@ -129,6 +129,9 @@
     <ClCompile Include="FTimer.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
+    <ClCompile Include="frame_census.cpp">
+      <Filter>Kernel</Filter>
+    </ClCompile>
     <ClCompile Include="xrCore.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
@@ -342,6 +345,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FTimer.h">
+      <Filter>Kernel</Filter>
+    </ClInclude>
+    <ClInclude Include="frame_census.h">
+      <Filter>Kernel</Filter>
+    </ClInclude>
+    <ClInclude Include="frame_census_math.h">
       <Filter>Kernel</Filter>
     </ClInclude>
     <ClInclude Include="resource.h">

@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net224
+#include <optional> // net225
+#include <string>
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 
@@ -141,7 +144,14 @@ void CObjectList::SingleUpdate(IGameObject* O)
 
     // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (CObjectList::SingleUpdate)", Device.dwFrame, dynamic_cast<void*>(O));
 
-    O->UpdateCL();
+    {
+        // net224: UpdateCL по классу; net225: дольше 15 мс - строкой с именем объекта
+        frame_census::SlowScope census_scope("ucl", typeid(*O).name(),
+            [name = frame_census::enabled() ? O->cName() : shared_str(), id = O->ID()] {
+                return xr_string(name.c_str() ? name.c_str() : "?") + " #" + std::to_string(id).c_str();
+            });
+        O->UpdateCL();
+    }
 
     VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
 #if 0 // ndef DEBUG
@@ -281,18 +291,24 @@ void CObjectList::Update(bool bForce)
                 (*i)->SetCrowUpdateFrame(u32(-1));
             }
 
-            for (IGameObject** i = b; i != e; ++i)
             {
-                (*i)->PreUpdateCL();
-                SingleUpdate(*i);
+                frame_census::Scope census_scope("objlist", "update_loop"); // net225
+                for (IGameObject** i = b; i != e; ++i)
+                {
+                    (*i)->PreUpdateCL();
+                    SingleUpdate(*i);
+                }
             }
 
             //--#SM+#-- PostUpdateCL для всех клиентских объектов [for crowed and non-crowed]
-            for (auto& object : objects_active)
-                object->PostUpdateCL(false);
+            {
+                frame_census::Scope census_scope("objlist", "post_update"); // net225
+                for (auto& object : objects_active)
+                    object->PostUpdateCL(false);
 
-            for (auto& object : objects_sleeping)
-                object->PostUpdateCL(true);
+                for (auto& object : objects_sleeping)
+                    object->PostUpdateCL(true);
+            }
 
             stats.Update.End();
         }
@@ -302,19 +318,38 @@ void CObjectList::Update(bool bForce)
     if (!destroy_queue.empty())
     {
         ZoneScopedN("net_Relcase");
+        // net225: снятие ссылок на уходящие объекты - у всех живых
+        std::optional<frame_census::Scope> census_relcase;
+        if (frame_census::enabled())
+            census_relcase.emplace("objlist", "relcase");
 
         // Info
-        for (Objects::iterator oit = objects_active.begin(); oit != objects_active.end(); ++oit)
-            for (int it = destroy_queue.size() - 1; it >= 0; it--)
-            {
-                (*oit)->net_Relcase(destroy_queue[it]);
-            }
-        for (Objects::iterator oit = objects_sleeping.begin(); oit != objects_sleeping.end(); ++oit)
-            for (int it = destroy_queue.size() - 1; it >= 0; it--)
-                (*oit)->net_Relcase(destroy_queue[it]);
+        {
+            frame_census::Scope census_scope("relcase", "active"); // net228
+            for (Objects::iterator oit = objects_active.begin(); oit != objects_active.end(); ++oit)
+                for (int it = destroy_queue.size() - 1; it >= 0; it--)
+                {
+                    (*oit)->net_Relcase(destroy_queue[it]);
+                }
+        }
+        {
+            frame_census::Scope census_scope("relcase", "sleeping"); // net228
+            for (Objects::iterator oit = objects_sleeping.begin(); oit != objects_sleeping.end(); ++oit)
+                for (int it = destroy_queue.size() - 1; it >= 0; it--)
+                    (*oit)->net_Relcase(destroy_queue[it]);
+        }
+        if (frame_census::enabled()) // net228: сколько уходит и сколько объектов их снимают
+        {
+            frame_census::add_count("relcase", "destroyed", destroy_queue.size());
+            frame_census::add_count("relcase", "objects", objects_active.size() + objects_sleeping.size());
+        }
 
-        for (int it = destroy_queue.size() - 1; it >= 0; it--)
-            g_pGameLevel->Sound->object_relcase(destroy_queue[it]);
+        {
+            frame_census::Scope census_scope("relcase", "sound"); // net228
+            for (int it = destroy_queue.size() - 1; it >= 0; it--)
+                g_pGameLevel->Sound->object_relcase(destroy_queue[it]);
+        }
+        const u64 census_callbacks = frame_census::enabled() ? frame_census::now_ns() : 0; // net228
 
         RELCASE_CALLBACK_VEC::iterator it = m_relcase_callbacks.begin();
         const RELCASE_CALLBACK_VEC::iterator ite = m_relcase_callbacks.end();
@@ -328,10 +363,18 @@ void CObjectList::Update(bool bForce)
             }
         }
 
+        if (census_callbacks)
+            frame_census::add_time("relcase", "callbacks", frame_census::now_ns() - census_callbacks);
+        census_relcase.reset();
         // Destroy
         for (int it = destroy_queue.size() - 1; it >= 0; it--)
         {
             IGameObject* O = destroy_queue[it];
+            // net225: net_Destroy + удаление; дольше 15 мс - строкой с именем
+            frame_census::SlowScope census_destroy("objlist", "destroy",
+                [name = frame_census::enabled() ? O->cName() : shared_str(), id = O->ID()] {
+                    return xr_string(name.c_str() ? name.c_str() : "?") + " #" + std::to_string(id).c_str();
+                });
 // Msg ("Object [%x]", O);
 #ifdef DEBUG
             if (debug_destroy)

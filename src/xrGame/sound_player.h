@@ -64,6 +64,15 @@ public:
         // shared_str takes str_container's global lock - the same one the game
         // thread touches constantly.
         static void enumerate(const CSoundCollectionParams& params, xr_vector<xr_string>& names);
+        // net227: прогрев коллекции для скриптов (sound_theme) на потоке прогрева
+        // голосов: имена и источники звука готовы до того, как init_npc зовёт
+        // add_sound на игровом потоке. false - уже прогрета или в очереди.
+        static bool prefetch_async(const CSoundCollectionParams& params);
+        // Главный поток: идут ли ещё прогревы, поставленные prefetch_async.
+        static bool prefetch_pending();
+        // CLevel::CLevel (stalker_voice_warmup::on_level_create): забыть,
+        // что прогревали, - источники могли уйти вместе с прошлым уровнем.
+        static void prefetch_reset();
         ~CSoundCollection();
         IC ref_sound* add(ESoundTypes type, LPCSTR name) const;
         const ref_sound& random(u32 id);

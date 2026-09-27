@@ -12,7 +12,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IActivationShape.h"
 
-#include "xrPhysics/Geometry.h"
+#include "xrPhysics/PhysicsGeomOps.h" // net240: было Geometry.h (ODE)
 
 #include "xrPhysics/IPHCapture.h"
 
@@ -544,7 +544,7 @@ void dbg_draw_geoms(xr_vector<CODEGeom*>& m_weapon_geoms)
     {
         CODEGeom* g = (*ii);
 
-        g->dbg_draw(0.01f, color_xrgb(0, 255, 100), Flags32());
+        PHGeomDbgDraw(g, 0.01f, color_xrgb(0, 255, 100), Flags32());
     }
 }
 #endif
@@ -900,15 +900,18 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     VERIFY(!m_weapon_geoms.empty());
     xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
     Fmatrix m0;
-    (*ii)->get_xform(m0);
+    PHGeomGetXform(*ii, m0);
     CPhysicsElement* root = m_active_item_obj->PPhysicsShell()->get_ElementByStoreOrder(0);
     CODEGeom* rg = root->geometry(0);
-    VERIFY(rg);
-    Fmatrix m1;
-    rg->get_xform(m1);
-
     Fmatrix me;
     root->GetGlobalTransformDynamic(&me);
+    // net245: у оболочки предмета на Jolt нет CODEGeom - первая форма считается в начале
+    // элемента (оружие встанет в руку со сдвигом на смещение формы от корневой кости)
+    Fmatrix m1;
+    if (rg)
+        PHGeomGetXform(rg, m1);
+    else
+        m1.set(me);
 
     Fmatrix m1_to_e = Fmatrix().mul_43(Fmatrix().invert(m1), me);
 
@@ -922,8 +925,7 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
         // g->dbg_draw( 0.01f, color_xrgb( 0, 0, 255 ), Flags32() );
 
         m_weapon_attach_bone->remove_geom(g);
-        g->destroy();
-        xr_delete(g);
+        PHGeomDestroy(g);
     }
 
     // m_active_item_obj->PPhysicsShell()->dbg_draw_geometry( 0.2f, color_xrgb( 255, 0, 100 ) );
@@ -1028,7 +1030,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
         CODEGeom* g = (*ii);
         // g->dbg_draw( 0.01f, color_xrgb( 255, 0, 0 ), Flags32() );
         weapon_element->remove_geom(g);
-        g->set_bone_id(weapon_attach_bone->m_SelfID);
+        PHGeomSetBoneId(g, weapon_attach_bone->m_SelfID);
         weapon_attach_bone->add_geom(g);
         // g->dbg_draw( 0.01f, color_xrgb( 0, 255, 0 ), Flags32() );
     }

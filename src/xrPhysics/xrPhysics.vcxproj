@@ -78,9 +78,14 @@
     <ClCompile Include="PHStaticGeomShell.cpp" />
     <ClCompile Include="phvalide.cpp" />
     <ClCompile Include="PHWorld.cpp" />
+    <ClCompile Include="PHJoltProbe.cpp" />
+    <ClCompile Include="PHJoltWorld.cpp" />
+    <ClCompile Include="PHJoltShell.cpp" />
     <ClCompile Include="PHWorldScript.cpp" />
     <ClCompile Include="Physics.cpp" />
     <ClCompile Include="PhysicsExternalCommon.cpp" />
+    <ClCompile Include="PhysicsContact.cpp" />
+    <ClCompile Include="PhysicsGeomOps.cpp" />
     <ClCompile Include="PhysicsShell.cpp" />
     <ClCompile Include="PhysicsShellAnimator.cpp" />
     <ClCompile Include="PhysicsShellScript.cpp" />
@@ -172,9 +177,17 @@
     <ClInclude Include="phvalide.h" />
     <ClInclude Include="PHValideValues.h" />
     <ClInclude Include="PHWorld.h" />
+    <ClInclude Include="PHJoltProbe.h" />
+    <ClInclude Include="PHJoltWorld.h" />
+    <ClInclude Include="PHJoltShell.h" />
+    <ClInclude Include="PHItemShell.h" />
     <ClInclude Include="Physics.h" />
     <ClInclude Include="PhysicsCommon.h" />
     <ClInclude Include="PhysicsExternalCommon.h" />
+    <ClInclude Include="PhysicsContact.h" />
+    <ClInclude Include="PhysicsGeomData.h" />
+    <ClInclude Include="PhysicsGeomOps.h" />
+    <ClInclude Include="IPHCharacter.h" />
     <ClInclude Include="PhysicsShell.h" />
     <ClInclude Include="PhysicsShellAnimator.h" />
     <ClInclude Include="PhysicsShellAnimatorBoneData.h" />
@@ -217,6 +230,13 @@
     </ProjectReference>
     <ProjectReference Include="$(xrExternals)ODE.vcxproj">
       <Project>{1bf75feb-87dd-486c-880b-227987d191c2}</Project>
+    </ProjectReference>
+    <!-- net243: мир Jolt (статические библиотеки - обе, ссылки не транзитивны) -->
+    <ProjectReference Include="jolt\xrPhysicsJolt.vcxproj">
+      <Project>{97219887-aaab-4c75-a9dd-27b4cc8ab28b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)jolt-proj\jolt.vcxproj">
+      <Project>{f740e896-7277-42f2-87b2-37890ed06863}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrEngine\xrEngine.vcxproj">
       <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>

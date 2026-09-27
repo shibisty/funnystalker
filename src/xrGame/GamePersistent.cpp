@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
 #include "GamePersistent.h"
 #include "renderer_switch_holder.h" // держатели объектов рендера при hot switch
 #include "xrCore/FMesh.hpp"
@@ -614,12 +615,16 @@ void CGamePersistent::OnFrame()
 
     if (!Device.Paused())
     {
+        frame_census::Scope census_scope("gp", "sheduler"); // net224: по классам - в shed
         Engine.Sheduler.Update();
     }
 
     // update weathers ambient
     if (!Device.Paused())
+    {
+        frame_census::Scope census_scope("gp", "weather"); // net224
         WeathersUpdate();
+    }
 
     if (0 != pDemoFile)
     {

@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
+#include "spawn_census.h" // net229
 #include "xrGame.h" // правка на ходу: пока держим, ИИ не думает
 #include "ai_stalker.h"
 #include "xrCore/Threading/TaskManager.hpp" // deferred voice loading
@@ -751,7 +753,10 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     sight().update();
     Exec_Look(.001f);
 
-    m_pPhysics_support->in_NetSpawn(e);
+    {
+        spawn_census::Part census_part("char_physics", "stalker", &spawn_census::Parts::char_physics_ns); // net229
+        m_pPhysics_support->in_NetSpawn(e);
+    }
 
     return (true);
 }
@@ -1065,6 +1070,7 @@ void CAI_Stalker::net_Import(NET_Packet& P)
 
 void CAI_Stalker::update_object_handler()
 {
+    frame_census::Scope census_scope("ai", "object_handler"); // net224
     if (!g_Alive())
         return;
 

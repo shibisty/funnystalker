@@ -10,6 +10,13 @@ class CGameMtlLibrary;
 class CPhysicsShell;
 class CPHCondition;
 class CPHAction;
+class IPhysicsShellHolder;
+
+// net252: удар предметом по персонажу (мир Jolt) - игра решает, что с ним делать (урон,
+// толчок; дальше - падение). contact_speed - как у удара о тело в ODE (UpdateDynamicDamage),
+// dir - куда толкает персонажа, impulse - переданный импульс, Н·с.
+using CharacterImpactFun = void(IPhysicsShellHolder* character, IPhysicsShellHolder* object, float contact_speed,
+    const Fvector& position, const Fvector& dir, float impulse);
 
 class IPHWorld
 {
@@ -51,6 +58,7 @@ public:
     virtual void StepNumIterations(int num_it) = 0;
     virtual void set_default_contact_shotmark(ContactCallbackFun* f) = 0;
     virtual void set_default_character_contact_shotmark(ContactCallbackFun* f) = 0;
+    virtual void set_character_impact_callback(CharacterImpactFun* f) = 0; // net252
     virtual void set_step_time_callback(PhysicsStepTimeCallback* cb) = 0;
     virtual void AddCall(CPHCondition* c, CPHAction* a) = 0;
     virtual const PHWorldStatistics& GetStats() = 0;

@@ -10,7 +10,7 @@
 #include "entity_alive.h"
 
 struct SGameMtl;
-struct dContact;
+namespace ph { class Contact; } // net237: контакт без типов ODE
 
 using ALIVE_LIST = xr_vector<CEntityAlive*>;
 
@@ -42,7 +42,7 @@ protected:
     virtual void UpdateCLChild();
 
     static void ObjectContactCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
     //столкновение мочалки с сущностью
     void BastCollision(CEntityAlive* pEntityAlive);
 

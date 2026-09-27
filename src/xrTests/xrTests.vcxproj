@@ -42,6 +42,9 @@
     <ClCompile Include="test_sound_params.cpp" />
     <ClCompile Include="test_sound_formats.cpp" />
     <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_frame_census.cpp" />
+    <ClCompile Include="test_skeleton.cpp" />
+    <ClCompile Include="test_physics_jolt.cpp" />
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
@@ -106,6 +109,19 @@
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
       <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrAnimation\xrAnimation.vcxproj">
+      <Project>{0cad5427-8489-4653-9cc3-724e2bc2efe2}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)utils\xrMiscMath\xrMiscMath.vcxproj">
+      <Project>{7885cf3c-ee04-4c67-9467-1fbf9a36b037}</Project>
+    </ProjectReference>
+    <!-- net242: мир Jolt (статические библиотеки - обе, ссылки не транзитивны) -->
+    <ProjectReference Include="$(SolutionDir)xrPhysics\jolt\xrPhysicsJolt.vcxproj">
+      <Project>{97219887-aaab-4c75-a9dd-27b4cc8ab28b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\jolt-proj\jolt.vcxproj">
+      <Project>{f740e896-7277-42f2-87b2-37890ed06863}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

@@ -28,7 +28,7 @@ class IKinematics;
 class shared_str;
 typedef u32 CLClassBits;
 typedef u32 CLBits;
-struct dMass;
+// net239 (P1.3): тензор масс ODE (dMass) из интерфейса убран - он нужен только внутри xrPhysics
 struct SAllDDOParams;
 struct Fcylinder;
 struct Fsphere;
@@ -161,8 +161,6 @@ public:
     virtual void set_ParentElement(CPhysicsElement* p) = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void set_BoxMass(const Fobb& box, float mass) = 0;
-    virtual void setInertia(const dMass& M) = 0;
-    virtual void addInertia(const dMass& M) = 0;
     virtual void setMassMC(float M, const Fvector& mass_center) = 0;
     virtual void applyImpulseVsMC(const Fvector& pos, const Fvector& dir, float val) = 0;
     virtual void applyImpulseVsGF(const Fvector& pos, const Fvector& dir, float val) = 0;
@@ -181,7 +179,6 @@ public:
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
-    virtual dMass* getMassTensor() = 0;
     virtual void get_MaxAreaDir(Fvector& dir) = 0;
     virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
     virtual void Fix() = 0;
@@ -375,8 +372,6 @@ public:
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void setMass1(float M) = 0;
     virtual void SmoothElementsInertia(float k) = 0;
-    virtual void setEquelInertiaForEls(const dMass& M) = 0;
-    virtual void addEquelInertiaToEls(const dMass& M) = 0;
     virtual void MassAddBox(float mass, const Fvector& full_size) = 0;
     virtual ELEMENT_STORAGE& Elements() = 0;
     virtual CPhysicsElement* get_Element(u16 bone_id) = 0;
@@ -441,7 +436,7 @@ private:
 struct dContact;
 struct SGameMtl;
 XRPHYSICS_API void StaticEnvironmentCB(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 // Implementation creator
 XRPHYSICS_API CPhysicsJoint* P_create_Joint(

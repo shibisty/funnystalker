@@ -19,9 +19,9 @@ protected:
 
 inline ICollisionDamageReceiver::~ICollisionDamageReceiver() = default;
 
-struct dContact;
+namespace ph { class Contact; } // net237
 struct SGameMtl;
 XRPHYSICS_API void DamageReceiverCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 XRPHYSICS_API void BreakableObjectCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);

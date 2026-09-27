@@ -15,9 +15,9 @@ protected:
 
 inline IPHCapture::~IPHCapture() = default;
 
-class CPHCharacter;
+class IPHCharacter; // net240: было CPHCharacter
 struct NearestToPointCallback;
 XRPHYSICS_API IPHCapture* phcapture_create(
-    CPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/);
-XRPHYSICS_API IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, u16 element);
+    IPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/);
+XRPHYSICS_API IPHCapture* phcapture_create(IPHCharacter* ch, IPhysicsShellHolder* object, u16 element);
 XRPHYSICS_API void phcapture_destroy(IPHCapture*& c);

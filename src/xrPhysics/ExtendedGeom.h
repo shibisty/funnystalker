@@ -15,124 +15,16 @@
 #endif
 class IPhysicsShellHolder;
 
-class CObjectContactCallback
-{
-    CObjectContactCallback* next;
-    ObjectContactCallbackFun* callback;
-
-public:
-    CObjectContactCallback(ObjectContactCallbackFun* c) : callback(c)
-    {
-        next = NULL;
-        VERIFY(c);
-    }
-    ~CObjectContactCallback() { xr_delete(next); }
-    void Add(ObjectContactCallbackFun* c)
-    {
-        VERIFY(c);
-        VERIFY(callback != c);
-
-        if (next)
-        {
-            next->Add(c);
-        }
-        else
-        {
-            next = xr_new<CObjectContactCallback>(c);
-        }
-    }
-    bool HasCallback(ObjectContactCallbackFun* c)
-    {
-        for (CObjectContactCallback* i = this; i; i = i->next)
-        {
-            VERIFY(i->callback);
-            if (c == i->callback)
-                return true;
-        }
-        return false;
-    }
-
-    static void RemoveCallback(CObjectContactCallback*& callbacks, ObjectContactCallbackFun* c)
-    {
-        if (!callbacks)
-            return;
-        VERIFY(c);
-        VERIFY(callbacks->callback);
-
-        if (c == callbacks->callback)
-        {
-            CObjectContactCallback* del = callbacks;
-            callbacks = callbacks->next;
-            del->next = NULL;
-            xr_delete(del);
-            VERIFY(!callbacks || !callbacks->HasCallback(c));
-        }
-        else
-        {
-            for (CObjectContactCallback *i = callbacks->next, *p = callbacks; i;)
-            {
-                VERIFY(p->callback);
-                VERIFY(i->callback);
-                VERIFY(i);
-                VERIFY(p);
-                if (c == i->callback)
-                {
-                    CObjectContactCallback* del = i;
-                    p->next = i->next;
-                    del->next = NULL;
-                    xr_delete(del);
-                    VERIFY(!callbacks->HasCallback(c));
-                    break;
-                }
-                i = i->next;
-                p = p->next;
-                VERIFY(p->next == i);
-            }
-        }
-    }
-
-    void Call(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-    {
-        for (CObjectContactCallback* i = this; i; i = i->next)
-        {
-            VERIFY(i->callback);
-            i->callback(do_colide, bo1, c, material_1, material_2);
-        }
-    }
-};
-
-class CGameObject;
-struct dxGeomUserData
-{
-    dVector3 last_pos;
-    bool pushing_neg, pushing_b_neg, b_static_colide;
-    CDB::TRI *neg_tri, *b_neg_tri;
-    CPHObject* ph_object;
-    IPhysicsShellHolder* ph_ref_object;
-    u16 material;
-    u16 tri_material;
-    ContactCallbackFun* callback;
-    void* callback_data;
-    //	ObjectContactCallbackFun	*object_callback								;
-    CObjectContactCallback* object_callbacks;
-    u16 element_position;
-    u16 bone_id;
-    xr_vector<int> cashed_tries;
-    Fvector last_aabb_size;
-    Fvector last_aabb_pos;
-
-    //	struct ContactsParameters
-    //	{
-    //	dReal damping;
-    //	dReal spring;
-    //	dReal bonce;
-    //	dReal bonce_vel;
-    //	dReal mu;
-    //	unsigned int maxc;
-    //	};
-};
+#include "PhysicsGeomData.h" // net238: CObjectContactCallback и dxGeomUserData переехали туда
 
 IC dxGeomUserData* dGeomGetUserData(dxGeom* geom) { return (dxGeomUserData*)dGeomGetData(geom); }
+
+// net238: ContactCallbackFun (следы, частицы, звук удара о статику) - точка контакта за ph::ContactGeom
+IC void call_contact_callback(dxGeomUserData* ud, CDB::TRI* T, dContactGeom* c)
+{
+    ph::ContactGeom contact(c);
+    ud->callback(T, contact);
+}
 // XRPHYSICS_API dxGeomUserData* PHGeomGetUserData( dxGeom* geom );
 
 IC dGeomID retrieveGeom(dGeomID geom)
@@ -153,6 +45,18 @@ IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 }
 
 XRPHYSICS_API void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
+
+// net237 (P1.1): контакт ODE за ph::Contact - только внутри xrPhysics
+IC dContact& ode_contact(ph::Contact& c)
+{
+    VERIFY2(!c.jolt(), "ode_contact on a jolt contact"); // net246: колбэк ODE получил контакт Jolt
+    return *static_cast<dContact*>(c.native());
+}
+IC const dContact& ode_contact(const ph::Contact& c)
+{
+    VERIFY2(!c.jolt(), "ode_contact on a jolt contact");
+    return *static_cast<const dContact*>(c.native());
+}
 
 IC IPhysicsShellHolder* retrieveRefObject(dGeomID geom)
 {
@@ -269,6 +173,4 @@ IC void dGeomUserDataClearCashedTries(dxGeom* geom)
     P->cashed_tries.clear();
     P->last_aabb_size.set(0.f, 0.f, 0.f);
 }
-#ifdef DEBUG
-XRPHYSICS_API bool IsCyliderContact(const dContact& c);
-#endif
+// net238: IsCyliderContact - в PhysicsContact.h

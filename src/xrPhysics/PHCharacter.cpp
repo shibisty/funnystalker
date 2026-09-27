@@ -153,8 +153,9 @@ void CPHCharacter::get_body_position(Fvector& p)
     p.set(cast_fv(dBodyGetPosition(get_body())));
 }
 
-void virtual_move_collide_callback(bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void virtual_move_collide_callback(bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     if (!do_collide)
         return;
     do_collide = false;
@@ -200,5 +201,25 @@ void CPHCharacter::fix_body_rotation()
     }
 }
 
-CPHCharacter* create_ai_character() { return xr_new<CPHAICharacter>(); }
-CPHCharacter* create_actor_character(bool single_game) { return xr_new<CPHActorCharacter>(single_game); }
+// net240: было в CPHMovementControl::VirtualMoveTo (класс ph_character_state_save)
+void CPHCharacter::BeginVirtualMove()
+{
+    m_virtual_move_saved_callback = ObjectContactCallBack();
+    get_State(m_virtual_move_state);
+    SetObjectContactCallback(virtual_move_collide_callback);
+    SetObjectContactCallbackData(static_cast<CPHObject*>(this));
+    SwitchOFFInitContact();
+    SetApplyGravity(FALSE);
+}
+
+void CPHCharacter::EndVirtualMove()
+{
+    SetObjectContactCallback(m_virtual_move_saved_callback);
+    SwitchInInitContact();
+    SetApplyGravity(TRUE);
+    SetObjectContactCallbackData(0);
+    set_State(m_virtual_move_state);
+}
+
+IPHCharacter* create_ai_character() { return xr_new<CPHAICharacter>(); } // net240: игра видит IPHCharacter
+IPHCharacter* create_actor_character(bool single_game) { return xr_new<CPHActorCharacter>(single_game); }

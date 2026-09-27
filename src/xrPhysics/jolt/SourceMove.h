@@ -1,0 +1,261 @@
+#pragma once
+// net248 (P4.1, doc/physics_plan.md §2.7): правила движения персонажа как в Source/CS -
+// трение и разгон на земле, разгон в воздухе с потолком проекции (банни-хоп), прыжок без
+// прибавки скорости. Скорость считаем здесь, двигает капсулу ph::ICharacter (скольжение,
+// ступеньки, прижатие к полу). Чистая математика на Fvector - её же гоняют тесты на
+// статике Затона (xrTests), и она же работает в игре (CPHActorCharacter).
+//
+// Порядок шага: move_begin (прыжок, трение/разгон, гравитация) -> ICharacter::update ->
+// move_end (стены и потолки срезают скорость, приземление). Как в Source: прыжок в шаг
+// приземления идёт до трения, поэтому вовремя нажатый прыжок скорость не теряет; сверх
+// того первые landing_grace шагов на земле трения нет (кадр игры длиннее шага физики).
+#include "JoltWorld.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ph
+{
+struct MoveParams
+{
+    // земля (1/с и м/с): разгон до желаемой за ~0.4 с, трение гасит бег за ~0.3 с
+    float accelerate{5.5f}; // sv_accelerate
+    float friction{5.2f}; // sv_friction
+    float stop_speed{1.5f}; // sv_stopspeed: ниже неё трение гасит, как если бы скорость была такой
+    // воздух: потолок проекции на желаемое направление (sv_airaccelerate, 30 u/s в CS)
+    float air_accelerate{12.f};
+    float air_cap{0.76f};
+    float gravity{19.62f};
+    float max_slope_cos{0.70710678f}; // круче - не земля
+    float step_up{0.45f}; // ступенька (18 u/s в CS - 0.457 м)
+    float stick_down{0.35f}; // прижатие к полу при сходе с опоры
+    float max_speed{15.f}; // предел по горизонтали (м/с)
+    float max_fall{60.f};
+    unsigned landing_grace{3}; // шагов без трения после приземления
+};
+
+struct MoveInput
+{
+    Fvector wish_dir{0.f, 0.f, 0.f}; // по горизонтали, единичный или ноль
+    float wish_speed{}; // м/с
+    bool jump{};
+    float jump_speed{6.f};
+    float surface_friction{1.f}; // материал под ногами (множит трение и разгон)
+};
+
+struct MoveState
+{
+    Fvector velocity{0.f, 0.f, 0.f};
+    bool on_ground{};
+    unsigned grace{};
+    Fvector ground_normal{0.f, 1.f, 0.f};
+    Fvector ground_velocity{0.f, 0.f, 0.f};
+};
+
+struct MoveOutcome
+{
+    bool jumped{};
+    bool landed{}; // из воздуха на землю
+    float impact{}; // скорость удара по нормали (земля, стена, потолок), м/с
+    Fvector impact_normal{0.f, 1.f, 0.f};
+    Fvector impact_position{};
+    u16 impact_material{};
+    u32 impact_triangle{u32(-1)};
+    BodyId impact_body;
+    bool impact_static{};
+};
+
+inline void move_friction(Fvector& vh, float friction, float stop_speed, float dt)
+{
+    const float speed = _sqrt(vh.x * vh.x + vh.z * vh.z);
+    if (speed < 0.01f)
+    {
+        vh.set(0.f, 0.f, 0.f);
+        return;
+    }
+    const float control = std::max(speed, stop_speed);
+    const float next = std::max(speed - control * friction * dt, 0.f);
+    vh.mul(next / speed);
+}
+
+inline void move_accelerate(Fvector& vh, const Fvector& dir, float wish_speed, float accel, float dt)
+{
+    if (wish_speed <= 0.f)
+        return;
+    const float current = vh.x * dir.x + vh.z * dir.z;
+    const float add = wish_speed - current;
+    if (add <= 0.f)
+        return;
+    const float step = std::min(accel * dt * wish_speed, add);
+    vh.x += dir.x * step;
+    vh.z += dir.z * step;
+}
+
+// Воздух: добавка ограничена потолком проекции (air_cap), а не скоростью - поворот
+// с «боковым» нажатием разгоняет (банни-хоп, стрейф), прямо вперёд - нет
+inline void move_air_accelerate(Fvector& vh, const Fvector& dir, float wish_speed, float accel, float cap, float dt)
+{
+    if (wish_speed <= 0.f)
+        return;
+    const float current = vh.x * dir.x + vh.z * dir.z;
+    const float add = std::min(wish_speed, cap) - current;
+    if (add <= 0.f)
+        return;
+    const float step = std::min(accel * wish_speed * dt, add);
+    vh.x += dir.x * step;
+    vh.z += dir.z * step;
+}
+
+// До ICharacter::update: возвращает скорость хода на этот шаг
+inline Fvector move_begin(MoveState& st, const MoveInput& in, const MoveParams& p, float dt, MoveOutcome& out)
+{
+    out = MoveOutcome{};
+    if (st.on_ground && in.jump)
+    {
+        st.velocity.y = in.jump_speed; // горизонталь не трогаем: прыжок сам не разгоняет
+        st.on_ground = false;
+        st.grace = 0;
+        out.jumped = true;
+    }
+    Fvector vh{st.velocity.x, 0.f, st.velocity.z};
+    const bool has_wish = in.wish_dir.square_magnitude() > 1.0e-6f;
+    Fvector move;
+    if (st.on_ground)
+    {
+        if (st.grace > 0)
+            --st.grace;
+        else
+            move_friction(vh, p.friction * in.surface_friction, p.stop_speed, dt);
+        if (has_wish)
+            move_accelerate(vh, in.wish_dir, in.wish_speed, p.accelerate * in.surface_friction, dt);
+        const float h = _sqrt(vh.x * vh.x + vh.z * vh.z);
+        if (h > p.max_speed)
+            vh.mul(p.max_speed / h);
+        st.velocity.set(vh.x, 0.f, vh.z);
+        // по склону - вдоль земли той же скоростью: вверх не медленнее, вниз не «слетает»
+        move = vh;
+        const Fvector& n = st.ground_normal;
+        move.mad(n, -vh.dotproduct(n));
+        const float m = move.magnitude();
+        if (m > 1.0e-5f)
+            move.mul(h / m);
+        move.add(st.ground_velocity);
+    }
+    else
+    {
+        if (has_wish)
+            move_air_accelerate(vh, in.wish_dir, in.wish_speed, p.air_accelerate, p.air_cap, dt);
+        const float h = _sqrt(vh.x * vh.x + vh.z * vh.z);
+        if (h > p.max_speed)
+            vh.mul(p.max_speed / h);
+        st.velocity.x = vh.x;
+        st.velocity.z = vh.z;
+        st.velocity.y = std::max(st.velocity.y - p.gravity * dt, -p.max_fall);
+        move = st.velocity;
+    }
+    return move;
+}
+
+// После ICharacter::update: упоры срезают скорость (стена - только горизонталь на земле,
+// в воздухе - по нормали целиком: скольжение по крутому склону и потолку), приземление
+// гасит вертикаль. Возвращает сильнейший удар шага.
+inline void move_end(MoveState& st, const CharacterResult& r, const MoveParams& p, MoveOutcome& out)
+{
+    const bool rising = st.velocity.y > 0.1f;
+    const bool ground_now = r.ground == GroundState::on_ground && !out.jumped && !rising;
+    const bool was_ground = st.on_ground;
+    Fvector& v = st.velocity;
+    const auto note_impact = [&](float speed, const Fvector& n, const CharacterHit* h) {
+        if (speed <= out.impact)
+            return;
+        out.impact = speed;
+        out.impact_normal = n;
+        if (h)
+        {
+            out.impact_position = h->position;
+            out.impact_material = h->material;
+            out.impact_triangle = h->triangle;
+            out.impact_body = h->body;
+            out.impact_static = h->is_static;
+        }
+    };
+    for (u32 i = 0; i < r.hit_count; ++i)
+    {
+        const CharacterHit& h = r.hits[i];
+        const Fvector& n = h.normal;
+        const bool walkable = n.y >= p.max_slope_cos;
+        Fvector rel;
+        rel.sub(v, h.body_velocity);
+        const float d = rel.dotproduct(n);
+        if (d >= 0.f)
+            continue;
+        if (ground_now && walkable)
+        {
+            if (!was_ground)
+                note_impact(-d, n, &h); // приземление
+            continue;
+        }
+        // низкий упор на земле (ниже ступеньки) - не стена: его берёт подъём, скорость
+        // не срезаем (иначе бордюр гасит бег, пока капсула взбирается)
+        if (was_ground && !out.jumped && h.position.y - r.position.y < p.step_up)
+            continue;
+        note_impact(-d, n, &h);
+        if (was_ground && !out.jumped)
+        {
+            // на земле стена срезает только горизонталь - вдоль стены бежим дальше
+            Fvector nh{n.x, 0.f, n.z};
+            const float len = nh.magnitude();
+            if (len < 1.0e-4f)
+                continue;
+            nh.mul(1.f / len);
+            const float dh = v.x * nh.x + v.z * nh.z;
+            if (dh < 0.f)
+            {
+                v.x -= nh.x * dh;
+                v.z -= nh.z * dh;
+            }
+        }
+        else
+            v.mad(n, -d);
+    }
+    if (ground_now)
+    {
+        if (!was_ground)
+        {
+            out.landed = true;
+            if (-v.y > out.impact) // удар о землю - вертикаль до приземления
+            {
+                out.impact = -v.y;
+                out.impact_normal = r.ground_normal;
+                out.impact_position = r.ground_position;
+                out.impact_material = r.ground_material;
+                out.impact_triangle = r.ground_triangle;
+                out.impact_body = r.ground_body;
+                out.impact_static = r.ground_triangle != u32(-1);
+            }
+            st.grace = p.landing_grace;
+        }
+        v.y = 0.f;
+        st.ground_normal = r.ground_normal;
+        st.ground_velocity = r.ground_velocity;
+    }
+    else
+    {
+        st.ground_normal.set(0.f, 1.f, 0.f);
+        st.ground_velocity.set(0.f, 0.f, 0.f);
+    }
+    st.on_ground = ground_now;
+}
+
+// Чужая поправка положения (толчок ODE: ящик, НПС) - скорость навстречу ей гасится
+inline void move_correct(MoveState& st, const Fvector& delta)
+{
+    const float len = delta.magnitude();
+    if (len < 1.0e-5f)
+        return;
+    const Fvector n = Fvector().mul(delta, 1.f / len);
+    const float d = st.velocity.dotproduct(n);
+    if (d < 0.f)
+        st.velocity.mad(n, -d);
+}
+} // namespace ph

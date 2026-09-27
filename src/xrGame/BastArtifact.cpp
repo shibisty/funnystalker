@@ -6,7 +6,7 @@
 #include "StdAfx.h"
 #include "BastArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "ParticlesObject.h"
 
 CBastArtefact::CBastArtefact(void) : m_pHitedEntity(nullptr)
@@ -27,12 +27,12 @@ CBastArtefact::CBastArtefact(void) : m_pHitedEntity(nullptr)
 CBastArtefact::~CBastArtefact(void) {}
 //вызывается при столкновении мочалки с чем-то
 void CBastArtefact::ObjectContactCallback(
-    bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& /**do_colide**/, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dxGeomUserData* l_pUD1 = NULL;
-    dxGeomUserData* l_pUD2 = NULL;
-    l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-    l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
+    ph::GeomData* l_pUD1 = NULL;
+    ph::GeomData* l_pUD2 = NULL;
+    l_pUD1 = c.data1();
+    l_pUD2 = c.data2();
 
     if (!l_pUD1 || !l_pUD2)
         return;

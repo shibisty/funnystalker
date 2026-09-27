@@ -10,6 +10,9 @@ add_executable(xrTests
     test_sound_formats.cpp
     ../xrSound/SoundRender_Miniaudio.cpp
     test_sound_mixer.cpp
+    test_frame_census.cpp
+    test_skeleton.cpp # net233: скелет без рендера (xrAnimation)
+    test_physics_jolt.cpp # net242: мир Jolt (xrPhysicsJolt)
     test_sound_probe.cpp
     test_sound_reverb.cpp
     ../xrSound/SoundRender_Reverb.cpp
@@ -33,6 +36,9 @@ find_package(Threads REQUIRED) # net201: устройство miniaudio в Sound
 target_link_libraries(xrTests
     PRIVATE
     xrCore
+    xrAnimation # net233
+    xrPhysicsJolt # net242
+    xrMiscMath
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )

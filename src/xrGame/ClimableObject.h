@@ -2,8 +2,8 @@
 #include "PhysicsShellHolder.h"
 #include "xrPhysics/IClimableObject.h"
 class IPHStaticGeomShell;
-class CPHCharacter;
-struct dContact;
+class IPHCharacter; // net240
+namespace ph { class Contact; } // net237: контакт без типов ODE
 struct SGameMtl;
 
 class CClimableObject : public CPhysicsShellHolder,
@@ -50,30 +50,30 @@ public:
 
     virtual const Fvector& Norm() const { return m_norm; }
     virtual float DDNorm(Fvector& dir) const;
-    virtual bool BeforeLadder(CPHCharacter* actor, float tolerance = 0.f) const;
-    virtual float DDLowerP(CPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to lover point
-    virtual float DDUpperP(CPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to upper point
+    virtual bool BeforeLadder(IPHCharacter* actor, float tolerance = 0.f) const;
+    virtual float DDLowerP(IPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to lover point
+    virtual float DDUpperP(IPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to upper point
 
-    void DToAxis(CPHCharacter* actor, Fvector& dir) const;
-    virtual float DDToAxis(CPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to ladder axis
-    void POnAxis(CPHCharacter* actor, Fvector& P) const;
+    void DToAxis(IPHCharacter* actor, Fvector& dir) const;
+    virtual float DDToAxis(IPHCharacter* actor, Fvector& out_dir) const; // returns distance and dir to ladder axis
+    void POnAxis(IPHCharacter* actor, Fvector& P) const;
 
-    virtual float AxDistToUpperP(CPHCharacter* actor) const;
-    virtual float AxDistToLowerP(CPHCharacter* actor) const;
+    virtual float AxDistToUpperP(IPHCharacter* actor) const;
+    virtual float AxDistToLowerP(IPHCharacter* actor) const;
 
-    void DSideToAxis(CPHCharacter* actor, Fvector& dir) const;
-    float DDSideToAxis(CPHCharacter* actor, Fvector& dir) const;
+    void DSideToAxis(IPHCharacter* actor, Fvector& dir) const;
+    float DDSideToAxis(IPHCharacter* actor, Fvector& dir) const;
 
-    virtual void DToPlain(CPHCharacter* actor, Fvector& dist) const;
-    virtual float DDToPlain(CPHCharacter* actor, Fvector& dir) const;
-    bool InRange(CPHCharacter* actor) const;
-    virtual bool InTouch(CPHCharacter* actor) const;
+    virtual void DToPlain(IPHCharacter* actor, Fvector& dist) const;
+    virtual float DDToPlain(IPHCharacter* actor, Fvector& dir) const;
+    bool InRange(IPHCharacter* actor) const;
+    virtual bool InTouch(IPHCharacter* actor) const;
     virtual u16 Material() const { return m_material; }
     void LowerPoint(Fvector& P) const;
     void UpperPoint(Fvector& P) const;
-    void DefineClimbState(CPHCharacter* actor) const;
+    void DefineClimbState(IPHCharacter* actor) const;
     static void ObjectContactCallback(
-        bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+        bool& /**do_colide**/, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
 
 public:
     virtual bool register_schedule() const { return false; }

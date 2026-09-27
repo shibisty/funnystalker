@@ -2,6 +2,7 @@
 #include "StdAfx.h"
 
 #include "stalker_voice_warmup.h"
+#include "sound_player.h" // net227
 
 #include <atomic>
 #include <condition_variable>
@@ -65,7 +66,11 @@ bool cancel_requested()
 
 void finished() { s_finished.fetch_add(1, std::memory_order_relaxed); }
 
-void on_level_create() { s_cancel.store(false, std::memory_order_release); }
+void on_level_create()
+{
+    s_cancel.store(false, std::memory_order_release);
+    CSoundPlayer::CSoundCollection::prefetch_reset(); // net227
+}
 
 void on_level_destroy()
 {

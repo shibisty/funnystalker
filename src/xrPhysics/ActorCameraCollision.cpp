@@ -27,8 +27,9 @@ float camera_collision_character_skin_depth = 0.4f;
 float camera_collision_character_shift_z = 0.3f;
 static const float camera_collision_character_gl_shift_y = 0.8f;
 static void cammera_shell_collide_callback_common(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     if (!do_collide)
         return;
     do_collide = false;
@@ -66,7 +67,7 @@ static void cammera_shell_collide_callback_common(
     VERIFY(obj);
 #ifdef DEBUG
     if (dbg_draw_camera_collision)
-        debug_output().DBG_DrawContact(c);
+        debug_output().DBG_DrawContact(contact);
 #endif
     obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
 
@@ -79,8 +80,9 @@ static const float soft_cfm_for_geometry = 0.01f;
 static const float soft_cfm_for_controllers = 0.05f;
 
 static void cammera_shell_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     c.surface.soft_cfm = soft_cfm_for_geometry;
 
     dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
@@ -88,12 +90,13 @@ static void cammera_shell_collide_callback(
     if (oposite_data && oposite_data->ph_object && oposite_data->ph_object->CastType() == CPHObject::tpCharacter)
         c.surface.soft_cfm = soft_cfm_for_controllers;
 
-    cammera_shell_collide_callback_common(do_collide, bo1, c, material_1, material_2);
+    cammera_shell_collide_callback_common(do_collide, bo1, contact, material_1, material_2);
 }
 
 static void cammera_shell_character_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
     do_collide = false;
     if (!oposite_data || !oposite_data->ph_object || oposite_data->ph_object->CastType() != CPHObject::tpCharacter)
@@ -104,7 +107,7 @@ static void cammera_shell_character_collide_callback(
 
     do_collide = true;
     c.surface.soft_cfm = soft_cfm_for_controllers;
-    cammera_shell_collide_callback_common(do_collide, bo1, c, material_1, material_2);
+    cammera_shell_collide_callback_common(do_collide, bo1, contact, material_1, material_2);
 }
 
 static void get_viewport_geom(Fvector& box, Fmatrix& form, const CCameraBase& camera, float _viewport_near)
@@ -165,7 +168,7 @@ CPhysicsShell* create_camera_shell(IPhysicsShellHolder* actor)
     dMass m;
     dMassSetSphere(&m, 1, actor_camera_hudge_mass_size);
     dMassAdjust(&m, actor_camera_hudge_mass);
-    shell->setEquelInertiaForEls(m);
+    static_cast<CPHShell*>(shell)->setEquelInertiaForEls(m); // net239: метод - только у CPHShell
     VERIFY(roote);
     roote->set_local_mass_center(Fvector().set(0, 0, 0));
     VERIFY(roote->numberOfGeoms());

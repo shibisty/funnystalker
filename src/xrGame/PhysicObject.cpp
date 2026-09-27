@@ -14,7 +14,7 @@
 #include "game_object_space.h"
 
 #include "moving_bones_snd_player.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #ifdef DEBUG
 #include "PHDebug.h"
 #include "xrEngine/ObjectDump.h"
@@ -129,15 +129,15 @@ void CPhysicObject::stop_bones_sound()
     bones_snd_player->stop();
 }
 
-static CPhysicsShellHolder* retrive_collide_object(bool bo1, dContact& c)
+static CPhysicsShellHolder* retrive_collide_object(bool bo1, ph::Contact& c)
 {
     CPhysicsShellHolder* collide_obj = 0;
 
-    dxGeomUserData* ud = 0;
+    ph::GeomData* ud = 0;
     if (bo1)
-        ud = PHRetrieveGeomUserData(c.geom.g2);
+        ud = c.data2();
     else
-        ud = PHRetrieveGeomUserData(c.geom.g1);
+        ud = c.data1();
 
     if (ud)
         collide_obj = static_cast<CPhysicsShellHolder*>(ud->ph_ref_object);
@@ -145,7 +145,7 @@ static CPhysicsShellHolder* retrive_collide_object(bool bo1, dContact& c)
         collide_obj = 0;
     return collide_obj;
 }
-static void door_ignore(bool& do_collide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+static void door_ignore(bool& do_collide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
     CPhysicsShellHolder* collide_obj = retrive_collide_object(bo1, c);
     if (!collide_obj || collide_obj->cast_actor())

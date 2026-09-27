@@ -402,9 +402,6 @@
     <ClCompile Include="..\xrRender\light.cpp">
       <Filter>Lights</Filter>
     </ClCompile>
-    <ClCompile Include="..\xrRender\Animation.cpp">
-      <Filter>Refactored\Execution &amp; 3D\Visuals\Skeleton</Filter>
-    </ClCompile>
     <ClCompile Include="..\xrRender\SkeletonAnimated.cpp">
       <Filter>Refactored\Execution &amp; 3D\Visuals\Skeleton</Filter>
     </ClCompile>
@@ -952,9 +949,6 @@
     </ClInclude>
     <ClInclude Include="..\xrRender\light.h">
       <Filter>Lights</Filter>
-    </ClInclude>
-    <ClInclude Include="..\xrRender\Animation.h">
-      <Filter>Refactored\Execution &amp; 3D\Visuals\Skeleton</Filter>
     </ClInclude>
     <ClInclude Include="..\..\include\xrRender\Kinematics.h">
       <Filter>Refactored\Execution &amp; 3D\Visuals\Skeleton</Filter>

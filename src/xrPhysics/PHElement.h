@@ -125,14 +125,14 @@ public: //
     virtual void setMassMC(float M, const Fvector& mass_center); // aux
     virtual void setDensityMC(float M, const Fvector& mass_center); // aux
     virtual void set_local_mass_center(const Fvector& mc);
-    virtual void setInertia(const dMass& M); // aux
-    virtual void addInertia(const dMass& M);
+    void setInertia(const dMass& M); // aux; net239: не в интерфейсе CPhysicsElement
+    void addInertia(const dMass& M);
     virtual void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = NULL); // aux
     virtual void set_BoxMass(const Fobb& box, float mass); // aux
     virtual void setMass(float M); // aux
     virtual float getMass() { return m_mass.mass; } // aux
-    virtual dMass* getMassTensor(); // aux
+    dMass* getMassTensor(); // aux; net239: не в интерфейсе
     void ReAdjustMassPositions(const Fmatrix& shift_pivot, float density); // aux
     void ResetMass(float density); // aux
     void CutVelocity(float l_limit, float a_limit);

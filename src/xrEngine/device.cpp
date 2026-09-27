@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net224
 
 #include "Render.h"
 
@@ -401,10 +402,19 @@ void CRenderDevice::StageParallelSequence(void* self)
 {
     ZoneScopedN("ProcessParallelSequence");
     auto& device = *static_cast<CRenderDevice*>(self);
-    for (u32 pit = 0; pit < device.seqParallel.size(); pit++)
-        device.seqParallel[pit]();
+    {
+        frame_census::Scope census_scope("mt", "seqParallel"); // net224: все делегаты вместе
+        for (u32 pit = 0; pit < device.seqParallel.size(); pit++)
+            device.seqParallel[pit]();
+    }
     device.seqParallel.clear();
-    device.seqFrameMT.Process();
+    if (frame_census::enabled()) // net224: каждый подписчик seqFrameMT отдельно
+        device.seqFrameMT.ProcessWith([](pureFrame* object) {
+            frame_census::Scope census_scope("mt", typeid(*object).name());
+            object->OnFrame();
+        });
+    else
+        device.seqFrameMT.Process();
 }
 
 void CRenderDevice::StageRender(void* self) { static_cast<CRenderDevice*>(self)->DoRender(); }
@@ -540,6 +550,22 @@ void CRenderDevice::ProcessFrame()
         {
             s_stage_sum[i] += s_stage_times[i].ms;
             s_stage_max[i] = std::max(s_stage_max[i], s_stage_times[i].ms);
+        }
+        if (frame_census::enabled()) // net224: кадр целиком - в перепись
+        {
+            frame_census::FrameTimes census_times;
+            census_times.move_ns = (moveEndUs - moveStartUs) * 1000;
+            census_times.graph_ns = (graphEndUs - moveEndUs) * 1000;
+            census_times.sleep_ns = (endUs - graphEndUs) * 1000;
+            for (size_t i = 0; i < s_stage_count; ++i)
+            {
+                const u64 ns = u64(double(s_stage_times[i].ms) * 1e6);
+                if (s_stage_times[i].name && 0 == xr_strcmp(s_stage_times[i].name, "render"))
+                    census_times.render_ns = ns;
+                else if (s_stage_times[i].name && 0 == xr_strcmp(s_stage_times[i].name, "parallel_seq"))
+                    census_times.parallel_ns = ns;
+            }
+            frame_census::end_frame(census_times);
         }
         if (endUs - s_report_us >= 1000000)
         {
@@ -788,7 +814,15 @@ void CRenderDevice::FrameMove()
     // TODO: HACK to test loading screen.
     // if(!g_bLoaded)
 
-    seqFrame.Process();
+    // net224: -frame_diag - время каждого подписчика seqFrame отдельно
+    // (уровень, GamePersistent с планировщиком, физика, звук, ввод, ...).
+    if (frame_census::enabled())
+        seqFrame.ProcessWith([](pureFrame* object) {
+            frame_census::Scope census_scope("seq", typeid(*object).name());
+            object->OnFrame();
+        });
+    else
+        seqFrame.Process();
 
     g_bLoaded = true;
     // else

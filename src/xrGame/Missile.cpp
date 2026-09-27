@@ -9,7 +9,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/MathUtils.h"
 #include "CharacterPhysicsSupport.h"
 #include "Inventory.h"
@@ -782,18 +782,18 @@ void CMissile::render_item_ui()
 }
 
 void CMissile::ExitContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dxGeomUserData *gd1 = NULL, *gd2 = NULL;
+    ph::GeomData *gd1 = NULL, *gd2 = NULL;
     if (bo1)
     {
-        gd1 = PHRetrieveGeomUserData(c.geom.g1);
-        gd2 = PHRetrieveGeomUserData(c.geom.g2);
+        gd1 = c.data1();
+        gd2 = c.data2();
     }
     else
     {
-        gd2 = PHRetrieveGeomUserData(c.geom.g1);
-        gd1 = PHRetrieveGeomUserData(c.geom.g2);
+        gd2 = c.data1();
+        gd1 = c.data2();
     }
     if (gd1 && gd2 && (CPhysicsShellHolder*)gd1->callback_data == gd2->ph_ref_object)
         do_colide = false;

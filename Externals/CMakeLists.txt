@@ -13,6 +13,8 @@ add_subdirectory(ode)
 add_compile_options(${XRAY_DISABLE_WARNINGS})
 
 add_subdirectory(imgui-proj)
+add_subdirectory(ozz-proj) # net234: ozz-animation для xrAnimation
+add_subdirectory(jolt-proj) # net242: Jolt Physics для xrPhysics
 
 # net175 (I2): транспорт xrNetServer - GameNetworkingSockets, статически.
 # На Windows (engine.sln) его собирает tools/deps/build_net2.cmd; здесь, если

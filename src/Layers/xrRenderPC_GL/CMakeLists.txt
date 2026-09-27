@@ -13,9 +13,6 @@ target_sources(xrRender_GL PRIVATE
     stdafx.cpp
     stdafx.h
     xrRender_GL.cpp
-    ../xrRender/Animation.cpp
-    ../xrRender/Animation.h
-    ../xrRender/AnimationKeyCalculate.h
     ../xrRender/Blender_CLSID.h
     ../xrRender/Blender.cpp
     ../xrRender/Blender.h
@@ -109,8 +106,6 @@ target_sources(xrRender_GL PRIVATE
     ../xrRender/HOM.h
     ../xrRender/HWCaps.h
     ../xrRender/IRenderDetailModel.h
-    ../xrRender/KinematicAnimatedDefs.h
-    ../xrRender/KinematicsAddBoneTransform.hpp
     ../xrRender/light.cpp
     ../xrRender/Light_DB.cpp
     ../xrRender/Light_DB.h
@@ -415,6 +410,7 @@ target_link_libraries(xrRender_GL
     xrAPI
     xrCDB
     xrCore
+    xrAnimation # net231
     xrMaterialSystem
     xrParticles
     xrScriptEngine

@@ -1,7 +1,7 @@
 #ifndef PH_DEBUG_H
 #define PH_DEBUG_H
 #ifdef DEBUG
-struct dContact;
+namespace ph { class Contact; } // net237: контакт без типов ODE
 #include "xrEngine/StatGraph.h"
 #include "xrPhysics/debug_output.h"
 #define DRAW_CONTACTS
@@ -50,7 +50,7 @@ void DBG_OpenCashedDraw();
 void DBG_ClosedCashedDraw(u32 remove_time);
 void DBG_DrawPHAbstruct(SPHDBGDrawAbsract* a);
 void DBG_DrawPHObject(const CPHObject* obj);
-void DBG_DrawContact(const dContact& c);
+void DBG_DrawContact(const ph::Contact& c);
 void DBG_DrawTri(CDB::RESULT* T, u32 c);
 void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c);
 void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c);

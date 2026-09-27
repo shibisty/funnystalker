@@ -68,7 +68,7 @@ int SetBackTrajectoryCnt(
     SURFACE(Contacts, 0)->mode = neg_tri.T->material;
 
     if (dGeomGetUserData(o1)->callback)
-        dGeomGetUserData(o1)->callback(neg_tri.T, Contacts);
+        call_contact_callback(dGeomGetUserData(o1), neg_tri.T, Contacts); // net238
     return 1;
 }
 

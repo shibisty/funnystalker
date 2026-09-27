@@ -23,6 +23,7 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServer.h"
+#include "spawn_census.h" // net229
 #include "inventory_item.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "ai/monsters/ai_monster_squad.h"
@@ -329,7 +330,10 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
         m_control_manager->animation().reset_data();
         ProcessScripts();
     }
-    m_pPhysics_support->in_NetSpawn(e);
+    {
+        spawn_census::Part census_part("char_physics", "monster", &spawn_census::Parts::char_physics_ns); // net229
+        m_pPhysics_support->in_NetSpawn(e);
+    }
 
     control().update_frame();
     control().update_schedule();

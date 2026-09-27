@@ -15,19 +15,21 @@
 
 ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////
-IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/)
+IPHCapture* phcapture_create(IPHCharacter* ich, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/)
 {
     // m_capture=new CPHCapture(m_character,
     //							 object,
     //							 cb
     //							 );
+    CPHCharacter* ch = static_cast<CPHCharacter*>(ich); // net240
     VERIFY(ch);
     // VERIFY( object );
     // VERIFY( cb );
     return xr_new<CPHCapture>(ch, object, cb);
 }
-IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, u16 element)
+IPHCapture* phcapture_create(IPHCharacter* ich, IPhysicsShellHolder* object, u16 element)
 {
+    CPHCharacter* ch = static_cast<CPHCharacter*>(ich); // net240
     VERIFY(ch);
     return xr_new<CPHCapture>(ch, object, element);
 }
@@ -306,8 +308,9 @@ void CPHCapture::ReleaseInCallBack()
 }
 
 void CPHCapture::object_contactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dxGeomUserData* l_pUD1 = NULL;
     dxGeomUserData* l_pUD2 = NULL;
     l_pUD1 = retrieveGeomUserData(c.geom.g1);

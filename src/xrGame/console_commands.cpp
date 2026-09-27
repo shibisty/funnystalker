@@ -151,6 +151,14 @@ enum E_COMMON_FLAGS
     flAiUseTorchDynamicLights = 1
 };
 
+// net244 (P2.3): ph_backend - бэкенд физики, применяется при загрузке уровня
+const xr_token ph_backend_token[] =
+{
+    { "ode", ph_console::backend_ode },
+    { "jolt", ph_console::backend_jolt },
+    { nullptr, -1 }
+};
+
 const xr_token lua_gc_method_token[] =
 {
     { "gc_disable", 0 },
@@ -545,6 +553,77 @@ public:
     {
         xr_strcpy(I, "valid name of an entity or item that can be spawned");
     }
+};
+
+// net253: транспорт рядом с актёром - перед ним, на земле (g_spawn ставит в актёра и есть
+// только вне MASTER_GOLD). net254: спавн - на сервере через ALife (сервер не принимает
+// M_SPAWN от удалённого клиента - прогон 26.09 с -headless: команда клиента ушла в никуда);
+// у удалённого клиента команда только сообщает, что делать.
+bool dev_spawn_vehicle(CActor& actor, pcstr section, float dist, float side, const Fvector& look)
+{
+    if (!pSettings->section_exist(section))
+    {
+        Msg("! g_spawn_vehicle: section [%s] doesn't exist", section);
+        return false;
+    }
+    if (!OnServer() || !ai().get_alife())
+    {
+        Msg("! g_spawn_vehicle: this process is a client of a remote server - spawn on the server: "
+            "-spawn_vehicle %s in its command line", section);
+        return false;
+    }
+    clamp(dist, 2.f, 50.f);
+    Fvector dir = look;
+    dir.y = 0.f;
+    if (dir.square_magnitude() < EPS)
+        dir.set(0.f, 0.f, 1.f);
+    dir.normalize();
+    Fvector right;
+    right.crossproduct(Fvector().set(0.f, 1.f, 0.f), dir);
+    Fvector pos = actor.Position();
+    pos.mad(dir, dist).mad(right, side);
+    // земля под точкой: луч сверху по статике
+    Fvector from = pos;
+    from.y += 5.f;
+    collide::rq_result R;
+    if (Level().ObjectSpace.RayPick(from, Fvector().set(0.f, -1.f, 0.f), 20.f, collide::rqtStatic, R, nullptr))
+        pos.y = from.y - R.range;
+    pos.y += 0.5f;
+    u32 lvid = actor.ai_location().level_vertex_id();
+    if (!ai().level_graph().valid_vertex_id(lvid))
+        lvid = ai().level_graph().vertex_id(actor.Position());
+    if (!ai().level_graph().valid_vertex_id(lvid))
+    {
+        Msg("! g_spawn_vehicle: actor is off the level graph");
+        return false;
+    }
+    const GameGraph::_GRAPH_ID gvid = ai().cross_table().vertex(lvid).game_vertex_id();
+    auto& alife = *const_cast<CALifeSimulator*>(ai().get_alife());
+    CSE_Abstract* e = alife.spawn_item(section, pos, lvid, gvid, u16(-1));
+    Msg("* g_spawn_vehicle: [%s] at [%.1f,%.1f,%.1f], id %u", section, pos.x, pos.y, pos.z, e ? u32(e->ID) : u32(-1));
+    return e != nullptr;
+}
+
+class CCC_SpawnVehicle : public IConsole_Command
+{
+public:
+    CCC_SpawnVehicle(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        if (!g_pGameLevel || !Actor())
+            return;
+        string256 section{};
+        float dist = 6.f;
+        if (sscanf(args, "%255s %f", section, &dist) < 1)
+        {
+            Msg("! g_spawn_vehicle: section required");
+            return;
+        }
+        dev_spawn_vehicle(*Actor(), section, dist, 0.f, Device.vCameraDirection);
+    }
+
+    void Info(TInfo& I) override { xr_strcpy(I, "vehicle section [distance, m] - spawn in front of the actor"); }
 };
 
 class CCC_SpawnToInventory : public IConsole_Command
@@ -2371,6 +2450,23 @@ void CCC_RegisterCommands()
 
     // Physics
     CMD1(CCC_PHFps, "ph_frequency");
+    CMD3(CCC_Token, "ph_backend", &ph_console::ph_backend, ph_backend_token); // net244
+    CMD4(CCC_Integer, "ph_actor_smooth", &ph_console::ph_actor_smooth, 0, 1); // net247
+    CMD1(CCC_SpawnVehicle, "g_spawn_vehicle"); // net253
+    // net248 (P4.1): актёр на Jolt CharacterVirtual с правилами Source
+    CMD4(CCC_Integer, "ph_actor_move", &ph_console::ph_actor_move, 0, 1);
+    CMD4(CCC_Float, "ph_mv_accel", &ph_console::ph_mv_accel, 0.f, 50.f);
+    CMD4(CCC_Float, "ph_mv_friction", &ph_console::ph_mv_friction, 0.f, 50.f);
+    CMD4(CCC_Float, "ph_mv_stopspeed", &ph_console::ph_mv_stopspeed, 0.f, 10.f);
+    CMD4(CCC_Float, "ph_mv_airaccel", &ph_console::ph_mv_airaccel, 0.f, 200.f);
+    CMD4(CCC_Float, "ph_mv_aircap", &ph_console::ph_mv_aircap, 0.f, 20.f);
+    CMD4(CCC_Float, "ph_mv_step", &ph_console::ph_mv_step, 0.f, 1.f);
+    CMD4(CCC_Float, "ph_mv_stick", &ph_console::ph_mv_stick, 0.f, 1.f);
+    CMD4(CCC_Float, "ph_mv_maxspeed", &ph_console::ph_mv_maxspeed, 1.f, 50.f);
+    CMD4(CCC_Float, "ph_mv_smooth", &ph_console::ph_mv_smooth, 0.f, 0.5f);
+    CMD4(CCC_Integer, "ph_mv_grace", &ph_console::ph_mv_grace, 0, 20);
+    CMD4(CCC_Float, "ph_mv_water", &ph_console::ph_mv_water, 0.f, 1.f); // net249
+    CMD4(CCC_Integer, "ph_car_wheel_fix", &ph_console::ph_car_wheel_fix, 0, 1); // net253
     CMD1(CCC_PHIterations, "ph_iterations");
 
 #ifdef DEBUG

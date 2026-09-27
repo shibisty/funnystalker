@@ -15,51 +15,10 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-int psSkeletonUpdate = 32;
-Lock UCalc_Mutex
-#ifdef CONFIG_PROFILE_LOCKS
-    (MUTEX_PROFILE_ID(UCalc_Mutex))
-#endif // CONFIG_PROFILE_LOCKS
-    ;
-
 //////////////////////////////////////////////////////////////////////
-// Construction/Destruction
+// net232 (M1b.3): поза - в xray::anim::SkeletonPose (xrAnimation). Здесь - визуал:
+// меши-дети, LOD, следы, пик, отладка, крючки ISkeletonHost.
 //////////////////////////////////////////////////////////////////////
-u16 CKinematics::LL_BoneID(LPCSTR B)
-{
-    const auto I = std::lower_bound(bone_map_N->begin(), bone_map_N->end(), B, [](const auto& N, pcstr B)
-    {
-        return xr_strcmp(N.first.c_str(), B) < 0;
-    });
-    if (I == bone_map_N->end())
-        return BI_NONE;
-    if (0 != xr_strcmp(I->first.c_str(), B))
-        return BI_NONE;
-    return u16(I->second);
-}
-
-u16 CKinematics::LL_BoneID(const shared_str& B)
-{
-    const auto I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B, [](const auto& N, const shared_str& B)
-    {
-        return N.first._get() < B._get();
-    });
-    if (I == bone_map_P->end())
-        return BI_NONE;
-    if (I->first._get() != B._get())
-        return BI_NONE;
-    return u16(I->second);
-}
-
-//
-LPCSTR CKinematics::LL_BoneName_dbg(u16 ID)
-{
-    for (const auto& [bone_name, bone_id] : *bone_map_N)
-        if (bone_id == ID)
-            return bone_name.c_str();
-    return nullptr;
-}
-
 #ifdef DEBUG
 void CKinematics::DebugRender(Fmatrix& XFORM)
 {
@@ -70,7 +29,7 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
     CalculateBones();
 
     CBoneData::BoneDebug dbgLines;
-    (*bones)[iRoot]->DebugQuery(dbgLines);
+    (*m_pose->bones)[m_pose->iRoot]->DebugQuery(dbgLines);
 
     Fvector Z;
     Z.set(0, 0, 0);
@@ -80,8 +39,8 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
     H2.mul(H1, 2);
     for (u32 i = 0; i < dbgLines.size(); i += 2)
     {
-        Fmatrix& M1 = bone_instances[dbgLines[i]].mTransform;
-        Fmatrix& M2 = bone_instances[dbgLines[i + 1]].mTransform;
+        Fmatrix& M1 = m_pose->bone_instances[dbgLines[i]].mTransform;
+        Fmatrix& M2 = m_pose->bone_instances[dbgLines[i + 1]].mTransform;
 
         Fvector P1, P2;
         M1.transform_tiny(P1, Z);
@@ -94,10 +53,10 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
         RCache.dbg_DrawOBB(M, H2, color_xrgb(255, 255, 255));
     }
 
-    for (u32 b = 0; b < bones->size(); b++)
+    for (u32 b = 0; b < m_pose->bones->size(); b++)
     {
-        Fobb& obb = (*bones)[b]->obb;
-        Fmatrix& Mbone = bone_instances[b].mTransform;
+        Fobb& obb = (*m_pose->bones)[b]->obb;
+        Fmatrix& Mbone = m_pose->bone_instances[b].mTransform;
         Fmatrix Mbox;
         obb.xform_get(Mbox);
         Fmatrix X;
@@ -109,18 +68,17 @@ void CKinematics::DebugRender(Fmatrix& XFORM)
 }
 #endif
 
-CKinematics::CKinematics()
-{
-#ifdef DEBUG
-    dbg_single_use_marker = FALSE;
-#endif
+CKinematics::CKinematics() : CKinematics(nullptr) {}
 
+CKinematics::CKinematics(xray::anim::SkeletonPose* pose)
+    : m_pose(pose ? pose : xr_new<xray::anim::SkeletonPose>(*this))
+{
     m_is_original_lod = false;
 }
 
 CKinematics::~CKinematics()
 {
-    IBoneInstances_Destroy();
+    xr_delete(m_pose); // экземпляры костей (и блендов) уходят вместе с позой
     // wallmarks
     ClearWallmarks();
 
@@ -138,24 +96,6 @@ CKinematics::~CKinematics()
     }
 }
 
-void CKinematics::IBoneInstances_Create()
-{
-    //VERIFY2(bones->size()<64, "More than 64 bones is a crazy thing!");
-    u32 size = bones->size();
-    bone_instances = xr_alloc<CBoneInstance>(size);
-    for (u32 i = 0; i < size; i++)
-        bone_instances[i].construct();
-}
-
-void CKinematics::IBoneInstances_Destroy()
-{
-    if (bone_instances)
-    {
-        xr_free(bone_instances);
-        bone_instances = nullptr;
-    }
-}
-
 CSkeletonX* CKinematics::LL_GetChild(u32 idx)
 {
     IRenderVisual* V = children[idx];
@@ -168,7 +108,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
     // Msg              ("skeleton: %s",N);
     inherited::Load(N, data, dwFlags);
 
-    pUserData = nullptr;
     m_lod = nullptr;
     // loading lods
 
@@ -204,114 +143,8 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         LD->close();
     }
 
-#ifndef _EDITOR
-    // User data
-    IReader* UD = data->open_chunk(OGF_S_USERDATA);
-    pUserData = UD ? xr_new<CInifile>(UD, FS.get_path("$game_config$")->m_Path) : 0;
-    if (UD)
-        UD->close();
-#endif
-
-    // Globals
-    bone_map_N = xr_new<accel>();
-    bone_map_P = xr_new<accel>();
-    bones = xr_new<vecBones>();
-    bone_instances = nullptr;
-
-// Load bones
-#pragma todo("container is created in stack!")
-    xr_vector<shared_str> L_parents;
-
-    R_ASSERT(data->find_chunk(OGF_S_BONE_NAMES));
-
-    visimask.zero();
-    int dwCount = data->r_u32();
-    //Msg("!!! %d bones", dwCount);
-    //if (dwCount>=64)
-    //    Msg("!!! More than 64 bones is a crazy thing! (%d), %s", dwCount, N);
-    VERIFY3(dwCount <= 64, "More than 64 bones is a crazy thing!", N);
-    for (; dwCount; dwCount--)
-    {
-        string256 buf;
-
-        // Bone
-        u16 ID = u16(bones->size());
-        data->r_stringZ(buf, sizeof(buf));
-        xr_strlwr(buf);
-        CBoneData* pBone = CreateBoneData(ID);
-        pBone->name = shared_str(buf);
-        pBone->child_faces.resize(children.size());
-        bones->push_back(pBone);
-        bone_map_N->push_back(std::make_pair(pBone->name, ID));
-        bone_map_P->push_back(std::make_pair(pBone->name, ID));
-
-        // It's parent
-        data->r_stringZ(buf, sizeof(buf));
-        xr_strlwr(buf);
-        L_parents.push_back(buf);
-
-        data->r(&pBone->obb, sizeof(Fobb));
-        visimask.set(u64(1) << ID, TRUE);
-    }
-    std::sort(bone_map_N->begin(), bone_map_N->end(), [](const auto& A, const auto& B)
-    {
-        return xr_strcmp(A.first, B.first) < 0;
-    });
-    std::sort(bone_map_P->begin(), bone_map_P->end(), [](const auto& A, const auto& B)
-    {
-        return A.first._get() < B.first._get();
-    });
-
-    // Attach bones to their parents
-    iRoot = BI_NONE;
-    for (u32 i = 0; i < bones->size(); i++)
-    {
-        shared_str P = L_parents[i];
-        CBoneData* B = (*bones)[i];
-        if (!P || !P[0])
-        {
-            // no parent - this is root bone
-            R_ASSERT(BI_NONE == iRoot);
-            iRoot = u16(i);
-            B->SetParentID(BI_NONE);
-            continue;
-        }
-        else
-        {
-            u16 ID = LL_BoneID(P);
-            R_ASSERT(ID != BI_NONE);
-            (*bones)[ID]->children.push_back(B);
-            B->SetParentID(ID);
-        }
-    }
-    R_ASSERT(BI_NONE != iRoot);
-
-    // Free parents
-    L_parents.clear();
-
-    // IK data
-    IReader* IKD = data->open_chunk(OGF_S_IKDATA);
-    if (IKD)
-    {
-        for (u32 i = 0; i < bones->size(); i++)
-        {
-            CBoneData* B = (*bones)[i];
-            u16 vers = (u16)IKD->r_u32();
-            IKD->r_stringZ(B->game_mtl_name);
-            IKD->r(&B->shape, sizeof(SBoneShape));
-            B->IK_data.Import(*IKD, vers);
-            Fvector vXYZ, vT;
-            IKD->r_fvector3(vXYZ);
-            IKD->r_fvector3(vT);
-            B->bind_transform.setXYZi(vXYZ);
-            B->bind_transform.translate_over(vT);
-            B->mass = IKD->r_float();
-            IKD->r_fvector3(B->center_of_mass);
-        }
-        // calculate model to bone converting matrix
-        (*bones)[LL_GetBoneRoot()]->CalculateM2B(Fidentity);
-        IKD->close();
-    }
+    // net232: скелетные чанки (user data, кости, родители, IK) читает поза
+    m_pose->LoadSkeleton(N, data, children.size());
 
     // after load process
     {
@@ -321,9 +154,9 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     // unique bone faces
     {
-        for (u32 bone_idx = 0; bone_idx < bones->size(); bone_idx++)
+        for (u32 bone_idx = 0; bone_idx < m_pose->bones->size(); bone_idx++)
         {
-            CBoneData* B = (*bones)[bone_idx];
+            CBoneData* B = (*m_pose->bones)[bone_idx];
             for (u32 child_idx = 0; child_idx < children.size(); child_idx++)
             {
                 CBoneData::FacesVec faces = B->child_faces[child_idx];
@@ -336,8 +169,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         }
     }
 
-    // reset update_callback
-    Update_Callback = nullptr;
     // reset update frame
     wm_frame = u32(-1);
 
@@ -413,14 +244,7 @@ void CKinematics::Copy(dxRender_Visual* P)
 
     CKinematics* pFrom = dynamic_cast<CKinematics*>(P);
     VERIFY(pFrom);
-    pUserData = pFrom->pUserData;
-    bones = pFrom->bones;
-    iRoot = pFrom->iRoot;
-    bone_map_N = pFrom->bone_map_N;
-    bone_map_P = pFrom->bone_map_P;
-    visimask = pFrom->visimask;
-
-    IBoneInstances_Create();
+    m_pose->CopyShared(*pFrom->m_pose); // общие данные модели + свои экземпляры костей (и блендов)
 
     for (u32 i = 0; i < children.size(); i++)
         LL_GetChild(i)->SetParent(this);
@@ -430,24 +254,14 @@ void CKinematics::Copy(dxRender_Visual* P)
     m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : 0;
 }
 
-void CKinematics::CalculateBones_Invalidate()
-{
-    UCalc_Time = 0x0;
-    UCalc_Visibox = psSkeletonUpdate;
-}
-
 void CKinematics::Spawn()
 {
     inherited::Spawn();
-    // bones
-    for (u32 i = 0; i < bones->size(); i++)
-        bone_instances[i].construct();
-    Update_Callback = nullptr;
-    CalculateBones_Invalidate();
+    // bones, callbacks, root (у анимированной позы - ещё бленды)
+    m_pose->Spawn();
     // wallmarks
     ClearWallmarks();
     Visibility_Invalidate();
-    LL_SetBoneRoot(0);
 }
 
 void CKinematics::Depart()
@@ -457,17 +271,7 @@ void CKinematics::Depart()
     ClearWallmarks();
 
     // unmask all bones
-    visimask.zero();
-    if (bones)
-    {
-        u32 count = bones->size();
-#ifdef DEBUG
-        if (count > 64)
-            Msg("ahtung !!! %d", count);
-#endif // #ifdef DEBUG
-        for (u32 b = 0; b < count; b++)
-            visimask.set((u64(1) << b), TRUE);
-    }
+    m_pose->Depart();
     // visibility
     children.insert(children.end(), children_invisible.begin(), children_invisible.end());
     children_invisible.clear();
@@ -475,66 +279,10 @@ void CKinematics::Depart()
 
 void CKinematics::Release()
 {
-    // xr_free bones
-    for (u32 i = 0; i < bones->size(); i++)
-    {
-        CBoneData*& B = (*bones)[i];
-        xr_delete(B);
-    }
-
-    // destroy shared data
-    xr_delete(pUserData);
-    xr_delete(bones);
-    xr_delete(bone_map_N);
-    xr_delete(bone_map_P);
+    // bones, user data, bone maps (общие данные модели)
+    m_pose->ReleaseShared();
 
     inherited::Release();
-}
-
-void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
-{
-    VERIFY(bone_id < LL_BoneCount());
-    u64 mask = u64(1) << bone_id;
-    visimask.set(mask, val);
-    if (!visimask.is(mask))
-    {
-        bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
-    }
-    else
-    {
-        CalculateBones_Invalidate();
-    }
-    bone_instances[bone_id].mRenderTransform.mul_43(
-        bone_instances[bone_id].mTransform, (*bones)[bone_id]->m2b_transform);
-    if (bRecursive)
-    {
-        for (xr_vector<CBoneData*>::iterator C = (*bones)[bone_id]->children.begin();
-             C != (*bones)[bone_id]->children.end(); ++C)
-            LL_SetBoneVisible((*C)->GetSelfID(), val, bRecursive);
-    }
-    Visibility_Invalidate();
-}
-
-void CKinematics::LL_SetBonesVisible(u64 mask)
-{
-    visimask.assign(0);
-    for (u32 b = 0; b < bones->size(); b++)
-    {
-        u64 bm = u64(1) << b;
-        if (mask & bm)
-        {
-            visimask.set(bm, TRUE);
-        }
-        else
-        {
-            Fmatrix& A = bone_instances[b].mTransform;
-            Fmatrix& B = bone_instances[b].mRenderTransform;
-            A.scale(0.f, 0.f, 0.f);
-            B.mul_43(A, (*bones)[b]->m2b_transform);
-        }
-    }
-    CalculateBones_Invalidate();
-    Visibility_Invalidate();
 }
 
 void CKinematics::Visibility_Update()
@@ -569,22 +317,6 @@ void CKinematics::Visibility_Update()
             children_invisible.pop_back();
         }
     }
-}
-
-IC static void RecursiveBindTransform(CKinematics* K, xr_vector<Fmatrix>& matrices, u16 bone_id, const Fmatrix& parent)
-{
-    CBoneData& BD = K->LL_GetData(bone_id);
-    Fmatrix& BM = matrices[bone_id];
-    // Build matrix
-    BM.mul_43(parent, BD.bind_transform);
-    for (xr_vector<CBoneData*>::iterator C = BD.children.begin(); C != BD.children.end(); ++C)
-        RecursiveBindTransform(K, matrices, (*C)->GetSelfID(), BM);
-}
-
-void CKinematics::LL_GetBindTransform(xr_vector<Fmatrix>& matrices)
-{
-    matrices.resize(LL_BoneCount());
-    RecursiveBindTransform(this, matrices, iRoot, Fidentity);
 }
 
 void BuildMatrix(Fmatrix& mView, float invsz, const Fvector norm, const Fvector& from)
@@ -776,10 +508,10 @@ void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*&
 
     VERIFY(wm);
     VERIFY(V);
-    VERIFY2(bones, "Invalid visual. Bones already released.");
-    VERIFY2(bone_instances, "Invalid visual. bone_instances already deleted.");
+    VERIFY2(m_pose->bones, "Invalid visual. Bones already released.");
+    VERIFY2(m_pose->bone_instances, "Invalid visual. bone_instances already deleted.");
 
-    if ((wm == nullptr) || (nullptr == bones) || (nullptr == bone_instances))
+    if ((wm == nullptr) || (nullptr == m_pose->bones) || (nullptr == m_pose->bone_instances))
         return;
 
     // skin vertices
@@ -868,9 +600,9 @@ void CKinematics::ClearWallmarks()
 int CKinematics::LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups)
 {
     groups.resize(children.size());
-    for (u16 bone_idx = 0; bone_idx < (u16)bones->size(); bone_idx++)
+    for (u16 bone_idx = 0; bone_idx < (u16)m_pose->bones->size(); bone_idx++)
     {
-        CBoneData* B = (*bones)[bone_idx];
+        CBoneData* B = (*m_pose->bones)[bone_idx];
         for (u32 child_idx = 0; child_idx < children.size(); child_idx++)
         {
             if (!B->child_faces[child_idx].empty())

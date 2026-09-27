@@ -6,8 +6,9 @@
 #include "ExtendedGeom.h"
 #include "MathUtilsOde.h"
 
-void DamageReceiverCollisionCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void DamageReceiverCollisionCallback(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     if (material_1->Flags.test(SGameMtl::flPassable) || material_2->Flags.test(SGameMtl::flPassable))
         return;
     dBodyID b1 = dGeomGetBody(c.geom.g1);
@@ -50,8 +51,9 @@ void DamageReceiverCollisionCallback(bool& do_colide, bool bo1, dContact& c, SGa
 }
 
 void BreakableObjectCollisionCallback(
-    bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& /**do_colide**/, bool bo1, ph::Contact& contact, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dxGeomUserData* usr_data_1 = retrieveGeomUserData(c.geom.g1);
     dxGeomUserData* usr_data_2 = retrieveGeomUserData(c.geom.g2);
     VERIFY(usr_data_1);

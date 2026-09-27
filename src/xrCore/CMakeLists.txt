@@ -228,6 +228,9 @@ target_sources_grouped(
     cdecl_cast.hpp
     FTimer.cpp
     FTimer.h
+    frame_census.cpp
+    frame_census.h
+    frame_census_math.h
     ModuleLookup.cpp
     ModuleLookup.hpp
     resource.h

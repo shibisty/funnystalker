@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
 #include "mp/protocol/messages.h" // net186
 #include "mp/core/role.h" // net187
 #include "mp/client/upgrade.h" // net192
@@ -21,6 +22,7 @@
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrScriptEngine/script_profiler.hpp" // net226
 #include "team_base_zone.h"
 #include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
@@ -406,6 +408,117 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 // следующим кадром.
 int ps_sdk_spawn_budget = 8;
 
+// net225: имя события для переписи кадра (ведро "event").
+static pcstr census_event_name(u16 type)
+{
+    switch (type)
+    {
+    case GE_RESPAWN: return "GE_RESPAWN";
+    case GE_OWNERSHIP_TAKE: return "GE_OWNERSHIP_TAKE";
+    case GE_OWNERSHIP_TAKE_MP_FORCED: return "GE_OWNERSHIP_TAKE_MP_FORCED";
+    case GE_OWNERSHIP_REJECT: return "GE_OWNERSHIP_REJECT";
+    case GE_TRANSFER_AMMO: return "GE_TRANSFER_AMMO";
+    case GE_HIT: return "GE_HIT";
+    case GE_DIE: return "GE_DIE";
+    case GE_ASSIGN_KILLER: return "GE_ASSIGN_KILLER";
+    case GE_DESTROY: return "GE_DESTROY";
+    case GE_DESTROY_REJECT: return "GE_DESTROY_REJECT";
+    case GE_TELEPORT_OBJECT: return "GE_TELEPORT_OBJECT";
+    case GE_ADD_RESTRICTION: return "GE_ADD_RESTRICTION";
+    case GE_REMOVE_RESTRICTION: return "GE_REMOVE_RESTRICTION";
+    case GE_REMOVE_ALL_RESTRICTIONS: return "GE_REMOVE_ALL_RESTRICTIONS";
+    case GE_BUY: return "GE_BUY";
+    case GE_INFO_TRANSFER: return "GE_INFO_TRANSFER";
+    case GE_TRADE_SELL: return "GE_TRADE_SELL";
+    case GE_TRADE_BUY: return "GE_TRADE_BUY";
+    case GE_WPN_AMMO_ADD: return "GE_WPN_AMMO_ADD";
+    case GE_WPN_STATE_CHANGE: return "GE_WPN_STATE_CHANGE";
+    case GE_ADDON_ATTACH: return "GE_ADDON_ATTACH";
+    case GE_ADDON_DETACH: return "GE_ADDON_DETACH";
+    case GE_ADDON_CHANGE: return "GE_ADDON_CHANGE";
+    case GE_INSTALL_UPGRADE: return "GE_INSTALL_UPGRADE";
+    case GE_GRENADE_EXPLODE: return "GE_GRENADE_EXPLODE";
+    case GE_INV_ACTION: return "GE_INV_ACTION";
+    case GE_INV_BOX_STATUS: return "GE_INV_BOX_STATUS";
+    case GE_INV_OWNER_STATUS: return "GE_INV_OWNER_STATUS";
+    case GE_ZONE_STATE_CHANGE: return "GE_ZONE_STATE_CHANGE";
+    case GE_MOVE_ACTOR: return "GE_MOVE_ACTOR";
+    case GE_ACTOR_JUMPING: return "GE_ACTOR_JUMPING";
+    case GE_ACTOR_MAX_POWER: return "GE_ACTOR_MAX_POWER";
+    case GE_ACTOR_MAX_HEALTH: return "GE_ACTOR_MAX_HEALTH";
+    case GE_CHANGE_POS: return "GE_CHANGE_POS";
+    case GE_GAME_EVENT: return "GE_GAME_EVENT";
+    case GE_CHANGE_VISUAL: return "GE_CHANGE_VISUAL";
+    case GE_MONEY: return "GE_MONEY";
+    case GE_HIT_STATISTIC: return "GE_HIT_STATISTIC";
+    case GE_KILL_SOMEONE: return "GE_KILL_SOMEONE";
+    case GE_FREEZE_OBJECT: return "GE_FREEZE_OBJECT";
+    case GE_LAUNCH_ROCKET: return "GE_LAUNCH_ROCKET";
+    case GE_REQUEST_PLAYERS_INFO: return "GE_REQUEST_PLAYERS_INFO";
+    case GE_PLAYER_USE_OBJECT: return "GE_PLAYER_USE_OBJECT";
+    case GE_PLAYER_DIALOG_SELECT: return "GE_PLAYER_DIALOG_SELECT";
+    case GE_PLAYER_DIALOG_CLOSE: return "GE_PLAYER_DIALOG_CLOSE";
+    case GE_PLAYER_DIALOG_VIEW: return "GE_PLAYER_DIALOG_VIEW";
+    case GE_PLAYER_PDA_STATE: return "GE_PLAYER_PDA_STATE";
+    case GE_PLAYER_TRADE: return "GE_PLAYER_TRADE";
+    case GE_PLAYER_PRESENT: return "GE_PLAYER_PRESENT";
+    case GE_PLAYER_UPGRADE: return "GE_PLAYER_UPGRADE";
+    case GE_WORLD_SOUND: return "GE_WORLD_SOUND";
+    default: return "GE_other";
+    }
+}
+
+// net225: секция спавна - первая строка пакета M_SPAWN (CSE_Abstract::Spawn_Write).
+static xr_string census_spawn_section(NET_Packet& P)
+{
+    if (!frame_census::enabled())
+        return {};
+    const u32 pos = P.r_tell();
+    shared_str section;
+    P.r_stringZ(section);
+    P.r_seek(pos);
+    return xr_string("section=") + (section.c_str() ? section.c_str() : "?");
+}
+
+// net226: выборочный профиль Lua для рывков скриптов. С -frame_diag профайлер
+// LuaJIT работает всё время (выборка раз в 2 мс); раз в 5 с - если в окне были
+// обновления биндеров дольше 15 мс (script_binder.cpp) - отчёт окна в лог
+// строками [P], и сброс.
+void script_spike_note(const CGameObject* owner, u64 ns);
+bool script_spike_take(u32& count, float& worst_ms, shared_str& owner);
+
+static void script_spike_profile()
+{
+    if (!frame_census::enabled() || !GEnv.ScriptEngine || !GEnv.ScriptEngine->m_profiler)
+        return;
+    CScriptProfiler& profiler = *GEnv.ScriptEngine->m_profiler;
+    static CScriptProfiler* s_started = nullptr; // движок Lua пересоздаётся со стартом A-Life
+    if (!profiler.IsActive())
+    {
+        if (s_started != &profiler)
+        {
+            s_started = &profiler;
+            profiler.StartSamplingMode(2);
+        }
+        return;
+    }
+    static u32 s_next = 0;
+    const u32 now = Device.dwTimeGlobal;
+    if (now < s_next)
+        return;
+    s_next = now + 5000;
+    u32 count = 0;
+    float worst_ms = 0.f;
+    shared_str owner;
+    if (script_spike_take(count, worst_ms, owner))
+    {
+        Msg("~ net226 lua spikes: %u binder updates > 15 ms in the window, worst %.1f ms [%s] - Lua profile of the window:",
+            count, worst_ms, owner.c_str() ? owner.c_str() : "?");
+        profiler.LogReport(30);
+    }
+    profiler.Reset(true);
+}
+
 void CLevel::ProcessGameEvents(bool budgeted)
 {
     ZoneScoped;
@@ -435,11 +548,20 @@ void CLevel::ProcessGameEvents(bool budgeted)
             {
                 u16 dummy16;
                 P.r_begin(dummy16);
+                // net225: спавн - одним ведром, медленный (>15 мс) - строкой с секцией
+                frame_census::SlowScope census_scope(
+                    "event", "spawn", [section = census_spawn_section(P)] { return section; });
                 cl_Process_Spawn(P);
                 break;
             }
             case M_EVENT:
             {
+                // net225: событие - по типу GE_*, медленное - строкой с объектом
+                frame_census::SlowScope census_scope("event", census_event_name(type), [this, dest] {
+                    const IGameObject* object = Objects.net_Find(dest);
+                    return xr_string("dest=#") + std::to_string(dest).c_str() + " [" +
+                        (object ? object->cName().c_str() : "gone") + "]";
+                });
                 cl_Process_Event(dest, type, P);
                 break;
             }
@@ -550,6 +672,7 @@ void CLevel::OnFrame()
         }
         if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
             mp::server::pda::update(*server); // net163: ПДА игрока - проекция на его клиент
+        frame_census::Scope census_scope("level", "server_player"); // net224: ПДА и db.actor игроков
         player_db_actor::server_update(); // net172: db.actor - величина контекста игрока
         const u16 restore = g_alife_actor_restore.exchange(u16(-1));
         if (restore != u16(-1) && !CurrentControlEntity())
@@ -604,10 +727,16 @@ void CLevel::OnFrame()
     else
     {
         stats.ClientRecv.Begin();
-        ClientReceive();
+        {
+            frame_census::Scope census_scope("level", "net_receive"); // net224
+            ClientReceive();
+        }
         stats.ClientRecv.End();
     }
-    ProcessGameEvents(true);
+    {
+        frame_census::Scope census_scope("level", "game_events"); // net224
+        ProcessGameEvents(true);
+    }
     if (m_bNeed_CrPr)
         make_NetCorrectionPrediction();
     if (!GEnv.isDedicatedServer)
@@ -634,11 +763,15 @@ void CLevel::OnFrame()
     }
 
     // Inherited update
-    inherited::OnFrame();
+    {
+        frame_census::Scope census_scope("level", "objects"); // net224: UpdateCL всех - по классам в ucl
+        inherited::OnFrame();
+    }
 
     // После обновления объектов: XFORM к этому моменту уже переписан физикой и
     // анимацией, и наложить редакторский масштаб можно только теперь.
     xrGameSdkFrame();
+    script_spike_profile(); // net226
 
     // Draw client/server stats
     if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
@@ -718,9 +851,15 @@ void CLevel::OnFrame()
     }
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
     if (!GEnv.isDedicatedServer)
+    {
+        frame_census::Scope census_scope("level", "script_process"); // net224
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
-    m_ph_commander->update();
-    m_ph_commander_scripts->update();
+    }
+    {
+        frame_census::Scope census_scope("level", "ph_commander"); // net224
+        m_ph_commander->update();
+        m_ph_commander_scripts->update();
+    }
     stats.BulletManagerCommit.Begin();
     BulletManager().CommitRenderSet();
     stats.BulletManagerCommit.End();
@@ -734,7 +873,10 @@ void CLevel::OnFrame()
                 fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
         }
         else
+        {
+            frame_census::Scope census_scope("level", "level_sounds"); // net224
             m_level_sound_manager->Update();
+        }
 
         // defer LUA-GC-STEP
         if (g_mt_config.test(mtLUA_GC))
@@ -742,7 +884,10 @@ void CLevel::OnFrame()
             Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
         }
         else
+        {
+            frame_census::Scope census_scope("level", "lua_gc"); // net224
             script_gc();
+        }
     }
     if (pStatGraphR)
     {

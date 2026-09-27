@@ -112,6 +112,7 @@ public:
     virtual void vis_update_deactivate() {}
 #ifdef DEBUG
     virtual IPhysicsShellHolder* ref_object() = 0;
+    const Fvector& dbg_AABB() const { return AABB; } // net240: отладочная отрисовка игры (PHObjectAABB)
 #endif
 
     IC CLBits& collide_bits() { return m_collide_bits; }

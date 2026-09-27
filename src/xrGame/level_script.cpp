@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "sound_player.h" // net227
 #include "player_msg.h" // net186
 #include "mp/server/present.h" // net190
 #include "Level.h"
@@ -520,6 +521,22 @@ void remove_cam_effector(int id)
 float get_snd_volume() { return psSoundVFactor; }
 // net221 (S6): оглушение игрока 0..1 (заложенные уши и писк; miniaudio).
 float get_snd_deafness() { return GEnv.Sound ? GEnv.Sound->listener_deafness() : 0.f; }
+// net227: прогрев звуковой коллекции для sound_theme на потоке прогрева (те же
+// параметры, что у npc:add_sound: префикс голоса, путь темы, максимум вариантов,
+// тип). Не путать с prefetch_sound_collection (SDK): та строит коллекцию сразу,
+// на игровом потоке.
+void prefetch_sound_collection_async(pcstr player_prefix, pcstr path, u32 max_count, u32 type)
+{
+    if (!player_prefix || !path)
+        return;
+    CSoundPlayer::CSoundCollectionParams params;
+    params.m_sound_player_prefix = player_prefix;
+    params.m_sound_prefix = path;
+    params.m_max_count = max_count;
+    params.m_type = ESoundTypes(type);
+    CSoundPlayer::CSoundCollection::prefetch_async(params);
+}
+bool sound_prefetch_pending() { return CSoundPlayer::CSoundCollection::prefetch_pending(); }
 void set_snd_volume(float v)
 {
     player_present::forward({.op = player_present::Op::set_snd_volume, .f1 = v});
@@ -972,6 +989,8 @@ void CLevel::script_register(lua_State* luaState)
         def("iterate_sounds", &iterate_sounds2),
         def("get_snd_volume", &get_snd_volume),
         def("get_snd_deafness", &get_snd_deafness), // net221
+        def("prefetch_sound_collection_async", &prefetch_sound_collection_async), // net227
+        def("sound_prefetch_pending", &sound_prefetch_pending), // net227
         def("set_snd_volume", &set_snd_volume),
 
         def("add_cam_effector", &add_cam_effector),

@@ -21,7 +21,7 @@
 
 #include "trajectories.h"
 #include "xrPhysics/IPHWorld.h"
-#include "xrPhysics/PHCharacter.h"
+#include "xrPhysics/IPHCharacter.h" // net240: было PHCharacter.h (ODE)
 #include "xrCore/_vector3d_ext.h"
 
 void CControlJump::reinit()

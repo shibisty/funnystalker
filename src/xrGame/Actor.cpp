@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
 #include "mp/core/role.h" // net187
 #include "mp/server/talk.h" // net162, net190
 #include "xrGame.h" // Fun Mod: без урона от падения
@@ -34,6 +35,7 @@
 #include "xrEngine/xr_input.h"
 //
 #include "Actor.h"
+#include "xrEngine/XR_IOConsole.h" // net253
 #include "mp/diag/diag.h" // net194
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
@@ -1387,9 +1389,39 @@ void CActor::set_state_box(u32 mstate)
     else
         character_physics_support()->movement()->ActivateBox(0, true);
 }
+bool dev_spawn_vehicle(CActor& actor, pcstr section, float dist, float side, const Fvector& look); // console_commands.cpp
+
 void CActor::shedule_Update(u32 DT)
 {
     setSVU(OnServer());
+
+    // net253/254: -spawn_vehicle <секция>[,<секция>...] - транспорт перед первым живым актёром,
+    // один раз, на сервере (в одиночной игре сервер - этот же процесс); машины - в ряд через 6 м
+    if (static bool s_vehicle_done = false; !s_vehicle_done && OnServer() && g_Alive() && ai().get_alife())
+    {
+        s_vehicle_done = true;
+        if (pcstr key = strstr(Core.Params, "-spawn_vehicle "))
+        {
+            string512 list{};
+            sscanf(key + xr_strlen("-spawn_vehicle "), "%511s", list);
+            float side = 0.f;
+            for (pcstr p = list; *p;)
+            {
+                string256 section{};
+                size_t n = 0;
+                while (p[n] && p[n] != ',' && n + 1 < sizeof(section))
+                    ++n;
+                strncpy(section, p, n);
+                section[n] = 0;
+                if (section[0])
+                    dev_spawn_vehicle(*this, section, 8.f, side, XFORM().k);
+                side += 6.f;
+                p += n;
+                if (*p == ',')
+                    ++p;
+            }
+        }
+    }
     //.	UpdateInventoryOwner			(DT);
 
     if (IsFocused())
@@ -1435,6 +1467,9 @@ void CActor::shedule_Update(u32 DT)
 
     clamp(DT, 0u, 100u);
     float dt = float(DT) / 1000.f;
+    // net225: части shedule_Update актёра - управление/интерполяция, унаследованное
+    // (там же Lua-биндер), хвост (эффекторы, звуки, подбор, аномалии...)
+    const u64 census_control = frame_census::enabled() ? frame_census::now_ns() : 0;
 
     // Check controls, create accel, prelimitary setup "mstate_real"
 
@@ -1523,7 +1558,13 @@ void CActor::shedule_Update(u32 DT)
     };
     NET_Jump = 0;
 
-    inherited::shedule_Update(DT);
+    if (census_control)
+        frame_census::add_time("actor", "control", frame_census::now_ns() - census_control);
+    {
+        frame_census::Scope census_scope("actor", "inherited"); // net225
+        inherited::shedule_Update(DT);
+    }
+    frame_census::Scope census_tail("actor", "tail"); // net225: до конца функции
 
     //эффектор включаемый при ходьбе
     if (!pCamBobbing)

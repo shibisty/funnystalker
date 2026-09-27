@@ -3,6 +3,8 @@
 #include "PHActorCharacterInline.h"
 #include "ExtendedGeom.h"
 
+#include <memory> // net248
+
 class CPhysicShellHolder;
 struct SPHCharacterRestrictor
 {
@@ -37,8 +39,9 @@ struct TPHCharacterRestrictor : public SPHCharacterRestrictor
     {
         dGeomUserDataSetObjectContactCallback(m_restrictor, RestrictorCallBack);
     }
-    static void RestrictorCallBack(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    static void RestrictorCallBack(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
     {
+        dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
         do_colide = false;
         dBodyID b1 = dGeomGetBody(c.geom.g1);
         dBodyID b2 = dGeomGetBody(c.geom.g2);
@@ -92,6 +95,8 @@ IC RESTRICTOR_I end(RESRICTORS_V& v)
     return v.end();
 }
 
+struct SActorJoltMove; // net248: PHActorCharacter.cpp
+
 class CPHActorCharacter : public CPHSimpleCharacter
 {
     typedef CPHSimpleCharacter inherited;
@@ -99,6 +104,12 @@ class CPHActorCharacter : public CPHSimpleCharacter
     RESRICTORS_V m_restrictors;
     float m_speed_goal;
     bool b_single_game;
+    // net248 (P4.1): движение на Jolt CharacterVirtual с правилами Source (ph_actor_move).
+    // Тело ODE остаётся (предметы, НПС, лестницы, колбэки), но ведёт его капсула Jolt:
+    // контакты ODE со статикой уровня - без отклика, толчки ODE (ящик, машина) -
+    // поправкой положения. У лестницы, в зоне без гравитации - прежний персонаж ODE.
+    std::unique_ptr<SActorJoltMove> m_jolt;
+    bool m_apply_gravity{true};
 
 public:
     typedef TPHCharacterRestrictor<rtStalker> stalker_restrictor;
@@ -121,6 +132,21 @@ public:
     CPHActorCharacter(bool single_game);
     virtual ~CPHActorCharacter(void);
 
+    // net248: движение на Jolt
+    virtual void PhDataUpdate(dReal step);
+    virtual EEnvironment CheckInvironment();
+    virtual void SetVelocity(Fvector vel);
+    virtual void SetPosition(const Fvector& pos);
+    virtual void IPosition(Fvector& pos);
+    virtual void ApplyImpulse(const Fvector& dir, const dReal P);
+    using inherited::ApplyForce;
+    virtual void ApplyForce(float x, float y, float z);
+    using inherited::SetBox;
+    virtual void SetBox(const dVector3& sizes);
+    virtual void SetApplyGravity(BOOL flag);
+    virtual void OnJoltWorldDestroy();
+    virtual bool JoltMove();
+
 private:
     virtual void ValidateWalkOn();
     bool CanJump();
@@ -130,4 +156,13 @@ private:
 private:
     void ClearRestrictors();
     RESTRICTOR_I Restrictor(ERestrictionType rtype);
+
+    // net248
+    bool JoltWanted();
+    bool JoltEnsure();
+    void JoltEnter();
+    void JoltLeave();
+    void JoltTune(float step);
+    void JoltDataUpdate();
+    void JoltDiag(float step_ns);
 };

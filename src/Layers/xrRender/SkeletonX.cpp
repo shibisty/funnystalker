@@ -115,7 +115,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin1W(Dest, // dest
                 *Vertices1W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->LL_BoneInstances() // bones
                 );
         }
         else if (*Vertices2W)
@@ -123,7 +123,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin2W(Dest, // dest
                 *Vertices2W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->LL_BoneInstances() // bones
                 );
         }
         else if (*Vertices3W)
@@ -131,7 +131,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin3W(Dest, // dest
                 *Vertices3W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->LL_BoneInstances() // bones
                 );
         }
         else if (*Vertices4W)
@@ -139,7 +139,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
             Skin4W(Dest, // dest
                 *Vertices4W, // source
                 vCount, // count
-                Parent->bone_instances // bones
+                Parent->LL_BoneInstances() // bones
                 );
         }
         else

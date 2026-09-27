@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "script_binder.h"
@@ -165,6 +166,9 @@ BOOL CScriptBinder::net_Spawn(CSE_Abstract* DC)
     {
         std::optional<player_context> ctx; // net172
         open_player_context(ctx, owner);
+        // net225: Lua-биндер при появлении объекта
+        frame_census::SlowScope census_scope("script", "binder_spawn",
+            [name = frame_census::enabled() ? owner->cName() : shared_str()] { return xr_string(name.c_str() ? name.c_str() : "?"); });
         try
         {
             return ((BOOL)m_object->net_Spawn(object));
@@ -187,6 +191,9 @@ void CScriptBinder::net_Destroy()
 #endif // _DEBUG
         std::optional<player_context> ctx; // net172
         open_player_context(ctx, owner);
+        // net225: Lua-биндер при уходе объекта
+        frame_census::SlowScope census_scope("script", "binder_destroy",
+            [name = frame_census::enabled() ? owner->cName() : shared_str()] { return xr_string(name.c_str() ? name.c_str() : "?"); });
         try
         {
             m_object->net_Destroy();
@@ -216,6 +223,38 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
     }
 }
 
+// net226: медленные обновления Lua-биндеров (> 15 мс) за окно переписи -
+// повод напечатать выборочный профиль Lua этого окна (CLevel::OnFrame).
+namespace
+{
+u32 s_spike_count = 0;
+u64 s_spike_worst_ns = 0;
+shared_str s_spike_owner;
+} // namespace
+
+void script_spike_note(const CGameObject* owner, u64 ns)
+{
+    if (ns < frame_census::slow_threshold_ns())
+        return;
+    ++s_spike_count;
+    if (ns > s_spike_worst_ns)
+    {
+        s_spike_worst_ns = ns;
+        s_spike_owner = owner ? owner->cName() : shared_str("?");
+    }
+}
+
+bool script_spike_take(u32& count, float& worst_ms, shared_str& owner)
+{
+    count = s_spike_count;
+    worst_ms = float(double(s_spike_worst_ns) / 1e6);
+    owner = s_spike_owner;
+    s_spike_count = 0;
+    s_spike_worst_ns = 0;
+    s_spike_owner = nullptr;
+    return count != 0;
+}
+
 void CScriptBinder::shedule_Update(u32 time_delta)
 {
     // Единственное место, откуда схема каждый апдейт выдаёт свои команды. Пока
@@ -229,6 +268,10 @@ void CScriptBinder::shedule_Update(u32 time_delta)
         open_player_context(ctx, owner);
         if (ctx && owner->ID() != player_db_actor::world_actor_id())
             ++player_db_actor::g_player_binder_updates;
+        // net225: Lua-биндер (actor_binder, схемы НПС, смарты) - по классу владельца
+        frame_census::SlowScope census_scope("script", typeid(*owner).name(),
+            [name = frame_census::enabled() ? owner->cName() : shared_str()] { return xr_string(name.c_str() ? name.c_str() : "?"); });
+        const u64 spike_start = frame_census::enabled() ? frame_census::now_ns() : 0; // net226
         try
         {
             m_object->shedule_Update(time_delta);
@@ -239,6 +282,8 @@ void CScriptBinder::shedule_Update(u32 time_delta)
                 owner ? owner->cName().c_str() : "?", owner ? u32(owner->ID()) : 0u);
             clear();
         }
+        if (spike_start)
+            script_spike_note(owner, frame_census::now_ns() - spike_start);
     }
 }
 

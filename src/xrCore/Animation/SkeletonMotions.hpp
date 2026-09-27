@@ -3,6 +3,7 @@
 #define SkeletonMotionsH
 
 #include <functional>
+#include <memory>
 
 #include "Bone.hpp"
 #include "SkeletonMotionDefs.hpp"
@@ -218,6 +219,10 @@ struct XRCORE_API motions_value
 
     shared_str m_id;
 
+    // net234 (M1.1): данные набора у другой выборки (ozz, модуль xrAnimation). Строятся
+    // по запросу, живут и умирают вместе с набором; xrCore их не читает.
+    std::shared_ptr<void> m_backend;
+
     BOOL load(pcstr N, IReader* data, vecBones* bones);
     MotionVec* bone_motions(const shared_str& bone_name);
 
@@ -335,6 +340,20 @@ public:
     {
         VERIFY(p_);
         return p_->m_id;
+    }
+
+    // net234 (M1.1): см. motions_value::m_backend
+    [[nodiscard]] std::shared_ptr<void>& backend() const
+    {
+        VERIFY(p_);
+        return p_->m_backend;
+    }
+
+    // net234: число движений набора (данные ключей, не описания)
+    [[nodiscard]] u32 motion_count() const
+    {
+        VERIFY(p_);
+        return p_->m_motions.empty() ? 0 : u32(p_->m_motions.begin()->second.size());
     }
 };
 //---------------------------------------------------------------------------

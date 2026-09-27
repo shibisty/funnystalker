@@ -97,7 +97,6 @@
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateCacheImpl.h" />
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateManager.h" />
     <ClInclude Include="..\xrRenderDX11\CommonTypes.h" />
-    <ClInclude Include="..\xrRender\Animation.h" />
     <ClInclude Include="..\xrRender\Blender.h" />
     <ClInclude Include="..\xrRender\Blender_CLSID.h" />
     <ClInclude Include="..\xrRender\Blender_Recorder.h" />
@@ -152,7 +151,6 @@
     <ClInclude Include="..\xrRender\HOM.h" />
     <ClInclude Include="..\xrRender\HWCaps.h" />
     <ClInclude Include="..\xrRender\IRenderDetailModel.h" />
-    <ClInclude Include="..\xrRender\KinematicsAddBoneTransform.hpp" />
     <ClInclude Include="..\xrRender\light.h" />
     <ClInclude Include="..\xrRender\LightTrack.h" />
     <ClInclude Include="..\xrRender\Light_DB.h" />
@@ -273,7 +271,6 @@
     <ClCompile Include="..\xrRenderDX11\StateManager\dx11ShaderResourceStateCache.cpp" />
     <ClCompile Include="..\xrRenderDX11\StateManager\dx11State.cpp" />
     <ClCompile Include="..\xrRenderDX11\StateManager\dx11StateManager.cpp" />
-    <ClCompile Include="..\xrRender\Animation.cpp" />
     <ClCompile Include="..\xrRender\Blender.cpp" />
     <ClCompile Include="..\xrRender\Blender_Recorder.cpp" />
     <ClCompile Include="..\xrRender\blenders\Blender_Editor_Selection.cpp" />
@@ -469,6 +466,9 @@
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrMaterialSystem\xrMaterialSystem.vcxproj">
       <Project>{2c419512-6eee-4707-bc51-2e834855552e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrAnimation\xrAnimation.vcxproj">
+      <Project>{0cad5427-8489-4653-9cc3-724e2bc2efe2}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

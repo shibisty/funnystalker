@@ -18,6 +18,7 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "game_cl_base.h"
 #include "object_factory.h"
+#include "spawn_census.h" // net229
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
@@ -127,7 +128,12 @@ void CGameObject::cNameVisual_set(shared_str N)
     {
         IRenderVisual* old_v = renderable.visual;
         NameVisual = N;
-        renderable.visual = GEnv.Render->model_Create(N.c_str());
+        {
+            // net229: холодная загрузка модели (ogf + omf) - главный подозреваемый в рывках спавна
+            spawn_census::Part census_part(
+                "visual", N.c_str(), &spawn_census::Parts::visual_ns, &spawn_census::Parts::visual_n);
+            renderable.visual = GEnv.Render->model_Create(N.c_str());
+        }
         IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : NULL;
         IKinematics* new_k = renderable.visual->dcast_PKinematics();
         /*

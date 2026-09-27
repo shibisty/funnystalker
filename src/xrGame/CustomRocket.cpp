@@ -7,9 +7,7 @@
 #include "CustomRocket.h"
 #include "ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
-#include "xrPhysics/CalculateTriangle.h"
-#include "xrPhysics/tri-colliderknoopc/dcTriangle.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 
 #include "Level.h"
 #include "xrMessages.h"
@@ -187,14 +185,14 @@ void CCustomRocket::create_physic_shell()
 #pragma warning(disable : 4756)
 
 void CCustomRocket::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
     do_colide = false;
 
-    dxGeomUserData* l_pUD1 = NULL;
-    dxGeomUserData* l_pUD2 = NULL;
-    l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-    l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
+    ph::GeomData* l_pUD1 = NULL;
+    ph::GeomData* l_pUD2 = NULL;
+    l_pUD1 = c.data1();
+    l_pUD2 = c.data2();
 
     SGameMtl* material = 0;
     CCustomRocket* l_this = l_pUD1 ? smart_cast<CCustomRocket*>(l_pUD1->ph_ref_object) : NULL;
@@ -202,7 +200,7 @@ void CCustomRocket::ObjectContactCallback(
     if (!l_this)
     {
         l_this = l_pUD2 ? smart_cast<CCustomRocket*>(l_pUD2->ph_ref_object) : NULL;
-        vUp.invert(*(Fvector*)&c.geom.normal);
+        vUp.invert(c.normal());
 
         // if(dGeomGetClass(c.geom.g1)==dTriListClass)
         //	material=GMLib.GetMaterialByIdx((u16)c.surface.mode);
@@ -212,7 +210,7 @@ void CCustomRocket::ObjectContactCallback(
     }
     else
     {
-        vUp.set(*(Fvector*)&c.geom.normal);
+        vUp.set(c.normal());
 
         // if(dGeomGetClass(c.geom.g2)==dTriListClass)
         //	material=GMLib.GetMaterialByIdx((u16)c.surface.mode);
@@ -236,34 +234,28 @@ void CCustomRocket::ObjectContactCallback(
         {
             Fvector l_pos;
             l_pos.set(l_this->Position());
-            dxGeomUserData* l_pMYU = bo1 ? l_pUD1 : l_pUD2;
+            ph::GeomData* l_pMYU = bo1 ? l_pUD1 : l_pUD2;
             VERIFY(l_pMYU);
-            if (l_pMYU->last_pos[0] != -dInfinity)
-                l_pos = cast_fv(l_pMYU->last_pos);
+            if (l_pMYU->has_last_pos())
+                l_pos = l_pMYU->last_position();
 #ifdef DEBUG
             bool corrected_pos = false;
 #endif
             if (!l_pUD1 || !l_pUD2)
             {
-                dGeomID g = NULL;
-                dxGeomUserData*& l_pUD = l_pUD1 ? l_pUD1 : l_pUD2;
-                if (l_pUD1)
-                    g = c.geom.g1;
-                else
-                    g = c.geom.g2;
-
-                if (l_pUD->pushing_neg)
+                // net238: треугольник антипроваливания считает xrPhysics (было CalculateTriangle здесь)
+                Fvector neg_norm;
+                float neg_dist;
+                if (c.neg_triangle(l_pUD1 != nullptr, Level().ObjectSpace.GetStaticVerts(), neg_norm, neg_dist))
                 {
                     Fvector velocity;
                     l_this->PHGetLinearVell(velocity);
                     if (velocity.square_magnitude() > EPS)
                     { //. desync?
                         velocity.normalize();
-                        Triangle neg_tri;
-                        CalculateTriangle(l_pUD->neg_tri, g, neg_tri, Level().ObjectSpace.GetStaticVerts());
-                        float cosinus = velocity.dotproduct(*((Fvector*)neg_tri.norm));
-                        VERIFY(_valid(neg_tri.dist));
-                        float dist = neg_tri.dist / cosinus;
+                        float cosinus = velocity.dotproduct(neg_norm);
+                        VERIFY(_valid(neg_dist));
+                        float dist = neg_dist / cosinus;
                         velocity.mul(dist * 1.1f);
                         l_pos.sub(velocity);
 #ifdef DEBUG

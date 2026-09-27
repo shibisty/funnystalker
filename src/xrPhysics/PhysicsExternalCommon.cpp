@@ -2,8 +2,16 @@
 #include "PhysicsExternalCommon.h"
 #include "ExtendedGeom.h"
 #include "MathUtilsOde.h"
-bool ContactShotMarkGetEffectPars(dContactGeom* c, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal)
+bool ContactShotMarkGetEffectPars(const ph::ContactGeom& contact, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal)
 {
+    if (const ph::JoltContact* j = contact.jolt()) // net246: первое тело - предмет Jolt
+    {
+        data = j->data1;
+        vel_cret = j->vel_cret;
+        b_invert_normal = false;
+        return data != nullptr;
+    }
+    const dContactGeom* c = static_cast<const dContactGeom*>(contact.native()); // net238
     dBodyID b = dGeomGetBody(c->g1);
 
     b_invert_normal = false;

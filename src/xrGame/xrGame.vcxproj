@@ -1087,6 +1087,7 @@
     <ClInclude Include="sound_memory_manager.h" />
     <ClInclude Include="sound_memory_manager_inline.h" />
     <ClInclude Include="sound_player.h" />
+    <ClInclude Include="spawn_census.h" />
     <ClInclude Include="sound_player_inline.h" />
     <ClInclude Include="sound_user_data_visitor.h" />
     <ClInclude Include="space_restriction.h" />

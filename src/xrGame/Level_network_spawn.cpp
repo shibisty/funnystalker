@@ -10,6 +10,7 @@
 #include "xrEngine/xr_object.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrNetServer/NET_Messages.h"
+#include "spawn_census.h" // net229
 
 void CLevel::cl_Process_Spawn(NET_Packet& P)
 {
@@ -97,10 +98,23 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
     // Optimization for single-player only	- minimize traffic between client and server
     psNET_Flags.set(NETFLAG_MINIMIZEUPDATES, net_MinimizeUpdates());
 
+    // net229: разбивка спавна - создание (Load секции), net_Spawn, хвост; внутри - визуал, звуки, физика.
+    spawn_census::Parts census_parts;
+    spawn_census::Parts* const census_prev = spawn_census::g_current;
+    spawn_census::g_current = &census_parts;
+    const bool census_on = frame_census::enabled();
+    const std::uint64_t census_t0 = census_on ? frame_census::now_ns() : 0;
+    std::uint64_t census_t1 = census_t0, census_t2 = census_t0;
+
     // Client spawn
     //	T.Start		();
     IGameObject* O = Objects.Create(E->s_name.c_str());
-    if (0 == O || (!O->net_Spawn(E)))
+    if (census_on)
+        census_t1 = frame_census::now_ns();
+    const bool spawned = O && O->net_Spawn(E);
+    if (census_on)
+        census_t2 = frame_census::now_ns();
+    if (!spawned)
     {
         O->net_Destroy();
         if (!GEnv.isDedicatedServer)
@@ -162,6 +176,27 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
 
     //---------------------------------------------------------
     Game().OnSpawn(O);
+
+    spawn_census::g_current = census_prev;
+    if (census_on)
+    {
+        const std::uint64_t t3 = frame_census::now_ns();
+        frame_census::add_time("spawn", "create", census_t1 - census_t0);
+        frame_census::add_time("spawn", "net_spawn", census_t2 - census_t1);
+        frame_census::add_time("spawn", "tail", t3 - census_t2);
+        const std::uint64_t total = t3 - census_t0;
+        frame_census::add_time("spawn", "total", total);
+        if (total >= frame_census::slow_threshold_ns())
+        {
+            const auto ms = [](std::uint64_t ns) { return double(ns) / 1e6; };
+            string512 text;
+            xr_sprintf(text, "%s create %.1f net_spawn %.1f tail %.1f | visual %.1f/%u sounds %.1f/%u char_ph %.1f",
+                E->s_name.c_str(), ms(census_t1 - census_t0), ms(census_t2 - census_t1), ms(t3 - census_t2),
+                ms(census_parts.visual_ns), census_parts.visual_n, ms(census_parts.sounds_ns), census_parts.sounds_n,
+                ms(census_parts.char_physics_ns));
+            frame_census::report_slow("spawn", "total", total, text);
+        }
+    }
 }
 
 CSE_Abstract* CLevel::spawn_item(

@@ -53,7 +53,7 @@ public:
     void StartHookMode();
     void StartSamplingMode(u32 sampling_interval = PROFILE_SAMPLING_INTERVAL_DEFAULT);
     void Stop();
-    void Reset();
+    void Reset(bool quiet = false); // net226: quiet - без строки в лог (сброс окна переписи)
     void LogReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);
     void LogHookReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);
     void LogSamplingReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);

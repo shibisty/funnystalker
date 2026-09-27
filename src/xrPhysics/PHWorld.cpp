@@ -1,6 +1,9 @@
 #include "StdAfx.h"
+#include "xrCore/frame_census.h" // net224
 
 #include "PHWorld.h"
+#include "PHJoltProbe.h" // net243
+#include "PHJoltWorld.h" // net244
 #include "tri-colliderknoopc/dTriList.h"
 #include "PhysicsCommon.h"
 
@@ -178,6 +181,9 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
 
     StepNumIterations(phIterations);
     SetStep(ph_console::ph_step_time);
+
+    ph_jolt_static_probe(*os); // net243: -ph_jolt_static - статика уровня на Jolt против CDB
+    ph_jolt_world_create(*os, Gravity()); // net244: ph_backend jolt
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -204,6 +210,7 @@ void CPHWorld::Destroy()
     dCylinderClassUser = -1;
     dRayMotionsClassUser = -1;
     Device.RemoveSeqFrame(this);
+    ph_jolt_world_destroy(); // net244
     b_exist = false;
 }
 void CPHWorld::SetGravity(float g)
@@ -281,6 +288,7 @@ void CPHWorld::Step()
     ++m_steps_num;
     ++m_steps_short_num;
     stats.Collision.Begin();
+    const u64 census_collide = frame_census::enabled() ? frame_census::now_ns() : 0; // net224
 
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
     {
@@ -296,6 +304,8 @@ void CPHWorld::Step()
     }
 
     stats.Collision.End();
+    if (census_collide)
+        frame_census::add_time("ph", "collide", frame_census::now_ns() - census_collide);
 
 #ifdef DEBUG
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
@@ -331,6 +341,7 @@ void CPHWorld::Step()
     }
 
     stats.Core.Begin();
+    const u64 census_solve = frame_census::enabled() ? frame_census::now_ns() : 0; // net224
 
 #ifdef DEBUG
     debug_output().dbg_bodies_num() = 0;
@@ -367,6 +378,8 @@ void CPHWorld::Step()
     }
 
     stats.Core.End();
+    if (census_solve)
+        frame_census::add_time("ph", "solve", frame_census::now_ns() - census_solve);
 
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
     {
@@ -397,9 +410,34 @@ void CPHWorld::Step()
 #ifdef DEBUG
     debug_output().dbg_contacts_num() = ContactGroup->num;
 #endif
+    if (frame_census::enabled()) // net224 (P0): объём работы шага - за кадр, суммой по шагам
+    {
+        u64 objects = 0, active = 0, bodies = 0, joints = 0;
+        for (i_object = m_objects.begin(); m_objects.end() != i_object; ++i_object)
+        {
+            ++objects;
+            CPHIsland& island = (*i_object)->Island();
+            if (island.IsActive())
+            {
+                ++active;
+                bodies += u64(island.nb);
+                joints += u64(island.nj);
+            }
+        }
+        frame_census::add_count("ph", "steps", 1);
+        frame_census::add_count("ph", "objects", objects);
+        frame_census::add_count("ph", "active_islands", active);
+        frame_census::add_count("ph", "active_bodies", bodies);
+        frame_census::add_count("ph", "active_joints", joints);
+        frame_census::add_count("ph", "contacts", u64(ContactGroup->num));
+    }
     dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
     ContactFeedBacks.empty();
     ContactEffectors.empty();
+
+    // net244 (P2.3): шаг мира Jolt - после ODE, персонажи ODE уже на новых местах
+    if (CPHJoltWorld* jolt = ph_jolt_world())
+        jolt->Step(fixed_step);
 
     if (physics_step_time_callback)
     {

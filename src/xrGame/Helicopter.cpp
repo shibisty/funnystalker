@@ -122,12 +122,12 @@ void CHelicopter::Load(LPCSTR section)
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
-void CollisionCallbackAlife(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CollisionCallbackAlife(bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
     do_colide = false;
 }
 
-void ContactCallbackAlife(CDB::TRI* T, dContactGeom* c) {}
+void ContactCallbackAlife(CDB::TRI* T, ph::ContactGeom& c) {}
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
     SetfHealth(100.0f);

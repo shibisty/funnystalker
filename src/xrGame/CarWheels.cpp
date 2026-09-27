@@ -8,7 +8,8 @@
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
+#include "xrPhysics/console_vars.h" // net253
 
 CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
 {
@@ -17,22 +18,34 @@ CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
     mu_factor = 1;
 }
 IC void CCar::SWheel::applywheelCollisionParams(
-    const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    const ph::GeomData* ud, bool& do_colide, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
     if (ud && ud->object_callbacks && ud->object_callbacks->HasCallback(WheellCollisionCallback))
     {
         SWheelCollisionParams& cp = *((SWheelCollisionParams*)(ud->callback_data));
-        dSurfaceParameters& sp = c.surface;
-        sp.mu *= cp.mu_factor;
-        MulSprDmp(sp.soft_cfm, sp.soft_cfm, cp.spring_factor, cp.damping_factor);
+        c.set_friction(c.friction() * cp.mu_factor);
+        // net237: как было - MulSprDmp(soft_cfm, soft_cfm, ...): вторым аргументом должен
+        // быть soft_erp. net253: ph_car_wheel_fix 1 - как задумано (cfm и erp по пружине и
+        // демпферу колеса); 0 - как в оригинале: cfm делится на damping_factor дважды, erp
+        // не трогается - колёса жёстче, машины настраивались под это. Сравнение - в игре.
+        float cfm = c.softness_cfm();
+        if (ph_console::ph_car_wheel_fix)
+        {
+            float erp = c.softness_erp();
+            MulSprDmp(cfm, erp, cp.spring_factor, cp.damping_factor);
+            c.set_softness_erp(erp);
+        }
+        else
+            MulSprDmp(cfm, cfm, cp.spring_factor, cp.damping_factor);
+        c.set_softness_cfm(cfm);
     }
 }
 
 void CCar::SWheel::WheellCollisionCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
-    dxGeomUserData* ud1 = PHRetrieveGeomUserData(c.geom.g1);
-    dxGeomUserData* ud2 = PHRetrieveGeomUserData(c.geom.g2);
+    ph::GeomData* ud1 = c.data1();
+    ph::GeomData* ud2 = c.data2();
     applywheelCollisionParams(ud1, do_colide, c, material_1, material_2);
     applywheelCollisionParams(ud2, do_colide, c, material_1, material_2);
 }

@@ -13,6 +13,8 @@
 namespace detail::movement_box
 {
 ObjectContactCallbackFun* saved_callback = 0;
+// net240: IPHMovementControl::character() - IPHCharacter; здесь нужен персонаж ODE
+static CPHCharacter* ode_character(IPHMovementControl* mc) { return static_cast<CPHCharacter*>(mc->character()); }
 static float max_depth = 0.f;
 }
 
@@ -57,12 +59,13 @@ float STestFootCallbackPars::callback_erp_factor = 1.f;
 float STestFootCallbackPars::decrement_depth = 0.05f;
 float STestFootCallbackPars::max_real_depth = 0.2f;
 template <class Pars>
-void TTestDepthCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void TTestDepthCallback(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     using namespace ::detail::movement_box;
 
     if (saved_callback)
-        saved_callback(do_colide, bo1, c, material_1, material_2);
+        saved_callback(do_colide, bo1, contact, material_1, material_2);
 
     if (do_colide && !material_1->Flags.test(SGameMtl::flPassable) && !material_2->Flags.test(SGameMtl::flPassable))
     {
@@ -300,12 +303,12 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     /////////////////////////////////////////////////////////////////////////////
     // m_PhysicMovementControl->ActivateBox(id);
     VERIFY(mov_control);
-    VERIFY(mov_control->character());
+    VERIFY(ode_character(mov_control));
 
-    mov_control->character()->CPHObject::activate();
+    ode_character(mov_control)->CPHObject::activate();
     ph_world->Freeze();
     // UnFreeze(); //if(m_character) m_character->UnFreeze();
-    mov_control->character()->UnFreeze();
+    ode_character(mov_control)->UnFreeze();
 
     // saved_callback=ObjectContactCallback();
 
@@ -316,7 +319,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
         else return NULL;
     }*/
 
-    saved_callback = mov_control->character()->ObjectContactCallBack();
+    saved_callback = ode_character(mov_control)->ObjectContactCallBack();
 
     //	SetOjectContactCallback(TestDepthCallback);
 
@@ -325,7 +328,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     //	if(m_character)
     //		m_character->SetObjectContactCallback(callback);
     //}
-    mov_control->character()->SetObjectContactCallback(TestDepthCallback);
+    ode_character(mov_control)->SetObjectContactCallback(TestDepthCallback);
 
     // SetFootCallBack(TestFootDepthCallback);
     // void		CPHMovementControl::		SetFootCallBack			(ObjectContactCallbackFun* callback)
@@ -333,7 +336,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     //	VERIFY(m_character);
     //	m_character->SetWheelContactCallback(callback);
     //}
-    mov_control->character()->SetWheelContactCallback(TestFootDepthCallback);
+    ode_character(mov_control)->SetWheelContactCallback(TestFootDepthCallback);
 
     max_depth = 0.f;
 
@@ -358,19 +361,19 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
                                    mov_control->Boxes()[id].getradius();
     float max_vel = pass / 2.f / fnum_it / fnum_steps / fixed_step;
     float max_a_vel = M_PI / 8.f / fnum_it / fnum_steps / fixed_step;
-    VERIFY(mov_control->character());
-    dBodySetForce(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
-    dBodySetLinearVel(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
+    VERIFY(ode_character(mov_control));
+    dBodySetForce(ode_character(mov_control)->get_body(), 0.f, 0.f, 0.f);
+    dBodySetLinearVel(ode_character(mov_control)->get_body(), 0.f, 0.f, 0.f);
 
     // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
     mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
 
-    CVelocityLimiter vl(mov_control->character()->get_body(), max_vel, max_vel);
+    CVelocityLimiter vl(ode_character(mov_control)->get_body(), max_vel, max_vel);
     max_vel = 1.f / fnum_it / fnum_steps / fixed_step;
 
     bool ret = false;
-    mov_control->character()->SwitchOFFInitContact();
-    mov_control->character()->SetStaticContactCallBack(0);
+    ode_character(mov_control)->SwitchOFFInitContact();
+    ode_character(mov_control)->SetStaticContactCallBack(0);
     vl.Activate();
     vl.l_limit *= (fnum_it * fnum_steps / 5.f);
     vl.y_limit = vl.l_limit;
@@ -386,10 +389,10 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
         //	if( m_character && m_character->b_exist )
         //		m_character->Enable();
         //}
-        VERIFY(mov_control->character()->b_exist);
-        mov_control->character()->Enable();
+        VERIFY(ode_character(mov_control)->b_exist);
+        ode_character(mov_control)->Enable();
 
-        mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
+        ode_character(mov_control)->ApplyForce(0, ph_world->Gravity() * ode_character(mov_control)->Mass(), 0);
         max_depth = 0.f;
         ph_world->Step();
         if (max_depth < resolve_depth)
@@ -413,8 +416,8 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
             // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
             mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
             // EnableCharacter();
-            mov_control->character()->Enable();
-            mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
+            ode_character(mov_control)->Enable();
+            ode_character(mov_control)->ApplyForce(0, ph_world->Gravity() * ode_character(mov_control)->Mass(), 0);
             ph_world->Step();
             ph_world->CutVelocity(max_vel, max_a_vel);
             if (max_depth < resolve_depth)
@@ -427,8 +430,8 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
             break;
     }
 
-    mov_control->character()->SwitchInInitContact();
-    mov_control->character()->SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
+    ode_character(mov_control)->SwitchInInitContact();
+    ode_character(mov_control)->SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
     vl.Deactivate();
 
     ph_world->UnFreeze();
@@ -439,7 +442,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     //	if(m_character)
     //		m_character->SetObjectContactCallback(callback);
     //}
-    mov_control->character()->SetObjectContactCallback(saved_callback);
+    ode_character(mov_control)->SetObjectContactCallback(saved_callback);
     saved_callback = 0;
 
     return ret;

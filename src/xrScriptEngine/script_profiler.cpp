@@ -195,9 +195,10 @@ void CScriptProfiler::Stop()
  * Reset profiling data.
  * Does not affect profiler flow (start, stop, reinit etc).
  */
-void CScriptProfiler::Reset()
+void CScriptProfiler::Reset(bool quiet) // net226
 {
-    Msg("[P] Reset profiler");
+    if (!quiet)
+        Msg("[P] Reset profiler");
 
     m_hook_profiling_portions.clear();
     m_sampling_profiling_log.clear();

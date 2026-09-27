@@ -129,6 +129,14 @@ protected:
     u64 m_ext_impuls_stop_step;
     Fvector m_ext_imulse;
     bool b_death_pos;
+    // net247 (ph_actor_smooth): плавное движение актёра
+    u64 m_good_ground_step{u64(-1)}; // последний шаг с проходимой землёй под ногами
+    bool m_step_candidate{false}; // упор в край высотой до 0.4 м на этом шаге
+    float m_step_candidate_h{0.f};
+    bool actor_smooth(); // ph_actor_smooth и это актёр
+    bool ActorStepUp(); // подъём на ступеньку (как StepMove в Source)
+    void ActorSnapToGround(); // прижать к земле при сходе с уступа (StayOnGround)
+    void ActorDiag(pcstr what, float a, float b, float c); // -ph_actor_diag
     bool b_foot_mtl_check;
     dReal m_friction_factor;
     bool b_non_interactive;
@@ -193,9 +201,21 @@ private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
     void AddObjectContactCallback(ObjectContactCallbackFun* callback);
     static void TestRestrictorContactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 public:
+    // net244 (P2.3): капсула персонажа для мира Jolt - шар колеса (центр тела) и шар
+    // шапки на m_cyl_hight выше; центр капсулы - тело + (0, m_cyl_hight / 2, 0)
+    void jolt_capsule(float& radius, float& half_height) const
+    {
+        radius = m_radius;
+        half_height = m_cyl_hight * 0.5f;
+    }
+    // net246: данные контакта персонажа (колесо) - для колбэков предметов Jolt
+    dxGeomUserData* jolt_geom_data() const; // PHJoltWorld.cpp
+    // net248: мир Jolt разрушается раньше персонажа - отдать то, что в нём держишь
+    virtual void OnJoltWorldDestroy() {}
+    float CollisionDamageFactor() const { return m_collision_damage_factor; } // net252
     virtual ObjectContactCallbackFun* ObjectContactCallBack();
     virtual void SetStaticContactCallBack(ContactCallbackFun* calback);
     virtual void SwitchOFFInitContact();
@@ -261,7 +281,7 @@ public:
     bool ValidateWalkOnMesh();
     bool ValidateWalkOnObject();
 
-private:
+protected: // net248: актёр на Jolt пользуется частью этого
     void CheckCaptureJoint();
     void ApplyAcceleration();
 
@@ -272,7 +292,7 @@ private:
     IC void FootProcess(dContact* c, bool& do_collide, bool bo);
     IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
     static void TestPathCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
     virtual void Collide();
     void OnStartCollidePhase();
 

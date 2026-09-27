@@ -91,6 +91,32 @@ bool CScriptBinderObjectWrapper::net_SaveRelevant_static(CScriptBinderObject* sc
 
 void CScriptBinderObjectWrapper::net_Relcase(CScriptGameObject* object)
 {
+    // net228: объект уходит - net_Relcase зовётся у КАЖДОГО объекта уровня (и
+    // спящего), у скриптовых - ещё и в Lua через luabind. Замер net225-227:
+    // objlist:relcase 63-167 мс за кадр на сервере Затона (~1600 объектов), а в
+    // игре net_Relcase переопределён одним smart_terrain_binder, и тот пуст.
+    // Если Lua-класс метод не переопределял - в Lua не ходим: базовый пуст.
+    if (m_relcase_override < 0)
+    {
+        m_relcase_override = 1; // не смогли проверить - зовём как раньше
+        auto& self = luabind::detail::wrap_access::ref(*this);
+        if (lua_State* L = self.state())
+        {
+            const int top = lua_gettop(L);
+            self.get(L);
+            if (lua_isuserdata(L, -1))
+            {
+                lua_pushstring(L, "net_Relcase");
+                lua_gettable(L, -2);
+                // Метод из Lua - Lua-функция; метод, экспортированный из C++, -
+                // C-замыкание luabind.
+                m_relcase_override = lua_isfunction(L, -1) && !lua_iscfunction(L, -1) ? 1 : 0;
+            }
+            lua_settop(L, top);
+        }
+    }
+    if (!m_relcase_override)
+        return;
     luabind::call_member<void>(this, "net_Relcase", object);
 }
 

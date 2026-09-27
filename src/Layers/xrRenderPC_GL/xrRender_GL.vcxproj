@@ -153,7 +153,6 @@
     <ClCompile Include="gl_rendertarget_build_textures.cpp" />
     <ClCompile Include="gl_rendertarget_phase_combine.cpp" />
     <ClCompile Include="gl_rendertarget_phase_flip.cpp" />
-    <ClCompile Include="..\xrRender\Animation.cpp" />
     <ClCompile Include="..\xrRender\Blender.cpp" />
     <ClCompile Include="..\xrRender\Blender_Recorder.cpp" />
     <ClCompile Include="..\xrRender\blenders\Blender_Editor_Selection.cpp" />
@@ -312,7 +311,6 @@
     <ClInclude Include="..\xrRender\blenders\blender_light_spot.h" />
     <ClInclude Include="..\xrRender\blenders\blender_luminance.h" />
     <ClInclude Include="..\xrRender\blenders\blender_ssao.h" />
-    <ClInclude Include="..\xrRender\Animation.h" />
     <ClInclude Include="..\xrRender\Blender.h" />
     <ClInclude Include="..\xrRender\Blender_CLSID.h" />
     <ClInclude Include="..\xrRender\Blender_Recorder.h" />
@@ -413,6 +411,9 @@
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrMaterialSystem\xrMaterialSystem.vcxproj">
       <Project>{2c419512-6eee-4707-bc51-2e834855552e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrAnimation\xrAnimation.vcxproj">
+      <Project>{0cad5427-8489-4653-9cc3-724e2bc2efe2}</Project>
     </ProjectReference>
     <ProjectReference Include="..\xrAPI\xrAPI.vcxproj">
       <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>

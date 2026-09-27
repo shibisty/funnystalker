@@ -7,6 +7,7 @@
 #include "PHDisabling.h"
 
 #include "Include/xrEngine/IPhysicsShell.h"
+#include "IPHCharacter.h" // net240: то, что видит игра
 
 class IPhysicsShellHolder;
 class IClimableObject;
@@ -19,20 +20,21 @@ namespace ALife
 {
 enum EHitType : u32;
 }
-enum EEnvironment { peOnGround, peAtWall, peInAir };
+// net240: EEnvironment - в IPHCharacter.h
 
 class CPHCharacter :
     public CPHObject,
     public CPHSynchronize,
     public CPHDisablingTranslational,
-    public IPhysicsElement
+    public IPhysicsElement,
+    public IPHCharacter // net240: последней базой - CPHObject по-прежнему в начале объекта
 #if 0//def DEBUG
     ,public pureRender
 #endif
 {
 public:
     u64 m_creation_step;
-    bool b_exist;
+    // net240: b_exist - в IPHCharacter
 
 protected:
     ////////////////////////// dynamic
@@ -79,7 +81,21 @@ public:
     void SetObjectRadius(float R) { m_current_object_radius = R; }
     float ObjectRadius() { return m_current_object_radius; }
     virtual void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch) {}
+    void ChooseRestrictionType(ERestrictionType my_type, float my_depth, IPHCharacter* ch) final
+    {
+        ChooseRestrictionType(my_type, my_depth, static_cast<CPHCharacter*>(ch));
+    }
+    const IPhysicsElement* physics_element() const final { return this; }
+    void BeginVirtualMove() final; // net240
+    void EndVirtualMove() final;
+
+private:
+    SPHNetState m_virtual_move_state; // net240: состояние до VirtualMoveTo
+    ObjectContactCallbackFun* m_virtual_move_saved_callback{};
+
+public:
     virtual bool UpdateRestrictionType(CPHCharacter* ach) = 0;
+    bool UpdateRestrictionType(IPHCharacter* ach) final { return UpdateRestrictionType(static_cast<CPHCharacter*>(ach)); }
     virtual void FreezeContent();
     virtual void UnFreezeContent();
     virtual dBodyID get_body() { return m_body; }
@@ -123,6 +139,17 @@ public:
     virtual void Create(dVector3 /**sizes**/) = 0;
     virtual void Destroy(void) = 0;
     virtual void SetBox(const dVector3& sizes) = 0;
+    // net240: для игры - Fvector (IPHCharacter); внутри - прежние dVector3
+    void Create(const Fvector& sizes) final
+    {
+        dVector3 v = {sizes.x, sizes.y, sizes.z, 0.f};
+        Create(v);
+    }
+    void SetBox(const Fvector& sizes) final
+    {
+        const dVector3 v = {sizes.x, sizes.y, sizes.z, 0.f};
+        SetBox(v);
+    }
     virtual void SetAcceleration(Fvector accel) = 0;
     virtual void SetForcedPhysicsControl(bool v) {}
     virtual bool ForcedPhysicsControl() { return false; }
@@ -207,6 +234,5 @@ public:
 };
 
 XRPHYSICS_API void virtual_move_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-XRPHYSICS_API CPHCharacter* create_ai_character();
-XRPHYSICS_API CPHCharacter* create_actor_character(bool single_game);
+    bool& do_collide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
+// net240: create_ai_character / create_actor_character - в IPHCharacter.h (IPHCharacter*)

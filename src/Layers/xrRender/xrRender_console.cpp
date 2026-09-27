@@ -4,6 +4,8 @@
 #include "xrRender_console.h"
 #include "xrCore/xr_token.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
+#include "xrAnimation/SkeletonPose.h" // net232: psSkeletonUpdate
+#include "xrAnimation/OzzMotions.h" // net235: psAnimOzz
 
 #include "Include/xrRender/RenderConsole.h"
 
@@ -117,7 +119,9 @@ const xr_token qminmax_sm_token[] = {{"off", 0}, {"on", 1}, {"auto", 2}, {"autod
 // “DX10.1 style [Higher quality]”
 
 // Common
-extern int psSkeletonUpdate;
+using ::xray::anim::psSkeletonUpdate; // net232: переменная - в xrAnimation
+using ::xray::anim::psAnimOzz; // net235: anim_ozz
+using ::xray::anim::psAnimOzzBudget; // net236: anim_ozz_budget
 extern float r__dtex_range;
 
 Flags32 ps_r__common_flags = { RFLAG_ACTOR_SHADOW }; // All renders
@@ -565,6 +569,8 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::T("_preset", &ps_Preset, qpreset_token).Changed(preset_apply));
 
     CV.push_back(RenderCVar::I("rs_skeleton_update", &psSkeletonUpdate, 2, 128));
+    CV.push_back(RenderCVar::I("anim_ozz", &psAnimOzz, 0, 1)); // net235 (M1.2): выборка ключей ozz
+    CV.push_back(RenderCVar::I("anim_ozz_budget", &psAnimOzzBudget, 0, 50)); // net236: мс перевода в ozz на кадр
 #ifndef MASTER_GOLD
     CV.push_back(RenderCVar::A("dump_resources", dump_resources_action));
     CV.push_back(RenderCVar::A("stat_motions", stat_motions_action));

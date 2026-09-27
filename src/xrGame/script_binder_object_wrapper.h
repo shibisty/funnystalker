@@ -40,4 +40,10 @@ public:
     static bool net_SaveRelevant_static(CScriptBinderObject* script_binder_object);
     virtual void net_Relcase(CScriptGameObject* object);
     static void net_Relcase_static(CScriptBinderObject* script_binder_object, CScriptGameObject* object);
+
+private:
+    // net228: переопределяет ли Lua-класс биндера net_Relcase. -1 - ещё не знаем.
+    // Базовый CScriptBinderObject::net_Relcase пуст, а вызов через luabind
+    // (поиск метода в Lua) стоит на каждый биндер на каждый уходящий объект.
+    s8 m_relcase_override{ -1 };
 };

@@ -186,6 +186,12 @@
     <ClCompile Include="PhysicsExternalCommon.cpp">
       <Filter>physics\Base</Filter>
     </ClCompile>
+    <ClCompile Include="PhysicsContact.cpp">
+      <Filter>physics\Base</Filter>
+    </ClCompile>
+    <ClCompile Include="PhysicsGeomOps.cpp">
+      <Filter>physics\Base</Filter>
+    </ClCompile>
     <ClCompile Include="phvalide.cpp">
       <Filter>physics\Base\Objects\Utils</Filter>
     </ClCompile>
@@ -295,6 +301,15 @@
       <Filter>physics\Base\Objects\World</Filter>
     </ClCompile>
     <ClCompile Include="PHWorld.cpp">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClCompile>
+    <ClCompile Include="PHJoltProbe.cpp">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClCompile>
+    <ClCompile Include="PHJoltWorld.cpp">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClCompile>
+    <ClCompile Include="PHJoltShell.cpp">
       <Filter>physics\Base\Objects\World</Filter>
     </ClCompile>
     <ClCompile Include="Physics.cpp">
@@ -410,6 +425,15 @@
     <ClInclude Include="PhysicsExternalCommon.h">
       <Filter>physics\Base</Filter>
     </ClInclude>
+    <ClInclude Include="PhysicsContact.h">
+      <Filter>physics\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="PhysicsGeomData.h">
+      <Filter>physics\Base</Filter>
+    </ClInclude>
+    <ClInclude Include="PhysicsGeomOps.h">
+      <Filter>physics\Base</Filter>
+    </ClInclude>
     <ClInclude Include="PHDefs.h">
       <Filter>physics\Base\Objects</Filter>
     </ClInclude>
@@ -503,6 +527,9 @@
     <ClInclude Include="PHCharacter.h">
       <Filter>physics\Base\Objects\PhyMove\BaseCharacter</Filter>
     </ClInclude>
+    <ClInclude Include="IPHCharacter.h">
+      <Filter>physics\Base\Objects\PhyMove\BaseCharacter</Filter>
+    </ClInclude>
     <ClInclude Include="IPhysicsShellHolder.h">
       <Filter>physics\Base\Objects\BaseShell</Filter>
     </ClInclude>
@@ -573,6 +600,18 @@
       <Filter>physics\Base\Objects\World</Filter>
     </ClInclude>
     <ClInclude Include="PHWorld.h">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClInclude>
+    <ClInclude Include="PHJoltProbe.h">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClInclude>
+    <ClInclude Include="PHJoltWorld.h">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClInclude>
+    <ClInclude Include="PHJoltShell.h">
+      <Filter>physics\Base\Objects\World</Filter>
+    </ClInclude>
+    <ClInclude Include="PHItemShell.h">
       <Filter>physics\Base\Objects\World</Filter>
     </ClInclude>
     <ClInclude Include="Physics.h">

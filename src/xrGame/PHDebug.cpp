@@ -6,7 +6,7 @@
 
 #include "xrPhysics/MathUtils.h"
 
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PhysicsShell.h"
 
@@ -65,8 +65,7 @@ struct SPHObjDBGDraw : public SPHDBGDrawAbsract
 {
     SPHObjDBGDraw(const CPHObject* obj)
     {
-        AABB.set(obj->AABB);
-        AABB_center.set(obj->spatial.sphere.P);
+        PHObjectAABB(obj, AABB, AABB_center); // net240: CPHObject - только через xrPhysics
     }
     void render() { Level().debug_renderer().draw_aabb(AABB_center, AABB.x, AABB.y, AABB.z, color_xrgb(255, 0, 0)); }
     Fvector AABB;
@@ -80,7 +79,7 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     Fvector norm;
     Fvector pos;
     float depth;
-    SPHContactDBGDraw(const dContact& c)
+    SPHContactDBGDraw(const ph::Contact& c)
     {
         // if(dGeomGetBody(c.geom.g1))
         //{
@@ -93,9 +92,9 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
 
         // is_cyl= (geomClass==dCylinderClassUser);
         is_cyl = IsCyliderContact(c);
-        norm.set(cast_fv(c.geom.normal));
-        pos.set(cast_fv(c.geom.pos));
-        depth = c.geom.depth;
+        norm.set(c.normal());
+        pos.set(c.position());
+        depth = c.depth();
     }
     void render()
     {
@@ -109,7 +108,7 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     }
 };
 
-void DBG_DrawContact(const dContact& c) { DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(c)); }
+void DBG_DrawContact(const ph::Contact& c) { DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(c)); }
 struct SPHDBGDrawTri : public SPHDBGDrawAbsract
 {
     Fvector v[3];
@@ -912,7 +911,7 @@ void DBG_PH_NetRelcase(IGameObject* obj)
 
 bool is_trace_obj(CPHObject* obj)
 {
-    return trace_object && smart_cast<IGameObject*>(obj->ref_object()) == trace_object;
+    return trace_object && smart_cast<IGameObject*>(PHObjectRefObject(obj)) == trace_object;
 }
 
 void DBG_ObjBeforeCollision(CPHObject* obj)
@@ -935,11 +934,11 @@ void DBG_ObjBeforeStep(CPHObject* obj)
     {
         DBG_OpenCashedDraw();
         // dbg_draw_velocity	( 0.1f, color_xrgb( 255, 0, 0 ) );
-        if (obj->ref_object()->ObjectPPhysicsShell())
+        if (PHObjectRefObject(obj)->ObjectPPhysicsShell())
         {
-            obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
+            PHObjectRefObject(obj)->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
             Fmatrix form = Fidentity;
-            obj->ref_object()->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
+            PHObjectRefObject(obj)->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
             dbg_trace_prev_pos.set(form.c);
         }
     }
@@ -949,9 +948,9 @@ void DBG_ObjAfterStep(CPHObject* obj)
 {
     if (is_trace_obj(obj))
     {
-        if (obj->ref_object()->ObjectPPhysicsShell())
+        if (PHObjectRefObject(obj)->ObjectPPhysicsShell())
         {
-            obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
+            PHObjectRefObject(obj)->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
         }
         // dbg_draw_force		( 0.1f, color_xrgb( 0, 0, 255 ) );
     }
@@ -962,10 +961,10 @@ void DBG_ObjAfterPhDataUpdate(CPHObject* obj)
 {
     if (!is_trace_obj(obj))
         return;
-    if (obj->ref_object()->ObjectPPhysicsShell())
+    if (PHObjectRefObject(obj)->ObjectPPhysicsShell())
     {
         Fmatrix form = Fidentity;
-        obj->ref_object()->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
+        PHObjectRefObject(obj)->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
         DBG_DrawLine(dbg_trace_prev_pos, form.c, color_xrgb(255, 0, 0));
     }
     DBG_ClosedCashedDraw(50000);
@@ -982,7 +981,7 @@ class CPHDebugOutput : public IDebugOutput
     virtual void DBG_ClosedCashedDraw(u32 remove_time) { ::DBG_ClosedCashedDraw(remove_time); }
     // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     virtual void DBG_DrawPHObject(const CPHObject* obj) { ::DBG_DrawPHObject(obj); }
-    virtual void DBG_DrawContact(const dContact& c) { ::DBG_DrawContact(c); }
+    virtual void DBG_DrawContact(const ph::Contact& c) { ::DBG_DrawContact(c); }
     virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) { ::DBG_DrawTri(T, c); }
     virtual void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) { ::DBG_DrawTri(T, V_verts, c); }
     virtual void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) { ::DBG_DrawLine(p0, p1, c); }

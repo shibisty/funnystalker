@@ -63,7 +63,7 @@ private:
     void CreateBody();
     bool Invalid();
     static void object_contactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
 
     ///////////CPHObject/////////////////////////////
     virtual void PhDataUpdate(dReal step);

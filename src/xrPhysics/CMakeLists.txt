@@ -39,6 +39,12 @@ target_sources_grouped(
     PhysicsCommon.h
     PhysicsExternalCommon.cpp
     PhysicsExternalCommon.h
+    PhysicsContact.cpp # net237 (P1.1): контакт без типов ODE
+    PhysicsContact.h
+    PhysicsGeomData.h # net238 (P1.2): данные геометрии без ODE
+    PhysicsGeomOps.cpp # net240 (P1.6): геометрия для игры без Geometry.h
+    PhysicsGeomOps.h
+    IPHCharacter.h # net240 (P1.6): персонаж для игры без ODE
 )
 
 target_sources_grouped(
@@ -332,6 +338,13 @@ target_sources_grouped(
     PHItemList.h
     PHWorld.cpp
     PHWorld.h
+    PHJoltProbe.cpp # net243
+    PHJoltProbe.h
+    PHJoltWorld.cpp # net244
+    PHJoltWorld.h
+    PHJoltShell.cpp # net245
+    PHJoltShell.h
+    PHItemShell.h
     PHWorldScript.cpp
     Physics.cpp
     Physics.h
@@ -418,6 +431,7 @@ target_link_libraries(xrPhysics
     xrAPI
     xrCDB
     xrSound
+    xrPhysicsJolt # net243
 )
 
 target_compile_definitions(xrPhysics

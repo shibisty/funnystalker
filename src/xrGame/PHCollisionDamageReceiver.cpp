@@ -3,7 +3,7 @@
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrCore/xr_ini.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrPhysics/Geometry.h"
+#include "xrPhysics/PhysicsGeomOps.h" // net240: было Geometry.h (ODE)
 #include "xrPhysics/PhysicsShell.h"
 
 #include "xrMessages.h"
@@ -30,7 +30,7 @@ void CPHCollisionDamageReceiver::Init()
             CODEGeom* og = sh->PPhysicsShell()->get_GeomByID(index);
             // R_ASSERT3(og, "collision damage bone has no physics collision", *item.first);
             if (og)
-                og->add_obj_contact_cb(DamageReceiverCollisionCallback);
+                PHGeomAddObjectContactCallback(og, DamageReceiverCollisionCallback);
         }
     }
 }

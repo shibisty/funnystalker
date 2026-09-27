@@ -355,8 +355,9 @@ float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const 
     return E_NL(b1, b2, cast_fp(norm));
 }
 
-void StaticEnvironmentCB(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void StaticEnvironmentCB(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dJointID contact_joint = dJointCreateContact(0, ContactGroup, &c);
 
     if (bo1)

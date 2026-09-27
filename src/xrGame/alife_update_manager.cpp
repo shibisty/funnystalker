@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "xrCore/frame_census.h" // net224
 #include "alife_update_manager.h"
 #include "ai_trace.h"
 #include "alife_simulator_header.h"
@@ -210,6 +211,7 @@ void CALifeUpdateManager::update_scheduled(bool init_ef)
 
 void CALifeUpdateManager::update()
 {
+    frame_census::Scope census_scope("ai", "alife"); // net224
     update_switch();
     update_scheduled(false);
 }

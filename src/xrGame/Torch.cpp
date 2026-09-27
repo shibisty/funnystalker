@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "xrCore/frame_census.h" // net224
 #include "Torch.h"
 #include "Entity.h"
 #include "Actor.h"
@@ -311,10 +312,14 @@ void CTorch::OnH_B_Independent(bool just_before_destroy)
 
 void CTorch::UpdateCL()
 {
-    inherited::UpdateCL();
+    {
+        frame_census::Scope census_scope("torch", "inherited"); // net225
+        inherited::UpdateCL();
+    }
 
     if (!m_switched_on)
         return;
+    frame_census::Scope census_rest("torch", "switched_on"); // net225: всё ниже
 
     CBoneInstance& BI = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(guid_bone);
     Fmatrix M;
@@ -329,7 +334,10 @@ void CTorch::UpdateCL()
             GameID() != eGameIDSingle)
         {
             // near camera
-            smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones();
+            {
+                frame_census::Scope census_scope("torch", "parent_bones"); // net225
+                smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones();
+            }
             M.mul_43(XFORM(), BI.mTransform);
         }
         else

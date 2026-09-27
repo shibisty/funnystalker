@@ -6,6 +6,10 @@
 #include "xrEngine/xr_object_list.h"
 #include "tri-colliderknoopc/__aabb_tri.h"
 #include "PHSimpleCharacter.h"
+#include "PHJoltWorld.h" // net244
+#include "console_vars.h" // net247: ph_actor_smooth
+#include "xrEngine/device.h" // net247: время для -ph_actor_diag
+#include "xrCDB/xr_area.h" // net247: лучи по статике
 #include "PHContactBodyEffector.h"
 
 #include "SpaceUtils.h"
@@ -189,8 +193,9 @@ CPHSimpleCharacter::CPHSimpleCharacter()
 }
 
 void CPHSimpleCharacter::TestPathCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     do_colide = false;
     CPHSimpleCharacter* ch = NULL;
     if (bo1)
@@ -354,6 +359,7 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     m_collision_damage_info.Construct();
     m_last_environment_update = Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     m_last_picked_material = GAMEMTL_NONE_IDX;
+    ph_jolt_character_add(this); // net244: капсула в мире Jolt (ph_backend jolt)
 }
 void CPHSimpleCharacter::SwitchOFFInitContact()
 {
@@ -379,6 +385,7 @@ void CPHSimpleCharacter::Destroy()
     if (!b_exist)
         return;
     b_exist = false;
+    ph_jolt_character_remove(this); // net244
     R_ASSERT2(!ph_world->Processing(),
         "can not deactivate physics character shell during physics processing!!!"); // if(ph_world)
     R_ASSERT2(!ph_world->IsFreezed(), "can not deactivate physics character when ph world is freezed!!!");
@@ -498,6 +505,12 @@ void CPHSimpleCharacter::ApplyForce(const Fvector& dir, float force)
 
 void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 {
+    // net247: ступенька и прижатие к земле - до предела скорости (он запоминает скорость шага)
+    if (actor_smooth() && dBodyIsEnabled(m_body) && !m_elevator_state.ClimbingState())
+    {
+        if (!ActorStepUp())
+            ActorSnapToGround();
+    }
     ///////////////////
 
     SafeAndLimitVelocity();
@@ -539,6 +552,8 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
     b_collision_restrictor_touch = false;
     b_foot_mtl_check = true;
     b_depart_control = false;
+    m_step_candidate = false;
+    m_step_candidate_h = 0.f;
     dMatrix3 R;
     dRSetIdentity(R);
     dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
@@ -591,6 +606,8 @@ void CPHSimpleCharacter::PhTune(dReal step)
     }
 #endif
     bool b_good_graund = b_valide_ground_contact && m_ground_contact_normal[1] > M_SQRT1_2;
+    if (b_good_graund)
+        m_good_ground_step = ph_world->m_steps_num; // net247: для прижатия к земле
 
     dxGeomUserData* ud = dGeomGetUserData(m_wheel);
     if ((ud->pushing_neg || ud->pushing_b_neg) && !b_death_pos)
@@ -659,9 +676,12 @@ void CPHSimpleCharacter::PhTune(dReal step)
 
     const dReal* velocity = dBodyGetLinearVel(m_body);
     dReal linear_vel_smag = dDOT(velocity, velocity);
+    // net247: плавный актёр возвращает управление только на проходимой земле (45°), а не
+    // на любой грани круче 69° - иначе, чиркнув по боку камня, он снова «бежал» в воздухе
+    const float regain_ny = actor_smooth() ? float(M_SQRT1_2) : float(M_SQRT1_2 / 2.f);
     if (b_lose_control)
     {
-        if ((b_on_ground && (m_ground_contact_normal[1] > (M_SQRT1_2 / 2.f))
+        if ((b_on_ground && (m_ground_contact_normal[1] > regain_ny)
             /* && !b_external_impulse && (dSqrt(velocity[0] * velocity[0] + velocity[2] * velocity[2]) < 5.f) */)
             || fis_zero(linear_vel_smag) || m_elevator_state.ClimbingState())
         {
@@ -763,9 +783,13 @@ void CPHSimpleCharacter::PhTune(dReal step)
         dVector3 dif = {current_pos[0] - m_jump_depart_position[0], current_pos[1] - m_jump_depart_position[1],
             current_pos[2] - m_jump_depart_position[2]};
         dReal amag = _sqrt(m_acceleration.x * m_acceleration.x + m_acceleration.z * m_acceleration.z);
+        // net247: толчок прыжка вперёд - не сверх скорости бега (иначе каждый прыжок
+        // добавлял скорость рывком, а приземление её срезало)
+        const bool push_allowed = !actor_smooth() ||
+            _sqrt(chVel[0] * chVel[0] + chVel[2] * chVel[2]) < m_max_velocity / phTimefactor;
         if (amag > 0.f)
         {
-            if (dif[0] * m_acceleration.x / amag + dif[2] * m_acceleration.z / amag < 0.3f)
+            if (push_allowed && dif[0] * m_acceleration.x / amag + dif[2] * m_acceleration.z / amag < 0.3f)
             {
                 Fvector jump_fv = m_acceleration;
                 jump_fv.mul(1000.f / amag * air_factor);
@@ -1043,6 +1067,14 @@ void CPHSimpleCharacter::ApplyAcceleration()
             accurate_normalize(fvdir);
             dVectorAddMul(m_control_force, fvdir, m.mass * pull_force);
         }
+        else if (actor_smooth() && !b_clamb_jump)
+        {
+            // net247: под ногами только крутые грани (бок камня) - это не земля: управление
+            // как в воздухе, без толчка ×1.5 вдоль горизонта, которым актёр «летел» с камня
+            dVectorSet(m_control_force, cast_fp(m_acceleration));
+            dVectorMul(m_control_force, m.mass * m_air_control_factor);
+            return;
+        }
         else
         {
             dVectorSet(fvdir, accel);
@@ -1255,6 +1287,27 @@ void CPHSimpleCharacter::doCaptureExist(bool& do_exist)
 void CPHSimpleCharacter::SafeAndLimitVelocity()
 {
     const float* linear_velocity = dBodyGetLinearVel(m_body);
+    if (dV_valid(linear_velocity) && actor_smooth() && is_control && !b_lose_control && !b_external_impulse)
+    {
+        // net247: предел - только по горизонтали и мягко (лишнее уходит за доли секунды),
+        // без отката позиции; вверх - не быстрее бега (всплески от краёв)
+        const dReal limit = m_max_velocity / phTimefactor;
+        dReal vx = linear_velocity[0], vy = linear_velocity[1], vz = linear_velocity[2];
+        const dReal h = _sqrt(vx * vx + vz * vz);
+        if (h > limit && h > EPS_L)
+        {
+            const dReal soft_decel = 10.f; // м/с²: превышение гасится плавно
+            const dReal target = std::max(limit, h - soft_decel * fixed_step);
+            vx *= target / h;
+            vz *= target / h;
+        }
+        if (vy > limit && !b_jumping && !b_clamb_jump)
+            vy = limit;
+        dBodySetLinearVel(m_body, vx, vy, vz);
+        dVectorSet(m_safe_position, dBodyGetPosition(m_body));
+        dVectorSet(m_safe_velocity, dBodyGetLinearVel(m_body));
+        return;
+    }
     if (dV_valid(linear_velocity))
     {
         dReal mag = _sqrt(linear_velocity[0] * linear_velocity[0] + linear_velocity[1] * linear_velocity[1] +
@@ -1602,7 +1655,29 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         }
     }
     float soft_param = dumping_rate + normal[1] * (1.f - dumping_rate); //=(1.f-normal[1])*dumping_rate +normal[1]
-    if (is_control)
+    if (actor_smooth() && !object && !b_jump && !b_jumping && (g1 == m_wheel || g2 == m_wheel || g1 == m_shell_transform ||
+                                                                     g2 == m_shell_transform))
+    {
+        // net247: упор в край (крутая грань, навстречу движению, от 2 до 40 см над ступнями) -
+        // кандидат на подъём (ActorStepUp после шага)
+        const dReal ny = bo1 ? normal[1] : -normal[1];
+        const dReal feet = dBodyGetPosition(m_body)[1] - m_radius;
+        const float h = c->geom.pos[1] - feet;
+        const float against = (bo1 ? 1.f : -1.f) * dXZDot(normal, cast_fp(m_acceleration));
+        if (ny < M_SQRT1_2 && against < 0.f && h > 0.02f && h <= 0.4f && h > m_step_candidate_h)
+        {
+            m_step_candidate = true;
+            m_step_candidate_h = h;
+        }
+    }
+    if (actor_smooth() && b_lose_control && !b_external_impulse)
+    {
+        // net247: приземление - без трения: горизонтальная скорость сохраняется, а не
+        // гасится ударным импульсом (ODE: трение пропорционально удару)
+        MulSprDmp(c->surface.soft_cfm, c->surface.soft_erp, spring_rate, soft_param);
+        c->surface.mu = 0.f;
+    }
+    else if (is_control)
     { //&&!b_lose_control||b_jumping
         if ((g1 == m_wheel) || ((g2 == m_wheel) && !bClimable))
         {
@@ -1850,8 +1925,9 @@ ICollisionHitCallback* CPHSimpleCharacter::HitCallback() const { return m_collis
 const float resolve_depth = 0.05f;
 static float restrictor_depth = 0.f;
 void CPHSimpleCharacter::TestRestrictorContactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dGeomID g_this = NULL;
     dGeomID g_obj = NULL;
     if (bo1)
@@ -2033,4 +2109,130 @@ void CPHSimpleCharacter::NetRelcase(IPhysicsShellHolder* O)
 {
     inherited::NetRelcase(O);
     m_elevator_state.NetRelcase(O);
+}
+
+// ============================================================================
+// net247 (ph_actor_smooth): плавное движение актёра. Замер - doc/roadmap.md (net247).
+// ============================================================================
+
+bool CPHSimpleCharacter::actor_smooth() { return ph_console::ph_actor_smooth && CastActorCharacter(); }
+
+void CPHSimpleCharacter::ActorDiag(pcstr what, float a, float b, float c)
+{
+    static const bool enabled = !!strstr(Core.Params, "-ph_actor_diag");
+    if (!enabled)
+        return;
+    static u32 window = 0, count = 0;
+    const u32 now = Device.dwTimeGlobal;
+    if (now - window > 1000)
+    {
+        window = now;
+        count = 0;
+    }
+    if (++count > 20)
+        return;
+    const dReal* p = dBodyGetPosition(m_body);
+    Msg("~ [ph] actor %s: %.2f %.2f %.2f at [%.1f,%.1f,%.1f]", what, a, b, c, p[0], p[1], p[2]);
+}
+
+namespace
+{
+// Луч по статике уровня: попадание, точка и нормаль треугольника
+bool static_ray(const Fvector& from, const Fvector& dir, float range, Fvector& point, Fvector& normal)
+{
+    collide::rq_result R;
+    CObjectSpace& space = inl_ph_world().ObjectSpace();
+    if (!space.RayPick(from, dir, range, collide::rqtStatic, R, nullptr))
+        return false;
+    point.mad(from, dir, R.range);
+    const CDB::TRI& T = space.GetStaticTris()[R.element];
+    const Fvector* V = space.GetStaticVerts();
+    normal.mknormal(V[T.verts[0]], V[T.verts[1]], V[T.verts[2]]);
+    if (normal.dotproduct(dir) > 0.f)
+        normal.invert(); // к лучу
+    return true;
+}
+} // namespace
+
+// Подъём на ступеньку. На шаге был упор в край высотой 2-40 см, и край срезал горизонтальную
+// скорость: если сверху есть место и проходимая площадка - актёр ставится на неё с прежней
+// горизонтальной скоростью (у ODE сфера-колесо об край теряла до половины скорости).
+bool CPHSimpleCharacter::ActorStepUp()
+{
+    if (!m_step_candidate || !is_control || b_lose_control || b_jump || b_jumping || b_external_impulse)
+        return false;
+    const dReal* v = dBodyGetLinearVel(m_body);
+    const float h_before = _sqrt(m_safe_velocity[0] * m_safe_velocity[0] + m_safe_velocity[2] * m_safe_velocity[2]);
+    const float h_now = _sqrt(v[0] * v[0] + v[2] * v[2]);
+    if (h_before < 0.3f || h_now > 0.9f * h_before)
+        return false; // край не мешал
+    Fvector dir{m_safe_velocity[0], 0.f, m_safe_velocity[2]};
+    dir.div(h_before);
+
+    const Fvector body = cast_fv(dBodyGetPosition(m_body));
+    const float feet = body.y - m_radius;
+    constexpr float max_step = 0.4f;
+    // место над головой на высоту ступеньки
+    Fvector p, n;
+    const float head = m_cyl_hight + m_radius;
+    if (static_ray(body, Fvector{0.f, 1.f, 0.f}, head + max_step, p, n))
+        return false;
+    // площадка впереди: луч вниз из точки на ступню + радиус + путь за шаг
+    const float ahead = m_radius + h_before * fixed_step + 0.05f;
+    Fvector from;
+    from.mad(body, dir, ahead);
+    from.y = feet + max_step + 0.05f;
+    if (!static_ray(from, Fvector{0.f, -1.f, 0.f}, max_step + 0.1f, p, n))
+        return false;
+    const float step = p.y - feet;
+    if (n.y < M_SQRT1_2 || step < 0.02f || step > max_step)
+        return false;
+    // на новой высоте впереди не стена
+    Fvector mid = body;
+    mid.y = p.y + m_radius + 0.01f;
+    Fvector wp, wn;
+    if (static_ray(mid, dir, m_radius + 0.05f, wp, wn) && wn.y < M_SQRT1_2)
+        return false;
+
+    dBodySetPosition(m_body, body.x, p.y + m_radius / n.y + 0.005f, body.z);
+    dBodySetLinearVel(m_body, m_safe_velocity[0], 0.f, m_safe_velocity[2]);
+    dVectorSet(m_depart_position, dBodyGetPosition(m_body));
+    ActorDiag("step-up", step, h_before, h_now);
+    return true;
+}
+
+// Прижатие к земле (StayOnGround). Шагом раньше под ногами была проходимая земля, сейчас
+// касания нет, актёр не прыгал: если земля в пределах 40 см ниже - ставим на неё, скорость -
+// вдоль склона с прежней горизонтальной составляющей. Так сход с бордюра, гребня или вниз
+// по склону не превращается в полёт (а у ODE - в потерю управления и срез скорости).
+void CPHSimpleCharacter::ActorSnapToGround()
+{
+    if (is_contact || b_lose_control || b_jump || b_jumping || b_external_impulse || b_clamb_jump)
+        return;
+    if (m_good_ground_step + 1 != ph_world->m_steps_num)
+        return; // земля была не на прошлом шаге
+    const dReal* v = dBodyGetLinearVel(m_body);
+    if (v[1] > 0.5f)
+        return; // идёт вверх (подброс) - пусть летит
+    const float h = _sqrt(v[0] * v[0] + v[2] * v[2]);
+    if (h < 0.1f && !is_control)
+        return;
+    const Fvector body = cast_fv(dBodyGetPosition(m_body));
+    constexpr float max_drop = 0.4f;
+    Fvector p, n;
+    if (!static_ray(body, Fvector{0.f, -1.f, 0.f}, m_radius * 1.5f + max_drop, p, n))
+        return;
+    if (n.y < M_SQRT1_2)
+        return;
+    const float stand = p.y + m_radius / n.y + 0.002f; // сфера на плоскости с наклоном
+    const float drop = body.y - stand;
+    if (drop < 0.005f || drop > max_drop)
+        return;
+    dBodySetPosition(m_body, body.x, stand, body.z);
+    // вдоль плоскости: v·n = 0 при прежних vx, vz
+    const float vy = -(n.x * v[0] + n.z * v[2]) / n.y;
+    dBodySetLinearVel(m_body, v[0], std::min(vy, 0.f), v[2]);
+    dVectorSet(m_depart_position, dBodyGetPosition(m_body));
+    m_good_ground_step = ph_world->m_steps_num;
+    ActorDiag("snap", drop, n.y, h);
 }

@@ -4,6 +4,7 @@
 #include "xrCore/xr_types.h"
 #include "xrCore/_matrix.h"
 #include "MathUtils.h"
+#include "PhysicsContact.h" // net237: ph::Contact
 
 struct dContactGeom;
 struct dContact;
@@ -14,9 +15,10 @@ class TRI;
 }
 class CBoneInstance;
 
-typedef void ContactCallbackFun(CDB::TRI* T, dContactGeom* c);
+typedef void ContactCallbackFun(CDB::TRI* T, ph::ContactGeom& c); // net238: без dContactGeom
+// net237 (P1.1): контакт - ph::Contact, без типов ODE
 typedef void ObjectContactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 typedef void BoneCallbackFun(CBoneInstance* B);
 
@@ -25,7 +27,7 @@ typedef void PhysicsStepTimeCallback(u32 step_start, u32 step_end);
 struct dxGeomUserData;
 struct dContactGeom;
 XRPHYSICS_API bool ContactShotMarkGetEffectPars(
-    dContactGeom* c, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal);
+    const ph::ContactGeom& c, dxGeomUserData*& data, float& vel_cret, bool& b_invert_normal);
 
 template <typename geom_type>
 void t_get_box(const geom_type* shell, const Fmatrix& form, Fvector& sz, Fvector& c)

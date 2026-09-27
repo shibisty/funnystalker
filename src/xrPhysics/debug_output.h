@@ -78,7 +78,7 @@ enum
     dbg_track_obj_blends_state = 1 << 9,
     dbg_track_obj_blends_dump = 1 << 10
 };
-struct dContact;
+namespace ph { class Contact; } // net237
 class CPHObject;
 class IDebugOutput
 {
@@ -93,7 +93,7 @@ public:
     virtual void DBG_ClosedCashedDraw(u32 remove_time) = 0;
     // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     virtual void DBG_DrawPHObject(const CPHObject* obj) = 0;
-    virtual void DBG_DrawContact(const dContact& c) = 0;
+    virtual void DBG_DrawContact(const ph::Contact& c) = 0; // net237: без типов ODE
     virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) = 0;
     virtual void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) = 0;
     virtual void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) = 0;
@@ -151,5 +151,10 @@ IC IDebugOutput& debug_output()
     VERIFY(ph_debug_output);
     return *ph_debug_output;
 }
+
+// net240 (P1.6): отладочная отрисовка игры (PHDebug) - CPHObject без PHObject.h (там ODE)
+class IPhysicsShellHolder;
+XRPHYSICS_API IPhysicsShellHolder* PHObjectRefObject(CPHObject* obj);
+XRPHYSICS_API void PHObjectAABB(const CPHObject* obj, Fvector& half_size, Fvector& center);
 
 #endif // DEBUG

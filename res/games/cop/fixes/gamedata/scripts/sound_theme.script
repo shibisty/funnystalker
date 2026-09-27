@@ -832,6 +832,32 @@ function process_pending_sound(budget_ms)
 	if #__snd_pending == 0 then return end
 	local list = build_theme_list()
 	local n = #list
+	-- net227: collections of the NPC's themes are warmed on the engine warm-up
+	-- thread (level.prefetch_sound_collection_async: file probing and sound sources),
+	-- and init_npc waits for it (at most 3 s) - then add_sound takes loaded
+	-- sounds instead of 20-300 ms of disk work on the game thread (net226).
+	if level.prefetch_sound_collection_async ~= nil then
+		for _, ent in ipairs(__snd_pending) do
+			if not ent.warm then
+				local npc = db.storage[ent.id] and db.storage[ent.id].object
+				if npc ~= nil then
+					ent.warm = true
+					local comm = character_community(npc)
+					for _, v in ipairs(list) do
+						if v.avail_communities[comm] ~= nil then
+							local prefix = (v.prefix == false) and "characters_voice\\" or npc:sound_prefix()
+							level.prefetch_sound_collection_async(prefix, v.path, nstl, snd_type.talk)
+						end
+					end
+				end
+			end
+		end
+		if level.sound_prefetch_pending() then
+			__snd_wait_since = __snd_wait_since or time_global()
+			if time_global() - __snd_wait_since < 3000 then return end
+		end
+		__snd_wait_since = nil
+	end
 	local deadline = os.clock()*1000 + budget_ms
 	while #__snd_pending > 0 do
 		local ent = __snd_pending[1]

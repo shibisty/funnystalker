@@ -7,6 +7,9 @@
      Жёстко, без базовой линии: каталог новый.
   2. namespace netNNN (зонды отдельных шагов) - вне mp/diag не прибавляются.
   3. db.actor в скриптах res/ - по файлам не растёт (метрика 17.6).
+  4. net239 (P1, doc/physics_plan.md §2.5): типы и вызовы ODE вне src/xrPhysics
+     (и включения заголовков xrPhysics, которые тянут ODE) - по файлам не растут.
+     Цель P1 - пустая линия.
 
 Для 2 и 3 - базовая линия tools/ci/baseline/gates.json:
     python tools/ci/gates.py            # проверить
@@ -28,6 +31,18 @@ MP_DIAG = os.path.join(MP, "diag")
 SOURCES = (".cpp", ".h", ".hpp", ".inl", ".c")
 MP_FORBIDDEN = re.compile(r"\b(IsPuppetClient|IsGameTypeSingle)\b|\bVERIFY\s*\(")
 NET_NAMESPACE = re.compile(r"^\s*namespace\s+net\d+\b")
+PHYSICS = os.path.join(SRC, "xrPhysics")
+ODE_TOKEN = re.compile(
+    r"\b(dReal|dVector[34]|dMatrix[34]|dQuaternion|dMass|dContact(Geom)?|dSurfaceParameters|dInfinity"
+    r"|d(Body|Geom|Joint|Space|World)ID|dx(Geom|GeomUserData|Body|Joint|Space|World)"
+    r"|d(Body|Geom|Joint|Space|World|Mass)[A-Z]\w*)\b"
+)
+# заголовки xrPhysics, которые включают ODE (публичные PhysicsShell.h, IPHWorld.h,
+# PhysicsGeomData.h, PhysicsContact.h, MathUtils.h - без ODE)
+ODE_INCLUDE = re.compile(
+    r'#\s*include\s*["<](xrPhysics/)?(ExtendedGeom|PHObject|PHCharacter|Geometry|ode_include|MathUtilsOde'
+    r"|PHElement|PHShell|PHJoint|PHDynamicData|PHWorld|CalculateTriangle)\.h[\">]|<ode/"
+)
 
 
 def strip_comment(line):
@@ -67,6 +82,20 @@ def net_namespaces():
     return counts
 
 
+def ode_outside_physics():
+    counts = {}
+    for p in walk_sources(SRC):
+        if p.startswith(PHYSICS):
+            continue
+        n = 0
+        for line in read(p):
+            code = strip_comment(line)
+            n += len(ODE_TOKEN.findall(code)) + (1 if ODE_INCLUDE.search(code) else 0)
+        if n:
+            counts[os.path.relpath(p, ROOT).replace("\\", "/")] = n
+    return counts
+
+
 def compare(title, now, base):
     bad = []
     for k, v in sorted(now.items()):
@@ -77,7 +106,11 @@ def compare(title, now, base):
 
 
 def main():
-    current = {"net_namespaces": net_namespaces(), "db_actor": db_actor.repo_counts()}
+    current = {
+        "net_namespaces": net_namespaces(),
+        "db_actor": db_actor.repo_counts(),
+        "ode_outside_physics": ode_outside_physics(),
+    }
     if "--update" in sys.argv:
         with open(BASELINE, "w", encoding="utf-8", newline="\n") as f:
             json.dump(current, f, indent=2, sort_keys=True, ensure_ascii=False)

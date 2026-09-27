@@ -25,6 +25,7 @@ target_include_directories(xrRenderPC_R4
 
 target_link_libraries(xrRenderPC_R4
     PRIVATE
+    xrAnimation # net231
     xrCore
     xrCDB
     xrParticles

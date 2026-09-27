@@ -26,7 +26,7 @@ class CPhysicsShellHolder;
 class IPhysicsShellHolder;
 class CPHCapture;
 class IPHCapture;
-class CPHCharacter;
+class IPHCharacter; // net240
 class IPhysicsElement;
 
 class CPHMovementControl : public IPHMovementControl
@@ -42,8 +42,8 @@ public:
     void PHCaptureObject(CPhysicsShellHolder* object, CPHCaptureBoneCallback* cb = 0);
     void PHCaptureObject(CPhysicsShellHolder* object, u16 element);
     IPHCapture* PHCapture();
-    CPHCharacter* PHCharacter() { return m_character; }
-    const CPHCharacter* PHCharacter() const { return m_character; }
+    IPHCharacter* PHCharacter() { return m_character; }
+    const IPHCharacter* PHCharacter() const { return m_character; }
     const IPhysicsElement* IElement() const;
     void PHReleaseObject();
     Fvector PHCaptureGetNearestElemPos(const CPhysicsShellHolder* object);
@@ -55,7 +55,7 @@ public:
     void SetActorMovable(bool v);
     void SetForcedPhysicsControl(bool v);
     bool ForcedPhysicsControl();
-    void UpdateObjectBox(CPHCharacter* ach);
+    void UpdateObjectBox(IPHCharacter* ach);
     void VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos);
     void BlockDamageSet(u64 steps_num);
     enum JumpType
@@ -69,6 +69,7 @@ public:
     void Jump(const Fvector& end_point, float time);
     float Jump(const Fvector& end_point);
     bool JumpState();
+    bool JoltMove(); // net248: актёр на Jolt CharacterVirtual (правила Source)
     ///
     bool PhysicsOnlyMode();
     void GetJumpMinVelParam(Fvector& min_vel, float& time, JumpType& type,
@@ -99,7 +100,7 @@ private:
     void CheckEnvironment(const Fvector& V);
 
     CharacterType eCharacterType;
-    CPHCharacter* m_character;
+    IPHCharacter* m_character;
     IPHCapture* m_capture;
 
     float m_fGroundDelayFactor;
@@ -108,6 +109,7 @@ private:
     IGameObject* pObject;
     EEnvironment eOldEnvironment;
     EEnvironment eEnvironment;
+    float m_ground_max_velocity{0.f}; // net247: предел скорости с земли - на время полёта
     Fbox aabb;
     Fbox boxes[4];
 
@@ -220,6 +222,13 @@ public:
         fMinCrashSpeed = min;
         fMaxCrashSpeed = max;
     }
+    // net252: доля здоровья от удара со скоростью speed (как UpdateCollisionDamage)
+    float CrashHealthLost(float speed) const
+    {
+        if (speed <= fMinCrashSpeed || fMaxCrashSpeed <= fMinCrashSpeed)
+            return 0.f;
+        return (speed - fMinCrashSpeed) / (fMaxCrashSpeed - fMinCrashSpeed);
+    }
 
     void SetPosition(const Fvector& P);
     void GetPosition(Fvector& P);
@@ -295,7 +304,7 @@ public:
     CPHMovementControl(IGameObject* parent);
     ~CPHMovementControl(void);
 
-    CPHCharacter* character() { return m_character; };
+    IPHCharacter* character() { return m_character; };
     void NetRelcase(IGameObject* O);
 
 private:

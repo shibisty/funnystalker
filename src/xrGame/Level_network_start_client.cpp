@@ -170,6 +170,7 @@ bool CLevel::net_start_client4()
 
         physics_world()->set_default_contact_shotmark(ContactShotMark);
         physics_world()->set_default_character_contact_shotmark(CharacterContactShotMark);
+        physics_world()->set_character_impact_callback(&CharacterObjectImpact); // net252
 
         VERIFY(physics_world());
         physics_world()->set_step_time_callback((PhysicsStepTimeCallback*)&PhisStepsCallback);

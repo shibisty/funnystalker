@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net224
 #include "xrSheduler.h"
 #include <iterator> // std::size
 #include "xr_object.h"
@@ -441,6 +442,12 @@ void CSheduler::ProcessStep()
         m_current_step_obj = item.Object;
 
         const u32 dtClamped = clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000))));
+        // net224: shedule_Update по классу объекта (имя берётся до вызова - объект может уйти);
+        // net225: дольше 15 мс - строкой с именем объекта
+        frame_census::SlowScope census_scope("shed", typeid(*item.Object).name(),
+            [name = frame_census::enabled() ? item.Object->shedule_Name() : shared_str()] {
+                return xr_string(name.c_str() ? name.c_str() : "?");
+            });
         if (g_bEnableStatGather)
         {
             CTimer t;
@@ -545,6 +552,11 @@ void CSheduler::Update()
         }
 
         const u32 Elapsed = dwTime - item.dwTimeOfLastExecute;
+        // net224: по классу; net225: дольше 15 мс - строкой с именем объекта
+        frame_census::SlowScope census_scope("shed", typeid(*item.Object).name(),
+            [name = frame_census::enabled() ? item.Object->shedule_Name() : shared_str()] {
+                return xr_string(name.c_str() ? name.c_str() : "?");
+            });
 #ifdef DEBUG
         VERIFY(item.Object->GetSchedulerData().dbg_startframe != Device.dwFrame);
         item.Object->GetSchedulerData().dbg_startframe = Device.dwFrame;

@@ -3,6 +3,7 @@
 #include "FHierrarhyVisual.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
+#include "xrAnimation/SkeletonPose.h" // net232: поза скелета - в xrAnimation
 
 class CInifile;
 class CBoneData;
@@ -10,19 +11,9 @@ struct SEnumVerticesCallback;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// consts
-extern Lock UCalc_Mutex;
-
 // refs
 class CKinematics;
 class CSkeletonX;
-
-// MT-locker
-struct UCalc_mtlock
-{
-    UCalc_mtlock() { UCalc_Mutex.Enter(); }
-    ~UCalc_mtlock() { UCalc_Mutex.Leave(); }
-};
 
 #pragma warning(push)
 #pragma warning(disable : 4275)
@@ -81,54 +72,44 @@ public:
 };
 using SkeletonWMVec = xr_vector<intrusive_ptr<CSkeletonWallmark>>;
 
-// sanity check
-#ifdef DEBUG
-struct dbg_marker
-{
-    BOOL* lock;
-    dbg_marker(BOOL* b)
-    {
-        lock = b;
-        VERIFY(*lock == FALSE);
-        *lock = TRUE;
-    }
-    ~dbg_marker() { *lock = FALSE; }
-};
-#define _DBG_SINGLE_USE_MARKER dbg_marker _dbg_marker(&dbg_single_use_marker)
-#else
-#define _DBG_SINGLE_USE_MARKER
-#endif
 
 //////////////////////////////////////////////////////////////////
+// net232 (M1b.3): визуал скелета - фасад. Поза (кости, расчёт, маска видимости,
+// колбэки, скелетные чанки .ogf) живёт в xray::anim::SkeletonPose (xrAnimation);
+// визуал отдаёт игре IKinematics, как раньше (smart_cast от визуала), и переадресует
+// вызовы в позу. Своё у визуала: меши-дети CSkeletonX, LOD, следы на теле, пик по
+// треугольникам, отладочная отрисовка, бокс видимости.
 
-class CKinematics : public FHierrarhyVisual, public IKinematics
+class CKinematics : public FHierrarhyVisual, public IKinematics, public xray::anim::ISkeletonHost
 {
     typedef FHierrarhyVisual inherited;
     friend class CBoneData;
     friend class CSkeletonX;
 
-protected: //--#SM+#--
-    DEFINE_VECTOR(KinematicsABT::additional_bone_transform, BONE_TRANSFORM_VECTOR, BONE_TRANSFORM_VECTOR_IT)
-    BONE_TRANSFORM_VECTOR m_bones_offsets;
+protected:
+    xray::anim::SkeletonPose* m_pose;
+    explicit CKinematics(xray::anim::SkeletonPose* pose); // CKinematicsAnimated подставляет свою позу
 
 public:
-#ifdef DEBUG
-    BOOL dbg_single_use_marker;
-#endif
-    void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override;
-    void CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
+    xray::anim::SkeletonPose& pose() { return *m_pose; }
+    const xray::anim::SkeletonPose& pose() const { return *m_pose; }
+    CBoneInstance* LL_BoneInstances() { return m_pose->bone_instances; } // скиннинг
 
-    void BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 channel_mask, bool ignore_callbacks);
-    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks) override;
+    void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override { m_pose->Bone_Calculate(bd, parent); }
+    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks) override
+    {
+        m_pose->Bone_GetAnimPos(pos, id, channel_mask, ignore_callbacks);
+    }
 
-    virtual void BuildBoneMatrix(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
-    virtual void OnCalculateBones() {}
+    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset)
+    {
+        m_pose->LL_AddTransformToBone(offset);
+    } //--#SM+#--
+    virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE)
+    {
+        m_pose->LL_ClearAdditionalTransform(bone_id);
+    } //--#SM+#--
 
-    virtual void CalculateBonesAdditionalTransforms(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)); //--#SM+#--
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset); //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE); //--#SM+#--
 public:
     dxRender_Visual* m_lod;
 
@@ -138,36 +119,27 @@ protected:
 
     xr_vector<dxRender_Visual*> children_invisible;
 
-    // Globals
-    CInifile* pUserData;
-    CBoneInstance* bone_instances; // bone instances
-    vecBones* bones; // all bones (shared)
-    u16 iRoot; // Root bone index
-
-    // Fast search
-    accel* bone_map_N; // bones associations (shared) - sorted by name
-    accel* bone_map_P; // bones associations (shared) - sorted by name-pointer
-
     BOOL Update_Visibility;
-    u32 UCalc_Time;
-    s32 UCalc_Visibox;
-
-    Flags64 visimask;
 
     CSkeletonX* LL_GetChild(u32 idx);
 
     // internal functions
-    virtual CBoneData* CreateBoneData(u16 ID) { return xr_new<CBoneData>(ID); }
-    virtual void IBoneInstances_Create();
-    virtual void IBoneInstances_Destroy();
     void Visibility_Invalidate() { Update_Visibility = TRUE; }
     void Visibility_Update();
 
     void LL_Validate();
 
-public:
-    UpdateCallback Update_Callback;
-    void* Update_Callback_Param;
+    // ISkeletonHost: что нужно позе от визуала
+    IKinematics* HostKinematics() override { return this; }
+    IKinematicsAnimated* HostAnimated() override { return nullptr; }
+    u32 HostTimeGlobal() override;
+    u32 HostFrame() override;
+    pcstr HostHudSection() override;
+    shared_str HostDebugName() override;
+    void OnPoseCalculateBegin() override;
+    void OnPoseCalculateEnd() override;
+    void OnPoseBounds(const Fbox& box) override;
+    void OnPoseVisibilityChanged() override { Visibility_Invalidate(); }
 
 public:
     // wallmarks
@@ -186,101 +158,52 @@ public:
     virtual ~CKinematics();
 
     // Low level interface
-    u16 LL_BoneID(LPCSTR B) override;
-    u16 LL_BoneID(const shared_str& B) override;
-    LPCSTR LL_BoneName_dbg(u16 ID) override;
+    u16 LL_BoneID(LPCSTR B) override { return m_pose->LL_BoneID(B); }
+    u16 LL_BoneID(const shared_str& B) override { return m_pose->LL_BoneID(B); }
+    LPCSTR LL_BoneName_dbg(u16 ID) override { return m_pose->LL_BoneName_dbg(ID); }
 
-    CInifile* LL_UserData() override { return pUserData; }
-    accel* LL_Bones() override { return bone_map_N; }
-    ICF CBoneInstance& LL_GetBoneInstance(u16 bone_id) override
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        VERIFY(bone_instances);
-        return bone_instances[bone_id];
-    }
-    ICF const CBoneInstance& LL_GetBoneInstance(u16 bone_id) const
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        VERIFY(bone_instances);
-        return bone_instances[bone_id];
-    }
-    CBoneData& LL_GetData(u16 bone_id) override
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        VERIFY(bones);
-        CBoneData& bd = *((*bones)[bone_id]);
-        return bd;
-    }
+    CInifile* LL_UserData() override { return m_pose->pUserData; }
+    accel* LL_Bones() override { return m_pose->bone_map_N; }
+    ICF CBoneInstance& LL_GetBoneInstance(u16 bone_id) override { return m_pose->LL_GetBoneInstance(bone_id); }
+    ICF const CBoneInstance& LL_GetBoneInstance(u16 bone_id) const { return m_pose->LL_GetBoneInstance(bone_id); }
+    CBoneData& LL_GetData(u16 bone_id) override { return m_pose->LL_GetData(bone_id); }
 
-    const IBoneData& GetBoneData(u16 bone_id) const override
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        VERIFY(bones);
-        CBoneData& bd = *((*bones)[bone_id]);
-        return bd;
-    }
-    CBoneData* LL_GetBoneData(u16 bone_id)
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        VERIFY(bones);
-        u32 sz = sizeof(vecBones);
-        u32 sz1 = sizeof(((*bones)[bone_id])->children);
-        Msg("sz: %d", sz);
-        Msg("sz1: %d", sz1);
-        CBoneData* bd = ((*bones)[bone_id]);
-        return bd;
-    }
-    u16 LL_BoneCount() const override { return u16(bones->size()); }
-    u16 LL_VisibleBoneCount() override
-    {
-        u64 F = visimask.flags & ((u64(1) << u64(LL_BoneCount())) - 1);
-        return (u16)btwCount1(F);
-    }
-    ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
-    ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
-    ICF Fmatrix& LL_GetTransform_R(u16 bone_id) override
-    {
-        return LL_GetBoneInstance(bone_id).mRenderTransform;
-    } // rendering only
-    Fobb& LL_GetBox(u16 bone_id) override
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        return (*bones)[bone_id]->obb;
-    }
+    const IBoneData& GetBoneData(u16 bone_id) const override { return m_pose->LL_GetData(bone_id); }
+    u16 LL_BoneCount() const override { return m_pose->LL_BoneCount(); }
+    u16 LL_VisibleBoneCount() override { return m_pose->LL_VisibleBoneCount(); }
+    ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return m_pose->LL_GetTransform(bone_id); }
+    ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return m_pose->LL_GetTransform(bone_id); }
+    ICF Fmatrix& LL_GetTransform_R(u16 bone_id) override { return m_pose->LL_GetTransform_R(bone_id); } // rendering only
+    Fobb& LL_GetBox(u16 bone_id) override { return m_pose->LL_GetBox(bone_id); }
     const Fbox& GetBox() const override { return vis.box; }
-    void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) override;
+    void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) override { m_pose->LL_GetBindTransform(matrices); }
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups) override;
 
-    u16 LL_GetBoneRoot() override { return iRoot; }
-    void LL_SetBoneRoot(u16 bone_id) override
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        iRoot = bone_id;
-    }
+    u16 LL_GetBoneRoot() override { return m_pose->LL_GetBoneRoot(); }
+    void LL_SetBoneRoot(u16 bone_id) override { m_pose->LL_SetBoneRoot(bone_id); }
 
-    BOOL LL_GetBoneVisible(u16 bone_id) override
+    BOOL LL_GetBoneVisible(u16 bone_id) override { return m_pose->LL_GetBoneVisible(bone_id); }
+    void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override
     {
-        VERIFY(bone_id < LL_BoneCount());
-        return visimask.is(u64(1) << bone_id);
+        m_pose->LL_SetBoneVisible(bone_id, val, bRecursive);
     }
-    void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return visimask.get(); }
-    void LL_SetBonesVisible(u64 mask) override;
+    u64 LL_GetBonesVisible() override { return m_pose->LL_GetBonesVisible(); }
+    void LL_SetBonesVisible(u64 mask) override { m_pose->LL_SetBonesVisible(mask); }
 
     // Main functionality
-    void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
-    void CalculateBones_Invalidate() override;
+    void CalculateBones(BOOL bForceExact = FALSE) override { m_pose->CalculateBones(bForceExact); } // Recalculate skeleton
+    void CalculateBones_Invalidate() override { m_pose->CalculateBones_Invalidate(); }
     void Callback(UpdateCallback C, void* Param) override
     {
-        Update_Callback = C;
-        Update_Callback_Param = Param;
+        m_pose->Update_Callback = C;
+        m_pose->Update_Callback_Param = Param;
     }
 
     // Callback: data manipulation
-    void SetUpdateCallback(UpdateCallback pCallback) override { Update_Callback = pCallback; }
-    void SetUpdateCallbackParam(void* pCallbackParam) override { Update_Callback_Param = pCallbackParam; }
-    UpdateCallback GetUpdateCallback() override { return Update_Callback; }
-    void* GetUpdateCallbackParam() override { return Update_Callback_Param; }
+    void SetUpdateCallback(UpdateCallback pCallback) override { m_pose->Update_Callback = pCallback; }
+    void SetUpdateCallbackParam(void* pCallbackParam) override { m_pose->Update_Callback_Param = pCallbackParam; }
+    UpdateCallback GetUpdateCallback() override { return m_pose->Update_Callback; }
+    void* GetUpdateCallbackParam() override { return m_pose->Update_Callback_Param; }
 // debug
 #ifdef DEBUG
     void DebugRender(Fmatrix& XFORM) override;
@@ -301,20 +224,8 @@ public:
     IKinematicsAnimated* dcast_PKinematicsAnimated() override { return nullptr; }
     IRenderVisual* dcast_RenderVisual() override { return this; }
     IKinematics* dcast_PKinematics() override { return this; }
-    //virtual CKinematics* dcast_PKinematics() { return this; }
 
-    virtual u32 mem_usage(bool bInstance)
-    {
-        u32 sz = sizeof(*this);
-        sz += bone_instances ? bone_instances->mem_usage() : 0;
-        if (!bInstance)
-        {
-            // sz += pUserData?pUserData->mem_usage() : 0;
-            for (vecBonesIt b_it = bones->begin(); b_it != bones->end(); ++b_it)
-                sz += sizeof(vecBones::value_type) + (*b_it)->mem_usage();
-        }
-        return sz;
-    }
+    virtual u32 mem_usage(bool bInstance) { return sizeof(*this) + m_pose->mem_usage(bInstance); }
 
 private:
     bool m_is_original_lod;

@@ -199,7 +199,7 @@ int dcTriListCollider::dSortedTriBox(const dReal* triSideAx0, const dReal* triSi
         SURFACE(contact, i * skip)->mode = T->material;
     }
     if (ret && dGeomGetUserData(o1)->callback)
-        dGeomGetUserData(o1)->callback(T, contact);
+        call_contact_callback(dGeomGetUserData(o1), T, contact); // net238
     return ret;
 }
 
@@ -825,6 +825,6 @@ contact2_3: BAR(2,3,pos); goto done;
         SURFACE(contact, i * skip)->mode = T->T->material;
     }
     if (ret && dGeomGetUserData(o1)->callback)
-        dGeomGetUserData(o1)->callback(T->T, contact);
+        call_contact_callback(dGeomGetUserData(o1), T->T, contact); // net238
     return ret;
 }

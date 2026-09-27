@@ -28,3 +28,4 @@ doc/doxygen/html/*
 __pycache__
 
 Claude outputs
+_to_delete

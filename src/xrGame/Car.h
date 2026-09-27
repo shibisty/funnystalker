@@ -26,8 +26,7 @@ class CActor;
 class CInventory;
 class CSE_PHSkeleton;
 class CCarWeapon;
-struct dxGeomUserData;
-struct dSurfaceParameters;
+#include "xrPhysics/PhysicsGeomData.h" // net238: ph::GeomData
 // defs
 
 #ifdef DEBUG
@@ -83,7 +82,7 @@ private:
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
     static void ActorObstacleCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
     virtual void PhDataUpdate(float step);
     virtual void PhTune(float step);
     /////////////////////////////////////////////////////////////////////////
@@ -164,9 +163,9 @@ public:
         } collision_params;
 
         IC static void applywheelCollisionParams(
-            const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+            const ph::GeomData* ud, bool& do_colide, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
         static void WheellCollisionCallback(
-            bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+            bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
         void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
         void Load(LPCSTR section);

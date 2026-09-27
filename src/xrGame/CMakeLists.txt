@@ -758,8 +758,6 @@ target_sources(xrGame PRIVATE
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
-    #MathUtils.cpp
-    #MathUtils.h
     matrix_utils.h
     medkit.cpp
     medkit.h
@@ -1170,6 +1168,7 @@ target_sources(xrGame PRIVATE
     sound_player.cpp
     sound_player.h
     sound_player_inline.h
+    spawn_census.h
     sound_user_data_visitor.h
     space_restriction_abstract.h
     space_restriction_abstract_inline.h
@@ -1198,7 +1197,6 @@ target_sources(xrGame PRIVATE
     space_restrictor.h
     space_restrictor_inline.h
     space_restrictor_script.cpp
-    SpaceUtils.h
     squad_hierarchy_holder.cpp
     squad_hierarchy_holder.h
     squad_hierarchy_holder_inline.h

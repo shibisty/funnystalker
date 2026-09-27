@@ -3,7 +3,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level.h"
 #include "GamePersistent.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "PhysicsGamePars.h"
 
 #include "xrPhysics/PhysicsExternalCommon.h"
@@ -14,6 +14,12 @@
 #include "xrPhysics/IPHWorld.h"
 
 #include "xrPhysics/PHReqComparer.h"
+#include "physics_game.h" // net252
+#include "entity_alive.h"
+#include "CharacterPhysicsSupport.h"
+#include "PHMovementControl.h"
+#include "xrPhysics/DamageSource.h"
+#include "Hit.h"
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/WallMarkArray.h"
@@ -34,19 +40,18 @@ class CPHParticlesPlayCall : public CPHAction
     LPCSTR ps_name;
 
 protected:
-    dContactGeom c;
+    // net238: точка и нормаль контакта (было - копия dContactGeom)
+    Fvector c_pos;
+    Fvector c_normal;
 
 public:
-    CPHParticlesPlayCall(const dContactGeom& contact, bool invert_n, LPCSTR psn)
+    CPHParticlesPlayCall(const ph::ContactGeom& contact, bool invert_n, LPCSTR psn)
     {
         ps_name = psn;
-        c = contact;
+        c_pos = contact.position();
+        c_normal = contact.normal();
         if (invert_n)
-        {
-            c.normal[0] = -c.normal[0];
-            c.normal[1] = -c.normal[1];
-            c.normal[2] = -c.normal[2];
-        }
+            c_normal.invert();
     }
     virtual void run()
     {
@@ -54,9 +59,9 @@ public:
 
         Fmatrix pos;
         Fvector zero_vel = {0.f, 0.f, 0.f};
-        pos.k.set(*((Fvector*)c.normal));
+        pos.k.set(c_normal);
         Fvector::generate_orthonormal_basis(pos.k, pos.j, pos.i);
-        pos.c.set(*((Fvector*)c.pos));
+        pos.c.set(c_pos);
 
         ps->UpdateParent(pos, zero_vel);
         GamePersistent().ps_needtoplay.push_back(ps);
@@ -70,13 +75,13 @@ class CPHLiquidParticlesPlayCall : public CPHParticlesPlayCall, public CPHReqCom
     bool b_called;
 
 public:
-    CPHLiquidParticlesPlayCall(const dContactGeom& contact, bool invert_n, LPCSTR psn)
+    CPHLiquidParticlesPlayCall(const ph::ContactGeom& contact, bool invert_n, LPCSTR psn)
         : CPHParticlesPlayCall(contact, invert_n, psn), b_called(false)
     {
         static const u32 time_to_call_remove = 3000;
         remove_time = Device.dwTimeGlobal + time_to_call_remove;
     }
-    const Fvector& position() const { return cast_fv(c.pos); }
+    const Fvector& position() const { return c_pos; }
 private:
     virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
     virtual void run()
@@ -148,7 +153,7 @@ public:
     virtual bool obsolete() const { return false; }
 };
 
-static void play_object(dxGeomUserData* data, SGameMtlPair* mtl_pair, const dContactGeom* c)
+static void play_object(ph::GeomData* data, SGameMtlPair* mtl_pair, const ph::ContactGeom* c)
 {
     VERIFY(data);
     VERIFY(mtl_pair);
@@ -159,16 +164,16 @@ static void play_object(dxGeomUserData* data, SGameMtlPair* mtl_pair, const dCon
         return;
 
     if (CPHSoundPlayer* sp = phShell->ph_sound_player())
-        sp->Play(mtl_pair, *(Fvector*)c->pos);
+        sp->Play(mtl_pair, c->position());
 }
 
 template <class Pars>
-IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
+IC bool play_liquid_particle_criteria(ph::GeomData& data, float vel_cret)
 {
     if (vel_cret > Pars::vel_cret_particles)
         return true;
 
-    bool controller = !!data.ph_object && data.ph_object->CastType() == CPHObject::tpCharacter;
+    bool controller = data.is_character(); // net238
 
     return !controller && vel_cret > Pars::vel_cret_particles / 4.f;
 
@@ -180,7 +185,7 @@ IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
 }
 
 template <class Pars>
-void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c, bool b_invert_normal,
+void play_particles(float vel_cret, ph::GeomData* data, const ph::ContactGeom* c, bool b_invert_normal,
     const SGameMtl* static_mtl, LPCSTR ps_name)
 {
     VERIFY(c);
@@ -194,7 +199,7 @@ void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c,
         Level().ph_commander().add_call(xr_new<CPHOnesCondition>(), xr_new<CPHParticlesPlayCall>(*c, b_invert_normal, ps_name));
     else if (play_liquid)
     {
-        CPHFindLiquidParticlesComparer find(cast_fv(c->pos));
+        CPHFindLiquidParticlesComparer find(c->position());
         if (!Level().ph_commander().has_call(&find, &find))
             Level().ph_commander().add_call(
                 xr_new<CPHLiquidParticlesCondition>(), xr_new<CPHLiquidParticlesPlayCall>(*c, b_invert_normal, ps_name));
@@ -221,15 +226,17 @@ static bool collide_sound_allowed(const void* geom)
 }
 
 template <class Pars>
-void TContactShotMark(CDB::TRI* T, dContactGeom* c)
+void TContactShotMark(CDB::TRI* T, ph::ContactGeom& contact)
 {
-    dxGeomUserData* data = 0;
+    const ph::ContactGeom* c = &contact; // net238: было dContactGeom*
+    Fvector c_pos = contact.position(); // не const: play_no_feedback берёт Fvector*
+    ph::GeomData* data = 0;
     float vel_cret = 0;
     bool b_invert_normal = false;
-    if (!ContactShotMarkGetEffectPars(c, data, vel_cret, b_invert_normal))
+    if (!ContactShotMarkGetEffectPars(contact, data, vel_cret, b_invert_normal))
         return;
     Fvector to_camera;
-    to_camera.sub(cast_fv(c->pos), Device.vCameraPosition);
+    to_camera.sub(c_pos, Device.vCameraPosition);
     float square_cam_dist = to_camera.square_magnitude();
     if (data)
     {
@@ -240,7 +247,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             {
                 wm_shader WallmarkShader = mtl_pair->CollideMarks->GenerateWallmark();
                 Level().ph_commander().add_call(
-                    xr_new<CPHOnesCondition>(), xr_new<CPHWallMarksCall>(*((Fvector*)c->pos), T, WallmarkShader));
+                    xr_new<CPHOnesCondition>(), xr_new<CPHWallMarksCall>(c_pos, T, WallmarkShader));
             }
             if (square_cam_dist < SQUARE_SOUND_EFFECT_DIST)
             {
@@ -257,7 +264,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
                                     (_sqrt(mass_limit) * default_l_limit - Pars::vel_cret_sound);
                             ref_sound& randSound =
                                 mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
-                            randSound.play_no_feedback(0, 0, 0, ((Fvector*)c->pos), &volume);
+                            randSound.play_no_feedback(0, 0, 0, &c_pos, &volume);
                         }
                     }
                 }
@@ -278,6 +285,44 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             }
         }
     }
+}
+
+// net252 (doc/physics_plan.md §2.8): удар предметом Jolt по персонажу. У ODE его считал
+// персонаж в контакте (UpdateDynamicDamage) и отдавал игре через CollisionDamageInfo - только
+// когда кадр ИИ звал Calculate; здесь - сразу после шага физики. Урон - на сервере, толчок -
+// у того, кто ведёт персонажа. Дальше отсюда же - падение и подъём (рэгдолл, P3).
+void CharacterObjectImpact(IPhysicsShellHolder* character, IPhysicsShellHolder* object, float contact_speed,
+    const Fvector& position, const Fvector& dir, float impulse)
+{
+    auto* holder = static_cast<CPhysicsShellHolder*>(character);
+    CEntityAlive* ea = smart_cast<CEntityAlive*>(holder);
+    if (!ea || !ea->g_Alive() || ea->getDestroy())
+        return;
+    CCharacterPhysicsSupport* support = ea->character_physics_support();
+    CPHMovementControl* mc = support ? support->movement() : nullptr;
+    if (!mc || !mc->CharacterExist())
+        return;
+    auto* thing = static_cast<CPhysicsShellHolder*>(object);
+    const bool server = OnServer();
+    if ((server || ea->Local()) && impulse > 0.f)
+        mc->ApplyImpulse(dir, impulse);
+    const float lost = mc->CrashHealthLost(contact_speed);
+    static u32 logged = 0;
+    if (logged < 16)
+    {
+        ++logged;
+        Msg("~ [ph] jolt impact: [%s] -> [%s] speed %.1f m/s, health %.3f, impulse %.1f", thing->cName().c_str(),
+            ea->cName().c_str(), contact_speed, lost, impulse);
+    }
+    if (!server || lost <= 0.f)
+        return;
+    IGameObject* who = thing;
+    if (IDamageSource* ds = thing->cast_IDamageSource())
+        if (IGameObject* initiator = Level().Objects.net_Find(ds->Initiator()))
+            who = initiator;
+    Fvector hit_dir = dir;
+    SHit hit(lost, hit_dir, who, mc->ContactBone(), position, 0.f, ALife::eHitTypeStrike, 0.f, false);
+    ea->Hit(&hit);
 }
 
 ContactCallbackFun* ContactShotMark = &TContactShotMark<EffectPars>;

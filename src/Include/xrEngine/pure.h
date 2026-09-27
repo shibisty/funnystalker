@@ -108,6 +108,30 @@ public:
         inProcess = false;
     }
 
+    // net224: как Process, но каждый вызов - через fn(object): перепись кадра
+    // (-frame_diag, xrCore/frame_census.h) меряет каждого подписчика отдельно.
+    template <class Fn>
+    void ProcessWith(Fn&& fn)
+    {
+        if (messages.empty())
+            return;
+        inProcess = true;
+        if (messages[0].Prio == REG_PRIORITY_CAPTURE)
+            fn(messages[0].Object);
+        else
+        {
+            for (size_t i = 0; i < messages.size(); ++i)
+            {
+                if (messages[i].Prio == REG_PRIORITY_INVALID)
+                    continue;
+                T* object = messages[i].Object; // fn может добавить подписчика - вектор переедет
+                fn(object);
+            }
+        }
+        if (changed)
+            Resort();
+        inProcess = false;
+    }
     void Resort()
     {
         if (!messages.empty()) {

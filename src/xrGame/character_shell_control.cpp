@@ -5,7 +5,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/PhysicsShell.h"
 
 #include "Level.h"
@@ -57,20 +57,19 @@ void character_shell_control::set_fatal_impulse(SHit& H) const
     }
 }
 void OnCharacterContactInDeath(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dSurfaceParameters& surface = c.surface;
     character_shell_control* l_character_physic_support = 0;
     if (bo1)
     {
-        l_character_physic_support = (character_shell_control*)PHRetrieveGeomUserData(c.geom.g1)->callback_data;
+        l_character_physic_support = (character_shell_control*)c.data1()->callback_data;
     }
     else
     {
-        l_character_physic_support = (character_shell_control*)PHRetrieveGeomUserData(c.geom.g2)->callback_data;
+        l_character_physic_support = (character_shell_control*)c.data2()->callback_data;
     }
 
-    surface.mu = l_character_physic_support->curr_skin_friction_in_death();
+    c.set_friction(l_character_physic_support->curr_skin_friction_in_death());
 }
 void character_shell_control::set_start_shell_params(CPhysicsShell* sh) const
 {

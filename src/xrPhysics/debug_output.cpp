@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "debug_output.h"
+#include "PHObject.h" // net240: PHObjectRefObject, PHObjectAABB
 #ifdef DEBUG
 
 static class DebugOutputEmptyImpl : public IDebugOutput
@@ -16,7 +17,7 @@ static class DebugOutputEmptyImpl : public IDebugOutput
     virtual void DBG_ClosedCashedDraw(u32 remove_time) {}
     // virtual	void DBG_DrawPHAbstruct( SPHDBGDrawAbsract*	a )							=0;
     virtual void DBG_DrawPHObject(const CPHObject* obj) {}
-    virtual void DBG_DrawContact(const dContact& c) {}
+    virtual void DBG_DrawContact(const ph::Contact& c) {}
     virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) {}
     virtual void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) {}
     virtual void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) {}
@@ -75,4 +76,12 @@ static class DebugOutputEmptyImpl : public IDebugOutput
 } dbg_output_empty;
 
 IDebugOutput* ph_debug_output = &dbg_output_empty;
+
+// net240: см. debug_output.h
+IPhysicsShellHolder* PHObjectRefObject(CPHObject* obj) { return obj->ref_object(); }
+void PHObjectAABB(const CPHObject* obj, Fvector& half_size, Fvector& center)
+{
+    half_size.set(obj->dbg_AABB());
+    center.set(obj->spatial.sphere.P);
+}
 #endif

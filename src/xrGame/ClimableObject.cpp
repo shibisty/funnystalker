@@ -2,9 +2,9 @@
 #include "ClimableObject.h"
 #include "xrPhysics/IPHStaticGeomShell.h"
 #include "xrServer_Objects_ALife.h"
-#include "xrPhysics/PHCharacter.h"
+#include "xrPhysics/IPHCharacter.h" // net240: было PHCharacter.h (ODE)
 #include "xrPhysics/MathUtils.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrMaterialSystem/GameMtlLib.h"
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -126,7 +126,7 @@ void CClimableObject::UpdateCL() // Called each frame, so no need for d
 
 void CClimableObject::Center(Fvector& C) const { C.set(XFORM().c); }
 float CClimableObject::Radius() const { return m_radius; }
-float CClimableObject::DDLowerP(CPHCharacter* actor, Fvector& out_dir) const
+float CClimableObject::DDLowerP(IPHCharacter* actor, Fvector& out_dir) const
 {
     VERIFY(actor);
     Fvector pos;
@@ -135,7 +135,7 @@ float CClimableObject::DDLowerP(CPHCharacter* actor, Fvector& out_dir) const
     out_dir.sub(pos);
     return to_mag_and_dir(out_dir);
 }
-float CClimableObject::DDUpperP(CPHCharacter* actor, Fvector& out_dir) const
+float CClimableObject::DDUpperP(IPHCharacter* actor, Fvector& out_dir) const
 {
     VERIFY(actor);
     Fvector pos;
@@ -145,7 +145,7 @@ float CClimableObject::DDUpperP(CPHCharacter* actor, Fvector& out_dir) const
     return to_mag_and_dir(out_dir);
 }
 
-void CClimableObject::DefineClimbState(CPHCharacter* actor) const {}
+void CClimableObject::DefineClimbState(IPHCharacter* actor) const {}
 float CClimableObject::DDAxis(Fvector& dir) const
 {
     dir.set(m_axis);
@@ -162,14 +162,14 @@ float CClimableObject::DDNorm(Fvector& dir) const
     dir.set(m_norm);
     return to_mag_and_dir(dir);
 }
-float CClimableObject::DDToAxis(CPHCharacter* actor, Fvector& out_dir) const
+float CClimableObject::DDToAxis(IPHCharacter* actor, Fvector& out_dir) const
 {
     VERIFY(actor);
     DToAxis(actor, out_dir);
     return to_mag_and_dir(out_dir);
 }
 
-void CClimableObject::POnAxis(CPHCharacter* actor, Fvector& P) const
+void CClimableObject::POnAxis(IPHCharacter* actor, Fvector& P) const
 {
     VERIFY(actor);
     actor->GetFootCenter(P);
@@ -187,7 +187,7 @@ void CClimableObject::UpperPoint(Fvector& P) const
     P.add(m_norm);
 }
 
-void CClimableObject::DToAxis(CPHCharacter* actor, Fvector& dir) const
+void CClimableObject::DToAxis(IPHCharacter* actor, Fvector& dir) const
 {
     VERIFY(actor);
     POnAxis(actor, dir);
@@ -195,7 +195,7 @@ void CClimableObject::DToAxis(CPHCharacter* actor, Fvector& dir) const
     actor->GetFootCenter(pos);
     dir.sub(pos);
 }
-void CClimableObject::DSideToAxis(CPHCharacter* actor, Fvector& dir) const
+void CClimableObject::DSideToAxis(IPHCharacter* actor, Fvector& dir) const
 {
     VERIFY(actor);
     DToAxis(actor, dir);
@@ -206,7 +206,7 @@ void CClimableObject::DSideToAxis(CPHCharacter* actor, Fvector& dir) const
     dir.set(side);
 }
 
-float CClimableObject::DDSideToAxis(CPHCharacter* actor, Fvector& dir) const
+float CClimableObject::DDSideToAxis(IPHCharacter* actor, Fvector& dir) const
 {
     VERIFY(actor);
     DToAxis(actor, dir);
@@ -227,7 +227,7 @@ float CClimableObject::DDSideToAxis(CPHCharacter* actor, Fvector& dir) const
     }
 }
 
-void CClimableObject::DToPlain(CPHCharacter* actor, Fvector& dist) const
+void CClimableObject::DToPlain(IPHCharacter* actor, Fvector& dist) const
 {
     VERIFY(actor);
     DToAxis(actor, dist);
@@ -239,14 +239,14 @@ void CClimableObject::DToPlain(CPHCharacter* actor, Fvector& dist) const
     dist.set(norm);
 }
 
-float CClimableObject::DDToPlain(CPHCharacter* actor, Fvector& dir) const
+float CClimableObject::DDToPlain(IPHCharacter* actor, Fvector& dir) const
 {
     VERIFY(actor);
     DToPlain(actor, dir);
     return to_mag_and_dir(dir);
 }
 
-bool CClimableObject::InTouch(CPHCharacter* actor) const
+bool CClimableObject::InTouch(IPHCharacter* actor) const
 {
     VERIFY(actor);
     Fvector dir;
@@ -257,7 +257,7 @@ bool CClimableObject::InTouch(CPHCharacter* actor) const
         InRange(actor);
 }
 
-float CClimableObject::AxDistToUpperP(CPHCharacter* actor) const
+float CClimableObject::AxDistToUpperP(IPHCharacter* actor) const
 {
     VERIFY(actor);
     Fvector v1, v2;
@@ -269,7 +269,7 @@ float CClimableObject::AxDistToUpperP(CPHCharacter* actor) const
     return v1.dotproduct(v2);
 }
 
-float CClimableObject::AxDistToLowerP(CPHCharacter* actor) const
+float CClimableObject::AxDistToLowerP(IPHCharacter* actor) const
 {
     VERIFY(actor);
     Fvector v1, v2;
@@ -280,14 +280,14 @@ float CClimableObject::AxDistToLowerP(CPHCharacter* actor) const
     to_mag_and_dir(v1);
     return -v1.dotproduct(v2);
 }
-bool CClimableObject::InRange(CPHCharacter* actor) const
+bool CClimableObject::InRange(IPHCharacter* actor) const
 {
     VERIFY(actor);
     return AxDistToLowerP(actor) > -down_leader_extension_tolerance &&
         AxDistToUpperP(actor) + actor->FootRadius() > -up_leader_extension_tolerance;
 }
 
-bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/) const
+bool CClimableObject::BeforeLadder(IPHCharacter* actor, float tolerance /*=0.f*/) const
 {
     VERIFY(actor);
     Fvector d;
@@ -300,14 +300,14 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
 
 bool CClimableObject::UsedAI_Locations() { return FALSE; }
 void CClimableObject::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dxGeomUserData* usr_data_1 = PHRetrieveGeomUserData(c.geom.g1);
-    dxGeomUserData* usr_data_2 = PHRetrieveGeomUserData(c.geom.g2);
-    dxGeomUserData* usr_data_ch = NULL;
-    dxGeomUserData* usr_data_lad = NULL;
+    ph::GeomData* usr_data_1 = c.data1();
+    ph::GeomData* usr_data_2 = c.data2();
+    ph::GeomData* usr_data_ch = NULL;
+    ph::GeomData* usr_data_lad = NULL;
     CClimableObject* this_object = NULL;
-    CPHCharacter* ch = nullptr;
+    IPHCharacter* ch = nullptr;
     //float norm_sign = 0.f;
     if (bo1)
     {
@@ -322,8 +322,9 @@ void CClimableObject::ObjectContactCallback(
         usr_data_lad = usr_data_2;
     }
 
-    if (usr_data_ch && usr_data_ch->ph_object && usr_data_ch->ph_object->CastType() == CPHObject::tpCharacter)
-        ch = static_cast<CPHCharacter*>(usr_data_ch->ph_object);
+    // net240: персонаж геометрии - без CPHObject (ODE)
+    if (IPHCharacter* c = usr_data_ch ? usr_data_ch->character() : nullptr)
+        ch = c;
     else
     {
         do_colide = false;

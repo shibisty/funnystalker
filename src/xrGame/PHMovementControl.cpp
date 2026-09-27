@@ -1,14 +1,14 @@
 #include "StdAfx.h"
+#include "xrPhysics/console_vars.h" // net247: ph_actor_smooth
 
 #include "PHMovementControl.h"
 #include "xrCDB/Intersect.hpp"
 #include "xrServerEntities/alife_space.h"
 
-#include "xrPhysics/PHCharacter.h"
+#include "xrPhysics/IPHCharacter.h" // net240: было PHCharacter.h (ODE)
 #include "xrPhysics/IPHCapture.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrPhysics/ElevatorState.h"
-#include "xrPhysics/CalculateTriangle.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 #include "xrPhysics/phvalide.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -157,8 +157,13 @@ void CPHMovementControl::Calculate(
     m_character->IPosition(vPosition);
     if (bExernalImpulse)
     {
-        vAccel.add(vExternalImpulse);
-        m_character->ApplyForce(vExternalImpulse);
+        // net248: у актёра на Jolt толчок уже в скорости (ApplyImpulse) - в желаемое
+        // ускорение он не идёт (иначе кадр «бега» со скоростью толчка)
+        if (!m_character->JoltMove())
+        {
+            vAccel.add(vExternalImpulse);
+            m_character->ApplyForce(vExternalImpulse);
+        }
         vExternalImpulse.set(0.f, 0.f, 0.f);
 
         bExernalImpulse = false;
@@ -166,7 +171,18 @@ void CPHMovementControl::Calculate(
     // vAccel.y=jump;
     float mAccel = vAccel.magnitude();
     m_character->SetCamDir(camDir);
-    m_character->SetMaximumVelocity(mAccel / 10.f);
+    // net247: в воздухе vAccel - единичный вектор клавиш (разгон бега только на земле), и
+    // предел 0.1 м/с при касании земли срезал скорость до нуля. Плавный актёр в воздухе
+    // держит предел, с которым ушёл с земли.
+    float max_velocity = mAccel / 10.f;
+    if (ph_console::ph_actor_smooth && eCharacterType == actor)
+    {
+        if (eEnvironment == peInAir)
+            max_velocity = std::max(max_velocity, m_ground_max_velocity);
+        else
+            m_ground_max_velocity = max_velocity;
+    }
+    m_character->SetMaximumVelocity(max_velocity);
     // if(!fis_zero(mAccel))vAccel.mul(1.f/mAccel);
     m_character->SetAcceleration(vAccel);
     if (!fis_zero(jump))
@@ -1202,7 +1218,7 @@ void CPHMovementControl::SetMaterial(u16 material)
 }
 void CPHMovementControl::CreateCharacter()
 {
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
+    const Fvector size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1}; // net240: было dVector3
     m_character->Create(size);
     // Игроки проходят друг сквозь друга (несколько актёров на карте): все
     // капсулы актёров - в одной группе столкновений. Здесь, а не в net_Spawn
@@ -1260,7 +1276,7 @@ void CPHMovementControl::ActivateBox(u32 id, BOOL Check /*false*/)
     aabb.set(boxes[id]);
     if (!m_character || !m_character->b_exist)
         return;
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
+    const Fvector size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1}; // net240: было dVector3
     m_character->SetBox(size);
     // Fvector v;
     // m_character->GetVelocity(v);
@@ -1275,9 +1291,12 @@ void CPHMovementControl::InterpolateBox(u32 id, float k)
         return;
     if (!m_character || !m_character->b_exist)
         return;
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
-    dVector3 to_size = {boxes[id].x2 - boxes[id].x1, boxes[id].y2 - boxes[id].y1, boxes[id].z2 - boxes[id].z1};
-    dVectorInterpolate(size, to_size, k);
+    // net240: было dVector3 и dVectorInterpolate - те же действия над Fvector
+    Fvector size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
+    Fvector to_size = {boxes[id].x2 - boxes[id].x1, boxes[id].y2 - boxes[id].y1, boxes[id].z2 - boxes[id].z1};
+    size.mul(1.f - k);
+    to_size.mul(k);
+    size.add(to_size);
     m_character->SetBox(size);
 }
 void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHitType hit_type)
@@ -1357,7 +1376,9 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID 
     if (mtl->Flags.test(SGameMtl::flInjurious))
     {
         Fvector tri_norm;
-        GetNormal(T, tri_norm, Level().ObjectSpace.GetStaticVerts());
+        // net240: было GetNormal из CalculateTriangle.h (ODE) - та же нормаль, не нормированная
+        const Fvector* V = Level().ObjectSpace.GetStaticVerts();
+        tri_norm.crossproduct(Fvector().sub(V[T->verts[1]], V[T->verts[0]]), Fvector().sub(V[T->verts[2]], V[T->verts[1]]));
         if (p.m_dir.dotproduct(tri_norm) < 0.f)
             p.m_movement->in_dead_area_count++;
         else
@@ -1386,7 +1407,7 @@ void CPHMovementControl::TraceBorder(const Fvector& prev_position)
         storage, RD, BorderTraceCallback, &p, NULL, smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
 }
 
-void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
+void CPHMovementControl::UpdateObjectBox(IPHCharacter* ach)
 {
     if (!m_character || !m_character->b_exist)
         return;
@@ -1436,7 +1457,7 @@ const IPhysicsElement* CPHMovementControl::IElement() const
 {
     if (!CharacterExist())
         return 0;
-    return m_character;
+    return m_character->physics_element(); // net240
 }
 
 static const u32 move_steps_max_num = 20;
@@ -1448,33 +1469,18 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
     VERIFY(CharacterExist());
     VERIFY(_valid(in_pos));
 
+    // net240: сохранение и возврат состояния - в xrPhysics (IPHCharacter::Begin/EndVirtualMove)
     class ph_character_state_save
     {
     public:
-        ph_character_state_save(CPHCharacter* character)
-            : character_(character), saved_callback_(character->ObjectContactCallBack())
+        explicit ph_character_state_save(IPHCharacter* character) : character_(character)
         {
-            character_->get_State(sv_state);
-            ///////////////////////////////////////
-            character_->SetObjectContactCallback(virtual_move_collide_callback);
-            character_->SetObjectContactCallbackData(static_cast<CPHObject*>(character));
-            character_->SwitchOFFInitContact();
-            character_->SetApplyGravity(FALSE);
+            character_->BeginVirtualMove();
         }
-
-        ~ph_character_state_save()
-        {
-            character_->SetObjectContactCallback(saved_callback_);
-            character_->SwitchInInitContact();
-            character_->SetApplyGravity(TRUE);
-            character_->SetObjectContactCallbackData(0);
-            character_->set_State(sv_state);
-        }
+        ~ph_character_state_save() { character_->EndVirtualMove(); }
 
     private:
-        SPHNetState sv_state;
-        CPHCharacter* character_;
-        ObjectContactCallbackFun* saved_callback_;
+        IPHCharacter* character_;
 
     } cleanup(m_character);
 
@@ -1730,6 +1736,8 @@ void CPHMovementControl::dbg_Draw()
 #endif
 };
 #endif
+
+bool CPHMovementControl::JoltMove() { return m_character && m_character->b_exist && m_character->JoltMove(); }
 
 bool CPHMovementControl::JumpState()
 {

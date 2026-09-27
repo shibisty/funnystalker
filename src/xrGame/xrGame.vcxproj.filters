@@ -2556,6 +2556,9 @@
     <ClInclude Include="aimers_base_inline.h">
       <Filter>AI\AComponents\SightManager\aimers\base</Filter>
     </ClInclude>
+    <ClInclude Include="spawn_census.h">
+      <Filter>Core\Client\Level</Filter>
+    </ClInclude>
     <ClInclude Include="sound_player.h">
       <Filter>AI\AComponents\SoundPlayer</Filter>
     </ClInclude>

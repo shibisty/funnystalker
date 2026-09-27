@@ -19,6 +19,9 @@
     <ClCompile Include="test_sound_params.cpp" />
     <ClCompile Include="test_sound_formats.cpp" />
     <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_frame_census.cpp" />
+    <ClCompile Include="test_skeleton.cpp" />
+    <ClCompile Include="test_physics_jolt.cpp" />
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />

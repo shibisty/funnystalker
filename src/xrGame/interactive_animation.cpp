@@ -3,7 +3,7 @@
 #include "interactive_animation.h"
 
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
+#include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/MathUtils.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -52,16 +52,17 @@ bool interactive_animation::update(const Fmatrix& xrorm)
 }
 
 void interactive_animation::contact_callback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+    bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
     using namespace ::detail::interactive_animation;
 
-    dxGeomUserData* gd1 = NULL, * gd2 = NULL;
-    get_user_data(gd1, gd2, bo1, c.geom);
+    ph::GeomData* gd1 = NULL, * gd2 = NULL;
+    gd1 = c.data(bo1); // net237: было get_user_data(gd1, gd2, bo1, c.geom)
+    gd2 = c.data(!bo1);
     VERIFY(gd1);
     if (gd2 && gd2->ph_ref_object == gd1->ph_ref_object)
         return;
-    save_max(depth, c.geom.depth);
+    save_max(depth, c.depth());
     // if(gd1&&gd2&&(CPhysicsShellHolder*)gd1->callback_data==gd2->ph_ref_object)
     //																			do_colide=false;
 }

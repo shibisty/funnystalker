@@ -18,6 +18,10 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/profiler.h"
 #include "sound_collection_storage.h"
+#include "spawn_census.h" // net229
+#include "ai/stalker/stalker_voice_warmup.h" // net227
+#include <atomic>
+#include <memory>
 #include "Common/object_broker.h"
 #include "mp/client/world_sound.h" // net197
 #include "mp/server/world_sound.h" // net197
@@ -102,6 +106,8 @@ u32 CSoundPlayer::add(LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priori
     sound_params.m_data = data;
 
     typedef CSoundCollectionStorage::SOUND_COLLECTION_PAIR SOUND_COLLECTION_PAIR;
+    // net229: первая коллекция с такими параметрами грузит файлы, дальше - из хранилища
+    spawn_census::Part census_part("sounds", prefix, &spawn_census::Parts::sounds_ns, &spawn_census::Parts::sounds_n);
     const SOUND_COLLECTION_PAIR& pair = sound_collection_storage().object(sound_params);
     VERIFY(pair.first == (CSoundCollectionParams&)sound_params);
     VERIFY(pair.second);
@@ -349,6 +355,69 @@ void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& par
 
     ScopeLock scope(&s_names_lock);
     s_names_cache[NamesKey(params)] = names;
+}
+
+// net227: прогрев коллекций скриптов (sound_theme.process_pending_sound).
+// Замер net226: actor_binder:update на сервере стоял 20-300 мс в init_npc ->
+// npc:add_sound - перебор до 64 вариантов в 4 форматах и загрузка источников на
+// игровом потоке. Параметры живут здесь, на игровом потоке: shared_str нельзя
+// ни создавать, ни отпускать на воркере (глобальный замок str_container и
+// счётчик ссылок); задача получает только указатель и читает c_str().
+namespace
+{
+std::atomic<int> s_script_warm_pending{0};
+xr_vector<std::unique_ptr<CSoundPlayer::CSoundCollectionParams>> s_script_warm_params;
+xr_unordered_map<xr_string, bool> s_script_warm_requested;
+} // namespace
+
+bool CSoundPlayer::CSoundCollection::prefetch_async(const CSoundCollectionParams& params)
+{
+    if (!params.m_sound_prefix.c_str() || !params.m_sound_player_prefix.c_str())
+        return false;
+    const xr_string key = NamesKey(params);
+    if (!s_script_warm_requested.emplace(key, true).second)
+        return false;
+    xr_vector<xr_string> cached;
+    if (CachedNames(params, cached))
+        return false; // уже прогрета (например, прогревом голоса сталкера)
+
+    s_script_warm_params.emplace_back(std::make_unique<CSoundCollectionParams>(params));
+    const CSoundCollectionParams* const job = s_script_warm_params.back().get();
+    s_script_warm_pending.fetch_add(1, std::memory_order_relaxed);
+    sound_prefetch_begin();
+    stalker_voice_warmup::enqueue([job] {
+        xr_vector<xr_string> names;
+        ISoundManager* const snd = GEnv.Sound;
+        if (snd && !stalker_voice_warmup::cancel_requested())
+        {
+            enumerate(*job, names);
+            for (const auto& name : names)
+            {
+                if (!GEnv.Sound || stalker_voice_warmup::cancel_requested())
+                    break;
+                snd->prefetch(name.c_str());
+            }
+        }
+        stalker_voice_warmup::finished();
+        sound_prefetch_end();
+        s_script_warm_pending.fetch_sub(1, std::memory_order_release);
+    });
+    return true;
+}
+
+bool CSoundPlayer::CSoundCollection::prefetch_pending()
+{
+    if (s_script_warm_pending.load(std::memory_order_acquire) > 0)
+        return true;
+    s_script_warm_params.clear(); // все задачи вышли - параметры больше никто не читает
+    return false;
+}
+
+void CSoundPlayer::CSoundCollection::prefetch_reset()
+{
+    s_script_warm_requested.clear();
+    if (s_script_warm_pending.load(std::memory_order_acquire) == 0)
+        s_script_warm_params.clear();
 }
 
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)

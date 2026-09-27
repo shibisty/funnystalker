@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "xrCore/frame_census.h" // net224
 #include "xrGame.h" // правка на ходу: пока держим, ИИ не думает
 #include "ai_debug.h"
 #include "CustomMonster.h"
@@ -779,6 +780,7 @@ void CCustomMonster::eye_pp_s2()
 
 void CCustomMonster::Exec_Visibility()
 {
+    frame_census::Scope census_scope("ai", "vision"); // net224: обычно на воркере (mt_ai_vision)
     // if (0==Sector())				return;
     if (!g_Alive())
         return;
