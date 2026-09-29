@@ -12,7 +12,7 @@
 #include "actor/Actor.h"
 #include "effects/CameraLook.h"
 #include "effects/CameraFirstEye.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrEngine/CameraManager.h"
 
 bool CCar::HUDView() const { return active_camera->tag == ectFirst; }

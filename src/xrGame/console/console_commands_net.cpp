@@ -6,9 +6,9 @@
 #include "StdAfx.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
-#include "Level.h"
-#include "xrServer.h"
-#include "game_cl_base.h"
+#include "level/Level.h"
+#include "server/xrServer.h"
+#include "game/game_cl_base.h"
 #include "xrServer_Object_Base.h"
 #include "xrNetServer/NET_Messages.h"
 

@@ -16,7 +16,7 @@
 
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "items/weapons/ballistics/Level_Bullet_Manager.h"
 #include "xrMessages.h"
 #include "xrMaterialSystem/GameMtlLib.h"

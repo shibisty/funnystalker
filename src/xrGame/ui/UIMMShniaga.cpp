@@ -6,7 +6,7 @@
 #include "UIXmlInit.h"
 #include "MMSound.h"
 #include "game_base_space.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "Common/object_broker.h"
 #include <math.h>
 #include "actor/Actor.h"

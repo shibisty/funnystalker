@@ -6,7 +6,7 @@
 #include "xrMessages.h"
 #include "object_factory.h"
 #include "xrServer_Objects_ALife.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "actor/Actor.h"
 #include "physics/character/CharacterPhysicsSupport.h"

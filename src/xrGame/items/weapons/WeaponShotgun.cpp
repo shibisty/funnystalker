@@ -4,7 +4,7 @@
 #include "effects/ParticlesObject.h"
 #include "xrEngine/xr_level_controller.h"
 #include "inventory/Inventory.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "actor/Actor.h"
 
 CWeaponShotgun::CWeaponShotgun()

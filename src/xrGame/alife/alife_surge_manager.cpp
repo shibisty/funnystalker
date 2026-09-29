@@ -18,7 +18,7 @@
 #include "ai/eval/ef_storage.h"
 #include "ai/eval/ef_pattern.h"
 #include "xrAICore/Navigation/graph_engine.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "alife_human_brain.h"
 
 using namespace ALife;

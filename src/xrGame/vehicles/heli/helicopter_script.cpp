@@ -1,7 +1,7 @@
 #include "pch_script.h"
 
 #include "helicopter.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 int CHelicopter::GetMovementState() { return m_movement.type; }
 int CHelicopter::GetHuntState() { return m_enemy.type; }

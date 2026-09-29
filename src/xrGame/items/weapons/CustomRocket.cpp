@@ -10,7 +10,7 @@
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/PHItemShell.h" // net304: P_create_SimpleJoltShell
 
-#include "Level.h"
+#include "level/Level.h"
 #include "xrMessages.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 

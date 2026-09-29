@@ -10,7 +10,7 @@
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PhysicsShell.h"
 
-#include "Level.h"
+#include "level/Level.h"
 
 #include "debug_renderer.h"
 #include "objects/physics/PhysicsShellHolder.h"

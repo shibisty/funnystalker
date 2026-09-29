@@ -10,7 +10,7 @@
 
 #include "smart_cover_object.h"
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/debug_renderer.h"
 #include "ai/ai_space.h"
 #include "cover_manager.h"

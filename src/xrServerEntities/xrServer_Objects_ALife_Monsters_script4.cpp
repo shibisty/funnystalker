@@ -11,7 +11,7 @@
 #include "xrServer_script_macroses.h"
 #include "alife_human_brain.h"
 #ifdef XRGAME_EXPORTS
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #endif // #ifdef XRGAME_EXPORTS
 
 CALifeMonsterBrain* monster_brain(CSE_ALifeMonsterAbstract* monster)

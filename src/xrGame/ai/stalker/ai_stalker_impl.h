@@ -7,7 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/hierarchy/seniority_hierarchy_holder.h"
 #include "ai/hierarchy/team_hierarchy_holder.h"
 #include "ai/hierarchy/squad_hierarchy_holder.h"

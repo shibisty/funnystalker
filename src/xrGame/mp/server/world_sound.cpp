@@ -7,8 +7,8 @@
 
 #include "actor/Actor.h"
 #include "objects/base/GameObject.h"
-#include "Level.h"
-#include "xrServer.h"
+#include "level/Level.h"
+#include "server/xrServer.h"
 
 namespace mp::server::world_sound
 {

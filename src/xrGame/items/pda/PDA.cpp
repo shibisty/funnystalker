@@ -4,9 +4,9 @@
 #include "objects/base/Entity.h"
 #include "actor/Actor.h"
 
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "Level.h"
+#include "level/Level.h"
 
 #include "specific_character.h"
 #include "alife/alife_registry_wrappers.h"

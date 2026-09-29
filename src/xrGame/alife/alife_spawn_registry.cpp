@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "alife_spawn_registry.h"
 #include "Common/object_broker.h"
-#include "game_base.h"
+#include "game/game_base.h"
 #include "ai/ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
 

@@ -7,7 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include "xrGame/script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 #define TEMPLATE_SPECIALIZATION \
 	template <\

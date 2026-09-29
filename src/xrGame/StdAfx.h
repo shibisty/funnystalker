@@ -27,7 +27,7 @@
 #include "xrEngine/xr_object.h" // ~700
 #include "xrEngine/PS_instance.h" // ~650
 #include "xrPhysics/IPhysicsShellHolder.h" // ~640
-#include "Level.h" // ~550
+#include "level/Level.h" // ~550
 #include "Common/GUID.hpp" // ~530
 #include "Common/object_broker.h" // ~500
 #include "Common/object_cloner.h" // ~500
@@ -51,7 +51,7 @@
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h" // ~500
 #include "objects/base/Entity.h" // ~490
 // net181: раньше приходили транзитом через game_cl_mp.h/Spectator.h (удалены с режимами MP)
-#include "xrGame/game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "actor/Actor_Flags.h"
 #include "xrEngine/Feel_Touch.h"
 #include "ai/components/damage_manager.h" // ~490
@@ -75,8 +75,8 @@
 #include "ai/movement/step_manager.h" // ~370
 #include "inventory/physic_item.h" // ~330
 #include "items/pda/pda_space.h" // ~330
-#include "xrGame/PhraseDialogManager.h" // ~300
-#include "xrGame/script_entity.h" // ~290
+#include "gameplay/dialogs/PhraseDialogManager.h" // ~300
+#include "script/entities/script_entity.h" // ~290
 #include "xrEngine/Feel_Vision.h" // ~270
 #include "ai/monsters/common/CustomMonster.h" // ~265
 #include "xrUICore/ui_base.h" // ~260
@@ -107,7 +107,7 @@
 //#include "xrCore/Math/Random32.hpp" // ~220
 //#include "xrEngine/LightAnimLibrary.h" // ~200
 #include "xrUICore/Cursor/UICursor.h"
-#include "xrGame/UIDialogHolder.h" // ~135, somewhat heavy to compile
+#include "ui/UIDialogHolder.h" // ~135, somewhat heavy to compile
 #include "xrUICore/Static/UIStaticItem.h" // ~190, and quite heavy to compile
 #include "xrGame/ui/Restrictions.h"
 #include "xrUICore/InteractiveBackground/UI_IB_Static.h" // ~60, very heavy to compile
@@ -167,9 +167,9 @@
 #include "physics/character/CharacterPhysicsSupport.h" // ~65
 #include "ai/memory/danger_object.h"
 #include "inventory/Inventory.h" // ~120
-#include "xrGame/MainMenu.h"
-#include "xrGame/map_location.h"
-#include "xrGame/map_location_defs.h"
+#include "ui/MainMenu.h"
+#include "gameplay/map/map_location.h"
+#include "gameplay/map/map_location_defs.h"
 #include "ai/agent_manager/member_order.h"
 #include "ai/memory/memory_manager.h"
 #include "items/weapons/Missile.h"
@@ -204,8 +204,8 @@
 #include "ai/stalker/stalker_decision_space.h" // ~60, only enum's
 #include "ai/monsters/steering/steering_behaviour.h" // ~30, measurable compile time
 #include "xrEngine/xr_level_controller.h"
-#include "xrGame/UIGameCustom.h" // ~85, quite heavy to compile
-#include "xrGame/UIGameSP.h"
+#include "ui/game/UIGameCustom.h" // ~85, quite heavy to compile
+#include "ui/game/UIGameSP.h"
 #include "items/explosives/wallmark_manager.h" // ~60, measurable compile time
 #include "items/weapons/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile
 #include "ai/decision/wrapper_abstract.h"

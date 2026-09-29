@@ -7,7 +7,7 @@
 #include "utils/static_cast_checked.hpp"
 #include "effects/ActorEffector.h"
 #include "items/weapons/WeaponMagazinedWGrenade.h" // XXX: move somewhere
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 player_hud* g_player_hud = nullptr;
 extern ENGINE_API shared_str current_player_hud_sect;

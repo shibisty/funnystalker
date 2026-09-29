@@ -23,7 +23,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/profiler.h"
 #include "ai/agent_manager/agent_enemy_manager.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 CMemoryManager::CMemoryManager(CEntityAlive* entity_alive, CSound_UserDataVisitor* visitor)
 {

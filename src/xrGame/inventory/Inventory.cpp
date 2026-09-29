@@ -13,11 +13,11 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrMessages.h"
 #include "xrEngine/xr_level_controller.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/ai_space.h"
 #include "objects/base/EntityCondition.h"
 #include "game_base_space.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "clsid_game.h"
 #include "utils/static_cast_checked.hpp"
 #include "items/hud/player_hud.h"
@@ -1067,7 +1067,7 @@ CInventoryItem* CInventory::get_object_by_id(ALife::_OBJECT_ID tObjectID)
 //скушать предмет
 #include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 bool CInventory::Eat(PIItem pIItem)
 {
     //устанаовить съедобна ли вещь

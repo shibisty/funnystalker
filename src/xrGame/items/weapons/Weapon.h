@@ -9,7 +9,7 @@
 #include "actor/Actor_Flags.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "firedeps.h"
-#include "game_cl_single.h"
+#include "game/game_cl_single.h"
 #include "first_bullet_controller.h"
 
 #include "CameraRecoil.h"

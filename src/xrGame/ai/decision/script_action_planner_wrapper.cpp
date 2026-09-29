@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "script_action_planner_wrapper.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "debug/ai/ai_debug.h"
 
 void CScriptActionPlannerWrapper::setup(CScriptGameObject* object)

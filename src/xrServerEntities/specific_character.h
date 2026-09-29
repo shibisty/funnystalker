@@ -9,8 +9,8 @@
 #include "shared_data.h"
 #include "xml_str_id_loader.h"
 
-#include "PhraseDialogDefs.h"
-#include "character_community.h"
+#include "gameplay/dialogs/PhraseDialogDefs.h"
+#include "gameplay/relations/character_community.h"
 
 //////////////////////////////////////////////////////////////////////////
 // SSpecificCharacterData: данные о конкретном персонаже

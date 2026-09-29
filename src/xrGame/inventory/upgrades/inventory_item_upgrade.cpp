@@ -17,7 +17,7 @@
 #include "alife/alife_simulator.h"
 #include "inventory_upgrade_manager.h"
 #include "inventory_upgrade.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "items/weapons/WeaponMagazinedWGrenade.h"
 
 extern int g_normalize_mouse_sens;

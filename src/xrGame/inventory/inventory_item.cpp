@@ -13,8 +13,8 @@
 
 #include "objects/physics/PhysicsShellHolder.h"
 #include "objects/base/entity_alive.h"
-#include "Level.h"
-#include "game_cl_base.h"
+#include "level/Level.h"
+#include "game/game_cl_base.h"
 #include "actor/Actor.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"

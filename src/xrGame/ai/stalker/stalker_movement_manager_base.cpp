@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_manager_space.h"
-#include "script_entity_action.h"
+#include "script/actions/script_entity_action.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/sight/sight_manager.h"
 #include "ai/movement/detail_path_manager.h"
@@ -27,7 +27,7 @@
 #ifdef DEBUG
 #include "stalker_decision_space.h"
 #include "stalker_planner.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "stalker_combat_planner.h"
 #endif // DEBUG
 

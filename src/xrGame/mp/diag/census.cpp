@@ -8,10 +8,10 @@
 
 #include "actor/Actor.h"
 #include "inventory/Inventory.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "items/pda/PDA.h"
-#include "map_location.h"
-#include "map_manager.h"
+#include "gameplay/map/map_location.h"
+#include "gameplay/map/map_manager.h"
 #include "xrMessages.h"
 
 namespace mp::diag::census

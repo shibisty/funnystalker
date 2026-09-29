@@ -280,7 +280,7 @@ void CSE_ALifeTraderAbstract::OnChangeProfile(PropValue* sender)
 #ifdef XRGAME_EXPORTS
 
 #include "game_base_space.h"
-#include "Level.h"
+#include "level/Level.h"
 
 #endif
 

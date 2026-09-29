@@ -8,7 +8,7 @@
 #include "doors_door.h"
 #include "objects/physics/PhysicObject.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "doors.h"
 #include "doors_actor.h"
 

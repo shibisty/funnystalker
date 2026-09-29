@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "memory_space.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "objects/base/GameObject.h"
 #include "objects/base/entity_alive.h"
 #include "danger_object.h"

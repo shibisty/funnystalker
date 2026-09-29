@@ -12,7 +12,7 @@
 
 #include "ai/monsters/common/CustomMonster.h"
 #include "ai/object_handler/object_handler.h"
-#include "AI_PhraseDialogManager.h"
+#include "gameplay/dialogs/AI_PhraseDialogManager.h"
 #include "ai/movement/step_manager.h"
 
 #ifdef DEBUG

@@ -10,7 +10,7 @@
 #include "physics/character/PHMovementControl.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #ifdef _DEBUG
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/level_debug.h"
 #endif
 

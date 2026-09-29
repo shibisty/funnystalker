@@ -13,7 +13,7 @@
 
 #include "effects/SleepEffector.h"
 #include "effects/ActorEffector.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrCDB/Intersect.hpp"
 
 #include "physics/character/CharacterPhysicsSupport.h"
@@ -23,7 +23,7 @@
 #include "xrPhysics/IElevatorState.h"
 #include "xrPhysics/ActorCameraCollision.h"
 #include "ik/IKLimbsController.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 void CActor::cam_Set(EActorCameras style)
 {

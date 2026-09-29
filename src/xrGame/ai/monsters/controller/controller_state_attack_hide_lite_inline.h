@@ -3,7 +3,7 @@
 #include "ai/ai_space.h"
 #include "ai/monsters/monster_cover_manager.h"
 #include "ai/cover/cover_point.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/level_debug.h"
 
 #define TEMPLATE_SPECIALIZATION \

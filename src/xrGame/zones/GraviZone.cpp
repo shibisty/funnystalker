@@ -7,7 +7,7 @@
 #include "physics/character/PHMovementControl.h"
 #include "xrMessages.h"
 #include "objects/physics/PhysicsShellHolder.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 
 CBaseGraviZone::CBaseGraviZone() {}

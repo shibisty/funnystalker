@@ -3,7 +3,7 @@
 #include "UICellItem.h"
 #include "items/outfit/CustomOutfit.h"
 #include "actor/Actor.h"
-#include "Level.h"
+#include "level/Level.h"
 //#include "UIInventoryUtilities.h"
 
 CUIOutfitDragDropList::CUIOutfitDragDropList()

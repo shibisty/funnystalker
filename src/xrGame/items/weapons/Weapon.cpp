@@ -7,15 +7,15 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrPhysics/MathUtils.h"
 #include "Common/object_broker.h"
 #include "items/hud/player_hud.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 #include "effects/EffectorFall.h"
 #include "debug/debug_renderer.h"
 #include "utils/static_cast_checked.hpp"
@@ -27,7 +27,7 @@
 #include "items/devices/Torch.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrCore/xr_token.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 #define WEAPON_REMOVE_TIME 60000
 #define ROTATION_TIME 0.25f

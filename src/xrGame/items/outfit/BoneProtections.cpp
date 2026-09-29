@@ -2,7 +2,7 @@
 #include "BoneProtections.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "game_type.h"
+#include "game/game_type.h"
 
 float SBoneProtections::getBoneProtection(s16 bone_id) const
 {

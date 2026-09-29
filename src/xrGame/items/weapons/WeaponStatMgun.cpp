@@ -11,7 +11,7 @@
 #include "effects/CameraFirstEye.h"
 #include "xrEngine/xr_level_controller.h"
 #include "objects/base/game_object_space.h"
-#include "Level.h"
+#include "level/Level.h"
 
 void CWeaponStatMgun::BoneCallbackX(CBoneInstance* B)
 {

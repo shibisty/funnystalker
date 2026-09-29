@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "bloodsucker_alien.h"
 #include "bloodsucker.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 #include "inventory/Inventory.h"

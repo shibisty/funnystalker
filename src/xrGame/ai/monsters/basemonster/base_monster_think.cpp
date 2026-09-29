@@ -7,7 +7,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "ai/movement/detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/monsters/control_animation_base.h"
 
 void CBaseMonster::Think()

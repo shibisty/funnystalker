@@ -21,7 +21,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "UITalkWnd.h"
 
 void CUIActorMenu::InitTradeMode()

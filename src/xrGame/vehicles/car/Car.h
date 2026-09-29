@@ -6,7 +6,7 @@
 
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/PHUpdateObject.h"
-#include "script_entity.h"
+#include "script/entities/script_entity.h"
 #include "CarLights.h"
 
 #include "objects/base/holder_custom.h"

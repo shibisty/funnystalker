@@ -12,7 +12,7 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "ai/sound/sound_player.h"
 #include "stalker_animation_data.h"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "ui/UITalkWnd.h"
 
 void CStalkerAnimationManager::head_play_callback(CBlend* blend)

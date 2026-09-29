@@ -12,13 +12,13 @@
 #include "effects/ActorEffector.h"
 #include "effects/EffectorZoomInertion.h"
 #include "xrEngine/xr_level_controller.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "Common/object_broker.h"
 #include "ui/UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "items/hud/HudSound.h"
 
 CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType) : CWeapon(), m_bStopedAfterQueueFired(false)

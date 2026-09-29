@@ -3,9 +3,9 @@
 #include "ActorFollowers.h"
 #include "ui/xrxmlparser.h"
 #include "ui/UIFollowerPanel.h"
-#include "Level.h"
-#include "HUDManager.h"
-#include "UIGameCustom.h"
+#include "level/Level.h"
+#include "ui/hud/HUDManager.h"
+#include "ui/game/UIGameCustom.h"
 #include "Actor.h"
 
 CActorFollowerMngr::CActorFollowerMngr()

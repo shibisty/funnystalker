@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "xrCore/frame_census.h" // net224
-#include "spawn_census.h" // net229
+#include "level/spawn_census.h" // net229
 #include "xrGame.h" // правка на ходу: пока держим, ИИ не думает
 #include "ai_stalker.h"
 #include "xrCore/Threading/TaskManager.hpp" // deferred voice loading
@@ -18,7 +18,7 @@
 #include "physics/Hit.h"
 #include "objects/physics/PHDestroyable.h"
 #include "physics/character/CharacterPhysicsSupport.h"
-#include "script_entity_action.h"
+#include "script/actions/script_entity_action.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "inventory/Inventory.h"
@@ -27,17 +27,17 @@
 #include "physics/character/PHMovementControl.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "cover_evaluators.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCommon/xr_set.h"
 #include "xrServerEntities/character_info.h"
 #include "actor/Actor.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "stalker_animation_manager.h"
 #include "stalker_planner.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "ai/movement/detail_path_manager.h"
 #include "ai/agent_manager/agent_manager.h"
 #include "ai/hierarchy/seniority_hierarchy_holder.h" // net122
@@ -81,9 +81,9 @@
 #ifdef DEBUG
 #include "alife/alife_simulator.h"
 #include "alife/alife_object_registry.h"
-#include "Level.h"
-#include "map_location.h"
-#include "map_manager.h"
+#include "level/Level.h"
+#include "gameplay/map/map_location.h"
+#include "gameplay/map/map_manager.h"
 #endif // DEBUG
 
 #include "stalker_voice_warmup.h" // net168, net194

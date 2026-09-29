@@ -5,7 +5,7 @@
 #include "effects/ActorEffector.h"
 #include "items/weapons/Missile.h"
 #include "xrMessages.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "inventory/Inventory.h"
 #include "xrEngine/CameraBase.h"
 #include "player_hud.h"

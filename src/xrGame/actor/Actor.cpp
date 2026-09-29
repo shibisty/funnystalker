@@ -4,7 +4,7 @@
 #include "mp/server/talk.h" // net162, net190
 #include "xrGame.h" // Fun Mod: без урона от падения
 #include "Actor_Flags.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 
 #ifdef DEBUG
 #include "debug/PHDebug.h"
@@ -25,7 +25,7 @@
 #include "character_info.h"
 #include "items/outfit/CustomOutfit.h"
 #include "ActorCondition.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "xrPhysics/matrix_utils.h"
 #include "clsid_game.h"
 #include "items/weapons/Grenade.h"
@@ -45,11 +45,11 @@
 #include "trade/trade.h"
 #include "inventory/Inventory.h"
 
-#include "Level.h"
-#include "xrServer.h" // net131: GetClientsCount - есть ли рядом второй игрок
-#include "GamePersistent.h"
-#include "game_cl_base.h"
-#include "game_cl_single.h"
+#include "level/Level.h"
+#include "server/xrServer.h" // net131: GetClientsCount - есть ли рядом второй игрок
+#include "level/GamePersistent.h"
+#include "game/game_cl_base.h"
+#include "game/game_cl_single.h"
 #include "xrMessages.h"
 #include "xrCDB/Intersect.hpp"
 
@@ -61,10 +61,10 @@
 #include "xrPhysics/IColisiondamageInfo.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIArtefactPanel.h"
-#include "map_manager.h"
-#include "GametaskManager.h"
+#include "gameplay/map/map_manager.h"
+#include "gameplay/tasks/GametaskManager.h"
 #include "actor_memory.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "objects/InventoryBox.h"
@@ -84,7 +84,7 @@
 #include "xrEngine/Rain.h"
 
 //Alundaio
-#include "script_hit.h"
+#include "script/script_hit.h"
 //-Alundaio
 
 //const u32 patch_frames = 50;

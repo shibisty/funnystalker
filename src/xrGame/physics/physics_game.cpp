@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "effects/ParticlesObject.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "Level.h"
-#include "GamePersistent.h"
+#include "level/Level.h"
+#include "level/GamePersistent.h"
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "PhysicsGamePars.h"
 

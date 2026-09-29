@@ -1,6 +1,6 @@
 #pragma once
 
-#include "script_object.h"
+#include "script/entities/script_object.h"
 
 class CFryupZone : public CScriptObject
 {

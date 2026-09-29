@@ -1,9 +1,9 @@
 #include "pch_script.h"
 #include "helicopter.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 

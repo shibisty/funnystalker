@@ -3,11 +3,11 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "Level_Bullet_Manager.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "actor/Actor.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 #include "ai/mt_config.h"
 
 #include "Include/xrRender/UIRender.h"

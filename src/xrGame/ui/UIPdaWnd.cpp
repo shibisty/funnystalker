@@ -6,8 +6,8 @@
 #include "UIXmlInit.h"
 #include "UIInventoryUtilities.h"
 
-#include "Level.h"
-#include "UIGameCustom.h"
+#include "level/Level.h"
+#include "ui/game/UIGameCustom.h"
 
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameWindow.h"

@@ -10,7 +10,7 @@
 #include "inventory/InventoryOwner.h"
 #include "inventory/Inventory.h"
 #include "actor/Actor.h"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "inventory/upgrades/inventory_upgrade.h"
 #include "UITalkWnd.h"

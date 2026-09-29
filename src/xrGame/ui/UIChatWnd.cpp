@@ -6,9 +6,9 @@
 #include "UIHelper.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIDialogHolder.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "xrEngine/xr_level_controller.h"
-#include "Level.h"
+#include "level/Level.h"
 
 CUIChatWnd::CUIChatWnd() : CUIDialogWnd(CUIChatWnd::GetDebugType()), sendNextMessageToAll(true) {}
 

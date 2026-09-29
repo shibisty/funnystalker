@@ -4,7 +4,7 @@
 #include "xrUICore/Buttons/UIButton.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
-#include "PhraseDialogDefs.h"
+#include "gameplay/dialogs/PhraseDialogDefs.h"
 
 class CActor;
 class CInventoryOwner;

@@ -13,9 +13,9 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 #include "UIInventoryUtilities.h"
-#include "game_news.h"
+#include "gameplay/news/game_news.h"
 #include "UIPdaMsgListItem.h"
-#include "xrGame/game_type.h"
+#include "game/game_type.h"
 
 constexpr cpcstr CHAT_LOG_LIST_PENDING = "chat_log_list_pending";
 

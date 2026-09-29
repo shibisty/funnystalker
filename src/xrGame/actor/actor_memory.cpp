@@ -10,7 +10,7 @@
 #include "actor_memory.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 CActorMemory::CActorMemory(CActor* actor) : inherited(actor, 100), m_actor(actor) { VERIFY(m_actor); }
 bool CActorMemory::feel_vision_isRelevant(IGameObject* O)

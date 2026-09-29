@@ -6,7 +6,7 @@
 #include "inventory/eatable_item.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "Common/object_broker.h"
 #include "UIXmlInit.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"

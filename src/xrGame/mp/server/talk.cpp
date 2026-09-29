@@ -7,9 +7,9 @@
 
 #include "actor/Actor.h"
 #include "inventory/InventoryOwner.h"
-#include "Phrase.h"
-#include "PhraseDialog.h"
-#include "PhraseDialogManager.h"
+#include "gameplay/dialogs/Phrase.h"
+#include "gameplay/dialogs/PhraseDialog.h"
+#include "gameplay/dialogs/PhraseDialogManager.h"
 #include "character_info.h"
 
 namespace mp::server::talk

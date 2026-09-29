@@ -8,7 +8,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #ifdef DEBUG
 #include "debug/debug_renderer.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/PHDebug.h"
 #endif
 

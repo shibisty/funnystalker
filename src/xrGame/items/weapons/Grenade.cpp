@@ -5,10 +5,10 @@
 #include "effects/ParticlesObject.h"
 #include "actor/Actor.h"
 #include "inventory/Inventory.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrMessages.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "xrServer_Objects_ALife.h"
 
 #define GRENADE_REMOVE_TIME 30000

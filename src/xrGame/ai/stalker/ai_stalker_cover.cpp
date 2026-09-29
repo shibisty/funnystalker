@@ -23,7 +23,7 @@
 #include "ai/cover/smart_cover.h"
 #include "smart_cover_planner_target_selector.h"
 #include "smart_cover_animation_planner.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "stalker_decision_space.h"
 #include "items/weapons/Weapon.h"
 

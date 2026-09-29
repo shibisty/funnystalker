@@ -10,16 +10,16 @@
 
 #include "InfoPortionDefs.h"
 #include "items/pda/PdaMsg.h"
-#include "encyclopedia_article_defs.h"
+#include "gameplay/encyclopedia/encyclopedia_article_defs.h"
 
 #include "character_info_defs.h"
-#include "relation_registry_defs.h"
+#include "gameplay/relations/relation_registry_defs.h"
 
-#include "GameTaskDefs.h"
-#include "game_news.h"
-#include "map_location_defs.h"
+#include "gameplay/tasks/GameTaskDefs.h"
+#include "gameplay/news/game_news.h"
+#include "gameplay/map/map_location_defs.h"
 
-#include "actor_statistic_defs.h"
+#include "gameplay/statistics/actor_statistic_defs.h"
 
 #pragma warning(push)
 #pragma warning(disable : 4005)

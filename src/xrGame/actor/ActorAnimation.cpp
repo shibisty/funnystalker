@@ -5,7 +5,7 @@
 #include "items/weapons/Weapon.h"
 #include "inventory/Inventory.h"
 #include "items/weapons/Missile.h"
-#include "Level.h"
+#include "level/Level.h"
 #ifdef DEBUG
 #include "debug/PHDebug.h"
 #include "xrUICore/ui_base.h"
@@ -16,7 +16,7 @@
 #include "vehicles/car/Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "items/artefacts/Artefact.h"
 #include "ik/IKLimbsController.h"

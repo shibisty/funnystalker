@@ -10,7 +10,7 @@
 #include "xrGame.h"
 #include "objects/base/visual_rebind.h"
 
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 #include "object_factory.h"
 
 #include "xrEngine/xr_level_controller.h"
@@ -23,19 +23,19 @@
 // анимации по скелету объекта.
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
-#include "Level.h"
-#include "script_game_object.h"
-#include "script_game_object_impl.h" // CScriptGameObject::object() живёт здесь
-#include "script_entity_action.h"
+#include "level/Level.h"
+#include "script/game_object/script_game_object.h"
+#include "script/game_object/script_game_object_impl.h" // CScriptGameObject::object() живёт здесь
+#include "script/actions/script_entity_action.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrMessages.h" // net87: M_SDK_EDIT
 #include "xrNetServer/NET_Messages.h"    // net87: net_flags
-#include "xrServer.h"                    // net87: рассылка правок клиентам
+#include "server/xrServer.h"                    // net87: рассылка правок клиентам
 #include "xrEngine/SdkCamera.h"          // net91: лампы SDK у клиента
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "inventory/Inventory.h"
 #include "inventory/inventory_item.h"
-#include "script_entity.h"
+#include "script/entities/script_entity.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/object_handler/object_handler.h"       // руки сталкера: «ничего не делать»
 #include "ai/monsters/common/ai_monster_space.h"    // MonsterSpace::eObjectActionIdle

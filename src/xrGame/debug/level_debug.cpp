@@ -2,7 +2,7 @@
 #include "level_debug.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/GameFont.h"
-#include "Level.h"
+#include "level/Level.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"

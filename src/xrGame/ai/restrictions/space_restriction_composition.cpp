@@ -16,7 +16,7 @@
 #include "xrAICore/Navigation/graph_engine.h"
 
 #ifdef DEBUG
-#include "Level.h"
+#include "level/Level.h"
 #include "zones/space_restrictor.h"
 #endif // DEBUG
 

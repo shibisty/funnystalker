@@ -4,9 +4,9 @@
 
 #include "UICharacterInfo.h"
 #include "actor/Actor.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrServerEntities/character_info.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
@@ -17,7 +17,7 @@
 #include "alife/alife_simulator.h"
 #include "ai/ai_space.h"
 #include "alife/alife_object_registry.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "UIHelper.h"
 

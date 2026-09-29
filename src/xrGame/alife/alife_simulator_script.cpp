@@ -18,8 +18,8 @@
 #include "alife_graph_registry.h"
 #include "alife_spawn_registry.h"
 #include "alife_registry_container.h"
-#include "xrServer.h"
-#include "Level.h"
+#include "server/xrServer.h"
+#include "level/Level.h"
 
 #include "xrNetServer/NET_Messages.h"
 

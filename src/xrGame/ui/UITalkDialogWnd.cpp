@@ -9,8 +9,8 @@
 #include "UIInventoryUtilities.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
 
-#include "game_news.h"
-#include "Level.h"
+#include "gameplay/news/game_news.h"
+#include "level/Level.h"
 #include "actor/Actor.h"
 #include "alife/alife_registry_wrappers.h"
 #include "UIHelper.h"

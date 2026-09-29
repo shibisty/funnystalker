@@ -1,6 +1,6 @@
 #pragma once
 #include "CustomDetector.h"
-#include "Level.h"
+#include "level/Level.h"
 
 class CUIArtefactDetectorElite;
 

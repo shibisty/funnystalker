@@ -5,14 +5,14 @@
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "debug/level_debug.h"
 #include "actor/ActorCondition.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 
 void CControllerPsyHit::load(LPCSTR section)
 {

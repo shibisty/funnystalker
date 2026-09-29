@@ -7,14 +7,14 @@
 
 #include "actor/Actor.h"
 #include "Common/object_broker.h"
-#include "GameTask.h"
-#include "GametaskManager.h"
-#include "Level.h"
-#include "UIGameCustom.h"
+#include "gameplay/tasks/GameTask.h"
+#include "gameplay/tasks/GametaskManager.h"
+#include "level/Level.h"
+#include "ui/game/UIGameCustom.h"
 #include "alife/alife_registry_wrappers.h"
-#include "game_news.h"
-#include "map_location.h"
-#include "map_manager.h"
+#include "gameplay/news/game_news.h"
+#include "gameplay/map/map_location.h"
+#include "gameplay/map/map_manager.h"
 
 namespace mp::client::pda
 {

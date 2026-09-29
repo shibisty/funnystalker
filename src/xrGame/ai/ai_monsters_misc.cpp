@@ -20,7 +20,7 @@
 #include "ai/eval/ef_pattern.h"
 #include "ai/memory/memory_manager.h"
 #include "ai/memory/enemy_manager.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/agent_manager/agent_manager.h"
 #include "ai/agent_manager/agent_member_manager.h"
 #include "stalker/ai_stalker.h"

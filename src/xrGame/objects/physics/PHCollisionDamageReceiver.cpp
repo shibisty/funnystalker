@@ -8,7 +8,7 @@
 
 #include "xrMessages.h"
 #include "physics/character/CharacterPhysicsSupport.h"
-#include "Level.h" // net103: урон от столкновения шлёт только сервер
+#include "level/Level.h" // net103: урон от столкновения шлёт только сервер
 void CPHCollisionDamageReceiver::BoneInsert(u16 id, float k)
 {
     R_ASSERT2(FindBone(id) == m_controled_bones.end(), "duplicate bone!");

@@ -16,7 +16,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai/movement/movement_manager.h"
 #include "ai/movement/location_manager.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "utils/Random.hpp"
 #include "ai/ai_space.h"
 #include "ai/movement/restricted_object.h"

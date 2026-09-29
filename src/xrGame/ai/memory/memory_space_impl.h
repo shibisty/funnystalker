@@ -16,7 +16,7 @@
 // она под этим же ключом, который выключен. Включение переехало под ключ, чтобы
 // зависимость существовала ровно тогда, когда существует код: иначе слой памяти
 // тянет за собой уровень ради мёртвой строки.
-#include "Level.h"
+#include "level/Level.h"
 #endif
 #include "ai/ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"

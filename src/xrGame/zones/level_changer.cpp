@@ -11,14 +11,14 @@
 #include "physics/Hit.h"
 #include "actor/Actor.h"
 #include "xrServer_Objects_ALife.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrNetServer/NET_Messages.h"
 
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "xrEngine/xr_collide_form.h"
 
 xr_vector<CLevelChanger*> g_lchangers;

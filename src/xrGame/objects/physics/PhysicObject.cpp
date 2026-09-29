@@ -4,8 +4,8 @@
 #include "xrPhysics/PHItemShell.h" // net267: P_build_ObjectShell
 
 #include "xrServer_Objects_ALife.h"
-#include "Level.h"
-#include "xrServer.h" // net161: GetClientsCount
+#include "level/Level.h"
+#include "server/xrServer.h" // net161: GetClientsCount
 #include <atomic> // net170
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"

@@ -8,7 +8,7 @@
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/PhysicsShell.h"
 
-#include "Level.h"
+#include "level/Level.h"
 #include "zones/CustomZone.h"
 
 #ifdef DEBUG

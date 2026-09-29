@@ -3,13 +3,13 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/PHItemShell.h" // net272: P_build_ObjectShell
 #include "objects/physics/PhysicsShellHolder.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 #include "inventory/Inventory.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrPhysics/IPHWorld.h"

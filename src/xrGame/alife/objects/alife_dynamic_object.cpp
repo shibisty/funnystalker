@@ -15,7 +15,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 
 void CSE_ALifeDynamicObject::on_spawn()
 {

@@ -19,7 +19,7 @@
 #include "ai/memory/item_manager.h"
 #include "actor/Actor.h"
 #include "stalker_planner.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "stalker_animation_manager.h"
 #include "items/weapons/Weapon.h"
 #include "ai/sound/sound_player.h"

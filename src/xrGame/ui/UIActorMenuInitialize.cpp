@@ -26,7 +26,7 @@
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ui_base.h"
 #include "UIOutfitSlot.h"
-#include "game_type.h" // net171
+#include "game/game_type.h" // net171
 
 namespace detail::actor_menu
 {

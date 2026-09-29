@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "Level.h"
+#include "level/Level.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"

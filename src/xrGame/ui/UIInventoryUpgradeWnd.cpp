@@ -31,7 +31,7 @@
 #include "items/weapons/WeaponRPG7.h"
 #include "items/outfit/CustomOutfit.h"
 #include "items/outfit/ActorHelmet.h"
-#include "script_game_object.h" //Alundaio
+#include "script/game_object/script_game_object.h" //Alundaio
 #include "mp/client/upgrade.h" // net171, net192
 
 const LPCSTR g_inventory_upgrade_xml = "inventory_upgrade.xml";

@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "Common/object_type_traits.h"
-#include "base_client_classes_wrappers.h"
+#include "script/base_client_classes_wrappers.h"
 
 template <typename T>
 T& set(T* self, const typename T::TYPE mask, bool value)

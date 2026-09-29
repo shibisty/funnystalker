@@ -5,7 +5,7 @@
 #include "inventory/InventoryOwner.h"
 #include "UIInventoryUtilities.h"
 #include "UIItemInfo.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "UICellItemFactory.h"
 #include "UIDragDropListEx.h"
 #include "UIDragDropReferenceList.h"
@@ -16,7 +16,7 @@
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "xrUICore/ListBox/UIListBoxItem.h"
 #include "UIMainIngameWnd.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "inventory/eatable_item_object.h"
 #include "items/weapons/Silencer.h"
 #include "items/weapons/Scope.h"
@@ -34,7 +34,7 @@
 #include "items/devices/CustomDetector.h"
 #include "items/pda/PDA.h"
 #include "actor/actor_defs.h"
-#include "script_game_object_impl.h"
+#include "script/game_object/script_game_object_impl.h"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id);
 

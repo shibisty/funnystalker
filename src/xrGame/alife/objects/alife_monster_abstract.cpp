@@ -12,7 +12,7 @@
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_group_registry.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "alife/alife_time_manager.h"
 #include "alife/alife_graph_registry.h"
 #include "xrAICore/Navigation/game_graph.h"

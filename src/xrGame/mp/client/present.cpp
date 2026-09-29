@@ -2,7 +2,7 @@
 // level_script.cpp без изменения логики.
 #include "StdAfx.h"
 
-#include "level_script_view.h"
+#include "level/level_script_view.h"
 #include "mp/client/present.h"
 
 #include "actor/Actor.h"

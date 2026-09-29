@@ -9,7 +9,7 @@
 #include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "mp/client/pda.h" // net169, net193
-#include "Level.h" // net169
+#include "level/Level.h" // net169
 
 CUIAchievements::CUIAchievements(CUIScrollView* parent)
     : CUIWindow(CUIAchievements::GetDebugType()), m_parent(parent)

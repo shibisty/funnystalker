@@ -3,7 +3,7 @@
 #include "alife_space.h"
 #include "physics/Hit.h"
 #include "PHDestroyable.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrServer_Object_Base.h"
 #include "xrEngine/xr_object.h"
 #include "PhysicsShellHolder.h"

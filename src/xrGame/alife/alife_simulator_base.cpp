@@ -18,7 +18,7 @@
 #include "alife_smart_terrain_registry.h"
 #include "alife_group_registry.h"
 #include "alife_registry_container.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "inventory/upgrades/inventory_upgrade_manager.h"
 #include "alife_host_notify.h"

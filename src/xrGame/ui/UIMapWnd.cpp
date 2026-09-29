@@ -3,10 +3,10 @@
 #include "UIMap.h"
 #include "UIXmlInit.h"
 #include "actor/Actor.h"
-#include "map_manager.h"
+#include "gameplay/map/map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "map_spot.h"
-#include "map_location.h"
+#include "gameplay/map/map_location.h"
 #include "xrUICore/ScrollBar/UIFixedScrollBar.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
@@ -831,10 +831,10 @@ void CUIMapWnd::Reset()
     ResetActionPlanner();
 }
 
-#include "GametaskManager.h"
+#include "gameplay/tasks/GametaskManager.h"
 #include "actor/Actor.h"
 #include "map_spot.h"
-#include "GameTask.h"
+#include "gameplay/tasks/GameTask.h"
 
 void CUIMapWnd::SpotSelected(CUIWindow* w)
 {

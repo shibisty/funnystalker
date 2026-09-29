@@ -11,12 +11,12 @@
 #include "actor/Actor.h"
 #include "effects/CameraLook.h"
 #include "effects/CameraFirstEye.h"
-#include "script_entity_action.h"
+#include "script/actions/script_entity_action.h"
 #include "xrEngine/xr_level_controller.h"
 #include "mp/client/intents.h" // net255
 #include "mp/core/role.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "CarWeapon.h"
 
 void CCar::OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY)
@@ -429,8 +429,8 @@ float CCar::FireDirDiff()
         return m_car_weapon->FireDirDiff();
     return 0.0f;
 }
-#include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "script/game_object/script_game_object.h"
+#include "script/game_object/script_game_object_impl.h"
 #include "car_memory.h"
 #include "ai/memory/visual_memory_manager.h"
 

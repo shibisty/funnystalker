@@ -20,7 +20,7 @@
 #include "ai/cover/smart_cover_transition.hpp"
 #include "ai/movement/level_path_manager.h"
 #include "ai/movement/detail_path_manager.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "ai/cover/smart_cover_transition_animation.hpp"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "inventory/Inventory.h"

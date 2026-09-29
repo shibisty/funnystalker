@@ -10,7 +10,7 @@
 #include "restricted_object.h"
 #include "ai/restrictions/space_restriction_manager.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai/restrictions/space_restriction.h"

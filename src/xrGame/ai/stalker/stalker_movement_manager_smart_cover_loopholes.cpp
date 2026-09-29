@@ -17,7 +17,7 @@
 #include "ai/cover/smart_cover_transition_animation.hpp"
 #include "ai/sight/sight_manager.h"
 #include "smart_cover_animation_selector.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "ai/memory/memory_space.h"
 #include "ai/memory/memory_manager.h"
 #include "ai/memory/enemy_manager.h"

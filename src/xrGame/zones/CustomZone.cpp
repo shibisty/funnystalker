@@ -7,8 +7,8 @@
 #include "effects/ParticlesObject.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrEngine/LightAnimLibrary.h"
-#include "Level.h"
-#include "game_cl_base.h"
+#include "level/Level.h"
+#include "game/game_cl_base.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_collide_form.h"
 #include "items/artefacts/Artefact.h"
@@ -16,7 +16,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "effects/zone_effector.h"
 #include "objects/physics/BreakableObject.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 //////////////////////////////////////////////////////////////////////////
 #define PREFETCHED_ARTEFACTS_NUM 1	//количество предварительно проспавненых артефактов

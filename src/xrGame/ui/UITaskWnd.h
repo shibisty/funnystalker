@@ -3,7 +3,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrCore/Containers/AssociativeVector.hpp"
-#include "GameTaskDefs.h"
+#include "gameplay/tasks/GameTaskDefs.h"
 
 class CUIMapWnd;
 class CUIMapFilters;

@@ -12,7 +12,7 @@
 #include "objects/physics/PhysicsShellHolder.h"
 #include "UIWpnParams.h"
 #include "ui_af_params.h"
-#include "game_type.h" // net171
+#include "game/game_type.h" // net171
 #include "UIInvUpgradeProperty.h"
 #include "UIOutfitInfo.h"
 #include "UIBoosterInfo.h"
@@ -21,7 +21,7 @@
 #include "items/outfit/ActorHelmet.h"
 #include "inventory/eatable_item.h"
 #include "UICellItem.h"
-#include "xrGame/game_type.h"
+#include "game/game_type.h"
 #include "UIHelper.h"
 
 extern const LPCSTR g_inventory_upgrade_xml;

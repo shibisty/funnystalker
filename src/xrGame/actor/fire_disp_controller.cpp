@@ -3,7 +3,7 @@
 #include "Actor.h"
 #include "inventory/Inventory.h"
 #include "items/weapons/Weapon.h"
-#include "Level.h"
+#include "level/Level.h"
 
 float const CFireDispertionController::default_inertion = 5.91f; // time to pass value of dispertion = 1
 

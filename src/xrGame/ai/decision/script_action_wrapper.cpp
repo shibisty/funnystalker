@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "script_action_wrapper.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 

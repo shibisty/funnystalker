@@ -8,7 +8,7 @@
 #include "items/weapons/ballistics/Level_Bullet_Manager.h"
 #include "ai/ai_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "Level.h"
+#include "level/Level.h"
 
 #define BULLET_MANAGER_SECTION "bullet_manager"
 

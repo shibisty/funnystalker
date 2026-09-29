@@ -19,7 +19,7 @@
 #include "UICharacterInfo.h"
 #include "UIInventoryUtilities.h"
 #include "actor/Actor.h"
-#include "game_news.h"
+#include "gameplay/news/game_news.h"
 #include "alife/alife_time_manager.h"
 #include "alife/alife_registry_wrappers.h"
 #include "UINewsItemWnd.h"

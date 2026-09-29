@@ -8,14 +8,14 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "ai_sounds.h"
 
-#include "Level.h"
+#include "level/Level.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_collide_form.h"
 #include "inventory/Inventory.h"
 #include "game_base_space.h"
 
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "effects/ActorEffector.h"
 #include "items/outfit/CustomOutfit.h"
 #include "items/outfit/ActorHelmet.h"

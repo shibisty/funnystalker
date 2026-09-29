@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "RegistryFuncs.h"
-#include "player_name_modifyer.h"
+#include "ui/multiplayer/player_name_modifyer.h"
 
 #if defined(XR_PLATFORM_POSIX)
 #include <sys/types.h>

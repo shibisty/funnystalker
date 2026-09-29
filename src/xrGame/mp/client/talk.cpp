@@ -7,7 +7,7 @@
 
 #include "actor/Actor.h"
 #include "inventory/InventoryOwner.h"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "ui/UITalkWnd.h"
 
 namespace mp::client::talk

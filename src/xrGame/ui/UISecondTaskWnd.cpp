@@ -18,12 +18,12 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/ScrollBar/UIFixedScrollBar.h"
 #include "xrUICore/Hint/UIHint.h"
-#include "GameTaskDefs.h"
-#include "GameTask.h"
-#include "map_location.h"
+#include "gameplay/tasks/GameTaskDefs.h"
+#include "gameplay/tasks/GameTask.h"
+#include "gameplay/map/map_location.h"
 #include "UIInventoryUtilities.h"
-#include "Level.h"
-#include "GametaskManager.h"
+#include "level/Level.h"
+#include "gameplay/tasks/GametaskManager.h"
 #include "actor/Actor.h"
 
 UITaskListWnd::UITaskListWnd() : CUIWindow("UITaskListWnd") {}

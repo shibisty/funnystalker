@@ -12,7 +12,7 @@
 #include "ai/ai_space.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "MainMenu.h"
+#include "ui/MainMenu.h"
 #include "object_factory.h"
 #include "alife_object_registry.h"
 #include "xrEngine/XR_IOConsole.h"

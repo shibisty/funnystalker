@@ -6,12 +6,12 @@
 #include "ai/memory/visual_memory_manager.h"
 #include "actor/Actor.h"
 #include "actor/actor_memory.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "Common/object_broker.h"
 
 #include "game_base_space.h"
-#include "Level.h"
-#include "game_cl_base.h"
+#include "level/Level.h"
+#include "game/game_cl_base.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrEngine/IGame_Persistent.h"
 

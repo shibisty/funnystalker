@@ -6,7 +6,7 @@
 #    pragma warning(push, 2) // заголовки движка - на его уровне предупреждений
 #endif
 #include "actor/Actor.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #ifdef _MSC_VER
 #    pragma warning(pop)
 #endif

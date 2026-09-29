@@ -12,7 +12,7 @@
 
 #include "xrServer_Space.h"
 #include "alife_space.h"
-#include "script_binder.h"
+#include "script/entities/script_binder.h"
 #include "physics/Hit.h"
 #include "game_object_space.h"
 

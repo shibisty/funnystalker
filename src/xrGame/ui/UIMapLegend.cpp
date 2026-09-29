@@ -21,7 +21,7 @@
 #include "xrUICore/Hint/UIHint.h"
 
 #include "UIInventoryUtilities.h"
-#include "Level.h"
+#include "level/Level.h"
 
 UIMapLegend::UIMapLegend() : CUIWindow("UIMapLegend") {}
 UIMapLegend::~UIMapLegend() { xr_delete(m_list); }

@@ -3,7 +3,7 @@
 /*
 #include "UIWindow.h"
 #include "UIWndCallback.h"
-#include "../encyclopedia_article_defs.h"
+#include "gameplay/encyclopedia/encyclopedia_article_defs.h"
 class CUINewsWnd;
 class CUIFrameLineWnd;
 class CUIFrameWindow;

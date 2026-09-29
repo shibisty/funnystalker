@@ -7,7 +7,7 @@
 #include "character_info.h"
 
 #include "xrCore/XML/XMLDocument.hpp"
-#include "PhraseDialog.h"
+#include "gameplay/dialogs/PhraseDialog.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
 void CCharacterInfo::Load(shared_str id)

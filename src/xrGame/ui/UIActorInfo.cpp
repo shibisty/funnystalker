@@ -10,10 +10,10 @@
 #include "UIInventoryUtilities.h"
 #include "UICharacterInfo.h"
 #include "UIInventoryUtilities.h"
-#include "actor_statistic_mgr.h"
-#include "character_community.h"
-#include "character_reputation.h"
-#include "relation_registry.h"
+#include "gameplay/statistics/actor_statistic_mgr.h"
+#include "gameplay/relations/character_community.h"
+#include "gameplay/relations/character_reputation.h"
+#include "gameplay/relations/relation_registry.h"
 
 constexpr cpcstr ACTOR_STATISTIC_XML = "actor_statistic.xml";
 constexpr cpcstr ACTOR_CHARACTER_XML = "pda_dialog_character.xml";

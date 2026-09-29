@@ -3,9 +3,9 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "ExplosiveRocket.h"
 #include "objects/base/Entity.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "items/hud/player_hud.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 
 CWeaponRPG7::CWeaponRPG7() {}
 CWeaponRPG7::~CWeaponRPG7() {}

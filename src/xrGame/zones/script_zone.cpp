@@ -8,14 +8,14 @@
 
 #include "pch_script.h"
 #include "script_zone.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "objects/base/game_object_space.h"
 
 #ifdef DEBUG
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/debug_renderer.h"
 #endif
 

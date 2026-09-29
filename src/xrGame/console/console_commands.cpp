@@ -5,15 +5,15 @@
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrMessages.h"
-#include "xrServer.h"
-#include "Level.h"
+#include "server/xrServer.h"
+#include "level/Level.h"
 #include "xrScriptEngine/script_debugger.hpp"
 #include "debug/ai/ai_debug.h"
 #include "alife/alife_simulator.h"
 #include "xrServer_Objects_ALife.h"
-#include "game_cl_base.h"
-#include "game_cl_single.h"
-#include "game_sv_single.h"
+#include "game/game_cl_base.h"
+#include "game/game_cl_single.h"
+#include "game/game_sv_single.h"
 #include "physics/Hit.h"
 #include "objects/physics/PHDestroyable.h"
 #include "actor/Actor.h"
@@ -25,19 +25,19 @@
 #include "xrServer_Objects.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
-#include "autosave_manager.h"
+#include "level/save/autosave_manager.h"
 #include "ai/ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "utils/date_time.h"
 #include "ai/mt_config.h"
 #include "ui/UIOptConCom.h"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "ui/UIActorMenu.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ui_styles.h"
 #include "effects/zone_effector.h"
-#include "GameTask.h"
-#include "MainMenu.h"
+#include "gameplay/tasks/GameTask.h"
+#include "ui/MainMenu.h"
 #include "alife/saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrNetServer/NET_Messages.h"
@@ -48,7 +48,7 @@
 
 #include "debug/ai/ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
-#include "GametaskManager.h"
+#include "gameplay/tasks/GametaskManager.h"
 
 #ifdef DEBUG
 #include "debug/PHDebug.h"
@@ -699,7 +699,7 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
     FS.m_Flags.set(CLocatorAPI::flNeedCheck, FALSE);
 }
 
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "debug/ai/ai_trace.h"
 
 class CCC_ALifeSave : public IConsole_Command
@@ -1115,7 +1115,7 @@ public:
     }
     virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all tasks that actor have"); }
 };
-#include "map_manager.h"
+#include "gameplay/map/map_manager.h"
 class CCC_DumpMap : public IConsole_Command
 {
 public:
@@ -1553,7 +1553,7 @@ public:
     }
 };
 
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 class CCC_MainMenu : public IConsole_Command
 {

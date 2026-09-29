@@ -13,10 +13,10 @@
 #include "specific_character.h"
 #endif
 
-#include "PhraseDialogDefs.h"
-#include "character_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
+#include "gameplay/dialogs/PhraseDialogDefs.h"
+#include "gameplay/relations/character_community.h"
+#include "gameplay/relations/character_rank.h"
+#include "gameplay/relations/character_reputation.h"
 
 class NET_Packet;
 class CSE_ALifeTraderAbstract;

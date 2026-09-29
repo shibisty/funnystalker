@@ -18,12 +18,12 @@
 #include "ai/monsters/monster_cover_manager.h"
 #include "ai/monsters/monster_home.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_object_registry.h"
-#include "xrServer.h"
-#include "spawn_census.h" // net229
+#include "server/xrServer.h"
+#include "level/spawn_census.h" // net229
 #include "inventory/inventory_item.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "ai/monsters/ai_monster_squad.h"

@@ -19,8 +19,8 @@
 #include "stalker_movement_restriction.h"
 #include "ai/cover/cover_point.h"
 #include "stalker_decision_space.h"
-#include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "script/game_object/script_game_object.h"
+#include "script/game_object/script_game_object_impl.h"
 #include "ai/memory/visual_memory_manager.h"
 
 //////////////////////////////////////////////////////////////////////////

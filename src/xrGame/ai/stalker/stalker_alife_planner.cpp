@@ -14,8 +14,8 @@
 #include "stalker_property_evaluators.h"
 #include "debug/ai/ai_trace.h"
 #include "ai/stalker/ai_stalker.h"
-#include "script_game_object.h"
-#include "script_game_object_impl.h"
+#include "script/game_object/script_game_object.h"
+#include "script/game_object/script_game_object_impl.h"
 
 using namespace StalkerDecisionSpace;
 

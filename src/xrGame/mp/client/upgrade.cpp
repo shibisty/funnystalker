@@ -7,7 +7,7 @@
 
 #include "actor/Actor.h"
 #include "inventory/InventoryOwner.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "inventory/inventory_item.h"
 #include "ui/UIActorMenu.h"
 

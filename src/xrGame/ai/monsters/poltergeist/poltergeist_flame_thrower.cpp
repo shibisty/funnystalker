@@ -3,7 +3,7 @@
 #include "xrServerEntities/xrMessages.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/ai_space.h"
 #include "ai/movement/restricted_object.h"
 #include "actor/Actor.h"

@@ -5,7 +5,7 @@
 #pragma once
 
 #include "objects/base/entity_alive.h"
-#include "script_entity.h"
+#include "script/entities/script_entity.h"
 #include "xrEngine/Feel_Vision.h"
 #include "xrEngine/Feel_Sound.h"
 #include "xrEngine/Feel_Touch.h"

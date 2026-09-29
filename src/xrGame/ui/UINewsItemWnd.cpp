@@ -2,7 +2,7 @@
 #include "UINewsItemWnd.h"
 #include "UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
-#include "game_news.h"
+#include "gameplay/news/game_news.h"
 #include "utils/date_time.h"
 #include "UIInventoryUtilities.h"
 #include "UIHelper.h"

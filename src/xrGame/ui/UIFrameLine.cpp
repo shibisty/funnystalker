@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "UIFrameLine.h"
-#include "../HUDManager.h"
+#include "ui/hud/HUDManager.h"
 #include "UITextureMaster.h"
 
 CUIFrameLine::CUIFrameLine() : uFlags(0), iSize(0), bHorizontalOrientation(true), bStretchTexture(false)

@@ -10,7 +10,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/stalker_movement_manager_smart_cover.h"
 #include "debug/debug_renderer.h"
-#include "script_game_object.h" //Alundaio
+#include "script/game_object/script_game_object.h" //Alundaio
 
 using doors::actor;
 using doors::door;

@@ -56,9 +56,9 @@ target_sources(xrGame PRIVATE
     actor/Actor_Network.cpp
     actor/actor_script.cpp
     actor/Actor_Sleep.cpp
-    actor_statistic_defs.h
-    actor_statistic_mgr.cpp
-    actor_statistic_mgr.h
+    gameplay/statistics/actor_statistic_defs.h
+    gameplay/statistics/actor_statistic_mgr.cpp
+    gameplay/statistics/actor_statistic_mgr.h
     actor/ActorVehicle.cpp
     actor/Actor_Weapon.cpp
     items/devices/AdvancedDetector.cpp
@@ -108,8 +108,8 @@ target_sources(xrGame PRIVATE
     objects/base/ai_obstacle.cpp
     objects/base/ai_obstacle.h
     objects/base/ai_obstacle_inline.h
-    AI_PhraseDialogManager.cpp
-    AI_PhraseDialogManager.h
+    gameplay/dialogs/AI_PhraseDialogManager.cpp
+    gameplay/dialogs/AI_PhraseDialogManager.h
     ai/sound/ai_sounds.cpp
     debug/ai/ai_trace.cpp
     debug/ai/ai_trace.h
@@ -247,11 +247,11 @@ target_sources(xrGame PRIVATE
     inventory/attachable_item_inline.h
     inventory/attachment_owner.cpp
     inventory/attachment_owner.h
-    autosave_manager.cpp
-    autosave_manager.h
-    autosave_manager_inline.h
-    base_client_classes_script.cpp
-    base_client_classes_wrappers.h
+    level/save/autosave_manager.cpp
+    level/save/autosave_manager.h
+    level/save/autosave_manager_inline.h
+    script/base_client_classes_script.cpp
+    script/base_client_classes_wrappers.h
     items/artefacts/BastArtifact.cpp
     items/artefacts/BastArtifact.h
     items/artefacts/BlackDrops.cpp
@@ -292,31 +292,31 @@ target_sources(xrGame PRIVATE
     vehicles/car/CarWeapon.cpp
     vehicles/car/CarWeapon.h
     vehicles/car/CarWheels.cpp
-    character_community.cpp
-    character_community.h
+    gameplay/relations/character_community.cpp
+    gameplay/relations/character_community.h
     physics/character/character_hit_animations.cpp
     physics/character/character_hit_animations.h
     physics/character/character_hit_animations_params.h
     physics/character/CharacterPhysicsSupport.cpp
     physics/character/CharacterPhysicsSupport.h
-    character_rank.cpp
-    character_rank.h
-    character_reputation.cpp
-    character_reputation.h
+    gameplay/relations/character_rank.cpp
+    gameplay/relations/character_rank.h
+    gameplay/relations/character_reputation.cpp
+    gameplay/relations/character_reputation.h
     physics/character/character_shell_control.cpp
     physics/character/character_shell_control.h
-    client_spawn_manager.cpp
-    client_spawn_manager.h
-    client_spawn_manager_inline.h
-    client_spawn_manager_script.cpp
+    level/client_spawn_manager.cpp
+    level/client_spawn_manager.h
+    level/client_spawn_manager_inline.h
+    level/client_spawn_manager_script.cpp
     objects/physics/ClimableObject.cpp
     objects/physics/ClimableObject.h
     utils/configs_common.cpp
     utils/configs_common.h
     console/console_commands.cpp
     console/console_commands_net.cpp
-    ContextMenu.cpp
-    ContextMenu.h
+    ui/ContextMenu.cpp
+    ui/ContextMenu.h
     ai/sight/control_action.h
     ai/sight/control_action_inline.h
     ai/monsters/controller/controller_state_panic_inline.h
@@ -429,9 +429,9 @@ target_sources(xrGame PRIVATE
     items/artefacts/ElectricBall.h
     items/devices/EliteDetector.cpp
     items/devices/EliteDetector.h
-    encyclopedia_article.cpp
-    encyclopedia_article_defs.h
-    encyclopedia_article.h
+    gameplay/encyclopedia/encyclopedia_article.cpp
+    gameplay/encyclopedia/encyclopedia_article_defs.h
+    gameplay/encyclopedia/encyclopedia_article.h
     ai/memory/enemy_manager.cpp
     ai/memory/enemy_manager.h
     ai/memory/enemy_manager_inline.h
@@ -454,13 +454,13 @@ target_sources(xrGame PRIVATE
     items/weapons/F1.h
     items/artefacts/FadedBall.cpp
     items/artefacts/FadedBall.h
-    filereceiver_node.cpp
-    filereceiver_node.h
-    filetransfer_common.h
-    file_transfer.cpp
-    file_transfer.h
-    filetransfer_node.cpp
-    filetransfer_node.h
+    server/filetransfer/filereceiver_node.cpp
+    server/filetransfer/filereceiver_node.h
+    server/filetransfer/filetransfer_common.h
+    server/filetransfer/file_transfer.cpp
+    server/filetransfer/file_transfer.h
+    server/filetransfer/filetransfer_node.cpp
+    server/filetransfer/filetransfer_node.h
     items/weapons/firedeps.h
     actor/fire_disp_controller.cpp
     actor/fire_disp_controller.h
@@ -472,50 +472,50 @@ target_sources(xrGame PRIVATE
     items/consumables/FoodItem.h
     zones/FryupZone.cpp
     zones/FryupZone.h
-    fs_registrator_script.cpp
+    script/fs_registrator_script.cpp
     items/artefacts/GalantineArtifact.cpp
     items/artefacts/GalantineArtifact.h
-    game_base.cpp
-    game_base.h
-    game_base_kill_type.h
-    game_base_script.cpp
-    game_cl_base.cpp
-    game_cl_base.h
-    game_cl_base_script.cpp
-    game_cl_single.cpp
-    game_cl_single.h
+    game/game_base.cpp
+    game/game_base.h
+    game/game_base_kill_type.h
+    game/game_base_script.cpp
+    game/game_cl_base.cpp
+    game/game_cl_base.h
+    game/game_cl_base_script.cpp
+    game/game_cl_single.cpp
+    game/game_cl_single.h
     ai/movement/game_location_selector.h
     ai/movement/game_location_selector_inline.h
-    game_news.cpp
-    game_news.h
+    gameplay/news/game_news.cpp
+    gameplay/news/game_news.h
     objects/base/GameObject.cpp
     objects/base/GameObject.h
     objects/base/game_object_space.h
     ai/movement/game_path_manager.h
     ai/movement/game_path_manager_inline.h
-    GamePersistent.cpp
-    GamePersistent.h
-    game_sv_base_console_vars.cpp
-    game_sv_base_console_vars.h
-    game_sv_base.cpp
-    game_sv_base.h
-    game_sv_base_script.cpp
-    game_sv_event_queue.cpp
-    game_sv_event_queue.h
-    game_sv_item_respawner.cpp
-    game_sv_item_respawner.h
-    game_sv_single.cpp
-    game_sv_single.h
-    GameTask.cpp
-    GameTaskDefs.h
-    GameTask.h
-    GametaskManager.cpp
-    GametaskManager.h
-    GameTask_script.cpp
-    game_type.cpp
-    game_type.h
-    GlobalFeelTouch.cpp
-    GlobalFeelTouch.hpp
+    level/GamePersistent.cpp
+    level/GamePersistent.h
+    game/game_sv_base_console_vars.cpp
+    game/game_sv_base_console_vars.h
+    game/game_sv_base.cpp
+    game/game_sv_base.h
+    game/game_sv_base_script.cpp
+    game/game_sv_event_queue.cpp
+    game/game_sv_event_queue.h
+    game/game_sv_item_respawner.cpp
+    game/game_sv_item_respawner.h
+    game/game_sv_single.cpp
+    game/game_sv_single.h
+    gameplay/tasks/GameTask.cpp
+    gameplay/tasks/GameTaskDefs.h
+    gameplay/tasks/GameTask.h
+    gameplay/tasks/GametaskManager.cpp
+    gameplay/tasks/GametaskManager.h
+    gameplay/tasks/GameTask_script.cpp
+    game/game_type.cpp
+    game/game_type.h
+    level/GlobalFeelTouch.cpp
+    level/GlobalFeelTouch.hpp
     items/artefacts/GraviArtifact.cpp
     items/artefacts/GraviArtifact.h
     zones/GraviZone.cpp
@@ -545,8 +545,8 @@ target_sources(xrGame PRIVATE
     objects/base/hit_immunity.cpp
     objects/base/hit_immunity.h
     objects/base/hit_immunity_space.h
-    HitMarker.cpp
-    HitMarker.h
+    ui/hud/HitMarker.cpp
+    ui/hud/HitMarker.h
     ai/memory/hit_memory_manager.cpp
     ai/memory/hit_memory_manager.h
     ai/memory/hit_memory_manager_inline.h
@@ -555,19 +555,19 @@ target_sources(xrGame PRIVATE
     objects/base/holder_custom.cpp
     objects/base/holder_custom.h
     objects/base/holder_custom_script.cpp
-    HUDCrosshair.cpp
-    HUDCrosshair.h
+    ui/HUDCrosshair.cpp
+    ui/HUDCrosshair.h
     items/hud/HudItem.cpp
     items/hud/HudItem.h
     items/hud/hud_item_object.cpp
     items/hud/hud_item_object.h
-    HUDManager.cpp
-    HUDManager.h
+    ui/hud/HUDManager.cpp
+    ui/hud/HUDManager.h
     items/hud/HudSound.cpp
     items/hud/HudSound.h
-    HUDTarget.cpp
-    HUDTarget.h
-    id_generator.h
+    ui/HUDTarget.cpp
+    ui/HUDTarget.h
+    server/id_generator.h
     ik/ik_anim_state.cpp
     ik/ik_anim_state.h
     ik/ik_calculate_data.cpp
@@ -594,8 +594,8 @@ target_sources(xrGame PRIVATE
     physics/character/imotion_velocity.h
     items/misc/InfoDocument.cpp
     items/misc/InfoDocument.h
-    InfoPortion.cpp
-    InfoPortion.h
+    gameplay/InfoPortion.cpp
+    gameplay/InfoPortion.h
     utils/ini_id_loader.h
     utils/ini_table_loader.h
     physics/character/interactive_animation.cpp
@@ -645,37 +645,37 @@ target_sources(xrGame PRIVATE
     items/weapons/ballistics/Level_Bullet_Manager.h
     zones/level_changer.cpp
     zones/level_changer.h
-    Level.cpp
+    level/Level.cpp
     debug/level_debug.cpp
     debug/level_debug.h
-    #LevelFogOfWar.cpp
-    #LevelFogOfWar.h
+    #level/LevelFogOfWar.cpp
+    #level/LevelFogOfWar.h
     debug/ai/LevelGraphDebugRender.cpp
     debug/ai/LevelGraphDebugRender.hpp
-    Level.h
-    Level_input.cpp
-    Level_load.cpp
+    level/Level.h
+    level/Level_input.cpp
+    level/network/Level_load.cpp
     ai/movement/level_location_selector.h
     ai/movement/level_location_selector_inline.h
-    level_map_locations.cpp
-    Level_network_compressed_updates.cpp
-    Level_network.cpp
-    Level_network_map_sync.cpp
-    Level_network_map_sync.h
-    Level_network_messages.cpp
-    Level_network_spawn.cpp
-    Level_network_start_client.cpp
+    level/level_map_locations.cpp
+    level/network/Level_network_compressed_updates.cpp
+    level/network/Level_network.cpp
+    level/network/Level_network_map_sync.cpp
+    level/network/Level_network_map_sync.h
+    level/network/Level_network_messages.cpp
+    level/network/Level_network_spawn.cpp
+    level/network/Level_network_start_client.cpp
     ai/movement/level_path_builder.h
     ai/movement/level_path_manager.h
     ai/movement/level_path_manager_inline.h
-    level_script.cpp
-    Level_secure_messaging.cpp
-    Level_SLS_Default.cpp
-    Level_SLS_Load.cpp
-    Level_SLS_Save.cpp
-    level_sounds.cpp
-    level_sounds.h
-    Level_start.cpp
+    level/level_script.cpp
+    level/network/Level_secure_messaging.cpp
+    level/save/Level_SLS_Default.cpp
+    level/save/Level_SLS_Load.cpp
+    level/save/Level_SLS_Save.cpp
+    level/level_sounds.cpp
+    level/level_sounds.h
+    level/network/Level_start.cpp
     ai/movement/location_manager.cpp
     ai/movement/location_manager.h
     ai/movement/location_manager_inline.h
@@ -687,13 +687,13 @@ target_sources(xrGame PRIVATE
     objects/base/magic_minimize_1d_inline.h
     objects/base/magic_minimize_nd.h
     objects/base/magic_minimize_nd_inline.h
-    MainMenu.cpp
-    MainMenu.h
-    map_location.cpp
-    map_location_defs.h
-    map_location.h
-    map_manager.cpp
-    map_manager.h
+    ui/MainMenu.cpp
+    ui/MainMenu.h
+    gameplay/map/map_location.cpp
+    gameplay/map/map_location_defs.h
+    gameplay/map/map_location.h
+    gameplay/map/map_manager.cpp
+    gameplay/map/map_manager.h
     actor/player_msg.cpp
     actor/player_msg.h
     mp/protocol/codec.h
@@ -733,7 +733,7 @@ target_sources(xrGame PRIVATE
     mp/client/upgrade.h
     mp/client/views.cpp
     mp/client/views.h
-    level_script_view.h
+    level/level_script_view.h
     mp/server/intent_guard.cpp
     mp/server/intent_guard.h
     mp/server/intents.cpp
@@ -754,9 +754,9 @@ target_sources(xrGame PRIVATE
     mp/server/vehicle.cpp
     actor/player_db_actor.cpp
     actor/player_db_actor.h
-    map_script.cpp
-    map_spot.cpp
-    map_spot.h
+    ui/map_script.cpp
+    ui/map_spot.cpp
+    ui/map_spot.h
     ai/components/material_manager.cpp
     ai/components/material_manager.h
     ai/components/material_manager_inline.h
@@ -787,8 +787,8 @@ target_sources(xrGame PRIVATE
     items/weapons/Missile.h
     utils/mixed_delegate.h
     utils/mixed_delegate_unique_tags.h
-    monster_community.cpp
-    monster_community.h
+    gameplay/relations/monster_community.cpp
+    gameplay/relations/monster_community.h
     zones/MosquitoBald.cpp
     zones/MosquitoBald.h
     zones/MosquitoBald_script.cpp
@@ -842,8 +842,8 @@ target_sources(xrGame PRIVATE
     ai/moving_objects/obstacles_query.cpp
     ai/moving_objects/obstacles_query.h
     ai/moving_objects/obstacles_query_inline.h
-    particle_params.h
-    particle_params_script.cpp
+    script/actions/particle_params.h
+    script/actions/particle_params_script.cpp
     effects/ParticlesObject.cpp
     effects/ParticlesObject.h
     objects/base/ParticlesPlayer.cpp
@@ -866,16 +866,16 @@ target_sources(xrGame PRIVATE
     physics/character/PHMovementControl.cpp
     physics/character/PHMovementControl.h
     physics/character/PHMovementDynamicActivate.cpp
-    Phrase.cpp
-    PhraseDialog.cpp
-    PhraseDialogDefs.h
-    PhraseDialog.h
-    PhraseDialogManager.cpp
-    PhraseDialogManager.h
-    PhraseDialog_script.cpp
-    Phrase.h
-    PhraseScript.cpp
-    PhraseScript.h
+    gameplay/dialogs/Phrase.cpp
+    gameplay/dialogs/PhraseDialog.cpp
+    gameplay/dialogs/PhraseDialogDefs.h
+    gameplay/dialogs/PhraseDialog.h
+    gameplay/dialogs/PhraseDialogManager.cpp
+    gameplay/dialogs/PhraseDialogManager.h
+    gameplay/dialogs/PhraseDialog_script.cpp
+    gameplay/dialogs/Phrase.h
+    gameplay/dialogs/PhraseScript.cpp
+    gameplay/dialogs/PhraseScript.h
     physics/PHShellCreator.cpp
     physics/PHShellCreator.h
     physics/ph_shell_interface.h
@@ -899,16 +899,16 @@ target_sources(xrGame PRIVATE
     objects/physics/PhysicsShellHolder.h
     objects/physics/PhysicsSkeletonObject.cpp
     objects/physics/PhysicsSkeletonObject.h
-    player_account.cpp
-    player_account.h
+    game/player_account.cpp
+    game/player_account.h
     items/hud/player_hud.cpp
-    renderer_switch_holder.cpp
-    renderer_switch_holder.h
+    level/renderer_switch_holder.cpp
+    level/renderer_switch_holder.h
     items/hud/player_hud.h
     items/hud/player_hud_tune.cpp
     items/hud/player_hud_tune.h
-    player_name_modifyer.cpp
-    player_name_modifyer.h
+    ui/multiplayer/player_name_modifyer.cpp
+    ui/multiplayer/player_name_modifyer.h
     ik/pose_extrapolation.cpp
     ik/pose_extrapolation.h
     physics/character/poses_blending.cpp
@@ -951,12 +951,12 @@ target_sources(xrGame PRIVATE
     ai/stalker/refreshable_obstacles_query_inline.h
     utils/RegistryFuncs.cpp
     utils/RegistryFuncs.h
-    relation_registry_actions.cpp
-    relation_registry.cpp
-    relation_registry_defs.h
-    relation_registry_fights.cpp
-    relation_registry.h
-    relation_registry_inline.h
+    gameplay/relations/relation_registry_actions.cpp
+    gameplay/relations/relation_registry.cpp
+    gameplay/relations/relation_registry_defs.h
+    gameplay/relations/relation_registry_fights.cpp
+    gameplay/relations/relation_registry.h
+    gameplay/relations/relation_registry_inline.h
     ai/movement/restricted_object.cpp
     ai/movement/restricted_object.h
     ai/movement/restricted_object_inline.h
@@ -977,10 +977,10 @@ target_sources(xrGame PRIVATE
     items/outfit/ScientificOutfit.h
     items/weapons/Scope.cpp
     items/weapons/Scope.h
-    script_abstract_action.h
-    script_action_condition.h
-    script_action_condition_inline.h
-    script_action_condition_script.cpp
+    script/actions/script_abstract_action.h
+    script/actions/script_action_condition.h
+    script/actions/script_action_condition_inline.h
+    script/actions/script_action_condition_script.cpp
     ai/decision/script_action_planner_action_wrapper.cpp
     ai/decision/script_action_planner_action_wrapper.h
     ai/decision/script_action_planner_action_wrapper_inline.h
@@ -990,95 +990,95 @@ target_sources(xrGame PRIVATE
     ai/decision/script_action_wrapper.cpp
     ai/decision/script_action_wrapper.h
     ai/decision/script_action_wrapper_inline.h
-    script_animation_action.h
-    script_animation_action_inline.h
-    script_animation_action_script.cpp
-    script_binder.cpp
-    script_binder.h
-    script_binder_inline.h
-    script_binder_object.cpp
-    script_binder_object.h
-    script_binder_object_script.cpp
-    script_binder_object_wrapper.cpp
-    script_binder_object_wrapper.h
-    script_bind_macroses.h
-    script_effector.cpp
-    script_effector.h
-    script_effector_inline.h
-    script_effector_script.cpp
-    script_effector_wrapper.cpp
-    script_effector_wrapper.h
-    script_effector_wrapper_inline.h
-    script_entity_action.cpp
-    script_entity_action.h
-    script_entity_action_inline.h
-    script_entity_action_script.cpp
-    script_entity.cpp
-    script_entity.h
-    script_entity_inline.h
-    script_entity_space.h
-    script_game_object2.cpp
-    script_game_object3.cpp
-    script_game_object4.cpp
-    script_game_object.cpp
-    script_game_object.h
-    script_game_object_impl.h
-    script_game_object_inventory_owner.cpp
-    script_game_object_script2.cpp
-    script_game_object_script3.cpp
-    script_game_object_script.cpp
-    script_game_object_script_trader.cpp
-    script_game_object_smart_covers.cpp
-    script_game_object_trader.cpp
-    script_game_object_use2.cpp
-    script_game_object_use.cpp
-    script_hit.cpp
-    script_hit.h
-    script_hit_inline.h
-    script_hit_script.cpp
-    script_monster_action.cpp
-    script_monster_action.h
-    script_monster_action_inline.h
-    script_monster_action_script.cpp
-    script_monster_hit_info.h
-    script_monster_hit_info_script.cpp
-    script_movement_action.cpp
-    script_movement_action.h
-    script_movement_action_inline.h
-    script_movement_action_script.cpp
-    script_object_action.cpp
-    script_object_action.h
-    script_object_action_inline.h
-    script_object_action_script.cpp
-    script_object.cpp
-    script_object.h
-    script_particle_action.cpp
-    script_particle_action.h
-    script_particle_action_inline.h
-    script_particle_action_script.cpp
-    script_particles.cpp
-    script_particles.h
-    script_particles_inline.h
-    script_particles_script.cpp
+    script/actions/script_animation_action.h
+    script/actions/script_animation_action_inline.h
+    script/actions/script_animation_action_script.cpp
+    script/entities/script_binder.cpp
+    script/entities/script_binder.h
+    script/entities/script_binder_inline.h
+    script/script_binder_object.cpp
+    script/script_binder_object.h
+    script/script_binder_object_script.cpp
+    script/script_binder_object_wrapper.cpp
+    script/script_binder_object_wrapper.h
+    script/script_bind_macroses.h
+    script/script_effector.cpp
+    script/script_effector.h
+    script/script_effector_inline.h
+    script/script_effector_script.cpp
+    script/script_effector_wrapper.cpp
+    script/script_effector_wrapper.h
+    script/script_effector_wrapper_inline.h
+    script/actions/script_entity_action.cpp
+    script/actions/script_entity_action.h
+    script/actions/script_entity_action_inline.h
+    script/actions/script_entity_action_script.cpp
+    script/entities/script_entity.cpp
+    script/entities/script_entity.h
+    script/entities/script_entity_inline.h
+    script/entities/script_entity_space.h
+    script/game_object/script_game_object2.cpp
+    script/game_object/script_game_object3.cpp
+    script/game_object/script_game_object4.cpp
+    script/game_object/script_game_object.cpp
+    script/game_object/script_game_object.h
+    script/game_object/script_game_object_impl.h
+    script/game_object/script_game_object_inventory_owner.cpp
+    script/game_object/script_game_object_script2.cpp
+    script/game_object/script_game_object_script3.cpp
+    script/game_object/script_game_object_script.cpp
+    script/game_object/script_game_object_script_trader.cpp
+    script/game_object/script_game_object_smart_covers.cpp
+    script/game_object/script_game_object_trader.cpp
+    script/game_object/script_game_object_use2.cpp
+    script/game_object/script_game_object_use.cpp
+    script/script_hit.cpp
+    script/script_hit.h
+    script/script_hit_inline.h
+    script/script_hit_script.cpp
+    script/actions/script_monster_action.cpp
+    script/actions/script_monster_action.h
+    script/actions/script_monster_action_inline.h
+    script/actions/script_monster_action_script.cpp
+    script/script_monster_hit_info.h
+    script/script_monster_hit_info_script.cpp
+    script/actions/script_movement_action.cpp
+    script/actions/script_movement_action.h
+    script/actions/script_movement_action_inline.h
+    script/actions/script_movement_action_script.cpp
+    script/actions/script_object_action.cpp
+    script/actions/script_object_action.h
+    script/actions/script_object_action_inline.h
+    script/actions/script_object_action_script.cpp
+    script/entities/script_object.cpp
+    script/entities/script_object.h
+    script/actions/script_particle_action.cpp
+    script/actions/script_particle_action.h
+    script/actions/script_particle_action_inline.h
+    script/actions/script_particle_action_script.cpp
+    script/script_particles.cpp
+    script/script_particles.h
+    script/script_particles_inline.h
+    script/script_particles_script.cpp
     ai/decision/script_property_evaluator_wrapper.cpp
     ai/decision/script_property_evaluator_wrapper.h
     ai/decision/script_property_evaluator_wrapper_inline.h
-    script_sound_action.cpp
-    script_sound_action.h
-    script_sound_action_inline.h
-    script_sound_action_script.cpp
-    script_sound.cpp
-    script_sound.h
-    script_sound_info.h
-    script_sound_info_script.cpp
-    script_sound_inline.h
-    script_sound_script.cpp
-    script_watch_action.cpp
-    script_watch_action.h
-    script_watch_action_inline.h
-    script_watch_action_script.cpp
-    ScriptXMLInit.cpp
-    ScriptXMLInit.h
+    script/actions/script_sound_action.cpp
+    script/actions/script_sound_action.h
+    script/actions/script_sound_action_inline.h
+    script/actions/script_sound_action_script.cpp
+    script/script_sound.cpp
+    script/script_sound.h
+    script/script_sound_info.h
+    script/script_sound_info_script.cpp
+    script/script_sound_inline.h
+    script/script_sound_script.cpp
+    script/actions/script_watch_action.cpp
+    script/actions/script_watch_action.h
+    script/actions/script_watch_action_inline.h
+    script/actions/script_watch_action_script.cpp
+    script/ui/ScriptXMLInit.cpp
+    script/ui/ScriptXMLInit.h
     zones/script_zone.cpp
     zones/script_zone.h
     zones/script_zone_script.cpp
@@ -1170,7 +1170,7 @@ target_sources(xrGame PRIVATE
     ai/sound/sound_player.cpp
     ai/sound/sound_player.h
     ai/sound/sound_player_inline.h
-    spawn_census.h
+    level/spawn_census.h
     ai/memory/sound_user_data_visitor.h
     ai/restrictions/space_restriction_abstract.h
     ai/restrictions/space_restriction_abstract_inline.h
@@ -1381,22 +1381,22 @@ target_sources(xrGame PRIVATE
     net/traffic_optimization.h
     ai/monsters/common/trajectories.cpp
     ai/monsters/common/trajectories.h
-    UIDialogHolder.cpp
-    UIDialogHolder.h
-    ui_export_script.cpp
-    #UIFrameRect.cpp
-    #UIFrameRect.h
-    UIGameCustom.cpp
-    UIGameCustom.h
-    #UIGame_custom_script.cpp
-    #UIGame_custom_script.h
-    UIGameCustom_script.cpp
-    UIGameSP.cpp
-    UIGameSP.h
-    UITimeDilator.cpp
-    UITimeDilator.h
-    UIZoneMap.cpp
-    UIZoneMap.h
+    ui/UIDialogHolder.cpp
+    ui/UIDialogHolder.h
+    script/ui/ui_export_script.cpp
+    #ui/UIFrameRect.cpp
+    #ui/UIFrameRect.h
+    ui/game/UIGameCustom.cpp
+    ui/game/UIGameCustom.h
+    #script/ui/UIGame_custom_script.cpp
+    #script/ui/UIGame_custom_script.h
+    ui/game/UIGameCustom_script.cpp
+    ui/game/UIGameSP.cpp
+    ui/game/UIGameSP.h
+    ui/UITimeDilator.cpp
+    ui/UITimeDilator.h
+    ui/UIZoneMap.cpp
+    ui/UIZoneMap.h
     ai/memory/vision_client.cpp
     ai/memory/vision_client.h
     ai/memory/vision_client_inline.h
@@ -1472,42 +1472,42 @@ target_sources(xrGame PRIVATE
     objects/base/Wound.h
     ai/decision/wrapper_abstract.h
     ai/decision/wrapper_abstract_inline.h
-    xrClientsPool.cpp
-    xrClientsPool.h
+    server/xrClientsPool.cpp
+    server/xrClientsPool.h
     xrGame.cpp
     xrGame.h
     xrgame_dll_detach.cpp
-    xrServer_balance.cpp
-    xrServer_CL_connect.cpp
-    xrServer_CL_disconnect.cpp
-    xrServer_Connect.cpp
-    xrServer.cpp
-    xrServer_Disconnect.cpp
-    xrServer.h
-    xrServer_info.cpp
-    xrServer_info.h
-    xrServerMapSync.cpp
-    xrServerMapSync.h
-    xrServer_perform_GameExport.cpp
-    xrServer_perform_migration.cpp
-    xrServer_perform_RPgen.cpp
-    xrServer_perform_sls_default.cpp
-    xrServer_perform_sls_load.cpp
-    xrServer_perform_sls_save.cpp
-    xrServer_perform_transfer.cpp
-    xrServer_process_event_activate.cpp
-    xrServer_process_event.cpp
-    xrServer_process_event_destroy.cpp
-    xrServer_process_event_ownership.cpp
-    xrServer_process_event_reject.cpp
-    xrServer_process_spawn.cpp
-    xrServer_process_update.cpp
-    xrServer_secure_messaging.cpp
-    xrServer_sls_clear.cpp
-    xrServer_svclient_validation.cpp
-    xrServer_svclient_validation.h
-    xrServer_updates_compressor.cpp
-    xrServer_updates_compressor.h
+    server/xrServer_balance.cpp
+    server/xrServer_CL_connect.cpp
+    server/xrServer_CL_disconnect.cpp
+    server/xrServer_Connect.cpp
+    server/xrServer.cpp
+    server/xrServer_Disconnect.cpp
+    server/xrServer.h
+    server/xrServer_info.cpp
+    server/xrServer_info.h
+    server/xrServerMapSync.cpp
+    server/xrServerMapSync.h
+    server/xrServer_perform_GameExport.cpp
+    server/xrServer_perform_migration.cpp
+    server/xrServer_perform_RPgen.cpp
+    server/xrServer_perform_sls_default.cpp
+    server/xrServer_perform_sls_load.cpp
+    server/xrServer_perform_sls_save.cpp
+    server/xrServer_perform_transfer.cpp
+    server/xrServer_process_event_activate.cpp
+    server/xrServer_process_event.cpp
+    server/xrServer_process_event_destroy.cpp
+    server/xrServer_process_event_ownership.cpp
+    server/xrServer_process_event_reject.cpp
+    server/xrServer_process_spawn.cpp
+    server/xrServer_process_update.cpp
+    server/xrServer_secure_messaging.cpp
+    server/xrServer_sls_clear.cpp
+    server/xrServer_svclient_validation.cpp
+    server/xrServer_svclient_validation.h
+    server/xrServer_updates_compressor.cpp
+    server/xrServer_updates_compressor.h
     utils/xr_time.cpp
     utils/xr_time.h
     zones/ZoneCampfire.cpp

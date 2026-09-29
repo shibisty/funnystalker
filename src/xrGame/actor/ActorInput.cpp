@@ -13,10 +13,10 @@
 #include "physics/Hit.h"
 #include "objects/physics/PHDestroyable.h"
 #include "vehicles/car/Car.h"
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "inventory/Inventory.h"
-#include "Level.h"
-#include "game_cl_base.h"
+#include "level/Level.h"
+#include "game/game_cl_base.h"
 #include "xrEngine/xr_level_controller.h"
 #include "ActorCondition.h"
 #include "actor_input_handler.h"
@@ -30,9 +30,9 @@
 #include "items/devices/flare.h"
 #include "items/devices/CustomDetector.h"
 #include "clsid_game.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 #include "items/weapons/Weapon.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 bool g_bAutoClearCrouch = true;
 

@@ -2,7 +2,7 @@
 #include "PHSkeleton.h"
 #include "PhysicsShellHolder.h"
 #include "xrServer_Objects_ALife.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrPhysics/PHDefs.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "PHSynchronize.h"

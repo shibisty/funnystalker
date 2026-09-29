@@ -8,14 +8,14 @@
 #include "zones/CustomZone.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "ui/UIMainIngameWnd.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "items/weapons/Grenade.h"
 #include "items/weapons/WeaponRPG7.h"
 #include "items/weapons/ExplosiveRocket.h"
-#include "game_cl_base.h"
-#include "Level.h"
+#include "game/game_cl_base.h"
+#include "level/Level.h"
 #include "clsid_game.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 
 #define PICKUP_INFO_COLOR 0xFFDDDDDD
 

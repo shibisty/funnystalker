@@ -10,11 +10,11 @@
 #include "eatable_item.h"
 #include "xrMessages.h"
 #include "physic_item.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "objects/base/entity_alive.h"
 #include "objects/base/EntityCondition.h"
 #include "InventoryOwner.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "ui/UIActorMenu.h"
 #include "actor/Actor.h" // net313
 #include "mp/core/session.h"

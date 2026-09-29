@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "actor_input_handler.h"
 #include "Actor.h"
-#include "Level.h"
+#include "level/Level.h"
 
 void CActorInputHandler::reinit() { m_actor = 0; }
 void CActorInputHandler::install()

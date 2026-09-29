@@ -10,9 +10,9 @@
 
 #include "ai/monsters/common/CustomMonster.h"
 #include "inventory/InventoryOwner.h"
-#include "script_entity.h"
+#include "script/entities/script_entity.h"
 #include "ai/sound/sound_player.h"
-#include "AI_PhraseDialogManager.h"
+#include "gameplay/dialogs/AI_PhraseDialogManager.h"
 
 class CInventoryItem;
 class CArtefact;

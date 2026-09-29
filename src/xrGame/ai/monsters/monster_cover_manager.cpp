@@ -7,7 +7,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "debug/level_debug.h"
 #include "ai/cover/cover_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"

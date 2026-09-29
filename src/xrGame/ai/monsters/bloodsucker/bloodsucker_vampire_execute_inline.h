@@ -2,7 +2,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "actor/Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "HUDManager.h"
+#include "ui/hud/HUDManager.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object\

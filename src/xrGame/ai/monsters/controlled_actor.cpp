@@ -3,7 +3,7 @@
 #include "actor/Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_level_controller.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai_monster_utils.h"
 #include "inventory/Inventory.h"
 

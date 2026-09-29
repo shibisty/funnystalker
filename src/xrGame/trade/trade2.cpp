@@ -8,10 +8,10 @@
 #include "inventory/Inventory.h"
 #include "xrMessages.h"
 #include "character_info.h"
-#include "relation_registry.h"
-#include "Level.h"
+#include "gameplay/relations/relation_registry.h"
+#include "level/Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "objects/base/game_object_space.h"
 #include "trade_parameters.h"
 #include <functional> // net166

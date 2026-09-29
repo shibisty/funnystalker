@@ -6,7 +6,7 @@
 #include "physics/Hit.h"
 #include "objects/physics/PHDestroyable.h"
 #include "physics/character/CharacterPhysicsSupport.h"
-#include "Level.h"            // net133: timeServer / net_MinimizeUpdates
+#include "level/Level.h"            // net133: timeServer / net_MinimizeUpdates
 #include "ai/movement/movement_manager.h" // net133: movement().m_body
 
 void CBaseMonster::net_Save(NET_Packet& P)

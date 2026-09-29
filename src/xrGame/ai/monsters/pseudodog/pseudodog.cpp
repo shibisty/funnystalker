@@ -3,7 +3,7 @@
 #include "pseudodog_state_manager.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "ai/sound/sound_player.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/monsters/common/ai_monster_space.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
@@ -16,7 +16,7 @@
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #endif
 
 CAI_PseudoDog::CAI_PseudoDog()

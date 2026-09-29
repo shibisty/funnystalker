@@ -13,7 +13,7 @@
 #include "alife_human_object_handler.h"
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 
 void CSE_ALifeHumanAbstract::update()
 {

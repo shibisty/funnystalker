@@ -3,7 +3,7 @@
 #include "basemonster/base_monster.h"
 #include "ai/movement/restricted_object.h"
 #include "zones/CustomZone.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ai/restrictions/space_restriction_manager.h"
 
 CAnomalyDetector::CAnomalyDetector(CBaseMonster* monster) : m_object(monster) {}

@@ -16,11 +16,11 @@
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 #include "math.h"
-#include "script_entity_action.h"
+#include "script/actions/script_entity_action.h"
 #include "inventory/Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "ui/UIMainIngameWnd.h"
 #include "CarWeapon.h"
 #include "objects/base/game_object_space.h"
@@ -29,7 +29,7 @@
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "car_memory.h"
 #include "xrPhysics/IPHWorld.h"
-#include "xrServer.h" // net255: GetClientsCount
+#include "server/xrServer.h" // net255: GetClientsCount
 #include "xrPhysics/console_vars.h" // net302: ph_car_jolt
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 

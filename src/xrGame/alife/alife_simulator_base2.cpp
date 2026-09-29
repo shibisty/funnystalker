@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_simulator_base.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "alife_registry_wrappers.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "alife_graph_registry.h"

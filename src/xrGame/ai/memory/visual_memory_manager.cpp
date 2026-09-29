@@ -22,10 +22,10 @@
 #include "xrEngine/profiler.h"
 #include "actor/Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 #include "actor/actor_memory.h"
-#include "client_spawn_manager.h"
-#include "client_spawn_manager.h"
+#include "level/client_spawn_manager.h"
+#include "level/client_spawn_manager.h"
 #include "memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
 

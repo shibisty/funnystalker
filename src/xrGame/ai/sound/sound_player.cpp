@@ -18,7 +18,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/profiler.h"
 #include "sound_collection_storage.h"
-#include "spawn_census.h" // net229
+#include "level/spawn_census.h" // net229
 #include "ai/stalker/stalker_voice_warmup.h" // net227
 #include <atomic>
 #include <memory>

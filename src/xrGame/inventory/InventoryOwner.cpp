@@ -7,16 +7,16 @@
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "character_info.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "AI_PhraseDialogManager.h"
-#include "Level.h"
+#include "gameplay/dialogs/AI_PhraseDialogManager.h"
+#include "level/Level.h"
 #include "game_base_space.h"
-#include "PhraseDialog.h"
-#include "xrServer.h"
+#include "gameplay/dialogs/PhraseDialog.h"
+#include "server/xrServer.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife/alife_registry_wrappers.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "objects/base/game_object_space.h"
@@ -286,7 +286,7 @@ CInventoryOwner* CInventoryOwner::latest_talker_to_me()
     }
     return best;
 }
-#include "UIGameSP.h"
+#include "ui/game/UIGameSP.h"
 #include "ui/UITalkWnd.h"
 
 void CInventoryOwner::StopTalk()

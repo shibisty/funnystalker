@@ -9,10 +9,10 @@
 #include "xrMessages.h"
 #include "items/outfit/ActorBackpack.h"
 
-#include "Level.h"
-#include "UIGameCustom.h"
+#include "level/Level.h"
+#include "ui/game/UIGameCustom.h"
 #include "ActorCondition.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "items/weapons/WeaponMagazined.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "effects/ActorEffector.h"

@@ -2556,7 +2556,7 @@
     <ClInclude Include="ai\sight\aimers_base_inline.h">
       <Filter>AI\AComponents\SightManager\aimers\base</Filter>
     </ClInclude>
-    <ClInclude Include="spawn_census.h">
+    <ClInclude Include="level\spawn_census.h">
       <Filter>Core\Client\Level</Filter>
     </ClInclude>
     <ClInclude Include="ai\sound\sound_player.h">
@@ -3117,22 +3117,22 @@
     <ClInclude Include="ai\position_prediction.h">
       <Filter>AI\AMonsters\common\miscellaneous</Filter>
     </ClInclude>
-    <ClInclude Include="script_binder.h">
+    <ClInclude Include="script\entities\script_binder.h">
       <Filter>AI\AMonsters\common\script\script_binder</Filter>
     </ClInclude>
-    <ClInclude Include="script_binder_inline.h">
+    <ClInclude Include="script\entities\script_binder_inline.h">
       <Filter>AI\AMonsters\common\script\script_binder</Filter>
     </ClInclude>
-    <ClInclude Include="script_entity.h">
+    <ClInclude Include="script\entities\script_entity.h">
       <Filter>AI\AMonsters\common\script\script_entity</Filter>
     </ClInclude>
-    <ClInclude Include="script_entity_inline.h">
+    <ClInclude Include="script\entities\script_entity_inline.h">
       <Filter>AI\AMonsters\common\script\script_entity</Filter>
     </ClInclude>
-    <ClInclude Include="script_entity_space.h">
+    <ClInclude Include="script\entities\script_entity_space.h">
       <Filter>AI\AMonsters\common\script\script_entity</Filter>
     </ClInclude>
-    <ClInclude Include="script_object.h">
+    <ClInclude Include="script\entities\script_object.h">
       <Filter>AI\AMonsters\common\script\script_object</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\BaseMonster\base_monster.h">
@@ -4431,97 +4431,97 @@
     <ClInclude Include="ai\stalker\stalker_sound_data_inline.h">
       <Filter>AI\AMonsters\humans\stalker\SoundUserData</Filter>
     </ClInclude>
-    <ClInclude Include="script_bind_macroses.h">
+    <ClInclude Include="script\script_bind_macroses.h">
       <Filter>ScriptClasses</Filter>
     </ClInclude>
-    <ClInclude Include="script_abstract_action.h">
+    <ClInclude Include="script\actions\script_abstract_action.h">
       <Filter>ScriptClasses\ScriptActions\script_abstract_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_movement_action.h">
+    <ClInclude Include="script\actions\script_movement_action.h">
       <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_movement_action_inline.h">
+    <ClInclude Include="script\actions\script_movement_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_watch_action.h">
+    <ClInclude Include="script\actions\script_watch_action.h">
       <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_watch_action_inline.h">
+    <ClInclude Include="script\actions\script_watch_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_animation_action.h">
+    <ClInclude Include="script\actions\script_animation_action.h">
       <Filter>ScriptClasses\ScriptActions\acript_animation_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_animation_action_inline.h">
+    <ClInclude Include="script\actions\script_animation_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\acript_animation_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_sound_action.h">
+    <ClInclude Include="script\actions\script_sound_action.h">
       <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_sound_action_inline.h">
+    <ClInclude Include="script\actions\script_sound_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_particle_action.h">
+    <ClInclude Include="script\actions\script_particle_action.h">
       <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_particle_action_inline.h">
+    <ClInclude Include="script\actions\script_particle_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
     </ClInclude>
-    <ClInclude Include="particle_params.h">
+    <ClInclude Include="script\actions\particle_params.h">
       <Filter>ScriptClasses\ScriptActions\script_particle_action\particle_params</Filter>
     </ClInclude>
-    <ClInclude Include="script_object_action.h">
+    <ClInclude Include="script\actions\script_object_action.h">
       <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_object_action_inline.h">
+    <ClInclude Include="script\actions\script_object_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_action_condition.h">
+    <ClInclude Include="script\actions\script_action_condition.h">
       <Filter>ScriptClasses\ScriptActions\script_action_condition</Filter>
     </ClInclude>
-    <ClInclude Include="script_action_condition_inline.h">
+    <ClInclude Include="script\actions\script_action_condition_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_action_condition</Filter>
     </ClInclude>
-    <ClInclude Include="script_monster_action.h">
+    <ClInclude Include="script\actions\script_monster_action.h">
       <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_monster_action_inline.h">
+    <ClInclude Include="script\actions\script_monster_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_entity_action.h">
+    <ClInclude Include="script\actions\script_entity_action.h">
       <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_entity_action_inline.h">
+    <ClInclude Include="script\actions\script_entity_action_inline.h">
       <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
     </ClInclude>
-    <ClInclude Include="script_binder_object.h">
+    <ClInclude Include="script\script_binder_object.h">
       <Filter>ScriptClasses\ScriptBinderObject</Filter>
     </ClInclude>
-    <ClInclude Include="script_binder_object_wrapper.h">
+    <ClInclude Include="script\script_binder_object_wrapper.h">
       <Filter>ScriptClasses\ScriptBinderObject\ScriptBinderObjectWrapper</Filter>
     </ClInclude>
-    <ClInclude Include="script_effector.h">
+    <ClInclude Include="script\script_effector.h">
       <Filter>ScriptClasses\ScriptEffector</Filter>
     </ClInclude>
-    <ClInclude Include="script_effector_inline.h">
+    <ClInclude Include="script\script_effector_inline.h">
       <Filter>ScriptClasses\ScriptEffector</Filter>
     </ClInclude>
-    <ClInclude Include="script_effector_wrapper.h">
+    <ClInclude Include="script\script_effector_wrapper.h">
       <Filter>ScriptClasses\ScriptEffector\ScriptEffectorWrapper</Filter>
     </ClInclude>
-    <ClInclude Include="script_effector_wrapper_inline.h">
+    <ClInclude Include="script\script_effector_wrapper_inline.h">
       <Filter>ScriptClasses\ScriptEffector\ScriptEffectorWrapper</Filter>
     </ClInclude>
-    <ClInclude Include="script_game_object.h">
+    <ClInclude Include="script\game_object\script_game_object.h">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClInclude>
-    <ClInclude Include="script_game_object_impl.h">
+    <ClInclude Include="script\game_object\script_game_object_impl.h">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClInclude>
-    <ClInclude Include="script_hit.h">
+    <ClInclude Include="script\script_hit.h">
       <Filter>ScriptClasses\ScriptHit</Filter>
     </ClInclude>
-    <ClInclude Include="script_hit_inline.h">
+    <ClInclude Include="script\script_hit_inline.h">
       <Filter>ScriptClasses\ScriptHit</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\script_ini_file.h">
@@ -4542,28 +4542,28 @@
     <ClInclude Include="..\xrServerEntities\script_rtoken_list_inline.h">
       <Filter>ScriptClasses\ScriptIniFile\ScriptRTokenList</Filter>
     </ClInclude>
-    <ClInclude Include="script_monster_hit_info.h">
+    <ClInclude Include="script\script_monster_hit_info.h">
       <Filter>ScriptClasses\ScriptMonsterHitInfo</Filter>
     </ClInclude>
-    <ClInclude Include="script_sound_info.h">
+    <ClInclude Include="script\script_sound_info.h">
       <Filter>ScriptClasses\ScriptSoundInfo</Filter>
     </ClInclude>
-    <ClInclude Include="ScriptXMLInit.h">
+    <ClInclude Include="script\ui\ScriptXMLInit.h">
       <Filter>ScriptClasses\UI</Filter>
     </ClInclude>
-    <ClInclude Include="base_client_classes_wrappers.h">
+    <ClInclude Include="script\base_client_classes_wrappers.h">
       <Filter>ScriptClasses\BaseClientClasses</Filter>
     </ClInclude>
-    <ClInclude Include="script_particles.h">
+    <ClInclude Include="script\script_particles.h">
       <Filter>ScriptClasses\ScriptParticles</Filter>
     </ClInclude>
-    <ClInclude Include="script_particles_inline.h">
+    <ClInclude Include="script\script_particles_inline.h">
       <Filter>ScriptClasses\ScriptParticles</Filter>
     </ClInclude>
-    <ClInclude Include="script_sound.h">
+    <ClInclude Include="script\script_sound.h">
       <Filter>ScriptClasses\ScriptSound</Filter>
     </ClInclude>
-    <ClInclude Include="script_sound_inline.h">
+    <ClInclude Include="script\script_sound_inline.h">
       <Filter>ScriptClasses\ScriptSound</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\ai_sounds.h">
@@ -4620,10 +4620,10 @@
     <ClInclude Include="effects\DynamicHeightMap.h">
       <Filter>Core\Client\Effects\Core</Filter>
     </ClInclude>
-    <ClInclude Include="GamePersistent.h">
+    <ClInclude Include="level\GamePersistent.h">
       <Filter>Core\Client\Game Persistent</Filter>
     </ClInclude>
-    <ClInclude Include="Level.h">
+    <ClInclude Include="level\Level.h">
       <Filter>Core\Client\Level</Filter>
     </ClInclude>
     <ClInclude Include="items\weapons\ballistics\Level_Bullet_Manager.h">
@@ -4659,19 +4659,19 @@
     <ClInclude Include="ai\hierarchy\group_hierarchy_holder_inline.h">
       <Filter>Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder</Filter>
     </ClInclude>
-    <ClInclude Include="client_spawn_manager.h">
+    <ClInclude Include="level\client_spawn_manager.h">
       <Filter>Core\Client\Level\ClientSpawnManager</Filter>
     </ClInclude>
-    <ClInclude Include="client_spawn_manager_inline.h">
+    <ClInclude Include="level\client_spawn_manager_inline.h">
       <Filter>Core\Client\Level\ClientSpawnManager</Filter>
     </ClInclude>
-    <ClInclude Include="autosave_manager.h">
+    <ClInclude Include="level\save\autosave_manager.h">
       <Filter>Core\Client\Level\AutosaveManager</Filter>
     </ClInclude>
-    <ClInclude Include="autosave_manager_inline.h">
+    <ClInclude Include="level\save\autosave_manager_inline.h">
       <Filter>Core\Client\Level\AutosaveManager</Filter>
     </ClInclude>
-    <ClInclude Include="level_sounds.h">
+    <ClInclude Include="level\level_sounds.h">
       <Filter>Core\Client\Level\Level Sounds</Filter>
     </ClInclude>
     <ClInclude Include="debug\debug_renderer.h">
@@ -4680,10 +4680,10 @@
     <ClInclude Include="debug\debug_renderer_inline.h">
       <Filter>Core\Client\Level\Debug Renderer</Filter>
     </ClInclude>
-    <ClInclude Include="GlobalFeelTouch.hpp">
+    <ClInclude Include="level\GlobalFeelTouch.hpp">
       <Filter>Core\Client\Level\GlobalFeelTouch</Filter>
     </ClInclude>
-    <ClInclude Include="Level_network_map_sync.h">
+    <ClInclude Include="level\network\Level_network_map_sync.h">
       <Filter>Core\Client\Level\LevelMapSync</Filter>
     </ClInclude>
     <ClInclude Include="debug\level_debug.h">
@@ -4809,7 +4809,7 @@
     <ClInclude Include="objects\HangingLamp.h">
       <Filter>Core\Client\Objects\hanging_lamp</Filter>
     </ClInclude>
-    <ClInclude Include="InfoPortion.h">
+    <ClInclude Include="gameplay\InfoPortion.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\InfoPortionDefs.h">
@@ -4818,55 +4818,55 @@
     <ClInclude Include="..\xrServerEntities\xml_str_id_loader.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="GameTask.h">
+    <ClInclude Include="gameplay\tasks\GameTask.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClInclude>
-    <ClInclude Include="GameTaskDefs.h">
+    <ClInclude Include="gameplay\tasks\GameTaskDefs.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClInclude>
-    <ClInclude Include="GametaskManager.h">
+    <ClInclude Include="gameplay\tasks\GametaskManager.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClInclude>
-    <ClInclude Include="encyclopedia_article.h">
+    <ClInclude Include="gameplay\encyclopedia\encyclopedia_article.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\encyclopedia</Filter>
     </ClInclude>
-    <ClInclude Include="encyclopedia_article_defs.h">
+    <ClInclude Include="gameplay\encyclopedia\encyclopedia_article_defs.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\encyclopedia</Filter>
     </ClInclude>
-    <ClInclude Include="AI_PhraseDialogManager.h">
+    <ClInclude Include="gameplay\dialogs\AI_PhraseDialogManager.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="Phrase.h">
+    <ClInclude Include="gameplay\dialogs\Phrase.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="PhraseDialog.h">
+    <ClInclude Include="gameplay\dialogs\PhraseDialog.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="PhraseDialogDefs.h">
+    <ClInclude Include="gameplay\dialogs\PhraseDialogDefs.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="PhraseDialogManager.h">
+    <ClInclude Include="gameplay\dialogs\PhraseDialogManager.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="PhraseScript.h">
+    <ClInclude Include="gameplay\dialogs\PhraseScript.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="game_news.h">
+    <ClInclude Include="gameplay\news\game_news.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\news</Filter>
     </ClInclude>
-    <ClInclude Include="actor_statistic_defs.h">
+    <ClInclude Include="gameplay\statistics\actor_statistic_defs.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\statistics</Filter>
     </ClInclude>
-    <ClInclude Include="actor_statistic_mgr.h">
+    <ClInclude Include="gameplay\statistics\actor_statistic_mgr.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\statistics</Filter>
     </ClInclude>
-    <ClInclude Include="map_location.h">
+    <ClInclude Include="gameplay\map\map_location.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClInclude>
-    <ClInclude Include="map_location_defs.h">
+    <ClInclude Include="gameplay\map\map_location_defs.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClInclude>
-    <ClInclude Include="map_manager.h">
+    <ClInclude Include="gameplay\map\map_manager.h">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClInclude>
     <ClInclude Include="inventory\Inventory.h">
@@ -4911,7 +4911,7 @@
     <ClInclude Include="inventory\InventoryOwner.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner</Filter>
     </ClInclude>
-    <ClInclude Include="character_community.h">
+    <ClInclude Include="gameplay\relations\character_community.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\character_info.h">
@@ -4920,10 +4920,10 @@
     <ClInclude Include="..\xrServerEntities\character_info_defs.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="character_rank.h">
+    <ClInclude Include="gameplay\relations\character_rank.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="character_reputation.h">
+    <ClInclude Include="gameplay\relations\character_reputation.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
     <ClInclude Include="utils\ini_id_loader.h">
@@ -4932,19 +4932,19 @@
     <ClInclude Include="utils\ini_table_loader.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="monster_community.h">
+    <ClInclude Include="gameplay\relations\monster_community.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\specific_character.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="relation_registry.h">
+    <ClInclude Include="gameplay\relations\relation_registry.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClInclude>
-    <ClInclude Include="relation_registry_defs.h">
+    <ClInclude Include="gameplay\relations\relation_registry_defs.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClInclude>
-    <ClInclude Include="relation_registry_inline.h">
+    <ClInclude Include="gameplay\relations\relation_registry_inline.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClInclude>
     <ClInclude Include="trade\trade_bool_parameters.h">
@@ -5412,22 +5412,22 @@
     <ClInclude Include="utils\static_cast_checked.hpp">
       <Filter>Core\Common\debug\static_cast_checked</Filter>
     </ClInclude>
-    <ClInclude Include="xrClientsPool.h">
+    <ClInclude Include="server\xrClientsPool.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
-    <ClInclude Include="xrServer.h">
+    <ClInclude Include="server\xrServer.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
-    <ClInclude Include="xrServer_info.h">
+    <ClInclude Include="server\xrServer_info.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\xrServer_Space.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
-    <ClInclude Include="xrServer_updates_compressor.h">
+    <ClInclude Include="server\xrServer_updates_compressor.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
-    <ClInclude Include="xrServerMapSync.h">
+    <ClInclude Include="server\xrServerMapSync.h">
       <Filter>Core\Server</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\ItemListTypes.h">
@@ -5436,34 +5436,34 @@
     <ClInclude Include="..\xrServerEntities\xrEProps.h">
       <Filter>Core\Server\Editor</Filter>
     </ClInclude>
-    <ClInclude Include="game_base.h">
+    <ClInclude Include="game\game_base.h">
       <Filter>Core\Server\Games</Filter>
     </ClInclude>
-    <ClInclude Include="game_base_kill_type.h">
+    <ClInclude Include="game\game_base_kill_type.h">
       <Filter>Core\Server\Games</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\game_base_space.h">
       <Filter>Core\Server\Games</Filter>
     </ClInclude>
-    <ClInclude Include="game_cl_single.h">
+    <ClInclude Include="game\game_cl_single.h">
       <Filter>Core\Server\Games\client\single</Filter>
     </ClInclude>
-    <ClInclude Include="game_cl_base.h">
+    <ClInclude Include="game\game_cl_base.h">
       <Filter>Core\Server\Games\client\base</Filter>
     </ClInclude>
     <ClInclude Include="utils\configs_common.h">
       <Filter>Core\Server\Games\client\mp\anticheat</Filter>
     </ClInclude>
-    <ClInclude Include="game_sv_event_queue.h">
+    <ClInclude Include="game\game_sv_event_queue.h">
       <Filter>Core\Server\Games\server</Filter>
     </ClInclude>
-    <ClInclude Include="game_sv_item_respawner.h">
+    <ClInclude Include="game\game_sv_item_respawner.h">
       <Filter>Core\Server\Games\server</Filter>
     </ClInclude>
     <ClInclude Include="utils\xr_time.h">
       <Filter>Core\Server\Games\server</Filter>
     </ClInclude>
-    <ClInclude Include="game_sv_single.h">
+    <ClInclude Include="game\game_sv_single.h">
       <Filter>Core\Server\Games\server\single</Filter>
     </ClInclude>
     <ClInclude Include="utils\gsc_dsigned_ltx.h">
@@ -5475,10 +5475,10 @@
     <ClInclude Include="utils\mixed_delegate_unique_tags.h">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClInclude>
-    <ClInclude Include="player_account.h">
+    <ClInclude Include="game\player_account.h">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClInclude>
-    <ClInclude Include="id_generator.h">
+    <ClInclude Include="server\id_generator.h">
       <Filter>Core\Server\ID_Generator</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\gametype_chooser.h">
@@ -5523,22 +5523,22 @@
     <ClInclude Include="..\xrServerEntities\xrServer_Objects_Alife_Smartcovers.h">
       <Filter>Core\Server\ServerEntities\objects_alife_smartcover</Filter>
     </ClInclude>
-    <ClInclude Include="xrServer_svclient_validation.h">
+    <ClInclude Include="server\xrServer_svclient_validation.h">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClInclude>
-    <ClInclude Include="file_transfer.h">
+    <ClInclude Include="server\filetransfer\file_transfer.h">
       <Filter>Core\Server\filetransfer</Filter>
     </ClInclude>
-    <ClInclude Include="filereceiver_node.h">
+    <ClInclude Include="server\filetransfer\filereceiver_node.h">
       <Filter>Core\Server\filetransfer</Filter>
     </ClInclude>
-    <ClInclude Include="filetransfer_common.h">
+    <ClInclude Include="server\filetransfer\filetransfer_common.h">
       <Filter>Core\Server\filetransfer</Filter>
     </ClInclude>
-    <ClInclude Include="filetransfer_node.h">
+    <ClInclude Include="server\filetransfer\filetransfer_node.h">
       <Filter>Core\Server\filetransfer</Filter>
     </ClInclude>
-    <ClInclude Include="UIDialogHolder.h">
+    <ClInclude Include="ui\UIDialogHolder.h">
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIInventoryUpgradeWnd.h">
@@ -5559,7 +5559,7 @@
     <ClInclude Include="ui\map_hint.h">
       <Filter>UI\Common\PDA\MAP</Filter>
     </ClInclude>
-    <ClInclude Include="map_spot.h">
+    <ClInclude Include="ui\map_spot.h">
       <Filter>UI\Common\PDA\MAP</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIMap.h">
@@ -5640,13 +5640,13 @@
     <ClInclude Include="ui\UIPdaMsgListItem.h">
       <Filter>UI\Common\MainIngame</Filter>
     </ClInclude>
-    <ClInclude Include="UIZoneMap.h">
+    <ClInclude Include="ui\UIZoneMap.h">
       <Filter>UI\Common\MainIngame</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIOptConCom.h">
       <Filter>UI\Common\OptionsConsoleCommands</Filter>
     </ClInclude>
-    <ClInclude Include="MainMenu.h">
+    <ClInclude Include="ui\MainMenu.h">
       <Filter>UI\Common\MainMenu</Filter>
     </ClInclude>
     <ClInclude Include="ui\MMSound.h">
@@ -5703,19 +5703,19 @@
     <ClInclude Include="ui\UIDragDropReferenceList.h">
       <Filter>UI\UIWindows\DragDrop</Filter>
     </ClInclude>
-    <ClInclude Include="HitMarker.h">
+    <ClInclude Include="ui\hud\HitMarker.h">
       <Filter>UI\HUD</Filter>
     </ClInclude>
-    <ClInclude Include="HUDManager.h">
+    <ClInclude Include="ui\hud\HUDManager.h">
       <Filter>UI\HUD</Filter>
     </ClInclude>
-    <ClInclude Include="UIGameCustom.h">
+    <ClInclude Include="ui\game\UIGameCustom.h">
       <Filter>UI\GameTypes\GameCustom</Filter>
     </ClInclude>
-    <ClInclude Include="UIGameSP.h">
+    <ClInclude Include="ui\game\UIGameSP.h">
       <Filter>UI\GameTypes\Single</Filter>
     </ClInclude>
-    <ClInclude Include="player_name_modifyer.h">
+    <ClInclude Include="ui\multiplayer\player_name_modifyer.h">
       <Filter>UI\Multiplayer\MM_MP\CDkey</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIChatWnd.h">
@@ -5736,10 +5736,10 @@
     <ClInclude Include="ui\UIStatix.h">
       <Filter>UI\Multiplayer\team_skin_info\SkinSelector</Filter>
     </ClInclude>
-    <ClInclude Include="HUDCrosshair.h">
+    <ClInclude Include="ui\HUDCrosshair.h">
       <Filter>UI\Cursor</Filter>
     </ClInclude>
-    <ClInclude Include="HUDTarget.h">
+    <ClInclude Include="ui\HUDTarget.h">
       <Filter>UI\Cursor</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIGameTutorial.h">
@@ -5919,7 +5919,7 @@
     <ClInclude Include="ui\UIWarState.h">
       <Filter>UI\Common\PDA\FractionWar</Filter>
     </ClInclude>
-    <ClInclude Include="game_type.h" />
+    <ClInclude Include="game\game_type.h" />
     <ClInclude Include="..\xrEngine\WaveForm.h">
       <Filter>Core\Server\Editor</Filter>
     </ClInclude>
@@ -5941,10 +5941,10 @@
     <ClInclude Include="ui\UIActorInfo.h">
       <Filter>UI\Common\PDA\Statistics &amp; Rankings</Filter>
     </ClInclude>
-    <ClInclude Include="game_sv_base.h">
+    <ClInclude Include="game\game_sv_base.h">
       <Filter>Core\Server\Games\server\base</Filter>
     </ClInclude>
-    <ClInclude Include="game_sv_base_console_vars.h">
+    <ClInclude Include="game\game_sv_base_console_vars.h">
       <Filter>Core\Server\Games\server\base</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIOutfitSlot.h">
@@ -5968,7 +5968,7 @@
     <ClInclude Include="items\explosives\Explosive.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Explosives</Filter>
     </ClInclude>
-    <ClInclude Include="UITimeDilator.h">
+    <ClInclude Include="ui\UITimeDilator.h">
       <Filter>UI\Common\InventoryUtilities</Filter>
     </ClInclude>
     <ClInclude Include="ui\UIMapFilters.h">
@@ -6483,13 +6483,13 @@
     <ClCompile Include="AI\ai_monsters_misc.cpp">
       <Filter>AI\AMonsters\common\miscellaneous</Filter>
     </ClCompile>
-    <ClCompile Include="script_binder.cpp">
+    <ClCompile Include="script\entities\script_binder.cpp">
       <Filter>AI\AMonsters\common\script\script_binder</Filter>
     </ClCompile>
-    <ClCompile Include="script_entity.cpp">
+    <ClCompile Include="script\entities\script_entity.cpp">
       <Filter>AI\AMonsters\common\script\script_entity</Filter>
     </ClCompile>
-    <ClCompile Include="script_object.cpp">
+    <ClCompile Include="script\entities\script_object.cpp">
       <Filter>AI\AMonsters\common\script\script_object</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\BaseMonster\base_monster.cpp">
@@ -7167,73 +7167,73 @@
     <ClCompile Include="ai\stalker\ai_stalker_script_entity.cpp">
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
-    <ClCompile Include="script_movement_action.cpp">
+    <ClCompile Include="script\actions\script_movement_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_movement_action_script.cpp">
+    <ClCompile Include="script\actions\script_movement_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_watch_action.cpp">
+    <ClCompile Include="script\actions\script_watch_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_watch_action_script.cpp">
+    <ClCompile Include="script\actions\script_watch_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_animation_action_script.cpp">
+    <ClCompile Include="script\actions\script_animation_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\acript_animation_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_sound_action.cpp">
+    <ClCompile Include="script\actions\script_sound_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_sound_action_script.cpp">
+    <ClCompile Include="script\actions\script_sound_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_particle_action.cpp">
+    <ClCompile Include="script\actions\script_particle_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_particle_action_script.cpp">
+    <ClCompile Include="script\actions\script_particle_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
     </ClCompile>
-    <ClCompile Include="particle_params_script.cpp">
+    <ClCompile Include="script\actions\particle_params_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_particle_action\particle_params</Filter>
     </ClCompile>
-    <ClCompile Include="script_object_action.cpp">
+    <ClCompile Include="script\actions\script_object_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_object_action_script.cpp">
+    <ClCompile Include="script\actions\script_object_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_action_condition_script.cpp">
+    <ClCompile Include="script\actions\script_action_condition_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_action_condition</Filter>
     </ClCompile>
-    <ClCompile Include="script_monster_action.cpp">
+    <ClCompile Include="script\actions\script_monster_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_monster_action_script.cpp">
+    <ClCompile Include="script\actions\script_monster_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_entity_action.cpp">
+    <ClCompile Include="script\actions\script_entity_action.cpp">
       <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_entity_action_script.cpp">
+    <ClCompile Include="script\actions\script_entity_action_script.cpp">
       <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
     </ClCompile>
-    <ClCompile Include="script_binder_object.cpp">
+    <ClCompile Include="script\script_binder_object.cpp">
       <Filter>ScriptClasses\ScriptBinderObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_binder_object_script.cpp">
+    <ClCompile Include="script\script_binder_object_script.cpp">
       <Filter>ScriptClasses\ScriptBinderObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_binder_object_wrapper.cpp">
+    <ClCompile Include="script\script_binder_object_wrapper.cpp">
       <Filter>ScriptClasses\ScriptBinderObject\ScriptBinderObjectWrapper</Filter>
     </ClCompile>
-    <ClCompile Include="script_effector.cpp">
+    <ClCompile Include="script\script_effector.cpp">
       <Filter>ScriptClasses\ScriptEffector</Filter>
     </ClCompile>
-    <ClCompile Include="script_effector_script.cpp">
+    <ClCompile Include="script\script_effector_script.cpp">
       <Filter>ScriptClasses\ScriptEffector</Filter>
     </ClCompile>
-    <ClCompile Include="script_effector_wrapper.cpp">
+    <ClCompile Include="script\script_effector_wrapper.cpp">
       <Filter>ScriptClasses\ScriptEffector\ScriptEffectorWrapper</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\script_flags_script.cpp">
@@ -7245,49 +7245,49 @@
     <ClCompile Include="..\xrServerEntities\script_fvector_script.cpp">
       <Filter>ScriptClasses\ScriptFvector</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object.cpp">
+    <ClCompile Include="script\game_object\script_game_object.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object2.cpp">
+    <ClCompile Include="script\game_object\script_game_object2.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object3.cpp">
+    <ClCompile Include="script\game_object\script_game_object3.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object4.cpp">
+    <ClCompile Include="script\game_object\script_game_object4.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_inventory_owner.cpp">
+    <ClCompile Include="script\game_object\script_game_object_inventory_owner.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_script.cpp">
+    <ClCompile Include="script\game_object\script_game_object_script.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_script2.cpp">
+    <ClCompile Include="script\game_object\script_game_object_script2.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_script3.cpp">
+    <ClCompile Include="script\game_object\script_game_object_script3.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_script_trader.cpp">
+    <ClCompile Include="script\game_object\script_game_object_script_trader.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_smart_covers.cpp">
+    <ClCompile Include="script\game_object\script_game_object_smart_covers.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_trader.cpp">
+    <ClCompile Include="script\game_object\script_game_object_trader.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_use.cpp">
+    <ClCompile Include="script\game_object\script_game_object_use.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_game_object_use2.cpp">
+    <ClCompile Include="script\game_object\script_game_object_use2.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script_hit.cpp">
+    <ClCompile Include="script\script_hit.cpp">
       <Filter>ScriptClasses\ScriptHit</Filter>
     </ClCompile>
-    <ClCompile Include="script_hit_script.cpp">
+    <ClCompile Include="script\script_hit_script.cpp">
       <Filter>ScriptClasses\ScriptHit</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\script_ini_file.cpp">
@@ -7305,43 +7305,43 @@
     <ClCompile Include="..\xrServerEntities\script_rtoken_list_script.cpp">
       <Filter>ScriptClasses\ScriptIniFile\ScriptRTokenList</Filter>
     </ClCompile>
-    <ClCompile Include="script_monster_hit_info_script.cpp">
+    <ClCompile Include="script\script_monster_hit_info_script.cpp">
       <Filter>ScriptClasses\ScriptMonsterHitInfo</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\script_net_packet_script.cpp">
       <Filter>ScriptClasses\ScriptNetPacket</Filter>
     </ClCompile>
-    <ClCompile Include="script_sound_info_script.cpp">
+    <ClCompile Include="script\script_sound_info_script.cpp">
       <Filter>ScriptClasses\ScriptSoundInfo</Filter>
     </ClCompile>
-    <ClCompile Include="ScriptXMLInit.cpp">
+    <ClCompile Include="script\ui\ScriptXMLInit.cpp">
       <Filter>ScriptClasses\UI</Filter>
     </ClCompile>
-    <ClCompile Include="ui_export_script.cpp">
+    <ClCompile Include="script\ui\ui_export_script.cpp">
       <Filter>ScriptClasses\UI</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\script_reader_script.cpp">
       <Filter>ScriptClasses\ScriptReader</Filter>
     </ClCompile>
-    <ClCompile Include="fs_registrator_script.cpp">
+    <ClCompile Include="script\fs_registrator_script.cpp">
       <Filter>ScriptClasses\ScriptFS</Filter>
     </ClCompile>
-    <ClCompile Include="base_client_classes_script.cpp">
+    <ClCompile Include="script\base_client_classes_script.cpp">
       <Filter>ScriptClasses\BaseClientClasses</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\script_fcolor_script.cpp">
       <Filter>ScriptClasses\ScriptFcolor</Filter>
     </ClCompile>
-    <ClCompile Include="script_particles.cpp">
+    <ClCompile Include="script\script_particles.cpp">
       <Filter>ScriptClasses\ScriptParticles</Filter>
     </ClCompile>
-    <ClCompile Include="script_particles_script.cpp">
+    <ClCompile Include="script\script_particles_script.cpp">
       <Filter>ScriptClasses\ScriptParticles</Filter>
     </ClCompile>
-    <ClCompile Include="script_sound.cpp">
+    <ClCompile Include="script\script_sound.cpp">
       <Filter>ScriptClasses\ScriptSound</Filter>
     </ClCompile>
-    <ClCompile Include="script_sound_script.cpp">
+    <ClCompile Include="script\script_sound_script.cpp">
       <Filter>ScriptClasses\ScriptSound</Filter>
     </ClCompile>
     <ClCompile Include="ai\sound\ai_sounds.cpp">
@@ -7398,52 +7398,52 @@
     <ClCompile Include="effects\DynamicHeightMap.cpp">
       <Filter>Core\Client\Effects\Core</Filter>
     </ClCompile>
-    <ClCompile Include="GamePersistent.cpp">
+    <ClCompile Include="level\GamePersistent.cpp">
       <Filter>Core\Client\Game Persistent</Filter>
     </ClCompile>
-    <ClCompile Include="Level.cpp">
+    <ClCompile Include="level\Level.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_input.cpp">
+    <ClCompile Include="level\Level_input.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_load.cpp">
+    <ClCompile Include="level\network\Level_load.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="level_map_locations.cpp">
+    <ClCompile Include="level\level_map_locations.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network.cpp">
+    <ClCompile Include="level\network\Level_network.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network_compressed_updates.cpp">
+    <ClCompile Include="level\network\Level_network_compressed_updates.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network_messages.cpp">
+    <ClCompile Include="level\network\Level_network_messages.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network_spawn.cpp">
+    <ClCompile Include="level\network\Level_network_spawn.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network_start_client.cpp">
+    <ClCompile Include="level\network\Level_network_start_client.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="level_script.cpp">
+    <ClCompile Include="level\level_script.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_secure_messaging.cpp">
+    <ClCompile Include="level\network\Level_secure_messaging.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_SLS_Default.cpp">
+    <ClCompile Include="level\save\Level_SLS_Default.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_SLS_Load.cpp">
+    <ClCompile Include="level\save\Level_SLS_Load.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_SLS_Save.cpp">
+    <ClCompile Include="level\save\Level_SLS_Save.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
-    <ClCompile Include="Level_start.cpp">
+    <ClCompile Include="level\network\Level_start.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\ballistics\Level_Bullet_Manager.cpp">
@@ -7467,25 +7467,25 @@
     <ClCompile Include="ai\hierarchy\group_hierarchy_holder.cpp">
       <Filter>Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder</Filter>
     </ClCompile>
-    <ClCompile Include="client_spawn_manager.cpp">
+    <ClCompile Include="level\client_spawn_manager.cpp">
       <Filter>Core\Client\Level\ClientSpawnManager</Filter>
     </ClCompile>
-    <ClCompile Include="client_spawn_manager_script.cpp">
+    <ClCompile Include="level\client_spawn_manager_script.cpp">
       <Filter>Core\Client\Level\ClientSpawnManager</Filter>
     </ClCompile>
-    <ClCompile Include="autosave_manager.cpp">
+    <ClCompile Include="level\save\autosave_manager.cpp">
       <Filter>Core\Client\Level\AutosaveManager</Filter>
     </ClCompile>
-    <ClCompile Include="level_sounds.cpp">
+    <ClCompile Include="level\level_sounds.cpp">
       <Filter>Core\Client\Level\Level Sounds</Filter>
     </ClCompile>
     <ClCompile Include="debug\debug_renderer.cpp">
       <Filter>Core\Client\Level\Debug Renderer</Filter>
     </ClCompile>
-    <ClCompile Include="GlobalFeelTouch.cpp">
+    <ClCompile Include="level\GlobalFeelTouch.cpp">
       <Filter>Core\Client\Level\GlobalFeelTouch</Filter>
     </ClCompile>
-    <ClCompile Include="Level_network_map_sync.cpp">
+    <ClCompile Include="level\network\Level_network_map_sync.cpp">
       <Filter>Core\Client\Level\LevelMapSync</Filter>
     </ClCompile>
     <ClCompile Include="debug\level_debug.cpp">
@@ -7626,49 +7626,49 @@
     <ClCompile Include="objects\HangingLamp.cpp">
       <Filter>Core\Client\Objects\hanging_lamp</Filter>
     </ClCompile>
-    <ClCompile Include="InfoPortion.cpp">
+    <ClCompile Include="gameplay\InfoPortion.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="GameTask.cpp">
+    <ClCompile Include="gameplay\tasks\GameTask.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClCompile>
-    <ClCompile Include="GameTask_script.cpp">
+    <ClCompile Include="gameplay\tasks\GameTask_script.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClCompile>
-    <ClCompile Include="GametaskManager.cpp">
+    <ClCompile Include="gameplay\tasks\GametaskManager.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\game tasks</Filter>
     </ClCompile>
-    <ClCompile Include="encyclopedia_article.cpp">
+    <ClCompile Include="gameplay\encyclopedia\encyclopedia_article.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\encyclopedia</Filter>
     </ClCompile>
-    <ClCompile Include="AI_PhraseDialogManager.cpp">
+    <ClCompile Include="gameplay\dialogs\AI_PhraseDialogManager.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="Phrase.cpp">
+    <ClCompile Include="gameplay\dialogs\Phrase.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="PhraseDialog.cpp">
+    <ClCompile Include="gameplay\dialogs\PhraseDialog.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="PhraseDialog_script.cpp">
+    <ClCompile Include="gameplay\dialogs\PhraseDialog_script.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="PhraseDialogManager.cpp">
+    <ClCompile Include="gameplay\dialogs\PhraseDialogManager.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="PhraseScript.cpp">
+    <ClCompile Include="gameplay\dialogs\PhraseScript.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
-    <ClCompile Include="game_news.cpp">
+    <ClCompile Include="gameplay\news\game_news.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\news</Filter>
     </ClCompile>
-    <ClCompile Include="actor_statistic_mgr.cpp">
+    <ClCompile Include="gameplay\statistics\actor_statistic_mgr.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\statistics</Filter>
     </ClCompile>
-    <ClCompile Include="map_location.cpp">
+    <ClCompile Include="gameplay\map\map_location.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClCompile>
-    <ClCompile Include="map_manager.cpp">
+    <ClCompile Include="gameplay\map\map_manager.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\map</Filter>
     </ClCompile>
     <ClCompile Include="mp\client\intents.cpp">
@@ -7776,31 +7776,31 @@
     <ClCompile Include="inventory\InventoryOwner.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner</Filter>
     </ClCompile>
-    <ClCompile Include="character_community.cpp">
+    <ClCompile Include="gameplay\relations\character_community.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\character_info.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
-    <ClCompile Include="character_rank.cpp">
+    <ClCompile Include="gameplay\relations\character_rank.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
-    <ClCompile Include="character_reputation.cpp">
+    <ClCompile Include="gameplay\relations\character_reputation.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
-    <ClCompile Include="monster_community.cpp">
+    <ClCompile Include="gameplay\relations\monster_community.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\specific_character.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
-    <ClCompile Include="relation_registry.cpp">
+    <ClCompile Include="gameplay\relations\relation_registry.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClCompile>
-    <ClCompile Include="relation_registry_actions.cpp">
+    <ClCompile Include="gameplay\relations\relation_registry_actions.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClCompile>
-    <ClCompile Include="relation_registry_fights.cpp">
+    <ClCompile Include="gameplay\relations\relation_registry_fights.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
     </ClCompile>
     <ClCompile Include="trade\trade_parameters.cpp">
@@ -8250,55 +8250,55 @@
     <ClCompile Include="utils\static_cast_checked_test.cpp">
       <Filter>Core\Common\debug\static_cast_checked</Filter>
     </ClCompile>
-    <ClCompile Include="xrClientsPool.cpp">
+    <ClCompile Include="server\xrClientsPool.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
     <ClCompile Include="xrGame.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer.cpp">
+    <ClCompile Include="server\xrServer.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_balance.cpp">
+    <ClCompile Include="server\xrServer_balance.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_info.cpp">
+    <ClCompile Include="server\xrServer_info.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_updates_compressor.cpp">
+    <ClCompile Include="server\xrServer_updates_compressor.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="xrServerMapSync.cpp">
+    <ClCompile Include="server\xrServerMapSync.cpp">
       <Filter>Core\Server</Filter>
     </ClCompile>
-    <ClCompile Include="game_base.cpp">
+    <ClCompile Include="game\game_base.cpp">
       <Filter>Core\Server\Games</Filter>
     </ClCompile>
-    <ClCompile Include="game_cl_single.cpp">
+    <ClCompile Include="game\game_cl_single.cpp">
       <Filter>Core\Server\Games\client\single</Filter>
     </ClCompile>
-    <ClCompile Include="game_cl_base.cpp">
+    <ClCompile Include="game\game_cl_base.cpp">
       <Filter>Core\Server\Games\client\base</Filter>
     </ClCompile>
     <ClCompile Include="utils\configs_common.cpp">
       <Filter>Core\Server\Games\client\mp\anticheat</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_event_queue.cpp">
+    <ClCompile Include="game\game_sv_event_queue.cpp">
       <Filter>Core\Server\Games\server</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_item_respawner.cpp">
+    <ClCompile Include="game\game_sv_item_respawner.cpp">
       <Filter>Core\Server\Games\server</Filter>
     </ClCompile>
     <ClCompile Include="utils\xr_time.cpp">
       <Filter>Core\Server\Games\server</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_single.cpp">
+    <ClCompile Include="game\game_sv_single.cpp">
       <Filter>Core\Server\Games\server\single</Filter>
     </ClCompile>
     <ClCompile Include="utils\gsc_dsigned_ltx.cpp">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClCompile>
-    <ClCompile Include="player_account.cpp">
+    <ClCompile Include="game\player_account.cpp">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\gametype_chooser.cpp">
@@ -8364,79 +8364,79 @@
     <ClCompile Include="..\xrServerEntities\xrServer_Objects_Alife_Smartcovers_script.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife_smartcover</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_GameExport.cpp">
+    <ClCompile Include="server\xrServer_perform_GameExport.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_migration.cpp">
+    <ClCompile Include="server\xrServer_perform_migration.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_RPgen.cpp">
+    <ClCompile Include="server\xrServer_perform_RPgen.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_sls_default.cpp">
+    <ClCompile Include="server\xrServer_perform_sls_default.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_sls_load.cpp">
+    <ClCompile Include="server\xrServer_perform_sls_load.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_sls_save.cpp">
+    <ClCompile Include="server\xrServer_perform_sls_save.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_perform_transfer.cpp">
+    <ClCompile Include="server\xrServer_perform_transfer.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_secure_messaging.cpp">
+    <ClCompile Include="server\xrServer_secure_messaging.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_sls_clear.cpp">
+    <ClCompile Include="server\xrServer_sls_clear.cpp">
       <Filter>Core\Server\ServerPerform</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_event.cpp">
+    <ClCompile Include="server\xrServer_process_event.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_event_activate.cpp">
+    <ClCompile Include="server\xrServer_process_event_activate.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_event_destroy.cpp">
+    <ClCompile Include="server\xrServer_process_event_destroy.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_event_ownership.cpp">
+    <ClCompile Include="server\xrServer_process_event_ownership.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_event_reject.cpp">
+    <ClCompile Include="server\xrServer_process_event_reject.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_spawn.cpp">
+    <ClCompile Include="server\xrServer_process_spawn.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_process_update.cpp">
+    <ClCompile Include="server\xrServer_process_update.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_svclient_validation.cpp">
+    <ClCompile Include="server\xrServer_svclient_validation.cpp">
       <Filter>Core\Server\ServerProcess</Filter>
     </ClCompile>
-    <ClCompile Include="file_transfer.cpp">
+    <ClCompile Include="server\filetransfer\file_transfer.cpp">
       <Filter>Core\Server\filetransfer</Filter>
     </ClCompile>
-    <ClCompile Include="filereceiver_node.cpp">
+    <ClCompile Include="server\filetransfer\filereceiver_node.cpp">
       <Filter>Core\Server\filetransfer</Filter>
     </ClCompile>
-    <ClCompile Include="filetransfer_node.cpp">
+    <ClCompile Include="server\filetransfer\filetransfer_node.cpp">
       <Filter>Core\Server\filetransfer</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_CL_connect.cpp">
+    <ClCompile Include="server\xrServer_CL_connect.cpp">
       <Filter>Core\Server\ServerConnect</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_CL_disconnect.cpp">
+    <ClCompile Include="server\xrServer_CL_disconnect.cpp">
       <Filter>Core\Server\ServerConnect</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_Connect.cpp">
+    <ClCompile Include="server\xrServer_Connect.cpp">
       <Filter>Core\Server\ServerConnect</Filter>
     </ClCompile>
-    <ClCompile Include="xrServer_Disconnect.cpp">
+    <ClCompile Include="server\xrServer_Disconnect.cpp">
       <Filter>Core\Server\ServerConnect</Filter>
     </ClCompile>
-    <ClCompile Include="UIDialogHolder.cpp">
+    <ClCompile Include="ui\UIDialogHolder.cpp">
       <Filter>UI</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIInventoryUpgradeWnd.cpp">
@@ -8460,10 +8460,10 @@
     <ClCompile Include="ui\map_hint.cpp">
       <Filter>UI\Common\PDA\MAP</Filter>
     </ClCompile>
-    <ClCompile Include="map_script.cpp">
+    <ClCompile Include="ui\map_script.cpp">
       <Filter>UI\Common\PDA\MAP</Filter>
     </ClCompile>
-    <ClCompile Include="map_spot.cpp">
+    <ClCompile Include="ui\map_spot.cpp">
       <Filter>UI\Common\PDA\MAP</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIMap.cpp">
@@ -8544,13 +8544,13 @@
     <ClCompile Include="ui\UIPdaMsgListItem.cpp">
       <Filter>UI\Common\MainIngame</Filter>
     </ClCompile>
-    <ClCompile Include="UIZoneMap.cpp">
+    <ClCompile Include="ui\UIZoneMap.cpp">
       <Filter>UI\Common\MainIngame</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIOptConCom.cpp">
       <Filter>UI\Common\OptionsConsoleCommands</Filter>
     </ClCompile>
-    <ClCompile Include="MainMenu.cpp">
+    <ClCompile Include="ui\MainMenu.cpp">
       <Filter>UI\Common\MainMenu</Filter>
     </ClCompile>
     <ClCompile Include="ui\MMSound.cpp">
@@ -8631,22 +8631,22 @@
     <ClCompile Include="ui\UIDragDropReferenceList.cpp">
       <Filter>UI\UIWindows\DragDrop</Filter>
     </ClCompile>
-    <ClCompile Include="HitMarker.cpp">
+    <ClCompile Include="ui\hud\HitMarker.cpp">
       <Filter>UI\HUD</Filter>
     </ClCompile>
-    <ClCompile Include="HUDManager.cpp">
+    <ClCompile Include="ui\hud\HUDManager.cpp">
       <Filter>UI\HUD</Filter>
     </ClCompile>
-    <ClCompile Include="UIGameCustom.cpp">
+    <ClCompile Include="ui\game\UIGameCustom.cpp">
       <Filter>UI\GameTypes\GameCustom</Filter>
     </ClCompile>
-    <ClCompile Include="UIGameCustom_script.cpp">
+    <ClCompile Include="ui\game\UIGameCustom_script.cpp">
       <Filter>UI\GameTypes\GameCustom</Filter>
     </ClCompile>
-    <ClCompile Include="UIGameSP.cpp">
+    <ClCompile Include="ui\game\UIGameSP.cpp">
       <Filter>UI\GameTypes\Single</Filter>
     </ClCompile>
-    <ClCompile Include="player_name_modifyer.cpp">
+    <ClCompile Include="ui\multiplayer\player_name_modifyer.cpp">
       <Filter>UI\Multiplayer\MM_MP\CDkey</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIChatWnd.cpp">
@@ -8664,10 +8664,10 @@
     <ClCompile Include="ui\UIStatix.cpp">
       <Filter>UI\Multiplayer\team_skin_info\SkinSelector</Filter>
     </ClCompile>
-    <ClCompile Include="HUDCrosshair.cpp">
+    <ClCompile Include="ui\HUDCrosshair.cpp">
       <Filter>UI\Cursor</Filter>
     </ClCompile>
-    <ClCompile Include="HUDTarget.cpp">
+    <ClCompile Include="ui\HUDTarget.cpp">
       <Filter>UI\Cursor</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIGameTutorial.cpp">
@@ -8838,7 +8838,7 @@
     <ClCompile Include="ui\UIWarState.cpp">
       <Filter>UI\Common\PDA\FractionWar</Filter>
     </ClCompile>
-    <ClCompile Include="game_type.cpp" />
+    <ClCompile Include="game\game_type.cpp" />
     <ClCompile Include="ai\monsters\state.cpp">
       <Filter>AI\AMonsters\common\components\State</Filter>
     </ClCompile>
@@ -8860,19 +8860,19 @@
     <ClCompile Include="ui\UIActorInfo.cpp">
       <Filter>UI\Common\PDA\Statistics &amp; Rankings</Filter>
     </ClCompile>
-    <ClCompile Include="game_base_script.cpp">
+    <ClCompile Include="game\game_base_script.cpp">
       <Filter>Core\Server\Games</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_base.cpp">
+    <ClCompile Include="game\game_sv_base.cpp">
       <Filter>Core\Server\Games\server\base</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_base_console_vars.cpp">
+    <ClCompile Include="game\game_sv_base_console_vars.cpp">
       <Filter>Core\Server\Games\server\base</Filter>
     </ClCompile>
-    <ClCompile Include="game_sv_base_script.cpp">
+    <ClCompile Include="game\game_sv_base_script.cpp">
       <Filter>Core\Server\Games\server\base</Filter>
     </ClCompile>
-    <ClCompile Include="game_cl_base_script.cpp">
+    <ClCompile Include="game\game_cl_base_script.cpp">
       <Filter>Core\Server\Games\client\base</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIOutfitSlot.cpp">
@@ -8890,7 +8890,7 @@
     <ClCompile Include="items\outfit\CustomOutfit_script.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
     </ClCompile>
-    <ClCompile Include="UITimeDilator.cpp">
+    <ClCompile Include="ui\UITimeDilator.cpp">
       <Filter>UI\Common\InventoryUtilities</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIMapFilters.cpp">

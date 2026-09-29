@@ -7,9 +7,9 @@
 #include "StdAfx.h"
 #include "GraviArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrMessages.h"
-#include "game_cl_base.h"
+#include "game/game_cl_base.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"
 // extern CPHWorld*	ph_world;

@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "ZoneCampfire.h"
 #include "effects/ParticlesObject.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 #include "xrEngine/LightAnimLibrary.h"
 /*
 CZoneCampfire* g_zone = NULL;

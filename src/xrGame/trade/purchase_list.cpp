@@ -11,7 +11,7 @@
 #include "inventory/InventoryOwner.h"
 #include "objects/base/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "Level.h"
+#include "level/Level.h"
 
 static float min_deficit_factor = .3f;
 

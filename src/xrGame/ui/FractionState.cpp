@@ -11,9 +11,9 @@
 #include "FractionState.h"
 
 #include "actor/Actor.h"
-#include "../character_community.h"
-#include "../character_reputation.h"
-#include "../relation_registry.h"
+#include "gameplay/relations/character_community.h"
+#include "gameplay/relations/character_reputation.h"
+#include "gameplay/relations/relation_registry.h"
 #include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 

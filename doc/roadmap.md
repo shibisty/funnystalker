@@ -6865,6 +6865,21 @@ Jolt (net305); камера — Jolt (net307). Оставались статич
   (проверены все, кроме индекса `.vs`).
 - **Сборка:** пересоздать проект / перезагрузить `xrGame.vcxproj`; xrGame целиком.
 
+### net329 — xrGame по доменам, пачка 4 из 4 (level, game, server, script, gameplay, ui) — раскладка закончена
+
+Пачка 3 (net328) собрана.
+
+- 277 файлов: `level/` (network, save), `game/`, `server/` (filetransfer), `script/` (actions,
+  game_object, entities, ui), `gameplay/` (dialogs, encyclopedia, tasks, map, news, statistics,
+  relations), `ui/` (+ game, hud, multiplayer); правка включений в 439 файлах; проверено 16 610
+  включений, 0 не туда. g++ (облако): 464 единицы — ошибок нет, кроме четырёх вне сборки и до
+  переноса (`LevelFogOfWar`, `UIGame_custom_script`, `UIFrameLine`, `UIFrameRect`). Занятых файлов
+  не было; итог на диске совпадает с облачной копией файл в файл.
+- **Итог раскладки (net326–329):** 1459 файлов из корня `src/xrGame` в 23 папки доменов; в корне —
+  `StdAfx`, `xrGame.cpp/h`, `xrgame_dll_detach.cpp` и файлы сборки. Виртуальные папки VS
+  (`.filters`) прежние — при желании их можно пересобрать по физическим папкам тем же скриптом.
+- **Сборка:** пересоздать проект / перезагрузить `xrGame.vcxproj`; xrGame целиком. Дальше — M2.
+
 **Остаётся в 17:** 17.6 — по замеру: разрез `actor_binder`, мировые места
 чтения `db.actor`, реестры «на игрока»; актёры всех игроков в A-Life.
 

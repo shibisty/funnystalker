@@ -1,13 +1,13 @@
 #include "pch_script.h"
 #include "InventoryBox.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "actor/Actor.h"
 #include "objects/base/game_object_space.h"
 
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "ui/UIActorMenu.h"
-#include "UIGameCustom.h"
+#include "ui/game/UIGameCustom.h"
 #include "inventory/inventory_item.h"
 
 // net173: предмет -> (ящик, время), вынутые на сервере не через окно хоста.

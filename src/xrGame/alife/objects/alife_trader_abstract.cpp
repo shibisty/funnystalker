@@ -14,7 +14,7 @@
 #include "alife/alife_object_registry.h"
 #include "debug/ai/ai_debug.h"
 #include "alife/alife_graph_registry.h"
-#include "xrServer.h"
+#include "server/xrServer.h"
 #include "alife/alife_schedule_registry.h"
 #include "xrServerEntities/xrMessages.h"
 

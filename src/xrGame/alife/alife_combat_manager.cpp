@@ -17,7 +17,7 @@
 #include "alife_object_registry.h"
 #include "alife_spawn_registry.h"
 #include "alife_time_manager.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 
 using namespace ALife;
 

@@ -8,22 +8,22 @@
 #include "ui/UIXmlInit.h"
 #include "xrUICore/XML//UITextureMaster.h"
 
-#include "InfoPortion.h"
-#include "PhraseDialog.h"
-#include "GameTask.h"
-#include "encyclopedia_article.h"
+#include "gameplay/InfoPortion.h"
+#include "gameplay/dialogs/PhraseDialog.h"
+#include "gameplay/tasks/GameTask.h"
+#include "gameplay/encyclopedia/encyclopedia_article.h"
 
 #include "character_info.h"
 #include "specific_character.h"
-#include "character_community.h"
-#include "monster_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
+#include "gameplay/relations/character_community.h"
+#include "gameplay/relations/monster_community.h"
+#include "gameplay/relations/character_rank.h"
+#include "gameplay/relations/character_reputation.h"
 
 #include "xrEngine/profiler.h"
 
 #include "ai/sound/sound_collection_storage.h"
-#include "relation_registry.h"
+#include "gameplay/relations/relation_registry.h"
 #include "script_properties_list_helper.h"
 
 extern CScriptPropertiesListHelper* g_property_list_helper;

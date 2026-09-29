@@ -22,7 +22,7 @@
 
 #include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 void CActor::attach_Vehicle(CHolderCustom* vehicle)
 {

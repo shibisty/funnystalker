@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "xrCore/_quaternion.h"
-#include "base_client_classes_wrappers.h"
+#include "script/base_client_classes_wrappers.h"
 
 void get_matrix_hpb(Fmatrix* self, float* h, float* p, float* b) { self->getHPB(*h, *p, *b); }
 void matrix_transform(Fmatrix* self, Fvector* v) { self->transform(*v); }

@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 
-#include "base_client_classes_wrappers.h"
+#include "script/base_client_classes_wrappers.h"
 
 void CScriptNetPacket::script_register(lua_State* luaState)
 {

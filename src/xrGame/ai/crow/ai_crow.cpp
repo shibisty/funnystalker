@@ -11,14 +11,14 @@
 #include "xrPhysics/PHItemShell.h" // net309: P_build_ObjectShell
 #include "xrPhysics/phvalide.h"
 #include "ai_crow.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "actor/Actor.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "objects/base/game_object_space.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "physics/Hit.h"
 #ifdef DEBUG
 

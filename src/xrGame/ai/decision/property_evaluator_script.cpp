@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "script_property_evaluator_wrapper.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 #include "property_evaluator_const.h"
 
 void CScriptPropertyEvaluatorExport::script_register(lua_State* luaState)

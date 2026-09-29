@@ -5,7 +5,7 @@
 #include "physics/character/PHMovementControl.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "ai/movement/detail_path_manager.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "control_animation_base.h"
 #include "control_direction_base.h"
 #include "control_movement_base.h"

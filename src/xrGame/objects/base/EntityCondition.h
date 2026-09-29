@@ -6,7 +6,7 @@ class CEntityAlive;
 class CLevel;
 
 #include "hit_immunity.h"
-#include "game_type.h"
+#include "game/game_type.h"
 
 struct SHit;
 

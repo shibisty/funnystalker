@@ -3,7 +3,7 @@
 #include "alife_space.h"
 #include "Car.h"
 #include "CarWeapon.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 void CCar::script_register(lua_State* luaState)
 {

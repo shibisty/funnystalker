@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "monster_community.h"
+#include "gameplay/relations/monster_community.h"
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_time_manager.h"

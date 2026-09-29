@@ -5,7 +5,7 @@
 #include "xrEngine/CameraBase.h"
 #include "xrServer_Objects_ALife.h"
 #include "effects/ActorEffector.h"
-#include "Level.h"
+#include "level/Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -24,7 +24,7 @@
 #include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "ui/UIXmlInit.h"
 #include "objects/physics/PhysicsShellHolder.h"
-#include "GamePersistent.h"
+#include "level/GamePersistent.h"
 
 CUIProgressShape* g_MissileForceShape = NULL;
 

@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "script_action_planner_action_wrapper.h"
-#include "script_game_object.h"
+#include "script/game_object/script_game_object.h"
 
 void CScriptActionPlannerActionExport::script_register(lua_State* luaState)
 {
