@@ -5,7 +5,7 @@
 #include "xrEngine/profiler.h"
 #include "ai/monsters/state_manager.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Level.h"
 #include "ai/monsters/control_animation_base.h"

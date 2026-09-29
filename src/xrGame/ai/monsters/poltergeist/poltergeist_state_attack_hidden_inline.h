@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sound_player.h"
+#include "ai/sound/sound_player.h"
 #include "xrCore/_vector3d_ext.h"
 
 #define TEMPLATE_SPECIALIZATION \

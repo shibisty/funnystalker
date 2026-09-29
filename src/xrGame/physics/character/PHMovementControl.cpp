@@ -13,13 +13,13 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IPHWorld.h"
 
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/xr_object.h"
 #include "CaptureBoneCallback.h"
 #include "Level.h"
-#include "PhysicsShellHolder.h"
-#include "Actor.h"
+#include "objects/physics/PhysicsShellHolder.h"
+#include "actor/Actor.h"
 #include "xrCore/xr_token.h"
 #ifdef DEBUG
 #include "debug/PHDebug.h"

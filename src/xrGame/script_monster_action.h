@@ -9,7 +9,7 @@
 #pragma once
 
 #include "script_abstract_action.h"
-#include "ai_monster_space.h"
+#include "ai/monsters/common/ai_monster_space.h"
 
 class CScriptGameObject;
 

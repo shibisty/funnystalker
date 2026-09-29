@@ -8,12 +8,12 @@
 
 #include "StdAfx.h"
 #include "ai_stalker.h"
-#include "PDA.h"
-#include "Inventory.h"
+#include "items/pda/PDA.h"
+#include "inventory/Inventory.h"
 #include "xrServerEntities/xrMessages.h"
-#include "ShootingObject.h"
+#include "items/weapons/ShootingObject.h"
 #include "Level.h"
-#include "ai_monster_space.h"
+#include "ai/monsters/common/ai_monster_space.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 
 using namespace StalkerSpace;

@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "xrGame.h"
-#include "visual_rebind.h"
+#include "objects/base/visual_rebind.h"
 
 #include "GamePersistent.h"
 #include "object_factory.h"
@@ -21,8 +21,8 @@
 
 // Для экспорта постановки: спавн через alife, очередь действий и проверка
 // анимации по скелету объекта.
-#include "ai_space.h"
-#include "alife_simulator.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
 #include "Level.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h" // CScriptGameObject::object() живёт здесь
@@ -33,48 +33,48 @@
 #include "xrServer.h"                    // net87: рассылка правок клиентам
 #include "xrEngine/SdkCamera.h"          // net91: лампы SDK у клиента
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "Inventory.h"
-#include "inventory_item.h"
+#include "inventory/Inventory.h"
+#include "inventory/inventory_item.h"
 #include "script_entity.h"
 #include "ai/stalker/ai_stalker.h"
-#include "object_handler.h"       // руки сталкера: «ничего не делать»
-#include "ai_monster_space.h"    // MonsterSpace::eObjectActionIdle
-#include "stalker_animation_manager.h"
-#include "stalker_movement_manager_smart_cover.h"
-#include "CustomMonster.h"
-#include "EntityCondition.h"
-#include "entity_alive.h"
+#include "ai/object_handler/object_handler.h"       // руки сталкера: «ничего не делать»
+#include "ai/monsters/common/ai_monster_space.h"    // MonsterSpace::eObjectActionIdle
+#include "ai/stalker/stalker_animation_manager.h"
+#include "ai/stalker/stalker_movement_manager_smart_cover.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "objects/base/EntityCondition.h"
+#include "objects/base/entity_alive.h"
 
 // Для постановки: инвентарь NPC, его здоровье, руки и реплики.
-#include "InventoryOwner.h"
-#include "alife_simulator.h"
+#include "inventory/InventoryOwner.h"
+#include "alife/alife_simulator.h"
 
 // Для перетаскивания: три разных способа переставить объект и серверная копия.
-#include "Actor.h"
-#include "PhysicsShellHolder.h"
+#include "actor/Actor.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "physics/character/CharacterPhysicsSupport.h"   // in_ChangeVisual при смене визуала
 
 #include "Include/xrRender/Kinematics.h"   // CBoneInstance, LL_GetBoneInstance
-#include "sight_manager.h"                 // sight().setup при повороте живого
-#include "sight_action.h"
+#include "ai/sight/sight_manager.h"                 // sight().setup при повороте живого
+#include "ai/sight/sight_action.h"
 #include "xrCore/Animation/Bone.hpp"       // bctCustom
 #include <cmath>                           // std::sin для движения челюсти
 #include "xrPhysics/PhysicsShell.h"
 #include "physics/character/PHMovementControl.h" // усыпить тело персонажа, пока он в руке
-#include "movement_manager.h"
-#include "movement_manager_space.h"
-#include "detail_path_manager.h"
-#include "restricted_object.h"        // accessible / accessible_nearest для точки подхода
-#include "object_handler_planner.h"    // диагностика «в руки»: цель и план рук
-#include "detail_path_manager_space.h"
-#include "alife_object_registry.h"
+#include "ai/movement/movement_manager.h"
+#include "ai/movement/movement_manager_space.h"
+#include "ai/movement/detail_path_manager.h"
+#include "ai/movement/restricted_object.h"        // accessible / accessible_nearest для точки подхода
+#include "ai/object_handler/object_handler_planner.h"    // диагностика «в руки»: цель и план рук
+#include "ai/movement/detail_path_manager_space.h"
+#include "alife/alife_object_registry.h"
 
 #include "xrCDB/xr_collide_defs.h"
 #include "Include/xrRender/DrawUtils.h"
 
 // Для осмотра оружия: нужно знать, не занята ли вторая рука детектором.
-#include "player_hud.h"
-#include "attachable_item.h" // масштаб того, что персонаж держит в руках
+#include "items/hud/player_hud.h"
+#include "inventory/attachable_item.h" // масштаб того, что персонаж держит в руках
 
 // Для горячей клавиши осмотра: клавиатуру читает движок, а не хост.
 #include "xrEngine/xr_input.h"

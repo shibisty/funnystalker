@@ -12,9 +12,9 @@
 #include "physics/character/CharacterPhysicsSupport.h"
 
 #include "xrAICore/Navigation/level_graph.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 CAI_Dog::CAI_Dog()
 {

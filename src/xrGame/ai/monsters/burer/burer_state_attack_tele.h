@@ -1,6 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
-#include "Grenade.h"
+#include "items/weapons/Grenade.h"
 
 template <typename Object>
 class CStateBurerAttackTele : public CState<Object>

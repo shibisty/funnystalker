@@ -1,10 +1,10 @@
 #pragma once
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "state_custom_action.h"
 #include "state_move_to_point.h"
-#include "restricted_object.h"
+#include "ai/movement/restricted_object.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object>

@@ -17,9 +17,9 @@
 #include "UIPdaWnd.h"
 #include "UICharacterInfo.h"
 
-#include "Actor.h"
-#include "PDA.h"
-#include "ai_space.h"
+#include "actor/Actor.h"
+#include "items/pda/PDA.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 constexpr pcstr PDA_FACTION_WAR_XML = "pda_fraction_war.xml";

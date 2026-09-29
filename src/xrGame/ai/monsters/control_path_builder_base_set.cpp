@@ -2,7 +2,7 @@
 #include "ai/monsters/control_path_builder_base.h"
 #include "basemonster/base_monster.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 //////////////////////////////////////////////////////////////////////////
 // Method: prepare_builder

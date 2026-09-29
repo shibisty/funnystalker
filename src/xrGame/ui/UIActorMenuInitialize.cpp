@@ -18,8 +18,8 @@
 #include "UIInventoryUpgradeWnd.h"
 #include "UIInvUpgradeInfo.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
 #include "Common/object_broker.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "UIHelper.h"

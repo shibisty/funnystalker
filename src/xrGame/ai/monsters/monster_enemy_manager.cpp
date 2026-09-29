@@ -3,10 +3,10 @@
 #include "basemonster/base_monster.h"
 #include "ai/ai_monsters_misc.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "memory_manager.h"
-#include "visual_memory_manager.h"
-#include "Actor.h"
-#include "actor_memory.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/visual_memory_manager.h"
+#include "actor/Actor.h"
+#include "actor/actor_memory.h"
 
 CMonsterEnemyManager::CMonsterEnemyManager()
 {

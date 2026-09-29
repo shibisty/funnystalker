@@ -3,7 +3,7 @@
 #include "IKLimbsController.h"
 
 #include "ik/IKLimb.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 
 #include "ik_anim_state.h"
 #include "xrPhysics/MathUtils.h"

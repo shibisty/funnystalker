@@ -3,7 +3,7 @@
 #include "IKFoot.h"
 
 #include "ik_collide_data.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"

@@ -8,9 +8,9 @@
 #include "StdAfx.h"
 #include "AI_PhraseDialogManager.h"
 #include "PhraseDialog.h"
-#include "InventoryOwner.h"
+#include "inventory/InventoryOwner.h"
 #include "character_info.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "relation_registry.h"
 
 CAI_PhraseDialogManager::CAI_PhraseDialogManager() = default;

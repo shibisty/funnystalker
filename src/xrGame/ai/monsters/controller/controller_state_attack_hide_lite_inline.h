@@ -1,8 +1,8 @@
 #pragma once
 
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "ai/monsters/monster_cover_manager.h"
-#include "cover_point.h"
+#include "ai/cover/cover_point.h"
 #include "Level.h"
 #include "debug/level_debug.h"
 

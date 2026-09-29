@@ -6,9 +6,9 @@
 #include "xrEngine/xr_input.h"
 
 #include "CameraLook.h"
-#include "Actor.h"
-#include "actor_memory.h"
-#include "visual_memory_manager.h"
+#include "actor/Actor.h"
+#include "actor/actor_memory.h"
+#include "ai/memory/visual_memory_manager.h"
 
 void CCameraLook::Load(pcstr section)
 {

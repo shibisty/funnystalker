@@ -2,12 +2,12 @@
 
 #include "death_anims.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ai/stalker/ai_stalker.h"
-#include "stalker_movement_manager_smart_cover.h"
-#include "WeaponShotgun.h"
-#include "Explosive.h"
-#include "WeaponMagazined.h"
+#include "ai/stalker/stalker_movement_manager_smart_cover.h"
+#include "items/weapons/WeaponShotgun.h"
+#include "items/explosives/Explosive.h"
+#include "items/weapons/WeaponMagazined.h"
 #include "CharacterPhysicsSupport.h"
 #include "animation_utils.h"
 #include "xrCore/xr_token.h"

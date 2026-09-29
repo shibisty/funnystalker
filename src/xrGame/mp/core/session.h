@@ -5,7 +5,7 @@
 // игрока): владелец актёра - клиент, за которым сервер закрепил его
 // серверный объект (CSE_Abstract::owner). Актёр хоста (A-Life) удалённым
 // игроком не считается.
-#include "player_msg.h"
+#include "actor/player_msg.h"
 #include "role.h"
 
 class CActor;

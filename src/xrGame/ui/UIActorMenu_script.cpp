@@ -8,14 +8,14 @@
 #include "pch_script.h"
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"
-#include "Actor.h"
-#include "inventory_item.h"
+#include "actor/Actor.h"
+#include "inventory/inventory_item.h"
 #include "UICellItem.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrGame/ui/UIMainIngameWnd.h"
-#include "eatable_item.h"
+#include "inventory/eatable_item.h"
 #include "mp/client/upgrade.h" // net171, net192
 
 void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)

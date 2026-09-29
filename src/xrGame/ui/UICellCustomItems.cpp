@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "UICellCustomItems.h"
 #include "UIInventoryUtilities.h"
-#include "Weapon.h"
+#include "items/weapons/Weapon.h"
 #include "UIDragDropListEx.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 

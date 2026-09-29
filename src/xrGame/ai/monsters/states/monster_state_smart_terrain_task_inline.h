@@ -1,6 +1,6 @@
 #pragma once
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/alife_monster_brain.h"
 #include "state_move_to_point.h"

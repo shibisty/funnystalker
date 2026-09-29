@@ -13,17 +13,17 @@
 #include "Level.h"
 #include "effects/ParticlesObject.h"
 #include "game_base_space.h"
-#include "stalker_animation_data_storage.h"
-#include "stalker_velocity_holder.h"
+#include "ai/stalker/stalker_animation_data_storage.h"
+#include "ai/stalker/stalker_velocity_holder.h"
 
 #include "effects/ActorEffector.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
 
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
-#include "holder_custom.h"
+#include "objects/base/holder_custom.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
@@ -38,7 +38,7 @@
 #include "xrPhysics/IPHWorld.h"
 
 #ifndef MASTER_GOLD
-#include "CustomMonster.h"
+#include "ai/monsters/common/CustomMonster.h"
 #endif // MASTER_GOLD
 
 #ifndef _EDITOR

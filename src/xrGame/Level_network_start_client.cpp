@@ -3,7 +3,7 @@
 #include "Level.h"
 #include "xrEngine/IGame_Persistent.h"
 
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "game_cl_base.h"
 #include "net/NET_Queue.h"
 #include "file_transfer.h"

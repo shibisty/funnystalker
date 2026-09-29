@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "UIInvUpgradeInfo.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 #include "xrUICore/Static/UIStatic.h"
 #include "UIXmlInit.h"
@@ -16,10 +16,10 @@
 
 #include "UIInvUpgradeProperty.h"
 
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_property.h"
+#include "inventory/upgrades/inventory_upgrade.h"
+#include "inventory/upgrades/inventory_upgrade_property.h"
 #include "UIHelper.h"
-#include "inventory_item.h"
+#include "inventory/inventory_item.h"
 #include "mp/client/upgrade.h" // net171, net192
 
 UIInvUpgradeInfo::UIInvUpgradeInfo() : CUIWindow(UIInvUpgradeInfo::GetDebugType()) {}

@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "EffectorBobbing.h"
 
-#include "Actor.h"
-#include "actor_defs.h"
+#include "actor/Actor.h"
+#include "actor/actor_defs.h"
 
 #define BOBBING_SECT "bobbing_effector"
 

@@ -13,7 +13,7 @@
 #include "UITalkWnd.h"
 #include "MainMenu.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 extern ENGINE_API bool bShowPauseString;
 

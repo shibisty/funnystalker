@@ -8,17 +8,17 @@
 #include "mp/protocol/pda.h"
 #include "mp/server/pda.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "GameTask.h"
 #include "GametaskManager.h"
-#include "Inventory.h"
+#include "inventory/Inventory.h"
 #include "Level.h"
-#include "alife_registry_wrappers.h"
+#include "alife/alife_registry_wrappers.h"
 #include "game_news.h"
 #include "map_location.h"
 #include "map_location_defs.h"
 #include "map_manager.h"
-#include "trade.h"
+#include "trade/trade.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 namespace mp::server::pda

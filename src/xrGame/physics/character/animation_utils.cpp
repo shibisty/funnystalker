@@ -3,7 +3,7 @@
 #include "animation_utils.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "game_object_space.h"
+#include "objects/base/game_object_space.h"
 
 anim_bone_fix::anim_bone_fix() : bone(NULL), parent(NULL), matrix(Fmatrix().identity()) {}
 anim_bone_fix::~anim_bone_fix()

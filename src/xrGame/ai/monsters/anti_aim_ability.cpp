@@ -1,12 +1,12 @@
 #include "StdAfx.h"
 #include "anti_aim_ability.h"
 #include "basemonster/base_monster.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 #include "xrCore/_vector3d_ext.h"
 #include "control_animation_base.h"
-#include "Inventory.h"
-#include "Weapon.h"
+#include "inventory/Inventory.h"
+#include "items/weapons/Weapon.h"
 
 namespace detail::anti_aim_ability
 {

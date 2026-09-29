@@ -1,6 +1,6 @@
 #pragma once
-#include "action_planner.h"
-#include "property_evaluator_const.h"
+#include "ai/decision/action_planner.h"
+#include "ai/decision/property_evaluator_const.h"
 
 class CUIMapWnd;
 class CUICustomMap;

@@ -106,63 +106,63 @@
     <ClInclude Include="..\xrServerEntities\xrServer_Object_Base.h" />
     <ClInclude Include="..\xrServerEntities\xrServer_script_macroses.h" />
     <ClInclude Include="..\xrServerEntities\xrServer_Space.h" />
-    <ClInclude Include="abstract_location_selector.h" />
-    <ClInclude Include="abstract_location_selector_inline.h" />
-    <ClInclude Include="abstract_path_manager.h" />
-    <ClInclude Include="abstract_path_manager_inline.h" />
-    <ClInclude Include="action_base.h" />
-    <ClInclude Include="action_base_inline.h" />
-    <ClInclude Include="action_management_config.h" />
-    <ClInclude Include="action_planner.h" />
-    <ClInclude Include="action_planner_action.h" />
-    <ClInclude Include="action_planner_action_inline.h" />
-    <ClInclude Include="action_planner_action_script.h" />
-    <ClInclude Include="action_planner_action_script_inline.h" />
-    <ClInclude Include="action_planner_inline.h" />
-    <ClInclude Include="action_planner_script.h" />
-    <ClInclude Include="action_planner_script_inline.h" />
-    <ClInclude Include="action_script_base.h" />
-    <ClInclude Include="action_script_base_inline.h" />
+    <ClInclude Include="ai\movement\abstract_location_selector.h" />
+    <ClInclude Include="ai\movement\abstract_location_selector_inline.h" />
+    <ClInclude Include="ai\movement\abstract_path_manager.h" />
+    <ClInclude Include="ai\movement\abstract_path_manager_inline.h" />
+    <ClInclude Include="ai\decision\action_base.h" />
+    <ClInclude Include="ai\decision\action_base_inline.h" />
+    <ClInclude Include="ai\decision\action_management_config.h" />
+    <ClInclude Include="ai\decision\action_planner.h" />
+    <ClInclude Include="ai\decision\action_planner_action.h" />
+    <ClInclude Include="ai\decision\action_planner_action_inline.h" />
+    <ClInclude Include="ai\decision\action_planner_action_script.h" />
+    <ClInclude Include="ai\decision\action_planner_action_script_inline.h" />
+    <ClInclude Include="ai\decision\action_planner_inline.h" />
+    <ClInclude Include="ai\decision\action_planner_script.h" />
+    <ClInclude Include="ai\decision\action_planner_script_inline.h" />
+    <ClInclude Include="ai\decision\action_script_base.h" />
+    <ClInclude Include="ai\decision\action_script_base_inline.h" />
     <ClInclude Include="physics\character\ActivatingCharCollisionDelay.h" />
-    <ClInclude Include="Actor.h" />
-    <ClInclude Include="ActorAnimation.h" />
-    <ClInclude Include="ActorCondition.h" />
+    <ClInclude Include="actor\Actor.h" />
+    <ClInclude Include="actor\ActorAnimation.h" />
+    <ClInclude Include="actor\ActorCondition.h" />
     <ClInclude Include="effects\ActorEffector.h" />
-    <ClInclude Include="ActorHelmet.h" />
-    <ClInclude Include="ActorBackpack.h" />
-    <ClInclude Include="actor_anim_defs.h" />
-    <ClInclude Include="actor_defs.h" />
-    <ClInclude Include="Actor_Flags.h" />
-    <ClInclude Include="actor_input_handler.h" />
-    <ClInclude Include="actor_memory.h" />
+    <ClInclude Include="items\outfit\ActorHelmet.h" />
+    <ClInclude Include="items\outfit\ActorBackpack.h" />
+    <ClInclude Include="actor\actor_anim_defs.h" />
+    <ClInclude Include="actor\actor_defs.h" />
+    <ClInclude Include="actor\Actor_Flags.h" />
+    <ClInclude Include="actor\actor_input_handler.h" />
+    <ClInclude Include="actor\actor_memory.h" />
     <ClInclude Include="actor_statistic_defs.h" />
     <ClInclude Include="actor_statistic_mgr.h" />
-    <ClInclude Include="AdvancedDetector.h" />
-    <ClInclude Include="agent_corpse_manager.h" />
-    <ClInclude Include="agent_corpse_manager_inline.h" />
-    <ClInclude Include="agent_enemy_manager.h" />
-    <ClInclude Include="agent_enemy_manager_inline.h" />
-    <ClInclude Include="agent_explosive_manager.h" />
-    <ClInclude Include="agent_explosive_manager_inline.h" />
-    <ClInclude Include="agent_location_manager.h" />
-    <ClInclude Include="agent_location_manager_inline.h" />
-    <ClInclude Include="agent_manager.h" />
-    <ClInclude Include="agent_manager_actions.h" />
-    <ClInclude Include="agent_manager_inline.h" />
-    <ClInclude Include="agent_manager_planner.h" />
-    <ClInclude Include="agent_manager_properties.h" />
-    <ClInclude Include="agent_manager_properties_inline.h" />
-    <ClInclude Include="agent_manager_space.h" />
-    <ClInclude Include="agent_member_manager.h" />
-    <ClInclude Include="agent_member_manager_inline.h" />
-    <ClInclude Include="agent_memory_manager.h" />
-    <ClInclude Include="agent_memory_manager_inline.h" />
-    <ClInclude Include="aimers_base.h" />
-    <ClInclude Include="aimers_base_inline.h" />
-    <ClInclude Include="aimers_bone.h" />
-    <ClInclude Include="aimers_bone_inline.h" />
-    <ClInclude Include="aimers_weapon.h" />
-    <ClInclude Include="aimers_weapon_inline.h" />
+    <ClInclude Include="items\devices\AdvancedDetector.h" />
+    <ClInclude Include="ai\agent_manager\agent_corpse_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_corpse_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_enemy_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_enemy_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_explosive_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_explosive_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_location_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_location_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_actions.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_planner.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_properties.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_properties_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_manager_space.h" />
+    <ClInclude Include="ai\agent_manager\agent_member_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_member_manager_inline.h" />
+    <ClInclude Include="ai\agent_manager\agent_memory_manager.h" />
+    <ClInclude Include="ai\agent_manager\agent_memory_manager_inline.h" />
+    <ClInclude Include="ai\sight\aimers_base.h" />
+    <ClInclude Include="ai\sight\aimers_base_inline.h" />
+    <ClInclude Include="ai\sight\aimers_bone.h" />
+    <ClInclude Include="ai\sight\aimers_bone_inline.h" />
+    <ClInclude Include="ai\sight\aimers_weapon.h" />
+    <ClInclude Include="ai\sight\aimers_weapon_inline.h" />
     <ClInclude Include="AI\ai_monsters_anims.h" />
     <ClInclude Include="AI\ai_monsters_misc.h" />
     <ClInclude Include="AI\Crow\ai_crow.h" />
@@ -501,105 +501,105 @@
     <ClInclude Include="ai\weighted_random.h" />
     <ClInclude Include="debug\ai\ai_debug.h" />
     <ClInclude Include="debug\ai\ai_debug_variables.h" />
-    <ClInclude Include="ai_monster_space.h" />
-    <ClInclude Include="ai_obstacle.h" />
-    <ClInclude Include="ai_obstacle_inline.h" />
+    <ClInclude Include="ai\monsters\common\ai_monster_space.h" />
+    <ClInclude Include="objects\base\ai_obstacle.h" />
+    <ClInclude Include="objects\base\ai_obstacle_inline.h" />
     <ClInclude Include="AI_PhraseDialogManager.h" />
     <ClInclude Include="debug\ai\ai_trace.h" />
-    <ClInclude Include="ai_space.h" />
-    <ClInclude Include="ai_space_inline.h" />
-    <ClInclude Include="alife_abstract_registry.h" />
-    <ClInclude Include="alife_abstract_registry_inline.h" />
-    <ClInclude Include="alife_combat_manager.h" />
-    <ClInclude Include="alife_combat_manager_inline.h" />
-    <ClInclude Include="alife_communication_manager.h" />
-    <ClInclude Include="alife_communication_manager_inline.h" />
-    <ClInclude Include="alife_communication_space.h" />
-    <ClInclude Include="alife_graph_registry.h" />
-    <ClInclude Include="alife_graph_registry_inline.h" />
-    <ClInclude Include="alife_group_registry.h" />
-    <ClInclude Include="alife_group_registry_inline.h" />
-    <ClInclude Include="alife_human_brain_save.h" />
-    <ClInclude Include="alife_human_object_handler.h" />
-    <ClInclude Include="alife_human_object_handler_inline.h" />
-    <ClInclude Include="alife_human_object_handler_save.h" />
-    <ClInclude Include="alife_interaction_manager.h" />
-    <ClInclude Include="alife_interaction_manager_inline.h" />
-    <ClInclude Include="alife_level_registry.h" />
-    <ClInclude Include="alife_level_registry_inline.h" />
-    <ClInclude Include="alife_monster_detail_path_manager.h" />
-    <ClInclude Include="alife_monster_detail_path_manager_inline.h" />
-    <ClInclude Include="alife_monster_movement_manager.h" />
-    <ClInclude Include="alife_monster_movement_manager_inline.h" />
-    <ClInclude Include="alife_monster_patrol_path_manager.h" />
-    <ClInclude Include="alife_monster_patrol_path_manager_inline.h" />
-    <ClInclude Include="alife_object_registry.h" />
-    <ClInclude Include="alife_object_registry_inline.h" />
-    <ClInclude Include="alife_online_offline_group_brain.h" />
-    <ClInclude Include="alife_online_offline_group_brain_inline.h" />
-    <ClInclude Include="alife_registry_container.h" />
-    <ClInclude Include="alife_registry_container_composition.h" />
-    <ClInclude Include="alife_registry_container_inline.h" />
-    <ClInclude Include="alife_registry_container_space.h" />
-    <ClInclude Include="alife_registry_wrapper.h" />
-    <ClInclude Include="alife_registry_wrappers.h" />
-    <ClInclude Include="alife_schedule_registry.h" />
-    <ClInclude Include="alife_schedule_registry_inline.h" />
-    <ClInclude Include="alife_simulator.h" />
-    <ClInclude Include="alife_simulator_base.h" />
-    <ClInclude Include="alife_simulator_base_inline.h" />
-    <ClInclude Include="alife_simulator_header.h" />
-    <ClInclude Include="alife_simulator_header_inline.h" />
-    <ClInclude Include="alife_smart_terrain_registry.h" />
-    <ClInclude Include="alife_smart_terrain_registry_inline.h" />
-    <ClInclude Include="alife_smart_terrain_task.h" />
-    <ClInclude Include="alife_smart_terrain_task_inline.h" />
-    <ClInclude Include="alife_spawn_registry.h" />
-    <ClInclude Include="alife_spawn_registry_header.h" />
-    <ClInclude Include="alife_spawn_registry_header_inline.h" />
-    <ClInclude Include="alife_spawn_registry_inline.h" />
-    <ClInclude Include="alife_storage_manager.h" />
-    <ClInclude Include="alife_storage_manager_inline.h" />
-    <ClInclude Include="alife_story_registry.h" />
-    <ClInclude Include="alife_story_registry_inline.h" />
-    <ClInclude Include="alife_surge_manager.h" />
-    <ClInclude Include="alife_surge_manager_inline.h" />
-    <ClInclude Include="alife_switch_manager.h" />
-    <ClInclude Include="alife_switch_manager_inline.h" />
-    <ClInclude Include="alife_time_manager.h" />
-    <ClInclude Include="alife_time_manager_inline.h" />
-    <ClInclude Include="alife_update_manager.h" />
-    <ClInclude Include="AmebaZone.h" />
+    <ClInclude Include="ai\ai_space.h" />
+    <ClInclude Include="ai\ai_space_inline.h" />
+    <ClInclude Include="alife\alife_abstract_registry.h" />
+    <ClInclude Include="alife\alife_abstract_registry_inline.h" />
+    <ClInclude Include="alife\alife_combat_manager.h" />
+    <ClInclude Include="alife\alife_combat_manager_inline.h" />
+    <ClInclude Include="alife\alife_communication_manager.h" />
+    <ClInclude Include="alife\alife_communication_manager_inline.h" />
+    <ClInclude Include="alife\alife_communication_space.h" />
+    <ClInclude Include="alife\alife_graph_registry.h" />
+    <ClInclude Include="alife\alife_graph_registry_inline.h" />
+    <ClInclude Include="alife\alife_group_registry.h" />
+    <ClInclude Include="alife\alife_group_registry_inline.h" />
+    <ClInclude Include="alife\objects\alife_human_brain_save.h" />
+    <ClInclude Include="alife\objects\alife_human_object_handler.h" />
+    <ClInclude Include="alife\objects\alife_human_object_handler_inline.h" />
+    <ClInclude Include="alife\objects\alife_human_object_handler_save.h" />
+    <ClInclude Include="alife\alife_interaction_manager.h" />
+    <ClInclude Include="alife\alife_interaction_manager_inline.h" />
+    <ClInclude Include="alife\alife_level_registry.h" />
+    <ClInclude Include="alife\alife_level_registry_inline.h" />
+    <ClInclude Include="alife\objects\alife_monster_detail_path_manager.h" />
+    <ClInclude Include="alife\objects\alife_monster_detail_path_manager_inline.h" />
+    <ClInclude Include="alife\objects\alife_monster_movement_manager.h" />
+    <ClInclude Include="alife\objects\alife_monster_movement_manager_inline.h" />
+    <ClInclude Include="alife\objects\alife_monster_patrol_path_manager.h" />
+    <ClInclude Include="alife\objects\alife_monster_patrol_path_manager_inline.h" />
+    <ClInclude Include="alife\alife_object_registry.h" />
+    <ClInclude Include="alife\alife_object_registry_inline.h" />
+    <ClInclude Include="alife\objects\alife_online_offline_group_brain.h" />
+    <ClInclude Include="alife\objects\alife_online_offline_group_brain_inline.h" />
+    <ClInclude Include="alife\alife_registry_container.h" />
+    <ClInclude Include="alife\alife_registry_container_composition.h" />
+    <ClInclude Include="alife\alife_registry_container_inline.h" />
+    <ClInclude Include="alife\alife_registry_container_space.h" />
+    <ClInclude Include="alife\alife_registry_wrapper.h" />
+    <ClInclude Include="alife\alife_registry_wrappers.h" />
+    <ClInclude Include="alife\alife_schedule_registry.h" />
+    <ClInclude Include="alife\alife_schedule_registry_inline.h" />
+    <ClInclude Include="alife\alife_simulator.h" />
+    <ClInclude Include="alife\alife_simulator_base.h" />
+    <ClInclude Include="alife\alife_simulator_base_inline.h" />
+    <ClInclude Include="alife\alife_simulator_header.h" />
+    <ClInclude Include="alife\alife_simulator_header_inline.h" />
+    <ClInclude Include="alife\alife_smart_terrain_registry.h" />
+    <ClInclude Include="alife\alife_smart_terrain_registry_inline.h" />
+    <ClInclude Include="alife\alife_smart_terrain_task.h" />
+    <ClInclude Include="alife\alife_smart_terrain_task_inline.h" />
+    <ClInclude Include="alife\alife_spawn_registry.h" />
+    <ClInclude Include="alife\alife_spawn_registry_header.h" />
+    <ClInclude Include="alife\alife_spawn_registry_header_inline.h" />
+    <ClInclude Include="alife\alife_spawn_registry_inline.h" />
+    <ClInclude Include="alife\alife_storage_manager.h" />
+    <ClInclude Include="alife\alife_storage_manager_inline.h" />
+    <ClInclude Include="alife\alife_story_registry.h" />
+    <ClInclude Include="alife\alife_story_registry_inline.h" />
+    <ClInclude Include="alife\alife_surge_manager.h" />
+    <ClInclude Include="alife\alife_surge_manager_inline.h" />
+    <ClInclude Include="alife\alife_switch_manager.h" />
+    <ClInclude Include="alife\alife_switch_manager_inline.h" />
+    <ClInclude Include="alife\alife_time_manager.h" />
+    <ClInclude Include="alife\alife_time_manager_inline.h" />
+    <ClInclude Include="alife\alife_update_manager.h" />
+    <ClInclude Include="zones\AmebaZone.h" />
     <ClInclude Include="physics\character\animation_movement_controller.h" />
-    <ClInclude Include="animation_script_callback.h" />
+    <ClInclude Include="objects\physics\animation_script_callback.h" />
     <ClInclude Include="physics\character\animation_utils.h" />
     <ClInclude Include="effects\AnselManager.h" />
-    <ClInclude Include="antirad.h" />
-    <ClInclude Include="Artefact.h" />
-    <ClInclude Include="artefact_activation.h" />
-    <ClInclude Include="attachable_item.h" />
-    <ClInclude Include="attachable_item_inline.h" />
-    <ClInclude Include="attachment_owner.h" />
+    <ClInclude Include="items\consumables\antirad.h" />
+    <ClInclude Include="items\artefacts\Artefact.h" />
+    <ClInclude Include="items\artefacts\artefact_activation.h" />
+    <ClInclude Include="inventory\attachable_item.h" />
+    <ClInclude Include="inventory\attachable_item_inline.h" />
+    <ClInclude Include="inventory\attachment_owner.h" />
     <ClInclude Include="autosave_manager.h" />
     <ClInclude Include="autosave_manager_inline.h" />
     <ClInclude Include="base_client_classes_wrappers.h" />
-    <ClInclude Include="BastArtifact.h" />
-    <ClInclude Include="BlackDrops.h" />
-    <ClInclude Include="BlackGraviArtifact.h" />
-    <ClInclude Include="Bolt.h" />
-    <ClInclude Include="BoneProtections.h" />
-    <ClInclude Include="BottleItem.h" />
-    <ClInclude Include="BreakableObject.h" />
+    <ClInclude Include="items\artefacts\BastArtifact.h" />
+    <ClInclude Include="items\artefacts\BlackDrops.h" />
+    <ClInclude Include="items\artefacts\BlackGraviArtifact.h" />
+    <ClInclude Include="items\weapons\Bolt.h" />
+    <ClInclude Include="items\outfit\BoneProtections.h" />
+    <ClInclude Include="items\consumables\BottleItem.h" />
+    <ClInclude Include="objects\physics\BreakableObject.h" />
     <ClInclude Include="effects\CameraEffector.h" />
     <ClInclude Include="effects\CameraFirstEye.h" />
     <ClInclude Include="effects\CameraLook.h" />
-    <ClInclude Include="CameraRecoil.h" />
+    <ClInclude Include="items\weapons\CameraRecoil.h" />
     <ClInclude Include="physics\character\CaptureBoneCallback.h" />
-    <ClInclude Include="Car.h" />
-    <ClInclude Include="CarDamageParticles.h" />
-    <ClInclude Include="CarLights.h" />
-    <ClInclude Include="CarWeapon.h" />
-    <ClInclude Include="car_memory.h" />
+    <ClInclude Include="vehicles\car\Car.h" />
+    <ClInclude Include="vehicles\car\CarDamageParticles.h" />
+    <ClInclude Include="vehicles\car\CarLights.h" />
+    <ClInclude Include="vehicles\car\CarWeapon.h" />
+    <ClInclude Include="vehicles\car\car_memory.h" />
     <ClInclude Include="physics\character\CharacterPhysicsSupport.h" />
     <ClInclude Include="character_community.h" />
     <ClInclude Include="physics\character\character_hit_animations.h" />
@@ -609,96 +609,96 @@
     <ClInclude Include="physics\character\character_shell_control.h" />
     <ClInclude Include="client_spawn_manager.h" />
     <ClInclude Include="client_spawn_manager_inline.h" />
-    <ClInclude Include="ClimableObject.h" />
+    <ClInclude Include="objects\physics\ClimableObject.h" />
     <ClInclude Include="utils\configs_common.h" />
-    <ClInclude Include="controller_state_panic_inline.h" />
-    <ClInclude Include="control_action.h" />
-    <ClInclude Include="control_action_inline.h" />
-    <ClInclude Include="cover_evaluators.h" />
-    <ClInclude Include="cover_evaluators_inline.h" />
-    <ClInclude Include="cover_manager.h" />
-    <ClInclude Include="cover_manager_inline.h" />
-    <ClInclude Include="cover_point.h" />
-    <ClInclude Include="cover_point_inline.h" />
-    <ClInclude Include="CustomDetector.h" />
-    <ClInclude Include="CustomMonster.h" />
-    <ClInclude Include="CustomMonster_inline.h" />
-    <ClInclude Include="CustomOutfit.h" />
-    <ClInclude Include="CustomRocket.h" />
-    <ClInclude Include="CustomZone.h" />
+    <ClInclude Include="ai\monsters\controller\controller_state_panic_inline.h" />
+    <ClInclude Include="ai\sight\control_action.h" />
+    <ClInclude Include="ai\sight\control_action_inline.h" />
+    <ClInclude Include="ai\stalker\cover_evaluators.h" />
+    <ClInclude Include="ai\stalker\cover_evaluators_inline.h" />
+    <ClInclude Include="ai\cover\cover_manager.h" />
+    <ClInclude Include="ai\cover\cover_manager_inline.h" />
+    <ClInclude Include="ai\cover\cover_point.h" />
+    <ClInclude Include="ai\cover\cover_point_inline.h" />
+    <ClInclude Include="items\devices\CustomDetector.h" />
+    <ClInclude Include="ai\monsters\common\CustomMonster.h" />
+    <ClInclude Include="ai\monsters\common\CustomMonster_inline.h" />
+    <ClInclude Include="items\outfit\CustomOutfit.h" />
+    <ClInclude Include="items\weapons\CustomRocket.h" />
+    <ClInclude Include="zones\CustomZone.h" />
     <ClInclude Include="physics\DamagableItem.h" />
-    <ClInclude Include="damage_manager.h" />
-    <ClInclude Include="danger_cover_location.h" />
-    <ClInclude Include="danger_cover_location_inline.h" />
-    <ClInclude Include="danger_explosive.h" />
-    <ClInclude Include="danger_explosive_inline.h" />
-    <ClInclude Include="danger_location.h" />
-    <ClInclude Include="danger_location_inline.h" />
-    <ClInclude Include="danger_manager.h" />
-    <ClInclude Include="danger_manager_inline.h" />
-    <ClInclude Include="danger_object.h" />
-    <ClInclude Include="danger_object_inline.h" />
-    <ClInclude Include="danger_object_location.h" />
-    <ClInclude Include="danger_object_location_inline.h" />
+    <ClInclude Include="ai\components\damage_manager.h" />
+    <ClInclude Include="ai\agent_manager\danger_cover_location.h" />
+    <ClInclude Include="ai\agent_manager\danger_cover_location_inline.h" />
+    <ClInclude Include="ai\agent_manager\danger_explosive.h" />
+    <ClInclude Include="ai\agent_manager\danger_explosive_inline.h" />
+    <ClInclude Include="ai\agent_manager\danger_location.h" />
+    <ClInclude Include="ai\agent_manager\danger_location_inline.h" />
+    <ClInclude Include="ai\memory\danger_manager.h" />
+    <ClInclude Include="ai\memory\danger_manager_inline.h" />
+    <ClInclude Include="ai\memory\danger_object.h" />
+    <ClInclude Include="ai\memory\danger_object_inline.h" />
+    <ClInclude Include="ai\agent_manager\danger_object_location.h" />
+    <ClInclude Include="ai\agent_manager\danger_object_location_inline.h" />
     <ClInclude Include="utils\date_time.h" />
     <ClInclude Include="physics\character\death_anims.h" />
     <ClInclude Include="debug\debug_renderer.h" />
     <ClInclude Include="debug\debug_renderer_inline.h" />
     <ClInclude Include="debug\ai\debug_text_tree.h" />
     <ClInclude Include="debug\ai\debug_text_tree_inline.h" />
-    <ClInclude Include="DelayedActionFuse.h" />
-    <ClInclude Include="DestroyablePhysicsObject.h" />
-    <ClInclude Include="detail_path_builder.h" />
-    <ClInclude Include="detail_path_manager.h" />
-    <ClInclude Include="detail_path_manager_inline.h" />
-    <ClInclude Include="detail_path_manager_space.h" />
-    <ClInclude Include="doors.h" />
-    <ClInclude Include="doors_actor.h" />
-    <ClInclude Include="doors_door.h" />
-    <ClInclude Include="doors_manager.h" />
-    <ClInclude Include="DummyArtifact.h" />
+    <ClInclude Include="objects\DelayedActionFuse.h" />
+    <ClInclude Include="objects\physics\DestroyablePhysicsObject.h" />
+    <ClInclude Include="ai\movement\detail_path_builder.h" />
+    <ClInclude Include="ai\movement\detail_path_manager.h" />
+    <ClInclude Include="ai\movement\detail_path_manager_inline.h" />
+    <ClInclude Include="ai\movement\detail_path_manager_space.h" />
+    <ClInclude Include="ai\doors\doors.h" />
+    <ClInclude Include="ai\doors\doors_actor.h" />
+    <ClInclude Include="ai\doors\doors_door.h" />
+    <ClInclude Include="ai\doors\doors_manager.h" />
+    <ClInclude Include="items\artefacts\DummyArtifact.h" />
     <ClInclude Include="effects\DynamicHeightMap.h" />
-    <ClInclude Include="dynamic_obstacles_avoider.h" />
-    <ClInclude Include="dynamic_obstacles_avoider_inline.h" />
-    <ClInclude Include="eatable_item.h" />
-    <ClInclude Include="eatable_item_object.h" />
+    <ClInclude Include="ai\stalker\dynamic_obstacles_avoider.h" />
+    <ClInclude Include="ai\stalker\dynamic_obstacles_avoider_inline.h" />
+    <ClInclude Include="inventory\eatable_item.h" />
+    <ClInclude Include="inventory\eatable_item_object.h" />
     <ClInclude Include="effects\EffectorBobbing.h" />
     <ClInclude Include="effects\EffectorFall.h" />
     <ClInclude Include="effects\EffectorShot.h" />
     <ClInclude Include="effects\EffectorShotX.h" />
     <ClInclude Include="effects\EffectorZoomInertion.h" />
-    <ClInclude Include="ef_base.h" />
-    <ClInclude Include="ef_pattern.h" />
-    <ClInclude Include="ef_primary.h" />
-    <ClInclude Include="ef_storage.h" />
-    <ClInclude Include="ef_storage_inline.h" />
-    <ClInclude Include="ElectricBall.h" />
-    <ClInclude Include="EliteDetector.h" />
+    <ClInclude Include="ai\eval\ef_base.h" />
+    <ClInclude Include="ai\eval\ef_pattern.h" />
+    <ClInclude Include="ai\eval\ef_primary.h" />
+    <ClInclude Include="ai\eval\ef_storage.h" />
+    <ClInclude Include="ai\eval\ef_storage_inline.h" />
+    <ClInclude Include="items\artefacts\ElectricBall.h" />
+    <ClInclude Include="items\devices\EliteDetector.h" />
     <ClInclude Include="encyclopedia_article.h" />
     <ClInclude Include="encyclopedia_article_defs.h" />
-    <ClInclude Include="enemy_manager.h" />
-    <ClInclude Include="enemy_manager_inline.h" />
-    <ClInclude Include="Entity.h" />
-    <ClInclude Include="EntityCondition.h" />
-    <ClInclude Include="entity_alive.h" />
-    <ClInclude Include="entity_alive_inline.h" />
-    <ClInclude Include="ExoOutfit.h" />
-    <ClInclude Include="Explosive.h" />
-    <ClInclude Include="ExplosiveItem.h" />
-    <ClInclude Include="ExplosiveRocket.h" />
-    <ClInclude Include="F1.h" />
-    <ClInclude Include="FadedBall.h" />
+    <ClInclude Include="ai\memory\enemy_manager.h" />
+    <ClInclude Include="ai\memory\enemy_manager_inline.h" />
+    <ClInclude Include="objects\base\Entity.h" />
+    <ClInclude Include="objects\base\EntityCondition.h" />
+    <ClInclude Include="objects\base\entity_alive.h" />
+    <ClInclude Include="objects\base\entity_alive_inline.h" />
+    <ClInclude Include="items\outfit\ExoOutfit.h" />
+    <ClInclude Include="items\explosives\Explosive.h" />
+    <ClInclude Include="items\explosives\ExplosiveItem.h" />
+    <ClInclude Include="items\weapons\ExplosiveRocket.h" />
+    <ClInclude Include="items\weapons\F1.h" />
+    <ClInclude Include="items\artefacts\FadedBall.h" />
     <ClInclude Include="filereceiver_node.h" />
     <ClInclude Include="filetransfer_common.h" />
     <ClInclude Include="filetransfer_node.h" />
     <ClInclude Include="file_transfer.h" />
-    <ClInclude Include="fire_disp_controller.h" />
-    <ClInclude Include="first_bullet_controller.h" />
-    <ClInclude Include="flare.h" />
-    <ClInclude Include="FoodItem.h" />
-    <ClInclude Include="FryupZone.h" />
-    <ClInclude Include="GalantineArtifact.h" />
-    <ClInclude Include="GameObject.h" />
+    <ClInclude Include="actor\fire_disp_controller.h" />
+    <ClInclude Include="items\weapons\first_bullet_controller.h" />
+    <ClInclude Include="items\devices\flare.h" />
+    <ClInclude Include="items\consumables\FoodItem.h" />
+    <ClInclude Include="zones\FryupZone.h" />
+    <ClInclude Include="items\artefacts\GalantineArtifact.h" />
+    <ClInclude Include="objects\base\GameObject.h" />
     <ClInclude Include="GamePersistent.h" />
     <ClInclude Include="GameTask.h" />
     <ClInclude Include="GameTaskDefs.h" />
@@ -707,12 +707,12 @@
     <ClInclude Include="game_base_kill_type.h" />
     <ClInclude Include="game_cl_base.h" />
     <ClInclude Include="game_cl_single.h" />
-    <ClInclude Include="game_location_selector.h" />
-    <ClInclude Include="game_location_selector_inline.h" />
+    <ClInclude Include="ai\movement\game_location_selector.h" />
+    <ClInclude Include="ai\movement\game_location_selector_inline.h" />
     <ClInclude Include="game_news.h" />
-    <ClInclude Include="game_object_space.h" />
-    <ClInclude Include="game_path_manager.h" />
-    <ClInclude Include="game_path_manager_inline.h" />
+    <ClInclude Include="objects\base\game_object_space.h" />
+    <ClInclude Include="ai\movement\game_path_manager.h" />
+    <ClInclude Include="ai\movement\game_path_manager_inline.h" />
     <ClInclude Include="game_sv_base.h" />
     <ClInclude Include="game_sv_base_console_vars.h" />
     <ClInclude Include="game_sv_event_queue.h" />
@@ -720,30 +720,30 @@
     <ClInclude Include="game_sv_single.h" />
     <ClInclude Include="game_type.h" />
     <ClInclude Include="GlobalFeelTouch.hpp" />
-    <ClInclude Include="GraviArtifact.h" />
-    <ClInclude Include="GraviZone.h" />
-    <ClInclude Include="Grenade.h" />
-    <ClInclude Include="GrenadeLauncher.h" />
-    <ClInclude Include="group_hierarchy_holder.h" />
-    <ClInclude Include="group_hierarchy_holder_inline.h" />
+    <ClInclude Include="items\artefacts\GraviArtifact.h" />
+    <ClInclude Include="zones\GraviZone.h" />
+    <ClInclude Include="items\weapons\Grenade.h" />
+    <ClInclude Include="items\weapons\GrenadeLauncher.h" />
+    <ClInclude Include="ai\hierarchy\group_hierarchy_holder.h" />
+    <ClInclude Include="ai\hierarchy\group_hierarchy_holder_inline.h" />
     <ClInclude Include="utils\gsc_dsigned_ltx.h" />
-    <ClInclude Include="HairsZone.h" />
-    <ClInclude Include="HangingLamp.h" />
-    <ClInclude Include="helicopter.h" />
+    <ClInclude Include="zones\HairsZone.h" />
+    <ClInclude Include="objects\HangingLamp.h" />
+    <ClInclude Include="vehicles\heli\helicopter.h" />
     <ClInclude Include="physics\Hit.h" />
     <ClInclude Include="HitMarker.h" />
-    <ClInclude Include="hit_immunity.h" />
-    <ClInclude Include="hit_immunity_space.h" />
-    <ClInclude Include="hit_memory_manager.h" />
-    <ClInclude Include="hit_memory_manager_inline.h" />
-    <ClInclude Include="HolderEntityObject.h" />
-    <ClInclude Include="holder_custom.h" />
+    <ClInclude Include="objects\base\hit_immunity.h" />
+    <ClInclude Include="objects\base\hit_immunity_space.h" />
+    <ClInclude Include="ai\memory\hit_memory_manager.h" />
+    <ClInclude Include="ai\memory\hit_memory_manager_inline.h" />
+    <ClInclude Include="objects\base\HolderEntityObject.h" />
+    <ClInclude Include="objects\base\holder_custom.h" />
     <ClInclude Include="HUDCrosshair.h" />
-    <ClInclude Include="HudItem.h" />
+    <ClInclude Include="items\hud\HudItem.h" />
     <ClInclude Include="HUDManager.h" />
-    <ClInclude Include="HudSound.h" />
+    <ClInclude Include="items\hud\HudSound.h" />
     <ClInclude Include="HUDTarget.h" />
-    <ClInclude Include="hud_item_object.h" />
+    <ClInclude Include="items\hud\hud_item_object.h" />
     <ClInclude Include="id_generator.h" />
     <ClInclude Include="ik\IKFoot.h" />
     <ClInclude Include="ik\IKFoot_inl.h" />
@@ -768,54 +768,54 @@
     <ClInclude Include="ik\ik_object_shift.h" />
     <ClInclude Include="physics\character\imotion_position.h" />
     <ClInclude Include="physics\character\imotion_velocity.h" />
-    <ClInclude Include="InfoDocument.h" />
+    <ClInclude Include="items\misc\InfoDocument.h" />
     <ClInclude Include="InfoPortion.h" />
     <ClInclude Include="utils\ini_id_loader.h" />
     <ClInclude Include="utils\ini_table_loader.h" />
     <ClInclude Include="physics\character\interactive_animation.h" />
     <ClInclude Include="physics\character\interactive_motion.h" />
-    <ClInclude Include="Inventory.h" />
-    <ClInclude Include="InventoryBox.h" />
-    <ClInclude Include="InventoryOwner.h" />
-    <ClInclude Include="inventory_item.h" />
-    <ClInclude Include="inventory_item_impl.h" />
-    <ClInclude Include="inventory_item_inline.h" />
-    <ClInclude Include="inventory_item_object.h" />
-    <ClInclude Include="inventory_item_object_inline.h" />
-    <ClInclude Include="inventory_owner_inline.h" />
-    <ClInclude Include="inventory_upgrade.h" />
-    <ClInclude Include="inventory_upgrade_base.h" />
-    <ClInclude Include="inventory_upgrade_base_inline.h" />
-    <ClInclude Include="inventory_upgrade_group.h" />
-    <ClInclude Include="inventory_upgrade_group_inline.h" />
-    <ClInclude Include="inventory_upgrade_inline.h" />
-    <ClInclude Include="inventory_upgrade_manager.h" />
-    <ClInclude Include="inventory_upgrade_manager_inline.h" />
-    <ClInclude Include="inventory_upgrade_property.h" />
-    <ClInclude Include="inventory_upgrade_property_inline.h" />
-    <ClInclude Include="inventory_upgrade_root.h" />
-    <ClInclude Include="inventory_upgrade_root_inline.h" />
-    <ClInclude Include="item_manager.h" />
+    <ClInclude Include="inventory\Inventory.h" />
+    <ClInclude Include="objects\InventoryBox.h" />
+    <ClInclude Include="inventory\InventoryOwner.h" />
+    <ClInclude Include="inventory\inventory_item.h" />
+    <ClInclude Include="inventory\inventory_item_impl.h" />
+    <ClInclude Include="inventory\inventory_item_inline.h" />
+    <ClInclude Include="inventory\inventory_item_object.h" />
+    <ClInclude Include="inventory\inventory_item_object_inline.h" />
+    <ClInclude Include="inventory\inventory_owner_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_base.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_base_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_group.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_group_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_manager.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_manager_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_property.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_property_inline.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_root.h" />
+    <ClInclude Include="inventory\upgrades\inventory_upgrade_root_inline.h" />
+    <ClInclude Include="ai\memory\item_manager.h" />
     <ClInclude Include="Level.h" />
     <ClInclude Include="debug\ai\LevelGraphDebugRender.hpp" />
-    <ClInclude Include="Level_Bullet_Manager.h" />
-    <ClInclude Include="level_changer.h" />
+    <ClInclude Include="items\weapons\ballistics\Level_Bullet_Manager.h" />
+    <ClInclude Include="zones\level_changer.h" />
     <ClInclude Include="debug\level_debug.h" />
-    <ClInclude Include="level_location_selector.h" />
-    <ClInclude Include="level_location_selector_inline.h" />
+    <ClInclude Include="ai\movement\level_location_selector.h" />
+    <ClInclude Include="ai\movement\level_location_selector_inline.h" />
     <ClInclude Include="Level_network_map_sync.h" />
-    <ClInclude Include="level_path_builder.h" />
-    <ClInclude Include="level_path_manager.h" />
-    <ClInclude Include="level_path_manager_inline.h" />
+    <ClInclude Include="ai\movement\level_path_builder.h" />
+    <ClInclude Include="ai\movement\level_path_manager.h" />
+    <ClInclude Include="ai\movement\level_path_manager_inline.h" />
     <ClInclude Include="level_sounds.h" />
-    <ClInclude Include="location_manager.h" />
-    <ClInclude Include="location_manager_inline.h" />
-    <ClInclude Include="magic_box3.h" />
-    <ClInclude Include="magic_box3_inline.h" />
-    <ClInclude Include="magic_minimize_1d.h" />
-    <ClInclude Include="magic_minimize_1d_inline.h" />
-    <ClInclude Include="magic_minimize_nd.h" />
-    <ClInclude Include="magic_minimize_nd_inline.h" />
+    <ClInclude Include="ai\movement\location_manager.h" />
+    <ClInclude Include="ai\movement\location_manager_inline.h" />
+    <ClInclude Include="objects\base\magic_box3.h" />
+    <ClInclude Include="objects\base\magic_box3_inline.h" />
+    <ClInclude Include="objects\base\magic_minimize_1d.h" />
+    <ClInclude Include="objects\base\magic_minimize_1d_inline.h" />
+    <ClInclude Include="objects\base\magic_minimize_nd.h" />
+    <ClInclude Include="objects\base\magic_minimize_nd_inline.h" />
     <ClInclude Include="MainMenu.h" />
     <ClInclude Include="map_location.h" />
     <ClInclude Include="map_location_defs.h" />
@@ -834,7 +834,7 @@
     <ClInclude Include="mp\client\world_sound.h" />
     <ClInclude Include="mp\client\upgrade.h" />
     <ClInclude Include="mp\client\views.h" />
-    <ClInclude Include="player_msg.h" />
+    <ClInclude Include="actor\player_msg.h" />
     <ClInclude Include="mp\protocol\codec.h" />
     <ClInclude Include="mp\protocol\messages.h" />
     <ClInclude Include="mp\protocol\use.h" />
@@ -858,69 +858,69 @@
     <ClInclude Include="mp\server\world_sound.h" />
     <ClInclude Include="mp\server\upgrade.h" />
     <ClInclude Include="mp\server\present.h" />
-    <ClInclude Include="player_db_actor.h" />
+    <ClInclude Include="actor\player_db_actor.h" />
     <ClInclude Include="map_spot.h" />
-    <ClInclude Include="material_manager.h" />
-    <ClInclude Include="material_manager_inline.h" />
-    <ClInclude Include="medkit.h" />
-    <ClInclude Include="member_corpse.h" />
-    <ClInclude Include="member_corpse_inline.h" />
-    <ClInclude Include="member_enemy.h" />
-    <ClInclude Include="member_enemy_inline.h" />
-    <ClInclude Include="member_order.h" />
-    <ClInclude Include="member_order_inline.h" />
-    <ClInclude Include="memory_manager.h" />
-    <ClInclude Include="memory_manager_inline.h" />
-    <ClInclude Include="memory_space.h" />
-    <ClInclude Include="memory_space_impl.h" />
-    <ClInclude Include="MercuryBall.h" />
-    <ClInclude Include="MilitaryOutfit.h" />
-    <ClInclude Include="Mincer.h" />
-    <ClInclude Include="Missile.h" />
+    <ClInclude Include="ai\components\material_manager.h" />
+    <ClInclude Include="ai\components\material_manager_inline.h" />
+    <ClInclude Include="items\consumables\medkit.h" />
+    <ClInclude Include="ai\agent_manager\member_corpse.h" />
+    <ClInclude Include="ai\agent_manager\member_corpse_inline.h" />
+    <ClInclude Include="ai\agent_manager\member_enemy.h" />
+    <ClInclude Include="ai\agent_manager\member_enemy_inline.h" />
+    <ClInclude Include="ai\agent_manager\member_order.h" />
+    <ClInclude Include="ai\agent_manager\member_order_inline.h" />
+    <ClInclude Include="ai\memory\memory_manager.h" />
+    <ClInclude Include="ai\memory\memory_manager_inline.h" />
+    <ClInclude Include="ai\memory\memory_space.h" />
+    <ClInclude Include="ai\memory\memory_space_impl.h" />
+    <ClInclude Include="items\artefacts\MercuryBall.h" />
+    <ClInclude Include="items\outfit\MilitaryOutfit.h" />
+    <ClInclude Include="zones\Mincer.h" />
+    <ClInclude Include="items\weapons\Missile.h" />
     <ClInclude Include="utils\mixed_delegate.h" />
     <ClInclude Include="utils\mixed_delegate_unique_tags.h" />
     <ClInclude Include="monster_community.h" />
-    <ClInclude Include="MosquitoBald.h" />
-    <ClInclude Include="movement_manager.h" />
-    <ClInclude Include="movement_manager_impl.h" />
-    <ClInclude Include="movement_manager_inline.h" />
-    <ClInclude Include="movement_manager_space.h" />
+    <ClInclude Include="zones\MosquitoBald.h" />
+    <ClInclude Include="ai\movement\movement_manager.h" />
+    <ClInclude Include="ai\movement\movement_manager_impl.h" />
+    <ClInclude Include="ai\movement\movement_manager_inline.h" />
+    <ClInclude Include="ai\movement\movement_manager_space.h" />
     <ClInclude Include="physics\moving_bones_snd_player.h" />
-    <ClInclude Include="moving_object.h" />
-    <ClInclude Include="moving_objects.h" />
-    <ClInclude Include="moving_objects_impl.h" />
-    <ClInclude Include="moving_objects_inline.h" />
-    <ClInclude Include="moving_object_inline.h" />
-    <ClInclude Include="mt_config.h" />
-    <ClInclude Include="Needles.h" />
+    <ClInclude Include="ai\moving_objects\moving_object.h" />
+    <ClInclude Include="ai\moving_objects\moving_objects.h" />
+    <ClInclude Include="ai\moving_objects\moving_objects_impl.h" />
+    <ClInclude Include="ai\moving_objects\moving_objects_inline.h" />
+    <ClInclude Include="ai\moving_objects\moving_object_inline.h" />
+    <ClInclude Include="ai\mt_config.h" />
+    <ClInclude Include="items\artefacts\Needles.h" />
     <ClInclude Include="net\NET_Queue.h" />
-    <ClInclude Include="NoGravityZone.h" />
-    <ClInclude Include="object_actions.h" />
-    <ClInclude Include="object_actions_inline.h" />
-    <ClInclude Include="object_handler.h" />
-    <ClInclude Include="object_handler_inline.h" />
-    <ClInclude Include="object_handler_planner.h" />
-    <ClInclude Include="object_handler_planner_impl.h" />
-    <ClInclude Include="object_handler_planner_inline.h" />
-    <ClInclude Include="object_handler_space.h" />
-    <ClInclude Include="object_manager.h" />
-    <ClInclude Include="object_manager_inline.h" />
-    <ClInclude Include="object_property_evaluators.h" />
-    <ClInclude Include="object_property_evaluators_inline.h" />
-    <ClInclude Include="obstacles_query.h" />
-    <ClInclude Include="obstacles_query_inline.h" />
+    <ClInclude Include="zones\NoGravityZone.h" />
+    <ClInclude Include="ai\object_handler\object_actions.h" />
+    <ClInclude Include="ai\object_handler\object_actions_inline.h" />
+    <ClInclude Include="ai\object_handler\object_handler.h" />
+    <ClInclude Include="ai\object_handler\object_handler_inline.h" />
+    <ClInclude Include="ai\object_handler\object_handler_planner.h" />
+    <ClInclude Include="ai\object_handler\object_handler_planner_impl.h" />
+    <ClInclude Include="ai\object_handler\object_handler_planner_inline.h" />
+    <ClInclude Include="ai\object_handler\object_handler_space.h" />
+    <ClInclude Include="ai\memory\object_manager.h" />
+    <ClInclude Include="ai\memory\object_manager_inline.h" />
+    <ClInclude Include="ai\object_handler\object_property_evaluators.h" />
+    <ClInclude Include="ai\object_handler\object_property_evaluators_inline.h" />
+    <ClInclude Include="ai\moving_objects\obstacles_query.h" />
+    <ClInclude Include="ai\moving_objects\obstacles_query_inline.h" />
     <ClInclude Include="effects\ParticlesObject.h" />
-    <ClInclude Include="ParticlesPlayer.h" />
+    <ClInclude Include="objects\base\ParticlesPlayer.h" />
     <ClInclude Include="particle_params.h" />
-    <ClInclude Include="patrol_path_manager.h" />
-    <ClInclude Include="patrol_path_manager_inline.h" />
-    <ClInclude Include="PDA.h" />
-    <ClInclude Include="PdaMsg.h" />
-    <ClInclude Include="pda_space.h" />
-    <ClInclude Include="PHCollisionDamageReceiver.h" />
+    <ClInclude Include="ai\movement\patrol_path_manager.h" />
+    <ClInclude Include="ai\movement\patrol_path_manager_inline.h" />
+    <ClInclude Include="items\pda\PDA.h" />
+    <ClInclude Include="items\pda\PdaMsg.h" />
+    <ClInclude Include="items\pda\pda_space.h" />
+    <ClInclude Include="objects\physics\PHCollisionDamageReceiver.h" />
     <ClInclude Include="debug\PHDebug.h" />
-    <ClInclude Include="PHDestroyable.h" />
-    <ClInclude Include="PHDestroyableNotificate.h" />
+    <ClInclude Include="objects\physics\PHDestroyable.h" />
+    <ClInclude Include="objects\physics\PHDestroyableNotificate.h" />
     <ClInclude Include="physics\character\PHMovementControl.h" />
     <ClInclude Include="Phrase.h" />
     <ClInclude Include="PhraseDialog.h" />
@@ -928,73 +928,73 @@
     <ClInclude Include="PhraseDialogManager.h" />
     <ClInclude Include="PhraseScript.h" />
     <ClInclude Include="physics\PHShellCreator.h" />
-    <ClInclude Include="PHSkeleton.h" />
+    <ClInclude Include="objects\physics\PHSkeleton.h" />
     <ClInclude Include="physics\PHSoundPlayer.h" />
-    <ClInclude Include="PhysicObject.h" />
+    <ClInclude Include="objects\physics\PhysicObject.h" />
     <ClInclude Include="physics\PhysicsGamePars.h" />
-    <ClInclude Include="PhysicsShellHolder.h" />
-    <ClInclude Include="PhysicsSkeletonObject.h" />
+    <ClInclude Include="objects\physics\PhysicsShellHolder.h" />
+    <ClInclude Include="objects\physics\PhysicsSkeletonObject.h" />
     <ClInclude Include="physics\physics_game.h" />
     <ClInclude Include="physics\character\physics_shell_animated.h" />
-    <ClInclude Include="physic_item.h" />
-    <ClInclude Include="physic_item_inline.h" />
+    <ClInclude Include="inventory\physic_item.h" />
+    <ClInclude Include="inventory\physic_item_inline.h" />
     <ClInclude Include="player_account.h" />
-    <ClInclude Include="player_hud.h" />
+    <ClInclude Include="items\hud\player_hud.h" />
     <ClInclude Include="renderer_switch_holder.h" />
-    <ClInclude Include="player_hud_tune.h" />
+    <ClInclude Include="items\hud\player_hud_tune.h" />
     <ClInclude Include="player_name_modifyer.h" />
     <ClInclude Include="physics\character\poses_blending.h" />
     <ClInclude Include="ik\pose_extrapolation.h" />
     <ClInclude Include="effects\PostprocessAnimator.h" />
     <ClInclude Include="effects\pp_effector_custom.h" />
     <ClInclude Include="effects\pp_effector_distance.h" />
-    <ClInclude Include="property_evaluator.h" />
-    <ClInclude Include="property_evaluator_const.h" />
-    <ClInclude Include="property_evaluator_inline.h" />
-    <ClInclude Include="property_evaluator_member.h" />
-    <ClInclude Include="property_evaluator_member_inline.h" />
-    <ClInclude Include="property_storage.h" />
-    <ClInclude Include="property_storage_inline.h" />
-    <ClInclude Include="purchase_list.h" />
-    <ClInclude Include="purchase_list_inline.h" />
+    <ClInclude Include="ai\decision\property_evaluator.h" />
+    <ClInclude Include="ai\decision\property_evaluator_const.h" />
+    <ClInclude Include="ai\decision\property_evaluator_inline.h" />
+    <ClInclude Include="ai\decision\property_evaluator_member.h" />
+    <ClInclude Include="ai\decision\property_evaluator_member_inline.h" />
+    <ClInclude Include="ai\decision\property_storage.h" />
+    <ClInclude Include="ai\decision\property_storage_inline.h" />
+    <ClInclude Include="trade\purchase_list.h" />
+    <ClInclude Include="trade\purchase_list_inline.h" />
     <ClInclude Include="utils\quadtree.h" />
     <ClInclude Include="utils\quadtree_inline.h" />
-    <ClInclude Include="RadioactiveZone.h" />
+    <ClInclude Include="zones\RadioactiveZone.h" />
     <ClInclude Include="utils\Random.hpp" />
-    <ClInclude Include="rat_states.h" />
-    <ClInclude Include="rat_state_base.h" />
-    <ClInclude Include="rat_state_base_inline.h" />
-    <ClInclude Include="rat_state_manager.h" />
-    <ClInclude Include="rat_state_manager_inline.h" />
+    <ClInclude Include="ai\monsters\rats\rat_states.h" />
+    <ClInclude Include="ai\monsters\rats\rat_state_base.h" />
+    <ClInclude Include="ai\monsters\rats\rat_state_base_inline.h" />
+    <ClInclude Include="ai\monsters\rats\rat_state_manager.h" />
+    <ClInclude Include="ai\monsters\rats\rat_state_manager_inline.h" />
     <ClInclude Include="utils\raypick.h" />
-    <ClInclude Include="refreshable_obstacles_query.h" />
-    <ClInclude Include="refreshable_obstacles_query_inline.h" />
+    <ClInclude Include="ai\stalker\refreshable_obstacles_query.h" />
+    <ClInclude Include="ai\stalker\refreshable_obstacles_query_inline.h" />
     <ClInclude Include="utils\RegistryFuncs.h" />
     <ClInclude Include="relation_registry.h" />
     <ClInclude Include="relation_registry_defs.h" />
     <ClInclude Include="relation_registry_inline.h" />
-    <ClInclude Include="restricted_object.h" />
-    <ClInclude Include="restricted_object_inline.h" />
-    <ClInclude Include="restricted_object_obstacle.h" />
-    <ClInclude Include="RGD5.h" />
-    <ClInclude Include="RocketLauncher.h" />
-    <ClInclude Include="RustyHairArtifact.h" />
-    <ClInclude Include="safe_map_iterator.h" />
-    <ClInclude Include="safe_map_iterator_inline.h" />
-    <ClInclude Include="saved_game_wrapper.h" />
-    <ClInclude Include="saved_game_wrapper_inline.h" />
-    <ClInclude Include="ScientificOutfit.h" />
-    <ClInclude Include="Scope.h" />
+    <ClInclude Include="ai\movement\restricted_object.h" />
+    <ClInclude Include="ai\movement\restricted_object_inline.h" />
+    <ClInclude Include="ai\stalker\restricted_object_obstacle.h" />
+    <ClInclude Include="items\weapons\RGD5.h" />
+    <ClInclude Include="items\weapons\RocketLauncher.h" />
+    <ClInclude Include="items\artefacts\RustyHairArtifact.h" />
+    <ClInclude Include="alife\safe_map_iterator.h" />
+    <ClInclude Include="alife\safe_map_iterator_inline.h" />
+    <ClInclude Include="alife\saved_game_wrapper.h" />
+    <ClInclude Include="alife\saved_game_wrapper_inline.h" />
+    <ClInclude Include="items\outfit\ScientificOutfit.h" />
+    <ClInclude Include="items\weapons\Scope.h" />
     <ClInclude Include="ScriptXMLInit.h" />
     <ClInclude Include="script_abstract_action.h" />
     <ClInclude Include="script_action_condition.h" />
     <ClInclude Include="script_action_condition_inline.h" />
-    <ClInclude Include="script_action_planner_action_wrapper.h" />
-    <ClInclude Include="script_action_planner_action_wrapper_inline.h" />
-    <ClInclude Include="script_action_planner_wrapper.h" />
-    <ClInclude Include="script_action_planner_wrapper_inline.h" />
-    <ClInclude Include="script_action_wrapper.h" />
-    <ClInclude Include="script_action_wrapper_inline.h" />
+    <ClInclude Include="ai\decision\script_action_planner_action_wrapper.h" />
+    <ClInclude Include="ai\decision\script_action_planner_action_wrapper_inline.h" />
+    <ClInclude Include="ai\decision\script_action_planner_wrapper.h" />
+    <ClInclude Include="ai\decision\script_action_planner_wrapper_inline.h" />
+    <ClInclude Include="ai\decision\script_action_wrapper.h" />
+    <ClInclude Include="ai\decision\script_action_wrapper_inline.h" />
     <ClInclude Include="script_animation_action.h" />
     <ClInclude Include="script_animation_action_inline.h" />
     <ClInclude Include="script_binder.h" />
@@ -1027,8 +1027,8 @@
     <ClInclude Include="script_particles_inline.h" />
     <ClInclude Include="script_particle_action.h" />
     <ClInclude Include="script_particle_action_inline.h" />
-    <ClInclude Include="script_property_evaluator_wrapper.h" />
-    <ClInclude Include="script_property_evaluator_wrapper_inline.h" />
+    <ClInclude Include="ai\decision\script_property_evaluator_wrapper.h" />
+    <ClInclude Include="ai\decision\script_property_evaluator_wrapper_inline.h" />
     <ClInclude Include="script_sound.h" />
     <ClInclude Include="script_sound_action.h" />
     <ClInclude Include="script_sound_action_inline.h" />
@@ -1036,185 +1036,185 @@
     <ClInclude Include="script_sound_inline.h" />
     <ClInclude Include="script_watch_action.h" />
     <ClInclude Include="script_watch_action_inline.h" />
-    <ClInclude Include="script_zone.h" />
-    <ClInclude Include="searchlight.h" />
+    <ClInclude Include="zones\script_zone.h" />
+    <ClInclude Include="objects\searchlight.h" />
     <ClInclude Include="net\secure_messaging.h" />
-    <ClInclude Include="seniority_hierarchy_holder.h" />
-    <ClInclude Include="seniority_hierarchy_holder_inline.h" />
-    <ClInclude Include="seniority_hierarchy_space.h" />
-    <ClInclude Include="server_entity_wrapper.h" />
-    <ClInclude Include="server_entity_wrapper_inline.h" />
-    <ClInclude Include="setup_manager.h" />
-    <ClInclude Include="setup_manager_inline.h" />
-    <ClInclude Include="ShootingObject.h" />
-    <ClInclude Include="sight_action.h" />
-    <ClInclude Include="sight_action_inline.h" />
-    <ClInclude Include="sight_control_action.h" />
-    <ClInclude Include="sight_control_action_inline.h" />
-    <ClInclude Include="sight_manager.h" />
-    <ClInclude Include="sight_manager_inline.h" />
-    <ClInclude Include="sight_manager_space.h" />
-    <ClInclude Include="Silencer.h" />
-    <ClInclude Include="SimpleDetector.h" />
-    <ClInclude Include="smart_cover.h" />
-    <ClInclude Include="smart_cover_action.h" />
-    <ClInclude Include="smart_cover_action_inline.h" />
-    <ClInclude Include="smart_cover_animation_planner.h" />
-    <ClInclude Include="smart_cover_animation_planner_inline.h" />
-    <ClInclude Include="smart_cover_animation_selector.h" />
-    <ClInclude Include="smart_cover_animation_selector_inline.h" />
-    <ClInclude Include="smart_cover_default_behaviour_planner.hpp" />
-    <ClInclude Include="smart_cover_default_behaviour_planner_inline.hpp" />
-    <ClInclude Include="smart_cover_description.h" />
-    <ClInclude Include="smart_cover_description_inline.h" />
-    <ClInclude Include="smart_cover_detail.h" />
-    <ClInclude Include="smart_cover_evaluators.h" />
-    <ClInclude Include="smart_cover_inline.h" />
-    <ClInclude Include="smart_cover_loophole.h" />
-    <ClInclude Include="smart_cover_loophole_inline.h" />
-    <ClInclude Include="smart_cover_loophole_planner_actions.h" />
-    <ClInclude Include="smart_cover_loophole_planner_actions_inline.h" />
-    <ClInclude Include="smart_cover_object.h" />
-    <ClInclude Include="smart_cover_object_inline.h" />
-    <ClInclude Include="smart_cover_planner_actions.h" />
-    <ClInclude Include="smart_cover_planner_actions_inline.h" />
-    <ClInclude Include="smart_cover_planner_target_provider.h" />
-    <ClInclude Include="smart_cover_planner_target_selector.h" />
-    <ClInclude Include="smart_cover_planner_target_selector_inline.h" />
-    <ClInclude Include="smart_cover_storage.h" />
-    <ClInclude Include="smart_cover_transition.hpp" />
-    <ClInclude Include="smart_cover_transition_animation.hpp" />
-    <ClInclude Include="smart_cover_transition_animation_inline.hpp" />
-    <ClInclude Include="smart_zone.h" />
-    <ClInclude Include="sound_collection_storage.h" />
-    <ClInclude Include="sound_collection_storage_inline.h" />
-    <ClInclude Include="sound_memory_manager.h" />
-    <ClInclude Include="sound_memory_manager_inline.h" />
-    <ClInclude Include="sound_player.h" />
+    <ClInclude Include="ai\hierarchy\seniority_hierarchy_holder.h" />
+    <ClInclude Include="ai\hierarchy\seniority_hierarchy_holder_inline.h" />
+    <ClInclude Include="ai\hierarchy\seniority_hierarchy_space.h" />
+    <ClInclude Include="alife\server_entity_wrapper.h" />
+    <ClInclude Include="alife\server_entity_wrapper_inline.h" />
+    <ClInclude Include="ai\components\setup_manager.h" />
+    <ClInclude Include="ai\components\setup_manager_inline.h" />
+    <ClInclude Include="items\weapons\ShootingObject.h" />
+    <ClInclude Include="ai\sight\sight_action.h" />
+    <ClInclude Include="ai\sight\sight_action_inline.h" />
+    <ClInclude Include="ai\sight\sight_control_action.h" />
+    <ClInclude Include="ai\sight\sight_control_action_inline.h" />
+    <ClInclude Include="ai\sight\sight_manager.h" />
+    <ClInclude Include="ai\sight\sight_manager_inline.h" />
+    <ClInclude Include="ai\sight\sight_manager_space.h" />
+    <ClInclude Include="items\weapons\Silencer.h" />
+    <ClInclude Include="items\devices\SimpleDetector.h" />
+    <ClInclude Include="ai\cover\smart_cover.h" />
+    <ClInclude Include="ai\cover\smart_cover_action.h" />
+    <ClInclude Include="ai\cover\smart_cover_action_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_animation_planner.h" />
+    <ClInclude Include="ai\stalker\smart_cover_animation_planner_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_animation_selector.h" />
+    <ClInclude Include="ai\stalker\smart_cover_animation_selector_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_default_behaviour_planner.hpp" />
+    <ClInclude Include="ai\stalker\smart_cover_default_behaviour_planner_inline.hpp" />
+    <ClInclude Include="ai\cover\smart_cover_description.h" />
+    <ClInclude Include="ai\cover\smart_cover_description_inline.h" />
+    <ClInclude Include="ai\cover\smart_cover_detail.h" />
+    <ClInclude Include="ai\stalker\smart_cover_evaluators.h" />
+    <ClInclude Include="ai\cover\smart_cover_inline.h" />
+    <ClInclude Include="ai\cover\smart_cover_loophole.h" />
+    <ClInclude Include="ai\cover\smart_cover_loophole_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_loophole_planner_actions.h" />
+    <ClInclude Include="ai\stalker\smart_cover_loophole_planner_actions_inline.h" />
+    <ClInclude Include="ai\cover\smart_cover_object.h" />
+    <ClInclude Include="ai\cover\smart_cover_object_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_planner_actions.h" />
+    <ClInclude Include="ai\stalker\smart_cover_planner_actions_inline.h" />
+    <ClInclude Include="ai\stalker\smart_cover_planner_target_provider.h" />
+    <ClInclude Include="ai\stalker\smart_cover_planner_target_selector.h" />
+    <ClInclude Include="ai\stalker\smart_cover_planner_target_selector_inline.h" />
+    <ClInclude Include="ai\cover\smart_cover_storage.h" />
+    <ClInclude Include="ai\cover\smart_cover_transition.hpp" />
+    <ClInclude Include="ai\cover\smart_cover_transition_animation.hpp" />
+    <ClInclude Include="ai\cover\smart_cover_transition_animation_inline.hpp" />
+    <ClInclude Include="zones\smart_zone.h" />
+    <ClInclude Include="ai\sound\sound_collection_storage.h" />
+    <ClInclude Include="ai\sound\sound_collection_storage_inline.h" />
+    <ClInclude Include="ai\memory\sound_memory_manager.h" />
+    <ClInclude Include="ai\memory\sound_memory_manager_inline.h" />
+    <ClInclude Include="ai\sound\sound_player.h" />
     <ClInclude Include="spawn_census.h" />
-    <ClInclude Include="sound_player_inline.h" />
-    <ClInclude Include="sound_user_data_visitor.h" />
-    <ClInclude Include="space_restriction.h" />
-    <ClInclude Include="space_restriction_abstract.h" />
-    <ClInclude Include="space_restriction_abstract_inline.h" />
-    <ClInclude Include="space_restriction_base.h" />
-    <ClInclude Include="space_restriction_base_inline.h" />
-    <ClInclude Include="space_restriction_bridge.h" />
-    <ClInclude Include="space_restriction_bridge_inline.h" />
-    <ClInclude Include="space_restriction_composition.h" />
-    <ClInclude Include="space_restriction_composition_inline.h" />
-    <ClInclude Include="space_restriction_holder.h" />
-    <ClInclude Include="space_restriction_holder_inline.h" />
-    <ClInclude Include="space_restriction_inline.h" />
-    <ClInclude Include="space_restriction_manager.h" />
-    <ClInclude Include="space_restriction_manager_inline.h" />
-    <ClInclude Include="space_restriction_shape.h" />
-    <ClInclude Include="space_restriction_shape_inline.h" />
-    <ClInclude Include="space_restrictor.h" />
-    <ClInclude Include="space_restrictor_inline.h" />
-    <ClInclude Include="squad_hierarchy_holder.h" />
-    <ClInclude Include="squad_hierarchy_holder_inline.h" />
-    <ClInclude Include="StalkerOutfit.h" />
-    <ClInclude Include="stalker_alife_actions.h" />
-    <ClInclude Include="stalker_alife_planner.h" />
-    <ClInclude Include="stalker_alife_task_actions.h" />
-    <ClInclude Include="stalker_animation_data.h" />
-    <ClInclude Include="stalker_animation_data_storage.h" />
-    <ClInclude Include="stalker_animation_data_storage_inline.h" />
-    <ClInclude Include="stalker_animation_manager.h" />
-    <ClInclude Include="stalker_animation_manager_impl.h" />
-    <ClInclude Include="stalker_animation_manager_inline.h" />
-    <ClInclude Include="stalker_animation_names.h" />
-    <ClInclude Include="stalker_animation_pair.h" />
-    <ClInclude Include="stalker_animation_pair_inline.h" />
-    <ClInclude Include="stalker_animation_script.h" />
-    <ClInclude Include="stalker_animation_script_inline.h" />
-    <ClInclude Include="stalker_animation_state.h" />
-    <ClInclude Include="stalker_animation_state_inline.h" />
-    <ClInclude Include="stalker_anomaly_actions.h" />
-    <ClInclude Include="stalker_anomaly_planner.h" />
-    <ClInclude Include="stalker_base_action.h" />
-    <ClInclude Include="stalker_combat_actions.h" />
-    <ClInclude Include="stalker_combat_action_base.h" />
-    <ClInclude Include="stalker_combat_planner.h" />
-    <ClInclude Include="stalker_danger_by_sound_actions.h" />
-    <ClInclude Include="stalker_danger_by_sound_planner.h" />
-    <ClInclude Include="stalker_danger_grenade_actions.h" />
-    <ClInclude Include="stalker_danger_grenade_planner.h" />
-    <ClInclude Include="stalker_danger_in_direction_actions.h" />
-    <ClInclude Include="stalker_danger_in_direction_planner.h" />
-    <ClInclude Include="stalker_danger_planner.h" />
-    <ClInclude Include="stalker_danger_planner_inline.h" />
-    <ClInclude Include="stalker_danger_property_evaluators.h" />
-    <ClInclude Include="stalker_danger_unknown_actions.h" />
-    <ClInclude Include="stalker_danger_unknown_planner.h" />
-    <ClInclude Include="stalker_death_actions.h" />
-    <ClInclude Include="stalker_death_planner.h" />
-    <ClInclude Include="stalker_decision_space.h" />
-    <ClInclude Include="stalker_get_distance_actions.h" />
-    <ClInclude Include="stalker_get_distance_planner.h" />
-    <ClInclude Include="stalker_kill_wounded_actions.h" />
-    <ClInclude Include="stalker_kill_wounded_planner.h" />
-    <ClInclude Include="stalker_low_cover_actions.h" />
-    <ClInclude Include="stalker_low_cover_planner.h" />
-    <ClInclude Include="stalker_movement_manager_base.h" />
-    <ClInclude Include="stalker_movement_manager_base_inline.h" />
-    <ClInclude Include="stalker_movement_manager_obstacles.h" />
-    <ClInclude Include="stalker_movement_manager_obstacles_inline.h" />
-    <ClInclude Include="stalker_movement_manager_smart_cover.h" />
-    <ClInclude Include="stalker_movement_manager_smart_cover_inline.h" />
-    <ClInclude Include="stalker_movement_manager_space.h" />
-    <ClInclude Include="stalker_movement_params.h" />
-    <ClInclude Include="stalker_movement_params_inline.h" />
-    <ClInclude Include="stalker_movement_restriction.h" />
-    <ClInclude Include="stalker_movement_restriction_inline.h" />
-    <ClInclude Include="stalker_planner.h" />
-    <ClInclude Include="stalker_planner_inline.h" />
-    <ClInclude Include="stalker_property_evaluators.h" />
-    <ClInclude Include="stalker_property_evaluators_inline.h" />
-    <ClInclude Include="stalker_search_actions.h" />
-    <ClInclude Include="stalker_search_planner.h" />
-    <ClInclude Include="stalker_sound_data.h" />
-    <ClInclude Include="stalker_sound_data_inline.h" />
-    <ClInclude Include="stalker_sound_data_visitor.h" />
-    <ClInclude Include="stalker_sound_data_visitor_inline.h" />
-    <ClInclude Include="stalker_velocity_collection.h" />
-    <ClInclude Include="stalker_velocity_collection_inline.h" />
-    <ClInclude Include="stalker_velocity_holder.h" />
-    <ClInclude Include="stalker_velocity_holder_inline.h" />
+    <ClInclude Include="ai\sound\sound_player_inline.h" />
+    <ClInclude Include="ai\memory\sound_user_data_visitor.h" />
+    <ClInclude Include="ai\restrictions\space_restriction.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_abstract.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_abstract_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_base.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_base_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_bridge.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_bridge_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_composition.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_composition_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_holder.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_holder_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_manager.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_manager_inline.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_shape.h" />
+    <ClInclude Include="ai\restrictions\space_restriction_shape_inline.h" />
+    <ClInclude Include="zones\space_restrictor.h" />
+    <ClInclude Include="zones\space_restrictor_inline.h" />
+    <ClInclude Include="ai\hierarchy\squad_hierarchy_holder.h" />
+    <ClInclude Include="ai\hierarchy\squad_hierarchy_holder_inline.h" />
+    <ClInclude Include="items\outfit\StalkerOutfit.h" />
+    <ClInclude Include="ai\stalker\stalker_alife_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_alife_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_alife_task_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_data.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_data_storage.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_data_storage_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_manager.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_manager_impl.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_manager_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_names.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_pair.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_pair_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_script.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_script_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_state.h" />
+    <ClInclude Include="ai\stalker\stalker_animation_state_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_anomaly_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_anomaly_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_base_action.h" />
+    <ClInclude Include="ai\stalker\stalker_combat_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_combat_action_base.h" />
+    <ClInclude Include="ai\stalker\stalker_combat_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_by_sound_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_by_sound_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_grenade_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_grenade_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_in_direction_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_in_direction_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_planner_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_property_evaluators.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_unknown_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_danger_unknown_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_death_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_death_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_decision_space.h" />
+    <ClInclude Include="ai\stalker\stalker_get_distance_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_get_distance_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_kill_wounded_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_kill_wounded_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_low_cover_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_low_cover_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_base.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_base_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_obstacles.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_obstacles_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_smart_cover.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_smart_cover_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_manager_space.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_params.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_params_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_restriction.h" />
+    <ClInclude Include="ai\stalker\stalker_movement_restriction_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_planner_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_property_evaluators.h" />
+    <ClInclude Include="ai\stalker\stalker_property_evaluators_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_search_actions.h" />
+    <ClInclude Include="ai\stalker\stalker_search_planner.h" />
+    <ClInclude Include="ai\stalker\stalker_sound_data.h" />
+    <ClInclude Include="ai\stalker\stalker_sound_data_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_sound_data_visitor.h" />
+    <ClInclude Include="ai\stalker\stalker_sound_data_visitor_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_velocity_collection.h" />
+    <ClInclude Include="ai\stalker\stalker_velocity_collection_inline.h" />
+    <ClInclude Include="ai\stalker\stalker_velocity_holder.h" />
+    <ClInclude Include="ai\stalker\stalker_velocity_holder_inline.h" />
     <ClInclude Include="utils\static_cast_checked.hpp" />
-    <ClInclude Include="static_obstacles_avoider.h" />
-    <ClInclude Include="static_obstacles_avoider_inline.h" />
+    <ClInclude Include="ai\stalker\static_obstacles_avoider.h" />
+    <ClInclude Include="ai\stalker\static_obstacles_avoider_inline.h" />
     <ClInclude Include="StdAfx.h" />
-    <ClInclude Include="steering_behaviour.h" />
-    <ClInclude Include="steering_behaviour_alignment.h" />
-    <ClInclude Include="steering_behaviour_base.h" />
-    <ClInclude Include="steering_behaviour_base_inline.h" />
-    <ClInclude Include="steering_behaviour_cohesion.h" />
-    <ClInclude Include="steering_behaviour_separation.h" />
-    <ClInclude Include="step_manager.h" />
-    <ClInclude Include="step_manager_defs.h" />
-    <ClInclude Include="team_base_zone.h" />
-    <ClInclude Include="team_hierarchy_holder.h" />
-    <ClInclude Include="team_hierarchy_holder_inline.h" />
-    <ClInclude Include="TeleWhirlwind.h" />
-    <ClInclude Include="ThornArtifact.h" />
-    <ClInclude Include="Torch.h" />
-    <ClInclude Include="TorridZone.h" />
-    <ClInclude Include="Tracer.h" />
-    <ClInclude Include="trade.h" />
-    <ClInclude Include="trade_action_parameters.h" />
-    <ClInclude Include="trade_action_parameters_inline.h" />
-    <ClInclude Include="trade_bool_parameters.h" />
-    <ClInclude Include="trade_bool_parameters_inline.h" />
-    <ClInclude Include="trade_factors.h" />
-    <ClInclude Include="trade_factors_inline.h" />
-    <ClInclude Include="trade_factor_parameters.h" />
-    <ClInclude Include="trade_factor_parameters_inline.h" />
-    <ClInclude Include="trade_parameters.h" />
-    <ClInclude Include="trade_parameters_inline.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour_alignment.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour_base.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour_base_inline.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour_cohesion.h" />
+    <ClInclude Include="ai\monsters\steering\steering_behaviour_separation.h" />
+    <ClInclude Include="ai\movement\step_manager.h" />
+    <ClInclude Include="ai\movement\step_manager_defs.h" />
+    <ClInclude Include="zones\team_base_zone.h" />
+    <ClInclude Include="ai\hierarchy\team_hierarchy_holder.h" />
+    <ClInclude Include="ai\hierarchy\team_hierarchy_holder_inline.h" />
+    <ClInclude Include="ai\monsters\common\TeleWhirlwind.h" />
+    <ClInclude Include="items\artefacts\ThornArtifact.h" />
+    <ClInclude Include="items\devices\Torch.h" />
+    <ClInclude Include="zones\TorridZone.h" />
+    <ClInclude Include="items\weapons\ballistics\Tracer.h" />
+    <ClInclude Include="trade\trade.h" />
+    <ClInclude Include="trade\trade_action_parameters.h" />
+    <ClInclude Include="trade\trade_action_parameters_inline.h" />
+    <ClInclude Include="trade\trade_bool_parameters.h" />
+    <ClInclude Include="trade\trade_bool_parameters_inline.h" />
+    <ClInclude Include="trade\trade_factors.h" />
+    <ClInclude Include="trade\trade_factors_inline.h" />
+    <ClInclude Include="trade\trade_factor_parameters.h" />
+    <ClInclude Include="trade\trade_factor_parameters_inline.h" />
+    <ClInclude Include="trade\trade_parameters.h" />
+    <ClInclude Include="trade\trade_parameters_inline.h" />
     <ClInclude Include="net\traffic_optimization.h" />
-    <ClInclude Include="trajectories.h" />
+    <ClInclude Include="ai\monsters\common\trajectories.h" />
     <ClInclude Include="UIDialogHolder.h" />
     <ClInclude Include="UIGameCustom.h" />
     <ClInclude Include="UIGameSP.h" />
@@ -1294,45 +1294,45 @@
     <ClInclude Include="ui\UIWpnParams.h" />
     <ClInclude Include="ui\UIXmlInit.h" />
     <ClInclude Include="ui\ui_af_params.h" />
-    <ClInclude Include="vision_client.h" />
-    <ClInclude Include="vision_client_inline.h" />
-    <ClInclude Include="visual_memory_manager.h" />
-    <ClInclude Include="visual_memory_manager_inline.h" />
-    <ClInclude Include="visual_memory_params.h" />
-    <ClInclude Include="wallmark_manager.h" />
-    <ClInclude Include="Weapon.h" />
-    <ClInclude Include="WeaponAK74.h" />
-    <ClInclude Include="WeaponAmmo.h" />
-    <ClInclude Include="WeaponAutomaticShotgun.h" />
-    <ClInclude Include="WeaponBinoculars.h" />
-    <ClInclude Include="WeaponBinocularsVision.h" />
-    <ClInclude Include="weaponBM16.h" />
-    <ClInclude Include="WeaponCustomPistol.h" />
-    <ClInclude Include="WeaponFN2000.h" />
-    <ClInclude Include="WeaponFORT.h" />
-    <ClInclude Include="WeaponGroza.h" />
-    <ClInclude Include="WeaponHPSA.h" />
-    <ClInclude Include="WeaponHUD.h" />
-    <ClInclude Include="WeaponKnife.h" />
-    <ClInclude Include="WeaponLR300.h" />
-    <ClInclude Include="WeaponMagazined.h" />
-    <ClInclude Include="WeaponMagazinedWGrenade.h" />
-    <ClInclude Include="WeaponPistol.h" />
-    <ClInclude Include="WeaponPM.h" />
-    <ClInclude Include="WeaponRevolver.h" />
-    <ClInclude Include="WeaponRG6.h" />
-    <ClInclude Include="WeaponRPG7.h" />
-    <ClInclude Include="WeaponShotgun.h" />
-    <ClInclude Include="WeaponStatMgun.h" />
-    <ClInclude Include="WeaponSVD.h" />
-    <ClInclude Include="WeaponSVU.h" />
-    <ClInclude Include="WeaponUSP45.h" />
-    <ClInclude Include="WeaponVal.h" />
-    <ClInclude Include="WeaponVintorez.h" />
-    <ClInclude Include="WeaponWalther.h" />
-    <ClInclude Include="Wound.h" />
-    <ClInclude Include="wrapper_abstract.h" />
-    <ClInclude Include="wrapper_abstract_inline.h" />
+    <ClInclude Include="ai\memory\vision_client.h" />
+    <ClInclude Include="ai\memory\vision_client_inline.h" />
+    <ClInclude Include="ai\memory\visual_memory_manager.h" />
+    <ClInclude Include="ai\memory\visual_memory_manager_inline.h" />
+    <ClInclude Include="ai\memory\visual_memory_params.h" />
+    <ClInclude Include="items\explosives\wallmark_manager.h" />
+    <ClInclude Include="items\weapons\Weapon.h" />
+    <ClInclude Include="items\weapons\WeaponAK74.h" />
+    <ClInclude Include="items\weapons\WeaponAmmo.h" />
+    <ClInclude Include="items\weapons\WeaponAutomaticShotgun.h" />
+    <ClInclude Include="items\weapons\WeaponBinoculars.h" />
+    <ClInclude Include="items\weapons\WeaponBinocularsVision.h" />
+    <ClInclude Include="items\weapons\weaponBM16.h" />
+    <ClInclude Include="items\weapons\WeaponCustomPistol.h" />
+    <ClInclude Include="items\weapons\WeaponFN2000.h" />
+    <ClInclude Include="items\weapons\WeaponFORT.h" />
+    <ClInclude Include="items\weapons\WeaponGroza.h" />
+    <ClInclude Include="items\weapons\WeaponHPSA.h" />
+    <ClInclude Include="items\weapons\WeaponHUD.h" />
+    <ClInclude Include="items\weapons\WeaponKnife.h" />
+    <ClInclude Include="items\weapons\WeaponLR300.h" />
+    <ClInclude Include="items\weapons\WeaponMagazined.h" />
+    <ClInclude Include="items\weapons\WeaponMagazinedWGrenade.h" />
+    <ClInclude Include="items\weapons\WeaponPistol.h" />
+    <ClInclude Include="items\weapons\WeaponPM.h" />
+    <ClInclude Include="items\weapons\WeaponRevolver.h" />
+    <ClInclude Include="items\weapons\WeaponRG6.h" />
+    <ClInclude Include="items\weapons\WeaponRPG7.h" />
+    <ClInclude Include="items\weapons\WeaponShotgun.h" />
+    <ClInclude Include="items\weapons\WeaponStatMgun.h" />
+    <ClInclude Include="items\weapons\WeaponSVD.h" />
+    <ClInclude Include="items\weapons\WeaponSVU.h" />
+    <ClInclude Include="items\weapons\WeaponUSP45.h" />
+    <ClInclude Include="items\weapons\WeaponVal.h" />
+    <ClInclude Include="items\weapons\WeaponVintorez.h" />
+    <ClInclude Include="items\weapons\WeaponWalther.h" />
+    <ClInclude Include="objects\base\Wound.h" />
+    <ClInclude Include="ai\decision\wrapper_abstract.h" />
+    <ClInclude Include="ai\decision\wrapper_abstract_inline.h" />
     <ClInclude Include="xrClientsPool.h" />
     <ClInclude Include="xrGame.h" />
     <ClInclude Include="xrServer.h" />
@@ -1341,10 +1341,10 @@
     <ClInclude Include="xrServer_svclient_validation.h" />
     <ClInclude Include="xrServer_updates_compressor.h" />
     <ClInclude Include="utils\xr_time.h" />
-    <ClInclude Include="ZoneCampfire.h" />
-    <ClInclude Include="ZoneVisual.h" />
+    <ClInclude Include="zones\ZoneCampfire.h" />
+    <ClInclude Include="zones\ZoneVisual.h" />
     <ClInclude Include="effects\zone_effector.h" />
-    <ClInclude Include="ZudaArtifact.h" />
+    <ClInclude Include="items\artefacts\ZudaArtifact.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\xrServerEntities\alife_human_brain.cpp" />
@@ -1476,30 +1476,30 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\xrServer_Object_Base.cpp" />
-    <ClCompile Include="action_base_script.cpp">
+    <ClCompile Include="ai\decision\action_base_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="action_planner_action_script.cpp">
+    <ClCompile Include="ai\decision\action_planner_action_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="action_planner_script.cpp">
+    <ClCompile Include="ai\decision\action_planner_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\character\ActivatingCharCollisionDelay.cpp" />
-    <ClCompile Include="Actor.cpp">
+    <ClCompile Include="actor\Actor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ActorAnimation.cpp" />
-    <ClCompile Include="ActorCameras.cpp" />
-    <ClCompile Include="ActorCondition.cpp">
+    <ClCompile Include="actor\ActorAnimation.cpp" />
+    <ClCompile Include="actor\ActorCameras.cpp" />
+    <ClCompile Include="actor\ActorCondition.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ActorCondition_script.cpp">
+    <ClCompile Include="actor\ActorCondition_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -1508,50 +1508,50 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ActorHelmet.cpp" />
-    <ClCompile Include="ActorBackpack.cpp" />
-    <ClCompile Include="ActorInput.cpp" />
-    <ClCompile Include="ActorMountedWeapon.cpp" />
-    <ClCompile Include="ActorVehicle.cpp" />
-    <ClCompile Include="actor_communication.cpp">
+    <ClCompile Include="items\outfit\ActorHelmet.cpp" />
+    <ClCompile Include="items\outfit\ActorBackpack.cpp" />
+    <ClCompile Include="actor\ActorInput.cpp" />
+    <ClCompile Include="actor\ActorMountedWeapon.cpp" />
+    <ClCompile Include="actor\ActorVehicle.cpp" />
+    <ClCompile Include="actor\actor_communication.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Actor_Events.cpp" />
-    <ClCompile Include="Actor_Feel.cpp" />
-    <ClCompile Include="actor_input_handler.cpp" />
-    <ClCompile Include="actor_memory.cpp" />
-    <ClCompile Include="Actor_Movement.cpp" />
-    <ClCompile Include="Actor_Network.cpp">
+    <ClCompile Include="actor\Actor_Events.cpp" />
+    <ClCompile Include="actor\Actor_Feel.cpp" />
+    <ClCompile Include="actor\actor_input_handler.cpp" />
+    <ClCompile Include="actor\actor_memory.cpp" />
+    <ClCompile Include="actor\Actor_Movement.cpp" />
+    <ClCompile Include="actor\Actor_Network.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="actor_script.cpp">
+    <ClCompile Include="actor\actor_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Actor_Sleep.cpp" />
+    <ClCompile Include="actor\Actor_Sleep.cpp" />
     <ClCompile Include="actor_statistic_mgr.cpp" />
-    <ClCompile Include="Actor_Weapon.cpp" />
-    <ClCompile Include="AdvancedDetector.cpp" />
-    <ClCompile Include="agent_corpse_manager.cpp" />
-    <ClCompile Include="agent_enemy_manager.cpp">
+    <ClCompile Include="actor\Actor_Weapon.cpp" />
+    <ClCompile Include="items\devices\AdvancedDetector.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_corpse_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_enemy_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="agent_explosive_manager.cpp" />
-    <ClCompile Include="agent_location_manager.cpp" />
-    <ClCompile Include="agent_manager.cpp" />
-    <ClCompile Include="agent_manager_actions.cpp" />
-    <ClCompile Include="agent_manager_planner.cpp" />
-    <ClCompile Include="agent_manager_properties.cpp">
+    <ClCompile Include="ai\agent_manager\agent_explosive_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_location_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_actions.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_planner.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_properties.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="agent_member_manager.cpp" />
-    <ClCompile Include="agent_memory_manager.cpp" />
-    <ClCompile Include="aimers_base.cpp" />
-    <ClCompile Include="aimers_weapon.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_member_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_memory_manager.cpp" />
+    <ClCompile Include="ai\sight\aimers_base.cpp" />
+    <ClCompile Include="ai\sight\aimers_weapon.cpp" />
     <ClCompile Include="AI\ai_monsters_misc.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -1817,7 +1817,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ai\weighted_random.cpp" />
-    <ClCompile Include="ai_crow_script.cpp">
+    <ClCompile Include="ai\crow\ai_crow_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -1825,133 +1825,133 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)'=='Debug'">stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)'=='Debug'">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ai_obstacle.cpp" />
+    <ClCompile Include="objects\base\ai_obstacle.cpp" />
     <ClCompile Include="AI_PhraseDialogManager.cpp" />
-    <ClCompile Include="ai_sounds.cpp" />
+    <ClCompile Include="ai\sound\ai_sounds.cpp" />
     <ClCompile Include="debug\ai\ai_trace.cpp" />
-    <ClCompile Include="ai_space.cpp" />
-    <ClCompile Include="ai_stalker_alife.cpp" />
-    <ClCompile Include="alife_anomalous_zone.cpp" />
-    <ClCompile Include="alife_combat_manager.cpp" />
-    <ClCompile Include="alife_communication_manager.cpp" />
-    <ClCompile Include="alife_creature_abstract.cpp" />
-    <ClCompile Include="alife_dynamic_object.cpp" />
-    <ClCompile Include="alife_graph_registry.cpp" />
-    <ClCompile Include="alife_group_abstract.cpp" />
-    <ClCompile Include="alife_group_registry.cpp" />
-    <ClCompile Include="alife_human_abstract.cpp" />
-    <ClCompile Include="alife_human_brain_script.cpp">
+    <ClCompile Include="ai\ai_space.cpp" />
+    <ClCompile Include="ai\stalker\ai_stalker_alife.cpp" />
+    <ClCompile Include="alife\objects\alife_anomalous_zone.cpp" />
+    <ClCompile Include="alife\alife_combat_manager.cpp" />
+    <ClCompile Include="alife\alife_communication_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_creature_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_dynamic_object.cpp" />
+    <ClCompile Include="alife\alife_graph_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_group_abstract.cpp" />
+    <ClCompile Include="alife\alife_group_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_human_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_human_brain_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_human_object_handler.cpp" />
-    <ClCompile Include="alife_interaction_manager.cpp" />
-    <ClCompile Include="alife_monster_abstract.cpp" />
-    <ClCompile Include="alife_monster_base.cpp" />
-    <ClCompile Include="alife_monster_brain_script.cpp">
+    <ClCompile Include="alife\objects\alife_human_object_handler.cpp" />
+    <ClCompile Include="alife\alife_interaction_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_base.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_brain_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_monster_detail_path_manager.cpp" />
-    <ClCompile Include="alife_monster_detail_path_manager_script.cpp">
+    <ClCompile Include="alife\objects\alife_monster_detail_path_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_detail_path_manager_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_monster_movement_manager.cpp" />
-    <ClCompile Include="alife_monster_movement_manager_script.cpp">
+    <ClCompile Include="alife\objects\alife_monster_movement_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_movement_manager_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_monster_patrol_path_manager.cpp" />
-    <ClCompile Include="alife_monster_patrol_path_manager_script.cpp">
+    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_object.cpp" />
-    <ClCompile Include="alife_object_registry.cpp" />
-    <ClCompile Include="alife_online_offline_group.cpp" />
-    <ClCompile Include="alife_online_offline_group_brain.cpp" />
-    <ClCompile Include="alife_registry_container.cpp" />
-    <ClCompile Include="alife_schedule_registry.cpp" />
-    <ClCompile Include="alife_simulator.cpp">
+    <ClCompile Include="alife\objects\alife_object.cpp" />
+    <ClCompile Include="alife\alife_object_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_online_offline_group.cpp" />
+    <ClCompile Include="alife\objects\alife_online_offline_group_brain.cpp" />
+    <ClCompile Include="alife\alife_registry_container.cpp" />
+    <ClCompile Include="alife\alife_schedule_registry.cpp" />
+    <ClCompile Include="alife\alife_simulator.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_simulator_base.cpp">
+    <ClCompile Include="alife\alife_simulator_base.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_simulator_base2.cpp" />
-    <ClCompile Include="alife_simulator_header.cpp" />
-    <ClCompile Include="alife_simulator_script.cpp">
+    <ClCompile Include="alife\alife_simulator_base2.cpp" />
+    <ClCompile Include="alife\alife_simulator_header.cpp" />
+    <ClCompile Include="alife\alife_simulator_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_smart_terrain_registry.cpp" />
-    <ClCompile Include="alife_smart_terrain_task.cpp" />
-    <ClCompile Include="alife_smart_terrain_task_script.cpp">
+    <ClCompile Include="alife\alife_smart_terrain_registry.cpp" />
+    <ClCompile Include="alife\alife_smart_terrain_task.cpp" />
+    <ClCompile Include="alife\alife_smart_terrain_task_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="alife_smart_zone.cpp" />
-    <ClCompile Include="alife_spawn_registry.cpp" />
-    <ClCompile Include="alife_spawn_registry_header.cpp" />
-    <ClCompile Include="alife_spawn_registry_spawn.cpp" />
-    <ClCompile Include="alife_storage_manager.cpp" />
-    <ClCompile Include="alife_story_registry.cpp" />
-    <ClCompile Include="alife_surge_manager.cpp" />
-    <ClCompile Include="alife_switch_manager.cpp" />
-    <ClCompile Include="alife_time_manager.cpp" />
-    <ClCompile Include="alife_trader.cpp" />
-    <ClCompile Include="alife_trader_abstract.cpp" />
-    <ClCompile Include="alife_update_manager.cpp" />
-    <ClCompile Include="AmebaZone.cpp" />
+    <ClCompile Include="alife\objects\alife_smart_zone.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry_header.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry_spawn.cpp" />
+    <ClCompile Include="alife\alife_storage_manager.cpp" />
+    <ClCompile Include="alife\alife_story_registry.cpp" />
+    <ClCompile Include="alife\alife_surge_manager.cpp" />
+    <ClCompile Include="alife\alife_switch_manager.cpp" />
+    <ClCompile Include="alife\alife_time_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_trader.cpp" />
+    <ClCompile Include="alife\objects\alife_trader_abstract.cpp" />
+    <ClCompile Include="alife\alife_update_manager.cpp" />
+    <ClCompile Include="zones\AmebaZone.cpp" />
     <ClCompile Include="physics\character\animation_movement_controller.cpp" />
-    <ClCompile Include="animation_script_callback.cpp">
+    <ClCompile Include="objects\physics\animation_script_callback.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\character\animation_utils.cpp" />
     <ClCompile Include="effects\AnselManager.cpp" />
-    <ClCompile Include="antirad.cpp" />
-    <ClCompile Include="Artefact.cpp" />
-    <ClCompile Include="artefact_activation.cpp" />
-    <ClCompile Include="artefact_script.cpp">
+    <ClCompile Include="items\consumables\antirad.cpp" />
+    <ClCompile Include="items\artefacts\Artefact.cpp" />
+    <ClCompile Include="items\artefacts\artefact_activation.cpp" />
+    <ClCompile Include="items\artefacts\artefact_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="attachable_item.cpp" />
-    <ClCompile Include="attachment_owner.cpp" />
+    <ClCompile Include="inventory\attachable_item.cpp" />
+    <ClCompile Include="inventory\attachment_owner.cpp" />
     <ClCompile Include="autosave_manager.cpp" />
     <ClCompile Include="base_client_classes_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="BastArtifact.cpp" />
-    <ClCompile Include="BlackDrops.cpp" />
-    <ClCompile Include="BlackGraviArtifact.cpp" />
-    <ClCompile Include="Bolt.cpp" />
-    <ClCompile Include="BoneProtections.cpp" />
-    <ClCompile Include="BottleItem.cpp" />
-    <ClCompile Include="BreakableObject.cpp" />
+    <ClCompile Include="items\artefacts\BastArtifact.cpp" />
+    <ClCompile Include="items\artefacts\BlackDrops.cpp" />
+    <ClCompile Include="items\artefacts\BlackGraviArtifact.cpp" />
+    <ClCompile Include="items\weapons\Bolt.cpp" />
+    <ClCompile Include="items\outfit\BoneProtections.cpp" />
+    <ClCompile Include="items\consumables\BottleItem.cpp" />
+    <ClCompile Include="objects\physics\BreakableObject.cpp" />
     <ClCompile Include="effects\CameraEffector.cpp" />
     <ClCompile Include="effects\CameraFirstEye.cpp" />
     <ClCompile Include="effects\CameraLook.cpp" />
-    <ClCompile Include="Car.cpp" />
-    <ClCompile Include="CarCameras.cpp" />
-    <ClCompile Include="CarDamageParticles.cpp" />
-    <ClCompile Include="CarDoors.cpp" />
-    <ClCompile Include="CarExhaust.cpp" />
-    <ClCompile Include="CarInput.cpp" />
-    <ClCompile Include="CarLights.cpp" />
-    <ClCompile Include="CarScript.cpp">
+    <ClCompile Include="vehicles\car\Car.cpp" />
+    <ClCompile Include="vehicles\car\CarCameras.cpp" />
+    <ClCompile Include="vehicles\car\CarDamageParticles.cpp" />
+    <ClCompile Include="vehicles\car\CarDoors.cpp" />
+    <ClCompile Include="vehicles\car\CarExhaust.cpp" />
+    <ClCompile Include="vehicles\car\CarInput.cpp" />
+    <ClCompile Include="vehicles\car\CarLights.cpp" />
+    <ClCompile Include="vehicles\car\CarScript.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="CarSound.cpp" />
-    <ClCompile Include="CarWeapon.cpp" />
-    <ClCompile Include="CarWheels.cpp" />
-    <ClCompile Include="car_memory.cpp" />
+    <ClCompile Include="vehicles\car\CarSound.cpp" />
+    <ClCompile Include="vehicles\car\CarWeapon.cpp" />
+    <ClCompile Include="vehicles\car\CarWheels.cpp" />
+    <ClCompile Include="vehicles\car\car_memory.cpp" />
     <ClCompile Include="physics\character\CharacterPhysicsSupport.cpp" />
     <ClCompile Include="character_community.cpp" />
     <ClCompile Include="physics\character\character_hit_animations.cpp" />
@@ -1966,118 +1966,118 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ClimableObject.cpp" />
+    <ClCompile Include="objects\physics\ClimableObject.cpp" />
     <ClCompile Include="utils\configs_common.cpp" />
     <ClCompile Include="console\console_commands.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="console\console_commands_net.cpp" />
-    <ClCompile Include="cover_evaluators.cpp" />
-    <ClCompile Include="cover_manager.cpp" />
-    <ClCompile Include="cover_point_script.cpp">
+    <ClCompile Include="ai\stalker\cover_evaluators.cpp" />
+    <ClCompile Include="ai\cover\cover_manager.cpp" />
+    <ClCompile Include="ai\cover\cover_point_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="CustomDetector.cpp" />
-    <ClCompile Include="CustomMonster.cpp">
+    <ClCompile Include="items\devices\CustomDetector.cpp" />
+    <ClCompile Include="ai\monsters\common\CustomMonster.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="CustomMonster_VCPU.cpp" />
-    <ClCompile Include="CustomOutfit.cpp" />
-    <ClCompile Include="CustomOutfit_script.cpp">
+    <ClCompile Include="ai\monsters\common\CustomMonster_VCPU.cpp" />
+    <ClCompile Include="items\outfit\CustomOutfit.cpp" />
+    <ClCompile Include="items\outfit\CustomOutfit_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="CustomRocket.cpp" />
-    <ClCompile Include="CustomZone.cpp" />
+    <ClCompile Include="items\weapons\CustomRocket.cpp" />
+    <ClCompile Include="zones\CustomZone.cpp" />
     <ClCompile Include="physics\DamagableItem.cpp" />
-    <ClCompile Include="damage_manager.cpp" />
-    <ClCompile Include="danger_cover_location.cpp" />
-    <ClCompile Include="danger_explosive.cpp" />
-    <ClCompile Include="danger_location.cpp" />
-    <ClCompile Include="danger_manager.cpp">
+    <ClCompile Include="ai\components\damage_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_cover_location.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_explosive.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_location.cpp" />
+    <ClCompile Include="ai\memory\danger_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="danger_object.cpp" />
-    <ClCompile Include="danger_object_location.cpp" />
+    <ClCompile Include="ai\memory\danger_object.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_object_location.cpp" />
     <ClCompile Include="utils\date_time.cpp" />
-    <ClCompile Include="DBG_Car.cpp" />
+    <ClCompile Include="vehicles\car\DBG_Car.cpp" />
     <ClCompile Include="debug\ai\dbg_draw_frustum.cpp" />
     <ClCompile Include="physics\character\death_anims.cpp" />
     <ClCompile Include="physics\character\death_anims_predicates.cpp" />
     <ClCompile Include="debug\debug_renderer.cpp" />
     <ClCompile Include="debug\ai\debug_text_tree.cpp" />
-    <ClCompile Include="DelayedActionFuse.cpp" />
-    <ClCompile Include="DestroyablePhysicsObject.cpp">
+    <ClCompile Include="objects\DelayedActionFuse.cpp" />
+    <ClCompile Include="objects\physics\DestroyablePhysicsObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="detail_path_manager.cpp" />
-    <ClCompile Include="detail_path_manager_smooth.cpp" />
-    <ClCompile Include="doors_actor.cpp" />
-    <ClCompile Include="doors_door.cpp">
+    <ClCompile Include="ai\movement\detail_path_manager.cpp" />
+    <ClCompile Include="ai\movement\detail_path_manager_smooth.cpp" />
+    <ClCompile Include="ai\doors\doors_actor.cpp" />
+    <ClCompile Include="ai\doors\doors_door.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="doors_manager.cpp" />
-    <ClCompile Include="DummyArtifact.cpp" />
+    <ClCompile Include="ai\doors\doors_manager.cpp" />
+    <ClCompile Include="items\artefacts\DummyArtifact.cpp" />
     <ClCompile Include="effects\DynamicHeightMap.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="dynamic_obstacles_avoider.cpp" />
-    <ClCompile Include="eatable_item.cpp" />
-    <ClCompile Include="eatable_item_object.cpp" />
+    <ClCompile Include="ai\stalker\dynamic_obstacles_avoider.cpp" />
+    <ClCompile Include="inventory\eatable_item.cpp" />
+    <ClCompile Include="inventory\eatable_item_object.cpp" />
     <ClCompile Include="effects\EffectorBobbing.cpp" />
     <ClCompile Include="effects\EffectorFall.cpp" />
     <ClCompile Include="effects\EffectorShot.cpp" />
     <ClCompile Include="effects\EffectorShotX.cpp" />
     <ClCompile Include="effects\EffectorZoomInertion.cpp" />
-    <ClCompile Include="ef_pattern.cpp" />
-    <ClCompile Include="ef_primary.cpp" />
-    <ClCompile Include="ef_storage.cpp" />
-    <ClCompile Include="ef_storage_script.cpp">
+    <ClCompile Include="ai\eval\ef_pattern.cpp" />
+    <ClCompile Include="ai\eval\ef_primary.cpp" />
+    <ClCompile Include="ai\eval\ef_storage.cpp" />
+    <ClCompile Include="ai\eval\ef_storage_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ElectricBall.cpp" />
-    <ClCompile Include="EliteDetector.cpp" />
+    <ClCompile Include="items\artefacts\ElectricBall.cpp" />
+    <ClCompile Include="items\devices\EliteDetector.cpp" />
     <ClCompile Include="encyclopedia_article.cpp" />
-    <ClCompile Include="enemy_manager.cpp">
+    <ClCompile Include="ai\memory\enemy_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Entity.cpp" />
-    <ClCompile Include="EntityCondition.cpp" />
-    <ClCompile Include="entity_alive.cpp">
+    <ClCompile Include="objects\base\entity.cpp" />
+    <ClCompile Include="objects\base\EntityCondition.cpp" />
+    <ClCompile Include="objects\base\entity_alive.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ExoOutfit.cpp" />
-    <ClCompile Include="Explosive.cpp" />
-    <ClCompile Include="ExplosiveItem.cpp" />
-    <ClCompile Include="ExplosiveRocket.cpp" />
-    <ClCompile Include="ExplosiveScript.cpp">
+    <ClCompile Include="items\outfit\ExoOutfit.cpp" />
+    <ClCompile Include="items\explosives\Explosive.cpp" />
+    <ClCompile Include="items\explosives\ExplosiveItem.cpp" />
+    <ClCompile Include="items\weapons\ExplosiveRocket.cpp" />
+    <ClCompile Include="items\explosives\ExplosiveScript.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="FadedBall.cpp" />
+    <ClCompile Include="items\artefacts\FadedBall.cpp" />
     <ClCompile Include="filereceiver_node.cpp" />
     <ClCompile Include="filetransfer_node.cpp" />
     <ClCompile Include="file_transfer.cpp" />
-    <ClCompile Include="fire_disp_controller.cpp" />
-    <ClCompile Include="first_bullet_controller.cpp" />
-    <ClCompile Include="flare.cpp" />
-    <ClCompile Include="FoodItem.cpp" />
-    <ClCompile Include="FryupZone.cpp" />
+    <ClCompile Include="actor\fire_disp_controller.cpp" />
+    <ClCompile Include="items\weapons\first_bullet_controller.cpp" />
+    <ClCompile Include="items\devices\flare.cpp" />
+    <ClCompile Include="items\consumables\FoodItem.cpp" />
+    <ClCompile Include="zones\FryupZone.cpp" />
     <ClCompile Include="fs_registrator_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="GalantineArtifact.cpp" />
-    <ClCompile Include="GameObject.cpp">
+    <ClCompile Include="items\artefacts\GalantineArtifact.cpp" />
+    <ClCompile Include="objects\base\GameObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -2126,60 +2126,60 @@
     <ClCompile Include="game_sv_single.cpp" />
     <ClCompile Include="game_type.cpp" />
     <ClCompile Include="GlobalFeelTouch.cpp" />
-    <ClCompile Include="GraviArtifact.cpp" />
-    <ClCompile Include="GraviZone.cpp" />
-    <ClCompile Include="Grenade.cpp" />
-    <ClCompile Include="GrenadeLauncher.cpp" />
-    <ClCompile Include="group_hierarchy_holder.cpp" />
+    <ClCompile Include="items\artefacts\GraviArtifact.cpp" />
+    <ClCompile Include="zones\GraviZone.cpp" />
+    <ClCompile Include="items\weapons\Grenade.cpp" />
+    <ClCompile Include="items\weapons\GrenadeLauncher.cpp" />
+    <ClCompile Include="ai\hierarchy\group_hierarchy_holder.cpp" />
     <ClCompile Include="utils\gsc_dsigned_ltx.cpp" />
-    <ClCompile Include="HairsZone.cpp">
+    <ClCompile Include="zones\HairsZone.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="HairsZone_script.cpp">
+    <ClCompile Include="zones\HairsZone_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="HangingLamp.cpp">
+    <ClCompile Include="objects\HangingLamp.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Helicopter.cpp">
+    <ClCompile Include="vehicles\heli\Helicopter.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Helicopter2.cpp">
+    <ClCompile Include="vehicles\heli\Helicopter2.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="HelicopterMovementManager.cpp">
+    <ClCompile Include="vehicles\heli\HelicopterMovementManager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="HelicopterWeapon.cpp" />
-    <ClCompile Include="helicopter_script.cpp">
+    <ClCompile Include="vehicles\heli\HelicopterWeapon.cpp" />
+    <ClCompile Include="vehicles\heli\helicopter_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\Hit.cpp" />
     <ClCompile Include="HitMarker.cpp" />
-    <ClCompile Include="hit_immunity.cpp" />
-    <ClCompile Include="hit_memory_manager.cpp">
+    <ClCompile Include="objects\base\hit_immunity.cpp" />
+    <ClCompile Include="ai\memory\hit_memory_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="HolderEntityObject.cpp" />
-    <ClCompile Include="holder_custom.cpp" />
-    <ClCompile Include="holder_custom_script.cpp">
+    <ClCompile Include="objects\base\HolderEntityObject.cpp" />
+    <ClCompile Include="objects\base\holder_custom.cpp" />
+    <ClCompile Include="objects\base\holder_custom_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="HUDCrosshair.cpp" />
-    <ClCompile Include="HudItem.cpp" />
+    <ClCompile Include="items\hud\HudItem.cpp" />
     <ClCompile Include="HUDManager.cpp" />
-    <ClCompile Include="HudSound.cpp" />
+    <ClCompile Include="items\hud\HudSound.cpp" />
     <ClCompile Include="HUDTarget.cpp" />
-    <ClCompile Include="hud_item_object.cpp" />
+    <ClCompile Include="items\hud\hud_item_object.cpp" />
     <ClCompile Include="ik\IKFoot.cpp" />
     <ClCompile Include="ik\IKLimbsController.cpp" />
     <ClCompile Include="Ik\aint.cxx" />
@@ -2199,74 +2199,74 @@
     <ClCompile Include="ik\ik_object_shift.cpp" />
     <ClCompile Include="physics\character\imotion_position.cpp" />
     <ClCompile Include="physics\character\imotion_velocity.cpp" />
-    <ClCompile Include="InfoDocument.cpp" />
+    <ClCompile Include="items\misc\InfoDocument.cpp" />
     <ClCompile Include="InfoPortion.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\character\interactive_animation.cpp" />
     <ClCompile Include="physics\character\interactive_motion.cpp" />
-    <ClCompile Include="Inventory.cpp">
+    <ClCompile Include="inventory\Inventory.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="InventoryBox.cpp">
+    <ClCompile Include="objects\InventoryBox.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="InventoryOwner.cpp">
+    <ClCompile Include="inventory\InventoryOwner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_item.cpp">
+    <ClCompile Include="inventory\inventory_item.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_item_object.cpp">
+    <ClCompile Include="inventory\inventory_item_object.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_item_upgrade.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_item_upgrade.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_owner_info.cpp">
+    <ClCompile Include="inventory\inventory_owner_info.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_quickswitch.cpp" />
-    <ClCompile Include="inventory_upgrade.cpp">
+    <ClCompile Include="inventory\inventory_quickswitch.cpp" />
+    <ClCompile Include="inventory\upgrades\inventory_upgrade.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_upgrade_base.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_base.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_upgrade_group.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_group.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_upgrade_manager.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_upgrade_property.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_property.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="inventory_upgrade_root.cpp">
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_root.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="item_manager.cpp" />
+    <ClCompile Include="ai\memory\item_manager.cpp" />
     <ClCompile Include="Level.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Level_Bullet_Manager.cpp" />
-    <ClCompile Include="Level_bullet_manager_firetrace.cpp" />
-    <ClCompile Include="level_changer.cpp" />
+    <ClCompile Include="items\weapons\ballistics\Level_Bullet_Manager.cpp" />
+    <ClCompile Include="items\weapons\ballistics\Level_bullet_manager_firetrace.cpp" />
+    <ClCompile Include="zones\level_changer.cpp" />
     <ClCompile Include="debug\level_debug.cpp" />
     <ClCompile Include="debug\ai\LevelGraphDebugRender.cpp" />
     <ClCompile Include="Level_input.cpp" />
@@ -2296,12 +2296,12 @@
     <ClCompile Include="Level_SLS_Save.cpp" />
     <ClCompile Include="level_sounds.cpp" />
     <ClCompile Include="Level_start.cpp" />
-    <ClCompile Include="location_manager.cpp" />
-    <ClCompile Include="magic_box3.cpp" />
-    <ClCompile Include="magic_minimize_1d.cpp" />
+    <ClCompile Include="ai\movement\location_manager.cpp" />
+    <ClCompile Include="objects\base\magic_box3.cpp" />
+    <ClCompile Include="objects\base\magic_minimize_1d.cpp" />
     <ClCompile Include="MainMenu.cpp" />
     <ClCompile Include="map_location.cpp" />
-    <ClCompile Include="player_msg.cpp" />
+    <ClCompile Include="actor\player_msg.cpp" />
     <ClCompile Include="mp\core\role.cpp" />
     <ClCompile Include="mp\core\session.cpp" />
     <ClCompile Include="mp\diag\census.cpp" />
@@ -2333,7 +2333,7 @@
     <ClCompile Include="mp\client\talk.cpp" />
     <ClCompile Include="mp\client\upgrade.cpp" />
     <ClCompile Include="mp\client\views.cpp" />
-    <ClCompile Include="player_db_actor.cpp">
+    <ClCompile Include="actor\player_db_actor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -2346,78 +2346,78 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="map_spot.cpp" />
-    <ClCompile Include="material_manager.cpp" />
-    <ClCompile Include="medkit.cpp" />
-    <ClCompile Include="memory_manager.cpp">
+    <ClCompile Include="ai\components\material_manager.cpp" />
+    <ClCompile Include="items\consumables\medkit.cpp" />
+    <ClCompile Include="ai\memory\memory_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="memory_space_script.cpp">
+    <ClCompile Include="ai\memory\memory_space_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="MercuryBall.cpp" />
-    <ClCompile Include="MilitaryOutfit.cpp" />
-    <ClCompile Include="Mincer.cpp" />
-    <ClCompile Include="mincer_script.cpp">
+    <ClCompile Include="items\artefacts\MercuryBall.cpp" />
+    <ClCompile Include="items\outfit\MilitaryOutfit.cpp" />
+    <ClCompile Include="zones\Mincer.cpp" />
+    <ClCompile Include="zones\mincer_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="min_obb.cpp" />
-    <ClCompile Include="Missile.cpp" />
+    <ClCompile Include="objects\base\min_obb.cpp" />
+    <ClCompile Include="items\weapons\Missile.cpp" />
     <ClCompile Include="monster_community.cpp" />
-    <ClCompile Include="MosquitoBald.cpp" />
-    <ClCompile Include="MosquitoBald_script.cpp">
+    <ClCompile Include="zones\MosquitoBald.cpp" />
+    <ClCompile Include="zones\MosquitoBald_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="movement_manager.cpp">
+    <ClCompile Include="ai\movement\movement_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="movement_manager_game.cpp" />
-    <ClCompile Include="movement_manager_level.cpp" />
-    <ClCompile Include="movement_manager_patrol.cpp">
+    <ClCompile Include="ai\movement\movement_manager_game.cpp" />
+    <ClCompile Include="ai\movement\movement_manager_level.cpp" />
+    <ClCompile Include="ai\movement\movement_manager_patrol.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="movement_manager_physic.cpp" />
+    <ClCompile Include="ai\movement\movement_manager_physic.cpp" />
     <ClCompile Include="physics\moving_bones_snd_player.cpp" />
-    <ClCompile Include="moving_object.cpp" />
-    <ClCompile Include="moving_objects.cpp" />
-    <ClCompile Include="moving_objects_dynamic.cpp" />
-    <ClCompile Include="moving_objects_dynamic_collision.cpp" />
-    <ClCompile Include="moving_objects_static.cpp" />
-    <ClCompile Include="Needles.cpp" />
-    <ClCompile Include="NoGravityZone.cpp" />
-    <ClCompile Include="object_actions.cpp" />
-    <ClCompile Include="object_handler.cpp">
+    <ClCompile Include="ai\moving_objects\moving_object.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_dynamic.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_dynamic_collision.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_static.cpp" />
+    <ClCompile Include="items\artefacts\Needles.cpp" />
+    <ClCompile Include="zones\NoGravityZone.cpp" />
+    <ClCompile Include="ai\object_handler\object_actions.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="object_handler_planner.cpp" />
-    <ClCompile Include="object_handler_planner_missile.cpp" />
-    <ClCompile Include="object_handler_planner_weapon.cpp" />
-    <ClCompile Include="object_property_evaluators.cpp" />
-    <ClCompile Include="obstacles_query.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler_planner.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler_planner_missile.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler_planner_weapon.cpp" />
+    <ClCompile Include="ai\object_handler\object_property_evaluators.cpp" />
+    <ClCompile Include="ai\moving_objects\obstacles_query.cpp" />
     <ClCompile Include="effects\ParticlesObject.cpp" />
-    <ClCompile Include="ParticlesPlayer.cpp" />
+    <ClCompile Include="objects\base\ParticlesPlayer.cpp" />
     <ClCompile Include="particle_params_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="patrol_path_manager.cpp">
+    <ClCompile Include="ai\movement\patrol_path_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PDA.cpp">
+    <ClCompile Include="items\pda\PDA.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PHCollisionDamageReceiver.cpp" />
+    <ClCompile Include="objects\physics\PHCollisionDamageReceiver.cpp" />
     <ClCompile Include="debug\PHDebug.cpp" />
-    <ClCompile Include="PHDestroyable.cpp" />
-    <ClCompile Include="PHDestroyableNotificate.cpp" />
+    <ClCompile Include="objects\physics\PHDestroyable.cpp" />
+    <ClCompile Include="objects\physics\PHDestroyableNotificate.cpp" />
     <ClCompile Include="physics\character\PHMovementControl.cpp" />
     <ClCompile Include="physics\character\PHMovementDynamicActivate.cpp" />
     <ClCompile Include="Phrase.cpp" />
@@ -2435,49 +2435,49 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\PHShellCreator.cpp" />
-    <ClCompile Include="PHSkeleton.cpp" />
+    <ClCompile Include="objects\physics\PHSkeleton.cpp" />
     <ClCompile Include="physics\PHSoundPlayer.cpp" />
-    <ClCompile Include="PhysicObject.cpp">
+    <ClCompile Include="objects\physics\PhysicObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PhysicObject_script.cpp">
+    <ClCompile Include="objects\physics\PhysicObject_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="physics\PhysicsGamePars.cpp" />
-    <ClCompile Include="PhysicsShellHolder.cpp">
+    <ClCompile Include="objects\physics\PhysicsShellHolder.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PhysicsSkeletonObject.cpp" />
+    <ClCompile Include="objects\physics\PhysicsSkeletonObject.cpp" />
     <ClCompile Include="physics\physics_game.cpp" />
     <ClCompile Include="physics\character\physics_shell_animated.cpp" />
-    <ClCompile Include="physic_item.cpp" />
+    <ClCompile Include="inventory\physic_item.cpp" />
     <ClCompile Include="player_account.cpp" />
-    <ClCompile Include="player_hud.cpp" />
+    <ClCompile Include="items\hud\player_hud.cpp" />
     <ClCompile Include="renderer_switch_holder.cpp" />
-    <ClCompile Include="player_hud_tune.cpp" />
+    <ClCompile Include="items\hud\player_hud_tune.cpp" />
     <ClCompile Include="player_name_modifyer.cpp" />
     <ClCompile Include="physics\character\poses_blending.cpp" />
     <ClCompile Include="ik\pose_extrapolation.cpp" />
     <ClCompile Include="effects\PostprocessAnimator.cpp" />
     <ClCompile Include="effects\pp_effector_custom.cpp" />
     <ClCompile Include="effects\pp_effector_distance.cpp" />
-    <ClCompile Include="property_evaluator_script.cpp">
+    <ClCompile Include="ai\decision\property_evaluator_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="property_storage_script.cpp">
+    <ClCompile Include="ai\decision\property_storage_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="purchase_list.cpp" />
-    <ClCompile Include="RadioactiveZone.cpp" />
+    <ClCompile Include="trade\purchase_list.cpp" />
+    <ClCompile Include="zones\RadioactiveZone.cpp" />
     <ClCompile Include="utils\Random.cpp" />
-    <ClCompile Include="rat_states.cpp" />
-    <ClCompile Include="rat_state_base.cpp" />
-    <ClCompile Include="rat_state_manager.cpp" />
+    <ClCompile Include="ai\monsters\rats\rat_states.cpp" />
+    <ClCompile Include="ai\monsters\rats\rat_state_base.cpp" />
+    <ClCompile Include="ai\monsters\rats\rat_state_manager.cpp" />
     <ClCompile Include="utils\raypick.cpp" />
     <ClCompile Include="utils\RegistryFuncs.cpp" />
     <ClCompile Include="relation_registry.cpp" />
@@ -2486,17 +2486,17 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="relation_registry_fights.cpp" />
-    <ClCompile Include="restricted_object.cpp" />
-    <ClCompile Include="restricted_object_obstacle.cpp" />
-    <ClCompile Include="RocketLauncher.cpp" />
-    <ClCompile Include="RustyHairArtifact.cpp" />
-    <ClCompile Include="saved_game_wrapper.cpp" />
-    <ClCompile Include="saved_game_wrapper_script.cpp">
+    <ClCompile Include="ai\movement\restricted_object.cpp" />
+    <ClCompile Include="ai\stalker\restricted_object_obstacle.cpp" />
+    <ClCompile Include="items\weapons\RocketLauncher.cpp" />
+    <ClCompile Include="items\artefacts\RustyHairArtifact.cpp" />
+    <ClCompile Include="alife\saved_game_wrapper.cpp" />
+    <ClCompile Include="alife\saved_game_wrapper_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ScientificOutfit.cpp" />
-    <ClCompile Include="Scope.cpp">
+    <ClCompile Include="items\outfit\ScientificOutfit.cpp" />
+    <ClCompile Include="items\weapons\Scope.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -2508,15 +2508,15 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_action_planner_action_wrapper.cpp">
+    <ClCompile Include="ai\decision\script_action_planner_action_wrapper.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_action_planner_wrapper.cpp">
+    <ClCompile Include="ai\decision\script_action_planner_wrapper.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_action_wrapper.cpp">
+    <ClCompile Include="ai\decision\script_action_wrapper.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -2642,7 +2642,7 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_property_evaluator_wrapper.cpp">
+    <ClCompile Include="ai\decision\script_property_evaluator_wrapper.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -2665,272 +2665,272 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_zone.cpp">
+    <ClCompile Include="zones\script_zone.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="script_zone_script.cpp">
+    <ClCompile Include="zones\script_zone_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="searchlight.cpp" />
+    <ClCompile Include="objects\searchlight.cpp" />
     <ClCompile Include="net\secure_messaging.cpp" />
-    <ClCompile Include="seniority_hierarchy_holder.cpp" />
-    <ClCompile Include="server_entity_wrapper.cpp" />
-    <ClCompile Include="ShootingObject.cpp" />
-    <ClCompile Include="sight_action.cpp" />
-    <ClCompile Include="sight_manager.cpp" />
-    <ClCompile Include="sight_manager_target.cpp" />
-    <ClCompile Include="Silencer.cpp" />
-    <ClCompile Include="SimpleDetector.cpp" />
-    <ClCompile Include="smart_cover.cpp">
+    <ClCompile Include="ai\hierarchy\seniority_hierarchy_holder.cpp" />
+    <ClCompile Include="alife\server_entity_wrapper.cpp" />
+    <ClCompile Include="items\weapons\ShootingObject.cpp" />
+    <ClCompile Include="ai\sight\sight_action.cpp" />
+    <ClCompile Include="ai\sight\sight_manager.cpp" />
+    <ClCompile Include="ai\sight\sight_manager_target.cpp" />
+    <ClCompile Include="items\weapons\Silencer.cpp" />
+    <ClCompile Include="items\devices\SimpleDetector.cpp" />
+    <ClCompile Include="ai\cover\smart_cover.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_action.cpp">
+    <ClCompile Include="ai\cover\smart_cover_action.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_animation_planner.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_animation_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_animation_selector.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_animation_selector.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_default_behaviour_planner.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_default_behaviour_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_description.cpp">
+    <ClCompile Include="ai\cover\smart_cover_description.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_detail.cpp">
+    <ClCompile Include="ai\cover\smart_cover_detail.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_evaluators.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_evaluators.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_loophole.cpp">
+    <ClCompile Include="ai\cover\smart_cover_loophole.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_loophole_planner_actions.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_loophole_planner_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_object.cpp">
+    <ClCompile Include="ai\cover\smart_cover_object.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_object_script.cpp">
+    <ClCompile Include="ai\cover\smart_cover_object_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_planner_actions.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_planner_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_planner_target_provider.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_planner_target_provider.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_planner_target_selector.cpp">
+    <ClCompile Include="ai\stalker\smart_cover_planner_target_selector.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_storage.cpp">
+    <ClCompile Include="ai\cover\smart_cover_storage.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_transition.cpp">
+    <ClCompile Include="ai\cover\smart_cover_transition.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="smart_cover_transition_animation.cpp">
+    <ClCompile Include="ai\cover\smart_cover_transition_animation.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="sound_collection_storage.cpp" />
-    <ClCompile Include="sound_memory_manager.cpp">
+    <ClCompile Include="ai\sound\sound_collection_storage.cpp" />
+    <ClCompile Include="ai\memory\sound_memory_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="sound_player.cpp" />
-    <ClCompile Include="space_restriction.cpp" />
-    <ClCompile Include="space_restriction_base.cpp" />
-    <ClCompile Include="space_restriction_bridge.cpp" />
-    <ClCompile Include="space_restriction_composition.cpp" />
-    <ClCompile Include="space_restriction_holder.cpp" />
-    <ClCompile Include="space_restriction_manager.cpp" />
-    <ClCompile Include="space_restriction_shape.cpp" />
-    <ClCompile Include="space_restrictor.cpp">
+    <ClCompile Include="ai\sound\sound_player.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_base.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_bridge.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_composition.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_holder.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_manager.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_shape.cpp" />
+    <ClCompile Include="zones\space_restrictor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="space_restrictor_script.cpp">
+    <ClCompile Include="zones\space_restrictor_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="squad_hierarchy_holder.cpp" />
-    <ClCompile Include="StalkerOutfit.cpp">
+    <ClCompile Include="ai\hierarchy\squad_hierarchy_holder.cpp" />
+    <ClCompile Include="items\outfit\StalkerOutfit.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_alife_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_alife_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_alife_planner.cpp" />
-    <ClCompile Include="stalker_alife_task_actions.cpp" />
-    <ClCompile Include="stalker_animation_callbacks.cpp" />
-    <ClCompile Include="stalker_animation_data.cpp" />
-    <ClCompile Include="stalker_animation_data_storage.cpp" />
-    <ClCompile Include="stalker_animation_global.cpp" />
-    <ClCompile Include="stalker_animation_head.cpp" />
-    <ClCompile Include="stalker_animation_legs.cpp" />
-    <ClCompile Include="stalker_animation_manager.cpp" />
-    <ClCompile Include="stalker_animation_manager_debug.cpp" />
-    <ClCompile Include="stalker_animation_manager_update.cpp">
+    <ClCompile Include="ai\stalker\stalker_alife_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_alife_task_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_callbacks.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_data.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_data_storage.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_global.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_head.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_legs.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager_debug.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager_update.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_animation_names.cpp" />
-    <ClCompile Include="stalker_animation_pair.cpp" />
-    <ClCompile Include="stalker_animation_script.cpp">
+    <ClCompile Include="ai\stalker\stalker_animation_names.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_pair.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_animation_state.cpp" />
-    <ClCompile Include="stalker_animation_torso.cpp" />
-    <ClCompile Include="stalker_anomaly_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_animation_state.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_torso.cpp" />
+    <ClCompile Include="ai\stalker\stalker_anomaly_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_anomaly_planner.cpp" />
-    <ClCompile Include="stalker_base_action.cpp" />
-    <ClCompile Include="stalker_combat_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_anomaly_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_base_action.cpp" />
+    <ClCompile Include="ai\stalker\stalker_combat_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_combat_action_base.cpp">
+    <ClCompile Include="ai\stalker\stalker_combat_action_base.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_combat_planner.cpp">
+    <ClCompile Include="ai\stalker\stalker_combat_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_danger_by_sound_actions.cpp" />
-    <ClCompile Include="stalker_danger_by_sound_planner.cpp" />
-    <ClCompile Include="stalker_danger_grenade_actions.cpp" />
-    <ClCompile Include="stalker_danger_grenade_planner.cpp" />
-    <ClCompile Include="stalker_danger_in_direction_actions.cpp" />
-    <ClCompile Include="stalker_danger_in_direction_planner.cpp" />
-    <ClCompile Include="stalker_danger_planner.cpp">
+    <ClCompile Include="ai\stalker\stalker_danger_by_sound_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_by_sound_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_grenade_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_grenade_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_in_direction_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_in_direction_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_danger_property_evaluators.cpp">
+    <ClCompile Include="ai\stalker\stalker_danger_property_evaluators.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_danger_unknown_actions.cpp" />
-    <ClCompile Include="stalker_danger_unknown_planner.cpp" />
-    <ClCompile Include="stalker_death_actions.cpp" />
-    <ClCompile Include="stalker_death_planner.cpp" />
-    <ClCompile Include="stalker_get_distance_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_danger_unknown_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_unknown_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_death_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_death_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_get_distance_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_get_distance_planner.cpp">
+    <ClCompile Include="ai\stalker\stalker_get_distance_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_kill_wounded_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_kill_wounded_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_kill_wounded_planner.cpp">
+    <ClCompile Include="ai\stalker\stalker_kill_wounded_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_low_cover_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_low_cover_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_low_cover_planner.cpp">
+    <ClCompile Include="ai\stalker\stalker_low_cover_planner.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_movement_manager_base.cpp" />
-    <ClCompile Include="stalker_movement_manager_obstacles.cpp" />
-    <ClCompile Include="stalker_movement_manager_obstacles_path.cpp" />
-    <ClCompile Include="stalker_movement_manager_smart_cover.cpp">
+    <ClCompile Include="ai\stalker\stalker_movement_manager_base.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles_path.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_movement_manager_smart_cover_fov_range.cpp">
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_fov_range.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_movement_manager_smart_cover_loopholes.cpp">
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_loopholes.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_movement_params.cpp" />
-    <ClCompile Include="stalker_planner.cpp" />
-    <ClCompile Include="stalker_property_evaluators.cpp">
+    <ClCompile Include="ai\stalker\stalker_movement_params.cpp" />
+    <ClCompile Include="ai\stalker\stalker_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_property_evaluators.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_search_actions.cpp">
+    <ClCompile Include="ai\stalker\stalker_search_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_search_planner.cpp" />
-    <ClCompile Include="stalker_sound_data.cpp" />
-    <ClCompile Include="stalker_sound_data_visitor.cpp">
+    <ClCompile Include="ai\stalker\stalker_search_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_sound_data.cpp" />
+    <ClCompile Include="ai\stalker\stalker_sound_data_visitor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="stalker_velocity_collection.cpp" />
-    <ClCompile Include="stalker_velocity_holder.cpp" />
+    <ClCompile Include="ai\stalker\stalker_velocity_collection.cpp" />
+    <ClCompile Include="ai\stalker\stalker_velocity_holder.cpp" />
     <ClCompile Include="utils\static_cast_checked_test.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="static_obstacles_avoider.cpp" />
+    <ClCompile Include="ai\stalker\static_obstacles_avoider.cpp" />
     <ClCompile Include="StdAfx.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="steering_behaviour.cpp" />
-    <ClCompile Include="step_manager.cpp" />
-    <ClCompile Include="team_base_zone.cpp" />
-    <ClCompile Include="team_hierarchy_holder.cpp" />
-    <ClCompile Include="TeleWhirlwind.cpp" />
-    <ClCompile Include="ThornArtifact.cpp" />
-    <ClCompile Include="Torch.cpp" />
-    <ClCompile Include="torch_script.cpp">
+    <ClCompile Include="ai\monsters\steering\steering_behaviour.cpp" />
+    <ClCompile Include="ai\movement\step_manager.cpp" />
+    <ClCompile Include="zones\team_base_zone.cpp" />
+    <ClCompile Include="ai\hierarchy\team_hierarchy_holder.cpp" />
+    <ClCompile Include="ai\monsters\common\TeleWhirlwind.cpp" />
+    <ClCompile Include="items\artefacts\ThornArtifact.cpp" />
+    <ClCompile Include="items\devices\Torch.cpp" />
+    <ClCompile Include="items\devices\torch_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="TorridZone.cpp" />
-    <ClCompile Include="Tracer.cpp" />
-    <ClCompile Include="trade.cpp">
+    <ClCompile Include="zones\TorridZone.cpp" />
+    <ClCompile Include="items\weapons\ballistics\Tracer.cpp" />
+    <ClCompile Include="trade\trade.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="trade2.cpp">
+    <ClCompile Include="trade\trade2.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="trade_parameters.cpp" />
+    <ClCompile Include="trade\trade_parameters.cpp" />
     <ClCompile Include="net\traffic_optimization.cpp" />
-    <ClCompile Include="trajectories.cpp" />
+    <ClCompile Include="ai\monsters\common\trajectories.cpp" />
     <ClCompile Include="UIDialogHolder.cpp" />
     <ClCompile Include="UIGameCustom.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -3091,51 +3091,51 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="vision_client.cpp" />
-    <ClCompile Include="visual_memory_manager.cpp">
+    <ClCompile Include="ai\memory\vision_client.cpp" />
+    <ClCompile Include="ai\memory\visual_memory_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="visual_memory_params.cpp" />
-    <ClCompile Include="wallmark_manager.cpp" />
-    <ClCompile Include="Weapon.cpp" />
-    <ClCompile Include="WeaponAK74.cpp" />
-    <ClCompile Include="WeaponAmmo.cpp" />
-    <ClCompile Include="WeaponAutomaticShotgun.cpp" />
-    <ClCompile Include="WeaponBinoculars.cpp" />
-    <ClCompile Include="WeaponBinocularsVision.cpp" />
-    <ClCompile Include="weaponBM16.cpp" />
-    <ClCompile Include="WeaponCustomPistol.cpp" />
-    <ClCompile Include="WeaponDispersion.cpp" />
-    <ClCompile Include="WeaponFire.cpp" />
-    <ClCompile Include="WeaponFN2000.cpp" />
-    <ClCompile Include="WeaponGroza.cpp" />
-    <ClCompile Include="WeaponHPSA.cpp" />
-    <ClCompile Include="WeaponKnife.cpp" />
-    <ClCompile Include="WeaponLR300.cpp" />
-    <ClCompile Include="WeaponMagazined.cpp">
+    <ClCompile Include="ai\memory\visual_memory_params.cpp" />
+    <ClCompile Include="items\explosives\wallmark_manager.cpp" />
+    <ClCompile Include="items\weapons\Weapon.cpp" />
+    <ClCompile Include="items\weapons\WeaponAK74.cpp" />
+    <ClCompile Include="items\weapons\WeaponAmmo.cpp" />
+    <ClCompile Include="items\weapons\WeaponAutomaticShotgun.cpp" />
+    <ClCompile Include="items\weapons\WeaponBinoculars.cpp" />
+    <ClCompile Include="items\weapons\WeaponBinocularsVision.cpp" />
+    <ClCompile Include="items\weapons\weaponBM16.cpp" />
+    <ClCompile Include="items\weapons\WeaponCustomPistol.cpp" />
+    <ClCompile Include="items\weapons\WeaponDispersion.cpp" />
+    <ClCompile Include="items\weapons\WeaponFire.cpp" />
+    <ClCompile Include="items\weapons\WeaponFN2000.cpp" />
+    <ClCompile Include="items\weapons\WeaponGroza.cpp" />
+    <ClCompile Include="items\weapons\WeaponHPSA.cpp" />
+    <ClCompile Include="items\weapons\WeaponKnife.cpp" />
+    <ClCompile Include="items\weapons\WeaponLR300.cpp" />
+    <ClCompile Include="items\weapons\WeaponMagazined.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="WeaponMagazinedWGrenade.cpp" />
-    <ClCompile Include="WeaponPistol.cpp" />
-    <ClCompile Include="WeaponPM.cpp" />
-    <ClCompile Include="WeaponRevolver.cpp" />
-    <ClCompile Include="WeaponRG6.cpp" />
-    <ClCompile Include="WeaponRPG7.cpp" />
-    <ClCompile Include="WeaponScript.cpp">
+    <ClCompile Include="items\weapons\WeaponMagazinedWGrenade.cpp" />
+    <ClCompile Include="items\weapons\WeaponPistol.cpp" />
+    <ClCompile Include="items\weapons\WeaponPM.cpp" />
+    <ClCompile Include="items\weapons\WeaponRevolver.cpp" />
+    <ClCompile Include="items\weapons\WeaponRG6.cpp" />
+    <ClCompile Include="items\weapons\WeaponRPG7.cpp" />
+    <ClCompile Include="items\weapons\WeaponScript.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="WeaponShotgun.cpp" />
-    <ClCompile Include="WeaponStatMgun.cpp" />
-    <ClCompile Include="WeaponStatMgunFire.cpp" />
-    <ClCompile Include="WeaponStatMgunIR.cpp" />
-    <ClCompile Include="WeaponSVD.cpp" />
-    <ClCompile Include="WeaponUpgrade.cpp" />
-    <ClCompile Include="WeaponVal.cpp" />
-    <ClCompile Include="WeaponVintorez.cpp" />
-    <ClCompile Include="Wound.cpp" />
+    <ClCompile Include="items\weapons\WeaponShotgun.cpp" />
+    <ClCompile Include="items\weapons\WeaponStatMgun.cpp" />
+    <ClCompile Include="items\weapons\WeaponStatMgunFire.cpp" />
+    <ClCompile Include="items\weapons\WeaponStatMgunIR.cpp" />
+    <ClCompile Include="items\weapons\WeaponSVD.cpp" />
+    <ClCompile Include="items\weapons\WeaponUpgrade.cpp" />
+    <ClCompile Include="items\weapons\WeaponVal.cpp" />
+    <ClCompile Include="items\weapons\WeaponVintorez.cpp" />
+    <ClCompile Include="objects\base\Wound.cpp" />
     <ClCompile Include="xrClientsPool.cpp" />
     <ClCompile Include="xrGame.cpp" />
     <ClCompile Include="xrgame_dll_detach.cpp">
@@ -3172,10 +3172,10 @@
     <ClCompile Include="xrServer_svclient_validation.cpp" />
     <ClCompile Include="xrServer_updates_compressor.cpp" />
     <ClCompile Include="utils\xr_time.cpp" />
-    <ClCompile Include="ZoneCampfire.cpp" />
-    <ClCompile Include="ZoneVisual.cpp" />
+    <ClCompile Include="zones\ZoneCampfire.cpp" />
+    <ClCompile Include="zones\ZoneVisual.cpp" />
     <ClCompile Include="effects\zone_effector.cpp" />
-    <ClCompile Include="ZudaArtifact.cpp" />
+    <ClCompile Include="items\artefacts\ZudaArtifact.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">

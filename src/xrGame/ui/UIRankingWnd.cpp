@@ -13,10 +13,10 @@
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "UIHelper.h"
 #include "UIInventoryUtilities.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "Level.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "mp/client/pda.h" // net169, net193
 #include "character_community.h"

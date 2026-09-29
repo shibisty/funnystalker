@@ -2,11 +2,11 @@
 
 #include "game_cl_single.h"
 #include "UIGameSP.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "clsid_game.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_time_manager.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_time_manager.h"
 #include "xrCore/xr_token.h"
 
 ESingleGameDifficulty g_SingleGameDifficulty = egdStalker;

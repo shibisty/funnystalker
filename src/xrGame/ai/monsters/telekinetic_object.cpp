@@ -1,10 +1,10 @@
 #include "StdAfx.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "telekinetic_object.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "Level.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 
 #define KEEP_IMPULSE_UPDATE 200
 

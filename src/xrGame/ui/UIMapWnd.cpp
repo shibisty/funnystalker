@@ -2,7 +2,7 @@
 #include "UIMapWnd.h"
 #include "UIMap.h"
 #include "UIXmlInit.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "map_spot.h"
@@ -832,7 +832,7 @@ void CUIMapWnd::Reset()
 }
 
 #include "GametaskManager.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "map_spot.h"
 #include "GameTask.h"
 

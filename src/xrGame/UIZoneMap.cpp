@@ -2,14 +2,14 @@
 #include "UIZoneMap.h"
 
 #include "InfoPortion.h"
-#include "PDA.h"
+#include "items/pda/PDA.h"
 
-#include "Grenade.h"
+#include "items/weapons/Grenade.h"
 #include "Level.h"
 #include "game_cl_base.h"
 
-#include "Actor.h"
-#include "ai_space.h"
+#include "actor/Actor.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
 
 #include "ui/UIMap.h"

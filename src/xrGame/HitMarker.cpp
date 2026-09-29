@@ -6,7 +6,7 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrUICore/Static/UIStaticItem.h"
 
-#include "Grenade.h"
+#include "items/weapons/Grenade.h"
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"

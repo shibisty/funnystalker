@@ -2,13 +2,13 @@
 #include "xrGame.h" // SdkMode: подпись над целью при выключенном HUD
 #include "HUDManager.h"
 #include "HUDTarget.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_input.h"
 #include "GamePersistent.h"
 #include "MainMenu.h"
-#include "Grenade.h"
-#include "Car.h"
+#include "items/weapons/Grenade.h"
+#include "vehicles/car/Car.h"
 #include "UIGameCustom.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_cl_base.h"
@@ -118,7 +118,7 @@ void CHUDManager::Render_Last(u32 context_id)
     }
 }
 
-#include "player_hud.h"
+#include "items/hud/player_hud.h"
 bool CHUDManager::RenderActiveItemUIQuery()
 {
     if (!psHUD_Flags.is(HUD_DRAW_RT2))

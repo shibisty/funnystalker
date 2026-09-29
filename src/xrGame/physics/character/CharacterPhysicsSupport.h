@@ -3,10 +3,10 @@
 #define CHARACTER_PHYSICS_SUPPORT
 
 #include "alife_space.h"
-#include "PHSkeleton.h"
-#include "entity_alive.h"
+#include "objects/physics/PHSkeleton.h"
+#include "objects/base/entity_alive.h"
 #include "physics/PHSoundPlayer.h"
-#include "PHDestroyable.h"
+#include "objects/physics/PHDestroyable.h"
 #include "character_hit_animations.h"
 #include "death_anims.h"
 #include "character_shell_control.h"

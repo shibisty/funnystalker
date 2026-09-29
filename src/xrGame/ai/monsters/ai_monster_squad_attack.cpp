@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "ai_monster_squad.h"
-#include "Entity.h"
-#include "entity_alive.h"
+#include "objects/base/Entity.h"
+#include "objects/base/entity_alive.h"
 #include "basemonster/base_monster.h"
 #include "monster_home.h"
 

@@ -14,10 +14,10 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "inventory/upgrades/inventory_upgrade_manager.h"
+#include "inventory/upgrades/inventory_upgrade.h"
 
 #include "UIInventoryUpgradeWnd.h"
 #include "mp/client/upgrade.h" // net171, net192

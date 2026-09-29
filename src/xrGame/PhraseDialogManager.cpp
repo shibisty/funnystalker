@@ -8,9 +8,9 @@
 #include "PhraseDialogManager.h"
 #include "PhraseDialog.h"
 
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "script_game_object.h"
 
 CPhraseDialogManager::CPhraseDialogManager() {}

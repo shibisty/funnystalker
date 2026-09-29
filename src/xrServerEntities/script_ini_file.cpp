@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "script_ini_file.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "object_factory.h"
 #include "xrCore/xrDebug.h"
 

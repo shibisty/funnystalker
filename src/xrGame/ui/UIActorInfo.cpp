@@ -5,7 +5,7 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 
 #include "UIInventoryUtilities.h"
 #include "UICharacterInfo.h"

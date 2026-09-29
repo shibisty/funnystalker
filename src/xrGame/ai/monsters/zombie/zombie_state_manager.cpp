@@ -12,8 +12,8 @@
 #include "ai/monsters/states/monster_state_eat.h"
 #include "ai/monsters/states/monster_state_hear_int_sound.h"
 #include "zombie_state_attack_run.h"
-#include "EntityCondition.h"
-#include "detail_path_manager.h"
+#include "objects/base/EntityCondition.h"
+#include "ai/movement/detail_path_manager.h"
 #include "ai/monsters/states/monster_state_controlled.h"
 #include "ai/monsters/states/monster_state_help_sound.h"
 

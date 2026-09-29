@@ -1,12 +1,12 @@
 #include "pch_script.h"
 #include "PhraseDialog.h"
 #include "PhraseDialogManager.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "debug/ai/ai_debug.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "script_game_object.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 SPhraseDialogData::SPhraseDialogData()
 {
@@ -193,7 +193,7 @@ void CPhraseDialog::Load(shared_str dialog_id)
 }
 
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 void CPhraseDialog::load_shared(LPCSTR)
 {

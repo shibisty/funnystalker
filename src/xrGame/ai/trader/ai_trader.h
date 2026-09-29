@@ -8,10 +8,10 @@
 
 #pragma once
 
-#include "CustomMonster.h"
-#include "InventoryOwner.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "inventory/InventoryOwner.h"
 #include "script_entity.h"
-#include "sound_player.h"
+#include "ai/sound/sound_player.h"
 #include "AI_PhraseDialogManager.h"
 
 class CInventoryItem;

@@ -14,7 +14,7 @@
 #include "utils/xr_time.h"
 #include "character_info_defs.h"
 #include "xrAICore/Navigation/game_graph_space.h"
-#include "game_location_selector.h"
+#include "ai/movement/game_location_selector.h"
 #include "GameTaskDefs.h"
 
 // fwd. decl.

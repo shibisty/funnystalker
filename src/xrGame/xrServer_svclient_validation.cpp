@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "xrServer_svclient_validation.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "Level.h"
 
 bool is_object_valid_on_svclient(u16 id_entity)

@@ -15,7 +15,7 @@
 #include "ai/monsters/states/monster_state_hear_danger_sound.h"
 #include "ai/monsters/states/monster_state_hitted.h"
 #include "ai/monsters/states/state_test_look_actor.h"
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 #include "ai/monsters/states/monster_state_help_sound.h"
 
 CStateManagerCat::CStateManagerCat(CCat* obj) : inherited(obj)

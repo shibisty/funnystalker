@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "ai/monsters/control_path_builder_base.h"
 #include "basemonster/base_monster.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "xrEngine/profiler.h"
 
 void CControlPathBuilderBase::update_frame()

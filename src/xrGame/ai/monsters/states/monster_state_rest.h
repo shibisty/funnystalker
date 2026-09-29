@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ai/monsters/state.h"
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 template <typename _Object>
 class CStateMonsterRest : public CState<_Object>

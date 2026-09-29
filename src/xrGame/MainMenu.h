@@ -10,7 +10,7 @@ class CUIMessageBoxEx;
 #include "UIDialogHolder.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/ui_base.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 class CMainMenu : public IMainMenu,
                   public IInputReceiver,

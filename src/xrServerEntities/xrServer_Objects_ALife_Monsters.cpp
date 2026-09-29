@@ -13,27 +13,27 @@
 #include "alife_human_brain.h"
 
 #ifndef AI_COMPILER
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "character_info.h"
 #include "specific_character.h"
 #endif
 
 #ifdef XRGAME_EXPORTS
-#include "alife_time_manager.h"
-#include "ef_storage.h"
+#include "alife/alife_time_manager.h"
+#include "ai/eval/ef_storage.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "ai_space.h"
-#include "alife_group_registry.h"
-#include "alife_simulator.h"
-#include "alife_registry_container.h"
-#include "ef_primary.h"
-#include "alife_online_offline_group_brain.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
+#include "ai/ai_space.h"
+#include "alife/alife_group_registry.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_registry_container.h"
+#include "ai/eval/ef_primary.h"
+#include "alife/objects/alife_online_offline_group_brain.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_object_registry.h"
 #include "utils/date_time.h"
-#include "CustomMonster.h"
-#include "movement_manager.h"
-#include "location_manager.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "ai/movement/movement_manager.h"
+#include "ai/movement/location_manager.h"
 #endif
 
 void setup_location_types_section(GameGraph::TERRAIN_VECTOR& m_vertex_types, CInifile const* ini, LPCSTR section)

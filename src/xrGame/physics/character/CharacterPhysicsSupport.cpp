@@ -3,9 +3,9 @@
 #include "CharacterPhysicsSupport.h"
 #include "alife_space.h"
 #include "physics/Hit.h"
-#include "PHDestroyable.h"
+#include "objects/physics/PHDestroyable.h"
 #include "PHMovementControl.h"
-#include "CustomMonster.h"
+#include "ai/monsters/common/CustomMonster.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
@@ -21,21 +21,21 @@
 #include "xrPhysics/console_vars.h" // net291: ph_knock_speed
 
 #include "ik/IKLimbsController.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "imotion_position.h"
 #include "imotion_velocity.h"
 #include "animation_movement_controller.h"
 #include "xrServer_Object_Base.h"
 #include "interactive_animation.h"
-#include "stalker_animation_manager.h"
-#include "InventoryOwner.h"
-#include "Inventory.h"
-#include "Weapon.h" // net295: оружие из рук сбитого с ног
+#include "ai/stalker/stalker_animation_manager.h"
+#include "inventory/InventoryOwner.h"
+#include "inventory/Inventory.h"
+#include "items/weapons/Weapon.h" // net295: оружие из рук сбитого с ног
 #include "ai/monsters/basemonster/base_monster.h" // net298: мутант сбит с ног
 #include "ai/monsters/poltergeist/poltergeist.h"
 #include "ActivatingCharCollisionDelay.h"
-#include "stalker_movement_manager_smart_cover.h"
+#include "ai/stalker/stalker_movement_manager_smart_cover.h"
 
 // const float default_hinge_friction = 5.f;//gray_wolf comment
 #ifdef DEBUG
@@ -44,7 +44,7 @@ extern BOOL death_anim_debug;
 #endif // DEBUG
 
 #include "xrEngine/device.h"
-#include "ai_space.h" // net314: сетка ИИ после подъёма
+#include "ai/ai_space.h" // net314: сетка ИИ после подъёма
 #include "xrAICore/Navigation/level_graph.h"
 
 #define USE_SMART_HITS

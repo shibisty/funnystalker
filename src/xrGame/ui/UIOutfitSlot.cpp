@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "UIOutfitSlot.h"
 #include "UICellItem.h"
-#include "CustomOutfit.h"
-#include "Actor.h"
+#include "items/outfit/CustomOutfit.h"
+#include "actor/Actor.h"
 #include "Level.h"
 //#include "UIInventoryUtilities.h"
 

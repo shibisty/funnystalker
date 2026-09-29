@@ -2,9 +2,9 @@
 #include "StdAfx.h"
 
 #include "mp/client/intents.h"
-#include "player_msg.h"
+#include "actor/player_msg.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 
 namespace mp::client
 {

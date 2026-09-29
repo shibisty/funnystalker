@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "ai_monster_squad.h"
-#include "Entity.h"
-#include "entity_alive.h"
-#include "memory_manager.h"
+#include "objects/base/Entity.h"
+#include "objects/base/entity_alive.h"
+#include "ai/memory/memory_manager.h"
 #include "basemonster/base_monster.h"
 
 CMonsterSquad::CMonsterSquad()

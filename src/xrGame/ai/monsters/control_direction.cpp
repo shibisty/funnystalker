@@ -2,11 +2,11 @@
 #include "control_direction.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "detail_path_manager_space.h"
+#include "ai/movement/detail_path_manager_space.h"
 
 void CControlDirection::reinit()
 {

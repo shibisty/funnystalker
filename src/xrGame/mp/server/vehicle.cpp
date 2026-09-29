@@ -4,8 +4,8 @@
 #include "mp/server/intent_guard.h"
 #include "mp/server/intents.h"
 
-#include "Actor.h"
-#include "Car.h"
+#include "actor/Actor.h"
+#include "vehicles/car/Car.h"
 #include "xrEngine/xr_level_controller.h"
 
 namespace mp::server

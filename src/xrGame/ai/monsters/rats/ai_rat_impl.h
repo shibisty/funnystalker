@@ -8,10 +8,10 @@
 
 #pragma once
 #include "Level.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
+#include "ai/hierarchy/seniority_hierarchy_holder.h"
+#include "ai/hierarchy/team_hierarchy_holder.h"
+#include "ai/hierarchy/squad_hierarchy_holder.h"
+#include "ai/hierarchy/group_hierarchy_holder.h"
 #include "xrServerEntities/ai_sounds.h"
 
 IC void CAI_Rat::add_active_member(bool bForceActive)

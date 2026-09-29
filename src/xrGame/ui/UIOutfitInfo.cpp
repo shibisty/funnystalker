@@ -3,11 +3,11 @@
 #include "UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ProgressBar/UIDoubleProgressBar.h"
-#include "CustomOutfit.h"
-#include "ActorHelmet.h"
-#include "Actor.h"
-#include "ActorCondition.h"
-#include "player_hud.h"
+#include "items/outfit/CustomOutfit.h"
+#include "items/outfit/ActorHelmet.h"
+#include "actor/Actor.h"
+#include "actor/ActorCondition.h"
+#include "items/hud/player_hud.h"
 #include "UIHelper.h"
 
 constexpr std::tuple<ALife::EHitType, cpcstr, cpcstr> immunity_names[] =

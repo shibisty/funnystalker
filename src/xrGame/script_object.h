@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "script_entity.h"
 
 class CScriptObject : public CGameObject, public CScriptEntity

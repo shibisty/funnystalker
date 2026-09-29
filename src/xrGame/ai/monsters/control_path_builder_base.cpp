@@ -2,10 +2,10 @@
 #include "ai/monsters/control_path_builder_base.h"
 #include "basemonster/base_monster.h"
 #include "physics/character/PHMovementControl.h"
-#include "cover_evaluators.h"
-#include "level_path_manager.h"
-#include "detail_path_manager.h"
-#include "level_location_selector.h"
+#include "ai/stalker/cover_evaluators.h"
+#include "ai/movement/level_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
+#include "ai/movement/level_location_selector.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
 const u32 pmt_global_failed_duration = 3000;

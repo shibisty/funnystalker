@@ -2,10 +2,10 @@
 #include "bloodsucker_alien.h"
 #include "bloodsucker.h"
 #include "Level.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "effects/ActorEffector.h"
-#include "Inventory.h"
-#include "HudItem.h"
+#include "inventory/Inventory.h"
+#include "items/hud/HudItem.h"
 #include "xrEngine/CustomHUD.h"
 
 #define EFFECTOR_ID_GEN(type) (type(u32(u64(this) & u32(-1))))

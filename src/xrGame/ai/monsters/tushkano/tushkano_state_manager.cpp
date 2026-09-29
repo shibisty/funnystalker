@@ -16,7 +16,7 @@
 #include "ai/monsters/states/monster_state_controlled.h"
 #include "ai/monsters/states/monster_state_help_sound.h"
 
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 CStateManagerTushkano::CStateManagerTushkano(CTushkano* obj) : inherited(obj)
 {

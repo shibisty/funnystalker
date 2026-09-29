@@ -9,7 +9,7 @@
 #pragma once
 
 #include "script_abstract_action.h"
-#include "sight_manager_space.h"
+#include "ai/sight/sight_manager_space.h"
 /*
 namespace SightManager
 {

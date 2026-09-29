@@ -3,12 +3,12 @@
 #include "StdAfx.h"
 
 #include "mp/client/upgrade.h"
-#include "player_msg.h"
+#include "actor/player_msg.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
 #include "UIGameCustom.h"
-#include "inventory_item.h"
+#include "inventory/inventory_item.h"
 #include "ui/UIActorMenu.h"
 
 namespace mp::client::upgrade

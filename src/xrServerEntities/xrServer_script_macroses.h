@@ -10,12 +10,12 @@
 
 #include "xrScriptEngine/ScriptExportMacros.hpp"
 #include "xrEProps.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
 #include "luabind/error.hpp"
 #ifdef XRGAME_EXPORTS
-#include "alife_smart_terrain_task.h"
+#include "alife/alife_smart_terrain_task.h"
 #endif //#ifdef XRGAME_EXPORTS
 
 //#define USE_WRITER_READER

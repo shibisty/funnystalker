@@ -1,9 +1,9 @@
 #include "StdAfx.h"
 #include "monster_corpse_memory.h"
 #include "basemonster/base_monster.h"
-#include "memory_manager.h"
-#include "visual_memory_manager.h"
-#include "item_manager.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/visual_memory_manager.h"
+#include "ai/memory/item_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
 CMonsterCorpseMemory::CMonsterCorpseMemory()

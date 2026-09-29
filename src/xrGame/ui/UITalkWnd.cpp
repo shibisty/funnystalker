@@ -2,10 +2,10 @@
 #include "mp/client/talk.h" // net186, net192
 #include "UITalkWnd.h"
 #include "UITalkDialogWnd.h"
-#include "Actor.h"
-#include "trade.h"
+#include "actor/Actor.h"
+#include "trade/trade.h"
 #include "UIGameSP.h"
-#include "PDA.h"
+#include "items/pda/PDA.h"
 #include "xrServerEntities/character_info.h"
 #include "Level.h"
 #include "PhraseDialog.h"

@@ -49,15 +49,15 @@
 #include "xrServerEntities/xrServer_Objects.h" // ~500
 #include "xrServerEntities/xrServer_Objects_ALife.h" // ~500
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h" // ~500
-#include "xrGame/Entity.h" // ~490
+#include "objects/base/Entity.h" // ~490
 // net181: раньше приходили транзитом через game_cl_mp.h/Spectator.h (удалены с режимами MP)
 #include "xrGame/game_cl_base.h"
-#include "xrGame/Actor_Flags.h"
+#include "actor/Actor_Flags.h"
 #include "xrEngine/Feel_Touch.h"
-#include "xrGame/damage_manager.h" // ~490
-#include "xrGame/EntityCondition.h" // ~490
+#include "ai/components/damage_manager.h" // ~490
+#include "objects/base/EntityCondition.h" // ~490
 #include "xrUICore/ui_defs.h" // ~450
-#include "xrGame/entity_alive.h" // ~430
+#include "objects/base/entity_alive.h" // ~430
 #include "xrCore/XML/XMLDocument.hpp" // ~400
 #include "xrEngine/Feel_Sound.h" // ~400
 #include "xrAICore/Navigation/graph_edge.h" // ~380
@@ -71,27 +71,27 @@
 #include "xrServerEntities/xml_str_id_loader.h" // ~330
 #include "xrServerEntities/character_info.h" // ~320
 #include "xrServerEntities/ai_sounds.h" // ~320
-#include "xrGame/attachment_owner.h" // ~320
-#include "xrGame/step_manager.h" // ~370
-#include "xrGame/physic_item.h" // ~330
-#include "xrGame/pda_space.h" // ~330
+#include "inventory/attachment_owner.h" // ~320
+#include "ai/movement/step_manager.h" // ~370
+#include "inventory/physic_item.h" // ~330
+#include "items/pda/pda_space.h" // ~330
 #include "xrGame/PhraseDialogManager.h" // ~300
 #include "xrGame/script_entity.h" // ~290
 #include "xrEngine/Feel_Vision.h" // ~270
-#include "xrGame/CustomMonster.h" // ~265
+#include "ai/monsters/common/CustomMonster.h" // ~265
 #include "xrUICore/ui_base.h" // ~260
 #include "xrPhysics/MathUtils.h" // ~260
-#include "xrGame/WeaponAmmo.h" // ~250
+#include "items/weapons/WeaponAmmo.h" // ~250
 #include "xrEngine/GameFont.h" // ~250
-#include "xrGame/detail_path_manager.h" // ~120 + 120 for its inlines
+#include "ai/movement/detail_path_manager.h" // ~120 + 120 for its inlines
 #include "xrPhysics/MovementBoxDynamicActivate.h" // ~240
 #include "xrPhysics/PHItemList.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Windows/UIWindow.h" // ~225
 #include "xrUICore/UIMessages.h" // ~225  one single enum
 #include "xrScriptEngine/Functor.hpp" // ~225 // XXX: See to it this goes to pch_script
-#include "xrGame/fire_disp_controller.h" // ~220
-#include "xrGame/Actor.h" // ~220
+#include "actor/fire_disp_controller.h" // ~220
+#include "actor/Actor.h" // ~220
 #include "xrEngine/CameraDefs.h" // ~210
 #include "xrEngine/CameraManager.h" // ~190
 #include "xrCore/PostProcess/PPInfo.hpp" // ~190
@@ -133,9 +133,9 @@
 #include "xrUICore/Lines/UISubLine.h" // ~190
 #include "xrUICore/Callbacks/UIWndCallback.h" // 135, somewhat heavy to compile
 #include "xrGame/ui/UIXmlInit.h" // ~105, somewhat heavy to compile
-#include "xrGame/smart_cover.h" // ~30, VERY heavy to compile
-#include "xrGame/team_hierarchy_holder.h" // ~35, but quite heavy to compile
-#include "xrGame/Tracer.h" // ~60, somewhat heavy to compile
+#include "ai/cover/smart_cover.h" // ~30, VERY heavy to compile
+#include "ai/hierarchy/team_hierarchy_holder.h" // ~35, but quite heavy to compile
+#include "items/weapons/ballistics/Tracer.h" // ~60, somewhat heavy to compile
 //#include "xrCore/_fbox2.h" // ~155
 #include "utils/xr_time.h" // only ~125, includes "alife_space.h" !
 #include "xrServerEntities/alife_movement_manager_holder.h" // only ~120, small and self-contained
@@ -144,10 +144,10 @@
 //#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h" // ~120
 #include "xrPhysics/PHUpdateObject.h" // ~95 - includes PHItemList.h
 //#include "xrPhysics/PHItemList.h" // ~110 - template class, so better include in pch
-#include "xrGame/Weapon.h" // ~125, VERY heavy to compile
+#include "items/weapons/Weapon.h" // ~125, VERY heavy to compile
 #include "xrEngine/StringTable/StringTable.h" // ~100, somewhat heavy to compile
-#include "xrGame/WeaponMagazined.h" // ~70, VERY heavy to compile
-#include "visual_memory_manager.h" // only ~40, quite heavy to compile
+#include "items/weapons/WeaponMagazined.h" // ~70, VERY heavy to compile
+#include "ai/memory/visual_memory_manager.h" // only ~40, quite heavy to compile
 #include "xrNetServer/NET_Messages.h" // only ~60, defines the DPNSEND_* flags
 #include "xrPhysics/DamageSource.h" // only ~65, very small
 #include "xrPhysics/debug_output.h" // only ~60, quite heavy to compile
@@ -158,57 +158,57 @@
 #include "xrEngine/CameraBase.h" // only ~40, pretty heavy to compile
 #include "xrEngine/Effector.h" // ~80, very heavy to compile
 #include "effects/CameraEffector.h" // ~75, very heavy to compile
-#include "xrGame/alife_simulator.h" // ~80
-#include "xrGame/alife_update_manager.h"
+#include "alife/alife_simulator.h" // ~80
+#include "alife/alife_update_manager.h"
 #include "physics/character/animation_utils.h"
-#include "xrGame/Artefact.h" // ~50
+#include "items/artefacts/Artefact.h" // ~50
 #include "physics/character/character_hit_animations.h"
 #include "physics/character/character_shell_control.h" // ~65
 #include "physics/character/CharacterPhysicsSupport.h" // ~65
-#include "xrGame/danger_object.h"
-#include "xrGame/Inventory.h" // ~120
+#include "ai/memory/danger_object.h"
+#include "inventory/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
 #include "xrGame/map_location.h"
 #include "xrGame/map_location_defs.h"
-#include "xrGame/member_order.h"
-#include "xrGame/memory_manager.h"
-#include "xrGame/Missile.h"
-#include "xrGame/movement_manager_space.h"
-#include "xrGame/object_manager.h"
+#include "ai/agent_manager/member_order.h"
+#include "ai/memory/memory_manager.h"
+#include "items/weapons/Missile.h"
+#include "ai/movement/movement_manager_space.h"
+#include "ai/memory/object_manager.h"
 #include "debug/PHDebug.h"
-#include "xrGame/PHDestroyable.h"
-#include "xrGame/PHDestroyableNotificate.h"
-#include "xrGame/PHSkeleton.h"
-#include "xrGame/property_evaluator.h"
-#include "xrGame/property_evaluator_const.h"
+#include "objects/physics/PHDestroyable.h"
+#include "objects/physics/PHDestroyableNotificate.h"
+#include "objects/physics/PHSkeleton.h"
+#include "ai/decision/property_evaluator.h"
+#include "ai/decision/property_evaluator_const.h"
 #include "utils/quadtree.h"
 #include "utils/Random.hpp" // ~150
 #include "xrScriptEngine/script_callback_ex.h" // ~120, VERY heavy to compile
-#include "xrGame/seniority_hierarchy_holder.h"
-#include "xrGame/setup_manager.h"
-#include "xrGame/sight_action.h"
-#include "xrGame/sight_manager.h"
-#include "xrGame/smart_cover.h"
-#include "xrGame/smart_cover_animation_planner.h"
-#include "xrGame/sound_player.h"
-#include "xrGame/space_restrictor.h"
-#include "xrGame/squad_hierarchy_holder.h"
-#include "xrGame/stalker_animation_manager.h"
-#include "xrGame/stalker_animation_pair.h"
-#include "xrGame/stalker_animation_script.h"
-#include "xrGame/stalker_planner.h"
-#include "xrGame/static_obstacles_avoider.h" // ~60, VERY heavy to compile
-#include "xrGame/stalker_movement_manager_obstacles.h" // ~60, INCREDIBLY heavy to compile
-#include "xrGame/stalker_movement_manager_smart_cover.h" // ~60, INCREDIBLY heavy to compile
-#include "xrGame/stalker_base_action.h" // ~30, INCREDIBLY heavy to compile
-#include "xrGame/stalker_decision_space.h" // ~60, only enum's
-#include "xrGame/steering_behaviour.h" // ~30, measurable compile time
+#include "ai/hierarchy/seniority_hierarchy_holder.h"
+#include "ai/components/setup_manager.h"
+#include "ai/sight/sight_action.h"
+#include "ai/sight/sight_manager.h"
+#include "ai/cover/smart_cover.h"
+#include "ai/stalker/smart_cover_animation_planner.h"
+#include "ai/sound/sound_player.h"
+#include "zones/space_restrictor.h"
+#include "ai/hierarchy/squad_hierarchy_holder.h"
+#include "ai/stalker/stalker_animation_manager.h"
+#include "ai/stalker/stalker_animation_pair.h"
+#include "ai/stalker/stalker_animation_script.h"
+#include "ai/stalker/stalker_planner.h"
+#include "ai/stalker/static_obstacles_avoider.h" // ~60, VERY heavy to compile
+#include "ai/stalker/stalker_movement_manager_obstacles.h" // ~60, INCREDIBLY heavy to compile
+#include "ai/stalker/stalker_movement_manager_smart_cover.h" // ~60, INCREDIBLY heavy to compile
+#include "ai/stalker/stalker_base_action.h" // ~30, INCREDIBLY heavy to compile
+#include "ai/stalker/stalker_decision_space.h" // ~60, only enum's
+#include "ai/monsters/steering/steering_behaviour.h" // ~30, measurable compile time
 #include "xrEngine/xr_level_controller.h"
 #include "xrGame/UIGameCustom.h" // ~85, quite heavy to compile
 #include "xrGame/UIGameSP.h"
-#include "xrGame/wallmark_manager.h" // ~60, measurable compile time
-#include "xrGame/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile
-#include "xrGame/wrapper_abstract.h"
+#include "items/explosives/wallmark_manager.h" // ~60, measurable compile time
+#include "items/weapons/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile
+#include "ai/decision/wrapper_abstract.h"
 #include "xrGame/ai/monsters/ai_monster_utils.h" // ~130, quite heavy to compile
 #include "xrGame/ai/monsters/control_animation.h"
 #include "xrGame/ai/monsters/control_animation_base.h"

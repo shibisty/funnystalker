@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "flesh.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "flesh_state_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"

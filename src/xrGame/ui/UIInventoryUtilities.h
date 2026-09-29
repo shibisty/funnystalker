@@ -1,5 +1,5 @@
 #pragma once
-#include "inventory_item.h"
+#include "inventory/inventory_item.h"
 #include "character_info_defs.h"
 #include "xrUICore/ui_defs.h"
 

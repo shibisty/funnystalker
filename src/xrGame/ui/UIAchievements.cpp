@@ -6,7 +6,7 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "mp/client/pda.h" // net169, net193
 #include "Level.h" // net169

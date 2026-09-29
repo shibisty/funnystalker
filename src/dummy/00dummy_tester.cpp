@@ -6,7 +6,7 @@
 //  xrGame.dll
 
 //#include "xrSound/Sound.h"
-#include "xrGame/stalker_movement_manager_smart_cover.h"
+#include "xrGame/ai/stalker/stalker_movement_manager_smart_cover.h"
 
 //int* p = new int;
 

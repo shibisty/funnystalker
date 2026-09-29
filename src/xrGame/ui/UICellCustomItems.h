@@ -1,6 +1,6 @@
 #pragma once
 #include "UICellItem.h"
-#include "Weapon.h"
+#include "items/weapons/Weapon.h"
 
 struct SIconLayer
 {

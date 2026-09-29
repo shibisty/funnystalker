@@ -4,7 +4,7 @@
 #include "UIGameCustom.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "Level.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/CustomHUD.h"
 

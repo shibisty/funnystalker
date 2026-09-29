@@ -5,8 +5,8 @@
 #include "mp/diag/diag.h"
 #include "mp/server/world_sound.h"
 
-#include "Actor.h"
-#include "GameObject.h"
+#include "actor/Actor.h"
+#include "objects/base/GameObject.h"
 #include "Level.h"
 #include "xrServer.h"
 

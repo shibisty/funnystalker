@@ -4,9 +4,9 @@
 #include "Level.h"
 #include "game_base_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "inventory_item_object.h"
+#include "inventory/inventory_item_object.h"
 #include "UIInventoryUtilities.h"
-#include "Weapon.h"
+#include "items/weapons/Weapon.h"
 #include "UIHelper.h"
 
 struct SLuaWpnParams

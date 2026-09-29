@@ -2,7 +2,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrServerEntities/alife_space.h"
 #include "xrServerEntities/inventory_space.h"
-#include "actor_defs.h"
+#include "actor/actor_defs.h"
 
 class CUIStatic;
 class CUIProgressBar;

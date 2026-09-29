@@ -9,7 +9,7 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include "Level.h"
-#include "CustomZone.h"
+#include "zones/CustomZone.h"
 
 #ifdef DEBUG
 extern BOOL death_anim_debug;

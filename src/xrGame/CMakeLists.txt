@@ -1,297 +1,297 @@
 add_library(xrGame)
 
 target_sources(xrGame PRIVATE
-    abstract_location_selector.h
-    abstract_location_selector_inline.h
-    abstract_path_manager.h
-    abstract_path_manager_inline.h
-    action_base.h
-    action_base_inline.h
-    action_base_script.cpp
-    action_management_config.h
-    action_planner_action.h
-    action_planner_action_inline.h
-    action_planner_action_script.cpp
-    action_planner_action_script.h
-    action_planner_action_script_inline.h
-    action_planner.h
-    action_planner_inline.h
-    action_planner_script.cpp
-    action_planner_script.h
-    action_planner_script_inline.h
-    action_script_base.h
-    action_script_base_inline.h
+    ai/movement/abstract_location_selector.h
+    ai/movement/abstract_location_selector_inline.h
+    ai/movement/abstract_path_manager.h
+    ai/movement/abstract_path_manager_inline.h
+    ai/decision/action_base.h
+    ai/decision/action_base_inline.h
+    ai/decision/action_base_script.cpp
+    ai/decision/action_management_config.h
+    ai/decision/action_planner_action.h
+    ai/decision/action_planner_action_inline.h
+    ai/decision/action_planner_action_script.cpp
+    ai/decision/action_planner_action_script.h
+    ai/decision/action_planner_action_script_inline.h
+    ai/decision/action_planner.h
+    ai/decision/action_planner_inline.h
+    ai/decision/action_planner_script.cpp
+    ai/decision/action_planner_script.h
+    ai/decision/action_planner_script_inline.h
+    ai/decision/action_script_base.h
+    ai/decision/action_script_base_inline.h
     physics/character/ActivatingCharCollisionDelay.cpp
     physics/character/ActivatingCharCollisionDelay.h
-    ActorAnimation.cpp
-    ActorAnimation.h
-    actor_anim_defs.h
-    ActorCameras.cpp
-    actor_communication.cpp
-    ActorCondition.cpp
-    ActorCondition.h
-    ActorCondition_script.cpp
-    Actor.cpp
-    actor_defs.h
+    actor/ActorAnimation.cpp
+    actor/ActorAnimation.h
+    actor/actor_anim_defs.h
+    actor/ActorCameras.cpp
+    actor/actor_communication.cpp
+    actor/ActorCondition.cpp
+    actor/ActorCondition.h
+    actor/ActorCondition_script.cpp
+    actor/Actor.cpp
+    actor/actor_defs.h
     effects/ActorEffector.cpp
     effects/ActorEffector.h
     effects/ActorEffector_script.cpp
-    Actor_Events.cpp
-    Actor_Feel.cpp
-    Actor_Flags.h
-    ActorFollowers.cpp
-    ActorFollowers.h
-    Actor.h
-    ActorHelmet.cpp
-    ActorHelmet.h
-    ActorBackpack.cpp
-    ActorBackpack.h
-    ActorInput.cpp
-    actor_input_handler.cpp
-    actor_input_handler.h
-    actor_memory.cpp
-    actor_memory.h
-    ActorMountedWeapon.cpp
-    Actor_Movement.cpp
-    Actor_Network.cpp
-    actor_script.cpp
-    Actor_Sleep.cpp
+    actor/Actor_Events.cpp
+    actor/Actor_Feel.cpp
+    actor/Actor_Flags.h
+    actor/ActorFollowers.cpp
+    actor/ActorFollowers.h
+    actor/Actor.h
+    items/outfit/ActorHelmet.cpp
+    items/outfit/ActorHelmet.h
+    items/outfit/ActorBackpack.cpp
+    items/outfit/ActorBackpack.h
+    actor/ActorInput.cpp
+    actor/actor_input_handler.cpp
+    actor/actor_input_handler.h
+    actor/actor_memory.cpp
+    actor/actor_memory.h
+    actor/ActorMountedWeapon.cpp
+    actor/Actor_Movement.cpp
+    actor/Actor_Network.cpp
+    actor/actor_script.cpp
+    actor/Actor_Sleep.cpp
     actor_statistic_defs.h
     actor_statistic_mgr.cpp
     actor_statistic_mgr.h
-    ActorVehicle.cpp
-    Actor_Weapon.cpp
-    AdvancedDetector.cpp
-    AdvancedDetector.h
-    agent_corpse_manager.cpp
-    agent_corpse_manager.h
-    agent_corpse_manager_inline.h
-    agent_enemy_manager.cpp
-    agent_enemy_manager.h
-    agent_enemy_manager_inline.h
-    agent_explosive_manager.cpp
-    agent_explosive_manager.h
-    agent_explosive_manager_inline.h
-    agent_location_manager.cpp
-    agent_location_manager.h
-    agent_location_manager_inline.h
-    agent_manager_actions.cpp
-    agent_manager_actions.h
-    agent_manager.cpp
-    agent_manager.h
-    agent_manager_inline.h
-    agent_manager_planner.cpp
-    agent_manager_planner.h
-    agent_manager_properties.cpp
-    agent_manager_properties.h
-    agent_manager_properties_inline.h
-    agent_manager_space.h
-    agent_member_manager.cpp
-    agent_member_manager.h
-    agent_member_manager_inline.h
-    agent_memory_manager.cpp
-    agent_memory_manager.h
-    agent_memory_manager_inline.h
-    ai_crow_script.cpp
+    actor/ActorVehicle.cpp
+    actor/Actor_Weapon.cpp
+    items/devices/AdvancedDetector.cpp
+    items/devices/AdvancedDetector.h
+    ai/agent_manager/agent_corpse_manager.cpp
+    ai/agent_manager/agent_corpse_manager.h
+    ai/agent_manager/agent_corpse_manager_inline.h
+    ai/agent_manager/agent_enemy_manager.cpp
+    ai/agent_manager/agent_enemy_manager.h
+    ai/agent_manager/agent_enemy_manager_inline.h
+    ai/agent_manager/agent_explosive_manager.cpp
+    ai/agent_manager/agent_explosive_manager.h
+    ai/agent_manager/agent_explosive_manager_inline.h
+    ai/agent_manager/agent_location_manager.cpp
+    ai/agent_manager/agent_location_manager.h
+    ai/agent_manager/agent_location_manager_inline.h
+    ai/agent_manager/agent_manager_actions.cpp
+    ai/agent_manager/agent_manager_actions.h
+    ai/agent_manager/agent_manager.cpp
+    ai/agent_manager/agent_manager.h
+    ai/agent_manager/agent_manager_inline.h
+    ai/agent_manager/agent_manager_planner.cpp
+    ai/agent_manager/agent_manager_planner.h
+    ai/agent_manager/agent_manager_properties.cpp
+    ai/agent_manager/agent_manager_properties.h
+    ai/agent_manager/agent_manager_properties_inline.h
+    ai/agent_manager/agent_manager_space.h
+    ai/agent_manager/agent_member_manager.cpp
+    ai/agent_manager/agent_member_manager.h
+    ai/agent_manager/agent_member_manager_inline.h
+    ai/agent_manager/agent_memory_manager.cpp
+    ai/agent_manager/agent_memory_manager.h
+    ai/agent_manager/agent_memory_manager_inline.h
+    ai/crow/ai_crow_script.cpp
     debug/ai/ai_debug.h
     debug/ai/ai_debug_variables.cpp
     debug/ai/ai_debug_variables.h
-    aimers_base.cpp
-    aimers_base.h
-    aimers_base_inline.h
-    aimers_bone.h
-    aimers_bone_inline.h
-    aimers_weapon.cpp
-    aimers_weapon.h
-    aimers_weapon_inline.h
-    ai_monster_space.h
-    ai_obstacle.cpp
-    ai_obstacle.h
-    ai_obstacle_inline.h
+    ai/sight/aimers_base.cpp
+    ai/sight/aimers_base.h
+    ai/sight/aimers_base_inline.h
+    ai/sight/aimers_bone.h
+    ai/sight/aimers_bone_inline.h
+    ai/sight/aimers_weapon.cpp
+    ai/sight/aimers_weapon.h
+    ai/sight/aimers_weapon_inline.h
+    ai/monsters/common/ai_monster_space.h
+    objects/base/ai_obstacle.cpp
+    objects/base/ai_obstacle.h
+    objects/base/ai_obstacle_inline.h
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
-    ai_sounds.cpp
+    ai/sound/ai_sounds.cpp
     debug/ai/ai_trace.cpp
     debug/ai/ai_trace.h
-    ai_space.cpp
-    ai_space.h
-    ai_space_inline.h
-    ai_stalker_alife.cpp
-    alife_abstract_registry.h
-    alife_abstract_registry_inline.h
-    alife_anomalous_zone.cpp
-    alife_combat_manager.cpp
-    alife_combat_manager.h
-    alife_combat_manager_inline.h
-    alife_communication_manager.cpp
-    alife_communication_manager.h
-    alife_communication_manager_inline.h
-    alife_communication_space.h
-    alife_creature_abstract.cpp
-    alife_dynamic_object.cpp
-    alife_graph_registry.cpp
-    alife_graph_registry.h
-    alife_graph_registry_inline.h
-    alife_group_abstract.cpp
-    alife_group_registry.cpp
-    alife_group_registry.h
-    alife_group_registry_inline.h
-    alife_human_abstract.cpp
-    alife_human_brain_save.h
-    alife_human_brain_script.cpp
-    alife_human_object_handler.cpp
-    alife_human_object_handler.h
-    alife_human_object_handler_inline.h
-    alife_human_object_handler_save.h
-    alife_interaction_manager.cpp
-    alife_interaction_manager.h
-    alife_interaction_manager_inline.h
-    alife_level_registry.h
-    alife_level_registry_inline.h
-    alife_monster_abstract.cpp
-    alife_monster_base.cpp
-    alife_monster_brain_script.cpp
-    alife_monster_detail_path_manager.cpp
-    alife_monster_detail_path_manager.h
-    alife_monster_detail_path_manager_inline.h
-    alife_monster_detail_path_manager_script.cpp
-    alife_monster_movement_manager.cpp
-    alife_monster_movement_manager.h
-    alife_monster_movement_manager_inline.h
-    alife_monster_movement_manager_script.cpp
-    alife_monster_patrol_path_manager.cpp
-    alife_monster_patrol_path_manager.h
-    alife_monster_patrol_path_manager_inline.h
-    alife_monster_patrol_path_manager_script.cpp
-    alife_object.cpp
-    alife_object_registry.cpp
-    alife_object_registry.h
-    alife_object_registry_inline.h
-    alife_online_offline_group_brain.cpp
-    alife_online_offline_group_brain.h
-    alife_online_offline_group_brain_inline.h
-    alife_online_offline_group.cpp
-    alife_registry_container_composition.h
-    alife_registry_container.cpp
-    alife_registry_container.h
-    alife_registry_container_inline.h
-    alife_registry_container_space.h
-    alife_registry_wrapper.h
-    alife_registry_wrappers.h
-    alife_schedule_registry.cpp
-    alife_schedule_registry.h
-    alife_schedule_registry_inline.h
-    alife_simulator_base2.cpp
-    alife_simulator_base.cpp
-    alife_simulator_base.h
-    alife_simulator_base_inline.h
-    alife_simulator.cpp
-    alife_simulator.h
-    alife_simulator_header.cpp
-    alife_simulator_header.h
-    alife_simulator_header_inline.h
-    alife_simulator_script.cpp
-    alife_smart_terrain_registry.cpp
-    alife_smart_terrain_registry.h
-    alife_smart_terrain_registry_inline.h
-    alife_smart_terrain_task.cpp
-    alife_smart_terrain_task.h
-    alife_smart_terrain_task_inline.h
-    alife_smart_terrain_task_script.cpp
-    alife_smart_zone.cpp
-    alife_spawn_registry.cpp
-    alife_spawn_registry.h
-    alife_spawn_registry_header.cpp
-    alife_spawn_registry_header.h
-    alife_spawn_registry_header_inline.h
-    alife_spawn_registry_inline.h
-    alife_spawn_registry_spawn.cpp
-    alife_storage_manager.cpp
-    alife_storage_manager.h
-    alife_storage_manager_inline.h
-    alife_story_registry.cpp
-    alife_story_registry.h
-    alife_story_registry_inline.h
-    alife_surge_manager.cpp
-    alife_surge_manager.h
-    alife_surge_manager_inline.h
-    alife_switch_manager.cpp
-    alife_switch_manager.h
-    alife_switch_manager_inline.h
-    alife_time_manager.cpp
-    alife_time_manager.h
-    alife_time_manager_inline.h
-    alife_trader_abstract.cpp
-    alife_trader.cpp
-    alife_update_manager.cpp
-    alife_update_manager.h
-    AmebaZone.cpp
-    AmebaZone.h
+    ai/ai_space.cpp
+    ai/ai_space.h
+    ai/ai_space_inline.h
+    ai/stalker/ai_stalker_alife.cpp
+    alife/alife_abstract_registry.h
+    alife/alife_abstract_registry_inline.h
+    alife/objects/alife_anomalous_zone.cpp
+    alife/alife_combat_manager.cpp
+    alife/alife_combat_manager.h
+    alife/alife_combat_manager_inline.h
+    alife/alife_communication_manager.cpp
+    alife/alife_communication_manager.h
+    alife/alife_communication_manager_inline.h
+    alife/alife_communication_space.h
+    alife/objects/alife_creature_abstract.cpp
+    alife/objects/alife_dynamic_object.cpp
+    alife/alife_graph_registry.cpp
+    alife/alife_graph_registry.h
+    alife/alife_graph_registry_inline.h
+    alife/objects/alife_group_abstract.cpp
+    alife/alife_group_registry.cpp
+    alife/alife_group_registry.h
+    alife/alife_group_registry_inline.h
+    alife/objects/alife_human_abstract.cpp
+    alife/objects/alife_human_brain_save.h
+    alife/objects/alife_human_brain_script.cpp
+    alife/objects/alife_human_object_handler.cpp
+    alife/objects/alife_human_object_handler.h
+    alife/objects/alife_human_object_handler_inline.h
+    alife/objects/alife_human_object_handler_save.h
+    alife/alife_interaction_manager.cpp
+    alife/alife_interaction_manager.h
+    alife/alife_interaction_manager_inline.h
+    alife/alife_level_registry.h
+    alife/alife_level_registry_inline.h
+    alife/objects/alife_monster_abstract.cpp
+    alife/objects/alife_monster_base.cpp
+    alife/objects/alife_monster_brain_script.cpp
+    alife/objects/alife_monster_detail_path_manager.cpp
+    alife/objects/alife_monster_detail_path_manager.h
+    alife/objects/alife_monster_detail_path_manager_inline.h
+    alife/objects/alife_monster_detail_path_manager_script.cpp
+    alife/objects/alife_monster_movement_manager.cpp
+    alife/objects/alife_monster_movement_manager.h
+    alife/objects/alife_monster_movement_manager_inline.h
+    alife/objects/alife_monster_movement_manager_script.cpp
+    alife/objects/alife_monster_patrol_path_manager.cpp
+    alife/objects/alife_monster_patrol_path_manager.h
+    alife/objects/alife_monster_patrol_path_manager_inline.h
+    alife/objects/alife_monster_patrol_path_manager_script.cpp
+    alife/objects/alife_object.cpp
+    alife/alife_object_registry.cpp
+    alife/alife_object_registry.h
+    alife/alife_object_registry_inline.h
+    alife/objects/alife_online_offline_group_brain.cpp
+    alife/objects/alife_online_offline_group_brain.h
+    alife/objects/alife_online_offline_group_brain_inline.h
+    alife/objects/alife_online_offline_group.cpp
+    alife/alife_registry_container_composition.h
+    alife/alife_registry_container.cpp
+    alife/alife_registry_container.h
+    alife/alife_registry_container_inline.h
+    alife/alife_registry_container_space.h
+    alife/alife_registry_wrapper.h
+    alife/alife_registry_wrappers.h
+    alife/alife_schedule_registry.cpp
+    alife/alife_schedule_registry.h
+    alife/alife_schedule_registry_inline.h
+    alife/alife_simulator_base2.cpp
+    alife/alife_simulator_base.cpp
+    alife/alife_simulator_base.h
+    alife/alife_simulator_base_inline.h
+    alife/alife_simulator.cpp
+    alife/alife_simulator.h
+    alife/alife_simulator_header.cpp
+    alife/alife_simulator_header.h
+    alife/alife_simulator_header_inline.h
+    alife/alife_simulator_script.cpp
+    alife/alife_smart_terrain_registry.cpp
+    alife/alife_smart_terrain_registry.h
+    alife/alife_smart_terrain_registry_inline.h
+    alife/alife_smart_terrain_task.cpp
+    alife/alife_smart_terrain_task.h
+    alife/alife_smart_terrain_task_inline.h
+    alife/alife_smart_terrain_task_script.cpp
+    alife/objects/alife_smart_zone.cpp
+    alife/alife_spawn_registry.cpp
+    alife/alife_spawn_registry.h
+    alife/alife_spawn_registry_header.cpp
+    alife/alife_spawn_registry_header.h
+    alife/alife_spawn_registry_header_inline.h
+    alife/alife_spawn_registry_inline.h
+    alife/alife_spawn_registry_spawn.cpp
+    alife/alife_storage_manager.cpp
+    alife/alife_storage_manager.h
+    alife/alife_storage_manager_inline.h
+    alife/alife_story_registry.cpp
+    alife/alife_story_registry.h
+    alife/alife_story_registry_inline.h
+    alife/alife_surge_manager.cpp
+    alife/alife_surge_manager.h
+    alife/alife_surge_manager_inline.h
+    alife/alife_switch_manager.cpp
+    alife/alife_switch_manager.h
+    alife/alife_switch_manager_inline.h
+    alife/alife_time_manager.cpp
+    alife/alife_time_manager.h
+    alife/alife_time_manager_inline.h
+    alife/objects/alife_trader_abstract.cpp
+    alife/objects/alife_trader.cpp
+    alife/alife_update_manager.cpp
+    alife/alife_update_manager.h
+    zones/AmebaZone.cpp
+    zones/AmebaZone.h
     physics/character/animation_movement_controller.cpp
     physics/character/animation_movement_controller.h
-    animation_script_callback.cpp
-    animation_script_callback.h
+    objects/physics/animation_script_callback.cpp
+    objects/physics/animation_script_callback.h
     physics/character/animation_utils.cpp
     physics/character/animation_utils.h
     #effects/AnselManager.cpp
     #effects/AnselManager.h
-    antirad.cpp
-    antirad.h
-    artefact_activation.cpp
-    artefact_activation.h
-    Artefact.cpp
-    Artefact.h
-    artefact_script.cpp
-    attachable_item.cpp
-    attachable_item.h
-    attachable_item_inline.h
-    attachment_owner.cpp
-    attachment_owner.h
+    items/consumables/antirad.cpp
+    items/consumables/antirad.h
+    items/artefacts/artefact_activation.cpp
+    items/artefacts/artefact_activation.h
+    items/artefacts/Artefact.cpp
+    items/artefacts/Artefact.h
+    items/artefacts/artefact_script.cpp
+    inventory/attachable_item.cpp
+    inventory/attachable_item.h
+    inventory/attachable_item_inline.h
+    inventory/attachment_owner.cpp
+    inventory/attachment_owner.h
     autosave_manager.cpp
     autosave_manager.h
     autosave_manager_inline.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
-    BastArtifact.cpp
-    BastArtifact.h
-    BlackDrops.cpp
-    BlackDrops.h
-    BlackGraviArtifact.cpp
-    BlackGraviArtifact.h
+    items/artefacts/BastArtifact.cpp
+    items/artefacts/BastArtifact.h
+    items/artefacts/BlackDrops.cpp
+    items/artefacts/BlackDrops.h
+    items/artefacts/BlackGraviArtifact.cpp
+    items/artefacts/BlackGraviArtifact.h
     utils/BlockAllocator.h
-    Bolt.cpp
-    Bolt.h
-    BoneProtections.cpp
-    BoneProtections.h
-    BottleItem.cpp
-    BottleItem.h
-    BreakableObject.cpp
-    BreakableObject.h
+    items/weapons/Bolt.cpp
+    items/weapons/Bolt.h
+    items/outfit/BoneProtections.cpp
+    items/outfit/BoneProtections.h
+    items/consumables/BottleItem.cpp
+    items/consumables/BottleItem.h
+    objects/physics/BreakableObject.cpp
+    objects/physics/BreakableObject.h
     effects/CameraEffector.cpp
     effects/CameraEffector.h
     effects/CameraFirstEye.cpp
     effects/CameraFirstEye.h
     effects/CameraLook.cpp
     effects/CameraLook.h
-    CameraRecoil.h
+    items/weapons/CameraRecoil.h
     physics/character/CaptureBoneCallback.h
-    CarCameras.cpp
-    Car.cpp
-    CarDamageParticles.cpp
-    CarDamageParticles.h
-    CarDoors.cpp
-    CarExhaust.cpp
-    Car.h
-    CarInput.cpp
-    CarLights.cpp
-    CarLights.h
-    car_memory.cpp
-    car_memory.h
-    CarScript.cpp
-    CarSound.cpp
-    CarWeapon.cpp
-    CarWeapon.h
-    CarWheels.cpp
+    vehicles/car/CarCameras.cpp
+    vehicles/car/Car.cpp
+    vehicles/car/CarDamageParticles.cpp
+    vehicles/car/CarDamageParticles.h
+    vehicles/car/CarDoors.cpp
+    vehicles/car/CarExhaust.cpp
+    vehicles/car/Car.h
+    vehicles/car/CarInput.cpp
+    vehicles/car/CarLights.cpp
+    vehicles/car/CarLights.h
+    vehicles/car/car_memory.cpp
+    vehicles/car/car_memory.h
+    vehicles/car/CarScript.cpp
+    vehicles/car/CarSound.cpp
+    vehicles/car/CarWeapon.cpp
+    vehicles/car/CarWeapon.h
+    vehicles/car/CarWheels.cpp
     character_community.cpp
     character_community.h
     physics/character/character_hit_animations.cpp
@@ -309,65 +309,65 @@ target_sources(xrGame PRIVATE
     client_spawn_manager.h
     client_spawn_manager_inline.h
     client_spawn_manager_script.cpp
-    ClimableObject.cpp
-    ClimableObject.h
+    objects/physics/ClimableObject.cpp
+    objects/physics/ClimableObject.h
     utils/configs_common.cpp
     utils/configs_common.h
     console/console_commands.cpp
     console/console_commands_net.cpp
     ContextMenu.cpp
     ContextMenu.h
-    control_action.h
-    control_action_inline.h
-    controller_state_panic_inline.h
-    cover_evaluators.cpp
-    cover_evaluators.h
-    cover_evaluators_inline.h
-    cover_manager.cpp
-    cover_manager.h
-    cover_manager_inline.h
-    cover_point.h
-    cover_point_inline.h
-    cover_point_script.cpp
-    CustomDetector.cpp
-    CustomDetector.h
-    CustomMonster.cpp
-    CustomMonster.h
-    CustomMonster_inline.h
-    CustomMonster_VCPU.cpp
-    CustomOutfit_script.cpp
-    CustomOutfit.cpp
-    CustomOutfit.h
-    CustomRocket.cpp
-    CustomRocket.h
-    CustomZone.cpp
-    CustomZone.h
+    ai/sight/control_action.h
+    ai/sight/control_action_inline.h
+    ai/monsters/controller/controller_state_panic_inline.h
+    ai/stalker/cover_evaluators.cpp
+    ai/stalker/cover_evaluators.h
+    ai/stalker/cover_evaluators_inline.h
+    ai/cover/cover_manager.cpp
+    ai/cover/cover_manager.h
+    ai/cover/cover_manager_inline.h
+    ai/cover/cover_point.h
+    ai/cover/cover_point_inline.h
+    ai/cover/cover_point_script.cpp
+    items/devices/CustomDetector.cpp
+    items/devices/CustomDetector.h
+    ai/monsters/common/CustomMonster.cpp
+    ai/monsters/common/CustomMonster.h
+    ai/monsters/common/CustomMonster_inline.h
+    ai/monsters/common/CustomMonster_VCPU.cpp
+    items/outfit/CustomOutfit_script.cpp
+    items/outfit/CustomOutfit.cpp
+    items/outfit/CustomOutfit.h
+    items/weapons/CustomRocket.cpp
+    items/weapons/CustomRocket.h
+    zones/CustomZone.cpp
+    zones/CustomZone.h
     utils/CycleConstStorage.h
     physics/DamagableItem.cpp
     physics/DamagableItem.h
-    damage_manager.cpp
-    damage_manager.h
-    danger_cover_location.cpp
-    danger_cover_location.h
-    danger_cover_location_inline.h
-    danger_explosive.cpp
-    danger_explosive.h
-    danger_explosive_inline.h
-    danger_location.cpp
-    danger_location.h
-    danger_location_inline.h
-    danger_manager.cpp
-    danger_manager.h
-    danger_manager_inline.h
-    danger_object.cpp
-    danger_object.h
-    danger_object_inline.h
-    danger_object_location.cpp
-    danger_object_location.h
-    danger_object_location_inline.h
+    ai/components/damage_manager.cpp
+    ai/components/damage_manager.h
+    ai/agent_manager/danger_cover_location.cpp
+    ai/agent_manager/danger_cover_location.h
+    ai/agent_manager/danger_cover_location_inline.h
+    ai/agent_manager/danger_explosive.cpp
+    ai/agent_manager/danger_explosive.h
+    ai/agent_manager/danger_explosive_inline.h
+    ai/agent_manager/danger_location.cpp
+    ai/agent_manager/danger_location.h
+    ai/agent_manager/danger_location_inline.h
+    ai/memory/danger_manager.cpp
+    ai/memory/danger_manager.h
+    ai/memory/danger_manager_inline.h
+    ai/memory/danger_object.cpp
+    ai/memory/danger_object.h
+    ai/memory/danger_object_inline.h
+    ai/agent_manager/danger_object_location.cpp
+    ai/agent_manager/danger_object_location.h
+    ai/agent_manager/danger_object_location_inline.h
     utils/date_time.cpp
     utils/date_time.h
-    DBG_Car.cpp
+    vehicles/car/DBG_Car.cpp
     debug/ai/dbg_draw_frustum.cpp
     physics/character/death_anims.cpp
     physics/character/death_anims.h
@@ -378,35 +378,35 @@ target_sources(xrGame PRIVATE
     debug/ai/debug_text_tree.cpp
     debug/ai/debug_text_tree.h
     debug/ai/debug_text_tree_inline.h
-    DelayedActionFuse.cpp
-    DelayedActionFuse.h
-    DestroyablePhysicsObject.cpp
-    DestroyablePhysicsObject.h
-    detail_path_builder.h
-    detail_path_manager.cpp
-    detail_path_manager.h
-    detail_path_manager_inline.h
-    detail_path_manager_smooth.cpp
-    detail_path_manager_space.h
-    doors_actor.cpp
-    doors_actor.h
-    doors_door.cpp
-    doors_door.h
-    doors.h
-    doors_manager.cpp
-    doors_manager.h
-    DummyArtifact.cpp
-    DummyArtifact.h
+    objects/DelayedActionFuse.cpp
+    objects/DelayedActionFuse.h
+    objects/physics/DestroyablePhysicsObject.cpp
+    objects/physics/DestroyablePhysicsObject.h
+    ai/movement/detail_path_builder.h
+    ai/movement/detail_path_manager.cpp
+    ai/movement/detail_path_manager.h
+    ai/movement/detail_path_manager_inline.h
+    ai/movement/detail_path_manager_smooth.cpp
+    ai/movement/detail_path_manager_space.h
+    ai/doors/doors_actor.cpp
+    ai/doors/doors_actor.h
+    ai/doors/doors_door.cpp
+    ai/doors/doors_door.h
+    ai/doors/doors.h
+    ai/doors/doors_manager.cpp
+    ai/doors/doors_manager.h
+    items/artefacts/DummyArtifact.cpp
+    items/artefacts/DummyArtifact.h
     #effects/DynamicHeightMap.cpp
     #effects/DynamicHeightMap.h
-    dynamic_obstacles_avoider.cpp
-    dynamic_obstacles_avoider.h
-    dynamic_obstacles_avoider_inline.h
-    eatable_item.cpp
-    eatable_item.h
-    eatable_item_object.cpp
-    eatable_item_object.h
-    ef_base.h
+    ai/stalker/dynamic_obstacles_avoider.cpp
+    ai/stalker/dynamic_obstacles_avoider.h
+    ai/stalker/dynamic_obstacles_avoider_inline.h
+    inventory/eatable_item.cpp
+    inventory/eatable_item.h
+    inventory/eatable_item_object.cpp
+    inventory/eatable_item_object.h
+    ai/eval/ef_base.h
     effects/EffectorBobbing.cpp
     effects/EffectorBobbing.h
     effects/EffectorFall.cpp
@@ -417,43 +417,43 @@ target_sources(xrGame PRIVATE
     effects/EffectorShotX.h
     effects/EffectorZoomInertion.cpp
     effects/EffectorZoomInertion.h
-    ef_pattern.cpp
-    ef_pattern.h
-    ef_primary.cpp
-    ef_primary.h
-    ef_storage.cpp
-    ef_storage.h
-    ef_storage_inline.h
-    ef_storage_script.cpp
-    ElectricBall.cpp
-    ElectricBall.h
-    EliteDetector.cpp
-    EliteDetector.h
+    ai/eval/ef_pattern.cpp
+    ai/eval/ef_pattern.h
+    ai/eval/ef_primary.cpp
+    ai/eval/ef_primary.h
+    ai/eval/ef_storage.cpp
+    ai/eval/ef_storage.h
+    ai/eval/ef_storage_inline.h
+    ai/eval/ef_storage_script.cpp
+    items/artefacts/ElectricBall.cpp
+    items/artefacts/ElectricBall.h
+    items/devices/EliteDetector.cpp
+    items/devices/EliteDetector.h
     encyclopedia_article.cpp
     encyclopedia_article_defs.h
     encyclopedia_article.h
-    enemy_manager.cpp
-    enemy_manager.h
-    enemy_manager_inline.h
-    entity_alive.cpp
-    entity_alive.h
-    entity_alive_inline.h
-    EntityCondition.cpp
-    EntityCondition.h
+    ai/memory/enemy_manager.cpp
+    ai/memory/enemy_manager.h
+    ai/memory/enemy_manager_inline.h
+    objects/base/entity_alive.cpp
+    objects/base/entity_alive.h
+    objects/base/entity_alive_inline.h
+    objects/base/EntityCondition.cpp
+    objects/base/EntityCondition.h
     Entity.cpp
-    Entity.h
-    ExoOutfit.cpp
-    ExoOutfit.h
-    Explosive.cpp
-    Explosive.h
-    ExplosiveItem.cpp
-    ExplosiveItem.h
-    ExplosiveRocket.cpp
-    ExplosiveRocket.h
-    ExplosiveScript.cpp
-    F1.h
-    FadedBall.cpp
-    FadedBall.h
+    objects/base/Entity.h
+    items/outfit/ExoOutfit.cpp
+    items/outfit/ExoOutfit.h
+    items/explosives/Explosive.cpp
+    items/explosives/Explosive.h
+    items/explosives/ExplosiveItem.cpp
+    items/explosives/ExplosiveItem.h
+    items/weapons/ExplosiveRocket.cpp
+    items/weapons/ExplosiveRocket.h
+    items/explosives/ExplosiveScript.cpp
+    items/weapons/F1.h
+    items/artefacts/FadedBall.cpp
+    items/artefacts/FadedBall.h
     filereceiver_node.cpp
     filereceiver_node.h
     filetransfer_common.h
@@ -461,20 +461,20 @@ target_sources(xrGame PRIVATE
     file_transfer.h
     filetransfer_node.cpp
     filetransfer_node.h
-    firedeps.h
-    fire_disp_controller.cpp
-    fire_disp_controller.h
-    first_bullet_controller.cpp
-    first_bullet_controller.h
-    flare.cpp
-    flare.h
-    FoodItem.cpp
-    FoodItem.h
-    FryupZone.cpp
-    FryupZone.h
+    items/weapons/firedeps.h
+    actor/fire_disp_controller.cpp
+    actor/fire_disp_controller.h
+    items/weapons/first_bullet_controller.cpp
+    items/weapons/first_bullet_controller.h
+    items/devices/flare.cpp
+    items/devices/flare.h
+    items/consumables/FoodItem.cpp
+    items/consumables/FoodItem.h
+    zones/FryupZone.cpp
+    zones/FryupZone.h
     fs_registrator_script.cpp
-    GalantineArtifact.cpp
-    GalantineArtifact.h
+    items/artefacts/GalantineArtifact.cpp
+    items/artefacts/GalantineArtifact.h
     game_base.cpp
     game_base.h
     game_base_kill_type.h
@@ -484,15 +484,15 @@ target_sources(xrGame PRIVATE
     game_cl_base_script.cpp
     game_cl_single.cpp
     game_cl_single.h
-    game_location_selector.h
-    game_location_selector_inline.h
+    ai/movement/game_location_selector.h
+    ai/movement/game_location_selector_inline.h
     game_news.cpp
     game_news.h
-    GameObject.cpp
-    GameObject.h
-    game_object_space.h
-    game_path_manager.h
-    game_path_manager_inline.h
+    objects/base/GameObject.cpp
+    objects/base/GameObject.h
+    objects/base/game_object_space.h
+    ai/movement/game_path_manager.h
+    ai/movement/game_path_manager_inline.h
     GamePersistent.cpp
     GamePersistent.h
     game_sv_base_console_vars.cpp
@@ -516,55 +516,55 @@ target_sources(xrGame PRIVATE
     game_type.h
     GlobalFeelTouch.cpp
     GlobalFeelTouch.hpp
-    GraviArtifact.cpp
-    GraviArtifact.h
-    GraviZone.cpp
-    GraviZone.h
-    Grenade.cpp
-    Grenade.h
-    GrenadeLauncher.cpp
-    GrenadeLauncher.h
-    group_hierarchy_holder.cpp
-    group_hierarchy_holder.h
-    group_hierarchy_holder_inline.h
+    items/artefacts/GraviArtifact.cpp
+    items/artefacts/GraviArtifact.h
+    zones/GraviZone.cpp
+    zones/GraviZone.h
+    items/weapons/Grenade.cpp
+    items/weapons/Grenade.h
+    items/weapons/GrenadeLauncher.cpp
+    items/weapons/GrenadeLauncher.h
+    ai/hierarchy/group_hierarchy_holder.cpp
+    ai/hierarchy/group_hierarchy_holder.h
+    ai/hierarchy/group_hierarchy_holder_inline.h
     utils/gsc_dsigned_ltx.cpp
     utils/gsc_dsigned_ltx.h
-    HairsZone.cpp
-    HairsZone.h
-    HairsZone_script.cpp
-    HangingLamp.cpp
-    HangingLamp.h
-    Helicopter2.cpp
-    Helicopter.cpp
-    helicopter.h
-    HelicopterMovementManager.cpp
-    helicopter_script.cpp
-    HelicopterWeapon.cpp
+    zones/HairsZone.cpp
+    zones/HairsZone.h
+    zones/HairsZone_script.cpp
+    objects/HangingLamp.cpp
+    objects/HangingLamp.h
+    vehicles/heli/Helicopter2.cpp
+    vehicles/heli/Helicopter.cpp
+    vehicles/heli/helicopter.h
+    vehicles/heli/HelicopterMovementManager.cpp
+    vehicles/heli/helicopter_script.cpp
+    vehicles/heli/HelicopterWeapon.cpp
     physics/Hit.cpp
     physics/Hit.h
-    hit_immunity.cpp
-    hit_immunity.h
-    hit_immunity_space.h
+    objects/base/hit_immunity.cpp
+    objects/base/hit_immunity.h
+    objects/base/hit_immunity_space.h
     HitMarker.cpp
     HitMarker.h
-    hit_memory_manager.cpp
-    hit_memory_manager.h
-    hit_memory_manager_inline.h
-    HolderEntityObject.cpp
-    HolderEntityObject.h
-    holder_custom.cpp
-    holder_custom.h
-    holder_custom_script.cpp
+    ai/memory/hit_memory_manager.cpp
+    ai/memory/hit_memory_manager.h
+    ai/memory/hit_memory_manager_inline.h
+    objects/base/HolderEntityObject.cpp
+    objects/base/HolderEntityObject.h
+    objects/base/holder_custom.cpp
+    objects/base/holder_custom.h
+    objects/base/holder_custom_script.cpp
     HUDCrosshair.cpp
     HUDCrosshair.h
-    HudItem.cpp
-    HudItem.h
-    hud_item_object.cpp
-    hud_item_object.h
+    items/hud/HudItem.cpp
+    items/hud/HudItem.h
+    items/hud/hud_item_object.cpp
+    items/hud/hud_item_object.h
     HUDManager.cpp
     HUDManager.h
-    HudSound.cpp
-    HudSound.h
+    items/hud/HudSound.cpp
+    items/hud/HudSound.h
     HUDTarget.cpp
     HUDTarget.h
     id_generator.h
@@ -592,8 +592,8 @@ target_sources(xrGame PRIVATE
     physics/character/imotion_position.h
     physics/character/imotion_velocity.cpp
     physics/character/imotion_velocity.h
-    InfoDocument.cpp
-    InfoDocument.h
+    items/misc/InfoDocument.cpp
+    items/misc/InfoDocument.h
     InfoPortion.cpp
     InfoPortion.h
     utils/ini_id_loader.h
@@ -602,49 +602,49 @@ target_sources(xrGame PRIVATE
     physics/character/interactive_animation.h
     physics/character/interactive_motion.cpp
     physics/character/interactive_motion.h
-    InventoryBox.cpp
-    InventoryBox.h
-    Inventory.cpp
-    Inventory.h
-    inventory_item.cpp
-    inventory_item.h
-    inventory_item_impl.h
-    inventory_item_inline.h
-    inventory_item_object.cpp
-    inventory_item_object.h
-    inventory_item_object_inline.h
-    inventory_item_upgrade.cpp
-    InventoryOwner.cpp
-    InventoryOwner.h
-    inventory_owner_info.cpp
-    inventory_owner_inline.h
-    inventory_quickswitch.cpp
-    inventory_upgrade_base.cpp
-    inventory_upgrade_base.h
-    inventory_upgrade_base_inline.h
-    inventory_upgrade.cpp
-    inventory_upgrade_group.cpp
-    inventory_upgrade_group.h
-    inventory_upgrade_group_inline.h
-    inventory_upgrade.h
-    inventory_upgrade_inline.h
-    inventory_upgrade_manager.cpp
-    inventory_upgrade_manager.h
-    inventory_upgrade_manager_inline.h
-    inventory_upgrade_property.cpp
-    inventory_upgrade_property.h
-    inventory_upgrade_property_inline.h
-    inventory_upgrade_root.cpp
-    inventory_upgrade_root.h
-    inventory_upgrade_root_inline.h
-    item_manager.cpp
-    item_manager.h
-    item_manager_inline.h
-    Level_Bullet_Manager.cpp
-    Level_bullet_manager_firetrace.cpp
-    Level_Bullet_Manager.h
-    level_changer.cpp
-    level_changer.h
+    objects/InventoryBox.cpp
+    objects/InventoryBox.h
+    inventory/Inventory.cpp
+    inventory/Inventory.h
+    inventory/inventory_item.cpp
+    inventory/inventory_item.h
+    inventory/inventory_item_impl.h
+    inventory/inventory_item_inline.h
+    inventory/inventory_item_object.cpp
+    inventory/inventory_item_object.h
+    inventory/inventory_item_object_inline.h
+    inventory/upgrades/inventory_item_upgrade.cpp
+    inventory/InventoryOwner.cpp
+    inventory/InventoryOwner.h
+    inventory/inventory_owner_info.cpp
+    inventory/inventory_owner_inline.h
+    inventory/inventory_quickswitch.cpp
+    inventory/upgrades/inventory_upgrade_base.cpp
+    inventory/upgrades/inventory_upgrade_base.h
+    inventory/upgrades/inventory_upgrade_base_inline.h
+    inventory/upgrades/inventory_upgrade.cpp
+    inventory/upgrades/inventory_upgrade_group.cpp
+    inventory/upgrades/inventory_upgrade_group.h
+    inventory/upgrades/inventory_upgrade_group_inline.h
+    inventory/upgrades/inventory_upgrade.h
+    inventory/upgrades/inventory_upgrade_inline.h
+    inventory/upgrades/inventory_upgrade_manager.cpp
+    inventory/upgrades/inventory_upgrade_manager.h
+    inventory/upgrades/inventory_upgrade_manager_inline.h
+    inventory/upgrades/inventory_upgrade_property.cpp
+    inventory/upgrades/inventory_upgrade_property.h
+    inventory/upgrades/inventory_upgrade_property_inline.h
+    inventory/upgrades/inventory_upgrade_root.cpp
+    inventory/upgrades/inventory_upgrade_root.h
+    inventory/upgrades/inventory_upgrade_root_inline.h
+    ai/memory/item_manager.cpp
+    ai/memory/item_manager.h
+    ai/memory/item_manager_inline.h
+    items/weapons/ballistics/Level_Bullet_Manager.cpp
+    items/weapons/ballistics/Level_bullet_manager_firetrace.cpp
+    items/weapons/ballistics/Level_Bullet_Manager.h
+    zones/level_changer.cpp
+    zones/level_changer.h
     Level.cpp
     debug/level_debug.cpp
     debug/level_debug.h
@@ -655,8 +655,8 @@ target_sources(xrGame PRIVATE
     Level.h
     Level_input.cpp
     Level_load.cpp
-    level_location_selector.h
-    level_location_selector_inline.h
+    ai/movement/level_location_selector.h
+    ai/movement/level_location_selector_inline.h
     level_map_locations.cpp
     Level_network_compressed_updates.cpp
     Level_network.cpp
@@ -665,9 +665,9 @@ target_sources(xrGame PRIVATE
     Level_network_messages.cpp
     Level_network_spawn.cpp
     Level_network_start_client.cpp
-    level_path_builder.h
-    level_path_manager.h
-    level_path_manager_inline.h
+    ai/movement/level_path_builder.h
+    ai/movement/level_path_manager.h
+    ai/movement/level_path_manager_inline.h
     level_script.cpp
     Level_secure_messaging.cpp
     Level_SLS_Default.cpp
@@ -676,17 +676,17 @@ target_sources(xrGame PRIVATE
     level_sounds.cpp
     level_sounds.h
     Level_start.cpp
-    location_manager.cpp
-    location_manager.h
-    location_manager_inline.h
-    magic_box3.cpp
-    magic_box3.h
-    magic_box3_inline.h
-    magic_minimize_1d.cpp
-    magic_minimize_1d.h
-    magic_minimize_1d_inline.h
-    magic_minimize_nd.h
-    magic_minimize_nd_inline.h
+    ai/movement/location_manager.cpp
+    ai/movement/location_manager.h
+    ai/movement/location_manager_inline.h
+    objects/base/magic_box3.cpp
+    objects/base/magic_box3.h
+    objects/base/magic_box3_inline.h
+    objects/base/magic_minimize_1d.cpp
+    objects/base/magic_minimize_1d.h
+    objects/base/magic_minimize_1d_inline.h
+    objects/base/magic_minimize_nd.h
+    objects/base/magic_minimize_nd_inline.h
     MainMenu.cpp
     MainMenu.h
     map_location.cpp
@@ -694,8 +694,8 @@ target_sources(xrGame PRIVATE
     map_location.h
     map_manager.cpp
     map_manager.h
-    player_msg.cpp
-    player_msg.h
+    actor/player_msg.cpp
+    actor/player_msg.h
     mp/protocol/codec.h
     mp/protocol/messages.h
     mp/protocol/use.h
@@ -752,117 +752,117 @@ target_sources(xrGame PRIVATE
     mp/server/upgrade.h
     mp/server/use.cpp
     mp/server/vehicle.cpp
-    player_db_actor.cpp
-    player_db_actor.h
+    actor/player_db_actor.cpp
+    actor/player_db_actor.h
     map_script.cpp
     map_spot.cpp
     map_spot.h
-    material_manager.cpp
-    material_manager.h
-    material_manager_inline.h
+    ai/components/material_manager.cpp
+    ai/components/material_manager.h
+    ai/components/material_manager_inline.h
     utils/matrix_utils.h
-    medkit.cpp
-    medkit.h
-    member_corpse.h
-    member_corpse_inline.h
-    member_enemy.h
-    member_enemy_inline.h
-    member_order.h
-    member_order_inline.h
-    memory_manager.cpp
-    memory_manager.h
-    memory_manager_inline.h
-    memory_space.h
-    memory_space_impl.h
-    memory_space_script.cpp
-    MercuryBall.cpp
-    MercuryBall.h
-    MilitaryOutfit.cpp
-    MilitaryOutfit.h
-    Mincer.cpp
-    Mincer.h
-    mincer_script.cpp
-    min_obb.cpp
-    Missile.cpp
-    Missile.h
+    items/consumables/medkit.cpp
+    items/consumables/medkit.h
+    ai/agent_manager/member_corpse.h
+    ai/agent_manager/member_corpse_inline.h
+    ai/agent_manager/member_enemy.h
+    ai/agent_manager/member_enemy_inline.h
+    ai/agent_manager/member_order.h
+    ai/agent_manager/member_order_inline.h
+    ai/memory/memory_manager.cpp
+    ai/memory/memory_manager.h
+    ai/memory/memory_manager_inline.h
+    ai/memory/memory_space.h
+    ai/memory/memory_space_impl.h
+    ai/memory/memory_space_script.cpp
+    items/artefacts/MercuryBall.cpp
+    items/artefacts/MercuryBall.h
+    items/outfit/MilitaryOutfit.cpp
+    items/outfit/MilitaryOutfit.h
+    zones/Mincer.cpp
+    zones/Mincer.h
+    zones/mincer_script.cpp
+    objects/base/min_obb.cpp
+    items/weapons/Missile.cpp
+    items/weapons/Missile.h
     utils/mixed_delegate.h
     utils/mixed_delegate_unique_tags.h
     monster_community.cpp
     monster_community.h
-    MosquitoBald.cpp
-    MosquitoBald.h
-    MosquitoBald_script.cpp
-    movement_manager.cpp
-    movement_manager_game.cpp
-    movement_manager.h
-    movement_manager_impl.h
-    movement_manager_inline.h
-    movement_manager_level.cpp
-    movement_manager_patrol.cpp
-    movement_manager_physic.cpp
-    movement_manager_space.h
+    zones/MosquitoBald.cpp
+    zones/MosquitoBald.h
+    zones/MosquitoBald_script.cpp
+    ai/movement/movement_manager.cpp
+    ai/movement/movement_manager_game.cpp
+    ai/movement/movement_manager.h
+    ai/movement/movement_manager_impl.h
+    ai/movement/movement_manager_inline.h
+    ai/movement/movement_manager_level.cpp
+    ai/movement/movement_manager_patrol.cpp
+    ai/movement/movement_manager_physic.cpp
+    ai/movement/movement_manager_space.h
     physics/moving_bones_snd_player.cpp
     physics/moving_bones_snd_player.h
-    moving_object.cpp
-    moving_object.h
-    moving_object_inline.h
-    moving_objects.cpp
-    moving_objects_dynamic_collision.cpp
-    moving_objects_dynamic.cpp
-    moving_objects.h
-    moving_objects_impl.h
-    moving_objects_inline.h
-    moving_objects_static.cpp
-    mt_config.h
-    Needles.cpp
-    Needles.h
+    ai/moving_objects/moving_object.cpp
+    ai/moving_objects/moving_object.h
+    ai/moving_objects/moving_object_inline.h
+    ai/moving_objects/moving_objects.cpp
+    ai/moving_objects/moving_objects_dynamic_collision.cpp
+    ai/moving_objects/moving_objects_dynamic.cpp
+    ai/moving_objects/moving_objects.h
+    ai/moving_objects/moving_objects_impl.h
+    ai/moving_objects/moving_objects_inline.h
+    ai/moving_objects/moving_objects_static.cpp
+    ai/mt_config.h
+    items/artefacts/Needles.cpp
+    items/artefacts/Needles.h
     net/NET_Queue.h
-    NoGravityZone.cpp
-    NoGravityZone.h
-    object_actions.cpp
-    object_actions.h
-    object_actions_inline.h
+    zones/NoGravityZone.cpp
+    zones/NoGravityZone.h
+    ai/object_handler/object_actions.cpp
+    ai/object_handler/object_actions.h
+    ai/object_handler/object_actions_inline.h
     #debug/ObjectDump.cpp
     #debug/ObjectDump.h
-    object_handler.cpp
-    object_handler.h
-    object_handler_inline.h
-    object_handler_planner.cpp
-    object_handler_planner.h
-    object_handler_planner_impl.h
-    object_handler_planner_inline.h
-    object_handler_planner_missile.cpp
-    object_handler_planner_weapon.cpp
-    object_handler_space.h
-    object_manager.h
-    object_manager_inline.h
-    object_property_evaluators.cpp
-    object_property_evaluators.h
-    object_property_evaluators_inline.h
-    obstacles_query.cpp
-    obstacles_query.h
-    obstacles_query_inline.h
+    ai/object_handler/object_handler.cpp
+    ai/object_handler/object_handler.h
+    ai/object_handler/object_handler_inline.h
+    ai/object_handler/object_handler_planner.cpp
+    ai/object_handler/object_handler_planner.h
+    ai/object_handler/object_handler_planner_impl.h
+    ai/object_handler/object_handler_planner_inline.h
+    ai/object_handler/object_handler_planner_missile.cpp
+    ai/object_handler/object_handler_planner_weapon.cpp
+    ai/object_handler/object_handler_space.h
+    ai/memory/object_manager.h
+    ai/memory/object_manager_inline.h
+    ai/object_handler/object_property_evaluators.cpp
+    ai/object_handler/object_property_evaluators.h
+    ai/object_handler/object_property_evaluators_inline.h
+    ai/moving_objects/obstacles_query.cpp
+    ai/moving_objects/obstacles_query.h
+    ai/moving_objects/obstacles_query_inline.h
     particle_params.h
     particle_params_script.cpp
     effects/ParticlesObject.cpp
     effects/ParticlesObject.h
-    ParticlesPlayer.cpp
-    ParticlesPlayer.h
-    patrol_path_manager.cpp
-    patrol_path_manager.h
-    patrol_path_manager_inline.h
-    PDA.cpp
-    PDA.h
-    PdaMsg.h
-    pda_space.h
-    PHCollisionDamageReceiver.cpp
-    PHCollisionDamageReceiver.h
+    objects/base/ParticlesPlayer.cpp
+    objects/base/ParticlesPlayer.h
+    ai/movement/patrol_path_manager.cpp
+    ai/movement/patrol_path_manager.h
+    ai/movement/patrol_path_manager_inline.h
+    items/pda/PDA.cpp
+    items/pda/PDA.h
+    items/pda/PdaMsg.h
+    items/pda/pda_space.h
+    objects/physics/PHCollisionDamageReceiver.cpp
+    objects/physics/PHCollisionDamageReceiver.h
     debug/PHDebug.cpp
     debug/PHDebug.h
-    PHDestroyable.cpp
-    PHDestroyable.h
-    PHDestroyableNotificate.cpp
-    PHDestroyableNotificate.h
+    objects/physics/PHDestroyable.cpp
+    objects/physics/PHDestroyable.h
+    objects/physics/PHDestroyableNotificate.cpp
+    objects/physics/PHDestroyableNotificate.h
     physics/character/PHMovementControl.cpp
     physics/character/PHMovementControl.h
     physics/character/PHMovementDynamicActivate.cpp
@@ -879,34 +879,34 @@ target_sources(xrGame PRIVATE
     physics/PHShellCreator.cpp
     physics/PHShellCreator.h
     physics/ph_shell_interface.h
-    PHSkeleton.cpp
-    PHSkeleton.h
+    objects/physics/PHSkeleton.cpp
+    objects/physics/PHSkeleton.h
     physics/PHSoundPlayer.cpp
     physics/PHSoundPlayer.h
-    physic_item.cpp
-    physic_item.h
-    physic_item_inline.h
-    PhysicObject.cpp
-    PhysicObject.h
-    PhysicObject_script.cpp
+    inventory/physic_item.cpp
+    inventory/physic_item.h
+    inventory/physic_item_inline.h
+    objects/physics/PhysicObject.cpp
+    objects/physics/PhysicObject.h
+    objects/physics/PhysicObject_script.cpp
     physics/physics_game.cpp
     physics/physics_game.h
     physics/PhysicsGamePars.cpp
     physics/PhysicsGamePars.h
     physics/character/physics_shell_animated.cpp
     physics/character/physics_shell_animated.h
-    PhysicsShellHolder.cpp
-    PhysicsShellHolder.h
-    PhysicsSkeletonObject.cpp
-    PhysicsSkeletonObject.h
+    objects/physics/PhysicsShellHolder.cpp
+    objects/physics/PhysicsShellHolder.h
+    objects/physics/PhysicsSkeletonObject.cpp
+    objects/physics/PhysicsSkeletonObject.h
     player_account.cpp
     player_account.h
-    player_hud.cpp
+    items/hud/player_hud.cpp
     renderer_switch_holder.cpp
     renderer_switch_holder.h
-    player_hud.h
-    player_hud_tune.cpp
-    player_hud_tune.h
+    items/hud/player_hud.h
+    items/hud/player_hud_tune.cpp
+    items/hud/player_hud_tune.h
     player_name_modifyer.cpp
     player_name_modifyer.h
     ik/pose_extrapolation.cpp
@@ -919,36 +919,36 @@ target_sources(xrGame PRIVATE
     effects/pp_effector_custom.h
     effects/pp_effector_distance.cpp
     effects/pp_effector_distance.h
-    property_evaluator_const.h
-    property_evaluator.h
-    property_evaluator_inline.h
-    property_evaluator_member.h
-    property_evaluator_member_inline.h
-    property_evaluator_script.cpp
-    property_storage.h
-    property_storage_inline.h
-    property_storage_script.cpp
-    purchase_list.cpp
-    purchase_list.h
-    purchase_list_inline.h
+    ai/decision/property_evaluator_const.h
+    ai/decision/property_evaluator.h
+    ai/decision/property_evaluator_inline.h
+    ai/decision/property_evaluator_member.h
+    ai/decision/property_evaluator_member_inline.h
+    ai/decision/property_evaluator_script.cpp
+    ai/decision/property_storage.h
+    ai/decision/property_storage_inline.h
+    ai/decision/property_storage_script.cpp
+    trade/purchase_list.cpp
+    trade/purchase_list.h
+    trade/purchase_list_inline.h
     utils/quadtree.h
     utils/quadtree_inline.h
-    RadioactiveZone.cpp
-    RadioactiveZone.h
+    zones/RadioactiveZone.cpp
+    zones/RadioactiveZone.h
     utils/Random.cpp
     utils/Random.hpp
-    rat_state_base.cpp
-    rat_state_base.h
-    rat_state_base_inline.h
-    rat_state_manager.cpp
-    rat_state_manager.h
-    rat_state_manager_inline.h
-    rat_states.cpp
-    rat_states.h
+    ai/monsters/rats/rat_state_base.cpp
+    ai/monsters/rats/rat_state_base.h
+    ai/monsters/rats/rat_state_base_inline.h
+    ai/monsters/rats/rat_state_manager.cpp
+    ai/monsters/rats/rat_state_manager.h
+    ai/monsters/rats/rat_state_manager_inline.h
+    ai/monsters/rats/rat_states.cpp
+    ai/monsters/rats/rat_states.h
     utils/raypick.cpp
     utils/raypick.h
-    refreshable_obstacles_query.h
-    refreshable_obstacles_query_inline.h
+    ai/stalker/refreshable_obstacles_query.h
+    ai/stalker/refreshable_obstacles_query_inline.h
     utils/RegistryFuncs.cpp
     utils/RegistryFuncs.h
     relation_registry_actions.cpp
@@ -957,39 +957,39 @@ target_sources(xrGame PRIVATE
     relation_registry_fights.cpp
     relation_registry.h
     relation_registry_inline.h
-    restricted_object.cpp
-    restricted_object.h
-    restricted_object_inline.h
-    restricted_object_obstacle.cpp
-    restricted_object_obstacle.h
-    RGD5.h
-    RocketLauncher.cpp
-    RocketLauncher.h
-    RustyHairArtifact.cpp
-    RustyHairArtifact.h
-    safe_map_iterator.h
-    safe_map_iterator_inline.h
-    saved_game_wrapper.cpp
-    saved_game_wrapper.h
-    saved_game_wrapper_inline.h
-    saved_game_wrapper_script.cpp
-    ScientificOutfit.cpp
-    ScientificOutfit.h
-    Scope.cpp
-    Scope.h
+    ai/movement/restricted_object.cpp
+    ai/movement/restricted_object.h
+    ai/movement/restricted_object_inline.h
+    ai/stalker/restricted_object_obstacle.cpp
+    ai/stalker/restricted_object_obstacle.h
+    items/weapons/RGD5.h
+    items/weapons/RocketLauncher.cpp
+    items/weapons/RocketLauncher.h
+    items/artefacts/RustyHairArtifact.cpp
+    items/artefacts/RustyHairArtifact.h
+    alife/safe_map_iterator.h
+    alife/safe_map_iterator_inline.h
+    alife/saved_game_wrapper.cpp
+    alife/saved_game_wrapper.h
+    alife/saved_game_wrapper_inline.h
+    alife/saved_game_wrapper_script.cpp
+    items/outfit/ScientificOutfit.cpp
+    items/outfit/ScientificOutfit.h
+    items/weapons/Scope.cpp
+    items/weapons/Scope.h
     script_abstract_action.h
     script_action_condition.h
     script_action_condition_inline.h
     script_action_condition_script.cpp
-    script_action_planner_action_wrapper.cpp
-    script_action_planner_action_wrapper.h
-    script_action_planner_action_wrapper_inline.h
-    script_action_planner_wrapper.cpp
-    script_action_planner_wrapper.h
-    script_action_planner_wrapper_inline.h
-    script_action_wrapper.cpp
-    script_action_wrapper.h
-    script_action_wrapper_inline.h
+    ai/decision/script_action_planner_action_wrapper.cpp
+    ai/decision/script_action_planner_action_wrapper.h
+    ai/decision/script_action_planner_action_wrapper_inline.h
+    ai/decision/script_action_planner_wrapper.cpp
+    ai/decision/script_action_planner_wrapper.h
+    ai/decision/script_action_planner_wrapper_inline.h
+    ai/decision/script_action_wrapper.cpp
+    ai/decision/script_action_wrapper.h
+    ai/decision/script_action_wrapper_inline.h
     script_animation_action.h
     script_animation_action_inline.h
     script_animation_action_script.cpp
@@ -1060,9 +1060,9 @@ target_sources(xrGame PRIVATE
     script_particles.h
     script_particles_inline.h
     script_particles_script.cpp
-    script_property_evaluator_wrapper.cpp
-    script_property_evaluator_wrapper.h
-    script_property_evaluator_wrapper_inline.h
+    ai/decision/script_property_evaluator_wrapper.cpp
+    ai/decision/script_property_evaluator_wrapper.h
+    ai/decision/script_property_evaluator_wrapper_inline.h
     script_sound_action.cpp
     script_sound_action.h
     script_sound_action_inline.h
@@ -1079,308 +1079,308 @@ target_sources(xrGame PRIVATE
     script_watch_action_script.cpp
     ScriptXMLInit.cpp
     ScriptXMLInit.h
-    script_zone.cpp
-    script_zone.h
-    script_zone_script.cpp
-    searchlight.cpp
-    searchlight.h
+    zones/script_zone.cpp
+    zones/script_zone.h
+    zones/script_zone_script.cpp
+    objects/searchlight.cpp
+    objects/searchlight.h
     net/secure_messaging.cpp
     net/secure_messaging.h
-    seniority_hierarchy_holder.cpp
-    seniority_hierarchy_holder.h
-    seniority_hierarchy_holder_inline.h
-    seniority_hierarchy_space.h
-    server_entity_wrapper.cpp
-    server_entity_wrapper.h
-    server_entity_wrapper_inline.h
-    setup_manager.h
-    setup_manager_inline.h
-    ShootingObject.cpp
-    ShootingObject.h
-    sight_action.cpp
-    sight_action.h
-    sight_action_inline.h
-    sight_control_action.h
-    sight_control_action_inline.h
-    sight_manager.cpp
-    sight_manager.h
-    sight_manager_inline.h
-    sight_manager_space.h
-    sight_manager_target.cpp
-    Silencer.cpp
-    Silencer.h
-    SimpleDetector.cpp
-    SimpleDetector.h
+    ai/hierarchy/seniority_hierarchy_holder.cpp
+    ai/hierarchy/seniority_hierarchy_holder.h
+    ai/hierarchy/seniority_hierarchy_holder_inline.h
+    ai/hierarchy/seniority_hierarchy_space.h
+    alife/server_entity_wrapper.cpp
+    alife/server_entity_wrapper.h
+    alife/server_entity_wrapper_inline.h
+    ai/components/setup_manager.h
+    ai/components/setup_manager_inline.h
+    items/weapons/ShootingObject.cpp
+    items/weapons/ShootingObject.h
+    ai/sight/sight_action.cpp
+    ai/sight/sight_action.h
+    ai/sight/sight_action_inline.h
+    ai/sight/sight_control_action.h
+    ai/sight/sight_control_action_inline.h
+    ai/sight/sight_manager.cpp
+    ai/sight/sight_manager.h
+    ai/sight/sight_manager_inline.h
+    ai/sight/sight_manager_space.h
+    ai/sight/sight_manager_target.cpp
+    items/weapons/Silencer.cpp
+    items/weapons/Silencer.h
+    items/devices/SimpleDetector.cpp
+    items/devices/SimpleDetector.h
     effects/SleepEffector.cpp
     effects/SleepEffector.h
-    smart_cover_action.cpp
-    smart_cover_action.h
-    smart_cover_action_inline.h
-    smart_cover_animation_planner.cpp
-    smart_cover_animation_planner.h
-    smart_cover_animation_planner_inline.h
-    smart_cover_animation_selector.cpp
-    smart_cover_animation_selector.h
-    smart_cover_animation_selector_inline.h
-    smart_cover.cpp
-    smart_cover_default_behaviour_planner.cpp
-    smart_cover_default_behaviour_planner.hpp
-    smart_cover_default_behaviour_planner_inline.hpp
-    smart_cover_description.cpp
-    smart_cover_description.h
-    smart_cover_description_inline.h
-    smart_cover_detail.cpp
-    smart_cover_detail.h
-    smart_cover_evaluators.cpp
-    smart_cover_evaluators.h
-    smart_cover.h
-    smart_cover_inline.h
-    smart_cover_loophole.cpp
-    smart_cover_loophole.h
-    smart_cover_loophole_inline.h
-    smart_cover_loophole_planner_actions.cpp
-    smart_cover_loophole_planner_actions.h
-    smart_cover_loophole_planner_actions_inline.h
-    smart_cover_object.cpp
-    smart_cover_object.h
-    smart_cover_object_inline.h
-    smart_cover_object_script.cpp
-    smart_cover_planner_actions.cpp
-    smart_cover_planner_actions.h
-    smart_cover_planner_actions_inline.h
-    smart_cover_planner_target_provider.cpp
-    smart_cover_planner_target_provider.h
-    smart_cover_planner_target_selector.cpp
-    smart_cover_planner_target_selector.h
-    smart_cover_planner_target_selector_inline.h
-    smart_cover_storage.cpp
-    smart_cover_storage.h
-    smart_cover_transition_animation.cpp
-    smart_cover_transition_animation.hpp
-    smart_cover_transition_animation_inline.hpp
-    smart_cover_transition.cpp
-    smart_cover_transition.hpp
-    smart_zone.h
-    sound_collection_storage.cpp
-    sound_collection_storage.h
-    sound_collection_storage_inline.h
-    sound_memory_manager.cpp
-    sound_memory_manager.h
-    sound_memory_manager_inline.h
-    sound_player.cpp
-    sound_player.h
-    sound_player_inline.h
+    ai/cover/smart_cover_action.cpp
+    ai/cover/smart_cover_action.h
+    ai/cover/smart_cover_action_inline.h
+    ai/stalker/smart_cover_animation_planner.cpp
+    ai/stalker/smart_cover_animation_planner.h
+    ai/stalker/smart_cover_animation_planner_inline.h
+    ai/stalker/smart_cover_animation_selector.cpp
+    ai/stalker/smart_cover_animation_selector.h
+    ai/stalker/smart_cover_animation_selector_inline.h
+    ai/cover/smart_cover.cpp
+    ai/stalker/smart_cover_default_behaviour_planner.cpp
+    ai/stalker/smart_cover_default_behaviour_planner.hpp
+    ai/stalker/smart_cover_default_behaviour_planner_inline.hpp
+    ai/cover/smart_cover_description.cpp
+    ai/cover/smart_cover_description.h
+    ai/cover/smart_cover_description_inline.h
+    ai/cover/smart_cover_detail.cpp
+    ai/cover/smart_cover_detail.h
+    ai/stalker/smart_cover_evaluators.cpp
+    ai/stalker/smart_cover_evaluators.h
+    ai/cover/smart_cover.h
+    ai/cover/smart_cover_inline.h
+    ai/cover/smart_cover_loophole.cpp
+    ai/cover/smart_cover_loophole.h
+    ai/cover/smart_cover_loophole_inline.h
+    ai/stalker/smart_cover_loophole_planner_actions.cpp
+    ai/stalker/smart_cover_loophole_planner_actions.h
+    ai/stalker/smart_cover_loophole_planner_actions_inline.h
+    ai/cover/smart_cover_object.cpp
+    ai/cover/smart_cover_object.h
+    ai/cover/smart_cover_object_inline.h
+    ai/cover/smart_cover_object_script.cpp
+    ai/stalker/smart_cover_planner_actions.cpp
+    ai/stalker/smart_cover_planner_actions.h
+    ai/stalker/smart_cover_planner_actions_inline.h
+    ai/stalker/smart_cover_planner_target_provider.cpp
+    ai/stalker/smart_cover_planner_target_provider.h
+    ai/stalker/smart_cover_planner_target_selector.cpp
+    ai/stalker/smart_cover_planner_target_selector.h
+    ai/stalker/smart_cover_planner_target_selector_inline.h
+    ai/cover/smart_cover_storage.cpp
+    ai/cover/smart_cover_storage.h
+    ai/cover/smart_cover_transition_animation.cpp
+    ai/cover/smart_cover_transition_animation.hpp
+    ai/cover/smart_cover_transition_animation_inline.hpp
+    ai/cover/smart_cover_transition.cpp
+    ai/cover/smart_cover_transition.hpp
+    zones/smart_zone.h
+    ai/sound/sound_collection_storage.cpp
+    ai/sound/sound_collection_storage.h
+    ai/sound/sound_collection_storage_inline.h
+    ai/memory/sound_memory_manager.cpp
+    ai/memory/sound_memory_manager.h
+    ai/memory/sound_memory_manager_inline.h
+    ai/sound/sound_player.cpp
+    ai/sound/sound_player.h
+    ai/sound/sound_player_inline.h
     spawn_census.h
-    sound_user_data_visitor.h
-    space_restriction_abstract.h
-    space_restriction_abstract_inline.h
-    space_restriction_base.cpp
-    space_restriction_base.h
-    space_restriction_base_inline.h
-    space_restriction_bridge.cpp
-    space_restriction_bridge.h
-    space_restriction_bridge_inline.h
-    space_restriction_composition.cpp
-    space_restriction_composition.h
-    space_restriction_composition_inline.h
-    space_restriction.cpp
-    space_restriction.h
-    space_restriction_holder.cpp
-    space_restriction_holder.h
-    space_restriction_holder_inline.h
-    space_restriction_inline.h
-    space_restriction_manager.cpp
-    space_restriction_manager.h
-    space_restriction_manager_inline.h
-    space_restriction_shape.cpp
-    space_restriction_shape.h
-    space_restriction_shape_inline.h
-    space_restrictor.cpp
-    space_restrictor.h
-    space_restrictor_inline.h
-    space_restrictor_script.cpp
-    squad_hierarchy_holder.cpp
-    squad_hierarchy_holder.h
-    squad_hierarchy_holder_inline.h
-    stalker_alife_actions.cpp
-    stalker_alife_actions.h
-    stalker_alife_planner.cpp
-    stalker_alife_planner.h
-    stalker_alife_task_actions.cpp
-    stalker_alife_task_actions.h
-    stalker_animation_callbacks.cpp
-    stalker_animation_data.cpp
-    stalker_animation_data.h
-    stalker_animation_data_storage.cpp
-    stalker_animation_data_storage.h
-    stalker_animation_data_storage_inline.h
-    stalker_animation_global.cpp
-    stalker_animation_head.cpp
-    stalker_animation_legs.cpp
-    stalker_animation_manager.cpp
-    stalker_animation_manager_debug.cpp
-    stalker_animation_manager.h
-    stalker_animation_manager_impl.h
-    stalker_animation_manager_inline.h
-    stalker_animation_manager_update.cpp
-    stalker_animation_names.cpp
-    stalker_animation_names.h
-    #stalker_animation_offsets.cpp
-    #stalker_animation_offsets.hpp
-    stalker_animation_pair.cpp
-    stalker_animation_pair.h
-    stalker_animation_pair_inline.h
-    stalker_animation_script.cpp
-    stalker_animation_script.h
-    stalker_animation_script_inline.h
-    stalker_animation_state.cpp
-    stalker_animation_state.h
-    stalker_animation_state_inline.h
-    stalker_animation_torso.cpp
-    stalker_anomaly_actions.cpp
-    stalker_anomaly_actions.h
-    stalker_anomaly_planner.cpp
-    stalker_anomaly_planner.h
-    stalker_base_action.cpp
-    stalker_base_action.h
-    stalker_combat_action_base.cpp
-    stalker_combat_action_base.h
-    stalker_combat_actions.cpp
-    stalker_combat_actions.h
-    stalker_combat_actions_inline.h
-    stalker_combat_planner.cpp
-    stalker_combat_planner.h
-    stalker_danger_by_sound_actions.cpp
-    stalker_danger_by_sound_actions.h
-    stalker_danger_by_sound_planner.cpp
-    stalker_danger_by_sound_planner.h
-    stalker_danger_grenade_actions.cpp
-    stalker_danger_grenade_actions.h
-    stalker_danger_grenade_planner.cpp
-    stalker_danger_grenade_planner.h
-    stalker_danger_in_direction_actions.cpp
-    stalker_danger_in_direction_actions.h
-    stalker_danger_in_direction_planner.cpp
-    stalker_danger_in_direction_planner.h
-    stalker_danger_planner.cpp
-    stalker_danger_planner.h
-    stalker_danger_planner_inline.h
-    stalker_danger_property_evaluators.cpp
-    stalker_danger_property_evaluators.h
-    stalker_danger_unknown_actions.cpp
-    stalker_danger_unknown_actions.h
-    stalker_danger_unknown_planner.cpp
-    stalker_danger_unknown_planner.h
-    stalker_death_actions.cpp
-    stalker_death_actions.h
-    stalker_death_planner.cpp
-    stalker_death_planner.h
-    stalker_decision_space.h
-    stalker_get_distance_actions.cpp
-    stalker_get_distance_actions.h
-    stalker_get_distance_planner.cpp
-    stalker_get_distance_planner.h
-    stalker_kill_wounded_actions.cpp
-    stalker_kill_wounded_actions.h
-    stalker_kill_wounded_planner.cpp
-    stalker_kill_wounded_planner.h
-    stalker_low_cover_actions.cpp
-    stalker_low_cover_actions.h
-    stalker_low_cover_planner.cpp
-    stalker_low_cover_planner.h
-    stalker_movement_manager_base.cpp
-    stalker_movement_manager_base.h
-    stalker_movement_manager_base_inline.h
-    stalker_movement_manager_obstacles.cpp
-    stalker_movement_manager_obstacles.h
-    stalker_movement_manager_obstacles_inline.h
-    stalker_movement_manager_obstacles_path.cpp
-    stalker_movement_manager_smart_cover.cpp
-    stalker_movement_manager_smart_cover_fov_range.cpp
-    stalker_movement_manager_smart_cover.h
-    stalker_movement_manager_smart_cover_inline.h
-    stalker_movement_manager_smart_cover_loopholes.cpp
-    stalker_movement_manager_space.h
-    stalker_movement_params.cpp
-    stalker_movement_params.h
-    stalker_movement_params_inline.h
-    stalker_movement_restriction.h
-    stalker_movement_restriction_inline.h
-    StalkerOutfit.cpp
-    StalkerOutfit.h
-    stalker_planner.cpp
-    stalker_planner.h
-    stalker_planner_inline.h
-    stalker_property_evaluators.cpp
-    stalker_property_evaluators.h
-    stalker_property_evaluators_inline.h
-    stalker_search_actions.cpp
-    stalker_search_actions.h
-    stalker_search_planner.cpp
-    stalker_search_planner.h
-    stalker_sound_data.cpp
-    stalker_sound_data.h
-    stalker_sound_data_inline.h
-    stalker_sound_data_visitor.cpp
-    stalker_sound_data_visitor.h
-    stalker_sound_data_visitor_inline.h
-    stalker_velocity_collection.cpp
-    stalker_velocity_collection.h
-    stalker_velocity_collection_inline.h
-    stalker_velocity_holder.cpp
-    stalker_velocity_holder.h
-    stalker_velocity_holder_inline.h
+    ai/memory/sound_user_data_visitor.h
+    ai/restrictions/space_restriction_abstract.h
+    ai/restrictions/space_restriction_abstract_inline.h
+    ai/restrictions/space_restriction_base.cpp
+    ai/restrictions/space_restriction_base.h
+    ai/restrictions/space_restriction_base_inline.h
+    ai/restrictions/space_restriction_bridge.cpp
+    ai/restrictions/space_restriction_bridge.h
+    ai/restrictions/space_restriction_bridge_inline.h
+    ai/restrictions/space_restriction_composition.cpp
+    ai/restrictions/space_restriction_composition.h
+    ai/restrictions/space_restriction_composition_inline.h
+    ai/restrictions/space_restriction.cpp
+    ai/restrictions/space_restriction.h
+    ai/restrictions/space_restriction_holder.cpp
+    ai/restrictions/space_restriction_holder.h
+    ai/restrictions/space_restriction_holder_inline.h
+    ai/restrictions/space_restriction_inline.h
+    ai/restrictions/space_restriction_manager.cpp
+    ai/restrictions/space_restriction_manager.h
+    ai/restrictions/space_restriction_manager_inline.h
+    ai/restrictions/space_restriction_shape.cpp
+    ai/restrictions/space_restriction_shape.h
+    ai/restrictions/space_restriction_shape_inline.h
+    zones/space_restrictor.cpp
+    zones/space_restrictor.h
+    zones/space_restrictor_inline.h
+    zones/space_restrictor_script.cpp
+    ai/hierarchy/squad_hierarchy_holder.cpp
+    ai/hierarchy/squad_hierarchy_holder.h
+    ai/hierarchy/squad_hierarchy_holder_inline.h
+    ai/stalker/stalker_alife_actions.cpp
+    ai/stalker/stalker_alife_actions.h
+    ai/stalker/stalker_alife_planner.cpp
+    ai/stalker/stalker_alife_planner.h
+    ai/stalker/stalker_alife_task_actions.cpp
+    ai/stalker/stalker_alife_task_actions.h
+    ai/stalker/stalker_animation_callbacks.cpp
+    ai/stalker/stalker_animation_data.cpp
+    ai/stalker/stalker_animation_data.h
+    ai/stalker/stalker_animation_data_storage.cpp
+    ai/stalker/stalker_animation_data_storage.h
+    ai/stalker/stalker_animation_data_storage_inline.h
+    ai/stalker/stalker_animation_global.cpp
+    ai/stalker/stalker_animation_head.cpp
+    ai/stalker/stalker_animation_legs.cpp
+    ai/stalker/stalker_animation_manager.cpp
+    ai/stalker/stalker_animation_manager_debug.cpp
+    ai/stalker/stalker_animation_manager.h
+    ai/stalker/stalker_animation_manager_impl.h
+    ai/stalker/stalker_animation_manager_inline.h
+    ai/stalker/stalker_animation_manager_update.cpp
+    ai/stalker/stalker_animation_names.cpp
+    ai/stalker/stalker_animation_names.h
+    #ai/stalker/stalker_animation_offsets.cpp
+    #ai/stalker/stalker_animation_offsets.hpp
+    ai/stalker/stalker_animation_pair.cpp
+    ai/stalker/stalker_animation_pair.h
+    ai/stalker/stalker_animation_pair_inline.h
+    ai/stalker/stalker_animation_script.cpp
+    ai/stalker/stalker_animation_script.h
+    ai/stalker/stalker_animation_script_inline.h
+    ai/stalker/stalker_animation_state.cpp
+    ai/stalker/stalker_animation_state.h
+    ai/stalker/stalker_animation_state_inline.h
+    ai/stalker/stalker_animation_torso.cpp
+    ai/stalker/stalker_anomaly_actions.cpp
+    ai/stalker/stalker_anomaly_actions.h
+    ai/stalker/stalker_anomaly_planner.cpp
+    ai/stalker/stalker_anomaly_planner.h
+    ai/stalker/stalker_base_action.cpp
+    ai/stalker/stalker_base_action.h
+    ai/stalker/stalker_combat_action_base.cpp
+    ai/stalker/stalker_combat_action_base.h
+    ai/stalker/stalker_combat_actions.cpp
+    ai/stalker/stalker_combat_actions.h
+    ai/stalker/stalker_combat_actions_inline.h
+    ai/stalker/stalker_combat_planner.cpp
+    ai/stalker/stalker_combat_planner.h
+    ai/stalker/stalker_danger_by_sound_actions.cpp
+    ai/stalker/stalker_danger_by_sound_actions.h
+    ai/stalker/stalker_danger_by_sound_planner.cpp
+    ai/stalker/stalker_danger_by_sound_planner.h
+    ai/stalker/stalker_danger_grenade_actions.cpp
+    ai/stalker/stalker_danger_grenade_actions.h
+    ai/stalker/stalker_danger_grenade_planner.cpp
+    ai/stalker/stalker_danger_grenade_planner.h
+    ai/stalker/stalker_danger_in_direction_actions.cpp
+    ai/stalker/stalker_danger_in_direction_actions.h
+    ai/stalker/stalker_danger_in_direction_planner.cpp
+    ai/stalker/stalker_danger_in_direction_planner.h
+    ai/stalker/stalker_danger_planner.cpp
+    ai/stalker/stalker_danger_planner.h
+    ai/stalker/stalker_danger_planner_inline.h
+    ai/stalker/stalker_danger_property_evaluators.cpp
+    ai/stalker/stalker_danger_property_evaluators.h
+    ai/stalker/stalker_danger_unknown_actions.cpp
+    ai/stalker/stalker_danger_unknown_actions.h
+    ai/stalker/stalker_danger_unknown_planner.cpp
+    ai/stalker/stalker_danger_unknown_planner.h
+    ai/stalker/stalker_death_actions.cpp
+    ai/stalker/stalker_death_actions.h
+    ai/stalker/stalker_death_planner.cpp
+    ai/stalker/stalker_death_planner.h
+    ai/stalker/stalker_decision_space.h
+    ai/stalker/stalker_get_distance_actions.cpp
+    ai/stalker/stalker_get_distance_actions.h
+    ai/stalker/stalker_get_distance_planner.cpp
+    ai/stalker/stalker_get_distance_planner.h
+    ai/stalker/stalker_kill_wounded_actions.cpp
+    ai/stalker/stalker_kill_wounded_actions.h
+    ai/stalker/stalker_kill_wounded_planner.cpp
+    ai/stalker/stalker_kill_wounded_planner.h
+    ai/stalker/stalker_low_cover_actions.cpp
+    ai/stalker/stalker_low_cover_actions.h
+    ai/stalker/stalker_low_cover_planner.cpp
+    ai/stalker/stalker_low_cover_planner.h
+    ai/stalker/stalker_movement_manager_base.cpp
+    ai/stalker/stalker_movement_manager_base.h
+    ai/stalker/stalker_movement_manager_base_inline.h
+    ai/stalker/stalker_movement_manager_obstacles.cpp
+    ai/stalker/stalker_movement_manager_obstacles.h
+    ai/stalker/stalker_movement_manager_obstacles_inline.h
+    ai/stalker/stalker_movement_manager_obstacles_path.cpp
+    ai/stalker/stalker_movement_manager_smart_cover.cpp
+    ai/stalker/stalker_movement_manager_smart_cover_fov_range.cpp
+    ai/stalker/stalker_movement_manager_smart_cover.h
+    ai/stalker/stalker_movement_manager_smart_cover_inline.h
+    ai/stalker/stalker_movement_manager_smart_cover_loopholes.cpp
+    ai/stalker/stalker_movement_manager_space.h
+    ai/stalker/stalker_movement_params.cpp
+    ai/stalker/stalker_movement_params.h
+    ai/stalker/stalker_movement_params_inline.h
+    ai/stalker/stalker_movement_restriction.h
+    ai/stalker/stalker_movement_restriction_inline.h
+    items/outfit/StalkerOutfit.cpp
+    items/outfit/StalkerOutfit.h
+    ai/stalker/stalker_planner.cpp
+    ai/stalker/stalker_planner.h
+    ai/stalker/stalker_planner_inline.h
+    ai/stalker/stalker_property_evaluators.cpp
+    ai/stalker/stalker_property_evaluators.h
+    ai/stalker/stalker_property_evaluators_inline.h
+    ai/stalker/stalker_search_actions.cpp
+    ai/stalker/stalker_search_actions.h
+    ai/stalker/stalker_search_planner.cpp
+    ai/stalker/stalker_search_planner.h
+    ai/stalker/stalker_sound_data.cpp
+    ai/stalker/stalker_sound_data.h
+    ai/stalker/stalker_sound_data_inline.h
+    ai/stalker/stalker_sound_data_visitor.cpp
+    ai/stalker/stalker_sound_data_visitor.h
+    ai/stalker/stalker_sound_data_visitor_inline.h
+    ai/stalker/stalker_velocity_collection.cpp
+    ai/stalker/stalker_velocity_collection.h
+    ai/stalker/stalker_velocity_collection_inline.h
+    ai/stalker/stalker_velocity_holder.cpp
+    ai/stalker/stalker_velocity_holder.h
+    ai/stalker/stalker_velocity_holder_inline.h
     utils/static_cast_checked.hpp
     #utils/static_cast_checked_test.cpp
-    static_obstacles_avoider.cpp
-    static_obstacles_avoider.h
-    static_obstacles_avoider_inline.h
+    ai/stalker/static_obstacles_avoider.cpp
+    ai/stalker/static_obstacles_avoider.h
+    ai/stalker/static_obstacles_avoider_inline.h
     StdAfx.cpp
     StdAfx.h
-    steering_behaviour_alignment.h
-    steering_behaviour_base.h
-    steering_behaviour_base_inline.h
-    steering_behaviour_cohesion.h
-    steering_behaviour.cpp
-    steering_behaviour.h
-    steering_behaviour_separation.h
-    step_manager.cpp
-    step_manager_defs.h
-    step_manager.h
-    team_base_zone.cpp
-    team_base_zone.h
-    team_hierarchy_holder.cpp
-    team_hierarchy_holder.h
-    team_hierarchy_holder_inline.h
-    TeleWhirlwind.cpp
-    TeleWhirlwind.h
-    ThornArtifact.cpp
-    ThornArtifact.h
-    Torch.cpp
-    Torch.h
-    torch_script.cpp
-    TorridZone.cpp
-    TorridZone.h
-    Tracer.cpp
-    Tracer.h
-    trade2.cpp
-    trade_action_parameters.h
-    trade_action_parameters_inline.h
-    trade_bool_parameters.h
-    trade_bool_parameters_inline.h
-    trade.cpp
-    trade_factor_parameters.h
-    trade_factor_parameters_inline.h
-    trade_factors.h
-    trade_factors_inline.h
-    trade.h
-    trade_parameters.cpp
-    trade_parameters.h
-    trade_parameters_inline.h
+    ai/monsters/steering/steering_behaviour_alignment.h
+    ai/monsters/steering/steering_behaviour_base.h
+    ai/monsters/steering/steering_behaviour_base_inline.h
+    ai/monsters/steering/steering_behaviour_cohesion.h
+    ai/monsters/steering/steering_behaviour.cpp
+    ai/monsters/steering/steering_behaviour.h
+    ai/monsters/steering/steering_behaviour_separation.h
+    ai/movement/step_manager.cpp
+    ai/movement/step_manager_defs.h
+    ai/movement/step_manager.h
+    zones/team_base_zone.cpp
+    zones/team_base_zone.h
+    ai/hierarchy/team_hierarchy_holder.cpp
+    ai/hierarchy/team_hierarchy_holder.h
+    ai/hierarchy/team_hierarchy_holder_inline.h
+    ai/monsters/common/TeleWhirlwind.cpp
+    ai/monsters/common/TeleWhirlwind.h
+    items/artefacts/ThornArtifact.cpp
+    items/artefacts/ThornArtifact.h
+    items/devices/Torch.cpp
+    items/devices/Torch.h
+    items/devices/torch_script.cpp
+    zones/TorridZone.cpp
+    zones/TorridZone.h
+    items/weapons/ballistics/Tracer.cpp
+    items/weapons/ballistics/Tracer.h
+    trade/trade2.cpp
+    trade/trade_action_parameters.h
+    trade/trade_action_parameters_inline.h
+    trade/trade_bool_parameters.h
+    trade/trade_bool_parameters_inline.h
+    trade/trade.cpp
+    trade/trade_factor_parameters.h
+    trade/trade_factor_parameters_inline.h
+    trade/trade_factors.h
+    trade/trade_factors_inline.h
+    trade/trade.h
+    trade/trade_parameters.cpp
+    trade/trade_parameters.h
+    trade/trade_parameters_inline.h
     net/traffic_optimization.cpp
     net/traffic_optimization.h
-    trajectories.cpp
-    trajectories.h
+    ai/monsters/common/trajectories.cpp
+    ai/monsters/common/trajectories.h
     UIDialogHolder.cpp
     UIDialogHolder.h
     ui_export_script.cpp
@@ -1397,81 +1397,81 @@ target_sources(xrGame PRIVATE
     UITimeDilator.h
     UIZoneMap.cpp
     UIZoneMap.h
-    vision_client.cpp
-    vision_client.h
-    vision_client_inline.h
-    visual_memory_manager.cpp
-    visual_memory_manager.h
-    visual_memory_manager_inline.h
-    visual_memory_params.cpp
-    visual_memory_params.h
-    wallmark_manager.cpp
-    wallmark_manager.h
-    WeaponAK74.cpp
-    WeaponAK74.h
-    WeaponAmmo.cpp
-    WeaponAmmo.h
-    WeaponAutomaticShotgun.cpp
-    WeaponAutomaticShotgun.h
-    WeaponBinoculars.cpp
-    WeaponBinoculars.h
-    WeaponBinocularsVision.cpp
-    WeaponBinocularsVision.h
-    weaponBM16.cpp
-    weaponBM16.h
-    Weapon.cpp
-    WeaponCustomPistol.cpp
-    WeaponCustomPistol.h
-    WeaponDispersion.cpp
-    WeaponFire.cpp
-    WeaponFN2000.cpp
-    WeaponFN2000.h
-    WeaponFORT.h
-    WeaponGroza.cpp
-    WeaponGroza.h
-    Weapon.h
-    WeaponHPSA.cpp
-    WeaponHPSA.h
-    WeaponHUD.h
-    WeaponKnife.cpp
-    WeaponKnife.h
-    WeaponLR300.cpp
-    WeaponLR300.h
-    WeaponMagazined.cpp
-    WeaponMagazined.h
-    WeaponMagazinedWGrenade.cpp
-    WeaponMagazinedWGrenade.h
-    WeaponPistol.cpp
-    WeaponPistol.h
-    WeaponPM.cpp
-    WeaponPM.h
-    WeaponRevolver.cpp
-    WeaponRevolver.h
-    WeaponRG6.cpp
-    WeaponRG6.h
-    WeaponRPG7.cpp
-    WeaponRPG7.h
-    WeaponScript.cpp
-    WeaponShotgun.cpp
-    WeaponShotgun.h
-    WeaponStatMgun.cpp
-    WeaponStatMgunFire.cpp
-    WeaponStatMgun.h
-    WeaponStatMgunIR.cpp
-    WeaponSVD.cpp
-    WeaponSVD.h
-    WeaponSVU.h
-    WeaponUpgrade.cpp
-    WeaponUSP45.h
-    WeaponVal.cpp
-    WeaponVal.h
-    WeaponVintorez.cpp
-    WeaponVintorez.h
-    WeaponWalther.h
-    Wound.cpp
-    Wound.h
-    wrapper_abstract.h
-    wrapper_abstract_inline.h
+    ai/memory/vision_client.cpp
+    ai/memory/vision_client.h
+    ai/memory/vision_client_inline.h
+    ai/memory/visual_memory_manager.cpp
+    ai/memory/visual_memory_manager.h
+    ai/memory/visual_memory_manager_inline.h
+    ai/memory/visual_memory_params.cpp
+    ai/memory/visual_memory_params.h
+    items/explosives/wallmark_manager.cpp
+    items/explosives/wallmark_manager.h
+    items/weapons/WeaponAK74.cpp
+    items/weapons/WeaponAK74.h
+    items/weapons/WeaponAmmo.cpp
+    items/weapons/WeaponAmmo.h
+    items/weapons/WeaponAutomaticShotgun.cpp
+    items/weapons/WeaponAutomaticShotgun.h
+    items/weapons/WeaponBinoculars.cpp
+    items/weapons/WeaponBinoculars.h
+    items/weapons/WeaponBinocularsVision.cpp
+    items/weapons/WeaponBinocularsVision.h
+    items/weapons/weaponBM16.cpp
+    items/weapons/weaponBM16.h
+    items/weapons/Weapon.cpp
+    items/weapons/WeaponCustomPistol.cpp
+    items/weapons/WeaponCustomPistol.h
+    items/weapons/WeaponDispersion.cpp
+    items/weapons/WeaponFire.cpp
+    items/weapons/WeaponFN2000.cpp
+    items/weapons/WeaponFN2000.h
+    items/weapons/WeaponFORT.h
+    items/weapons/WeaponGroza.cpp
+    items/weapons/WeaponGroza.h
+    items/weapons/Weapon.h
+    items/weapons/WeaponHPSA.cpp
+    items/weapons/WeaponHPSA.h
+    items/weapons/WeaponHUD.h
+    items/weapons/WeaponKnife.cpp
+    items/weapons/WeaponKnife.h
+    items/weapons/WeaponLR300.cpp
+    items/weapons/WeaponLR300.h
+    items/weapons/WeaponMagazined.cpp
+    items/weapons/WeaponMagazined.h
+    items/weapons/WeaponMagazinedWGrenade.cpp
+    items/weapons/WeaponMagazinedWGrenade.h
+    items/weapons/WeaponPistol.cpp
+    items/weapons/WeaponPistol.h
+    items/weapons/WeaponPM.cpp
+    items/weapons/WeaponPM.h
+    items/weapons/WeaponRevolver.cpp
+    items/weapons/WeaponRevolver.h
+    items/weapons/WeaponRG6.cpp
+    items/weapons/WeaponRG6.h
+    items/weapons/WeaponRPG7.cpp
+    items/weapons/WeaponRPG7.h
+    items/weapons/WeaponScript.cpp
+    items/weapons/WeaponShotgun.cpp
+    items/weapons/WeaponShotgun.h
+    items/weapons/WeaponStatMgun.cpp
+    items/weapons/WeaponStatMgunFire.cpp
+    items/weapons/WeaponStatMgun.h
+    items/weapons/WeaponStatMgunIR.cpp
+    items/weapons/WeaponSVD.cpp
+    items/weapons/WeaponSVD.h
+    items/weapons/WeaponSVU.h
+    items/weapons/WeaponUpgrade.cpp
+    items/weapons/WeaponUSP45.h
+    items/weapons/WeaponVal.cpp
+    items/weapons/WeaponVal.h
+    items/weapons/WeaponVintorez.cpp
+    items/weapons/WeaponVintorez.h
+    items/weapons/WeaponWalther.h
+    objects/base/Wound.cpp
+    objects/base/Wound.h
+    ai/decision/wrapper_abstract.h
+    ai/decision/wrapper_abstract_inline.h
     xrClientsPool.cpp
     xrClientsPool.h
     xrGame.cpp
@@ -1510,14 +1510,14 @@ target_sources(xrGame PRIVATE
     xrServer_updates_compressor.h
     utils/xr_time.cpp
     utils/xr_time.h
-    ZoneCampfire.cpp
-    ZoneCampfire.h
+    zones/ZoneCampfire.cpp
+    zones/ZoneCampfire.h
     effects/zone_effector.cpp
     effects/zone_effector.h
-    ZoneVisual.cpp
-    ZoneVisual.h
-    ZudaArtifact.cpp
-    ZudaArtifact.h
+    zones/ZoneVisual.cpp
+    zones/ZoneVisual.h
+    items/artefacts/ZudaArtifact.cpp
+    items/artefacts/ZudaArtifact.h
     ai/ai_monsters_anims.h
     ai/ai_monsters_misc.cpp
     ai/ai_monsters_misc.h

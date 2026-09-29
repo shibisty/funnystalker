@@ -2,7 +2,7 @@
 
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_look_point.h"
-#include "cover_point.h"
+#include "ai/cover/cover_point.h"
 #include "ai/monsters/monster_cover_manager.h"
 #include "ai/monsters/monster_home.h"
 

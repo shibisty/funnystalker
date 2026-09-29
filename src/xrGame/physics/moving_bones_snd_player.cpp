@@ -5,7 +5,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "xrPhysics/matrix_utils.h"
 #ifdef DEBUG
 #include "debug/PHDebug.h"

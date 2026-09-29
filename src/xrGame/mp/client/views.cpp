@@ -7,9 +7,9 @@
 #include "mp/client/upgrade.h"
 #include "mp/client/views.h"
 
-#include "Actor.h" // net313
-#include "eatable_item.h"
-#include "ActorCondition.h" // net316
+#include "actor/Actor.h" // net313
+#include "inventory/eatable_item.h"
+#include "actor/ActorCondition.h" // net316
 
 namespace mp::client
 {

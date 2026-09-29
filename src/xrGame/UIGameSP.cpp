@@ -1,17 +1,17 @@
 #include "pch_script.h"
 #include "UIGameSP.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "Level.h"
 #include "xrEngine/xr_input.h"
 #include "xrNetServer/NET_Messages.h"
 
 #ifdef DEBUG
-#include "attachable_item.h"
+#include "inventory/attachable_item.h"
 #endif
 
 #include "game_cl_single.h"
 #include "xrEngine/xr_level_controller.h"
-#include "ActorCondition.h"
+#include "actor/ActorCondition.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Common/object_broker.h"
 #include "GametaskManager.h"

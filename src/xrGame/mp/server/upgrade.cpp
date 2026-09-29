@@ -7,14 +7,14 @@
 #include "mp/server/intent_guard.h"
 #include "mp/server/upgrade.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
 #include "character_info.h"
-#include "eatable_item.h"
-#include "inventory_item.h"
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade_root.h"
+#include "inventory/eatable_item.h"
+#include "inventory/inventory_item.h"
+#include "inventory/upgrades/inventory_upgrade.h"
+#include "inventory/upgrades/inventory_upgrade_manager.h"
+#include "inventory/upgrades/inventory_upgrade_root.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 namespace mp::server::upgrade

@@ -5,8 +5,8 @@
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "Include/xrRender/Kinematics.h"
 #include "Common/Noncopyable.hpp"
-#include "PhysicsShellHolder.h"
-#include "game_object_space.h"
+#include "objects/physics/PhysicsShellHolder.h"
+#include "objects/base/game_object_space.h"
 #include "animation_utils.h"
 #include "xrCore/buffer_vector.h"
 #ifdef DEBUG

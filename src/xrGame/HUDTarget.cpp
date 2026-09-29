@@ -6,20 +6,20 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/GameFont.h"
-#include "Entity.h"
+#include "objects/base/Entity.h"
 #include "Level.h"
 #include "game_cl_base.h"
 #include "xrEngine/IGame_Persistent.h"
 
 #include "xrUICore/ui_base.h"
-#include "InventoryOwner.h"
+#include "inventory/InventoryOwner.h"
 #include "relation_registry.h"
 #include "character_info.h"
 
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 
-#include "inventory_item.h"
-#include "Inventory.h"
+#include "inventory/inventory_item.h"
+#include "inventory/Inventory.h"
 
 #include "ai/monsters/poltergeist/poltergeist.h"
 

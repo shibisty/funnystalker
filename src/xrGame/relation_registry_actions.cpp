@@ -1,17 +1,17 @@
 #include "pch_script.h"
 #include "relation_registry.h"
-#include "alife_registry_wrappers.h"
+#include "alife/alife_registry_wrappers.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ai/stalker/ai_stalker.h"
 
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
+#include "ai/hierarchy/seniority_hierarchy_holder.h"
+#include "ai/hierarchy/team_hierarchy_holder.h"
+#include "ai/hierarchy/squad_hierarchy_holder.h"
+#include "ai/hierarchy/group_hierarchy_holder.h"
 
-#include "memory_manager.h"
-#include "enemy_manager.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/enemy_manager.h"
 
 struct SAttackGoodwillStorage
 {

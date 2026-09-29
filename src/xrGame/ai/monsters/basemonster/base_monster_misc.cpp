@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "base_monster.h"
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Входные воздействия

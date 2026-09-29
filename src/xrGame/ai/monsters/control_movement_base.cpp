@@ -4,7 +4,7 @@
 #include "control_direction_base.h"
 #include "basemonster/base_monster.h"
 #include "monster_velocity_space.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 
 using namespace MonsterMovement;
 

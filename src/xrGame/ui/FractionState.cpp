@@ -10,11 +10,11 @@
 #include "StdAfx.h"
 #include "FractionState.h"
 
-#include "../Actor.h"
+#include "actor/Actor.h"
 #include "../character_community.h"
 #include "../character_reputation.h"
 #include "../relation_registry.h"
-#include "../ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 FractionState::FractionState():

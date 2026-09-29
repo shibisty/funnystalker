@@ -148,6 +148,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("prefixes", nargs="+")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--skip-locked", action="store_true", help="файлы, открытые на запись другим процессом, - пропустить (правка вручную)")
     a = ap.parse_args()
     moves = load_map(a.prefixes)
     files = universe()
@@ -165,6 +166,22 @@ def main():
     print("not in vcxproj:", sorted(f for f in game_rel if f'include="{f.lower()}"' not in vx))
     if a.dry_run:
         return
+    # net327: сначала проверить, что всё записывается (прогон пачки 2: UIRankingWnd.cpp занят -
+    # записано 466 из 476, переносов не было)
+    locked = []
+    for f in list(edits) + list(moves):
+        try:
+            with open(os.path.join(ROOT, f), "r+b"):
+                pass
+        except OSError:
+            locked.append(f)
+    if locked:
+        print("locked:", locked)
+        if any(f in moves for f in locked) or not a.skip_locked:
+            sys.exit("! файлы заняты - ничего не записано (закройте их или --skip-locked для правок)")
+        for f in locked:
+            edits.pop(f, None)
+            print(f"! {f}: не записан - нужна ручная правка")
     for fo, data in edits.items():
         open(os.path.join(ROOT, fo), "wb").write(data)
     for o, n in sorted(moves.items()):

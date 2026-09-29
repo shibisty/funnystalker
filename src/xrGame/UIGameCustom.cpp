@@ -5,14 +5,14 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "Common/object_broker.h"
 
-#include "InventoryOwner.h"
+#include "inventory/InventoryOwner.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIPdaWnd.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIMessagesWindow.h"
 #include "ui/UIHudStatesWnd.h"
-#include "Actor.h"
-#include "Inventory.h"
+#include "actor/Actor.h"
+#include "inventory/Inventory.h"
 #include "game_cl_base.h"
 
 #include "ui/UICellItem.h" //Alundaio

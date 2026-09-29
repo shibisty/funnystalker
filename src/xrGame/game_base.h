@@ -3,7 +3,7 @@
 #include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_vector.h"
 #include "xrEngine/EngineAPI.h"
-#include "GameObject.h" // Only for script export dependency
+#include "objects/base/GameObject.h" // Only for script export dependency
 #include "game_base_space.h"
 #include "alife_space.h"
 #include "gametype_chooser.h"

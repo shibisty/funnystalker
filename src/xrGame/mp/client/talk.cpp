@@ -3,10 +3,10 @@
 #include "StdAfx.h"
 
 #include "mp/client/talk.h"
-#include "player_msg.h"
+#include "actor/player_msg.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
 #include "UIGameSP.h"
 #include "ui/UITalkWnd.h"
 

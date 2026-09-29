@@ -8,14 +8,14 @@
 
 #include "xrPhysics/PhysicsExternalCommon.h"
 #include "PHSoundPlayer.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrPhysics/IPHWorld.h"
 
 #include "xrPhysics/PHReqComparer.h"
 #include "physics_game.h" // net252
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "physics/character/PHMovementControl.h"
 #include "xrPhysics/DamageSource.h"

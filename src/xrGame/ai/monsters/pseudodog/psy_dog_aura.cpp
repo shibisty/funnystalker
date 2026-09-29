@@ -1,10 +1,10 @@
 #include "StdAfx.h"
 #include "psy_dog_aura.h"
 #include "psy_dog.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "effects/ActorEffector.h"
-#include "actor_memory.h"
-#include "visual_memory_manager.h"
+#include "actor/actor_memory.h"
+#include "ai/memory/visual_memory_manager.h"
 #include "Level.h"
 
 CPPEffectorPsyDogAura::CPPEffectorPsyDogAura(const SPPInfo& ppi, u32 time_to_fade) : inherited(ppi)

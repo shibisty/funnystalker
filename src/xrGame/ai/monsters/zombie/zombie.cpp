@@ -3,7 +3,7 @@
 #include "zombie_state_manager.h"
 #include "xrEngine/profiler.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 #include "ai/monsters/monster_velocity_space.h"
 
 #include "ai/monsters/control_animation_base.h"

@@ -6,7 +6,7 @@
 #ifndef __XRAY_AI_CROW__
 #define __XRAY_AI_CROW__
 
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 class CMotionDef;

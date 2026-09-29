@@ -10,7 +10,7 @@
 #include "ai_rat.h"
 #include "ai_rat_impl.h"
 #include "rat_state_manager.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/game_graph.h"

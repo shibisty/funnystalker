@@ -8,9 +8,9 @@
 #include "xrServer_Objects_ALife_All.h"
 #include "Level.h"
 #include "game_cl_base.h"
-#include "ai_space.h"
-#include "alife_simulator.h"        // net96: настоящее имя спавна - у симулятора
-#include "alife_spawn_registry.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"        // net96: настоящее имя спавна - у симулятора
+#include "alife/alife_spawn_registry.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "Common/object_broker.h"
 #include "xrEngine/Engine.h"

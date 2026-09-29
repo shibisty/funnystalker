@@ -3,10 +3,10 @@
 #include "poltergeist_state_manager.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "physics/character/PHMovementControl.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "debug/ai/ai_debug.h"
 #include "poltergeist_movement.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Level.h"
 #include "debug/level_debug.h"
@@ -14,11 +14,11 @@
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Actor.h"
-#include "actor_memory.h"
-#include "visual_memory_manager.h"
+#include "actor/Actor.h"
+#include "actor/actor_memory.h"
+#include "ai/memory/visual_memory_manager.h"
 #include "effects/ActorEffector.h"
-#include "ActorCondition.h"
+#include "actor/ActorCondition.h"
 
 void SetActorVisibility(u16 who, float value);
 

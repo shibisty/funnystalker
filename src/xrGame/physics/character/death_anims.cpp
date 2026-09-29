@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "death_anims.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 #include "xrCore/xr_token.h"
 
 #ifdef DEBUG

@@ -2,7 +2,7 @@
 #include "StdAfx.h"
 
 #include "stalker_voice_warmup.h"
-#include "sound_player.h" // net227
+#include "ai/sound/sound_player.h" // net227
 
 #include <atomic>
 #include <condition_variable>

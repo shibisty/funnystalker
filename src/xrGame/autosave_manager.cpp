@@ -9,11 +9,11 @@
 #include "StdAfx.h"
 #include "autosave_manager.h"
 #include "utils/date_time.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "Level.h"
 #include "xrMessages.h"
 #include "UIGameCustom.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "MainMenu.h"
 #include "xrNetServer/NET_Messages.h"
 

@@ -7,13 +7,13 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "UIGameCustom.h"
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"
 #include "xrScriptEngine/Functor.hpp"
-#include "Actor.h" // net319
+#include "actor/Actor.h" // net319
 #include "mp/client/intents.h"
 
 extern ENGINE_API bool bShowPauseString;

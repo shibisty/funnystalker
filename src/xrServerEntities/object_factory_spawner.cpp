@@ -7,7 +7,7 @@
 #include "object_factory.h"
 #include "object_factory_spawner.h"
 
-#include "alife_smart_terrain_registry.h"
+#include "alife/alife_smart_terrain_registry.h"
 
 extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,

@@ -9,7 +9,7 @@
 #pragma once
 
 #include "script_abstract_action.h"
-#include "detail_path_manager_space.h"
+#include "ai/movement/detail_path_manager_space.h"
 
 //namespace DetailPathManager
 //{

@@ -6,11 +6,11 @@
 #include "physics/character/PHMovementControl.h"
 #include "anim_triple.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "monster_velocity_space.h"
 #include "monster_event_manager.h"
 #include "control_jump.h"
-#include "sound_player.h"
+#include "ai/sound/sound_player.h"
 
 // DEBUG purpose only
 constexpr pcstr dbg_action_name_table[] = {"ACT_STAND_IDLE", "ACT_SIT_IDLE", "ACT_LIE_IDLE", "ACT_WALK_FWD", "ACT_WALK_BKWD",

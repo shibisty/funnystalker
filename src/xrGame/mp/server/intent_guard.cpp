@@ -4,9 +4,9 @@
 #include "mp/server/intent_guard.h"
 #include "mp/server/rules.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
-#include "inventory_item.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
+#include "inventory/inventory_item.h"
 
 #include <cstdarg>
 #include <cstdio>

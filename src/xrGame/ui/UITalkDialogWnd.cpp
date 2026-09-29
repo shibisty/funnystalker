@@ -11,8 +11,8 @@
 
 #include "game_news.h"
 #include "Level.h"
-#include "Actor.h"
-#include "alife_registry_wrappers.h"
+#include "actor/Actor.h"
+#include "alife/alife_registry_wrappers.h"
 #include "UIHelper.h"
 
 CUITalkDialogWnd::CUITalkDialogWnd()

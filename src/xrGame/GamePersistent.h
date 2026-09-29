@@ -3,7 +3,7 @@
 #pragma once
 
 #include "xrEngine/IGame_Persistent.h"
-#include "player_hud_tune.h"
+#include "items/hud/player_hud_tune.h"
 
 class Task;
 class CMainMenu;

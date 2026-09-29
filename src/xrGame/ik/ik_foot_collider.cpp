@@ -6,8 +6,8 @@
 #include "Include/xrRender/Kinematics.h"
 
 #include "Level.h"
-#include "GameObject.h"
-#include "entity_alive.h"
+#include "objects/base/GameObject.h"
+#include "objects/base/entity_alive.h"
 
 #include "xrPhysics/MathUtils.h"
 

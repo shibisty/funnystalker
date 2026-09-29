@@ -2,7 +2,7 @@
 #include "trader_animation.h"
 #include "ai_trader.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "objects/base/game_object_space.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // Startup

@@ -10,10 +10,10 @@
 #include "ai/monsters/rats/ai_rat.h"
 #include "ai/monsters/rats/ai_rat_impl.h"
 #include "ai/monsters/rats/ai_rat_space.h"
-#include "memory_manager.h"
-#include "enemy_manager.h"
-#include "item_manager.h"
-#include "sound_player.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/enemy_manager.h"
+#include "ai/memory/item_manager.h"
+#include "ai/sound/sound_player.h"
 
 using namespace RatSpace;
 

@@ -8,10 +8,10 @@
 
 #include "StdAfx.h"
 #include "ai_stalker.h"
-#include "inventory_item.h"
-#include "memory_manager.h"
-#include "visual_memory_manager.h"
-#include "sight_manager.h"
+#include "inventory/inventory_item.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/visual_memory_manager.h"
+#include "ai/sight/sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_animation_manager.h"
 

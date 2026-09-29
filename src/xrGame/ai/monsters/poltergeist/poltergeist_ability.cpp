@@ -2,7 +2,7 @@
 #include "poltergeist.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
-#include "material_manager.h"
+#include "ai/components/material_manager.h"
 #include "debug/level_debug.h"
 
 CPolterSpecialAbility::CPolterSpecialAbility(CPoltergeist* polter)

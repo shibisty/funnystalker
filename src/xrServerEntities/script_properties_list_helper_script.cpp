@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "script_properties_list_helper.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrCore/ModuleLookup.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServerEntities/script_token_list.h"

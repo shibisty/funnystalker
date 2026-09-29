@@ -1,9 +1,9 @@
 #include "pch_script.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "object_factory.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 #include "ui/UIInventoryUtilities.h"
 #include "ui/UIXmlInit.h"
 #include "xrUICore/XML//UITextureMaster.h"
@@ -22,7 +22,7 @@
 
 #include "xrEngine/profiler.h"
 
-#include "sound_collection_storage.h"
+#include "ai/sound/sound_collection_storage.h"
 #include "relation_registry.h"
 #include "script_properties_list_helper.h"
 

@@ -1,17 +1,17 @@
 #include "pch_script.h"
 #include "map_manager.h"
-#include "alife_registry_wrappers.h"
-#include "InventoryOwner.h"
+#include "alife/alife_registry_wrappers.h"
+#include "inventory/InventoryOwner.h"
 #include "Level.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "relation_registry.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "map_location.h"
 #include "GametaskManager.h"
 #include "xrServer.h"
 // Ради объявления g_alife_on_object_unregister - подписку ставим ниже.
 #include "xrServer_Objects_ALife.h"
-#include "game_object_space.h"
+#include "objects/base/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
 struct FindLocationBySpotID

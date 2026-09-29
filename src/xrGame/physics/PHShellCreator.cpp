@@ -2,8 +2,8 @@
 #include "PHShellCreator.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/PHItemShell.h" // net245
-#include "GameObject.h"
-#include "PhysicsShellHolder.h"
+#include "objects/base/GameObject.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "Include/xrRender/Kinematics.h"
 
 void CPHShellSimpleCreator::CreatePhysicsShell()

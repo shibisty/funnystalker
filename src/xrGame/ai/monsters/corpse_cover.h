@@ -1,5 +1,5 @@
 #pragma once
-#include "cover_evaluators.h"
+#include "ai/stalker/cover_evaluators.h"
 
 class CMonsterCorpseCoverEvaluator : public CCoverEvaluatorBase
 {

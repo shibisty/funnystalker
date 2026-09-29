@@ -6,7 +6,7 @@
 #endif
 
 #include "AnselManager.h"
-#include "holder_custom.h"
+#include "objects/base/holder_custom.h"
 
 ENGINE_API extern bool bShowPauseString;
 ENGINE_API extern bool g_bDisableRedText;

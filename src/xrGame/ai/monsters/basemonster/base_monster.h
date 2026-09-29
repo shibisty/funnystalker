@@ -1,13 +1,13 @@
 #pragma once
 
-#include "CustomMonster.h"
+#include "ai/monsters/common/CustomMonster.h"
 #include "ai/monsters/monster_enemy_memory.h"
 #include "ai/monsters/monster_corpse_memory.h"
 #include "ai/monsters/monster_sound_memory.h"
 #include "ai/monsters/monster_hit_memory.h"
 #include "ai/monsters/monster_enemy_manager.h"
 #include "ai/monsters/monster_corpse_manager.h"
-#include "step_manager.h"
+#include "ai/movement/step_manager.h"
 #include "ai/monsters/monster_event_manager.h"
 #include "ai/monsters/melee_checker.h"
 #include "ai/monsters/monster_morale.h"

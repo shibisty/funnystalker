@@ -5,7 +5,7 @@
 #include "control_run_attack.h"
 #include "control_threaten.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "Level.h"
 #include "control_animation_base.h"
 #include "control_critical_wound.h"

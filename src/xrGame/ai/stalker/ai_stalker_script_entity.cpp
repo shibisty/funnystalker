@@ -10,15 +10,15 @@
 #include "ai_stalker.h"
 #include "stalker_animation_manager.h"
 #include "script_entity_action.h"
-#include "Torch.h"
-#include "Inventory.h"
-#include "Weapon.h"
-#include "WeaponMagazined.h"
+#include "items/devices/Torch.h"
+#include "inventory/Inventory.h"
+#include "items/weapons/Weapon.h"
+#include "items/weapons/WeaponMagazined.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "sight_manager.h"
+#include "ai/sight/sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 CWeapon* CAI_Stalker::GetCurrentWeapon() const { return (smart_cast<CWeapon*>(inventory().ActiveItem())); }
 u32 CAI_Stalker::GetWeaponAmmo() const

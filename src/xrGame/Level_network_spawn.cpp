@@ -3,7 +3,7 @@
 #include "Level.h"
 #include "game_cl_base.h"
 #include "net/NET_Queue.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "client_spawn_manager.h"

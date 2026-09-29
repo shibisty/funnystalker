@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "ai_monster_squad.h"
-#include "Entity.h"
+#include "objects/base/Entity.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
 void CMonsterSquad::ProcessIdle()

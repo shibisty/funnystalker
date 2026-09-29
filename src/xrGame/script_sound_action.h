@@ -10,7 +10,7 @@
 
 #include "script_abstract_action.h"
 #include "ai_sounds.h"
-#include "ai_monster_space.h"
+#include "ai/monsters/common/ai_monster_space.h"
 #include "script_sound.h"
 #include "ai/monsters/monster_sound_defs.h"
 

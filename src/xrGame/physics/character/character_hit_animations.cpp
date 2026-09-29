@@ -3,7 +3,7 @@
 #include "character_hit_animations.h"
 
 #include "character_hit_animations_params.h"
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "animation_utils.h"

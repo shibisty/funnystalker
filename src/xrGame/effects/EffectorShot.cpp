@@ -4,7 +4,7 @@
 
 #include "StdAfx.h"
 #include "EffectorShot.h"
-#include "Weapon.h"
+#include "items/weapons/Weapon.h"
 
 //-----------------------------------------------------------------------------
 // Weapon shot effector

@@ -21,7 +21,7 @@
 #include "ai/monsters/states/state_test_state.h"
 #include "ai/monsters/states/monster_state_help_sound.h"
 
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 CStateManagerSnork::CStateManagerSnork(CSnork* obj) : inherited(obj)
 {

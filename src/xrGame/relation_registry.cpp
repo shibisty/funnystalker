@@ -5,13 +5,13 @@
 
 #include "StdAfx.h"
 #include "relation_registry.h"
-#include "alife_registry_wrappers.h"
+#include "alife/alife_registry_wrappers.h"
 
 #include "character_community.h"
 #include "character_reputation.h"
 #include "character_rank.h"
 
-#include "alife_object_registry.h"
+#include "alife/alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrGame/game_type.h"

@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 
 #include "ai_trace.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"

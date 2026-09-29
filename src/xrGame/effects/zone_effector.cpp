@@ -3,10 +3,10 @@
 #include "Level.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/CameraManager.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ActorEffector.h"
 #include "PostprocessAnimator.h"
-#include "CustomOutfit.h"
+#include "items/outfit/CustomOutfit.h"
 
 CZoneEffector::CZoneEffector()
 {

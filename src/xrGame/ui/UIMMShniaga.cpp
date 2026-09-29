@@ -9,8 +9,8 @@
 #include "Level.h"
 #include "Common/object_broker.h"
 #include <math.h>
-#include "Actor.h"
-#include "saved_game_wrapper.h"
+#include "actor/Actor.h"
+#include "alife/saved_game_wrapper.h"
 #include "MainMenu.h"
 #include "UIHelper.h"
 

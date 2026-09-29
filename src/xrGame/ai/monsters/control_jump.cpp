@@ -4,14 +4,14 @@
 #include "control_manager.h"
 #include "physics/character/PHMovementControl.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "Level.h"
 #include "control_animation_base.h"
 #include "control_direction_base.h"
 #include "control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"
 #include "monster_velocity_space.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "physics/character/CharacterPhysicsSupport.h"
@@ -20,7 +20,7 @@
 #include "debug/level_debug.h"
 #endif
 
-#include "trajectories.h"
+#include "ai/monsters/common/trajectories.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/IPHCharacter.h" // net240: было PHCharacter.h (ODE)
 #include "xrCore/_vector3d_ext.h"

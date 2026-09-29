@@ -10,8 +10,8 @@
 #include "script_sound.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
-#include "GameObject.h"
-#include "ai_space.h"
+#include "objects/base/GameObject.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "mp/server/world_sound.h" // net197
 

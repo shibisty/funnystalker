@@ -13,7 +13,7 @@
 #include "alife_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #ifdef XRGAME_EXPORTS
-#include "xrGame/alife_smart_terrain_task.h"
+#include "alife/alife_smart_terrain_task.h"
 #endif //#ifdef XRGAME_EXPORTS
 
 #pragma warning(push)

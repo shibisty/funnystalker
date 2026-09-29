@@ -1,5 +1,5 @@
 #pragma once
-#include "alife_abstract_registry.h"
+#include "alife/alife_abstract_registry.h"
 
 class CMapLocation;
 struct SLocationKey : public ISerializable, public IPureDestroyableObject

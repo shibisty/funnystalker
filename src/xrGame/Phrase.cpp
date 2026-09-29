@@ -6,8 +6,8 @@
 #include "StdAfx.h"
 #include "Phrase.h"
 
-#include "ai_space.h"
-#include "GameObject.h"
+#include "ai/ai_space.h"
+#include "objects/base/GameObject.h"
 #include "script_game_object.h"
 
 LPCSTR CPhrase::GetText() const { return m_text.c_str(); }

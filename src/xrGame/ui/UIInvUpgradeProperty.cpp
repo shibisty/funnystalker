@@ -14,11 +14,11 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_property.h"
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "inventory/upgrades/inventory_upgrade_manager.h"
+#include "inventory/upgrades/inventory_upgrade.h"
+#include "inventory/upgrades/inventory_upgrade_property.h"
 #include "UIHelper.h"
 
 UIProperty::UIProperty() : CUIWindow(UIProperty::GetDebugType())

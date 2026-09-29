@@ -2,9 +2,9 @@
 #include "UIBoosterInfo.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "Common/object_broker.h"
-#include "EntityCondition.h"
-#include "Actor.h"
-#include "ActorCondition.h"
+#include "objects/base/EntityCondition.h"
+#include "actor/Actor.h"
+#include "actor/ActorCondition.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
 

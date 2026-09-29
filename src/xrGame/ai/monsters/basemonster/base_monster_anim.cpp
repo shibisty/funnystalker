@@ -9,8 +9,8 @@
 #include "StdAfx.h"
 #include "base_monster.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "sound_player.h"
-#include "ai_monster_space.h"
+#include "ai/sound/sound_player.h"
+#include "ai/monsters/common/ai_monster_space.h"
 #include "ai/monsters/control_animation_base.h"
 
 // Установка анимации

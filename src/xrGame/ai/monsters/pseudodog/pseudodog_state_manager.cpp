@@ -5,7 +5,7 @@
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/monsters/states/monster_state_rest.h"
 #include "ai/monsters/states/monster_state_attack.h"

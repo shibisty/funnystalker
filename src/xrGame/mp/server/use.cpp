@@ -5,9 +5,9 @@
 #include "mp/server/intent_guard.h"
 #include "mp/server/intents.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
-#include "PhysicObject.h" // net320
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
+#include "objects/physics/PhysicObject.h" // net320
 
 namespace mp::server
 {

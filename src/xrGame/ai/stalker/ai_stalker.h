@@ -10,10 +10,10 @@
 #include <atomic>
 #include <memory>
 
-#include "CustomMonster.h"
-#include "object_handler.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "ai/object_handler/object_handler.h"
 #include "AI_PhraseDialogManager.h"
-#include "step_manager.h"
+#include "ai/movement/step_manager.h"
 
 #ifdef DEBUG
 template <typename _object_type>

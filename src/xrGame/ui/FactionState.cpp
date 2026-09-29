@@ -8,11 +8,11 @@
 #include "pch_script.h"
 #include "StdAfx.h"
 #include "FactionState.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "character_community.h"
 #include "character_reputation.h"
 #include "relation_registry.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 FactionState::FactionState():

@@ -2,7 +2,7 @@
 
 #include "CameraEffector.h"
 #include "xrEngine/CameraManager.h"
-#include "WeaponMagazined.h"
+#include "items/weapons/WeaponMagazined.h"
 
 class CEffectorZoomInertion : public CEffectorCam
 {

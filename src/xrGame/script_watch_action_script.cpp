@@ -10,7 +10,7 @@
 
 #include "script_watch_action.h"
 #include "script_game_object.h"
-#include "sight_manager_space.h"
+#include "ai/sight/sight_manager_space.h"
 
 void CScriptWatchAction::script_register(lua_State* luaState)
 {

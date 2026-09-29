@@ -3,11 +3,11 @@
 #include "interactive_motion.h"
 
 #include "xrPhysics/PhysicsShell.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 
 #include "Include/xrRender/Kinematics.h"
 
-#include "game_object_space.h"
+#include "objects/base/game_object_space.h"
 
 void interactive_motion_diagnostic(LPCSTR message, const MotionID& m, CPhysicsShell* s)
 {

@@ -8,7 +8,7 @@
 
 #pragma once
 #include <algorithm>
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrCore/Events/Notifier.h"
 
 IC const CObjectFactory& object_factory()

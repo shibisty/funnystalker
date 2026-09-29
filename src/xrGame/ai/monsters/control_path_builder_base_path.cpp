@@ -1,12 +1,12 @@
 #include "StdAfx.h"
 #include "ai/monsters/control_path_builder_base.h"
-#include "cover_point.h"
-#include "cover_manager.h"
-#include "cover_evaluators.h"
+#include "ai/cover/cover_point.h"
+#include "ai/cover/cover_manager.h"
+#include "ai/stalker/cover_evaluators.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "detail_path_manager.h"
-#include "level_location_selector.h"
-#include "level_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
+#include "ai/movement/level_location_selector.h"
+#include "ai/movement/level_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
 const float pmt_find_point_dist = 30.f;

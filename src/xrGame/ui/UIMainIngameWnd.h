@@ -1,8 +1,8 @@
 #pragma once
 #include "UIGameLog.h"
-#include "HudSound.h"
+#include "items/hud/HudSound.h"
 #include "xrServerEntities/alife_space.h"
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 class CUIPdaMsgListItem;
 class CLAItem;

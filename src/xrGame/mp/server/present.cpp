@@ -5,7 +5,7 @@
 #include "mp/core/session.h"
 #include "mp/server/present.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "ui/UIXmlInit.h" // net319: функции подсказок из game_tutorials.xml
 #include "xrScriptEngine/script_engine.hpp"
 

@@ -6833,6 +6833,38 @@ Jolt (net305); камера — Jolt (net307). Оставались статич
 - **Сборка:** пересоздать проект (CMake) или перезагрузить `xrGame.vcxproj` в VS; xrGame целиком.
   Затем — коммит (git увидит переносы по сходству).
 
+### net327 — xrGame по доменам, пачка 2 из 4 (objects, zones, vehicles, items, inventory, trade, actor)
+
+Пачка 1 (net326) собрана и закоммичена (`a4a622d`).
+
+- 409 файлов: `objects/` (base, physics), `zones/`, `vehicles/` (car, heli), `items/` (weapons,
+  ballistics, artefacts, devices, outfit, explosives, consumables, hud, pda, misc), `inventory/`
+  (upgrades), `trade/`, `actor/`; правка включений в 476 файлах; проверено 15 411 включений, 0 не туда.
+  g++ (облако): 471 затронутая единица — ошибок нет, кроме `AnselManager` (вне сборки, как в net326).
+- **Сбой при записи:** Windows не дал записать `src/xrGame/ui/UIRankingWnd.cpp` (защита папок /
+  атрибут; и из VM, и через приложение) — скрипт успел записать 466 правок из 476 и остановился до
+  переносов. Дописано повторным запуском (правленые пути до переноса не находятся — остаются как
+  есть); итог на диске совпадает с облачной копией файл в файл, кроме этого файла. Скрипт теперь
+  сначала проверяет запись всех файлов (`--skip-locked` — пропустить занятые правки).
+- **Вручную:** `src/xrGame/ui/UIRankingWnd.cpp`, строка 16: `#include "Actor.h"` →
+  `#include "actor/Actor.h"`.
+- **Сборка:** пересоздать проект (CMake) / перезагрузить `xrGame.vcxproj`; xrGame целиком.
+
+### net328 — xrGame по доменам, пачка 3 из 4 (ai, alife)
+
+Пачка 2 (net327) собрана.
+
+- 617 файлов: `ai/` (stalker +162, agent_manager, decision, memory, movement, sight, cover,
+  restrictions, object_handler, moving_objects, hierarchy, doors, eval, sound, components,
+  monsters/common, steering, rats), `alife/` (+ objects); правка включений в 462 файлах; проверено
+  16 610 включений, 0 не туда. g++ (облако): 429 затронутых единиц — ошибок нет, кроме трёх вне
+  сборки и до переноса (`LevelFogOfWar`, `ai_rat_fsm`, `stalker_animation_offsets` — закомментированы
+  в CMake). Итог на диске совпадает с облачной копией, кроме занятого файла.
+- **Вручную (Windows не дал записать):** `src/xrGame/ui/UIAchievements.cpp`, строка 9:
+  `#include "ai_space.h"` → `#include "ai/ai_space.h"`. Других занятых файлов в `src/` нет
+  (проверены все, кроме индекса `.vs`).
+- **Сборка:** пересоздать проект / перезагрузить `xrGame.vcxproj`; xrGame целиком.
+
 **Остаётся в 17:** 17.6 — по замеру: разрез `actor_binder`, мировые места
 чтения `db.actor`, реестры «на игрока»; актёры всех игроков в A-Life.
 

@@ -9,12 +9,12 @@
 #include "UICellItemFactory.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrMessages.h"
-#include "alife_registry_wrappers.h"
-#include "GameObject.h"
-#include "InventoryOwner.h"
-#include "Inventory.h"
-#include "inventory_item.h"
-#include "InventoryBox.h"
+#include "alife/alife_registry_wrappers.h"
+#include "objects/base/GameObject.h"
+#include "inventory/InventoryOwner.h"
+#include "inventory/Inventory.h"
+#include "inventory/inventory_item.h"
+#include "objects/InventoryBox.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id)

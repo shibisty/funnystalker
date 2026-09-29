@@ -6,10 +6,10 @@
 #include "mp/diag/diag.h"
 #include "mp/protocol/messages.h"
 
-#include "Actor.h"
-#include "Inventory.h"
+#include "actor/Actor.h"
+#include "inventory/Inventory.h"
 #include "Level.h"
-#include "PDA.h"
+#include "items/pda/PDA.h"
 #include "map_location.h"
 #include "map_manager.h"
 #include "xrMessages.h"

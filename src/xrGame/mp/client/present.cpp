@@ -5,7 +5,7 @@
 #include "level_script_view.h"
 #include "mp/client/present.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrEngine/CameraBase.h"
 
 namespace mp::client::present

@@ -1,5 +1,5 @@
 #pragma once
-#include "actor_input_handler.h"
+#include "actor/actor_input_handler.h"
 
 class CControlledActor : public CActorInputHandler
 {

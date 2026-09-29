@@ -8,20 +8,20 @@
 
 #include "pch_script.h"
 #include "xrCore/frame_census.h" // net224
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "script_binder.h"
 #include "xrServer_Objects_ALife.h"
 #include "script_binder_object.h"
 #include "script_game_object.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 #include "Level.h"
-#include "CustomMonster.h"
-#include "movement_manager.h"
-#include "patrol_path_manager.h"
-#include "Actor.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "ai/movement/movement_manager.h"
+#include "ai/movement/patrol_path_manager.h"
+#include "actor/Actor.h"
 #include "mp/core/player_context.h" // net172
-#include "player_db_actor.h" // net172
+#include "actor/player_db_actor.h" // net172
 #include <optional>
 
 // net172 (шаг 17.6): биндер актёра (actor_binder) - игроковый код: его

@@ -15,9 +15,9 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "objects/base/game_object_space.h"
 #include "script_game_object.h"
 #include "physics/Hit.h"
 #ifdef DEBUG

@@ -5,7 +5,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
 #include "xrServer.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "game_sv_event_queue.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"

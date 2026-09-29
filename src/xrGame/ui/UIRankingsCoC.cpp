@@ -3,7 +3,7 @@
 #include "UIRankingsCoC.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
-#include "../ai_space.h"
+#include "ai/ai_space.h"
 
 CUIRankingsCoC::CUIRankingsCoC(CUIScrollView* parent)
     : CUIWindow("CUIRankingsCoC"), m_parent(parent) {}

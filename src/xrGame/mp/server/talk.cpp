@@ -5,8 +5,8 @@
 #include "mp/core/session.h"
 #include "mp/server/talk.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
 #include "Phrase.h"
 #include "PhraseDialog.h"
 #include "PhraseDialogManager.h"

@@ -1,11 +1,11 @@
 #include "StdAfx.h"
 #include "controlled_actor.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Level.h"
 #include "ai_monster_utils.h"
-#include "Inventory.h"
+#include "inventory/Inventory.h"
 
 #define SPEED_MIN 0.5f
 #define SPEED_MAX 4.f

@@ -10,8 +10,8 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "group_state_attack_run.h"
-#include "entity_alive.h"
-#include "Actor.h"
+#include "objects/base/entity_alive.h"
+#include "actor/Actor.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object>

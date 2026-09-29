@@ -5,13 +5,13 @@
 
 #include "mp/client/pda.h"
 
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "Common/object_broker.h"
 #include "GameTask.h"
 #include "GametaskManager.h"
 #include "Level.h"
 #include "UIGameCustom.h"
-#include "alife_registry_wrappers.h"
+#include "alife/alife_registry_wrappers.h"
 #include "game_news.h"
 #include "map_location.h"
 #include "map_manager.h"

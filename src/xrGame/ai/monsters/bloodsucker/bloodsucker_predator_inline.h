@@ -3,13 +3,13 @@
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_look_point.h"
 #include "ai/monsters/states/state_custom_action.h"
-#include "cover_point.h"
+#include "ai/cover/cover_point.h"
 #include "ai/monsters/monster_cover_manager.h"
 #include "ai/monsters/monster_home.h"
 
-#include "Actor.h"
-#include "actor_memory.h"
-#include "visual_memory_manager.h"
+#include "actor/Actor.h"
+#include "actor/actor_memory.h"
+#include "ai/memory/visual_memory_manager.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object\

@@ -1,10 +1,10 @@
 #include "StdAfx.h"
 #include "game_sv_single.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
-#include "alife_graph_registry.h"
-#include "alife_time_manager.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_object_registry.h"
+#include "alife/alife_graph_registry.h"
+#include "alife/alife_time_manager.h"
 #include "Common/object_broker.h"
 #include "GamePersistent.h"
 #include "xrServer.h"
@@ -12,7 +12,7 @@
 #include "xrServerEntities/xrMessages.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
-#include "alife_spawn_registry.h"
+#include "alife/alife_spawn_registry.h"
 #include <atomic> // net156
 
 // net129: куда возрождать второго игрока - 0 рядом с хостом, 1 в стартовую

@@ -7,12 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include "CustomMonster.h"
-#include "eatable_item.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
+#include "ai/monsters/common/CustomMonster.h"
+#include "inventory/eatable_item.h"
+#include "ai/hierarchy/seniority_hierarchy_holder.h"
+#include "ai/hierarchy/team_hierarchy_holder.h"
+#include "ai/hierarchy/squad_hierarchy_holder.h"
+#include "ai/hierarchy/group_hierarchy_holder.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 
 class CBlend;

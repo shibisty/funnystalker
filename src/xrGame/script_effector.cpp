@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 
 #include "script_effector.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 
 CScriptEffector::~CScriptEffector()

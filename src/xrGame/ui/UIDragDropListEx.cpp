@@ -5,7 +5,7 @@
 #include "UICellItem.h"
 #include "xrUICore/Cursor/UICursor.h"
 //Alundaio
-#include "Inventory.h"
+#include "inventory/Inventory.h"
 //-Alundaio
 
 extern int g_inv_highlight_equipped;

@@ -1,5 +1,5 @@
 #pragma once
-#include "Entity.h"
+#include "objects/base/Entity.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 class CParticlesObject;

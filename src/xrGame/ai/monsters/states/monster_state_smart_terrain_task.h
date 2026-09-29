@@ -1,6 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
-#include "alife_smart_terrain_task.h"
+#include "alife/alife_smart_terrain_task.h"
 
 template <typename _Object>
 class CStateMonsterSmartTerrainTask : public CState<_Object>

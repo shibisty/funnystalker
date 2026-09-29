@@ -10,7 +10,7 @@
 #include "ai/monsters/rats/ai_rat.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "debug/ai/ai_debug.h"
-#include "movement_manager.h"
+#include "ai/movement/movement_manager.h"
 
 #define MIN_TURN_ANGLE PI_DIV_6 * .5f
 

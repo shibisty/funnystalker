@@ -15,15 +15,15 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/ParticleCustom.h"
 
-#include "player_hud.h"
-#include "visual_rebind.h"
-#include "stalker_animation_data_storage.h"
-#include "GameObject.h"
-#include "PhysicsShellHolder.h"
+#include "items/hud/player_hud.h"
+#include "objects/base/visual_rebind.h"
+#include "ai/stalker/stalker_animation_data_storage.h"
+#include "objects/base/GameObject.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "inventory_item.h"
-#include "HudItem.h"
-#include "Actor.h"
+#include "inventory/inventory_item.h"
+#include "items/hud/HudItem.h"
+#include "actor/Actor.h"
 #include "Level.h"
 
 #include <algorithm>

@@ -1,27 +1,27 @@
 #include "StdAfx.h"
 #include "xrEngine/XR_IOConsole.h"
-#include "entity_alive.h"
+#include "objects/base/entity_alive.h"
 #include "game_sv_single.h"
-#include "alife_simulator.h"
-#include "alife_simulator_header.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_simulator_header.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/FDemoRecord.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
-#include "stalker_movement_manager_smart_cover.h"
-#include "Inventory.h"
+#include "ai/stalker/stalker_movement_manager_smart_cover.h"
+#include "inventory/Inventory.h"
 #include "xrServer.h"
 #include "autosave_manager.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
-#include "Actor.h"
-#include "HudItem.h"
+#include "actor/Actor.h"
+#include "items/hud/HudItem.h"
 #include "UIGameCustom.h"
 #include "ui/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_object.h"
-#include "saved_game_wrapper.h"
+#include "alife/saved_game_wrapper.h"
 #include "xrNetServer/NET_Messages.h"
 
 #include "Include/xrRender/DebugRender.h"
@@ -117,7 +117,7 @@ extern float g_separate_radius;
 #endif
 
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 
 void CLevel::IR_OnKeyboardPress(int key)
 {

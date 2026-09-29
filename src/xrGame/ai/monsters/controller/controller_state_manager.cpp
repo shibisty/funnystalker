@@ -21,7 +21,7 @@
 #include "ai/monsters/states/monster_state_attack.h"
 #include "controller_state_attack.h"
 
-#include "EntityCondition.h"
+#include "objects/base/EntityCondition.h"
 
 #include "ai/monsters/states/state_test_state.h"
 

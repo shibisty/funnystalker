@@ -10,8 +10,8 @@
 
 #include "script_movement_action.h"
 #include "script_game_object.h"
-#include "detail_path_manager_space.h"
-#include "ai_monster_space.h"
+#include "ai/movement/detail_path_manager_space.h"
+#include "ai/monsters/common/ai_monster_space.h"
 
 #include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"

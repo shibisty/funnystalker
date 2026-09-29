@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "UIPdaWnd.h"
-#include "PDA.h"
+#include "items/pda/PDA.h"
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"

@@ -15,14 +15,14 @@
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "ai/monsters/rats/ai_rat_space.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "detail_path_manager.h"
+#include "ai/movement/detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "movement_manager.h"
-#include "location_manager.h"
+#include "ai/movement/movement_manager.h"
+#include "ai/movement/location_manager.h"
 #include "xrServerEntities/ai_sounds.h"
-#include "sound_player.h"
+#include "ai/sound/sound_player.h"
 #include "ai/monsters/rats/ai_rat_impl.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "rat_state_manager.h"
 #include "rat_states.h"
 #include "Common/object_broker.h"
@@ -30,7 +30,7 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 using namespace RatSpace;
 

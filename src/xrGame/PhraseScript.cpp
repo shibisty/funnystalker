@@ -1,14 +1,14 @@
 #include "pch_script.h"
 #include "PhraseScript.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
-#include "GameObject.h"
+#include "ai/ai_space.h"
+#include "objects/base/GameObject.h"
 #include "script_game_object.h"
 #include "InfoPortion.h"
-#include "InventoryOwner.h"
+#include "inventory/InventoryOwner.h"
 #include "debug/ai/ai_debug.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 //загрузка из XML файла
 void CDialogScriptHelper::Load(XMLDocument* uiXml, XML_NODE phrase_node)

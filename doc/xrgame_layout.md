@@ -123,6 +123,6 @@
 ## 5. Ход (решение 29.09: пачками, 4 сборки)
 
 1. **net326:** utils, net, debug, console, effects, physics, ik — 156 файлов.
-2. objects, zones, vehicles, items, inventory, trade, actor.
-3. ai/*, alife.
+2. **net327:** objects, zones, vehicles, items, inventory, trade, actor — 409 файлов.
+3. **net328:** ai/*, alife — 617 файлов.
 4. level, game, server, script, gameplay, ui.

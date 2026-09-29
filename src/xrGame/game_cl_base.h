@@ -2,7 +2,7 @@
 
 #include "game_base.h"
 #include "xrCore/client_id.h"
-#include "WeaponAmmo.h"
+#include "items/weapons/WeaponAmmo.h"
 
 class NET_Packet;
 class CGameObject;

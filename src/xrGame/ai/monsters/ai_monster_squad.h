@@ -1,7 +1,7 @@
 #pragma once
 
 // Lain:
-#include "steering_behaviour.h"
+#include "ai/monsters/steering/steering_behaviour.h"
 
 class CEntity;
 class CEntityAlive;

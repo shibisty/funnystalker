@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "corpse_cover.h"
-#include "cover_point.h"
-#include "ai_space.h"
+#include "ai/cover/cover_point.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
 void CMonsterCorpseCoverEvaluator::evaluate_cover(const CCoverPoint* cover_point, float weight)

@@ -5,7 +5,7 @@
 #pragma once
 
 #include "ui/UIWindow.h"
-#include "alife_abstract_registry.h"
+#include "alife/alife_abstract_registry.h"
 
 class CUICustomMap;
 class CFogOfWarWrapper;

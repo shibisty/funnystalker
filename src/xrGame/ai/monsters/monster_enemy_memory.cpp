@@ -1,16 +1,16 @@
 #include "pch_script.h"
 #include "monster_enemy_memory.h"
 #include "basemonster/base_monster.h"
-#include "memory_manager.h"
-#include "visual_memory_manager.h"
-#include "enemy_manager.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/visual_memory_manager.h"
+#include "ai/memory/enemy_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "monster_home.h"
 #include "dog/dog.h"
 #include "ai_monster_squad.h"
 #include "ai_monster_squad_manager.h"
-#include "Actor.h"
-#include "actor_memory.h"
+#include "actor/Actor.h"
+#include "actor/actor_memory.h"
 
 CMonsterEnemyMemory::CMonsterEnemyMemory()
 {

@@ -18,7 +18,7 @@
 #include "UIInventoryUtilities.h"
 #include "Level.h"
 #include "GametaskManager.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrUICore/Buttons/UICheckButton.h"
 
 CUITaskWnd::CUITaskWnd(UIHint* hint) : CUIWindow("CUITaskWnd"), hint_wnd(hint) {}

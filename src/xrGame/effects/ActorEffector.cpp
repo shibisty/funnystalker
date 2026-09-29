@@ -5,7 +5,7 @@
 #include "xrEngine/EffectorPP.h"
 #include "xrEngine/ObjectAnimator.h"
 #include "Common/object_broker.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 void AddEffector(CActor* A, int type, const shared_str& sect_name)
 {

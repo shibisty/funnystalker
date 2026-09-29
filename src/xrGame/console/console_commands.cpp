@@ -9,16 +9,16 @@
 #include "Level.h"
 #include "xrScriptEngine/script_debugger.hpp"
 #include "debug/ai/ai_debug.h"
-#include "alife_simulator.h"
+#include "alife/alife_simulator.h"
 #include "xrServer_Objects_ALife.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
 #include "game_sv_single.h"
 #include "physics/Hit.h"
-#include "PHDestroyable.h"
-#include "Actor.h"
-#include "Actor_Flags.h"
-#include "CustomZone.h"
+#include "objects/physics/PHDestroyable.h"
+#include "actor/Actor.h"
+#include "actor/Actor_Flags.h"
+#include "zones/CustomZone.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_profiler.hpp"
 #include "xrScriptEngine/script_process.hpp"
@@ -26,10 +26,10 @@
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
 #include "autosave_manager.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "utils/date_time.h"
-#include "mt_config.h"
+#include "ai/mt_config.h"
 #include "ui/UIOptConCom.h"
 #include "UIGameSP.h"
 #include "ui/UIActorMenu.h"
@@ -38,13 +38,13 @@
 #include "effects/zone_effector.h"
 #include "GameTask.h"
 #include "MainMenu.h"
-#include "saved_game_wrapper.h"
+#include "alife/saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrNetServer/NET_Messages.h"
 
 #include "effects/CameraLook.h"
 #include "physics/character/character_hit_animations_params.h"
-#include "inventory_upgrade_manager.h"
+#include "inventory/upgrades/inventory_upgrade_manager.h"
 
 #include "debug/ai/ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
@@ -1124,7 +1124,7 @@ public:
     virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all currentmap locations"); }
 };
 
-#include "alife_graph_registry.h"
+#include "alife/alife_graph_registry.h"
 class CCC_DumpCreatures : public IConsole_Command
 {
 public:
@@ -1813,10 +1813,10 @@ struct CCC_DbgBullets : public CCC_Integer
     }
 };
 
-#include "attachable_item.h"
-#include "attachment_owner.h"
-#include "InventoryOwner.h"
-#include "Inventory.h"
+#include "inventory/attachable_item.h"
+#include "inventory/attachment_owner.h"
+#include "inventory/InventoryOwner.h"
+#include "inventory/Inventory.h"
 class CCC_TuneAttachableItem : public IConsole_Command
 {
 public:

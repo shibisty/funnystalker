@@ -8,8 +8,8 @@
 
 #include "pch_script.h"
 #include "ai/monsters/rats/ai_rat.h"
-#include "memory_manager.h"
-#include "enemy_manager.h"
+#include "ai/memory/memory_manager.h"
+#include "ai/memory/enemy_manager.h"
 #include "xrServerEntities/ai_sounds.h"
 
 bool CAI_Rat::feel_vision_isRelevant(IGameObject* O)

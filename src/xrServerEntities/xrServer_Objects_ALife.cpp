@@ -27,7 +27,7 @@ LPCSTR GAME_CONFIG = "game.ltx";
 #endif // XRGAME_EXPORTS
 
 #ifndef MASTER_GOLD
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #ifdef XR_PLATFORM_WINDOWS // XXX: replace with crossplatform natural sort

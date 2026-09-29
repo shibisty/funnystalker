@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "PhysicsShellHolder.h"
+#include "objects/physics/PhysicsShellHolder.h"
 #include "Level.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 
 CPolterTele::CPolterTele(CPoltergeist* polter)

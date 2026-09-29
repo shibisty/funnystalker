@@ -24,7 +24,7 @@
 #include "UIInventoryUtilities.h"
 #include "Level.h"
 #include "GametaskManager.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 
 UITaskListWnd::UITaskListWnd() : CUIWindow("UITaskListWnd") {}
 

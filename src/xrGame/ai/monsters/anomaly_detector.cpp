@@ -1,10 +1,10 @@
 #include "StdAfx.h"
 #include "anomaly_detector.h"
 #include "basemonster/base_monster.h"
-#include "restricted_object.h"
-#include "CustomZone.h"
+#include "ai/movement/restricted_object.h"
+#include "zones/CustomZone.h"
 #include "Level.h"
-#include "space_restriction_manager.h"
+#include "ai/restrictions/space_restriction_manager.h"
 
 CAnomalyDetector::CAnomalyDetector(CBaseMonster* monster) : m_object(monster) {}
 CAnomalyDetector::~CAnomalyDetector() {}

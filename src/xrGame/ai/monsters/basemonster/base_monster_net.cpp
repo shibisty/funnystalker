@@ -2,12 +2,12 @@
 #include "base_monster.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "physics/Hit.h"
-#include "PHDestroyable.h"
+#include "objects/physics/PHDestroyable.h"
 #include "physics/character/CharacterPhysicsSupport.h"
 #include "Level.h"            // net133: timeServer / net_MinimizeUpdates
-#include "movement_manager.h" // net133: movement().m_body
+#include "ai/movement/movement_manager.h" // net133: movement().m_body
 
 void CBaseMonster::net_Save(NET_Packet& P)
 {

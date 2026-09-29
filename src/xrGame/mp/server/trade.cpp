@@ -7,10 +7,10 @@
 #include "mp/server/intents.h"
 #include "mp/server/rules.h"
 
-#include "Actor.h"
-#include "InventoryOwner.h"
-#include "inventory_item.h"
-#include "trade.h"
+#include "actor/Actor.h"
+#include "inventory/InventoryOwner.h"
+#include "inventory/inventory_item.h"
+#include "trade/trade.h"
 
 namespace mp::server
 {

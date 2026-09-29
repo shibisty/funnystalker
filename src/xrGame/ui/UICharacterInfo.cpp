@@ -3,7 +3,7 @@
 #include "UIInventoryUtilities.h"
 
 #include "UICharacterInfo.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "Level.h"
 #include "xrServerEntities/character_info.h"
 #include "relation_registry.h"
@@ -14,9 +14,9 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 
-#include "alife_simulator.h"
-#include "ai_space.h"
-#include "alife_object_registry.h"
+#include "alife/alife_simulator.h"
+#include "ai/ai_space.h"
+#include "alife/alife_object_registry.h"
 #include "xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "UIHelper.h"

@@ -3,7 +3,7 @@
 #include "UIInventoryUtilities.h"
 #include "UIXmlInit.h"
 
-#include "../Artefact.h"
+#include "items/artefacts/Artefact.h"
 
 CUIArtefactPanel::CUIArtefactPanel() : CUIWindow(CUIArtefactPanel::GetDebugType())
 {

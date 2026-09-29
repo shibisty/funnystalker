@@ -7,12 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
-#include "sound_player.h" // net227
-#include "player_msg.h" // net186
+#include "ai/sound/sound_player.h" // net227
+#include "actor/player_msg.h" // net186
 #include "mp/server/present.h" // net190
 #include "Level.h"
 #include "xrGame.h"
-#include "Actor.h"
+#include "actor/Actor.h"
 #include "mp/core/player_context.h" // net158
 #include "mp/core/session.h" // net320
 #include "script_game_object.h"
@@ -25,7 +25,7 @@
 #include "UIGameCustom.h"
 #include "ui/UIDialogWnd.h"
 #include "utils/date_time.h"
-#include "ai_space.h"
+#include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
@@ -35,11 +35,11 @@
 #include "map_manager.h"
 #include "map_spot.h"
 #include "map_location.h"
-#include "alife_simulator.h"
-#include "alife_time_manager.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_time_manager.h"
 #include "ui/UIGameTutorial.h"
 #include "ui/UIInventoryUtilities.h"
-#include "alife_object_registry.h"
+#include "alife/alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "HUDManager.h"
 #include "utils/raypick.h"

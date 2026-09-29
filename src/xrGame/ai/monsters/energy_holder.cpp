@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "energy_holder.h"
-#include "GameObject.h"
+#include "objects/base/GameObject.h"
 
 CEnergyHolder::CEnergyHolder()
 {
