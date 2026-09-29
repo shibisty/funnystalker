@@ -12,7 +12,7 @@
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "game_object_space.h"
-#include "EffectorShot.h"
+#include "effects/EffectorShot.h"
 
 typedef CStalkerAnimationManager::callback_params callback_params;
 

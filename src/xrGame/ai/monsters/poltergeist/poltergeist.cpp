@@ -1,15 +1,15 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
 #include "poltergeist_state_manager.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
 #include "PhysicsShellHolder.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "poltergeist_movement.h"
 #include "detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Level.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_path_builder_base.h"
@@ -17,7 +17,7 @@
 #include "Actor.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "ActorCondition.h"
 
 void SetActorVisibility(u16 who, float value);
@@ -292,6 +292,34 @@ void CPoltergeist::Show()
     character_physics_support()->movement()->CreateCharacter();
 
     ability()->on_show();
+}
+
+// net277: клиент (марионетка) - невидимость с хоста. Как Hide/Show, но без логики ИИ: только
+// видимость, персонаж (об невидимого не спотыкаются) и частицы невидимки
+void CPoltergeist::net_remote_hidden(bool hidden)
+{
+    if (!g_Alive())
+    {
+        setVisible(TRUE);
+        return;
+    }
+    if (hidden)
+        m_current_position = Position(); // куда встанет тело при смерти (Die)
+    if (hidden == state_invisible)
+        return;
+    state_invisible = hidden;
+    setVisible(!hidden);
+    if (hidden)
+    {
+        character_physics_support()->movement()->DestroyCharacter();
+        ability()->on_hide();
+    }
+    else
+    {
+        character_physics_support()->movement()->SetPosition(Position());
+        character_physics_support()->movement()->CreateCharacter();
+        ability()->on_show();
+    }
 }
 
 void CPoltergeist::renderable_Render(u32 context_id, IRenderable* root)

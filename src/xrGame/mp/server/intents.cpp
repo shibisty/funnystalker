@@ -3,6 +3,7 @@
 
 #include "mp/core/player_context.h"
 #include "mp/server/intents.h"
+#include "mp/server/present.h" // net319
 #include "mp/server/talk.h"
 #include "mp/server/upgrade.h"
 
@@ -42,6 +43,16 @@ struct IntentHandlers
     void operator()(const protocol::UpgradeIntent& msg) const
     {
         upgrade::handle(server, actor, msg);
+    }
+
+    void operator()(const protocol::VehicleInput& msg) const // net255
+    {
+        vehicle_input(server, actor, msg);
+    }
+
+    void operator()(const protocol::TutorialIntent& msg) const // net319
+    {
+        present::tutorial_intent(server, actor, msg);
     }
 };
 } // namespace

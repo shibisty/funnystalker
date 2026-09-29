@@ -13,7 +13,7 @@
 #include "xrServer_Space.h"
 #include "alife_space.h"
 #include "script_binder.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "game_object_space.h"
 
 #include "xrScriptEngine/script_space_forward.hpp"
@@ -186,6 +186,7 @@ public:
     virtual void processing_activate() override; // request to enable UpdateCL
     virtual void processing_deactivate() override; // request to disable UpdateCL
     virtual bool processing_enabled() override { return !!Props.bActiveCounter; }
+    u32 processing_counter() const { return Props.bActiveCounter; } // net292: сбитый с ног (CCharacterPhysicsSupport)
     virtual void setVisible(bool _visible) override;
     virtual bool getVisible() const override { return Props.bVisible; }
     virtual void setEnabled(bool _enabled) override;

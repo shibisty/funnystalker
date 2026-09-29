@@ -16,7 +16,7 @@
 
 #ifdef DEBUG
 #include "Level.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 CScriptZone::CScriptZone() {}

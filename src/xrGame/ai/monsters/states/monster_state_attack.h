@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ai/monsters/state.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 
 template <typename _Object>
 class CStateMonsterAttack : public CState<_Object>

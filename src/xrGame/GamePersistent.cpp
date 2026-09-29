@@ -11,12 +11,12 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
 #include "Level.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "game_base_space.h"
 #include "stalker_animation_data_storage.h"
 #include "stalker_velocity_holder.h"
 
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Actor.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
@@ -32,7 +32,7 @@
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
-#include "AnselManager.h"
+#include "effects/AnselManager.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "xrPhysics/IPHWorld.h"
@@ -42,7 +42,7 @@
 #endif // MASTER_GOLD
 
 #ifndef _EDITOR
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // _EDITOR
 
 #include "xrEngine/xr_level_controller.h"

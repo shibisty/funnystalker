@@ -8,6 +8,7 @@
 #include "xrPhysics/jolt/JoltWorld.h"
 #include "xrPhysics/jolt/LevelStatic.h" // net243
 #include "xrPhysics/jolt/SourceMove.h" // net248
+#include "xrPhysics/jolt/VehicleTuning.h" // net301
 #include "xrCDB/xrCDB.h" // CDB::TRI
 
 #include <chrono>
@@ -400,6 +401,30 @@ float ms_since(std::chrono::steady_clock::time_point t0)
 }
 } // namespace
 
+// net314: решётка - одна плоскость лицом вниз (у ODE двусторонняя). Ящик на неё сверху: в сетке
+// есть обратная копия - стоит на решётке, а не на полу под ней; пол лицом вверх - без копии
+TEST_CASE("physics: level static - a grating facing down holds a box from above")
+{
+    const Fvector verts[] = {{-10.f, 0.f, -10.f}, {-10.f, 0.f, 10.f}, {10.f, 0.f, 10.f}, {10.f, 0.f, -10.f},
+        {-2.f, 1.f, -2.f}, {2.f, 1.f, -2.f}, {2.f, 1.f, 2.f}, {-2.f, 1.f, 2.f}};
+    // пол: лицом вверх (как add_quads); решётка: обратный обход - лицом вниз
+    const CDB::TRI tris[] = {make_tri(0, 1, 2, 1), make_tri(0, 2, 3, 1), make_tri(4, 5, 6, 2), make_tri(4, 6, 7, 2)};
+    for (u32 t = 0; t < 4; ++t)
+    {
+        Fvector n;
+        n.mknormal(verts[tris[t].verts[0]], verts[tris[t].verts[1]], verts[tris[t].verts[2]]);
+        REQUIRE(n.y == doctest::Approx(t < 2 ? 1.f : -1.f)); // сама проверка данных теста
+        CHECK(level_static_two_sided(verts, tris[t]) == (t >= 2));
+    }
+    auto world = create_jolt_world({});
+    REQUIRE(add_level_static_mesh(*world, verts, 8, tris, 4).valid());
+    const BodyId box = add_box(*world, {0.f, 2.f, 0.f});
+    for (int i = 0; i < 200; ++i)
+        world->step(dt);
+    CHECK(position(*world, box).y == doctest::Approx(1.25f).epsilon(0.02));
+    MESSAGE("box on a grating facing down: y " << position(*world, box).y);
+}
+
 TEST_CASE("physics: level static cache round trip")
 {
     // Пол из двух квадратов (материалы 7 и 9) - как CDB уровня: TRI с материалом
@@ -748,6 +773,10 @@ struct Walker
     CharacterResult r;
     MoveOutcome out;
     u32 stepups{}, snaps{};
+    // net273: рост как у персонажа ODE (character_top_cut/slope_cut) - как у актёра в игре
+    bool ode_shape{false};
+    float radius0{0.35f}, half0{0.55f}, half_now{0.55f};
+    CharacterHeight height;
 
     Walker(IWorld& world, const Fvector& feet)
     {
@@ -767,6 +796,12 @@ struct Walker
 
     void step()
     {
+        if (ode_shape)
+        {
+            const float hh = std::max(half0 - 0.5f * height.cut(st, r, radius0), 0.01f);
+            if (std::abs(hh - half_now) > 0.005f && cv->set_capsule(radius0, hh, false))
+                half_now = hh;
+        }
         const Fvector move = move_begin(st, in, params, ph_dt, out);
         CharacterMove m;
         m.dt = ph_dt;
@@ -1153,4 +1188,1364 @@ TEST_CASE("character: walks level.cform - stumbles, flights off edges, step-ups"
     // ушли за край карты (ходьба по прямой 23 м от случайной точки) - единицы
     CHECK(lost * 20 <= walks);
     CHECK(stumbles * 1000 <= steps);
+}
+
+// --- net263 (P3.1, doc/physics_plan.md §2.10): суставы оболочек ---
+namespace
+{
+// Конечность 0.1 x 0.4 x 0.1, 3 кг, подвешена за верхний конец в начале координат
+BodyId add_limb(IWorld& world, u32 group = 0, const Fvector& top = {0.f, 0.f, 0.f})
+{
+    RigidDesc d;
+    SubShape s;
+    s.shape = ShapeType::box;
+    s.half_extents.set(0.05f, 0.2f, 0.05f);
+    d.shapes.push_back(s);
+    d.position.set(top.x, top.y - 0.2f, top.z);
+    d.mass = 3.f;
+    d.linear_damping = 0.f;
+    d.angular_damping = 0.f;
+    d.max_angular_velocity = 100.f;
+    d.group = group;
+    return world.create_rigid(d);
+}
+
+// Постоянный момент с демпфированием, пока конечность не упрётся (2 с)
+void push(IWorld& world, BodyId body, const Fvector& torque, float seconds = 2.f)
+{
+    const int steps = int(std::lround(seconds / dt));
+    for (int i = 0; i < steps; ++i)
+    {
+        Fvector w;
+        world.get_angular_velocity(body, w);
+        Fvector t;
+        t.set(torque).mad(w, -0.6f);
+        world.add_torque(body, t);
+        world.step(dt);
+    }
+}
+
+constexpr float deg = 3.14159265f / 180.f;
+} // namespace
+
+// Знаки - как у ODE (замер 27.09): угол сустава - поворот родителя относительно ребёнка,
+// поэтому момент ребёнку по +оси упирает его в НИЖНИЙ предел, по -оси - в верхний.
+TEST_CASE("joint: full (jtJoint) - each axis stops at its limit, ODE sign convention")
+{
+    // ось 0 = X (у родителя), ось 2 = Y (у ребёнка), ось 1 = Y x X = -Z
+    const Fvector axes_world[3] = {{1.f, 0.f, 0.f}, {0.f, 0.f, -1.f}, {0.f, 1.f, 0.f}};
+    for (int axis = 0; axis < 3; ++axis)
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            WorldDesc wd;
+            wd.gravity.set(0.f, 0.f, 0.f);
+            auto world = create_jolt_world(wd);
+            const BodyId limb = add_limb(*world);
+            JointDesc jd;
+            jd.body2 = limb;
+            jd.type = JointType::full;
+            jd.axis0.set(1.f, 0.f, 0.f);
+            jd.axis2.set(0.f, 1.f, 0.f);
+            for (int i = 0; i < 3; ++i)
+            {
+                jd.limits[i].limited = true;
+                jd.limits[i].lo = i == axis ? -0.2f : 0.f;
+                jd.limits[i].hi = i == axis ? 0.8f : 0.f;
+            }
+            const JointId joint = world->create_joint(jd);
+            REQUIRE(joint.valid());
+            push(*world, limb, Fvector().mul(axes_world[axis], 5.f * float(sign)));
+            Fvector a;
+            world->joint_angles(joint, a);
+            const float angles[3] = {a.x, a.y, a.z};
+            const float expected = sign > 0 ? -0.2f : 0.8f;
+            INFO("axis " << axis << " sign " << sign << " angles " << a.x << " " << a.y << " " << a.z);
+            CHECK(std::abs(angles[axis] - expected) < 1.f * deg);
+            for (int i = 0; i < 3; ++i)
+                if (i != axis)
+                    CHECK(std::abs(angles[i]) < 1.f * deg);
+        }
+}
+
+// Три свободные оси, сильные моменты в случайных направлениях: углы (в смысле ODE)
+// остаются в пределах. SixDOF Jolt (закрутка + качание) здесь выходил до 40° - поэтому
+// свой сустав Euler (замер против ODE 27.09: 400 случаев, до 3.7°).
+TEST_CASE("joint: full - three free axes stay within limits under random torques")
+{
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> u(0.f, 1.f);
+    const Fvector basis[3] = {{1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}};
+    const int perms[3][2] = {{2, 1}, {2, 0}, {0, 1}}; // оси 0 и 2 - как BuildGenericJoint
+    float worst = 0.f;
+    for (int k = 0; k < 60; ++k)
+    {
+        WorldDesc wd;
+        wd.gravity.set(0.f, 0.f, 0.f);
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::full;
+        jd.axis0 = basis[perms[k % 3][0]];
+        jd.axis2 = basis[perms[k % 3][1]];
+        for (int i = 0; i < 3; ++i)
+        {
+            const float range = 0.2f + u(rng) * 1.2f, mid = (u(rng) - 0.5f) * range;
+            jd.limits[i].limited = true;
+            jd.limits[i].lo = std::min(0.f, mid - range / 2);
+            jd.limits[i].hi = std::max(0.f, mid + range / 2);
+        }
+        const float th = u(rng) * 6.283f, ph = std::acos(2.f * u(rng) - 1.f);
+        const Fvector dir{std::sin(ph) * std::cos(th), std::cos(ph), std::sin(ph) * std::sin(th)};
+        const JointId joint = world->create_joint(jd);
+        push(*world, limb, Fvector().mul(dir, k % 2 ? 15.f : 3.f));
+        Fvector a;
+        world->joint_angles(joint, a);
+        const float angles[3] = {a.x, a.y, a.z};
+        for (int i = 0; i < 3; ++i)
+        {
+            const float hi = i == 1 ? std::min(jd.limits[i].hi, 1.35f) : jd.limits[i].hi;
+            const float lo = i == 1 ? std::max(jd.limits[i].lo, -1.35f) : jd.limits[i].lo;
+            worst = std::max(worst, std::max(lo - angles[i], angles[i] - hi));
+        }
+    }
+    MESSAGE("worst limit excess " << worst / deg << " deg");
+    CHECK(worst < 4.f * deg);
+}
+
+TEST_CASE("joint: hinge and slider limits, ODE sign convention")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::hinge;
+        jd.axis0.set(1.f, 0.f, 0.f);
+        jd.limits[0] = {true, -0.3f, 0.6f};
+        const JointId joint = world->create_joint(jd);
+        push(*world, limb, Fvector{-4.f, 0.f, 0.f});
+        Fvector a;
+        world->joint_angles(joint, a);
+        CHECK(std::abs(a.x - 0.6f) < 1.f * deg);
+        push(*world, limb, Fvector{0.f, 4.f, 4.f}); // поперёк оси - не поворачивает
+        world->joint_angles(joint, a);
+        CHECK(std::abs(a.x - 0.6f) < 2.f * deg);
+    }
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::slider;
+        jd.anchor.set(0.f, -0.2f, 0.f);
+        jd.axis0.set(0.f, 1.f, 0.f);
+        jd.limits[0] = {true, -0.1f, 0.25f}; // сдвиг (ODE: родитель относительно ребёнка)
+        jd.limits[1] = {true, 0.f, 0.f}; // поворот вокруг оси заперт
+        const JointId joint = world->create_joint(jd);
+        for (int i = 0; i < 120; ++i) // тянем ребёнка вниз: -Y
+        {
+            world->add_force(limb, Fvector{0.f, -60.f, 0.f});
+            world->step(dt);
+        }
+        Fvector a;
+        world->joint_angles(joint, a);
+        CHECK(std::abs(a.x - 0.25f) < 0.01f); // ребёнок ушёл на -0.25 - в смысле ODE +0.25
+        CHECK(position(*world, limb).y == doctest::Approx(-0.45f).epsilon(0.02));
+    }
+}
+
+TEST_CASE("joint: bodies of one group do not collide, of different groups do")
+{
+    for (u32 other_group : {1u, 2u})
+    {
+        auto world = create_jolt_world({});
+        add_ground(*world);
+        RigidDesc d;
+        SubShape s;
+        s.shape = ShapeType::box;
+        s.half_extents.set(0.2f, 0.2f, 0.2f);
+        d.shapes.push_back(s);
+        d.mass = 5.f;
+        d.group = 1;
+        d.position.set(0.f, 0.2f, 0.f);
+        const BodyId a = world->create_rigid(d);
+        d.group = other_group;
+        d.position.set(0.1f, 0.25f, 0.f); // глубоко в первом
+        const BodyId b = world->create_rigid(d);
+        run(*world, 1.f);
+        const float dx = std::abs(position(*world, b).x - position(*world, a).x);
+        if (other_group == 1)
+            CHECK(dx < 0.15f); // своя группа - проходят друг сквозь друга
+        else
+            CHECK(dx > 0.35f); // чужая - растолкались
+    }
+}
+
+// Цепочка из 6 звеньев на суставах full падает на землю: ложится, не дрожит, засыпает
+TEST_CASE("joint: chain of 6 limbs on full joints falls, comes to rest and sleeps")
+{
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    std::vector<BodyId> limbs;
+    std::vector<JointId> joints;
+    Fvector top{0.f, 3.f, 0.f};
+    for (int i = 0; i < 6; ++i)
+    {
+        const BodyId limb = add_limb(*world, 7, top);
+        if (!limbs.empty())
+        {
+            JointDesc jd;
+            jd.body1 = limbs.back();
+            jd.body2 = limb;
+            jd.type = JointType::full;
+            jd.anchor = top;
+            jd.axis0.set(0.f, 0.f, 1.f);
+            jd.axis2.set(0.f, 1.f, 0.f);
+            jd.limits[0] = {true, -0.7f, 0.7f};
+            jd.limits[1] = {true, -0.5f, 0.5f};
+            jd.limits[2] = {true, -0.3f, 0.3f};
+            jd.friction = 0.5f;
+            joints.push_back(world->create_joint(jd));
+        }
+        limbs.push_back(limb);
+        top.y -= 0.4f;
+    }
+    world->add_impulse(limbs.front(), Fvector{3.f, 0.f, 1.f});
+    run(*world, 6.f);
+    int awake = 0;
+    float speed = 0.f;
+    for (BodyId limb : limbs)
+    {
+        awake += world->is_active(limb) ? 1 : 0;
+        Fvector v;
+        world->get_linear_velocity(limb, v);
+        speed = std::max(speed, v.magnitude());
+        CHECK(position(*world, limb).y > 0.f); // не провалилось сквозь землю
+    }
+    for (JointId j : joints)
+    {
+        Fvector a;
+        world->joint_angles(j, a);
+        CHECK(std::abs(a.x) < 0.7f + 3.f * deg);
+        CHECK(std::abs(a.y) < 0.5f + 3.f * deg);
+        CHECK(std::abs(a.z) < 0.3f + 3.f * deg);
+    }
+    MESSAGE("awake " << awake << ", max speed " << speed);
+    CHECK(speed < 0.05f);
+    CHECK(awake == 0);
+}
+
+// net266: сопротивление воздуха каждый шаг (как CJoltElement::BeforeStep) не мешает сну;
+// через add_force (EActivation::Activate) таймер сна сбрасывался и тело не засыпало никогда
+TEST_CASE("sleep: per-step drag keeps sleep, add_force does not")
+{
+    for (bool quiet : {true, false})
+    {
+        auto world = create_jolt_world({});
+        add_ground(*world);
+        const BodyId box = add_box(*world, Fvector{0.f, 1.f, 0.f});
+        for (int i = 0; i < int(4.f / dt); ++i)
+        {
+            Fvector v, w;
+            world->get_linear_velocity(box, v);
+            world->get_angular_velocity(box, w);
+            const Fvector f = Fvector().mul(v, -0.5f), t = Fvector().mul(w, -0.5f);
+            if (quiet)
+                world->add_drag(box, f, t);
+            else if (world->is_active(box))
+            {
+                world->add_force(box, f);
+                world->add_torque(box, t);
+            }
+            world->step(dt);
+        }
+        MESSAGE(std::string(quiet ? "add_drag" : "add_force") << ": awake " << world->is_active(box));
+        CHECK(world->is_active(box) == !quiet);
+    }
+}
+
+// net267: мотор сустава, как ODE (замер probe 27.09: hinge по +Y, пределы [-0.2, 1.2], мотор
+// FMax 100: скорость +1 ведёт угол ODE к 1.2, -1 - к -0.2; скорость угла - заданная). Так
+// двери ph_door закрываются и открываются set_max_force_and_velocity
+TEST_CASE("joint: motors drive the ODE angle (hinge, full, wheel, slider)")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    const auto angle = [](IWorld& w, JointId j, int i) {
+        Fvector a;
+        w.joint_angles(j, a);
+        return i == 0 ? a.x : (i == 1 ? a.y : a.z);
+    };
+    const auto run_s = [](IWorld& w, float s) {
+        for (int i = 0; i < int(std::lround(s / dt)); ++i)
+            w.step(dt);
+    };
+    SUBCASE("hinge")
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::hinge;
+        jd.axis0.set(1.f, 0.f, 0.f); // поперёк конечности: вокруг своей оси она "не движется" и засыпает
+        jd.limits[0] = {true, -0.2f, 1.2f};
+        const JointId j = world->create_joint(jd);
+        world->joint_motor(j, 0, 100.f, 1.f);
+        run_s(*world, 0.5f);
+        MESSAGE("hinge: 0.5 s at +1 -> " << angle(*world, j, 0));
+        CHECK(angle(*world, j, 0) == doctest::Approx(0.5f).epsilon(0.1));
+        run_s(*world, 1.5f);
+        CHECK(angle(*world, j, 0) == doctest::Approx(1.2f).epsilon(0.03));
+        world->joint_motor(j, 0, 100.f, -1.f);
+        run_s(*world, 3.f);
+        CHECK(angle(*world, j, 0) == doctest::Approx(-0.2f).epsilon(0.1));
+        world->joint_motor(j, 0, 0.f, 0.f); // свободна: толчок проворачивает
+        world->set_angular_velocity(limb, Fvector{-3.f, 0.f, 0.f}); // шарнир оставит ~1/4 (момент инерции у оси)
+        run_s(*world, 0.5f);
+        CHECK(angle(*world, j, 0) > 0.f);
+    }
+    SUBCASE("full (door, EulerJoint)")
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::full;
+        jd.axis0.set(1.f, 0.f, 0.f);
+        jd.axis2.set(0.f, 1.f, 0.f);
+        jd.limits[0] = {true, -0.2f, 1.2f};
+        jd.limits[1] = {true, 0.f, 0.f};
+        jd.limits[2] = {true, 0.f, 0.f};
+        const JointId j = world->create_joint(jd);
+        world->joint_motor(j, 0, 100.f, 1.f);
+        run_s(*world, 0.5f);
+        MESSAGE("full: 0.5 s at +1 -> " << angle(*world, j, 0));
+        CHECK(angle(*world, j, 0) == doctest::Approx(0.5f).epsilon(0.1));
+        run_s(*world, 1.5f);
+        CHECK(angle(*world, j, 0) == doctest::Approx(1.2f).epsilon(0.05));
+        world->joint_motor(j, 0, 100.f, -1.f);
+        run_s(*world, 3.f);
+        CHECK(angle(*world, j, 0) == doctest::Approx(-0.2f).epsilon(0.1));
+    }
+    SUBCASE("wheel: steering locked, spin by motor")
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::wheel;
+        jd.axis0.set(0.f, 0.f, 1.f); // руль
+        jd.axis2.set(1.f, 0.f, 0.f); // вращение
+        jd.limits[0] = {true, 0.f, 0.f};
+        const JointId j = world->create_joint(jd);
+        world->joint_motor(j, 1, 100.f, 2.f);
+        run_s(*world, 0.5f);
+        MESSAGE("wheel: spin " << angle(*world, j, 1) << ", steer " << angle(*world, j, 0));
+        CHECK(angle(*world, j, 1) == doctest::Approx(1.f).epsilon(0.1));
+        CHECK(std::abs(angle(*world, j, 0)) < 0.01f);
+        world->set_angular_velocity(limb, Fvector{0.f, 0.f, 3.f}); // руль заперт
+        run_s(*world, 0.2f);
+        CHECK(std::abs(angle(*world, j, 0)) < 0.02f);
+    }
+    SUBCASE("slider")
+    {
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::slider;
+        jd.axis0.set(1.f, 0.f, 0.f);
+        jd.limits[0] = {true, -0.1f, 0.3f};
+        jd.limits[1] = {true, 0.f, 0.f};
+        const JointId j = world->create_joint(jd);
+        world->joint_motor(j, 0, 500.f, 0.2f);
+        run_s(*world, 0.5f);
+        MESSAGE("slider: 0.5 s at +0.2 -> " << angle(*world, j, 0));
+        CHECK(angle(*world, j, 0) == doctest::Approx(0.1f).epsilon(0.15));
+        run_s(*world, 2.f);
+        CHECK(angle(*world, j, 0) == doctest::Approx(0.3f).epsilon(0.05));
+    }
+}
+
+// net273: лестница-пандус под низким перекрытием - как в Скадовске (Затон, замер cform 27.09):
+// пандус 38° (n = -0.62, 0.79), над его началом перекрытие нижнего этажа в 2.44 м от пола.
+// Цилиндр в 1.85 м (рост ODE по коробке) стоит на склоне кромкой дна - поднят на r*tg - и
+// упирается головой; рост как у персонажа ODE (шапка-сфера, колесо внизу) проходит
+TEST_CASE("character: ramp stair under a low ceiling (Skadovsk) - ODE-like height passes")
+{
+    const auto build = [](IWorld& world) {
+        const float top = 2.435f, x1 = 3.1f;
+        add_quads(world, {{-4.f, 0.f, -2.f}, {-4.f, 0.f, 2.f}, {0.f, 0.f, 2.f}, {0.f, 0.f, -2.f}, // пол
+                             {0.f, 0.f, -2.f}, {0.f, 0.f, 2.f}, {x1, top, 2.f}, {x1, top, -2.f}, // пандус
+                             {x1, top, -2.f}, {x1, top, 2.f}, {8.f, top, 2.f}, {8.f, top, -2.f}}); // верхний этаж
+        BodyDesc d; // перекрытие над началом пандуса: низ 2.436, край - в 0.36 м за началом
+        d.shape = ShapeType::box;
+        d.half_extents = {2.18f, 0.045f, 2.f};
+        d.position = {-1.82f, 2.481f, 0.f};
+        d.mass = 0.f;
+        world.create_body(d);
+    };
+    for (bool ode : {false, true})
+    {
+        auto world = create_jolt_world({});
+        build(*world);
+        world->step(ph_dt);
+        Walker w(*world, {-1.5f, 0.f, 0.f});
+        w.cv->set_capsule(0.35f, 0.575f, true); // 1.85 м, как у актёра
+        w.half0 = w.half_now = 0.575f;
+        w.ode_shape = ode;
+        w.in.wish_dir.set(1.f, 0.f, 0.f);
+        w.in.wish_speed = 3.8f;
+        int reached = -1;
+        for (int i = 0; i < 400 && reached < 0; ++i)
+        {
+            w.step();
+            if (w.pos().y > 2.3f)
+                reached = i;
+        }
+        MESSAGE(std::string(ode ? "ODE-like height" : "cylinder 1.85") << ": "
+                << std::string(reached < 0 ? "stuck" : "reached upper floor") << " at x " << w.pos().x << ", y "
+                << w.pos().y << ", t " << (reached < 0 ? 0.f : reached * ph_dt));
+        if (ode)
+            CHECK(reached >= 0);
+    }
+}
+
+// net273: та же лестница в самом Скадовске (level.cform Затона, XR_TEST_GAMEDATA): снизу, из
+// [0.6, -3.0, 29.55] по +X - на верхнюю палубу (-0.58) рост как у актёра, 1.85 м
+TEST_CASE("character: Skadovsk stair on zaton level.cform")
+{
+    const char* env = std::getenv("XR_TEST_GAMEDATA");
+    std::string root = env ? env : "";
+    if (root.size() >= 2 && root.front() == '"' && root.back() == '"')
+        root = root.substr(1, root.size() - 2);
+    if (root.empty())
+    {
+        MESSAGE("XR_TEST_GAMEDATA not set - skipped");
+        return;
+    }
+    if (root.back() != '\\' && root.back() != '/')
+        root += '/';
+    std::ifstream in(root + "levels/zaton/level.cform", std::ios::binary);
+    if (!in)
+    {
+        MESSAGE("no levels/zaton/level.cform - skipped");
+        return;
+    }
+    struct
+    {
+        u32 version, vert_count, tri_count;
+        float box[6];
+    } h;
+    in.read(reinterpret_cast<char*>(&h), sizeof(h));
+    REQUIRE(h.version == 4);
+    std::vector<Fvector> verts(h.vert_count);
+    std::vector<CDB::TRI> tris(h.tri_count);
+    in.read(reinterpret_cast<char*>(verts.data()), verts.size() * sizeof(Fvector));
+    in.read(reinterpret_cast<char*>(tris.data()), tris.size() * sizeof(CDB::TRI));
+    REQUIRE(in);
+    auto world = create_jolt_world({});
+    REQUIRE(add_level_static_mesh(*world, verts.data(), h.vert_count, tris.data(), h.tri_count).valid());
+    world->step(ph_dt);
+    RayHit hit;
+    REQUIRE(world->ray({0.6f, -2.f, 29.55f}, {0.f, -1.f, 0.f}, 3.f, hit));
+    Walker w(*world, hit.point);
+    w.cv->set_capsule(0.35f, 0.575f, true);
+    w.half0 = w.half_now = 0.575f;
+    w.ode_shape = true;
+    w.in.wish_dir.set(1.f, 0.f, 0.f);
+    w.in.wish_speed = 3.8f;
+    int reached = -1;
+    for (int i = 0; i < 400 && reached < 0; ++i)
+    {
+        w.step();
+        if (w.pos().y > -0.7f)
+            reached = i;
+    }
+    MESSAGE("Skadovsk stair: " << (reached < 0 ? std::string("stuck") : std::string("upper deck")) << " at x " << w.pos().x
+                               << ", y " << w.pos().y << ", t " << (reached < 0 ? 0.f : reached * ph_dt) << " s");
+    CHECK(reached >= 0);
+}
+
+// net274: крутая лестница с невидимым пандусом актёра (кран Затона: материал «fake», 57°) -
+// по пандусу актёр идёт (set_ramp_filter: земля до 70°), по такому же склону без пандуса - нет
+TEST_CASE("character: actor ramp material walkable up to 70 deg, same slope otherwise not")
+{
+    const float ang = 57.f * 3.14159265f / 180.f, run = 2.f, rise = run * std::tan(ang);
+    for (u16 mtl : {u16(80), u16(7)})
+    {
+        auto world = create_jolt_world({});
+        add_quads(*world, {{-4.f, 0.f, -2.f}, {-4.f, 0.f, 2.f}, {0.f, 0.f, 2.f}, {0.f, 0.f, -2.f},
+                              {run, rise, -2.f}, {run, rise, 2.f}, {run + 4.f, rise, 2.f}, {run + 4.f, rise, -2.f}});
+        add_quads(*world, {{0.f, 0.f, -2.f}, {0.f, 0.f, 2.f}, {run, rise, 2.f}, {run, rise, -2.f}}, mtl);
+        world->step(ph_dt);
+        Walker w(*world, {-1.5f, 0.f, 0.f});
+        w.cv->set_ramp_filter([](u16 m, void*) { return m == 80; }, nullptr, w.params.ramp_slope_cos);
+        w.cv->set_capsule(0.35f, 0.575f, true);
+        w.half0 = w.half_now = 0.575f;
+        w.ode_shape = true;
+        w.in.wish_dir.set(1.f, 0.f, 0.f);
+        w.in.wish_speed = 3.8f;
+        int reached = -1;
+        for (int i = 0; i < 400 && reached < 0; ++i)
+        {
+            w.step();
+            if (w.pos().y > rise - 0.1f)
+                reached = i;
+        }
+        MESSAGE("57 deg, material " << mtl << ": " << std::string(reached < 0 ? "stays" : "climbs") << ", y " << w.pos().y
+                                    << " of " << rise << ", t " << (reached < 0 ? 0.f : reached * ph_dt));
+        if (mtl == 80)
+            CHECK(reached >= 0);
+        else
+            CHECK(reached < 0);
+    }
+}
+
+// net274: порог 7 см шириной 10 см в дверном проёме (Затон, [121.9, -7.3, 183]): подъём на полную
+// ступеньку (0.45 м) упирается головой в перемычку 2.0 м - шаг ниже, на высоту упора
+TEST_CASE("character: doorway threshold under a lintel is stepped over")
+{
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    const auto box = [&](float x0, float x1, float y0, float y1, float z0, float z1) {
+        BodyDesc d;
+        d.shape = ShapeType::box;
+        d.half_extents = {(x1 - x0) * 0.5f, (y1 - y0) * 0.5f, (z1 - z0) * 0.5f};
+        d.position = {(x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f};
+        d.mass = 0.f;
+        world->create_body(d);
+    };
+    box(0.f, 0.1f, 0.f, 0.07f, -0.6f, 0.6f); // порог
+    box(-0.15f, 0.25f, 2.0f, 2.6f, -0.6f, 0.6f); // перемычка
+    box(-0.15f, 0.25f, 0.f, 2.6f, 0.6f, 1.2f); // косяки
+    box(-0.15f, 0.25f, 0.f, 2.6f, -1.2f, -0.6f);
+    world->step(ph_dt);
+    Walker w(*world, {-1.f, 0.f, 0.f});
+    w.cv->set_capsule(0.35f, 0.575f, true);
+    w.half0 = w.half_now = 0.575f;
+    w.ode_shape = true;
+    w.in.wish_dir.set(1.f, 0.f, 0.f);
+    w.in.wish_speed = 3.8f;
+    for (int i = 0; i < 150; ++i)
+        w.step();
+    MESSAGE("threshold: x " << w.pos().x << ", step-ups " << w.stepups);
+    CHECK(w.pos().x > 1.f);
+}
+
+// net276 (P3.4): нагрузка сустава - основа разлома (ODE: dJointFeedback)
+TEST_CASE("joint: load of a fixed joint - weight of a hanging part and a hit impulse")
+{
+    {
+        // часть 3 кг висит на суставе fixed у мира: сила - вес, момент - вес на плече 0.2 м
+        WorldDesc wd;
+        auto world = create_jolt_world(wd);
+        const BodyId limb = add_limb(*world);
+        JointDesc jd;
+        jd.body2 = limb;
+        jd.type = JointType::fixed;
+        jd.anchor.set(0.f, 0.f, 0.f);
+        const JointId joint = world->create_joint(jd);
+        for (int i = 0; i < 30; ++i)
+            world->step(dt);
+        world->activate(limb);
+        world->step(dt);
+        Fvector f, t;
+        REQUIRE(world->joint_load(joint, f, t));
+        CHECK(f.magnitude() == doctest::Approx(3.f * 9.81f).epsilon(0.05));
+        CHECK(t.magnitude() < 1.f); // центр масс под якорем - момента нет
+    }
+    {
+        // невесомость, две части 3 кг на fixed; удар 6 Н·с по одной вдоль линии центров: сустав
+        // передаёт половину за шаг - сила 3 / dt (ODE: F2·m1/(m1+m2), импульс удара / шаг)
+        WorldDesc wd;
+        wd.gravity.set(0.f, 0.f, 0.f);
+        auto world = create_jolt_world(wd);
+        const BodyId a = add_limb(*world, 1);
+        const BodyId b = add_limb(*world, 1, Fvector{0.f, -0.4f, 0.f});
+        JointDesc jd;
+        jd.body1 = a;
+        jd.body2 = b;
+        jd.type = JointType::fixed;
+        jd.anchor.set(0.f, -0.4f, 0.f);
+        const JointId joint = world->create_joint(jd);
+        world->step(dt);
+        world->add_impulse(b, Fvector{0.f, 6.f, 0.f});
+        world->step(dt);
+        Fvector f, t;
+        REQUIRE(world->joint_load(joint, f, t));
+        CHECK(f.magnitude() * dt == doctest::Approx(3.f).epsilon(0.1));
+        Fvector va, vb;
+        world->get_linear_velocity(a, va);
+        world->get_linear_velocity(b, vb);
+        CHECK(va.y == doctest::Approx(1.f).epsilon(0.05));
+        CHECK(vb.y == doctest::Approx(1.f).epsilon(0.05));
+    }
+}
+
+TEST_CASE("joint: set_group - parts of one group start to collide after a split")
+{
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    RigidDesc d;
+    SubShape s;
+    s.shape = ShapeType::box;
+    s.half_extents.set(0.2f, 0.2f, 0.2f);
+    d.shapes.push_back(s);
+    d.mass = 5.f;
+    d.group = 7;
+    d.position.set(0.f, 0.2f, 0.f);
+    const BodyId a = world->create_rigid(d);
+    d.position.set(0.1f, 0.25f, 0.f);
+    const BodyId b = world->create_rigid(d);
+    run(*world, 0.2f);
+    CHECK(std::abs(position(*world, b).x - position(*world, a).x) < 0.15f);
+    world->set_group(b, 0);
+    world->activate(a);
+    world->activate(b);
+    run(*world, 1.f);
+    CHECK(std::abs(position(*world, b).x - position(*world, a).x) > 0.35f);
+}
+
+// net276 (P3.4): скелет skelet_crash - 15 частей по 10 кг на ломких суставах fixed (порог ODE:
+// |сила| * 0.01 > 100). Лежит, падает с 0.3 м: нагрузка при ударе о землю ниже порога (сам не
+// рассыпается). Удар по кисти 120 Н·с: у ODE сила разлома 120 / шаг * 140 / 150 = 112 % порога;
+// решатель Jolt итерационный и размазывает его по шагам (пик ~60 %) - поэтому удары оболочка
+// считает формулой ODE (CJoltShell::CheckImpacts), а сустав - только для падений и столкновений
+TEST_CASE("joint: breakable skeleton on fixed joints - landing stays below the limit, a hit is smeared")
+{
+    constexpr float factor = 0.01f, break_force = 100.f;
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    struct Part
+    {
+        Fvector pos, half;
+        int parent;
+    };
+    // лежит на спине вдоль X, высота 0.3 м над землёй
+    const float y = 0.4f;
+    const std::vector<Part> parts = {
+        {{0.f, y, 0.f}, {0.12f, 0.08f, 0.15f}, -1}, // root (таз)
+        {{-0.3f, y, 0.1f}, {0.18f, 0.06f, 0.06f}, 0}, // нога л.
+        {{-0.7f, y, 0.1f}, {0.18f, 0.05f, 0.05f}, 1},
+        {{-0.95f, y, 0.1f}, {0.06f, 0.04f, 0.08f}, 2},
+        {{-0.3f, y, -0.1f}, {0.18f, 0.06f, 0.06f}, 0}, // нога п.
+        {{-0.7f, y, -0.1f}, {0.18f, 0.05f, 0.05f}, 4},
+        {{-0.95f, y, -0.1f}, {0.06f, 0.04f, 0.08f}, 5},
+        {{0.3f, y, 0.f}, {0.18f, 0.08f, 0.15f}, 0}, // торс
+        {{0.6f, y, 0.f}, {0.1f, 0.1f, 0.1f}, 7}, // голова
+        {{0.4f, y, 0.3f}, {0.05f, 0.05f, 0.14f}, 7}, // рука л.
+        {{0.4f, y, 0.58f}, {0.05f, 0.04f, 0.14f}, 9},
+        {{0.4f, y, 0.8f}, {0.06f, 0.03f, 0.08f}, 10},
+        {{0.4f, y, -0.3f}, {0.05f, 0.05f, 0.14f}, 7}, // рука п.
+        {{0.4f, y, -0.58f}, {0.05f, 0.04f, 0.14f}, 12},
+        {{0.4f, y, -0.8f}, {0.06f, 0.03f, 0.08f}, 13},
+    };
+    std::vector<BodyId> bodies;
+    std::vector<JointId> joints;
+    for (const Part& p : parts)
+    {
+        RigidDesc d;
+        SubShape s;
+        s.shape = ShapeType::box;
+        s.half_extents = p.half;
+        d.shapes.push_back(s);
+        d.position = p.pos;
+        d.mass = 10.f;
+        d.group = 5;
+        bodies.push_back(world->create_rigid(d));
+        if (p.parent >= 0)
+        {
+            JointDesc jd;
+            jd.body1 = bodies[p.parent];
+            jd.body2 = bodies.back();
+            jd.type = JointType::fixed;
+            jd.anchor = Fvector().add(p.pos, parts[p.parent].pos).mul(0.5f);
+            joints.push_back(world->create_joint(jd));
+        }
+    }
+    const auto peak = [&] {
+        float r = 0.f;
+        for (const JointId j : joints)
+        {
+            Fvector f, t;
+            if (world->joint_load(j, f, t))
+                r = std::max(r, f.magnitude() * factor / break_force);
+        }
+        return r;
+    };
+    float landing = 0.f;
+    for (int i = 0; i < 300; ++i)
+    {
+        world->step(ph_dt);
+        landing = std::max(landing, peak());
+    }
+    MESSAGE("landing peak " << landing * 100.f << "% of limit, rest y " << position(*world, bodies[0]).y);
+    CHECK(landing < 0.5f);
+    CHECK(position(*world, bodies[0]).y < 0.2f); // лёг
+    // удар по кисти 120 Н·с (пуля ODE: импульс / шаг в силу удара)
+    world->activate(bodies[11]);
+    world->add_impulse(bodies[11], Fvector{0.f, 20.f, 120.f});
+    float hit = 0.f;
+    for (int i = 0; i < 5; ++i)
+    {
+        world->step(ph_dt);
+        hit = std::max(hit, peak());
+    }
+    MESSAGE("hit peak " << hit * 100.f << "% of limit");
+    CHECK(hit > 0.3f); // сустав удар несёт,
+    CHECK(hit < 1.f); // но за шаг - не весь
+}
+
+// net277: луч по статике видит обе стороны треугольника и не видит подвижные тела
+TEST_CASE("ray_static: both sides of level triangles, no dynamic bodies")
+{
+    auto world = create_jolt_world({});
+    add_quads(*world, {{-5.f, 0.f, -5.f}, {-5.f, 0.f, 5.f}, {5.f, 0.f, 5.f}, {5.f, 0.f, -5.f}});
+    add_box(*world, Fvector{0.f, 1.f, 0.f});
+    RayHit hit;
+    // сверху: ящик пропущен, земля лицом к лучу
+    REQUIRE(world->ray_static(Fvector{0.f, 3.f, 0.f}, Fvector{0.f, -1.f, 0.f}, 5.f, hit));
+    CHECK(hit.point.y == doctest::Approx(0.f).epsilon(0.01));
+    CHECK(hit.normal.y > 0.9f);
+    // снизу: обратная сторона, нормаль та же (лицевая) - dir·normal > 0
+    REQUIRE(world->ray_static(Fvector{0.f, -1.f, 0.f}, Fvector{0.f, 1.f, 0.f}, 5.f, hit));
+    CHECK(hit.point.y == doctest::Approx(0.f).epsilon(0.01));
+    CHECK(hit.normal.y > 0.9f);
+}
+
+// net278: капсула видит подвижные тела (и кинематические), но не капсулы персонажей
+TEST_CASE("overlap_capsule: dynamic and kinematic bodies, not character capsules")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    auto world = create_jolt_world(wd);
+    const BodyId box = add_box(*world, Fvector{0.f, 1.f, 0.f});
+    BodyDesc cd;
+    cd.shape = ShapeType::capsule;
+    cd.radius = 0.3f;
+    cd.half_height = 0.5f;
+    cd.position.set(0.3f, 1.f, 0.f);
+    cd.kinematic = true;
+    cd.mass = 80.f;
+    world->create_body(cd); // капсула персонажа
+    IWorld::Overlap hits[4];
+    u32 n = world->overlap_capsule(Fvector{0.2f, 1.f, 0.f}, 0.3f, 0.5f, {}, hits, 4);
+    REQUIRE(n == 1);
+    CHECK(hits[0].body.value == box.value);
+    CHECK(!hits[0].kinematic);
+    world->set_fixed(box, true);
+    n = world->overlap_capsule(Fvector{0.2f, 1.f, 0.f}, 0.3f, 0.5f, {}, hits, 4);
+    REQUIRE(n == 1);
+    CHECK(hits[0].kinematic);
+    CHECK(world->overlap_capsule(Fvector{3.f, 1.f, 0.f}, 0.3f, 0.5f, {}, hits, 4) == 0);
+}
+
+// net280: TryPosition НПС - проход капсулы видит тела и капсулы персонажей, статику - нет
+TEST_CASE("cast_capsule_dynamic: bodies and characters block, static does not")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    auto world = create_jolt_world(wd);
+    // стена статики поперёк пути
+    add_quads(*world, {{2.f, 0.f, -5.f}, {2.f, 3.f, -5.f}, {2.f, 3.f, 5.f}, {2.f, 0.f, 5.f}});
+    IWorld::CastHit hit;
+    CHECK(!world->cast_capsule_dynamic(Fvector{0.f, 1.f, 0.f}, Fvector{4.f, 0.f, 0.f}, 0.3f, 0.5f, {}, hit));
+    const BodyId box = add_box(*world, Fvector{3.f, 1.f, 0.f});
+    REQUIRE(world->cast_capsule_dynamic(Fvector{0.f, 1.f, 0.f}, Fvector{4.f, 0.f, 0.f}, 0.3f, 0.5f, {}, hit));
+    CHECK(hit.body.value == box.value);
+    CHECK(!hit.character);
+    CHECK(hit.fraction == doctest::Approx((3.f - 0.25f - 0.3f) / 4.f).epsilon(0.05));
+    BodyDesc cd;
+    cd.shape = ShapeType::capsule;
+    cd.radius = 0.3f;
+    cd.half_height = 0.5f;
+    cd.position.set(1.f, 1.f, 0.f);
+    cd.kinematic = true;
+    cd.mass = 80.f;
+    const BodyId npc = world->create_body(cd);
+    REQUIRE(world->cast_capsule_dynamic(Fvector{0.f, 1.f, 0.f}, Fvector{4.f, 0.f, 0.f}, 0.3f, 0.5f, {}, hit));
+    CHECK(hit.character);
+    // своя капсула - не видна
+    REQUIRE(world->cast_capsule_dynamic(Fvector{1.f, 1.f, 0.f}, Fvector{3.f, 0.f, 0.f}, 0.3f, 0.5f, npc, hit));
+    CHECK(hit.body.value == box.value);
+}
+
+// net283: подъём в катакомбах Затона - бугристый пол 42-55°. При пределе наклона 45° (как в
+// Source) капсула соскальзывает и стоит (прогон 27.09: «сложности с такими поверхностями»); у
+// ODE актёр его брал. С ph_mv_slope 55 - наверху за ~1.5 с
+TEST_CASE("character: Zaton catacombs climb (bumpy 42-55 deg floor)")
+{
+    const char* env = std::getenv("XR_TEST_GAMEDATA");
+    std::string root = env ? env : "";
+    if (root.empty())
+    {
+        MESSAGE("XR_TEST_GAMEDATA not set - skipped");
+        return;
+    }
+    if (root.back() != '\\' && root.back() != '/')
+        root += '/';
+    std::ifstream in(root + "levels/zaton/level.cform", std::ios::binary);
+    if (!in)
+    {
+        MESSAGE("no levels/zaton/level.cform - skipped");
+        return;
+    }
+    struct
+    {
+        u32 version, vert_count, tri_count;
+        float box[6];
+    } h;
+    in.read(reinterpret_cast<char*>(&h), sizeof(h));
+    REQUIRE(h.version == 4);
+    std::vector<Fvector> verts(h.vert_count);
+    std::vector<CDB::TRI> tris(h.tri_count);
+    in.read(reinterpret_cast<char*>(verts.data()), verts.size() * sizeof(Fvector));
+    in.read(reinterpret_cast<char*>(tris.data()), tris.size() * sizeof(CDB::TRI));
+    REQUIRE(in);
+    auto world = create_jolt_world({});
+    REQUIRE(add_level_static_mesh(*world, verts.data(), h.vert_count, tris.data(), h.tri_count).valid());
+    world->step(ph_dt);
+    const Fvector a{-130.8f, 0.f, -218.3f}, b{-122.9f, 0.f, -223.6f}; // путь актёра из лога прогона
+    Fvector start;
+    start.lerp(a, b, 0.3f);
+    RayHit hit;
+    REQUIRE(world->ray({start.x, -10.3f, start.z}, {0.f, -1.f, 0.f}, 3.f, hit));
+    for (float slope : {45.f, 55.f})
+    {
+        Walker w(*world, hit.point);
+        w.params.max_slope_cos = std::cos(slope * 3.14159265f / 180.f);
+        w.cv->set_max_slope(w.params.max_slope_cos);
+        w.in.wish_dir.sub(b, a);
+        w.in.wish_dir.y = 0.f;
+        w.in.wish_dir.normalize();
+        w.in.wish_speed = 3.8f;
+        int reached = -1;
+        for (int i = 0; i < 600 && reached < 0; ++i)
+        {
+            w.step();
+            if (w.pos().y > -8.2f)
+                reached = i;
+        }
+        MESSAGE("catacombs, slope " << slope << ": " << (reached < 0 ? std::string("stuck") : std::string("up"))
+                                    << " at y " << w.pos().y << ", t " << (reached < 0 ? 0.f : reached * ph_dt) << " s");
+        if (slope < 50.f)
+            CHECK(reached < 0); // замер: так было в игре
+        else
+            CHECK(reached >= 0);
+    }
+}
+
+// net285 (P3.6): CollideAll оболочки Jolt - глубина кости в земле (анимация смерти у ODE по ней
+// останавливается и переходит в рэгдолл); тела своей группы не в счёт
+TEST_CASE("collide_capsule_static: capsule in a pillar (back faces too), bodies ignored")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    auto world = create_jolt_world(wd);
+    add_quads(*world, {{-5.f, 0.f, -5.f}, {-5.f, 0.f, 5.f}, {5.f, 0.f, 5.f}, {5.f, 0.f, -5.f}});
+    // стена опоры: плоскость x = 1 лицом к -x (сквозь неё с обратной стороны)
+    add_quads(*world, {{1.f, 0.f, -5.f}, {1.f, 5.f, -5.f}, {1.f, 5.f, 5.f}, {1.f, 0.f, 5.f}});
+    IWorld::BodyContact c;
+    // над землёй, далеко от стены - нет
+    CHECK_FALSE(world->collide_capsule_static(Fvector{0.f, 1.2f, 0.f}, 0.3f, 0.6f, c));
+    // перед стеной на 20 см в неё
+    REQUIRE(world->collide_capsule_static(Fvector{0.9f, 1.2f, 0.f}, 0.3f, 0.6f, c));
+    CHECK(c.is_static);
+    CHECK(c.depth == doctest::Approx(0.2f).epsilon(0.1));
+    // за стеной (с обратной стороны), тоже на 20 см - видно
+    REQUIRE(world->collide_capsule_static(Fvector{1.1f, 1.2f, 0.f}, 0.3f, 0.6f, c));
+    CHECK(c.depth > 0.15f);
+    // подвижное тело не в счёт
+    RigidDesc d;
+    SubShape s;
+    s.shape = ShapeType::box;
+    s.half_extents.set(0.5f, 0.5f, 0.5f);
+    d.shapes.push_back(s);
+    d.mass = 3.f;
+    d.position.set(-2.f, 1.2f, 0.f);
+    world->create_rigid(d);
+    CHECK_FALSE(world->collide_capsule_static(Fvector{-2.f, 1.2f, 0.f}, 0.3f, 0.6f, c));
+}
+
+TEST_CASE("collide_body: penetration into level and other bodies, own group ignored")
+{
+    WorldDesc wd;
+    wd.gravity.set(0.f, 0.f, 0.f);
+    auto world = create_jolt_world(wd);
+    add_quads(*world, {{-5.f, 0.f, -5.f}, {-5.f, 0.f, 5.f}, {5.f, 0.f, 5.f}, {5.f, 0.f, -5.f}});
+    RigidDesc d;
+    SubShape s;
+    s.shape = ShapeType::box;
+    s.half_extents.set(0.1f, 0.2f, 0.1f);
+    d.shapes.push_back(s);
+    d.mass = 3.f;
+    d.group = 4;
+    d.position.set(0.f, 0.15f, 0.f); // на 5 см в земле
+    const BodyId limb = world->create_rigid(d);
+    d.position.set(0.15f, 0.5f, 0.f); // своя группа, пересекается
+    world->create_rigid(d);
+    IWorld::BodyContact c[8];
+    u32 n = world->collide_body(limb, c, 8);
+    REQUIRE(n == 1);
+    CHECK(c[0].is_static);
+    CHECK(c[0].depth == doctest::Approx(0.05f).epsilon(0.1));
+    CHECK(c[0].normal.y > 0.9f);
+    d.group = 5; // чужая
+    d.position.set(-0.15f, 0.5f, 0.f);
+    world->create_rigid(d);
+    n = world->collide_body(limb, c, 8);
+    CHECK(n == 2);
+}
+
+// net299 (P5): коллизия камеры актёра с предметами Jolt - бокс против мира: статика и тела по
+// отдельности, капсулы персонажей не в счёт, нормаль - от тела к боксу, поворот бокса - осями Fmatrix
+TEST_CASE("physics: collide_box - statics and bodies apart, characters skipped, rotated box")
+{
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    BodyDesc crate;
+    crate.shape = ShapeType::box;
+    crate.half_extents = {0.5f, 0.5f, 0.5f};
+    crate.position = {3.f, 0.5f, 0.f};
+    crate.mass = 10.f;
+    crate.user = 77;
+    const BodyId crate_id = world->create_body(crate);
+    BodyDesc npc;
+    npc.shape = ShapeType::capsule;
+    npc.radius = 0.4f;
+    npc.half_height = 0.5f;
+    npc.position = {-3.f, 1.f, 0.f};
+    npc.kinematic = true; // create_body: кинематическое - капсула персонажа
+    world->create_body(npc);
+
+    Fmatrix xf;
+    xf.identity();
+    Fvector half{0.2f, 0.2f, 0.2f};
+    IWorld::BodyContact out[8];
+
+    // бокс в полу: статика - да, тела - нет
+    xf.c.set(0.f, 0.1f, 0.f);
+    CHECK(world->collide_box(xf, half, true, false, out, 8) == 1);
+    CHECK(out[0].is_static);
+    CHECK(out[0].normal.y > 0.9f);
+    CHECK(out[0].depth == doctest::Approx(0.1f).epsilon(0.05));
+    CHECK(world->collide_box(xf, half, false, true, out, 8) == 0);
+
+    // бокс вошёл в ящик сбоку на 0.1: тело, нормаль от ящика к боксу (-x)
+    xf.c.set(3.f - 0.5f - 0.2f + 0.1f, 0.5f, 0.f);
+    const u32 n = world->collide_box(xf, half, false, true, out, 8);
+    REQUIRE(n == 1);
+    CHECK(out[0].body == crate_id);
+    CHECK(out[0].user == 77);
+    CHECK_FALSE(out[0].is_static);
+    CHECK(out[0].normal.x < -0.9f);
+    CHECK(out[0].depth == doctest::Approx(0.1f).epsilon(0.05));
+
+    // капсула персонажа не в счёт
+    xf.c.set(-3.f, 1.f, 0.f);
+    CHECK(world->collide_box(xf, half, false, true, out, 8) == 0);
+
+    // длинный тонкий бокс (полуразмер 1 по оси k), повёрнутый так, что k смотрит вдоль x: достаёт до
+    // ящика; без поворота - нет
+    xf.identity();
+    xf.c.set(1.8f, 0.5f, 0.f);
+    const Fvector thin{0.05f, 0.05f, 1.f};
+    CHECK(world->collide_box(xf, thin, false, true, out, 8) == 0);
+    xf.i.set(0.f, 0.f, -1.f);
+    xf.j.set(0.f, 1.f, 0.f);
+    xf.k.set(1.f, 0.f, 0.f);
+    CHECK(world->collide_box(xf, thin, false, true, out, 8) == 1);
+}
+
+// net305: бокс активации на Jolt - resolve_box. Пол и стена - одна сетка (касания по треугольникам:
+// угол за одну-две итерации), ящик - тело (сам не сдвигается), фильтр - касание не в счёт, зажатый
+// между стенами - не разрешён, остаётся на лучшем месте
+TEST_CASE("physics: resolve_box - corner of one mesh, body, filter, squeezed")
+{
+    auto world = create_jolt_world({});
+    add_quads(*world, {{-10.f, 0.f, -10.f}, {-10.f, 0.f, 10.f}, {10.f, 0.f, 10.f}, {10.f, 0.f, -10.f}, // пол
+                          {1.f, 0.f, -10.f}, {1.f, 0.f, 10.f}, {1.f, 5.f, 10.f}, {1.f, 5.f, -10.f}}); // стена -x
+    const Fvector half{0.3f, 0.3f, 0.3f};
+    Fmatrix xf;
+    xf.identity();
+
+    // в полу и в стене на 0.1
+    xf.c.set(0.8f, 0.2f, 0.f);
+    ResolveBoxResult r = resolve_box(*world, xf, half, 2.f, nullptr, nullptr);
+    CHECK(r.resolved);
+    CHECK(r.iterations <= 3);
+    CHECK(xf.c.x == doctest::Approx(0.7f).epsilon(0.02));
+    CHECK(xf.c.y == doctest::Approx(0.3f).epsilon(0.02));
+    CHECK(std::abs(xf.c.z) < 0.01f);
+    MESSAGE("resolve_box corner: it " << r.iterations << ", shift " << r.shift.x << " " << r.shift.y);
+
+    // ящик - тело: бокс выходит из него, ящик на месте
+    BodyDesc crate;
+    crate.shape = ShapeType::box;
+    crate.half_extents = {0.5f, 0.5f, 0.5f};
+    crate.position = {-3.f, 0.5f, 0.f};
+    crate.mass = 10.f;
+    crate.user = 77;
+    const BodyId crate_id = world->create_body(crate);
+    xf.c.set(-3.f + 0.5f + 0.3f - 0.1f, 0.5f, 0.f);
+    r = resolve_box(*world, xf, half, 2.f, nullptr, nullptr);
+    CHECK(r.resolved);
+    CHECK(xf.c.x == doctest::Approx(-2.2f).epsilon(0.02));
+    Fvector crate_pos;
+    world->get_position(crate_id, crate_pos);
+    CHECK(crate_pos.x == doctest::Approx(-3.f));
+
+    // фильтр: ящик не в счёт - сдвига нет
+    xf.c.set(-3.f + 0.5f + 0.3f - 0.1f, 0.5f, 0.f);
+    r = resolve_box(
+        *world, xf, half, 2.f, [](const IWorld::BodyContact& c, void*) { return c.user == 77; }, nullptr);
+    CHECK(r.resolved);
+    CHECK(r.iterations == 1);
+    CHECK(r.shift.magnitude() < 0.001f);
+
+    // зажат между стенами (просвет 0.4, бокс 0.6): не разрешён, место конечное и рядом
+    BodyDesc wall;
+    wall.shape = ShapeType::box;
+    wall.half_extents = {0.25f, 3.f, 1.f};
+    wall.mass = 0.f;
+    wall.position = {5.f - 0.45f, 3.f, 0.f};
+    world->create_body(wall);
+    wall.position = {5.f + 0.45f, 3.f, 0.f};
+    world->create_body(wall);
+    xf.c.set(5.f, 2.f, 0.f);
+    r = resolve_box(*world, xf, half, 2.f, nullptr, nullptr);
+    CHECK_FALSE(r.resolved);
+    CHECK(r.depth > 0.01f);
+    CHECK(_valid(xf.c));
+    CHECK(xf.c.distance_to(Fvector{5.f, 2.f, 0.f}) <= 2.f + 0.3f);
+    MESSAGE("resolve_box squeezed: it " << r.iterations << ", depth " << r.depth << ", shift " << r.shift.magnitude());
+}
+
+// net306: чувства персонажа - все касания капсулы со статикой, обе стороны: пол и вода (своя сетка,
+// свой материал) - оба, у воды - её треугольник, материал и высота касания
+TEST_CASE("physics: collide_capsule_static_hits - floor and water, both sides")
+{
+    auto world = create_jolt_world({});
+    add_quads(*world, {{-10.f, 0.f, -10.f}, {-10.f, 0.f, 10.f}, {10.f, 0.f, 10.f}, {10.f, 0.f, -10.f}}, 1);
+    add_quads(*world, {{-10.f, 0.3f, -10.f}, {-10.f, 0.3f, 10.f}, {10.f, 0.3f, 10.f}, {10.f, 0.3f, -10.f}}, 5);
+    IWorld::BodyContact c[16];
+    // капсула r 0.3, половина 0.5: низ на -0.05 (в полу), вода на 0.3 - посередине нижнего шара
+    const u32 n = world->collide_capsule_static_hits({0.f, 0.75f, 0.f}, 0.3f, 0.5f, c, 16);
+    bool floor = false, water = false;
+    for (u32 i = 0; i < n; ++i)
+    {
+        if (c[i].material == 1)
+            floor = true;
+        if (c[i].material == 5)
+        {
+            water = true;
+            CHECK(c[i].triangle != u32(-1));
+            CHECK(c[i].position.y == doctest::Approx(0.3f).epsilon(0.02));
+        }
+    }
+    CHECK(floor);
+    CHECK(water);
+    // над водой - ничего
+    CHECK(world->collide_capsule_static_hits({0.f, 2.f, 0.f}, 0.3f, 0.5f, c, 16) == 0);
+}
+
+// net301 (§2.9): машины на Jolt, шаг 1 - прототип. Параметры - «по мощности» из ltx (VehicleTuning.h),
+// кузов и колёса - как у Нивы мода TMCoP (veh_niva_u_01: кузов 1500 кг + кости, колёса ±0.75 м, оси
+// +1.43 / -0.93 м, радиус 0.34-0.38). Замеры (MESSAGE): разгон 0-60, максимальная скорость, тормоз,
+// радиус разворота, опрокидывание боковым толчком, подъём на склон. На ODE (net256) та же Нива упиралась
+// в 18 км/ч.
+namespace
+{
+XrCarSpec niva_spec()
+{
+    XrCarSpec s;
+    s.power_hp = 75.f;
+    s.max_power_rpm = 4000.f;
+    s.max_torque_rpm = 3000.f;
+    s.max_rpm = 5000.f;
+    s.idle_rpm = 850.f;
+    s.gears = {4.73f, 3.29f, 2.39f, 1.96f};
+    s.reverse = 2.73f;
+    s.mass = 1600.f;
+    s.wheel_radius = 0.36f;
+    s.drag_area = 0.45f * 1.68f * 1.4f; // Cd x ширина x высота кузова
+    return s;
+}
+
+struct TestCar
+{
+    BodyId body;
+    std::unique_ptr<IVehicle> vehicle;
+    CarTuning tuning;
+};
+
+TestCar make_niva(IWorld& world, const Fvector& at, const Fquaternion& rot = {0.f, 0.f, 0.f, 1.f},
+    bool anti_roll = true, bool four_wd = true)
+{
+    TestCar car;
+    const XrCarSpec spec = niva_spec();
+    car.tuning = car_tuning(spec);
+    RigidDesc d;
+    SubShape box;
+    box.shape = ShapeType::box;
+    box.half_extents = {0.84f, 0.45f, 1.9f};
+    box.position = {0.f, 1.0f, 0.25f};
+    d.shapes.push_back(box);
+    d.position = at;
+    d.rotation = rot;
+    d.mass = spec.mass;
+    d.has_center_of_mass = true;
+    d.center_of_mass = {0.f, 0.7f, 0.25f};
+    d.linear_damping = 0.f;
+    d.angular_damping = 0.05f;
+    car.body = world.create_rigid(d);
+
+    VehicleDesc v;
+    const float wheel_y = 0.343f, radius = spec.wheel_radius;
+    const float frequency = 1.5f, max_len = 0.3f;
+    const float rest = max_len - 9.81f / ((2.f * 3.14159265f * frequency) * (2.f * 3.14159265f * frequency));
+    const Fvector centers[4] = {{-0.75f, wheel_y, 1.43f}, {0.75f, wheel_y, 1.43f}, {-0.75f, wheel_y, -0.93f},
+        {0.75f, wheel_y, -0.93f}};
+    for (int i = 0; i < 4; ++i)
+    {
+        VehicleWheelDesc w;
+        w.position = Fvector().add(centers[i], Fvector{0.f, rest, 0.f});
+        w.radius = radius;
+        w.width = 0.2f;
+        w.suspension_min = 0.05f;
+        w.suspension_max = max_len;
+        w.frequency = frequency;
+        w.damping = 0.5f;
+        w.max_steer = i < 2 ? 0.6f : 0.f; // ~35°
+        w.max_brake = car.tuning.brake_torque;
+        w.max_hand_brake = i < 2 ? 0.f : car.tuning.hand_brake_torque;
+        v.wheels.push_back(w);
+    }
+    VehicleDifferentialDesc front{0, 1, car.tuning.differential_ratio, four_wd ? 0.5f : 0.f, 1.4f};
+    VehicleDifferentialDesc rear{2, 3, car.tuning.differential_ratio, four_wd ? 0.5f : 1.f, 1.4f};
+    if (four_wd)
+        v.differentials = {front, rear};
+    else
+        v.differentials = {rear};
+    if (anti_roll)
+        v.anti_roll = {{0, 1}, {2, 3}};
+    v.anti_roll_stiffness = 4000.f;
+    v.max_torque = car.tuning.max_torque;
+    v.min_rpm = car.tuning.min_rpm;
+    v.max_rpm = car.tuning.max_rpm;
+    for (const auto& pt : car.tuning.curve)
+        v.torque_curve.emplace_back(pt[0], pt[1]);
+    v.gears = car.tuning.gears;
+    v.reverse = {car.tuning.reverse};
+    v.shift_up_rpm = car.tuning.shift_up_rpm;
+    v.shift_down_rpm = car.tuning.shift_down_rpm;
+    v.drag_area = spec.drag_area;
+    v.engine_inertia = car.tuning.engine_inertia;
+    v.ground_friction = [](u16, void*) { return 1.f; }; // земля и асфальт игры: fPHFriction ~1
+    car.vehicle = world.create_vehicle(car.body, v);
+    return car;
+}
+
+Fvector body_up(IWorld& world, BodyId id)
+{
+    Fquaternion q;
+    Fvector p;
+    world.get_rotation(id, q);
+    world.get_position(id, p);
+    return xform_from_rotation(q, p).j;
+}
+
+BodyId add_plain(IWorld& world)
+{
+    BodyDesc g;
+    g.shape = ShapeType::box;
+    g.half_extents = {3000.f, 0.5f, 3000.f};
+    g.position = {0.f, -0.5f, 0.f};
+    g.mass = 0.f;
+    g.material = 1;
+    return world.create_body(g);
+}
+} // namespace
+
+TEST_CASE("vehicle: tuning by power - Niva of TMCoP")
+{
+    const CarTuning t = car_tuning(niva_spec());
+    MESSAGE("Niva: torque " << t.max_torque << " N*m, top " << t.top_speed * 3.6f << " km/h, final drive "
+                            << t.differential_ratio << ", shift " << t.shift_down_rpm << "-" << t.shift_up_rpm
+                            << ", brake " << t.brake_torque << " N*m, gears " << t.gears[0] << "/" << t.gears[1] << "/"
+                            << t.gears[2] << "/" << t.gears[3] << " R " << t.reverse);
+    CHECK(t.max_torque > 130.f);
+    CHECK(t.max_torque < 170.f);
+    CHECK(t.top_speed * 3.6f > 110.f);
+    CHECK(t.top_speed * 3.6f < 160.f);
+    CHECK(t.differential_ratio > 1.f);
+    CHECK(t.differential_ratio < 5.f);
+    for (int i = 1; i < 5; ++i)
+        CHECK(t.curve[i][0] > t.curve[i - 1][0]);
+    // ключ max_speed перекрывает расчёт
+    XrCarSpec s = niva_spec();
+    s.max_speed_kmh = 90.f;
+    CHECK(car_tuning(s).top_speed == doctest::Approx(25.f));
+}
+
+TEST_CASE("vehicle: Niva on Jolt - rest, 0-60, top speed, brake, turn")
+{
+    auto world = create_jolt_world({});
+    add_plain(*world);
+    const float step = 1.f / 60.f;
+    TestCar car = make_niva(*world, {0.f, 0.05f, 0.f});
+    REQUIRE(car.vehicle);
+    REQUIRE(car.vehicle->wheel_count() == 4);
+
+    // стоит на всех колёсах, без дрожи
+    run(*world, 2.f);
+    for (u32 i = 0; i < 4; ++i)
+        CHECK(car.vehicle->wheel_contact(i));
+    Fvector v;
+    world->get_linear_velocity(car.body, v);
+    CHECK(v.magnitude() < 0.05f);
+    Fvector p0;
+    world->get_position(car.body, p0);
+    MESSAGE("rest: body y " << p0.y << ", suspension " << car.vehicle->wheel_suspension(0) << " / "
+                            << car.vehicle->wheel_suspension(2));
+
+    // разгон в пол по прямой
+    float t = 0.f, t60 = -1.f, t100 = -1.f;
+    int max_gear = 0;
+    while (t < 60.f)
+    {
+        car.vehicle->set_input(1.f, 0.f, 0.f, 0.f);
+        world->step(step);
+        t += step;
+        const float kmh = car.vehicle->forward_speed() * 3.6f;
+        if (t60 < 0.f && kmh >= 60.f)
+            t60 = t;
+        if (t100 < 0.f && kmh >= 100.f)
+            t100 = t;
+        max_gear = std::max(max_gear, car.vehicle->gear());
+    }
+    const float top = car.vehicle->forward_speed() * 3.6f;
+    MESSAGE("0-60 " << t60 << " s, 0-100 " << t100 << " s, speed at 60 s " << top << " km/h (by power "
+                    << car.tuning.top_speed * 3.6f << "), gear " << car.vehicle->gear() << ", rpm "
+                    << car.vehicle->engine_rpm());
+    CHECK(t60 > 0.f);
+    CHECK(t60 < 20.f);
+    CHECK(max_gear >= int(car.tuning.gears.size()) - 1);
+    CHECK(top > 0.75f * car.tuning.top_speed * 3.6f);
+    CHECK(top < 1.15f * car.tuning.top_speed * 3.6f);
+
+    // торможение в пол
+    Fvector from;
+    world->get_position(car.body, from);
+    const float v0 = car.vehicle->forward_speed();
+    float tb = 0.f;
+    while (car.vehicle->forward_speed() > 0.2f && tb < 30.f)
+    {
+        car.vehicle->set_input(0.f, 0.f, 1.f, 0.f);
+        world->step(step);
+        tb += step;
+    }
+    Fvector to;
+    world->get_position(car.body, to);
+    const float dist = to.distance_to(from);
+    MESSAGE("brake from " << v0 * 3.6f << " km/h: " << dist << " m, " << tb << " s (" << v0 / tb / 9.81f
+                          << " g)");
+    CHECK(tb < 15.f);
+    CHECK(v0 / tb > 0.6f * 9.81f); // в среднем больше 0.6 g
+
+    // разворот: 20 км/ч, руль до упора вправо
+    t = 0.f;
+    while (car.vehicle->forward_speed() * 3.6f < 20.f && t < 20.f)
+    {
+        car.vehicle->set_input(0.5f, 0.f, 0.f, 0.f);
+        world->step(step);
+        t += step;
+    }
+    float radius_sum = 0.f;
+    int radius_n = 0;
+    for (t = 0.f; t < 6.f; t += step)
+    {
+        const float kmh = car.vehicle->forward_speed() * 3.6f;
+        car.vehicle->set_input(kmh < 20.f ? 0.3f : 0.f, 1.f, 0.f, 0.f);
+        world->step(step);
+        Fvector w;
+        world->get_angular_velocity(car.body, w);
+        if (t > 3.f && std::abs(w.y) > 0.05f)
+        {
+            radius_sum += car.vehicle->forward_speed() / std::abs(w.y);
+            ++radius_n;
+        }
+    }
+    const float radius = radius_n ? radius_sum / radius_n : 0.f;
+    Fvector wy;
+    world->get_angular_velocity(car.body, wy);
+    MESSAGE("turn at 20 km/h, full lock: radius " << radius << " m, yaw " << wy.y << " rad/s (right: positive)");
+    CHECK(radius > 3.5f);
+    CHECK(radius < 12.f);
+    // руль +1 - вправо в осях X-Ray (левые: x вправо, y вверх, z вперёд): курс поворачивает от +Z к +X,
+    // вокруг Y - положительно (net302; в net301 знак был Jolt - уводило влево)
+    CHECK(wy.y > 0.f);
+    float steer = 0.f, angle = 0.f, spin = 0.f;
+    car.vehicle->wheel_state(0, steer, angle, spin);
+    CHECK(steer > 0.f); // + к +X
+    CHECK(spin > 0.f); // едет вперёд
+    CHECK(body_up(*world, car.body).y > 0.9f);
+}
+
+TEST_CASE("vehicle: Niva - side push (roll-over) and a slope")
+{
+    // боковой толчок стоящей машине: 2, 4, 6 м/с в центр масс и в крышу
+    for (const float dv : {2.f, 4.f, 6.f})
+    {
+        auto world = create_jolt_world({});
+        add_plain(*world);
+        TestCar car = make_niva(*world, {0.f, 0.05f, 0.f});
+        run(*world, 1.f);
+        Fvector roof;
+        world->get_position(car.body, roof);
+        roof.y += 1.4f;
+        world->add_impulse_at(car.body, Fvector{dv * 1600.f, 0.f, 0.f}, roof);
+        run(*world, 4.f);
+        const float up = body_up(*world, car.body).y;
+        MESSAGE("side push " << dv << " m/s at the roof: up.y " << up << std::string(up < 0.5f ? " - rolled over" : ""));
+        if (dv <= 2.f)
+            CHECK(up > 0.9f);
+    }
+
+    // склоны 15°, 25°, 35°: с места в пол, 12 с - заехал ли на 10 м вверх по склону
+    for (const float deg : {15.f, 25.f, 35.f})
+    {
+        auto world = create_jolt_world({});
+        add_plain(*world);
+        const float a = deg * 3.14159265f / 180.f;
+        BodyDesc ramp;
+        ramp.shape = ShapeType::box;
+        ramp.half_extents = {5.f, 0.5f, 30.f};
+        // наклон вверх по +Z: поворот вокруг X на -a
+        ramp.rotation = Fquaternion{-std::sin(a / 2.f), 0.f, 0.f, std::cos(a / 2.f)};
+        ramp.position = {0.f, 30.f * std::sin(a) - 0.5f * std::cos(a), 30.f * std::cos(a)};
+        ramp.mass = 0.f;
+        ramp.material = 1;
+        world->create_body(ramp);
+        TestCar car = make_niva(*world, {0.f, 0.05f, -6.f});
+        run(*world, 1.f);
+        float t = 0.f, top_y = 0.f;
+        while (t < 12.f)
+        {
+            car.vehicle->set_input(1.f, 0.f, 0.f, 0.f);
+            world->step(1.f / 60.f);
+            t += 1.f / 60.f;
+            Fvector p;
+            world->get_position(car.body, p);
+            top_y = std::max(top_y, p.y);
+        }
+        MESSAGE("slope " << deg << " deg: climbed " << top_y << " m up, speed " << car.vehicle->forward_speed() * 3.6f
+                         << " km/h, gear " << car.vehicle->gear());
+        if (deg <= 25.f) // на 25° - до верха склона (12.7 м)
+            CHECK(top_y > 12.f);
+    }
 }

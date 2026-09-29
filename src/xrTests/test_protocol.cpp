@@ -189,7 +189,7 @@ UpgradeView random_upgrade_view(Rng& r)
 PresentCmd random_present(Rng& r)
 {
     PresentCmd c;
-    c.op = static_cast<PresentOp>(1 + r.below(18));
+    c.op = static_cast<PresentOp>(1 + r.below(20));
     switch (c.op)
     {
     case PresentOp::hide_indicators:
@@ -229,6 +229,8 @@ PresentCmd random_present(Rng& r)
         c.id = r.int32();
         break;
     case PresentOp::set_actor_position: c.pos = { r.real(), r.real(), r.real() }; break;
+    case PresentOp::start_tutorial:     c.name = r.text(); c.id = s32(r.below(100000)); break; // net319, net321
+    case PresentOp::stop_tutorial:      c.name = r.text(); break;
     }
     return c;
 }
@@ -279,7 +281,7 @@ void check_round_trip(Make make, u32 iterations = 200)
 
 // ------------------------------------------------------------------ реестр
 
-static_assert(player_msg_count == 8);
+static_assert(player_msg_count == 12);
 static_assert(event_of<UseObject> == GE_PLAYER_USE_OBJECT);
 static_assert(event_of<DialogSelect> == GE_PLAYER_DIALOG_SELECT);
 static_assert(event_of<DialogClose> == GE_PLAYER_DIALOG_CLOSE);
@@ -289,6 +291,13 @@ static_assert(event_of<TradeIntent> == GE_PLAYER_TRADE);
 static_assert(event_of<PresentCmd> == GE_PLAYER_PRESENT);
 static_assert(event_of<UpgradeIntent> == GE_PLAYER_UPGRADE);
 static_assert(event_of<UpgradeView> == GE_PLAYER_UPGRADE);
+static_assert(event_of<VehicleInput> == GE_PLAYER_VEHICLE); // net255
+static_assert(event_of<ItemEffect> == GE_PLAYER_ITEM_EFFECT); // net313
+static_assert(is_view<ItemEffect> && !is_intent<ItemEffect>);
+static_assert(event_of<ConditionChange> == GE_PLAYER_CONDITION); // net316
+static_assert(is_view<ConditionChange> && !is_intent<ConditionChange>);
+static_assert(event_of<TutorialIntent> == GE_PLAYER_TUTORIAL); // net319
+static_assert(is_intent<TutorialIntent> && !is_view<TutorialIntent>);
 static_assert(find(u16(GE_MOVE_ACTOR)) == nullptr);
 static_assert(is_intent<UseObject> && !is_view<UseObject>);
 static_assert(is_view<DialogView> && !is_intent<DialogView>);
@@ -297,13 +306,13 @@ static_assert(is_intent<UpgradeIntent> && is_view<UpgradeView> && !is_view<Upgra
 TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts them")
 {
     // От клиента сервер принимает только намерения.
-    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE) })
+    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE), u16(GE_PLAYER_VEHICLE), u16(GE_PLAYER_TUTORIAL) })
     {
         const MsgInfo* msg = find(event);
         REQUIRE(msg != nullptr);
         CHECK(msg->to_server);
     }
-    for (const u16 event : { u16(GE_PLAYER_DIALOG_VIEW), u16(GE_PLAYER_PDA_STATE), u16(GE_PLAYER_PRESENT) })
+    for (const u16 event : { u16(GE_PLAYER_DIALOG_VIEW), u16(GE_PLAYER_PDA_STATE), u16(GE_PLAYER_PRESENT), u16(GE_PLAYER_ITEM_EFFECT), u16(GE_PLAYER_CONDITION) })
     {
         const MsgInfo* msg = find(event);
         REQUIRE(msg != nullptr);
@@ -318,6 +327,64 @@ TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts
 }
 
 // ------------------------------------------------------------------ round-trip
+
+TEST_CASE("protocol: TutorialIntent round-trip") // net319
+{
+    check_round_trip<TutorialIntent>(
+        [](Rng& r)
+        {
+            TutorialIntent t{ static_cast<TutorialOp>(r.below(2)), r.text(), r.below(100000) }; // net321: номер показа
+            if (t.op == TutorialOp::call)
+                t.function = r.text();
+            return t;
+        });
+}
+
+TEST_CASE("protocol: ConditionChange round-trip") // net316
+{
+    check_round_trip<ConditionChange>(
+        [](Rng& r)
+        {
+            return ConditionChange{ static_cast<ConditionParam>(r.below(7)), r.real() };
+        });
+}
+
+TEST_CASE("protocol: ConditionChange with unknown parameter is not read") // net316
+{
+    const auto P = fresh_packet();
+    P->w_u8(7); // параметра 7 нет
+    P->w_float(1.f);
+    ConditionChange c{};
+    CHECK_FALSE(read(*P, c));
+}
+
+TEST_CASE("protocol: ItemEffect round-trip") // net313
+{
+    check_round_trip<ItemEffect>(
+        [](Rng& r)
+        {
+            return ItemEffect{ r.text(40) };
+        });
+}
+
+TEST_CASE("protocol: VehicleInput round-trip") // net255
+{
+    check_round_trip<VehicleInput>(
+        [](Rng& r)
+        {
+            return VehicleInput{ r.id(), static_cast<VehicleKey>(r.below(9)), r.coin() };
+        });
+}
+
+TEST_CASE("protocol: VehicleInput with unknown key is not read") // net255
+{
+    const auto P = fresh_packet();
+    P->w_u16(7);
+    P->w_u8(9); // клавиши 9 нет
+    P->w_u8(1);
+    VehicleInput input{};
+    CHECK_FALSE(read(*P, input));
+}
 
 TEST_CASE("protocol: UseObject round-trip")
 {

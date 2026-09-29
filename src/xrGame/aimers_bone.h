@@ -11,7 +11,7 @@
 
 #include "aimers_base.h"
 #include "Include/xrRender/Kinematics.h"
-#include "animation_movement_controller.h"
+#include "physics/character/animation_movement_controller.h"
 #include "game_object_space.h"
 
 namespace aimers

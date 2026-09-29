@@ -3,13 +3,14 @@
 #include "HolderEntityObject.h"
 
 #include "Actor.h"
-#include "ActorEffector.h"
-#include "CameraFirstEye.h"
+#include "effects/ActorEffector.h"
+#include "effects/CameraFirstEye.h"
 #include "Level.h"
 
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net309: P_build_ObjectShellFixed
 
 void CHolderEntityObject::BoneCallbackX(CBoneInstance* B)
 {
@@ -61,7 +62,7 @@ bool CHolderEntityObject::net_Spawn(CSE_Abstract* DC)
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     xr_vector<u16> fixed_bones;
     fixed_bones.push_back(K->LL_GetBoneRoot());
-    PPhysicsShell() = P_build_Shell(this, false, fixed_bones);
+    PPhysicsShell() = P_build_ObjectShellFixed(this, false, fixed_bones); // net309: Jolt, если модель годится
 
     processing_activate();
     setVisible(true);

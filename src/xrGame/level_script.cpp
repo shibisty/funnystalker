@@ -14,6 +14,7 @@
 #include "xrGame.h"
 #include "Actor.h"
 #include "mp/core/player_context.h" // net158
+#include "mp/core/session.h" // net320
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
@@ -23,7 +24,7 @@
 #include "game_cl_base.h"
 #include "UIGameCustom.h"
 #include "ui/UIDialogWnd.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrPhysics/PHCommander.h"
@@ -41,7 +42,7 @@
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "HUDManager.h"
-#include "raypick.h"
+#include "utils/raypick.h"
 #include "ui/UIMainIngameWnd.h"
 #include "UIZoneMap.h"
 #include "xrCDB/xr_collide_defs.h"
@@ -140,6 +141,24 @@ static CScriptGameObject* acting_actor()
 {
     CActor* actor = player_context::acting();
     return actor ? actor->lua_game_object() : nullptr;
+}
+
+// net320: идёт ли кооператив. Сервер - среди актёров есть удалённый игрок; клиент - всегда.
+// player_count() > 1 не годится: у бесголового сервера актёр один - клиентский (прогон
+// net319: сон на клиенте прошёл по одиночной ветке, окно часов открылось на невидимом хосте)
+static bool coop_session()
+{
+    if (mp::as_client())
+        return true;
+    const std::optional<mp::ServerAuthority> server = mp::as_server();
+    if (!server)
+        return false;
+    xr_vector<CActor*> actors;
+    collect_player_actors(actors);
+    for (CActor* actor : actors)
+        if (mp::session::is_remote_player(*server, *actor))
+            return true;
+    return false;
 }
 
 CScriptGameObject* get_object_by_id(u16 id)
@@ -486,7 +505,7 @@ void iterate_sounds2(LPCSTR prefix, u32 max_count, luabind::object object, luabi
     iterate_sounds(prefix, max_count, temp);
 }
 
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 float add_cam_effector(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func)
 {
     // net169: у клиента - без обратного вызова (сцена ждёт его на сервере).
@@ -555,7 +574,7 @@ void add_actor_points_str(LPCSTR sect, LPCSTR detail_key, LPCSTR str_value)
 }
 
 int get_actor_points(LPCSTR sect) { return Actor()->StatisticMgr().GetSectionPoints(sect); }
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 void add_complex_effector(LPCSTR section, int id)
 {
     player_present::forward({.op = player_present::Op::add_complex_effector, .name = section, .id = id});
@@ -566,7 +585,7 @@ void remove_complex_effector(int id)
     player_present::forward({.op = player_present::Op::remove_complex_effector, .id = id});
     RemoveEffector(Actor(), id);
 }
-#include "PostprocessAnimator.h"
+#include "effects/PostprocessAnimator.h"
 void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 {
     player_present::forward({.op = player_present::Op::add_pp_effector, .name = fn, .id = id, .flag = cyclic});
@@ -677,7 +696,20 @@ void start_tutorial(LPCSTR name)
     // Skip any game tutorial on load screen
     if (load_screen_renderer.IsActive())
         return;
+    // net319: подсказка удалённого игрока (адресат - актёр контекста, без него - A-Life-актёр) - окно у
+    // его клиента (замер net318: логика зоны сна ставила «F - спать» из кода мира на экран хоста)
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server())
+        if (mp::server::present::start_tutorial(*server, name))
+            return;
+    start_tutorial_local(name, false);
+}
 
+// net319: окно подсказки в этом процессе; remote - у клиента по команде сервера (Lua подсказки -
+// намерениями на сервер, CUISequencer::m_remote)
+void start_tutorial_local(LPCSTR name, bool remote, u32 serial)
+{
+    if (load_screen_renderer.IsActive())
+        return;
     if (g_tutorial)
     {
         VERIFY(!g_tutorial2);
@@ -685,19 +717,28 @@ void start_tutorial(LPCSTR name)
     };
 
     g_tutorial = xr_new<CUISequencer>();
-    g_tutorial->Start(name);
+    g_tutorial->Start(name, remote, serial);
     if (g_tutorial2)
         g_tutorial->m_pStoredInputReceiver = g_tutorial2->m_pStoredInputReceiver;
 }
 
 void stop_tutorial()
 {
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net319
+        if (mp::server::present::stop_tutorial(*server))
+            return;
     if (g_tutorial)
         g_tutorial->Stop();
 }
 
 LPCSTR translate_string(LPCSTR str) { return StringTable().translate(str).c_str(); }
-bool has_active_tutotial() { return (g_tutorial != NULL); }
+bool has_active_tutotial()
+{
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net319
+        if (const std::optional<bool> remote = mp::server::present::tutorial_active(*server))
+            return *remote;
+    return (g_tutorial != NULL);
+}
 
 // Alundaio: namespace level exports extension
 // ability to update level netpacket
@@ -861,6 +902,7 @@ void CLevel::script_register(lua_State* luaState)
         def("player_count", &player_count),
         def("player_actor", &player_actor),
         def("acting_actor", &acting_actor),
+        def("coop_session", &coop_session), // net320
         def("get_target_dist", &g_get_target_dist),
         def("get_target_element", &g_get_target_element), // Can get bone cursor is targeting
         def("get_actor_body_state", +[]() -> u32

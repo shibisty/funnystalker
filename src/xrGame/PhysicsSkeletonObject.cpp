@@ -2,6 +2,7 @@
 #include "PhysicsSkeletonObject.h"
 
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net267: P_build_ObjectShell
 #include "PHSynchronize.h"
 #include "xrServer_Objects_ALife.h"
 #include "Include/xrRender/Kinematics.h"
@@ -19,7 +20,8 @@ bool CPhysicsSkeletonObject::net_Spawn(CSE_Abstract* DC)
     CPHSkeleton::Spawn(e);
     setVisible(TRUE);
     setEnabled(TRUE);
-    if (!PPhysicsShell()->isBreakable())
+    // net276: копия куска на клиенте, который сам не ломал (UnsplitSingle без куска), - без оболочки
+    if (PPhysicsShell() && !PPhysicsShell()->isBreakable())
         SheduleUnregister();
     return TRUE;
 }
@@ -54,7 +56,7 @@ void CPhysicsSkeletonObject::CreatePhysicsShell(CSE_Abstract* e)
         return;
     if (!Visual())
         return;
-    m_pPhysicsShell = P_build_Shell(this, !po->_flags.test(CSE_PHSkeleton::flActive));
+    m_pPhysicsShell = P_build_ObjectShell(this, !po->_flags.test(CSE_PHSkeleton::flActive), nullptr, nullptr); // net267
 }
 
 void CPhysicsSkeletonObject::shedule_Update(u32 dt)

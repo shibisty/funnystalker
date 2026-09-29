@@ -1,7 +1,7 @@
 #ifndef PH_DESTROYABLE
 #define PH_DESTROYABLE
 
-#include "Hit.h"
+#include "physics/Hit.h"
 
 class CPhysicsShellHolder;
 class CSE_Abstract;

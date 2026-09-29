@@ -63,6 +63,10 @@ public:
     // затем - прежнее состояние тела и колбэк (было прямо в игре, на SPHNetState и CPHObject)
     virtual void BeginVirtualMove() = 0;
     virtual void EndVirtualMove() = 0;
+    // net303 (P4.2): смена размера (присел - встал) на Jolt: 1 - капсула нового размера помещается
+    // (статика, тела и персонажи Jolt) и уже стоит, 0 - упирается, прежняя осталась; -1 - персонаж
+    // не на Jolt (проверка - ODE, ActivateBoxDynamic)
+    virtual int TryBoxJolt(const Fvector& sizes) { return -1; }
 
     // материал и урон
     virtual void SetPLastMaterialIDX(u16* p) = 0;

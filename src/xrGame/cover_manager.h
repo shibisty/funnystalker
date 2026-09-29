@@ -9,7 +9,7 @@
 #pragma once
 
 #include "xrEngine/profiler.h"
-#include "quadtree.h"
+#include "utils/quadtree.h"
 
 class CCoverPoint;
 

@@ -304,6 +304,10 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     // m_PhysicMovementControl->ActivateBox(id);
     VERIFY(mov_control);
     VERIFY(ode_character(mov_control));
+    // net324: персонаж без тела ODE - пробы ODE нет; место под размер проверяет капсула Jolt
+    // (TryBoxJolt), когда она уже есть, а до первого шага - принимаем
+    if (ode_character(mov_control)->NoOde())
+        return true;
 
     ode_character(mov_control)->CPHObject::activate();
     ph_world->Freeze();

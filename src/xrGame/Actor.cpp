@@ -7,21 +7,21 @@
 #include "HUDManager.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif // DEBUG
 
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
-#include "EffectorFall.h"
-#include "EffectorBobbing.h"
-#include "ActorEffector.h"
-#include "EffectorZoomInertion.h"
-#include "SleepEffector.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
+#include "effects/EffectorFall.h"
+#include "effects/EffectorBobbing.h"
+#include "effects/ActorEffector.h"
+#include "effects/EffectorZoomInertion.h"
+#include "effects/SleepEffector.h"
 #include "character_info.h"
 #include "CustomOutfit.h"
 #include "ActorCondition.h"
@@ -56,7 +56,7 @@
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Artefact.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "material_manager.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 #include "ui/UIMainIngameWnd.h"
@@ -1724,7 +1724,7 @@ void CActor::shedule_Update(u32 DT)
     m_pPhysics_support->in_shedule_Update(DT);
     Check_for_AutoPickUp();
 };
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 void CActor::renderable_Render(u32 context_id, IRenderable* root)
 {
     VERIFY(_valid(XFORM()));

@@ -15,7 +15,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "smart_cover.h"
 #include "smart_cover_loophole.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 

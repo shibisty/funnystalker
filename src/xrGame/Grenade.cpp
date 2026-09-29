@@ -2,7 +2,7 @@
 #include "Grenade.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Entity.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "Actor.h"
 #include "Inventory.h"
 #include "Level.h"

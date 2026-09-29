@@ -9,9 +9,9 @@
 #include "Actor.h"
 #include "inventory_item_impl.h"
 
-#include "ActorEffector.h"
-#include "EffectorShot.h"
-#include "EffectorShotX.h"
+#include "effects/ActorEffector.h"
+#include "effects/EffectorShot.h"
+#include "effects/EffectorShotX.h"
 
 //возвращает 1, если оружие в отличном состоянии и >1 если повреждено
 float CWeapon::GetConditionDispersionFactor() const

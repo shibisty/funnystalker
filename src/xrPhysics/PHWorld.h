@@ -75,6 +75,15 @@ public:
 
 private:
     u16 m_steps_short_num;
+    // net310: census of what still lives in ODE under the Jolt backend (see OdeCensus)
+    struct OdeCensusState
+    {
+        u32 steps{}, logged{}, max_shells{}, max_ode_characters{};
+        u64 contacts{}, total_contacts{};
+    } m_ode_census;
+    void OdeCensus(u64 contacts);
+    // net322 (P7): Jolt world steps skipped while frozen (network correction-prediction steps)
+    u64 m_jolt_frozen_skips{};
 
 public:
     double m_frame_sum;

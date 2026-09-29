@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "Common/LevelGameDef.h"
 #include "ai_space.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"

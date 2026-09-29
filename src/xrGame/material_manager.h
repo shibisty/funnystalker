@@ -9,7 +9,7 @@
 #pragma once
 
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 class CPHMovementControl;
 
 class CMaterialManager

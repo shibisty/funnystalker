@@ -10,6 +10,8 @@
 #include "ExtendedGeom.h"
 #include "dRayMotions.h"
 #include "PHCollideValidator.h"
+#include "PHShell.h" // net310: перепись ODE - имя объекта оболочки
+#include "IPhysicsShellHolder.h" // net310
 
 #include "params.h"
 #ifdef DEBUG
@@ -191,6 +193,13 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
 void CPHWorld::Destroy()
 {
     ZoneScoped;
+    if (ph_backend_jolt()) // net310
+        Msg("* [ph] ode census: contacts %llu, max active ODE shells %u, max characters on ODE %u",
+            (unsigned long long)m_ode_census.total_contacts, m_ode_census.max_shells,
+            m_ode_census.max_ode_characters);
+    if (ph_jolt_world()) // net322
+        Msg("* [ph] jolt: %llu world steps skipped during network correction (frozen world)",
+            (unsigned long long)m_jolt_frozen_skips);
 
     r_spatial.clear();
     xr_delete(m_commander);
@@ -431,19 +440,81 @@ void CPHWorld::Step()
         frame_census::add_count("ph", "active_joints", joints);
         frame_census::add_count("ph", "contacts", u64(ContactGroup->num));
     }
+    OdeCensus(u64(ContactGroup->num)); // net310
     dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
     ContactFeedBacks.empty();
     ContactEffectors.empty();
 
-    // net244 (P2.3): шаг мира Jolt - после ODE, персонажи ODE уже на новых местах
+    // net244 (P2.3): шаг мира Jolt - после ODE, персонажи ODE уже на новых местах.
+    // net322 (P7): мир заморожен - это шаги коррекции-предсказания (CLevel::make_NetCorrectionPrediction):
+    // ODE шагает только размороженные объекты (актёр удалённого игрока), а Jolt шагал весь мир.
+    // Замер 29.09: jolt_step 250-260 шагов в секунду у хоста и 220-270 у клиента вместо 100 -
+    // двери, ящики, трупы жили в 2-2.5 раза быстрее, пока игрок двигался. Персонаж на Jolt шагает
+    // в PhTune (CharacterVirtual, вне мира тел), шаг мира ему не нужен
     if (CPHJoltWorld* jolt = ph_jolt_world())
-        jolt->Step(fixed_step);
+    {
+        if (IsFreezed())
+            ++m_jolt_frozen_skips;
+        else
+            jolt->Step(fixed_step);
+    }
 
     if (physics_step_time_callback)
     {
         physics_step_time_callback(start_time, start_time + u32(fixed_step * 1000));
         start_time += u32(fixed_step * 1000);
     };
+}
+
+// net310 (§2.12, шаг 5): перепись ODE при Jolt - что ещё живёт в мире ODE. Раз в 1000 шагов (10 с):
+// персонажи на Jolt (вне столкновений ODE, net308) и на ODE, оболочки ODE (первые три по имени),
+// статические оболочки, контакты ODE за 10 с. В лог - только если в ODE что-то, кроме персонажей на
+// Jolt (первые 60 строк); итог - в Destroy
+void CPHWorld::OdeCensus(u64 contacts)
+{
+    if (!ph_backend_jolt())
+        return;
+    m_ode_census.contacts += contacts;
+    m_ode_census.total_contacts += contacts;
+    if (++m_ode_census.steps < 1000)
+        return;
+    m_ode_census.steps = 0;
+    u32 ch_jolt = 0, ch_ode = 0, shells = 0, statics = 0, other = 0;
+    string256 names = "";
+    u32 named = 0;
+    for (CPHObject* o : m_objects)
+    {
+        switch (o->CastType())
+        {
+        case CPHObject::tpCharacter: ++(CPHCollideValidator::DoCollideStatic(*o) ? ch_ode : ch_jolt); break;
+        case CPHObject::tpShell:
+        {
+            ++shells;
+            IPhysicsShellHolder* ref = static_cast<CPHShell*>(o)->Elements().empty() ?
+                nullptr :
+                static_cast<CPHShell*>(o)->PhysicsRefObject();
+            if (named < 3 && ref)
+            {
+                if (named++)
+                    xr_strcat(names, ", ");
+                xr_strcat(names, ref->ObjectName());
+            }
+            break;
+        }
+        case CPHObject::tpStaticShell: ++statics; break;
+        default: ++other;
+        }
+    }
+    m_ode_census.max_shells = std::max(m_ode_census.max_shells, shells);
+    m_ode_census.max_ode_characters = std::max(m_ode_census.max_ode_characters, ch_ode);
+    if ((m_ode_census.contacts || shells || ch_ode || other) && m_ode_census.logged < 60)
+    {
+        ++m_ode_census.logged;
+        Msg("~ [ph] ode 10s: characters on Jolt %u, on ODE %u, shells %u [%s], static shells %u, other %u, "
+            "contacts %llu",
+            ch_jolt, ch_ode, shells, names, statics, other, (unsigned long long)m_ode_census.contacts);
+    }
+    m_ode_census.contacts = 0;
 }
 
 void CPHWorld::StepTouch()

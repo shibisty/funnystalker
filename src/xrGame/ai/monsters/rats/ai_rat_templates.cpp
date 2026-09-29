@@ -17,11 +17,11 @@
 #include "movement_manager.h"
 #include "location_manager.h"
 #include "Level.h"
-#include "Random.hpp"
+#include "utils/Random.hpp"
 #include "ai_space.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "ai/monsters/ai_monster_squad.h"
 

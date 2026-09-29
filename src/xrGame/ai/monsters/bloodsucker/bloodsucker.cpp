@@ -2,13 +2,13 @@
 #include "bloodsucker.h"
 #include "bloodsucker_state_manager.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Level.h"
 #include "material_manager.h"
 #include "bloodsucker_vampire_effector.h"
 #include "detail_path_manager.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "GamePersistent.h"
 #include "game_object_space.h"
@@ -20,7 +20,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "ActorCondition.h"
 #include "PHDestroyable.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 
 namespace detail::bloodsucker
 {

@@ -12,6 +12,8 @@
 #include "xrEngine/device.h"
 #include "MathUtilsOde.h"
 #include "PHElement.h"
+#include "PHJoltShell.h" // net282
+#include "PHJoltWorld.h"
 
 ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////
@@ -99,6 +101,8 @@ void CPHCapture::PhTune(dReal /**step**/)
     {
         m_character->Enable();
     }
+    if (m_jolt) // net282: островов ODE у захвата Jolt нет
+        return;
     switch (e_state)
     {
     case cstPulling:; break;
@@ -141,6 +145,18 @@ void CPHCapture::PullingUpdate()
         return;
     }
     dir.mul(1.f / dist);
+    if (dist < m_capture_distance && m_jolt) // net282
+    {
+        m_back_force = 0.f;
+        JoltCapture(capture_bone_position);
+        if (e_state != cstPulling)
+            return; // не вышло - Release
+        m_taget_element->set_LinearVel(Fvector().set(0, 0, 0));
+        m_taget_element->set_AngularVel(Fvector().set(0, 0, 0));
+        m_taget_element->set_DynamicLimits();
+        e_state = cstCaptured;
+        return;
+    }
     if (dist < m_capture_distance)
     {
         m_back_force = 0.f;
@@ -259,6 +275,11 @@ void CPHCapture::PullingUpdate()
 
 void CPHCapture::CapturedUpdate()
 {
+    if (m_jolt) // net282
+    {
+        JoltCapturedUpdate();
+        return;
+    }
     m_island.Unmerge();
     if (m_character->CPHObject::is_active())
     {
@@ -355,6 +376,122 @@ void CPHCapture::object_contactCallbackFun(
         }
     }
 }
+// ============================================================================
+// net282 (P5, doc/physics_plan.md §2.7): захват тела Jolt. Тянет - как у ODE (сила к кости
+// захвата); ближе capture_distance - кинематический шар (без столкновений) у кости захвата и
+// сустав ball к телу цели с трением поворота capture_force * 0.2 (AMotor ODE); шар каждый шаг
+// идёт к кости (move_kinematic). Сила сустава (IWorld::joint_load) больше capture_force -
+// отпускает, больше половины - тянет персонажа к цели (как feedback ODE).
+// ============================================================================
+
+void CPHCapture::JoltCapture(const Fvector& capture_bone_position)
+{
+    CPHJoltWorld* w = ph_jolt_world();
+    auto* e = static_cast<CJoltElement*>(m_taget_element);
+    if (!w || !e->JoltBody().valid())
+    {
+        Release();
+        return;
+    }
+    ph::IWorld& world = w->World();
+    ph::BodyDesc d;
+    d.shape = ph::ShapeType::sphere;
+    d.radius = 0.05f;
+    d.position = capture_bone_position;
+    d.kinematic = true;
+    d.mass = 1.f;
+    m_jolt_anchor = world.create_body(d);
+    if (!m_jolt_anchor.valid())
+    {
+        Release();
+        return;
+    }
+    world.set_collision(m_jolt_anchor, ph::CollisionFlags::no_collision);
+    ph::JointDesc jd;
+    jd.body1 = m_jolt_anchor;
+    jd.body2 = e->JoltBody();
+    jd.type = ph::JointType::ball;
+    jd.anchor = capture_bone_position;
+    jd.friction = m_capture_force * 0.2f;
+    m_jolt_joint = world.create_joint(jd);
+    if (!m_jolt_joint.valid())
+    {
+        Release();
+        return;
+    }
+    world.activate(e->JoltBody());
+    static u32 s_logged = 0;
+    if (s_logged < 16)
+    {
+        ++s_logged;
+        Msg("~ [ph] jolt capture: [%s] took [%s], force %.0f, mass %.1f kg",
+            m_character->PhysicsRefObject() ? m_character->PhysicsRefObject()->ObjectName() : "?",
+            m_taget_object ? m_taget_object->ObjectName() : "?", m_capture_force,
+            m_taget_element->PhysicsShell()->getMass());
+    }
+}
+
+void CPHCapture::JoltCapturedUpdate()
+{
+    CPHJoltWorld* w = ph_jolt_world();
+    if (!w || !m_taget_element->isActive() || !m_jolt_joint.valid())
+    {
+        Release();
+        return;
+    }
+    if (m_character->CPHObject::is_active())
+        m_taget_element->Enable();
+    Fvector capture_bone_position;
+    capture_bone_position.set(m_capture_bone->mTransform.c);
+    m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
+    Fvector f, t;
+    if (w->World().joint_load(m_jolt_joint, f, t))
+    {
+        const float mag = f.magnitude();
+        if (mag > m_capture_force)
+        {
+            static u32 s_logged = 0;
+            if (s_logged < 16)
+            {
+                ++s_logged;
+                Msg("~ [ph] jolt capture: [%s] released - force %.0f > %.0f", m_taget_object->ObjectName(), mag,
+                    m_capture_force);
+            }
+            Release();
+            return;
+        }
+        if (b_character_feedback && mag > m_capture_force / 2.2f)
+        {
+            Fvector to;
+            m_taget_element->GetGlobalPositionDynamic(&to);
+            to.sub(capture_bone_position);
+            to.normalize_safe();
+            to.mul(m_capture_force / 15.f);
+            m_character->ApplyForce(to.x, to.y, to.z);
+        }
+    }
+    w->World().move_kinematic(m_jolt_anchor, capture_bone_position, Fquaternion{0.f, 0.f, 0.f, 1.f}, fixed_step);
+}
+
+void CPHCapture::JoltRelease()
+{
+    CPHJoltWorld* w = ph_jolt_world();
+    if (w && m_jolt_joint.valid())
+        w->World().destroy_joint(m_jolt_joint);
+    if (w && m_jolt_anchor.valid())
+        w->World().destroy_body(m_jolt_anchor);
+    m_jolt_joint = {};
+    m_jolt_anchor = {};
+}
+
+bool ph_captured_by(IPhysicsShellHolder* capturer, IPhysicsShellHolder* obj)
+{
+    if (!capturer || !obj)
+        return false;
+    IPHCapture* c = capturer->PHCapture();
+    return c && c->CapturedObject() == obj;
+}
+
 void CPHCapture::RemoveConnection(IPhysicsShellHolder* O)
 {
     if (m_taget_object == O)

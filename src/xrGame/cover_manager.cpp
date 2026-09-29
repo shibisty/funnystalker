@@ -18,7 +18,7 @@
 #include "smart_cover.h"
 #include "smart_cover_loophole.h"
 #include "smart_cover_storage.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #include "smart_cover_object.h"
 
 #define MIN_COVER_VALUE 16

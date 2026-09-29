@@ -4,7 +4,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/profiler.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 CWalmarkManager::CWalmarkManager() {}

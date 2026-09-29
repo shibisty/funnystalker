@@ -37,6 +37,11 @@ public:
     ref_sound sound_hold;
     ref_sound sound_throw;
 
+    // net299 (P5): замер телекинеза на Jolt - откуда поднят и откуда брошен предмет
+    Fvector m_raise_from{};
+    Fvector m_fire_from{};
+    Fvector m_fire_target{};
+
 public:
     CTelekineticObject();
     virtual ~CTelekineticObject();

@@ -4,8 +4,8 @@
 #include "entity_alive.h"
 #include "HudSound.h"
 #include "Actor.h"
-#include "ActorEffector.h"
-#include "EffectorShot.h"
+#include "effects/ActorEffector.h"
+#include "effects/EffectorShot.h"
 #include "Weapon.h"
 
 const Fvector& CWeaponStatMgun::get_CurrentFirePoint() { return m_fire_pos; }

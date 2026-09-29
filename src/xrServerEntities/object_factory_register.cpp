@@ -46,10 +46,10 @@
 
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif // DEBUG
 
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 

@@ -16,7 +16,7 @@
 #include "ai_obstacle.h"
 
 #ifndef MASTER_GOLD
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // MASTER_GOLD
 
 extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);

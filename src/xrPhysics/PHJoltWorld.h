@@ -19,6 +19,9 @@ namespace CDB
 class TRI;
 }
 class CJoltShell;
+class IClimableObject;
+class CPHCharacter;
+struct dxGeomUserData;
 
 class CPHJoltWorld
 {
@@ -46,6 +49,50 @@ public:
     ph::BodyId ProxyBody(const CPHSimpleCharacter* character) const;
     // net248: треугольник статики по номеру (данные треугольника Jolt) - для колбэка следа
     CDB::TRI* StaticTri(u32 index) const;
+
+    // net299 (P5), net307: камера актёра целиком в мире Jolt (оболочки камеры ODE нет). box - оси и
+    // центр бокса камеры, half - полуразмеры, cyl_radius - радиус цилиндра камеры против сталкеров.
+    // CameraCollide: сдвиг, выводящий бокс из персонажей, затем из статики и тел; false - не касается.
+    // CameraTest - касается ли (test_camera_box: выглядывание)
+    bool CameraCollide(
+        const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor, Fvector& shift);
+    bool CameraTest(const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor);
+
+    // net300 (P5): статическая оболочка ODE (CPHStaticGeomShell: стекло breakable_object) - и в мире
+    // Jolt: неподвижный бокс (xform - объекта, half - полуразмеры) с колбэком объекта. Тела и персонажи
+    // Jolt о него упираются, удар телом зовёт колбэк (урон стеклу); последствия - после шага
+    // (enable_notificate объекта, как у ODE из PhDataUpdate оболочки)
+    ph::BodyId AddStaticBox(IPhysicsShellHolder* obj, const Fmatrix& xform, const Fvector& half, u16 material,
+        ObjectContactCallbackFun* callback);
+    void RemoveStaticBox(ph::BodyId id);
+
+    // net305: бокс активации (IActivationShape: куда встаёт выброшенный предмет, где развернуть
+    // рэгдолл, бокс взрыва) - ph::resolve_box против статики и тел Jolt вместо шагов мира ODE.
+    // box - оси и центр (центр меняется), half - полуразмеры, self - свои тела не в счёт; true - разрешён
+    bool ActivationBox(Fmatrix& box, const Fvector& half, IPhysicsShellHolder* self, const char* who);
+
+    // net306 (§2.12, шаг 3): лестницы - без оболочки ODE. У ODE лестницу персонажу давал near_callback
+    // оболочки CPHLeaderGeomShell (пересечение AABB в пространстве ODE); здесь - список лестниц и
+    // проверка AABB персонажа на его шаге Jolt (дальше решает CElevatorState::SetElevator, как было)
+    void AddLadder(IClimableObject* ladder, const Fmatrix& xform, const Fvector& half);
+    void RemoveLadder(IClimableObject* ladder);
+    void LadderTouch(CPHCharacter* character, const Fbox& aabb);
+
+    // net306: чувства персонажа на Jolt - статика под капсулой, обе стороны треугольников (у ODE - его
+    // контакты со статикой): проходимый материал (лужа - звук шагов), вредный, замедление (вода,
+    // болото - как CPHContactBodyEffector), уровень воды; колбэк треугольника (брызги и звук -
+    // ContactShotMark) - раз за шаг, по самому высокому проходимому касанию
+    struct CharacterSense
+    {
+        u16 passable{u16(-1)}; // GAMEMTL_NONE_IDX
+        u16 injurious{u16(-1)};
+        float recip_flotation{0.f}; // max(1 - fFlotationFactor) замедляющих
+        bool slow{};
+        bool slow_passable{}; // замедляет проходимое (вода), иначе твёрдое (грязь)
+        float level{}; // верх замедляющего касания (у воды - её поверхность)
+    };
+    void Sense(const Fvector& center, float radius, float half_height, const Fvector& velocity, float mass,
+        dxGeomUserData* wheel, CharacterSense& out);
 
 private:
     struct Proxy
@@ -80,6 +127,9 @@ private:
     void RunConsequences();
 
     void SyncProxy(CPHSimpleCharacter* character, Proxy& proxy, float dt);
+    // net307: сдвиг бокса камеры из капсул персонажей (touch - касается хоть одного)
+    Fvector CameraCharacterPush(
+        const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor, bool& touch) const;
     void StepWorld(float dt);
 
     std::unique_ptr<ph::IWorld> m_world;
@@ -100,13 +150,42 @@ private:
     u64 m_object_callbacks_total{};
     u64 m_callback_rejects{}; // net251: колбэк объекта отменил контакт
     u32 m_callback_logged{};
+    u64 m_camera_pushes{}; // net299
+    // net300: данные тел-боксов статических оболочек и объекты, которым после шага - enable_notificate
+    std::unordered_map<u32, std::unique_ptr<ph::GeomData>> m_static_boxes;
+    xr_vector<IPhysicsShellHolder*> m_notify;
+    u64 m_static_box_hits{};
+    u64 m_activations{}, m_activations_unresolved{}; // net305
+    double m_activation_ms{};
+    u32 m_activation_logged{};
+    u64 m_camera_vetoes{};
+    struct Ladder
+    {
+        IClimableObject* ladder;
+        Fbox aabb;
+    };
+    xr_vector<Ladder> m_ladders; // net306
+    u64 m_ladder_touches{}, m_senses{}, m_sense_passable{}, m_sense_slow{}, m_sense_callbacks{};
+    u32 m_ladder_logged{};
 };
 
-// Мир Jolt процесса или nullptr. net248: мир есть при ph_backend jolt (предметы на Jolt)
-// и при ph_actor_move 1 (актёр на CharacterVirtual) - тогда предметы остаются на ODE.
+// Мир Jolt процесса или nullptr. net284 (P7): мир есть всегда, кроме ключа -ph_ode.
 CPHJoltWorld* ph_jolt_world();
-bool ph_backend_jolt(); // выбран при создании мира физики (ph_backend, ключ -ph_jolt)
+bool ph_backend_jolt(); // net284: Jolt, если нет ключа -ph_ode (решается при создании мира)
 void ph_jolt_world_create(CObjectSpace& object_space, float gravity); // из CPHWorld::Create
 void ph_jolt_world_destroy(); // из CPHWorld::Destroy
 void ph_jolt_character_add(CPHSimpleCharacter* character); // из CPHSimpleCharacter::Create
 void ph_jolt_character_remove(CPHSimpleCharacter* character); // из CPHSimpleCharacter::Destroy
+// net278 (P4, замер движения НПС): TryPosition (ИИ двигает НПС сквозь персонажа ODE - удалось
+// или нет, сколько подшагов, время) и шаги под физикой (Calculate: персонаж ODE ведёт сам)
+void ph_npc_census_try(CPHSimpleCharacter* character, bool ok, u32 substeps, u64 ns);
+void ph_npc_census_phys_step(CPHSimpleCharacter* character);
+void ph_npc_census_jump();
+// net279: НПС на Jolt (ph_npc_move) - капсулы, TryPosition (упёрся в тело/персонажа), шаги
+void ph_npc_census_jolt_character();
+void ph_npc_census_jolt_try(bool blocked);
+void ph_npc_census_jolt_step();
+void ph_npc_census_jolt_jump(); // net281
+// net287: капсула НПС в статике после хода: where 0 - ai (TryPosition), 1 - set (позиция снаружи: с сервера, телепорт),
+// 2 - step (шаг капсулы Jolt); feet - ступни капсулы, nullptr - по телу персонажа
+void ph_npc_census_static(CPHSimpleCharacter* character, u8 where, const Fvector* feet);

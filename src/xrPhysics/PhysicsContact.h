@@ -26,6 +26,10 @@ struct JoltContact
     float depth{};
     float friction{}; // mu - колбэк может поменять
     float vel_cret{};
+    // net300: скорости и массы тел пары (статика - 0) - энергия удара для колбэков урона
+    // (BreakableObjectCollisionCallback: как E_NlS у ODE)
+    Fvector velocity1{}, velocity2{};
+    float mass1{}, mass2{};
 };
 
 class XRPHYSICS_API Contact

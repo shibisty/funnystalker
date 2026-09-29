@@ -123,11 +123,11 @@
     <ClInclude Include="action_planner_script_inline.h" />
     <ClInclude Include="action_script_base.h" />
     <ClInclude Include="action_script_base_inline.h" />
-    <ClInclude Include="ActivatingCharCollisionDelay.h" />
+    <ClInclude Include="physics\character\ActivatingCharCollisionDelay.h" />
     <ClInclude Include="Actor.h" />
     <ClInclude Include="ActorAnimation.h" />
     <ClInclude Include="ActorCondition.h" />
-    <ClInclude Include="ActorEffector.h" />
+    <ClInclude Include="effects\ActorEffector.h" />
     <ClInclude Include="ActorHelmet.h" />
     <ClInclude Include="ActorBackpack.h" />
     <ClInclude Include="actor_anim_defs.h" />
@@ -499,13 +499,13 @@
     <ClInclude Include="Ai\Trader\ai_trader.h" />
     <ClInclude Include="ai\trader\trader_animation.h" />
     <ClInclude Include="ai\weighted_random.h" />
-    <ClInclude Include="ai_debug.h" />
-    <ClInclude Include="ai_debug_variables.h" />
+    <ClInclude Include="debug\ai\ai_debug.h" />
+    <ClInclude Include="debug\ai\ai_debug_variables.h" />
     <ClInclude Include="ai_monster_space.h" />
     <ClInclude Include="ai_obstacle.h" />
     <ClInclude Include="ai_obstacle_inline.h" />
     <ClInclude Include="AI_PhraseDialogManager.h" />
-    <ClInclude Include="ai_trace.h" />
+    <ClInclude Include="debug\ai\ai_trace.h" />
     <ClInclude Include="ai_space.h" />
     <ClInclude Include="ai_space_inline.h" />
     <ClInclude Include="alife_abstract_registry.h" />
@@ -570,10 +570,10 @@
     <ClInclude Include="alife_time_manager_inline.h" />
     <ClInclude Include="alife_update_manager.h" />
     <ClInclude Include="AmebaZone.h" />
-    <ClInclude Include="animation_movement_controller.h" />
+    <ClInclude Include="physics\character\animation_movement_controller.h" />
     <ClInclude Include="animation_script_callback.h" />
-    <ClInclude Include="animation_utils.h" />
-    <ClInclude Include="AnselManager.h" />
+    <ClInclude Include="physics\character\animation_utils.h" />
+    <ClInclude Include="effects\AnselManager.h" />
     <ClInclude Include="antirad.h" />
     <ClInclude Include="Artefact.h" />
     <ClInclude Include="artefact_activation.h" />
@@ -590,27 +590,27 @@
     <ClInclude Include="BoneProtections.h" />
     <ClInclude Include="BottleItem.h" />
     <ClInclude Include="BreakableObject.h" />
-    <ClInclude Include="CameraEffector.h" />
-    <ClInclude Include="CameraFirstEye.h" />
-    <ClInclude Include="CameraLook.h" />
+    <ClInclude Include="effects\CameraEffector.h" />
+    <ClInclude Include="effects\CameraFirstEye.h" />
+    <ClInclude Include="effects\CameraLook.h" />
     <ClInclude Include="CameraRecoil.h" />
-    <ClInclude Include="CaptureBoneCallback.h" />
+    <ClInclude Include="physics\character\CaptureBoneCallback.h" />
     <ClInclude Include="Car.h" />
     <ClInclude Include="CarDamageParticles.h" />
     <ClInclude Include="CarLights.h" />
     <ClInclude Include="CarWeapon.h" />
     <ClInclude Include="car_memory.h" />
-    <ClInclude Include="CharacterPhysicsSupport.h" />
+    <ClInclude Include="physics\character\CharacterPhysicsSupport.h" />
     <ClInclude Include="character_community.h" />
-    <ClInclude Include="character_hit_animations.h" />
-    <ClInclude Include="character_hit_animations_params.h" />
+    <ClInclude Include="physics\character\character_hit_animations.h" />
+    <ClInclude Include="physics\character\character_hit_animations_params.h" />
     <ClInclude Include="character_rank.h" />
     <ClInclude Include="character_reputation.h" />
-    <ClInclude Include="character_shell_control.h" />
+    <ClInclude Include="physics\character\character_shell_control.h" />
     <ClInclude Include="client_spawn_manager.h" />
     <ClInclude Include="client_spawn_manager_inline.h" />
     <ClInclude Include="ClimableObject.h" />
-    <ClInclude Include="configs_common.h" />
+    <ClInclude Include="utils\configs_common.h" />
     <ClInclude Include="controller_state_panic_inline.h" />
     <ClInclude Include="control_action.h" />
     <ClInclude Include="control_action_inline.h" />
@@ -626,7 +626,7 @@
     <ClInclude Include="CustomOutfit.h" />
     <ClInclude Include="CustomRocket.h" />
     <ClInclude Include="CustomZone.h" />
-    <ClInclude Include="DamagableItem.h" />
+    <ClInclude Include="physics\DamagableItem.h" />
     <ClInclude Include="damage_manager.h" />
     <ClInclude Include="danger_cover_location.h" />
     <ClInclude Include="danger_cover_location_inline.h" />
@@ -640,12 +640,12 @@
     <ClInclude Include="danger_object_inline.h" />
     <ClInclude Include="danger_object_location.h" />
     <ClInclude Include="danger_object_location_inline.h" />
-    <ClInclude Include="date_time.h" />
-    <ClInclude Include="death_anims.h" />
-    <ClInclude Include="debug_renderer.h" />
-    <ClInclude Include="debug_renderer_inline.h" />
-    <ClInclude Include="debug_text_tree.h" />
-    <ClInclude Include="debug_text_tree_inline.h" />
+    <ClInclude Include="utils\date_time.h" />
+    <ClInclude Include="physics\character\death_anims.h" />
+    <ClInclude Include="debug\debug_renderer.h" />
+    <ClInclude Include="debug\debug_renderer_inline.h" />
+    <ClInclude Include="debug\ai\debug_text_tree.h" />
+    <ClInclude Include="debug\ai\debug_text_tree_inline.h" />
     <ClInclude Include="DelayedActionFuse.h" />
     <ClInclude Include="DestroyablePhysicsObject.h" />
     <ClInclude Include="detail_path_builder.h" />
@@ -657,16 +657,16 @@
     <ClInclude Include="doors_door.h" />
     <ClInclude Include="doors_manager.h" />
     <ClInclude Include="DummyArtifact.h" />
-    <ClInclude Include="DynamicHeightMap.h" />
+    <ClInclude Include="effects\DynamicHeightMap.h" />
     <ClInclude Include="dynamic_obstacles_avoider.h" />
     <ClInclude Include="dynamic_obstacles_avoider_inline.h" />
     <ClInclude Include="eatable_item.h" />
     <ClInclude Include="eatable_item_object.h" />
-    <ClInclude Include="EffectorBobbing.h" />
-    <ClInclude Include="EffectorFall.h" />
-    <ClInclude Include="EffectorShot.h" />
-    <ClInclude Include="EffectorShotX.h" />
-    <ClInclude Include="EffectorZoomInertion.h" />
+    <ClInclude Include="effects\EffectorBobbing.h" />
+    <ClInclude Include="effects\EffectorFall.h" />
+    <ClInclude Include="effects\EffectorShot.h" />
+    <ClInclude Include="effects\EffectorShotX.h" />
+    <ClInclude Include="effects\EffectorZoomInertion.h" />
     <ClInclude Include="ef_base.h" />
     <ClInclude Include="ef_pattern.h" />
     <ClInclude Include="ef_primary.h" />
@@ -726,11 +726,11 @@
     <ClInclude Include="GrenadeLauncher.h" />
     <ClInclude Include="group_hierarchy_holder.h" />
     <ClInclude Include="group_hierarchy_holder_inline.h" />
-    <ClInclude Include="gsc_dsigned_ltx.h" />
+    <ClInclude Include="utils\gsc_dsigned_ltx.h" />
     <ClInclude Include="HairsZone.h" />
     <ClInclude Include="HangingLamp.h" />
     <ClInclude Include="helicopter.h" />
-    <ClInclude Include="Hit.h" />
+    <ClInclude Include="physics\Hit.h" />
     <ClInclude Include="HitMarker.h" />
     <ClInclude Include="hit_immunity.h" />
     <ClInclude Include="hit_immunity_space.h" />
@@ -745,9 +745,9 @@
     <ClInclude Include="HUDTarget.h" />
     <ClInclude Include="hud_item_object.h" />
     <ClInclude Include="id_generator.h" />
-    <ClInclude Include="IKFoot.h" />
-    <ClInclude Include="IKFoot_inl.h" />
-    <ClInclude Include="IKLimbsController.h" />
+    <ClInclude Include="ik\IKFoot.h" />
+    <ClInclude Include="ik\IKFoot_inl.h" />
+    <ClInclude Include="ik\IKLimbsController.h" />
     <ClInclude Include="Ik\aint.h" />
     <ClInclude Include="Ik\Dof7control.h" />
     <ClInclude Include="Ik\eqn.h" />
@@ -757,23 +757,23 @@
     <ClInclude Include="Ik\limb.h" />
     <ClInclude Include="Ik\math3d.h" />
     <ClInclude Include="Ik\mathTrig.h" />
-    <ClInclude Include="ik_anim_state.h" />
-    <ClInclude Include="ik_calculate_data.h" />
-    <ClInclude Include="ik_calculate_state.h" />
-    <ClInclude Include="ik_collide_data.h" />
-    <ClInclude Include="ik_dbg_matrix.h" />
-    <ClInclude Include="ik_foot_collider.h" />
-    <ClInclude Include="ik_limb_state.h" />
-    <ClInclude Include="ik_limb_state_predict.h" />
-    <ClInclude Include="ik_object_shift.h" />
-    <ClInclude Include="imotion_position.h" />
-    <ClInclude Include="imotion_velocity.h" />
+    <ClInclude Include="ik\ik_anim_state.h" />
+    <ClInclude Include="ik\ik_calculate_data.h" />
+    <ClInclude Include="ik\ik_calculate_state.h" />
+    <ClInclude Include="ik\ik_collide_data.h" />
+    <ClInclude Include="ik\ik_dbg_matrix.h" />
+    <ClInclude Include="ik\ik_foot_collider.h" />
+    <ClInclude Include="ik\ik_limb_state.h" />
+    <ClInclude Include="ik\ik_limb_state_predict.h" />
+    <ClInclude Include="ik\ik_object_shift.h" />
+    <ClInclude Include="physics\character\imotion_position.h" />
+    <ClInclude Include="physics\character\imotion_velocity.h" />
     <ClInclude Include="InfoDocument.h" />
     <ClInclude Include="InfoPortion.h" />
-    <ClInclude Include="ini_id_loader.h" />
-    <ClInclude Include="ini_table_loader.h" />
-    <ClInclude Include="interactive_animation.h" />
-    <ClInclude Include="interactive_motion.h" />
+    <ClInclude Include="utils\ini_id_loader.h" />
+    <ClInclude Include="utils\ini_table_loader.h" />
+    <ClInclude Include="physics\character\interactive_animation.h" />
+    <ClInclude Include="physics\character\interactive_motion.h" />
     <ClInclude Include="Inventory.h" />
     <ClInclude Include="InventoryBox.h" />
     <ClInclude Include="InventoryOwner.h" />
@@ -797,10 +797,10 @@
     <ClInclude Include="inventory_upgrade_root_inline.h" />
     <ClInclude Include="item_manager.h" />
     <ClInclude Include="Level.h" />
-    <ClInclude Include="LevelGraphDebugRender.hpp" />
+    <ClInclude Include="debug\ai\LevelGraphDebugRender.hpp" />
     <ClInclude Include="Level_Bullet_Manager.h" />
     <ClInclude Include="level_changer.h" />
-    <ClInclude Include="level_debug.h" />
+    <ClInclude Include="debug\level_debug.h" />
     <ClInclude Include="level_location_selector.h" />
     <ClInclude Include="level_location_selector_inline.h" />
     <ClInclude Include="Level_network_map_sync.h" />
@@ -838,6 +838,10 @@
     <ClInclude Include="mp\protocol\codec.h" />
     <ClInclude Include="mp\protocol\messages.h" />
     <ClInclude Include="mp\protocol\use.h" />
+    <ClInclude Include="mp\protocol\vehicle.h" />
+    <ClInclude Include="mp\protocol\item_effect.h" />
+    <ClInclude Include="mp\protocol\condition.h" />
+    <ClInclude Include="mp\protocol\tutorial.h" />
     <ClInclude Include="mp\protocol\talk.h" />
     <ClInclude Include="mp\protocol\trade.h" />
     <ClInclude Include="mp\protocol\upgrade.h" />
@@ -873,15 +877,15 @@
     <ClInclude Include="MilitaryOutfit.h" />
     <ClInclude Include="Mincer.h" />
     <ClInclude Include="Missile.h" />
-    <ClInclude Include="mixed_delegate.h" />
-    <ClInclude Include="mixed_delegate_unique_tags.h" />
+    <ClInclude Include="utils\mixed_delegate.h" />
+    <ClInclude Include="utils\mixed_delegate_unique_tags.h" />
     <ClInclude Include="monster_community.h" />
     <ClInclude Include="MosquitoBald.h" />
     <ClInclude Include="movement_manager.h" />
     <ClInclude Include="movement_manager_impl.h" />
     <ClInclude Include="movement_manager_inline.h" />
     <ClInclude Include="movement_manager_space.h" />
-    <ClInclude Include="moving_bones_snd_player.h" />
+    <ClInclude Include="physics\moving_bones_snd_player.h" />
     <ClInclude Include="moving_object.h" />
     <ClInclude Include="moving_objects.h" />
     <ClInclude Include="moving_objects_impl.h" />
@@ -889,7 +893,7 @@
     <ClInclude Include="moving_object_inline.h" />
     <ClInclude Include="mt_config.h" />
     <ClInclude Include="Needles.h" />
-    <ClInclude Include="NET_Queue.h" />
+    <ClInclude Include="net\NET_Queue.h" />
     <ClInclude Include="NoGravityZone.h" />
     <ClInclude Include="object_actions.h" />
     <ClInclude Include="object_actions_inline.h" />
@@ -905,7 +909,7 @@
     <ClInclude Include="object_property_evaluators_inline.h" />
     <ClInclude Include="obstacles_query.h" />
     <ClInclude Include="obstacles_query_inline.h" />
-    <ClInclude Include="ParticlesObject.h" />
+    <ClInclude Include="effects\ParticlesObject.h" />
     <ClInclude Include="ParticlesPlayer.h" />
     <ClInclude Include="particle_params.h" />
     <ClInclude Include="patrol_path_manager.h" />
@@ -914,24 +918,24 @@
     <ClInclude Include="PdaMsg.h" />
     <ClInclude Include="pda_space.h" />
     <ClInclude Include="PHCollisionDamageReceiver.h" />
-    <ClInclude Include="PHDebug.h" />
+    <ClInclude Include="debug\PHDebug.h" />
     <ClInclude Include="PHDestroyable.h" />
     <ClInclude Include="PHDestroyableNotificate.h" />
-    <ClInclude Include="PHMovementControl.h" />
+    <ClInclude Include="physics\character\PHMovementControl.h" />
     <ClInclude Include="Phrase.h" />
     <ClInclude Include="PhraseDialog.h" />
     <ClInclude Include="PhraseDialogDefs.h" />
     <ClInclude Include="PhraseDialogManager.h" />
     <ClInclude Include="PhraseScript.h" />
-    <ClInclude Include="PHShellCreator.h" />
+    <ClInclude Include="physics\PHShellCreator.h" />
     <ClInclude Include="PHSkeleton.h" />
-    <ClInclude Include="PHSoundPlayer.h" />
+    <ClInclude Include="physics\PHSoundPlayer.h" />
     <ClInclude Include="PhysicObject.h" />
-    <ClInclude Include="PhysicsGamePars.h" />
+    <ClInclude Include="physics\PhysicsGamePars.h" />
     <ClInclude Include="PhysicsShellHolder.h" />
     <ClInclude Include="PhysicsSkeletonObject.h" />
-    <ClInclude Include="physics_game.h" />
-    <ClInclude Include="physics_shell_animated.h" />
+    <ClInclude Include="physics\physics_game.h" />
+    <ClInclude Include="physics\character\physics_shell_animated.h" />
     <ClInclude Include="physic_item.h" />
     <ClInclude Include="physic_item_inline.h" />
     <ClInclude Include="player_account.h" />
@@ -939,11 +943,11 @@
     <ClInclude Include="renderer_switch_holder.h" />
     <ClInclude Include="player_hud_tune.h" />
     <ClInclude Include="player_name_modifyer.h" />
-    <ClInclude Include="poses_blending.h" />
-    <ClInclude Include="pose_extrapolation.h" />
-    <ClInclude Include="PostprocessAnimator.h" />
-    <ClInclude Include="pp_effector_custom.h" />
-    <ClInclude Include="pp_effector_distance.h" />
+    <ClInclude Include="physics\character\poses_blending.h" />
+    <ClInclude Include="ik\pose_extrapolation.h" />
+    <ClInclude Include="effects\PostprocessAnimator.h" />
+    <ClInclude Include="effects\pp_effector_custom.h" />
+    <ClInclude Include="effects\pp_effector_distance.h" />
     <ClInclude Include="property_evaluator.h" />
     <ClInclude Include="property_evaluator_const.h" />
     <ClInclude Include="property_evaluator_inline.h" />
@@ -953,19 +957,19 @@
     <ClInclude Include="property_storage_inline.h" />
     <ClInclude Include="purchase_list.h" />
     <ClInclude Include="purchase_list_inline.h" />
-    <ClInclude Include="quadtree.h" />
-    <ClInclude Include="quadtree_inline.h" />
+    <ClInclude Include="utils\quadtree.h" />
+    <ClInclude Include="utils\quadtree_inline.h" />
     <ClInclude Include="RadioactiveZone.h" />
-    <ClInclude Include="Random.hpp" />
+    <ClInclude Include="utils\Random.hpp" />
     <ClInclude Include="rat_states.h" />
     <ClInclude Include="rat_state_base.h" />
     <ClInclude Include="rat_state_base_inline.h" />
     <ClInclude Include="rat_state_manager.h" />
     <ClInclude Include="rat_state_manager_inline.h" />
-    <ClInclude Include="raypick.h" />
+    <ClInclude Include="utils\raypick.h" />
     <ClInclude Include="refreshable_obstacles_query.h" />
     <ClInclude Include="refreshable_obstacles_query_inline.h" />
-    <ClInclude Include="RegistryFuncs.h" />
+    <ClInclude Include="utils\RegistryFuncs.h" />
     <ClInclude Include="relation_registry.h" />
     <ClInclude Include="relation_registry_defs.h" />
     <ClInclude Include="relation_registry_inline.h" />
@@ -1034,7 +1038,7 @@
     <ClInclude Include="script_watch_action_inline.h" />
     <ClInclude Include="script_zone.h" />
     <ClInclude Include="searchlight.h" />
-    <ClInclude Include="secure_messaging.h" />
+    <ClInclude Include="net\secure_messaging.h" />
     <ClInclude Include="seniority_hierarchy_holder.h" />
     <ClInclude Include="seniority_hierarchy_holder_inline.h" />
     <ClInclude Include="seniority_hierarchy_space.h" />
@@ -1178,7 +1182,7 @@
     <ClInclude Include="stalker_velocity_collection_inline.h" />
     <ClInclude Include="stalker_velocity_holder.h" />
     <ClInclude Include="stalker_velocity_holder_inline.h" />
-    <ClInclude Include="static_cast_checked.hpp" />
+    <ClInclude Include="utils\static_cast_checked.hpp" />
     <ClInclude Include="static_obstacles_avoider.h" />
     <ClInclude Include="static_obstacles_avoider_inline.h" />
     <ClInclude Include="StdAfx.h" />
@@ -1209,7 +1213,7 @@
     <ClInclude Include="trade_factor_parameters_inline.h" />
     <ClInclude Include="trade_parameters.h" />
     <ClInclude Include="trade_parameters_inline.h" />
-    <ClInclude Include="traffic_optimization.h" />
+    <ClInclude Include="net\traffic_optimization.h" />
     <ClInclude Include="trajectories.h" />
     <ClInclude Include="UIDialogHolder.h" />
     <ClInclude Include="UIGameCustom.h" />
@@ -1336,10 +1340,10 @@
     <ClInclude Include="xrServer_info.h" />
     <ClInclude Include="xrServer_svclient_validation.h" />
     <ClInclude Include="xrServer_updates_compressor.h" />
-    <ClInclude Include="xr_time.h" />
+    <ClInclude Include="utils\xr_time.h" />
     <ClInclude Include="ZoneCampfire.h" />
     <ClInclude Include="ZoneVisual.h" />
-    <ClInclude Include="zone_effector.h" />
+    <ClInclude Include="effects\zone_effector.h" />
     <ClInclude Include="ZudaArtifact.h" />
   </ItemGroup>
   <ItemGroup>
@@ -1484,7 +1488,7 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ActivatingCharCollisionDelay.cpp" />
+    <ClCompile Include="physics\character\ActivatingCharCollisionDelay.cpp" />
     <ClCompile Include="Actor.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -1499,8 +1503,8 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ActorEffector.cpp" />
-    <ClCompile Include="ActorEffector_script.cpp">
+    <ClCompile Include="effects\ActorEffector.cpp" />
+    <ClCompile Include="effects\ActorEffector_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
@@ -1817,14 +1821,14 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="ai_debug_variables.cpp">
+    <ClCompile Include="debug\ai\ai_debug_variables.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)'=='Debug'">stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile Condition="'$(Configuration)'=='Debug'">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ai_obstacle.cpp" />
     <ClCompile Include="AI_PhraseDialogManager.cpp" />
     <ClCompile Include="ai_sounds.cpp" />
-    <ClCompile Include="ai_trace.cpp" />
+    <ClCompile Include="debug\ai\ai_trace.cpp" />
     <ClCompile Include="ai_space.cpp" />
     <ClCompile Include="ai_stalker_alife.cpp" />
     <ClCompile Include="alife_anomalous_zone.cpp" />
@@ -1902,13 +1906,13 @@
     <ClCompile Include="alife_trader_abstract.cpp" />
     <ClCompile Include="alife_update_manager.cpp" />
     <ClCompile Include="AmebaZone.cpp" />
-    <ClCompile Include="animation_movement_controller.cpp" />
+    <ClCompile Include="physics\character\animation_movement_controller.cpp" />
     <ClCompile Include="animation_script_callback.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="animation_utils.cpp" />
-    <ClCompile Include="AnselManager.cpp" />
+    <ClCompile Include="physics\character\animation_utils.cpp" />
+    <ClCompile Include="effects\AnselManager.cpp" />
     <ClCompile Include="antirad.cpp" />
     <ClCompile Include="Artefact.cpp" />
     <ClCompile Include="artefact_activation.cpp" />
@@ -1930,9 +1934,9 @@
     <ClCompile Include="BoneProtections.cpp" />
     <ClCompile Include="BottleItem.cpp" />
     <ClCompile Include="BreakableObject.cpp" />
-    <ClCompile Include="CameraEffector.cpp" />
-    <ClCompile Include="CameraFirstEye.cpp" />
-    <ClCompile Include="CameraLook.cpp" />
+    <ClCompile Include="effects\CameraEffector.cpp" />
+    <ClCompile Include="effects\CameraFirstEye.cpp" />
+    <ClCompile Include="effects\CameraLook.cpp" />
     <ClCompile Include="Car.cpp" />
     <ClCompile Include="CarCameras.cpp" />
     <ClCompile Include="CarDamageParticles.cpp" />
@@ -1948,12 +1952,12 @@
     <ClCompile Include="CarWeapon.cpp" />
     <ClCompile Include="CarWheels.cpp" />
     <ClCompile Include="car_memory.cpp" />
-    <ClCompile Include="CharacterPhysicsSupport.cpp" />
+    <ClCompile Include="physics\character\CharacterPhysicsSupport.cpp" />
     <ClCompile Include="character_community.cpp" />
-    <ClCompile Include="character_hit_animations.cpp" />
+    <ClCompile Include="physics\character\character_hit_animations.cpp" />
     <ClCompile Include="character_rank.cpp" />
     <ClCompile Include="character_reputation.cpp" />
-    <ClCompile Include="character_shell_control.cpp" />
+    <ClCompile Include="physics\character\character_shell_control.cpp" />
     <ClCompile Include="client_spawn_manager.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -1963,12 +1967,12 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ClimableObject.cpp" />
-    <ClCompile Include="configs_common.cpp" />
-    <ClCompile Include="console_commands.cpp">
+    <ClCompile Include="utils\configs_common.cpp" />
+    <ClCompile Include="console\console_commands.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="console_commands_net.cpp" />
+    <ClCompile Include="console\console_commands_net.cpp" />
     <ClCompile Include="cover_evaluators.cpp" />
     <ClCompile Include="cover_manager.cpp" />
     <ClCompile Include="cover_point_script.cpp">
@@ -1988,7 +1992,7 @@
     </ClCompile>
     <ClCompile Include="CustomRocket.cpp" />
     <ClCompile Include="CustomZone.cpp" />
-    <ClCompile Include="DamagableItem.cpp" />
+    <ClCompile Include="physics\DamagableItem.cpp" />
     <ClCompile Include="damage_manager.cpp" />
     <ClCompile Include="danger_cover_location.cpp" />
     <ClCompile Include="danger_explosive.cpp" />
@@ -1999,13 +2003,13 @@
     </ClCompile>
     <ClCompile Include="danger_object.cpp" />
     <ClCompile Include="danger_object_location.cpp" />
-    <ClCompile Include="date_time.cpp" />
+    <ClCompile Include="utils\date_time.cpp" />
     <ClCompile Include="DBG_Car.cpp" />
-    <ClCompile Include="dbg_draw_frustum.cpp" />
-    <ClCompile Include="death_anims.cpp" />
-    <ClCompile Include="death_anims_predicates.cpp" />
-    <ClCompile Include="debug_renderer.cpp" />
-    <ClCompile Include="debug_text_tree.cpp" />
+    <ClCompile Include="debug\ai\dbg_draw_frustum.cpp" />
+    <ClCompile Include="physics\character\death_anims.cpp" />
+    <ClCompile Include="physics\character\death_anims_predicates.cpp" />
+    <ClCompile Include="debug\debug_renderer.cpp" />
+    <ClCompile Include="debug\ai\debug_text_tree.cpp" />
     <ClCompile Include="DelayedActionFuse.cpp" />
     <ClCompile Include="DestroyablePhysicsObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -2020,17 +2024,17 @@
     </ClCompile>
     <ClCompile Include="doors_manager.cpp" />
     <ClCompile Include="DummyArtifact.cpp" />
-    <ClCompile Include="DynamicHeightMap.cpp">
+    <ClCompile Include="effects\DynamicHeightMap.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="dynamic_obstacles_avoider.cpp" />
     <ClCompile Include="eatable_item.cpp" />
     <ClCompile Include="eatable_item_object.cpp" />
-    <ClCompile Include="EffectorBobbing.cpp" />
-    <ClCompile Include="EffectorFall.cpp" />
-    <ClCompile Include="EffectorShot.cpp" />
-    <ClCompile Include="EffectorShotX.cpp" />
-    <ClCompile Include="EffectorZoomInertion.cpp" />
+    <ClCompile Include="effects\EffectorBobbing.cpp" />
+    <ClCompile Include="effects\EffectorFall.cpp" />
+    <ClCompile Include="effects\EffectorShot.cpp" />
+    <ClCompile Include="effects\EffectorShotX.cpp" />
+    <ClCompile Include="effects\EffectorZoomInertion.cpp" />
     <ClCompile Include="ef_pattern.cpp" />
     <ClCompile Include="ef_primary.cpp" />
     <ClCompile Include="ef_storage.cpp" />
@@ -2127,7 +2131,7 @@
     <ClCompile Include="Grenade.cpp" />
     <ClCompile Include="GrenadeLauncher.cpp" />
     <ClCompile Include="group_hierarchy_holder.cpp" />
-    <ClCompile Include="gsc_dsigned_ltx.cpp" />
+    <ClCompile Include="utils\gsc_dsigned_ltx.cpp" />
     <ClCompile Include="HairsZone.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2157,7 +2161,7 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="Hit.cpp" />
+    <ClCompile Include="physics\Hit.cpp" />
     <ClCompile Include="HitMarker.cpp" />
     <ClCompile Include="hit_immunity.cpp" />
     <ClCompile Include="hit_memory_manager.cpp">
@@ -2176,8 +2180,8 @@
     <ClCompile Include="HudSound.cpp" />
     <ClCompile Include="HUDTarget.cpp" />
     <ClCompile Include="hud_item_object.cpp" />
-    <ClCompile Include="IKFoot.cpp" />
-    <ClCompile Include="IKLimbsController.cpp" />
+    <ClCompile Include="ik\IKFoot.cpp" />
+    <ClCompile Include="ik\IKLimbsController.cpp" />
     <ClCompile Include="Ik\aint.cxx" />
     <ClCompile Include="Ik\Dof7control.cpp" />
     <ClCompile Include="Ik\eqn.cxx" />
@@ -2187,21 +2191,21 @@
     <ClCompile Include="Ik\limb.cxx" />
     <ClCompile Include="Ik\math3d.cpp" />
     <ClCompile Include="Ik\mathTrig.cpp" />
-    <ClCompile Include="ik_anim_state.cpp" />
-    <ClCompile Include="ik_calculate_data.cpp" />
-    <ClCompile Include="ik_dbg_matrix.cpp" />
-    <ClCompile Include="ik_foot_collider.cpp" />
-    <ClCompile Include="ik_limb_state.cpp" />
-    <ClCompile Include="ik_object_shift.cpp" />
-    <ClCompile Include="imotion_position.cpp" />
-    <ClCompile Include="imotion_velocity.cpp" />
+    <ClCompile Include="ik\ik_anim_state.cpp" />
+    <ClCompile Include="ik\ik_calculate_data.cpp" />
+    <ClCompile Include="ik\ik_dbg_matrix.cpp" />
+    <ClCompile Include="ik\ik_foot_collider.cpp" />
+    <ClCompile Include="ik\ik_limb_state.cpp" />
+    <ClCompile Include="ik\ik_object_shift.cpp" />
+    <ClCompile Include="physics\character\imotion_position.cpp" />
+    <ClCompile Include="physics\character\imotion_velocity.cpp" />
     <ClCompile Include="InfoDocument.cpp" />
     <ClCompile Include="InfoPortion.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="interactive_animation.cpp" />
-    <ClCompile Include="interactive_motion.cpp" />
+    <ClCompile Include="physics\character\interactive_animation.cpp" />
+    <ClCompile Include="physics\character\interactive_motion.cpp" />
     <ClCompile Include="Inventory.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2263,8 +2267,8 @@
     <ClCompile Include="Level_Bullet_Manager.cpp" />
     <ClCompile Include="Level_bullet_manager_firetrace.cpp" />
     <ClCompile Include="level_changer.cpp" />
-    <ClCompile Include="level_debug.cpp" />
-    <ClCompile Include="LevelGraphDebugRender.cpp" />
+    <ClCompile Include="debug\level_debug.cpp" />
+    <ClCompile Include="debug\ai\LevelGraphDebugRender.cpp" />
     <ClCompile Include="Level_input.cpp" />
     <ClCompile Include="Level_load.cpp" />
     <ClCompile Include="level_map_locations.cpp">
@@ -2306,6 +2310,7 @@
     <ClCompile Include="mp\server\intent_guard.cpp" />
     <ClCompile Include="mp\server\intents.cpp" />
     <ClCompile Include="mp\server\use.cpp" />
+    <ClCompile Include="mp\server\vehicle.cpp" />
     <ClCompile Include="mp\server\trade.cpp" />
     <ClCompile Include="mp\server\present.cpp" />
     <ClCompile Include="mp\server\world_sound.cpp" />
@@ -2377,7 +2382,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="movement_manager_physic.cpp" />
-    <ClCompile Include="moving_bones_snd_player.cpp" />
+    <ClCompile Include="physics\moving_bones_snd_player.cpp" />
     <ClCompile Include="moving_object.cpp" />
     <ClCompile Include="moving_objects.cpp" />
     <ClCompile Include="moving_objects_dynamic.cpp" />
@@ -2395,7 +2400,7 @@
     <ClCompile Include="object_handler_planner_weapon.cpp" />
     <ClCompile Include="object_property_evaluators.cpp" />
     <ClCompile Include="obstacles_query.cpp" />
-    <ClCompile Include="ParticlesObject.cpp" />
+    <ClCompile Include="effects\ParticlesObject.cpp" />
     <ClCompile Include="ParticlesPlayer.cpp" />
     <ClCompile Include="particle_params_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -2410,11 +2415,11 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="PHCollisionDamageReceiver.cpp" />
-    <ClCompile Include="PHDebug.cpp" />
+    <ClCompile Include="debug\PHDebug.cpp" />
     <ClCompile Include="PHDestroyable.cpp" />
     <ClCompile Include="PHDestroyableNotificate.cpp" />
-    <ClCompile Include="PHMovementControl.cpp" />
-    <ClCompile Include="PHMovementDynamicActivate.cpp" />
+    <ClCompile Include="physics\character\PHMovementControl.cpp" />
+    <ClCompile Include="physics\character\PHMovementDynamicActivate.cpp" />
     <ClCompile Include="Phrase.cpp" />
     <ClCompile Include="PhraseDialog.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -2429,9 +2434,9 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PHShellCreator.cpp" />
+    <ClCompile Include="physics\PHShellCreator.cpp" />
     <ClCompile Include="PHSkeleton.cpp" />
-    <ClCompile Include="PHSoundPlayer.cpp" />
+    <ClCompile Include="physics\PHSoundPlayer.cpp" />
     <ClCompile Include="PhysicObject.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2440,25 +2445,25 @@
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
-    <ClCompile Include="PhysicsGamePars.cpp" />
+    <ClCompile Include="physics\PhysicsGamePars.cpp" />
     <ClCompile Include="PhysicsShellHolder.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="PhysicsSkeletonObject.cpp" />
-    <ClCompile Include="physics_game.cpp" />
-    <ClCompile Include="physics_shell_animated.cpp" />
+    <ClCompile Include="physics\physics_game.cpp" />
+    <ClCompile Include="physics\character\physics_shell_animated.cpp" />
     <ClCompile Include="physic_item.cpp" />
     <ClCompile Include="player_account.cpp" />
     <ClCompile Include="player_hud.cpp" />
     <ClCompile Include="renderer_switch_holder.cpp" />
     <ClCompile Include="player_hud_tune.cpp" />
     <ClCompile Include="player_name_modifyer.cpp" />
-    <ClCompile Include="poses_blending.cpp" />
-    <ClCompile Include="pose_extrapolation.cpp" />
-    <ClCompile Include="PostprocessAnimator.cpp" />
-    <ClCompile Include="pp_effector_custom.cpp" />
-    <ClCompile Include="pp_effector_distance.cpp" />
+    <ClCompile Include="physics\character\poses_blending.cpp" />
+    <ClCompile Include="ik\pose_extrapolation.cpp" />
+    <ClCompile Include="effects\PostprocessAnimator.cpp" />
+    <ClCompile Include="effects\pp_effector_custom.cpp" />
+    <ClCompile Include="effects\pp_effector_distance.cpp" />
     <ClCompile Include="property_evaluator_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -2469,12 +2474,12 @@
     </ClCompile>
     <ClCompile Include="purchase_list.cpp" />
     <ClCompile Include="RadioactiveZone.cpp" />
-    <ClCompile Include="Random.cpp" />
+    <ClCompile Include="utils\Random.cpp" />
     <ClCompile Include="rat_states.cpp" />
     <ClCompile Include="rat_state_base.cpp" />
     <ClCompile Include="rat_state_manager.cpp" />
-    <ClCompile Include="raypick.cpp" />
-    <ClCompile Include="RegistryFuncs.cpp" />
+    <ClCompile Include="utils\raypick.cpp" />
+    <ClCompile Include="utils\RegistryFuncs.cpp" />
     <ClCompile Include="relation_registry.cpp" />
     <ClCompile Include="relation_registry_actions.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -2669,7 +2674,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="searchlight.cpp" />
-    <ClCompile Include="secure_messaging.cpp" />
+    <ClCompile Include="net\secure_messaging.cpp" />
     <ClCompile Include="seniority_hierarchy_holder.cpp" />
     <ClCompile Include="server_entity_wrapper.cpp" />
     <ClCompile Include="ShootingObject.cpp" />
@@ -2895,7 +2900,7 @@
     </ClCompile>
     <ClCompile Include="stalker_velocity_collection.cpp" />
     <ClCompile Include="stalker_velocity_holder.cpp" />
-    <ClCompile Include="static_cast_checked_test.cpp">
+    <ClCompile Include="utils\static_cast_checked_test.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="static_obstacles_avoider.cpp" />
@@ -2924,7 +2929,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="trade_parameters.cpp" />
-    <ClCompile Include="traffic_optimization.cpp" />
+    <ClCompile Include="net\traffic_optimization.cpp" />
     <ClCompile Include="trajectories.cpp" />
     <ClCompile Include="UIDialogHolder.cpp" />
     <ClCompile Include="UIGameCustom.cpp">
@@ -3166,10 +3171,10 @@
     <ClCompile Include="xrServer_sls_clear.cpp" />
     <ClCompile Include="xrServer_svclient_validation.cpp" />
     <ClCompile Include="xrServer_updates_compressor.cpp" />
-    <ClCompile Include="xr_time.cpp" />
+    <ClCompile Include="utils\xr_time.cpp" />
     <ClCompile Include="ZoneCampfire.cpp" />
     <ClCompile Include="ZoneVisual.cpp" />
-    <ClCompile Include="zone_effector.cpp" />
+    <ClCompile Include="effects\zone_effector.cpp" />
     <ClCompile Include="ZudaArtifact.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -2,17 +2,19 @@
 #pragma hdrstop
 #ifdef DEBUG
 
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Actor.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
 #include "script_entity_action.h"
 #include "xrEngine/xr_level_controller.h"
+#include "mp/client/intents.h" // net255
+#include "mp/core/role.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "CarWeapon.h"
@@ -34,7 +36,7 @@ void CCar::OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX
 
 void CCar::OnMouseMove(int dx, int dy)
 {
-    if (Remote())
+    if (Remote() && !DrivenHere()) // net255: камера водителя - своя и у машины сервера
         return;
 
     const float scale = (active_camera->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
@@ -134,10 +136,54 @@ void CCar::vfProcessInputKey(int iCommand, bool bPressed)
         OnKeyboardRelease(iCommand);
 }
 
+// net255: машина сервера (у клиента она Remote): клавиши водителя - серверу намерением
+// (mp/protocol/vehicle.h), камера и руль в руках актёра - свои.
+bool CCar::DrivenHere()
+{
+    CActor* driver = OwnerActor();
+    return driver && driver->Local();
+}
+
+void CCar::RemoteKey(int cmd, bool pressed)
+{
+    if (!DrivenHere())
+        return;
+    mp::protocol::VehicleKey key;
+    switch (cmd)
+    {
+    case kFWD: key = mp::protocol::VehicleKey::forward; break;
+    case kBACK: key = mp::protocol::VehicleKey::back; break;
+    case kL_STRAFE: key = mp::protocol::VehicleKey::left; break;
+    case kR_STRAFE: key = mp::protocol::VehicleKey::right; break;
+    case kJUMP: key = mp::protocol::VehicleKey::brake; break;
+    case kACCEL: key = mp::protocol::VehicleKey::gear_up; break;
+    case kCROUCH: key = mp::protocol::VehicleKey::gear_down; break;
+    case kTORCH: key = mp::protocol::VehicleKey::lights; break;
+    default: return;
+    }
+    if (!pressed && (key == mp::protocol::VehicleKey::engine || key == mp::protocol::VehicleKey::lights ||
+                        key == mp::protocol::VehicleKey::gear_up || key == mp::protocol::VehicleKey::gear_down))
+        return; // у этих - только нажатие
+    if (const std::optional<mp::ClientView> client = mp::as_client())
+        mp::client::vehicle_input(*client, *OwnerActor(), mp::protocol::VehicleInput{ mp::object_id(ID()), key, pressed });
+    // руль в руках актёра - анимация у себя
+    if (cmd == kL_STRAFE || cmd == kR_STRAFE)
+        OwnerActor()->steer_Vehicle(pressed ? (cmd == kR_STRAFE ? 1.f : -1.f) : 0.f);
+}
+
 void CCar::OnKeyboardPress(int cmd)
 {
     if (Remote())
+    {
+        switch (cmd)
+        {
+        case kCAM_1: OnCameraChange(ectFirst); break;
+        case kCAM_2: OnCameraChange(ectChase); break;
+        case kCAM_3: OnCameraChange(ectFree); break;
+        default: RemoteKey(cmd, true); break;
+        }
         return;
+    }
 
     switch (cmd)
     {
@@ -160,7 +206,7 @@ void CCar::OnKeyboardPress(int cmd)
         break;
     case kJUMP: PressBreaks(); break;
     case kENGINE: [[fallthrough]];
-    case kDETECTOR: SwitchEngine(); break;
+    case kDETECTOR: break; // net256: двигатель заводится сам при посадке (attach_Actor)
     case kTORCH: m_lights.SwitchHeadLights(); break;
     case kUSE: break;
     };
@@ -169,7 +215,10 @@ void CCar::OnKeyboardPress(int cmd)
 void CCar::OnKeyboardRelease(int cmd)
 {
     if (Remote())
+    {
+        RemoteKey(cmd, false); // net255
         return;
+    }
     switch (cmd)
     {
     case kACCEL: break;
@@ -191,7 +240,7 @@ void CCar::OnKeyboardRelease(int cmd)
 
 void CCar::OnKeyboardHold(int cmd)
 {
-    if (Remote())
+    if (Remote() && !DrivenHere()) // net255: здесь только камера
         return;
 
     switch (cmd)
@@ -229,7 +278,7 @@ void CCar::OnKeyboardHold(int cmd)
 
 void CCar::OnControllerPress(int cmd, const ControllerAxisState& state)
 {
-    if (Remote())
+    if (Remote()) // net255: у машины сервера - только клавиши (RemoteKey)
         return;
 
     switch (cmd)

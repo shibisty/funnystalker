@@ -9,7 +9,7 @@
 #pragma once
 
 #include "stalker_combat_action_base.h"
-#include "Random.hpp"
+#include "utils/Random.hpp"
 
 class CCoverPoint;
 

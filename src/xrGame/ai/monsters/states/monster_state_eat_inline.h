@@ -7,11 +7,11 @@
 #include "monster_state_eat_eat.h"
 #include "monster_state_eat_drag.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "PHMovementControl.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #ifdef _DEBUG
 #include "Level.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #endif
 
 #define TEMPLATE_SPECIALIZATION \

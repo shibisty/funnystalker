@@ -36,6 +36,10 @@ public:
     static bool IsGroupObject(const CPHObject& obj);
     static bool IsAnimatedObject(const CPHObject& obj);
     static void SetStaticNotCollide(CPHObject& obj);
+    // net308 (§2.12, шаг 3): объект вне столкновений ODE - ни статики, ни одного класса (персонаж на Jolt);
+    // возвращает добавленные биты - их и снять в RestoreOdeCollision (остальные могли поставить другие)
+    static CLClassBits SetOdeCollisionOff(CPHObject& obj);
+    static void RestoreOdeCollision(CPHObject& obj, CLClassBits added);
     static void SetNonDynamicObject(CPHObject& obj);
     static void SetDynamicNotCollide(CPHObject& obj);
     static void SetCharacterClass(CPHObject& obj);

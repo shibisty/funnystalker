@@ -9,13 +9,13 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "Entity.h"
 
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 
 //для вызова статических функций поражения осколками
 #include "Weapon.h"
 
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
 #include "xrMessages.h"
@@ -23,7 +23,7 @@
 
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 #include "xrPhysics/MathUtils.h"

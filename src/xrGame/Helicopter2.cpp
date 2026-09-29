@@ -12,7 +12,7 @@
 #include "xrPhysics/MathUtils.h"
 
 #include "Actor.h"
-#include "physics_game.h"
+#include "physics/physics_game.h"
 
 bool CHelicopter::isObjectVisible(IGameObject* O)
 {

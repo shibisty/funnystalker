@@ -26,16 +26,37 @@ void CPHInterpolation::SetBody(dBodyID body)
     qRotations.fill_in(fQ);
 }
 
+void CPHInterpolation::SetPositionSource(const Fvector* pos)
+{
+    m_body = NULL;
+    m_pos_src = pos;
+    if (!pos)
+        return;
+    qPositions.fill_in(*pos);
+    Fquaternion fQ;
+    fQ.identity();
+    qRotations.fill_in(fQ);
+}
+
+const Fvector& CPHInterpolation::SourcePosition() const
+{
+    if (m_pos_src)
+        return *m_pos_src;
+    return *((const Fvector*)dBodyGetPosition(m_body));
+}
+
 void CPHInterpolation::UpdatePositions()
 {
-    VERIFY(m_body);
+    VERIFY(m_body || m_pos_src);
     /// VERIFY2(dV_valid(dBodyGetPosition(m_body)),"invalid body position in update interpolation");
-    qPositions.push_back(*((Fvector*)dBodyGetPosition(m_body)));
+    Fvector p = SourcePosition();
+    qPositions.push_back(p);
 }
 
 void CPHInterpolation::UpdateRotations()
 {
-    VERIFY(m_body);
+    if (!m_body) // net324: no rotation without an ODE body
+        return;
     // VERIFY2(dM_valid(dBodyGetRotation(m_body)),"invalid body rotation in update interpolation");
     const dReal* dQ = dBodyGetQuaternion(m_body);
     Fquaternion fQ;
@@ -65,12 +86,17 @@ void CPHInterpolation::InterpolateRotation(Fmatrix& rot)
 
 void CPHInterpolation::ResetPositions()
 {
-    VERIFY2(dBodyStateValide(m_body), "Invalid body state");
-    qPositions.fill_in(*((Fvector*)dBodyGetPosition(m_body)));
+    if (!m_body && !m_pos_src)
+        return;
+    VERIFY2(m_pos_src || dBodyStateValide(m_body), "Invalid body state");
+    Fvector p = SourcePosition();
+    qPositions.fill_in(p);
 }
 
 void CPHInterpolation::ResetRotations()
 {
+    if (!m_body) // net324
+        return;
     VERIFY2(dBodyStateValide(m_body), "Invalid body state");
     const dReal* dQ = dBodyGetQuaternion(m_body);
     Fquaternion fQ;

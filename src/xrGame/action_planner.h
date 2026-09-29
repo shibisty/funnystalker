@@ -14,7 +14,7 @@
 #include "property_evaluator.h"
 #include "property_storage.h"
 
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 
 class CScriptGameObject;
 

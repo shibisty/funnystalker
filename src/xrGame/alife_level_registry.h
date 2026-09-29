@@ -10,7 +10,7 @@
 
 #include "xrAICore/Navigation/game_graph.h"
 
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
 

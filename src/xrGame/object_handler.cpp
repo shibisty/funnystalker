@@ -25,7 +25,7 @@
 #include "xrEngine/profiler.h"
 #include "stalker_animation_manager.h"
 #include "object_handler_planner_impl.h"
-#include "EffectorShot.h"
+#include "effects/EffectorShot.h"
 
 CObjectHandler::CObjectHandler()
 {

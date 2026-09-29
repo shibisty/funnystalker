@@ -24,7 +24,7 @@
 #include "property_storage.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "sight_manager.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "smart_cover.h"
 #include "smart_cover_description.h"
 #include "sight_manager_space.h"
@@ -32,7 +32,7 @@
 #include "stalker_animation_data.h"
 #include "inventory_item.h"
 #include "Weapon.h"
-#include "animation_movement_controller.h"
+#include "physics/character/animation_movement_controller.h"
 #include "visual_memory_manager.h"
 
 

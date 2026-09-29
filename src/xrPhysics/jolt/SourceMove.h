@@ -27,6 +27,7 @@ struct MoveParams
     float air_cap{0.76f};
     float gravity{19.62f};
     float max_slope_cos{0.70710678f}; // круче - не земля
+    float ramp_slope_cos{0.34202014f}; // net274: на пандусе актёра (set_ramp_filter) - до 70°
     float step_up{0.45f}; // ступенька (18 u/s в CS - 0.457 м)
     float stick_down{0.35f}; // прижатие к полу при сходе с опоры
     float max_speed{15.f}; // предел по горизонтали (м/с)
@@ -183,7 +184,7 @@ inline void move_end(MoveState& st, const CharacterResult& r, const MoveParams& 
     {
         const CharacterHit& h = r.hits[i];
         const Fvector& n = h.normal;
-        const bool walkable = n.y >= p.max_slope_cos;
+        const bool walkable = n.y >= (r.on_ramp ? p.ramp_slope_cos : p.max_slope_cos);
         Fvector rel;
         rel.sub(v, h.body_velocity);
         const float d = rel.dotproduct(n);
@@ -248,6 +249,39 @@ inline void move_end(MoveState& st, const CharacterResult& r, const MoveParams& 
 }
 
 // Чужая поправка положения (толчок ODE: ящик, НПС) - скорость навстречу ей гасится
+// net273: рост цилиндра персонажа Jolt - как у персонажа ODE (CPHSimpleCharacter::SetBox):
+// внизу колесо-сфера радиуса r, наверху «шапка» - сфера r/1.2, её верх на r*(1 - 1/1.2) ниже
+// 2r + цилиндр. На склоне плоское дно цилиндра стоит на кромке и поднято над склоном на r*tg,
+// сфера ODE - на r*(1/cos - 1): на эту разницу цилиндр делается ниже сверху, иначе на лестнице
+// с пандусом упирается головой (Скадовск, Затон: пандус 38°, над ним перекрытие в 1.84 м)
+inline float character_top_cut(float radius) { return radius * (1.f - 1.f / 1.2f); }
+inline float character_slope_cut(const Fvector& ground_normal, float radius)
+{
+    const float c = std::min(std::max(ground_normal.y, 0.5f), 1.f);
+    const float s = std::sqrt(std::max(1.f - c * c, 0.f));
+    return std::max(0.f, radius * (s / c - (1.f / c - 1.f)));
+}
+
+// Головой в перекрытие на ходу (касание сверху, нормаль вниз) - у ODE круглая «шапка»
+// соскальзывает под кромку, плоский верх цилиндра заклинивает между пандусом и перекрытием:
+// рост понемногу убавляется (до 0.25 м), без касания - возвращается. Камеры не касается
+struct CharacterHeight
+{
+    float extra{0.f};
+    // сколько срезать сверху с полного роста (2r + цилиндр) на следующий шаг
+    float cut(const MoveState& st, const CharacterResult& r, float radius)
+    {
+        bool head = false;
+        for (u32 k = 0; k < r.hit_count; ++k)
+            head |= r.hits[k].normal.y < -0.3f;
+        if (st.on_ground && head)
+            extra = std::min(extra + 0.02f, 0.25f);
+        else
+            extra = std::max(extra - 0.01f, 0.f);
+        return character_top_cut(radius) + (st.on_ground ? character_slope_cut(st.ground_normal, radius) : 0.f) + extra;
+    }
+};
+
 inline void move_correct(MoveState& st, const Fvector& delta)
 {
     const float len = delta.magnitude();

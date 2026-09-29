@@ -16,7 +16,7 @@
 #include "smart_cover.h"
 #include "smart_cover_description.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #include "GameObject.h"
 
 static const u32 time_before_selection = 2000;

@@ -21,8 +21,8 @@ target_sources(xrGame PRIVATE
     action_planner_script_inline.h
     action_script_base.h
     action_script_base_inline.h
-    ActivatingCharCollisionDelay.cpp
-    ActivatingCharCollisionDelay.h
+    physics/character/ActivatingCharCollisionDelay.cpp
+    physics/character/ActivatingCharCollisionDelay.h
     ActorAnimation.cpp
     ActorAnimation.h
     actor_anim_defs.h
@@ -33,9 +33,9 @@ target_sources(xrGame PRIVATE
     ActorCondition_script.cpp
     Actor.cpp
     actor_defs.h
-    ActorEffector.cpp
-    ActorEffector.h
-    ActorEffector_script.cpp
+    effects/ActorEffector.cpp
+    effects/ActorEffector.h
+    effects/ActorEffector_script.cpp
     Actor_Events.cpp
     Actor_Feel.cpp
     Actor_Flags.h
@@ -93,9 +93,9 @@ target_sources(xrGame PRIVATE
     agent_memory_manager.h
     agent_memory_manager_inline.h
     ai_crow_script.cpp
-    ai_debug.h
-    ai_debug_variables.cpp
-    ai_debug_variables.h
+    debug/ai/ai_debug.h
+    debug/ai/ai_debug_variables.cpp
+    debug/ai/ai_debug_variables.h
     aimers_base.cpp
     aimers_base.h
     aimers_base_inline.h
@@ -111,8 +111,8 @@ target_sources(xrGame PRIVATE
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
     ai_sounds.cpp
-    ai_trace.cpp
-    ai_trace.h
+    debug/ai/ai_trace.cpp
+    debug/ai/ai_trace.h
     ai_space.cpp
     ai_space.h
     ai_space_inline.h
@@ -227,14 +227,14 @@ target_sources(xrGame PRIVATE
     alife_update_manager.h
     AmebaZone.cpp
     AmebaZone.h
-    animation_movement_controller.cpp
-    animation_movement_controller.h
+    physics/character/animation_movement_controller.cpp
+    physics/character/animation_movement_controller.h
     animation_script_callback.cpp
     animation_script_callback.h
-    animation_utils.cpp
-    animation_utils.h
-    #AnselManager.cpp
-    #AnselManager.h
+    physics/character/animation_utils.cpp
+    physics/character/animation_utils.h
+    #effects/AnselManager.cpp
+    #effects/AnselManager.h
     antirad.cpp
     antirad.h
     artefact_activation.cpp
@@ -258,7 +258,7 @@ target_sources(xrGame PRIVATE
     BlackDrops.h
     BlackGraviArtifact.cpp
     BlackGraviArtifact.h
-    BlockAllocator.h
+    utils/BlockAllocator.h
     Bolt.cpp
     Bolt.h
     BoneProtections.cpp
@@ -267,14 +267,14 @@ target_sources(xrGame PRIVATE
     BottleItem.h
     BreakableObject.cpp
     BreakableObject.h
-    CameraEffector.cpp
-    CameraEffector.h
-    CameraFirstEye.cpp
-    CameraFirstEye.h
-    CameraLook.cpp
-    CameraLook.h
+    effects/CameraEffector.cpp
+    effects/CameraEffector.h
+    effects/CameraFirstEye.cpp
+    effects/CameraFirstEye.h
+    effects/CameraLook.cpp
+    effects/CameraLook.h
     CameraRecoil.h
-    CaptureBoneCallback.h
+    physics/character/CaptureBoneCallback.h
     CarCameras.cpp
     Car.cpp
     CarDamageParticles.cpp
@@ -294,27 +294,27 @@ target_sources(xrGame PRIVATE
     CarWheels.cpp
     character_community.cpp
     character_community.h
-    character_hit_animations.cpp
-    character_hit_animations.h
-    character_hit_animations_params.h
-    CharacterPhysicsSupport.cpp
-    CharacterPhysicsSupport.h
+    physics/character/character_hit_animations.cpp
+    physics/character/character_hit_animations.h
+    physics/character/character_hit_animations_params.h
+    physics/character/CharacterPhysicsSupport.cpp
+    physics/character/CharacterPhysicsSupport.h
     character_rank.cpp
     character_rank.h
     character_reputation.cpp
     character_reputation.h
-    character_shell_control.cpp
-    character_shell_control.h
+    physics/character/character_shell_control.cpp
+    physics/character/character_shell_control.h
     client_spawn_manager.cpp
     client_spawn_manager.h
     client_spawn_manager_inline.h
     client_spawn_manager_script.cpp
     ClimableObject.cpp
     ClimableObject.h
-    configs_common.cpp
-    configs_common.h
-    console_commands.cpp
-    console_commands_net.cpp
+    utils/configs_common.cpp
+    utils/configs_common.h
+    console/console_commands.cpp
+    console/console_commands_net.cpp
     ContextMenu.cpp
     ContextMenu.h
     control_action.h
@@ -342,9 +342,9 @@ target_sources(xrGame PRIVATE
     CustomRocket.h
     CustomZone.cpp
     CustomZone.h
-    CycleConstStorage.h
-    DamagableItem.cpp
-    DamagableItem.h
+    utils/CycleConstStorage.h
+    physics/DamagableItem.cpp
+    physics/DamagableItem.h
     damage_manager.cpp
     damage_manager.h
     danger_cover_location.cpp
@@ -365,19 +365,19 @@ target_sources(xrGame PRIVATE
     danger_object_location.cpp
     danger_object_location.h
     danger_object_location_inline.h
-    date_time.cpp
-    date_time.h
+    utils/date_time.cpp
+    utils/date_time.h
     DBG_Car.cpp
-    dbg_draw_frustum.cpp
-    death_anims.cpp
-    death_anims.h
-    death_anims_predicates.cpp
-    debug_renderer.cpp
-    debug_renderer.h
-    debug_renderer_inline.h
-    debug_text_tree.cpp
-    debug_text_tree.h
-    debug_text_tree_inline.h
+    debug/ai/dbg_draw_frustum.cpp
+    physics/character/death_anims.cpp
+    physics/character/death_anims.h
+    physics/character/death_anims_predicates.cpp
+    debug/debug_renderer.cpp
+    debug/debug_renderer.h
+    debug/debug_renderer_inline.h
+    debug/ai/debug_text_tree.cpp
+    debug/ai/debug_text_tree.h
+    debug/ai/debug_text_tree_inline.h
     DelayedActionFuse.cpp
     DelayedActionFuse.h
     DestroyablePhysicsObject.cpp
@@ -397,8 +397,8 @@ target_sources(xrGame PRIVATE
     doors_manager.h
     DummyArtifact.cpp
     DummyArtifact.h
-    #DynamicHeightMap.cpp
-    #DynamicHeightMap.h
+    #effects/DynamicHeightMap.cpp
+    #effects/DynamicHeightMap.h
     dynamic_obstacles_avoider.cpp
     dynamic_obstacles_avoider.h
     dynamic_obstacles_avoider_inline.h
@@ -407,16 +407,16 @@ target_sources(xrGame PRIVATE
     eatable_item_object.cpp
     eatable_item_object.h
     ef_base.h
-    EffectorBobbing.cpp
-    EffectorBobbing.h
-    EffectorFall.cpp
-    EffectorFall.h
-    EffectorShot.cpp
-    EffectorShot.h
-    EffectorShotX.cpp
-    EffectorShotX.h
-    EffectorZoomInertion.cpp
-    EffectorZoomInertion.h
+    effects/EffectorBobbing.cpp
+    effects/EffectorBobbing.h
+    effects/EffectorFall.cpp
+    effects/EffectorFall.h
+    effects/EffectorShot.cpp
+    effects/EffectorShot.h
+    effects/EffectorShotX.cpp
+    effects/EffectorShotX.h
+    effects/EffectorZoomInertion.cpp
+    effects/EffectorZoomInertion.h
     ef_pattern.cpp
     ef_pattern.h
     ef_primary.cpp
@@ -527,8 +527,8 @@ target_sources(xrGame PRIVATE
     group_hierarchy_holder.cpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h
-    gsc_dsigned_ltx.cpp
-    gsc_dsigned_ltx.h
+    utils/gsc_dsigned_ltx.cpp
+    utils/gsc_dsigned_ltx.h
     HairsZone.cpp
     HairsZone.h
     HairsZone_script.cpp
@@ -540,8 +540,8 @@ target_sources(xrGame PRIVATE
     HelicopterMovementManager.cpp
     helicopter_script.cpp
     HelicopterWeapon.cpp
-    Hit.cpp
-    Hit.h
+    physics/Hit.cpp
+    physics/Hit.h
     hit_immunity.cpp
     hit_immunity.h
     hit_immunity_space.h
@@ -568,40 +568,40 @@ target_sources(xrGame PRIVATE
     HUDTarget.cpp
     HUDTarget.h
     id_generator.h
-    ik_anim_state.cpp
-    ik_anim_state.h
-    ik_calculate_data.cpp
-    ik_calculate_data.h
-    ik_calculate_state.h
-    ik_collide_data.h
-    ik_dbg_matrix.cpp
-    ik_dbg_matrix.h
-    ik_foot_collider.cpp
-    ik_foot_collider.h
-    IKFoot.cpp
-    IKFoot.h
-    IKFoot_inl.h
-    IKLimbsController.cpp
-    IKLimbsController.h
-    ik_limb_state.cpp
-    ik_limb_state.h
-    ik_limb_state_predict.h
-    ik_object_shift.cpp
-    ik_object_shift.h
-    imotion_position.cpp
-    imotion_position.h
-    imotion_velocity.cpp
-    imotion_velocity.h
+    ik/ik_anim_state.cpp
+    ik/ik_anim_state.h
+    ik/ik_calculate_data.cpp
+    ik/ik_calculate_data.h
+    ik/ik_calculate_state.h
+    ik/ik_collide_data.h
+    ik/ik_dbg_matrix.cpp
+    ik/ik_dbg_matrix.h
+    ik/ik_foot_collider.cpp
+    ik/ik_foot_collider.h
+    ik/IKFoot.cpp
+    ik/IKFoot.h
+    ik/IKFoot_inl.h
+    ik/IKLimbsController.cpp
+    ik/IKLimbsController.h
+    ik/ik_limb_state.cpp
+    ik/ik_limb_state.h
+    ik/ik_limb_state_predict.h
+    ik/ik_object_shift.cpp
+    ik/ik_object_shift.h
+    physics/character/imotion_position.cpp
+    physics/character/imotion_position.h
+    physics/character/imotion_velocity.cpp
+    physics/character/imotion_velocity.h
     InfoDocument.cpp
     InfoDocument.h
     InfoPortion.cpp
     InfoPortion.h
-    ini_id_loader.h
-    ini_table_loader.h
-    interactive_animation.cpp
-    interactive_animation.h
-    interactive_motion.cpp
-    interactive_motion.h
+    utils/ini_id_loader.h
+    utils/ini_table_loader.h
+    physics/character/interactive_animation.cpp
+    physics/character/interactive_animation.h
+    physics/character/interactive_motion.cpp
+    physics/character/interactive_motion.h
     InventoryBox.cpp
     InventoryBox.h
     Inventory.cpp
@@ -646,12 +646,12 @@ target_sources(xrGame PRIVATE
     level_changer.cpp
     level_changer.h
     Level.cpp
-    level_debug.cpp
-    level_debug.h
+    debug/level_debug.cpp
+    debug/level_debug.h
     #LevelFogOfWar.cpp
     #LevelFogOfWar.h
-    LevelGraphDebugRender.cpp
-    LevelGraphDebugRender.hpp
+    debug/ai/LevelGraphDebugRender.cpp
+    debug/ai/LevelGraphDebugRender.hpp
     Level.h
     Level_input.cpp
     Level_load.cpp
@@ -699,6 +699,7 @@ target_sources(xrGame PRIVATE
     mp/protocol/codec.h
     mp/protocol/messages.h
     mp/protocol/use.h
+    mp/protocol/vehicle.h
     mp/protocol/talk.h
     mp/protocol/trade.h
     mp/protocol/upgrade.h
@@ -750,6 +751,7 @@ target_sources(xrGame PRIVATE
     mp/server/upgrade.cpp
     mp/server/upgrade.h
     mp/server/use.cpp
+    mp/server/vehicle.cpp
     player_db_actor.cpp
     player_db_actor.h
     map_script.cpp
@@ -758,7 +760,7 @@ target_sources(xrGame PRIVATE
     material_manager.cpp
     material_manager.h
     material_manager_inline.h
-    matrix_utils.h
+    utils/matrix_utils.h
     medkit.cpp
     medkit.h
     member_corpse.h
@@ -783,8 +785,8 @@ target_sources(xrGame PRIVATE
     min_obb.cpp
     Missile.cpp
     Missile.h
-    mixed_delegate.h
-    mixed_delegate_unique_tags.h
+    utils/mixed_delegate.h
+    utils/mixed_delegate_unique_tags.h
     monster_community.cpp
     monster_community.h
     MosquitoBald.cpp
@@ -799,8 +801,8 @@ target_sources(xrGame PRIVATE
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
     movement_manager_space.h
-    moving_bones_snd_player.cpp
-    moving_bones_snd_player.h
+    physics/moving_bones_snd_player.cpp
+    physics/moving_bones_snd_player.h
     moving_object.cpp
     moving_object.h
     moving_object_inline.h
@@ -814,14 +816,14 @@ target_sources(xrGame PRIVATE
     mt_config.h
     Needles.cpp
     Needles.h
-    NET_Queue.h
+    net/NET_Queue.h
     NoGravityZone.cpp
     NoGravityZone.h
     object_actions.cpp
     object_actions.h
     object_actions_inline.h
-    #ObjectDump.cpp
-    #ObjectDump.h
+    #debug/ObjectDump.cpp
+    #debug/ObjectDump.h
     object_handler.cpp
     object_handler.h
     object_handler_inline.h
@@ -842,8 +844,8 @@ target_sources(xrGame PRIVATE
     obstacles_query_inline.h
     particle_params.h
     particle_params_script.cpp
-    ParticlesObject.cpp
-    ParticlesObject.h
+    effects/ParticlesObject.cpp
+    effects/ParticlesObject.h
     ParticlesPlayer.cpp
     ParticlesPlayer.h
     patrol_path_manager.cpp
@@ -855,15 +857,15 @@ target_sources(xrGame PRIVATE
     pda_space.h
     PHCollisionDamageReceiver.cpp
     PHCollisionDamageReceiver.h
-    PHDebug.cpp
-    PHDebug.h
+    debug/PHDebug.cpp
+    debug/PHDebug.h
     PHDestroyable.cpp
     PHDestroyable.h
     PHDestroyableNotificate.cpp
     PHDestroyableNotificate.h
-    PHMovementControl.cpp
-    PHMovementControl.h
-    PHMovementDynamicActivate.cpp
+    physics/character/PHMovementControl.cpp
+    physics/character/PHMovementControl.h
+    physics/character/PHMovementDynamicActivate.cpp
     Phrase.cpp
     PhraseDialog.cpp
     PhraseDialogDefs.h
@@ -874,25 +876,25 @@ target_sources(xrGame PRIVATE
     Phrase.h
     PhraseScript.cpp
     PhraseScript.h
-    PHShellCreator.cpp
-    PHShellCreator.h
-    ph_shell_interface.h
+    physics/PHShellCreator.cpp
+    physics/PHShellCreator.h
+    physics/ph_shell_interface.h
     PHSkeleton.cpp
     PHSkeleton.h
-    PHSoundPlayer.cpp
-    PHSoundPlayer.h
+    physics/PHSoundPlayer.cpp
+    physics/PHSoundPlayer.h
     physic_item.cpp
     physic_item.h
     physic_item_inline.h
     PhysicObject.cpp
     PhysicObject.h
     PhysicObject_script.cpp
-    physics_game.cpp
-    physics_game.h
-    PhysicsGamePars.cpp
-    PhysicsGamePars.h
-    physics_shell_animated.cpp
-    physics_shell_animated.h
+    physics/physics_game.cpp
+    physics/physics_game.h
+    physics/PhysicsGamePars.cpp
+    physics/PhysicsGamePars.h
+    physics/character/physics_shell_animated.cpp
+    physics/character/physics_shell_animated.h
     PhysicsShellHolder.cpp
     PhysicsShellHolder.h
     PhysicsSkeletonObject.cpp
@@ -907,16 +909,16 @@ target_sources(xrGame PRIVATE
     player_hud_tune.h
     player_name_modifyer.cpp
     player_name_modifyer.h
-    pose_extrapolation.cpp
-    pose_extrapolation.h
-    poses_blending.cpp
-    poses_blending.h
-    PostprocessAnimator.cpp
-    PostprocessAnimator.h
-    pp_effector_custom.cpp
-    pp_effector_custom.h
-    pp_effector_distance.cpp
-    pp_effector_distance.h
+    ik/pose_extrapolation.cpp
+    ik/pose_extrapolation.h
+    physics/character/poses_blending.cpp
+    physics/character/poses_blending.h
+    effects/PostprocessAnimator.cpp
+    effects/PostprocessAnimator.h
+    effects/pp_effector_custom.cpp
+    effects/pp_effector_custom.h
+    effects/pp_effector_distance.cpp
+    effects/pp_effector_distance.h
     property_evaluator_const.h
     property_evaluator.h
     property_evaluator_inline.h
@@ -929,12 +931,12 @@ target_sources(xrGame PRIVATE
     purchase_list.cpp
     purchase_list.h
     purchase_list_inline.h
-    quadtree.h
-    quadtree_inline.h
+    utils/quadtree.h
+    utils/quadtree_inline.h
     RadioactiveZone.cpp
     RadioactiveZone.h
-    Random.cpp
-    Random.hpp
+    utils/Random.cpp
+    utils/Random.hpp
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h
@@ -943,12 +945,12 @@ target_sources(xrGame PRIVATE
     rat_state_manager_inline.h
     rat_states.cpp
     rat_states.h
-    raypick.cpp
-    raypick.h
+    utils/raypick.cpp
+    utils/raypick.h
     refreshable_obstacles_query.h
     refreshable_obstacles_query_inline.h
-    RegistryFuncs.cpp
-    RegistryFuncs.h
+    utils/RegistryFuncs.cpp
+    utils/RegistryFuncs.h
     relation_registry_actions.cpp
     relation_registry.cpp
     relation_registry_defs.h
@@ -1082,8 +1084,8 @@ target_sources(xrGame PRIVATE
     script_zone_script.cpp
     searchlight.cpp
     searchlight.h
-    secure_messaging.cpp
-    secure_messaging.h
+    net/secure_messaging.cpp
+    net/secure_messaging.h
     seniority_hierarchy_holder.cpp
     seniority_hierarchy_holder.h
     seniority_hierarchy_holder_inline.h
@@ -1109,8 +1111,8 @@ target_sources(xrGame PRIVATE
     Silencer.h
     SimpleDetector.cpp
     SimpleDetector.h
-    SleepEffector.cpp
-    SleepEffector.h
+    effects/SleepEffector.cpp
+    effects/SleepEffector.h
     smart_cover_action.cpp
     smart_cover_action.h
     smart_cover_action_inline.h
@@ -1328,8 +1330,8 @@ target_sources(xrGame PRIVATE
     stalker_velocity_holder.cpp
     stalker_velocity_holder.h
     stalker_velocity_holder_inline.h
-    static_cast_checked.hpp
-    #static_cast_checked_test.cpp
+    utils/static_cast_checked.hpp
+    #utils/static_cast_checked_test.cpp
     static_obstacles_avoider.cpp
     static_obstacles_avoider.h
     static_obstacles_avoider_inline.h
@@ -1375,8 +1377,8 @@ target_sources(xrGame PRIVATE
     trade_parameters.cpp
     trade_parameters.h
     trade_parameters_inline.h
-    traffic_optimization.cpp
-    traffic_optimization.h
+    net/traffic_optimization.cpp
+    net/traffic_optimization.h
     trajectories.cpp
     trajectories.h
     UIDialogHolder.cpp
@@ -1506,12 +1508,12 @@ target_sources(xrGame PRIVATE
     xrServer_svclient_validation.h
     xrServer_updates_compressor.cpp
     xrServer_updates_compressor.h
-    xr_time.cpp
-    xr_time.h
+    utils/xr_time.cpp
+    utils/xr_time.h
     ZoneCampfire.cpp
     ZoneCampfire.h
-    zone_effector.cpp
-    zone_effector.h
+    effects/zone_effector.cpp
+    effects/zone_effector.h
     ZoneVisual.cpp
     ZoneVisual.h
     ZudaArtifact.cpp

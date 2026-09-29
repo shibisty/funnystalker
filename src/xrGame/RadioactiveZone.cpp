@@ -5,7 +5,7 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "Actor.h"
 #include "game_base_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "xrEngine/xr_collide_form.h"
 
 CRadioactiveZone::CRadioactiveZone(void) {}

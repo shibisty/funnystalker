@@ -14,13 +14,13 @@
 #include "ActorCondition.h"
 #include "game_cl_base.h"
 #include "WeaponMagazined.h"
-#include "CharacterPhysicsSupport.h"
-#include "ActorEffector.h"
-#include "static_cast_checked.hpp"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "effects/ActorEffector.h"
+#include "utils/static_cast_checked.hpp"
 #include "player_hud.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 static const float s_fLandingTime1 = 0.1f; // через сколько снять флаг Landing1 (т.е. включить следующую анимацию)
 static const float s_fLandingTime2 = 0.3f; // через сколько снять флаг Landing2 (т.е. включить следующую анимацию)

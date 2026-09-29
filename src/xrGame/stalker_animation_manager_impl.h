@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 
 IC CStalkerAnimationManager::EBodyState CStalkerAnimationManager::body_state() const
 {

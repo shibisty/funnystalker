@@ -7,6 +7,7 @@
 
 #include "Actor.h"
 #include "InventoryOwner.h"
+#include "PhysicObject.h" // net320
 
 namespace mp::server
 {
@@ -30,6 +31,8 @@ void use_object(const ServerAuthority& server, CActor& actor, const protocol::Us
         if (person && alive && alive->g_Alive() && object->nonscript_usable() && !actor.IsTalking())
             actor.RunTalkDialog(person, false);
     }
+    if (CPhysicObject* door = smart_cast<CPhysicObject*>(object)) // net320: замер двери
+        door->diag_door_track();
     Msg("~ net158 use: actor #%u -> [%s] #%u dist=%.1f result=%d", u32(actor.ID()), object->cName().c_str(), u32(raw(msg.object)), distance, result ? 1 : 0);
 }
 } // namespace mp::server

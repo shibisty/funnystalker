@@ -1,0 +1,1464 @@
+AI_PhraseDialogManager.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+AI_PhraseDialogManager.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+ActivatingCharCollisionDelay.cpp	physics/character	Physics\CharacterSupport
+ActivatingCharCollisionDelay.h	physics/character	Physics\CharacterSupport
+Actor.cpp	actor	Core\Client\Objects\actor\base
+Actor.h	actor	Core\Client\Objects\actor\base
+ActorAnimation.cpp	actor	Core\Client\Objects\actor\base
+ActorAnimation.h	actor	Core\Client\Objects\actor\base
+ActorBackpack.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ActorBackpack.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ActorCameras.cpp	actor	Core\Client\Objects\actor\base
+ActorCondition.cpp	actor	Core\Client\Objects\actor\base
+ActorCondition.h	actor	Core\Client\Objects\actor\base
+ActorCondition_script.cpp	actor	Core\Client\Objects\actor\base
+ActorEffector.cpp	effects	Core\Client\Effectors\Actor
+ActorEffector.h	effects	Core\Client\Effectors\Actor
+ActorEffector_script.cpp	effects	Core\Client\Effectors\Actor
+ActorFollowers.cpp	actor	-
+ActorFollowers.h	actor	-
+ActorHelmet.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ActorHelmet.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ActorInput.cpp	actor	Core\Client\Objects\actor\base
+ActorMountedWeapon.cpp	actor	Core\Client\Objects\actor\base
+ActorVehicle.cpp	actor	Core\Client\Objects\actor\base
+Actor_Events.cpp	actor	Core\Client\Objects\actor\base
+Actor_Feel.cpp	actor	Core\Client\Objects\actor\base
+Actor_Flags.h	actor	Core\Client\Objects\actor\base
+Actor_Movement.cpp	actor	Core\Client\Objects\actor\base
+Actor_Network.cpp	actor	Core\Client\Objects\actor\base
+Actor_Sleep.cpp	actor	Core\Client\Objects\actor\base
+Actor_Weapon.cpp	actor	Core\Client\Objects\actor\base
+AdvancedDetector.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\AdvancedDetector
+AdvancedDetector.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\AdvancedDetector
+AmebaZone.cpp	zones	Core\Client\Objects\zones\Ameba
+AmebaZone.h	zones	Core\Client\Objects\zones\Ameba
+AnselManager.cpp	effects	Core\Client\Ansel
+AnselManager.h	effects	Core\Client\Ansel
+Artefact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts
+Artefact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts
+BastArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BastArtifact
+BastArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BastArtifact
+BlackDrops.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BlackDrops
+BlackDrops.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BlackDrops
+BlackGraviArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BlackGraviArtifact
+BlackGraviArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\BlackGraviArtifact
+BlockAllocator.h	utils	-
+Bolt.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Bolt
+Bolt.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Bolt
+BoneProtections.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+BoneProtections.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+BottleItem.cpp	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+BottleItem.h	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+BreakableObject.cpp	objects/physics	Core\Client\Objects\physics\Breakable
+BreakableObject.h	objects/physics	Core\Client\Objects\physics\Breakable
+CameraEffector.cpp	effects	Core\Client\Effectors\Actor
+CameraEffector.h	effects	Core\Client\Effectors\Actor
+CameraFirstEye.cpp	effects	Core\Client\Cameras
+CameraFirstEye.h	effects	Core\Client\Cameras
+CameraLook.cpp	effects	Core\Client\Cameras
+CameraLook.h	effects	Core\Client\Cameras
+CameraRecoil.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+CaptureBoneCallback.h	physics/character	Physics\MovementControl
+Car.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+Car.h	vehicles/car	Core\Client\Objects\vehicles\Car
+CarCameras.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarDamageParticles.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarDamageParticles.h	vehicles/car	Core\Client\Objects\vehicles\Car
+CarDoors.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarExhaust.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarInput.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarLights.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarLights.h	vehicles/car	Core\Client\Objects\vehicles\Car
+CarScript.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarSound.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CarWeapon.cpp	vehicles/car	Core\Client\Objects\vehicles\Car\CarWeapon
+CarWeapon.h	vehicles/car	Core\Client\Objects\vehicles\Car\CarWeapon
+CarWheels.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+CharacterPhysicsSupport.cpp	physics/character	Physics\CharacterSupport
+CharacterPhysicsSupport.h	physics/character	Physics\CharacterSupport
+ClimableObject.cpp	objects/physics	Core\Client\Objects\physics\Climable
+ClimableObject.h	objects/physics	Core\Client\Objects\physics\Climable
+ContextMenu.cpp	ui	-
+ContextMenu.h	ui	-
+CustomDetector.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors
+CustomDetector.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors
+CustomMonster.cpp	ai/monsters/common	AI\AMonsters\common\custom
+CustomMonster.h	ai/monsters/common	AI\AMonsters\common\custom
+CustomMonster_VCPU.cpp	ai/monsters/common	AI\AMonsters\common\custom
+CustomMonster_inline.h	ai/monsters/common	AI\AMonsters\common\custom
+CustomOutfit.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+CustomOutfit.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+CustomOutfit_script.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+CustomRocket.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+CustomRocket.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+CustomZone.cpp	zones	Core\Client\Objects\zones\CustomZone
+CustomZone.h	zones	Core\Client\Objects\zones\CustomZone
+CycleConstStorage.h	utils	-
+DBG_Car.cpp	vehicles/car	Core\Client\Objects\vehicles\Car
+DamagableItem.cpp	physics	Physics\DamagableItem
+DamagableItem.h	physics	Physics\DamagableItem
+DelayedActionFuse.cpp	objects	Core\Client\Objects\DelayedActionFuse
+DelayedActionFuse.h	objects	Core\Client\Objects\DelayedActionFuse
+DestroyablePhysicsObject.cpp	objects/physics	Core\Client\Objects\physics\DestroyablePhysicsObject
+DestroyablePhysicsObject.h	objects/physics	Core\Client\Objects\physics\DestroyablePhysicsObject
+DummyArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\DummyArtifact
+DummyArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\DummyArtifact
+DynamicHeightMap.cpp	effects	Core\Client\Effects\Core
+DynamicHeightMap.h	effects	Core\Client\Effects\Core
+EffectorBobbing.cpp	effects	Core\Client\Effectors\Actor
+EffectorBobbing.h	effects	Core\Client\Effectors\Actor
+EffectorFall.cpp	effects	Core\Client\Effectors\Actor
+EffectorFall.h	effects	Core\Client\Effectors\Actor
+EffectorShot.cpp	effects	Core\Client\Effectors\Weapon
+EffectorShot.h	effects	Core\Client\Effectors\Weapon
+EffectorShotX.cpp	effects	Core\Client\Effectors\Weapon
+EffectorShotX.h	effects	Core\Client\Effectors\Weapon
+EffectorZoomInertion.cpp	effects	Core\Client\Effectors\Weapon
+EffectorZoomInertion.h	effects	Core\Client\Effectors\Weapon
+ElectricBall.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Electric Ball
+ElectricBall.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Electric Ball
+EliteDetector.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\EliteDetector
+EliteDetector.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\EliteDetector
+Entity.h	objects/base	Core\Client\Objects\base\Entity
+EntityCondition.cpp	objects/base	Core\Client\Objects\base\EntityCondition
+EntityCondition.h	objects/base	Core\Client\Objects\base\EntityCondition
+ExoOutfit.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ExoOutfit.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+Explosive.cpp	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+Explosive.h	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+ExplosiveItem.cpp	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+ExplosiveItem.h	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+ExplosiveRocket.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+ExplosiveRocket.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+ExplosiveScript.cpp	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+F1.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Grenade F1
+FadedBall.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball
+FadedBall.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball
+FoodItem.cpp	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+FoodItem.h	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+FryupZone.cpp	zones	Core\Client\Objects\zones\FryUpZone
+FryupZone.h	zones	Core\Client\Objects\zones\FryUpZone
+GalantineArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\GalantineArtifact
+GalantineArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\GalantineArtifact
+GameObject.cpp	objects/base	Core\Client\Objects\base\GameObject
+GameObject.h	objects/base	Core\Client\Objects\base\GameObject
+GamePersistent.cpp	level	Core\Client\Game Persistent
+GamePersistent.h	level	Core\Client\Game Persistent
+GameTask.cpp	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GameTask.h	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GameTaskDefs.h	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GameTask_script.cpp	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GametaskManager.cpp	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GametaskManager.h	gameplay/tasks	Core\Client\Objects\tasks_info_dialogs\game tasks
+GlobalFeelTouch.cpp	level	Core\Client\Level\GlobalFeelTouch
+GlobalFeelTouch.hpp	level	Core\Client\Level\GlobalFeelTouch
+GraviArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\GraviArtifact
+GraviArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\GraviArtifact
+GraviZone.cpp	zones	Core\Client\Objects\zones\GraviZone
+GraviZone.h	zones	Core\Client\Objects\zones\GraviZone
+Grenade.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles
+Grenade.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles
+GrenadeLauncher.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\GrenadeLauncher
+GrenadeLauncher.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\GrenadeLauncher
+HUDCrosshair.cpp	ui	UI\Cursor
+HUDCrosshair.h	ui	UI\Cursor
+HUDManager.cpp	ui/hud	UI\HUD
+HUDManager.h	ui/hud	UI\HUD
+HUDTarget.cpp	ui	UI\Cursor
+HUDTarget.h	ui	UI\Cursor
+HairsZone.cpp	zones	Core\Client\Objects\zones\HairsZone
+HairsZone.h	zones	Core\Client\Objects\zones\HairsZone
+HairsZone_script.cpp	zones	Core\Client\Objects\zones\HairsZone
+HangingLamp.cpp	objects	Core\Client\Objects\hanging_lamp
+HangingLamp.h	objects	Core\Client\Objects\hanging_lamp
+Helicopter.cpp	vehicles/heli	Core\Client\Objects\vehicles\heli
+Helicopter2.cpp	vehicles/heli	Core\Client\Objects\vehicles\heli
+HelicopterMovementManager.cpp	vehicles/heli	Core\Client\Objects\vehicles\heli
+HelicopterWeapon.cpp	vehicles/heli	Core\Client\Objects\vehicles\heli
+Hit.cpp	physics	Physics\Hit
+Hit.h	physics	Physics\Hit
+HitMarker.cpp	ui/hud	UI\HUD
+HitMarker.h	ui/hud	UI\HUD
+HolderEntityObject.cpp	objects/base	Core\Client\Objects\base\GameObject\Holder
+HolderEntityObject.h	objects/base	Core\Client\Objects\base\GameObject\Holder
+HudItem.cpp	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+HudItem.h	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+HudSound.cpp	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+HudSound.h	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+IKFoot.cpp	ik	Physics\IK
+IKFoot.h	ik	Physics\IK
+IKFoot_inl.h	ik	Physics\IK
+IKLimbsController.cpp	ik	Physics\IK
+IKLimbsController.h	ik	Physics\IK
+InfoDocument.cpp	items/misc	Core\Client\Objects\items &amp; weapons\Documents
+InfoDocument.h	items/misc	Core\Client\Objects\items &amp; weapons\Documents
+InfoPortion.cpp	gameplay	Core\Client\Objects\tasks_info_dialogs
+InfoPortion.h	gameplay	Core\Client\Objects\tasks_info_dialogs
+Inventory.cpp	inventory	Core\Client\Objects\inventory
+Inventory.h	inventory	Core\Client\Objects\inventory
+InventoryBox.cpp	objects	Core\Client\Objects\inventory_box
+InventoryBox.h	objects	Core\Client\Objects\inventory_box
+InventoryOwner.cpp	inventory	Core\Client\Objects\inventory\InventoryOwner
+InventoryOwner.h	inventory	Core\Client\Objects\inventory\InventoryOwner
+Level.cpp	level	Core\Client\Level
+Level.h	level	Core\Client\Level
+LevelFogOfWar.cpp	level	-
+LevelFogOfWar.h	level	-
+LevelGraphDebugRender.cpp	debug/ai	AI\ADebug
+LevelGraphDebugRender.hpp	debug/ai	AI\ADebug
+Level_Bullet_Manager.cpp	items/weapons/ballistics	Core\Client\Level\Bullet Manager
+Level_Bullet_Manager.h	items/weapons/ballistics	Core\Client\Level\Bullet Manager
+Level_SLS_Default.cpp	level/save	Core\Client\Level
+Level_SLS_Load.cpp	level/save	Core\Client\Level
+Level_SLS_Save.cpp	level/save	Core\Client\Level
+Level_bullet_manager_firetrace.cpp	items/weapons/ballistics	Core\Client\Level\Bullet Manager
+Level_input.cpp	level	Core\Client\Level
+Level_load.cpp	level/network	Core\Client\Level
+Level_network.cpp	level/network	Core\Client\Level
+Level_network_compressed_updates.cpp	level/network	Core\Client\Level
+Level_network_map_sync.cpp	level/network	Core\Client\Level\LevelMapSync
+Level_network_map_sync.h	level/network	Core\Client\Level\LevelMapSync
+Level_network_messages.cpp	level/network	Core\Client\Level
+Level_network_spawn.cpp	level/network	Core\Client\Level
+Level_network_start_client.cpp	level/network	Core\Client\Level
+Level_secure_messaging.cpp	level/network	Core\Client\Level
+Level_start.cpp	level/network	Core\Client\Level
+MainMenu.cpp	ui	UI\Common\MainMenu
+MainMenu.h	ui	UI\Common\MainMenu
+MercuryBall.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball\Mercury Ball
+MercuryBall.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball\Mercury Ball
+MilitaryOutfit.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+MilitaryOutfit.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+Mincer.cpp	zones	Core\Client\Objects\zones\Mincer
+Mincer.h	zones	Core\Client\Objects\zones\Mincer
+Missile.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles
+Missile.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles
+MosquitoBald.cpp	zones	Core\Client\Objects\zones\MosquitoBald
+MosquitoBald.h	zones	Core\Client\Objects\zones\MosquitoBald
+MosquitoBald_script.cpp	zones	Core\Client\Objects\zones\MosquitoBald
+NET_Queue.h	net	Core\Common\NET Shared
+Needles.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Needles
+Needles.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\Needles
+NoGravityZone.cpp	zones	Core\Client\Objects\zones\NoGravityZone
+NoGravityZone.h	zones	Core\Client\Objects\zones\NoGravityZone
+ObjectDump.cpp	debug	-
+ObjectDump.h	debug	-
+PDA.cpp	items/pda	Core\Client\Objects\items &amp; weapons\PDA &amp; information
+PDA.h	items/pda	Core\Client\Objects\items &amp; weapons\PDA &amp; information
+PHCollisionDamageReceiver.cpp	objects/physics	Core\Client\Objects\physics\CollisionDamageReceiver
+PHCollisionDamageReceiver.h	objects/physics	Core\Client\Objects\physics\CollisionDamageReceiver
+PHDebug.cpp	debug	Physics\Debug
+PHDebug.h	debug	Physics\Debug
+PHDestroyable.cpp	objects/physics	Core\Client\Objects\physics\PHDestroyable
+PHDestroyable.h	objects/physics	Core\Client\Objects\physics\PHDestroyable
+PHDestroyableNotificate.cpp	objects/physics	Core\Client\Objects\physics\PhysicsSkeletonObject
+PHDestroyableNotificate.h	objects/physics	Core\Client\Objects\physics\PhysicsSkeletonObject
+PHMovementControl.cpp	physics/character	Physics\MovementControl
+PHMovementControl.h	physics/character	Physics\MovementControl
+PHMovementDynamicActivate.cpp	physics/character	Physics\MovementControl
+PHShellCreator.cpp	physics	Physics
+PHShellCreator.h	physics	Physics
+PHSkeleton.cpp	objects/physics	Core\Client\Objects\physics\PHSkeleton
+PHSkeleton.h	objects/physics	Core\Client\Objects\physics\PHSkeleton
+PHSoundPlayer.cpp	physics	Physics\PhysicsSoundPlayer
+PHSoundPlayer.h	physics	Physics\PhysicsSoundPlayer
+ParticlesObject.cpp	effects	Core\Client\Particles
+ParticlesObject.h	effects	Core\Client\Particles
+ParticlesPlayer.cpp	objects/base	Core\Client\Objects\base\GameObject\Holder\ParticlesPlayer
+ParticlesPlayer.h	objects/base	Core\Client\Objects\base\GameObject\Holder\ParticlesPlayer
+PdaMsg.h	items/pda	Core\Client\Objects\items &amp; weapons\PDA &amp; information
+Phrase.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+Phrase.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialog.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialog.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialogDefs.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialogManager.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialogManager.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseDialog_script.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseScript.cpp	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhraseScript.h	gameplay/dialogs	Core\Client\Objects\tasks_info_dialogs\dialogs
+PhysicObject.cpp	objects/physics	Core\Client\Objects\physics\PhysicObject
+PhysicObject.h	objects/physics	Core\Client\Objects\physics\PhysicObject
+PhysicObject_script.cpp	objects/physics	Core\Client\Objects\physics\PhysicObject
+PhysicsGamePars.cpp	physics	Physics
+PhysicsGamePars.h	physics	Physics
+PhysicsShellHolder.cpp	objects/physics	Core\Client\Objects\physics\PhysicsShellHolder
+PhysicsShellHolder.h	objects/physics	Core\Client\Objects\physics\PhysicsShellHolder
+PhysicsSkeletonObject.cpp	objects/physics	Core\Client\Objects\physics\PhysicsSkeletonObject
+PhysicsSkeletonObject.h	objects/physics	Core\Client\Objects\physics\PhysicsSkeletonObject
+PostprocessAnimator.cpp	effects	Core\Client\Effectors\Postprocess
+PostprocessAnimator.h	effects	Core\Client\Effectors\Postprocess
+RGD5.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RGD5
+RadioactiveZone.cpp	zones	Core\Client\Objects\zones\RadioactiveZone
+RadioactiveZone.h	zones	Core\Client\Objects\zones\RadioactiveZone
+Random.cpp	utils	Core\Common\Random
+Random.hpp	utils	Core\Common\Random
+RegistryFuncs.cpp	utils	Core\Common\Registry
+RegistryFuncs.h	utils	Core\Common\Registry
+RocketLauncher.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+RocketLauncher.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher
+RustyHairArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\RustyHairArtifact
+RustyHairArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\RustyHairArtifact
+ScientificOutfit.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+ScientificOutfit.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+Scope.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Scope
+Scope.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Scope
+ScriptXMLInit.cpp	script/ui	ScriptClasses\UI
+ScriptXMLInit.h	script/ui	ScriptClasses\UI
+ShootingObject.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+ShootingObject.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+Silencer.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Silencer
+Silencer.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Silencer
+SimpleDetector.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\Simple Detector
+SimpleDetector.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Detectors\Simple Detector
+SleepEffector.cpp	effects	-
+SleepEffector.h	effects	-
+StalkerOutfit.cpp	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+StalkerOutfit.h	items/outfit	Core\Client\Objects\items &amp; weapons\Outfit
+StdAfx.cpp	.	PCH
+StdAfx.h	.	PCH
+TeleWhirlwind.cpp	ai/monsters/common	AI\AMonsters\common\components\Abilities\Telekinesis
+TeleWhirlwind.h	ai/monsters/common	AI\AMonsters\common\components\Abilities\Telekinesis
+ThornArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\ThornArtifact
+ThornArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\ThornArtifact
+Torch.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Torch
+Torch.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Torch
+TorridZone.cpp	zones	Core\Client\Objects\zones\TorridZone
+TorridZone.h	zones	Core\Client\Objects\zones\TorridZone
+Tracer.cpp	items/weapons/ballistics	Core\Client\Level\Bullet Manager
+Tracer.h	items/weapons/ballistics	Core\Client\Level\Bullet Manager
+UIDialogHolder.cpp	ui	UI
+UIDialogHolder.h	ui	UI
+UIFrameRect.cpp	ui	-
+UIFrameRect.h	ui	-
+UIGameCustom.cpp	ui/game	UI\GameTypes\GameCustom
+UIGameCustom.h	ui/game	UI\GameTypes\GameCustom
+UIGameCustom_script.cpp	ui/game	UI\GameTypes\GameCustom
+UIGameSP.cpp	ui/game	UI\GameTypes\Single
+UIGameSP.h	ui/game	UI\GameTypes\Single
+UIGame_custom_script.cpp	script/ui	-
+UIGame_custom_script.h	script/ui	-
+UITimeDilator.cpp	ui	UI\Common\InventoryUtilities
+UITimeDilator.h	ui	UI\Common\InventoryUtilities
+UIZoneMap.cpp	ui	UI\Common\MainIngame
+UIZoneMap.h	ui	UI\Common\MainIngame
+Weapon.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+Weapon.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+WeaponAK74.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AK74
+WeaponAK74.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AK74
+WeaponAmmo.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Ammo
+WeaponAmmo.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Ammo
+WeaponAutomaticShotgun.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AutomaticShotgun
+WeaponAutomaticShotgun.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AutomaticShotgun
+WeaponBinoculars.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular
+WeaponBinoculars.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular
+WeaponBinocularsVision.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular
+WeaponBinocularsVision.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular
+WeaponCustomPistol.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponCustomPistol.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponDispersion.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+WeaponFN2000.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FN2000
+WeaponFN2000.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FN2000
+WeaponFORT.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FORT
+WeaponFire.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+WeaponGroza.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Groza
+WeaponGroza.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Groza
+WeaponHPSA.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\HPSA
+WeaponHPSA.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\HPSA
+WeaponHUD.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons
+WeaponKnife.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife
+WeaponKnife.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife
+WeaponLR300.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\LR300
+WeaponLR300.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\LR300
+WeaponMagazined.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic
+WeaponMagazined.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic
+WeaponMagazinedWGrenade.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic
+WeaponMagazinedWGrenade.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic
+WeaponPM.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\PM
+WeaponPM.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\PM
+WeaponPistol.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponPistol.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponRG6.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon RG6
+WeaponRG6.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon RG6
+WeaponRPG7.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RPG7
+WeaponRPG7.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RPG7
+WeaponRevolver.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponRevolver.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol
+WeaponSVD.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVD
+WeaponSVD.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVD
+WeaponSVU.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVU
+WeaponScript.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\WeaponScript
+WeaponShotgun.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Shotgun
+WeaponShotgun.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Shotgun
+WeaponStatMgun.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\StationaryMgun
+WeaponStatMgun.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\StationaryMgun
+WeaponStatMgunFire.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\StationaryMgun
+WeaponStatMgunIR.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\StationaryMgun
+WeaponUSP45.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon USP45
+WeaponUpgrade.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+WeaponVal.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Val
+WeaponVal.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Val
+WeaponVintorez.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Vintorez
+WeaponVintorez.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Vintorez
+WeaponWalther.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Walther 99
+Wound.cpp	objects/base	Core\Client\Objects\base\EntityCondition
+Wound.h	objects/base	Core\Client\Objects\base\EntityCondition
+ZoneCampfire.cpp	zones	Core\Client\Objects\zones\campfire
+ZoneCampfire.h	zones	Core\Client\Objects\zones\campfire
+ZoneVisual.cpp	zones	Core\Client\Objects\zones\ZoneVisual
+ZoneVisual.h	zones	Core\Client\Objects\zones\ZoneVisual
+ZudaArtifact.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\ZudaArtifact
+ZudaArtifact.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts\ZudaArtifact
+abstract_location_selector.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\AbstractLocationSelector
+abstract_location_selector_inline.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\AbstractLocationSelector
+abstract_path_manager.h	ai/movement	AI\AComponents\MovementManager\PathManagers\AbstractPathManager
+abstract_path_manager_inline.h	ai/movement	AI\AComponents\MovementManager\PathManagers\AbstractPathManager
+action_base.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase
+action_base_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase
+action_base_script.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase
+action_management_config.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement
+action_planner.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner
+action_planner_action.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction
+action_planner_action_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction
+action_planner_action_script.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction
+action_planner_action_script.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ActionPlannerActionScript
+action_planner_action_script_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ActionPlannerActionScript
+action_planner_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner
+action_planner_script.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner
+action_planner_script.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ActionPlannerScript
+action_planner_script_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ActionPlannerScript
+action_script_base.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ActionScriptBase
+action_script_base_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ActionScriptBase
+actor_anim_defs.h	actor	Core\Client\Objects\actor\base
+actor_communication.cpp	actor	Core\Client\Objects\actor\base
+actor_defs.h	actor	Core\Client\Objects\actor\base
+actor_input_handler.cpp	actor	Core\Client\Objects\actor\base
+actor_input_handler.h	actor	Core\Client\Objects\actor\base
+actor_memory.cpp	actor	Core\Client\Objects\actor\base\memory
+actor_memory.h	actor	Core\Client\Objects\actor\base\memory
+actor_script.cpp	actor	Core\Client\Objects\actor\base
+actor_statistic_defs.h	gameplay/statistics	Core\Client\Objects\tasks_info_dialogs\statistics
+actor_statistic_mgr.cpp	gameplay/statistics	Core\Client\Objects\tasks_info_dialogs\statistics
+actor_statistic_mgr.h	gameplay/statistics	Core\Client\Objects\tasks_info_dialogs\statistics
+agent_corpse_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_corpse_manager
+agent_corpse_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_corpse_manager
+agent_corpse_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_corpse_manager
+agent_enemy_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_enemy_manager
+agent_enemy_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_enemy_manager
+agent_enemy_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_enemy_manager
+agent_explosive_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager
+agent_explosive_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager
+agent_explosive_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager
+agent_location_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager
+agent_location_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager
+agent_location_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager
+agent_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager
+agent_manager.h	ai/agent_manager	AI\AGroup\agent_manager
+agent_manager_actions.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_planner\actions
+agent_manager_actions.h	ai/agent_manager	AI\AGroup\agent_manager\agent_planner\actions
+agent_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager
+agent_manager_planner.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_planner
+agent_manager_planner.h	ai/agent_manager	AI\AGroup\agent_manager\agent_planner
+agent_manager_properties.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_planner\properties
+agent_manager_properties.h	ai/agent_manager	AI\AGroup\agent_manager\agent_planner\properties
+agent_manager_properties_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_planner\properties
+agent_manager_space.h	ai/agent_manager	AI\AGroup\agent_manager
+agent_member_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_member_manager
+agent_member_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_member_manager
+agent_member_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_member_manager
+agent_memory_manager.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_memory_manager
+agent_memory_manager.h	ai/agent_manager	AI\AGroup\agent_manager\agent_memory_manager
+agent_memory_manager_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_memory_manager
+ai_crow_script.cpp	ai/crow	AI\AMonsters\monsters\Crow
+ai_debug.h	debug/ai	AI\ADebug
+ai_debug_variables.cpp	debug/ai	AI\ADebug
+ai_debug_variables.h	debug/ai	AI\ADebug
+ai_monster_space.h	ai/monsters/common	AI\AMonsters\common\miscellaneous
+ai_obstacle.cpp	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle
+ai_obstacle.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle
+ai_obstacle_inline.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle
+ai_sounds.cpp	ai/sound	AI\ASound
+ai_space.cpp	ai	AI\ASpace
+ai_space.h	ai	AI\ASpace
+ai_space_inline.h	ai	AI\ASpace
+ai_stalker_alife.cpp	ai/stalker	AI\AMonsters\humans\stalker\Miscellaneous
+ai_trace.cpp	debug/ai	-
+ai_trace.h	debug/ai	-
+aimers_base.cpp	ai/sight	AI\AComponents\SightManager\aimers\base
+aimers_base.h	ai/sight	AI\AComponents\SightManager\aimers\base
+aimers_base_inline.h	ai/sight	AI\AComponents\SightManager\aimers\base
+aimers_bone.h	ai/sight	AI\AComponents\SightManager\aimers\bone
+aimers_bone_inline.h	ai/sight	AI\AComponents\SightManager\aimers\bone
+aimers_weapon.cpp	ai/sight	AI\AComponents\SightManager\aimers\weapon
+aimers_weapon.h	ai/sight	AI\AComponents\SightManager\aimers\weapon
+aimers_weapon_inline.h	ai/sight	AI\AComponents\SightManager\aimers\weapon
+alife_abstract_registry.h	alife	AI\ALife\simulator_base\registries\abstract_registry
+alife_abstract_registry_inline.h	alife	AI\ALife\simulator_base\registries\abstract_registry
+alife_anomalous_zone.cpp	alife/objects	AI\ALife\server_entities\anomalous_zone
+alife_combat_manager.cpp	alife	AI\ALife\interaction_manager\combat_manager
+alife_combat_manager.h	alife	AI\ALife\interaction_manager\combat_manager
+alife_combat_manager_inline.h	alife	AI\ALife\interaction_manager\combat_manager
+alife_communication_manager.cpp	alife	AI\ALife\interaction_manager\communication_manager
+alife_communication_manager.h	alife	AI\ALife\interaction_manager\communication_manager
+alife_communication_manager_inline.h	alife	AI\ALife\interaction_manager\communication_manager
+alife_communication_space.h	alife	AI\ALife\interaction_manager\communication_manager
+alife_creature_abstract.cpp	alife/objects	AI\ALife\server_entities\creature_abstract
+alife_dynamic_object.cpp	alife/objects	AI\ALife\server_entities\dynamic_object
+alife_graph_registry.cpp	alife	AI\ALife\simulator_base\registries\graph_registry
+alife_graph_registry.h	alife	AI\ALife\simulator_base\registries\graph_registry
+alife_graph_registry_inline.h	alife	AI\ALife\simulator_base\registries\graph_registry
+alife_group_abstract.cpp	alife/objects	AI\ALife\server_entities\group_abstract
+alife_group_registry.cpp	alife	AI\ALife\simulator_base\registries\group_registry
+alife_group_registry.h	alife	AI\ALife\simulator_base\registries\group_registry
+alife_group_registry_inline.h	alife	AI\ALife\simulator_base\registries\group_registry
+alife_host_notify.h	alife	-
+alife_human_abstract.cpp	alife/objects	AI\ALife\server_entities\human
+alife_human_brain_save.h	alife/objects	AI\ALife\server_entities\human\brain
+alife_human_brain_script.cpp	alife/objects	AI\ALife\server_entities\human\brain
+alife_human_object_handler.cpp	alife/objects	AI\ALife\server_entities\human\object_handler
+alife_human_object_handler.h	alife/objects	AI\ALife\server_entities\human\object_handler
+alife_human_object_handler_inline.h	alife/objects	AI\ALife\server_entities\human\object_handler
+alife_human_object_handler_save.h	alife/objects	AI\ALife\server_entities\human\object_handler
+alife_interaction_manager.cpp	alife	AI\ALife\interaction_manager
+alife_interaction_manager.h	alife	AI\ALife\interaction_manager
+alife_interaction_manager_inline.h	alife	AI\ALife\interaction_manager
+alife_level_registry.h	alife	AI\ALife\simulator_base\registries\graph_registry\level_registry
+alife_level_registry_inline.h	alife	AI\ALife\simulator_base\registries\graph_registry\level_registry
+alife_monster_abstract.cpp	alife/objects	AI\ALife\server_entities\monster_abstract
+alife_monster_base.cpp	alife/objects	AI\ALife\server_entities\monster_abstract
+alife_monster_brain_script.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\brain
+alife_monster_detail_path_manager.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager
+alife_monster_detail_path_manager.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager
+alife_monster_detail_path_manager_inline.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager
+alife_monster_detail_path_manager_script.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager
+alife_monster_movement_manager.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager
+alife_monster_movement_manager.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager
+alife_monster_movement_manager_inline.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager
+alife_monster_movement_manager_script.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager
+alife_monster_patrol_path_manager.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager
+alife_monster_patrol_path_manager.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager
+alife_monster_patrol_path_manager_inline.h	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager
+alife_monster_patrol_path_manager_script.cpp	alife/objects	AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager
+alife_object.cpp	alife/objects	AI\ALife\server_entities\object
+alife_object_registry.cpp	alife	AI\ALife\simulator_base\registries\object_registry
+alife_object_registry.h	alife	AI\ALife\simulator_base\registries\object_registry
+alife_object_registry_inline.h	alife	AI\ALife\simulator_base\registries\object_registry
+alife_online_offline_group.cpp	alife/objects	AI\ALife\server_entities\online_offline_group
+alife_online_offline_group_brain.cpp	alife/objects	AI\ALife\server_entities\online_offline_group\brain
+alife_online_offline_group_brain.h	alife/objects	AI\ALife\server_entities\online_offline_group\brain
+alife_online_offline_group_brain_inline.h	alife/objects	AI\ALife\server_entities\online_offline_group\brain
+alife_registry_container.cpp	alife	AI\ALife\simulator_base\registry_container
+alife_registry_container.h	alife	AI\ALife\simulator_base\registry_container
+alife_registry_container_composition.h	alife	AI\ALife\simulator_base\registry_container
+alife_registry_container_inline.h	alife	AI\ALife\simulator_base\registry_container
+alife_registry_container_space.h	alife	AI\ALife\simulator_base\registry_container
+alife_registry_wrapper.h	alife	AI\ALife\simulator_base\registries\abstract_registry
+alife_registry_wrappers.h	alife	AI\ALife\simulator_base\registry_container
+alife_schedule_registry.cpp	alife	AI\ALife\simulator_base\registries\schedule_registry
+alife_schedule_registry.h	alife	AI\ALife\simulator_base\registries\schedule_registry
+alife_schedule_registry_inline.h	alife	AI\ALife\simulator_base\registries\schedule_registry
+alife_simulator.cpp	alife	AI\ALife
+alife_simulator.h	alife	AI\ALife
+alife_simulator_base.cpp	alife	AI\ALife\simulator_base
+alife_simulator_base.h	alife	AI\ALife\simulator_base
+alife_simulator_base2.cpp	alife	AI\ALife\simulator_base
+alife_simulator_base_inline.h	alife	AI\ALife\simulator_base
+alife_simulator_header.cpp	alife	AI\ALife\simulator_base\header
+alife_simulator_header.h	alife	AI\ALife\simulator_base\header
+alife_simulator_header_inline.h	alife	AI\ALife\simulator_base\header
+alife_simulator_script.cpp	alife	AI\ALife
+alife_smart_terrain_registry.cpp	alife	AI\ALife\simulator_base\registries\smart_terrain_registry
+alife_smart_terrain_registry.h	alife	AI\ALife\simulator_base\registries\smart_terrain_registry
+alife_smart_terrain_registry_inline.h	alife	AI\ALife\simulator_base\registries\smart_terrain_registry
+alife_smart_terrain_task.cpp	alife	AI\ALife\simulator_base\smart_terrain_task
+alife_smart_terrain_task.h	alife	AI\ALife\simulator_base\smart_terrain_task
+alife_smart_terrain_task_inline.h	alife	AI\ALife\simulator_base\smart_terrain_task
+alife_smart_terrain_task_script.cpp	alife	AI\ALife\simulator_base\smart_terrain_task
+alife_smart_zone.cpp	alife/objects	AI\ALife\server_entities\smart_zone
+alife_spawn_registry.cpp	alife	AI\ALife\simulator_base\registries\spawn_registry
+alife_spawn_registry.h	alife	AI\ALife\simulator_base\registries\spawn_registry
+alife_spawn_registry_header.cpp	alife	AI\ALife\simulator_base\registries\spawn_registry\header
+alife_spawn_registry_header.h	alife	AI\ALife\simulator_base\registries\spawn_registry\header
+alife_spawn_registry_header_inline.h	alife	AI\ALife\simulator_base\registries\spawn_registry\header
+alife_spawn_registry_inline.h	alife	AI\ALife\simulator_base\registries\spawn_registry
+alife_spawn_registry_spawn.cpp	alife	AI\ALife\simulator_base\registries\spawn_registry
+alife_storage_manager.cpp	alife	AI\ALife\update_manager\storage_manager
+alife_storage_manager.h	alife	AI\ALife\update_manager\storage_manager
+alife_storage_manager_inline.h	alife	AI\ALife\update_manager\storage_manager
+alife_story_registry.cpp	alife	AI\ALife\simulator_base\registries\story_registry
+alife_story_registry.h	alife	AI\ALife\simulator_base\registries\story_registry
+alife_story_registry_inline.h	alife	AI\ALife\simulator_base\registries\story_registry
+alife_surge_manager.cpp	alife	AI\ALife\update_manager\surge_manager
+alife_surge_manager.h	alife	AI\ALife\update_manager\surge_manager
+alife_surge_manager_inline.h	alife	AI\ALife\update_manager\surge_manager
+alife_switch_manager.cpp	alife	AI\ALife\update_manager\switch_manager
+alife_switch_manager.h	alife	AI\ALife\update_manager\switch_manager
+alife_switch_manager_inline.h	alife	AI\ALife\update_manager\switch_manager
+alife_time_manager.cpp	alife	AI\ALife\simulator_base\time_manager
+alife_time_manager.h	alife	AI\ALife\simulator_base\time_manager
+alife_time_manager_inline.h	alife	AI\ALife\simulator_base\time_manager
+alife_trader.cpp	alife/objects	AI\ALife\server_entities\trader
+alife_trader_abstract.cpp	alife/objects	AI\ALife\server_entities\trader_abstract
+alife_update_manager.cpp	alife	AI\ALife\update_manager
+alife_update_manager.h	alife	AI\ALife\update_manager
+animation_movement_controller.cpp	physics/character	Physics\animation_movement_controller
+animation_movement_controller.h	physics/character	Physics\animation_movement_controller
+animation_script_callback.cpp	objects/physics	Core\Client\Objects\physics\PhysicObject
+animation_script_callback.h	objects/physics	Core\Client\Objects\physics\PhysicObject
+animation_utils.cpp	physics/character	Physics\CharacterSupport
+animation_utils.h	physics/character	Physics\CharacterSupport
+antirad.cpp	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+antirad.h	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+artefact_activation.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts
+artefact_activation.h	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts
+artefact_script.cpp	items/artefacts	Core\Client\Objects\items &amp; weapons\Artifacts
+attachable_item.cpp	inventory	Core\Client\Objects\inventory\AttachableItem
+attachable_item.h	inventory	Core\Client\Objects\inventory\AttachableItem
+attachable_item_inline.h	inventory	Core\Client\Objects\inventory\AttachableItem
+attachment_owner.cpp	inventory	Core\Client\Objects\inventory\AttachmentOwner
+attachment_owner.h	inventory	Core\Client\Objects\inventory\AttachmentOwner
+autosave_manager.cpp	level/save	Core\Client\Level\AutosaveManager
+autosave_manager.h	level/save	Core\Client\Level\AutosaveManager
+autosave_manager_inline.h	level/save	Core\Client\Level\AutosaveManager
+base_client_classes_script.cpp	script	ScriptClasses\BaseClientClasses
+base_client_classes_wrappers.h	script	ScriptClasses\BaseClientClasses
+car_memory.cpp	vehicles/car	Core\Client\Objects\vehicles\Car\car_memory
+car_memory.h	vehicles/car	Core\Client\Objects\vehicles\Car\car_memory
+character_community.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_community.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_hit_animations.cpp	physics/character	Physics\CharacterSupport\hit_anims
+character_hit_animations.h	physics/character	Physics\CharacterSupport\hit_anims
+character_hit_animations_params.h	physics/character	Physics\CharacterSupport\hit_anims
+character_rank.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_rank.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_reputation.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_reputation.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+character_shell_control.cpp	physics/character	Physics\CharacterSupport
+character_shell_control.h	physics/character	Physics\CharacterSupport
+client_spawn_manager.cpp	level	Core\Client\Level\ClientSpawnManager
+client_spawn_manager.h	level	Core\Client\Level\ClientSpawnManager
+client_spawn_manager_inline.h	level	Core\Client\Level\ClientSpawnManager
+client_spawn_manager_script.cpp	level	Core\Client\Level\ClientSpawnManager
+configs_common.cpp	utils	Core\Server\Games\client\mp\anticheat
+configs_common.h	utils	Core\Server\Games\client\mp\anticheat
+console_commands.cpp	console	Core\Common\Console Commands
+console_commands_net.cpp	console	Core\Common\Console Commands
+control_action.h	ai/sight	AI\AComponents\SightManager\control_action
+control_action_inline.h	ai/sight	AI\AComponents\SightManager\control_action
+controller_state_panic_inline.h	ai/monsters/controller	AI\AMonsters\monsters\Controller\State Panic
+cover_evaluators.cpp	ai/stalker	AI\AMonsters\humans\stalker\CoverEvaluators
+cover_evaluators.h	ai/stalker	AI\AMonsters\humans\stalker\CoverEvaluators
+cover_evaluators_inline.h	ai/stalker	AI\AMonsters\humans\stalker\CoverEvaluators
+cover_manager.cpp	ai/cover	AI\ACover
+cover_manager.h	ai/cover	AI\ACover
+cover_manager_inline.h	ai/cover	AI\ACover
+cover_point.h	ai/cover	AI\ACover\cover_point
+cover_point_inline.h	ai/cover	AI\ACover\cover_point
+cover_point_script.cpp	ai/cover	AI\ACover\cover_point
+damage_manager.cpp	ai/components	AI\AComponents\DamageManager
+damage_manager.h	ai/components	AI\AComponents\DamageManager
+danger_cover_location.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_cover_location
+danger_cover_location.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_cover_location
+danger_cover_location_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_cover_location
+danger_explosive.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager\danger_explosive
+danger_explosive.h	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager\danger_explosive
+danger_explosive_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_explosive_manager\danger_explosive
+danger_location.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_location
+danger_location.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_location
+danger_location_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_location
+danger_manager.cpp	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager
+danger_manager.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager
+danger_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager
+danger_object.cpp	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager\danger_object
+danger_object.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager\danger_object
+danger_object_inline.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager\danger_object
+danger_object_location.cpp	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_object_location
+danger_object_location.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_object_location
+danger_object_location_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_location_manager\danger_object_location
+date_time.cpp	utils	Core\Common\DateTime
+date_time.h	utils	Core\Common\DateTime
+dbg_draw_frustum.cpp	debug/ai	AI\ADebug
+death_anims.cpp	physics/character	Physics\CharacterSupport\death_anims
+death_anims.h	physics/character	Physics\CharacterSupport\death_anims
+death_anims_predicates.cpp	physics/character	Physics\CharacterSupport\death_anims
+debug_renderer.cpp	debug	Core\Client\Level\Debug Renderer
+debug_renderer.h	debug	Core\Client\Level\Debug Renderer
+debug_renderer_inline.h	debug	Core\Client\Level\Debug Renderer
+debug_text_tree.cpp	debug/ai	AI\ADebug
+debug_text_tree.h	debug/ai	AI\ADebug
+debug_text_tree_inline.h	debug/ai	AI\ADebug
+detail_path_builder.h	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+detail_path_manager.cpp	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+detail_path_manager.h	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+detail_path_manager_inline.h	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+detail_path_manager_smooth.cpp	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+detail_path_manager_space.h	ai/movement	AI\AComponents\MovementManager\PathManagers\DetailPathManager
+doors.h	ai/doors	AI\AComponents\doors_manager
+doors_actor.cpp	ai/doors	AI\AComponents\doors_manager\actor
+doors_actor.h	ai/doors	AI\AComponents\doors_manager\actor
+doors_door.cpp	ai/doors	AI\AComponents\doors_manager\door
+doors_door.h	ai/doors	AI\AComponents\doors_manager\door
+doors_manager.cpp	ai/doors	AI\AComponents\doors_manager\manager
+doors_manager.h	ai/doors	AI\AComponents\doors_manager\manager
+dynamic_obstacles_avoider.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\dynamic
+dynamic_obstacles_avoider.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\dynamic
+dynamic_obstacles_avoider_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\dynamic
+eatable_item.cpp	inventory	Core\Client\Objects\inventory\EatableItem
+eatable_item.h	inventory	Core\Client\Objects\inventory\EatableItem
+eatable_item_object.cpp	inventory	Core\Client\Objects\inventory\EatableItemObject
+eatable_item_object.h	inventory	Core\Client\Objects\inventory\EatableItemObject
+ef_base.h	ai/eval	AI\AEval\functions\base
+ef_pattern.cpp	ai/eval	AI\AEval\functions\patterns
+ef_pattern.h	ai/eval	AI\AEval\functions\patterns
+ef_primary.cpp	ai/eval	AI\AEval\functions\primary
+ef_primary.h	ai/eval	AI\AEval\functions\primary
+ef_storage.cpp	ai/eval	AI\AEval\storage
+ef_storage.h	ai/eval	AI\AEval\storage
+ef_storage_inline.h	ai/eval	AI\AEval\storage
+ef_storage_script.cpp	ai/eval	AI\AEval\storage
+encyclopedia_article.cpp	gameplay/encyclopedia	Core\Client\Objects\tasks_info_dialogs\encyclopedia
+encyclopedia_article.h	gameplay/encyclopedia	Core\Client\Objects\tasks_info_dialogs\encyclopedia
+encyclopedia_article_defs.h	gameplay/encyclopedia	Core\Client\Objects\tasks_info_dialogs\encyclopedia
+enemy_manager.cpp	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\EnemyManager
+enemy_manager.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\EnemyManager
+enemy_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\EnemyManager
+entity.cpp	objects/base	-
+entity_alive.cpp	objects/base	Core\Client\Objects\base\EntityAlive
+entity_alive.h	objects/base	Core\Client\Objects\base\EntityAlive
+entity_alive_inline.h	objects/base	Core\Client\Objects\base\EntityAlive
+file_transfer.cpp	server/filetransfer	Core\Server\filetransfer
+file_transfer.h	server/filetransfer	Core\Server\filetransfer
+filereceiver_node.cpp	server/filetransfer	Core\Server\filetransfer
+filereceiver_node.h	server/filetransfer	Core\Server\filetransfer
+filetransfer_common.h	server/filetransfer	Core\Server\filetransfer
+filetransfer_node.cpp	server/filetransfer	Core\Server\filetransfer
+filetransfer_node.h	server/filetransfer	Core\Server\filetransfer
+fire_disp_controller.cpp	actor	Core\Client\Objects\actor\base
+fire_disp_controller.h	actor	Core\Client\Objects\actor\base
+firedeps.h	items/weapons	-
+first_bullet_controller.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+first_bullet_controller.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic
+flare.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\flare
+flare.h	items/devices	Core\Client\Objects\items &amp; weapons\Devices\flare
+fs_registrator_script.cpp	script	ScriptClasses\ScriptFS
+game_base.cpp	game	Core\Server\Games
+game_base.h	game	Core\Server\Games
+game_base_kill_type.h	game	Core\Server\Games
+game_base_script.cpp	game	Core\Server\Games
+game_cl_base.cpp	game	Core\Server\Games\client\base
+game_cl_base.h	game	Core\Server\Games\client\base
+game_cl_base_script.cpp	game	Core\Server\Games\client\base
+game_cl_single.cpp	game	Core\Server\Games\client\single
+game_cl_single.h	game	Core\Server\Games\client\single
+game_location_selector.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\GameLocationSelector
+game_location_selector_inline.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\GameLocationSelector
+game_news.cpp	gameplay/news	Core\Client\Objects\tasks_info_dialogs\news
+game_news.h	gameplay/news	Core\Client\Objects\tasks_info_dialogs\news
+game_object_space.h	objects/base	Core\Client\Objects\base\GameObject
+game_path_manager.h	ai/movement	AI\AComponents\MovementManager\PathManagers\GamePathManager
+game_path_manager_inline.h	ai/movement	AI\AComponents\MovementManager\PathManagers\GamePathManager
+game_sv_base.cpp	game	Core\Server\Games\server\base
+game_sv_base.h	game	Core\Server\Games\server\base
+game_sv_base_console_vars.cpp	game	Core\Server\Games\server\base
+game_sv_base_console_vars.h	game	Core\Server\Games\server\base
+game_sv_base_script.cpp	game	Core\Server\Games\server\base
+game_sv_event_queue.cpp	game	Core\Server\Games\server
+game_sv_event_queue.h	game	Core\Server\Games\server
+game_sv_item_respawner.cpp	game	Core\Server\Games\server
+game_sv_item_respawner.h	game	Core\Server\Games\server
+game_sv_single.cpp	game	Core\Server\Games\server\single
+game_sv_single.h	game	Core\Server\Games\server\single
+game_type.cpp	game	-
+game_type.h	game	-
+group_hierarchy_holder.cpp	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder
+group_hierarchy_holder.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder
+group_hierarchy_holder_inline.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder
+gsc_dsigned_ltx.cpp	utils	Core\Server\Games\PlayerAccounts
+gsc_dsigned_ltx.h	utils	Core\Server\Games\PlayerAccounts
+helicopter.h	vehicles/heli	Core\Client\Objects\vehicles\heli
+helicopter_script.cpp	vehicles/heli	Core\Client\Objects\vehicles\heli
+hit_immunity.cpp	objects/base	Core\Client\Objects\base\EntityCondition
+hit_immunity.h	objects/base	Core\Client\Objects\base\EntityCondition
+hit_immunity_space.h	objects/base	Core\Client\Objects\base\EntityCondition
+hit_memory_manager.cpp	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\HitMemoryManager
+hit_memory_manager.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\HitMemoryManager
+hit_memory_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\HitMemoryManager
+holder_custom.cpp	objects/base	Core\Client\Objects\base\GameObject\Holder
+holder_custom.h	objects/base	Core\Client\Objects\base\GameObject\Holder
+holder_custom_script.cpp	objects/base	Core\Client\Objects\base\GameObject\Holder
+hud_item_object.cpp	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+hud_item_object.h	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+id_generator.h	server	Core\Server\ID_Generator
+ik_anim_state.cpp	ik	Physics\IK
+ik_anim_state.h	ik	Physics\IK
+ik_calculate_data.cpp	ik	Physics\IK
+ik_calculate_data.h	ik	Physics\IK
+ik_calculate_state.h	ik	Physics\IK
+ik_collide_data.h	ik	Physics\IK
+ik_dbg_matrix.cpp	ik	Physics\IK
+ik_dbg_matrix.h	ik	Physics\IK
+ik_foot_collider.cpp	ik	Physics\IK
+ik_foot_collider.h	ik	Physics\IK
+ik_limb_state.cpp	ik	Physics\IK
+ik_limb_state.h	ik	Physics\IK
+ik_limb_state_predict.h	ik	Physics\IK
+ik_object_shift.cpp	ik	Physics\IK
+ik_object_shift.h	ik	Physics\IK
+imotion_position.cpp	physics/character	Physics\CharacterSupport\interactive_motion
+imotion_position.h	physics/character	Physics\CharacterSupport\interactive_motion
+imotion_velocity.cpp	physics/character	Physics\CharacterSupport\interactive_motion
+imotion_velocity.h	physics/character	Physics\CharacterSupport\interactive_motion
+ini_id_loader.h	utils	Core\Client\Objects\inventory\InventoryOwner\character_info
+ini_table_loader.h	utils	Core\Client\Objects\inventory\InventoryOwner\character_info
+interactive_animation.cpp	physics/character	Physics\CharacterSupport\interactive_anims
+interactive_animation.h	physics/character	Physics\CharacterSupport\interactive_anims
+interactive_motion.cpp	physics/character	Physics\CharacterSupport\interactive_motion
+interactive_motion.h	physics/character	Physics\CharacterSupport\interactive_motion
+inventory_item.cpp	inventory	Core\Client\Objects\inventory\InventoryItem
+inventory_item.h	inventory	Core\Client\Objects\inventory\InventoryItem
+inventory_item_impl.h	inventory	Core\Client\Objects\inventory\InventoryItem
+inventory_item_inline.h	inventory	Core\Client\Objects\inventory\InventoryItem
+inventory_item_object.cpp	inventory	Core\Client\Objects\inventory\InventoryItemObject
+inventory_item_object.h	inventory	Core\Client\Objects\inventory\InventoryItemObject
+inventory_item_object_inline.h	inventory	Core\Client\Objects\inventory\InventoryItemObject
+inventory_item_upgrade.cpp	inventory/upgrades	Core\Client\Objects\inventory\InventoryItem
+inventory_owner_info.cpp	inventory	Core\Client\Objects\inventory\InventoryOwner
+inventory_owner_inline.h	inventory	Core\Client\Objects\inventory\InventoryOwner
+inventory_quickswitch.cpp	inventory	Core\Client\Objects\inventory
+inventory_upgrade.cpp	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade
+inventory_upgrade.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade
+inventory_upgrade_base.cpp	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_base
+inventory_upgrade_base.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_base
+inventory_upgrade_base_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_base
+inventory_upgrade_group.cpp	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_group
+inventory_upgrade_group.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_group
+inventory_upgrade_group_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_group
+inventory_upgrade_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade
+inventory_upgrade_manager.cpp	inventory/upgrades	AI\ALife\inventory_upgrade
+inventory_upgrade_manager.h	inventory/upgrades	AI\ALife\inventory_upgrade
+inventory_upgrade_manager_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade
+inventory_upgrade_property.cpp	inventory/upgrades	AI\ALife\inventory_upgrade\property
+inventory_upgrade_property.h	inventory/upgrades	AI\ALife\inventory_upgrade\property
+inventory_upgrade_property_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade\property
+inventory_upgrade_root.cpp	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_root
+inventory_upgrade_root.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_root
+inventory_upgrade_root_inline.h	inventory/upgrades	AI\ALife\inventory_upgrade\upgrade_root
+item_manager.cpp	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\ItemManager
+item_manager.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\ItemManager
+item_manager_inline.h	ai/memory	-
+level_changer.cpp	zones	Core\Client\Objects\zones\LevelChanger
+level_changer.h	zones	Core\Client\Objects\zones\LevelChanger
+level_debug.cpp	debug	Core\Client\Level Debug
+level_debug.h	debug	Core\Client\Level Debug
+level_location_selector.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\LevelLocationSelector
+level_location_selector_inline.h	ai/movement	AI\AComponents\MovementManager\LocationSelectors\LevelLocationSelector
+level_map_locations.cpp	level	Core\Client\Level
+level_path_builder.h	ai/movement	AI\AComponents\MovementManager\PathManagers\LevelPathManager
+level_path_manager.h	ai/movement	AI\AComponents\MovementManager\PathManagers\LevelPathManager
+level_path_manager_inline.h	ai/movement	AI\AComponents\MovementManager\PathManagers\LevelPathManager
+level_script.cpp	level	Core\Client\Level
+level_script_view.h	level	-
+level_sounds.cpp	level	Core\Client\Level\Level Sounds
+level_sounds.h	level	Core\Client\Level\Level Sounds
+location_manager.cpp	ai/movement	AI\AComponents\MovementManager\LocationManager
+location_manager.h	ai/movement	AI\AComponents\MovementManager\LocationManager
+location_manager_inline.h	ai/movement	AI\AComponents\MovementManager\LocationManager
+magic_box3.cpp	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_box
+magic_box3.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_box
+magic_box3_inline.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_box
+magic_minimize_1d.cpp	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\minimize_1d
+magic_minimize_1d.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\minimize_1d
+magic_minimize_1d_inline.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\minimize_1d
+magic_minimize_nd.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_minimize_nd
+magic_minimize_nd_inline.h	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_minimize_nd
+map_location.cpp	gameplay/map	Core\Client\Objects\tasks_info_dialogs\map
+map_location.h	gameplay/map	Core\Client\Objects\tasks_info_dialogs\map
+map_location_defs.h	gameplay/map	Core\Client\Objects\tasks_info_dialogs\map
+map_manager.cpp	gameplay/map	Core\Client\Objects\tasks_info_dialogs\map
+map_manager.h	gameplay/map	Core\Client\Objects\tasks_info_dialogs\map
+map_script.cpp	ui	UI\Common\PDA\MAP
+map_spot.cpp	ui	UI\Common\PDA\MAP
+map_spot.h	ui	UI\Common\PDA\MAP
+material_manager.cpp	ai/components	AI\AComponents\MaterialManager
+material_manager.h	ai/components	AI\AComponents\MaterialManager
+material_manager_inline.h	ai/components	AI\AComponents\MaterialManager
+matrix_utils.h	utils	-
+medkit.cpp	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+medkit.h	items/consumables	Core\Client\Objects\items &amp; weapons\Food &amp; Drugs
+member_corpse.h	ai/agent_manager	AI\AGroup\agent_manager\agent_corpse_manager\member_corpse
+member_corpse_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_corpse_manager\member_corpse
+member_enemy.h	ai/agent_manager	AI\AGroup\agent_manager\agent_enemy_manager\member_enemy
+member_enemy_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_enemy_manager\member_enemy
+member_order.h	ai/agent_manager	AI\AGroup\agent_manager\agent_member_manager\member_order
+member_order_inline.h	ai/agent_manager	AI\AGroup\agent_manager\agent_member_manager\member_order
+memory_manager.cpp	ai/memory	AI\AComponents\MemoryManager
+memory_manager.h	ai/memory	AI\AComponents\MemoryManager
+memory_manager_inline.h	ai/memory	AI\AComponents\MemoryManager
+memory_space.h	ai/memory	AI\AComponents\MemoryManager
+memory_space_impl.h	ai/memory	AI\AComponents\MemoryManager
+memory_space_script.cpp	ai/memory	AI\AComponents\MemoryManager
+min_obb.cpp	objects/base	Core\Client\Objects\base\GameObject\ai_obstacle\min_obb
+mincer_script.cpp	zones	Core\Client\Objects\zones\Mincer
+mixed_delegate.h	utils	Core\Server\Games\PlayerAccounts
+mixed_delegate_unique_tags.h	utils	Core\Server\Games\PlayerAccounts
+monster_community.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+monster_community.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\character_info
+movement_manager.cpp	ai/movement	AI\AComponents\MovementManager
+movement_manager.h	ai/movement	AI\AComponents\MovementManager
+movement_manager_game.cpp	ai/movement	AI\AComponents\MovementManager
+movement_manager_impl.h	ai/movement	AI\AComponents\MovementManager
+movement_manager_inline.h	ai/movement	AI\AComponents\MovementManager
+movement_manager_level.cpp	ai/movement	AI\AComponents\MovementManager
+movement_manager_patrol.cpp	ai/movement	AI\AComponents\MovementManager
+movement_manager_physic.cpp	ai/movement	AI\AComponents\MovementManager
+movement_manager_space.h	ai/movement	AI\AComponents\MovementManager
+moving_bones_snd_player.cpp	physics	Physics\PhysicsSoundPlayer
+moving_bones_snd_player.h	physics	Physics\PhysicsSoundPlayer
+moving_object.cpp	ai/moving_objects	AI\AComponents\moving_objects\moving_object
+moving_object.h	ai/moving_objects	AI\AComponents\moving_objects\moving_object
+moving_object_inline.h	ai/moving_objects	AI\AComponents\moving_objects\moving_object
+moving_objects.cpp	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects.h	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects_dynamic.cpp	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects_dynamic_collision.cpp	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects_impl.h	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects_inline.h	ai/moving_objects	AI\AComponents\moving_objects
+moving_objects_static.cpp	ai/moving_objects	AI\AComponents\moving_objects
+mt_config.h	ai	AI
+object_actions.cpp	ai/object_handler	AI\AComponents\ObjectHandler\planner\actions
+object_actions.h	ai/object_handler	AI\AComponents\ObjectHandler\planner\actions
+object_actions_inline.h	ai/object_handler	AI\AComponents\ObjectHandler\planner\actions
+object_handler.cpp	ai/object_handler	AI\AComponents\ObjectHandler
+object_handler.h	ai/object_handler	AI\AComponents\ObjectHandler
+object_handler_inline.h	ai/object_handler	AI\AComponents\ObjectHandler
+object_handler_planner.cpp	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_planner.h	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_planner_impl.h	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_planner_inline.h	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_planner_missile.cpp	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_planner_weapon.cpp	ai/object_handler	AI\AComponents\ObjectHandler\planner
+object_handler_space.h	ai/object_handler	AI\AComponents\ObjectHandler
+object_manager.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\ObjectManager
+object_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\clsuterized_data_managers\ObjectManager
+object_property_evaluators.cpp	ai/object_handler	AI\AComponents\ObjectHandler\planner\properties
+object_property_evaluators.h	ai/object_handler	AI\AComponents\ObjectHandler\planner\properties
+object_property_evaluators_inline.h	ai/object_handler	AI\AComponents\ObjectHandler\planner\properties
+obstacles_query.cpp	ai/moving_objects	AI\AComponents\moving_objects\obstacles_query
+obstacles_query.h	ai/moving_objects	AI\AComponents\moving_objects\obstacles_query
+obstacles_query_inline.h	ai/moving_objects	AI\AComponents\moving_objects\obstacles_query
+particle_params.h	script/actions	ScriptClasses\ScriptActions\script_particle_action\particle_params
+particle_params_script.cpp	script/actions	ScriptClasses\ScriptActions\script_particle_action\particle_params
+patrol_path_manager.cpp	ai/movement	AI\AComponents\MovementManager\PathManagers\PatrolPathManager
+patrol_path_manager.h	ai/movement	AI\AComponents\MovementManager\PathManagers\PatrolPathManager
+patrol_path_manager_inline.h	ai/movement	AI\AComponents\MovementManager\PathManagers\PatrolPathManager
+pda_space.h	items/pda	Core\Client\Objects\items &amp; weapons\PDA &amp; information
+ph_shell_interface.h	physics	-
+physic_item.cpp	inventory	Core\Client\Objects\inventory\PhysicItem
+physic_item.h	inventory	Core\Client\Objects\inventory\PhysicItem
+physic_item_inline.h	inventory	Core\Client\Objects\inventory\PhysicItem
+physics_game.cpp	physics	Physics
+physics_game.h	physics	Physics
+physics_shell_animated.cpp	physics/character	Physics\CharacterSupport\interactive_anims
+physics_shell_animated.h	physics/character	Physics\CharacterSupport\interactive_anims
+player_account.cpp	game	Core\Server\Games\PlayerAccounts
+player_account.h	game	Core\Server\Games\PlayerAccounts
+player_db_actor.cpp	actor	Core\Client\Objects\inventory
+player_db_actor.h	actor	-
+player_hud.cpp	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+player_hud.h	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+player_hud_tune.cpp	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+player_hud_tune.h	items/hud	Core\Client\Objects\items &amp; weapons\HudItem
+player_msg.cpp	actor	Core\Client\Objects\actor
+player_msg.h	actor	-
+player_name_modifyer.cpp	ui/multiplayer	UI\Multiplayer\MM_MP\CDkey
+player_name_modifyer.h	ui/multiplayer	UI\Multiplayer\MM_MP\CDkey
+pose_extrapolation.cpp	ik	Physics\IK
+pose_extrapolation.h	ik	Physics\IK
+poses_blending.cpp	physics/character	Physics\animation_movement_controller
+poses_blending.h	physics/character	Physics\animation_movement_controller
+pp_effector_custom.cpp	effects	Core\Client\Effectors\monsters_%3f%3f%3f
+pp_effector_custom.h	effects	Core\Client\Effectors\monsters_%3f%3f%3f
+pp_effector_distance.cpp	effects	Core\Client\Effectors\monsters_%3f%3f%3f
+pp_effector_distance.h	effects	Core\Client\Effectors\monsters_%3f%3f%3f
+property_evaluator.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator
+property_evaluator_const.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\const
+property_evaluator_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator
+property_evaluator_member.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\member
+property_evaluator_member_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\member
+property_evaluator_script.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator
+property_storage.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\PropertyStorage
+property_storage_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\PropertyStorage
+property_storage_script.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\PropertyStorage
+purchase_list.cpp	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\purchase_list
+purchase_list.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\purchase_list
+purchase_list_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\purchase_list
+quadtree.h	utils	Core\Common\QuadTree
+quadtree_inline.h	utils	Core\Common\QuadTree
+rat_state_base.cpp	ai/monsters/rats	AI\AMonsters\monsters\Rats\states\base
+rat_state_base.h	ai/monsters/rats	AI\AMonsters\monsters\Rats\states\base
+rat_state_base_inline.h	ai/monsters/rats	AI\AMonsters\monsters\Rats\states\base
+rat_state_manager.cpp	ai/monsters/rats	AI\AMonsters\monsters\Rats\state_manager
+rat_state_manager.h	ai/monsters/rats	AI\AMonsters\monsters\Rats\state_manager
+rat_state_manager_inline.h	ai/monsters/rats	AI\AMonsters\monsters\Rats\state_manager
+rat_states.cpp	ai/monsters/rats	AI\AMonsters\monsters\Rats\states
+rat_states.h	ai/monsters/rats	AI\AMonsters\monsters\Rats\states
+raypick.cpp	utils	Core\Common
+raypick.h	utils	Core\Common
+refreshable_obstacles_query.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\refreshable_obstacles_query
+refreshable_obstacles_query_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\refreshable_obstacles_query
+relation_registry.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+relation_registry.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+relation_registry_actions.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+relation_registry_defs.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+relation_registry_fights.cpp	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+relation_registry_inline.h	gameplay/relations	Core\Client\Objects\inventory\InventoryOwner\relation registry
+renderer_switch_holder.cpp	level	-
+renderer_switch_holder.h	level	-
+restricted_object.cpp	ai/movement	AI\AComponents\MovementManager\RestrictedObject
+restricted_object.h	ai/movement	AI\AComponents\MovementManager\RestrictedObject
+restricted_object_inline.h	ai/movement	AI\AComponents\MovementManager\RestrictedObject
+restricted_object_obstacle.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\restricted_object_obstacle
+restricted_object_obstacle.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\restricted_object_obstacle
+safe_map_iterator.h	alife	AI\ALife\simulator_base\registries\safe_map_iterator
+safe_map_iterator_inline.h	alife	AI\ALife\simulator_base\registries\safe_map_iterator
+saved_game_wrapper.cpp	alife	AI\ALife\saved_game_wrapper
+saved_game_wrapper.h	alife	AI\ALife\saved_game_wrapper
+saved_game_wrapper_inline.h	alife	AI\ALife\saved_game_wrapper
+saved_game_wrapper_script.cpp	alife	AI\ALife\saved_game_wrapper
+script_abstract_action.h	script/actions	ScriptClasses\ScriptActions\script_abstract_action
+script_action_condition.h	script/actions	ScriptClasses\ScriptActions\script_action_condition
+script_action_condition_inline.h	script/actions	ScriptClasses\ScriptActions\script_action_condition
+script_action_condition_script.cpp	script/actions	ScriptClasses\ScriptActions\script_action_condition
+script_action_planner_action_wrapper.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ScriptActionPlannerActionWrapper
+script_action_planner_action_wrapper.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ScriptActionPlannerActionWrapper
+script_action_planner_action_wrapper_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ScriptActionPlannerActionWrapper
+script_action_planner_wrapper.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ScriptActionPlannerWrapper
+script_action_planner_wrapper.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ScriptActionPlannerWrapper
+script_action_planner_wrapper_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ScriptActionPlannerWrapper
+script_action_wrapper.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ScriptActionWrapper
+script_action_wrapper.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ScriptActionWrapper
+script_action_wrapper_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ScriptActionWrapper
+script_animation_action.h	script/actions	ScriptClasses\ScriptActions\acript_animation_action
+script_animation_action_inline.h	script/actions	ScriptClasses\ScriptActions\acript_animation_action
+script_animation_action_script.cpp	script/actions	ScriptClasses\ScriptActions\acript_animation_action
+script_bind_macroses.h	script	ScriptClasses
+script_binder.cpp	script/entities	AI\AMonsters\common\script\script_binder
+script_binder.h	script/entities	AI\AMonsters\common\script\script_binder
+script_binder_inline.h	script/entities	AI\AMonsters\common\script\script_binder
+script_binder_object.cpp	script	ScriptClasses\ScriptBinderObject
+script_binder_object.h	script	ScriptClasses\ScriptBinderObject
+script_binder_object_script.cpp	script	ScriptClasses\ScriptBinderObject
+script_binder_object_wrapper.cpp	script	ScriptClasses\ScriptBinderObject\ScriptBinderObjectWrapper
+script_binder_object_wrapper.h	script	ScriptClasses\ScriptBinderObject\ScriptBinderObjectWrapper
+script_effector.cpp	script	ScriptClasses\ScriptEffector
+script_effector.h	script	ScriptClasses\ScriptEffector
+script_effector_inline.h	script	ScriptClasses\ScriptEffector
+script_effector_script.cpp	script	ScriptClasses\ScriptEffector
+script_effector_wrapper.cpp	script	ScriptClasses\ScriptEffector\ScriptEffectorWrapper
+script_effector_wrapper.h	script	ScriptClasses\ScriptEffector\ScriptEffectorWrapper
+script_effector_wrapper_inline.h	script	ScriptClasses\ScriptEffector\ScriptEffectorWrapper
+script_entity.cpp	script/entities	AI\AMonsters\common\script\script_entity
+script_entity.h	script/entities	AI\AMonsters\common\script\script_entity
+script_entity_action.cpp	script/actions	ScriptClasses\ScriptActions\script_entity_action
+script_entity_action.h	script/actions	ScriptClasses\ScriptActions\script_entity_action
+script_entity_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_entity_action
+script_entity_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_entity_action
+script_entity_inline.h	script/entities	AI\AMonsters\common\script\script_entity
+script_entity_space.h	script/entities	AI\AMonsters\common\script\script_entity
+script_game_object.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object.h	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object2.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object3.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object4.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_impl.h	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_inventory_owner.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_script.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_script2.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_script3.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_script_trader.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_smart_covers.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_trader.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_use.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_game_object_use2.cpp	script/game_object	ScriptClasses\ScriptGameObject
+script_hit.cpp	script	ScriptClasses\ScriptHit
+script_hit.h	script	ScriptClasses\ScriptHit
+script_hit_inline.h	script	ScriptClasses\ScriptHit
+script_hit_script.cpp	script	ScriptClasses\ScriptHit
+script_monster_action.cpp	script/actions	ScriptClasses\ScriptActions\script_monster_action
+script_monster_action.h	script/actions	ScriptClasses\ScriptActions\script_monster_action
+script_monster_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_monster_action
+script_monster_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_monster_action
+script_monster_hit_info.h	script	ScriptClasses\ScriptMonsterHitInfo
+script_monster_hit_info_script.cpp	script	ScriptClasses\ScriptMonsterHitInfo
+script_movement_action.cpp	script/actions	ScriptClasses\ScriptActions\script_movement_action
+script_movement_action.h	script/actions	ScriptClasses\ScriptActions\script_movement_action
+script_movement_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_movement_action
+script_movement_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_movement_action
+script_object.cpp	script/entities	AI\AMonsters\common\script\script_object
+script_object.h	script/entities	AI\AMonsters\common\script\script_object
+script_object_action.cpp	script/actions	ScriptClasses\ScriptActions\script_object_action
+script_object_action.h	script/actions	ScriptClasses\ScriptActions\script_object_action
+script_object_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_object_action
+script_object_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_object_action
+script_particle_action.cpp	script/actions	ScriptClasses\ScriptActions\script_particle_action
+script_particle_action.h	script/actions	ScriptClasses\ScriptActions\script_particle_action
+script_particle_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_particle_action
+script_particle_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_particle_action
+script_particles.cpp	script	ScriptClasses\ScriptParticles
+script_particles.h	script	ScriptClasses\ScriptParticles
+script_particles_inline.h	script	ScriptClasses\ScriptParticles
+script_particles_script.cpp	script	ScriptClasses\ScriptParticles
+script_property_evaluator_wrapper.cpp	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\ScriptPropertyEvaluatorWrapper
+script_property_evaluator_wrapper.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\ScriptPropertyEvaluatorWrapper
+script_property_evaluator_wrapper_inline.h	ai/decision	AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\ScriptPropertyEvaluatorWrapper
+script_sound.cpp	script	ScriptClasses\ScriptSound
+script_sound.h	script	ScriptClasses\ScriptSound
+script_sound_action.cpp	script/actions	ScriptClasses\ScriptActions\script_sound_action
+script_sound_action.h	script/actions	ScriptClasses\ScriptActions\script_sound_action
+script_sound_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_sound_action
+script_sound_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_sound_action
+script_sound_info.h	script	ScriptClasses\ScriptSoundInfo
+script_sound_info_script.cpp	script	ScriptClasses\ScriptSoundInfo
+script_sound_inline.h	script	ScriptClasses\ScriptSound
+script_sound_script.cpp	script	ScriptClasses\ScriptSound
+script_watch_action.cpp	script/actions	ScriptClasses\ScriptActions\script_watch_action
+script_watch_action.h	script/actions	ScriptClasses\ScriptActions\script_watch_action
+script_watch_action_inline.h	script/actions	ScriptClasses\ScriptActions\script_watch_action
+script_watch_action_script.cpp	script/actions	ScriptClasses\ScriptActions\script_watch_action
+script_zone.cpp	zones	Core\Client\Objects\zones\ScriptZone
+script_zone.h	zones	Core\Client\Objects\zones\ScriptZone
+script_zone_script.cpp	zones	Core\Client\Objects\zones\ScriptZone
+searchlight.cpp	objects	Core\Client\Objects\searchlight
+searchlight.h	objects	Core\Client\Objects\searchlight
+secure_messaging.cpp	net	Core\Common\NET Shared\SecureMessages
+secure_messaging.h	net	Core\Common\NET Shared\SecureMessages
+seniority_hierarchy_holder.cpp	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder
+seniority_hierarchy_holder.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder
+seniority_hierarchy_holder_inline.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder
+seniority_hierarchy_space.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder
+server_entity_wrapper.cpp	alife	AI\ALife\simulator_base\registries\spawn_registry\server_entity_wrapper
+server_entity_wrapper.h	alife	AI\ALife\simulator_base\registries\spawn_registry\server_entity_wrapper
+server_entity_wrapper_inline.h	alife	AI\ALife\simulator_base\registries\spawn_registry\server_entity_wrapper
+setup_manager.h	ai/components	AI\AComponents\SetupManager
+setup_manager_inline.h	ai/components	AI\AComponents\SetupManager
+sight_action.cpp	ai/sight	AI\AComponents\SightManager\sight_action
+sight_action.h	ai/sight	AI\AComponents\SightManager\sight_action
+sight_action_inline.h	ai/sight	AI\AComponents\SightManager\sight_action
+sight_control_action.h	ai/sight	AI\AComponents\SightManager\sight_control_action
+sight_control_action_inline.h	ai/sight	AI\AComponents\SightManager\sight_control_action
+sight_manager.cpp	ai/sight	AI\AComponents\SightManager
+sight_manager.h	ai/sight	AI\AComponents\SightManager
+sight_manager_inline.h	ai/sight	AI\AComponents\SightManager
+sight_manager_space.h	ai/sight	AI\AComponents\SightManager
+sight_manager_target.cpp	ai/sight	AI\AComponents\SightManager
+smart_cover.cpp	ai/cover	AI\ACover\smart_cover\cover
+smart_cover.h	ai/cover	AI\ACover\smart_cover\cover
+smart_cover_action.cpp	ai/cover	AI\ACover\smart_cover\storage\description\loophole\action
+smart_cover_action.h	ai/cover	AI\ACover\smart_cover\storage\description\loophole\action
+smart_cover_action_inline.h	ai/cover	AI\ACover\smart_cover\storage\description\loophole\action
+smart_cover_animation_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner
+smart_cover_animation_planner.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner
+smart_cover_animation_planner_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner
+smart_cover_animation_selector.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector
+smart_cover_animation_selector.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector
+smart_cover_animation_selector_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector
+smart_cover_default_behaviour_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\default_behaviour
+smart_cover_default_behaviour_planner.hpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\default_behaviour
+smart_cover_default_behaviour_planner_inline.hpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\default_behaviour
+smart_cover_description.cpp	ai/cover	AI\ACover\smart_cover\storage\description
+smart_cover_description.h	ai/cover	AI\ACover\smart_cover\storage\description
+smart_cover_description_inline.h	ai/cover	AI\ACover\smart_cover\storage\description
+smart_cover_detail.cpp	ai/cover	AI\ACover\smart_cover\detail
+smart_cover_detail.h	ai/cover	AI\ACover\smart_cover\detail
+smart_cover_evaluators.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\evaluators
+smart_cover_evaluators.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\evaluators
+smart_cover_inline.h	ai/cover	AI\ACover\smart_cover\cover
+smart_cover_loophole.cpp	ai/cover	AI\ACover\smart_cover\storage\description\loophole
+smart_cover_loophole.h	ai/cover	AI\ACover\smart_cover\storage\description\loophole
+smart_cover_loophole_inline.h	ai/cover	AI\ACover\smart_cover\storage\description\loophole
+smart_cover_loophole_planner_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\loophole_actions
+smart_cover_loophole_planner_actions.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\loophole_actions
+smart_cover_loophole_planner_actions_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\loophole_actions
+smart_cover_object.cpp	ai/cover	AI\ACover\smart_cover\object
+smart_cover_object.h	ai/cover	AI\ACover\smart_cover\object
+smart_cover_object_inline.h	ai/cover	AI\ACover\smart_cover\object
+smart_cover_object_script.cpp	ai/cover	AI\ACover\smart_cover\object
+smart_cover_planner_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\cover_actions
+smart_cover_planner_actions.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\cover_actions
+smart_cover_planner_actions_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\cover_actions
+smart_cover_planner_target_provider.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\target_provider
+smart_cover_planner_target_provider.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\target_provider
+smart_cover_planner_target_selector.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector
+smart_cover_planner_target_selector.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector
+smart_cover_planner_target_selector_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector
+smart_cover_storage.cpp	ai/cover	AI\ACover\smart_cover\storage
+smart_cover_storage.h	ai/cover	AI\ACover\smart_cover\storage
+smart_cover_transition.cpp	ai/cover	AI\ACover\smart_cover\storage\description\transitions\transition
+smart_cover_transition.hpp	ai/cover	AI\ACover\smart_cover\storage\description\transitions\transition
+smart_cover_transition_animation.cpp	ai/cover	AI\ACover\smart_cover\storage\description\transitions\animation
+smart_cover_transition_animation.hpp	ai/cover	AI\ACover\smart_cover\storage\description\transitions\animation
+smart_cover_transition_animation_inline.hpp	ai/cover	AI\ACover\smart_cover\storage\description\transitions\animation
+smart_zone.h	zones	Core\Client\Objects\zones\SmartZone
+sound_collection_storage.cpp	ai/sound	AI\AComponents\SoundPlayer\sound_collection_storage
+sound_collection_storage.h	ai/sound	AI\AComponents\SoundPlayer\sound_collection_storage
+sound_collection_storage_inline.h	ai/sound	AI\AComponents\SoundPlayer\sound_collection_storage
+sound_memory_manager.cpp	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\SoundMemoryManager
+sound_memory_manager.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\SoundMemoryManager
+sound_memory_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\SoundMemoryManager
+sound_player.cpp	ai/sound	AI\AComponents\SoundPlayer
+sound_player.h	ai/sound	AI\AComponents\SoundPlayer
+sound_player_inline.h	ai/sound	AI\AComponents\SoundPlayer
+sound_user_data_visitor.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\SoundMemoryManager\SoundUserDataVisitor
+space_restriction.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestriction
+space_restriction.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestriction
+space_restriction_abstract.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionAbstract
+space_restriction_abstract_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionAbstract
+space_restriction_base.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBase
+space_restriction_base.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBase
+space_restriction_base_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBase
+space_restriction_bridge.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBridge
+space_restriction_bridge.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBridge
+space_restriction_bridge_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBridge
+space_restriction_composition.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionComposition
+space_restriction_composition.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionComposition
+space_restriction_composition_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionComposition
+space_restriction_holder.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder
+space_restriction_holder.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder
+space_restriction_holder_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder
+space_restriction_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestriction
+space_restriction_manager.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager
+space_restriction_manager.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager
+space_restriction_manager_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager
+space_restriction_shape.cpp	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionShape
+space_restriction_shape.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionShape
+space_restriction_shape_inline.h	ai/restrictions	AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionShape
+space_restrictor.cpp	zones	Core\Client\Objects\zones\SpaceRestrictor
+space_restrictor.h	zones	Core\Client\Objects\zones\SpaceRestrictor
+space_restrictor_inline.h	zones	Core\Client\Objects\zones\SpaceRestrictor
+space_restrictor_script.cpp	zones	Core\Client\Objects\zones\SpaceRestrictor
+spawn_census.h	level	Core\Client\Level
+squad_hierarchy_holder.cpp	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\SquadHierarchyHolder
+squad_hierarchy_holder.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\SquadHierarchyHolder
+squad_hierarchy_holder_inline.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\SquadHierarchyHolder
+stalker_alife_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\actions
+stalker_alife_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\actions
+stalker_alife_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife
+stalker_alife_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife
+stalker_alife_task_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\task_actions
+stalker_alife_task_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\task_actions
+stalker_animation_callbacks.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_data.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\data_storage\data
+stalker_animation_data.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\data_storage\data
+stalker_animation_data_storage.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\data_storage
+stalker_animation_data_storage.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\data_storage
+stalker_animation_data_storage_inline.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\data_storage
+stalker_animation_global.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_head.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_legs.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager_debug.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager_impl.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager_inline.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_manager_update.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_names.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\names
+stalker_animation_names.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\names
+stalker_animation_offsets.cpp	ai/stalker	-
+stalker_animation_offsets.hpp	ai/stalker	-
+stalker_animation_pair.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\pair
+stalker_animation_pair.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\pair
+stalker_animation_pair_inline.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\pair
+stalker_animation_script.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_animation_script.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\script
+stalker_animation_script_inline.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\script
+stalker_animation_state.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\state
+stalker_animation_state.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\state
+stalker_animation_state_inline.h	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager\state
+stalker_animation_torso.cpp	ai/stalker	AI\AMonsters\humans\stalker\AnimationManager
+stalker_anomaly_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly\actions
+stalker_anomaly_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly\actions
+stalker_anomaly_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly
+stalker_anomaly_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly
+stalker_base_action.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions
+stalker_base_action.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions
+stalker_combat_action_base.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions\base
+stalker_combat_action_base.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions\base
+stalker_combat_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions
+stalker_combat_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions
+stalker_combat_actions_inline.h	ai/stalker	-
+stalker_combat_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat
+stalker_combat_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat
+stalker_danger_by_sound_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound\actions
+stalker_danger_by_sound_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound\actions
+stalker_danger_by_sound_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound
+stalker_danger_by_sound_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound
+stalker_danger_grenade_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade\actions
+stalker_danger_grenade_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade\actions
+stalker_danger_grenade_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade
+stalker_danger_grenade_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade
+stalker_danger_in_direction_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction\actions
+stalker_danger_in_direction_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction\actions
+stalker_danger_in_direction_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction
+stalker_danger_in_direction_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction
+stalker_danger_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger
+stalker_danger_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger
+stalker_danger_planner_inline.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger
+stalker_danger_property_evaluators.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\properties
+stalker_danger_property_evaluators.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\properties
+stalker_danger_unknown_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown\actions
+stalker_danger_unknown_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown\actions
+stalker_danger_unknown_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown
+stalker_danger_unknown_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown
+stalker_death_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\death\actions
+stalker_death_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\death\actions
+stalker_death_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\death
+stalker_death_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\death
+stalker_decision_space.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker
+stalker_get_distance_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance\actions
+stalker_get_distance_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance\actions
+stalker_get_distance_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance
+stalker_get_distance_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance
+stalker_kill_wounded_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded\actions
+stalker_kill_wounded_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded\actions
+stalker_kill_wounded_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded
+stalker_kill_wounded_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded
+stalker_low_cover_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner\actions
+stalker_low_cover_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner\actions
+stalker_low_cover_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner
+stalker_low_cover_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner
+stalker_movement_manager_base.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base
+stalker_movement_manager_base.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base
+stalker_movement_manager_base_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base
+stalker_movement_manager_obstacles.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles
+stalker_movement_manager_obstacles.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles
+stalker_movement_manager_obstacles_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles
+stalker_movement_manager_obstacles_path.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles
+stalker_movement_manager_smart_cover.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers
+stalker_movement_manager_smart_cover.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers
+stalker_movement_manager_smart_cover_fov_range.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers
+stalker_movement_manager_smart_cover_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers
+stalker_movement_manager_smart_cover_loopholes.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\smart_covers
+stalker_movement_manager_space.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager
+stalker_movement_params.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\params
+stalker_movement_params.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\params
+stalker_movement_params_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\params
+stalker_movement_restriction.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\restriction
+stalker_movement_restriction_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\restriction
+stalker_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker
+stalker_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker
+stalker_planner_inline.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker
+stalker_property_evaluators.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\properties
+stalker_property_evaluators.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\properties
+stalker_property_evaluators_inline.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\properties
+stalker_search_actions.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner\actions
+stalker_search_actions.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner\actions
+stalker_search_planner.cpp	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner
+stalker_search_planner.h	ai/stalker	AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner
+stalker_sound_data.cpp	ai/stalker	AI\AMonsters\humans\stalker\SoundUserData
+stalker_sound_data.h	ai/stalker	AI\AMonsters\humans\stalker\SoundUserData
+stalker_sound_data_inline.h	ai/stalker	AI\AMonsters\humans\stalker\SoundUserData
+stalker_sound_data_visitor.cpp	ai/stalker	AI\AMonsters\humans\stalker\SoundDataVisitor
+stalker_sound_data_visitor.h	ai/stalker	AI\AMonsters\humans\stalker\SoundDataVisitor
+stalker_sound_data_visitor_inline.h	ai/stalker	AI\AMonsters\humans\stalker\SoundDataVisitor
+stalker_velocity_collection.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_collection
+stalker_velocity_collection.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_collection
+stalker_velocity_collection_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_collection
+stalker_velocity_holder.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_holder
+stalker_velocity_holder.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_holder
+stalker_velocity_holder_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\base\velocity_holder
+static_cast_checked.hpp	utils	Core\Common\debug\static_cast_checked
+static_cast_checked_test.cpp	utils	Core\Common\debug\static_cast_checked
+static_obstacles_avoider.cpp	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\static
+static_obstacles_avoider.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\static
+static_obstacles_avoider_inline.h	ai/stalker	AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\static
+steering_behaviour.cpp	ai/monsters/steering	AI\AMonsters\common\steering behaviours
+steering_behaviour.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours
+steering_behaviour_alignment.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours\components\alignment
+steering_behaviour_base.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours\base
+steering_behaviour_base_inline.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours\base
+steering_behaviour_cohesion.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours\components\cohesion
+steering_behaviour_separation.h	ai/monsters/steering	AI\AMonsters\common\steering behaviours\components\separation
+step_manager.cpp	ai/movement	AI\AComponents\Step Manager
+step_manager.h	ai/movement	AI\AComponents\Step Manager
+step_manager_defs.h	ai/movement	AI\AComponents\Step Manager
+team_base_zone.cpp	zones	Core\Client\Objects\zones\TeamBaseZone
+team_base_zone.h	zones	Core\Client\Objects\zones\TeamBaseZone
+team_hierarchy_holder.cpp	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\TeamHierarchyHolder
+team_hierarchy_holder.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\TeamHierarchyHolder
+team_hierarchy_holder_inline.h	ai/hierarchy	Core\Client\Level\SeniorityHierarchyHolder\TeamHierarchyHolder
+torch_script.cpp	items/devices	Core\Client\Objects\items &amp; weapons\Devices\Torch
+trade.cpp	trade	Core\Client\Objects\searchlight\Trade
+trade.h	trade	Core\Client\Objects\searchlight\Trade
+trade2.cpp	trade	Core\Client\Objects\searchlight\Trade
+trade_action_parameters.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_action_parameters
+trade_action_parameters_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_action_parameters
+trade_bool_parameters.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_bool_parameters
+trade_bool_parameters_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_bool_parameters
+trade_factor_parameters.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_factor_parameters
+trade_factor_parameters_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_factor_parameters
+trade_factors.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_factors
+trade_factors_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_factors
+trade_parameters.cpp	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_parameters
+trade_parameters.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_parameters
+trade_parameters_inline.h	trade	Core\Client\Objects\inventory\InventoryOwner\trade_parameters\trade_parameters
+traffic_optimization.cpp	net	Core\Common\NET Shared
+traffic_optimization.h	net	Core\Common\NET Shared
+trajectories.cpp	ai/monsters/common	AI\AMonsters\common\trajectories
+trajectories.h	ai/monsters/common	AI\AMonsters\common\trajectories
+ui_export_script.cpp	script/ui	ScriptClasses\UI
+vision_client.cpp	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\vision_client
+vision_client.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\vision_client
+vision_client_inline.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\vision_client
+visual_memory_manager.cpp	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager
+visual_memory_manager.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager
+visual_memory_manager_inline.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager
+visual_memory_params.cpp	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\visual_memory_params
+visual_memory_params.h	ai/memory	AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\visual_memory_params
+visual_rebind.h	objects/base	-
+wallmark_manager.cpp	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+wallmark_manager.h	items/explosives	Core\Client\Objects\items &amp; weapons\Explosives
+weaponBM16.cpp	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\BM-16
+weaponBM16.h	items/weapons	Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\BM-16
+wrapper_abstract.h	ai/decision	AI\AComponents\DecisionManagement
+wrapper_abstract_inline.h	ai/decision	AI\AComponents\DecisionManagement
+xrClientsPool.cpp	server	Core\Server
+xrClientsPool.h	server	Core\Server
+xrGame.cpp	.	Core\Server
+xrGame.h	.	Core\Server
+xrServer.cpp	server	Core\Server
+xrServer.h	server	Core\Server
+xrServerMapSync.cpp	server	Core\Server
+xrServerMapSync.h	server	Core\Server
+xrServer_CL_connect.cpp	server	Core\Server\ServerConnect
+xrServer_CL_disconnect.cpp	server	Core\Server\ServerConnect
+xrServer_Connect.cpp	server	Core\Server\ServerConnect
+xrServer_Disconnect.cpp	server	Core\Server\ServerConnect
+xrServer_balance.cpp	server	Core\Server
+xrServer_info.cpp	server	Core\Server
+xrServer_info.h	server	Core\Server
+xrServer_perform_GameExport.cpp	server	Core\Server\ServerPerform
+xrServer_perform_RPgen.cpp	server	Core\Server\ServerPerform
+xrServer_perform_migration.cpp	server	Core\Server\ServerPerform
+xrServer_perform_sls_default.cpp	server	Core\Server\ServerPerform
+xrServer_perform_sls_load.cpp	server	Core\Server\ServerPerform
+xrServer_perform_sls_save.cpp	server	Core\Server\ServerPerform
+xrServer_perform_transfer.cpp	server	Core\Server\ServerPerform
+xrServer_process_event.cpp	server	Core\Server\ServerProcess
+xrServer_process_event_activate.cpp	server	Core\Server\ServerProcess
+xrServer_process_event_destroy.cpp	server	Core\Server\ServerProcess
+xrServer_process_event_ownership.cpp	server	Core\Server\ServerProcess
+xrServer_process_event_reject.cpp	server	Core\Server\ServerProcess
+xrServer_process_spawn.cpp	server	Core\Server\ServerProcess
+xrServer_process_update.cpp	server	Core\Server\ServerProcess
+xrServer_secure_messaging.cpp	server	Core\Server\ServerPerform
+xrServer_sls_clear.cpp	server	Core\Server\ServerPerform
+xrServer_svclient_validation.cpp	server	Core\Server\ServerProcess
+xrServer_svclient_validation.h	server	Core\Server\ServerProcess
+xrServer_updates_compressor.cpp	server	Core\Server
+xrServer_updates_compressor.h	server	Core\Server
+xr_time.cpp	utils	Core\Server\Games\server
+xr_time.h	utils	Core\Server\Games\server
+xrgame_dll_detach.cpp	.	Core\Common\Dll Process Detach
+zone_effector.cpp	effects	Core\Client\Effectors\Postprocess
+zone_effector.h	effects	Core\Client\Effectors\Postprocess

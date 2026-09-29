@@ -10,7 +10,7 @@
 #include "pose_extrapolation.h"
 #include "xrCore/buffer_vector.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 extern int ik_allign_free_foot;

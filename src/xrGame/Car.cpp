@@ -2,19 +2,19 @@
 #include "Car.h"
 //#if 0
 
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif // DEBUG
 
 #include "PHDestroyable.h"
 
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "math.h"
 #include "script_entity_action.h"
 #include "Inventory.h"
@@ -26,9 +26,11 @@
 #include "game_object_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "car_memory.h"
 #include "xrPhysics/IPHWorld.h"
+#include "xrServer.h" // net255: GetClientsCount
+#include "xrPhysics/console_vars.h" // net302: ph_car_jolt
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
 // extern CPHWorld*	ph_world;
@@ -230,6 +232,7 @@ void CCar::net_Destroy()
     {
         pKinematics->LL_GetBoneInstance(m_bone_steer).reset_callback();
     }
+    JoltDestroy(); // net302: машина Jolt - до оболочки кузова
     CScriptEntity::net_Destroy();
     inherited::net_Destroy();
     CExplosive::net_Destroy();
@@ -255,6 +258,8 @@ void CCar::net_Destroy()
     CPHDestroyable::RespawnInit();
     CPHCollisionDamageReceiver::Clear();
     b_breaks = false;
+    m_jolt = false; // net302
+    m_jolt_steer = 0.f;
 }
 
 void CCar::net_Save(NET_Packet& P)
@@ -406,6 +411,8 @@ void CCar::UpdateEx(float fov)
 
     //	Log("UpdateCL",Device.dwFrame);
     // XFORM().set(m_pPhysicsShell->mXFORM);
+    if (m_net_targets_active && !Local()) // net261: поза с сервера - до позы машины и камеры
+        net_apply_targets();
     VisualUpdate(fov);
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
@@ -418,6 +425,8 @@ void CCar::UpdateEx(float fov)
 bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
 void CCar::UpdateCL()
 {
+    if (m_net_targets_active && !Local()) // net255: машина сервера
+        net_apply_targets();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
     if (m_car_weapon)
@@ -483,20 +492,351 @@ void CCar::renderable_Render(u32 context_id, IRenderable* root)
         m_car_weapon->Render_internal();
 }
 
+// net255: машина в сети - см. Car.h. Формат (зеркало CSE_ALifeCar::UPDATE_Read/Write):
+// [u8 флаги: 1 - есть данные, 2 - двигатель, 4 - фары] и при данных -
+// [float обороты][u8 элементов][по элементу: vec3 позиция, 4 float кватернион].
+// Пишет только сервер и только когда есть удалённые клиенты (как физобъекты net161).
+bool CCar::net_replicate() { return OnServer() && Level().Server && Level().Server->GetClientsCount() > 1; }
+
+// net262: задержка показа машины сервера у клиента (мс), консоль net_car_delay
+int g_net_car_delay = 100;
+
+namespace
+{
+// поворот элемента за dt по угловой скорости мира. Кватернион элемента у X-Ray
+// сопряжён к ODE (CPHElement::getQuaternion: -w), т.е. мир -> тело: поворот - справа
+// и в обратную сторону (net261, проверено численно). dt может быть отрицательным.
+Fquaternion car_rotate(const Fquaternion& q, const Fvector& angular_vel, float dt)
+{
+    const float w = angular_vel.magnitude();
+    if (_abs(w * dt) < 1.0e-5f)
+        return q;
+    Fvector axis;
+    axis.mul(angular_vel, 1.f / w);
+    Fquaternion spin, result;
+    spin.rotation(axis, -w * dt);
+    result.mul(q, spin);
+    return result;
+}
+} // namespace
+
 void CCar::net_Export(NET_Packet& P)
 {
     inherited::net_Export(P);
-    //	P.w_u32 (Level().timeServer());
-    //	P.w_u16 (0);
+    if (!net_replicate() || !PPhysicsShell() || H_Parent())
+    {
+        P.w_u8(0);
+        return;
+    }
+    const u16 count = std::min<u16>(PHGetSyncItemsNumber(), 32);
+    // флаг 8 - у элемента скорости (net261), 16 - время сервера снимка (net262)
+    // net302: 32 - колёса машины Jolt (руль, угол, вращение, подъём подвески)
+    P.w_u8(u8(1 | (b_engine_on ? 2 : 0) | (m_lights.HeadLightsOn() ? 4 : 0) | 8 | 16 | (m_jolt ? 32 : 0)));
+    P.w_float(m_current_rpm);
+    P.w_u32(Device.dwTimeGlobal);
+    P.w_u8(u8(count));
+    for (u16 i = 0; i < count; ++i)
+    {
+        SPHNetState state;
+        PHGetSyncItem(i)->get_State(state);
+        P.w_vec3(state.position);
+        P.w_float(state.quaternion.x);
+        P.w_float(state.quaternion.y);
+        P.w_float(state.quaternion.z);
+        P.w_float(state.quaternion.w);
+        P.w_vec3(state.linear_vel);
+        P.w_vec3(state.angular_vel);
+    }
+    if (m_jolt)
+    {
+        const u8 wheels = u8(std::min<size_t>(m_jolt_wheels.size(), 16));
+        P.w_u8(wheels);
+        for (u8 i = 0; i < wheels; ++i)
+        {
+            const PhysicsVehicleWheelState& w = m_jolt_wheels[i].state;
+            P.w_float(w.steer);
+            P.w_float(w.angle);
+            P.w_float(w.spin);
+            P.w_float(w.lift);
+        }
+    }
 }
 
 void CCar::net_Import(NET_Packet& P)
 {
     inherited::net_Import(P);
-    //	u32 TimeStamp = 0;
-    //	P.w_u32 (TimeStamp);
-    //	u16 NumItems = 0;
-    //	P.w_u32 (NumItems);
+    if (P.r_eof())
+        return;
+    const u8 flags = P.r_u8();
+    if (!(flags & 1))
+        return;
+    const float rpm = P.r_float();
+    const bool stamped = (flags & 16) != 0;
+    const u32 server_time = stamped ? P.r_u32() : Device.dwTimeGlobal;
+    const u8 count = P.r_u8();
+    const bool with_velocity = (flags & 8) != 0;
+    SNetSnapshot snap;
+    snap.server_time = server_time;
+    snap.elements.resize(count);
+    for (SNetElementTarget& e : snap.elements)
+    {
+        P.r_vec3(e.position);
+        P.r_float(e.quaternion.x);
+        P.r_float(e.quaternion.y);
+        P.r_float(e.quaternion.z);
+        P.r_float(e.quaternion.w);
+        if (with_velocity)
+        {
+            P.r_vec3(e.linear_vel);
+            P.r_vec3(e.angular_vel);
+        }
+    }
+    if (flags & 32) // net302: колёса машины Jolt
+    {
+        snap.wheels.resize(P.r_u8());
+        for (PhysicsVehicleWheelState& w : snap.wheels)
+        {
+            P.r_float(w.steer);
+            P.r_float(w.angle);
+            P.r_float(w.spin);
+            P.r_float(w.lift);
+        }
+    }
+    if (Local())
+        return;
+    if (bool(flags & 32) != m_jolt && !m_net_jolt_warned)
+    {
+        m_net_jolt_warned = true;
+        Msg("! [ph] car [%s]: server car is %s, here - %s: ph_car_jolt differs between host and client", cName().c_str(),
+            (flags & 32) ? "jolt" : "ode", m_jolt ? "jolt" : "ode");
+    }
+
+    // часы сервера: смещение по самому быстрому пакету (раньше отправки не придёт),
+    // медленно следует за остальными - на случай ухода часов
+    const float offset = float(s32(server_time - Device.dwTimeGlobal));
+    if (!m_net_clock_valid)
+    {
+        m_net_clock_offset = offset;
+        m_net_clock_valid = true;
+    }
+    else if (offset > m_net_clock_offset)
+        m_net_clock_offset = offset;
+    else
+        m_net_clock_offset += (offset - m_net_clock_offset) * 0.02f;
+
+    // снимки по времени сервера; повтор того же снимка (сервер шлёт последнее, что
+    // знает, каждым раундом) не нужен
+    auto it = m_net_snapshots.begin();
+    for (; it != m_net_snapshots.end(); ++it)
+    {
+        const s32 d = s32(it->server_time - server_time);
+        if (d == 0)
+            break;
+        if (d > 0)
+            break;
+    }
+    const bool duplicate = it != m_net_snapshots.end() && it->server_time == server_time;
+    if (!duplicate && count)
+    {
+        m_net_snapshots.insert(it, std::move(snap));
+        if (m_net_snapshots.size() > 8)
+            m_net_snapshots.erase(m_net_snapshots.begin());
+        ++m_net_diag.packets;
+        if (m_net_diag.last_time)
+            m_net_diag.max_gap = std::max(m_net_diag.max_gap, u32(s32(server_time - m_net_diag.last_time)));
+        m_net_diag.last_time = server_time;
+    }
+
+    m_net_rpm = rpm;
+    const bool engine = (flags & 2) != 0, lights = (flags & 4) != 0;
+    if (engine != m_net_engine) // звук и выхлоп - у себя, мощность у машины сервера
+    {
+        m_net_engine = engine;
+        if (engine)
+        {
+            PlayExhausts();
+            m_car_sound->Start();
+        }
+        else
+        {
+            m_car_sound->Stop();
+            StopExhausts();
+        }
+    }
+    if (lights != m_net_lights)
+    {
+        m_net_lights = lights;
+        if (lights)
+            m_lights.TurnOnHeadLights();
+        else
+            m_lights.TurnOffHeadLights();
+    }
+    if (count)
+    {
+        m_net_targets_active = true;
+        // net260: processing_activate - счётчик (u8), а не флаг. Звали на каждый пакет:
+        // через 255 пакетов счётчик переполнялся, o_activate искал машину среди спящих,
+        // не находил и стирал end() - вылет клиента через несколько секунд езды
+        if (!m_net_processing)
+        {
+            m_net_processing = true;
+            processing_activate();
+        }
+    }
+}
+
+// net262: клиент показывает машину сервера на g_net_car_delay мс в прошлом - между
+// двумя снимками. Каждый снимок ведётся к моменту показа по своим скоростям
+// (a вперёд, b назад), результат смешивается: колёса не крутятся назад при
+// быстром вращении. Нет снимка новее - по скоростям последнего, не дальше 0.2 с.
+// Элементы зафиксированы, prev = cur (интерполяция шага физики не смешивает позы).
+// Раньше (net261) поза считалась от времени ПРИХОДА пакета: сервер присылает то,
+// что последним прислал ему свой клиент, и возраст данных в пакетах разный - на
+// прогоне 27.09 камера водителя ходила пилой с периодом пакета (3 кадра).
+void CCar::net_apply_targets()
+{
+    CPhysicsShell* shell = PPhysicsShell();
+    if (!shell || Local())
+    {
+        m_net_targets_active = false;
+        return;
+    }
+    if (m_net_applied_frame == Device.dwFrame)
+        return;
+    m_net_applied_frame = Device.dwFrame;
+    if (m_net_snapshots.empty() || !m_net_clock_valid)
+        return;
+    const u16 count = std::min<u16>(PHGetSyncItemsNumber(), u16(m_net_snapshots.back().elements.size()));
+    if (!count)
+        return;
+    if (!m_net_elements_fixed)
+    {
+        for (u16 i = 0; i < shell->get_ElementsNumber(); ++i)
+            shell->get_ElementByStoreOrder(i)->Fix();
+        m_net_elements_fixed = true;
+    }
+    if (!shell->isEnabled())
+        shell->Enable();
+
+    const u32 render_time = Device.dwTimeGlobal + u32(s32(iFloor(m_net_clock_offset))) - u32(std::max(g_net_car_delay, 0));
+    // последний снимок не новее показа; старше него больше не нужны
+    size_t ia = 0;
+    bool before_first = true;
+    for (size_t k = 0; k < m_net_snapshots.size(); ++k)
+    {
+        if (s32(m_net_snapshots[k].server_time - render_time) <= 0)
+        {
+            ia = k;
+            before_first = false;
+        }
+        else
+            break;
+    }
+    if (ia > 0)
+        m_net_snapshots.erase(m_net_snapshots.begin(), m_net_snapshots.begin() + ia);
+    const SNetSnapshot* a = before_first ? nullptr : &m_net_snapshots[0];
+    const SNetSnapshot* b = nullptr;
+    if (a && m_net_snapshots.size() > 1)
+        b = &m_net_snapshots[1];
+    else if (!a)
+        b = &m_net_snapshots[0];
+    float ta = 0.f, tb = 0.f, u = 0.f;
+    if (a && b)
+    {
+        ta = float(s32(render_time - a->server_time)) / 1000.f;
+        tb = float(s32(b->server_time - render_time)) / 1000.f;
+        u = ta / std::max(ta + tb, 1.0e-4f);
+        ++m_net_diag.interp;
+    }
+    else if (a)
+    {
+        ta = std::min(float(s32(render_time - a->server_time)) / 1000.f, 0.2f);
+        ++m_net_diag.extrap;
+    }
+    else
+    {
+        a = b; // показ ещё раньше первого снимка - стоим на нём
+        b = nullptr;
+        ++m_net_diag.hold;
+    }
+
+    for (u16 i = 0; i < count; ++i)
+    {
+        const SNetElementTarget& ea = a->elements[std::min<size_t>(i, a->elements.size() - 1)];
+        Fvector position;
+        position.mad(ea.position, ea.linear_vel, ta);
+        Fquaternion quaternion = car_rotate(ea.quaternion, ea.angular_vel, ta);
+        if (b && i < b->elements.size())
+        {
+            const SNetElementTarget& eb = b->elements[i];
+            Fvector pb;
+            pb.mad(eb.position, eb.linear_vel, -tb);
+            position.lerp(position, pb, u);
+            Fquaternion qb = car_rotate(eb.quaternion, eb.angular_vel, -tb);
+            Fquaternion q;
+            q.slerp(quaternion, qb, u);
+            quaternion.set(q);
+        }
+        quaternion.normalize();
+
+        if (i == 0) // замер: шаг и поворот корня за кадр
+        {
+            if (m_net_diag.has_last)
+            {
+                m_net_diag.max_step = std::max(m_net_diag.max_step, position.distance_to(m_net_diag.last_pos));
+                const float dot = _abs(quaternion.x * m_net_diag.last_rot.x + quaternion.y * m_net_diag.last_rot.y +
+                    quaternion.z * m_net_diag.last_rot.z + quaternion.w * m_net_diag.last_rot.w);
+                m_net_diag.max_turn = std::max(m_net_diag.max_turn, rad2deg(2.f * std::acos(std::min(dot, 1.f))));
+            }
+            m_net_diag.last_pos = position;
+            m_net_diag.last_rot = quaternion;
+            m_net_diag.has_last = true;
+        }
+
+        CPHSynchronize* sync = PHGetSyncItem(i);
+        SPHNetState state;
+        sync->get_State(state);
+        state.previous_position = position;
+        state.previous_quaternion = quaternion;
+        state.position = position;
+        state.quaternion = quaternion;
+        state.linear_vel.set(0.f, 0.f, 0.f);
+        state.angular_vel.set(0.f, 0.f, 0.f);
+        state.force.set(0.f, 0.f, 0.f);
+        state.torque.set(0.f, 0.f, 0.f);
+        sync->set_State(state);
+    }
+
+    // net302: колёса машины Jolt - руль и подъём между снимками, угол - по вращению от снимка a
+    for (size_t i = 0; i < m_jolt_wheels.size() && i < a->wheels.size(); ++i)
+    {
+        const PhysicsVehicleWheelState& wa = a->wheels[i];
+        PhysicsVehicleWheelState& st = m_jolt_wheels[i].state;
+        st = wa;
+        st.angle = wa.angle + wa.spin * ta;
+        if (b && i < b->wheels.size())
+        {
+            st.steer = wa.steer + (b->wheels[i].steer - wa.steer) * u;
+            st.lift = wa.lift + (b->wheels[i].lift - wa.lift) * u;
+        }
+    }
+
+    // замер раз в секунду, пока машина едет (первые 60 строк)
+    static u32 s_diag_lines = 0;
+    if (Device.dwTimeGlobal - m_net_diag.report_time >= 1000)
+    {
+        if (m_net_diag.max_step > 0.001f && s_diag_lines < 60)
+        {
+            ++s_diag_lines;
+            Msg("~ net262 car [%s]: packets %u (gap max %u ms) | frames interp %u extrap %u hold %u | root per frame: "
+                "step max %.3f m, turn max %.2f deg | delay %d ms",
+                cName().c_str(), m_net_diag.packets, m_net_diag.max_gap, m_net_diag.interp, m_net_diag.extrap,
+                m_net_diag.hold, m_net_diag.max_step, m_net_diag.max_turn, g_net_car_delay);
+        }
+        m_net_diag.packets = m_net_diag.interp = m_net_diag.extrap = m_net_diag.hold = m_net_diag.max_gap = 0;
+        m_net_diag.max_step = m_net_diag.max_turn = 0.f;
+        m_net_diag.report_time = Device.dwTimeGlobal;
+    }
 }
 
 void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
@@ -602,6 +942,8 @@ void CCar::detach_Actor()
     Owner()->setVisible(1);
     CHolderCustom::detach_Actor();
     PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
+    if (!Remote()) // net256: вышел - заглушил
+        StopEngine();
     NeutralDrive();
     Unclutch();
     ResetKeys();
@@ -640,6 +982,10 @@ bool CCar::attach_Actor(CGameObject* actor)
     //	VisualUpdate();
     processing_activate();
     ReleaseHandBreak();
+    // net256: двигатель заводится сам, как в Far Cry - игроку остаётся рулить. Заводит
+    // машина сервера (и одиночной игры), клиент узнаёт о двигателе из net_Export.
+    if (!Remote())
+        StartEngine();
     //	CurrentGameUI()->UIMainIngameWnd->CarPanel().Show(true);
     //	CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(fEntityHealth/100.f);
     // CurrentGameUI()->UIMainIngameWnd.ShowBattery(true);
@@ -834,7 +1180,9 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
     }
     phys_shell_verify_object_model(*this);
 
-    m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
+    // net302: машина на Jolt (ph_car_jolt); не вышло - ODE, как было
+    if (!(ph_console::ph_car_jolt && JoltCreateShell(po)))
+        m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
     if (!bone_map.empty())
         m_pPhysicsShell->SetPrefereExactIntegration();
 
@@ -853,7 +1201,7 @@ void CCar::Init()
     /// SWheel&
     /// ref_wheel=m_wheels_map.find(pKinematics->LL_BoneID(ini->r_string("car_definition","reference_wheel")))->second;
 
-    if (ini->section_exist("air_resistance"))
+    if (!m_jolt && ini->section_exist("air_resistance")) // net302: у машины Jolt - Cd·A
     {
         PPhysicsShell()->SetAirResistance(default_k_l * ini->r_float("air_resistance", "linear_factor"),
             default_k_w * ini->r_float("air_resistance", "angular_factor"));
@@ -885,7 +1233,8 @@ void CCar::Init()
         e = m_wheels_map.end();
         for (; i != e; ++i)
         {
-            i->second.Init();
+            if (!m_jolt) // net302: у машины Jolt колёса - не элементы
+                i->second.Init();
             i->second.CDamagableHealthItem::Init(100.f, 2);
         }
     }
@@ -895,7 +1244,13 @@ void CCar::Init()
         i = m_driving_wheels.begin();
         e = m_driving_wheels.end();
         for (; i != e; ++i)
-            i->Init();
+            if (!m_jolt)
+                i->Init();
+            else
+            {
+                i->gear_factor = 1.f; // net302: путь ODE не работает, но зовётся - без мусора
+                i->pos_fvd = 1.f;
+            }
     }
 
     {
@@ -903,7 +1258,8 @@ void CCar::Init()
         i = m_breaking_wheels.begin();
         e = m_breaking_wheels.end();
         for (; i != e; ++i)
-            i->Init();
+            if (!m_jolt)
+                i->Init();
     }
 
     {
@@ -911,7 +1267,14 @@ void CCar::Init()
         i = m_steering_wheels.begin();
         e = m_steering_wheels.end();
         for (; i != e; ++i)
-            i->Init();
+            if (!m_jolt)
+                i->Init();
+            else
+            {
+                i->pos_right = 1.f;
+                i->lo_limit = i->hi_limit = 0.f;
+                i->limited = true;
+            }
     }
 
     {
@@ -963,6 +1326,226 @@ void CCar::Init()
 
     HandBreak();
     Transmission(1);
+    if (m_jolt)
+        JoltInit(); // net302
+}
+
+// ---------------------------------------------------------------------------------------------
+// net302 (§2.9, doc/physics_plan.md): машина на Jolt. Кузов - оболочка Jolt без костей колёс
+// (двери, выхлоп, ломкие кости - как у физобъектов), колёса - VehicleConstraint (подвеска,
+// дифференциалы, автомат, сопротивление воздуха); параметры - «по мощности» из ltx
+// (VehicleTuning.h). Ввод водителя - газ, тормоз, руль, ручник; ODE-путь колёс (SWheel*,
+// суставы hinge2, половинная гравитация PhTune) не используется. Кости колёс ставит игра по
+// состоянию колеса - у хоста из машины Jolt, у клиента из сети.
+namespace
+{
+// кость в системе модели в позе привязки (как CJoltShell::AddElementRecursive)
+Fmatrix car_bone_bind(IKinematics* K, u16 id)
+{
+    xr_vector<u16> chain;
+    for (u16 b = id; b != BI_NONE; b = K->GetBoneData(b).GetParentID())
+        chain.push_back(b);
+    Fmatrix m;
+    m.identity();
+    for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+    {
+        Fmatrix t;
+        t.mul_43(m, K->GetBoneData(*it).get_bind_transform());
+        m.set(t);
+    }
+    return m;
+}
+} // namespace
+
+bool CCar::JoltCreateShell(CSE_Abstract* po)
+{
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    xr_vector<u16> wheels;
+    for (const auto& [id, wheel] : m_wheels_map)
+        wheels.push_back(id);
+    if (!K || wheels.empty())
+        return false;
+    CPhysicsShell* shell = P_create_VehicleShell(K, wheels);
+    if (!shell)
+        return false;
+    shell->build_FromKinematics(K, &bone_map);
+    shell->set_PhysicsRefObject(this);
+    shell->mXFORM.set(XFORM());
+    shell->Activate(false, false);
+    shell->SetAirResistance(0.f, 0.f); // сопротивление воздуха - у машины Jolt (Cd·A)
+    m_pPhysicsShell = shell;
+    m_jolt = true;
+    return true;
+}
+
+void CCar::JoltInit()
+{
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    CInifile* ini = K->LL_UserData();
+    PhysicsVehicleSetup s;
+    s.root_bind = car_bone_bind(K, K->LL_GetBoneRoot());
+
+    m_jolt_wheels.clear();
+    m_jolt_wheels.reserve(m_wheels_map.size()); // колбэки костей держат указатели
+    float max_steer = 0.f;
+    for (const auto& [id, wheel] : m_wheels_map)
+    {
+        const Fmatrix bind = car_bone_bind(K, id);
+        const SBoneShape& shape = K->GetBoneData(id).get_shape();
+        PhysicsVehicleWheel pw;
+        pw.bone = id;
+        pw.radius = m_ref_radius;
+        pw.width = 0.2f;
+        Fvector local{};
+        if (shape.type == SBoneShape::stCylinder)
+        {
+            pw.radius = shape.cylinder.m_radius;
+            pw.width = shape.cylinder.m_height;
+            local = shape.cylinder.m_center;
+        }
+        else if (shape.type == SBoneShape::stSphere)
+        {
+            pw.radius = shape.sphere.R;
+            local = shape.sphere.P;
+        }
+        bind.transform_tiny(pw.center, local);
+        for (const SWheelSteer& st : m_steering_wheels)
+            if (st.pwheel && st.pwheel->bone_id == id)
+            {
+                pw.steer = true;
+                const SJointIKData& ik = K->GetBoneData(id).get_IK_data();
+                for (int a = 0; a < 3; ++a)
+                    max_steer = std::max(max_steer, std::max(_abs(ik.limits[a].limit.x), _abs(ik.limits[a].limit.y)));
+            }
+        pw.hand_brake = !pw.steer;
+        s.wheels.push_back(pw);
+
+        SJoltWheel jw;
+        jw.car = this;
+        jw.bone = id;
+        jw.center = pw.center;
+        jw.bind_rot = bind;
+        jw.bind_rot.c.set(0.f, 0.f, 0.f);
+        m_jolt_wheels.push_back(jw);
+    }
+    s.max_steer = max_steer > 0.1f ? std::clamp(max_steer, 0.3f, 0.7f) : 0.55f;
+
+    // оси: колёса с одной z (модели) - пара, левое - меньший x; ведущая - если есть колесо из driving_wheels
+    for (int i = 0; i < int(s.wheels.size()); ++i)
+    {
+        bool placed = false;
+        for (size_t a = 0; a < s.axles.size() && !placed; ++a)
+        {
+            auto& [l, r] = s.axles[a];
+            if (r >= 0 || _abs(s.wheels[l].center.z - s.wheels[i].center.z) > 0.3f)
+                continue;
+            if (s.wheels[i].center.x < s.wheels[l].center.x)
+                std::swap(l, r), l = i;
+            else
+                r = i;
+            placed = true;
+        }
+        if (!placed)
+            s.axles.emplace_back(i, -1);
+    }
+    for (auto& [l, r] : s.axles)
+    {
+        bool driven = false;
+        for (const SWheelDrive& d : m_driving_wheels)
+            if (d.pwheel && (d.pwheel->bone_id == s.wheels[l].bone || (r >= 0 && d.pwheel->bone_id == s.wheels[r].bone)))
+                driven = true;
+        s.axle_driven.push_back(driven);
+    }
+
+    ph::XrCarSpec& spec = s.spec;
+    spec.power_hp = ini->r_float("car_definition", "engine_power");
+    spec.max_power_rpm = ini->r_float("car_definition", "max_power_rpm");
+    spec.max_torque_rpm = ini->r_float("car_definition", "max_torque_rpm");
+    spec.max_rpm = ini->r_float("car_definition", "max_engine_rpm");
+    spec.idle_rpm = ini->r_float("car_definition", "idling_engine_rpm");
+    spec.max_speed_kmh = READ_IF_EXISTS(ini, r_float, "car_definition", "max_speed", 0.f);
+    spec.gears.clear();
+    for (int i = 1; true; ++i)
+    {
+        string32 name;
+        xr_sprintf(name, "N%d", i);
+        if (!ini->line_exist("transmission_gear_ratio", name))
+            break;
+        spec.gears.push_back(ini->r_fvector3("transmission_gear_ratio", name).x);
+    }
+    spec.reverse = ini->line_exist("transmission_gear_ratio", "R") ? ini->r_fvector3("transmission_gear_ratio", "R").x : 0.f;
+    spec.wheel_radius = s.wheels.empty() ? m_ref_radius : s.wheels.front().radius;
+    Fvector size;
+    Visual()->getVisData().box.getsize(size);
+    spec.drag_area = 0.45f * 0.85f * size.x * size.y;
+    s.suspension_travel = std::clamp(0.7f * spec.wheel_radius, 0.15f, 0.4f);
+
+    if (Local())
+        m_vehicle = P_create_Vehicle(PPhysicsShell(), s);
+    if (Local() && !m_vehicle)
+        Msg("! [ph] jolt vehicle [%s]: not created - car stands still", cName().c_str());
+    for (SJoltWheel& w : m_jolt_wheels)
+        K->LL_GetBoneInstance(w.bone).set_callback(bctCustom, cb_JoltWheel, &w, TRUE);
+    Msg("~ [ph] jolt car [%s]: %u wheels, %u axles, steer %.2f rad, suspension %.2f m, %s", cName().c_str(),
+        u32(s.wheels.size()), u32(s.axles.size()), s.max_steer, s.suspension_travel,
+        m_vehicle ? "vehicle" : "wheels from server");
+}
+
+void CCar::cb_JoltWheel(CBoneInstance* B)
+{
+    const auto* w = static_cast<const SJoltWheel*>(B->callback_param());
+    Fmatrix spin, steer, turn, m;
+    spin.rotateX(w->state.angle); // вокруг оси колеса (X модели)
+    steer.rotateY(w->state.steer); // + вправо (к +X)
+    turn.mul_43(steer, spin);
+    m.mul_43(turn, w->bind_rot);
+    m.c.set(w->center.x, w->center.y + w->state.lift, w->center.z);
+    B->mTransform.set(m);
+}
+
+void CCar::JoltDrive(float step)
+{
+    const float target = e_state_steer == right ? 1.f : (e_state_steer == left ? -1.f : 0.f);
+    const float rate = std::max(m_steering_speed, 0.1f) * 2.f * step;
+    m_jolt_steer += std::clamp(target - m_jolt_steer, -rate, rate);
+    if (!m_vehicle)
+        return;
+    float forward = 0.f, brake = 0.f, hand = 0.f;
+    const float v = m_vehicle->Speed();
+    const bool driving = b_engine_on && Owner();
+    if (fwp && !bkp)
+    {
+        if (v < -1.f)
+            brake = 1.f; // ехал назад - сначала тормоз
+        else if (driving)
+            forward = 1.f;
+    }
+    else if (bkp && !fwp)
+    {
+        if (v > 1.f)
+            brake = 1.f; // ехал вперёд - сначала тормоз, потом задний ход
+        else if (driving)
+            forward = -1.f;
+    }
+    if (brp || !Owner())
+        hand = 1.f;
+    m_vehicle->SetInput(forward, m_jolt_steer, brake, hand);
+    m_current_rpm = b_engine_on ? m_vehicle->EngineRPM() * (PI / 30.f) : 0.f;
+    const int gear = m_vehicle->Gear();
+    m_current_transmission_num = gear < 0 ? 0 : (gear == 0 ? 1 : size_t(gear));
+    for (u32 i = 0; i < u32(m_jolt_wheels.size()) && i < m_vehicle->WheelCount(); ++i)
+        m_jolt_wheels[i].state = m_vehicle->Wheel(i);
+    m_steer_angle = -0.5f * m_jolt_steer; // руль в кабине
+}
+
+void CCar::JoltDestroy()
+{
+    if (m_vehicle)
+        P_destroy_Vehicle(m_vehicle);
+    if (IKinematics* K = smart_cast<IKinematics*>(Visual()))
+        for (SJoltWheel& w : m_jolt_wheels)
+            K->LL_GetBoneInstance(w.bone).reset_callback();
+    m_jolt_wheels.clear();
 }
 
 void CCar::Revert() { m_pPhysicsShell->applyForce(0, 1.5f * EffectiveGravity() * m_pPhysicsShell->getMass(), 0); }
@@ -1317,6 +1900,8 @@ void CCar::TransmissionDown()
 
 void CCar::PhTune(float step)
 {
+    if (m_jolt) // net302: у машины Jolt гравитация полная (параметры «по мощности» - на неё)
+        return;
     for (u16 i = PPhysicsShell()->get_ElementsNumber(); i != 0; i--)
     {
         CPhysicsElement* e = PPhysicsShell()->get_ElementByStoreOrder(i - 1);
@@ -1328,6 +1913,8 @@ void CCar::PhTune(float step)
 float CCar::EffectiveGravity()
 {
     float g = physics_world()->Gravity();
+    if (m_jolt) // net302
+        return g;
     if (CPHUpdateObject::IsActive())
         g *= 0.5f;
     return g;
@@ -1671,6 +2258,34 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
 void CCar::ResetScriptData(void* P) { CScriptEntity::ResetScriptData(P); }
 void CCar::PhDataUpdate(float step)
 {
+    if (m_net_targets_active && !Local()) // net255: мощность, топливо, тормоза - у машины сервера
+    {
+        m_current_rpm = m_net_rpm; // звук двигателя
+        return;
+    }
+    if (Owner() && m_drive_diag < 40) // net256: замер машины под водителем, раз в секунду
+    {
+        m_drive_diag_t += step;
+        if (m_drive_diag_t >= 1.f)
+        {
+            m_drive_diag_t = 0.f;
+            ++m_drive_diag;
+            Fvector v;
+            m_pPhysicsShell->get_LinearVel(v);
+            Msg("~ net256 car [%s]: engine %d clutch %d fwd %d back %d gear %u rpm %.0f speed %.1f fuel %.2f",
+                cName().c_str(), int(b_engine_on), int(b_clutch), int(fwp), int(bkp), u32(m_current_transmission_num),
+                m_current_rpm, v.magnitude(), m_fuel);
+        }
+    }
+    if (m_jolt) // net302: машина Jolt - газ, тормоз, руль, ручник; мощность и передачи - у неё
+    {
+        if (m_repairing)
+            Revert();
+        UpdateFuel(step);
+        JoltDrive(step);
+    }
+    else
+    {
     if (m_repairing)
         Revert();
     LimitWheels();
@@ -1690,6 +2305,7 @@ void CCar::PhDataUpdate(float step)
 
     if (brp)
         HandBreak();
+    }
     //////////////////////////////////////////////////////////
     for (int k = 0; k < (int)m_doors_update.size(); ++k)
     {
@@ -1705,7 +2321,8 @@ void CCar::PhDataUpdate(float step)
         }
     }
 
-    m_steer_angle = m_steering_wheels.begin()->GetSteerAngle() * 0.1f + m_steer_angle * 0.9f;
+    if (!m_jolt)
+        m_steer_angle = m_steering_wheels.begin()->GetSteerAngle() * 0.1f + m_steer_angle * 0.9f;
     VERIFY(_valid(m_steer_angle));
 }
 

@@ -13,8 +13,8 @@
 #include "ActorCondition.h"
 #include "Grenade.h"
 
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
 #include "holder_custom.h"
 //.#include "ui/uiinventoryWnd.h"
 #include "game_base_space.h"
@@ -26,7 +26,7 @@
 #include "mp/server/intents.h" // net190
 #include "mp/client/views.h" // net192
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 void CActor::OnEvent(NET_Packet& P, u16 type)

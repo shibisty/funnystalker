@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "MosquitoBald.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "Level.h"
 #include "PhysicsShellHolder.h"
 #include "xrEngine/xr_collide_form.h"

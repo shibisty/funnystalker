@@ -21,6 +21,14 @@ class CPHStaticGeomShell : public CPHGeometryOwner, public CPHObject, public CPH
 public:
     void Activate(const Fmatrix& form);
     void Deactivate();
+    // net300 (P5): бокс оболочки - и в мире Jolt (стекло: тела Jolt о него бьются и бьют его)
+    void JoltAttach(IPhysicsShellHolder* obj, const Fvector& half, ObjectContactCallbackFun* callback);
+    void JoltDetach();
+
+private:
+    u32 m_jolt_body{u32(-1)}; // ph::BodyId в мире Jolt
+
+public:
     CPHStaticGeomShell();
     virtual ~CPHStaticGeomShell(){};
 };

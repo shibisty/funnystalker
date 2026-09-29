@@ -7,9 +7,6 @@
 #include "tri-colliderknoopc/__aabb_tri.h"
 #include "PHSimpleCharacter.h"
 #include "PHJoltWorld.h" // net244
-#include "console_vars.h" // net247: ph_actor_smooth
-#include "xrEngine/device.h" // net247: время для -ph_actor_diag
-#include "xrCDB/xr_area.h" // net247: лучи по статике
 #include "PHContactBodyEffector.h"
 
 #include "SpaceUtils.h"
@@ -210,12 +207,104 @@ void CPHSimpleCharacter::TestPathCallback(
     ch->b_side_contact = true;
 }
 
+// net324 (P8): данные «геометрии» персонажа без ODE - как dGeomCreateUserData
+static dxGeomUserData* jdata_create(CPHObject* owner)
+{
+    dxGeomUserData* d = xr_new<dxGeomUserData>();
+    d->pushing_neg = false;
+    d->pushing_b_neg = false;
+    d->b_static_colide = true;
+    d->neg_tri = nullptr;
+    d->b_neg_tri = nullptr;
+    d->last_pos[0] = d->last_pos[1] = d->last_pos[2] = -dInfinity;
+    d->last_pos[3] = 0.f;
+    d->ph_object = owner;
+    d->ph_ref_object = nullptr;
+    d->material = 0;
+    d->tri_material = 0;
+    d->callback = nullptr;
+    d->callback_data = nullptr;
+    d->object_callbacks = nullptr;
+    d->element_position = u16(-1);
+    d->bone_id = u16(-1);
+    d->last_aabb_size.set(0.f, 0.f, 0.f);
+    d->last_aabb_pos.set(0.f, 0.f, 0.f);
+    return d;
+}
+
+static void jdata_set_object_callback(dxGeomUserData* d, ObjectContactCallbackFun* callback)
+{
+    xr_delete(d->object_callbacks);
+    if (callback)
+        d->object_callbacks = xr_new<CObjectContactCallback>(callback);
+}
+
+dxGeomUserData* CPHSimpleCharacter::WheelData() const
+{
+    if (m_no_ode)
+        return m_jdata;
+    return m_wheel ? dGeomGetUserData(m_wheel) : nullptr;
+}
+
+// net324 (P8, §2.12 п. 5): при мире Jolt персонаж без тела ODE - движение и так целиком на Jolt
+// (CharacterVirtual, net248), тело ODE с net308 лишь хранило положение и скорость и двигалось
+// шагом ODE к цели Jolt. Теперь положение пишет шаг Jolt, ODE персонаж не видит вовсе.
+// -ph_char_ode - как было (тело ODE)
+bool CPHSimpleCharacter::CreateNoOde()
+{
+    m_no_ode = false;
+    if (!ph_jolt_world() || strstr(Core.Params, "-ph_char_ode"))
+        return false;
+    m_no_ode = true;
+    m_body = nullptr;
+    m_space = nullptr;
+    m_geom_shell = m_wheel = m_hat = m_cap = nullptr;
+    m_hat_transform = m_wheel_transform = m_shell_transform = m_cap_transform = nullptr;
+    m_jbody = SJoltBody{};
+    m_jbody.enabled = true;
+    m_jdata = jdata_create(this);
+    m_body_interpolation.SetPositionSource(&m_jbody.pos);
+    if (m_phys_ref_object)
+        SetPhysicsRefObject(m_phys_ref_object);
+    if (m_object_contact_callback)
+        SetObjectContactCallback(m_object_contact_callback);
+    VERIFY(ph_world);
+    SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
+    m_elevator_state.SetCharacter(static_cast<CPHCharacter*>(this));
+    CPHObject::activate();
+    m_last_move.set(0, 0, 0);
+    CPHCollideValidator::SetCharacterClass(*this);
+    m_collision_damage_info.Construct();
+    m_last_environment_update = Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+    m_last_picked_material = GAMEMTL_NONE_IDX;
+    ph_jolt_character_add(this);
+    static bool s_reported = false;
+    if (!s_reported)
+    {
+        s_reported = true;
+        Msg("* [ph] characters without ODE body (net324): Jolt moves them, -ph_char_ode - ODE body as before");
+    }
+    return true;
+}
+
+void CPHSimpleCharacter::DestroyNoOde()
+{
+    if (m_jdata)
+    {
+        xr_delete(m_jdata->object_callbacks);
+        xr_delete(m_jdata);
+    }
+    m_body_interpolation.SetPositionSource(&m_jbody.pos); // m_no_ode остаётся: тело - поля до нового Create
+}
+
 void CPHSimpleCharacter::SetBox(const dVector3& sizes)
 {
     m_radius = std::min(sizes[0], sizes[2]) / 2.f;
     m_cyl_hight = sizes[1] - 2.f * m_radius;
     if (m_cyl_hight < 0.f)
         m_cyl_hight = 0.01f;
+    if (m_no_ode) // net324: капсулу Jolt меняет актёр (CPHActorCharacter::SetBox)
+        return;
     const dReal k = 1.20f;
     dReal doun = m_radius * _sqrt(1.f - 1.f / k / k) / 2.f;
     // m_geom_shell=dCreateCylinder(0,m_radius/k,m_cyl_hight+doun);
@@ -236,6 +325,13 @@ void CPHSimpleCharacter::SetBox(const dVector3& sizes)
 }
 void CPHSimpleCharacter::get_Box(Fvector& sz, Fvector& c) const
 {
+    if (m_no_ode) // net324
+    {
+        sz.set(2.f * m_radius, 2.f * m_radius + m_cyl_hight, 2.f * m_radius);
+        c.set(BodyPos());
+        c.y += 0.5f * m_cyl_hight;
+        return;
+    }
     float r, h;
     dGeomCylinderGetParams(m_geom_shell, &r, &h);
     sz.set(2 * r, 2 * r + h, 2 * r);
@@ -263,6 +359,8 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
         m_cyl_hight = 0.01f;
 
     b_exist = true;
+    if (CreateNoOde()) // net324: персонаж на Jolt без тела ODE
+        return;
     const dReal k = 1.20f;
     dReal doun = m_radius * _sqrt(1.f - 1.f / k / k) / 2.f;
 
@@ -364,9 +462,12 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
 void CPHSimpleCharacter::SwitchOFFInitContact()
 {
     VERIFY(b_exist);
-    dGeomUserDataSetPhObject(m_wheel, 0);
-    dGeomUserDataSetPhObject(m_geom_shell, 0);
-    dGeomUserDataSetPhObject(m_hat, 0);
+    if (!m_no_ode) // net324: без ODE контактов персонажа ODE нет - прокси Jolt остаётся персонажем
+    {
+        dGeomUserDataSetPhObject(m_wheel, 0);
+        dGeomUserDataSetPhObject(m_geom_shell, 0);
+        dGeomUserDataSetPhObject(m_hat, 0);
+    }
     b_lose_control = true;
     b_any_contacts = false;
     is_contact = false;
@@ -376,6 +477,8 @@ void CPHSimpleCharacter::SwitchOFFInitContact()
 void CPHSimpleCharacter::SwitchInInitContact()
 {
     VERIFY(b_exist);
+    if (m_no_ode)
+        return;
     dGeomUserDataSetPhObject(m_wheel, (CPHObject*)this);
     dGeomUserDataSetPhObject(m_geom_shell, (CPHObject*)this);
     dGeomUserDataSetPhObject(m_hat, (CPHObject*)this);
@@ -394,6 +497,11 @@ void CPHSimpleCharacter::Destroy()
 
     spatial_unregister();
     CPHObject::deactivate();
+    if (m_no_ode) // net324
+    {
+        DestroyNoOde();
+        return;
+    }
 
     if (m_cap)
     {
@@ -482,9 +590,9 @@ void CPHSimpleCharacter::ApplyImpulse(const Fvector& dir, dReal P)
     b_external_impulse = true;
     m_ext_impuls_stop_step = ph_world->m_steps_num + impulse_time_constant;
     // m_ext_imulse.set(Fvector().mul(dir,P/fixed_step/impulse_time_constant));
-    dBodySetLinearVel(m_body, 0, 0, 0);
-    dBodySetForce(
-        m_body, m_ext_imulse.x * P / fixed_step, m_ext_imulse.y * P / fixed_step, m_ext_imulse.z * P / fixed_step);
+    SetBodyVel(Fvector().set(0.f, 0.f, 0.f)); // net324
+    SetBodyForce(Fvector().set(
+        m_ext_imulse.x * P / fixed_step, m_ext_imulse.y * P / fixed_step, m_ext_imulse.z * P / fixed_step));
 }
 
 void CPHSimpleCharacter::ApplyForce(const Fvector& force) { ApplyForce(force.x, force.y, force.z); }
@@ -494,7 +602,10 @@ void CPHSimpleCharacter::ApplyForce(float x, float y, float z)
         return;
     Enable();
     // if( !b_external_impulse )
-    dBodyAddForce(m_body, x, y, z);
+    if (m_no_ode) // net324: сила - в поле тела (актёр и НПС на Jolt берут толчки своим путём)
+        m_jbody.force.add(Fvector().set(x, y, z));
+    else
+        dBodyAddForce(m_body, x, y, z);
     // BodyCutForce(m_body,5.f,0.f);
 }
 
@@ -505,12 +616,8 @@ void CPHSimpleCharacter::ApplyForce(const Fvector& dir, float force)
 
 void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 {
-    // net247: ступенька и прижатие к земле - до предела скорости (он запоминает скорость шага)
-    if (actor_smooth() && dBodyIsEnabled(m_body) && !m_elevator_state.ClimbingState())
-    {
-        if (!ActorStepUp())
-            ActorSnapToGround();
-    }
+    if (m_no_ode) // net324: шаг ODE персонажа без тела ODE - не бывает (актёр и НПС шагают Jolt)
+        return;
     ///////////////////
 
     SafeAndLimitVelocity();
@@ -552,8 +659,6 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
     b_collision_restrictor_touch = false;
     b_foot_mtl_check = true;
     b_depart_control = false;
-    m_step_candidate = false;
-    m_step_candidate_h = 0.f;
     dMatrix3 R;
     dRSetIdentity(R);
     dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
@@ -585,6 +690,8 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 
 void CPHSimpleCharacter::PhTune(dReal step)
 {
+    if (m_no_ode) // net324
+        return;
     // if(b_non_interactive)
     //{
     //	dGeomSetBody(m_shell_transform,m_body);
@@ -606,8 +713,6 @@ void CPHSimpleCharacter::PhTune(dReal step)
     }
 #endif
     bool b_good_graund = b_valide_ground_contact && m_ground_contact_normal[1] > M_SQRT1_2;
-    if (b_good_graund)
-        m_good_ground_step = ph_world->m_steps_num; // net247: для прижатия к земле
 
     dxGeomUserData* ud = dGeomGetUserData(m_wheel);
     if ((ud->pushing_neg || ud->pushing_b_neg) && !b_death_pos)
@@ -676,12 +781,9 @@ void CPHSimpleCharacter::PhTune(dReal step)
 
     const dReal* velocity = dBodyGetLinearVel(m_body);
     dReal linear_vel_smag = dDOT(velocity, velocity);
-    // net247: плавный актёр возвращает управление только на проходимой земле (45°), а не
-    // на любой грани круче 69° - иначе, чиркнув по боку камня, он снова «бежал» в воздухе
-    const float regain_ny = actor_smooth() ? float(M_SQRT1_2) : float(M_SQRT1_2 / 2.f);
     if (b_lose_control)
     {
-        if ((b_on_ground && (m_ground_contact_normal[1] > regain_ny)
+        if ((b_on_ground && (m_ground_contact_normal[1] > (M_SQRT1_2 / 2.f))
             /* && !b_external_impulse && (dSqrt(velocity[0] * velocity[0] + velocity[2] * velocity[2]) < 5.f) */)
             || fis_zero(linear_vel_smag) || m_elevator_state.ClimbingState())
         {
@@ -783,13 +885,9 @@ void CPHSimpleCharacter::PhTune(dReal step)
         dVector3 dif = {current_pos[0] - m_jump_depart_position[0], current_pos[1] - m_jump_depart_position[1],
             current_pos[2] - m_jump_depart_position[2]};
         dReal amag = _sqrt(m_acceleration.x * m_acceleration.x + m_acceleration.z * m_acceleration.z);
-        // net247: толчок прыжка вперёд - не сверх скорости бега (иначе каждый прыжок
-        // добавлял скорость рывком, а приземление её срезало)
-        const bool push_allowed = !actor_smooth() ||
-            _sqrt(chVel[0] * chVel[0] + chVel[2] * chVel[2]) < m_max_velocity / phTimefactor;
         if (amag > 0.f)
         {
-            if (push_allowed && dif[0] * m_acceleration.x / amag + dif[2] * m_acceleration.z / amag < 0.3f)
+            if (dif[0] * m_acceleration.x / amag + dif[2] * m_acceleration.z / amag < 0.3f)
             {
                 Fvector jump_fv = m_acceleration;
                 jump_fv.mul(1000.f / amag * air_factor);
@@ -1007,7 +1105,7 @@ void CPHSimpleCharacter::SetAcceleration(Fvector accel)
     if (!b_exist)
         return;
 
-    if (!dBodyIsEnabled(m_body))
+    if (!BodyEnabled()) // net324
         if (!fsimilar(0.f, accel.magnitude()))
             Enable();
     m_acceleration = accel;
@@ -1067,14 +1165,6 @@ void CPHSimpleCharacter::ApplyAcceleration()
             accurate_normalize(fvdir);
             dVectorAddMul(m_control_force, fvdir, m.mass * pull_force);
         }
-        else if (actor_smooth() && !b_clamb_jump)
-        {
-            // net247: под ногами только крутые грани (бок камня) - это не земля: управление
-            // как в воздухе, без толчка ×1.5 вдоль горизонта, которым актёр «летел» с камня
-            dVectorSet(m_control_force, cast_fp(m_acceleration));
-            dVectorMul(m_control_force, m.mass * m_air_control_factor);
-            return;
-        }
         else
         {
             dVectorSet(fvdir, accel);
@@ -1120,19 +1210,23 @@ void CPHSimpleCharacter::SetPosition(const Fvector& pos)
     m_safe_position[2] = pos.z;
     b_death_pos = false;
 
-    dGeomGetUserData(m_wheel)->pushing_b_neg = false;
-    dGeomGetUserData(m_hat)->pushing_b_neg = false;
-    dGeomGetUserData(m_geom_shell)->pushing_b_neg = false;
-    dGeomGetUserData(m_hat)->pushing_b_neg = false;
-    dGeomGetUserData(m_wheel)->pushing_neg = false;
-    dGeomGetUserData(m_hat)->pushing_neg = false;
-    dGeomGetUserData(m_geom_shell)->pushing_neg = false;
-    dGeomGetUserData(m_hat)->pushing_neg = false;
+    if (!m_no_ode) // net324
+    {
+        dGeomGetUserData(m_wheel)->pushing_b_neg = false;
+        dGeomGetUserData(m_hat)->pushing_b_neg = false;
+        dGeomGetUserData(m_geom_shell)->pushing_b_neg = false;
+        dGeomGetUserData(m_hat)->pushing_b_neg = false;
+        dGeomGetUserData(m_wheel)->pushing_neg = false;
+        dGeomGetUserData(m_hat)->pushing_neg = false;
+        dGeomGetUserData(m_geom_shell)->pushing_neg = false;
+        dGeomGetUserData(m_hat)->pushing_neg = false;
+    }
 
-    dBodySetPosition(m_body, pos.x, pos.y + m_radius, pos.z);
-    CPHDisablingTranslational::Reinit();
+    SetBodyPos(Fvector().set(pos.x, pos.y + m_radius, pos.z));
+    if (!m_no_ode) // net324: сон по скорости тела ODE - только у тела ODE
+        CPHDisablingTranslational::Reinit();
     m_body_interpolation.ResetPositions();
-    CPHObject::spatial_move();
+    spatial_move(); // net324: без ODE - вне пространства ODE (CPHSimpleCharacter::spatial_move)
 }
 
 void CPHSimpleCharacter::GetPosition(Fvector& vpos)
@@ -1143,8 +1237,7 @@ void CPHSimpleCharacter::GetPosition(Fvector& vpos)
     }
     else
     {
-        const dReal* pos = dBodyGetPosition(m_body);
-        dVectorSet((dReal*)&vpos, pos);
+        vpos.set(BodyPos()); // net324
         vpos.y -= m_radius;
     }
 
@@ -1163,8 +1256,7 @@ void CPHSimpleCharacter::GetVelocity(Fvector& vvel) const
         vvel.set(m_safe_velocity[0], m_safe_velocity[1], m_safe_velocity[2]);
         return;
     }
-    const dReal* vel = dBodyGetLinearVel(m_body);
-    dVectorSet((dReal*)&vvel, vel);
+    vvel.set(BodyVel()); // net324
     return;
 }
 
@@ -1181,13 +1273,13 @@ void CPHSimpleCharacter::SetVelocity(Fvector vel)
         Msg("set velocity magnitude is too large %f", mag);
 #endif
     }
-    dBodySetLinearVel(m_body, vel.x, vel.y, vel.z);
+    SetBodyVel(vel); // net324
 }
 
 void CPHSimpleCharacter::SetMas(dReal mass)
 {
     m_mass = mass;
-    if (!b_exist)
+    if (!b_exist || m_no_ode) // net324: массу персонажа на Jolt берёт CharacterVirtual при создании
         return;
     dMass m;
     // dMassSetBox(&m,1,1000000.f,1000000.f,1000000.f);
@@ -1247,7 +1339,9 @@ EEnvironment CPHSimpleCharacter::CheckInvironment()
 void CPHSimpleCharacter::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
 {
     m_phys_ref_object = ref_object;
-    if (b_exist)
+    if (b_exist && m_no_ode) // net324
+        m_jdata->ph_ref_object = ref_object;
+    else if (b_exist)
     {
         dGeomUserDataSetPhysicsRefObject(m_geom_shell, ref_object);
         dGeomUserDataSetPhysicsRefObject(m_wheel, ref_object);
@@ -1287,27 +1381,6 @@ void CPHSimpleCharacter::doCaptureExist(bool& do_exist)
 void CPHSimpleCharacter::SafeAndLimitVelocity()
 {
     const float* linear_velocity = dBodyGetLinearVel(m_body);
-    if (dV_valid(linear_velocity) && actor_smooth() && is_control && !b_lose_control && !b_external_impulse)
-    {
-        // net247: предел - только по горизонтали и мягко (лишнее уходит за доли секунды),
-        // без отката позиции; вверх - не быстрее бега (всплески от краёв)
-        const dReal limit = m_max_velocity / phTimefactor;
-        dReal vx = linear_velocity[0], vy = linear_velocity[1], vz = linear_velocity[2];
-        const dReal h = _sqrt(vx * vx + vz * vz);
-        if (h > limit && h > EPS_L)
-        {
-            const dReal soft_decel = 10.f; // м/с²: превышение гасится плавно
-            const dReal target = std::max(limit, h - soft_decel * fixed_step);
-            vx *= target / h;
-            vz *= target / h;
-        }
-        if (vy > limit && !b_jumping && !b_clamb_jump)
-            vy = limit;
-        dBodySetLinearVel(m_body, vx, vy, vz);
-        dVectorSet(m_safe_position, dBodyGetPosition(m_body));
-        dVectorSet(m_safe_velocity, dBodyGetLinearVel(m_body));
-        return;
-    }
     if (dV_valid(linear_velocity))
     {
         dReal mag = _sqrt(linear_velocity[0] * linear_velocity[0] + linear_velocity[1] * linear_velocity[1] +
@@ -1382,6 +1455,11 @@ void CPHSimpleCharacter::SetObjectContactCallback(ObjectContactCallbackFun* call
     m_object_contact_callback = callback;
     if (!b_exist)
         return;
+    if (m_no_ode) // net324
+    {
+        jdata_set_object_callback(m_jdata, callback);
+        return;
+    }
 
     dGeomUserDataSetObjectContactCallback(m_hat, callback);
     dGeomUserDataSetObjectContactCallback(m_geom_shell, callback);
@@ -1390,6 +1468,11 @@ void CPHSimpleCharacter::SetObjectContactCallback(ObjectContactCallbackFun* call
 void CPHSimpleCharacter::SetObjectContactCallbackData(void* data)
 {
     VERIFY(b_exist);
+    if (m_no_ode) // net324
+    {
+        m_jdata->callback_data = data;
+        return;
+    }
     dGeomUserDataSetCallbackData(m_hat, data);
     dGeomUserDataSetCallbackData(m_geom_shell, data);
     dGeomUserDataSetCallbackData(m_wheel, data);
@@ -1398,6 +1481,14 @@ void CPHSimpleCharacter::SetObjectContactCallbackData(void* data)
 void CPHSimpleCharacter::AddObjectContactCallback(ObjectContactCallbackFun* callback)
 {
     VERIFY(b_exist);
+    if (m_no_ode) // net324
+    {
+        if (m_jdata->object_callbacks)
+            m_jdata->object_callbacks->Add(callback);
+        else
+            jdata_set_object_callback(m_jdata, callback);
+        return;
+    }
 
     dGeomUserDataAddObjectContactCallback(m_hat, callback);
     dGeomUserDataAddObjectContactCallback(m_geom_shell, callback);
@@ -1408,6 +1499,11 @@ void CPHSimpleCharacter::RemoveObjectContactCallback(ObjectContactCallbackFun* c
     VERIFY(m_object_contact_callback != callback);
     if (!b_exist)
         return;
+    if (m_no_ode) // net324
+    {
+        CObjectContactCallback::RemoveCallback(m_jdata->object_callbacks, callback);
+        return;
+    }
 
     dGeomUserDataRemoveObjectContactCallback(m_hat, callback);
     dGeomUserDataRemoveObjectContactCallback(m_geom_shell, callback);
@@ -1417,6 +1513,9 @@ void CPHSimpleCharacter::RemoveObjectContactCallback(ObjectContactCallbackFun* c
 void CPHSimpleCharacter::Disable()
 {
     // if(is_contact&&!is_control&&!b_lose_ground)
+    if (m_no_ode) // net324: флаги провала геометрий - только у ODE
+        CPHCharacter::Disable();
+    else
     {
         dGeomGetUserData(m_wheel)->pushing_neg = false;
         dGeomGetUserData(m_wheel)->pushing_b_neg = false;
@@ -1433,6 +1532,11 @@ void CPHSimpleCharacter::Enable()
 {
     if (!b_exist)
         return;
+    if (m_no_ode) // net324
+    {
+        CPHCharacter::Enable();
+        return;
+    }
     dGeomGetUserData(m_wheel)->pushing_neg = false;
     dGeomGetUserData(m_wheel)->pushing_b_neg = false;
     dGeomGetUserData(m_geom_shell)->pushing_neg = false;
@@ -1445,6 +1549,11 @@ void CPHSimpleCharacter::Enable()
 }
 void CPHSimpleCharacter::EnableObject(CPHObject* obj)
 {
+    if (m_no_ode) // net324
+    {
+        CPHCharacter::EnableObject(obj);
+        return;
+    }
     dGeomGetUserData(m_wheel)->pushing_neg = false;
     dGeomGetUserData(m_wheel)->pushing_b_neg = false;
     dGeomGetUserData(m_geom_shell)->pushing_neg = false;
@@ -1458,12 +1567,22 @@ void CPHSimpleCharacter::EnableObject(CPHObject* obj)
 void CPHSimpleCharacter::SetWheelContactCallback(ObjectContactCallbackFun* callback)
 {
     VERIFY(b_exist);
+    if (m_no_ode) // net324: колесо - это и есть данные персонажа без ODE
+    {
+        jdata_set_object_callback(m_jdata, callback);
+        return;
+    }
     dGeomUserDataSetObjectContactCallback(m_wheel, callback);
 }
 void CPHSimpleCharacter::SetStaticContactCallBack(ContactCallbackFun* callback)
 {
     if (!b_exist)
         return;
+    if (m_no_ode) // net324: колбэк статики (след, звук удара) - прокси и приземление Jolt
+    {
+        m_jdata->callback = callback;
+        return;
+    }
 
     dGeomUserDataSetContactCallback(m_hat, callback);
     dGeomUserDataSetContactCallback(m_geom_shell, callback);
@@ -1655,29 +1774,7 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         }
     }
     float soft_param = dumping_rate + normal[1] * (1.f - dumping_rate); //=(1.f-normal[1])*dumping_rate +normal[1]
-    if (actor_smooth() && !object && !b_jump && !b_jumping && (g1 == m_wheel || g2 == m_wheel || g1 == m_shell_transform ||
-                                                                     g2 == m_shell_transform))
-    {
-        // net247: упор в край (крутая грань, навстречу движению, от 2 до 40 см над ступнями) -
-        // кандидат на подъём (ActorStepUp после шага)
-        const dReal ny = bo1 ? normal[1] : -normal[1];
-        const dReal feet = dBodyGetPosition(m_body)[1] - m_radius;
-        const float h = c->geom.pos[1] - feet;
-        const float against = (bo1 ? 1.f : -1.f) * dXZDot(normal, cast_fp(m_acceleration));
-        if (ny < M_SQRT1_2 && against < 0.f && h > 0.02f && h <= 0.4f && h > m_step_candidate_h)
-        {
-            m_step_candidate = true;
-            m_step_candidate_h = h;
-        }
-    }
-    if (actor_smooth() && b_lose_control && !b_external_impulse)
-    {
-        // net247: приземление - без трения: горизонтальная скорость сохраняется, а не
-        // гасится ударным импульсом (ODE: трение пропорционально удару)
-        MulSprDmp(c->surface.soft_cfm, c->surface.soft_erp, spring_rate, soft_param);
-        c->surface.mu = 0.f;
-    }
-    else if (is_control)
+    if (is_control)
     { //&&!b_lose_control||b_jumping
         if ((g1 == m_wheel) || ((g2 == m_wheel) && !bClimable))
         {
@@ -1763,6 +1860,11 @@ void CPHSimpleCharacter::SetMaterial(u16 material)
 {
     if (!b_exist)
         return;
+    if (m_no_ode) // net324
+    {
+        m_jdata->material = material;
+        return;
+    }
     dGeomGetUserData(m_geom_shell)->material = material;
     dGeomGetUserData(m_wheel)->material = material;
     dGeomGetUserData(m_cap)->material = material;
@@ -1777,7 +1879,30 @@ void CPHSimpleCharacter::get_State(SPHNetState& state)
 void CPHSimpleCharacter::set_State(const SPHNetState& state) { CPHCharacter::set_State(state); }
 void CPHSimpleCharacter::get_spatial_params()
 {
+    if (m_no_ode) // net324: капсула - по полям тела
+    {
+        const Fvector& b = BodyPos();
+        const float half = 0.5f * m_cyl_hight + m_radius;
+        spatial.sphere.P.set(b.x, b.y + 0.5f * m_cyl_hight, b.z);
+        AABB.set(m_radius, half, m_radius);
+        spatial.sphere.R = _sqrt(m_radius * m_radius * 2.f + half * half);
+        return;
+    }
     spatialParsFromDGeom((dGeomID)m_space, spatial.sphere.P, AABB, spatial.sphere.R);
+}
+
+// net324: без ODE персонаж не входит в пространство физобъектов ODE (SpatialSpacePhysic): с ним
+// сталкивались бы оболочки ODE (лучи движения, CollideDynamics) по пустой геометрии
+void CPHSimpleCharacter::spatial_register()
+{
+    if (!m_no_ode)
+        CPHObject::spatial_register();
+}
+
+void CPHSimpleCharacter::spatial_move()
+{
+    if (!m_no_ode)
+        CPHObject::spatial_move();
 }
 
 float CPHSimpleCharacter::FootRadius()
@@ -1796,7 +1921,7 @@ void CPHSimpleCharacter::DeathPosition(Fvector& deathPos)
         deathPos.set(m_death_position);
     else
     {
-        deathPos.set(cast_fv(dBodyGetPosition(m_body)));
+        deathPos.set(BodyPos()); // net324
         if (!_valid(deathPos))
             deathPos.set(m_safe_position);
     }
@@ -1965,6 +2090,13 @@ bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)
     VERIFY(ph_world->Exist());
     if (m_restriction_type == m_new_restriction_type)
         return true;
+    // net324: рестрикторы - столкновения ODE; у персонажей на Jolt их нет (net308: и с телом ODE
+    // проба сразу давала глубину 0) - новый тип принимается сразу
+    if (m_no_ode || static_cast<CPHSimpleCharacter*>(ach)->m_no_ode)
+    {
+        m_restriction_type = m_new_restriction_type;
+        return true;
+    }
     ach->Enable();
     Enable();
     restrictor_depth = 0.f;
@@ -2099,140 +2231,29 @@ void CPHSimpleCharacter::Collide()
 {
     OnStartCollidePhase();
 
-    inherited::Collide();
+    if (!m_no_ode) // net324: столкновений ODE у персонажа без тела нет
+        inherited::Collide();
     if (injuriousMaterialIDX == GAMEMTL_NONE_IDX && (*p_lastMaterialIDX) != GAMEMTL_NONE_IDX &&
         GMLib.GetMaterialByIdx(*p_lastMaterialIDX)->Flags.test(SGameMtl::flInjurious))
         injuriousMaterialIDX = *p_lastMaterialIDX;
 }
 void CPHSimpleCharacter::OnStartCollidePhase() { injuriousMaterialIDX = GAMEMTL_NONE_IDX; }
+void CPHSimpleCharacter::OdeCollisionOff()
+{
+    if (m_ode_off)
+        return;
+    m_ode_off_bits = CPHCollideValidator::SetOdeCollisionOff(*this);
+    m_ode_off = true;
+}
+void CPHSimpleCharacter::OdeCollisionOn()
+{
+    if (!m_ode_off)
+        return;
+    CPHCollideValidator::RestoreOdeCollision(*this, m_ode_off_bits);
+    m_ode_off = false;
+}
 void CPHSimpleCharacter::NetRelcase(IPhysicsShellHolder* O)
 {
     inherited::NetRelcase(O);
     m_elevator_state.NetRelcase(O);
-}
-
-// ============================================================================
-// net247 (ph_actor_smooth): плавное движение актёра. Замер - doc/roadmap.md (net247).
-// ============================================================================
-
-bool CPHSimpleCharacter::actor_smooth() { return ph_console::ph_actor_smooth && CastActorCharacter(); }
-
-void CPHSimpleCharacter::ActorDiag(pcstr what, float a, float b, float c)
-{
-    static const bool enabled = !!strstr(Core.Params, "-ph_actor_diag");
-    if (!enabled)
-        return;
-    static u32 window = 0, count = 0;
-    const u32 now = Device.dwTimeGlobal;
-    if (now - window > 1000)
-    {
-        window = now;
-        count = 0;
-    }
-    if (++count > 20)
-        return;
-    const dReal* p = dBodyGetPosition(m_body);
-    Msg("~ [ph] actor %s: %.2f %.2f %.2f at [%.1f,%.1f,%.1f]", what, a, b, c, p[0], p[1], p[2]);
-}
-
-namespace
-{
-// Луч по статике уровня: попадание, точка и нормаль треугольника
-bool static_ray(const Fvector& from, const Fvector& dir, float range, Fvector& point, Fvector& normal)
-{
-    collide::rq_result R;
-    CObjectSpace& space = inl_ph_world().ObjectSpace();
-    if (!space.RayPick(from, dir, range, collide::rqtStatic, R, nullptr))
-        return false;
-    point.mad(from, dir, R.range);
-    const CDB::TRI& T = space.GetStaticTris()[R.element];
-    const Fvector* V = space.GetStaticVerts();
-    normal.mknormal(V[T.verts[0]], V[T.verts[1]], V[T.verts[2]]);
-    if (normal.dotproduct(dir) > 0.f)
-        normal.invert(); // к лучу
-    return true;
-}
-} // namespace
-
-// Подъём на ступеньку. На шаге был упор в край высотой 2-40 см, и край срезал горизонтальную
-// скорость: если сверху есть место и проходимая площадка - актёр ставится на неё с прежней
-// горизонтальной скоростью (у ODE сфера-колесо об край теряла до половины скорости).
-bool CPHSimpleCharacter::ActorStepUp()
-{
-    if (!m_step_candidate || !is_control || b_lose_control || b_jump || b_jumping || b_external_impulse)
-        return false;
-    const dReal* v = dBodyGetLinearVel(m_body);
-    const float h_before = _sqrt(m_safe_velocity[0] * m_safe_velocity[0] + m_safe_velocity[2] * m_safe_velocity[2]);
-    const float h_now = _sqrt(v[0] * v[0] + v[2] * v[2]);
-    if (h_before < 0.3f || h_now > 0.9f * h_before)
-        return false; // край не мешал
-    Fvector dir{m_safe_velocity[0], 0.f, m_safe_velocity[2]};
-    dir.div(h_before);
-
-    const Fvector body = cast_fv(dBodyGetPosition(m_body));
-    const float feet = body.y - m_radius;
-    constexpr float max_step = 0.4f;
-    // место над головой на высоту ступеньки
-    Fvector p, n;
-    const float head = m_cyl_hight + m_radius;
-    if (static_ray(body, Fvector{0.f, 1.f, 0.f}, head + max_step, p, n))
-        return false;
-    // площадка впереди: луч вниз из точки на ступню + радиус + путь за шаг
-    const float ahead = m_radius + h_before * fixed_step + 0.05f;
-    Fvector from;
-    from.mad(body, dir, ahead);
-    from.y = feet + max_step + 0.05f;
-    if (!static_ray(from, Fvector{0.f, -1.f, 0.f}, max_step + 0.1f, p, n))
-        return false;
-    const float step = p.y - feet;
-    if (n.y < M_SQRT1_2 || step < 0.02f || step > max_step)
-        return false;
-    // на новой высоте впереди не стена
-    Fvector mid = body;
-    mid.y = p.y + m_radius + 0.01f;
-    Fvector wp, wn;
-    if (static_ray(mid, dir, m_radius + 0.05f, wp, wn) && wn.y < M_SQRT1_2)
-        return false;
-
-    dBodySetPosition(m_body, body.x, p.y + m_radius / n.y + 0.005f, body.z);
-    dBodySetLinearVel(m_body, m_safe_velocity[0], 0.f, m_safe_velocity[2]);
-    dVectorSet(m_depart_position, dBodyGetPosition(m_body));
-    ActorDiag("step-up", step, h_before, h_now);
-    return true;
-}
-
-// Прижатие к земле (StayOnGround). Шагом раньше под ногами была проходимая земля, сейчас
-// касания нет, актёр не прыгал: если земля в пределах 40 см ниже - ставим на неё, скорость -
-// вдоль склона с прежней горизонтальной составляющей. Так сход с бордюра, гребня или вниз
-// по склону не превращается в полёт (а у ODE - в потерю управления и срез скорости).
-void CPHSimpleCharacter::ActorSnapToGround()
-{
-    if (is_contact || b_lose_control || b_jump || b_jumping || b_external_impulse || b_clamb_jump)
-        return;
-    if (m_good_ground_step + 1 != ph_world->m_steps_num)
-        return; // земля была не на прошлом шаге
-    const dReal* v = dBodyGetLinearVel(m_body);
-    if (v[1] > 0.5f)
-        return; // идёт вверх (подброс) - пусть летит
-    const float h = _sqrt(v[0] * v[0] + v[2] * v[2]);
-    if (h < 0.1f && !is_control)
-        return;
-    const Fvector body = cast_fv(dBodyGetPosition(m_body));
-    constexpr float max_drop = 0.4f;
-    Fvector p, n;
-    if (!static_ray(body, Fvector{0.f, -1.f, 0.f}, m_radius * 1.5f + max_drop, p, n))
-        return;
-    if (n.y < M_SQRT1_2)
-        return;
-    const float stand = p.y + m_radius / n.y + 0.002f; // сфера на плоскости с наклоном
-    const float drop = body.y - stand;
-    if (drop < 0.005f || drop > max_drop)
-        return;
-    dBodySetPosition(m_body, body.x, stand, body.z);
-    // вдоль плоскости: v·n = 0 при прежних vx, vz
-    const float vy = -(n.x * v[0] + n.z * v[2]) / n.y;
-    dBodySetLinearVel(m_body, v[0], std::min(vy, 0.f), v[2]);
-    dVectorSet(m_depart_position, dBodyGetPosition(m_body));
-    m_good_ground_step = ph_world->m_steps_num;
-    ActorDiag("snap", drop, n.y, h);
 }

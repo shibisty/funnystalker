@@ -8,11 +8,11 @@
 #include "sound_player.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #ifdef _DEBUG
 #include "Actor.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "cover_point.h"
 #include "ai/monsters/monster_cover_manager.h"
 #endif

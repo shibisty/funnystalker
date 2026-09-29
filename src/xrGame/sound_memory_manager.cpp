@@ -28,7 +28,7 @@
 
 #ifndef MASTER_GOLD
 #include "Actor.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // MASTER_GOLD
 
 #define SILENCE

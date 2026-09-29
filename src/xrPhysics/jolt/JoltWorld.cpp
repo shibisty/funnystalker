@@ -25,6 +25,18 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h> // net248
+#include <Jolt/Physics/Collision/GroupFilter.h> // net263
+#include <Jolt/Physics/Body/BodyLockMulti.h> // net263
+#include <Jolt/Physics/Constraints/SixDOFConstraint.h> // net263
+#include <Jolt/Physics/Constraints/ConstraintPart/AngleConstraintPart.h> // net263
+#include <Jolt/Physics/Constraints/ConstraintPart/PointConstraintPart.h> // net263
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h> // net277
+#include <Jolt/Physics/Collision/CollideShape.h> // net278
+#include <Jolt/Physics/Collision/ShapeCast.h> // net280
+#include <Jolt/Physics/Vehicle/VehicleConstraint.h> // net301
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h> // net277
 
 #include <chrono>
 #include <cstdarg>
@@ -237,6 +249,291 @@ Fvector to_xr(Vec3Arg v) { return Fvector{v.GetX(), v.GetY(), v.GetZ()}; }
 
 class JoltWorld;
 class JoltCharacter; // net248
+class JoltVehicle; // net301
+
+// net263: тела одной группы (оболочка) друг с другом не сталкиваются
+class ShellGroupFilter final : public GroupFilter
+{
+public:
+    bool CanCollide(const CollisionGroup& a, const CollisionGroup& b) const override
+    {
+        return a.GetGroupID() == CollisionGroup::cInvalidGroup || a.GetGroupID() != b.GetGroupID();
+    }
+};
+
+// net263: знаки осей сустава. ODE (замер probe 27.09) считает угол как поворот РОДИТЕЛЯ
+// относительно ребёнка: ребёнок повёрнут на +a по правилу правой руки - AMotor Euler,
+// hinge и поворот slider дают -a, сдвиг ребёнка на +d вдоль оси slider - -d. Jolt меряет
+// ребёнка относительно родителя. Предел ODE [lo, hi] по оси, совпадающей по направлению с
+// осью Jolt, - это [-hi, -lo] у Jolt; по оси, направленной против, - [lo, hi].
+inline void jolt_limit(SixDOFConstraintSettings& s, SixDOFConstraintSettings::EAxis axis, const JointLimit& l,
+    bool same_direction)
+{
+    if (!l.limited)
+        return; // свободна
+    if (l.hi - l.lo < 1.0e-4f)
+    {
+        s.MakeFixedAxis(axis);
+        return;
+    }
+    if (same_direction)
+        s.SetLimitedAxis(axis, -l.hi, -l.lo);
+    else
+        s.SetLimitedAxis(axis, l.lo, l.hi);
+}
+
+Vec3 any_perpendicular(Vec3Arg v) { return v.GetNormalizedPerpendicular(); }
+uint g_joint_velocity_steps = 40, g_joint_position_steps = 10; // net263: замер 27.09 - выход за предел ≤ 3.7° на 400 случаях (20/6 - до 38°)
+float g_joint_margin = 0.02f; // net263: строка предела включается за столько радиан до него
+
+// net263: сустав jtJoint с тремя осями - как ODE (шар + AMotor в режиме Euler, CPHJoint::
+// CreateFullControl). Ось 0 закреплена за родителем, ось 2 - за ребёнком, ось 1 = ось 2 x
+// ось 0; углы - ровно как amotorComputeEulerAngles ODE, строки пределов и трения - вдоль
+// этих осей (как getInfo2 AMotor). SixDOF Jolt раскладывает поворот на закрутку и качание:
+// при трёх свободных осях его пределы расходятся с Euler до 40° на углах диапазона (замер
+// 27.09, 200 случаев) - а их настраивали под ODE.
+class EulerJointSettings final : public TwoBodyConstraintSettings
+{
+public:
+    TwoBodyConstraint* Create(Body& b1, Body& b2) const override;
+
+    RVec3 anchor;
+    Vec3 axis0, axis2; // в мире на момент создания
+    float lo[3]{}, hi[3]{};
+    bool limited[3]{};
+    float friction{};
+};
+
+class EulerJoint final : public TwoBodyConstraint
+{
+public:
+    EulerJoint(Body& b1, Body& b2, const EulerJointSettings& s) : TwoBodyConstraint(b1, b2, s), m_settings(s)
+    {
+        m_local_position1 = Vec3(b1.GetInverseCenterOfMassTransform() * s.anchor);
+        m_local_position2 = Vec3(b2.GetInverseCenterOfMassTransform() * s.anchor);
+        const Quat inv1 = b1.GetRotation().Conjugated(), inv2 = b2.GetRotation().Conjugated();
+        m_axis0 = inv1 * s.axis0.Normalized(); // у родителя
+        m_axis2 = inv2 * s.axis2.Normalized(); // у ребёнка
+        // опорные векторы - как amotorSetEulerReferenceVectors: ось 2 в системе родителя,
+        // ось 0 в системе ребёнка (в момент создания)
+        m_ref1 = inv1 * s.axis2.Normalized();
+        m_ref2 = inv2 * s.axis0.Normalized();
+        for (int i = 0; i < 3; ++i)
+        {
+            // угол ODE - поворот родителя относительно ребёнка (замер probe): у Jolt
+            // phi = -angle, предел [lo, hi] ODE -> phi в [-hi, -lo]
+            m_min[i] = -s.hi[i];
+            m_max[i] = -s.lo[i];
+            m_limited[i] = s.limited[i];
+        }
+        // у оси 1 при ±90° оси 0 и 2 совпадают, углы Euler вырождаются (и у ODE): держим
+        // её дальше от вырождения - замер 27.09: пределы у 78-84° пробивались насквозь
+        constexpr float axis1_max = 1.35f; // 77°
+        m_limited[1] = true;
+        m_min[1] = std::max(m_min[1], -axis1_max);
+        m_max[1] = std::min(m_max[1], axis1_max);
+        for (int i = 0; i < 3; ++i)
+        {
+            m_motor_force[i] = s.friction;
+            m_motor_velocity[i] = 0.f;
+        }
+    }
+
+    // net267: мотор оси (ODE: AMotor dParamFMax/dParamVel) - скорость угла ODE; трение - мотор
+    // со скоростью 0
+    void set_motor(int axis, float force, float velocity)
+    {
+        m_motor_force[axis] = force;
+        m_motor_velocity[axis] = velocity;
+    }
+
+    // net276 (P3.4): импульсы решателя за последний шаг - нагрузка сустава для разлома
+    Vec3 lambda_position() const { return m_point.GetTotalLambda(); }
+    Vec3 lambda_rotation() const
+    {
+        Vec3 r = Vec3::sZero();
+        for (int i = 0; i < 3; ++i)
+            r += m_axis[i] * (m_limit[i].GetTotalLambda() + m_friction_part[i].GetTotalLambda());
+        return r;
+    }
+
+    EConstraintSubType GetSubType() const override { return EConstraintSubType::User1; }
+    void NotifyShapeChanged(const BodyID& id, Vec3Arg delta_com) override
+    {
+        if (mBody1->GetID() == id)
+            m_local_position1 -= delta_com;
+        else if (mBody2->GetID() == id)
+            m_local_position2 -= delta_com;
+    }
+    void SetupVelocityConstraint(float dt) override
+    {
+        const Mat44 r1 = Mat44::sRotation(mBody1->GetRotation()), r2 = Mat44::sRotation(mBody2->GetRotation());
+        m_point.CalculateConstraintProperties(*mBody1, r1, m_local_position1, *mBody2, r2, m_local_position2);
+        calculate_axes();
+        calculate_limits(dt);
+        // phi = -угол ODE: цель скорости phi = -velocity; у AngleConstraintPart bias = -цель
+        for (int i = 0; i < 3; ++i)
+            if (m_motor_force[i] > 0.f)
+                m_friction_part[i].CalculateConstraintProperties(*mBody1, *mBody2, m_axis[i], m_motor_velocity[i]);
+            else
+                m_friction_part[i].Deactivate();
+    }
+    void ResetWarmStart() override
+    {
+        m_point.Deactivate();
+        for (int i = 0; i < 3; ++i)
+        {
+            m_limit[i].Deactivate();
+            m_friction_part[i].Deactivate();
+        }
+    }
+    void WarmStartVelocityConstraint(float ratio) override
+    {
+        m_point.WarmStart(*mBody1, *mBody2, ratio);
+        for (int i = 0; i < 3; ++i)
+        {
+            m_friction_part[i].WarmStart(*mBody1, *mBody2, ratio);
+            m_limit[i].WarmStart(*mBody1, *mBody2, ratio);
+        }
+    }
+    bool SolveVelocityConstraint(float dt) override
+    {
+        bool any = false;
+        for (int i = 0; i < 3; ++i)
+            if (m_friction_part[i].IsActive())
+            {
+                const float f = m_motor_force[i] * dt;
+                any |= m_friction_part[i].SolveVelocityConstraint(*mBody1, *mBody2, m_axis[i], -f, f);
+            }
+        any |= m_point.SolveVelocityConstraint(*mBody1, *mBody2);
+        for (int i = 0; i < 3; ++i)
+            if (m_limit[i].IsActive())
+            {
+                float lo = 0.f, hi = FLT_MAX; // у нижнего предела толкает к росту phi
+                if (m_min[i] >= m_max[i])
+                    lo = -FLT_MAX;
+                else if (!min_closest(i))
+                {
+                    lo = -FLT_MAX;
+                    hi = 0.f;
+                }
+                any |= m_limit[i].SolveVelocityConstraint(*mBody1, *mBody2, m_axis[i], lo, hi);
+            }
+        return any;
+    }
+    bool SolvePositionConstraint(float dt, float baumgarte) override
+    {
+        m_point.CalculateConstraintProperties(*mBody1, Mat44::sRotation(mBody1->GetRotation()), m_local_position1,
+            *mBody2, Mat44::sRotation(mBody2->GetRotation()), m_local_position2);
+        bool any = m_point.SolvePositionConstraint(*mBody1, *mBody2, baumgarte);
+        calculate_axes();
+        calculate_limits(dt);
+        for (int i = 0; i < 3; ++i)
+            if (m_limit[i].IsActive())
+                any |= m_limit[i].SolvePositionConstraint(*mBody1, *mBody2, error(i), baumgarte);
+        return any;
+    }
+#ifdef JPH_DEBUG_RENDERER
+    void DrawConstraint(DebugRenderer*) const override {}
+#endif
+    void SaveState(StateRecorder& stream) const override
+    {
+        TwoBodyConstraint::SaveState(stream);
+        m_point.SaveState(stream);
+        for (int i = 0; i < 3; ++i)
+        {
+            m_limit[i].SaveState(stream);
+            m_friction_part[i].SaveState(stream);
+        }
+    }
+    void RestoreState(StateRecorder& stream) override
+    {
+        TwoBodyConstraint::RestoreState(stream);
+        m_point.RestoreState(stream);
+        for (int i = 0; i < 3; ++i)
+        {
+            m_limit[i].RestoreState(stream);
+            m_friction_part[i].RestoreState(stream);
+        }
+    }
+    Ref<ConstraintSettings> GetConstraintSettings() const override { return new EulerJointSettings(m_settings); }
+    Mat44 GetConstraintToBody1Matrix() const override
+    {
+        const Vec3 x = m_axis0, y = m_ref1.Cross(x).NormalizedOr(x.GetNormalizedPerpendicular());
+        return Mat44(Vec4(x, 0), Vec4(y, 0), Vec4(x.Cross(y), 0), Vec4(m_local_position1, 1));
+    }
+    Mat44 GetConstraintToBody2Matrix() const override
+    {
+        const Vec3 x = m_ref2, y = m_axis2.Cross(x).NormalizedOr(x.GetNormalizedPerpendicular());
+        return Mat44(Vec4(x, 0), Vec4(y, 0), Vec4(x.Cross(y), 0), Vec4(m_local_position2, 1));
+    }
+
+    // углы в смысле ODE (amotorComputeEulerAngles)
+    Vec3 ode_angles()
+    {
+        calculate_axes();
+        return Vec3(-m_phi[0], -m_phi[1], -m_phi[2]);
+    }
+
+private:
+    void calculate_axes()
+    {
+        const Quat q1 = mBody1->GetRotation(), q2 = mBody2->GetRotation();
+        const Vec3 ax0 = q1 * m_axis0, ax2 = q2 * m_axis2;
+        const Vec3 ax1 = ax2.Cross(ax0).NormalizedOr(ax0.GetNormalizedPerpendicular());
+        const Vec3 ref1 = q1 * m_ref1, ref2 = q2 * m_ref2;
+        m_axis[0] = ax0;
+        m_axis[1] = ax1;
+        m_axis[2] = ax2;
+        const Vec3 qa = ax0.Cross(ref1);
+        const Vec3 qb = ax0.Cross(ax1);
+        const Vec3 qc = ax1.Cross(ax2);
+        // phi = -angle ODE: поворот ребёнка относительно родителя
+        m_phi[0] = std::atan2(ax2.Dot(qa), ax2.Dot(ref1));
+        m_phi[1] = std::atan2(ax2.Dot(ax0), ax2.Dot(qb));
+        m_phi[2] = std::atan2(ref2.Dot(ax1), ref2.Dot(qc));
+    }
+    // Строка предела включается заранее (за g_joint_margin): до предела она разрешает
+    // подойти не быстрее зазор/dt (упреждающе, как контакт), за пределом - держит,
+    // а выход за предел исправляет проход положений
+    void calculate_limits(float dt)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            if (!m_limited[i] || (m_phi[i] > m_min[i] + g_joint_margin && m_phi[i] < m_max[i] - g_joint_margin))
+            {
+                m_limit[i].Deactivate();
+                continue;
+            }
+            float bias = 0.f;
+            if (m_min[i] < m_max[i] && dt > 0.f)
+                bias = min_closest(i) ? std::max(m_phi[i] - m_min[i], 0.f) / dt : -std::max(m_max[i] - m_phi[i], 0.f) / dt;
+            m_limit[i].CalculateConstraintProperties(*mBody1, *mBody2, m_axis[i], bias);
+        }
+    }
+    bool min_closest(int i) const { return std::abs(m_phi[i] - m_min[i]) < std::abs(m_phi[i] - m_max[i]); }
+    // ошибка положения - только за пределом
+    float error(int i) const
+    {
+        if (m_min[i] >= m_max[i])
+            return m_phi[i] - m_min[i];
+        return min_closest(i) ? std::min(m_phi[i] - m_min[i], 0.f) : std::max(m_phi[i] - m_max[i], 0.f);
+    }
+
+    EulerJointSettings m_settings;
+    Vec3 m_local_position1, m_local_position2;
+    Vec3 m_axis0, m_axis2, m_ref1, m_ref2;
+    Vec3 m_axis[3];
+    float m_phi[3]{};
+    float m_min[3]{}, m_max[3]{};
+    bool m_limited[3]{};
+    float m_motor_force[3]{}, m_motor_velocity[3]{};
+    PointConstraintPart m_point;
+    AngleConstraintPart m_limit[3];
+    AngleConstraintPart m_friction_part[3];
+};
+
+TwoBodyConstraint* EulerJointSettings::Create(Body& b1, Body& b2) const { return new EulerJoint(b1, b2, *this); }
 
 class ContactListenerImpl final : public ContactListener
 {
@@ -263,6 +560,10 @@ public:
 
     ~JoltWorld() override
     {
+        for (Joint& j : m_joints) // net263: суставы - до тел
+            if (j.constraint)
+                m_system.RemoveConstraint(j.constraint);
+        m_joints.clear();
         BodyInterface& bi = m_system.GetBodyInterface();
         for (const BodyID& id : m_bodies)
         {
@@ -439,6 +740,8 @@ public:
         body.mGravityFactor = desc.gravity_factor;
         body.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
         body.mMassPropertiesOverride.mMass = std::max(desc.mass, 0.001f);
+        if (desc.group) // net263
+            body.mCollisionGroup = CollisionGroup(m_group_filter, CollisionGroup::GroupID(desc.group), 0);
         return add(body, desc.active ? EActivation::Activate : EActivation::DontActivate);
     }
 
@@ -505,6 +808,7 @@ public:
         m_contact_events = 0;
         const auto t0 = std::chrono::steady_clock::now();
         m_system.Update(dt, 1, m_temp.get(), m_jobs.get());
+        m_last_dt = dt; // net276: нагрузка суставов - импульс / шаг
         m_step_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     }
 
@@ -567,6 +871,11 @@ public:
     void add_torque(BodyId id, const Fvector& torque) override
     {
         m_system.GetBodyInterface().AddTorque(jolt_id(id), to_jolt(torque));
+    }
+    void add_drag(BodyId id, const Fvector& force, const Fvector& torque) override
+    {
+        m_system.GetBodyInterface().AddForceAndTorque(
+            jolt_id(id), to_jolt(force), to_jolt(torque), EActivation::DontActivate);
     }
     void add_impulse_at(BodyId id, const Fvector& impulse, const Fvector& point) override
     {
@@ -666,6 +975,351 @@ public:
         return true;
     }
 
+    // net277: луч только по статике уровня, обе стороны треугольников (см. IWorld::ray_static)
+    bool ray_static(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const override
+    {
+        const RRayCast ray{RVec3(from.x, from.y, from.z), to_jolt(dir) * range};
+        RayCastSettings settings;
+        settings.SetBackFaceMode(EBackFaceMode::CollideWithBackFaces);
+        ClosestHitCollisionCollector<CastRayCollector> collector;
+        const SpecifiedBroadPhaseLayerFilter bp_filter(bp_layers::non_moving);
+        m_system.GetNarrowPhaseQuery().CastRay(ray, settings, collector, bp_filter);
+        if (!collector.HadHit())
+            return false;
+        const RayCastResult& result = collector.mHit;
+        const RVec3 point = ray.GetPointOnRay(result.mFraction);
+        BodyLockRead lock(m_system.GetBodyLockInterface(), result.mBodyID);
+        if (!lock.Succeeded())
+            return false;
+        const Body& body = lock.GetBody();
+        hit.body = our_id(result.mBodyID);
+        hit.distance = result.mFraction * range;
+        hit.point = to_xr(Vec3(point));
+        hit.normal = to_xr(body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point));
+        hit.material = material_of(body, result.mSubShapeID2);
+        hit.triangle = triangle_of(body, result.mSubShapeID2);
+        return true;
+    }
+
+    // net278: см. IWorld::overlap_capsule
+    u32 overlap_capsule(const Fvector& center, float radius, float half_height, BodyId ignore, Overlap* out,
+        u32 max) const override
+    {
+        class NotCharacters final : public ObjectLayerFilter
+        {
+        public:
+            bool ShouldCollide(ObjectLayer layer) const override
+            {
+                return layers::is_moving(layer) && !layers::is_character(layer) &&
+                    !layers::has(layer, CollisionFlags::no_collision);
+            }
+        };
+        const RefConst<Shape> shape = new CapsuleShape(std::max(half_height, 0.01f), std::max(radius, 0.01f));
+        CollideShapeSettings settings;
+        AllHitCollisionCollector<CollideShapeCollector> collector;
+        const SpecifiedBroadPhaseLayerFilter bp(bp_layers::moving);
+        const NotCharacters ol;
+        const IgnoreSingleBodyFilter bf(jolt_id(ignore));
+        m_system.GetNarrowPhaseQuery().CollideShape(shape, Vec3::sReplicate(1.f),
+            RMat44::sTranslation(RVec3(center.x, center.y, center.z)), settings, RVec3::sZero(), collector, bp, ol, bf);
+        u32 n = 0;
+        for (const CollideShapeResult& hit : collector.mHits)
+        {
+            if (n >= max)
+                break;
+            bool seen = false;
+            for (u32 i = 0; i < n && !seen; ++i)
+                seen = jolt_id(out[i].body) == hit.mBodyID2;
+            if (seen)
+                continue;
+            BodyLockRead lock(m_system.GetBodyLockInterface(), hit.mBodyID2);
+            if (!lock.Succeeded())
+                continue;
+            const Body& body = lock.GetBody();
+            out[n].body = our_id(hit.mBodyID2);
+            out[n].kinematic = body.IsKinematic();
+            out[n].user = body.GetUserData();
+            ++n;
+        }
+        return n;
+    }
+
+    // net280: см. IWorld::cast_capsule_dynamic
+    bool cast_capsule_dynamic(const Fvector& from, const Fvector& move, float radius, float half_height,
+        BodyId ignore, CastHit& hit) const override
+    {
+        class Moving final : public ObjectLayerFilter
+        {
+        public:
+            bool ShouldCollide(ObjectLayer layer) const override
+            {
+                return layers::is_moving(layer) && !layers::has(layer, CollisionFlags::no_collision); // net282
+            }
+        };
+        const RefConst<Shape> shape = new CapsuleShape(std::max(half_height, 0.01f), std::max(radius, 0.01f));
+        const RShapeCast cast(shape, Vec3::sReplicate(1.f), RMat44::sTranslation(RVec3(from.x, from.y, from.z)),
+            to_jolt(move));
+        ShapeCastSettings settings;
+        ClosestHitCollisionCollector<CastShapeCollector> collector;
+        const SpecifiedBroadPhaseLayerFilter bp(bp_layers::moving);
+        const Moving ol;
+        const IgnoreSingleBodyFilter bf(jolt_id(ignore));
+        m_system.GetNarrowPhaseQuery().CastShape(cast, settings, RVec3::sZero(), collector, bp, ol, bf);
+        if (!collector.HadHit())
+            return false;
+        const ShapeCastResult& r = collector.mHit;
+        BodyLockRead lock(m_system.GetBodyLockInterface(), r.mBodyID2);
+        if (!lock.Succeeded())
+            return false;
+        const Body& body = lock.GetBody();
+        hit.body = our_id(r.mBodyID2);
+        hit.fraction = r.mFraction;
+        hit.user = body.GetUserData();
+        hit.character = layers::is_character(body.GetObjectLayer());
+        return true;
+    }
+
+    // net285: см. IWorld::collide_body
+    u32 collide_body(BodyId id, BodyContact* out, u32 max) const override
+    {
+        const BodyID self = jolt_id(id);
+        if (self.IsInvalid() || !max)
+            return 0;
+        RefConst<Shape> shape;
+        RMat44 transform;
+        CollisionGroup group;
+        ObjectLayer layer;
+        {
+            BodyLockRead lock(m_system.GetBodyLockInterface(), self);
+            if (!lock.Succeeded())
+                return 0;
+            const Body& b = lock.GetBody();
+            shape = b.GetShape();
+            transform = b.GetCenterOfMassTransform();
+            group = b.GetCollisionGroup();
+            layer = b.GetObjectLayer();
+        }
+        class NotSelfGroup final : public BodyFilter
+        {
+        public:
+            NotSelfGroup(const BodyID& self, const CollisionGroup& group) : m_self(self), m_group(group) {}
+            bool ShouldCollide(const BodyID& id) const override { return id != m_self; }
+            bool ShouldCollideLocked(const Body& b) const override { return m_group.CanCollide(b.GetCollisionGroup()); }
+
+        private:
+            BodyID m_self;
+            const CollisionGroup& m_group;
+        };
+        CollideShapeSettings settings;
+        AllHitCollisionCollector<CollideShapeCollector> collector;
+        const DefaultBroadPhaseLayerFilter bp = m_system.GetDefaultBroadPhaseLayerFilter(layer);
+        const DefaultObjectLayerFilter ol = m_system.GetDefaultLayerFilter(layer);
+        const NotSelfGroup bf(self, group);
+        m_system.GetNarrowPhaseQuery().CollideShape(
+            shape, Vec3::sReplicate(1.f), transform, settings, RVec3::sZero(), collector, bp, ol, bf);
+        u32 n = 0;
+        for (const CollideShapeResult& hit : collector.mHits)
+        {
+            // по телу - самое глубокое (у сетки уровня - касание на каждый треугольник)
+            u32 slot = n;
+            for (u32 i = 0; i < n; ++i)
+                if (jolt_id(out[i].body) == hit.mBodyID2)
+                    slot = i;
+            if (slot < n && out[slot].depth >= hit.mPenetrationDepth)
+                continue;
+            if (slot == n && n >= max)
+                continue;
+            BodyLockRead lock(m_system.GetBodyLockInterface(), hit.mBodyID2);
+            if (!lock.Succeeded())
+                continue;
+            const Body& other = lock.GetBody();
+            if (slot == n)
+                ++n;
+            BodyContact& c = out[slot];
+            c.body = our_id(hit.mBodyID2);
+            c.user = other.GetUserData();
+            c.material = material_of(other, hit.mSubShapeID2);
+            c.triangle = triangle_of(other, hit.mSubShapeID2);
+            c.is_static = other.IsStatic();
+            c.position = to_xr(Vec3(hit.mContactPointOn2));
+            c.normal = to_xr(-hit.mPenetrationAxis.NormalizedOr(Vec3::sAxisY()));
+            c.depth = hit.mPenetrationDepth;
+        }
+        return n;
+    }
+
+    bool collide_capsule_static(
+        const Fvector& center, float radius, float half_height, BodyContact& out) const override
+    {
+        const RefConst<Shape> shape = new CapsuleShape(std::max(half_height, 0.01f), std::max(radius, 0.01f));
+        CollideShapeSettings settings;
+        settings.mBackFaceMode = EBackFaceMode::CollideWithBackFaces;
+        AllHitCollisionCollector<CollideShapeCollector> collector;
+        const SpecifiedBroadPhaseLayerFilter bp(bp_layers::non_moving);
+        m_system.GetNarrowPhaseQuery().CollideShape(shape, Vec3::sReplicate(1.f),
+            RMat44::sTranslation(RVec3(center.x, center.y, center.z)), settings, RVec3::sZero(), collector, bp);
+        const CollideShapeResult* best = nullptr;
+        for (const CollideShapeResult& hit : collector.mHits)
+            if (!best || hit.mPenetrationDepth > best->mPenetrationDepth)
+                best = &hit;
+        if (!best)
+            return false;
+        BodyLockRead lock(m_system.GetBodyLockInterface(), best->mBodyID2);
+        if (!lock.Succeeded())
+            return false;
+        const Body& other = lock.GetBody();
+        out.body = our_id(best->mBodyID2);
+        out.user = other.GetUserData();
+        out.material = material_of(other, best->mSubShapeID2);
+        out.triangle = triangle_of(other, best->mSubShapeID2);
+        out.is_static = other.IsStatic();
+        out.position = to_xr(Vec3(best->mContactPointOn2));
+        out.normal = to_xr(-best->mPenetrationAxis.NormalizedOr(Vec3::sAxisY()));
+        out.depth = best->mPenetrationDepth;
+        return true;
+    }
+
+    u32 collide_capsule_static_hits(
+        const Fvector& center, float radius, float half_height, BodyContact* out, u32 max) const override
+    {
+        if (!max)
+            return 0;
+        const RefConst<Shape> shape = new CapsuleShape(std::max(half_height, 0.01f), std::max(radius, 0.01f));
+        CollideShapeSettings settings;
+        settings.mBackFaceMode = EBackFaceMode::CollideWithBackFaces;
+        AllHitCollisionCollector<CollideShapeCollector> collector;
+        const SpecifiedBroadPhaseLayerFilter bp(bp_layers::non_moving);
+        m_system.GetNarrowPhaseQuery().CollideShape(shape, Vec3::sReplicate(1.f),
+            RMat44::sTranslation(RVec3(center.x, center.y, center.z)), settings, RVec3::sZero(), collector, bp);
+        u32 n = 0;
+        for (const CollideShapeResult& hit : collector.mHits)
+        {
+            u32 slot = n;
+            if (n >= max)
+            {
+                slot = 0;
+                for (u32 i = 1; i < n; ++i)
+                    if (out[i].depth < out[slot].depth)
+                        slot = i;
+                if (out[slot].depth >= hit.mPenetrationDepth)
+                    continue;
+            }
+            BodyLockRead lock(m_system.GetBodyLockInterface(), hit.mBodyID2);
+            if (!lock.Succeeded())
+                continue;
+            const Body& other = lock.GetBody();
+            if (slot == n)
+                ++n;
+            BodyContact& c = out[slot];
+            c.body = our_id(hit.mBodyID2);
+            c.user = other.GetUserData();
+            c.material = material_of(other, hit.mSubShapeID2);
+            c.triangle = triangle_of(other, hit.mSubShapeID2);
+            c.is_static = other.IsStatic();
+            c.position = to_xr(Vec3(hit.mContactPointOn2));
+            c.normal = to_xr(-hit.mPenetrationAxis.NormalizedOr(Vec3::sAxisY()));
+            c.depth = hit.mPenetrationDepth;
+        }
+        return n;
+    }
+
+    // net299: см. IWorld::collide_box
+    u32 collide_box(const Fmatrix& xform, const Fvector& half, bool statics, bool bodies, BodyContact* out,
+        u32 max) const override
+    {
+        return collide_box_impl(xform, half, statics, bodies, out, max, true);
+    }
+    u32 collide_box_hits(const Fmatrix& xform, const Fvector& half, bool statics, bool bodies, BodyContact* out,
+        u32 max) const override
+    {
+        return collide_box_impl(xform, half, statics, bodies, out, max, false);
+    }
+    // merge - по телу одно, самое глубокое касание; иначе каждое, при переполнении - самые глубокие
+    u32 collide_box_impl(const Fmatrix& xform, const Fvector& half, bool statics, bool bodies, BodyContact* out,
+        u32 max, bool merge) const
+    {
+        if (!max || (!statics && !bodies))
+            return 0;
+        class Layers final : public ObjectLayerFilter
+        {
+        public:
+            Layers(bool s, bool b) : m_statics(s), m_bodies(b) {}
+            bool ShouldCollide(ObjectLayer layer) const override
+            {
+                if (layers::has(layer, CollisionFlags::no_collision) || layers::is_character(layer))
+                    return false;
+                return layers::is_moving(layer) ? m_bodies : m_statics;
+            }
+
+        private:
+            bool m_statics, m_bodies;
+        };
+        class Broad final : public BroadPhaseLayerFilter
+        {
+        public:
+            Broad(bool s, bool b) : m_statics(s), m_bodies(b) {}
+            bool ShouldCollide(BroadPhaseLayer layer) const override
+            {
+                return layer == bp_layers::moving ? m_bodies : m_statics;
+            }
+
+        private:
+            bool m_statics, m_bodies;
+        };
+        const Vec3 h(std::max(half.x, 0.005f), std::max(half.y, 0.005f), std::max(half.z, 0.005f));
+        const RefConst<Shape> shape = new BoxShape(h, std::min(0.01f, h.ReduceMin()));
+        // Fmatrix X-Ray: v' = x*i + y*j + z*k + c - столбцы матрицы Jolt
+        const RMat44 transform(Vec4(xform.i.x, xform.i.y, xform.i.z, 0.f), Vec4(xform.j.x, xform.j.y, xform.j.z, 0.f),
+            Vec4(xform.k.x, xform.k.y, xform.k.z, 0.f), RVec3(xform.c.x, xform.c.y, xform.c.z));
+        CollideShapeSettings settings;
+        AllHitCollisionCollector<CollideShapeCollector> collector;
+        const Broad bp(statics, bodies);
+        const Layers ol(statics, bodies);
+        m_system.GetNarrowPhaseQuery().CollideShape(
+            shape, Vec3::sReplicate(1.f), transform, settings, RVec3::sZero(), collector, bp, ol);
+        u32 n = 0;
+        for (const CollideShapeResult& hit : collector.mHits)
+        {
+            u32 slot = n;
+            if (merge)
+            {
+                for (u32 i = 0; i < n; ++i)
+                    if (jolt_id(out[i].body) == hit.mBodyID2)
+                        slot = i;
+                if (slot < n && out[slot].depth >= hit.mPenetrationDepth)
+                    continue;
+                if (slot == n && n >= max)
+                    continue;
+            }
+            else if (n >= max)
+            {
+                // полон - вытесняем самое мелкое, если это глубже
+                slot = 0;
+                for (u32 i = 1; i < n; ++i)
+                    if (out[i].depth < out[slot].depth)
+                        slot = i;
+                if (out[slot].depth >= hit.mPenetrationDepth)
+                    continue;
+            }
+            BodyLockRead lock(m_system.GetBodyLockInterface(), hit.mBodyID2);
+            if (!lock.Succeeded())
+                continue;
+            const Body& other = lock.GetBody();
+            if (slot == n)
+                ++n;
+            BodyContact& c = out[slot];
+            c.body = our_id(hit.mBodyID2);
+            c.user = other.GetUserData();
+            c.material = material_of(other, hit.mSubShapeID2);
+            c.triangle = triangle_of(other, hit.mSubShapeID2);
+            c.is_static = other.IsStatic();
+            c.position = to_xr(Vec3(hit.mContactPointOn2));
+            c.normal = to_xr(-hit.mPenetrationAxis.NormalizedOr(Vec3::sAxisY()));
+            c.depth = hit.mPenetrationDepth;
+        }
+        return n;
+    }
+
     void set_contact_hook(ContactHook hook, void* user) override
     {
         m_hook = hook;
@@ -673,6 +1327,7 @@ public:
     }
 
     std::unique_ptr<ICharacter> create_character(const CharacterDesc& desc) override; // net248
+    std::unique_ptr<IVehicle> create_vehicle(BodyId chassis, const VehicleDesc& desc) override; // net301
 
     WorldStats stats() const override
     {
@@ -709,6 +1364,254 @@ public:
             mix(v.GetX()), mix(v.GetY()), mix(v.GetZ());
         }
         return h;
+    }
+
+    // --- net263 (P3.1): суставы ---
+    JointId create_joint(const JointDesc& d) override
+    {
+        using EAxis = SixDOFConstraintSettings::EAxis;
+        SixDOFConstraintSettings s;
+        s.mSpace = EConstraintSpace::WorldSpace;
+        s.mPosition1 = s.mPosition2 = RVec3(d.anchor.x, d.anchor.y, d.anchor.z);
+        Vec3 x = to_jolt(d.axis0).NormalizedOr(Vec3::sAxisX());
+        Vec3 y = any_perpendicular(x);
+        for (int a = EAxis::TranslationX; a <= EAxis::TranslationZ; ++a)
+            s.MakeFixedAxis(EAxis(a));
+        switch (d.type)
+        {
+        case JointType::ball: // повороты свободны; net282: трение поворота (как AMotor ODE у ball,
+                              // захват: гасит вращение схваченного)
+            for (int a = EAxis::RotationX; a <= EAxis::RotationZ; ++a)
+                s.mMaxFriction[a] = d.friction;
+            break;
+        case JointType::hinge:
+            jolt_limit(s, EAxis::RotationX, d.limits[0], true);
+            s.MakeFixedAxis(EAxis::RotationY);
+            s.MakeFixedAxis(EAxis::RotationZ);
+            s.mMaxFriction[EAxis::RotationX] = d.friction;
+            break;
+        case JointType::full: break; // EulerJoint ниже
+        case JointType::slider:
+            s.mLimitMin[EAxis::TranslationX] = -FLT_MAX; // свободна, если не задан предел
+            s.mLimitMax[EAxis::TranslationX] = FLT_MAX;
+            jolt_limit(s, EAxis::TranslationX, d.limits[0], true);
+            jolt_limit(s, EAxis::RotationX, d.limits[1], true);
+            s.MakeFixedAxis(EAxis::RotationY);
+            s.MakeFixedAxis(EAxis::RotationZ);
+            s.mMaxFriction[EAxis::TranslationX] = d.friction;
+            s.mMaxFriction[EAxis::RotationX] = d.friction;
+            break;
+        case JointType::fixed:
+            for (int a = EAxis::RotationX; a <= EAxis::RotationZ; ++a)
+                s.MakeFixedAxis(EAxis(a));
+            break;
+        case JointType::wheel:
+            // X - вращение колеса (свободно), Y - руль (предел по ODE, как у hinge), Z - заперта;
+            // несимметричный предел руля - пирамида, а не конус
+            x = to_jolt(d.axis2).NormalizedOr(Vec3::sAxisX());
+            y = to_jolt(d.axis0);
+            y = (y - y.Dot(x) * x).NormalizedOr(any_perpendicular(x));
+            s.mSwingType = ESwingType::Pyramid;
+            jolt_limit(s, EAxis::RotationY, d.limits[0], true);
+            s.MakeFixedAxis(EAxis::RotationZ);
+            break;
+        }
+        s.mAxisX1 = s.mAxisX2 = x;
+        s.mAxisY1 = s.mAxisY2 = y;
+        EulerJointSettings e;
+        if (d.type == JointType::full)
+        {
+            e.anchor = s.mPosition1;
+            e.axis0 = to_jolt(d.axis0).NormalizedOr(Vec3::sAxisZ());
+            e.axis2 = to_jolt(d.axis2).NormalizedOr(Vec3::sAxisY());
+            for (int i = 0; i < 3; ++i)
+            {
+                e.limited[i] = d.limits[i].limited;
+                e.lo[i] = d.limits[i].lo;
+                e.hi[i] = d.limits[i].hi;
+            }
+            e.friction = d.friction;
+        }
+        const TwoBodyConstraintSettings& settings = d.type == JointType::full
+            ? static_cast<const TwoBodyConstraintSettings&>(e)
+            : static_cast<const TwoBodyConstraintSettings&>(s);
+
+        const BodyID ids[2] = {jolt_id(d.body1), jolt_id(d.body2)};
+        if (ids[1].IsInvalid())
+            return {};
+        Ref<Constraint> constraint;
+        if (ids[0].IsInvalid())
+        {
+            BodyLockWrite lock(m_system.GetBodyLockInterface(), ids[1]);
+            if (!lock.Succeeded())
+                return {};
+            constraint = settings.Create(Body::sFixedToWorld, lock.GetBody());
+        }
+        else
+        {
+            BodyLockMultiWrite lock(m_system.GetBodyLockInterface(), ids, 2);
+            Body* b1 = lock.GetBody(0);
+            Body* b2 = lock.GetBody(1);
+            if (!b1 || !b2)
+                return {};
+            constraint = settings.Create(*b1, *b2);
+        }
+        if (d.type == JointType::full)
+        {
+            // оси Euler не ортогональны - итерационному решателю нужно больше проходов
+            constraint->SetNumVelocityStepsOverride(g_joint_velocity_steps);
+            constraint->SetNumPositionStepsOverride(g_joint_position_steps);
+        }
+        m_system.AddConstraint(constraint);
+        // net267: не будим - спящий физобъект уровня остаётся спать; если одно из тел не спит,
+        // Jolt разбудит второе сам (TwoBodyConstraint::BuildIslands)
+        for (u32 i = 0; i < m_joints.size(); ++i)
+            if (!m_joints[i].constraint)
+            {
+                m_joints[i] = {constraint, d.type};
+                return JointId{i};
+            }
+        m_joints.push_back({constraint, d.type});
+        return JointId{u32(m_joints.size() - 1)};
+    }
+
+    void destroy_joint(JointId id) override
+    {
+        if (!id.valid() || id.value >= m_joints.size() || !m_joints[id.value].constraint)
+            return;
+        m_system.RemoveConstraint(m_joints[id.value].constraint);
+        m_joints[id.value].constraint = nullptr;
+    }
+
+    // net276 (P3.4): нагрузка сустава за последний шаг (см. IWorld::joint_load)
+    bool joint_load(JointId id, Fvector& force, Fvector& torque) const override
+    {
+        force.set(0.f, 0.f, 0.f);
+        torque.set(0.f, 0.f, 0.f);
+        if (!id.valid() || id.value >= m_joints.size() || !m_joints[id.value].constraint || m_last_dt <= 0.f)
+            return false;
+        const Joint& j = m_joints[id.value];
+        const auto* c = static_cast<const TwoBodyConstraint*>(j.constraint.GetPtr());
+        if (!c->GetBody1()->IsActive() && !c->GetBody2()->IsActive())
+            return false; // спящий остров решатель не считал - импульсы старые
+        Vec3 f, t;
+        if (j.type == JointType::full)
+        {
+            const auto* e = static_cast<const EulerJoint*>(c);
+            f = e->lambda_position();
+            t = e->lambda_rotation();
+        }
+        else
+        {
+            const auto* s = static_cast<const SixDOFConstraint*>(c);
+            f = s->GetTotalLambdaPosition() + s->GetTotalLambdaMotorTranslation();
+            t = s->GetTotalLambdaRotation() + s->GetTotalLambdaMotorRotation();
+        }
+        force = to_xr(f / m_last_dt);
+        torque = to_xr(t / m_last_dt);
+        return true;
+    }
+
+    // net276: группа тела после создания (разлом: куски перестают быть одной оболочкой)
+    void set_group(BodyId id, u32 group) override
+    {
+        const BodyID b = jolt_id(id);
+        if (b.IsInvalid())
+            return;
+        m_system.GetBodyInterface().SetCollisionGroup(
+            b, group ? CollisionGroup(m_group_filter, CollisionGroup::GroupID(group), 0) : CollisionGroup());
+    }
+
+    void joint_angles(JointId id, Fvector& angles) const override
+    {
+        angles.set(0.f, 0.f, 0.f);
+        if (!id.valid() || id.value >= m_joints.size() || !m_joints[id.value].constraint)
+            return;
+        if (m_joints[id.value].type == JointType::full)
+        {
+            const Vec3 a = static_cast<EulerJoint*>(m_joints[id.value].constraint.GetPtr())->ode_angles();
+            angles.set(a.GetX(), a.GetY(), a.GetZ());
+            return;
+        }
+        const auto* c = static_cast<const SixDOFConstraint*>(m_joints[id.value].constraint.GetPtr());
+        const Quat q = c->GetRotationInConstraintSpace(); // ребёнок относительно родителя
+        Quat swing, twist;
+        q.GetSwingTwist(swing, twist);
+        const float tx = 2.f * std::atan2(twist.GetX(), twist.GetW());
+        const float sy = 2.f * std::atan2(swing.GetY(), swing.GetW());
+        const float sz = 2.f * std::atan2(swing.GetZ(), swing.GetW());
+        // обратно в смысл ODE (см. jolt_limit): -tx, -sy, +sz по осям 2, 1, 0
+        switch (m_joints[id.value].type)
+        {
+        case JointType::hinge: angles.set(-tx, 0.f, 0.f); break;
+        case JointType::wheel: angles.set(-sy, -tx, 0.f); break;
+        case JointType::slider:
+        {
+            const RMat44 f1 = c->GetBody1()->GetCenterOfMassTransform() * c->GetConstraintToBody1Matrix();
+            const RMat44 f2 = c->GetBody2()->GetCenterOfMassTransform() * c->GetConstraintToBody2Matrix();
+            angles.set(-float(Vec3(f2.GetTranslation() - f1.GetTranslation()).Dot(f1.GetAxisX())), -tx, 0.f);
+            break;
+        }
+        default: angles.set(-tx, -sy, sz); break;
+        }
+    }
+
+    // net267: мотор оси сустава (см. IWorld::joint_motor). У Jolt углы ребёнка относительно
+    // родителя - цель скорости = -velocity ODE (как jolt_limit)
+    void joint_motor(JointId id, int axis, float force, float velocity) override
+    {
+        if (!id.valid() || id.value >= m_joints.size() || !m_joints[id.value].constraint)
+            return;
+        Constraint* c = m_joints[id.value].constraint.GetPtr();
+        const JointType type = m_joints[id.value].type;
+        if (type == JointType::full)
+        {
+            static_cast<EulerJoint*>(c)->set_motor(clampr(axis, 0, 2), std::max(force, 0.f), velocity);
+        }
+        else if (type != JointType::ball && type != JointType::fixed)
+        {
+            using EAxis = SixDOFConstraintSettings::EAxis;
+            auto* s = static_cast<SixDOFConstraint*>(c);
+            EAxis a = EAxis::RotationX;
+            if (type == JointType::slider && axis == 0)
+                a = EAxis::TranslationX;
+            else if (type == JointType::wheel && axis == 0)
+                a = EAxis::RotationY;
+            const bool linear = a == EAxis::TranslationX;
+            if (force <= 0.f || std::abs(velocity) < 1.0e-5f)
+            {
+                s->SetMotorState(a, EMotorState::Off);
+                s->SetMaxFriction(a, std::max(force, 0.f));
+            }
+            else
+            {
+                s->SetMaxFriction(a, 0.f);
+                MotorSettings& m = s->GetMotorSettings(a);
+                if (linear)
+                    m.SetForceLimit(force);
+                else
+                    m.SetTorqueLimit(force);
+                const int k = a == EAxis::RotationY ? 1 : 0;
+                if (linear)
+                {
+                    Vec3 t = s->GetTargetVelocityCS();
+                    t.SetComponent(k, -velocity);
+                    s->SetTargetVelocityCS(t);
+                }
+                else
+                {
+                    Vec3 t = s->GetTargetAngularVelocityCS();
+                    t.SetComponent(k, -velocity);
+                    s->SetTargetAngularVelocityCS(t);
+                }
+                s->SetMotorState(a, EMotorState::Velocity);
+            }
+        }
+        // будит только мотор, который крутит (ph_door открывает/закрывает); трение и
+        // «свободно» - нет: у ODE dParamFMax тоже не будит, а трупы меняют трение суставов
+        // каждый кадр (net270: прогон net269 - трупы не засыпали, 1800 вызовов за 5 с)
+        if (force > 0.f && std::abs(velocity) >= 1.0e-5f)
+            m_system.GetBodyInterface().ActivateConstraint(static_cast<TwoBodyConstraint*>(c));
     }
 
     // --- для слушателя контактов ---
@@ -752,6 +1655,7 @@ public:
 
 private:
     friend class JoltCharacter; // net248
+    friend class JoltVehicle; // net301
     BodyId add(const BodyCreationSettings& settings, EActivation activation)
     {
         BodyInterface& bi = m_system.GetBodyInterface();
@@ -788,8 +1692,16 @@ private:
     std::map<u16, RefConst<PhysicsMaterial>> m_materials;
     ContactHook m_hook{};
     void* m_hook_user{};
+    Ref<ShellGroupFilter> m_group_filter{new ShellGroupFilter}; // net263
+    struct Joint
+    {
+        Ref<Constraint> constraint;
+        JointType type{};
+    };
+    std::vector<Joint> m_joints; // net263: по JointId
     u32 m_contact_events{};
     float m_step_ms{};
+    float m_last_dt{}; // net276
 };
 
 // net248 (P4.1): персонаж CharacterVirtual. Шаг - как CharacterVirtual::ExtendedUpdate,
@@ -804,6 +1716,7 @@ public:
         Ref<CharacterVirtualSettings> s = new CharacterVirtualSettings;
         s->mShape = make_shape(d.radius, d.half_height, d.cylinder);
         s->mMaxSlopeAngle = ACos(Clamp(d.max_slope_cos, 0.f, 1.f));
+        m_slope_angle = s->mMaxSlopeAngle;
         s->mMass = d.mass;
         s->mMaxStrength = d.max_strength;
         s->mCharacterPadding = d.padding;
@@ -854,6 +1767,22 @@ public:
 
     void set_ignore(BodyId body) override { m_ignore = m_world.jolt_id(body); }
 
+    void set_max_slope(float slope_cos) override // net283
+    {
+        const float angle = ACos(Clamp(slope_cos, 0.f, 1.f));
+        if (std::abs(angle - m_slope_angle) < 1.0e-4f)
+            return;
+        m_slope_angle = angle;
+        m_cv->SetMaxSlopeAngle(angle);
+    }
+
+    void set_ramp_filter(bool (*is_ramp)(u16, void*), void* ctx, float ramp_slope_cos) override
+    {
+        m_ramp_filter = is_ramp;
+        m_ramp_ctx = ctx;
+        m_ramp_angle = ACos(Clamp(ramp_slope_cos, 0.f, 1.f));
+    }
+
     void update(const CharacterMove& mv, CharacterResult& out) override
     {
         TempAllocator& temp = *m_world.m_temp;
@@ -866,6 +1795,17 @@ public:
         const float dt = std::max(mv.dt, 1.0e-4f);
 
         m_cv->StartTrackingContactChanges();
+        // net274: на пандусе (касание с прошлого шага) - предел наклона пандуса
+        bool ramp = false;
+        if (m_ramp_filter)
+            for (const CharacterContact& c : m_cv->GetActiveContacts())
+                if (c.mHadCollision && !c.mWasDiscarded && m_ramp_filter(xr_material(c.mMaterial), m_ramp_ctx))
+                {
+                    ramp = true;
+                    break;
+                }
+        if (m_ramp_filter)
+            m_cv->SetMaxSlopeAngle(ramp ? m_ramp_angle : m_slope_angle);
         const Vec3 desired = to_jolt(mv.velocity);
         m_cv->SetLinearVelocity(m_cv->CancelVelocityTowardsSteepSlopes(desired));
         const RVec3 old_position = m_cv->GetPosition();
@@ -920,8 +1860,19 @@ public:
                     const Vec3 step_forward = dir * std::max(es.mWalkStairsMinStepForward, want_len - done_len);
                     const Vec3 step_test = dir * es.mWalkStairsStepForwardTest;
                     const RVec3 before = m_cv->GetPosition();
+                    // net274: порог в дверном проёме (7 см, Затон): подъём на полный шаг (0.45 м)
+                    // упирается головой в перемычку - тогда ещё раз, на высоту упора + 4 см
+                    float edge = 0.f;
+                    for (const CharacterContact& c : m_cv->GetActiveContacts())
+                        if (c.mHadCollision && !c.mWasDiscarded && m_cv->IsSlopeTooSteep(c.mSurfaceNormal) &&
+                            c.mSurfaceNormal.Dot(desired - c.mLinearVelocity) < 0.f)
+                            edge = std::max(edge, float(Vec3(c.mPosition - before).Dot(up)));
+                    const float low_step = std::min(mv.step_up, edge + 0.04f);
                     if (m_cv->WalkStairs(dt, Vec3(0.f, mv.step_up, 0.f), step_forward, step_test, es.mWalkStairsStepDownExtra,
-                            bp, ol, bf, sf, temp))
+                            bp, ol, bf, sf, temp) ||
+                        (edge > 0.f && low_step < mv.step_up - 0.05f &&
+                            m_cv->WalkStairs(dt, Vec3(0.f, low_step, 0.f), step_forward, step_test,
+                                es.mWalkStairsStepDownExtra, bp, ol, bf, sf, temp)))
                         stepped += float(Vec3(m_cv->GetPosition() - before).Dot(up));
                 }
             }
@@ -944,6 +1895,7 @@ public:
         out.ground_body = m_cv->GetGroundBodyID().IsInvalid() ? BodyId{} : JoltWorld::our_id(m_cv->GetGroundBodyID());
         out.ground_triangle = triangle(m_cv->GetGroundBodyID(), m_cv->GetGroundSubShapeID());
         out.stepped = stepped;
+        out.on_ramp = ramp || (m_ramp_filter && m_ramp_filter(out.ground_material, m_ramp_ctx));
         out.hit_count = 0;
         for (const CharacterContact& c : m_cv->GetActiveContacts())
         {
@@ -1005,11 +1957,219 @@ private:
     BodyID m_ignore;
     CharacterFilter m_filter{};
     void* m_filter_ctx{};
+    bool (*m_ramp_filter)(u16, void*){};
+    void* m_ramp_ctx{};
+    float m_ramp_angle{}, m_slope_angle{};
 };
 
 std::unique_ptr<ICharacter> JoltWorld::create_character(const CharacterDesc& desc)
 {
     return std::make_unique<JoltCharacter>(*this, desc);
+}
+
+// net301 (§2.9): машина - VehicleConstraint с WheeledVehicleController на теле кузова. Ограничение
+// и слушатель шага живут, пока жив объект; сопротивление воздуха - силой перед шагом машины.
+class JoltVehicle final : public IVehicle
+{
+public:
+    JoltVehicle(JoltWorld& world, BodyID chassis, const VehicleDesc& d) : m_world(world), m_chassis(chassis)
+    {
+        VehicleConstraintSettings vs;
+        const Vec3 up = to_jolt(d.up).NormalizedOr(Vec3::sAxisY());
+        const Vec3 fwd = to_jolt(d.forward).NormalizedOr(Vec3::sAxisZ());
+        m_forward = fwd;
+        vs.mUp = up;
+        vs.mForward = fwd;
+        vs.mMaxPitchRollAngle = d.max_pitch_roll;
+        for (const VehicleWheelDesc& w : d.wheels)
+        {
+            auto* ws = new WheelSettingsWV;
+            ws->mPosition = to_jolt(w.position);
+            ws->mSuspensionDirection = -up;
+            ws->mSteeringAxis = up;
+            ws->mWheelUp = up;
+            ws->mWheelForward = fwd;
+            ws->mSuspensionMinLength = w.suspension_min;
+            ws->mSuspensionMaxLength = std::max(w.suspension_max, w.suspension_min + 0.01f);
+            ws->mSuspensionSpring.mFrequency = w.frequency;
+            ws->mSuspensionSpring.mDamping = w.damping;
+            ws->mRadius = w.radius;
+            ws->mWidth = w.width;
+            ws->mMaxSteerAngle = w.max_steer;
+            ws->mMaxBrakeTorque = w.max_brake;
+            ws->mMaxHandBrakeTorque = w.max_hand_brake;
+            vs.mWheels.push_back(ws);
+        }
+        for (const auto& [l, r] : d.anti_roll)
+        {
+            VehicleAntiRollBar bar;
+            bar.mLeftWheel = l;
+            bar.mRightWheel = r;
+            bar.mStiffness = d.anti_roll_stiffness;
+            vs.mAntiRollBars.push_back(bar);
+        }
+        auto* cs = new WheeledVehicleControllerSettings;
+        cs->mEngine.mMaxTorque = d.max_torque;
+        cs->mEngine.mMinRPM = d.min_rpm;
+        cs->mEngine.mMaxRPM = d.max_rpm;
+        cs->mEngine.mInertia = d.engine_inertia;
+        if (!d.torque_curve.empty())
+        {
+            cs->mEngine.mNormalizedTorque.Clear();
+            for (const auto& [x, y] : d.torque_curve)
+                cs->mEngine.mNormalizedTorque.AddPoint(x, y);
+        }
+        cs->mTransmission.mMode = ETransmissionMode::Auto;
+        cs->mTransmission.mGearRatios.clear();
+        for (float g : d.gears)
+            cs->mTransmission.mGearRatios.push_back(g);
+        cs->mTransmission.mReverseGearRatios.clear();
+        for (float g : d.reverse)
+            cs->mTransmission.mReverseGearRatios.push_back(-std::abs(g));
+        cs->mTransmission.mShiftUpRPM = d.shift_up_rpm;
+        cs->mTransmission.mShiftDownRPM = d.shift_down_rpm;
+        cs->mTransmission.mClutchStrength = d.clutch_strength;
+        for (const VehicleDifferentialDesc& dd : d.differentials)
+        {
+            VehicleDifferentialSettings ds;
+            ds.mLeftWheel = dd.left;
+            ds.mRightWheel = dd.right;
+            ds.mDifferentialRatio = dd.ratio;
+            ds.mEngineTorqueRatio = dd.engine_torque_ratio;
+            ds.mLimitedSlipRatio = dd.limited_slip;
+            cs->mDifferentials.push_back(ds);
+        }
+        cs->mDifferentialLimitedSlipRatio = d.center_limited_slip;
+        vs.mController = cs;
+
+        BodyLockWrite lock(world.m_system.GetBodyLockInterface(), chassis);
+        if (!lock.Succeeded())
+            return;
+        Body& body = lock.GetBody();
+        m_constraint = new VehicleConstraint(body, vs);
+        m_tester = new VehicleCollisionTesterCastCylinder(layers::make(true, false, 0));
+        m_constraint->SetVehicleCollisionTester(m_tester);
+        // сцепление: μ земли по материалу, продольное - кулоново (см. VehicleDesc::tire_grip)
+        m_ground_mu.assign(d.wheels.size(), 1.f);
+        m_constraint->SetCombineFriction([this, fn = d.ground_friction, ctx = d.ground_friction_ctx](uint wheel,
+                                             float& io_long, float& io_lat, const Body& ground, const SubShapeID& sub) {
+            const float mu = fn ? fn(material_of(ground, sub), ctx) : ground.GetFriction();
+            if (wheel < m_ground_mu.size())
+                m_ground_mu[wheel] = mu;
+            io_long *= mu;
+            io_lat *= mu;
+        });
+        static_cast<WheeledVehicleController*>(m_constraint->GetController())
+            ->SetTireMaxImpulseCallback([this, grip = d.tire_grip](uint wheel, float& out_long, float& out_lat,
+                                            float suspension, float, float lateral, float, float, float) {
+                const float mu = wheel < m_ground_mu.size() ? m_ground_mu[wheel] : 1.f;
+                out_long = grip * mu * suspension;
+                out_lat = lateral * suspension;
+            });
+        const float drag = 0.5f * 1.2f * std::max(d.drag_area, 0.f);
+        if (drag > 0.f)
+            m_constraint->SetPreStepCallback([drag](VehicleConstraint& v, const PhysicsStepListenerContext&) {
+                Body* b = v.GetVehicleBody();
+                const Vec3 vel = b->GetLinearVelocity();
+                b->AddForce(-drag * vel.Length() * vel);
+            });
+        lock.ReleaseLock();
+        world.m_system.AddConstraint(m_constraint);
+        world.m_system.AddStepListener(m_constraint);
+    }
+
+    ~JoltVehicle() override
+    {
+        if (!m_constraint)
+            return;
+        m_world.m_system.RemoveStepListener(m_constraint);
+        m_world.m_system.RemoveConstraint(m_constraint);
+    }
+
+    void set_input(float forward, float right, float brake, float hand_brake) override
+    {
+        if (!m_constraint)
+            return;
+        auto* c = static_cast<WheeledVehicleController*>(m_constraint->GetController());
+        // net302: у Jolt руль +1 уводит к -X (его оси правые, «право» - к -X), у X-Ray право - +X
+        c->SetDriverInput(std::clamp(forward, -1.f, 1.f), -std::clamp(right, -1.f, 1.f),
+            std::clamp(brake, 0.f, 1.f), std::clamp(hand_brake, 0.f, 1.f));
+        // ручник не будит: стоящая на ручнике машина засыпает
+        if (forward != 0.f || right != 0.f || brake != 0.f)
+            m_world.m_system.GetBodyInterface().ActivateBody(m_chassis);
+    }
+
+    float forward_speed() const override
+    {
+        BodyLockRead lock(m_world.m_system.GetBodyLockInterface(), m_chassis);
+        if (!lock.Succeeded())
+            return 0.f;
+        const Body& b = lock.GetBody();
+        return (b.GetRotation().Conjugated() * b.GetLinearVelocity()).Dot(m_forward);
+    }
+
+    float engine_rpm() const override
+    {
+        return m_constraint ?
+            static_cast<const WheeledVehicleController*>(m_constraint->GetController())->GetEngine().GetCurrentRPM() :
+            0.f;
+    }
+
+    int gear() const override
+    {
+        return m_constraint ? static_cast<const WheeledVehicleController*>(m_constraint->GetController())
+                                  ->GetTransmission()
+                                  .GetCurrentGear() :
+                              0;
+    }
+
+    u32 wheel_count() const override { return m_constraint ? u32(m_constraint->GetWheels().size()) : 0; }
+    bool wheel_contact(u32 i) const override { return i < wheel_count() && m_constraint->GetWheel(i)->HasContact(); }
+    float wheel_suspension(u32 i) const override
+    {
+        return i < wheel_count() ? m_constraint->GetWheel(i)->GetSuspensionLength() : 0.f;
+    }
+
+    void wheel_state(u32 i, float& steer, float& angle, float& spin) const override
+    {
+        steer = angle = spin = 0.f;
+        if (i >= wheel_count())
+            return;
+        const Wheel* w = m_constraint->GetWheel(i);
+        steer = w->GetSteerAngle();
+        angle = w->GetRotationAngle();
+        spin = w->GetAngularVelocity();
+    }
+
+    void wheel_transform(u32 i, Fmatrix& out) const override
+    {
+        out.identity();
+        if (i >= wheel_count())
+            return;
+        const RMat44 m = m_constraint->GetWheelWorldTransform(i, Vec3::sAxisX(), Vec3::sAxisY());
+        const Vec3 x = m.GetAxisX(), y = m.GetAxisY(), z = m.GetAxisZ();
+        const RVec3 p = m.GetTranslation();
+        out.i.set(x.GetX(), x.GetY(), x.GetZ());
+        out.j.set(y.GetX(), y.GetY(), y.GetZ());
+        out.k.set(z.GetX(), z.GetY(), z.GetZ());
+        out.c.set(float(p.GetX()), float(p.GetY()), float(p.GetZ()));
+    }
+
+private:
+    JoltWorld& m_world;
+    BodyID m_chassis;
+    Vec3 m_forward{Vec3::sAxisZ()};
+    Ref<VehicleConstraint> m_constraint;
+    Ref<VehicleCollisionTester> m_tester;
+    std::vector<float> m_ground_mu; // μ земли под колесом на этом шаге
+};
+
+std::unique_ptr<IVehicle> JoltWorld::create_vehicle(BodyId chassis, const VehicleDesc& desc)
+{
+    const BodyID id = jolt_id(chassis);
+    if (id.IsInvalid())
+        return nullptr;
+    return std::make_unique<JoltVehicle>(*this, id, desc);
 }
 
 void ContactListenerImpl::OnContactAdded(const Body& b1, const Body& b2, const ContactManifold& m, ContactSettings& s)
@@ -1024,4 +2184,69 @@ void ContactListenerImpl::OnContactPersisted(const Body& b1, const Body& b2, con
 } // namespace
 
 std::unique_ptr<IWorld> create_jolt_world(const WorldDesc& desc) { return std::make_unique<JoltWorld>(desc); }
+
+ResolveBoxResult resolve_box(
+    const IWorld& world, Fmatrix& xform, const Fvector& half, float max_shift, BoxContactFilter ignore, void* ctx)
+{
+    constexpr float resolve_depth = 0.01f;
+    constexpr u32 max_hits = 64, max_iterations = 32;
+    ResolveBoxResult r;
+    const Fvector start = xform.c;
+    Fvector best = start;
+    float best_depth = flt_max;
+    // шаг за итерацию - не больше размера бокса: из толстой стены не выпрыгиваем на другую сторону
+    const float max_step = std::max(std::max(half.x, std::max(half.y, half.z)), 0.1f);
+    IWorld::BodyContact c[max_hits];
+    u32 stall = 0; // итерации без улучшения: зажат - дальше не ищем
+    for (r.iterations = 1; r.iterations <= max_iterations; ++r.iterations)
+    {
+        u32 n = world.collide_box_hits(xform, half, true, true, c, max_hits);
+        float deepest = 0.f;
+        u32 kept = 0;
+        for (u32 i = 0; i < n; ++i)
+        {
+            if (c[i].depth <= 0.f || (ignore && ignore(c[i], ctx)))
+                continue;
+            deepest = std::max(deepest, c[i].depth);
+            c[kept++] = c[i];
+        }
+        if (deepest < best_depth - 0.001f)
+        {
+            best_depth = deepest;
+            best = xform.c;
+            stall = 0;
+        }
+        else if (++stall >= 6)
+            break;
+        if (deepest < resolve_depth)
+        {
+            r.resolved = true;
+            break;
+        }
+        if (r.iterations == max_iterations)
+            break;
+        // сдвиг d: для каждого касания dot(n, d) >= depth; проекции по очереди
+        Fvector d{0.f, 0.f, 0.f};
+        for (int pass = 0; pass < 8; ++pass)
+            for (u32 i = 0; i < kept; ++i)
+            {
+                const float need = c[i].depth - c[i].normal.dotproduct(d);
+                if (need > 0.f)
+                    d.mad(c[i].normal, need);
+            }
+        const float len = d.magnitude();
+        if (len < EPS_L)
+            break; // касания противоположны - зажат
+        if (len > max_step)
+            d.mul(max_step / len);
+        xform.c.add(d);
+        if (xform.c.distance_to(start) > max_shift)
+            break;
+    }
+    if (!r.resolved)
+        xform.c = best;
+    r.depth = best_depth;
+    r.shift.sub(xform.c, start);
+    return r;
+}
 } // namespace ph

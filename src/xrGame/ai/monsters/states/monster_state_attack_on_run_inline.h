@@ -93,8 +93,8 @@ bool ATTACK_ON_RUN_STATE::check_control_start_conditions(ControlCom::EControlTyp
     return true;
 }
 
-#include "level_debug.h"
-#include "debug_text_tree.h"
+#include "debug/level_debug.h"
+#include "debug/ai/debug_text_tree.h"
 
 TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::set_movement_phaze(phaze const new_phaze)
@@ -416,7 +416,7 @@ void ATTACK_ON_RUN_STATE::select_prepare_fallback_target()
     m_target = ai().level_graph().vertex_position(m_target_vertex);
 }
 
-#include "ai_debug_variables.h"
+#include "debug/ai/ai_debug_variables.h"
 
 TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::update_try_min_time()

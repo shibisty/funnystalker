@@ -1,6 +1,6 @@
 #pragma once
 #include "xrEngine/EffectorPP.h"
-#include "CameraEffector.h"
+#include "effects/CameraEffector.h"
 #include "xrEngine/CameraManager.h"
 
 class CVampirePPEffector : public CEffectorPP

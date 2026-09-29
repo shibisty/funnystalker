@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "PHDestroyableNotificate.h"
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Level.h"
 #include "xrServer_Object_Base.h"

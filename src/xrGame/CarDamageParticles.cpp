@@ -2,10 +2,10 @@
 #include "CarDamageParticles.h"
 #ifdef DEBUG
 
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"

@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "level_changer.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "Actor.h"
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"

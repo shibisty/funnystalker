@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "WeaponRevolver.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "Actor.h"
 
 CWeaponRevolver::CWeaponRevolver()

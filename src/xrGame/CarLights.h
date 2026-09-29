@@ -36,6 +36,7 @@ public:
     void TurnOnHeadLights();
     void TurnOffHeadLights();
     bool IsLight(u16 bone_id);
+    bool HeadLightsOn() const; // net255: горит ли хоть одна (для сети)
     bool findLight(u16 bone_id, SCarLight*& light);
     CCarLights();
     ~CCarLights();

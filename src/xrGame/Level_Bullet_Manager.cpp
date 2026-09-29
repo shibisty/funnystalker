@@ -14,7 +14,7 @@
 #include "Include/xrRender/Kinematics.h"
 
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 #define HIT_POWER_EPSILON 0.05f

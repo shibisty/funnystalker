@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "ini_id_loader.h"
-#include "ini_table_loader.h"
+#include "utils/ini_id_loader.h"
+#include "utils/ini_table_loader.h"
 
 #include "character_info_defs.h"
 

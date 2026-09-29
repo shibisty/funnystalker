@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level.h"
 #include "GamePersistent.h"
@@ -16,10 +16,11 @@
 #include "xrPhysics/PHReqComparer.h"
 #include "physics_game.h" // net252
 #include "entity_alive.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrPhysics/DamageSource.h"
 #include "Hit.h"
+#include "xrPhysics/IColisiondamageInfo.h" // net299
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/WallMarkArray.h"
@@ -291,6 +292,40 @@ void TContactShotMark(CDB::TRI* T, ph::ContactGeom& contact)
 // персонаж в контакте (UpdateDynamicDamage) и отдавал игре через CollisionDamageInfo - только
 // когда кадр ИИ звал Calculate; здесь - сразу после шага физики. Урон - на сервере, толчок -
 // у того, кто ведёт персонажа. Дальше отсюда же - падение и подъём (рэгдолл, P3).
+namespace
+{
+// net299 (P5): данные удара для колбэка броска (ICollisionHitCallback полтергейста): у ODE их даёт
+// персонаж (CPHSimpleCharacter::SCollisionDamageInfo), у удара предметом Jolt - этот вид
+class ImpactDamageInfo final : public ICollisionDamageInfo
+{
+public:
+    ImpactDamageInfo(IGameObject* who, float speed, const Fvector& dir, const Fvector& pos)
+        : m_who(who), m_speed(speed), m_dir(dir), m_pos(pos) {}
+    float ContactVelocity() const override { return m_speed; }
+    void HitDir(Fvector& dir) const override { dir = m_dir; }
+    const Fvector& HitPos() const override { return m_pos; }
+    u16 DamageInitiatorID() const override { return m_who ? m_who->ID() : u16(-1); }
+    IGameObject* DamageInitiator() const override { return m_who; }
+    ALife::EHitType HitType() const override { return ALife::eHitTypeStrike; }
+    ICollisionHitCallback* HitCallback() const override { return nullptr; }
+    void Reinit() override { m_initiated = false; }
+    void SetInitiated() override { m_initiated = true; }
+    bool IsInitiated() const override { return m_initiated; }
+    bool GetAndResetInitiated() override
+    {
+        const bool r = m_initiated;
+        m_initiated = false;
+        return r;
+    }
+
+private:
+    IGameObject* m_who;
+    float m_speed;
+    Fvector m_dir, m_pos;
+    bool m_initiated{};
+};
+} // namespace
+
 void CharacterObjectImpact(IPhysicsShellHolder* character, IPhysicsShellHolder* object, float contact_speed,
     const Fvector& position, const Fvector& dir, float impulse)
 {
@@ -303,25 +338,38 @@ void CharacterObjectImpact(IPhysicsShellHolder* character, IPhysicsShellHolder* 
     if (!mc || !mc->CharacterExist())
         return;
     auto* thing = static_cast<CPhysicsShellHolder*>(object);
+    support->knock_measure("object", ALife::eHitTypePhysicStrike, impulse, thing); // net290
     const bool server = OnServer();
     if ((server || ea->Local()) && impulse > 0.f)
         mc->ApplyImpulse(dir, impulse);
-    const float lost = mc->CrashHealthLost(contact_speed);
-    static u32 logged = 0;
-    if (logged < 16)
-    {
-        ++logged;
-        Msg("~ [ph] jolt impact: [%s] -> [%s] speed %.1f m/s, health %.3f, impulse %.1f", thing->cName().c_str(),
-            ea->cName().c_str(), contact_speed, lost, impulse);
-    }
-    if (!server || lost <= 0.f)
-        return;
+    float lost = mc->CrashHealthLost(contact_speed);
     IGameObject* who = thing;
     if (IDamageSource* ds = thing->cast_IDamageSource())
         if (IGameObject* initiator = Level().Objects.net_Find(ds->Initiator()))
             who = initiator;
+    // net299 (P5): брошенное телекинезом (полтергейст: SCollisionHitCallback) - урон решает колбэк броска, как у
+    // ODE в CPHMovementControl::Calculate: m_pmt_object_collision_damage при скорости выше половины порога; колбэк
+    // снимает себя сам. Без этого удар шёл по общей формуле скорости - бросок в 10 м/с ниже порога 12 не ранил
+    bool initiated = false;
+    const bool thrown = thing->get_collision_hit_callback() != nullptr;
+    if (thrown && server)
+    {
+        ImpactDamageInfo di(who, contact_speed, dir, position);
+        float cs = contact_speed;
+        thing->get_collision_hit_callback()->call(ea, mc->MinCrashSpeed(), mc->MaxCrashSpeed(), cs, lost, &di);
+        initiated = di.IsInitiated();
+    }
+    static u32 logged = 0;
+    if (logged < 16 || (thrown && logged < 48))
+    {
+        ++logged;
+        Msg("~ [ph] jolt impact%s: [%s] -> [%s] speed %.1f m/s, health %.3f, impulse %.1f", thrown ? " (thrown)" : "",
+            thing->cName().c_str(), ea->cName().c_str(), contact_speed, lost, impulse);
+    }
+    if (!server || lost <= 0.f)
+        return;
     Fvector hit_dir = dir;
-    SHit hit(lost, hit_dir, who, mc->ContactBone(), position, 0.f, ALife::eHitTypeStrike, 0.f, false);
+    SHit hit(lost, hit_dir, who, mc->ContactBone(), position, 0.f, ALife::eHitTypeStrike, 0.f, initiated);
     ea->Hit(&hit);
 }
 

@@ -6,6 +6,8 @@ void CPHIsland::Step(dReal step)
 {
     if (!m_flags.is_active())
         return;
+    if (!nb && !nj) // net325: empty island (a character without an ODE body) - nothing to solve
+        return;
     // dWorldStepFast1	(DWorld(),	fixed_step,	phIterations/*+Random.randI(0,phIterationCycle)*/);
     if (m_flags.is_exact_integration_prefeared() && nj < max_joint_allowed_for_exeact_integration)
         dWorldStep(DWorld(), fixed_step);

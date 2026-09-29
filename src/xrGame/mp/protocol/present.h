@@ -26,6 +26,8 @@ enum class PresentOp : u8
     remove_complex_effector,
     set_actor_position,
     set_actor_direction,
+    start_tutorial, // net319: подсказка game_tutorials.xml у клиента (Lua её - намерениями на сервер)
+    stop_tutorial,
 };
 
 [[nodiscard]] constexpr bool wire_valid(PresentOp op) noexcept
@@ -49,7 +51,9 @@ enum class PresentOp : u8
     case PresentOp::add_complex_effector:
     case PresentOp::remove_complex_effector:
     case PresentOp::set_actor_position:
-    case PresentOp::set_actor_direction:     return true;
+    case PresentOp::set_actor_direction:
+    case PresentOp::start_tutorial:
+    case PresentOp::stop_tutorial:           return true;
     }
     return false;
 }
@@ -91,6 +95,8 @@ struct PresentCmd
         case PresentOp::remove_complex_effector: ar(id); break;
         case PresentOp::set_actor_position:      ar(pos); break;
         case PresentOp::set_actor_direction:     ar(f1); break;
+        case PresentOp::start_tutorial:          ar(name, id); break; // net321: id - номер показа
+        case PresentOp::stop_tutorial:           ar(name); break;
         }
     }
 

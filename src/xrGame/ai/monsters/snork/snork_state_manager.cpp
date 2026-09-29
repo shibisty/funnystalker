@@ -8,7 +8,7 @@
 #include "ai/monsters/control_path_builder_base.h"
 
 #include "Level.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "ai/monsters/states/monster_state_rest.h"
 #include "ai/monsters/states/monster_state_attack.h"
 #include "ai/monsters/states/monster_state_panic.h"

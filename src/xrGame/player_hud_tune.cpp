@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "player_hud.h"
 #include "Level.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "xrEngine/xr_input.h"
 #include "HUDManager.h"
 #include "HudItem.h"
@@ -9,7 +9,7 @@
 #include "xrEngine/CameraManager.h"
 #include "xrEngine/FDemoRecord.h"
 #include "xrUICore/ui_base.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "xrEngine/GameFont.h"
 #include "player_hud_tune.h"
 

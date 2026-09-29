@@ -21,7 +21,7 @@
 #include "level_path_builder.h"
 
 #ifndef MASTER_GOLD
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // MASTER_GOLD
 
 static const u32 fail_check_time = 1000;

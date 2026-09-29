@@ -12,7 +12,7 @@ namespace ph
 namespace
 {
 constexpr u32 file_magic = 0x534a5258; // "XRJS"
-constexpr u32 file_format = 1;
+constexpr u32 file_format = 2; // net314: смотрящие вниз - с обратной копией
 
 struct FileHeader
 {
@@ -40,20 +40,37 @@ LevelStaticKey level_static_key(const Fvector* verts, u32 vert_count, const CDB:
     return {crc, vert_count, tri_count};
 }
 
+bool level_static_two_sided(const Fvector* verts, const CDB::TRI& tri)
+{
+    Fvector n;
+    n.mknormal_non_normalized(verts[tri.verts[0]], verts[tri.verts[1]], verts[tri.verts[2]]);
+    const float len = n.magnitude();
+    return len > 1.0e-12f && n.y < two_sided_normal_y * len;
+}
+
 BodyId add_level_static_mesh(IWorld& world, const Fvector* verts, u32 vert_count, const CDB::TRI* tris, u32 tri_count)
 {
-    std::vector<u32> indices(size_t(tri_count) * 3);
-    std::vector<u16> materials(tri_count);
-    std::vector<u32> user(tri_count);
+    std::vector<u32> indices;
+    std::vector<u16> materials;
+    std::vector<u32> user;
+    indices.reserve(size_t(tri_count) * 3);
+    materials.reserve(tri_count);
+    user.reserve(tri_count);
+    const auto add = [&](u32 t, bool reversed) {
+        indices.push_back(tris[t].verts[0]);
+        indices.push_back(tris[t].verts[reversed ? 2 : 1]);
+        indices.push_back(tris[t].verts[reversed ? 1 : 2]);
+        materials.push_back(u16(tris[t].material));
+        user.push_back(t); // и у копии - номер TRI: материал, флаги, колбэк следа - те же
+    };
     for (u32 t = 0; t < tri_count; ++t)
     {
-        indices[t * 3 + 0] = tris[t].verts[0];
-        indices[t * 3 + 1] = tris[t].verts[1];
-        indices[t * 3 + 2] = tris[t].verts[2];
-        materials[t] = u16(tris[t].material);
-        user[t] = t;
+        add(t, false);
+        if (level_static_two_sided(verts, tris[t]))
+            add(t, true);
     }
-    return world.add_static_mesh(verts, vert_count, indices.data(), materials.data(), tri_count, user.data());
+    return world.add_static_mesh(
+        verts, vert_count, indices.data(), materials.data(), u32(materials.size()), user.data());
 }
 
 bool pack_level_static(const IWorld& world, BodyId body, const LevelStaticKey& key, std::vector<u8>& file)
@@ -90,7 +107,10 @@ LevelStaticInfo add_level_static(IWorld& world, const Fvector* verts, u32 vert_c
     LevelStaticInfo info;
     std::set<u16> used;
     for (u32 t = 0; t < tri_count; ++t)
+    {
         used.insert(u16(tris[t].material));
+        info.two_sided += level_static_two_sided(verts, tris[t]) ? 1 : 0;
+    }
     info.materials = u32(used.size());
 
     LevelStaticKey key{0, vert_count, tri_count};

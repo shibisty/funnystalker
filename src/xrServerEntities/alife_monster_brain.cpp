@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_monster_brain.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #include "Common/object_broker.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 
@@ -23,7 +23,7 @@
 #include "movement_manager_space.h"
 #include "alife_smart_terrain_registry.h"
 #include "alife_time_manager.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 
 CALifeMonsterBrain::CALifeMonsterBrain(object_type* object)
 {

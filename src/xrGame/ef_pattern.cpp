@@ -11,7 +11,7 @@
 #include "ef_primary.h"
 #include "ai_space.h"
 #include "Common/object_broker.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "ef_storage.h"
 
 CPatternFunction::CPatternFunction(LPCSTR caFileName, CEF_Storage* storage) : CBaseFunction(storage)

@@ -22,6 +22,7 @@ struct LevelStaticInfo
     bool from_cache{};
     bool cache_written{};
     u32 materials{}; // разных материалов (лимит Jolt на сетку - 32)
+    u32 two_sided{}; // net314: треугольников с обратной копией
     float key_ms{}; // crc32 модели
     float build_ms{}; // сборка сетки или загрузка кэша
     u64 cache_bytes{};
@@ -41,6 +42,13 @@ struct LevelStaticKey
     u32 tri_count{};
 };
 LevelStaticKey level_static_key(const Fvector* verts, u32 vert_count, const CDB::TRI* tris, u32 tri_count);
+// net314: треугольники Jolt в симуляции односторонние, у ODE (tri-collider X-Ray) - двусторонние:
+// решётка пола, сделанная одной плоскостью лицом вниз, для ODE - пол, для Jolt - ничто (ящик
+// проваливался под решётку; капсула актёра стояла - CharacterVirtual видит обратные стороны).
+// Треугольник, смотрящий вниз круче two_sided_normal_y (нормаль по mknormal X-Ray), идёт в сетку
+// ещё и обратной копией (с тем же номером TRI). Стены и полы - как были
+constexpr float two_sided_normal_y = -0.3f;
+bool level_static_two_sided(const Fvector* verts, const CDB::TRI& tri);
 // Сетка из CDB: материал - TRI::material, данные треугольника - номер TRI
 BodyId add_level_static_mesh(IWorld& world, const Fvector* verts, u32 vert_count, const CDB::TRI* tris, u32 tri_count);
 // Содержимое файла кэша и обратно; unpack проверяет ключ, версии и crc32 содержимого

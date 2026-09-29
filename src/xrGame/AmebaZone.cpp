@@ -6,8 +6,8 @@
 #include "xrEngine/xr_collide_form.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PhysicsShellHolder.h"
-#include "PHMovementControl.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "entity_alive.h"
 
 CAmebaZone::CAmebaZone() : m_fVelocityLimit(1.f) {}

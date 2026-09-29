@@ -12,12 +12,16 @@
 // Добавили PlayerMsg без msg_traits - не соберётся (неполный тип); добавили
 // нагрузку без обработчика - не соберётся (static_assert в receive).
 #include "codec.h"
+#include "condition.h" // net316
+#include "item_effect.h" // net313
 #include "pda.h"
 #include "present.h"
 #include "talk.h"
 #include "trade.h"
+#include "tutorial.h" // net319
 #include "upgrade.h"
 #include "use.h"
+#include "vehicle.h" // net255
 
 #ifdef _MSC_VER
 #    pragma warning(push, 2)
@@ -41,6 +45,10 @@ enum class PlayerMsg : u8
     trade,
     present,
     upgrade,
+    vehicle_input, // net255
+    item_effect, // net313
+    condition, // net316
+    tutorial, // net319
     count_ // не сообщение: число сообщений
 };
 
@@ -123,6 +131,42 @@ struct msg_traits<PlayerMsg::upgrade>
     static constexpr pcstr name = "upgrade";
     using to_server = UpgradeIntent;
     using to_client = UpgradeView;
+};
+
+template <>
+struct msg_traits<PlayerMsg::vehicle_input>
+{
+    static constexpr u16 event = static_cast<u16>(GE_PLAYER_VEHICLE);
+    static constexpr pcstr name = "vehicle";
+    using to_server = VehicleInput;
+    using to_client = none;
+};
+
+template <>
+struct msg_traits<PlayerMsg::item_effect>
+{
+    static constexpr u16 event = static_cast<u16>(GE_PLAYER_ITEM_EFFECT);
+    static constexpr pcstr name = "item_effect";
+    using to_server = none;
+    using to_client = ItemEffect;
+};
+
+template <>
+struct msg_traits<PlayerMsg::condition>
+{
+    static constexpr u16 event = static_cast<u16>(GE_PLAYER_CONDITION);
+    static constexpr pcstr name = "condition";
+    using to_server = none;
+    using to_client = ConditionChange;
+};
+
+template <>
+struct msg_traits<PlayerMsg::tutorial>
+{
+    static constexpr u16 event = static_cast<u16>(GE_PLAYER_TUTORIAL);
+    static constexpr pcstr name = "tutorial";
+    using to_server = TutorialIntent;
+    using to_client = none;
 };
 
 // ------------------------------------------------------------------ реестр

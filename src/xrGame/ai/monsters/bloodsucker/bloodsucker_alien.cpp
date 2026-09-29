@@ -3,7 +3,7 @@
 #include "bloodsucker.h"
 #include "Level.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Inventory.h"
 #include "HudItem.h"
 #include "xrEngine/CustomHUD.h"

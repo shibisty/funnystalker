@@ -11,7 +11,7 @@
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "script_bind_macroses.h"
 
-#include "xr_time.h"
+#include "utils/xr_time.h"
 #include "character_info_defs.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "game_location_selector.h"

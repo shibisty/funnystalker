@@ -15,16 +15,16 @@
 #include "xrCore/Threading/ScopeLock.hpp"
 #include "ai/ai_monsters_misc.h"
 #include "Weapon.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "script_entity_action.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "Inventory.h"
 #include "HudItem.h"
 #include "Artefact.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "cover_evaluators.h"
 #include "xrServer.h"
@@ -48,7 +48,7 @@
 #include "object_handler_planner.h"
 #include "object_handler_space.h"
 #include "memory_manager.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #include "sight_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
@@ -62,7 +62,7 @@
 #include "stalker_sound_data_visitor.h"
 #include "ai_stalker_space.h"
 #include "mt_config.h"
-#include "EffectorShot.h"
+#include "effects/EffectorShot.h"
 #include "visual_memory_manager.h"
 #include "sound_memory_manager.h"
 #include "hit_memory_manager.h"
@@ -860,7 +860,8 @@ void CAI_Stalker::net_Export(NET_Packet& P)
     P.w_float(GetfHealth());
 
     P.w_u32(N.dwTimeStamp);
-    P.w_u8(0);
+    // net291: бит 0 - сбит с ног (лежит в рэгдолле), марионетка ложится и встаёт по нему
+    P.w_u8(character_physics_support() && character_physics_support()->knocked() ? 1 : 0);
     P.w_vec3(N.p_pos);
     P.w_float /*w_angle8*/ (N.o_model);
     P.w_float /*w_angle8*/ (N.o_torso.yaw);
@@ -958,6 +959,8 @@ void CAI_Stalker::net_Import(NET_Packet& P)
     id_Team = P.r_u8();
     id_Squad = P.r_u8();
     id_Group = P.r_u8();
+    if (character_physics_support() && g_Alive()) // net291
+        character_physics_support()->knock_remote((flags & 1) != 0);
 
     GameGraph::_GRAPH_ID graph_vertex_id = movement().game_dest_vertex_id();
     P.r(&graph_vertex_id, sizeof(GameGraph::_GRAPH_ID));
@@ -1144,9 +1147,12 @@ void CAI_Stalker::UpdateCL()
     START_PROFILE("stalker/client_update")
     VERIFY2(PPhysicsShell() || getEnabled(), cName().c_str());
 
+    // net291: сбитый с ног лежит в рэгдолле - ни предметов, ни взгляда, ни шагов
+    const bool knocked = character_physics_support() && character_physics_support()->knocked();
+
     // Марионетка: планировщик предметов не работает - предмет в руках, его
     // состояние и strapped_mode приходят с хоста.
-    if (g_Alive() && !Remote())
+    if (g_Alive() && !Remote() && !knocked)
     {
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
@@ -1192,7 +1198,7 @@ void CAI_Stalker::UpdateCL()
     m_pPhysics_support->in_UpdateCL();
     STOP_PROFILE
 
-    if (g_Alive())
+    if (g_Alive() && !knocked)
     {
         START_PROFILE("stalker/client_update/sight_manager")
         VERIFY(!m_pPhysicsShell);
@@ -1493,7 +1499,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
         if (g_ai_stalker_remote == 2 && !Remote())
             stalker_sim::tick(*this, DT);
     }
-    else
+    else if (!character_physics_support()->knocked()) // net291: сбитый с ног не думает
     {
         simulate(DT);
     }

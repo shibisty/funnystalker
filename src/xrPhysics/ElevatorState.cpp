@@ -87,11 +87,11 @@ void CElevatorState::SwitchState(Estate new_state)
     VERIFY(m_character);
     if ((m_state != clbClimbingUp && m_state != clbClimbingDown) &&
         (new_state == clbClimbingUp || new_state == clbClimbingDown))
-        dBodySetGravityMode(m_character->get_body(), 0);
+        m_character->SetBodyGravity(false); // net324: body of a character without ODE too
 
     if ((new_state != clbClimbingUp && new_state != clbClimbingDown) &&
         (m_state == clbClimbingUp || m_state == clbClimbingDown))
-        dBodySetGravityMode(m_character->get_body(), 1);
+        m_character->SetBodyGravity(true);
 
     // if(new_state==clbDepart) InitDepart();
     NewState();

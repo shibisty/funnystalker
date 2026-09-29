@@ -9,11 +9,7 @@ void CPHSimpleCharacter::UpdateStaticDamage(dContact* c, SGameMtl* tri_material,
     dReal mag = 0.f;
     if (tri_material->Flags.test(SGameMtl::flPassable))
     {
-        // net247: у плавного актёра в воду - по нормали, как у твёрдых: бег по луже не
-        // «приземление» (скорость удара > 4 давала mcLanding, тряску камеры, а выше 14 - урон)
-        const bool normal_only = ph_console::ph_actor_smooth && CastActorCharacter() &&
-            tri_material->Flags.test(SGameMtl::flLiquid);
-        mag = (normal_only ? norm_prg : _sqrt(smag)) * tri_material->fBounceDamageFactor;
+        mag = _sqrt(smag) * tri_material->fBounceDamageFactor;
     }
     else
     {

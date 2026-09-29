@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "xrCore/frame_census.h" // net224
 #include "alife_update_manager.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
 #include "alife_graph_registry.h"

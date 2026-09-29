@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_spawn_registry.h"
-#include "Random.hpp"
+#include "utils/Random.hpp"
 
 IC bool CALifeSpawnRegistry::enabled_spawn(CSE_Abstract& abstract) const
 {

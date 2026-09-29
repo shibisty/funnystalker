@@ -3,6 +3,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/IPHStaticGeomShell.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net323: осколки на Jolt
 #include "xrServerEntities/xrMessages.h"
 
 #include "xrEngine/xr_collide_form.h"
@@ -134,7 +135,8 @@ void CBreakableObject::CreateBroken()
 {
     phys_shell_verify_object_model(*this);
     processing_activate();
-    m_Shell = P_create_splited_Shell();
+    // net323 (§2.12): осколки - Jolt (P_create_ShardsShell), иначе ODE, как было
+    m_Shell = P_create_ShardsShell(smart_cast<IKinematics*>(Visual()));
     m_Shell->preBuild_FromKinematics(smart_cast<IKinematics*>(Visual()));
     m_Shell->mXFORM.set(XFORM());
     // m_Shell->SetAirResistance(0.002f*skel_airr_lin_factor,
@@ -151,6 +153,7 @@ void CBreakableObject::CreateBroken()
     Fobb b;
     Visual()->getVisData().box.getradius(b.m_halfsize);
     m_Shell->SetMaxAABBRadius(_max(_max(b.m_halfsize.x, b.m_halfsize.y), b.m_halfsize.z) * 2.f); //+2.f
+    P_shards_shell_built(m_Shell); // net323: осколки Jolt - только статика, как CPHSplitedShell
 }
 
 void CBreakableObject::ActivateBroken()
@@ -213,6 +216,8 @@ void CBreakableObject::Break()
     }
     m_break_time = Device.dwTimeGlobal;
     SheduleRegister();
+    Msg("~ net323 glass [%s]: broken, %u shards on %s", cName().c_str(), u32(el_num),
+        P_is_jolt_shell(m_pPhysicsShell) ? "Jolt" : "ODE");
 }
 
 void CBreakableObject::SendDestroy()

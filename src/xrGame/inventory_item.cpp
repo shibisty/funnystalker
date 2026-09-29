@@ -23,7 +23,7 @@
 #include "xrNetServer/NET_Messages.h"
 
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 #define ITEM_REMOVE_TIME 30000

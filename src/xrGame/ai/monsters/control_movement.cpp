@@ -2,8 +2,8 @@
 #include "control_movement.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
-#include "PHMovementControl.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 
 void CControlMovement::reinit()
 {

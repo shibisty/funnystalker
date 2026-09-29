@@ -29,6 +29,9 @@ public:
     void update();
     IC bool is_enabled() { return !!flags.test(fl_use_death_motion); }
     void play();
+    // net287: удар во время анимации смерти - сразу рэгдолл (удар пойдёт в тела, а не пропадёт
+    // под анимацией); true - анимация остановлена
+    bool force_ragdoll();
 
 private:
     virtual void move_update() = 0;

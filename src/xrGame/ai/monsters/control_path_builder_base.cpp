@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "ai/monsters/control_path_builder_base.h"
 #include "basemonster/base_monster.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "cover_evaluators.h"
 #include "level_path_manager.h"
 #include "detail_path_manager.h"

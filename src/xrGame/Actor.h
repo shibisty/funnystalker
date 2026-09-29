@@ -9,7 +9,7 @@
 #include "fire_disp_controller.h"
 #include "entity_alive.h"
 #include "game_news.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "InventoryOwner.h"
 #include "xrEngine/StatGraph.h"

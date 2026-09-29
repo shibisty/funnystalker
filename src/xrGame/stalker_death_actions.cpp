@@ -19,7 +19,7 @@
 #include "Weapon.h"
 #include "xrEngine/xr_level_controller.h"
 #include "clsid_game.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "WeaponMagazined.h"
 
 using namespace StalkerDecisionSpace;

@@ -363,10 +363,15 @@ void CUISequenceSimpleItem::OnKeyboardPress(int dik)
         bool b = IsBinded(itm.m_action, dik);
         if (b)
         {
-            luabind::functor<void> functor_to_call;
-            [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(itm.m_functor.c_str(), functor_to_call);
-            THROW3(functor_exists, "Cannot find script function described in tutorial item ", itm.m_functor.c_str());
-            functor_to_call();
+            if (m_owner->Remote()) // net319: у клиента - намерение на сервер
+                m_owner->CallLua(itm.m_functor);
+            else
+            {
+                luabind::functor<void> functor_to_call;
+                [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(itm.m_functor.c_str(), functor_to_call);
+                THROW3(functor_exists, "Cannot find script function described in tutorial item ", itm.m_functor.c_str());
+                functor_to_call();
+            }
 
             if (itm.m_bfinalize)
             {

@@ -7,7 +7,7 @@
 #include "BastArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 
 CBastArtefact::CBastArtefact(void) : m_pHitedEntity(nullptr)
 {

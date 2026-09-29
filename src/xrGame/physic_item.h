@@ -9,7 +9,7 @@
 #pragma once
 
 #include "GameObject.h"
-#include "PHShellCreator.h"
+#include "physics/PHShellCreator.h"
 #include "PhysicsShellHolder.h"
 class CPhysicItem : public CPhysicsShellHolder, public CPHShellSimpleCreator
 {

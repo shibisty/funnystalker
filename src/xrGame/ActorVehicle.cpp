@@ -4,20 +4,20 @@
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
 
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "holder_custom.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 
 #include "actor_anim_defs.h"
 #include "game_object_space.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Inventory.h"
 
 #include "game_object_space.h"

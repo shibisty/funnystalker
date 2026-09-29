@@ -18,7 +18,7 @@
 #include "xrScriptEngine/Functor.hpp"
 #include "xrEngine/GameFont.h"
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 //Alundaio

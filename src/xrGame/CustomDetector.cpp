@@ -5,7 +5,7 @@
 #include "Inventory.h"
 #include "Level.h"
 #include "map_manager.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Actor.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "player_hud.h"

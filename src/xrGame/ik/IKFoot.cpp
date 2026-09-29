@@ -12,7 +12,7 @@
 #include "Common/Noncopyable.hpp"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 CIKFoot::CIKFoot()

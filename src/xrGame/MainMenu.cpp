@@ -14,7 +14,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrServerEntities/object_item_script.h"
 #include "xrGame/game_type.h"
-#include "RegistryFuncs.h"
+#include "utils/RegistryFuncs.h"
 
 #include "Common/object_broker.h"
 

@@ -10,6 +10,7 @@
 #include "PHCollideValidator.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "PHJoltWorld.h" // net300
 
 void CPHStaticGeomShell::get_spatial_params()
 {
@@ -34,18 +35,62 @@ void CPHStaticGeomShell::Activate(const Fmatrix& form)
 
 void CPHStaticGeomShell::Deactivate()
 {
+    JoltDetach(); // net300
     spatial_unregister();
     CPHUpdateObject::Deactivate();
     destroy();
 }
 
 CPHStaticGeomShell::CPHStaticGeomShell() { spatial.type |= STYPE_PHYSIC; }
+
+// net300 (P5): стекло (breakable_object) - статическая оболочка ODE. Предметы, трупы и персонажи
+// теперь в мире Jolt и проходили сквозь целое стекло, не разбивая его: тот же бокс - неподвижным
+// телом Jolt с тем же колбэком объекта (BreakableObjectCollisionCallback понимает контакт Jolt)
+void CPHStaticGeomShell::JoltAttach(IPhysicsShellHolder* obj, const Fvector& half, ObjectContactCallbackFun* callback)
+{
+    CPHJoltWorld* jolt = ph_jolt_world();
+    if (!jolt || !obj)
+        return;
+    m_jolt_body = jolt->AddStaticBox(obj, obj->ObjectXFORM(), half, ul_material, callback).value;
+}
+
+void CPHStaticGeomShell::JoltDetach()
+{
+    if (m_jolt_body == u32(-1))
+        return;
+    if (CPHJoltWorld* jolt = ph_jolt_world())
+    {
+        ph::BodyId id;
+        id.value = m_jolt_body;
+        jolt->RemoveStaticBox(id);
+    }
+    m_jolt_body = u32(-1);
+}
 void cb(CBoneInstance* B) {}
+// net325 (P8): при мире Jolt статическая оболочка без геометрии ODE - стекло живёт боксом Jolt
+// (JoltAttach, net300), лестница - в списке лестниц Jolt (AddLadder, net306); с ними в ODE давно
+// никто не сталкивается (персонажи без тела ODE, net324). С -ph_ode - как было
+static bool static_shell_ode_less()
+{
+    if (!ph_backend_jolt() || !ph_jolt_world())
+        return false;
+    static bool reported = false;
+    if (!reported)
+    {
+        reported = true;
+        Msg("* [ph] static shells (glass, ladders) without ODE geometry (net325)");
+    }
+    return true;
+}
+
 void P_BuildStaticGeomShell(CPHStaticGeomShell* pUnbrokenObject, IPhysicsShellHolder* obj,
     ObjectContactCallbackFun* object_contact_callback, const Fobb& b)
 {
-    pUnbrokenObject->add_Box(b);
-    pUnbrokenObject->Activate(obj->ObjectXFORM());
+    if (!static_shell_ode_less())
+    {
+        pUnbrokenObject->add_Box(b);
+        pUnbrokenObject->Activate(obj->ObjectXFORM());
+    }
 
     pUnbrokenObject->set_PhysicsRefObject(obj);
     // m_pUnbrokenObject->SetPhObjectInGeomData(m_pUnbrokenObject);
@@ -74,6 +119,7 @@ IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ObjectConta
 
     b.xform_set(Fidentity);
     CPHStaticGeomShell* pUnbrokenObject = P_BuildStaticGeomShell(obj, object_contact_callback, b);
+    pUnbrokenObject->JoltAttach(obj, b.m_halfsize, object_contact_callback); // net300
 
     // IKinematics* K=smart_cast<IKinematics*>(V); VERIFY(K);
     K->CalculateBones(TRUE);
@@ -103,6 +149,7 @@ class CPHLeaderGeomShell : public CPHStaticGeomShell
 
 public:
     CPHLeaderGeomShell(IClimableObject* climable);
+    ~CPHLeaderGeomShell() override;
     void near_callback(CPHObject* obj);
 };
 
@@ -112,7 +159,15 @@ IPHStaticGeomShell* P_BuildLeaderGeomShell(IClimableObject* obj, ObjectContactCa
     P_BuildStaticGeomShell(smart_cast<CPHStaticGeomShell*>(pStaticShell), smart_cast<IPhysicsShellHolder*>(obj), 0, b);
     pStaticShell->SetMaterial(obj->Material());
     pStaticShell->set_ObjectContactCallback(callback);
+    // net306: и в список лестниц Jolt - персонажи на Jolt узнают о ней оттуда
+    if (CPHJoltWorld* jolt = ph_jolt_world())
+        jolt->AddLadder(obj, smart_cast<IPhysicsShellHolder*>(obj)->ObjectXFORM(), b.m_halfsize);
     return pStaticShell;
+}
+CPHLeaderGeomShell::~CPHLeaderGeomShell()
+{
+    if (CPHJoltWorld* jolt = ph_jolt_world())
+        jolt->RemoveLadder(m_pClimable);
 }
 
 CPHLeaderGeomShell::CPHLeaderGeomShell(IClimableObject* climable) { m_pClimable = climable; }

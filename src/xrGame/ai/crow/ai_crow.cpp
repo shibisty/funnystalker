@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net309: P_build_ObjectShell
 #include "xrPhysics/phvalide.h"
 #include "ai_crow.h"
 #include "Level.h"
@@ -18,7 +19,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "script_game_object.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #ifdef DEBUG
 
 #endif
@@ -472,7 +473,8 @@ void CAI_Crow::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector&
 //---------------------------------------------------------------------
 void CAI_Crow::CreateSkeleton()
 {
-    m_pPhysicsShell = P_build_Shell(this, false, (BONE_P_MAP*)0); // P_build_SimpleShell(this,0.3f,false);
+    // net309 (§2.12, шаг 4): труп вороны - Jolt, если модель годится
+    m_pPhysicsShell = P_build_ObjectShell(this, false, nullptr, nullptr);
     m_pPhysicsShell->SetMaterial(smart_cast<IKinematics*>(
         Visual())->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
                                      .game_mtl_idx);

@@ -2,7 +2,7 @@
 #include "xrServer_Objects_ALife_All.h"
 #include "Level.h"
 #include "game_cl_base.h"
-#include "NET_Queue.h"
+#include "net/NET_Queue.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -82,7 +82,7 @@ void CLevel::g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos)
 #ifdef DEBUG
 extern Flags32 psAI_Flags;
 extern float debug_on_frame_gather_stats_frequency;
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // DEBUG
 
 void CLevel::g_sv_Spawn(CSE_Abstract* E)

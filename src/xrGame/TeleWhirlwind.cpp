@@ -3,7 +3,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "PhysicsShellHolder.h"
 #include "Level.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "xrMessages.h"
 #include "Include/xrRender/Kinematics.h"

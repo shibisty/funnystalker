@@ -50,6 +50,37 @@ float3	GetWaterNMap(float2 tc)
 }
 
 
+// net300: мокрые поверхности - вертикальные полосы на стенах (известный дефект ЧН/ЗП; то же, что
+// res/games/cop/fixes/.../r3/rain_patch_normal.ps). Тень дождя бралась в точке самой стены - на краю
+// крыши в карте дождя, джиттер - по мировым XZ, постоянным по вертикали стены: полосы. Точка выборки
+// выносится по горизонтальной нормали на 2.5 текселя карты дождя, джиттер - экранный, 1.5 текселя.
+float	rain_wet_test( float4 tc, float2 tcJ )
+{
+	const	float	scale	= (1.5/float(SMAP_size));
+	float4	J0	= tex2D( jitter0, tcJ )*scale;
+	float4	J1	= tex2D( jitter1, tcJ )*scale;
+
+	float4	r;
+	r.x	= test	(tc,J0.xy).x;
+	r.y	= test	(tc,J0.wz).y;
+	r.z	= test	(tc,J1.xy).z;
+	r.w	= test	(tc,J1.wz).x;
+
+	return	dot(r,float4(1.0/4.0));
+}
+
+float4	rain_shadow_pos( float4 P, float3 WorldN )
+{
+	float4	PS	= mul( m_shadow, P );
+	float3	Nh	= float3( WorldN.x, 0.0, WorldN.z );	// горизонтальная часть нормали, мир
+	float	h2	= dot( Nh, Nh );
+	float3	Nh_v	= mul( m_V, Nh );			// в пространство вида
+	float4	PS1	= mul( m_shadow, float4( P.xyz + Nh_v, 1.0 ) );
+	float	uv	= length( PS1.xy/PS1.w - PS.xy/PS.w );	// сдвиг в карте на |Nh| м
+	float	offs	= uv > 1e-6 ? 2.5*h2/(float(SMAP_size)*uv) : 0.0;
+	return	mul( m_shadow, float4( P.xyz + Nh_v*offs, 1.0 ) );
+}
+
 #ifndef ISAMPLE
 #define ISAMPLE uint(0)
 #endif
@@ -88,14 +119,15 @@ float4 _main ( float2 tc, float2 tcJ )
 
 	_N.xyz = normalize(_N.xyz);
 
-	float4 PS = mul( m_shadow,  _P );
-
 	float3 WorldP	= mul( m_sunmask, _P );
 	float3 WorldN	= mul( m_sunmask, _N.xyz );
 
+	float4 PS = rain_shadow_pos( _P, WorldN );	// net300
+
 	// Read rain projection with some jetter. Also adding pixel normal 
 	// factor to jitter to make rain strips more realistic.
-	float s		= shadow_rain( PS, WorldP.xz*1.1 - WorldN.xz*0.035 );	
+	//float s		= shadow_rain( PS, WorldP.xz*1.1 - WorldN.xz*0.035 );	
+	float s		= rain_wet_test( PS, tcJ );	// net300
 	
 	//	Apply distance falloff
 	//float	fAtten = 1 - smoothstep( 10, 30, length( _P.xyz ));
@@ -131,13 +163,7 @@ float4 _main ( float2 tc, float2 tcJ )
 	float3 waterFallX = GetWaterNMap( float2(tc1.z, tc1.y+timers.x*fAngleFactor) );
 	float3 waterFallZ = GetWaterNMap( float2(tc1.x, tc1.y+timers.x*fAngleFactor) );
 
-	float2 IsDir = (float2(fIsZ, fIsX));
-
-//	float2 IsDir = float2(0.0, 1.0);
-
-	IsDir = normalize(IsDir);
-
-	float3 waterFall = GetWaterNMap( float2( dot(tc1.xz, IsDir), tc1.y+timers.x) );
+	//	net300: IsDir и waterFall не использовались, а normalize(0) на полу давал NaN
 	
 //	float WeaponAttenuation = smoothstep( 1.0, 1.1, length( _P.xyz ));
 	float WeaponAttenuation = smoothstep( 0.8, 0.9, length( _P.xyz ));

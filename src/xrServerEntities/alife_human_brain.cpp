@@ -23,7 +23,7 @@
 #include "movement_manager_space.h"
 #include "alife_smart_terrain_registry.h"
 #include "alife_time_manager.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 
 CALifeHumanBrain::CALifeHumanBrain(object_type* object) : inherited(object)
 {

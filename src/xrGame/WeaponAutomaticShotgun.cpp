@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "WeaponAutomaticShotgun.h"
 #include "Entity.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Inventory.h"
 #include "Level.h"

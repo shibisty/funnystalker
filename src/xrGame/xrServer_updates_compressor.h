@@ -1,7 +1,7 @@
 #ifndef XRSERVER_UPDATES_COMPRESSOR_INCLUDED
 #define XRSERVER_UPDATES_COMPRESSOR_INCLUDED
 
-#include "traffic_optimization.h"
+#include "net/traffic_optimization.h"
 
 extern Flags8 g_sv_traffic_optimization_level;
 extern Flags8 g_sv_available_traffic_optimization_level;

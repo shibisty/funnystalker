@@ -10,8 +10,8 @@
 #include "xrServer.h"
 #include "GlobalFeelTouch.hpp"
 #include "Level_network_map_sync.h"
-#include "secure_messaging.h"
-#include "traffic_optimization.h"
+#include "net/secure_messaging.h"
+#include "net/traffic_optimization.h"
 
 class CHUDManager;
 class CParticlesObject;
@@ -179,6 +179,7 @@ private:
     secure_messaging::key_t m_secret_key;
     bool m_bNeed_CrPr = false;
     u32 m_dwNumSteps = 0;
+    u32 m_crpr_empty_calls = 0; // net322: коррекция-предсказание без объектов - пропущена
     bool m_bIn_CrPr = false;
     xr_vector<CGameObject*> pObjects4CrPr;
     xr_vector<CGameObject*> pActors4CrPr;

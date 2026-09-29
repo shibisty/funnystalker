@@ -16,7 +16,7 @@
 #include "stalker_animation_manager.h"
 
 #ifdef DEBUG
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 extern Flags32 psAI_Flags;
 #endif // DEBUG
 

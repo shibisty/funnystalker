@@ -9,7 +9,7 @@
 #include "StdAfx.h"
 #include "team_base_zone.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "Actor.h"
 #include "Level.h"
 #include "xrServer.h"
@@ -20,7 +20,7 @@
 #include "xrEngine/xr_collide_form.h"
 #include "xrNetServer/NET_Messages.h"
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 CTeamBaseZone::CTeamBaseZone() {}

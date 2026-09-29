@@ -4,7 +4,7 @@
 #include "ai/monsters/monster_cover_manager.h"
 #include "cover_point.h"
 #include "Level.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object\

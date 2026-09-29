@@ -10,6 +10,8 @@ class CPHInterpolation
 public:
     CPHInterpolation();
     void SetBody(dBodyID body);
+    // net324: position source without an ODE body (character on Jolt): a Fvector owned by the caller
+    void SetPositionSource(const Fvector* pos);
     static const u16 PH_INTERPOLATION_POINTS = 2;
     void InterpolatePosition(Fvector& pos);
     void InterpolateRotation(Fmatrix& rot);
@@ -24,6 +26,8 @@ public:
 
 private:
     dBodyID m_body;
+    const Fvector* m_pos_src{nullptr}; // net324
+    const Fvector& SourcePosition() const;
     CCycleConstStorage<Fvector, PH_INTERPOLATION_POINTS> qPositions;
     CCycleConstStorage<Fquaternion, PH_INTERPOLATION_POINTS> qRotations;
 };

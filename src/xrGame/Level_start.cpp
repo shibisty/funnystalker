@@ -9,7 +9,7 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "MainMenu.h"
 #include "UIGameCustom.h"
-#include "RegistryFuncs.h"
+#include "utils/RegistryFuncs.h"
 #include "xrNetServer/NET_Messages.h"
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)

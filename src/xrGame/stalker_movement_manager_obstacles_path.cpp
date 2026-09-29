@@ -20,7 +20,7 @@
 #include "ai_obstacle.h"
 
 #ifndef MASTER_GOLD
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #endif // MASTER_GOLD
 
 static const float check_time_delta = 1.f;

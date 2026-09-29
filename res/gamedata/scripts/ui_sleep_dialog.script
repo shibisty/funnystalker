@@ -180,7 +180,40 @@ function dream_callback2()
 	disable_info("sleep_active")
 end
 
+-- xray-1.7, net318: кооператив (на уровне больше одного игрока) - сон только сохраняет игру.
+-- Время не сдвигается: у тех, кто не спит, оно прыгнуло бы вместе с погодой и выбросом. Силы
+-- восстанавливаются (db.actor.power - net316 шлёт владельцу), хост пишет сохранение. Окно
+-- выбора часов не показывается: у удалённого игрока оно открылось бы на экране хоста.
+-- net320: level.coop_session - есть удалённый игрок (у бесголового сервера актёр один -
+-- клиентский, player_count() > 1 там ложно, сон уходил в одиночную ветку)
+-- net321: log() скрипта в лог не попадает (script_log сообщений), log1 - Msg движка
+local function coop_log(text)
+	if log1 ~= nil then log1(text) else log(text) end
+end
+
+local function coop_session()
+	if level.coop_session ~= nil then
+		return level.coop_session()
+	end
+	return level.player_count ~= nil and level.player_count() > 1
+end
+
+function coop_sleep()
+	-- спит тот, чей ход (намерение игрока), иначе - актёр хоста
+	local actor = level.acting_actor() or level.player_actor(0)
+	actor.power = 1
+	actor:give_info_portion("tutorial_sleep")
+	local save_param = user_name().." - sleep"
+	get_console():execute("save "..save_param)
+	coop_log("~ net318 coop sleep: saved ["..save_param.."], no time shift")
+end
+
 function sleep()
+	coop_log("~ net320 sleep: coop="..tostring(coop_session()))
+	if coop_session() then
+		coop_sleep()
+		return
+	end
 	if(sleep_control==nil) then
 		sleep_control = ui_sleep_dialog.sleep_dialog()
 	end

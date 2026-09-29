@@ -2,16 +2,16 @@
 #pragma hdrstop
 #ifdef DEBUG
 
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #include "xrPhysics/IPHWorld.h"
 #endif
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Actor.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
 #include "Level.h"
 #include "xrEngine/CameraManager.h"
 

@@ -14,7 +14,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "script_entity_action.h"
 #include "Weapon.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "movement_manager_space.h"

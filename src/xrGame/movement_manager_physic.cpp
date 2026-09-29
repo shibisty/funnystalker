@@ -8,10 +8,11 @@
 
 #include "StdAfx.h"
 #include "movement_manager.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "detail_path_manager.h"
 #include "Level.h"
 #include "CustomMonster.h"
+#include "physics/character/CharacterPhysicsSupport.h" // net314
 #include "xrPhysics/IColisiondamageInfo.h"
 
 #include "xrEngine/profiler.h"
@@ -20,7 +21,7 @@
 #include "steering_behaviour.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 
 #define DBG_PH_MOVE_CONDITIONS(c) c
 #else // DEBUG
@@ -243,6 +244,20 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
     float desirable_dist = desirable_speed * time_delta;
     float dist;
 
+    // net314: встал после падения вне сетки ИИ - к пути шагами физики (сойти с уступа и упасть),
+    // иначе позиция пути (на сетке) - это телепорт вниз
+    if (CCharacterPhysicsSupport* cps = object().character_physics_support();
+        cps && cps->knock_off_mesh() && cps->knock_off_mesh_update())
+    {
+        movement_control->b_exect_position = false;
+        movement_control->EnableCharacter();
+        movement_control->Calculate(detail().path(), desirable_speed, detail().m_current_travel_point, precision);
+        movement_control->GetPosition(dest_position);
+        apply_collision_hit(movement_control);
+        m_speed = desirable_speed;
+        return;
+    }
+
     // position_computation
     Fvector dir_to_target;
     float dist_to_target;
@@ -362,6 +377,21 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
             Fvector velocity = {0.f, 0.f, 0.f};
             movement_control->SetVelocity(velocity);
             m_speed = 0.f;
+        }
+    }
+    // net314: замер - скачок НПС за один шаг пути (падение с уступа и «появился уже стоя»): путь
+    // ставит позицию на сетку ИИ (exact), физика - шагами капсулы
+    {
+        const Fvector& from = object().Position();
+        const float dy = dest_position.y - from.y;
+        const float d = dest_position.distance_to(from);
+        static u32 s_logged = 0;
+        if ((_abs(dy) > 1.f || d > 2.f) && s_logged < 48)
+        {
+            ++s_logged;
+            Msg("~ [ai] npc jump: [%s] %.2f m (dy %+.2f) in one step, %s, speed %.1f, at (%.1f %.1f %.1f)",
+                object().cName().c_str(), d, dy, movement_control->b_exect_position ? "path (exact)" : "physics",
+                desirable_speed, from.x, from.y, from.z);
         }
     }
     STOP_PROFILE

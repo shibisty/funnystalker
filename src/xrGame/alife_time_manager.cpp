@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_time_manager.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 
 CALifeTimeManager::CALifeTimeManager(LPCSTR section) { init(section); }
 CALifeTimeManager::~CALifeTimeManager() {}

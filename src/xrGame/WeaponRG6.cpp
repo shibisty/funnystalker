@@ -7,7 +7,7 @@
 #include "Actor.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 CWeaponRG6::~CWeaponRG6() {}

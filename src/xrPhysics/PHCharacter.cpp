@@ -36,25 +36,37 @@ CPHCharacter::CPHCharacter(void) : CPHDisablingTranslational()
 CPHCharacter::~CPHCharacter(void) {}
 void CPHCharacter::FreezeContent()
 {
-    dBodyDisable(m_body);
+    BodyEnable(false); // net324
     CPHObject::FreezeContent();
 }
 void CPHCharacter::UnFreezeContent()
 {
-    dBodyEnable(m_body);
+    BodyEnable(true);
     CPHObject::UnFreezeContent();
 }
 void CPHCharacter::getForce(Fvector& force)
 {
     if (!b_exist)
         return;
-    force.set(*(Fvector*)dBodyGetForce(m_body));
+    force.set(BodyForce());
 }
 void CPHCharacter::setForce(const Fvector& force)
 {
     if (!b_exist)
         return;
-    dBodySetForce(m_body, force.x, force.y, force.z);
+    SetBodyForce(force);
+}
+
+// net324: у тела без ODE вращения нет
+void CPHCharacter::BodyResetRotation()
+{
+    if (m_no_ode || !m_body)
+        return;
+    dMatrix3 R;
+    dRSetIdentity(R);
+    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
+    dBodySetTorque(m_body, 0.f, 0.f, 0.f);
+    dBodySetRotation(m_body, R);
 }
 
 void CPHCharacter::get_State(SPHNetState& state)
@@ -99,13 +111,13 @@ void CPHCharacter::set_State(const SPHNetState& state)
     {
         Disable();
     };
-    VERIFY2(dBodyStateValide(m_body), "WRONG BODYSTATE WAS SET");
+    VERIFY2(m_no_ode || dBodyStateValide(m_body), "WRONG BODYSTATE WAS SET");
 }
 
 void CPHCharacter::Disable()
 {
     CPHObject::deactivate();
-    dBodyDisable(m_body);
+    BodyEnable(false); // net324
     m_body_interpolation.ResetPositions();
 }
 
@@ -114,7 +126,7 @@ void CPHCharacter::Enable()
     if (!b_exist)
         return;
     CPHObject::activate();
-    dBodyEnable(m_body);
+    BodyEnable(true);
 }
 
 void CarHitCallback(bool& /**do_colide**/, dContact& /**c**/) {}
@@ -128,6 +140,8 @@ void CPHCharacter::GetSavedVelocity(Fvector& vvel)
 
 void CPHCharacter::CutVelocity(float l_limit, float /*a_limit*/)
 {
+    if (m_no_ode) // net324: скорость персонажа на Jolt держит CharacterVirtual
+        return;
     dVector3 limitedl, diffl;
     if (dVectorLimit(dBodyGetLinearVel(m_body), l_limit, limitedl))
     {
@@ -145,12 +159,12 @@ const Fmatrix& CPHCharacter::XFORM() const
 }
 void CPHCharacter::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
 void CPHCharacter::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
-const Fvector& CPHCharacter::mass_Center() const { return cast_fv(dBodyGetLinearVel(m_body)); }
+const Fvector& CPHCharacter::mass_Center() const { return BodyVel(); } // так было (скорость тела)
 void CPHCharacter::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);
-    VERIFY(get_body());
-    p.set(cast_fv(dBodyGetPosition(get_body())));
+    VERIFY(m_no_ode || get_body());
+    p.set(BodyPos()); // net324
 }
 
 void virtual_move_collide_callback(bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
@@ -192,7 +206,7 @@ void virtual_move_collide_callback(bool& do_collide, bool bo1, ph::Contact& cont
 void CPHCharacter::fix_body_rotation()
 {
     dBodyID b = get_body(); // GetBody();
-    if (b)
+    if (b && !m_no_ode)
     {
         dMatrix3 R;
         dRSetIdentity(R);

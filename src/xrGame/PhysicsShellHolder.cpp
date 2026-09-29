@@ -3,7 +3,7 @@
 #include "PhysicsShellHolder.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrMessages.h"
-#include "ph_shell_interface.h"
+#include "physics/ph_shell_interface.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "Level.h"
@@ -15,9 +15,9 @@
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/IActivationShape.h"
 
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
-#include "physics_shell_animated.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "physics/character/physics_shell_animated.h"
 #include "PHCollisionDamageReceiver.h"
 #include "xrEngine/IPhysicsShell.h"
 #ifdef DEBUG

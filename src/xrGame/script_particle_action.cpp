@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "script_particle_action.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 
 CScriptParticleAction::~CScriptParticleAction()
 {

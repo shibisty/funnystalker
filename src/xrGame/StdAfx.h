@@ -137,7 +137,7 @@
 #include "xrGame/team_hierarchy_holder.h" // ~35, but quite heavy to compile
 #include "xrGame/Tracer.h" // ~60, somewhat heavy to compile
 //#include "xrCore/_fbox2.h" // ~155
-#include "xr_time.h" // only ~125, includes "alife_space.h" !
+#include "utils/xr_time.h" // only ~125, includes "alife_space.h" !
 #include "xrServerEntities/alife_movement_manager_holder.h" // only ~120, small and self-contained
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h" // only ~120, very heavy to compile
 #include "xrServerEntities/clsid_game.h" // only ~20, only macros
@@ -157,14 +157,14 @@
 #include "xrServerEntities/xrServer_script_macroses.h" // only ~13, very heavy to compile
 #include "xrEngine/CameraBase.h" // only ~40, pretty heavy to compile
 #include "xrEngine/Effector.h" // ~80, very heavy to compile
-#include "xrGame/CameraEffector.h" // ~75, very heavy to compile
+#include "effects/CameraEffector.h" // ~75, very heavy to compile
 #include "xrGame/alife_simulator.h" // ~80
 #include "xrGame/alife_update_manager.h"
-#include "xrGame/animation_utils.h"
+#include "physics/character/animation_utils.h"
 #include "xrGame/Artefact.h" // ~50
-#include "xrGame/character_hit_animations.h"
-#include "xrGame/character_shell_control.h" // ~65
-#include "xrGame/CharacterPhysicsSupport.h" // ~65
+#include "physics/character/character_hit_animations.h"
+#include "physics/character/character_shell_control.h" // ~65
+#include "physics/character/CharacterPhysicsSupport.h" // ~65
 #include "xrGame/danger_object.h"
 #include "xrGame/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
@@ -175,14 +175,14 @@
 #include "xrGame/Missile.h"
 #include "xrGame/movement_manager_space.h"
 #include "xrGame/object_manager.h"
-#include "xrGame/PHDebug.h"
+#include "debug/PHDebug.h"
 #include "xrGame/PHDestroyable.h"
 #include "xrGame/PHDestroyableNotificate.h"
 #include "xrGame/PHSkeleton.h"
 #include "xrGame/property_evaluator.h"
 #include "xrGame/property_evaluator_const.h"
-#include "xrGame/quadtree.h"
-#include "xrGame/Random.hpp" // ~150
+#include "utils/quadtree.h"
+#include "utils/Random.hpp" // ~150
 #include "xrScriptEngine/script_callback_ex.h" // ~120, VERY heavy to compile
 #include "xrGame/seniority_hierarchy_holder.h"
 #include "xrGame/setup_manager.h"

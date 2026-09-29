@@ -30,7 +30,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 
 // Lain: add
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #endif
 
 #ifdef DEBUG

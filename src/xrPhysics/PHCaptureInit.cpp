@@ -4,6 +4,7 @@
 #include "Physics.h"
 #include "ExtendedGeom.h"
 #include "PHCapture.h"
+#include "PHJoltShell.h" // net282
 
 #include "Include/xrRender/Kinematics.h"
 
@@ -20,6 +21,10 @@ bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
         !a_character->b_exist || !a_character->PhysicsRefObject() ||
         //! a_character->PhysicsRefObject()->ObjectVisual( )
         !a_character->PhysicsRefObject()->ObjectKinematics())
+        return false;
+    // net272: захват - суставы ODE к телу цели; net282 (P5): оболочка Jolt - своим путём
+    if (!a_taget_object->ObjectPPhysicsShell()->PIsland() &&
+        !dynamic_cast<CJoltShell*>(a_taget_object->ObjectPPhysicsShell()))
         return false;
 
     // IKinematics* p_kinematics = smart_cast<IKinematics*>( a_character->PhysicsRefObject()->ObjectVisual( ) );
@@ -153,6 +158,7 @@ CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_o
 void CPHCapture::Init()
 {
     VERIFY(m_taget_element);
+    m_jolt = dynamic_cast<CJoltElement*>(m_taget_element) != nullptr; // net282
     VERIFY(m_character);
     VERIFY(m_character->PhysicsRefObject());
     // VERIFY( m_character->PhysicsRefObject()->ObjectVisual( ) );
@@ -210,6 +216,7 @@ void CPHCapture::Release()
         return;
     VERIFY(m_island.DActiveIsland() == &m_island);
 
+    JoltRelease(); // net282
     if (m_joint)
     {
         m_island.RemoveJoint(m_joint);

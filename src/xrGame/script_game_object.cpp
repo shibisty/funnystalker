@@ -36,9 +36,11 @@
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
 #include "smart_cover_object.h"
+#include "mp/core/session.h" // net316
+#include "mp/protocol/condition.h"
 #include "smart_cover.h"
 #include "smart_cover_description.h"
-#include "CharacterPhysicsSupport.h" //Alundaio: For set_visual
+#include "physics/character/CharacterPhysicsSupport.h" //Alundaio: For set_visual
 #include "damage_manager.h" //Alundaio: For set_visual
 #include "ai/phantom/phantom.h"
 
@@ -84,12 +86,31 @@ BIND_FUNCTION10(&object(), CScriptGameObject::GetSatiety, CEntityAlive, conditio
 BIND_FUNCTION10(&object(), CScriptGameObject::GetRadiation, CEntityAlive, conditions().GetRadiation, float, -1);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetBleeding, CEntityAlive, conditions().BleedingSpeed, float, -1);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetMorale, CEntityAlive, conditions().GetEntityMorale, float, -1);
-BIND_FUNCTION01(&object(), CScriptGameObject::SetHealth, CEntityAlive, conditions().ChangeHealth, float, float);
-BIND_FUNCTION01(&object(), CScriptGameObject::SetPsyHealth, CEntityAlive, conditions().ChangePsyHealth, float, float);
-BIND_FUNCTION01(&object(), CScriptGameObject::SetPower, CEntityAlive, conditions().ChangePower, float, float);
-BIND_FUNCTION01(&object(), CScriptGameObject::ChangeSatiety, CEntityAlive, conditions().ChangeSatiety, float, float);
-BIND_FUNCTION01(&object(), CScriptGameObject::SetRadiation, CEntityAlive, conditions().ChangeRadiation, float, float);
-BIND_FUNCTION01(&object(), CScriptGameObject::SetBleeding, CEntityAlive, conditions().ChangeBleeding, float, float);
+// net316: состояние актёра удалённого игрока считает его клиент - изменение скрипта хоста уходит
+// владельцу (вид ConditionChange), у копии на хосте оно применяется, как раньше
+void script_condition_to_owner(CEntityAlive& entity, mp::protocol::ConditionParam param, float value)
+{
+    const std::optional<mp::ServerAuthority> server = mp::as_server();
+    if (!server)
+        return;
+    CActor* actor = smart_cast<CActor*>(&entity);
+    if (!actor || !mp::session::is_remote_player(*server, *actor))
+        return;
+    const bool sent = mp::session::send_to_owner(*server, *actor, mp::protocol::ConditionChange{ param, value });
+    static u32 logged = 0;
+    if (logged++ < 64)
+        Msg("~ net316 condition: %s %+.3f -> player actor #%u%s", mp::protocol::condition_name(param), value,
+            u32(actor->ID()), sent ? "" : " - not sent");
+}
+
+#define SCRIPT_CONDITION(A, C, P)                                            DECLARE_FUNCTION11(A, void, float)                                       CAST_OBJECT0(&object(), A, CEntityAlive)                                 l_tpEntity->conditions().C(f);                                           script_condition_to_owner(*l_tpEntity, mp::protocol::ConditionParam::P, f);     }
+SCRIPT_CONDITION(CScriptGameObject::SetHealth, ChangeHealth, health)
+SCRIPT_CONDITION(CScriptGameObject::SetPsyHealth, ChangePsyHealth, psy_health)
+SCRIPT_CONDITION(CScriptGameObject::SetPower, ChangePower, power)
+SCRIPT_CONDITION(CScriptGameObject::ChangeSatiety, ChangeSatiety, satiety)
+SCRIPT_CONDITION(CScriptGameObject::SetRadiation, ChangeRadiation, radiation)
+SCRIPT_CONDITION(CScriptGameObject::SetBleeding, ChangeBleeding, bleeding)
+#undef SCRIPT_CONDITION
 BIND_FUNCTION01(
     &object(), CScriptGameObject::SetCircumspection, CEntityAlive, conditions().ChangeCircumspection, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetMorale, CEntityAlive, conditions().ChangeEntityMorale, float, float);

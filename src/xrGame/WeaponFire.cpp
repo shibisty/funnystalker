@@ -4,12 +4,12 @@
 
 #include "StdAfx.h"
 #include "Weapon.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "Entity.h"
 #include "Actor.h"
 
-#include "ActorEffector.h"
-#include "EffectorShot.h"
+#include "effects/ActorEffector.h"
+#include "effects/EffectorShot.h"
 
 #include "Level_Bullet_Manager.h"
 

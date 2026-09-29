@@ -2,6 +2,7 @@
 #include "helicopter.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net309: P_build_ObjectShell
 #include "Level.h"
 #include "ai_sounds.h"
 #include "Include/xrRender/Kinematics.h"
@@ -260,7 +261,9 @@ void CHelicopter::net_Destroy()
 
 void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
 {
-    PPhysicsShell() = P_build_Shell(this, false);
+    // net309 (§2.12, шаг 4): Jolt, если модель годится - живой вертолёт двигается SetTransform,
+    // сбитый падает телом Jolt (CollisionCallbackDead - взрыв о землю)
+    PPhysicsShell() = P_build_ObjectShell(this, false, nullptr, nullptr);
     if (g_Alive())
     {
         PPhysicsShell()->EnabledCallbacks(FALSE);

@@ -12,7 +12,7 @@
 #include "xrNetServer/NET_Messages.h"
 #include "xrEngine/Environment.h" // net82: погода уходит клиенту вместе со временем
 
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 
 #define MAPROT_LIST_NAME "maprot_list.ltx"
 string_path MAPROT_LIST = "";

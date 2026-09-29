@@ -98,6 +98,10 @@ public:
     virtual void net_Export(NET_Packet& P);
     virtual void net_Import(NET_Packet& P);
     virtual void net_Relcase(IGameObject* O);
+    // net277: невидимость монстра на хосте (полтергейст) - бит 0 байта flags пакета обновления
+    // (CSE_ALifeCreatureAbstract::flags, сервер его только передаёт); клиент применяет
+    virtual bool net_hidden() { return false; }
+    virtual void net_remote_hidden(bool hidden) { setVisible(!hidden); }
 
     // save/load server serialization
     virtual void save(NET_Packet& output_packet) { inherited::save(output_packet); }
@@ -142,6 +146,10 @@ public:
         ALife::EHitType hit_type = ALife::eHitTypeWound, bool draw_hit_marks = true);
 
     virtual void HitEntityInJump(const CEntity* pEntity) {}
+    // net297 (P3.6): удар телом в прыжке - импульс и направление (CControlJump::hit_test), на
+    // время HitEntityInJump; 0 - импульс из параметров атаки
+    float m_jump_hit_impulse{0.f};
+    Fvector m_jump_hit_dir{0.f, 1.f, 0.f};
     virtual void on_before_sell(CInventoryItem* item);
     virtual bool unlimited_ammo() override { return false; }
 
@@ -594,7 +602,7 @@ public:
 // CBaseMonster's  debug template functions
 //-------------------------------------------------------------------
 
-#include "ai_debug_variables.h"
+#include "debug/ai/ai_debug_variables.h"
 
 #ifdef DEBUG
 template <class Type>

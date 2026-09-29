@@ -4,7 +4,7 @@
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 activating_character_delay::activating_character_delay(CCharacterPhysicsSupport* char_support_)
     : char_support(*char_support_), activate_time(Device.dwTimeGlobal + delay)

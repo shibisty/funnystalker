@@ -2,10 +2,10 @@
 #include "CarLights.h"
 #ifdef DEBUG
 
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
@@ -169,6 +169,14 @@ void CCarLights::TurnOffHeadLights()
     auto i = m_lights.begin(), e = m_lights.end();
     for (; i != e; ++i)
         (*i)->TurnOff();
+}
+
+bool CCarLights::HeadLightsOn() const
+{
+    for (SCarLight* light : m_lights)
+        if (light->isOn())
+            return true;
+    return false;
 }
 
 bool CCarLights::IsLight(u16 bone_id)

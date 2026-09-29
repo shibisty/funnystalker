@@ -11,6 +11,7 @@
 #include "GeometryBits.h"
 #include "PHWorld.h"
 #include "PHCollideValidator.h"
+#include "PHJoltWorld.h" // net299
 
 #ifdef DEBUG
 #include "debug_output.h"
@@ -196,6 +197,31 @@ void get_camera_box(Fvector& box_size, Fmatrix& xform, const CCameraBase& camera
     box_size.add(
         Fvector().set(camera_collision_sckin_depth, camera_collision_sckin_depth, camera_collision_sckin_depth));
 }
+// net299 (P5): бокс камеры в мире - как его ставит set_camera_collision (длиннее назад, ниже), для
+// проверок в мире Jolt: предметы, трупы и двери теперь там, оболочка камеры ODE их не видит
+static void camera_box_in_world(const Fvector& box_size, const Fmatrix& xform, Fmatrix& box, Fvector& half)
+{
+    half.set(box_size.x, box_size.y * 1.5f, box_size.z * 2.f);
+    box = xform;
+    box.c.mad(xform.k, -box_size.z);
+    box.c.mad(xform.j, -box_size.y * 0.5f);
+}
+
+// net307 (§2.12, шаг 3): камера целиком на Jolt - статика, тела, персонажи (у сталкеров - цилиндр
+// радиуса бокса + camera_collision_character_skin_depth, как character_test_geom оболочки ODE)
+static void collide_camera_jolt(
+    CPHJoltWorld& jolt, CCameraBase& camera, float _viewport_near, IPhysicsShellHolder* l_actor)
+{
+    Fvector box_size;
+    Fmatrix xform;
+    get_camera_box(box_size, xform, camera, _viewport_near);
+    Fmatrix box;
+    Fvector half, shift;
+    camera_box_in_world(box_size, xform, box, half);
+    if (jolt.CameraCollide(box, half, box_size.x + camera_collision_character_skin_depth, l_actor, shift))
+        camera.vPosition.add(shift);
+}
+
 void get_old_camera_box(Fvector& old_box_size, Fmatrix& old_form, const CPhysicsElement* roote, const CBoxGeom* box)
 {
     roote->GetGlobalTransformDynamic(&old_form);
@@ -308,6 +334,13 @@ bool test_camera_box(const Fvector& box_size, const Fmatrix& xform, IPhysicsShel
 {
     // CPhysicsShellHolder* l_actor = smart_cast<CPhysicsShellHolder*>( Level().CurrentEntity() );
     VERIFY(l_actor);
+    if (CPHJoltWorld* jolt = ph_jolt_world()) // net307: без оболочки ODE
+    {
+        Fmatrix jbox;
+        Fvector half;
+        camera_box_in_world(box_size, xform, jbox, half);
+        return jolt->CameraTest(jbox, half, box_size.x + camera_collision_character_skin_depth, l_actor);
+    }
     update_current_entity_camera_collision(l_actor);
 
     CPhysicsShell* shell = actor_camera_shell;
@@ -325,7 +358,6 @@ bool test_camera_box(const Fvector& box_size, const Fmatrix& xform, IPhysicsShel
     set_camera_collision(box_size, xform, roote, box);
     bool ret = do_collide_not_move(xform, l_actor, shell, roote);
     set_camera_collision(old_box_size, old_form, roote, box);
-
     return ret;
 }
 
@@ -346,6 +378,11 @@ void collide_camera(CCameraBase& camera, float _viewport_near, IPhysicsShellHold
 {
     // CPhysicsShellHolder* l_actor = smart_cast<CPhysicsShellHolder*>( Level().CurrentEntity() );
     VERIFY(l_actor);
+    if (CPHJoltWorld* jolt = ph_jolt_world()) // net307: без оболочки ODE
+    {
+        collide_camera_jolt(*jolt, camera, _viewport_near, l_actor);
+        return;
+    }
     update_current_entity_camera_collision(l_actor);
     Fvector box_size;
     Fmatrix xform;

@@ -11,13 +11,13 @@
 #include "stalker_animation_manager.h"
 #include "stalker_animation_manager_impl.h"
 #include "xrCore/Animation/Motion.hpp"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/ai_monsters_anims.h"
-#include "animation_movement_controller.h"
+#include "physics/character/animation_movement_controller.h"
 #include "xrCore/buffer_vector.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 void CStalkerAnimationPair::synchronize(

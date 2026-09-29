@@ -34,6 +34,9 @@ public:
     virtual void OnH_B_Independent(bool just_before_destroy);
     virtual void OnH_A_Independent();
     virtual bool UseBy(CEntityAlive* npc);
+    // net313: влияния (SMedicineInfluenceValues) и бустеры секции предмета - к состоянию entity_alive.
+    // UseBy на месте; у клиента кооператива - по виду ItemEffect от сервера (предмет съеден там)
+    static void ApplyEffects(CEntityAlive* entity_alive, const shared_str& section);
     virtual bool Empty() const { return m_iRemainingUses == 0; }
     bool CanDelete() const { return m_bRemoveAfterUse == true; }
     virtual u8 GetMaxUses() const { return m_iMaxUses; }

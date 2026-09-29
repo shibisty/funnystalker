@@ -13,7 +13,7 @@
 #include "game_cl_single.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "player_hud.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #ifdef DEBUG
 #include <iterator>
 #endif
@@ -21,7 +21,7 @@
 #define KNIFE_MATERIAL_NAME "objects" DELIMITER "knife"
 
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 extern BOOL g_bDrawBulletHit;
 #endif //#ifdef DEBUG
 

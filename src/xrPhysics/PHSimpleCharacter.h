@@ -69,6 +69,12 @@ protected:
     dGeomID m_cap_transform;
 
     dSpaceID m_space;
+    // net324: без ODE (m_no_ode) - данные «геометрии» персонажа: прокси Jolt (user), колбэки,
+    // материал, объект игры. С ODE - данные колеса (m_wheel)
+    dxGeomUserData* m_jdata{nullptr};
+    dxGeomUserData* WheelData() const;
+    bool CreateNoOde(); // true - персонаж без тела ODE
+    void DestroyNoOde();
 
     dReal m_radius;
     dReal m_cyl_hight;
@@ -87,6 +93,8 @@ protected:
     dVector3 m_ground_contact_position;
     dReal jump_up_velocity; //=6.0f;//5.6f;
     dReal m_collision_damage_factor;
+    u32 m_ode_off_bits{}; // net308: биты, добавленные OdeCollisionOff
+    bool m_ode_off{};
     dReal m_max_velocity;
 
     float m_air_control_factor;
@@ -129,14 +137,6 @@ protected:
     u64 m_ext_impuls_stop_step;
     Fvector m_ext_imulse;
     bool b_death_pos;
-    // net247 (ph_actor_smooth): плавное движение актёра
-    u64 m_good_ground_step{u64(-1)}; // последний шаг с проходимой землёй под ногами
-    bool m_step_candidate{false}; // упор в край высотой до 0.4 м на этом шаге
-    float m_step_candidate_h{0.f};
-    bool actor_smooth(); // ph_actor_smooth и это актёр
-    bool ActorStepUp(); // подъём на ступеньку (как StepMove в Source)
-    void ActorSnapToGround(); // прижать к земле при сходе с уступа (StayOnGround)
-    void ActorDiag(pcstr what, float a, float b, float c); // -ph_actor_diag
     bool b_foot_mtl_check;
     dReal m_friction_factor;
     bool b_non_interactive;
@@ -151,6 +151,9 @@ public:
     virtual dSpaceID dSpace() { return m_space; }
     virtual dGeomID dSpacedGeom() { return (dGeomID)m_space; }
     virtual void get_spatial_params();
+    bool NeedsOdeGeom() const override { return !m_no_ode; } // net324
+    void spatial_register() override;
+    void spatial_move() override;
     /////////////////CPHCharacter////////////////////////////////////////////
 public:
     // update
@@ -213,6 +216,10 @@ public:
     }
     // net246: данные контакта персонажа (колесо) - для колбэков предметов Jolt
     dxGeomUserData* jolt_geom_data() const; // PHJoltWorld.cpp
+    // net308: персонаж на Jolt - его тело ODE ни с чем в ODE не сталкивается (статика, тела, персонажи,
+    // рестрикторы); тело ODE - только хранит положение и скорость для игры. Обратно - при уходе с Jolt
+    void OdeCollisionOff();
+    void OdeCollisionOn();
     // net248: мир Jolt разрушается раньше персонажа - отдать то, что в нём держишь
     virtual void OnJoltWorldDestroy() {}
     float CollisionDamageFactor() const { return m_collision_damage_factor; } // net252
@@ -259,17 +266,17 @@ public:
     {
         if (!b_exist)
             return false;
-        return !!dBodyIsEnabled(m_body);
+        return BodyEnabled(); // net324
     }
     virtual void GetBodyPosition(Fvector& vpos)
     {
         VERIFY(b_exist);
-        vpos = cast_fv(dBodyGetPosition(m_body));
+        vpos = BodyPos();
     }
     const Fvector& BodyPosition() const
     {
-        VERIFY(b_exist && m_body);
-        return cast_fv(dBodyGetPosition(m_body));
+        VERIFY(b_exist && (m_body || m_no_ode));
+        return BodyPos();
     }
     // virtual		void		CaptureObject						(dBodyID body,const dReal* anchor);
     // virtual		void		CapturedSetPosition					(const dReal* position);
@@ -299,9 +306,28 @@ protected: // net248: актёр на Jolt пользуется частью э�
 private:
     virtual void Freeze() { CPHObject::Freeze(); }
     virtual void UnFreeze() { CPHObject::UnFreeze(); }
-    virtual void step(float dt) { CPHObject::step(dt); }
-    virtual void collision_disable() { CPHObject::collision_disable(); }
-    virtual void collision_enable() { CPHObject::collision_enable(); }
+    // net324: VirtualMoveTo (монстры расходятся) - шаг одного персонажа. Без ODE - как делало тело ODE
+    // персонажа на Jolt (с net308 оно ни с чем не сталкивалось): скорость += сила / масса * dt, ход
+    virtual void step(float dt)
+    {
+        if (!m_no_ode)
+        {
+            CPHObject::step(dt);
+            return;
+        }
+        m_jbody.vel.mad(m_jbody.force, dt / std::max(m_mass, 1.f));
+        m_jbody.pos.mad(m_jbody.vel, dt);
+    }
+    virtual void collision_disable()
+    {
+        if (!m_no_ode) // net324: вне пространства ODE и так
+            CPHObject::collision_disable();
+    }
+    virtual void collision_enable()
+    {
+        if (!m_no_ode)
+            CPHObject::collision_enable();
+    }
     virtual void NetRelcase(IPhysicsShellHolder* O);
 
 protected:

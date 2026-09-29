@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "PhysicObject.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net267: P_build_ObjectShell
 
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
@@ -13,10 +14,10 @@
 #include "PHSynchronize.h"
 #include "game_object_space.h"
 
-#include "moving_bones_snd_player.h"
+#include "physics/moving_bones_snd_player.h"
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #include "xrEngine/ObjectDump.h"
 #endif
 BOOL dbg_draw_doors = false;
@@ -147,6 +148,19 @@ static CPhysicsShellHolder* retrive_collide_object(bool bo1, ph::Contact& c)
 }
 static void door_ignore(bool& do_collide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
+    // net320: Jolt - капсула персонажа в мире тел кинематическая (бесконечная масса): мотор
+    // двери (ph_door, 200 Н·м) в неё упирался, створка засыпала на полпути. У ODE актёр -
+    // динамическое тело, дверь его отодвигала. Движущаяся дверь капсулу пропускает, а персонаж
+    // (CharacterVirtual) сталкивается с самой створкой и уходит с её пути, как у ODE
+    if (c.jolt())
+    {
+        const ph::GeomData* other = bo1 ? c.data2() : c.data1();
+        if (other && other->is_character())
+        {
+            do_collide = false;
+            return;
+        }
+    }
     CPhysicsShellHolder* collide_obj = retrive_collide_object(bo1, c);
     if (!collide_obj || collide_obj->cast_actor())
         return;
@@ -176,6 +190,40 @@ void CPhysicObject::unset_door_ignore_dynamics()
 {
     R_ASSERT(PPhysicsShell());
     PPhysicsShell()->remove_ObjectContactCallback(door_ignore);
+}
+
+void CPhysicObject::diag_door_track()
+{
+    if (!PPhysicsShell() || !PPhysicsShell()->get_Joint("door"))
+        return;
+    m_diag_door_until = Device.dwTimeGlobal + 4000;
+    m_diag_door_next = 0;
+}
+
+void CPhysicObject::diag_door_update()
+{
+    if (!m_diag_door_until)
+        return;
+    const u32 now = Device.dwTimeGlobal;
+    if (now > m_diag_door_until)
+        m_diag_door_until = 0; // последняя строка
+    else if (now < m_diag_door_next)
+        return;
+    m_diag_door_next = now + 500;
+    CPhysicsShell* shell = PPhysicsShell();
+    CPhysicsJoint* joint = shell ? shell->get_Joint("door") : nullptr;
+    CPhysicsElement* leaf = shell ? shell->get_Element(shared_str("door")) : nullptr;
+    if (!joint || !leaf)
+    {
+        m_diag_door_until = 0;
+        return;
+    }
+    float lo = 0.f, hi = 0.f, force = 0.f, velocity = 0.f;
+    joint->GetLimits(lo, hi, 0);
+    joint->GetMaxForceAndVelocity(force, velocity, 0);
+    Msg("~ net320 door [%s]: angle %.3f limits [%.3f, %.3f], leaf %s, shell %s, motor %.0f/%.1f", cName().c_str(),
+        joint->GetAxisAngle(90), lo, hi, leaf->isFixed() ? "fixed" : "free", shell->isEnabled() ? "awake" : "asleep",
+        force, velocity);
 }
 
 void CPhysicObject::SpawnInitPhysics(CSE_Abstract* D)
@@ -299,7 +347,9 @@ void CPhysicObject::CreateSkeleton(CSE_ALifeObjectPhysic* po)
     if (!Visual())
         return;
     LPCSTR fixed_bones = po->fixed_bones.c_str();
-    m_pPhysicsShell = P_build_Shell(this, !po->_flags.test(CSE_PHSkeleton::flActive), fixed_bones);
+    // net267: Jolt при ph_objects_jolt (двери, ящики, каталки), иначе ODE, как было
+    m_pPhysicsShell =
+        P_build_ObjectShell(this, !po->_flags.test(CSE_PHSkeleton::flActive), fixed_bones, &po->spawn_ini());
     ApplySpawnIniToPhysicShell(&po->spawn_ini(), m_pPhysicsShell, fixed_bones[0] != '\0');
     ApplySpawnIniToPhysicShell(
         smart_cast<IKinematics*>(Visual())->LL_UserData(), m_pPhysicsShell, fixed_bones[0] != '\0');
@@ -330,7 +380,11 @@ void CPhysicObject::UpdateCL()
 
     //Если наш физический объект анимированный, то
     //двигаем объект за анимацией
-    if (m_pPhysicsShell->PPhysicsShellAnimator())
+    // net271: у клиента кооператива анимированный объект (сюжетная дверь) ведёт сервер -
+    // сценарии и анимация идут там, позы элементов приходят net_Export_elements (net161).
+    // Своя анимация клиента стоит в позе привязки (дверь zat_a23 «открыта» и пропускает, а на
+    // сервере закрыта): без AnimatorOnFrame кости идут за физикой, физика - за сервером
+    if (m_pPhysicsShell->PPhysicsShellAnimator() && (Local() || !IsGameTypeSingle()))
     {
         m_pPhysicsShell->AnimatorOnFrame();
     }
@@ -344,6 +398,7 @@ void CPhysicObject::UpdateCL()
 
     m_anim_script_callback.update(*this);
     PHObjectPositionUpdate();
+    diag_door_update(); // net320
 
 #ifdef DEBUG
     if (dbg_draw_doors)

@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "ini_id_loader.h"
-#include "ini_table_loader.h"
+#include "utils/ini_id_loader.h"
+#include "utils/ini_table_loader.h"
 
 typedef int MONSTER_COMMUNITY_INDEX;
 typedef shared_str MONSTER_COMMUNITY_ID;

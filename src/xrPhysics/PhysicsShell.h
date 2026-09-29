@@ -426,6 +426,9 @@ public:
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
     virtual void SetPrefereExactIntegration() = 0;
+    // net294 (P3.6): активный рэгдолл - моторы суставов держат нынешнюю позу hold секунд и
+    // слабеют до нуля за fade (сила - ph_rd_drive); у ODE - нет
+    virtual void DrivePose(float hold, float fade) {}
     virtual ~CPhysicsShell();
     // build_FromKinematics		in returns elements  & joint pointers according bone IDs;
 

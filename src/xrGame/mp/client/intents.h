@@ -4,6 +4,8 @@
 #include "../core/role.h"
 #include "../protocol/trade.h"
 #include "../protocol/use.h"
+#include "../protocol/vehicle.h" // net255
+#include "../protocol/tutorial.h" // net319
 
 class CActor;
 
@@ -13,4 +15,8 @@ namespace mp::client
 void use_object(const ClientView& client, const CActor& actor, ObjectId object);
 // Сделка (итог или перевод предмета) - проводит сервер.
 void trade(const ClientView& client, const CActor& actor, const protocol::TradeIntent& intent);
+// net255: клавиша за рулём машины сервера - жмёт её сервер.
+void vehicle_input(const ClientView& client, const CActor& actor, const protocol::VehicleInput& input);
+// net319: функция подсказки или «закрыта» - сервер зовёт Lua подсказки от имени актёра
+void tutorial(const ClientView& client, const CActor& actor, const protocol::TutorialIntent& intent);
 } // namespace mp::client

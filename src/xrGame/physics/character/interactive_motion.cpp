@@ -118,6 +118,15 @@ void interactive_motion::update()
     }
 }
 
+bool interactive_motion::force_ragdoll()
+{
+    if (!flags.test(fl_started) || flags.test(fl_switch_dm_toragdoll))
+        return false;
+    flags.set(fl_switch_dm_toragdoll, TRUE);
+    switch_to_free();
+    return true;
+}
+
 void interactive_motion::switch_to_free()
 {
     // set to normal state

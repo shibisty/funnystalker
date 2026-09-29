@@ -5,7 +5,7 @@
 #include "alife_space.h"
 #include "PHSkeleton.h"
 #include "entity_alive.h"
-#include "PHSoundPlayer.h"
+#include "physics/PHSoundPlayer.h"
 #include "PHDestroyable.h"
 #include "character_hit_animations.h"
 #include "death_anims.h"
@@ -85,6 +85,90 @@ private:
     CPhysicsShellHolder* m_active_item_obj{};
     SHit m_sv_hit;
     u32 m_hit_valide_time{ u32(-1) };
+    // net287: смертельный хит - когда (Device.dwTimeGlobal). Хиты того же выстрела (дробь)
+    // после него не проходят (fl_block_hit), следующие - проходят сразу, без 2 с блокировки
+    u32 m_kill_time{ u32(-1) };
+    // net287: замер отклика рэгдолла на удар (одинаково для ODE и Jolt): скорость центра масс
+    // и самой быстрой кости через 0.1-2 с, смещение и подъём - [ph] ragdoll response
+    struct ragdoll_probe
+    {
+        bool on{ false };
+        u32 start{ 0 };
+        u32 hits{ 0 };
+        float impulse{ 0.f };
+        float mass{ 0.f };
+        Fvector com0{};
+        float y_max{ 0.f };
+        u8 next{ 0 };
+        string32 kind{};
+        float v_com[5]{};
+        float v_max[5]{};
+        float dy[5]{}; // net288: высота центра масс от начала
+    } m_probe;
+    // net291: сбит с ног
+    struct knock_state
+    {
+        bool active{ false };
+        bool starting{ false }; // идёт CreateShell для падения (без оружия в кисти)
+        bool remote_flag{ false }; // марионетка: хост держит сталкера в рэгдолле
+        bool had_ik{ false };
+        bool dropped{ false }; // net295: оружие уже выбито
+        u16 anim_root{ 0 };
+        u32 start{ 0 };
+        u32 calm_since{ 0 };
+        u32 processing0{ 1 }; // net292: счётчик обработки объекта до падения
+        u32 window_start{ 0 };
+        float window_dv{ 0.f };
+        u32 hits{ 0 };
+        SHit hit[8];
+        Fmatrix xform0{};
+        // net298: колбэки костей до падения (позвоночник сталкера, голова кабана и кровососа,
+        // контролёр) - CreateShell их снимает, после подъёма - обратно как были
+        struct saved_callback
+        {
+            BoneCallback cb{};
+            void* param{};
+            BOOL overwrite{};
+            u32 type{};
+        };
+        xr_vector<saved_callback> callbacks;
+    } m_knock;
+    struct offmesh_state // net314
+    {
+        bool active{ false };
+        u32 start{ 0 };
+        float dy0{ 0.f }; // высота над плоскостью сетки при подъёме
+        Fvector pos0{};
+    } m_offmesh;
+    // высота над плоскостью вершины сетки ИИ под pos (вершина - от нынешней объекта); false - нет сетки
+    bool ai_mesh_offset(const Fvector& pos, float& dy, bool& inside) const;
+    struct getup_bone
+    {
+        CCharacterPhysicsSupport* owner{};
+        u16 id{};
+    };
+    struct getup_blend
+    {
+        bool active{ false };
+        u32 start{ 0 };
+        xr_vector<Fmatrix> pose; // поза рэгдолла в пространстве модели после подъёма
+        xr_vector<Fmatrix> pure; // чистая анимация кости в этом кадре
+        xr_vector<getup_bone> params;
+    } m_getup;
+    bool knock_accumulate(const SHit& H);
+    bool knock_allowed(bool from_remote);
+    void knock_start(bool from_remote);
+    void knock_after_hit(const SHit& H); // net296
+    void knock_try_drop(); // net295
+    void knock_update();
+    void knock_getup();
+    void knock_to_dead();
+    void getup_update();
+    void getup_bone_blend(CBoneInstance& B, u16 id);
+    static void GetupBoneCallback(CBoneInstance* B);
+    void probe_hit(pcstr kind, float impulse);
+    void probe_update();
+    void probe_report();
     u32 m_physics_shell_animated_time_destroy{ u32(-1) };
 
 public:
@@ -113,6 +197,18 @@ public:
     void set_movement_position(const Fvector& pos);
     void ForceTransform(const Fmatrix& m);
     void set_use_hit_anims(bool v) { m_flags.set(fl_use_hit_anims, (BOOL)v); }
+    // net290 (P3.6, сбит с ног - замер): удар по живому - импульс, скорость на массу персонажа,
+    // вид удара и источник; сводка раз в 30 с - [ph] knock
+    void knock_measure(pcstr source, ALife::EHitType type, float impulse, const IGameObject* who);
+    // net291 (P3.6 «сбит с ног»): живой сталкер в рэгдолле - ИИ стоит, поза - физика; встаёт,
+    // когда тело успокоилось. Решает хост; марионетка идёт за флагом из обновления сталкера
+    bool knocked() const { return m_knock.active; }
+    // net314: встал вне сетки ИИ (уступ, крыша, ящик) - путь ИИ ставит позицию на сетку, это был
+    // телепорт вниз. Пока не дошёл до сетки (или 6 с) - шаги физики к пути: сходит с уступа и падает.
+    // knock_off_mesh_update - из move_along_path: true - ещё вне сетки
+    bool knock_off_mesh() const { return m_offmesh.active; }
+    bool knock_off_mesh_update();
+    void knock_remote(bool knocked); // флаг хоста у марионетки (net_Import)
     //////////////////base hierarchi methods///////////////////////////////////////////////////
     void CreateCharacterSafe();
     void CreateCharacter();

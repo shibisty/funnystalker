@@ -109,7 +109,6 @@ private:
     IGameObject* pObject;
     EEnvironment eOldEnvironment;
     EEnvironment eEnvironment;
-    float m_ground_max_velocity{0.f}; // net247: предел скорости с земли - на время полёта
     Fbox aabb;
     Fbox boxes[4];
 
@@ -222,6 +221,9 @@ public:
         fMinCrashSpeed = min;
         fMaxCrashSpeed = max;
     }
+    // net299: пороги скорости удара - колбэку броска (ICollisionHitCallback), как в Calculate
+    float MinCrashSpeed() const { return fMinCrashSpeed; }
+    float MaxCrashSpeed() const { return fMaxCrashSpeed; }
     // net252: доля здоровья от удара со скоростью speed (как UpdateCollisionDamage)
     float CrashHealthLost(float speed) const
     {

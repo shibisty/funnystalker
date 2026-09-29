@@ -7,13 +7,13 @@
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrMaterialSystem/GameMtlLib.h"
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "Level.h"
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 static const float down_leader_extension_tolerance = 0.2f;

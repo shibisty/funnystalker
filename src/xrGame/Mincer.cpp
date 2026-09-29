@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Mincer.h"
 #include "xrMessages.h"

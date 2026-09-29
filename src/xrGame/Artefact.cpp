@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "Artefact.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net272: P_build_ObjectShell
 #include "PhysicsShellHolder.h"
 #include "game_cl_base.h"
 
@@ -249,7 +250,7 @@ void CArtefact::shedule_Update(u32 dt)
 
 void CArtefact::create_physic_shell()
 {
-    m_pPhysicsShell = P_build_Shell(this, false);
+    m_pPhysicsShell = P_build_ObjectShell(this, false, nullptr, nullptr); // net272: Jolt при ph_objects_jolt
     m_pPhysicsShell->Deactivate();
 }
 

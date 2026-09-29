@@ -1615,12 +1615,50 @@ void CSE_ALifeCar::UPDATE_Read(NET_Packet& tNetPacket)
 {
     inherited1::UPDATE_Read(tNetPacket);
     inherited2::UPDATE_Read(tNetPacket);
+    // net255: зеркало CCar::net_Export - [u8 флаги][float обороты][u32 время сервера -
+    // с флагом 16 (net262)][u8 n][n элементов]; элемент: поза 28 байт, с флагом 8
+    // (net261) ещё линейная и угловая скорость - 52
+    if (tNetPacket.r_eof())
+        return;
+    m_net_flags = tNetPacket.r_u8();
+    m_net_payload.clear();
+    if (!(m_net_flags & 1))
+        return;
+    const u32 start = tNetPacket.r_tell();
+    const u32 stamp = (m_net_flags & 16) ? sizeof(u32) : 0;
+    tNetPacket.r_advance(sizeof(float) + stamp);
+    const u32 count = tNetPacket.r_u8();
+    const u32 stride = (m_net_flags & 8) ? 52 : 28;
+    u32 size = sizeof(float) + stamp + 1 + count * stride;
+    // net302: флаг 32 - колёса машины Jolt: [u8 n][n x 4 float] (руль, угол, вращение, подъём).
+    // Без этого сервер читал короче, чем писал клиент-хост, - Fatal «Beer from the creator»
+    if (m_net_flags & 32)
+    {
+        tNetPacket.r_seek(start + size);
+        const u32 wheels = tNetPacket.r_u8();
+        size += 1 + wheels * 4 * sizeof(float);
+    }
+    tNetPacket.r_seek(start);
+    m_net_payload.resize(size);
+    tNetPacket.r(m_net_payload.data(), size);
 }
+
+// net257: рассылать клиентам, пока машина сервера пишет позы (net255); иначе
+// xrServer::MakeUpdatePackets пропускал машину и клиент её движения не видел
+BOOL CSE_ALifeCar::Net_Relevant() { return (m_net_flags & 1) ? TRUE : FALSE; }
 
 void CSE_ALifeCar::UPDATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::UPDATE_Write(tNetPacket);
     inherited2::UPDATE_Write(tNetPacket);
+    // net255: зеркало CCar::net_Import
+    if (!(m_net_flags & 1))
+    {
+        tNetPacket.w_u8(0);
+        return;
+    }
+    tNetPacket.w_u8(m_net_flags);
+    tNetPacket.w(m_net_payload.data(), u32(m_net_payload.size()));
 }
 
 bool CSE_ALifeCar::used_ai_locations() const /* noexcept */ { return false; }

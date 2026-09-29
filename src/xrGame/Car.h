@@ -11,7 +11,7 @@
 
 #include "holder_custom.h"
 #include "PHSkeleton.h"
-#include "DamagableItem.h"
+#include "physics/DamagableItem.h"
 #include "PHCollisionDamageReceiver.h"
 #include "CarDamageParticles.h"
 #include "xrServer_Objects_ALife.h"
@@ -27,11 +27,12 @@ class CInventory;
 class CSE_PHSkeleton;
 class CCarWeapon;
 #include "xrPhysics/PhysicsGeomData.h" // net238: ph::GeomData
+#include "xrPhysics/PhysicsVehicle.h" // net302: машина на Jolt
 // defs
 
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 class CScriptEntityAction;
@@ -593,6 +594,73 @@ public:
     virtual void OnKeyboardPress(int dik);
     virtual void OnKeyboardRelease(int dik);
     virtual void OnKeyboardHold(int dik);
+
+    // net255: машина в сети. Машина живёт на сервере; у клиента она Remote: клавиши
+    // водителя - серверу намерением (RemoteKey), поза элементов, двигатель, обороты и фары -
+    // с сервера (net_Export/net_Import), клиент доводит элементы к позе (net_apply_targets).
+    bool DrivenHere(); // водитель - актёр этого процесса
+    void RemoteKey(int cmd, bool pressed);
+    // net262: снимки машины сервера с его временем; клиент показывает машину на
+    // net_car_delay мс в прошлом, между двумя снимками (с учётом скоростей - колёса
+    // не крутятся назад), и только когда снимков нет - по скоростям вперёд
+    struct SNetElementTarget
+    {
+        Fvector position;
+        Fquaternion quaternion;
+        Fvector linear_vel{};
+        Fvector angular_vel{};
+    };
+    struct SNetSnapshot
+    {
+        u32 server_time{};
+        xr_vector<SNetElementTarget> elements;
+        xr_vector<PhysicsVehicleWheelState> wheels; // net302: колёса машины Jolt
+    };
+    xr_vector<SNetSnapshot> m_net_snapshots; // по времени сервера, до 8
+    float m_net_clock_offset{}; // оценка (время сервера - наше), мс
+    bool m_net_clock_valid{};
+    u32 m_net_applied_frame{u32(-1)}; // поза применяется раз за кадр
+    struct SNetDiag
+    {
+        u32 packets{}, interp{}, extrap{}, hold{}, max_gap{}, last_time{}, report_time{};
+        float max_step{}, max_turn{};
+        Fvector last_pos{};
+        Fquaternion last_rot{};
+        bool has_last{};
+    } m_net_diag;
+    bool m_net_targets_active{};
+    bool m_net_elements_fixed{};
+    bool m_net_engine{}; // двигатель по данным сервера
+    bool m_net_processing{}; // net260: processing_activate от сети - один раз
+    float m_drive_diag_t{}; // net256: замер под водителем
+    u32 m_drive_diag{};
+    bool m_net_lights{};
+    float m_net_rpm{};
+
+    // net302 (§2.9): машина на Jolt (ph_car_jolt при спавне). Кузов - оболочка Jolt без костей
+    // колёс, колёса - VehicleConstraint (m_vehicle, только у хоста); кости колёс ставит игра по
+    // состоянию колеса (у клиента - из сети). Ввод водителя - газ/тормоз/руль/ручник машине Jolt,
+    // ODE-путь колёс (SWheel* и суставы) не используется
+    struct SJoltWheel
+    {
+        CCar* car{};
+        u16 bone{BI_NONE};
+        Fvector center{}; // центр колеса, система модели (поза привязки)
+        Fmatrix bind_rot{}; // поворот кости колеса в системе модели (поза привязки)
+        PhysicsVehicleWheelState state;
+    };
+    IPhysicsVehicle* m_vehicle{};
+    bool m_jolt{}; // оболочка кузова - Jolt без колёс
+    bool m_net_jolt_warned{};
+    xr_vector<SJoltWheel> m_jolt_wheels;
+    float m_jolt_steer{}; // руль -1..1, плавно к нажатому
+    static void cb_JoltWheel(CBoneInstance* B);
+    bool JoltCreateShell(CSE_Abstract* po);
+    void JoltInit();
+    void JoltDrive(float step);
+    void JoltDestroy();
+    bool net_replicate();
+    void net_apply_targets();
 
     void OnControllerPress(int cmd, const ControllerAxisState& state) override;
     void OnControllerHold(int cmd, const ControllerAxisState& state) override;

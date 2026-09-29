@@ -1,6 +1,7 @@
 // net244 (P2.3): мир Jolt рядом с миром ODE. См. PHJoltWorld.h.
 #include "StdAfx.h"
 #include "PHJoltWorld.h"
+#include "IPHCapture.h" // net282
 #include "PHSimpleCharacter.h"
 #include "PHJoltShell.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -9,7 +10,8 @@
 #include "IPhysicsShellHolder.h" // net251: имя объекта в логе колбэка
 #include "params.h" // net252: object_damage_factor
 
-dxGeomUserData* CPHSimpleCharacter::jolt_geom_data() const { return PHRetrieveGeomUserData(m_wheel); }
+// net324: без ODE - данные персонажа m_jdata (WheelData)
+dxGeomUserData* CPHSimpleCharacter::jolt_geom_data() const { return WheelData(); }
 #include "console_vars.h"
 #include "jolt/LevelStatic.h"
 
@@ -39,6 +41,30 @@ bool has_key(pcstr key)
 
 const SGameMtl* game_material(u16 idx) { return idx < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(idx) : nullptr; }
 
+// net299: тело Jolt для бокса камеры - как cammera_shell_collide_callback_common у ODE: проходимое
+// насквозь, свой объект, чужой актёр и отказавшиеся (IsCollideWithActorCamera) не в счёт; персонажи
+// (ph_object) - у оболочки камеры ODE
+bool camera_sees(const ph::IWorld::BodyContact& c, IPhysicsShellHolder* actor)
+{
+    const SGameMtl* m = game_material(c.material);
+    if (m && m->Flags.test(SGameMtl::flPassable))
+        return false;
+    const auto* d = reinterpret_cast<const ph::GeomData*>(uintptr_t(c.user));
+    if (!d)
+        return true;
+    if (d->ph_object)
+        return false;
+    IPhysicsShellHolder* o = d->ph_ref_object;
+    if (!o)
+        return true;
+    return o != actor && o->IsCollideWithActorCamera() && !o->IsActor();
+}
+
+// net300: метка данных тела-бокса статической оболочки (GeomData::callback_data)
+char static_box_tag;
+
+constexpr float camera_skin = 0.02f; // как у ODE: касание - глубже camera_collision_sckin_depth / 2
+
 float ms_since(std::chrono::steady_clock::time_point t0)
 {
     return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -51,11 +77,14 @@ bool ph_backend_jolt() { return g_backend_jolt; }
 void ph_jolt_world_create(CObjectSpace& object_space, float gravity)
 {
     g_jolt_world.reset();
-    g_backend_jolt = ph_console::ph_backend == ph_console::backend_jolt || has_key("-ph_jolt");
-    // net248: актёру на CharacterVirtual нужен мир со статикой и при ph_backend ode
-    const bool actor_move = ph_console::ph_actor_move != 0;
-    if (!g_backend_jolt && !actor_move)
+    // net284 (P7): Jolt по умолчанию; -ph_ode - всё на ODE, как в оригинале (мира Jolt нет:
+    // и актёр, и НПС - персонажи ODE)
+    g_backend_jolt = !has_key("-ph_ode");
+    if (!g_backend_jolt)
+    {
+        Msg("* [ph] backend ode (-ph_ode): physics as in the original, no jolt world");
         return;
+    }
     auto world = std::make_unique<CPHJoltWorld>();
     if (!world->Create(object_space, gravity))
     {
@@ -63,8 +92,6 @@ void ph_jolt_world_create(CObjectSpace& object_space, float gravity)
         g_backend_jolt = false;
         return;
     }
-    if (!g_backend_jolt)
-        Msg("* [ph] jolt world for the actor (ph_actor_move 1), items stay on ODE");
     g_jolt_world = std::move(world);
 }
 
@@ -78,6 +105,170 @@ void ph_jolt_character_remove(CPHSimpleCharacter* character)
 {
     if (g_jolt_world)
         g_jolt_world->RemoveCharacter(character);
+}
+
+// net278 (P4, замер): движение НПС. Сводка раз в 10 с (первые 30): TryPosition и провалы,
+// шаги под физикой ODE, прыжки; и главное - сколько раз НПС после удачного TryPosition стоит
+// внутри тела Jolt (предмет, труп, дверь): персонаж ODE тел Jolt не видит и идёт сквозь них
+namespace
+{
+struct NpcCensus
+{
+    u64 tries{}, fails{}, substeps{}, ns{}, max_ns{}, phys_steps{}, jumps{};
+    u64 checks{}, inside_dynamic{}, inside_kinematic{};
+    u64 jolt_tries{}, jolt_blocked{}, jolt_steps{}; // net279
+    u64 jolt_jumps{}; // net281
+    u64 static_checks{}, static_in[3]{}; // net287: капсула НПС в статике (ai, set, step)
+    xr_map<const void*, u64> static_last; // net287: проверка персонажа не чаще 4 раз в секунду на место
+    u32 jolt_characters{}; // net279: создано капсул за всё время (не сбрасывается)
+    xr_map<shared_str, u32> objects, npcs; // сквозь что и кто
+    xr_set<const void*> phys_npcs;
+    u64 last_step{};
+    u32 reports{};
+};
+NpcCensus g_npc;
+
+pcstr census_name(const IPhysicsShellHolder* o) { return o ? o->ObjectName() : "?"; }
+} // namespace
+
+void ph_npc_census_try(CPHSimpleCharacter* character, bool ok, u32 substeps, u64 ns)
+{
+    ++g_npc.tries;
+    g_npc.fails += ok ? 0 : 1;
+    g_npc.substeps += substeps;
+    g_npc.ns += ns;
+    g_npc.max_ns = std::max(g_npc.max_ns, ns);
+    if (!ok || !g_jolt_world || !character->b_exist)
+        return;
+    ph_npc_census_static(character, 0, nullptr); // net287
+    float radius, half_height;
+    character->jolt_capsule(radius, half_height);
+    Fvector center;
+    character->get_body_position(center);
+    center.y += half_height;
+    ph::IWorld::Overlap hits[8];
+    const u32 n = g_jolt_world->World().overlap_capsule(center, radius * 0.9f, half_height, {}, hits, 8);
+    ++g_npc.checks;
+    bool any = false;
+    for (u32 i = 0; i < n; ++i)
+    {
+        auto* d = reinterpret_cast<ph::GeomData*>(uintptr_t(hits[i].user));
+        if (!d || d->ph_object) // не предмет Jolt (персонаж ODE)
+            continue;
+        any = true;
+        (hits[i].kinematic ? g_npc.inside_kinematic : g_npc.inside_dynamic) += 1;
+        if (g_npc.objects.size() < 64 || g_npc.objects.count(d->ph_ref_object ? d->ph_ref_object->ObjectName() : "?"))
+            ++g_npc.objects[census_name(d->ph_ref_object)];
+    }
+    if (any && g_npc.npcs.size() < 64)
+        ++g_npc.npcs[census_name(character->PhysicsRefObject())];
+}
+
+// net287: НПС «ходят сквозь объекты» (прогон net286: двое в опоре моста). TryPosition статику
+// не видит - как у ODE (step_single); путь ведёт ИИ по сетке. Замер: после хода (ai - TryPosition
+// хоста, set - позиция задана снаружи: у клиента с сервера, телепорт, step - шаг капсулы Jolt под физикой) капсула НПС
+// (радиус x0.8) пересекает статику глубже 5 см - сколько и где
+void ph_npc_census_static(CPHSimpleCharacter* character, u8 where, const Fvector* feet)
+{
+    if (!g_jolt_world || !character->b_exist || where > 2)
+        return;
+    const u64 now = u64(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+    u64& last = g_npc.static_last[(const char*)character + where];
+    if (now - last < 250)
+        return;
+    last = now;
+    float radius, half_height;
+    character->jolt_capsule(radius, half_height);
+    Fvector center;
+    if (feet)
+        center.set(feet->x, feet->y + radius + half_height, feet->z);
+    else
+    {
+        character->get_body_position(center);
+        center.y += half_height;
+    }
+    ++g_npc.static_checks;
+    ph::IWorld::BodyContact c;
+    if (!g_jolt_world->World().collide_capsule_static(center, radius * 0.8f, half_height, c) || c.depth < 0.05f)
+        return;
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(c.material);
+    if (mtl && mtl->Flags.test(SGameMtl::flPassable))
+        return;
+    ++g_npc.static_in[where];
+    static u32 s_logged = 0;
+    if (s_logged < 32)
+    {
+        ++s_logged;
+        static const pcstr names[3] = {"ai", "set", "step"};
+        Msg("~ [ph] npc in static (%s): [%s] depth %.2f m, %s n(%.2f %.2f %.2f) at (%.2f %.2f %.2f)", names[where],
+            census_name(character->PhysicsRefObject()), c.depth, mtl ? mtl->m_Name.c_str() : "?", c.normal.x,
+            c.normal.y, c.normal.z, center.x, center.y - radius * 0.8f - half_height, center.z);
+    }
+}
+
+void ph_npc_census_phys_step(CPHSimpleCharacter* character)
+{
+    ++g_npc.phys_steps;
+    if (g_npc.phys_npcs.size() < 512)
+        g_npc.phys_npcs.insert(character);
+}
+
+void ph_npc_census_jump() { ++g_npc.jumps; }
+void ph_npc_census_jolt_character() { ++g_npc.jolt_characters; }
+void ph_npc_census_jolt_try(bool blocked)
+{
+    ++g_npc.jolt_tries;
+    g_npc.jolt_blocked += blocked ? 1 : 0;
+}
+void ph_npc_census_jolt_step() { ++g_npc.jolt_steps; }
+void ph_npc_census_jolt_jump() { ++g_npc.jolt_jumps; }
+
+static void report_npc_census(u64 steps)
+{
+    if (g_npc.reports >= 30 || steps - g_npc.last_step < 1000)
+        return;
+    g_npc.last_step = steps;
+    if (!g_npc.tries && !g_npc.phys_steps && !g_npc.jolt_steps)
+        return;
+    ++g_npc.reports;
+    const auto top = [](const xr_map<shared_str, u32>& m, string512& out) {
+        xr_vector<std::pair<u32, pcstr>> v;
+        for (const auto& [name, count] : m)
+            v.emplace_back(count, name.c_str());
+        std::sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        out[0] = 0;
+        for (size_t i = 0; i < v.size() && i < 5; ++i)
+        {
+            string64 item;
+            xr_sprintf(item, "%s%s %u", i ? ", " : "", v[i].second, v[i].first);
+            xr_strcat(out, sizeof(string512), item);
+        }
+    };
+    string512 objects, npcs;
+    top(g_npc.objects, objects);
+    top(g_npc.npcs, npcs);
+    Msg("~ [ph] npc move 10s: try %llu (fail %llu), substeps %.1f, %.1f us (max %.0f); physics steps %llu (%u npc), "
+        "jumps %llu; inside jolt bodies %llu of %llu (dynamic %llu, kinematic %llu) - [%s] by [%s]; jolt: try %llu "
+        "(blocked %llu), steps %llu, jumps %llu, capsules %u",
+        (unsigned long long)g_npc.tries, (unsigned long long)g_npc.fails,
+        g_npc.tries ? double(g_npc.substeps) / double(g_npc.tries) : 0.0,
+        g_npc.tries ? double(g_npc.ns) / double(g_npc.tries) / 1000.0 : 0.0, double(g_npc.max_ns) / 1000.0,
+        (unsigned long long)g_npc.phys_steps, u32(g_npc.phys_npcs.size()), (unsigned long long)g_npc.jumps,
+        (unsigned long long)(g_npc.inside_dynamic + g_npc.inside_kinematic), (unsigned long long)g_npc.checks,
+        (unsigned long long)g_npc.inside_dynamic, (unsigned long long)g_npc.inside_kinematic, objects, npcs,
+        (unsigned long long)g_npc.jolt_tries, (unsigned long long)g_npc.jolt_blocked,
+        (unsigned long long)g_npc.jolt_steps, (unsigned long long)g_npc.jolt_jumps, g_npc.jolt_characters);
+    Msg("~ [ph] npc in static 10s: ai %llu, set %llu, step %llu of %llu checks", (unsigned long long)g_npc.static_in[0],
+        (unsigned long long)g_npc.static_in[1], (unsigned long long)g_npc.static_in[2],
+        (unsigned long long)g_npc.static_checks);
+    const u32 reports = g_npc.reports;
+    const u64 last = g_npc.last_step;
+    const u32 characters = g_npc.jolt_characters;
+    g_npc = NpcCensus{};
+    g_npc.reports = reports;
+    g_npc.last_step = last;
+    g_npc.jolt_characters = characters;
 }
 
 void ph_jolt_world_destroy()
@@ -98,6 +289,329 @@ CPHJoltWorld::~CPHJoltWorld()
             u32(m_proxies.size()), m_peak_proxies, u32(m_shells.size()), m_peak_shells, m_peak_active,
             (unsigned long long)m_static_contacts_total, (unsigned long long)m_object_callbacks_total,
             (unsigned long long)m_callback_rejects, (unsigned long long)m_impacts_total);
+    if (m_world && (!m_static_boxes.empty() || m_static_box_hits))
+        Msg("* [ph] jolt static boxes (glass): left %u, hits by bodies %llu", u32(m_static_boxes.size()),
+            (unsigned long long)m_static_box_hits);
+    for (auto& [id, data] : m_static_boxes)
+        xr_delete(data->object_callbacks);
+    if (m_world && (m_senses || m_ladder_touches))
+        Msg("* [ph] jolt character sense: %llu queries, passable %llu, slow-down %llu, splash callbacks %llu, "
+            "ladder touches %llu (ladders left %u)",
+            (unsigned long long)m_senses, (unsigned long long)m_sense_passable, (unsigned long long)m_sense_slow,
+            (unsigned long long)m_sense_callbacks, (unsigned long long)m_ladder_touches, u32(m_ladders.size()));
+    if (m_world && m_activations)
+        Msg("* [ph] jolt activation boxes: %llu, unresolved %llu, %.2f ms total",
+            (unsigned long long)m_activations, (unsigned long long)m_activations_unresolved, m_activation_ms);
+    if (m_world && (m_camera_pushes || m_camera_vetoes))
+        Msg("* [ph] jolt camera: moved %llu frames, not resolved %llu",
+            (unsigned long long)m_camera_pushes, (unsigned long long)m_camera_vetoes);
+}
+
+// net307 (§2.12, шаг 3): камера актёра целиком на Jolt - оболочка камеры ODE (100 шагов PureStep) не
+// нужна. Как у ODE: бокс камеры не входит в статику, тела и персонажей (кроме актёров), у сталкеров
+// ещё вертикальный цилиндр камеры (радиус бокса + 0.4, на 0.8 м ниже и 0.3 м вперёд, высота 1.8) -
+// камера не влезает в голову соседа. Персонажи - аналитически по их капсулам (прокси Jolt в запросы
+// тел не входят), статика и тела - ph::resolve_box
+namespace
+{
+constexpr float camera_cyl_down = 0.8f, camera_cyl_forward = 0.3f, camera_cyl_half = 0.9f;
+
+bool camera_ignores(const ph::IWorld::BodyContact& c, void* ctx)
+{
+    return c.depth <= camera_skin * 0.5f || !camera_sees(c, static_cast<IPhysicsShellHolder*>(ctx));
+}
+} // namespace
+
+Fvector CPHJoltWorld::CameraCharacterPush(
+    const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor, bool& touch) const
+{
+    Fvector push{0.f, 0.f, 0.f};
+    const float rb = std::max(half.x, half.y);
+    Fvector fwd{box.k.x, 0.f, box.k.z};
+    if (fwd.square_magnitude() > EPS_S)
+        fwd.normalize();
+    else
+        fwd.set(0.f, 0.f, 0.f);
+    for (const auto& [ch, proxy] : m_proxies)
+    {
+        if (!ch->b_exist)
+            continue;
+        IPhysicsShellHolder* o = ch->PhysicsRefObject();
+        if (!o || o == actor || o->IsActor() || !o->IsCollideWithActorCamera())
+            continue;
+        float r, hh;
+        ch->jolt_capsule(r, hh);
+        const Fvector b = ch->BodyPosition(); // центр шара колеса; ось капсулы - до центра шапки
+        const float lo = b.y, hi = b.y + 2.f * hh;
+        const Fvector c = Fvector().add(box.c, push);
+        // бокс (шар по большему полуразмеру лица) против капсулы
+        {
+            const Fvector q{b.x, std::clamp(c.y, lo, hi), b.z};
+            Fvector d = Fvector().sub(c, q);
+            const float dist = d.magnitude();
+            const float pen = r + rb - dist;
+            if (pen > camera_skin * 0.5f)
+            {
+                touch = true;
+                if (dist > EPS_L)
+                    push.mad(d, pen / dist);
+                else
+                    push.mad(fwd, -pen);
+            }
+        }
+        // сталкер: цилиндр камеры
+        if (o->IsStalker() && cyl_radius > 0.f)
+        {
+            Fvector cc = Fvector().add(box.c, push);
+            cc.y -= camera_cyl_down;
+            cc.mad(fwd, camera_cyl_forward);
+            if (cc.y + camera_cyl_half > lo - r && cc.y - camera_cyl_half < hi + r)
+            {
+                Fvector h{cc.x - b.x, 0.f, cc.z - b.z};
+                const float hd = h.magnitude();
+                const float pen = cyl_radius + r - hd;
+                if (pen > camera_skin * 0.5f)
+                {
+                    touch = true;
+                    if (hd > EPS_L)
+                        push.mad(h, pen / hd);
+                    else
+                        push.mad(fwd, -pen);
+                }
+            }
+        }
+    }
+    return push;
+}
+
+bool CPHJoltWorld::CameraCollide(
+    const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor, Fvector& shift)
+{
+    shift.set(0.f, 0.f, 0.f);
+    if (!m_world)
+        return false;
+    bool touch = false;
+    Fmatrix b = box;
+    b.c.add(CameraCharacterPush(box, half, cyl_radius, actor, touch));
+    // стены и тела - после персонажей: сосед не выталкивает камеру в стену
+    const ph::ResolveBoxResult r = ph::resolve_box(*m_world, b, half, 1.f, camera_ignores, actor);
+    shift.sub(b.c, box.c);
+    if (shift.square_magnitude() < EPS_S)
+        return false;
+    ++m_camera_pushes;
+    if (!r.resolved)
+        ++m_camera_vetoes;
+    if (m_camera_pushes <= 12)
+        Msg("~ [ph] jolt camera: shift %.3f (characters %s, walls and bodies %u it%s)", shift.magnitude(),
+            touch ? "yes" : "no", r.iterations, r.resolved ? "" : ", not resolved");
+    return true;
+}
+
+bool CPHJoltWorld::CameraTest(const Fmatrix& box, const Fvector& half, float cyl_radius, IPhysicsShellHolder* actor)
+{
+    if (!m_world)
+        return false;
+    ph::IWorld::BodyContact c[16];
+    const u32 n = m_world->collide_box(box, half, true, true, c, 16);
+    for (u32 i = 0; i < n; ++i)
+        if (!camera_ignores(c[i], actor))
+            return true;
+    bool touch = false;
+    CameraCharacterPush(box, half, cyl_radius, actor, touch);
+    return touch;
+}
+
+ph::BodyId CPHJoltWorld::AddStaticBox(IPhysicsShellHolder* obj, const Fmatrix& xform, const Fvector& half,
+    u16 material, ObjectContactCallbackFun* callback)
+{
+    if (!m_world || !obj)
+        return {};
+    auto data = std::make_unique<ph::GeomData>();
+    data->pushing_neg = data->pushing_b_neg = false;
+    data->b_static_colide = true;
+    data->neg_tri = data->b_neg_tri = nullptr;
+    data->last_pos[0] = data->last_pos[1] = data->last_pos[2] = -std::numeric_limits<float>::infinity();
+    data->last_pos[3] = 0.f;
+    data->ph_object = nullptr;
+    data->ph_ref_object = obj;
+    data->material = material;
+    data->tri_material = 0;
+    data->callback = nullptr;
+    data->callback_data = &static_box_tag;
+    data->object_callbacks = callback ? xr_new<CObjectContactCallback>(callback) : nullptr;
+    data->element_position = 0;
+    data->bone_id = u16(-1);
+    data->last_aabb_size.set(0.f, 0.f, 0.f);
+    data->last_aabb_pos.set(0.f, 0.f, 0.f);
+
+    ph::BodyDesc d;
+    d.shape = ph::ShapeType::box;
+    d.half_extents.set(std::max(half.x, 0.01f), std::max(half.y, 0.01f), std::max(half.z, 0.01f));
+    d.position = xform.c;
+    d.rotation = ph::rotation_from_xform(xform);
+    d.mass = 0.f; // статичное
+    d.material = material;
+    d.user = u64(reinterpret_cast<uintptr_t>(data.get()));
+    const ph::BodyId id = m_world->create_body(d);
+    if (!id.valid())
+    {
+        xr_delete(data->object_callbacks);
+        return {};
+    }
+    static u32 logged = 0;
+    if (logged < 4)
+    {
+        ++logged;
+        Msg("~ [ph] jolt static box: [%s] %.2f x %.2f x %.2f m", obj->ObjectName(), d.half_extents.x * 2.f,
+            d.half_extents.y * 2.f, d.half_extents.z * 2.f);
+    }
+    m_static_boxes.emplace(id.value, std::move(data));
+    return id;
+}
+
+void CPHJoltWorld::RemoveStaticBox(ph::BodyId id)
+{
+    const auto it = m_static_boxes.find(id.value);
+    if (!m_world || it == m_static_boxes.end())
+        return;
+    m_world->destroy_body(id);
+    m_notify.erase(std::remove(m_notify.begin(), m_notify.end(), it->second->ph_ref_object), m_notify.end());
+    xr_delete(it->second->object_callbacks);
+    m_static_boxes.erase(it);
+}
+
+namespace
+{
+// net305: касание бокса активации не в счёт - свой объект, персонаж, проходимый материал
+bool activation_ignores(const ph::IWorld::BodyContact& c, void* ctx)
+{
+    const SGameMtl* m = game_material(c.material);
+    if (m && m->Flags.test(SGameMtl::flPassable))
+        return true;
+    const auto* d = reinterpret_cast<const ph::GeomData*>(uintptr_t(c.user));
+    if (!d)
+        return false;
+    if (d->ph_object)
+        return true;
+    return ctx && d->ph_ref_object == static_cast<IPhysicsShellHolder*>(ctx);
+}
+} // namespace
+
+bool CPHJoltWorld::ActivationBox(Fmatrix& box, const Fvector& half, IPhysicsShellHolder* self, const char* who)
+{
+    if (!m_world)
+        return false;
+    const auto t0 = std::chrono::steady_clock::now();
+    // сдвиг не дальше размера бокса (не меньше 1 м): у ODE - скорость, ограниченная размером, за
+    // 15 итераций на шаг размера
+    const float max_shift = std::max(1.f, 2.f * std::max(half.x, std::max(half.y, half.z)));
+    const ph::ResolveBoxResult r = ph::resolve_box(*m_world, box, half, max_shift, activation_ignores, self);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    m_activation_ms += ms;
+    ++m_activations;
+    if (!r.resolved)
+        ++m_activations_unresolved;
+    if ((m_activations <= 32 || !r.resolved || ms > 2.) && m_activation_logged++ < 96)
+        Msg("~ [ph] jolt activation [%s]: %s, size %.2fx%.2fx%.2f, it %u, shift %.3f, depth %.3f, %.2f ms",
+            self ? self->ObjectName() : "?", who, 2.f * half.x, 2.f * half.y, 2.f * half.z, r.iterations,
+            r.shift.magnitude(), r.depth, ms);
+    return r.resolved;
+}
+
+void CPHJoltWorld::AddLadder(IClimableObject* ladder, const Fmatrix& xform, const Fvector& half)
+{
+    if (!ladder)
+        return;
+    RemoveLadder(ladder);
+    Fbox local;
+    local.set(Fvector().invert(half), half);
+    Fbox world;
+    world.xform(local, xform);
+    m_ladders.push_back({ladder, world});
+    if (m_ladder_logged++ < 16)
+        Msg("~ [ph] jolt ladder: added, box %.2fx%.2fx%.2f at %.1f %.1f %.1f (%u)", 2.f * half.x, 2.f * half.y,
+            2.f * half.z, xform.c.x, xform.c.y, xform.c.z, u32(m_ladders.size()));
+}
+
+void CPHJoltWorld::RemoveLadder(IClimableObject* ladder)
+{
+    for (auto it = m_ladders.begin(); it != m_ladders.end(); ++it)
+        if (it->ladder == ladder)
+        {
+            m_ladders.erase(it);
+            return;
+        }
+}
+
+void CPHJoltWorld::LadderTouch(CPHCharacter* character, const Fbox& aabb)
+{
+    for (const Ladder& l : m_ladders)
+        if (l.aabb.intersect(aabb))
+        {
+            character->SetElevator(l.ladder);
+            ++m_ladder_touches;
+        }
+}
+
+void CPHJoltWorld::Sense(const Fvector& center, float radius, float half_height, const Fvector& velocity, float mass,
+    dxGeomUserData* wheel, CharacterSense& out)
+{
+    out = CharacterSense{};
+    if (!m_world)
+        return;
+    ++m_senses;
+    ph::IWorld::BodyContact c[32];
+    const u32 n = m_world->collide_capsule_static_hits(center, radius, half_height, c, 32);
+    const ph::IWorld::BodyContact* splash = nullptr;
+    float passable_depth = -1.f;
+    for (u32 i = 0; i < n; ++i)
+    {
+        const SGameMtl* m = game_material(c[i].material);
+        if (!m || c[i].triangle == u32(-1))
+            continue;
+        const bool passable = m->Flags.test(SGameMtl::flPassable);
+        if (passable)
+        {
+            if (c[i].depth > passable_depth)
+            {
+                passable_depth = c[i].depth;
+                out.passable = c[i].material;
+            }
+            if (m->Flags.test(SGameMtl::flInjurious))
+                out.injurious = c[i].material;
+            if (!splash || c[i].position.y > splash->position.y)
+                splash = &c[i];
+        }
+        if (m->Flags.test(SGameMtl::flSlowDown))
+        {
+            const float recip = 1.f - m->fFlotationFactor;
+            if (!out.slow || recip > out.recip_flotation)
+            {
+                out.recip_flotation = recip;
+                out.slow_passable = passable;
+            }
+            out.level = out.slow ? std::max(out.level, c[i].position.y) : c[i].position.y;
+            out.slow = true;
+        }
+    }
+    if (out.passable != u16(-1))
+        ++m_sense_passable;
+    if (out.slow)
+        ++m_sense_slow;
+    // брызги и звук шагов по воде (у ODE - колбэк треугольника коллайдера на каждый контакт)
+    if (splash && wheel && wheel->callback)
+        if (CDB::TRI* tri = StaticTri(splash->triangle))
+        {
+            ph::JoltContact jc;
+            jc.data1 = wheel;
+            jc.position = splash->position;
+            jc.normal = splash->normal;
+            jc.friction = 1.f;
+            jc.vel_cret = _abs(velocity.dotproduct(splash->normal)) * _sqrt(mass);
+            ph::ContactGeom geom(&jc);
+            wheel->callback(tri, geom);
+            ++m_sense_callbacks;
+        }
 }
 
 bool CPHJoltWorld::Create(CObjectSpace& object_space, float gravity)
@@ -121,8 +635,9 @@ bool CPHJoltWorld::Create(CObjectSpace& object_space, float gravity)
     m_object_space = &object_space;
     m_world->set_contact_hook(&CPHJoltWorld::OnContact, this);
     m_world->step(fixed_step); // дерево широкой фазы
-    Msg("* [ph] backend jolt: static %zu tris, %u materials, %s %.0f ms (key %.0f ms), total %.0f ms",
-        size_t(model.get_tris_count()), info.materials, info.from_cache ? "cache" : "build", info.build_ms,
+    Msg("* [ph] backend jolt: static %zu tris (%u facing down - two-sided, net314), %u materials, %s %.0f ms "
+        "(key %.0f ms), total %.0f ms",
+        size_t(model.get_tris_count()), info.two_sided, info.materials, info.from_cache ? "cache" : "build", info.build_ms,
         info.key_ms, ms_since(t0));
     return true;
 }
@@ -213,6 +728,29 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
         return;
     }
     e.friction = (m1 ? m1->fPHFriction : 1.f) * (m2 ? m2->fPHFriction : 1.f);
+    // net289: рэгдолл о статику уровня - трение x ph_rd_friction (net293: в скольжении). Замер
+    // net287-288 (ragdoll response, ODE против Jolt, АК ~595 на 94 кг): ODE после падения скользит и катится ещё
+    // 0.5-1 с, торможение 2-6 м/с2 - трение по факту 0.1-0.3 от материалов (мягкие контакты,
+    // приближение трения ODE); Jolt тормозит честным кулоновым 0.8 x 2g = 15.7 м/с2 и встаёт
+    // за 0.2 с. Материалы тела и земли те же - доля трения только у рэгдолла
+    {
+        const auto* u1 = reinterpret_cast<const ph::GeomData*>(uintptr_t(e.user1));
+        const auto* u2 = reinterpret_cast<const ph::GeomData*>(uintptr_t(e.user2));
+        const bool rd1 = tri2 && u1 && u1->ragdoll, rd2 = tri1 && u2 && u2->ragdoll;
+        if (rd1 || rd2)
+        {
+            // net293: только в скольжении. С долей на любом ходу рэгдолл не держался на склоне
+            // (прогон net292: сбитые с ног уезжали на 12-20 м вниз, на 4-5 м ниже) - у ODE труп
+            // на склоне лежит. Касание скользит быстрее 2 м/с - доля ph_rd_friction; медленнее
+            // 0.5 м/с - полное трение материалов (трогается и останавливается как раньше)
+            const Fvector& v = rd1 ? e.velocity1 : e.velocity2;
+            const float vn = v.dotproduct(e.normal);
+            const float slide = Fvector().mad(v, e.normal, -vn).magnitude();
+            const float k = std::clamp(ph_console::ph_rd_friction, 0.f, 1.f);
+            const float t = std::clamp((slide - 0.5f) / 1.5f, 0.f, 1.f);
+            e.friction *= 1.f + (k - 1.f) * t;
+        }
+    }
     if (m1 && m2 && m1->Flags.test(SGameMtl::flBounceable) && m2->Flags.test(SGameMtl::flBounceable))
         e.restitution = std::min(m1->fPHBouncing, m2->fPHBouncing);
     else
@@ -222,6 +760,13 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
     auto* d2 = reinterpret_cast<ph::GeomData*>(uintptr_t(e.user2));
     if (!d1 && !d2)
         return;
+    // net282: капсула персонажа и то, что он держит захватом, - сквозь (колбэк захвата у ODE)
+    if (d1 && d2 && ((d1->ph_object && ph_captured_by(d1->ph_ref_object, d2->ph_ref_object)) ||
+                        (d2->ph_object && ph_captured_by(d2->ph_ref_object, d1->ph_ref_object))))
+    {
+        e.accept = false;
+        return;
+    }
 
     // нормаль ODE - от второго тела к первому, у Jolt - от первого ко второму
     ph::JoltContact jc;
@@ -231,6 +776,10 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
     jc.normal = Fvector().invert(e.normal);
     jc.depth = e.depth;
     jc.friction = e.friction;
+    jc.velocity1 = e.velocity1; // net300
+    jc.velocity2 = e.velocity2;
+    jc.mass1 = e.mass1;
+    jc.mass2 = e.mass2;
 
     // колбэки - только у предметов Jolt (ph_object нет): у персонажа ODE они ждут dContact
     const bool cb1 = d1 && !d1->ph_object && d1->object_callbacks;
@@ -248,6 +797,14 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
         ++m_callback_calls;
         if (!do_collide)
             ++m_callback_rejects;
+        // net300: стекло (бокс статической оболочки) - урон отметил колбэк, отправит объект после шага
+        for (ph::GeomData* d : {cb1 ? d1 : nullptr, cb2 ? d2 : nullptr})
+            if (d && d->callback_data == &static_box_tag && d->ph_ref_object &&
+                std::find(m_notify.begin(), m_notify.end(), d->ph_ref_object) == m_notify.end())
+            {
+                m_notify.push_back(d->ph_ref_object);
+                ++m_static_box_hits;
+            }
         // net251: первые вызовы - в лог (прогон net246-net250: object callbacks 0 - то ли
         // никто не бросал, то ли колбэк не доходит)
         if (m_callback_logged < 8)
@@ -345,6 +902,11 @@ void CPHJoltWorld::NoteImpact(const ph::ContactEvent& e, ph::GeomData* d1, ph::G
 
 void CPHJoltWorld::RunConsequences()
 {
+    // net300: статические оболочки, о которые ударились тела Jolt (стекло: урон -> GE_HIT)
+    for (IPhysicsShellHolder* o : m_notify)
+        o->enable_notificate();
+    m_notify.clear();
+
     // net252: удары по персонажам - игре (урон, толчок)
     if (!m_impacts.empty())
     {
@@ -390,13 +952,62 @@ void CPHJoltWorld::RemoveShell(CJoltShell* shell)
     }
 }
 
+// net269: раз в 5 с (первые 12 раз) - сколько оболочек не спит и кто: элементы, закреплённые,
+// пробуждения, Enable, set_State (сеть), моторы за 5 с, скорости
+static void report_awake_shells(const xr_vector<CJoltShell*>& shells, u64 steps)
+{
+    static u32 s_reports = 0;
+    if (steps % 500 != 0 || s_reports >= 12)
+        return;
+    ++s_reports;
+    struct Row
+    {
+        CJoltShell* shell;
+        CJoltShell::AwakeDiag d;
+    };
+    xr_vector<Row> rows;
+    u32 awake_shells = 0, awake_elements = 0, elements = 0;
+    for (CJoltShell* s : shells)
+    {
+        const CJoltShell::AwakeDiag d = s->DiagAwake(true);
+        elements += d.elements;
+        if (d.awake > 0)
+        {
+            ++awake_shells;
+            awake_elements += d.awake;
+            rows.push_back({s, d});
+        }
+    }
+    Msg("~ [ph] jolt awake: %u of %u shells, %u of %u elements", awake_shells, u32(shells.size()), awake_elements,
+        elements);
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.d.max_v + a.d.max_w > b.d.max_v + b.d.max_w; });
+    for (size_t i = 0; i < rows.size() && i < 10; ++i)
+    {
+        const Row& r = rows[i];
+        IPhysicsShellHolder* ref = r.shell->get_ElementByStoreOrder(0) ? r.shell->get_ElementByStoreOrder(0)->PhysicsRefObject() : nullptr;
+        Msg("~ [ph]   [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.3f, w %.3f",
+            ref ? ref->ObjectName() : "?", r.d.awake, r.d.elements, r.d.fixed, r.d.wakes, r.d.enables, r.d.states,
+            r.d.motors, r.d.max_v, r.d.max_w);
+    }
+    // медленные - самые подозрительные (должны были уснуть): их тоже
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.d.max_v + a.d.max_w < b.d.max_v + b.d.max_w; });
+    for (size_t i = 0; i < rows.size() && i < 6; ++i)
+    {
+        const Row& r = rows[i];
+        IPhysicsShellHolder* ref = r.shell->get_ElementByStoreOrder(0) ? r.shell->get_ElementByStoreOrder(0)->PhysicsRefObject() : nullptr;
+        Msg("~ [ph]   slow [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.4f, w %.4f",
+            ref ? ref->ObjectName() : "?", r.d.awake, r.d.elements, r.d.fixed, r.d.wakes, r.d.enables, r.d.states,
+            r.d.motors, r.d.max_v, r.d.max_w);
+    }
+}
+
 void CPHJoltWorld::Step(float dt)
 {
     for (auto& [character, proxy] : m_proxies)
         SyncProxy(character, proxy, dt);
     m_shells_step = m_shells;
     for (CJoltShell* shell : m_shells_step)
-        shell->Root().BeforeStep(dt);
+        shell->BeforeStep(dt); // net264: все элементы
     m_callback_calls = 0;
     StepWorld(dt);
     m_object_callbacks_total += m_callback_calls;
@@ -406,8 +1017,10 @@ void CPHJoltWorld::Step(float dt)
     {
         // оболочку могли убрать колбэком предыдущей (on_physics_disable) - проверка по списку
         if (std::find(m_shells.begin(), m_shells.end(), shell) != m_shells.end())
-            shell->Root().AfterStep();
+            shell->AfterStep();
     }
+    report_awake_shells(m_shells, m_steps);
+    report_npc_census(m_steps); // net278
 }
 
 void CPHJoltWorld::StepWorld(float dt)

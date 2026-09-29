@@ -13,6 +13,8 @@
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"
 #include "xrScriptEngine/Functor.hpp"
+#include "Actor.h" // net319
+#include "mp/client/intents.h"
 
 extern ENGINE_API bool bShowPauseString;
 
@@ -29,6 +31,22 @@ void CallFunctions(xr_vector<shared_str>& functions)
 {
     for (const auto& f : functions)
         CallFunction(f);
+}
+
+// net319: у клиента - намерение на сервер (там Lua мира), иначе - как было
+void CUISequencer::CallLua(const shared_str& function)
+{
+    if (!function.size())
+        return;
+    if (!m_remote)
+    {
+        CallFunction(function);
+        return;
+    }
+    if (const std::optional<mp::ClientView> client = mp::as_client())
+        if (CActor* actor = Actor())
+            mp::client::tutorial(*client, *actor,
+                mp::protocol::TutorialIntent{ mp::protocol::TutorialOp::call, shared_str(m_name), m_serial, function });
 }
 
 void CUISequenceItem::Load(CUIXml* xml, int idx)
@@ -78,8 +96,9 @@ void CUISequenceItem::Update()
 
 void CUISequenceItem::Start()
 {
-    CallFunctions(m_start_lua_functions);
-    if (m_onframe_lua_function.size())
+    for (const auto& f : m_start_lua_functions) // net319: у клиента - на сервер
+        m_owner->CallLua(f);
+    if (m_onframe_lua_function.size() && !m_owner->Remote())
     {
         [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(m_onframe_lua_function.c_str(), m_onframe_functor);
         THROW3(
@@ -89,7 +108,8 @@ void CUISequenceItem::Start()
 
 bool CUISequenceItem::Stop(bool bForce)
 {
-    CallFunctions(m_stop_lua_functions);
+    for (const auto& f : m_stop_lua_functions) // net319
+        m_owner->CallLua(f);
     return true;
 }
 
@@ -101,9 +121,11 @@ CUISequencer::CUISequencer()
     m_flags.zero();
 }
 
-bool CUISequencer::Start(LPCSTR tutor_name)
+bool CUISequencer::Start(LPCSTR tutor_name, bool remote, u32 serial)
 {
     VERIFY(m_sequencer_items.empty());
+    m_remote = remote;
+    m_serial = serial;
 
     CUIXml uiXml;
     uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "game_tutorials.xml");
@@ -193,8 +215,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
     if (m_global_sound._handle())
         m_global_sound.play(NULL, sm_2D);
 
-    if (m_start_lua_function.size())
-        CallFunction(m_start_lua_function);
+    CallLua(m_start_lua_function); // net319
 
     return true;
 }
@@ -208,7 +229,7 @@ CUISequenceItem* CUISequencer::GetNextItem()
         luabind::functor<bool> functor_to_call;
         result = m_sequencer_items.front();
         shared_str const f = result->m_check_lua_function;
-        if (f.size() == 0)
+        if (f.size() == 0 || m_remote) // net319: у клиента проверок нет - пункт показывается
             break;
 
         [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(f.c_str(), functor_to_call);
@@ -237,10 +258,14 @@ extern CUISequencer* g_tutorial2;
 
 void CUISequencer::Destroy()
 {
+    CallLua(m_stop_lua_function); // net319
+    // net319: подсказка удалённого игрока закрыта - сервер забывает её (снова можно показать)
+    if (m_remote && m_name)
+        if (const std::optional<mp::ClientView> client = mp::as_client())
+            if (CActor* actor = Actor())
+                mp::client::tutorial(*client, *actor,
+                    mp::protocol::TutorialIntent{ mp::protocol::TutorialOp::done, shared_str(m_name), m_serial, {} });
     m_name = nullptr;
-
-    if (m_stop_lua_function.size())
-        CallFunction(m_stop_lua_function);
 
     m_global_sound.stop();
     Device.seqFrame.Remove(this);

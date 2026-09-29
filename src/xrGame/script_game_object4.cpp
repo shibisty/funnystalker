@@ -43,6 +43,8 @@
 //#include "Grenade.h"
 //#include "BottleItem.h"
 #include "WeaponMagazinedWGrenade.h"
+#include "mp/protocol/condition.h" // net316
+void script_condition_to_owner(CEntityAlive& entity, mp::protocol::ConditionParam param, float value); // script_game_object.cpp
 
 class CWeapon;
 
@@ -374,6 +376,9 @@ void CScriptGameObject::SetHealthEx(float hp)
     if (!obj) return;
     clamp(hp, -0.01f, 1.0f);
     obj->SetfHealth(hp);
+    // net316: актёр удалённого игрока - здоровье у его клиента
+    if (CEntityAlive* alive = smart_cast<CEntityAlive*>(obj))
+        script_condition_to_owner(*alive, mp::protocol::ConditionParam::health_set, hp);
 }
 //-AVO
 

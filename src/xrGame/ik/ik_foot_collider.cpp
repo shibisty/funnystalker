@@ -14,7 +14,7 @@
 #include "ik_collide_data.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 ik_foot_collider::ik_foot_collider() {}

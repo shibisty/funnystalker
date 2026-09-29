@@ -16,7 +16,7 @@
 #include "game_base_space.h"
 
 #include "UIGameCustom.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 

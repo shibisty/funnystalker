@@ -4,11 +4,11 @@
 
 #include "xrPhysics/PhysicsShell.h"
 #include "entity_alive.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrMessages.h"
 #include "PhysicsShellHolder.h"
 #include "Level.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 
 CBaseGraviZone::CBaseGraviZone() {}
 

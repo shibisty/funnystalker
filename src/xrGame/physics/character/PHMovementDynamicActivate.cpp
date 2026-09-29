@@ -29,6 +29,27 @@ bool CPHMovementControl::ActivateBoxDynamic(
     if (character_exist && id == old_id)
         return true;
 
+    // net303 (P4.2): актёр на Jolt - место под новый размер проверяет капсула Jolt (TryBoxJolt), без ODE
+    if (character_exist)
+    {
+        const Fvector size = {boxes[id].x2 - boxes[id].x1, boxes[id].y2 - boxes[id].y1, boxes[id].z2 - boxes[id].z1};
+        const int fits = m_character->TryBoxJolt(size);
+        if (fits >= 0)
+        {
+            if (fits)
+            {
+                ActivateBox(id);
+                trying_times[id] = u32(-1);
+            }
+            else
+            {
+                trying_times[id] = Device.dwTimeGlobal;
+                m_character->GetBodyPosition(trying_poses[id]);
+            }
+            return fits == 1;
+        }
+    }
+
     if (!character_exist)
     {
         CreateCharacter();

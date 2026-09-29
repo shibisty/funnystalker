@@ -5,7 +5,7 @@
 #include "game_object_space.h"
 #include "xrPhysics/matrix_utils.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 #include "Common/Noncopyable.hpp"
 void DBG_DrawBones(const Fmatrix& xform, IKinematics* K);

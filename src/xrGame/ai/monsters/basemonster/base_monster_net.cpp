@@ -3,9 +3,9 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "ai_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Level.h"            // net133: timeServer / net_MinimizeUpdates
 #include "movement_manager.h" // net133: movement().m_body
 
@@ -44,7 +44,8 @@ void CBaseMonster::net_Export(NET_Packet& P)
     net_update& N = NET.back();
     P.w_float(GetfHealth());
     P.w_u32(N.dwTimeStamp);
-    P.w_u8(0);
+    // net277: бит 0 - невидим (полтергейст); net298: бит 1 - сбит с ног (лежит в рэгдолле)
+    P.w_u8(u8((net_hidden() ? 1 : 0) | (m_pPhysics_support && m_pPhysics_support->knocked() ? 2 : 0)));
     P.w_vec3(N.p_pos);
     P.w_float /*w_angle8*/ (N.o_model);
     P.w_float /*w_angle8*/ (N.o_torso.yaw);
@@ -148,6 +149,9 @@ void CBaseMonster::net_Import(NET_Packet& P)
     P.r_float(animation_speed);
     control().animation().set_remote_animations(animations, sequences, animation_speed);
 
-    setVisible(TRUE);
+    // net277: раньше - всегда setVisible(TRUE): невидимый полтергейст на клиенте был виден
+    net_remote_hidden((flags & 1) != 0);
+    if (m_pPhysics_support && g_Alive()) // net298
+        m_pPhysics_support->knock_remote((flags & 2) != 0);
     setEnabled(TRUE);
 }

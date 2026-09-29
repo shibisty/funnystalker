@@ -5,7 +5,7 @@
 
 // Lain: added
 #ifdef DEBUG
-#include "debug_text_tree.h"
+#include "debug/ai/debug_text_tree.h"
 #endif
 
 inline TTime xr_current_time() { return Device.dwTimeGlobal; }

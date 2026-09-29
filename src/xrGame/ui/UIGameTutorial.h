@@ -23,6 +23,8 @@ protected:
     CUISequenceItem* GetNextItem();
     shared_str m_start_lua_function;
     shared_str m_stop_lua_function;
+    bool m_remote{};
+    u32 m_serial{}; // net321: номер показа у сервера - в намерениях
 
 public:
     IInputReceiver* m_pStoredInputReceiver;
@@ -30,7 +32,11 @@ public:
     CUISequencer();
     virtual ~CUISequencer() = default;
 
-    bool Start(LPCSTR tutor_name);
+    // net319: remote - подсказка удалённого игрока у клиента: его Lua здесь нет, функции подсказки
+    // уходят на сервер намерением (CallLua), проверки пунктов (function_check_start) - пропускаются
+    bool Start(LPCSTR tutor_name, bool remote = false, u32 serial = 0);
+    bool Remote() const { return m_remote; }
+    void CallLua(const shared_str& function);
     void Stop();
     void Next();
 

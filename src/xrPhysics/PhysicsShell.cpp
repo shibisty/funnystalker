@@ -10,6 +10,7 @@
 #include "PHSplitedShell.h"
 
 #include "IPhysicsShellHolder.h"
+#include "PHItemShell.h" // net267: P_create_ObjectShell
 
 #include "phvalide.h"
 
@@ -47,6 +48,31 @@ CPhysicsJoint* P_create_Joint(CPhysicsJoint::enumType type, CPhysicsElement* fir
     return joint;
 }
 
+// net267 (P3.3): P_build_ObjectShell ставит флаг на время сборки - общий путь P_build_Shell
+// (неподвижные кости, карта костей) создаёт оболочку Jolt вместо CPHShell
+static bool s_object_shell = false;
+static const CInifile* s_object_spawn_ini = nullptr;
+
+CPhysicsShell* P_build_ObjectShell(
+    IPhysicsShellHolder* obj, bool not_active_state, const char* fixed_bones, const CInifile* spawn_ini)
+{
+    s_object_shell = true;
+    s_object_spawn_ini = spawn_ini;
+    CPhysicsShell* shell = P_build_Shell(obj, not_active_state, fixed_bones);
+    s_object_shell = false;
+    s_object_spawn_ini = nullptr;
+    return shell;
+}
+
+CPhysicsShell* P_build_ObjectShellFixed(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones)
+{
+    s_object_shell = true; // net309
+    s_object_spawn_ini = nullptr;
+    CPhysicsShell* shell = P_build_Shell(obj, not_active_state, fixed_bones);
+    s_object_shell = false;
+    return shell;
+}
+
 CPhysicsShell* P_build_Shell(
     IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map, bool not_set_bone_callbacks)
 {
@@ -57,7 +83,10 @@ CPhysicsShell* P_build_Shell(
     // IKinematics* pKinematics	=  V->dcast_PKinematics			();
     IKinematics* pKinematics = obj->ObjectKinematics();
 
-    CPhysicsShell* pPhysicsShell = P_create_Shell();
+    CPhysicsShell* pPhysicsShell = s_object_shell ? P_create_ObjectShell(pKinematics, s_object_spawn_ini) : nullptr;
+    s_object_shell = false; // вложенные сборки - как обычно
+    if (!pPhysicsShell)
+        pPhysicsShell = P_create_Shell();
 #ifdef DEBUG
     pPhysicsShell->dbg_obj = obj;
 #endif
@@ -175,7 +204,12 @@ CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr
 
 CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state)
 {
-    CPhysicsShell* pPhysicsShell = P_create_Shell();
+    // net309 (§2.12, шаг 4): бокс по модели (физобъект типа box) - оболочка Jolt из одного элемента;
+    // без мира Jolt (-ph_ode) - ODE, как было
+    CPhysicsShell* pPhysicsShell = P_create_SimpleJoltShell();
+    const bool jolt = pPhysicsShell != nullptr;
+    if (!pPhysicsShell)
+        pPhysicsShell = P_create_Shell();
 #ifdef DEBUG
     pPhysicsShell->dbg_obj = (obj);
 #endif
@@ -186,10 +220,11 @@ CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool no
     Fobb obb;
     obj->ObjectKinematics()->GetBox().get_CD(obb.m_translate, obb.m_halfsize);
     obb.m_rotate.identity();
-    CPhysicsElement* E = P_create_Element();
+    CPhysicsElement* E = jolt ? pPhysicsShell->get_ElementByStoreOrder(0) : P_create_Element();
     R_ASSERT(E);
     E->add_Box(obb);
-    pPhysicsShell->add_Element(E);
+    if (!jolt)
+        pPhysicsShell->add_Element(E);
     pPhysicsShell->setMass(mass);
     pPhysicsShell->set_PhysicsRefObject(obj);
     if (!obj->has_parent_object())
@@ -357,6 +392,8 @@ float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const 
 
 void StaticEnvironmentCB(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
+    if (contact.jolt())
+        return; // net265: у тел Jolt своего контакта ODE нет - обычное столкновение
     dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
     dJointID contact_joint = dJointCreateContact(0, ContactGroup, &c);
 

@@ -16,6 +16,9 @@
 #include "InventoryOwner.h"
 #include "UIGameCustom.h"
 #include "ui/UIActorMenu.h"
+#include "Actor.h" // net313
+#include "mp/core/session.h"
+#include "mp/protocol/item_effect.h"
 
 CEatableItem::CEatableItem() : m_fWeightFull(0), m_fWeightEmpty(0)
 {
@@ -114,27 +117,41 @@ void CEatableItem::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
 }
 
-bool CEatableItem::UseBy(CEntityAlive* entity_alive)
+void CEatableItem::ApplyEffects(CEntityAlive* entity_alive, const shared_str& section)
 {
     SMedicineInfluenceValues V;
-    V.Load(m_physic_item->cNameSect());
+    V.Load(section);
+    entity_alive->conditions().ApplyInfluence(V, section);
 
+    for (u8 i = 0; i < (u8)eBoostMaxCount; i++)
+    {
+        if (pSettings->line_exist(section.c_str(), ef_boosters_section_names[i]))
+        {
+            SBooster B;
+            B.Load(section, (EBoostParams)i);
+            entity_alive->conditions().ApplyBooster(B, section);
+        }
+    }
+}
+
+bool CEatableItem::UseBy(CEntityAlive* entity_alive)
+{
     CInventoryOwner* IO = smart_cast<CInventoryOwner*>(entity_alive);
     R_ASSERT(IO);
     R_ASSERT(m_pInventory == IO->m_inventory);
     R_ASSERT(object().H_Parent()->ID() == entity_alive->ID());
 
-    entity_alive->conditions().ApplyInfluence(V, m_physic_item->cNameSect());
+    ApplyEffects(entity_alive, m_physic_item->cNameSect());
 
-    for (u8 i = 0; i < (u8)eBoostMaxCount; i++)
-    {
-        if (pSettings->line_exist(m_physic_item->cNameSect().c_str(), ef_boosters_section_names[i]))
+    // net313: кооператив - актёр удалённого игрока: его состояние считает его клиент, действие - туда
+    if (const std::optional<mp::ServerAuthority> server = mp::as_server())
+        if (CActor* actor = smart_cast<CActor*>(entity_alive); actor && mp::session::is_remote_player(*server, *actor))
         {
-            SBooster B;
-            B.Load(m_physic_item->cNameSect(), (EBoostParams)i);
-            entity_alive->conditions().ApplyBooster(B, m_physic_item->cNameSect());
+            const bool sent =
+                mp::session::send_to_owner(*server, *actor, mp::protocol::ItemEffect{ m_physic_item->cNameSect() });
+            Msg("~ net313 item effect: [%s] -> player actor #%u%s", m_physic_item->cNameSect().c_str(),
+                u32(actor->ID()), sent ? "" : " - not sent");
         }
-    }
 
     if (!IsGameTypeSingle() && OnServer())
     {

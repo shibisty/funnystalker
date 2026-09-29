@@ -13,7 +13,7 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/graph_abstract.h"
 #include "server_entity_wrapper.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 
 class CServerEntityWrapper;
 class CGameGraph;

@@ -19,9 +19,11 @@
 #include "game_base_space.h"
 #include "UIGameCustom.h"
 #include "clsid_game.h"
-#include "static_cast_checked.hpp"
+#include "utils/static_cast_checked.hpp"
 #include "player_hud.h"
 #include "xrNetServer/NET_Messages.h"
+
+extern int g_hud_fast_switch; // net258, player_hud.cpp
 
 using namespace InventoryUtilities;
 
@@ -807,7 +809,12 @@ void CInventory::Update()
 
                 if (hi && !hi->IsHidden())
                 {
-                    if (hi->GetState() == CHUDState::eIdle && hi->GetNextState() == CHUDState::eIdle)
+                    // net258: доставание (и скучающая анимация) прерывается новым выбором,
+                    // как в CS2 - не ждём конца anm_show
+                    const u32 st = hi->GetState();
+                    const bool can_hide = st == CHUDState::eIdle ||
+                        (g_hud_fast_switch && (st == CHUDState::eShowing || st == CHUDState::eBore));
+                    if (can_hide && hi->GetNextState() == st)
                         hi->SendDeactivateItem();
 
                     UpdateDropTasks();

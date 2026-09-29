@@ -2,7 +2,7 @@
 #include "ai/monsters/pseudogigant/pseudo_gigant.h"
 #include "ai/monsters/pseudogigant/pseudo_gigant_step_effector.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Level.h"
 #include "pseudogigant_state_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
@@ -13,7 +13,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "detail_path_manager_space.h"
 #include "detail_path_manager.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "ai/monsters/control_path_builder_base.h"
 
 CPseudoGigant::CPseudoGigant()

@@ -49,6 +49,17 @@ void CPHCollideValidator::RegisterObjToLastGroup(CPHObject& obj) { RegisterObjTo
 CGID CPHCollideValidator::LastGroupRegistred() { return freeGroupID - 1; }
 void CPHCollideValidator::RestoreGroupObject(const CPHObject& obj) {}
 void CPHCollideValidator::SetStaticNotCollide(CPHObject& obj) { obj.collide_class_bits().set(cbNCStatic, TRUE); }
+CLClassBits CPHCollideValidator::SetOdeCollisionOff(CPHObject& obj)
+{
+    const CLClassBits bits = CLClassBits(cbNCStatic) | ClassNCFlags.flags;
+    const CLClassBits added = bits & ~obj.collide_class_bits().flags;
+    obj.collide_class_bits().set(bits, TRUE);
+    return added;
+}
+void CPHCollideValidator::RestoreOdeCollision(CPHObject& obj, CLClassBits added)
+{
+    obj.collide_class_bits().set(added, FALSE);
+}
 void CPHCollideValidator::SetDynamicNotCollide(CPHObject& obj) { obj.collide_class_bits().set(cbNCClassDynamic, TRUE); }
 void CPHCollideValidator::SetNonDynamicObject(CPHObject& obj) { obj.collide_class_bits().set(cbClassDynamic, FALSE); }
 void CPHCollideValidator::SetCharacterClass(CPHObject& obj) { obj.collide_class_bits().set(cbClassCharacter, TRUE); }

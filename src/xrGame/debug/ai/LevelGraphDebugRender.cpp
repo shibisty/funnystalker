@@ -42,7 +42,7 @@
 #include "cover_manager.h"
 #include "cover_evaluators.h"
 #include "smart_cover_object.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "xrEngine/GameFont.h"
 
 LevelGraphDebugRender::LevelGraphDebugRender() : gameGraph(nullptr), levelGraph(nullptr)

@@ -40,6 +40,8 @@ void apply(const ClientView&, CActor& actor, const protocol::PresentCmd& cmd)
         break;
     }
     case Op::set_actor_direction: actor.cam_Active()->Set(cmd.f1, 0, 0); break;
+    case Op::start_tutorial:      start_tutorial_local(cmd.name.c_str(), true, u32(cmd.id)); break; // net319, net321
+    case Op::stop_tutorial:       stop_tutorial(); break;
     }
     Msg("~ net169 present <- op %u", u32(cmd.op));
 }

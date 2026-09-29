@@ -7,6 +7,10 @@
 #include "mp/client/upgrade.h"
 #include "mp/client/views.h"
 
+#include "Actor.h" // net313
+#include "eatable_item.h"
+#include "ActorCondition.h" // net316
+
 namespace mp::client
 {
 namespace
@@ -36,6 +40,42 @@ struct ViewHandlers
     void operator()(const protocol::UpgradeView& msg) const
     {
         upgrade::apply(client, actor, msg);
+    }
+
+    // net313: предмет съеден на сервере - его действие своему актёру
+    void operator()(const protocol::ItemEffect& msg) const
+    {
+        if (!msg.section.size() || !pSettings->section_exist(msg.section))
+        {
+            Msg("! net313 item effect: unknown section [%s] - ignored", msg.section.size() ? msg.section.c_str() : "");
+            return;
+        }
+        const float health = actor.GetfHealth();
+        CEatableItem::ApplyEffects(&actor, msg.section);
+        Msg("~ net313 item effect: [%s] -> actor #%u (health %.2f)", msg.section.c_str(), u32(actor.ID()), health);
+    }
+
+    // net316: скрипт хоста поменял состояние актёра - то же у своего
+    void operator()(const protocol::ConditionChange& msg) const
+    {
+        if (!_valid(msg.value))
+            return;
+        const float health = actor.GetfHealth();
+        CActorCondition& c = actor.conditions();
+        switch (msg.param)
+        {
+        case protocol::ConditionParam::health: c.ChangeHealth(msg.value); break;
+        case protocol::ConditionParam::psy_health: c.ChangePsyHealth(msg.value); break;
+        case protocol::ConditionParam::power: c.ChangePower(msg.value); break;
+        case protocol::ConditionParam::satiety: c.ChangeSatiety(msg.value); break;
+        case protocol::ConditionParam::radiation: c.ChangeRadiation(msg.value); break;
+        case protocol::ConditionParam::bleeding: c.ChangeBleeding(msg.value); break;
+        case protocol::ConditionParam::health_set: actor.SetfHealth(std::clamp(msg.value, -0.01f, 1.f)); break;
+        }
+        static u32 logged = 0;
+        if (logged++ < 64)
+            Msg("~ net316 condition: %s %+.3f -> actor #%u (health %.2f)", protocol::condition_name(msg.param), msg.value,
+                u32(actor.ID()), health);
     }
 };
 } // namespace

@@ -10,7 +10,7 @@
 
 #include "memory_space.h"
 #include "GameObject.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 #ifdef USE_GAME_TIME
 // Единственное, ради чего здесь нужен Level(), - строка m_game_time в fill(), и
 // она под этим же ключом, который выключен. Включение переехало под ключ, чтобы

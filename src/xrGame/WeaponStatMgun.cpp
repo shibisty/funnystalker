@@ -2,12 +2,13 @@
 #include "WeaponStatMgun.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net309: P_build_ObjectShellFixed
 #include "WeaponAmmo.h"
 #include "Common/object_broker.h"
 #include "ai_sounds.h"
 #include "Actor.h"
-#include "ActorEffector.h"
-#include "CameraFirstEye.h"
+#include "effects/ActorEffector.h"
+#include "effects/CameraFirstEye.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_object_space.h"
 #include "Level.h"
@@ -104,7 +105,7 @@ bool CWeaponStatMgun::net_Spawn(CSE_Abstract* DC)
 
     xr_vector<u16> fixed_bones;
     fixed_bones.push_back(K->LL_GetBoneRoot());
-    PPhysicsShell() = P_build_Shell(this, false, fixed_bones);
+    PPhysicsShell() = P_build_ObjectShellFixed(this, false, fixed_bones); // net309: Jolt, если модель годится
 
     CBoneData& bdX = K->LL_GetData(m_rotate_x_bone);
     VERIFY(bdX.IK_data.type == jtJoint);

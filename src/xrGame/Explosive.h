@@ -10,7 +10,7 @@
 #include "ai_sounds.h"
 #include "xrPhysics/DamageSource.h"
 #include "wallmark_manager.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrCDB/xr_collide_defs.h"
 
 class IRender_Light;

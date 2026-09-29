@@ -4,7 +4,7 @@
 #include "Level.h"
 #include "xrMessages.h"
 #include "game_cl_base.h"
-#include "NET_Queue.h"
+#include "net/NET_Queue.h"
 
 #include "xrServer.h"
 #include "Actor.h"

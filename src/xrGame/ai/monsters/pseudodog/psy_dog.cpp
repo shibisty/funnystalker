@@ -12,7 +12,7 @@
 #include "restricted_object.h"
 #include "Actor.h"
 #include "ai/monsters/ai_monster_effector.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "ai/monsters/pseudodog/psy_dog_aura.h"
 #include "ai/monsters/pseudodog/psy_dog_state_manager.h"
 #include "alife_object_registry.h"

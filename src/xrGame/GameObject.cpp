@@ -12,7 +12,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "game_sv_single.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "ph_shell_interface.h"
+#include "physics/ph_shell_interface.h"
 #include "script_game_object.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
@@ -23,7 +23,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "xrEngine/IGame_Level.h"
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -31,7 +31,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "ai_obstacle.h"
 #include "magic_box3.h"
-#include "animation_movement_controller.h"
+#include "physics/character/animation_movement_controller.h"
 #include "xrEngine/xr_collide_form.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -43,8 +43,8 @@
 extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
-#include "debug_renderer.h"
-#include "PHDebug.h"
+#include "debug/debug_renderer.h"
+#include "debug/PHDebug.h"
 #endif
 
 static const float base_spu_epsP = 0.05f;

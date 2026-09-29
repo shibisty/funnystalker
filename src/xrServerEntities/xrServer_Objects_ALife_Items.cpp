@@ -19,7 +19,7 @@
 #endif
 #endif
 #ifdef PHPH_DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeInventoryItem

@@ -75,6 +75,9 @@ public:
     float anim_time_get();
     void anim_time_set(float time);
     void set_door_ignore_dynamics();
+    // net320: замер двери после «использовать» (сервер, mp/server/use.cpp) - 4 с по строке
+    // в 0.5 с: угол сустава «door», пределы, фиксация створки, мотор
+    void diag_door_track();
     void unset_door_ignore_dynamics();
     bool get_door_vectors(Fvector& closed, Fvector& open) const;
 
@@ -156,6 +159,9 @@ protected:
     bool m_net_was_enabled{false};
     bool m_net_elements_fixed{false};
     u32 m_net_epoch{0}; // net170: поздний вход - см. g_physics_resync_epoch
+    void diag_door_update(); // net320
+    u32 m_diag_door_until{0};
+    u32 m_diag_door_next{0};
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

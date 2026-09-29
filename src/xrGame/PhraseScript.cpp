@@ -6,7 +6,7 @@
 #include "script_game_object.h"
 #include "InfoPortion.h"
 #include "InventoryOwner.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "Actor.h"
 

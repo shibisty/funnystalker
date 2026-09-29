@@ -7,7 +7,7 @@
 
 #include "ShootingObject.h"
 
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "WeaponAmmo.h"
 
 #include "Actor.h"

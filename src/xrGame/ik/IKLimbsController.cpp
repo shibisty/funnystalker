@@ -10,10 +10,10 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
 
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "xrCore/Animation/Motion.hpp"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif // DEBUG
 
 CIKLimbsController::CIKLimbsController()

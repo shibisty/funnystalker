@@ -7,11 +7,11 @@
 #include "Missile.h"
 #include "Level.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #include "xrUICore/ui_base.h"
 #include "xrEngine/GameFont.h"
 #endif
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
@@ -19,7 +19,7 @@
 #include "game_cl_base.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "Artefact.h"
-#include "IKLimbsController.h"
+#include "ik/IKLimbsController.h"
 #include "player_hud.h"
 
 static const float y_spin0_factor = 0.0f;

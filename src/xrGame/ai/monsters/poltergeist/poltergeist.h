@@ -79,6 +79,9 @@ public:
 
     IC CPolterSpecialAbility* ability() { return (m_flame ? m_flame : m_tele); }
     IC bool is_hidden() { return state_invisible; }
+    // net277: невидимость - клиенту (кооп)
+    bool net_hidden() override { return state_invisible && g_Alive(); }
+    void net_remote_hidden(bool hidden) override;
     // Poltergeist ability
     void PhysicalImpulse(const Fvector& position);
     void StrangeSounds(const Fvector& position);

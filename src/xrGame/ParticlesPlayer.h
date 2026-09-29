@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrCore/Animation/Bone.hpp"
 
 using PARTICLES_PTR_VECTOR = xr_vector<CParticlesObject*>;

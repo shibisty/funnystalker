@@ -52,7 +52,7 @@
 // Для перетаскивания: три разных способа переставить объект и серверная копия.
 #include "Actor.h"
 #include "PhysicsShellHolder.h"
-#include "CharacterPhysicsSupport.h"   // in_ChangeVisual при смене визуала
+#include "physics/character/CharacterPhysicsSupport.h"   // in_ChangeVisual при смене визуала
 
 #include "Include/xrRender/Kinematics.h"   // CBoneInstance, LL_GetBoneInstance
 #include "sight_manager.h"                 // sight().setup при повороте живого
@@ -60,7 +60,7 @@
 #include "xrCore/Animation/Bone.hpp"       // bctCustom
 #include <cmath>                           // std::sin для движения челюсти
 #include "xrPhysics/PhysicsShell.h"
-#include "PHMovementControl.h" // усыпить тело персонажа, пока он в руке
+#include "physics/character/PHMovementControl.h" // усыпить тело персонажа, пока он в руке
 #include "movement_manager.h"
 #include "movement_manager_space.h"
 #include "detail_path_manager.h"

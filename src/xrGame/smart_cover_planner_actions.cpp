@@ -28,7 +28,7 @@
 #include "smart_cover_animation_planner.h"
 #include "smart_cover_transition.hpp"
 #include "smart_cover_transition_animation.hpp"
-#include "animation_movement_controller.h"
+#include "physics/character/animation_movement_controller.h"
 
 
 namespace smart_cover

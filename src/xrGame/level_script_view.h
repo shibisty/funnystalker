@@ -19,3 +19,5 @@ void set_pp_effector_factor2(int id, float f);
 void remove_pp_effector(int id);
 void add_complex_effector(LPCSTR section, int id);
 void remove_complex_effector(int id);
+void start_tutorial_local(LPCSTR name, bool remote, u32 serial = 0); // net319; net321 - номер показа
+void stop_tutorial();

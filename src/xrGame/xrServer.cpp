@@ -58,6 +58,12 @@ xrServer::~xrServer()
     {
         static bool true_generator(IClient*) { return true; }
     };
+    // net259: к разрушению сервера Disconnect уже удалил game (с ним ALife и её
+    // сущности) - owner у клиентов висит. Выход с живым уровнем и подключённым
+    // клиентом падал в client_Destroy на smart_cast<CSE_Spectator*>(owner) (а следом
+    // ждал бы game->CleanDelayedEventFor). Сущностей нет - и связи с ними нет.
+    auto forget_owner = [](IClient* client) { static_cast<xrClientData*>(client)->owner = nullptr; };
+    net_players.ForEachClientDo(forget_owner);
     IClient* tmp_client = net_players.GetFoundClient(&ClientDestroyer::true_generator);
     while (tmp_client)
     {

@@ -1,5 +1,4 @@
 #include "StdAfx.h"
-#include "xrPhysics/console_vars.h" // net247: ph_actor_smooth
 
 #include "PHMovementControl.h"
 #include "xrCDB/Intersect.hpp"
@@ -23,7 +22,7 @@
 #include "Actor.h"
 #include "xrCore/xr_token.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 #include "Include/xrRender/Kinematics.h"
@@ -171,18 +170,7 @@ void CPHMovementControl::Calculate(
     // vAccel.y=jump;
     float mAccel = vAccel.magnitude();
     m_character->SetCamDir(camDir);
-    // net247: в воздухе vAccel - единичный вектор клавиш (разгон бега только на земле), и
-    // предел 0.1 м/с при касании земли срезал скорость до нуля. Плавный актёр в воздухе
-    // держит предел, с которым ушёл с земли.
-    float max_velocity = mAccel / 10.f;
-    if (ph_console::ph_actor_smooth && eCharacterType == actor)
-    {
-        if (eEnvironment == peInAir)
-            max_velocity = std::max(max_velocity, m_ground_max_velocity);
-        else
-            m_ground_max_velocity = max_velocity;
-    }
-    m_character->SetMaximumVelocity(max_velocity);
+    m_character->SetMaximumVelocity(mAccel / 10.f);
     // if(!fis_zero(mAccel))vAccel.mul(1.f/mAccel);
     m_character->SetAcceleration(vAccel);
     if (!fis_zero(jump))

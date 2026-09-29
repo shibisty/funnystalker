@@ -7,7 +7,7 @@
 #ifdef DEBUG
 #include "debug_renderer.h"
 // Lain: added
-#include "debug_text_tree.h"
+#include "debug/ai/debug_text_tree.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrUICore/ui_base.h"
 #endif

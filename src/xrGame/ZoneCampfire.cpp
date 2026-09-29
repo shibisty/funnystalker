@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "ZoneCampfire.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "GamePersistent.h"
 #include "xrEngine/LightAnimLibrary.h"
 /*

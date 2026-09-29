@@ -3,8 +3,8 @@
 
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "ActorEffector.h"
-#include "CharacterPhysicsSupport.h"
+#include "effects/ActorEffector.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "holder_custom.h"
 #include "Car.h"
 

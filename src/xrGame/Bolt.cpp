@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "Bolt.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/xr_level_controller.h"
 

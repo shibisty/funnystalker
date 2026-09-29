@@ -699,6 +699,12 @@ public:
     xr_vector<SDoorState> door_states;
     xr_vector<SWheelState> wheel_states;
     float health;
+    // net255: поза элементов, двигатель, обороты, фары - сервер машины -> клиенты
+    // (CCar::net_Export/net_Import). net261: сервер несёт данные как есть, формат
+    // знают только CCar и UPDATE_Read (размер элемента по флагам) - правка формата
+    // больше не трогает этот заголовок (он в общем заголовке xrGame)
+    u8 m_net_flags{};
+    xr_vector<u8> m_net_payload;
     CSE_ALifeCar(LPCSTR caSection);
     virtual ~CSE_ALifeCar();
     virtual bool used_ai_locations() const /* noexcept */;
@@ -714,6 +720,8 @@ public:
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
     virtual void STATE_Write(NET_Packet& P);
+    // net257: без него сервер не рассылал обновления машины (Net_Relevant базы - FALSE)
+    virtual BOOL Net_Relevant();
     SERVER_ENTITY_EDITOR_METHODS
 
 private:

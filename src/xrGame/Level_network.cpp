@@ -5,7 +5,7 @@
 #include "xrServer.h"
 #include "xrMessages.h"
 #include "game_cl_base.h"
-#include "NET_Queue.h"
+#include "net/NET_Queue.h"
 #include "MainMenu.h"
 #include "space_restriction_manager.h"
 #include "ai_space.h"
@@ -584,9 +584,14 @@ void CLevel::ClearAllObjects()
 
     bool ParentFound = true;
 
-    while (ParentFound)
+    for (u32 pass = 0; ParentFound && pass < 16; ++pass) // net312: не больше 16 проходов (было while)
     {
         ParentFound = false;
+        // net312: число объектов - заново на каждом проходе. ProcessGameEvents ниже разбирает и спавны,
+        // пришедшие перед выходом (НПС с инвентарём, трупы) - их предметы с родителем стояли за старым
+        // CLObjNum, проход их не видел, и второй цикл падал на FATAL (выход клиента кооператива
+        // сразу после смерти актёра)
+        CLObjNum = Level().Objects.o_count();
         for (u32 i = 0; i < CLObjNum; i++)
         {
             IGameObject* pObj = Level().Objects.o_get_by_iterator(i);
@@ -621,9 +626,18 @@ void CLevel::ClearAllObjects()
         IGameObject* pObj = Level().Objects.o_get_by_iterator(i);
         if (pObj->H_Parent() != NULL)
         {
-            if (IsGameTypeSingle())
+            // net312: кто остался с родителем - в лог до падения
+            Msg("! ClearAllObjects: [%s] (%s, id %u) still has parent [%s] (%s, id %u)", pObj->cName().c_str(),
+                pObj->cNameSect().c_str(), u32(pObj->ID()), pObj->H_Parent()->cName().c_str(),
+                pObj->H_Parent()->cNameSect().c_str(), u32(pObj->H_Parent()->ID()));
+            if (IsGameTypeSingle() && OnServer())
             {
                 FATAL("pObj->H_Parent()==NULL");
+            }
+            else if (IsGameTypeSingle())
+            {
+                // клиент кооператива: мир всё равно уничтожается, авторитетен сервер - отцепить
+                pObj->H_SetParent(nullptr, true);
             }
             else
             {

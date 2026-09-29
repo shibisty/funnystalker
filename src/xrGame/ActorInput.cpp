@@ -7,10 +7,10 @@
 #include "xrEngine/CameraBase.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "UIGameSP.h"
@@ -23,7 +23,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIDragDropReferenceList.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "InventoryBox.h"
 #include "player_hud.h"
 #include "xrEngine/xr_input.h"
@@ -212,7 +212,8 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
         if (itm)
         {
-            if (IsGameTypeSingle())
+            // net313: у клиента кооператива - через сервер (там инвентарь), действие вернётся видом ItemEffect
+            if (IsGameTypeSingle() && OnServer())
                 inventory().Eat(itm);
             else
                 inventory().ClientEat(itm);
@@ -692,6 +693,17 @@ void CActor::ActorUse()
 
     if (!psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = true;
+
+    // net319: замер - что под прицелом по «использовать» (дверь Скадовска не закрывалась, у кровати
+    // персонажа отбрасывало)
+    {
+        const collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+        static u32 logged = 0;
+        if (logged++ < 48)
+            Msg("~ net319 use key: actor #%u, ray [%s] %.2f m, usable [%s], looking at [%s]", u32(ID()),
+                RQ.O ? RQ.O->cName().c_str() : "-", RQ.range, m_pUsableObject ? m_pUsableObject->cName().c_str() : "-",
+                m_pObjectWeLookingAt ? m_pObjectWeLookingAt->cName().c_str() : "-");
+    }
 
     if (character_physics_support()->movement()->PHCapture())
         character_physics_support()->movement()->PHReleaseObject();

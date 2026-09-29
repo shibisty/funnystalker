@@ -8,15 +8,15 @@
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "Level.h"
 #include "HUDManager.h"
 #include "xrServer.h"
-#include "NET_Queue.h"
+#include "net/NET_Queue.h"
 #include "game_cl_base.h"
 #include "entity_alive.h"
 #include "ai_space.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "ShootingObject.h"
 #include "GametaskManager.h"
 #include "Level_Bullet_Manager.h"
@@ -26,7 +26,7 @@
 #include "team_base_zone.h"
 #include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 #include "space_restriction_manager.h"
 #include "seniority_hierarchy_holder.h"
 #include "space_restrictor.h"
@@ -63,13 +63,13 @@
 #include "xrEngine/GameFont.h"
 
 #ifdef DEBUG
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "ai/stalker/ai_stalker.h"
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "PhysicObject.h"
-#include "PHDebug.h"
-#include "debug_text_tree.h"
-#include "LevelGraphDebugRender.hpp"
+#include "debug/PHDebug.h"
+#include "debug/ai/debug_text_tree.h"
+#include "debug/ai/LevelGraphDebugRender.hpp"
 #endif
 
 extern CUISequencer* g_tutorial;
@@ -1197,6 +1197,15 @@ void CLevel::make_NetCorrectionPrediction()
     ZoneScoped;
 
     m_bNeed_CrPr = false;
+    // net322 (P7): предсказывать некого - у клиента кооператива так всегда (`crpr: objects=0
+    // actors=0`, 20 вызовов и 160 шагов в секунду): мир замораживался и шагал впустую, а команды
+    // физики (ph_commander) и колбэк времени шага исполнялись лишние разы
+    if (pObjects4CrPr.empty() && pActors4CrPr.empty())
+    {
+        ++m_crpr_empty_calls;
+        m_dwNumSteps = 0;
+        return;
+    }
     m_bIn_CrPr = true;
     u64 NumPhSteps = physics_world()->StepsNum();
     physics_world()->StepsNum() -= m_dwNumSteps;
@@ -1272,10 +1281,12 @@ void CLevel::make_NetCorrectionPrediction()
             // ObjectsNumber() в IPHWorld доступен только в DEBUG - без общего
             // счётчика активных физ. объектов, оставляем то, что есть.
             // net50: кто именно в pObjects4CrPr (на клиенте стабильно objects=1).
-            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u first=%s", s_calls,
-                s_steps, Device.dwTimeGlobal - s_report_time, u32(pObjects4CrPr.size()), u32(pActors4CrPr.size()),
-                GetStatistic().getPing(), g_wpn_state_events,
-                (!pObjects4CrPr.empty() && pObjects4CrPr[0]) ? pObjects4CrPr[0]->cName().c_str() : "-");
+            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u first=%s, empty=%u",
+                s_calls, s_steps, Device.dwTimeGlobal - s_report_time, u32(pObjects4CrPr.size()),
+                u32(pActors4CrPr.size()), GetStatistic().getPing(), g_wpn_state_events,
+                (!pObjects4CrPr.empty() && pObjects4CrPr[0]) ? pObjects4CrPr[0]->cName().c_str() : "-",
+                m_crpr_empty_calls); // net322: пустые вызовы с прошлой строки
+            m_crpr_empty_calls = 0;
             g_wpn_state_events = 0;
             s_report_time = Device.dwTimeGlobal;
             s_calls = 0;

@@ -2,7 +2,7 @@
 #include "HudItem.h"
 #include "physic_item.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Missile.h"
 #include "xrMessages.h"
 #include "Level.h"
@@ -274,6 +274,21 @@ void CHudItem::on_a_hud_attach()
     }
 }
 
+extern int g_hud_fast_switch; // net258, player_hud.cpp
+
+// net258: актёр переключается на другой слот - убираемое оружие исчезает сразу, как в
+// CS2 (конец анимации убирания - на следующем кадре, eHidden идёт обычным путём)
+bool CHudItem::FastSwitchHide()
+{
+    if (!g_hud_fast_switch || !smart_cast<CActor*>(object().H_Parent()))
+        return false;
+    const CInventory* inv = item().m_pInventory;
+    if (!inv || inv->ActiveItem() != &item())
+        return false;
+    const u16 next = inv->GetNextActiveSlot();
+    return next != NO_ACTIVE_SLOT && next != inv->GetActiveSlot();
+}
+
 u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 state)
 {
     u32 anim_time = PlayHUDMotion_noCB(M, bMixIn);
@@ -284,6 +299,8 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
         m_dwMotionCurrTm = m_dwMotionStartTm;
         m_dwMotionEndTm = m_dwMotionStartTm + anim_time;
         m_startedMotionState = state;
+        if (state == eHiding && FastSwitchHide()) // net258
+            m_dwMotionEndTm = m_dwMotionStartTm;
     }
     else
         m_bStopAtEndAnimIsRunning = false;

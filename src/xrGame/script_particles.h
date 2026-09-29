@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 
 // refs
 class CObjectAnimator;

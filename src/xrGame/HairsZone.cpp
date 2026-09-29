@@ -3,8 +3,8 @@
 #include "Level.h"
 #include "PhysicsShellHolder.h"
 #include "entity_alive.h"
-#include "PHMovementControl.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "xrEngine/xr_collide_form.h"
 bool CHairsZone::BlowoutState()
 {

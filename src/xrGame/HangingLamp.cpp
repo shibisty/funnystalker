@@ -4,6 +4,7 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net272: P_create_ObjectShell
 #include "xrPhysics/MathUtils.h"
 #include "xrServer_Objects_ALife.h"
 #include "Include/xrRender/Kinematics.h"
@@ -355,7 +356,10 @@ void CHangingLamp::CreateBody(CSE_ALifeObjectHangingLamp* lamp)
 
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
 
-    m_pPhysicsShell = P_create_Shell();
+    // net272: лампа (абажур на jtCloth) - Jolt при ph_objects_jolt, иначе ODE, как было
+    m_pPhysicsShell = P_create_ObjectShell(pKinematics, &lamp->spawn_ini());
+    if (!m_pPhysicsShell)
+        m_pPhysicsShell = P_create_Shell();
 
     bone_map.clear();
     LPCSTR fixed_bones = lamp->fixed_bones.c_str();

@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "WeaponMagazinedWGrenade.h"
 #include "Entity.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "GrenadeLauncher.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "ExplosiveRocket.h"
@@ -14,7 +14,7 @@
 #include "player_hud.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 CWeaponMagazinedWGrenade::CWeaponMagazinedWGrenade(ESoundTypes eSoundType) : CWeaponMagazined(eSoundType)

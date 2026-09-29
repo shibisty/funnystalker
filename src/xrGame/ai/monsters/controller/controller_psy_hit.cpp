@@ -7,10 +7,10 @@
 #include "ai/monsters/control_movement_base.h"
 #include "Level.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "xrEngine/CameraBase.h"
-#include "CharacterPhysicsSupport.h"
-#include "level_debug.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "debug/level_debug.h"
 #include "ActorCondition.h"
 #include "HUDManager.h"
 

@@ -8,13 +8,13 @@
 #include "xrServer.h"
 #include "Level.h"
 #include "xrScriptEngine/script_debugger.hpp"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "alife_simulator.h"
 #include "xrServer_Objects_ALife.h"
 #include "game_cl_base.h"
 #include "game_cl_single.h"
 #include "game_sv_single.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
 #include "Actor_Flags.h"
@@ -28,34 +28,34 @@
 #include "autosave_manager.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "date_time.h"
+#include "utils/date_time.h"
 #include "mt_config.h"
 #include "ui/UIOptConCom.h"
 #include "UIGameSP.h"
 #include "ui/UIActorMenu.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ui_styles.h"
-#include "zone_effector.h"
+#include "effects/zone_effector.h"
 #include "GameTask.h"
 #include "MainMenu.h"
 #include "saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrNetServer/NET_Messages.h"
 
-#include "CameraLook.h"
-#include "character_hit_animations_params.h"
+#include "effects/CameraLook.h"
+#include "physics/character/character_hit_animations_params.h"
 #include "inventory_upgrade_manager.h"
 
-#include "ai_debug_variables.h"
+#include "debug/ai/ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
 #include "GametaskManager.h"
 
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #include "ui/UIDebugFonts.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "LevelGraphDebugRender.hpp"
-#include "CharacterPhysicsSupport.h"
+#include "debug/ai/LevelGraphDebugRender.hpp"
+#include "physics/character/CharacterPhysicsSupport.h"
 #endif // DEBUG
 
 string_path g_last_saved_game;
@@ -80,6 +80,9 @@ extern u32 ps_lua_gc_method;
 extern int g_auto_ammo_unload;
 extern int g_p2_respawn_at_start; // net129, game_sv_single.cpp
 extern float g_sdk_throw_speed;   // net130, xrGame.cpp
+extern float g_hud_switch_speed;  // net258, player_hud.cpp
+extern int g_hud_fast_switch;     // net258, player_hud.cpp
+extern int g_net_car_delay;       // net262, Car.cpp
 
 extern int x_m_x;
 extern int x_m_z;
@@ -149,14 +152,6 @@ Flags32 g_uCommonFlags;
 enum E_COMMON_FLAGS
 {
     flAiUseTorchDynamicLights = 1
-};
-
-// net244 (P2.3): ph_backend - бэкенд физики, применяется при загрузке уровня
-const xr_token ph_backend_token[] =
-{
-    { "ode", ph_console::backend_ode },
-    { "jolt", ph_console::backend_jolt },
-    { nullptr, -1 }
 };
 
 const xr_token lua_gc_method_token[] =
@@ -705,7 +700,7 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
 }
 
 #include "UIGameCustom.h"
-#include "ai_trace.h"
+#include "debug/ai/ai_trace.h"
 
 class CCC_ALifeSave : public IConsole_Command
 {
@@ -2450,17 +2445,23 @@ void CCC_RegisterCommands()
 
     // Physics
     CMD1(CCC_PHFps, "ph_frequency");
-    CMD3(CCC_Token, "ph_backend", &ph_console::ph_backend, ph_backend_token); // net244
-    CMD4(CCC_Integer, "ph_actor_smooth", &ph_console::ph_actor_smooth, 0, 1); // net247
     CMD1(CCC_SpawnVehicle, "g_spawn_vehicle"); // net253
     // net248 (P4.1): актёр на Jolt CharacterVirtual с правилами Source
     CMD4(CCC_Integer, "ph_actor_move", &ph_console::ph_actor_move, 0, 1);
+    CMD4(CCC_Integer, "ph_npc_move", &ph_console::ph_npc_move, 0, 1); // net279
     CMD4(CCC_Float, "ph_mv_accel", &ph_console::ph_mv_accel, 0.f, 50.f);
     CMD4(CCC_Float, "ph_mv_friction", &ph_console::ph_mv_friction, 0.f, 50.f);
     CMD4(CCC_Float, "ph_mv_stopspeed", &ph_console::ph_mv_stopspeed, 0.f, 10.f);
     CMD4(CCC_Float, "ph_mv_airaccel", &ph_console::ph_mv_airaccel, 0.f, 200.f);
     CMD4(CCC_Float, "ph_mv_aircap", &ph_console::ph_mv_aircap, 0.f, 20.f);
     CMD4(CCC_Float, "ph_mv_step", &ph_console::ph_mv_step, 0.f, 1.f);
+    CMD4(CCC_Float, "ph_mv_slope", &ph_console::ph_mv_slope, 30.f, 75.f); // net283
+    CMD4(CCC_Float, "ph_rd_friction", &ph_console::ph_rd_friction, 0.f, 1.f); // net289
+    CMD4(CCC_Float, "ph_knock_speed", &ph_console::ph_knock_speed, 0.f, 50.f); // net291
+    CMD4(CCC_Float, "ph_rd_drive", &ph_console::ph_rd_drive, 0.f, 5.f); // net294
+    CMD4(CCC_Float, "ph_knock_drop", &ph_console::ph_knock_drop, 0.f, 50.f); // net295
+    CMD4(CCC_Float, "ph_knock_jump", &ph_console::ph_knock_jump, 0.f, 5.f); // net297
+    CMD4(CCC_Integer, "ph_car_jolt", &ph_console::ph_car_jolt, 0, 1); // net302
     CMD4(CCC_Float, "ph_mv_stick", &ph_console::ph_mv_stick, 0.f, 1.f);
     CMD4(CCC_Float, "ph_mv_maxspeed", &ph_console::ph_mv_maxspeed, 1.f, 50.f);
     CMD4(CCC_Float, "ph_mv_smooth", &ph_console::ph_mv_smooth, 0.f, 0.5f);
@@ -2510,6 +2511,11 @@ void CCC_RegisterCommands()
 
     // net130: скорость броска предмета из руки SDK, м/с. Одна для всех масс.
     CMD4(CCC_Float, "g_sdk_throw_speed", &g_sdk_throw_speed, 0.5f, 60.f);
+    // net258: смена оружия как в CS2 - скорость достать/убрать и мгновенное убирание
+    CMD4(CCC_Float, "hud_switch_speed", &g_hud_switch_speed, 1.f, 4.f);
+    CMD4(CCC_Integer, "hud_fast_switch", &g_hud_fast_switch, 0, 1);
+    // net262: на сколько мс в прошлом клиент показывает машину сервера (между снимками)
+    CMD4(CCC_Integer, "net_car_delay", &g_net_car_delay, 0, 500);
 
     CMD4(CCC_Float, "g_look_intensity_min", &psLookIntensityMin, 10.f, 100.f);
     CMD4(CCC_Float, "g_look_intensity_max", &psLookIntensityMax, 10.f, 100.f);

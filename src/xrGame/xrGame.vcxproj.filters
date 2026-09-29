@@ -2718,16 +2718,16 @@
     <ClInclude Include="smart_cover_object_inline.h">
       <Filter>AI\ACover\smart_cover\object</Filter>
     </ClInclude>
-    <ClInclude Include="ai_debug.h">
+    <ClInclude Include="debug\ai\ai_debug.h">
       <Filter>AI\ADebug</Filter>
     </ClInclude>
-    <ClInclude Include="ai_debug_variables.h">
+    <ClInclude Include="debug\ai\ai_debug_variables.h">
       <Filter>AI\ADebug</Filter>
     </ClInclude>
-    <ClInclude Include="debug_text_tree.h">
+    <ClInclude Include="debug\ai\debug_text_tree.h">
       <Filter>AI\ADebug</Filter>
     </ClInclude>
-    <ClInclude Include="debug_text_tree_inline.h">
+    <ClInclude Include="debug\ai\debug_text_tree_inline.h">
       <Filter>AI\ADebug</Filter>
     </ClInclude>
     <ClInclude Include="ef_base.h">
@@ -4575,49 +4575,49 @@
     <ClInclude Include="ai_space_inline.h">
       <Filter>AI\ASpace</Filter>
     </ClInclude>
-    <ClInclude Include="CameraFirstEye.h">
+    <ClInclude Include="effects\CameraFirstEye.h">
       <Filter>Core\Client\Cameras</Filter>
     </ClInclude>
-    <ClInclude Include="CameraLook.h">
+    <ClInclude Include="effects\CameraLook.h">
       <Filter>Core\Client\Cameras</Filter>
     </ClInclude>
-    <ClInclude Include="ActorEffector.h">
+    <ClInclude Include="effects\ActorEffector.h">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="CameraEffector.h">
+    <ClInclude Include="effects\CameraEffector.h">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="EffectorBobbing.h">
+    <ClInclude Include="effects\EffectorBobbing.h">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="EffectorFall.h">
+    <ClInclude Include="effects\EffectorFall.h">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\ai_monster_effector.h">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClInclude>
-    <ClInclude Include="pp_effector_custom.h">
+    <ClInclude Include="effects\pp_effector_custom.h">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClInclude>
-    <ClInclude Include="pp_effector_distance.h">
+    <ClInclude Include="effects\pp_effector_distance.h">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClInclude>
-    <ClInclude Include="PostprocessAnimator.h">
+    <ClInclude Include="effects\PostprocessAnimator.h">
       <Filter>Core\Client\Effectors\Postprocess</Filter>
     </ClInclude>
-    <ClInclude Include="zone_effector.h">
+    <ClInclude Include="effects\zone_effector.h">
       <Filter>Core\Client\Effectors\Postprocess</Filter>
     </ClInclude>
-    <ClInclude Include="EffectorShot.h">
+    <ClInclude Include="effects\EffectorShot.h">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClInclude>
-    <ClInclude Include="EffectorShotX.h">
+    <ClInclude Include="effects\EffectorShotX.h">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClInclude>
-    <ClInclude Include="EffectorZoomInertion.h">
+    <ClInclude Include="effects\EffectorZoomInertion.h">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClInclude>
-    <ClInclude Include="DynamicHeightMap.h">
+    <ClInclude Include="effects\DynamicHeightMap.h">
       <Filter>Core\Client\Effects\Core</Filter>
     </ClInclude>
     <ClInclude Include="GamePersistent.h">
@@ -4674,10 +4674,10 @@
     <ClInclude Include="level_sounds.h">
       <Filter>Core\Client\Level\Level Sounds</Filter>
     </ClInclude>
-    <ClInclude Include="debug_renderer.h">
+    <ClInclude Include="debug\debug_renderer.h">
       <Filter>Core\Client\Level\Debug Renderer</Filter>
     </ClInclude>
-    <ClInclude Include="debug_renderer_inline.h">
+    <ClInclude Include="debug\debug_renderer_inline.h">
       <Filter>Core\Client\Level\Debug Renderer</Filter>
     </ClInclude>
     <ClInclude Include="GlobalFeelTouch.hpp">
@@ -4686,7 +4686,7 @@
     <ClInclude Include="Level_network_map_sync.h">
       <Filter>Core\Client\Level\LevelMapSync</Filter>
     </ClInclude>
-    <ClInclude Include="level_debug.h">
+    <ClInclude Include="debug\level_debug.h">
       <Filter>Core\Client\Level Debug</Filter>
     </ClInclude>
     <ClInclude Include="Actor.h">
@@ -4926,10 +4926,10 @@
     <ClInclude Include="character_reputation.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="ini_id_loader.h">
+    <ClInclude Include="utils\ini_id_loader.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
-    <ClInclude Include="ini_table_loader.h">
+    <ClInclude Include="utils\ini_table_loader.h">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClInclude>
     <ClInclude Include="monster_community.h">
@@ -5328,22 +5328,22 @@
     <ClInclude Include="InventoryBox.h">
       <Filter>Core\Client\Objects\inventory_box</Filter>
     </ClInclude>
-    <ClInclude Include="ParticlesObject.h">
+    <ClInclude Include="effects\ParticlesObject.h">
       <Filter>Core\Client\Particles</Filter>
     </ClInclude>
-    <ClInclude Include="date_time.h">
+    <ClInclude Include="utils\date_time.h">
       <Filter>Core\Common\DateTime</Filter>
     </ClInclude>
-    <ClInclude Include="NET_Queue.h">
+    <ClInclude Include="net\NET_Queue.h">
       <Filter>Core\Common\NET Shared</Filter>
     </ClInclude>
-    <ClInclude Include="traffic_optimization.h">
+    <ClInclude Include="net\traffic_optimization.h">
       <Filter>Core\Common\NET Shared</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\xrMessages.h">
       <Filter>Core\Common\NET Shared</Filter>
     </ClInclude>
-    <ClInclude Include="secure_messaging.h">
+    <ClInclude Include="net\secure_messaging.h">
       <Filter>Core\Common\NET Shared\SecureMessages</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\clsid_game.h">
@@ -5382,10 +5382,10 @@
     <ClInclude Include="..\xrServerEntities\object_item_single_inline.h">
       <Filter>Core\Common\ObjectFactory\object_item_single</Filter>
     </ClInclude>
-    <ClInclude Include="quadtree.h">
+    <ClInclude Include="utils\quadtree.h">
       <Filter>Core\Common\QuadTree</Filter>
     </ClInclude>
-    <ClInclude Include="quadtree_inline.h">
+    <ClInclude Include="utils\quadtree_inline.h">
       <Filter>Core\Common\QuadTree</Filter>
     </ClInclude>
     <ClInclude Include="ai\weighted_random.h">
@@ -5406,10 +5406,10 @@
     <ClInclude Include="..\xrServerEntities\smart_cast_impl2.h">
       <Filter>Core\Common\SmartCast</Filter>
     </ClInclude>
-    <ClInclude Include="RegistryFuncs.h">
+    <ClInclude Include="utils\RegistryFuncs.h">
       <Filter>Core\Common\Registry</Filter>
     </ClInclude>
-    <ClInclude Include="static_cast_checked.hpp">
+    <ClInclude Include="utils\static_cast_checked.hpp">
       <Filter>Core\Common\debug\static_cast_checked</Filter>
     </ClInclude>
     <ClInclude Include="xrClientsPool.h">
@@ -5451,7 +5451,7 @@
     <ClInclude Include="game_cl_base.h">
       <Filter>Core\Server\Games\client\base</Filter>
     </ClInclude>
-    <ClInclude Include="configs_common.h">
+    <ClInclude Include="utils\configs_common.h">
       <Filter>Core\Server\Games\client\mp\anticheat</Filter>
     </ClInclude>
     <ClInclude Include="game_sv_event_queue.h">
@@ -5460,19 +5460,19 @@
     <ClInclude Include="game_sv_item_respawner.h">
       <Filter>Core\Server\Games\server</Filter>
     </ClInclude>
-    <ClInclude Include="xr_time.h">
+    <ClInclude Include="utils\xr_time.h">
       <Filter>Core\Server\Games\server</Filter>
     </ClInclude>
     <ClInclude Include="game_sv_single.h">
       <Filter>Core\Server\Games\server\single</Filter>
     </ClInclude>
-    <ClInclude Include="gsc_dsigned_ltx.h">
+    <ClInclude Include="utils\gsc_dsigned_ltx.h">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClInclude>
-    <ClInclude Include="mixed_delegate.h">
+    <ClInclude Include="utils\mixed_delegate.h">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClInclude>
-    <ClInclude Include="mixed_delegate_unique_tags.h">
+    <ClInclude Include="utils\mixed_delegate_unique_tags.h">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClInclude>
     <ClInclude Include="player_account.h">
@@ -5745,64 +5745,64 @@
     <ClInclude Include="ui\UIGameTutorial.h">
       <Filter>UI\Tutorial</Filter>
     </ClInclude>
-    <ClInclude Include="PHShellCreator.h">
+    <ClInclude Include="physics\PHShellCreator.h">
       <Filter>Physics</Filter>
     </ClInclude>
-    <ClInclude Include="physics_game.h">
+    <ClInclude Include="physics\physics_game.h">
       <Filter>Physics</Filter>
     </ClInclude>
-    <ClInclude Include="PhysicsGamePars.h">
+    <ClInclude Include="physics\PhysicsGamePars.h">
       <Filter>Physics</Filter>
     </ClInclude>
-    <ClInclude Include="PHDebug.h">
+    <ClInclude Include="debug\PHDebug.h">
       <Filter>Physics\Debug</Filter>
     </ClInclude>
-    <ClInclude Include="ActivatingCharCollisionDelay.h">
+    <ClInclude Include="physics\character\ActivatingCharCollisionDelay.h">
       <Filter>Physics\CharacterSupport</Filter>
     </ClInclude>
-    <ClInclude Include="animation_utils.h">
+    <ClInclude Include="physics\character\animation_utils.h">
       <Filter>Physics\CharacterSupport</Filter>
     </ClInclude>
-    <ClInclude Include="character_shell_control.h">
+    <ClInclude Include="physics\character\character_shell_control.h">
       <Filter>Physics\CharacterSupport</Filter>
     </ClInclude>
-    <ClInclude Include="CharacterPhysicsSupport.h">
+    <ClInclude Include="physics\character\CharacterPhysicsSupport.h">
       <Filter>Physics\CharacterSupport</Filter>
     </ClInclude>
-    <ClInclude Include="imotion_position.h">
+    <ClInclude Include="physics\character\imotion_position.h">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClInclude>
-    <ClInclude Include="imotion_velocity.h">
+    <ClInclude Include="physics\character\imotion_velocity.h">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClInclude>
-    <ClInclude Include="interactive_motion.h">
+    <ClInclude Include="physics\character\interactive_motion.h">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClInclude>
-    <ClInclude Include="death_anims.h">
+    <ClInclude Include="physics\character\death_anims.h">
       <Filter>Physics\CharacterSupport\death_anims</Filter>
     </ClInclude>
-    <ClInclude Include="character_hit_animations.h">
+    <ClInclude Include="physics\character\character_hit_animations.h">
       <Filter>Physics\CharacterSupport\hit_anims</Filter>
     </ClInclude>
-    <ClInclude Include="character_hit_animations_params.h">
+    <ClInclude Include="physics\character\character_hit_animations_params.h">
       <Filter>Physics\CharacterSupport\hit_anims</Filter>
     </ClInclude>
-    <ClInclude Include="interactive_animation.h">
+    <ClInclude Include="physics\character\interactive_animation.h">
       <Filter>Physics\CharacterSupport\interactive_anims</Filter>
     </ClInclude>
-    <ClInclude Include="physics_shell_animated.h">
+    <ClInclude Include="physics\character\physics_shell_animated.h">
       <Filter>Physics\CharacterSupport\interactive_anims</Filter>
     </ClInclude>
-    <ClInclude Include="DamagableItem.h">
+    <ClInclude Include="physics\DamagableItem.h">
       <Filter>Physics\DamagableItem</Filter>
     </ClInclude>
-    <ClInclude Include="moving_bones_snd_player.h">
+    <ClInclude Include="physics\moving_bones_snd_player.h">
       <Filter>Physics\PhysicsSoundPlayer</Filter>
     </ClInclude>
-    <ClInclude Include="PHSoundPlayer.h">
+    <ClInclude Include="physics\PHSoundPlayer.h">
       <Filter>Physics\PhysicsSoundPlayer</Filter>
     </ClInclude>
-    <ClInclude Include="Hit.h">
+    <ClInclude Include="physics\Hit.h">
       <Filter>Physics\Hit</Filter>
     </ClInclude>
     <ClInclude Include="Ik\aint.h">
@@ -5817,43 +5817,43 @@
     <ClInclude Include="Ik\eulersolver.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_anim_state.h">
+    <ClInclude Include="ik\ik_anim_state.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_calculate_data.h">
+    <ClInclude Include="ik\ik_calculate_data.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_calculate_state.h">
+    <ClInclude Include="ik\ik_calculate_state.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_collide_data.h">
+    <ClInclude Include="ik\ik_collide_data.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_dbg_matrix.h">
+    <ClInclude Include="ik\ik_dbg_matrix.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_foot_collider.h">
+    <ClInclude Include="ik\ik_foot_collider.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_limb_state.h">
+    <ClInclude Include="ik\ik_limb_state.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_limb_state_predict.h">
+    <ClInclude Include="ik\ik_limb_state_predict.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="ik_object_shift.h">
+    <ClInclude Include="ik\ik_object_shift.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="IKFoot.h">
+    <ClInclude Include="ik\IKFoot.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="IKFoot_inl.h">
+    <ClInclude Include="ik\IKFoot_inl.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
     <ClInclude Include="Ik\IKLimb.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="IKLimbsController.h">
+    <ClInclude Include="ik\IKLimbsController.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
     <ClInclude Include="Ik\jtlimits.h">
@@ -5868,28 +5868,28 @@
     <ClInclude Include="Ik\mathTrig.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="pose_extrapolation.h">
+    <ClInclude Include="ik\pose_extrapolation.h">
       <Filter>Physics\IK</Filter>
     </ClInclude>
-    <ClInclude Include="animation_movement_controller.h">
+    <ClInclude Include="physics\character\animation_movement_controller.h">
       <Filter>Physics\animation_movement_controller</Filter>
     </ClInclude>
-    <ClInclude Include="poses_blending.h">
+    <ClInclude Include="physics\character\poses_blending.h">
       <Filter>Physics\animation_movement_controller</Filter>
     </ClInclude>
-    <ClInclude Include="CaptureBoneCallback.h">
+    <ClInclude Include="physics\character\CaptureBoneCallback.h">
       <Filter>Physics\MovementControl</Filter>
     </ClInclude>
-    <ClInclude Include="PHMovementControl.h">
+    <ClInclude Include="physics\character\PHMovementControl.h">
       <Filter>Physics\MovementControl</Filter>
     </ClInclude>
     <ClInclude Include="WeaponHUD.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons</Filter>
     </ClInclude>
-    <ClInclude Include="Random.hpp">
+    <ClInclude Include="utils\Random.hpp">
       <Filter>Core\Common\Random</Filter>
     </ClInclude>
-    <ClInclude Include="LevelGraphDebugRender.hpp">
+    <ClInclude Include="debug\ai\LevelGraphDebugRender.hpp">
       <Filter>AI\ADebug</Filter>
     </ClInclude>
     <ClInclude Include="..\xrServerEntities\pch_script.h">
@@ -5901,7 +5901,7 @@
     <ClInclude Include="WeaponRevolver.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
     </ClInclude>
-    <ClInclude Include="raypick.h">
+    <ClInclude Include="utils\raypick.h">
       <Filter>Core\Common</Filter>
     </ClInclude>
     <ClInclude Include="AmebaZone.h">
@@ -5929,7 +5929,7 @@
     <ClInclude Include="ui\UISleepStatic.h">
       <Filter>UI\UIWindows\Static</Filter>
     </ClInclude>
-    <ClInclude Include="AnselManager.h">
+    <ClInclude Include="effects\AnselManager.h">
       <Filter>Core\Client\Ansel</Filter>
     </ClInclude>
     <ClInclude Include="ui\UILoadingScreenHardcoded.h">
@@ -6234,13 +6234,13 @@
     <ClCompile Include="smart_cover_object_script.cpp">
       <Filter>AI\ACover\smart_cover\object</Filter>
     </ClCompile>
-    <ClCompile Include="ai_debug_variables.cpp">
+    <ClCompile Include="debug\ai\ai_debug_variables.cpp">
       <Filter>AI\ADebug</Filter>
     </ClCompile>
-    <ClCompile Include="dbg_draw_frustum.cpp">
+    <ClCompile Include="debug\ai\dbg_draw_frustum.cpp">
       <Filter>AI\ADebug</Filter>
     </ClCompile>
-    <ClCompile Include="debug_text_tree.cpp">
+    <ClCompile Include="debug\ai\debug_text_tree.cpp">
       <Filter>AI\ADebug</Filter>
     </ClCompile>
     <ClCompile Include="ef_primary.cpp">
@@ -7350,52 +7350,52 @@
     <ClCompile Include="ai_space.cpp">
       <Filter>AI\ASpace</Filter>
     </ClCompile>
-    <ClCompile Include="CameraFirstEye.cpp">
+    <ClCompile Include="effects\CameraFirstEye.cpp">
       <Filter>Core\Client\Cameras</Filter>
     </ClCompile>
-    <ClCompile Include="CameraLook.cpp">
+    <ClCompile Include="effects\CameraLook.cpp">
       <Filter>Core\Client\Cameras</Filter>
     </ClCompile>
-    <ClCompile Include="ActorEffector.cpp">
+    <ClCompile Include="effects\ActorEffector.cpp">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="ActorEffector_script.cpp">
+    <ClCompile Include="effects\ActorEffector_script.cpp">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="CameraEffector.cpp">
+    <ClCompile Include="effects\CameraEffector.cpp">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="EffectorBobbing.cpp">
+    <ClCompile Include="effects\EffectorBobbing.cpp">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="EffectorFall.cpp">
+    <ClCompile Include="effects\EffectorFall.cpp">
       <Filter>Core\Client\Effectors\Actor</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\ai_monster_effector.cpp">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClCompile>
-    <ClCompile Include="pp_effector_custom.cpp">
+    <ClCompile Include="effects\pp_effector_custom.cpp">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClCompile>
-    <ClCompile Include="pp_effector_distance.cpp">
+    <ClCompile Include="effects\pp_effector_distance.cpp">
       <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
     </ClCompile>
-    <ClCompile Include="PostprocessAnimator.cpp">
+    <ClCompile Include="effects\PostprocessAnimator.cpp">
       <Filter>Core\Client\Effectors\Postprocess</Filter>
     </ClCompile>
-    <ClCompile Include="zone_effector.cpp">
+    <ClCompile Include="effects\zone_effector.cpp">
       <Filter>Core\Client\Effectors\Postprocess</Filter>
     </ClCompile>
-    <ClCompile Include="EffectorShot.cpp">
+    <ClCompile Include="effects\EffectorShot.cpp">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClCompile>
-    <ClCompile Include="EffectorShotX.cpp">
+    <ClCompile Include="effects\EffectorShotX.cpp">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClCompile>
-    <ClCompile Include="EffectorZoomInertion.cpp">
+    <ClCompile Include="effects\EffectorZoomInertion.cpp">
       <Filter>Core\Client\Effectors\Weapon</Filter>
     </ClCompile>
-    <ClCompile Include="DynamicHeightMap.cpp">
+    <ClCompile Include="effects\DynamicHeightMap.cpp">
       <Filter>Core\Client\Effects\Core</Filter>
     </ClCompile>
     <ClCompile Include="GamePersistent.cpp">
@@ -7479,7 +7479,7 @@
     <ClCompile Include="level_sounds.cpp">
       <Filter>Core\Client\Level\Level Sounds</Filter>
     </ClCompile>
-    <ClCompile Include="debug_renderer.cpp">
+    <ClCompile Include="debug\debug_renderer.cpp">
       <Filter>Core\Client\Level\Debug Renderer</Filter>
     </ClCompile>
     <ClCompile Include="GlobalFeelTouch.cpp">
@@ -7488,7 +7488,7 @@
     <ClCompile Include="Level_network_map_sync.cpp">
       <Filter>Core\Client\Level\LevelMapSync</Filter>
     </ClCompile>
-    <ClCompile Include="level_debug.cpp">
+    <ClCompile Include="debug\level_debug.cpp">
       <Filter>Core\Client\Level Debug</Filter>
     </ClCompile>
     <ClCompile Include="Actor.cpp">
@@ -7717,6 +7717,9 @@
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
     <ClCompile Include="mp\server\use.cpp">
+      <Filter>Core\Client\Objects\actor</Filter>
+    </ClCompile>
+    <ClCompile Include="mp\server\vehicle.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
     <ClCompile Include="mp\server\trade.cpp">
@@ -8199,25 +8202,25 @@
     <ClCompile Include="InventoryBox.cpp">
       <Filter>Core\Client\Objects\inventory_box</Filter>
     </ClCompile>
-    <ClCompile Include="ParticlesObject.cpp">
+    <ClCompile Include="effects\ParticlesObject.cpp">
       <Filter>Core\Client\Particles</Filter>
     </ClCompile>
-    <ClCompile Include="console_commands.cpp">
+    <ClCompile Include="console\console_commands.cpp">
       <Filter>Core\Common\Console Commands</Filter>
     </ClCompile>
-    <ClCompile Include="console_commands_net.cpp">
+    <ClCompile Include="console\console_commands_net.cpp">
       <Filter>Core\Common\Console Commands</Filter>
     </ClCompile>
-    <ClCompile Include="date_time.cpp">
+    <ClCompile Include="utils\date_time.cpp">
       <Filter>Core\Common\DateTime</Filter>
     </ClCompile>
     <ClCompile Include="xrgame_dll_detach.cpp">
       <Filter>Core\Common\Dll Process Detach</Filter>
     </ClCompile>
-    <ClCompile Include="traffic_optimization.cpp">
+    <ClCompile Include="net\traffic_optimization.cpp">
       <Filter>Core\Common\NET Shared</Filter>
     </ClCompile>
-    <ClCompile Include="secure_messaging.cpp">
+    <ClCompile Include="net\secure_messaging.cpp">
       <Filter>Core\Common\NET Shared\SecureMessages</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\object_factory.cpp">
@@ -8241,10 +8244,10 @@
     <ClCompile Include="..\xrServerEntities\smart_cast_stats.cpp">
       <Filter>Core\Common\SmartCast</Filter>
     </ClCompile>
-    <ClCompile Include="RegistryFuncs.cpp">
+    <ClCompile Include="utils\RegistryFuncs.cpp">
       <Filter>Core\Common\Registry</Filter>
     </ClCompile>
-    <ClCompile Include="static_cast_checked_test.cpp">
+    <ClCompile Include="utils\static_cast_checked_test.cpp">
       <Filter>Core\Common\debug\static_cast_checked</Filter>
     </ClCompile>
     <ClCompile Include="xrClientsPool.cpp">
@@ -8277,7 +8280,7 @@
     <ClCompile Include="game_cl_base.cpp">
       <Filter>Core\Server\Games\client\base</Filter>
     </ClCompile>
-    <ClCompile Include="configs_common.cpp">
+    <ClCompile Include="utils\configs_common.cpp">
       <Filter>Core\Server\Games\client\mp\anticheat</Filter>
     </ClCompile>
     <ClCompile Include="game_sv_event_queue.cpp">
@@ -8286,13 +8289,13 @@
     <ClCompile Include="game_sv_item_respawner.cpp">
       <Filter>Core\Server\Games\server</Filter>
     </ClCompile>
-    <ClCompile Include="xr_time.cpp">
+    <ClCompile Include="utils\xr_time.cpp">
       <Filter>Core\Server\Games\server</Filter>
     </ClCompile>
     <ClCompile Include="game_sv_single.cpp">
       <Filter>Core\Server\Games\server\single</Filter>
     </ClCompile>
-    <ClCompile Include="gsc_dsigned_ltx.cpp">
+    <ClCompile Include="utils\gsc_dsigned_ltx.cpp">
       <Filter>Core\Server\Games\PlayerAccounts</Filter>
     </ClCompile>
     <ClCompile Include="player_account.cpp">
@@ -8676,64 +8679,64 @@
     <ClCompile Include="ui\UIGameTutorialVideoItem.cpp">
       <Filter>UI\Tutorial</Filter>
     </ClCompile>
-    <ClCompile Include="PHShellCreator.cpp">
+    <ClCompile Include="physics\PHShellCreator.cpp">
       <Filter>Physics</Filter>
     </ClCompile>
-    <ClCompile Include="physics_game.cpp">
+    <ClCompile Include="physics\physics_game.cpp">
       <Filter>Physics</Filter>
     </ClCompile>
-    <ClCompile Include="PhysicsGamePars.cpp">
+    <ClCompile Include="physics\PhysicsGamePars.cpp">
       <Filter>Physics</Filter>
     </ClCompile>
-    <ClCompile Include="PHDebug.cpp">
+    <ClCompile Include="debug\PHDebug.cpp">
       <Filter>Physics\Debug</Filter>
     </ClCompile>
-    <ClCompile Include="ActivatingCharCollisionDelay.cpp">
+    <ClCompile Include="physics\character\ActivatingCharCollisionDelay.cpp">
       <Filter>Physics\CharacterSupport</Filter>
     </ClCompile>
-    <ClCompile Include="animation_utils.cpp">
+    <ClCompile Include="physics\character\animation_utils.cpp">
       <Filter>Physics\CharacterSupport</Filter>
     </ClCompile>
-    <ClCompile Include="character_shell_control.cpp">
+    <ClCompile Include="physics\character\character_shell_control.cpp">
       <Filter>Physics\CharacterSupport</Filter>
     </ClCompile>
-    <ClCompile Include="CharacterPhysicsSupport.cpp">
+    <ClCompile Include="physics\character\CharacterPhysicsSupport.cpp">
       <Filter>Physics\CharacterSupport</Filter>
     </ClCompile>
-    <ClCompile Include="imotion_position.cpp">
+    <ClCompile Include="physics\character\imotion_position.cpp">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClCompile>
-    <ClCompile Include="imotion_velocity.cpp">
+    <ClCompile Include="physics\character\imotion_velocity.cpp">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClCompile>
-    <ClCompile Include="interactive_motion.cpp">
+    <ClCompile Include="physics\character\interactive_motion.cpp">
       <Filter>Physics\CharacterSupport\interactive_motion</Filter>
     </ClCompile>
-    <ClCompile Include="death_anims.cpp">
+    <ClCompile Include="physics\character\death_anims.cpp">
       <Filter>Physics\CharacterSupport\death_anims</Filter>
     </ClCompile>
-    <ClCompile Include="death_anims_predicates.cpp">
+    <ClCompile Include="physics\character\death_anims_predicates.cpp">
       <Filter>Physics\CharacterSupport\death_anims</Filter>
     </ClCompile>
-    <ClCompile Include="character_hit_animations.cpp">
+    <ClCompile Include="physics\character\character_hit_animations.cpp">
       <Filter>Physics\CharacterSupport\hit_anims</Filter>
     </ClCompile>
-    <ClCompile Include="interactive_animation.cpp">
+    <ClCompile Include="physics\character\interactive_animation.cpp">
       <Filter>Physics\CharacterSupport\interactive_anims</Filter>
     </ClCompile>
-    <ClCompile Include="physics_shell_animated.cpp">
+    <ClCompile Include="physics\character\physics_shell_animated.cpp">
       <Filter>Physics\CharacterSupport\interactive_anims</Filter>
     </ClCompile>
-    <ClCompile Include="DamagableItem.cpp">
+    <ClCompile Include="physics\DamagableItem.cpp">
       <Filter>Physics\DamagableItem</Filter>
     </ClCompile>
-    <ClCompile Include="moving_bones_snd_player.cpp">
+    <ClCompile Include="physics\moving_bones_snd_player.cpp">
       <Filter>Physics\PhysicsSoundPlayer</Filter>
     </ClCompile>
-    <ClCompile Include="PHSoundPlayer.cpp">
+    <ClCompile Include="physics\PHSoundPlayer.cpp">
       <Filter>Physics\PhysicsSoundPlayer</Filter>
     </ClCompile>
-    <ClCompile Include="Hit.cpp">
+    <ClCompile Include="physics\Hit.cpp">
       <Filter>Physics\Hit</Filter>
     </ClCompile>
     <ClCompile Include="Ik\aint.cxx">
@@ -8748,31 +8751,31 @@
     <ClCompile Include="Ik\eulersolver.cxx">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_anim_state.cpp">
+    <ClCompile Include="ik\ik_anim_state.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_calculate_data.cpp">
+    <ClCompile Include="ik\ik_calculate_data.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_dbg_matrix.cpp">
+    <ClCompile Include="ik\ik_dbg_matrix.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_foot_collider.cpp">
+    <ClCompile Include="ik\ik_foot_collider.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_limb_state.cpp">
+    <ClCompile Include="ik\ik_limb_state.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="ik_object_shift.cpp">
+    <ClCompile Include="ik\ik_object_shift.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="IKFoot.cpp">
+    <ClCompile Include="ik\IKFoot.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
     <ClCompile Include="Ik\IKLimb.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="IKLimbsController.cpp">
+    <ClCompile Include="ik\IKLimbsController.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
     <ClCompile Include="Ik\jtlimits.cxx">
@@ -8787,25 +8790,25 @@
     <ClCompile Include="Ik\mathTrig.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="pose_extrapolation.cpp">
+    <ClCompile Include="ik\pose_extrapolation.cpp">
       <Filter>Physics\IK</Filter>
     </ClCompile>
-    <ClCompile Include="animation_movement_controller.cpp">
+    <ClCompile Include="physics\character\animation_movement_controller.cpp">
       <Filter>Physics\animation_movement_controller</Filter>
     </ClCompile>
-    <ClCompile Include="poses_blending.cpp">
+    <ClCompile Include="physics\character\poses_blending.cpp">
       <Filter>Physics\animation_movement_controller</Filter>
     </ClCompile>
-    <ClCompile Include="PHMovementControl.cpp">
+    <ClCompile Include="physics\character\PHMovementControl.cpp">
       <Filter>Physics\MovementControl</Filter>
     </ClCompile>
-    <ClCompile Include="PHMovementDynamicActivate.cpp">
+    <ClCompile Include="physics\character\PHMovementDynamicActivate.cpp">
       <Filter>Physics\MovementControl</Filter>
     </ClCompile>
-    <ClCompile Include="Random.cpp">
+    <ClCompile Include="utils\Random.cpp">
       <Filter>Core\Common\Random</Filter>
     </ClCompile>
-    <ClCompile Include="LevelGraphDebugRender.cpp">
+    <ClCompile Include="debug\ai\LevelGraphDebugRender.cpp">
       <Filter>AI\ADebug</Filter>
     </ClCompile>
     <ClCompile Include="..\xrServerEntities\pch_script.cpp">
@@ -8817,7 +8820,7 @@
     <ClCompile Include="WeaponRevolver.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
     </ClCompile>
-    <ClCompile Include="raypick.cpp">
+    <ClCompile Include="utils\raypick.cpp">
       <Filter>Core\Common</Filter>
     </ClCompile>
     <ClCompile Include="AmebaZone.cpp">
@@ -8848,7 +8851,7 @@
     <ClCompile Include="ui\UISleepStatic.cpp">
       <Filter>UI\UIWindows\Static</Filter>
     </ClCompile>
-    <ClCompile Include="AnselManager.cpp">
+    <ClCompile Include="effects\AnselManager.cpp">
       <Filter>Core\Client\Ansel</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIRankFaction.cpp">

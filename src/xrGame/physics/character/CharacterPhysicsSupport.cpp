@@ -2,7 +2,7 @@
 
 #include "CharacterPhysicsSupport.h"
 #include "alife_space.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "PHMovementControl.h"
 #include "CustomMonster.h"
@@ -10,6 +10,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net264: P_create_RagdollShell
 #include "xrPhysics/IActivationShape.h"
 
 #include "xrPhysics/PhysicsGeomOps.h" // net240: было Geometry.h (ODE)
@@ -17,8 +18,9 @@
 #include "xrPhysics/IPHCapture.h"
 
 #include "xrPhysics/IPHWorld.h"
+#include "xrPhysics/console_vars.h" // net291: ph_knock_speed
 
-#include "IKLimbsController.h"
+#include "ik/IKLimbsController.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "imotion_position.h"
@@ -29,16 +31,21 @@
 #include "stalker_animation_manager.h"
 #include "InventoryOwner.h"
 #include "Inventory.h"
+#include "Weapon.h" // net295: оружие из рук сбитого с ног
+#include "ai/monsters/basemonster/base_monster.h" // net298: мутант сбит с ног
+#include "ai/monsters/poltergeist/poltergeist.h"
 #include "ActivatingCharCollisionDelay.h"
 #include "stalker_movement_manager_smart_cover.h"
 
 // const float default_hinge_friction = 5.f;//gray_wolf comment
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 extern BOOL death_anim_debug;
 #endif // DEBUG
 
 #include "xrEngine/device.h"
+#include "ai_space.h" // net314: сетка ИИ после подъёма
+#include "xrAICore/Navigation/level_graph.h"
 
 #define USE_SMART_HITS
 #define USE_IK
@@ -449,6 +456,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
         m_interactive_motion->play();
 
     m_character_shell_control.set_fatal_impulse(H);
+    m_kill_time = Device.dwTimeGlobal; // net287
 
     if (!is_imotion(m_interactive_motion))
     {
@@ -461,6 +469,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
 #endif
 
         EndActivateFreeShell(H.who, start, death_position, velocity);
+        m_pPhysicsShell->DrivePose(0.15f, 0.35f); // net294: умирает «по-живому», не тряпкой сразу
         m_flags.set(fl_block_hit, TRUE);
     }
 }
@@ -471,11 +480,14 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
     m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
     if (esRemoved == m_eState)
         return;
+    // net287: было - после смерти без анимации хиты не проходили 2 с. Теперь не проходят только
+    // хиты того же выстрела, что убил (дробь, очередь в один кадр: < 50 мс) - иначе
+    // смертельный импульс (x ph_skel_fatal_impulse_factor) сложится с ними; следующие - сразу
     if (m_flags.test(fl_block_hit))
     {
         VERIFY2(!m_EntityAlife.g_Alive(),
             make_string("entity [%s][%d] is dead", m_EntityAlife.Name(), m_EntityAlife.ID()).c_str());
-        if (Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime() >= 2000)
+        if (Device.dwTimeGlobal - m_kill_time >= 50)
             m_flags.set(fl_block_hit, FALSE);
         else
             return;
@@ -491,12 +503,20 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
     if (!m_pPhysicsShell && is_killing)
         KillHit(H);
 
-    if (m_flags.test(fl_use_hit_anims) && Type() != etBitting &&
+    if (m_flags.test(fl_use_hit_anims) && Type() != etBitting && !m_knock.active &&
         !m_flags.test(fl_death_anim_on)) //&& Type() == etStalker
     {
         m_hit_animations.PlayHitMotion(H.direction(), H.bone_space_position(), H.bone(), m_EntityAlife);
     }
 
+    if (!is_killing && m_EntityAlife.g_Alive() && !m_pPhysicsShell && H.phys_impulse() > 0.f)
+        knock_measure("hit", H.type(), H.phys_impulse(), H.who); // net290
+    // net291: сбит с ног - решает хост; марионетка копит удары до флага хоста (knock_remote)
+    if ((m_eType == etStalker || m_eType == etBitting) && !is_killing && m_EntityAlife.g_Alive() && !m_pPhysicsShell &&
+        H.phys_impulse() > 0.f && knock_accumulate(H) && !m_EntityAlife.Remote())
+        knock_start(false);
+    else if (m_knock.active && !is_killing) // net296: дробь того же выстрела - к выпаданию оружия
+        knock_after_hit(H);
     if (!(m_pPhysicsShell && m_pPhysicsShell->isActive()))
     {
         if (!is_killing && m_EntityAlife.g_Alive())
@@ -511,8 +531,635 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
                 H.impulse);
         }
 #endif
+        // net287: удар во время анимации смерти (не тот, что убил) - анимация сразу кончается,
+        // и удар идёт в рэгдолл; раньше тела под анимацией его теряли
+        if (!is_killing && is_imotion(m_interactive_motion) && Device.dwTimeGlobal - m_kill_time >= 50 &&
+            m_interactive_motion->force_ragdoll())
+        {
+            static u32 s_logged = 0;
+            if (s_logged < 16)
+            {
+                ++s_logged;
+                Msg("~ [ph] death anim -> ragdoll by hit: [%s] impulse %.1f, %u ms after death", m_EntityAlife.Name(),
+                    H.phys_impulse(), Device.dwTimeGlobal - m_kill_time);
+            }
+        }
         m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), H.phys_impulse(), H.bone(), H.type());
+        if (!m_EntityAlife.g_Alive() || is_killing)
+        {
+            pcstr kind = H.type() == ALife::eHitTypeExplosion ? "blast" :
+                H.type() == ALife::eHitTypeFireWound ? "bullet" : "other";
+            if (is_killing)
+                kind = is_imotion(m_interactive_motion) ? "kill (death anim)" : "kill";
+            probe_hit(kind, H.phys_impulse());
+        }
     }
+}
+
+// ============================================================================
+// net290 (P3.6, §2.8 п. 3 «сбит с ног»): замер ударов по живым. Порог «сбит» - по скорости,
+// которую удар дал бы всему персонажу (импульс / масса): пули 0.5-1.5 м/с, взрыв, лапа
+// мутанта, брошенный предмет - сколько? Сводка раз в 30 с (первые 20) и сами удары от 1.5 м/с
+// (первые 64). Считает тот, у кого хит (хост - по всем; клиент - по полученным событиям).
+// ============================================================================
+
+namespace
+{
+struct KnockCensus
+{
+    u32 hits{}, over[5]{}; // скорость >= 1, 2, 4, 6, 8 м/с
+    float max_dv{};
+    string128 max_what{};
+    u32 last_report{};
+    u32 reports{};
+    xr_map<shared_str, u32> by_type; // тип удара / источник -> удары от 2 м/с
+};
+KnockCensus g_knock;
+} // namespace
+
+void CCharacterPhysicsSupport::knock_measure(pcstr source, ALife::EHitType type, float impulse, const IGameObject* who)
+{
+    const float mass = m_PhysicMovementControl ? std::max(m_PhysicMovementControl->GetMass(), 1.f) : 80.f;
+    const float dv = impulse / mass;
+    const pcstr kind = m_eType == etActor ? "actor" : m_eType == etStalker ? "stalker" : "monster";
+    const pcstr type_name = ALife::g_cafHitType2String(type);
+    const pcstr who_name = who ? who->cNameSect().c_str() : "?";
+    ++g_knock.hits;
+    static const float edges[5] = {1.f, 2.f, 4.f, 6.f, 8.f};
+    for (int i = 0; i < 5; ++i)
+        g_knock.over[i] += dv >= edges[i] ? 1 : 0;
+    if (dv >= 2.f && g_knock.by_type.size() < 32)
+    {
+        string128 key;
+        xr_sprintf(key, "%s/%s", type_name, who_name);
+        ++g_knock.by_type[key];
+    }
+    if (dv > g_knock.max_dv)
+    {
+        g_knock.max_dv = dv;
+        xr_sprintf(g_knock.max_what, "%s %s by %s -> %s", source, type_name, who_name, m_EntityAlife.cName().c_str());
+    }
+    static u32 s_logged = 0;
+    if (dv >= 1.5f && s_logged < 64)
+    {
+        ++s_logged;
+        Msg("~ [ph] knock candidate: [%s] (%s, %.0f kg) %s %s by [%s], impulse %.0f -> %.2f m/s", m_EntityAlife.cName().c_str(),
+            kind, mass, source, type_name, who_name, impulse, dv);
+    }
+    const u32 now = Device.dwTimeGlobal;
+    if (!g_knock.last_report)
+        g_knock.last_report = now;
+    if (now - g_knock.last_report >= 30000 && g_knock.reports < 20)
+    {
+        ++g_knock.reports;
+        string512 top{};
+        for (const auto& [key, n] : g_knock.by_type)
+        {
+            string64 item;
+            xr_sprintf(item, "%s%s x%u", top[0] ? ", " : "", key.c_str(), n);
+            xr_strcat(top, item);
+        }
+        Msg("~ [ph] knock 30s: hits with impulse %u; >=1 m/s %u, >=2 %u, >=4 %u, >=6 %u, >=8 %u; max %.2f m/s (%s); "
+            ">=2 m/s by [%s]",
+            g_knock.hits, g_knock.over[0], g_knock.over[1], g_knock.over[2], g_knock.over[3], g_knock.over[4],
+            g_knock.max_dv, g_knock.max_what, top);
+        const u32 reports = g_knock.reports;
+        g_knock = KnockCensus{};
+        g_knock.reports = reports;
+        g_knock.last_report = now;
+    }
+}
+
+// ============================================================================
+// net291 (P3.6, §2.8 п. 3): сбит с ног. Живой сталкер уходит в рэгдолл (та же оболочка, что у
+// трупа: CreateShell + EndActivateFreeShell), ИИ стоит (CAI_Stalker: без simulate, взгляда,
+// шагов и планировщика предметов), объект и поза - по рэгдоллу. Встаёт, когда тело успокоилось
+// (кости медленнее 0.5 м/с 0.6 с, не раньше 1.5 с, не позже 6 с): позиция - таз над землёй,
+// курс - прежний, капсула заново; поза рэгдолла за 0.3 с смешивается с анимацией (колбэки
+// костей). Порог - ph_knock_speed: импульс на массу персонажа (взрыв - с долей рэгдолла N^3/4,
+// как его получает рэгдолл, ~6), удары за 50 мс складываются (дробь в упор). Решает хост;
+// марионетка ложится по флагу из обновления сталкера и встаёт, когда хост его снял.
+// ============================================================================
+
+namespace
+{
+constexpr u32 knock_window_ms = 50;
+constexpr float knock_blast_factor = 6.f; // 11 элементов рэгдолла сталкера: 11^(3/4)
+constexpr u32 getup_blend_ms = 300;
+
+bool ragdoll_fastest_bone(CPhysicsShell* sh, float& vmax)
+{
+    vmax = 0.f;
+    if (!sh || !sh->isActive())
+        return false;
+    const u16 n = sh->get_ElementsNumber();
+    for (u16 i = 0; i < n; ++i)
+    {
+        CPhysicsElement* e = sh->get_ElementByStoreOrder(i);
+        if (!e)
+            continue;
+        Fvector p, v;
+        e->GetGlobalPositionDynamic(&p);
+        e->GetPointVel(v, p);
+        vmax = std::max(vmax, v.magnitude());
+    }
+    return true;
+}
+} // namespace
+
+bool CCharacterPhysicsSupport::knock_accumulate(const SHit& H)
+{
+    const u32 now = Device.dwTimeGlobal;
+    if (now - m_knock.window_start > knock_window_ms && !m_knock.remote_flag)
+    {
+        m_knock.window_start = now;
+        m_knock.window_dv = 0.f;
+        m_knock.hits = 0;
+    }
+    const float mass = m_PhysicMovementControl ? std::max(m_PhysicMovementControl->GetMass(), 1.f) : 80.f;
+    const float k = H.type() == ALife::eHitTypeExplosion ? knock_blast_factor : 1.f;
+    m_knock.window_dv += H.phys_impulse() * k / mass;
+    if (m_knock.hits < 8)
+        m_knock.hit[m_knock.hits++] = H;
+    return ph_console::ph_knock_speed > 0.f && m_knock.window_dv >= ph_console::ph_knock_speed;
+}
+
+bool CCharacterPhysicsSupport::knock_allowed(bool from_remote)
+{
+    CAI_Stalker* stalker = m_EntityAlife.cast_stalker();
+    CBaseMonster* monster = m_EntityAlife.cast_base_monster(); // net298: мутанты тоже
+    if ((!stalker && !monster) || !m_EntityAlife.g_Alive() || m_pPhysicsShell || m_eState != esAlive ||
+        !m_EntityAlife.Visual())
+        return false;
+    // полтергейст летает невидимым - не падает
+    if (monster && (smart_cast<CPoltergeist*>(monster) || monster->net_hidden()))
+        return false;
+    if (m_EntityAlife.animation_movement_controlled() || is_imotion(m_interactive_motion))
+        return false;
+    if (from_remote) // решил хост - его условия
+        return true;
+    if (!m_PhysicMovementControl || !m_PhysicMovementControl->CharacterExist())
+        return false;
+    // сюжетное управление, раненый на земле, смарт-кавер - своими анимациями
+    if (monster)
+        return !monster->GetScriptControl();
+    if (stalker->GetScriptControl() || stalker->wounded() || stalker->movement().in_smart_cover())
+        return false;
+    return true;
+}
+
+void CCharacterPhysicsSupport::knock_start(bool from_remote)
+{
+    if (!knock_allowed(from_remote))
+        return;
+    IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    m_knock.anim_root = K->LL_GetBoneRoot();
+    m_knock.xform0 = mXFORM;
+    // IK: был - вернём после подъёма (упал снова, не досмешав подъём, - IK ещё не вернули)
+    m_knock.had_ik = m_ik_controller != nullptr || (m_getup.active && m_knock.had_ik);
+    DestroyIKController();
+    {
+        const u16 bones = K->LL_BoneCount();
+        m_knock.callbacks.resize(bones);
+        for (u16 i = 0; i < bones; ++i)
+        {
+            CBoneInstance& bi = K->LL_GetBoneInstance(i);
+            m_knock.callbacks[i] = {bi.callback(), bi.callback_param(), bi.callback_overwrite(), bi.callback_type()};
+        }
+    }
+    const Fvector start = m_EntityAlife.Position();
+    Fvector velocity, death_position;
+    m_knock.starting = true;
+    CreateShell(nullptr, death_position, velocity);
+    m_knock.starting = false;
+    if (!m_pPhysicsShell)
+        return;
+    EndActivateFreeShell(nullptr, start, death_position, velocity);
+    m_eState = esAlive; // CreateShell ставит «мёртв»
+    // net292: уснувший рэгдолл снимает обработку объекта (ObjectProcessingDeactivate) - у трупа
+    // так и надо, а живой сталкер без обработки не обновляется: knock_update не шёл, и он лежал
+    // до следующего удара (прогон net291: встал через 35-43 с). Пока лежит - своя обработка
+    m_knock.processing0 = m_EntityAlife.processing_counter();
+    m_EntityAlife.processing_activate();
+    m_knock.active = true;
+    m_knock.start = Device.dwTimeGlobal;
+    m_knock.calm_since = 0;
+    m_pPhysicsShell->Enable();
+    m_pPhysicsShell->DrivePose(0.35f, 0.6f); // net294: сбитый падает «по-живому»
+    // удары этого окна (последний, если хост, придёт в рэгдолл сам - дальше по in_Hit)
+    const u32 n = from_remote ? m_knock.hits : (m_knock.hits > 0 ? m_knock.hits - 1 : 0);
+    float impulse = 0.f;
+    for (u32 i = 0; i < n; ++i)
+    {
+        const SHit& h = m_knock.hit[i];
+        m_pPhysicsShell->applyHit(h.bone_space_position(), h.direction(), h.phys_impulse(), h.bone(), h.type());
+        impulse += h.phys_impulse();
+    }
+    if (!from_remote && m_knock.hits > 0)
+        impulse += m_knock.hit[m_knock.hits - 1].phys_impulse();
+    static u32 s_logged = 0;
+    if (s_logged < 32)
+    {
+        ++s_logged;
+        const SHit& last = m_knock.hit[m_knock.hits > 0 ? m_knock.hits - 1 : 0];
+        Msg("~ [ph] knock down: [%s] %s, %.2f m/s (%u hits, impulse %.0f, %s)", m_EntityAlife.cName().c_str(),
+            from_remote ? "host flag" : "hit", m_knock.window_dv, m_knock.hits, impulse,
+            m_knock.hits ? ALife::g_cafHitType2String(last.type()) : "-");
+    }
+    // net296: окно не обнуляется - дробь того же выстрела, что придёт следом (уже в рэгдолл, по
+    // in_Hit), добирает скорость окна до ph_knock_drop (knock_after_hit)
+    m_knock.dropped = false;
+    knock_try_drop();
+    probe_hit("knock", impulse);
+}
+
+void CCharacterPhysicsSupport::knock_after_hit(const SHit& H)
+{
+    if (!m_knock.active || m_EntityAlife.Remote() || H.phys_impulse() <= 0.f ||
+        Device.dwTimeGlobal - m_knock.window_start > knock_window_ms)
+        return;
+    knock_accumulate(H);
+    knock_try_drop();
+}
+
+// net295: удар сильнее ph_knock_drop - оружие из рук. Как у бюрера (CBurer, выбивает у актёра):
+// скорость вылета оружию, событие GE_OWNERSHIP_REJECT - решает хост, клиенты получают то же
+// событие; предмет уходит в мир своей оболочкой с этой скоростью. net296: падение начинается на
+// дробине, что перешла ph_knock_speed (окно ~2.4 м/с), до 4 м/с доходили только следующие -
+// прогон net295: не выпало ни разу (у клиента в окне 3.7-8 м/с). Теперь проверка - и после
+void CCharacterPhysicsSupport::knock_try_drop()
+{
+    if (!m_knock.dropped && !m_EntityAlife.Remote() && ph_console::ph_knock_drop > 0.f &&
+        m_knock.window_dv >= ph_console::ph_knock_drop && m_knock.hits > 0)
+    {
+        CAI_Stalker* stalker = m_EntityAlife.cast_stalker();
+        CInventoryItem* item = stalker ? stalker->inventory().ActiveItem() : nullptr;
+        CWeapon* weapon = item ? smart_cast<CWeapon*>(item) : nullptr;
+        if (weapon && item->object().H_Parent() == &m_EntityAlife)
+        {
+            Fvector dir = m_knock.hit[m_knock.hits - 1].direction();
+            dir.y = std::max(dir.y, 0.f) + 0.4f;
+            dir.normalize_safe();
+            const float speed = std::clamp(m_knock.window_dv * 1.2f, 2.f, 8.f);
+            weapon->SetActivationSpeedOverride(Fvector().mul(dir, speed));
+            stalker->DropItemSendMessage(&item->object());
+            m_knock.dropped = true;
+            static u32 s_logged = 0;
+            if (s_logged < 16)
+            {
+                ++s_logged;
+                Msg("~ [ph] knock drop: [%s] drops [%s] at %.1f m/s (hit %.2f m/s)", m_EntityAlife.cName().c_str(),
+                    item->object().cName().c_str(), speed, m_knock.window_dv);
+            }
+        }
+    }
+}
+
+void CCharacterPhysicsSupport::knock_remote(bool knocked)
+{
+    m_knock.remote_flag = knocked;
+    if (knocked && !m_knock.active && m_EntityAlife.g_Alive() && !m_pPhysicsShell)
+    {
+        // удары, что пришли раньше флага (до 0.5 с), - в рэгдолл
+        if (Device.dwTimeGlobal - m_knock.window_start > 500)
+            m_knock.hits = 0;
+        knock_start(true);
+    }
+}
+
+void CCharacterPhysicsSupport::knock_update()
+{
+    const u32 now = Device.dwTimeGlobal;
+    const u32 t = now - m_knock.start;
+    if (m_EntityAlife.Remote())
+    {
+        if (!m_knock.remote_flag || t > 12000)
+            knock_getup();
+        return;
+    }
+    float vmax = 0.f;
+    ragdoll_fastest_bone(m_pPhysicsShell, vmax);
+    if (vmax < 0.5f)
+    {
+        if (!m_knock.calm_since)
+            m_knock.calm_since = now;
+    }
+    else
+        m_knock.calm_since = 0;
+    if ((t > 1500 && m_knock.calm_since && now - m_knock.calm_since > 600) || t > 6000)
+        knock_getup();
+}
+
+void CCharacterPhysicsSupport::knock_getup()
+{
+    IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    // таз -> земля под ним
+    Fvector pelvis = mXFORM.c;
+    if (CPhysicsElement* root = m_pPhysicsShell->get_ElementByStoreOrder(0))
+        root->GetGlobalPositionDynamic(&pelvis);
+    Fvector pos = pelvis;
+    collide::rq_result rq;
+    const Fvector from{pelvis.x, pelvis.y + 0.3f, pelvis.z};
+    if (Level().ObjectSpace.RayPick(from, Fvector{0.f, -1.f, 0.f}, 3.f, collide::rqtStatic, rq, &m_EntityAlife))
+        pos.y = from.y - rq.range;
+    else
+        pos.y = pelvis.y - 0.9f;
+    // поза рэгдолла в мире - для смешивания
+    const u16 bones = K->LL_BoneCount();
+    xr_vector<Fmatrix> world(bones);
+    for (u16 i = 0; i < bones; ++i)
+        world[i].mul_43(mXFORM, K->LL_GetTransform(i));
+    // оболочку - прочь (скелет для смерти создаст CreateShell заново)
+    m_pPhysicsShell->Deactivate();
+    xr_delete(m_pPhysicsShell);
+    // net292: счётчик обработки - как до падения (своя и та, что держала не спящая оболочка)
+    {
+        u32 count = m_EntityAlife.processing_counter();
+        const u32 target = std::max(m_knock.processing0, 1u);
+        for (; count > target; --count)
+            m_EntityAlife.processing_deactivate();
+        for (; count < target; ++count)
+            m_EntityAlife.processing_activate();
+    }
+    m_flags.set(fl_skeleton_in_shell, FALSE);
+    for (u16 i = 0; i < bones; ++i)
+        K->LL_GetBoneInstance(i).reset_callback();
+    K->LL_SetBoneRoot(m_knock.anim_root);
+    // объект - стоя, прежний курс
+    Fmatrix x = m_knock.xform0;
+    x.c = pos;
+    mXFORM.set(x);
+    m_knock.active = false;
+    m_eState = esAlive;
+    CreateCharacterSafe();
+    m_PhysicMovementControl->SetVelocity(0.f, 0.f, 0.f);
+    // смешивание: поза рэгдолла в пространстве модели - к анимации
+    Fmatrix inv;
+    inv.invert(mXFORM);
+    m_getup.pose.resize(bones);
+    m_getup.pure.resize(bones);
+    m_getup.params.resize(bones);
+    for (u16 i = 0; i < bones; ++i)
+    {
+        m_getup.pose[i].mul_43(inv, world[i]);
+        m_getup.params[i].owner = this;
+        m_getup.params[i].id = i;
+        K->LL_GetBoneInstance(i).set_callback(bctCustom, &GetupBoneCallback, &m_getup.params[i], FALSE);
+    }
+    m_getup.active = true;
+    m_getup.start = Device.dwTimeGlobal;
+    K->CalculateBones_Invalidate();
+    // net314: встал вне сетки ИИ - до неё шагами физики (move_along_path), не телепортом пути
+    float dy = 0.f;
+    bool inside = false;
+    const bool mesh = ai_mesh_offset(pos, dy, inside);
+    // net315: только по высоте - «рядом с вершиной» на той же высоте (край клетки сетки) - не уступ
+    // (прогон net314: -0.02 и -0.08 м «beside» - ложные)
+    m_offmesh.active = mesh && _abs(dy) > 0.5f;
+    m_offmesh.start = Device.dwTimeGlobal;
+    m_offmesh.dy0 = dy;
+    m_offmesh.pos0 = pos;
+    static u32 s_logged = 0;
+    if (s_logged < 32)
+    {
+        ++s_logged;
+        Msg("~ [ph] knock up: [%s] after %.1f s, %.2f m from the fall (height %+.2f m), ground %s, ai mesh %s "
+            "%+.2f m%s",
+            m_EntityAlife.cName().c_str(), float(Device.dwTimeGlobal - m_knock.start) / 1000.f,
+            pos.distance_to(m_knock.xform0.c), pos.y - m_knock.xform0.c.y,
+            pos.y < pelvis.y - 0.85f ? "not found" : "found", mesh ? (inside ? "under" : "beside") : "none", dy,
+            m_offmesh.active ? " - off the mesh, walks back by physics" : "");
+    }
+}
+
+bool CCharacterPhysicsSupport::ai_mesh_offset(const Fvector& pos, float& dy, bool& inside) const
+{
+    dy = 0.f;
+    inside = false;
+    if (!ai().get_level_graph() || !m_EntityAlife.UsedAI_Locations())
+        return false;
+    const CLevelGraph& graph = ai().level_graph();
+    const u32 current = m_EntityAlife.ai_location().level_vertex_id();
+    if (!graph.valid_vertex_id(current))
+        return false;
+    const u32 v = graph.vertex(current, pos);
+    if (!graph.valid_vertex_id(v))
+        return false;
+    inside = graph.inside(v, pos);
+    dy = pos.y - graph.vertex_plane_y(v, pos.x, pos.z);
+    return true;
+}
+
+bool CCharacterPhysicsSupport::knock_off_mesh_update()
+{
+    if (!m_offmesh.active)
+        return false;
+    float dy = 0.f;
+    bool inside = false;
+    const Fvector& pos = m_EntityAlife.Position();
+    const bool mesh = ai_mesh_offset(pos, dy, inside);
+    const float t = float(Device.dwTimeGlobal - m_offmesh.start) / 1000.f;
+    const bool back = !mesh || (inside && _abs(dy) < 0.3f);
+    if (!back && t < 6.f)
+        return true;
+    m_offmesh.active = false;
+    static u32 s_logged = 0;
+    if (s_logged < 32)
+    {
+        ++s_logged;
+        Msg("~ [ph] knock: [%s] %s after %.1f s: %.2f m walked, height %+.2f m (was %+.2f above the mesh)",
+            m_EntityAlife.cName().c_str(), back ? "back on the ai mesh" : "still off the mesh - path takes over", t,
+            pos.distance_to(m_offmesh.pos0), pos.y - m_offmesh.pos0.y, m_offmesh.dy0);
+    }
+    return false;
+}
+
+void CCharacterPhysicsSupport::knock_to_dead()
+{
+    m_EntityAlife.processing_deactivate(); // net292: своя обработка лёжа - дальше труп, как обычно
+    m_knock.active = false;
+    m_knock.remote_flag = false;
+    m_eState = esDead;
+    m_flags.set(fl_death_anim_on, FALSE);
+    static u32 s_logged = 0;
+    if (s_logged < 16)
+    {
+        ++s_logged;
+        Msg("~ [ph] knock: [%s] died on the ground - ragdoll stays as the corpse", m_EntityAlife.cName().c_str());
+    }
+}
+
+void CCharacterPhysicsSupport::GetupBoneCallback(CBoneInstance* B)
+{
+    auto* p = static_cast<getup_bone*>(B->callback_param());
+    if (p && p->owner)
+        p->owner->getup_bone_blend(*B, p->id);
+}
+
+// Колбэк зовётся после анимации кости, от корня к листьям: mTransform = родитель (уже
+// смешанный) x своя анимация. Чистая анимация кости = чистая родителя x своя анимация -
+// её и смешиваем с позой рэгдолла
+void CCharacterPhysicsSupport::getup_bone_blend(CBoneInstance& B, u16 id)
+{
+    if (!m_getup.active || id >= m_getup.pose.size())
+        return;
+    IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    const u16 parent = K->LL_GetData(id).GetParentID();
+    Fmatrix pure = B.mTransform;
+    if (parent != BI_NONE && parent < m_getup.pure.size() && id != K->LL_GetBoneRoot())
+    {
+        Fmatrix local;
+        local.mul_43(Fmatrix().invert(K->LL_GetTransform(parent)), B.mTransform);
+        pure.mul_43(m_getup.pure[parent], local);
+    }
+    m_getup.pure[id] = pure;
+    const float t = std::min(float(Device.dwTimeGlobal - m_getup.start) / float(getup_blend_ms), 1.f);
+    Fquaternion q0, q1, q;
+    q0.set(m_getup.pose[id]);
+    q1.set(pure);
+    q.slerp(q0, q1, t);
+    Fvector c;
+    c.lerp(m_getup.pose[id].c, pure.c, t);
+    B.mTransform.rotation(q);
+    B.mTransform.c = c;
+}
+
+void CCharacterPhysicsSupport::getup_update()
+{
+    if (Device.dwTimeGlobal - m_getup.start < getup_blend_ms + 50)
+        return;
+    IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    for (u16 i = 0; i < K->LL_BoneCount(); ++i)
+        K->LL_GetBoneInstance(i).reset_callback();
+    m_getup.active = false;
+    // net298: колбэки костей - как были до падения (у сталкера - позвоночник, у мутантов свои)
+    for (u16 i = 0; i < K->LL_BoneCount() && i < m_knock.callbacks.size(); ++i)
+    {
+        const knock_state::saved_callback& c = m_knock.callbacks[i];
+        if (c.cb)
+            K->LL_GetBoneInstance(i).set_callback(c.type, c.cb, c.param, c.overwrite);
+    }
+    if (m_knock.had_ik && !m_ik_controller)
+        CreateIKController();
+    K->CalculateBones_Invalidate();
+}
+
+// ============================================================================
+// net287: замер отклика рэгдолла на удар - через общий интерфейс оболочки, одинаково для ODE и
+// Jolt (сравнение: тот же выстрел с -ph_ode). Удары в пределах 50 мс - один замер (дробь).
+// ============================================================================
+
+static bool ragdoll_state(CPhysicsShell* sh, Fvector& com, Fvector& vcom, float& mass, float& vmax)
+{
+    com.set(0.f, 0.f, 0.f);
+    vcom.set(0.f, 0.f, 0.f);
+    mass = 0.f;
+    vmax = 0.f;
+    if (!sh || !sh->isActive())
+        return false;
+    const u16 n = sh->get_ElementsNumber();
+    for (u16 i = 0; i < n; ++i)
+    {
+        CPhysicsElement* e = sh->get_ElementByStoreOrder(i);
+        if (!e)
+            continue;
+        const float m = e->getMass();
+        Fvector p, v;
+        e->GetGlobalPositionDynamic(&p);
+        e->GetPointVel(v, p);
+        com.mad(p, m);
+        vcom.mad(v, m);
+        mass += m;
+        vmax = std::max(vmax, v.magnitude());
+    }
+    if (mass <= 0.f)
+        return false;
+    com.mul(1.f / mass);
+    vcom.mul(1.f / mass);
+    return true;
+}
+
+static constexpr u32 probe_times[5] = {100, 250, 500, 1000, 2000};
+
+void CCharacterPhysicsSupport::probe_hit(pcstr kind, float impulse)
+{
+    ragdoll_probe& p = m_probe;
+    if (p.on && Device.dwTimeGlobal - p.start < 50)
+    {
+        ++p.hits;
+        p.impulse += impulse;
+        return;
+    }
+    if (p.on)
+        probe_report(); // прерван следующим ударом
+    Fvector vcom;
+    float vmax;
+    if (!ragdoll_state(m_pPhysicsShell, p.com0, vcom, p.mass, vmax))
+        return;
+    p.on = true;
+    p.start = Device.dwTimeGlobal;
+    p.hits = 1;
+    p.impulse = impulse;
+    p.y_max = p.com0.y;
+    p.next = 0;
+    xr_strcpy(p.kind, kind);
+    for (int i = 0; i < 5; ++i)
+        p.v_com[i] = p.v_max[i] = -1.f;
+}
+
+void CCharacterPhysicsSupport::probe_update()
+{
+    ragdoll_probe& p = m_probe;
+    if (!p.on)
+        return;
+    Fvector com, vcom;
+    float mass, vmax;
+    if (!ragdoll_state(m_pPhysicsShell, com, vcom, mass, vmax))
+    {
+        p.on = false;
+        return;
+    }
+    p.y_max = std::max(p.y_max, com.y);
+    const u32 t = Device.dwTimeGlobal - p.start;
+    while (p.next < 5 && t >= probe_times[p.next])
+    {
+        p.v_com[p.next] = vcom.magnitude();
+        p.v_max[p.next] = vmax;
+        p.dy[p.next] = com.y - p.com0.y;
+        ++p.next;
+    }
+    if (p.next >= 5)
+    {
+        Fvector com_end = com;
+        static u32 s_logged = 0;
+        if (s_logged < 48)
+        {
+            ++s_logged;
+            Msg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f, mass %.0f kg (expected v %.2f m/s); "
+                "v com %.2f/%.2f/%.2f/%.2f/%.2f, fastest bone %.1f/%.1f/%.1f/%.1f/%.1f m/s at 0.1/0.25/0.5/1/2 s; "
+                "height %+.2f/%+.2f/%+.2f/%+.2f/%+.2f m; moved %.2f m, rose %.2f m",
+                m_EntityAlife.Name(), strstr(Core.Params, "-ph_ode") ? "ode" : "jolt", p.kind, p.hits, p.impulse,
+                p.mass, p.mass > 0.f ? p.impulse / p.mass : 0.f, p.v_com[0], p.v_com[1], p.v_com[2], p.v_com[3],
+                p.v_com[4], p.v_max[0], p.v_max[1], p.v_max[2], p.v_max[3], p.v_max[4], p.dy[0], p.dy[1], p.dy[2], p.dy[3], p.dy[4],
+                com_end.distance_to(p.com0),
+                p.y_max - p.com0.y);
+        }
+        p.on = false;
+    }
+}
+
+void CCharacterPhysicsSupport::probe_report()
+{
+    ragdoll_probe& p = m_probe;
+    static u32 s_logged = 0;
+    if (s_logged < 16)
+    {
+        ++s_logged;
+        Msg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f - cut by next hit after %u ms (v com at 0.1 s %.2f)",
+            m_EntityAlife.Name(), strstr(Core.Params, "-ph_ode") ? "ode" : "jolt", p.kind, p.hits, p.impulse,
+            Device.dwTimeGlobal - p.start, p.v_com[0]);
+    }
+    p.on = false;
 }
 
 IC void CCharacterPhysicsSupport::UpdateDeathAnims()
@@ -573,7 +1220,14 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 #endif
     update_animation_collision();
     m_character_shell_control.CalculateTimeDelta();
-    if (m_pPhysicsShell)
+    if (m_pPhysicsShell && m_knock.active) // net291: сбит с ног - поза и объект по рэгдоллу
+    {
+        m_pPhysicsShell->SetRagDoll();
+        m_pPhysicsShell->InterpolateGlobalTransform(&mXFORM);
+        probe_update();
+        knock_update(); // может встать - оболочки после него нет
+    }
+    else if (m_pPhysicsShell)
     {
         VERIFY(m_pPhysicsShell->isFullActive());
         m_pPhysicsShell->SetRagDoll(); //Теперь шела относиться к классу объектов cbClassRagDoll
@@ -582,6 +1236,7 @@ void CCharacterPhysicsSupport::in_UpdateCL()
             m_pPhysicsShell->InterpolateGlobalTransform(&mXFORM);
         else
             m_interactive_motion->update();
+        probe_update(); // net287
 
         UpdateDeathAnims();
 
@@ -634,6 +1289,8 @@ void CCharacterPhysicsSupport::in_UpdateCL()
     // ActivateShell( NULL );
     // m_PhysicMovementControl->DestroyCharacter( );
     //}
+    else if (m_getup.active) // net291: смешивание позы рэгдолла с анимацией после подъёма
+        getup_update();
     else if (ik_controller())
     {
         update_interactive_anims();
@@ -678,9 +1335,8 @@ void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
     CTimer t;
     t.Start();
 #endif
-    pShell = P_create_Shell();
-
     IKinematics* k = smart_cast<IKinematics*>(m_EntityAlife.Visual());
+    pShell = P_create_RagdollShell(k); // net264: Jolt при ph_ragdoll_jolt
 
     phys_shell_verify_object_model(m_EntityAlife);
     pShell->preBuild_FromKinematics(k);
@@ -896,6 +1552,15 @@ void CCharacterPhysicsSupport::on_child_shell_activate(CPhysicsShellHolder* obj)
 void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
 {
     VERIFY(m_pPhysicsShell);
+    if (m_weapon_geoms.empty()) // net275: оружие трупа Jolt - своя оболочка у кисти
+    {
+        if (m_weapon_attach_bone && m_active_item_obj && m_active_item_obj->PPhysicsShell())
+            P_detach_item_jolt(m_weapon_attach_bone, m_active_item_obj->PPhysicsShell()->get_ElementByStoreOrder(0));
+        m_weapon_attach_bone = 0;
+        m_active_item_obj = 0;
+        bone_fix_clear();
+        return;
+    }
     VERIFY(m_weapon_attach_bone);
     VERIFY(!m_weapon_geoms.empty());
     xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
@@ -978,6 +1643,8 @@ void CCharacterPhysicsSupport::bone_chain_disable(u16 bone, u16 r_bone, IKinemat
 
 void CCharacterPhysicsSupport::AddActiveWeaponCollision()
 {
+    if (m_knock.starting) // net291: сбитый живой - оружие в руке без формы (при подъёме нечего снимать)
+        return;
     if (m_eType != etStalker)
         return;
     VERIFY(!m_weapon_attach_bone);
@@ -996,6 +1663,30 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
         return;
 
     active_weapon_item->UpdateXForm();
+
+    // net275: труп на Jolt (острова ODE нет) - оружие своей оболочкой Jolt суставом к кисти
+    // (у ODE формы оружия переносятся в элемент кисти ниже)
+    if (!m_pPhysicsShell->PIsland())
+    {
+        CPhysicsElement* hand = m_pPhysicsShell->get_PhysicsParrentElement((u16)br);
+        // net288: масса оружия - из конфига (ph_mass), не из модели (там у АК 30 кг)
+        const shared_str& sect = active_weapon_item->object().cNameSect();
+        const float item_mass = pSettings->line_exist(sect, "ph_mass") ? pSettings->r_float(sect, "ph_mass") : -1.f;
+        if (!hand || !P_attach_item_jolt(hand, &active_weapon_item->object(), &m_EntityAlife, item_mass))
+            return;
+        bone_chain_disable((u16)br, hand->m_SelfID, *m_pPhysicsShell->PKinematics());
+        if (bl != br && bl != -1)
+        {
+            CPhysicsElement* p = m_pPhysicsShell->get_PhysicsParrentElement((u16)bl);
+            if (p)
+                bone_chain_disable((u16)bl, p->m_SelfID, *m_pPhysicsShell->PKinematics());
+        }
+        if (br2 != bl && br2 != br && br2 != -1)
+            bone_chain_disable((u16)br2, hand->m_SelfID, *m_pPhysicsShell->PKinematics());
+        m_weapon_attach_bone = hand;
+        m_active_item_obj = &(active_weapon_item->object());
+        return;
+    }
 
     CPhysicsShell* weapon_shell = P_build_Shell(&active_weapon_item->object(), true, (BONE_P_MAP*)(0), true);
 
@@ -1045,6 +1736,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
 
 void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvector& velocity)
 {
+    m_getup.active = false; // net291: колбэки смешивания подъёма снимет цикл ниже
     xr_delete(m_collision_activating_delay);
     xr_delete(m_interactive_animation);
     destroy_animation_collision();
@@ -1332,6 +2024,11 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
     float ammount = disp.magnitude();
     if (fis_zero(ammount, EPS_L))
         return;
+    // net265: труп на Jolt - мир Jolt не замораживается, 10 шагов сдвинули бы всё в нём, а
+    // StaticEnvironmentCB собирает контакт ODE (вылет прогона net264). Остаётся место после
+    // CollisionCorrectObjPos - вне стен; Jolt сам выталкивает из пересечений.
+    if (!m_pPhysicsShell->PIsland())
+        return;
     physics_world()->Freeze();
     bool g = m_pPhysicsShell->get_ApplyByGravity();
     m_pPhysicsShell->set_ApplyByGravity(false);
@@ -1398,6 +2095,14 @@ bool CCharacterPhysicsSupport::can_drop_active_weapon()
 
 void CCharacterPhysicsSupport::in_Die()
 {
+    // net291: умер, лёжа в рэгдолле, - рэгдолл и есть труп (CreateShell снял бы колбэки костей)
+    if (m_knock.active)
+    {
+        knock_to_dead();
+        if (m_hit_valide_time >= Device.dwTimeGlobal && m_sv_hit.is_valide())
+            in_Hit(m_sv_hit, true);
+        return;
+    }
     if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
     {
         ActivateShell(NULL);

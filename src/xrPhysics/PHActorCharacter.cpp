@@ -6,6 +6,7 @@
 
 #include "IPhysicsShellHolder.h"
 #include "PHJoltWorld.h" // net248
+#include "IPHCapture.h" // net282
 #include "PHWorld.h"
 #include "jolt/SourceMove.h"
 #include "xrEngine/device.h"
@@ -33,6 +34,10 @@ struct SActorJoltMove
     Fvector body_target{}; // где тело ODE должно оказаться после шага
     bool target_valid{};
     float smooth{}; // сглаживание камеры: ступенька видна плавно (м, гаснет)
+    // net273: рост цилиндра как у персонажа ODE (шапка-сфера, на склоне - колесо), под
+    // перекрытием убавляется (ph::CharacterHeight); half_now - текущая половина цилиндра
+    ph::CharacterHeight height;
+    float half_now{};
     float air_time{};
     float last_air{}; // net250: сколько был в воздухе до последнего приземления
     // замер
@@ -43,6 +48,10 @@ struct SActorJoltMove
     u64 diag_steps{}, diag_ns{};
     u32 diag_stepups{}, diag_snaps{}, diag_air{}, diag_corrections{};
     float diag_speed{};
+    // net268: с кем был последний контакт ODE (не статика) - кто толкает актёра, когда
+    // коррекций ODE много (прогон 27.09: в проёме двери 100 коррекций в секунду, стоит)
+    string128 diag_partner{};
+    u32 diag_partner_contacts{};
 };
 
 
@@ -90,7 +99,7 @@ void CPHActorCharacter::Create(dVector3 sizes)
         ClearRestrictors();
     }
     RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i; ++i)
+    for (; e != i && !m_no_ode; ++i) // net324: рестрикторы - геометрии ODE; без тела ODE их нет
     {
         (*i)->Create(this, sizes);
     }
@@ -230,7 +239,11 @@ void CPHActorCharacter::SetMaterial(u16 material)
         (*i)->SetMaterial(material);
     }
 }
-void SPHCharacterRestrictor::SetMaterial(u16 material) { dGeomGetUserData(m_restrictor)->material = material; }
+void SPHCharacterRestrictor::SetMaterial(u16 material)
+{
+    if (m_restrictor) // net324: у персонажа без ODE рестрикторов нет
+        dGeomGetUserData(m_restrictor)->material = material;
+}
 void CPHActorCharacter::SetAcceleration(Fvector accel)
 {
     Fvector cur_a, input_a;
@@ -281,7 +294,8 @@ void CPHActorCharacter::Jump(const Fvector& accel)
     if (CanJump())
     {
         b_jump = true;
-        const dReal* vel = dBodyGetLinearVel(m_body);
+        const Fvector& body_vel = BodyVel(); // net324
+        const float vel[3] = {body_vel.x, body_vel.y, body_vel.z};
         dReal amag = m_acceleration.magnitude();
         if (amag < 1.f)
             amag = 1.f;
@@ -293,9 +307,8 @@ void CPHActorCharacter::Jump(const Fvector& accel)
         }
         else
         {
-            // net247: у плавного актёра прыжок скорость не множит (×1.2 давал рывок, который
-            // приземление тут же срезало) - банихоп ровный
-            const float rate = ph_console::ph_actor_smooth ? 1.f : JUMP_INCREASE_VELOCITY_RATE;
+            // net284: net247 (ph_actor_smooth) убран - прыжок ODE как в оригинале
+            const float rate = JUMP_INCREASE_VELOCITY_RATE;
             m_jump_accel.set(vel[0] * rate + m_acceleration.x / amag * 0.2f, jump_up_velocity,
                 vel[2] * rate + m_acceleration.z / amag * 0.2f);
         }
@@ -398,6 +411,21 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
             do_collide = false;
             return;
         }
+    }
+    if (m_jolt)
+    {
+        // замер net268: второе тело контакта - объект, его класс и материал
+        dxGeomUserData* d1 = retrieveGeomUserData(c->geom.g1);
+        dxGeomUserData* d2 = retrieveGeomUserData(c->geom.g2);
+        dxGeomUserData* other = d1 && d1->ph_ref_object == PhysicsRefObject() ? d2 : d1;
+        if (other == d1 && d2 && d2->ph_ref_object != PhysicsRefObject() && (!d1 || !d1->ph_ref_object))
+            other = d2;
+        const u16 mtl = other == d1 ? material_idx_1 : material_idx_2;
+        const SGameMtl* m = GMLib.GetMaterialByIdx(mtl);
+        xr_sprintf(m_jolt->diag_partner, "%s, ph %d, mtl %s",
+            other && other->ph_ref_object ? other->ph_ref_object->ObjectName() : "no object",
+            other && other->ph_object ? int(other->ph_object->CastType()) : -1, m ? m->m_Name.c_str() : "?");
+        ++m_jolt->diag_partner_contacts;
     }
     bool b1 = false;
     SFindPredicate fp(c, &b1);
@@ -512,6 +540,8 @@ void CPHActorCharacter::PhTune(dReal step)
     }
     if (m_jolt && m_jolt->active)
         JoltLeave();
+    if (m_no_ode) // net324: без тела ODE шага ODE нет (капсула Jolt не создалась - стоит)
+        return;
     inherited::PhTune(step);
     if (b_lose_control && !b_external_impulse) //
     {
@@ -536,10 +566,21 @@ void CPHActorCharacter::PhTune(dReal step)
 
 namespace
 {
+// net274: невидимый пандус актёра над крутой лестницей - материал «fake» (Passable + ActorObstacle)
+bool jolt_actor_ramp(u16 material, void*)
+{
+    const SGameMtl* m = GMLib.GetMaterialByIdx(material);
+    return m && m->Flags.test(SGameMtl::flPassable) && m->Flags.test(SGameMtl::flActorObstacle);
+}
+
 bool jolt_actor_filter(u16 material, u64 user, void* ctx)
 {
     if (user) // тело (предмет Jolt, капсула НПС) - упор
     {
+        // net282: то, что актёр держит захватом, - не упор (у ODE - колбэк контакта захвата)
+        if (ph_captured_by(static_cast<CPHActorCharacter*>(ctx)->PhysicsRefObject(),
+                reinterpret_cast<ph::GeomData*>(uintptr_t(user))->ph_ref_object))
+            return false;
         // net251: брошенное (граната, болт) до вылета из рук держит колбэк «не сталкиваться с
         // бросившим» (CMissile::ExitContactCallback, данные колбэка - бросивший). У ODE его
         // звал контакт с телом актёра, у капсулы Jolt - здесь: иначе своя граната у лица
@@ -584,6 +625,10 @@ ph::MoveParams jolt_move_params()
     p.step_up = ph_console::ph_mv_step;
     p.stick_down = ph_console::ph_mv_stick;
     p.max_speed = ph_console::ph_mv_maxspeed;
+    // net283: предел наклона земли. 45° (как в Source) не пускал в подъём катакомб Затона
+    // (бугристый пол 42-55°, замер xrTests); у ODE актёр такое брал (шар колеса и «залезание»
+    // ValidateWalkOnMesh - почти любой наклон, если над ним есть место)
+    p.max_slope_cos = std::cos(std::clamp(ph_console::ph_mv_slope, 30.f, 75.f) * PI / 180.f);
     p.landing_grace = unsigned(std::max(ph_console::ph_mv_grace, 0));
     p.gravity = ph_world ? ph_world->Gravity() : 19.62f;
     return p;
@@ -601,7 +646,8 @@ bool CPHActorCharacter::JoltMove() { return m_jolt && m_jolt->active; }
 bool CPHActorCharacter::JoltWanted()
 {
     // net249: лестница, зона без гравитации, «не двигаться» - тоже на Jolt
-    if (!ph_console::ph_actor_move || !b_exist)
+    // net324: без тела ODE - только Jolt (ph_actor_move 0 некуда переключать)
+    if (!b_exist || (!ph_console::ph_actor_move && !m_no_ode))
         return false;
     if (m_jolt && m_jolt->failed)
         return false;
@@ -617,11 +663,13 @@ bool CPHActorCharacter::JoltEnsure()
     CPHJoltWorld* world = ph_jolt_world();
     ph::CharacterDesc d;
     d.radius = m_radius;
-    d.half_height = std::max(m_cyl_hight * 0.5f, 0.01f);
+    d.half_height = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f); // net273
+    m_jolt->half_now = d.half_height;
     const Fvector body = BodyPosition();
     d.position.set(body.x, body.y - m_radius, body.z);
     d.mass = m_mass;
     d.ignore = world->ProxyBody(this);
+    d.max_slope_cos = jolt_move_params().max_slope_cos; // net283
     m_jolt->cv = world->World().create_character(d);
     if (!m_jolt->cv)
     {
@@ -630,8 +678,9 @@ bool CPHActorCharacter::JoltEnsure()
         return false;
     }
     m_jolt->cv->set_filter(&jolt_actor_filter, this);
+    m_jolt->cv->set_ramp_filter(&jolt_actor_ramp, this, ph::MoveParams{}.ramp_slope_cos); // net274
     Msg("* [ph] actor jolt move: CharacterVirtual %.2f x %.2f m (cylinder), step %.2f m, stick %.2f m", m_radius,
-        2.f * m_radius + m_cyl_hight, ph_console::ph_mv_step, ph_console::ph_mv_stick);
+        2.f * (m_radius + d.half_height), ph_console::ph_mv_step, ph_console::ph_mv_stick);
     return true;
 }
 
@@ -641,7 +690,7 @@ void CPHActorCharacter::JoltEnter()
     const Fvector body = BodyPosition();
     j.cv->set_position(Fvector().set(body.x, body.y - m_radius, body.z));
     j.st = ph::MoveState{};
-    j.st.velocity.set(cast_fv(dBodyGetLinearVel(m_body)));
+    j.st.velocity.set(BodyVel()); // net324
     j.st.on_ground = !b_lose_control && b_valide_ground_contact;
     if (j.st.on_ground)
     {
@@ -657,7 +706,10 @@ void CPHActorCharacter::JoltEnter()
     b_jump = false;
     b_external_impulse = false;
     m_ext_impuls_stop_step = u64(-1);
-    dBodySetGravityMode(m_body, 0);
+    SetBodyGravity(false); // net324
+    // net306: статика уровня в ODE для персонажа на Jolt - не нужна (вода, материалы, брызги - Sense);
+    // net308: и всё остальное в ODE - тела, персонажи, рестрикторы (толкают друг друга прокси Jolt)
+    OdeCollisionOff();
 }
 
 void CPHActorCharacter::JoltLeave()
@@ -666,47 +718,67 @@ void CPHActorCharacter::JoltLeave()
     j.active = false;
     j.target_valid = false;
     j.smooth = 0.f;
-    dBodySetGravityMode(m_body, m_apply_gravity);
-    dBodySetLinearVel(m_body, j.st.velocity.x, j.st.velocity.y, j.st.velocity.z);
+    SetBodyGravity(m_apply_gravity); // net324
+    SetBodyVel(j.st.velocity);
     b_lose_control = !j.st.on_ground;
     b_jump = false;
+    OdeCollisionOn(); // net306, net308
 }
 
 void CPHActorCharacter::JoltTune(float step)
 {
     SActorJoltMove& j = *m_jolt;
     CPHJoltWorld* world = ph_jolt_world();
-    m_last_move.set(cast_fv(dBodyGetPosition(m_body)));
+    m_last_move.set(BodyPos()); // net324
+    // net306: лестница - из списка лестниц Jolt (у ODE - near_callback её оболочки)
+    {
+        const Fvector b = BodyPosition();
+        Fbox aabb;
+        aabb.set(b.x - m_radius, b.y - m_radius, b.z - m_radius, b.x + m_radius, b.y + m_cyl_hight + m_radius,
+            b.z + m_radius);
+        world->LadderTouch(this, aabb);
+    }
     m_elevator_state.PhTune(step);
     b_air_contact_state = !is_contact;
     dVectorSetZero(m_control_force);
 
-    // net249: вода, болото - эффектор контакта ODE: силу к телу не прикладываем (тело ведёт
-    // Jolt), берём из него замедление и отцепляем (пул эффекторов чистится после шага)
+    // net249: вода, болото - замедление. net306: не из эффектора контакта ODE (статику ODE персонаж на
+    // Jolt больше не касается), а из чувств Jolt: капсула на 5 см ниже, обе стороны треугольников
     float water_slow = 0.f;
-    if (auto* e = static_cast<CPHContactBodyEffector*>(dBodyGetData(m_body)))
-    {
-        float depth = 1.f; // твёрдое замедляющее (грязь) - целиком
-        const SGameMtl* m = e->Material();
-        if (m && m->Flags.test(SGameMtl::flPassable)) // вода: по глубине над ступнями
-        {
-            const float feet_y = dBodyGetPosition(m_body)[1] - m_radius;
-            depth = std::clamp((e->Contact().geom.pos[1] - feet_y - 0.15f) / 0.45f, 0.f, 1.f);
-        }
-        water_slow = std::clamp(e->RecipFlotation(), 0.f, 1.f) * depth;
+    if (!m_no_ode && dBodyGetData(m_body)) // эффектор ODE (не должен появиться) - отцепить: пул чистится после шага
         dBodySetData(m_body, nullptr);
+    {
+        const Fvector b = BodyPosition();
+        CPHJoltWorld::CharacterSense s;
+        world->Sense(Fvector().set(b.x, b.y + 0.5f * m_cyl_hight - 0.05f, b.z), m_radius, 0.5f * m_cyl_hight + 0.05f,
+            j.st.velocity, m_mass, WheelData(), s); // net324
+        if (s.passable != GAMEMTL_NONE_IDX)
+        {
+            // как InitContact (net248): вредное - в injurious, остальное - материал под ногами (звук шагов)
+            if (s.injurious != GAMEMTL_NONE_IDX)
+                injuriousMaterialIDX = s.injurious;
+            else if (p_lastMaterialIDX)
+                *p_lastMaterialIDX = s.passable;
+        }
+        if (s.slow)
+        {
+            float depth = 1.f; // твёрдое замедляющее (грязь) - целиком
+            if (s.slow_passable) // вода: по глубине над ступнями
+                depth = std::clamp((s.level - (b.y - m_radius) - 0.15f) / 0.45f, 0.f, 1.f);
+            water_slow = std::clamp(s.recip_flotation, 0.f, 1.f) * depth;
+        }
     }
 
     if (b_non_interactive) // net249: «не двигаться» (как PhDataUpdate ODE: стоит, где стоял)
     {
         j.st.velocity.set(0.f, 0.f, 0.f);
         j.target_valid = false;
-        dBodySetLinearVel(m_body, 0.f, 0.f, 0.f);
-        dBodySetForce(m_body, 0.f, 0.f, 0.f);
+        SetBodyVel(Fvector().set(0.f, 0.f, 0.f)); // net324
+        SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
         return;
     }
 
-    if (!dBodyIsEnabled(m_body))
+    if (!BodyEnabled())
     {
         if (m_acceleration.magnitude() > 0.1f || j.jump)
             Enable();
@@ -729,6 +801,7 @@ void CPHActorCharacter::JoltTune(float step)
     ph::MoveParams p = jolt_move_params();
     if (!m_apply_gravity) // net249: зона без гравитации
         p.gravity = 0.f;
+    j.cv->set_max_slope(p.max_slope_cos); // net283: ph_mv_slope на ходу
     if (!j.target_valid)
         j.cv->set_position(feet);
     else
@@ -826,6 +899,12 @@ void CPHActorCharacter::JoltTune(float step)
         }
     }
 
+    // net273: рост по склону и касанию головой (лестницы-пандусы под перекрытием, Скадовск)
+    {
+        const float hh = std::max(0.5f * (m_cyl_hight - j.height.cut(j.st, j.r, m_radius)), 0.01f);
+        if (std::abs(hh - j.half_now) > 0.005f && j.cv->set_capsule(m_radius, hh, false))
+            j.half_now = hh;
+    }
     ph::CharacterMove mv;
     mv.dt = step;
     if (ladder_move)
@@ -940,7 +1019,7 @@ void CPHActorCharacter::JoltTune(float step)
             di.m_obj_id = u16(-1);
             di.m_hit_callback = nullptr;
         }
-        dxGeomUserData* ud = dGeomGetUserData(m_wheel);
+        dxGeomUserData* ud = WheelData(); // net324
         CDB::TRI* tri = world->StaticTri(j.out.impact_triangle);
         if (j.out.landed && j.out.impact > 1.f && ud && ud->callback && tri)
         {
@@ -959,13 +1038,23 @@ void CPHActorCharacter::JoltTune(float step)
     const Fvector target{j.r.position.x, j.r.position.y + m_radius, j.r.position.z};
     j.body_target = target;
     j.target_valid = true;
-    Fvector vel;
-    vel.sub(target, body).mul(1.f / step);
-    dBodySetGravityMode(m_body, 0);
-    dBodySetForce(m_body, 0.f, 0.f, 0.f);
-    dBodySetTorque(m_body, 0.f, 0.f, 0.f);
-    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-    dBodySetLinearVel(m_body, vel.x, vel.y, vel.z);
+    if (m_no_ode)
+    {
+        // net324: тела ODE нет - положение пишет сам шаг (раньше его доводил шаг ODE)
+        SetBodyPos(target);
+        SetBodyVel(j.st.velocity);
+        SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
+    }
+    else
+    {
+        Fvector vel;
+        vel.sub(target, body).mul(1.f / step);
+        dBodySetGravityMode(m_body, 0);
+        dBodySetForce(m_body, 0.f, 0.f, 0.f);
+        dBodySetTorque(m_body, 0.f, 0.f, 0.f);
+        dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
+        dBodySetLinearVel(m_body, vel.x, vel.y, vel.z);
+    }
 
     const u64 ns = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     ++j.steps;
@@ -999,6 +1088,9 @@ void CPHActorCharacter::JoltDiag(float step_ns)
         (unsigned long long)j.diag_steps, j.diag_steps ? double(j.diag_ns) / double(j.diag_steps) / 1000.0 : 0.0,
         j.diag_air, j.diag_stepups, j.diag_snaps, j.diag_corrections, j.diag_speed, j.ground_wish,
         int(j.r.ground), p.x, p.y, p.z);
+    if (j.diag_corrections > 30 && j.diag_partner_contacts) // net268: кто толкает
+        Msg("~ [ph] actor jolt: ODE pushes - last contact [%s] (%u contacts)", j.diag_partner, j.diag_partner_contacts);
+    j.diag_partner_contacts = 0;
     j.diag_time = now;
     j.diag_steps = j.diag_ns = 0;
     j.diag_air = j.diag_stepups = j.diag_snaps = j.diag_corrections = 0;
@@ -1008,7 +1100,7 @@ void CPHActorCharacter::JoltDiag(float step_ns)
 void CPHActorCharacter::JoltDataUpdate()
 {
     SActorJoltMove& j = *m_jolt;
-    if (!dBodyIsEnabled(m_body))
+    if (!BodyEnabled()) // net324
         return;
     was_contact = is_contact;
     was_control = is_control;
@@ -1024,13 +1116,10 @@ void CPHActorCharacter::JoltDataUpdate()
     b_collision_restrictor_touch = false;
     b_foot_mtl_check = true;
     b_depart_control = false;
-    dMatrix3 R;
-    dRSetIdentity(R);
-    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-    dBodySetRotation(m_body, R);
+    BodyResetRotation(); // net324
     // для читающих скорость тела (сеть, анимация) - скорость движения, а не шаг к цели
-    dBodySetLinearVel(m_body, j.st.velocity.x, j.st.velocity.y, j.st.velocity.z);
-    const Fvector pos = cast_fv(dBodyGetPosition(m_body));
+    SetBodyVel(j.st.velocity);
+    const Fvector pos = BodyPos();
     m_last_move.sub(pos, m_last_move);
     m_last_move.mul(1.f / fixed_step);
     dVectorSet(m_safe_position, cast_fp(pos));
@@ -1136,7 +1225,34 @@ void CPHActorCharacter::SetBox(const dVector3& sizes)
 {
     inherited::SetBox(sizes);
     if (m_jolt && m_jolt->cv) // присел, встал: игра уже проверила место (ActivateBoxDynamic)
-        m_jolt->cv->set_capsule(m_radius, std::max(m_cyl_hight * 0.5f, 0.01f), true);
+    {
+        m_jolt->half_now = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f); // net273
+        m_jolt->height.extra = 0.f;
+        m_jolt->cv->set_capsule(m_radius, m_jolt->half_now, true);
+    }
+}
+
+// net303 (P4.2): встать из приседа (и присесть) - место проверяет сама капсула Jolt: SetShape без
+// права на проникновение (статика уровня, предметы, трупы, машины, персонажи). Раньше - ODE
+// (ActivateBoxDynamic): предметы и трупы Jolt в ODE не видны - вставал под ящиком или машиной.
+// Размер капсулы - как в SetBox (радиус и высота цилиндра - как у CPHSimpleCharacter::SetBox)
+int CPHActorCharacter::TryBoxJolt(const Fvector& sizes)
+{
+    if (!m_jolt || !m_jolt->cv || !m_jolt->active)
+        return -1;
+    const float radius = std::min(sizes.x, sizes.z) / 2.f;
+    float cyl = sizes.y - 2.f * radius;
+    if (cyl < 0.f)
+        cyl = 0.01f;
+    const float half = std::max((cyl - ph::character_top_cut(radius)) * 0.5f, 0.01f);
+    static u32 logged = 0;
+    const bool fits = m_jolt->cv->set_capsule(radius, half, false);
+    if (logged < 16)
+    {
+        ++logged;
+        Msg("~ [ph] actor box jolt: height %.2f m -> %s", sizes.y, fits ? "fits" : "blocked");
+    }
+    return fits ? 1 : 0;
 }
 
 void CPHActorCharacter::SetApplyGravity(BOOL flag)
@@ -1144,7 +1260,7 @@ void CPHActorCharacter::SetApplyGravity(BOOL flag)
     m_apply_gravity = !!flag;
     inherited::SetApplyGravity(flag);
     if (m_jolt && m_jolt->active) // тело ведёт Jolt; гравитация вернётся при выходе
-        dBodySetGravityMode(m_body, 0);
+        SetBodyGravity(false); // net324
 }
 
 void CPHActorCharacter::OnJoltWorldDestroy()

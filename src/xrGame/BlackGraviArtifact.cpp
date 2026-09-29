@@ -8,13 +8,13 @@
 #include "BlackGraviArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "entity_alive.h"
-#include "ParticlesObject.h"
-#include "PHMovementControl.h"
+#include "effects/ParticlesObject.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrMessages.h"
 #include "PhysicsShellHolder.h"
 #include "Explosive.h"
 #include "xrPhysics/IPHWorld.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 // extern CPHWorld*	ph_world;
 CBlackGraviArtefact::CBlackGraviArtefact(void)
 {

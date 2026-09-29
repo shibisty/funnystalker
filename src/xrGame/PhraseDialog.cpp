@@ -2,7 +2,7 @@
 #include "PhraseDialog.h"
 #include "PhraseDialogManager.h"
 #include "GameObject.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "script_game_object.h"

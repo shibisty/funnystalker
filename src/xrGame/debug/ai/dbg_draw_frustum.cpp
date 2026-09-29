@@ -3,7 +3,7 @@
 #include "xrCDB/Frustum.h"
 
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #endif
 
 #ifdef DEBUG

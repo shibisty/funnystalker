@@ -1,6 +1,6 @@
 #pragma once
 #include "xrPhysics/IPHCapture.h"
-#include "CaptureBoneCallback.h"
+#include "physics/character/CaptureBoneCallback.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Common/Noncopyable.hpp"
 

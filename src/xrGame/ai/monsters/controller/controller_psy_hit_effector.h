@@ -1,6 +1,6 @@
 #pragma once
 #include "xrEngine/Effector.h"
-#include "pp_effector_custom.h"
+#include "effects/pp_effector_custom.h"
 
 ////////////////////////////////////////////////////////////////////////////////////
 // CPsyHitEffectorPP

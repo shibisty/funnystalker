@@ -4,19 +4,19 @@
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "xrServer_Objects_ALife.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #include "xrPhysics/MathUtils.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Inventory.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrNetServer/NET_Messages.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 #define PLAYING_ANIM_TIME 10000

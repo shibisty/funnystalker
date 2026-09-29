@@ -205,6 +205,24 @@ enum : u32
     // клиентам - xrGame/mp/protocol/world_sound.h. Сервер -> удалённые
     // клиенты, dest = объект звука или 0xffff.
     GE_WORLD_SOUND,
+
+    // net255: клавиша игрока за рулём машины (xrGame/mp/protocol/vehicle.h).
+    // Клиент -> сервер, dest = актёр игрока: [u16 машина][u8 клавиша][u8 нажата].
+    GE_PLAYER_VEHICLE,
+
+    // net313: действие съеденного предмета (аптечка, бинт, еда, питьё, таблетки) владельцу актёра
+    // (xrGame/mp/protocol/item_effect.h). Сервер -> клиент-владелец, dest = актёр игрока: stringZ секция.
+    GE_PLAYER_ITEM_EFFECT,
+
+    // net316: изменение состояния актёра скриптом хоста (db.actor.health = ..., radiation, power,
+    // satiety, bleeding, psy_health, set_health_ex) владельцу актёра (xrGame/mp/protocol/condition.h).
+    // Сервер -> клиент-владелец, dest = актёр игрока: [u8 параметр][float значение].
+    GE_PLAYER_CONDITION,
+
+    // net319: подсказка (game_tutorials.xml) удалённого игрока - намерение «вызвать функцию подсказки»
+    // (действие по клавише, начало, конец) и «подсказка закрыта» (xrGame/mp/protocol/tutorial.h).
+    // Клиент -> сервер, dest = актёр игрока. Показ - команда вида GE_PLAYER_PRESENT.
+    GE_PLAYER_TUTORIAL,
 };
 
 enum EGameMessages : u32

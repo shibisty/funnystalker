@@ -4,8 +4,8 @@
 #include "xrUICore/ui_base.h"
 #include "Actor.h"
 #include "physic_item.h"
-#include "static_cast_checked.hpp"
-#include "ActorEffector.h"
+#include "utils/static_cast_checked.hpp"
+#include "effects/ActorEffector.h"
 #include "WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "GamePersistent.h"
 
@@ -23,14 +23,28 @@ constexpr float TENDTO_SPEED      = 5.f;    // Скорость нормализ
 constexpr float TENDTO_SPEED_AIM  = 8.f;    // (Для прицеливания)
 // --#SM+# End--
 
+// net258: смена оружия как в CS2 - см. doc/roadmap.md. hud_switch_speed множит скорость
+// anm_show*/anm_hide* (достать/убрать), hud_fast_switch 1 - убираемое при переключении
+// на другой слот исчезает сразу, а доставание можно прервать новым выбором.
+float g_hud_switch_speed = 1.5f;
+int g_hud_fast_switch = 1;
+
+static bool is_switch_motion(const shared_str& alias)
+{
+    const char* s = alias.c_str();
+    return s && (0 == strncmp(s, "anm_show", 8) || 0 == strncmp(s, "anm_hide", 8));
+}
+
+// anim_name - псевдоним (anm_show), не имя анимации модели: иначе скорость на HUD
+// (anim_play) и в расчёте длины без HUD (motion_length, сервер) расходились
 float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
 {
     // Apply custom animation speeds / configuration only for singleplayer games.
     // Fast reloading / showing / hiding animation does not seem fair.
     if (IsGameTypeSingle())
-        return anim_speed;
+        return anim_speed * (is_switch_motion(anim_name) ? g_hud_switch_speed : 1.f);
     else
-        return (anim_name == "anm_show" || anim_name == "anm_hide") ? 2.0f : 1.0f;
+        return is_switch_motion(anim_name) ? 2.0f : 1.0f;
 }
 
 const player_hud_motion* player_hud_motion_container::find_motion(const shared_str& name) const
@@ -429,7 +443,7 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
                                             m_visual_name.c_str(), anim_name_r)
                                             .c_str());
 
-    const float speed = CalcMotionSpeed(anm->m_base_name, anm->m_anim_speed);
+    const float speed = CalcMotionSpeed(anm_name_b, anm->m_anim_speed); // net258: псевдоним
 
     rnd_idx = (u8)Random.randI(anm->m_animations.size());
     const motion_descr& M = anm->m_animations[rnd_idx];
@@ -627,12 +641,14 @@ void player_hud::render_hud(u32 context_id, IRenderable* root)
 
 u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud_name, const CMotionDef*& md)
 {
-    const float speed = CalcMotionSpeed(anim_name, 1.0f);
     attachable_hud_item* pi = create_hud_item(hud_name);
     const player_hud_motion* pm = pi->m_hand_motions.find_motion(anim_name);
 
     if (!pm)
         return 100; // ms TEMPORARY
+    // net258: скорость из конфига (3-й параметр псевдонима), как у anim_play на HUD -
+    // иначе у сервера и у клиента длина одной анимации разная
+    const float speed = CalcMotionSpeed(anim_name, pm->m_anim_speed);
     R_ASSERT2(pm,
         make_string("hudItem model [%s] has no motion with alias [%s]", hud_name.c_str(), anim_name.c_str()).c_str());
     IKinematicsAnimated* model = pi->m_monolithic ? smart_cast<IKinematicsAnimated*>(pi->m_model) : nullptr;

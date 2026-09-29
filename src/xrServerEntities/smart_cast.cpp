@@ -12,14 +12,14 @@
 #ifdef XRGAME_EXPORTS
 #include "Include/xrRender/rendervisual.h"
 #include "alife_space.h"
-#include "hit.h"
+#include "physics/Hit.h"
 #include "actor.h"
 #include "custommonster.h"
 #include "ai/stalker/ai_stalker.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "customzone.h"
 #include "weapon.h"
-#include "cameraeffector.h"
+#include "effects/CameraEffector.h"
 #endif
 #include "xrServer_Objects_ALife_Monsters.h"
 #endif

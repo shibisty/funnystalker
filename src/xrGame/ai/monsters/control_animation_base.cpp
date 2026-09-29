@@ -3,7 +3,7 @@
 #include "control_direction_base.h"
 #include "control_movement_base.h"
 #include "basemonster/base_monster.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "anim_triple.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "detail_path_manager.h"

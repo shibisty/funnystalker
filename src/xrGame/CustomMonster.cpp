@@ -5,7 +5,7 @@
 #include "pch_script.h"
 #include "xrCore/frame_census.h" // net224
 #include "xrGame.h" // правка на ходу: пока держим, ИИ не думает
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "CustomMonster.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
@@ -32,14 +32,14 @@
 #include "EntityCondition.h"
 #include "sound_player.h"
 #include "Level.h"
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "material_manager.h"
 #include "sound_user_data_visitor.h"
 #include "mt_config.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrEngine/profiler.h"
-#include "date_time.h"
-#include "CharacterPhysicsSupport.h"
+#include "utils/date_time.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "ai/monsters/snork/snork.h"
 #include "ai/monsters/burer/burer.h"
 #include "GamePersistent.h"
@@ -53,12 +53,12 @@
 // Lain: added
 #include "xrEngine/IGame_Level.h"
 #include "xrCore/_vector3d_ext.h"
-#include "debug_text_tree.h"
+#include "debug/ai/debug_text_tree.h"
 #include "xrPhysics/IPHWorld.h"
 
 #ifdef DEBUG
-#include "debug_renderer.h"
-#include "animation_movement_controller.h"
+#include "debug/debug_renderer.h"
+#include "physics/character/animation_movement_controller.h"
 #endif // DEBUG
 
 void SetActorVisibility(u16 who, float value);
@@ -377,7 +377,8 @@ void CCustomMonster::shedule_Update(u32 DT)
     if (Remote())
     {
     }
-    else
+    // net298: мутант сбит с ног - лежит в рэгдолле и не думает
+    else if (!(character_physics_support() && character_physics_support()->knocked()))
     {
         // here is monster AI call
         m_fTimeUpdateDelta = dt;
@@ -571,7 +572,7 @@ void CCustomMonster::UpdateCL()
             }
             else
             {
-                if (!bfScriptAnimation())
+                if (!bfScriptAnimation() && !(character_physics_support() && character_physics_support()->knocked()))
                     SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
             }
 
@@ -587,7 +588,10 @@ void CCustomMonster::UpdateCL()
         animation_movement()->DBG_verify_position_not_chaged();
 #endif
 
-    if (Local() && g_Alive())
+    // net291: сбитый с ног лежит в рэгдолле - объект ведёт рэгдолл, не ИИ и не сеть
+    const bool knocked = character_physics_support() && character_physics_support()->knocked();
+
+    if (Local() && g_Alive() && !knocked)
     {
 #pragma todo("Dima to All : this is FAKE, network is not supported here!")
 
@@ -606,7 +610,7 @@ void CCustomMonster::UpdateCL()
     }
 
     // Use interpolated/last state
-    if (g_Alive())
+    if (g_Alive() && !knocked)
     {
         // net152: плюс (возврат к исходному OpenXRay; net133 ставил минус по
         // ошибке). Хост строит курс так (control_direction.cpp:96 у монстра,
@@ -654,7 +658,13 @@ void CCustomMonster::UpdateCL()
         // позы, как CActor::make_Interpolation ведёт капсулу чужого актёра.
         if (Remote() && !animation_movement_controlled() && character_physics_support() &&
             character_physics_support()->movement() && character_physics_support()->movement()->CharacterExist())
+        {
             character_physics_support()->movement()->SetPosition(NET_Last.p_pos);
+            // net303 (P4.2): марионетка - кинематика: капсулу ставит поза с сервера, физика её не
+            // шагает (замер net302: у клиента 350-1800 шагов персонажей за 10 с - гравитация, толчки
+            // и CharacterVirtual между кадрами сети). Прокси в Jolt идёт за позой и держит предметы
+            character_physics_support()->movement()->DisableCharacter();
+        }
     }
 
     if (Remote())

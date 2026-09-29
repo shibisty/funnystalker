@@ -9,6 +9,7 @@
 // актёра; клиент исполняет её у себя той же функцией (mp/client/present.h).
 #include "../core/role.h"
 #include "../protocol/present.h"
+#include "../protocol/tutorial.h" // net319
 
 class CActor;
 
@@ -22,4 +23,15 @@ void to_acting(const ServerAuthority& server, const protocol::PresentCmd& cmd);
 // Телепорт и поворот актёра удалённого игрока - позицией владеет его клиент.
 void actor_position(const ServerAuthority& server, CActor& actor, const Fvector& pos);
 void actor_direction(const ServerAuthority& server, CActor& actor, float dir);
+
+// net319: подсказки (game_tutorials.xml) удалённого игрока. Адресат - актёр контекста игрока, без
+// контекста - A-Life-актёр (логика зоны сна зовёт run_tutorial из кода мира с db.actor). Удалённый
+// игрок - окно у его клиента, у хоста подсказки нет; сервер помнит, что она у игрока открыта.
+// start/stop: true - ушло удалённому игроку (у хоста не показывать); active: пусто - адресат не
+// удалённый игрок (решает окно хоста, как было)
+bool start_tutorial(const ServerAuthority& server, pcstr name);
+bool stop_tutorial(const ServerAuthority& server);
+[[nodiscard]] std::optional<bool> tutorial_active(const ServerAuthority& server);
+// Намерение клиента: функция подсказки (только описанная в этой подсказке) или «закрыта»
+void tutorial_intent(const ServerAuthority& server, CActor& actor, const protocol::TutorialIntent& msg);
 } // namespace mp::server::present

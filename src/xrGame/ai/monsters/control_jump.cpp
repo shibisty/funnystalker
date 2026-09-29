@@ -2,7 +2,7 @@
 #include "control_jump.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "detail_path_manager.h"
 #include "Level.h"
@@ -14,9 +14,10 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "xrPhysics/console_vars.h" // net297: ph_knock_jump
 #ifdef DEBUG
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #endif
 
 #include "trajectories.h"
@@ -553,8 +554,38 @@ void CControlJump::hit_test()
             m_object_hitted = false;
     }
 
-    if (m_object_hitted)
-        m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object));
+    if (!m_object_hitted)
+        return;
+    // net297 (P3.6, §2.8 п. 6): мутант в прыжке бьёт всем телом - импульс неупругого удара
+    // m1 m2 / (m1 + m2) x скорость навстречу цели (x ph_knock_jump); импульс из параметров атаки
+    // (снорк 70, собака 100) меньше - он для лапы. Сбит ли с ног - решает цель (ph_knock_speed)
+    CEntityAlive* target = smart_cast<CEntityAlive*>(m_data.target_object);
+    CCharacterPhysicsSupport* me = m_object->character_physics_support();
+    CCharacterPhysicsSupport* them = target ? target->character_physics_support() : nullptr;
+    m_object->m_jump_hit_impulse = 0.f;
+    if (ph_console::ph_knock_jump > 0.f && me && me->movement() && them && them->movement())
+    {
+        Fvector to;
+        to.sub(target->Position(), m_object->Position());
+        to.y = 0.f;
+        to.normalize_safe();
+        const Fvector v = me->movement()->GetVelocity();
+        const float closing = std::max(v.dotproduct(to), 0.f);
+        const float m1 = std::max(me->movement()->GetMass(), 1.f), m2 = std::max(them->movement()->GetMass(), 1.f);
+        const float impulse = m1 * m2 / (m1 + m2) * closing * ph_console::ph_knock_jump;
+        m_object->m_jump_hit_impulse = impulse;
+        m_object->m_jump_hit_dir.set(to.x, 0.35f, to.z);
+        m_object->m_jump_hit_dir.normalize_safe();
+        static u32 s_logged = 0;
+        if (s_logged < 24)
+        {
+            ++s_logged;
+            Msg("~ [ph] jump hit: [%s] -> [%s] %.1f m/s, %.0f kg on %.0f kg, impulse %.0f (%.2f m/s on the target)",
+                m_object->cName().c_str(), target->cName().c_str(), closing, m1, m2, impulse, impulse / m2);
+        }
+    }
+    m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object));
+    m_object->m_jump_hit_impulse = 0.f;
 }
 
 bool CControlJump::can_jump(IGameObject* target)

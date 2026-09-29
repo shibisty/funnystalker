@@ -2,27 +2,27 @@
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 
 #include "Weapon.h"
 #include "Inventory.h"
 
-#include "SleepEffector.h"
-#include "ActorEffector.h"
+#include "effects/SleepEffector.h"
+#include "effects/ActorEffector.h"
 #include "Level.h"
 #include "xrCDB/Intersect.hpp"
 
-#include "CharacterPhysicsSupport.h"
-#include "EffectorShot.h"
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "effects/EffectorShot.h"
 
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "xrPhysics/IElevatorState.h"
 #include "xrPhysics/ActorCameraCollision.h"
-#include "IKLimbsController.h"
+#include "ik/IKLimbsController.h"
 #include "GamePersistent.h"
 
 void CActor::cam_Set(EActorCameras style)

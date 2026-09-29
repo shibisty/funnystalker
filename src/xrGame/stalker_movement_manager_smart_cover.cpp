@@ -22,7 +22,7 @@
 #include "detail_path_manager.h"
 #include "script_game_object.h"
 #include "smart_cover_transition_animation.hpp"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Inventory.h"
 #include "Weapon.h"
 

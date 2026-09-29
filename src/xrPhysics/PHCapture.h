@@ -5,6 +5,7 @@
 #include "PHIsland.h"
 #include <ode/common.h>
 #include "IPHCapture.h"
+#include "jolt/JoltWorld.h" // net282
 class IPhysicsShellHolder;
 class CPHCharacter;
 class CPhysicsElement;
@@ -19,6 +20,10 @@ public:
     bool Failed() { return e_state == cstFree; }
     void Release();
     void RemoveConnection(IPhysicsShellHolder* O);
+    IPhysicsShellHolder* CapturedObject() override // net282
+    {
+        return e_state == cstPulling || e_state == cstCaptured ? m_taget_object : nullptr;
+    }
 
 protected:
     CPHCharacter* m_character;
@@ -42,6 +47,14 @@ protected:
     bool b_collide;
     bool b_disabled;
     bool b_character_feedback;
+    // net282 (P5): захват тела Jolt - кинематический шар у кости захвата и сустав ball к телу
+    // цели (у ODE - тело и ball + AMotor в своём острове)
+    bool m_jolt{false};
+    ph::BodyId m_jolt_anchor;
+    ph::JointId m_jolt_joint;
+    void JoltCapture(const Fvector& capture_bone_position);
+    void JoltCapturedUpdate();
+    void JoltRelease();
 
 private:
     enum

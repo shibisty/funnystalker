@@ -6,10 +6,10 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer.h"
 #include "xrEngine/CustomHUD.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
+#include "effects/CameraLook.h"
+#include "effects/CameraFirstEye.h"
 
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/ActorCameraCollision.h"
@@ -20,9 +20,9 @@
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Grenade.h"
 #include "WeaponMagazined.h"
 #include "WeaponKnife.h"
@@ -44,10 +44,10 @@
 #include "holder_custom.h"
 #include "actor_memory.h"
 #include "actor_statistic_mgr.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "xrEngine/xr_collide_form.h"
 #ifdef DEBUG
-#include "debug_renderer.h"
+#include "debug/debug_renderer.h"
 #include "xrPhysics/phvalide.h"
 #endif
 

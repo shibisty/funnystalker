@@ -17,4 +17,6 @@ namespace mp::server
 // Обработчики (use.cpp, trade.cpp; разговор - talk.h, апгрейд - upgrade.h).
 void use_object(const ServerAuthority& server, CActor& actor, const protocol::UseObject& msg);
 void trade(const ServerAuthority& server, CActor& actor, const protocol::TradeIntent& msg);
+// net255: клавиша за рулём (vehicle.cpp)
+void vehicle_input(const ServerAuthority& server, CActor& actor, const protocol::VehicleInput& msg);
 } // namespace mp::server

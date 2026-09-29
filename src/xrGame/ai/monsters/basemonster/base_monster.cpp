@@ -1,13 +1,13 @@
 #include "StdAfx.h"
 #include "base_monster.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Hit.h"
+#include "physics/Hit.h"
 #include "PHDestroyable.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "ai/monsters/corpse_cover.h"
@@ -45,10 +45,10 @@
 #include "ai/monsters/anti_aim_ability.h"
 
 // Lain: added
-#include "level_debug.h"
+#include "debug/level_debug.h"
 #include "Common/LevelStructure.hpp"
 #ifdef DEBUG
-#include "debug_text_tree.h"
+#include "debug/ai/debug_text_tree.h"
 #endif
 
 #pragma warning(disable : 4355)
@@ -350,8 +350,11 @@ void CBaseMonster::UpdateCL()
     // Тот же приём, что у сталкеров (ai_stalker.cpp:1388): марионетка не
     // думает, а только проигрывает. Анимацию оставляем - это наш кадр с хоста.
     const bool puppet = Remote();
+    // net298: сбит с ног - лежит в рэгдолле: ни стаи, ни шагов, ни менеджера управления
+    // (он ставит XFORM и анимацию); объект и позу ведёт рэгдолл (in_UpdateCL)
+    const bool knocked = m_pPhysics_support && m_pPhysics_support->knocked();
 
-    if (g_Alive())
+    if (g_Alive() && !knocked)
     {
         if (!puppet)
             update_enemy_accessible_and_at_home_info();
@@ -362,7 +365,10 @@ void CBaseMonster::UpdateCL()
             update_pos_by_grouping_behaviour();
     }
 
-    if (puppet)
+    if (knocked)
+    {
+    }
+    else if (puppet)
     {
         control().animation().update_frame(); // только проигрывание, без рулёжки
         // net149: кости марионетки считаем каждый кадр сами, как IK у
@@ -402,7 +408,8 @@ void CBaseMonster::shedule_Update(u32 dt)
     m_base_aura.update_schedule();
     m_radiation_aura.update_schedule();
 
-    control().update_schedule();
+    if (!(m_pPhysics_support && m_pPhysics_support->knocked())) // net298
+        control().update_schedule();
 
     Morale.update_schedule(dt);
 

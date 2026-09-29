@@ -2,7 +2,7 @@
 #include "monster_aura.h"
 #include "basemonster/base_monster.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 
 namespace detail::monster_aura
 {

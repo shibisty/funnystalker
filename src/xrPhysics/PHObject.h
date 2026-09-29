@@ -54,6 +54,8 @@ protected:
 
 protected:
     virtual dGeomID dSpacedGeom() = 0;
+    // net324: объект без геометрии ODE (персонаж на Jolt) - в пространство ODE не входит
+    virtual bool NeedsOdeGeom() const { return true; }
     virtual void get_spatial_params() = 0;
     virtual void spatial_register();
     void SetRayMotions() { m_flags.set(fl_ray_motions, TRUE); }

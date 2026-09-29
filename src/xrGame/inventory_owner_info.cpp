@@ -8,7 +8,7 @@
 #include "GameObject.h"
 #include "xrMessages.h"
 #include "ai_space.h"
-#include "ai_debug.h"
+#include "debug/ai/ai_debug.h"
 #include "alife_simulator.h"
 #include "alife_registry_container.h"
 #include "script_game_object.h"

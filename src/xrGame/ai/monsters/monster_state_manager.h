@@ -4,7 +4,7 @@
 
 // Lain: added
 #ifdef DEBUG
-#include "debug_text_tree.h"
+#include "debug/ai/debug_text_tree.h"
 #endif
 
 template <typename _Object>

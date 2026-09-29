@@ -17,6 +17,7 @@
 #include "xrCore/_quaternion.h"
 
 #include <memory>
+#include <utility> // net301
 #include <vector>
 
 namespace ph
@@ -81,6 +82,50 @@ struct RigidDesc
     float gravity_factor{1.f};
     u32 collision{0}; // CollisionFlags
     bool active{true}; // иначе тело создаётся спящим
+    // net263 (P3.1): тела одной группы (одна оболочка, рэгдолл) друг с другом не
+    // сталкиваются - как геометрии одной оболочки ODE; 0 - без группы
+    u32 group{0};
+};
+
+// net263 (P3.1, doc/physics_plan.md §2.10): сустав двух тел - как CPHJoint X-Ray.
+// Углы и пределы - в смысле ODE: поворот ребёнка (body2) относительно родителя (body1),
+// ноль - поза в момент создания (CPHJoint::CalcAxis сдвигает диапазон так, чтобы ноль
+// был внутри, - это делает вызывающий).
+struct JointId
+{
+    u32 value{u32(-1)};
+    [[nodiscard]] bool valid() const { return value != u32(-1); }
+};
+
+enum class JointType : u8
+{
+    ball, // jtCloth: точка, повороты свободны
+    hinge, // ось axis0, предел limits[0]
+    full, // jtJoint с тремя осями (AMotor Euler ODE): axis0 - ось 0 (у родителя), axis2 - ось 2
+          // (у ребёнка), ось 1 = axis2 x axis0; пределы limits[0..2] по этим осям
+    slider, // jtSlider: сдвиг вдоль axis0 (limits[0], м) и поворот вокруг неё (limits[1])
+    fixed,
+    // net267: jtWheel (hinge2 ODE без подвески): axis0 - руль (limits[0]), axis2 - вращение
+    // колеса (свободно)
+    wheel,
+};
+
+struct JointLimit
+{
+    bool limited{false};
+    float lo{0.f}, hi{0.f};
+};
+
+struct JointDesc
+{
+    BodyId body1; // родитель; недействительный - мир
+    BodyId body2; // ребёнок
+    JointType type{JointType::ball};
+    Fvector anchor{0.f, 0.f, 0.f}; // в мире
+    Fvector axis0{1.f, 0.f, 0.f}; // в мире, единичные
+    Fvector axis2{0.f, 0.f, 1.f}; // full: перпендикулярна axis0
+    JointLimit limits[3];
+    float friction{0.f}; // момент (сила у сдвига) трения по свободным осям - SetForceAndVelocity
 };
 
 struct BodyDesc
@@ -207,6 +252,7 @@ struct CharacterResult
     u64 ground_user{};
     BodyId ground_body;
     float stepped{}; // высота подъёма ступенькой или прижатия (вниз - меньше нуля) на шаге
+    bool on_ramp{}; // net274: касается пандуса (set_ramp_filter) - земля до его наклона
     static constexpr u32 max_hits = 16;
     CharacterHit hits[max_hits];
     u32 hit_count{};
@@ -222,8 +268,85 @@ public:
     // иначе при упоре возвращает false и оставляет прежнюю.
     virtual bool set_capsule(float radius, float half_height, bool force) = 0;
     virtual void set_filter(CharacterFilter filter, void* ctx) = 0;
+    // net274: пандус для актёра (материал «fake» - Passable + ActorObstacle: невидимый пандус над
+    // крутой лестницей, 57° у крана Затона) - земля до этого наклона, а не до max_slope
+    virtual void set_ramp_filter(bool (*is_ramp)(u16 material, void* ctx), void* ctx, float ramp_slope_cos) = 0;
     virtual void set_ignore(BodyId body) = 0;
+    // net283: предел наклона земли (косинус) - ph_mv_slope
+    virtual void set_max_slope(float slope_cos) = 0;
     virtual void update(const CharacterMove& move, CharacterResult& out) = 0;
+};
+
+// net301 (§2.9): машина - VehicleConstraint Jolt (WheeledVehicleController) на готовом теле кузова.
+// Система кузова: Y - вверх, Z - вперёд (как у моделей машин X-Ray). Колёса - лучами/цилиндрами к
+// земле (VehicleCollisionTesterCastCylinder), подвеска - пружина с частотой и демпфированием.
+struct VehicleWheelDesc
+{
+    Fvector position{}; // точка крепления подвески (верх хода), система кузова
+    float radius{0.35f};
+    float width{0.2f};
+    float suspension_min{0.05f}; // длина подвески в сжатии и в отбое, м (колесо - ниже точки крепления)
+    float suspension_max{0.3f};
+    float frequency{1.5f}; // Гц
+    float damping{0.5f}; // доля критического
+    float max_steer{0.f}; // рад; 0 - не рулит
+    float max_brake{1500.f}; // Н·м
+    float max_hand_brake{0.f}; // Н·м
+};
+
+struct VehicleDifferentialDesc
+{
+    int left{-1}, right{-1}; // номера колёс
+    float ratio{3.42f}; // главная пара
+    float engine_torque_ratio{1.f}; // доля момента двигателя
+    float limited_slip{1.4f}; // FLT_MAX - свободный
+};
+
+struct VehicleDesc
+{
+    Fvector up{0.f, 1.f, 0.f}, forward{0.f, 0.f, 1.f}; // net302: оси машины в системе тела кузова
+    std::vector<VehicleWheelDesc> wheels;
+    std::vector<VehicleDifferentialDesc> differentials;
+    float center_limited_slip{1.4f}; // межосевой
+    std::vector<std::pair<int, int>> anti_roll; // пары колёс
+    float anti_roll_stiffness{1000.f}; // Н/м
+    float max_torque{500.f}; // Н·м
+    float min_rpm{1000.f}, max_rpm{6000.f};
+    std::vector<std::pair<float, float>> torque_curve; // (доля max_rpm, доля момента); пусто - Jolt
+    float engine_inertia{0.5f};
+    std::vector<float> gears{2.66f, 1.78f, 1.3f, 1.f, 0.74f};
+    std::vector<float> reverse{2.9f}; // положительные
+    float shift_up_rpm{4000.f}, shift_down_rpm{2000.f};
+    float clutch_strength{10.f};
+    float drag_area{0.f}; // Cd·A, м²: сопротивление воздуха 0.5·1.2·CdA·v²
+    // Сцепление шины: продольное - кулоново tire_grip·μ земли (кривая Jolt по проскальзыванию
+    // не годится: решатель держит проскальзывание около нуля, и сцепление падало до 0.18 -
+    // замер xrTests, разгон 2 м/с² вместо 5), боковое - кривая Jolt по углу увода x μ земли.
+    // μ земли - по материалу игры (ground_friction), без него - трение тела земли
+    float tire_grip{1.f};
+    float (*ground_friction)(u16 material, void* ctx){};
+    void* ground_friction_ctx{};
+    float max_pitch_roll{3.14159265f}; // рад; пи - без ограничения
+};
+
+class IVehicle
+{
+public:
+    virtual ~IVehicle() = default;
+    // forward -1..1 (автомат: назад - задняя передача с места), right -1..1 (+1 - к +X, вправо в осях
+    // X-Ray: поворот вокруг Y положительный), brake и hand_brake 0..1
+    virtual void set_input(float forward, float right, float brake, float hand_brake) = 0;
+    [[nodiscard]] virtual float forward_speed() const = 0; // м/с вдоль оси Z кузова
+    [[nodiscard]] virtual float engine_rpm() const = 0;
+    [[nodiscard]] virtual int gear() const = 0; // -1 задняя, 0 нейтраль
+    [[nodiscard]] virtual u32 wheel_count() const = 0;
+    [[nodiscard]] virtual bool wheel_contact(u32 i) const = 0;
+    // мир: i - ось вращения колеса, j - вверх колеса, c - центр
+    virtual void wheel_transform(u32 i, Fmatrix& out) const = 0;
+    [[nodiscard]] virtual float wheel_suspension(u32 i) const = 0; // текущая длина подвески, м
+    // net302: поворот руля (рад, + к +X - вокруг оси вверх, как Fmatrix::rotateY), угол вращения (рад,
+    // растёт при езде вперёд - как Fmatrix::rotateX вокруг оси колеса) и его скорость (рад/с)
+    virtual void wheel_state(u32 i, float& steer, float& angle, float& spin) const = 0;
 };
 
 struct WorldStats
@@ -275,6 +398,9 @@ public:
     virtual void get_point_velocity(BodyId id, const Fvector& point, Fvector& vel) const = 0;
     virtual void add_force(BodyId id, const Fvector& force) = 0; // до следующего шага
     virtual void add_torque(BodyId id, const Fvector& torque) = 0;
+    // net266: сила и момент только бодрствующему телу, без пробуждения и без сброса таймера сна
+    // (сопротивление воздуха каждый шаг: через add_force тело не засыпало никогда)
+    virtual void add_drag(BodyId id, const Fvector& force, const Fvector& torque) = 0;
     virtual void add_impulse_at(BodyId id, const Fvector& impulse, const Fvector& point) = 0;
     virtual void activate(BodyId id) = 0;
     virtual void deactivate(BodyId id) = 0; // уложить спать
@@ -289,11 +415,90 @@ public:
     [[nodiscard]] virtual float mass(BodyId id) const = 0;
 
     virtual bool ray(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const = 0;
+    // net277: луч только по статике уровня, обе стороны треугольников; нормаль - лицевая сторона
+    // треугольника (с какой стороны пришёл луч - по знаку dir·normal)
+    virtual bool ray_static(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const = 0;
+    // net278: подвижные тела (не капсулы персонажей), которые пересекает капсула (ось Y) в center;
+    // ignore - не считать; не больше max; kinematic - тело кинематическое (двери по сюжету,
+    // закреплённые). Замер: проходит ли НПС сквозь тела Jolt
+    struct Overlap
+    {
+        BodyId body;
+        bool kinematic{};
+        u64 user{};
+    };
+    virtual u32 overlap_capsule(const Fvector& center, float radius, float half_height, BodyId ignore, Overlap* out,
+        u32 max) const = 0;
+    // net280: капсула (ось Y, центр from) проходит move - первое подвижное тело или капсула
+    // персонажа на пути (статика не в счёт); ignore - не видеть. fraction - доля move до касания
+    // (0 - уже касается). Как step_single ODE в TryPosition НПС: статика там не участвует
+    struct CastHit
+    {
+        BodyId body;
+        float fraction{1.f};
+        u64 user{};
+        bool character{};
+    };
+    virtual bool cast_capsule_dynamic(const Fvector& from, const Fvector& move, float radius, float half_height,
+        BodyId ignore, CastHit& hit) const = 0;
+    // net285 (P3.6): пересечения формы тела в его текущей позе с миром (статика, тела, капсулы
+    // персонажей; своя группа не в счёт) - глубина проникновения. Как CollideAll у ODE:
+    // анимация смерти (imotion_position) останавливается, когда кость упёрлась в землю
+    struct BodyContact
+    {
+        BodyId body;
+        u64 user{};
+        u16 material{};
+        u32 triangle{u32(-1)};
+        bool is_static{};
+        Fvector position{}; // на другом теле
+        Fvector normal{}; // от другого тела к этому
+        float depth{};
+    };
+    virtual u32 collide_body(BodyId id, BodyContact* out, u32 max) const = 0;
+    // net287: капсула против статики уровня, обе стороны треугольников - самое глубокое касание
+    // (замер: НПС в стенах и опорах); false - не касается
+    virtual bool collide_capsule_static(
+        const Fvector& center, float radius, float half_height, BodyContact& out) const = 0;
+    // net306: то же, но все касания (по треугольникам; при переполнении - самые глубокие). Чувства
+    // персонажа: вода, болото, вредные материалы под капсулой - без тела ODE
+    virtual u32 collide_capsule_static_hits(
+        const Fvector& center, float radius, float half_height, BodyContact* out, u32 max) const = 0;
+    // net299 (P5): бокс (xform - оси и центр как у Fmatrix X-Ray, без масштаба; half - полуразмеры)
+    // против мира: statics - статика уровня (лицевые стороны), bodies - подвижные тела (без капсул
+    // персонажей и тел без столкновений); по телу - самое глубокое касание. Коллизия камеры актёра
+    // с предметами, трупами и дверями Jolt
+    virtual u32 collide_box(const Fmatrix& xform, const Fvector& half, bool statics, bool bodies,
+        BodyContact* out, u32 max) const = 0;
+    // net305: то же, но каждое касание отдельно (у статики уровня - по треугольникам: пол и стена в
+    // углу - два касания); при переполнении остаются самые глубокие. Бокс активации
+    virtual u32 collide_box_hits(const Fmatrix& xform, const Fvector& half, bool statics, bool bodies,
+        BodyContact* out, u32 max) const = 0;
 
     virtual void set_contact_hook(ContactHook hook, void* user) = 0;
 
+    // net263 (P3.1): суставы
+    virtual JointId create_joint(const JointDesc& desc) = 0;
+    virtual void destroy_joint(JointId id) = 0;
+    // углы сустава в смысле ODE (full: по осям 0, 1, 2; hinge: x; slider: x - сдвиг, y - поворот;
+    // wheel: x - поворот руля, y - вращение колеса)
+    virtual void joint_angles(JointId id, Fvector& angles) const = 0;
+    // net267: мотор оси как у ODE (CPHJoint::SetForceAndVelocity): скорость угла ODE velocity,
+    // момент (сила у сдвига) не больше force; force <= 0 - ось свободна, velocity 0 - трение.
+    // Оси: full 0-2, hinge 0, slider 0 - сдвиг, 1 - поворот, wheel 0 - руль, 1 - вращение
+    virtual void joint_motor(JointId id, int axis, float force, float velocity) = 0;
+    // net276 (P3.4): нагрузка сустава за последний шаг - сила (Н) и момент (Н·м), которые он
+    // передал между телами (импульсы решателя / шаг), как dJointFeedback у ODE; false - сустава
+    // нет или оба тела спят (решатель их не считал)
+    virtual bool joint_load(JointId id, Fvector& force, Fvector& torque) const = 0;
+    // net276: сменить группу тела (RigidDesc::group; 0 - без группы): куски после разлома -
+    // разные оболочки и сталкиваются
+    virtual void set_group(BodyId id, u32 group) = 0;
+
     // net248: персонаж CharacterVirtual; разрушить до мира
     virtual std::unique_ptr<ICharacter> create_character(const CharacterDesc& desc) = 0;
+    // net301: машина на теле кузова chassis (create_rigid); разрушить до тела и до мира
+    virtual std::unique_ptr<IVehicle> create_vehicle(BodyId chassis, const VehicleDesc& desc) = 0;
 
     [[nodiscard]] virtual WorldStats stats() const = 0;
     // Хэш положений, поворотов и скоростей всех тел - один вход, один хэш
@@ -301,6 +506,22 @@ public:
 };
 
 std::unique_ptr<IWorld> create_jolt_world(const WorldDesc& desc);
+
+// net305: бокс активации на Jolt (вместо шагов мира ODE в CPHActivationShape). Бокс (оси и центр
+// xform, полуразмеры half) выводится из статики и тел сдвигами: касания - плоскости, сдвиг по ним
+// Гаусс-Зейделем (угол пол-стена - за одну итерацию), до 32 итераций. Разрешён - глубина меньше 1 см
+// (resolve_depth у ODE). Не разрешён (зажат, или ушёл дальше max_shift) - xform.c на лучшем месте.
+// ignore - касание не в счёт (свой объект, проходимое); без поворота (у ODE - до pi/8)
+using BoxContactFilter = bool (*)(const IWorld::BodyContact& c, void* ctx);
+struct ResolveBoxResult
+{
+    bool resolved{};
+    u32 iterations{};
+    float depth{}; // самое глубокое касание на итоговом месте
+    Fvector shift{}; // итоговое место минус начальное
+};
+ResolveBoxResult resolve_box(
+    const IWorld& world, Fmatrix& xform, const Fvector& half, float max_shift, BoxContactFilter ignore, void* ctx);
 
 // Поворот мира физики из матрицы объекта X-Ray (XFORM) и обратно
 inline Fquaternion rotation_from_xform(const Fmatrix& xform)

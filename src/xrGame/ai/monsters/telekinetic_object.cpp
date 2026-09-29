@@ -7,6 +7,11 @@
 #include "GameObject.h"
 
 #define KEEP_IMPULSE_UPDATE 200
+
+// net299 (P5): замер телекинеза на Jolt (предметы - тела Jolt): поднят ли, как брошен, долетел ли.
+// Первые строки за процесс
+static u32 tele_logged = 0;
+static bool tele_log() { return tele_logged < 48 && ++tele_logged; }
 #define FIRE_TIME 3000
 #define RAISE_MAX_TIME 5000
 
@@ -44,6 +49,12 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
     if (object->m_pPhysicsShell)
         object->m_pPhysicsShell->set_ApplyByGravity(FALSE);
 
+    m_raise_from = obj->Position();
+    // net317: оболочки может не быть - живой персонаж в «мясорубке» (CMincer) (net299 падал здесь)
+    if (tele_log())
+        Msg("~ [ph] tele raise [%s] mass %.1f, elements %u, strength %.2f, height +%.1f", obj->cName().c_str(),
+            obj->m_pPhysicsShell ? obj->m_pPhysicsShell->getMass() : 0.f,
+            obj->m_pPhysicsShell ? obj->m_pPhysicsShell->get_ElementsNumber() : 0u, s, h);
     return true;
 }
 
@@ -72,7 +83,12 @@ void CTelekineticObject::keep_update()
 void CTelekineticObject::fire_update()
 {
     if (time_fire_elapsed())
+    {
+        if (object && tele_log())
+            Msg("~ [ph] tele fire end [%s] flew %.1f m, %.1f m from target", object->cName().c_str(),
+                object->Position().distance_to(m_fire_from), object->Position().distance_to(m_fire_target));
         release();
+    }
 }
 void CTelekineticObject::update_state()
 {
@@ -123,6 +139,9 @@ void CTelekineticObject::prepare_keep()
     // state				= TS_Keep;
     switch_state(TS_Keep);
     time_keep_updated = 0;
+    if (object && tele_log())
+        Msg("~ [ph] tele keep [%s] rose %.2f m in %u ms", object->cName().c_str(), object->Position().y - m_raise_from.y,
+            Device.dwTimeGlobal - time_raise_started);
 }
 
 bool CTelekineticObject::time_keep_elapsed()
@@ -208,6 +227,15 @@ void CTelekineticObject::fire_t(const Fvector& target, float time)
     transference.sub(target, object->Position());
     TransferenceToThrowVel(transference, time, object->EffectiveGravity());
     object->m_pPhysicsShell->set_LinearVel(transference);
+    m_fire_from = object->Position();
+    m_fire_target = target;
+    if (tele_log())
+    {
+        Fvector v;
+        object->m_pPhysicsShell->get_LinearVel(v);
+        Msg("~ [ph] tele fire [%s] %.1f m in %.2f s: speed %.1f (asked %.1f)", object->cName().c_str(),
+            m_fire_from.distance_to(target), time, v.magnitude(), transference.magnitude());
+    }
 
     if (sound_throw._handle())
         sound_throw.play_at_pos(object, object->Position());
@@ -228,6 +256,10 @@ void CTelekineticObject::fire(const Fvector& target, float power)
     Fvector dir;
     dir.sub(target, object->Position());
     dir.normalize();
+    m_fire_from = object->Position();
+    m_fire_target = target;
+    if (tele_log())
+        Msg("~ [ph] tele fire [%s] %.1f m, power %.2f", object->cName().c_str(), m_fire_from.distance_to(target), power);
 
     // включить гравитацию
     object->m_pPhysicsShell->set_ApplyByGravity(TRUE);

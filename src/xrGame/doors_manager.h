@@ -8,7 +8,7 @@
 #define DOORS_MANAGER_H_INCLUDED
 
 #include "Common/Noncopyable.hpp"
-#include "quadtree.h"
+#include "utils/quadtree.h"
 #include "doors.h"
 
 class CPhysicObject;

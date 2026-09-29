@@ -9,7 +9,7 @@
 #include "pch_script.h"
 #include "base_monster.h"
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "ai/monsters/ai_monster_effector.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "sound_player.h"
@@ -23,7 +23,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrEngine/profiler.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
@@ -101,6 +101,11 @@ void CBaseMonster::HitEntity(
         Fvector hit_dir;
         XFORM().transform_dir(hit_dir, dir);
         hit_dir.normalize();
+        if (m_jump_hit_impulse > impulse) // net297: прыжок - удар всем телом
+        {
+            impulse = m_jump_hit_impulse;
+            hit_dir = m_jump_hit_dir;
+        }
 
         CEntity* pEntityNC = const_cast<CEntity*>(pEntity);
         VERIFY(pEntityNC);

@@ -2,10 +2,10 @@
 #include "ActorCondition.h"
 #include "xrGame.h" // Fun Mod: выносливость не тратится
 #include "Actor.h"
-#include "ActorEffector.h"
+#include "effects/ActorEffector.h"
 #include "Inventory.h"
 #include "Level.h"
-#include "SleepEffector.h"
+#include "effects/SleepEffector.h"
 #include "game_base_space.h"
 #include "autosave_manager.h"
 #include "xrServer.h"
@@ -393,7 +393,7 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
     } // while
 }
 
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 float CActorCondition::GetInjuriousMaterialDamage()
 {
     u16 mat_injurios = m_object->character_physics_support()->movement()->injurious_material_idx();

@@ -9,9 +9,9 @@
 #include "StdAfx.h"
 #include "material_manager.h"
 #include "alife_space.h"
-#include "PHMovementControl.h"
+#include "physics/character/PHMovementControl.h"
 #include "entity_alive.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Include/xrRender/Kinematics.h"
 
 CMaterialManager::CMaterialManager(IGameObject* object, CPHMovementControl* movement_control)

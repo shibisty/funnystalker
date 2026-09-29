@@ -125,6 +125,7 @@ struct dxGeomUserData
     xr_vector<int> cashed_tries;
     Fvector last_aabb_size;
     Fvector last_aabb_pos;
+    bool ragdoll{false}; // net289: элемент рэгдолла Jolt - трение о статику x ph_rd_friction
 
     //	struct ContactsParameters
     //	{

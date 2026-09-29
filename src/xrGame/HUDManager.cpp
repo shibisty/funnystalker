@@ -13,7 +13,7 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_cl_base.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #endif
 
 extern CUIGameCustom* CurrentGameUI() { return HUD().GetGameUI(); }

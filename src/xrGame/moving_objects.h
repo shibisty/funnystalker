@@ -9,7 +9,7 @@
 #ifndef MOVING_OBJECTS_H
 #define MOVING_OBJECTS_H
 
-#include "quadtree.h"
+#include "utils/quadtree.h"
 #include "obstacles_query.h"
 
 class moving_object;

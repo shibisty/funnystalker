@@ -7,7 +7,7 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include "xrMessages.h"
-#include "CharacterPhysicsSupport.h"
+#include "physics/character/CharacterPhysicsSupport.h"
 #include "Level.h" // net103: урон от столкновения шлёт только сервер
 void CPHCollisionDamageReceiver::BoneInsert(u16 id, float k)
 {
@@ -26,11 +26,25 @@ void CPHCollisionDamageReceiver::Init()
         {
             u16 index = K->LL_BoneID(item.first.c_str());
             R_ASSERT3(index != BI_NONE, "Wrong bone name", item.first.c_str());
-            BoneInsert(index, float(atof(item.second.c_str())));
+            const float k = float(atof(item.second.c_str()));
+            // net311: кость могла уже попасть сюда псевдонимом элемента Jolt (кость-ребёнок, влитая в её
+            // элемент, стояла в секции раньше) - явная строка секции важнее псевдонима
+            if (auto it = FindBone(index); it != m_controled_bones.end())
+                it->second = k;
+            else
+                BoneInsert(index, k);
             CODEGeom* og = sh->PPhysicsShell()->get_GeomByID(index);
             // R_ASSERT3(og, "collision damage bone has no physics collision", *item.first);
             if (og)
                 PHGeomAddObjectContactCallback(og, DamageReceiverCollisionCallback);
+            else if (CPhysicsElement* E = sh->PPhysicsShell()->get_Element(index))
+            {
+                // net309 (§2.12, шаг 4): оболочка Jolt - геометрий ODE нет, колбэк - на элемент кости
+                // (контакт Jolt несёт кость элемента: если кость влита в элемент родителя - урон на него)
+                E->add_ObjectContactCallback(DamageReceiverCollisionCallback);
+                if (E->m_SelfID != index && FindBone(E->m_SelfID) == m_controled_bones.end())
+                    BoneInsert(E->m_SelfID, k);
+            }
         }
     }
 }

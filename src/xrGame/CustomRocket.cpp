@@ -5,9 +5,10 @@
 
 #include "StdAfx.h"
 #include "CustomRocket.h"
-#include "ParticlesObject.h"
+#include "effects/ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
+#include "xrPhysics/PHItemShell.h" // net304: P_create_SimpleJoltShell
 
 #include "Level.h"
 #include "xrMessages.h"
@@ -17,7 +18,7 @@
 
 #include "Actor.h"
 #ifdef DEBUG
-#include "PHDebug.h"
+#include "debug/PHDebug.h"
 #include "game_base_space.h"
 #endif
 
@@ -142,8 +143,11 @@ void CCustomRocket::create_physic_shell()
     Visual()->getVisData().box.get_CD(obb.m_translate, obb.m_halfsize);
     obb.m_rotate.identity();
 
+    // net304: ракета и граната подствольника - на Jolt (с ODE пролетали сквозь ящики, трупы, двери и
+    // машины - всё это в мире Jolt): тот же элемент (бокс и две сферы) у оболочки Jolt
+    CPhysicsShell* jolt_shell = P_create_SimpleJoltShell();
     // Physics (Elements)
-    CPhysicsElement* E = P_create_Element();
+    CPhysicsElement* E = jolt_shell ? jolt_shell->get_ElementByStoreOrder(0) : P_create_Element();
     R_ASSERT(E);
 
     Fvector ax;
@@ -167,9 +171,14 @@ void CCustomRocket::create_physic_shell()
     E->add_Sphere(sphere2);
 
     // Physics (Shell)
-    m_pPhysicsShell = P_create_Shell();
-    R_ASSERT(m_pPhysicsShell);
-    m_pPhysicsShell->add_Element(E);
+    if (jolt_shell)
+        m_pPhysicsShell = jolt_shell;
+    else
+    {
+        m_pPhysicsShell = P_create_Shell();
+        R_ASSERT(m_pPhysicsShell);
+        m_pPhysicsShell->add_Element(E);
+    }
     m_pPhysicsShell->setMass(7.f);
     m_pPhysicsShell->SetAirResistance();
 }
@@ -274,6 +283,22 @@ void CCustomRocket::ObjectContactCallback(
 #endif
 
             l_this->Contact(l_pos, vUp);
+            static u32 logged = 0;
+            if (c.jolt() && logged < 16)
+            {
+                ++logged;
+                const ph::GeomData* other = l_pUD1 && l_pUD1->ph_ref_object == l_this ? l_pUD2 : l_pUD1;
+                Msg("~ [ph] jolt rocket [%s]: hit [%s] (%s) at (%.1f %.1f %.1f)", l_this->cName().c_str(),
+                    other && other->ph_ref_object ? other->ph_ref_object->ObjectName() : "static",
+                    material ? material->m_Name.c_str() : "?", l_pos.x, l_pos.y, l_pos.z);
+            }
+            // net304: контакт Jolt - колбэк зовётся из шага Jolt, тело на ходу не трогать: остановит
+            // PlayContact на кадре (скорости, колбэк, Disable), контакт уже отменён (do_colide)
+            if (c.jolt())
+            {
+                l_this->setEnabled(FALSE);
+                return;
+            }
 
             R_ASSERT(l_this->m_pPhysicsShell);
             l_this->m_pPhysicsShell->DisableCollision();
@@ -354,6 +379,8 @@ void CCustomRocket::PlayContact()
         m_pPhysicsShell->set_LinearVel(zero_vel);
         m_pPhysicsShell->set_AngularVel(zero_vel);
         m_pPhysicsShell->set_ObjectContactCallback(NULL);
+        m_pPhysicsShell->DisableCollision(); // net304: у Jolt - здесь, а не в колбэке контакта
+        m_pPhysicsShell->set_ApplyByGravity(false);
         m_pPhysicsShell->Disable();
     }
     //	if (OnClient()) return;
