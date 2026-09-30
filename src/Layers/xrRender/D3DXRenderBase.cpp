@@ -7,16 +7,9 @@
 #include "dxUIRender.h"
 #include "Include/xrEngine/IGameFont.hpp"
 #include "Include/xrEngine/IPerformanceAlert.hpp"
+#include "xrCore/frame_census.h" // net335: время GPU по маркерам
 
-#if defined(XR_PLATFORM_WINDOWS) || defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
-#   ifndef MASTER_GOLD
-#       define USE_RENDERDOC
-#   endif
-#endif
-
-#ifdef USE_RENDERDOC
-#include <renderdoc/renderdoc_app.h>
-#endif
+// net332: загрузка RenderDoc перенесена в xrEngine (RenderDocCapture.cpp) - общая для всех рендеров
 
 namespace xray::render
 {
@@ -33,9 +26,226 @@ const char* g_render_holder_names[rhk_count] = {
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#ifdef USE_RENDERDOC
-RENDERDOC_API_1_0_0* g_renderdoc_api;
+// net335 (B2.4, doc/render_plan.md): время GPU по маркерам кадра. Вокруг каждого
+// MarkerBegin/MarkerEnd (фазы движка и фазы рендера rp_*) - пара меток времени на
+// непосредственном контексте; результат читается без ожидания через несколько кадров и
+// идёт в перепись: семья gpu (кадр целиком и маркеры движка) и gpu_rp (фазы rp_*), мс GPU
+// за кадр. Работает только при -frame_diag. Оговорка: работа, записанная в отложенные
+// контексты (r2_mt_render), попадает во время той фазы, где список команд исполнен.
+namespace gpu_timer
+{
+constexpr u32 frames_in_flight = 5;
+constexpr u32 max_spans = 320; // net347: было 64 - основной проход по шейдерам даёт ~150 отрезков
+constexpr u32 max_marks = max_spans * 2;
+constexpr u32 max_depth = 16;
+constexpr u16 no_span = u16(-1);
+
+struct Frame
+{
+#if defined(USE_DX11)
+    ID3D11Query* disjoint{};
+    ID3D11Query* stamps[max_marks]{};
+#elif defined(USE_OGL)
+    GLuint stamps[max_marks]{};
+    bool created{};
 #endif
+    pcstr names[max_spans]{};
+    u16 begin_mark[max_spans]{};
+    u16 end_mark[max_spans]{};
+    u32 marks{};
+    u32 spans{};
+    bool pending{};
+};
+
+Frame frames[frames_in_flight];
+u32 current = 0;
+bool active = false;
+u16 stack[max_depth]{};
+u32 depth = 0;
+u32 dropped = 0; // кадров, чьи метки не успели прочитаться до повторного использования
+
+u16 stamp(Frame& f)
+{
+    if (f.marks >= max_marks)
+        return no_span;
+    const u32 i = f.marks++;
+#if defined(USE_DX11)
+    if (!f.stamps[i])
+    {
+        D3D11_QUERY_DESC desc{D3D11_QUERY_TIMESTAMP, 0};
+        if (FAILED(HW.pDevice->CreateQuery(&desc, &f.stamps[i])))
+            return no_span;
+    }
+    HW.get_context(CHW::IMM_CTX_ID)->End(f.stamps[i]);
+#elif defined(USE_OGL)
+    glQueryCounter(f.stamps[i], GL_TIMESTAMP);
+#endif
+    return u16(i);
+}
+
+void begin_span(pcstr name)
+{
+    if (!active)
+        return;
+    Frame& f = frames[current];
+    u16 span = no_span;
+    if (f.spans < max_spans)
+    {
+        const u16 mark = stamp(f);
+        if (mark != no_span)
+        {
+            span = u16(f.spans++);
+            f.names[span] = name ? name : "marker";
+            f.begin_mark[span] = mark;
+            f.end_mark[span] = no_span;
+        }
+    }
+    if (depth < max_depth)
+        stack[depth] = span;
+    ++depth;
+}
+
+void end_span()
+{
+    if (!active || depth == 0)
+        return;
+    --depth;
+    const u16 span = depth < max_depth ? stack[depth] : no_span;
+    if (span == no_span)
+        return;
+    Frame& f = frames[current];
+    f.end_mark[span] = stamp(f);
+}
+
+// Результат кадра в перепись; false - GPU ещё не дошёл, читать позже
+bool collect(Frame& f)
+{
+    double to_ns = 1.0;
+#if defined(USE_DX11)
+    ID3D11DeviceContext* ctx = HW.get_context(CHW::IMM_CTX_ID);
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj{};
+    if (ctx->GetData(f.disjoint, &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+        return false;
+    if (dj.Disjoint || !dj.Frequency)
+    {
+        f.pending = false; // частота менялась - кадр не в счёт
+        return true;
+    }
+    to_ns = 1e9 / double(dj.Frequency);
+#endif
+    u64 value[max_marks];
+    for (u32 i = 0; i < f.marks; ++i)
+    {
+#if defined(USE_DX11)
+        if (ctx->GetData(f.stamps[i], &value[i], sizeof(u64), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+            return false;
+#elif defined(USE_OGL)
+        GLint ready = 0;
+        glGetQueryObjectiv(f.stamps[i], GL_QUERY_RESULT_AVAILABLE, &ready);
+        if (!ready)
+            return false;
+        GLuint64 v = 0;
+        glGetQueryObjectui64v(f.stamps[i], GL_QUERY_RESULT, &v);
+        value[i] = v;
+#endif
+    }
+    for (u32 s = 0; s < f.spans; ++s)
+    {
+        if (f.end_mark[s] == no_span)
+            continue;
+        const u64 a = value[f.begin_mark[s]], b = value[f.end_mark[s]];
+        const u64 ns = b > a ? u64(double(b - a) * to_ns) : 0;
+        const pcstr name = f.names[s];
+        const bool phase = name[0] == 'r' && name[1] == 'p' && name[2] == '_';
+        const bool gb = name[0] == 'g' && name[1] == 'b' && name[2] == ':'; // net347
+        const bool cb = name[0] == 'c' && name[1] == 'b' && name[2] == '_'; // net350: подфазы combine
+        frame_census::add_time(phase ? "gpu_rp" : gb ? "gpu_gb" : cb ? "gpu_cb" : "gpu", name, ns);
+    }
+    f.pending = false;
+    return true;
+}
+
+void frame_begin()
+{
+    active = frame_census::enabled();
+    depth = 0;
+    if (!active)
+        return;
+    Frame& f = frames[current];
+    if (f.pending && !collect(f))
+    {
+        f.pending = false;
+        ++dropped;
+    }
+#if defined(USE_DX11)
+    if (!f.disjoint)
+    {
+        D3D11_QUERY_DESC desc{D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
+        if (FAILED(HW.pDevice->CreateQuery(&desc, &f.disjoint)))
+        {
+            active = false;
+            return;
+        }
+    }
+    HW.get_context(CHW::IMM_CTX_ID)->Begin(f.disjoint);
+#elif defined(USE_OGL)
+    if (!f.created)
+    {
+        glGenQueries(max_marks, f.stamps);
+        f.created = true;
+    }
+#endif
+    f.marks = 0;
+    f.spans = 0;
+    begin_span("frame");
+}
+
+void frame_end()
+{
+    if (!active)
+        return;
+    while (depth > 1) // незакрытые маркеры - закрыть, чтобы кадр читался
+        end_span();
+    end_span(); // "frame"
+    Frame& f = frames[current];
+#if defined(USE_DX11)
+    HW.get_context(CHW::IMM_CTX_ID)->End(f.disjoint);
+#endif
+    f.pending = true;
+    current = (current + 1) % frames_in_flight;
+    active = false;
+    // один кадр в перепись за кадр - самый старый готовый (иначе два кадра сложились бы в одно окно)
+    for (u32 k = 0; k < frames_in_flight; ++k)
+    {
+        Frame& old = frames[(current + k) % frames_in_flight];
+        if (old.pending)
+        {
+            collect(old);
+            break;
+        }
+    }
+}
+
+void release()
+{
+    for (Frame& f : frames)
+    {
+#if defined(USE_DX11)
+        _RELEASE(f.disjoint);
+        for (ID3D11Query*& q : f.stamps)
+            _RELEASE(q);
+#elif defined(USE_OGL)
+        if (f.created)
+            glDeleteQueries(max_marks, f.stamps);
+        f.created = false;
+#endif
+        f.pending = false;
+        f.marks = f.spans = 0;
+    }
+    active = false;
+    depth = 0;
+}
+} // namespace gpu_timer
 
 void D3DXRenderBase::setGamma(float fGamma)
 {
@@ -60,6 +270,7 @@ void D3DXRenderBase::updateGamma()
 void D3DXRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
     log_device_refs_named("OnDeviceDestroy entry");
+    gpu_timer::release(); // net335: запросы времени - до сноса устройства
     if (!GEnv.isDedicatedServer)
     {
         UIRenderImpl.DestroyUIGeom();
@@ -290,45 +501,6 @@ void D3DXRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float
 {
     ZoneScoped;
 
-#if defined(USE_RENDERDOC) && defined(USE_DX11)
-    if (!g_renderdoc_api)
-    {
-        HMODULE hModule = GetModuleHandleA("renderdoc.dll");
-        if (hModule == 0)
-        {
-            hModule = LoadLibraryA("renderdoc.dll");
-        }
-
-        if (hModule)
-        {
-            auto const RENDERDOC_GetAPI =
-                reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(hModule, "RENDERDOC_GetAPI"));
-            auto const Result =
-                RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&g_renderdoc_api));
-            if (Result == 1)
-            {
-                g_renderdoc_api->UnloadCrashHandler();
-
-                string_path FolderName;
-                FS.update_path(FolderName, "$app_data_root$", "captures\\openxray");
-                g_renderdoc_api->SetCaptureFilePathTemplate(FolderName);
-
-                RENDERDOC_InputButton CaptureButton[] = {eRENDERDOC_Key_PrtScrn};
-                g_renderdoc_api->SetCaptureKeys(CaptureButton, ARRAYSIZE(CaptureButton));
-
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_AllowVSync, 0);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_DebugOutputMute, 0);
-
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_RefAllResources, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_CaptureCallstacks, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_VerifyBufferAccess, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_APIValidation, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_CaptureAllCmdLists, 1);
-            }
-        }
-    }
-#endif
-
     HW.CreateDevice(hWnd);
 
     std::tie(dwWidth, dwHeight) = HW.GetSurfaceSize();
@@ -406,6 +578,7 @@ void D3DXRenderBase::Begin()
     Index.Flush();
     if (HW.Caps.SceneMode)
         overdrawBegin();
+    gpu_timer::frame_begin(); // net335
 }
 
 void D3DXRenderBase::Clear()
@@ -432,6 +605,7 @@ void D3DXRenderBase::End()
 
     // we're done with rendering
     cleanup_contexts();
+    gpu_timer::frame_end(); // net335: до Present - метки кадра в очередь
 
     HW.EndScene();
     HW.Present();
@@ -596,5 +770,35 @@ void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
             alert->Print(font, "DT_count  > 1000: %u", BasicStats.DetailCount);
     }
     BasicStats.FrameStart();
+}
+
+// net333 (B2.1): маркер фазы кадра от движка - то же, что PIX_EVENT, но с именем во время работы
+void D3DXRenderBase::MarkerBegin(pcstr name)
+{
+#if !defined(MASTER_GOLD)
+#if defined(USE_DX11)
+    wchar_t wide[64];
+    size_t i = 0;
+    for (; name && name[i] && i < std::size(wide) - 1; ++i)
+        wide[i] = wchar_t(u8(name[i]));
+    wide[i] = 0;
+    RCache.gpu_mark_begin(wide);
+#elif defined(USE_OGL)
+    HW.BeginPixEvent(name);
+#endif
+#endif
+    gpu_timer::begin_span(name); // net335
+}
+
+void D3DXRenderBase::MarkerEnd()
+{
+    gpu_timer::end_span(); // net335: до конца маркера - метка внутри группы
+#if !defined(MASTER_GOLD)
+#if defined(USE_DX11)
+    RCache.gpu_mark_end();
+#elif defined(USE_OGL)
+    HW.EndPixEvent();
+#endif
+#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

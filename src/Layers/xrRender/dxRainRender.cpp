@@ -110,8 +110,12 @@ void dxRainRender::Render(IRainSim& owner)
         //.		float dt		= RHost().Frame().fTimeDelta;//xdt<RHost().Frame().fTimeDelta?xdt:RHost().Frame().fTimeDelta;
         float dt = RHost().Frame().fTimeDelta;
         one.P.mad(one.D, one.fSpeed * dt);
+        // net376: круг вокруг камеры - по месту, где капля пройдёт высоту глаз (косой дождь, net375):
+        // раньше по месту капли сейчас - капля в 40 м над головой при наклоне 30° была за кругом, и
+        // её заворачивало на другую сторону - дождь уходил за спину
+        const float to_eye = one.D.y < -0.1f ? std::max(one.P.y - vEye.y, 0.f) / -one.D.y : 0.f;
         Fvector wdir;
-        wdir.set(one.P.x - vEye.x, 0, one.P.z - vEye.z);
+        wdir.set(one.P.x + one.D.x * to_eye - vEye.x, 0, one.P.z + one.D.z * to_eye - vEye.z);
         float wlen = wdir.square_magnitude();
         if (wlen > b_radius_wrap_sqr)
         {

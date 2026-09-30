@@ -10,6 +10,7 @@
 
 #ifndef _EDITOR
 #include "Environment.h"
+#include "world/World.h" // net370
 #include "IGame_Level.h"
 #include "XR_IOConsole.h"
 #include "Render.h"
@@ -543,6 +544,7 @@ void IGame_Persistent::OnFrame()
 #ifndef _EDITOR
     if (!Device.Paused() || Device.dwPrecacheFrame)
         Environment().OnFrame();
+    world::instance().update(); // net370 (W1): условия мира - после погоды
 
     stats.Starting = ps_needtoplay.size();
     stats.Active = ps_active.size();

@@ -458,6 +458,9 @@ protected:
     u32 mstate_real;
 
     BOOL m_bJumpKeyPressed;
+    // net374: прыжок - по нажатию, а не пока держат: время нажатия, прыжок - если с него прошло
+    // не больше g_jump_buffer_ms (нажал чуть раньше приземления - прыгнет на приземлении).
+    u32 m_jump_press_time{};
 
 public:
     float m_fWalkAccel;

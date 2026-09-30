@@ -44,6 +44,8 @@ public:
     void log_render_holders(pcstr when);
 
     u32 log_device_refs_named(pcstr stage) override;
+    void MarkerBegin(pcstr name) override; // net333
+    void MarkerEnd() override;
 
     //	Init
     virtual void ObtainRequiredWindowFlags(u32& /*windowFlags*/) override;

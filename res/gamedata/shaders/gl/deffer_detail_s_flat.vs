@@ -5,7 +5,7 @@ uniform float4 		consts; // {1/quant,1/quant,diffusescale,ambient}
 //uniform float4 		array	[200] : register(c12);
 //tbuffer DetailsData
 //{
-	uniform float4 		array[61*4];
+	uniform float4 		array[240*4]; // net354: 240 instances per draw (256*4 exceeds GL_MAX_VERTEX_UNIFORM_VECTORS 1024 on NVIDIA) (engine falls back to the array size with an old shader)
 //}
 
 v2p_flat 	_main (v_detail v)

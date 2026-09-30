@@ -26,6 +26,7 @@
 #include "actor/actor_memory.h"
 #include "level/client_spawn_manager.h"
 #include "level/client_spawn_manager.h"
+#include "xrEngine/world/World.h" // net371
 #include "memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
@@ -313,24 +314,10 @@ static float headless_luminocity(const CGameObject* object)
         return sample.value;
     sample.time = Device.dwTimeGlobal;
 
-    const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+    // net371 (W2): оценка переехала в мир (world::World::light_at) - та же формула.
     Fvector position = object->Position();
     position.y += 1.f;
-    Fvector to_sun = env.sun_dir;
-    to_sun.invert();
-    float open = 0.f;
-    if (to_sun.square_magnitude() > EPS)
-    {
-        to_sun.normalize();
-        if (!Level().ObjectSpace.RayTest(
-                position, to_sun, 500.f, collide::rqtStatic, nullptr, const_cast<CGameObject*>(object)))
-            open = 1.f;
-    }
-    Fvector accum = env.ambient;
-    accum.mad(Fvector().set(env.hemi_color.x, env.hemi_color.y, env.hemi_color.z), .5f * open);
-    accum.mad(env.sun_color, open);
-    sample.value = _max(accum.x, _max(accum.y, accum.z));
-    clamp(sample.value, 0.f, 1.f);
+    sample.value = world::instance().light_at(position, const_cast<CGameObject*>(object));
     return sample.value;
 }
 

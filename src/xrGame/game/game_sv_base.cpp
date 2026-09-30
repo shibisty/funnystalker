@@ -11,6 +11,7 @@
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrEngine/Environment.h" // net82: погода уходит клиенту вместе со временем
+#include "xrEngine/world/World.h" // net372
 
 #include "debug/debug_renderer.h"
 
@@ -372,6 +373,11 @@ void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
     P.w_u8(env.GetWeatherForced() ? 1 : 0); // net86: резко или плавно - как выбрали в SDK
     P.w_stringZ(cycle.size() ? cycle.c_str() : "");
     P.w_stringZ(wfx.size() ? wfx.c_str() : "");
+    // net372 (W3): ветер вручную (world_wind) - клиенты считают тот же мир.
+    const world::WindOverride& wind = world::instance().wind_override();
+    P.w_float(wind.speed);
+    P.w_float(wind.heading_deg);
+    P.w_float(wind.gust);
 };
 
 void game_sv_GameState::OnPlayerConnect(ClientID /**id_who**/) { signal_Syncronize(); }

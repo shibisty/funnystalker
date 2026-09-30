@@ -68,6 +68,10 @@
     <ProjectReference Include="..\Layers\xrRenderPC_R4\xrRender_R4.vcxproj">
       <Project>{ac9b12ed-a2d7-4337-a981-5bd8430e96d8}</Project>
     </ProjectReference>
+    <!-- net359 (B2.5): null-рендер для сервера (-headless -rnull) -->
+    <ProjectReference Include="..\Layers\xrRenderNull\xrRender_Null.vcxproj">
+      <Project>{76cf0ddd-b01c-42e8-90d4-26bb78d1dc55}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\xrGame\xrGame.vcxproj">
       <Project>{200652a6-043e-4634-8837-87983b3bd5e0}</Project>
     </ProjectReference>

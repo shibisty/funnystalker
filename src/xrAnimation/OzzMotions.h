@@ -24,6 +24,34 @@ XRANIMATION_API bool OzzSamplingEnabled();
 // net236: anim_ozz_budget - мс перевода движений в ozz на кадр (0 - без предела). Что не
 // уложилось, в этом кадре берёт ключи X-Ray; первое движение кадра переводится всегда.
 extern XRANIMATION_API int psAnimOzzBudget;
+// net330 (M2.1): anim_ozz_blend - смешивание блендов позы на ozz BlendingJob (0 - X-Ray по костям).
+// Ключ командной строки -anim_ozz_blend включает независимо. Ключи блендов - как у anim_ozz.
+// net331 (M2.3): anim_ozz и anim_ozz_blend по умолчанию 1; ключ -anim_xray выключает оба
+// независимо от сохранённых значений.
+extern XRANIMATION_API int psAnimOzzBlend;
+XRANIMATION_API bool OzzBlendingEnabled();
+
+// net330 (M2.1): смешивание слоёв позы на ozz BlendingJob в порядке костей модели. Слой - бленд:
+// локальные ключи костей (действительны там, где маска 1), маска костей (кости, в списках блендов
+// которых он есть: часть, поддерево FX) и вес (blendAmount). Слои одного канала смешиваются
+// взвешенно с нормировкой, как MixInterlerp у X-Ray (ozz - nlerp, X-Ray - slerp по весам).
+class XRANIMATION_API OzzPoseBlend
+{
+public:
+    OzzPoseBlend();
+    ~OzzPoseBlend();
+    OzzPoseBlend(const OzzPoseBlend&) = delete;
+    OzzPoseBlend& operator=(const OzzPoseBlend&) = delete;
+
+    void Begin(u16 bones);
+    void AddLayer(u8 channel, const CKey* keys, const u8* mask, float weight);
+    // Смешать слои канала: out[кость] - единичный поворот и смещение; false - слоёв канала нет
+    bool Run(u8 channel, CKey* out);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> m_impl;
+};
 
 struct OzzBuildParams
 {

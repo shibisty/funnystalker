@@ -7,6 +7,7 @@
 #include "SoundRender_Formats.h"
 #include "SoundRender_Pan.h"
 #include "SoundRender_Layout.h" // net219
+#include "SoundRender_Air.h"    // net367
 
 #include <algorithm>
 #include <array>
@@ -68,6 +69,8 @@ struct Voice
     float gain_send{}; // net204
     float lp[sound_formats::max_channels][2]{}; // net209: ФНЧ окклюзии, 2 звена на канал
     bool lp_active{};
+    sound_air::Filter air[sound_formats::max_channels]{}; // net367: поглощение воздухом
+    bool air_active{};
     sound_echo::VoiceState echo{}; // net210
 };
 
@@ -150,6 +153,8 @@ struct Mixer
     std::atomic<float> deaf_max{ 0.f };
     std::atomic<float> deaf_now{ 0.f }; // net221
     std::atomic<float> dose_max{ 0.f };
+    // net367: множитель расстояния для поглощения воздухом (0 - выкл).
+    std::atomic<float> air_scale{ 1.f };
 
     ma_context context{};
     bool context_ready{};
@@ -173,6 +178,19 @@ struct Mixer
 
 namespace
 {
+// net367: расстояние голоса до слушателя (2D - по относительной позиции).
+float voice_distance(const VoiceParams& p, const Basis& b)
+{
+    float d[3] = { p.position[0], p.position[1], p.position[2] };
+    if (!p.relative)
+    {
+        d[0] -= b.position[0];
+        d[1] -= b.position[1];
+        d[2] -= b.position[2];
+    }
+    return std::sqrt(dot(d, d));
+}
+
 // Громкости голоса на этот проход: моно - панорама и затухание по позиции,
 // многоканальный - сведение в стерео и общая громкость.
 void target_gains(const Mixer& m, const Voice& v, const Basis& b, float decay, float room_rolloff, float outdoor,
@@ -288,6 +306,27 @@ void mix_voice(Mixer& m, Voice& v, const Basis& basis, float decay, float room_r
         if (out_count < n)
             std::memset(res + size_t(out_count) * ch, 0, size_t(n - out_count) * ch * sizeof(float));
 
+        // net367: поглощение воздухом - до посыла в реверб, эха и окклюзии:
+        // далёкий источник глух во всём, что от него доходит. Срез - по
+        // расстоянию на этот проход (256 кадров), звенья идут за ним без щелчков.
+        {
+            const float scale = m.air_scale.load(std::memory_order_relaxed);
+            const float d = scale > 0.f ? voice_distance(v.params, basis) * scale : 0.f;
+            if (d > sound_air::min_distance)
+            {
+                const float a = sound_air::coefficient(sound_air::cutoff_hz(d), float(m.sample_rate));
+                for (unsigned c = 0; c < ch; ++c)
+                {
+                    if (!v.air_active)
+                        v.air[c].reset(res[c]); // с ближнего - без щелчка
+                    v.air[c].process(res + c, n, ch, a);
+                }
+                v.air_active = true;
+            }
+            else
+                v.air_active = false;
+        }
+
         // Громкости: от прежних к новым линейно за проход - без щелчков.
         sound_layout::Gains mono{};
         sound_layout::Matrix multi{};
@@ -358,7 +397,12 @@ void mix_voice(Mixer& m, Voice& v, const Basis& basis, float decay, float room_r
                 mono = m.tmp_mono.data();
             }
             const float* source = v.params.relative ? basis.position : v.params.position;
-            m.echo.add(v.echo, source, basis.position, v.params.gain < 0.f ? 0.f : v.params.gain, outdoor, mono,
+            // net369: громкость эха - от громкости выстрела у слушателя (с затуханием
+            // по расстоянию), как у прямого звука. Без неё эхо выстрела в 30 м было на
+            // уровне самого выстрела, в 150 м - на 8 дБ громче: «большая бочка».
+            const float dry = sound_pan::distance_gain(voice_distance(v.params, basis), v.params.min_distance,
+                v.params.max_distance, v.params.rolloff);
+            m.echo.add(v.echo, source, basis.position, (v.params.gain < 0.f ? 0.f : v.params.gain) * dry, outdoor, mono,
                 echo_at + done, n);
         }
 
@@ -823,6 +867,12 @@ void set_deafness(Mixer* m, float scale)
 
 void set_master(Mixer* m, float gain) { m->master.store(gain < 0.f ? 0.f : gain, std::memory_order_relaxed); }
 
+void set_air(Mixer* m, float scale)
+{
+    if (m)
+        m->air_scale.store(scale > 0.f ? scale : 0.f, std::memory_order_relaxed);
+}
+
 void take_stats(Mixer* m, Stats& s)
 {
     s.callbacks = m->callbacks.exchange(0, std::memory_order_relaxed);
@@ -872,6 +922,7 @@ bool voice_start(Mixer* m, unsigned index, unsigned channels, unsigned sample_ra
     v.gains_ready = false;
     v.echo.ready = false; // net210
     v.lp_active = false;  // net210: ФНЧ окклюзии - с нового звука
+    v.air_active = false; // net367
 
     SpinGuard guard(v.lock);
     v.channels = channels;

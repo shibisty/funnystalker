@@ -430,6 +430,33 @@ public:
     // пять шагов, и одна цифра «на выходе» говорит только «не отпустили», но не
     // говорит где. 0 - устройства нет или API его не считает.
     virtual u32 log_device_refs_named(pcstr /*stage*/) { return 0; }
+
+    // net333 (B2.1, doc/render_plan.md): маркер фазы кадра для отладчиков GPU (RenderDoc, PIX,
+    // Nsight) - DX11 user annotation / отладочная группа GL. Движок ставит их вокруг фаз, о
+    // которых рендер не знает (сцена целиком, интерфейс, оверлей). name - ASCII, до 63 знаков;
+    // вызовы парные. В MASTER_GOLD - пусто, как PIX_EVENT.
+    virtual void MarkerBegin(pcstr /*name*/) {}
+    virtual void MarkerEnd() {}
+};
+
+// net333: маркер на время блока; render может быть nullptr (сервер без рендера)
+class RenderMarkerScope
+{
+    IRender* m_render;
+
+public:
+    RenderMarkerScope(IRender* render, pcstr name) : m_render(render)
+    {
+        if (m_render)
+            m_render->MarkerBegin(name);
+    }
+    ~RenderMarkerScope()
+    {
+        if (m_render)
+            m_render->MarkerEnd();
+    }
+    RenderMarkerScope(const RenderMarkerScope&) = delete;
+    RenderMarkerScope& operator=(const RenderMarkerScope&) = delete;
 };
 
 // resources: destruction goes back to the active renderer

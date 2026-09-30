@@ -1329,6 +1329,71 @@ public:
     std::unique_ptr<ICharacter> create_character(const CharacterDesc& desc) override; // net248
     std::unique_ptr<IVehicle> create_vehicle(BodyId chassis, const VehicleDesc& desc) override; // net301
 
+    WindStats apply_wind(const WindParams& w) override // net373
+    {
+        WindStats st;
+        const float wind_sq = w.velocity.x * w.velocity.x + w.velocity.z * w.velocity.z;
+        if (wind_sq < 0.25f)
+            return st;
+        BodyInterface& bi = m_system.GetBodyInterface();
+        m_wind_wake.clear();
+        for (const BodyID& id : m_bodies)
+        {
+            if (id.IsInvalid())
+                continue;
+            BodyLockWrite lock(m_system.GetBodyLockInterface(), id);
+            if (!lock.Succeeded())
+                continue;
+            Body& body = lock.GetBody();
+            if (!body.IsDynamic() || body.IsSensor())
+                continue;
+            const MotionProperties* mp = body.GetMotionPropertiesUnchecked();
+            const float inv = mp ? mp->GetInverseMassUnchecked() : 0.f;
+            if (inv <= 0.f || 1.f / inv > w.max_mass)
+                continue;
+            ++st.bodies;
+            const Vec3 c = body.GetCenterOfMassPosition();
+            const Fvector at = { c.GetX(), c.GetY(), c.GetZ() };
+            const float exposure = w.exposure ? w.exposure(at, w.ctx) : 1.f;
+            if (exposure <= 0.f)
+            {
+                ++(exposure < 0.f ? st.unknown : st.sheltered); // net375
+                continue;
+            }
+            const AABox box = body.GetWorldSpaceBounds();
+            const Vec3 e = box.GetSize();
+            const float area = (e.GetX() * e.GetY() + e.GetY() * e.GetZ() + e.GetZ() * e.GetX()) / 3.f;
+            const Vec3 v = body.GetLinearVelocity();
+            const float rx = (w.velocity.x - v.GetX()) * exposure, rz = (w.velocity.z - v.GetZ()) * exposure;
+            const float rel = std::sqrt(rx * rx + rz * rz);
+            const float k = 0.5f * w.air_density * w.drag * area * rel;
+            const Vec3 force(k * rx, 0.f, k * rz);
+            // net376: сила против веса (F / mg) - видно ли что-то сдвинется; трение покоя - wake_friction
+            const float ratio = k * rel * inv / 9.81f;
+            const bool moving = v.GetX() * v.GetX() + v.GetZ() * v.GetZ() > 0.25f; // быстрее 0.5 м/с
+            // net376: сила меньше трения покоя, а тело стоит - не толкаем, пусть спит (раньше ~150 тел
+            // держались проснувшимися и дрожали на месте: ветер 20 м/с, прогон 30.09)
+            if (ratio < w.wake_friction && !moving)
+                continue;
+            ++st.pushed;
+            st.moving += moving ? 1 : 0;
+            st.max_ratio = std::max(st.max_ratio, ratio);
+            // net376: сила - в центре давления выше центра масс (треть высоты): даёт момент - ведро и
+            // банка опрокидываются и катятся, доска переворачивается, а не ползёт по земле
+            const RVec3 at_point = body.GetCenterOfMassPosition() + Vec3(0.f, e.GetY() * w.lever, 0.f);
+            if (!body.IsActive())
+            {
+                m_wind_wake.push_back({ id, force, at_point }); // разбудить и толкнуть - вне замка тела
+                continue;
+            }
+            body.AddForce(force, at_point);
+        }
+        for (const auto& [id, force, point] : m_wind_wake)
+            bi.AddForce(id, force, point, EActivation::Activate); // будит тело
+        st.woken = u32(m_wind_wake.size());
+        return st;
+    }
+
     WorldStats stats() const override
     {
         WorldStats s;
@@ -1689,6 +1754,13 @@ private:
     std::unique_ptr<TempAllocatorImpl> m_temp;
     std::unique_ptr<JobSystemSingleThreaded> m_jobs;
     std::vector<BodyID> m_bodies; // по индексу тела Jolt (он же BodyId)
+    struct WindWake // net373: разбудить ветром за шаг; net376: и точка приложения
+    {
+        BodyID id;
+        Vec3 force;
+        RVec3 point;
+    };
+    std::vector<WindWake> m_wind_wake;
     std::map<u16, RefConst<PhysicsMaterial>> m_materials;
     ContactHook m_hook{};
     void* m_hook_user{};

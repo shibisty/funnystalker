@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335
 #include "WallmarksEngine.h"
 #include "Include/xrEngine/IGameFont.hpp"
 #include "SkeletonCustom.h"
@@ -362,6 +363,7 @@ void CWallmarksEngine::Render()
 {
     auto& dsgraph = RImplementation.get_imm_context();
     auto& cmd_list = dsgraph.cmd_list;
+    RPHASE_CENSUS_DRAW("wallmarks", cmd_list); // net335, net336: + вызовы
 
     //	if (marks.empty())			return;
     // Projection and xform

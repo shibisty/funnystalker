@@ -966,20 +966,27 @@ void CLevel::OnRender()
     inherited::OnRender();
     if (!game)
         return;
-    Game().OnRender();
-    // Device.Statistic->TEST1.Begin();
-    BulletManager().Render();
-    // Device.Statistic->TEST1.End();
+    {
+        // net333: поверх сцены - режим игры, трассеры, выделение SDK
+        RenderMarkerScope marker(GEnv.Render, "scene_post");
+        Game().OnRender();
+        // Device.Statistic->TEST1.Begin();
+        BulletManager().Render();
+        // Device.Statistic->TEST1.End();
 
-    // Подсветка выбранного объекта. Не под #ifdef DEBUG: редактор работает в
-    // той же сборке, что и съёмка, а рисуется это только когда выделение есть.
-    xrGameSelectionRender();
+        // Подсветка выбранного объекта. Не под #ifdef DEBUG: редактор работает в
+        // той же сборке, что и съёмка, а рисуется это только когда выделение есть.
+        xrGameSelectionRender();
+    }
 
     GEnv.Render->AfterWorldRender(); //--#SM+#-- +SecondVP+
     WorldRendered(true);
 
     if (!Device.IsAnselActive)
+    {
+        RenderMarkerScope marker(GEnv.Render, "ui"); // net333: интерфейс HUD
         HUD().RenderUI();
+    }
 
 #ifdef DEBUG
     physics_world()->OnRender();

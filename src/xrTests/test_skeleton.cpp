@@ -19,6 +19,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -510,9 +511,14 @@ TEST_CASE("skeleton: pose with anim_ozz matches x-ray")
 
     struct RestoreOzz
     {
-        int saved{psAnimOzz};
-        ~RestoreOzz() { psAnimOzz = saved; }
+        int saved{psAnimOzz}, saved_blend{psAnimOzzBlend};
+        ~RestoreOzz()
+        {
+            psAnimOzz = saved;
+            psAnimOzzBlend = saved_blend;
+        }
     } restore;
+    psAnimOzzBlend = 0; // net331: смешивание по умолчанию на ozz - здесь сравниваем только выборку
 
     const u16 bones = anim.LL_BoneCount();
     xr_vector<Fvector> pos_x(bones);
@@ -527,6 +533,9 @@ TEST_CASE("skeleton: pose with anim_ozz matches x-ray")
         for (int ozz = 0; ozz < 2; ++ozz)
         {
             psAnimOzz = ozz;
+            // net330: без сброса второй расчёт в том же времени кадра выходит сразу (UCalc_Time)
+            // и сравнивал позу X-Ray с ней же
+            anim.CalculateBones_Invalidate();
             const auto t0 = std::chrono::steady_clock::now();
             anim.CalculateBones(TRUE);
             if (f > 0) // первый кадр с ozz - ещё и перевод набора
@@ -547,7 +556,206 @@ TEST_CASE("skeleton: pose with anim_ozz matches x-ray")
         }
     }
     CHECK(max_diff < 0.01f); // 1 см по всей цепочке от корня до кончиков пальцев
-    MESSAGE("anim_ozz pose: max bone offset " << max_diff * 1000.f << " mm (" << anim.LL_BoneName_dbg(worst)
+    MESSAGE("anim_ozz pose: max bone offset " << max_diff * 1000.f << " mm (" << std::string(anim.LL_BoneName_dbg(worst))
                                               << "), CalculateBones x-ray " << us[0] / (frames - 1) << " us, ozz "
                                               << us[1] / (frames - 1) << " us");
+}
+
+// net330 (M2.1, §4.6): смешивание позы на ozz BlendingJob против X-Ray по костям. Ключи -
+// X-Ray (anim_ozz 0) в обоих расчётах, отличается только смешивание. Там, где у кости в канале
+// один бленд (часть тела, аддитивный канал 2), ozz обязан дать то же с точностью float.
+// Где блендов канала два и больше (переход, FX), ozz смешивает nlerp, X-Ray - slerp
+// последовательно по весам; прототип на ключах сталкера (doc/physics_plan.md §4.6): при
+// ключах костей ближе 60° - до 0.4 см, 60-90° - до 2.5 см. Здесь - порог 5 см и отчёт.
+TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
+{
+    const std::string gamedata = test_gamedata();
+    if (gamedata.empty())
+    {
+        MESSAGE("XR_TEST_GAMEDATA is not set - skipped");
+        return;
+    }
+    const std::string meshes = gamedata + "meshes/";
+    init_math();
+    MotionsContainerScope motions;
+    TestHost host(meshes);
+    LoadedModel<SkeletonAnimated> model;
+    const bool loaded = model.load(host, meshes, "actors\\stalker_neutral\\stalker_neutral_1");
+    INFO("model file: " << model.path);
+    REQUIRE(loaded);
+    SkeletonAnimated& anim = *model.instance;
+
+    const MotionID torso = anim.ID_Cycle_Safe("norm_torso_0_idle_1");
+    REQUIRE(torso.valid());
+    const u16 torso_part = anim.LL_GetMotionDef(torso)->bone_or_part;
+    MotionID legs, torso2;
+    bool torso2_group = false;
+    for (const auto& [name, idx] : *anim.LL_MotionsSlot(0).cycle())
+    {
+        const MotionID id(0, idx);
+        const CMotionDef* def = anim.LL_GetMotionDef(id);
+        if (!legs.valid() && def->bone_or_part == 0 && anim.get_animation_length(id) > 1.f)
+            legs = id;
+        // второе движение торса для переходов: лучше из той же группы (похожая поза)
+        if (id != torso && def->bone_or_part == torso_part && anim.get_animation_length(id) > 1.f)
+        {
+            const bool group = strstr(name.c_str(), "norm_torso_0_") == name.c_str();
+            if (!torso2.valid() || (group && !torso2_group))
+            {
+                torso2 = id;
+                torso2_group = group;
+            }
+        }
+    }
+    REQUIRE(legs.valid());
+    REQUIRE(torso2.valid());
+    MotionID fx;
+    for (const auto& [name, idx] : *anim.LL_MotionsSlot(0).fx())
+    {
+        fx = MotionID(0, idx);
+        break;
+    }
+    anim.PlayCycle(torso);
+    anim.PlayCycle(legs);
+
+    struct Restore
+    {
+        int ozz{psAnimOzz}, blend{psAnimOzzBlend};
+        ~Restore()
+        {
+            psAnimOzz = ozz;
+            psAnimOzzBlend = blend;
+        }
+    } restore;
+    psAnimOzz = 0;
+
+    const u16 bones = anim.LL_BoneCount();
+    // кадр со смешиванием: у какой-то кости в канале два бленда с весом
+    auto mixed_frame = [&] {
+        for (u16 b = 0; b < bones; ++b)
+        {
+            int count[MAX_CHANNELS]{};
+            for (const CBlend* B : anim.LL_GetBlendInstance(b).blend_vector())
+                if (B->blendAmount > 1e-3f && ++count[B->channel] > 1)
+                    return true;
+        }
+        return false;
+    };
+    xr_vector<Fvector> pos_x(bones);
+    float max_single = 0.f, max_mixed = 0.f;
+    u16 worst_single = 0, worst_mixed = 0;
+    int frames_mixed = 0;
+    int rigid_reports = 0;
+    int not_rigid[2] = {};
+    double us[2] = {};
+    const int frames = 120;
+    for (int f = 0; f < frames; ++f)
+    {
+        // переходы торса, FX поверх, аддитивный канал 2
+        if (f == 30)
+            anim.PlayCycle(torso2, TRUE);
+        if (f == 50)
+            anim.PlayCycle(torso, TRUE);
+        if (f == 70 && fx.valid())
+            anim.PlayFX(fx, 1.f);
+        if (f == 90)
+            anim.LL_PlayCycle(torso_part, torso2, FALSE, nullptr, nullptr, 2);
+        host.time += 33;
+        ++host.frame;
+        bool mixed = false;
+        for (int ozz = 0; ozz < 2; ++ozz)
+        {
+            psAnimOzzBlend = ozz;
+            anim.CalculateBones_Invalidate();
+            const auto t0 = std::chrono::steady_clock::now();
+            anim.CalculateBones(TRUE);
+            us[ozz] += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+            REQUIRE(pose_is_valid(anim, 10.f));
+            if (!ozz)
+            {
+                // веса - после UpdateTracks первого расчёта: до него только что начатый
+                // переход ещё с весом 0 и кадр сошёл бы за кадр без смешивания
+                mixed = mixed_frame();
+                frames_mixed += mixed;
+            }
+            // net330: вместо REQUIRE(pose_is_rigid) - какая кость, в каком расчёте и из каких блендов
+            {
+                float worst_row = 0.f;
+                u16 worst_bone = BI_NONE;
+                for (u16 b = 0; b < bones; ++b)
+                {
+                    if (!anim.LL_GetBoneVisible(b))
+                        continue;
+                    const Fmatrix& m = anim.LL_GetTransform(b);
+                    for (const float len : {m.i.magnitude(), m.j.magnitude(), m.k.magnitude()})
+                        if (_abs(len - 1.f) > worst_row)
+                        {
+                            worst_row = _abs(len - 1.f);
+                            worst_bone = b;
+                        }
+                }
+                if (worst_row > 0.01f && ozz && rigid_reports < 6)
+                {
+                    ++rigid_reports;
+                    const Fmatrix& m = anim.LL_GetTransform(worst_bone);
+                    std::ostringstream os;
+                    os << "not rigid: frame " << f << (ozz ? " ozz" : " x-ray") << ", bone "
+                       << anim.LL_BoneName_dbg(worst_bone) << " rows " << m.i.magnitude() << " "
+                       << m.j.magnitude() << " " << m.k.magnitude() << "; blends:";
+                    for (const CBlend* B : anim.LL_GetBlendInstance(worst_bone).blend_vector())
+                        os << " [ch " << int(B->channel) << " w " << B->blendAmount << " t " << B->timeCurrent
+                           << " motion " << B->motionID.slot << ":" << B->motionID.idx << "]";
+                    // ключи X-Ray этой кости и их длины (единичны ли кватернионы)
+                    SKeyTable keys;
+                    anim.LL_BuldBoneMatrixDequatize(&anim.LL_GetData(worst_bone), u8(-1), keys);
+                    os << "; |Q| x-ray:";
+                    for (int c = 0; c < MAX_CHANNELS; ++c)
+                        for (int k = 0; k < keys.chanel_blend_conts[c]; ++k)
+                            os << " ch" << c << "=" << _sqrt(keys.keys[c][k].Q.magnitude());
+                    // родитель - вдруг кривизна пришла сверху
+                    const u16 parent = anim.LL_GetData(worst_bone).GetParentID();
+                    if (parent != BI_NONE)
+                    {
+                        const Fmatrix& pm = anim.LL_GetTransform(parent);
+                        os << "; parent " << anim.LL_BoneName_dbg(parent) << " rows " << pm.i.magnitude() << " "
+                           << pm.j.magnitude() << " " << pm.k.magnitude();
+                    }
+                    MESSAGE(os.str());
+                }
+                if (worst_row > 0.01f)
+                    ++not_rigid[ozz];
+            }
+            for (u16 b = 0; b < bones; ++b)
+            {
+                const Fvector& p = anim.LL_GetTransform(b).c;
+                if (!ozz)
+                {
+                    pos_x[b] = p;
+                    continue;
+                }
+                const float d = p.distance_to(pos_x[b]);
+                float& max = mixed ? max_mixed : max_single;
+                if (d > max)
+                {
+                    max = d;
+                    (mixed ? worst_mixed : worst_single) = b;
+                }
+            }
+        }
+    }
+    MESSAGE("not rigid frames: x-ray " << not_rigid[0] << ", ozz " << not_rigid[1]);
+    // X-Ray в переходах сам даёт кости с масштабом до 3%: slerp у Fquaternion считает угол
+    // приближённым _acos_ (многочлен), и смесь двух единичных ключей - не единичная (замер:
+    // палец и кисть при весах 0.5/0.5 - строки 0.97). У ozz выход нормирован. Поэтому здесь
+    // жёсткость требуется только от ozz, у X-Ray - отчёт.
+    CHECK(not_rigid[1] == 0);
+    CHECK(frames_mixed > 0); // переходы действительно смешивались
+    CHECK(max_single < 0.001f); // один бленд в канале - 1 мм
+    CHECK(max_mixed < 0.05f);
+    MESSAGE("anim_ozz_blend pose: one blend per channel max " << max_single * 1000.f << " mm ("
+                                                              << std::string(anim.LL_BoneName_dbg(worst_single)) << "), mixing "
+                                                              << frames_mixed << " frames max " << max_mixed * 1000.f
+                                                              << " mm (" << std::string(anim.LL_BoneName_dbg(worst_mixed))
+                                                              << "), CalculateBones x-ray " << us[0] / frames
+                                                              << " us, ozz " << us[1] / frames << " us");
 }

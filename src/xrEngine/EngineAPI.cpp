@@ -8,6 +8,7 @@
 #include "IGame_Level.h"      // g_pGameLevel      (renderer_switch)
 
 #include "EngineAPI.h"
+#include "RenderDocCapture.h" // net332: захват кадра после свопа
 #include "XR_IOConsole.h"
 #include "device.h"
 #include "IRenderResettable.h"
@@ -412,6 +413,7 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         int(s64(mem_after) - s64(mem_before)) / 1024);
 
     Msg("~ renderer_switch: done [%s] in %u ms", target_mode, Device.TimerAsync() - t0);
+    rdoc::OnRendererSwitched(target_mode); // net332
     FlushLog();
 }
 
@@ -433,7 +435,7 @@ void CEngineAPI::ApplyPendingRendererSwitch()
     SwitchRenderer(m_pendingRendererMode);
 }
 
-void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 2>& modules)
+void CEngineAPI::CreateRendererList(const RendererModuleList& modules)
 {
     if (!VidQualityToken.empty())
         return;
@@ -464,14 +466,39 @@ void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 2>& module
         return true;
     };
 
-    if (GEnv.isDedicatedServer)
+    // net357: и бесголовому серверу - только первый модуль: проверка железа второго (GL - ещё
+    // одно окно SDL и контекст) ему ни к чему.
+    // net359 (B2.5): null-рендер (без устройства) - только серверу; клиенту в список режимов не
+    // попадает (рисовать ему нечем, а выбор "любого подходящего" мог бы его взять).
+    // net366: серверу - по умолчанию, настоящий рендер - по -rgpu (IsNullRenderServer).
+    const bool server = GEnv.isDedicatedServer || g_headless;
+    RendererModule* null_module = nullptr;
+    RendererModule* first_module = nullptr;
+    for (RendererModule* module : modules)
     {
-        R_ASSERT2(loadRenderer(modules[0]), "Dedicated server needs xrRender to work");
+        if (!module)
+            continue;
+        if (module->IsNull())
+            null_module = null_module ? null_module : module;
+        else
+            first_module = first_module ? first_module : module;
+    }
+    if (IsNullRenderServer(server, Core.Params))
+    {
+        R_ASSERT2(null_module && loadRenderer(null_module),
+            "Server null renderer (xrRender_Null) is not available; use -rgpu for a real renderer");
+    }
+    else if (server)
+    {
+        R_ASSERT2(loadRenderer(first_module), "Dedicated server needs xrRender to work");
     }
     else
     {
-        for (const auto& module : modules)
-            loadRenderer(module);
+        for (RendererModule* module : modules)
+        {
+            if (module && !module->IsNull())
+                loadRenderer(module);
+        }
     }
 
     auto& modes = VidQualityToken;

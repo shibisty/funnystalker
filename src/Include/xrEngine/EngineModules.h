@@ -5,6 +5,7 @@
 // depending on the engine project (architecture step 2a).
 #pragma once
 
+#include <array>
 #include <utility>
 
 #include "xrCore/clsid.h"
@@ -47,4 +48,10 @@ public:
     virtual bool CheckGameRequirements() = 0;
     virtual void SetupEnv(pcstr mode) = 0;
     virtual void ClearEnv() = 0;
+    // net359 (B2.5): рендер без устройства (xrRender_Null) - только для сервера по -rnull,
+    // клиенту в список режимов не попадает. Новые методы - в конец (правило 17).
+    virtual bool IsNull() const { return false; }
 };
+
+// Модули рендера, которые знает исполняемый файл: R4 (Windows), GL, null; пустые - nullptr.
+using RendererModuleList = std::array<RendererModule*, 3>;

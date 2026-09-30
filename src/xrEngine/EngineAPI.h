@@ -26,6 +26,15 @@ public:
     virtual IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
 };
 
+// net366 (B2.5, итог): сервер (-headless/-dedicated) по умолчанию на null-рендере - без устройства и
+// окна; настоящий рендер (первый модуль, как до net359) - по ключу -rgpu, для сравнения. -rnull
+// больше не нужен, но принимается (ничего не меняет). Решение одно на SDL_Init (драйвер видео) и
+// CreateRendererList (какой модуль опрашивать) - поэтому здесь.
+inline bool IsNullRenderServer(bool server, pcstr params)
+{
+    return server && !strstr(params, "-rgpu");
+}
+
 class ENGINE_API CEngineAPI
 {
     xr_map<cpcstr, RendererModule*> renderModes;
@@ -44,7 +53,7 @@ public:
     ~CEngineAPI();
 
     // Call it in the main thread
-    void CreateRendererList(const std::array<RendererModule*, 2>& modules);
+    void CreateRendererList(const RendererModuleList& modules);
     void Initialize(GameModule* game);
     void Destroy();
 

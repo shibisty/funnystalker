@@ -4,6 +4,7 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 #include "EngineAPI.h"
+#include "RenderDocCapture.h" // net332
 
 #include "CameraManager.h"
 #include "Environment.h"
@@ -821,6 +822,47 @@ public:
     void Info(TInfo& I) override { xr_strcpy(I, "dump per-frame statistics to the log for N frames (default 120)"); }
 };
 
+// net332 (B1): RenderDoc внутри движка, см. RenderDocCapture.h
+class CCC_RdocCapture : public IConsole_Command
+{
+public:
+    CCC_RdocCapture(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr args) override
+    {
+        u32 frames = 1;
+        if (args && args[0])
+            sscanf(args, "%u", &frames);
+        rdoc::Capture(frames);
+    }
+
+    void Info(TInfo& I) override { xr_strcpy(I, "RenderDoc: capture the next N frames (default 1, max 60)"); }
+};
+
+class CCC_RdocUI : public IConsole_Command
+{
+public:
+    CCC_RdocUI(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override { rdoc::LaunchUI(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "RenderDoc: open the replay UI with the last capture"); }
+};
+
+class CCC_RdocStatus : public IConsole_Command
+{
+public:
+    CCC_RdocStatus(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override { rdoc::Status(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "RenderDoc: attach state, capture count and folder"); }
+};
+
+// Не сохраняется в user.ltx: включается на сеанс отладки
+class CCC_RdocOnSwitch : public CCC_Integer
+{
+public:
+    CCC_RdocOnSwitch(pcstr N, int* V, int _min, int _max) : CCC_Integer(N, V, _min, _max) {}
+    void Save(IWriter*) override {}
+};
+
 void CCC_Register()
 {
     // General
@@ -878,6 +920,10 @@ void CCC_Register()
     CMD1(CCC_Refresh60hz, "rs_refresh_60hz");
     CMD3(CCC_Mask, "rs_stats", &psDeviceFlags, rsStatistic);
     CMD1(CCC_StatDump, "stat_dump");
+    CMD1(CCC_RdocCapture, "rdoc_capture"); // net332
+    CMD1(CCC_RdocUI, "rdoc_ui");
+    CMD1(CCC_RdocStatus, "rdoc_status");
+    CMD4(CCC_RdocOnSwitch, "rdoc_capture_on_switch", &rdoc::capture_on_switch, 0, 1);
     CMD3(CCC_Mask, "rs_fps", &psDeviceFlags, rsShowFPS);
     CMD3(CCC_Mask, "rs_fps_graph", &psDeviceFlags, rsShowFPSGraph);
     CMD4(CCC_Float, "rs_vis_distance", &psVisDistance, 0.4f, 1.5f);
@@ -926,6 +972,8 @@ void CCC_Register()
     CMD4(CCC_Float, "snd_echo_gain", &psSoundEchoGain, -40.f, 20.f); // net210, дБ; -40 - эха нет
     CMD4(CCC_Float, "snd_deafness", &psSoundDeafness, 0.f, 3.f); // net211: оглушение, 0 - выкл
     CMD4(CCC_Integer, "snd_propagation", &psSoundPropagation, 0, 1); // net211: задержка d/343 с
+    CMD4(CCC_Float, "snd_air_absorption", &psSoundAirAbsorption, 0.f, 4.f); // net367: 0 - выкл, 1 - ISO 9613-1
+    CMD4(CCC_Float, "snd_wind_shadow", &psSoundWindShadow, 0.f, 2.f); // net375: «тень» ветра, 0 - выкл
     CMD4(CCC_Integer, "snd_channels", &psSoundOutputChannels, 0, 8); // net219: 0 - как у устройства, 2/4/6/8
     CMD1(CCC_SND_EnvForce, "snd_env_force");
     // net223 (S7): snd_acceleration и snd_cache_size убраны - ни на что не влияли

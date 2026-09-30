@@ -40,3 +40,22 @@ default_to_slot = false
 ; SOC/CS slots ordering
 ; e.g. knife slot is 0 in SOC/CS and 1 in COP
 minus_one_slot_ordering = false
+
+[world]
+; net370 (W1, doc/world_plan.md): климат мира - погоды ЗП не задают ни температуры,
+; ни влажности, а ветер во всех ключах 0. Температура и влажность - от высоты
+; солнца (день / ночь) и дождя погоды; ветер - из ключа погоды, если задан,
+; иначе wind_clear + wind_rain x дождь. Звук берёт отсюда поглощение воздухом.
+temperature_day   = 12    ; °C, ясный день
+temperature_night = 4     ; °C
+rain_cooling      = 4     ; °C холоднее при сильном дожде
+humidity_day      = 60    ; %
+humidity_night    = 85
+humidity_rain     = 95
+wind_clear        = 2     ; м/с без дождя
+wind_rain         = 6     ; м/с прибавка при сильном дожде
+wind_heading      = 45    ; градусы, куда дует (как wind_direction погоды)
+wind_veer         = 30    ; градусы, блуждание направления (часы игры)
+wind_gust         = 0.35  ; размах порывов, доля от средней силы
+indoor_temperature = 14   ; °C в помещении (net371: по пробе «внутри / снаружи»)
+indoor_humidity   = 60    ; % в помещении

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335
 #include "FLOD.h"
 #include "xrCommon/xr_array.h"
 
@@ -18,6 +19,7 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
 {
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_lods);
+    RPHASE_CENSUS_DRAW("lods", cmd_list); // net335, net336: + вызовы
 
     if (mapLOD.empty())
         return;

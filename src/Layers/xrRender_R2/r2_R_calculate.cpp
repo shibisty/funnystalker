@@ -96,6 +96,22 @@ void CRender::Calculate()
     if (m_bFirstFrameAfterReset)
         return;
 
+    // net334 (B2.2): фазы отсечения - тот же исполнитель, что у Render (r2_R_render.cpp)
+    static const frame_phase phases[] = {
+        {"rp_sector_lights", nullptr, &CRender::rp_sector_lights},
+        {"rp_cull_init", nullptr, &CRender::rp_cull_init},
+        {"rp_cull_main", nullptr, &CRender::rp_cull_main},
+#if RENDER != R_R2
+        {"rp_cull_rain", nullptr, &CRender::rp_cull_rain},
+#endif
+        {"rp_cull_sun", nullptr, &CRender::rp_cull_sun},
+    };
+    run_frame_phases(phases, std::size(phases));
+}
+
+// сектор камеры, список источников, источники вокруг камеры; ожидание HOM
+void CRender::rp_sector_lights()
+{
     auto& dsgraph_main = get_imm_context();
 
     // Detect camera-sector
@@ -137,7 +153,11 @@ void CRender::Calculate()
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
+}
 
+// настройка проходов отсечения (основной, солнце, дождь)
+void CRender::rp_cull_init()
+{
     r_main.init();
     if (o.oldshadowcascades)
         r_sun_old.init();
@@ -146,20 +166,29 @@ void CRender::Calculate()
 #if RENDER != R_R2
     r_rain.init();
 #endif
+}
 
-    // Main calc
+// отсечение основного прохода (при r2_mt_calculate - запуск задачи на воркерах)
+void CRender::rp_cull_main()
+{
     BasicStats.Culling.Begin();
     {
         r_main.run();
     }
     BasicStats.Culling.End();
+}
 
-    // Rain calc
 #if RENDER != R_R2
+// отсечение для карты дождя
+void CRender::rp_cull_rain()
+{
     r_rain.run();
+}
 #endif
 
-    // Sun calc
+// отсечение каскадов солнца
+void CRender::rp_cull_sun()
+{
     if (o.oldshadowcascades)
         r_sun_old.run();
     else

@@ -4,6 +4,7 @@
 #include "AnimationKeyCalculate.h"
 
 #include "xrCore/FMesh.hpp"
+#include "xrCore/frame_census.h" // net330
 #include "xrCore/xr_token.h"
 #include "xrCore/_fbox.h"
 #ifdef DEBUG
@@ -821,6 +822,24 @@ void SkeletonAnimated::LoadMotions(pcstr N, IReader* data)
     //.		Msg("* WARNING: model '%s' has only one motion. Candidate for SkeletonRigid???",N);
 }
 
+namespace
+{
+// ключ 0 движения - основа аддитивного канала (ключи канала - разность с ним)
+void motion_base_key(const CMotion& M, CKey& out)
+{
+    QR2Quat(M._keysR[0], out.Q);
+    if (M.test_flag(flTKeyPresent))
+    {
+        if (M.test_flag(flTKey16IsBit))
+            QT16_2T(M._keysT16[0], M, out.T);
+        else
+            QT8_2T(M._keysT8[0], M, out.T);
+    }
+    else
+        out.T.set(M._initT);
+}
+} // namespace
+
 void SkeletonAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys)
 {
     u16 SelfID = bd->GetSelfID();
@@ -840,16 +859,7 @@ void SkeletonAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channe
         CMotion& M = *LL_GetMotion(B->motionID, SelfID);
         if (!OzzSamplingEnabled() || !OzzKey(*B, SelfID, *D)) // net235: ozz, если включён и есть дорожка
             Dequantize(*D, *B, M);
-        QR2Quat(M._keysR[0], BK[channel][b_count].Q);
-        if (M.test_flag(flTKeyPresent))
-        {
-            if (M.test_flag(flTKey16IsBit))
-                QT16_2T(M._keysT16[0], M, BK[channel][b_count].T);
-            else
-                QT8_2T(M._keysT8[0], M, BK[channel][b_count].T);
-        }
-        else
-            BK[channel][b_count].T.set(M._initT);
+        motion_base_key(M, BK[channel][b_count]); // net330: общий с OzzBlendPose
         ++b_count;
     }
     for (u16 j = 0; MAX_CHANNELS > j; ++j)
@@ -973,6 +983,22 @@ void SkeletonAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* pare
 void SkeletonAnimated::BuildBoneMatrix(
     const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask /*= (1<<0)*/)
 {
+    // net330: поза уже смешана на ozz (Bone_Calculate этого потока, все каналы)
+    if (channel_mask == u8(-1) && m_ozz_pose.active && m_ozz_pose.thread == std::this_thread::get_id())
+    {
+        const u16 id = bd->GetSelfID();
+        if (id < m_ozz_pose.valid.size() && m_ozz_pose.valid[id] &&
+            m_ozz_pose.list_size[id] == blend_instances[id].blend_vector().size())
+        {
+            const CKey& K = m_ozz_pose.keys[id];
+            Fmatrix RES;
+            RES.mk_xform(K.Q, K.T);
+            bi.mTransform.mul_43(*parent, RES);
+            CalculateBonesAdditionalTransforms(bd, bi, parent, channel_mask);
+            return;
+        }
+    }
+
     // CKey				R						[MAX_CHANNELS][MAX_BLENDED];	//all keys
     // float				BA						[MAX_CHANNELS][MAX_BLENDED];	//all factors
     // int				b_counts				[MAX_CHANNELS]	= {0,0,0,0}; //channel counts
@@ -1042,6 +1068,132 @@ void SkeletonAnimated::BuildBoneMatrix(
 }
 
 void SkeletonAnimated::OnCalculateBones() { UpdateTracks(); }
+
+// ============================================================================
+// net330 (M2.1): смешивание позы на ozz BlendingJob
+// ============================================================================
+void SkeletonAnimated::OnPoseBlendBegin()
+{
+    m_ozz_pose.active = false;
+    if (!OzzBlendingEnabled() || !blend_instances)
+        return;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    OzzBlendPose();
+    if (t0)
+    {
+        frame_census::add_time("anim", "ozz_blend", frame_census::now_ns() - t0);
+        frame_census::add_count("anim", "ozz_blend_poses", m_ozz_pose.active ? 1 : 0);
+    }
+}
+
+void SkeletonAnimated::OnPoseBlendEnd() { m_ozz_pose.active = false; }
+
+void SkeletonAnimated::OzzBlendPose()
+{
+    OzzPose& P = m_ozz_pose;
+    const u16 n = LL_BoneCount();
+
+    // 1. бленды позы и их кости: бленд действует на кость, если есть в её списке
+    //    (часть тела, поддерево FX, вытеснение при MAX_BLENDED)
+    P.blends.clear();
+    for (u16 b = 0; b < n; ++b)
+        for (CBlend* B : blend_instances[b].blend_vector())
+            if (std::find(P.blends.begin(), P.blends.end(), B) == P.blends.end())
+                P.blends.push_back(B);
+    if (P.blends.empty())
+        return;
+    const size_t nb = P.blends.size();
+    P.member.assign(nb * n, 0);
+    P.list_size.resize(n);
+    for (u16 b = 0; b < n; ++b)
+    {
+        const auto& list = blend_instances[b].blend_vector();
+        P.list_size[b] = u8(list.size());
+        for (CBlend* B : list)
+            P.member[size_t(std::find(P.blends.begin(), P.blends.end(), B) - P.blends.begin()) * n + b] = 1;
+    }
+
+    // 2. слои: ключи бленда по его костям (ozz или Dequantize, как в LL_BuldBoneMatrixDequatize)
+    if (!m_ozz_blend)
+        m_ozz_blend = std::make_unique<OzzPoseBlend>();
+    m_ozz_blend->Begin(n);
+    P.layer.resize(n);
+    P.counts.assign(size_t(n) * MAX_CHANNELS, 0);
+    const bool sample_ozz = OzzSamplingEnabled();
+    {
+        std::lock_guard guard(m_ozz_lock); // кэш выборки общий с OzzKey
+        for (size_t i = 0; i < nb; ++i)
+        {
+            const CBlend& B = *P.blends[i];
+            const u8 ch = B.channel;
+            const u8* mask = &P.member[i * n];
+            SMotionsSlot& slot = m_Motions[B.motionID.slot];
+            const OzzBlendCache* cache = nullptr;
+            if (sample_ozz)
+            {
+                if (!slot.ozz_ready)
+                    OzzPrepareSlot(slot);
+                if (slot.ozz->Ensure(B.motionID.idx, m_host.HostFrame()))
+                    cache = &OzzSampleBlend(B, slot);
+            }
+            const bool additive = m_channels.rule(ch).extern_ == add;
+            for (u16 b = 0; b < n; ++b)
+            {
+                if (!mask[b])
+                    continue;
+                ++P.counts[size_t(b) * MAX_CHANNELS + ch];
+                const CMotion& M = *LL_GetMotion(B.motionID, b);
+                CKey& K = P.layer[b];
+                const u16 track = cache && b < slot.ozz_track.size() ? slot.ozz_track[b] : BI_NONE;
+                if (track != BI_NONE)
+                    K = cache->keys[track];
+                else
+                    Dequantize(K, B, M);
+                if (additive)
+                {
+                    CKey base, delta;
+                    motion_base_key(M, base);
+                    key_sub(delta, K, base);
+                    K = delta;
+                }
+            }
+            m_ozz_blend->AddLayer(ch, P.layer.data(), mask, B.blendAmount);
+        }
+    }
+
+    // 3. каналы - на ozz, затем по кости сведение каналов X-Ray (MixChannels, как в LL_BoneMatrixBuild)
+    bool has_channel[MAX_CHANNELS]{};
+    for (u16 j = 0; j < MAX_CHANNELS; ++j)
+    {
+        P.channel[j].resize(n);
+        has_channel[j] = m_ozz_blend->Run(u8(j), P.channel[j].data());
+    }
+    P.keys.resize(n);
+    P.valid.assign(n, 0);
+    if (!has_channel[0])
+        return;
+    for (u16 b = 0; b < n; ++b)
+    {
+        const u8* cnt = &P.counts[size_t(b) * MAX_CHANNELS];
+        if (!cnt[0])
+            continue; // у X-Ray канал 0 без блендов - нулевой ключ; оставляем старому пути
+        CKey channel_keys[MAX_CHANNELS];
+        channel_def BC[MAX_CHANNELS];
+        u16 ch_count = 0;
+        for (u16 j = 0; j < MAX_CHANNELS; ++j)
+        {
+            if (j != 0 && cnt[j] == 0)
+                continue;
+            m_channels.get_def(j, BC[ch_count]);
+            channel_keys[ch_count] = P.channel[j][b];
+            ++ch_count;
+        }
+        MixChannels(P.keys[b], channel_keys, BC, ch_count);
+        P.valid[b] = 1;
+    }
+    P.thread = std::this_thread::get_id();
+    P.active = true;
+}
 IBlendDestroyCallback* SkeletonAnimated::GetBlendDestroyCallback() { return m_blend_destroy_callback; }
 void SkeletonAnimated::SetUpdateTracksCalback(IUpdateTracksCallback* callback)
 {

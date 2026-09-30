@@ -15,7 +15,7 @@ namespace frame_census
 namespace
 {
 constexpr std::uint64_t window_ns = 5'000'000'000ull; // окно печати - 5 с
-constexpr std::size_t top_per_family = 8;
+constexpr std::size_t top_per_family = 12; // net336: было 8 - с ведрами-счётчиками рендера не хватало
 constexpr std::size_t worst_top = 8;
 
 struct Bucket
@@ -143,7 +143,11 @@ void report(State& s, std::uint64_t now)
                 list.push_back(&b);
         if (list.empty())
             continue;
+        // net336: сначала время, потом счётчики - иначе суммы счётчиков (треугольники за кадр -
+        // сотни тысяч) вытесняли бы из строки все ведра времени
         std::sort(list.begin(), list.end(), [](const Bucket* a, const Bucket* b) {
+            if (a->count != b->count)
+                return !a->count;
             return a->main_sum + a->worker_sum > b->main_sum + b->worker_sum;
         });
         xr_string line;

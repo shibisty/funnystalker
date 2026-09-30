@@ -29,13 +29,25 @@ CEngine Engine;
 CEngine::CEngine() {}
 CEngine::~CEngine() {}
 
+extern xr_vector<xr_token> VidQualityToken;
+
 void CheckAndSetupRenderer()
 {
     // net142: без показа рендер нужен только как загрузчик визуалов и
     // скелетов - берём самый дешёвый, как и dedicated.
+    // net357: R1 в дереве нет - "renderer_r1" не находился, и SelectRenderer брал первый режим
+    // по адресу строки (сейчас renderer_r2 модуля R4). Теперь явно - первый режим первого
+    // модуля (CreateRendererList на сервере опрашивает только его). net359: с -rnull это
+    // единственный опрошенный модуль - null-рендер (renderer_null). net366: так по умолчанию,
+    // первый настоящий модуль - по -rgpu.
     if (GEnv.isDedicatedServer || g_headless)
     {
-        Console->Execute("renderer renderer_r1");
+        if (!VidQualityToken.empty() && VidQualityToken.front().name)
+        {
+            string64 buf;
+            xr_sprintf(buf, "renderer %s", VidQualityToken.front().name);
+            Console->Execute(buf);
+        }
         return;
     }
 
@@ -63,7 +75,7 @@ void CheckAndSetupRenderer()
 
 extern void msCreate(pcstr name);
 
-void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 2>& modules)
+void CEngine::Initialize(GameModule* game, const RendererModuleList& modules)
 {
     ZoneScoped;
 #ifdef DEBUG

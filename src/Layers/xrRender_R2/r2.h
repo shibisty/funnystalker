@@ -21,6 +21,7 @@
 
 #include "Include/xrEngine/IRenderable.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335: ожидание задач отсечения по фазам
 #include "xrCore/FMesh.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -72,7 +73,10 @@ struct i_render_phase
     ICF void sync()
     {
         if (main_task)
+        {
+            RPHASE_CENSUS("task_wait"); // net335: главный поток ждёт отсечение на воркерах
             TaskScheduler->Wait(*main_task);
+        }
         main_task = nullptr;
 
         if (o.mt_draw_enabled && draw_task)
@@ -178,6 +182,73 @@ struct render_sun_old : public i_render_phase
     void render_sun();
     void render_sun_near();
     void render_sun_filtered() const;
+
+    // net348: запись и накопление разделены. record() - отсечение и карты ближнего и дальнего
+    // каскадов в отложенный контекст (context_id); при r2_sun_old_mt 1 и r2_mt_render 1 её
+    // запускает start_async() из rp_sync задачей на воркере, и она идёт параллельно с G-буфером.
+    // accumulate() - на основном потоке, в rp_sun: трава в карту ближнего (DetailManager не
+    // потокобезопасен), накопление света каскадов (динамический буфер вершин и цели - общие),
+    // фильтр; flush() отдаёт список команд.
+    void start_async();
+    void record();
+    void accumulate();
+    void accumulate_near(R_dsgraph_structure& dsgraph);
+    void accumulate_far(R_dsgraph_structure& dsgraph);
+    Task* record_task{};
+    bool near_rendered{}; // карта ближнего каскада в этом кадре очищена и нарисована
+
+    // net337 (doc/render_plan.md, B3): кэш дальнего каскада. Карта дальнего каскада (слой
+    // SE_SUN_FAR массива rt_smap_depth, кроме него туда никто не пишет) и её матрица
+    // (sun->X.D[SE_SUN_FAR].combine - из мира в карту) переживают кадр; при r2_sun_far_interval
+    // N > 1 карта перерисовывается раз в N кадров, в остальных - только накопление по прошлой.
+    // Сброс: камера сдвинулась/повернулась больше порога, сменились солнце, FOV, дальность,
+    // флаги теней, цель карты; в прошлом кадре солнца не было (молнии, ночь).
+    //
+    // net339: пики. Промах кэша рисовал всю карту в одном кадре (2,7-3,0 мс против ~0 в
+    // остальных). При r2_sun_far_split 1 новая карта строится по частям во втором слое
+    // (SE_SUN_MIDDLE - в старых каскадах свободен): кадр 0 цикла - отсечение, запись всех
+    // отбрасывателей и матрица, кадры 0..N-1 - каждый рисует свою долю видимых
+    // (R_dsgraph_structure::split_skip); после N-го кадра слои меняются местами. Всю карту
+    // сразу рисует только сброс (камера, солнце, состояние, пропуск кадра).
+    struct far_state_t
+    {
+        Fvector cam_pos{}, cam_dir{}, sun_dir{};
+        float fov{}, aspect{}, far_dist{};
+        u32 flags{};
+        const void* smap{};
+    };
+    void far_state_capture(far_state_t& s) const;
+    float far_cover_extent(const Fmatrix& combine) const; // net341: > 1 - край вида за картой
+    pcstr far_state_miss(const far_state_t& was, const far_state_t& now) const; // nullptr - годится
+    pcstr far_cache_miss(u32 frame, const far_state_t& now, bool split);
+    void far_cull_volume(CFrustum& frustum, Fvector3& cop, Fmatrix& xform) const;
+    void far_build(R_dsgraph_structure& dsgraph, const CFrustum& frustum, const Fvector3& cop, const Fmatrix& xform,
+        bool record, u32 split_count, u32 split_index);
+    void far_matrix(const Fmatrix& cull_xform, Fmatrix& combine); // по s_casters и приёмникам; списки очищает
+    enum class far_draw_mode { full, first, next };
+    void far_draw(R_dsgraph_structure& dsgraph, u32 slice, far_draw_mode mode, const Fmatrix& combine, BOOL& transluent);
+    void far_render_full(R_dsgraph_structure& dsgraph, u32 frame, const far_state_t& now);
+    void far_cycle_step(R_dsgraph_structure& dsgraph, u32 frame, const far_state_t& now, u32 count);
+    struct far_cache_t
+    {
+        bool valid{};
+        u32 rendered_frame{}; // кадр, когда карта нарисована
+        u32 last_frame{}; // последний кадр с солнцем
+        u32 slice{ SE_SUN_FAR }; // net339: слой rt_smap_depth, из которого читает накопление
+        far_state_t state{}; // камера и прочее, для которых строилась карта
+    } far_cache;
+    struct far_cycle_t // net339: карта, которая строится по частям
+    {
+        bool active{};
+        u32 phase{}, count{};
+        u32 slice{};
+        u32 started_frame{};
+        far_state_t state{};
+        CFrustum frustum{};
+        Fvector3 cop{};
+        Fmatrix xform{}, combine{};
+        BOOL transluent{};
+    } far_cycle;
 
     xr_vector<sun::cascade> m_sun_cascades;
     xr_vector<Fbox> s_casters;
@@ -552,6 +623,58 @@ private:
 #endif
 
     IRender_Sector::sector_id_t largest_sector_id{ IRender_Sector::INVALID_SECTOR_ID };
+
+    // net334 (B2.2, doc/render_plan.md): фазы кадра - Calculate и Render как списки фаз с общим
+    // исполнителем (маркер GPU + время ЦП в перепись). Порядок и условия - прежние.
+    struct frame_phase
+    {
+        pcstr name; // маркер и ведро переписи "rphase"
+        bool (CRender::*enabled)() const; // nullptr - всегда
+        void (CRender::*execute)();
+    };
+    void run_frame_phases(const frame_phase* phases, size_t count);
+
+    // net355 (B2.4 ч.2): r__step - снимок целей фазы в файл (r2_R_render.cpp). Чтение цели -
+    // своё у API (dx11r_screenshot.cpp / glr_screenshot.cpp): RGBA16F, строки сверху вниз.
+    string64 m_step{}; // фаза этого кадра или "all"; пусто - выключено
+    u32 m_step_index{}; // номер фазы в кадре (порядок файлов)
+    void step_after(pcstr phase);
+    bool step_read_rt(CRT& rt, xr_vector<u16>& rgba16f, u32& width, u32& height);
+
+    // условия
+    bool rp_zprefill_on() const;
+    bool rp_split_on() const;
+    bool rp_hud_ui_on() const;
+    bool rp_wallmarks_on() const;
+    bool rp_msaa_on() const;
+    bool rp_light_only_on() const;
+
+    // Calculate (r2_R_calculate.cpp)
+    void rp_sector_lights();
+    void rp_cull_init();
+    void rp_cull_main();
+#if RENDER != R_R2
+    void rp_cull_rain();
+#endif
+    void rp_cull_sun();
+
+    // Render (r2_R_render.cpp)
+    void rp_zprefill();
+    void rp_sync();
+    void rp_scene_prepare();
+    void rp_gbuffer();
+    void rp_light_vis();
+    void rp_gbuffer_late();
+    void rp_hud_ui();
+    void rp_wallmarks();
+    void rp_flush_occq();
+    void rp_msaa_edges();
+    void rp_rain_sync();
+    void rp_light_only();
+    void rp_sun();
+    void rp_self_illum();
+    void rp_lights();
+    void rp_combine();
 };
 
 extern CRender RImplementation;

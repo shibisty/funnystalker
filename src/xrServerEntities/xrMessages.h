@@ -223,6 +223,11 @@ enum : u32
     // (действие по клавише, начало, конец) и «подсказка закрыта» (xrGame/mp/protocol/tutorial.h).
     // Клиент -> сервер, dest = актёр игрока. Показ - команда вида GE_PLAYER_PRESENT.
     GE_PLAYER_TUTORIAL,
+
+    // net372 (W3): ветер вручную для проверок (консоль world_wind) - скорость, куда дует, порывы
+    // (xrGame/mp/protocol/world_wind.h). Клиент -> сервер, dest = актёр игрока; клиентам ветер
+    // уходит в пакете времени.
+    GE_PLAYER_WORLD_WIND,
 };
 
 enum EGameMessages : u32

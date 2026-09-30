@@ -55,6 +55,7 @@
 #include "xrCore/_vector3d_ext.h"
 #include "debug/ai/debug_text_tree.h"
 #include "xrPhysics/IPHWorld.h"
+#include "xrEngine/world/World.h" // net375: примятие травы
 
 #ifdef DEBUG
 #include "debug/debug_renderer.h"
@@ -493,6 +494,11 @@ void CCustomMonster::UpdateCL()
     START_PROFILE("CustomMonster/client_update/inherited")
     inherited::UpdateCL();
     STOP_PROFILE
+
+    // net375: трава под ногами НПС и мутантов приминается (картинка, xrEngine/world); радиус - от
+    // размера модели (тушкан - меньше, псевдогигант - больше)
+    if (g_Alive())
+        world::instance().add_bender(ID(), Position(), std::clamp(Radius() * 0.5f, 0.35f, 1.5f));
 
 #ifdef DEBUG
     if (animation_movement())

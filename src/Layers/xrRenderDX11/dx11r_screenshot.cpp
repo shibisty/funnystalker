@@ -213,4 +213,52 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
 _end_:
     _RELEASE(pSrcTexture);
 }
+
+// net355 (r__step): цель - в RGBA16F, строки сверху вниз. MSAA DirectXTex разрешает сам;
+// sRGB читается как хранится (MakeLinear - без перевода гаммы), как в GL.
+bool CRender::step_read_rt(CRT& rt, xr_vector<u16>& rgba16f, u32& width, u32& height)
+{
+    ID3DResource* resource = nullptr;
+    if (rt.pSurface)
+    {
+        resource = rt.pSurface;
+        resource->AddRef();
+    }
+    else if (rt.pRT)
+        rt.pRT->GetResource(&resource);
+    if (!resource)
+        return false;
+
+    DirectX::ScratchImage image;
+    const HRESULT hr = CaptureTexture(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID), resource, image);
+    _RELEASE(resource);
+    if (FAILED(hr))
+    {
+        Msg("! r__step: CaptureTexture failed (0x%08x)", u32(hr));
+        return false;
+    }
+
+    DirectX::Image src = *image.GetImage(0, 0, 0);
+    DirectX::ScratchImage converted;
+    if (src.format != DXGI_FORMAT_R16G16B16A16_FLOAT)
+    {
+        const DXGI_FORMAT stored = src.format;
+        src.format = DirectX::MakeLinear(src.format);
+        if (FAILED(Convert(src, DXGI_FORMAT_R16G16B16A16_FLOAT, DirectX::TEX_FILTER_DEFAULT,
+                DirectX::TEX_THRESHOLD_DEFAULT, converted)))
+        {
+            Msg("! r__step: can't convert DXGI format %u to RGBA16F", u32(stored));
+            return false;
+        }
+        src = *converted.GetImage(0, 0, 0);
+    }
+
+    width = u32(src.width);
+    height = u32(src.height);
+    rgba16f.resize(size_t(width) * height * 4);
+    const size_t row = size_t(width) * 4 * sizeof(u16);
+    for (u32 y = 0; y < height; ++y)
+        CopyMemory(reinterpret_cast<u8*>(rgba16f.data()) + y * row, src.pixels + y * src.rowPitch, row);
+    return true;
+}
 } // namespace xray::render::RENDER_NAMESPACE

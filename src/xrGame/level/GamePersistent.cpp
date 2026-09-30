@@ -46,15 +46,31 @@
 #endif // _EDITOR
 
 #include "xrEngine/xr_level_controller.h"
+#include "xrEngine/world/World.h" // net371
 
 // Единственный реализатор IRenderResettable. Живёт столько же, сколько игровой
 // модуль: смена рендера может случиться в любой момент, а регистрация в реестре
 // дешёвая и ничего не делает, пока свопа нет.
 static CRendererSwitchHolder s_renderer_switch_holder;
 
+// net373 (W3): ветер мира по лёгким телам Jolt - только там, где мир настоящий (сервер,
+// одиночная игра): у клиента тела ведёт сервер. Доля «снаружи» - проба мира (W2).
+static float wind_exposure(const Fvector& point, void*)
+{
+    if (!g_pGameLevel || !OnServer())
+        return 0.f;
+    // net375: проба - на метр выше центра тела: от земли горизонтальные лучи пробы упираются в
+    // кочки и бордюры, и открытое поле выходит «помещением».
+    Fvector above = point;
+    above.y += 1.f;
+    return world::instance().outdoor_at(above);
+}
+
 CGamePersistent::CGamePersistent()
 {
     ZoneScoped;
+
+    ph_set_wind_exposure(&wind_exposure, nullptr); // net373
 
     RenderReset_Register(&s_renderer_switch_holder);
 
@@ -77,8 +93,9 @@ CGamePersistent::CGamePersistent()
     }
 
     eQuickLoad = Engine.Event.Handler_Attach("Game:QuickLoad", this);
-    const Fvector3* DofValue = Console->GetFVectorPtr("r2_dof");
-    SetBaseDof(*DofValue);
+    // net360: r2_dof заводит рендер; у рендера без неё (null до net360) - не падать
+    if (const Fvector3* DofValue = Console->GetFVectorPtr("r2_dof"))
+        SetBaseDof(*DofValue);
 }
 
 CGamePersistent::~CGamePersistent()
@@ -241,7 +258,15 @@ void CGamePersistent::WeathersUpdate()
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
         BOOL bIndoor = TRUE;
         if (actor)
-            bIndoor = actor->renderable_ROS()->get_luminocity_hemi() < 0.05f;
+        {
+            // net371 (W2): «внутри» - по пробе мира в точке головы (была полусфера
+            // ROS актёра: рендер, на сервере без картинки - ничего); проба ещё не
+            // готова (бюджет кадра) - как раньше, по ROS.
+            Fvector head = actor->Position();
+            head.y += 1.5f;
+            const float outdoor = world::instance().outdoor_at(head);
+            bIndoor = outdoor >= 0.f ? outdoor < 0.2f : actor->renderable_ROS()->get_luminocity_hemi() < 0.05f;
+        }
 
         if (CEnvAmbient* env_amb = Environment().CurrentEnv.env_ambient)
         {

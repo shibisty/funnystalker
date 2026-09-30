@@ -1236,21 +1236,50 @@ void CPHActorCharacter::SetBox(const dVector3& sizes)
 // права на проникновение (статика уровня, предметы, трупы, машины, персонажи). Раньше - ODE
 // (ActivateBoxDynamic): предметы и трупы Jolt в ODE не видны - вставал под ящиком или машиной.
 // Размер капсулы - как в SetBox (радиус и высота цилиндра - как у CPHSimpleCharacter::SetBox)
-int CPHActorCharacter::TryBoxJolt(const Fvector& sizes)
+int CPHActorCharacter::TryBoxJolt(const Fvector& sizes, bool keep_top)
 {
     if (!m_jolt || !m_jolt->cv || !m_jolt->active)
         return -1;
+    SActorJoltMove& j = *m_jolt;
     const float radius = std::min(sizes.x, sizes.z) / 2.f;
     float cyl = sizes.y - 2.f * radius;
     if (cyl < 0.f)
         cyl = 0.01f;
     const float half = std::max((cyl - ph::character_top_cut(radius)) * 0.5f, 0.01f);
     static u32 logged = 0;
-    const bool fits = m_jolt->cv->set_capsule(radius, half, false);
+    // net375: в воздухе - верх капсулы на месте. Сдвиг ног - разница высот капсул (ноги - начало
+    // капсулы Jolt): присел - ноги вверх на ~0.6 м (новая капсула внутри прежней - место есть
+    // всегда), встал - вниз (проверка: под ногами может быть уступ - тогда не встаёт так).
+    float shift = 0.f;
+    Fvector feet{};
+    if (keep_top)
+    {
+        const float top_old = 2.f * j.half_now + 2.f * m_radius + ph::character_top_cut(m_radius);
+        const float top_new = 2.f * half + 2.f * radius + ph::character_top_cut(radius);
+        shift = top_old - top_new;
+        feet = j.cv->position();
+        j.cv->set_position(Fvector().set(feet.x, feet.y + shift, feet.z));
+    }
+    const bool fits = j.cv->set_capsule(radius, half, keep_top && shift > 0.f);
+    if (keep_top)
+    {
+        if (!fits)
+            j.cv->set_position(feet);
+        else if (_abs(shift) > EPS_L)
+        {
+            // тело ODE - за капсулой, иначе следующий шаг примет сдвиг за толчок (коррекцию)
+            const Fvector body = BodyPosition();
+            SetBodyPos(Fvector().set(body.x, body.y + shift, body.z));
+            j.body_target.y += shift;
+            // камера (IPosition) - на прежней высоте, догоняет за ph_mv_smooth
+            j.smooth = std::clamp(j.smooth - shift, -0.8f, 0.8f);
+        }
+    }
     if (logged < 16)
     {
         ++logged;
-        Msg("~ [ph] actor box jolt: height %.2f m -> %s", sizes.y, fits ? "fits" : "blocked");
+        Msg("~ [ph] actor box jolt: height %.2f m%s -> %s (feet %+.2f m)", sizes.y, keep_top ? " in air" : "",
+            fits ? "fits" : "blocked", fits ? shift : 0.f);
     }
     return fits ? 1 : 0;
 }

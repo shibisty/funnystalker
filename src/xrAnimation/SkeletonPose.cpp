@@ -421,7 +421,9 @@ void SkeletonPose::CalculateBones(BOOL bForceExact)
         // net232: имя - по визуалу, как раньше (CKinematics/CKinematicsAnimated).
         IKinematics* census_owner = m_host.HostKinematics(); // net233: у теста визуала нет
         frame_census::Scope census_scope("bones", census_owner ? typeid(*census_owner).name() : "SkeletonPose");
+        OnPoseBlendBegin(); // net330
         Bone_Calculate(bones->at(iRoot), &Fidentity);
+        OnPoseBlendEnd();
     }
 #ifdef DEBUG
     check_kinematics(this, m_host.HostDebugName().c_str());

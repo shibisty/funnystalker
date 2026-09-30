@@ -44,8 +44,40 @@ void CDetailManager::hw_Load_Geom()
     using namespace detail_manager;
 
     // Analyze batch-size
+#if defined(USE_DX11)
+    // net344: предел 256 регистров - наследие DX9 (61 экземпляр на вызов). Буфер констант DX11
+    // вмещает 4096 float4; 256 экземпляров = 1024 float4 = 16 КБ. На радиусе травы 200 это
+    // ~600 вызовов -> ~150-200. Шейдеру нужен массив array[256*4] (r3/deffer_detail_*_flat.vs);
+    // со старым (61*4) отрисовка сама откатится до 61 - см. hw_BatchLive.
+    hw_BatchSize = 256;
+#elif defined(USE_OGL)
+    // net353/354: для GL - массив uniform array[240*4] (gl/deffer_detail_*_flat.vs). 256 не
+    // влезает: на NVIDIA GL_MAX_VERTEX_UNIFORM_VECTORS = 1024 - ровно массив, без места для
+    // consts/wave/dir2D/матриц (C6020, шейдер заменяется заглушкой - трава пропадает).
+    // 240*4 = 960 + до 64 на прочие uniform. Со старым шейдером (61*4) пачка сужается по
+    // размеру uniform при первой отрисовке (glDetailManager_VS.cpp).
+    hw_BatchSize = 240;
+    {
+        GLint max_vs_vectors = 0;
+        glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &max_vs_vectors);
+        Msg("* [DETAILS] GL_MAX_VERTEX_UNIFORM_VECTORS(%d)", max_vs_vectors);
+        if (max_vs_vectors < GLint(hw_BatchSize * 4 + 64))
+            Msg("! [DETAILS] GL_MAX_VERTEX_UNIFORM_VECTORS(%d) < %zu: shaders gl/deffer_detail_*_flat.vs "
+                "may fail to compile", max_vs_vectors, hw_BatchSize * 4 + 64);
+    }
+    m_gl_no_array = false;
+    m_gl_checked.clear();
+#else
     hw_BatchSize = (u32(HW.Caps.geometry.dwRegisters) - c_hdr) / c_size;
     clamp<size_t>(hw_BatchSize, 0, 64);
+#endif
+    // индексы 16-битные: копии одной модели не должны выйти за 65536 вершин
+    for (const CDetail* D : objects)
+    {
+        if (D->number_vertices > 0 && hw_BatchSize * D->number_vertices > 65536)
+            hw_BatchSize = 65536 / D->number_vertices;
+    }
+    hw_BatchLive = hw_BatchSize;
     Msg("* [DETAILS] VertexConsts(%u), Batch(%zu)", u32(HW.Caps.geometry.dwRegisters), hw_BatchSize);
 
     // Pre-process objects

@@ -73,6 +73,10 @@ public:
         u32 id; // ID модельки
         SlotItemVec items; // список кустиков
         SlotItemVec r_items[3]; // список кустиков for render
+        // net345: те же кусты r_items[k] подряд - готовые константы экземпляра, 4 float4 на
+        // куст (строки матрицы с масштабом, цвет), как их пишет hw_Render_dump. Считаются на
+        // воркере вместе с r_items (раз в 15-30 кадров на слот), отправка их только копирует
+        xr_vector<Fvector4> r_packed[3];
     };
 
     enum SlotType : u32
@@ -139,6 +143,16 @@ public:
     float m_time_pos;
     float m_global_time_old;
 
+    // net375 (W3): ветер мира и примятие - константы шейдера травы (deffer_detail_w_flat.vs):
+    // wind_bias - наклон по ветру (xz) и сила примятия (w); benders - кто приминает (xyz - ноги,
+    // w - радиус, 0 - пусто). Старый шейдер их не знает - set_c молча пропускает.
+    static constexpr u32 detail_benders = 8;
+    Fvector4 m_wind_bias{};
+    float m_wind_tempo{ 1.f }; // net376: частота качания от силы ветра (считает hw_Wind, берёт следующий кадр)
+    Fvector4 m_benders[detail_benders]{};
+    void hw_Wind(float tm_rot1, float tm_rot2, Fvector4& dir1, Fvector4& dir2);
+    void hw_SetWind(CBackend& cmd_list) const;
+
     IReader* dtFS;
     DetailHeader dtH;
     DetailSlot* dtSlots; // note: pointer into VFS
@@ -146,6 +160,11 @@ public:
 
     DetailVec objects;
     vis_list m_visibles[3]; // 0=still, 1=Wave1, 2=Wave2
+    // net345: параллельно m_visibles - указатели на SlotPart::r_packed (DX11 hw_Render_dump)
+    xr_vector<xr_vector<const xr_vector<Fvector4>*>> m_visibles_packed[3];
+    // net346: видимые части слотов по строкам кэша - строки считаются параллельно, затем
+    // сливаются в m_visibles по порядку строк (тот же порядок, что и в прежнем цикле)
+    xr_vector<xr_vector<SlotPart*>> m_vis_rows;
 
 #ifndef _EDITOR
     xrXRC xrc;
@@ -180,7 +199,17 @@ public:
 
     // Hardware processor
     ref_geom hw_Geom;
-    size_t hw_BatchSize;
+    size_t hw_BatchSize; // экземпляров в копиях модели в VB (раскладка буферов)
+    // net344: сколько экземпляров реально кладём в один вызов - не больше, чем вмещает массив
+    // констант `array` шейдера (старые шейдеры - 61*4); подбирается при первой отрисовке
+    size_t hw_BatchLive{};
+    u32 m_frame_instances{}; // net344: кустов за кадр (перепись details_inst)
+#if defined(USE_OGL)
+    xr_vector<Fvector4> m_gl_batch; // net352: константы пачки для glProgramUniform4fv (GL hw_Render_dump)
+    xr_vector<u32> m_gl_checked; // net353: программы GL, у которых размер array уже сверен с пачкой
+    void gl_check_batch(const R_constant& C);
+    bool m_gl_no_array{}; // net354: о шейдере без array (не собрался - заглушка) сказано в лог
+#endif
 
     VertexStagingBuffer hw_VB;
     IndexStagingBuffer hw_IB;

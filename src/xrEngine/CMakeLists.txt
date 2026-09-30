@@ -221,6 +221,16 @@ target_sources_grouped(
     StringTable/StringTable.h
 )
 
+# net370 (W1, doc/world_plan.md): мир - условия в точке без рендера.
+target_sources_grouped(
+    TARGET xrEngine
+    NAME "Engine\\Game API\\World"
+    FILES
+    world/World.cpp
+    world/World.h
+    world/WorldModel.h
+)
+
 target_sources_grouped(
     TARGET xrEngine
     NAME "General"
@@ -320,6 +330,8 @@ target_sources_grouped(
     IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
+    RenderDocCapture.cpp
+    RenderDocCapture.h
     StatGraph.cpp
     StatGraph.h
     Stats.cpp
@@ -406,6 +418,7 @@ target_include_directories(xrEngine
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
     "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
+    "${CMAKE_SOURCE_DIR}/Externals" # net332: renderdoc/renderdoc_app.h
 )
 
 target_link_libraries(xrEngine
@@ -426,6 +439,7 @@ target_link_libraries(xrEngine
     Ogg::Ogg
     Theora::Theora
     SDL2::SDL2
+    ${CMAKE_DL_LIBS} # net332: dlopen librenderdoc.so
 )
 
 target_compile_definitions(xrEngine

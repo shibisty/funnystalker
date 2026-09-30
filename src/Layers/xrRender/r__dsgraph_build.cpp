@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335
 
 #include "FHierrarhyVisual.h"
 #include "SkeletonCustom.h"
@@ -100,6 +101,21 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
     if (root && root->renderable_Invisible())
         return;
 
+    // net339: чужая доля - в карты не идёт, но коробку записываем как обычно (матрица
+    // дальнего каскада строится по всем отбрасывателям; сортируемые и следы не пишутся и так)
+    if (split_skip(pVisual))
+    {
+#if RENDER != R_R1
+        if (val_recorder && !sh->flags.bStrictB2F && !(sh->flags.bWmark && o.pmask_wmark))
+        {
+            Fbox3 temp;
+            temp.xform(pVisual->vis.box, xform);
+            val_recorder->push_back(temp);
+        }
+#endif
+        return;
+    }
+
     // strict-sorting selection
     if (sh->flags.bStrictB2F)
     {
@@ -192,6 +208,16 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
         return;
     if (!o.pmask[sh->flags.iPriority / 2])
         return;
+
+    // net339: чужая доля - только коробка в запись отбрасывателей (см. insert_dynamic)
+    if (split_skip(pVisual))
+    {
+#if RENDER != R_R1
+        if (val_recorder && !sh->flags.bStrictB2F && !(sh->flags.bWmark && o.pmask_wmark))
+            val_recorder->push_back(pVisual->vis.box);
+#endif
+        return;
+    }
 
     // strict-sorting selection
     if (sh->flags.bStrictB2F)
@@ -713,6 +739,7 @@ void R_dsgraph_structure::unload()
 void R_dsgraph_structure::build_subspace()
 {
     ZoneScoped;
+    RPHASE_CENSUS("cull"); // net335
 
     marker++; // !!! critical here
 

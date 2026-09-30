@@ -10,6 +10,7 @@
 #include "ozz/animation/offline/raw_skeleton.h"
 #include "ozz/animation/offline/skeleton_builder.h"
 #include "ozz/animation/runtime/animation.h"
+#include "ozz/animation/runtime/blending_job.h" // net330
 #include "ozz/animation/runtime/sampling_job.h"
 #include "ozz/animation/runtime/skeleton.h"
 #include "ozz/base/maths/soa_transform.h"
@@ -24,14 +25,47 @@ namespace xray::anim
 {
 namespace oa = ozz::animation;
 
-int psAnimOzz = 0;
+// net331 (M2.3): ozz по умолчанию - выборка и смешивание; X-Ray - запасной путь
+// (anim_ozz 0 / anim_ozz_blend 0 в консоли или ключ -anim_xray)
+int psAnimOzz = 1;
 int psAnimOzzBudget = 2;
+int psAnimOzzBlend = 1; // net330
+
+namespace
+{
+// net330: ключ целиком - "-anim_ozz" не должен срабатывать на "-anim_ozz_blend"
+bool has_key(const char* key)
+{
+    if (!Core.Params) // Params пуст без Core._initialize (тесты)
+        return false;
+    const size_t n = strlen(key);
+    for (const char* p = strstr(Core.Params, key); p; p = strstr(p + 1, key))
+    {
+        const char c = p[n];
+        if (c == 0 || c == ' ' || c == '\t')
+            return true;
+    }
+    return false;
+}
+
+// net331: -anim_xray - весь путь X-Ray (ключи и смешивание) независимо от сохранённых значений
+bool XRayForced()
+{
+    static const bool forced = has_key("-anim_xray");
+    return forced;
+}
+} // namespace
+
+bool OzzBlendingEnabled()
+{
+    static const bool from_command_line = has_key("-anim_ozz_blend");
+    return !XRayForced() && (psAnimOzzBlend != 0 || from_command_line);
+}
 
 bool OzzSamplingEnabled()
 {
-    // Params пуст без Core._initialize (тесты)
-    static const bool from_command_line = Core.Params && strstr(Core.Params, "-anim_ozz") != nullptr;
-    return psAnimOzz != 0 || from_command_line;
+    static const bool from_command_line = has_key("-anim_ozz");
+    return !XRayForced() && (psAnimOzz != 0 || from_command_line);
 }
 
 struct OzzSampler::Impl
@@ -397,5 +431,137 @@ void OzzMotionSet::Sample(OzzSampler& sampler, u16 motion, float time, CKey* out
             K.T.set(tx[lane], ty[lane], tz[lane]);
         }
     }
+}
+// ============================================================================
+// net330 (M2.1): смешивание позы на BlendingJob
+// ============================================================================
+struct OzzPoseBlend::Impl
+{
+    struct Layer
+    {
+        u8 channel{};
+        float weight{};
+        ozz::vector<ozz::math::SoaTransform> transform;
+        ozz::vector<ozz::math::SimdFloat4> joint_weights;
+    };
+    u16 bones{};
+    size_t soa{};
+    xr_vector<Layer> layers;
+    u32 used{};
+    ozz::vector<ozz::math::SoaTransform> rest, output;
+    xr_vector<oa::BlendingJob::Layer> job_layers;
+};
+
+OzzPoseBlend::OzzPoseBlend() : m_impl(std::make_unique<Impl>()) {}
+OzzPoseBlend::~OzzPoseBlend() = default;
+
+void OzzPoseBlend::Begin(u16 bones)
+{
+    Impl& I = *m_impl;
+    I.bones = bones;
+    I.soa = (size_t(bones) + 3) / 4;
+    I.used = 0;
+    // покой ozz (вес суставов ниже порога) не нужен: у каждой кости слоя вес не меньше 1e-4
+    I.rest.assign(I.soa, ozz::math::SoaTransform::identity());
+    I.output.resize(I.soa);
+}
+
+void OzzPoseBlend::AddLayer(u8 channel, const CKey* keys, const u8* mask, float weight)
+{
+    Impl& I = *m_impl;
+    if (I.used == I.layers.size())
+        I.layers.emplace_back();
+    Impl::Layer& L = I.layers[I.used++];
+    L.channel = channel;
+    // у X-Ray бленд с весом 0 в кости один - берётся как есть (MixInterlerp: один ключ - копия);
+    // у ozz слой с весом 0 пропускается и кость ушла бы в покой. Малый вес - то же, что у X-Ray
+    L.weight = std::max(weight, 1e-4f);
+    L.transform.resize(I.soa);
+    L.joint_weights.resize(I.soa);
+    alignas(16) float qx[4], qy[4], qz[4], qw[4], tx[4], ty[4], tz[4], w[4];
+    for (size_t s = 0; s < I.soa; ++s)
+    {
+        for (int lane = 0; lane < 4; ++lane)
+        {
+            const size_t b = s * 4 + lane;
+            if (b < I.bones && mask[b])
+            {
+                const CKey& K = keys[b];
+                qx[lane] = K.Q.x;
+                qy[lane] = K.Q.y;
+                qz[lane] = K.Q.z;
+                qw[lane] = K.Q.w;
+                tx[lane] = K.T.x;
+                ty[lane] = K.T.y;
+                tz[lane] = K.T.z;
+                w[lane] = 1.f;
+            }
+            else
+            {
+                qx[lane] = qy[lane] = qz[lane] = 0.f;
+                qw[lane] = 1.f;
+                tx[lane] = ty[lane] = tz[lane] = 0.f;
+                w[lane] = 0.f;
+            }
+        }
+        ozz::math::SoaTransform& T = L.transform[s];
+        T.rotation = ozz::math::SoaQuaternion::Load(ozz::math::simd_float4::LoadPtr(qx),
+            ozz::math::simd_float4::LoadPtr(qy), ozz::math::simd_float4::LoadPtr(qz),
+            ozz::math::simd_float4::LoadPtr(qw));
+        T.translation = ozz::math::SoaFloat3::Load(ozz::math::simd_float4::LoadPtr(tx),
+            ozz::math::simd_float4::LoadPtr(ty), ozz::math::simd_float4::LoadPtr(tz));
+        T.scale = ozz::math::SoaFloat3::one();
+        L.joint_weights[s] = ozz::math::simd_float4::LoadPtr(w);
+    }
+}
+
+bool OzzPoseBlend::Run(u8 channel, CKey* out)
+{
+    Impl& I = *m_impl;
+    I.job_layers.clear();
+    for (u32 i = 0; i < I.used; ++i)
+    {
+        const Impl::Layer& L = I.layers[i];
+        if (L.channel != channel)
+            continue;
+        oa::BlendingJob::Layer& J = I.job_layers.emplace_back();
+        J.weight = L.weight;
+        J.transform = ozz::make_span(L.transform);
+        J.joint_weights = ozz::make_span(L.joint_weights);
+    }
+    if (I.job_layers.empty())
+        return false;
+    oa::BlendingJob job;
+    job.threshold = 1e-6f;
+    job.layers = ozz::span<const oa::BlendingJob::Layer>(I.job_layers.data(), I.job_layers.size());
+    job.rest_pose = ozz::make_span(I.rest);
+    job.output = ozz::make_span(I.output);
+    const bool ok = job.Run();
+    VERIFY(ok);
+    if (!ok)
+        return false;
+    alignas(16) float qx[4], qy[4], qz[4], qw[4], tx[4], ty[4], tz[4];
+    for (size_t s = 0; s < I.soa; ++s)
+    {
+        const ozz::math::SoaTransform& T = I.output[s];
+        ozz::math::StorePtr(T.rotation.x, qx);
+        ozz::math::StorePtr(T.rotation.y, qy);
+        ozz::math::StorePtr(T.rotation.z, qz);
+        ozz::math::StorePtr(T.rotation.w, qw);
+        ozz::math::StorePtr(T.translation.x, tx);
+        ozz::math::StorePtr(T.translation.y, ty);
+        ozz::math::StorePtr(T.translation.z, tz);
+        for (int lane = 0; lane < 4; ++lane)
+        {
+            const size_t b = s * 4 + lane;
+            if (b >= I.bones)
+                break;
+            CKey& K = out[b];
+            K.Q.set(qw[lane], qx[lane], qy[lane], qz[lane]);
+            K.Q.normalize(); // NormalizeEst ozz - приближённая длина
+            K.T.set(tx[lane], ty[lane], tz[lane]);
+        }
+    }
+    return true;
 }
 } // namespace xray::anim

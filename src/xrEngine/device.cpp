@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrCore/frame_census.h" // net224
+#include "RenderDocCapture.h" // net332
 
 #include "Render.h"
 
@@ -316,17 +317,23 @@ void CRenderDevice::DoRender()
         const u64 t0 = render_split::now_us();
         {
             ZoneScopedN("Render process");
+            // net333: подписчики seqRender - сцена (scene/scene_post/ui размечены внутри),
+            // меню, курсор, статистика, демо-запись
+            RenderMarkerScope marker(GEnv.Render, "seq_render");
             seqRender.Process(); // all rendering is done here
         }
         const u64 t1 = render_split::now_us();
 
-        CalcFrameStats();
-        Statistic->Show();
+        {
+            RenderMarkerScope marker(GEnv.Render, "overlay"); // net333: статистика, ImGui, SDK
+            CalcFrameStats();
+            Statistic->Show();
 
-        ImGui::Render();
-        m_imgui_render->Render(ImGui::GetDrawData());
-        SdkImGuiProbe();
-        UpdateViewports();
+            ImGui::Render();
+            m_imgui_render->Render(ImGui::GetDrawData());
+            SdkImGuiProbe();
+            UpdateViewports();
+        }
         const u64 t2 = render_split::now_us();
 
         RenderEnd(); // Present goes here
@@ -453,7 +460,10 @@ void CRenderDevice::ProcessFrame()
     // Apply a pending runtime renderer switch at the frame boundary, before any
     // rendering for this frame starts (the swap tears down and rebuilds the
     // renderer's device).
-    if (Engine.External.HasPendingRendererSwitch())
+    // net332: RenderDoc - отложенный захват и новые файлы в лог; при rdoc_capture_on_switch
+    // своп ждёт кадр, чтобы снять кадр прежнего рендера
+    rdoc::OnFrame();
+    if (Engine.External.HasPendingRendererSwitch() && !rdoc::HoldRendererSwitch())
         Engine.External.ApplyPendingRendererSwitch();
 
     // net145: время вне замера. Безголовый сервер даёт 22 кадра в секунду при

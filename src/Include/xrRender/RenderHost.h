@@ -102,6 +102,22 @@ struct RenderDeviceStatistics
     }
 };
 
+// net375 (W3): ветер мира (xrEngine/world) для картинки - трава и листва. Тот же ветер, что
+// толкает лёгкие тела (net373) и слышит звук; у сервера и клиента одинаковый.
+struct RenderWind
+{
+    Fvector dir{ 0.f, 0.f, 1.f }; // куда дует, горизонтально, единичный
+    float speed{};                // м/с, с порывом
+    float mean{};                 // м/с, без порыва
+    bool valid{};                 // уровень есть, мир посчитан
+
+    // net376: частота качания травы и листвы от силы ветра: 2 м/с - x0.84, 10 - x1.8, 20 - x3 (предел)
+    [[nodiscard]] float tempo() const { return std::clamp(0.6f + 0.12f * speed, 0.6f, 3.f); }
+    // net376: размах листвы - как сила ветра на крону, ~ скорость²: 2 м/с - x0.78, 5 - x1.65,
+    // 10 - x3.9, 20 - x11.4 (предел 12)
+    [[nodiscard]] float sway() const { return std::min(0.4f + 0.15f * speed + 0.02f * speed * speed, 12.f); }
+};
+
 class XR_NOVTABLE IRenderHost
 {
 public:
@@ -177,6 +193,11 @@ public:
     virtual bool IsEnoughAddressSpaceAvailable() = 0;
     // Key binding text of a game action id (font escape GAME_ACTION_MARK); "" if none.
     virtual pcstr ActionBinding(u32 actionId) = 0;
+    // net375 (W3): ветер мира; нет уровня - valid = false.
+    virtual RenderWind WorldWind() = 0;
+    // net375: кто приминает траву (живые актёр, НПС, мутанты) - ближайшие к eye в пределах range:
+    // xyz - ноги, w - радиус. Возвращает число записанных (не больше max).
+    virtual u32 GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max) = 0;
 };
 
 // The host is installed by the engine into GEnv before any renderer module is

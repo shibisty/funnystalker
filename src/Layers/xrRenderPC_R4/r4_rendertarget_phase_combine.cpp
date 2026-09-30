@@ -13,6 +13,11 @@ void CRenderTarget::phase_combine()
     ZoneScoped;
     PIX_EVENT(phase_combine);
 
+    // net350 (B2.3): подфазы cb_* - маркер (RenderDoc, GPU: семья gpu_cb) и время ЦП (семья
+    // rp_combine); код между ними - прежний, в том же порядке. Пропущенная подфаза (нет AO,
+    // объёмного света, искажений, меню) не открывается - её работа не идёт вовсе.
+    RPhaseSteps steps(RImplementation);
+
     //	TODO: DX11: Remove half pixel offset
     bool _menu_pp = RHost().OnRenderPPUI_query();
 
@@ -26,6 +31,8 @@ void CRenderTarget::phase_combine()
         t_LUM_dest->surface_set(rt_LUM_pool[gpu_id * 2 + 1]->pSurface);
     }
 
+    if (s_hdao_cs || RImplementation.o.ssao_opt_data || RImplementation.o.ssao_blur_on)
+        steps.next("cb_ao"); // затенение окружения: HDAO / SSAO / уменьшенные данные
     if (s_hdao_cs)
     {
         phase_hdao();
@@ -43,6 +50,7 @@ void CRenderTarget::phase_combine()
         }
     }
 
+    steps.next("cb_sky"); // цели low/hi, небо и облака, трафарет, матрицы размытия в движении
     // low/hi RTs
     {
         // Clear to zero
@@ -100,6 +108,7 @@ void CRenderTarget::phase_combine()
     // Draw full-screen quad textured with our scene image
     if (!_menu_pp)
     {
+        steps.next("cb_combine1"); // освещение + G-буфер -> HDR, MSAA-выборки
         PIX_EVENT(combine_1);
         // Compute params
         EnvDescriptorData& envdesc = RHost().Environment().Descriptor();
@@ -226,6 +235,7 @@ void CRenderTarget::phase_combine()
     }
 
     // Forward rendering
+    steps.next("cb_forward"); // прозрачное: граф 1, порталы, сортированное, дождь, молнии, PP-UI
     {
         PIX_EVENT(Forward_rendering);
         u_setrt(RCache, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth); // LDR RT
@@ -241,9 +251,13 @@ void CRenderTarget::phase_combine()
     //	Igor: for volumetric lights
     //	combine light volume here
     if (m_bHasActiveVolumetric)
+    {
+        steps.next("cb_volumetric");
         phase_combine_volumetric();
+    }
 
     // Perform blooming filter and distortion if needed
+    steps.next("cb_bloom"); // резолв MSAA, bloom
     RCache.set_Stencil(FALSE);
 
     if (RImplementation.o.msaa)
@@ -267,6 +281,7 @@ void CRenderTarget::phase_combine()
             bDistort = FALSE;
         if (bDistort)
         {
+            steps.next("cb_distort");
             PIX_EVENT(render_distort_objects);
             u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth); // Now RT is a distortion mask
             RCache.ClearRT(rt_Generic_1_r, color_rgba(127, 127, 0, 127));
@@ -279,6 +294,7 @@ void CRenderTarget::phase_combine()
 
     RCache.set_Stencil(FALSE);
 
+    steps.next("cb_combine2"); // итоговая сборка: AA, размытие в движении, DOF, искажения
     // PP enabled ?
     //	Render to RT texture to be able to copy RT even in windowed mode.
     BOOL PP_Complex = u_need_PP();
@@ -409,15 +425,22 @@ void CRenderTarget::phase_combine()
 
     //	if FP16-BLEND !not! supported - draw flares here, overwise they are already in the bloom target
     /* if (!RImplementation.o.fp16_blend)*/
-    PIX_EVENT(LENS_FLARES);
-    RHost().Environment().RenderFlares(); // lens-flares
+    steps.next("cb_flares");
+    {
+        // net350: в блоке - иначе метка LENS_FLARES оставалась открытой до конца функции и
+        // накрывала следующие подфазы (аннотации D3D - стек)
+        PIX_EVENT(LENS_FLARES);
+        RHost().Environment().RenderFlares(); // lens-flares
+    }
 
     //	PP-if required
     if (PP_Complex)
     {
+        steps.next("cb_pp"); // постобработка
         PIX_EVENT(phase_pp);
         phase_pp();
     }
+    steps.end();
 
     //	Re-adapt luminance
     RCache.set_Stencil(FALSE);

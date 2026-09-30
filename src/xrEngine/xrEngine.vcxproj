@@ -79,6 +79,7 @@
     <ClInclude Include="ObjectAnimator.h" />
     <ClInclude Include="ObjectDump.h" />
     <ClInclude Include="PerformanceAlert.hpp" />
+    <ClInclude Include="RenderDocCapture.h" />
     <ClInclude Include="perlin.h" />
     <ClInclude Include="profiler.h" />
     <ClInclude Include="profiler_inline.h" />
@@ -93,6 +94,8 @@
     <ClInclude Include="Stats.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="StringTable\StringTable.h" />
+    <ClInclude Include="world\World.h" />
+    <ClInclude Include="world\WorldModel.h" />
     <ClInclude Include="Text_Console.h" />
     <ClInclude Include="thunderbolt.h" />
     <ClInclude Include="vis_common.h" />
@@ -161,6 +164,7 @@
     <ClCompile Include="ObjectAnimator.cpp" />
     <ClCompile Include="ObjectDump.cpp" />
     <ClCompile Include="PerformanceAlert.cpp" />
+    <ClCompile Include="RenderDocCapture.cpp" />
     <ClCompile Include="perlin.cpp" />
     <ClCompile Include="phdebug.cpp" />
     <ClCompile Include="profiler.cpp" />
@@ -175,6 +179,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="StringTable\StringTable.cpp" />
+    <ClCompile Include="world\World.cpp" />
     <ClCompile Include="Text_Console.cpp" />
     <ClCompile Include="Text_Console_WndProc.cpp" />
     <ClCompile Include="thunderbolt.cpp" />

@@ -67,6 +67,19 @@ XRSOUND_API extern float psSoundDeafness;
 // net211: звук идёт до слушателя d/343 с (snd_propagation 1/0) - попадание
 // в 50 м слышно через 0.15 с после выстрела, как в жизни.
 XRSOUND_API extern int psSoundPropagation;
+// net367: поглощение звука воздухом (miniaudio) - далёкий звук теряет высокие
+// частоты по ISO 9613-1 (snd_air_absorption: 0 - выкл, 1 - как в жизни,
+// 2 - как вдвое дальше).
+XRSOUND_API extern float psSoundAirAbsorption;
+// net370 (W1): условия воздуха в точке от мира (xrEngine/world) - температура,
+// °C, и влажность, %. Нет поставщика - 20 °C и 50 %.
+using SoundAirProvider = void (*)(const Fvector& P, float& temperature_c, float& humidity);
+XRSOUND_API void sound_set_air_provider(SoundAirProvider provider);
+// net375 (W3): ветер у слушателя, м/с (куда дует) - «тень» ветра (snd_wind_shadow). Нет
+// поставщика - штиль.
+using SoundWindProvider = void (*)(const Fvector& P, Fvector& wind);
+XRSOUND_API void sound_set_wind_provider(SoundWindProvider provider);
+XRSOUND_API extern float psSoundWindShadow; // net375: 0 - выкл, 1 - модель
 // net219: каналы выхода miniaudio (snd_channels): 0 - как у устройства,
 // 2 - стерео, 4 - квадро, 6 - 5.1, 8 - 7.1. Применяется snd_restart.
 XRSOUND_API extern int psSoundOutputChannels;

@@ -74,3 +74,9 @@ XRPHYSICS_API IPHWorld* physics_world();
 XRPHYSICS_API void create_physics_world(bool mt, CObjectSpace* os, CObjectList* lo);
 XRPHYSICS_API void destroy_physics_world();
 XRPHYSICS_API void destroy_object_space(CObjectSpace*& os);
+
+// net373 (W3): ветер мира по лёгким телам Jolt (ph_wind). Доля «снаружи» в точке тела ставит
+// игра (мир и роль сервера - в xrGame/xrEngine): 0 - в укрытии или ветер тут не считать (клиент -
+// телами владеет сервер), < 0 - неизвестно. Нет поставщика - ветра по телам нет.
+using PHWindExposure = float (*)(const Fvector& point, void* ctx);
+XRPHYSICS_API void ph_set_wind_exposure(PHWindExposure exposure, void* ctx);

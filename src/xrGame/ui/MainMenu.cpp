@@ -457,6 +457,7 @@ void CMainMenu::OnRender()
     if (m_Flags.test(flGameSaveScreenshot))
         return;
 
+    RenderMarkerScope marker(GEnv.Render, "main_menu"); // net333
     GEnv.Render->RenderMenu();
     if (!OnRenderPPUI_query())
     {

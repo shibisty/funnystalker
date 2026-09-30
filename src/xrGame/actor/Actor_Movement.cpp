@@ -28,6 +28,12 @@ static const float s_fJumpTime = 0.3f;
 static const float s_fJumpGroundTime = 0.1f; // для снятия флажка Jump если на земле
 const float s_fFallTime = 0.2f;
 
+// net374: окно нажатия прыжка до приземления, мс (консоль g_jump_buffer).
+int g_jump_buffer_ms = 100;
+// net375: присед в воздухе - верх капсулы на месте, ноги вверх (прыжок с приседом, как в CS2;
+// консоль g_air_crouch, 0 - как было: в воздухе не приседает).
+int g_air_crouch = 1;
+
 IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, Fvector& right)
 {
     right.crossproduct(dir, updir); //. <->
@@ -200,7 +206,10 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
     {
         if ((mstate_real & mcCrouch) && ((0 == (mstate_wf & mcCrouch)) || mstate_real & mcClimb))
         {
-            if (character_physics_support()->movement()->ActivateBoxDynamic(0))
+            // net375: в воздухе - сначала ноги вниз (голова на месте); под ногами уступ - как на земле
+            CPHMovementControl* movement = character_physics_support()->movement();
+            const bool air = g_air_crouch && movement->Environment() == CPHMovementControl::peInAir;
+            if ((air && movement->ActivateBoxAir(0)) || movement->ActivateBoxDynamic(0))
             {
                 mstate_real &= ~mcCrouch;
             }
@@ -265,7 +274,11 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
     if (curr_env == CPHMovementControl::peOnGround || curr_env == CPHMovementControl::peAtWall)
     {
         // crouch
-        if ((0 == (mstate_real & mcCrouch)) && (mstate_wf & mcCrouch))
+        // net375: прыжок с приседом - нажали вместе: сначала прыжок, присед - уже в воздухе
+        // (ноги вверх); на земле, пока прыжок в силе (mcJump), не приседает
+        const bool jumping = g_air_crouch && ((mstate_wf | mstate_real) & mcJump) &&
+            character_physics_support()->movement()->JoltMove();
+        if ((0 == (mstate_real & mcCrouch)) && (mstate_wf & mcCrouch) && !jumping)
         {
             if (mstate_real & mcClimb)
             {
@@ -288,8 +301,18 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         // jump
         m_fJumpTime -= dt;
 
+        // net374: одно нажатие - один прыжок. Держат клавишу - после приземления больше не прыгает
+        // (банни-хоп - техника: нажать в момент приземления). Нажатие старше g_jump_buffer_ms к
+        // касанию земли сгорает.
+        if ((mstate_wf & mcJump) && Device.dwTimeGlobal - m_jump_press_time > u32(g_jump_buffer_ms))
+        {
+            mstate_wishful &= ~mcJump;
+            mstate_wf &= ~mcJump;
+        }
+
         if (CanJump() && (mstate_wf & mcJump))
         {
+            mstate_wishful &= ~mcJump; // net374: нажатие израсходовано
             CBackpack* backpack = GetBackpack();
             if (backpack)
                 m_fJumpSpeed *= backpack->m_fJumpSpeed;
@@ -427,6 +450,13 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             } // scale>EPS
         } //(mstate_real&mcAnyMove)
     } // peOnGround || peAtWall
+    // net375: присед в воздухе (прыжок с приседом, как в CS2): капсула Jolt сжимается к голове -
+    // ноги поднимаются на ~0.6 м, так запрыгивают на уступ выше обычного прыжка
+    else if (g_air_crouch && curr_env == CPHMovementControl::peInAir && !(mstate_real & (mcCrouch | mcClimb)) &&
+        (mstate_wf & mcCrouch) && character_physics_support()->movement()->ActivateBoxAir(2))
+    {
+        mstate_real |= mcCrouch;
+    }
 
     if (IsGameTypeSingle() && cam_eff_factor > EPS)
     {
@@ -1009,6 +1039,7 @@ float CActor::MaxWalkWeight() const
     return max_w;
 }
 #include "items/artefacts/Artefact.h"
+
 float CActor::get_additional_weight() const
 {
     float res = 0.0f;

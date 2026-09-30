@@ -21,9 +21,12 @@
     <ClCompile Include="test_sound_mixer.cpp" />
     <ClCompile Include="test_frame_census.cpp" />
     <ClCompile Include="test_skeleton.cpp" />
+    <ClCompile Include="test_null_models.cpp" />
+    <ClCompile Include="..\Layers\xrRenderNull\NullModels.cpp" />
     <ClCompile Include="test_physics_jolt.cpp" />
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
+    <ClCompile Include="test_world.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
@@ -31,6 +34,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="tests.h" />
+    <ClInclude Include="..\Layers\xrRenderNull\NullModels.h" />
     <ClInclude Include="..\xrGame\mp\core\expect.h">
       <Filter>mp</Filter>
     </ClInclude>

@@ -4,10 +4,12 @@
 uniform float4 		consts; // {1/quant,1/quant,diffusescale,ambient}
 uniform float4 		wave; 	// cx,cy,cz,tm
 uniform float4 		dir2D; 
+uniform float4 		wind_bias;	// net375: xz - lean along the world wind, w - trample strength
+uniform float4 		benders[8];	// net375: who tramples the grass: xyz - feet, w - radius (0 - none)
 //uniform float4 		array	[200] : register(c12);
 //tbuffer DetailsData
 //{
-	uniform float4 		array[61*4];
+	uniform float4 		array[240*4]; // net354: 240 instances per draw (256*4 exceeds GL_MAX_VERTEX_UNIFORM_VECTORS 1024 on NVIDIA) (engine falls back to the array size with an old shader)
 //}
 
 v2p_flat 	_main (v_detail v)
@@ -33,8 +35,21 @@ v2p_flat 	_main (v_detail v)
 	float 	H 	= pos.y - base;			// height of vertex (scaled)
 	float 	frac 	= v.misc.z*consts.x;		// fractional
 	float 	inten 	= H * dp;
-	float2 	result	= calc_xz_wave	(dir2D.xz*inten,frac);
-	pos		= float4(pos.x+result.x, pos.y, pos.z+result.y, 1);
+	float2 	result	= calc_xz_wave	(dir2D.xz*inten + wind_bias.xz*H,frac);	// net375: + lean along the wind
+	// net375: trampling - grass near the feet bends away from them and lies down
+	float2 	push	= float2(0.0, 0.0);
+	float 	lay	= 0.0;
+	for (int b = 0; b < 8; ++b)
+	{
+		float2 	d	= pos.xz - benders[b].xz;
+		float 	dist	= length(d);
+		float 	r	= max(benders[b].w, 0.001);
+		float 	k	= saturate(1.0 - dist/r) * step(abs(pos.y - benders[b].y), 2.0) * step(0.001, benders[b].w);
+		push	+= d/max(dist, 0.05) * k;
+		lay	= max(lay, k);
+	}
+	float 	tr	= H*frac*wind_bias.w;
+	pos		= float4(pos.x+result.x+push.x*tr*0.8, pos.y-lay*tr*0.6, pos.z+result.y+push.y*tr*0.8, 1);
 
 	// Normal in world coords
 	float3 	norm;	//	= float3(0,1,0);

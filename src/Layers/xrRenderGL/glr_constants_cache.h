@@ -219,6 +219,24 @@ public:
         set(C, L, x, y, z, w);
     }
 
+    // net352: подряд count элементов float4-массива с элемента e - один вызов GL вместо count
+    // (элементы массива uniform занимают соседние location). Для массивов экземпляров (трава).
+    ICF void seta(R_constant* C, u32 e, const Fvector4* A, u32 count)
+    {
+        VERIFY(RC_float == C->type);
+        R_constant_load L;
+        if (C->destination & RC_dest_pixel) { L = C->ps; }
+        if (C->destination & RC_dest_vertex) { L = C->vs; }
+        if (C->destination & RC_dest_geometry) { L = C->gs; }
+        if (C->destination & RC_dest_all) { L = C->pp; }
+        VERIFY(RC_1x4 == L.cls);
+        L.location += e;
+        if (GLAD_GL_ARB_separate_shader_objects)
+            CHK_GL(glProgramUniform4fv(L.program, L.location, GLsizei(count), (const float*)A));
+        else
+            CHK_GL(glUniform4fv(L.location, GLsizei(count), (const float*)A));
+    }
+
     // TODO: OGL: Implement constant caching through UBOs
     ICF void flush() { }
 };

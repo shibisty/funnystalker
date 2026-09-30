@@ -6,6 +6,22 @@
 // extern	class CPHWorld	*ph_world;
 #include "xrPhysics/IPHCharacter.h" // net240: было PHCharacter.h (ODE)
 #include "xrPhysics/IPhysicsShellHolder.h"
+// net375: см. PHMovementControl.h. Присел в воздухе - ноги вверх (капсула внутри прежней, место
+// есть всегда); встал - ноги вниз, если под ними свободно (иначе - ActivateBoxDynamic, как на земле).
+bool CPHMovementControl::ActivateBoxAir(u32 id)
+{
+    if (!CharacterExist() || m_character->PhysicsRefObject()->ObjectPPhysicsShell())
+        return false;
+    if (BoxID() == id)
+        return true;
+    const Fvector size = {boxes[id].x2 - boxes[id].x1, boxes[id].y2 - boxes[id].y1, boxes[id].z2 - boxes[id].z1};
+    if (m_character->TryBoxJolt(size, true) != 1)
+        return false;
+    ActivateBox(id);
+    trying_times[id] = u32(-1);
+    return true;
+}
+
 bool CPHMovementControl::ActivateBoxDynamic(
     u32 id, int num_it /*=8*/, int num_steps /*5*/, float resolve_depth /*=0.01f*/)
 {

@@ -182,8 +182,11 @@ void IGame_Level::OnRender()
     // if (_abs(Device.fTimeDelta)<EPS_S) return;
 
     // Level render, only when no client output required
-    GEnv.Render->Calculate();
-    GEnv.Render->Render();
+    {
+        RenderMarkerScope marker(GEnv.Render, "scene"); // net333: отсечение + сцена до постобработки
+        GEnv.Render->Calculate();
+        GEnv.Render->Render();
+    }
 
     // Font
     // pApp->pFontSystem->SetSizeI(0.023f);

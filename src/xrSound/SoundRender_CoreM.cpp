@@ -85,6 +85,7 @@ void CSoundRender_CoreM::release_device()
     m_echo_sent = false; // net210
     m_echo_time = -1.f;
     m_reverb_sent = false;
+    m_air_sent = -1.f; // net367: новому микшеру - заново
 }
 
 void CSoundRender_CoreM::set_master_volume(float f)
@@ -110,9 +111,24 @@ sound_reverb::Params to_reverb(const CSoundRender_Environment& e, float outdoor)
 {
     // net211: снаружи хвост диффузный (листва, неровности): у open_space
     // диффузия 0.27, и сеть задержек звенела - «металличность» (прогон 26.09).
-    const float diffusion = e.EnvironmentDiffusion + (1.f - e.EnvironmentDiffusion) * std::clamp(outdoor, 0.f, 1.f);
-    sound_reverb::Params p = sound_reverb::from_eax(e.Room, e.RoomHF, e.DecayTime, e.DecayHFRatio, e.Reflections,
-        e.ReflectionsDelay, e.Reverb, e.ReverbDelay, e.EnvironmentSize, diffusion, e.RoomRolloffFactor);
+    const float o = std::clamp(outdoor, 0.f, 1.f);
+    const float diffusion = e.EnvironmentDiffusion + (1.f - e.EnvironmentDiffusion) * o;
+    // net368: снаружи - без «бочки». Сеть задержек реверба (линии 31-71 мс) с
+    // хвостом open_space 2.5 с звучит как большой закрытый зал: под открытым
+    // небом диффузного поля нет. Раскат дают далёкие стены и опушки (эхо
+    // net210, оно же будит этот реверб), а хвост - короткое глухое рассеяние
+    // листвой и землёй: затухание до outdoor_decay, ВЧ гаснут втрое быстрее,
+    // уровень -4 дБ. Вместе с короче хвостом (энергия хвоста OpenAL Soft
+    // по времени затухания: 2.5 с -1.4 дБ, 1.2 с -6.4) это ~-9 дБ - почти
+    // снята поправка +10 пресетов снаружи (net204), подобранная до эха.
+    constexpr float outdoor_decay = 1.2f;
+    constexpr float outdoor_hf_ratio = 0.35f;
+    constexpr float outdoor_level_mb = -400.f;
+    const float decay = e.DecayTime + (std::min(e.DecayTime, outdoor_decay) - e.DecayTime) * o;
+    const float hf_ratio = e.DecayHFRatio + (std::min(e.DecayHFRatio, outdoor_hf_ratio) - e.DecayHFRatio) * o;
+    const float reverb_mb = e.Reverb + outdoor_level_mb * o;
+    sound_reverb::Params p = sound_reverb::from_eax(e.Room, e.RoomHF, decay, hf_ratio, e.Reflections,
+        e.ReflectionsDelay, reverb_mb, e.ReverbDelay, e.EnvironmentSize, diffusion, e.RoomRolloffFactor);
     p.outdoor = outdoor;
     return p;
 }
@@ -301,7 +317,18 @@ void CSoundRender_CoreM::update(const Fvector& P, const Fvector& D, const Fvecto
 {
     inherited::update(P, D, N, R);
     if (m_mixer)
+    {
         assign_buses(); // net207: до render - голоса возьмут шину в fill_parameters
+        // net367: поглощение воздухом - условия у слушателя (у источников те же,
+        // пока мира нет; различие по точкам - когда условия придут из xrWorld).
+        const float air = std::max(psSoundAirAbsorption, 0.f) * sound_air::distance_scale(air_conditions(P));
+        if (std::fabs(air - m_air_sent) > 1e-3f)
+        {
+            m_air_sent = air;
+            sound_mixer::set_air(m_mixer, air);
+        }
+        m_wind = wind_at(P); // net375
+    }
 
     // -snd_diag: раз в 5 с - нагрузка потока звука и недогрузки колец.
     if (!m_mixer || !sound_census_enabled() || m_stats_timer.GetElapsed_sec() < 5.f)

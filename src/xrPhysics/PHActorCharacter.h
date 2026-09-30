@@ -146,7 +146,7 @@ public:
     virtual void SetApplyGravity(BOOL flag);
     virtual void OnJoltWorldDestroy();
     virtual bool JoltMove();
-    int TryBoxJolt(const Fvector& sizes) override; // net303
+    int TryBoxJolt(const Fvector& sizes, bool keep_top = false) override; // net303, net375
 
 private:
     virtual void ValidateWalkOn();

@@ -11,6 +11,7 @@
 #include "IGame_Level.h"
 #include "xrCDB/xr_area.h"
 #include "xr_object.h"
+#include "world/World.h" // net375
 #endif
 
 // Warning: duplicated in dxRainRender
@@ -63,7 +64,15 @@ void CEffect_Rain::Born(Item& dest, float radius)
     float k = g_pGamePersistent->Environment().CurrentEnv.wind_velocity * gust / drop_max_wind_vel;
     clamp(k, 0.f, 1.f);
     float pitch = drop_max_angle * k - PI_DIV_2;
-    axis.setHP(g_pGamePersistent->Environment().CurrentEnv.wind_direction, pitch);
+    float heading = g_pGamePersistent->Environment().CurrentEnv.wind_direction;
+    // net375 (W3): ветер капель - мира (у ключей погоды ЗП ветер 0 - капли падали отвесно):
+    // 20 м/с - наклон 30°
+    if (const world::World& w = world::instance(); w.valid())
+    {
+        pitch = deg2rad(30.f) * std::min(w.state().wind_speed / drop_max_wind_vel, 1.f) - PI_DIV_2;
+        heading = w.state().wind_direction;
+    }
+    axis.setHP(heading, pitch);
 
     Fvector& view = Device.vCameraPosition;
     float angle = ::Random.randF(0, PI_MUL_2);
@@ -72,7 +81,11 @@ void CEffect_Rain::Born(Item& dest, float radius)
     float x = dist * _cos(angle);
     float z = dist * _sin(angle);
     dest.D.random_dir(axis, deg2rad(drop_angle));
-    dest.P.set(x + view.x - dest.D.x * source_offset, source_offset + view.y, z + view.z - dest.D.z * source_offset);
+    // net376: сдвиг против ветра - на весь путь капли до высоты глаз (source_offset / |D.y|), чтобы
+    // на высоте камеры она попала в круг source_radius. Было D.xz * source_offset - для 10° почти
+    // то же, а при косом дожде (net375, до 30°) капли рождались за кругом и заворачивались за спину.
+    const float fall = source_offset / std::max(-dest.D.y, 0.3f);
+    dest.P.set(x + view.x - dest.D.x * fall, source_offset + view.y, z + view.z - dest.D.z * fall);
     // dest.P.set (x+view.x,height+view.y,z+view.z);
     dest.fSpeed = ::Random.randF(drop_speed_min, drop_speed_max);
 

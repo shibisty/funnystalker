@@ -41,7 +41,7 @@ private:
 
 public:
     // Other
-    CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 2>& modules);
+    CApplication(pcstr commandLine, GameModule* game, const RendererModuleList& modules);
     ~CApplication();
 
     // Blocking loop, used by the standalone xrEngine.exe.

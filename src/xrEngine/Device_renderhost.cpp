@@ -8,6 +8,7 @@
 #include "GameFont.h"
 #include "xr_object.h"
 #include "xr_level_controller.h"
+#include "world/World.h" // net375
 
 // IRenderHost: game & level queries. This is the single place where the
 // renderer's questions meet the engine's globals; the renderer itself never
@@ -162,4 +163,24 @@ pcstr CRenderDevice::ActionBinding(u32 actionId)
         return "";
     pcstr binding = GetActionBinding(static_cast<EGameActions>(actionId));
     return binding ? binding : "";
+}
+
+// net375 (W3): ветер мира - трава и листва (Layers/xrRender: DetailManager, FTreeVisual).
+RenderWind CRenderDevice::WorldWind()
+{
+    RenderWind w;
+    const world::World& wd = world::instance();
+    if (!wd.valid())
+        return w;
+    const world::State& s = wd.state();
+    w.dir.setHP(s.wind_direction, 0.f); // как World::conditions_at
+    w.speed = s.wind_speed;
+    w.mean = s.wind_mean;
+    w.valid = true;
+    return w;
+}
+
+u32 CRenderDevice::GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max)
+{
+    return world::instance().benders(eye, range, out, max);
 }

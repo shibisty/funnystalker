@@ -45,6 +45,7 @@
     <ClInclude Include="SoundRender_Probe.h" />
     <ClInclude Include="SoundRender_Reverb.h" />
     <ClInclude Include="SoundRender_Echo.h" />
+    <ClInclude Include="SoundRender_Air.h" />
     <ClInclude Include="SoundRender_Layout.h" />
     <ClInclude Include="SoundRender_MiniaudioConfig.h" />
     <ClInclude Include="SoundRender_Params.h" />

@@ -75,11 +75,9 @@ void render_sun_old::init()
     report_sun_state("sun_old", true, sun_color, &context_id, 1);
 }
 
-void render_sun_old::render_sun()
+// net337/339: объём отсечения дальнего каскада от текущей камеры - прежнее начало render_sun
+void render_sun_old::far_cull_volume(CFrustum& cull_frustum, Fvector3& cull_COP, Fmatrix& cull_xform) const
 {
-    PIX_EVENT(render_sun);
-    XMMATRIX m_LightViewProj;
-
     // calculate view-frustum bounds in world space
     Fmatrix ex_project, ex_full;
     XMMATRIX ex_full_inverse;
@@ -94,10 +92,7 @@ void render_sun_old::render_sun()
 
     // Compute volume(s) - something like a frustum for infinite directional light
     // Also compute virtual light position and sector it is inside
-    CFrustum cull_frustum;
     xr_vector<Fplane> cull_planes;
-    Fvector3 cull_COP;
-    Fmatrix cull_xform;
     {
         // Lets begin from base frustum
         Fmatrix fullxform_inv;
@@ -159,36 +154,62 @@ void render_sun_old::render_sun()
         // full-xform
         cull_xform.mul(mdir_Project, mdir_View);
     }
+}
 
-    // Begin SMAP-render
-    xr_vector<Fbox3>& s_receivers = RImplementation.main_coarse_structure;
-    s_casters.reserve(s_receivers.size());
-
-    auto& dsgraph = RImplementation.get_context(context_id);
+// net339: наполнение графа отбрасывателями дальнего каскада (всеми или долей split_index из
+// split_count); record - записать коробки всех отбрасывателей в s_casters для матрицы
+void render_sun_old::far_build(R_dsgraph_structure& dsgraph, const CFrustum& cull_frustum, const Fvector3& cull_COP,
+    const Fmatrix& cull_xform, bool record, u32 split_count, u32 split_index)
+{
+    //		sun->svis.begin					();
+    dsgraph.o.phase = CRender::PHASE_SMAP;
+    dsgraph.r_pmask(true, RImplementation.o.Tshadows);
+    dsgraph.o.sector_id = RImplementation.get_largest_sector();
+    dsgraph.o.xform = cull_xform;
+    dsgraph.o.view_frustum = cull_frustum;
+    dsgraph.o.view_pos = cull_COP;
+    dsgraph.o.split_count = split_count;
+    dsgraph.o.split_index = split_index;
+    if (record)
     {
-        //		sun->svis.begin					();
-        dsgraph.o.phase = CRender::PHASE_SMAP;
-        dsgraph.r_pmask(true, RImplementation.o.Tshadows);
-        dsgraph.o.sector_id = RImplementation.get_largest_sector();
-        dsgraph.o.xform = cull_xform;
-        dsgraph.o.view_frustum = cull_frustum;
-        dsgraph.o.view_pos = cull_COP;
+        s_casters.reserve(RImplementation.main_coarse_structure.size());
         dsgraph.set_Recorder(&s_casters);
+    }
 
-        // Fill the database
-        dsgraph.build_subspace();
+    // Fill the database
+    dsgraph.build_subspace();
 
-        // IGNORE PORTALS
-        if (ps_r2_ls_flags.test(R2FLAG_SUN_IGNORE_PORTALS))
+    // IGNORE PORTALS
+    if (ps_r2_ls_flags.test(R2FLAG_SUN_IGNORE_PORTALS))
+    {
+        for (u32 s = 0; s < dsgraph.Sectors.size(); s++)
         {
-            for (u32 s = 0; s < dsgraph.Sectors.size(); s++)
-            {
-                CSector* S = dsgraph.Sectors[s];
-                dxRender_Visual* root = S->root();
-                dsgraph.add_static(root, cull_frustum, cull_frustum.getMask());
-            }
+            CSector* S = dsgraph.Sectors[s];
+            dxRender_Visual* root = S->root();
+            dsgraph.add_static(root, cull_frustum, cull_frustum.getMask());
         }
-        dsgraph.set_Recorder(nullptr);
+    }
+    dsgraph.set_Recorder(nullptr);
+    // контекст общий с ближним каскадом - доля только на это наполнение
+    dsgraph.o.split_count = 1;
+    dsgraph.o.split_index = 0;
+}
+
+// net339: матрица дальнего каскада (TSM, фокусировка) по записанным отбрасывателям и приёмникам
+// основного прохода; оба списка очищает. Прежняя середина render_sun
+void render_sun_old::far_matrix(const Fmatrix& cull_xform, Fmatrix& combine)
+{
+    XMMATRIX m_LightViewProj;
+    xr_vector<Fbox3>& s_receivers = RImplementation.main_coarse_structure;
+
+    // calculate view-frustum bounds in world space
+    Fmatrix ex_project, ex_full;
+    {
+        float _far_ = std::min(ps_r2_sun_far, RHost().Environment().Descriptor().far_plane);
+        // ex_project.build_projection	(deg2rad(RHost().View().fFOV/* *RHost().View().fASPECT*/),RHost().View().fASPECT,ps_r2_sun_near,_far_);
+        ex_project.build_projection(deg2rad(RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT, VIEWPORT_NEAR, _far_);
+        // VIEWPORT_NEAR
+        ex_full.mul(ex_project, RHost().View().mView);
     }
 
     //	Prepare to interact with D3DX code
@@ -468,50 +489,333 @@ void render_sun_old::render_sun()
     }
 
     // Finalize & Cleanup
-    XMStoreFloat4x4((XMFLOAT4X4*)&sun->X.D[SE_SUN_FAR].combine, m_LightViewProj);
+    XMStoreFloat4x4((XMFLOAT4X4*)&combine, m_LightViewProj);
     dbg_receivers = u32(s_receivers.size());
     dbg_casters = u32(s_casters.size());
     s_receivers.clear();
     s_casters.clear();
+}
 
+// net339: карта дальнего каскада - в слой slice, с матрицей combine. Прежний конец render_sun
+void render_sun_old::far_draw(
+    R_dsgraph_structure& dsgraph, u32 slice, far_draw_mode mode, const Fmatrix& combine, BOOL& transluent)
+{
     // Render shadow-map
     //. !!! We should clip based on shrinked frustum (again)
     {
         bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
         bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
             !dsgraph.mapSorted.empty();
-        report_smap_state("far ", bNormal, bSpecial, dsgraph.mapNormalPasses[0][0].size(),
-            dsgraph.mapMatrixPasses[0][0].size(), dsgraph.mapNormalPasses[1][0].size(),
-            dsgraph.mapMatrixPasses[1][0].size(), dsgraph.mapSorted.size());
-        if (bNormal || bSpecial)
+        if (mode == far_draw_mode::full)
         {
-            RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_FAR);
+            report_smap_state("far ", bNormal, bSpecial, dsgraph.mapNormalPasses[0][0].size(),
+                dsgraph.mapMatrixPasses[0][0].size(), dsgraph.mapNormalPasses[1][0].size(),
+                dsgraph.mapMatrixPasses[1][0].size(), dsgraph.mapSorted.size());
+        }
+        // net339: первая доля цикла чистит слой всегда - пустая доля не значит пустую карту;
+        // следующие доли дорисовывают в тот же слой без очистки
+        if (bNormal || bSpecial || mode == far_draw_mode::first)
+        {
+            auto* target = RImplementation.Target;
+            if (mode == far_draw_mode::next)
+            {
+                target->rt_smap_depth->set_slice_write(dsgraph.cmd_list.context_id, slice);
+                dsgraph.cmd_list.set_pass_targets(target->rt_smap_surf, nullptr, nullptr, target->rt_smap_depth);
+                dsgraph.cmd_list.set_Stencil(FALSE);
+            }
+            else
+                target->phase_smap_direct(dsgraph.cmd_list, sun, slice); // слой slice + очистка
             dsgraph.cmd_list.set_xform_world(Fidentity);
             dsgraph.cmd_list.set_xform_view(Fidentity);
-            dsgraph.cmd_list.set_xform_project(sun->X.D[SE_SUN_FAR].combine);
+            dsgraph.cmd_list.set_xform_project(combine);
             dsgraph.render_graph(0);
-            sun->X.D[SE_SUN_FAR].transluent = FALSE;
+            if (mode != far_draw_mode::next)
+                transluent = FALSE;
             if (bSpecial)
             {
-                sun->X.D[SE_SUN_FAR].transluent = TRUE;
-                RImplementation.Target->phase_smap_direct_tsh(dsgraph.cmd_list, sun, SE_SUN_FAR);
+                transluent = TRUE;
+                target->phase_smap_direct_tsh(dsgraph.cmd_list, sun, slice);
                 dsgraph.render_graph(1); // normal level, secondary priority
                 dsgraph.render_sorted(); // strict-sorted geoms
             }
         }
     }
+}
 
+void render_sun_old::far_state_capture(far_state_t& st) const
+{
+    const auto& view = RHost().View();
+    st.cam_pos = view.vCameraPosition;
+    st.cam_dir = view.vCameraDirection;
+    st.sun_dir = sun->direction;
+    st.fov = view.fFOV;
+    st.aspect = view.fASPECT;
+    st.far_dist = ps_r2_sun_far;
+    st.flags = ps_r2_ls_flags.get();
+    st.smap = RImplementation.Target->rt_smap_depth._get();
+}
+
+// Годится ли карта, построенная для was, для кадра now; nullptr - годится, иначе причина
+pcstr render_sun_old::far_state_miss(const far_state_t& was, const far_state_t& now) const
+{
+    // net338: fFOV/fASPECT камера сглаживает каждый кадр (CCameraManager::Update: x*dst + цель*src) -
+    // и в покое они гуляют на единицу младшего разряда. Точное сравнение давало промах "state"
+    // на каждом ~5-м кадре (прогон 29.09: 0.2-0.3 промаха на кадр при любом интервале).
+    // Допуск 0.01 град / 1e-4 - на порядки меньше порога поворота; зум бинокля его проходит.
+    if (was.smap != now.smap)
+        return "state_smap";
+    if (was.flags != now.flags)
+        return "state_flags";
+    if (_abs(was.fov - now.fov) > 0.01f)
+        return "state_fov";
+    if (_abs(was.aspect - now.aspect) > 1e-4f * was.aspect)
+        return "state_aspect";
+    if (was.far_dist != now.far_dist)
+        return "state_far";
+    // net341: сдвиг и поворот - раздельно, чтобы видеть, что из них сбрасывает карту
+    if (was.cam_pos.distance_to_sqr(now.cam_pos) > _sqr(ps_r2_sun_far_cache_move))
+        return "camera_move";
+    if (was.cam_dir.dotproduct(now.cam_dir) < _cos(deg2rad(ps_r2_sun_far_cache_turn)))
+        return "camera_turn";
+    if (was.sun_dir.dotproduct(now.sun_dir) < _cos(deg2rad(0.1f)))
+        return "sun";
+    return nullptr;
+}
+
+// net341: насколько карта с матрицей combine покрывает то, что в этом кадре принимает тень
+// дальнего каскада: max(|x|,|y|) в пространстве карты по приёмникам основного прохода (обрезанным
+// видом до r2_sun_far, как в фокусировке far_matrix) и по гарантированной зоне у камеры.
+// <= 1 - всё на карте; > 1 - край вида за картой. Фокусировка подгоняет карту вплотную
+// к видимым приёмникам, поэтому у свежей карты ~1, и любой поворот выводит край за карту;
+// замер показывает, насколько далеко при данном пороге поворота. 99 - точка за центром
+// проекции TSM (w <= 0), покрытия нет.
+float render_sun_old::far_cover_extent(const Fmatrix& combine) const
+{
+    const auto& view = RHost().View();
+    Fmatrix ex_project, ex_full;
+    const float _far_ = std::min(ps_r2_sun_far, RHost().Environment().Descriptor().far_plane);
+    ex_project.build_projection(deg2rad(view.fFOV), view.fASPECT, VIEWPORT_NEAR, _far_);
+    ex_full.mul(ex_project, view.mView);
+
+    DumbClipper clipper;
+    clipper.frustum.CreateFromMatrix(ex_full, FRUSTUM_P_ALL);
+    for (int p = 0; p < clipper.frustum.p_count; p++)
+    {
+        const Fplane& P = clipper.frustum.planes[p];
+        clipper.planes.emplace_back(XMFLOAT4(P.n.x, P.n.y, P.n.z, P.d));
+    }
+
+    float extent = 0.f;
+    const auto project = [&](const Fvector& p)
+    {
+        const float w = p.x * combine._14 + p.y * combine._24 + p.z * combine._34 + combine._44;
+        if (w <= EPS_S)
+        {
+            extent = 99.f;
+            return;
+        }
+        const float x = (p.x * combine._11 + p.y * combine._21 + p.z * combine._31 + combine._41) / w;
+        const float y = (p.x * combine._12 + p.y * combine._22 + p.z * combine._32 + combine._42) / w;
+        extent = std::max(extent, std::max(_abs(x), _abs(y)));
+    };
+
+    // приёмники - как DumbClipper::clipped_AABB, но с проверкой w
+    for (Fbox& bb : RImplementation.main_coarse_structure)
+    {
+        u32 mask = clipper.frustum.getMask();
+        switch (clipper.frustum.testAABB(&bb.vMin.x, mask))
+        {
+        case fcvNone: break;
+        case fcvFully:
+            for (int c = 0; c < 8; c++)
+            {
+                const auto p0 = clipper.point(bb, c);
+                project(*(const Fvector*)&p0);
+            }
+            break;
+        case fcvPartial:
+            for (int c0 = 0; c0 < 8; c0++)
+            {
+                for (int c1 = 0; c1 < 8; c1++)
+                {
+                    if (c0 == c1)
+                        continue;
+                    auto p0 = clipper.point(bb, c0);
+                    auto p1 = clipper.point(bb, c1);
+                    if (!clipper.clip(p0, p1))
+                        continue;
+                    project(*(const Fvector*)&p0);
+                    project(*(const Fvector*)&p1);
+                }
+            }
+            break;
+        }
+    }
+
+    // гарантированная зона у камеры - как в фокусировке
+    Fmatrix x_project, x_full, x_full_inverse;
+    x_project.build_projection(deg2rad(view.fFOV), view.fASPECT, VIEWPORT_NEAR, ps_r2_sun_near + tweak_guaranteed_range);
+    x_full.mul(x_project, view.mView);
+    XMStoreFloat4x4((XMFLOAT4X4*)&x_full_inverse, XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&x_full)));
+    for (const auto& corner : sun::corners)
+        project(wform(x_full_inverse, corner));
+    return extent;
+}
+
+// net337: кэш дальнего каскада - можно ли взять карту слоя far_cache.slice и её матрицу.
+// net339: при делении (split) выход интервала - не промах: свежая карта приходит из цикла
+pcstr render_sun_old::far_cache_miss(u32 frame, const far_state_t& now, bool split)
+{
+    far_cache_t& c = far_cache;
+    const u32 interval = u32(std::max(ps_r2_sun_far_interval, 1));
+    const bool gap = !c.valid || frame != c.last_frame + 1; // в прошлом кадре солнца не было
+    c.last_frame = frame;
+    pcstr miss = nullptr;
+    if (interval <= 1)
+        miss = "off";
+    else if (!RImplementation.o.support_rt_arrays)
+        miss = "no_rt_arrays"; // один слой на все каскады и прожекторы - прошлая карта затёрта
+    else if (gap)
+        miss = "gap";
+    else if (!split && frame - c.rendered_frame >= interval)
+        miss = "interval";
+    else
+        miss = far_state_miss(c.state, now);
+    if (frame_census::enabled())
+    {
+        frame_census::add_count("rp_sun_far", miss ? "cache_miss" : "cache_hit", 1);
+        if (miss && interval > 1)
+            frame_census::add_count("rp_sun_far", miss, 1); // почему нарисовали заново
+    }
+    return miss;
+}
+
+// Вся карта сразу - в слой, из которого читает накопление (как до net337)
+void render_sun_old::far_render_full(R_dsgraph_structure& dsgraph, u32 frame, const far_state_t& now)
+{
+    CFrustum cull_frustum;
+    Fvector3 cull_COP;
+    Fmatrix cull_xform;
+    far_cull_volume(cull_frustum, cull_COP, cull_xform);
+    far_build(dsgraph, cull_frustum, cull_COP, cull_xform, true, 1, 0);
+    far_matrix(cull_xform, sun->X.D[SE_SUN_FAR].combine);
+    far_draw(dsgraph, far_cache.slice, far_draw_mode::full, sun->X.D[SE_SUN_FAR].combine,
+        sun->X.D[SE_SUN_FAR].transluent);
+
+    far_cache.valid = true;
+    far_cache.rendered_frame = frame;
+    far_cache.state = now;
+    far_cycle.active = false; // недостроенная карта моложе этой уже не будет
+}
+
+// net339: шаг цикла - доля новой карты во второй слой; последняя доля меняет слои местами
+void render_sun_old::far_cycle_step(R_dsgraph_structure& dsgraph, u32 frame, const far_state_t& now, u32 count)
+{
+    far_cycle_t& cy = far_cycle;
+    if (cy.active && (cy.count != count || far_state_miss(cy.state, now)))
+    {
+        // камера ушла от начала цикла дальше порога - готовая карта не пригодилась бы
+        cy.active = false;
+        if (frame_census::enabled())
+            frame_census::add_count("rp_sun_far", "cycle_restart", 1);
+    }
+    if (!cy.active)
+    {
+        cy.active = true;
+        cy.phase = 0;
+        cy.count = count;
+        cy.slice = far_cache.slice == SE_SUN_FAR ? SE_SUN_MIDDLE : SE_SUN_FAR;
+        cy.started_frame = frame;
+        cy.state = now;
+        cy.transluent = FALSE;
+        far_cull_volume(cy.frustum, cy.cop, cy.xform);
+    }
+
+    const bool first = cy.phase == 0;
+    far_build(dsgraph, cy.frustum, cy.cop, cy.xform, first, count, cy.phase);
+    if (first)
+        far_matrix(cy.xform, cy.combine); // коробки записаны все, в граф попала только доля 0
+    else
+    {
+        // список приёмников основной проход наполняет каждый кадр - иначе он растёт
+        RImplementation.main_coarse_structure.clear();
+        s_casters.clear();
+    }
+    far_draw(dsgraph, cy.slice, first ? far_draw_mode::first : far_draw_mode::next, cy.combine, cy.transluent);
+
+    if (++cy.phase < count)
+        return;
+    // карта готова: она - текущая, прежний слой - под следующий цикл
+    far_cache.slice = cy.slice;
+    far_cache.rendered_frame = cy.started_frame;
+    far_cache.state = cy.state;
+    sun->X.D[SE_SUN_FAR].combine = cy.combine;
+    sun->X.D[SE_SUN_FAR].transluent = cy.transluent;
+    cy.active = false;
+    if (frame_census::enabled())
+        frame_census::add_count("rp_sun_far", "cycle_swap", 1);
+}
+
+void render_sun_old::render_sun()
+{
+    auto& dsgraph = RImplementation.get_context(context_id);
+    PIX_EVENT_CTX(dsgraph.cmd_list, render_sun); // net348: может идти на воркере - метка в свой контекст
+
+    // net337: карта дальнего каскада - новая или прошлая (r2_sun_far_interval);
+    // net339: новая - по частям (r2_sun_far_split), целиком - только при сбросе
+    const u32 frame = RHost().Frame().dwFrame;
+    const u32 interval = u32(std::max(ps_r2_sun_far_interval, 1));
+    const bool split = interval > 1 && ps_r2_sun_far_split && RImplementation.o.support_rt_arrays;
+    far_state_t now;
+    far_state_capture(now);
+
+    // net341: покрытие текущего вида готовой картой - только в замере (-frame_diag).
+    // net342: и только по r2_sun_far_cover 1 - расчёт стоит ~0,2 мс и сам сидит в rp_sun
+    float cover = -1.f;
+    if (ps_r2_sun_far_cover && frame_census::enabled() && far_cache.valid && interval > 1)
+    {
+        frame_census::Scope scope("rp_sun_far", "cover_calc");
+        cover = far_cover_extent(sun->X.D[SE_SUN_FAR].combine);
+    }
+
+    if (far_cache_miss(frame, now, split))
+        far_render_full(dsgraph, frame, now);
+    else if (split)
+        far_cycle_step(dsgraph, frame, now, interval);
+    else
+    {
+        far_cycle.active = false;
+        // список приёмников основной проход наполняет каждый кадр - иначе он растёт
+        RImplementation.main_coarse_structure.clear();
+        s_casters.clear();
+    }
+
+    if (cover >= 0.f && far_cache.rendered_frame != frame)
+    {
+        // кадр взял готовую карту: насколько её край отстаёт от вида (x100, 100 - вплотную)
+        frame_census::add_count("rp_sun_far", "cover_x100", u64(std::min(cover, 9.99f) * 100.f));
+        if (cover > 1.01f)
+            frame_census::add_count("rp_sun_far", "cover_out", 1);
+    }
+
+}
+
+// net348: накопление дальнего каскада - прежний конец render_sun, на основном потоке
+void render_sun_old::accumulate_far(R_dsgraph_structure& dsgraph)
+{
     // Accumulate
     RImplementation.Target->phase_accumulator(dsgraph.cmd_list);
 
+    // net339: слой текущей карты - до min/max (раньше min/max строился по слою, оставленному
+    // ближним каскадом) и до накопления
+    RImplementation.Target->rt_smap_depth->set_slice_read(far_cache.slice);
     if (RImplementation.Target->use_minmax_sm_this_frame())
     {
-        PIX_EVENT(SE_SUN_FAR_MINMAX_GENERATE);
+        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_FAR_MINMAX_GENERATE);
         RImplementation.Target->create_minmax_SM(dsgraph.cmd_list);
     }
 
-    PIX_EVENT(SE_SUN_FAR);
-    RImplementation.Target->rt_smap_depth->set_slice_read(SE_SUN_FAR);
+    PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_FAR);
     RImplementation.Target->accum_direct(dsgraph.cmd_list, SE_SUN_FAR);
 
     // Restore XForms
@@ -710,6 +1014,7 @@ void render_sun_old::render_sun_near()
         report_smap_state("near", bNormal, bSpecial, dsgraph.mapNormalPasses[0][0].size(),
             dsgraph.mapMatrixPasses[0][0].size(), dsgraph.mapNormalPasses[1][0].size(),
             dsgraph.mapMatrixPasses[1][0].size(), dsgraph.mapSorted.size());
+        near_rendered = bNormal || bSpecial;
         if (bNormal || bSpecial)
         {
             RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_NEAR);
@@ -717,8 +1022,7 @@ void render_sun_old::render_sun_near()
             dsgraph.cmd_list.set_xform_view(Fidentity);
             dsgraph.cmd_list.set_xform_project(sun->X.D[SE_SUN_NEAR].combine);
             dsgraph.render_graph(0);
-            if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS))
-                RImplementation.Details->Render(dsgraph.cmd_list);
+            // net348: трава в карту ближнего - в accumulate_near (основной поток)
             sun->X.D[SE_SUN_NEAR].transluent = FALSE;
             if (bSpecial)
             {
@@ -730,18 +1034,36 @@ void render_sun_old::render_sun_near()
         }
     }
 
-    // Accumulate
-    RImplementation.Target->phase_accumulator(dsgraph.cmd_list);
+}
 
-    if (RImplementation.Target->use_minmax_sm_this_frame())
+// net348: трава в карту ближнего и накопление ближнего каскада - основной поток
+void render_sun_old::accumulate_near(R_dsgraph_structure& dsgraph)
+{
+    auto* target = RImplementation.Target;
+    if (near_rendered && ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && RImplementation.Details)
     {
-        PIX_EVENT(SE_SUN_NEAR_MINMAX_GENERATE);
-        RImplementation.Target->create_minmax_SM(dsgraph.cmd_list);
+        // тот же слой без очистки: глубина травы ложится к уже нарисованным отбрасывателям
+        target->rt_smap_depth->set_slice_write(dsgraph.cmd_list.context_id, SE_SUN_NEAR);
+        dsgraph.cmd_list.set_pass_targets(target->rt_smap_surf, nullptr, nullptr, target->rt_smap_depth);
+        dsgraph.cmd_list.set_Stencil(FALSE);
+        dsgraph.cmd_list.set_xform_world(Fidentity);
+        dsgraph.cmd_list.set_xform_view(Fidentity);
+        dsgraph.cmd_list.set_xform_project(sun->X.D[SE_SUN_NEAR].combine);
+        RImplementation.Details->Render(dsgraph.cmd_list);
     }
 
-    PIX_EVENT(SE_SUN_NEAR);
-    RImplementation.Target->rt_smap_depth->set_slice_read(SE_SUN_NEAR);
-    RImplementation.Target->accum_direct(dsgraph.cmd_list, SE_SUN_NEAR);
+    // Accumulate
+    target->phase_accumulator(dsgraph.cmd_list);
+
+    if (target->use_minmax_sm_this_frame())
+    {
+        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR_MINMAX_GENERATE);
+        target->create_minmax_SM(dsgraph.cmd_list);
+    }
+
+    PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR);
+    target->rt_smap_depth->set_slice_read(SE_SUN_NEAR);
+    target->accum_direct(dsgraph.cmd_list, SE_SUN_NEAR);
 
     // Restore XForms
     dsgraph.cmd_list.set_xform_world(Fidentity);
@@ -755,8 +1077,24 @@ void render_sun_old::render_sun_filtered() const
         return;
     auto& dsgraph = RImplementation.get_context(context_id);
     RImplementation.Target->phase_accumulator(dsgraph.cmd_list);
-    PIX_EVENT(SE_SUN_LUMINANCE);
+    PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_LUMINANCE);
     RImplementation.Target->accum_direct(dsgraph.cmd_list, SE_SUN_LUMINANCE);
+}
+
+// net348: из rp_sync, когда отсечение основного прохода готово
+void render_sun_old::start_async()
+{
+    if (!o.active || record_task || !RImplementation.o.mt_render || !ps_r2_sun_old_mt)
+        return;
+    record_task = &TaskScheduler->AddTask([this]
+    {
+        g_rphase = "rp_sun"; // своя фаза воркера (thread_local): семьи переписи rp_sun_* с +w
+        {
+            frame_census::Scope census("rp_sun", "record");
+            record();
+        }
+        g_rphase = nullptr;
+    });
 }
 
 void render_sun_old::render()
@@ -764,9 +1102,40 @@ void render_sun_old::render()
     if (!o.active)
         return;
 
-    render_sun_near();
-    render_sun();
+    if (record_task)
+    {
+        RPHASE_CENSUS("task_wait"); // основной поток ждёт карты с воркера
+        TaskScheduler->Wait(*record_task);
+        record_task = nullptr;
+    }
+    else
+        record();
+    {
+        RPHASE_CENSUS("accumulate");
+        accumulate();
+    }
+}
+
+void render_sun_old::accumulate()
+{
+    auto& dsgraph = RImplementation.get_context(context_id);
+    accumulate_near(dsgraph);
+    accumulate_far(dsgraph);
     render_sun_filtered();
+}
+
+// net348: карты ближнего и дальнего каскадов - основной поток или воркер
+void render_sun_old::record()
+{
+    // net336: каскады - отдельными семьями переписи (время, отсечение, отправка, вызовы)
+    {
+        RPhaseScope cascade("rp_sun_near");
+        render_sun_near();
+    }
+    {
+        RPhaseScope cascade("rp_sun_far");
+        render_sun();
+    }
 
     // Матрицы каскадов - последнее звено между «солнце считается» и «солнце
     // видно». Дальний каскад строится из грубых коробок приёмников

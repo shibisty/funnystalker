@@ -202,6 +202,8 @@ public:
     bool IsClearSkyMode() override;
     bool IsEnoughAddressSpaceAvailable() override;
     pcstr ActionBinding(u32 actionId) override;
+    RenderWind WorldWind() override; // net375
+    u32 GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max) override; // net375
 
     void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
     bool Paused();

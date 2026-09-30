@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335
 #pragma hdrstop
 
 #include "DetailManager.h"
@@ -15,6 +16,7 @@
 #else
 
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Threading/ParallelFor.hpp" // net346
 
 #if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
@@ -76,6 +78,65 @@ void CDetailManager::SSwingValue::lerp(const SSwingValue& A, const SSwingValue& 
     rot1 = fi * A.rot1 + f * B.rot1;
     rot2 = fi * A.rot2 + f * B.rot2;
     speed = fi * A.speed + f * B.speed;
+}
+
+// net375 (W3): трава по ветру мира. Было: dir1/dir2 крутятся по кругу (swing_*_rot), размах - от
+// WindStrengthFactor (выброс - swing_fast). Стало: качание - вдоль ветра мира, размах - от его силы
+// (3 м/с - как было, 15 м/с - втрое), чуть кругового - чтобы трава не ходила строем; наклон по
+// ветру (wind_bias) - от силы с порывом (порыв клонит). Выброс - сверху, как было.
+// r__detail_wind 0 - как было (и без примятия - r__detail_trample).
+void CDetailManager::hw_Wind(float tm_rot1, float tm_rot2, Fvector4& dir1, Fvector4& dir2)
+{
+    Fvector4 c1, c2;
+    c1.set(_sin(tm_rot1), 0, _cos(tm_rot1), 0);
+    c2.set(_sin(tm_rot2), 0, _cos(tm_rot2), 0);
+    m_wind_bias.set(0, 0, 0, 0);
+    m_wind_tempo = 1.f;
+    for (Fvector4& b : m_benders)
+        b.set(0, 0, 0, 0);
+#ifndef _EDITOR
+    const RenderWind w = RHost().WorldWind();
+    if (ps_r__detail_wind > 0.f && w.valid)
+    {
+        const float scale = std::clamp(0.35f + 0.65f * w.speed / 3.f, 0.35f, 3.f) * ps_r__detail_wind;
+        const auto along = [&](const Fvector4& circle, float amp) {
+            Fvector d;
+            d.set(w.dir.x + 0.35f * circle.x, 0.f, w.dir.z + 0.35f * circle.z);
+            d.normalize_safe();
+            return Fvector4().set(d.x * amp * scale, 0.f, d.z * amp * scale, 0.f);
+        };
+        dir1 = along(c1, swing_current.amp1);
+        dir2 = along(c2, swing_current.amp2);
+        // наклон: 2 м/с - 1 см на метр высоты, 10 м/с - 12 см, 20 м/с - 40 см (предел)
+        const float lean = std::min(0.004f * w.speed + 0.0008f * w.speed * w.speed, 0.4f) * ps_r__detail_wind;
+        m_wind_bias.set(w.dir.x * lean, 0.f, w.dir.z * lean, 0.f);
+        // net376: и частота - прогон 30.09: «колышется, но на скорость не влияет, только на размах».
+        // 2 м/с - x0.84 (как было), 10 м/с - x1.8, 20 м/с - x3; порыв ускоряет
+        m_wind_tempo = w.tempo();
+    }
+    else
+#endif
+    {
+        dir1 = c1.normalize().mul(swing_current.amp1);
+        dir2 = c2.normalize().mul(swing_current.amp2);
+    }
+#ifndef _EDITOR
+    // примятие: кто рядом с камерой (дальше 40 м не видно)
+    if (ps_r__detail_trample > 0.f)
+    {
+        m_wind_bias.w = ps_r__detail_trample;
+        RHost().GrassBenders(RHost().View().vCameraPosition, 40.f, m_benders, detail_benders);
+    }
+#endif
+}
+
+void CDetailManager::hw_SetWind(CBackend& cmd_list) const
+{
+    static shared_str strWindBias("wind_bias");
+    static shared_str strBenders("benders");
+    cmd_list.set_c(strWindBias, m_wind_bias);
+    for (u32 i = 0; i < detail_benders; ++i)
+        cmd_list.set_ca(strBenders, i, m_benders[i]);
 }
 //---------------------------------------------------
 
@@ -199,7 +260,10 @@ void CDetailManager::Load()
 
     // Initialize 'vis' and 'cache'
     for (u32 i = 0; i < 3; ++i)
+    {
         m_visibles[i].resize(objects.size());
+        m_visibles_packed[i].resize(objects.size());
+    }
     cache_Initialize();
 
     // Make dither matrix
@@ -260,6 +324,8 @@ void CDetailManager::Unload()
     m_visibles[0].clear();
     m_visibles[1].clear();
     m_visibles[2].clear();
+    for (auto& packed : m_visibles_packed)
+        packed.clear();
     FS.r_close(dtFS);
 }
 
@@ -270,8 +336,12 @@ void CDetailManager::UpdateVisibleM()
     ZoneScoped;
 
     for (int i = 0; i != 3; ++i)
+    {
         for (auto& vis : m_visibles[i])
             vis.clear();
+        for (auto& packed : m_visibles_packed[i])
+            packed.clear();
+    }
 
     CFrustum View;
     View.CreateFromMatrix(RHost().View().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
@@ -286,117 +356,146 @@ void CDetailManager::UpdateVisibleM()
     // Initialize 'vis' and 'cache'
     // Collect objects for rendering
     RImplementation.BasicStats.DetailVisibility.Begin();
-    for (u32 _mz = 0; _mz < dm_cache1_line; _mz++)
+
+    // net346: строки кэша (_mz) - параллельно на воркерах. На радиусе 200 этот обход -
+    // ~1,5 мс одного воркера (десятки тысяч слотов: отсечение, HOM, раскладка кустов), и при
+    // 140-160 fps основной поток ждал его в Render (details_wait 0,3-0,6 мс). Слоты у строк
+    // свои, пишет каждая только в свои слоты и в свою строку m_vis_rows.
+    const u32 frame = RHost().Frame().dwFrame;
+    m_vis_rows.resize(dm_cache1_line);
+    xr_parallel_for(TaskRange<u32>(0, dm_cache1_line), [&](const TaskRange<u32>& range)
     {
-        for (u32 _mx = 0; _mx < dm_cache1_line; _mx++)
+        for (u32 _mz = range.begin(); _mz != range.end(); ++_mz)
         {
-            CacheSlot1& MS = cache_level1[_mz][_mx];
-            if (MS.empty)
+            auto& row = m_vis_rows[_mz];
+            row.clear();
+            for (u32 _mx = 0; _mx < dm_cache1_line; _mx++)
             {
-                continue;
-            }
-            u32 mask = 0xff;
-            u32 res = View.testSAABB(MS.vis.sphere.P, MS.vis.sphere.R, MS.vis.box.data(), mask);
-            if (fcvNone == res)
-            {
-                continue; // invisible-view frustum
-            }
-            // test slots
-
-            u32 dwCC = dm_cache1_count * dm_cache1_count;
-
-            for (u32 _i = 0; _i < dwCC; _i++)
-            {
-                Slot* PS = *MS.slots[_i];
-                Slot& S = *PS;
-
-                //if (_i+1<dwCC);
-                //    _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
-
-                // if slot empty - continue
-                if (S.empty)
+                CacheSlot1& MS = cache_level1[_mz][_mx];
+                if (MS.empty)
                 {
                     continue;
                 }
-
-                // if upper test = fcvPartial - test inner slots
-                if (fcvPartial == res)
+                u32 mask = 0xff;
+                u32 res = View.testSAABB(MS.vis.sphere.P, MS.vis.sphere.R, MS.vis.box.data(), mask);
+                if (fcvNone == res)
                 {
-                    u32 _mask = mask;
-                    u32 _res = View.testSAABB(S.vis.sphere.P, S.vis.sphere.R, S.vis.box.data(), _mask);
-                    if (fcvNone == _res)
+                    continue; // invisible-view frustum
+                }
+                // test slots
+
+                u32 dwCC = dm_cache1_count * dm_cache1_count;
+
+                for (u32 _i = 0; _i < dwCC; _i++)
+                {
+                    Slot* PS = *MS.slots[_i];
+                    Slot& S = *PS;
+
+                    //if (_i+1<dwCC);
+                    //    _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
+
+                    // if slot empty - continue
+                    if (S.empty)
                     {
-                        continue; // invisible-view frustum
-                    }
-                }
-#ifndef _EDITOR
-                if (!RImplementation.HOM.visible(S.vis))
-                {
-                    continue; // invisible-occlusion
-                }
-#endif
-                // Add to visibility structures
-                if (RHost().Frame().dwFrame > S.frame)
-                {
-                    // Calc fade factor (per slot)
-                    float dist_sq = EYE.distance_to_sqr(S.vis.sphere.P);
-                    if (dist_sq > fade_limit)
                         continue;
-                    float alpha = (dist_sq < fade_start) ? 0.f : (dist_sq - fade_start) / fade_range;
-                    float alpha_i = 1.f - alpha;
-                    float dist_sq_rcp = 1.f / dist_sq;
+                    }
 
-                    S.frame = RHost().Frame().dwFrame + Random.randI(15, 30);
+                    // if upper test = fcvPartial - test inner slots
+                    if (fcvPartial == res)
+                    {
+                        u32 _mask = mask;
+                        u32 _res = View.testSAABB(S.vis.sphere.P, S.vis.sphere.R, S.vis.box.data(), _mask);
+                        if (fcvNone == _res)
+                        {
+                            continue; // invisible-view frustum
+                        }
+                    }
+#ifndef _EDITOR
+                    if (!RImplementation.HOM.visible(S.vis))
+                    {
+                        continue; // invisible-occlusion
+                    }
+#endif
+                    // Add to visibility structures
+                    if (frame > S.frame)
+                    {
+                        // Calc fade factor (per slot)
+                        float dist_sq = EYE.distance_to_sqr(S.vis.sphere.P);
+                        if (dist_sq > fade_limit)
+                            continue;
+                        float alpha = (dist_sq < fade_start) ? 0.f : (dist_sq - fade_start) / fade_range;
+                        float alpha_i = 1.f - alpha;
+                        float dist_sq_rcp = 1.f / dist_sq;
+
+                        // net346: строки идут параллельно, общий ::Random не потокобезопасен -
+                        // тот же разброс 15..30 кадров из координат слота и кадра
+                        const u32 jitter = (u32(S.sx) * 73856093u ^ u32(S.sz) * 19349663u ^ frame) % 16u;
+                        S.frame = frame + 15 + jitter;
+                        for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
+                        {
+                            SlotPart& sp = S.G[sp_id];
+                            if (sp.id == DetailSlot::ID_Empty)
+                                continue;
+
+                            sp.r_items[0].clear();
+                            sp.r_items[1].clear();
+                            sp.r_items[2].clear();
+                            sp.r_packed[0].clear();
+                            sp.r_packed[1].clear();
+                            sp.r_packed[2].clear();
+
+                            float R = objects[sp.id]->bv_sphere.R;
+                            float Rq_drcp = R * R * dist_sq_rcp; // reordered expression for 'ssa' calc
+
+                            for(auto& siIT : sp.items)
+                            {
+                                SlotItem& Item = *siIT;
+                                float scale = Item.scale_calculated = Item.scale * alpha_i;
+                                float ssa = scale * scale * Rq_drcp;
+                                if (ssa < r_ssaDISCARD)
+                                {
+                                    continue;
+                                }
+                                u32 vis_id = 0;
+                                if (ssa > r_ssaCHEAP)
+                                    vis_id = Item.vis_ID;
+
+                                sp.r_items[vis_id].push_back(siIT);
+
+                                // net345: константы экземпляра - как в hw_Render_dump (3x4 матрица с
+                                // масштабом, затем цвет: солнце x3, полусфера)
+                                const Fmatrix& M = Item.mRotY;
+                                auto& packed = sp.r_packed[vis_id];
+                                packed.push_back({ M._11 * scale, M._21 * scale, M._31 * scale, M._41 });
+                                packed.push_back({ M._12 * scale, M._22 * scale, M._32 * scale, M._42 });
+                                packed.push_back({ M._13 * scale, M._23 * scale, M._33 * scale, M._43 });
+                                packed.push_back({ Item.c_sun, Item.c_sun, Item.c_sun, Item.c_hemi });
+
+                                // 2 visible[vis_id][sp.id].push_back(&Item);
+                            }
+                        }
+                    }
                     for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
                     {
                         SlotPart& sp = S.G[sp_id];
-                        if (sp.id == DetailSlot::ID_Empty)
-                            continue;
-
-                        sp.r_items[0].clear();
-                        sp.r_items[1].clear();
-                        sp.r_items[2].clear();
-
-                        float R = objects[sp.id]->bv_sphere.R;
-                        float Rq_drcp = R * R * dist_sq_rcp; // reordered expression for 'ssa' calc
-
-                        for(auto& siIT : sp.items)
-                        {
-                            SlotItem& Item = *siIT;
-                            float scale = Item.scale_calculated = Item.scale * alpha_i;
-                            float ssa = scale * scale * Rq_drcp;
-                            if (ssa < r_ssaDISCARD)
-                            {
-                                continue;
-                            }
-                            u32 vis_id = 0;
-                            if (ssa > r_ssaCHEAP)
-                                vis_id = Item.vis_ID;
-
-                            sp.r_items[vis_id].push_back(siIT);
-
-                            // 2 visible[vis_id][sp.id].push_back(&Item);
-                        }
+                        if (sp.id != DetailSlot::ID_Empty)
+                            row.push_back(&sp); // net346: в m_visibles - после всех строк, по порядку
                     }
                 }
-                for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
-                {
-                    SlotPart& sp = S.G[sp_id];
-                    if (sp.id == DetailSlot::ID_Empty)
-                        continue;
-                    if (!sp.r_items[0].empty())
-                    {
-                        m_visibles[0][sp.id].push_back(&sp.r_items[0]);
-                    }
-                    if (!sp.r_items[1].empty())
-                    {
-                        m_visibles[1][sp.id].push_back(&sp.r_items[1]);
-                    }
-                    if (!sp.r_items[2].empty())
-                    {
-                        m_visibles[2][sp.id].push_back(&sp.r_items[2]);
-                    }
-                }
+            }
+        }
+    });
+
+    for (u32 _mz = 0; _mz < dm_cache1_line; _mz++)
+    {
+        for (SlotPart* sp : m_vis_rows[_mz])
+        {
+            for (int k = 0; k < 3; ++k)
+            {
+                if (sp->r_items[k].empty())
+                    continue;
+                m_visibles[k][sp->id].push_back(&sp->r_items[k]);
+                m_visibles_packed[k][sp->id].push_back(&sp->r_packed[k]); // net345
             }
         }
     }
@@ -410,6 +509,7 @@ bool CDetailManager::UseVS() const
 
 void CDetailManager::Render(CBackend& cmd_list)
 {
+    RPHASE_CENSUS_DRAW("details", cmd_list); // net335, net336: + вызовы
 #ifndef _EDITOR
     if (nullptr == dtFS)
         return;
@@ -419,7 +519,11 @@ void CDetailManager::Render(CBackend& cmd_list)
 
     ZoneScoped;
 
-    WaitCalc();
+    // net343: трава по частям - ожидание расчёта видимости на воркере и отправка
+    {
+        RPHASE_CENSUS("details_wait");
+        WaitCalc();
+    }
 
     RImplementation.BasicStats.DetailRender.Begin();
     RHost().ShaderConstants().m_blender_mode.w = 1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
@@ -433,10 +537,17 @@ void CDetailManager::Render(CBackend& cmd_list)
 
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_xform_world(Fidentity);
-    if (UseVS())
-        hw_Render(cmd_list);
-    else
-        soft_Render();
+    {
+        RPHASE_CENSUS("details_submit");
+        // net344: BasicStats.DetailCount обнуляется в каждом hw_Render_dump - считаем сами (DX11)
+        m_frame_instances = 0;
+        if (UseVS())
+            hw_Render(cmd_list);
+        else
+            soft_Render();
+        if (frame_census::enabled()) // net343: кустов травы за кадр
+            frame_census::add_count(g_rphase ? g_rphase : "rp_none", "details_inst", m_frame_instances);
+    }
     cmd_list.set_CullMode(CULL_CCW);
 
     RHost().ShaderConstants().m_blender_mode.w = 0.0f; //--#SM+#-- Флаг конца рендера травы [end of grass render]
@@ -466,11 +577,17 @@ void CDetailManager::DispatchMTCalc()
         const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
         const int s_z = iFloor(EYE.z / dm_slot_size + .5f);
 
-        RImplementation.BasicStats.DetailCache.Begin();
-        cache_Update(s_x, s_z, EYE);
-        RImplementation.BasicStats.DetailCache.End();
-
-        UpdateVisibleM();
+        // net343: на воркере - в перепись семьёй details (+w)
+        {
+            frame_census::Scope census("details", "cache_update");
+            RImplementation.BasicStats.DetailCache.Begin();
+            cache_Update(s_x, s_z, EYE);
+            RImplementation.BasicStats.DetailCache.End();
+        }
+        {
+            frame_census::Scope census("details", "visible");
+            UpdateVisibleM();
+        }
     });
 }
 } // namespace xray::render::RENDER_NAMESPACE

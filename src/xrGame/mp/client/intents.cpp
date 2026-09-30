@@ -29,4 +29,9 @@ void tutorial(const ClientView& client, const CActor& actor, const protocol::Tut
     Msg("~ net319 tutorial [%s] #%u -> server: %s", intent.tutorial.c_str(), intent.serial,
         intent.op == protocol::TutorialOp::done ? "closed" : intent.function.c_str());
 }
+void world_wind(const ClientView& client, const CActor& actor, const protocol::WorldWindIntent& intent) // net372
+{
+    player_msg::to_server(client, actor.ID(), intent);
+    Msg("~ world_wind -> server: speed=%.1f heading=%.0f gust=%.2f", intent.speed, intent.heading_deg, intent.gust);
+}
 } // namespace mp::client

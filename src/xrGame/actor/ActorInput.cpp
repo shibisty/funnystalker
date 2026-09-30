@@ -101,7 +101,10 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
     switch (cmd)
     {
-    case kJUMP: { mstate_wishful |= mcJump;
+    case kJUMP:
+    {
+        mstate_wishful |= mcJump;
+        m_jump_press_time = Device.dwTimeGlobal; // net374: одно нажатие - один прыжок
     }
     break;
     case kSPRINT_TOGGLE:
@@ -114,13 +117,9 @@ void CActor::IR_OnKeyboardPress(int cmd)
         // переключателем: держать привычнее, а главное - отпустив клавишу, ты
         // сразу видишь обычный шаг, и в кадре нет случайного спринта, про
         // который забыли выключить.
-        if (SdkMode)
-        {
-            mstate_wishful |= mcSprint;
-            break;
-        }
-
-        mstate_wishful ^= mcSprint;
+        // net375: удержанием - везде, не только в SDK (просьба 30.09: переключатель
+        // оставлял спринт включённым после отпускания Shift).
+        mstate_wishful |= mcSprint;
     }
     break;
     case kCROUCH_TOGGLE:
@@ -264,7 +263,8 @@ void CActor::IR_OnKeyboardRelease(int cmd)
         return;
 
     // Парная половина удержания бега: без неё Shift включал бы спринт навсегда.
-    if (SdkMode && cmd == kSPRINT_TOGGLE && !xrGameFunMode())
+    // net375: удержанием - везде (кроме Fun Mod: там спринт включён сам, Shift - шаг).
+    if (cmd == kSPRINT_TOGGLE && !xrGameFunMode())
         mstate_wishful &= ~mcSprint;
 
     if (g_Alive())

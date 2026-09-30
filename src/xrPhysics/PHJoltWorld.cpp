@@ -17,6 +17,7 @@ dxGeomUserData* CPHSimpleCharacter::jolt_geom_data() const { return WheelData();
 
 #include "xrCDB/xr_area.h"
 #include "xrCore/frame_census.h"
+#include "xrEngine/world/World.h" // net373: ветер мира
 
 #include <chrono>
 
@@ -1001,6 +1002,37 @@ static void report_awake_shells(const xr_vector<CJoltShell*>& shells, u64 steps)
     }
 }
 
+// net373 (W3): ветер по лёгким телам.
+static PHWindExposure s_wind_exposure{};
+static void* s_wind_ctx{};
+void ph_set_wind_exposure(PHWindExposure exposure, void* ctx)
+{
+    s_wind_exposure = exposure;
+    s_wind_ctx = ctx;
+}
+
+static void apply_world_wind(ph::IWorld& world)
+{
+    if (!s_wind_exposure || ph_console::ph_wind <= 0.f || !world::instance().valid())
+        return;
+    const world::State& st = world::instance().state();
+    ph::WindParams w;
+    w.velocity.setHP(st.wind_direction, 0.f).mul(st.wind_speed * ph_console::ph_wind);
+    w.max_mass = ph_console::ph_wind_mass;
+    w.exposure = s_wind_exposure;
+    w.ctx = s_wind_ctx;
+    const ph::WindStats s = world.apply_wind(w);
+    if (frame_census::enabled() && s.bodies)
+    {
+        frame_census::add_count("ph", "wind_pushed", s.pushed);
+        frame_census::add_count("ph", "wind_woken", s.woken);
+        frame_census::add_count("ph", "wind_sheltered", s.sheltered);
+        frame_census::add_count("ph", "wind_unknown", s.unknown); // net375
+        frame_census::add_count("ph", "wind_moving", s.moving); // net376
+        frame_census::add_count("ph", "wind_force_pct", u64(s.max_ratio * 100.f)); // net376: F/mg, %
+    }
+}
+
 void CPHJoltWorld::Step(float dt)
 {
     for (auto& [character, proxy] : m_proxies)
@@ -1009,6 +1041,7 @@ void CPHJoltWorld::Step(float dt)
     for (CJoltShell* shell : m_shells_step)
         shell->BeforeStep(dt); // net264: все элементы
     m_callback_calls = 0;
+    apply_world_wind(*m_world); // net373
     StepWorld(dt);
     m_object_callbacks_total += m_callback_calls;
     RunConsequences();

@@ -6,6 +6,9 @@
 #include "mp/server/present.h" // net319
 #include "mp/server/talk.h"
 #include "mp/server/upgrade.h"
+#include "xrEngine/world/World.h" // net372
+
+#include <cmath>
 
 namespace mp::server
 {
@@ -53,6 +56,19 @@ struct IntentHandlers
     void operator()(const protocol::TutorialIntent& msg) const // net319
     {
         present::tutorial_intent(server, actor, msg);
+    }
+
+    // net372 (W3): ветер вручную - команда отладки, ставит мир сервера; клиентам уходит
+    // в пакете времени. Числа с провода - в допустимые пределы.
+    void operator()(const protocol::WorldWindIntent& msg) const
+    {
+        const auto field = [](float v, float hi) { return std::isfinite(v) && v >= 0.f ? std::fmin(v, hi) : -1.f; };
+        world::WindOverride ov;
+        ov.speed = field(msg.speed, 60.f);
+        ov.heading_deg = msg.heading_deg >= 0.f && std::isfinite(msg.heading_deg) ? std::fmod(msg.heading_deg, 360.f) : -1.f;
+        ov.gust = field(msg.gust, 1.f);
+        world::instance().set_wind_override(ov);
+        Msg("~ world_wind from player: speed=%.1f heading=%.0f gust=%.2f (< 0 - auto)", ov.speed, ov.heading_deg, ov.gust);
     }
 };
 } // namespace

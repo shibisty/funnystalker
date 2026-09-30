@@ -2,6 +2,7 @@
 #include "game_cl_base.h"
 #include "level/Level.h"
 #include "level/GamePersistent.h"
+#include "xrEngine/world/World.h" // net372
 #include "ui/game/UIGameCustom.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrEngine/xr_level_controller.h"
@@ -130,6 +131,19 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
     {
         Msg("* weather fx: %s (from server)", wfx);
         env.SetWeatherFX(wfx);
+    }
+
+    // net372 (W3): ветер вручную с сервера (world_wind). У listen-хоста мир общий -
+    // сервер его уже поставил.
+    world::WindOverride wind;
+    P.r_float(wind.speed);
+    P.r_float(wind.heading_deg);
+    P.r_float(wind.gust);
+    if (!Level().Server && !(wind == world::instance().wind_override()))
+    {
+        Msg("* world wind: speed=%.1f heading=%.0f gust=%.2f (from server, < 0 - auto)", wind.speed, wind.heading_deg,
+            wind.gust);
+        world::instance().set_wind_override(wind);
     }
 
     // net112: перепись сняла свой вопрос и уходит. Она показала, что имя цикла и

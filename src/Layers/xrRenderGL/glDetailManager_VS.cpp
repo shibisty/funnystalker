@@ -40,7 +40,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list)
 
     m_time_rot_1 += PI_MUL_2 * fDelta / swing_current.rot1;
     m_time_rot_2 += PI_MUL_2 * fDelta / swing_current.rot2;
-    m_time_pos += fDelta * swing_current.speed;
+    m_time_pos += fDelta * swing_current.speed * m_wind_tempo; // net376: чаще при сильном ветре
 
     //float		tm_rot1		= (PI_MUL_2*RHost().Frame().fTimeGlobal/swing_current.rot1);
     //float		tm_rot2		= (PI_MUL_2*RHost().Frame().fTimeGlobal/swing_current.rot2);
@@ -48,8 +48,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list)
     float tm_rot2 = m_time_rot_2;
 
     Fvector4 dir1, dir2;
-    dir1.set(_sin(tm_rot1), 0, _cos(tm_rot1), 0).normalize().mul(swing_current.amp1);
-    dir2.set(_sin(tm_rot2), 0, _cos(tm_rot2), 0).normalize().mul(swing_current.amp2);
+    hw_Wind(tm_rot1, tm_rot2, dir1, dir2); // net375 (W3): по ветру мира, примятие
 
     // Setup geometry and DMA
     cmd_list.set_Geometry(hw_Geom);
@@ -83,6 +82,34 @@ void CDetailManager::hw_Render(CBackend& cmd_list)
     hw_Render_dump(cmd_list, consts, wave.div(PI_MUL_2), dir2, 0, 1);
 }
 
+// net353: пачка не больше массива uniform `array` шейдера. Старый шейдер (array[61*4]) при пачке
+// 240 получил бы лишние элементы молча (GL их отбрасывает), а кусты за 61-м читали бы мусор.
+// Размер - один раз на программу: glGet* в драйвере с потоковой оптимизацией ждёт его поток.
+void CDetailManager::gl_check_batch(const R_constant& C)
+{
+    // та же загрузка, что выбирает R_constants::seta
+    const R_constant_load* L = &C.ps;
+    if (C.destination & RC_dest_vertex) L = &C.vs;
+    if (C.destination & RC_dest_geometry) L = &C.gs;
+    if (C.destination & RC_dest_all) L = &C.pp;
+
+    const u32 program = L->program;
+    if (std::find(m_gl_checked.begin(), m_gl_checked.end(), program) != m_gl_checked.end())
+        return;
+    m_gl_checked.push_back(program);
+
+    const GLuint index = L->index;
+    GLint size = 0;
+    CHK_GL(glGetActiveUniformsiv(program, 1, &index, GL_UNIFORM_SIZE, &size));
+    const size_t fits = size_t(size) / 4;
+    if (size > 0 && fits < hw_BatchLive)
+    {
+        Msg("! [DETAILS] shader constant 'array' holds %zu instances, batch %zu -> %zu "
+            "(update shaders gl/deffer_detail_*_flat.vs: array[240*4])", fits, hw_BatchLive, fits);
+        hw_BatchLive = fits;
+    }
+}
+
 void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, const Fvector4& wave, const Fvector4& wind, u32 var_id,
                                     u32 lod_id)
 {
@@ -93,6 +120,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
     static shared_str strXForm("xform");
 
     RImplementation.BasicStats.DetailCount = 0;
+    m_gl_batch.resize(hw_BatchSize * 4); // net352: пачка констант экземпляров
 
     // Matrices and offsets
     u32 vOffset = 0;
@@ -126,10 +154,20 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
                 cmd_list.set_c(strConsts, consts);
                 cmd_list.set_c(strWave, wave);
                 cmd_list.set_c(strDir2D, wind);
+                hw_SetWind(cmd_list); // net375
                 cmd_list.set_c(strXForm, RHost().View().mFullTransform);
 
                 ref_constant constArray = cmd_list.get_c(strArray);
                 VERIFY(constArray);
+                if (constArray)
+                    gl_check_batch(*constArray);
+                else if (!m_gl_no_array)
+                {
+                    // net354: шейдер травы не собрался и заменён заглушкой - рисовать нечем
+                    m_gl_no_array = true;
+                    Msg("! [DETAILS] shader constant 'array' not found - grass is not drawn "
+                        "(check shader compile errors for gl/deffer_detail_*_flat.vs)");
+                }
 
                 //u32			c_base				= x_array->vs.index;
                 //Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);
@@ -147,55 +185,44 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
 
                 u32 dwBatch = 0;
 
-                for (auto items : vis)
+                // net352: константы экземпляров уже посчитаны воркером подряд (SlotPart::r_packed,
+                // net345) - отдаём в GL кусками по пачке, одним glProgramUniform4fv на пачку. Раньше
+                // здесь 4 set_ca на куст, каждый - отдельный glProgramUniform4f в драйвер: ~160 тыс.
+                // вызовов GL и ~28 мс ЦП на кадр (details_submit) на радиусе 200.
+                const u32 batch_max = u32(hw_BatchLive); // net353: 240 или меньше (старый шейдер)
+                for (const xr_vector<Fvector4>* packed : m_visibles_packed[var_id][O])
                 {
-                    for (auto& instance : *items)
+                    const Fvector4* src = packed->data();
+                    u32 left = u32(packed->size() / 4);
+                    while (left)
                     {
-                        u32 base = dwBatch * 4;
-
-                        // Build matrix ( 3x4 matrix, last row - color )
-                        float scale = instance->scale_calculated;
-                        Fmatrix& M = instance->mRotY;
-                        cmd_list.set_ca(&*constArray, base + 0, M._11 * scale, M._21 * scale, M._31 * scale, M._41);
-                        cmd_list.set_ca(&*constArray, base + 1, M._12 * scale, M._22 * scale, M._32 * scale, M._42);
-                        cmd_list.set_ca(&*constArray, base + 2, M._13 * scale, M._23 * scale, M._33 * scale, M._43);
-
-                        // Build color
-                        // R2 only needs hemisphere
-                        float h = instance->c_hemi;
-                        float s = instance->c_sun;
-                        cmd_list.set_ca(&*constArray, base + 3, s, s, s, h);
-                        dwBatch ++;
-                        if (dwBatch == hw_BatchSize)
+                        const u32 n = std::min(left, batch_max - dwBatch);
+                        std::memcpy(m_gl_batch.data() + dwBatch * 4, src, n * 4 * sizeof(Fvector4));
+                        src += n * 4;
+                        left -= n;
+                        dwBatch += n;
+                        if (dwBatch == batch_max)
                         {
                             // flush
+                            cmd_list.set_ca(&*constArray, 0, (const Fvector4*)m_gl_batch.data(), dwBatch * 4);
                             RImplementation.BasicStats.DetailCount += dwBatch;
+                            m_frame_instances += dwBatch;
                             u32 dwCNT_verts = dwBatch * Object.number_vertices;
                             u32 dwCNT_prims = dwBatch * Object.number_indices / 3;
-                            //RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;
-                            //RCache.get_ConstantCache_Vertex().get_array_f().dirty	(c_base,c_base+dwBatch*4);
                             cmd_list.Render(D3DPT_TRIANGLELIST, vOffset, 0, dwCNT_verts, iOffset, dwCNT_prims);
                             cmd_list.stat.r.s_details.add(dwCNT_verts);
 
                             // restart
                             dwBatch = 0;
-
-                            //	Remap constants to memory directly (just in case anything goes wrong)
-                            /*{
-                                void*	pVData;
-                                RCache.get_ConstantDirect( strArray,
-                                    hw_BatchSize*sizeof(Fvector4)*4,
-                                    &pVData, 0, 0);
-                                c_storage = (Fvector4*) pVData;
-                            }
-                            VERIFY(c_storage);*/
                         }
                     }
                 }
                 // flush if nessecary
                 if (dwBatch)
                 {
+                    cmd_list.set_ca(&*constArray, 0, (const Fvector4*)m_gl_batch.data(), dwBatch * 4);
                     RImplementation.BasicStats.DetailCount += dwBatch;
+                    m_frame_instances += dwBatch;
                     u32 dwCNT_verts = dwBatch * Object.number_vertices;
                     u32 dwCNT_prims = dwBatch * Object.number_indices / 3;
                     //RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;

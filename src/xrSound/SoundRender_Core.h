@@ -7,6 +7,7 @@
 #include "SoundRender_Effects.h"
 #include "SoundRender_Scene.h"
 #include "SoundRender_Probe.h" // net206
+#include "SoundRender_Air.h"   // net367
 
 class CSoundRender_Core : public ISoundManager
 {
@@ -183,6 +184,12 @@ public:
     [[nodiscard]] virtual u32 backend_kind() const = 0;
 
     void env_apply();
+
+    // net367: условия воздуха в точке (температура, влажность, давление) - для
+    // поглощения звука. net370: от мира (sound_set_air_provider), без него -
+    // 20 °C и 50 %.
+    [[nodiscard]] sound_air::Conditions air_conditions(const Fvector& P) const;
+    [[nodiscard]] Fvector wind_at(const Fvector& P) const; // net375
 };
 
 extern CSoundRender_Core* SoundRender;

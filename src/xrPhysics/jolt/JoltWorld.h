@@ -349,6 +349,32 @@ public:
     virtual void wheel_state(u32 i, float& steer, float& angle, float& spin) const = 0;
 };
 
+// net373 (W3): ветер - сила сопротивления воздуха на лёгкие подвижные тела перед шагом:
+// F = 0.5 * rho * Cd * A * |v| * v, v - ветер минус скорость тела по горизонтали, A - средняя
+// площадь граней AABB тела. Спящее тело будится, если сила больше трения покоя (wake_friction *
+// m * g); exposure - доля «снаружи» в точке (< 0 - неизвестно: тело в этот шаг не трогаем).
+struct WindParams
+{
+    Fvector velocity{};        // м/с, горизонтально
+    float air_density{ 1.2f }; // кг/м³
+    float drag{ 1.f };         // Cd
+    float max_mass{ 40.f };    // кг: тяжелее - не трогаем
+    float wake_friction{ 0.3f };
+    float lever{ 0.3f }; // net376: точка приложения - выше центра масс на долю высоты (момент)
+    float (*exposure)(const Fvector& point, void* ctx){};
+    void* ctx{};
+};
+struct WindStats
+{
+    u32 bodies{};  // лёгких подвижных
+    u32 pushed{};  // получили силу
+    u32 woken{};   // разбужено ветром
+    u32 sheltered{}; // в помещении (доля «снаружи» 0)
+    u32 unknown{};   // net375: доля неизвестна (бюджет проб) - в этот шаг не трогаем
+    u32 moving{};    // net376: из толкаемых - едут быстрее 0.5 м/с
+    float max_ratio{}; // net376: наибольшая сила ветра против веса (F / mg)
+};
+
 struct WorldStats
 {
     u32 bodies{};
@@ -501,6 +527,8 @@ public:
     virtual std::unique_ptr<IVehicle> create_vehicle(BodyId chassis, const VehicleDesc& desc) = 0;
 
     [[nodiscard]] virtual WorldStats stats() const = 0;
+    // net373 (W3): ветер на лёгкие тела - перед шагом (силы действуют до следующего шага).
+    virtual WindStats apply_wind(const WindParams& wind) = 0;
     // Хэш положений, поворотов и скоростей всех тел - один вход, один хэш
     [[nodiscard]] virtual u64 state_hash() const = 0;
 };

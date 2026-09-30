@@ -108,6 +108,7 @@ struct FTreeVisual_setup
     float scale;
     Fvector4 wave;
     Fvector4 wind;
+    float phase{}; // net376: фаза волны - копится (частота меняется с ветром без скачков)
 
     FTreeVisual_setup(): dwFrame(0), scale(0) {}
 
@@ -122,11 +123,31 @@ struct FTreeVisual_setup
         wind.set(_sin(tm_rot), 0, _cos(tm_rot), 0);
         wind.normalize();
         wind.mul(desc.m_fTreeAmplitude); // dir1*amplitude
+        // net375 (W3): листва - вдоль ветра мира (чуть кругового, чтобы не строем), размах - от его
+        // силы. net376: прогон 30.09 - при 20 м/с качания не видно (trees_amplitude 0.005: верх 15-
+        // метрового дерева ходил на 7 см, x3 - на 22): размах ~ скорость² (RenderWind::sway, 20 м/с -
+        // x11.4: ~0.85 м), и частота (tempo). r__tree_wind 0 - как было.
+        const RenderWind w = RHost().WorldWind();
+        const bool world_wind = ps_r__tree_wind > 0.f && w.valid;
+        float dt = RHost().Frame().fTimeDelta;
+        if (dt < 0.f || dt > 1.f)
+            dt = 0.03f;
+        phase += dt * desc.m_fTreeSpeed * (world_wind ? w.tempo() : 1.f);
+        if (phase > 1000.f * PI_MUL_2) // точность float; ниже фаза делится на 2π - шаг ровно 1000 периодов
+            phase -= 1000.f * PI_MUL_2;
+        if (world_wind)
+        {
+            const float k = w.sway() * ps_r__tree_wind;
+            Fvector d;
+            d.set(w.dir.x + 0.35f * _sin(tm_rot), 0.f, w.dir.z + 0.35f * _cos(tm_rot));
+            d.normalize_safe();
+            wind.set(d.x, 0.f, d.z, 0.f).mul(desc.m_fTreeAmplitude * k);
+        }
 
         scale = 1.f / float(FTreeVisual_quant);
 
         // setup constants
-        wave.set(desc.m_fTreeWave.x, desc.m_fTreeWave.y, desc.m_fTreeWave.z, RHost().Frame().fTimeGlobal * desc.m_fTreeSpeed); // wave
+        wave.set(desc.m_fTreeWave.x, desc.m_fTreeWave.y, desc.m_fTreeWave.z, phase); // wave; net376: было fTimeGlobal * trees_speed
         wave.div(PI_MUL_2);
     }
 };

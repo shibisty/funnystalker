@@ -131,6 +131,10 @@ public:
     virtual void BuildBoneMatrix(
         const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
     virtual void OnCalculateBones() {}
+    // net330 (M2.1): точный расчёт костей (Bone_Calculate от корня) - начало и конец; поза может
+    // заранее смешать бленды всех костей разом
+    virtual void OnPoseBlendBegin() {}
+    virtual void OnPoseBlendEnd() {}
 
     virtual void CalculateBonesAdditionalTransforms(
         const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)); //--#SM+#--

@@ -127,6 +127,9 @@
     <Filter Include="Interfaces\ILoadingScreen">
       <UniqueIdentifier>{84e3429f-eb46-4db1-bd1c-9af2413b1de0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game API\World">
+      <UniqueIdentifier>{6f1e3a52-0c9b-4d8e-9a37-37d0b7e4a370}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game API\StringTable">
       <UniqueIdentifier>{948b4643-0f42-4027-ac44-dbe3702887f4}</UniqueIdentifier>
     </Filter>
@@ -336,6 +339,12 @@
     <ClInclude Include="ILoadingScreen.h">
       <Filter>Interfaces\ILoadingScreen</Filter>
     </ClInclude>
+    <ClInclude Include="world\World.h">
+      <Filter>Game API\World</Filter>
+    </ClInclude>
+    <ClInclude Include="world\WorldModel.h">
+      <Filter>Game API\World</Filter>
+    </ClInclude>
     <ClInclude Include="StringTable\StringTable.h">
       <Filter>Game API\StringTable</Filter>
     </ClInclude>
@@ -367,6 +376,9 @@
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClInclude>
     <ClInclude Include="PerformanceAlert.hpp">
+      <Filter>Render\Execution &amp; 3D</Filter>
+    </ClInclude>
+    <ClInclude Include="RenderDocCapture.h">
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClInclude>
   </ItemGroup>
@@ -542,6 +554,9 @@
     <ClCompile Include="profiler.cpp">
       <Filter>General\Profiler</Filter>
     </ClCompile>
+    <ClCompile Include="world\World.cpp">
+      <Filter>Game API\World</Filter>
+    </ClCompile>
     <ClCompile Include="StringTable\StringTable.cpp">
       <Filter>Game API\StringTable</Filter>
     </ClCompile>
@@ -595,6 +610,9 @@
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClCompile>
     <ClCompile Include="PerformanceAlert.cpp">
+      <Filter>Render\Execution &amp; 3D</Filter>
+    </ClCompile>
+    <ClCompile Include="RenderDocCapture.cpp">
       <Filter>Render\Execution &amp; 3D</Filter>
     </ClCompile>
     <ClCompile Include="Environment_editor.cpp">

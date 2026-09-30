@@ -29,7 +29,7 @@ XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // AMD PowerXpr
 
 namespace
 {
-std::array<RendererModule*, 2> s_render_modules =
+RendererModuleList s_render_modules =
 {
 #ifdef XR_PLATFORM_WINDOWS
     xray::render::render_r4::GetRendererModule(),

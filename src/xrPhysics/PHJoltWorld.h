@@ -23,6 +23,8 @@ class IClimableObject;
 class CPHCharacter;
 struct dxGeomUserData;
 
+#include "IPHWorld.h" // net373: ph_set_wind_exposure
+
 class CPHJoltWorld
 {
 public:

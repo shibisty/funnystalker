@@ -44,9 +44,15 @@
     <ClCompile Include="test_sound_mixer.cpp" />
     <ClCompile Include="test_frame_census.cpp" />
     <ClCompile Include="test_skeleton.cpp" />
+    <!-- net358 (B2.5): модели null-рендера - исходник модуля собирается прямо в тест -->
+    <ClCompile Include="test_null_models.cpp" />
+    <ClCompile Include="..\Layers\xrRenderNull\NullModels.cpp" />
     <ClCompile Include="test_physics_jolt.cpp" />
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
+    <!-- net370 (W1): модель мира (xrEngine/world/WorldModel.h, только заголовок) -->
+    <ClCompile Include="test_world.cpp" />
+    <ClCompile Include="test_assets.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
@@ -83,6 +89,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="tests.h" />
+    <ClInclude Include="..\Layers\xrRenderNull\NullModels.h" />
     <ClInclude Include="..\xrGame\mp\core\expect.h" />
     <ClInclude Include="..\xrGame\mp\core\ids.h" />
     <ClInclude Include="..\xrGame\mp\server\rules.h" />
@@ -119,6 +126,10 @@
     <!-- net242: мир Jolt (статические библиотеки - обе, ссылки не транзитивны) -->
     <ProjectReference Include="$(SolutionDir)xrPhysics\jolt\xrPhysicsJolt.vcxproj">
       <Project>{97219887-aaab-4c75-a9dd-27b4cc8ab28b}</Project>
+    </ProjectReference>
+    <!-- net378: конвейер ресурсов B3 (прокси статики) -->
+    <ProjectReference Include="$(SolutionDir)utils\xrAssets\xrAssets.vcxproj">
+      <Project>{776c34b5-2d53-465a-b5b8-e792320a86ef}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)..\Externals\jolt-proj\jolt.vcxproj">
       <Project>{f740e896-7277-42f2-87b2-37890ed06863}</Project>

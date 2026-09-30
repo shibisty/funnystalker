@@ -12,6 +12,13 @@ CTextConsole::CTextConsole()
     m_hConsoleWnd = NULL;
     m_hLogWnd = NULL;
     m_hLogWndFont = NULL;
+    // net365: без окна (сервер с -rnull) ничего из этого не создаётся - Destroy должен видеть NULL, а не мусор.
+    m_hPrevFont = NULL;
+    m_hBackGroundBrush = NULL;
+    m_hDC_LogWnd = NULL;
+    m_hDC_LogWnd_BackBuffer = NULL;
+    m_hBB_BM = NULL;
+    m_hOld_BM = NULL;
 
     m_bScrollLog = true;
     m_dwStartLine = 0;
@@ -148,6 +155,13 @@ void CTextConsole::Initialize()
 void CTextConsole::OnDeviceInitialize()
 {
     m_pMainWnd = (HWND)Device.GetApplicationWindowHandle();
+    // net365: у видеодрайвера SDL "dummy" (сервер с -rnull) нет HWND - дочерние окна вешать не на что.
+    // Консоль остаётся: команды, лог в файл и вывод работают без окна (DrawLog и так пуст).
+    if (!m_pMainWnd)
+    {
+        Msg("* Text console: no application window, running without it");
+        return;
+    }
 
     CreateConsoleWnd();
     CreateLogWnd();
@@ -159,6 +173,9 @@ void CTextConsole::OnDeviceInitialize()
 void CTextConsole::Destroy()
 {
     inherited::Destroy();
+
+    if (!m_hLogWnd) // net365: окон не создавали
+        return;
 
     SelectObject(m_hDC_LogWnd_BackBuffer, m_hPrevFont);
     SelectObject(m_hDC_LogWnd_BackBuffer, m_hOld_BM);
@@ -343,6 +360,8 @@ void CTextConsole::OnFrame()
     if (m_dwLastUpdateTime + 1000 / u32(_max(1, g_svTextConsoleUpdateRate)) > Device.dwTimeGlobal)
         return;
     m_dwLastUpdateTime = Device.dwTimeGlobal;
+    if (!m_hConsoleWnd) // net365: InvalidateRect(NULL) перерисовал бы весь рабочий стол
+        return;
     InvalidateRect(m_hConsoleWnd, NULL, FALSE);
     SetCursor(LoadCursor(NULL, IDC_ARROW));
 }

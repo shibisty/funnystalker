@@ -38,6 +38,7 @@ target_sources_grouped(
     SoundRender_Reverb.h
     SoundRender_Echo.cpp
     SoundRender_Echo.h
+    SoundRender_Air.h
     SoundRender_Layout.h
 )
 

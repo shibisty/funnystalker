@@ -54,6 +54,8 @@ class CSoundRender_CoreM final : public CSoundRender_Core
     void assign_buses();
     float listener_deafness() override; // net221
     u32 m_occluded_max{}; // net209: -snd_diag, голосов за стеной
+    float m_air_sent{ -1.f }; // net367: последний множитель поглощения воздухом
+    Fvector m_wind{}; // net375: ветер у слушателя
 
     // net210 (S6): стены вокруг слушателя для эха громких звуков снаружи.
     void update_echo_field(const Fvector& P);
@@ -78,6 +80,11 @@ public:
 
     void set_master_volume(float f) override;
     void update(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R) override;
+
+    // net367: множитель расстояния для поглощения воздухом (snd_air_absorption x условия у слушателя).
+    [[nodiscard]] float air_scale() const { return m_air_sent < 0.f ? 0.f : m_air_sent; }
+    // net375: ветер у слушателя (м/с, куда дует) - «тень» ветра голосов (TargetM::fill_parameters)
+    [[nodiscard]] const Fvector& listener_wind() const { return m_wind; }
 
     [[nodiscard]] pcstr backend_name() const override { return "miniaudio"; }
     [[nodiscard]] u32 backend_kind() const override { return snd_backend_miniaudio; }

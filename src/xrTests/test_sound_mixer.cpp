@@ -7,6 +7,7 @@
 #include "xrSound/SoundRender_Mixer.h"
 #include "xrSound/SoundRender_Pan.h"
 #include "xrSound/SoundRender_Layout.h" // net219
+#include "xrSound/SoundRender_Air.h"    // net367
 
 #include <cmath>
 #include <vector>
@@ -361,5 +362,118 @@ TEST_CASE("sound mixer: 5.1 output mix")
     CHECK((e[0] + e[4]) / total > 0.999); // FL и SL
     CHECK(e[3] == 0.0);                   // LFE пуст
     sound_mixer::voice_stop(m, 0);
+    sound_mixer::close(m);
+}
+
+// net367: поглощение воздухом. Коэффициенты - ISO 9613-1 (таблица стандарта,
+// 20 °C, 50 %: 1 кГц 4.66 дБ/км, 4 кГц 29.7, 8 кГц 105); фильтр голоса -
+// 4 звена со срезом по расстоянию, в пределах нескольких дБ от кривой ISO.
+// net375: «тень» ветра - против ветра глуше (до -18 дБ), по ветру громче (до +4.5), вблизи и в
+// штиль - без изменений.
+TEST_CASE("sound air: wind shadow (net375)")
+{
+    CHECK(sound_air::wind_gain_db(0.f, -1.f, 500.f) == doctest::Approx(0.f));
+    CHECK(sound_air::wind_gain_db(10.f, -1.f, 10.f) == doctest::Approx(0.f));   // вблизи - нет
+    CHECK(sound_air::wind_gain_db(10.f, -1.f, 300.f) == doctest::Approx(-12.f)); // против ветра
+    CHECK(sound_air::wind_gain_db(10.f, 1.f, 300.f) == doctest::Approx(3.f));    // по ветру
+    CHECK(sound_air::wind_gain_db(10.f, 0.f, 300.f) == doctest::Approx(0.f));    // поперёк
+    CHECK(sound_air::wind_gain_db(40.f, -1.f, 1000.f) == doctest::Approx(-18.f)); // предел
+    // монотонно по расстоянию против ветра
+    float prev = 1.f;
+    for (float d = 20.f; d <= 400.f; d += 20.f)
+    {
+        const float g = sound_air::wind_gain_db(6.f, -0.7f, d);
+        CHECK(g <= prev);
+        prev = g;
+    }
+}
+
+TEST_CASE("sound air: ISO 9613-1 absorption and the voice filter")
+{
+    const sound_air::Conditions normal;
+    CHECK(sound_air::alpha_db_per_m(1000.f, normal) * 1000.f == doctest::Approx(4.66f).epsilon(0.02));
+    CHECK(sound_air::alpha_db_per_m(4000.f, normal) * 1000.f == doctest::Approx(29.7f).epsilon(0.02));
+    CHECK(sound_air::alpha_db_per_m(8000.f, normal) * 1000.f == doctest::Approx(105.3f).epsilon(0.02));
+    CHECK(sound_air::distance_scale(normal) == doctest::Approx(1.f));
+    sound_air::Conditions cold;
+    cold.temperature_c = 0.f;
+    CHECK(sound_air::distance_scale(cold) > 2.f); // холодно - поглощает сильнее
+    sound_air::Conditions wet;
+    wet.humidity = 80.f;
+    CHECK(sound_air::distance_scale(wet) < 0.8f);
+
+    // Срез падает с расстоянием.
+    float prev = 1e9f;
+    for (float d = 10.f; d <= 3000.f; d *= 1.3f)
+    {
+        const float fc = sound_air::cutoff_hz(d);
+        CHECK(fc < prev);
+        prev = fc;
+    }
+
+    // Фильтр против ISO на полосах 1-8 кГц. Допуск растёт с расстоянием
+    // (подбор среза по одной кривой): на 300 м 4 кГц -13 против -9 по ISO.
+    struct Case
+    {
+        float d, tol;
+    };
+    for (const Case c : { Case{ 50.f, 1.f }, Case{ 100.f, 1.5f }, Case{ 200.f, 3.5f }, Case{ 300.f, 4.5f } })
+    {
+        const float fc = sound_air::cutoff_hz(c.d);
+        for (const float f : { 1000.f, 2000.f, 4000.f, 8000.f })
+        {
+            const float model = sound_air::filter_db(fc, f, 48000.f);
+            const float iso = -sound_air::alpha_db_per_m(f, normal) * c.d;
+            CAPTURE(c.d);
+            CAPTURE(f);
+            CHECK(std::fabs(model - iso) < c.tol);
+        }
+    }
+}
+
+TEST_CASE("sound mixer: air absorption dulls far sounds only")
+{
+    constexpr unsigned rate = 48000;
+    sound_mixer::Mixer* m = offline(4, rate);
+    sound_mixer::set_listener(m, sound_mixer::ListenerParams{});
+
+    // RMS тона f на расстоянии d (спереди), с воздухом и без.
+    const auto level = [&](float f, float d, float air)
+    {
+        sound_mixer::set_air(m, air);
+        const std::uint32_t frames = rate / 2;
+        std::vector<float> src(frames);
+        for (std::uint32_t i = 0; i < frames; ++i)
+            src[i] = 0.5f * std::sin(2.f * pi * f * float(i) / float(rate));
+        sound_mixer::VoiceParams p;
+        p.position[2] = -d;
+        p.min_distance = 5.f;
+        p.max_distance = 1000.f;
+        p.send = 0.f;
+        REQUIRE(sound_mixer::voice_start(m, 0, 1, rate, true, frames));
+        sound_mixer::voice_set(m, 0, p);
+        sound_mixer::voice_write(m, 0, src.data(), frames);
+        sound_mixer::voice_play(m, 0);
+        std::vector<float> out(size_t(frames) * 2);
+        sound_mixer::render(m, out.data(), frames);
+        sound_mixer::voice_stop(m, 0);
+        double s = 0;
+        for (std::uint32_t i = frames / 4; i < frames * 3 / 4; ++i)
+            s += double(out[i * 2]) * out[i * 2] + double(out[i * 2 + 1]) * out[i * 2 + 1];
+        return float(std::sqrt(s));
+    };
+
+    // Близко (8 м) - без изменений.
+    CHECK(db(level(8000.f, 8.f, 1.f) / level(8000.f, 8.f, 0.f)) == doctest::Approx(0.f).scale(1.f).epsilon(0.05));
+    // 300 м: 4 и 8 кГц - как у фильтра, 500 Гц почти не тронут.
+    const float fc = sound_air::cutoff_hz(300.f);
+    CHECK(db(level(4000.f, 300.f, 1.f) / level(4000.f, 300.f, 0.f)) ==
+        doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
+    CHECK(db(level(8000.f, 300.f, 1.f) / level(8000.f, 300.f, 0.f)) ==
+        doctest::Approx(sound_air::filter_db(fc, 8000.f, float(rate))).epsilon(0.05));
+    CHECK(db(level(500.f, 300.f, 1.f) / level(500.f, 300.f, 0.f)) > -0.5f);
+    // Множитель 2 - как вдвое дальше.
+    CHECK(db(level(4000.f, 150.f, 2.f) / level(4000.f, 150.f, 0.f)) ==
+        doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
     sound_mixer::close(m);
 }

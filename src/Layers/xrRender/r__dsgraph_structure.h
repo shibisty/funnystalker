@@ -43,7 +43,21 @@ struct R_dsgraph_structure
         bool precise_portals{ false };
         bool is_main_pass{ false };
         bool mt_calculate{ false };
+        // net339: доля подпространства - в карты попадают только видимые, у которых
+        // hash(адрес) % split_count == split_index (дальний каскад солнца по частям за N кадров)
+        u32 split_count{ 1 };
+        u32 split_index{ 0 };
     } o;
+
+    // net339: видимое - из чужой доли. Адрес видимого постоянен, пока объект жив, поэтому
+    // за N кадров с split_index 0..N-1 каждое попадает ровно в одну долю
+    bool split_skip(const void* visual) const
+    {
+        if (o.split_count <= 1)
+            return false;
+        const u32 h = u32(uintptr_t(visual) >> 4) * 2654435761u;
+        return (h >> 16) % o.split_count != o.split_index;
+    }
 
     // Dynamic scene graph
     // R_dsgraph::mapNormal_T										mapNormal	[2]		;	// 2==(priority/2)
@@ -116,6 +130,8 @@ struct R_dsgraph_structure
         o.spatial_traverse_flags = 0;
         o.portal_traverse_flags = 0;
         o.spatial_types = STYPE_RENDERABLE;
+        o.split_count = 1;
+        o.split_index = 0;
 
         val_recorder = nullptr;
         val_feedback = nullptr;

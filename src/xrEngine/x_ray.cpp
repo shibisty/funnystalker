@@ -10,6 +10,7 @@
 #include "x_ray.h"
 
 #include "embedded_resources_management.h"
+#include "RenderDocCapture.h" // net332
 #include "xrParticles/psystem.h" // PAPI::g_soc_particle_format
 
 #include "xrCore/Threading/TaskManager.hpp"
@@ -213,7 +214,7 @@ constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
 constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
 constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
-CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 2>& modules)
+CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererModuleList& modules)
 {
     TracySetProgramName("OpenXRay");
     Threading::SetCurrentThreadName("Primary thread");
@@ -234,8 +235,18 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     xrDebug::Initialize(commandLine, !embedded);
     {
         ZoneScopedN("SDL_Init");
+        // net363 (B2.5, шаг 4): сервер на null-рендере - без окна. Видео SDL поднимается на
+        // драйвере "dummy": окно движка создаётся как обычно (устройство, ImGui, ввод получают
+        // своё SDL_Window), но на экране его нет и оконная система в нём не участвует; родного
+        // HWND у него нет - GetApplicationWindowHandle отдаёт nullptr (иконка окна - net364,
+        // текстовая консоль - net365).
+        // Геймпад серверу не нужен. net366: null-рендер у сервера по умолчанию, -rgpu - настоящий.
+        const bool server = GEnv.isDedicatedServer || g_headless;
+        const bool null_server = IsNullRenderServer(server, commandLine);
+        if (null_server)
+            SDL_SetHint(SDL_HINT_VIDEODRIVER, "dummy");
         u32 flags = SDL_INIT_VIDEO;
-        if (!strstr(commandLine, "-no_gamepad"))
+        if (!server && !strstr(commandLine, "-no_gamepad"))
             flags |= SDL_INIT_GAMECONTROLLER;
         R_ASSERT3(SDL_Init(flags) == 0, "Unable to initialize SDL", SDL_GetError());
     }
@@ -273,6 +284,12 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     }
 
     Core.Initialize("OpenXRay", commandLine, true, *fsgame ? fsgame : nullptr);
+    Msg("* SDL video driver: %s", SDL_GetCurrentVideoDriver()); // net363: dummy - сервер без окна
+
+    // net332: RenderDoc - сразу после ядра (нужна FS для папки захватов) и до списка рендеров:
+    // проверка железа (xrRender_test_hw, контекст GL) создаёт устройства, а CHW кэширует
+    // адрес D3D11CreateDevice в static - загруженный позже RenderDoc их уже не видит (API: None)
+    rdoc::Initialize();
 
     InitSettings();
     // Adjust player & computer name for Asian

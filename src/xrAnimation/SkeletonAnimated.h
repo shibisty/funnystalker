@@ -11,6 +11,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 
 #include <mutex> // net241: m_ozz_lock
+#include <thread> // net330: поток расчёта позы
 
 namespace xray::anim
 {
@@ -67,6 +68,8 @@ public:
         const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)) override;
 
     void OnCalculateBones() override;
+    void OnPoseBlendBegin() override; // net330
+    void OnPoseBlendEnd() override;
 
 #ifdef _EDITOR
 public:
@@ -120,6 +123,28 @@ private:
     bool OzzKey(const CBlend& B, u16 bone, CKey& out);
     void OzzPrepareSlot(SMotionsSlot& slot);
     const OzzBlendCache& OzzSampleBlend(const CBlend& B, const SMotionsSlot& slot);
+
+    // net330 (M2.1): поза кадра, смешанная на ozz до обхода костей (anim_ozz_blend). Действует
+    // только в Bone_Calculate того же потока; кость без блендов канала 0 или с изменившимся
+    // списком блендов считается по-старому.
+    struct OzzPose
+    {
+        bool active{};
+        std::thread::id thread;
+        xr_vector<CKey> keys; // итог по кости (каналы смешаны)
+        xr_vector<u8> valid;
+        xr_vector<u8> list_size; // размер списка блендов кости при смешивании
+        // рабочие буферы
+        xr_vector<CBlend*> blends;
+        xr_vector<u8> member; // [бленд * кости + кость]
+        xr_vector<u8> mask;
+        xr_vector<CKey> layer;
+        xr_vector<CKey> channel[MAX_CHANNELS];
+        xr_vector<u8> counts; // [кость * MAX_CHANNELS + канал]
+    };
+    OzzPose m_ozz_pose;
+    std::unique_ptr<OzzPoseBlend> m_ozz_blend;
+    void OzzBlendPose();
 
 public:
     // --- жизненный цикл (зовёт визуал) ---

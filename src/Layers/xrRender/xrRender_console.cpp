@@ -122,6 +122,7 @@ const xr_token qminmax_sm_token[] = {{"off", 0}, {"on", 1}, {"auto", 2}, {"autod
 using ::xray::anim::psSkeletonUpdate; // net232: переменная - в xrAnimation
 using ::xray::anim::psAnimOzz; // net235: anim_ozz
 using ::xray::anim::psAnimOzzBudget; // net236: anim_ozz_budget
+using ::xray::anim::psAnimOzzBlend; // net330: anim_ozz_blend
 extern float r__dtex_range;
 
 Flags32 ps_r__common_flags = { RFLAG_ACTOR_SHADOW }; // All renders
@@ -136,6 +137,9 @@ float ps_r__Detail_height = 1.f;
 float ps_r__Detail_rainbow_hemi = 0.75f;
 
 float ps_r__Tree_SBC = 1.5f; // scale bias correct
+float ps_r__detail_wind = 1.f; // net375
+float ps_r__tree_wind = 1.f; // net375
+float ps_r__detail_trample = 1.f; // net375
 
 float ps_r__WallmarkTTL = 50.f;
 float ps_r__WallmarkSHIFT = 0.0001f;
@@ -220,6 +224,15 @@ float ps_r2_sun_tsm_bias = -0.2f;
 float ps_r2_sun_near = 20.f; // 12.0f
 float ps_r2_sun_near_border = 0.75f; // 1.0f
 float ps_r2_sun_far = 100.f; // 180.f
+// net337: кэш дальнего каскада солнца (старые каскады): 1 - каждый кадр (как было)
+int ps_r2_sun_far_interval = 3; // net340: по замеру net339 - p95 rp_sun 4,5 -> 3 мс, тени без артефактов
+float ps_r2_sun_far_cache_move = 1.f; // м - сдвиг камеры, после которого карта рисуется заново
+float ps_r2_sun_far_cache_turn = 2.f; // градусы - поворот камеры
+int ps_r2_sun_far_split = 1; // net339: новая карта строится по частям за N кадров во втором слое
+int ps_r2_sun_far_cover = 0; // net342: замер покрытия вида готовой картой (cover_x100), только с -frame_diag
+int ps_r2_sun_old_mt = 1; // net348: карты каскадов старого солнца - на воркере (при r2_mt_render 1)
+string64 ps_r__step{}; // net355: r__step - запрос снимка целей после фазы следующего кадра (фаза или "all")
+int ps_r__gpu_passes = 0; // net347: время GPU основного прохода по пиксельным шейдерам (gpu_gb), только с -frame_diag
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
 float ps_r2_sun_depth_far_bias = -0.00002f; // -0.0000f
 float ps_r2_sun_depth_near_scale = 1.0000f; // 1.00001f
@@ -466,6 +479,23 @@ void memory_stats_action(pcstr /*args*/)
 #endif // !USE_OGL
 }
 
+// net355 (B2.4 ч.2): r__step <фаза|all> - в следующем кадре уровня после фазы (или после каждой)
+// её цели пишутся в captures (DDS, RGBA16F). Разовый запрос: исполняет CRender::Render.
+static void r_step_action(pcstr args)
+{
+    string64 phase{};
+    if (!args || 1 != sscanf(args, "%63s", phase))
+    {
+        Msg("~ r__step <phase|all>: save render targets after the phase of the next level frame to "
+            "captures/step_<level>_<frame> (DDS RGBA16F). Phases with targets: rp_gbuffer, rp_gbuffer_late, "
+            "rp_hud_ui, rp_wallmarks (position/normal/color), rp_light_only, rp_sun, rp_self_illum, rp_lights "
+            "(accum), rp_combine (generic_0, final)");
+        return;
+    }
+    xr_strcpy(ps_r__step, phase);
+    Msg("* r__step: '%s' armed for the next level frame", ps_r__step);
+}
+
 void dump_resources_action(pcstr /*args*/)
 {
     RImplementation.Models->dump();
@@ -571,6 +601,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("rs_skeleton_update", &psSkeletonUpdate, 2, 128));
     CV.push_back(RenderCVar::I("anim_ozz", &psAnimOzz, 0, 1)); // net235 (M1.2): выборка ключей ozz
     CV.push_back(RenderCVar::I("anim_ozz_budget", &psAnimOzzBudget, 0, 50)); // net236: мс перевода в ozz на кадр
+    CV.push_back(RenderCVar::I("anim_ozz_blend", &psAnimOzzBlend, 0, 1)); // net330 (M2.1): смешивание позы на ozz
 #ifndef MASTER_GOLD
     CV.push_back(RenderCVar::A("dump_resources", dump_resources_action));
     CV.push_back(RenderCVar::A("stat_motions", stat_motions_action));
@@ -603,6 +634,10 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 0.99f));
     CV.push_back(RenderCVar::I("r__detail_radius", &ps_r__detail_radius, 49, 300).Changed(detail_radius_apply));
     CV.push_back(RenderCVar::F("r__detail_height", &ps_r__Detail_height, 1, 2));
+    // net375 (W3): трава и листва по ветру мира, примятие травы; 0 - как было
+    CV.push_back(RenderCVar::F("r__detail_wind", &ps_r__detail_wind, 0.f, 3.f));
+    CV.push_back(RenderCVar::F("r__tree_wind", &ps_r__tree_wind, 0.f, 3.f));
+    CV.push_back(RenderCVar::F("r__detail_trample", &ps_r__detail_trample, 0.f, 2.f));
 
 #ifdef DEBUG
     CV.push_back(RenderCVar::F("r__detail_l_ambient", &ps_r__Detail_l_ambient, .5f, .95f));
@@ -693,6 +728,14 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r2_sun_near", &ps_r2_sun_near, 1.f, 150.f)); //AVO: extended from 50.f to 150.f
 #if RENDER != R_R1
     CV.push_back(RenderCVar::F("r2_sun_far", &ps_r2_sun_far, 51.f, 180.f));
+    CV.push_back(RenderCVar::I("r2_sun_far_interval", &ps_r2_sun_far_interval, 1, 8)); // net337
+    CV.push_back(RenderCVar::F("r2_sun_far_cache_move", &ps_r2_sun_far_cache_move, 0.f, 50.f));
+    CV.push_back(RenderCVar::F("r2_sun_far_cache_turn", &ps_r2_sun_far_cache_turn, 0.f, 45.f));
+    CV.push_back(RenderCVar::I("r2_sun_far_split", &ps_r2_sun_far_split, 0, 1)); // net339
+    CV.push_back(RenderCVar::I("r2_sun_far_cover", &ps_r2_sun_far_cover, 0, 1)); // net342
+    CV.push_back(RenderCVar::I("r__gpu_passes", &ps_r__gpu_passes, 0, 1)); // net347
+    CV.push_back(RenderCVar::A("r__step", r_step_action)); // net355
+    CV.push_back(RenderCVar::I("r2_sun_old_mt", &ps_r2_sun_old_mt, 0, 1)); // net348
 #endif
     CV.push_back(RenderCVar::F("r2_sun_near_border", &ps_r2_sun_near_border, .5f, 1.0f));
     CV.push_back(RenderCVar::F("r2_sun_depth_far_scale", &ps_r2_sun_depth_far_scale, 0.5, 1.5));

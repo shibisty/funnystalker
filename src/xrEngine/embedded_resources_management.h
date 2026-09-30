@@ -92,7 +92,12 @@ inline void ExtractAndSetWindowIcon(SDL_Window* wnd, int iconIdx)
 
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
-    R_ASSERT2(SDL_GetWindowWMInfo(wnd, &info), SDL_GetError());
+    // net364: у видеодрайвера SDL "dummy" (сервер с -rnull) нет HWND - иконку ставить некуда.
+    if (!SDL_GetWindowWMInfo(wnd, &info))
+    {
+        Msg("* Window icon skipped: %s", SDL_GetError());
+        return;
+    }
 
     const HWND hwnd = info.info.win.window;
     SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon);

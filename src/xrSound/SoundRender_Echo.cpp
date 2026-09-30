@@ -87,6 +87,10 @@ void Echo::set(const Field& field)
 {
     m_field = field;
     m_amount = std::clamp(field.amount, 0.f, 1.f);
+    unsigned hits = 0; // net369
+    for (unsigned k = 0; k < directions; ++k)
+        hits += field.distance[k] > 0.f ? 1u : 0u;
+    m_walls_norm = hits > full_walls ? std::sqrt(float(full_walls) / float(hits)) : 1.f;
     for (unsigned l = 0; l < lines; ++l)
     {
         Line& line = m_lines[l];
@@ -118,7 +122,7 @@ void Echo::add(VoiceState& state, const float* source, const float* listener, fl
     if (!m_rate || !n)
         return;
     const float direct = length(source, listener);
-    const float scale = gain * std::clamp(amount, 0.f, 1.f) * m_amount * m_field.gain;
+    const float scale = gain * std::clamp(amount, 0.f, 1.f) * m_amount * m_field.gain * m_walls_norm;
     const float step = 1.f / float(n);
     const std::uint32_t max_frames = std::uint32_t(max_delay * float(m_rate));
     bool any = false;

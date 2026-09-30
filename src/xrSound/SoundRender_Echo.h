@@ -35,6 +35,11 @@ inline constexpr float max_range = 400.f;   // м, луч probe
 inline constexpr float min_range = 3.f;     // ближе - это укрытие слушателя, им занят реверб
 inline constexpr float max_delay = 2.5f;    // с
 inline constexpr float speed_of_sound = 343.3f;
+// net369: 16 лучей по кругу считают одну стену несколько раз (дом в 4 м
+// закрывает полкруга - 8 «стен» с почти одной задержкой). Энергия всех
+// отражений - не больше, чем от full_walls стен: при большем числе попаданий
+// каждое тише в sqrt(full_walls / попаданий).
+inline constexpr unsigned full_walls = 4;
 
 // Стены вокруг слушателя (оси микшера). distance 0 - промах.
 struct Field
@@ -77,8 +82,9 @@ public:
     [[nodiscard]] bool active() const { return m_amount > 0.f || m_tail > 0; }
     // Громкий голос: моно-сигнал mono[0..n) - кадры at..at+n текущего блока.
     // source - позиция голоса (оси микшера), listener - слушателя, gain -
-    // громкость источника (без затухания с расстоянием), amount - доля
-    // «снаружи» у среды источника.
+    // громкость источника на слушателе: net369 - с затуханием прямого звука
+    // по расстоянию (раньше без него, и эхо далёкого выстрела было громче
+    // самого выстрела), amount - доля «снаружи» у среды источника.
     void add(VoiceState& state, const float* source, const float* listener, float gain, float amount,
         const float* mono, std::uint32_t at, std::uint32_t n);
     // Добавить n кадров эха к out (m_channels каналов); оси слушателя - для панорамы.
@@ -93,6 +99,7 @@ private:
     unsigned m_channels{ 2 }; // net219
     Field m_field{};
     float m_amount{};
+    float m_walls_norm{ 1.f }; // net369: sqrt(full_walls / попаданий), не больше 1
     std::uint32_t m_size{};
     std::uint32_t m_pos{};
     std::int64_t m_tail{}; // кадров до тишины после последнего входа

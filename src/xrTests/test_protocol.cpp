@@ -281,7 +281,7 @@ void check_round_trip(Make make, u32 iterations = 200)
 
 // ------------------------------------------------------------------ реестр
 
-static_assert(player_msg_count == 12);
+static_assert(player_msg_count == 13); // net372: world_wind
 static_assert(event_of<UseObject> == GE_PLAYER_USE_OBJECT);
 static_assert(event_of<DialogSelect> == GE_PLAYER_DIALOG_SELECT);
 static_assert(event_of<DialogClose> == GE_PLAYER_DIALOG_CLOSE);
@@ -298,6 +298,8 @@ static_assert(event_of<ConditionChange> == GE_PLAYER_CONDITION); // net316
 static_assert(is_view<ConditionChange> && !is_intent<ConditionChange>);
 static_assert(event_of<TutorialIntent> == GE_PLAYER_TUTORIAL); // net319
 static_assert(is_intent<TutorialIntent> && !is_view<TutorialIntent>);
+static_assert(event_of<WorldWindIntent> == GE_PLAYER_WORLD_WIND); // net372
+static_assert(is_intent<WorldWindIntent> && !is_view<WorldWindIntent>);
 static_assert(find(u16(GE_MOVE_ACTOR)) == nullptr);
 static_assert(is_intent<UseObject> && !is_view<UseObject>);
 static_assert(is_view<DialogView> && !is_intent<DialogView>);
@@ -306,7 +308,7 @@ static_assert(is_intent<UpgradeIntent> && is_view<UpgradeView> && !is_view<Upgra
 TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts them")
 {
     // От клиента сервер принимает только намерения.
-    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE), u16(GE_PLAYER_VEHICLE), u16(GE_PLAYER_TUTORIAL) })
+    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE), u16(GE_PLAYER_VEHICLE), u16(GE_PLAYER_TUTORIAL), u16(GE_PLAYER_WORLD_WIND) })
     {
         const MsgInfo* msg = find(event);
         REQUIRE(msg != nullptr);
@@ -327,6 +329,16 @@ TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts
 }
 
 // ------------------------------------------------------------------ round-trip
+
+TEST_CASE("protocol: WorldWindIntent round-trip") // net372
+{
+    check_round_trip<WorldWindIntent>(
+        [](Rng& r)
+        {
+            return WorldWindIntent{ float(r.below(400)) / 10.f - 1.f, float(r.below(361)) - 1.f,
+                float(r.below(101)) / 100.f };
+        });
+}
 
 TEST_CASE("protocol: TutorialIntent round-trip") // net319
 {

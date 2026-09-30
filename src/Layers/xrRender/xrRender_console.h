@@ -45,6 +45,10 @@ extern ECORE_API float ps_r__Detail_density;
 extern ECORE_API float ps_r__Detail_height;
 
 extern ECORE_API float ps_r__Tree_SBC; // scale bias correct
+// net375 (W3): трава и листва по ветру мира (0 - как было: качание по кругу), примятие травы
+extern ECORE_API float ps_r__detail_wind;
+extern ECORE_API float ps_r__tree_wind;
+extern ECORE_API float ps_r__detail_trample;
 
 extern ECORE_API float ps_r__WallmarkTTL;
 extern ECORE_API float ps_r__WallmarkSHIFT;
@@ -138,6 +142,14 @@ extern ECORE_API float ps_r2_ls_squality; // 1.0f
 extern ECORE_API float ps_r2_sun_near; // 10.0f
 extern ECORE_API float ps_r2_sun_near_border; // 1.0f
 extern ECORE_API float ps_r2_sun_far;
+extern ECORE_API int ps_r2_sun_far_interval; // net337
+extern ECORE_API float ps_r2_sun_far_cache_move;
+extern ECORE_API float ps_r2_sun_far_cache_turn;
+extern ECORE_API int ps_r2_sun_far_split; // net339
+extern ECORE_API int ps_r2_sun_far_cover; // net342
+extern ECORE_API int ps_r__gpu_passes; // net347
+extern ECORE_API string64 ps_r__step; // net355
+extern ECORE_API int ps_r2_sun_old_mt; // net348
 extern ECORE_API float ps_r2_sun_tsm_projection; // 0.2f
 extern ECORE_API float ps_r2_sun_tsm_bias; // 0.0001f
 extern ECORE_API float ps_r2_sun_depth_far_scale; // 1.00001f

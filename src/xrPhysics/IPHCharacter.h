@@ -66,7 +66,9 @@ public:
     // net303 (P4.2): смена размера (присел - встал) на Jolt: 1 - капсула нового размера помещается
     // (статика, тела и персонажи Jolt) и уже стоит, 0 - упирается, прежняя осталась; -1 - персонаж
     // не на Jolt (проверка - ODE, ActivateBoxDynamic)
-    virtual int TryBoxJolt(const Fvector& sizes) { return -1; }
+    // net375: keep_top - в воздухе (прыжок с приседом, как в CS2): верх капсулы на месте, ноги
+    // сдвигаются на разницу высот (присел - вверх, встал - вниз); камера догоняет плавно
+    virtual int TryBoxJolt(const Fvector& sizes, bool keep_top = false) { return -1; }
 
     // материал и урон
     virtual void SetPLastMaterialIDX(u16* p) = 0;

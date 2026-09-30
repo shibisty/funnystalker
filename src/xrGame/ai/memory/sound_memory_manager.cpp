@@ -16,6 +16,7 @@
 #include "ai/monsters/common/CustomMonster.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrEngine/world/World.h" // net371
 #include "sound_user_data_visitor.h"
 #include "ai/agent_manager/agent_manager.h"
 #include "ai/agent_manager/agent_member_manager.h"
@@ -142,7 +143,11 @@ void CSoundMemoryManager::add_deafness(
     const float ref = blast ? 15.f : 5.f;
     const float distance = std::max(position.distance_to(m_object->Position()), 0.5f);
     const float received = std::min(sound_power, 2.f) * std::min(1.f, ref / distance);
-    const float outdoor = GEnv.Sound ? GEnv.Sound->outdoor_at(m_object->Position()) : -1.f;
+    // net371 (W2): «снаружи» - от мира (проба по статике), на сервере тоже:
+    // у звука сервера (null, -nosound) пробы нет, и доза всегда шла как «неизвестно».
+    Fvector head = m_object->Position();
+    head.y += 1.5f;
+    const float outdoor = world::instance().outdoor_at(head);
     const float env = outdoor < 0.f ? 1.f : 2.5f + (0.35f - 2.5f) * outdoor;
     deafness(); // довести забывание до сейчас
     m_deaf_dose += received * received * env * (1.f - std::clamp(m_hearing_protection, 0.f, 1.f));

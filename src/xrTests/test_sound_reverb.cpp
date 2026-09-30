@@ -164,6 +164,9 @@ TEST_CASE("sound reverb: send falls off with distance outdoors (room rolloff, ne
     const char* error = nullptr;
     sound_mixer::Mixer* m = sound_mixer::open(2, nullptr, false, fs, info, error);
     REQUIRE(m != nullptr);
+    // net369: закон посыла - без поглощения воздухом (net367): щелчок белый, и
+    // на 40 м воздух снимает с него ВЧ - хвост тише не из-за room rolloff.
+    sound_mixer::set_air(m, 0.f);
 
     // Щелчок голосом на расстоянии d: энергия хвоста реверба.
     const auto tail = [&](float room_rolloff, float distance) {
@@ -513,4 +516,67 @@ TEST_CASE("sound mixer: long fire deafens and rings, a single shot does not (net
     CHECK(fire(30, &deaf) < 1e-4); // snd_deafness 0 - выкл
     CHECK(deaf < 1e-3f);
     sound_mixer::close(m);
+}
+
+// net369: «большая бочка» (прогон 30.09, эхо выкл - бочки нет). Двор: 14 из 16
+// лучей в стенах 4-200 м. Раньше эхо не знало, что выстрел далеко: у выстрела
+// в 30 м оно было на уровне самого выстрела (+0.6 дБ), в 150 м - на 8 дБ громче.
+// Теперь громкость эха - от громкости выстрела у слушателя, и лучей в одной
+// стене не больше 4 стен по энергии.
+TEST_CASE("sound mixer: echo of a distant shot stays below the shot (net369)")
+{
+    constexpr float walls[16] = { 4, 5, 7, 9, 12, 15, 20, 25, 30, 40, 60, 80, 120, 200, 0, 0 };
+    const auto ratio_db = [&](float shooter, unsigned count) {
+        sound_mixer::Info info;
+        const char* error = nullptr;
+        sound_mixer::Mixer* m = sound_mixer::open(2, nullptr, false, fs, info, error);
+        REQUIRE(m != nullptr);
+        sound_echo::Field f;
+        f.amount = 1.f;
+        const auto dirs = sound_echo::ray_directions();
+        for (unsigned i = 0; i < count; ++i)
+        {
+            f.distance[i] = walls[i];
+            f.point[i][0] = dirs[i].x * walls[i];
+            f.point[i][1] = dirs[i].y * walls[i];
+            f.point[i][2] = -dirs[i].z * walls[i];
+        }
+        sound_mixer::set_echo(m, f);
+        Params outside{}; // реверба нет, снаружи - только прямой звук и эхо
+        outside.outdoor = 1.f;
+        sound_mixer::set_reverb(m, 0, outside);
+
+        const auto render = [&](bool loud) {
+            std::vector<float> click(fs / 10, 0.f);
+            click[0] = 1.f;
+            REQUIRE(sound_mixer::voice_start(m, 0, 1, fs, true, std::uint32_t(click.size())));
+            sound_mixer::VoiceParams p;
+            p.position[2] = -shooter;
+            p.min_distance = 5.f;
+            p.max_distance = 300.f;
+            p.rolloff = 0.75f;
+            p.loud = loud;
+            p.send = 0.f;
+            sound_mixer::voice_set(m, 0, p);
+            sound_mixer::voice_write(m, 0, click.data(), std::uint32_t(click.size()));
+            sound_mixer::voice_play(m, 0);
+            std::vector<float> out(size_t(fs) * 3 * 2);
+            sound_mixer::render(m, out.data(), fs * 3);
+            sound_mixer::voice_stop(m, 0);
+            double e = 0;
+            for (float s : out)
+                e += double(s) * s;
+            return e;
+        };
+        const double direct = render(false); // тихий голос - без эха
+        const double all = render(true);
+        sound_mixer::close(m);
+        return float(10.0 * std::log10(std::max(all - direct, 1e-20) / direct));
+    };
+    CAPTURE(ratio_db(30.f, 14));
+    CHECK(ratio_db(30.f, 14) < -10.f);
+    CHECK(ratio_db(150.f, 14) < -10.f);
+    CHECK(ratio_db(150.f, 14) < ratio_db(30.f, 14) + 3.f);
+    // Одна-четыре стены - как раньше (у выстрела рядом эхо того же уровня, что в net210).
+    CHECK(ratio_db(1.f, 4) > -20.f);
 }

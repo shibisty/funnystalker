@@ -147,6 +147,9 @@ void set_master(Mixer* mixer, float gain);
 void set_echo(Mixer* mixer, const sound_echo::Field& field);
 // net211: множитель дозы оглушения (snd_deafness: 0 - выкл, 1 - как задумано).
 void set_deafness(Mixer* mixer, float scale);
+// net367: поглощение воздухом - множитель расстояния (0 - выкл, 1 - 20 °C и
+// влажность 50 %; ядро берёт его из snd_air_absorption и условий среды).
+void set_air(Mixer* mixer, float scale);
 // net221: текущее оглушение слушателя 0..1 (для скриптов).
 [[nodiscard]] float deafness(Mixer* mixer);
 // Снять и обнулить счётчики.

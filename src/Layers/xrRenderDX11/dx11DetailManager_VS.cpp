@@ -41,7 +41,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list)
 
     m_time_rot_1 += (PI_MUL_2 * fDelta / swing_current.rot1);
     m_time_rot_2 += (PI_MUL_2 * fDelta / swing_current.rot2);
-    m_time_pos += fDelta * swing_current.speed;
+    m_time_pos += fDelta * swing_current.speed * m_wind_tempo; // net376: чаще при сильном ветре
 
     // float		tm_rot1		= (PI_MUL_2*RHost().Frame().fTimeGlobal/swing_current.rot1);
     // float		tm_rot2		= (PI_MUL_2*RHost().Frame().fTimeGlobal/swing_current.rot2);
@@ -49,8 +49,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list)
     float tm_rot2 = m_time_rot_2;
 
     Fvector4 dir1, dir2;
-    dir1.set(_sin(tm_rot1), 0, _cos(tm_rot1), 0).normalize().mul(swing_current.amp1);
-    dir2.set(_sin(tm_rot2), 0, _cos(tm_rot2), 0).normalize().mul(swing_current.amp2);
+    hw_Wind(tm_rot1, tm_rot2, dir1, dir2); // net375 (W3): по ветру мира, примятие
 
     // Setup geometry and DMA
     cmd_list.set_Geometry(hw_Geom);
@@ -133,6 +132,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 cmd_list.set_c(strConsts, consts);
                 cmd_list.set_c(strWave, wave);
                 cmd_list.set_c(strDir2D, wind);
+                hw_SetWind(cmd_list); // net375
                 cmd_list.set_c(strXForm, RHost().View().mFullTransform);
 
                 // ref_constant constArray = RCache.get_c(strArray);
@@ -144,42 +144,44 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 //	Map constants to memory directly
                 {
                     void* pVData;
-                    cmd_list.get_ConstantDirect(strArray, hw_BatchSize * sizeof(Fvector4) * 4, &pVData, 0, 0);
+                    cmd_list.get_ConstantDirect(strArray, hw_BatchLive * sizeof(Fvector4) * 4, &pVData, 0, 0);
                     c_storage = (Fvector4*)pVData;
+                    // net344: массив шейдера меньше пачки (старый шейдер, 61*4) - AccessDirect вернул
+                    // null. Сужаем пачку до 61, как было; раскладка VB (hw_BatchSize) та же.
+                    if (!c_storage && hw_BatchLive > 61)
+                    {
+                        Msg("! [DETAILS] shader constant 'array' is smaller than %zu instances - using 61 "
+                            "(update shaders r3/deffer_detail_*_flat.vs: array[256*4])", hw_BatchLive);
+                        hw_BatchLive = std::min<size_t>(hw_BatchSize, 61);
+                        cmd_list.get_ConstantDirect(strArray, hw_BatchLive * sizeof(Fvector4) * 4, &pVData, 0, 0);
+                        c_storage = (Fvector4*)pVData;
+                    }
                 }
-                VERIFY(c_storage);
+                if (!c_storage)
+                    continue; // шейдер без массива - рисовать нечем
 
                 u32 dwBatch = 0;
 
-                for (SlotItemVec* items : vis)
+                // net345: константы экземпляров уже посчитаны воркером подряд (SlotPart::r_packed) -
+                // копируем кусками по свободному месту в пачке. Раньше здесь на каждый куст
+                // (36 тыс. на радиусе 200) - переход по указателю на SlotItem, умножения и запись:
+                // ~64 нс на куст, 2,2-2,6 мс на кадр независимо от числа вызовов (net344)
+                for (const xr_vector<Fvector4>* packed : m_visibles_packed[var_id][O])
                 {
-                    for (SlotItem* item : *items)
+                    const Fvector4* src = packed->data();
+                    u32 left = u32(packed->size() / 4);
+                    while (left)
                     {
-                        SlotItem& Instance = *item;
-                        u32 base = dwBatch * 4;
-
-                        // Build matrix ( 3x4 matrix, last row - color )
-                        float scale = Instance.scale_calculated;
-                        Fmatrix& M = Instance.mRotY;
-                        c_storage[base + 0].set(M._11 * scale, M._21 * scale, M._31 * scale, M._41);
-                        c_storage[base + 1].set(M._12 * scale, M._22 * scale, M._32 * scale, M._42);
-                        c_storage[base + 2].set(M._13 * scale, M._23 * scale, M._33 * scale, M._43);
-                        // RCache.set_ca(&*constArray, base+0, M._11*scale,	M._21*scale,	M._31*scale,	M._41	);
-                        // RCache.set_ca(&*constArray, base+1, M._12*scale,	M._22*scale,	M._32*scale,	M._42	);
-                        // RCache.set_ca(&*constArray, base+2, M._13*scale,	M._23*scale,	M._33*scale,	M._43	);
-
-                        // Build color
-                        // R2 only needs hemisphere
-                        float h = Instance.c_hemi;
-                        float s = Instance.c_sun;
-                        c_storage[base + 3].set(s, s, s, h);
-                        // RCache.set_ca(&*constArray, base+3, s,				s,				s,				h
-                        // );
-                        dwBatch++;
-                        if (dwBatch == hw_BatchSize)
+                        const u32 n = std::min(left, u32(hw_BatchLive) - dwBatch);
+                        CopyMemory(c_storage + dwBatch * 4, src, n * 4 * sizeof(Fvector4));
+                        src += n * 4;
+                        left -= n;
+                        dwBatch += n;
+                        if (dwBatch == hw_BatchLive)
                         {
                             // flush
                             RImplementation.BasicStats.DetailCount += dwBatch;
+                            m_frame_instances += dwBatch;
                             u32 dwCNT_verts = dwBatch * Object.number_vertices;
                             u32 dwCNT_prims = (dwBatch * Object.number_indices) / 3;
                             // RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;
@@ -193,7 +195,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                             //	Remap constants to memory directly (just in case anything goes wrong)
                             {
                                 void* pVData;
-                                cmd_list.get_ConstantDirect(strArray, hw_BatchSize * sizeof(Fvector4) * 4, &pVData, 0, 0);
+                                cmd_list.get_ConstantDirect(strArray, hw_BatchLive * sizeof(Fvector4) * 4, &pVData, 0, 0);
                                 c_storage = (Fvector4*)pVData;
                             }
                             VERIFY(c_storage);
@@ -204,6 +206,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 if (dwBatch)
                 {
                     RImplementation.BasicStats.DetailCount += dwBatch;
+                    m_frame_instances += dwBatch;
                     u32 dwCNT_verts = dwBatch * Object.number_vertices;
                     u32 dwCNT_prims = (dwBatch * Object.number_indices) / 3;
                     // RCache.get_ConstantCache_Vertex().b_dirty				=	TRUE;

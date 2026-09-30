@@ -6,6 +6,7 @@
 #include "../protocol/use.h"
 #include "../protocol/vehicle.h" // net255
 #include "../protocol/tutorial.h" // net319
+#include "../protocol/world_wind.h" // net372
 
 class CActor;
 
@@ -19,4 +20,6 @@ void trade(const ClientView& client, const CActor& actor, const protocol::TradeI
 void vehicle_input(const ClientView& client, const CActor& actor, const protocol::VehicleInput& input);
 // net319: функция подсказки или «закрыта» - сервер зовёт Lua подсказки от имени актёра
 void tutorial(const ClientView& client, const CActor& actor, const protocol::TutorialIntent& intent);
+// net372: ветер вручную (консоль world_wind) - ставит сервер у своего мира.
+void world_wind(const ClientView& client, const CActor& actor, const protocol::WorldWindIntent& intent);
 } // namespace mp::client

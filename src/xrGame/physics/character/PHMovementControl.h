@@ -200,6 +200,9 @@ public:
     void CalcMaximumVelocity(float& /**dest**/, float /**accel**/, float /**friction**/){};
     void ActivateBox(u32 id, BOOL Check = false);
     bool ActivateBoxDynamic(u32 id, int num_it = 9, int num_steps = 5, float resolve_depth = 0.01f);
+    // net375: смена размера в воздухе - верх капсулы на месте (прыжок с приседом, как в CS2);
+    // только актёр на Jolt, иначе false
+    bool ActivateBoxAir(u32 id);
     void InterpolateBox(u32 id, float k);
     EEnvironment Environment() { return eEnvironment; }
     EEnvironment OldEnvironment() { return eOldEnvironment; }

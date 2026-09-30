@@ -26,6 +26,30 @@ XRSOUND_API float psSoundEnvGain = 0.f; // net203b, дБ
 XRSOUND_API float psSoundEchoGain = 0.f; // net210, дБ
 XRSOUND_API float psSoundDeafness = 1.f; // net211
 XRSOUND_API int psSoundPropagation = 1;  // net211
+XRSOUND_API float psSoundAirAbsorption = 1.f; // net367
+
+static SoundAirProvider s_air_provider{}; // net370
+static SoundWindProvider s_wind_provider{}; // net375
+XRSOUND_API float psSoundWindShadow = 1.f; // net375
+
+void sound_set_air_provider(SoundAirProvider provider) { s_air_provider = provider; }
+void sound_set_wind_provider(SoundWindProvider provider) { s_wind_provider = provider; }
+
+Fvector CSoundRender_Core::wind_at(const Fvector& P) const
+{
+    Fvector w{};
+    if (s_wind_provider)
+        s_wind_provider(P, w);
+    return w;
+}
+
+sound_air::Conditions CSoundRender_Core::air_conditions(const Fvector& P) const
+{
+    sound_air::Conditions c;
+    if (s_air_provider)
+        s_air_provider(P, c.temperature_c, c.humidity);
+    return c;
+}
 XRSOUND_API int psSoundOutputChannels = 0; // net219
 
 static xr_string s_env_force; // net203b: snd_env_force

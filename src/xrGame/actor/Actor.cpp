@@ -82,6 +82,7 @@
 #include "xrCore/xr_token.h"
 
 #include "xrEngine/Rain.h"
+#include "xrEngine/world/World.h" // net375: примятие травы
 
 //Alundaio
 #include "script/script_hit.h"
@@ -1147,6 +1148,8 @@ void CActor::UpdateCL()
         GEnv.Sound->set_hearing_protection(actor_hearing_protection(*this));
     if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
         mp::server::talk::update(*server, *this); // net162: разговор удалённого игрока прерван на сервере
+    if (g_Alive() && !m_holder) // net375: трава под ногами приминается (картинка, xrEngine/world)
+        world::instance().add_bender(ID(), Position(), 0.55f);
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
         if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !m_holder)
@@ -1166,7 +1169,12 @@ void CActor::UpdateCL()
         }
     }
 
-    UpdateInventoryOwner(Device.dwTimeDelta);
+    // net361: разбивка UpdateCL по частям (-frame_diag, семья actor_cl) - на null-рендере
+    // UpdateCL актёра сервера стоил 75 мс на кадр, а где - не видно
+    {
+        frame_census::Scope census_part("actor_cl", "inventory");
+        UpdateInventoryOwner(Device.dwTimeDelta);
+    }
 
     if (m_feel_touch_characters > 0)
     {
@@ -1186,18 +1194,28 @@ void CActor::UpdateCL()
 
     m_snd_noise -= 0.3f * Device.fTimeDelta;
 
-    inherited::UpdateCL();
-    m_pPhysics_support->in_UpdateCL();
-
-    if (g_Alive())
-        PickupModeUpdate();
-
-    PickupModeUpdate_COD();
+    {
+        frame_census::Scope census_part("actor_cl", "inherited");
+        inherited::UpdateCL();
+    }
+    {
+        frame_census::Scope census_part("actor_cl", "physics");
+        m_pPhysics_support->in_UpdateCL();
+    }
+    {
+        frame_census::Scope census_part("actor_cl", "pickup");
+        if (g_Alive())
+            PickupModeUpdate();
+        PickupModeUpdate_COD();
+    }
 
     SetZoomAimingMode(false);
     CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 
-    cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
+    {
+        frame_census::Scope census_part("actor_cl", "camera");
+        cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
+    }
 
     // net79: кэш матриц кадра в рендере (Device.OnCameraUpdated -> SetCacheXform)
     // обновляется только тем актёром, который камеру и применил (cam_Update ->
@@ -1316,7 +1334,10 @@ void CActor::UpdateCL()
     UpdateDefferedMessages();
 
     if (g_Alive())
+    {
+        frame_census::Scope census_part("actor_cl", "steps");
         CStepManager::update(this == Level().CurrentViewEntity());
+    }
 
     spatial.type |= STYPE_REACTTOSOUND;
 
@@ -1370,7 +1391,10 @@ void CActor::UpdateCL()
         Cameras().camera_Matrix(trans);
 
     if (IsFocused())
+    {
+        frame_census::Scope census_part("actor_cl", "player_hud");
         g_player_hud->update(trans);
+    }
 
     if (psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;

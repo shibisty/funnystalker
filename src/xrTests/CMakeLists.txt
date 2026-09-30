@@ -12,9 +12,13 @@ add_executable(xrTests
     test_sound_mixer.cpp
     test_frame_census.cpp
     test_skeleton.cpp # net233: скелет без рендера (xrAnimation)
+    test_null_models.cpp # net358: модели null-рендера
+    ../Layers/xrRenderNull/NullModels.cpp
     test_physics_jolt.cpp # net242: мир Jolt (xrPhysicsJolt)
     test_sound_probe.cpp
     test_sound_reverb.cpp
+    test_world.cpp # net370: модель мира
+    test_assets.cpp # net378: конвейер ресурсов (прокси статики)
     ../xrSound/SoundRender_Reverb.cpp
     ../xrSound/SoundRender_Echo.cpp
     ../xrSound/SoundRender_Mixer.cpp
@@ -39,6 +43,7 @@ target_link_libraries(xrTests
     xrAnimation # net233
     xrPhysicsJolt # net242
     xrMiscMath
+    xrAssets # net378
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )

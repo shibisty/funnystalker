@@ -1,10 +1,13 @@
 #include "stdafx.h"
+#include "Layers/xrRender/RenderPhaseCensus.h" // net335
 
 #include "Include/xrEngine/IRenderable.h"
 
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+
+#include <unordered_set> // net347
 
 
 namespace xray::render::RENDER_NAMESPACE
@@ -34,10 +37,28 @@ bool cmp_pass(const T& left, const T& right)
     return left->second.ssa >= right->second.ssa;
 }
 
+// net347: имя отрезка времени GPU для группы проходов основного прохода - "gb:" + пиксельный
+// шейдер (+ " dyn" для динамики). Отрезки с одним именем в кадре складываются; перепись хранит
+// указатель на имя, поэтому имена копируются в свой набор и живут до конца процесса (шейдеры
+// уровня при смене уровня уходят, а окно переписи может напечататься позже).
+static pcstr gpu_pass_name(const SPass* pass, bool dynamic)
+{
+    static std::unordered_set<std::string> names;
+    std::string key = dynamic ? "gb:dyn " : "gb:";
+    key += (pass && pass->ps && pass->ps->cName.size()) ? pass->ps->cName.c_str() : "-";
+    return names.insert(std::move(key)).first->c_str();
+}
+
 void R_dsgraph_structure::render_graph(u32 _priority)
 {
     PIX_EVENT_CTX(cmd_list, dsgraph_render_graph);
+    RPHASE_CENSUS_DRAW("graph", cmd_list); // net335, net336: + вызовы
     RImplementation.BasicStats.Primitives.Begin(); // XXX: Refactor a bit later
+
+    // net347: основной проход, приоритет 0 - время GPU каждой группы проходов (метки времени
+    // вокруг неё), сложенное по пиксельному шейдеру: перепись gpu_gb. Только r__gpu_passes 1
+    // и -frame_diag: ~300 меток за кадр
+    const bool gpu_split = ps_r__gpu_passes && o.is_main_pass && _priority == 0 && frame_census::enabled();
 
     cmd_list.set_xform_world(Fidentity);
 
@@ -57,6 +78,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             std::sort(nrmPasses.begin(), nrmPasses.end(), cmp_pass<mapNormal_T::value_type*>);
             for (const auto& it : nrmPasses)
             {
+                if (gpu_split)
+                    RImplementation.MarkerBegin(gpu_pass_name(it->first, false));
                 cmd_list.set_Pass(it->first);
                 cmd_list.apply_lmaterial();
 
@@ -76,7 +99,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                 }
                 items.clear();
-
+                if (gpu_split)
+                    RImplementation.MarkerEnd();
             }
             nrmPasses.clear();
             map.clear();
@@ -99,6 +123,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             std::sort(matPasses.begin(), matPasses.end(), cmp_pass<mapMatrix_T::value_type*>);
             for (const auto& it : matPasses)
             {
+                if (gpu_split)
+                    RImplementation.MarkerBegin(gpu_pass_name(it->first, true));
                 cmd_list.set_Pass(it->first);
 
                 mapMatrixItems& items = it->second;
@@ -121,6 +147,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                 }
                 items.clear();
+                if (gpu_split)
+                    RImplementation.MarkerEnd();
             }
             matPasses.clear();
             map.clear();
@@ -251,6 +279,7 @@ void R_dsgraph_structure::render_hud()
 {
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud);
+    RPHASE_CENSUS_DRAW("hud", cmd_list); // net335, net336: + вызовы
 
     if (!mapHUD.empty())
     {
@@ -271,6 +300,7 @@ void R_dsgraph_structure::render_hud_ui()
     VERIFY(levelHud && levelHud->RenderActiveItemUIQuery());
 
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud_ui);
+    RPHASE_CENSUS_DRAW("hud_ui", cmd_list); // net335, net336: + вызовы
 
     hud_transform_helper helper{ cmd_list };
 
@@ -300,6 +330,7 @@ void R_dsgraph_structure::render_sorted()
 {
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_sorted);
+    RPHASE_CENSUS_DRAW("sorted", cmd_list); // net335, net336: + вызовы
 
     sort_back_to_front_render_and_clean(context_id, mapSorted);
 
@@ -317,6 +348,7 @@ void R_dsgraph_structure::render_emissive()
 #if RENDER != R_R1
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_emissive);
+    RPHASE_CENSUS_DRAW("emissive", cmd_list); // net335, net336: + вызовы
 
     sort_front_to_back_render_and_clean(context_id, mapEmissive);
 
@@ -335,6 +367,7 @@ void R_dsgraph_structure::render_wmarks()
 #if RENDER != R_R1
     ZoneScoped;
     PIX_EVENT(dsgraph_render_wmarks);
+    RPHASE_CENSUS_DRAW("wmarks", cmd_list); // net335, net336: + вызовы
 
     sort_front_to_back_render_and_clean(context_id, mapWmark);
 #endif
@@ -346,6 +379,7 @@ void R_dsgraph_structure::render_distort()
 {
     ZoneScoped;
     PIX_EVENT(dsgraph_render_distort);
+    RPHASE_CENSUS_DRAW("distort", cmd_list); // net335, net336: + вызовы
 
     sort_back_to_front_render_and_clean(context_id, mapDistort);
 }

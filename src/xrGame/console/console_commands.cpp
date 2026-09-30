@@ -58,6 +58,12 @@
 #include "physics/character/CharacterPhysicsSupport.h"
 #endif // DEBUG
 
+#include "xrEngine/world/World.h" // net372
+extern int g_jump_buffer_ms;         // net374 (actor/Actor_Movement.cpp)
+extern int g_air_crouch;             // net375 (actor/Actor_Movement.cpp)
+#include "mp/core/role.h"          // net372
+#include "mp/client/intents.h"     // net372
+
 string_path g_last_saved_game;
 
 #ifdef DEBUG
@@ -294,6 +300,52 @@ public:
     }
 };
 #endif // DEBUG
+
+// net372 (W3): ветер вручную для проверок - как он влияет на обломки, траву, звук.
+// world_wind <м/с> [куда дует, град] [порывы 0..1] - поле -1 или auto - от погоды;
+// world_wind auto - всё от погоды. У сервера (и listen-хоста) - сразу в мир, у
+// клиента - намерение серверу (мир у сервера; назад приходит в пакете времени).
+class CCC_WorldWind : public IConsole_Command
+{
+public:
+    CCC_WorldWind(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR args) override
+    {
+        world::WindOverride ov;
+        if (args && *args && !strstr(args, "auto"))
+        {
+            float v[3] = { -1.f, -1.f, -1.f };
+            sscanf(args, "%f %f %f", &v[0], &v[1], &v[2]);
+            ov.speed = v[0] >= 0.f ? std::min(v[0], 60.f) : -1.f;
+            ov.heading_deg = v[1] >= 0.f ? std::fmod(v[1], 360.f) : -1.f;
+            ov.gust = v[2] >= 0.f ? std::min(v[2], 1.f) : -1.f;
+        }
+        else if (!args || !*args)
+        {
+            TStatus s;
+            GetStatus(s);
+            Msg("- world_wind: %s", s);
+            return;
+        }
+        world::instance().set_wind_override(ov); // у клиента - сразу, сервер подтвердит пакетом времени
+        if (const std::optional<mp::ClientView> client = mp::as_client())
+            if (CActor* actor = Actor())
+                mp::client::world_wind(*client, *actor, mp::protocol::WorldWindIntent{ ov.speed, ov.heading_deg, ov.gust });
+        Msg("- world_wind: speed=%.1f heading=%.0f gust=%.2f (-1 - от погоды)", ov.speed, ov.heading_deg, ov.gust);
+    }
+    void Save(IWriter*) override {} // только на время проверки
+    void GetStatus(TStatus& S) override
+    {
+        const world::WindOverride& ov = world::instance().wind_override();
+        const world::State& st = world::instance().state();
+        xr_sprintf(S, "%s: now %.1f m/s (mean %.1f) heading %.0f", ov.active() ? "manual" : "auto", st.wind_speed,
+            st.wind_mean, std::fmod(st.wind_direction * 57.2958f + 360.f, 360.f));
+    }
+    void Info(TInfo& I) override
+    {
+        xr_strcpy(I, "<m/s> [heading deg] [gust 0..1] | auto - wind for tests (-1 field = from weather)");
+    }
+};
 
 class CCC_ALifeTimeFactor : public IConsole_Command
 {
@@ -2298,6 +2350,7 @@ void CCC_RegisterCommands()
 
 #ifndef MASTER_GOLD
     CMD1(CCC_ALifeTimeFactor, "al_time_factor"); // set time factor
+    CMD1(CCC_WorldWind, "world_wind"); // net372 (W3): ветер вручную для проверок
     CMD1(CCC_ALifeSwitchDistance, "al_switch_distance"); // set switch distance
     CMD1(CCC_ALifeProcessTime, "al_process_time"); // set process time
     CMD1(CCC_ALifeObjectsPerUpdate, "al_objects_per_update"); // set process time
@@ -2462,6 +2515,10 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_knock_drop", &ph_console::ph_knock_drop, 0.f, 50.f); // net295
     CMD4(CCC_Float, "ph_knock_jump", &ph_console::ph_knock_jump, 0.f, 5.f); // net297
     CMD4(CCC_Integer, "ph_car_jolt", &ph_console::ph_car_jolt, 0, 1); // net302
+    CMD4(CCC_Float, "ph_wind", &ph_console::ph_wind, 0.f, 10.f); // net373 (W3): ветер по лёгким телам, множитель
+    CMD4(CCC_Integer, "g_jump_buffer", &g_jump_buffer_ms, 0, 500); // net374: окно нажатия прыжка до приземления, мс
+    CMD4(CCC_Integer, "g_air_crouch", &g_air_crouch, 0, 1); // net375: присед в воздухе - ноги вверх (как в CS2)
+    CMD4(CCC_Float, "ph_wind_mass", &ph_console::ph_wind_mass, 0.f, 500.f); // net373: тяжелее, кг, ветер не двигает
     CMD4(CCC_Float, "ph_mv_stick", &ph_console::ph_mv_stick, 0.f, 1.f);
     CMD4(CCC_Float, "ph_mv_maxspeed", &ph_console::ph_mv_maxspeed, 1.f, 50.f);
     CMD4(CCC_Float, "ph_mv_smooth", &ph_console::ph_mv_smooth, 0.f, 0.5f);
