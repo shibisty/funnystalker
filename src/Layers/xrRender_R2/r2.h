@@ -14,6 +14,8 @@
 #include "Layers/xrRender/WallmarksEngine.h"
 
 #include "SMAP_Allocator.h"
+
+#include <mutex> // net441: прошлые матрицы объектов (CRender::dg_object_prev)
 #include "Layers/xrRender/Light_DB.h"
 #include "Layers/xrRender/Light_Render_Direct.h"
 #include "Layers/xrRender/LightTrack.h"
@@ -22,6 +24,7 @@
 #include "Include/xrEngine/IRenderable.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "Layers/xrRender/RenderPhaseCensus.h" // net335: ожидание задач отсечения по фазам
+#include "Layers/xrRender/logic/SunFarCache.h" // net420: решение кэша дальнего каскада (xrTests)
 #include "xrCore/FMesh.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -168,6 +171,7 @@ struct render_sun : public i_render_phase
     bool last_cascade_chain_mode{ false };
 
     u32 contexts_ids[R__NUM_SUN_CASCADES];
+    const void* m_cache_smap{}; // net453: цель карт солнца, под которую набран кэш каскадов
 };
 
 struct render_sun_old : public i_render_phase
@@ -210,14 +214,10 @@ struct render_sun_old : public i_render_phase
     // отбрасывателей и матрица, кадры 0..N-1 - каждый рисует свою долю видимых
     // (R_dsgraph_structure::split_skip); после N-го кадра слои меняются местами. Всю карту
     // сразу рисует только сброс (камера, солнце, состояние, пропуск кадра).
-    struct far_state_t
-    {
-        Fvector cam_pos{}, cam_dir{}, sun_dir{};
-        float fov{}, aspect{}, far_dist{};
-        u32 flags{};
-        const void* smap{};
-    };
+    // net420: состояние и решение - logic/SunFarCache.h (проверяются в xrTests)
+    using far_state_t = logic::FarState<Fvector>;
     void far_state_capture(far_state_t& s) const;
+    static logic::FarCacheParams far_params();
     float far_cover_extent(const Fmatrix& combine) const; // net341: > 1 - край вида за картой
     pcstr far_state_miss(const far_state_t& was, const far_state_t& now) const; // nullptr - годится
     pcstr far_cache_miss(u32 frame, const far_state_t& now, bool split);
@@ -302,6 +302,8 @@ public:
         u32 ssao_hdao : 1;
         u32 ssao_ultra : 1;
         u32 hbao_vectorized : 1;
+        u32 dg_gtao : 2; // net448 (DG): 1 - GTAO на Diligent (rt_ssao_temp), 2 - то же с показом AO; иначе 0
+        u32 dg_gbuffer : 1; // net467 (DG): G-буфер 2 - rt_Position R32F (z), rt_Normal RGBA16 (октаэдр, hemi/материал)
 
         u32 rain_smapsize : 16;
         u32 smapsize : 16;
@@ -408,6 +410,7 @@ public:
     xr_vector<VertexDeclarator> nDC, xDC;
     xr_vector<VertexStagingBuffer> nVB, xVB;
     xr_vector<IndexStagingBuffer> nIB, xIB;
+    xr_vector<IndexStagingBuffer> pIB; // net379 (B3.2): прокси статики из level.b3 (один буфер или пусто)
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
 
@@ -442,6 +445,7 @@ private:
     void LoadLights(IReader* fs);
     void LoadSectors(IReader* fs);
     void LoadSWIs(CStreamReader* fs);
+    void LoadProxies(); // net379 (B3.2)
 #if RENDER != R_R2
     void Load3DFluid();
 #endif
@@ -496,7 +500,12 @@ public:
 #if defined(USE_DX11)
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::D3D11; }
     u32 get_dx_level() override { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
+#ifdef XR_RENDER_DG
+    // net438: у DG свой набор шейдеров (gamedata/shaders/dg - вырос из r3); моды на r3 его не затрагивают
+    pcstr getShaderPath() override { return "dg\\"; }
+#else
     pcstr getShaderPath() override { return "r3\\"; }
+#endif
 #elif defined(USE_OGL)
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::OpenGL; }
     u32 get_dx_level() override { return /*HW.pDevice1?0x000A0001:*/0x000A0000; }
@@ -638,6 +647,111 @@ private:
     // своё у API (dx11r_screenshot.cpp / glr_screenshot.cpp): RGBA16F, строки сверху вниз.
     string64 m_step{}; // фаза этого кадра или "all"; пусто - выключено
     u32 m_step_index{}; // номер фазы в кадре (порядок файлов)
+    // net428/429 (RT3): r__step_pair - обычный кадр П, затем два кадра-повтора (frame_hold: тот же мир) А и Б со
+    // снимками и сравнение. m_step_variant - какой путь рисует кадр: 0 - А, 1 - Б (шаг (д) DG: «прежний путь /
+    // Diligent»)
+    u32 m_step_pair{}; // 0 - нет; 5 - П рисуется; 4 - повтор без снимка (net432); 3 - ждём А; 2 - ждём Б
+    string64 m_step_pair_phase{};
+    string_path m_step_pair_dir{}; // папка снимка А (captures/...)
+    u32 m_step_variant{};
+    bool m_step_failed{}; // net435: снимок этого кадра не записался (место)
+public:
+    [[nodiscard]] u32 step_variant() const { return m_step_variant; }
+    [[nodiscard]] bool step_pair_active() const { return m_step_pair != 0; } // net431
+#ifdef XR_RENDER_DG
+    // net437 (B4, DG (д'), dg_plan.md 3.8): TAA. taa_begin (rp_sync, после отсечения) сдвигает проекцию вида на
+    // долю пикселя (Холтон 2, 3 по 8 кадрам), taa_end (конец Render) возвращает её и запоминает прошлый кадр.
+    // Проход - dg::taa в phase_combine перед bloom; с неба и худа векторы движения - свои (dg_passes.cpp).
+    struct taa_frame
+    {
+        bool on{}; // дрожание этого кадра стоит, проход ждут
+        bool done{}; // проход сделан
+        bool prev_valid{}; // прошлый кадр с TAA есть
+        bool reset{}; // историю не брать (первый кадр, разрыв камеры)
+        u32 index{}; // номер в последовательности дрожания
+        float jitter[2]{}; // сдвиг, пиксели
+        Fmatrix project{}; // проекция без дрожания
+        Fmatrix prev_viewproj{}; // прошлый кадр, без дрожания
+        Fmatrix prev_view{}; // net447: вид прошлого кадра
+        Fmatrix hud_shift{}; // net447: вид⁻¹ · прошлый вид - прошлая матрица худа относительно камеры
+        float hud_proj[4]{}; // net447: _11, _22, _31, _32 проекции худа (с дрожанием); _11 = 0 - худа не было
+        Fvector prev_camera{};
+        float prev_fov{};
+    };
+    [[nodiscard]] const taa_frame& taa() const { return m_taa; }
+    void taa_done() { m_taa.done = true; }
+    // net441: прошлая мировая матрица объекта (визуала) - константа m_W_prev шейдеров моделей DG. Зовут списки
+    // dsgraph после set_xform_world; без константы у шейдера (тени, R4-набор) - ничего не делает
+    void dg_object_prev(CBackend& cmd_list, const void* visual, const IRenderable* object);
+    // net447: проекция худа (hud_transform_helper) - добавить дрожание кадра и запомнить для прохода
+    void dg_hud_project(Fmatrix& project);
+    float m_dg_hud_z[2]{}; // net468: _33, _43 проекции худа (линеаризация глубины, GB2)
+    u32 m_dg_hud_frame{u32(-1)}; // кадр, в котором худ рисовался
+    void dg_gtao_options(); // net448: o.dg_gtao по dg_gtao (создание и vid_restart)
+
+    // net444: разрешение сцены DG (dg_render_scale, без MSAA). Считается при создании целей (CRenderTarget);
+    // в кадре сцена (Render до растяжки в phase_combine) идёт с Frame().dwWidth/dwHeight = сцене - все проходы
+    // по пикселям экрана (квады, окна вывода, константы screen_res) берут его сами
+    void dg_render_dims_update();
+    [[nodiscard]] bool dg_scaled() const { return m_dg_scaled; }
+    [[nodiscard]] u32 dg_render_w() const { return m_dg_rw; }
+    [[nodiscard]] u32 dg_render_h() const { return m_dg_rh; }
+    void dg_scene_frame(bool scene); // true - Frame() = сцена (+ окно вывода), false - вернуть полный
+    // net515: источники света кадра для объёмного тумана (снимок в rp_light_vis - дальше пакет разбирается):
+    // по источнику 3 x float4 - позиция и дальность, направление и cos половины конуса (-2 - точечный), цвет
+    xr_vector<Fvector4> m_dg_fog_lights;
+    // net526: тени прожекторов в тумане. want - кандидаты кадра (снимок, по вкладу, до 4); cur - что скопировано в
+    // слои в rp_lights этого кадра (источник и его мир -> отсечение); prev - прошлого кадра: их слои читает туман
+    struct dg_fog_lsm_slot
+    {
+        const light* L{}; // только сравнение адреса, не разыменовывать
+        Fmatrix m{};
+    };
+    xr_vector<const light*> m_dg_fog_lsm_want;
+    dg_fog_lsm_slot m_dg_fog_lsm_cur[4]{}, m_dg_fog_lsm_prev[4]{};
+    u32 m_dg_fog_lsm_cur_n{}, m_dg_fog_lsm_prev_n{};
+    float m_dg_fog_lsm_mats[64]{}; // prev - строки для тумана
+    // net535: плавность источников в тумане - вес и последние строки по источнику (адрес - только ключ)
+    struct dg_fog_fade
+    {
+        Fvector4 rows[3]{};
+        float w{};
+        bool seen{};
+    };
+    xr_unordered_map<const light*, dg_fog_fade> m_dg_fog_fade;
+    // net544: пыль от попаданий по статике (следы - add_StaticWallmark, любой поток) - облака для тумана
+    struct dg_dust_puff
+    {
+        Fvector pos;
+        float size; // накоплено (размер следов)
+        float t0; // RHost().Frame().fTimeGlobal рождения (обновления)
+    };
+    xr_vector<dg_dust_puff> m_dg_dust;
+    std::mutex m_dg_dust_lock;
+    float m_dg_dust_rows[32 * 5]{}; // кадр - для тумана
+    u32 m_dg_dust_count{};
+    void dg_dust_add(const Fvector& P, float s, u16 material); // net598: материал - пыль только от камня
+    xr_vector<s8> m_dg_dust_mtl; // net598: по номеру материала: -1 не проверен, 0 нет пыли, 1 пыль
+    void dg_dust_frame();
+private:
+    taa_frame m_taa;
+    struct dg_xform
+    {
+        const IRenderable* object{};
+        u32 frame{ u32(-1) };
+        Fmatrix cur{};
+        Fmatrix prev{};
+    };
+    xr_unordered_map<const void*, dg_xform> m_dg_xforms; // ключ - визуал (у объекта свой экземпляр)
+    bool m_dg_scaled{};
+    u32 m_dg_rw{}, m_dg_rh{}; // сцена
+    u32 m_dg_fw{}, m_dg_fh{}; // полное (при создании целей)
+    bool m_dg_scene_on{};
+    std::mutex m_dg_xforms_lock;
+    void taa_begin();
+    void taa_end();
+#endif
+private:
     void step_after(pcstr phase);
     bool step_read_rt(CRT& rt, xr_vector<u16>& rgba16f, u32& width, u32& height);
 
@@ -646,6 +760,7 @@ private:
     bool rp_split_on() const;
     bool rp_hud_ui_on() const;
     bool rp_wallmarks_on() const;
+    bool rp_gbuffer_depth_on() const; // net468
     bool rp_msaa_on() const;
     bool rp_light_only_on() const;
 
@@ -667,6 +782,7 @@ private:
     void rp_gbuffer_late();
     void rp_hud_ui();
     void rp_wallmarks();
+    void rp_gbuffer_depth(); // net468 (GB2): буфер глубины -> линейная z в rt_Position
     void rp_flush_occq();
     void rp_msaa_edges();
     void rp_rain_sync();

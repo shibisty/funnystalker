@@ -17,6 +17,7 @@ public:
     void set_geometry_env(IReader* I) override;
     void set_geometry_som(IReader* I) override;
     void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) override;
+    void set_probe_transparent_materials(xr_vector<u8> transparent) override; // net394
 
     void set_user_env(CSound_environment* E) override;
     void set_environment(u32 id, CSound_environment** dst_env) override;
@@ -77,4 +78,8 @@ private:
 
     int m_iPauseCounter{ 1 };
     u32 m_geometry_generation{}; // net207
+    xr_vector<u8> m_probe_transparent; // net394: по TRI::material, 1 - луч среды проходит насквозь
+
+    // net394: ближайшее попадание луча, пропуская прозрачные для среды материалы; false - промах.
+    bool nearest_solid(const Fvector& P, const Fvector& dir, float range, float& distance);
 };

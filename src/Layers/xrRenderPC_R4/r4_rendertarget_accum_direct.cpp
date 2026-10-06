@@ -36,6 +36,9 @@ static u16 facetable[16][3] =
 
 void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
 {
+#ifdef XR_RENDER_DG
+    dg_cloud_shadow_constants(); // net558
+#endif
     // Choose normal code-path or filtered
     phase_accumulator(cmd_list);
     if (RImplementation.o.sunfilter)
@@ -350,6 +353,9 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
 
 void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmatrix& xform, Fmatrix& xform_prev, float fBias)
 {
+#ifdef XR_RENDER_DG
+    dg_cloud_shadow_constants(); // net558: тень облаков в sunmask
+#endif
     // Choose normal code-path or filtered
     phase_accumulator(cmd_list);
     if (RImplementation.o.sunfilter)
@@ -504,7 +510,9 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         Fmatrix m_shadow;
         {
             Fmatrix xf_project;
-            xf_project.mul(m_TexelAdjust, fuckingsun->X.D[sub_phase].combine);
+            // net453: xform своего каскада (было X.D[sub_phase] - при 4 каскадах оба средних брали X.D[1]; у каскада
+            // из кэша - xform, которым рисована его карта)
+            xf_project.mul(m_TexelAdjust, xform);
             m_shadow.mul(xf_project, RHost().View().mInvView);
 
             // tsm-bias
@@ -625,6 +633,21 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         cmd_list.set_c("Ldynamic_color", L_clr.x, L_clr.y, L_clr.z, L_spec);
         cmd_list.set_c("m_shadow", m_shadow);
         cmd_list.set_c("m_sunmask", m_clouds_shadow);
+#ifdef XR_RENDER_DG
+        // net453: r2_sun_cascade_debug - свет каскада окрашен его цветом (0 красный, 1 зелёный, 2 синий, 3 жёлтый)
+        cmd_list.set_c("dg_sun_debug", float(ps_r2_sun_cascade_debug), float(dg_sun_cascade), dg_sun_next_ok ? 1.f : 0.f, 0.f);
+        // net465 (S4): контактные тени - длина, сила, дальность, толщина
+        cmd_list.set_c("dg_contact", ps_dg_contact_len, ps_dg_contact, ps_dg_contact_dist, ps_dg_contact_thick);
+        // net453: проекция в карту следующего каскада - полоса перехода отдаёт точку, только если он её покрывает
+        // (камера стоит у края ближнего каскада: без проверки её окрестность уходила в каскад, где её нет)
+        if (dg_sun_next_ok)
+        {
+            Fmatrix xf_next, m_next;
+            xf_next.mul(m_TexelAdjust, dg_sun_next);
+            m_next.mul(xf_next, RHost().View().mInvView);
+            cmd_list.set_c("dg_sun_next", m_next);
+        }
+#endif
 
         // Pass view vector projected in shadow space to far pixel shader
         // Needed for shadow fading.

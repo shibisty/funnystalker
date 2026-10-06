@@ -6,6 +6,8 @@
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#include "FTreeVisual.h" // net471
+#include "xrCore/FMesh.hpp"
 
 #include <unordered_set> // net347
 
@@ -49,6 +51,67 @@ static pcstr gpu_pass_name(const SPass* pass, bool dynamic)
     return names.insert(std::move(key)).first->c_str();
 }
 
+#ifdef XR_RENDER_DG
+// net471 (DG): деревья проходом - по сетке и куску LOD (сохраняя порядок по ssa внутри), подряд одинаковые - одним
+// вызовом до FTreeVisual::kInstMax экземпляров. Не деревья - как прежде, по одному
+static bool dg_is_tree(const dxRender_Visual* v)
+{
+    return v && (v->Type == MT_TREE_ST || v->Type == MT_TREE_PM);
+}
+
+static void dg_render_trees(CBackend& cmd_list, mapNormalItems& items, bool smap)
+{
+    struct Tree
+    {
+        FTreeVisual* v;
+        FTreeVisual::DrawRange r;
+        float lod;
+    };
+    static thread_local xr_vector<Tree> trees;
+    trees.clear();
+    for (const auto& item : items)
+    {
+        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+        if (!dg_is_tree(item.pVisual))
+        {
+            cmd_list.LOD.set_LOD(LOD);
+            item.pVisual->Render(cmd_list, LOD, smap);
+            continue;
+        }
+        auto* t = static_cast<FTreeVisual*>(item.pVisual);
+        trees.push_back({t, t->draw_range(LOD), LOD});
+    }
+    std::stable_sort(trees.begin(), trees.end(), [](const Tree& a, const Tree& b) {
+        if (a.v->geom()._get() != b.v->geom()._get())
+            return a.v->geom()._get() < b.v->geom()._get();
+        if (a.r.iBase != b.r.iBase)
+            return a.r.iBase < b.r.iBase;
+        if (a.r.prims != b.r.prims)
+            return a.r.prims < b.r.prims;
+        return a.r.vBase < b.r.vBase;
+    });
+    u32 batches = 0;
+    FTreeVisual* batch[FTreeVisual::kInstMax];
+    for (size_t i = 0; i < trees.size();)
+    {
+        u32 n = 0;
+        size_t j = i;
+        while (j < trees.size() && n < FTreeVisual::kInstMax && trees[j].v->geom()._get() == trees[i].v->geom()._get() &&
+            trees[j].r == trees[i].r)
+            batch[n++] = trees[j++].v;
+        cmd_list.LOD.set_LOD(trees[i].lod);
+        FTreeVisual::RenderBatch(cmd_list, batch, n, trees[i].r, trees[i].lod);
+        ++batches;
+        i = j;
+    }
+    if (frame_census::enabled() && !trees.empty())
+    {
+        frame_census::add_count("trees", smap ? "smap_draws" : "draws", batches);
+        frame_census::add_count("trees", smap ? "smap_instances" : "instances", trees.size());
+    }
+}
+#endif
+
 void R_dsgraph_structure::render_graph(u32 _priority)
 {
     PIX_EVENT_CTX(cmd_list, dsgraph_render_graph);
@@ -61,6 +124,14 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     const bool gpu_split = ps_r__gpu_passes && o.is_main_pass && _priority == 0 && frame_census::enabled();
 
     cmd_list.set_xform_world(Fidentity);
+
+    // net379 (B3.2): статика в карту тени - по прокси level.b3 (Fvisual::Render), на время этой отрисовки
+    struct ProxyScope
+    {
+        CBackend& cmd;
+        ~ProxyScope() { cmd.proxy_geo = false; }
+    } proxy_scope{ cmd_list };
+    cmd_list.proxy_geo = o.proxy_geo && o.phase == CRender::PHASE_SMAP;
 
     // **************************************************** NORMAL
     // Perform sorting based on ScreenSpaceArea
@@ -87,6 +158,11 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 items.ssa = 0;
 
                 std::sort(items.begin(), items.end(), cmp_ssa<_NormalItem>);
+#ifdef XR_RENDER_DG
+                if (ps_dg_tree_inst && !items.empty() && dg_is_tree(items.front().pVisual))
+                    dg_render_trees(cmd_list, items, o.phase == CRender::PHASE_SMAP); // net471
+                else
+#endif
                 for (const auto& item : items)
                 {
                     const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
@@ -134,6 +210,12 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 for (auto& item : items)
                 {
                     cmd_list.set_xform_world(item.Matrix);
+#ifdef XR_RENDER_DG
+                    RImplementation.dg_object_prev(cmd_list, item.pVisual, item.pObject); // net441
+#endif
+                    // net451: тело от первого лица - в основном проходе голова и руки свёрнуты (CSkeletonX)
+                    cmd_list.body_hide = o.phase == CRender::PHASE_NORMAL && item.pObject ?
+                        item.pObject->GetRenderData().first_person_body : u8(0);
                     RImplementation.apply_object(cmd_list, item.pObject);
                     cmd_list.apply_lmaterial();
 
@@ -146,6 +228,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                 }
+                cmd_list.body_hide = 0; // net451
                 items.clear();
                 if (gpu_split)
                     RImplementation.MarkerEnd();
@@ -198,6 +281,11 @@ public:
         Fmatrix prj_new;
         prj_new.build_projection(deg2rad(RHost().HUDFov() * RHost().View().fFOV /* *RHost().View().fASPECT*/), RHost().View().fASPECT,
             HUD_VIEWPORT_NEAR, RHost().Environment().Descriptor().far_plane);
+#ifdef XR_RENDER_DG
+        // net447: худу - то же дрожание TAA, что и сцене (иначе DLSS/TAA его не сглаживают), и свои векторы
+        RImplementation.dg_hud_project(prj_new);
+        cmd_list.dg_hud = true;
+#endif
         cmd_list.set_xform_project(prj_new);
 
         RImplementation.rmNear(cmd_list);
@@ -210,6 +298,9 @@ public:
     ~hud_transform_helper()
     {
         RImplementation.rmNormal(cmd_list);
+#ifdef XR_RENDER_DG
+        cmd_list.dg_hud = false; // net447
+#endif
 
         // Restore projection
         cmd_list.set_xform_project(Pold);
@@ -217,6 +308,8 @@ public:
         cmd_list.set_CullMode(cullMode);
         isActive = false;
     }
+
+    static bool active() { return isActive; } // net451
 
     static void apply_custom_state(CBackend& cmd_list)
     {
@@ -243,7 +336,35 @@ void __fastcall render_item(u32 context_id, const T& item)
     VERIFY(V && V->shader._get());
     dsgraph.cmd_list.set_Element(item.second.se);
     dsgraph.cmd_list.set_xform_world(item.second.Matrix);
-    RImplementation.apply_object(dsgraph.cmd_list, item.second.pObject);
+#ifdef XR_RENDER_DG
+    RImplementation.dg_object_prev(dsgraph.cmd_list, item.second.pVisual, item.second.pObject); // net441
+#endif
+    // net451: тело от первого лица (прозрачное - стекло противогаза и т. п.); худ - нет
+    dsgraph.cmd_list.body_hide = dsgraph.o.phase == CRender::PHASE_NORMAL && item.second.pObject &&
+        !hud_transform_helper::active() ? item.second.pObject->GetRenderData().first_person_body : u8(0);
+    // net555: худ освещается как игрок. Свой объект худа (оружие в руках) не в списке видимых - его ROS не
+    // обновляется: hemi 0,024 / солнце 0,15 застыли с момента появления (замер net554: днём и ночью одно и то же) -
+    // спиной к солнцу и в тени худ почти чёрный. ROS игрока (ViewEntity) обновляется каждый кадр
+    IRenderable* light_obj = item.second.pObject;
+    if (hud_transform_helper::active())
+        if (IRenderable* ve = RHost().ViewEntityRenderable(); ve && ve->renderable_ROS())
+            light_obj = ve;
+    RImplementation.apply_object(dsgraph.cmd_list, light_obj);
+    // net554: разбор тёмного худа - чем он освещён (hemi, солнце, куб hemi объекта), раз в 3 с
+    if (hud_transform_helper::active() && item.second.pObject)
+    {
+        static u32 s_hud_log = 0;
+        const u32 now = RHost().Frame().dwTimeGlobal;
+        if (now - s_hud_log > 3000)
+        {
+            s_hud_log = now;
+            const auto& cl = dsgraph.cmd_list;
+            const Fvector& pos = light_obj->GetRenderData().xform.c;
+            Msg("~ hud light: %p at (%.1f %.1f %.1f) hemi %.3f sun %.3f | cube +x %.2f +y %.2f +z %.2f -x %.2f -y %.2f -z %.2f",
+                static_cast<const void*>(light_obj), pos.x, pos.y, pos.z, cl.o_hemi, cl.o_sun, cl.o_hemi_cube[0],
+                cl.o_hemi_cube[1], cl.o_hemi_cube[2], cl.o_hemi_cube[3], cl.o_hemi_cube[4], cl.o_hemi_cube[5]);
+        }
+    }
     dsgraph.cmd_list.apply_lmaterial();
     hud_transform_helper::apply_custom_state(dsgraph.cmd_list);
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
@@ -314,6 +435,10 @@ void R_dsgraph_structure::render_hud_ui()
 #if (RENDER == R_R3) || (RENDER == R_R4) || (RENDER==R_GL)
     if (RImplementation.o.msaa)
         zb = RImplementation.Target->rt_MSAADepth;
+#endif
+#ifdef XR_RENDER_DG
+    if (RImplementation.dg_scaled())
+        zb = RImplementation.Target->rt_MSAADepth; // net444: глубина сцены
 #endif
 
     RImplementation.Target->u_setrt(cmd_list,

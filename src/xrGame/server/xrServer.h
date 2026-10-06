@@ -136,7 +136,10 @@ private:
     };
     Lock csNetQueue;
     xr_vector<NetQueued> m_net_queue;
-    std::thread::id m_main_thread{ std::this_thread::get_id() };
+    // net382: был std::thread::id потока, создавшего сервер, и "не он - в очередь". Но net_Update
+    // (ClientSend и Server->Update) при mt_network идёт в стадии parallel_seq на рабочем потоке пула:
+    // локальный клиент попадал в очередь, а ProcessNetQueue с того же потока клал его обратно - вечно.
+    // Теперь в очередь идёт только поток приёма (IPureServer::IsReceiveThread).
     u32 m_net_queued{}, m_net_queued_max{}, m_net_dropped{};
     void ProcessNetQueue();
     void ProceedDelayedPackets();

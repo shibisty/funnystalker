@@ -4,6 +4,7 @@
 #include "frame_census_math.h"
 
 #include <algorithm>
+#include <atomic> // net400
 #include <chrono>
 #include <cstring>
 #include <mutex>
@@ -240,6 +241,14 @@ void add_count(const char* family, const char* name, std::uint64_t value) noexce
     if (enabled())
         add(family, name, value, true);
 }
+
+namespace
+{
+std::atomic<const char*> g_section{"other"}; // net400
+}
+
+void set_section(const char* name) noexcept { g_section.store(name, std::memory_order_relaxed); }
+const char* section() noexcept { return g_section.load(std::memory_order_relaxed); }
 
 std::uint64_t slow_threshold_ns() noexcept { return slow_ns; }
 

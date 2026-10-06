@@ -11,6 +11,8 @@ public:
     virtual ~CWeaponAutomaticShotgun();
 
     virtual void Load(LPCSTR section);
+    // net383: трубка/патронник, не рожок - недострелянные патроны при перезарядке остаются
+    bool DiscardMagOnReloadDefault() const override { return false; }
 
     virtual void net_Export(NET_Packet& P);
     virtual void net_Import(NET_Packet& P);

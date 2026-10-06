@@ -345,6 +345,12 @@
     <ClInclude Include="world\WorldModel.h">
       <Filter>Game API\World</Filter>
     </ClInclude>
+    <ClInclude Include="world\FireModel.h">
+      <Filter>Game API\World</Filter>
+    </ClInclude>
+    <ClInclude Include="world\Celestial.h">
+      <Filter>Game API\World</Filter>
+    </ClInclude>
     <ClInclude Include="StringTable\StringTable.h">
       <Filter>Game API\StringTable</Filter>
     </ClInclude>

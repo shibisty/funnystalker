@@ -5,6 +5,7 @@
 #include "StdAfx.h"
 
 #include "Explosive.h"
+#include "effects/world_fire.h" // net412
 
 #include "xrPhysics/PhysicsShell.h"
 #include "objects/base/Entity.h"
@@ -379,6 +380,10 @@ void CExplosive::Explode()
         SendHits = true;
     else
         SendHits = false;
+
+    // net412 (F7, doc/fx_plan.md): взрыв поджигает траву рядом (сухую; мокрая не загорится) - огонь мира на сервере
+    if (OnServer())
+        fire_world::ignite_explosion(pos, m_fBlastRadius);
 
     // net103: осколки трассирует только тот, чьи попадания считаются. У клиента
     // SendHitAllowed() всегда ложно (IsServerControlHits в этом типе игры), то

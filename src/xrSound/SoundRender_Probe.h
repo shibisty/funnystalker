@@ -228,6 +228,12 @@ inline constexpr float preset_gain_db[preset_count] = { 10.f, 10.f, 5.f, 4.f, 9.
 //                     R = S a / (1 - a), минус запас (в игре это громко);
 //   отражения - в тесноте громче хвоста (+3 дБ при пробеге до 2 м), в
 //               большом зале тише (-6 дБ при 12 м и больше).
+// net394: теснота - не замкнутый ящик. Проём двери (косяки в 0.5 м, притолока
+// над головой), куст, проход у забора давали ящик 1.5 x 1.5 x 2.2 м: мокрый
+// сигнал 0 дБ к импульсу и отражения +3 дБ через 2-3 мс - звук резко громче
+// (прогон 01.10). Теперь ящик не меньше 2.5 x 2.5 x 2.5 м, мокрый сигнал не
+// громче -5 дБ (как комната 5 x 5 м), отражения не громче хвоста (0 дБ в
+// тесноте, -6 дБ в зале).
 struct Acoustics
 {
     float width{}, length{}, height{}; // м
@@ -243,6 +249,8 @@ struct Acoustics
 
 inline constexpr float wall_absorption = 0.15f;
 inline constexpr float wet_margin_db = -8.f;
+inline constexpr float min_box_side = 2.5f; // net394, м
+inline constexpr float max_wet_db = -5.f;   // net394
 inline constexpr float speed_of_sound = 343.3f;
 
 [[nodiscard]] inline float clampf(float v, float lo, float hi) noexcept { return v < lo ? lo : (v > hi ? hi : v); }
@@ -250,9 +258,9 @@ inline constexpr float speed_of_sound = 343.3f;
 [[nodiscard]] inline Acoustics acoustics(const Estimate& e) noexcept
 {
     Acoustics a;
-    a.width = clampf(e.width, 1.5f, 2.f * max_range);
+    a.width = clampf(e.width, min_box_side, 2.f * max_range);
     a.length = clampf(e.width * e.elongation, a.width, 2.f * max_range);
-    a.height = clampf(e.ceiling + 1.7f, 2.2f, 30.f);
+    a.height = clampf(e.ceiling + 1.7f, min_box_side, 30.f);
     const float V = a.width * a.length * a.height;
     const float S = 2.f * (a.width * a.length + a.width * a.height + a.length * a.height);
     a.mean_free_path = 4.f * V / S;
@@ -266,9 +274,9 @@ inline constexpr float speed_of_sound = 343.3f;
     a.reflections_delay = clampf(2.f * nearest / speed_of_sound, 0.002f, 0.08f);
     a.late_delay = clampf(a.mean_free_path / speed_of_sound, 0.005f, 0.1f);
     const float R = S * alpha / (1.f - alpha);
-    a.wet_db = clampf(10.f * std::log10(16.f * 3.14159265f / R) + wet_margin_db, -25.f, 0.f);
+    a.wet_db = clampf(10.f * std::log10(16.f * 3.14159265f / R) + wet_margin_db, -25.f, max_wet_db);
     const float t = clampf((a.mean_free_path - 2.f) / 10.f, 0.f, 1.f);
-    a.early_db = a.wet_db + (3.f + (-6.f - 3.f) * t);
+    a.early_db = a.wet_db - 6.f * t; // net394: было +3 ... -6
     return a;
 }
 

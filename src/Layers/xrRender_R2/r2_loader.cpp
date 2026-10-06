@@ -6,6 +6,8 @@
 #include "xrCore/FMesh.hpp"
 #include "Common/LevelStructure.hpp"
 #include "xrCore/stream_reader.h"
+#include "Layers/xrRender/FVisual.h"
+#include "Common/B3Format.hpp" // net379, net380: level.b3 (конвейер ресурсов B3)
 
 #if defined(USE_DX11)
 #include "Layers/xrRender/FHierrarhyVisual.h"
@@ -79,6 +81,7 @@ void CRender::level_Load(IReader* fs)
         chunk = fs->open_chunk(fsL_VISUALS);
         LoadVisuals(chunk);
         chunk->close();
+        LoadProxies(); // net379 (B3.2)
 
         // Details
         RHost().LoadTitle("st_loading_details");
@@ -193,6 +196,12 @@ void CRender::level_Unload()
     }
     xIB.clear();
 
+    for (auto& indexBuffer : pIB) // net379: видимые (их прокси) уже удалены выше
+    {
+        indexBuffer.Release();
+    }
+    pIB.clear();
+
     nDC.clear();
     xDC.clear();
 
@@ -294,6 +303,107 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         }
         fs->close();
     }
+}
+
+// net379 (B3.2, doc/assets_plan.md): прокси статики из level.b3 (xrAssetsBuild) - свои индексы поверх
+// вершин быстрого пути (level.geomx); тени солнца рисуют их на каскадах r2_sun_proxy. Нет файла, другая
+// версия или окно видимого не сходится с записью (уровень пересобран, правка) - видимый как раньше.
+void CRender::LoadProxies()
+{
+    namespace xa = xray::assets;
+    string_path fn;
+    if (!m_fast_geom_loaded || !FS.exist(fn, "$level$", "level.b3"))
+    {
+        Msg("~ [B3] no level.b3 - shadows draw full geometry (build it: xrAssetsBuild -all <gamedata>)"); // net393: -all
+        return;
+    }
+    IReader* F = FS.r_open(fn);
+    if (!F)
+        return;
+    xa::B3Header header{};
+    xr_vector<xa::B3ProxyVisual> records;
+    xr_vector<u16> indices;
+    bool ok = F->find_chunk(xa::B3_HEADER) >= sizeof(header);
+    if (ok)
+    {
+        F->r(&header, sizeof(header));
+        ok = header.version == xa::b3_version;
+        if (!ok)
+            Msg("! [B3] level.b3 version %u, expected %u - rebuild it (xrAssetsBuild -all <gamedata>)", header.version, xa::b3_version);
+    }
+    if (ok && F->find_chunk(xa::B3_PROXY_VISUALS))
+    {
+        records.resize(F->r_u32());
+        F->r(records.data(), u32(records.size() * sizeof(xa::B3ProxyVisual)));
+    }
+    if (ok && F->find_chunk(xa::B3_PROXY_INDICES))
+    {
+        indices.resize(F->r_u32());
+        F->r(indices.data(), u32(indices.size() * sizeof(u16)));
+    }
+    FS.r_close(F);
+    if (!ok || records.empty() || indices.empty())
+        return;
+
+    // один буфер индексов на все прокси уровня
+    pIB.resize(1);
+    pIB[0].Create(indices.size() * sizeof(u16));
+    std::memcpy(pIB[0].Map(), indices.data(), indices.size() * sizeof(u16));
+    pIB[0].Unmap(true);
+
+    u32 attached = 0, differs = 0, other = 0;
+    u64 tris_full = 0, tris_proxy = 0;
+    for (const xa::B3ProxyVisual& r : records)
+    {
+        // пока - только быстрый путь (непрозрачная статика; альфа-тест - в B3.3 вместе с деревьями)
+        if (r.source != xa::B3_SOURCE_GEOMX || r.visual >= Visuals.size() ||
+            u64(r.proxy_offset) + r.proxy_count > indices.size())
+        {
+            ++other;
+            continue;
+        }
+        dxRender_Visual* v = Visuals[r.visual];
+        if (v->Type != MT_NORMAL && v->Type != MT_PROGRESSIVE)
+        {
+            ++differs;
+            continue;
+        }
+        Fvisual* fv = static_cast<Fvisual*>(v);
+        u32 w_ibase, w_icount, w_vcount;
+        const bool same = fv->ProxyWindow(w_ibase, w_icount, w_vcount) &&
+            fv->m_fast->p_rm_Vertices == getVB(r.vb, true) && fv->m_fast->p_rm_Indices == getIB(r.ib, true) &&
+            fv->m_fast->vBase == r.vbase && w_ibase == r.ibase && w_icount == r.icount && w_vcount == r.vcount;
+        u16 max_index = 0;
+        for (u32 k = 0; k < r.proxy_count; ++k)
+            max_index = std::max(max_index, indices[r.proxy_offset + k]);
+        if (!same || (r.proxy_count && max_index >= r.vcount))
+        {
+            ++differs;
+            continue;
+        }
+        IRender_Mesh* m = xr_new<IRender_Mesh>();
+        m->p_rm_Vertices = fv->m_fast->p_rm_Vertices;
+        m->p_rm_Vertices->AddRef();
+        m->p_rm_Indices = &pIB[0];
+        m->p_rm_Indices->AddRef();
+        m->vBase = r.vbase;
+        m->vCount = r.vcount;
+        m->iBase = r.proxy_offset;
+        m->iCount = r.proxy_count;
+        m->dwPrimitives = r.proxy_count / 3;
+        m->rm_geom.create(getVB_Format(r.vb, true), *m->p_rm_Vertices, *m->p_rm_Indices);
+        xr_delete(fv->m_proxy);
+        fv->m_proxy = m;
+        ++attached;
+        tris_full += r.icount / 3;
+        tris_proxy += r.proxy_count / 3;
+    }
+    Msg("* [B3] level.b3: proxy for %u visuals, shadow tris %llu -> %llu (%.0f%%); skipped %u (level differs), %u "
+        "(not fast path); error %.3f m",
+        attached, (unsigned long long)tris_full, (unsigned long long)tris_proxy, tris_full ? 100.0 * double(tris_proxy) / double(tris_full) : 0.0, differs,
+        other, header.error);
+    if (differs)
+        Msg("! [B3] level.b3 is out of date for %u visuals - rebuild it (xrAssetsBuild -all <gamedata>; what else is stale: -check)", differs);
 }
 
 void CRender::LoadVisuals(IReader* fs)

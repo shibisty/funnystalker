@@ -24,6 +24,7 @@ public:
     virtual void Load(const char* N, IReader* data, u32 dwFlags);
     virtual void Copy(dxRender_Visual* pFrom);
     virtual void Release();
+    bool ProxyWindow(u32& iBase, u32& iCount, u32& vCount) const override; // net379
 
 private:
     FProgressive(const FProgressive& other);

@@ -50,6 +50,16 @@ extern float dm_current_fade;// = float(2*dm_current_size)-.5f;
 extern float ps_current_detail_density;
 extern float ps_current_detail_height;
 
+#ifdef XR_RENDER_DG
+// net459 (G2): мир -> uv текстуры $user$grass_far (u = x * su + ou, v = z * sv + ov); valid - текстура есть
+struct DgGrassFar
+{
+    float su{}, ou{}, sv{}, ov{};
+    bool valid{};
+};
+extern DgGrassFar dg_grass_far_params;
+#endif
+
 class ECORE_API CDetailManager
 {
 public:
@@ -152,6 +162,34 @@ public:
     Fvector4 m_benders[detail_benders]{};
     void hw_Wind(float tm_rot1, float tm_rot2, Fvector4& dir1, Fvector4& dir2);
     void hw_SetWind(CBackend& cmd_list) const;
+    // net439 (DG): прошлый кадр травы - векторы движения (wave_prev, dir2D_prev, wind_bias_prev в
+    // deffer_detail_w_flat.vs набора dg); m_dg_*_prev - на кадр, m_dg_wave_prev / m_dg_dir_prev - для пачки
+    u32 m_dg_frame{ u32(-1) };
+    float m_dg_time_pos{}, m_dg_time_pos_prev{};
+    Fvector4 m_dg_dir1{}, m_dg_dir2{}, m_dg_bias{};
+    Fvector4 m_dg_dir1_prev{}, m_dg_dir2_prev{}, m_dg_bias_prev{};
+    Fvector4 m_dg_wave_prev{}, m_dg_dir_prev{};
+#ifdef XR_RENDER_DG
+    // net459 (G2): трава в цвете земли - текстура уровня по слотам (rgb - средний цвет травы слота, a - плотность),
+    // $user$grass_far; читает шейдер террейна (deffer_impl_flat.ps набора dg) за радиусом травы
+    ref_texture m_dg_grass_far;
+    void dg_grass_far_build();
+    // net503 (G4.1): трава на GPU - данные уровня (карта высот строится при первом кадре со статикой) и сверка
+    // net513: низины уровня - 10-я перцентиль высоты основания слотов с травой (для тумана)
+    float dg_ground_low{};
+    bool dg_ground_valid{};
+    bool m_dg_gpu_tried{};
+    bool m_dg_gpu_ok{};
+    u32 m_dg_gpu_time{};
+    bool dg_gpu_build();
+    void dg_gpu_frame(); // основной поток, после травы кадра (phase_combine)
+    // net508 (G4.2): трава рисуется с GPU (r__detail_gpu 2): экземпляры кадра - вычислительным шейдером до фаз
+    // рендера (основной поток), ЦП-кэш и видимость не считаются
+    bool dg_gpu_drawing() const;
+    void dg_gpu_generate();
+    void hw_Render_gpu(CBackend& cmd_list, const Fvector4& consts, const Fvector4& wave, const Fvector4& wind,
+        u32 var_id, u32 lod_id, const void* draw);
+#endif
 
     IReader* dtFS;
     DetailHeader dtH;
@@ -173,6 +211,7 @@ public:
     CacheSlot1** cache_level1;
     Slot*** cache; // grid-cache itself
     svector<Slot*, dm_max_cache_size> cache_task; // non-unpacked slots
+    xr_vector<std::pair<float, u32>> m_decompress_order; // net455: выбор ближних из большой очереди
     Slot* cache_pool; // just memory for slots
 
     int cache_cx;

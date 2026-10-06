@@ -10,6 +10,8 @@
 #include "PhysicsContact.h"
 #include "PhysicsGeomData.h"
 
+#include <atomic> // net402
+#include <mutex> // net402
 #include <unordered_map>
 
 class CObjectSpace;
@@ -124,9 +126,27 @@ private:
     u64 m_impacts_total{};
     void NoteImpact(const ph::ContactEvent& e, ph::GeomData* d1, ph::GeomData* d2);
 
+    // net402 (T2): колбэк объекта, который зовётся после шага (ph_contact_callback_after_step)
+    struct DeferredCall
+    {
+        ObjectContactCallbackFun* callback;
+        bool bo1;
+        ph::JoltContact contact;
+        SGameMtl* material1;
+        SGameMtl* material2;
+        u32 key1, key2; // тела пары (BodyId) - порядок вызова не зависит от потоков решателя
+        u32 order; // номер в цепочке колбэков
+    };
+    xr_vector<DeferredCall> m_deferred;
+    // net402: очереди последствий (m_deferred, m_static_contacts, m_impacts, m_notify) пополняют
+    // потоки решателя - под замком; разбирает главный поток после шага
+    std::mutex m_queue_lock;
+
     static void OnContact(ph::ContactEvent& e, void* user);
     void Decide(ph::ContactEvent& e);
     void RunConsequences();
+    void RunDeferred(); // net402
+    void UpdateJobs(); // net402: пул задач шага по ph_jolt_threads / ph_jolt_mt_bodies
 
     void SyncProxy(CPHSimpleCharacter* character, Proxy& proxy, float dt);
     // net307: сдвиг бокса камеры из капсул персонажей (touch - касается хоть одного)
@@ -137,7 +157,14 @@ private:
     std::unique_ptr<ph::IWorld> m_world;
     CObjectSpace* m_object_space{nullptr};
     xr_vector<StaticContact> m_static_contacts;
-    u32 m_callback_calls{}; // колбэков объектов за шаг (перепись)
+    std::atomic<u32> m_callback_calls{0}; // колбэков объектов за шаг (перепись); net402: с потоков решателя
+    u64 m_deferred_total{}; // net402
+    s32 m_jobs_threads{-1}, m_jobs_min_bodies{-1}; // net402: применённые значения переменных
+    s32 m_jobs_threads_used{1};
+    s32 m_jobs_ab{-1}; // net403
+    // net403: шаги, которым положен пул: на пуле и в один поток (A/B) - число, время, бодрствующих тел
+    u64 m_pool_steps{}, m_pool_ns{}, m_pool_active{};
+    u64 m_one_steps{}, m_one_ns{}, m_one_active{};
     ph::BodyId m_static;
     std::unordered_map<CPHSimpleCharacter*, Proxy> m_proxies;
     xr_vector<CJoltShell*> m_shells;
@@ -150,13 +177,13 @@ private:
     u32 m_peak_shells{};
     u64 m_static_contacts_total{};
     u64 m_object_callbacks_total{};
-    u64 m_callback_rejects{}; // net251: колбэк объекта отменил контакт
-    u32 m_callback_logged{};
+    std::atomic<u64> m_callback_rejects{0}; // net251: колбэк объекта отменил контакт
+    std::atomic<u32> m_callback_logged{0};
     u64 m_camera_pushes{}; // net299
     // net300: данные тел-боксов статических оболочек и объекты, которым после шага - enable_notificate
     std::unordered_map<u32, std::unique_ptr<ph::GeomData>> m_static_boxes;
     xr_vector<IPhysicsShellHolder*> m_notify;
-    u64 m_static_box_hits{};
+    std::atomic<u64> m_static_box_hits{0};
     u64 m_activations{}, m_activations_unresolved{}; // net305
     double m_activation_ms{};
     u32 m_activation_logged{};

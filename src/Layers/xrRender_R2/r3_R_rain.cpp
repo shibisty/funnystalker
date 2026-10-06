@@ -281,6 +281,12 @@ void render_rain::calculate()
         dsgraph.o.view_frustum = cull_frustum;
         dsgraph.o.view_pos = cull_COP;
         dsgraph.o.mt_calculate = o.mt_calc_enabled;
+        // net596: карта дождя - только статика (как r_dsgraph_render_subspace(..., _dynamic = FALSE) в ЗП): вороны,
+        // НПС, предметы оставляли под собой сухое пятно на мокром асфальте
+#ifdef XR_RENDER_DG
+        if (ps_r3_rain_dynamic == 0)
+            dsgraph.o.spatial_types = 0;
+#endif
 
         // Fill the database
         dsgraph.build_subspace();

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import math
+import os
 import sys
 import threading
 import time
@@ -42,6 +43,7 @@ from sdk.viewport import ViewportPage
 from sdk.widgets import InputGuard
 from sdk import localization
 from sdk.search_window import SearchWindow
+from sdk.b3_build import B3Build
 from xray_sdk import Engine
 from sdk.stallwatch import WatchedApplication
 from sdk.splash import StartupOverlay
@@ -211,6 +213,16 @@ class MainWindow(QMainWindow):
     def _dock(self, name: str, widget: QWidget, area) -> QDockWidget:
         dock = QDockWidget(self)
         dock.setObjectName(name)
+        # net567: боковые панели - в прокрутке: их минимальная высота (вкладки, формы) иначе
+        # складывается в минимум окна, и окно выше экрана - низ (консоль, строка ввода) под
+        # панелью задач даже развёрнутым
+        if name != "dock_console":
+            from PyQt6.QtWidgets import QFrame, QScrollArea
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(widget)
+            widget = scroll
         dock.setWidget(widget)
         dock.setAllowedAreas(Qt.DockWidgetArea.AllDockWidgetAreas)
         self.addDockWidget(area, dock)
@@ -438,6 +450,17 @@ class MainWindow(QMainWindow):
         self.act_search.triggered.connect(self._open_search)
         self.menu_resources.addAction(self.act_search)
 
+        # net393 (B3.6): данные рендера B3 - xrAssetsBuild отдельным процессом, вывод - в консоль.
+        # Сборка всего набора - секунды, поэтому без окна: кнопка, строки [b3] в консоли, итог.
+        self.menu_resources.addSeparator()
+        self.b3_build = B3Build(self, self.console.append)
+        self.act_b3_build = QAction(self)
+        self.act_b3_build.triggered.connect(lambda: self._run_b3("build"))
+        self.menu_resources.addAction(self.act_b3_build)
+        self.act_b3_check = QAction(self)
+        self.act_b3_check.triggered.connect(lambda: self._run_b3("check"))
+        self.menu_resources.addAction(self.act_b3_check)
+
     # -- локализация -------------------------------------------------------
 
     def _retranslate(self) -> None:
@@ -463,6 +486,10 @@ class MainWindow(QMainWindow):
         self.act_resource_manager.setText(tr("Resource manager"))
         self.act_search.setText(tr("Search inside files") + "…")
         self.act_search.setToolTip(tr("Find text inside the resource set"))
+        self.act_b3_build.setText(tr("Build render data (B3)"))
+        self.act_b3_build.setToolTip(tr("xrAssetsBuild -report -all: textures.b3, level.b3 of every level, meshes.b3"))
+        self.act_b3_check.setText(tr("Check render data (B3)"))
+        self.act_b3_check.setToolTip(tr("xrAssetsBuild -check: what is out of date, nothing is written"))
         if self.search_window is not None:
             self.search_window.retranslate()
 
@@ -1212,6 +1239,12 @@ class MainWindow(QMainWindow):
             tr("mouse captured - Esc to release") if captured
             else tr("click the viewport to capture the mouse"))
 
+    def _run_b3(self, mode: str) -> None:
+        if not self.project:
+            self.console.append(f"[b3] {tr('no resource set selected')}")
+            return
+        self.b3_build.start(self.bin_dir, self.project.gamedata, mode)
+
     def _open_search(self) -> None:
         gamedata = self.project.gamedata if self.project else Path.cwd()
         if self.search_window is None:
@@ -1646,7 +1679,25 @@ class MainWindow(QMainWindow):
         self.tabs.removeTab(index)
         widget.deleteLater()
 
+    def _close_step(self, what: str) -> None:
+        # net594: разбор «SDK не закрывается» - каждый шаг закрытия в _appdata_/logs/sdk_close.log сразу на диск:
+        # лог движка буферизован и при снятии процесса теряет хвост, а этот файл покажет, на каком шаге встали
+        try:
+            root = self.project.path if self.project else Path.cwd()
+            path = root / "_appdata_" / "logs" / "sdk_close.log"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            t0 = getattr(self, "_close_t0", None)
+            if t0 is None:
+                self._close_t0 = t0 = time.perf_counter()
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S.%f} +{time.perf_counter() - t0:7.3f}s {what}\n")
+                f.flush()
+        except OSError:
+            pass
+
     def closeEvent(self, event):  # noqa: N802 - именование Qt
+        self._close_t0 = None
+        self._close_step("close: begin")
         # Первым делом снимаем фильтр событий с приложения. Он живёт на
         # QApplication, а принадлежит окну: при выходе Qt разрушает окно вместе
         # с фильтром, но приложение продолжает слать события — и попадает по
@@ -1670,19 +1721,39 @@ class MainWindow(QMainWindow):
                 thread.join(2.0)
             self._hang_thread = None
 
+        self._close_step("close: hang watchdog stopped")
         if self.search_window is not None:
             self.search_window.close()
         self.frame_timer.stop()
         self.log_tail.stop()
         if self.watch is not None:
             self.watch.close()
+        self._close_step("close: windows, timers, stall watch closed")
         if self.video.is_recording:
             self.video.stop()
+            self._close_step("close: video stopped")
         self.settings.setValue("viewport/preset", self.viewport_page.preset_index())
         cfg.save_layout(self, self.settings)
         self.settings.sync()
+        self._close_step("close: layout saved, engine stop...")
         self.engine.stop()
+        self._close_step("close: engine stopped")
         super().closeEvent(event)
+        self._close_step("close: done")
+
+
+def _report_fit(window) -> None:
+    # net567: разбор - окно против экрана; если окно выше, виноват минимум доков (строка ниже)
+    screen = window.screen()
+    if screen is None:
+        return
+    avail = screen.availableGeometry()
+    frame = window.frameGeometry()
+    if frame.bottom() > avail.bottom() or frame.height() > avail.height():
+        mins = ", ".join(f"{d.objectName()} {d.minimumSizeHint().height()}" for d in window.docks if d.isVisible())
+        window.console.append(f"[sdk] window {frame.width()}x{frame.height()} at y={frame.y()} > screen "
+                              f"{avail.width()}x{avail.height()}; min height {window.minimumSizeHint().height()} "
+                              f"(docks: {mins})")
 
 
 def main() -> int:
@@ -1696,8 +1767,19 @@ def main() -> int:
 
     window = MainWindow()
     window.show()
+    # net566: не выше экрана - низ окна (консоль SDK) не под панелью задач; второй раз -
+    # после раскладки доков, которые могут вырасти при первом показе
+    cfg.fit_to_screen(window)
+    QTimer.singleShot(800, lambda: (cfg.fit_to_screen(window), _report_fit(window)))
     window.start_engine()
-    return app.exec()
+    code = app.exec()
+    window._close_step(f"app.exec returned {code}, process exit")
+    # net594: выход сразу после остановки движка - без разбора интерпретатора и выгрузки DLL движка: потоки, что
+    # движок оставил (пул задач, звук, драйвер), держали процесс при DLL_PROCESS_DETACH - окно закрыто, процесс висит.
+    # Настройки и user.ltx к этому моменту сохранены (closeEvent, xrsdk_stop)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":

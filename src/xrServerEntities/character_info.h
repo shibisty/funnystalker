@@ -61,6 +61,10 @@ public:
     void Init(CSE_ALifeTraderAbstract* trader);
     void InitSpecificCharacter(shared_str new_id);
 
+    // net396: проверка профиля до спавна. nullptr - профиль годен,
+    // иначе причина (англ., для лога), из-за которой спавн упал бы в R_ASSERT.
+    static pcstr ProfileProblem(const shared_str& profile_id);
+
 protected:
     const SCharacterProfile* data() const
     {

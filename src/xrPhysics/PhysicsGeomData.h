@@ -97,7 +97,24 @@ public:
             i->callback(do_colide, bo1, contact, material_1, material_2);
         }
     }
+
+    // net402 (T2): обход цепочки - Decide мира Jolt решает, какой колбэк звать сразу, какой - после шага
+    template <typename Fn>
+    void ForEach(Fn&& fn) const
+    {
+        for (const CObjectContactCallback* i = this; i; i = i->next)
+            fn(i->callback);
+    }
 };
+
+// net402 (T2, doc/threads_plan.md): колбэк контакта - только последствия (урон, поля объекта, события
+// игры). Мир Jolt с потоками решателя зовёт его не из шага, а после шага на главном потоке - с копией
+// контакта, по порядку пар тел. no_collide - колбэк всегда отменяет контакт (ракета): это решение
+// принимается сразу. Регистрировать до первого шага (статической переменной файла); остальные колбэки
+// зовутся из шага, с любого потока - они только решают («не сталкиваться», трение).
+XRPHYSICS_API bool ph_contact_callback_after_step(ObjectContactCallbackFun* callback, bool no_collide = false);
+// после шага ли колбэк; no_collide - отменяет ли он контакт
+XRPHYSICS_API bool ph_contact_callback_is_after_step(ObjectContactCallbackFun* callback, bool* no_collide = nullptr);
 
 class CGameObject;
 struct dxGeomUserData

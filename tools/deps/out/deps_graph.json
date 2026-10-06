@@ -17,11 +17,15 @@
   },
   "utils": {
    "layer": "tools",
-   "files": 489
+   "files": 38
   },
   "xrSdk": {
    "layer": "tools",
    "files": 4
+  },
+  "xrTests": {
+   "layer": "tools",
+   "files": 22
   },
   "xrPreview": {
    "layer": "entry",
@@ -33,7 +37,7 @@
   },
   "xrGame": {
    "layer": "game",
-   "files": 2362
+   "files": 2206
   },
   "xrServerEntities": {
    "layer": "game",
@@ -45,7 +49,7 @@
   },
   "xrPhysics": {
    "layer": "framework",
-   "files": 160
+   "files": 180
   },
   "xrUICore": {
    "layer": "framework",
@@ -57,7 +61,7 @@
   },
   "xrEngine": {
    "layer": "core",
-   "files": 158
+   "files": 163
   },
   "Include/xrEngine": {
    "layer": "subsystems",
@@ -69,7 +73,7 @@
   },
   "Layers/xrRender": {
    "layer": "subsystems",
-   "files": 306
+   "files": 302
   },
   "Layers/xrRenderDX11": {
    "layer": "subsystems",
@@ -78,6 +82,10 @@
   "Layers/xrRenderGL": {
    "layer": "subsystems",
    "files": 22
+  },
+  "Layers/xrRenderNull": {
+   "layer": "subsystems",
+   "files": 5
   },
   "Layers/xrRenderPC_GL": {
    "layer": "subsystems",
@@ -91,11 +99,11 @@
    "layer": "subsystems",
    "files": 35
   },
-  "xrCDB": {
+  "xrAnimation": {
    "layer": "subsystems",
-   "files": 26
+   "files": 14
   },
-  "xrGameSpy": {
+  "xrCDB": {
    "layer": "subsystems",
    "files": 26
   },
@@ -103,13 +111,9 @@
    "layer": "subsystems",
    "files": 5
   },
-  "xrNet2": {
-   "layer": "subsystems",
-   "files": 3
-  },
   "xrNetServer": {
    "layer": "subsystems",
-   "files": 24
+   "files": 22
   },
   "xrParticles": {
    "layer": "subsystems",
@@ -121,7 +125,7 @@
   },
   "xrSound": {
    "layer": "subsystems",
-   "files": 38
+   "files": 55
   },
   "Common": {
    "layer": "platform",
@@ -141,7 +145,7 @@
   },
   "xrCore": {
    "layer": "platform",
-   "files": 191
+   "files": 194
   },
   "Externals": {
    "layer": "externals",
@@ -247,7 +251,7 @@
   },
   {
    "from": "Include/xrRender",
-   "to": "Layers/xrRender",
+   "to": "xrAnimation",
    "count": 3,
    "class": "same"
   },
@@ -290,7 +294,7 @@
   {
    "from": "Layers/xrRender",
    "to": "xrCore",
-   "count": 49,
+   "count": 47,
    "class": "down"
   },
   {
@@ -301,15 +305,15 @@
   },
   {
    "from": "Layers/xrRender",
-   "to": "Externals",
-   "count": 5,
-   "class": "down"
-  },
-  {
-   "from": "Layers/xrRender",
    "to": "xrCDB",
    "count": 9,
    "class": "same"
+  },
+  {
+   "from": "Layers/xrRender",
+   "to": "Externals",
+   "count": 2,
+   "class": "down"
   },
   {
    "from": "Layers/xrRender",
@@ -366,6 +370,12 @@
    "class": "down"
   },
   {
+   "from": "Layers/xrRender",
+   "to": "xrAnimation",
+   "count": 4,
+   "class": "same"
+  },
+  {
    "from": "Layers/xrRenderDX11",
    "to": "Layers/xrRender",
    "count": 38,
@@ -411,6 +421,54 @@
    "from": "Layers/xrRenderGL",
    "to": "xrScriptEngine",
    "count": 2,
+   "class": "same"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "Common",
+   "count": 2,
+   "class": "down"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "xrCore",
+   "count": 5,
+   "class": "down"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "xrCDB",
+   "count": 1,
+   "class": "same"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "Include/xrEngine",
+   "count": 2,
+   "class": "same"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "Include/xrRender",
+   "count": 22,
+   "class": "same"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "xrAnimation",
+   "count": 1,
+   "class": "same"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "Include/xrAPI",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "Layers/xrRenderNull",
+   "to": "xrMaterialSystem",
+   "count": 1,
    "class": "same"
   },
   {
@@ -536,13 +594,13 @@
   {
    "from": "Layers/xrRender_R2",
    "to": "Layers/xrRender",
-   "count": 59,
+   "count": 61,
    "class": "same"
   },
   {
    "from": "Layers/xrRender_R2",
    "to": "xrCore",
-   "count": 10,
+   "count": 11,
    "class": "down"
   },
   {
@@ -560,7 +618,7 @@
   {
    "from": "Layers/xrRender_R2",
    "to": "Common",
-   "count": 1,
+   "count": 2,
    "class": "down"
   },
   {
@@ -577,8 +635,14 @@
   },
   {
    "from": "utils",
+   "to": "Externals",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "utils",
    "to": "xrCore",
-   "count": 24,
+   "count": 13,
    "class": "down"
   },
   {
@@ -618,6 +682,24 @@
    "class": "down"
   },
   {
+   "from": "xrAnimation",
+   "to": "xrCore",
+   "count": 19,
+   "class": "down"
+  },
+  {
+   "from": "xrAnimation",
+   "to": "Include/xrRender",
+   "count": 3,
+   "class": "same"
+  },
+  {
+   "from": "xrAnimation",
+   "to": "Common",
+   "count": 1,
+   "class": "down"
+  },
+  {
    "from": "xrCDB",
    "to": "xrCore",
    "count": 35,
@@ -632,7 +714,7 @@
   {
    "from": "xrCDB",
    "to": "Externals",
-   "count": 6,
+   "count": 4,
    "class": "down"
   },
   {
@@ -680,19 +762,19 @@
   {
    "from": "xrCore",
    "to": "Externals",
-   "count": 2,
+   "count": 1,
    "class": "down"
   },
   {
    "from": "xrEngine",
    "to": "xrCore",
-   "count": 68,
+   "count": 72,
    "class": "down"
   },
   {
    "from": "xrEngine",
    "to": "xrCommon",
-   "count": 16,
+   "count": 17,
    "class": "down"
   },
   {
@@ -704,7 +786,7 @@
   {
    "from": "xrEngine",
    "to": "Include/xrEngine",
-   "count": 26,
+   "count": 27,
    "class": "down"
   },
   {
@@ -722,19 +804,25 @@
   {
    "from": "xrEngine",
    "to": "xrCDB",
-   "count": 21,
+   "count": 22,
    "class": "down"
   },
   {
    "from": "xrEngine",
    "to": "xrSound",
-   "count": 5,
+   "count": 7,
    "class": "down"
   },
   {
    "from": "xrEngine",
    "to": "xrMaterialSystem",
-   "count": 1,
+   "count": 2,
+   "class": "down"
+  },
+  {
+   "from": "xrEngine",
+   "to": "Externals",
+   "count": 2,
    "class": "down"
   },
   {
@@ -750,45 +838,33 @@
    "class": "down"
   },
   {
-   "from": "xrEngine",
-   "to": "Externals",
-   "count": 1,
+   "from": "xrGame",
+   "to": "Common",
+   "count": 143,
    "class": "down"
   },
   {
    "from": "xrGame",
    "to": "xrEngine",
-   "count": 456,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "xrAICore",
-   "count": 297,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "xrGameSpy",
-   "count": 36,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "Common",
-   "count": 167,
+   "count": 409,
    "class": "down"
   },
   {
    "from": "xrGame",
    "to": "xrServerEntities",
-   "count": 687,
+   "count": 645,
    "class": "same"
   },
   {
    "from": "xrGame",
-   "to": "xrPhysics",
-   "count": 229,
+   "to": "xrScriptEngine",
+   "count": 136,
+   "class": "down"
+  },
+  {
+   "from": "xrGame",
+   "to": "xrCommon",
+   "count": 31,
    "class": "down"
   },
   {
@@ -799,50 +875,44 @@
   },
   {
    "from": "xrGame",
-   "to": "Include/xrRender",
-   "count": 230,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "xrScriptEngine",
-   "count": 132,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
    "to": "xrCore",
-   "count": 193,
+   "count": 168,
+   "class": "down"
+  },
+  {
+   "from": "xrGame",
+   "to": "xrPhysics",
+   "count": 239,
+   "class": "down"
+  },
+  {
+   "from": "xrGame",
+   "to": "Include/xrRender",
+   "count": 227,
+   "class": "down"
+  },
+  {
+   "from": "xrGame",
+   "to": "xrAICore",
+   "count": 297,
    "class": "down"
   },
   {
    "from": "xrGame",
    "to": "xrUICore",
-   "count": 518,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "xrCommon",
-   "count": 33,
-   "class": "down"
-  },
-  {
-   "from": "xrGame",
-   "to": "xrMaterialSystem",
-   "count": 19,
+   "count": 383,
    "class": "down"
   },
   {
    "from": "xrGame",
    "to": "xrNetServer",
-   "count": 70,
+   "count": 59,
    "class": "down"
   },
   {
    "from": "xrGame",
-   "to": "Include/xrEngine",
-   "count": 1,
+   "to": "xrMaterialSystem",
+   "count": 20,
    "class": "down"
   },
   {
@@ -853,31 +923,7 @@
   },
   {
    "from": "xrGame",
-   "to": "xrNet2",
-   "count": 1,
-   "class": "down"
-  },
-  {
-   "from": "xrGameSpy",
    "to": "Include/xrEngine",
-   "count": 1,
-   "class": "same"
-  },
-  {
-   "from": "xrGameSpy",
-   "to": "Common",
-   "count": 3,
-   "class": "down"
-  },
-  {
-   "from": "xrGameSpy",
-   "to": "xrCore",
-   "count": 4,
-   "class": "down"
-  },
-  {
-   "from": "xrGameSpy",
-   "to": "xrCommon",
    "count": 1,
    "class": "down"
   },
@@ -914,37 +960,25 @@
   {
    "from": "xrNetServer",
    "to": "xrCore",
-   "count": 23,
+   "count": 20,
    "class": "down"
   },
   {
    "from": "xrNetServer",
-   "to": "xrNet2",
-   "count": 4,
-   "class": "same"
-  },
-  {
-   "from": "xrNetServer",
-   "to": "xrGameSpy",
-   "count": 4,
-   "class": "same"
-  },
-  {
-   "from": "xrNetServer",
    "to": "xrCommon",
-   "count": 5,
+   "count": 3,
    "class": "down"
   },
   {
    "from": "xrNetServer",
    "to": "Common",
-   "count": 5,
+   "count": 4,
    "class": "down"
   },
   {
    "from": "xrParticles",
    "to": "Externals",
-   "count": 4,
+   "count": 2,
    "class": "down"
   },
   {
@@ -968,19 +1002,19 @@
   {
    "from": "xrPhysics",
    "to": "xrEngine",
-   "count": 21,
+   "count": 24,
    "class": "down"
   },
   {
    "from": "xrPhysics",
    "to": "xrCDB",
-   "count": 13,
+   "count": 16,
    "class": "down"
   },
   {
    "from": "xrPhysics",
    "to": "xrCore",
-   "count": 40,
+   "count": 51,
    "class": "down"
   },
   {
@@ -998,13 +1032,19 @@
   {
    "from": "xrPhysics",
    "to": "Include/xrRender",
-   "count": 14,
+   "count": 15,
    "class": "down"
   },
   {
    "from": "xrPhysics",
    "to": "xrCommon",
-   "count": 3,
+   "count": 4,
+   "class": "down"
+  },
+  {
+   "from": "xrPhysics",
+   "to": "xrMaterialSystem",
+   "count": 4,
    "class": "down"
   },
   {
@@ -1016,18 +1056,12 @@
   {
    "from": "xrPhysics",
    "to": "Common",
-   "count": 3,
+   "count": 5,
    "class": "down"
   },
   {
    "from": "xrPhysics",
    "to": "xrSound",
-   "count": 1,
-   "class": "down"
-  },
-  {
-   "from": "xrPhysics",
-   "to": "xrMaterialSystem",
    "count": 1,
    "class": "down"
   },
@@ -1106,7 +1140,7 @@
   {
    "from": "xrServerEntities",
    "to": "xrGame",
-   "count": 208,
+   "count": 193,
    "class": "same"
   },
   {
@@ -1172,7 +1206,7 @@
   {
    "from": "xrSound",
    "to": "xrCore",
-   "count": 11,
+   "count": 12,
    "class": "down"
   },
   {
@@ -1196,7 +1230,7 @@
   {
    "from": "xrSound",
    "to": "Include/xrEngine",
-   "count": 3,
+   "count": 6,
    "class": "same"
   },
   {
@@ -1204,6 +1238,84 @@
    "to": "xrCDB",
    "count": 3,
    "class": "same"
+  },
+  {
+   "from": "xrSound",
+   "to": "Externals",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "Common",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrCore",
+   "count": 8,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "Externals",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "utils",
+   "count": 7,
+   "class": "same"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrGame",
+   "count": 9,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "Layers/xrRenderNull",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "Include/xrEngine",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrPhysics",
+   "count": 4,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrCDB",
+   "count": 1,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrAnimation",
+   "count": 3,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrSound",
+   "count": 10,
+   "class": "down"
+  },
+  {
+   "from": "xrTests",
+   "to": "xrEngine",
+   "count": 1,
+   "class": "down"
   },
   {
    "from": "xrUICore",

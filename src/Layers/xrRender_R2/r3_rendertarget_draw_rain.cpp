@@ -304,7 +304,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         cmd_list.set_c("m_shadow", m_shadow);
         cmd_list.set_c("m_sunmask", m_clouds_shadow);
 
-        if (!RImplementation.o.gbuffer_opt)
+        // net467: G-буфер 2 - нормаль (октаэдр, rg) в rt_Normal
+        if (!RImplementation.o.gbuffer_opt || RImplementation.o.dg_gbuffer)
         {
             //	Do this in blender!
             // StateManager.SetColorWriteEnable( D3D_COLOR_WRITE_ENABLE_RED | D3D_COLOR_WRITE_ENABLE_GREEN | D3D_COLOR_WRITE_ENABLE_BLUE );

@@ -20,6 +20,7 @@
 #include "game_object_space.h"
 #include "ai/components/material_manager.h"
 #include "game_base_space.h"
+#include "effects/event_particles.h" // net409
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -393,6 +394,12 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
     wallmark_size *= small_entity;
     clamp(wallmark_size, m_fBloodMarkSizeMin, m_fBloodMarkSizeMax);
 
+    // net409 (F3, doc/fx_plan.md): капли по баллистике - следы там, куда упали (пол, стены), а не один след по лучу
+    if (fx::fx_blood_drops)
+    {
+        fx::spawn_blood(start_pos, dir, P / std::max(m_fNominalHit, 0.01f) * small_entity, this);
+        return;
+    }
     VERIFY(m_pBloodMarksVector);
     PlaceBloodWallmark(dir, start_pos, m_fBloodMarkDistance, wallmark_size, &**m_pBloodMarksVector);
 }

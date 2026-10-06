@@ -15,6 +15,17 @@ Fvisual::Fvisual() : dxRender_Visual() { m_fast = nullptr; }
 Fvisual::~Fvisual()
 {
     xr_delete(m_fast);
+    xr_delete(m_proxy); // net379
+}
+
+bool Fvisual::ProxyWindow(u32& iBase_, u32& iCount_, u32& vCount_) const
+{
+    if (!m_fast)
+        return false;
+    iBase_ = m_fast->iBase;
+    iCount_ = m_fast->iCount;
+    vCount_ = m_fast->vCount;
+    return true;
 }
 
 void Fvisual::Release() { dxRender_Visual::Release(); }
@@ -170,6 +181,18 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 
 void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
 {
+#if RENDER != R_R1
+    // net379 (B3.2): тень по прокси (level.b3) - только на каскадах, где его просили
+    if (m_proxy && use_fast_geo && cmd_list.proxy_geo && !cmd_list.is_TessEnabled())
+    {
+        cmd_list.set_Geometry(m_proxy->rm_geom);
+        cmd_list.Render(D3DPT_TRIANGLELIST, m_proxy->vBase, 0, m_proxy->vCount, m_proxy->iBase, m_proxy->dwPrimitives);
+        cmd_list.stat.r.s_static.add(m_proxy->vCount);
+        cmd_list.stat.proxy_tris += m_proxy->dwPrimitives; // net381: перепись
+        cmd_list.stat.proxy_saved += m_fast->dwPrimitives - m_proxy->dwPrimitives;
+        return;
+    }
+#endif
 #if RENDER == R_R1
     if (m_fast && ps_r1_force_geomx)
 #else

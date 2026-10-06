@@ -76,6 +76,20 @@ void CHUDManager::Render_First(u32 context_id)
     }
 }
 
+// net451: ноги и тело при взгляде вниз - модель актёра в основной проход (CActor::RenderFirstPersonBody)
+void CHUDManager::Render_Body(u32 context_id)
+{
+    ZoneScoped;
+    if (0 == pUIGame)
+        return;
+    IGameObject* O = g_pGameLevel->CurrentViewEntity();
+    CActor* A = O ? smart_cast<CActor*>(O) : nullptr;
+    if (!A)
+        return;
+    ScopeLock lock{ &render_lock };
+    A->RenderFirstPersonBody(context_id);
+}
+
 bool need_render_hud()
 {
     if (Device.IsAnselActive)

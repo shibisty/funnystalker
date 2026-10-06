@@ -2,6 +2,16 @@
 #define ParticleCustom_included
 #pragma once
 
+// net410 (F3, doc/fx_plan.md): частица, которую считает игра (частицы событий), - мировые координаты
+struct DrivenParticle
+{
+    Fvector pos;
+    Fvector vel; // для эффектов «вдоль пути» и «растяжение по скорости»
+    float size;
+    u32 color; // ARGB
+    u32 seed; // кадр и поворот спрайта - постоянные у частицы
+};
+
 class IParticleCustom
 {
 public:
@@ -36,6 +46,10 @@ public:
     // renderer-модули, и сдвиг таблицы виртуальных методов ломает те, что не
     // пересобрали (правило 17).
     virtual void GetParent(Fmatrix& m, BOOL& bXFORM) const = 0;
+
+    // net410 (F3): визуал эффекта как пачка спрайтов - частицы задаёт игра, действия эффекта не идут (не Play).
+    // Шейдер, текстура, кадры, «вдоль пути» - из описания эффекта. false - не поддерживается (группа)
+    virtual bool SetDrivenParticles(const DrivenParticle* /*particles*/, u32 /*count*/) { return false; }
 };
 
 #endif //	ParticleCustom_included

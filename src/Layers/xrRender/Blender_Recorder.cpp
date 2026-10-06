@@ -250,6 +250,8 @@ void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
 {
     if (bABlend && D3DBLEND_ONE == abSRC && D3DBLEND_ZERO == abDST)
         bABlend = FALSE;
+    dg_blend_src = bABlend ? abSRC : D3DBLEND_ONE; // net530
+    dg_blend_dst = bABlend ? abDST : D3DBLEND_ZERO;
     RS.SetRS(D3DRS_ALPHABLENDENABLE, BC(bABlend));
     RS.SetRS(D3DRS_SRCBLEND, bABlend ? abSRC : D3DBLEND_ONE);
     RS.SetRS(D3DRS_DESTBLEND, bABlend ? abDST : D3DBLEND_ZERO);

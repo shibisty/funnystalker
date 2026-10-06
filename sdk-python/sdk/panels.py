@@ -33,6 +33,7 @@ from .docs_panel import DocsPanel
 from .reputation_panel import ReputationPanel
 from .staging_panel import StagingPanel
 from .world_panel import WorldPanel
+from .console_input import ConsoleInput
 
 
 class KindIconProvider(QFileIconProvider):
@@ -423,11 +424,18 @@ class ConsolePanel(KeyedTabs, QTabWidget):
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setMaximumBlockCount(5000)  # the engine log grows fast
+        self.output.setMinimumHeight(40)  # net567: окно не выше экрана - строка ввода видна
         self.output.setStyleSheet("font-family: Consolas, monospace; font-size: 11px;")
 
-        self.input = QLineEdit()
+        # net454: автодополнение (Tab, список по мере набора) и история (вверх/вниз)
+        self.input = ConsoleInput(engine)
         self.input.setPlaceholderText(f"{tr('engine console command')}, jump_to_level l02_garbage")
         self.input.returnPressed.connect(self._submit)
+        self.hint = QLabel()
+        self.hint.setStyleSheet("color: gray; font-family: Consolas, monospace; font-size: 11px;")
+        self.hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.hint.setVisible(False)
+        self.input.hint_changed.connect(self._show_hint)
 
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -435,8 +443,13 @@ class ConsolePanel(KeyedTabs, QTabWidget):
         layout.setSpacing(4)
         layout.addWidget(self.output, 1)
         layout.addWidget(self.input)
+        layout.addWidget(self.hint)
 
         self._add_tab("Console", page)
+
+    def _show_hint(self, text: str) -> None:
+        self.hint.setText(text)
+        self.hint.setVisible(bool(text))
 
     def retranslate(self) -> None:
         self.retranslate_tabs()
@@ -445,6 +458,7 @@ class ConsolePanel(KeyedTabs, QTabWidget):
     def _submit(self) -> None:
         text = self.input.text().strip()
         if text:
+            self.input.remember(text)
             self.command_entered.emit(text)
             self.input.clear()
 

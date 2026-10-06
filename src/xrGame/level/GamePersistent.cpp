@@ -12,6 +12,8 @@
 #include "game_base_space.h"
 #include "Level.h"
 #include "effects/ParticlesObject.h"
+#include "effects/event_particles.h" // net409
+#include "effects/world_fire.h" // net412
 #include "game_base_space.h"
 #include "ai/stalker/stalker_animation_data_storage.h"
 #include "ai/stalker/stalker_velocity_holder.h"
@@ -510,6 +512,14 @@ void CGamePersistent::update_game_intro()
 
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
+
+// net408 (F1 = T3b, doc/fx_plan.md): частицы, которые рисовали в прошлом кадре, - до рендера
+void CGamePersistent::OnParticlesStage()
+{
+    fire_world::client_update(); // net412 (F7): огонь и дым горящих клеток - частицы
+    fx::update_event_particles(); // net409 (F3): капли крови - лучи Jolt и следы
+    CParticlesObject::UpdateWanted();
+}
 
 void CGamePersistent::OnFrame()
 {

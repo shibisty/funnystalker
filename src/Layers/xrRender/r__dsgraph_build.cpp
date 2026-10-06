@@ -741,6 +741,22 @@ void R_dsgraph_structure::build_subspace()
     ZoneScoped;
     RPHASE_CENSUS("cull"); // net335
 
+    // net460: одна сборка контекста за раз - иначе карты проходов (xr_fixed_map) пишут два потока
+    struct BuildGuard
+    {
+        R_dsgraph_structure& g;
+        explicit BuildGuard(R_dsgraph_structure& s) : g(s)
+        {
+            if (g.dbg_building.fetch_add(1) != 0)
+            {
+                static std::atomic<int> reported{ 0 };
+                if (reported.fetch_add(1) < 8)
+                    Msg("! render: context %u built from two threads at once (phase %u)", g.context_id, g.o.phase);
+            }
+        }
+        ~BuildGuard() { g.dbg_building.fetch_sub(1); }
+    } build_guard(*this);
+
     marker++; // !!! critical here
 
     if (o.precise_portals && RImplementation.rmPortals)
@@ -763,7 +779,25 @@ void R_dsgraph_structure::build_subspace()
         return;
     }
 
+    // net456: без порталов (каскады солнца) - статика всех секторов по одной пирамиде. Обход порталов из
+    // большого сектора с точки «солнце в 100 км» на кадр терял сектора (вагон целиком без теней на кадр)
+    const bool no_portals = o.no_portals && !o.is_main_pass;
+    if (no_portals)
+    {
+        if (RHost().DeviceFlags().test(rsDrawStatic))
+        {
+            for (CSector* sector : Sectors)
+            {
+                if (dxRender_Visual* root = sector ? sector->root() : nullptr)
+                    add_static(root, o.view_frustum, o.view_frustum.getMask());
+            }
+        }
+    }
+    else
+    {
     // Traverse sector/portal structure
+    VERIFY(context_id < R__NUM_CONTEXTS);
+    PortalTraverser.i_ctx = context_id; // net453: состояние секторов/порталов - своего контекста
     PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
 
     // Determine visibility for static geometry hierarchy
@@ -782,14 +816,15 @@ void R_dsgraph_structure::build_subspace()
 
             const auto &children = static_cast<FHierrarhyVisual*>(root)->children;
 
-            for (u32 v_it = 0; v_it < sector->r_frustums.size(); v_it++)
+            const auto& frustums = sector->r_frustums[context_id]; // net453
+            for (u32 v_it = 0; v_it < frustums.size(); v_it++)
             {
 #if 0
                 const auto traverse_children = [&, this](const TaskRange<size_t>& range)
                 {
                     for (size_t id = range.cbegin(); id != range.cend(); ++id)
                     {
-                        const auto& view = sector->r_frustums[v_it];
+                        const auto& view = frustums[v_it];
                         add_static(children[id], view, view.getMask());
                     }
                 };
@@ -803,12 +838,13 @@ void R_dsgraph_structure::build_subspace()
                     traverse_children(TaskRange<size_t>(0, children.size()));
                 }
 #else
-                const auto& view = sector->r_frustums[v_it];
+                const auto& view = frustums[v_it];
                 add_static(root, view, view.getMask());
 #endif
             }
         }
     }
+    } // net456: !no_portals
 
     const bool collect_dynamic_any = (o.spatial_types != 0) && RHost().DeviceFlags().test(rsDrawDynamic);
 
@@ -882,11 +918,23 @@ void R_dsgraph_structure::build_subspace()
                 continue;
             }
 
-            if (PortalTraverser.i_marker != sector->r_marker)
-                continue; // inactive (untouched) sector
-            for (u32 v_it = 0; v_it < sector->r_frustums.size(); v_it++)
+            if (no_portals)
             {
-                const CFrustum& view = sector->r_frustums[v_it];
+                // net456: динамика уже отсечена q_frustum по o.view_frustum
+                IRenderable* renderable = spatial->dcast_Renderable();
+                if (nullptr == renderable)
+                    continue;
+                frame_census::Scope rr_census("rr_shadow", typeid(*renderable).name());
+                renderable->renderable_Render(context_id, nullptr);
+                continue;
+            }
+
+            if (PortalTraverser.i_marker != sector->r_marker[context_id])
+                continue; // inactive (untouched) sector
+            const auto& frustums = sector->r_frustums[context_id]; // net453
+            for (u32 v_it = 0; v_it < frustums.size(); v_it++)
+            {
+                const CFrustum& view = frustums[v_it];
                 if (!view.testSphere_dirty(spatial->GetSpatialData().sphere.P, spatial->GetSpatialData().sphere.R))
                     continue;
 
@@ -920,6 +968,8 @@ void R_dsgraph_structure::build_subspace()
                         }
 
                         // Rendering
+                        // net400 (T0): код игры, вызванный рендером, - по классам объектов (на каком потоке - +w)
+                        frame_census::Scope rr_census("rr", typeid(*renderable).name());
                         renderable->renderable_Render(context_id, renderable);
                     }
                     break; // exit loop on frustums
@@ -931,6 +981,7 @@ void R_dsgraph_structure::build_subspace()
                     if (nullptr == renderable)
                         continue; // unknown, but renderable object (r1_glow???)
 
+                    frame_census::Scope rr_census("rr_shadow", typeid(*renderable).name()); // net400
                     renderable->renderable_Render(context_id, nullptr);
                 }
             }
@@ -952,10 +1003,17 @@ void R_dsgraph_structure::build_subspace()
                     const auto sector_id = viewEntity->GetSpatialData().sector_id;
                     if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                         break; // disassociated from S/P structure
+                    if (no_portals) // net456: одна пирамида
+                    {
+                        if (o.view_frustum.testSphere_dirty(
+                            viewEntity->GetSpatialData().sphere.P, viewEntity->GetSpatialData().sphere.R))
+                            RHost().HUD()->Render_First(context_id);
+                        break;
+                    }
                     CSector* sector = Sectors[sector_id];
-                    if (PortalTraverser.i_marker != sector->r_marker)
+                    if (PortalTraverser.i_marker != sector->r_marker[context_id])
                         break; // inactive (untouched) sector
-                    for (const CFrustum& view : sector->r_frustums)
+                    for (const CFrustum& view : sector->r_frustums[context_id]) // net453
                     {
                         if (!view.testSphere_dirty(
                             viewEntity->GetSpatialData().sphere.P, viewEntity->GetSpatialData().sphere.R))
@@ -969,7 +1027,11 @@ void R_dsgraph_structure::build_subspace()
 #endif
 
             if (o.is_main_pass)
+            {
+                if (o.phase == CRender::PHASE_NORMAL)
+                    RHost().HUD()->Render_Body(context_id); // net451: ноги и тело от первого лица
                 RHost().HUD()->Render_Last(context_id);
+            }
         }
     }
 

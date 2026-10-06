@@ -25,6 +25,13 @@ XRNETSERVER_API int psNET_ServerPending = 3;
 
 XRNETSERVER_API ClientID BroadcastCID(0xffffffff);
 
+namespace
+{
+thread_local bool t_receive_thread = false; // net382: см. IPureServer::IsReceiveThread
+}
+
+bool IPureServer::IsReceiveThread() { return t_receive_thread; }
+
 void ip_address::set(pcstr src_string)
 {
     u32 buff[4];
@@ -432,6 +439,7 @@ void IPureServer::net_PeerCallback(transport::peer_id peer, transport::peer_even
 
 void IPureServer::net_Thread()
 {
+    t_receive_thread = true; // net382
     while (m_net_thread_run)
     {
         net_Pump();

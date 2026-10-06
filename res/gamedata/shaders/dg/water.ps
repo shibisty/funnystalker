@@ -1,0 +1,224 @@
+#include "common.h"
+
+struct   vf
+{
+	float2	tbase	: TEXCOORD0;	// base
+	float2	tnorm0	: TEXCOORD1;	// nm0
+	float2	tnorm1	: TEXCOORD2;	// nm1
+	float3	M1		: TEXCOORD3;
+	float3	M2		: TEXCOORD4;
+	float3	M3		: TEXCOORD5;
+	float3	v2point	: TEXCOORD6;
+#ifdef	USE_SOFT_WATER
+#ifdef	NEED_SOFT_WATER
+	float4	tctexgen: TEXCOORD7;
+#endif	//	USE_SOFT_WATER
+#endif	//	NEED_SOFT_WATER	
+	float4	c0		: COLOR0;
+	float	fog		: FOG;
+	float4	hpos	: SV_Position;
+};
+
+Texture2D	s_nmap;
+TextureCube	s_env0;
+TextureCube	s_env1;
+
+Texture2D	s_leaves;
+
+#if defined(USE_SOFT_WATER) && defined(NEED_SOFT_WATER)
+float3	water_intensity;
+#endif	//	defined(USE_SOFT_WATER) && defined(NEED_SOFT_WATER)
+
+#if defined(DG_GBUFFER2) && defined(NEED_SOFT_WATER)
+// net480: SSR воды - вода прозрачная (после SSR кадра), поэтому свой луч: по z вида из G-буфера (под водой там дно,
+// луч вверх его не задевает), цвет - снимок непрозрачного $user$dg_scene.
+// dg_ssr_water: x сила (0 - выкл), y длина луча, м, z шагов, w толщина заслона, м
+Texture2D	s_scene;
+uniform float4	dg_ssr_water;
+uniform float4	dg_ssr_water2; // net481: x - отладка (1 - маска: зелёный попадание/вес, синий промах)
+
+float2 dg_water_uv( float3 Q )
+{
+	float4 h = mul( m_P, float4( Q, 1 ) );
+	return h.xy / h.w * float2( 0.5, -0.5 ) + 0.5;
+}
+
+// .rgb - отражение, .a - вес (0 - промах)
+float4 dg_water_ssr( float3 Pv, float3 Nv, float2 px )
+{
+	float3 V = normalize( Pv );
+	float3 R = reflect( V, Nv );
+	if ( R.z < -0.2 )
+		return 0;
+	float j = frac( 52.9829189 * frac( dot( px, float2( 0.06711056, 0.00583715 ) ) ) );
+	float3 O = Pv + Nv * 0.02;
+	int steps = (int)dg_ssr_water.z;
+	float prev_t = 0, hit_t = -1;
+	float2 hit_uv = 0;
+	[loop] for ( int s = 1; s <= steps; ++s )
+	{
+		float k = ( float( s ) - 1.0 + j ) / float( steps );
+		float t = k * k * dg_ssr_water.y;
+		float3 Q = O + R * t;
+		if ( Q.z <= 0.2 )
+			break;
+		float2 uv = dg_water_uv( Q );
+		if ( any( uv < 0.0 ) || any( uv > 1.0 ) )
+			break;
+		float d = s_position.SampleLevel( smp_nofilter, uv, 0 ).z;
+		float dz = Q.z - d;
+		if ( d > 0.01 && dz > 0.0 && dz < dg_ssr_water.w * ( 1.0 + 0.02 * Q.z ) )
+		{
+			float a = prev_t, b = t;
+			[unroll] for ( int r = 0; r < 4; ++r )
+			{
+				float m = 0.5 * ( a + b );
+				float3 Qm = O + R * m;
+				float dm = s_position.SampleLevel( smp_nofilter, dg_water_uv( Qm ), 0 ).z;
+				if ( dm > 0.01 && Qm.z > dm )
+					b = m;
+				else
+					a = m;
+			}
+			hit_t = b;
+			hit_uv = dg_water_uv( O + R * b );
+			break;
+		}
+		prev_t = t;
+	}
+	if ( hit_t < 0.0 )
+		return 0;
+	float2 e = min( hit_uv, 1.0 - hit_uv );
+	float w = saturate( min( e.x, e.y ) * 10.0 ) * ( 1.0 - saturate( hit_t / dg_ssr_water.y ) ) * saturate( 1.0 + R.z * 4.0 );
+	return float4( s_scene.SampleLevel( smp_rtlinear, hit_uv, 0 ).rgb, w );
+}
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+// Pixel
+
+#ifdef GBUFFER_OPTIMIZATION
+float4 main( vf I, float4 pos2d : SV_Position ) : SV_Target
+#else
+float4 main( vf I ) : SV_Target
+#endif
+{
+//	float4	base	= tex2D (s_base,I.tbase);
+//	float3	n0	= tex2D (s_nmap,I.tnorm0);
+//	float3	n1	= tex2D (s_nmap,I.tnorm1);
+	float4	base= s_base.Sample( smp_base, I.tbase);
+	float3	n0	= s_nmap.Sample( smp_base, I.tnorm0);
+	float3	n1	= s_nmap.Sample( smp_base, I.tnorm1);
+	float3	Navg	= n0 + n1 - 1;
+
+	float3	Nw	= mul (float3x3(I.M1, I.M2, I.M3), Navg);
+			Nw	= normalize (Nw);
+	float3	v2point	= normalize (I.v2point);
+	float3	vreflect= reflect(v2point, Nw);
+			vreflect.y= vreflect.y*2-1;     // fake remapping
+
+//	float3	env0	= texCUBE (s_env0, vreflect);
+//	float3	env1	= texCUBE (s_env1, vreflect);
+	float3	env0	= s_env0.Sample( smp_rtlinear, vreflect);
+	float3	env1	= s_env1.Sample( smp_rtlinear, vreflect);
+	float3	env	= lerp (env0,env1,L_ambient.w);
+			env	*= env*2;
+
+	float	fresnel	= saturate (dot(vreflect,v2point));
+	float	power	= pow(fresnel,9);
+	float	amount	= 0.15h+0.25h*power;	// 1=full env, 0=no env
+
+	float3	c_reflection       = env*amount;
+	float3	final              = lerp(c_reflection,base.rgb,base.a);
+
+			final	*= I.c0*2;
+
+#if defined(DG_GBUFFER2) && defined(NEED_SOFT_WATER)
+	// net480: SSR - поверх отражения неба, доля по Френелю воды (F0 0.02)
+	float dg_ssr_mix = 0;
+	if ( dg_ssr_water.x > 0 )
+	{
+#ifdef GBUFFER_OPTIMIZATION
+		float2 dg_px = pos2d.xy;
+#else
+		float2 dg_px = I.hpos.xy;
+#endif
+		float3 Pv = mul( m_V, float4( I.v2point + eye_position, 1 ) );
+		float3 Nflat = normalize( float3( I.M1.z, I.M2.z, I.M3.z ) );
+		float3 Nv = normalize( mul( (float3x3)m_V, normalize( lerp( Nflat, Nw, 0.35 ) ) ) ); // волны слабее - иначе каша
+		float4 ssr = dg_water_ssr( Pv, Nv, dg_px );
+		float F = 0.02 + 0.98 * pow( 1.0 - saturate( dot( Nv, -normalize( Pv ) ) ), 5.0 );
+		dg_ssr_mix = saturate( ssr.a * dg_ssr_water.x * ( 0.15 + 0.85 * F ) );
+		final = lerp( final, ssr.rgb, dg_ssr_mix );
+		if ( dg_ssr_water2.x > 0.5 && dg_ssr_water2.x < 2.5 )
+		{
+			final = ssr.a > 0 ? float3( 0, 0.15 + 0.85 * ssr.a, 0 ) : float3( 0, 0, 0.4 );
+			dg_ssr_mix = 1;
+		}
+	}
+#endif
+
+        // tonemap
+#ifdef        USE_VTF
+//                final                *= I.c0.w        ;
+#else
+//                 final                 *= tex2D        (s_tonemap,I.tbase).x        ;        // any TC - OK
+#endif
+
+#ifdef	NEED_SOFT_WATER
+
+	float	alpha	= 0.75h+0.25h*power;                        // 1=full env, 0=no env
+
+#ifdef	USE_SOFT_WATER
+	//	Igor: additional depth test
+//	float4 _P = 	tex2Dproj( s_position, I.tctexgen);
+	float2 PosTc = I.tctexgen.xy/I.tctexgen.z;
+#ifdef GBUFFER_OPTIMIZATION
+	gbuffer_data gbd = gbuffer_load_data( PosTc, pos2d );
+#else
+	gbuffer_data gbd = gbuffer_load_data( PosTc );
+#endif
+	float4 _P = 	float4( gbd.P, gbd.mtl );
+	float waterDepth = _P.z-I.tctexgen.z;
+
+	//	water fog
+	float  fog_exp_intens = -4.0h;
+	float fog	= 1-exp(fog_exp_intens*waterDepth);
+	float3 Fc  	= float3( 0.1h, 0.1h, 0.1h) * water_intensity.r;
+	final 		= lerp (Fc, final, alpha);
+
+	alpha 		= min(alpha, saturate(waterDepth));
+
+	alpha 		= max (fog, alpha);
+
+	//	Leaves
+	half4	leaves	= s_leaves.Sample( smp_base, I.tbase);
+			leaves.rgb *= water_intensity.r;
+	half	calc_cos = -dot(float3(I.M1.z, I.M2.z, I.M3.z),  normalize(v2point));
+	half	calc_depth = saturate(waterDepth*calc_cos);
+	half	fLeavesFactor = smoothstep(0.025, 0.05, calc_depth );
+			fLeavesFactor *= smoothstep(0.1, 0.075, calc_depth );
+	final		= lerp(final, leaves, leaves.a*fLeavesFactor);
+	alpha		= lerp(alpha, leaves.a, leaves.a*fLeavesFactor);
+
+#endif	//	USE_SOFT_WATER
+
+#if defined(DG_GBUFFER2)
+	alpha		= max( alpha, dg_ssr_mix ); // net480: отражение не просвечивает
+#endif
+
+	//	Fogging
+	final 		= lerp(fog_color, final, I.fog);
+	alpha		*= I.fog*I.fog;
+
+	return  float4   (final, alpha )                ;
+
+#else	//	NEED_SOFT_WATER
+
+//	return  float4   (final, 1 )                ;
+	//	Fogging
+	final 		= lerp(fog_color, final, I.fog);
+	return  float4   (final, I.fog*I.fog )      ;
+
+#endif	//	NEED_SOFT_WATER
+}

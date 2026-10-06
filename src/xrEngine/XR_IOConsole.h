@@ -77,6 +77,7 @@ private:
     u32 m_cmd_history_max;
     int m_cmd_history_idx;
     shared_str m_last_cmd;
+    bool m_cfg_dirty{}; // net566: введены команды с аргументом - сохранить user.ltx при закрытии консоли
 
     vecTips m_temp_tips;
     vecTipsEx m_tips;

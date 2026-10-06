@@ -42,6 +42,7 @@ HMODULE s_dbghelp{};
 
 decltype(&SymInitialize)          symInitialize{};
 decltype(&SymCleanup)             symCleanup{};
+decltype(&SymRefreshModuleList)   symRefreshModuleList{}; // net466
 decltype(&SymGetOptions)          symGetOptions{};
 decltype(&SymSetOptions)          symSetOptions{};
 decltype(&StackWalk)              stackWalk{};
@@ -82,6 +83,7 @@ ICF void init_dbghelp()
     load_function(symSetOptions, "SymSetOptions");
     load_function(symInitialize, "SymInitialize");
     load_function(symCleanup,    "SymCleanup");
+    load_function(symRefreshModuleList, "SymRefreshModuleList"); // net466
 
     load_function(stackWalk, STRINGIZE(StackWalk));
     load_function(symGetModuleBase, STRINGIZE(SymGetModuleBase));
@@ -104,30 +106,44 @@ struct StackTraceBuilder
     bool IsInitialized{};
 };
 
+// net466: символы - один раз на процесс и навсегда (под s_dbghelp_lock). Было: SymInitialize/SymCleanup на каждый
+// стек; в SDK (python.exe) символы процесса уже подняты другим (BugTrap/хост) - SymInitialize отвечает
+// ERROR_INVALID_PARAMETER (87), и стек зависания (diag.hang, xrSdk) выходил пустым. 87 - символы уже есть,
+// пользуемся ими; свои не чистим (SymCleanup снёс бы и чужие)
+static int s_sym_state = 0; // 0 - не пробовали, 1 - готовы, -1 - нет
+
 StackTraceBuilder::StackTraceBuilder()
 {
     if (!s_dbghelp)
         init_dbghelp();
+    if (!s_dbghelp || !symInitialize || !symGetOptions || !symSetOptions || !stackWalk)
+        return;
 
-    u32 dwOptions = symGetOptions();
-    symSetOptions(dwOptions | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
-
-    IsInitialized = symInitialize(GetCurrentProcess(), nullptr, TRUE);
-
-    if (!IsInitialized)
+    if (s_sym_state == 0)
     {
-        Msg("[StackTraceBuilder] SymInitialize failed with error: 0x%u", GetLastError());
+        u32 dwOptions = symGetOptions();
+        symSetOptions(dwOptions | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+        if (symInitialize(GetCurrentProcess(), nullptr, TRUE))
+            s_sym_state = 1;
+        else
+        {
+            const DWORD err = GetLastError();
+            s_sym_state = err == ERROR_INVALID_PARAMETER ? 1 : -1;
+            Msg("%s [StackTraceBuilder] SymInitialize failed with error %lu%s", s_sym_state > 0 ? "~" : "!", err,
+                s_sym_state > 0 ? " - symbols already initialized in this process, using them" : "");
+        }
     }
+    IsInitialized = s_sym_state > 0;
+    // net466: модули, загруженные после инициализации (рендер, xrGame), - в список символов
+    if (IsInitialized && symRefreshModuleList)
+        symRefreshModuleList(GetCurrentProcess());
 }
 
-StackTraceBuilder::~StackTraceBuilder()
-{
-    if (IsInitialized)
-        symCleanup(GetCurrentProcess());
-}
+StackTraceBuilder::~StackTraceBuilder() {}
 
 bool StackTraceBuilder::GetNextStackFrameString(LPSTACKFRAME stackFrame, PCONTEXT threadCtx, xr_string& frameStr)
 {
+    // net466: поток - только для x86/IA64 и чтения памяти; для чужого потока (стек зависания) контекста хватает
     BOOL result = stackWalk(MACHINE_TYPE, GetCurrentProcess(), GetCurrentThread(), stackFrame, threadCtx, nullptr,
         symFunctionTableAccess, symGetModuleBase, nullptr);
 

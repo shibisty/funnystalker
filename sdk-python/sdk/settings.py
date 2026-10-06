@@ -54,6 +54,32 @@ def save_layout(window, settings: QSettings) -> None:
     settings.setValue("window/state", window.saveState())
 
 
+def fit_to_screen(window) -> None:
+    """net566: окно - в доступную область экрана (без панели задач). Сохранённая геометрия
+    могла быть выше экрана (другой монитор, выросшая панель) - тогда низ окна, где консоль
+    и её строка ввода, уходил под панель задач Windows."""
+    if window.isMaximized() or window.isFullScreen():
+        return
+    screen = window.screen()
+    if screen is None:
+        return
+    avail = screen.availableGeometry()
+    frame = window.frameGeometry()
+    inner = window.geometry()
+    # рамка и заголовок окна: frameGeometry больше geometry
+    dw = frame.width() - inner.width()
+    dh = frame.height() - inner.height()
+    w = min(frame.width(), avail.width())
+    h = min(frame.height(), avail.height())
+    if (w, h) != (frame.width(), frame.height()):
+        window.resize(max(w - dw, 200), max(h - dh, 200))
+        frame = window.frameGeometry()
+    x = min(max(frame.x(), avail.x()), avail.right() - frame.width() + 1)
+    y = min(max(frame.y(), avail.y()), avail.bottom() - frame.height() + 1)
+    if (x, y) != (frame.x(), frame.y()):
+        window.move(x, y)
+
+
 def restore_layout(window, settings: QSettings) -> bool:
     geometry = settings.value("window/geometry")
     state = settings.value("window/state")

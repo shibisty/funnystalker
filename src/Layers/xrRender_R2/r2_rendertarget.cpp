@@ -21,6 +21,15 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// net444: размер целей сцены (SSAO и др.): у DG - свой (dg_render_scale), иначе - экран
+#ifdef XR_RENDER_DG
+#define DG_SCENE_W RImplementation.dg_render_w()
+#define DG_SCENE_H RImplementation.dg_render_h()
+#else
+#define DG_SCENE_W RHost().Frame().dwWidth
+#define DG_SCENE_H RHost().Frame().dwHeight
+#endif
+
 void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode eSOM)
 {
     PIX_EVENT(stencil_optimize);
@@ -265,14 +274,42 @@ CRenderTarget::CRenderTarget()
         }
         rt_Base_Depth.create(r2_RT_base_depth, w, h, HW.Caps.fDepth, 1, { CRT::CreateBase });
 
-        if (!options.msaa)
+        // net444 (DG): сцена (G-буфер, свет, сборка 1, прозрачное) - в своём разрешении (dg_render_scale); полными
+        // остаются базовые цели, rt_Generic_0/1 (после растяжки) и rt_Generic (сборка 2). Как при MSAA: у сцены -
+        // свои глубина и rt_Generic_*_r
+        const u32 fw = w, fh = h;
+#ifdef XR_RENDER_DG
+        RImplementation.dg_render_dims_update();
+        const bool dg_scaled = RImplementation.dg_scaled();
+        if (dg_scaled)
+        {
+            w = RImplementation.dg_render_w();
+            h = RImplementation.dg_render_h();
+        }
+#else
+        constexpr bool dg_scaled = false;
+#endif
+
+        if (!options.msaa && !dg_scaled)
             rt_MSAADepth = rt_Base_Depth;
         else
             rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, D3DFMT_D24S8, SampleCount);
 
-        rt_Position.create(r2_RT_P, w, h, D3DFMT_A16B16G16R16F, SampleCount);
-        if (!options.gbuffer_opt)
-            rt_Normal.create(r2_RT_N, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+#ifdef XR_RENDER_DG
+        if (options.dg_gbuffer)
+        {
+            // net467: G-буфер 2 - z вида в R32F (точность float, было half: 3 см на 50 м), нормаль октаэдром
+            // 2x16 бит + запас (шероховатость) + hemi/материал - RGBA16 UNORM; альбедо - rt_Color (RGBA8)
+            rt_Position.create(r2_RT_P, w, h, D3DFMT_R32F, 1);
+            rt_Normal.create(r2_RT_N, w, h, D3DFMT_A16B16G16R16, 1);
+        }
+        else
+#endif
+        {
+            rt_Position.create(r2_RT_P, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+            if (!options.gbuffer_opt)
+                rt_Normal.create(r2_RT_N, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+        }
 
         // select albedo & accum
         if (options.mrtmixdepth)
@@ -308,12 +345,20 @@ CRenderTarget::CRenderTarget()
             }
         }
 
-        // generic(LDR) RTs
-        rt_Generic_0.create(r2_RT_generic0, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_Generic_1.create(r2_RT_generic1, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_Generic.create(r2_RT_generic, w, h, D3DFMT_A8R8G8B8, 1);
-
+#ifdef XR_RENDER_DG
+        // net439: векторы движения DG - смещение точки за кадр (вид, м); пишут шейдеры G-буфера (gamedata/shaders/dg,
+        // DG_VELOCITY), читает TAA. С MSAA нет (выборки G-буфера; TAA с MSAA выключен)
         if (!options.msaa)
+            rt_Velocity.create(r2_RT_velocity, w, h, D3DFMT_A16B16G16R16F, 1);
+        // net480: всегда в DG - имя $user$dg_scene нужно шейдеру воды (effects_water.s) и без G-буфера 2
+        rt_dg_scene.create(r2_RT_dg_scene, w, h, D3DFMT_A8R8G8B8, 1);
+#endif
+        // generic(LDR) RTs
+        rt_Generic_0.create(r2_RT_generic0, fw, fh, D3DFMT_A8R8G8B8, 1);
+        rt_Generic_1.create(r2_RT_generic1, fw, fh, D3DFMT_A8R8G8B8, 1);
+        rt_Generic.create(r2_RT_generic, fw, fh, D3DFMT_A8R8G8B8, 1);
+
+        if (!options.msaa && !dg_scaled)
         {
             rt_Generic_0_r = rt_Generic_0;
             rt_Generic_1_r = rt_Generic_1;
@@ -417,12 +462,23 @@ CRenderTarget::CRenderTarget()
         // Accum volumetric
         if (options.advancedpp)
         {
+#ifdef XR_RENDER_DG
+            // net452: новый путь каскадов - объём каскада вместо квада (свой вершинный шейдер, *_vol.s)
+            const bool dg_vol = !options.oldshadowcascades;
+            s_accum_direct_volumetric.create(dg_vol ? "accum_volumetric_sun_nomsaa_vol" : "accum_volumetric_sun_nomsaa");
+#else
             s_accum_direct_volumetric.create("accum_volumetric_sun_nomsaa");
+#endif
             manually_assign_texture(s_accum_direct_volumetric, "s_smap", smapTarget);
 
             if (options.minmax_sm)
             {
+#ifdef XR_RENDER_DG
+                s_accum_direct_volumetric_minmax.create(
+                    dg_vol ? "accum_volumetric_sun_nomsaa_minmax_vol" : "accum_volumetric_sun_nomsaa_minmax");
+#else
                 s_accum_direct_volumetric_minmax.create("accum_volumetric_sun_nomsaa_minmax");
+#endif
                 manually_assign_texture(s_accum_direct_volumetric_minmax, "s_smap", smapTarget);
             }
 
@@ -561,13 +617,13 @@ CRenderTarget::CRenderTarget()
         u32 h = 0;
         if (options.ssao_half_data)
         {
-            w = RHost().Frame().dwWidth / 2;
-            h = RHost().Frame().dwHeight / 2;
+            w = DG_SCENE_W / 2;
+            h = DG_SCENE_H / 2;
         }
         else
         {
-            w = RHost().Frame().dwWidth;
-            h = RHost().Frame().dwHeight;
+            w = DG_SCENE_W;
+            h = DG_SCENE_H;
         }
 
         D3DFORMAT fmt = HW.Caps.id_vendor == 0x10DE ? D3DFMT_R32F : D3DFMT_R16F;
@@ -581,9 +637,14 @@ CRenderTarget::CRenderTarget()
     const bool ssao_blur_on = options.ssao_blur_on;
     const bool ssao_hdao_ultra = options.ssao_hdao && options.ssao_ultra && ps_r_ssao > 3;
 
+#ifdef XR_RENDER_DG
+    // net448: GTAO DG пишет AO сюда (R16F, сцена); сборка 1 читает s_occ
+    if (options.dg_gtao)
+        rt_ssao_temp.create(r2_RT_ssao_temp, DG_SCENE_W, DG_SCENE_H, D3DFMT_R16F);
+#endif
     if (ssao_blur_on || ssao_hdao_ultra)
     {
-        const u32 w = RHost().Frame().dwWidth, h = RHost().Frame().dwHeight;
+        const u32 w = DG_SCENE_W, h = DG_SCENE_H;
 
         if (ssao_hdao_ultra)
         {
@@ -629,6 +690,16 @@ CRenderTarget::CRenderTarget()
         f_luminance_adapt = 0.5f;
 
         t_LUM_src.create(r2_RT_luminance_src);
+#ifdef XR_RENDER_DG
+        t_dg_fog.create("$user$dg_fog"); // net491: поверхность ставит проход тумана (phase_combine)
+        t_dg_epi.create("$user$dg_epi"); // net583: эпиполярные лучи (проход тумана)
+        t_dg_sky.create("$user$dg_sky"); // net537: поверхность ставит проход неба
+        t_dg_sky_tone.create("$user$dg_sky_tone"); // net542
+        t_dg_clouds.create("$user$dg_clouds"); // net549
+        t_dg_cloud_shadow.create("$user$dg_cloud_shadow"); // net558
+        t_dg_stars.create("$user$dg_stars"); // net557
+        t_dg_star_cells.create("$user$dg_star_cells");
+#endif
         t_LUM_dest.create(r2_RT_luminance_cur);
 
         // create pool
@@ -678,7 +749,11 @@ CRenderTarget::CRenderTarget()
     s_postprocess.create("postprocess");
     g_postprocess.create(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX3,
         RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+#ifdef XR_RENDER_DG
+    if (!options.msaa && !RImplementation.dg_scaled()) // net444: сцена в своём разрешении - сборка 2 в rt_Generic
+#else
     if (!options.msaa)
+#endif
         s_postprocess_msaa = s_postprocess;
     else
     {
@@ -792,6 +867,12 @@ bool CRenderTarget::need_to_render_sunshafts()
 {
     if (!(RImplementation.o.advancedpp && ps_r_sun_shafts))
         return false;
+#ifdef XR_RENDER_DG
+    // net516: объёмный туман DG сам даёт лучи солнца (тени каскадов) - прежние объёмные лучи
+    // (accum_volumetric_sun) поверх считали бы их дважды; итог тумана - с прошлого кадра (ставит phase_combine позже)
+    if (ps_dg_fog && g_dg_fog_ready && !ps_dg_fog_old_shafts)
+        return false;
+#endif
 
     {
         const auto& env = RHost().Environment().Descriptor();

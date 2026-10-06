@@ -207,3 +207,8 @@ void BreakableObjectCollisionCallback(
     //		this_object->m_contact_damage_dir.set( dir );
     //	}
 }
+
+// net402 (T2, doc/threads_plan.md): урон от удара (CollisionHit -> GE_HIT) и стекло (поля объекта) - последствия:
+// мир Jolt с потоками решателя зовёт их после шага на главном потоке
+static const bool s_damage_after_step = ph_contact_callback_after_step(DamageReceiverCollisionCallback);
+static const bool s_glass_after_step = ph_contact_callback_after_step(BreakableObjectCollisionCallback);

@@ -66,7 +66,11 @@ struct MoveOutcome
     bool impact_static{};
 };
 
-inline void move_friction(Fvector& vh, float friction, float stop_speed, float dt)
+// net395: «как если бы скорость была stop_speed» - только когда клавиш нет (остановка). С желаемым
+// направлением трение - от самой скорости: иначе шаг медленнее stop_speed * friction / accelerate
+// (1.5 * 5.2 / 5.5 = 1.42 м/с) не набирался вовсе - назад в прицеле и в приседе (0.95 м/с) актёр стоял
+// на 0.05 м/с (прогон 01.10). В Source так же, но его скорости шага выше порога.
+inline void move_friction(Fvector& vh, float friction, float stop_speed, float dt, bool wishing = false)
 {
     const float speed = _sqrt(vh.x * vh.x + vh.z * vh.z);
     if (speed < 0.01f)
@@ -74,7 +78,7 @@ inline void move_friction(Fvector& vh, float friction, float stop_speed, float d
         vh.set(0.f, 0.f, 0.f);
         return;
     }
-    const float control = std::max(speed, stop_speed);
+    const float control = wishing ? speed : std::max(speed, stop_speed);
     const float next = std::max(speed - control * friction * dt, 0.f);
     vh.mul(next / speed);
 }
@@ -126,7 +130,7 @@ inline Fvector move_begin(MoveState& st, const MoveInput& in, const MoveParams& 
         if (st.grace > 0)
             --st.grace;
         else
-            move_friction(vh, p.friction * in.surface_friction, p.stop_speed, dt);
+            move_friction(vh, p.friction * in.surface_friction, p.stop_speed, dt, has_wish); // net395
         if (has_wish)
             move_accelerate(vh, in.wish_dir, in.wish_speed, p.accelerate * in.surface_friction, dt);
         const float h = _sqrt(vh.x * vh.x + vh.z * vh.z);

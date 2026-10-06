@@ -22,6 +22,7 @@
 #include "xrEngine/IPhysicsShell.h"
 #ifdef DEBUG
 #include "xrEngine/ObjectDump.h"
+#include "xrMaterialSystem/GameMtlLib.h" // net398: проходимость стены
 #endif
 
 CPhysicsShellHolder::CPhysicsShellHolder()
@@ -155,6 +156,39 @@ void CPhysicsShellHolder::on_child_shell_activate(CPhysicsShellHolder* obj)
         character_physics_support()->on_child_shell_activate(obj);
 }
 
+namespace
+{
+// net398: предмет из рук у стены. Кость руки модели владельца у стены уже в стене (капсула актёра
+// 0.35 м, рука дальше); пистолет помещается в стену целиком, за лицевой стороной треугольников -
+// бокс активации касаний не видит (статика односторонняя) и оставляет его там: предмет пропадает.
+// Автомат длиннее, торчит наружу - выталкивается. Луч от оси владельца на высоте предмета к центру
+// бокса: непроходимая статика раньше - центр к владельцу, бокс целиком перед стеной.
+bool spawn_pos_before_wall(const IGameObject& owner, const Fmatrix& xform, const Fvector& size, Fvector& c)
+{
+    const Fvector& base = owner.Position();
+    Fvector from;
+    from.set(base.x, std::clamp(c.y, base.y + 0.2f, base.y + 1.7f), base.z);
+    Fvector dir;
+    dir.sub(c, from);
+    const float dist = dir.magnitude();
+    if (dist < 0.05f)
+        return false;
+    dir.div(dist);
+    // полуразмер бокса вдоль луча
+    const float half = 0.5f * (size.x * _abs(dir.dotproduct(xform.i)) + size.y * _abs(dir.dotproduct(xform.j)) +
+        size.z * _abs(dir.dotproduct(xform.k)));
+    collide::rq_result R;
+    if (!Level().ObjectSpace.RayPick(from, dir, dist + half, collide::rqtStatic, R, nullptr) || R.element < 0)
+        return false;
+    const CDB::TRI& tri = Level().ObjectSpace.GetStaticTris()[R.element];
+    const SGameMtl* mtl = GMLib.GetMaterialByIdx(u16(tri.material));
+    if (mtl && mtl->Flags.test(SGameMtl::flPassable))
+        return false;
+    c.mad(from, dir, std::max(R.range - half - 0.02f, 0.f));
+    return true;
+}
+} // namespace
+
 void CPhysicsShellHolder::correct_spawn_pos()
 {
     VERIFY(PPhysicsShell());
@@ -175,6 +209,16 @@ void CPhysicsShellHolder::correct_spawn_pos()
     R_ASSERT2(_valid(XFORM()), make_string("object: %s model: %s ", cName().c_str(), cNameVisual().c_str()));
     PPhysicsShell()->DisableCollision();
 
+    // net398: бокс - перед стеной, а не в ней (сдвиг ниже - от исходного центра)
+    const Fvector c0 = c;
+    if (H_Parent() && spawn_pos_before_wall(*H_Parent(), XFORM(), size, c))
+    {
+        static u32 s_logged = 0;
+        if (s_logged++ < 16)
+            Msg("~ [ph] spawn before wall: [%s] from [%s] pulled %.2f m", cName().c_str(), H_Parent()->cName().c_str(),
+                c0.distance_to(c));
+    }
+
     Fvector ap = Fvector().set(0, 0, 0);
     ActivateShapePhysShellHolder(this, XFORM(), size, c, ap);
 
@@ -191,7 +235,7 @@ void CPhysicsShellHolder::correct_spawn_pos()
 
     Fmatrix trans;
     trans.identity();
-    trans.c.sub(ap, c);
+    trans.c.sub(ap, c0);
     PPhysicsShell()->TransformPosition(trans, mh_clear);
     PPhysicsShell()->GetGlobalTransformDynamic(&XFORM());
 }

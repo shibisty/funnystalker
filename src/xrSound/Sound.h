@@ -227,6 +227,9 @@ public:
     virtual void set_geometry_env(IReader* I) = 0;
     virtual void set_geometry_som(IReader* I) = 0;
     virtual void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) = 0;
+    // net394: материалы CFORM (индекс - TRI::material), прозрачные для лучей среды (probe, эхо): кусты, сетка
+    // рабица, невидимые лестницы - по fSndOcclusionFactor из gamemtl. Пусто - все материалы отражают.
+    virtual void set_probe_transparent_materials(xr_vector<u8> /*transparent*/) {}
 
     virtual void set_user_env(CSound_environment* E) = 0;
     virtual void set_environment(u32 id, CSound_environment** dst_env) = 0;

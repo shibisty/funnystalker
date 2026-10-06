@@ -42,6 +42,8 @@ public:
     virtual void OnShot();
     virtual void OnEvent(NET_Packet& P, u16 type);
     virtual void ReloadMagazine();
+    // net383: в режиме подствольника перезаряжается граната, её не выбрасываем
+    bool DiscardMagOnReload() override { return !m_bGrenadeMode && inherited::DiscardMagOnReload(); }
 
     virtual bool Action(u16 cmd, u32 flags);
 

@@ -69,6 +69,10 @@ void CWeaponMagazined::Load(LPCSTR section)
 {
     inherited::Load(section);
 
+    // net383: см. WeaponMagazined.h
+    m_bDiscardMagOnReload =
+        READ_IF_EXISTS(pSettings, r_bool, section, "reload_discards_mag", DiscardMagOnReloadDefault());
+
     // Sounds
     m_sounds.LoadSound(section, "snd_draw", "sndShow", true, m_eSoundShow);
     m_sounds.LoadSound(section, "snd_holster", "sndHide", true, m_eSoundHide);
@@ -387,6 +391,17 @@ void CWeaponMagazined::ReloadMagazine()
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
+    // net383: игрок меняет рожок - остаток уходит вместе со старым (тип тот же: другой тип разряжен выше,
+    // с возвратом патронов). Только на первом входе: рекурсивный вызов с m_bLockType добирает из
+    // следующей пачки в уже новый рожок.
+    if (!m_bLockType && !m_magazine.empty() && DiscardMagOnReload())
+    {
+        Msg("~ net383 reload: [%s] mag with %u round(s) of [%s] discarded", cNameSect().c_str(),
+            u32(m_magazine.size()), m_magazine.back().m_ammoSect.c_str());
+        m_magazine.clear();
+        iAmmoElapsed = 0;
+    }
+
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
         m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
@@ -417,6 +432,9 @@ void CWeaponMagazined::ReloadMagazine()
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }
+
+// net383: только игрок (в мультиплеере - любой игрок); НПС перезаряжаются как раньше.
+bool CWeaponMagazined::DiscardMagOnReload() { return m_bDiscardMagOnReload && ParentIsActor(); }
 
 void CWeaponMagazined::OnStateSwitch(u32 S, u32 oldState)
 {

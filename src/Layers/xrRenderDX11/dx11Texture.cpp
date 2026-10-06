@@ -3,6 +3,10 @@
 
 #include <DirectXTex.h>
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net424 (B4, DG фаза 2.2 (б)): текстуры в обёртках Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 void fix_texture_name(pstr fn)
@@ -186,6 +190,9 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
         if (SUCCEEDED(hresult))
         {
             // OK
+#ifdef XR_RENDER_DG
+            dg::wrap_texture(pTexture2D); // net424: пока её никто не держит - обёртка Diligent
+#endif
             ret_msize = calc_texture_size(img_loaded_lod, IMG.mipLevels, img_size);
             break;
         }

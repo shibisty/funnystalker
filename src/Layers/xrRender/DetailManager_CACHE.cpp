@@ -178,6 +178,33 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
             cache_task.erase(bestId);
         }
     }
+    else if (const u32 pending = cache_task.size(); pending / 8 > u32(dm_max_decompress))
+    {
+        // net455: большой хвост (vid_restart, телепорт, радиус 300 - ряд кэша 301 слот на 2 м пути): по
+        // dm_max_decompress за кадр трава заметно догружалась волной от центра. Берём 1/8 очереди (до 256),
+        // ближние первыми; очередь ужимаем одним проходом (erase по одному - сдвиг всего svector на каждый)
+        const u32 budget = std::min(pending / 8, 256u);
+        m_decompress_order.resize(pending);
+        for (u32 i = 0; i < pending; ++i)
+        {
+            Fvector C;
+            cache_task[i]->vis.box.getcenter(C);
+            m_decompress_order[i] = { view.distance_to_sqr(C), i };
+        }
+        std::nth_element(m_decompress_order.begin(), m_decompress_order.begin() + (budget - 1), m_decompress_order.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (u32 k = 0; k < budget; ++k)
+        {
+            const u32 i = m_decompress_order[k].second;
+            cache_Decompress(cache_task[i]);
+            cache_task[i] = nullptr;
+        }
+        u32 w = 0;
+        for (u32 i = 0; i < pending; ++i)
+            if (cache_task[i])
+                cache_task[w++] = cache_task[i];
+        cache_task.resize(w);
+    }
     else
     {
         const u32 invalidIndex = u32(-1);

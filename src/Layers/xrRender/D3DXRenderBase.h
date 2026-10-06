@@ -46,6 +46,7 @@ public:
     u32 log_device_refs_named(pcstr stage) override;
     void MarkerBegin(pcstr name) override; // net333
     void MarkerEnd() override;
+    u32 CalculatePoses() override; // net406
 
     //	Init
     virtual void ObtainRequiredWindowFlags(u32& /*windowFlags*/) override;
@@ -91,15 +92,21 @@ public:
 #if RENDER != R_R1
     ICF u32 alloc_context(bool alloc_cmd_list = true)
     {
-        if (contexts_used.all())
-            return R_dsgraph_structure::INVALID_CONTEXT_ID;
+        // net453: занятость - только по пулу параллельных. Было contexts_used.all() по всем R__NUM_CONTEXTS битам,
+        // а бит немедленного контекста никто не ставит: при занятом пуле all() - ложь, цикл доходил до id ==
+        // R__NUM_PARALLEL_CONTEXTS == IMM_CTX_ID и отдавал немедленный контекст с reset() - его списки
+        // (основная сцена) чистились и заполнялись с воркера (тени точечных света, build_subspace) параллельно с
+        // главным потоком: порча кучи в xr_fixed_map::insert_static (вылеты 03.10 06:13, 13:18). Шестой затенённый
+        // свет в пачке при 4 каскадах (было - пятый при 3).
         const auto raw = ~contexts_used.to_ulong();
         int id = 0;
-        for (; id < R__NUM_PARALLEL_CONTEXTS; ++id) // TODO: ffs intrinsic
+        for (; id < int(R__NUM_PARALLEL_CONTEXTS); ++id) // TODO: ffs intrinsic
         {
             if (raw & (1u << id))
                 break;
         }
+        if (id == int(R__NUM_PARALLEL_CONTEXTS))
+            return R_dsgraph_structure::INVALID_CONTEXT_ID;
         contexts_used.set(id, true);
         contexts_pool[id].reset();
         contexts_pool[id].context_id = id;
@@ -124,6 +131,11 @@ public:
         VERIFY(id != R_dsgraph_structure::IMM_CTX_ID); // never release immediate context
         VERIFY(id < R__NUM_PARALLEL_CONTEXTS);
         VERIFY(contexts_used.test(id));
+        if (id >= R__NUM_PARALLEL_CONTEXTS || !contexts_used.test(id)) // net460: в релизе VERIFY нет
+        {
+            Msg("! render: release of context %u that is not allocated", id);
+            return;
+        }
         VERIFY(contexts_pool[id].context_id != R_dsgraph_structure::INVALID_CONTEXT_ID);
         contexts_used.set(id, false);
     }

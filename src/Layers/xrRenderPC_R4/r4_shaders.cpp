@@ -248,6 +248,18 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(c_smap);
     }
 
+#ifdef XR_RENDER_DG
+    // net439: шейдеры G-буфера DG пишут смещение точки за кадр (f_deffer.velocity, gamedata/shaders/dg)
+    appendShaderOption(true, "DG_VELOCITY", "1");
+    // net448: сборка 1 берёт AO из s_occ (GTAO DG); 2 - показать AO
+    appendShaderOption(RImplementation.o.dg_gtao != 0, "DG_GTAO", "1");
+    appendShaderOption(RImplementation.o.dg_gtao == 2, "DG_GTAO_SHOW", "1");
+    // net452: вход шейдеров солнца - старый путь каскадов (квад) или новый (объём каскада), dg_sun_in.h
+    appendShaderOption(RImplementation.o.oldshadowcascades, "DG_SUN_OLD", "1");
+    // net467: G-буфер 2 (common_samplers.h, common_functions.h)
+    appendShaderOption(RImplementation.o.dg_gbuffer, "DG_GBUFFER2", "1");
+#endif
+
     // FP16 Filter
     appendShaderOption(o.fp16_filter, "FP16_FILTER", "1");
 
@@ -508,6 +520,9 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         renderer = "r4_level9" DELIMITER;
         R_ASSERT(!"Feature levels lower than 10.0 are unsupported");
     }
+#ifdef XR_RENDER_DG
+    renderer = "dg" DELIMITER; // net438: свой кэш - исходники свои (gamedata/shaders/dg)
+#endif
 
     string_path filename;
     strconcat(sizeof(filename), filename, renderer, name, ".", extension);

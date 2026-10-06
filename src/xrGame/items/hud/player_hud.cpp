@@ -6,6 +6,7 @@
 #include "inventory/physic_item.h"
 #include "utils/static_cast_checked.hpp"
 #include "effects/ActorEffector.h"
+#include "effects/EffectorBobbing.h"
 #include "items/weapons/WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "level/GamePersistent.h"
 
@@ -682,6 +683,17 @@ void player_hud::update(const Fmatrix& cam_trans)
 
     update_inertion(trans);
     update_additional(trans);
+
+    // net461: оружие в ритме шагов (то же покачивание, что у камеры): встречное по высоте и в сторону - отстаёт
+    // от камеры, крен - вдогонку
+    if (g_cam_bob && g_hud_bob > 0.f)
+    {
+        const ActorStepBob& b = g_actor_step_bob;
+        Fmatrix bob;
+        bob.setHPB(0.f, 0.5f * b.kick * g_hud_bob, -0.5f * b.roll * g_hud_bob);
+        bob.translate_over(-0.4f * b.x * g_hud_bob, -0.4f * b.y * g_hud_bob, 0.f);
+        trans.mulB_43(bob);
+    }
 
     attachable_hud_item* item0 = m_attached_items[0];
     attachable_hud_item* item1 = m_attached_items[1];

@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net526: тени прожекторов в тумане
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -119,7 +122,9 @@ void CRender::render_lights(light_Package& LP)
                 dsgraph.cmd_list.set_xform_view(L->X.S.view);
                 dsgraph.cmd_list.set_xform_project(L->X.S.project);
                 dsgraph.render_graph(0);
-                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS))
+                // net543: трава в тень прожектора - по замеру 11-12 мс (rp_lights:details, пики rp_lights 13-22 мс):
+                // рисуется вся видимая трава кадра в каждую карту прожектора; по умолчанию выкл (r__detail_spot_shadows)
+                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && ps_r__detail_spot_shadows)
                     Details->Render(dsgraph.cmd_list);
                 L->X.S.transluent = FALSE;
                 if (bSpecial)
@@ -165,7 +170,19 @@ void CRender::render_lights(light_Package& LP)
             const auto batch_id = alloc_context(false);
             if (batch_id == R_dsgraph_structure::INVALID_CONTEXT_ID)
             {
-                VERIFY(!lights_queue.empty());
+                // net453: пул занят не нами (очередь пуста) - flush не освободит ничего, без выхода цикл вечный;
+                // оставшиеся затенённые света этого кадра пропускаем
+                if (lights_queue.empty())
+                {
+                    static bool reported = false;
+                    if (!reported)
+                    {
+                        reported = true;
+                        Msg("! render: no free context for spot shadows (%zu lights skipped this frame)", source.size());
+                    }
+                    source.clear();
+                    break;
+                }
                 flush_lights();
                 continue;
             }
@@ -264,6 +281,30 @@ void CRender::render_lights(light_Package& LP)
             if (RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS))
                 for (light* p_light : L_spot_s)
                     Target->accum_volumetric(cmd_list, p_light);
+#ifdef XR_RENDER_DG
+            // net526: тени группы ещё в слое 0 карты - кандидатов тумана копируем в его слои (следующая группа затрёт)
+            if (ps_dg_fog && ps_dg_fog_light_shadows && !m_dg_fog_lsm_want.empty())
+            {
+                bool copied = false;
+                const float smapsize = float(RImplementation.o.smapsize);
+                for (light* p_light : L_spot_s)
+                {
+                    if (m_dg_fog_lsm_cur_n >= 4)
+                        break;
+                    if (std::find(m_dg_fog_lsm_want.begin(), m_dg_fog_lsm_want.end(), p_light) == m_dg_fog_lsm_want.end())
+                        continue;
+                    const float rect[3] = {float(p_light->X.S.posX) / smapsize, float(p_light->X.S.posY) / smapsize,
+                        float(p_light->X.S.size) / smapsize};
+                    if (xray::render::dg::fog_light_shadow_copy(Target->rt_smap_depth->pSurface, m_dg_fog_lsm_cur_n, rect))
+                    {
+                        m_dg_fog_lsm_cur[m_dg_fog_lsm_cur_n++] = {p_light, p_light->X.S.combine};
+                        copied = true;
+                    }
+                }
+                if (copied)
+                    cmd_list.Invalidate(); // кэши состояний движка не знают, что ставил Diligent
+            }
+#endif
 
             L_spot_s.clear();
         }

@@ -7,6 +7,9 @@
 #include "mp/server/talk.h"
 #include "mp/server/upgrade.h"
 #include "xrEngine/world/World.h" // net372
+#include "mp/server/intent_guard.h" // net415
+#include "effects/world_fire.h" // net415
+#include "actor/Actor.h" // net415
 
 #include <cmath>
 
@@ -69,6 +72,39 @@ struct IntentHandlers
         ov.gust = field(msg.gust, 1.f);
         world::instance().set_wind_override(ov);
         Msg("~ world_wind from player: speed=%.1f heading=%.0f gust=%.2f (< 0 - auto)", ov.speed, ov.heading_deg, ov.gust);
+    }
+
+    // net415 (F7): огонь для проверок - поджечь у точки взгляда игрока (не дальше 60 м от актёра, радиус
+    // 0,5..4 м) или погасить всё
+    void operator()(const protocol::WorldFireIntent& msg) const
+    {
+        const IntentGuard guard(server, actor, "world_fire");
+        if (!fire_world::fire_world_enable)
+        {
+            guard.reject("fire_world_enable 0");
+            return;
+        }
+        if (msg.op == protocol::FireOp::clear)
+        {
+            fire_world::clear();
+            Msg("~ world_fire from player #%u: clear", u32(actor.ID()));
+            return;
+        }
+        const Fvector& p = msg.point;
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(msg.radius))
+        {
+            guard.reject("bad point");
+            return;
+        }
+        const float d = p.distance_to(actor.Position());
+        if (d > 60.f)
+        {
+            guard.reject("point %.0f m away (> 60)", d);
+            return;
+        }
+        const float radius = std::fmin(std::fmax(msg.radius, 0.5f), 4.f);
+        fire_world::ignite(p, radius);
+        Msg("~ world_fire from player #%u: ignite [%.1f,%.1f,%.1f] r=%.1f", u32(actor.ID()), p.x, p.y, p.z, radius);
     }
 };
 } // namespace

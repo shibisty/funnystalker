@@ -5,6 +5,7 @@
 
 #include "StdAfx.h"
 #include "Level_Bullet_Manager.h"
+#include "effects/event_particles.h" // net410
 #include "objects/base/Entity.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "level/Level.h"
@@ -225,6 +226,11 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
 
     SGameMtl* tgt_mtl = GMLib.GetMaterialByIdx(target_material);
     BOOL bStatic = !tgt_mtl->Flags.test(SGameMtl::flDynamic);
+
+    // net410 (F3, doc/fx_plan.md): искры о металл, сколы бетона - частицы с отскоком по лучам Jolt
+    if (ShowMark)
+        fx::spawn_impact(target_material, vEnd, particle_dir, bullet->dir,
+            bullet->max_speed > 0.f ? bullet->speed / bullet->max_speed : 1.f);
 
     if ((ps_name && ShowMark) || (bullet->flags.explosive && bStatic))
     {

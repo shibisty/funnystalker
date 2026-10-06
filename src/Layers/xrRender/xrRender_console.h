@@ -43,6 +43,18 @@ extern ECORE_API float ps_r__Detail_l_ambient;
 extern ECORE_API float ps_r__Detail_l_aniso;
 extern ECORE_API float ps_r__Detail_density;
 extern ECORE_API float ps_r__Detail_height;
+extern ECORE_API float ps_r__detail_lod_dist; // net455
+extern ECORE_API int ps_r__detail_lod_keep_one; // net506
+extern ECORE_API float ps_r__detail_lod_widen;
+extern ECORE_API float ps_r__detail_lod_min;
+extern ECORE_API float ps_r__detail_far; // net459
+extern ECORE_API float ps_r__detail_far_start;
+extern ECORE_API int ps_r__detail_far_debug;
+extern ECORE_API int ps_r__detail_gpu; // net503
+extern ECORE_API int ps_r__detail_spot_shadows; // net543
+extern ECORE_API float ps_r__detail_edge; // net511
+extern ECORE_API float ps_r__detail_far_density;
+extern ECORE_API float ps_r__detail_far_gain;
 
 extern ECORE_API float ps_r__Tree_SBC; // scale bias correct
 // net375 (W3): трава и листва по ветру мира (0 - как было: качание по кругу), примятие травы
@@ -143,12 +155,137 @@ extern ECORE_API float ps_r2_sun_near; // 10.0f
 extern ECORE_API float ps_r2_sun_near_border; // 1.0f
 extern ECORE_API float ps_r2_sun_far;
 extern ECORE_API int ps_r2_sun_far_interval; // net337
+extern ECORE_API int ps_r2_sun_details_cascades; // net512
+extern ECORE_API int ps_r2_sun_proxy; // net379 (B3.2): каскады солнца по прокси level.b3: 0 - нет, 1 - дальний, 2 - все
+extern ECORE_API int ps_r2_sun_cascade_interval; // net453
+extern ECORE_API float ps_r2_sun_cascade_band; // net453
+extern ECORE_API int ps_r2_sun_cascade_debug; // net453
+extern ECORE_API int ps_r2_sun_portals; // net456
+extern ECORE_API float ps_dg_contact, ps_dg_contact_len, ps_dg_contact_dist, ps_dg_contact_thick; // net465
 extern ECORE_API float ps_r2_sun_far_cache_move;
 extern ECORE_API float ps_r2_sun_far_cache_turn;
 extern ECORE_API int ps_r2_sun_far_split; // net339
 extern ECORE_API int ps_r2_sun_far_cover; // net342
 extern ECORE_API int ps_r__gpu_passes; // net347
 extern ECORE_API string64 ps_r__step; // net355
+extern ECORE_API string64 ps_r__step_pair; // net428
+extern ECORE_API float dg_mip_bias_extra; // net445: общий (R4/GL - всегда 0)
+#ifdef XR_RENDER_DG
+extern ECORE_API int ps_dg_luminance; // net434
+extern ECORE_API int ps_dg_taa; // net437
+extern ECORE_API float ps_dg_taa_blend; // net437
+extern ECORE_API int ps_dg_taa_debug; // net437
+extern ECORE_API float ps_dg_taa_reactive; // net442
+extern ECORE_API int ps_dg_taa_jitter; // net457
+extern ECORE_API int ps_dg_taa_velocity; // net457
+extern ECORE_API int ps_dg_taa_pass; // net457
+extern ECORE_API int ps_dg_gbuffer; // net467
+extern ECORE_API int ps_dg_gbuffer_depth; // net468
+extern ECORE_API int ps_dg_tree_inst; // net471
+extern ECORE_API int ps_dg_exposure, ps_dg_tonemap; // net472
+extern ECORE_API int ps_dg_adapt; // net473
+extern ECORE_API int ps_dg_pbr; // net475
+extern ECORE_API float ps_dg_pbr_rough0, ps_dg_pbr_rough1, ps_dg_pbr_spec; // net475
+extern ECORE_API float ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env; // net476, net477
+extern ECORE_API float ps_dg_ssr, ps_dg_ssr_rough, ps_dg_ssr_dist, ps_dg_ssr_thick; // net478
+extern ECORE_API int ps_dg_ssr_steps; // net478
+extern ECORE_API int ps_dg_ssr_debug; // net479
+extern ECORE_API float ps_dg_ssr_gloss; // net481
+extern ECORE_API float ps_dg_ssr_wet, ps_dg_ssr_wet_boost; // net482, net483
+extern ECORE_API int ps_dg_foliage; // net484
+extern ECORE_API float ps_dg_foliage_wrap, ps_dg_foliage_trans, ps_dg_foliage_spec, ps_dg_foliage_rough,
+    ps_dg_foliage_diffuse; // net484
+extern ECORE_API int ps_dg_alpha_smooth; // net485
+extern ECORE_API float ps_dg_alpha_ref; // net485
+extern ECORE_API int ps_dg_skin; // net486
+extern ECORE_API float ps_dg_skin_wrap, ps_dg_skin_rough, ps_dg_skin_spec, ps_dg_skin_scatter; // net486, net489
+extern ECORE_API int ps_dg_fog; // net491
+extern ECORE_API float ps_dg_taa_clip, ps_dg_taa_antiflicker; // net494
+extern ECORE_API int ps_dg_taa_unjitter; // net499
+extern ECORE_API float ps_dg_fog_density, ps_dg_fog_height, ps_dg_fog_aniso, ps_dg_fog_sun, ps_dg_fog_ambient,
+    ps_dg_fog_far, ps_dg_fog_strength, ps_dg_fog_blend; // net491, net498
+extern ECORE_API float ps_dg_fog_noise, ps_dg_fog_noise_size, ps_dg_fog_wind; // net501
+extern ECORE_API int ps_dg_fog_ground; // net513
+extern ECORE_API float ps_dg_fog_base;
+extern ECORE_API float ps_dg_fog_tint, ps_dg_fog_weather; // net514
+extern ECORE_API float ps_dg_fog_lights; // net515
+extern ECORE_API int ps_dg_fog_lights_pick; // net524
+extern ECORE_API float ps_dg_fog_spot_boost; // net525
+extern ECORE_API int ps_dg_fog_light_shadows; // net526
+extern ECORE_API float ps_dg_fog_lights_fade; // net535
+extern ECORE_API float ps_dg_fog_dust, ps_dg_fog_dust_time; // net544
+extern ECORE_API float ps_dg_fog_rain; // net525
+extern ECORE_API int ps_dg_fog_lights_skip_vol; // net524
+extern ECORE_API int ps_dg_fog_old_shafts; // net516
+extern ECORE_API int ps_dg_fog_res; // net517
+extern ECORE_API float ps_dg_fog_indoor_dust, ps_dg_fog_indoor_ambient; // net521
+extern ECORE_API float ps_dg_fog_iso; // net522
+extern ECORE_API int ps_dg_fog_indoor_map; // net523
+extern ECORE_API int ps_dg_fog_debug; // net518
+extern ECORE_API bool g_dg_fog_ready; // net491
+extern ECORE_API float ps_dg_sky_mix, ps_dg_sky_scale, ps_dg_sky_haze; // net537
+extern ECORE_API float ps_dg_sky_tone; // net542
+extern ECORE_API float ps_dg_sky_glow; // net543
+extern ECORE_API float ps_dg_sky_ambient; // net546
+extern ECORE_API float ps_dg_clouds, ps_dg_clouds_cover, ps_dg_clouds_type, ps_dg_clouds_density; // net549
+extern ECORE_API float ps_dg_clouds_bottom, ps_dg_clouds_thick, ps_dg_clouds_wind, ps_dg_clouds_ambient, ps_dg_clouds_haze;
+extern ECORE_API int ps_dg_clouds_steps, ps_dg_clouds_res;
+extern ECORE_API float ps_dg_clouds_sun; // net550
+extern ECORE_API float ps_dg_clouds_shadow, ps_dg_clouds_shadow_size, g_dg_cshadow[12]; // net558
+extern ECORE_API int ps_dg_clouds_env; // net560
+extern ECORE_API float ps_dg_clouds_scale, ps_dg_clouds_detail, ps_dg_clouds_erosion; // net561
+extern ECORE_API float ps_dg_clouds_sharp, ps_dg_clouds_vary; // net562, net563
+extern ECORE_API float ps_dg_cirrus, ps_dg_cirrus_height, ps_dg_cirrus_depth, ps_dg_cirrus_scale, ps_dg_cirrus_wind,
+    ps_dg_cirrus_dir; // net565
+extern ECORE_API float ps_dg_clouds_temporal; // net566
+extern ECORE_API int ps_dg_clouds_checker; // net578
+extern ECORE_API float ps_dg_clouds_cache; // net587
+extern ECORE_API int ps_r3_rain_dynamic; // net596
+extern ECORE_API float ps_dg_rain_cover; // net596
+extern ECORE_API float ps_dg_clouds_pattern, ps_dg_clouds_pattern_scale; // net588
+extern ECORE_API int ps_dg_clouds_manual; // net585
+extern ECORE_API float ps_dg_dlss_sky; // net586
+extern ECORE_API float ps_dg_clouds_shafts; // net581
+extern ECORE_API float ps_dg_epi, ps_dg_epi_dist, ps_dg_epi_sky; // net583
+extern ECORE_API float ps_dg_epi_contrast; // net592
+extern ECORE_API int ps_dg_epi_slices, ps_dg_epi_samples, ps_dg_epi_steps;
+extern ECORE_API bool g_dg_epi_ready;
+extern ECORE_API float ps_dg_cirrus_veil, ps_dg_cirrocumulus, ps_dg_halo; // net570
+extern ECORE_API float g_dg_bolt[5], ps_dg_clouds_flash, ps_dg_clouds_flash_rate, ps_dg_clouds_flash_radius; // net575
+extern ECORE_API float ps_dg_clouds_storm, ps_dg_clouds_storm_top, ps_dg_clouds_nimbo, ps_dg_clouds_rainshafts; // net571
+extern ECORE_API float ps_dg_alto, ps_dg_alto_height, ps_dg_alto_thick, ps_dg_alto_type, ps_dg_alto_density,
+    ps_dg_alto_scale, ps_dg_alto_wind; // net569
+extern ECORE_API float ps_dg_moon_bright, ps_dg_moon_size; // net556
+extern ECORE_API float ps_dg_sky_night, ps_dg_stars; // net557
+extern ECORE_API bool g_dg_stars_ready;
+extern ECORE_API float g_dg_star_lines[2];
+extern ECORE_API int ps_dg_stars_lines;
+extern ECORE_API float g_dg_clouds[4];
+extern ECORE_API float g_dg_clouds2[4]; // net588
+extern ECORE_API bool g_dg_sky_ready; // net537
+extern ECORE_API float g_dg_sky[8]; // net537
+extern ECORE_API float ps_dg_ssr_water; // net480
+extern ECORE_API float ps_dg_adapt_bright, ps_dg_adapt_dark; // net473
+extern ECORE_API float ps_dg_exposure_low, ps_dg_exposure_high, ps_dg_exposure_key, ps_dg_tonemap_exposure; // net472
+extern ECORE_API float ps_dg_exposure_max; // net553
+extern ECORE_API int ps_dg_dlss; // net443
+extern ECORE_API float ps_dg_render_scale; // net444
+extern ECORE_API int ps_dg_dlss_preset; // net443
+extern ECORE_API int ps_dg_dlss_jitter; // net443
+extern ECORE_API int ps_dg_dlss_mode; // net445
+extern ECORE_API int ps_dg_gtao; // net448
+extern ECORE_API float ps_dg_gtao_radius; // net448
+extern ECORE_API float ps_dg_gtao_power; // net448
+extern ECORE_API int ps_dg_gtao_quality; // net448
+extern ECORE_API float ps_dg_gtao_blend; // net449
+extern ECORE_API float ps_dg_gtao_spec; // net449
+extern ECORE_API float ps_dg_gtao_bounce; // net449
+#endif
+// net426: r__step_compare "А Б" (папки в captures) - и из рендера (r__step_pair, net428)
+void r_step_compare_action(pcstr args);
+// net435: то же, итог: true - differ 0, missing 0, broken 0
+bool r_step_compare(pcstr args);
+extern ECORE_API int ps_r__step_keep; // net435
 extern ECORE_API int ps_r2_sun_old_mt; // net348
 extern ECORE_API float ps_r2_sun_tsm_projection; // 0.2f
 extern ECORE_API float ps_r2_sun_tsm_bias; // 0.0001f

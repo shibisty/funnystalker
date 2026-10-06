@@ -226,6 +226,9 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_dn_g", strconcat(sizeof(mask), mask, oG_Name, "_bump"));
         C.r_dx11Texture("s_dn_b", strconcat(sizeof(mask), mask, oB_Name, "_bump"));
         C.r_dx11Texture("s_dn_a", strconcat(sizeof(mask), mask, oA_Name, "_bump"));
+#ifdef XR_RENDER_DG
+        C.r_dx11Texture("s_grass_far", "$user$grass_far"); // net459 (G2): трава в цвете земли
+#endif
 
         if (C.bUseSteepParallax)
         {

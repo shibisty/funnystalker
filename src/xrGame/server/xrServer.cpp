@@ -513,8 +513,9 @@ void xrServer::ProcessNetQueue()
 
 u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadcasting with "flags" as returned
 {
-    // net216: не главный поток (поток приёма) - в очередь, разбор в Update.
-    if (std::this_thread::get_id() != m_main_thread)
+    // net216: поток приёма - в очередь, разбор в Update. net382: решает поток приёма, а не "не
+    // главный": кадр сети живёт и на рабочих потоках (см. xrServer.h), и ProcessNetQueue оттуда же.
+    if (IsReceiveThread())
     {
         ScopeLock guard(&csNetQueue);
         NetQueued& m = m_net_queue.emplace_back();

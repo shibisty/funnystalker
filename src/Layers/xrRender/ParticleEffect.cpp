@@ -3,6 +3,7 @@
 #include "ParticleEffect.h"
 
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/frame_census.h" // net400
 
 #ifndef _EDITOR
 #if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
@@ -128,6 +129,7 @@ void CParticleEffect::RefreshShader()
 
 void CParticleEffect::UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM)
 {
+    frame_census::add_count("pfx_parent", frame_census::section(), 1); // net400 (T0): игра двигает частицы
     m_ParentXFORM.set(m);
     m_ParentUsesXFORM = bXFORM;
 
@@ -144,6 +146,7 @@ void CParticleEffect::UpdateParent(const Fmatrix& m, const Fvector& velocity, BO
 void CParticleEffect::OnFrame(u32 frame_dt)
 {
     ZoneScoped;
+    frame_census::Scope census_scope("pfx_frame", frame_census::section()); // net400 (T0)
 
     if (m_Def && m_RT_Flags.is(flRT_Playing))
     {
@@ -248,6 +251,47 @@ void CParticleEffect::SetBirthDeadCB(PAPI::OnBirthParticleCB bc, PAPI::OnDeadPar
 }
 
 u32 CParticleEffect::ParticlesCount() { return ParticleManager()->GetParticlesCount(m_HandleEffect); }
+
+// net410 (F3, doc/fx_plan.md): частицы событий игры - в буфер эффекта; рисуются как обычные (шейдер, кадры, вдоль пути)
+bool CParticleEffect::SetDrivenParticles(const DrivenParticle* src, u32 count)
+{
+    if (!m_Def)
+        return false;
+    static thread_local xr_vector<PAPI::Particle> buffer;
+    buffer.resize(count);
+    const int frames = m_Def->m_Flags.is(CPEDef::dfFramed) ? std::max(m_Def->m_Frame.m_iFrameCount, 1) : 1;
+    vis.box.invalidate();
+    float max_size = 0.f;
+    for (u32 i = 0; i < count; ++i)
+    {
+        const DrivenParticle& d = src[i];
+        PAPI::Particle& m = buffer[i];
+        m.rot.x = float(d.seed % 6283u) * 0.001f;
+        m.pos.set(d.pos);
+        m.posB.set(d.pos);
+        m.vel.set(d.vel);
+        m.size.set(d.size, d.size, d.size);
+        m.color = d.color;
+        m.age = 0.f;
+        m.frame = u16((d.seed / 7u) % u32(frames) * 255u);
+        m.flags.zero();
+        vis.box.modify(d.pos);
+        max_size = std::max(max_size, d.size);
+    }
+    ParticleManager()->SetParticles(m_HandleEffect, buffer.data(), count);
+    if (count)
+    {
+        vis.box.grow(max_size + 0.1f);
+        vis.box.getsphere(vis.sphere.P, vis.sphere.R);
+    }
+    else
+    {
+        vis.box.set(m_InitialPosition, m_InitialPosition);
+        vis.box.grow(EPS_L);
+        vis.box.getsphere(vis.sphere.P, vis.sphere.R);
+    }
+    return true;
+}
 //------------------------------------------------------------------------------
 // Render
 //------------------------------------------------------------------------------

@@ -229,6 +229,8 @@ target_sources_grouped(
     world/World.cpp
     world/World.h
     world/WorldModel.h
+    world/FireModel.h
+    world/Celestial.h
 )
 
 target_sources_grouped(

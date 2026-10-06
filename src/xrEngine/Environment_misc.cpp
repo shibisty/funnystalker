@@ -299,6 +299,14 @@ CEnvDescriptor::CEnvDescriptor(shared_str const& identifier) : m_identifier(iden
         Msg("! Invalid '%s' in env-section '%s'", #C, identifier); \
     }
 
+// net576: имена полей облаков DG в ltx (порядок - EnvDescriptorData::DgCloudField)
+static pcstr dg_cloud_field_name(int i)
+{
+    static constexpr pcstr names[EnvDescriptorData::dgc_count] = {"cover", "type", "alto", "alto_type", "cirrus",
+        "cirrus_veil", "cirrocumulus", "storm", "nimbo", "rain_shafts", "flash_rate"};
+    return i >= 0 && i < EnvDescriptorData::dgc_count ? names[i] : "";
+}
+
 void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcstr section /*= nullptr*/)
 {
     ZoneScoped;
@@ -416,6 +424,37 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
 
     m_fTreeWave = config.read_if_exists<Fvector>(identifier, "trees_wave", { .1f, .01f, .11f });
 
+    // net576: облака DG - умолчания по дождю, туману и грозе ключа (до net576 рендер считал так же), затем строки
+    // dg_clouds_<поле> самого ключа
+    {
+        const float rain = rain_density, fog = std::min(fog_density, 1.f);
+        float* c = dg_clouds;
+        c[dgc_cover] = std::clamp(0.3f + 0.55f * rain + 0.15f * fog, 0.f, 1.f);
+        c[dgc_type] = 0.35f + 0.65f * rain;
+        c[dgc_alto] = std::clamp(0.2f + 0.5f * rain, 0.f, 1.f);
+        c[dgc_alto_type] = std::clamp(0.75f - 0.65f * rain, 0.f, 1.f);
+        c[dgc_cirrus] = std::clamp(0.15f + 0.35f * (1.f - rain), 0.f, 1.f);
+        c[dgc_cirrus_veil] = std::clamp(0.1f + 0.6f * rain, 0.f, 1.f);
+        c[dgc_cirrocumulus] = 0.2f * (1.f - rain);
+        c[dgc_storm] = std::clamp((rain - 0.55f) * 2.5f, 0.f, 1.f);
+        if (thunderbolt)
+            c[dgc_storm] = std::max(c[dgc_storm], 0.7f);
+        c[dgc_nimbo] = std::clamp((rain - 0.25f) * 1.6f, 0.f, 1.f) * (1.f - 0.6f * c[dgc_storm]);
+        c[dgc_rain_shafts] = std::clamp(rain * 1.5f, 0.f, 1.f);
+        c[dgc_flash_rate] = c[dgc_storm] * 0.4f;
+        dg_clouds_key_mask = 0;
+        for (int i = 0; i < dgc_count; ++i)
+        {
+            string64 key;
+            xr_sprintf(key, "dg_clouds_%s", dg_cloud_field_name(i));
+            if (config.line_exist(identifier, key))
+            {
+                c[i] = config.r_float(identifier, key);
+                dg_clouds_key_mask |= 1u << i;
+            }
+        }
+    }
+
     C_CHECK(clouds_color);
     C_CHECK(sky_color);
     C_CHECK(fog_color);
@@ -424,6 +463,15 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
     C_CHECK(hemi_color);
     C_CHECK(sun_color);
     on_device_create();
+}
+
+void CEnvDescriptor::apply_dg_clouds_table(const CInifile& table, pcstr cycle)
+{
+    if (!table.section_exist(cycle))
+        return;
+    for (int i = 0; i < dgc_count; ++i)
+        if (!(dg_clouds_key_mask & (1u << i)) && table.line_exist(cycle, dg_cloud_field_name(i)))
+            dg_clouds[i] = table.r_float(cycle, dg_cloud_field_name(i));
 }
 
 #undef C_CHECK
@@ -555,6 +603,8 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     rain_density = fi * A.rain_density + f * B.rain_density;
     rain_color.lerp(A.rain_color, B.rain_color, f);
+    for (int i = 0; i < dgc_count; ++i) // net576
+        dg_clouds[i] = fi * A.dg_clouds[i] + f * B.dg_clouds[i];
     bolt_period = fi * A.bolt_period + f * B.bolt_period;
     bolt_duration = fi * A.bolt_duration + f * B.bolt_duration;
     // wind
@@ -847,6 +897,15 @@ void CEnvironment::load_weathers()
     FS_FileSet weathers;
     FS.file_list(weathers, "$game_weathers$", FS_ListFiles, "*.ltx");
 
+    // net576: таблица облаков DG по циклам погоды (нет файла - умолчания ключей)
+    CInifile* dg_table = nullptr;
+    {
+        string_path table_path;
+        if (FS.exist(table_path, "$game_config$", "environment\\dg_clouds.ltx"))
+            dg_table = CInifile::Create(table_path);
+        Msg("%s dg clouds weather table: %s", dg_table ? "*" : "~", dg_table ? table_path : "none (key defaults)");
+    }
+
     // CoP style weather config
     xr_string id;
     for (const auto& file : weathers)
@@ -865,9 +924,14 @@ void CEnvironment::load_weathers()
 
         for (const auto& section : sections)
             env.emplace_back(create_descriptor(section->Name, config));
+        if (dg_table) // net576
+            for (CEnvDescriptor* d : env)
+                d->apply_dg_clouds_table(*dg_table, id.c_str());
 
         CInifile::Destroy(config);
     }
+    if (dg_table)
+        CInifile::Destroy(dg_table);
 
     // ShoC style weather config
     u32 weatherCount = 0;

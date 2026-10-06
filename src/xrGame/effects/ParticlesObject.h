@@ -47,6 +47,18 @@ public:
     bool IsPlaying();
     void SetAutoRemove(bool auto_remove);
 
+    // net408 (F1 = T3b, doc/fx_plan.md): стадия `particles` - симуляция частиц, которые рисовали (в том числе в
+    // тенях) в прошлом кадре, до рендера на главном потоке. renderable_Render только просит и рисует: код частиц
+    // больше не идёт из отрисовки и с воркеров теней. Возвращает число систем.
+    static u32 UpdateWanted();
+
+private:
+    u32 m_wanted_frame{u32(-1)}; // net408: кадр, в котором систему рисовали
+    void NoteWanted(); // net408
+    void UnregisterWanted(); // net408
+
+public:
+
     const shared_str Name();
 
 public:

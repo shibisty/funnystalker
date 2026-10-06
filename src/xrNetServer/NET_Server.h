@@ -244,6 +244,9 @@ public:
 
     // extended functionality
     virtual u32 OnMessage(NET_Packet& P, ClientID sender); // Non-Zero means broadcasting with "flags" as returned
+    // net382: вызов пришёл из потока приёма (net-server-recv). Только его сообщения надо откладывать до
+    // кадра: поток кадра (главный или рабочий, где идёт net_Update при mt_network) разбирает сам.
+    static bool IsReceiveThread();
     virtual void OnCL_Connected(IClient* C);
     virtual void OnCL_Disconnected(IClient* C);
     virtual bool OnCL_QueryHost() { return true; }

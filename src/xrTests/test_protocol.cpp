@@ -10,6 +10,7 @@
 #endif
 
 #include "xrGame/mp/protocol/messages.h"
+#include "xrGame/mp/protocol/world_fire.h" // net412
 
 #include <memory>
 #include <random>
@@ -281,7 +282,7 @@ void check_round_trip(Make make, u32 iterations = 200)
 
 // ------------------------------------------------------------------ реестр
 
-static_assert(player_msg_count == 13); // net372: world_wind
+static_assert(player_msg_count == 14); // net372: world_wind; net415: world_fire
 static_assert(event_of<UseObject> == GE_PLAYER_USE_OBJECT);
 static_assert(event_of<DialogSelect> == GE_PLAYER_DIALOG_SELECT);
 static_assert(event_of<DialogClose> == GE_PLAYER_DIALOG_CLOSE);
@@ -300,6 +301,8 @@ static_assert(event_of<TutorialIntent> == GE_PLAYER_TUTORIAL); // net319
 static_assert(is_intent<TutorialIntent> && !is_view<TutorialIntent>);
 static_assert(event_of<WorldWindIntent> == GE_PLAYER_WORLD_WIND); // net372
 static_assert(is_intent<WorldWindIntent> && !is_view<WorldWindIntent>);
+static_assert(event_of<WorldFireIntent> == GE_PLAYER_WORLD_FIRE); // net415
+static_assert(is_intent<WorldFireIntent> && !is_view<WorldFireIntent>);
 static_assert(find(u16(GE_MOVE_ACTOR)) == nullptr);
 static_assert(is_intent<UseObject> && !is_view<UseObject>);
 static_assert(is_view<DialogView> && !is_intent<DialogView>);
@@ -308,7 +311,7 @@ static_assert(is_intent<UpgradeIntent> && is_view<UpgradeView> && !is_view<Upgra
 TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts them")
 {
     // От клиента сервер принимает только намерения.
-    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE), u16(GE_PLAYER_VEHICLE), u16(GE_PLAYER_TUTORIAL), u16(GE_PLAYER_WORLD_WIND) })
+    for (const u16 event : { u16(GE_PLAYER_USE_OBJECT), u16(GE_PLAYER_DIALOG_SELECT), u16(GE_PLAYER_DIALOG_CLOSE), u16(GE_PLAYER_TRADE), u16(GE_PLAYER_UPGRADE), u16(GE_PLAYER_VEHICLE), u16(GE_PLAYER_TUTORIAL), u16(GE_PLAYER_WORLD_WIND), u16(GE_PLAYER_WORLD_FIRE) })
     {
         const MsgInfo* msg = find(event);
         REQUIRE(msg != nullptr);
@@ -329,6 +332,28 @@ TEST_CASE("protocol registry: directions of GE_PLAYER_* are as the server trusts
 }
 
 // ------------------------------------------------------------------ round-trip
+
+TEST_CASE("protocol: WorldFireIntent round-trip, bad op is not read") // net415
+{
+    check_round_trip<WorldFireIntent>(
+        [](Rng& r)
+        {
+            WorldFireIntent m;
+            m.op = FireOp(r.below(2));
+            if (m.op == FireOp::ignite)
+            {
+                m.point = {float(r.below(2000)) - 1000.f, float(r.below(100)), float(r.below(2000)) - 1000.f};
+                m.radius = float(r.below(9)) * 0.5f;
+            }
+            return m;
+        });
+    WorldFireIntent clear;
+    clear.op = FireOp::clear;
+    const auto P = encode(clear);
+    P->B.data[P->B.count - 1] = 7; // операция - единственный байт
+    WorldFireIntent out;
+    CHECK_FALSE(read(*P, out));
+}
 
 TEST_CASE("protocol: WorldWindIntent round-trip") // net372
 {
@@ -647,4 +672,49 @@ TEST_CASE("protocol receive: payload goes to the handler of its side")
     view->r_pos = 0;
     CHECK(receive<Side::client>(PlayerMsg::dialog_view, *view, on_client) == Received::handled);
     CHECK(client_calls == 1);
+}
+
+TEST_CASE("protocol: WorldFire round-trip, bad state and size are not read") // net412
+{
+    check_round_trip<WorldFire>(
+        [](Rng& r)
+        {
+            WorldFire m;
+            m.snapshot = u8(r.below(2));
+            m.cell_size = 0.5f + float(r.below(4)) * 0.5f;
+            const u32 n = r.below(40);
+            for (u32 i = 0; i < n; ++i)
+                m.cells.push_back({s32(r.below(2000)) - 1000, s32(r.below(2000)) - 1000, float(r.below(500)) * 0.1f,
+                    FireCellState(r.below(4)), u8(r.below(256))});
+            m.has_objects = u8(r.below(2)); // net416: горящие тела
+            if (m.has_objects)
+                for (u32 i = 0, k = r.below(10); i < k; ++i)
+                    m.objects.push_back({u16(r.below(65535)), u8(r.below(256))});
+            m.has_campfires = u8(r.below(2)); // net417: костры
+            if (m.has_campfires)
+                for (u32 i = 0, k = r.below(20); i < k; ++i)
+                    m.campfires.push_back({u16(r.below(65535)), u8(r.below(2))});
+            return m;
+        });
+    WorldFire bad;
+    bad.cells.push_back({1, 2, 3.f, FireCellState::burning, 200});
+    const auto P = encode(bad);
+    // состояние клетки - байт перед силой (за ней - has_objects, net416, и has_campfires, net417): 4 - недопустимо
+    P->B.data[P->B.count - 4] = 4;
+    WorldFire out;
+    CHECK_FALSE(read(*P, out));
+    // net416: has_objects - только 0 или 1
+    WorldFire bad2;
+    const auto P2 = encode(bad2);
+    P2->B.data[P2->B.count - 2] = 2;
+    WorldFire out2;
+    CHECK_FALSE(read(*P2, out2));
+    // net417: костёр - горит 0 или 1
+    WorldFire bad3;
+    bad3.has_campfires = 1;
+    bad3.campfires.push_back({7, 1});
+    const auto P3 = encode(bad3);
+    P3->B.data[P3->B.count - 1] = 2;
+    WorldFire out3;
+    CHECK_FALSE(read(*P3, out3));
 }

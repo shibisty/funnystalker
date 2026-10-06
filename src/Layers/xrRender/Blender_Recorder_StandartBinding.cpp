@@ -4,6 +4,7 @@
 #include "ResourceManager.h"
 #include "Blender_Recorder.h"
 #include "Blender.h"
+#include "FTreeVisual.h" // net439: tree_wind_prev
 
 
 namespace xray::render::RENDER_NAMESPACE
@@ -38,6 +39,30 @@ DECLARE_TREE_BIND(wind);
 DECLARE_TREE_BIND(c_scale);
 DECLARE_TREE_BIND(c_bias);
 DECLARE_TREE_BIND(c_sun);
+
+#ifdef XR_RENDER_DG
+// net439: листва прошлого кадра - общая на кадр, ставится сразу (не через R_tree)
+class cl_tree_wave_prev : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        Fvector4 wave, wind;
+        tree_wind_prev(wave, wind);
+        cmd_list.set_c(C, wave);
+    }
+};
+static cl_tree_wave_prev tree_binder_wave_prev;
+class cl_tree_wind_prev : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        Fvector4 wave, wind;
+        tree_wind_prev(wave, wind);
+        cmd_list.set_c(C, wind);
+    }
+};
+static cl_tree_wind_prev tree_binder_wind_prev;
+#endif
 
 class cl_hemi_cube_pos_faces : public R_constant_setup
 {
@@ -390,6 +415,10 @@ void CBlender_Compile::SetMapping()
     r_Constant("consts", &tree_binder_consts);
     r_Constant("wave", &tree_binder_wave);
     r_Constant("wind", &tree_binder_wind);
+#ifdef XR_RENDER_DG
+    r_Constant("wave_prev", &tree_binder_wave_prev); // net439
+    r_Constant("wind_prev", &tree_binder_wind_prev); // net439
+#endif
     r_Constant("c_scale", &tree_binder_c_scale);
     r_Constant("c_bias", &tree_binder_c_bias);
     r_Constant("c_sun", &tree_binder_c_sun);

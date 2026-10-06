@@ -4,6 +4,10 @@
 #include "Layers/xrRender/BufferUtils.h"
 #include "dx113DFluidData.h"
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
+
 #include <DirectXMath.h>
 #include <DirectXPackedVector.h>
 
@@ -196,6 +200,9 @@ void dx113DFluidRenderer::CreateJitterTexture()
     ID3DTexture2D* NoiseTexture = nullptr;
 
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &dataDesc, &NoiseTexture));
+#ifdef XR_RENDER_DG
+    xray::render::dg::wrap_texture(NoiseTexture); // net425: обёртка Diligent
+#endif
 
     m_JitterTexture = RImplementation.Resources->_CreateTexture("$user$NVjitterTex");
     m_JitterTexture->surface_set(NoiseTexture);
@@ -252,6 +259,9 @@ void dx113DFluidRenderer::CreateHHGGTexture()
     ID3DTexture1D* HHGGTexture = nullptr;
 
     CHK_DX(HW.pDevice->CreateTexture1D(&desc, &dataDesc, &HHGGTexture));
+#ifdef XR_RENDER_DG
+    xray::render::dg::wrap_texture(HHGGTexture); // net425: обёртка Diligent
+#endif
 
     m_HHGGTexture = RImplementation.Resources->_CreateTexture("$user$NVHHGGTex");
     m_HHGGTexture->surface_set(HHGGTexture);

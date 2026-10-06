@@ -22,6 +22,7 @@ public:
 
     virtual void Render_First(u32 context_id);
     virtual void Render_Last(u32 context_id);
+    void Render_Body(u32 context_id) override; // net451
     virtual void OnFrame();
 
     virtual void RenderUI();

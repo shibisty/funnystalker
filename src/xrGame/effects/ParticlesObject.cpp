@@ -7,8 +7,89 @@
 #include "xrEngine/Render.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/frame_census.h" // net408
+#include "xrCore/Threading/ScopeLock.hpp" // net408
 
 const Fvector zero_vel = {0.f, 0.f, 0.f};
+
+namespace
+{
+// net408 (F1 = T3b): системы, которые рисовали в этом кадре (current), и те, что считает стадия (running).
+// Рисуют и воркеры теней - список под замком; разрушение вычёркивает систему из обоих.
+struct WantedParticles
+{
+    Lock lock;
+    xr_vector<CParticlesObject*> current, running;
+};
+WantedParticles& wanted_particles()
+{
+    static WantedParticles w;
+    return w;
+}
+} // namespace
+
+void CParticlesObject::NoteWanted()
+{
+    const u32 frame = Device.dwFrame;
+    if (m_wanted_frame == frame)
+        return;
+    WantedParticles& w = wanted_particles();
+    ScopeLock guard(&w.lock);
+    if (m_wanted_frame == frame)
+        return;
+    m_wanted_frame = frame;
+    w.current.push_back(this);
+}
+
+void CParticlesObject::UnregisterWanted()
+{
+    if (m_wanted_frame == u32(-1))
+        return;
+    WantedParticles& w = wanted_particles();
+    ScopeLock guard(&w.lock);
+    w.current.erase(std::remove(w.current.begin(), w.current.end(), this), w.current.end());
+    std::replace(w.running.begin(), w.running.end(), this, static_cast<CParticlesObject*>(nullptr));
+    m_wanted_frame = u32(-1);
+}
+
+u32 CParticlesObject::UpdateWanted()
+{
+    WantedParticles& w = wanted_particles();
+    {
+        ScopeLock guard(&w.lock);
+        w.running.swap(w.current);
+        w.current.clear();
+    }
+    u32 count = 0;
+    for (size_t i = 0;; ++i)
+    {
+        CParticlesObject* ps;
+        {
+            ScopeLock guard(&w.lock); // система могла уйти дальше по списку
+            if (i >= w.running.size())
+                break;
+            ps = w.running[i];
+        }
+        if (!ps || ps->m_bDead || !ps->renderable.visual)
+            continue;
+        const u32 dt = Device.dwTimeGlobal - ps->dwLastTime;
+        if (dt)
+        {
+            IParticleCustom* V = smart_cast<IParticleCustom*>(ps->renderable.visual);
+            VERIFY(V);
+            V->OnFrame(dt);
+            ps->dwLastTime = Device.dwTimeGlobal;
+        }
+        ++count;
+    }
+    {
+        ScopeLock guard(&w.lock);
+        w.running.clear();
+    }
+    if (frame_census::enabled())
+        frame_census::add_count("pfx", "stage_systems", count);
+    return count;
+}
 
 CParticlesObject::CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load)
     : inherited(destroy_on_game_load)
@@ -71,6 +152,7 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
 CParticlesObject::~CParticlesObject()
 {
     VERIFY(0 == mt_dt);
+    UnregisterWanted(); // net408
 
     //	we do not need this since CPS_Instance does it
     //	shedule_unregister		();
@@ -277,14 +359,9 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
         return;
 
     VERIFY(renderable.visual);
-    const auto dt = Device.dwTimeGlobal - dwLastTime;
-    if (dt)
-    {
-        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-        VERIFY(V);
-        V->OnFrame(dt);
-        dwLastTime = Device.dwTimeGlobal;
-    }
+    // net408 (F1 = T3b): симуляцию ведёт стадия `particles` (и shedule_Update); отрисовка только просит систему на
+    // следующий кадр. Впервые видимая система рисуется с состоянием прошлого shedule_Update (не старше 50 мс)
+    NoteWanted();
 
     GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
 }

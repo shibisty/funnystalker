@@ -313,6 +313,11 @@ public:
     static void ShoulderCallback(CBoneInstance*);
     static void HeadCallback(CBoneInstance*);
     static void VehicleHeadCallback(CBoneInstance*);
+    // net462: тело от первого лица - корпус прямо: позвонки (spine, spine1, spine2) возвращаются к наклону позы
+    // привязки (стоя), закрутка вокруг позвоночника и поворот за взглядом остаются
+    Fmatrix m_fp_bind[3]{};
+    bool m_fp_bind_ok{};
+    static void fp_upright(CBoneInstance* B, const Fmatrix& bind);
 
     virtual const SRotation Orientation() const { return r_torso; };
     SRotation& Orientation() { return r_torso; };
@@ -322,6 +327,8 @@ public:
 public:
     void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
     BOOL HUDview() const;
+    void RenderFirstPersonBody(u32 context_id); // net451: ноги и тело от первого лица (CHUDManager::Render_Body)
+    bool FirstPersonBodyXForm(Fmatrix& m) const; // net464: где рисуется тело от первого лица (и его тень)
 
     // visiblity
     virtual float ffGetFov() const { return 90.f; }

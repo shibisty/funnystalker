@@ -27,6 +27,24 @@ public:
     virtual void Copy(dxRender_Visual* pFrom);
     virtual void Release();
 
+    // net471 (DG): деревья экземплярами - данные дерева строкой массива tree_inst (dg_tree_inst.h, 9 float4 на
+    // дерево); RenderBatch - до kInstMax деревьев одной сетки и одного LOD одним вызовом
+    static constexpr u32 kInstMax = 64;
+    static constexpr u32 kInstStride = 9;
+    struct DrawRange
+    {
+        u32 vBase{}, vCount{}, iBase{}, prims{};
+        bool operator==(const DrawRange& o) const
+        {
+            return vBase == o.vBase && vCount == o.vCount && iBase == o.iBase && prims == o.prims;
+        }
+    };
+    virtual DrawRange draw_range(float LOD) { return {vBase, vCount, iBase, dwPrimitives}; }
+    const ref_geom& geom() const { return rm_geom; }
+    // строка i массива; false - у шейдера массива нет (не набор dg)
+    bool fill_instance(CBackend& cmd_list, u32 i) const;
+    static void RenderBatch(CBackend& cmd_list, FTreeVisual* const* list, u32 count, const DrawRange& range, float LOD);
+
     FTreeVisual(void);
     virtual ~FTreeVisual(void);
 };
@@ -58,6 +76,11 @@ private:
     u32 last_lod;
 
 public:
+    DrawRange draw_range(float LOD) override; // net471: LOD -> кусок сетки (как Render)
+
+private:
+
+public:
     FTreeVisual_PM(void);
     virtual ~FTreeVisual_PM(void);
 
@@ -72,5 +95,7 @@ private:
 };
 
 const int FTreeVisual_tile = 16;
+// net439 (DG): волна и ветер листвы прошлого кадра (векторы движения; константы wave_prev, wind_prev)
+void tree_wind_prev(Fvector4& wave_prev, Fvector4& wind_prev);
 const int FTreeVisual_quant = 32768 / FTreeVisual_tile;
 } // namespace xray::render::RENDER_NAMESPACE

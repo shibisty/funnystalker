@@ -14,6 +14,7 @@
 
 #ifndef _EDITOR
 #include "IGame_Level.h"
+#include "world/Celestial.h" // net551
 #endif
 
 #include "xrCore/xrCore.h"
@@ -134,6 +135,11 @@ float CEnvironment::TimeWeight(float val, float min_t, float max_t)
 void CEnvironment::ChangeGameTime(float game_time)
 {
     fGameTime = NormalizeTime(fGameTime + game_time);
+    // net554: скачок времени (скрипт change_game_time, SDK «прибавить время») - описатели погоды выбрать заново.
+    // SelectEnvs умеет только ползти вперёд по одному ключу, а SetGameTime скачка уже не увидит (время сдвинуто
+    // здесь): пара ключей оставалась от прежнего часа - в 00:00 утреннее небо, солнце и hemi
+    if (game_time > 60.f && !bWFX)
+        Invalidate();
 }
 
 void CEnvironment::SetGameTime(float game_time, float time_factor)
@@ -451,12 +457,112 @@ void CEnvironment::sdk_apply_override()
     const float* v = m_sdk_env_values; CEnvDescriptorMixer& e = CurrentEnv;
     e.fog_color.set(v[0], v[1], v[2]); e.fog_density = v[3]; e.fog_far = v[4]; e.fog_near = v[4] * 0.5f;
     e.sky_color.set(v[5], v[6], v[7]); e.sky_rotation = v[8];
-    e.sun_color.set(v[9], v[10], v[11]);
-    e.sun_dir.set(v[12], v[13], v[14]); if (e.sun_dir.square_magnitude() > EPS) e.sun_dir.normalize();
+    // net552: при небесной механике направление и сила света - от солнца/луны (снимок SDK держал бы дневное
+    // солнце ночью); остальное - из SDK
+    if (!e.celestial)
+    {
+        e.sun_color.set(v[9], v[10], v[11]);
+        e.sun_dir.set(v[12], v[13], v[14]); if (e.sun_dir.square_magnitude() > EPS) e.sun_dir.normalize();
+    }
     e.wind_velocity = v[15]; e.wind_direction = v[16];
     e.ambient.set(v[17], v[18], v[19]);
     e.hemi_color.set(v[20], v[21], v[22], e.hemi_color.w);
     e.rain_density = v[23];
+}
+
+// net551: небесная механика - вкл, сила лунного света, поворот уровня (азимут +z мира, град)
+int ps_env_celestial = 1;
+int ps_env_date_offset = 0; // net564: сдвиг даты мира от даты игры, дни (назад и вперёд; часы alife не трогает)
+
+bool CEnvironment::GetWorldDate(u32& year, u32& month, u32& day) const
+{
+    if (m_date_year == 0)
+        return false;
+    int y, m, d;
+    world::sky::civil_from_days(
+        world::sky::days_from_civil(int(m_date_year), int(m_date_month), int(m_date_day)) + ps_env_date_offset, y, m, d);
+    year = u32(y), month = u32(m), day = u32(d);
+    return true;
+}
+float ps_env_moon_light = 1.f;
+float ps_env_night_ambient = 1.f; // net556: свет неба ночью (hemi, ambient пресета) - насколько тёмная ночь
+// net556: цвет лунного света при полной луне в зените (пресеты ЗП ночью дают sun_color 0 - свет луны от них не зависит)
+static const Fvector kMoonColor{0.055f, 0.065f, 0.085f};
+float ps_env_north = 0.f;
+
+void CEnvironment::celestial_apply()
+{
+    CEnvDescriptorMixer& e = CurrentEnv;
+    e.celestial = false;
+    e.moon_light = 0.f;
+    // net552: разбор - раз в 30 с состояние (вкл, дата, солнце/луна, свет, ручная погода SDK)
+    static u32 s_log_ms = 0;
+    const bool log = Device.dwTimeGlobal - s_log_ms > 30000;
+    if (log)
+        s_log_ms = Device.dwTimeGlobal;
+    if (!ps_env_celestial)
+    {
+        if (log)
+            Msg("~ sky: celestial off (env_celestial 0) - sun from weather presets");
+        return;
+    }
+    // даты ещё нет (не уровень игры) - старт ЗП: 03.08.2012; net564: дата мира - со сдвигом env_date_offset
+    u32 year = 2012, month = 8, dayn = 3;
+    GetWorldDate(year, month, dayn);
+    world::sky::Observer o;
+    o.north_deg = ps_env_north;
+    const auto s = world::sky::evaluate(int(year), int(month), int(dayn), fGameTime / 3600.0,
+        world::sky::kyiv_utc_offset(int(month)), o);
+    const Fvector to_sun{float(s.sun_dir.x), float(s.sun_dir.y), float(s.sun_dir.z)};
+    const Fvector to_moon{float(s.moon_dir.x), float(s.moon_dir.y), float(s.moon_dir.z)};
+    e.celestial = true;
+    e.sky_sun_dir.invert(to_sun);
+    e.moon_dir.invert(to_moon);
+    e.moon_illum = float(s.moon_illuminated);
+    e.moon_waxing = s.moon_waxing;
+    e.sidereal = float(s.sidereal);
+    world::sky::equatorial_to_world(s.sidereal, o, e.eq_to_world); // net557: звёзды
+    // свет сцены: солнце над горизонтом; в сумерках (солнце -2..-8°) - тьма; ночью - луна (сила - фаза^1,5, у
+    // горизонта гаснет). Цвет: днём - sun_color пресета; ночью (net556) - свой лунный цвет x env_moon_light
+    const auto smooth = [](float a, float b, float x) {
+        const float t = std::clamp((x - a) / (b - a), 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
+    };
+    const float sun_el = rad2deg(std::asin(std::clamp(to_sun.y, -1.f, 1.f)));
+    const float moon_el = rad2deg(std::asin(std::clamp(to_moon.y, -1.f, 1.f)));
+    const bool day = sun_el > -2.5f;
+    const float k = day ? smooth(-2.f, 2.f, sun_el) :
+                          (1.f - smooth(-8.f, -3.f, sun_el)) * smooth(-2.f, 5.f, moon_el) *
+            std::pow(e.moon_illum, 1.5f) * ps_env_moon_light;
+    Fvector L = day ? to_sun : to_moon;
+    // не ниже 3°: тени и проверки движка ждут свет сверху (под горизонтом сила света и так 0)
+    const float min_y = std::sin(deg2rad(3.f));
+    if (L.y < min_y)
+    {
+        Fvector h{L.x, 0.f, L.z};
+        if (h.square_magnitude() < 1e-6f)
+            h.set(0.f, 0.f, 1.f);
+        h.normalize();
+        L.set(h.x * std::cos(deg2rad(3.f)), min_y, h.z * std::cos(deg2rad(3.f)));
+    }
+    e.sun_dir.invert(L);
+    if (day)
+        e.sun_color.mul(k);
+    else
+        e.sun_color.mul(kMoonColor, k);
+    e.moon_light = day ? 0.f : k;
+    e.world_seconds = double(world::sky::days_from_civil(int(year), int(month), int(dayn))) * 86400.0 + double(fGameTime); // net585
+    // net556: ночь - свет неба пресета (hemi, ambient) x env_night_ambient, по мере ухода солнца под горизонт
+    const float night = 1.f - smooth(-12.f, -4.f, sun_el);
+    const float amb_k = 1.f + (ps_env_night_ambient - 1.f) * night;
+    e.hemi_color.x *= amb_k, e.hemi_color.y *= amb_k, e.hemi_color.z *= amb_k;
+    e.ambient.mul(amb_k);
+    e.env_color.x *= amb_k, e.env_color.y *= amb_k, e.env_color.z *= amb_k;
+    if (log)
+        Msg("~ sky: %04u-%02u-%02u%s %05.2f h | sun alt %.1f az %.0f | moon alt %.1f az %.0f lit %.2f%s | light %s x%.2f%s",
+            year, month, dayn, m_date_year ? "" : " (default)", fGameTime / 3600.f, sun_el, rad2deg(float(s.sun.azimuth)),
+            moon_el, rad2deg(float(s.moon.azimuth)), e.moon_illum, e.moon_waxing ? " waxing" : " waning",
+            day ? "sun" : "moon", k, m_sdk_env_override ? " | SDK weather override ON (sun from SDK)" : "");
 }
 
 void CEnvironment::OnFrame()
@@ -467,6 +573,7 @@ void CEnvironment::OnFrame()
         return;
 
     lerp();
+    celestial_apply(); // net551: до SDK - ручная погода SDK главнее
     sdk_apply_override();
 
     PerlinNoise1D->SetFrequency(wind_gust_factor * MAX_NOISE_FREQ);

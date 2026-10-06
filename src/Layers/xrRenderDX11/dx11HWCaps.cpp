@@ -121,10 +121,12 @@ u32 GetATIGpuNum()
     return crossfireGpuCount;
 }
 
-u32 GetGpuNum()
+u32 GetGpuNum(u32* real = nullptr)
 {
     u32 res = GetNVGpuNum();
     res = _max(res, GetATIGpuNum());
+    if (real) // net431: до подъёма до 2
+        *real = _max(res, 1u);
     res = _max(res, 2);
     res = _min(res, CHWCaps::MAX_GPUS);
 
@@ -134,12 +136,17 @@ u32 GetGpuNum()
         res = 1;
     }
 
-    Msg("* Starting rendering as %d-GPU.", res);
+    Msg("* Starting rendering as %d-GPU (found %u; exposure pool by found - net431).", res, real ? *real : res);
 
     return res;
 }
 #else
-u32 GetGpuNum() { return 1; }
+u32 GetGpuNum(u32* real = nullptr)
+{
+    if (real)
+        *real = 1;
+    return 1;
+}
 #endif
 }
 
@@ -242,6 +249,6 @@ void CHWCaps::Update()
 
     // DEV INFO
 
-    iGPUNum = GetGpuNum();
+    iGPUNum = GetGpuNum(&iGPUNumReal);
 }
 } // namespace xray::render::RENDER_NAMESPACE

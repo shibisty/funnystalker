@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net400
+#include "xrMaterialSystem/GameMtlLib.h" // net598: пыль от попаданий - по материалу
 #include "Layers/xrRender/RenderHolderCounters.h"
 #include "Layers/xrRender/RendererRebuildable.h"
 #include "xrCore/Threading/TaskManager.hpp"
@@ -9,6 +11,9 @@
 #include "Include/xrEngine/IPerformanceAlert.hpp"
 
 #include "Layers/xrRender/FBasicVisual.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net467: dg::set_gbuffer2
+#endif
 #include "Layers/xrRender/SkeletonCustom.h"
 #include "Layers/xrRender/dxWallMarkArray.h"
 #include "Layers/xrRender/dxUIShader.h"
@@ -115,6 +120,288 @@ static class cl_water_intensity : public R_constant_setup
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
 } binder_water_intensity;
+
+#ifdef XR_RENDER_DG
+// net472: тонмаппинг сборки 1 и неба - x: 0 кривая R4, 1 AgX; y - множитель экспозиции перед AgX
+static class cl_dg_tonemap : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(ps_dg_tonemap), ps_dg_tonemap_exposure, 0.f, 0.f);
+    }
+} binder_dg_tonemap;
+
+// net475: PBR-lite - x вкл (только G-буфер 2: блеск в rt_Normal.z), y/z - шероховатость при блеске 0/1, w - сила блика
+static class cl_dg_pbr : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool on = ps_dg_pbr && RImplementation.o.dg_gbuffer;
+        cmd_list.set_c(C, on ? 1.f : 0.f, ps_dg_pbr_rough0, ps_dg_pbr_rough1, ps_dg_pbr_spec);
+    }
+} binder_dg_pbr;
+
+// net476: PBR-lite P2 - x сила металла, y доля диффузного у металла
+static class cl_dg_pbr2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env, 0.f); // net477: z - окружение
+    }
+} binder_dg_pbr2;
+
+// net480: SSR воды - x сила (0 - выкл; только G-буфер 2), y длина луча, м, z шагов, w толщина заслона, м
+static class cl_dg_ssr_water : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool on = RImplementation.o.dg_gbuffer && ps_dg_ssr_water > 0.f;
+        cmd_list.set_c(C, on ? ps_dg_ssr_water : 0.f, ps_dg_ssr_dist, float(ps_dg_ssr_steps), ps_dg_ssr_thick);
+    }
+} binder_dg_ssr_water;
+
+// net481: x - отладка (dg_ssr_debug: 1 - маска на воде)
+static class cl_dg_ssr_water2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(ps_dg_ssr_debug), 0.f, 0.f, 0.f);
+    }
+} binder_dg_ssr_water2;
+
+// net483: мокрое - x сила (dg_ssr_wet), y усиление доли отражения (dg_ssr_wet_boost) - для отражения неба (hmodel P3)
+static class cl_dg_wet : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_ssr_wet, ps_dg_ssr_wet_boost, 0.f, 0.f);
+    }
+} binder_dg_wet;
+
+// net484: листва - x режим (0/1/2 отладка; только G-буфер 2), y обёртка, z просвет, w сила блика
+static class cl_dg_foliage : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float mode = RImplementation.o.dg_gbuffer ? float(ps_dg_foliage) : 0.f;
+        cmd_list.set_c(C, mode, ps_dg_foliage_wrap, ps_dg_foliage_trans, ps_dg_foliage_spec);
+    }
+} binder_dg_foliage;
+
+// net484: x наименьшая шероховатость листвы, y сила диффузного
+static class cl_dg_foliage2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_foliage_rough, ps_dg_foliage_diffuse, 0.f, 0.f);
+    }
+} binder_dg_foliage2;
+
+// net485: альфа-тест при увеличении - x режим (0/1/2 отладка), y порог
+static class cl_dg_alpha : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(ps_dg_alpha_smooth), ps_dg_alpha_ref, 0.f, 0.f);
+    }
+} binder_dg_alpha;
+
+// net486: кожа - x режим (0/1/2 отладка; только G-буфер 2), y обёртка, z наименьшая шероховатость, w сила блика
+static class cl_dg_skin : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float mode = RImplementation.o.dg_gbuffer ? float(ps_dg_skin) : 0.f;
+        cmd_list.set_c(C, mode, ps_dg_skin_wrap, ps_dg_skin_rough, ps_dg_skin_spec);
+    }
+} binder_dg_skin;
+
+// net489: кожа - x разница каналов обёртки
+static class cl_dg_skin2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_skin_scatter, 0.f, 0.f, 0.f);
+    }
+} binder_dg_skin2;
+
+// net491: объёмный туман в сборке 1 - x вкл (итог этого кадра есть), y near, z 1/ln(far/near), w сила
+static class cl_dg_fog : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        constexpr float near_z = 0.5f;
+        const float far_z = std::max(ps_dg_fog_far, 2.f * near_z);
+        cmd_list.set_c(C, g_dg_fog_ready ? 1.f : 0.f, near_z, 1.f / std::log(far_z / near_z), ps_dg_fog_strength);
+    }
+} binder_dg_fog;
+
+// net583: эпиполярные лучи солнца - x есть (итог этого кадра), y сила (уже в текстуре; 1)
+static class cl_dg_epi : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_dg_epi_ready ? 1.f : 0.f, 1.f, 0.f, 0.f); }
+} binder_dg_epi;
+
+// net537: небо - физическая атмосфера: dg_sky xyz - на солнце (мир), w - доля; dg_sky_p x - яркость, y - готово
+static class cl_dg_sky : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_sky[0], g_dg_sky[1], g_dg_sky[2], g_dg_sky_ready ? g_dg_sky[3] : 0.f);
+    }
+} binder_dg_sky;
+static class cl_dg_sky_p : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_sky[4], g_dg_sky_ready ? 1.f : 0.f, g_dg_sky[5], g_dg_sky[6]); // net541: z - цвет неба погоды; net542: w - тон ЗП
+    }
+} binder_dg_sky_p;
+// net549: облака DG - x сила в небе (0 - нет: кадр без облаков), yzw - запас
+static class cl_dg_clouds : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_sky_ready ? g_dg_clouds[0] : 0.f, g_dg_clouds[1], g_dg_clouds[2], g_dg_clouds[3]);
+    }
+} binder_dg_clouds;
+// net588: облака DG - xy сдвиг ветром (км), z период рисунка (ячеек на 48 км)
+static class cl_dg_clouds2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_clouds2[0], g_dg_clouds2[1], g_dg_clouds2[2], g_dg_clouds2[3]);
+    }
+} binder_dg_clouds2;
+// net596: дождь - x радиус кольца выборок карты дождя (мелкий навес не держит сухо), 0 - как в ЗП
+static class cl_dg_rain : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, std::max(ps_dg_rain_cover, 0.f), 0.f, 0.f, 0.f); }
+} binder_dg_rain;
+// net556: луна в небе - dg_moon: xyz - на луну (мир), w - яркость диска (0 - нет: днём, за горизонтом, механика
+// выкл); dg_moon_sun: xyz - на солнце (сторона освещения - фаза), w - угловой радиус диска, рад
+static class cl_dg_moon : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& e = RHost().Environment().Descriptor();
+        const float up = -e.moon_dir.y;
+        const float vis = e.celestial ? std::clamp((up + 0.02f) / 0.04f, 0.f, 1.f) : 0.f;
+        // днём луна бледнеет на ярком небе: доля по высоте солнца (-sky_sun_dir.y)
+        const float day = std::clamp((-e.sky_sun_dir.y + 0.05f) / 0.25f, 0.f, 1.f);
+        cmd_list.set_c(C, -e.moon_dir.x, -e.moon_dir.y, -e.moon_dir.z, ps_dg_moon_bright * vis * (1.f - 0.85f * day));
+    }
+} binder_dg_moon;
+static class cl_dg_moon_sun : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& e = RHost().Environment().Descriptor();
+        cmd_list.set_c(C, -e.sky_sun_dir.x, -e.sky_sun_dir.y, -e.sky_sun_dir.z, ps_dg_moon_size * 0.00452f);
+    }
+} binder_dg_moon_sun;
+// net558: тень облаков - dg_cshadow_0/1: строки точка вида (xyz, 1) -> uv карты; dg_cshadow: x - сила (0 - нет)
+template <int Row>
+class cl_dg_cshadow_row : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float* r = g_dg_cshadow + Row * 4;
+        cmd_list.set_c(C, r[0], r[1], r[2], r[3]);
+    }
+};
+static cl_dg_cshadow_row<0> binder_dg_cshadow_0;
+static cl_dg_cshadow_row<1> binder_dg_cshadow_1;
+static class cl_dg_cshadow : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_dg_cshadow[8], 0.f, 0.f, 0.f); }
+} binder_dg_cshadow;
+// net557: звёзды - dg_stars_m0..2: столбцы поворота экватор -> мир (мир -> экватор: e = (dot(m0,d), dot(m1,d),
+// dot(m2,d))); dg_stars_p: x - радиан на пиксель, y - яркость (x ночь: видны с сумерек; 0 - нет), z - время, с
+template <int Col>
+class cl_dg_stars_m : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float* m = RHost().Environment().Descriptor().eq_to_world;
+        // w: m0 - первая строка линий созвездий, m1 - число отрезков, m2 - линии вкл (dg_stars_lines)
+        const float w = Col == 0 ? g_dg_star_lines[0] : (Col == 1 ? g_dg_star_lines[1] : (ps_dg_stars_lines ? 1.f : 0.f));
+        cmd_list.set_c(C, m[0 * 3 + Col], m[1 * 3 + Col], m[2 * 3 + Col], w);
+    }
+};
+static cl_dg_stars_m<0> binder_dg_stars_m0;
+static cl_dg_stars_m<1> binder_dg_stars_m1;
+static cl_dg_stars_m<2> binder_dg_stars_m2;
+static class cl_dg_stars_p : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& e = RHost().Environment().Descriptor();
+        const float sun_el = std::asin(std::clamp(-e.sky_sun_dir.y, -1.f, 1.f)) * (180.f / PI);
+        const float night = std::clamp((-4.f - sun_el) / 10.f, 0.f, 1.f); // -4° .. -14°
+        const float on = e.celestial && g_dg_stars_ready ? ps_dg_stars * night : 0.f;
+        const float h = float(std::max(RHost().Frame().dwHeight, 1u));
+        const float fov = deg2rad(RHost().View().fFOV);
+        cmd_list.set_c(C, fov / h, on, RHost().Frame().fTimeGlobal, 0.f);
+    }
+} binder_dg_stars_p;
+
+// net449: GTAO в сборке 1 - x затенение бликов (dg_gtao_spec), y многократное отражение (dg_gtao_bounce)
+static class cl_dg_gtao_params : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_gtao_spec, ps_dg_gtao_bounce, 0.f, 0.f);
+    }
+} binder_dg_gtao_params;
+
+// net453: тени солнца нового пути - x полоса перехода между каскадами (r2_sun_cascade_band), y кадр (шум дизеринга)
+static class cl_dg_sun_params : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_r2_sun_cascade_band, float(RHost().Frame().dwFrame % 64), 0.f, 0.f);
+    }
+} binder_dg_sun_params;
+
+// net459 (G2): трава в цвете земли - dg_grass_far: мир -> uv текстуры слотов; dg_grass_far2: x сила (0 - выкл.,
+// и если текстуры нет), y начало перехода (м), z 1/длина перехода; dg_v2w - вид -> мир (точка G-буфера)
+static class cl_dg_grass_far : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& p = dg_grass_far_params;
+        cmd_list.set_c(C, p.su, p.ou, p.sv, p.ov);
+    }
+} binder_dg_grass_far;
+
+static class cl_dg_grass_far2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float radius = std::max(dm_fade, 1.f); // радиус травы, м (r__detail_radius - 0,5)
+        const float start = radius * std::clamp(ps_r__detail_far_start, 0.f, 0.95f);
+        const float len = std::max(radius - start, 1.f);
+        const float strength = dg_grass_far_params.valid ? std::clamp(ps_r__detail_far, 0.f, 1.f) : 0.f;
+        const float debug = dg_grass_far_params.valid ? float(ps_r__detail_far_debug) : 0.f; // 1 цвет, 2 плотность
+        cmd_list.set_c(C, std::max(strength, debug), start, 1.f / len, debug);
+    }
+} binder_dg_grass_far2;
+
+// net459: x множитель плотности (r__detail_far_density), y множитель цвета (r__detail_far_gain)
+static class cl_dg_grass_far3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_r__detail_far_density, ps_r__detail_far_gain, 0.f, 0.f);
+    }
+} binder_dg_grass_far3;
+
+static class cl_dg_v2w : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, RHost().View().mInvView); }
+} binder_dg_v2w;
+#endif
 
 static class cl_sun_shafts_intensity : public R_constant_setup
 {
@@ -423,6 +710,16 @@ void CRender::create()
     // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
     o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
     o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
+#ifdef XR_RENDER_DG
+    // net470 (GB3): у DG MSAA нет - сглаживание TAA/DLSS (dg_plan 3.8); G-буфер 2, векторы, GTAO без MSAA.
+    // r3_msaa остаётся настройкой R4
+    if (o.msaa)
+        Msg("~ DG: r3_msaa %d ignored - DG uses TAA/DLSS instead of MSAA", ps_r3_msaa);
+    o.msaa = false;
+    o.msaa_samples = 1;
+    o.msaa_opt = false;
+    o.msaa_hybrid = false;
+#endif
 #elif defined(USE_OGL)
     // TODO: OGL: temporary disabled, need to fix it
     o.msaa = false;
@@ -431,6 +728,11 @@ void CRender::create()
     o.msaa_hybrid = false;
 #else
 #   error No graphics API selected or enabled!
+#endif
+#ifdef XR_RENDER_DG
+    dg_gtao_options(); // net448
+#else
+    o.dg_gtao = 0;
 #endif
     //	Allow alpha test MSAA for DX10.0
 
@@ -457,6 +759,17 @@ void CRender::create()
     }
 
     o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
+    // net467 (DG): G-буфер 2 (dg_gbuffer 1, без MSAA). Шейдеры идут путём GBUFFER_OPTIMIZATION (s_position - вид
+    // прежней упаковки поверх двух целей, common_samplers.h), поэтому gbuffer_opt включён
+#ifdef XR_RENDER_DG
+    o.dg_gbuffer = ps_dg_gbuffer != 0 && !o.msaa;
+    if (o.dg_gbuffer)
+        o.gbuffer_opt = true;
+    dg::set_gbuffer2(o.dg_gbuffer);
+    Msg("* DG: G-buffer %s", o.dg_gbuffer ? "2 (depth R32F, normal octahedral RGBA16)" : "R4 layout");
+#else
+    o.dg_gbuffer = 0;
+#endif
 
     o.minmax_sm = ps_r3_minmax_sm;
     o.minmax_sm_screenarea_threshold = 1600 * 1200;
@@ -502,6 +815,41 @@ void CRender::create()
     Resources->RegisterConstantSetup("parallax", &binder_parallax);
     Resources->RegisterConstantSetup("water_intensity", &binder_water_intensity);
     Resources->RegisterConstantSetup("sun_shafts_intensity", &binder_sun_shafts_intensity);
+#ifdef XR_RENDER_DG
+    Resources->RegisterConstantSetup("dg_gtao_params", &binder_dg_gtao_params); // net449
+    Resources->RegisterConstantSetup("dg_tonemap", &binder_dg_tonemap); // net472
+    Resources->RegisterConstantSetup("dg_pbr", &binder_dg_pbr); // net475
+    Resources->RegisterConstantSetup("dg_pbr2", &binder_dg_pbr2); // net476
+    Resources->RegisterConstantSetup("dg_ssr_water", &binder_dg_ssr_water); // net480
+    Resources->RegisterConstantSetup("dg_ssr_water2", &binder_dg_ssr_water2); // net481
+    Resources->RegisterConstantSetup("dg_wet", &binder_dg_wet); // net483
+    Resources->RegisterConstantSetup("dg_foliage", &binder_dg_foliage); // net484
+    Resources->RegisterConstantSetup("dg_foliage2", &binder_dg_foliage2); // net484
+    Resources->RegisterConstantSetup("dg_alpha", &binder_dg_alpha); // net485
+    Resources->RegisterConstantSetup("dg_skin", &binder_dg_skin); // net486
+    Resources->RegisterConstantSetup("dg_skin2", &binder_dg_skin2); // net489
+    Resources->RegisterConstantSetup("dg_fog", &binder_dg_fog); // net491
+    Resources->RegisterConstantSetup("dg_epi", &binder_dg_epi); // net583
+    Resources->RegisterConstantSetup("dg_sky", &binder_dg_sky); // net537
+    Resources->RegisterConstantSetup("dg_sky_p", &binder_dg_sky_p);
+    Resources->RegisterConstantSetup("dg_clouds", &binder_dg_clouds); // net549
+    Resources->RegisterConstantSetup("dg_clouds2", &binder_dg_clouds2); // net588
+    Resources->RegisterConstantSetup("dg_rain", &binder_dg_rain); // net596
+    Resources->RegisterConstantSetup("dg_moon", &binder_dg_moon); // net556
+    Resources->RegisterConstantSetup("dg_moon_sun", &binder_dg_moon_sun);
+    Resources->RegisterConstantSetup("dg_cshadow_0", &binder_dg_cshadow_0); // net558
+    Resources->RegisterConstantSetup("dg_cshadow_1", &binder_dg_cshadow_1);
+    Resources->RegisterConstantSetup("dg_cshadow", &binder_dg_cshadow);
+    Resources->RegisterConstantSetup("dg_stars_m0", &binder_dg_stars_m0); // net557
+    Resources->RegisterConstantSetup("dg_stars_m1", &binder_dg_stars_m1);
+    Resources->RegisterConstantSetup("dg_stars_m2", &binder_dg_stars_m2);
+    Resources->RegisterConstantSetup("dg_stars_p", &binder_dg_stars_p);
+    Resources->RegisterConstantSetup("dg_sun_params", &binder_dg_sun_params); // net453
+    Resources->RegisterConstantSetup("dg_grass_far", &binder_dg_grass_far); // net459
+    Resources->RegisterConstantSetup("dg_grass_far2", &binder_dg_grass_far2);
+    Resources->RegisterConstantSetup("dg_grass_far3", &binder_dg_grass_far3);
+    Resources->RegisterConstantSetup("dg_v2w", &binder_dg_v2w);
+#endif
     Resources->RegisterConstantSetup("pos_decompression_params", &binder_pos_decompress_params);
     Resources->RegisterConstantSetup("pos_decompression_params2", &binder_pos_decompress_params2);
     Resources->RegisterConstantSetup("m_AlphaRef", &binder_alpha_ref);
@@ -524,7 +872,12 @@ void CRender::create()
 #if defined(USE_DX11)
     FluidManager.Initialize(70, 70, 70);
     //	FluidManager.Initialize( 100, 100, 100 );
+    // net446: лучи тумана - в разрешении сцены DG (их глубина - rt_Position сцены, RTWidth - кадр сцены)
+#ifdef XR_RENDER_DG
+    FluidManager.SetScreenSize(dg_render_w(), dg_render_h());
+#else
     FluidManager.SetScreenSize(RHost().Frame().dwWidth, RHost().Frame().dwHeight);
+#endif
 #endif
 }
 
@@ -636,12 +989,30 @@ void CRender::reset_begin()
     q_sync_point.Destroy();
 }
 
+#ifdef XR_RENDER_DG
+void CRender::dg_gtao_options()
+{
+    // net448: GTAO DG вместо SSAO/HDAO/HBAO R4 - их пути (цели, проходы, макросы шейдеров) выключены; с MSAA - нет.
+    // Снятые флаги после dg_gtao 0 + vid_restart не возвращаются (обычный SSAO в сборке 1 - да; HDAO/HBAO - после
+    // перезапуска игры)
+    o.dg_gtao = o.msaa ? 0 : u32(std::clamp(ps_dg_gtao, 0, 2));
+    if (o.dg_gtao)
+    {
+        o.ssao_blur_on = o.ssao_opt_data = o.ssao_half_data = false;
+        o.ssao_hdao = o.ssao_hbao = false;
+    }
+}
+#endif
+
 void CRender::reset_end()
 {
     ZoneScoped;
     q_sync_point.Create();
     HWOCC.occq_create(occq_size);
 
+#ifdef XR_RENDER_DG
+    dg_gtao_options(); // net448: dg_gtao меняется через vid_restart (цели и шейдеры сборки - заново)
+#endif
     Target = xr_new<CRenderTarget>();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -655,7 +1026,12 @@ void CRender::reset_end()
     //-AVO
 
 #if defined(USE_DX11)
+    // net446: лучи тумана - в разрешении сцены DG (их глубина - rt_Position сцены, RTWidth - кадр сцены)
+#ifdef XR_RENDER_DG
+    FluidManager.SetScreenSize(dg_render_w(), dg_render_h());
+#else
     FluidManager.SetScreenSize(RHost().Frame().dwWidth, RHost().Frame().dwHeight);
+#endif
 #endif
 
     cleanup_contexts();
@@ -865,8 +1241,94 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
+    frame_census::add_count("wm_add", frame_census::section(), 1); // net400 (T0): игра добавляет следы
     Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+#ifdef XR_RENDER_DG
+    dg_dust_add(P, s, u16(T->material)); // net544: попадание по стене - облако пыли в туман
+#endif
 }
+
+#ifdef XR_RENDER_DG
+// net544: облако пыли на месте следа: рядом (1,5 м) с молодым облаком - в него (размер копится, время обновляется,
+// центр смещается), иначе новое; не больше 32 (старое вытесняется). Следы приходят из потоков игры - под замком
+void CRender::dg_dust_add(const Fvector& P, float s, u16 material)
+{
+    if (ps_dg_fog_dust <= 0.f || !ps_dg_fog)
+        return;
+    const float now = RHost().Frame().fTimeGlobal;
+    std::lock_guard<std::mutex> guard(m_dg_dust_lock);
+    // net598: пыль - только от камня (бетон, кирпич, штукатурка, плитка, камень, земля); металл, дерево, стекло - нет.
+    // Решение по имени материала - один раз на номер
+    if (material >= m_dg_dust_mtl.size())
+        m_dg_dust_mtl.resize(size_t(material) + 1, s8(-1));
+    if (m_dg_dust_mtl[material] < 0)
+    {
+        bool dusty = false;
+        if (material < GMLib.CountMaterial())
+        {
+            string256 name;
+            xr_strcpy(name, GMLib.GetMaterialByIdx(material)->m_Name.c_str());
+            xr_strlwr(name);
+            for (pcstr key : {"concrete", "brick", "stone", "plaster", "stucco", "tile", "cement", "earth", "dirt",
+                     "sand", "gravel", "asphalt"})
+                if (strstr(name, key))
+                    dusty = true;
+            static u32 s_logged = 0;
+            if (s_logged++ < 24)
+                Msg("~ dg: dust material [%s] %s", name, dusty ? "dust" : "no dust");
+        }
+        m_dg_dust_mtl[material] = dusty ? 1 : 0;
+    }
+    if (!m_dg_dust_mtl[material])
+        return;
+    for (dg_dust_puff& d : m_dg_dust)
+        if (d.pos.distance_to_sqr(P) < 1.5f * 1.5f && now - d.t0 < 2.f)
+        {
+            const float w = s / (d.size + s);
+            d.pos.lerp(d.pos, P, w);
+            d.size = std::min(d.size + s, 4.f);
+            d.t0 = now;
+            return;
+        }
+    if (m_dg_dust.size() >= 32)
+    {
+        auto oldest = std::min_element(m_dg_dust.begin(), m_dg_dust.end(),
+            [](const dg_dust_puff& a, const dg_dust_puff& b) { return a.t0 < b.t0; });
+        *oldest = {P, s, now};
+    }
+    else
+        m_dg_dust.push_back({P, s, now});
+}
+
+// net544: облака кадра: радиус растёт 0,6 -> 0,6 + 3 м за жизнь (dg_fog_dust_time), плотность падает (1 - t)²;
+// плотность от накопленного размера следов (пуля ~0,05-0,1, граната ~1): dg_fog_dust x 0,6 x min(размер / 0,1, 6)
+void CRender::dg_dust_frame()
+{
+    const float now = RHost().Frame().fTimeGlobal;
+    const float life = std::max(ps_dg_fog_dust_time, 0.5f);
+    std::lock_guard<std::mutex> guard(m_dg_dust_lock);
+    m_dg_dust_count = 0;
+    for (auto it = m_dg_dust.begin(); it != m_dg_dust.end();)
+    {
+        const float t = (now - it->t0) / life;
+        if (t >= 1.f || t < -1.f)
+        {
+            it = m_dg_dust.erase(it);
+            continue;
+        }
+        const float tt = std::clamp(t, 0.f, 1.f);
+        const float grow = std::min(it->size / 0.1f, 6.f);
+        float* r = &m_dg_dust_rows[m_dg_dust_count * 5];
+        r[0] = it->pos.x;
+        r[1] = it->pos.y;
+        r[2] = it->pos.z;
+        r[3] = 0.6f + (3.f + 0.3f * grow) * std::sqrt(tt);
+        r[4] = ps_dg_fog_dust * 0.6f * grow * (1.f - tt) * (1.f - tt) / (1.f + 2.f * tt);
+        ++m_dg_dust_count;
+        ++it;
+    }
+}
+#endif
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
@@ -883,10 +1345,15 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
 }
 
 void CRender::clear_static_wallmarks() { Wallmarks->clear(); }
-void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm) { Wallmarks->AddSkeletonWallmark(wm); }
+void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
+{
+    frame_census::add_count("wm_add", frame_census::section(), 1); // net400
+    Wallmarks->AddSkeletonWallmark(wm);
+}
 void CRender::add_SkeletonWallmark(
     const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start, const Fvector& dir, float size)
 {
+    frame_census::add_count("wm_add", frame_census::section(), 1); // net400
     Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size);
 }
 void CRender::add_SkeletonWallmark(

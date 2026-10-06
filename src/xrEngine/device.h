@@ -115,6 +115,21 @@ private:
 
     static void StageParallelSequence(void* self);
     static void StageRender(void* self);
+    // net401 (T1): FrameMove - стадиями графа на главном потоке
+    static void StageFrameBegin(void* self);
+    static void StageSeqEarly(void* self);
+    static void StageGame(void* self);
+    static void StageSound(void* self);
+    static void StagePhysics(void* self);
+    static void StageMoveLate(void* self);
+    static void StagePoses(void* self); // net406 (T3)
+    static void StageParticles(void* self); // net408 (F1 = T3b)
+    void ProcessSeqFrameRange(int prio_min, int prio_max);
+    u64 m_move_end_us{}; // конец логики кадра (TimerMM, мкс) - для переписи move / graph
+    // net428 (RT3): кадр-повтор - время стоит, логика (seqFrame, позы, частицы, параллельные) не идёт, рендер -
+    // тот же мир ещё раз. Заказ - HoldNextFrame() (консоль frame_hold, r__step_pair)
+    bool m_hold_request{};
+    bool m_frame_held{};
 
 public:
     // One entry per stage of the last frame. Written by whichever thread ran
@@ -203,6 +218,7 @@ public:
     bool IsEnoughAddressSpaceAvailable() override;
     pcstr ActionBinding(u32 actionId) override;
     RenderWind WorldWind() override; // net375
+    float WorldOutdoorAtEye() override; // net521
     u32 GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max) override; // net375
 
     void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
@@ -218,7 +234,11 @@ public:
     void PreCache(u32 amount, bool wait_user_input);
 
     bool BeforeFrame();
-    void FrameMove();
+    void FrameMoveBegin(); // net401: было FrameMove - теперь начало и конец, между ними стадии seqFrame
+    // net428: следующий кадр - повтор (см. m_frame_held); true - этот кадр как раз такой
+    void HoldNextFrame() { m_hold_request = true; }
+    [[nodiscard]] bool FrameHeld() const { return m_frame_held; }
+    void FrameMoveEnd();
 
     void OnCameraUpdated();
     void DoRender();

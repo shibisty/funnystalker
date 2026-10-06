@@ -113,6 +113,8 @@ public:
         m.set(m_ParentXFORM);
         bXFORM = m_ParentUsesXFORM;
     }
+
+    bool SetDrivenParticles(const DrivenParticle* particles, u32 count) override; // net410
 };
 void OnEffectParticleBirth(void* owner, u32 param, PAPI::Particle& m, u32 idx);
 void OnEffectParticleDead(void* owner, u32 param, PAPI::Particle& m, u32 idx);

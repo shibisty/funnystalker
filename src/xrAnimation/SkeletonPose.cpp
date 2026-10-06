@@ -8,6 +8,9 @@
 #include "xrCore/_fbox.h"
 #include "xrCore/Animation/SkeletonMotions.hpp" // CPartition (net233)
 
+#include <algorithm> // net406
+#include <mutex> // net406
+
 // net232 (M1b.2): код перенесён из Layers/xrRender/SkeletonCustom.cpp и SkeletonRigid.cpp
 // (CKinematics). Отличия от прежнего - только места, где нужен визуал: они идут через
 // ISkeletonHost (время кадра, видимость детей, бокс, статистика рендера).
@@ -22,6 +25,21 @@ Lock UCalc_Mutex
     (MUTEX_PROFILE_ID(UCalc_Mutex))
 #endif // CONFIG_PROFILE_LOCKS
     ;
+
+// net406 (T3): позы, которые просили в этом кадре (current), и те, что считает стадия poses (running).
+// Просить могут потоки теней - список под замком; разрушение позы убирает её из обоих.
+struct WantedPoses
+{
+    std::mutex lock;
+    xr_vector<SkeletonPose*> current, running;
+    std::atomic<u32> gen{1};
+};
+WantedPoses& wanted_poses()
+{
+    static WantedPoses w;
+    return w;
+}
+thread_local bool t_poses_stage = false; // расчёт из стадии poses не просит позу на следующий кадр
 
 // MT-locker
 struct UCalc_mtlock
@@ -97,7 +115,84 @@ void ISkeletonHost::HostLoadPartition(CPartition& partition, SkeletonPose& pose,
 
 SkeletonPose::SkeletonPose(ISkeletonHost& host) : m_host(host) {}
 
-SkeletonPose::~SkeletonPose() { IBoneInstances_Destroy(); }
+SkeletonPose::~SkeletonPose()
+{
+    UnregisterWanted(); // net406
+    IBoneInstances_Destroy();
+}
+
+// net406 (T3): поза нужна в этом кадре - стадия poses следующего кадра посчитает её до рендера
+void SkeletonPose::NoteWanted(bool exact)
+{
+    WantedPoses& w = wanted_poses();
+    const u32 gen = w.gen.load(std::memory_order_relaxed);
+    if (m_wanted_gen.load(std::memory_order_relaxed) == gen)
+    {
+        if (exact && !m_wanted_exact.load(std::memory_order_relaxed))
+            m_wanted_exact.store(true, std::memory_order_relaxed); // net407
+        return;
+    }
+    std::lock_guard guard(w.lock);
+    const u32 now = w.gen.load(std::memory_order_relaxed);
+    if (m_wanted_gen.load(std::memory_order_relaxed) == now)
+    {
+        if (exact)
+            m_wanted_exact.store(true, std::memory_order_relaxed);
+        return;
+    }
+    m_wanted_gen.store(now, std::memory_order_relaxed);
+    m_wanted_exact.store(exact, std::memory_order_relaxed);
+    w.current.push_back(this);
+}
+
+void SkeletonPose::UnregisterWanted()
+{
+    if (m_wanted_gen.load(std::memory_order_relaxed) == 0)
+        return;
+    WantedPoses& w = wanted_poses();
+    std::lock_guard guard(w.lock);
+    w.current.erase(std::remove(w.current.begin(), w.current.end(), this), w.current.end());
+    std::replace(w.running.begin(), w.running.end(), this, static_cast<SkeletonPose*>(nullptr));
+    m_wanted_gen.store(0, std::memory_order_relaxed);
+}
+
+u32 SkeletonPose::CalculateWantedPoses()
+{
+    WantedPoses& w = wanted_poses();
+    {
+        std::lock_guard guard(w.lock);
+        w.running.swap(w.current);
+        w.current.clear();
+        if (w.gen.fetch_add(1, std::memory_order_relaxed) + 1 == 0) // 0 - «не просили»
+            w.gen.store(1, std::memory_order_relaxed);
+    }
+    t_poses_stage = true;
+    u32 count = 0;
+    for (size_t i = 0;; ++i)
+    {
+        SkeletonPose* pose;
+        {
+            std::lock_guard guard(w.lock); // колбэк игры мог разрушить позу дальше по списку
+            if (i >= w.running.size())
+                break;
+            pose = w.running[i];
+        }
+        if (!pose)
+            continue;
+        // net407: как просили - рендер точно (TRUE), логика с интервалом. Прогон net406: со всеми FALSE стадия
+        // пропускала позы по интервалу, а рендер (TRUE) считал их сам - в poses 1 расчёт в секунду
+        pose->CalculateBones(pose->m_wanted_exact.load(std::memory_order_relaxed) ? TRUE : FALSE);
+        ++count;
+    }
+    t_poses_stage = false;
+    {
+        std::lock_guard guard(w.lock); // позы снова просят сами (рендер этого кадра) - в current
+        w.running.clear();
+    }
+    if (frame_census::enabled())
+        frame_census::add_count("anim", "poses_stage", count);
+    return count;
+}
 
 //////////////////////////////////////////////////////////////////////
 // Кости
@@ -311,6 +406,7 @@ void SkeletonPose::Spawn()
 
 void SkeletonPose::Depart()
 {
+    UnregisterWanted(); // net406: в пул - стадия poses её не считает
     // unmask all bones
     visimask.zero();
     if (bones)
@@ -396,6 +492,8 @@ void SkeletonPose::CalculateBones(BOOL bForceExact)
     // early out.
     // check if the info is still relevant
     // skip all the computations - assume nothing changes in a small period of time :)
+    if (!t_poses_stage)
+        NoteWanted(bForceExact != FALSE); // net406: рендер, тени, логика - стадия poses следующего кадра посчитает позу заранее
     const u32 time_global = m_host.HostTimeGlobal();
     if (time_global == UCalc_Time)
         return; // early out for "fast" update
@@ -421,6 +519,7 @@ void SkeletonPose::CalculateBones(BOOL bForceExact)
         // net232: имя - по визуалу, как раньше (CKinematics/CKinematicsAnimated).
         IKinematics* census_owner = m_host.HostKinematics(); // net233: у теста визуала нет
         frame_census::Scope census_scope("bones", census_owner ? typeid(*census_owner).name() : "SkeletonPose");
+        frame_census::Scope section_census("bones_by", frame_census::section()); // net400 (T0): в логике или в рендере
         OnPoseBlendBegin(); // net330
         Bone_Calculate(bones->at(iRoot), &Fidentity);
         OnPoseBlendEnd();

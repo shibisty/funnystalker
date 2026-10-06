@@ -268,6 +268,7 @@ void CBastArtefact::setup_physic_shell()
 {
     inherited::setup_physic_shell();
     m_pPhysicsShell->set_PhysicsRefObject(this);
+    ph_contact_callback_after_step(ObjectContactCallback); // net402 (T2): поля артефакта - после шага Jolt
     m_pPhysicsShell->set_ObjectContactCallback(ObjectContactCallback);
     m_pPhysicsShell->set_ContactCallback(NULL);
 }

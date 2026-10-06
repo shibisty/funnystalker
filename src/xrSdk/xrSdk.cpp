@@ -33,6 +33,7 @@ RendererModuleList s_render_modules =
 {
 #ifdef XR_PLATFORM_WINDOWS
     xray::render::render_r4::GetRendererModule(),
+    xray::render::render_dg::GetRendererModule(), // net418 (B4)
 #endif
     xray::render::render_gl::GetRendererModule(),
 };
@@ -118,6 +119,9 @@ struct SdkGate
 
 std::thread s_thread;
 std::atomic<bool> s_stop_requested{false};
+// net566: команды консоли SDK - сохранить user.ltx через 2 с после последней (настройки не терялись при закрытии
+// SDK или падении); 0 - нечего сохранять
+std::atomic<long long> s_cfg_save_at_us{0};
 std::atomic<bool> s_running{false};      // поток движка крутит кадры
 std::atomic<bool> s_exit_requested{false};
 std::atomic<bool> s_cursor_visible{false};
@@ -476,6 +480,11 @@ void EngineThread(StartRequest* request)
             }
             if (s_app && s_app->ExitRequested())
                 s_exit_requested = true;
+            if (const long long at = s_cfg_save_at_us.load(std::memory_order_acquire); at && SdkGate::NowUs() >= at && !s_dead)
+            {
+                s_cfg_save_at_us = 0;
+                ExecuteConsoleCommand("cfg_save");
+            }
             // Снимок для хоста: он спрашивает про курсор каждый такт, а
             // ждать ради этого конец кадра - держать поток интерфейса в
             // воротах большую часть времени.
@@ -505,8 +514,17 @@ void EngineThread(StartRequest* request)
     // И после падения тоже: End() гасит рабочие потоки TaskManager и звук.
     // Без него выгрузка DLL ждала их вечно - окно закрылось, процесс остался.
     // Второе падение внутри End() ловит свой фильтр.
+    // net594: этапы остановки - в лог сразу на диск (зависание при закрытии SDK: видно, на каком встали)
+    Msg("* xrSdk: engine loop left (%s)", s_dead ? "dead" : "stop requested");
+    FlushLog();
     SdkGate gate;
+    if (!s_dead) // net566: настройки - при выходе тоже
+        ExecuteConsoleCommand("cfg_save");
+    Msg("* xrSdk: config saved, stopping engine");
+    FlushLog();
     StopHereGuarded();
+    Msg("* xrSdk: engine stopped");
+    FlushLog();
 }
 
 // Ждать событие из потока хоста, отдавая присланные сообщения окну: старт и
@@ -676,11 +694,37 @@ void xrsdk_stop(void)
         return;
 
     s_stop_requested = true;
+    Msg("* xrSdk: stop requested");
+    FlushLog();
     // Поток движка завершает кадр, останавливает движок и выходит. Ждём его,
     // отдавая окну присланные сообщения - End() разбирает окно через SDL.
+    // net594: SDK иногда не закрывался (процесс снимали вручную) - лог без хвоста. Ждём с отметками: каждые 10 с -
+    // стек потока движка в лог; через 60 с - выход процесса (стек уже записан, user.ltx сохраняется до остановки)
     std::atomic<bool> joined{false};
     std::thread joiner([&] { s_thread.join(); joined = true; });
-    WaitPumping([&] { return joined.load(); });
+    const auto t0 = std::chrono::steady_clock::now();
+    int dumps = 0;
+    WaitPumping([&] {
+        if (joined.load())
+            return true;
+        const auto waited = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count();
+        if (waited >= 10 * (dumps + 1) && dumps < 6)
+        {
+            ++dumps;
+            Msg("! xrSdk: engine stop takes %d s (running %d, dead %d)", int(waited), int(s_running.load()), int(s_dead));
+            xrsdk_dump_engine_stack("stop");
+            FlushLog();
+        }
+#if defined(XR_PLATFORM_WINDOWS)
+        if (waited >= 60)
+        {
+            Msg("! xrSdk: engine did not stop in 60 s - terminating the process");
+            FlushLog();
+            TerminateProcess(GetCurrentProcess(), 3);
+        }
+#endif
+        return false;
+    });
     joiner.join();
 #if defined(XR_PLATFORM_WINDOWS)
     if (s_gate)
@@ -694,7 +738,11 @@ void xrsdk_stop(void)
 int xrsdk_console(const char* command)
 {
     SdkGate gate;
-    return ExecuteConsole(command) ? 1 : 0;
+    const bool ok = ExecuteConsole(command);
+    // net566: изменённая настройка - в user.ltx (отложенно, пачка команд - одно сохранение)
+    if (ok && command && strncmp(command, "cfg_", 4) != 0 && strchr(command, ' '))
+        s_cfg_save_at_us = SdkGate::NowUs() + 2000000;
+    return ok ? 1 : 0;
 }
 
 int xrsdk_lua(const char* chunk)
@@ -1492,6 +1540,18 @@ int xrsdk_time_add(unsigned days, unsigned hours, unsigned mins)
     return (s_app && !s_dead && xrGameTimeAdd(days, hours, mins)) ? 1 : 0;
 }
 
+int xrsdk_date_get(unsigned* year, unsigned* month, unsigned* day, unsigned* hours, unsigned* mins)
+{
+    SdkGate gate;
+    return (s_app && !s_dead && xrGameDateGet(year, month, day, hours, mins)) ? 1 : 0;
+}
+
+int xrsdk_date_set(unsigned year, unsigned month, unsigned day, unsigned hours, unsigned mins)
+{
+    SdkGate gate;
+    return (s_app && !s_dead && xrGameDateSet(year, month, day, hours, mins)) ? 1 : 0;
+}
+
 const char* xrsdk_level_name(void)
 {
     SdkGate gate;
@@ -1505,4 +1565,12 @@ int xrsdk_settings_dump(char* buffer, int size)
     if (!s_app || s_dead)
         return 0;
     return static_cast<int>(SdkDumpSettings(buffer, size < 0 ? 0 : static_cast<u32>(size)));
+}
+
+int xrsdk_console_list(char* buffer, int size)
+{
+    SdkGate gate;
+    if (!s_app || s_dead)
+        return 0;
+    return static_cast<int>(SdkConsoleList(buffer, size < 0 ? 0 : static_cast<u32>(size)));
 }

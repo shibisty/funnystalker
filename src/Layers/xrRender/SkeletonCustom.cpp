@@ -4,6 +4,7 @@
 
 #include "SkeletonCustom.h"
 #include "SkeletonX.h"
+#include <functional> // net462
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
 
@@ -624,4 +625,84 @@ CSkeletonWallmark::~CSkeletonWallmark()
     }
 }
 #endif
+// net451: см. SkeletonCustom.h
+const CKinematics::BodyHide& CKinematics::body_hide(u8 level)
+{
+    BodyHide& h = m_body_hide;
+    if (h.level == level)
+        return h;
+    h = BodyHide{};
+    h.level = level;
+    const u16 count = LL_BoneCount();
+    if (count > 64)
+        return h;
+    // net462: срез по высоте позы привязки
+    xr_vector<Fmatrix> binds;
+    LL_GetBindTransform(binds);
+    if (binds.size() < count)
+        return h;
+    float lo = flt_max, hi = -flt_max;
+    for (u16 b = 0; b < count; ++b)
+    {
+        lo = std::min(lo, binds[b].c.y);
+        hi = std::max(hi, binds[b].c.y);
+    }
+    const float pct = float(std::min<u8>(level, 101) - 1) / 100.f;
+    const float cut = hi - pct * (hi - lo) + 0.01f; // 100 % - выше всех костей
+    const u16 spine = LL_BoneID("bip01_spine");
+    // порядок костей не важен: родитель считается рекурсивно (state: 0 - не считана, 1 - видна, 2 - скрыта)
+    u8 state[64]{};
+    const auto parent = [&](u16 b) -> u16 {
+        const u16 p = LL_GetData(b).GetParentID();
+        return p < count && p != b ? p : BI_NONE;
+    };
+    const auto is_upper = [&](u16 b) {
+        for (u16 c = b, guard = 0; c != BI_NONE && guard < 64; c = parent(c), ++guard)
+            if (c == spine)
+                return true;
+        return false;
+    };
+    const std::function<bool(u16)> resolve = [&](u16 b) -> bool {
+        if (state[b])
+            return state[b] == 2;
+        state[b] = 1; // защита от цикла
+        const u16 p = parent(b);
+        const bool p_hidden = p != BI_NONE && resolve(p);
+        const bool hidden = pct < 1.f && (binds[b].c.y > cut || (p_hidden && is_upper(b)));
+        if (hidden)
+        {
+            state[b] = 2;
+            h.mask |= u64(1) << b;
+            h.root[b] = p_hidden ? h.root[p] : b;
+        }
+        return hidden;
+    };
+    for (u16 b = 0; b < count; ++b)
+        resolve(b);
+    h.ok = h.mask != 0;
+    u32 n = 0;
+    for (u16 b = 0; b < count; ++b)
+        n += u32((h.mask >> b) & 1);
+    Msg("* fp body: show %d%%, cut %.2f m (bones %.2f..%.2f), hidden %u of %u bones", int(level) - 1, cut, lo, hi, n,
+        u32(count));
+    return h;
+}
+
+void CKinematics::dg_bones_frame()
+{
+    const u32 frame = RHost().Frame().dwFrame;
+    if (frame == m_dg_frame)
+        return;
+    const u16 count = LL_BoneCount();
+    const bool next = m_dg_frame != u32(-1) && frame == m_dg_frame + 1 && m_dg_cur.size() == count;
+    if (next)
+        m_dg_prev.swap(m_dg_cur);
+    m_dg_cur.resize(count);
+    for (u16 id = 0; id < count; ++id)
+        m_dg_cur[id] = LL_GetTransform_R(id);
+    if (!next)
+        m_dg_prev = m_dg_cur;
+    m_dg_frame = frame;
+}
+
 } // namespace xray::render::RENDER_NAMESPACE

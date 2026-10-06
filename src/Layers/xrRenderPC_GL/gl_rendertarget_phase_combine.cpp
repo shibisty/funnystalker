@@ -22,7 +22,7 @@ void CRenderTarget::phase_combine()
     Fvector2 p0, p1;
 
     //*** exposure-pipeline
-    u32 gpu_id = RHost().Frame().dwFrame % HW.Caps.iGPUNum;
+    u32 gpu_id = RHost().Frame().dwFrame % HW.Caps.iGPUNumReal; // net431: по настоящему числу GPU
     {
         t_LUM_src->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 0]->pRT);
         t_LUM_dest->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 1]->pRT);

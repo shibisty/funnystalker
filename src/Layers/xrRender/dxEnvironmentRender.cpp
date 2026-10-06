@@ -97,6 +97,7 @@ public:
         C.r_dx11Texture("s_sky0", "$null");
         C.r_dx11Texture("s_sky1", "$null");
         C.r_dx11Sampler("smp_rtlinear");
+        C.r_dx11Sampler("smp_base"); // net591: текстура луны DG (мипы); нет в шейдере - не привязывается
         // C.r_Sampler_rtf		("s_tonemap",	"$user$tonemap"	);	//. hack
         C.r_dx11Texture("s_tonemap", "$user$tonemap"); //. hack
         C.PassSET_ZB(FALSE, FALSE);
@@ -171,6 +172,18 @@ void dxEnvironmentRender::lerp(EnvDescriptorData& currentEnv, IEnvDescriptorRend
     sky_r_textures.emplace_back(tsky1_tstage, pB->sky_texture);
     if (tonemap_tstage_2sky != u32(-1))
         sky_r_textures.emplace_back(tonemap_tstage_2sky, tonemap);
+    if (dg_sky_tstage != u32(-1) && dg_sky_tex) // net538
+        sky_r_textures.emplace_back(dg_sky_tstage, dg_sky_tex);
+    if (dg_sky_tone_tstage != u32(-1) && dg_sky_tone_tex) // net542
+        sky_r_textures.emplace_back(dg_sky_tone_tstage, dg_sky_tone_tex);
+    if (dg_clouds_tstage != u32(-1) && dg_clouds_tex) // net549
+        sky_r_textures.emplace_back(dg_clouds_tstage, dg_clouds_tex);
+    if (dg_stars_tstage != u32(-1) && dg_stars_tex) // net557
+        sky_r_textures.emplace_back(dg_stars_tstage, dg_stars_tex);
+    if (dg_epi_tstage != u32(-1) && dg_epi_tex) // net583
+        sky_r_textures.emplace_back(dg_epi_tstage, dg_epi_tex);
+    if (dg_star_cells_tstage != u32(-1) && dg_star_cells_tex)
+        sky_r_textures.emplace_back(dg_star_cells_tstage, dg_star_cells_tex);
 
     clouds_r_textures.clear();
     clouds_r_textures.emplace_back(tclouds0_tstage, pA->clouds_texture);
@@ -418,6 +431,25 @@ void dxEnvironmentRender::OnDeviceCreate()
 
     const bool r2 = RImplementation.GenerationIsR2OrHigher();
     tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, r2);
+    // net538: атмосфера DG (s_dg_sky привязан в r_End) - стадия в проходе неба; нет (не DG) - u32(-1), молча
+    dg_sky_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_sky", false);
+    if (dg_sky_tstage != u32(-1))
+        dg_sky_tex.create("$user$dg_sky");
+    dg_sky_tone_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_sky_tone", false); // net542
+    if (dg_sky_tone_tstage != u32(-1))
+        dg_sky_tone_tex.create("$user$dg_sky_tone");
+    dg_clouds_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_clouds", false); // net549
+    if (dg_clouds_tstage != u32(-1))
+        dg_clouds_tex.create("$user$dg_clouds");
+    dg_epi_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_epi", false); // net583
+    if (dg_epi_tstage != u32(-1))
+        dg_epi_tex.create("$user$dg_epi");
+    dg_stars_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_stars", false); // net557
+    if (dg_stars_tstage != u32(-1))
+        dg_stars_tex.create("$user$dg_stars");
+    dg_star_cells_tstage = sh_2sky->E[0]->passes[0]->T->find_texture_stage("$user$dg_star_cells", false);
+    if (dg_star_cells_tstage != u32(-1))
+        dg_star_cells_tex.create("$user$dg_star_cells");
     tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, r2);
 }
 
@@ -425,6 +457,12 @@ void dxEnvironmentRender::OnDeviceDestroy()
 {
     sky_r_textures.clear();
     clouds_r_textures.clear();
+    dg_sky_tex = nullptr; // net538
+    dg_sky_tone_tex = nullptr; // net542
+    dg_clouds_tex = nullptr; // net549
+    dg_stars_tex = nullptr; // net557
+    dg_star_cells_tex = nullptr;
+    dg_epi_tex = nullptr; // net583
 
 #if defined(USE_DX11)
     tsky0->surface_set(nullptr);
@@ -462,5 +500,11 @@ void dxEnvironmentRender::OnDeviceDestroy()
     tclouds1_tstage = 0;
     tonemap_tstage_2sky = u32(-1);
     tonemap_tstage_clouds = u32(-1);
+    dg_sky_tstage = u32(-1); // net538
+    dg_sky_tone_tstage = u32(-1); // net542
+    dg_clouds_tstage = u32(-1); // net549
+    dg_stars_tstage = u32(-1); // net557
+    dg_star_cells_tstage = u32(-1);
+    dg_epi_tstage = u32(-1); // net583
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -910,6 +910,9 @@
     <ClInclude Include="ai\moving_objects\obstacles_query.h" />
     <ClInclude Include="ai\moving_objects\obstacles_query_inline.h" />
     <ClInclude Include="effects\ParticlesObject.h" />
+    <ClInclude Include="effects\event_particles.h" />
+    <ClInclude Include="effects\world_fire.h" />
+    <ClInclude Include="mp\protocol\world_fire.h" />
     <ClInclude Include="objects\base\ParticlesPlayer.h" />
     <ClInclude Include="script\actions\particle_params.h" />
     <ClInclude Include="ai\movement\patrol_path_manager.h" />
@@ -2401,6 +2404,8 @@
     <ClCompile Include="ai\object_handler\object_property_evaluators.cpp" />
     <ClCompile Include="ai\moving_objects\obstacles_query.cpp" />
     <ClCompile Include="effects\ParticlesObject.cpp" />
+    <ClCompile Include="effects\event_particles.cpp" />
+    <ClCompile Include="effects\world_fire.cpp" />
     <ClCompile Include="objects\base\ParticlesPlayer.cpp" />
     <ClCompile Include="script\actions\particle_params_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>

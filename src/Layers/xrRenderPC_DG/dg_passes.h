@@ -1,0 +1,350 @@
+#pragma once
+// net434 (B4, DG фаза 2.2 (д') - «замена по фазам», doc/render_plan.md): проходы DG прямо на Diligent. Старые фазы R4
+// живут на D3D11 в том же кадре; на стыке: перед проходом Diligent - InvalidateState (dg_passes.cpp), после -
+// RCache.Invalidate() у движка (его кэши состояний не знают, что ставил Diligent).
+// Типов Diligent здесь нет: заголовок включает общий код R4 под XR_RENDER_DG.
+struct ID3D11Resource;
+struct ID3D11Buffer; // net508
+struct ID3D11ShaderResourceView;
+
+namespace xray::render::dg
+{
+// Экспозиция (бывший phase_luminance R4): bloom 256x256 -> 64x64 -> 8x8 -> 1x1 со сглаживанием по прошлой.
+// Те же формулы и точки выборок, что у bloom_luminance_1..3 (gamedata/shaders/r3), свои шейдеры DG.
+struct LuminanceTargets
+{
+    ID3D11Resource* bloom{}; // rt_Bloom_1, вход
+    ID3D11Resource* lum64{}; // rt_LUM_64
+    ID3D11Resource* lum8{}; // rt_LUM_8
+    ID3D11Resource* prev{}; // пул: прошлая экспозиция (src)
+    ID3D11Resource* dest{}; // пул: новая (dest)
+    // net472: экспозиция по гистограмме - вкл (1/0), доли отсечения снизу/сверху, ключ (множитель яркости)
+    float hist[4]{0.f, 0.5f, 0.95f, 1.f};
+    // net473: привыкание глаза - вкл (1/0), время к свету и к темноте (с, постоянная), шаг кадра (с)
+    float adapt[4]{0.f, 0.6f, 3.f, 0.f};
+    // net553: предел множителя экспозиции (тёмный кадр вытягивается не больше чем в столько раз); 0 - без предела
+    float max_scale{};
+};
+// middle_gray - как у R4 (x, y, z - кривая, w - доля подстройки). true - сделано Diligent; false - не вышло
+// (Diligent нет, цель не обёрнута, шейдер не собрался) - рисует R4
+bool luminance(const LuminanceTargets& t, const float middle_gray[4], float bloom_w, float bloom_h);
+
+// net437 (dg_plan.md 3.8): TAA - кадр копится с историей (RGBA16F, своя у Diligent). Векторы движения - по камере:
+// точка G-буфера (rt_Position, вид) -> прошлый кадр; небо (глубина >= 0,99999, rmFar) - луч без переноса; худ
+// (глубина < 0,02, rmNear) движется с камерой - на месте. История ограничена соседями текущего кадра (дисперсия в
+// YCoCg), выборка истории - Катмулл-Ром. Скиннинг, листва, частицы - следующими шагами (свои векторы).
+struct TaaInputs
+{
+    ID3D11Resource* color{}; // rt_Generic_0: вход и выход
+    ID3D11Resource* position{}; // rt_Position: точка в пространстве вида (xyz)
+    ID3D11Resource* depth{}; // rt_Base_Depth (R24G8): маски худа и неба
+    ID3D11Resource* velocity{}; // net439: rt_Velocity (RGBA16F) - смещение точки за кадр (вид); nullptr - только камера
+    float reproject[16]{}; // Fmatrix: вид этого кадра -> отсечение прошлого (строка * матрица)
+    float proj[4]{}; // _11, _22, _31, _32 проекции этого кадра (с дрожанием)
+    float blend{0.1f}; // доля нового кадра
+    bool reset{}; // историю не брать
+    int debug{}; // dg_taa_debug: 1 - сдвиг с прошлого кадра и маски, 2 - вклад TAA и ограничение
+    float reactive{}; // net442: сила реакции на прозрачное (dg_taa_reactive); снимок - taa_opaque
+    float sky_bias{}; // net586: DLSS - маска «брать текущий кадр» на небе (облака, звёзды), 0..1 (dg_dlss_sky)
+    float clip_static{2.5f}; // net494: dg_taa_clip - ширина коробки истории на месте (сигм)
+    float antiflicker{1.f}; // net494: dg_taa_antiflicker - веса по яркости
+    bool unjitter{true}; // net499: dg_taa_unjitter - точка прошлого кадра без дрожания этого
+    // net443: DLSS
+    float jitter[2]{}; // дрожание проекции, пиксели (x вправо, y вниз)
+    int dlss_preset{}; // dg_dlss_preset
+    int dlss_jitter{}; // dg_dlss_jitter: 1 - x, 2 - y с обратным знаком
+    // net445: DLSS-SR - выход полного размера (rt_Generic_0 при dg_render_scale < 1); nullptr - в color (DLAA)
+    ID3D11Resource* output{};
+    int dlss_mode{}; // dg_dlss_mode: 0 DLAA, 1 качество, 2 баланс, 3 производительность, 4 ультра
+    float hud_proj[4]{}; // net447: _11, _22, _31, _32 проекции худа (с дрожанием); _11 = 0 - худ без векторов
+};
+// true - сделано Diligent; false - нет (обёртки нет, шейдер не собрался) - кадр без TAA
+bool taa(const TaaInputs& in);
+// net467: G-буфер 2 (dg_gbuffer) - TAA и GTAO берут z из rt_Position.x (R32F), нормаль - октаэдром из rt_Normal.xy.
+// Ставит рендер при создании (CRender::create); шейдеры проходов собираются с DG_GBUFFER2 при первом использовании
+void set_gbuffer2(bool on);
+
+// net468 (GB2): гибрид глубины - G-буфер z не пишет (цель 0 не привязана), после G-буфера этот проход переводит
+// буфер глубины сцены в линейную z вида (rt_Position, R32F): небо (>= 0,99999) - 0, худ (< 0,02, rmNear) - по
+// проекции худа. proj - _33, _43 проекции сцены; hud - то же у худа (hud[1] = 0 - худа нет: по проекции сцены)
+struct LinearDepthInputs
+{
+    ID3D11Resource* depth{}; // глубина сцены (R24G8)
+    ID3D11Resource* output{}; // rt_Position (R32F)
+    float proj[2]{};
+    float hud[2]{};
+};
+bool linear_depth(const LinearDepthInputs& in);
+
+// net478 (dg_plan 3.6.1): SSR - отражения в экранном пространстве. После сборки 1, до прозрачного: копия кадра
+// (непрозрачное, уже тонмаппинг) -> луч от точки по отражённому направлению в виде, марш по z вида (rt_Position) ->
+// попавшее - цвет кадра в точке попадания x доля отражения (split-sum, металл - цвет альбедо) x затухания (край экрана,
+// длина луча, шероховатость, луч к камере) - прибавляется к кадру. Только G-буфер 2
+struct SsrInputs
+{
+    ID3D11Resource* color{}; // rt_Generic_0 (сцены): вход и выход (прибавка)
+    ID3D11Resource* position{}; // rt_Position (R32F, z вида)
+    ID3D11Resource* normal{}; // rt_Normal (октаэдр, блеск, hemi/материал)
+    ID3D11Resource* albedo{}; // rt_Color (альбедо, блеск после дождя)
+    float proj[4]{}; // _11, _22, _31, _32 (с дрожанием)
+    float strength{1.f}; // dg_ssr
+    float max_rough{0.6f}; // dg_ssr_rough - шероховатее - не отражает
+    float distance{40.f}; // dg_ssr_dist, м
+    float steps{24.f}; // dg_ssr_steps
+    float thickness{0.5f}; // dg_ssr_thick, м
+    float rough0{0.85f}, rough1{0.25f}; // как dg_pbr_rough0/1
+    float metal{1.f}; // dg_pbr_metal
+    float wet_boost{3.f}; // net483: dg_ssr_wet_boost
+    float wet{1.f}; // net482: dg_ssr_wet - мокрое (прибавка дождя к блеску) - гладкое
+    float gloss{4.f}; // net481: dg_ssr_gloss - множитель блеска для шероховатости SSR
+    float debug{}; // net479: dg_ssr_debug - 1 маска (зелёный попадание/вес, синий промах, красный шероховато), 2 цвет, 3 блеск
+    unsigned frame{};
+};
+bool ssr(const SsrInputs& in);
+// net443: DLAA (DLSS на родном разрешении, NGX) вместо taa - те же входы: проход ps_mv (векторы в пикселях, глубина,
+// маска реакции) -> NGX -> итог в color. false - нет (не NVIDIA, драйвер, nvngx_dlss.dll) - тогда taa
+bool dlss(const TaaInputs& in);
+// net442: снимок кадра до прозрачного (rt_Generic_0 перед cb_forward) - TAA сравнивает с ним итог: где прозрачное
+// (частицы, вода, дождь) изменило кадр, истории меньше. На один кадр; нет снимка - без маски
+bool taa_opaque(ID3D11Resource* color);
+// net444: растянуть src на весь dst (билинейно) - сцена в пониженном разрешении -> полное (dg_render_scale)
+bool blit(ID3D11Resource* src, ID3D11Resource* dst);
+
+// net448: GTAO (по XeGTAO) вместо SSAO/HDAO/HBAO R4 - проход в разрешении сцены по rt_Position (z, нормаль при
+// gbuffer_opt) и глубине (маски худа и неба), затем размытие 3x3 по глубине и (net449) накопление по кадрам -
+// в output (rt_ssao_temp, R16F).
+// Сборка 1 (DG_GTAO) берёт AO из s_occ. false - не сделано (обёртки нет, шейдер) - вызывающий ставит AO 1
+struct GtaoInputs
+{
+    ID3D11Resource* position{}; // rt_Position
+    ID3D11Resource* normal{}; // rt_Normal (без gbuffer_opt; иначе нормаль - в rt_Position.xy)
+    ID3D11Resource* depth{}; // глубина сцены (R24G8)
+    ID3D11Resource* output{}; // rt_ssao_temp
+    float proj[4]{}; // _11, _22, _31, _32 проекции (с дрожанием)
+    bool gbuffer_opt{};
+    float radius{0.5f}; // dg_gtao_radius, м
+    float power{2.2f}; // dg_gtao_power
+    int quality{2}; // dg_gtao_quality
+    unsigned frame{}; // шум по кадрам
+    // net449: накопление по кадрам (как у TAA): history - прошлый кадр есть (TAA, без разрыва камеры)
+    ID3D11Resource* velocity{}; // rt_Velocity; nullptr - только камера
+    float reproject[16]{}; // вид этого кадра -> отсечение прошлого
+    bool history{};
+    float blend{0.2f}; // dg_gtao_blend - доля нового кадра (1 - без накопления)
+};
+bool gtao(const GtaoInputs& in);
+
+// net491: объёмный туман на фрокселях (dg_plan 3.4) - сетка 160x90x64 в пирамиде вида; свет - солнце с тенью
+// каскадов (rt_smap_depth - массив по каскадам) и окружающий. Матрицы - строки Fmatrix (как у reproject).
+// Возврат - родная 3D-текстура итога (RGBA16F: rgb - рассеяние, a - пропускание до среза) для s_dg_fog сборки 1;
+// nullptr - нет
+struct FogInputs
+{
+    ID3D11Resource* smap{}; // rt_smap_depth
+    unsigned cascades{}; // сколько каскадов в shadow (0 - без тени)
+    float shadow[64]{}; // по каскаду: мир -> (u, v, глубина карты)
+    float inv_view[16]{}; // вид -> мир
+    float proj[4]{}; // _11, _22, _31, _32 (с дрожанием TAA)
+    float sun_dir[3]{}; // направление лучей солнца (мир)
+    float sun_color[3]{};
+    float sun_scale{1.f}; // dg_fog_sun
+    float ambient[3]{}; // уже x dg_fog_ambient
+    float density{0.004f}; // 1/м
+    float height_falloff{0.05f}; // 1/м, от высоты камеры
+    float anisotropy{0.6f}; // g Хеньи-Гринстейна
+    float near_dist{0.5f}, far_dist{120.f};
+    float camera_y{};
+    unsigned frame{};
+    // net498: накопление по кадрам - вид и вид·проекция прошлого кадра (без дрожания), история есть, доля нового
+    float prev_view[16]{};
+    float prev_viewproj[16]{};
+    bool history{};
+    float blend{0.15f}; // dg_fog_blend
+    // net501: шум плотности в мире - сдвиг (ветер, м), размер клочьев (м), сила
+    float noise_offset[3]{};
+    float noise_size{30.f};
+    float noise{0.6f};
+    // net515: источники света кадра - по 3 x float4 (позиция и дальность, направление и cos конуса или -2, цвет)
+    const float* lights{};
+    unsigned light_count{};
+    float light_scale{1.f}; // dg_fog_lights
+    unsigned res{}; // net517: dg_fog_res - сетка 160x90 / 240x135 / 320x180
+    int debug{}; // net518: dg_fog_debug
+    float iso{0.4f}; // net522: dg_fog_iso - доля изотропного рассеяния
+    float rain_scatter{}; // net525: рассеяние света источников на каплях (1/м) = сила дождя x dg_fog_rain
+    // net526: тени прожекторов - до 4 слоёв (fog_light_shadow_copy прошлого кадра), по 16 float: строки Fmatrix
+    // мир -> отсечение света (combine); слой источника - в его 3-й строке, w = слой + 1 (0 - без тени)
+    const float* lsm{};
+    unsigned lsm_count{};
+    // net544: облака пыли от попаданий - по 5 float: центр xyz, радиус, плотность (1/м); до 32
+    const float* dust{};
+    unsigned dust_count{};
+    // net523: локальный туман помещений - карта «под крышей» (R8, w x h x w ячеек по cell м, угол origin), nullptr - нет
+    const unsigned char* indoor{};
+    unsigned indoor_w{}, indoor_h{};
+    float indoor_cell{4.f};
+    float indoor_origin[3]{};
+    float indoor_dust{4.f};
+    float indoor_ambient{0.25f};
+    float cloud_shadow{}; // net559: тень облаков в тумане (сила; 0 - нет) - лучи в разрывах облаков
+    // net583: эпиполярные лучи солнца - глубина сцены (rt_Position, z вида), солнце на экране (uv), 1 - солнце /
+    // -1 - антисолнце (за спиной) / 0 - нет, сила (0 - выкл: солнце в сетке, как раньше), линий, точек на линии, шагов,
+    // дальность марша по сцене и по небу (м)
+    ID3D11Resource* epi_position{};
+    float epi_sun_uv[2]{};
+    float epi_sun_side{};
+    float epi_strength{};
+    float epi_contrast{3.f}; // net592: контраст лучей (1 - физично)
+    unsigned epi_slices{512}, epi_samples{256}, epi_steps{32};
+    float epi_dist{400.f}, epi_sky_dist{800.f};
+};
+ID3D11Resource* fog(const FogInputs& in);
+ID3D11Resource* epipolar_result(); // net583: RGBA16F по экрану - добавка лучей солнца (после fog того же кадра), nullptr - нет
+// net526: скопировать тень прожектора из карты (слой 0 rt_smap_depth, область источника u0, v0, size - доли карты)
+// в слой slot (0..3) карты теней тумана 512x512; зовётся после теней группы прожекторов (rp_lights). true - скопировано
+bool fog_light_shadow_copy(ID3D11Resource* smap, unsigned slot, const float rect[3]);
+
+// net537 (dg_plan 3.12): небо - физическая атмосфера (Hillaire 2020). Таблица вида неба 192x108 RGBA16F
+// (rgb - свет неба на единицу освещённости солнца, a - пропускание до края); u - азимут от солнца 0..pi,
+// v - широта: c = 2v - 1, широта = sign(c) c² pi/2. Небо (sky2.ps) смешивает её с кубами погоды
+struct SkyInputs
+{
+    float sun_dir[3]{0.f, 1.f, 0.f}; // НА солнце, мир
+    float camera_height_km{0.05f};
+    float mie_scale{1.f}; // дымка (туман и влажность погоды)
+    float rayleigh_scale{1.f};
+    float ground_albedo{0.3f};
+    float mie_g{0.85f}; // net543: dg_sky_glow
+    // net542: тон ЗП - кубы неба погоды (A, B, доля B), цвет неба погоды, яркость атмосферы (как dg_sky_p.x)
+    ID3D11Resource* cube0{};
+    ID3D11Resource* cube1{};
+    float cube_weight{};
+    float sky_color[3]{1.f, 1.f, 1.f};
+    float brightness{1.f};
+    // net546: кубы окружения погоды (env_s0/1, #small) и доля атмосферы в кубе окружения (dg_sky_mix с ночью), тон ЗП
+    ID3D11Resource* env0{};
+    ID3D11Resource* env1{};
+    float env_mix{};
+    float tone{1.f};
+};
+ID3D11Resource* sky(const SkyInputs& in);
+// net549 (3.12): объёмные облака - луч через слой; RGBA16F в разрешении вывода: rgb - свет (единицы таблицы вида),
+// a - пропускание. Зовётся после sky() того же кадра; nullptr - нет (шум не запечён, выкл.)
+struct CloudsInputs
+{
+    unsigned width{}, height{}; // разрешение вывода (доля экрана)
+    float inv_view[16]{}; // вид -> мир (Fmatrix)
+    float proj[4]{}; // _11, _22, _31, _32
+    float camera_height_km{0.05f};
+    float bottom_km{1.5f}, thick_km{2.5f};
+    float cover{0.5f}, type{0.5f};
+    float density{30.f}; // 1/км при плотности 1
+    unsigned steps{48};
+    float ambient{1.f};
+    float offset_km[2]{}; // сдвиг ветром
+    float haze_km{40.f};
+    float sun{1.f}; // net550: сила солнца в облаках
+    float shape_km{8.f}, detail_km{1.f}, erosion{0.5f}; // net561: тайл формы и детали (км), эрозия краёв
+    float sharp{3.f}; // net562: резкость края облака (множитель плотности над порогом)
+    float vary{0.8f}; // net563: разброс высоты облаков по месту
+    float temporal{0.9f}; // net566: вес истории накопления по кадрам (0 - без накопления)
+    float shafts{1.f}; // net581: сумеречные лучи в небе (тени облаков в воздухе), сила
+    float sky_cache{1.f}; // net587: кеш неба по направлениям - сила (0 - выкл)
+    bool cache_reset{}; // net587: сброс кеша (перемотка времени мира)
+    bool checker{true}; // net578: шахматка 2x2 - луч в 1/4 пикселей за кадр (нужно накопление)
+    // net569: средний ярус - покрытие (0 - нет), низ и толщина (км), тип (0 пелена, 1 барашки), плотность (1/км),
+    // масштаб ячеек (км), сдвиг ветром (км, по модулю 48)
+    float alto{}, alto_km{4.5f}, alto_thick_km{0.6f}, alto_type{0.6f}, alto_density{12.f}, alto_scale_km{2.f};
+    float alto_offset_km[2]{};
+    // net565: перистые - покрытие (0 - нет), высота (км), оптическая толща, масштаб (км), сдвиг ветром высоты (км, в
+    // осях полос: вдоль, поперёк; по модулю 12 x масштаб, 4 x масштаб), направление полос (мир xz)
+    float cirrus{}, cirrus_km{9.f}, cirrus_depth{0.4f}, cirrus_scale_km{6.f};
+    float cirrus_offset_km[2]{};
+    // net570: верхний ярус - пелена (перисто-слоистые), рябь (перисто-кучевые), сила гало
+    float cirrus_veil{}, cirrocumulus{}, halo{1.f};
+    // net571: гроза (башни до storm_top_km над землёй, наковальня), слоисто-дождевые, полосы дождя под облаками
+    float storm{}, storm_top_km{9.f}, nimbo{}, rain_shafts{};
+    // net575: вспышка молнии в облаке - положение (xz от камеры, высота над землёй; км), сила (0 - нет), радиус
+    // свечения (км)
+    float flash_km[3]{};
+    float flash{}, flash_radius_km{1.5f};
+    float cirrus_dir[2]{1.f, 0.f};
+    // net558: тень облаков на земле - сила (0 - нет), центр области (мир xz, км), размер (км), на свет сцены
+    float shadow{};
+    float shadow_center_km[2]{};
+    float shadow_size_km{16.f};
+    float light_dir[3]{0.f, 1.f, 0.f};
+    float env{1.f}; // net560: облака в кубе окружения (окружающий свет, отражения); 0 - нет
+    unsigned frame{};
+};
+ID3D11Resource* clouds(const CloudsInputs& in);
+// net585: пропускание облаков к свету в точке мира (м) по карте тени облаков (копия на ЦП, задержка ~0,3 с);
+// -1 - неизвестно (нет карты, вне её). Молнии ЗП - только под облаками
+float cloud_shadow_at(float x, float z);
+ID3D11Resource* clouds_shadow(); // net558: карта тени облаков 256x256 R16F (после clouds этого кадра); nullptr - нет
+// net557: звёзды (dg_stars.bin) - текстура звёзд и ячеек для sky2.ps; false - нет каталога/устройства
+// line_row/lines - линии созвездий в текстуре звёзд: первая строка, число отрезков (по 2 текселя: a.xyz, b.xyz)
+bool stars(ID3D11Resource*& stars_tex, ID3D11Resource*& cells_tex, unsigned* line_row = nullptr, unsigned* lines = nullptr);
+ID3D11Resource* sky_env(); // net546: куб окружения из атмосферы (после sky()); nullptr - нет кубов погоды/выкл
+ID3D11Resource* sky_tone(); // net542: 32x2 RGBA16F - по высоте: строка 0 - отношение куб / атмосфера, 1 - средняя атмосфера (net543)
+
+// net503 (B5 G4.1, render_plan.md): трава на GPU - первый шаг. Данные уровня на GPU: слоты level.details (16 байт как
+// есть, DetailSlot), карта высот земли (R32F, 4x4 текселя на слот 2x2 м - высота статики под кустом, как луч
+// cache_Decompress; нет земли - ниже -9000), матрица дизеринга, виды (масштаб, качание). Вычислительный шейдер
+// раскладывает кусты слотов в квадрате кэша вокруг камеры по тем же правилам, что cache_Decompress (палитра,
+// дизеринг, джиттер, масштаб; случайности - хэш, не CRandom) и пока только считает их по видам - сверка с кэшем ЦП.
+// Рисование (буферы экземпляров, косвенные вызовы) - следующий шаг
+struct GrassGpuInit
+{
+    const void* slots{}; // DetailSlot[sx * sz]
+    unsigned sx{}, sz{};
+    int offs_x{}, offs_z{}; // dtH.x_offs/z_offs: слот мира sx_w - индекс sx_w + offs
+    const float* height{}; // (sx * 4) x (sz * 4)
+    const int* dither{}; // 16 x 16 ([col][row], как bwdithermap)
+    unsigned objects{}; // видов (до 64)
+    const float* min_scale{}; // по видам
+    const float* max_scale{};
+    const unsigned char* no_wave{};
+    // net508: рисование - радиус модели (bv_sphere.R), копия 0 модели в VB деталей: индексов, первый индекс, вершина
+    const float* radius{};
+    const unsigned* index_count{};
+    const unsigned* first_index{};
+    const unsigned* first_vertex{};
+};
+bool grass_gpu_init(const GrassGpuInit& in);
+void grass_gpu_release();
+struct GrassGpuFrame
+{
+    float cam_x{}, cam_z{};
+    int half_slots{}; // dm_current_size: квадрат (2 * half + 1)^2 слотов вокруг слота камеры
+    float density{0.1f}; // ps_r__Detail_density (шаг сетки кустов, м)
+    float height_scale{1.f}; // ps_current_detail_height
+    bool report{}; // этим кадром - запуск подсчёта и строка в лог (готовый прошлый результат)
+    // net508 (G4.2): отсев при рисовании - как UpdateVisibleM
+    float cam_y{};
+    float fade{100.f}; // край радиуса, м (dm_fade)
+    float lod_dist{}; // r__detail_lod_dist (0 - без прореживания)
+    float lod_min{0.1f};
+    float lod_widen{2.f};
+    float ssa_discard{};
+    float ssa_cheap{};
+    unsigned planes{}; // плоскостей пирамиды вида (до 6)
+    float plane[6][4]{}; // xyz - нормаль, w - d (CFrustum: снаружи, если n·c + d > r)
+    bool edge_dither{true}; // net511: край радиуса - дизерингом (false - сжатие, как ЦП)
+    float edge_start{0.6f}; // доля радиуса, с которой кусты начинают уходить
+    float shadow_keep{}; // net512: ближе (м) - без отсечения пирамидой вида (тень травы от солнца)
+};
+// net508: экземпляры травы этого кадра (счёт, области, запись) - до записи травы в G-буфер, основной поток
+bool grass_gpu_generate(const GrassGpuFrame& in);
+// для рисования (D3D11 напрямую): аргументы DrawIndexedInstancedIndirect - по области (вид * 3 + качание) 20 байт;
+// экземпляры (4 x float4) и начала областей - чтение вершинным шейдером (t8, t9). false - этого кадра нет
+struct GrassGpuDraw
+{
+    ID3D11Buffer* args{};
+    ID3D11ShaderResourceView* inst{};
+    ID3D11ShaderResourceView* base{};
+};
+bool grass_gpu_draw_info(GrassGpuDraw& out);
+// true - запущено; итог прошлого запуска - в лог (`~ dg: grass gpu: ...`)
+bool grass_gpu_count(const GrassGpuFrame& in);
+} // namespace xray::render::dg

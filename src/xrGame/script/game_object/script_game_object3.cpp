@@ -1519,6 +1519,15 @@ float CScriptGameObject::GetLuminocityHemi()
     return e->renderable_ROS()->get_luminocity_hemi();
 }
 
+// net536: освещённость окружения без источников (свой фонарь не влияет) - для «включать ли фонарь»
+float CScriptGameObject::GetLuminocityEnv()
+{
+    CGameObject* e = &object();
+    if (!e || !e->renderable_ROS())
+        return 0;
+    return e->renderable_ROS()->get_luminocity_env();
+}
+
 float CScriptGameObject::GetLuminocity()
 {
     CGameObject* e = &object();

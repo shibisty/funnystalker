@@ -189,6 +189,11 @@ class InputBridge(QObject):
         self._last_pos = None
         self._captured = False
         self._warping = False
+        # net458: захват - приращения от прошлой позиции (дробные, с накоплением), а не от центра
+        self._cap_last = None  # QPointF прошлого события в захвате; None - следующее событие задаёт опору
+        self._cap_acc = [0.0, 0.0]
+        # net488: после возврата в центр - сколько ещё событий ждать того, что пришло из центра (опора)
+        self._cap_wait = 0
         self._restore_pos = None
         self._on_capture_changed = on_capture_changed
         # Необязательный перехватчик (свободная камера). Пока он есть и берёт
@@ -271,6 +276,9 @@ class InputBridge(QObject):
             self._viewport.grabKeyboard()
             self._viewport.setCursor(Qt.CursorShape.BlankCursor)
             self._warp_to_centre()
+            self._cap_last = None  # net458
+            self._cap_acc = [0.0, 0.0]
+            self._cap_wait = 12  # net488
         else:
             self._viewport.releaseMouse()
             self._viewport.releaseKeyboard()
@@ -396,14 +404,41 @@ class InputBridge(QObject):
             return
 
         if self._captured:
+            # net458: было «позиция минус центр» и возврат в центр после каждого события. При масштабе Windows
+            # (125/150 %) QCursor.setPos попадает в центр с ошибкой округления на 1 логический пиксель, а
+            # отражённое движение приходит позже флага _warping - и каждое событие несло лишний dy (+1): при
+            # повороте влево-вправо камеру уводило вниз. Теперь приращение - от прошлого события (дробное,
+            # остаток копится), а в центр возвращаем, только когда курсор ушёл на четверть вьюпорта; первое
+            # событие после возврата - новая опора без приращения
             r = self._viewport.rect()
             cx, cy = r.width() // 2, r.height() // 2
-            dx, dy = x - cx, y - cy
+            pf = event.position()
+            if self._cap_last is None:
+                # net488: setPos асинхронен - после возврата в центр ещё приходят события со старых (дальних)
+                # позиций, а отражённое событие из центра - позже флага _warping. Раньше опорой становилось первое
+                # же (дальнее) событие, и следующее, из центра, давало приращение на четверть вьюпорта назад -
+                # камера «отскакивала». Опора - только событие у центра (до 3 пикселей; масштаб Windows даёт
+                # ошибку в 1), дальние до него отбрасываем; не дождались за 12 событий - берём как есть
+                if self._cap_wait > 0 and (abs(pf.x() - cx) > 3 or abs(pf.y() - cy) > 3):
+                    self._cap_wait -= 1
+                    return
+                self._cap_wait = 0
+                self._cap_last = pf
+                return
+            self._cap_acc[0] += pf.x() - self._cap_last.x()
+            self._cap_acc[1] += pf.y() - self._cap_last.y()
+            self._cap_last = pf
+            dx, dy = int(self._cap_acc[0]), int(self._cap_acc[1])
+            self._cap_acc[0] -= dx
+            self._cap_acc[1] -= dy
             if dx or dy:
                 if self.router is None or not self.router.handle_motion(dx, dy):
                     self._engine.push_mouse_motion(cx, cy, dx, dy)
                     self._emit("motion", (cx, cy, dx, dy))
+            if abs(pf.x() - cx) > r.width() / 4 or abs(pf.y() - cy) > r.height() / 4:
                 self._warp_to_centre()
+                self._cap_last = None
+                self._cap_wait = 12  # net488
             return
 
         # Без захвата движение уходит в движок только когда игра показывает свой

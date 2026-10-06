@@ -9,6 +9,8 @@
 #include <Jolt/Core/StreamIn.h>
 #include <Jolt/Core/StreamOut.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
+#include <Jolt/Core/JobSystemWithBarrier.h> // net402
+#include <Jolt/Core/FixedSizeFreeList.h> // net402
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -38,7 +40,10 @@
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h> // net277
 
+#include <algorithm> // net397: std::find
+#include <atomic> // net402
 #include <chrono>
+#include <thread> // net402
 #include <cstdarg>
 #include <cstdio>
 #include <map>
@@ -535,6 +540,84 @@ private:
 
 TwoBodyConstraint* EulerJointSettings::Create(Body& b1, Body& b2) const { return new EulerJoint(b1, b2, *this); }
 
+// net402 (T2, doc/threads_plan.md): задачи шага Jolt - на чужой пул (JobRunner: xrJobs игры, пул
+// потоков теста). Как JobSystemThreadPool, только очередь - у пула. Задачу может выполнить и пул,
+// и барьер ждущего потока (Job::Execute выполняет её один раз - кто первый); ссылку пула задача
+// держит до своего выполнения в пуле, поэтому пул может прийти к ней и после шага.
+class RunnerJobSystem final : public JobSystemWithBarrier
+{
+public:
+    RunnerJobSystem(const JobRunner& runner, u32 concurrency) : m_runner(runner), m_concurrency(concurrency)
+    {
+        JobSystemWithBarrier::Init(cMaxPhysicsBarriers);
+        m_jobs.Init(cMaxPhysicsJobs, cMaxPhysicsJobs);
+    }
+    ~RunnerJobSystem() override
+    {
+        // задачи в очереди пула держат ссылки на m_jobs - дождаться
+        while (m_in_pool.load(std::memory_order_acquire) != 0)
+        {
+            if (m_runner.help)
+                m_runner.help(m_runner.ctx);
+            else
+                std::this_thread::yield();
+        }
+    }
+
+    int GetMaxConcurrency() const override { return int(m_concurrency); }
+
+    JobHandle CreateJob(const char* name, ColorArg color, const JobFunction& fn, uint32 dependencies) override
+    {
+        uint32 index;
+        for (;;)
+        {
+            index = m_jobs.ConstructObject(name, color, this, fn, dependencies);
+            if (index != Jobs::cInvalidObjectIndex)
+                break;
+            // все cMaxPhysicsJobs заняты - ждём, пока пул освободит
+            if (m_runner.help)
+                m_runner.help(m_runner.ctx);
+            else
+                std::this_thread::yield();
+        }
+        Job* job = &m_jobs.Get(index);
+        JobHandle handle(job); // ссылка до постановки: задача может закончиться сразу
+        if (dependencies == 0)
+            QueueJob(job);
+        return handle;
+    }
+
+protected:
+    void QueueJob(Job* job) override
+    {
+        job->AddRef();
+        m_in_pool.fetch_add(1, std::memory_order_relaxed);
+        m_runner.dispatch(&RunnerJobSystem::run_in_pool, job, m_runner.ctx);
+    }
+    void QueueJobs(Job** jobs, uint count) override
+    {
+        for (uint i = 0; i < count; ++i)
+            QueueJob(jobs[i]);
+    }
+    void FreeJob(Job* job) override { m_jobs.DestructObject(job); }
+
+private:
+    static void run_in_pool(void* arg)
+    {
+        Job* job = static_cast<Job*>(arg);
+        auto* self = static_cast<RunnerJobSystem*>(job->GetJobSystem()); // до Release: задача может уйти
+        job->Execute();
+        job->Release();
+        self->m_in_pool.fetch_sub(1, std::memory_order_release);
+    }
+
+    using Jobs = FixedSizeFreeList<Job>;
+    Jobs m_jobs;
+    JobRunner m_runner;
+    u32 m_concurrency;
+    std::atomic<u32> m_in_pool{0};
+};
+
 class ContactListenerImpl final : public ContactListener
 {
 public:
@@ -803,11 +886,31 @@ public:
         m_bodies[id.value] = BodyID();
     }
 
+    void set_jobs(const JobRunner* runner, u32 concurrency, u32 min_active_bodies, bool alternate) override
+    {
+        m_jobs_alternate = alternate; // net403
+        m_jobs_mt.reset(); // ждёт свои задачи в старом пуле
+        m_jobs_mid.reset();
+        if (runner && runner->dispatch && concurrency >= 2)
+            m_jobs_mt = std::make_unique<RunnerJobSystem>(*runner, concurrency);
+        // net405: средняя ступень - 4 потока (стенд net404: на 64-128 телах 4 потока быстрее 8 и 12)
+        if (m_jobs_mt && concurrency > mid_concurrency)
+            m_jobs_mid = std::make_unique<RunnerJobSystem>(*runner, mid_concurrency);
+        m_jobs_min_active = min_active_bodies;
+    }
+
     void step(float dt) override
     {
-        m_contact_events = 0;
+        m_contact_events.store(0, std::memory_order_relaxed);
         const auto t0 = std::chrono::steady_clock::now();
-        m_system.Update(dt, 1, m_temp.get(), m_jobs.get());
+        const u32 active = m_system.GetNumActiveBodies(EBodyType::RigidBody);
+        m_pool_eligible = m_jobs_mt && active >= m_jobs_min_active;
+        const bool pool = m_pool_eligible && (!m_jobs_alternate || (m_ab_flip = !m_ab_flip)); // net403: A/B
+        // net405: ступень пула по числу бодрствующих тел
+        RunnerJobSystem* pool_jobs = m_jobs_mid && active < m_jobs_min_active * 4 ? m_jobs_mid.get() : m_jobs_mt.get();
+        JobSystem* jobs = pool ? static_cast<JobSystem*>(pool_jobs) : m_jobs.get();
+        m_system.Update(dt, 1, m_temp.get(), jobs);
+        m_last_threads = u32(jobs->GetMaxConcurrency());
         m_last_dt = dt; // net276: нагрузка суставов - импульс / шаг
         m_step_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     }
@@ -998,6 +1101,41 @@ public:
         hit.normal = to_xr(body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point));
         hit.material = material_of(body, result.mSubShapeID2);
         hit.triangle = triangle_of(body, result.mSubShapeID2);
+        return true;
+    }
+
+    // net409 (F3): луч частицы - см. IWorld::ray_particle
+    bool ray_particle(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const override
+    {
+        class NotCharacters final : public ObjectLayerFilter
+        {
+        public:
+            bool ShouldCollide(ObjectLayer layer) const override
+            {
+                return !layers::is_character(layer) && !layers::has(layer, CollisionFlags::no_collision);
+            }
+        };
+        const RRayCast ray{RVec3(from.x, from.y, from.z), to_jolt(dir) * range};
+        RayCastSettings settings;
+        ClosestHitCollisionCollector<CastRayCollector> collector;
+        const BroadPhaseLayerFilter bp_filter;
+        const NotCharacters ol;
+        m_system.GetNarrowPhaseQuery().CastRay(ray, settings, collector, bp_filter, ol);
+        if (!collector.HadHit())
+            return false;
+        const RayCastResult& result = collector.mHit;
+        const RVec3 point = ray.GetPointOnRay(result.mFraction);
+        BodyLockRead lock(m_system.GetBodyLockInterface(), result.mBodyID);
+        if (!lock.Succeeded())
+            return false;
+        const Body& body = lock.GetBody();
+        hit.body = our_id(result.mBodyID);
+        hit.distance = result.mFraction * range;
+        hit.point = to_xr(Vec3(point));
+        hit.normal = to_xr(body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point));
+        hit.material = material_of(body, result.mSubShapeID2);
+        hit.triangle = triangle_of(body, result.mSubShapeID2);
+        hit.user = body.GetUserData();
         return true;
     }
 
@@ -1399,8 +1537,10 @@ public:
         WorldStats s;
         s.bodies = m_system.GetNumBodies();
         s.active_bodies = m_system.GetNumActiveBodies(EBodyType::RigidBody);
-        s.contact_events = m_contact_events;
+        s.contact_events = m_contact_events.load(std::memory_order_relaxed);
         s.step_ms = m_step_ms;
+        s.threads = m_last_threads;
+        s.pool_eligible = m_pool_eligible;
         return s;
     }
 
@@ -1682,7 +1822,7 @@ public:
     // --- для слушателя контактов ---
     void on_contact(const Body& b1, const Body& b2, const ContactManifold& m, ContactSettings& s, bool added)
     {
-        ++m_contact_events;
+        m_contact_events.fetch_add(1, std::memory_order_relaxed); // net402: с потоков решателя
         if (!m_hook)
             return;
         ContactEvent e;
@@ -1753,6 +1893,9 @@ private:
     PhysicsSystem m_system;
     std::unique_ptr<TempAllocatorImpl> m_temp;
     std::unique_ptr<JobSystemSingleThreaded> m_jobs;
+    static constexpr u32 mid_concurrency = 4; // net405
+    std::unique_ptr<RunnerJobSystem> m_jobs_mid; // net405: средняя ступень
+    std::unique_ptr<RunnerJobSystem> m_jobs_mt; // net402: задачи шага на пул; после шага в пуле - только выполненные
     std::vector<BodyID> m_bodies; // по индексу тела Jolt (он же BodyId)
     struct WindWake // net373: разбудить ветром за шаг; net376: и точка приложения
     {
@@ -1771,7 +1914,10 @@ private:
         JointType type{};
     };
     std::vector<Joint> m_joints; // net263: по JointId
-    u32 m_contact_events{};
+    std::atomic<u32> m_contact_events{0}; // net402: колбэк зовут потоки решателя
+    u32 m_last_threads{1};
+    u32 m_jobs_min_active{}; // net402
+    bool m_jobs_alternate{}, m_ab_flip{}, m_pool_eligible{}; // net403
     float m_step_ms{};
     float m_last_dt{}; // net276
 };
@@ -1951,6 +2097,22 @@ public:
         }
         m_cv->FinishTrackingContactChanges();
 
+        // net397: тела, сквозь которые прошли (трупы), - пинок ногами по ходу
+        {
+            Vec3 h = desired;
+            h.SetY(0.f);
+            const float speed = h.Length();
+            if (speed > 0.5f)
+            {
+                BodyInterface& bi = m_world.m_system.GetBodyInterface();
+                const Vec3 impulse = h / speed * (walk_through_push * std::min(speed, 6.f) * dt);
+                for (u32 i = 0; i < m_walk_through_count; ++i)
+                    if (bi.GetMotionType(m_walk_through[i]) == EMotionType::Dynamic)
+                        bi.AddImpulse(m_walk_through[i], impulse);
+            }
+            m_walk_through_count = 0;
+        }
+
         out.position = position();
         switch (m_cv->GetGroundState())
         {
@@ -1988,11 +2150,21 @@ public:
     }
 
     // --- CharacterContactListener ---
-    bool OnContactValidate(const CharacterVirtual*, const CharacterContact& c) override
+    bool OnContactValidate(const CharacterVirtual* character, const CharacterContact& c) override
     {
         if (c.mBodyB == m_ignore)
             return false;
-        return !m_filter || m_filter(xr_material(c.mMaterial), c.mUserData, m_filter_ctx);
+        if (!m_filter)
+            return true;
+        CharacterContactInfo info; // net397: и высота касания
+        info.material = xr_material(c.mMaterial);
+        info.user = c.mUserData;
+        info.height = float(c.mPosition.GetY() - character->GetPosition().GetY());
+        const bool use = m_filter(info, m_filter_ctx);
+        if (!use && info.walk_through && !c.mBodyB.IsInvalid() && m_walk_through_count < max_walk_through &&
+            std::find(m_walk_through, m_walk_through + m_walk_through_count, c.mBodyB) == m_walk_through + m_walk_through_count)
+            m_walk_through[m_walk_through_count++] = c.mBodyB;
+        return use;
     }
 
 private:
@@ -2032,6 +2204,10 @@ private:
     bool (*m_ramp_filter)(u16, void*){};
     void* m_ramp_ctx{};
     float m_ramp_angle{}, m_slope_angle{};
+    // net397: тела «пройти насквозь», задетые за шаг (пинок - в конце update)
+    static constexpr u32 max_walk_through = 8;
+    BodyID m_walk_through[max_walk_through];
+    u32 m_walk_through_count{};
 };
 
 std::unique_ptr<ICharacter> JoltWorld::create_character(const CharacterDesc& desc)

@@ -2,6 +2,7 @@
 #include "LevelSource.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace xray::assets
@@ -56,6 +57,7 @@ struct Cursor
 constexpr u32 decl_type_size[18] = { 4, 8, 12, 16, 4, 4, 4, 8, 4, 4, 8, 4, 8, 4, 4, 4, 8, 0 };
 constexpr u8 decl_float3 = 2;
 constexpr u8 decl_usage_position = 0;
+constexpr u8 decl_usage_texcoord = 5; // net390
 
 GeomWindow read_window(Span s)
 {
@@ -213,6 +215,11 @@ bool parse_level(Span file, Level& out, std::string& error)
         }
         if (const Span s = find_chunk(item.body, 20); s.data && s.size >= 4) // OGF_SWICONTAINER
             std::memcpy(&v.swi_container, s.data, 4);
+        if (const Span t = find_chunk(item.body, 12); t.data && t.size >= sizeof(v.tree_xform)) // OGF_TREEDEF2
+        {
+            std::memcpy(v.tree_xform, t.data, sizeof(v.tree_xform));
+            v.has_tree_xform = true;
+        }
         if (const Span s = find_chunk(item.body, 10); s.data) // OGF_CHILDREN_L
         {
             Cursor c{ s };
@@ -280,6 +287,11 @@ bool parse_geometry(Span file, Geometry& out, std::string& error)
                     b.position_offset = offset;
                     has_position = true;
                 }
+                if (usage == decl_usage_texcoord && usage_index == 0) // net390
+                {
+                    b.uv_offset = offset;
+                    b.uv_type = type;
+                }
             }
             b.count = c.get<u32>();
             if (!c.ok || !has_position || !b.stride)
@@ -346,6 +358,41 @@ bool parse_geometry(Span file, Geometry& out, std::string& error)
 void vertex_position(const VertexBuffer& vb, u32 i, float out[3])
 {
     std::memcpy(out, vb.data + size_t(i) * vb.stride + vb.position_offset, 12);
+}
+
+bool vertex_uv(const VertexBuffer& vb, u32 i, float short_scale, float out[2])
+{
+    const u8* p = vb.data + size_t(i) * vb.stride + vb.uv_offset;
+    switch (vb.uv_type)
+    {
+    case 1: // FLOAT2
+        std::memcpy(out, p, 8);
+        return true;
+    case 6: // SHORT2
+    case 7: // SHORT4
+    {
+        std::int16_t s[2];
+        std::memcpy(s, p, 4);
+        out[0] = s[0] * short_scale;
+        out[1] = s[1] * short_scale;
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+float tree_scale(const Visual& v)
+{
+    if (!v.has_tree_xform)
+        return 1.f;
+    float s = 0.f;
+    for (int row = 0; row < 3; ++row)
+    {
+        const float* r = v.tree_xform + row * 4;
+        s = std::max(s, std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]));
+    }
+    return s > 0.f ? s : 1.f;
 }
 
 bool source_window(const Visual& v, const Geometry& geom, const Geometry* fast, SourceWindow& out)

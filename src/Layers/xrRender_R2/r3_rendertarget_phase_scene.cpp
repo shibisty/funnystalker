@@ -26,10 +26,20 @@ void CRenderTarget::phase_scene_prepare()
 
         const Fcolor color{}; // black
         RCache.ClearRT(rt_Position, color);
+#ifdef XR_RENDER_DG
+        if (RImplementation.o.dg_gbuffer)
+            RCache.ClearRT(rt_Normal, color); // net467: нормаль и hemi у неба - 0, как прежде в rt_Position
+#endif
         // RCache.ClearRT(rt_Normal, color);
         // RCache.ClearRT(rt_Color, color);
         if (!RImplementation.o.msaa)
+        {
             RCache.ClearZB(get_base_zb(), 1.0f, 0);
+#ifdef XR_RENDER_DG
+            if (RImplementation.dg_scaled())
+                RCache.ClearZB(rt_MSAADepth, 1.0f, 0); // net444: у сцены своя глубина
+#endif
+        }
         else
         {
             RCache.ClearRT(rt_Color, color);
@@ -45,6 +55,12 @@ void CRenderTarget::phase_scene_prepare()
         RCache.ClearZB(rt_MSAADepth, 1.0f, 0);
     }
 
+#ifdef XR_RENDER_DG
+    // net439: векторы движения - 0 (то, что шейдеры не пишут, движется только с камерой)
+    if (rt_Velocity._get())
+        RCache.ClearRT(rt_Velocity, Fcolor{});
+#endif
+
     //	Igor: for volumetric lights
     m_bHasActiveVolumetric = false;
     //	Clear later if try to draw volumetric
@@ -54,7 +70,8 @@ void CRenderTarget::phase_scene_prepare()
 void CRenderTarget::phase_scene_begin()
 {
     // Targets, use accumulator for temporary storage
-    if (!RImplementation.o.gbuffer_opt)
+    // net467: G-буфер 2 - три цели, как без gbuffer_opt (z, нормаль, альбедо)
+    if (!RImplementation.o.gbuffer_opt || RImplementation.o.dg_gbuffer)
     {
         if (RImplementation.o.albedo_wo)
             u_setrt(RCache, rt_Position, rt_Normal, rt_Accumulator, rt_MSAADepth);
@@ -79,6 +96,14 @@ void CRenderTarget::phase_scene_begin()
     // CHK_DX(HW.pDevice->SetRenderState	( D3DRS_TWOSIDEDSTENCILMODE,FALSE				));
     RCache.set_CullMode(CULL_CCW);
     RCache.set_ColorWriteEnable();
+#ifdef XR_RENDER_DG
+    // net439: векторы движения - следующей целью после G-буфера (SV_Target2 при gbuffer_opt, иначе 3; f_deffer)
+    if (rt_Velocity._get())
+        RCache.set_RT(rt_Velocity->pRT, RImplementation.o.gbuffer_opt && !RImplementation.o.dg_gbuffer ? 2 : 3);
+    // net468 (GB2): гибрид глубины - z пишет проход линеаризации (rp_gbuffer_depth), цель 0 не привязана
+    if (RImplementation.o.dg_gbuffer && ps_dg_gbuffer_depth)
+        RCache.set_RT(nullptr, 0);
+#endif
 }
 
 void CRenderTarget::disable_aniso()
@@ -93,6 +118,10 @@ void CRenderTarget::disable_aniso()
 void CRenderTarget::phase_scene_end()
 {
     disable_aniso();
+#ifdef XR_RENDER_DG
+    if (rt_Velocity._get())
+        RCache.set_RT(nullptr, RImplementation.o.gbuffer_opt && !RImplementation.o.dg_gbuffer ? 2 : 3); // net439
+#endif
 
     if (!RImplementation.o.albedo_wo)
         return;

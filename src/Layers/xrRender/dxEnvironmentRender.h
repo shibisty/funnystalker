@@ -57,6 +57,16 @@ private:
 
     ref_texture tonemap;
     u32 tonemap_tstage_2sky{ u32(-1) };
+    ref_texture dg_sky_tex; // net538: таблица атмосферы (DG) - в список текстур неба (set_Textures заменяет список прохода)
+    u32 dg_sky_tstage{u32(-1)};
+    ref_texture dg_sky_tone_tex; // net542
+    ref_texture dg_clouds_tex; // net549: облака DG - в список текстур неба
+    u32 dg_clouds_tstage{u32(-1)};
+    ref_texture dg_epi_tex; // net583: эпиполярные лучи солнца - и на небе
+    u32 dg_epi_tstage{u32(-1)};
+    ref_texture dg_stars_tex, dg_star_cells_tex; // net557
+    u32 dg_stars_tstage{u32(-1)}, dg_star_cells_tstage{u32(-1)};
+    u32 dg_sky_tone_tstage{u32(-1)};
     u32 tonemap_tstage_clouds{ u32(-1) };
 };
 } // namespace xray::render::RENDER_NAMESPACE

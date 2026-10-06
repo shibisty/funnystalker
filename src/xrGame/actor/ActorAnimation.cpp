@@ -38,14 +38,49 @@ static const float r_head_factor = 0.2f;
 CBlend* PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
 
+// net462: ось позвонка, что в позе привязки ближе всех к вертикали, поворачивается обратно к ней (доля
+// g_actor_body_upright): наклон вперёд/вбок из анимации ходьбы и бега снимается, закрутка вокруг оси остаётся.
+// mTransform - в пространстве модели (она сама стоит прямо)
+void CActor::fp_upright(CBoneInstance* B, const Fmatrix& bind)
+{
+    if (g_actor_body_upright <= 0.f)
+        return;
+    int a = 0;
+    if (std::abs(bind.j.y) > std::abs(bind.i.y))
+        a = 1;
+    if (std::abs(bind.k.y) > std::abs(a ? bind.j.y : bind.i.y))
+        a = 2;
+    const Fvector& vb = a == 0 ? bind.i : (a == 1 ? bind.j : bind.k);
+    const Fvector& vc = a == 0 ? B->mTransform.i : (a == 1 ? B->mTransform.j : B->mTransform.k);
+    Fvector nb = vb, nc = vc;
+    if (nb.square_magnitude() < EPS || nc.square_magnitude() < EPS)
+        return;
+    nb.normalize();
+    nc.normalize();
+    Fvector axis;
+    axis.crossproduct(nc, nb);
+    const float s = axis.magnitude();
+    if (s < 1e-4f)
+        return;
+    axis.div(s);
+    const float angle = std::atan2(s, nc.dotproduct(nb)) * std::min(g_actor_body_upright, 1.f);
+    Fmatrix R;
+    R.rotation(axis, angle);
+    const Fvector c = B->mTransform.c;
+    B->mTransform.mulA_43(R);
+    B->mTransform.c = c;
+}
+
 void CActor::Spin0Callback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+    if (A->renderable.first_person_body && A->m_fp_bind_ok)
+        fp_upright(B, A->m_fp_bind[0]); // net462
 
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin0_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_spin0_factor;
+    float bone_pitch = A->renderable.first_person_body ? 0.f : angle_normalize_signed(A->r_torso.pitch) * p_spin0_factor; // net462
     float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_spin0_factor;
     Fvector c = B->mTransform.c;
     spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
@@ -56,10 +91,13 @@ void CActor::Spin1Callback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+    if (A->renderable.first_person_body && A->m_fp_bind_ok)
+        fp_upright(B, A->m_fp_bind[1]); // net462
 
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin1_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_spin1_factor;
+    // net451: тело от первого лица - корпус не наклоняется за взглядом (иначе при взгляде вниз грудь закрывает ноги)
+    float bone_pitch = A->renderable.first_person_body ? 0.f : angle_normalize_signed(A->r_torso.pitch) * p_spin1_factor;
     float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_spin1_factor;
     Fvector c = B->mTransform.c;
     spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);
@@ -70,9 +108,11 @@ void CActor::ShoulderCallback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+    if (A->renderable.first_person_body && A->m_fp_bind_ok)
+        fp_upright(B, A->m_fp_bind[2]); // net462
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_shoulder_factor;
-    float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_shoulder_factor;
+    float bone_pitch = A->renderable.first_person_body ? 0.f : angle_normalize_signed(A->r_torso.pitch) * p_shoulder_factor; // net451
     float bone_roll = angle_normalize_signed(A->r_torso.roll) * r_shoulder_factor;
     Fvector c = B->mTransform.c;
     spin.setXYZ(-bone_pitch, bone_yaw, bone_roll);

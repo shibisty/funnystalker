@@ -212,11 +212,18 @@ public:
         u32 xforms;
         u32 target_rt;
         u32 target_zb;
+        // net381 (B3.2): статика по прокси level.b3 - нарисовано треугольников и сэкономлено против
+        // быстрого пути (перепись: <операция>_proxy_tris, <операция>_proxy_saved)
+        u32 proxy_tris;
+        u32 proxy_saved;
 
         R_statistics r;
     } stat;
 
     u32 context_id{ CHW::IMM_CTX_ID };
+    // net379 (B3.2): статика в карту тени - по прокси (level.b3), если он есть; ставит
+    // R_dsgraph_structure::render_graph из o.proxy_geo на время отрисовки
+    bool proxy_geo{};
 
 public:
     CTexture* get_ActiveTexture(u32 stage)
@@ -246,6 +253,14 @@ public:
     float o_hemi;
     float o_hemi_cube[/*CROS_impl::NUM_FACES*/6];
     float o_sun;
+    // net441 (DG): мировая матрица объекта в прошлом кадре (векторы движения) - ставит CRender::dg_object_prev,
+    // берёт CSkeletonX::_Render (одна кость: прошлая матрица = эта · прошлая кость)
+    Fmatrix dg_w_prev{};
+    // net447 (DG): идёт худ (hud_transform_helper) - прошлую матрицу объекта брать относительно камеры
+    bool dg_hud{};
+    // net451: рисуется тело актёра от первого лица (основной проход) - CSkeletonX сводит скрытые кости в точку;
+    // значение - уровень (CKinematics::body_hide), 0 - нет
+    u8 body_hide{};
 
     void apply_lmaterial();
 
@@ -515,6 +530,15 @@ public:
     // Rendering
     ICF void Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC);
     ICF void Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC);
+#ifdef USE_DX11
+    // net471: то же, n экземпляров (SV_InstanceID) - деревья DG
+    ICF void RenderInstanced(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC, u32 instances);
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+    // net508 (G4.2): трава на GPU - DrawIndexedInstancedIndirect, экземпляры и начала областей в VS t8, t9
+    ICF void RenderIndirectDG(ID3D11Buffer* args, u32 args_offset, ID3D11ShaderResourceView* vs_inst,
+        ID3D11ShaderResourceView* vs_base);
+#endif
+#endif
 
     ICF void submit()
     {

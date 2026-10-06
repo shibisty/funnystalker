@@ -158,6 +158,11 @@ void CRender::rp_sector_lights()
 // настройка проходов отсечения (основной, солнце, дождь)
 void CRender::rp_cull_init()
 {
+#ifdef XR_RENDER_DG
+    // net457: дрожание TAA - до запуска задач отсечения (HOM уже дождались в rp_sector_lights). Было в rp_sync, когда
+    // задача каскадов солнца на воркере уже шла и читала RHost().View() (mInvFullTransform - лучи каскадов) - гонка
+    taa_begin();
+#endif
     r_main.init();
     if (o.oldshadowcascades)
         r_sun_old.init();

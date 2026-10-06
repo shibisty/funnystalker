@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "r2_R_sun_support.h"
+#include "xrCore/frame_census.h" // net453: перепись кэша каскадов
 #include "xrCore/Threading/ParallelFor.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -9,15 +10,15 @@ void render_sun::init()
 {
     float fBias = -0.0000025f;
 
+    // net453 (S2, dg_plan.md 3.3): 4 каскада, прогрессия ~2,6-2,9 (было 3: 20/40/160)
+    static constexpr float sizes[] = {20.f, 50.f, 140.f, 400.f};
+    static_assert(std::size(sizes) >= R__NUM_SUN_CASCADES);
     m_sun_cascades[0].reset_chain = true;
-    m_sun_cascades[0].size = 20;
-    m_sun_cascades[0].bias = m_sun_cascades[0].size * fBias;
-
-    m_sun_cascades[1].size = 40;
-    m_sun_cascades[1].bias = m_sun_cascades[1].size * fBias;
-
-    m_sun_cascades[2].size = 160;
-    m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
+    for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
+    {
+        m_sun_cascades[i].size = sizes[i];
+        m_sun_cascades[i].bias = m_sun_cascades[i].size * fBias;
+    }
 
     // 	for( u32 i = 0; i < cascade_count; ++i )
     // 	{
@@ -61,13 +62,26 @@ void report_sun_state(pcstr who, bool active, const Fcolor& sun_color, const u32
     static u32 s_reported = u32(-1);
     if (state == s_reported)
         return;
+    // net535: ночью солнце мигает вкл/выкл (цвет около 0, вспышки молний) - в лог не чаще раза в 30 с, с числом
+    // пропущенных переключений; первое переключение - сразу
+    static u32 s_last_ms = 0, s_skipped = 0;
+    const u32 now_ms = RHost().Frame().dwTimeGlobal;
+    if (s_reported != u32(-1) && now_ms - s_last_ms < 30000)
+    {
+        ++s_skipped;
+        return;
+    }
     s_reported = state;
+    s_last_ms = now_ms;
+    const u32 skipped = s_skipped;
+    s_skipped = 0;
 
     if (!active)
     {
-        Msg("! render_%s: OFF - R2FLAG_SUN=%d sunstatic=%d oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f",
+        Msg("! render_%s: OFF - R2FLAG_SUN=%d sunstatic=%d oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f "
+            "(flips not logged %u)",
             who, flag_sun ? 1 : 0, sunstatic ? 1 : 0, old_cascades ? 1 : 0,
-            sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale);
+            sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale, skipped);
         return;
     }
 
@@ -78,8 +92,8 @@ void report_sun_state(pcstr who, bool active, const Fcolor& sun_color, const u32
         xr_sprintf(one, "%s%u", i ? " " : "", contexts[i]);
         xr_strcat(ctx, one);
     }
-    Msg("~ render_%s: ON - oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f ctx(%s)",
-        who, old_cascades ? 1 : 0, sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale, ctx);
+    Msg("~ render_%s: ON - oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f ctx(%s) (flips not logged %u)",
+        who, old_cascades ? 1 : 0, sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale, ctx, skipped);
 }
 
 void render_sun::calculate()
@@ -137,6 +151,64 @@ void render_sun::calculate()
     Fvector3 cull_COP[R__NUM_SUN_CASCADES];
     Fmatrix cull_xform[R__NUM_SUN_CASCADES];
 
+    // net453 (S3): кэш дальних каскадов - последний рисуется раз в r2_sun_cascade_interval кадров, предпоследний -
+    // вдвое чаще, в другие кадры (не вместе); ближние - каждый кадр. Карта и xform каскада, который в этом кадре
+    // не рисуется, - прошлые (свет считается тем же xform, что и карта). Сразу заново: первый кадр, новая цель карт
+    // (vid_restart), сдвиг камеры > 1 м, поворот > 2 градусов, сдвиг солнца > 0,5 градуса. Без массива карт - нет
+    // (один слой на все каскады)
+    {
+        const u32 frame = RHost().Frame().dwFrame;
+        const auto& view = RHost().View();
+        const void* smap = RImplementation.Target ? RImplementation.Target->rt_smap_depth._get() : nullptr;
+        const bool new_target = smap != m_cache_smap;
+        m_cache_smap = smap;
+        const u32 interval = u32(std::clamp(ps_r2_sun_cascade_interval, 1, 8));
+        const bool can_cache = RImplementation.o.support_rt_arrays && interval > 1 && !new_target;
+        static const float cos_turn = _cos(deg2rad(2.f));
+        static const float cos_sun = _cos(deg2rad(0.5f));
+        for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
+        {
+            sun::cascade& c = m_sun_cascades[i];
+            u32 period = 1, phase = 0;
+            if (i == R__NUM_SUN_CASCADES - 1)
+                period = interval;
+            else if (i == R__NUM_SUN_CASCADES - 2 && R__NUM_SUN_CASCADES > 2)
+            {
+                period = std::max(interval / 2, 1u);
+                phase = period > 1 ? 1 : 0; // не в один кадр с последним
+            }
+            bool update = !can_cache || period <= 1 || c.cache_frame == u32(-1) || frame < c.cache_frame ||
+                frame - c.cache_frame >= period * 2 || frame % period == phase;
+            // перепись (-frame_diag, семья sun): сколько раз дальние каскады рисовались и почему вне очереди
+            static constexpr const char* drawn[] = {"c0_drawn", "c1_drawn", "c2_drawn", "c3_drawn", "c4_drawn"};
+            static constexpr const char* moved[] = {"c0_move", "c1_move", "c2_move", "c3_move", "c4_move"};
+            static constexpr const char* turned[] = {"c0_turn", "c1_turn", "c2_turn", "c3_turn", "c4_turn"};
+            if (!update && period > 1)
+            {
+                const bool by_move = c.cache_pos.distance_to(view.vCameraPosition) > 1.f;
+                const bool by_turn = c.cache_dir.dotproduct(view.vCameraDirection) < cos_turn;
+                update = by_move || by_turn || c.cache_sun.dotproduct(L_dir) < cos_sun;
+                if (frame_census::enabled() && i < std::size(drawn))
+                {
+                    if (by_move)
+                        frame_census::add_count("sun", moved[i], 1);
+                    else if (by_turn)
+                        frame_census::add_count("sun", turned[i], 1);
+                }
+            }
+            if (update && period > 1 && frame_census::enabled() && i < std::size(drawn))
+                frame_census::add_count("sun", drawn[i], 1);
+            c.skip = !update;
+            if (update)
+            {
+                c.cache_frame = frame;
+                c.cache_pos = view.vCameraPosition;
+                c.cache_dir = view.vCameraDirection;
+                c.cache_sun = L_dir;
+            }
+        }
+    }
+
     for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
     {
         cull_planes.clear();
@@ -171,6 +243,24 @@ void render_sun::calculate()
             }
             else
                 light_cuboid.view_frustum_rays = m_sun_cascades[cascade_ind].rays;
+
+            // net453: ближний каскад прижимается к точкам лучей ближней плоскости вида - камера оказывалась ровно на
+            // краю его карты (худ и всё у камеры - в полосе перехода и за краем: то каскад 1, то «вне карты»,
+            // мерцание). Четыре добавочные точки вокруг камеры (±запас по осям света) держат её внутри карты с
+            // запасом в полосу; после расчёта их убираем - цепочка лучей следующего каскада прежняя
+            if (cascade_ind == 0)
+            {
+                const float margin = m_sun_cascades[0].size * (std::max(ps_r2_sun_cascade_band, 0.f) + 0.04f);
+                const Fvector& cam = RHost().View().vCameraPosition;
+                const Fvector& vd = RHost().View().vCameraDirection;
+                for (int k = 0; k < 4; ++k)
+                {
+                    Fvector p = cam;
+                    p.mad(L_right, (k & 1) ? margin : -margin);
+                    p.mad(L_up, (k & 2) ? margin : -margin);
+                    light_cuboid.view_frustum_rays.emplace_back(p, vd);
+                }
+            }
 
             light_cuboid.view_ray.P = RHost().View().vCameraPosition;
             light_cuboid.view_ray.D = RHost().View().vCameraDirection;
@@ -216,6 +306,10 @@ void render_sun::calculate()
             m_sun_cascades[cascade_ind].size,
             m_sun_cascades[cascade_ind].reset_chain
         );
+
+        // net453: добавочные точки ближнего каскада - не в цепочку
+        if (cascade_ind == 0 && light_cuboid.view_frustum_rays.size() > 4)
+            light_cuboid.view_frustum_rays.resize(4);
 
         // Initialize rays for the next cascade
         if (cascade_ind < R__NUM_SUN_CASCADES - 1)
@@ -279,6 +373,10 @@ void render_sun::calculate()
             cull_xform[cascade_ind].mulB_44(adjust);
         }
 
+        // net453: каскад из кэша - xform и карта прошлые (цепочка лучей для следующего каскада посчитана выше)
+        if (m_sun_cascades[cascade_ind].skip)
+            continue;
+
         m_sun_cascades[cascade_ind].xform = cull_xform[cascade_ind];
 
         s32 limit = RImplementation.o.smapsize - 1;
@@ -296,6 +394,8 @@ void render_sun::calculate()
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
             // Begin SMAP-render
+            if (m_sun_cascades[cascade_ind].skip)
+                continue; // net453: из кэша - списки пусты, render_cascade карту не трогает
             auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
             {
                 //		sun->svis.begin					();
@@ -305,6 +405,10 @@ void render_sun::calculate()
                 dsgraph.o.xform = cull_xform[cascade_ind];
                 dsgraph.o.view_frustum = cull_frustum[cascade_ind];
                 dsgraph.o.view_pos = cull_COP[cascade_ind];
+                // net379 (B3.2): статика по прокси level.b3 - дальний каскад (r2_sun_proxy 1) или все (2)
+                dsgraph.o.proxy_geo =
+                    ps_r2_sun_proxy >= 2 || (ps_r2_sun_proxy >= 1 && cascade_ind == R__NUM_SUN_CASCADES - 1);
+                dsgraph.o.no_portals = ps_r2_sun_portals == 0; // net456
 
                 // Fill the database
                 dsgraph.build_subspace();
@@ -351,7 +455,10 @@ void render_sun::render()
                 dsgraph.cmd_list.set_xform_view(Fidentity);
                 dsgraph.cmd_list.set_xform_project(sun->X.D[cascade_ind].combine);
                 dsgraph.render_graph(0);
-                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS))
+                // net512: трава - только в ближних каскадах (r2_sun_details_cascades): тень травы вдали - доли пикселя
+                // карты, а рисовать её в каждый каскад - те же сотни тысяч кустов x4
+                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && RImplementation.Details &&
+                    int(cascade_ind) < ps_r2_sun_details_cascades)
                     RImplementation.Details->Render(dsgraph.cmd_list);
                 sun->X.D[cascade_ind].transluent = FALSE;
                 if (bSpecial)
@@ -388,9 +495,15 @@ void render_sun::flush()
 
     if (RImplementation.o.support_rt_arrays)
     {
+        // net453: время GPU по каскадам (-frame_diag, семья gpu_sun): список каскада (его карта + min/max +
+        // накопление) исполняется на немедленном контексте в submit() внутри accumulate_cascade - метки вокруг
+        static constexpr pcstr span_names[] = { "sn:c0", "sn:c1", "sn:c2", "sn:c3", "sn:c4", "sn:c5", "sn:c6", "sn:c7" };
+        static_assert(R__NUM_SUN_CASCADES <= std::size(span_names));
         for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
         {
+            RImplementation.MarkerBegin(span_names[cascade_ind]);
             accumulate_cascade(cascade_ind);
+            RImplementation.MarkerEnd();
         }
     }
 
@@ -412,6 +525,10 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     auto* target  = RImplementation.Target;
     auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
 
+    // net453: слой карты - до min/max: create_minmax_SM читает s_smap, а слой оставался от прошлого каскада (дальнего,
+    // прошлого кадра) - при солнечных лучах (r2_sun_shafts: min/max включается с ними) ближние тени на кадр
+    // пропадали или рвались блоками («помигивание», видео 03.10 06:06)
+    target->rt_smap_depth->set_slice_read(cascade_ind);
     if ((cascade_ind == SE_SUN_NEAR) && target->use_minmax_sm_this_frame())
     {
         PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR_MINMAX_GENERATE);
@@ -419,7 +536,13 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     }
 
     // Accumulate
-    target->rt_smap_depth->set_slice_read(cascade_ind);
+#ifdef XR_RENDER_DG
+    target->dg_sun_cascade = cascade_ind; // net453: для r2_sun_cascade_debug
+    // net453: следующий каскад (его xform посчитан в calculate(); у кэшированного - тот, которым рисована карта)
+    target->dg_sun_next_ok = cascade_ind + 1 < R__NUM_SUN_CASCADES;
+    if (target->dg_sun_next_ok)
+        target->dg_sun_next = m_sun_cascades[cascade_ind + 1].xform;
+#endif
     if (cascade_ind == 0)
     {
         PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR);

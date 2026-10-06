@@ -10,6 +10,8 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "effects/ParticlesObject.h"
 #include "Level.h"
+#include "effects/event_particles.h" // net409
+#include "effects/world_fire.h" // net412
 #include "ui/hud/HUDManager.h"
 #include "server/xrServer.h"
 #include "net/NET_Queue.h"
@@ -186,6 +188,8 @@ CLevel::~CLevel()
     // net157: сначала - остановить прогрев голосов и дождаться его задач: они
     // ходят в FS, а снос уровня и рендера ниже меняет таблицу путей.
     stalker_voice_warmup::on_level_destroy();
+    fx::clear_event_particles(); // net409 (F3): треугольники и тела уровня уходят
+    fire_world::reset(); // net412 (F7)
 
     // net171: менеджер апгрейдов клиента держит luabind-функторы свойств -
     // отпустить, пока жив Lua (у хоста/сервера его менеджер - в A-Life).
@@ -341,6 +345,12 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
             mp::client::world_sound::on_event(*client, dest, P);
         return;
     }
+    // net412 (F7): огонь мира - клетки, не объект
+    if (type == GE_WORLD_FIRE)
+    {
+        fire_world::on_event(P);
+        return;
+    }
 
     // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
@@ -464,6 +474,7 @@ static pcstr census_event_name(u16 type)
     case GE_PLAYER_PRESENT: return "GE_PLAYER_PRESENT";
     case GE_PLAYER_UPGRADE: return "GE_PLAYER_UPGRADE";
     case GE_WORLD_SOUND: return "GE_WORLD_SOUND";
+    case GE_WORLD_FIRE: return "GE_WORLD_FIRE"; // net412
     default: return "GE_other";
     }
 }
@@ -674,6 +685,7 @@ void CLevel::OnFrame()
             mp::server::pda::update(*server); // net163: ПДА игрока - проекция на его клиент
         frame_census::Scope census_scope("level", "server_player"); // net224: ПДА и db.actor игроков
         player_db_actor::server_update(); // net172: db.actor - величина контекста игрока
+        fire_world::server_update(); // net412 (F7): огонь мира - шаг, урон, рассылка
         const u16 restore = g_alife_actor_restore.exchange(u16(-1));
         if (restore != u16(-1) && !CurrentControlEntity())
         {
@@ -848,6 +860,12 @@ void CLevel::OnFrame()
         if (pStatGraphR)
             xr_delete(pStatGraphR);
 #endif
+    }
+    {
+        // net551: дата игры - небесной механике окружения (солнце и луна по дню года, фазе)
+        u32 y, mo, d, h, mi, s, ms;
+        split_time(GetEnvironmentGameTime(), y, mo, d, h, mi, s, ms);
+        g_pGamePersistent->Environment().SetGameDate(y, mo, d);
     }
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
     if (!GEnv.isDedicatedServer)

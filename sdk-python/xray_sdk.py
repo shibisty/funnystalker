@@ -114,6 +114,8 @@ class Engine:
             ("xrsdk_env_override_get", [], ctypes.c_int),
             ("xrsdk_time_get", [u32p, u32p, u32p], ctypes.c_int),
             ("xrsdk_time_add", [ctypes.c_uint] * 3, ctypes.c_int),
+            ("xrsdk_date_get", [u32p] * 5, ctypes.c_int),
+            ("xrsdk_date_set", [ctypes.c_uint] * 5, ctypes.c_int),
             ("xrsdk_fps", [], ctypes.c_float),
             ("xrsdk_frame_stats", [ctypes.POINTER(ctypes.c_float)], ctypes.c_int),
             ("xrsdk_frame_running_ms", [], ctypes.c_int),
@@ -124,6 +126,7 @@ class Engine:
             ("xrsdk_snapshot", [ctypes.POINTER(ctypes.c_float), ctypes.c_char_p, ctypes.c_int], ctypes.c_int),
             ("xrsdk_actor_set_visual", [ctypes.c_char_p], ctypes.c_int),
             ("xrsdk_level_list", [ctypes.c_char_p, ctypes.c_int], ctypes.c_int),
+            ("xrsdk_console_list", [ctypes.c_char_p, ctypes.c_int], ctypes.c_int),
             ("xrsdk_actor_third_person", [ctypes.c_int], ctypes.c_int),
             ("xrsdk_actor_get_health",
              [ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)], ctypes.c_int),
@@ -228,6 +231,14 @@ class Engine:
         """
         if self._started:
             raise RuntimeError("engine already started; one instance per process")
+
+        # net545: распределитель памяти выбирается при первом выделении - ещё при загрузке DLL, до xrsdk_start;
+        # ключи -sysalloc / -mem_check доходят до движка поздно, поэтому - переменной окружения до загрузки
+        if self._lib is None:
+            if "-sysalloc" in args:
+                os.environ["XRAY_MEM"] = "sys"
+            elif "-mem_check" in args:
+                os.environ["XRAY_MEM"] = "check"
 
         lib = self._load()
         if not lib.xrsdk_start(ctypes.c_void_p(int(window_handle)), args.encode("utf-8")):
@@ -487,6 +498,23 @@ class Engine:
             })
         return rows
 
+    def console_list(self) -> list[tuple[str, str, str, str]]:
+        """Все команды консоли с действиями: (имя, вид, значение, справка).
+
+        Для автодополнения консоли SDK. Старая DLL без xrsdk_console_list -
+        только переменные из settings() (без действий вроде jump_to_level).
+        """
+        if not self._started:
+            return []
+        if not self._has("xrsdk_console_list"):
+            return [(r["name"], r["kind"], r["value"], "") for r in self.settings()]
+        rows = []
+        for line in self._read_text(self._lib.xrsdk_console_list).splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 4 and parts[0]:
+                rows.append((parts[0], parts[1], parts[2], parts[3]))
+        return rows
+
     def level_name(self) -> str:
         """Name of the loaded level, empty when none."""
         if not self._started:
@@ -583,6 +611,22 @@ class Engine:
         if not self._has("xrsdk_time_add"):
             return False
         return bool(self._lib.xrsdk_time_add(int(days), int(hours), int(minutes)))
+
+    def game_date(self) -> tuple[int, int, int, int, int] | None:
+        """(year, month, day, hour, minute) of the world calendar, None until a level runs."""
+        if not self._has("xrsdk_date_get"):
+            return None
+        v = [ctypes.c_uint() for _ in range(5)]
+        if not self._lib.xrsdk_date_get(*(ctypes.byref(x) for x in v)):
+            return None
+        return tuple(x.value for x in v)
+
+    def set_game_date(self, year: int, month: int, day: int, hour: int, minute: int) -> bool:
+        """Any date, back or forward: the time of day is reached by moving the clock
+        forward (< 24 h), the day difference goes to env_date_offset."""
+        if not self._has("xrsdk_date_set"):
+            return False
+        return bool(self._lib.xrsdk_date_set(int(year), int(month), int(day), int(hour), int(minute)))
 
     def actor_third_person(self, on: bool) -> bool:
         if not self._has("xrsdk_actor_third_person"):

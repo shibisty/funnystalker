@@ -223,6 +223,9 @@ public:
     virtual ParticleAction* CreateAction(PActionEnum type) = 0;
     virtual size_t LoadActions(int alist_id, IReader& R) = 0;
     virtual void SaveActions(int alist_id, IWriter& W) = 0;
+
+    // net410 (F3, doc/fx_plan.md): частицы задаёт вызывающий (симуляция вне PAPI) - копия и число; в конце класса
+    virtual void SetParticles(int effect_id, const Particle* src, u32 cnt) = 0;
 };
 
 PARTICLES_API IParticleManager* ParticleManager();

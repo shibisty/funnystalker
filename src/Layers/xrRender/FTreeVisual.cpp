@@ -4,6 +4,9 @@
 #include "FTreeVisual.h"
 #include "Common/OGF_GContainer_Vertices.hpp"
 
+#include <atomic> // net502
+#include <mutex>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 shared_str m_xform;
@@ -109,11 +112,19 @@ struct FTreeVisual_setup
     Fvector4 wave;
     Fvector4 wind;
     float phase{}; // net376: фаза волны - копится (частота меняется с ветром без скачков)
+    // net439 (DG): прошлый кадр - для векторов движения листвы (wave_prev, wind_prev в deffer_tree_*.vs)
+    Fvector4 wave_prev{};
+    Fvector4 wind_prev{};
+    bool has_prev{};
 
     FTreeVisual_setup(): dwFrame(0), scale(0) {}
 
     void calculate()
     {
+        // net439: прошлый - тот, что был; пропуск кадров (меню, загрузка) - без прошлого (вектор 0)
+        const bool next = has_prev && RHost().Frame().dwFrame == dwFrame + 1;
+        wave_prev = wave;
+        wind_prev = wind;
         dwFrame = RHost().Frame().dwFrame;
         EnvDescriptorData& desc = RHost().Environment().Descriptor();
 
@@ -149,14 +160,46 @@ struct FTreeVisual_setup
         // setup constants
         wave.set(desc.m_fTreeWave.x, desc.m_fTreeWave.y, desc.m_fTreeWave.z, phase); // wave; net376: было fTimeGlobal * trees_speed
         wave.div(PI_MUL_2);
+        if (!next)
+        {
+            wave_prev = wave;
+            wind_prev = wind;
+        }
+        has_prev = true;
     }
 };
 
-void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
+// net439: одна на кадр - и для Render, и для привязки констант прошлого кадра (идёт раньше Render первого дерева)
+// net502: каскады солнца рисуются параллельно (r2_mt_render) - первое дерево кадра звали 2-4 потока разом: фаза волны
+// уходила вперёд на 2-4 шага (листва дёргалась кадрами, сильнее при сильном ветре), прошлое = текущему (вектор 0),
+// а читавшие во время записи брали полузаписанные константы. Теперь расчёт - один раз за кадр под замком
+static FTreeVisual_setup& tree_setup()
 {
     static FTreeVisual_setup tvs;
-    if (tvs.dwFrame != RHost().Frame().dwFrame)
+    static std::atomic<u32> s_ready{u32(-1)};
+    static std::mutex s_lock;
+    const u32 frame = RHost().Frame().dwFrame;
+    if (s_ready.load(std::memory_order_acquire) == frame)
+        return tvs;
+    std::scoped_lock lock(s_lock);
+    if (s_ready.load(std::memory_order_relaxed) != frame)
+    {
         tvs.calculate();
+        s_ready.store(frame, std::memory_order_release);
+    }
+    return tvs;
+}
+
+void tree_wind_prev(Fvector4& wave_prev, Fvector4& wind_prev)
+{
+    FTreeVisual_setup& tvs = tree_setup();
+    wave_prev = tvs.wave_prev;
+    wind_prev = tvs.wind_prev;
+}
+
+void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
+{
+    FTreeVisual_setup& tvs = tree_setup();
 // setup constants
 #if RENDER != R_R1
     Fmatrix xform_v;
@@ -179,6 +222,64 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
         s * c_bias.rgb.z + desc.ambient.z, s * c_bias.hemi); // bias
 #endif
     cmd_list.tree.set_c_sun(s * c_scale.sun, s * c_bias.sun, 0, 0); // sun
+    fill_instance(cmd_list, 0); // net471: шейдеры dg берут данные дерева из tree_inst[0..8]
+}
+
+// net471: см. FTreeVisual.h. Строки - как у костей скиннинга (столбцы Fmatrix): mul(float3x4, P) - мировая точка;
+// _24 строки 1 - высота основания (xform._42)
+bool FTreeVisual::fill_instance(CBackend& cmd_list, u32 i) const
+{
+    static const shared_str s_tree_inst("tree_inst");
+    R_constant* C = cmd_list.get_c(s_tree_inst)._get();
+    if (!C || i >= kInstMax)
+        return false;
+    const u32 b = i * kInstStride;
+    const Fmatrix& X = xform;
+    cmd_list.set_ca(C, b + 0, X._11, X._21, X._31, X._41);
+    cmd_list.set_ca(C, b + 1, X._12, X._22, X._32, X._42);
+    cmd_list.set_ca(C, b + 2, X._13, X._23, X._33, X._43);
+    Fmatrix V;
+    V.mul_43(cmd_list.get_xform_view(), xform);
+    cmd_list.set_ca(C, b + 3, V._11, V._21, V._31, V._41);
+    cmd_list.set_ca(C, b + 4, V._12, V._22, V._32, V._42);
+    cmd_list.set_ca(C, b + 5, V._13, V._23, V._33, V._43);
+#if RENDER != R_R1
+    const float s = ps_r__Tree_SBC * 1.3333f;
+#else
+    const float s = ps_r__Tree_SBC;
+#endif
+    cmd_list.set_ca(C, b + 6, s * c_scale.rgb.x, s * c_scale.rgb.y, s * c_scale.rgb.z, s * c_scale.hemi);
+    cmd_list.set_ca(C, b + 7, s * c_bias.rgb.x, s * c_bias.rgb.y, s * c_bias.rgb.z, s * c_bias.hemi);
+    cmd_list.set_ca(C, b + 8, s * c_scale.sun, s * c_bias.sun, 0.f, 0.f);
+    return true;
+}
+
+void FTreeVisual::RenderBatch(
+    CBackend& cmd_list, FTreeVisual* const* list, u32 count, const DrawRange& range, float LOD)
+{
+    if (!count)
+        return;
+    list[0]->FTreeVisual::Render(cmd_list, LOD, false); // общие константы (ветер, волна) и строка 0
+    u32 n = 1;
+    bool ok = true;
+    for (; n < count && n < kInstMax; ++n)
+        ok = ok && list[n]->fill_instance(cmd_list, n);
+    if (!ok || count == 1)
+    {
+        // массива нет (не набор dg) или одно дерево - по одному, как раньше
+        for (u32 i = 0; i < count; ++i)
+            list[i]->Render(cmd_list, LOD, false);
+        return;
+    }
+#ifdef USE_DX11
+    cmd_list.set_Geometry(list[0]->rm_geom);
+    cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, range.vBase, 0, range.vCount, range.iBase, range.prims, n);
+    cmd_list.stat.r.s_flora.add(range.vCount * n);
+#else
+    n = 0; // GL: экземпляров нет - все по одному ниже
+#endif
+    for (u32 i = n; i < count; ++i) // сверх kInstMax зовущий не даёт, но на всякий случай
+        list[i]->Render(cmd_list, LOD, false);
 }
 
 #define PCOPY(a) a = pFrom->a
@@ -241,6 +342,18 @@ void FTreeVisual_PM::Load(const char* N, IReader* data, u32 dwFlags)
         pSWI = RImplementation.getSWI(ID);
     }
 }
+FTreeVisual::DrawRange FTreeVisual_PM::draw_range(float LOD)
+{
+    int lod_id = last_lod;
+    if (LOD >= 0.f)
+    {
+        lod_id = iFloor((1.f - LOD) * float(pSWI->count - 1) + 0.5f);
+        last_lod = lod_id;
+    }
+    const FSlideWindow& SW = pSWI->sw[lod_id];
+    return {vBase, SW.num_verts, iBase + SW.offset, SW.num_tris};
+}
+
 void FTreeVisual_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
 {
     inherited::Render(cmd_list, LOD, use_fast_geo);

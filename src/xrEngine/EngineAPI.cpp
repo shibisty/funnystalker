@@ -168,6 +168,19 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         return;
     }
 
+    // net427: своп между модулями рендера (R4 <-> DG, R4 <-> GL) при загруженном уровне не поддержан. Обёртки
+    // renderer_rebuildable (шейдеры интерфейса, шрифты, следы, свет) живут в реестре своего модуля: после свопа
+    // объекты старого модуля остаются у игры и зовут его уже снесённый менеджер ресурсов - вылет 02.10 в
+    // UILoadingScreen::SetBackdrop -> render_dg::dxUIShader::create -> CResourceManager (свой DG -> R4). Из главного
+    // меню слой игры пересоздаётся целиком - там своп между модулями работает.
+    if (g_pGameLevel && selectedRenderer && target != selectedRenderer)
+    {
+        Msg("! renderer_switch: %s -> %s changes the renderer module - not supported with a level loaded yet "
+            "(renderer_rebuildable objects stay in the old module); switch in the main menu",
+            Console->GetString("renderer"), target_mode);
+        return;
+    }
+
     // Подложка на время свопа: имя текстуры и имя файла под ним.
     constexpr pcstr backdrop_texture = "renderer_switch_backdrop";
     constexpr pcstr backdrop_file = "renderer_switch_backdrop.dds";

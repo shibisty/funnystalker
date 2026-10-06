@@ -43,6 +43,10 @@ public:
     BOOL SceneMode;
 
     u32 iGPUNum;
+    // net431: найдено GPU на деле (SLI/CrossFire). iGPUNum - не меньше 2 (оригинал: запас точек синхронизации
+    // r__sync_point); а пул яркости (экспозиция) по iGPUNum на одной карте вёл две истории для чётных и нечётных
+    // кадров - экспозиция чуть разная через кадр. Пул яркости - по этому числу
+    u32 iGPUNumReal;
 
     // device format
     D3DFORMAT fTarget;

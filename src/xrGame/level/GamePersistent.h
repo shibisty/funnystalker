@@ -85,6 +85,7 @@ public:
     virtual void OnGameEnd();
 
     virtual void OnFrame();
+    void OnParticlesStage() override; // net408 (F1)
     virtual void OnEvent(EVENT E, u64 P1, u64 P2);
 
     virtual void UpdateGameType();

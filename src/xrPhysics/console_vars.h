@@ -36,4 +36,9 @@ struct XRPHYSICS_API ph_console
     static int ph_car_wheel_fix; // net253: мягкость контакта колеса машины по задумке (1) или как было (0)
     static float ph_wind; // net373 (W3): ветер мира по лёгким телам Jolt - множитель (0 - выкл)
     static float ph_wind_mass; // net373: тела тяжелее, кг, ветер не двигает
+    // net402 (T2): потоки решателя Jolt на xrJobs - 0: все потоки пула, 1: один (как было), N: не больше N;
+    // пул - когда бодрствующих тел не меньше ph_jolt_mt_bodies (на малом шаге раздача задач дороже)
+    static int ph_jolt_threads;
+    static int ph_jolt_mt_bodies;
+    static int ph_jolt_ab; // net403: замер - шаги, которым положен пул, по очереди на пуле и в один поток
 };

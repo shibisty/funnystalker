@@ -89,7 +89,7 @@ void World::update()
     Inputs in;
     in.day_seconds = env.GetGameTime();
     in.time_factor = env.fTimeFactor;
-    in.sun_elevation = -e.sun_dir.y; // sun_dir - от солнца
+    in.sun_elevation = e.celestial ? -e.sky_sun_dir.y : -e.sun_dir.y; // sun_dir - от солнца; net551: ночью там луна
     in.rain = e.rain_density;
     in.fog = e.fog_density;
     in.key_wind_velocity = e.wind_velocity;
@@ -97,6 +97,9 @@ void World::update()
     in.seed = m_seed;
     m_state = evaluate(m_climate, in, m_override);
     m_valid = true;
+    // net585: ветер мира - рендеру (облака DG плывут им)
+    env.CurrentEnv.world_wind_speed = m_state.wind_mean;
+    env.CurrentEnv.world_wind_dir = m_state.wind_direction;
 
     if (diag_enabled())
         report();
@@ -263,7 +266,9 @@ void World::report()
     const CEnvironment& env = g_pGamePersistent->Environment();
     u32 h, m, s;
     env.GetGameTime(h, m, s);
-    const float sun_deg = std::asin(std::clamp(-env.CurrentEnv.sun_dir.y, -1.f, 1.f)) * 57.2958f;
+    // net552: истинное солнце (при небесной механике sun_dir ночью - луна)
+    const Fvector& sd = env.CurrentEnv.celestial ? env.CurrentEnv.sky_sun_dir : env.CurrentEnv.sun_dir;
+    const float sun_deg = std::asin(std::clamp(-sd.y, -1.f, 1.f)) * 57.2958f;
     // net371: в точке камеры (у клиента - глаза игрока): «снаружи» и свет.
     Fvector eye = Device.vCameraPosition;
     const float out = outdoor_at(eye);

@@ -9,6 +9,21 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void fix_texture_name(pstr fn);
 
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+// net530: объёмный туман прозрачного (shaders/dg/dg_fog.h) - режим по смешиванию прохода, своя установка на проход
+namespace
+{
+class cl_dg_fog_mode : public R_constant_setup
+{
+    float mode;
+public:
+    explicit cl_dg_fog_mode(float m) : mode(m) {}
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, mode, 0.f, 0.f, 0.f); }
+};
+cl_dg_fog_mode g_dg_fog_blend(1.f), g_dg_fog_add(2.f), g_dg_fog_mul(3.f);
+} // namespace
+#endif
+
 void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BOOL bZwrite,
     BOOL bABlend, D3DBLEND abSRC, D3DBLEND abDST, BOOL aTest, u32 aRef)
 {
@@ -216,6 +231,45 @@ void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture, bool b_ps1x_Pr
 void CBlender_Compile::r_End()
 {
     SetMapping();
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+    // net530: шейдер прозрачного читает объёмный туман (dg_fog.h) - привязать его 3D-текстуру и выборку, если блендер
+    // (в т.ч. скрипт .s) этого не сделал, и режим наложения по смешиванию прохода
+    if (ref_constant F = ctable.get("s_dg_fog", ctable.dx9compatibility ? RC_dx11texture : u16(-1));
+        F && F->type == RC_dx11texture)
+    {
+        bool bound = false;
+        for (const auto& t : passTextures)
+            bound = bound || t.first == F->samp.index;
+        if (!bound)
+            passTextures.emplace_back(F->samp.index, ref_texture(RImplementation.Resources->_CreateTexture("$user$dg_fog")));
+        r_dx11Sampler("smp_rtlinear");
+        R_constant_setup* mode = &g_dg_fog_blend;
+        if (dg_blend_src == D3DBLEND_DESTCOLOR)
+            mode = &g_dg_fog_mul;
+        else if (dg_blend_dst == D3DBLEND_ONE)
+            mode = &g_dg_fog_add;
+        r_Constant("dg_fog_mode", mode);
+    }
+    // net537: таблица неба (атмосфера) - если шейдер её ждёт (sky2.ps, combine_1.ps); net542: и тон ЗП
+    const auto bind_user = [&](pcstr name, pcstr tex) {
+        ref_constant S = ctable.get(name, ctable.dx9compatibility ? RC_dx11texture : u16(-1));
+        if (!S || S->type != RC_dx11texture)
+            return;
+        bool bound = false;
+        for (const auto& t : passTextures)
+            bound = bound || t.first == S->samp.index;
+        if (!bound)
+            passTextures.emplace_back(S->samp.index, ref_texture(RImplementation.Resources->_CreateTexture(tex)));
+    };
+    bind_user("s_dg_sky", "$user$dg_sky");
+    bind_user("s_dg_sky_tone", "$user$dg_sky_tone");
+    bind_user("s_dg_clouds", "$user$dg_clouds"); // net549
+    bind_user("s_dg_cloud_shadow", "$user$dg_cloud_shadow"); // net558
+    bind_user("s_dg_stars", "$user$dg_stars"); // net557
+    bind_user("s_dg_star_cells", "$user$dg_star_cells");
+    bind_user("s_dg_epi", "$user$dg_epi"); // net583: эпиполярные лучи (combine_1.ps, sky2.ps)
+    bind_user("s_dg_moon", "sky\\dg_moon"); // net591: текстура луны (sky2.ps)
+#endif
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
     dest.T = RImplementation.Resources->_CreateTextureList(passTextures);

@@ -5,6 +5,7 @@
 #include "xrCore/_fbox.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/frame_census.h" // net400
 
 
 Fvector c_spatial_offset[8] = {
@@ -100,6 +101,8 @@ void SpatialBase::spatial_move()
         //*** check if we are supposed to correct it's spatial location
         if (spatial_inside())
             return; // ???
+        // net400 (T0): перестановка в пространственной базе (её обходит рендер) - в какой части кадра
+        frame_census::add_count("spatial_move", frame_census::section(), 1);
         spatial.space->remove(this);
         spatial.space->insert(this);
     }

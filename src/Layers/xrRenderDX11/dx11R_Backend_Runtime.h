@@ -359,6 +359,46 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
 }
 
+// net471: DrawIndexedInstanced - деревья DG экземплярами (FTreeVisual::RenderBatch)
+IC void CBackend::RenderInstanced(
+    D3DPRIMITIVETYPE T, u32 baseV, u32 /*startV*/, u32 countV, u32 startI, u32 PC, u32 instances)
+{
+    D3D_PRIMITIVE_TOPOLOGY Topology = TranslateTopology(T);
+    const u32 iIndexCount = GetIndexCount(T, PC);
+    stat.render.calls++;
+    stat.render.verts += countV * instances;
+    stat.render.polys += PC * instances;
+    ApplyPrimitieTopology(Topology);
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    ApplyVertexLayout();
+    StateManager.Apply();
+    constants.flush();
+    HW.get_context(context_id)->DrawIndexedInstanced(iIndexCount, instances, startI, baseV, 0);
+}
+
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+// net508 (G4.2): трава на GPU - число экземпляров и смещения в args (пишет вычислительный шейдер раскладки);
+// SRV вершинной стадии t8/t9 ставятся после SRVSManager.Apply (менеджер о них не знает) и снимаются после вызова
+IC void CBackend::RenderIndirectDG(ID3D11Buffer* args, u32 args_offset, ID3D11ShaderResourceView* vs_inst,
+    ID3D11ShaderResourceView* vs_base)
+{
+    stat.render.calls++;
+    ApplyPrimitieTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    ApplyVertexLayout();
+    StateManager.Apply();
+    constants.flush();
+    ID3D11DeviceContext* ctx = HW.get_context(context_id);
+    ID3D11ShaderResourceView* srv[2] = {vs_inst, vs_base};
+    ctx->VSSetShaderResources(8, 2, srv);
+    ctx->DrawIndexedInstancedIndirect(args, args_offset);
+    ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};
+    ctx->VSSetShaderResources(8, 2, none);
+}
+#endif
+
 IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
 {
     //  TODO: DX11: Remove triangle fan usage from the engine

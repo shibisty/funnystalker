@@ -479,6 +479,8 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
                 if (record_cmd)
                 {
                     cc->add_to_LRU((pcstr)last);
+                    if (xr_strcmp(first, "cfg_save") && xr_strcmp(first, "cfg_load"))
+                        m_cfg_dirty = true;
                 }
             }
         }
@@ -529,6 +531,12 @@ void CConsole::Hide()
     bVisible = false;
     reset_selected_tip();
     update_tips();
+    // net566: настройки, введённые в консоли, - сразу в user.ltx (иначе теряются, если выход не штатный)
+    if (m_cfg_dirty)
+    {
+        m_cfg_dirty = false;
+        Execute("cfg_save");
+    }
 
     Device.seqFrame.Remove(this);
     IR_Release();

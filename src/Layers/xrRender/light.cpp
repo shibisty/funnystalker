@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net400
 #include "Layers/xrRender/RenderHolderCounters.h"
 #include "light.h"
 
@@ -143,6 +144,8 @@ void light::renderer_rebuild()
 
 void light::set_active(bool a)
 {
+    if (a != bool(flags.bActive))
+        frame_census::add_count("light_set", frame_census::section(), 1); // net400 (T0): игра меняет свет
     if (a)
     {
         if (flags.bActive)
@@ -177,6 +180,7 @@ void light::set_position(const Fvector& P)
     if (position.similar(P, eps))
         return;
     position.set(P);
+    frame_census::add_count("light_set", frame_census::section(), 1); // net400
     spatial_move();
 }
 

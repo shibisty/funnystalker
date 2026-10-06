@@ -31,6 +31,12 @@ namespace frame_census
 XRCORE_API void add_time(const char* family, const char* name, std::uint64_t ns) noexcept;
 XRCORE_API void add_count(const char* family, const char* name, std::uint64_t value) noexcept;
 
+// net400 (T0, doc/threads_plan.md): часть кадра - кто читает и пишет состояние мира и когда. Литерал:
+// "move" (FrameMove: логика), "render" (стадия render), "other" (между ними, загрузка). Одна на все
+// потоки: воркер, который в это время работает на рендер, тоже попадает в "render".
+XRCORE_API void set_section(const char* name) noexcept;
+[[nodiscard]] XRCORE_API const char* section() noexcept;
+
 struct FrameTimes
 {
     std::uint64_t move_ns{};     // FrameMove: seqFrame (логика)

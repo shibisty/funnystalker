@@ -47,6 +47,13 @@ void render_sun_old::init()
     m_sun_cascades[2].size = 160;
     m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
 
+    // net453: R__NUM_SUN_CASCADES = 4 (новый путь DG) - здесь каскады дальше третьего не используются, но заданы
+    for (u32 i = 3; i < cascade_count; ++i)
+    {
+        m_sun_cascades[i].size = 400;
+        m_sun_cascades[i].bias = m_sun_cascades[i].size * fBias;
+    }
+
     // 	for( u32 i = 0; i < cascade_count; ++i )
     // 	{
     // 		m_sun_cascades[i].size = size;
@@ -170,6 +177,7 @@ void render_sun_old::far_build(R_dsgraph_structure& dsgraph, const CFrustum& cul
     dsgraph.o.view_pos = cull_COP;
     dsgraph.o.split_count = split_count;
     dsgraph.o.split_index = split_index;
+    dsgraph.o.proxy_geo = ps_r2_sun_proxy >= 1; // net379 (B3.2): дальний каскад - по прокси level.b3
     if (record)
     {
         s_casters.reserve(RImplementation.main_coarse_structure.size());
@@ -556,30 +564,22 @@ void render_sun_old::far_state_capture(far_state_t& st) const
 }
 
 // Годится ли карта, построенная для was, для кадра now; nullptr - годится, иначе причина
+// net338: fFOV/fASPECT камера сглаживает каждый кадр (CCameraManager::Update: x*dst + цель*src) - и в покое они
+// гуляют на единицу младшего разряда; допуск - в logic::far_state_miss. net341: сдвиг и поворот - раздельно.
+// net420: решение - logic/SunFarCache.h (xrTests: test_render_logic.cpp)
+logic::FarCacheParams render_sun_old::far_params()
+{
+    logic::FarCacheParams p;
+    p.interval = u32(std::max(ps_r2_sun_far_interval, 1));
+    p.move = ps_r2_sun_far_cache_move;
+    p.turn_deg = ps_r2_sun_far_cache_turn;
+    p.rt_arrays = RImplementation.o.support_rt_arrays;
+    return p;
+}
+
 pcstr render_sun_old::far_state_miss(const far_state_t& was, const far_state_t& now) const
 {
-    // net338: fFOV/fASPECT камера сглаживает каждый кадр (CCameraManager::Update: x*dst + цель*src) -
-    // и в покое они гуляют на единицу младшего разряда. Точное сравнение давало промах "state"
-    // на каждом ~5-м кадре (прогон 29.09: 0.2-0.3 промаха на кадр при любом интервале).
-    // Допуск 0.01 град / 1e-4 - на порядки меньше порога поворота; зум бинокля его проходит.
-    if (was.smap != now.smap)
-        return "state_smap";
-    if (was.flags != now.flags)
-        return "state_flags";
-    if (_abs(was.fov - now.fov) > 0.01f)
-        return "state_fov";
-    if (_abs(was.aspect - now.aspect) > 1e-4f * was.aspect)
-        return "state_aspect";
-    if (was.far_dist != now.far_dist)
-        return "state_far";
-    // net341: сдвиг и поворот - раздельно, чтобы видеть, что из них сбрасывает карту
-    if (was.cam_pos.distance_to_sqr(now.cam_pos) > _sqr(ps_r2_sun_far_cache_move))
-        return "camera_move";
-    if (was.cam_dir.dotproduct(now.cam_dir) < _cos(deg2rad(ps_r2_sun_far_cache_turn)))
-        return "camera_turn";
-    if (was.sun_dir.dotproduct(now.sun_dir) < _cos(deg2rad(0.1f)))
-        return "sun";
-    return nullptr;
+    return logic::far_state_miss(was, now, far_params());
 }
 
 // net341: насколько карта с матрицей combine покрывает то, что в этом кадре принимает тень
@@ -667,20 +667,10 @@ float render_sun_old::far_cover_extent(const Fmatrix& combine) const
 pcstr render_sun_old::far_cache_miss(u32 frame, const far_state_t& now, bool split)
 {
     far_cache_t& c = far_cache;
-    const u32 interval = u32(std::max(ps_r2_sun_far_interval, 1));
-    const bool gap = !c.valid || frame != c.last_frame + 1; // в прошлом кадре солнца не было
-    c.last_frame = frame;
-    pcstr miss = nullptr;
-    if (interval <= 1)
-        miss = "off";
-    else if (!RImplementation.o.support_rt_arrays)
-        miss = "no_rt_arrays"; // один слой на все каскады и прожекторы - прошлая карта затёрта
-    else if (gap)
-        miss = "gap";
-    else if (!split && frame - c.rendered_frame >= interval)
-        miss = "interval";
-    else
-        miss = far_state_miss(c.state, now);
+    const logic::FarCacheParams p = far_params();
+    const u32 interval = p.interval;
+    // net420: решение - logic::far_cache_miss (gap, интервал, состояние; last_frame обновляет)
+    pcstr miss = logic::far_cache_miss(c.valid, c.rendered_frame, c.last_frame, c.state, frame, now, split, p);
     if (frame_census::enabled())
     {
         frame_census::add_count("rp_sun_far", miss ? "cache_miss" : "cache_hit", 1);
@@ -778,7 +768,9 @@ void render_sun_old::render_sun()
         cover = far_cover_extent(sun->X.D[SE_SUN_FAR].combine);
     }
 
-    if (far_cache_miss(frame, now, split))
+    // net431 (RT3): в кадрах r__step_pair дальняя карта - целиком: готовая (или собранная по частям) могла
+    // строиться до повторов, из мира, который ещё двигался - тени листвы в А и Б разные
+    if (RImplementation.step_pair_active() || far_cache_miss(frame, now, split))
         far_render_full(dsgraph, frame, now);
     else if (split)
         far_cycle_step(dsgraph, frame, now, interval);
@@ -1000,6 +992,7 @@ void render_sun_old::render_sun_near()
         dsgraph.o.view_frustum = cull_frustum;
         dsgraph.o.view_pos = cull_COP;
         dsgraph.o.mt_calculate = o.mt_calc_enabled;
+        dsgraph.o.proxy_geo = ps_r2_sun_proxy >= 2; // net379 (B3.2): ближний - по прокси, только r2_sun_proxy 2
 
         // Fill the database
         dsgraph.build_subspace();

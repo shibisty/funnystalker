@@ -203,6 +203,54 @@ u32 SdkDumpSettings(pstr buffer, u32 size)
     return needed;
 }
 
+// net454: полный список команд консоли (с действиями) - автодополнение консоли SDK
+u32 SdkConsoleList(pstr buffer, u32 size)
+{
+    if (!Console)
+        return 0;
+
+    // табы и переводы строк в значении/справке ломают формат строки
+    const auto append_clean = [](xr_string& out, pcstr text)
+    {
+        for (pcstr c = text; c && *c; ++c)
+            out += (*c == '\t' || *c == '\n' || *c == '\r') ? ' ' : *c;
+    };
+
+    xr_string out;
+    out.reserve(96 * 1024);
+
+    for (const auto& [name, cmd] : Console->Commands)
+    {
+        // bEnabled - protected в IConsole_Command; правка общего заголовка пересобрала бы всё ради мелочи,
+        // а выключенных команд единицы - отдаём все
+        if (!cmd)
+            continue;
+
+        IConsole_Command::TStatus status{};
+        cmd->GetStatus(status);
+        IConsole_Command::TInfo info{};
+        cmd->Info(info);
+
+        out += name;
+        out += "\t";
+        out += SettingKind(cmd);
+        out += "\t";
+        append_clean(out, status);
+        out += "\t";
+        append_clean(out, info);
+        out += "\n";
+    }
+
+    const u32 needed = static_cast<u32>(out.size());
+    if (buffer && size)
+    {
+        const u32 count = std::min(needed, size - 1);
+        std::memcpy(buffer, out.data(), count);
+        buffer[count] = 0;
+    }
+    return needed;
+}
+
 // --- world ----------------------------------------------------------------
 
 namespace

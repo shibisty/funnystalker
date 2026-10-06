@@ -313,11 +313,21 @@ void CPHAICharacter::OnRender()
 
 namespace
 {
-bool jolt_npc_filter(u16 material, u64 user, void* ctx)
+bool jolt_npc_filter(ph::CharacterContactInfo& contact, void* ctx)
 {
+    const u16 material = contact.material;
+    const u64 user = contact.user;
     if (user) // тело (предмет Jolt, капсула персонажа) - упор; net282: кроме схваченного
-        return !ph_captured_by(static_cast<CPHAICharacter*>(ctx)->PhysicsRefObject(),
-            reinterpret_cast<ph::GeomData*>(uintptr_t(user))->ph_ref_object);
+    {
+        const ph::GeomData* data = reinterpret_cast<ph::GeomData*>(uintptr_t(user));
+        // net397: труп (рэгдолл) низко - насквозь, как у актёра: ИИ ведёт путь сквозь трупы
+        if (data->ragdoll && contact.height < ph::walk_through_height)
+        {
+            contact.walk_through = true;
+            return false;
+        }
+        return !ph_captured_by(static_cast<CPHAICharacter*>(ctx)->PhysicsRefObject(), data->ph_ref_object);
+    }
     if (material >= GMLib.CountMaterial())
         return true;
     const SGameMtl* m = GMLib.GetMaterialByIdx(material);

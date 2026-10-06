@@ -25,6 +25,8 @@
 #include "ui/game/UIGameCustom.h"
 #include "ui/UIDialogWnd.h"
 #include "utils/date_time.h"
+#include "xrEngine/world/Celestial.h" // net564: календарь
+#include "xrEngine/XR_IOConsole.h"
 #include "ai/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrPhysics/PHCommander.h"
@@ -1273,6 +1275,68 @@ bool __cdecl xrGameCommunityRelationSet(pcstr from, pcstr to, int value)
         return false;
 
     RELATION_REGISTRY().SetCommunityRelation(community_from.index(), community_to.index(), value);
+    return true;
+}
+
+// net564: дата мира = дата часов игры + env_date_offset (дни). Часы alife идут только вперёд,
+// поэтому установка даты: время суток - перемоткой вперёд (< суток), разница дней (в любую сторону) -
+// в сдвиг даты. Небо, луна, звёзды и сезоны берут дату мира.
+static int world_date_offset()
+{
+    int lo = 0, hi = 0;
+    return Console ? Console->GetInteger("env_date_offset", lo, hi) : 0;
+}
+
+static int game_day_number(u32& hours, u32& mins)
+{
+    u32 y = 0, mo = 0, d = 0, s = 0, ms = 0;
+    split_time(Level().GetGameTime(), y, mo, d, hours, mins, s, ms);
+    return world::sky::days_from_civil(int(y), int(mo), int(d));
+}
+
+bool __cdecl xrGameDateGet(u32* year, u32* month, u32* day, u32* hours, u32* mins)
+{
+    if (!g_pGameLevel || !Level().game)
+        return false;
+    u32 h = 0, mi = 0;
+    int y, m, d;
+    world::sky::civil_from_days(game_day_number(h, mi) + world_date_offset(), y, m, d);
+    if (year)
+        *year = u32(y);
+    if (month)
+        *month = u32(m);
+    if (day)
+        *day = u32(d);
+    if (hours)
+        *hours = h;
+    if (mins)
+        *mins = mi;
+    return true;
+}
+
+bool __cdecl xrGameDateSet(u32 year, u32 month, u32 day, u32 hours, u32 mins)
+{
+    if (!g_pGameLevel || !Level().Server || !ai().get_alife())
+        return false;
+    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hours > 23 || mins > 59)
+        return false;
+    u32 h = 0, mi = 0;
+    int game_day = game_day_number(h, mi);
+    // время суток - только вперёд, меньше суток; переход через полночь сдвигает день часов игры
+    int dm = int(hours * 60 + mins) - int(h * 60 + mi);
+    if (dm < 0)
+    {
+        dm += 1440;
+        ++game_day;
+    }
+    if (dm > 0)
+        change_game_time(0, u32(dm / 60), u32(dm % 60));
+    const int offset = world::sky::days_from_civil(int(year), int(month), int(day)) - game_day;
+    string64 cmd;
+    xr_sprintf(cmd, "env_date_offset %d", offset);
+    Console->Execute(cmd);
+    Msg("~ world date set: %04u-%02u-%02u %02u:%02u (offset %d days, clock +%d min)", year, month, day, hours, mins,
+        offset, dm);
     return true;
 }
 

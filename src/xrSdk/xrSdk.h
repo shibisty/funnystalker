@@ -313,6 +313,10 @@ XRSDK_API int xrsdk_env_override_get(void);
 // rewound - so "fast forward to 06:00" is an addition the host computes.
 XRSDK_API int xrsdk_time_get(unsigned* days, unsigned* hours, unsigned* mins);
 XRSDK_API int xrsdk_time_add(unsigned days, unsigned hours, unsigned mins);
+// net564: world calendar - any date, back or forward (the alife clock still only moves
+// forward: within 24 h for the time of day; the day difference goes to env_date_offset).
+XRSDK_API int xrsdk_date_get(unsigned* year, unsigned* month, unsigned* day, unsigned* hours, unsigned* mins);
+XRSDK_API int xrsdk_date_set(unsigned year, unsigned month, unsigned day, unsigned hours, unsigned mins);
 
 // Name of the loaded level, "" when none. Valid until the next call.
 XRSDK_API const char* xrsdk_level_name(void);
@@ -321,6 +325,10 @@ XRSDK_API const char* xrsdk_level_name(void);
 // xrEngine/SdkCamera.h for the format. Returns the size the dump needs;
 // call with a null buffer to size it first.
 XRSDK_API int xrsdk_settings_dump(char* buffer, int size);
+
+// net454: all console commands, actions included (autocomplete), as
+// "name \t kind \t value \t info" lines - see SdkConsoleList. Same contract.
+XRSDK_API int xrsdk_console_list(char* buffer, int size);
 
 // --- camera & capture -----------------------------------------------------
 //

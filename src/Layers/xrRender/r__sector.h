@@ -4,6 +4,7 @@
 
 #pragma once
 #include "xrCore/_fbox2.h"
+#include "Include/xrRender/RenderConfig.h" // net453: R__NUM_CONTEXTS
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -38,7 +39,9 @@ private:
 public:
     Fplane P;
     Fsphere S;
-    u32 marker;
+    // net453: метка обхода - своя у каждого контекста (обходы каскадов солнца, светов, дождя и основной идут
+    // параллельно; общая метка/списки сектора - гонка: чужие или очищенные посреди чтения пирамиды сектора)
+    u32 marker[R__NUM_CONTEXTS];
     BOOL bDualRender;
 
     void setup(const level_portal_data_t& data, const xr_vector<CSector*>& portals);
@@ -87,17 +90,25 @@ protected:
 
 public:
     xr_vector<CPortal*> m_portals;
-    xr_vector<CFrustum> r_frustums;
-    xr_vector<_scissor> r_scissors;
-    _scissor r_scissor_merged;
-    u32 r_marker;
+    // net453: результат обхода порталов - по контексту (см. CPortal::marker). Было общим на все контексты:
+    // параллельные обходы (4 каскада солнца + света + основной) чистили и дописывали r_frustums друг другу -
+    // статика сектора на кадр выпадала из карты тени (вагон без теней на кадр) и портилась куча (вылеты в add_static)
+    xr_vector<CFrustum> r_frustums[R__NUM_CONTEXTS];
+    xr_vector<_scissor> r_scissors[R__NUM_CONTEXTS];
+    _scissor r_scissor_merged[R__NUM_CONTEXTS];
+    u32 r_marker[R__NUM_CONTEXTS];
 
 public:
     // Main interface
     dxRender_Visual* root() { return m_root; }
     void setup(const level_sector_data_t& data, const xr_vector<CPortal*>& portals);
 
-    CSector() { m_root = nullptr; }
+    CSector()
+    {
+        m_root = nullptr;
+        for (auto& m : r_marker)
+            m = 0xffffffff;
+    }
     virtual ~CSector() = default;
 };
 
@@ -114,6 +125,7 @@ public:
 
 public:
     u32 i_marker; // input
+    u32 i_ctx{}; // net453: контекст обхода (dsgraph.context_id) - индекс состояния секторов и порталов
     u32 i_options; // input:	culling options
     Fvector i_vBase; // input:	"view" point
     Fmatrix i_mXFORM; // input:	4x4 xform

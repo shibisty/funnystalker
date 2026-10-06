@@ -70,6 +70,8 @@ private:
     float hemi_smooth;
     float sun_value;
     float sun_smooth;
+    float hemi_sky_value{0.5f}; // net536: видимость неба по лучам (до прибавки источников)
+    float hemi_sky_smooth{0.5f};
 
     Fvector approximate;
 
@@ -88,6 +90,7 @@ public:
     };
     virtual float get_luminocity_hemi() { return get_hemi(); }
     virtual float* get_luminocity_hemi_cube() { return hemi_cube_smooth; }
+    float get_luminocity_env() override; // net536
     void add(light* L);
     void update(IRenderable* O);
     void update_smooth(IRenderable* O = nullptr);

@@ -16,6 +16,7 @@ public:
     virtual void OnEvent(NET_Packet& P, u16 type);
     virtual void ReloadMagazine();
     virtual void Load(LPCSTR section);
+    bool DiscardMagOnReloadDefault() const override { return false; } // net383: гранатомёт, не рожок
     virtual void switch2_Fire();
     virtual void FireTrace(const Fvector& P, const Fvector& D);
     virtual void on_a_hud_attach();

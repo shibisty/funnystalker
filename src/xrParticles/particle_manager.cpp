@@ -232,6 +232,18 @@ void CParticleManager::GetParticles(int effect_id, Particle*& particles, u32& cn
     cnt = pe->p_count;
 }
 
+// net410 (F3): частицы, посчитанные вне PAPI (частицы событий игры), - в буфер эффекта для отрисовки
+void CParticleManager::SetParticles(int effect_id, const Particle* src, u32 cnt)
+{
+    ParticleEffect* pe = GetEffectPtr(effect_id);
+    if (cnt > pe->max_particles)
+        pe->Resize(cnt);
+    cnt = std::min(cnt, pe->max_particles);
+    if (cnt)
+        std::memcpy(pe->particles, src, sizeof(Particle) * cnt);
+    pe->p_count = cnt;
+}
+
 u32 CParticleManager::GetParticlesCount(int effect_id)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);

@@ -5,6 +5,32 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void fix_texture_name(pstr fn);
 
+#ifdef XR_RENDER_DG
+// net486: кожа - лица людей (act\act_face*, act\act_faces*), без противогазов и стёкол шлемов. Материал .thm
+// для этого не годится: у части лиц 0, у части 1 (и 1 - у стекла шлема)
+static bool dg_is_skin(pcstr texture)
+{
+    string256 t;
+    xr_strcpy(t, texture);
+    for (char* p = t; *p; ++p)
+    {
+        *p = char(tolower(*p));
+        if (*p == '/')
+            *p = '\\';
+    }
+    if (strstr(t, "act\\act_face"))
+        return !strstr(t, "mask") && !strstr(t, "glass");
+    // net496: голокожие мутанты - кровосос, слепой пёс, псевдогигант, плоть, химера, тушкан (у прочих одежда или
+    // шерсть); зубы, шерсть, решётки - не кожа
+    static constexpr pcstr mutants[] = {"act\\act_krovosos", "act\\act_dog_red", "act\\act_dogs_",
+        "act\\act_psevdogigant", "act\\act_plot", "act\\act_himera", "act\\act_tushkan"};
+    for (pcstr m : mutants)
+        if (strstr(t, m))
+            return !strstr(t, "teeth") && !strstr(t, "fur") && !strstr(t, "grill");
+    return false;
+}
+#endif
+
 void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOOL _aref, LPCSTR _detail_replace,
     bool DO_NOT_FINISH)
 {
@@ -106,12 +132,35 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         xr_strcat(ps, "-hq");
     }
 
+#ifdef XR_RENDER_DG
+    // net486/489: кожа - и для пути с тесселяцией (модели с models\model_pn - герой и др.: net486 их пропускал)
+    const bool dg_skin = RImplementation.o.dg_gbuffer && 0 == xr_strcmp(_vspec, "model") && dg_is_skin(fname);
+    // net487: диагностика - какие текстуры моделей похожи на лица/головы и что решено
+    if (0 == xr_strcmp(_vspec, "model"))
+    {
+        string256 low;
+        xr_strcpy(low, fname);
+        for (char* p = low; *p; ++p)
+            *p = char(tolower(*p));
+        if (dg_skin || strstr(low, "face") || strstr(low, "head") || strstr(low, "hero")) // net496: и мутанты
+            Msg("~ dg: skin? model texture '%s' -> %s (ps %s%s)", fname, dg_skin ? "skin" : "no", ps,
+                (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0) ? ", tess" : "");
+    }
+#endif
+
 // Uber-construct
 #if defined(USE_DX11)
     if (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0)
     {
         char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
         char params[256] = "(";
+#ifdef XR_RENDER_DG
+        if (dg_skin) // net489
+        {
+            RImplementation.addShaderOption("DG_SKIN", "1");
+            xr_strcat(params, "DG_SKIN,");
+        }
+#endif
 
         if (C.TessMethod == CBlender_Compile::TESS_PN || C.TessMethod == CBlender_Compile::TESS_PN_HM)
         {
@@ -171,7 +220,19 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     }
     else
     {
-        C.r_Pass(vs, ps, FALSE);
+#ifdef XR_RENDER_DG
+        // net486: кожа - тот же пиксельный шейдер с DG_SKIN (бит 14 rt_Normal.w, свет - lmodel.h); имя с "(...)" -
+        // отдельный шейдер в кэше, файл тот же
+        if (dg_skin)
+        {
+            RImplementation.addShaderOption("DG_SKIN", "1");
+            xr_strcat(ps, "(DG_SKIN,)");
+            C.r_Pass(vs, ps, FALSE);
+            RImplementation.clearAllShaderOptions();
+        }
+        else
+#endif
+            C.r_Pass(vs, ps, FALSE);
     }
     // C.r_Sampler("s_base", C.L_textures[0], false, D3DTADDRESS_WRAP,
     // D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,

@@ -56,4 +56,10 @@ private:
     void load_foot_bones(CInifile::Sect& data);
 
     float get_blend_time();
+
+public:
+    // net461: фаза шага по анимации ног (та же шкала, что звук шагов): u - доля пути от прошлого шага до
+    // следующего (0 - нога только что встала), leg - нога прошлого шага, period - время между шагами, с.
+    // false - шагов нет (стоит, анимация без параметров шагов)
+    bool step_phase(float& u, u32& leg, float& period);
 };

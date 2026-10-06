@@ -269,6 +269,7 @@ void CHelicopter::DieHelicopter()
 
         /// PPhysicsShell()=P_build_Shell	(this,false);
         PPhysicsShell()->EnabledCallbacks(TRUE);
+        ph_contact_callback_after_step(CollisionCallbackDead); // net402 (T2): m_ready_explode - после шага Jolt
         PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackDead);
         PPhysicsShell()->set_ContactCallback(ContactShotMark);
     }

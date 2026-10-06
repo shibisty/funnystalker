@@ -3,6 +3,10 @@
 #include "dx113DFluidBlenders.h"
 #include "dx113DFluidData.h"
 #include "dx113DFluidGrid.h"
+
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
 #include "dx113DFluidRenderer.h"
 #include "dx113DFluidObstacles.h"
 #include "dx113DFluidEmitters.h"
@@ -196,6 +200,9 @@ void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_D
 
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &pRT));
+#ifdef XR_RENDER_DG
+    xray::render::dg::wrap_texture(pRT); // net425: обёртка Diligent
+#endif
     // Create the render target view
     D3D_RENDER_TARGET_VIEW_DESC DescRT;
     DescRT.Format = TexDesc.Format;

@@ -72,7 +72,12 @@ struct Visual
     std::vector<SlideWindow> fast_swi; // OGF_FASTPATH / OGF_SWIDATA
     u32 swi_container{ ~0u };          // OGF_SWICONTAINER (деревья PM): индекс в SWI уровня
     std::vector<u32> children;         // OGF_CHILDREN_L
+    float tree_xform[16]{};            // net389: OGF_TREEDEF2 (деревья) - матрица экземпляра (Fmatrix)
+    bool has_tree_xform{};
 };
+
+// net389: наибольший масштаб матрицы экземпляра дерева (длина осей i, j, k); 1 - не дерево.
+float tree_scale(const Visual& v);
 
 struct Level
 {
@@ -86,6 +91,8 @@ struct VertexBuffer
     u32 count{};
     u32 stride{};
     u32 position_offset{}; // D3DDECLUSAGE_POSITION, float3
+    u32 uv_offset{};       // net390: D3DDECLUSAGE_TEXCOORD 0 (uv_type - D3DDECLTYPE: FLOAT2 1, SHORT2 6, SHORT4 7)
+    u8 uv_type{ 0xFF };    // 0xFF - нет
     const u8* data{};      // внутри байтов файла - файл должен жить, пока жив Geometry
 };
 
@@ -101,6 +108,10 @@ bool parse_geometry(Span file, Geometry& out, std::string& error);
 
 // Позиция вершины i буфера (без выравнивания - через memcpy).
 void vertex_position(const VertexBuffer& vb, u32 i, float out[3]);
+
+// net390: UV вершины i (первая пара TEXCOORD 0). short-форматы умножаются на short_scale (деревья:
+// 1 / FTreeVisual_quant = 1/2048, как consts в tree-шейдерах). false - UV нет или формат другой.
+bool vertex_uv(const VertexBuffer& vb, u32 i, float short_scale, float out[2]);
 
 // Окно, из которого строится прокси видимого: быстрый путь, если он есть (и fast != nullptr), для
 // progressive - полное окно SWI (sw[0]). false - у видимого нет своей геометрии (иерархия, LOD) или

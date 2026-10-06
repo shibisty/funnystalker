@@ -4,6 +4,9 @@
 #include "Include/xrEngine/ThunderboltData.h"
 #include "dxThunderboltDescRender.h"
 #include "dxLensFlareRender.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net585: молния - только под облаками DG
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -34,6 +37,23 @@ void dxThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(dxThunderbol
 void dxThunderboltRender::Render(ThunderboltData& owner)
 {
     VERIFY(owner.current);
+
+#ifdef XR_RENDER_DG
+    // net585: облака DG есть, а над точкой удара ясно (пропускание > 0,85) - разряд не рисуем: молния из ясного неба
+    if (g_dg_clouds[0] > 0.f)
+    {
+        const float t = dg::cloud_shadow_at(owner.lightning_center.x, owner.lightning_center.z);
+        if (t > 0.85f)
+            return;
+    }
+    // net575: молния этого кадра - облакам DG (вспышка внутри облака над точкой удара); только сборка DG (R4 и GL
+    // этих переменных не имеют)
+    g_dg_bolt[0] = owner.lightning_center.x;
+    g_dg_bolt[1] = owner.lightning_center.y;
+    g_dg_bolt[2] = owner.lightning_center.z;
+    g_dg_bolt[3] = owner.lightning_phase;
+    g_dg_bolt[4] = float(RHost().Frame().dwFrame & 0xFFFFFF);
+#endif
 
     // lightning model
     float dv = owner.lightning_phase * 0.5f;

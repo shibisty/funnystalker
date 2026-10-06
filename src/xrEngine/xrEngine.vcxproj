@@ -96,6 +96,8 @@
     <ClInclude Include="StringTable\StringTable.h" />
     <ClInclude Include="world\World.h" />
     <ClInclude Include="world\WorldModel.h" />
+    <ClInclude Include="world\FireModel.h" />
+    <ClInclude Include="world\Celestial.h" />
     <ClInclude Include="Text_Console.h" />
     <ClInclude Include="thunderbolt.h" />
     <ClInclude Include="vis_common.h" />

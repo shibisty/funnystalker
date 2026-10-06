@@ -20,6 +20,12 @@ struct cascade
     float size;
     float bias;
     bool reset_chain;
+    // net453: кэш каскада (render_phase_sun.cpp) - когда и откуда рисован последний раз
+    u32 cache_frame{ u32(-1) };
+    Fvector cache_pos{};
+    Fvector cache_dir{};
+    Fvector cache_sun{};
+    bool skip{}; // в этом кадре не рисуется - карта и xform прошлые
 };
 
 } // namespace sun

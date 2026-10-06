@@ -18,6 +18,10 @@ add_executable(xrTests
     test_sound_probe.cpp
     test_sound_reverb.cpp
     test_world.cpp # net370: модель мира
+    test_fire.cpp # net411: модель горения (F7)
+    test_noise.cpp # net547: процедурный шум (3.13)
+    test_celestial.cpp # net551: солнце и луна
+    test_render_logic.cpp # net420: логика рендера без устройства (RT1)
     test_assets.cpp # net378: конвейер ресурсов (прокси статики)
     ../xrSound/SoundRender_Reverb.cpp
     ../xrSound/SoundRender_Echo.cpp
@@ -47,6 +51,12 @@ target_link_libraries(xrTests
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )
+
+# net421 (RT2): устройство WARP + Diligent - только Windows
+if (WIN32)
+    target_sources(xrTests PRIVATE test_render_device.cpp ../Layers/xrRenderPC_DG/dg_buffers.cpp ../Layers/xrRenderPC_DG/dg_textures.cpp) # net422/424: + реестры буферов и текстур DG
+    target_link_libraries(xrTests PRIVATE xrDiligent)
+endif()
 
 # Заголовки xrGame/mp - со строгими флагами каталога mp/ (см. xrGame/CMakeLists.txt).
 set_source_files_properties(test_mp_core.cpp test_protocol.cpp test_intent_rules.cpp test_pda.cpp test_diag.cpp test_world_sound.cpp PROPERTIES COMPILE_OPTIONS "${XRAY_MP_STRICT_OPTIONS}")

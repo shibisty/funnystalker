@@ -11,8 +11,16 @@
 #include "xrPhysics/jolt/VehicleTuning.h" // net301
 #include "xrCDB/xrCDB.h" // CDB::TRI
 
+#include <algorithm> // net404
+#include <atomic> // net402
+#include <cstdio> // net404
 #include <chrono>
 #include <cmath>
+#include <condition_variable> // net402
+#include <deque> // net402
+#include <mutex> // net402
+#include <set> // net402
+#include <thread> // net402
 #include <cstdlib>
 #include <fstream>
 #include <random>
@@ -1049,7 +1057,7 @@ TEST_CASE("character: filter lets it through passable, capsule resizes")
     world->create_body(bush);
     world->step(ph_dt);
     Walker w(*world, {0.f, 0.f, 0.f});
-    w.cv->set_filter([](u16 material, u64, void*) { return material != 7; }, nullptr);
+    w.cv->set_filter([](CharacterContactInfo& c, void*) { return c.material != 7; }, nullptr);
     w.in.wish_dir = {1.f, 0.f, 0.f};
     w.in.wish_speed = 3.8f;
     for (int i = 0; i < 300; ++i)
@@ -2548,4 +2556,553 @@ TEST_CASE("vehicle: Niva - side push (roll-over) and a slope")
         if (deg <= 25.f) // на 25° - до верха склона (12.7 м)
             CHECK(top_y > 12.f);
     }
+}
+
+// net395: медленный шаг (назад в прицеле и в приседе - 0.95 м/с) набирает свою скорость: пол трения
+// stop_speed - только при остановке (без клавиш); остановка с бега - как была.
+TEST_CASE("move: slow walk reaches its speed, stop without keys is quick (net395)")
+{
+    ph::MoveParams p;
+    ph::MoveOutcome out;
+    const auto speed = [](const ph::MoveState& s) { return std::sqrt(s.velocity.x * s.velocity.x + s.velocity.z * s.velocity.z); };
+    for (const float wish : { 0.5f, 0.95f, 1.2f, 1.9f, 3.8f })
+    {
+        ph::MoveState st;
+        st.on_ground = true;
+        ph::MoveInput in;
+        in.wish_dir.set(0.f, 0.f, -1.f);
+        in.wish_speed = wish;
+        for (int i = 0; i < 50; ++i) // 0.5 с
+            ph::move_begin(st, in, p, 0.01f, out);
+        CHECK_MESSAGE(speed(st) >= 0.9f * wish, "wish " << wish << " m/s, got " << speed(st));
+        CHECK(speed(st) <= wish + 1e-3f);
+    }
+    // бег 3.8 м/с, клавиши отпущены - за 0.4 с почти стоит (пол трения stop_speed на месте)
+    ph::MoveState st;
+    st.on_ground = true;
+    st.velocity.set(3.8f, 0.f, 0.f);
+    ph::MoveInput none;
+    for (int i = 0; i < 40; ++i)
+        ph::move_begin(st, none, p, 0.01f, out);
+    CHECK(speed(st) < 0.5f);
+}
+
+// net397: труп (рэгдолл ~80 кг, user - метка «рэгдолл») поперёк дороги. Персонаж проходит
+// насквозь и пинает руки-ноги (было: упирался и стоял, замер 01.10 - 1.8-2.4 с из 3 у трупа);
+// высокое тело-рэгдолл (выше walk_through_height) - упор.
+namespace
+{
+constexpr u64 ragdoll_user = 42;
+std::vector<BodyId> add_corpse(IWorld& world, float x0)
+{
+    std::vector<BodyId> parts;
+    const float h = 0.70710678f;
+    Fquaternion along_x, along_z, none;
+    along_x.x = 0.f, along_x.y = 0.f, along_x.z = h, along_x.w = h; // 90° вокруг Z: ось Y капсулы - по X
+    along_z.x = h, along_z.y = 0.f, along_z.z = 0.f, along_z.w = h; // 90° вокруг X: ось Y - по Z
+    none.x = none.y = none.z = 0.f, none.w = 1.f;
+    const auto part = [&](ShapeType t, float r, float hh, const Fvector& p, const Fquaternion& q, float mass) {
+        RigidDesc d;
+        SubShape s;
+        s.shape = t;
+        s.radius = r;
+        s.half_height = hh;
+        s.rotation = q;
+        d.shapes.push_back(s);
+        d.position = p;
+        d.mass = mass;
+        d.friction = 1.f;
+        d.group = 9;
+        d.user = ragdoll_user;
+        parts.push_back(world.create_rigid(d));
+        return parts.back();
+    };
+    // на спине вдоль X, голова к персонажу, руки в стороны
+    const BodyId head = part(ShapeType::sphere, 0.12f, 0.f, {x0 + 0.12f, 0.12f, 0.f}, none, 6.f);
+    const BodyId torso = part(ShapeType::capsule, 0.16f, 0.22f, {x0 + 0.62f, 0.16f, 0.f}, along_x, 40.f);
+    const BodyId arm_l = part(ShapeType::capsule, 0.06f, 0.28f, {x0 + 0.42f, 0.06f, 0.5f}, along_z, 5.f);
+    const BodyId arm_r = part(ShapeType::capsule, 0.06f, 0.28f, {x0 + 0.42f, 0.06f, -0.5f}, along_z, 5.f);
+    const BodyId leg_l = part(ShapeType::capsule, 0.08f, 0.38f, {x0 + 1.5f, 0.08f, 0.13f}, along_x, 12.f);
+    const BodyId leg_r = part(ShapeType::capsule, 0.08f, 0.38f, {x0 + 1.5f, 0.08f, -0.13f}, along_x, 12.f);
+    const auto joint = [&](BodyId child, const Fvector& at) {
+        JointDesc jd;
+        jd.body1 = torso;
+        jd.body2 = child;
+        jd.type = JointType::full;
+        jd.anchor = at;
+        jd.axis0.set(0.f, 0.f, 1.f);
+        jd.axis2.set(1.f, 0.f, 0.f);
+        jd.limits[0] = {true, -0.8f, 0.8f};
+        jd.limits[1] = {true, -0.5f, 0.5f};
+        jd.limits[2] = {true, -0.5f, 0.5f};
+        jd.friction = 2.f;
+        world.create_joint(jd);
+    };
+    joint(head, {x0 + 0.24f, 0.14f, 0.f});
+    joint(arm_l, {x0 + 0.42f, 0.12f, 0.2f});
+    joint(arm_r, {x0 + 0.42f, 0.12f, -0.2f});
+    joint(leg_l, {x0 + 1.0f, 0.12f, 0.13f});
+    joint(leg_r, {x0 + 1.0f, 0.12f, -0.13f});
+    return parts;
+}
+
+// фильтр как у актёра и НПС: рэгдолл ниже walk_through_height - насквозь с пинком
+bool ragdoll_walk_through(CharacterContactInfo& c, void*)
+{
+    if (c.user == ragdoll_user && c.height < walk_through_height)
+    {
+        c.walk_through = true;
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+TEST_CASE("character: walks through a corpse, kicks its limbs; a tall ragdoll body blocks (net397)")
+{
+    for (const float speed : {1.9f, 3.8f})
+        for (const float side : {0.f, 0.45f}) // вдоль тела и по руке
+        {
+            WorldDesc wd;
+            wd.gravity.set(0.f, -19.62f, 0.f);
+            auto world = create_jolt_world(wd);
+            add_ground(*world);
+            const std::vector<BodyId> corpse = add_corpse(*world, 2.f);
+            for (int i = 0; i < 60; ++i) // улечься
+                world->step(ph_dt);
+            std::vector<Fvector> rest;
+            for (BodyId b : corpse)
+                rest.push_back(position(*world, b));
+            Walker w(*world, {0.f, 0.f, side});
+            w.cv->set_filter(&ragdoll_walk_through, nullptr);
+            w.in.wish_dir = {1.f, 0.f, 0.f};
+            w.in.wish_speed = speed;
+            float stuck = 0.f, top = 0.f;
+            for (int i = 0; i < 300; ++i) // 3 с
+            {
+                const float x0 = w.pos().x;
+                w.step();
+                world->step(ph_dt);
+                top = std::max(top, w.pos().y);
+                if (x0 > 1.f && x0 < 4.f && w.pos().x - x0 < 0.5f * speed * ph_dt) // у трупа (разгон - до 1 м)
+                    stuck += ph_dt;
+            }
+            run(*world, 2.f); // труп успокаивается
+            float moved_max = 0.f, torso_moved = 0.f, v_max = 0.f;
+            for (size_t i = 0; i < corpse.size(); ++i)
+            {
+                const float m = Fvector().sub(position(*world, corpse[i]), rest[i]).magnitude();
+                moved_max = std::max(moved_max, m);
+                if (i == 1)
+                    torso_moved = m;
+                Fvector v;
+                world->get_linear_velocity(corpse[i], v);
+                v_max = std::max(v_max, v.magnitude());
+                CHECK(position(*world, corpse[i]).y > 0.f); // не провалилось
+            }
+            MESSAGE("speed " << speed << " side " << side << ": x " << w.pos().x << ", stuck " << stuck << " s, top "
+                             << top << "; corpse: limb moved " << moved_max << " m, torso " << torso_moved
+                             << " m, v after 2 s " << v_max);
+            CHECK(w.pos().x > 3.f * speed * 0.9f - 0.5f); // шёл почти без задержки
+            CHECK(stuck < 0.1f);
+            CHECK(top < 0.02f); // по земле, не по телу
+            CHECK(torso_moved < 0.5f); // торс не тащит за собой
+            CHECK(v_max < 0.1f); // успокоился, не дрожит
+        }
+
+    // высокое тело-рэгдолл (туша, груда) - упор
+    {
+        WorldDesc wd;
+        wd.gravity.set(0.f, -19.62f, 0.f);
+        auto world = create_jolt_world(wd);
+        add_ground(*world);
+        RigidDesc d;
+        SubShape s;
+        s.shape = ShapeType::box;
+        s.half_extents.set(0.5f, 0.6f, 2.f);
+        d.shapes.push_back(s);
+        d.position.set(2.5f, 0.6f, 0.f);
+        d.mass = 600.f;
+        d.friction = 1.f;
+        d.user = ragdoll_user;
+        world->create_rigid(d);
+        world->step(ph_dt);
+        Walker w(*world, {0.f, 0.f, 0.f});
+        w.cv->set_filter(&ragdoll_walk_through, nullptr);
+        w.in.wish_dir = {1.f, 0.f, 0.f};
+        w.in.wish_speed = 3.8f;
+        for (int i = 0; i < 200; ++i)
+        {
+            w.step();
+            world->step(ph_dt);
+        }
+        MESSAGE("tall ragdoll body 1.2 m: x " << w.pos().x);
+        CHECK(w.pos().x < 2.f);
+    }
+}
+
+// net402 (T2, doc/threads_plan.md): задачи шага Jolt на чужом пуле (в игре - xrJobs). Пул теста - очередь
+// с потоками; help - выполнить одну задачу (ждущий мир при разрушении и при нехватке задач)
+namespace
+{
+class TestPool
+{
+public:
+    explicit TestPool(int threads)
+    {
+        for (int i = 0; i < threads; ++i)
+            m_threads.emplace_back([this] { loop(); });
+    }
+    ~TestPool()
+    {
+        {
+            std::lock_guard lock(m_lock);
+            m_quit = true;
+        }
+        m_cv.notify_all();
+        for (std::thread& t : m_threads)
+            t.join();
+        while (run_one())
+        {
+        }
+    }
+    JobRunner runner()
+    {
+        JobRunner r;
+        r.ctx = this;
+        r.dispatch = [](void (*fn)(void*), void* arg, void* ctx) { static_cast<TestPool*>(ctx)->push(fn, arg); };
+        r.help = [](void* ctx) {
+            if (!static_cast<TestPool*>(ctx)->run_one())
+                std::this_thread::yield();
+        };
+        return r;
+    }
+    std::atomic<u64> executed{0};
+
+private:
+    struct Item
+    {
+        void (*fn)(void*);
+        void* arg;
+    };
+    void push(void (*fn)(void*), void* arg)
+    {
+        {
+            std::lock_guard lock(m_lock);
+            m_queue.push_back({fn, arg});
+        }
+        m_cv.notify_one();
+    }
+    bool run_one()
+    {
+        Item it;
+        {
+            std::lock_guard lock(m_lock);
+            if (m_queue.empty())
+                return false;
+            it = m_queue.front();
+            m_queue.pop_front();
+        }
+        it.fn(it.arg);
+        ++executed;
+        return true;
+    }
+    void loop()
+    {
+        for (;;)
+        {
+            Item it;
+            {
+                std::unique_lock lock(m_lock);
+                m_cv.wait(lock, [this] { return m_quit || !m_queue.empty(); });
+                if (m_queue.empty())
+                    return;
+                it = m_queue.front();
+                m_queue.pop_front();
+            }
+            it.fn(it.arg);
+            ++executed;
+        }
+    }
+    std::vector<std::thread> m_threads;
+    std::mutex m_lock;
+    std::condition_variable m_cv;
+    std::deque<Item> m_queue;
+    bool m_quit{};
+};
+
+// Хук как Decide игры: трение и отскок по материалам пары, «проходимое» - насквозь; потоки,
+// с которых его звали
+struct HookLog
+{
+    std::atomic<u32> calls{0};
+    std::mutex lock;
+    std::set<std::thread::id> threads;
+};
+void pool_hook(ContactEvent& e, void* user)
+{
+    auto& log = *static_cast<HookLog*>(user);
+    ++log.calls;
+    {
+        std::lock_guard l(log.lock);
+        log.threads.insert(std::this_thread::get_id());
+    }
+    if (e.material1 == 9 || e.material2 == 9)
+    {
+        e.accept = false;
+        return;
+    }
+    e.friction = 0.4f + 0.1f * float((e.material1 + e.material2) % 5);
+    e.restitution = (e.material1 == 3 && e.material2 == 3) ? 0.3f : 0.f;
+}
+
+struct PoolRun
+{
+    std::vector<u64> hashes;
+    double step_ms{};
+    u32 threads{};
+    u32 hook_threads{};
+    u32 calls{};
+};
+
+// Тяжёлая сцена: куча ящиков (много островов и касаний), 4 цепочки «рэгдолла» на суставах,
+// шары с толчками, проходимые ящики (хук отклоняет касание)
+PoolRun simulate_on(int pool_threads, int steps)
+{
+    PoolRun r;
+    HookLog log;
+    TestPool pool(pool_threads > 1 ? pool_threads - 1 : 0); // ждущий поток - тоже работник
+    {
+        auto world = create_jolt_world({});
+        world->set_contact_hook(&pool_hook, &log);
+        if (pool_threads > 1)
+        {
+            const JobRunner runner = pool.runner();
+            world->set_jobs(&runner, u32(pool_threads));
+        }
+        add_ground(*world);
+        for (int x = 0; x < 8; ++x)
+            for (int z = 0; z < 8; ++z)
+                for (int y = 0; y < 5; ++y)
+                {
+                    BodyDesc d;
+                    d.shape = ShapeType::box;
+                    d.half_extents = {0.2f, 0.2f, 0.2f};
+                    d.position = {float(x) * 1.5f - 6.f, 0.2f + y * 0.41f, float(z) * 1.5f - 6.f};
+                    d.mass = 5.f + float((x + y + z) % 4);
+                    d.material = u16((x * 7 + y * 3 + z) % 11); // 9 - проходимый
+                    world->create_body(d);
+                }
+        for (int c = 0; c < 4; ++c)
+        {
+            std::vector<BodyId> limbs;
+            Fvector top{float(c) * 2.f - 3.f, 4.f, 9.f};
+            for (int i = 0; i < 6; ++i)
+            {
+                const BodyId limb = add_limb(*world, 20 + c, top);
+                if (!limbs.empty())
+                {
+                    JointDesc jd;
+                    jd.body1 = limbs.back();
+                    jd.body2 = limb;
+                    jd.type = JointType::full;
+                    jd.anchor = top;
+                    jd.axis0.set(0.f, 0.f, 1.f);
+                    jd.axis2.set(0.f, 1.f, 0.f);
+                    jd.limits[0] = {true, -0.7f, 0.7f};
+                    jd.limits[1] = {true, -0.5f, 0.5f};
+                    jd.limits[2] = {true, -0.3f, 0.3f};
+                    jd.friction = 0.5f;
+                    world->create_joint(jd);
+                }
+                limbs.push_back(limb);
+                top.y -= 0.4f;
+            }
+            world->add_impulse(limbs.front(), Fvector{3.f - c, 0.f, 1.f + c});
+        }
+        for (int i = 0; i < 40; ++i)
+        {
+            BodyDesc d;
+            d.shape = ShapeType::sphere;
+            d.radius = 0.15f;
+            d.position = {float(i % 8) * 1.5f - 6.f, 5.f + float(i / 8) * 0.5f, float(i % 5) * 1.5f - 6.f};
+            d.mass = 3.f;
+            d.material = 3;
+            const BodyId id = world->create_body(d);
+            world->add_impulse(id, {float(i % 7) - 3.f, -5.f, float(i % 3) - 1.f});
+        }
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < steps; ++i)
+        {
+            world->step(dt);
+            r.threads = world->stats().threads;
+            if (i % 100 == 99)
+                r.hashes.push_back(world->state_hash());
+        }
+        r.step_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / steps;
+    } // мир - до пула: ждёт свои задачи в очереди пула
+    r.hook_threads = u32(log.threads.size());
+    r.calls = log.calls.load();
+    return r;
+}
+} // namespace
+
+TEST_CASE("physics: step on a job pool - same state as one thread, contact hook from several threads (net402)")
+{
+    constexpr int steps = 600;
+    const PoolRun one = simulate_on(1, steps);
+    const PoolRun four = simulate_on(4, steps);
+    const PoolRun four_again = simulate_on(4, steps);
+    const PoolRun two = simulate_on(2, steps);
+    MESSAGE("1 thread " << one.step_ms << " ms/step, 4 threads " << four.step_ms << " ms/step; hook calls "
+                        << one.calls << " / " << four.calls << ", hook threads " << one.hook_threads << " / "
+                        << four.hook_threads);
+    REQUIRE(one.hashes.size() == size_t(steps / 100));
+    CHECK(one.threads == 1);
+    CHECK(four.threads == 4);
+    CHECK(two.threads == 2);
+    CHECK(one.hook_threads == 1);
+    CHECK(four.hook_threads > 1); // колбэк в самом деле зовут несколько потоков
+    CHECK(one.calls == four.calls);
+    // детерминизм Jolt: число потоков не меняет результат
+    CHECK(four.hashes == one.hashes);
+    CHECK(four_again.hashes == one.hashes);
+    CHECK(two.hashes == one.hashes);
+}
+
+TEST_CASE("physics: set_jobs - switch pool and back to one thread between steps (net402)")
+{
+    TestPool pool(3);
+    auto world = create_jolt_world({});
+    add_ground(*world);
+    std::vector<BodyId> boxes;
+    for (int i = 0; i < 30; ++i)
+        boxes.push_back(add_box(*world, {float(i % 6) - 3.f, 0.25f + float(i / 6) * 0.51f, 0.f}));
+    const JobRunner runner = pool.runner();
+    world->set_jobs(&runner, 4);
+    run(*world, 1.f);
+    CHECK(world->stats().threads == 4);
+    world->set_jobs(nullptr, 0); // ждёт задачи в пуле
+    run(*world, 1.f);
+    CHECK(world->stats().threads == 1);
+    world->set_jobs(&runner, 3);
+    run(*world, 2.f);
+    CHECK(world->stats().threads == 3);
+    world->set_jobs(&runner, 8, 10); // net405: 30 тел - от 10 до 40, средняя ступень
+    world->activate_in_box({-10.f, -1.f, -10.f}, {10.f, 10.f, 10.f});
+    world->step(dt);
+    CHECK(world->stats().threads == 4);
+    world->set_jobs(&runner, 8, 5); // 30 тел - больше 4 x 5, полный пул
+    world->activate_in_box({-10.f, -1.f, -10.f}, {10.f, 10.f, 10.f});
+    world->step(dt);
+    CHECK(world->stats().threads == 8);
+    world->set_jobs(&runner, 4, 1000); // бодрствующих меньше 1000 - один поток
+    world->activate_in_box({-10.f, -1.f, -10.f}, {10.f, 10.f, 10.f});
+    run(*world, 0.5f);
+    CHECK(world->stats().threads == 1);
+    for (BodyId b : boxes)
+        CHECK(position(*world, b).y > 0.f);
+    CHECK(pool.executed.load() > 0);
+    world.reset(); // до пула
+}
+
+// net404: стенд пула решателя - время шага по числу потоков и бодрствующих тел. Порог ph_jolt_mt_bodies берётся
+// отсюда: с какого числа тел пул быстрее одного потока на этой машине. Пропущен по умолчанию (долго), запуск:
+//   xrTests --no-skip -tc="bench: jolt*" -s
+TEST_CASE("bench: jolt step on a job pool by threads and active bodies (net404)" * doctest::skip())
+{
+    const unsigned hw = std::max(2u, std::thread::hardware_concurrency());
+    std::vector<int> thread_counts{1, 2, 4, 8};
+    if (hw > 8)
+        thread_counts.push_back(int(hw));
+    for (int bodies : {16, 32, 64, 128, 256, 512, 1024})
+    {
+        std::string row = "bodies " + std::to_string(bodies) + ":";
+        double one_ms = 0.;
+        for (int threads : thread_counts)
+        {
+            if (unsigned(threads) > hw)
+                continue;
+            TestPool pool(threads - 1);
+            auto world = create_jolt_world({});
+            if (threads > 1)
+            {
+                const JobRunner runner = pool.runner();
+                world->set_jobs(&runner, u32(threads));
+            }
+            add_ground(*world);
+            // кучи ящиков по 8 в высоту, падают с 1 м - все бодрствуют и толкаются весь замер
+            const int side = std::max(1, int(std::ceil(std::sqrt(bodies / 8.0))));
+            for (int i = 0; i < bodies; ++i)
+            {
+                const int pile = i / 8, level = i % 8;
+                BodyDesc d;
+                d.shape = i % 3 ? ShapeType::box : ShapeType::sphere;
+                d.half_extents = {0.2f, 0.2f, 0.2f};
+                d.radius = 0.2f;
+                d.position = {float(pile % side) * 1.2f + 0.05f * float(level % 3), 1.2f + level * 0.45f,
+                    float(pile / side) * 1.2f - 0.05f * float(level % 2)};
+                d.mass = 5.f;
+                world->create_body(d);
+            }
+            run(*world, 0.2f); // прогрев
+            constexpr int steps = 120;
+            u64 active = 0;
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < steps; ++i)
+            {
+                world->step(dt);
+                active += world->stats().active_bodies;
+            }
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / steps;
+            if (threads == 1)
+                one_ms = ms;
+            char cell[96];
+            std::snprintf(cell, sizeof(cell), "  %dt %.3f ms (x%.2f, active %llu)", threads, ms,
+                one_ms > 0. ? one_ms / ms : 1., (unsigned long long)(active / steps));
+            row += cell;
+            world.reset();
+        }
+        MESSAGE(row);
+    }
+}
+
+// net409 (F3, doc/fx_plan.md): луч частицы - статика и подвижные тела, сквозь капсулы персонажей, с данными тела
+TEST_CASE("physics: ray_particle - static and bodies, through character capsules, with body user data (net409)")
+{
+    auto world = create_jolt_world({});
+    add_ground(*world, 5);
+    BodyDesc capsule;
+    capsule.shape = ShapeType::capsule;
+    capsule.radius = 0.3f;
+    capsule.half_height = 0.6f;
+    capsule.position = {0.f, 1.f, 0.f};
+    capsule.kinematic = true;
+    capsule.user = 7;
+    world->create_body(capsule);
+    BodyDesc box;
+    box.shape = ShapeType::box;
+    box.half_extents = {0.25f, 0.25f, 0.25f};
+    box.position = {3.f, 0.25f, 0.f};
+    box.mass = 10.f;
+    box.user = 42;
+    world->create_body(box);
+    world->step(dt);
+
+    RayHit hit;
+    // сверху сквозь капсулу персонажа - в землю
+    REQUIRE(world->ray_particle({0.f, 3.f, 0.f}, {0.f, -1.f, 0.f}, 10.f, hit));
+    CHECK(hit.point.y == doctest::Approx(0.f).epsilon(0.01));
+    CHECK(hit.material == 5);
+    CHECK(hit.user == 0);
+    CHECK(hit.normal.y > 0.99f);
+    // обычный луч капсулу видит
+    REQUIRE(world->ray({0.f, 3.f, 0.f}, {0.f, -1.f, 0.f}, 10.f, hit));
+    CHECK(hit.point.y > 1.f);
+    // ящик - тело с данными
+    REQUIRE(world->ray_particle({3.f, 3.f, 0.f}, {0.f, -1.f, 0.f}, 10.f, hit));
+    CHECK(hit.point.y == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(hit.user == 42);
+    // мимо
+    CHECK_FALSE(world->ray_particle({0.f, 3.f, 0.f}, {0.f, 1.f, 0.f}, 10.f, hit));
 }

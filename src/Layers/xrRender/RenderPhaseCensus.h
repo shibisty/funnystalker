@@ -27,15 +27,16 @@ class RPhaseDrawCount
 {
     Backend& m_cmd;
     pcstr m_family;
-    pcstr m_calls, m_polys, m_states;
-    u32 m_calls0, m_polys0, m_states0;
+    pcstr m_calls, m_polys, m_states, m_proxy, m_saved;
+    u32 m_calls0, m_polys0, m_states0, m_proxy0, m_saved0;
     bool m_on;
 
 public:
-    RPhaseDrawCount(Backend& cmd, pcstr calls, pcstr polys, pcstr states)
+    RPhaseDrawCount(Backend& cmd, pcstr calls, pcstr polys, pcstr states, pcstr proxy, pcstr saved)
         : m_cmd(cmd), m_family(g_rphase ? g_rphase : "rp_none"), m_calls(calls), m_polys(polys),
-          m_states(states), m_calls0(cmd.stat.render.calls), m_polys0(cmd.stat.render.polys),
-          m_states0(cmd.stat.states), m_on(frame_census::enabled())
+          m_states(states), m_proxy(proxy), m_saved(saved), m_calls0(cmd.stat.render.calls),
+          m_polys0(cmd.stat.render.polys), m_states0(cmd.stat.states), m_proxy0(cmd.stat.proxy_tris),
+          m_saved0(cmd.stat.proxy_saved), m_on(frame_census::enabled())
     {
     }
     ~RPhaseDrawCount()
@@ -45,6 +46,12 @@ public:
         frame_census::add_count(m_family, m_calls, m_cmd.stat.render.calls - m_calls0);
         frame_census::add_count(m_family, m_polys, m_cmd.stat.render.polys - m_polys0);
         frame_census::add_count(m_family, m_states, m_cmd.stat.states - m_states0);
+        // net381: прокси level.b3 - только там, где они были (карты теней)
+        if (const u32 proxy = m_cmd.stat.proxy_tris - m_proxy0)
+        {
+            frame_census::add_count(m_family, m_proxy, proxy);
+            frame_census::add_count(m_family, m_saved, m_cmd.stat.proxy_saved - m_saved0);
+        }
     }
     RPhaseDrawCount(const RPhaseDrawCount&) = delete;
     RPhaseDrawCount& operator=(const RPhaseDrawCount&) = delete;
@@ -113,4 +120,4 @@ public:
 // время операции + её вызовы/треугольники/смены состояния (op - строковый литерал)
 #define RPHASE_CENSUS_DRAW(op, cmd)                                                                \
     RPHASE_CENSUS(op);                                                                             \
-    RPhaseDrawCount rphase_draws(cmd, op "_calls", op "_polys", op "_states")
+    RPhaseDrawCount rphase_draws(cmd, op "_calls", op "_polys", op "_states", op "_proxy_tris", op "_proxy_saved")

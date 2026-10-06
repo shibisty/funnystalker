@@ -25,6 +25,11 @@
 #include "xrEngine/profiler.h"
 #include "ai/mt_config.h"
 #include "xrNetServer/NET_Messages.h"
+#include "xrEngine/SdkCamera.h" // net492: свободная камера SDK - якорь A-Life
+
+// net492: где летает свободная камера SDK, мир тоже выходит в онлайн (якорь, как у второго игрока net114) -
+// NPC можно смотреть в любой точке уровня, не перенося туда актёра. 0 - только актёр(ы)
+int g_alife_freecam = 1;
 
 using namespace ALife;
 
@@ -255,6 +260,15 @@ static void alife_refresh_anchors(CALifeGraphRegistry& registry, IPureServer& sr
     functor.registry = &registry;
     functor.simulator_actor = registry.actor() ? registry.actor()->ID : u16(-1);
     srv.ForEachClientDo(functor);
+
+    // net492: свободная камера SDK (CSdkCamera прикреплена) - ещё один якорь; камера - на уровне актёра
+    if (g_alife_freecam)
+    {
+        Fvector position, hpb;
+        float fov = 0.f;
+        if (SdkCameraGet(position, hpb, fov))
+            registry.anchor_add(position);
+    }
 
     // Пока механизм молодой - говорим вслух, сколько якорей нашлось и где они.
     // Ноль лишних якорей при подключённом втором игроке означает, что его

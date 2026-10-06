@@ -198,6 +198,9 @@ public:
     // net375: кто приминает траву (живые актёр, НПС, мутанты) - ближайшие к eye в пределах range:
     // xyz - ноги, w - радиус. Возвращает число записанных (не больше max).
     virtual u32 GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max) = 0;
+    // net521: доля «снаружи» у камеры, 0..1 (проба мира net371; сглажено по времени), нет уровня - 1.
+    // Только основной поток
+    virtual float WorldOutdoorAtEye() = 0;
 };
 
 // The host is installed by the engine into GEnv before any renderer module is

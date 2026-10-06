@@ -706,6 +706,7 @@ target_sources(xrGame PRIVATE
     mp/protocol/present.h
     mp/protocol/pda.h
     mp/protocol/world_sound.h
+    mp/protocol/world_fire.h
     mp/core/expect.h
     mp/core/ids.h
     mp/core/player_context.h
@@ -846,6 +847,10 @@ target_sources(xrGame PRIVATE
     script/actions/particle_params_script.cpp
     effects/ParticlesObject.cpp
     effects/ParticlesObject.h
+    effects/event_particles.cpp
+    effects/event_particles.h
+    effects/world_fire.cpp
+    effects/world_fire.h
     objects/base/ParticlesPlayer.cpp
     objects/base/ParticlesPlayer.h
     ai/movement/patrol_path_manager.cpp

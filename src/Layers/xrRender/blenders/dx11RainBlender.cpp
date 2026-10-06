@@ -82,6 +82,12 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         // D3DBLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_nomsaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
+#ifdef XR_RENDER_DG
+        // net482: G-буфер 2 - дождь пишет только нормаль (rg); z (блеск до дождя), w (hemi/материал) не трогать -
+        // иначе в дождь hemi и материал мокрого обнулялись
+        if (RImplementation.o.dg_gbuffer)
+            C.r_ColorWriteEnable(true, true, false, false);
+#endif
 
         C.r_dx11Texture("s_position", r2_RT_P);
         // C.r_dx11Texture		("s_normal",		r2_RT_N);
@@ -205,6 +211,10 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         // D3DBLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_msaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
+#ifdef XR_RENDER_DG
+        if (RImplementation.o.dg_gbuffer) // net482: как выше
+            C.r_ColorWriteEnable(true, true, false, false);
+#endif
 
         C.r_dx11Texture("s_position", r2_RT_P);
         // C.r_dx11Texture		("s_normal",		r2_RT_N);

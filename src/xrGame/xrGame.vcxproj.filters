@@ -5331,6 +5331,12 @@
     <ClInclude Include="effects\ParticlesObject.h">
       <Filter>Core\Client\Particles</Filter>
     </ClInclude>
+    <ClInclude Include="effects\event_particles.h">
+      <Filter>Core\Client\Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="effects\world_fire.h">
+      <Filter>Core\Client\Particles</Filter>
+    </ClInclude>
     <ClInclude Include="utils\date_time.h">
       <Filter>Core\Common\DateTime</Filter>
     </ClInclude>
@@ -8203,6 +8209,12 @@
       <Filter>Core\Client\Objects\inventory_box</Filter>
     </ClCompile>
     <ClCompile Include="effects\ParticlesObject.cpp">
+      <Filter>Core\Client\Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="effects\event_particles.cpp">
+      <Filter>Core\Client\Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="effects\world_fire.cpp">
       <Filter>Core\Client\Particles</Filter>
     </ClCompile>
     <ClCompile Include="console\console_commands.cpp">

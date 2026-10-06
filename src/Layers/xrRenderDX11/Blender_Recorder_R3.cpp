@@ -59,6 +59,27 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool r
     u32 stage = C->samp.index;
 
     passTextures.emplace_back(stage, ref_texture(RImplementation.Resources->_CreateTexture(TexName)));
+
+#ifdef XR_RENDER_DG
+    // net467: G-буфер 2 - s_position шейдера читает и s_normal (вид прежней упаковки поверх двух целей,
+    // common_samplers.h): где привязан s_position, привязать и s_normal, если шейдер его ждёт и он ещё не привязан
+    // net478: и s_diffuse (альбедо, блеск после дождя - PBR-lite света, gbuffer_load_data)
+    if (RImplementation.o.dg_gbuffer && 0 == xr_strcmp(ResourceName, "s_position"))
+    {
+        const auto bind_also = [&](pcstr name, pcstr rt) {
+            ref_constant N = ctable.get(name, ctable.dx9compatibility ? RC_dx11texture : u16(-1));
+            if (!N || N->type != RC_dx11texture)
+                return;
+            bool bound = false;
+            for (const auto& t : passTextures)
+                bound = bound || t.first == N->samp.index;
+            if (!bound)
+                passTextures.emplace_back(N->samp.index, ref_texture(RImplementation.Resources->_CreateTexture(rt)));
+        };
+        bind_also("s_normal", "$user$normal");
+        bind_also("s_diffuse", "$user$albedo");
+    }
+#endif
 }
 
 void CBlender_Compile::i_dx11FilterAnizo(u32 s, BOOL value)

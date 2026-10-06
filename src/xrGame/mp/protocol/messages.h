@@ -23,6 +23,7 @@
 #include "use.h"
 #include "vehicle.h" // net255
 #include "world_wind.h" // net372
+#include "world_fire.h" // net415
 
 #ifdef _MSC_VER
 #    pragma warning(push, 2)
@@ -51,6 +52,7 @@ enum class PlayerMsg : u8
     condition, // net316
     tutorial, // net319
     world_wind, // net372
+    world_fire, // net415
     count_ // не сообщение: число сообщений
 };
 
@@ -177,6 +179,15 @@ struct msg_traits<PlayerMsg::world_wind> // net372
     static constexpr u16 event = static_cast<u16>(GE_PLAYER_WORLD_WIND);
     static constexpr pcstr name = "world_wind";
     using to_server = WorldWindIntent;
+    using to_client = none;
+};
+
+template <>
+struct msg_traits<PlayerMsg::world_fire> // net415
+{
+    static constexpr u16 event = static_cast<u16>(GE_PLAYER_WORLD_FIRE);
+    static constexpr pcstr name = "world_fire";
+    using to_server = WorldFireIntent;
     using to_client = none;
 };
 

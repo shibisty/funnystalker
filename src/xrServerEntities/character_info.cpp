@@ -32,6 +32,45 @@ void CCharacterInfo::InitSpecificCharacter(shared_str new_id)
         m_StartDialog = m_SpecificCharacter.data()->m_StartDialog;
 }
 
+// net396: те же условия, что проверяет CSE_ALifeTraderAbstract::specific_character(),
+// только без R_ASSERT: SDK спрашивает заранее и отказывает в спавне вместо вылета.
+// В ванильном ЗП секции default_freedom / default_dolg ссылаются на профили,
+// которых нет в npc_profile.xml, - спавн такой секции валил игру.
+pcstr CCharacterInfo::ProfileProblem(const shared_str& profile_id)
+{
+    if (!profile_id.size())
+        return "empty character_profile";
+    if (!id_to_index::GetById(profile_id, true))
+        return "profile not found in [profiles] files";
+
+    CCharacterInfo info;
+    info.Load(profile_id);
+
+    const shared_str& specific = info.data()->m_CharacterId;
+    if (specific.size())
+        return CSpecificCharacter::GetById(specific, true) ? nullptr : "specific_character of the profile not found";
+
+    // профиль-шаблон: specific_character() требует хотя бы одного персонажа
+    // по умолчанию (m_bDefaultForCommunity) подходящего класса
+    const shared_str& profile_class = info.data()->m_Class;
+    for (int i = 0; i <= CSpecificCharacter::GetMaxIndex(); ++i)
+    {
+        CSpecificCharacter spec_char;
+        spec_char.Load(CSpecificCharacter::IndexToId(i));
+        const SSpecificCharacterData* data = spec_char.data();
+        if (data->m_bNoRandom || !data->m_bDefaultForCommunity)
+            continue;
+        if (!profile_class.size())
+            return nullptr;
+        for (const CHARACTER_CLASS& character_class : data->m_Classes)
+        {
+            if (character_class == profile_class)
+                return nullptr;
+        }
+    }
+    return "no default specific character for the profile class";
+}
+
 void CCharacterInfo::load_shared(LPCSTR)
 {
     const ITEM_DATA& item_data = *id_to_index::GetById(m_ProfileId);

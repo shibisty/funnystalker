@@ -2,13 +2,29 @@
 add_library(xrAssets STATIC)
 
 target_sources(xrAssets PRIVATE
-    B3Format.h
+    ../../Common/B3Format.hpp
     LevelSource.h
     LevelSource.cpp
     Proxy.h
     Proxy.cpp
     LevelB3.h
     LevelB3.cpp
+    TextureSource.h
+    TextureSource.cpp
+    TexturesB3.h
+    TexturesB3.cpp
+    LevelMaterials.h
+    LevelMaterials.cpp
+    MaterialOverrides.h
+    MaterialOverrides.cpp
+    ImageOut.h
+    ImageOut.cpp
+    ShadowMask.h
+    ShadowMask.cpp
+    OgfSource.h
+    OgfSource.cpp
+    MeshesB3.h
+    MeshesB3.cpp
 )
 
 # meshoptimizer (MIT, Externals/meshoptimizer) - сторонний код, без предупреждений.

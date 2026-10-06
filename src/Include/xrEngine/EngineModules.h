@@ -53,5 +53,6 @@ public:
     virtual bool IsNull() const { return false; }
 };
 
-// Модули рендера, которые знает исполняемый файл: R4 (Windows), GL, null; пустые - nullptr.
-using RendererModuleList = std::array<RendererModule*, 3>;
+// Модули рендера, которые знает исполняемый файл: R4 и DG (Windows), GL, null; пустые - nullptr.
+// net418: 3 -> 4 (DG)
+using RendererModuleList = std::array<RendererModule*, 4>;

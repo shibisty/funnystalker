@@ -424,3 +424,53 @@ void CStepManager::material_sound::play_next(
     mtl_pair->StepSounds[m_last_step_sound_played].play_no_feedback(
         object, b_hud_mode ? sm_2D : 0, 0, &sound_pos, &vol);
 }
+
+// net461: фаза шага (покачивание камеры и худа в ритм звука шагов)
+bool CStepManager::step_phase(float& u, u32& leg, float& period)
+{
+    if (m_step_info.disable || !m_blend || m_legs_count < 1)
+        return false;
+    const SStepParam& step = m_step_info.params;
+    if (step.cycles < 1)
+        return false;
+    const float cycle = get_blend_time() / step.cycles;
+    if (cycle < 0.05f)
+        return false;
+    const float t = float(Device.dwTimeGlobal - m_time_anim_started) / 1000.f;
+    const float tc = std::fmod(std::max(t, 0.f), cycle) / cycle; // 0..1 в цикле
+
+    float prev = -1.f, next = 2.f, smin = 2.f, smax = -1.f;
+    u32 prev_leg = 0, max_leg = 0;
+    for (u32 i = 0; i < m_legs_count; ++i)
+    {
+        const float s = step.step[i].time;
+        if (s <= tc && s > prev)
+        {
+            prev = s;
+            prev_leg = i;
+        }
+        if (s > tc && s < next)
+            next = s;
+        if (s < smin)
+            smin = s;
+        if (s > smax)
+        {
+            smax = s;
+            max_leg = i;
+        }
+    }
+    if (prev < 0.f) // до первого шага цикла - прошлый шаг в прошлом цикле
+    {
+        prev = smax - 1.f;
+        prev_leg = max_leg;
+    }
+    if (next > 1.5f) // после последнего - следующий в следующем цикле
+        next = smin + 1.f;
+    const float span = next - prev;
+    if (span <= 1e-4f)
+        return false;
+    u = std::clamp((tc - prev) / span, 0.f, 1.f);
+    leg = prev_leg;
+    period = span * cycle;
+    return true;
+}

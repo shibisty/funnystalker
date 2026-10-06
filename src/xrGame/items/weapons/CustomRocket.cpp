@@ -129,6 +129,8 @@ void CCustomRocket::activate_physic_shell()
     XFORM().set(m_pPhysicsShell->mXFORM);
     Position().set(m_pPhysicsShell->mXFORM.c);
     m_pPhysicsShell->set_PhysicsRefObject(this);
+    // net402 (T2): контакт отменяется сразу, взрыв (Contact, setEnabled) - после шага Jolt на главном потоке
+    ph_contact_callback_after_step(ObjectContactCallback, true);
     m_pPhysicsShell->set_ObjectContactCallback(ObjectContactCallback);
     m_pPhysicsShell->set_ContactCallback(NULL);
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);

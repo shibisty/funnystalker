@@ -113,6 +113,34 @@ public:
 public:
     dxRender_Visual* m_lod;
 
+    // net440 (DG): кости прошлого кадра - векторы движения скиннинга (sbones_prev_array, CSkeletonX::_Render).
+    // dg_bones_frame - раз в кадр, с первым рендером в G-буфер (основной поток): прошлые - снимок прошлого кадра;
+    // в прошлом кадре не рисовалась - прошлые = текущим (вектор 0)
+    void dg_bones_frame();
+    const Fmatrix& dg_prev_transform(u16 id) { return id < m_dg_prev.size() ? m_dg_prev[id] : LL_GetTransform_R(id); }
+
+    // net451, net462: тело от первого лица - скрытые кости; level = 1 + % видимого снизу вверх (g_actor_body_show).
+    // Высота кости - по позе привязки (от нижней до верхней кости = 0..100 %); выше среза - скрыта; в верхней
+    // части (поддерево bip01_spine: корпус, руки, голова) скрыто и всё ниже скрытой кости (кисти не висят в воздухе),
+    // ноги - только по высоте. Маска и корень скрытого куска у каждой; считается при смене уровня (основной проход).
+    // ok = false - костей больше 64 или ничего не скрыто - тело рисуется целиком
+    struct BodyHide
+    {
+        u64 mask{};
+        u16 root[64]{};
+        u8 level{};
+        bool ok{};
+    };
+    const BodyHide& body_hide(u8 level);
+
+private:
+    BodyHide m_body_hide;
+    xr_vector<Fmatrix> m_dg_cur;
+    xr_vector<Fmatrix> m_dg_prev;
+    u32 m_dg_frame{ u32(-1) };
+
+public:
+
 protected:
     SkeletonWMVec wallmarks;
     u32 wm_frame;

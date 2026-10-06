@@ -108,7 +108,12 @@ Flags32 psActorFlags =
     AF_IMPORTANT_SAVE |
     AF_MULTI_ITEM_PICKUP |
     AF_USE_TRACERS
+    // net451: AF_FIRST_PERSON_BODY (g_actor_body) - выключено по умолчанию: срез у пояса виден при повороте камеры
 };
+float g_actor_body_shift = 0.1f; // net451
+int g_actor_body_show = 55; // net462: % тела снизу (55 - ноги и таз, корпус над тазом скрыт)
+float g_actor_body_upright = 1.f; // net462
+int g_actor_body_cut = 1; // net464
 
 float psLookIntensityMin  = 15.f;
 float psLookIntensityMax  = 60.f;
@@ -1669,6 +1674,15 @@ void CActor::shedule_Update(u32 DT)
     //если в режиме HUD, то сама модель актера не рисуется
     if (!character_physics_support()->IsRemoved())
         setVisible(!HUDview());
+    // net451: от первого лица модель рисует CHUDManager::Render_Body (основной проход) - голова и руки скрыты
+    renderable.first_person_body = psActorFlags.test(AF_FIRST_PERSON_BODY) && HUDview() && g_Alive() && !m_holder &&
+            !character_physics_support()->IsRemoved() ?
+        u8(1 + std::clamp(g_actor_body_show, 0, 100)) : // net462: 1 + % видимого (CKinematics::body_hide)
+        u8(0);
+    if (renderable.first_person_body == 1) // net462: 0 % - тела не видно совсем (тень - как раньше)
+        renderable.first_person_body = 0;
+    if (renderable.first_person_body && g_actor_body_cut) // net464: режим среза - старший бит
+        renderable.first_person_body |= 0x80;
 
     //что актер видит перед собой
     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
@@ -1765,8 +1779,48 @@ void CActor::renderable_Render(u32 context_id, IRenderable* root)
         if (axis_point.distance_to(camera) < 0.65f)
             return;
     }
+    // net464: тело от первого лица сдвинуто назад (RenderFirstPersonBody) - тень своей модели там же, где тело
+    Fmatrix fp;
+    if (renderable.first_person_body && FirstPersonBodyXForm(fp))
+    {
+        MakeMeCrow();
+        GEnv.Render->add_Visual(context_id, root, Visual(), fp);
+        Visual()->getVisData().hom_frame = Device.dwFrame;
+        // net555: оружие в руках и вложения - с тем же сдвигом, что тело (их тень - у тени рук, а не впереди)
+        const Fvector shift = Fvector().sub(fp.c, XFORM().c);
+        CGameObject::render_shift = &shift;
+        CInventoryOwner::renderable_Render(context_id, root);
+        CGameObject::render_shift = nullptr;
+        return;
+    }
     inherited::renderable_Render(context_id, root);
     CInventoryOwner::renderable_Render(context_id, root);
+}
+
+// net464: матрица тела от первого лица - модель, сдвинутая назад на g_actor_body_shift по направлению взгляда
+// (раньше - по направлению модели: она догоняет взгляд с задержкой, и тело «плавало» вокруг камеры)
+bool CActor::FirstPersonBodyXForm(Fmatrix& m) const
+{
+    m = XFORM();
+    Fvector back;
+    back.setHP(r_torso.yaw, 0.f); // = k модели при r_model_yaw == r_torso.yaw (rotateY(-yaw))
+    if (!_valid(back))
+        return false;
+    m.c.mad(back, -g_actor_body_shift);
+    return true;
+}
+
+// net451: тело от первого лица - только своя модель (оружие в руках - худ), сдвинутая назад по направлению модели:
+// камера оказывается перед грудью, при взгляде вниз видны ноги и корпус; голова и руки скрыты в рендере
+// (RenderData::first_person_body, CSkeletonX), тень - полная, как раньше
+void CActor::RenderFirstPersonBody(u32 context_id)
+{
+    if (!renderable.first_person_body || !Visual())
+        return;
+    Fmatrix m;
+    if (!FirstPersonBodyXForm(m)) // net464
+        return;
+    GEnv.Render->add_Visual(context_id, this, Visual(), m);
 }
 
 bool CActor::renderable_ShadowGenerate()

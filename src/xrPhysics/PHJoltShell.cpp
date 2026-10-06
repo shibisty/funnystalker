@@ -998,6 +998,20 @@ void CJoltElement::LogStaticGuard(pcstr what, const ph::RayHit& hit, float moved
     static u32 s_logged = 0;
     if (s_logged >= 48)
         return;
+    // net398: не больше 4 строк на объект - одна собака под асфальтом съедала весь запас
+    static const void* s_objects[16]{};
+    static u8 s_counts[16]{};
+    const void* key = m_data.ph_ref_object;
+    u32 slot = 0;
+    while (slot < 16 && s_objects[slot] && s_objects[slot] != key)
+        ++slot;
+    if (slot < 16)
+    {
+        s_objects[slot] = key;
+        if (s_counts[slot] >= 4)
+            return;
+        ++s_counts[slot];
+    }
     ++s_logged;
     Fvector v{0.f, 0.f, 0.f};
     if (m_body.valid())

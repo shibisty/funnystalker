@@ -28,6 +28,7 @@
 #include "script/game_object/script_game_object_impl.h" // CScriptGameObject::object() живёт здесь
 #include "script/actions/script_entity_action.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/character_info.h" // net396: проверка профиля до спавна
 #include "xrServerEntities/xrMessages.h" // net87: M_SDK_EDIT
 #include "xrNetServer/NET_Messages.h"    // net87: net_flags
 #include "server/xrServer.h"                    // net87: рассылка правок клиентам
@@ -413,6 +414,18 @@ u32 __cdecl xrGameSpawnNpc(pcstr section, float x, float y, float z)
 
     if (!pSettings->section_exist(section))
         return u32(-1);
+
+    // net396: профиль сталкера проверяется до spawn_item - битый профиль
+    // (default_freedom в ванильном ЗП) валил игру в CCharacterInfo::load_shared.
+    if (pSettings->line_exist(section, "character_profile"))
+    {
+        const shared_str profile = pSettings->r_string(section, "character_profile");
+        if (pcstr problem = CCharacterInfo::ProfileProblem(profile))
+        {
+            Msg("! [sdk] spawn refused: [%s] character_profile [%s]: %s", section, profile.c_str(), problem);
+            return u32(-1);
+        }
+    }
 
     Fvector position;
     position.set(x, y, z);

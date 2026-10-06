@@ -60,6 +60,13 @@ protected:
 
 protected:
     virtual void ReloadMagazine();
+
+    // net383: смена рожка у игрока - недострелянные патроны уходят вместе с ним. Ключ секции оружия
+    // reload_discards_mag (по умолчанию - DiscardMagOnReloadDefault: да у магазинного, нет у дробовиков,
+    // гранатомётов и револьвера). Разрядка вручную и смена типа патронов по-прежнему возвращают патроны.
+    bool m_bDiscardMagOnReload{};
+    virtual bool DiscardMagOnReloadDefault() const { return true; }
+    virtual bool DiscardMagOnReload();
     void ApplySilencerKoeffs();
     void ResetSilencerKoeffs();
 

@@ -25,6 +25,7 @@ RendererModuleList s_render_modules =
 {
 #ifdef XR_PLATFORM_WINDOWS
     xray::render::render_r4::GetRendererModule(),
+    xray::render::render_dg::GetRendererModule(), // net418 (B4): DG, ключ -rdg
 #endif
     xray::render::render_gl::GetRendererModule(),
     xray::render::render_null::GetRendererModule(), // net359: сервер по -rnull

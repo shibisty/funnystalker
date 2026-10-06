@@ -28,6 +28,8 @@ void SetGLVertexPointer(SDeclaration* decl);
 namespace BufferUtils
 {
 HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize);
+// net422: отпустить буфер от CreateConstantBuffer (в модуле DG его мог создать Diligent); только DX11
+void ReleaseConstantBuffer(ConstantBufferHandle& buffer);
 };
 
 /**

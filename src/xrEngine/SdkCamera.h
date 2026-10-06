@@ -47,6 +47,12 @@ ENGINE_API void SdkScreenshot(u32 mode, pcstr name);
 // Returns the number of characters the dump needs; pass a null buffer to ask.
 ENGINE_API u32 SdkDumpSettings(pstr buffer, u32 size);
 
+// net454: every console command, actions included, for the host console's
+// autocomplete, one per line:
+//     name \t kind \t value \t info
+// Same buffer contract as SdkDumpSettings().
+ENGINE_API u32 SdkConsoleList(pstr buffer, u32 size);
+
 // --- world ----------------------------------------------------------------
 
 // Freezes simulation and the game clock while the host keeps rendering and

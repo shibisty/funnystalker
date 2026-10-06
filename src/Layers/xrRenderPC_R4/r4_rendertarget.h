@@ -54,6 +54,31 @@ public:
     ref_rt rt_Generic_1_r; // MRT generic 1, if MSAA is disabled, just an alias of rt_Generic_1
     ref_rt rt_Generic;
     ref_rt rt_Position; // 64bit,	fat	(x,y,z,?)				(eye-space)
+    ref_rt rt_dg_scene; // net480 (DG): снимок непрозрачного до прозрачного - SSR воды
+    ref_texture t_dg_sky_tone; // net542: тон ЗП по высоте (32x1) - s_dg_sky_tone
+    ref_texture t_dg_cube0, t_dg_cube1; // net542: кубы неба погоды ($user$sky0/1) - эталон тона
+    ref_texture t_dg_env0, t_dg_env1; // net546: кубы окружения ($user$env_s0/1): погода на вход, куб атмосферы на выход
+    ref_texture t_dg_stars, t_dg_star_cells; // net557 (DG): каталог звёзд и ячейки - s_dg_stars, s_dg_star_cells неба
+    ref_texture t_dg_clouds; // net549 (DG): объёмные облака (rgb - свет, a - пропускание) - s_dg_clouds неба
+    ref_texture t_dg_cloud_shadow; // net558: тень облаков на земле - s_dg_cloud_shadow (sunmask, shadow.h)
+    Fvector2 m_dg_cshadow_center{}; // net558: центр карты тени (мир xz, м), размер (м)
+    float m_dg_cshadow_size{16000.f};
+    bool m_dg_cshadow_valid{};
+    void dg_cloud_shadow_constants(); // net558: g_dg_cshadow по виду этого кадра (до света солнца)
+    Fvector2 m_dg_clouds_offset{0.f, 0.f}; // net549: сдвиг шума облаков ветром, км (по модулю 48)
+    double m_dg_world_seconds{}; // net585: время мира прошлого кадра (скачок - перемотка)
+    Fvector2 m_dg_alto_offset{0.f, 0.f}; // net569: сдвиг среднего яруса ветром, км (по модулю 48)
+    Fvector2 m_dg_cirrus_offset{0.f, 0.f}; // net565: сдвиг перистых, км в осях полос (по модулю 12 и 4 масштаба)
+    ref_texture t_dg_sky; // net537 (DG): таблица вида неба (атмосфера) - s_dg_sky неба
+    u32 m_dg_sky_frame{u32(-1)};
+    void dg_sky_dispatch(); // net537: перед небом (phase_combine)
+    ref_texture t_dg_epi; // net583: эпиполярные лучи солнца ($user$dg_epi)
+    ref_texture t_dg_fog; // net491 (DG): итог объёмного тумана (3D, Diligent) - s_dg_fog сборки 1
+#ifdef XR_RENDER_DG
+    u32 m_dg_fog_frame{u32(-1)}; // net520: кадр, в котором туман посчитан
+    void dg_fog_dispatch(); // net520: после rp_sun (ближний каскад ещё цел), запасной - в phase_combine
+#endif
+    ref_rt rt_Velocity; // net439 (DG): RGBA16F - смещение точки за кадр в пространстве вида (листва, трава), w - есть
     ref_rt rt_Normal; // 64bit,	fat	(x,y,z,hemi)			(eye-space)
     ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
 
@@ -286,6 +311,11 @@ public:
     void draw_volume(CBackend& cmd_list, light* L);
     void accum_direct(CBackend& cmd_list, u32 sub_phase);
     void accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmatrix& xform, Fmatrix& xform_prev, float fBias);
+#ifdef XR_RENDER_DG
+    u32 dg_sun_cascade{}; // net453: номер каскада, который сейчас накапливается (render_sun::accumulate_cascade) - для r2_sun_cascade_debug
+    Fmatrix dg_sun_next{}; // net453: xform следующего каскада - полоса перехода отдаёт точку, только если он её покрывает
+    bool dg_sun_next_ok{};
+#endif
     void accum_direct_f(CBackend& cmd_list, u32 sub_phase);
     void accum_direct_lum(CBackend& cmd_list);
     void accum_direct_blend(CBackend& cmd_list);

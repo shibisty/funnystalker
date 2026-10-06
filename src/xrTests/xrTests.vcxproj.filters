@@ -27,6 +27,13 @@
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
     <ClCompile Include="test_world.cpp" />
+    <ClCompile Include="test_fire.cpp" />
+    <ClCompile Include="test_noise.cpp" />
+    <ClCompile Include="test_celestial.cpp" />
+    <ClCompile Include="test_render_logic.cpp" />
+    <ClCompile Include="test_render_device.cpp" />
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_buffers.cpp" />
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_textures.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />

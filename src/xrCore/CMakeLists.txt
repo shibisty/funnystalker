@@ -318,6 +318,7 @@ target_sources_grouped(
     Math/fast_lc16.cpp
     Math/fast_lc16.hpp
     Math/Random32.hpp
+    Math/Noise.hpp
 )
 
 target_sources_grouped(

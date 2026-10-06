@@ -18,8 +18,12 @@ dxGeomUserData* CPHSimpleCharacter::jolt_geom_data() const { return WheelData();
 #include "xrCDB/xr_area.h"
 #include "xrCore/frame_census.h"
 #include "xrEngine/world/World.h" // net373: ветер мира
+#include "xrCore/Threading/TaskManager.hpp" // net402
+#include "xrCore/Threading/ParallelFor.hpp" // net409
+#include "ParticleRays.h" // net409
 
 #include <chrono>
+#include <thread> // net402
 
 namespace
 {
@@ -64,6 +68,35 @@ bool camera_sees(const ph::IWorld::BodyContact& c, IPhysicsShellHolder* actor)
 // net300: метка данных тела-бокса статической оболочки (GeomData::callback_data)
 char static_box_tag;
 
+// net402 (T2): колбэки контакта «после шага» (ph_contact_callback_after_step). Пишут при загрузке
+// модулей (статические переменные файлов), читают потоки решателя - список не меняется во время шага
+struct AfterStepCallback
+{
+    ObjectContactCallbackFun* callback;
+    bool no_collide;
+};
+struct AfterStepCallbacks
+{
+    AfterStepCallback items[32];
+    std::atomic<u32> count{0}; // запись - главный поток вне шага; элемент пишется до count
+};
+AfterStepCallbacks& after_step_callbacks()
+{
+    static AfterStepCallbacks list;
+    return list;
+}
+
+// net402: задачи шага Jolt - на xrJobs. Поток шага (главный) - тоже работник пула
+void jobs_dispatch(void (*fn)(void*), void* arg, void* /*ctx*/)
+{
+    TaskScheduler->AddTask([fn, arg] { fn(arg); });
+}
+void jobs_help(void* /*ctx*/)
+{
+    if (!TaskScheduler || !TaskScheduler->ExecuteOneTask())
+        std::this_thread::yield();
+}
+
 constexpr float camera_skin = 0.02f; // как у ODE: касание - глубже camera_collision_sckin_depth / 2
 
 float ms_since(std::chrono::steady_clock::time_point t0)
@@ -73,6 +106,44 @@ float ms_since(std::chrono::steady_clock::time_point t0)
 } // namespace
 
 CPHJoltWorld* ph_jolt_world() { return g_jolt_world.get(); }
+
+// net409 (F3, doc/fx_plan.md): лучи частиц событий пачкой; большие пачки - на xrJobs (запросы Jolt читают мир)
+bool ph_particle_rays(const ph_particle_ray* rays, ph_particle_hit* hits, u32 count)
+{
+    CPHJoltWorld* jw = g_jolt_world.get();
+    if (!jw)
+        return false;
+    const ph::IWorld& world = jw->World();
+    const auto cast = [&](u32 i) {
+        ph::RayHit h;
+        ph_particle_hit& out = hits[i];
+        out.hit = world.ray_particle(rays[i].from, rays[i].dir, rays[i].range, h);
+        if (!out.hit)
+            return;
+        out.point = h.point;
+        out.normal = h.normal;
+        out.distance = h.distance;
+        out.triangle = h.triangle;
+        out.material = h.material;
+        const auto* data = reinterpret_cast<const ph::GeomData*>(uintptr_t(h.user));
+        out.object = data ? data->ph_ref_object : nullptr;
+    };
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    if (count >= ph_particle_rays_parallel && TaskScheduler)
+        xr_parallel_for(TaskRange<u32>(0, count), [&](const TaskRange<u32>& range) {
+            for (u32 i = range.begin(); i != range.end(); ++i)
+                cast(i);
+        });
+    else
+        for (u32 i = 0; i < count; ++i)
+            cast(i);
+    if (t0)
+    {
+        frame_census::add_time("fx", "rays", frame_census::now_ns() - t0);
+        frame_census::add_count("fx", "ray_count", count);
+    }
+    return true;
+}
 bool ph_backend_jolt() { return g_backend_jolt; }
 
 void ph_jolt_world_create(CObjectSpace& object_space, float gravity)
@@ -289,10 +360,20 @@ CPHJoltWorld::~CPHJoltWorld()
             (unsigned long long)m_steps, m_steps ? double(m_step_ns) / double(m_steps) / 1000.0 : 0.0,
             u32(m_proxies.size()), m_peak_proxies, u32(m_shells.size()), m_peak_shells, m_peak_active,
             (unsigned long long)m_static_contacts_total, (unsigned long long)m_object_callbacks_total,
-            (unsigned long long)m_callback_rejects, (unsigned long long)m_impacts_total);
-    if (m_world && (!m_static_boxes.empty() || m_static_box_hits))
+            (unsigned long long)m_callback_rejects.load(), (unsigned long long)m_impacts_total);
+    if (m_world)
+        Msg("* [ph] jolt solver threads: %d (ph_jolt_threads %d, pool from %d active bodies), after-step object callbacks %llu",
+            m_jobs_threads_used, m_jobs_threads, m_jobs_min_bodies, (unsigned long long)m_deferred_total);
+    // net403: замер A/B (ph_jolt_ab 1): шаги с пулом и те же по нагрузке в один поток
+    const auto avg = [](u64 v, u64 n) { return n ? double(v) / double(n) : 0.0; };
+    if (m_world && (m_pool_steps || m_one_steps))
+        Msg("* [ph] jolt pool steps: %llu on pool %.1f us (%.0f active bodies), %llu on one thread %.1f us (%.0f active "
+            "bodies)",
+            (unsigned long long)m_pool_steps, avg(m_pool_ns, m_pool_steps) / 1000.0, avg(m_pool_active, m_pool_steps),
+            (unsigned long long)m_one_steps, avg(m_one_ns, m_one_steps) / 1000.0, avg(m_one_active, m_one_steps));
+    if (m_world && (!m_static_boxes.empty() || m_static_box_hits.load()))
         Msg("* [ph] jolt static boxes (glass): left %u, hits by bodies %llu", u32(m_static_boxes.size()),
-            (unsigned long long)m_static_box_hits);
+            (unsigned long long)m_static_box_hits.load());
     for (auto& [id, data] : m_static_boxes)
         xr_delete(data->object_callbacks);
     if (m_world && (m_senses || m_ladder_touches))
@@ -712,12 +793,64 @@ void CPHJoltWorld::SyncProxy(CPHSimpleCharacter* character, Proxy& proxy, float 
     m_world->move_kinematic(proxy.body, center, Fquaternion{0.f, 0.f, 0.f, 1.f}, dt);
 }
 
+bool ph_contact_callback_after_step(ObjectContactCallbackFun* callback, bool no_collide)
+{
+    AfterStepCallbacks& list = after_step_callbacks();
+    const u32 count = list.count.load(std::memory_order_acquire);
+    for (u32 i = 0; i < count; ++i)
+        if (list.items[i].callback == callback)
+            return true;
+    R_ASSERT2(count < std::size(list.items), "ph_contact_callback_after_step: list is full");
+    list.items[count] = {callback, no_collide};
+    list.count.store(count + 1, std::memory_order_release);
+    return true;
+}
+
+bool ph_contact_callback_is_after_step(ObjectContactCallbackFun* callback, bool* no_collide)
+{
+    const AfterStepCallbacks& list = after_step_callbacks();
+    const u32 count = list.count.load(std::memory_order_acquire);
+    for (u32 i = 0; i < count; ++i)
+        if (list.items[i].callback == callback)
+        {
+            if (no_collide)
+                *no_collide = list.items[i].no_collide;
+            return true;
+        }
+    return false;
+}
+
+// net402 (T2): пул задач шага - по ph_jolt_threads и ph_jolt_mt_bodies (меняются на лету)
+void CPHJoltWorld::UpdateJobs()
+{
+    const s32 threads = ph_console::ph_jolt_threads, min_bodies = ph_console::ph_jolt_mt_bodies;
+    const s32 ab = ph_console::ph_jolt_ab;
+    if (threads == m_jobs_threads && min_bodies == m_jobs_min_bodies && ab == m_jobs_ab)
+        return;
+    m_jobs_threads = threads;
+    m_jobs_min_bodies = min_bodies;
+    m_jobs_ab = ab;
+    // net404: замер A/B - с момента смены настроек (прогон net403: в «пул» попали шаги загрузки до ph_jolt_ab 1)
+    m_pool_steps = m_pool_ns = m_pool_active = 0;
+    m_one_steps = m_one_ns = m_one_active = 0;
+    const u32 workers = TaskScheduler ? u32(TaskScheduler->GetWorkersCount()) : 1;
+    // net405: 0 - не больше 8 (стенд net404, 12 потоков: 8 быстрее 12 при любом числе тел)
+    const u32 n = threads <= 0 ? std::min(workers, 8u) : std::min(u32(threads), workers);
+    static const ph::JobRunner runner{nullptr, &jobs_dispatch, &jobs_help};
+    m_world->set_jobs(n >= 2 ? &runner : nullptr, n, u32(std::max(min_bodies, 0)), ab != 0);
+    m_jobs_threads_used = n >= 2 ? s32(n) : 1;
+    Msg("* [ph] jolt solver: %d thread(s) on xrJobs (ph_jolt_threads %d, %u workers), pool from %d active bodies%s",
+        m_jobs_threads_used, threads, workers, min_bodies, ab ? ", A/B: pool and one thread by turns" : "");
+}
+
 void CPHJoltWorld::OnContact(ph::ContactEvent& e, void* user) { static_cast<CPHJoltWorld*>(user)->Decide(e); }
 
 // Решение по контакту - как у ODE (CollideIntoGroup): трение - произведение трений материалов,
 // отскок - если оба материала упругие, проходимая статика (кусты) - насквозь; затем колбэки
 // объектов (могут отменить контакт или поменять трение), последствия со статикой - в очередь.
-// Зовётся из шага Jolt (решатель однопоточный).
+// Зовётся из шага Jolt. net402 (T2): с потоков решателя, несколько сразу - главный поток ждёт шаг,
+// игра стоит. Здесь только чтение и решения; колбэки-последствия (ph_contact_callback_after_step) и
+// очереди - после шага на главном потоке (RunConsequences), очереди пополняются под m_queue_lock.
 void CPHJoltWorld::Decide(ph::ContactEvent& e)
 {
     SGameMtl* m1 = const_cast<SGameMtl*>(game_material(e.material1));
@@ -791,26 +924,57 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
         SGameMtl* cm2 = m2 ? m2 : GMLib.GetMaterialByIdx(0);
         bool do_collide = true;
         ph::Contact contact(&jc);
+        // net402 (T2): колбэки-решения - сразу (с потока решателя), колбэки-последствия - копией
+        // контакта в очередь после шага (по T0: урон GE_HIT, ракета, Bast, стекло, вертолёт, глубина)
+        DeferredCall later[8];
+        u32 later_count = 0;
+        const auto call_chain = [&](ph::GeomData* d, bool bo1) {
+            u32 order = 0;
+            d->object_callbacks->ForEach([&](ObjectContactCallbackFun* fn) {
+                bool no_collide = false;
+                if (ph_contact_callback_is_after_step(fn, &no_collide))
+                {
+                    if (no_collide)
+                        do_collide = false;
+                    if (later_count < std::size(later))
+                        later[later_count++] = {fn, bo1, jc, cm1, cm2, e.body1.value, e.body2.value, bo1 ? 8 + order : order};
+                }
+                else
+                    fn(do_collide, bo1, contact, cm1, cm2);
+                ++order;
+            });
+        };
+        // net400 (T0, doc/threads_plan.md): колбэки игры из шага Jolt - по классам объектов
         if (cb2)
-            d2->object_callbacks->Call(do_collide, false, contact, cm1, cm2);
+        {
+            frame_census::Scope cb_census("ph_cb", d2->ph_ref_object ? typeid(*d2->ph_ref_object).name() : "?");
+            call_chain(d2, false);
+        }
         if (cb1)
-            d1->object_callbacks->Call(do_collide, true, contact, cm1, cm2);
-        ++m_callback_calls;
+        {
+            frame_census::Scope cb_census("ph_cb", d1->ph_ref_object ? typeid(*d1->ph_ref_object).name() : "?");
+            call_chain(d1, true);
+        }
+        m_callback_calls.fetch_add(1, std::memory_order_relaxed);
         if (!do_collide)
-            ++m_callback_rejects;
-        // net300: стекло (бокс статической оболочки) - урон отметил колбэк, отправит объект после шага
-        for (ph::GeomData* d : {cb1 ? d1 : nullptr, cb2 ? d2 : nullptr})
-            if (d && d->callback_data == &static_box_tag && d->ph_ref_object &&
-                std::find(m_notify.begin(), m_notify.end(), d->ph_ref_object) == m_notify.end())
-            {
-                m_notify.push_back(d->ph_ref_object);
-                ++m_static_box_hits;
-            }
+            m_callback_rejects.fetch_add(1, std::memory_order_relaxed);
+        {
+            std::lock_guard lock(m_queue_lock);
+            if (m_deferred.size() < 1024)
+                m_deferred.insert(m_deferred.end(), later, later + later_count);
+            // net300: стекло (бокс статической оболочки) - урон отметит колбэк, отправит объект после шага
+            for (ph::GeomData* d : {cb1 ? d1 : nullptr, cb2 ? d2 : nullptr})
+                if (d && d->callback_data == &static_box_tag && d->ph_ref_object &&
+                    std::find(m_notify.begin(), m_notify.end(), d->ph_ref_object) == m_notify.end())
+                {
+                    m_notify.push_back(d->ph_ref_object);
+                    m_static_box_hits.fetch_add(1, std::memory_order_relaxed);
+                }
+        }
         // net251: первые вызовы - в лог (прогон net246-net250: object callbacks 0 - то ли
         // никто не бросал, то ли колбэк не доходит)
-        if (m_callback_logged < 8)
+        if (m_callback_logged.load(std::memory_order_relaxed) < 8 && m_callback_logged.fetch_add(1) < 8)
         {
-            ++m_callback_logged;
             const auto name = [](ph::GeomData* d) -> pcstr {
                 return d && d->ph_ref_object ? d->ph_ref_object->ObjectName() : (d ? "?" : "static");
             };
@@ -830,7 +994,7 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
 
     // предмет о статику: колбэк треугольника (ContactShotMark) - после шага
     const auto queue_static = [&](ph::GeomData* data, u32 tri, const Fvector& normal, const Fvector& vel, float mass) {
-        if (!data || data->ph_object || !data->callback || m_static_contacts.size() >= 512)
+        if (!data || data->ph_object || !data->callback)
             return;
         StaticContact sc;
         sc.data = data;
@@ -840,7 +1004,9 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
         sc.contact.data2 = nullptr;
         sc.contact.normal = normal; // от статики к предмету
         sc.contact.vel_cret = _abs(vel.dotproduct(normal)) * _sqrt(mass);
-        m_static_contacts.push_back(sc);
+        std::lock_guard lock(m_queue_lock); // net402
+        if (m_static_contacts.size() < 512)
+            m_static_contacts.push_back(sc);
     };
     if (tri2 && d1)
         queue_static(d1, e.triangle2, jc.normal, e.velocity1, e.mass1);
@@ -879,7 +1045,7 @@ void CPHJoltWorld::NoteImpact(const ph::ContactEvent& e, ph::GeomData* d1, ph::G
     if (!ch || !obj || obj->ph_object || obj_mass <= 0.f || !ch->b_exist || !m_world)
         return;
     const float approach = Fvector().sub(v_obj, v_ch).dotproduct(n); // предмет догоняет персонажа
-    if (approach < 2.f || m_impacts.size() >= 64)
+    if (approach < 2.f)
         return;
     const float m_ch = std::max(ch->Mass(), 1.f);
     const float vc = v_ch.dotproduct(n), vo = v_obj.dotproduct(n);
@@ -898,11 +1064,42 @@ void CPHJoltWorld::NoteImpact(const ph::ContactEvent& e, ph::GeomData* d1, ph::G
     im.position = e.position;
     im.dir = n;
     im.impulse = std::min(approach * m_ch * obj_mass / (m_ch + obj_mass), 8.f * m_ch);
-    m_impacts.push_back(im);
+    std::lock_guard lock(m_queue_lock); // net402: с потоков решателя
+    if (m_impacts.size() < 64)
+        m_impacts.push_back(im);
+}
+
+// net402 (T2): колбэки-последствия, отложенные Decide, - на главном потоке, в порядке пар тел
+// (потоки решателя кладут их в очередь как придётся). Копия контакта - на момент шага.
+void CPHJoltWorld::RunDeferred()
+{
+    if (m_deferred.empty())
+        return;
+    std::sort(m_deferred.begin(), m_deferred.end(), [](const DeferredCall& a, const DeferredCall& b) {
+        if (a.key1 != b.key1)
+            return a.key1 < b.key1;
+        if (a.key2 != b.key2)
+            return a.key2 < b.key2;
+        if (a.order != b.order)
+            return a.order < b.order;
+        const Fvector &pa = a.contact.position, &pb = b.contact.position;
+        return pa.x != pb.x ? pa.x < pb.x : (pa.y != pb.y ? pa.y < pb.y : pa.z < pb.z);
+    });
+    for (DeferredCall& c : m_deferred)
+    {
+        bool do_collide = true; // решение уже принято в шаге
+        ph::Contact contact(&c.contact);
+        c.callback(do_collide, c.bo1, contact, c.material1, c.material2);
+    }
+    m_deferred_total += m_deferred.size();
+    if (frame_census::enabled())
+        frame_census::add_count("ph", "jolt_deferred_cb", u64(m_deferred.size()));
+    m_deferred.clear();
 }
 
 void CPHJoltWorld::RunConsequences()
 {
+    RunDeferred(); // net402: до m_notify - стекло отмечает урон в отложенном колбэке
     // net300: статические оболочки, о которые ударились тела Jolt (стекло: урон -> GE_HIT)
     for (IPhysicsShellHolder* o : m_notify)
         o->enable_notificate();
@@ -996,9 +1193,11 @@ static void report_awake_shells(const xr_vector<CJoltShell*>& shells, u64 steps)
     {
         const Row& r = rows[i];
         IPhysicsShellHolder* ref = r.shell->get_ElementByStoreOrder(0) ? r.shell->get_ElementByStoreOrder(0)->PhysicsRefObject() : nullptr;
-        Msg("~ [ph]   slow [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.4f, w %.4f",
+        // net398: и где - найти его в игре (ящик на решётке не засыпал минутами)
+        const Fvector at = ref ? ref->ObjectXFORM().c : Fvector{0.f, 0.f, 0.f};
+        Msg("~ [ph]   slow [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.4f, w %.4f, at (%.1f %.1f %.1f)",
             ref ? ref->ObjectName() : "?", r.d.awake, r.d.elements, r.d.fixed, r.d.wakes, r.d.enables, r.d.states,
-            r.d.motors, r.d.max_v, r.d.max_w);
+            r.d.motors, r.d.max_v, r.d.max_w, at.x, at.y, at.z);
     }
 }
 
@@ -1042,6 +1241,7 @@ void CPHJoltWorld::Step(float dt)
         shell->BeforeStep(dt); // net264: все элементы
     m_callback_calls = 0;
     apply_world_wind(*m_world); // net373
+    UpdateJobs(); // net402
     StepWorld(dt);
     m_object_callbacks_total += m_callback_calls;
     RunConsequences();
@@ -1074,5 +1274,16 @@ void CPHJoltWorld::StepWorld(float dt)
         frame_census::add_count("ph", "jolt_shells", u64(m_shells.size()));
         frame_census::add_count("ph", "jolt_static_contacts", u64(m_static_contacts.size()));
         frame_census::add_count("ph", "jolt_contacts", s.contact_events);
+        frame_census::add_count("ph", "jolt_threads", s.threads); // net402
+    }
+    // net403: шаги, которым положен пул, - отдельно на пуле и в один поток (в один - только при ph_jolt_ab)
+    if (s.pool_eligible)
+    {
+        const bool pool = s.threads > 1;
+        (pool ? m_pool_steps : m_one_steps) += 1;
+        (pool ? m_pool_ns : m_one_ns) += ns;
+        (pool ? m_pool_active : m_one_active) += s.active_bodies;
+        if (frame_census::enabled())
+            frame_census::add_time("ph", pool ? "jolt_step_pool" : "jolt_step_pool_off", ns);
     }
 }

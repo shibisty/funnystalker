@@ -13,6 +13,7 @@ RenderableBase::RenderableBase()
     renderable.pROS_Allowed = true;
     renderable.invisible = false;
     renderable.hud = false;
+    renderable.first_person_body = 0; // net451
     ISpatial* self = dynamic_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_RENDERABLE;

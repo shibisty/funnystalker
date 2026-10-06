@@ -36,6 +36,9 @@ GROUPS: list[tuple[str, tuple[str, ...]]] = [
                          "r2_sun_shafts", "r2_soft", "r2_steep", "r2_detail_bump")),
     ("Textures and detail", ("texture_", "r__tf_", "r__detail", "r__geometry", "r__supersample",
                              "r__optimize", "r__lod")),
+    # net576: небо и облака DG (виды облаков, -1 - по погоде), небесная механика
+    ("Sky and clouds", ("dg_clouds", "dg_cirrus", "dg_cirrocumulus", "dg_alto", "dg_halo", "dg_sky", "dg_stars",
+                        "dg_moon", "env_")),
     ("Graphics, other", ("rs_", "r__", "r1_", "r2_", "r3_", "r4_")),
     ("HUD", ("hud_",)),
     ("Sound", ("snd_",)),

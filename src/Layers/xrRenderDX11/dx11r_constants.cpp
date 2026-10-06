@@ -306,14 +306,27 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
             pTable = pReflection->GetConstantBufferByIndex(iBuf);
             if (pTable)
             {
+                // net510: StructuredBuffer/tbuffer рефлексия тоже отдаёт «буфером констант» (D3D_CT_RESOURCE_BIND_INFO,
+                // поле $Element) - это не константы, а ресурс (ставит сам код, трава на GPU: t8/t9). Пропуск; слот
+                // настоящего буфера - его точка привязки (при таких «буферах» индекс в списке с ней не совпадает)
+                D3D11_SHADER_BUFFER_DESC cb_desc{};
+                pTable->GetDesc(&cb_desc);
+                if (cb_desc.Type != D3D_CT_CBUFFER)
+                    continue;
+                u16 slot = iBuf;
+                {
+                    D3D11_SHADER_INPUT_BIND_DESC bind{};
+                    if (SUCCEEDED(pReflection->GetResourceBindingDescByName(cb_desc.Name, &bind)))
+                        slot = u16(bind.BindPoint);
+                }
                 //  Encode buffer index into destination
                 u32 updatedDest = destination;
-                updatedDest |= iBuf << dest_to_shift_value(destination); /*((destination&RC_dest_pixel)
+                updatedDest |= slot << dest_to_shift_value(destination); /*((destination&RC_dest_pixel)
                     ? RC_dest_pixel_cb_index_shift : (destination&RC_dest_vertex)
                     ? RC_dest_vertex_cb_index_shift : RC_dest_geometry_cb_index_shift);*/
 
                 //  Encode bind dest (pixel/vertex buffer) and bind point index
-                u32 uiBufferIndex = iBuf;
+                u32 uiBufferIndex = slot;
                 uiBufferIndex |= dest_to_cbuf_type(destination); /*(destination&RC_dest_pixel)
                      ? CB_BufferPixelShader : (destination&RC_dest_vertex)
                      ? CB_BufferVertexShader : CB_BufferGeometryShader;*/

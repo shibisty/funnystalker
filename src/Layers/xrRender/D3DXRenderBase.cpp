@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrAnimation/SkeletonPose.h" // net406
 
 #include "D3DXRenderBase.h"
 #include "DeviceObjectCounters.h"
@@ -159,7 +160,8 @@ bool collect(Frame& f)
         const bool phase = name[0] == 'r' && name[1] == 'p' && name[2] == '_';
         const bool gb = name[0] == 'g' && name[1] == 'b' && name[2] == ':'; // net347
         const bool cb = name[0] == 'c' && name[1] == 'b' && name[2] == '_'; // net350: подфазы combine
-        frame_census::add_time(phase ? "gpu_rp" : gb ? "gpu_gb" : cb ? "gpu_cb" : "gpu", name, ns);
+        const bool sn = name[0] == 's' && name[1] == 'n' && name[2] == ':'; // net453: каскады солнца
+        frame_census::add_time(phase ? "gpu_rp" : gb ? "gpu_gb" : cb ? "gpu_cb" : sn ? "gpu_sun" : "gpu", name, ns);
     }
     f.pending = false;
     return true;
@@ -801,4 +803,7 @@ void D3DXRenderBase::MarkerEnd()
 #endif
 #endif
 }
+
+// net406 (T3): позы, которые просили в прошлом кадре, - до рендера (стадия poses)
+u32 D3DXRenderBase::CalculatePoses() { return xray::anim::SkeletonPose::CalculateWantedPoses(); }
 } // namespace xray::render::RENDER_NAMESPACE

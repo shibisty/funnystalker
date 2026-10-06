@@ -167,7 +167,9 @@ void CRenderTarget::phase_bloom()
 
         // Perform combine (all scalers must account for 4 samples + final diffuse multiply);
         float s = ps_r2_ls_bloom_threshold; // scale
-        f_bloom_factor = .9f * f_bloom_factor + .1f * ps_r2_ls_bloom_speed * RHost().Frame().fTimeDelta; // speed
+        // net430: шаг 0 (кадр-повтор, пауза) - состояние не тает (как у экспозиции, phase_luminance)
+        if (RHost().Frame().fTimeDelta > 0.f)
+            f_bloom_factor = .9f * f_bloom_factor + .1f * ps_r2_ls_bloom_speed * RHost().Frame().fTimeDelta; // speed
         RCache.set_Element(s_bloom_msaa->E[0]);
         RCache.set_c("b_params", s, s, s, f_bloom_factor);
         RCache.set_Geometry(g_bloom_build);

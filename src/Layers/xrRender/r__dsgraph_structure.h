@@ -1,6 +1,9 @@
 #pragma once
 
 #include "r__sector.h"
+#include <atomic> // net460
+
+#include "Layers/xrRender/logic/SceneSplit.h" // net420: доля подпространства (xrTests)
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,6 +28,9 @@ struct R_dsgraph_structure
     xr_vector<Fbox3>* val_recorder; // coarse structure recorder
     u32 marker{};
     u32 context_id{ INVALID_CONTEXT_ID };
+    // net460: разбор вылета в insert_static (порча кучи mimalloc): сборка контекста идёт - 1; второй поток в той же
+    // сборке или reset() посреди неё - сообщение в лог (контекст, фаза)
+    std::atomic<int> dbg_building{ 0 };
 
     struct options_t
     {
@@ -47,16 +53,19 @@ struct R_dsgraph_structure
         // hash(адрес) % split_count == split_index (дальний каскад солнца по частям за N кадров)
         u32 split_count{ 1 };
         u32 split_index{ 0 };
+        // net379 (B3.2): статика - по прокси level.b3 (каскады солнца, r2_sun_proxy)
+        bool proxy_geo{ false };
+        // net456: без обхода порталов - статика всех секторов и динамика по одной пирамиде o.view_frustum
+        // (каскады солнца: солнцу стены не преграда, ортопирамида и так режет всё)
+        bool no_portals{ false };
     } o;
 
     // net339: видимое - из чужой доли. Адрес видимого постоянен, пока объект жив, поэтому
     // за N кадров с split_index 0..N-1 каждое попадает ровно в одну долю
+    // net420: решение - logic/SceneSplit.h (проверяется в xrTests)
     bool split_skip(const void* visual) const
     {
-        if (o.split_count <= 1)
-            return false;
-        const u32 h = u32(uintptr_t(visual) >> 4) * 2654435761u;
-        return (h >> 16) % o.split_count != o.split_index;
+        return logic::split_skip(visual, o.split_count, o.split_index);
     }
 
     // Dynamic scene graph
@@ -120,6 +129,8 @@ struct R_dsgraph_structure
 
     void reset()
     {
+        if (dbg_building.load() != 0) // net460
+            Msg("! render: context %u reset while it is being built (phase %u)", context_id, o.phase);
         //marker = 0;
         context_id = INVALID_CONTEXT_ID;
 
@@ -132,6 +143,8 @@ struct R_dsgraph_structure
         o.spatial_types = STYPE_RENDERABLE;
         o.split_count = 1;
         o.split_index = 0;
+        o.proxy_geo = false; // net379
+        o.no_portals = false; // net456
 
         val_recorder = nullptr;
         val_feedback = nullptr;

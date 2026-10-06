@@ -157,6 +157,8 @@ public:
     virtual void OnAppActivate();
     virtual void OnAppDeactivate();
     virtual void OnFrame();
+    // net408 (F1 = T3b, doc/fx_plan.md): стадия кадра `particles` - симуляция частиц до рендера
+    virtual void OnParticlesStage() {}
 
     // вызывается только когда изменяется тип игры
     virtual void OnGameStart();

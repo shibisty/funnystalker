@@ -173,6 +173,9 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("sky_s1", r2_T_sky1);
         C.r_dx11Texture("s_occ", r2_RT_ssao_temp);
         C.r_dx11Texture("s_half_depth", r2_RT_half_depth);
+#ifdef XR_RENDER_DG
+        C.r_dx11Texture("s_dg_fog", "$user$dg_fog"); // net491: объёмный туман (3D)
+#endif
 
         jitter(C);
 

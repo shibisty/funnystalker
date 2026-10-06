@@ -123,9 +123,16 @@ void xrCore::CalculateBuildId()
         buildId -= daysInMonth[i];
 }
 
+#if defined(XR_PLATFORM_WINDOWS) && !defined(_DEBUG)
+XRCORE_API const char* xr_memory_mode_name() noexcept; // net545 (xrMemory.cpp)
+#endif
+
 void xrCore::PrintBuildInfo()
 {
     Msg("%s %s build %d, %s (%s)", ApplicationName, XRAY_BUILD_CONFIGURATION, buildId, buildDate, XRAY_BUILD_CONFIGURATION2);
+#if defined(XR_PLATFORM_WINDOWS) && !defined(_DEBUG)
+    Msg("* memory: %s", xr_memory_mode_name()); // net545
+#endif
 
     pcstr name      = "Custom";
     pcstr buildUniqueId = nullptr;

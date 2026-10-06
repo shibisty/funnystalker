@@ -4,6 +4,10 @@
 
 #include <FlexibleVertexFormat.h>
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net422 (B4, DG фаза 2.2): буферы через Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 u32 GetFVFVertexSize(u32 FVF)
@@ -35,12 +39,38 @@ static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSi
     subData.pSysMem = pData;
 
     xray::render::note_device_object(xray::render::dok_buffer);
+#ifdef XR_RENDER_DG
+    // net422 (B4, DG фаза 2.2): буфер создаёт Diligent, движку - родной буфер; отпускать - ReleaseBuffer()
+    {
+        const dg::buffer_kind kind = bufferType == D3D_BIND_VERTEX_BUFFER ? dg::buffer_kind::vertex :
+            bufferType == D3D_BIND_INDEX_BUFFER                         ? dg::buffer_kind::index :
+                                                                          dg::buffer_kind::constant;
+        if (ID3DBuffer* b = dg::create_buffer(kind, dataSize, bDynamic, pData))
+        {
+            *ppBuffer = b;
+            return S_OK;
+        }
+    }
+#endif
     HRESULT res = HW.pDevice->CreateBuffer(
         &desc,
         pData ? &subData : nullptr,
         ppBuffer);
 
     return res;
+}
+
+// net422: буфер из Diligent (модуль DG) отпускает реестр DG - и ссылку движка, и объект Diligent
+static void ReleaseBuffer(ID3DBuffer*& buffer)
+{
+#ifdef XR_RENDER_DG
+    if (buffer && dg::release_buffer(buffer))
+    {
+        buffer = nullptr;
+        return;
+    }
+#endif
+    _RELEASE(buffer);
 }
 
 static inline HRESULT CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
@@ -64,6 +94,12 @@ namespace BufferUtils
 HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
 {
     return RENDER_NAMESPACE::CreateConstantBuffer(ppBuffer, DataSize);
+}
+
+// net422: пара к CreateConstantBuffer (буфер мог создать Diligent)
+void ReleaseConstantBuffer(ConstantBufferHandle& buffer)
+{
+    ReleaseBuffer(buffer);
 }
 };
 
@@ -233,7 +269,7 @@ void VertexStagingBuffer::Destroy()
     m_Size = 0;
 
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
-    _RELEASE(m_DeviceBuffer);
+    ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
 void VertexStagingBuffer::DiscardHostBuffer()
@@ -325,7 +361,7 @@ void IndexStagingBuffer::Destroy()
     m_Size = 0;
 
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);
-    _RELEASE(m_DeviceBuffer);
+    ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
 void IndexStagingBuffer::DiscardHostBuffer()
@@ -371,7 +407,7 @@ void VertexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
-    _RELEASE(m_DeviceBuffer);
+    ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
 void* VertexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= false*/) // TODO: this should be moved into backend
@@ -420,7 +456,7 @@ void IndexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);
-    _RELEASE(m_DeviceBuffer);
+    ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
 void* IndexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= false*/)

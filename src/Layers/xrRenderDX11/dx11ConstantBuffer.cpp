@@ -13,7 +13,7 @@ dx11ConstantBuffer::~dx11ConstantBuffer()
     if (m_context_id < R__NUM_CONTEXTS)
         RImplementation.Resources->_DeleteConstantBuffer(m_context_id, this);
     //	Flush();
-    _RELEASE(m_pBuffer);
+    BufferUtils::ReleaseConstantBuffer(m_pBuffer); // net422: буфер мог создать Diligent (DG)
     xr_free(m_pBufferData);
 }
 

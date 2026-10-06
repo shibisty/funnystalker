@@ -20,6 +20,10 @@ public:
     bool pROS_Allowed;
     bool invisible; // object should be invisible on the scene graph
     bool hud; // At the current moment, object is being rendered on HUD
+    // net451: тело от первого лица - в основном проходе у кусков этого объекта скрыта часть костей (CSkeletonX
+    // сводит их в точку); значение - уровень (1 голова и руки, 2 верх корпуса, 3 весь корпус над тазом), 0 - нет;
+    // тени - как есть
+    u8 first_person_body{};
 };
 
 class XR_NOVTABLE IRenderable

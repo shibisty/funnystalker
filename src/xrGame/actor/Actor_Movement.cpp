@@ -652,7 +652,8 @@ void CActor::g_cl_Orientate(u32 mstate_rl, float dt)
     }
 
     // если есть движение - выровнять модель по камере
-    if (mstate_rl & mcAnyMove)
+    // net464: тело от первого лица - модель всегда по взгляду (иначе ноги догоняют поворот камеры с задержкой)
+    if ((mstate_rl & mcAnyMove) || renderable.first_person_body)
     {
         r_model_yaw = angle_normalize(r_torso.yaw);
         mstate_real &= ~mcTurn;

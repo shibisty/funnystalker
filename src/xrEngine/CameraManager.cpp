@@ -15,6 +15,10 @@
 #include "GameFont.h"
 #include "Render.h"
 
+// net498: диагностика поля зрения (см. Update, UpdateCamEffectors)
+static float g_dg_fov_dest_last = -1.f;
+static u32 g_dg_fov_dest_changes = 0;
+
 float psCamInert = 0.f;
 float psCamSlideInert = 0.25f;
 
@@ -203,6 +207,13 @@ void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N
     float src = 10 * Device.fTimeDelta;
     clamp(src, 0.f, 1.f);
     float dst = 1 - src;
+    // net498: диагностика «дыхания» поля зрения (TAA: стоя на месте 41..52°, ~11 смен > 0,5° в секунду) - раз в
+    // секунду: цель (fFOV_Dest) и какие эффекторы меняли поле зрения
+    {
+        if (g_dg_fov_dest_last >= 0.f && _abs(fFOV_Dest - g_dg_fov_dest_last) > 0.05f)
+            ++g_dg_fov_dest_changes;
+        g_dg_fov_dest_last = fFOV_Dest;
+    }
     m_cam_info.fFov = m_cam_info.fFov * dst + fFOV_Dest * src;
     m_cam_info.fNear = VIEWPORT_NEAR;
     m_cam_info.fFar = m_cam_info.fFar * dst + fFAR_Dest * src;
@@ -240,13 +251,24 @@ bool CCameraManager::ProcessCameraEffector(CEffectorCam* eff)
 
 void CCameraManager::UpdateCamEffectors()
 {
-    if (m_EffectorsCam.empty())
-        return;
+    // net498: без раннего выхода при пустом списке - строка диагностики поля зрения раз в секунду пишется и так
 
+    // net498: какие эффекторы меняют поле зрения (тип, сумма |изменения|) - раз в секунду в лог
+    static u32 s_fov_time = 0;
+    static float s_fov_by_type[64]{};
+    static u32 s_fov_calls[64]{};
     auto r_it = m_EffectorsCam.rbegin();
     while (r_it != m_EffectorsCam.rend())
     {
-        if (ProcessCameraEffector(*r_it))
+        const float fov_before = m_cam_info.fFov;
+        const u32 eff_type = u32((*r_it)->GetType()) & 63u;
+        const bool alive = ProcessCameraEffector(*r_it);
+        if (_abs(m_cam_info.fFov - fov_before) > 0.01f)
+        {
+            s_fov_by_type[eff_type] += _abs(m_cam_info.fFov - fov_before);
+            ++s_fov_calls[eff_type];
+        }
+        if (alive)
             ++r_it;
         else
         {
@@ -256,6 +278,27 @@ void CCameraManager::UpdateCamEffectors()
             OnEffectorReleased(*r_it);
             auto r_to_del = r_it.base();
             m_EffectorsCam.erase(--r_to_del);
+        }
+    }
+    if (Device.dwTimeGlobal - s_fov_time >= 1000)
+    {
+        string512 line{};
+        for (u32 t = 0; t < 64; ++t)
+            if (s_fov_calls[t])
+            {
+                string64 one;
+                xr_sprintf(one, " type %u: %u calls, sum %.2f deg;", t, s_fov_calls[t], s_fov_by_type[t]);
+                xr_strcat(line, one);
+            }
+        if (line[0] || g_dg_fov_dest_changes)
+            Msg("~ cam fov: %.2f (dest %.2f, dest changes %u) effectors:%s", m_cam_info.fFov, g_dg_fov_dest_last,
+                g_dg_fov_dest_changes, line[0] ? line : " none");
+        s_fov_time = Device.dwTimeGlobal;
+        g_dg_fov_dest_changes = 0;
+        for (u32 t = 0; t < 64; ++t)
+        {
+            s_fov_calls[t] = 0;
+            s_fov_by_type[t] = 0.f;
         }
     }
 

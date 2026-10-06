@@ -56,6 +56,33 @@ struct EnvDescriptorData
     float m_fTreeRotation  { 10.0f };
     Fvector3 m_fTreeWave   { 0.1f, 0.01f, 0.11f };
 
+    // net551: небесная механика (CEnvironment::celestial_apply) - истинное солнце и луна по дате и времени игры.
+    // celestial = false - выкл (env_celestial 0): всё из пресетов. sun_dir/sun_color при вкл - свет сцены: днём
+    // солнце, ночью луна (не ниже 3° над горизонтом); sky_sun_dir - истинное солнце (может быть под горизонтом)
+    bool celestial{};
+    bool moon_waxing{};
+    Fvector3 sky_sun_dir{0.f, -1.f, 0.f}; // ОТ солнца (как sun_dir)
+    Fvector3 moon_dir{0.f, -1.f, 0.f};    // ОТ луны
+    float moon_illum{};  // освещённая доля диска 0..1
+    float moon_light{};  // доля лунного света в свете сцены (0 - днём или луна за горизонтом)
+    float sidereal{};    // местное звёздное время, рад (поворот звёзд)
+    float eq_to_world[9]{1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f}; // net557: экватор J2000 -> мир (построчно)
+
+    // net576: облака DG по погоде - у каждого ключа (час цикла): умолчания по дождю/туману/грозе ключа, поверх -
+    // таблица циклов configs\environment\dg_clouds.ltx, поверх - строки dg_clouds_<поле> в самом ключе; смешиваются
+    // как прочие поля (переход между часами и погодами - плавный). Рендер: cvar >= 0 перекрывает, -1 - отсюда
+    enum DgCloudField
+    {
+        dgc_cover, dgc_type, dgc_alto, dgc_alto_type, dgc_cirrus, dgc_cirrus_veil, dgc_cirrocumulus, dgc_storm,
+        dgc_nimbo, dgc_rain_shafts, dgc_flash_rate, dgc_count
+    };
+    float dg_clouds[dgc_count]{};
+    // net585: время мира, с (день даты мира x 86400 + время суток) - облака сдвигаются ветром и при перемотке
+    double world_seconds{};
+    // net585: ветер мира (W1: умолчания по циклу и шум - в ключах ЗП ветер 0), средний без порывов, м/с, и курс (рад) -
+    // облака DG плывут им (по ветру ключей стояли: везде 0)
+    float world_wind_speed{}, world_wind_dir{};
+
     // Mixer-only: computed by CEnvDescriptorMixer::lerp for the current frame.
     float weight;
     float fog_near;

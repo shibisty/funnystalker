@@ -8,13 +8,17 @@
 Игровые часы идут только вперёд: `change_game_time()` прибавляет интервал, а не
 перематывает, потому что расписание alife назад не отыгрывается. Поэтому «до
 06:00» — это прибавка, посчитанная здесь, а не установка.
+
+net564: календарь мира (год, месяц, день) ставится в любую сторону: движок
+доматывает часы вперёд до времени суток (< суток), а разницу дней кладёт в
+сдвиг даты `env_date_offset` - небо, луна, звёзды и сезоны берут эту дату.
 """
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QDate, QDateTime, QTime, QTimer
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -72,6 +76,38 @@ class WorldPanel(QWidget):
         time_layout.addLayout(jump_row)
         time_layout.addLayout(skip_row)
         time_layout.addWidget(self._note(tr("The clock only moves forward.")))
+
+        # -- календарь (net564)
+        self.date_edit = QDateTimeEdit()
+        self.date_edit.setCalendarPopup(True)
+        self.date_edit.setDisplayFormat("dd.MM.yyyy  HH:mm")
+        self.date_edit.setDateTimeRange(QDateTime(QDate(1900, 1, 1), QTime(0, 0)),
+                                        QDateTime(QDate(2200, 12, 31), QTime(23, 59)))
+        self._date_loaded = False
+        self.btn_date_set = QPushButton(tr("Set"))
+        self.btn_date_set.clicked.connect(self._set_date)
+        self.btn_date_now = QPushButton(tr("Now"))
+        self.btn_date_now.clicked.connect(self._load_date)
+        date_row = QHBoxLayout()
+        date_row.addWidget(self.date_edit, 1)
+        date_row.addWidget(self.btn_date_set)
+        date_row.addWidget(self.btn_date_now)
+        step_row = QHBoxLayout()
+        for label, kind, n in (("-1y", "y", -1), ("-1m", "m", -1), ("-1d", "d", -1),
+                               ("+1d", "d", 1), ("+1m", "m", 1), ("+1y", "y", 1)):
+            btn = QPushButton(label)
+            btn.setMaximumWidth(48)
+            btn.clicked.connect(lambda _checked, k=kind, v=n: self._step_date(k, v))
+            step_row.addWidget(btn)
+        step_row.addStretch(1)
+        self.date_box = QGroupBox(tr("Date"))
+        date_layout = QVBoxLayout(self.date_box)
+        date_layout.addLayout(date_row)
+        date_layout.addLayout(step_row)
+        date_layout.addWidget(self._note(tr(
+            "Calendar: any date, back or forward. The clock moves forward to the time of day; "
+            "the date is an offset (env_date_offset).")))
+        time_layout.addWidget(self.date_box)
 
         # -- скорость
         self.factor = QDoubleSpinBox()
@@ -234,10 +270,12 @@ class WorldPanel(QWidget):
         if not self.isVisible():
             return
 
-        now = self._engine.game_time()
-        running = now is not None
+        # net566: один вызов в движок вместо двух - каждый ждёт конца кадра (~33 мс, «stall» в консоли SDK)
+        date = self._engine.game_date()
+        now = None if date is not None else self._engine.game_time()
+        running = date is not None or now is not None
 
-        for widget in (self.btn_skip, self.btn_jump, self.btn_weather):
+        for widget in (self.btn_skip, self.btn_jump, self.btn_weather, self.date_box):
             widget.setEnabled(running)
 
         if not running:
@@ -246,8 +284,14 @@ class WorldPanel(QWidget):
             return
 
         self.hint.setVisible(False)
-        day, hour, minute = now
-        self.time_label.setText(f"{tr('day')} {day}   {hour:02d}:{minute:02d}")
+        if date is not None:
+            y, mo, d, hour, minute = date
+            self.time_label.setText(f"{d:02d}.{mo:02d}.{y}   {hour:02d}:{minute:02d}")
+            if not self._date_loaded:
+                self._load_date()
+        else:
+            day, hour, minute = now
+            self.time_label.setText(f"{tr('day')} {day}   {hour:02d}:{minute:02d}")
         self.rain_label.setText(f"{tr('Rain')}: {self._engine.rain_factor():.2f}")
 
         # Пока override выключен, показываем живые значения окружения, чтобы
@@ -288,6 +332,35 @@ class WorldPanel(QWidget):
         self._engine.add_game_time(hours=minutes // 60, minutes=minutes % 60)
         self.refresh()
 
+    # -- календарь (net564) -------------------------------------------------
+
+    def _load_date(self) -> None:
+        date = self._engine.game_date()
+        if date is None:
+            return
+        y, mo, d, h, mi = date
+        self.date_edit.setDateTime(QDateTime(QDate(y, mo, d), QTime(h, mi)))
+        self._date_loaded = True
+
+    def _step_date(self, kind: str, n: int) -> None:
+        # шаг от живой даты: время в пиккере устарело, а меньшее время суток = перемотка почти на сутки
+        self._load_date()
+        dt = self.date_edit.dateTime()
+        if kind == "y":
+            dt = dt.addYears(n)
+        elif kind == "m":
+            dt = dt.addMonths(n)
+        else:
+            dt = dt.addDays(n)
+        self.date_edit.setDateTime(dt)
+        self._set_date()
+
+    def _set_date(self) -> None:
+        dt = self.date_edit.dateTime()
+        d, t = dt.date(), dt.time()
+        self._engine.set_game_date(d.year(), d.month(), d.day(), t.hour(), t.minute())
+        self.refresh()
+
     def _apply_factor(self, value: float) -> None:
         self._engine.set_time_factor(value)
 
@@ -298,6 +371,9 @@ class WorldPanel(QWidget):
 
     def retranslate(self) -> None:
         self.btn_skip.setText(tr("Skip"))
+        self.btn_date_set.setText(tr("Set"))
+        self.btn_date_now.setText(tr("Now"))
+        self.date_box.setTitle(tr("Date"))
         self.btn_jump.setText(tr("Forward to"))
         self.btn_weather.setText(tr("Apply"))
         self.forced.setText(tr("Instantly"))

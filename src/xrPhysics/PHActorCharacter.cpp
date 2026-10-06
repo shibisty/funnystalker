@@ -573,14 +573,24 @@ bool jolt_actor_ramp(u16 material, void*)
     return m && m->Flags.test(SGameMtl::flPassable) && m->Flags.test(SGameMtl::flActorObstacle);
 }
 
-bool jolt_actor_filter(u16 material, u64 user, void* ctx)
+bool jolt_actor_filter(ph::CharacterContactInfo& contact, void* ctx)
 {
+    const u16 material = contact.material;
+    const u64 user = contact.user;
     if (user) // тело (предмет Jolt, капсула НПС) - упор
     {
         // net282: то, что актёр держит захватом, - не упор (у ODE - колбэк контакта захвата)
         if (ph_captured_by(static_cast<CPHActorCharacter*>(ctx)->PhysicsRefObject(),
                 reinterpret_cast<ph::GeomData*>(uintptr_t(user))->ph_ref_object))
             return false;
+        // net397: труп и сбитый с ног (рэгдолл) низко - не упор: проходим насквозь, пиная руки-ноги.
+        // Было: упор, ступенька ставила на голову или руку, а на круглой кости опора Jolt
+        // мигает - актёр стоял у трупа (замер xrTests: 1.8-2.4 с из 3).
+        if (reinterpret_cast<ph::GeomData*>(uintptr_t(user))->ragdoll && contact.height < ph::walk_through_height)
+        {
+            contact.walk_through = true;
+            return false;
+        }
         // net251: брошенное (граната, болт) до вылета из рук держит колбэк «не сталкиваться с
         // бросившим» (CMissile::ExitContactCallback, данные колбэка - бросивший). У ODE его
         // звал контакт с телом актёра, у капсулы Jolt - здесь: иначе своя граната у лица
@@ -1032,6 +1042,40 @@ void CPHActorCharacter::JoltTune(float step)
             ph::ContactGeom geom(&jc);
             ud->callback(tri, geom);
         }
+    }
+
+    // net593: разбор лестниц и проёмов (06.10: лестница не подхватывает/не отпускает, в проёме бросает вверх или в
+    // сторону) - смена состояния лестницы и скачок положения за шаг больше ожидаемого - в лог (до 200 строк)
+    {
+        static const void* s_owner = nullptr;
+        static int s_state = -1;
+        static Fvector s_pos{};
+        static u32 s_logged = 0;
+        const Fvector pos = j.r.position;
+        const int state = int(m_elevator_state.State());
+        if (s_owner == this && s_logged < 200)
+        {
+            if (state != s_state)
+            {
+                ++s_logged;
+                Msg("~ [ph] actor ladder: state %d -> %d at [%.2f,%.2f,%.2f], move %d v %.2f, ground %d, control %d",
+                    s_state, state, pos.x, pos.y, pos.z, int(ladder_move), ladder_v.magnitude(), int(ground),
+                    int(is_control));
+            }
+            const float moved = pos.distance_to(s_pos);
+            const float expected = j.st.velocity.magnitude() * step;
+            if (moved > std::max(expected * 2.f + 0.03f, 0.12f))
+            {
+                ++s_logged;
+                Msg("~ [ph] actor jump: %.2f m in a step (expected %.2f) [%.2f,%.2f,%.2f] -> [%.2f,%.2f,%.2f], stepped %.2f, "
+                    "height %.2f, ladder %d (state %d), ground %d",
+                    moved, expected, s_pos.x, s_pos.y, s_pos.z, pos.x, pos.y, pos.z, j.r.stepped, 2.f * j.half_now,
+                    int(ladder_move), state, int(ground));
+            }
+        }
+        s_owner = this;
+        s_state = state;
+        s_pos = pos;
     }
 
     // 6. тело ODE - туда же за шаг; сила тяжести у него выключена

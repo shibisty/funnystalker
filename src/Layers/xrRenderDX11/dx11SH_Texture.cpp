@@ -5,6 +5,10 @@
 #include "Layers/xrRender/ResourceManager.h"
 
 #include "Layers/xrRender/tntQAVI.h"
+
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
 #include "Layers/xrRender/xrTheora_Surface.h"
 #include "StateManager/dx11ShaderResourceStateCache.h"
 
@@ -387,6 +391,9 @@ void CTexture::Load()
             }
             else
             {
+#ifdef XR_RENDER_DG
+                xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
+#endif
                 xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
             }
@@ -434,6 +441,9 @@ void CTexture::Load()
             }
             else
             {
+#ifdef XR_RENDER_DG
+                xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
+#endif
                 xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
             }

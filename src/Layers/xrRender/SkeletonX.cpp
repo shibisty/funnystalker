@@ -6,6 +6,7 @@
 #pragma hdrstop
 
 #include "SkeletonX.h"
+#include <limits> // net464
 #include "SkeletonXSkinXW.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
@@ -53,9 +54,27 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
     case RM_SINGLE:
     case RM_SINGLE_HQ:
     {
+        // net451: тело от первого лица - кусок на скрытой кости (голова, рука) не рисуем
+        if (cmd_list.body_hide)
+        {
+            const CKinematics::BodyHide& bh = Parent->body_hide(cmd_list.body_hide & 0x7F); // net464: 0x80 - режим среза
+            if (bh.ok && RMS_boneid < 64 && ((bh.mask >> RMS_boneid) & 1))
+                break;
+        }
         Fmatrix W;
         W.mul_43(cmd_list.xforms.m_w, Parent->LL_GetTransform_R(u16(RMS_boneid)));
         cmd_list.set_xform_world(W);
+#ifdef XR_RENDER_DG
+        // net441: одна кость - прошлая мировая = прошлая объекта · прошлая кость (только шейдеры G-буфера DG)
+        static shared_str s_w_prev("m_W_prev");
+        if (R_constant* c = cmd_list.get_c(s_w_prev)._get())
+        {
+            Parent->dg_bones_frame();
+            Fmatrix Wp;
+            Wp.mul_43(cmd_list.dg_w_prev, Parent->dg_prev_transform(u16(RMS_boneid)));
+            cmd_list.set_c(c, Wp);
+        }
+#endif
         cmd_list.set_Geometry(hGeom);
         cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
         cmd_list.stat.r.s_dynamic_inst.add(vCount);
@@ -73,14 +92,84 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
         // transfer matrices
         ref_constant array = cmd_list.get_c(s_bones_array_const);
         u32 count = RMS_bonecount;
+        // net451: тело от первого лица - скрытые кости сведены в точку корня поддерева (масштаб 0,001 с поворотом
+        // корня, а не 0: нормали после нормализации в шейдере целы - срез у пояса закрыт «крышкой» из сжатых
+        // вершин, а не чёрной дырой); тени и прочие проходы - как есть
+        const CKinematics::BodyHide* hide = nullptr;
+        // net464: срез (0x80) - скрытые кости в NaN: треугольник с такой вершиной GPU отбрасывает, у пояса ровный
+        // срез без «конуса» к точке корня (сведение в точку тянуло пояс/куртку шипами к позвонку)
+        const bool cut = (cmd_list.body_hide & 0x80) != 0;
+        constexpr float qnan = std::numeric_limits<float>::quiet_NaN();
+        if (cmd_list.body_hide)
+        {
+            hide = &Parent->body_hide(cmd_list.body_hide & 0x7F);
+            if (!hide->ok)
+                hide = nullptr;
+        }
+        const auto hidden = [hide](u32 mid) { return hide && mid < 64 && ((hide->mask >> mid) & 1); };
         for (u32 mid = 0; mid < count; mid++)
         {
+            if (hidden(mid) && cut)
+            {
+                const u32 id = mid * 3;
+                cmd_list.set_ca(&*array, id + 0, qnan, qnan, qnan, qnan);
+                cmd_list.set_ca(&*array, id + 1, qnan, qnan, qnan, qnan);
+                cmd_list.set_ca(&*array, id + 2, qnan, qnan, qnan, qnan);
+                continue;
+            }
+            if (hidden(mid))
+            {
+                const Fmatrix& R = Parent->LL_GetTransform_R(hide->root[mid]);
+                const u32 id = mid * 3;
+                constexpr float s = 0.001f;
+                cmd_list.set_ca(&*array, id + 0, s * R._11, s * R._21, s * R._31, R._41);
+                cmd_list.set_ca(&*array, id + 1, s * R._12, s * R._22, s * R._32, R._42);
+                cmd_list.set_ca(&*array, id + 2, s * R._13, s * R._23, s * R._33, R._43);
+                continue;
+            }
             Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
             u32 id = mid * 3;
             cmd_list.set_ca(&*array, id + 0, M._11, M._21, M._31, M._41);
             cmd_list.set_ca(&*array, id + 1, M._12, M._22, M._32, M._42);
             cmd_list.set_ca(&*array, id + 2, M._13, M._23, M._33, M._43);
         }
+#ifdef XR_RENDER_DG
+        // net440: кости прошлого кадра - только шейдерам G-буфера DG (у теней и прочих константы нет)
+        static shared_str s_prev_array("sbones_prev_array");
+        if (R_constant* prev = cmd_list.get_c(s_prev_array)._get())
+        {
+            Parent->dg_bones_frame();
+            // net441: прошлая мировая - объекта (одна кость у соседнего куска могла её сменить)
+            static shared_str s_w_prev("m_W_prev");
+            cmd_list.set_c(s_w_prev, cmd_list.dg_w_prev);
+            for (u32 mid = 0; mid < count; mid++)
+            {
+                if (hidden(mid) && cut) // net464
+                {
+                    const u32 id = mid * 3;
+                    cmd_list.set_ca(prev, id + 0, qnan, qnan, qnan, qnan);
+                    cmd_list.set_ca(prev, id + 1, qnan, qnan, qnan, qnan);
+                    cmd_list.set_ca(prev, id + 2, qnan, qnan, qnan, qnan);
+                    continue;
+                }
+                if (hidden(mid)) // net451
+                {
+                    const Fmatrix& R = Parent->dg_prev_transform(hide->root[mid]);
+                    const u32 id = mid * 3;
+                    constexpr float s = 0.001f;
+                    cmd_list.set_ca(prev, id + 0, s * R._11, s * R._21, s * R._31, R._41);
+                    cmd_list.set_ca(prev, id + 1, s * R._12, s * R._22, s * R._32, R._42);
+                    cmd_list.set_ca(prev, id + 2, s * R._13, s * R._23, s * R._33, R._43);
+                    continue;
+                }
+                const Fmatrix& M = Parent->dg_prev_transform(u16(mid));
+                const u32 id = mid * 3;
+                cmd_list.set_ca(prev, id + 0, M._11, M._21, M._31, M._41);
+                cmd_list.set_ca(prev, id + 1, M._12, M._22, M._32, M._42);
+                cmd_list.set_ca(prev, id + 2, M._13, M._23, M._33, M._43);
+            }
+        }
+#endif
 
         // render
         cmd_list.set_Geometry(hGeom);

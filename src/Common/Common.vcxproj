@@ -60,6 +60,7 @@
     <ClInclude Include="GUID.hpp" />
     <ClInclude Include="LevelGameDef.h" />
     <ClInclude Include="LevelStructure.hpp" />
+    <ClInclude Include="B3Format.hpp" />
     <ClInclude Include="Noncopyable.hpp" />
     <ClInclude Include="NvMender2003\convert.h" />
     <ClInclude Include="NvMender2003\mender_input_output.h" />

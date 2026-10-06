@@ -36,6 +36,8 @@ class MessageRegistry
 
     xr_vector<MessageObject> messages;
     bool changed, inProcess;
+    size_t passSize{}; // net401: проход по стадиям - длина отсортированной части в начале прохода
+    bool passCapture{};
 
 public:
     MessageRegistry() : changed(false), inProcess(false) {}
@@ -132,6 +134,58 @@ public:
             Resort();
         inProcess = false;
     }
+    // net401 (T1, doc/threads_plan.md): один проход Process, разрезанный на стадии графа кадра по
+    // диапазонам приоритета. Порядок вызовов - как у Process: отсортированная часть по диапазонам подряд
+    // (вызывающий идёт от старших приоритетов к младшим и покрывает все), добавленные за проход - в PassEnd.
+    // Захват (REG_PRIORITY_CAPTURE первым) - как у Process: зовётся только он, в своём диапазоне.
+    void PassBegin()
+    {
+        inProcess = true;
+        passSize = messages.size();
+        passCapture = !messages.empty() && messages[0].Prio == REG_PRIORITY_CAPTURE;
+    }
+
+    // [prio_min, prio_max] включительно
+    template <class Fn>
+    void PassRange(int prio_min, int prio_max, Fn&& fn)
+    {
+        if (passCapture)
+        {
+            if (prio_min <= REG_PRIORITY_CAPTURE && REG_PRIORITY_CAPTURE <= prio_max)
+                fn(messages[0].Object);
+            return;
+        }
+        for (size_t i = 0; i < passSize && i < messages.size(); ++i)
+        {
+            const int prio = messages[i].Prio;
+            if (prio == REG_PRIORITY_INVALID || prio < prio_min || prio > prio_max)
+                continue;
+            T* object = messages[i].Object; // fn может добавить подписчика - вектор переедет
+            fn(object);
+        }
+    }
+
+    // добавленные за проход (как в конце цикла Process), затем пересортировка
+    template <class Fn>
+    void PassEnd(Fn&& fn)
+    {
+        if (!passCapture)
+        {
+            for (size_t i = passSize; i < messages.size(); ++i)
+            {
+                if (messages[i].Prio == REG_PRIORITY_INVALID)
+                    continue;
+                T* object = messages[i].Object;
+                fn(object);
+            }
+        }
+        if (changed)
+            Resort();
+        inProcess = false;
+        passSize = 0;
+        passCapture = false;
+    }
+
     void Resort()
     {
         if (!messages.empty()) {

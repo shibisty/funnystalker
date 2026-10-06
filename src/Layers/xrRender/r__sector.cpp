@@ -105,7 +105,8 @@ void CPortal::setup(const level_portal_data_t& data, const xr_vector<CSector*>& 
     poly.assign(V, vcnt);
     pFace = face;
     pBack = back;
-    marker = 0xffffffff;
+    for (auto& m : marker)
+        m = 0xffffffff;
 
     Fvector N, T;
     N.set(0, 0, 0);

@@ -117,6 +117,10 @@ XRGAME_API u32 __cdecl xrGameLevelList(pstr buffer, u32 size);
 // ever moves forward - see the note at the implementation.
 XRGAME_API bool __cdecl xrGameTimeGet(u32* days, u32* hours, u32* mins);
 XRGAME_API bool __cdecl xrGameTimeAdd(u32 days, u32 hours, u32 mins);
+// net564: world calendar. Date = game clock date + env_date_offset days; set moves the
+// clock forward to the time of day (< 24 h) and puts the day difference, either way, into the offset.
+XRGAME_API bool __cdecl xrGameDateGet(u32* year, u32* month, u32* day, u32* hours, u32* mins);
+XRGAME_API bool __cdecl xrGameDateSet(u32 year, u32 month, u32 day, u32 hours, u32 mins);
 
 // --- relations ------------------------------------------------------------
 // The community-to-community table: one term of every NPC's attitude, and the

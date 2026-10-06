@@ -33,18 +33,19 @@ from collections import defaultdict
 #                 collision, particles, script VM, network transport (+GameSpy)
 #  platform     - xrCore/Common and the global environment table (xrAPI)
 LAYERS = [
-    ("tools",      ["xrSdk", "editors", "utils"]),
+    ("tools",      ["xrSdk", "editors", "utils", "xrTests"]),  # net399: xrTests - тесты, как инструмент
     ("entry",      ["xr_3da", "xrPreview"]),
     ("game",       ["xrGame", "xrServerEntities"]),
     ("services",   ["xrAICore"]),
     ("framework",  ["xrUICore", "xrPhysics"]),
     ("core",       ["xrEngine", "Include/editor"]),
     ("subsystems", ["Layers/xrRender", "Layers/xrRenderDX11", "Layers/xrRenderGL",
-                    "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRender_R2",
+                    "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRenderPC_DG", "Layers/xrRender_R2",  # net418: DG
                     "Include/xrRender", "Include/xrEngine",
                     "xrScriptEngine", "xrSound", "xrParticles",
                     "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy",
-                    "xrNet2"]),  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)
+                    "xrNet2",
+                    "xrAnimation", "Layers/xrRenderNull"]),  # net399: ядро анимации (M1b), null-рендер (B2.5)  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)
     ("platform",   ["xrCore", "xrCommon", "Common", "Layers/xrAPI", "Include/xrAPI"]),
     ("externals",  ["Externals"]),
 ]

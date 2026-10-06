@@ -143,6 +143,9 @@ class ENGINE_API CEnvDescriptor : public EnvDescriptorData // render-facing fiel
 {
 public:
     bool dont_save; // oh
+    u32 dg_clouds_key_mask{}; // net576: поля облаков, заданные в самом ключе (таблица циклов их не трогает)
+    // net576: облака DG - строка таблицы циклов (секция цикла в dg_clouds.ltx), кроме полей ключа
+    void apply_dg_clouds_table(const CInifile& table, pcstr cycle);
 
     float exec_time;
     float exec_time_loaded;
@@ -271,6 +274,13 @@ public:
     float m_sdk_env_values[24] = {};
     void sdk_capture_override();  // snapshot CurrentEnv -> m_sdk_env_values
     void sdk_apply_override();    // m_sdk_env_values -> CurrentEnv (if enabled)
+    // net551: небесная механика - дата игры (ставит уровень каждый кадр), солнце и луна в CurrentEnv
+    void SetGameDate(u32 year, u32 month, u32 day) { m_date_year = year, m_date_month = month, m_date_day = day; }
+    // net564: дата мира = дата игры (alife, только вперёд) + сдвиг в днях (env_date_offset - назад и вперёд);
+    // false - даты ещё нет (не уровень)
+    bool GetWorldDate(u32& year, u32& month, u32& day) const;
+    void celestial_apply();
+    u32 m_date_year{}, m_date_month{}, m_date_day{};
     CEnvDescriptor* Current[2]{};
 
     bool bWFX{};

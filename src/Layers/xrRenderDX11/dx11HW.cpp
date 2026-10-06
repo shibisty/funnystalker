@@ -4,6 +4,9 @@
 
 #include "StateManager/dx11SamplerStateCache.h"
 #include "dx11TextureUtils.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net421 (B4, DG фаза 2.1): Diligent поверх этого устройства
+#endif
 
 #include <SDL_syswm.h>
 
@@ -269,6 +272,10 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             VERIFY(SUCCEEDED(R));
         }
     }
+#ifdef XR_RENDER_DG
+    if (ThisInstanceIsGlobal())
+        dg::on_device_created(pDevice, get_context(CHW::IMM_CTX_ID)); // net421
+#endif
 
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -517,6 +524,10 @@ void CHW::ReportLiveObjects(pcstr when)
 
 void CHW::DestroyDevice()
 {
+#ifdef XR_RENDER_DG
+    if (ThisInstanceIsGlobal())
+        dg::on_device_destroy(); // net421: Diligent держит устройство и контекст - отпустить первым
+#endif
     if (ThisInstanceIsGlobal()) // only if we are global HW
     {
         RSManager.ClearStateArray();
@@ -636,6 +647,9 @@ void CHW::Present()
     }
 
     CurrentBackBuffer = (CurrentBackBuffer + 1) % BackBufferCount;
+#ifdef XR_RENDER_DG
+    dg::on_frame_end(); // net421
+#endif
 
     TracyD3D11Collect(profiler_ctx);
 }

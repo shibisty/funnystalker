@@ -11,6 +11,8 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
 
+#include <atomic> // net406
+
 class CInifile;
 class IReader;
 class IKinematicsAnimated;
@@ -88,6 +90,11 @@ public:
 
     u32 UCalc_Time{};
     s32 UCalc_Visibox{};
+    std::atomic<u32> m_wanted_gen{0}; // net406: поколение кадра, в котором позу просили
+    // net407: просили точный расчёт (рендер зовёт CalculateBones(TRUE), логика - FALSE с интервалом)
+    std::atomic<bool> m_wanted_exact{false};
+    void NoteWanted(bool exact); // net406
+    void UnregisterWanted(); // net406: из списков стадии poses (Depart, разрушение)
 
     Flags64 visimask{};
 
@@ -143,6 +150,12 @@ public:
 
     void CalculateBones(BOOL bForceExact = FALSE);
     void CalculateBones_Invalidate();
+
+    // net406 (T3, doc/threads_plan.md): стадия кадра `poses` - позы, которые просили в прошлом кадре (рендер,
+    // тени, логика), считаются до рендера, на главном потоке: UpdateTracks (колбэки игры) и колбэки костей - уже
+    // не из рендера и не с воркеров теней. Рендер находит позу посчитанной (UCalc_Time) и не считает заново.
+    // Возвращает число поз, которые взялся считать.
+    static u32 CalculateWantedPoses();
 
     // --- кости ---
     u16 LL_BoneID(LPCSTR B);

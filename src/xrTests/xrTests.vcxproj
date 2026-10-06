@@ -32,6 +32,8 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <!-- net421 (RT2): Diligent и WARP -->
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;d3dcompiler.lib;Shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -52,6 +54,28 @@
     <ClCompile Include="test_sound_reverb.cpp" />
     <!-- net370 (W1): модель мира (xrEngine/world/WorldModel.h, только заголовок) -->
     <ClCompile Include="test_world.cpp" />
+    <!-- net411 (F7): модель горения (xrEngine/world/FireModel.h, только заголовок) -->
+    <ClCompile Include="test_fire.cpp" />
+    <!-- net547 (3.13): процедурный шум (xrCore/Math/Noise.hpp, только заголовок) + сверка с HLSL на WARP -->
+    <ClCompile Include="test_noise.cpp" />
+    <!-- net551: небесная механика (xrEngine/world/Celestial.h, только заголовок) -->
+    <ClCompile Include="test_celestial.cpp" />
+    <ClCompile Include="test_render_logic.cpp" />
+    <ClCompile Include="test_render_device.cpp">
+      <!-- net421 (RT2): WARP + Diligent - определения и пути Diligent (как у Externals/diligent-proj) -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_buffers.cpp">
+      <!-- net422 (RT2): реестр буферов DG (тот же файл, что в модуле DG) - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_textures.cpp">
+      <!-- net424 (RT2): реестр текстур DG (тот же файл, что в модуле DG) - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="test_assets.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
@@ -130,6 +154,9 @@
     <!-- net378: конвейер ресурсов B3 (прокси статики) -->
     <ProjectReference Include="$(SolutionDir)utils\xrAssets\xrAssets.vcxproj">
       <Project>{776c34b5-2d53-465a-b5b8-e792320a86ef}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\diligent-proj\diligent.vcxproj"><!-- net421 (RT2) -->
+      <Project>{3e9b5c7a-1d24-4f6b-8a0e-5c2d7f91b3a6}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)..\Externals\jolt-proj\jolt.vcxproj">
       <Project>{f740e896-7277-42f2-87b2-37890ed06863}</Project>

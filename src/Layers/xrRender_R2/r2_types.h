@@ -12,6 +12,8 @@ namespace xray::render::RENDER_NAMESPACE
 #define     r2_RT_P             "$user$position"    // MRT
 #define     r2_RT_N             "$user$normal"      // MRT
 #define     r2_RT_albedo        "$user$albedo"      // MRT
+#define     r2_RT_velocity      "$user$velocity"    // net439 (DG): смещение точки за кадр, вид (xyz)
+#define     r2_RT_dg_scene      "$user$dg_scene"    // net480 (DG): кадр до прозрачного - SSR воды
 
 // other
 #define     r2_RT_accum         "$user$accum"       // --- 16 bit fp or 16 bit fx

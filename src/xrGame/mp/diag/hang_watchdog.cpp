@@ -9,6 +9,10 @@
 #include <atomic>
 #include <thread>
 
+#if defined(XR_PLATFORM_WINDOWS)
+#include <tlhelp32.h> // net490: перечень потоков процесса
+#endif
+
 namespace mp::diag::hang_watchdog
 {
 #if defined(XR_PLATFORM_WINDOWS)
@@ -31,6 +35,64 @@ void dump_main_thread(HANDLE thread, u32 frame, u32 stuck_ms)
     Msg("! diag.hang: main thread stuck on frame %u for %u ms, stack:", frame, stuck_ms);
     for (const xr_string& f : frames)
         Msg("%s", f.c_str());
+    FlushLog();
+}
+
+// net490: стеки всех остальных потоков процесса - где стоит рабочий поток, которого ждёт главный (вылеты и
+// зависания из-за порчи кучи: главный ждёт задачу травы/отсечения, а она крутится в mimalloc). Контекст
+// снимаем остановкой потока, стек разбираем уже после возобновления (под остановленным потоком dbghelp и куча
+// могут быть заняты им же). Имя потока - GetThreadDescription (Windows 10+), если есть
+void dump_other_threads(DWORD main_id)
+{
+    using GetThreadDescription_t = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static const auto get_desc = reinterpret_cast<GetThreadDescription_t>(
+        GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription"));
+
+    const DWORD self_id = GetCurrentThreadId();
+    const DWORD pid = GetCurrentProcessId();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE)
+        return;
+    xr_vector<DWORD> ids;
+    THREADENTRY32 te{};
+    te.dwSize = sizeof(te);
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te))
+        if (te.th32OwnerProcessID == pid && te.th32ThreadID != self_id && te.th32ThreadID != main_id)
+            ids.push_back(te.th32ThreadID);
+    CloseHandle(snap);
+
+    Msg("! diag.hang: other threads (%u):", u32(ids.size()));
+    for (const DWORD id : ids)
+    {
+        HANDLE th = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION, FALSE, id);
+        if (!th)
+            continue;
+        string128 name{};
+        if (get_desc)
+        {
+            PWSTR w = nullptr;
+            if (SUCCEEDED(get_desc(th, &w)) && w)
+            {
+                WideCharToMultiByte(CP_UTF8, 0, w, -1, name, sizeof(name), nullptr, nullptr);
+                LocalFree(w);
+            }
+        }
+        CONTEXT ctx{};
+        ctx.ContextFlags = CONTEXT_FULL;
+        BOOL got = FALSE;
+        if (SuspendThread(th) != DWORD(-1))
+        {
+            got = GetThreadContext(th, &ctx);
+            ResumeThread(th);
+        }
+        CloseHandle(th);
+        if (!got)
+            continue;
+        const xr_vector<xr_string> frames = BuildStackTrace(&ctx, 48);
+        Msg("! diag.hang: thread %u '%s':", u32(id), name);
+        for (const xr_string& f : frames)
+            Msg("  %s", f.c_str());
+    }
     FlushLog();
 }
 
@@ -61,6 +123,9 @@ void watch(HANDLE main_thread, u32 threshold)
         {
             ++dumps_for_frame;
             dump_main_thread(main_thread, frame, stuck);
+            // net490: при первом срабатывании - и все остальные потоки (второе - только главный: сдвинулся ли)
+            if (dumps_for_frame == 1 && !strstr(Core.Params, "-hang_main_only"))
+                dump_other_threads(GetThreadId(main_thread));
         }
     }
 }

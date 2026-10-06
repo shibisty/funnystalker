@@ -6,6 +6,7 @@
 #    define XRRENDER_R4_API
 #    define XRRENDER_GL_API
 #    define XRRENDER_NULL_API
+#    define XRRENDER_DG_API
 #else
 #    ifdef XRRENDER_R4_EXPORTS
 #        define XRRENDER_R4_API XR_EXPORT
@@ -22,6 +23,11 @@
 #    else
 #        define XRRENDER_NULL_API XR_IMPORT
 #    endif
+#    ifdef XRRENDER_DG_EXPORTS
+#        define XRRENDER_DG_API XR_EXPORT
+#    else
+#        define XRRENDER_DG_API XR_IMPORT
+#    endif
 #endif
 
 namespace xray::render
@@ -30,6 +36,10 @@ namespace xray::render
 namespace render_r4
 {
 XRRENDER_R4_API RendererModule* GetRendererModule();
+}
+namespace render_dg // net418 (B4): новый рендер DG, фаза 1 - R4 под своим именем
+{
+XRRENDER_DG_API RendererModule* GetRendererModule();
 }
 #endif
 namespace render_gl

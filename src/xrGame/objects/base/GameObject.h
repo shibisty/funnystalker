@@ -261,6 +261,9 @@ public:
     void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) override  {} //--#SM+#--
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
     void renderable_Render(u32 context_id, IRenderable* root) override;
+    // net555: сдвиг модели при выводе (поток вывода): тело от первого лица сдвинуто назад - оружие в руках и
+    // вложения игрока рисуются (их тень) с тем же сдвигом. nullptr - без сдвига
+    static thread_local const Fvector* render_shift;
     virtual void OnEvent(NET_Packet& P, u16 type) override;
     virtual void Hit(SHit* pHDS) override {}
     virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir) override {}

@@ -447,7 +447,7 @@ void CBackend::SetupStates()
     set_CullMode(CULL_CCW);
 #if defined(USE_DX11)
     SSManager.SetMaxAnisotropy(ps_r__tf_Anisotropic);
-    SSManager.SetMipLODBias(ps_r__tf_Mipbias);
+    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra); // net445: + log2 доли сцены DG
 #elif defined(USE_OGL)
     // TODO: OGL: Implement SetupStates().
 #else

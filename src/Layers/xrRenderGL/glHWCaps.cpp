@@ -69,6 +69,7 @@ void CHWCaps::Update()
     // DEV INFO
 
     iGPUNum = GetGpuNum();
+    iGPUNumReal = 1; // net431: в GL AFR нет
 
     useCombinedSamplers = true;
 }

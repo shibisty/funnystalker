@@ -111,6 +111,9 @@ public:
     virtual float get_luminocity() = 0;
     virtual float get_luminocity_hemi() = 0;
     virtual float* get_luminocity_hemi_cube() = 0;
+    // net536: освещённость от окружения (небо по видимости неба, солнце по лучу, часть ambient) - без источников
+    // света, в т.ч. своего фонаря; 0..~1.5 (яркость). Для решений ИИ «темно ли здесь»
+    virtual float get_luminocity_env() { return 0.f; }
 
     virtual ~IRender_ObjectSpecific(){};
 };
@@ -437,6 +440,10 @@ public:
     // вызовы парные. В MASTER_GOLD - пусто, как PIX_EVENT.
     virtual void MarkerBegin(pcstr /*name*/) {}
     virtual void MarkerEnd() {}
+
+    // net406 (T3, doc/threads_plan.md): стадия кадра `poses` - позы скелетов, которые просили в прошлом кадре,
+    // считаются до рендера (xray::anim::SkeletonPose::CalculateWantedPoses). Возвращает число поз.
+    virtual u32 CalculatePoses() { return 0; }
 };
 
 // net333: маркер на время блока; render может быть nullptr (сервер без рендера)

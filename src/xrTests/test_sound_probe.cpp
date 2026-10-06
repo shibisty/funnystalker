@@ -181,11 +181,27 @@ TEST_CASE("sound probe: room acoustics from the box (net206)")
     CHECK(corridor.reflections_delay == doctest::Approx(2.f * 1.3f / speed_of_sound).epsilon(0.02));
     CHECK(hall.reflections_delay > corridor.reflections_delay);
 
-    // В тесноте отражения громче хвоста, в зале - тише; комната «мокрее» зала.
-    CHECK(corridor.early_db > corridor.wet_db);
-    CHECK(hall.early_db < hall.wet_db);
+    // net394: в тесноте отражения на уровне хвоста (было +3 дБ), в зале - тише; комната «мокрее» зала.
+    CHECK(corridor.early_db <= corridor.wet_db);
+    CHECK(corridor.early_db > corridor.wet_db - 1.f);
+    CHECK(hall.early_db < hall.wet_db - 5.f);
     CHECK(room.wet_db > hall.wet_db);
     CHECK(hall.wet_db >= -25.f);
+}
+
+TEST_CASE("sound probe: a bush or a doorway is not a loud tiny room (net394)")
+{
+    // Слушатель в «ящике» 1 x 1 x 2 м (куст, проём двери, щель у забора): раньше ящик 1.5 x 1.5 x 2.2 м,
+    // мокрый сигнал 0 дБ к импульсу и отражения +3 дБ через 3 мс - звук резко громче.
+    const float at[3] = { 0.f, 1.7f, 0.f };
+    const Acoustics tight = acoustics(probe_box(Box{ { -0.5f, 0.f, -0.5f }, { 0.5f, 2.f, 0.5f } }, at));
+    const Acoustics room = acoustics(probe_box(Box{ { -2.5f, 0.f, -2.5f }, { 2.5f, 3.f, 2.5f } }, at));
+    CHECK(tight.width >= min_box_side);
+    CHECK(tight.height >= min_box_side);
+    CHECK(tight.wet_db <= max_wet_db);
+    CHECK(tight.early_db <= tight.wet_db);
+    CHECK(tight.wet_db <= room.wet_db + 0.5f); // не громче комнаты 5 x 5 м
+    CHECK(tight.reflections_delay >= 0.002f);
 }
 
 TEST_CASE("sound probe: canopy and broken windows are not a closed room (net222)")

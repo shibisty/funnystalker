@@ -8,6 +8,11 @@
 #include "xrAnimation/OzzMotions.h" // net235: psAnimOzz
 
 #include "Include/xrRender/RenderConsole.h"
+#include "logic/ImageCompare.h" // net426 (RT3)
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 
 #if RENDER != R_R1
 #include "r__pixel_calculator.h"
@@ -134,6 +139,21 @@ float ps_r__Detail_l_ambient = 0.9f;
 float ps_r__Detail_l_aniso = 0.25f;
 float ps_r__Detail_density = 0.3f;
 float ps_r__Detail_height = 1.f;
+// net455: прореживание травы вдали (0 - выкл): дальше lod_dist остаётся доля (lod_dist/d)^2 кустов, не меньше
+// lod_min, оставшиеся шире до lod_widen раз - покрытие земли то же, кустов в кадре кратно меньше
+float ps_r__detail_lod_dist = 40.f;
+int ps_r__detail_lod_keep_one = 1; // net506: при прореживании у вида в слоте остаётся хотя бы один куст
+float ps_r__detail_lod_widen = 2.f;
+float ps_r__detail_lod_min = 0.1f;
+// net459 (G2, DG): трава в цвете земли - сила подмешивания цвета травы в террейн и начало перехода (доля радиуса)
+float ps_r__detail_far = 0.6f;
+float ps_r__detail_far_start = 0.3f;
+float ps_r__detail_far_density = 4.f; // net459: множитель плотности (в данных CoP средняя ~0,17)
+float ps_r__detail_far_gain = 1.5f; // net459: множитель цвета травы (атлас темнее травы в кадре)
+int ps_r__detail_far_debug = 0; // net459: 1 - вместо земли показать саму карту травы (цвет x плотность)
+float ps_r__detail_edge = 0.6f; // net511: трава на GPU - край радиуса дизерингом с этой доли радиуса (0 - сжатие, как ЦП)
+int ps_r__detail_spot_shadows = 0; // net543: трава в тенях прожекторов (фонарик) - 1 вкл (дорого: вся видимая трава в каждую карту)
+int ps_r__detail_gpu = 2; // net503: трава на GPU (DG) - 0 выкл, 1 - данные уровня и сверка с кэшем ЦП (лог раз в 2 с); net508: 2 - рисование с GPU
 float ps_r__Detail_rainbow_hemi = 0.75f;
 
 float ps_r__Tree_SBC = 1.5f; // scale bias correct
@@ -226,12 +246,212 @@ float ps_r2_sun_near_border = 0.75f; // 1.0f
 float ps_r2_sun_far = 100.f; // 180.f
 // net337: кэш дальнего каскада солнца (старые каскады): 1 - каждый кадр (как было)
 int ps_r2_sun_far_interval = 3; // net340: по замеру net339 - p95 rp_sun 4,5 -> 3 мс, тени без артефактов
+int ps_r2_sun_proxy = 1; // net379 (B3.2): каскады солнца по прокси level.b3 (xrAssetsBuild)
+int ps_r2_sun_details_cascades = 1; // net512: трава в тени солнца (r2_sun_details) - только в первых N каскадах
+int ps_r2_sun_cascade_interval = 4; // net453: новый путь каскадов - последний рисуется раз в N кадров (предпоследний - N/2); 1 - каждый кадр
+int ps_r2_sun_cascade_debug = 0; // net453: 1 - свет солнца окрашен цветом каскада
+int ps_r2_sun_portals = 0; // net456: 1 - каскады солнца по обходу порталов (как было), 0 - все сектора по пирамиде
+float ps_r2_sun_cascade_band = 0.08f; // net453: полоса перехода между каскадами (доля карты от края), 0 - стык резкий
+// net465 (S4): контактные тени солнца (DG)
+float ps_dg_contact = 1.f; // сила, 0 - выкл
+float ps_dg_contact_len = 0.3f; // м, длина луча у камеры
+float ps_dg_contact_dist = 40.f; // м, дальность
+float ps_dg_contact_thick = 0.25f; // м, толщина заслона
 float ps_r2_sun_far_cache_move = 1.f; // м - сдвиг камеры, после которого карта рисуется заново
 float ps_r2_sun_far_cache_turn = 2.f; // градусы - поворот камеры
 int ps_r2_sun_far_split = 1; // net339: новая карта строится по частям за N кадров во втором слое
 int ps_r2_sun_far_cover = 0; // net342: замер покрытия вида готовой картой (cover_x100), только с -frame_diag
 int ps_r2_sun_old_mt = 1; // net348: карты каскадов старого солнца - на воркере (при r2_mt_render 1)
 string64 ps_r__step{}; // net355: r__step - запрос снимка целей после фазы следующего кадра (фаза или "all")
+string64 ps_r__step_pair{}; // net428: r__step_pair - то же парой: кадр и его повтор, затем сравнение
+int ps_r__step_keep = 0; // net435: 1 - снимки прошедшей пары не удалять
+float dg_mip_bias_extra = 0.f; // net445: добавка к r2_tf_mipbias при сцене ниже экрана (log2 доли), ставит DG; вне DG - 0
+#ifdef XR_RENDER_DG
+int ps_dg_luminance = 2; // net434: экспозиция на Diligent - 0 нет, 1 всегда, 2 в кадре Б r__step_pair
+int ps_dg_taa = 1; // net437: TAA на Diligent (дрожание проекции + история) - 0 нет, 1 да (принят 02.10 - вкл.)
+float ps_dg_taa_blend = 0.1f; // net437: доля нового кадра в истории TAA
+float ps_dg_render_scale = 1.f; // net444: доля разрешения сцены DG (до сборки), растяжка - DLSS / билинейно; vid_restart
+int ps_dg_dlss = 0; // net443: DLAA (DLSS NGX) вместо TAA DG
+int ps_dg_dlss_preset = 0; // net443: пресет DLSS (0 - по умолчанию)
+int ps_dg_dlss_jitter = 0; // net443: знак дрожания для NGX (1 - x, 2 - y наоборот)
+int ps_dg_dlss_mode = 0; // net445: 0 DLAA, 1 качество, 2 баланс, 3 производительность, 4 ультра; vid_restart
+int ps_dg_gtao = 0; // net448: GTAO на Diligent вместо SSAO/HDAO/HBAO (2 - показ AO); vid_restart
+float ps_dg_gtao_radius = 0.5f; // net448: радиус GTAO, м
+float ps_dg_gtao_power = 2.2f; // net448: степень итога GTAO (контраст)
+int ps_dg_gtao_quality = 2; // net448: 0..3 - срезов x шагов: 1x2, 2x2, 3x3, 4x4
+float ps_dg_gtao_blend = 0.2f; // net449: доля нового кадра в накоплении AO (1 - без накопления)
+float ps_dg_gtao_spec = 1.f; // net449: сила затенения бликов (прямой свет) по AO
+float ps_dg_gtao_bounce = 1.f; // net449: многократное отражение (светлое затеняется меньше), 0 - нет
+float ps_dg_taa_reactive = 0.6f; // net442: сила маски реакции TAA на прозрачное (0 - нет)
+int ps_dg_taa_jitter = 1; // net457: дрожание проекции TAA (0 - без дрожания, TAA остаётся - разбор мерцания)
+int ps_dg_taa_velocity = 1; // net457: свои векторы движения объектов в TAA (0 - только движение камеры)
+// net472: экспозиция по гистограмме и тонмаппинг AgX (DG)
+int ps_dg_exposure = 1;
+float ps_dg_exposure_low = 0.5f;
+float ps_dg_exposure_high = 0.95f;
+float ps_dg_exposure_key = 1.f;
+float ps_dg_exposure_max = 1.6f; // net553: предел множителя экспозиции - ночь остаётся тёмной (0 - без предела)
+int ps_dg_tonemap = 1;
+// net475: PBR-lite (GGX-блик, шероховатость из блеска)
+int ps_dg_pbr = 1;
+float ps_dg_pbr_rough0 = 0.85f; // шероховатость при блеске 0
+float ps_dg_pbr_rough1 = 0.25f; // при блеске 1
+float ps_dg_pbr_spec = 1.f; // сила блика
+float ps_dg_pbr_metal = 1.f; // net476: сила металла (из материала .thm)
+float ps_dg_pbr_metal_diffuse = 0.3f; // net476: доля диффузного у металла (до отражения окружения P3)
+// net478: SSR
+float ps_dg_ssr = 1.f; // сила, 0 - выкл
+float ps_dg_ssr_rough = 0.6f; // шероховатее - не отражает
+float ps_dg_ssr_dist = 40.f; // м, длина луча
+int ps_dg_ssr_steps = 24;
+float ps_dg_ssr_thick = 0.5f; // м, толщина заслона
+int ps_dg_ssr_debug = 0; // net479: 1 маска, 2 цвет отражения, 3 блеск
+float ps_dg_ssr_gloss = 4.f; // net481: множитель блеска для шероховатости SSR (net482: 4 - по прогону)
+float ps_dg_ssr_wet = 1.f; // net482: мокрое от дождя - гладкое (0 - не учитывать)
+float ps_dg_ssr_wet_boost = 3.f; // net483: усиление доли отражения на мокром (SSR и небо P3)
+// net484: листва (деревья, кусты, трава с альфа-тестом)
+int ps_dg_foliage = 1; // 0 выкл, 1 вкл, 2 отладка (зелёным)
+float ps_dg_foliage_wrap = 0.5f; // обёртка света - мягкий терминатор
+float ps_dg_foliage_trans = 0.6f; // просвет - свет сзади сквозь лист
+float ps_dg_foliage_spec = 0.25f; // сила блика и отражения неба
+float ps_dg_foliage_rough = 0.7f; // наименьшая шероховатость
+float ps_dg_foliage_diffuse = 0.85f; // сила диффузного
+int ps_dg_alpha_smooth = 1; // net485: альфа-тест при увеличении - бикубика (0 выкл, 1 вкл, 2 отладка)
+float ps_dg_alpha_ref = 200.f / 255.f; // net485: порог альфа-теста (как def_aref)
+// net486: кожа (лица людей)
+int ps_dg_skin = 1; // 0 выкл, 1 вкл, 2 отладка (оранжевым)
+float ps_dg_skin_wrap = 0.5f; // обёртка (рассеяние под кожей), красный - глубже
+float ps_dg_skin_rough = 0.45f; // наименьшая шероховатость
+float ps_dg_skin_spec = 0.6f; // сила блика
+float ps_dg_skin_scatter = 0.8f; // net489: разница каналов обёртки (красный глубже)
+// net494: TAA - мерцание тонких дальних краёв с дрожанием
+float ps_dg_taa_clip = 2.5f; // ширина коробки истории на месте (сигм); при движении - 1,25
+float ps_dg_taa_antiflicker = 1.f; // веса кадра и истории по яркости (0 - выкл)
+// net499: история - по точке без дрожания (иначе на месте история сдвигается на дрожание каждый кадр - мерцание краёв)
+int ps_dg_taa_unjitter = 1;
+// net491: объёмный туман
+int ps_dg_fog = 1; // 0 выкл, 1 вкл
+float ps_dg_fog_density = 0.004f; // плотность, 1/м (x (0,25 + туман погоды))
+float ps_dg_fog_height = 0.05f; // спад плотности с высотой над камерой, 1/м
+float ps_dg_fog_aniso = 0.6f; // анизотропия (g): больше - ярче против солнца
+float ps_dg_fog_sun = 1.f; // сила солнца в тумане
+// net583: эпиполярные лучи солнца - сила (0 - солнце в сетке тумана, как раньше), линий, точек, шагов марша, дальность
+// по сцене и по небу (м)
+float ps_dg_epi_contrast = 3.f; // net592: контраст лучей (доля с тенью в степени)
+float ps_dg_epi = 1.f, ps_dg_epi_dist = 400.f, ps_dg_epi_sky = 800.f;
+int ps_dg_epi_slices = 512, ps_dg_epi_samples = 256, ps_dg_epi_steps = 64; // net601: шагов 64 (марш - в ~1/8 точек)
+float ps_dg_fog_ambient = 0.5f; // сила окружающего света в тумане
+float ps_dg_fog_far = 400.f; // дальность сетки, м; net534: 150 -> 400 (тень солнца c3 достаёт на 390-640 м вперёд)
+float ps_dg_fog_strength = 1.f; // сила наложения в сборке
+float ps_dg_fog_blend = 0.15f; // net498: доля нового кадра в накоплении (1 - без накопления)
+// net501: неоднородность плотности (шум в мире) и снос ветром погоды
+float ps_dg_fog_noise = 0.6f; // сила шума: 0 - ровный, 1 - клочья до нуля
+float ps_dg_fog_noise_size = 30.f; // размер клочьев, м
+float ps_dg_fog_wind = 1.f; // множитель скорости ветра погоды
+// net513: высота тумана - от низин уровня (10-я перцентиль высоты земли под травой), а не от камеры
+int ps_dg_fog_ground = 1; // 1 - от низин уровня, 0 - от камеры (как было)
+float ps_dg_fog_base = 2.f; // м над низинами - где плотность dg_fog_density
+float ps_dg_fog_tint = 0.5f; // net514: окружающий свет тумана - к цвету тумана погоды (0 - небо и ambient, 1 - цвет погоды)
+int ps_dg_fog_indoor_map = 64; // net523: карта «под крышей» - новых ячеек (по 5 лучей) за кадр; 0 - по камере (net521)
+float ps_dg_fog_iso = 0.4f; // net522: доля изотропного рассеяния - лучи видны и сбоку, не только против света
+float ps_dg_fog_indoor_dust = 4.f; // net521: в помещении плотность x (пыль в лучах из окон)
+float ps_dg_fog_indoor_ambient = 0.25f; // net521: в помещении свет неба в тумане x
+int ps_dg_fog_debug = 0; // net518: 1 - туман показывает только видимость солнца (тени каскадов)
+int ps_dg_fog_res = 1; // net517: сетка тумана по экрану: 0 - 160x90, 1 - 240x135, 2 - 320x180 (срезов 64)
+int ps_dg_fog_old_shafts = 0; // net516: 1 - прежние объёмные лучи солнца и при объёмном тумане DG (по умолчанию выкл)
+int ps_dg_fog_lights_pick = 1; // net524: отбор источников в туман: 0 - ближайшие, 1 - по вкладу, 2 - по вкладу + лог
+int ps_dg_fog_lights_skip_vol = 1; // net524: без прожекторов со своим объёмным конусом (тень + volumetric)
+float ps_dg_fog_dust = 1.f; // net544: пыль от попаданий по стенам в объёмном тумане (0 - выкл)
+float ps_dg_fog_dust_time = 10.f; // net544: с - сколько оседает облако пыли
+float ps_dg_fog_lights_fade = 0.5f; // net535: с - появление/угасание источника в тумане (0 - сразу)
+int ps_dg_fog_light_shadows = 1; // net526: тени прожекторов (до 4) в объёмном тумане
+float ps_dg_fog_spot_boost = 3.f; // net525: сила конусов (фонарики, прожекторы) в тумане относительно ламп
+float ps_dg_fog_rain = 0.03f; // net525: рассеяние света источников на каплях при полном дожде (1/м)
+float ps_dg_fog_lights = 1.f; // net515: сила источников света (фонари, лампы, фонарик) в объёмном тумане (0 - выкл)
+float ps_dg_fog_weather = 1.f; // net514: плотность от дальности тумана погоды (fog_distance: 300 м - x1, 100 м - x3)
+float ps_dg_sky_mix = 0.f; // net537: небо - доля физической атмосферы поверх кубов погоды (0 - как было, 1 - только атмосфера)
+float ps_dg_sky_scale = 8.f; // net537: яркость атмосферы (x яркость солнца погоды)
+float ps_dg_sky_haze = 1.f;
+float ps_dg_sky_tone = 1.f;
+// net549: объёмные облака (DG) - сила (x доля атмосферы), покрытие и тип (-1 - по погоде), плотность (1/км), низ и
+// толщина слоя (км), ветер (x ветер погоды), шагов луча, свет неба, делитель разрешения, дымка (км)
+float ps_dg_clouds = 1.f;
+float ps_dg_clouds_cover = -1.f;
+float ps_dg_clouds_type = -1.f;
+float ps_dg_clouds_density = 30.f;
+float ps_dg_clouds_bottom = 1.5f;
+float ps_dg_clouds_thick = 2.5f;
+float ps_dg_clouds_wind = 1.f;
+int ps_dg_clouds_steps = 48;
+float ps_dg_clouds_ambient = 1.f;
+int ps_dg_clouds_res = 1; // net589: по умолчанию полное (2 - для слабых ПК, с рисунком net588)
+float ps_dg_clouds_haze = 40.f;
+float ps_dg_moon_bright = 4.f; // net556: яркость диска луны в небе
+float ps_dg_sky_night = 1.f; // net557: ночное небо - атмосфера от луны (x яркость; 0 - ночью кубы погоды, как было)
+float ps_dg_stars = 10.f; // net557: яркость звёзд (каталог); net589: 10 по умолчанию
+bool g_dg_stars_ready = false; // net557: текстуры звёзд этого кадра стоят
+float g_dg_star_lines[2] = {}; // net557: линии созвездий - первая строка в текстуре звёзд, число отрезков
+int ps_dg_stars_lines = 0; // net557: линии созвездий (разбор: найти созвездия)
+float ps_dg_moon_size = 1.f;   // net556: размер диска (1 - настоящий, 0,52°)
+float ps_dg_clouds_scale = 8.f;   // net561: размер формы облаков - тайл шума формы, км (было 12)
+float ps_dg_clouds_detail = 1.f;  // net561: тайл детали (эрозии), км (было 1,5)
+float ps_dg_clouds_erosion = 0.5f;
+float ps_dg_clouds_sharp = 3.f; // net562: резкость края облака
+float ps_dg_clouds_vary = 0.8f; // net563: разброс высоты облаков по месту // net561: эрозия краёв деталью (было 0,35)
+// net565: перистые - покрытие (-1 - по погоде, 0 - нет), высота (км), оптическая толща, масштаб (км), ветер высоты
+// (x ветра погоды), направление полос (град)
+// net569: средний ярус - покрытие (-1 - по погоде, 0 - нет), высота низа и толщина (км), тип (-1 по погоде; 0 пелена,
+// 1 барашки), плотность (1/км), масштаб ячеек (км), ветер (x ветра погоды)
+float ps_dg_alto = -1.f, ps_dg_alto_height = 4.5f, ps_dg_alto_thick = 0.6f, ps_dg_alto_type = -1.f,
+      ps_dg_alto_density = 12.f, ps_dg_alto_scale = 2.f, ps_dg_alto_wind = 1.6f;
+// net570: верхний ярус - пелена перисто-слоистых и рябь перисто-кучевых (-1 - по погоде), сила гало
+float ps_dg_cirrus_veil = -1.f, ps_dg_cirrocumulus = -1.f, ps_dg_halo = 1.f;
+// net571: гроза (башни, наковальня; -1 - по погоде), верх башен (км над землёй), слоисто-дождевые и полосы дождя под
+// облаками (-1 - по погоде)
+float ps_dg_clouds_storm = -1.f, ps_dg_clouds_storm_top = 9.f, ps_dg_clouds_nimbo = -1.f, ps_dg_clouds_rainshafts = -1.f;
+float ps_dg_clouds_temporal = 0.97f; // net598: 0,97 - без следов ворон на облаках (прогон 06.10)
+// net581: сумеречные лучи в небе (тени облаков в воздухе); net582: по умолчанию выкл - гасят и луну/звёзды (альфа
+// облаков - общее пропускание), шумят у солнца; правильно - отдельным проходом (эпиполярное рассеяние, dg_plan)
+float ps_dg_clouds_shafts = 1.f; // net589: снова вкл (только днём, net582)
+int ps_dg_clouds_checker = 1;
+float ps_dg_clouds_pattern = 1.f, ps_dg_clouds_pattern_scale = 0.6f; // net588: рисунок облаков в небе - сила, ячейка (км)
+float ps_dg_clouds_cache = 1.f;
+int ps_r3_rain_dynamic = 0; // net596: карта дождя и с динамикой (вороны, НПС оставляли сухое пятно), 0 - только статика
+float ps_dg_rain_cover = 0.35f; // net596, net598: косой дождь - наклон (tg, 0,35 ~ 20 градусов): под трубой мокро, 0 - как в ЗП // net587: кеш неба по направлениям (облака при повороте - из уже виденного), 0 - выкл
+int ps_dg_clouds_manual = 0;
+float ps_dg_dlss_sky = 1.f; // net586: DLSS - маска на небе (облака, звёзды - текущий кадр), 0 - без // net585: 1 - виды облаков из cvar (проверка), 0 - из погоды // net578: шахматка 2x2 (луч в 1/4 пикселей за кадр, остальное - из накопления) // net566: накопление облаков по кадрам - вес истории (0 - выкл)
+float ps_dg_cirrus = -1.f, ps_dg_cirrus_height = 9.f, ps_dg_cirrus_depth = 0.4f, ps_dg_cirrus_scale = 6.f,
+      ps_dg_cirrus_wind = 3.f, ps_dg_cirrus_dir = 30.f;
+int ps_dg_clouds_env = 1; // net560: облака в кубе окружения (окружающий свет, отражения неба)
+float ps_dg_clouds_shadow = 0.85f; // net558: тень облаков на земле (сила)
+float ps_dg_clouds_shadow_size = 16.f; // net558: область карты тени вокруг камеры, км
+float g_dg_cshadow[12] = {}; // net558: строки вид -> uv карты тени (2 x float4), x[8] - сила (0 - нет)
+float ps_dg_clouds_sun = 2.f; // net550: сила солнца в облаках (толстое облако отражает ~0,25 освещённости - октавы дают ~0,1)
+// net575: молния ЗП этого кадра (dxThunderboltRender) - xyz центр (мир, м), w фаза 0..1, [4] - кадр
+float g_dg_bolt[5] = {};
+bool g_dg_epi_ready = false; // net583: лучи этого кадра есть ($user$dg_epi)
+// net575: молнии в облаках - сила (0 - нет), частота вспышек внутри облаков (1/с, -1 - по грозе), радиус свечения (км)
+float ps_dg_clouds_flash = 1.f, ps_dg_clouds_flash_rate = -1.f, ps_dg_clouds_flash_radius = 1.5f;
+float g_dg_clouds2[4] = {}; // net588: xy - сдвиг облаков ветром (км), z - период рисунка (ячеек на 48 км)
+float g_dg_clouds[4] = {}; // net549: x - сила облаков в небе (0 - нет), для sky2.ps / clouds.ps
+float ps_dg_sky_ambient = 1.f; // net546: доля атмосферы в кубах окружения (окружающий свет, отражения неба)
+float ps_dg_sky_glow = 0.85f; // net543: ореол у солнца - анизотропия Ми g (больше - уже и ярче у диска) // net542: тон ЗП - цвет поясов неба по кубам погоды (0 - чистая атмосфера) // net537: дымка (Ми) x (0,5 + 1,5 x туман погоды)
+bool g_dg_sky_ready = false; // net537: таблица неба этого кадра есть
+float g_dg_sky[8] = {}; // net537: xyz - на солнце, w - доля; яркость, готово
+bool g_dg_fog_ready = false; // net491: итог тумана этого кадра есть (ставит phase_combine, читает константа dg_fog)
+float ps_dg_ssr_water = 1.f; // net480: SSR на воде - сила, 0 - выкл
+float ps_dg_pbr_env = 1.f; // net477: сила отражения окружения (кубы неба)
+int ps_dg_adapt = 1; // net473: привыкание глаза к свету и темноте
+float ps_dg_adapt_bright = 0.6f; // с - к свету (быстро)
+float ps_dg_adapt_dark = 3.f; // с - к темноте (медленно)
+float ps_dg_tonemap_exposure = 1.f;
+int ps_dg_tree_inst = 1; // net471: деревья экземплярами (DG)
+int ps_dg_gbuffer_depth = 1; // net470: принято 03.10 (проход 0,08 мс GPU)
+// net468 (GB2): 1 - z из буфера глубины (проход линеаризации), 0 - пишет G-буфер
+int ps_dg_gbuffer = 1; // net470: принято 03.10 // net467: G-буфер DG 2 (глубина R32F, нормаль октаэдром RGBA16) - при создании рендера
+int ps_dg_taa_pass = 1; // net457: проход TAA (0 - дрожание и прочее TAA есть, свёртки истории нет - разбор)
+int ps_dg_taa_debug = 0; // net437: показ TAA - 1 сдвиг и маски, 2 вклад и ограничение
+#endif
 int ps_r__gpu_passes = 0; // net347: время GPU основного прохода по пиксельным шейдерам (gpu_gb), только с -frame_diag
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
 float ps_r2_sun_depth_far_bias = -0.00002f; // -0.0000f
@@ -326,7 +546,7 @@ void tf_mipbias_apply(const RenderCVar&)
 #if defined(USE_DX11)
     if (nullptr == HW.pDevice)
         return;
-    SSManager.SetMipLODBias(ps_r__tf_Mipbias);
+    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra); // net445
 #endif
 }
 
@@ -496,6 +716,140 @@ static void r_step_action(pcstr args)
     Msg("* r__step: '%s' armed for the next level frame", ps_r__step);
 }
 
+// net426 (RT3, doc/render_plan.md «Тесты рендера»): r__step_compare [А Б] - сравнить два снимка r__step
+// (папки captures/step_*; без аргументов - две последние по времени): одноимённые цели поканально, допуск -
+// r__step_tolerance. Порядок приёмки шага DG: r__step all у R4, renderer_switch renderer_dg, r__step all,
+// r__step_compare (сначала R4 против R4 - «шум» сцены).
+static float ps_r__step_tolerance = 0.002f;
+// net432: «почти» - не больше этой доли пикселей сверх допуска и разница не больше 2 шагов 8 бит (0,008): остаток
+// округления 8-битных целей (итог, generic_0) на ±1 шаг в единичных точках
+static float ps_r__step_near_px = 0.001f;
+
+bool step_compare_impl(pcstr args) // net428: вне файла - r_step_compare_action (после безымянного пространства)
+{
+    namespace fs = std::filesystem;
+    using namespace xray::render::logic;
+    string_path root_s;
+    FS.update_path(root_s, "$app_data_root$", "captures", false);
+    const fs::path root(root_s);
+    std::error_code ec;
+    string_path a_name{}, b_name{};
+    const int given = args ? sscanf(args, "%259s %259s", a_name, b_name) : 0;
+    fs::path a, b;
+    if (given == 2)
+    {
+        a = root / a_name;
+        b = root / b_name;
+    }
+    else
+    {
+        // две последние папки step_* по времени записи: А - раньше, Б - позже
+        std::vector<std::pair<fs::file_time_type, fs::path>> dirs;
+        for (const fs::directory_entry& e : fs::directory_iterator(root, ec))
+            if (e.is_directory(ec) && e.path().filename().string().rfind("step_", 0) == 0)
+                dirs.emplace_back(e.last_write_time(ec), e.path());
+        if (dirs.size() < 2)
+        {
+            Msg("~ r__step_compare [A B]: compare two r__step captures (folders captures/step_*; default - the two "
+                "latest). Found %u in %s", u32(dirs.size()), root_s);
+            return false;
+        }
+        std::sort(dirs.begin(), dirs.end());
+        a = dirs[dirs.size() - 2].second;
+        b = dirs.back().second;
+    }
+    const auto read = [](const fs::path& p, xr_vector<char>& out) {
+        std::ifstream f(p, std::ios::binary);
+        if (!f)
+            return false;
+        out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+        return true;
+    };
+    std::vector<fs::path> files;
+    for (const fs::directory_entry& e : fs::directory_iterator(a, ec))
+        if (e.is_regular_file(ec) && e.path().extension() == ".dds")
+            files.push_back(e.path().filename());
+    std::sort(files.begin(), files.end());
+    Msg("* r__step_compare: %s vs %s, %u files, tolerance %g", a.filename().string().c_str(),
+        b.filename().string().c_str(), u32(files.size()), ps_r__step_tolerance);
+    u32 same = 0, near_count = 0, differ = 0, missing = 0, broken = 0;
+    double worst = -1;
+    xr_string worst_name;
+    xr_vector<char> da, db;
+    for (const fs::path& name : files)
+    {
+        const xr_string n = name.string().c_str();
+        if (!read(a / name, da) || !read(b / name, db))
+        {
+            Msg("~ r__step_compare: %s - missing in %s", n.c_str(), b.filename().string().c_str());
+            ++missing;
+            continue;
+        }
+        StepImage ia, ib;
+        if (!parse_step_dds(da.data(), da.size(), ia) || !parse_step_dds(db.data(), db.size(), ib))
+        {
+            Msg("! r__step_compare: %s - not an r__step DDS", n.c_str());
+            ++broken;
+            continue;
+        }
+        // net433: color G-буфера - только там, где G-буфер писал (position того же снимка не нулевой)
+        xr_vector<char> ma, mb;
+        StepImage pa{}, pb{};
+        bool masked = false;
+        {
+            const xr_string suffix = "_color.dds";
+            if (n.size() > suffix.size() && n.compare(n.size() - suffix.size(), suffix.size(), suffix) == 0)
+            {
+                const xr_string pos = n.substr(0, n.size() - suffix.size()) + "_position.dds";
+                masked = read(a / pos.c_str(), ma) && read(b / pos.c_str(), mb) &&
+                    parse_step_dds(ma.data(), ma.size(), pa) && parse_step_dds(mb.data(), mb.size(), pb);
+            }
+        }
+        const ImageDiff d = masked ? compare_rgba16f(ia, ib, ps_r__step_tolerance, &pa, &pb) :
+                                     compare_rgba16f(ia, ib, ps_r__step_tolerance);
+        if (d.size_mismatch)
+        {
+            Msg("! r__step_compare: %s - size %ux%u vs %ux%u", n.c_str(), ia.width, ia.height, ib.width, ib.height);
+            ++differ;
+            continue;
+        }
+        const bool ok = d.same();
+        const bool nearly = !ok && d.pixels_over_fraction(ia.width, ia.height) <= double(ps_r__step_near_px) &&
+            d.max_abs <= 2.0 / 255.0 + 5e-4 && d.nan_mismatch == 0; // net432; net433: + полшага half у 1,0
+        (ok ? same : nearly ? near_count : differ) += 1;
+        const double frac = 100.0 * d.pixels_over_fraction(ia.width, ia.height);
+        if (frac > worst)
+        {
+            worst = frac;
+            worst_name = n;
+        }
+        Msg("%s r__step_compare: %s - %s: max %.4f at (%u,%u), mean %.6f, psnr %.1f dB, over %.3f%% px, nan %llu%s",
+            ok || nearly ? "*" : "!", n.c_str(), ok ? "same" : nearly ? "near" : "DIFFERS", d.max_abs, d.worst_x, d.worst_y, d.mean_abs,
+            std::isinf(d.psnr) ? 999.0 : d.psnr, frac, (unsigned long long)d.nan_mismatch,
+            masked ? " (masked by position)" : "");
+    }
+    Msg("%s r__step_compare: same %u, near %u, differ %u, missing %u, broken %u; worst %s (%.3f%% px)",
+        differ || missing || broken ? "~" : "*", same, near_count, differ, missing, broken,
+        worst_name.empty() ? "-" : worst_name.c_str(), worst < 0 ? 0.0 : worst);
+    return !differ && !missing && !broken; // net435
+}
+
+// net428 (RT3): r__step_pair <фаза|all> - снимок r__step в следующем кадре (А), затем кадр-повтор (frame_hold:
+// время и логика мира стоят, тот же мир рисуется ещё раз) со снимком Б и r__step_compare А Б. Одинаковый путь -
+// ожидается same; в шаге (д) DG кадр Б рисует путь Diligent (CRender::step_variant)
+static void r_step_pair_action(pcstr args)
+{
+    string64 phase{};
+    if (!args || 1 != sscanf(args, "%63s", phase))
+    {
+        Msg("~ r__step_pair <phase|all>: r__step in the next level frame (A), then a held repeat of it "
+            "(frame_hold: no time, no world logic) as B, then r__step_compare A B");
+        return;
+    }
+    xr_strcpy(ps_r__step_pair, phase);
+    Msg("* r__step_pair: '%s' armed for the next level frame and its held repeat", ps_r__step_pair);
+}
+
 void dump_resources_action(pcstr /*args*/)
 {
     RImplementation.Models->dump();
@@ -580,6 +934,10 @@ void fog_reload_action(pcstr /*args*/) { FluidManager.UpdateProfiles(); }
 xr_vector<RenderCVar> s_cvars;
 } // namespace
 
+// net428: r__step_compare - и для рендера (r__step_pair), объявление в xrRender_console.h
+void r_step_compare_action(pcstr args) { step_compare_impl(args); }
+bool r_step_compare(pcstr args) { return step_compare_impl(args); } // net435
+
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
 {
@@ -634,6 +992,18 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 0.99f));
     CV.push_back(RenderCVar::I("r__detail_radius", &ps_r__detail_radius, 49, 300).Changed(detail_radius_apply));
     CV.push_back(RenderCVar::F("r__detail_height", &ps_r__Detail_height, 1, 2));
+    CV.push_back(RenderCVar::F("r__detail_lod_dist", &ps_r__detail_lod_dist, 0.f, 300.f)); // net455
+    CV.push_back(RenderCVar::I("r__detail_lod_keep_one", &ps_r__detail_lod_keep_one, 0, 1)); // net506
+    CV.push_back(RenderCVar::F("r__detail_lod_widen", &ps_r__detail_lod_widen, 1.f, 4.f));
+    CV.push_back(RenderCVar::F("r__detail_lod_min", &ps_r__detail_lod_min, 0.01f, 1.f));
+    CV.push_back(RenderCVar::F("r__detail_far", &ps_r__detail_far, 0.f, 1.f)); // net459
+    CV.push_back(RenderCVar::F("r__detail_far_start", &ps_r__detail_far_start, 0.f, 0.95f));
+    CV.push_back(RenderCVar::I("r__detail_far_debug", &ps_r__detail_far_debug, 0, 2));
+    CV.push_back(RenderCVar::I("r__detail_gpu", &ps_r__detail_gpu, 0, 2)); // net503, net508
+    CV.push_back(RenderCVar::I("r__detail_spot_shadows", &ps_r__detail_spot_shadows, 0, 1)); // net543
+    CV.push_back(RenderCVar::F("r__detail_edge", &ps_r__detail_edge, 0.f, 0.95f)); // net511
+    CV.push_back(RenderCVar::F("r__detail_far_density", &ps_r__detail_far_density, 0.f, 16.f));
+    CV.push_back(RenderCVar::F("r__detail_far_gain", &ps_r__detail_far_gain, 0.f, 4.f));
     // net375 (W3): трава и листва по ветру мира, примятие травы; 0 - как было
     CV.push_back(RenderCVar::F("r__detail_wind", &ps_r__detail_wind, 0.f, 3.f));
     CV.push_back(RenderCVar::F("r__tree_wind", &ps_r__tree_wind, 0.f, 3.f));
@@ -729,12 +1099,198 @@ void xrRender_initconsole()
 #if RENDER != R_R1
     CV.push_back(RenderCVar::F("r2_sun_far", &ps_r2_sun_far, 51.f, 180.f));
     CV.push_back(RenderCVar::I("r2_sun_far_interval", &ps_r2_sun_far_interval, 1, 8)); // net337
+    CV.push_back(RenderCVar::I("r2_sun_proxy", &ps_r2_sun_proxy, 0, 2)); // net379: 0 - нет, 1 - дальний каскад, 2 - все
+    CV.push_back(RenderCVar::I("r2_sun_details_cascades", &ps_r2_sun_details_cascades, 1, 4)); // net512
+    CV.push_back(RenderCVar::I("r2_sun_cascade_interval", &ps_r2_sun_cascade_interval, 1, 8)); // net453
+    CV.push_back(RenderCVar::F("r2_sun_cascade_band", &ps_r2_sun_cascade_band, 0.f, 0.25f)); // net453
+    CV.push_back(RenderCVar::I("r2_sun_cascade_debug", &ps_r2_sun_cascade_debug, 0, 1)); // net453
+    CV.push_back(RenderCVar::I("r2_sun_portals", &ps_r2_sun_portals, 0, 1)); // net456
+    CV.push_back(RenderCVar::F("dg_contact", &ps_dg_contact, 0.f, 1.f)); // net465
+    CV.push_back(RenderCVar::F("dg_contact_len", &ps_dg_contact_len, 0.02f, 2.f)); // net465
+    CV.push_back(RenderCVar::F("dg_contact_dist", &ps_dg_contact_dist, 1.f, 200.f)); // net465
+    CV.push_back(RenderCVar::F("dg_contact_thick", &ps_dg_contact_thick, 0.02f, 2.f)); // net465
     CV.push_back(RenderCVar::F("r2_sun_far_cache_move", &ps_r2_sun_far_cache_move, 0.f, 50.f));
     CV.push_back(RenderCVar::F("r2_sun_far_cache_turn", &ps_r2_sun_far_cache_turn, 0.f, 45.f));
     CV.push_back(RenderCVar::I("r2_sun_far_split", &ps_r2_sun_far_split, 0, 1)); // net339
     CV.push_back(RenderCVar::I("r2_sun_far_cover", &ps_r2_sun_far_cover, 0, 1)); // net342
     CV.push_back(RenderCVar::I("r__gpu_passes", &ps_r__gpu_passes, 0, 1)); // net347
     CV.push_back(RenderCVar::A("r__step", r_step_action)); // net355
+    CV.push_back(RenderCVar::A("r__step_compare", r_step_compare_action)); // net426 (RT3)
+    CV.push_back(RenderCVar::A("r__step_pair", r_step_pair_action)); // net428 (RT3)
+    CV.push_back(RenderCVar::I("r__step_keep", &ps_r__step_keep, 0, 1)); // net435
+#ifdef XR_RENDER_DG
+    CV.push_back(RenderCVar::I("dg_luminance", &ps_dg_luminance, 0, 2)); // net434
+    CV.push_back(RenderCVar::I("dg_taa", &ps_dg_taa, 0, 1)); // net437
+    CV.push_back(RenderCVar::F("dg_taa_blend", &ps_dg_taa_blend, 0.02f, 1.f)); // net437
+    CV.push_back(RenderCVar::I("dg_taa_debug", &ps_dg_taa_debug, 0, 6)); // net437
+    CV.push_back(RenderCVar::F("dg_taa_reactive", &ps_dg_taa_reactive, 0.f, 1.f)); // net442
+    CV.push_back(RenderCVar::I("dg_taa_jitter", &ps_dg_taa_jitter, 0, 1)); // net457
+    CV.push_back(RenderCVar::I("dg_taa_velocity", &ps_dg_taa_velocity, 0, 1)); // net457
+    CV.push_back(RenderCVar::I("dg_taa_pass", &ps_dg_taa_pass, 0, 1)); // net457
+    CV.push_back(RenderCVar::I("dg_gbuffer", &ps_dg_gbuffer, 0, 1)); // net467: после перезапуска / vid_restart
+    CV.push_back(RenderCVar::I("dg_gbuffer_depth", &ps_dg_gbuffer_depth, 0, 1)); // net468: на лету
+    CV.push_back(RenderCVar::I("dg_tree_inst", &ps_dg_tree_inst, 0, 1)); // net471: на лету
+    CV.push_back(RenderCVar::I("dg_exposure", &ps_dg_exposure, 0, 1)); // net472
+    CV.push_back(RenderCVar::F("dg_exposure_low", &ps_dg_exposure_low, 0.f, 0.99f)); // net472
+    CV.push_back(RenderCVar::F("dg_exposure_high", &ps_dg_exposure_high, 0.01f, 1.f)); // net472
+    CV.push_back(RenderCVar::F("dg_exposure_key", &ps_dg_exposure_key, 0.1f, 10.f)); // net472
+    CV.push_back(RenderCVar::F("dg_exposure_max", &ps_dg_exposure_max, 0.f, 10.f)); // net553
+    CV.push_back(RenderCVar::I("dg_tonemap", &ps_dg_tonemap, 0, 1)); // net472: 0 - кривая R4, 1 - AgX
+    CV.push_back(RenderCVar::F("dg_tonemap_exposure", &ps_dg_tonemap_exposure, 0.1f, 8.f)); // net472
+    CV.push_back(RenderCVar::I("dg_adapt", &ps_dg_adapt, 0, 1)); // net473
+    CV.push_back(RenderCVar::I("dg_pbr", &ps_dg_pbr, 0, 1)); // net475
+    CV.push_back(RenderCVar::F("dg_pbr_rough0", &ps_dg_pbr_rough0, 0.04f, 1.f)); // net475
+    CV.push_back(RenderCVar::F("dg_pbr_rough1", &ps_dg_pbr_rough1, 0.04f, 1.f)); // net475
+    CV.push_back(RenderCVar::F("dg_pbr_spec", &ps_dg_pbr_spec, 0.f, 8.f)); // net475
+    CV.push_back(RenderCVar::F("dg_pbr_metal", &ps_dg_pbr_metal, 0.f, 1.f)); // net476
+    CV.push_back(RenderCVar::F("dg_pbr_metal_diffuse", &ps_dg_pbr_metal_diffuse, 0.f, 1.f)); // net476
+    CV.push_back(RenderCVar::F("dg_pbr_env", &ps_dg_pbr_env, 0.f, 8.f)); // net477
+    CV.push_back(RenderCVar::F("dg_ssr", &ps_dg_ssr, 0.f, 4.f)); // net478
+    CV.push_back(RenderCVar::F("dg_ssr_rough", &ps_dg_ssr_rough, 0.05f, 1.f)); // net478
+    CV.push_back(RenderCVar::F("dg_ssr_dist", &ps_dg_ssr_dist, 1.f, 300.f)); // net478
+    CV.push_back(RenderCVar::I("dg_ssr_steps", &ps_dg_ssr_steps, 4, 96)); // net478
+    CV.push_back(RenderCVar::F("dg_ssr_thick", &ps_dg_ssr_thick, 0.01f, 5.f)); // net478
+    CV.push_back(RenderCVar::I("dg_ssr_debug", &ps_dg_ssr_debug, 0, 4)); // net479, net481: 3, net482: 4
+    CV.push_back(RenderCVar::F("dg_ssr_gloss", &ps_dg_ssr_gloss, 0.5f, 8.f)); // net481
+    CV.push_back(RenderCVar::F("dg_ssr_wet", &ps_dg_ssr_wet, 0.f, 1.f)); // net482
+    CV.push_back(RenderCVar::F("dg_ssr_wet_boost", &ps_dg_ssr_wet_boost, 0.f, 10.f)); // net483
+    CV.push_back(RenderCVar::I("dg_foliage", &ps_dg_foliage, 0, 2)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_wrap", &ps_dg_foliage_wrap, 0.f, 1.f)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_trans", &ps_dg_foliage_trans, 0.f, 2.f)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_spec", &ps_dg_foliage_spec, 0.f, 1.f)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_rough", &ps_dg_foliage_rough, 0.f, 1.f)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_diffuse", &ps_dg_foliage_diffuse, 0.f, 2.f)); // net484
+    CV.push_back(RenderCVar::I("dg_alpha_smooth", &ps_dg_alpha_smooth, 0, 2)); // net485
+    CV.push_back(RenderCVar::F("dg_alpha_ref", &ps_dg_alpha_ref, 0.2f, 0.95f)); // net485
+    CV.push_back(RenderCVar::I("dg_skin", &ps_dg_skin, 0, 2)); // net486
+    CV.push_back(RenderCVar::F("dg_skin_wrap", &ps_dg_skin_wrap, 0.f, 3.f)); // net486, net489: до 3
+    CV.push_back(RenderCVar::F("dg_skin_scatter", &ps_dg_skin_scatter, 0.f, 1.f)); // net489
+    CV.push_back(RenderCVar::I("dg_fog", &ps_dg_fog, 0, 1)); // net491
+    CV.push_back(RenderCVar::F("dg_taa_clip", &ps_dg_taa_clip, 1.f, 6.f)); // net494
+    CV.push_back(RenderCVar::F("dg_taa_antiflicker", &ps_dg_taa_antiflicker, 0.f, 1.f)); // net494
+    CV.push_back(RenderCVar::I("dg_taa_unjitter", &ps_dg_taa_unjitter, 0, 1)); // net499
+    CV.push_back(RenderCVar::F("dg_fog_density", &ps_dg_fog_density, 0.f, 0.1f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_height", &ps_dg_fog_height, 0.f, 1.f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_aniso", &ps_dg_fog_aniso, -0.9f, 0.95f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_sun", &ps_dg_fog_sun, 0.f, 10.f)); // net491
+    CV.push_back(RenderCVar::F("dg_epi", &ps_dg_epi, 0.f, 30.f)); // net583
+    CV.push_back(RenderCVar::F("dg_epi_contrast", &ps_dg_epi_contrast, 1.f, 10.f)); // net592
+    CV.push_back(RenderCVar::F("dg_epi_dist", &ps_dg_epi_dist, 50.f, 3000.f));
+    CV.push_back(RenderCVar::F("dg_epi_sky", &ps_dg_epi_sky, 100.f, 20000.f));
+    CV.push_back(RenderCVar::I("dg_epi_slices", &ps_dg_epi_slices, 64, 2048));
+    CV.push_back(RenderCVar::I("dg_epi_samples", &ps_dg_epi_samples, 32, 1024));
+    CV.push_back(RenderCVar::I("dg_epi_steps", &ps_dg_epi_steps, 8, 128));
+    CV.push_back(RenderCVar::F("dg_fog_ambient", &ps_dg_fog_ambient, 0.f, 4.f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_far", &ps_dg_fog_far, 20.f, 500.f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_strength", &ps_dg_fog_strength, 0.f, 4.f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_blend", &ps_dg_fog_blend, 0.02f, 1.f)); // net498
+    CV.push_back(RenderCVar::F("dg_fog_noise", &ps_dg_fog_noise, 0.f, 1.f)); // net501
+    CV.push_back(RenderCVar::F("dg_fog_noise_size", &ps_dg_fog_noise_size, 2.f, 500.f)); // net501
+    CV.push_back(RenderCVar::F("dg_fog_wind", &ps_dg_fog_wind, 0.f, 10.f)); // net501
+    CV.push_back(RenderCVar::I("dg_fog_ground", &ps_dg_fog_ground, 0, 1)); // net513
+    CV.push_back(RenderCVar::F("dg_fog_base", &ps_dg_fog_base, -50.f, 200.f)); // net513
+    CV.push_back(RenderCVar::F("dg_fog_tint", &ps_dg_fog_tint, 0.f, 1.f)); // net514
+    CV.push_back(RenderCVar::F("dg_fog_weather", &ps_dg_fog_weather, 0.f, 1.f)); // net514
+    CV.push_back(RenderCVar::F("dg_fog_lights", &ps_dg_fog_lights, 0.f, 50.f)); // net515; net525: предел 50
+    CV.push_back(RenderCVar::F("dg_fog_spot_boost", &ps_dg_fog_spot_boost, 0.f, 20.f)); // net525
+    CV.push_back(RenderCVar::I("dg_fog_light_shadows", &ps_dg_fog_light_shadows, 0, 1)); // net526
+    CV.push_back(RenderCVar::F("dg_fog_lights_fade", &ps_dg_fog_lights_fade, 0.f, 3.f)); // net535
+    CV.push_back(RenderCVar::F("dg_fog_dust", &ps_dg_fog_dust, 0.f, 10.f)); // net544
+    CV.push_back(RenderCVar::F("dg_fog_dust_time", &ps_dg_fog_dust_time, 0.5f, 60.f)); // net544
+    CV.push_back(RenderCVar::F("dg_sky_mix", &ps_dg_sky_mix, 0.f, 1.f)); // net537
+    CV.push_back(RenderCVar::F("dg_sky_scale", &ps_dg_sky_scale, 0.f, 50.f)); // net537
+    CV.push_back(RenderCVar::F("dg_sky_haze", &ps_dg_sky_haze, 0.f, 10.f)); // net537
+    CV.push_back(RenderCVar::F("dg_sky_tone", &ps_dg_sky_tone, 0.f, 1.f)); // net542
+    CV.push_back(RenderCVar::F("dg_sky_glow", &ps_dg_sky_glow, 0.5f, 0.98f)); // net543
+    CV.push_back(RenderCVar::F("dg_sky_ambient", &ps_dg_sky_ambient, 0.f, 1.f)); // net546
+    CV.push_back(RenderCVar::F("dg_clouds", &ps_dg_clouds, 0.f, 1.f)); // net549
+    CV.push_back(RenderCVar::F("dg_clouds_cover", &ps_dg_clouds_cover, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_clouds_type", &ps_dg_clouds_type, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_clouds_density", &ps_dg_clouds_density, 1.f, 300.f));
+    CV.push_back(RenderCVar::F("dg_clouds_bottom", &ps_dg_clouds_bottom, 0.3f, 6.f));
+    CV.push_back(RenderCVar::F("dg_clouds_thick", &ps_dg_clouds_thick, 0.2f, 8.f));
+    CV.push_back(RenderCVar::F("dg_clouds_wind", &ps_dg_clouds_wind, 0.f, 20.f));
+    CV.push_back(RenderCVar::I("dg_clouds_steps", &ps_dg_clouds_steps, 8, 256));
+    CV.push_back(RenderCVar::F("dg_clouds_ambient", &ps_dg_clouds_ambient, 0.f, 4.f));
+    CV.push_back(RenderCVar::I("dg_clouds_res", &ps_dg_clouds_res, 1, 4));
+    CV.push_back(RenderCVar::F("dg_clouds_haze", &ps_dg_clouds_haze, 5.f, 200.f));
+    CV.push_back(RenderCVar::F("dg_clouds_sun", &ps_dg_clouds_sun, 0.f, 8.f)); // net550
+    CV.push_back(RenderCVar::F("dg_clouds_shadow", &ps_dg_clouds_shadow, 0.f, 1.f)); // net558
+    CV.push_back(RenderCVar::I("dg_clouds_env", &ps_dg_clouds_env, 0, 1)); // net560
+    CV.push_back(RenderCVar::F("dg_clouds_scale", &ps_dg_clouds_scale, 1.f, 40.f)); // net561
+    CV.push_back(RenderCVar::F("dg_clouds_detail", &ps_dg_clouds_detail, 0.1f, 5.f));
+    CV.push_back(RenderCVar::F("dg_clouds_erosion", &ps_dg_clouds_erosion, 0.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_clouds_sharp", &ps_dg_clouds_sharp, 0.5f, 10.f)); // net562
+    CV.push_back(RenderCVar::F("dg_clouds_vary", &ps_dg_clouds_vary, 0.f, 1.f)); // net563
+    CV.push_back(RenderCVar::F("dg_clouds_temporal", &ps_dg_clouds_temporal, 0.f, 0.97f)); // net566
+    CV.push_back(RenderCVar::I("dg_clouds_checker", &ps_dg_clouds_checker, 0, 1)); // net578
+    CV.push_back(RenderCVar::F("dg_clouds_cache", &ps_dg_clouds_cache, 0.f, 1.f)); // net587
+    CV.push_back(RenderCVar::I("r3_rain_dynamic", &ps_r3_rain_dynamic, 0, 1)); // net596
+    CV.push_back(RenderCVar::F("dg_rain_cover", &ps_dg_rain_cover, 0.f, 3.f)); // net596
+    CV.push_back(RenderCVar::F("dg_clouds_pattern", &ps_dg_clouds_pattern, 0.f, 3.f)); // net588
+    CV.push_back(RenderCVar::F("dg_clouds_pattern_scale", &ps_dg_clouds_pattern_scale, 0.1f, 5.f)); // net588
+    CV.push_back(RenderCVar::I("dg_clouds_manual", &ps_dg_clouds_manual, 0, 1)); // net585
+    CV.push_back(RenderCVar::F("dg_dlss_sky", &ps_dg_dlss_sky, 0.f, 1.f)); // net586
+    CV.push_back(RenderCVar::F("dg_clouds_shafts", &ps_dg_clouds_shafts, 0.f, 4.f)); // net581
+    CV.push_back(RenderCVar::F("dg_clouds_flash", &ps_dg_clouds_flash, 0.f, 20.f)); // net575
+    CV.push_back(RenderCVar::F("dg_clouds_flash_rate", &ps_dg_clouds_flash_rate, -1.f, 5.f));
+    CV.push_back(RenderCVar::F("dg_clouds_flash_radius", &ps_dg_clouds_flash_radius, 0.2f, 6.f));
+    CV.push_back(RenderCVar::F("dg_clouds_storm", &ps_dg_clouds_storm, -1.f, 1.f)); // net571
+    CV.push_back(RenderCVar::F("dg_clouds_storm_top", &ps_dg_clouds_storm_top, 4.f, 14.f));
+    CV.push_back(RenderCVar::F("dg_clouds_nimbo", &ps_dg_clouds_nimbo, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_clouds_rainshafts", &ps_dg_clouds_rainshafts, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_cirrus_veil", &ps_dg_cirrus_veil, -1.f, 1.f)); // net570
+    CV.push_back(RenderCVar::F("dg_cirrocumulus", &ps_dg_cirrocumulus, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_halo", &ps_dg_halo, 0.f, 5.f));
+    CV.push_back(RenderCVar::F("dg_alto", &ps_dg_alto, -1.f, 1.f)); // net569
+    CV.push_back(RenderCVar::F("dg_alto_height", &ps_dg_alto_height, 2.f, 8.f));
+    CV.push_back(RenderCVar::F("dg_alto_thick", &ps_dg_alto_thick, 0.1f, 2.f));
+    CV.push_back(RenderCVar::F("dg_alto_type", &ps_dg_alto_type, -1.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_alto_density", &ps_dg_alto_density, 0.f, 60.f));
+    CV.push_back(RenderCVar::F("dg_alto_scale", &ps_dg_alto_scale, 0.3f, 12.f));
+    CV.push_back(RenderCVar::F("dg_alto_wind", &ps_dg_alto_wind, 0.f, 10.f));
+    CV.push_back(RenderCVar::F("dg_cirrus", &ps_dg_cirrus, -1.f, 1.f)); // net565
+    CV.push_back(RenderCVar::F("dg_cirrus_height", &ps_dg_cirrus_height, 5.f, 14.f));
+    CV.push_back(RenderCVar::F("dg_cirrus_depth", &ps_dg_cirrus_depth, 0.f, 3.f));
+    CV.push_back(RenderCVar::F("dg_cirrus_scale", &ps_dg_cirrus_scale, 1.f, 30.f));
+    CV.push_back(RenderCVar::F("dg_cirrus_wind", &ps_dg_cirrus_wind, 0.f, 20.f));
+    CV.push_back(RenderCVar::F("dg_cirrus_dir", &ps_dg_cirrus_dir, -180.f, 180.f));
+    CV.push_back(RenderCVar::F("dg_clouds_shadow_size", &ps_dg_clouds_shadow_size, 2.f, 64.f));
+    CV.push_back(RenderCVar::F("dg_moon_bright", &ps_dg_moon_bright, 0.f, 50.f)); // net556
+    CV.push_back(RenderCVar::F("dg_sky_night", &ps_dg_sky_night, 0.f, 20.f)); // net557
+    CV.push_back(RenderCVar::F("dg_stars", &ps_dg_stars, 0.f, 30.f)); // net557
+    CV.push_back(RenderCVar::I("dg_stars_lines", &ps_dg_stars_lines, 0, 1));
+    CV.push_back(RenderCVar::F("dg_moon_size", &ps_dg_moon_size, 0.2f, 6.f));
+    CV.push_back(RenderCVar::F("dg_fog_rain", &ps_dg_fog_rain, 0.f, 0.3f)); // net525
+    CV.push_back(RenderCVar::I("dg_fog_lights_pick", &ps_dg_fog_lights_pick, 0, 2)); // net524
+    CV.push_back(RenderCVar::I("dg_fog_lights_skip_vol", &ps_dg_fog_lights_skip_vol, 0, 1)); // net524
+    CV.push_back(RenderCVar::I("dg_fog_old_shafts", &ps_dg_fog_old_shafts, 0, 1)); // net516
+    CV.push_back(RenderCVar::I("dg_fog_res", &ps_dg_fog_res, 0, 2)); // net517
+    CV.push_back(RenderCVar::F("dg_fog_indoor_dust", &ps_dg_fog_indoor_dust, 0.f, 20.f)); // net521
+    CV.push_back(RenderCVar::F("dg_fog_iso", &ps_dg_fog_iso, 0.f, 1.f)); // net522
+    CV.push_back(RenderCVar::I("dg_fog_indoor_map", &ps_dg_fog_indoor_map, 0, 1024)); // net523
+    CV.push_back(RenderCVar::F("dg_fog_indoor_ambient", &ps_dg_fog_indoor_ambient, 0.f, 1.f)); // net521
+    CV.push_back(RenderCVar::I("dg_fog_debug", &ps_dg_fog_debug, 0, 3)); // net518, net519: 2 - каскады цветом; net528: 3 - только источники
+    CV.push_back(RenderCVar::F("dg_skin_rough", &ps_dg_skin_rough, 0.f, 1.f)); // net486
+    CV.push_back(RenderCVar::F("dg_skin_spec", &ps_dg_skin_spec, 0.f, 2.f)); // net486
+    CV.push_back(RenderCVar::F("dg_ssr_water", &ps_dg_ssr_water, 0.f, 4.f)); // net480
+    CV.push_back(RenderCVar::F("dg_adapt_bright", &ps_dg_adapt_bright, 0.05f, 10.f)); // net473
+    CV.push_back(RenderCVar::F("dg_adapt_dark", &ps_dg_adapt_dark, 0.05f, 30.f)); // net473
+    CV.push_back(RenderCVar::I("dg_dlss", &ps_dg_dlss, 0, 1)); // net443
+    CV.push_back(RenderCVar::F("dg_render_scale", &ps_dg_render_scale, 0.33f, 1.f)); // net444
+    CV.push_back(RenderCVar::I("dg_dlss_preset", &ps_dg_dlss_preset, 0, 15)); // net443
+    CV.push_back(RenderCVar::I("dg_dlss_jitter", &ps_dg_dlss_jitter, 0, 3)); // net443
+    CV.push_back(RenderCVar::I("dg_dlss_mode", &ps_dg_dlss_mode, 0, 4)); // net445
+    CV.push_back(RenderCVar::I("dg_gtao", &ps_dg_gtao, 0, 2)); // net448
+    CV.push_back(RenderCVar::F("dg_gtao_radius", &ps_dg_gtao_radius, 0.1f, 3.f)); // net448
+    CV.push_back(RenderCVar::F("dg_gtao_power", &ps_dg_gtao_power, 0.5f, 4.f)); // net448
+    CV.push_back(RenderCVar::I("dg_gtao_quality", &ps_dg_gtao_quality, 0, 3)); // net448
+    CV.push_back(RenderCVar::F("dg_gtao_blend", &ps_dg_gtao_blend, 0.05f, 1.f)); // net449
+    CV.push_back(RenderCVar::F("dg_gtao_spec", &ps_dg_gtao_spec, 0.f, 1.f)); // net449
+    CV.push_back(RenderCVar::F("dg_gtao_bounce", &ps_dg_gtao_bounce, 0.f, 1.f)); // net449
+#endif
+    CV.push_back(RenderCVar::F("r__step_tolerance", &ps_r__step_tolerance, 0.f, 1.f)); // net426
+    CV.push_back(RenderCVar::F("r__step_near_px", &ps_r__step_near_px, 0.f, 0.1f)); // net432
     CV.push_back(RenderCVar::I("r2_sun_old_mt", &ps_r2_sun_old_mt, 0, 1)); // net348
 #endif
     CV.push_back(RenderCVar::F("r2_sun_near_border", &ps_r2_sun_near_border, .5f, 1.0f));

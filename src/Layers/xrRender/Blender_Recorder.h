@@ -52,6 +52,7 @@ private:
     SMatrixList passMatrices;
     SConstantList passConstants;
     u32 dwStage;
+    u32 dg_blend_src{}, dg_blend_dst{}; // net530: смешивание прохода - режим объёмного тумана прозрачного (r_End)
 
 private:
     inline u32 BC(BOOL v) const { return v ? 1 : 0; }

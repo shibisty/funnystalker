@@ -1,4 +1,7 @@
 #include "pch_script.h"
+#include "effects/event_particles.h" // net409
+#include "effects/world_fire.h" // net412
+#include "effects/EffectorBobbing.h" // net461
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrEngine/CustomHUD.h"
@@ -61,6 +64,7 @@
 #include "xrEngine/world/World.h" // net372
 extern int g_jump_buffer_ms;         // net374 (actor/Actor_Movement.cpp)
 extern int g_air_crouch;             // net375 (actor/Actor_Movement.cpp)
+extern int g_alife_freecam;          // net492 (alife/alife_update_manager.cpp)
 #include "mp/core/role.h"          // net372
 #include "mp/client/intents.h"     // net372
 
@@ -305,6 +309,64 @@ public:
 // world_wind <м/с> [куда дует, град] [порывы 0..1] - поле -1 или auto - от погоды;
 // world_wind auto - всё от погоды. У сервера (и listen-хоста) - сразу в мир, у
 // клиента - намерение серверу (мир у сервера; назад приходит в пакете времени).
+// net415 (F7): огонь для проверок. fire_ignite [радиус, м] - поджечь траву там, куда смотришь (луч по статике до
+// 60 м; не попал - под ногами), радиус 0,5..4 (по умолчанию 2); fire_clear - погасить всё. У сервера и хоста -
+// сразу, у клиента - намерение серверу (огонь живёт у сервера)
+class CCC_FireIgnite : public IConsole_Command
+{
+public:
+    CCC_FireIgnite(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR args) override
+    {
+        if (!g_pGameLevel)
+            return;
+        float radius = 2.f;
+        if (args && *args)
+            sscanf(args, "%f", &radius);
+        radius = std::clamp(radius, 0.5f, 4.f);
+        Fvector point;
+        collide::rq_result r;
+        if (Level().ObjectSpace.RayPick(
+                Device.vCameraPosition, Device.vCameraDirection, 60.f, collide::rqtStatic, r, nullptr))
+            point.mad(Device.vCameraPosition, Device.vCameraDirection, r.range);
+        else if (CActor* actor = Actor())
+            point = actor->Position();
+        else
+            return;
+        if (OnServer())
+        {
+            fire_world::ignite(point, radius);
+            Msg("- fire_ignite: [%.1f,%.1f,%.1f] r=%.1f", point.x, point.y, point.z, radius);
+            return;
+        }
+        if (const std::optional<mp::ClientView> client = mp::as_client())
+            if (CActor* actor = Actor())
+                mp::client::world_fire(
+                    *client, *actor, mp::protocol::WorldFireIntent{mp::protocol::FireOp::ignite, point, radius});
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "[radius m 0.5..4] - set grass on fire where you look (tests)"); }
+};
+
+class CCC_FireClear : public IConsole_Command
+{
+public:
+    CCC_FireClear(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR) override
+    {
+        if (!g_pGameLevel)
+            return;
+        if (OnServer())
+        {
+            fire_world::clear();
+            return;
+        }
+        if (const std::optional<mp::ClientView> client = mp::as_client())
+            if (CActor* actor = Actor())
+                mp::client::world_fire(*client, *actor, mp::protocol::WorldFireIntent{mp::protocol::FireOp::clear});
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "put out all world fire (tests)"); }
+};
+
 class CCC_WorldWind : public IConsole_Command
 {
 public:
@@ -2332,6 +2394,12 @@ void CCC_RegisterCommands()
     CMD3(CCC_String, "g_language_ltx", CStringTable::LanguageIDInLTX, std::size(CStringTable::LanguageIDInLTX));
 
     CMD3(CCC_Mask, "g_backrun", &psActorFlags, AF_RUN_BACKWARD);
+    CMD3(CCC_Mask, "g_actor_body", &psActorFlags, AF_FIRST_PERSON_BODY); // net451
+    CMD4(CCC_Float, "g_actor_body_shift", &g_actor_body_shift, -0.3f, 1.f); // net451, net462: шире
+    CMD4(CCC_Integer, "g_actor_body_show", &g_actor_body_show, 0, 100); // net462: % тела снизу вверх
+    CMD4(CCC_Integer, "alife_freecam", &g_alife_freecam, 0, 1); // net492: свободная камера SDK - якорь A-Life
+    CMD4(CCC_Float, "g_actor_body_upright", &g_actor_body_upright, 0.f, 1.f); // net462: корпус прямо
+    CMD4(CCC_Integer, "g_actor_body_cut", &g_actor_body_cut, 0, 1); // net464: ровный срез тела
 
     CMD3(CCC_Mask, "g_multi_item_pickup", &psActorFlags, AF_MULTI_ITEM_PICKUP);
 
@@ -2515,6 +2583,14 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_knock_drop", &ph_console::ph_knock_drop, 0.f, 50.f); // net295
     CMD4(CCC_Float, "ph_knock_jump", &ph_console::ph_knock_jump, 0.f, 5.f); // net297
     CMD4(CCC_Integer, "ph_car_jolt", &ph_console::ph_car_jolt, 0, 1); // net302
+    CMD4(CCC_Integer, "ph_jolt_threads", &ph_console::ph_jolt_threads, 0, 64); // net402
+    CMD4(CCC_Integer, "ph_jolt_mt_bodies", &ph_console::ph_jolt_mt_bodies, 0, 100000); // net402
+    CMD4(CCC_Integer, "ph_jolt_ab", &ph_console::ph_jolt_ab, 0, 1); // net403
+    CMD4(CCC_Integer, "fx_blood_drops", &fx::fx_blood_drops, 0, 1); // net409 (F3)
+    CMD4(CCC_Integer, "fx_impact_particles", &fx::fx_impact_particles, 0, 1); // net410 (F3)
+    CMD4(CCC_Integer, "fire_world_enable", &fire_world::fire_world_enable, 0, 1); // net412 (F7)
+    CMD1(CCC_FireIgnite, "fire_ignite"); // net415 (F7): поджечь для проверок
+    CMD1(CCC_FireClear, "fire_clear"); // net415 (F7): погасить всё
     CMD4(CCC_Float, "ph_wind", &ph_console::ph_wind, 0.f, 10.f); // net373 (W3): ветер по лёгким телам, множитель
     CMD4(CCC_Integer, "g_jump_buffer", &g_jump_buffer_ms, 0, 500); // net374: окно нажатия прыжка до приземления, мс
     CMD4(CCC_Integer, "g_air_crouch", &g_air_crouch, 0, 1); // net375: присед в воздухе - ноги вверх (как в CS2)
@@ -2571,6 +2647,13 @@ void CCC_RegisterCommands()
     // net258: смена оружия как в CS2 - скорость достать/убрать и мгновенное убирание
     CMD4(CCC_Float, "hud_switch_speed", &g_hud_switch_speed, 1.f, 4.f);
     CMD4(CCC_Integer, "hud_fast_switch", &g_hud_fast_switch, 0, 1);
+    // net461: покачивание камеры в ритм шагов (фаза - анимация ног, как у звука шагов) и оружие в том же ритме
+    CMD4(CCC_Integer, "cam_bob", &g_cam_bob, 0, 1);
+    CMD4(CCC_Float, "cam_bob_height", &g_cam_bob_height, 0.f, 0.15f);
+    CMD4(CCC_Float, "cam_bob_roll", &g_cam_bob_roll, 0.f, 5.f);
+    CMD4(CCC_Float, "cam_bob_kick", &g_cam_bob_kick, 0.f, 5.f);
+    CMD4(CCC_Float, "hud_bob", &g_hud_bob, 0.f, 3.f);
+    CMD4(CCC_Float, "cam_bob_smooth", &g_cam_bob_smooth, 0.f, 0.3f); // net463
     // net262: на сколько мс в прошлом клиент показывает машину сервера (между снимками)
     CMD4(CCC_Integer, "net_car_delay", &g_net_car_delay, 0, 500);
 

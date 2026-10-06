@@ -70,5 +70,6 @@ void interactive_animation::contact_callback(
 void interactive_animation::create_shell(CPhysicsShellHolder* O)
 {
     inherited::create_shell(O);
+    ph_contact_callback_after_step(contact_callback); // net402 (T2): статическая depth - не с потоков решателя
     physics_shell->add_ObjectContactCallback(contact_callback);
 }

@@ -190,6 +190,9 @@ void CROS_impl::update(IRenderable* O)
     bool bFirstTime = (0 == result_count);
     calc_sun_value(position, _object);
     calc_sky_hemi_value(position, _object);
+    hemi_sky_value = hemi_value; // net536: небо до прибавки источников (get_luminocity_env)
+    if (bFirstTime)
+        hemi_sky_smooth = hemi_sky_value;
 
     prepare_lights(position, O);
 
@@ -350,15 +353,29 @@ void CROS_impl::update_smooth(IRenderable* O)
     smart_update(O);
 #endif //	RENDER!=R_R1
 
-    float l_f = RHost().Frame().fTimeDelta * ps_r2_lt_smooth;
+    // net558: r2_dhemi_smooth 0 - «без сглаживания» (сразу новое), а не «заморозить»: было l_f = 0, и hemi/солнце
+    // объекта навсегда оставались с первого кадра (худ: hemi 0,024, солнце 0,15 весь прогон - днём и ночью)
+    float l_f = ps_r2_lt_smooth > 0.f ? RHost().Frame().fTimeDelta * ps_r2_lt_smooth : 1.f;
     clamp(l_f, 0.f, 1.f);
     float l_i = 1.f - l_f;
     hemi_smooth = hemi_value * l_f + hemi_smooth * l_i;
     sun_smooth = sun_value * l_f + sun_smooth * l_i;
+    hemi_sky_smooth = hemi_sky_value * l_f + hemi_sky_smooth * l_i; // net536
     for (size_t i = 0; i < NUM_FACES; ++i)
     {
         hemi_cube_smooth[i] = hemi_cube[i] * l_f + hemi_cube_smooth[i] * l_i;
     }
+}
+
+// net536: освещённость окружения без источников - ambient наполовину (он одинаков и в подвале), небо по его
+// видимости, солнце по лучу; яркость (0,3 r + 0,59 g + 0,11 b)
+float CROS_impl::get_luminocity_env()
+{
+    const auto& desc = RHost().Environment().Descriptor();
+    Fvector c = {desc.ambient.x * 0.5f, desc.ambient.y * 0.5f, desc.ambient.z * 0.5f};
+    c.mad(Fvector{desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z}, hemi_sky_smooth);
+    c.mad(Fvector{desc.sun_color.x, desc.sun_color.y, desc.sun_color.z}, sun_smooth);
+    return std::max(0.3f * c.x + 0.59f * c.y + 0.11f * c.z, 0.f);
 }
 
 void CROS_impl::calc_sun_value(Fvector& position, IGameObject* _object)

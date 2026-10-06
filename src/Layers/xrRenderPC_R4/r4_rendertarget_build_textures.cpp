@@ -2,6 +2,10 @@
 
 #include <DirectXTex.h>
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 static void generate_jitter(u32* dest, u32 elem_count)
@@ -134,6 +138,9 @@ void CRenderTarget::build_textures()
 
         ID3DTexture3D* t_material_surf;
         R_CHK(HW.pDevice->CreateTexture3D(&desc, &subData, &t_material_surf));
+#ifdef XR_RENDER_DG
+        xray::render::dg::wrap_texture(t_material_surf); // net425: обёртка Diligent
+#endif
         t_material = RImplementation.Resources->_CreateTexture(r2_material);
         t_material->surface_set(t_material_surf);
         _RELEASE(t_material_surf);
@@ -192,6 +199,9 @@ void CRenderTarget::build_textures()
             string_path name;
             xr_sprintf(name, "%s%d", r2_jitter, it);
             R_CHK(HW.pDevice->CreateTexture2D(&desc, &subData[it], &t_noise_surf[it]));
+#ifdef XR_RENDER_DG
+            xray::render::dg::wrap_texture(t_noise_surf[it]); // net425: обёртка Diligent
+#endif
             t_noise[it] = RImplementation.Resources->_CreateTexture(name);
             t_noise[it]->surface_set(t_noise_surf[it]);
         }
@@ -245,6 +255,9 @@ void CRenderTarget::build_textures()
         string_path name;
         xr_sprintf(name, "%s%d", r2_jitter, it);
         R_CHK(HW.pDevice->CreateTexture2D(&descHBAO, &subData[it], &t_noise_surf[it]));
+#ifdef XR_RENDER_DG
+        xray::render::dg::wrap_texture(t_noise_surf[it]); // net425: обёртка Diligent
+#endif
         t_noise[it] = RImplementation.Resources->_CreateTexture(name);
         t_noise[it]->surface_set(t_noise_surf[it]);
 
@@ -269,6 +282,9 @@ void CRenderTarget::build_textures()
 
             R_CHK(CreateTexture(HW.pDevice, mippedNoise.GetImages(), mippedNoise.GetImageCount(),
                 mippedNoise.GetMetadata(), (ID3D11Resource**)&t_noise_surf_mipped));
+#ifdef XR_RENDER_DG
+            xray::render::dg::wrap_texture(t_noise_surf_mipped); // net425: обёртка Diligent
+#endif
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);
             t_noise_mipped->surface_set(t_noise_surf_mipped);

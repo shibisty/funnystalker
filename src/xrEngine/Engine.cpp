@@ -53,6 +53,8 @@ void CheckAndSetupRenderer()
 
     if (strstr(Core.Params, "-rgl"))
         Console->Execute("renderer renderer_rgl");
+    else if (strstr(Core.Params, "-rdg")) // net418 (B4): новый рендер DG
+        Console->Execute("renderer renderer_dg");
     else if (strstr(Core.Params, "-r4"))
         Console->Execute("renderer renderer_r4");
     else if (strstr(Core.Params, "-r3"))

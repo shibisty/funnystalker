@@ -858,6 +858,18 @@ void CActor::SetCallbacks()
     V->LL_GetBoneInstance(u16(spine1_bone)).set_callback(bctCustom, Spin1Callback, this);
     V->LL_GetBoneInstance(u16(shoulder_bone)).set_callback(bctCustom, ShoulderCallback, this);
     V->LL_GetBoneInstance(u16(head_bone)).set_callback(bctCustom, HeadCallback, this);
+    // net462: поза привязки позвонков - для «корпус прямо» (тело от первого лица)
+    xr_vector<Fmatrix> binds;
+    V->LL_GetBindTransform(binds);
+    const u16 ids[3] = {spine0_bone, spine1_bone, shoulder_bone};
+    m_fp_bind_ok = true;
+    for (int i = 0; i < 3; ++i)
+    {
+        if (ids[i] < binds.size())
+            m_fp_bind[i] = binds[ids[i]];
+        else
+            m_fp_bind_ok = false;
+    }
 }
 void CActor::ResetCallbacks()
 {

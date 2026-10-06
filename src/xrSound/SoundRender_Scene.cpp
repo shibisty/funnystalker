@@ -56,6 +56,43 @@ void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
     ++m_geometry_generation; // net207: кэш сред источников - заново
 }
 
+void CSoundRender_Scene::set_probe_transparent_materials(xr_vector<u8> transparent)
+{
+    m_probe_transparent = std::move(transparent);
+    ++m_geometry_generation; // кэш сред источников - заново
+}
+
+bool CSoundRender_Scene::nearest_solid(const Fvector& P, const Fvector& dir, float range, float& distance)
+{
+    if (m_probe_transparent.empty())
+    {
+        geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, P, dir, range);
+        if (!geom_DB.r_count())
+            return false;
+        distance = geom_DB.r_begin()->range;
+        return true;
+    }
+    // все попадания - ближайшее непрозрачное (в кусте лучи упирались в листву в полуметре: «ящик» 1.5 м)
+    geom_DB.ray_query(0, geom_MODEL, P, dir, range);
+    const size_t count = geom_DB.r_count();
+    if (!count)
+        return false;
+    const CDB::TRI* tris = geom_MODEL->get_tris();
+    const CDB::RESULT* results = geom_DB.r_begin();
+    bool found = false;
+    for (size_t k = 0; k < count; ++k)
+    {
+        const CDB::RESULT* r = results + k;
+        const u32 m = tris[r->id].material;
+        if (m < m_probe_transparent.size() && m_probe_transparent[m])
+            continue;
+        if (!found || r->range < distance)
+            distance = r->range;
+        found = true;
+    }
+    return found;
+}
+
 void CSoundRender_Scene::set_geometry_som(IReader* I)
 {
     ZoneScoped;
@@ -382,8 +419,8 @@ bool CSoundRender_Scene::probe(const Fvector& P, float* distance, bool* outward)
     for (unsigned i = 0; i < sound_probe::ray_count; ++i)
     {
         const Fvector dir = { dirs[i].x, dirs[i].y, dirs[i].z };
-        geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, P, dir, sound_probe::max_range);
-        distance[i] = geom_DB.r_count() ? geom_DB.r_begin()->range : sound_probe::max_range;
+        if (!nearest_solid(P, dir, sound_probe::max_range, distance[i])) // net394: без кустов и сеток
+            distance[i] = sound_probe::max_range;
         if (!outward)
             continue;
         // net222: навес, мост, выбитые окна - луч упёрся во что-то снаружи.
@@ -393,8 +430,8 @@ bool CSoundRender_Scene::probe(const Fvector& P, float* distance, bool* outward)
         {
             Fvector q;
             q.mad(P, dir, distance[i] - 0.3f);
-            geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, q, up, 30.f);
-            out = geom_DB.r_count() == 0;
+            float above;
+            out = !nearest_solid(q, up, 30.f, above);
         }
         outward[i] = out;
     }
@@ -405,11 +442,7 @@ bool CSoundRender_Scene::ray(const Fvector& P, const Fvector& dir, float range, 
 {
     if (!geom_MODEL)
         return false;
-    geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, P, dir, range);
-    if (!geom_DB.r_count())
-        return false;
-    distance = geom_DB.r_begin()->range;
-    return true;
+    return nearest_solid(P, dir, range, distance); // net394: эхо от кустов и сеток не отражается
 }
 
 float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)

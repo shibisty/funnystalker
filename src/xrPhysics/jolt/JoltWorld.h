@@ -11,8 +11,9 @@
 // а X-Ray умножает строку на матрицу (v * M), поэтому XFORM объекта соответствует
 // Fquaternion().set(XFORM) с обратным знаком оси. ODE получал матрицу транспонированной
 // (FMX33toDMX); здесь - rotation_from_xform / xform_from_rotation ниже.
-// Колбэк контакта Jolt зовёт с потоков решателя - здесь решатель однопоточный
-// (JobSystemSingleThreaded), колбэк приходит из step().
+// Колбэк контакта Jolt зовёт с потоков решателя: без set_jobs решатель однопоточный
+// (JobSystemSingleThreaded) и колбэк приходит из step() на его потоке; net402 (T2) - с set_jobs
+// задачи шага идут на потоки вызывающего (xrJobs) и колбэк зовут несколько потоков сразу.
 #include "xrCore/xrCore.h" // Fvector (вызывающие уже с xrCore)
 #include "xrCore/_quaternion.h"
 
@@ -163,6 +164,7 @@ struct RayHit
     Fvector normal{};
     u16 material{}; // материал тела или треугольника статики
     u32 triangle{u32(-1)}; // net243: данные треугольника статики (номер TRI в CDB), иначе -1
+    u64 user{}; // net409: BodyDesc::user / RigidDesc::user тела (ray_particle)
 };
 
 // Контакт пары тел на этом шаге (добавлен или продолжается). Колбэк может отклонить
@@ -215,9 +217,26 @@ struct CharacterDesc
     BodyId ignore; // своё тело в мире (прокси персонажа ODE) - его не видеть
 };
 
-// Отбор контактов: false - касание не считается (кусты, вода - сквозь). Материал игры,
-// user - BodyDesc::user / RigidDesc::user тела (0 у статики).
-using CharacterFilter = bool (*)(u16 material, u64 user, void* ctx);
+// Отбор контактов: false - касание не считается (кусты, вода - сквозь).
+// net397: кроме материала и тела - высота касания; фильтр может отметить тело «пройти насквозь».
+struct CharacterContactInfo
+{
+    u16 material{}; // материал игры
+    u64 user{}; // BodyDesc::user / RigidDesc::user тела (0 у статики)
+    float height{}; // высота точки касания над ступнями, м
+    // net397: выход фильтра - касание отброшено, тело - «пройти насквозь» (труп): персонаж
+    // толкает его ногами по ходу (ICharacter::update), как пинок, а не стену
+    bool walk_through{};
+};
+using CharacterFilter = bool (*)(CharacterContactInfo& contact, void* ctx);
+
+// net397: труп (элемент рэгдолла) - не упор для персонажа ниже этой высоты над ступнями.
+// Человек на земле - до 0.35 м: проходит насквозь, пиная руки и ноги. Выше - упор: груда
+// тел, туша псевдогиганта, тело на заборе.
+inline constexpr float walk_through_height = 0.6f;
+// net397: сила пинка трупа ногами на 1 м/с скорости персонажа, Н (бег 3.8 м/с - 150 Н:
+// рука 5 кг отлетает, торс 40 кг на трении покоя стоит)
+inline constexpr float walk_through_push = 40.f;
 
 struct CharacterMove
 {
@@ -381,6 +400,21 @@ struct WorldStats
     u32 active_bodies{};
     u32 contact_events{}; // вызовов колбэка за последний шаг
     float step_ms{}; // последний шаг
+    u32 threads{1}; // net402: потоков решателя на последнем шаге
+    bool pool_eligible{}; // net403: шагу положен пул (пул есть, тел хватает) - даже если A/B дал один поток
+};
+
+// net402 (T2, doc/threads_plan.md): чужой пул потоков для задач шага Jolt. Мир отдаёт задачу
+// dispatch (выполнить fn(arg) на любом потоке, когда-нибудь); поток, позвавший step, ждёт
+// барьер и сам выполняет готовые задачи - пул может быть занят, шаг не встанет.
+// Задачи живут дольше шага: dispatch может выполнить fn(arg) после step (задача уже
+// сделана - fn ничего не делает). При смене пула и разрушении мира мир ждёт их, зовя help -
+// выполнить одну задачу пула на этом потоке (nullptr - уступить квант).
+struct JobRunner
+{
+    void* ctx{};
+    void (*dispatch)(void (*fn)(void*), void* arg, void* ctx){};
+    void (*help)(void* ctx){};
 };
 
 class IWorld
@@ -444,6 +478,9 @@ public:
     // net277: луч только по статике уровня, обе стороны треугольников; нормаль - лицевая сторона
     // треугольника (с какой стороны пришёл луч - по знаку dir·normal)
     virtual bool ray_static(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const = 0;
+    // net409 (F3, doc/fx_plan.md): луч частицы - статика (лицевая сторона) и подвижные тела, кроме персонажей и тел
+    // без столкновений; hit.user - данные тела. Можно звать с нескольких потоков сразу (не во время шага)
+    virtual bool ray_particle(const Fvector& from, const Fvector& dir, float range, RayHit& hit) const = 0;
     // net278: подвижные тела (не капсулы персонажей), которые пересекает капсула (ось Y) в center;
     // ignore - не считать; не больше max; kinematic - тело кинематическое (двери по сюжету,
     // закреплённые). Замер: проходит ли НПС сквозь тела Jolt
@@ -502,6 +539,14 @@ public:
         BodyContact* out, u32 max) const = 0;
 
     virtual void set_contact_hook(ContactHook hook, void* user) = 0;
+    // net402 (T2): задачи шага - на пул runner, не больше concurrency потоков сразу (с ждущим), когда
+    // бодрствующих тел не меньше min_active_bodies (меньше - один поток: раздача задач дороже шага).
+    // runner nullptr или concurrency < 2 - однопоточный решатель, как раньше. Хук контакта
+    // при этом зовут с нескольких потоков: он должен быть потокобезопасным. Результат шага от числа
+    // потоков не зависит (детерминизм Jolt, тест net402). Не во время шага.
+    // net403: alternate - замер A/B: шаги, которым положен пул, по очереди идут на пул и в один поток.
+    // net405: ступени по стенду net404 - от min_active до 4 x min_active тел не больше 4 потоков, дальше - concurrency.
+    virtual void set_jobs(const JobRunner* runner, u32 concurrency, u32 min_active_bodies = 0, bool alternate = false) = 0;
 
     // net263 (P3.1): суставы
     virtual JointId create_joint(const JointDesc& desc) = 0;

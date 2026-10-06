@@ -67,9 +67,34 @@ void FProgressive::Load(const char* N, IReader* data, u32 dwFlags)
 #endif
 }
 
+// net379 (B3.2): прокси строился из полного окна быстрого пути (sw[0]) - как LevelSource.cpp (apply_slide)
+bool FProgressive::ProxyWindow(u32& iBase_, u32& iCount_, u32& vCount_) const
+{
+    if (!m_fast || !xSWI || !xSWI->count)
+        return false;
+    const FSlideWindow& SW = xSWI->sw[0];
+    iBase_ = m_fast->iBase + SW.offset;
+    iCount_ = u32(SW.num_tris) * 3;
+    vCount_ = SW.num_verts ? std::min<u32>(m_fast->vCount, SW.num_verts) : m_fast->vCount;
+    return true;
+}
+
 void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
 {
 #if RENDER != R_R1
+    // net379 (B3.2): тень по прокси (level.b3) - вместо любого окна SWI (прокси грубее самого грубого)
+    if (m_proxy && use_fast_geo && cmd_list.proxy_geo && !cmd_list.is_TessEnabled())
+    {
+        cmd_list.set_Geometry(m_proxy->rm_geom);
+        cmd_list.Render(D3DPT_TRIANGLELIST, m_proxy->vBase, 0, m_proxy->vCount, m_proxy->iBase, m_proxy->dwPrimitives);
+        cmd_list.stat.r.s_static.add(m_proxy->vCount);
+        // net381: перепись - против окна SWI, которое нарисовалось бы (как ветка быстрого пути ниже)
+        const int lod_id = iFloor((1.f - clampr(LOD, 0.f, 1.f)) * float(xSWI->count - 1) + 0.5f);
+        const u32 would = xSWI->sw[std::clamp(lod_id, 0, int(xSWI->count) - 1)].num_tris;
+        cmd_list.stat.proxy_tris += m_proxy->dwPrimitives;
+        cmd_list.stat.proxy_saved += would > m_proxy->dwPrimitives ? would - m_proxy->dwPrimitives : 0;
+        return;
+    }
     if (m_fast && use_fast_geo)
     {
         int lod_id = iFloor((1.f - clampr(LOD, 0.f, 1.f)) * float(xSWI->count - 1) + 0.5f);

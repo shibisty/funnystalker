@@ -10,6 +10,7 @@ public:
     virtual ~CWeaponRevolver();
 
     void Load(LPCSTR section) override;
+    bool DiscardMagOnReloadDefault() const override { return false; } // net383: барабан, не рожок
 
     void switch2_Reload() override;
 

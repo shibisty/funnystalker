@@ -30,6 +30,13 @@ void render_sun_old::init()
     m_sun_cascades[2].size = 160;
     m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
 
+    // net453: R__NUM_SUN_CASCADES = 4 (новый путь DG) - здесь каскады дальше третьего не используются, но заданы
+    for (u32 i = 3; i < cascade_count; ++i)
+    {
+        m_sun_cascades[i].size = 400;
+        m_sun_cascades[i].bias = m_sun_cascades[i].size * fBias;
+    }
+
     // 	for( u32 i = 0; i < cascade_count; ++i )
     // 	{
     // 		m_sun_cascades[i].size = size;

@@ -1,5 +1,9 @@
 #include "stdafx.h"
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net434: экспозиция на Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace phase_luminance
@@ -31,6 +35,50 @@ void CRenderTarget::phase_luminance()
     float eps = EPS_S;
 #else
     float eps = 0;
+#endif
+
+    // net430 (RT3): шаг времени 0 (кадр-повтор frame_hold, пауза) - экспозиция не подстраивается: доля 0, сглаженное
+    // состояние не трогаем. Было: состояние таяло (0,9 за кадр), и два повтора подряд давали разную экспозицию.
+    // net434: расчёт - в начале (общий для R4 и прохода DG)
+    const float dt = RHost().Frame().fTimeDelta;
+    if (dt > 0.f)
+        f_luminance_adapt = .9f * f_luminance_adapt + .1f * dt * ps_r2_tonemap_adaptation;
+    const float adapt = dt > 0.f ? f_luminance_adapt : 0.f;
+    const float amount = ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0;
+    Fvector3 _none, _full, _result;
+    _none.set(1, 0, 1);
+    _full.set(ps_r2_tonemap_middlegray, 1.f, ps_r2_tonemap_low_lum);
+    _result.lerp(_none, _full, amount);
+    const u32 gpu_id = RHost().Frame().dwFrame % HW.Caps.iGPUNumReal; // net431: по настоящему числу GPU
+
+#ifdef XR_RENDER_DG
+    // net434 (B4, DG (д')): экспозиция на Diligent - dg_luminance 1 всегда, 2 - только в кадре Б r__step_pair
+    if (ps_dg_luminance == 1 || (ps_dg_luminance == 2 && RImplementation.step_variant() == 1))
+    {
+        dg::LuminanceTargets t;
+        t.bloom = rt_Bloom_1->pSurface;
+        t.lum64 = rt_LUM_64->pSurface;
+        t.lum8 = rt_LUM_8->pSurface;
+        t.prev = rt_LUM_pool[gpu_id * 2 + 0]->pSurface;
+        t.dest = rt_LUM_pool[gpu_id * 2 + 1]->pSurface;
+        // net472: экспозиция по гистограмме
+        t.hist[0] = ps_dg_exposure ? 1.f : 0.f;
+        t.hist[1] = std::clamp(ps_dg_exposure_low, 0.f, 0.99f);
+        t.hist[2] = std::clamp(ps_dg_exposure_high, t.hist[1] + 0.01f, 1.f);
+        t.hist[3] = ps_dg_exposure_key;
+        // net473: привыкание глаза (dt 0 - кадр-повтор, пауза: не подстраивать)
+        t.adapt[0] = ps_dg_adapt ? 1.f : 0.f;
+        t.adapt[1] = ps_dg_adapt_bright;
+        t.adapt[2] = ps_dg_adapt_dark;
+        t.adapt[3] = dt > 0.f ? std::min(dt, 0.25f) : 0.f;
+        t.max_scale = ps_dg_exposure_max; // net553
+        const float middle_gray[4] = {_result.x, _result.y, _result.z, adapt};
+        if (dg::luminance(t, middle_gray, float(BLOOM_size_X), float(BLOOM_size_Y)))
+        {
+            RCache.Invalidate(); // кэши состояний движка не знают, что ставил Diligent
+            return;
+        }
+    }
 #endif
 
     // Targets
@@ -179,7 +227,6 @@ void CRenderTarget::phase_luminance()
     }
 
     // 222: Perform LUM-SAT, pass 2, 8x8 => 1x1
-    u32 gpu_id = RHost().Frame().dwFrame % HW.Caps.iGPUNum;
     u_setrt(RCache, rt_LUM_pool[gpu_id * 2 + 1], 0, 0, 0);
     {
         // Build filter-kernel
@@ -235,16 +282,9 @@ void CRenderTarget::phase_luminance()
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_filter->vb_stride);
 
-        f_luminance_adapt = .9f * f_luminance_adapt + .1f * RHost().Frame().fTimeDelta * ps_r2_tonemap_adaptation;
-        float amount = ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0;
-        Fvector3 _none, _full, _result;
-        _none.set(1, 0, 1);
-        _full.set(ps_r2_tonemap_middlegray, 1.f, ps_r2_tonemap_low_lum);
-        _result.lerp(_none, _full, amount);
-
         RCache.set_Element(s_luminance->E[2]);
         RCache.set_Geometry(g_bloom_filter);
-        RCache.set_c("MiddleGray", _result.x, _result.y, _result.z, f_luminance_adapt);
+        RCache.set_c("MiddleGray", _result.x, _result.y, _result.z, adapt);
         RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 

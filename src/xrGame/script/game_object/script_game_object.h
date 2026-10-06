@@ -838,6 +838,7 @@ public:
     void SetHealthEx(float hp); //AVO
     float GetLuminocityHemi();
     float GetLuminocity();
+    float GetLuminocityEnv(); // net536
     bool Use(CScriptGameObject* obj);
     void StartTrade(CScriptGameObject* obj);
     void StartUpgrade(CScriptGameObject* obj);

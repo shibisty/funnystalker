@@ -180,6 +180,26 @@ RenderWind CRenderDevice::WorldWind()
     return w;
 }
 
+// net521: «снаружи» у камеры для тумана рендера (в помещении - пыль в лучах из окон, меньше света неба);
+// проба может не ответить в этом кадре (бюджет) - прежнее значение; сглаживание ~0,3 с
+float CRenderDevice::WorldOutdoorAtEye()
+{
+    static float s_value = 1.f;
+    world::World& wd = world::instance();
+    if (!wd.valid())
+    {
+        s_value = 1.f;
+        return s_value;
+    }
+    const float o = wd.outdoor_at(vCameraPosition);
+    if (o >= 0.f)
+    {
+        const float k = std::clamp(fTimeDelta / 0.3f, 0.f, 1.f);
+        s_value += (std::clamp(o, 0.f, 1.f) - s_value) * k;
+    }
+    return s_value;
+}
+
 u32 CRenderDevice::GrassBenders(const Fvector& eye, float range, Fvector4* out, u32 max)
 {
     return world::instance().benders(eye, range, out, max);

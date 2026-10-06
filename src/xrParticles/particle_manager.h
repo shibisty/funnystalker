@@ -47,5 +47,6 @@ public:
     ParticleAction* CreateAction(PActionEnum action_id) override;
     size_t LoadActions(int alist_id, IReader& R) override;
     void SaveActions(int alist_id, IWriter& W) override;
+    void SetParticles(int effect_id, const Particle* src, u32 cnt) override; // net410
 };
 } // namespace PAPI

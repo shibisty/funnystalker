@@ -77,6 +77,15 @@ public:
     }
 };
 //-----------------------------------------------------------------------
+// net428 (RT3, doc/render_plan.md): frame_hold - следующий кадр повтором: время стоит, логика мира не идёт,
+// рендер рисует тот же мир ещё раз (сравнение картинки двух путей рендера без «шума» сцены; r__step_pair)
+class CCC_FrameHold : public IConsole_Command
+{
+public:
+    CCC_FrameHold(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr /*args*/) override { Device.HoldNextFrame(); }
+};
+//-----------------------------------------------------------------------
 class CCC_DbgStrCheck : public IConsole_Command
 {
 public:
@@ -189,11 +198,54 @@ public:
 #endif
         if (b_allow)
         {
-            IWriter* F = FS.w_open(cfg_full_name);
+            // net384: сначала в память, затем во временный файл рядом и подмена одним переименованием.
+            // Раньше FS.w_open обрезал файл до нуля и писал прямо в него: при полном диске fwrite падал
+            // в R_ASSERT (вылет на выходе, 30.09), а user.ltx оставался пустым - все настройки терялись.
+            // Теперь при любой ошибке записи прежний файл цел, игра не падает.
+            CMemoryWriter mem;
             for (const auto [name, command] : Console->Commands)
-                command->Save(F);
-            FS.w_close(F);
-            Msg("Config-file [%s] saved successfully", cfg_full_name);
+                command->Save(&mem);
+
+            string_path tmp_name;
+            strconcat(tmp_name, cfg_full_name, ".tmp");
+            VerifyPath(tmp_name);
+
+            pcstr failed = nullptr;
+            int err = 0;
+            if (FILE* f = fopen(tmp_name, "wb"))
+            {
+                if (mem.size() && fwrite(mem.pointer(), mem.size(), 1, f) != 1)
+                    failed = "write", err = errno;
+                if (!failed && fflush(f) != 0)
+                    failed = "flush", err = errno;
+                if (fclose(f) != 0 && !failed)
+                    failed = "close", err = errno;
+            }
+            else
+                failed = "create", err = errno;
+
+            if (!failed)
+            {
+#if defined(XR_PLATFORM_WINDOWS)
+                if (!MoveFileExA(tmp_name, cfg_full_name, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                    failed = "replace", err = int(GetLastError());
+#else
+                if (rename(tmp_name, cfg_full_name) != 0)
+                    failed = "replace", err = errno;
+#endif
+            }
+
+            if (!failed)
+                Msg("Config-file [%s] saved successfully", cfg_full_name);
+            else
+            {
+                string1024 error{};
+                if (xr_strcmp(failed, "replace") != 0)
+                    xr_strerror(err, error, sizeof(error));
+                Msg("! Cannot store config file [%s]: %s failed (%d %s) - the previous file is kept",
+                    cfg_full_name, failed, err, error);
+                remove(tmp_name);
+            }
         }
         else
             Msg("! Cannot store config file [%s]", cfg_full_name);
@@ -868,6 +920,7 @@ void CCC_Register()
     // General
     CMD1(CCC_Help, "help");
     CMD1(CCC_Quit, "quit");
+    CMD1(CCC_FrameHold, "frame_hold"); // net428
     CMD1(CCC_Start, "start");
     CMD1(CCC_Disconnect, "disconnect");
     CMD1(CCC_SaveCFG, "cfg_save");
@@ -1050,5 +1103,14 @@ void CCC_Register()
 #endif
 
     extern int ps_disable_lens_flare;
+    // net551: небесная механика - солнце и луна по дате/времени игры (0 - направление солнца из пресетов)
+    extern int ps_env_celestial;
+    extern float ps_env_moon_light, ps_env_north, ps_env_night_ambient;
+    CMD4(CCC_Float, "env_night_ambient", &ps_env_night_ambient, 0.f, 4.f); // net556
+    extern int ps_env_date_offset;
+    CMD4(CCC_Integer, "env_date_offset", &ps_env_date_offset, -400000, 400000); // net564: сдвиг даты мира, дни
+    CMD4(CCC_Integer, "env_celestial", &ps_env_celestial, 0, 1);
+    CMD4(CCC_Float, "env_moon_light", &ps_env_moon_light, 0.f, 8.f);
+    CMD4(CCC_Float, "env_north", &ps_env_north, -180.f, 180.f);
     CMD4(CCC_Integer, "disable_lens_flare", &ps_disable_lens_flare, 0, 1);
 };

@@ -65,6 +65,9 @@
     <ProjectReference Include="..\Layers\xrRenderPC_R4\xrRender_R4.vcxproj">
       <Project>{ac9b12ed-a2d7-4337-a981-5bd8430e96d8}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\Layers\xrRenderPC_DG\xrRender_DG.vcxproj">
+      <Project>{d6a1f3c2-7b4e-4e8a-9c1d-3f5b2a8e6d41}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\xrGame\xrGame.vcxproj">
       <Project>{200652a6-043e-4634-8837-87983b3bd5e0}</Project>
     </ProjectReference>

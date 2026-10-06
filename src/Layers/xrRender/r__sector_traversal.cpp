@@ -41,13 +41,15 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
         for (u32 s = 0; s < r_sectors.size(); s++)
         {
             CSector* S = (CSector*)r_sectors[s];
-            S->r_scissor_merged.invalidate();
-            S->r_scissor_merged.depth = flt_max;
-            for (u32 it = 0; it < S->r_scissors.size(); it++)
+            auto& merged = S->r_scissor_merged[i_ctx];
+            const auto& scissors = S->r_scissors[i_ctx];
+            merged.invalidate();
+            merged.depth = flt_max;
+            for (u32 it = 0; it < scissors.size(); it++)
             {
-                S->r_scissor_merged.merge(S->r_scissors[it]);
-                if (S->r_scissors[it].depth < S->r_scissor_merged.depth)
-                    S->r_scissor_merged.depth = S->r_scissors[it].depth;
+                merged.merge(scissors[it]);
+                if (scissors[it].depth < merged.depth)
+                    merged.depth = scissors[it].depth;
             }
         }
     }
@@ -134,7 +136,7 @@ void CPortalTraverser::dbg_draw()
     {
         CSector* S = (CSector*)dbg_sectors[s];
         FVF::L verts[5];
-        Fbox2 bb = S->r_scissor_merged;
+        Fbox2 bb = S->r_scissor_merged[i_ctx];
         bb.min.x = bb.min.x * 2 - 1;
         bb.max.x = bb.max.x * 2 - 1;
         bb.min.y = (1 - bb.min.y) * 2 - 1;
@@ -153,21 +155,22 @@ void CPortalTraverser::dbg_draw()
 void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R_scissor)
 {
     // Register traversal process sector
-    if (sector->r_marker != i_marker)
+    // net453: состояние сектора - своего контекста (i_ctx)
+    if (sector->r_marker[i_ctx] != i_marker)
     {
-        sector->r_marker = i_marker;
+        sector->r_marker[i_ctx] = i_marker;
         r_sectors.push_back(sector);
-        sector->r_frustums.clear();
-        sector->r_scissors.clear();
+        sector->r_frustums[i_ctx].clear();
+        sector->r_scissors[i_ctx].clear();
     }
-    sector->r_frustums.push_back(F);
-    sector->r_scissors.push_back(R_scissor);
+    sector->r_frustums[i_ctx].push_back(F);
+    sector->r_scissors[i_ctx].push_back(R_scissor);
 
     // Search visible portals and go through them
     sPoly S, D;
     for (u32 I = 0; I < sector->m_portals.size(); I++)
     {
-        if (sector->m_portals[I]->marker == i_marker)
+        if (sector->m_portals[I]->marker[i_ctx] == i_marker)
             continue;
 
         CPortal* PORTAL = sector->m_portals[I];
@@ -311,7 +314,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         // Create _new_ frustum and recurse
         CFrustum Clip;
         Clip.CreateFromPortal(P, PORTAL->P.n, i_vBase, i_mXFORM);
-        PORTAL->marker = i_marker;
+        PORTAL->marker[i_ctx] = i_marker;
         PORTAL->bDualRender = FALSE;
         traverse_sector(pSector, Clip, scissor);
     }

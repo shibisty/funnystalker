@@ -4,6 +4,10 @@
 #include "Layers/xrRender/ResourceManager.h"
 #include "dx11TextureUtils.h"
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 CRT::~CRT()
@@ -144,6 +148,9 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
 #endif
 
         CHK_DX(HW.pDevice->CreateTexture2D(&desc, NULL, &pSurface));
+#ifdef XR_RENDER_DG
+        xray::render::dg::wrap_texture(pSurface); // net425: своя цель (не базовая - буфер цепочки обмена Diligent держать не должен)
+#endif
     }
 
 #ifdef DEBUG
@@ -271,6 +278,9 @@ void CRT::destroy()
     }
     _RELEASE(dsv_all);
 
+#ifdef XR_RENDER_DG
+    xray::render::dg::forget_texture(pSurface); // net425: обёртку - сразу, не ждать прохода (смена разрешения)
+#endif
     HW.stats_manager.decrement_stats_rtarget(pSurface);
     _RELEASE(pSurface);
 #ifdef USE_DX11

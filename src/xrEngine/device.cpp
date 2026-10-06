@@ -415,6 +415,8 @@ void CRenderDevice::StageParallelSequence(void* self)
             device.seqParallel[pit]();
     }
     device.seqParallel.clear();
+    if (device.m_frame_held) // net428: кадр-повтор - логики в потоках нет (зрение сталкеров и т.п.)
+        return;
     if (frame_census::enabled()) // net224: каждый подписчик seqFrameMT отдельно
         device.seqFrameMT.ProcessWith([](pureFrame* object) {
             frame_census::Scope census_scope("mt", typeid(*object).name());
@@ -424,14 +426,115 @@ void CRenderDevice::StageParallelSequence(void* self)
         device.seqFrameMT.Process();
 }
 
-void CRenderDevice::StageRender(void* self) { static_cast<CRenderDevice*>(self)->DoRender(); }
+// net401 (T1, doc/threads_plan.md): FrameMove - стадиями графа кадра на главном потоке, цепочкой. Один проход
+// seqFrame разрезан по диапазонам приоритета подписчиков; порядок вызовов прежний (MessageRegistry::PassRange):
+//   seq_early  [HIGH ..]               захват (Ansel), CEngine, GamePersistent (планировщик, ИИ), ввод
+//   game       [NORMAL-999 .. HIGH-1]  уровень (объекты, сеть, скрипты), консоль, прочие NORMAL
+//   sound      [LOW+1 .. NORMAL-1000]  звук - после уровня
+//   physics    [LOW]                   шаг физики (CPHWorld, AddSeqFrame)
+//   move_late  [.. LOW-1]              сетевой процессор, интерфейс, подсказки, экран загрузки, редактор;
+//                                      добавленные за проход; конец FrameMove, OnCameraUpdated
+// Дальше, как раньше, parallel_seq и render.
+// net428 (RT3): кадр-повтор (m_frame_held) - стадии логики пропускают работу; начало и конец прохода seqFrame,
+// ImGui и камера - как обычно (PassEnd зовёт только добавленных за проход - их нет)
+void CRenderDevice::StageFrameBegin(void* self)
+{
+    auto& device = *static_cast<CRenderDevice*>(self);
+    device.m_frame_held = device.m_hold_request;
+    device.m_hold_request = false;
+    device.FrameMoveBegin();
+}
+void CRenderDevice::StageSeqEarly(void* self)
+{
+    if (!static_cast<CRenderDevice*>(self)->m_frame_held)
+        static_cast<CRenderDevice*>(self)->ProcessSeqFrameRange(REG_PRIORITY_HIGH, std::numeric_limits<int>::max());
+}
+void CRenderDevice::StageGame(void* self)
+{
+    if (!static_cast<CRenderDevice*>(self)->m_frame_held)
+        static_cast<CRenderDevice*>(self)->ProcessSeqFrameRange(REG_PRIORITY_NORMAL - 999, REG_PRIORITY_HIGH - 1);
+}
+void CRenderDevice::StageSound(void* self)
+{
+    if (!static_cast<CRenderDevice*>(self)->m_frame_held)
+        static_cast<CRenderDevice*>(self)->ProcessSeqFrameRange(REG_PRIORITY_LOW + 1, REG_PRIORITY_NORMAL - 1000);
+}
+void CRenderDevice::StagePhysics(void* self)
+{
+    if (!static_cast<CRenderDevice*>(self)->m_frame_held)
+        static_cast<CRenderDevice*>(self)->ProcessSeqFrameRange(REG_PRIORITY_LOW, REG_PRIORITY_LOW);
+}
+void CRenderDevice::StageMoveLate(void* self)
+{
+    auto& device = *static_cast<CRenderDevice*>(self);
+    if (!device.m_frame_held)
+        device.ProcessSeqFrameRange(REG_PRIORITY_INVALID + 1, REG_PRIORITY_LOW - 1);
+    device.FrameMoveEnd();
+    device.OnCameraUpdated();
+    device.m_move_end_us = device.TimerMM.GetElapsed_ns() / 1000;
+}
+
+// net406 (T3, doc/threads_plan.md): позы, которые просили в прошлом кадре, - до рендера, на главном потоке
+void CRenderDevice::StagePoses(void* self)
+{
+    if (!GEnv.Render || static_cast<CRenderDevice*>(self)->m_frame_held)
+        return;
+    frame_census::set_section("poses");
+    GEnv.Render->CalculatePoses();
+    frame_census::set_section("other");
+}
+
+// net408 (F1 = T3b, doc/fx_plan.md): симуляция частиц, которые рисовали в прошлом кадре, - до рендера
+void CRenderDevice::StageParticles(void* self)
+{
+    if (!g_pGamePersistent || static_cast<CRenderDevice*>(self)->m_frame_held)
+        return;
+    frame_census::set_section("particles");
+    g_pGamePersistent->OnParticlesStage();
+    frame_census::set_section("other");
+}
+
+void CRenderDevice::StageRender(void* self)
+{
+    frame_census::set_section("render"); // net400 (T0): что рендер читает из игры и пишет сам
+    static_cast<CRenderDevice*>(self)->DoRender();
+    frame_census::set_section("other");
+}
 
 void CRenderDevice::BuildFrameGraph()
 {
+    // net401 (T1): логика кадра - цепочка стадий на главном потоке (порядок подписчиков прежний)
+    using xrJobs::Affinity;
+    const auto frame_begin = m_frame_graph.AddStage("frame_begin", Affinity::MainThread);
+    const auto seq_early = m_frame_graph.AddStage("seq_early", Affinity::MainThread);
+    const auto game = m_frame_graph.AddStage("game", Affinity::MainThread);
+    const auto sound = m_frame_graph.AddStage("sound", Affinity::MainThread);
+    const auto physics = m_frame_graph.AddStage("physics", Affinity::MainThread);
+    const auto move_late = m_frame_graph.AddStage("move_late", Affinity::MainThread);
+    const auto poses = m_frame_graph.AddStage("poses", Affinity::MainThread); // net406 (T3)
+    const auto particles = m_frame_graph.AddStage("particles", Affinity::MainThread); // net408 (F1)
     const auto parallel = m_frame_graph.AddStage("parallel_seq");
-    const auto render = m_frame_graph.AddStage("render", xrJobs::Affinity::MainThread);
+    const auto render = m_frame_graph.AddStage("render", Affinity::MainThread);
 
+    m_frame_graph.AddDependency(seq_early, frame_begin);
+    m_frame_graph.AddDependency(game, seq_early);
+    m_frame_graph.AddDependency(sound, game);
+    m_frame_graph.AddDependency(physics, sound);
+    m_frame_graph.AddDependency(move_late, physics);
+    m_frame_graph.AddDependency(parallel, move_late);
+    m_frame_graph.AddDependency(poses, move_late);
+    m_frame_graph.AddDependency(particles, poses); // net408: частицы на костях - после поз
+    m_frame_graph.AddDependency(render, particles); // net406, net408: рендер находит позы и частицы посчитанными
+
+    m_frame_graph.SetWork(frame_begin, &CRenderDevice::StageFrameBegin, this);
+    m_frame_graph.SetWork(seq_early, &CRenderDevice::StageSeqEarly, this);
+    m_frame_graph.SetWork(game, &CRenderDevice::StageGame, this);
+    m_frame_graph.SetWork(sound, &CRenderDevice::StageSound, this);
+    m_frame_graph.SetWork(physics, &CRenderDevice::StagePhysics, this);
+    m_frame_graph.SetWork(move_late, &CRenderDevice::StageMoveLate, this);
     m_frame_graph.SetWork(parallel, &CRenderDevice::StageParallelSequence, this);
+    m_frame_graph.SetWork(poses, &CRenderDevice::StagePoses, this);
+    m_frame_graph.SetWork(particles, &CRenderDevice::StageParticles, this);
     m_frame_graph.SetWork(render, &CRenderDevice::StageRender, this);
 
     R_ASSERT2(m_frame_graph.Compile(), "xrJobs: the frame graph did not compile");
@@ -446,7 +549,7 @@ void CRenderDevice::BuildFrameGraph()
     {
         s_stage_times[s_stage_count].name = m_frame_graph.StageName(id);
         s_stage_times[s_stage_count].ms = 0.f;
-        s_stage_times[s_stage_count].main_thread = (id == render);
+        s_stage_times[s_stage_count].main_thread = (id != parallel); // net401: все, кроме parallel_seq
         ++s_stage_count;
     }
 
@@ -491,11 +594,9 @@ void CRenderDevice::ProcessFrame()
     s_before_us += moveStartUs - enterUs;
     s_before_max_us = std::max(s_before_max_us, moveStartUs - enterUs);
 
-    FrameMove();
-
-    OnCameraUpdated();
-
-    const u64 moveEndUs = TimerMM.GetElapsed_ns() / 1000;
+    // net401 (T1): логика кадра (бывший FrameMove + OnCameraUpdated) - стадии графа ниже; конец логики
+    // отмечает StageMoveLate (m_move_end_us)
+    m_move_end_us = moveStartUs;
 
     // The frame's parallel section, declared instead of implied. Two stages on
     // one level: they have no dependency on each other, which is exactly what
@@ -507,6 +608,7 @@ void CRenderDevice::ProcessFrame()
         BuildFrameGraph();
 
     m_frame_graph.Run();
+    const u64 moveEndUs = m_move_end_us; // net401
 
     const u64 frameEndTime = TimerGlobal.GetElapsed_ms();
     const u64 frameTime = frameEndTime - frameStartTime;
@@ -581,7 +683,7 @@ void CRenderDevice::ProcessFrame()
         {
             if (s_report_us)
             {
-                string256 stages = "";
+                string512 stages = ""; // net401: стадий стало 8
                 for (size_t i = 0; i < s_stage_count; ++i)
                 {
                     string64 one;
@@ -773,12 +875,13 @@ void CRenderDevice::Shutdown()
 u32 app_inactive_time = 0;
 u32 app_inactive_time_start = 0;
 
-void CRenderDevice::FrameMove()
+void CRenderDevice::FrameMoveBegin()
 {
     ZoneScoped;
 
     dwFrame++;
     Core.dwFrame = dwFrame;
+    const u32 prev_time_continual = dwTimeContinual; // net430: кадр-повтор держит и его
     dwTimeContinual = TimerMM.GetElapsed_ms() - app_inactive_time;
 
     fTimeDeltaReal = Timer.GetElapsed_sec();
@@ -798,6 +901,15 @@ void CRenderDevice::FrameMove()
         fTimeGlobal += 0.033f;
         dwTimeDelta = 33;
         dwTimeGlobal += 33;
+    }
+    else if (m_frame_held)
+    {
+        // net428: кадр-повтор - время стоит (fTimeGlobal/dwTimeGlobal прежние, шаг 0); следующий обычный кадр
+        // возьмёт время с TimerGlobal, как после любого кадра
+        fTimeDelta = 0.0f;
+        dwTimeDelta = 0;
+        // net430: и непрерывное время - по нему идут кадры анимированных текстур (dx11SH_Texture, seq)
+        dwTimeContinual = prev_time_continual;
     }
     else
     {
@@ -824,15 +936,34 @@ void CRenderDevice::FrameMove()
     // TODO: HACK to test loading screen.
     // if(!g_bLoaded)
 
-    // net224: -frame_diag - время каждого подписчика seqFrame отдельно
-    // (уровень, GamePersistent с планировщиком, физика, звук, ввод, ...).
+    // net401 (T1): проход seqFrame - стадиями графа (StageSeqEarly ... StageMoveLate)
+    frame_census::set_section("move"); // net400 (T0): кто пишет состояние мира в логике
+    seqFrame.PassBegin();
+}
+
+// net224: -frame_diag - время каждого подписчика seqFrame отдельно
+// (уровень, GamePersistent с планировщиком, физика, звук, ввод, ...).
+void CRenderDevice::ProcessSeqFrameRange(int prio_min, int prio_max)
+{
     if (frame_census::enabled())
-        seqFrame.ProcessWith([](pureFrame* object) {
+        seqFrame.PassRange(prio_min, prio_max, [](pureFrame* object) {
             frame_census::Scope census_scope("seq", typeid(*object).name());
             object->OnFrame();
         });
     else
-        seqFrame.Process();
+        seqFrame.PassRange(prio_min, prio_max, [](pureFrame* object) { object->OnFrame(); });
+}
+
+void CRenderDevice::FrameMoveEnd()
+{
+    if (frame_census::enabled())
+        seqFrame.PassEnd([](pureFrame* object) {
+            frame_census::Scope census_scope("seq", typeid(*object).name());
+            object->OnFrame();
+        });
+    else
+        seqFrame.PassEnd([](pureFrame* object) { object->OnFrame(); });
+    frame_census::set_section("other"); // net400
 
     g_bLoaded = true;
     // else

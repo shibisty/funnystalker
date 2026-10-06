@@ -1056,12 +1056,21 @@ Fvector CGameObject::get_last_local_point_on_mesh(Fvector const& local_point, u1
     return result;
 }
 
+thread_local const Fvector* CGameObject::render_shift = nullptr; // net555
+
 void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
 {
     //
     MakeMeCrow();
     // ~
-    GEnv.Render->add_Visual(context_id, root, Visual(), XFORM());
+    if (render_shift) // net555
+    {
+        Fmatrix m = XFORM();
+        m.c.add(*render_shift);
+        GEnv.Render->add_Visual(context_id, root, Visual(), m);
+    }
+    else
+        GEnv.Render->add_Visual(context_id, root, Visual(), XFORM());
     Visual()->getVisData().hom_frame = Device.dwFrame;
 }
 

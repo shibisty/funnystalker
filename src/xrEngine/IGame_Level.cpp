@@ -10,6 +10,7 @@
 #include "xr_object.h"
 #include "Feel_Sound.h"
 #include "Include/xrEngine/ai_sounds.h" // net195: SOUND_TYPE_*
+#include "xrMaterialSystem/GameMtlLib.h" // net394: прозрачные для среды звука материалы
 
 ENGINE_API IGame_Level* g_pGameLevel = NULL;
 extern bool g_bLoaded;
@@ -137,6 +138,21 @@ bool IGame_Level::Load(u32 dwNum)
     g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
     Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
+    {
+        // net394: лучи среды и эха проходят сквозь то, что звук почти не глушит (gamemtl
+        // fSndOcclusionFactor >= 0.85: кусты, сетка рабица, невидимые лестницы и стены) - иначе куст
+        // или забор у слушателя - «тесная комната» и громкий реверб.
+        xr_vector<u8> transparent(GMLib.CountMaterial(), 0);
+        u32 count = 0;
+        for (u16 i = 0; i < transparent.size(); ++i)
+            if (const SGameMtl* m = GMLib.GetMaterialByIdx(i); m && m->fSndOcclusionFactor >= 0.85f)
+            {
+                transparent[i] = 1;
+                ++count;
+            }
+        Msg("* [sound] probe: %u of %u materials transparent for environment rays", count, u32(transparent.size()));
+        Sound->set_probe_transparent_materials(std::move(transparent));
+    }
     Sound->set_handler([](const ref_sound& S, float range)
     {
         if (g_pGameLevel && S && S->feedback)

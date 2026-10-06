@@ -446,6 +446,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("iterate_feel_touch", &CScriptGameObject::IterateFeelTouch)
         .def("get_luminocity_hemi", &CScriptGameObject::GetLuminocityHemi)
         .def("get_luminocity", &CScriptGameObject::GetLuminocity)
+        .def("get_luminocity_env", &CScriptGameObject::GetLuminocityEnv) // net536
         .def("bone_visible", &CScriptGameObject::IsBoneVisible)
         .def("set_bone_visible", &CScriptGameObject::SetBoneVisible)
         .def("set_health_ex", &CScriptGameObject::SetHealthEx) // AVO

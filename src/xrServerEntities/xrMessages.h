@@ -228,6 +228,14 @@ enum : u32
     // (xrGame/mp/protocol/world_wind.h). Клиент -> сервер, dest = актёр игрока; клиентам ветер
     // уходит в пакете времени.
     GE_PLAYER_WORLD_WIND,
+
+    // net412 (F7): огонь мира - клетки горения (xrGame/mp/protocol/world_fire.h). Сервер -> удалённые клиенты,
+    // dest = 0xffff: изменения клеток и снимки горящих.
+    GE_WORLD_FIRE,
+
+    // net415 (F7): огонь для проверок (консоль fire_ignite, fire_clear) - поджечь точку или погасить всё
+    // (xrGame/mp/protocol/world_fire.h, WorldFireIntent). Клиент -> сервер, dest = актёр игрока.
+    GE_PLAYER_WORLD_FIRE,
 };
 
 enum EGameMessages : u32

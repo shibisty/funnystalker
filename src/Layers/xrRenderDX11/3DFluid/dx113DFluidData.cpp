@@ -3,6 +3,10 @@
 #include "dx113DFluidManager.h"
 #include "xrCore/xr_token.h"
 
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net425 (B4, DG фаза 2.2 (в)): текстуры и цели в обёртках Diligent
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -69,6 +73,9 @@ void dx113DFluidData::CreateRTTextureAndViews(int rtIndex, D3D_TEXTURE3D_DESC Te
 {
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &m_pRTTextures[rtIndex]));
+#ifdef XR_RENDER_DG
+    xray::render::dg::wrap_texture(m_pRTTextures[rtIndex]); // net425: обёртка Diligent
+#endif
     // Create the render target view
 
     D3D_RENDER_TARGET_VIEW_DESC DescRT;

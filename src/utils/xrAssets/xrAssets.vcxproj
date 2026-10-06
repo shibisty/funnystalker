@@ -34,6 +34,14 @@
     <ClCompile Include="LevelSource.cpp" />
     <ClCompile Include="Proxy.cpp" />
     <ClCompile Include="LevelB3.cpp" />
+    <ClCompile Include="TextureSource.cpp" />
+    <ClCompile Include="TexturesB3.cpp" />
+    <ClCompile Include="LevelMaterials.cpp" />
+    <ClCompile Include="MaterialOverrides.cpp" />
+    <ClCompile Include="ImageOut.cpp" />
+    <ClCompile Include="ShadowMask.cpp" />
+    <ClCompile Include="OgfSource.cpp" />
+    <ClCompile Include="MeshesB3.cpp" />
     <ClCompile Include="..\..\..\Externals\meshoptimizer\src\allocator.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -120,10 +128,18 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="B3Format.h" />
+    <ClInclude Include="..\..\Common\B3Format.hpp" />
     <ClInclude Include="LevelSource.h" />
     <ClInclude Include="Proxy.h" />
     <ClInclude Include="LevelB3.h" />
+    <ClInclude Include="TextureSource.h" />
+    <ClInclude Include="TexturesB3.h" />
+    <ClInclude Include="LevelMaterials.h" />
+    <ClInclude Include="MaterialOverrides.h" />
+    <ClInclude Include="ImageOut.h" />
+    <ClInclude Include="ShadowMask.h" />
+    <ClInclude Include="OgfSource.h" />
+    <ClInclude Include="MeshesB3.h" />
     <ClInclude Include="..\..\..\Externals\meshoptimizer\src\meshoptimizer.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

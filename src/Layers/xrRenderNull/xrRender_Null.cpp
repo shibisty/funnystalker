@@ -455,6 +455,8 @@ public:
     u32 get_dx_level() override { return 0x000A0001; } // как у R4 на DX10.1+ (скрипты: level.get_dx_level)
 
     void create() override {}
+    // net406 (T3): стадия poses - у сервера тоже (кости для попаданий считает логика, а позы - заранее)
+    u32 CalculatePoses() override { return xray::anim::SkeletonPose::CalculateWantedPoses(); }
     void destroy() override { m_models.reset(); }
     void reset_begin() override {}
     void reset_end() override {}

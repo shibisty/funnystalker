@@ -3,8 +3,14 @@
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/frame_census.h" // net334: время фаз
 
+#include <filesystem> // net435: снимки r__step
+#include <fstream>
+
 
 #include "Layers/xrRender/FBasicVisual.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net468: dg::linear_depth
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -108,13 +114,30 @@ void CRender::run_frame_phases(const frame_phase* phases, size_t count)
 // преобразований (sRGB - как хранится), чтобы файлы R4/GL/DG сравнивались напрямую.
 namespace
 {
-void step_write_dds(pcstr file, u32 w, u32 h, const xr_vector<u16>& rgba16f)
+// net435: без FS-писателя - тот при нехватке места валит игру (R_ASSERT «Disk maybe full», 02.10). Проверка места до
+// записи и отказ с сообщением; false - снимок не записан
+bool step_write_dds(pcstr file, u32 w, u32 h, const xr_vector<u16>& rgba16f)
 {
-    IWriter* fs = FS.w_open("$app_data_root$", file);
-    if (!fs)
+    namespace fs = std::filesystem;
+    string_path full;
+    FS.update_path(full, "$app_data_root$", file, false);
+    const fs::path path(full);
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    const u64 need = 128 + u64(rgba16f.size()) * sizeof(u16);
+    const fs::space_info space = fs::space(path.parent_path(), ec);
+    // запас 256 МБ - чтобы не забрать у игры и системы последнее
+    if (!ec && space.available < need + (u64(256) << 20))
+    {
+        Msg("! r__step: not enough disk space for %s (%llu MB free) - capture stopped; delete old captures/step_*",
+            file, (unsigned long long)(space.available >> 20));
+        return false;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out)
     {
         Msg("! r__step: can't create %s", file);
-        return;
+        return false;
     }
     // DDS: заголовок 124 байта, формат - FourCC 113 (D3DFMT_A16B16G16R16F)
     u32 header[32]{};
@@ -128,9 +151,16 @@ void step_write_dds(pcstr file, u32 w, u32 h, const xr_vector<u16>& rgba16f)
     header[20] = 0x4; // DDPF_FOURCC
     header[21] = 113;
     header[27] = 0x1000; // DDSCAPS_TEXTURE
-    fs->w(header, sizeof(header));
-    fs->w(rgba16f.data(), rgba16f.size() * sizeof(u16));
-    FS.w_close(fs);
+    out.write(reinterpret_cast<const char*>(header), sizeof(header));
+    out.write(reinterpret_cast<const char*>(rgba16f.data()), std::streamsize(rgba16f.size() * sizeof(u16)));
+    out.close();
+    if (!out)
+    {
+        Msg("! r__step: write failed for %s (disk full?) - capture stopped", file);
+        fs::remove(path, ec);
+        return false;
+    }
+    return true;
 }
 } // namespace
 
@@ -146,7 +176,7 @@ void CRender::step_after(pcstr phase)
         pcstr name;
         CRT* rt;
     };
-    step_target targets[3];
+    step_target targets[6]; // net434: + экспозиция (lum64, lum8, lum)
     size_t count = 0;
     // net356: цель базового буфера DX11 (CreateBase) - без pTexture, valid() ложно; её берём всегда
     const auto add = [&](pcstr name, CRT* rt, bool base = false) {
@@ -165,6 +195,10 @@ void CRender::step_after(pcstr phase)
     else if (is("rp_combine"))
     {
         add("generic_0", Target->rt_Generic_0._get());
+        // net434: экспозиция кадра (после phase_combine пулы уже переставлены - свежая в [0])
+        add("lum64", Target->rt_LUM_64._get());
+        add("lum8", Target->rt_LUM_8._get());
+        add("lum", Target->rt_LUM_pool[(RHost().Frame().dwFrame % HW.Caps.iGPUNumReal) * 2]._get());
         if (HW.CurrentBackBuffer < Target->rt_Base.size())
             add("final", Target->rt_Base[HW.CurrentBackBuffer]._get(), true);
     }
@@ -188,7 +222,13 @@ void CRender::step_after(pcstr phase)
         xr_sprintf(file, "captures" DELIMITER "step_%s_%u" DELIMITER "%02u_%s_%s.dds",
             RHost().HasLevel() ? RHost().LevelName().c_str() : "nolevel", RHost().Frame().dwFrame, index, phase,
             targets[i].name);
-        step_write_dds(file, w, h, pixels);
+        if (!step_write_dds(file, w, h, pixels))
+        {
+            // net435: места нет - снимок этого кадра и пары прекратить
+            m_step[0] = 0;
+            m_step_failed = true;
+            return;
+        }
         Msg("* r__step: %s: %s %ux%u -> %s", phase, targets[i].name, w, h, file);
     }
 }
@@ -197,6 +237,43 @@ bool CRender::rp_zprefill_on() const { return ps_r2_ls_flags.test(R2FLAG_ZFILL);
 bool CRender::rp_split_on() const { return ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE); }
 bool CRender::rp_hud_ui_on() const { return RHost().HUD() && RHost().HUD()->RenderActiveItemUIQuery(); }
 bool CRender::rp_wallmarks_on() const { return Wallmarks != nullptr; }
+// net468 (GB2): гибрид глубины - G-буфер 2 и dg_gbuffer_depth 1
+bool CRender::rp_gbuffer_depth_on() const
+{
+#ifdef XR_RENDER_DG
+    return o.dg_gbuffer && ps_dg_gbuffer_depth != 0;
+#else
+    return false;
+#endif
+}
+
+// net468 (GB2): z вида - не из G-буфера (цель 0 там не привязана, phase_scene_begin), а из буфера глубины сцены
+// (Diligent, dg::linear_depth); дальше свет и постобработка читают rt_Position как прежде
+void CRender::rp_gbuffer_depth()
+{
+#ifdef XR_RENDER_DG
+    const auto& view = RHost().View();
+    dg::LinearDepthInputs in;
+    in.depth = Target->rt_MSAADepth->pSurface;
+    in.output = Target->rt_Position->pSurface;
+    in.proj[0] = view.mProject._33;
+    in.proj[1] = view.mProject._43;
+    if (m_dg_hud_frame == RHost().Frame().dwFrame)
+    {
+        in.hud[0] = m_dg_hud_z[0];
+        in.hud[1] = m_dg_hud_z[1];
+    }
+    if (dg::linear_depth(in))
+        RCache.Invalidate();
+    else
+    {
+        static bool reported = false;
+        if (!reported)
+            Msg("! DG: linear depth pass failed - G-buffer depth is not written this frame");
+        reported = true;
+    }
+#endif
+}
 bool CRender::rp_msaa_on() const { return o.msaa; }
 bool CRender::rp_light_only_on() const { return ps_r2_ls_flags_ext.test(R2FLAGEXT_LIGHT_ONLY); }
 
@@ -245,6 +322,11 @@ void CRender::rp_sync()
     q_sync_point.End();
 
     r_main.sync();
+#ifdef XR_RENDER_DG
+    // net437: дрожание TAA. net457: обычно уже в rp_cull_init (до задач отсечения - солнце/дождь на воркерах читают
+    // матрицы вида, а taa_begin их переписывал, пока задача солнца шла); здесь - если Calculate не было
+    taa_begin();
+#endif
 
     // net348: отсечение основного прохода готово (приёмники солнца - main_coarse_structure) -
     // карты каскадов старого солнца пишутся на воркере, пока основной поток рисует G-буфер,
@@ -416,6 +498,166 @@ void CRender::rp_light_vis()
     }
     LP_normal.sort();
     LP_pending.sort();
+#ifdef XR_RENDER_DG
+    {
+        // net515: снимок источников для объёмного тумана - ближайшие к камере (до 32), в пределах сетки тумана
+        light_Package& LP = Lights.package;
+        const Fvector& cam = RHost().View().vCameraPosition;
+        const float reach = ps_dg_fog_far + 20.f;
+        // net524: порядок - по вкладу (яркость · r² / (r² + d²), d - до центра), а не по близости: яркий фонарь
+        // поодаль важнее тусклой лампочки рядом. Прожектор/фонарик с тенью и старым объёмным конусом - мимо
+        // (иначе два конуса друг в друге): свой конус у него с тенью, у тумана теней источников пока нет
+        const bool old_vol = RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS);
+        u32 skipped_vol = 0;
+        struct Cand
+        {
+            float d2; // ключ сортировки: меньше - важнее
+            light* L;
+        };
+        xr_vector<Cand> cand;
+        const auto take = [&](const xr_vector<light*>& v) {
+            for (light* L : v)
+            {
+                if (!L || !L->flags.bActive || L->range <= 0.01f)
+                    continue;
+                const float dc = cam.distance_to(L->position);
+                const float d = dc - L->range;
+                if (d > reach)
+                    continue;
+                if (ps_dg_fog_lights_skip_vol && old_vol && L->flags.type == IRender_Light::SPOT && L->flags.bShadow &&
+                    L->flags.bVolumetric)
+                {
+                    ++skipped_vol;
+                    continue;
+                }
+                float key = std::max(d, 0.f);
+                if (ps_dg_fog_lights_pick)
+                {
+                    const float lum = std::max(L->color.r, std::max(L->color.g, L->color.b));
+                    const float r2 = L->range * L->range;
+                    key = -(std::max(lum, 0.f) * r2 / (r2 + dc * dc));
+                }
+                cand.push_back({key, L});
+            }
+        };
+        take(LP.v_point);
+        take(LP.v_spot);
+        take(LP.v_shadowed);
+        std::sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.d2 < b.d2; });
+        m_dg_fog_lights.clear();
+        // net526: слои теней прожекторов - прошлого кадра (туман считается до теней этого кадра)
+        m_dg_fog_lsm_prev_n = m_dg_fog_lsm_cur_n;
+        for (u32 s = 0; s < 4; ++s)
+        {
+            m_dg_fog_lsm_prev[s] = m_dg_fog_lsm_cur[s];
+            std::memcpy(&m_dg_fog_lsm_mats[s * 16], &m_dg_fog_lsm_prev[s].m, 16 * sizeof(float));
+        }
+        m_dg_fog_lsm_cur_n = 0;
+        m_dg_fog_lsm_want.clear();
+        u32 taken = 0;
+        u32 lsm_skipped = 0; // net527
+        static xr_vector<const light*> fade_taken; // net535
+        fade_taken.clear();
+        u32 fade_out = 0;
+        for (size_t i = 0; i < cand.size() && taken < 32; ++i)
+        {
+            const light* L = cand[i].L;
+            if (L->flags.type == IRender_Light::DIRECT || L->flags.type == IRender_Light::REFLECTED)
+                continue;
+            // часть точечного с тенью (OMNIPART, до 6 штук) - как точечный, один раз на позицию
+            const bool spot = L->flags.type == IRender_Light::SPOT;
+            bool dup = false;
+            for (size_t k = 0; k < m_dg_fog_lights.size(); k += 3)
+                if (m_dg_fog_lights[k].w == L->range && m_dg_fog_lights[k].x == L->position.x &&
+                    m_dg_fog_lights[k].y == L->position.y && m_dg_fog_lights[k].z == L->position.z)
+                    dup = true;
+            if (dup)
+                continue;
+            ++taken;
+            Fvector dir = L->direction;
+            dir.normalize_safe();
+            m_dg_fog_lights.push_back({L->position.x, L->position.y, L->position.z, L->range});
+            m_dg_fog_lights.push_back({dir.x, dir.y, dir.z, spot ? _cos(L->cone * 0.5f) : -2.f});
+            // net525: конус (фонарик, прожектор) в воздухе заметнее - луч узкий и яркий; лампы - как есть (без «молока»)
+            const float boost = spot ? std::max(ps_dg_fog_spot_boost, 0.f) : 1.f;
+            // net526: прожектор с тенью - в кандидаты на слой; слой прошлого кадра (если был) - в w (слой + 1)
+            float lsm_slot = 0.f;
+            if (ps_dg_fog_light_shadows && spot && L->flags.bShadow && m_dg_fog_lsm_want.size() < 4)
+            {
+                m_dg_fog_lsm_want.push_back(L);
+                for (u32 s = 0; s < m_dg_fog_lsm_prev_n; ++s)
+                    if (m_dg_fog_lsm_prev[s].L == L)
+                        lsm_slot = float(s + 1);
+                // net527: прожектор с тенью без слоя (в прошлом кадре тень не рисовалась - объём света не виден,
+                // закрыт стеной; или только появился) - в туман не берём: без тени его свет шёл сквозь стены
+                if (lsm_slot == 0.f)
+                {
+                    m_dg_fog_lights.resize(m_dg_fog_lights.size() - 2); // две строки выше - назад
+                    --taken;
+                    ++lsm_skipped;
+                    continue;
+                }
+            }
+            m_dg_fog_lights.push_back({L->color.r * boost, L->color.g * boost, L->color.b * boost, lsm_slot});
+            fade_taken.push_back(L);
+        }
+        // net535: плавное появление и угасание источников в тумане (смена набора 32 лучших, выход за дальность) -
+        // вес на источник растёт/падает за dg_fog_lights_fade с; выпавший доживает своими последними строками (без тени,
+        // указатель только для сравнения), до 8 сверх 32
+        if (ps_dg_fog_lights_fade > 0.f)
+        {
+            const float rate = RHost().Frame().fTimeDelta / ps_dg_fog_lights_fade;
+            for (auto& [ptr, f] : m_dg_fog_fade)
+                f.seen = false;
+            for (size_t k = 0; k < fade_taken.size(); ++k)
+            {
+                dg_fog_fade& f = m_dg_fog_fade[fade_taken[k]];
+                f.w = std::min(f.w + rate, 1.f);
+                f.seen = true;
+                for (int r = 0; r < 3; ++r)
+                    f.rows[r] = m_dg_fog_lights[k * 3 + r];
+                Fvector4& c = m_dg_fog_lights[k * 3 + 2];
+                c.x *= f.w;
+                c.y *= f.w;
+                c.z *= f.w;
+            }
+            u32 extra = 0;
+            for (auto it = m_dg_fog_fade.begin(); it != m_dg_fog_fade.end();)
+            {
+                dg_fog_fade& f = it->second;
+                if (!f.seen)
+                {
+                    f.w -= rate;
+                    // прожектор с тенью без тени не доживает - иначе на полсекунды светит сквозь стену (net527)
+                    if (f.w <= 0.f || f.rows[2].w > 0.f)
+                    {
+                        it = m_dg_fog_fade.erase(it);
+                        continue;
+                    }
+                    if (extra < 8)
+                    {
+                        ++extra;
+                        m_dg_fog_lights.push_back(f.rows[0]);
+                        m_dg_fog_lights.push_back(f.rows[1]);
+                        m_dg_fog_lights.push_back({f.rows[2].x * f.w, f.rows[2].y * f.w, f.rows[2].z * f.w, 0.f});
+                    }
+                }
+                ++it;
+            }
+            fade_out = extra;
+        }
+        else
+            m_dg_fog_fade.clear();
+        static u32 log_time = 0;
+        if (ps_dg_fog_lights_pick > 1 && RHost().Frame().dwTimeGlobal - log_time > 2000)
+        {
+            log_time = RHost().Frame().dwTimeGlobal;
+            Msg("~ dg: fog lights: candidates %u, taken %u, skipped volumetric %u, shadowed %u/%u (no shadow - out %u), "
+                "fading out %u, weakest key %.3f",
+                u32(cand.size()), taken, skipped_vol, m_dg_fog_lsm_prev_n, u32(m_dg_fog_lsm_want.size()), lsm_skipped, fade_out, taken && !cand.empty() ? cand[std::min<size_t>(taken, cand.size()) - 1].d2 : 0.f);
+        }
+    }
+#endif
 }
 
 // G-буфер, часть 1 (при разрезке сцены): HUD, LOD, детали
@@ -554,6 +796,10 @@ void CRender::rp_sun()
     else
         r_sun_old.sync();
     Target->accum_direct_blend(dsgraph.cmd_list);
+#ifdef XR_RENDER_DG
+    // net520: объёмный туман - пока тени прожекторов (rp_lights) не затёрли слой 0 карт солнца (ближний каскад)
+    Target->dg_fog_dispatch();
+#endif
 }
 
 // накопитель света и самосвечение
@@ -642,6 +888,7 @@ void CRender::Render()
         {"rp_gbuffer_late", &CRender::rp_split_on, &CRender::rp_gbuffer_late},
         {"rp_hud_ui", &CRender::rp_hud_ui_on, &CRender::rp_hud_ui},
         {"rp_wallmarks", &CRender::rp_wallmarks_on, &CRender::rp_wallmarks},
+        {"rp_gbuffer_depth", &CRender::rp_gbuffer_depth_on, &CRender::rp_gbuffer_depth}, // net468
         {"rp_flush_occq", nullptr, &CRender::rp_flush_occq},
         {"rp_msaa_edges", &CRender::rp_msaa_on, &CRender::rp_msaa_edges},
         {"rp_rain_sync", nullptr, &CRender::rp_rain_sync},
@@ -652,17 +899,347 @@ void CRender::Render()
         {"rp_combine", nullptr, &CRender::rp_combine},
     };
     // net355: запрос r__step из консоли действует на один кадр уровня
-    if (ps_r__step[0])
+    const auto step_dir = [](string_path& out) {
+        xr_sprintf(out, "step_%s_%u", RHost().HasLevel() ? RHost().LevelName().c_str() : "nolevel",
+            RHost().Frame().dwFrame);
+    };
+    // net428/429: r__step_pair - три кадра. Подготовка П (обычный, без снимка) -> повтор А (frame_hold, снимок, путь 0)
+    // -> повтор Б (frame_hold, снимок, путь 1) -> сравнение. Снимки - в двух повторах подряд: цели, которые кадр не
+    // перезаписывает целиком (у rt_Color - небо и просветы листвы), держат остаток прошлого кадра, и у А и Б он
+    // одинаковый (прошлый кадр обоих - повтор того же мира); у пары «обычный + повтор» он разный (net429, 02.10).
+    // m_step_pair: 3 - П нарисован, ждём А; 2 - ждём Б.
+    // net432: между П и А - ещё один повтор без снимка (5 -> 4): у А прошлый кадр - тоже повтор, а не обычный
+    // (обычный П рисует с прошлой экспозицией, повтор - с новой; остаток итога П в rt_Color разнился с остатком А)
+    m_step_failed = false; // net435
+    if (m_step_pair == 3 || m_step_pair == 2)
+    {
+        xr_strcpy(m_step, m_step_pair_phase);
+        m_step_index = 0;
+        m_step_variant = m_step_pair == 3 ? 0 : 1;
+    }
+    else if (ps_r__step_pair[0])
+    {
+        // кадр П: без снимка, только заказ повтора
+        xr_strcpy(m_step_pair_phase, ps_r__step_pair);
+        ps_r__step_pair[0] = 0;
+        m_step_variant = 0;
+        m_step_pair = 5;
+    }
+    else if (ps_r__step[0])
     {
         xr_strcpy(m_step, ps_r__step);
         ps_r__step[0] = 0;
         m_step_index = 0;
     }
+#ifdef XR_RENDER_DG
+    dg_scene_frame(true); // net444: сцена - в своём разрешении (до растяжки в phase_combine)
+    // net508 (G4.2): трава с GPU - экземпляры кадра до фаз (запись травы в G-буфер идёт позже, в т.ч. на воркере -
+    // отложенный контекст исполняется после этого вычисления)
+    if (Details && !RHost().MainMenuActiveOrLevelNotExist())
+    {
+        Details->dg_gpu_generate();
+        RCache.Invalidate();
+    }
+#endif
     run_frame_phases(phases, std::size(phases));
+#ifdef XR_RENDER_DG
+    dg_scene_frame(false); // net444: на случай, если до растяжки не дошли
+    taa_end(); // net437: проекция без дрожания, прошлый кадр
+#endif
     m_step[0] = 0;
+    if (m_step_pair == 5)
+    {
+        m_step_pair = 4;
+        RHost().ConsoleExecute("frame_hold"); // net432: следующий - повтор без снимка
+    }
+    else if (m_step_pair == 4)
+    {
+        m_step_pair = 3;
+        RHost().ConsoleExecute("frame_hold"); // следующий - повтор А
+    }
+    else if (m_step_failed && (m_step_pair == 3 || m_step_pair == 2))
+    {
+        // net435: снимок не записался - пару прекратить
+        Msg("! r__step_pair: stopped - a capture could not be written");
+        m_step_pair = 0;
+        m_step_variant = 0;
+    }
+    else if (m_step_pair == 3)
+    {
+        step_dir(m_step_pair_dir); // снят А
+        m_step_pair = 2;
+        RHost().ConsoleExecute("frame_hold"); // следующий - повтор Б
+    }
+    else if (m_step_pair == 2)
+    {
+        // снят Б - сравнить с А
+        string_path dir_b, args;
+        step_dir(dir_b);
+        xr_sprintf(args, "%s %s", m_step_pair_dir, dir_b);
+        m_step_pair = 0;
+        m_step_variant = 0;
+        // net435: прошла (differ 0) - снимки пары удалить (по 14 файлов ~18 МБ - 0,25 ГБ на пару), r__step_keep 1 -
+        // оставить; не прошла - остаются для разбора
+        if (r_step_compare(args) && !ps_r__step_keep)
+        {
+            string_path root;
+            FS.update_path(root, "$app_data_root$", "captures", false);
+            std::error_code ec;
+            const auto removed = std::filesystem::remove_all(std::filesystem::path(root) / m_step_pair_dir, ec) +
+                std::filesystem::remove_all(std::filesystem::path(root) / dir_b, ec);
+            Msg("* r__step_pair: passed - captures removed (%u files; r__step_keep 1 keeps them)", u32(removed));
+        }
+    }
 
     VERIFY(get_imm_context().mapDistort.empty());
 }
+
+#ifdef XR_RENDER_DG
+// net437 (B4, DG (д'), dg_plan.md 3.8): дрожание проекции для TAA - см. r2.h (taa_frame)
+void CRender::taa_begin()
+{
+    // net457: второй вызов в кадре (rp_cull_init, затем rp_sync) - матрицы уже с дрожанием, не трогать
+    if (m_taa.on)
+        return;
+    m_taa.on = false;
+    m_taa.done = false;
+    pcstr off = nullptr;
+    if (!ps_dg_taa)
+        off = "";
+    else if (o.msaa)
+        off = "msaa is on";
+    else if (ps_r2_ls_flags.test(R2FLAG_ZFILL))
+        off = "r2_zfill is on (depth prefill without jitter)";
+    else if (step_pair_active())
+        off = "r__step_pair runs";
+    // в лог - только смена состояния
+    static constexpr pcstr on = "on";
+    static pcstr logged = nullptr;
+    const pcstr state = off ? off : on;
+    if (state != logged)
+    {
+        logged = state;
+        if (!off)
+            Msg("* dg: taa on (jitter halton 2,3, blend %.2f)", ps_dg_taa_blend);
+        else if (off[0])
+            Msg("! dg: taa off - %s", off);
+    }
+    if (off)
+    {
+        m_taa.prev_valid = false;
+        return;
+    }
+
+    // матрицы вида читают задачи травы (их ждёт и G-буфер) - дождаться до правки; HOM ждёт Calculate,
+    // отсечение основного прохода - r_main.sync выше
+    if (Details)
+        Details->WaitCalc();
+
+    auto& view = RHost().View();
+    const auto& frame = RHost().Frame();
+    // разрыв камеры (телепорт, смена поля зрения - прицел) - историю не брать
+    // net497: поле зрения - сброс только при резкой смене (прицел, бинокль): > 5° и > 10 %. Было > 0,5°: стоя на
+    // месте поле зрения «дышит» на 2-3° (~11 сбросов в секунду, прогон 04.10) - каждый сброс = кадр без истории =
+    // мерцание тонких краёв. Плавную смену поля зрения перепроекция и так учитывает (прошлая матрица - своя)
+    const float taa_dfov = _abs(m_taa.prev_fov - view.fFOV);
+    m_taa.reset = !m_taa.prev_valid || m_taa.prev_camera.distance_to(view.vCameraPosition) > 5.f ||
+        (taa_dfov > 5.f && taa_dfov > 0.1f * view.fFOV);
+    // net495: диагностика - история TAA сбрасывается ~раз в секунду на несколько кадров (видео dg_taa_debug 2:
+    // кадр синий) - вспышка сырого кадра с дрожанием = мерцание. Раз в секунду - сколько сбросов и почему
+    {
+        static u32 s_time = 0, s_frames = 0, s_noprev = 0, s_jump = 0, s_fov = 0, s_fov_small = 0;
+        static float s_jump_max = 0.f, s_fov_max = 0.f, s_fov_a = 0.f, s_fov_b = 0.f;
+        ++s_frames;
+        // net497: и мелкие смены поля зрения (без сброса) - откуда «дыхание»: прошлое и текущее
+        if (m_taa.prev_valid && taa_dfov > 0.5f)
+        {
+            ++s_fov_small;
+            s_fov_a = m_taa.prev_fov;
+            s_fov_b = view.fFOV;
+        }
+        if (m_taa.reset)
+        {
+            const float jump = m_taa.prev_camera.distance_to(view.vCameraPosition);
+            const float dfov = _abs(m_taa.prev_fov - view.fFOV);
+            if (!m_taa.prev_valid)
+                ++s_noprev;
+            else if (jump > 5.f)
+                ++s_jump, s_jump_max = std::max(s_jump_max, jump);
+            else
+                ++s_fov, s_fov_max = std::max(s_fov_max, dfov);
+        }
+        const u32 now = RHost().Frame().dwTimeGlobal;
+        if (now - s_time >= 1000)
+        {
+            if (s_noprev + s_jump + s_fov)
+                Msg("~ dg: taa resets %u of %u frames: no prev pass %u, camera jump %u (max %.1f m), fov %u (max %.2f)",
+                    s_noprev + s_jump + s_fov, s_frames, s_noprev, s_jump, s_jump_max, s_fov, s_fov_max);
+            if (s_fov_small)
+                Msg("~ dg: taa fov changes > 0.5 deg: %u of %u frames, last %.2f -> %.2f", s_fov_small, s_frames,
+                    s_fov_a, s_fov_b);
+            s_time = now;
+            s_frames = s_noprev = s_jump = s_fov = s_fov_small = 0;
+            s_jump_max = s_fov_max = 0.f;
+        }
+    }
+
+    const auto halton = [](u32 i, u32 base) {
+        float f = 1.f, r = 0.f;
+        for (; i; i /= base)
+        {
+            f /= float(base);
+            r += f * float(i % base);
+        }
+        return r;
+    };
+    // net445: сцена ниже экрана - фаз больше (NVIDIA: 8 * (экран / сцена)^2), чтобы покрыть пиксели выхода
+    u32 phases = 8;
+    if (m_dg_scaled)
+    {
+        const float r = float(m_dg_fw) / float(m_dg_rw);
+        phases = std::clamp(u32(8.f * r * r + 0.5f), 8u, 72u);
+    }
+    const u32 k = m_taa.index++ % phases + 1;
+    m_taa.jitter[0] = halton(k, 2) - .5f;
+    m_taa.jitter[1] = halton(k, 3) - .5f;
+    if (!ps_dg_taa_jitter) // net457: TAA без дрожания - отделить «дрожание ломает кадр» от «TAA ломает историю»
+        m_taa.jitter[0] = m_taa.jitter[1] = 0.f;
+
+    // x_ndc += _31 (w = z): сдвиг на j пикселей - 2j / ширина; y экрана вниз - знак минус
+    m_taa.project = view.mProject;
+    view.mProject._31 += 2.f * m_taa.jitter[0] / float(frame.dwWidth);
+    view.mProject._32 -= 2.f * m_taa.jitter[1] / float(frame.dwHeight);
+    // net447: худ - прошлое положение относительно камеры (dg_object_prev); проекцию худа ставит dg_hud_project
+    if (m_taa.prev_valid)
+        m_taa.hud_shift.mul(view.mInvView, m_taa.prev_view);
+    else
+        m_taa.hud_shift.identity();
+    m_taa.hud_proj[0] = 0.f;
+    view.mFullTransform.mul(view.mProject, view.mView);
+    view.mInvFullTransform.invert_44(view.mFullTransform);
+    SetCacheXform(view.mView, view.mProject);
+    m_taa.on = true;
+}
+
+void CRender::dg_object_prev(CBackend& cmd_list, const void* visual, const IRenderable* object)
+{
+    static shared_str s_w_prev("m_W_prev");
+    R_constant* c = cmd_list.get_c(s_w_prev)._get();
+    if (!c || !visual)
+        return;
+    const Fmatrix& now = cmd_list.xforms.m_w;
+    const u32 frame = RHost().Frame().dwFrame;
+    Fmatrix prev;
+    {
+        std::scoped_lock lock(m_dg_xforms_lock);
+        dg_xform& e = m_dg_xforms[visual];
+        if (e.frame != frame || e.object != object)
+        {
+            // прошлый кадр - то, что было в нём; новый визуал (адрес мог достаться от удалённого), пропуск кадров -
+            // прошлое = текущему (вектор 0)
+            const bool next = e.object == object && e.frame != u32(-1) && e.frame + 1 == frame;
+            e.prev = next ? e.cur : now;
+            e.cur = now;
+            e.frame = frame;
+            e.object = object;
+        }
+        prev = e.prev;
+    }
+    // net447: худ движется с камерой - прошлое положение относительно камеры: W' = V⁻¹ · V_прошл · W_прошл, тогда
+    // m_V · (W·P - W'·P_прошл) = смещение в виде камеры (без поворота самой камеры)
+    if (cmd_list.dg_hud && m_taa.on)
+    {
+        Fmatrix rel;
+        rel.mul(m_taa.hud_shift, prev);
+        prev = rel;
+    }
+    cmd_list.dg_w_prev = prev;
+    cmd_list.set_c(c, prev);
+}
+
+void CRender::dg_hud_project(Fmatrix& project)
+{
+    m_dg_hud_z[0] = project._33; // net468: для линеаризации глубины худа (GB2)
+    m_dg_hud_z[1] = project._43;
+    m_dg_hud_frame = RHost().Frame().dwFrame;
+    if (!m_taa.on)
+        return;
+    // как у сцены в taa_begin: x_ndc += _31 (w = z), сдвиг на j пикселей - 2j / ширина (Frame - сцена); y - вниз
+    const auto& frame = RHost().Frame();
+    project._31 += 2.f * m_taa.jitter[0] / float(frame.dwWidth);
+    project._32 -= 2.f * m_taa.jitter[1] / float(frame.dwHeight);
+    m_taa.hud_proj[0] = project._11;
+    m_taa.hud_proj[1] = project._22;
+    m_taa.hud_proj[2] = project._31;
+    m_taa.hud_proj[3] = project._32;
+}
+
+void CRender::dg_render_dims_update()
+{
+    const auto& frame = RHost().Frame();
+    m_dg_fw = frame.dwWidth;
+    m_dg_fh = frame.dwHeight;
+    // net445: DLSS с режимом 1..4 - доля по режиму NVIDIA (dg_render_scale не действует)
+    static constexpr float dlss_scale[] = {1.f, 0.6667f, 0.58f, 0.5f, 0.3333f};
+    const int mode = std::clamp(ps_dg_dlss_mode, 0, 4);
+    const bool by_dlss = ps_dg_dlss && mode > 0;
+    const float scale = by_dlss ? dlss_scale[mode] : std::clamp(ps_dg_render_scale, 0.33f, 1.f);
+    m_dg_scaled = scale < 0.999f && !o.msaa;
+    m_dg_rw = m_dg_scaled ? std::max(u32(float(m_dg_fw) * scale + 0.5f) & ~1u, 64u) : m_dg_fw;
+    m_dg_rh = m_dg_scaled ? std::max(u32(float(m_dg_fh) * scale + 0.5f) & ~1u, 64u) : m_dg_fh;
+    // net445: текстуры - мипы на долю ниже (как у полного разрешения после растяжки)
+    dg_mip_bias_extra = m_dg_scaled ? std::log2(float(m_dg_rw) / float(m_dg_fw)) : 0.f;
+#if defined(USE_DX11)
+    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra);
+#endif
+    if (m_dg_scaled)
+        Msg("* dg: scene %ux%u of %ux%u (%s %.3f, mip bias %+.2f)", m_dg_rw, m_dg_rh, m_dg_fw, m_dg_fh,
+            by_dlss ? "dg_dlss_mode" : "dg_render_scale", scale, dg_mip_bias_extra);
+    else if (scale < 0.999f)
+        Msg("! dg: render scale %.3f ignored - msaa is on", scale);
+}
+
+void CRender::dg_scene_frame(bool scene)
+{
+    if (!m_dg_scaled || scene == m_dg_scene_on)
+        return;
+    auto& frame = RHost().Frame();
+    if (scene && (frame.dwWidth != m_dg_fw || frame.dwHeight != m_dg_fh))
+        return; // окно сменилось, цели ещё старые - кадр без растяжки (пересоздание - сброс устройства)
+    m_dg_scene_on = scene;
+    frame.dwWidth = scene ? m_dg_rw : m_dg_fw;
+    frame.dwHeight = scene ? m_dg_rh : m_dg_fh;
+    frame.fWidth_2 = float(frame.dwWidth / 2);
+    frame.fHeight_2 = float(frame.dwHeight / 2);
+    RCache.SetViewport({0.f, 0.f, float(frame.dwWidth), float(frame.dwHeight), 0.f, 1.f});
+}
+
+void CRender::taa_end()
+{
+    // net441: прошлые матрицы объектов, не рисованных 2+ кадра, - вон (раз в 128 кадров)
+    if ((RHost().Frame().dwFrame & 127) == 0)
+    {
+        std::scoped_lock lock(m_dg_xforms_lock);
+        const u32 frame = RHost().Frame().dwFrame;
+        for (auto it = m_dg_xforms.begin(); it != m_dg_xforms.end();)
+            it = it->second.frame + 2 < frame ? m_dg_xforms.erase(it) : std::next(it);
+    }
+    if (!m_taa.on)
+        return;
+    // те же операции, что у CRenderDevice::OnCameraUpdated, - биты матриц прежние (кэш камеры net79 их сравнивает)
+    auto& view = RHost().View();
+    view.mProject = m_taa.project;
+    view.mFullTransform.mul(view.mProject, view.mView);
+    view.mInvFullTransform.invert_44(view.mFullTransform);
+    SetCacheXform(view.mView, view.mProject);
+    m_taa.prev_viewproj = view.mFullTransform;
+    m_taa.prev_view = view.mView; // net447
+    m_taa.prev_camera = view.vCameraPosition;
+    m_taa.prev_fov = view.fFOV;
+    m_taa.prev_valid = m_taa.done; // прохода не было (меню, обёртки нет) - со следующего кадра заново
+    m_taa.on = false;
+}
+#endif
 
 void CRender::render_forward()
 {
