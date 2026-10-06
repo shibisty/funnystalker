@@ -58,6 +58,11 @@ struct R_dsgraph_structure
         // net456: без обхода порталов - статика всех секторов и динамика по одной пирамиде o.view_frustum
         // (каскады солнца: солнцу стены не преграда, ортопирамида и так режет всё)
         bool no_portals{ false };
+        // net617: карта дождя DG - статика без элемента теней, но с прозрачным сортируемым (вода, стёкла) рисуется этим
+        // элементом глубины: вода - крыша для дна (лужи не ложатся под воду), стекло - для дождя преграда
+        ShaderElement* sorted_smap{ nullptr };
+        u32 sorted_smap_count{}; // net620: разбор
+        bool sorted_smap_log{}; // net621: разбор - в лог каждую
     } o;
 
     // net339: видимое - из чужой доли. Адрес видимого постоянен, пока объект жив, поэтому
@@ -145,6 +150,9 @@ struct R_dsgraph_structure
         o.split_index = 0;
         o.proxy_geo = false; // net379
         o.no_portals = false; // net456
+        o.sorted_smap = nullptr; // net617
+        o.sorted_smap_count = 0; // net620
+        o.sorted_smap_log = false; // net621
 
         val_recorder = nullptr;
         val_feedback = nullptr;

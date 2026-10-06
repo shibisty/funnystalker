@@ -308,6 +308,9 @@ float ps_dg_ssr_thick = 0.5f; // м, толщина заслона
 int ps_dg_ssr_debug = 0; // net479: 1 маска, 2 цвет отражения, 3 блеск
 float ps_dg_ssr_gloss = 4.f; // net481: множитель блеска для шероховатости SSR (net482: 4 - по прогону)
 float ps_dg_ssr_wet = 1.f; // net482: мокрое от дождя - гладкое (0 - не учитывать)
+int ps_dg_ssr_hiz = 1; // net604: SSR по пирамиде Hi-Z (0 - равные шаги, как было)
+float ps_dg_sun_soft = 3.f; // net605: мягкость края тени солнца (x угловой размер солнца), 0 - прежний PCF
+float ps_dg_ssr_glossy = 0.7f; // net603: матовое отражение по GGX - доля хвоста (0 - зеркало, как было)
 float ps_dg_ssr_wet_boost = 3.f; // net483: усиление доли отражения на мокром (SSR и небо P3)
 // net484: листва (деревья, кусты, трава с альфа-тестом)
 int ps_dg_foliage = 1; // 0 выкл, 1 вкл, 2 отладка (зелёным)
@@ -339,6 +342,7 @@ float ps_dg_fog_sun = 1.f; // сила солнца в тумане
 // по сцене и по небу (м)
 float ps_dg_epi_contrast = 3.f; // net592: контраст лучей (доля с тенью в степени)
 float ps_dg_epi = 1.f, ps_dg_epi_dist = 400.f, ps_dg_epi_sky = 800.f;
+float ps_dg_epi_high = 0.35f; // net610: высота солнца (синус), с которой усиление dg_epi > 1 не действует
 int ps_dg_epi_slices = 512, ps_dg_epi_samples = 256, ps_dg_epi_steps = 64; // net601: шагов 64 (марш - в ~1/8 точек)
 float ps_dg_fog_ambient = 0.5f; // сила окружающего света в тумане
 float ps_dg_fog_far = 400.f; // дальность сетки, м; net534: 150 -> 400 (тень солнца c3 достаёт на 390-640 м вперёд)
@@ -413,10 +417,17 @@ float ps_dg_clouds_temporal = 0.97f; // net598: 0,97 - без следов во�
 // net581: сумеречные лучи в небе (тени облаков в воздухе); net582: по умолчанию выкл - гасят и луну/звёзды (альфа
 // облаков - общее пропускание), шумят у солнца; правильно - отдельным проходом (эпиполярное рассеяние, dg_plan)
 float ps_dg_clouds_shafts = 1.f; // net589: снова вкл (только днём, net582)
-int ps_dg_clouds_checker = 1;
+int ps_dg_clouds_checker = 0; // net612: без шахматки лучше (проверка 06.10)
 float ps_dg_clouds_pattern = 1.f, ps_dg_clouds_pattern_scale = 0.6f; // net588: рисунок облаков в небе - сила, ячейка (км)
 float ps_dg_clouds_cache = 1.f;
 int ps_r3_rain_dynamic = 0; // net596: карта дождя и с динамикой (вороны, НПС оставляли сухое пятно), 0 - только статика
+float ps_dg_curtain = 1.f, ps_dg_curtain_dist = 12.f; // net624: завеса капель у краёв крыш: сила, дальность, м
+int ps_dg_curtain_steps = 32; // net625: было 24
+int ps_dg_rain_debug = 0; // net619: показ слагаемых мокрого
+int ps_dg_rain_water = 1; // net617: вода и стёкла в карте дождя
+float ps_dg_wet_time = 2.f; // net614: часов игры до высыхания плёнки на солнце (0 - как ЗП: мокро = дождь)
+float ps_dg_puddles = 0.45f, ps_dg_puddle_size = 4.f; // net614: доля площади под лужами, размер пятен, м
+float ps_dg_rain_hemi = 0.4f, ps_dg_rain_hemi_width = 0.2f; // net613: мокро у проёмов по видимости неба (порог, ширина; 0 - выкл)
 float ps_dg_rain_cover = 0.35f; // net596, net598: косой дождь - наклон (tg, 0,35 ~ 20 градусов): под трубой мокро, 0 - как в ЗП // net587: кеш неба по направлениям (облака при повороте - из уже виденного), 0 - выкл
 int ps_dg_clouds_manual = 0;
 float ps_dg_dlss_sky = 1.f; // net586: DLSS - маска на небе (облака, звёзды - текущий кадр), 0 - без // net585: 1 - виды облаков из cvar (проверка), 0 - из погоды // net578: шахматка 2x2 (луч в 1/4 пикселей за кадр, остальное - из накопления) // net566: накопление облаков по кадрам - вес истории (0 - выкл)
@@ -441,6 +452,9 @@ float g_dg_sky[8] = {}; // net537: xyz - на солнце, w - доля; ярк
 bool g_dg_fog_ready = false; // net491: итог тумана этого кадра есть (ставит phase_combine, читает константа dg_fog)
 float ps_dg_ssr_water = 1.f; // net480: SSR на воде - сила, 0 - выкл
 float ps_dg_pbr_env = 1.f; // net477: сила отражения окружения (кубы неба)
+int ps_dg_light_debug = 0; // net607: показ слагаемых освещения
+float ps_dg_ambient_lod = 0.f; // net608: мип куба окружения для окружающего света (размытие по полусфере)
+int ps_dg_pbr_ref = 1; // net606: поправки по glTF PBR (цвет блика, Френель металла, диффузное x (1 - F))
 int ps_dg_adapt = 1; // net473: привыкание глаза к свету и темноте
 float ps_dg_adapt_bright = 0.6f; // с - к свету (быстро)
 float ps_dg_adapt_dark = 3.f; // с - к темноте (медленно)
@@ -1145,6 +1159,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_pbr_metal", &ps_dg_pbr_metal, 0.f, 1.f)); // net476
     CV.push_back(RenderCVar::F("dg_pbr_metal_diffuse", &ps_dg_pbr_metal_diffuse, 0.f, 1.f)); // net476
     CV.push_back(RenderCVar::F("dg_pbr_env", &ps_dg_pbr_env, 0.f, 8.f)); // net477
+    CV.push_back(RenderCVar::I("dg_pbr_ref", &ps_dg_pbr_ref, 0, 1)); // net606
+    CV.push_back(RenderCVar::I("dg_light_debug", &ps_dg_light_debug, 0, 8)); // net607
+    CV.push_back(RenderCVar::F("dg_ambient_lod", &ps_dg_ambient_lod, 0.f, 5.f)); // net608
     CV.push_back(RenderCVar::F("dg_ssr", &ps_dg_ssr, 0.f, 4.f)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_rough", &ps_dg_ssr_rough, 0.05f, 1.f)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_dist", &ps_dg_ssr_dist, 1.f, 300.f)); // net478
@@ -1154,6 +1171,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_ssr_gloss", &ps_dg_ssr_gloss, 0.5f, 8.f)); // net481
     CV.push_back(RenderCVar::F("dg_ssr_wet", &ps_dg_ssr_wet, 0.f, 1.f)); // net482
     CV.push_back(RenderCVar::F("dg_ssr_wet_boost", &ps_dg_ssr_wet_boost, 0.f, 10.f)); // net483
+    CV.push_back(RenderCVar::F("dg_ssr_glossy", &ps_dg_ssr_glossy, 0.f, 1.f)); // net603
+    CV.push_back(RenderCVar::I("dg_ssr_hiz", &ps_dg_ssr_hiz, 0, 1)); // net604
+    CV.push_back(RenderCVar::F("dg_sun_soft", &ps_dg_sun_soft, 0.f, 20.f)); // net605
     CV.push_back(RenderCVar::I("dg_foliage", &ps_dg_foliage, 0, 2)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_wrap", &ps_dg_foliage_wrap, 0.f, 1.f)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_trans", &ps_dg_foliage_trans, 0.f, 2.f)); // net484
@@ -1174,6 +1194,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_fog_aniso", &ps_dg_fog_aniso, -0.9f, 0.95f)); // net491
     CV.push_back(RenderCVar::F("dg_fog_sun", &ps_dg_fog_sun, 0.f, 10.f)); // net491
     CV.push_back(RenderCVar::F("dg_epi", &ps_dg_epi, 0.f, 30.f)); // net583
+    CV.push_back(RenderCVar::F("dg_epi_high", &ps_dg_epi_high, 0.f, 1.f)); // net610
     CV.push_back(RenderCVar::F("dg_epi_contrast", &ps_dg_epi_contrast, 1.f, 10.f)); // net592
     CV.push_back(RenderCVar::F("dg_epi_dist", &ps_dg_epi_dist, 50.f, 3000.f));
     CV.push_back(RenderCVar::F("dg_epi_sky", &ps_dg_epi_sky, 100.f, 20000.f));
@@ -1227,6 +1248,16 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_clouds_cache", &ps_dg_clouds_cache, 0.f, 1.f)); // net587
     CV.push_back(RenderCVar::I("r3_rain_dynamic", &ps_r3_rain_dynamic, 0, 1)); // net596
     CV.push_back(RenderCVar::F("dg_rain_cover", &ps_dg_rain_cover, 0.f, 3.f)); // net596
+    CV.push_back(RenderCVar::F("dg_rain_hemi", &ps_dg_rain_hemi, 0.f, 1.f)); // net613
+    CV.push_back(RenderCVar::F("dg_wet_time", &ps_dg_wet_time, 0.f, 48.f)); // net614
+    CV.push_back(RenderCVar::I("dg_rain_water", &ps_dg_rain_water, 0, 1)); // net617
+    CV.push_back(RenderCVar::I("dg_rain_debug", &ps_dg_rain_debug, 0, 7)); // net619
+    CV.push_back(RenderCVar::F("dg_curtain", &ps_dg_curtain, 0.f, 10.f)); // net624
+    CV.push_back(RenderCVar::F("dg_curtain_dist", &ps_dg_curtain_dist, 1.f, 40.f)); // net624
+    CV.push_back(RenderCVar::I("dg_curtain_steps", &ps_dg_curtain_steps, 4, 64)); // net624
+    CV.push_back(RenderCVar::F("dg_puddles", &ps_dg_puddles, 0.f, 1.f)); // net614
+    CV.push_back(RenderCVar::F("dg_puddle_size", &ps_dg_puddle_size, 0.5f, 30.f)); // net614
+    CV.push_back(RenderCVar::F("dg_rain_hemi_width", &ps_dg_rain_hemi_width, 0.01f, 1.f)); // net613
     CV.push_back(RenderCVar::F("dg_clouds_pattern", &ps_dg_clouds_pattern, 0.f, 3.f)); // net588
     CV.push_back(RenderCVar::F("dg_clouds_pattern_scale", &ps_dg_clouds_pattern_scale, 0.1f, 5.f)); // net588
     CV.push_back(RenderCVar::I("dg_clouds_manual", &ps_dg_clouds_manual, 0, 1)); // net585

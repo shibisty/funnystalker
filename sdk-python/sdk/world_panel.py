@@ -53,13 +53,19 @@ class WorldPanel(QWidget):
         self.jump_hour = QSpinBox()
         self.jump_hour.setRange(0, 23)
         self.jump_hour.setValue(6)
+        # net615: минуты к часу перемотки
+        self.jump_minute = QSpinBox()
+        self.jump_minute.setRange(0, 59)
+        self.jump_minute.setValue(0)
+        self.jump_minute.setSingleStep(5)
         self.btn_jump = QPushButton(tr("Forward to"))
         self.btn_jump.clicked.connect(self._jump)
 
         jump_row = QHBoxLayout()
         jump_row.addWidget(self.btn_jump)
         jump_row.addWidget(self.jump_hour)
-        jump_row.addWidget(QLabel(tr(":00")))
+        jump_row.addWidget(QLabel(":"))
+        jump_row.addWidget(self.jump_minute)
         jump_row.addStretch(1)
 
         preset_row = QHBoxLayout()
@@ -316,17 +322,16 @@ class WorldPanel(QWidget):
         self.refresh()
 
     def _jump(self) -> None:
-        self._forward_to(self.jump_hour.value())
+        self._forward_to(self.jump_hour.value(), self.jump_minute.value())
 
-    def _forward_to(self, target_hour: int) -> None:
+    def _forward_to(self, target_hour: int, target_minute: int = 0) -> None:
         now = self._engine.game_time()
         if now is None:
             return
         _day, hour, minute = now
         # Ближайшее наступление этого часа: сегодня, если ещё не прошёл, иначе
-        # завтра. Минуты вычитаются, чтобы попасть ровно в HH:00.
-        delta = (target_hour - hour) % 24
-        minutes = delta * 60 - minute
+        # завтра. Минуты вычитаются, чтобы попасть ровно в HH:MM (net615: минуты цели).
+        minutes = ((target_hour * 60 + target_minute) - (hour * 60 + minute)) % (24 * 60)
         if minutes <= 0:
             minutes += 24 * 60
         self._engine.add_game_time(hours=minutes // 60, minutes=minutes % 60)

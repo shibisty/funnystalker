@@ -47,8 +47,16 @@ void hmodel
 //	float3	e1d		= texCUBE( env_s1, nw );
 //	float3	e0d		= env_s0.Sample( smp_rtlinear, nw );
 //	float3	e1d		= env_s1.Sample( smp_rtlinear, nw );
+#ifdef DG_GBUFFER2
+	// net608: окружающий свет - освещённость (свёртка по полусфере), а не яркость неба точно по нормали: куб
+	// атмосферы (net546) резкий, у стен нормаль смотрит в тёмную полосу облаков у горизонта. Мелкий мип куба
+	// (32 -> 4x4 при dg_ambient_lod 3) - грубое среднее по полусфере
+	float3	e0d		= env_s0.SampleLevel( smp_rtlinear, nw, dg_light_dbg.y );
+	float3	e1d		= env_s1.SampleLevel( smp_rtlinear, nw, dg_light_dbg.y );
+#else
 	float3	e0d		= env_s0.SampleLevel( smp_rtlinear, nw, 0 );
 	float3	e1d		= env_s1.SampleLevel( smp_rtlinear, nw, 0 );
+#endif
 	float3	env_d	= env_color.xyz * lerp( e0d, e1d, env_color.w );
 			env_d	*=env_d;	// contrast
 			hdiffuse= env_d * light.xyz + L_ambient.rgb;
@@ -80,7 +88,8 @@ void hmodel
 		float	nv		= saturate( dot( nw, -v2Pnt ) );
 		float	metal	= dg_metal( m );
 		float3	brdf	= dg_env_brdf( lerp( 0.04, 1.0, metal ).xxx, rough, nv );
-		hspecular		= env_r * brdf * saturate( h ) * dg_pbr2.z * ( 1.0 + dg_gb_wet * dg_wet.y );	// net483
+		// net615: усиление - плёнке (частично мокрое), лужа (мокрое 1) - как вода, без усиления
+		hspecular		= env_r * brdf * saturate( h ) * dg_pbr2.z * ( 1.0 + dg_gb_wet * ( 1.0 - dg_gb_wet ) * 4.0 * dg_wet.y );	// net483
 		hspecular		*= lerp( 1.0, dg_foliage.w, dg_gb_foliage );	// net484: листва - отражение неба слабее
 	}
 #endif

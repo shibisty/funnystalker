@@ -95,6 +95,9 @@ struct SsrInputs
     float rough0{0.85f}, rough1{0.25f}; // как dg_pbr_rough0/1
     float metal{1.f}; // dg_pbr_metal
     float wet_boost{3.f}; // net483: dg_ssr_wet_boost
+    bool glossy{true}; // net603: матовое отражение по GGX (TAA сводит выборки)
+    float glossy_bias{0.7f}; // net603: доля хвоста GGX
+    bool hiz{true}; // net604: обход по пирамиде Hi-Z (дальние лучи)
     float wet{1.f}; // net482: dg_ssr_wet - мокрое (прибавка дождя к блеску) - гладкое
     float gloss{4.f}; // net481: dg_ssr_gloss - множитель блеска для шероховатости SSR
     float debug{}; // net479: dg_ssr_debug - 1 маска (зелёный попадание/вес, синий промах, красный шероховато), 2 цвет, 3 блеск

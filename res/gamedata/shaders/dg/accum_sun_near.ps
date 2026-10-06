@@ -16,6 +16,66 @@
 #include "shadow.h"
 #include "dg_sun_in.h" // net452
 
+#ifndef DG_SUN_OLD
+// net605: мягкий край тени солнца (PCSS, Fernando 2005): полутень растёт с расстоянием от заслонителя до точки - у
+// основания столба тень резкая, вдали - размытая; ширина - в метрах (угловой размер солнца 0,53 градуса x dg_sun_params.z),
+// поэтому одинакова во всех каскадах (был PCF в текселях карты: в дальнем каскаде край втрое шире, на стыке - скачок).
+// 1) поиск заслонителей - 16 точек диска 1 м, средняя глубина тех, что ближе к солнцу; 2) PCF 16 точек в диске
+// полутени. Диск поворачивается по пикселю и кадру - TAA сводит в гладкий край
+static const float2 kDgPoisson[16] = {
+	float2( -0.94201624, -0.39906216 ), float2( 0.94558609, -0.76890725 ), float2( -0.09418410, -0.92938870 ),
+	float2( 0.34495938, 0.29387760 ), float2( -0.91588581, 0.45771432 ), float2( -0.81544232, -0.87912464 ),
+	float2( -0.38277543, 0.27676845 ), float2( 0.97484398, 0.75648379 ), float2( 0.44323325, -0.97511554 ),
+	float2( 0.53742981, -0.47373420 ), float2( -0.26496911, -0.41893023 ), float2( 0.79197514, 0.19090188 ),
+	float2( -0.24188840, 0.99706507 ), float2( -0.81409955, 0.91437590 ), float2( 0.19984126, 0.78641367 ),
+	float2( 0.14383161, -0.14100790 ) };
+
+float dg_pcss( float4 PS, float4 P4, float2 pos2d )
+{
+	const float3 tc = PS.xyz / PS.w;
+	uint smw, smh;
+	s_smap.GetDimensions( smw, smh );
+	const float2 smsz = float2( smw, smh );
+	const float texel = 1.0 / float( smw );
+	// масштабы: uv карты на метр поперёк луча солнца, глубина карты на метр вдоль него
+	const float4 PX = mul( m_shadow, float4( P4.xyz + float3( 1, 0, 0 ), 1 ) );
+	const float4 PY = mul( m_shadow, float4( P4.xyz + float3( 0, 1, 0 ), 1 ) );
+	const float4 PL = mul( m_shadow, float4( P4.xyz - Ldynamic_dir.xyz, 1 ) );
+	const float uvm = max( length( PX.xy / PX.w - tc.xy ), length( PY.xy / PY.w - tc.xy ) );
+	const float dzm = max( abs( PL.z / PL.w - tc.z ), 1e-7 );
+	const float a = 6.2831853 * frac( 52.9829189 * frac( dot( pos2d, float2( 0.06711056, 0.00583715 ) ) ) +
+		0.61803399 * dg_sun_params.y );
+	const float ca = cos( a ), sa = sin( a );
+	// 1) заслонители (глубина как есть, без сравнения)
+	const float rs = clamp( uvm * 1.0, texel * 2.0, texel * 32.0 );
+	float bsum = 0, bn = 0;
+	[unroll] for ( int i = 0; i < 16; ++i )
+	{
+		const float2 o = float2( kDgPoisson[i].x * ca - kDgPoisson[i].y * sa, kDgPoisson[i].x * sa + kDgPoisson[i].y * ca );
+		const float2 uv = tc.xy + o * rs;
+		const float d = s_smap.Load( int3( clamp( int2( uv * smsz ), 0, int2( smsz ) - 1 ), 0 ) ).x;
+		if ( d < tc.z - dzm * 0.05 )	// ближе к солнцу больше чем на 5 см
+		{
+			bsum += d;
+			bn += 1.0;
+		}
+	}
+	if ( bn < 0.5 )
+		return 1.0;
+	// 2) полутень: метры до заслонителя x 2 tg(0,27 гр.) x множитель -> радиус в uv
+	const float dist = ( tc.z - bsum / bn ) / dzm;
+	const float pen = dist * 0.0093 * dg_sun_params.z;
+	const float r = clamp( 0.5 * pen * uvm, texel * 0.75, texel * 32.0 );
+	float sum = 0;
+	[unroll] for ( int k = 0; k < 16; ++k )
+	{
+		const float2 o = float2( kDgPoisson[k].x * ca - kDgPoisson[k].y * sa, kDgPoisson[k].x * sa + kDgPoisson[k].y * ca );
+		sum += s_smap.SampleCmpLevelZero( smp_smap, tc.xy + o * r, tc.z ).x;
+	}
+	return sum / 16.0;
+}
+#endif
+
 #ifdef USE_SUNFILTER
 #ifdef MSAA_OPTIMIZATION
 float4 main ( DG_SUN_IN I, uint iSample : SV_SAMPLEINDEX  ) : SV_Target
@@ -81,6 +141,12 @@ float4 main ( DG_SUN_IN I ) : SV_Target
 		discard;
 #endif
 	float 	s 	= sunmask( P4 );
+#ifndef DG_SUN_OLD
+	if ( dg_sun_params.z > 0.0 )	// net605: мягкий край по расстоянию до заслонителя
+		s 	*= dg_pcss( PS, P4, hpos.xy );
+	else
+	{
+#endif
 	#ifdef 	USE_SJITTER
 	  		s 	*= shadowtest_sun( PS, DG_SUN_TCJ(I) );
 	#else
@@ -90,6 +156,9 @@ float4 main ( DG_SUN_IN I ) : SV_Target
 			s *= shadow( PS );
 #endif
 	#endif
+#ifndef DG_SUN_OLD
+	}
+#endif
 
 #ifndef DG_SUN_OLD
 	// net465 (S4): контактные тени - только где солнце светит

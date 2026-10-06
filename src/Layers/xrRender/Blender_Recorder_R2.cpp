@@ -269,6 +269,7 @@ void CBlender_Compile::r_End()
     bind_user("s_dg_star_cells", "$user$dg_star_cells");
     bind_user("s_dg_epi", "$user$dg_epi"); // net583: эпиполярные лучи (combine_1.ps, sky2.ps)
     bind_user("s_dg_moon", "sky\\dg_moon"); // net591: текстура луны (sky2.ps)
+    bind_user("s_dg_rain", "$user$smap_rain"); // net624: карта дождя - завеса капель (combine_1.ps)
 #endif
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());

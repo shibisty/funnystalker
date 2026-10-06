@@ -51,6 +51,11 @@ private:
 
     // Sounds
     ref_sound snd_Ambient;
+    // net625: дождь по крыше над головой - «барабан» (ambient\rainonroof), сам дождь под крышей тише
+    ref_sound snd_Roof;
+    float roof_factor{};  // 0 - небо над головой, 1 - крыша (сглажено)
+    float roof_target{};
+    float roof_timer{};
 
     // Utilities
     void p_create();

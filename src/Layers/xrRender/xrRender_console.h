@@ -187,11 +187,17 @@ extern ECORE_API int ps_dg_adapt; // net473
 extern ECORE_API int ps_dg_pbr; // net475
 extern ECORE_API float ps_dg_pbr_rough0, ps_dg_pbr_rough1, ps_dg_pbr_spec; // net475
 extern ECORE_API float ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env; // net476, net477
+extern ECORE_API int ps_dg_pbr_ref; // net606
+extern ECORE_API int ps_dg_light_debug; // net607
+extern ECORE_API float ps_dg_ambient_lod; // net608
 extern ECORE_API float ps_dg_ssr, ps_dg_ssr_rough, ps_dg_ssr_dist, ps_dg_ssr_thick; // net478
 extern ECORE_API int ps_dg_ssr_steps; // net478
 extern ECORE_API int ps_dg_ssr_debug; // net479
 extern ECORE_API float ps_dg_ssr_gloss; // net481
 extern ECORE_API float ps_dg_ssr_wet, ps_dg_ssr_wet_boost; // net482, net483
+extern ECORE_API float ps_dg_ssr_glossy; // net603
+extern ECORE_API int ps_dg_ssr_hiz; // net604
+extern ECORE_API float ps_dg_sun_soft; // net605
 extern ECORE_API int ps_dg_foliage; // net484
 extern ECORE_API float ps_dg_foliage_wrap, ps_dg_foliage_trans, ps_dg_foliage_spec, ps_dg_foliage_rough,
     ps_dg_foliage_diffuse; // net484
@@ -242,11 +248,18 @@ extern ECORE_API int ps_dg_clouds_checker; // net578
 extern ECORE_API float ps_dg_clouds_cache; // net587
 extern ECORE_API int ps_r3_rain_dynamic; // net596
 extern ECORE_API float ps_dg_rain_cover; // net596
+extern ECORE_API float ps_dg_rain_hemi, ps_dg_rain_hemi_width; // net613
+extern ECORE_API float ps_dg_wet_time, ps_dg_puddles, ps_dg_puddle_size; // net614
+extern ECORE_API int ps_dg_rain_water; // net617
+extern ECORE_API int ps_dg_rain_debug; // net619
+extern ECORE_API float ps_dg_curtain, ps_dg_curtain_dist; // net624
+extern ECORE_API int ps_dg_curtain_steps;
 extern ECORE_API float ps_dg_clouds_pattern, ps_dg_clouds_pattern_scale; // net588
 extern ECORE_API int ps_dg_clouds_manual; // net585
 extern ECORE_API float ps_dg_dlss_sky; // net586
 extern ECORE_API float ps_dg_clouds_shafts; // net581
 extern ECORE_API float ps_dg_epi, ps_dg_epi_dist, ps_dg_epi_sky; // net583
+extern ECORE_API float ps_dg_epi_high; // net610
 extern ECORE_API float ps_dg_epi_contrast; // net592
 extern ECORE_API int ps_dg_epi_slices, ps_dg_epi_samples, ps_dg_epi_steps;
 extern ECORE_API bool g_dg_epi_ready;

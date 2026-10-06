@@ -141,14 +141,23 @@ static class cl_dg_pbr : public R_constant_setup
     }
 } binder_dg_pbr;
 
-// net476: PBR-lite P2 - x сила металла, y доля диффузного у металла
+// net476: PBR-lite P2 - x сила металла, y доля диффузного у металла; net606: w - сверка с glTF (dg_pbr_ref)
 static class cl_dg_pbr2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env, 0.f); // net477: z - окружение
+        cmd_list.set_c(C, ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env, float(ps_dg_pbr_ref)); // net477: z - окружение
     }
 } binder_dg_pbr2;
+
+// net607: показ слагаемых освещения в сборке 1 (dg_light_debug)
+static class cl_dg_light_dbg : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(ps_dg_light_debug), ps_dg_ambient_lod, 0.f, 0.f); // net608: y - мип окружающего
+    }
+} binder_dg_light_dbg;
 
 // net480: SSR воды - x сила (0 - выкл; только G-буфер 2), y длина луча, м, z шагов, w толщина заслона, м
 static class cl_dg_ssr_water : public R_constant_setup
@@ -276,8 +285,17 @@ static class cl_dg_clouds2 : public R_constant_setup
 // net596: дождь - x радиус кольца выборок карты дождя (мелкий навес не держит сухо), 0 - как в ЗП
 static class cl_dg_rain : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, std::max(ps_dg_rain_cover, 0.f), 0.f, 0.f, 0.f); }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, std::max(ps_dg_rain_cover, 0.f), ps_dg_rain_hemi, ps_dg_rain_hemi_width, float(ps_dg_rain_debug)); } // net613: y/z - мокро по hemi; net619: w - показ
 } binder_dg_rain;
+// net614: лужи - x уровень, y доля площади, z размер пятен (0 - выкл), w дождь сейчас
+static class cl_dg_puddle : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool on = ps_dg_wet_time > 0.f && ps_dg_puddles > 0.f;
+        cmd_list.set_c(C, g_dg_puddle, ps_dg_puddles, on ? std::max(ps_dg_puddle_size, 0.1f) : 0.f, g_dg_rain_now);
+    }
+} binder_dg_puddle;
 // net556: луна в небе - dg_moon: xyz - на луну (мир), w - яркость диска (0 - нет: днём, за горизонтом, механика
 // выкл); dg_moon_sun: xyz - на солнце (сторона освещения - фаза), w - угловой радиус диска, рад
 static class cl_dg_moon : public R_constant_setup
@@ -355,12 +373,13 @@ static class cl_dg_gtao_params : public R_constant_setup
     }
 } binder_dg_gtao_params;
 
-// net453: тени солнца нового пути - x полоса перехода между каскадами (r2_sun_cascade_band), y кадр (шум дизеринга)
+// net453: тени солнца нового пути - x полоса перехода между каскадами (r2_sun_cascade_band), y кадр (шум дизеринга);
+// net605: z - мягкость края (dg_sun_soft: полутень по расстоянию до заслонителя, 0 - прежний PCF)
 static class cl_dg_sun_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_r2_sun_cascade_band, float(RHost().Frame().dwFrame % 64), 0.f, 0.f);
+        cmd_list.set_c(C, ps_r2_sun_cascade_band, float(RHost().Frame().dwFrame % 64), std::max(ps_dg_sun_soft, 0.f), 0.f);
     }
 } binder_dg_sun_params;
 
@@ -820,6 +839,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_tonemap", &binder_dg_tonemap); // net472
     Resources->RegisterConstantSetup("dg_pbr", &binder_dg_pbr); // net475
     Resources->RegisterConstantSetup("dg_pbr2", &binder_dg_pbr2); // net476
+    Resources->RegisterConstantSetup("dg_light_dbg", &binder_dg_light_dbg); // net607
     Resources->RegisterConstantSetup("dg_ssr_water", &binder_dg_ssr_water); // net480
     Resources->RegisterConstantSetup("dg_ssr_water2", &binder_dg_ssr_water2); // net481
     Resources->RegisterConstantSetup("dg_wet", &binder_dg_wet); // net483
@@ -835,6 +855,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_clouds", &binder_dg_clouds); // net549
     Resources->RegisterConstantSetup("dg_clouds2", &binder_dg_clouds2); // net588
     Resources->RegisterConstantSetup("dg_rain", &binder_dg_rain); // net596
+    Resources->RegisterConstantSetup("dg_puddle", &binder_dg_puddle); // net614
     Resources->RegisterConstantSetup("dg_moon", &binder_dg_moon); // net556
     Resources->RegisterConstantSetup("dg_moon_sun", &binder_dg_moon_sun);
     Resources->RegisterConstantSetup("dg_cshadow_0", &binder_dg_cshadow_0); // net558

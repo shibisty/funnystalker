@@ -251,6 +251,30 @@ void CStepManager::update(bool b_hud_view)
             if (!material_picked)
             {
                 mtl_pair = m_object->material().get_current_pair();
+                // net625: ГГ - в глубокой луже (DG: рисунок луж рендера, без крыши над ногой) - шаг по воде
+                if (mtl_pair && GEnv.Render && m_object->cast_actor())
+                {
+                    const Fvector& p = m_object->Position();
+                    if (GEnv.Render->PuddleAt(p) > 0.5f)
+                    {
+                        collide::rq_result RQ;
+                        float range = 40.f;
+                        const Fvector start = { p.x, p.y + 0.3f, p.z };
+                        const Fvector up = { 0.f, 1.f, 0.f };
+                        if (!Level().ObjectSpace.RayPick(start, up, range, collide::rqtStatic, RQ, m_object))
+                        {
+                            static const u16 water =
+                                GMLib.GetMaterial("materials\\water") ? GMLib.GetMaterialIdx("materials\\water") : GAMEMTL_NONE_IDX;
+                            if (water != GAMEMTL_NONE_IDX)
+                            {
+                                SGameMtlPair* wp =
+                                    GMLib.GetMaterialPairByIndices(m_object->material().self_material_idx(), water);
+                                if (wp && !wp->StepSounds.empty())
+                                    mtl_pair = wp;
+                            }
+                        }
+                    }
+                }
 
                 material_picked = true;
             }

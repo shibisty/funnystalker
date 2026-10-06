@@ -444,6 +444,10 @@ public:
     // net406 (T3, doc/threads_plan.md): стадия кадра `poses` - позы скелетов, которые просили в прошлом кадре,
     // считаются до рендера (xray::anim::SkeletonPose::CalculateWantedPoses). Возвращает число поз.
     virtual u32 CalculatePoses() { return 0; }
+
+    // net625: лужа в точке мира (0..1: 1 - лужа по уровню луж и рисунку, как в rain_patch_normal.ps DG). Крышу над
+    // точкой не учитывает (это - лучом у вызывающего). Не DG - 0
+    virtual float PuddleAt(const Fvector& /*world_pos*/) { return 0.f; }
 };
 
 // net333: маркер на время блока; render может быть nullptr (сервер без рендера)

@@ -5,6 +5,9 @@ namespace xray::render::RENDER_NAMESPACE
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
     float fRainFactor = RHost().Environment().Descriptor().rain_density;
+#ifdef XR_RENDER_DG
+    fRainFactor = g_dg_wet; // net614: мокрость (копится и сохнет), не сила дождя
+#endif
 
     // Common calc for quad-rendering
     u32 Offset;
@@ -85,6 +88,10 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             Fmatrix xf_project;
             xf_project.mul(m_TexelAdjust, RainSetup.X.D[0].combine);
             m_shadow.mul(xf_project, RHost().View().mInvView);
+#ifdef XR_RENDER_DG
+            g_dg_rain_proj = xf_project; // net624: мир -> карта дождя (завеса капель в combine_1)
+            g_dg_rain_valid = true;
+#endif
         }
 
         /*

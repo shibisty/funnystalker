@@ -204,6 +204,19 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
 
     // Select shader
     ShaderElement* sh = RImplementation.rimp_select_sh_static(pVisual, distSQ, o.phase);
+    // net617: карта дождя - вода и стёкла (прозрачные, без элемента теней) элементом глубины o.sorted_smap.
+    // net618: признак - приоритет прозрачного (2-3, :sorting(2, ...) у воды), а не строгая сортировка: у воды ЗП
+    // :sorting(2, false) - bStrictB2F нет, вода в карту не попадала
+    if (nullptr == sh && o.sorted_smap && o.phase == CRender::PHASE_SMAP && vis_sh && vis_sh->E[0]._get() &&
+        vis_sh->E[0]->flags.iPriority / 2 == 1)
+    {
+        sh = o.sorted_smap;
+        ++o.sorted_smap_count; // net620: разбор - сколько воды/стёкол попало в карту дождя
+        if (o.sorted_smap_log) // net621: разбор - где они (центр, радиус), приоритет pmask
+            Msg("~ dg: rain smap transparent: at [%.1f %.1f %.1f] r %.1f, prio %d/%d, pmask %d", pVisual->vis.sphere.P.x,
+                pVisual->vis.sphere.P.y, pVisual->vis.sphere.P.z, pVisual->vis.sphere.R, vis_sh->E[0]->flags.iPriority,
+                sh->flags.iPriority, int(o.pmask[sh->flags.iPriority / 2]));
+    }
     if (nullptr == sh)
         return;
     if (!o.pmask[sh->flags.iPriority / 2])

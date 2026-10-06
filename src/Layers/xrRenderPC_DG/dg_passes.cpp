@@ -2203,7 +2203,8 @@ cbuffer DGSsr
     float4 g_screen; // ширина, высота, 1/ширина, 1/высота
     float4 g_p;      // x - сила, y - предел шероховатости, z - длина луча, м, w - шагов
     float4 g_p2;     // x - толщина, м, y - кадр, z - сила металла, w - мокрое (net482: dg_ssr_wet)
-    float4 g_p4;     // net483: x - усиление доли отражения на мокром (dg_ssr_wet_boost)
+    float4 g_p4;     // net483: x - усиление доли отражения на мокром (dg_ssr_wet_boost); net603: y - блеск по GGX (0/1),
+                     // z - доля хвоста GGX (меньше - лепесток уже, меньше шума); net604: w - мипов Hi-Z (0 - обычный марш)
     float4 g_p3;     // x, y - шероховатость при блеске 0/1, z - отладка (net479: 1 маска, 2 цвет, 3 блеск), w - множитель блеска (net481)
 };
 Texture2D g_color;
@@ -2211,6 +2212,30 @@ SamplerState g_color_sampler;
 Texture2D g_pos;
 Texture2D g_nrm;
 Texture2D g_alb;
+// net604: пирамида ближней z вида - уровни отдельными текстурами (мипы одной текстуры D3D11 Diligent как SRV и UAV
+// разом не держит); уровень 0 - полное разрешение, небо и худ - 1e6
+Texture2D<float> g_hiz0;
+Texture2D<float> g_hiz1;
+Texture2D<float> g_hiz2;
+Texture2D<float> g_hiz3;
+Texture2D<float> g_hiz4;
+Texture2D<float> g_hiz5;
+Texture2D<float> g_hiz6;
+Texture2D<float> g_hiz7;
+float hiz_at(int2 q, int L)
+{
+    [branch] switch (L)
+    {
+    case 0: return g_hiz0.Load(int3(q, 0));
+    case 1: return g_hiz1.Load(int3(q, 0));
+    case 2: return g_hiz2.Load(int3(q, 0));
+    case 3: return g_hiz3.Load(int3(q, 0));
+    case 4: return g_hiz4.Load(int3(q, 0));
+    case 5: return g_hiz5.Load(int3(q, 0));
+    case 6: return g_hiz6.Load(int3(q, 0));
+    default: return g_hiz7.Load(int3(q, 0));
+    }
+}
 struct VSOut
 {
     float4 pos : SV_Position;
@@ -2287,6 +2312,26 @@ float4 ps_ssr(VSOut i) : SV_Target
     float3 P = view_pos(uv0, z);
     float3 V = normalize(P);
     float3 R = reflect(V, N);
+    // net603 (по SSSR, AMD FidelityFX): матовое отражение - луч не зеркальный, а по распределению GGX шероховатости:
+    // полу-вектор - выборка GGX (своя на пиксель и кадр), TAA кадров сводит выборки в размытое отражение. Было - одно
+    // зеркальное направление на любой шероховатости, только ослабленное: на матовом - резкое «зеркало», без размытия
+    if (g_p4.y > 0.5 && rough > 0.08)
+    {
+        const float x1 = frac(52.9829189 * frac(dot(float2(p) + 3.1 + 7.13 * g_p2.y, float2(0.06711056, 0.00583715))));
+        const float x2 = frac(52.9829189 * frac(dot(float2(p) + 11.7 + 3.71 * g_p2.y, float2(0.00583715, 0.06711056)))) *
+                         g_p4.z;
+        const float al = rough * rough;
+        const float cos_t = sqrt((1.0 - x2) / (1.0 + (al * al - 1.0) * x2));
+        const float sin_t = sqrt(max(1.0 - cos_t * cos_t, 0.0));
+        const float phi = 6.2831853 * x1;
+        const float3 up = abs(N.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+        const float3 T = normalize(cross(up, N));
+        const float3 B = cross(N, T);
+        const float3 H = normalize(T * (sin_t * cos(phi)) + B * (sin_t * sin(phi)) + N * cos_t);
+        const float3 Rg = reflect(V, H);
+        if (dot(Rg, N) > 0.05)
+            R = Rg;
+    }
     if (R.z < -0.2) // к камере - на экране того, что отражается, нет
     {
         if (dbg > 0.5) // фиолетовый: луч к камере
@@ -2299,7 +2344,62 @@ float4 ps_ssr(VSOut i) : SV_Target
     float hit_t = -1.0;
     float2 hit_uv = 0;
     float prev_t = 0.0;
-    [loop] for (int s = 1; s <= steps; ++s)
+    // net604: обход по Hi-Z (McGuire-Mara 2014 + пирамида ближней z): шаги по пикселям экрана вдоль проекции луча, 1/z -
+    // линейно по пути; шаг 2^L пикселей, если весь шаг перед ближайшей поверхностью клеток уровня L - дальше и крупнее,
+    // иначе мельче; на уровне 0 - попадание с толщиной. Дальние лучи (лужи, мокрый асфальт) - за ~десятки обращений вместо
+    // 24 равных шагов по 40 м (пропуски тонкого, «лесенка» вдали)
+    const int hiz_levels = int(g_p4.w + 0.5);
+    if (hiz_levels > 0)
+    {
+        float tmax = g_p.z;
+        if (R.z < 0.0)
+            tmax = min(tmax, (O.z - 0.25) / -R.z);
+        const float3 E = O + R * tmax;
+        const float k0 = 1.0 / O.z, k1 = 1.0 / E.z;
+        const float2 P0 = to_uv(O) * g_screen.xy;
+        const float2 dP = to_uv(E) * g_screen.xy - P0;
+        const float plen = max(abs(dP.x), abs(dP.y));
+        if (plen >= 1.0 && tmax > 0.1)
+        {
+            const float2 sP = dP / plen;
+            const float sk = (k1 - k0) / plen;
+            const int maxL = hiz_levels - 1;
+            float d = 1.0 + j;
+            int L = 0;
+            [loop] for (int it = 0; it < 128 && d < plen; ++it)
+            {
+                const float dn = min(d + float(1 << L), plen);
+                const float2 Pc = P0 + sP * d, Pn = P0 + sP * dn;
+                if (any(Pn < 0.0) || any(Pn >= g_screen.xy))
+                    break;
+                const float zc = 1.0 / (k0 + sk * d), zn = 1.0 / (k0 + sk * dn);
+                const float zfar = max(zc, zn), znear = min(zc, zn);
+                if (L > 0)
+                {
+                    const float zmin = min(hiz_at(int2(Pc) >> L, L), hiz_at(int2(Pn) >> L, L));
+                    if (zfar < zmin)
+                    {
+                        d = dn;
+                        L = min(L + 1, maxL);
+                    }
+                    else
+                        --L;
+                    continue;
+                }
+                const float zs = g_hiz0.Load(int3(int2(Pn), 0));
+                if (zs < 1e5 && zfar >= zs && znear - zs < g_p2.x * (1.0 + 0.02 * zs))
+                {
+                    hit_uv = Pn * g_screen.zw;
+                    hit_t = length(view_pos(hit_uv, zn) - O);
+                    break;
+                }
+                d = dn;
+                if (zfar < zs)
+                    L = min(1, maxL);
+            }
+        }
+    }
+    [loop] for (int s = 1; s <= steps && hiz_levels == 0; ++s)
     {
         float k = (float(s) - 1.0 + j) / float(steps);
         float t = k * k * g_p.z; // чаще у начала
@@ -2355,10 +2455,172 @@ float4 ps_ssr(VSOut i) : SV_Target
     // net479: замещение, а не прибавка - отражение окружения (небо) в кадре уже есть с той же долей Френеля:
     // кадр * (1 - a) + отражение * a; цвет металла - в оттенке
     float f = max(dot(brdf, float3(0.3333, 0.3333, 0.3333)), 1e-4);
-    float a = saturate(f * w * g_p.x * (1.0 + wet * g_p4.x)); // net483: мокрое - сильнее
+    // net483: мокрое - сильнее; net615: усиление - для плёнки (частично мокрое), у лужи (мокрое 1) - без усиления:
+    // вода - Френель 0,02-0,04, иначе лужа светлая, как зеркало при ярком свете
+    float a = saturate(f * w * g_p.x * (1.0 + wet * (1.0 - wet) * 4.0 * g_p4.x));
     return float4(c * (brdf / f), a);
 }
 )";
+
+// net604: пирамида Hi-Z для SSR - ближняя z вида (min) по 2x2; мип 0 - из rt_Position (небо 0 и худ < 0,3 - 1e6:
+// луч над ними проходит)
+constexpr char kHizSource[] = R"(
+cbuffer DGHiz
+{
+    uint4 g_hz; // xy - размер приёмника
+};
+Texture2D<float>   g_hsrc;
+RWTexture2D<float> g_hdst;
+[numthreads(8, 8, 1)]
+void cs_hiz0(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_hz.xy))
+        return;
+    const float z = g_hsrc.Load(int3(id.xy, 0));
+    g_hdst[id.xy] = z < 0.3 ? 1e6 : z;
+}
+[numthreads(8, 8, 1)]
+void cs_hiz_down(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_hz.xy))
+        return;
+    uint w, h;
+    g_hsrc.GetDimensions(w, h);
+    const int2 lim = int2(w, h) - 1;
+    const int2 s = int2(id.xy) * 2;
+    float z = min(min(g_hsrc.Load(int3(min(s, lim), 0)), g_hsrc.Load(int3(min(s + int2(1, 0), lim), 0))),
+                  min(g_hsrc.Load(int3(min(s + int2(0, 1), lim), 0)), g_hsrc.Load(int3(min(s + int2(1, 1), lim), 0))));
+    // нечётный край источника - и третий ряд/столбец (иначе он не попадёт ни в одну клетку)
+    if ((w & 1u) && id.x == g_hz.x - 1u)
+        z = min(z, min(g_hsrc.Load(int3(min(s + int2(2, 0), lim), 0)), g_hsrc.Load(int3(min(s + int2(2, 1), lim), 0))));
+    if ((h & 1u) && id.y == g_hz.y - 1u)
+        z = min(z, min(g_hsrc.Load(int3(min(s + int2(0, 2), lim), 0)), g_hsrc.Load(int3(min(s + int2(1, 2), lim), 0))));
+    g_hdst[id.xy] = z;
+}
+)";
+
+struct HizState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IPipelineState> pso0, pso_down;
+    RefCntAutoPtr<IShaderResourceBinding> srb0, srb_down;
+    RefCntAutoPtr<IBuffer> cb;
+    RefCntAutoPtr<ITexture> tex[8]; // уровень - своя текстура
+    Uint32 w{}, h{}, levels{};
+};
+HizState g_hiz;
+
+bool hiz_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kHizSource;
+    ci.Desc.ShaderType = SHADER_TYPE_COMPUTE;
+    const auto make = [&](const char* entry, RefCntAutoPtr<IPipelineState>& pso, RefCntAutoPtr<IShaderResourceBinding>& srb) {
+        ci.Desc.Name = entry;
+        ci.EntryPoint = entry;
+        RefCntAutoPtr<IShader> cs;
+        RefCntAutoPtr<IDataBlob> log;
+        dg_create_shader(dev, ci, &cs, &log);
+        if (!cs)
+        {
+            Msg("! dg: shader '%s' failed: %s", entry,
+                log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+            return false;
+        }
+        ComputePipelineStateCreateInfo pci;
+        pci.PSODesc.Name = entry;
+        pci.PSODesc.PipelineType = PIPELINE_TYPE_COMPUTE;
+        pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+        pci.pCS = cs;
+        dev->CreateComputePipelineState(pci, &pso);
+        if (pso)
+            pso->CreateShaderResourceBinding(&srb, true);
+        return pso && srb;
+    };
+    BufferDesc bd;
+    bd.Name = "dg hiz constants";
+    bd.Size = 16;
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_hiz.cb);
+    return g_hiz.cb && make("cs_hiz0", g_hiz.pso0, g_hiz.srb0) && make("cs_hiz_down", g_hiz.pso_down, g_hiz.srb_down);
+}
+
+// пирамида этого кадра из rt_Position; 0 - нет (SSR - обычным маршем)
+Uint32 hiz_build(IRenderDevice* dev, IDeviceContext* ctx, ITexture* position)
+{
+    if (!g_hiz.tried)
+    {
+        g_hiz.tried = true;
+        g_hiz.ok = hiz_create(dev);
+        Msg("%s dg: pass hi-z %s", g_hiz.ok ? "*" : "!", g_hiz.ok ? "ready" : "failed");
+    }
+    if (!g_hiz.ok)
+        return 0;
+    const TextureDesc& pd = position->GetDesc();
+    if (!g_hiz.tex[0] || g_hiz.w != pd.Width || g_hiz.h != pd.Height)
+    {
+        for (auto& t : g_hiz.tex)
+            t.Release();
+        Uint32 levels = 1;
+        while (levels < 8 && (std::max(pd.Width, pd.Height) >> levels) >= 8)
+            ++levels;
+        for (Uint32 i = 0; i < levels; ++i)
+        {
+            TextureDesc td;
+            td.Name = "dg hi-z level";
+            td.Type = RESOURCE_DIM_TEX_2D;
+            td.Width = std::max(pd.Width >> i, 1u);
+            td.Height = std::max(pd.Height >> i, 1u);
+            td.MipLevels = 1;
+            td.Format = TEX_FORMAT_R32_FLOAT;
+            td.Usage = USAGE_DEFAULT;
+            td.BindFlags = BIND_SHADER_RESOURCE | BIND_UNORDERED_ACCESS;
+            dev->CreateTexture(td, nullptr, &g_hiz.tex[i]);
+            if (!g_hiz.tex[i])
+            {
+                g_hiz.tex[0].Release();
+                return 0;
+            }
+        }
+        g_hiz.w = pd.Width, g_hiz.h = pd.Height, g_hiz.levels = levels;
+        Msg("* dg: hi-z %ux%u, %u levels", pd.Width, pd.Height, levels);
+    }
+    const auto run = [&](IPipelineState* pso, IShaderResourceBinding* srb, ITextureView* src, Uint32 lvl) {
+        const TextureDesc& d = g_hiz.tex[lvl]->GetDesc();
+        void* p = nullptr;
+        ctx->MapBuffer(g_hiz.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        const Uint32 c[4] = {d.Width, d.Height, lvl, 0};
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_hiz.cb, MAP_WRITE);
+        ctx->SetPipelineState(pso);
+        if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "DGHiz"))
+            v->Set(g_hiz.cb);
+        if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_hsrc"))
+            v->Set(src);
+        if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_hdst"))
+            v->Set(g_hiz.tex[lvl]->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
+        ctx->CommitShaderResources(srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->DispatchCompute(DispatchComputeAttribs{(d.Width + 7) / 8, (d.Height + 7) / 8, 1});
+        return true;
+    };
+    if (!run(g_hiz.pso0, g_hiz.srb0, position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE), 0))
+        return 0;
+    for (Uint32 i = 1; i < g_hiz.levels; ++i)
+        if (!run(g_hiz.pso_down, g_hiz.srb_down, g_hiz.tex[i - 1]->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE), i))
+            return 0;
+    for (Uint32 i = 0; i < g_hiz.levels; ++i)
+    {
+        StateTransitionDesc b{g_hiz.tex[i].RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE,
+            STATE_TRANSITION_FLAG_UPDATE_STATE};
+        ctx->TransitionResourceStates(1, &b);
+    }
+    return g_hiz.levels;
+}
 
 struct SsrState
 {
@@ -2505,6 +2767,8 @@ bool ssr(const SsrInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_ssr"); // net584
+    // net604: пирамида Hi-Z (вычислительный проход до рисования SSR)
+    const Uint32 hiz_levels = in.hiz ? hiz_build(dev, ctx, position) : 0;
     ctx->InvalidateState();
     const NativeRasterGuard raster(ctx);
     {
@@ -2537,6 +2801,9 @@ bool ssr(const SsrInputs& in)
             c.p3[2] = in.debug;
             c.p3[3] = in.gloss;
             c.p4[0] = in.wet_boost;
+            c.p4[1] = in.glossy ? 1.f : 0.f; // net603
+            c.p4[2] = std::clamp(in.glossy_bias, 0.1f, 1.f);
+            c.p4[3] = float(hiz_levels); // net604
             std::memcpy(p, &c, sizeof(c));
             ctx->UnmapBuffer(g_ssr.cb, MAP_WRITE);
         }
@@ -2552,6 +2819,14 @@ bool ssr(const SsrInputs& in)
     bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     bind("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     bind("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    // net604: уровни Hi-Z (без пирамиды - любая текстура: шейдер не читает)
+    for (Uint32 i = 0; i < 8; ++i)
+    {
+        char name[16];
+        xr_sprintf(name, "g_hiz%u", i);
+        ITexture* t = hiz_levels ? g_hiz.tex[std::min(i, hiz_levels - 1)].RawPtr() : position;
+        bind(name, t->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    }
     ctx->CommitShaderResources(g_ssr.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     DrawAttribs da;
     da.NumVertices = 3;
@@ -4986,8 +5261,9 @@ float cl_density(float3 q, float alt, float h, bool cheap)
     float4 n = g_cshape.SampleLevel(g_cshape_sampler, float3(q.x, q.z, alt) / g_clayer2.y, 0); // net561
     // net573: в башне форма мельче (клубы «цветной капусты», а не гладкие стены) - вторая выборка, смесь по k (не
     // масштаб по месту: он сжимал бы шум на краю башни)
+    // net611: «соты» на башнях - мелкие ячейки Уорли (канал r) второй выборки x0,4; теперь x0,7 и только fbm (g/b/a)
     if (k > 0.01)
-        n = lerp(n, g_cshape.SampleLevel(g_cshape_sampler, float3(q.x, q.z, alt) / (g_clayer2.y * 0.4), 0), k);
+        n.gba = lerp(n.gba, g_cshape.SampleLevel(g_cshape_sampler, float3(q.x, q.z, alt) / (g_clayer2.y * 0.7), 0).gba, k);
     const float fbm = n.g * 0.625 + n.b * 0.25 + n.a * 0.125;
     // net566: высота в профиле - с шумом формы (±7 % слоя): низ и верх не плоские «полки» (видимая слоистость)
     const float h_loc = (h - b_loc) / max(1.0 - b_loc, 0.1) + (fbm - 0.5) * 0.14;

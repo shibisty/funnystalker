@@ -60,6 +60,8 @@ uniform float4 dg_skin;
 uniform float4 dg_skin2;	// net489: x - разница каналов обёртки (рассеяние красного)
 // net483: мокрое (дождь) - x сила (dg_ssr_wet: шероховатость к 0,05), y усиление доли отражения (dg_ssr_wet_boost)
 uniform float4 dg_wet;
+// net607: x - режим показа слагаемых освещения (dg_light_debug); net608: y - мип куба для окружающего (dg_ambient_lod)
+uniform float4 dg_light_dbg;
 // net476 (P2): металл - из материала текстуры (.thm: 0 OrenNayar_Blin, 1 Blin_Phong, 2 Phong_Metal,
 // 3 Metal_OrenNayar + вес; в G-буфере m = (материал + вес + 0,5) / 4): чистый металл - 3, к 2 и 4 - на нет
 float dg_metal( float m )

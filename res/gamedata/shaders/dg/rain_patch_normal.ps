@@ -77,9 +77,26 @@ float	rain_wet_test( float4 tc, float2 tcJ )
 // наклоном tg = dg_rain.x (0,35 - ~20 градусов) в разные стороны, по каждому - шаги по карте дождя (сравнение глубины, как
 // тень): луч упёрся (крыша, стена, труба над ним) - закрыт. Доля открытых лучей - мокро: под высокой трубой лучи вбок
 // уходят мимо - мокро; в комнате стены и крыша закрывают всё - сухо; под дырой в потолке - мокро (вертикальный тест)
-uniform float4	dg_rain;	// x - наклон дождя tg (0 - выкл, как в ЗП)
+// net614: лужи и высыхание - x уровень луж (0..1, копится дождём, сохнет медленнее плёнки), y доля площади под
+// лужами при полном уровне, z размер пятен, м (0 - выкл: как ЗП, мокро = сила дождя), w - дождь сейчас (рябь)
+uniform float4	dg_puddle;
+float	dgp_hash( float2 p )
+{
+	p	= frac( p * float2( 0.1031, 0.1030 ) );
+	p	+= dot( p, p.yx + 33.33 );
+	return	frac( ( p.x + p.y ) * p.x );
+}
+float	dgp_noise( float2 p )
+{
+	const	float2	i	= floor( p );
+	const	float2	f	= frac( p );
+	const	float2	u	= f * f * ( 3.0 - 2.0 * f );
+	return	lerp( lerp( dgp_hash( i ), dgp_hash( i + float2( 1, 0 ) ), u.x ),
+				  lerp( dgp_hash( i + float2( 0, 1 ) ), dgp_hash( i + float2( 1, 1 ) ), u.x ), u.y );
+}
+uniform float4	dg_rain;	// x - наклон дождя tg (0 - выкл, как в ЗП); net613: y - порог hemi (0 - выкл), z - ширина
 
-float	rain_open_test( float4 P )
+float	rain_open_test( float4 P, float rnd )
 {
 	const	float	tg	= max( dg_rain.x, 0.05 );
 	const	float4	c	= mul( m_shadow, P );
@@ -94,11 +111,18 @@ float	rain_open_test( float4 P )
 	float	open	= 0;
 	[unroll] for ( int k = 0; k < 6; ++k )
 	{
-		const	float	a	= k * 1.0471976 + 0.3;
+		// net621: поворот лучей и начало шага - шум по пикселю и кадру (TAA сглаживает): иначе соседние пиксели бьют в
+		// те же тексели карты на дальних шагах - мокрое/сухое квадратами
+		const	float	a	= ( k + rnd ) * 1.0471976;
 		const	float4	dh	= cx * cos( a ) + cz * sin( a );
 		bool	hit	= false;
+		// net616: прошлая точка луча - под поверхностью карты и какая там была поверхность: шаги растут (до метров по
+		// высоте) и перескакивают слой толщины 2 м - луч из глубины этажа «проходил» сквозь крышу, низ здания мок
+		// (полосы и квадраты текселей карты на стенах). Переход «под поверхностью -> над той же поверхностью» - сквозь неё
+		bool	prev_below	= false;
+		float	prev_dsm	= 0;
 		// шаги по горизонтали 0,2 * 1,35^i м (до ~5,7 м), высота луча - шаг / tg (до ~16 м при 20 градусах)
-		float	hx	= 0.2;
+		float	hx	= 0.2 * ( 0.7 + 0.6 * frac( rnd * 7.31 ) );
 		[loop] for ( int i = 0; i < 12 && !hit; ++i )
 		{
 			const	float4	q	= c + dh * hx + cu * ( hx / tg );
@@ -111,7 +135,10 @@ float	rain_open_test( float4 P )
 			// земли считался препятствием - лучи из сухой полосы упирались в пустоту
 			const	float	dsm	= s_smap.Load( int3( uv * sm_dim, 0 ) ).x;
 			const	float	dq	= q.z / q.w;
-			hit	= dq > dsm + 1e-5 && dq - dsm < thick;
+			const	bool	below	= dq > dsm + 1e-5;
+			hit	= ( below && dq - dsm < thick ) || ( !below && prev_below && abs( dsm - prev_dsm ) < thick );
+			prev_below	= below;
+			prev_dsm	= dsm;
 		}
 		open	+= hit ? 0.0 : 1.0;
 	}
@@ -187,8 +214,25 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	//float s	= shadow_rain( PS, WorldP.xz*2 + float2(deltaX, deltaY) );
 	//float s	= shadow_rain( PS, WorldP.xz*2 );
 	float s	= rain_wet_test( PS, tcJ );	// net300
+	const	float	s_vert	= s;	// net617: открыто сверху (лужи - только здесь: под водой и крышей их нет)
+	float	dbg_open	= 0, dbg_hemi = 0, dbg_ray = 0, dbg_hk = 0;	// net619: слагаемые для dg_rain_debug
 	if ( dg_rain.x > 0.01 )	// net596, net598: косой дождь - под трубой и узким навесом мокро
-		s	= max( s, saturate( ( rain_open_test( _P ) - 0.2 ) / 0.4 ) );
+	{
+		const	float2	rpx	= tc * pos_decompression_params2.xy;
+		const	float	rnd	= frac( 52.9829189 * frac( dot( rpx, float2( 0.06711056, 0.00583715 ) ) ) + frac( timers.x * 7.13 ) * 5.588238 );
+		dbg_ray	= saturate( ( rain_open_test( _P, rnd ) - 0.2 ) / 0.4 );
+		dbg_hk	= saturate( ( saturate( gbd.hemi ) - 0.1 ) / 0.15 );	// net616: в глубине здания (hemi < 0,1) косой дождь не мочит
+		dbg_open	= dbg_ray * dbg_hk;
+		s	= max( s, dbg_open );
+	}
+	// net613: карта дождя - высоты сверху, проём в стене под потолком она не видит (луч к нему идёт под крышей - «внутри
+	// препятствия»), а косой луч в одну сторону - 1/6, ниже порога. Видимость неба (hemi, запечена xrLC) у проёма и под
+	// дырой выше, в глубине комнаты - мала: по ней - мокро у проёмов
+	if ( dg_rain.y > 0.01 )
+	{
+		dbg_hemi	= saturate( ( saturate( gbd.hemi ) - dg_rain.y ) / max( dg_rain.z, 0.01 ) );
+		s	= max( s, dbg_hemi );
+	}
 
 	//	Apply distance falloff
 	//float	fAtten = 1 - smoothstep( 10, 30, length( _P.xyz ));
@@ -196,7 +240,23 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	s	*= fAtten*fAtten;
 
 	//	Apply rain density
-	s	*= RainDensity.x;
+	// net614: RainDensity.x - мокрость (копится дождём, сохнет по погоде, r3_R_rain.cpp). Лужи - пятна шума на
+	// ровном (уровень dg_puddle.x: растут от глубоких мест шума), плёнка сохнет пятнами - сначала «высокие» места
+	float	pud	= 0;
+	if ( dg_puddle.z > 0.01 )
+	{
+		const	float2	pp	= WorldP.xz / dg_puddle.z;
+		const	float	pn	= dgp_noise( pp ) * 0.5 + dgp_noise( pp * 2.03 + 17.1 ) * 0.3 + dgp_noise( pp * 4.1 + 5.3 ) * 0.2;
+		// net623: пятнами сохнет только открытое сверху; мокрое сбоку (косой дождь, hemi: под водой, под крышей у проёма)
+		// - ровно, без рисунка шума: иначе под водой пятна «луж» на дне
+		const	float	att	= fAtten * fAtten;
+		s	= max( s_vert * att * saturate( RainDensity.x * 1.6 - ( 1.0 - pn ) * 0.6 ),
+				   max( dbg_open, dbg_hemi ) * att * RainDensity.x );
+		pud	= s_vert * saturate( ( WorldN.y - 0.9 ) / 0.07 ) * saturate( ( pn - ( 1.0 - dg_puddle.x * dg_puddle.y ) ) / 0.06 );
+		s	= max( s, pud );
+	}
+	else
+		s	*= RainDensity.x;
 
 	float fIsUp = -dot( Ldynamic_dir.xyz, _N.xyz );
 	s *= saturate(fIsUp*10+(10*0.5)+0.5);
@@ -228,6 +288,8 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 //	float WeaponAttenuation = smoothstep( 1.0, 1.1, length( _P.xyz ));
 	float WeaponAttenuation = smoothstep( 0.8, 0.9, length( _P.xyz ));
 	float ApplyNormalCoeff = s * WeaponAttenuation;
+	if ( dg_puddle.z > 0.01 )
+		ApplyNormalCoeff	*= saturate( dg_puddle.w * 4.0 );	// net614: рябь и струи - только пока идёт дождь
 
 	float3 water = waterSplash*(fIsUp*ApplyNormalCoeff);
 
@@ -239,11 +301,21 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	
 	//return float4(water.xyz,1); // holger
 
+	_N = lerp( _N, mul( m_V, float3( 0, 1, 0 ) ), pud );	// net614: лужа - ровное зеркало
 	_N += water.xyz;
 
 	_N = normalize(_N);
 
-	s *= dot(D.xyz, float3(0.33, 0.33, 0.33));
+	s = max( s * dot(D.xyz, float3(0.33, 0.33, 0.33)), pud );	// net614: лужа блестит при любом альбедо
+	// net619: dg_rain_debug - одно слагаемое мокрого в полную силу (мокрое - тёмное): 1 открыто сверху (карта дождя),
+	// 2 косой дождь, 3 по hemi, 4 лужи, 5 мокрость погоды (RainDensity.x) без масок
+	if ( dg_rain.w > 0.5 )
+	{
+		const	int	dm	= int( dg_rain.w + 0.5 );
+		// net620: 6 - лучи косого дождя без hemi, 7 - множитель hemi косого дождя
+		s	= dm == 1 ? s_vert : dm == 2 ? dbg_open : dm == 3 ? dbg_hemi : dm == 4 ? pud : dm == 6 ? dbg_ray : dm == 7 ? dbg_hk : RainDensity.x;
+		_N	= normalize( gbd.N );
+	}
 //	s *= 0.5*fIsUp+0.5;
 
 	return float4(_N,s);

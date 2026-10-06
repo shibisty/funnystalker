@@ -128,6 +128,9 @@ void CRender::level_Load(IReader* fs)
 void CRender::level_Unload()
 {
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    r_rain.dg_sorted_smap.destroy(); // net617
+#endif
 
     if (!RHost().HasLevel())
         return;

@@ -47,9 +47,109 @@ static int facetable[6][4] =
 };
 }
 
+#ifdef XR_RENDER_DG
+// net614: мокрость и лужи копятся дождём и сохнут по погоде (время мира, с - видна перемотка). Плёнка: намокает за
+// 10 мин игры при сильном дожде, сохнет за dg_wet_time ч на солнце (ночью и в пасмурно - втрое дольше, ветер
+// ускоряет); лужи - наполняются за 40 мин, сохнут втрое дольше плёнки. Загрузка / время назад - по дождю сейчас
+float g_dg_wet = 0.f, g_dg_puddle = 0.f, g_dg_rain_now = 0.f;
+Fmatrix g_dg_rain_proj = Fidentity; // net624
+bool g_dg_rain_valid = false;
+namespace
+{
+double s_dg_wet_time = -1.0;
+void dg_wet_update()
+{
+    const auto& e = RHost().Environment().Descriptor();
+    const float rain = std::clamp(e.rain_density, 0.f, 1.f);
+    g_dg_rain_now = rain;
+    const double t = e.world_seconds;
+    if (ps_dg_wet_time <= 0.f)
+    {
+        g_dg_wet = g_dg_puddle = rain; // выкл - как ЗП
+        s_dg_wet_time = t;
+        return;
+    }
+    if (s_dg_wet_time < 0.0 || t < s_dg_wet_time - 1.0)
+    {
+        g_dg_wet = g_dg_puddle = rain > 0.05f ? 1.f : 0.f;
+        s_dg_wet_time = t;
+        return;
+    }
+    const float dt = float(t - s_dg_wet_time);
+    s_dg_wet_time = t;
+    if (rain > 0.02f)
+    {
+        g_dg_wet += dt * rain / 600.f;
+        g_dg_puddle += dt * rain / 2400.f;
+    }
+    else
+    {
+        const Fvector& to_sun_from = e.celestial ? e.sky_sun_dir : e.sun_dir; // ОТ солнца
+        const float elev = std::clamp(-to_sun_from.y * 3.f, 0.f, 1.f);
+        const float sun = std::clamp((e.sun_color.x + e.sun_color.y + e.sun_color.z) / 3.f, 0.f, 1.f) * elev;
+        const float k = (1.f / 3.f + sun * 2.f / 3.f) + 0.05f * std::max(e.world_wind_speed, 0.f);
+        const float h = ps_dg_wet_time * 3600.f;
+        g_dg_wet -= dt * k / h;
+        g_dg_puddle -= dt * k / (h * 3.f);
+    }
+    g_dg_wet = std::clamp(g_dg_wet, 0.f, 1.f);
+    g_dg_puddle = std::clamp(g_dg_puddle, 0.f, g_dg_wet > 0.f ? 1.f : 0.f);
+}
+} // namespace
+#endif
+
+#ifdef XR_RENDER_DG
+// net625: лужа в точке - тот же рисунок, что rain_patch_normal.ps (dgp_hash / dgp_noise, 3 октавы, порог по уровню)
+namespace
+{
+float dgp_frac(float x) { return x - std::floor(x); }
+float dgp_hash(float px, float py)
+{
+    px = dgp_frac(px * 0.1031f);
+    py = dgp_frac(py * 0.1030f);
+    const float d = px * (py + 33.33f) + py * (px + 33.33f);
+    px += d;
+    py += d;
+    return dgp_frac((px + py) * px);
+}
+float dgp_noise(float x, float y)
+{
+    const float ix = std::floor(x), iy = std::floor(y);
+    const float fx = x - ix, fy = y - iy;
+    const float ux = fx * fx * (3.f - 2.f * fx), uy = fy * fy * (3.f - 2.f * fy);
+    const float a = dgp_hash(ix, iy), b = dgp_hash(ix + 1.f, iy);
+    const float c = dgp_hash(ix, iy + 1.f), d = dgp_hash(ix + 1.f, iy + 1.f);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+}
+} // namespace
+#endif
+
+float CRender::PuddleAt(const Fvector& P)
+{
+#ifdef XR_RENDER_DG
+    if (ps_dg_wet_time <= 0.f || ps_dg_puddles <= 0.f || g_dg_puddle <= 0.f)
+        return 0.f;
+    const float s = std::max(ps_dg_puddle_size, 0.1f);
+    const float x = P.x / s, y = P.z / s;
+    const float pn = dgp_noise(x, y) * 0.5f + dgp_noise(x * 2.03f + 17.1f, y * 2.03f + 17.1f) * 0.3f +
+        dgp_noise(x * 4.1f + 5.3f, y * 4.1f + 5.3f) * 0.2f;
+    return std::clamp((pn - (1.f - g_dg_puddle * ps_dg_puddles)) / 0.06f, 0.f, 1.f);
+#else
+    (void)P;
+    return 0.f;
+#endif
+}
+
 void render_rain::init()
 {
     rain_factor = RHost().Environment().Descriptor().rain_density;
+#ifdef XR_RENDER_DG
+    dg_wet_update();
+    rain_factor = std::max(g_dg_wet, g_dg_puddle); // net614: после дождя - сохнет, проход мокрого идёт дальше
+    // net617: элемент глубины для воды и стёкол в карте дождя - создаётся здесь (главный поток, не в calculate)
+    if (ps_dg_rain_water && !dg_sorted_smap._get() && RHost().HasLevel())
+        dg_sorted_smap.create("def_shaders\\def_vertex", "water\\water_water");
+#endif
 
     o.active  = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
     o.active &= rain_factor >= EPS_L;
@@ -286,10 +386,25 @@ void render_rain::calculate()
 #ifdef XR_RENDER_DG
         if (ps_r3_rain_dynamic == 0)
             dsgraph.o.spatial_types = 0;
+        // net617: вода и стёкла - в карту дождя (под водой дно не мокнет и луж нет)
+        if (ps_dg_rain_water && dg_sorted_smap._get())
+            dsgraph.o.sorted_smap = dg_sorted_smap->E[SE_R2_SHADOW]._get();
+        // net620: разбор - раз в ~10 с: есть ли элемент и сколько прозрачной статики попало в карту дождя
+        static u32 s_dbg_frame = 0;
+        const bool dbg_log = (++s_dbg_frame % 600) == 1;
+        dsgraph.o.sorted_smap_log = dbg_log && ps_dg_rain_debug > 0; // net621
 #endif
 
         // Fill the database
         dsgraph.build_subspace();
+#ifdef XR_RENDER_DG
+        if (dbg_log && ps_dg_rain_debug > 0) // net622: строка разбора - только при показе
+            Msg("~ dg: rain smap: camera [%.1f %.1f %.1f], res %u, water elem %s (shader %s), transparent statics %u, static passes %u",
+                RHost().View().vCameraPosition.x, RHost().View().vCameraPosition.y, RHost().View().vCameraPosition.z,
+                RImplementation.o.rain_smapsize, dsgraph.o.sorted_smap ? "ok" : "none",
+                dg_sorted_smap._get() ? "ok" : "none", dsgraph.o.sorted_smap_count,
+                u32(dsgraph.mapNormalPasses[0][0].size()));
+#endif
     }
 
     // Finalize & Cleanup

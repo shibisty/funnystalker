@@ -538,7 +538,12 @@ void CRenderTarget::dg_fog_dispatch()
                 f.epi_sun_side = 1.f;
             else if (project(Fvector().invert(L), f.epi_sun_uv[0], f.epi_sun_uv[1]))
                 f.epi_sun_side = -1.f;
-            f.epi_strength = ps_dg_epi;
+            // net610: усиление dg_epi > 1 - для низкого солнца (вечер, тусклые лучи); днём солнце в воздухе и так яркое -
+            // при высоте (синус) от dg_epi_high усиление сходит к 1, иначе в 10-13 ч сцена в молочной пелене
+            float epi = ps_dg_epi;
+            if (epi > 1.f && ps_dg_epi_high > 0.f)
+                epi = 1.f + (epi - 1.f) * (1.f - std::clamp(L.y / ps_dg_epi_high, 0.f, 1.f));
+            f.epi_strength = epi;
             f.epi_contrast = ps_dg_epi_contrast; // net592
             f.epi_slices = unsigned(ps_dg_epi_slices);
             f.epi_samples = unsigned(ps_dg_epi_samples);
@@ -913,6 +918,18 @@ void CRenderTarget::phase_combine()
 
         RCache.set_c("m_v2w", RHost().View().mInvView);
         RCache.set_c("L_ambient", ambclr);
+#ifdef XR_RENDER_DG
+        // net624: завеса капель у краёв крыш - вид -> карта дождя, сила, дождь сейчас, время, дальность; цвет, шаги
+        {
+            Fmatrix m_rain;
+            m_rain.mul(g_dg_rain_proj, RHost().View().mInvView);
+            RCache.set_c("m_dg_rain", m_rain);
+            const bool on = g_dg_rain_valid && ps_dg_curtain > 0.f && g_dg_rain_now > 0.02f && ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
+            RCache.set_c("dg_curtain", on ? ps_dg_curtain : 0.f, g_dg_rain_now, std::fmod(RHost().Frame().fTimeGlobal, 1000.f),
+                std::max(ps_dg_curtain_dist, 1.f));
+            RCache.set_c("dg_curtain2", fogclr.x, fogclr.y, fogclr.z, float(std::clamp(ps_dg_curtain_steps, 4, 64)));
+        }
+#endif
 
         RCache.set_c("Ldynamic_color", sunclr);
         RCache.set_c("Ldynamic_dir", sundir);
@@ -977,6 +994,9 @@ void CRenderTarget::phase_combine()
         s.gloss = ps_dg_ssr_gloss;
         s.wet = ps_dg_ssr_wet;
         s.wet_boost = ps_dg_ssr_wet_boost;
+        s.glossy = ps_dg_ssr_glossy > 0.f; // net603
+        s.glossy_bias = ps_dg_ssr_glossy;
+        s.hiz = ps_dg_ssr_hiz != 0; // net604
         s.frame = RHost().Frame().dwFrame;
         if (dg::ssr(s))
             RCache.Invalidate();

@@ -41,6 +41,7 @@ CEffect_Rain::CEffect_Rain()
     state = stIdle;
 
     snd_Ambient.create("ambient" DELIMITER "rain", st_Effect, sg_Undefined);
+    snd_Roof.create("ambient" DELIMITER "rainonroof", st_Effect, sg_Undefined); // net625
 
     p_create();
 }
@@ -48,6 +49,7 @@ CEffect_Rain::CEffect_Rain()
 CEffect_Rain::~CEffect_Rain()
 {
     snd_Ambient.destroy();
+    snd_Roof.destroy(); // net625
 
     // Cleanup
     p_destroy();
@@ -170,16 +172,38 @@ void CEffect_Rain::OnFrame()
         snd_Ambient.play(0, sm_Looped);
         snd_Ambient.set_position(Fvector().set(0, 0, 0));
         snd_Ambient.set_range(source_offset, source_offset * 2.f);
+        snd_Roof.play(0, sm_Looped); // net625
+        snd_Roof.set_position(Fvector().set(0, 0, 0));
+        snd_Roof.set_range(source_offset, source_offset * 2.f);
+        snd_Roof.set_volume(0.f);
         break;
     case stWorking:
         if (factor < EPS_L)
         {
             state = stIdle;
             snd_Ambient.stop();
+            snd_Roof.stop(); // net625
             return;
         }
         break;
     }
+
+#ifndef _EDITOR
+    // net625: крыша над головой - луч вверх от камеры по статике (до 40 м) раз в 0,2 с; сглаживание ~0,5 с. Под крышей
+    // дождь тише (x0,35, слышен через проёмы - hemi), по крыше - барабан, чем ниже крыша - тем громче
+    roof_timer -= Device.fTimeDelta;
+    if (roof_timer <= 0.f)
+    {
+        roof_timer = 0.2f;
+        float range = 40.f;
+        const Fvector up = { 0.f, 1.f, 0.f };
+        collide::rq_result RQ;
+        IGameObject* E = g_pGameLevel->CurrentViewEntity();
+        const bool hit = g_pGameLevel->ObjectSpace.RayPick(Device.vCameraPosition, up, range, collide::rqtStatic, RQ, E);
+        roof_target = hit ? std::clamp(1.2f - RQ.range / 30.f, 0.3f, 1.f) : 0.f;
+    }
+    roof_factor += (roof_target - roof_factor) * std::clamp(Device.fTimeDelta * 2.f, 0.f, 1.f);
+#endif
 
     // ambient sound
     if (snd_Ambient._feedback())
@@ -187,7 +211,9 @@ void CEffect_Rain::OnFrame()
         // Fvector sndP;
         // sndP.mad (Device.vCameraPosition,Fvector().set(0,1,0),source_offset);
         // snd_Ambient.set_position(sndP);
-        snd_Ambient.set_volume(_max(0.1f, factor) * hemi_factor);
+        snd_Ambient.set_volume(_max(0.1f, factor) * hemi_factor * (1.f - 0.65f * std::min(roof_factor * 1.4f, 1.f)));
+    if (snd_Roof._feedback()) // net625
+        snd_Roof.set_volume(_max(0.1f, factor) * roof_factor * 0.9f);
     }
 }
 

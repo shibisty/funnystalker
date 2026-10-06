@@ -123,6 +123,12 @@ struct render_main : public i_render_phase
     void render() override;
 };
 
+#ifdef XR_RENDER_DG
+extern float g_dg_wet, g_dg_puddle, g_dg_rain_now; // net614: r3_R_rain.cpp
+extern Fmatrix g_dg_rain_proj; // net624: мир -> карта дождя (r3_rendertarget_draw_rain.cpp)
+extern bool g_dg_rain_valid;
+#endif
+
 struct render_rain : public i_render_phase
 {
     render_rain() : i_render_phase("rain_render") {}
@@ -135,6 +141,9 @@ struct render_rain : public i_render_phase
     light RainLight;
     u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
     float rain_factor{ 0.0f };
+#ifdef XR_RENDER_DG
+    ref_shader dg_sorted_smap; // net617: элемент глубины для воды и стёкол в карте дождя (освобождается в level_Unload)
+#endif
 };
 
 // Почему солнце выключено или включено - одной строкой и только на изменение.
@@ -658,6 +667,7 @@ private:
 public:
     [[nodiscard]] u32 step_variant() const { return m_step_variant; }
     [[nodiscard]] bool step_pair_active() const { return m_step_pair != 0; } // net431
+    float PuddleAt(const Fvector& world_pos) override; // net625: r3_R_rain.cpp (вне XR_RENDER_DG: R4/GL - 0)
 #ifdef XR_RENDER_DG
     // net437 (B4, DG (д'), dg_plan.md 3.8): TAA. taa_begin (rp_sync, после отсечения) сдвигает проекцию вида на
     // долю пикселя (Холтон 2, 3 по 8 кадрам), taa_end (конец Render) возвращает её и запоминает прошлый кадр.
