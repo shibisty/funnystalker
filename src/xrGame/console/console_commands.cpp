@@ -91,6 +91,8 @@ extern int g_auto_ammo_unload;
 extern int g_p2_respawn_at_start; // net129, game_sv_single.cpp
 extern float g_sdk_throw_speed;   // net130, xrGame.cpp
 extern float g_hud_switch_speed;  // net258, player_hud.cpp
+extern int g_cam_trace; // net676, ActorCameras.cpp
+extern float g_hud_reload_speed;  // net651, player_hud.cpp
 extern int g_hud_fast_switch;     // net258, player_hud.cpp
 extern int g_net_car_delay;       // net262, Car.cpp
 
@@ -2600,6 +2602,8 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_mv_smooth", &ph_console::ph_mv_smooth, 0.f, 0.5f);
     CMD4(CCC_Integer, "ph_mv_grace", &ph_console::ph_mv_grace, 0, 20);
     CMD4(CCC_Float, "ph_mv_water", &ph_console::ph_mv_water, 0.f, 1.f); // net249
+    CMD4(CCC_Float, "ph_mv_radius", &ph_console::ph_mv_radius, 0.f, 0.35f); // net656
+    CMD4(CCC_Integer, "ph_mv_fake", &ph_console::ph_mv_fake, 0, 4); // net662, net664
     CMD4(CCC_Integer, "ph_car_wheel_fix", &ph_console::ph_car_wheel_fix, 0, 1); // net253
     CMD1(CCC_PHIterations, "ph_iterations");
 
@@ -2646,6 +2650,8 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "g_sdk_throw_speed", &g_sdk_throw_speed, 0.5f, 60.f);
     // net258: смена оружия как в CS2 - скорость достать/убрать и мгновенное убирание
     CMD4(CCC_Float, "hud_switch_speed", &g_hud_switch_speed, 1.f, 4.f);
+    CMD4(CCC_Float, "hud_reload_speed", &g_hud_reload_speed, 0.5f, 3.f); // net651
+    CMD4(CCC_Integer, "cam_trace", &g_cam_trace, 0, 3000); // net676: замер камеры на N кадров
     CMD4(CCC_Integer, "hud_fast_switch", &g_hud_fast_switch, 0, 1);
     // net461: покачивание камеры в ритм шагов (фаза - анимация ног, как у звука шагов) и оружие в том же ритме
     CMD4(CCC_Integer, "cam_bob", &g_cam_bob, 0, 1);

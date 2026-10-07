@@ -73,7 +73,8 @@ public:
     explicit CSoundRender_CoreM(CSoundManager& p) : CSoundRender_Core(p) {}
     ~CSoundRender_CoreM() override;
 
-    void _initialize_devices_list() override { bPresent = true; } // устройство выбирается при открытии
+    // net626: список snd_device - устройства вывода miniaudio (было - перечисление OpenAL); открытие - по имени
+    void _initialize_devices_list() override;
     void _initialize() override;
     void _clear() override;
     void release_device() override;

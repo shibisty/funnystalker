@@ -365,7 +365,26 @@ Fvector cmDir [6] = { { 1.f, 0.f, 0.f }, {-1.f, 0.f, 0.f }, { 0.f, 1.f,  0.f }, 
 
 void light::Export(light_Package& package)
 {
-    if (flags.bShadow)
+    bool shadow = flags.bShadow;
+#ifdef XR_RENDER_DG
+    // net669: тень - только ближним и заметным. Замер net668 (07.10 14:21, Затон): видимых с тенью 15-50 за кадр, почти
+    // все - части омни (6 карт на лампу) дальше 40 м, меньше 3 % экрана, карты 128 - тени там не видно, а цена - отсев
+    // сцены и запись карты на каждую (rp_lights 9,6 мс ЦП). Дальше dg_light_shadow_dist от края объёма или мельче
+    // dg_light_shadow_screen - как источник без тени (один объём, без карт)
+    if (shadow && ps_dg_light_shadow_dist > 0.f && !flags.bHudMode)
+    {
+        const Fvector& cam = RHost().View().vCameraPosition;
+        const float d = cam.distance_to(position);
+        const float tan_half = std::tan(deg2rad(RHost().View().fFOV) * 0.5f);
+        const float scr = range / std::max(d * tan_half, 0.1f);
+        if (d - range > ps_dg_light_shadow_dist || scr < ps_dg_light_shadow_screen)
+        {
+            shadow = false;
+            dg_noshadow_frame = RHost().Frame().dwFrame; // net671
+        }
+    }
+#endif
+    if (shadow)
     {
         switch (flags.type)
         {
@@ -431,6 +450,11 @@ void light::Export(light_Package& package)
         case IRender_Light::SPOT: package.v_spot.push_back(this); break;
         }
     }
+}
+
+bool light::shadow_now() const // net671
+{
+    return flags.bShadow && dg_noshadow_frame != RHost().Frame().dwFrame;
 }
 
 void light::set_attenuation_params(float a0, float a1, float a2, float fo)

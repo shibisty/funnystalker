@@ -347,6 +347,15 @@ int ps_dg_epi_slices = 512, ps_dg_epi_samples = 256, ps_dg_epi_steps = 64; // ne
 float ps_dg_fog_ambient = 0.5f; // сила окружающего света в тумане
 float ps_dg_fog_far = 400.f; // дальность сетки, м; net534: 150 -> 400 (тень солнца c3 достаёт на 390-640 м вперёд)
 float ps_dg_fog_strength = 1.f; // сила наложения в сборке
+float ps_dg_fog_aerial = 1.f; // net639: воздушная перспектива (рассеяние не меньше цвета тумана x (1 - T))
+float ps_dg_fog_aerial_sat = 0.35f; // net640: насыщенность цвета добора (0 - серый, 1 - цвет тумана)
+float ps_dg_dew = 1.f, ps_dg_dew_time = 1.f; // net640: роса/иней - сила; часов до полной росы
+float ps_dg_sky_land = 1.f; // net641: холмы куба неба не закрывать атмосферой и облаками
+float ps_dg_fog_mist = 0.06f, ps_dg_fog_mist_height = 3.f, ps_dg_fog_mist_light = 2.f; // net643: дымка над водой - плотность у воды (1/м), толщина (м)
+float ps_dg_motes = 1.f, ps_dg_motes_cell = 0.12f, ps_dg_motes_density = 0.08f, ps_dg_motes_dist = 10.f,
+      ps_dg_motes_size = 0.003f, ps_dg_motes_contrast = 4.f; // net644: искры в луче
+float ps_dg_motes_motion = 1.f, ps_dg_motes_cap = 1.5f; // net646: гасить в движении; предел яркости пылинки
+int ps_dg_sky_land_debug = 0;
 float ps_dg_fog_blend = 0.15f; // net498: доля нового кадра в накоплении (1 - без накопления)
 // net501: неоднородность плотности (шум в мире) и снос ветром погоды
 float ps_dg_fog_noise = 0.6f; // сила шума: 0 - ровный, 1 - клочья до нуля
@@ -423,6 +432,16 @@ float ps_dg_clouds_cache = 1.f;
 int ps_r3_rain_dynamic = 0; // net596: карта дождя и с динамикой (вороны, НПС оставляли сухое пятно), 0 - только статика
 float ps_dg_curtain = 1.f, ps_dg_curtain_dist = 12.f; // net624: завеса капель у краёв крыш: сила, дальность, м
 int ps_dg_curtain_steps = 32; // net625: было 24
+float ps_dg_ssgi = 1.f, ps_dg_ssgi_radius = 3.f, ps_dg_ssgi_thick = 0.5f; // net630: SSGI
+int ps_dg_ssgi_rays = 6, ps_dg_ssgi_steps = 10, ps_dg_ssgi_debug = 0;
+int ps_dg_ssgi_half = 1; // net634
+float ps_dg_probe = 1.f, ps_dg_probe_albedo = 0.35f, ps_dg_probe_sky = 1.f; // net632: зонды отражённого света
+int ps_dg_probe_budget = 64, ps_dg_probe_debug = 0; // net636: 64 (лучи в фоне, net635)
+float ps_dg_probe_lights = 1.f; // net633: источники в зондах
+// net685: альбедо статики с экрана для зондов (окружение E1): учить, образцов за кадр, лог; множитель альбедо
+int ps_dg_albedo_learn = 1, ps_dg_albedo_samples = 256, ps_dg_albedo_debug = 0;
+float ps_dg_albedo_gain = 1.f;
+float ps_dg_probe_fade = 1.f; // net636 (net637: 1 с): проявление и перетекание зондов, с
 int ps_dg_rain_debug = 0; // net619: показ слагаемых мокрого
 int ps_dg_rain_water = 1; // net617: вода и стёкла в карте дождя
 float ps_dg_wet_time = 2.f; // net614: часов игры до высыхания плёнки на солнце (0 - как ЗП: мокро = дождь)
@@ -451,6 +470,23 @@ bool g_dg_sky_ready = false; // net537: таблица неба этого ка�
 float g_dg_sky[8] = {}; // net537: xyz - на солнце, w - доля; яркость, готово
 bool g_dg_fog_ready = false; // net491: итог тумана этого кадра есть (ставит phase_combine, читает константа dg_fog)
 float ps_dg_ssr_water = 1.f; // net480: SSR на воде - сила, 0 - выкл
+// net666: вода по толщине (water.ps): поглощение по каналам, рассеяние толщи, преломление, каустика
+float ps_dg_water = 1.f; // 0 - прежняя вода
+float ps_dg_light_shadow_dist = 25.f; // net669: тень источника - ближе этого (м от края объёма), 0 - всем
+float ps_dg_light_shadow_screen = 0.04f; // net669: и крупнее этой доли половины высоты экрана
+float ps_dg_water_turbidity = 1.5f; // множитель поглощения (net667: болото - мутнее)
+float ps_dg_water_refract = 1.f;
+float ps_dg_water_caustics = 0.4f; // net673: было 1 - слишком ярко
+float ps_dg_water_surface = 0.3f; // доля текстуры поверхности (прежний вид)
+int ps_dg_portal_dbg = 0; // net683: 1 без HOM порталов, 2 без SSA/затухания порталов, 4 лог отброшенных порталов
+int ps_dg_water_debug = 0; // 1 путь в воде, 2 каустика, 3 пропускание
+// net667: болотная вода (снимки Днестра и торфяного пруда) - синий гаснет быстрее всего (растворённая органика),
+// затем красный: дно уходит в жёлто-зелёный, толща - зеленовато-грязная
+Fvector ps_dg_water_absorb = {0.75f, 0.42f, 1.25f}; // 1/м
+Fvector ps_dg_water_color = {0.07f, 0.085f, 0.035f}; // цвет толщи
+float ps_dg_water_algae = 0.35f; // net667: покрытие тины на поверхности (0 - нет)
+float ps_dg_water_weeds = 0.6f; // net667: водоросли на дне
+float ps_dg_water_algae_size = 6.f; // net667: размер пятен, м
 float ps_dg_pbr_env = 1.f; // net477: сила отражения окружения (кубы неба)
 int ps_dg_light_debug = 0; // net607: показ слагаемых освещения
 float ps_dg_ambient_lod = 0.f; // net608: мип куба окружения для окружающего света (размытие по полусфере)
@@ -1160,7 +1196,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_pbr_metal_diffuse", &ps_dg_pbr_metal_diffuse, 0.f, 1.f)); // net476
     CV.push_back(RenderCVar::F("dg_pbr_env", &ps_dg_pbr_env, 0.f, 8.f)); // net477
     CV.push_back(RenderCVar::I("dg_pbr_ref", &ps_dg_pbr_ref, 0, 1)); // net606
-    CV.push_back(RenderCVar::I("dg_light_debug", &ps_dg_light_debug, 0, 8)); // net607
+    CV.push_back(RenderCVar::I("dg_light_debug", &ps_dg_light_debug, 0, 9)); // net607 (net639: 9 - туман)
     CV.push_back(RenderCVar::F("dg_ambient_lod", &ps_dg_ambient_lod, 0.f, 5.f)); // net608
     CV.push_back(RenderCVar::F("dg_ssr", &ps_dg_ssr, 0.f, 4.f)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_rough", &ps_dg_ssr_rough, 0.05f, 1.f)); // net478
@@ -1204,6 +1240,23 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_fog_ambient", &ps_dg_fog_ambient, 0.f, 4.f)); // net491
     CV.push_back(RenderCVar::F("dg_fog_far", &ps_dg_fog_far, 20.f, 500.f)); // net491
     CV.push_back(RenderCVar::F("dg_fog_strength", &ps_dg_fog_strength, 0.f, 4.f)); // net491
+    CV.push_back(RenderCVar::F("dg_fog_aerial", &ps_dg_fog_aerial, 0.f, 4.f)); // net639
+    CV.push_back(RenderCVar::F("dg_fog_aerial_sat", &ps_dg_fog_aerial_sat, 0.f, 1.f)); // net640
+    CV.push_back(RenderCVar::F("dg_dew", &ps_dg_dew, 0.f, 2.f)); // net640
+    CV.push_back(RenderCVar::F("dg_dew_time", &ps_dg_dew_time, 0.05f, 12.f)); // net640
+    CV.push_back(RenderCVar::F("dg_sky_land", &ps_dg_sky_land, 0.f, 1.f)); // net641
+    CV.push_back(RenderCVar::F("dg_fog_mist", &ps_dg_fog_mist, 0.f, 0.5f)); // net643
+    CV.push_back(RenderCVar::F("dg_fog_mist_height", &ps_dg_fog_mist_height, 0.3f, 30.f)); // net643
+    CV.push_back(RenderCVar::F("dg_fog_mist_light", &ps_dg_fog_mist_light, 0.f, 20.f)); // net649
+    CV.push_back(RenderCVar::F("dg_motes", &ps_dg_motes, 0.f, 20.f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_cell", &ps_dg_motes_cell, 0.03f, 1.f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_density", &ps_dg_motes_density, 0.f, 1.f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_dist", &ps_dg_motes_dist, 1.f, 40.f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_size", &ps_dg_motes_size, 0.0005f, 0.05f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_contrast", &ps_dg_motes_contrast, 0.f, 50.f)); // net644
+    CV.push_back(RenderCVar::F("dg_motes_motion", &ps_dg_motes_motion, 0.f, 10.f)); // net646
+    CV.push_back(RenderCVar::F("dg_motes_cap", &ps_dg_motes_cap, 0.05f, 20.f)); // net646
+    CV.push_back(RenderCVar::I("dg_sky_land_debug", &ps_dg_sky_land_debug, 0, 1)); // net641
     CV.push_back(RenderCVar::F("dg_fog_blend", &ps_dg_fog_blend, 0.02f, 1.f)); // net498
     CV.push_back(RenderCVar::F("dg_fog_noise", &ps_dg_fog_noise, 0.f, 1.f)); // net501
     CV.push_back(RenderCVar::F("dg_fog_noise_size", &ps_dg_fog_noise_size, 2.f, 500.f)); // net501
@@ -1251,7 +1304,25 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_rain_hemi", &ps_dg_rain_hemi, 0.f, 1.f)); // net613
     CV.push_back(RenderCVar::F("dg_wet_time", &ps_dg_wet_time, 0.f, 48.f)); // net614
     CV.push_back(RenderCVar::I("dg_rain_water", &ps_dg_rain_water, 0, 1)); // net617
-    CV.push_back(RenderCVar::I("dg_rain_debug", &ps_dg_rain_debug, 0, 7)); // net619
+    CV.push_back(RenderCVar::I("dg_rain_debug", &ps_dg_rain_debug, 0, 8)); // net619 (net640: 8 - роса)
+    CV.push_back(RenderCVar::F("dg_ssgi", &ps_dg_ssgi, 0.f, 8.f)); // net630
+    CV.push_back(RenderCVar::F("dg_ssgi_radius", &ps_dg_ssgi_radius, 0.2f, 20.f)); // net630
+    CV.push_back(RenderCVar::F("dg_ssgi_thick", &ps_dg_ssgi_thick, 0.02f, 4.f)); // net630
+    CV.push_back(RenderCVar::I("dg_ssgi_rays", &ps_dg_ssgi_rays, 1, 32)); // net630
+    CV.push_back(RenderCVar::I("dg_ssgi_steps", &ps_dg_ssgi_steps, 2, 64)); // net630
+    CV.push_back(RenderCVar::I("dg_ssgi_debug", &ps_dg_ssgi_debug, 0, 1)); // net630
+    CV.push_back(RenderCVar::I("dg_ssgi_half", &ps_dg_ssgi_half, 0, 1)); // net634
+    CV.push_back(RenderCVar::F("dg_probe", &ps_dg_probe, 0.f, 8.f)); // net632
+    CV.push_back(RenderCVar::F("dg_probe_albedo", &ps_dg_probe_albedo, 0.f, 1.f)); // net632
+    CV.push_back(RenderCVar::F("dg_probe_sky", &ps_dg_probe_sky, 0.f, 4.f)); // net632
+    CV.push_back(RenderCVar::I("dg_probe_budget", &ps_dg_probe_budget, 1, 512)); // net632
+    CV.push_back(RenderCVar::I("dg_probe_debug", &ps_dg_probe_debug, 0, 3)); // net632
+    CV.push_back(RenderCVar::F("dg_probe_lights", &ps_dg_probe_lights, 0.f, 8.f)); // net633
+    CV.push_back(RenderCVar::F("dg_probe_fade", &ps_dg_probe_fade, 0.f, 5.f)); // net636
+    CV.push_back(RenderCVar::I("dg_albedo_learn", &ps_dg_albedo_learn, 0, 1)); // net685
+    CV.push_back(RenderCVar::I("dg_albedo_samples", &ps_dg_albedo_samples, 16, 2048)); // net685
+    CV.push_back(RenderCVar::I("dg_albedo_debug", &ps_dg_albedo_debug, 0, 2)); // net685
+    CV.push_back(RenderCVar::F("dg_albedo_gain", &ps_dg_albedo_gain, 0.f, 4.f)); // net685
     CV.push_back(RenderCVar::F("dg_curtain", &ps_dg_curtain, 0.f, 10.f)); // net624
     CV.push_back(RenderCVar::F("dg_curtain_dist", &ps_dg_curtain_dist, 1.f, 40.f)); // net624
     CV.push_back(RenderCVar::I("dg_curtain_steps", &ps_dg_curtain_steps, 4, 64)); // net624
@@ -1301,10 +1372,28 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_fog_iso", &ps_dg_fog_iso, 0.f, 1.f)); // net522
     CV.push_back(RenderCVar::I("dg_fog_indoor_map", &ps_dg_fog_indoor_map, 0, 1024)); // net523
     CV.push_back(RenderCVar::F("dg_fog_indoor_ambient", &ps_dg_fog_indoor_ambient, 0.f, 1.f)); // net521
-    CV.push_back(RenderCVar::I("dg_fog_debug", &ps_dg_fog_debug, 0, 3)); // net518, net519: 2 - каскады цветом; net528: 3 - только источники
+    CV.push_back(RenderCVar::I("dg_fog_debug", &ps_dg_fog_debug, 0, 4)); // net650: 4 - только дымка над водой // net518, net519: 2 - каскады цветом; net528: 3 - только источники
     CV.push_back(RenderCVar::F("dg_skin_rough", &ps_dg_skin_rough, 0.f, 1.f)); // net486
     CV.push_back(RenderCVar::F("dg_skin_spec", &ps_dg_skin_spec, 0.f, 2.f)); // net486
     CV.push_back(RenderCVar::F("dg_ssr_water", &ps_dg_ssr_water, 0.f, 4.f)); // net480
+    CV.push_back(RenderCVar::F("dg_water", &ps_dg_water, 0.f, 1.f)); // net666
+    CV.push_back(RenderCVar::F("dg_light_shadow_dist", &ps_dg_light_shadow_dist, 0.f, 500.f)); // net669
+    CV.push_back(RenderCVar::F("dg_light_shadow_screen", &ps_dg_light_shadow_screen, 0.f, 1.f)); // net669
+    CV.push_back(RenderCVar::F("dg_water_turbidity", &ps_dg_water_turbidity, 0.f, 20.f)); // net666
+    CV.push_back(RenderCVar::F("dg_water_refract", &ps_dg_water_refract, 0.f, 5.f)); // net666
+    CV.push_back(RenderCVar::F("dg_water_caustics", &ps_dg_water_caustics, 0.f, 5.f)); // net666
+    CV.push_back(RenderCVar::F("dg_water_surface", &ps_dg_water_surface, 0.f, 1.f)); // net666
+    CV.push_back(RenderCVar::I("dg_water_debug", &ps_dg_water_debug, 0, 3)); // net666
+    CV.push_back(RenderCVar::I("dg_portal_dbg", &ps_dg_portal_dbg, 0, 7)); // net683
+    CV.push_back(RenderCVar::F("dg_water_algae", &ps_dg_water_algae, 0.f, 1.f)); // net667
+    CV.push_back(RenderCVar::F("dg_water_weeds", &ps_dg_water_weeds, 0.f, 1.f)); // net667
+    CV.push_back(RenderCVar::F("dg_water_algae_size", &ps_dg_water_algae_size, 0.5f, 50.f)); // net667
+    {
+        Fvector lo{0.f, 0.f, 0.f}, hi{10.f, 10.f, 10.f};
+        CV.push_back(RenderCVar::V3("dg_water_absorb", &ps_dg_water_absorb, lo, hi)); // net666
+        hi.set(1.f, 1.f, 1.f);
+        CV.push_back(RenderCVar::V3("dg_water_color", &ps_dg_water_color, lo, hi)); // net666
+    }
     CV.push_back(RenderCVar::F("dg_adapt_bright", &ps_dg_adapt_bright, 0.05f, 10.f)); // net473
     CV.push_back(RenderCVar::F("dg_adapt_dark", &ps_dg_adapt_dark, 0.05f, 30.f)); // net473
     CV.push_back(RenderCVar::I("dg_dlss", &ps_dg_dlss, 0, 1)); // net443

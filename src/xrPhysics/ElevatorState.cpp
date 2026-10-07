@@ -142,6 +142,9 @@ void CElevatorState::UpdateStNearUp()
         m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / 3.f &&
         m_ladder->BeforeLadder(m_character, 0.1f))
         SwitchState(clbClimbingDown);
+    // net656: правило net654 (падает у верха - подхватить спуском) убрано: скорость тела у Jolt-актёра на верху
+    // подъёма - от шага лазания, правило срабатывало сразу после 3 -> 1 (лог 07.10 06:36: петля 3 -> 1 -> 4 -> 3
+    // десятки секунд на y -3,14, выбраться наверх нельзя)
     float dist = m_ladder->DDUpperP(m_character, d);
     if (dist - m_character->FootRadius() > out_dist)
         SwitchState((clbNoLadder));
@@ -171,7 +174,10 @@ void CElevatorState::UpdateStClimbingDown()
     Fvector ca;
     ca.set(m_character->ControlAccel());
     float control_a = to_mag_and_dir(ca);
-    if (!fis_zero(to_ax) && !fis_zero(control_a) &&
+    // net654: при взгляде круто вниз (спуск сверху) направление «вперёд» по курсу камеры не определено - управление
+    // уходит вбок (лог 07.10 06:16: взгляд [0.08,-1,0], управление под 45° к нормали) и спуск сразу обрывался в
+    // Depart, петля 1 -> 4 -> 5 -> 1. Уход вбок - только когда взгляд не круто вниз
+    if (!fis_zero(to_ax) && !fis_zero(control_a) && m_character->CamDir().y > -0.7f &&
         abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < M_SQRT1_2)
         SwitchState(clbDepart);
     if (m_ladder->AxDistToLowerP(m_character) - m_character->FootRadius() < stop_climbing_dist)
@@ -322,6 +328,22 @@ void CElevatorState::Depart()
     if (m_ladder && ClimbingState())
         SwitchState(clbDepart);
 }
+// net656: выход наверх - направление на площадку (от лестницы, по горизонтали) и сколько ступням до верхней точки
+// по оси (больше нуля - ниже неё)
+bool CElevatorState::TopExit(Fvector& fwd, float& below)
+{
+    if (!m_ladder || !m_character || (m_state != clbNearUp && m_state != clbClimbingUp))
+        return false;
+    fwd.set(m_ladder->Norm());
+    fwd.invert();
+    fwd.y = 0.f;
+    if (fwd.square_magnitude() < 1.0e-6f)
+        return false;
+    fwd.normalize();
+    below = m_ladder->AxDistToUpperP(m_character);
+    return true;
+}
+
 void CElevatorState::GetLeaderNormal(Fvector& dir)
 {
     if (!m_ladder)

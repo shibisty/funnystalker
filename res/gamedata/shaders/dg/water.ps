@@ -94,6 +94,72 @@ float4 dg_water_ssr( float3 Pv, float3 Nv, float2 px )
 }
 #endif
 
+#if defined(DG_GBUFFER2) && defined(NEED_SOFT_WATER) && defined(USE_SOFT_WATER)
+// net666: вода по толщине. Прежняя вода - полупрозрачная одинаково (дно видно чётко на любой глубине, у берега - та же
+// муть, что посередине). Теперь вода сама сводит дно со снимком непрозрачного ($user$dg_scene): путь луча в воде -
+// по z дна из G-буфера, поглощение по каналам (Бер-Ламберт: красный гаснет первым), рассеяние толщи (свет неба и
+// солнца цветом воды) растёт с путём, преломление - сдвиг выборки дна по волнам, каустика - свет сквозь волны на дне.
+#include "dg_noise.h"
+uniform float4	dg_water;	// x вкл, y мутность (множитель поглощения), z преломление, w каустика
+uniform float4	dg_water2;	// rgb поглощение, 1/м; w - доля текстуры поверхности (прежний вид воды)
+uniform float4	dg_water3;	// rgb цвет толщи (рассеяние); w отладка: 1 - путь в воде, 2 - каустика, 3 - пропускание
+uniform float4	dg_water4;	// net667: x покрытие тины на поверхности, y водоросли на дне, z размер пятен, м
+
+// net667: болотная вода - тина (плавающие пятна, жёлто-зелёные, у берега и на мелком гуще) и водоросли на дне
+// (тёмные пряди вдоль течения). Шум в мире - пятна не плывут за камерой; без текстур
+float dg_algae_mask( float2 p, float shore, out float tone )
+{
+	const float s = 1.0 / max( dg_water4.z, 0.5 );
+	float n = xn_fbm3( float3( p * s, 0.0 ), 4, 101u, int3( 0, 0, 0 ), 1u, 0.55 ) * 0.5 + 0.5;
+	// край пятна рваный: мелкий шум
+	float e = xn_perlin3( float3( p * s * 7.0, 3.0 ), 102u, int3( 0, 0, 0 ) ) * 0.08;
+	tone = xn_perlin3( float3( p * s * 2.3, 5.0 ), 103u, int3( 0, 0, 0 ) ) * 0.5 + 0.5;
+	float th = 1.0 - dg_water4.x * 0.55; // покрытие 0..1 -> порог
+	return smoothstep( th, th + 0.06, n + e + shore * 0.22 );
+}
+
+// водоросли на дне: пряди вытянуты вдоль своего направления (меняется пятнами), гуще на мелком
+float dg_weeds_mask( float2 p )
+{
+	float a = xn_perlin3( float3( p * 0.05, 9.0 ), 104u, int3( 0, 0, 0 ) ) * 3.1416;
+	float2 dir = float2( cos( a ), sin( a ) );
+	float2 q = float2( dot( p, dir ), dot( p, float2( -dir.y, dir.x ) ) );
+	float strand = xn_perlin3( float3( q.x * 0.6, q.y * 9.0, 1.0 ), 105u, int3( 0, 0, 0 ) ) * 0.5 + 0.5;
+	float patch = xn_fbm3( float3( p * 0.12, 2.0 ), 3, 106u, int3( 0, 0, 0 ), 1u, 0.5 ) * 0.5 + 0.5;
+	return smoothstep( 0.55, 0.75, strand ) * smoothstep( 0.45, 0.6, patch );
+}
+
+// расстояние до границы ячеек Вороного (F2 - F1): тонкие линии; точки ячеек плавают по кругу
+float dg_caustic_layer( float2 p, float t, uint seed )
+{
+	float2 i = floor( p ), f = frac( p );
+	float d1 = 8.0, d2 = 8.0;
+	[unroll] for ( int y = -1; y <= 1; ++y )
+	[unroll] for ( int x = -1; x <= 1; ++x )
+	{
+		int2 c = int2( i ) + int2( x, y );
+		uint h = xn_hash( uint( c.x ), uint( c.y ), 0u, seed );
+		float2 r = float2( xn_unit( h ), xn_unit( xn_hash( h, 7u, 13u, seed ) ) );
+		float2 o = 0.5 + 0.4 * sin( t + 6.2831 * r );
+		float d = length( float2( x, y ) + o - f );
+		if ( d < d1 ) { d2 = d1; d1 = d; }
+		else if ( d < d2 ) d2 = d;
+	}
+	return d2 - d1;
+}
+
+float dg_caustics( float2 p, float t )
+{
+	// net673: было - ровная сетка ярких линий по всему дну (видео 07.10 14:59: «соты» на дне лужи). Линии тоньше,
+	// яркость пятнами (шум), два слоя складываются, а не берутся по минимуму
+	float e1 = dg_caustic_layer( p * 1.7, t * 0.9, 11u );
+	float e2 = dg_caustic_layer( p * 2.3 + 0.37, -t * 0.7, 23u );
+	float c = pow( saturate( 1.0 - e1 * 9.0 ), 4.0 ) * 0.6 + pow( saturate( 1.0 - e2 * 9.0 ), 4.0 ) * 0.4;
+	float patch = saturate( xn_perlin3( float3( p * 0.35, t * 0.05 ), 31u, int3( 0, 0, 0 ) ) * 0.9 + 0.45 );
+	return c * patch;
+}
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 // Pixel
 
@@ -181,6 +247,72 @@ float4 main( vf I ) : SV_Target
 	float4 _P = 	float4( gbd.P, gbd.mtl );
 	float waterDepth = _P.z-I.tctexgen.z;
 
+	bool dg_wat = false;
+#if defined(DG_GBUFFER2)
+	if ( dg_water.x > 0 ) // net666: вода по толщине - дно сводим сами, вывод непрозрачный
+	{
+		dg_wat = true;
+		float3 Pv = mul( m_V, float4( I.v2point + eye_position, 1 ) );
+		float zs = max( Pv.z, 0.05 );
+		float zb0 = gbd.P.z;
+		// преломление: сдвиг выборки дна по наклону волн, у берега (тонкий слой) - без, вдали - меньше
+		float thick0 = zb0 > 0.01 ? max( zb0 - zs, 0 ) : 50.0;
+		float2 off = Nw.xz * ( dg_water.z * 0.04 ) * saturate( thick0 * 2.0 ) / ( 1.0 + zs * 0.05 );
+		float2 uvr = PosTc + off;
+		float zb = s_position.SampleLevel( smp_nofilter, uvr, 0 ).z;
+		// сдвиг попал на то, что перед водой (берег, ноги, лодка), или за экран - без сдвига
+		if ( any( uvr < 0.0 ) || any( uvr > 1.0 ) || ( zb > 0.01 && zb < zs ) )
+		{
+			uvr = PosTc;
+			zb = zb0;
+		}
+		const bool has_bottom = zb > 0.01;
+		// путь луча в воде, м (по лучу взгляда от поверхности до дна); дна нет (небо) - глубоко
+		float L = has_bottom ? max( ( zb / zs - 1.0 ) * length( Pv ), 0.0 ) : 60.0;
+		float3 T = exp( -dg_water2.rgb * dg_water.y * L );
+		float3 bottom = s_scene.SampleLevel( smp_rtlinear, uvr, 0 ).rgb;
+		// net667: водоросли на дне - тёмно-зелёные пряди (до ~2,5 м глубины), видны сквозь толщу
+		float3 Pw_s = eye_position + I.v2point;
+		float3 Pw_b = eye_position + I.v2point * ( has_bottom ? zb / zs : 1.0 );
+		float under = max( Pw_s.y - Pw_b.y, 0.0 );
+		if ( dg_water4.y > 0 && has_bottom )
+		{
+			float w = dg_weeds_mask( Pw_b.xz ) * dg_water4.y * saturate( 1.0 - under / 2.5 ) * saturate( under * 4.0 );
+			float3 weed = float3( 0.10, 0.17, 0.04 ) * ( dot( bottom, 0.333 ) * 1.6 + 0.08 );
+			bottom = lerp( bottom, weed, saturate( w ) );
+		}
+		// каустика: точка дна в мире, сдвиг к солнцу на глубину под поверхностью; ярче на мелком, гаснет с глубиной
+		float sun_up = saturate( -L_sun_dir_w.y );
+		float2 cp = Pw_b.xz + L_sun_dir_w.xz / max( -L_sun_dir_w.y, 0.2 ) * under;
+		float caus = has_bottom ? dg_caustics( cp, timers.x * 1.3 ) : 0.0;
+		caus *= dg_water.w * sun_up * saturate( under * 5.0 ) * exp( -under * 0.5 );
+		bottom *= 1.0 + caus * dot( L_sun_color.rgb, 0.333 ) * 2.0;
+		// толща светится цветом воды: свет неба и солнца, рассеянный по пути
+		float3 amb = L_hemi_color.rgb + L_sun_color.rgb * sun_up * 0.5;
+		float3 under_c = bottom * T + dg_water3.rgb * amb * ( 1.0 - T ) * water_intensity.r;
+		// поверхность: отражение (небо, SSR) по Френелю воды и текстура воды долей dg_water2.w
+		float F = 0.02 + 0.98 * pow( 1.0 - saturate( dot( Nw, -v2point ) ), 5.0 );
+		float k = saturate( max( dg_water2.w, F ) + dg_ssr_mix );
+		final = lerp( under_c, final, k );
+		// net667: тина на поверхности - непрозрачная, без отражения; освещение - как у текстуры воды (I.c0)
+		if ( dg_water4.x > 0 )
+		{
+			float tone;
+			float shore = has_bottom ? saturate( 1.0 - under / 1.5 ) : 0.0;
+			float m = dg_algae_mask( Pw_s.xz + Navg.xy * 0.05, shore, tone );
+			float3 alg = lerp( float3( 0.20, 0.25, 0.07 ), float3( 0.44, 0.50, 0.15 ), tone );
+			final = lerp( final, alg * I.c0.rgb * 2.0, m );
+		}
+		alpha = 1;
+		if ( dg_water3.w > 0.5 )
+		{
+			final = dg_water3.w < 1.5 ? saturate( L / 10.0 ).xxx
+				: ( dg_water3.w < 2.5 ? float3( caus, caus, 0 ) : T );
+		}
+	}
+#endif
+	if ( !dg_wat )
+	{
 	//	water fog
 	float  fog_exp_intens = -4.0h;
 	float fog	= 1-exp(fog_exp_intens*waterDepth);
@@ -190,6 +322,7 @@ float4 main( vf I ) : SV_Target
 	alpha 		= min(alpha, saturate(waterDepth));
 
 	alpha 		= max (fog, alpha);
+	}
 
 	//	Leaves
 	half4	leaves	= s_leaves.Sample( smp_base, I.tbase);

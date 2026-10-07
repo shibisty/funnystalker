@@ -13,12 +13,8 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrSound
-    NAME "Core\\OpenAL"
+    NAME "Core\\Null"
     FILES
-    OpenALDeviceList.cpp
-    OpenALDeviceList.h
-    SoundRender_CoreA.cpp
-    SoundRender_CoreA.h
     SoundRender_CoreNull.cpp
     SoundRender_CoreNull.h
     SoundRender_Params.h
@@ -59,14 +55,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrSound
-    NAME "Effects\\OpenAL"
-    FILES
-    SoundRender_EffectsA_EAX.cpp
-    SoundRender_EffectsA_EAX.h
-)
-
-target_sources_grouped(
-    TARGET xrSound
     NAME "Emitter"
     FILES
     SoundRender_Emitter.cpp
@@ -96,7 +84,6 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Kernel"
     FILES
-    guids.cpp
     Sound.cpp
     Sound.h
     SoundRender.h
@@ -104,7 +91,6 @@ target_sources_grouped(
     stdafx.h
 )
 
-set_source_files_properties(guids.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 target_sources_grouped(
     TARGET xrSound
@@ -156,14 +142,6 @@ target_sources_grouped(
     SoundRender_Target.h
 )
 
-target_sources_grouped(
-    TARGET xrSound
-    NAME "Target\\OpenAL"
-    FILES
-    SoundRender_TargetA.cpp
-    SoundRender_TargetA.h
-)
-
 target_include_directories(xrSound
     PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
@@ -177,7 +155,6 @@ target_link_libraries(xrSound
     xrAPI
     xrCDB
     xrMaterialSystem
-    OpenAL::OpenAL
     Ogg::Ogg
     Vorbis::Vorbis
     Vorbis::VorbisFile

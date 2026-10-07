@@ -14,6 +14,31 @@
 
 CSoundRender_CoreM::~CSoundRender_CoreM() { release_device(); }
 
+// net626: список snd_device - устройства вывода miniaudio (было - перечисление OpenAL в CoreA). Пусто - только
+// «устройство по умолчанию»; звук всё равно пробует открыться (bPresent).
+void CSoundRender_CoreM::_initialize_devices_list()
+{
+    std::vector<std::string> names;
+    const bool ok = sound_mixer::list_devices(names);
+    auto& devices = Parent.GetDevicesList();
+    for (auto& token : devices)
+    {
+        pstr tokenName = const_cast<pstr>(token.name);
+        xr_free(tokenName);
+    }
+    devices.clear();
+    devices.reserve(names.size() + 1);
+    for (size_t i = 0; i < names.size(); ++i)
+        devices.emplace_back(xr_strdup(names[i].c_str()), int(i));
+    devices.emplace_back(nullptr, -1);
+    Msg("* SOUND: miniaudio: %u output device(s)%s", u32(names.size()), ok ? "" : " (no audio system)");
+    for (size_t i = 0; i < names.size(); ++i)
+        Msg("  %u. %s", u32(i + 1), names[i].c_str());
+    if (snd_device_id >= names.size())
+        snd_device_id = 0;
+    bPresent = true;
+}
+
 void CSoundRender_CoreM::_initialize()
 {
     ZoneScoped;

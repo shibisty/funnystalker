@@ -12,15 +12,14 @@
 | `snd_backend` | Что это |
 |---|---|
 | `miniaudio` | **По умолчанию** (net223). Свой микшер: реверб по геометрии уровня, эхо громких звуков снаружи, окклюзия с ФНЧ, задержка звука с расстоянием, оглушение, вывод 5.1/7.1. |
-| `openal` | Как в оригинале: OpenAL Soft + EAX. Реверб — пресеты среды (EAX), без эха, оглушения и ФНЧ окклюзии. |
 | `null` | Без устройства. Звуки симулируются, ИИ их слышит (сервер `-headless`, `-nosound`). |
 
-- Не открылся выбранный — берётся следующий: miniaudio → openal → null.
-  В логе: `* SOUND: backend miniaudio` или `* SOUND: backend openal (wanted miniaudio)`.
+- Не открылся выбранный — null. В логе: `* SOUND: backend miniaudio` или `* SOUND: backend null (wanted miniaudio)`.
+- net626: бэкенд OpenAL (OpenAL Soft + EAX) убран. `snd_backend openal` в старых `user.ltx` открывает miniaudio.
+  Список `snd_device` — устройства вывода miniaudio (в лог при старте: `* SOUND: miniaudio: N output device(s)`).
 - Смена — `snd_backend <имя>` и `snd_restart`, работает и на загруженном
   уровне: играющие звуки продолжаются.
-- Значение хранится в `user.ltx`. Если там уже записано `snd_backend openal`,
-  новое умолчание его не перекрывает — поменяйте вручную.
+- Значение хранится в `user.ltx`.
 
 ---
 

@@ -87,31 +87,58 @@
 |---|---|
 | `xrCore` | память, строки, файловая система, `xrJobs` — граф кадра со стадиями и зависимостями |
 | `xrEngine` | устройство, кадр, консоль, уровень, ввод; контракты рендера в `Include/` |
-| `Layers/` | рендеры: R2 (r2/r2.5), R4 (r3/r4, DX11), GL; переключение на загруженном уровне (`doc/renderer-hot-switch.md`); новый рендер DG (Diligent Engine) — в работе |
+| `Layers/` | рендеры: R2 (r2/r2.5), R4 (r3/r4, DX11), GL, null (сервер); переключение на загруженном уровне (`doc/renderer-hot-switch.md`). **DG** (`-rdg`, Diligent Engine поверх DX11) — свой набор шейдеров `gamedata/shaders/dg`: G-буфер с линейной глубиной, TAA, DLSS-SR/DLAA, GTAO, AgX и экспозиция по гистограмме, PBR-lite (GGX, металл), SSR, вода с поглощением и каустикой, 4 каскада солнца с кэшем и контактные тени, атмосфера Hillaire, объёмные облака, объёмный туман и эпиполярные лучи, зонды отражённого света и SSGI (`doc/dg_plan.md`) |
 | `xrNetServer` | транспорт на GameNetworkingSockets (надёжный и ненадёжный каналы), клиент и сервер протокола |
 | `xrGame` | игра: A-Life, ИИ, актёр, инвентарь, UI; `mp/` — многопользовательская модель |
-| `xrSound` | звук: два бэкенда — OpenAL Soft и miniaudio (свой микшер), переключаются `snd_backend` + `snd_restart` прямо на уровне, без устройства — null (сервер); файлы `.ogg` (libvorbis), `.wav`/`.flac`/`.mp3` (декодеры miniaudio), моно, стерео, квадро, 5.1, 7.1; параметры звука без обязательного конфига. План — акустика сред, эхо выстрела (`doc/sound_plan.md`) |
-| `xrPhysics`, `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles` | физика, коллизии, навигация, серверные объекты, Lua (LuaJIT + luabind), UI, частицы |
-| `xrSdk`, `editors/` | инструменты SDK, редактор погоды |
+| `xrSound` | звук: miniaudio (свой микшер; OpenAL убран, net626), без устройства — null (сервер, рассылает звук мира клиентам); `.ogg`, `.wav`, `.flac`, `.mp3`, вывод до 7.1; среда слушателя по геометрии — реверб, эхо, окклюзия, оглушение (`doc/sound_plan.md`, `doc/modding_sound.md`) |
+| `xrPhysics` | физика на Jolt (ODE в игре не используется): предметы, суставы, рэгдоллы и «сбит с ног», машины, разрушение; актёр и НПС — `CharacterVirtual` по правилам Source (ступеньки, прижатие к полу, лестницы) (`doc/physics_plan.md`, `doc/modding_physics.md`) |
+| `xrAnimation` | скелет и поза без GPU, ozz-animation |
+| `xrEngine/world` | мир без рендера: погода и условия в точке, «внутри/снаружи», ветер, одинаковые у сервера и клиентов (`doc/world_plan.md`) |
+| `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles`, `xrMaterialSystem` | коллизии, навигация, серверные объекты, Lua (LuaJIT + luabind), UI, частицы, материалы |
+| `xrSdk`, `sdk-python/`, `editors/` | SDK: движок в окне PyQt6 (`sdk-python`, `xrSdk.dll` через ctypes) — выбор и перенос объектов, спавн, погода, время, съёмка; редактор погоды |
 | `xrTests` | модульные тесты (doctest): протокол, ПДА, правила намерений, роли, строки, диагностика |
 
 ## Состояние
 
-Работает: сервер `-headless` и клиент на одной машине (проверено на ЗП и ТЧ);
-НПС и монстры на клиенте — марионетки, бой, разговор, торговля, апгрейды и
-ПДА игрока идут через сервер; сюжетные сцены ЗП проходят. Рефакторинг
-сетевого слоя (этапы R0–R6) закончен.
+На 7 октября 2026 (правки до net685):
 
-Дальше — по [`doc/roadmap.md`](doc/roadmap.md): вывод `db.actor` из мировых
-скриптов (игрок как контекст, а не глобальная переменная), звук на двух
-бэкендах, рендер DG.
+* **Мир и сеть.** Сервер `-headless` (null-рендер, без окна и звукового
+  устройства) и клиент на одной машине — проверено на ЗП и ТЧ; кооператив
+  (`/listen`): машины, лечение, сон, двери. НПС и монстры на клиенте —
+  марионетки; бой, разговор, торговля, апгрейды и ПДА идут через сервер.
+  Рефакторинг сетевого слоя (R0–R6) закончен.
+* **Физика** — Jolt у сервера и клиента; движение актёра на `CharacterVirtual`
+  доводится по прогонам (ступени, перемычки, пороги, присед в прыжке).
+* **Звук** — miniaudio с акустикой сред; план `sound_plan.md` закрыт.
+* **Рендер DG** — основная работа сейчас: ступени 1–3 `dg_plan.md` (основа,
+  DLSS, материал и атмосфера) сделаны; свет — тени источников по дальности и
+  размеру на экране; идёт ступень 5 «окружение» (зонды учат цвет стен с экрана).
+  ТЧ и ЧН на DG — после ЗП.
+* **SDK** — хост на PyQt6 с захватом мыши через Raw Input.
+
+Дальше — по [`doc/roadmap.md`](doc/roadmap.md) и [`doc/dg_plan.md`](doc/dg_plan.md):
+окружение DG (локальные отражения, защита от протечек света), кэш теней
+источников и кластерный свет, вывод `db.actor` из мировых скриптов (игрок как
+контекст, а не глобальная переменная). Известное: на трапе к люку баржи
+(Затон) на кадр-два пропадают стены за порталом сектора — отложено.
 
 ## Документация
 
 | Файл | О чём |
 |---|---|
 | [`doc/roadmap.md`](doc/roadmap.md) | дорожная карта и журнал правок (`netNNN`): замер, причина, исправление |
-| [`doc/status-2026-09-23.md`](doc/status-2026-09-23.md) | сводка: сделано, где стоим, что осталось |
+| [`doc/status-2026-10-01.md`](doc/status-2026-10-01.md) | сводка на 01.10: сделано, где стоим, что осталось (прежняя — [`status-2026-09-23.md`](doc/status-2026-09-23.md)) |
+| [`doc/dg_plan.md`](doc/dg_plan.md) | рендер DG: что устарело, что добавить, порядок ступеней, ход работ |
+| [`doc/render_plan.md`](doc/render_plan.md) | рендер: фазы кадра, конвейер ресурсов (B3), переход на Diligent (B4) |
+| [`doc/diligent_components.md`](doc/diligent_components.md) | что есть в Diligent Core/FX/Samples и что из этого брать |
+| [`doc/physics_plan.md`](doc/physics_plan.md), [`doc/modding_physics.md`](doc/modding_physics.md) | физика на Jolt: план и настройка для модов |
+| [`doc/world_plan.md`](doc/world_plan.md) | мир без рендера: погода, свет, ветер, поле облаков |
+| [`doc/fx_plan.md`](doc/fx_plan.md), [`doc/modding_fire.md`](doc/modding_fire.md) | эффекты и огонь |
+| [`doc/assets_plan.md`](doc/assets_plan.md), [`doc/modding_assets.md`](doc/modding_assets.md) | конвейер ресурсов (`xrAssets`, `*.b3`) |
+| [`doc/modding_sound.md`](doc/modding_sound.md) | звук для модов: среды, параметры, диагностика |
+| [`doc/threads_plan.md`](doc/threads_plan.md), [`doc/ui_plan.md`](doc/ui_plan.md), [`doc/xrgame_layout.md`](doc/xrgame_layout.md) | потоки, интерфейс, раскладка `xrGame` по доменам |
+| [`doc/console_commands.md`](doc/console_commands.md), [`doc/launch_params.md`](doc/launch_params.md) | консольные команды и ключи запуска |
+| [`sdk-python/README.md`](sdk-python/README.md) | SDK на PyQt6: установка, запуск, инструменты |
 | [`doc/refactor_mp.md`](doc/refactor_mp.md) | многопользовательская модель и её рефакторинг (R0–R7) |
 | [`doc/step3-network-plan.md`](doc/step3-network-plan.md) | сеть: транспорт, каналы, часы |
 | [`doc/sound_plan.md`](doc/sound_plan.md) | звук: бэкенды, форматы, акустика (S0–S7) |
@@ -151,6 +178,12 @@ xrEngine.exe -cop -headless -i -nosound -noprefetch -nosplash -start server(all/
 :: клиент (свой fsgame с отдельной папкой _appdata_client)
 xrEngine.exe -cop -nosplash -start client(127.0.0.1) -fsltx fsgame_client.ltx
 ```
+
+Рендер: `-r4` (DX11) или `-rdg` (новый рендер DG; шейдеры — `gamedata/shaders/dg`,
+кэш — `_appdata_/shader_cache/dg`), `-rgl`. SDK: `python sdk-python/main.py`
+(см. [`sdk-python/README.md`](sdk-python/README.md)). Полный список ключей —
+[`doc/launch_params.md`](doc/launch_params.md), команд консоли —
+[`doc/console_commands.md`](doc/console_commands.md).
 
 Диагностика: `-mp_diag all` (переписи сети и кадра, строки `~ diag.*`),
 `-snd_diag` (перепись звука), `-hang_ms <мс>` / `-no_hang_watchdog` (сторож

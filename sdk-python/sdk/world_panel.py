@@ -158,6 +158,17 @@ class WorldPanel(QWidget):
         weather_layout.addWidget(self._note(
             tr("Cycles come from this resource set, not from a fixed list.")))
 
+        # -- net640: состояние мира (модель мира W1-W3 и поверхности DG), раз в секунду
+        self.state_labels: dict[str, QLabel] = {}
+        self.state_box = QGroupBox(tr("World state"))
+        state_form = QFormLayout(self.state_box)
+        for key, title in (("air", "Air"), ("dew", "Dew point"), ("camera", "At camera"), ("sky", "Sky"),
+                           ("wind", "Wind"), ("surface", "Surfaces")):
+            lbl = QLabel("-")
+            lbl.setWordWrap(True)
+            self.state_labels[key] = lbl
+            state_form.addRow(tr(title), lbl)
+
         self.hint = QLabel(tr("Available once a level is running."))
         self.hint.setWordWrap(True)
 
@@ -166,6 +177,7 @@ class WorldPanel(QWidget):
         layout.addWidget(time_box)
         layout.addWidget(speed_box)
         layout.addWidget(weather_box)
+        layout.addWidget(self.state_box)
         layout.addWidget(self._build_fine_weather())
         layout.addWidget(self.hint)
         layout.addStretch(1)
@@ -299,6 +311,7 @@ class WorldPanel(QWidget):
             day, hour, minute = now
             self.time_label.setText(f"{tr('day')} {day}   {hour:02d}:{minute:02d}")
         self.rain_label.setText(f"{tr('Rain')}: {self._engine.rain_factor():.2f}")
+        self._refresh_state()
 
         # Пока override выключен, показываем живые значения окружения, чтобы
         # при включении ползунки стартовали с текущей погоды, а не с нуля.
@@ -314,6 +327,26 @@ class WorldPanel(QWidget):
                 index = self.weather.findText(current)
                 if index >= 0:
                     self.weather.setCurrentIndex(index)
+
+    def _refresh_state(self) -> None:
+        """net640: состояние мира - температура, влажность, точка росы, ветер, мокрость/роса/иней."""
+        w = self._engine.world_get() if hasattr(self._engine, "world_get") else None
+        if not w:
+            for lbl in self.state_labels.values():
+                lbl.setText("-")
+            return
+        L = self.state_labels
+        L["air"].setText(f"{w[1]:+.1f} °C,  {w[2]:.0f} %,  {w[13]:.1f} {tr('kPa')}")
+        spread = w[1] - w[3]
+        L["dew"].setText(f"{w[3]:+.1f} °C  ({tr('spread')} {spread:.1f} °C)")
+        L["camera"].setText(f"{w[11]:+.1f} °C,  {w[12]:.0f} %,  {tr('outdoor')} {w[14]:.2f}")
+        L["sky"].setText(f"{tr('day')} {w[4]:.2f},  {tr('Rain')} {w[5]:.2f},  {tr('fog')} {w[6]:.2f}")
+        L["wind"].setText(f"{w[7]:.1f} {tr('m/s')} ({tr('mean')} {w[8]:.1f}),  {w[9]:.0f}°,  {tr('gust')} {w[10]:+.2f}")
+        if w[15] > 0.5:
+            L["surface"].setText(f"{tr('wet')} {w[16]:.2f},  {tr('puddles')} {w[17]:.2f},  "
+                                 f"{tr('dew')} {w[18]:.2f},  {tr('frost')} {w[19]:.2f}")
+        else:
+            L["surface"].setText(tr("DG renderer only"))
 
     # -- действия ----------------------------------------------------------
 
@@ -383,3 +416,4 @@ class WorldPanel(QWidget):
         self.btn_weather.setText(tr("Apply"))
         self.forced.setText(tr("Instantly"))
         self.hint.setText(tr("Available once a level is running."))
+        self.state_box.setTitle(tr("World state"))

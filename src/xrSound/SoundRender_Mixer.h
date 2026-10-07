@@ -12,6 +12,8 @@
 // колбэк держит её, пока смешивает голос; главный берёт её на старт, стоп и
 // смену параметров. Кольцо - один писатель (главный), один читатель (колбэк).
 #include <cstdint>
+#include <string> // net626
+#include <vector>
 
 #include "SoundRender_Reverb.h" // net204
 #include "SoundRender_Echo.h"   // net210
@@ -128,6 +130,8 @@ struct Stats
 // считают mixer_render (тесты), sample_rate тогда обязателен.
 // net219: channels - каналы выхода: 0 - как у устройства (без устройства -
 // стерео), 2/4/6/8 - явно; прочее - стерео.
+// net626: имена устройств вывода (для snd_device; было - перечисление OpenAL). false - нет звуковой системы.
+bool list_devices(std::vector<std::string>& names);
 [[nodiscard]] Mixer* open(unsigned voices, const char* device_name, bool with_device, unsigned sample_rate,
     Info& info, const char*& error, unsigned channels = 0);
 void close(Mixer* mixer);

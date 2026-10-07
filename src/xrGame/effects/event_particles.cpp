@@ -346,6 +346,13 @@ void ensure_loaded()
             for (int i = 0, n = _GetItemCount(k.marks_list.c_str()); i < n; ++i)
                 (*k.marks)->AppendMark(_GetItem(k.marks_list.c_str(), i, tmp));
         }
+        // net628: эффекта нет в игре (ТЧ/ЧН: частицы ЗП, напр. vehiclefx\\effects\\concrete_debris_01) - без рисования
+        // этого вида, а не вылет в model_CreateParticles
+        if (k.visual.size() && !GEnv.Render->model_ParticlesExist(k.visual.c_str()))
+        {
+            Msg("! fx: event particles: no particle effect [%s] - this kind is not drawn", k.visual.c_str());
+            k.visual = "";
+        }
         if (k.visual.size() && !k.batch)
             k.batch = xr_new<SpriteBatch>(k.visual.c_str());
     }

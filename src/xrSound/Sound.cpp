@@ -1,6 +1,5 @@
 #include "stdafx.h"
 
-#include "SoundRender_CoreA.h"
 #include "SoundRender_CoreM.h"    // net201
 #include "SoundRender_CoreNull.h" // net197
 
@@ -20,9 +19,8 @@ CSoundRender_Core* make_backend(CSoundManager& manager, u32 kind)
 {
     switch (kind)
     {
-    case snd_backend_miniaudio: return xr_new<CSoundRender_CoreM>(manager);
     case snd_backend_null: return xr_new<CSoundRender_CoreNull>(manager);
-    default: return xr_new<CSoundRender_CoreA>(manager);
+    default: return xr_new<CSoundRender_CoreM>(manager); // net626: OpenAL убран - всё прочее = miniaudio
     }
 }
 
@@ -30,20 +28,20 @@ pcstr backend_name(u32 kind)
 {
     switch (kind)
     {
-    case snd_backend_miniaudio: return "miniaudio";
     case snd_backend_null: return "null";
-    default: return "openal";
+    default: return "miniaudio";
     }
 }
 
-// Не открылся - следующий: miniaudio -> openal -> null.
-u32 fallback_of(u32 kind) { return kind == snd_backend_miniaudio ? snd_backend_openal : snd_backend_null; }
+// Не открылся - следующий: miniaudio -> null (net626: OpenAL убран).
+u32 fallback_of(u32 /*kind*/) { return snd_backend_null; }
 
 u32 wanted_backend()
 {
     if (s_no_sound)
         return snd_backend_null;
-    return psSoundBackend <= snd_backend_miniaudio ? psSoundBackend : snd_backend_openal;
+    // net626: openal (0, старые user.ltx) - miniaudio
+    return psSoundBackend == snd_backend_null ? snd_backend_null : snd_backend_miniaudio;
 }
 
 void install(CSoundRender_Core* core)
@@ -53,7 +51,7 @@ void install(CSoundRender_Core* core)
 }
 
 // Открыть kind, при отказе - по цепочке. reuse - уже созданный бэкенд того же
-// рода со списком устройств (CoreA из CreateDevicesList), или nullptr.
+// рода со списком устройств (CoreM из CreateDevicesList), или nullptr.
 CSoundRender_Core* open_chain(CSoundManager& manager, u32 kind, CSoundRender_Core* reuse)
 {
     for (;;)
@@ -68,7 +66,7 @@ CSoundRender_Core* open_chain(CSoundManager& manager, u32 kind, CSoundRender_Cor
         if (!core)
         {
             core = make_backend(manager, kind);
-            install(core); // перечисление устройств OpenAL смотрит в SoundRender
+            install(core); // перечисление устройств смотрит в SoundRender
             core->_initialize_devices_list();
         }
         install(core);
@@ -95,13 +93,13 @@ void CSoundManager::CreateDevicesList()
     // net197 (S1): без устройства - null-бэкенд, а не отсутствие звука:
     // эмиттеры симулируются, события для ИИ идут (сервер -nosound/-headless).
     // Выбор snd_backend из user.ltx - позже, в Create(): список устройств
-    // (OpenAL, он же список snd_device) строится параллельно со стартом, до
-    // чтения настроек.
+    // (snd_device; net626: перечисление miniaudio, OpenAL убран) строится
+    // параллельно со стартом, до чтения настроек.
     s_no_sound = noSound;
     if (noSound)
         SoundRender = xr_new<CSoundRender_CoreNull>(*this);
     else
-        SoundRender = xr_new<CSoundRender_CoreA>(*this);
+        SoundRender = xr_new<CSoundRender_CoreM>(*this);
 
     SoundRender->_initialize_devices_list();
 
@@ -117,7 +115,7 @@ void CSoundManager::Create()
 
     // net198: бэкенд - snd_backend (user.ltx прочитан к этому моменту);
     // нет устройства или оно не открылось - null, а не тишина без событий.
-    // net201: miniaudio -> openal -> null.
+    // net201: miniaudio -> null (net626: OpenAL убран).
     env_load();
     const u32 kind = wanted_backend();
     CSoundRender_Core* core = open_chain(*this, kind, SoundRender);

@@ -214,6 +214,7 @@ struct CharacterDesc
     float padding{0.02f};
     float mass{80.f};
     float max_strength{500.f}; // Н: с какой силой толкает подвижные тела
+    float recovery{1.f}; // net656: доля проникновения, убираемая за шаг (mPenetrationRecoverySpeed)
     BodyId ignore; // своё тело в мире (прокси персонажа ODE) - его не видеть
 };
 
@@ -224,6 +225,10 @@ struct CharacterContactInfo
     u16 material{}; // материал игры
     u64 user{}; // BodyDesc::user / RigidDesc::user тела (0 у статики)
     float height{}; // высота точки касания над ступнями, м
+    // net662: сторона треугольника - нормаль грани (по обходу) . нормаль касания (к персонажу): > 0 - лицевая,
+    // < 0 - изнанка (ODE-коллайдер X-Ray изнанку треугольников не видит); 0 - не треугольник
+    float face{};
+    Fvector position{}; // net664: точка касания (мир)
     // net397: выход фильтра - касание отброшено, тело - «пройти насквозь» (труп): персонаж
     // толкает его ногами по ходу (ICharacter::update), как пинок, а не стену
     bool walk_through{};
@@ -271,10 +276,25 @@ struct CharacterResult
     u64 ground_user{};
     BodyId ground_body;
     float stepped{}; // высота подъёма ступенькой или прижатия (вниз - меньше нуля) на шаге
+    // net670: замер ступеньки - 0 не нужна (прошли), 1 нет опоры/упора (CanWalkStairs), 2 обе попытки WalkStairs не
+    // прошли, 3 прошла полная, 4 прошла низкая; stair_edge - высота кромки упора над ступнями, м
+    u8 stair{};
+    float stair_edge{};
+    u32 contacts{}, contacts_hit{}, contacts_discarded{}; // net673: активных касаний, из них со столкновением / отброшено
     bool on_ramp{}; // net274: касается пандуса (set_ramp_filter) - земля до его наклона
     static constexpr u32 max_hits = 16;
     CharacterHit hits[max_hits];
     u32 hit_count{};
+    // net679: все активные касания (и упреждающие, без столкновения: Jolt и их берёт в ограничения хода) - для замера
+    struct Contact
+    {
+        Fvector position{}, normal{};
+        float distance{};
+        u16 material{};
+        bool hit{}, discarded{}, back{}, is_static{};
+    };
+    Contact all[max_hits];
+    u32 all_count{};
 };
 
 class ICharacter

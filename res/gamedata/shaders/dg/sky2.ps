@@ -28,6 +28,9 @@ uniform float4	dg_epi;
 uniform float4	dg_clouds;		// x - сила (0 - нет облаков этого кадра); net588: y - сила рисунка, z - ячейка (км), w - высота (км)
 uniform float4	dg_clouds2;		// net588: xy - сдвиг облаков ветром (км, по модулю 48), z - период рисунка (ячеек на 48 км)
 uniform float4	screen_res;		// x, y - размер цели, zw - 1/размер
+// net641: холмы, нарисованные в кубах неба погоды ЗП у горизонта, - атмосфера и облака DG их закрывали
+// («облака натянуты на холмы»). x - сила маски (0 - выкл), y - отладка (маска пурпурным)
+uniform float4	dg_sky_land;
 // net556: луна - dg_moon: xyz на луну, w яркость (0 - нет); dg_moon_sun: xyz на солнце (фаза), w угловой радиус
 uniform float4	dg_moon;
 uniform float4	dg_moon_sun;
@@ -229,6 +232,23 @@ float4 dg_clouds_sample( float2 hpos, float3 dir )
 	return cl;
 }
 
+// net641: маска «земли в кубе»: у горизонта пиксель куба темнее неба над ним (на 0,12 выше) и менее синий - это
+// нарисованный холм/лес, не небо. Выше 0,2 и ниже -0,02 - нет
+float dg_land_mask( float3 tc0, float3 tc1, float w, float3 d )
+{
+	if ( dg_sky_land.x <= 0.0 || d.y > 0.2 || d.y < -0.02 )
+		return 0.0;
+	const float3 u0 = normalize( tc0 ) + float3( 0, 0.12, 0 );
+	const float3 u1 = normalize( tc1 ) + float3( 0, 0.12, 0 );
+	const float3 a = lerp( s_sky0.SampleLevel( smp_rtlinear, tc0, 0 ), s_sky1.SampleLevel( smp_rtlinear, tc1, 0 ), w );
+	const float3 b = lerp( s_sky0.SampleLevel( smp_rtlinear, u0, 0 ), s_sky1.SampleLevel( smp_rtlinear, u1, 0 ), w );
+	const float la = dot( a, float3( 0.3, 0.59, 0.11 ) ), lb = dot( b, float3( 0.3, 0.59, 0.11 ) );
+	const float darker = saturate( ( lb - la ) / max( lb, 1e-3 ) * 5.0 - 0.5 );
+	const float ba = a.b / max( a.r + a.g + a.b, 1e-3 ), bb = b.b / max( b.r + b.g + b.b, 1e-3 );
+	const float warm = saturate( ( bb - ba ) * 15.0 );
+	return saturate( darker * warm * 2.0 ) * saturate( ( 0.2 - d.y ) / 0.08 ) * saturate( dg_sky_land.x );
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////
 // Pixel
 _out main( v2p I )
@@ -256,7 +276,11 @@ _out main( v2p I )
 		// net538: разбор - NaN/Inf пурпурным (иначе он гасит экспозицию и весь кадр)
 		if ( any( isnan( atm ) ) || any( isinf( atm ) ) || dot( I.dir, I.dir ) < 1e-8 )
 			atm = float3( 0.3, 0.0, 0.3 );
-		sky = lerp( sky, atm, dg_sky.w );
+		// net641: нарисованная в кубе земля - остаётся кубом (облака и атмосфера её не закрывают)
+		const float land = dg_land_mask( I.tc0, I.tc1, I.factor.w, I.dir );
+		sky = lerp( sky, atm, dg_sky.w * ( 1.0 - land ) );
+		if ( dg_sky_land.y > 0.5 )
+			sky = lerp( sky, float3( 1, 0, 1 ), land );
 	}
 
 	// net556: луна, net557: звёзды - поверх ночного неба, за облаками DG

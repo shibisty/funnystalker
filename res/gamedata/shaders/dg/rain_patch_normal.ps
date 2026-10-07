@@ -80,6 +80,7 @@ float	rain_wet_test( float4 tc, float2 tcJ )
 // net614: лужи и высыхание - x уровень луж (0..1, копится дождём, сохнет медленнее плёнки), y доля площади под
 // лужами при полном уровне, z размер пятен, м (0 - выкл: как ЗП, мокро = сила дождя), w - дождь сейчас (рябь)
 uniform float4	dg_puddle;
+uniform float4	dg_dew;	// net640: x роса (0..1), y спад по высоте (1/м), z низ слоя тумана (м), w иней (0..1)
 float	dgp_hash( float2 p )
 {
 	p	= frac( p * float2( 0.1031, 0.1030 ) );
@@ -143,6 +144,15 @@ float	rain_open_test( float4 P, float rnd )
 		open	+= hit ? 0.0 : 1.0;
 	}
 	return	open / 6.0;
+}
+
+// net649: под водой - поверхность в карте дождя выше точки больше чем на ~8 см. Обычный тест карты (test) идёт со
+// сдвигом -0,0001 (draw_rain: глубина карты ~3 км - это ~0,3 м): дно мелкой воды (по колено) считалось открытым -
+// лужи и роса на дне. Здесь - сырая глубина карты без сдвига
+float	dg_under_water( float4 PS )
+{
+	const	float	d	= s_smap.SampleLevel( smp_nofilter, PS.xy / PS.w, 0 ).x;
+	return	( PS.z / PS.w + 0.0001 ) - d > ( 0.08 / 3000.0 ) ? 1.0 : 0.0;
 }
 
 float4	rain_shadow_pos( float4 P, float3 WorldN )
@@ -214,6 +224,7 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	//float s	= shadow_rain( PS, WorldP.xz*2 + float2(deltaX, deltaY) );
 	//float s	= shadow_rain( PS, WorldP.xz*2 );
 	float s	= rain_wet_test( PS, tcJ );	// net300
+	const	float	uwater	= dg_under_water( PS );	// net649
 	const	float	s_vert	= s;	// net617: открыто сверху (лужи - только здесь: под водой и крышей их нет)
 	float	dbg_open	= 0, dbg_hemi = 0, dbg_ray = 0, dbg_hk = 0;	// net619: слагаемые для dg_rain_debug
 	if ( dg_rain.x > 0.01 )	// net596, net598: косой дождь - под трубой и узким навесом мокро
@@ -253,10 +264,26 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 		s	= max( s_vert * att * saturate( RainDensity.x * 1.6 - ( 1.0 - pn ) * 0.6 ),
 				   max( dbg_open, dbg_hemi ) * att * RainDensity.x );
 		pud	= s_vert * saturate( ( WorldN.y - 0.9 ) / 0.07 ) * saturate( ( pn - ( 1.0 - dg_puddle.x * dg_puddle.y ) ) / 0.06 );
+		pud	*= 1.0 - uwater;	// net649: на дне мелкой воды луж нет
 		s	= max( s, pud );
 	}
 	else
 		s	*= RainDensity.x;
+
+	// net640: роса / иней - не дождь: где лежит туман (по высоте над низом слоя, как плотность тумана), под открытым
+	// небом (hemi; под крышей роса не выпадает), без ряби и струй. Иней - матовее
+	float	dew	= 0;
+	if ( dg_dew.x > 0.001 )
+	{
+		// net642: только открытое сверху по карте дождя (s_vert): под водой (вода в карте, net617) и под кроной/навесом
+		// росы нет - иначе дно пруда «мокрое», как лужа
+		// net652: открытость для росы - не только строго сверху (s_vert: тонкая балка над полом давала резкую сухую
+		// «тень» ступеньками текселей карты), но и косые лучи (dbg_open, как у косого дождя net596): под трубой и
+		// балкой роса есть, под крышей и в глубине здания - нет
+		const	float	dew_open	= max( s_vert, dbg_open );
+		dew	= dg_dew.x * exp( -dg_dew.y * max( WorldP.y - dg_dew.z, 0.0 ) ) * dew_open * fAtten * fAtten * ( 1.0 - uwater ); // net649
+		s	= max( s, dew * lerp( 0.75, 0.3, dg_dew.w ) );
+	}
 
 	float fIsUp = -dot( Ldynamic_dir.xyz, _N.xyz );
 	s *= saturate(fIsUp*10+(10*0.5)+0.5);
@@ -290,6 +317,7 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	float ApplyNormalCoeff = s * WeaponAttenuation;
 	if ( dg_puddle.z > 0.01 )
 		ApplyNormalCoeff	*= saturate( dg_puddle.w * 4.0 );	// net614: рябь и струи - только пока идёт дождь
+	ApplyNormalCoeff	*= saturate( dg_puddle.w * 4.0 + ( 1.0 - saturate( dew * 4.0 ) ) );	// net640: от росы - нет
 
 	float3 water = waterSplash*(fIsUp*ApplyNormalCoeff);
 
@@ -313,7 +341,7 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	{
 		const	int	dm	= int( dg_rain.w + 0.5 );
 		// net620: 6 - лучи косого дождя без hemi, 7 - множитель hemi косого дождя
-		s	= dm == 1 ? s_vert : dm == 2 ? dbg_open : dm == 3 ? dbg_hemi : dm == 4 ? pud : dm == 6 ? dbg_ray : dm == 7 ? dbg_hk : RainDensity.x;
+		s	= dm == 1 ? s_vert : dm == 2 ? dbg_open : dm == 3 ? dbg_hemi : dm == 4 ? pud : dm == 6 ? dbg_ray : dm == 7 ? dbg_hk : dm == 8 ? dew : RainDensity.x;	// net640: 8 - роса
 		_N	= normalize( gbd.N );
 	}
 //	s *= 0.5*fIsUp+0.5;

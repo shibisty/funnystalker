@@ -3,7 +3,24 @@
 #include "SoundRender.h"
 #include "SoundRender_Environment.h"
 
-#include "SoundRender_EffectsA_EAX.h"
+// net626: OpenAL убран - пределы и умолчания полей среды (формат EAX 2.0, им пользуются ЗП и реверб miniaudio)
+// свои, без eax.h
+namespace
+{
+constexpr u32 env_generic = 0;
+constexpr float env_min_room = -10000.f, env_max_room = 0.f, env_def_room = -1000.f;
+constexpr float env_min_room_hf = -10000.f, env_max_room_hf = 0.f, env_def_room_hf = -100.f;
+constexpr float env_min_rolloff = 0.f, env_max_rolloff = 10.f, env_def_rolloff = 0.f;
+constexpr float env_min_decay = 0.1f, env_max_decay = 20.f, env_def_decay = 1.49f;
+constexpr float env_min_decay_hf = 0.1f, env_max_decay_hf = 2.f, env_def_decay_hf = 0.83f;
+constexpr float env_min_refl = -10000.f, env_max_refl = 1000.f, env_def_refl = -2602.f;
+constexpr float env_min_refl_delay = 0.f, env_max_refl_delay = 0.3f, env_def_refl_delay = 0.007f;
+constexpr float env_min_reverb = -10000.f, env_max_reverb = 2000.f, env_def_reverb = 200.f;
+constexpr float env_min_reverb_delay = 0.f, env_max_reverb_delay = 0.1f, env_def_reverb_delay = 0.011f;
+constexpr float env_min_size = 1.f, env_max_size = 100.f, env_def_size = 7.5f;
+constexpr float env_min_diff = 0.f, env_max_diff = 1.f, env_def_diff = 1.f;
+constexpr float env_min_air = -100.f, env_max_air = 0.f, env_def_air = -5.f;
+} // namespace
 
 CSoundRender_Environment::CSoundRender_Environment()
 {
@@ -14,29 +31,25 @@ CSoundRender_Environment::CSoundRender_Environment()
 CSoundRender_Environment::~CSoundRender_Environment() {}
 void CSoundRender_Environment::set_default()
 {
-#if defined(XR_HAS_EAX)
-    Environment = EAX_ENVIRONMENT_GENERIC;
-    Room = EAXLISTENER_DEFAULTROOM;
-    RoomHF = EAXLISTENER_DEFAULTROOMHF;
-    RoomRolloffFactor = EAXLISTENER_DEFAULTROOMROLLOFFFACTOR;
-    DecayTime = EAXLISTENER_DEFAULTDECAYTIME;
-    DecayHFRatio = EAXLISTENER_DEFAULTDECAYHFRATIO;
-    Reflections = EAXLISTENER_DEFAULTREFLECTIONS;
-    ReflectionsDelay = EAXLISTENER_DEFAULTREFLECTIONSDELAY;
-    Reverb = EAXLISTENER_DEFAULTREVERB;
-    ReverbDelay = EAXLISTENER_DEFAULTREVERBDELAY;
-    EnvironmentSize = EAXLISTENER_DEFAULTENVIRONMENTSIZE;
-    EnvironmentDiffusion = EAXLISTENER_DEFAULTENVIRONMENTDIFFUSION;
-    AirAbsorptionHF = EAXLISTENER_DEFAULTAIRABSORPTIONHF;
-#endif
+    Environment = env_generic;
+    Room = env_def_room;
+    RoomHF = env_def_room_hf;
+    RoomRolloffFactor = env_def_rolloff;
+    DecayTime = env_def_decay;
+    DecayHFRatio = env_def_decay_hf;
+    Reflections = env_def_refl;
+    ReflectionsDelay = env_def_refl_delay;
+    Reverb = env_def_reverb;
+    ReverbDelay = env_def_reverb_delay;
+    EnvironmentSize = env_def_size;
+    EnvironmentDiffusion = env_def_diff;
+    AirAbsorptionHF = env_def_air;
 }
 
 void CSoundRender_Environment::set_identity()
 {
     set_default();
-#if defined(XR_HAS_EAX)
-    Room = EAXLISTENER_MINROOM;
-#endif
+    Room = env_min_room;
     clamp();
 }
 
@@ -81,20 +94,18 @@ void CSoundRender_Environment::get			(EAXLISTENERPROPERTIES& ep)
 */
 void CSoundRender_Environment::clamp()
 {
-#if defined(XR_HAS_EAX)
-    ::clamp(Room, (float)EAXLISTENER_MINROOM, (float)EAXLISTENER_MAXROOM);
-    ::clamp(RoomHF, (float)EAXLISTENER_MINROOMHF, (float)EAXLISTENER_MAXROOMHF);
-    ::clamp(RoomRolloffFactor, EAXLISTENER_MINROOMROLLOFFFACTOR, EAXLISTENER_MAXROOMROLLOFFFACTOR);
-    ::clamp(DecayTime, EAXLISTENER_MINDECAYTIME, EAXLISTENER_MAXDECAYTIME);
-    ::clamp(DecayHFRatio, EAXLISTENER_MINDECAYHFRATIO, EAXLISTENER_MAXDECAYHFRATIO);
-    ::clamp(Reflections, (float)EAXLISTENER_MINREFLECTIONS, (float)EAXLISTENER_MAXREFLECTIONS);
-    ::clamp(ReflectionsDelay, EAXLISTENER_MINREFLECTIONSDELAY, EAXLISTENER_MAXREFLECTIONSDELAY);
-    ::clamp(Reverb, (float)EAXLISTENER_MINREVERB, (float)EAXLISTENER_MAXREVERB);
-    ::clamp(ReverbDelay, EAXLISTENER_MINREVERBDELAY, EAXLISTENER_MAXREVERBDELAY);
-    ::clamp(EnvironmentSize, EAXLISTENER_MINENVIRONMENTSIZE, EAXLISTENER_MAXENVIRONMENTSIZE);
-    ::clamp(EnvironmentDiffusion, EAXLISTENER_MINENVIRONMENTDIFFUSION, EAXLISTENER_MAXENVIRONMENTDIFFUSION);
-    ::clamp(AirAbsorptionHF, EAXLISTENER_MINAIRABSORPTIONHF, EAXLISTENER_MAXAIRABSORPTIONHF);
-#endif
+    ::clamp(Room, env_min_room, env_max_room);
+    ::clamp(RoomHF, env_min_room_hf, env_max_room_hf);
+    ::clamp(RoomRolloffFactor, env_min_rolloff, env_max_rolloff);
+    ::clamp(DecayTime, env_min_decay, env_max_decay);
+    ::clamp(DecayHFRatio, env_min_decay_hf, env_max_decay_hf);
+    ::clamp(Reflections, env_min_refl, env_max_refl);
+    ::clamp(ReflectionsDelay, env_min_refl_delay, env_max_refl_delay);
+    ::clamp(Reverb, env_min_reverb, env_max_reverb);
+    ::clamp(ReverbDelay, env_min_reverb_delay, env_max_reverb_delay);
+    ::clamp(EnvironmentSize, env_min_size, env_max_size);
+    ::clamp(EnvironmentDiffusion, env_min_diff, env_max_diff);
+    ::clamp(AirAbsorptionHF, env_min_air, env_max_air);
 }
 
 bool CSoundRender_Environment::load(IReader* fs)

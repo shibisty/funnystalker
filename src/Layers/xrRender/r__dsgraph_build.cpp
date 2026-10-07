@@ -812,6 +812,28 @@ void R_dsgraph_structure::build_subspace()
     VERIFY(context_id < R__NUM_CONTEXTS);
     PortalTraverser.i_ctx = context_id; // net453: состояние секторов/порталов - своего контекста
     PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
+#ifdef XR_RENDER_DG
+    // net684: замер - набор видимых секторов основного прохода, при смене (dg_portal_dbg 4)
+    if ((ps_dg_portal_dbg & 4) && o.is_main_pass)
+    {
+        string512 list{};
+        for (CSector* s : PortalTraverser.r_sectors)
+        {
+            string16 one;
+            xr_sprintf(one, " %d", int(s->unique_id));
+            xr_strcat(list, one);
+        }
+        static string512 s_prev{};
+        static u32 s_logged = 0;
+        if (xr_strcmp(list, s_prev) && s_logged < 400)
+        {
+            ++s_logged;
+            xr_strcpy(s_prev, list);
+            Msg("~ dg sectors: frame %u cam [%.2f,%.2f,%.2f] in %d:%s", RHost().Frame().dwFrame, o.view_pos.x,
+                o.view_pos.y, o.view_pos.z, int(o.sector_id), list);
+        }
+    }
+#endif
 
     // Determine visibility for static geometry hierarchy
 #if 0

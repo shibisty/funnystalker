@@ -333,6 +333,8 @@ public:
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
+    // net628: есть ли эффект/группа частиц (model_CreateParticles на несуществующем - R_ASSERT)
+    virtual bool model_ParticlesExist(pcstr /*name*/) { return true; }
     // virtual IRender_DetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderDetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderVisual* model_Create (pcstr name, IReader* data=0) = 0;
@@ -448,6 +450,8 @@ public:
     // net625: лужа в точке мира (0..1: 1 - лужа по уровню луж и рисунку, как в rain_patch_normal.ps DG). Крышу над
     // точкой не учитывает (это - лучом у вызывающего). Не DG - 0
     virtual float PuddleAt(const Fvector& /*world_pos*/) { return 0.f; }
+    // net640: поверхности мира (DG): out[0] мокрость, [1] лужи, [2] роса, [3] иней (0..1); 0 - нет (не DG)
+    virtual int DgSurfaceState(float* /*out4*/) { return 0; }
 };
 
 // net333: маркер на время блока; render может быть nullptr (сервер без рендера)

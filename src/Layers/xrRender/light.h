@@ -34,6 +34,10 @@ public:
 
     vis_data hom;
     u32 frame_render;
+    // net671: кадр, в котором источник с тенью экспортирован без тени (net669: дальний/мелкий) - накопление и туман
+    // должны брать путь без тени, иначе читают чужую карту (тёмные пятна вдали, 07.10)
+    u32 dg_noshadow_frame{u32(-1)};
+    bool shadow_now() const;
 
     float m_volumetric_quality;
     float m_volumetric_intensity;

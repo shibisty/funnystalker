@@ -104,6 +104,97 @@ struct SsrInputs
     unsigned frame{};
 };
 bool ssr(const SsrInputs& in);
+// net630: SSGI - отражённый свет по экрану (лучи в полусфере нормали, цвет кадра в попадании), прибавкой к color
+struct SsgiInputs
+{
+    ID3D11Resource* color{}; // rt_Generic_0: вход и выход (прибавка)
+    ID3D11Resource* position{}; // rt_Position (z вида)
+    ID3D11Resource* normal{}; // rt_Normal
+    ID3D11Resource* albedo{}; // rt_Color
+    float proj[4]{};
+    float strength{1.f}; // dg_ssgi
+    float radius{3.f}; // dg_ssgi_radius, м
+    int rays{6}; // dg_ssgi_rays
+    int steps{10}; // dg_ssgi_steps
+    float thickness{0.5f}; // dg_ssgi_thick, м
+    float clamp{4.f}; // предел яркости попадания (светлячки)
+    float debug{}; // dg_ssgi_debug: 1 - только отражённый свет
+    bool half{true}; // net634: dg_ssgi_half - счёт в половинном разрешении + апскейл по z
+    unsigned frame{};
+};
+bool ssgi(const SsgiInputs& in);
+// net632: зонды отражённого света - сетка вокруг камеры (CPU, лучи по статике), прибавкой к color до SSGI
+struct ProbeInputs
+{
+    ID3D11Resource* color{}; // rt_Generic_0: выход (прибавка)
+    ID3D11Resource* position{}; // rt_Position (z вида)
+    ID3D11Resource* normal{}; // rt_Normal
+    ID3D11Resource* albedo{}; // rt_Color
+    ID3D11Resource* ao{}; // rt_ssao_temp (s_occ) или null
+    float proj[4]{};
+    float inv_view[12]{}; // 3 строки: мир = строка . (x, y, z, 1) вида
+    const float* sun{}; // w*h*w float4: передача солнца (a, b.xyz), свет = a + dot(b, n)
+    const float* sky{}; // w*h*w float4: передача неба (a, b.xyz)
+    const float* info{}; // w*h*w float2: x - зонд годен (0/1), y - доля лучей в стену (замкнутость)
+    const float* la{}; // net633: w*h*w float4: свет источников a.rgb (готовый цвет)
+    const float* lb{}; // net633: w*h*w float4: b.xyz по яркости, w - яркость a
+    const float* tint{}; // net685: w*h*w float4: rgb - оттенок отражённого (альбедо стен вокруг / яркость), w - альбедо (0 - нет)
+    float light_strength{1.f}; // net633: dg_probe_lights
+    bool dirty{}; // данные сетки менялись - залить
+    unsigned w{}, h{};
+    float spacing{2.f};
+    float origin[3]{}; // мир, центр зонда [0,0,0]
+    unsigned cascades{1}; // net637: каскадов (в текстурах друг над другом по высоте, по h каждый)
+    float spacing1{6.f}; // net637: дальний каскад
+    float origin1[3]{};
+    float sun_color[3]{};
+    float sky_color[3]{};
+    float amb_color[3]{};
+    float strength{1.f}; // dg_probe
+    float wall_albedo{0.35f}; // dg_probe_albedo - альбедо стен в окружении (для окружающего отражённого)
+    float debug{}; // dg_probe_debug: 1 - только свет зондов, 2 - годность/замкнутость, 3 - сетка
+};
+bool probes(const ProbeInputs& in);
+// net685: альбедо с экрана (окружение E1) - count точек G-буфера по хешу метки tag (одинаково на ЦП): float4(альбедо rgb
+// как в rt_Color, z вида); копия в кольцо, чтение через 4 кадра. out - образцы более раннего запуска с меткой tag_out
+// и размером экрана out_w x out_h (out = nullptr - готового нет)
+struct AlbedoGatherInputs
+{
+    ID3D11Resource* albedo{}; // rt_Color
+    ID3D11Resource* position{}; // rt_Position (z вида)
+    unsigned count{256};
+    unsigned tag{};
+};
+bool albedo_gather(const AlbedoGatherInputs& in, const float*& out, unsigned& n, unsigned& tag_out, unsigned& out_w,
+    unsigned& out_h);
+// net644: искры в луче - пылинки/капли в свете фонаря и ламп (процедурное поле в мире), прибавкой к кадру после TAA
+struct MotesInputs
+{
+    ID3D11Resource* color{}; // кадр (после TAA и растяжки) - прибавка
+    ID3D11Resource* position{}; // rt_Position (z вида, разрешение сцены)
+    float proj[2]{}; // _11, _22
+    float inv_view[12]{}; // вид -> мир, 3 строки
+    float cam[3]{};
+    float time{};
+    const float* lights{}; // по 3 x float4, как у тумана (m_dg_fog_lights)
+    unsigned light_count{};
+    float strength{1.f}; // dg_motes x контраст с окружением
+    float cell{0.12f}; // dg_motes_cell, м
+    float density{0.08f}; // dg_motes_density - доля ячеек
+    float distance{10.f}; // dg_motes_dist, м
+    float size{0.003f}; // dg_motes_size - радиус, м
+    float twinkle{0.6f};
+    float anisotropy{0.6f};
+    float wind[4]{}; // xyz - снос (м), w - колыхание (доля ячейки)
+    // net646: где пылинки - в помещении (карта «под крышей» тумана, net523) и в тумане (fogness 0..1 снаружи)
+    const unsigned char* indoor{};
+    unsigned indoor_w{}, indoor_h{};
+    float indoor_cell{4.f};
+    float indoor_origin[3]{};
+    float fogness{};
+    float cap{1.5f}; // предел яркости одной пылинки (яркость)
+};
+bool motes(const MotesInputs& in);
 // net443: DLAA (DLSS на родном разрешении, NGX) вместо taa - те же входы: проход ps_mv (векторы в пикселях, глубина,
 // маска реакции) -> NGX -> итог в color. false - нет (не NVIDIA, драйвер, nvngx_dlss.dll) - тогда taa
 bool dlss(const TaaInputs& in);
@@ -190,6 +281,15 @@ struct FogInputs
     float indoor_dust{4.f};
     float indoor_ambient{0.25f};
     float cloud_shadow{}; // net559: тень облаков в тумане (сила; 0 - нет) - лучи в разрывах облаков
+    // net643: дымка над водой - карта воды (w x w ячеек по cell м, угол origin xz; float2: покрытие, высота x покрытие),
+    // nullptr - нет; плотность у поверхности (1/м, уже x условия), толщина слоя (м)
+    const float* water{};
+    unsigned water_w{};
+    float water_cell{4.f};
+    float water_origin[2]{};
+    float mist_density{};
+    float mist_height{3.f};
+    float mist_light{2.f}; // net649: dg_fog_mist_light - добавка окружающего света дымке (белёсая, не тёмная)
     // net583: эпиполярные лучи солнца - глубина сцены (rt_Position, z вида), солнце на экране (uv), 1 - солнце /
     // -1 - антисолнце (за спиной) / 0 - нет, сила (0 - выкл: солнце в сетке, как раньше), линий, точек на линии, шагов,
     // дальность марша по сцене и по небу (м)

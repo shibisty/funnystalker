@@ -8,6 +8,7 @@
 Texture3D<float4> s_dg_fog;
 uniform float4 dg_fog;      // x вкл, y near, z 1/ln(far/near), w сила
 uniform float4 dg_fog_mode; // x - режим (см. выше)
+uniform float4 dg_fog2;     // net639: x - воздушная перспектива (как в combine_1)
 uniform float4 screen_res;  // x, y - размер цели, zw - 1/размер
 
 // дальний край сетки тумана (м); дальше - прежний туман расстояния
@@ -35,7 +36,12 @@ float4 dg_fog_apply( float4 c, float4 hpos )
 	// виден чётко, а всё вокруг него уже в тумане погоды
 	const float vis = dg_fog_old_visibility( hpos.w );
 	if ( dg_fog_mode.x < 1.5 )
-		c.rgb = lerp( fog_color.rgb, c.rgb * T + fv.rgb * dg_fog.w, vis );
+	{
+		// net639: рассеяние не меньше цвета тумана x (1 - T) x dg_fog_aerial - как у сцены в сборке 1
+		const float3 fca = lerp( dot( fog_color.rgb, float3( 0.3, 0.59, 0.11 ) ).xxx, fog_color.rgb, dg_fog2.y ); // net640
+		const float3 ins = max( fv.rgb * dg_fog.w, fca * ( ( 1.0 - T ) * dg_fog2.x ) );
+		c.rgb = lerp( fog_color.rgb, c.rgb * T + ins, vis );
+	}
 	else if ( dg_fog_mode.x < 2.5 )
 		c.rgb *= T * vis;
 	else

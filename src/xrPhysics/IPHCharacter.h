@@ -69,6 +69,11 @@ public:
     // net375: keep_top - в воздухе (прыжок с приседом, как в CS2): верх капсулы на месте, ноги
     // сдвигаются на разницу высот (присел - вверх, встал - вниз); камера догоняет плавно
     virtual int TryBoxJolt(const Fvector& sizes, bool keep_top = false) { return -1; }
+    // net657: на сколько капсула ниже обычной из-за касания головой (проём, люк под перекрытием) - камеру опустить
+    // на столько же, иначе глаз выше капсулы - в перемычке (чёрный кадр)
+    virtual float HeadCut() const { return 0.f; }
+    // net676: замер камеры - сдвиг сглаживания ступеньки и приседа в воздухе (уже в IPosition), м
+    virtual float CamSmooth() const { return 0.f; }
 
     // материал и урон
     virtual void SetPLastMaterialIDX(u16* p) = 0;

@@ -25,6 +25,7 @@ Texture2D<float> s_occ;
 // net493: вне #ifdef DG_GTAO (при dg_gtao 0 не объявлялось - сборка 1 не собиралась, кадр чёрный)
 Texture3D<float4> s_dg_fog;
 uniform float4 dg_fog;
+uniform float4 dg_fog2; // net639: x - воздушная перспектива (рассеяние не меньше цвета тумана погоды x (1 - T))
 // net583: эпиполярные лучи солнца (dg_passes.cpp, epipolar) - добавка рассеянного света по экрану; x - есть
 Texture2D s_dg_epi;
 uniform float4 dg_epi;
@@ -101,8 +102,8 @@ float3 dg_curtain_add( float3 Pv, float2 tc )
 	return dg_curtain2.rgb * ( acc * dg_curtain.x * saturate( dg_curtain.y * 2.0 ) * 0.4 );
 }
 #endif
-#ifdef DG_GTAO
-uniform float4 dg_gtao_params; // net449: x - затенение бликов прямого света, y - многократное отражение
+// net629: dg_heat - вне #ifdef DG_GTAO: при dg_gtao 0 (умолчание) сборка 1 не собиралась (dg_heat не объявлен)
+// -> stub, сцена чёрная, видно только небо
 // net607: тепловая шкала яркости: 0 синий - 0,5 зелёный - 1 жёлтый - 2 красный - выше белый
 float3 dg_heat( float3 c )
 {
@@ -112,6 +113,8 @@ float3 dg_heat( float3 c )
 	if ( v > 0.5 ) return float3( ( v - 0.5 ) * 2.0, 1, 0 );
 	return float3( 0, v * 2.0, 1.0 - v * 2.0 );
 }
+#ifdef DG_GTAO
+uniform float4 dg_gtao_params; // net449: x - затенение бликов прямого света, y - многократное отражение
 #endif
 
 #include "ssao.ps"
@@ -328,12 +331,19 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 #endif
 ////////////////////////////////////////////////////////////////////////////////
 
+	float3 dg_fog_dbg = 0; // net639: dg_light_debug 9 - r ослабление (1 - T), g рассеяние, b прежний туман
+	float dg_fT = 1.0; // net639: пропускание объёмного тумана до точки
+	float3 dg_fins = 0; // net639: его рассеяние
 #ifdef DG_GBUFFER2
 	if ( dg_fog.x > 0.5 && P.z > 0.2 )
 	{
 		float	fw	= log( max( P.z, dg_fog.y ) / dg_fog.y ) * dg_fog.z - 0.5 / 64.0;
 		float4	fv	= s_dg_fog.SampleLevel( smp_rtlinear, float3( I.tc0.xy, clamp( fw, 0.5 / 64.0, 1.0 - 0.5 / 64.0 ) ), 0 );
-		color		= color * lerp( 1.0, fv.a, saturate( dg_fog.w ) ) + fv.rgb * dg_fog.w;
+		const float	fT	= lerp( 1.0, fv.a, saturate( dg_fog.w ) );
+		dg_fT		= fT;
+		dg_fins		= fv.rgb * dg_fog.w;
+		color		= color * fT + dg_fins; // net639: добор до воздушной перспективы - ниже, с цветом тумана (fogc)
+		dg_fog_dbg	= float3( 1.0 - fT, dot( fv.rgb * dg_fog.w, float3( 0.3, 0.59, 0.11 ) ) * 4.0, 0 );
 	}
 	if ( dg_epi.x > 0.5 )
 		color		+= s_dg_epi.SampleLevel( smp_rtlinear, I.tc0.xy, 0 ).rgb; // net583
@@ -363,6 +373,21 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		const float3 wd = m_V[0].xyz * pos.x + m_V[1].xyz * pos.y + m_V[2].xyz * pos.z;
 		fogc = lerp( fogc, dg_atmosphere( wd ) * dg_sky_p.x * dg_sky_p.z, dg_sky.w );
 	}
+#endif
+#ifdef DG_GBUFFER2
+	// net639: воздушная перспектива - объёмный туман гасил (T), но мало рассеивал: тёмное (проём, тень) вдали
+	// оставалось чёрным, а светлое лишь тускнело. Рассеяние - не меньше цвета тумана (как прежний туман: к fogc)
+	// x (1 - T) x dg_fog_aerial; добирается только недостающее
+	// net640: цвет добора - приглушённый (dg_fog_aerial_sat): на рассвете цвет неба у горизонта рыжий, и вся низина
+	// «горела» оранжевым; дымка над водой - белёсая
+	const float3 fogc_a = lerp( dot( fogc, float3( 0.3, 0.59, 0.11 ) ).xxx, fogc, dg_fog2.y );
+	color += max( fogc_a * ( ( 1.0 - dg_fT ) * dg_fog2.x ) - dg_fins, 0.0 );
+	// net645: дальнее смешивалось с небом по skyblend = fog² - при облаках DG на дальних холмах проступали облака
+	// («облака на холмах», туман пропадал). Туман (fog_rest к fogc - цвету атмосферы по направлению) уже даёт
+	// уход в даль; к небу - только у самого края тумана (последние 3 %), чтобы не было среза дальней плоскости
+	if ( dg_sky_on() )
+		skyblend = saturate( ( fog - 0.97 ) / 0.03 );
+	dg_fog_dbg.b = fog_rest;
 #endif
                       	color			= lerp     		(color,fogc,fog_rest);        			//
 
@@ -403,6 +428,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		if ( dm == 5 ) dc = dg_heat( L.rgb );
 		if ( dm == 6 ) dc = dg_heat( ( C.rgb + spec ) * tm_scale );
 		if ( dm == 8 ) dc = dg_heat( tm_scale.xxx );	// net609: множитель экспозиции (1 - жёлтый)
+		if ( dm == 9 ) dc = dg_fog_dbg;	// net639: туман - r ослабление, g рассеяние (x4), b прежний туман
 		o.low = float4( dc, skyblend );
 	}
 						o.high.a		= skyblend	;

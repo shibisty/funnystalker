@@ -125,6 +125,8 @@ struct render_main : public i_render_phase
 
 #ifdef XR_RENDER_DG
 extern float g_dg_wet, g_dg_puddle, g_dg_rain_now; // net614: r3_R_rain.cpp
+extern float g_dg_dew, g_dg_frost, g_dg_dew_base; // net640: роса (0..1), иней (0..1), низ слоя тумана (м)
+extern float g_dg_mist; // net643: дымка над водой - сила по условиям (0..1, сглажена)
 extern Fmatrix g_dg_rain_proj; // net624: мир -> карта дождя (r3_rendertarget_draw_rain.cpp)
 extern bool g_dg_rain_valid;
 #endif
@@ -667,7 +669,9 @@ private:
 public:
     [[nodiscard]] u32 step_variant() const { return m_step_variant; }
     [[nodiscard]] bool step_pair_active() const { return m_step_pair != 0; } // net431
+    bool model_ParticlesExist(pcstr name) override; // net628
     float PuddleAt(const Fvector& world_pos) override; // net625: r3_R_rain.cpp (вне XR_RENDER_DG: R4/GL - 0)
+    int DgSurfaceState(float* out4) override; // net640: r3_R_rain.cpp
 #ifdef XR_RENDER_DG
     // net437 (B4, DG (д'), dg_plan.md 3.8): TAA. taa_begin (rp_sync, после отсечения) сдвигает проекцию вида на
     // долю пикселя (Холтон 2, 3 по 8 кадрам), taa_end (конец Render) возвращает её и запоминает прошлый кадр.

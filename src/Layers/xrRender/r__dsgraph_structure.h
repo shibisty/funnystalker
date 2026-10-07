@@ -14,6 +14,15 @@ public:
     virtual void rfeedback_static(dxRender_Visual* V) = 0;
 };
 
+// net680: замер определения сектора камеры (r__sector_detect.cpp)
+struct SectorDetectInfo
+{
+    int id_portal{-1}, id_geom{-1};
+    float range_portal{}, range_geom{}, dir_y{};
+    bool by_portal{};
+};
+extern SectorDetectInfo g_sector_detect;
+
 struct R_dsgraph_structure
 {
     static constexpr auto INVALID_CONTEXT_ID = static_cast<u32>(-1);

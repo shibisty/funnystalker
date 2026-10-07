@@ -445,6 +445,23 @@ bool CSoundRender_Scene::ray(const Fvector& P, const Fvector& dir, float range, 
     return nearest_solid(P, dir, range, distance); // net394: эхо от кустов и сеток не отражается
 }
 
+// net631: луч загораживания с неверными данными (NaN в позиции звука/слушателя, нулевая или огромная длина) обходит
+// всё дерево уровня - кадр звука стоял 15-40 с (лог 06.10 21:21: get_occlusion -> ray_query -> _prim). Такой луч не
+// пускаем (загораживания нет), в лог - один раз, с позициями
+static bool occ_ray_ok(const Fvector& from, const Fvector& to, const Fvector& dir, float range)
+{
+    if (_valid(dir) && _valid(from) && _valid(to) && range > 1e-3f && range < 3000.f)
+        return true;
+    static bool logged = false;
+    if (!logged)
+    {
+        logged = true;
+        Msg("! sound: occlusion ray skipped - from [%f %f %f] to [%f %f %f] range %f", from.x, from.y, from.z, to.x,
+            to.y, to.z, range);
+    }
+    return false;
+}
+
 float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)
 {
     ZoneScoped;
@@ -460,6 +477,8 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
         pos.add(snd_pt);
         dir.sub(pos, hear_pt);
         const float range = dir.magnitude();
+        if (!occ_ray_ok(hear_pt, pos, dir, range)) // net631
+            return occ_value;
         dir.div(range);
 
         geom_DB.ray_query(CDB::OPT_CULL, geom_SOM, hear_pt, dir, range);
@@ -491,6 +510,8 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
     pos.add(P);
     dir.sub(pos, base);
     const float range = dir.magnitude();
+    if (!occ_ray_ok(base, pos, dir, range)) // net631
+        return occ_value;
     dir.div(range);
 
     if (nullptr != geom_MODEL)
@@ -507,7 +528,16 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
         // 2. Polygon doesn't picked up - real database query
         if (bNeedFullTest)
         {
+            CTimer slow_t; // net631: долгий луч - в лог (до 5 раз) с позициями
+            slow_t.Start();
             geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_MODEL, base, dir, range);
+            if (const float ms = slow_t.GetElapsed_sec() * 1000.f; ms > 20.f)
+            {
+                static int slow_logged = 0;
+                if (slow_logged++ < 5)
+                    Msg("! sound: occlusion ray %.0f ms - listener [%.1f %.1f %.1f] sound [%.1f %.1f %.1f] range %.1f, "
+                        "tris %d", ms, base.x, base.y, base.z, P.x, P.y, P.z, range, int(geom_MODEL->get_tris_count()));
+            }
             if (0 != geom_DB.r_count())
             {
                 // cache polygon

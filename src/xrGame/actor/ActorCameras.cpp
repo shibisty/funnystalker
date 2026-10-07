@@ -21,6 +21,7 @@
 
 #include "physics/character/PHMovementControl.h"
 #include "xrPhysics/IElevatorState.h"
+#include "xrPhysics/IPHCharacter.h" // net657
 #include "xrPhysics/ActorCameraCollision.h"
 #include "ik/IKLimbsController.h"
 #include "level/GamePersistent.h"
@@ -99,7 +100,11 @@ float CActor::CameraHeight()
 {
     Fvector R;
     character_physics_support()->movement()->Box().getsize(R);
-    return m_fCamHeightFactor * (R.y - cammera_into_collision_shift);
+    float h = m_fCamHeightFactor * (R.y - cammera_into_collision_shift);
+    // net657: капсула Jolt срезана касанием головой (перемычка проёма) - глаз ниже на столько же
+    if (const IPHCharacter* ch = character_physics_support()->movement()->PHCharacter())
+        h -= ch->HeadCut();
+    return h;
 }
 
 IC float viewport_near(float& w, float& h)
@@ -275,6 +280,7 @@ void CActor::cam_Lookout(const Fmatrix& xform, float camera_height)
 }
 
 BOOL ik_cam_shift = true;
+int g_cam_trace = 0; // net676: сколько кадров писать замер камеры (cam_trace N)
 float ik_cam_shift_tolerance = 0.2f;
 float ik_cam_shift_speed = 0.01f;
 float ik_cam_shift_interpolation = 4.f;
@@ -315,11 +321,59 @@ void CActor::cam_Update(float dt, float fFOV)
         CurrentHeight = targetHeight;
     else if (!fsimilar(CurrentHeight, targetHeight))
     {
-        const float dti = ik_cam_shift_interpolation * dt;
+        // net657: вниз под перемычку - быстро (0,07 с), иначе глаз успевает войти в неё
+        const bool head = targetHeight < CurrentHeight && character_physics_support()->movement()->PHCharacter() &&
+            character_physics_support()->movement()->PHCharacter()->HeadCut() > 0.f;
+        const float dti = std::min((head ? 15.f : ik_cam_shift_interpolation) * dt, 1.f);
         CurrentHeight = (CurrentHeight * (1.0f - dti)) + (targetHeight * dti);
     }
 
     Fvector point = { 0, CurrentHeight + current_ik_cam_shift, 0 };
+
+    // net676: замер рывков камеры (ступеньки, прыжок с приседом): по кадрам - положение актёра, высота камеры (текущая и
+    // цель), срез головы, сдвиг сглаживания физики, итоговая высота глаза и её шаг за кадр
+    // net677: и сам, без команды: кольцо последних 32 кадров; рывок (шаг глаза за кадр изменился больше чем на 6 см) -
+    // через 8 кадров в лог всё кольцо (до 15 раз за запуск). Команда cam_trace в прогоне 15:52 не сработала
+    if (this == Level().CurrentControlEntity())
+    {
+        struct CamRec
+        {
+            u32 frame;
+            float dt, x, y, z, cur, tgt, head, smooth, eye, d;
+        };
+        static CamRec s_ring[32];
+        static u32 s_n = 0, s_dump_at = 0, s_dumps = 0;
+        static float s_eye = 0.f, s_d = 0.f;
+        const IPHCharacter* ch = character_physics_support()->movement()->PHCharacter();
+        const float eye = XFORM().c.y + point.y;
+        const float d = s_n ? eye - s_eye : 0.f;
+        CamRec& r = s_ring[s_n % 32];
+        r = {Device.dwFrame, dt, XFORM().c.x, XFORM().c.y, XFORM().c.z, CurrentHeight, targetHeight,
+            ch ? ch->HeadCut() : 0.f, ch ? ch->CamSmooth() : 0.f, eye, d};
+        ++s_n;
+        if (s_n > 2 && dt < 0.1f && std::abs(d - s_d) > 0.06f && !s_dump_at && s_dumps < 15)
+            s_dump_at = s_n + 8;
+        const bool manual = g_cam_trace > 0;
+        if (manual)
+            --g_cam_trace;
+        if (s_dump_at && s_n >= s_dump_at)
+        {
+            s_dump_at = 0;
+            ++s_dumps;
+            Msg("~ cam jerk %u: last 32 frames", s_dumps);
+            for (u32 k = s_n > 32 ? s_n - 32 : 0; k < s_n; ++k)
+            {
+                const CamRec& q = s_ring[k % 32];
+                Msg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
+                    q.frame, q.dt, q.x, q.y, q.z, q.cur, q.tgt, q.head, q.smooth, q.eye, q.d);
+            }
+        }
+        else if (manual)
+            Msg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
+                r.frame, r.dt, r.x, r.y, r.z, r.cur, r.tgt, r.head, r.smooth, r.eye, r.d);
+        s_eye = eye;
+        s_d = d;
+    }
 
     Fvector dangle = {0, 0, 0};
     Fmatrix xform;

@@ -16,6 +16,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+#ifdef XR_RENDER_DG
+void dg_probe_wait(); // net635: r4_rendertarget_phase_combine.cpp
+#endif
 void CRender::level_Load(IReader* fs)
 {
     ZoneScoped;
@@ -143,6 +146,9 @@ void CRender::level_Unload()
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
+#ifdef XR_RENDER_DG
+    dg_probe_wait(); // net635: лучи зондов в фоне - по статике уровня
+#endif
     HOM.Unload();
 
     //*** Details

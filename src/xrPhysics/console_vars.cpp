@@ -36,4 +36,6 @@ float ph_console::ph_mv_maxspeed = 15.f;
 float ph_console::ph_mv_smooth = 0.06f;
 int ph_console::ph_mv_grace = 4;
 float ph_console::ph_mv_water = 0.5f; // net249
+float ph_console::ph_mv_radius = 0.3f; // net656
+int ph_console::ph_mv_fake = 4; // net662, net664
 int ph_console::ph_car_wheel_fix = 0; // net253

@@ -1938,7 +1938,7 @@ public:
         s->mMass = d.mass;
         s->mMaxStrength = d.max_strength;
         s->mCharacterPadding = d.padding;
-        s->mPenetrationRecoverySpeed = 1.f;
+        s->mPenetrationRecoverySpeed = d.recovery; // net656
         s->mPredictiveContactDistance = 0.1f;
         // стыки треугольников сетки не должны давать ложных упоров («запинается о ровное»)
         s->mEnhancedInternalEdgeRemoval = true;
@@ -1969,7 +1969,11 @@ public:
         const DefaultObjectLayerFilter ol = m_world.m_system.GetDefaultLayerFilter(layer);
         const IgnoreSingleBodyFilter bf(m_ignore);
         const ShapeFilter sf;
-        const float max_penetration = force ? FLT_MAX : 1.5f * m_cv->GetCharacterPadding();
+        // net672: уменьшение (уже и ниже, низ на месте) - новая форма внутри прежней, новых проникновений нет: без
+        // проверки. Было: проверка с допуском 3 см - стоя вплотную к ступени или на пандусе «fake» (капсула уже чуть в
+        // нём) уменьшение отказывало: не приседал на лестнице, не пригибался у кромки (лог 07.10 14:39: box 1.25 blocked)
+        const bool shrink = radius <= m_radius + 1.0e-4f && half_height + radius <= m_half_height + m_radius + 1.0e-4f;
+        const float max_penetration = force || shrink ? FLT_MAX : 1.5f * m_cv->GetCharacterPadding();
         if (!m_cv->SetShape(shape, max_penetration, bp, ol, bf, sf, *m_world.m_temp))
             return false;
         m_radius = radius;
@@ -2031,10 +2035,15 @@ public:
         m_cv->Update(dt, m_world.m_system.GetGravity(), bp, ol, bf, sf, temp);
 
         float stepped = 0.f;
+        out.stair = 0; // net670
+        out.stair_edge = 0.f;
         // прижатие к полу: был на земле и потерял её (спуск, край ступеньки, гребень подъёма,
         // стена приподняла на сантиметр). Прыжок сюда не попадает - вызывающий не просит
         // прижатия в шаг прыжка.
-        if (was_on_ground && m_cv->GetGroundState() != CharacterBase::EGroundState::OnGround && mv.stick_down > 0.f)
+        // net673: прижатие - когда просит вызывающий (на земле или 0,2 с после схода не прыжком), не только при потере
+        // земли на этом шаге: после крутой опоры (край ступени) прошлого шага прижатия не было
+        (void)was_on_ground;
+        if (m_cv->GetGroundState() != CharacterBase::EGroundState::OnGround && mv.stick_down > 0.f)
         {
             const RVec3 before = m_cv->GetPosition();
             if (m_cv->StickToFloor(Vec3(0.f, -mv.stick_down, 0.f), bp, ol, bf, sf, temp))
@@ -2053,7 +2062,11 @@ public:
                 const Vec3 fwd = want / want_len;
                 done = std::max(0.f, done.Dot(fwd)) * fwd;
                 const float done_len = done.Length();
-                if (done_len + 1.0e-4f < want_len && m_cv->CanWalkStairs(desired))
+                const bool blocked = done_len + 1.0e-4f < want_len;
+                const bool can = blocked && m_cv->CanWalkStairs(desired);
+                if (blocked && !can)
+                    out.stair = 1; // net670: упор есть, а ступенька не пробуется (нет опоры или упор не крутой)
+                if (can)
                 {
                     const CharacterVirtual::ExtendedUpdateSettings es;
                     Vec3 dir = fwd;
@@ -2086,12 +2099,21 @@ public:
                             c.mSurfaceNormal.Dot(desired - c.mLinearVelocity) < 0.f)
                             edge = std::max(edge, float(Vec3(c.mPosition - before).Dot(up)));
                     const float low_step = std::min(mv.step_up, edge + 0.04f);
+                    out.stair = 2;
+                    out.stair_edge = edge;
                     if (m_cv->WalkStairs(dt, Vec3(0.f, mv.step_up, 0.f), step_forward, step_test, es.mWalkStairsStepDownExtra,
-                            bp, ol, bf, sf, temp) ||
-                        (edge > 0.f && low_step < mv.step_up - 0.05f &&
-                            m_cv->WalkStairs(dt, Vec3(0.f, low_step, 0.f), step_forward, step_test,
-                                es.mWalkStairsStepDownExtra, bp, ol, bf, sf, temp)))
+                            bp, ol, bf, sf, temp))
+                    {
+                        out.stair = 3;
                         stepped += float(Vec3(m_cv->GetPosition() - before).Dot(up));
+                    }
+                    else if (edge > 0.f && low_step < mv.step_up - 0.05f &&
+                        m_cv->WalkStairs(dt, Vec3(0.f, low_step, 0.f), step_forward, step_test,
+                            es.mWalkStairsStepDownExtra, bp, ol, bf, sf, temp))
+                    {
+                        out.stair = 4;
+                        stepped += float(Vec3(m_cv->GetPosition() - before).Dot(up));
+                    }
                 }
             }
         }
@@ -2131,8 +2153,25 @@ public:
         out.stepped = stepped;
         out.on_ramp = ramp || (m_ramp_filter && m_ramp_filter(out.ground_material, m_ramp_ctx));
         out.hit_count = 0;
+        out.contacts = out.contacts_hit = out.contacts_discarded = 0; // net673
+        out.all_count = 0; // net679
         for (const CharacterContact& c : m_cv->GetActiveContacts())
         {
+            ++out.contacts;
+            if (out.all_count < CharacterResult::max_hits)
+            {
+                CharacterResult::Contact& a = out.all[out.all_count++];
+                a.position = to_xr(Vec3(c.mPosition));
+                a.normal = to_xr(c.mContactNormal);
+                a.distance = c.mDistance;
+                a.material = xr_material(c.mMaterial);
+                a.hit = c.mHadCollision;
+                a.discarded = c.mWasDiscarded;
+                a.back = c.mSurfaceNormal.Dot(c.mContactNormal) < 0.f;
+                a.is_static = c.mMotionTypeB == EMotionType::Static;
+            }
+            out.contacts_hit += c.mHadCollision ? 1u : 0u;
+            out.contacts_discarded += c.mWasDiscarded ? 1u : 0u;
             if (!c.mHadCollision || c.mWasDiscarded || c.mIsSensorB || c.mBodyB.IsInvalid())
                 continue;
             if (out.hit_count >= CharacterResult::max_hits)
@@ -2160,6 +2199,13 @@ public:
         info.material = xr_material(c.mMaterial);
         info.user = c.mUserData;
         info.height = float(c.mPosition.GetY() - character->GetPosition().GetY());
+        info.position = to_xr(Vec3(c.mPosition)); // net664
+        if (c.mMotionTypeB == EMotionType::Static && !c.mBodyB.IsInvalid()) // net662
+        {
+            BodyLockRead lock(m_world.m_system.GetBodyLockInterfaceNoLock(), c.mBodyB);
+            if (lock.Succeeded())
+                info.face = lock.GetBody().GetWorldSpaceSurfaceNormal(c.mSubShapeIDB, c.mPosition).Dot(c.mContactNormal);
+        }
         const bool use = m_filter(info, m_filter_ctx);
         if (!use && info.walk_through && !c.mBodyB.IsInvalid() && m_walk_through_count < max_walk_through &&
             std::find(m_walk_through, m_walk_through + m_walk_through_count, c.mBodyB) == m_walk_through + m_walk_through_count)

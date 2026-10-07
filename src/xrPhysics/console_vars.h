@@ -33,6 +33,8 @@ struct XRPHYSICS_API ph_console
     static float ph_mv_smooth; // сглаживание камеры на ступеньке, с (0 - нет)
     static int ph_mv_grace; // шагов без трения после приземления
     static float ph_mv_water; // net249: замедление в воде и болоте (доля, 0 - нет)
+    static int ph_mv_fake; // net662: невидимый пандус для актёра: 0 сквозь, 1 упор, 2 лицевая сторона, 3 изнанка, 4 упор над полом (net664)
+    static float ph_mv_radius; // net656: радиус капсулы Jolt актёра, м (0 - из ph_box*_size)
     static int ph_car_wheel_fix; // net253: мягкость контакта колеса машины по задумке (1) или как было (0)
     static float ph_wind; // net373 (W3): ветер мира по лёгким телам Jolt - множитель (0 - выкл)
     static float ph_wind_mass; // net373: тела тяжелее, кг, ветер не двигает

@@ -9,6 +9,7 @@
 #include "IGame_Persistent.h"
 #include "Environment.h"
 #include "CustomHUD.h"
+#include "world/World.h" // net640: состояние мира для вкладки «Мир»
 
 CSdkCamera::CSdkCamera() : CEffectorCam(cefSdk, 0.0f)
 {
@@ -368,6 +369,50 @@ bool SdkEnvOverrideGet()
 {
     CEnvironment* env = Env();
     return env && env->m_sdk_env_override;
+}
+
+// net640: состояние мира (W1-W3) и поверхностей (DG) для вкладки «Мир» SDK - 20 значений:
+// 0 есть (1/0), 1 T °C, 2 влажность %, 3 точка росы °C, 4 день 0..1, 5 дождь, 6 туман, 7 ветер м/с (с порывом),
+// 8 ветер средний, 9 курс ветра °, 10 порыв -1..1, 11 T у камеры, 12 влажность у камеры, 13 давление кПа,
+// 14 «снаружи» у камеры 0..1, 15 поверхности есть (DG), 16 мокрость, 17 лужи, 18 роса, 19 иней
+int SdkWorldGet(float* out, int count)
+{
+    if (!out || count < 20)
+        return 0;
+    for (int i = 0; i < 20; ++i)
+        out[i] = 0.f;
+    world::World& w = world::instance();
+    if (!w.valid())
+        return 20;
+    const world::State& s = w.state();
+    const world::Conditions& e = w.eye();
+    const float T = s.temperature_c, RH = std::clamp(s.humidity, 1.f, 100.f);
+    const float g = std::log(RH / 100.f) + 17.62f * T / (243.12f + T); // Магнус
+    out[0] = 1.f;
+    out[1] = T;
+    out[2] = s.humidity;
+    out[3] = 243.12f * g / (17.62f - g);
+    out[4] = s.daylight;
+    out[5] = s.rain;
+    out[6] = s.fog;
+    out[7] = s.wind_speed;
+    out[8] = s.wind_mean;
+    out[9] = s.wind_direction * 57.2958f;
+    out[10] = s.gust;
+    out[11] = e.temperature_c;
+    out[12] = e.humidity;
+    out[13] = e.pressure_kpa;
+    out[14] = e.outdoor;
+    float surf[4]{};
+    if (GEnv.Render && GEnv.Render->DgSurfaceState(surf) >= 4)
+    {
+        out[15] = 1.f;
+        out[16] = surf[0];
+        out[17] = surf[1];
+        out[18] = surf[2];
+        out[19] = surf[3];
+    }
+    return 20;
 }
 
 // --- HUD -------------------------------------------------------------------

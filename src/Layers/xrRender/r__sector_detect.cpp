@@ -2,6 +2,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// net680: замер последнего определения сектора (кадр пропадания помещения на трапе к люку, видео 07.10 16:05)
+SectorDetectInfo g_sector_detect{};
+
 IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P)
 {
     Fvector dir{ 0, -1, 0 };
@@ -55,6 +58,7 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
     else
         return IRender_Sector::INVALID_SECTOR_ID;
 
+    g_sector_detect = {id1, id2, range1, range2, dir.y, ID == id1};
     if (ID == id1)
     {
         // Take sector, facing to our point from portal

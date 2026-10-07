@@ -272,17 +272,38 @@ inline float character_slope_cut(const Fvector& ground_normal, float radius)
 struct CharacterHeight
 {
     float extra{0.f};
+    // net669: упор в кромку ниже ступеньки, а подняться не пускает перемычка (порог в низкой двери) - как касание
+    // головой: капсула ниже, и шаг на кромку проходит (выставляет актёр после шага, сбрасывается здесь)
+    bool squeeze{false};
+    // net679: срез держится 0,6 с после касания (шагов по 0,01 с): раньше гас сразу, как голова освободилась, - под
+    // перемычкой на спуске касание/свобода чередовались каждый шаг, срез стоял на 0,03 м и не пускал (лог 07.10 16:16)
+    int hold{0};
     // сколько срезать сверху с полного роста (2r + цилиндр) на следующий шаг
     float cut(const MoveState& st, const CharacterResult& r, float radius)
     {
         bool head = false;
         for (u32 k = 0; k < r.hit_count; ++k)
             head |= r.hits[k].normal.y < -0.3f;
+        const bool squeezed = squeeze; // net684
+        head |= squeeze;
+        squeeze = false;
+        // net658: до 0,6 м (было 0,25) - под перемычкой проёма над крутым трапом (баржа, лог 07.10 07:09: упор при
+        // срезе 0,45 м) пригибается сам, как присед; всего срез не больше 0,7 м (рост ~1,2 м - чуть ниже приседа)
+        // net660: на невидимом пандусе (materials\fake над крутым трапом) - до 1,0 м: трап на баржу уходит в люк,
+        // перекрытие над пандусом в 1,19 м (лог 07.10 07:27) - вертикальный цилиндр проходит люк только низким
+        const float base = character_top_cut(radius) + (st.on_ground ? character_slope_cut(st.ground_normal, radius) : 0.f);
+        const float total = r.on_ramp ? 1.0f : 0.7f;
         if (st.on_ground && head)
-            extra = std::min(extra + 0.02f, 0.25f);
+        {
+            // net684: упор (squeeze: перемычка на спуске, порог) - быстрее, 0,1 м за шаг: «стак доли секунды» на спуске
+            extra = std::min(extra + (squeezed ? 0.1f : 0.03f), std::max(std::min(total - 0.1f, total - base), 0.f));
+            hold = 60;
+        }
+        else if (hold > 0)
+            --hold;
         else
             extra = std::max(extra - 0.01f, 0.f);
-        return character_top_cut(radius) + (st.on_ground ? character_slope_cut(st.ground_normal, radius) : 0.f) + extra;
+        return base + extra;
     }
 };
 

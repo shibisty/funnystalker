@@ -676,6 +676,26 @@ void channel_map(unsigned channels, ma_channel* map)
 }
 } // namespace
 
+bool list_devices(std::vector<std::string>& names)
+{
+    names.clear();
+    ma_context context;
+    if (ma_context_init(nullptr, 0, nullptr, &context) != MA_SUCCESS)
+        return false;
+    ma_device_info* playback = nullptr;
+    ma_uint32 playback_count = 0;
+    if (ma_context_get_devices(&context, &playback, &playback_count, nullptr, nullptr) == MA_SUCCESS)
+    {
+        // устройство по умолчанию - первым (как прежде у OpenAL: snd_device 0)
+        for (int pass = 0; pass < 2; ++pass)
+            for (ma_uint32 i = 0; i < playback_count; ++i)
+                if ((playback[i].isDefault != 0) == (pass == 0))
+                    names.emplace_back(playback[i].name);
+    }
+    ma_context_uninit(&context);
+    return true;
+}
+
 Mixer* open(unsigned voices, const char* device_name, bool with_device, unsigned sample_rate, Info& info,
     const char*& error, unsigned channels)
 {

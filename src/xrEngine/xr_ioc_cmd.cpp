@@ -21,8 +21,9 @@ extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {0, 0}};
 // net198: бэкенд звука (Sound.h)
-const xr_token snd_backend_token[] = {{"openal", snd_backend_openal}, {"miniaudio", snd_backend_miniaudio}, // net201
-    {"null", snd_backend_null}, {0, 0}};
+// net626: OpenAL убран - «openal» из старых user.ltx принимается и открывает miniaudio
+const xr_token snd_backend_token[] = {{"miniaudio", snd_backend_miniaudio}, {"null", snd_backend_null}, // net201
+    {"openal", snd_backend_openal}, {0, 0}};
 
 void IConsole_Command::InvalidSyntax()
 {
@@ -205,6 +206,10 @@ public:
             CMemoryWriter mem;
             for (const auto [name, command] : Console->Commands)
                 command->Save(&mem);
+            // net629: настройки DG, которых нет у этого рендера, - как были в файле
+            for (const auto& [name, line] : Console->UnknownCfgLines)
+                if (Console->Commands.find(name.c_str()) == Console->Commands.end())
+                    mem.w_string(line.c_str());
 
             string_path tmp_name;
             strconcat(tmp_name, cfg_full_name, ".tmp");

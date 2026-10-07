@@ -82,6 +82,8 @@ struct EnvDescriptorData
     // net585: ветер мира (W1: умолчания по циклу и шум - в ключах ЗП ветер 0), средний без порывов, м/с, и курс (рад) -
     // облака DG плывут им (по ветру ключей стояли: везде 0)
     float world_wind_speed{}, world_wind_dir{};
+    // net640: температура (°C) и влажность (%) воздуха мира - роса и иней (рендер DG)
+    float world_temperature_c{15.f}, world_humidity{60.f};
 
     // Mixer-only: computed by CEnvDescriptorMixer::lerp for the current frame.
     float weight;

@@ -267,6 +267,66 @@ int EngineExceptionFilter(EXCEPTION_POINTERS* ep, pcstr stage)
     FlushLog();
     return EXCEPTION_EXECUTE_HANDLER;
 }
+
+// net663: вызовы правки из потока интерфейса (выбор, перетаскивание) - без защиты исключение уходило в ctypes
+// («OSError: access violation writing 0x0» в xrsdk_drag_to), оттуда в обработчик событий Qt, и Qt ронял весь
+// процесс (дамп python.exe 07.10 07:54) - без строки в логе движка. Теперь: стек места падения в лог (фильтр идёт
+// до раскрутки), вызов возвращает неудачу, движок живёт. Движок не помечаем мёртвым - падение в одном объекте
+std::atomic<int> s_host_faults{0};
+int HostExceptionFilter(EXCEPTION_POINTERS* ep, pcstr call)
+{
+    if (s_host_faults.fetch_add(1, std::memory_order_relaxed) < 8)
+    {
+        const EXCEPTION_RECORD* r = ep->ExceptionRecord;
+        Msg("! xrSdk: exception 0x%08X at %p in %s (%s 0x%p)", r->ExceptionCode, r->ExceptionAddress, call,
+            r->NumberParameters > 0 && r->ExceptionInformation[0] ? "writing" : "reading",
+            r->NumberParameters > 1 ? reinterpret_cast<void*>(r->ExceptionInformation[1]) : nullptr);
+        xrDebug::LogStackTrace("! xrSdk: stack of the faulting host call");
+        FlushLog();
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+bool GuardedPick(float nx, float ny, u32* id, float* pos3)
+{
+    __try { return xrGamePick(nx, ny, id, pos3); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_pick")) { return false; }
+}
+bool GuardedSelect(u32 id)
+{
+    __try { return xrGameSelect(id); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_select")) { return false; }
+}
+bool GuardedDragBegin(float nx, float ny, int mode, int axis)
+{
+    __try { return xrGameDragBegin(nx, ny, mode, axis); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_drag_begin")) { return false; }
+}
+bool GuardedDragTo(float nx, float ny, float* out9)
+{
+    __try { return xrGameDragTo(nx, ny, out9); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_drag_to")) { return false; }
+}
+void GuardedDragEnd()
+{
+    __try { xrGameDragEnd(); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_drag_end")) {}
+}
+u32 GuardedNpcInfo(u32 id, char* buffer, u32 size)
+{
+    __try { return xrGameNpcInfo(id, buffer, size); }
+    __except (HostExceptionFilter(GetExceptionInformation(), "xrsdk_npc_info")) { return 0; }
+}
+} // namespace
+#else
+namespace
+{
+bool GuardedPick(float nx, float ny, u32* id, float* pos3) { return xrGamePick(nx, ny, id, pos3); }
+bool GuardedSelect(u32 id) { return xrGameSelect(id); }
+bool GuardedDragBegin(float nx, float ny, int mode, int axis) { return xrGameDragBegin(nx, ny, mode, axis); }
+bool GuardedDragTo(float nx, float ny, float* out9) { return xrGameDragTo(nx, ny, out9); }
+void GuardedDragEnd() { xrGameDragEnd(); }
+u32 GuardedNpcInfo(u32 id, char* buffer, u32 size) { return xrGameNpcInfo(id, buffer, size); }
 } // namespace
 #endif
 
@@ -1147,7 +1207,7 @@ int xrsdk_npc_info(int id, char* buffer, int size)
     SdkGate gate;
     if (!s_app || s_dead || id < 0)
         return 0;
-    return static_cast<int>(xrGameNpcInfo(static_cast<u32>(id), buffer, size < 0 ? 0 : static_cast<u32>(size)));
+    return static_cast<int>(GuardedNpcInfo(static_cast<u32>(id), buffer, size < 0 ? 0 : static_cast<u32>(size)));
 }
 
 int xrsdk_npc_animations(int id, char* buffer, int size)
@@ -1190,7 +1250,7 @@ int xrsdk_pick(float nx, float ny, int* out_id, float* out_pos3)
         return 0;
 
     u32 id = u32(-1);
-    if (!xrGamePick(nx, ny, &id, out_pos3))
+    if (!GuardedPick(nx, ny, &id, out_pos3))
         return 0;
     if (out_id)
         *out_id = (id == u32(-1)) ? -1 : static_cast<int>(id);
@@ -1200,7 +1260,7 @@ int xrsdk_pick(float nx, float ny, int* out_id, float* out_pos3)
 int xrsdk_select(int id)
 {
     SdkGate gate;
-    return (s_app && !s_dead && xrGameSelect(id < 0 ? u32(-1) : static_cast<u32>(id))) ? 1 : 0;
+    return (s_app && !s_dead && GuardedSelect(id < 0 ? u32(-1) : static_cast<u32>(id))) ? 1 : 0;
 }
 
 int xrsdk_selected(void)
@@ -1215,20 +1275,20 @@ int xrsdk_selected(void)
 int xrsdk_drag_begin(float nx, float ny, int mode, int axis)
 {
     SdkGate gate;
-    return (s_app && !s_dead && xrGameDragBegin(nx, ny, mode, axis)) ? 1 : 0;
+    return (s_app && !s_dead && GuardedDragBegin(nx, ny, mode, axis)) ? 1 : 0;
 }
 
 int xrsdk_drag_to(float nx, float ny, float* out9)
 {
     SdkGate gate;
-    return (s_app && !s_dead && xrGameDragTo(nx, ny, out9)) ? 1 : 0;
+    return (s_app && !s_dead && GuardedDragTo(nx, ny, out9)) ? 1 : 0;
 }
 
 void xrsdk_drag_end(void)
 {
     SdkGate gate;
     if (s_app && !s_dead)
-        xrGameDragEnd();
+        GuardedDragEnd();
 }
 
 void xrsdk_drag_mode(int mode)
@@ -1526,6 +1586,13 @@ int xrsdk_env_override_get(void)
 {
     SdkGate gate;
     return (s_app && !s_dead && SdkEnvOverrideGet()) ? 1 : 0;
+}
+
+// net640: состояние мира для вкладки «Мир» (20 значений, раскладка - SdkCamera.cpp)
+int xrsdk_world_get(float* out, int count)
+{
+    SdkGate gate;
+    return (s_app && !s_dead) ? SdkWorldGet(out, count) : 0;
 }
 
 int xrsdk_time_get(unsigned* days, unsigned* hours, unsigned* mins)

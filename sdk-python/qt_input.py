@@ -14,9 +14,9 @@ from __future__ import annotations
 import ctypes
 import sys
 
-from PyQt6.QtCore import (QAbstractNativeEventFilter, QEvent, QObject, QPoint, Qt,
+from PyQt6.QtCore import (QAbstractNativeEventFilter, QCoreApplication, QEvent, QObject, QPoint, Qt,
                           QTimer)
-from PyQt6.QtGui import QCursor
+from PyQt6.QtGui import QCursor, QGuiApplication
 
 
 # --- одиночный Alt не должен уводить окно в меню -------------------------
@@ -75,6 +75,109 @@ def install_alt_menu_blocker(app) -> "AltMenuBlocker | None":
     blocker = AltMenuBlocker()
     app.installNativeEventFilter(blocker)
     return blocker
+
+# --- net665: захват мыши через Raw Input и ClipCursor (Windows) ------------
+#
+# Прежний захват держался на QCursor.setPos: указатель после каждого рывка
+# возвращали в центр, приращение считали по событиям Qt. setPos асинхронен,
+# события из старых позиций приходят после возврата (net458, net488 - заплатки
+# на это), быстрый рывок уводил указатель за край вьюпорта, на другой монитор
+# или панель, и захват «терялся». Теперь приращения - из WM_INPUT (сырые
+# отсчёты мыши, без ускорения Windows и без зависимости от положения
+# указателя), а указатель заперт ClipCursor в точке центра вьюпорта: уйти ему
+# некуда, возвращать не нужно. Пока сырые события не пришли (удалённый рабочий
+# стол, планшет - там движение абсолютное), работает прежний путь.
+WM_INPUT = 0x00FF
+RID_INPUT = 0x10000003
+RIM_TYPEMOUSE = 0
+MOUSE_MOVE_ABSOLUTE = 0x01
+
+
+class _RAWINPUTDEVICE(ctypes.Structure):
+    _fields_ = [("usUsagePage", ctypes.c_ushort),
+                ("usUsage", ctypes.c_ushort),
+                ("dwFlags", ctypes.c_uint),
+                ("hwndTarget", ctypes.c_void_p)]
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+
+class RawMouse(QAbstractNativeEventFilter):
+    """Сырые приращения мыши (WM_INPUT) и запирание указателя (ClipCursor)."""
+
+    def __init__(self):
+        super().__init__()
+        self.on_delta = None  # (dx, dy) в отсчётах мыши
+        self.ok = False  # сырые события приходят - прежний путь не нужен
+        self.events = 0
+        self.clipped = False
+        u = ctypes.windll.user32
+        self._u = u
+        u.GetRawInputData.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p,
+                                      ctypes.POINTER(ctypes.c_uint), ctypes.c_uint]
+        u.GetRawInputData.restype = ctypes.c_uint
+        u.RegisterRawInputDevices.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+        u.RegisterRawInputDevices.restype = ctypes.c_int
+        u.ClipCursor.argtypes = [ctypes.c_void_p]
+        u.ClipCursor.restype = ctypes.c_int
+        u.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RECT)]
+        u.GetWindowRect.restype = ctypes.c_int
+        u.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+        u.SetCursorPos.restype = ctypes.c_int
+        self._buf = ctypes.create_string_buffer(128)
+        # RAWINPUTHEADER: dwType, dwSize, hDevice, wParam - 24 байта на x64
+        self._hdr = 8 + 2 * ctypes.sizeof(ctypes.c_void_p)
+        dev = _RAWINPUTDEVICE(1, 2, 0, None)  # Generic Desktop / Mouse, окно с фокусом
+        self.registered = bool(u.RegisterRawInputDevices(ctypes.byref(dev), 1, ctypes.sizeof(dev)))
+
+    def nativeEventFilter(self, event_type, message):  # noqa: N802 - именование Qt
+        if event_type != b"windows_generic_MSG" or self.on_delta is None:
+            return False, 0
+        try:
+            msg = _MSG.from_address(int(message))
+        except (TypeError, ValueError):
+            return False, 0
+        if msg.message != WM_INPUT:
+            return False, 0
+        size = ctypes.c_uint(ctypes.sizeof(self._buf))
+        n = self._u.GetRawInputData(ctypes.c_void_p(msg.lParam & 0xFFFFFFFFFFFFFFFF), RID_INPUT,
+                                    self._buf, ctypes.byref(size), self._hdr)
+        if n == 0xFFFFFFFF or n < self._hdr + 20:
+            return False, 0
+        raw = self._buf.raw
+        if int.from_bytes(raw[0:4], "little") != RIM_TYPEMOUSE:
+            return False, 0
+        o = self._hdr
+        # RAWMOUSE: usFlags(2) +2, кнопки(4), ulRawButtons(4), lLastX(4), lLastY(4)
+        if int.from_bytes(raw[o:o + 2], "little") & MOUSE_MOVE_ABSOLUTE:
+            return False, 0
+        dx = int.from_bytes(raw[o + 12:o + 16], "little", signed=True)
+        dy = int.from_bytes(raw[o + 16:o + 20], "little", signed=True)
+        if dx or dy:
+            self.ok = True
+            self.events += 1
+            self.on_delta(dx, dy)
+        # WM_INPUT должен дойти до DefWindowProc - он освобождает данные
+        return False, 0
+
+    def clip_centre(self, hwnd: int) -> bool:
+        """Запереть указатель в центре окна hwnd (физические пиксели - мимо масштаба Windows)."""
+        r = _RECT()
+        if not hwnd or not self._u.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
+            return False
+        cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        clip = _RECT(cx, cy, cx + 1, cy + 1)
+        self._u.SetCursorPos(cx, cy)
+        self.clipped = bool(self._u.ClipCursor(ctypes.byref(clip)))
+        return self.clipped
+
+    def unclip(self) -> None:
+        self._u.ClipCursor(None)
+        self.clipped = False
+
 
 # --- SDL_Scancode subset (SDL_scancode.h) ---------------------------------
 SC = {
@@ -196,6 +299,18 @@ class InputBridge(QObject):
         self._cap_wait = 0
         self._restore_pos = None
         self._on_capture_changed = on_capture_changed
+        # net665: сырой ввод мыши (Windows); None - прежний захват по QCursor.setPos
+        self._raw = None
+        self._raw_acc = [0.0, 0.0]
+        if sys.platform.startswith("win"):
+            try:
+                raw = RawMouse()
+                if raw.registered:
+                    QCoreApplication.instance().installNativeEventFilter(raw)
+                    raw.on_delta = self._raw_delta
+                    self._raw = raw
+            except (OSError, AttributeError):
+                self._raw = None
         # Необязательный перехватчик (свободная камера). Пока он есть и берёт
         # событие себе, движок его не видит — иначе на WASD актёр разгуливал бы
         # под неподвижной камерой, пока оператор летает.
@@ -237,6 +352,19 @@ class InputBridge(QObject):
         """
         if self._captured and self._engine.ui_cursor_visible:
             self.set_captured(False)
+            return
+        if not self._captured:
+            return
+        # net665: окно ушло из фокуса (Alt+Tab, другое окно поверх) - захват снимаем сами и явно. Раньше он
+        # оставался «включённым» без мыши: grabMouse и возврат в центр не действуют без фокуса, и после возврата
+        # камера то слушалась, то нет
+        if QGuiApplication.applicationState() != Qt.ApplicationState.ApplicationActive:
+            self.set_captured(False)
+            return
+        # Windows снимает ClipCursor при смене активного окна и по своим причинам - ставим каждый кадр (дёшево).
+        # Только когда сырые события уже идут: иначе запертый указатель лишил бы прежний путь движения
+        if self._raw is not None and self._raw.ok:
+            self._raw.clip_centre(int(self._viewport.winId()))
 
     # -- capture -----------------------------------------------------------
 
@@ -279,7 +407,12 @@ class InputBridge(QObject):
             self._cap_last = None  # net458
             self._cap_acc = [0.0, 0.0]
             self._cap_wait = 12  # net488
+            self._raw_acc = [0.0, 0.0]  # net665
+            if self._raw is not None and self._raw.ok:
+                self._raw.clip_centre(int(self._viewport.winId()))
         else:
+            if self._raw is not None:
+                self._raw.unclip()  # net665
             self._viewport.releaseMouse()
             self._viewport.releaseKeyboard()
             self._viewport.unsetCursor()
@@ -403,6 +536,9 @@ class InputBridge(QObject):
                 self.on_drag_to(float(x), float(y))
             return
 
+        if self._captured and self._raw is not None and self._raw.ok:
+            return  # net665: в захвате движение - из WM_INPUT (_raw_delta)
+
         if self._captured:
             # net458: было «позиция минус центр» и возврат в центр после каждого события. При масштабе Windows
             # (125/150 %) QCursor.setPos попадает в центр с ошибкой округления на 1 логический пиксель, а
@@ -455,6 +591,29 @@ class InputBridge(QObject):
         self._engine.push_mouse_motion(x, y, dx, dy)
         self._emit("motion", (x, y, dx, dy))
 
+    def _raw_delta(self, dx: int, dy: int) -> None:
+        """net665: сырое приращение мыши - в захвате в движок (или полёту камеры)."""
+        if not self._captured or self._dragging:
+            return
+        if not self._raw.clipped:
+            # первые сырые события - указатель ещё не заперт (прежний путь его водил): запереть сразу
+            self._raw.clip_centre(int(self._viewport.winId()))
+        # Отсчёты мыши - в логические пиксели, как давал прежний путь (при масштабе Windows 150 % иначе
+        # чувствительность выросла бы в полтора раза); остаток копится
+        k = 1.0 / max(self._viewport.devicePixelRatioF(), 1.0)
+        self._raw_acc[0] += dx * k
+        self._raw_acc[1] += dy * k
+        ix, iy = int(self._raw_acc[0]), int(self._raw_acc[1])
+        self._raw_acc[0] -= ix
+        self._raw_acc[1] -= iy
+        if not (ix or iy):
+            return
+        r = self._viewport.rect()
+        cx, cy = r.width() // 2, r.height() // 2
+        if self.router is None or not self.router.handle_motion(ix, iy):
+            self._engine.push_mouse_motion(cx, cy, ix, iy)
+            self._emit("motion", (cx, cy, ix, iy))
+
     def _button(self, event, down: bool) -> None:
         # Выбор объекта в мире: либо включён режим выбора, либо Ctrl зажат.
         # Клик до движка не доходит — ни захвата мыши, ни выстрела.
@@ -465,14 +624,17 @@ class InputBridge(QObject):
         # системного смысла не имеет.
         if down and event.button() == Qt.MouseButton.LeftButton:
             ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            # net672: выбор щелчком - по удержанию Alt (режим правки), не по Ctrl: Ctrl в игре - присед, и присед со
+            # стрельбой уводил в выбор объекта. Одиночный Alt больше не уводит окно в меню (AltMenuBlocker)
+            alt = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
             # Печатаем решение по каждому левому клику: когда «ничего не
             # происходит», важно знать, какая из трёх причин сработала, а не
             # перебирать их по очереди.
             if self.on_click_report is not None:
                 self.on_click_report(
-                    f"[input] left click: select_mode={self.select_mode} ctrl={ctrl} "
+                    f"[input] left click: select_mode={self.select_mode} alt={alt} "
                     f"on_pick={'set' if self.on_pick else 'None'} captured={self._captured}")
-            if self.on_pick is not None and (self.select_mode or ctrl):
+            if self.on_pick is not None and (self.select_mode or alt):
                 at = event.position()
                 self.on_pick(at.x(), at.y())
                 # Тот же жест сразу начинает перетаскивание: нажал на объекте,

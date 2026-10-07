@@ -178,6 +178,39 @@ static class cl_dg_ssr_water2 : public R_constant_setup
     }
 } binder_dg_ssr_water2;
 
+// net666: вода по толщине - dg_water: x вкл (только G-буфер 2), y мутность, z преломление, w каустика;
+// dg_water2: rgb поглощение 1/м, w доля текстуры поверхности; dg_water3: rgb цвет толщи, w отладка
+static class cl_dg_water : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool on = RImplementation.o.dg_gbuffer && ps_dg_water > 0.f;
+        cmd_list.set_c(C, on ? 1.f : 0.f, ps_dg_water_turbidity, ps_dg_water_refract, ps_dg_water_caustics);
+    }
+} binder_dg_water;
+static class cl_dg_water2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_water_absorb.x, ps_dg_water_absorb.y, ps_dg_water_absorb.z, ps_dg_water_surface);
+    }
+} binder_dg_water2;
+static class cl_dg_water3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_water_color.x, ps_dg_water_color.y, ps_dg_water_color.z, float(ps_dg_water_debug));
+    }
+} binder_dg_water3;
+// net667: x покрытие тины, y водоросли на дне, z размер пятен, м
+static class cl_dg_water4 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_water_algae, ps_dg_water_weeds, ps_dg_water_algae_size, 0.f);
+    }
+} binder_dg_water4;
+
 // net483: мокрое - x сила (dg_ssr_wet), y усиление доли отражения (dg_ssr_wet_boost) - для отражения неба (hmodel P3)
 static class cl_dg_wet : public R_constant_setup
 {
@@ -244,6 +277,33 @@ static class cl_dg_fog : public R_constant_setup
         cmd_list.set_c(C, g_dg_fog_ready ? 1.f : 0.f, near_z, 1.f / std::log(far_z / near_z), ps_dg_fog_strength);
     }
 } binder_dg_fog;
+
+// net639: dg_fog2 - x воздушная перспектива (dg_fog_aerial)
+static class cl_dg_fog2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_fog_aerial, std::clamp(ps_dg_fog_aerial_sat, 0.f, 1.f), 0.f, 0.f); // net640: y
+    }
+} binder_dg_fog2;
+
+// net640: dg_dew - x роса (0..1, x dg_dew), y спад по высоте (1/м, как туман), z низ слоя (м), w иней (0..1)
+static class cl_dg_dew : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_dew * ps_dg_dew, std::max(ps_dg_fog_height, 0.02f), g_dg_dew_base, g_dg_frost);
+    }
+} binder_dg_dew;
+
+// net641: dg_sky_land - x сила маски «земли в кубе неба», y отладка
+static class cl_dg_sky_land : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_sky_land, ps_dg_sky_land_debug ? 1.f : 0.f, 0.f, 0.f);
+    }
+} binder_dg_sky_land;
 
 // net583: эпиполярные лучи солнца - x есть (итог этого кадра), y сила (уже в текстуре; 1)
 static class cl_dg_epi : public R_constant_setup
@@ -842,6 +902,10 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_light_dbg", &binder_dg_light_dbg); // net607
     Resources->RegisterConstantSetup("dg_ssr_water", &binder_dg_ssr_water); // net480
     Resources->RegisterConstantSetup("dg_ssr_water2", &binder_dg_ssr_water2); // net481
+    Resources->RegisterConstantSetup("dg_water", &binder_dg_water); // net666
+    Resources->RegisterConstantSetup("dg_water2", &binder_dg_water2); // net666
+    Resources->RegisterConstantSetup("dg_water3", &binder_dg_water3); // net666
+    Resources->RegisterConstantSetup("dg_water4", &binder_dg_water4); // net667
     Resources->RegisterConstantSetup("dg_wet", &binder_dg_wet); // net483
     Resources->RegisterConstantSetup("dg_foliage", &binder_dg_foliage); // net484
     Resources->RegisterConstantSetup("dg_foliage2", &binder_dg_foliage2); // net484
@@ -849,6 +913,9 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_skin", &binder_dg_skin); // net486
     Resources->RegisterConstantSetup("dg_skin2", &binder_dg_skin2); // net489
     Resources->RegisterConstantSetup("dg_fog", &binder_dg_fog); // net491
+    Resources->RegisterConstantSetup("dg_fog2", &binder_dg_fog2); // net639
+    Resources->RegisterConstantSetup("dg_dew", &binder_dg_dew); // net640
+    Resources->RegisterConstantSetup("dg_sky_land", &binder_dg_sky_land); // net641
     Resources->RegisterConstantSetup("dg_epi", &binder_dg_epi); // net583
     Resources->RegisterConstantSetup("dg_sky", &binder_dg_sky); // net537
     Resources->RegisterConstantSetup("dg_sky_p", &binder_dg_sky_p);
@@ -1177,6 +1244,11 @@ IRenderVisual* CRender::model_CreatePE(LPCSTR name)
     R_ASSERT3(SE, "Particle effect doesn't exist", name);
     note_render_holder(rhk_visual, +1);
     return Models->CreatePE(SE);
+}
+
+bool CRender::model_ParticlesExist(pcstr name) // net628
+{
+    return name && (PSLibrary.FindPED(name) || PSLibrary.FindPGD(name));
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)

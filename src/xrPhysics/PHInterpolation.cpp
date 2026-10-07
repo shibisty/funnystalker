@@ -113,13 +113,15 @@ void CPHInterpolation::GetRotation(Fquaternion& q, u16 num)
 
 void CPHInterpolation::GetPosition(Fvector& p, u16 num)
 {
-    if (!m_body)
+    // net678: и без тела ODE (актёр на Jolt, m_pos_src): раньше выходило сразу - сдвиг точек в TryBoxJolt (net675)
+    // не делался, глаз в прыжке с приседом на кадр уходил на 0,6 м вниз (лог 07.10 16:05, кадр 995)
+    if (!m_body && !m_pos_src)
         return;
     p.set(qPositions[num]);
 }
 void CPHInterpolation::SetPosition(const Fvector& p, u16 num)
 {
-    if (!m_body)
+    if (!m_body && !m_pos_src) // net678
         return;
     qPositions[num].set(p);
 }

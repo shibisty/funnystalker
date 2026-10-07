@@ -29,11 +29,21 @@ constexpr float TENDTO_SPEED_AIM  = 8.f;    // (Для прицеливания)
 // на другой слот исчезает сразу, а доставание можно прервать новым выбором.
 float g_hud_switch_speed = 1.5f;
 int g_hud_fast_switch = 1;
+// net651: hud_reload_speed множит скорость перезарядки - anm_reload* (магазин, подствольник, осечка), у дробовиков
+// anm_open / anm_add_cartridge / anm_close. Только одиночная игра (как и смена оружия)
+float g_hud_reload_speed = 1.3f;
 
 static bool is_switch_motion(const shared_str& alias)
 {
     const char* s = alias.c_str();
     return s && (0 == strncmp(s, "anm_show", 8) || 0 == strncmp(s, "anm_hide", 8));
+}
+
+static bool is_reload_motion(const shared_str& alias)
+{
+    const char* s = alias.c_str();
+    return s && (0 == strncmp(s, "anm_reload", 10) || 0 == strncmp(s, "anm_add_cartridge", 17) ||
+        0 == strncmp(s, "anm_open", 8) || 0 == strncmp(s, "anm_close", 9));
 }
 
 // anim_name - псевдоним (anm_show), не имя анимации модели: иначе скорость на HUD
@@ -43,7 +53,8 @@ float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
     // Apply custom animation speeds / configuration only for singleplayer games.
     // Fast reloading / showing / hiding animation does not seem fair.
     if (IsGameTypeSingle())
-        return anim_speed * (is_switch_motion(anim_name) ? g_hud_switch_speed : 1.f);
+        return anim_speed * (is_switch_motion(anim_name) ? g_hud_switch_speed :
+                                is_reload_motion(anim_name) ? g_hud_reload_speed : 1.f); // net651
     else
         return is_switch_motion(anim_name) ? 2.0f : 1.0f;
 }

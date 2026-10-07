@@ -121,7 +121,19 @@ void CRender::rp_sector_lights()
         if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
             if (sector_id != last_sector_id)
+            {
                 RHost().OnSectorChanged(sector_id);
+                // net680: смена сектора камеры - где, чем найден (портал/геометрия, луч вниз/вверх, дальности)
+                static u32 s_logged = 0;
+                if (s_logged++ < 60)
+                {
+                    const Fvector& c = RHost().View().vCameraPosition;
+                    const SectorDetectInfo& i = g_sector_detect;
+                    Msg("~ dg: camera sector %d -> %d at [%.3f,%.3f,%.3f] frame %u: by %s, ray %s, portal tri %d at %.3f, geom tri %d at %.3f",
+                        int(last_sector_id), int(sector_id), c.x, c.y, c.z, RHost().Frame().dwFrame, i.by_portal ? "portal" : "geometry",
+                        i.dir_y < 0.f ? "down" : "up", i.id_portal, i.range_portal, i.id_geom, i.range_geom);
+                }
+            }
 
             last_sector_id = sector_id;
         }

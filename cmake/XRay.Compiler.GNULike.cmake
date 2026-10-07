@@ -123,7 +123,7 @@ endif()
 
 if (NOT WIN32)
     find_package(SDL2 2.0.18 REQUIRED)
-    find_package(OpenAL REQUIRED)
+    # net626: OpenAL убран (звук - miniaudio)
     find_package(JPEG)
     find_package(Ogg REQUIRED)
     find_package(Vorbis REQUIRED)

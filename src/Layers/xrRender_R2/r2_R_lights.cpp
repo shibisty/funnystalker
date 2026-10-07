@@ -5,6 +5,71 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// net668: замер перед кластерным светом - какие источники с тенью рисуются каждый кадр. По census rp_lights 9,6 мс ЦП
+// (медиана) при 0,1 мс GPU и ~80 «затенённых» в пакете: цена - карты теней (отсев сцены + запись на каждый), а не
+// накопление света. Чтобы решить, что переводить в кластеры без тени, а что кэшировать, - раз в 10 с в лог:
+// сколько затенённых видимо за кадр (части омни / прожекторы), по дальности и экранному размеру, сколько стоят на
+// месте, размеры карт
+namespace
+{
+struct LightCensus
+{
+    u32 frames{}, vis{}, omni{}, spot{}, other{};
+    u32 dist[3]{}; // < 15 м, 15-40, > 40
+    u32 scr[3]{}; // радиус на экране < 3 %, 3-15 %, > 15 % высоты
+    u32 still{}, level{}; // не двигался с прошлой проверки; из уровня (bStatic)
+    u32 smap[4]{}; // <= 128, 256, 512, >= 1024
+    float t0{-1.f};
+    xr_unordered_map<const light*, Fvector> last;
+};
+LightCensus s_lc;
+
+void light_census(const xr_vector<light*>& vis)
+{
+    const float now = RHost().Frame().fTimeGlobal;
+    if (s_lc.t0 < 0.f)
+        s_lc.t0 = now;
+    ++s_lc.frames;
+    const Fvector& cam = RHost().View().vCameraPosition;
+    const float tan_half = std::tan(deg2rad(RHost().View().fFOV) * 0.5f);
+    for (const light* L : vis)
+    {
+        ++s_lc.vis;
+        const u32 t = L->flags.type;
+        (t == IRender_Light::OMNIPART ? s_lc.omni : (t == IRender_Light::SPOT ? s_lc.spot : s_lc.other))++;
+        const float d = cam.distance_to(L->position);
+        ++s_lc.dist[d < 15.f ? 0 : (d < 40.f ? 1 : 2)];
+        const float r = L->range / std::max(d * tan_half, 0.1f); // доля половины высоты экрана
+        ++s_lc.scr[r < 0.06f ? 0 : (r < 0.3f ? 1 : 2)];
+        auto it = s_lc.last.find(L);
+        if (it != s_lc.last.end() && it->second.similar(L->position, 0.01f))
+            ++s_lc.still;
+        s_lc.last[L] = L->position;
+        if (L->flags.bStatic)
+            ++s_lc.level;
+        const u32 sz = L->X.S.size;
+        ++s_lc.smap[sz <= 128 ? 0 : (sz <= 256 ? 1 : (sz <= 512 ? 2 : 3))];
+    }
+    if (now - s_lc.t0 >= 10.f && s_lc.frames)
+    {
+        const float f = 1.f / float(s_lc.frames);
+        Msg("~ dg lights 10s: shadowed visible %.1f/frame (omni parts %.1f, spot %.1f, other %.1f) | dist <15m %.1f, "
+            "15-40 %.1f, >40 %.1f | screen <3%% %.1f, 3-15%% %.1f, >15%% %.1f | still %.0f%%, level %.0f%% | smap <=128 "
+            "%.1f, 256 %.1f, 512 %.1f, >=1024 %.1f",
+            s_lc.vis * f, s_lc.omni * f, s_lc.spot * f, s_lc.other * f, s_lc.dist[0] * f, s_lc.dist[1] * f,
+            s_lc.dist[2] * f, s_lc.scr[0] * f, s_lc.scr[1] * f, s_lc.scr[2] * f,
+            s_lc.vis ? 100.f * s_lc.still / s_lc.vis : 0.f, s_lc.vis ? 100.f * s_lc.level / s_lc.vis : 0.f,
+            s_lc.smap[0] * f, s_lc.smap[1] * f, s_lc.smap[2] * f, s_lc.smap[3] * f);
+        const auto last = std::move(s_lc.last);
+        s_lc = LightCensus{};
+        s_lc.t0 = now;
+        s_lc.last = last;
+        if (s_lc.last.size() > 4096)
+            s_lc.last.clear();
+    }
+}
+} // namespace
+
 void CRender::render_lights(light_Package& LP)
 {
     ZoneScoped;
@@ -29,6 +94,7 @@ void CRender::render_lights(light_Package& LP)
                 LR.compute_xf_spot(L);
             }
         }
+        light_census(source); // net668
     }
 
     // 2. refactor - infact we could go from the backside and sort in ascending order

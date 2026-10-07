@@ -6,6 +6,8 @@
 #define ISAMPLE 0
 #endif
 
+uniform float4	dg_dew;	// net640: w - иней (0..1)
+
 #ifndef USE_MSAA
 Texture2D	s_patched_normal;
 #else
@@ -35,6 +37,9 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 //	ColorIntencity = max (ColorIntencity, 0.75);
 	// net615: лужа (блеск ~1) - вода поверх: темнее (0,3), плёнка - как было (не темнее 0,5)
 	ColorIntencity = max (ColorIntencity, lerp( 0.5, 0.3, saturate( ( Gloss - 0.8 ) * 5.0 ) ));
+	// net640: иней - не темнит, а белит (кристаллы): множитель альбедо больше 1 по доле мокрого
+	if ( dg_dew.w > 0.01 && dg_dew.x > 0.001 )
+		ColorIntencity = lerp( ColorIntencity, 1.0 + saturate( Gloss * 3.0 ) * 0.8, dg_dew.w );
 
 //	float ColorIntencity = (Gloss-0.1)/(Gloss+0.00001);
 

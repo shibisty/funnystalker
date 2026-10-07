@@ -7,9 +7,6 @@
     <Filter Include="Core">
       <UniqueIdentifier>{1bd9edde-2f68-48c5-b6fc-9653cc535512}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Core\OpenAL">
-      <UniqueIdentifier>{678eb1bd-1fee-4d93-a5f5-48beedc1048e}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Emitter">
       <UniqueIdentifier>{0c156140-abd6-404c-93a3-adbe3a88025a}</UniqueIdentifier>
     </Filter>
@@ -28,17 +25,11 @@
     <Filter Include="Target">
       <UniqueIdentifier>{704dd21d-adae-4120-a40d-52b6f989eeac}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Target\OpenAL">
-      <UniqueIdentifier>{78af2929-abf7-471a-ad73-84c55ce54450}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Environment">
       <UniqueIdentifier>{ea9d1124-af1e-471f-a0a0-d2d77275a8ec}</UniqueIdentifier>
     </Filter>
     <Filter Include="Effects">
       <UniqueIdentifier>{cc264c98-2f74-4a25-8885-d8a019b936dd}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Effects\OpenAL">
-      <UniqueIdentifier>{d66ed9a4-3e7a-471f-9b63-7596368b6f66}</UniqueIdentifier>
     </Filter>
     <Filter Include="Scene">
       <UniqueIdentifier>{764beefb-01ae-4d1b-9504-a66144a44420}</UniqueIdentifier>
@@ -56,12 +47,6 @@
     </ClInclude>
     <ClInclude Include="SoundRender_Core.h">
       <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="OpenALDeviceList.h">
-      <Filter>Core\OpenAL</Filter>
-    </ClInclude>
-    <ClInclude Include="SoundRender_CoreA.h">
-      <Filter>Core\OpenAL</Filter>
     </ClInclude>
     <ClInclude Include="SoundRender_CoreNull.h">
       <Filter>Core</Filter>
@@ -114,9 +99,6 @@
     <ClInclude Include="SoundRender_Target.h">
       <Filter>Target</Filter>
     </ClInclude>
-    <ClInclude Include="SoundRender_TargetA.h">
-      <Filter>Target\OpenAL</Filter>
-    </ClInclude>
     <ClInclude Include="SoundRender_Environment.h">
       <Filter>Environment</Filter>
     </ClInclude>
@@ -126,17 +108,11 @@
     <ClInclude Include="SoundRender_Effects.h">
       <Filter>Effects</Filter>
     </ClInclude>
-    <ClInclude Include="SoundRender_EffectsA_EAX.h">
-      <Filter>Effects\OpenAL</Filter>
-    </ClInclude>
     <ClInclude Include="SoundRender_Scene.h">
       <Filter>Scene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="guids.cpp">
-      <Filter>Kernel</Filter>
-    </ClCompile>
     <ClCompile Include="Sound.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
@@ -154,12 +130,6 @@
     </ClCompile>
     <ClCompile Include="SoundRender_Core_StartStop.cpp">
       <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="OpenALDeviceList.cpp">
-      <Filter>Core\OpenAL</Filter>
-    </ClCompile>
-    <ClCompile Include="SoundRender_CoreA.cpp">
-      <Filter>Core\OpenAL</Filter>
     </ClCompile>
     <ClCompile Include="SoundRender_CoreNull.cpp">
       <Filter>Core</Filter>
@@ -200,14 +170,8 @@
     <ClCompile Include="SoundRender_Target.cpp">
       <Filter>Target</Filter>
     </ClCompile>
-    <ClCompile Include="SoundRender_TargetA.cpp">
-      <Filter>Target\OpenAL</Filter>
-    </ClCompile>
     <ClCompile Include="SoundRender_Environment.cpp">
       <Filter>Environment</Filter>
-    </ClCompile>
-    <ClCompile Include="SoundRender_EffectsA_EAX.cpp">
-      <Filter>Effects\OpenAL</Filter>
     </ClCompile>
     <ClCompile Include="SoundRender_Scene.cpp">
       <Filter>Scene</Filter>

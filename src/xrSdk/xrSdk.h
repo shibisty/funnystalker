@@ -308,6 +308,10 @@ XRSDK_API int xrsdk_env_get(float* out, int count);
 XRSDK_API int xrsdk_env_set(const float* in, int count);
 XRSDK_API int xrsdk_env_override(int on);
 XRSDK_API int xrsdk_env_override_get(void);
+// net640: world state (20 floats): 0 valid, 1 T C, 2 RH %, 3 dew point C, 4 daylight, 5 rain, 6 fog,
+// 7 wind m/s, 8 wind mean, 9 wind heading deg, 10 gust, 11 T at camera, 12 RH at camera, 13 pressure kPa,
+// 14 outdoor at camera, 15 surfaces valid (DG), 16 wet, 17 puddles, 18 dew, 19 frost.
+XRSDK_API int xrsdk_world_get(float* out, int count);
 
 // Game clock. xrsdk_time_add only moves forward - the alife schedule cannot be
 // rewound - so "fast forward to 06:00" is an addition the host computes.

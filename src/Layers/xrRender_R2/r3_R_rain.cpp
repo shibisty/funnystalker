@@ -4,6 +4,9 @@
 
 #include "Include/xrEngine/IRenderable.h"
 #include "Layers/xrRender/FBasicVisual.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRender/DetailManager.h" // net640: низ слоя тумана (dg_ground_low) - роса
+#endif
 
 #if defined(USE_DX11)
 #include "DirectXMath.h"
@@ -52,11 +55,71 @@ static int facetable[6][4] =
 // 10 мин игры при сильном дожде, сохнет за dg_wet_time ч на солнце (ночью и в пасмурно - втрое дольше, ветер
 // ускоряет); лужи - наполняются за 40 мин, сохнут втрое дольше плёнки. Загрузка / время назад - по дождю сейчас
 float g_dg_wet = 0.f, g_dg_puddle = 0.f, g_dg_rain_now = 0.f;
+float g_dg_dew = 0.f, g_dg_frost = 0.f, g_dg_dew_base = 0.f; // net640
+float g_dg_mist = 0.f; // net643
 Fmatrix g_dg_rain_proj = Fidentity; // net624
 bool g_dg_rain_valid = false;
 namespace
 {
 double s_dg_wet_time = -1.0;
+// net640: роса и иней. Воздух у точки росы (разрыв T - Td по Магнусу < 3 °C) или туман погоды - роса копится за
+// dg_dew_time ч; солнце греет (высота x яркость) или воздух сух - сохнет (за ~45 мин на солнце). Ниже 1 °C - иней
+// (до -1 °C - полностью). Локально - в шейдере мокрого: по высоте над низом слоя тумана (как плотность тумана)
+float dg_dew_form()
+{
+    const auto& e = RHost().Environment().Descriptor();
+    const float T = e.world_temperature_c;
+    const float RH = std::clamp(e.world_humidity, 1.f, 100.f);
+    const float g = std::log(RH / 100.f) + 17.62f * T / (243.12f + T);
+    const float Td = 243.12f * g / (17.62f - g);
+    const float near_dew = std::clamp((3.f - (T - Td)) / 3.f, 0.f, 1.f);
+    // net642: туман погоды - только утром (солнце -5°..+20°): у ключей ЗП fog_density 0,9 и днём (лог 07.10 09:00) -
+    // роса копилась весь день. Дождь - не роса (мокрое даёт дождь)
+    const Fvector& from_sun = e.celestial ? e.sky_sun_dir : e.sun_dir;
+    const float el = std::asin(std::clamp(-from_sun.y, -1.f, 1.f)) * 57.2958f;
+    // net650: утро - до 25° (дымка в низинах держится 2-3 ч после восхода; было до 20°)
+    const float morning = std::clamp((el + 5.f) / 5.f, 0.f, 1.f) * std::clamp((25.f - el) / 10.f, 0.f, 1.f);
+    const float fog = std::clamp((e.fog_density - 0.3f) / 0.4f, 0.f, 1.f) * morning;
+    const float dry_air = 1.f - std::clamp(e.rain_density * 4.f, 0.f, 1.f);
+    return std::max(near_dew, fog) * dry_air;
+}
+float dg_dew_warm()
+{
+    const auto& e = RHost().Environment().Descriptor();
+    const Fvector& from_sun = e.celestial ? e.sky_sun_dir : e.sun_dir; // ОТ солнца
+    const float elev = std::clamp(-from_sun.y * 3.f, 0.f, 1.f);
+    return std::clamp((e.sun_color.x + e.sun_color.y + e.sun_color.z) / 3.f, 0.f, 1.f) * elev;
+}
+void dg_dew_update(float dt)
+{
+    const auto& e = RHost().Environment().Descriptor();
+    g_dg_frost = std::clamp((1.f - e.world_temperature_c) / 2.f, 0.f, 1.f);
+    // низ слоя: как у тумана (net513) - низина под ногами + dg_fog_base; нет - уровень камеры - 2 м
+    g_dg_dew_base = RImplementation.Details && RImplementation.Details->dg_ground_valid ?
+        RImplementation.Details->dg_ground_low + ps_dg_fog_base :
+        RHost().View().vCameraPosition.y - 2.f;
+    const float form = dg_dew_form();
+    const float warm = dg_dew_warm();
+    // net643: дымка над водой - пока воздух у точки росы / утренний туман и солнце не прогрело; к цели за ~10 мин игры
+    const float mist_target = form * std::clamp(1.f - warm * 0.8f, 0.f, 1.f); // net650: солнце гасит мягче (было x1,5)
+    if (dt < 0.f)
+        g_dg_mist = mist_target;
+    else
+        g_dg_mist += (mist_target - g_dg_mist) * std::min(dt / 600.f, 1.f);
+    if (ps_dg_dew <= 0.f)
+    {
+        g_dg_dew = 0.f;
+        return;
+    }
+    if (dt < 0.f) // загрузка, время назад - сразу по условиям
+    {
+        g_dg_dew = form > 0.5f && warm < 0.3f ? 1.f : 0.f;
+        return;
+    }
+    const float grow = form * (1.f - warm) / (std::max(ps_dg_dew_time, 0.05f) * 3600.f);
+    const float dry = (warm * 2.f + (1.f - form) * 0.5f) / (0.75f * 3600.f);
+    g_dg_dew = std::clamp(g_dg_dew + dt * (grow - dry), 0.f, 1.f);
+}
 void dg_wet_update()
 {
     const auto& e = RHost().Environment().Descriptor();
@@ -66,16 +129,19 @@ void dg_wet_update()
     if (ps_dg_wet_time <= 0.f)
     {
         g_dg_wet = g_dg_puddle = rain; // выкл - как ЗП
+        dg_dew_update(s_dg_wet_time < 0.0 || t < s_dg_wet_time - 1.0 ? -1.f : float(t - s_dg_wet_time)); // net640
         s_dg_wet_time = t;
         return;
     }
     if (s_dg_wet_time < 0.0 || t < s_dg_wet_time - 1.0)
     {
         g_dg_wet = g_dg_puddle = rain > 0.05f ? 1.f : 0.f;
+        dg_dew_update(-1.f); // net640
         s_dg_wet_time = t;
         return;
     }
     const float dt = float(t - s_dg_wet_time);
+    dg_dew_update(dt); // net640
     s_dg_wet_time = t;
     if (rain > 0.02f)
     {
@@ -124,6 +190,22 @@ float dgp_noise(float x, float y)
 } // namespace
 #endif
 
+int CRender::DgSurfaceState(float* out4) // net640: вкладка «Мир» SDK
+{
+#ifdef XR_RENDER_DG
+    if (!out4)
+        return 0;
+    out4[0] = g_dg_wet;
+    out4[1] = g_dg_puddle;
+    out4[2] = g_dg_dew * ps_dg_dew;
+    out4[3] = g_dg_frost;
+    return 4;
+#else
+    (void)out4;
+    return 0;
+#endif
+}
+
 float CRender::PuddleAt(const Fvector& P)
 {
 #ifdef XR_RENDER_DG
@@ -146,6 +228,7 @@ void render_rain::init()
 #ifdef XR_RENDER_DG
     dg_wet_update();
     rain_factor = std::max(g_dg_wet, g_dg_puddle); // net614: после дождя - сохнет, проход мокрого идёт дальше
+    rain_factor = std::max(rain_factor, g_dg_dew * ps_dg_dew); // net640: роса - тот же проход мокрого
     // net617: элемент глубины для воды и стёкол в карте дождя - создаётся здесь (главный поток, не в calculate)
     if (ps_dg_rain_water && !dg_sorted_smap._get() && RHost().HasLevel())
         dg_sorted_smap.create("def_shaders\\def_vertex", "water\\water_water");

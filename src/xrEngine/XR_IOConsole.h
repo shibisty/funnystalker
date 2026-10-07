@@ -116,6 +116,9 @@ public:
     string64 ConfigFile;
     bool bVisible{};
     vecCMD Commands;
+    // net629: строки настроек рендера DG (dg_*) из user.ltx, которых нет у текущего рендера (запуск с -r4): при
+    // сохранении пишутся как были - иначе R4 стирал все настройки DG и DG шёл с умолчаниями
+    xr_map<xr_string, xr_string> UnknownCfgLines;
 
     void AddCommand(IConsole_Command* cc);
     void RemoveCommand(IConsole_Command* cc);

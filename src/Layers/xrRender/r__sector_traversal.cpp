@@ -1,9 +1,37 @@
 #include "stdafx.h"
 #include "FVF.h"
+#include "Layers/xrRender/xrRender_console.h" // net683: ps_dg_portal_dbg
 
 namespace xray::render::RENDER_NAMESPACE
 {
 CPortalTraverser::CPortalTraverser() { i_marker = 0xffffffff; }
+
+// net683: команда dg_portal_dbg есть только в рендере DG (xrRender_console.h: XR_RENDER_DG)
+#ifdef XR_RENDER_DG
+static int portal_dbg() { return ps_dg_portal_dbg; }
+#else
+static int portal_dbg() { return 0; }
+#endif
+
+// net683: замер - почему портал отброшен (только обход камеры: с VQ_HOM), до 300 строк за запуск
+static void portal_reject(const char* why, CPortal* portal, CSector* from, CSector* to, u32 options, float ssa)
+{
+    // net684: без «frustum»/«clip» (портал вне вида - норма, 300 строк кончались за 8 кадров) и одна строка на портал
+    // и причину раз в 2 с
+    if (!(portal_dbg() & 4) || !(options & CPortalTraverser::VQ_HOM) || !xr_strcmp(why, "frustum") || !xr_strcmp(why, "clip"))
+        return;
+    static u32 s_logged = 0;
+    static xr_map<std::pair<const void*, const char*>, u32> s_last;
+    const u32 frame = RHost().Frame().dwFrame;
+    u32& last = s_last[{portal, why}];
+    if (s_logged >= 300 || (last && frame - last < 120))
+        return;
+    last = frame;
+    ++s_logged;
+    Msg("~ dg portal: frame %u reject %s: sector %d -> %d, portal at [%.2f,%.2f,%.2f] r %.2f, ssa %.6f",
+        RHost().Frame().dwFrame, why, from ? int(from->unique_id) : -1, to ? int(to->unique_id) : -1,
+        portal->S.P.x, portal->S.P.y, portal->S.P.z, portal->S.R, ssa);
+}
 #ifdef DEBUG
 xr_vector<IRender_Sector*> dbg_sectors;
 #endif
@@ -176,6 +204,25 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         CPortal* PORTAL = sector->m_portals[I];
         CSector* pSector;
 
+        // net681: камера в самом портале (люк над трапом: лог 07.10 16:55 - сектор 76 -> 77 «by portal» в 0,4-5 см от
+        // плоскости). Портал виден ребром: SSA (|n·dir| ~ 0), отсечение, HOM и пирамида из портала вырождаются - сектор
+        // за ним на кадр-два не рисовался (потолок верхнего помещения пропадал, видно небо). Рядом с порталом -
+        // сектор за ним той же пирамидой, без проверок
+        {
+            const float plane_d = _abs(PORTAL->P.classify(i_vBase));
+            if (plane_d < 0.5f && i_vBase.distance_to(PORTAL->S.P) < PORTAL->S.R + 0.5f)
+            {
+                pSector = PORTAL->getSector(sector);
+                if (pSector && pSector != sector && F.testSphere_dirty(PORTAL->S.P, PORTAL->S.R))
+                {
+                    PORTAL->marker[i_ctx] = i_marker;
+                    PORTAL->bDualRender = FALSE;
+                    traverse_sector(pSector, F, R_scissor);
+                }
+                continue;
+            }
+        }
+
         // Select sector (allow intersecting portals to be finely classified)
         if (PORTAL->bDualRender)
         {
@@ -192,10 +239,15 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
 
         // Early-out sphere
         if (!F.testSphere_dirty(PORTAL->S.P, PORTAL->S.R))
+        {
+            portal_reject("frustum", PORTAL, sector, pSector, i_options, 0.f);
             continue;
+        }
 
         // SSA  (if required)
-        if (i_options & CPortalTraverser::VQ_SSA)
+        // net684: узкие порталы (осколки портала люка: r 0,03-0,06 м, лог 07.10 18:05) не отбрасывать по размеру -
+        // сквозь осколок видна часть сектора, которой нет в пирамиде основного портала (пропадала стена наверху)
+        if ((i_options & CPortalTraverser::VQ_SSA) && !(portal_dbg() & 2) && PORTAL->S.R >= 0.3f)
         {
             Fvector dir2portal;
             dir2portal.sub(PORTAL->S.P, i_vBase);
@@ -205,14 +257,20 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
             dir2portal.div(_sqrt(distSQ));
             ssa *= _abs(PORTAL->P.n.dotproduct(dir2portal));
             if (ssa < r_ssaDISCARD)
+            {
+                portal_reject("ssa", PORTAL, sector, pSector, i_options, ssa);
                 continue;
+            }
 
             if (i_options & CPortalTraverser::VQ_FADE)
             {
                 if (ssa < r_ssaLOD_A)
                     fade_portal(PORTAL, ssa);
                 if (ssa < r_ssaLOD_B)
+                {
+                    portal_reject("fade", PORTAL, sector, pSector, i_options, ssa);
                     continue;
+                }
             }
         }
 
@@ -222,7 +280,11 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
         D.clear();
         sPoly* P = F.ClipPoly(S, D);
         if (nullptr == P)
+        {
+            portal_reject("clip", PORTAL, sector, pSector, i_options, 0.f);
             continue;
+        }
+        const bool use_hom = (i_options & CPortalTraverser::VQ_HOM) && !(portal_dbg() & 1); // net683
 
         // Scissor and optimized HOM-testing
         _scissor scissor;
@@ -263,8 +325,11 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
                 scissor = R_scissor;
 
                 // Cull by HOM (slower algo)
-                if ((i_options & CPortalTraverser::VQ_HOM) && (!RImplementation.HOM.visible(*P)))
+                if (use_hom && (!RImplementation.HOM.visible(*P)))
+                {
+                    portal_reject("hom poly", PORTAL, sector, pSector, i_options, 0.f);
                     continue;
+                }
             }
             else
             {
@@ -289,15 +354,16 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
 
                 // Msg("scissor: (%f,%f)-(%f,%f)", scissor.min.x, scissor.min.y, scissor.max.x, scissor.max.y);
                 //  Check if box is non-empty
-                if (scissor.min.x >= scissor.max.x)
+                if (scissor.min.x >= scissor.max.x || scissor.min.y >= scissor.max.y)
+                {
+                    portal_reject("scissor", PORTAL, sector, pSector, i_options, 0.f);
                     continue;
-                if (scissor.min.y >= scissor.max.y)
-                    continue;
+                }
 
                 // Cull by HOM (faster algo)
-                if ((i_options & CPortalTraverser::VQ_HOM) &&
-                    !RImplementation.HOM.visible(scissor, depth))
+                if (use_hom && !RImplementation.HOM.visible(scissor, depth))
                 {
+                    portal_reject("hom rect", PORTAL, sector, pSector, i_options, 0.f);
                     continue;
                 }
             }
@@ -307,8 +373,11 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F, _scissor& R
             scissor = R_scissor;
 
             // Cull by HOM (slower algo)
-            if ((i_options & CPortalTraverser::VQ_HOM) && (!RImplementation.HOM.visible(*P)))
+            if (use_hom && (!RImplementation.HOM.visible(*P)))
+            {
+                portal_reject("hom poly", PORTAL, sector, pSector, i_options, 0.f);
                 continue;
+            }
         }
 
         // Create _new_ frustum and recurse

@@ -175,7 +175,7 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
     {
         // Select shader
         u32 _id = 0;
-        if (L->flags.bShadow)
+        if (L->shadow_now()) // net671
         {
             bool bFullSize = (L->X.S.size == RImplementation.o.smapsize);
             if (L->X.S.transluent)

@@ -112,6 +112,7 @@ class Engine:
             ("xrsdk_env_set", [ctypes.POINTER(ctypes.c_float), ctypes.c_int], ctypes.c_int),
             ("xrsdk_env_override", [ctypes.c_int], ctypes.c_int),
             ("xrsdk_env_override_get", [], ctypes.c_int),
+            ("xrsdk_world_get", [ctypes.POINTER(ctypes.c_float), ctypes.c_int], ctypes.c_int),  # net640
             ("xrsdk_time_get", [u32p, u32p, u32p], ctypes.c_int),
             ("xrsdk_time_add", [ctypes.c_uint] * 3, ctypes.c_int),
             ("xrsdk_date_get", [u32p] * 5, ctypes.c_int),
@@ -594,6 +595,20 @@ class Engine:
         if not self._has("xrsdk_env_override_get"):
             return False
         return bool(self._lib.xrsdk_env_override_get())
+
+    # net640: состояние мира (20 значений): 0 есть, 1 T, 2 влажность, 3 точка росы, 4 день, 5 дождь, 6 туман,
+    # 7 ветер, 8 ветер средний, 9 курс, 10 порыв, 11 T у камеры, 12 влажность у камеры, 13 давление,
+    # 14 «снаружи», 15 поверхности есть (DG), 16 мокрость, 17 лужи, 18 роса, 19 иней
+    WORLD_COUNT = 20
+
+    def world_get(self) -> list[float] | None:
+        if not self._has("xrsdk_world_get"):
+            return None
+        arr = (ctypes.c_float * self.WORLD_COUNT)()
+        n = self._lib.xrsdk_world_get(arr, self.WORLD_COUNT)
+        if n < self.WORLD_COUNT or arr[0] < 0.5:
+            return None
+        return list(arr)
 
     def game_time(self) -> tuple[int, int, int] | None:
         """(day, hour, minute) of the game clock, None until a level runs."""

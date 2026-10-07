@@ -75,6 +75,7 @@ ENGINE_API int SdkEnvGet(float* out, int count);
 ENGINE_API int SdkEnvSet(const float* in, int count);
 ENGINE_API void SdkEnvOverride(bool on);
 ENGINE_API bool SdkEnvOverrideGet();
+ENGINE_API int SdkWorldGet(float* out, int count); // net640: состояние мира (20 значений, см. SdkCamera.cpp)
 
 // --- HUD and the SDK light -------------------------------------------------
 

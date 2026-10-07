@@ -100,6 +100,9 @@ void World::update()
     // net585: ветер мира - рендеру (облака DG плывут им)
     env.CurrentEnv.world_wind_speed = m_state.wind_mean;
     env.CurrentEnv.world_wind_dir = m_state.wind_direction;
+    env.CurrentEnv.world_temperature_c = m_state.temperature_c; // net640: роса и иней
+    env.CurrentEnv.world_humidity = m_state.humidity;
+    m_eye = conditions_at(Device.vCameraPosition); // net640: для SDK
 
     if (diag_enabled())
         report();

@@ -2838,6 +2838,1446 @@ bool ssr(const SsrInputs& in)
     return true;
 }
 
+// net630: SSGI - отражённый свет в экранном пространстве (dg_plan 3.2 п.3). В закрытом помещении свет, вошедший через
+// проём, не расходился: у X-Ray окружающий - только запечённая видимость неба (внутри ~0) и ровная добавка погоды.
+// Здесь: на пиксель - dg_ssgi_rays лучей по косинусу в полусфере нормали (поворот - шум по пикселю и кадру, TAA
+// сводит), марш по z вида на dg_ssgi_radius м; попадание - цвет кадра в точке попадания (уже освещённая поверхность:
+// солнце, источники, окружающий) - свет, пришедший с этого направления. Итог - альбедо x среднее x сила, прибавкой к
+// кадру (сложение) до SSR и прозрачного
+namespace
+{
+constexpr char kSsgiSource[] = R"(
+cbuffer DGSsgi
+{
+    float4 g_proj;   // _11, _22, _31, _32
+    float4 g_screen; // ширина, высота, 1/ширина, 1/высота
+    float4 g_p;      // x - сила, y - радиус, м, z - лучей, w - шагов
+    float4 g_p2;     // x - толщина, м, y - кадр, z - отладка (1 - только GI), w - предел яркости попадания
+};
+Texture2D g_color;
+Texture2D g_pos;
+Texture2D g_nrm;
+Texture2D g_alb;
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+float3 view_pos(float2 uv, float z)
+{
+    float2 n = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    return float3((n.x - g_proj.z) / g_proj.x, (n.y - g_proj.w) / g_proj.y, 1.0) * z;
+}
+float2 to_uv(float3 q)
+{
+    float2 n = float2(q.x / q.z * g_proj.x + g_proj.z, q.y / q.z * g_proj.y + g_proj.w);
+    return float2(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5);
+}
+float3 oct_decode(float2 e)
+{
+    float2 f = e * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = saturate(-n.z);
+    n.x += n.x >= 0.0 ? -t : t;
+    n.y += n.y >= 0.0 ? -t : t;
+    return normalize(n);
+}
+float ign(float2 p, float k)
+{
+    return frac(52.9829189 * frac(dot(p + k, float2(0.06711056, 0.00583715))));
+}
+// net634: трассировка вынесена - её зовут полный (ps_ssgi) и половинный (ps_ssgi_half) проходы
+float3 ssgi_trace(int2 p, float z)
+{
+    const float3 N = oct_decode(g_nrm.Load(int3(p, 0)).xy);
+    const float2 uv0 = (float2(p) + 0.5) * g_screen.zw;
+    const float3 P = view_pos(uv0, z) + N * (0.02 + z * 0.002);
+    const float3 up = abs(N.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+    const float3 T = normalize(cross(up, N));
+    const float3 B = cross(N, T);
+    const int rays = int(g_p.z);
+    const int steps = int(g_p.w);
+    const float fr = g_p2.y;
+    const float r0 = ign(float2(p), 7.13 * fr);
+    const float r1 = ign(float2(p).yx, 3.71 * fr + 11.7);
+    float3 sum = 0;
+    [loop] for (int r = 0; r < rays; ++r)
+    {
+        // косинусное распределение: равномерно по диску, подъём sqrt(1 - u)
+        const float u = frac(r1 + (r + 0.5) / rays);
+        const float a = 6.2831853 * frac(r0 + r * 0.618034);
+        const float sr = sqrt(u);
+        const float3 D = normalize(T * (sr * cos(a)) + B * (sr * sin(a)) + N * sqrt(max(1.0 - u, 0.0)));
+        const float jit = frac(r0 * 1.618 + r * 0.371);
+        [loop] for (int s = 0; s < steps; ++s)
+        {
+            const float f = (s + jit) / steps;
+            const float3 X = P + D * (g_p.y * f * f + 0.05);
+            if (X.z < 0.1)
+                break;
+            const float2 uv = to_uv(X);
+            if (any(uv < 0.0) || any(uv > 1.0))
+                break;
+            const int2 q = int2(uv * g_screen.xy);
+            const float sz = g_pos.Load(int3(q, 0)).x;
+            if (sz < 0.3)
+                continue; // небо или худ - дальше
+            const float dz = X.z - sz;
+            if (dz > 0.02 && dz < g_p2.x)
+            {
+                const float3 Nh = oct_decode(g_nrm.Load(int3(q, 0)).xy);
+                if (dot(Nh, D) < 0.0) // лицевая сторона к лучу - свет пришёл оттуда
+                    sum += min(g_color.Load(int3(q, 0)).rgb, g_p2.w);
+                break;
+            }
+        }
+    }
+    return sum / max(rays, 1);
+}
+float4 ps_ssgi(VSOut i) : SV_Target
+{
+    const int2 p = int2(i.pos.xy);
+    const float z = g_pos.Load(int3(p, 0)).x;
+    if (z < 0.3 || z > 120.0) // небо, худ, даль - мимо
+        discard;
+    const float3 E = ssgi_trace(p, z) * saturate((120.0 - z) / 50.0); // net637: вдали - плавно на нет (не обрывом)
+    const float3 alb = g_alb.Load(int3(p, 0)).rgb;
+    if (g_p2.z > 0.5)
+        return float4(E * g_p.x, 0.0); // отладка: только отражённый свет (без альбедо), кадр стёрт ниже
+    return float4(alb * E * g_p.x, 0.0);
+}
+// net634: половинное разрешение - пиксель половины берёт один из 4 полных (смена по кадру, TAA сводит);
+// выход: rgb - свет, a - z вида этого пикселя (для апскейла), -1 - пусто
+float4 ps_ssgi_half(VSOut i) : SV_Target
+{
+    const uint f = uint(g_p2.y);
+    const int2 p = int2(i.pos.xy) * 2 + int2(f & 1, (f >> 1) & 1);
+    const float z = g_pos.Load(int3(min(p, int2(g_screen.xy) - 1), 0)).x;
+    if (z < 0.3 || z > 120.0)
+        return float4(0.0, 0.0, 0.0, -1.0);
+    return float4(ssgi_trace(p, z), z);
+}
+// net634: апскейл - 4 ближних пикселя половины, вес билинейный x близость по z (края не размазываются)
+Texture2D g_half;
+float4 ps_ssgi_up(VSOut i) : SV_Target
+{
+    const int2 p = int2(i.pos.xy);
+    const float z = g_pos.Load(int3(p, 0)).x;
+    if (z < 0.3 || z > 120.0)
+        discard;
+    float hw, hh;
+    g_half.GetDimensions(hw, hh);
+    const float2 hc = (float2(p) + 0.5) * 0.5 - 0.5;
+    const int2 b = int2(floor(hc));
+    const float2 fr = hc - float2(b);
+    float3 sum = 0;
+    float wsum = 0, best = 1e9;
+    float3 nearest = 0;
+    [unroll] for (int k = 0; k < 4; ++k)
+    {
+        const int2 o = int2(k & 1, k >> 1);
+        const int2 q = clamp(b + o, int2(0, 0), int2(hw, hh) - 1);
+        const float4 s = g_half.Load(int3(q, 0));
+        if (s.a < 0.0)
+            continue;
+        const float dz = abs(s.a - z);
+        const float2 bw = lerp(1.0 - fr, fr, float2(o));
+        const float w = bw.x * bw.y * exp(-dz / (0.03 * z + 0.02));
+        sum += s.rgb * w;
+        wsum += w;
+        if (dz < best)
+        {
+            best = dz;
+            nearest = s.rgb;
+        }
+    }
+    const float3 E = (wsum > 1e-4 ? sum / wsum : nearest) * saturate((120.0 - z) / 50.0); // net637
+    if (g_p2.z > 0.5)
+        return float4(E * g_p.x, 0.0);
+    return float4(g_alb.Load(int3(p, 0)).rgb * E * g_p.x, 0.0);
+}
+)";
+
+struct SsgiState
+{
+    bool tried{};
+    bool ok{};
+    RefCntAutoPtr<IShader> vs;
+    RefCntAutoPtr<IShader> ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+    RefCntAutoPtr<ITexture> copy;
+    RefCntAutoPtr<IShader> ps_half, ps_up; // net634: половинное разрешение
+    RefCntAutoPtr<IPipelineState> pso_half, pso_up;
+    RefCntAutoPtr<IShaderResourceBinding> srb_half, srb_up;
+    RefCntAutoPtr<ITexture> half;
+    bool half_ok{};
+};
+SsgiState g_ssgi;
+
+struct SsgiConstants
+{
+    float proj[4];
+    float screen[4];
+    float p[4];
+    float p2[4];
+};
+
+bool ssgi_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kSsgiSource;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+        ci.Desc.ShaderType = type;
+        ci.Desc.Name = entry;
+        ci.EntryPoint = entry;
+        RefCntAutoPtr<IDataBlob> log;
+        dg_create_shader(dev, ci, &out, &log);
+        if (!out)
+            Msg("! dg: shader '%s' failed: %s", entry,
+                log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return out != nullptr;
+    };
+    if (!make(SHADER_TYPE_VERTEX, "vs_main", g_ssgi.vs) || !make(SHADER_TYPE_PIXEL, "ps_ssgi", g_ssgi.ps))
+        return false;
+    // net634: половинное - не вышло, считаем полным
+    g_ssgi.half_ok = make(SHADER_TYPE_PIXEL, "ps_ssgi_half", g_ssgi.ps_half) && make(SHADER_TYPE_PIXEL, "ps_ssgi_up", g_ssgi.ps_up);
+    BufferDesc bd;
+    bd.Name = "dg ssgi constants";
+    bd.Size = sizeof(SsgiConstants);
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_ssgi.cb);
+    return g_ssgi.cb != nullptr;
+}
+
+bool ssgi_pso(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (g_ssgi.pso && g_ssgi.format == format)
+        return true;
+    g_ssgi.pso.Release();
+    g_ssgi.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg ssgi";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // прибавка к кадру
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_ONE;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_ssgi.vs;
+    pci.pPS = g_ssgi.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &g_ssgi.pso);
+    if (!g_ssgi.pso)
+        return false;
+    g_ssgi.pso->CreateShaderResourceBinding(&g_ssgi.srb, true);
+    if (!g_ssgi.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_ssgi.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGSsgi"))
+        v->Set(g_ssgi.cb);
+    // net634: половинный проход (без смешения, RGBA16F) и апскейл (прибавка, как полный)
+    g_ssgi.pso_half.Release();
+    g_ssgi.pso_up.Release();
+    g_ssgi.srb_half.Release();
+    g_ssgi.srb_up.Release();
+    if (g_ssgi.half_ok)
+    {
+        pci.pPS = g_ssgi.ps_up;
+        pci.PSODesc.Name = "dg ssgi up";
+        dev->CreateGraphicsPipelineState(pci, &g_ssgi.pso_up);
+        pci.pPS = g_ssgi.ps_half;
+        pci.PSODesc.Name = "dg ssgi half";
+        pci.GraphicsPipeline.RTVFormats[0] = TEX_FORMAT_RGBA16_FLOAT;
+        bl.BlendEnable = False;
+        dev->CreateGraphicsPipelineState(pci, &g_ssgi.pso_half);
+        if (g_ssgi.pso_up)
+            g_ssgi.pso_up->CreateShaderResourceBinding(&g_ssgi.srb_up, true);
+        if (g_ssgi.pso_half)
+            g_ssgi.pso_half->CreateShaderResourceBinding(&g_ssgi.srb_half, true);
+        for (IShaderResourceBinding* s : {g_ssgi.srb_up.RawPtr(), g_ssgi.srb_half.RawPtr()})
+            if (s)
+                if (IShaderResourceVariable* v = s->GetVariableByName(SHADER_TYPE_PIXEL, "DGSsgi"))
+                    v->Set(g_ssgi.cb);
+        if (!g_ssgi.srb_up || !g_ssgi.srb_half)
+        {
+            Msg("! dg: ssgi half-res pipelines failed - full res");
+            g_ssgi.half_ok = false;
+        }
+    }
+    g_ssgi.format = format;
+    return true;
+}
+} // namespace
+
+bool ssgi(const SsgiInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg)
+        return false;
+    if (!g_ssgi.tried)
+    {
+        g_ssgi.tried = true;
+        g_ssgi.ok = ssgi_create(dev);
+        Msg("%s dg: pass ssgi %s", g_ssgi.ok ? "*" : "!", g_ssgi.ok ? "ready" : "failed");
+    }
+    if (!g_ssgi.ok)
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    ITexture* normal = in.normal ? reg->find(in.normal) : nullptr;
+    ITexture* albedo = in.albedo ? reg->find(in.albedo) : nullptr;
+    if (!color || !position || !normal || !albedo)
+        return false;
+    const TextureDesc& cd = color->GetDesc();
+    if (!g_ssgi.copy || g_ssgi.copy->GetDesc().Width != cd.Width || g_ssgi.copy->GetDesc().Height != cd.Height ||
+        g_ssgi.copy->GetDesc().Format != cd.Format)
+    {
+        g_ssgi.copy.Release();
+        TextureDesc td;
+        td.Type = RESOURCE_DIM_TEX_2D;
+        td.Width = cd.Width;
+        td.Height = cd.Height;
+        td.MipLevels = 1;
+        td.Usage = USAGE_DEFAULT;
+        td.Name = "dg ssgi source";
+        td.Format = cd.Format;
+        td.BindFlags = BIND_SHADER_RESOURCE;
+        dev->CreateTexture(td, nullptr, &g_ssgi.copy);
+        if (!g_ssgi.copy)
+            return false;
+    }
+    if (!ssgi_pso(dev, cd.Format))
+        return false;
+    // net634: цель половины - RGBA16F (свет, z), по размеру кадра
+    const Uint32 hw = (cd.Width + 1) / 2, hh = (cd.Height + 1) / 2;
+    bool half = in.half && g_ssgi.half_ok;
+    if (half && (!g_ssgi.half || g_ssgi.half->GetDesc().Width != hw || g_ssgi.half->GetDesc().Height != hh))
+    {
+        g_ssgi.half.Release();
+        TextureDesc td;
+        td.Type = RESOURCE_DIM_TEX_2D;
+        td.Width = hw;
+        td.Height = hh;
+        td.MipLevels = 1;
+        td.Usage = USAGE_DEFAULT;
+        td.Name = "dg ssgi half";
+        td.Format = TEX_FORMAT_RGBA16_FLOAT;
+        td.BindFlags = BIND_SHADER_RESOURCE | BIND_RENDER_TARGET;
+        dev->CreateTexture(td, nullptr, &g_ssgi.half);
+        if (!g_ssgi.half)
+            half = false;
+    }
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_ssgi");
+    ctx->InvalidateState();
+    const NativeRasterGuard raster(ctx);
+    {
+        CopyTextureAttribs copy(color, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_ssgi.copy,
+            RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->CopyTexture(copy);
+    }
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_ssgi.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (p)
+        {
+            SsgiConstants c{};
+            std::memcpy(c.proj, in.proj, sizeof(c.proj));
+            const TextureDesc& pd = position->GetDesc();
+            c.screen[0] = float(pd.Width);
+            c.screen[1] = float(pd.Height);
+            c.screen[2] = 1.f / float(pd.Width);
+            c.screen[3] = 1.f / float(pd.Height);
+            c.p[0] = in.strength;
+            c.p[1] = std::clamp(in.radius, 0.2f, 20.f);
+            c.p[2] = float(std::clamp(in.rays, 1, 32));
+            c.p[3] = float(std::clamp(in.steps, 2, 64));
+            c.p2[0] = std::max(in.thickness, 0.02f);
+            c.p2[1] = float(in.frame & 63);
+            c.p2[2] = in.debug;
+            c.p2[3] = std::max(in.clamp, 0.1f);
+            std::memcpy(p, &c, sizeof(c));
+            ctx->UnmapBuffer(g_ssgi.cb, MAP_WRITE);
+        }
+    }
+    if (half) // net634: проход 1 - половина
+    {
+        ITextureView* hrtv = g_ssgi.half->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+        ctx->SetRenderTargets(1, &hrtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->SetViewports(1, nullptr, 0, 0);
+        ctx->SetPipelineState(g_ssgi.pso_half);
+        const auto bindh = [](const char* name, IDeviceObject* object) {
+            if (IShaderResourceVariable* v = g_ssgi.srb_half->GetVariableByName(SHADER_TYPE_PIXEL, name))
+                v->Set(object);
+        };
+        bindh("g_color", g_ssgi.copy->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        bindh("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        bindh("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        bindh("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        ctx->CommitShaderResources(g_ssgi.srb_half, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        DrawAttribs dh;
+        dh.NumVertices = 3;
+        ctx->Draw(dh);
+    }
+    ctx->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    if (in.debug > 0.5f) // отладка: только отражённый свет
+    {
+        const float black[4] = {0.f, 0.f, 0.f, 1.f};
+        ctx->ClearRenderTarget(rtv, black, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    }
+    ctx->SetViewports(1, nullptr, 0, 0);
+    if (half) // net634: проход 2 - апскейл с прибавкой к кадру
+    {
+        ctx->SetPipelineState(g_ssgi.pso_up);
+        const auto bindu = [](const char* name, IDeviceObject* object) {
+            if (IShaderResourceVariable* v = g_ssgi.srb_up->GetVariableByName(SHADER_TYPE_PIXEL, name))
+                v->Set(object);
+        };
+        bindu("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        bindu("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        bindu("g_half", g_ssgi.half->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+        ctx->CommitShaderResources(g_ssgi.srb_up, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        DrawAttribs du;
+        du.NumVertices = 3;
+        ctx->Draw(du);
+        ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+        ctx->InvalidateState();
+        if (t0)
+            frame_census::add_time("dg", "pass_ssgi", frame_census::now_ns() - t0);
+        return true;
+    }
+    ctx->SetPipelineState(g_ssgi.pso);
+    const auto bind = [](const char* name, IDeviceObject* object) {
+        if (IShaderResourceVariable* v = g_ssgi.srb->GetVariableByName(SHADER_TYPE_PIXEL, name))
+            v->Set(object);
+    };
+    bind("g_color", g_ssgi.copy->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    ctx->CommitShaderResources(g_ssgi.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    ctx->InvalidateState();
+    if (t0)
+        frame_census::add_time("dg", "pass_ssgi", frame_census::now_ns() - t0);
+    return true;
+}
+
+// net632: зонды отражённого света (dg_plan 3.2 п.2, первый вариант без захвата альбедо). Сетку вокруг камеры считает
+// CPU (phase_combine: лучи по статике - солнце с тенью и небо в точках попадания, альбедо стен - dg_probe_albedo),
+// здесь - только чтение: на пиксель 8 соседних зондов (трилинейно, вес годности и стороны: зонд за спиной нормали
+// почти не светит - меньше протечек сквозь стены), свет = солнце x передача + небо x передача + окружающий x
+// замкнутость x альбедо; итог - альбедо пикселя x свет x AO x сила, прибавкой к кадру до SSGI
+namespace
+{
+constexpr char kProbeSource[] = R"(
+cbuffer DGProbe
+{
+    float4 g_proj;   // _11, _22, _31, _32
+    float4 g_screen; // ширина, высота, 1/ширина, 1/высота
+    float4 g_iv0;    // обратный вид, строки: мир = dot(g_ivN, float4(вид, 1))
+    float4 g_iv1;
+    float4 g_iv2;
+    float4 g_grid;   // xyz - центр зонда [0,0,0] (мир), w - 1/шаг
+    float4 g_dims;   // x - зондов по x и z, y - по высоте, z - шаг, м, w - AO есть (1/0)
+    float4 g_sun;    // rgb - цвет солнца, w - сила
+    float4 g_sky;    // rgb - цвет неба (hemi), w - отладка
+    float4 g_amb;    // rgb - окружающий, w - альбедо стен
+    float4 g_lit;    // net633: x - сила источников
+    float4 g_grid1;  // net637: дальний каскад - xyz центр зонда [0,0,0], w - 1/шаг (0 - нет)
+    float4 g_dims1;  // net637: x - шаг дальнего, м
+};
+Texture3D<float4> g_tsun;
+Texture3D<float4> g_tla; // net633: свет источников a.rgb
+Texture3D<float4> g_tlb; // net633: b.xyz по яркости, w - яркость a
+Texture3D<float4> g_tsky;
+Texture3D<float2> g_info;
+Texture3D<float4> g_ttint; // net685: rgb - оттенок отражённого (альбедо стен / его яркость), w - альбедо стен (0 - нет данных)
+Texture2D g_pos;
+Texture2D g_nrm;
+Texture2D g_alb;
+Texture2D<float> g_ao;
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+float3 view_pos(float2 uv, float z)
+{
+    float2 n = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    return float3((n.x - g_proj.z) / g_proj.x, (n.y - g_proj.w) / g_proj.y, 1.0) * z;
+}
+float3 oct_decode(float2 e)
+{
+    float2 f = e * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = saturate(-n.z);
+    n.x += n.x >= 0.0 ? -t : t;
+    n.y += n.y >= 0.0 ? -t : t;
+    return normalize(n);
+}
+// net637: один каскад - 8 соседних зондов; y текстуры - со смещением каскада (yo); edge - доля «внутри» сетки
+float3 probe_cascade(float3 Pw, float3 Nw, float3 org, float inv_step, float step, int yo, float edge_cells,
+                     out float edge, out float closed, out float valid)
+{
+    const int W = int(g_dims.x), H = int(g_dims.y);
+    const float3 g = (Pw + Nw * (0.25 * step) - org) * inv_step; // точка чуть от стены по нормали
+    const int3 b = int3(floor(g));
+    const float3 f = g - float3(b);
+    float3 sum = 0;
+    float wsum = 0;
+    closed = 0;
+    valid = 0;
+    [unroll] for (int c = 0; c < 8; ++c)
+    {
+        const int3 o = int3(c & 1, (c >> 1) & 1, c >> 2);
+        const int3 q = b + o;
+        if (any(q < 0) || q.x >= W || q.y >= H || q.z >= W)
+            continue;
+        const int4 t = int4(q.x, q.y + yo, q.z, 0);
+        const float2 inf = g_info.Load(t).xy;
+        const float3 tw = lerp(1.0 - f, f, float3(o));
+        float w = tw.x * tw.y * tw.z;
+        // net636: inf.x - вес зонда: -1 в стене (мимо), 0..1 - проявление (0 - ещё не посчитан: в среднем как тёмный)
+        if (inf.x < 0.0)
+            continue;
+        valid += w * inf.x;
+        const float3 to = (float3(q) * step + org) - Pw;
+        const float side = (dot(to, Nw) * rsqrt(max(dot(to, to), 1e-4)) + 1.0) * 0.5;
+        w *= side * side + 0.05;
+        const float4 ts = g_tsun.Load(t);
+        const float4 tk = g_tsky.Load(t);
+        const float4 la = g_tla.Load(t);
+        const float4 lb = g_tlb.Load(t);
+        // net685: свет солнца и неба, отражённый стенами, - в цвете их альбедо (выучено с экрана); окружающий - по
+        // альбедо стен вокруг зонда. Нет данных (w = 0) - как было: серый и dg_probe_albedo
+        const float4 tt = g_ttint.Load(t);
+        const float3 tint = tt.w > 0.0 ? tt.rgb : 1.0;
+        const float wall = tt.w > 0.0 ? tt.w : g_amb.w;
+        const float3 L = (g_sun.rgb * max(ts.x + dot(ts.yzw, Nw), 0.0) + g_sky.rgb * max(tk.x + dot(tk.yzw, Nw), 0.0)) * tint +
+                         g_amb.rgb * (wall * inf.y) +
+                         la.rgb * (max(1.0 + dot(lb.xyz, Nw) / max(lb.w, 1e-5), 0.0) * g_lit.x); // net633
+        sum += L * (w * inf.x);
+        closed += inf.y * w * inf.x;
+        wsum += w;
+    }
+    const float3 e = min(g, float3(W - 1, H - 1, W - 1) - g);
+    edge = smoothstep(0.0, 1.0, saturate(min(min(e.x, e.y), e.z) / edge_cells)); // net637: к краю - плавно на нет
+    if (wsum < 1e-4)
+    {
+        edge = 0.0;
+        return 0;
+    }
+    closed /= wsum;
+    return sum / wsum;
+}
+float4 ps_probe(VSOut i) : SV_Target
+{
+    const int2 p = int2(i.pos.xy);
+    const float z = g_pos.Load(int3(p, 0)).x;
+    if (z < 0.3 || z > 200.0) // небо, худ - мимо
+        discard;
+    const float3 Nv = oct_decode(g_nrm.Load(int3(p, 0)).xy);
+    const float3 Pv = view_pos((float2(p) + 0.5) * g_screen.zw, z);
+    const float3 Pw = float3(dot(g_iv0, float4(Pv, 1.0)), dot(g_iv1, float4(Pv, 1.0)), dot(g_iv2, float4(Pv, 1.0)));
+    const float3 Nw = normalize(float3(dot(g_iv0.xyz, Nv), dot(g_iv1.xyz, Nv), dot(g_iv2.xyz, Nv)));
+    const int W = int(g_dims.x), H = int(g_dims.y);
+    if (g_sky.w > 2.5) // отладка 3: точки ближнего каскада (зелёный - годен, красный - в стене, жёлтый - ещё нет)
+    {                  // net638: поверх обычного света зондов (раньше вместо - свет зондов в отладке 3 пропадал)
+        const float3 g = (Pw - g_grid.xyz) * g_grid.w;
+        const float3 r = abs(frac(g + 0.5) - 0.5) * g_dims.z;
+        const int3 q = int3(floor(g + 0.5));
+        if (length(r) <= 0.12 && all(q >= 0) && q.x < W && q.y < H && q.z < W)
+        {
+            const float iv = g_info.Load(int4(q, 0)).x; // net636: жёлтый - ещё не посчитан / проявляется
+            return float4(iv < 0.0 ? float3(4, 0, 0) : (iv < 0.99 ? float3(4, 4, 0) : float3(0, 4, 0)), 0.0);
+        }
+    }
+    // net637: ближний (края - 4 ячейки, 8 м) поверх дальнего (края - 2 ячейки, 12 м)
+    float e0, c0, v0, e1 = 0, c1 = 0, v1 = 0;
+    const float3 L0 = probe_cascade(Pw, Nw, g_grid.xyz, g_grid.w, g_dims.z, 0, 4.0, e0, c0, v0);
+    float3 L1 = 0;
+    if (g_grid1.w > 0.0)
+        L1 = probe_cascade(Pw, Nw, g_grid1.xyz, g_grid1.w, g_dims1.x, H, 2.0, e1, c1, v1);
+    if (g_sky.w > 1.5 && g_sky.w < 2.5) // отладка 2: r - замкнутость, g - доля годных (ближний), b - вес ближнего / дальнего (0.5 x)
+        return float4(lerp(c1, c0, e0), v0, e0 + e1 * 0.5 * (1.0 - e0), 0.0);
+    const float wfar = e1 * (1.0 - e0);
+    if (e0 + wfar < 1e-4)
+        discard;
+    const float3 L = (L0 * e0 + L1 * wfar) * g_sun.w;
+    if (g_sky.w > 0.5 && g_sky.w < 1.5) // отладка 1: только свет зондов (без альбедо)
+        return float4(L, 0.0);
+    float ao = 1.0;
+    if (g_dims.w > 0.5)
+    {
+        float aw, ah;
+        g_ao.GetDimensions(aw, ah);
+        ao = g_ao.Load(int3(int2(float2(p) * float2(aw, ah) * g_screen.zw), 0));
+    }
+    return float4(g_alb.Load(int3(p, 0)).rgb * L * ao, 0.0);
+}
+)";
+
+struct ProbeState
+{
+    bool tried{};
+    bool ok{};
+    RefCntAutoPtr<IShader> vs;
+    RefCntAutoPtr<IShader> ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+    RefCntAutoPtr<ITexture> tsun, tsky, tla, tlb, info, dummy_ao; // tla, tlb - net633
+    RefCntAutoPtr<ITexture> ttint; // net685: оттенок и альбедо стен вокруг зонда
+    unsigned w{}, h{};
+};
+ProbeState g_probe;
+
+struct ProbeConstants
+{
+    float proj[4];
+    float screen[4];
+    float iv[12];
+    float grid[4];
+    float dims[4];
+    float sun[4];
+    float sky[4];
+    float amb[4];
+    float lit[4]; // net633
+    float grid1[4]; // net637
+    float dims1[4];
+};
+
+bool probe_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kProbeSource;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+        ci.Desc.ShaderType = type;
+        ci.Desc.Name = entry;
+        ci.EntryPoint = entry;
+        RefCntAutoPtr<IDataBlob> log;
+        dg_create_shader(dev, ci, &out, &log);
+        if (!out)
+            Msg("! dg: shader '%s' failed: %s", entry,
+                log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return out != nullptr;
+    };
+    if (!make(SHADER_TYPE_VERTEX, "vs_main", g_probe.vs) || !make(SHADER_TYPE_PIXEL, "ps_probe", g_probe.ps))
+        return false;
+    BufferDesc bd;
+    bd.Name = "dg probe constants";
+    bd.Size = sizeof(ProbeConstants);
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_probe.cb);
+    {
+        TextureDesc td; // AO нет - единица
+        td.Type = RESOURCE_DIM_TEX_2D;
+        td.Width = td.Height = 1;
+        td.MipLevels = 1;
+        td.Format = TEX_FORMAT_R32_FLOAT;
+        td.Usage = USAGE_IMMUTABLE;
+        td.BindFlags = BIND_SHADER_RESOURCE;
+        td.Name = "dg probe ao dummy";
+        const float one = 1.f;
+        TextureSubResData sub{&one, 4, 4};
+        TextureData data;
+        data.pSubResources = &sub;
+        data.NumSubresources = 1;
+        dev->CreateTexture(td, &data, &g_probe.dummy_ao);
+    }
+    return g_probe.cb != nullptr && g_probe.dummy_ao != nullptr;
+}
+
+bool probe_pso(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (g_probe.pso && g_probe.format == format)
+        return true;
+    g_probe.pso.Release();
+    g_probe.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg probe";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // прибавка к кадру
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_ONE;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_probe.vs;
+    pci.pPS = g_probe.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &g_probe.pso);
+    if (!g_probe.pso)
+        return false;
+    g_probe.pso->CreateShaderResourceBinding(&g_probe.srb, true);
+    if (!g_probe.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_probe.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGProbe"))
+        v->Set(g_probe.cb);
+    g_probe.format = format;
+    return true;
+}
+
+bool probe_textures(IRenderDevice* dev, unsigned w, unsigned h)
+{
+    if (g_probe.tsun && g_probe.w == w && g_probe.h == h)
+        return true;
+    g_probe.tsun.Release();
+    g_probe.tsky.Release();
+    g_probe.tla.Release();
+    g_probe.tlb.Release();
+    g_probe.info.Release();
+    g_probe.ttint.Release(); // net685
+    TextureDesc td;
+    td.Type = RESOURCE_DIM_TEX_3D;
+    td.Width = w;
+    td.Height = h; // net637: h - все каскады (h каскада x каскадов)
+    td.Depth = w;
+    td.MipLevels = 1;
+    td.Usage = USAGE_DEFAULT;
+    td.BindFlags = BIND_SHADER_RESOURCE;
+    td.Format = TEX_FORMAT_RGBA32_FLOAT;
+    td.Name = "dg probe sun";
+    dev->CreateTexture(td, nullptr, &g_probe.tsun);
+    td.Name = "dg probe sky";
+    dev->CreateTexture(td, nullptr, &g_probe.tsky);
+    td.Name = "dg probe lights a";
+    dev->CreateTexture(td, nullptr, &g_probe.tla);
+    td.Name = "dg probe lights b";
+    dev->CreateTexture(td, nullptr, &g_probe.tlb);
+    td.Name = "dg probe tint"; // net685
+    dev->CreateTexture(td, nullptr, &g_probe.ttint);
+    td.Format = TEX_FORMAT_RG32_FLOAT;
+    td.Name = "dg probe info";
+    dev->CreateTexture(td, nullptr, &g_probe.info);
+    g_probe.w = w;
+    g_probe.h = h;
+    if (!g_probe.tsun || !g_probe.tsky || !g_probe.tla || !g_probe.tlb || !g_probe.info || !g_probe.ttint)
+    {
+        Msg("! dg: probe grid %ux%ux%u not created", w, h, w);
+        g_probe.tsun.Release();
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+bool probes(const ProbeInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg || !in.sun || !in.sky || !in.la || !in.lb || !in.info || !in.tint || !in.w || !in.h)
+        return false;
+    if (!g_probe.tried)
+    {
+        g_probe.tried = true;
+        g_probe.ok = probe_create(dev);
+        Msg("%s dg: pass probe %s", g_probe.ok ? "*" : "!", g_probe.ok ? "ready" : "failed");
+    }
+    if (!g_probe.ok)
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    ITexture* normal = in.normal ? reg->find(in.normal) : nullptr;
+    ITexture* albedo = in.albedo ? reg->find(in.albedo) : nullptr;
+    ITexture* ao = in.ao ? reg->find(in.ao) : nullptr;
+    if (!color || !position || !normal || !albedo)
+        return false;
+    const unsigned th = in.h * std::max(in.cascades, 1u); // net637: каскады друг над другом
+    const bool fresh = !g_probe.tsun || g_probe.w != in.w || g_probe.h != th;
+    if (!probe_textures(dev, in.w, th) || !probe_pso(dev, color->GetDesc().Format))
+        return false;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_probe");
+    ctx->InvalidateState();
+    const NativeRasterGuard raster(ctx);
+    if (in.dirty || fresh)
+    {
+        const Box box{0, in.w, 0, th, 0, in.w};
+        const auto upload = [&](ITexture* t, const float* data, unsigned comps) {
+            TextureSubResData sub;
+            sub.pData = data;
+            sub.Stride = Uint64(in.w) * comps * sizeof(float);
+            sub.DepthStride = sub.Stride * th;
+            ctx->UpdateTexture(t, 0, 0, box, sub, RESOURCE_STATE_TRANSITION_MODE_TRANSITION,
+                RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        };
+        upload(g_probe.tsun, in.sun, 4);
+        upload(g_probe.tsky, in.sky, 4);
+        upload(g_probe.tla, in.la, 4);
+        upload(g_probe.tlb, in.lb, 4);
+        upload(g_probe.info, in.info, 2);
+        upload(g_probe.ttint, in.tint, 4); // net685
+    }
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_probe.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (p)
+        {
+            ProbeConstants c{};
+            std::memcpy(c.proj, in.proj, sizeof(c.proj));
+            const TextureDesc& pd = position->GetDesc();
+            c.screen[0] = float(pd.Width);
+            c.screen[1] = float(pd.Height);
+            c.screen[2] = 1.f / float(pd.Width);
+            c.screen[3] = 1.f / float(pd.Height);
+            std::memcpy(c.iv, in.inv_view, sizeof(c.iv));
+            const float sp = std::max(in.spacing, 0.1f);
+            c.grid[0] = in.origin[0];
+            c.grid[1] = in.origin[1];
+            c.grid[2] = in.origin[2];
+            c.grid[3] = 1.f / sp;
+            c.dims[0] = float(in.w);
+            c.dims[1] = float(in.h);
+            c.dims[2] = sp;
+            c.dims[3] = ao ? 1.f : 0.f;
+            std::memcpy(c.sun, in.sun_color, sizeof(in.sun_color));
+            c.sun[3] = in.strength;
+            std::memcpy(c.sky, in.sky_color, sizeof(in.sky_color));
+            c.sky[3] = in.debug;
+            std::memcpy(c.amb, in.amb_color, sizeof(in.amb_color));
+            c.amb[3] = in.wall_albedo;
+            c.lit[0] = in.light_strength;
+            if (in.cascades > 1) // net637
+            {
+                c.grid1[0] = in.origin1[0];
+                c.grid1[1] = in.origin1[1];
+                c.grid1[2] = in.origin1[2];
+                c.grid1[3] = 1.f / std::max(in.spacing1, 0.1f);
+                c.dims1[0] = std::max(in.spacing1, 0.1f);
+            }
+            std::memcpy(p, &c, sizeof(c));
+            ctx->UnmapBuffer(g_probe.cb, MAP_WRITE);
+        }
+    }
+    ctx->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    if (in.debug > 0.5f && in.debug < 2.5f) // отладка 1-2: только зонды
+    {
+        const float black[4] = {0.f, 0.f, 0.f, 1.f};
+        ctx->ClearRenderTarget(rtv, black, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    }
+    ctx->SetViewports(1, nullptr, 0, 0);
+    ctx->SetPipelineState(g_probe.pso);
+    const auto bind = [](const char* name, IDeviceObject* object) {
+        if (IShaderResourceVariable* v = g_probe.srb->GetVariableByName(SHADER_TYPE_PIXEL, name))
+            v->Set(object);
+    };
+    bind("g_tsun", g_probe.tsun->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_tsky", g_probe.tsky->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_tla", g_probe.tla->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_tlb", g_probe.tlb->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_info", g_probe.info->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_ttint", g_probe.ttint->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE)); // net685
+    bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_ao", (ao ? ao : g_probe.dummy_ao.RawPtr())->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    ctx->CommitShaderResources(g_probe.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    ctx->InvalidateState();
+    if (t0)
+        frame_census::add_time("dg", "pass_probe", frame_census::now_ns() - t0);
+    return true;
+}
+
+// net685: альбедо с экрана для зондов (окружение E1). Точки - по хешу метки кадра (тот же хеш на ЦП восстанавливает
+// пиксель), в буфер float4(альбедо rgb, z вида), копия в кольцо из 6 буферов чтения, читается через 4 кадра (Map не ждёт
+// GPU). ЦП лучом от камеры находит треугольник статики в этой точке и копит его альбедо
+namespace
+{
+constexpr char kAlbGatherSource[] = R"(
+cbuffer DGAlbGather
+{
+    uint4 g_p; // x - точек, y - метка, z - ширина, w - высота
+};
+Texture2D<float4> g_alb;
+Texture2D<float4> g_pos;
+RWStructuredBuffer<float4> g_out;
+uint hash_u(uint x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+[numthreads(64, 1, 1)]
+void cs_gather(uint3 id : SV_DispatchThreadID)
+{
+    const uint i = id.x;
+    if (i >= g_p.x)
+        return;
+    const uint s = g_p.y * 0x9E3779B9u;
+    const uint px = hash_u(i * 2u + s) % g_p.z;
+    const uint py = hash_u(i * 2u + 1u + s) % g_p.w;
+    g_out[i] = float4(g_alb.Load(int3(px, py, 0)).rgb, g_pos.Load(int3(px, py, 0)).x);
+}
+)";
+constexpr unsigned kAgMax = 2048, kAgRing = 6, kAgDelay = 4;
+struct AlbGatherState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> cs;
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+    RefCntAutoPtr<IBuffer> cb, out, rb[kAgRing];
+    unsigned tag[kAgRing]{}, n[kAgRing]{}, w[kAgRing]{}, h[kAgRing]{}, age[kAgRing]{};
+    std::vector<float> cpu;
+};
+AlbGatherState g_ag;
+
+bool alb_gather_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kAlbGatherSource;
+    ci.Desc.ShaderType = SHADER_TYPE_COMPUTE;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    ci.Desc.Name = "cs_alb_gather";
+    ci.EntryPoint = "cs_gather";
+    RefCntAutoPtr<IDataBlob> log;
+    dg_create_shader(dev, ci, &g_ag.cs, &log);
+    if (!g_ag.cs)
+    {
+        Msg("! dg: shader 'cs_alb_gather' failed: %s",
+            log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return false;
+    }
+    ComputePipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg albedo gather";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_COMPUTE;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    pci.pCS = g_ag.cs;
+    dev->CreateComputePipelineState(pci, &g_ag.pso);
+    if (!g_ag.pso)
+        return false;
+    g_ag.pso->CreateShaderResourceBinding(&g_ag.srb, true);
+    BufferDesc bd;
+    bd.Name = "dg albedo gather constants";
+    bd.Size = 16;
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_ag.cb);
+    BufferDesc od;
+    od.Name = "dg albedo gather out";
+    od.Size = kAgMax * 16;
+    od.Usage = USAGE_DEFAULT;
+    od.BindFlags = BIND_UNORDERED_ACCESS;
+    od.Mode = BUFFER_MODE_STRUCTURED;
+    od.ElementByteStride = 16;
+    dev->CreateBuffer(od, nullptr, &g_ag.out);
+    for (auto& rb : g_ag.rb)
+    {
+        BufferDesc rd;
+        rd.Name = "dg albedo gather readback";
+        rd.Size = kAgMax * 16;
+        rd.Usage = USAGE_STAGING;
+        rd.CPUAccessFlags = CPU_ACCESS_READ;
+        dev->CreateBuffer(rd, nullptr, &rb);
+        if (!rb)
+            return false;
+    }
+    if (!g_ag.srb || !g_ag.cb || !g_ag.out)
+        return false;
+    if (IShaderResourceVariable* v = g_ag.srb->GetVariableByName(SHADER_TYPE_COMPUTE, "DGAlbGather"))
+        v->Set(g_ag.cb);
+    g_ag.cpu.resize(kAgMax * 4);
+    return true;
+}
+} // namespace
+
+bool albedo_gather(const AlbedoGatherInputs& in, const float*& out, unsigned& n, unsigned& tag_out, unsigned& out_w,
+    unsigned& out_h)
+{
+    out = nullptr;
+    n = tag_out = out_w = out_h = 0;
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg || !in.albedo || !in.position)
+        return false;
+    if (!g_ag.tried)
+    {
+        g_ag.tried = true;
+        g_ag.ok = alb_gather_create(dev);
+        Msg("%s dg: pass albedo gather %s", g_ag.ok ? "*" : "!", g_ag.ok ? "ready" : "failed");
+    }
+    if (!g_ag.ok)
+        return false;
+    ITexture* alb = reg->find(in.albedo);
+    ITexture* pos = reg->find(in.position);
+    if (!alb || !pos)
+        return false;
+    // готовое: старейший буфер, которому не меньше kAgDelay кадров
+    int ready = -1;
+    for (unsigned k = 0; k < kAgRing; ++k)
+        if (g_ag.tag[k] && ++g_ag.age[k] >= kAgDelay && (ready < 0 || g_ag.age[k] > g_ag.age[ready]))
+            ready = int(k);
+    if (ready >= 0)
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_ag.rb[ready], MAP_READ, MAP_FLAG_NONE, p);
+        if (p)
+        {
+            std::memcpy(g_ag.cpu.data(), p, size_t(g_ag.n[ready]) * 16);
+            ctx->UnmapBuffer(g_ag.rb[ready], MAP_READ);
+            out = g_ag.cpu.data();
+            n = g_ag.n[ready];
+            tag_out = g_ag.tag[ready];
+            out_w = g_ag.w[ready];
+            out_h = g_ag.h[ready];
+        }
+        g_ag.tag[ready] = 0;
+    }
+    int slot = -1;
+    for (unsigned k = 0; k < kAgRing && slot < 0; ++k)
+        if (!g_ag.tag[k])
+            slot = int(k);
+    const unsigned count = std::clamp(in.count, 1u, kAgMax);
+    if (slot < 0 || !in.tag)
+        return true;
+    const TextureDesc& pd = pos->GetDesc();
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_albedo_gather");
+    ctx->InvalidateState();
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_ag.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        const u32 c[4] = {count, in.tag, u32(pd.Width), u32(pd.Height)};
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_ag.cb, MAP_WRITE);
+    }
+    ctx->SetPipelineState(g_ag.pso);
+    const auto set = [](const char* name, IDeviceObject* o) {
+        if (IShaderResourceVariable* v = g_ag.srb->GetVariableByName(SHADER_TYPE_COMPUTE, name))
+            v->Set(o);
+    };
+    set("g_alb", alb->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    set("g_pos", pos->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    set("g_out", g_ag.out->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
+    ctx->CommitShaderResources(g_ag.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->DispatchCompute(DispatchComputeAttribs{(count + 63) / 64, 1, 1});
+    ctx->CopyBuffer(g_ag.out, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_ag.rb[slot], 0, count * 16,
+        RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->InvalidateState();
+    g_ag.tag[slot] = in.tag;
+    g_ag.n[slot] = count;
+    g_ag.w[slot] = pd.Width;
+    g_ag.h[slot] = pd.Height;
+    g_ag.age[slot] = 0;
+    if (t0)
+        frame_census::add_time("dg", "pass_albedo_gather", frame_census::now_ns() - t0);
+    return true;
+}
+
+// net644: искры в луче - пылинки и капли тумана, видимые только в конусе фонаря или у лампы (как на видео «туман в
+// свете фонарика»). Без системы частиц: процедурное поле в мире - решётка ячеек dg_motes_cell м, в доле ячеек
+// (dg_motes_density) - пылинка в случайной точке ячейки; поле сносит ветром и слегка колышет. На пиксель: для
+// каждого источника кадра (список тумана, net515) - отрезок луча взгляда внутри сферы источника (до сцены и не
+// дальше dg_motes_dist), обход ячеек по лучу (3D DDA, до 64); пылинка рядом с лучом - точка (не меньше ~0,7
+// пикселя, энергия сохраняется) x свет источника в ней (затухание, конус) x фаза Хеньи-Гринстейна (ярко против
+// света) x мерцание. Прибавкой к кадру после TAA (TAA стёр бы редкие подвижные точки); светлее вокруг - слабее
+namespace
+{
+constexpr char kMotesSource[] = R"(
+cbuffer DGMotes
+{
+    float4 g_proj;   // _11, _22 (без дрожания), zw - 0
+    float4 g_screen; // ширина, высота, 1/ширина, 1/высота (цель)
+    float4 g_iv0;    // вид -> мир, строки (xyz - поворот, w - сдвиг)
+    float4 g_iv1;
+    float4 g_iv2;
+    float4 g_cam;    // xyz - камера (мир), w - время, с
+    float4 g_p;      // x - сила (с контрастом), y - ячейка, м, z - доля ячеек с пылинкой, w - дальность, м
+    float4 g_p2;     // x - радиус пылинки, м, y - мерцание 0..1, z - анизотропия g, w - источников
+    float4 g_wind;   // xyz - снос поля (м, ветер x время), w - колыхание (доля ячейки)
+    float4 g_lights[24]; // по источнику 3 строки: позиция и дальность, направление и cos конуса (-2 точечный), цвет
+    float4 g_in;     // net646: карта «под крышей» (net523) - xyz угол (мир), w - 1/размер по xz
+    float4 g_in2;    // net646: x - 1/высота карты, y - карта есть, z - туманность снаружи (0..1), w - предел яркости пылинки
+};
+Texture2D g_pos;
+Texture3D<float> g_inmap; // net646: доля «под крышей»
+SamplerState g_inmap_sampler;
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+float4 hash4(int3 c)
+{
+    uint3 v = uint3(c + 4096);
+    uint h = v.x * 73856093u ^ v.y * 19349663u ^ v.z * 83492791u;
+    h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+    const uint a = h, b = h * 1664525u + 1013904223u, c2 = b * 1664525u + 1013904223u, d = c2 * 1664525u + 1013904223u;
+    return float4(a & 0xffffu, b & 0xffffu, c2 & 0xffffu, d & 0xffffu) / 65535.0;
+}
+float4 ps_motes(VSOut i) : SV_Target
+{
+    const float2 uv = i.pos.xy * g_screen.zw;
+    float pw, ph;
+    g_pos.GetDimensions(pw, ph);
+    const float z = g_pos.Load(int3(int2(uv * float2(pw, ph)), 0)).x;
+    if (z > 1e-4 && z < 0.3)
+        discard; // худ
+    const float2 n = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    const float3 vv = float3(n.x / g_proj.x, n.y / g_proj.y, 1.0);
+    const float3 D = normalize(float3(dot(g_iv0.xyz, vv), dot(g_iv1.xyz, vv), dot(g_iv2.xyz, vv)));
+    const float tscene = z > 1e-4 ? z * length(vv) - 0.05 : 1e6;
+    const float tlim = min(tscene, g_p.w);
+    const float3 cam = g_cam.xyz;
+    const float s = g_p.y;
+    const float pix = 1.0 / (g_proj.y * g_screen.y * 0.5); // угол пикселя, рад
+    const float gg = g_p2.z;
+    float3 sum = 0;
+    const int nl = int(g_p2.w);
+    [loop] for (int li = 0; li < nl; ++li)
+    {
+        const float4 l0 = g_lights[li * 3], l1 = g_lights[li * 3 + 1], l2 = g_lights[li * 3 + 2];
+        // отрезок луча в сфере источника
+        const float3 oc = cam - l0.xyz;
+        const float b = dot(oc, D), c = dot(oc, oc) - l0.w * l0.w;
+        const float disc = b * b - c;
+        if (disc <= 0.0)
+            continue;
+        const float sq = sqrt(disc);
+        const float t0 = max(-b - sq, 0.2), t1 = min(-b + sq, tlim);
+        if (t1 <= t0)
+            continue;
+        // 3D DDA по ячейкам поля (в системе, снесённой ветром)
+        const float3 org = cam - g_wind.xyz;
+        float3 pc = (org + D * t0) / s;
+        int3 cell = int3(floor(pc));
+        const int3 st = int3(D.x > 0.0 ? 1 : -1, D.y > 0.0 ? 1 : -1, D.z > 0.0 ? 1 : -1);
+        const float3 ad = max(abs(D), 1e-5);
+        const float3 tdel = s / ad;
+        float3 tmax = t0 + (float3(cell) + float3(st > 0) - pc) * s / (D + (D >= 0.0 ? 1e-7 : -1e-7));
+        [loop] for (int k = 0; k < 64; ++k)
+        {
+            const float4 h = hash4(cell);
+            // net646: пылинки - в помещении и в тумане; снаружи без тумана - нет (иначе «снег» везде)
+            float local = g_in2.z;
+            if (g_in2.y > 0.5 && h.x < g_p.z)
+            {
+                const float3 cw = (float3(cell) + 0.5) * s + g_wind.xyz;
+                const float3 iuvw = float3((cw.x - g_in.x) * g_in.w, (cw.y - g_in.y) * g_in2.x, (cw.z - g_in.z) * g_in.w);
+                if (all(iuvw > 0.0) && all(iuvw < 1.0))
+                    local = max(local, g_inmap.SampleLevel(g_inmap_sampler, iuvw, 0));
+            }
+            if (h.x < g_p.z * local)
+            {
+                // пылинка: точка в ячейке + колыхание
+                const float3 wob = sin(g_cam.w * (0.7 + h.yzw * 1.3) + h.wzy * 37.0) * g_wind.w;
+                const float3 q = (float3(cell) + 0.15 + 0.7 * h.yzw + wob) * s + g_wind.xyz;
+                const float3 v = q - cam;
+                const float tq = dot(v, D);
+                if (tq > 0.2 && tq < tlim)
+                {
+                    const float d = length(v - D * tq);
+                    const float r = max(g_p2.x, pix * tq * 1.0); // net646: не меньше пикселя - меньше мерцания
+                    if (d < r)
+                    {
+                        float w = 1.0 - d / r;
+                        w *= w * (g_p2.x / r) * (g_p2.x / r); // мельче пикселя - тусклее (энергия по размеру)
+                        const float3 L = q - l0.xyz;
+                        const float ld2 = dot(L, L);
+                        float att = saturate(1.0 - ld2 / (l0.w * l0.w));
+                        const float3 Lh = L * rsqrt(max(ld2, 1e-6));
+                        if (l1.w > -1.5)
+                            att *= saturate((dot(Lh, l1.xyz) - l1.w) / max(1.0 - l1.w, 0.02) * 4.0);
+                        const float cs = dot(Lh, -D);
+                        const float hg = (1.0 - gg * gg) / pow(max(1.0 + gg * gg - 2.0 * gg * cs, 1e-4), 1.5);
+                        const float tw = 1.0 - g_p2.y + g_p2.y * (0.5 + 0.5 * sin(g_cam.w * (2.0 + 7.0 * h.y) + h.z * 60.0));
+                        const float3 add = l2.rgb * (att * att * hg * tw * w);
+                        // net646: предел яркости одной пылинки - иначе против света «снег»
+                        sum += add * min(1.0, g_in2.w / max(dot(add, float3(0.3, 0.59, 0.11)), 1e-4));
+                    }
+                }
+            }
+            // следующая ячейка
+            if (tmax.x < tmax.y && tmax.x < tmax.z)
+            {
+                if (tmax.x > t1) break;
+                cell.x += st.x; tmax.x += tdel.x;
+            }
+            else if (tmax.y < tmax.z)
+            {
+                if (tmax.y > t1) break;
+                cell.y += st.y; tmax.y += tdel.y;
+            }
+            else
+            {
+                if (tmax.z > t1) break;
+                cell.z += st.z; tmax.z += tdel.z;
+            }
+        }
+    }
+    return float4(sum * g_p.x, 0.0);
+}
+)";
+
+ITexture* fog_indoor_texture(bool want); // net646: ниже, у тумана
+
+struct MotesState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> vs, ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+};
+MotesState g_motes;
+
+struct MotesConstants
+{
+    float proj[4];
+    float screen[4];
+    float iv[12];
+    float cam[4];
+    float p[4];
+    float p2[4];
+    float wind[4];
+    float lights[24 * 4];
+    float in[4]; // net646
+    float in2[4];
+};
+
+bool motes_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kMotesSource;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+        ci.Desc.ShaderType = type;
+        ci.Desc.Name = entry;
+        ci.EntryPoint = entry;
+        RefCntAutoPtr<IDataBlob> log;
+        dg_create_shader(dev, ci, &out, &log);
+        if (!out)
+            Msg("! dg: shader '%s' failed: %s", entry,
+                log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return out != nullptr;
+    };
+    if (!make(SHADER_TYPE_VERTEX, "vs_main", g_motes.vs) || !make(SHADER_TYPE_PIXEL, "ps_motes", g_motes.ps))
+        return false;
+    BufferDesc bd;
+    bd.Name = "dg motes constants";
+    bd.Size = sizeof(MotesConstants);
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_motes.cb);
+    return g_motes.cb != nullptr;
+}
+
+bool motes_pso(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (g_motes.pso && g_motes.format == format)
+        return true;
+    g_motes.pso.Release();
+    g_motes.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg motes";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // прибавка к кадру
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_ONE;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_motes.vs;
+    pci.pPS = g_motes.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    SamplerDesc lin; // net646: карта «под крышей»
+    lin.MinFilter = lin.MagFilter = lin.MipFilter = FILTER_TYPE_LINEAR;
+    lin.AddressU = lin.AddressV = lin.AddressW = TEXTURE_ADDRESS_CLAMP;
+    const ImmutableSamplerDesc samplers[] = {{SHADER_TYPE_PIXEL, "g_inmap", lin}};
+    pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers;
+    pci.PSODesc.ResourceLayout.NumImmutableSamplers = 1;
+    dev->CreateGraphicsPipelineState(pci, &g_motes.pso);
+    if (!g_motes.pso)
+        return false;
+    g_motes.pso->CreateShaderResourceBinding(&g_motes.srb, true);
+    if (!g_motes.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_motes.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGMotes"))
+        v->Set(g_motes.cb);
+    g_motes.format = format;
+    return true;
+}
+} // namespace
+
+bool motes(const MotesInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg || !in.lights || !in.light_count)
+        return false;
+    if (!g_motes.tried)
+    {
+        g_motes.tried = true;
+        g_motes.ok = motes_create(dev);
+        Msg("%s dg: pass motes %s", g_motes.ok ? "*" : "!", g_motes.ok ? "ready" : "failed");
+    }
+    if (!g_motes.ok)
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    if (!color || !position || !motes_pso(dev, color->GetDesc().Format))
+        return false;
+    ITexture* inmap = fog_indoor_texture(in.indoor != nullptr); // net646: нет и пустой (туман не создан) - без искр
+    if (!inmap)
+        return false;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_motes");
+    ctx->InvalidateState();
+    const NativeRasterGuard raster(ctx);
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_motes.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (p)
+        {
+            MotesConstants c{};
+            c.proj[0] = in.proj[0];
+            c.proj[1] = in.proj[1];
+            const TextureDesc& cd = color->GetDesc();
+            c.screen[0] = float(cd.Width);
+            c.screen[1] = float(cd.Height);
+            c.screen[2] = 1.f / float(cd.Width);
+            c.screen[3] = 1.f / float(cd.Height);
+            std::memcpy(c.iv, in.inv_view, sizeof(c.iv));
+            c.cam[0] = in.cam[0];
+            c.cam[1] = in.cam[1];
+            c.cam[2] = in.cam[2];
+            c.cam[3] = in.time;
+            c.p[0] = in.strength;
+            c.p[1] = std::max(in.cell, 0.02f);
+            c.p[2] = std::clamp(in.density, 0.f, 1.f);
+            c.p[3] = std::max(in.distance, 1.f);
+            c.p2[0] = std::max(in.size, 0.0005f);
+            c.p2[1] = std::clamp(in.twinkle, 0.f, 1.f);
+            c.p2[2] = std::clamp(in.anisotropy, -0.9f, 0.95f);
+            const unsigned n = std::min(in.light_count, 8u);
+            c.p2[3] = float(n);
+            std::memcpy(c.wind, in.wind, sizeof(c.wind));
+            std::memcpy(c.lights, in.lights, sizeof(float) * 12 * n);
+            if (in.indoor && in.indoor_w && in.indoor_h) // net646
+            {
+                c.in[0] = in.indoor_origin[0];
+                c.in[1] = in.indoor_origin[1];
+                c.in[2] = in.indoor_origin[2];
+                c.in[3] = 1.f / (float(in.indoor_w) * in.indoor_cell);
+                c.in2[0] = 1.f / (float(in.indoor_h) * in.indoor_cell);
+                c.in2[1] = 1.f;
+            }
+            c.in2[2] = std::clamp(in.fogness, 0.f, 1.f);
+            c.in2[3] = std::max(in.cap, 0.01f);
+            std::memcpy(p, &c, sizeof(c));
+            ctx->UnmapBuffer(g_motes.cb, MAP_WRITE);
+        }
+    }
+    ctx->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    ctx->SetPipelineState(g_motes.pso);
+    if (IShaderResourceVariable* v = g_motes.srb->GetVariableByName(SHADER_TYPE_PIXEL, "g_pos"))
+        v->Set(position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    if (IShaderResourceVariable* v = g_motes.srb->GetVariableByName(SHADER_TYPE_PIXEL, "g_inmap")) // net646
+        v->Set(inmap->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    ctx->CommitShaderResources(g_motes.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    ctx->InvalidateState();
+    if (t0)
+        frame_census::add_time("dg", "pass_motes", frame_census::now_ns() - t0);
+    return true;
+}
+
+
+
 // net491: объёмный туман на фрокселях (dg_plan 3.4, Frostbite 2015). Сетка 160x90x64 в пирамиде вида, срезы по
 // экспоненте от near до far. Проход 1 (cs_inject): в ячейке плотность (высотный спад от камеры) и свет - солнце с
 // тенью каскадов (массив rt_smap_depth, тот же xform, что у карты) по фазе Хеньи-Гринстейна + окружающий. Проход 2
@@ -2871,7 +4311,11 @@ cbuffer DGFog
     float4 g_dust_k[8];    // net544: плотность облака (1/м), по 4 на строку; число облаков - g_dbg.w
     float4 g_cshadow;      // net559: тень облаков - xy центр карты (мир xz, м), z 1/размер (1/м), w сила (0 - нет)
     float4 g_epi_flag;     // net583: x - солнце в тумане считает эпиполярный проход (сетка - без солнца)
+    float4 g_mist;         // net643: дымка над водой - xy угол карты воды (мир xz), z 1/размер (1/м), w плотность (1/м)
+    float4 g_mist2;        // net643: x - 1/толщина слоя (1/м), y - карта есть
 };
+Texture2D<float2> g_water; // net643: покрытие водой и высота x покрытие по ячейкам ~4 м
+SamplerState g_water_sampler;
 Texture2D<float> g_cloud_sh; // net559: карта тени облаков (cs_cshadow) - лучи в разрывах облаков
 SamplerState g_cloud_sh_sampler;
 Texture2DArray<float> g_lsm; // net526: тени прожекторов, 512x512 x 4 (глубина карты, как в rt_smap_depth)
@@ -2946,6 +4390,9 @@ float fog_noise(float3 w)
     return n / 0.875;
 }
 
+)"
+// net643: литерал > 16 КБ (C2026 - MSVC обрезает) - на два куска
+R"(
 [numthreads(8, 8, 1)]
 void cs_inject(uint3 id : SV_DispatchThreadID)
 {
@@ -2985,9 +4432,32 @@ void cs_inject(uint3 id : SV_DispatchThreadID)
         }
         dens += extra * indoor; // net598: пыль от попаданий - только в помещении (снаружи было x0,35 - слишком много)
     }
+    // net643: дымка над водой - слой у поверхности воды (спад по высоте над ней), у берега - по покрытию; утром
+    // (сила - по условиям росы, CPU). Шум ниже делает её клочьями
+    float mist_d = 0.0; // net649: доля дымки - ей свой свет (иначе тёмная стена над водой)
+    if (g_mist2.y > 0.5 && g_mist.w > 0.0)
+    {
+        const float2 wuv = (w.xz - g_mist.xy) * g_mist.z;
+        if (all(wuv > 0.0) && all(wuv < 1.0))
+        {
+            const float2 wm = g_water.SampleLevel(g_water_sampler, wuv, 0);
+            if (wm.x > 0.01)
+            {
+                const float rel = w.y - wm.y / wm.x;
+                // net649: под поверхностью воды дымки нет (было - полная: взгляд сквозь воду на дно шёл через
+                // «туман», тёмная стена у воды)
+                mist_d = g_mist.w * wm.x * exp(-max(rel, 0.0) * g_mist2.x) * (1.0 - indoor) * saturate(rel * 4.0 + 1.0);
+                dens += mist_d;
+            }
+        }
+    }
     // net501: неоднородность - среднее сохраняется (шум вокруг 0,5), при силе 1 клочья до нуля
     if (g_noise2.x > 0.0)
-        dens *= max(1.0 + g_noise2.x * 2.0 * (fog_noise(w) - 0.5) * 1.6, 0.0);
+    {
+        const float nk = max(1.0 + g_noise2.x * 2.0 * (fog_noise(w) - 0.5) * 1.6, 0.0);
+        dens *= nk;
+        mist_d *= nk;
+    }
     float3 cam = g_inv_view[3].xyz;
     float3 V = normalize(w - cam);
     // фаза Хеньи-Гринстейна; угол - между взглядом и направлением НА солнце (вперёд-рассеяние при g > 0)
@@ -3045,8 +4515,16 @@ void cs_inject(uint3 id : SV_DispatchThreadID)
         }
         lamps = lsum * 3.14159265 * g_hist.w;
     }
+    // net650: отладка 4 - только дымка над водой, белым (где она и какой плотности)
+    if (g_dbg.x > 3.5)
+    {
+        dens = mist_d;
+        light = 4.0;
+        lamps = 0.0;
+        mist_d = 0.0;
+    }
     // net518: отладка - только видимость солнца по каскадам (лучи/тени в тумане видны как есть, без фазы и шума)
-    if (g_dbg.x > 2.5)
+    else if (g_dbg.x > 2.5)
     {
         // net528: 3 - только источники (без солнца, неба и дождя), плотность ровная - видны конусы и их тени
         dens = g_p.x;
@@ -3075,7 +4553,8 @@ void cs_inject(uint3 id : SV_DispatchThreadID)
     }
     // net525: капли дождя рассеивают свет фонарей и прожекторов (луч в дождь виден), а на видимость почти не влияют -
     // добавка только к рассеянию источников, без ослабления; свет неба и солнца - по туману, как было
-    float4 v = float4(light * dens + lamps * (dens + g_dbg.z), dens);
+    // net649: дымка - капли, рассеивают свет неба сильно (белёсая): добавка окружающего x dg_fog_mist_light
+    float4 v = float4(light * dens + g_ambient.rgb * (mist_d * g_mist2.z) + lamps * (dens + g_dbg.z), dens);
     // net498: накопление по кадрам - ячейка прошлого кадра по этой же точке мира (сетка сдвигается с камерой);
     // срез дрожит по кадрам - накопление сглаживает ступени и мерцание вдали (длинные срезы)
     if (g_hist.x > 0.5)
@@ -3423,6 +4902,8 @@ struct FogConstants
     float dust_k[32];
     float cshadow[4]; // net559
     float epi_flag[4]; // net583
+    float mist[4]; // net643
+    float mist2[4];
 };
 
 struct FogState
@@ -3445,6 +4926,8 @@ struct FogState
     RefCntAutoPtr<ITexture> indoor_tex; // net523: карта «под крышей»
     RefCntAutoPtr<ITexture> dummy_indoor; // net523: 1x1x1 ноль - карты нет
     Uint32 indoor_dims[2]{};
+    RefCntAutoPtr<ITexture> water_tex, dummy_water; // net643: карта воды (RG32F), пустая 1x1
+    Uint32 water_dim{};
     ITexture* smap_tex{};
     RefCntAutoPtr<ITextureView> smap_srv;
     RefCntAutoPtr<ITexture> dummy_smap; // нет карты - 1x1x1, тень 1 (каскадов 0)
@@ -3462,6 +4945,14 @@ struct FogState
     float lsm_stat_rect[4]{};
 };
 FogState g_fog;
+
+// net646: карта «под крышей» тумана для искр в луче (net644); нет - пустая (ноль)
+ITexture* fog_indoor_texture(bool want)
+{
+    if (want && g_fog.indoor_tex)
+        return g_fog.indoor_tex.RawPtr();
+    return g_fog.dummy_indoor.RawPtr();
+}
 
 bool fog_create(IRenderDevice* dev)
 {
@@ -3501,7 +4992,7 @@ bool fog_create(IRenderDevice* dev)
     lin.AddressU = lin.AddressV = lin.AddressW = TEXTURE_ADDRESS_CLAMP;
     const ImmutableSamplerDesc samplers[] = {{SHADER_TYPE_COMPUTE, "g_smap", cmp}, {SHADER_TYPE_COMPUTE, "g_prev", lin},
         {SHADER_TYPE_COMPUTE, "g_indoor_map", lin}, {SHADER_TYPE_COMPUTE, "g_lsm", cmp}, // net523, net526
-        {SHADER_TYPE_COMPUTE, "g_cloud_sh", lin}}; // net559
+        {SHADER_TYPE_COMPUTE, "g_cloud_sh", lin}, {SHADER_TYPE_COMPUTE, "g_water", lin}}; // net559, net643
     const auto pso = [&](IShader* cs, const char* name, RefCntAutoPtr<IPipelineState>& out,
                          RefCntAutoPtr<IShaderResourceBinding>& srb, bool with_sampler) {
         ComputePipelineStateCreateInfo pci;
@@ -3511,7 +5002,7 @@ bool fog_create(IRenderDevice* dev)
         if (with_sampler)
         {
             pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers;
-            pci.PSODesc.ResourceLayout.NumImmutableSamplers = 5;
+            pci.PSODesc.ResourceLayout.NumImmutableSamplers = _countof(samplers); // net655: было 5 - сэмплер g_water (6-й) не попадал, дымка не читала карту воды
         }
         pci.pCS = cs;
         dev->CreateComputePipelineState(pci, &out);
@@ -3586,6 +5077,23 @@ bool fog_create(IRenderDevice* dev)
         idata.pSubResources = &isub;
         idata.NumSubresources = 1;
         dev->CreateTexture(id, &idata, &g_fog.dummy_indoor);
+    }
+    {
+        // net643: пустая карта воды - чтобы ресурс шейдера был всегда
+        TextureDesc wd;
+        wd.Type = RESOURCE_DIM_TEX_2D;
+        wd.Width = wd.Height = 1;
+        wd.MipLevels = 1;
+        wd.Format = TEX_FORMAT_RG32_FLOAT;
+        wd.Usage = USAGE_IMMUTABLE;
+        wd.BindFlags = BIND_SHADER_RESOURCE;
+        wd.Name = "dg fog water dummy";
+        const float zero2[2] = {0.f, 0.f};
+        TextureSubResData wsub{zero2, 8, 8};
+        TextureData wdata;
+        wdata.pSubResources = &wsub;
+        wdata.NumSubresources = 1;
+        dev->CreateTexture(wd, &wdata, &g_fog.dummy_water);
     }
     return g_fog.dummy_smap != nullptr; // net517: сетка - fog_targets (по dg_fog_res)
 }
@@ -4010,6 +5518,16 @@ ID3D11Resource* fog(const FogInputs& in)
             c.indoor2[2] = std::clamp(in.indoor_ambient, 0.f, 1.f);
             c.indoor2[3] = 1.f;
         }
+        if (in.water && in.water_w && in.mist_density > 0.f) // net643
+        {
+            c.mist[0] = in.water_origin[0];
+            c.mist[1] = in.water_origin[1];
+            c.mist[2] = 1.f / (float(in.water_w) * std::max(in.water_cell, 0.1f));
+            c.mist[3] = in.mist_density;
+            c.mist2[0] = 1.f / std::max(in.mist_height, 0.1f);
+            c.mist2[1] = 1.f;
+            c.mist2[2] = std::max(in.mist_light, 0.f); // net649
+        }
         c.epi_flag[0] = epi_on ? 1.f : 0.f; // net583: солнце - у эпиполярного прохода
         c.grid[0] = float(g_fog.gw); // net517
         c.grid[1] = float(g_fog.gh);
@@ -4074,6 +5592,37 @@ ID3D11Resource* fog(const FogInputs& in)
         if (itex)
             if (IShaderResourceVariable* v = g_fog.srb_inject->GetVariableByName(SHADER_TYPE_COMPUTE, "g_indoor_map"))
                 v->Set(itex->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    }
+    {
+        // net643: карта воды - RG32F w x w, создаётся при первом вызове или смене размера, запись каждый кадр
+        const bool want = in.water && in.water_w && in.mist_density > 0.f;
+        if (want && (!g_fog.water_tex || g_fog.water_dim != in.water_w))
+        {
+            g_fog.water_tex.Release();
+            TextureDesc td;
+            td.Type = RESOURCE_DIM_TEX_2D;
+            td.Width = td.Height = in.water_w;
+            td.MipLevels = 1;
+            td.Format = TEX_FORMAT_RG32_FLOAT;
+            td.Usage = USAGE_DEFAULT;
+            td.BindFlags = BIND_SHADER_RESOURCE;
+            td.Name = "dg fog water";
+            dev->CreateTexture(td, nullptr, &g_fog.water_tex);
+            g_fog.water_dim = in.water_w;
+        }
+        if (want && g_fog.water_tex)
+        {
+            const Box box{0, in.water_w, 0, in.water_w};
+            TextureSubResData sub;
+            sub.pData = in.water;
+            sub.Stride = Uint64(in.water_w) * 2 * sizeof(float);
+            ctx->UpdateTexture(g_fog.water_tex, 0, 0, box, sub, RESOURCE_STATE_TRANSITION_MODE_TRANSITION,
+                RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        }
+        ITexture* wtex = want && g_fog.water_tex ? g_fog.water_tex.RawPtr() : g_fog.dummy_water.RawPtr();
+        if (wtex)
+            if (IShaderResourceVariable* v = g_fog.srb_inject->GetVariableByName(SHADER_TYPE_COMPUTE, "g_water"))
+                v->Set(wtex->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     }
     if (g_fog.lights) // net515: источники кадра
     {

@@ -8,6 +8,7 @@
 #include "PHJoltWorld.h" // net248
 #include "IPHCapture.h" // net282
 #include "PHWorld.h"
+#include "xrCDB/xr_area.h" // net664: луч по статике под пандусом
 #include "jolt/SourceMove.h"
 #include "xrEngine/device.h"
 #include "PHContactBodyEffector.h" // net249
@@ -38,6 +39,20 @@ struct SActorJoltMove
     // перекрытием убавляется (ph::CharacterHeight); half_now - текущая половина цилиндра
     ph::CharacterHeight height;
     float half_now{};
+    float radius_now{}; // net656: радиус капсулы (ph_mv_radius)
+    float head_cut{}; // net657: капсула ниже обычной от касания головой, м (для камеры)
+    float stuck_t{}; // net659: сколько жмёт вперёд и не идёт, с (замер)
+    float coyote{-1.f}; // net673: с какого времени без земли не прыжком, с (-1 - на земле или в прыжке)
+    float smooth_box{}; // net674: сдвиг камеры от смены роста в воздухе (присед в прыжке), м - гаснет как высота камеры игры
+    float slow_s{}; // net674: замедление в воде/грязи - сглаженное
+    u16 slow_mtl{u16(-1)}; // net674: материал последнего замедления (замер)
+    float unstick_t{}; // net673: с прошлого выталкивания из «зацепа», с
+    float stair_t{10.f}; // net672: с прошлой ступеньки, с - на лестнице камера сглаживается дольше
+    float stair_streak{}; // net672: доля «идём по лестнице» 0..1
+    // net656: выход с лестницы наверх - подъём, пока вперёд не пускает (кромка люка, поручни), потом вперёд
+    bool mantle{};
+    bool mantle_blocked{};
+    float mantle_y0{}, mantle_t{};
     float air_time{};
     float last_air{}; // net250: сколько был в воздухе до последнего приземления
     // замер
@@ -54,6 +69,14 @@ struct SActorJoltMove
     u32 diag_partner_contacts{};
 };
 
+
+// net656: радиус капсулы Jolt актёра - ph_mv_radius (0 - из ph_box*_size, 0,35 м). Капсула Jolt жёсткая, у ODE
+// контакт мягкий - проёмы и люки уже 0,74 м актёр ODE проходил, Jolt - нет
+static float jolt_radius(float r)
+{
+    const float c = ph_console::ph_mv_radius;
+    return c > 0.f ? std::clamp(c, 0.15f, r) : r;
+}
 
 // const float JUMP_HIGHT=0.5;
 const float JUMP_UP_VELOCITY = 6.0f; // 5.6f;
@@ -567,6 +590,44 @@ void CPHActorCharacter::PhTune(dReal step)
 namespace
 {
 // net274: невидимый пандус актёра над крутой лестницей - материал «fake» (Passable + ActorObstacle)
+float g_jolt_fake_face = 0.f; // net662: сторона последнего касания пандуса (замер)
+u32 g_jolt_fake_contacts = 0;
+u32 g_jolt_fake_void = 0; // net664: касаний пандуса без пола под ним (отброшено)
+
+// net664: под точкой пандуса в 0,7 м - настоящая геометрия (не Passable): пандус лежит на ступенях лестницы (кран
+// Затона, трапы баржи) - упор; под ним пусто (баржа: плоскость над дырой в полу коридора рубки) - сквозь, как у ODE
+static bool fake_over_floor_ray(const Fvector& p)
+{
+    Fvector pos{p.x, p.y - 0.02f, p.z};
+    const Fvector dir{0.f, -1.f, 0.f};
+    float range = 1.2f; // net674: было 0,7 - у решётчатых лестниц под пандусом пусто между ступенями
+    collide::rq_result R;
+    for (int i = 0; i < 4 && range > EPS_L; ++i)
+    {
+        if (!inl_ph_world().ObjectSpace().RayPick(pos, dir, range, collide::rqtStatic, R, nullptr))
+            return false;
+        const CDB::TRI* tri = inl_ph_world().ObjectSpace().GetStaticTris() + R.element;
+        const SGameMtl* m = tri->material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(tri->material) : nullptr;
+        if (m && !m->Flags.test(SGameMtl::flPassable))
+            return true;
+        const float d = R.range + EPS_L;
+        pos.y -= d;
+        range -= d;
+    }
+    return false;
+}
+
+// net674: пять лучей (точка и вокруг на 0,2 м): решётчатые ступени (открытые подступёнки) - один луч проходил между
+// ступенями, пандус над лестницей считался «над пустотой» и сходил - спуск ступеньками, вылет вперёд
+static bool fake_over_floor(const Fvector& p)
+{
+    static const float o[5][2] = {{0.f, 0.f}, {0.2f, 0.f}, {-0.2f, 0.f}, {0.f, 0.2f}, {0.f, -0.2f}};
+    for (const auto& d : o)
+        if (fake_over_floor_ray(Fvector().set(p.x + d[0], p.y, p.z + d[1])))
+            return true;
+    return false;
+}
+
 bool jolt_actor_ramp(u16 material, void*)
 {
     const SGameMtl* m = GMLib.GetMaterialByIdx(material);
@@ -620,6 +681,27 @@ bool jolt_actor_filter(ph::CharacterContactInfo& contact, void* ctx)
     if (material >= GMLib.CountMaterial())
         return true;
     const SGameMtl* m = GMLib.GetMaterialByIdx(material);
+    // net662: невидимый пандус (Passable + ActorObstacle, materials\fake) - ph_mv_fake: 0 - сквозь, 1 - упор с обеих
+    // сторон, 2 - только лицевая сторона треугольника, 3 - только изнанка, 4 - упор, только если под ним пол (net664,
+    // по умолчанию). Баржа (07.10 07:43): над дырой в полу коридора рубки пандус - вниз не пускал, ставил «в воздух»;
+    // прогон 08:03: прошёл только с 0, лицевая сторона (face +1) - не причина
+    if (m->Flags.test(SGameMtl::flPassable) && m->Flags.test(SGameMtl::flActorObstacle))
+    {
+        g_jolt_fake_face = contact.face;
+        ++g_jolt_fake_contacts;
+        switch (ph_console::ph_mv_fake)
+        {
+        case 0: return false;
+        case 2: return contact.face >= 0.f;
+        case 3: return contact.face <= 0.f;
+        case 4: // net664
+            if (fake_over_floor(contact.position))
+                return true;
+            ++g_jolt_fake_void;
+            return false;
+        default: return true;
+        }
+    }
     // кусты, вода, fake - сквозь; препятствие только для актёра - упор
     return !m->Flags.test(SGameMtl::flPassable) || m->Flags.test(SGameMtl::flActorObstacle);
 }
@@ -672,9 +754,11 @@ bool CPHActorCharacter::JoltEnsure()
         return true;
     CPHJoltWorld* world = ph_jolt_world();
     ph::CharacterDesc d;
-    d.radius = m_radius;
-    d.half_height = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f); // net273
+    d.radius = jolt_radius(m_radius);
+    d.half_height = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f) + (m_radius - d.radius); // net273, net656
+    d.recovery = 0.35f; // net656: выталкивание из проникновения - за несколько шагов, не рывком в 0,2-0,6 м
     m_jolt->half_now = d.half_height;
+    m_jolt->radius_now = d.radius;
     const Fvector body = BodyPosition();
     d.position.set(body.x, body.y - m_radius, body.z);
     d.mass = m_mass;
@@ -711,6 +795,7 @@ void CPHActorCharacter::JoltEnter()
     j.object_support = 0;
     j.jump = false;
     j.smooth = 0.f;
+    j.smooth_box = 0.f; // net674
     j.active = true;
     ++j.enters;
     b_jump = false;
@@ -854,6 +939,7 @@ void CPHActorCharacter::JoltTune(float step)
     if (wl > 1.0e-3f)
         in.wish_dir.mul(wish, 1.f / wl);
     const bool ground_before = j.st.on_ground || j.object_support > 0;
+    const float gn_before_y = j.st.ground_normal.y; // net672
     if (ground_before)
     {
         in.wish_speed = m_max_velocity / phTimefactor;
@@ -867,7 +953,22 @@ void CPHActorCharacter::JoltTune(float step)
             if (gm->Flags.test(SGameMtl::flSlowDown) && !gm->Flags.test(SGameMtl::flPassable))
                 water_slow = std::max(water_slow, std::clamp(1.f - gm->fFlotationFactor, 0.f, 1.f));
         }
-        in.wish_speed *= 1.f - std::clamp(ph_console::ph_mv_water, 0.f, 1.f) * water_slow;
+        // net674: «споткнулся и бежит на месте» в луже (07.10): грязь под лужей (flSlowDown, твёрдая) - замедление
+        // сразу целиком: спринт 9,5 -> 4,8 м/с за шаг при той же анимации. Теперь доля замедления догоняет за ~0,35 с
+        if (water_slow > j.slow_s + 0.3f && j.r.ground_material != j.slow_mtl)
+        {
+            j.slow_mtl = j.r.ground_material;
+            static u32 s_logged = 0;
+            if (s_logged++ < 20)
+            {
+                const SGameMtl* gm = j.r.ground_material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(j.r.ground_material) : nullptr;
+                Msg("~ [ph] actor slow: %.2f on %s (flotation %.2f) at [%.2f,%.2f,%.2f]", water_slow,
+                    gm ? gm->m_Name.c_str() : "?", gm ? gm->fFlotationFactor : -1.f, j.r.position.x, j.r.position.y,
+                    j.r.position.z);
+            }
+        }
+        j.slow_s += (water_slow - j.slow_s) * (1.f - std::exp(-step / 0.35f));
+        in.wish_speed *= 1.f - std::clamp(ph_console::ph_mv_water, 0.f, 1.f) * j.slow_s;
     }
     else
         in.wish_speed = j.ground_wish;
@@ -879,6 +980,9 @@ void CPHActorCharacter::JoltTune(float step)
     // climb_coef), без силы тяжести; без клавиш - висит. У верхнего и нижнего конца
     // (NearUp/NearDown) - к точке схода, если она выше или ниже (выбраться на площадку).
     bool ladder_move = false;
+    Fvector fwd{0.f, 0.f, 0.f}; // net656: выход наверх
+    float below = 0.f;
+    bool mantle = false;
     Fvector ladder_v{0.f, 0.f, 0.f};
     const bool climbing = m_elevator_state.ClimbingState();
     if (m_elevator_state.Active())
@@ -891,7 +995,43 @@ void CPHActorCharacter::JoltTune(float step)
             Fvector dir = Fvector().mul(m_acceleration, amag > 1.0e-3f ? 1.f / amag : 0.f);
             if (is_control && amag > 1.0e-3f && m_elevator_state.GetControlDir(dir) && dir.square_magnitude() > 1.0e-6f)
                 ladder_v.mul(dir.normalize(), speed);
+            // net654: спуск сверху, стоим на площадке (лог 07.10 06:24: ClimbingDown 4 с на месте, y -3,15) - вниз не
+            // пускает пол; сперва к лестнице по горизонтали - вдоль нормали (сторона, где лезут), за край, потом вниз
+            if (m_elevator_state.State() == clbClimbingDown && j.r.ground == ph::GroundState::on_ground &&
+                ladder_v.square_magnitude() > 1.0e-6f)
+            {
+                Fvector n{0.f, 0.f, 0.f};
+                m_elevator_state.GetLeaderNormal(n);
+                n.y = 0.f;
+                if (n.square_magnitude() > 1.0e-6f)
+                {
+                    n.normalize();
+                    ladder_v.set(n.x * speed * 0.7f, -0.3f * speed, n.z * speed * 0.7f);
+                }
+            }
         }
+        // net656: верх лестницы (лог 07.10 06:36: 3 -> 1 на y -3,14, дальше ни вверх, ни вперёд; видео 06:25 - 3 с у
+        // поручней баржи). Капсула - цилиндр: в воздухе на кромку не наезжает, а точка схода (верх оси) - со
+        // стороны лестницы, не над площадкой. Управление к лестнице - вперёд на площадку; пока вперёд не пускает
+        // (кромка люка, поручни) - вверх, не выше 1,3 м над верхом лестницы
+        if (is_control && amag > 1.0e-3f && m_elevator_state.TopExit(fwd, below) &&
+            (m_elevator_state.State() == clbNearUp || below < 0.4f) &&
+            fwd.x * m_acceleration.x + fwd.z * m_acceleration.z > 0.5f * amag &&
+            !(j.r.ground == ph::GroundState::on_ground && !j.mantle_blocked)) // на полу и пускает - обычный шаг
+        {
+            mantle = ladder_move = true;
+            ladder_v.mul(fwd, speed * 0.8f);
+            if (j.mantle_blocked && below > -1.3f)
+                ladder_v.y = speed * 0.8f;
+            if (!j.mantle)
+            {
+                j.mantle_y0 = j.r.position.y;
+                j.mantle_t = 0.f;
+            }
+            j.mantle_t += step;
+        }
+        if (mantle)
+            ;
         else if (m_elevator_state.NearState() && is_control && amag > 1.0e-3f)
         {
             Fvector dir = Fvector().mul(m_acceleration, 1.f / amag);
@@ -909,12 +1049,60 @@ void CPHActorCharacter::JoltTune(float step)
         }
     }
 
+    if (j.mantle != mantle) // net656
+    {
+        static u32 logged = 0;
+        if (logged++ < 64)
+            Msg("~ [ph] actor ladder top: mantle %s at [%.2f,%.2f,%.2f], below top %.2f, rose %.2f m in %.2f s",
+                mantle ? "start" : "end", j.r.position.x, j.r.position.y, j.r.position.z, below,
+                j.r.position.y - j.mantle_y0, j.mantle_t);
+        j.mantle = mantle;
+        if (!mantle)
+            j.mantle_blocked = false;
+    }
+
     // net273: рост по склону и касанию головой (лестницы-пандусы под перекрытием, Скадовск)
     {
-        const float hh = std::max(0.5f * (m_cyl_hight - j.height.cut(j.st, j.r, m_radius)), 0.01f);
-        if (std::abs(hh - j.half_now) > 0.005f && j.cv->set_capsule(m_radius, hh, false))
-            j.half_now = hh;
+        // net656: радиус капсулы - ph_mv_radius (уже - и цилиндр выше на разницу, рост тот же)
+        const float rr = jolt_radius(m_radius);
+        const float hh = std::max(0.5f * (m_cyl_hight - j.height.cut(j.st, j.r, m_radius)), 0.01f) + (m_radius - rr);
+        if ((std::abs(hh - j.half_now) > 0.005f || std::abs(rr - j.radius_now) > 0.001f) &&
+            j.cv->set_capsule(rr, hh, false))
+            j.half_now = hh, j.radius_now = rr;
+        // net657: капсулу срезают уклон под ногами и касание головой (net273), камеру - нет: под низкой перемычкой
+        // (крутой трап на барже, видео 07.10 06:56) глаз уходил на 0,3-0,5 м выше капсулы - в перемычку. Камере - срез
+        // сверх обычного, пока есть касание головой (без касания на склоне камера как была)
+        // net658: и когда касания уже нет, а капсула не выросла (вырасти не пускает перемычка) - по факту капсулы.
+        // net673: от роста «без касания головой» этого шага (уклон и присед уже в нём), а не от полного роста стоя:
+        // в прыжке с приседом (space + ctrl) капсула приседа давала срез 0,6 м сверх приседа игры - камера ныряла на
+        // несколько кадров («мерцание»)
+        const float hh_free = hh + 0.5f * j.height.extra;
+        j.head_cut = std::max(2.f * (hh_free - j.half_now), 0.f);
+        if (j.head_cut < 0.02f)
+            j.head_cut = 0.f;
+        // замер: касание головой - начало и конец, наибольший срез
+        static float s_max = 0.f;
+        static bool s_on = false;
+        static u32 s_logged = 0;
+        if (j.head_cut > 0.f)
+            s_max = std::max(s_max, j.head_cut);
+        if ((j.head_cut > 0.f) != s_on && s_logged < 64)
+        {
+            ++s_logged;
+            const Fvector f = j.cv->position();
+            Msg("~ [ph] actor head: %s at [%.2f,%.2f,%.2f], ground n.y %.2f%s, max cut %.2f m | fake: contacts %u, face %.2f, "
+                "over void %u",
+                j.head_cut > 0.f ? "touch" : "free", f.x, f.y, f.z, j.st.on_ground ? j.st.ground_normal.y : -1.f,
+                j.r.on_ramp ? " (ramp)" : "", s_max, g_jolt_fake_contacts, g_jolt_fake_face, g_jolt_fake_void);
+        }
+        if ((j.head_cut > 0.f) != s_on)
+        {
+            s_on = j.head_cut > 0.f;
+            if (!s_on)
+                s_max = 0.f;
+        }
     }
+    const Fvector feet_before = j.cv->position();
     ph::CharacterMove mv;
     mv.dt = step;
     if (ladder_move)
@@ -926,6 +1114,14 @@ void CPHActorCharacter::JoltTune(float step)
         j.st.velocity = ladder_v;
         mv.velocity = ladder_v;
         j.cv->update(mv, j.r);
+        if (j.mantle) // net656: вперёд прошли меньше трети желаемого - упор, следующий шаг вверх
+        {
+            Fvector h = Fvector().sub(j.r.position, feet_before);
+            const float want = Fvector().set(ladder_v.x, 0.f, ladder_v.z).magnitude() * step;
+            const float adv = h.x * ladder_v.x + h.z * ladder_v.z;
+            j.mantle_blocked = want > 1.0e-5f && adv < 0.33f * want * want / step;
+            j.st.velocity.y = std::min(j.st.velocity.y, 0.f); // после выхода - не подпрыгивать
+        }
         j.st.on_ground = !climbing && j.r.ground == ph::GroundState::on_ground && ladder_v.y <= 0.1f;
         if (j.st.on_ground)
             j.st.ground_normal = j.r.ground_normal;
@@ -961,9 +1157,164 @@ void CPHActorCharacter::JoltTune(float step)
         // 3. капсула Jolt
         mv.velocity = move;
         mv.step_up = p.step_up;
-        mv.stick_down = j.st.on_ground && !j.out.jumped ? p.stick_down : 0.f;
+        // net662: ступенька 0,8 м с пандуса (net661) убрана - подкидывала (лог 07.10 07:42: 0,80 м за шаг), а
+        // упор у x 410 - не трап, а пандус над дырой в полу (ph_mv_fake)
+        // net673: прижатие и первые 0,2 с после схода с земли без прыжка (лог 07.10 14:57: на верхней ступени
+        // «left ground ... stick 0.35, jolt ground 3» - край ступени дал крутую опору, со следующего шага прижатия уже не
+        // было, и персонаж летел вперёд над лестницей). После прыжка - нет: банни-хоп не прижимает
+        const bool coyote = j.coyote >= 0.f && j.coyote < 0.2f && j.st.velocity.y < 0.5f;
+        mv.stick_down = ((j.st.on_ground || coyote) && !j.out.jumped) ? p.stick_down : 0.f;
         j.cv->update(mv, j.r);
+        // net659: замер упора - клавиши жмут, по горизонтали прошли меньше 10% желаемого 0,4 с подряд: что держит
+        // (касания: нормаль, высота над ступнями, материал), рост и радиус капсулы
+        {
+            // net682: и по желанию игрока (клавиши): упор в стену/перемычку срезает скорость (move_end), разгон за шаг
+            // даёт ~0,38 м/с - want ~0,004 < 0,005, и счёт упора не шёл никогда (лог 07.10 16:55: «упираюсь и стою»,
+            // а ни одной строки actor stuck; пригибание под перемычкой net678 тоже не включалось)
+            const bool wish = in.wish_dir.square_magnitude() > 1.0e-6f;
+            const float want = std::max(std::sqrt(move.x * move.x + move.z * move.z), wish ? in.wish_speed : 0.f) * step;
+            const Fvector d = Fvector().sub(j.r.position, feet_before);
+            const float done = std::sqrt(d.x * d.x + d.z * d.z);
+            // net661: и дёргается на месте - за 0,4 с ушёл от точки отсчёта меньше 0,15 м (раньше: шаг < 10%)
+            static Fvector s_anchor{};
+            if (is_control && want > 0.005f && (done < 0.1f * want || j.r.position.distance_to(s_anchor) < 0.15f))
+                j.stuck_t += step;
+            else
+                j.stuck_t = 0.f;
+            if (j.stuck_t == 0.f || !is_control)
+                s_anchor = j.r.position;
+            // net669: жмёт вперёд, почти не идёт, упор - вертикальная кромка ниже ступеньки (лог 07.10 14:21:
+            // стоит у порога 0,15-0,17 м в проёме, ступенька не сработала) - пригнуться, как при касании головой
+            // net673: «бег на месте» в луже (лог 07.10 14:57, [81.8,-7.4,128.6]): жмёт, скорость 9,5, касание - одна
+            // земля под ногами, упора нет, а не идёт - зацеп за рёбра сетки земли. Без упора с боков 0,25 с - приподнять
+            // на 3 см (раз в 0,25 с)
+            j.unstick_t += step;
+            // net684: раньше - 0,08 с (было 0,25: «стак на микроскопических порогах» палубы - стоял четверть секунды)
+            if (is_control && j.stuck_t > 0.08f && j.unstick_t > 0.1f && j.st.on_ground)
+            {
+                bool side = false;
+                // net678: упор - наклонная кромка (фаска листа палубы, край ступени; нормаль вверх-вбок) ниже ступеньки:
+                // ступенька Jolt её не берёт (не стена), подъём 3 см мал - поднять на её верх (лог 07.10 16:05: «спотыкается»
+                // на палубе, [29.4,-0.54,37.9]). Стена (нормаль почти горизонтальна) - не поднимать: иначе лезет по стенам
+                // net682: по всем касаниям (и упреждающим - Jolt ограничивает ход и ими), кромка - и вертикальная, если
+                // низкая (до 0,1 м: «на полу преграда в несколько сантиметров», палуба). Стена выше - не поднимать
+                float lip = 0.f;
+                bool lip_hit = false, tall = false;
+                for (u32 k = 0; k < j.r.all_count; ++k)
+                {
+                    const ph::CharacterResult::Contact& h = j.r.all[k];
+                    if (h.discarded || h.distance > 0.05f)
+                        continue;
+                    const float dy = h.position.y - j.r.position.y;
+                    side |= std::abs(h.normal.y) < 0.7f;
+                    tall |= std::abs(h.normal.y) < 0.3f && dy >= 0.1f;
+                    const bool low = (h.normal.y > 0.3f && dy < p.step_up) || (std::abs(h.normal.y) <= 0.3f && dy < 0.1f);
+                    if (low && dy > 0.005f && dy > lip)
+                    {
+                        lip = dy;
+                        lip_hit = true;
+                    }
+                }
+                lip_hit = lip_hit && !tall;
+                if (!side || lip_hit)
+                {
+                    j.unstick_t = 0.f;
+                    const float lift = lip_hit ? lip + 0.01f : 0.03f;
+                    j.cv->set_position(Fvector().set(j.r.position.x, j.r.position.y + lift, j.r.position.z));
+                    j.smooth -= lift; // глаз - без скачка, догонит сглаживанием ступеньки
+                    static u32 s_logged = 0;
+                    if (s_logged++ < 30)
+                        Msg("~ [ph] actor unstick: at [%.2f,%.2f,%.2f] lift %.3f, contacts %u (collided %u, discarded %u), hits %u%s",
+                            j.r.position.x, j.r.position.y, j.r.position.z, lift, j.r.contacts, j.r.contacts_hit,
+                            j.r.contacts_discarded, j.r.hit_count, lip_hit ? " (lip)" : "");
+                    if (s_logged <= 30)
+                    {
+                        Msg("~ [ph]   wish [%.2f,%.2f] v [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f", move.x, move.z,
+                            j.st.velocity.x, j.st.velocity.z, int(j.r.ground), j.r.ground_normal.y, u32(j.r.stair),
+                            j.r.stair_edge);
+                        for (u32 k = 0; k < j.r.all_count; ++k) // net679: все касания, и упреждающие
+                        {
+                            const ph::CharacterResult::Contact& c = j.r.all[k];
+                            const SGameMtl* m = c.material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(c.material) : nullptr;
+                            Msg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
+                                c.normal.z, c.position.y - j.r.position.y,
+                                std::sqrt(_sqr(c.position.x - j.r.position.x) + _sqr(c.position.z - j.r.position.z)), c.distance,
+                                c.hit ? "hit" : "predict", c.discarded ? " discarded" : "", c.back ? " back" : "", c.is_static ? "" : " body",
+                                m ? m->m_Name.c_str() : "?");
+                        }
+                    }
+                }
+            }
+            if (is_control && want > 0.005f && done < 0.3f * want && j.st.on_ground)
+                for (u32 k = 0; k < j.r.all_count; ++k) // net682: и упреждающие касания
+                {
+                    const ph::CharacterResult::Contact& h = j.r.all[k];
+                    if (h.discarded || h.distance > 0.05f)
+                        continue;
+                    const float dy = h.position.y - j.r.position.y;
+                    // net678: и упор верхом (перемычка над спуском: лоб в торец, нормаль не вниз - касанием головы не
+                    // считалось; лог 07.10 16:05, [1.83,-2.27,29.4] - бег на месте на ступенях, head cut 0,03)
+                    const float top = 2.f * (j.half_now + j.radius_now);
+                    if ((std::abs(h.normal.y) < 0.3f && dy > 0.02f && dy < p.step_up) ||
+                        (h.normal.y < 0.3f && dy > top - 0.6f))
+                    {
+                        j.height.squeeze = true;
+                        break;
+                    }
+                }
+            static u32 s_logged = 0;
+            // net660: и дальше раз в секунду, пока стоит (видно, растёт ли срез и меняются ли касания)
+            if (j.stuck_t >= 0.4f && std::fmod(j.stuck_t - 0.4f, 1.f) < step && s_logged < 40)
+            {
+                ++s_logged;
+                const Fvector f = j.r.position;
+                string1024 hits{};
+                for (u32 k = 0; k < j.r.hit_count && k < 8; ++k)
+                {
+                    const ph::CharacterHit& h = j.r.hits[k];
+                    const SGameMtl* m = h.material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(h.material) : nullptr;
+                    string128 one;
+                    xr_sprintf(one, " | n [%.2f,%.2f,%.2f] dy %.2f dxz %.2f %s%s", h.normal.x, h.normal.y, h.normal.z,
+                        h.position.y - f.y, std::sqrt(_sqr(h.position.x - f.x) + _sqr(h.position.z - f.z)),
+                        m ? m->m_Name.c_str() : "?", h.is_static ? "" : " (body)");
+                    xr_strcat(hits, one);
+                }
+                Msg("~ [ph] actor stuck: at [%.2f,%.2f,%.2f] wish [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f, "
+                    "height %.2f r %.2f, cut %.2f, fake face %.2f (%u), hits %u%s",
+                    f.x, f.y, f.z, move.x, move.z, int(j.r.ground), j.r.ground_normal.y, u32(j.r.stair), j.r.stair_edge,
+                    2.f * j.half_now + 2.f * j.radius_now, j.radius_now, j.head_cut, g_jolt_fake_face,
+                    g_jolt_fake_contacts, j.r.hit_count, hits);
+                for (u32 k = 0; k < j.r.all_count; ++k) // net679: все касания, и упреждающие
+                {
+                    const ph::CharacterResult::Contact& c = j.r.all[k];
+                    const SGameMtl* m = c.material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(c.material) : nullptr;
+                    Msg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
+                        c.normal.z, c.position.y - j.r.position.y,
+                        std::sqrt(_sqr(c.position.x - j.r.position.x) + _sqr(c.position.z - j.r.position.z)), c.distance,
+                        c.hit ? "hit" : "predict", c.discarded ? " discarded" : "", c.back ? " back" : "", c.is_static ? "" : " body",
+                        m ? m->m_Name.c_str() : "?");
+                }
+            }
+        }
         ph::move_end(j.st, j.r, p, j.out);
+        // net673: счёт «без земли не прыжком»
+        if (j.out.jumped)
+            j.coyote = -1.f; // прыжок - до приземления не прижимаем
+        else if (j.st.on_ground || j.object_support > 0)
+            j.coyote = 0.f;
+        else if (j.coyote >= 0.f)
+            j.coyote += step;
+        // net672: замер - сошли с земли без прыжка (бег вниз по лестнице: «влетает в перемычку»): где, скорость,
+        // наклон земли до, удалось ли прижать (stepped < 0), что под ногами
+        if (ground_before && !j.st.on_ground && j.object_support == 0 && !j.out.jumped)
+        {
+            static u32 s_logged = 0;
+            if (s_logged++ < 40)
+                Msg("~ [ph] actor left ground: at [%.2f,%.2f,%.2f] v [%.2f,%.2f,%.2f], ground n.y before %.2f, stepped %.2f, "
+                    "stick %.2f, jolt ground %d, ramp %d",
+                    j.r.position.x, j.r.position.y, j.r.position.z, j.st.velocity.x, j.st.velocity.y, j.st.velocity.z,
+                    gn_before_y, j.r.stepped, mv.stick_down, int(j.r.ground), int(j.r.on_ramp));
+        }
         if (landed_on_object && !j.out.landed)
         {
             j.out.landed = true;
@@ -981,7 +1332,15 @@ void CPHActorCharacter::JoltTune(float step)
         else
             ++j.snaps, ++j.diag_snaps;
     }
-    j.smooth = ph_console::ph_mv_smooth > 0.f ? j.smooth * std::exp(-step / ph_console::ph_mv_smooth) : 0.f;
+    // net672: на лестнице (ступеньки чаще раза в 0,5 с) - сглаживание втрое дольше: каждая ступенька не ощущается,
+    // камера идёт ровной линией по средней высоте; одиночный порог - как было
+    j.stair_t = _abs(j.r.stepped) > 0.02f ? 0.f : j.stair_t + step;
+    j.stair_streak = j.stair_t < 0.5f ? std::min(j.stair_streak + step * 4.f, 1.f) : std::max(j.stair_streak - step * 2.f, 0.f);
+    {
+        const float tau = ph_console::ph_mv_smooth * (1.f + 2.f * j.stair_streak);
+        j.smooth = tau > 0.f ? j.smooth * std::exp(-step / tau) : 0.f;
+        j.smooth_box *= std::exp(-step * 4.f); // net674: как CurrentHeight в ActorCameras (dti = 4·dt)
+    }
 
     // 5. состояние для игры: земля, прыжок, приземление, материал, удар
     if (j.out.landed)
@@ -1058,19 +1417,29 @@ void CPHActorCharacter::JoltTune(float step)
             if (state != s_state)
             {
                 ++s_logged;
-                Msg("~ [ph] actor ladder: state %d -> %d at [%.2f,%.2f,%.2f], move %d v %.2f, ground %d, control %d",
+                // net653: и почему - управление (m_acceleration), нормаль лестницы, взгляд: ClimbingDown -> Depart, если
+                // |управление . нормаль| < 0,707 (наверху лестницы - петля 1 -> 4 -> 5 -> 1, лог 06.10 16:57)
+                Fvector ln{0.f, 0.f, 0.f};
+                m_elevator_state.GetLeaderNormal(ln);
+                const Fvector cd = CamDir();
+                Msg("~ [ph] actor ladder: state %d -> %d at [%.2f,%.2f,%.2f], move %d v %.2f, ground %d, control %d | "
+                    "accel [%.2f,%.2f,%.2f] norm [%.2f,%.2f,%.2f] cam [%.2f,%.2f,%.2f]",
                     s_state, state, pos.x, pos.y, pos.z, int(ladder_move), ladder_v.magnitude(), int(ground),
-                    int(is_control));
+                    int(is_control), m_acceleration.x, m_acceleration.y, m_acceleration.z, ln.x, ln.y, ln.z, cd.x, cd.y,
+                    cd.z);
             }
             const float moved = pos.distance_to(s_pos);
             const float expected = j.st.velocity.magnitude() * step;
             if (moved > std::max(expected * 2.f + 0.03f, 0.12f))
             {
                 ++s_logged;
+                // net656: и чем толкнуло - касания шага (первое: нормаль, статика ли), радиус капсулы
+                const ph::CharacterHit* h0 = j.r.hit_count ? &j.r.hits[0] : nullptr;
                 Msg("~ [ph] actor jump: %.2f m in a step (expected %.2f) [%.2f,%.2f,%.2f] -> [%.2f,%.2f,%.2f], stepped %.2f, "
-                    "height %.2f, ladder %d (state %d), ground %d",
+                    "height %.2f, r %.2f, ladder %d (state %d), ground %d | hits %u, first n [%.2f,%.2f,%.2f] static %d",
                     moved, expected, s_pos.x, s_pos.y, s_pos.z, pos.x, pos.y, pos.z, j.r.stepped, 2.f * j.half_now,
-                    int(ladder_move), state, int(ground));
+                    j.radius_now, int(ladder_move), state, int(ground), j.r.hit_count, h0 ? h0->normal.x : 0.f,
+                    h0 ? h0->normal.y : 0.f, h0 ? h0->normal.z : 0.f, h0 ? int(h0->is_static) : -1);
             }
         }
         s_owner = this;
@@ -1219,6 +1588,7 @@ void CPHActorCharacter::SetPosition(const Fvector& pos)
         m_jolt->cv->set_position(pos);
         m_jolt->target_valid = false;
         m_jolt->smooth = 0.f;
+        m_jolt->smooth_box = 0.f; // net674
     }
 }
 
@@ -1226,7 +1596,7 @@ void CPHActorCharacter::IPosition(Fvector& pos)
 {
     inherited::IPosition(pos);
     if (m_jolt && m_jolt->active)
-        pos.y += m_jolt->smooth;
+        pos.y += m_jolt->smooth + m_jolt->smooth_box; // net674
 }
 
 void CPHActorCharacter::ApplyImpulse(const Fvector& dir, const dReal P)
@@ -1265,14 +1635,19 @@ void CPHActorCharacter::ApplyForce(float x, float y, float z)
     Enable();
 }
 
+float CPHActorCharacter::CamSmooth() const { return m_jolt && m_jolt->active ? m_jolt->smooth + m_jolt->smooth_box : 0.f; } // net676
+float CPHActorCharacter::HeadCut() const { return m_jolt && m_jolt->active ? m_jolt->head_cut : 0.f; } // net657
+
 void CPHActorCharacter::SetBox(const dVector3& sizes)
 {
     inherited::SetBox(sizes);
     if (m_jolt && m_jolt->cv) // присел, встал: игра уже проверила место (ActivateBoxDynamic)
     {
-        m_jolt->half_now = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f); // net273
+        const float rr = jolt_radius(m_radius); // net656
+        m_jolt->half_now = std::max((m_cyl_hight - ph::character_top_cut(m_radius)) * 0.5f, 0.01f) + (m_radius - rr); // net273
+        m_jolt->radius_now = rr;
         m_jolt->height.extra = 0.f;
-        m_jolt->cv->set_capsule(m_radius, m_jolt->half_now, true);
+        m_jolt->cv->set_capsule(rr, m_jolt->half_now, true);
     }
 }
 
@@ -1289,7 +1664,8 @@ int CPHActorCharacter::TryBoxJolt(const Fvector& sizes, bool keep_top)
     float cyl = sizes.y - 2.f * radius;
     if (cyl < 0.f)
         cyl = 0.01f;
-    const float half = std::max((cyl - ph::character_top_cut(radius)) * 0.5f, 0.01f);
+    const float rr = jolt_radius(radius); // net656: капсула уже, цилиндр выше на разницу - рост тот же
+    const float half = std::max((cyl - ph::character_top_cut(radius)) * 0.5f, 0.01f) + (radius - rr);
     static u32 logged = 0;
     // net375: в воздухе - верх капсулы на месте. Сдвиг ног - разница высот капсул (ноги - начало
     // капсулы Jolt): присел - ноги вверх на ~0.6 м (новая капсула внутри прежней - место есть
@@ -1298,13 +1674,15 @@ int CPHActorCharacter::TryBoxJolt(const Fvector& sizes, bool keep_top)
     Fvector feet{};
     if (keep_top)
     {
-        const float top_old = 2.f * j.half_now + 2.f * m_radius + ph::character_top_cut(m_radius);
-        const float top_new = 2.f * half + 2.f * radius + ph::character_top_cut(radius);
+        const float top_old = 2.f * j.half_now + 2.f * j.radius_now + ph::character_top_cut(m_radius);
+        const float top_new = 2.f * half + 2.f * rr + ph::character_top_cut(radius);
         shift = top_old - top_new;
         feet = j.cv->position();
         j.cv->set_position(Fvector().set(feet.x, feet.y + shift, feet.z));
     }
-    const bool fits = j.cv->set_capsule(radius, half, keep_top && shift > 0.f);
+    const bool fits = j.cv->set_capsule(rr, half, keep_top && shift > 0.f);
+    if (fits)
+        j.radius_now = rr;
     if (keep_top)
     {
         if (!fits)
@@ -1315,8 +1693,21 @@ int CPHActorCharacter::TryBoxJolt(const Fvector& sizes, bool keep_top)
             const Fvector body = BodyPosition();
             SetBodyPos(Fvector().set(body.x, body.y + shift, body.z));
             j.body_target.y += shift;
+            // net675: и точки сглаживания положения (IPosition - между двумя шагами физики): без сдвига они до
+            // следующего шага давали прежнюю высоту, а сдвиг камеры (smooth_box) уже стоял - глаз на кадр-два уходил
+            // на 0,6 м («камера дёргается» в прыжке с приседом, net673-674 не помогли)
+            for (u16 i = 0; i < CPHInterpolation::PH_INTERPOLATION_POINTS; ++i)
+            {
+                Fvector ip;
+                m_body_interpolation.GetPosition(ip, i);
+                ip.y += shift;
+                m_body_interpolation.SetPosition(ip, i);
+            }
             // камера (IPosition) - на прежней высоте, догоняет за ph_mv_smooth
-            j.smooth = std::clamp(j.smooth - shift, -0.8f, 0.8f);
+            // net674: свой сдвиг, гаснет как высота камеры игры (ik_cam_shift_interpolation 4/с): глаз на месте. Было -
+            // в общий сдвиг ступеньки (0,06 с): ноги +0,6 м, сдвиг гас за доли секунды, а камера приседа опускалась
+            // за 0,25 с - глаз подскакивал и опускался («мерцание» в прыжке с приседом)
+            j.smooth_box = std::clamp(j.smooth_box - shift, -0.8f, 0.8f);
         }
     }
     if (logged < 16)

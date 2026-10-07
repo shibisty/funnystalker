@@ -492,6 +492,9 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
     else
     {
         Log("! Unknown command: ", first);
+        // net629: настройка другого рендера (dg_* при -r4) - сохранить строку для cfg_save
+        if (!record_cmd && 0 == strncmp(first, "dg_", 3))
+            UnknownCfgLines[first] = xr_string(first) + " " + last;
     }
 
     if (record_cmd)

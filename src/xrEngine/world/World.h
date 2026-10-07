@@ -41,6 +41,8 @@ public:
     [[nodiscard]] const Climate& climate() const { return m_climate; }
     [[nodiscard]] std::uint32_t seed() const { return m_seed; }
     [[nodiscard]] bool valid() const { return m_valid; }
+    // net640: условия у камеры этого кадра (считаются в update, главный поток) - для SDK (вкладка «Мир»)
+    [[nodiscard]] const Conditions& eye() const { return m_eye; }
 
     // net372 (W3): ветер вручную (консоль world_wind). У сервера - по команде, у
     // клиента - из пакета времени (сервер шлёт своё); у listen-хоста мир общий.
@@ -77,6 +79,7 @@ private:
     Climate m_climate{};
     bool m_climate_loaded{};
     State m_state{};
+    Conditions m_eye{}; // net640
     WindOverride m_override{}; // net372
     std::uint32_t m_seed{};
     const void* m_level{}; // уровень, для которого взято зерно

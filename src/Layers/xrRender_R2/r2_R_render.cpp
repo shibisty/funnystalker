@@ -524,7 +524,7 @@ void CRender::rp_light_vis()
                 const float d = dc - L->range;
                 if (d > reach)
                     continue;
-                if (ps_dg_fog_lights_skip_vol && old_vol && L->flags.type == IRender_Light::SPOT && L->flags.bShadow &&
+                if (ps_dg_fog_lights_skip_vol && old_vol && L->flags.type == IRender_Light::SPOT && L->shadow_now() &&
                     L->flags.bVolumetric)
                 {
                     ++skipped_vol;
@@ -582,7 +582,7 @@ void CRender::rp_light_vis()
             const float boost = spot ? std::max(ps_dg_fog_spot_boost, 0.f) : 1.f;
             // net526: прожектор с тенью - в кандидаты на слой; слой прошлого кадра (если был) - в w (слой + 1)
             float lsm_slot = 0.f;
-            if (ps_dg_fog_light_shadows && spot && L->flags.bShadow && m_dg_fog_lsm_want.size() < 4)
+            if (ps_dg_fog_light_shadows && spot && L->shadow_now() && m_dg_fog_lsm_want.size() < 4)
             {
                 m_dg_fog_lsm_want.push_back(L);
                 for (u32 s = 0; s < m_dg_fog_lsm_prev_n; ++s)

@@ -89,12 +89,12 @@ XRSOUND_API extern int psSoundOutputChannels;
 XRSOUND_API bool sound_env_force(pcstr name);
 // net198: бэкенд звука (snd_backend). net201: применяется при старте и по
 // snd_restart - на загруженном уровне, звуки продолжаются. Не открылся -
-// следующий: miniaudio -> openal -> null.
+// следующий: miniaudio -> null.
 // net223 (S7): по умолчанию miniaudio (свой микшер: реверб, эхо, оглушение,
-// 5.1/7.1); openal - по snd_backend openal.
+// 5.1/7.1). net626: OpenAL убран; snd_backend openal (старые user.ltx) - miniaudio.
 enum : u32
 {
-    snd_backend_openal = 0,
+    snd_backend_openal = 0, // net626: только для старых настроек - открывается miniaudio
     snd_backend_null = 1, // без устройства: звуки симулируются, ИИ слышит
     snd_backend_miniaudio = 2, // net201 (S4): свой микшер на ma_device
 };
