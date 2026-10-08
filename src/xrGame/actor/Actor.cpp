@@ -1125,6 +1125,9 @@ float CActor::currentFOV()
 
     CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 
+    // net700: без текстуры прицела - поле зрения по доле подъёма оружия (и при выходе из прицела)
+    if (eacFirstEye == cam_active && pWeapon && !pWeapon->ZoomTexture())
+        return pWeapon->AimFov(g_fov);
     if (eacFirstEye == cam_active && pWeapon && pWeapon->IsZoomed() &&
         (!pWeapon->ZoomTexture() || (!pWeapon->IsRotatingToZoom() && pWeapon->ZoomTexture())))
     {

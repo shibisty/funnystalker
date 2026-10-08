@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "items/weapons/Missile.h" // net732
 #include "mp/client/intents.h" // net186, net192
 #include "Actor.h"
 #include "xrGame.h" // правка на ходу и Fun Mod: перехват ввода
@@ -239,7 +240,15 @@ void CActor::IR_OnMouseWheel(float x, float y)
     if (GamePersistent().GetHudTuner().is_active())
         return;
 
-    if (inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START))
+    // net732: замах гранаты - отмена (граната остаётся), дальше - смена оружия
+    if (CMissile* missile = smart_cast<CMissile*>(inventory().ActiveItem()))
+        missile->CancelThrow();
+
+    const bool zoom = inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START);
+    static u32 s_wheel_log = 0; // net732: разбор «колесо не меняет оружие» - первые 30 щелчков
+    if (s_wheel_log++ < 30)
+        Msg("~ wheel: actor y=%.1f slot=%u zoom_took=%d", y, inventory().GetActiveSlot(), zoom ? 1 : 0);
+    if (zoom)
         return;
 
     if (y > 0)

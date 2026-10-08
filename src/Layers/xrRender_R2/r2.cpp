@@ -278,6 +278,16 @@ static class cl_dg_fog : public R_constant_setup
     }
 } binder_dg_fog;
 
+// net718: свет частиц - x сила (0 - выкл. или света этого кадра нет), y множитель, z отладка
+static class cl_dg_plight : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float on = (g_dg_fog_ready && g_dg_plight_ready) ? std::clamp(ps_dg_particle_light, 0.f, 1.f) : 0.f;
+        cmd_list.set_c(C, on, ps_dg_particle_light_gain, float(ps_dg_particle_light_debug), 0.f);
+    }
+} binder_dg_plight;
+
 // net639: dg_fog2 - x воздушная перспектива (dg_fog_aerial)
 static class cl_dg_fog2 : public R_constant_setup
 {
@@ -475,6 +485,66 @@ static class cl_dg_grass_far3 : public R_constant_setup
         cmd_list.set_c(C, ps_r__detail_far_density, ps_r__detail_far_gain, 0.f, 0.f);
     }
 } binder_dg_grass_far3;
+
+// net705 (B1): смешивание земли по высоте - x сила, y ширина перехода, z запас, w отладка
+static class cl_dg_terrain : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_dg_terrain_hblend, 0.f, 1.f), ps_dg_terrain_hblend_depth,
+            ps_dg_terrain_slope, float(ps_dg_terrain_debug)); // net707: z - порог крутизны склона
+    }
+} binder_dg_terrain;
+
+// net706 (I1): комнаты за окнами - x сила, y отладка; net708 (I2): z доля комнат со светом (dg_interior_lights,
+// 0 - мёртвый город), w свечение = ночь x dg_interior_glow; ночь - по яркости солнца/луны погоды (ночью - луна, тусклая)
+static class cl_dg_interior : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        // net710: ночь - по времени суток игры (по яркости луны не выходило: луна погоды ЗП яркая, ночь была 0):
+        // 20-21 ч - зажигаются, 5-6 ч - гаснут
+        const auto& env = RHost().Environment().Descriptor();
+        const float hours = float(std::fmod(env.world_seconds, 86400.0) / 3600.0); // net585: дни * 86400 + время суток
+        float night = std::clamp(std::max(hours - 20.f, 6.f - hours), 0.f, 1.f);
+        if (!env.celestial) // время мира ставит только небесная механика (env_celestial 1); без неё - яркость солнца
+        {
+            const Fvector& sc = env.sun_color;
+            night = std::clamp((0.35f - (0.2126f * sc.x + 0.7152f * sc.y + 0.0722f * sc.z)) / 0.25f, 0.f, 1.f);
+        }
+        const float lights = std::clamp(ps_dg_interior_lights, 0.f, 1.f);
+        cmd_list.set_c(C, std::clamp(ps_dg_interior, 0.f, 1.f), float(ps_dg_interior_debug), lights,
+            lights > 0.f ? night * std::max(ps_dg_interior_glow, 0.f) : 0.f);
+    }
+} binder_dg_interior;
+
+// net710: размеры комнат за окнами - x отступ стен, y пол ниже окна, z потолок выше окна, w глубина (м)
+static class cl_dg_interior2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_dg_interior_wall, ps_dg_interior_floor, ps_dg_interior_ceil, ps_dg_interior_depth);
+    }
+} binder_dg_interior2;
+
+// net712: x доля штор (dg_interior_curtains), y доля мебели (dg_interior_furniture)
+static class cl_dg_interior3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_dg_interior_curtains, 0.f, 1.f), std::clamp(ps_dg_interior_furniture, 0.f, 1.f),
+            0.f, 0.f);
+    }
+} binder_dg_interior3;
+
+// net714: линзы (фары, приборы) - x сила, y отладка, z глубина чаши фары, w глубина циферблата (доли радиуса)
+static class cl_dg_lens : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_dg_lens, 0.f, 1.f), float(ps_dg_lens_debug), ps_dg_lens_depth, ps_dg_lens_gauge_depth);
+    }
+} binder_dg_lens;
 
 static class cl_dg_v2w : public R_constant_setup
 {
@@ -913,6 +983,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_skin", &binder_dg_skin); // net486
     Resources->RegisterConstantSetup("dg_skin2", &binder_dg_skin2); // net489
     Resources->RegisterConstantSetup("dg_fog", &binder_dg_fog); // net491
+    Resources->RegisterConstantSetup("dg_plight", &binder_dg_plight); // net718
     Resources->RegisterConstantSetup("dg_fog2", &binder_dg_fog2); // net639
     Resources->RegisterConstantSetup("dg_dew", &binder_dg_dew); // net640
     Resources->RegisterConstantSetup("dg_sky_land", &binder_dg_sky_land); // net641
@@ -937,6 +1008,11 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_grass_far2", &binder_dg_grass_far2);
     Resources->RegisterConstantSetup("dg_grass_far3", &binder_dg_grass_far3);
     Resources->RegisterConstantSetup("dg_v2w", &binder_dg_v2w);
+    Resources->RegisterConstantSetup("dg_terrain", &binder_dg_terrain); // net705
+    Resources->RegisterConstantSetup("dg_interior", &binder_dg_interior); // net706
+    Resources->RegisterConstantSetup("dg_interior2", &binder_dg_interior2); // net710
+    Resources->RegisterConstantSetup("dg_interior3", &binder_dg_interior3); // net712
+    Resources->RegisterConstantSetup("dg_lens", &binder_dg_lens); // net714
 #endif
     Resources->RegisterConstantSetup("pos_decompression_params", &binder_pos_decompress_params);
     Resources->RegisterConstantSetup("pos_decompression_params2", &binder_pos_decompress_params2);
@@ -1340,6 +1416,570 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
     dg_dust_add(P, s, u16(T->material)); // net544: попадание по стене - облако пыли в туман
 #endif
 }
+
+#ifdef XR_RENDER_DG
+// net723: класс материала по имени (один раз на номер): камень, металл, дерево, земля; стекло, вода и прочее - нет
+// net724: из CBulletManager::FireShotmark (только пули: следы крови, гари и прочего - не попадания), и по динамике
+bool CRender::impact_particles(const Fvector& P, const Fvector& axis, float s, u16 material)
+{
+    if (ps_dg_impact <= 0.f || !o.dg_gbuffer)
+        return false;
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    if (material >= m_dg_fx_mtl.size())
+        m_dg_fx_mtl.resize(size_t(material) + 1, s8(-1));
+    if (m_dg_fx_mtl[material] < 0)
+    {
+        s8 cls = 0;
+        if (material < GMLib.CountMaterial())
+        {
+            string256 name;
+            xr_strcpy(name, GMLib.GetMaterialByIdx(material)->m_Name.c_str());
+            xr_strlwr(name);
+            // net725: исключения, затем классы по порядку из configs\fx\gpu_particles.ltx
+            const auto has = [&](const xr_vector<xr_string>& keys) {
+                for (const xr_string& k : keys)
+                    if (strstr(name, k.c_str()))
+                        return true;
+                return false;
+            };
+            if (!has(m_dg_pexclude))
+                for (size_t c = 0; c < m_dg_pclass_mtl.size(); ++c)
+                    if (has(m_dg_pclass_mtl[c]))
+                    {
+                        cls = s8(c + 1);
+                        break;
+                    }
+            static u32 s_logged = 0;
+            if (s_logged++ < 32)
+                Msg("~ dg: impact material [%s] -> class %d", name, int(cls));
+        }
+        m_dg_fx_mtl[material] = cls;
+    }
+    const s8 cls = m_dg_fx_mtl[material];
+    if (!cls)
+        return false; // не наш материал - пусть рисуют частицы F3, если есть
+    if (m_dg_fx.size() >= 64 * 8)
+        return true; // кадр переполнен - всё равно наш материал
+    Fvector n = axis;
+    if (n.square_magnitude() < 1e-12f)
+        n.set(0.f, 1.f, 0.f);
+    n.normalize();
+    const float row[8] = {P.x, P.y, P.z, s, n.x, n.y, n.z, float(cls)};
+    m_dg_fx.insert(m_dg_fx.end(), row, row + 8);
+    return true;
+}
+
+u32 CRender::dg_fx_take(float* out, u32 max)
+{
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    const u32 n = std::min(u32(m_dg_fx.size() / 8), max);
+    if (n)
+        std::memcpy(out, m_dg_fx.data(), sizeof(float) * 8 * n);
+    m_dg_fx.clear();
+    return n;
+}
+
+// net725: виды GPU-частиц и классы материалов - configs\fx\gpu_particles.ltx (нет файла - встроенный текст ниже, тот же).
+// Перечитывается раз в секунду по дате файла. Виды 2..15 (0 и 1 - брызги дождя), классы 1..7
+namespace
+{
+constexpr char kDgParticlesDefault[] = R"(; net725 (F4.1, doc/fx_plan.md): GPU-частицы DG - виды и классы материалов попаданий пуль.
+; Перечитывается на ходу (раз в секунду по дате файла) - правка видна без перезапуска. Нет файла - те же значения
+; встроены в рендер.
+[gpu_particles]
+; классы по порядку (до 7): материал попадания - первый класс, в чьём materials есть часть имени материала
+classes = metal, wood, earth, stone
+; материалы без частиц (проверяются первыми; для них - старые частицы игры)
+exclude = glass, water, flesh, cloth, fabric, bush, grass, dead
+
+; emit - до трёх видов: вид:число (число - на пулю обычного размера; крупный след - до x4, dg_impact - множитель)
+[class_metal]
+materials = metal, iron, steel, tin, pipe, setka, barrel, car_cabine
+emit = spark:14, smoke:2
+
+[class_wood]
+materials = wood, tree, board
+emit = splinter:8, dust:3
+
+[class_earth]
+materials = earth, dirt, sand, gravel, mud, ground, soil
+emit = clod:12, edust:6
+
+[class_stone]
+materials = concrete, brick, stone, plaster, stucco, tile, cement, asphalt, rock, shifer
+emit = chip:10, dust:5
+
+; Вид (до 14 - занято все 14). Поля (все необязательны):
+;   shape       - streak (штрих по скорости), puff (клуб), diamond (ромб, вертится), flame (язык пламени)
+;   color       - r, g, b (альбедо; у светящихся - цвет излучения)
+;   life        - мин, макс, с          size   - мин, макс, м (радиус)
+;   gravity     - м/с^2                  drag   - сопротивление, 1/с      buoyancy - всплытие, м/с^2
+;   grow        - клуб растёт во столько раз за жизнь; у ромба - вытянутость (щепка)
+;   restitution - доля нормальной скорости при отскоке; < 0 - без столкновений с кадром
+;   friction    - доля касательной скорости при отскоке        bounces - отскоков, потом лежит до конца срока
+;   emissive    - свечение (0 - освещается светом сцены; > 0 - светится, к концу краснеет, рисуется прибавкой)
+;   cone        - разлёт: cos наибольшего угла от оси (1 - строго по оси, 0 - полусфера)
+;   speed       - мин, макс, м/с        jitter - случайная добавка скорости, м/с
+;   opacity     - непрозрачность        smear  - смаз штриха, с       offset - рождение над поверхностью, м
+;   spin        - вращение ромба (0 - нет, 1 - обычное)
+;   haze        - марево над частицей (net730; 0 - нет)
+[kind_chip]
+shape = diamond
+color = 0.42, 0.40, 0.37
+life = 1.5, 3.0
+size = 0.004, 0.012
+gravity = 9.8
+drag = 0.2
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.3
+speed = 1.5, 4.5
+offset = 0.01
+
+[kind_dust]
+shape = puff
+color = 0.50, 0.47, 0.43
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.04
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+[kind_spark]
+shape = streak
+color = 1.0, 0.75, 0.35
+life = 0.25, 0.6
+size = 0.0012, 0.0012
+gravity = 9.8
+drag = 0.6
+restitution = 0.35
+friction = 0.6
+bounces = 4
+emissive = 8
+cone = 0.1
+speed = 3.0, 8.0
+smear = 0.03
+offset = 0.01
+
+[kind_splinter]
+shape = diamond
+color = 0.50, 0.37, 0.22
+life = 1.5, 3.0
+size = 0.004, 0.01
+gravity = 9.8
+drag = 0.2
+grow = 3
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.3
+speed = 1.0, 3.0
+offset = 0.01
+
+[kind_clod]
+shape = diamond
+color = 0.22, 0.18, 0.13
+life = 1.5, 3.0
+size = 0.006, 0.02
+gravity = 9.8
+drag = 0.2
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.4
+speed = 1.0, 3.5
+offset = 0.01
+
+[kind_edust]
+shape = puff
+color = 0.38, 0.32, 0.25
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.04
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+[kind_smoke]
+shape = puff
+color = 0.45, 0.45, 0.45
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.15
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+; net729 (A3): дым и пар разных источников - для постоянных источников (огонь, бочки, пар)
+[kind_smoke_black]
+shape = puff
+color = 0.07, 0.065, 0.06
+life = 4.0, 7.0
+size = 0.15, 0.3
+gravity = 0
+drag = 1.2
+buoyancy = 0.6
+grow = 8
+restitution = -1
+cone = 0.85
+speed = 0.6, 1.2
+jitter = 0.3
+opacity = 0.55
+offset = 0.05
+
+[kind_smoke_wood]
+shape = puff
+color = 0.32, 0.31, 0.30
+life = 4.0, 7.0
+size = 0.12, 0.25
+gravity = 0
+drag = 1.2
+buoyancy = 0.45
+grow = 8
+restitution = -1
+cone = 0.85
+speed = 0.5, 1.0
+jitter = 0.3
+opacity = 0.35
+offset = 0.05
+
+[kind_steam]
+shape = puff
+color = 0.85, 0.86, 0.88
+life = 1.5, 3.0
+size = 0.08, 0.15
+gravity = 0
+drag = 2.0
+buoyancy = 0.5
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.4, 0.9
+jitter = 0.2
+opacity = 0.22
+offset = 0.03
+
+; net730 (A4): пламя - shape = flame (язык, цвет по температуре, рисуется прибавкой), emissive - яркость,
+; grow - длина языка в размерах, haze - марево над частицей (дрожание воздуха)
+[kind_flame]
+shape = flame
+color = 1.0, 0.8, 0.55
+life = 0.35, 0.8
+size = 0.06, 0.12
+gravity = 0
+drag = 3
+buoyancy = 4
+grow = 2.5
+restitution = -1
+emissive = 6
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.2
+offset = 0.02
+haze = 1.0
+
+[kind_flame_small]
+shape = flame
+color = 1.0, 0.8, 0.55
+life = 0.25, 0.5
+size = 0.02, 0.04
+gravity = 0
+drag = 3
+buoyancy = 3
+grow = 2.5
+restitution = -1
+emissive = 5
+cone = 0.9
+speed = 0.2, 0.5
+jitter = 0.1
+offset = 0.01
+haze = 0.5
+
+; net731 (B1): угли и тление (костры, сгоревшая трава)
+[kind_ember]
+shape = streak
+color = 1.0, 0.5, 0.18
+life = 1.0, 2.5
+size = 0.0012, 0.002
+gravity = 0
+drag = 1.5
+buoyancy = 1.5
+restitution = -1
+emissive = 5
+cone = 0.7
+speed = 0.4, 1.2
+jitter = 0.5
+smear = 0.04
+offset = 0.05
+
+[kind_smolder]
+shape = puff
+color = 0.30, 0.29, 0.28
+life = 2.0, 4.0
+size = 0.03, 0.06
+gravity = 0
+drag = 1.8
+buoyancy = 0.3
+grow = 5
+restitution = -1
+cone = 0.9
+speed = 0.1, 0.3
+jitter = 0.1
+opacity = 0.15
+offset = 0.05
+)";
+
+void dg_floats(pcstr s, float* out, int n)
+{
+    for (int k = 0; k < n && s; ++k)
+    {
+        string64 item;
+        if (k >= _GetItemCount(s))
+            break;
+        _GetItem(s, k, item);
+        out[k] = float(atof(item));
+    }
+}
+} // namespace
+
+void CRender::dg_fx_config()
+{
+    const float now = RHost().Frame().fTimeGlobal;
+    if (m_dg_pcfg_loaded && std::abs(now - m_dg_pcfg_check) < 1.f)
+        return;
+    m_dg_pcfg_check = now;
+    string_path fn;
+    const bool has = FS.exist(fn, "$game_config$", "fx\\gpu_particles.ltx");
+    const u32 age = has ? FS.get_file_age(fn) : 0;
+    if (m_dg_pcfg_loaded && age == m_dg_pcfg_age)
+        return;
+    const bool first = !m_dg_pcfg_loaded;
+    m_dg_pcfg_loaded = true;
+    m_dg_pcfg_age = age;
+    std::unique_ptr<CInifile> ini;
+    if (has)
+        ini = std::make_unique<CInifile>(fn);
+    else
+    {
+        IReader r(const_cast<char*>(kDgParticlesDefault), sizeof(kDgParticlesDefault) - 1);
+        ini = std::make_unique<CInifile>(&r);
+    }
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    std::fill(std::begin(m_dg_pkinds), std::end(m_dg_pkinds), 0.f);
+    std::fill(std::begin(m_dg_pclasses), std::end(m_dg_pclasses), -1.f);
+    m_dg_pclass_mtl.clear();
+    m_dg_pexclude.clear();
+    m_dg_fx_mtl.clear(); // классы материалов - заново
+    const auto items = [](pcstr s, xr_vector<xr_string>& out) {
+        for (int k = 0, n = s ? _GetItemCount(s) : 0; k < n; ++k)
+        {
+            string256 it;
+            _GetItem(s, k, it);
+            xr_strlwr(it);
+            if (it[0])
+                out.emplace_back(it);
+        }
+    };
+    constexpr pcstr S = "gpu_particles";
+    if (ini->line_exist(S, "exclude"))
+        items(ini->r_string(S, "exclude"), m_dg_pexclude);
+    xr_vector<xr_string> classes, kinds;
+    if (ini->line_exist(S, "classes"))
+        items(ini->r_string(S, "classes"), classes);
+    // вид по имени -> номер (2..15), строки таблицы - как в шейдере (dg_passes.cpp, kp)
+    const auto kind_id = [&](const xr_string& name) -> int {
+        for (size_t k = 0; k < kinds.size(); ++k)
+            if (kinds[k] == name)
+                return int(k) + 2;
+        if (kinds.size() >= 14)
+            return -1;
+        string256 sect;
+        xr_sprintf(sect, "kind_%s", name.c_str());
+        if (!ini->section_exist(sect))
+        {
+            Msg("! dg: gpu particles - no section [%s]", sect);
+            return -1;
+        }
+        kinds.push_back(name);
+        const int id = int(kinds.size()) + 1;
+        float* r = &m_dg_pkinds[id * 28]; // net730: 7 строк на вид
+        const auto get = [&](pcstr key, float* out, int n, std::initializer_list<float> def) {
+            int k = 0;
+            for (float d : def)
+                out[k++] = d;
+            if (ini->line_exist(sect, key))
+                dg_floats(ini->r_string(sect, key), out, n);
+            if (n == 2 && ini->line_exist(sect, key) && _GetItemCount(ini->r_string(sect, key)) == 1)
+                out[1] = out[0]; // одно число - мин = макс
+        };
+        get("color", r + 0, 3, {0.5f, 0.5f, 0.5f});
+        pcstr shape = ini->line_exist(sect, "shape") ? ini->r_string(sect, "shape") : "diamond";
+        r[3] = strstr(shape, "streak") ? 1.f : strstr(shape, "puff") ? 2.f : strstr(shape, "flame") ? 4.f : 3.f;
+        get("life", r + 4, 2, {1.f, 2.f});
+        get("size", r + 6, 2, {0.005f, 0.01f});
+        get("gravity", r + 8, 1, {9.8f});
+        get("drag", r + 9, 1, {0.2f});
+        get("buoyancy", r + 10, 1, {0.f});
+        get("grow", r + 11, 1, {1.f});
+        get("restitution", r + 12, 1, {-1.f});
+        get("friction", r + 13, 1, {0.6f});
+        get("bounces", r + 14, 1, {4.f});
+        get("emissive", r + 15, 1, {0.f});
+        get("cone", r + 16, 1, {0.5f});
+        get("speed", r + 17, 2, {1.f, 2.f});
+        get("jitter", r + 19, 1, {0.f});
+        get("opacity", r + 20, 1, {1.f});
+        get("smear", r + 21, 1, {0.016f});
+        get("offset", r + 22, 1, {0.01f});
+        get("spin", r + 23, 1, {1.f});
+        get("haze", r + 24, 1, {0.f}); // net730
+        return id;
+    };
+    for (size_t c = 0; c < classes.size() && c < 7; ++c)
+    {
+        string256 sect;
+        xr_sprintf(sect, "class_%s", classes[c].c_str());
+        m_dg_pclass_mtl.emplace_back();
+        if (!ini->section_exist(sect))
+        {
+            Msg("! dg: gpu particles - no section [%s]", sect);
+            continue;
+        }
+        if (ini->line_exist(sect, "materials"))
+            items(ini->r_string(sect, "materials"), m_dg_pclass_mtl.back());
+        pcstr emit = ini->line_exist(sect, "emit") ? ini->r_string(sect, "emit") : "";
+        float* row = &m_dg_pclasses[(c + 1) * 8]; // класс 0 - нет
+        for (int k = 0, n = _GetItemCount(emit), slot = 0; k < n && slot < 3; ++k)
+        {
+            string256 it;
+            _GetItem(emit, k, it);
+            pcstr colon = strchr(it, ':');
+            const float count = colon ? float(atof(colon + 1)) : 8.f;
+            if (colon)
+                it[colon - it] = 0;
+            xr_strlwr(it);
+            const int id = kind_id(it);
+            if (id < 0)
+                continue;
+            row[slot * 2] = float(id);
+            row[slot * 2 + 1] = count;
+            ++slot;
+        }
+    }
+    // net726: и виды без класса (для постоянных источников) - все [kind_*]
+    for (const CInifile::Sect* sect : ini->sections())
+        if (strstr(sect->Name.c_str(), "kind_") == sect->Name.c_str())
+        {
+            string256 nm;
+            xr_strcpy(nm, sect->Name.c_str() + 5);
+            xr_strlwr(nm);
+            kind_id(nm);
+        }
+    m_dg_pkind_names = kinds;
+    Msg("%s dg: gpu particles config %s - %u classes, %u kinds", first ? "*" : "~", has ? fn : "(built-in)",
+        u32(m_dg_pclass_mtl.size()), u32(kinds.size()));
+    {
+        string1024 list = "";
+        for (size_t k = 0; k < kinds.size(); ++k)
+        {
+            string64 one;
+            xr_sprintf(one, "%s%u %s", k ? ", " : "", u32(k + 1), kinds[k].c_str());
+            xr_strcat(list, one);
+        }
+        Msg("~ dg: gpu particles kinds (dg_particles_test): %s", list); // net726
+    }
+}
+
+// net726 (A1): постоянный источник - число частиц этого кадра от частоты (дробь - случайно), вид по имени
+bool CRender::particles_stream(const Fvector& pos, const Fvector& dir, pcstr kind, float rate)
+{
+    if (!o.dg_gbuffer || !kind || rate <= 0.f)
+        return false;
+    int id = -1;
+    {
+        std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+        for (size_t k = 0; k < m_dg_pkind_names.size(); ++k)
+            if (0 == xr_stricmp(m_dg_pkind_names[k].c_str(), kind))
+                id = int(k) + 2;
+    }
+    if (id < 0)
+        return false;
+    dg_stream_add(pos, dir, id, rate);
+    return true;
+}
+
+void CRender::dg_stream_add(const Fvector& pos, const Fvector& dir, int kind, float rate)
+{
+    const float want = rate * std::clamp(RHost().Frame().fTimeDelta, 0.f, 0.1f);
+    u32 n = u32(want);
+    if (::Random.randF(0.f, 1.f) < want - float(n))
+        ++n;
+    if (!n)
+        return;
+    Fvector d = dir;
+    if (d.square_magnitude() < 1e-8f)
+        d.set(0.f, 1.f, 0.f);
+    d.normalize();
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    if (m_dg_streams.size() >= 64 * 8)
+        return;
+    const float row[8] = {pos.x, pos.y, pos.z, float(std::min(n, 64u)), d.x, d.y, d.z, float(kind)};
+    m_dg_streams.insert(m_dg_streams.end(), row, row + 8);
+}
+
+u32 CRender::dg_stream_take(float* out, u32 max)
+{
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    const u32 n = std::min(u32(m_dg_streams.size() / 8), max);
+    if (n)
+        std::memcpy(out, m_dg_streams.data(), sizeof(float) * 8 * n);
+    m_dg_streams.clear();
+    return n;
+}
+
+// net727 (A2): силовые поля кадра (аномалии, тела) - до 32, лишние отбрасываются
+void CRender::force_field(const Fvector& pos, float radius, const Fvector& vel, float strength, int type, float height)
+{
+    if (!o.dg_gbuffer || ps_dg_particles_fields <= 0.f || radius <= 0.f)
+        return;
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    if (m_dg_fields.size() >= 32 * 12)
+        return;
+    const float row[12] = {pos.x, pos.y, pos.z, radius, vel.x, vel.y, vel.z, strength * ps_dg_particles_fields,
+        float(type), height, 0.f, 0.f};
+    m_dg_fields.insert(m_dg_fields.end(), row, row + 12);
+}
+
+u32 CRender::dg_field_take(float* out, u32 max)
+{
+    std::lock_guard<std::mutex> guard(m_dg_fx_lock);
+    const u32 n = std::min(u32(m_dg_fields.size() / 12), max);
+    if (n)
+        std::memcpy(out, m_dg_fields.data(), sizeof(float) * 12 * n);
+    m_dg_fields.clear();
+    return n;
+}
+#endif
 
 #ifdef XR_RENDER_DG
 // net544: облако пыли на месте следа: рядом (1,5 м) с молодым облаком - в него (размер копится, время обновляется,

@@ -6,28 +6,117 @@ namespace xray::render::RENDER_NAMESPACE
 void fix_texture_name(pstr fn);
 
 #ifdef XR_RENDER_DG
-// net486: кожа - лица людей (act\act_face*, act\act_faces*), без противогазов и стёкол шлемов. Материал .thm
-// для этого не годится: у части лиц 0, у части 1 (и 1 - у стекла шлема)
-static bool dg_is_skin(pcstr texture)
+// net703 (S4.0a, dg_plan 3.9-3.14 «Поверхности»): классы поверхностей по имени текстуры - configs\dg_surfaces.ltx:
+// секция = класс; define - опция шейдера (DG_SKIN, DG_SURF_WINDOW...), vspec - для каких вершинных путей (model,
+// base, impl...; пусто - для всех), include - части имени (любая), exclude - части имени, при которых не класс.
+// Нет файла - встроенный класс кожи (net486/496: лица людей и голокожие мутанты)
+struct DgSurfaceClass
 {
-    string256 t;
-    xr_strcpy(t, texture);
+    xr_string name, define;
+    xr_vector<xr_string> vspec, include, exclude;
+};
+
+static void dg_lower_path(pstr t)
+{
     for (char* p = t; *p; ++p)
     {
         *p = char(tolower(*p));
         if (*p == '/')
             *p = '\\';
     }
-    if (strstr(t, "act\\act_face"))
-        return !strstr(t, "mask") && !strstr(t, "glass");
-    // net496: голокожие мутанты - кровосос, слепой пёс, псевдогигант, плоть, химера, тушкан (у прочих одежда или
-    // шерсть); зубы, шерсть, решётки - не кожа
-    static constexpr pcstr mutants[] = {"act\\act_krovosos", "act\\act_dog_red", "act\\act_dogs_",
-        "act\\act_psevdogigant", "act\\act_plot", "act\\act_himera", "act\\act_tushkan"};
-    for (pcstr m : mutants)
-        if (strstr(t, m))
-            return !strstr(t, "teeth") && !strstr(t, "fur") && !strstr(t, "grill");
-    return false;
+}
+
+static void dg_split_list(pcstr value, xr_vector<xr_string>& out)
+{
+    if (!value)
+        return;
+    const int n = _GetItemCount(value);
+    for (int k = 0; k < n; ++k)
+    {
+        string256 item;
+        _GetItem(value, k, item);
+        if (!item[0])
+            continue;
+        dg_lower_path(item);
+        out.emplace_back(item);
+    }
+}
+
+static const xr_vector<DgSurfaceClass>& dg_surface_classes()
+{
+    static xr_vector<DgSurfaceClass> classes;
+    static bool loaded = false;
+    if (loaded)
+        return classes;
+    loaded = true;
+    string_path fn;
+    if (FS.exist(fn, "$game_config$", "dg_surfaces.ltx"))
+    {
+        CInifile ini(fn);
+        for (const CInifile::Sect* sect : ini.sections())
+        {
+            DgSurfaceClass c;
+            c.name = sect->Name.c_str();
+            for (const auto& item : sect->Data)
+            {
+                pcstr key = item.first.c_str();
+                pcstr value = item.second.c_str();
+                if (!key)
+                    continue;
+                if (0 == xr_strcmp(key, "define") && value)
+                    c.define = value;
+                else if (0 == xr_strcmp(key, "vspec"))
+                    dg_split_list(value, c.vspec);
+                else if (0 == xr_strcmp(key, "include"))
+                    dg_split_list(value, c.include);
+                else if (0 == xr_strcmp(key, "exclude"))
+                    dg_split_list(value, c.exclude);
+            }
+            if (!c.define.empty() && !c.include.empty())
+                classes.push_back(std::move(c));
+            else
+                Msg("! dg: surface class [%s] skipped - no define or include", sect->Name.c_str());
+        }
+    }
+    if (classes.empty())
+    {
+        DgSurfaceClass skin;
+        skin.name = "skin";
+        skin.define = "DG_SKIN";
+        skin.vspec = {"model"};
+        skin.include = {"act\\act_face", "act\\act_krovosos", "act\\act_dog_red", "act\\act_dogs_",
+            "act\\act_psevdogigant", "act\\act_plot", "act\\act_himera", "act\\act_tushkan"};
+        skin.exclude = {"mask", "glass", "teeth", "fur", "grill"};
+        classes.push_back(std::move(skin));
+    }
+    string512 names{};
+    for (const auto& c : classes)
+    {
+        xr_strcat(names, " ");
+        xr_strcat(names, c.name.c_str());
+    }
+    Msg("* dg: surface classes %u (%s):%s", u32(classes.size()), FS.exist(fn, "$game_config$", "dg_surfaces.ltx") ?
+        "dg_surfaces.ltx" : "built-in", names);
+    return classes;
+}
+
+static const DgSurfaceClass* dg_surface_class(pcstr texture, pcstr vspec)
+{
+    string256 t;
+    xr_strcpy(t, texture);
+    dg_lower_path(t);
+    for (const auto& c : dg_surface_classes())
+    {
+        if (!c.vspec.empty() &&
+            std::none_of(c.vspec.begin(), c.vspec.end(), [&](const xr_string& v) { return 0 == xr_strcmp(v.c_str(), vspec); }))
+            continue;
+        if (std::none_of(c.include.begin(), c.include.end(), [&](const xr_string& v) { return strstr(t, v.c_str()); }))
+            continue;
+        if (std::any_of(c.exclude.begin(), c.exclude.end(), [&](const xr_string& v) { return strstr(t, v.c_str()); }))
+            continue;
+        return &c;
+    }
+    return nullptr;
 }
 #endif
 
@@ -134,7 +223,15 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
 
 #ifdef XR_RENDER_DG
     // net486/489: кожа - и для пути с тесселяцией (модели с models\model_pn - герой и др.: net486 их пропускал)
-    const bool dg_skin = RImplementation.o.dg_gbuffer && 0 == xr_strcmp(_vspec, "model") && dg_is_skin(fname);
+    // net703: класс поверхности (кожа, окно, ...) - опция шейдера define
+    const DgSurfaceClass* dg_cls = RImplementation.o.dg_gbuffer ? dg_surface_class(fname, _vspec) : nullptr;
+    const bool dg_skin = dg_cls && dg_cls->define == "DG_SKIN";
+    if (dg_cls && !dg_skin)
+    {
+        static xr_set<xr_string> s_logged;
+        if (s_logged.insert(fname).second)
+            Msg("~ dg: surface '%s' -> %s (%s, vs %s)", fname, dg_cls->name.c_str(), dg_cls->define.c_str(), _vspec);
+    }
     // net487: диагностика - какие текстуры моделей похожи на лица/головы и что решено
     if (0 == xr_strcmp(_vspec, "model"))
     {
@@ -155,10 +252,11 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
         char params[256] = "(";
 #ifdef XR_RENDER_DG
-        if (dg_skin) // net489
+        if (dg_cls) // net489, net703: класс поверхности
         {
-            RImplementation.addShaderOption("DG_SKIN", "1");
-            xr_strcat(params, "DG_SKIN,");
+            RImplementation.addShaderOption(dg_cls->define.c_str(), "1");
+            xr_strcat(params, dg_cls->define.c_str());
+            xr_strcat(params, ",");
         }
 #endif
 
@@ -223,10 +321,12 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
 #ifdef XR_RENDER_DG
         // net486: кожа - тот же пиксельный шейдер с DG_SKIN (бит 14 rt_Normal.w, свет - lmodel.h); имя с "(...)" -
         // отдельный шейдер в кэше, файл тот же
-        if (dg_skin)
+        if (dg_cls) // net703: любой класс поверхности
         {
-            RImplementation.addShaderOption("DG_SKIN", "1");
-            xr_strcat(ps, "(DG_SKIN,)");
+            RImplementation.addShaderOption(dg_cls->define.c_str(), "1");
+            xr_strcat(ps, "(");
+            xr_strcat(ps, dg_cls->define.c_str());
+            xr_strcat(ps, ",)");
             C.r_Pass(vs, ps, FALSE);
             RImplementation.clearAllShaderOptions();
         }
@@ -254,6 +354,38 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     C.r_dx11Texture("s_bump", fnameA);
     C.r_dx11Texture("s_bumpD", dt);
     C.r_dx11Texture("s_detail", dt);
+#ifdef XR_RENDER_DG
+    // net706 (I1): окно - маска стекла <текстура>_glass.dds (tools/glassmask.py); нет файла - не привязана (0, без комнаты)
+    if (dg_cls && dg_cls->define == "DG_SURF_WINDOW")
+    {
+        string_path glass, fn;
+        strconcat(sizeof(glass), glass, fname, "_glass");
+        if (FS.exist(fn, "$game_textures$", glass, ".dds"))
+            C.r_dx11Texture("s_dg_glass", glass);
+        else
+            Msg("~ dg: window '%s' - no glass mask %s.dds", fname, glass);
+    }
+    // net714: фары и приборы - карта линз <текстура>_lens.dds (tools/lensmap.py)
+    if (dg_cls && dg_cls->define == "DG_SURF_LENS")
+    {
+        string_path lens, fn;
+        strconcat(sizeof(lens), lens, fname, "_lens");
+        if (FS.exist(fn, "$game_textures$", lens, ".dds"))
+            C.r_dx11Texture("s_dg_lens", lens);
+        else
+            Msg("~ dg: lens surface '%s' - no lens map %s.dds", fname, lens);
+    }
+    // net722: PBR-текстура - <текстура>_orm.dds (r - затенение, g - шероховатость, b - металл)
+    if (dg_cls && dg_cls->define == "DG_SURF_PBR")
+    {
+        string_path orm, fn;
+        strconcat(sizeof(orm), orm, fname, "_orm");
+        if (FS.exist(fn, "$game_textures$", orm, ".dds"))
+            C.r_dx11Texture("s_dg_orm", orm);
+        else
+            Msg("~ dg: pbr surface '%s' - no %s.dds", fname, orm);
+    }
+#endif
     if (bHasDetailBump)
     {
         C.r_dx11Texture("s_detailBump", texDetailBump);

@@ -28,4 +28,6 @@ public:
     void turn_off_script();
     bool is_on();
     virtual void shedule_Update(u32 dt);
+    void gpu_emit(); // net731 (B1): огонь, дым, искры и пар - GPU-частицы DG (fx::update_campfires_gpu)
+    u32 m_steam_until{}; // net731: погас в дождь - пар до этого времени
 };

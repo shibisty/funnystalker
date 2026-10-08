@@ -566,6 +566,10 @@ void CGamePersistent::OnFrame()
         return;
 
     g_pGameLevel->WorldRendered(false);
+    // net728: поля тел для GPU-частиц - здесь, в кадре игры (уровень готов): в стадии частиц (net727) запрос к
+    // SpatialSpace шёл параллельно другим и до готовности уровня - вылет в q_sphere
+    fx::push_force_fields();
+    fx::update_campfires_gpu(); // net731 (B1)
 
     if (Device.Paused())
     {

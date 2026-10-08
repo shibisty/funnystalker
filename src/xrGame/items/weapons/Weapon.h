@@ -226,6 +226,13 @@ public:
     virtual void OnZoomIn();
     virtual void OnZoomOut();
     IC bool IsZoomed() const { return m_zoom_params.m_bIsZoomModeNow; };
+    // net700: доля подъёма к прицелу (0..1, линейно) и поле зрения прицела без текстуры - вслед за ней, без доводки
+    float ZoomRotationFactor() const { return m_zoom_params.m_fZoomRotationFactor; }
+    // net702: инерция худа - полная от бедра, 0 в прицеле (по доле подъёма): в прицеле ствол не отстаёт от камеры
+    float GetInertionFactor() override { return 1.f - m_zoom_params.m_fZoomRotationFactor; }
+    float AimFov(float base_fov) const;
+    mutable float m_aim_fov{}; // поле зрения прицела, запомненное на время выхода из него
+    bool m_center_shot{}; // net700: первая пуля очереди актёра - без разброса (ставит CWeaponMagazined)
     CUIWindow* ZoomTexture();
 
     bool ZoomHideCrosshair() { return m_zoom_params.m_bHideCrosshairInZoom || ZoomTexture(); }

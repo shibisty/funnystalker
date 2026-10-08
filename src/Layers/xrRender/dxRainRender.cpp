@@ -61,6 +61,12 @@ void dxRainRender::Render(IRainSim& owner)
     float factor = RHost().Environment().Descriptor().rain_density;
     if (factor < EPS_L)
         return;
+#ifdef XR_RENDER_DG
+    // net734 (C): в DG капли и брызги - GPU-частицы (рождаются по карте дождя - она рисуется при мокрых поверхностях);
+    // старые полосы и брызги не рисуем
+    if (RImplementation.o.dg_gbuffer && ps_dg_rain_drops > 0.f && ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
+        return;
+#endif
 
     const u32 desired_items = iFloor(0.5f * (1.f + factor) * float(max_desired_items));
 

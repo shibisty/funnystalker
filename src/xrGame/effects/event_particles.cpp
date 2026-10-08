@@ -3,6 +3,9 @@
 #include "event_particles.h"
 
 #include "level/Level.h"
+#include "objects/base/entity_alive.h" // net727
+#include "xrEngine/IGame_Persistent.h" // net727: SpatialSpace
+#include "zones/ZoneCampfire.h" // net731
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/ParticleRays.h"
 #include "Include/xrRender/WallMarkArray.h"
@@ -581,11 +584,47 @@ Fvector wind_drift(float k)
 }
 } // namespace
 
+// net731 (B1): поток GPU-частиц рендера DG на этот кадр
+bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate)
+{
+    return client_with_render() && GEnv.Render && GEnv.Render->particles_stream(p, dir, kind, rate);
+}
+
+bool gpu_fire()
+{
+    static u32 frame = u32(-1);
+    static bool ok = false;
+    if (frame != Device.dwFrame)
+    {
+        frame = Device.dwFrame;
+        Fvector p, up;
+        p.set(0.f, -10000.f, 0.f);
+        up.set(0.f, 1.f, 0.f);
+        ok = gpu_stream("flame", p, up, 1e-6f); // частота ~0 - только проверка вида
+    }
+    return ok;
+}
+
 // net412 (F7): огонь и дым горящей клетки - поток частиц
 void emit_fire(const Fvector& ground, float cell_size, float intensity, float dt, float scale)
 {
     if (!client_with_render())
         return;
+    // net731 (B1): в DG - пламя (мелкое у тел), дым дерева; клонит ветер рендера. dt - доля кадра (LOD, тела)
+    if (gpu_fire())
+    {
+        const float k = dt / std::max(Device.fTimeDelta, 1e-4f);
+        const float area = _sqr(std::clamp(cell_size, 0.5f, 2.f));
+        Fvector up, p = ground;
+        up.set(0.f, 1.f, 0.f);
+        p.x += ::Random.randF(-0.4f, 0.4f) * cell_size;
+        p.z += ::Random.randF(-0.4f, 0.4f) * cell_size;
+        p.y += 0.05f * scale;
+        gpu_stream(scale < 0.8f ? "flame_small" : "flame", p, up, 22.f * intensity * k * area);
+        p.y += 0.8f * scale;
+        gpu_stream("smoke_wood", p, up, 3.f * intensity * k * area);
+        return;
+    }
     ensure_loaded();
     const Fvector wind_dir = wind_drift(0.3f); // огонь и дым клонит ветер
     emit_stream(
@@ -599,10 +638,74 @@ void emit_embers(const Fvector& ground, float cell_size, float strength, float d
 {
     if (!client_with_render())
         return;
+    if (gpu_fire()) // net731 (B1): угли - искры вверх, тление - тонкий дымок
+    {
+        const float k = dt / std::max(Device.fTimeDelta, 1e-4f);
+        Fvector up, p = ground;
+        up.set(0.f, 1.f, 0.f);
+        p.x += ::Random.randF(-0.4f, 0.4f) * cell_size;
+        p.z += ::Random.randF(-0.4f, 0.4f) * cell_size;
+        p.y += 0.05f;
+        gpu_stream("ember", p, up, 3.f * strength * k);
+        p.y += 0.15f;
+        gpu_stream("smolder", p, up, 1.5f * strength * k);
+        return;
+    }
     ensure_loaded();
     const Fvector wind_dir = wind_drift(0.2f);
     emit_stream(kind_embers, ground, cell_size, strength, dt, 0.05f, wind_dir, g_ember_alive, g_ember_alive_max);
     emit_stream(kind_smolder, ground, cell_size, strength, dt, 0.2f, wind_dir, g_ember_alive, g_ember_alive_max);
+}
+
+// net727 (A2): живые в 30 м от камеры (до 24) - капсулы: раздвигают частицы и тянут за собой (скорость - по
+// смещению за кадр). Радиус и высота - от размера модели
+void push_force_fields()
+{
+    if (!client_with_render() || !GEnv.Render)
+        return;
+    static xr_vector<ISpatial*> found;
+    static xr_unordered_map<u16, Fvector> prev;
+    static xr_unordered_map<u16, Fvector> next;
+    found.clear();
+    next.clear();
+    g_pGamePersistent->SpatialSpace.q_sphere(found, 0, STYPE_COLLIDEABLE, Device.vCameraPosition, 30.f);
+    const float dt = std::max(Device.fTimeDelta, 1e-3f);
+    u32 n = 0;
+    for (ISpatial* sp : found)
+    {
+        CEntityAlive* e = smart_cast<CEntityAlive*>(sp->dcast_GameObject());
+        if (!e || !e->g_Alive() || n >= 24)
+            continue;
+        const Fvector& p = e->Position();
+        Fvector vel{};
+        const auto it = prev.find(e->ID());
+        if (it != prev.end() && it->second.distance_to_sqr(p) < 4.f)
+            vel.sub(p, it->second).div(dt);
+        next[e->ID()] = p;
+        const float r = std::clamp(e->Radius() * 0.45f, 0.35f, 1.5f);
+        const float h = std::clamp(e->Radius() * 1.8f, 0.6f, 3.f);
+        GEnv.Render->force_field(p, r, vel, 8.f, 3, h);
+        ++n;
+    }
+    prev.swap(next);
+}
+
+// net731 (B1): костры - список живых, огонь на GPU каждый кадр (костёр сам знает, горит ли и пар ли)
+namespace
+{
+xr_vector<CZoneCampfire*> g_gpu_campfires;
+}
+void campfire_add(CZoneCampfire* cf) { g_gpu_campfires.push_back(cf); }
+void campfire_remove(CZoneCampfire* cf)
+{
+    g_gpu_campfires.erase(std::remove(g_gpu_campfires.begin(), g_gpu_campfires.end(), cf), g_gpu_campfires.end());
+}
+void update_campfires_gpu()
+{
+    if (g_gpu_campfires.empty() || !gpu_fire())
+        return;
+    for (CZoneCampfire* cf : g_gpu_campfires)
+        cf->gpu_emit();
 }
 
 void update_event_particles()

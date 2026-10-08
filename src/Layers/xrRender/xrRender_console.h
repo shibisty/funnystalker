@@ -217,8 +217,18 @@ extern ECORE_API float ps_dg_fog_mist, ps_dg_fog_mist_height, ps_dg_fog_mist_lig
 extern ECORE_API float ps_dg_motes, ps_dg_motes_cell, ps_dg_motes_density, ps_dg_motes_dist, ps_dg_motes_size,
     ps_dg_motes_contrast; // net644
 extern ECORE_API float ps_dg_motes_motion, ps_dg_motes_cap; // net646
+extern ECORE_API float ps_dg_motes_sun, ps_dg_motes_sun_dist; // net719
+extern ECORE_API float ps_dg_splash, ps_dg_splash_rate, ps_dg_splash_dist, ps_dg_splash_size; // net721
+extern ECORE_API int ps_dg_splash_debug; // net721
+extern ECORE_API float ps_dg_impact; // net723
+extern ECORE_API int ps_dg_particles_test; // net726
+extern ECORE_API float ps_dg_particles_wind, ps_dg_particles_fields; // net727
+extern ECORE_API float ps_dg_particles_haze; // net730
+extern ECORE_API float ps_dg_rain_drops, ps_dg_rain_drop_size; // net734
+extern ECORE_API float ps_dg_rain_drips; // net735
 extern ECORE_API int ps_dg_sky_land_debug;
 extern ECORE_API float ps_dg_fog_noise, ps_dg_fog_noise_size, ps_dg_fog_wind; // net501
+extern ECORE_API float ps_dg_fog_move; // net737
 extern ECORE_API int ps_dg_fog_ground; // net513
 extern ECORE_API float ps_dg_fog_base;
 extern ECORE_API float ps_dg_fog_tint, ps_dg_fog_weather; // net514
@@ -269,6 +279,23 @@ extern ECORE_API float ps_dg_probe_lights; // net633
 extern ECORE_API float ps_dg_probe_fade; // net636
 extern ECORE_API int ps_dg_albedo_learn, ps_dg_albedo_samples, ps_dg_albedo_debug; // net685
 extern ECORE_API float ps_dg_albedo_gain; // net685
+extern ECORE_API float ps_dg_rcube; // net686
+extern ECORE_API int ps_dg_probe_vis; // net689
+extern ECORE_API int ps_dg_light_dump; // net693
+extern ECORE_API int ps_dg_capture_test; // net694
+extern ECORE_API int ps_dg_rcube_capture; // net695
+extern ECORE_API int ps_dg_rcube_gpu; // net699
+extern ECORE_API float ps_dg_terrain_hblend, ps_dg_terrain_hblend_depth; // net705
+extern ECORE_API int ps_dg_terrain_debug;
+extern ECORE_API float ps_dg_terrain_slope; // net707
+extern ECORE_API float ps_dg_interior; // net706
+extern ECORE_API int ps_dg_interior_debug;
+extern ECORE_API float ps_dg_interior_lights, ps_dg_interior_glow; // net708
+extern ECORE_API float ps_dg_interior_wall, ps_dg_interior_floor, ps_dg_interior_ceil, ps_dg_interior_depth; // net710
+extern ECORE_API float ps_dg_interior_curtains, ps_dg_interior_furniture; // net712
+extern ECORE_API float ps_dg_lens, ps_dg_lens_depth, ps_dg_lens_gauge_depth; // net714
+extern ECORE_API int ps_dg_lens_debug;
+extern ECORE_API int ps_dg_rcube_budget, ps_dg_rcube_debug; // net686
 extern ECORE_API float ps_dg_curtain, ps_dg_curtain_dist; // net624
 extern ECORE_API int ps_dg_curtain_steps;
 extern ECORE_API float ps_dg_clouds_pattern, ps_dg_clouds_pattern_scale; // net588
@@ -280,6 +307,9 @@ extern ECORE_API float ps_dg_epi_high; // net610
 extern ECORE_API float ps_dg_epi_contrast; // net592
 extern ECORE_API int ps_dg_epi_slices, ps_dg_epi_samples, ps_dg_epi_steps;
 extern ECORE_API bool g_dg_epi_ready;
+extern ECORE_API bool g_dg_plight_ready; // net718
+extern ECORE_API float ps_dg_particle_light, ps_dg_particle_light_gain;
+extern ECORE_API int ps_dg_particle_light_debug;
 extern ECORE_API float ps_dg_cirrus_veil, ps_dg_cirrocumulus, ps_dg_halo; // net570
 extern ECORE_API float g_dg_bolt[5], ps_dg_clouds_flash, ps_dg_clouds_flash_rate, ps_dg_clouds_flash_radius; // net575
 extern ECORE_API float ps_dg_clouds_storm, ps_dg_clouds_storm_top, ps_dg_clouds_nimbo, ps_dg_clouds_rainshafts; // net571

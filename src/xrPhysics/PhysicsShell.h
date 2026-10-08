@@ -317,6 +317,8 @@ public:
     // чинится парой ZeroCallbacks() до подмены и SetKinematics() + SetCallbacks()
     // после, без перестройки самой оболочки и без потери физического состояния.
     IC void SetKinematics(IKinematics* K) { m_pKinematics = K; }
+    // net732: своя упругость контактов оболочки (> 0 - вместо материалов, трение вдвое меньше); только Jolt
+    virtual void set_bounce(float /*restitution*/) {}
     ////////////////////////////////////////////////////IPhysicsShell///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual const Fmatrix& XFORM() const { return CPhysicsBase::XFORM(); }
     virtual const IPhysicsElement& Element(u16 index) const { return *get_ElementByStoreOrder(index); };

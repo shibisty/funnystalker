@@ -9,6 +9,7 @@
 #include "objects/physics/PhysicsShellHolder.h"
 #include "level/Level.h"
 #include "physics/character/CharacterPhysicsSupport.h"
+#include "xrEngine/xr_collide_form.h" // net727: GetCForm()->getSphere
 
 CBaseGraviZone::CBaseGraviZone() {}
 
@@ -252,4 +253,19 @@ void CBaseGraviZone::net_Relcase(IGameObject* O)
     inherited::net_Relcase(O);
 
     Telekinesis().remove_links(O);
+}
+
+// net727 (A2): гравитационная аномалия - воронка для GPU-частиц (пыль, дым, обломки тянет и крутит); в выбросе - сильнее
+void CBaseGraviZone::UpdateCL()
+{
+    inherited::UpdateCL();
+    if (!GEnv.Render || GEnv.isDedicatedServer || !IsEnabled())
+        return;
+    const Fsphere& s = GetCForm()->getSphere();
+    Fvector P;
+    XFORM().transform_tiny(P, s.P);
+    if (P.distance_to_sqr(Device.vCameraPosition) > 80.f * 80.f)
+        return;
+    const bool blow = m_eZoneState == eZoneStateBlowout || m_eZoneState == eZoneStateAccumulate;
+    GEnv.Render->force_field(P, s.R * 1.5f, Fvector().set(0.f, 0.f, 0.f), blow ? 25.f : 4.f, 2, 0.f);
 }

@@ -894,6 +894,15 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
     auto* d2 = reinterpret_cast<ph::GeomData*>(uintptr_t(e.user2));
     if (!d1 && !d2)
         return;
+    // net732: своя упругость тела (брошенная граната - «резиновый мячик»): отскок не меньше её, трение вдвое меньше
+    {
+        const float b = std::max(d1 ? d1->bounce : 0.f, d2 ? d2->bounce : 0.f);
+        if (b > 0.f)
+        {
+            e.restitution = std::max(e.restitution, b);
+            e.friction *= 0.5f;
+        }
+    }
     // net282: капсула персонажа и то, что он держит захватом, - сквозь (колбэк захвата у ODE)
     if (d1 && d2 && ((d1->ph_object && ph_captured_by(d1->ph_ref_object, d2->ph_ref_object)) ||
                         (d2->ph_object && ph_captured_by(d2->ph_ref_object, d1->ph_ref_object))))

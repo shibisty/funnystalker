@@ -428,6 +428,11 @@ public:
     void setTorque(const Fvector& torque) override;
     void setForce(const Fvector& force) override;
     void applyGravityAccel(const Fvector& accel) override;
+    void set_bounce(float restitution) override // net732
+    {
+        for (CJoltElement* e : m_elements)
+            e->GeomData().bounce = restitution;
+    }
     void SetAirResistance(float linear = default_k_l, float angular = default_k_w) override;
     void GetAirResistance(float& linear, float& angular) override { m_element->GetAirResistance(linear, angular); }
     void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;

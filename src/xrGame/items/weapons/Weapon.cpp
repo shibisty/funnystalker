@@ -31,6 +31,9 @@
 
 #define WEAPON_REMOVE_TIME 60000
 #define ROTATION_TIME 0.25f
+float g_wpn_aim_speed = 3.f; // net700: множитель скорости подъёма к прицелу
+int g_wpn_first_shot_center = 1; // net700: первая пуля очереди актёра - в центр экрана
+int g_wpn_aim_diag = 0; // net701: покадровый лог входа/выхода из прицела
 
 constexpr pcstr WPN_SCOPE = "wpn_scope";
 constexpr pcstr WPN_SILENCER = "wpn_silencer";
@@ -1730,6 +1733,32 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
     CActor* pActor = smart_cast<CActor*>(H_Parent());
     if (!pActor)
         return;
+    // net701: замер «доводки» прицеливания - 1,2 с после входа/выхода из прицела каждый кадр: доля подъёма, поле
+    // зрения (цель актёра и кадра), углы камеры, состояние оружия и анимация рук
+    if (g_wpn_aim_diag)
+    {
+        static bool s_zoomed = false;
+        static float s_t0 = -10.f;
+        static float s_yaw = 0.f, s_pitch = 0.f;
+        const float now = Device.fTimeGlobal;
+        if (IsZoomed() != s_zoomed)
+        {
+            s_zoomed = IsZoomed();
+            s_t0 = now;
+            Msg("~ aim: %s", s_zoomed ? "zoom in" : "zoom out");
+        }
+        if (now - s_t0 < 1.2f)
+        {
+            CCameraBase* cam = pActor->cam_Active();
+            Msg("~ aim: t %.3f zoomed %d aimmode %d factor %.3f fov aim %.2f frame %.2f | yaw %+.4f pitch %+.4f "
+                "(d %+.4f %+.4f) | state %u | hud offs %.3f %.3f %.3f",
+                now - s_t0, IsZoomed() ? 1 : 0, pActor->IsZoomAimingMode() ? 1 : 0,
+                m_zoom_params.m_fZoomRotationFactor, AimFov(g_fov), Device.fFOV, cam->yaw, cam->pitch,
+                cam->yaw - s_yaw, cam->pitch - s_pitch, GetState(), trans.c.x, trans.c.y, trans.c.z);
+            s_yaw = cam->yaw;
+            s_pitch = cam->pitch;
+        }
+    }
 
     if ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
         (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f))
@@ -1761,13 +1790,26 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         hud_rotation.translate_over(curr_offs);
         trans.mulB_43(hud_rotation);
 
+        // net700: wpn_aim_speed (3 - на 200 % быстрее zoom_rotate_time)
+        const float aim_step = Device.fTimeDelta * g_wpn_aim_speed / m_zoom_params.m_fZoomRotateTime;
         if (pActor->IsZoomAimingMode())
-            m_zoom_params.m_fZoomRotationFactor += Device.fTimeDelta / m_zoom_params.m_fZoomRotateTime;
+            m_zoom_params.m_fZoomRotationFactor += aim_step;
         else
-            m_zoom_params.m_fZoomRotationFactor -= Device.fTimeDelta / m_zoom_params.m_fZoomRotateTime;
+            m_zoom_params.m_fZoomRotationFactor -= aim_step;
 
         clamp(m_zoom_params.m_fZoomRotationFactor, 0.f, 1.f);
     }
+}
+
+// net700: поле зрения при прицеливании без текстуры прицела - линейно по доле подъёма оружия (как худ), без
+// экспоненциальной доводки камеры; при выходе из прицела - к base_fov по той же доле
+float CWeapon::AimFov(float base_fov) const
+{
+    if (IsZoomed())
+        m_aim_fov = GetZoomFactor() * 0.75f;
+    if (m_aim_fov <= 0.f)
+        return base_fov;
+    return base_fov + (m_aim_fov - base_fov) * m_zoom_params.m_fZoomRotationFactor;
 }
 
 void CWeapon::SetAmmoElapsed(int ammo_count)

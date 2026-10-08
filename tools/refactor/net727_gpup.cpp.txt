@@ -1,0 +1,831 @@
+// net721 (F4.0): брызги дождя - первые GPU-частицы DG; net723 (F4.1): общий буфер частиц, частицы попаданий;
+// net725: виды частиц и классы материалов - из configs\fx\gpu_particles.ltx (таблица в константах), без пересборки;
+// net726 (A1): постоянные источники (огонь, дым, аномалии...) - запросы кадра того же вида, число - от частоты;
+// net727 (A2): ветер мира с порывами и силовые поля (аномалии, тела персонажей) - движение частиц.
+// Буфер частиц в мире (по 3 x float4: позиция и срок; скорость и вид; размер, начальный срок, зерно, отскоки) - два
+// кольца: дождь [0, 65536) и попадания [65536, 81920) (дождь не вытесняет осколки). Рождение: брызги (cs_spawn) -
+// точки в секторе обзора, высота по карте дождя и уточнение по кадру (корона 0,12 с и 3 капли); попадания (cs_emit) -
+// запросы кадра (точка следа на стене, нормаль, размер, класс материала): камень - осколки и пыль, металл - искры и
+// дымок, дерево - щепки и пыль, земля - комья и бурая пыль. Движение (cs_update): тяжесть, сопротивление; пыль
+// всплывает и тормозит; осколки, щепки, искры - отскок от глубины кадра (нормаль по соседним пикселям rt_Position),
+// после 4 отскоков или медленно - лежат до конца срока; капля дождя при касании гаснет. Отрисовка - после TAA (как
+// пылинки), одно смешивание с предумноженной альфой (искры - чистая прибавка), не меньше ~0,7 пикселя с сохранением
+// энергии; свет - сетка тумана (свет частиц net718), иначе - цвет тумана погоды
+namespace
+{
+constexpr unsigned kRainParts = 65536; // кольцо брызг дождя
+constexpr unsigned kHitParts = 32768; // net723: кольцо частиц попаданий; net726: и постоянных источников (x2)
+constexpr unsigned kGpuParts = kRainParts + kHitParts;
+constexpr unsigned kEmitMax = 128; // net726: запросов рождения в кадре (вид, число, место в кольце)
+constexpr char kGpuPartSource[] = R"(
+cbuffer DGSplash
+{
+    float4 g_proj;   // _11, _22
+    float4 g_screen; // ширина, высота, 1/ширина, 1/высота (цель)
+    float4 g_iv0;    // вид -> мир, строки
+    float4 g_iv1;
+    float4 g_iv2;
+    float4 g_cam;    // xyz - камера, w - время, с
+    float4 g_rain0;  // мир -> карта дождя (uv, глубина), строки
+    float4 g_rain1;
+    float4 g_rain2;
+    float4 g_p;      // x - групп рождения брызг в кадре, y - дальность, м, z - шаг времени, с, w - дождь 0..1
+    float4 g_p2;     // x - сила брызг, y - размер, z - начало кольца брызг, w - отладка
+    float4 g_p3;     // x - частиц в кольце брызг, y - кадр, z - сектор (рад), w - угол взгляда (рад, по xz)
+    float4 g_fogp;   // x - near сетки тумана, y - 1/ln(far/near), z - свет сетки есть
+    float4 g_fallback; // rgb - свет без сетки тумана
+    float4 g_p4;     // net723: x - начало кольца попаданий (в кольце), y - его первая частица, z - его размер, w - запросов
+    float4 g_p5;     // net723: x - сила попаданий (число частиц), y - всего частиц; net727: z - силовых полей
+    float4 g_wind;   // net727 (A2): xyz - ветер мира, м/с, w - порывистость 0..1
+    // net726: запрос - 3 строки: (точка, число), (ось разлёта, вид), (сдвиг в кольце, -, -, -); попадания разложены
+    // по видам класса на ЦП (число - от размера следа), постоянные источники - число за кадр от частоты
+    float4 g_emit[384];
+    // net725: виды из configs\fx\gpu_particles.ltx - по 6 строк (см. kp), виды 0 и 1 - корона и капля дождя
+    float4 g_kind[96];
+    // net727 (A2): силовые поля кадра - по 3 строки: (центр, радиус), (скорость тела, сила), (тип, высота, -, -);
+    // тип 0 - отталкивает, 1 - притягивает, 2 - воронка (притяжение + вихрь), 3 - тело (капсула: раздвигает, тянет за собой)
+    float4 g_field[96];
+};
+RWStructuredBuffer<float4> g_rw;
+StructuredBuffer<float4> g_parts;
+Texture2D<float> g_rmap;
+Texture2D g_pos;
+Texture3D<float4> g_plight;
+SamplerState g_plight_sampler;
+
+// виды 0 и 1 - корона и капля дождя (свой код); остальные - из таблицы g_kind (net725), строки вида:
+//   0: rgb цвет, w форма (0 корона, 1 штрих, 2 клуб, 3 ромб)
+//   1: x,y срок мин/макс, с; z,w размер мин/макс, м
+//   2: x тяжесть, м/с², y сопротивление, 1/с, z всплытие, м/с², w рост клуба (раз) / вытянутость ромба
+//   3: x отскок (< 0 - без столкновений), y доля касательной скорости, z отскоков до остановки, w свечение (0 - нет)
+//   4: x конус (cos мин), y,z скорость мин/макс, м/с, w случайная добавка скорости, м/с
+//   5: x непрозрачность, y смаз штриха, с, z сдвиг рождения от поверхности, м, w вращение (доля)
+#define K_CROWN 0
+#define K_DROP 1
+#define S_CROWN 0
+#define S_STREAK 1
+#define S_PUFF 2
+#define S_DIAMOND 3
+float4 kp(uint k, uint r) { return g_kind[min(k, 15u) * 6 + r]; }
+
+uint hash1(uint x)
+{
+    x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+    return x;
+}
+float rnd(inout uint s) { s = hash1(s + 0x9e3779b9u); return float(s & 0xffffffu) / 16777216.0; }
+float3 to_view(float3 w)
+{
+    const float3 rel = w - g_cam.xyz;
+    return float3(dot(float3(g_iv0.x, g_iv1.x, g_iv2.x), rel), dot(float3(g_iv0.y, g_iv1.y, g_iv2.y), rel),
+        dot(float3(g_iv0.z, g_iv1.z, g_iv2.z), rel));
+}
+float3 to_world_dir(float3 v) { return float3(dot(g_iv0.xyz, v), dot(g_iv1.xyz, v), dot(g_iv2.xyz, v)); }
+float2 view_uv(float3 v) { return float2(v.x / v.z * g_proj.x * 0.5 + 0.5, 0.5 - v.y / v.z * g_proj.y * 0.5); }
+// z сцены (вида) в точке экрана; 0 - вне экрана
+float scene_z(float2 uv)
+{
+    if (any(uv < 0.0) || any(uv > 1.0))
+        return 0.0;
+    uint pw, ph;
+    g_pos.GetDimensions(pw, ph);
+    return g_pos.Load(int3(int2(uv * float2(pw, ph)), 0)).x;
+}
+float3 view_at(float2 uv, float z) { return float3((uv.x * 2.0 - 1.0) / g_proj.x * z, (1.0 - uv.y * 2.0) / g_proj.y * z, z); }
+// нормаль поверхности кадра (мир) по соседним пикселям глубины, к камере
+float3 scene_normal(float2 uv, float z0)
+{
+    uint pw, ph;
+    g_pos.GetDimensions(pw, ph);
+    const float2 du = float2(1.0 / pw, 0), dv = float2(0, 1.0 / ph);
+    const float zx = scene_z(uv + du), zy = scene_z(uv + dv);
+    const float zx2 = scene_z(uv - du), zy2 = scene_z(uv - dv);
+    // ближний к z0 сосед с каждой стороны - не через край предмета
+    const bool px = abs(zx - z0) < abs(zx2 - z0), py = abs(zy - z0) < abs(zy2 - z0);
+    const float3 p0 = view_at(uv, z0);
+    const float3 ax = px ? view_at(uv + du, zx) - p0 : p0 - view_at(uv - du, zx2);
+    const float3 ay = py ? view_at(uv + dv, zy) - p0 : p0 - view_at(uv - dv, zy2);
+    float3 n = normalize(cross(ax, ay));
+    if (dot(n, p0) > 0.0)
+        n = -n;
+    return normalize(to_world_dir(n));
+}
+float3 cone_dir(float3 n, float cmin, inout uint s)
+{
+    const float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
+    const float3 b = cross(n, t);
+    const float ct = lerp(cmin, 1.0, rnd(s));
+    const float st = sqrt(saturate(1.0 - ct * ct));
+    const float ph = rnd(s) * 6.2831853;
+    return n * ct + (t * cos(ph) + b * sin(ph)) * st;
+}
+void put(uint i, float3 p, float life, float3 v, float kind, float size, float seed)
+{
+    g_rw[i * 3] = float4(p, life);
+    g_rw[i * 3 + 1] = float4(v, kind);
+    g_rw[i * 3 + 2] = float4(size, life, seed, 0);
+}
+
+[numthreads(64, 1, 1)]
+void cs_spawn(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= uint(g_p.x))
+        return;
+    uint s = hash1(id.x * 747796405u + uint(g_p3.y) * 2891336453u);
+    // точка в секторе обзора, равномерно по площади (r ~ sqrt), не ближе 0,6 м
+    const float a = g_p3.w + (rnd(s) - 0.5) * g_p3.z;
+    const float r = max(g_p.y * sqrt(rnd(s)), 0.6);
+    float3 P = float3(g_cam.x + sin(a) * r, g_cam.y, g_cam.z + cos(a) * r);
+    const float3 q = float3(dot(g_rain0, float4(P, 1)), dot(g_rain1, float4(P, 1)), dot(g_rain2, float4(P, 1)));
+    if (any(q.xy <= 0.0) || any(q.xy >= 1.0) || abs(g_rain2.y) < 1e-9)
+        return;
+    uint mw, mh;
+    g_rmap.GetDimensions(mw, mh);
+    const float d = g_rmap.Load(int3(int2(q.xy * float2(mw, mh)), 0));
+    if (d >= 0.99999)
+        return; // в карте ничего (небо, край)
+    P.y = (d - (g_rain2.x * P.x + g_rain2.z * P.z + g_rain2.w)) / g_rain2.y;
+    // уточнение по кадру: поверхность видна и рядом - точно на неё (карта дождя грубая: при r3_dynamic_wet_surfaces_far
+    // 100 и 256² тексель ~0,9 м) - допуск 0,3 м + тексель
+    const float3 v = to_view(P);
+    const float texel = 1.0 / max(length(g_rain0.xz) * float(mw), 1e-6);
+    if (v.z > 0.2)
+    {
+        const float zs = scene_z(view_uv(v));
+        if (zs > 0.0 && abs(zs - v.z) < 0.3 + texel)
+            P = g_cam.xyz + (P - g_cam.xyz) * (zs / v.z);
+    }
+    const uint n = uint(g_p3.x);
+    const uint base = uint(g_p2.z) + id.x * 4;
+    const float rain = g_p.w;
+    [unroll] for (uint k = 0; k < 4; ++k)
+    {
+        const uint i = (base + k) % n;
+        if (k == 0)
+        {
+            const float life = 0.12 + 0.05 * rnd(s);
+            put(i, P + float3(0, 0.003, 0), life, 0, K_CROWN, 1.0, rnd(s));
+        }
+        else
+        {
+            const float ang = rnd(s) * 6.2831853;
+            const float h = lerp(0.15, 0.55, rnd(s));
+            const float up = lerp(0.5, 1.4, rnd(s)) * lerp(0.7, 1.0, rain);
+            put(i, P + float3(0, 0.01, 0), 0.5, float3(cos(ang) * h, up, sin(ang) * h), K_DROP, 1.0, rnd(s));
+        }
+    }
+}
+
+)" // net723: литерал по частям - предел MSVC ~16 КБ на строку
+    R"(// net723: попадания - группа на запрос, поток на частицу; net726: запрос - один вид, число и место в кольце - с ЦП
+// (кольцо не прокручивается на 64 за запрос), так же - постоянные источники (A1)
+[numthreads(64, 1, 1)]
+void cs_emit(uint3 gid : SV_GroupID, uint3 gt : SV_GroupThreadID)
+{
+    const uint r = gid.x;
+    if (r >= uint(g_p4.w))
+        return;
+    const float4 e0 = g_emit[r * 3], e1 = g_emit[r * 3 + 1], e2 = g_emit[r * 3 + 2];
+    const uint t = gt.x;
+    if (t >= uint(e0.w))
+        return;
+    const float3 n = normalize(e1.xyz);
+    const uint kind = uint(e1.w + 0.5);
+    uint s = hash1(r * 977u + t * 131u + uint(g_p3.y) * 7919u);
+    const uint i = uint(g_p4.y) + (uint(g_p4.x) + uint(e2.x) + t) % uint(g_p4.z);
+    const float4 k1 = kp(kind, 1), k4 = kp(kind, 4), k5 = kp(kind, 5);
+    const float3 jit = float3(rnd(s), rnd(s), rnd(s)) - 0.5;
+    const float3 v = cone_dir(n, k4.x, s) * lerp(k4.y, k4.z, rnd(s)) + jit * k4.w;
+    const float3 P = e0.xyz + n * k5.z + jit * k5.z * 2.0;
+    put(i, P, lerp(k1.x, k1.y, rnd(s)), v, float(kind), lerp(k1.z, k1.w, rnd(s)), rnd(s));
+}
+
+[numthreads(64, 1, 1)]
+void cs_update(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= uint(g_p5.y))
+        return;
+    const uint i = id.x * 3;
+    float4 a = g_rw[i];
+    if (a.w <= 0.0)
+        return;
+    float4 b = g_rw[i + 1];
+    float4 c = g_rw[i + 2];
+    const float dt = g_p.z;
+    const uint kind = uint(b.w + 0.5);
+    a.w -= dt;
+    if (kind == K_DROP)
+    {
+        b.y -= 9.8 * dt;
+        a.xyz += b.xyz * dt;
+        // касание глубины кадра: капля ушла за поверхность (не дальше 0,3 м - иначе просто заслонена) - гаснет
+        const float3 v = to_view(a.xyz);
+        if (v.z > 0.05 && b.y < 0.0)
+        {
+            const float zs = scene_z(view_uv(v));
+            if (zs > 0.0 && v.z > zs + 0.01 && v.z < zs + 0.3)
+                a.w = 0.0;
+        }
+    }
+    else if (kind != K_CROWN) // net725: по таблице вида; net727: ветер и силовые поля
+    {
+        const float4 k2 = kp(kind, 2), k3 = kp(kind, 3);
+        // поток воздуха: ветер с порывами (сопротивление тянет скорость к нему - лёгкое уносит, тяжёлое - нет)
+        const float gust = sin(g_cam.w * 1.3 + dot(a.xz, float2(0.11, 0.07))) * 0.5 + sin(g_cam.w * 0.37 + a.x * 0.05) * 0.5;
+        float3 flow = g_wind.xyz * (1.0 + g_wind.w * gust);
+        float3 facc = 0;
+        [loop] for (uint f = 0; f < uint(g_p5.z); ++f)
+        {
+            const float4 f0 = g_field[f * 3], f1 = g_field[f * 3 + 1], f2 = g_field[f * 3 + 2];
+            const float3 d = a.xyz - f0.xyz;
+            const uint ft = uint(f2.x + 0.5);
+            if (ft == 3)
+            {
+                // тело: капсула от ног до f2.y; в ней - раздвигает по горизонтали и тянет за собой
+                if (d.y > -0.1 && d.y < f2.y)
+                {
+                    const float r = length(d.xz);
+                    if (r < f0.w)
+                    {
+                        const float w = 1.0 - r / f0.w;
+                        facc.xz += d.xz / max(r, 1e-3) * f1.w * w * w;
+                        flow = lerp(flow, f1.xyz, w);
+                    }
+                }
+            }
+            else
+            {
+                const float r = length(d);
+                if (r < f0.w && r > 1e-3)
+                {
+                    const float w = (1.0 - r / f0.w) * (1.0 - r / f0.w);
+                    const float3 dir = d / r;
+                    if (ft == 0)
+                        facc += dir * f1.w * w;
+                    else if (ft == 1)
+                        facc -= dir * f1.w * w;
+                    else
+                    {
+                        const float3 tg = cross(float3(0, 1, 0), d);
+                        facc += (-dir * 0.6 + (dot(tg, tg) > 1e-8 ? normalize(tg) : 0) + float3(0, 0.3, 0)) * f1.w * w;
+                    }
+                }
+            }
+        }
+        if (c.w > 8.5)
+        {
+            // лежит: сдвинет только сильное поле (аномалия поднимает обломки)
+            if (dot(facc, facc) < 144.0)
+            {
+                g_rw[i] = a;
+                return;
+            }
+            c.w = 0.0;
+        }
+        b.y -= (k2.x - k2.z) * dt;
+        b.xyz += facc * dt;
+        b.xyz = flow + (b.xyz - flow) * exp(-k2.y * dt);
+        a.xyz += b.xyz * dt;
+        const float3 v = to_view(a.xyz);
+        if (k3.x >= 0.0 && v.z > 0.05)
+        {
+            const float2 uv = view_uv(v);
+            const float zs = scene_z(uv);
+            if (zs > 0.0 && v.z > zs + 0.003 && v.z < zs + 0.25)
+            {
+                // отскок: на поверхность по лучу взгляда, отражение по нормали кадра; потеря скорости
+                const float3 nw = scene_normal(uv, zs);
+                a.xyz = g_cam.xyz + (a.xyz - g_cam.xyz) * ((zs - 0.002) / v.z);
+                const float vn = dot(b.xyz, nw);
+                if (vn < 0.0)
+                {
+                    const float3 vt = b.xyz - vn * nw;
+                    b.xyz = vt * k3.y - vn * k3.x * nw;
+                }
+                c.w += 1.0;
+                if (c.w >= k3.z || dot(b.xyz, b.xyz) < 0.09)
+                {
+                    b.xyz = 0;
+                    c.w = 9.0; // лежит
+                    if (k3.w > 0.0)
+                        a.w = min(a.w, 0.05); // светящееся (искра) гаснет
+                }
+            }
+        }
+    }
+    g_rw[i] = a;
+    g_rw[i + 1] = b;
+    g_rw[i + 2] = c;
+}
+
+)" // net723: литерал по частям - предел MSVC ~16 КБ на строку
+    R"(struct VSOut
+{
+    float4 pos : SV_Position;
+    float4 uv : TEXCOORD0;   // xy - угол квада (-1..1; у короны y 0..1), z - вид, w - доля жизни
+    float4 col : TEXCOORD1;  // rgb - свет x цвет (искра - излучение), a - покрытие (энергия при растяжке до пикселя)
+    float2 ex : TEXCOORD2;   // x - z вида, y - зерно
+};
+float3 light_at(float3 v)
+{
+    if (g_fogp.z > 0.5 && v.z > g_fogp.x)
+    {
+        const float2 uv = view_uv(v);
+        const float fw = log(v.z / g_fogp.x) * g_fogp.y;
+        if (all(uv >= 0.0) && all(uv <= 1.0) && fw < 1.0)
+            return g_plight.SampleLevel(g_plight_sampler, float3(uv, clamp(fw, 0.5 / 64.0, 1.0 - 0.5 / 64.0)), 0).rgb;
+    }
+    return g_fallback.rgb;
+}
+VSOut vs_main(uint vid : SV_VertexID, uint inst : SV_InstanceID)
+{
+    VSOut o;
+    o.pos = float4(2, 2, 2, 1);
+    o.uv = 0;
+    o.col = 0;
+    o.ex = 0;
+    const float4 a = g_parts[inst * 3];
+    if (a.w <= 0.0)
+        return o;
+    const float4 b = g_parts[inst * 3 + 1];
+    const float4 c = g_parts[inst * 3 + 2];
+    const float3 v = to_view(a.xyz);
+    if (v.z < 0.1)
+        return o;
+    const uint kind = uint(b.w + 0.5);
+    const float age = saturate(1.0 - a.w / max(c.y, 1e-3));
+    const uint cv[6] = {0, 1, 2, 2, 1, 3};
+    const uint cc = cv[vid];
+    const float2 k = float2((cc & 1) ? 1.0 : -1.0, (cc & 2) ? 1.0 : -1.0);
+    const float pix = v.z * 2.0 / (g_proj.y * g_screen.y); // м на пиксель на этой глубине
+    float3 p = v;
+    float cover = 1.0;
+    const float4 k0 = kp(kind, 0), k2 = kp(kind, 2), k3 = kp(kind, 3), k5 = kp(kind, 5);
+    const uint shape = kind == K_CROWN ? S_CROWN : kind == K_DROP ? S_STREAK : uint(k0.w + 0.5);
+    float3 col = light_at(v) * (kind <= K_DROP ? float3(1, 1, 1) : k0.rgb);
+    o.uv = float4(k, shape, age);
+    if (kind == K_CROWN)
+    {
+        // корона: растёт 2 -> 7 см, высота - 0,6 ширины, низ - на поверхности
+        const float t = saturate(1.0 - a.w / 0.14);
+        const float wr = (0.01 + 0.025 * t) * g_p2.y;
+        const float hr = wr * 0.6;
+        const float wd = max(wr, pix * 1.5), hd = max(hr, pix * 1.5);
+        cover = (wr / wd) * (hr / hd);
+        p += float3(k.x * wd, (k.y * 0.5 + 0.5) * hd * 2.0, 0);
+        o.uv = float4(k.x, k.y * 0.5 + 0.5, S_CROWN, t);
+    }
+    else if (shape == S_STREAK)
+    {
+        // капля и искра: штрих по скорости (смаз - из вида; капля - 1/60 с)
+        const float smear = kind == K_DROP ? 0.016 : k5.y;
+        float3 dv = to_view(a.xyz + b.xyz * smear) - v;
+        float3 ax = float3(dv.xy, 0);
+        const float len = max(length(ax), 1e-5);
+        ax /= len;
+        const float3 side = float3(-ax.y, ax.x, 0);
+        const float rr = kind == K_DROP ? 0.0015 * g_p2.y : c.x;
+        const float hl = max(len * 0.5 + rr, pix * 0.8);
+        const float wd = max(rr, pix * 0.7);
+        cover = (rr / wd) * saturate((len * 0.5 + rr) / hl);
+        p += ax * (k.y * hl) + side * (k.x * wd) + float3(0, 0, dv.z * 0.5);
+        if (kind != K_DROP)
+            cover *= k5.x;
+    }
+    else if (shape == S_PUFF)
+    {
+        // клуб: растёт в k2.w раз по корню от возраста, к краю жизни тает
+        const float r = c.x * (1.0 + (max(k2.w, 1.0) - 1.0) * sqrt(age));
+        p += float3(k * r, 0);
+        cover = k5.x * pow(1.0 - age, 1.5) * saturate((v.z - 0.3) / 0.7);
+    }
+    else
+    {
+        // осколок, комок - ромб, щепка - вытянутый; вертится в полёте (лежит - нет)
+        const float spin = c.w > 8.5 ? 0.0 : g_cam.w * (c.z - 0.5) * 30.0 * k5.w;
+        const float ang = c.z * 6.2831853 + spin;
+        const float2 cs = float2(cos(ang), sin(ang));
+        const float len = max(k2.w, 1.0);
+        const float rx = c.x * len, ry = c.x;
+        const float wx = max(rx, pix * 0.7), wy = max(ry, pix * 0.7);
+        cover = (rx / wx) * (ry / wy);
+        const float2 q = float2(k.x * wx, k.y * wy);
+        p += float3(q.x * cs.x - q.y * cs.y, q.x * cs.y + q.y * cs.x, 0);
+        col *= 0.6 + 0.4 * abs(sin(ang * 1.7 + c.z * 5.0)); // грани ловят свет
+        cover *= k5.x;
+    }
+    // светящееся: цвет вида x свечение, к концу краснеет и гаснет (свет сцены не нужен)
+    float emis = 0.0;
+    if (kind > K_DROP && k3.w > 0.0)
+    {
+        col = lerp(k0.rgb, k0.rgb * float3(1.0, 0.4, 0.15), age) * k3.w * (1.0 - age * age);
+        emis = 1.0;
+    }
+    o.pos = float4(p.x * g_proj.x, p.y * g_proj.y, 0.5 * p.z, p.z); // глубина не проверяется (по g_pos в PS)
+    o.col = float4(col, cover);
+    o.ex = float2(p.z, frac(c.z) + emis * 2.0 + (kind <= K_DROP ? 4.0 : 0.0)); // зерно; +2 светится; +4 дождь
+    return o;
+}
+float vnoise(float2 x)
+{
+    const float2 i = floor(x), f = frac(x);
+    const float2 u = f * f * (3.0 - 2.0 * f);
+    const float a = frac(sin(dot(i, float2(127.1, 311.7))) * 43758.5453);
+    const float b = frac(sin(dot(i + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+    const float c = frac(sin(dot(i + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+    const float d = frac(sin(dot(i + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float4 ps_main(VSOut i) : SV_Target
+{
+    const uint shape = uint(i.uv.z + 0.5);
+    float fl = i.ex.y;
+    const bool rain = fl >= 4.0;
+    fl -= rain ? 4.0 : 0.0;
+    const bool emis = fl >= 2.0;
+    const float seed = frac(fl);
+    uint pw, ph;
+    g_pos.GetDimensions(pw, ph);
+    const float zs = g_pos.Load(int3(int2(i.pos.xy * g_screen.zw * float2(pw, ph)), 0)).x;
+    const float dz = zs > 0.0 ? zs - i.ex.x : 1e3;
+    float a;
+    if (shape == S_CROWN)
+    {
+        // стенки короны расходятся кверху, к краю и к концу жизни - прозрачнее
+        const float w = 0.35 + 0.55 * i.uv.y;
+        const float dw = (abs(i.uv.x) - w) / 0.16, dy = i.uv.y / 0.12; // pow от отрицательного - NaN
+        const float wall = exp(-dw * dw);
+        const float base = exp(-dy * dy) * (1.0 - abs(i.uv.x)) * 0.6;
+        a = saturate(wall * (1.0 - i.uv.y) + base) * (1.0 - i.uv.w * i.uv.w) * saturate(dz / 0.03 + 0.5);
+    }
+    else if (shape == S_STREAK)
+        a = saturate(1.0 - i.uv.x * i.uv.x) * saturate(1.0 - pow(abs(i.uv.y), 4.0)) * saturate(dz / 0.03 + 0.5);
+    else if (shape == S_PUFF)
+    {
+        const float d = length(i.uv.xy);
+        const float nz = vnoise(i.uv.xy * 2.5 + seed * 37.0) * 0.6 + vnoise(i.uv.xy * 5.0 - seed * 11.0) * 0.4;
+        a = smoothstep(1.0, 0.15, d) * (0.45 + 0.55 * nz) * saturate(dz / 0.25);
+    }
+    else
+        a = smoothstep(1.0, 0.8, abs(i.uv.x) + abs(i.uv.y)) * saturate(dz / 0.01 + 0.5);
+    a *= i.col.a;
+    if (a <= 0.002)
+        discard;
+    if (g_p2.w > 0.5)
+        return float4(a * 4.0, rain ? 0.0 : a * 4.0, 0, 0);
+    if (emis)
+        return float4(i.col.rgb * a, 0.0); // прибавка
+    if (rain)
+    {
+        // вода: свет точки x 0,35 (отражение и преломление), полупрозрачно
+        const float s = saturate(a * g_p2.x);
+        return float4(i.col.rgb * 0.35 * s, s * 0.5);
+    }
+    return float4(i.col.rgb * a, a);
+}
+)";
+
+struct GpuPartConstants
+{
+    float proj[4];
+    float screen[4];
+    float iv[12];
+    float cam[4];
+    float rain[12];
+    float p[4], p2[4], p3[4], fogp[4], fallback[4];
+    float p4[4], p5[4]; // net723
+    float wind[4]; // net727
+    float emit[kEmitMax * 12]; // net726
+    float kind[96 * 4]; // net725: виды (16 x 6 строк)
+    float field[96 * 4]; // net727: силовые поля (32 x 3 строки)
+};
+
+struct GpuPartState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> cs_spawn, cs_emit, cs_update, vs, ps;
+    RefCntAutoPtr<IBuffer> cb, parts;
+    RefCntAutoPtr<IPipelineState> pso_spawn, pso_emit, pso_update, pso_draw;
+    RefCntAutoPtr<IShaderResourceBinding> srb_spawn, srb_emit, srb_update, srb_draw;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    ITexture* rmap_tex{};
+    RefCntAutoPtr<ITextureView> rmap_srv;
+    unsigned head{}, hit_head{}, frame{};
+    float alive{}; // сек: пока > 0 - частицы ещё живы (дождь кончился, попаданий нет - доиграть)
+};
+GpuPartState g_gpup;
+
+bool gpup_create(IRenderDevice* dev)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = kGpuPartSource;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+        ci.Desc.ShaderType = type;
+        ci.Desc.Name = entry;
+        ci.EntryPoint = entry;
+        RefCntAutoPtr<IDataBlob> log;
+        dg_create_shader(dev, ci, &out, &log);
+        if (!out)
+            Msg("! dg: shader 'gpu particles %s' failed: %s", entry,
+                log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return out != nullptr;
+    };
+    if (!make(SHADER_TYPE_COMPUTE, "cs_spawn", g_gpup.cs_spawn) || !make(SHADER_TYPE_COMPUTE, "cs_emit", g_gpup.cs_emit) ||
+        !make(SHADER_TYPE_COMPUTE, "cs_update", g_gpup.cs_update) || !make(SHADER_TYPE_VERTEX, "vs_main", g_gpup.vs) ||
+        !make(SHADER_TYPE_PIXEL, "ps_main", g_gpup.ps))
+        return false;
+    BufferDesc bd;
+    bd.Name = "dg gpu particles constants";
+    bd.Size = sizeof(GpuPartConstants);
+    bd.Usage = USAGE_DYNAMIC;
+    bd.BindFlags = BIND_UNIFORM_BUFFER;
+    bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+    dev->CreateBuffer(bd, nullptr, &g_gpup.cb);
+    BufferDesc pd;
+    pd.Name = "dg gpu particles";
+    pd.Size = kGpuParts * 48;
+    pd.Usage = USAGE_DEFAULT;
+    pd.BindFlags = BIND_UNORDERED_ACCESS | BIND_SHADER_RESOURCE;
+    pd.Mode = BUFFER_MODE_STRUCTURED;
+    pd.ElementByteStride = 16;
+    std::vector<float> zero(kGpuParts * 12, 0.f); // срок 0 - все мертвы
+    BufferData init{zero.data(), pd.Size};
+    dev->CreateBuffer(pd, &init, &g_gpup.parts);
+    if (!g_gpup.cb || !g_gpup.parts)
+        return false;
+    const auto comp = [&](IShader* cs, const char* name, RefCntAutoPtr<IPipelineState>& pso,
+                          RefCntAutoPtr<IShaderResourceBinding>& srb) {
+        ComputePipelineStateCreateInfo pci;
+        pci.PSODesc.Name = name;
+        pci.PSODesc.PipelineType = PIPELINE_TYPE_COMPUTE;
+        pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+        pci.pCS = cs;
+        dev->CreateComputePipelineState(pci, &pso);
+        if (!pso)
+            return false;
+        pso->CreateShaderResourceBinding(&srb, true);
+        if (!srb)
+            return false;
+        if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "DGSplash"))
+            v->Set(g_gpup.cb);
+        if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_rw"))
+            v->Set(g_gpup.parts->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
+        return true;
+    };
+    return comp(g_gpup.cs_spawn, "dg gpu particles spawn", g_gpup.pso_spawn, g_gpup.srb_spawn) &&
+        comp(g_gpup.cs_emit, "dg gpu particles emit", g_gpup.pso_emit, g_gpup.srb_emit) &&
+        comp(g_gpup.cs_update, "dg gpu particles update", g_gpup.pso_update, g_gpup.srb_update);
+}
+
+bool gpup_pso(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (g_gpup.pso_draw && g_gpup.format == format)
+        return true;
+    g_gpup.pso_draw.Release();
+    g_gpup.srb_draw.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg gpu particles draw";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.RasterizerDesc.DepthClipEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // предумноженное: цвет + кадр x (1 - покрытие); искры - альфа 0 (прибавка)
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_INV_SRC_ALPHA;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_gpup.vs;
+    pci.pPS = g_gpup.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    SamplerDesc lin;
+    lin.MinFilter = lin.MagFilter = lin.MipFilter = FILTER_TYPE_LINEAR;
+    lin.AddressU = lin.AddressV = lin.AddressW = TEXTURE_ADDRESS_CLAMP;
+    const ImmutableSamplerDesc samplers[] = {{SHADER_TYPE_VERTEX, "g_plight", lin}};
+    pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers;
+    pci.PSODesc.ResourceLayout.NumImmutableSamplers = 1;
+    dev->CreateGraphicsPipelineState(pci, &g_gpup.pso_draw);
+    if (!g_gpup.pso_draw)
+        return false;
+    g_gpup.pso_draw->CreateShaderResourceBinding(&g_gpup.srb_draw, true);
+    if (!g_gpup.srb_draw)
+        return false;
+    for (SHADER_TYPE st : {SHADER_TYPE_VERTEX, SHADER_TYPE_PIXEL})
+        if (IShaderResourceVariable* v = g_gpup.srb_draw->GetVariableByName(st, "DGSplash"))
+            v->Set(g_gpup.cb);
+    if (IShaderResourceVariable* v = g_gpup.srb_draw->GetVariableByName(SHADER_TYPE_VERTEX, "g_parts"))
+        v->Set(g_gpup.parts->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    g_gpup.format = format;
+    return true;
+}
+
+ITextureView* gpup_rmap_view(ITexture* t)
+{
+    if (t != g_gpup.rmap_tex)
+    {
+        g_gpup.rmap_srv.Release();
+        g_gpup.rmap_tex = t;
+        const TextureDesc& d = t->GetDesc();
+        TextureViewDesc vd;
+        vd.Name = "dg gpu particles rain map";
+        vd.ViewType = TEXTURE_VIEW_SHADER_RESOURCE;
+        vd.TextureDim = RESOURCE_DIM_TEX_2D;
+        vd.Format = d.Format == TEX_FORMAT_R32_TYPELESS || d.Format == TEX_FORMAT_D32_FLOAT ? TEX_FORMAT_R32_FLOAT :
+            d.Format == TEX_FORMAT_R16_TYPELESS || d.Format == TEX_FORMAT_D16_UNORM ? TEX_FORMAT_R16_UNORM :
+                                                                                  TEX_FORMAT_R24_UNORM_X8_TYPELESS;
+        vd.MostDetailedMip = 0;
+        vd.NumMipLevels = 1;
+        t->CreateView(vd, &g_gpup.rmap_srv);
+        if (!g_gpup.rmap_srv)
+            Msg("! dg: gpu particles - no view of the rain map (format %u)", unsigned(d.Format));
+    }
+    return g_gpup.rmap_srv;
+}
+} // namespace
+
+bool gpu_particles(const GpuParticleInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg)
+        return false;
+    const bool spawn = in.rain > 0.02f && in.rate > 0.f && in.strength > 0.f && in.rain_map;
+    // net726: запросы рождения - попадания (по видам класса, число от размера следа) и постоянные источники
+    static float req[kEmitMax * 12];
+    unsigned emits = 0, total = 0;
+    const auto add = [&](const float* p, const float* d, float kind, unsigned count) {
+        if (!count || emits >= kEmitMax || kind < 2.f)
+            return;
+        count = std::min(count, 64u);
+        float* q = &req[emits * 12];
+        q[0] = p[0], q[1] = p[1], q[2] = p[2], q[3] = float(count);
+        q[4] = d[0], q[5] = d[1], q[6] = d[2], q[7] = kind;
+        q[8] = float(total), q[9] = q[10] = q[11] = 0.f;
+        total += count;
+        ++emits;
+    };
+    if (in.hits && in.hit_scale > 0.f && in.classes)
+        for (unsigned h = 0; h < in.hit_count; ++h)
+        {
+            const float* e = in.hits + h * 8;
+            const unsigned cls = std::min(unsigned(e[7] + 0.5f), 7u);
+            const float mult = std::clamp(e[3] / 0.08f, 0.5f, 4.f) * in.hit_scale;
+            const float* row = in.classes + cls * 8;
+            static const unsigned caps[3] = {48, 32, 16};
+            for (unsigned k = 0; k < 3; ++k)
+                if (row[k * 2] >= 2.f && row[k * 2 + 1] > 0.f)
+                    add(e, e + 4, row[k * 2], std::min(unsigned(row[k * 2 + 1] * mult), caps[k]));
+        }
+    if (in.streams) // net726 (A1): постоянные источники - по 8 float: точка, число; направление, вид
+        for (unsigned h = 0; h < in.stream_count; ++h)
+        {
+            const float* e = in.streams + h * 8;
+            add(e, e + 4, e[7], unsigned(e[3]));
+        }
+    if (spawn || emits)
+        g_gpup.alive = 4.5f; // самый долгий срок частицы (пыль 4 с)
+    else if ((g_gpup.alive -= in.dt) <= 0.f)
+        return false; // рождать нечего и всё доиграно
+    if (!g_gpup.tried)
+    {
+        g_gpup.tried = true;
+        g_gpup.ok = gpup_create(dev);
+        Msg("%s dg: pass gpu particles %s", g_gpup.ok ? "*" : "!", g_gpup.ok ? "ready" : "failed");
+    }
+    if (!g_gpup.ok)
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    if (!color || !position || !gpup_pso(dev, color->GetDesc().Format))
+        return false;
+    ITexture* rmap = spawn ? reg->find(in.rain_map) : nullptr;
+    ITextureView* rmap_srv = rmap ? gpup_rmap_view(rmap) : nullptr;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    ITexture* plt = fog_plight_texture();
+    if (!plt)
+        plt = fog_indoor_texture(false); // заглушка 3D (свет сетки не читается: g_fogp.z = 0)
+    if (!rtv || !plt)
+        return false;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_gpu_particles");
+    ctx->InvalidateState();
+    const NativeRasterGuard raster(ctx);
+    // групп брызг: частота (1/м²/с) x площадь сектора x шаг x дождь; не больше 1/4 кольца за 0,7 с жизни
+    const float dt = std::clamp(in.dt, 0.f, 0.1f);
+    const float sector = std::min(2.f * std::atan(1.f / std::max(in.proj[0], 0.05f)) * 1.15f, 6.2831853f);
+    const float area = 0.5f * sector * in.distance * in.distance;
+    static float carry = 0.f;
+    float want = rmap_srv ? in.rate * area * dt * std::clamp(in.rain, 0.f, 1.f) + carry : 0.f;
+    const unsigned cap = kRainParts / 4 / 48;
+    unsigned groups = std::min(unsigned(want), cap);
+    carry = groups < cap ? want - float(groups) : 0.f;
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_gpup.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        auto& c = *static_cast<GpuPartConstants*>(p);
+        std::memset(&c, 0, sizeof(c));
+        c.proj[0] = in.proj[0];
+        c.proj[1] = in.proj[1];
+        const TextureDesc& cd = color->GetDesc();
+        c.screen[0] = float(cd.Width);
+        c.screen[1] = float(cd.Height);
+        c.screen[2] = 1.f / float(cd.Width);
+        c.screen[3] = 1.f / float(cd.Height);
+        std::memcpy(c.iv, in.inv_view, sizeof(c.iv));
+        c.cam[0] = in.cam[0];
+        c.cam[1] = in.cam[1];
+        c.cam[2] = in.cam[2];
+        c.cam[3] = in.time;
+        std::memcpy(c.rain, in.rain_proj, sizeof(c.rain));
+        c.p[0] = float(groups);
+        c.p[1] = std::max(in.distance, 1.f);
+        c.p[2] = dt;
+        c.p[3] = std::clamp(in.rain, 0.f, 1.f);
+        c.p2[0] = in.strength;
+        c.p2[1] = std::max(in.size, 0.1f);
+        c.p2[2] = float(g_gpup.head);
+        c.p2[3] = float(in.debug);
+        c.p3[0] = float(kRainParts);
+        c.p3[1] = float(g_gpup.frame++);
+        c.p3[2] = sector;
+        c.p3[3] = std::atan2(in.view_dir[0], in.view_dir[2]);
+        if (fog_plight_texture() && in.fog_k > 0.f)
+        {
+            c.fogp[0] = in.fog_near;
+            c.fogp[1] = in.fog_k;
+            c.fogp[2] = 1.f;
+        }
+        c.fallback[0] = in.fallback[0];
+        c.fallback[1] = in.fallback[1];
+        c.fallback[2] = in.fallback[2];
+        c.p4[0] = float(g_gpup.hit_head);
+        c.p4[1] = float(kRainParts);
+        c.p4[2] = float(kHitParts);
+        c.p4[3] = float(emits);
+        std::memcpy(c.emit, req, sizeof(float) * 12 * emits);
+        c.p5[0] = in.hit_scale;
+        c.p5[1] = float(kGpuParts);
+        c.p5[2] = float(std::min(in.field_count, 32u)); // net727
+        std::memcpy(c.wind, in.wind, sizeof(c.wind));
+        if (in.fields && in.field_count)
+            std::memcpy(c.field, in.fields, sizeof(float) * 12 * std::min(in.field_count, 32u));
+        if (in.kinds) // net725
+            std::memcpy(c.kind, in.kinds, sizeof(c.kind));
+        ctx->UnmapBuffer(g_gpup.cb, MAP_WRITE);
+    }
+    ITextureView* pos_srv = position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE);
+    // движение, затем рождение (новые - с места, без шага)
+    ctx->SetPipelineState(g_gpup.pso_update);
+    if (IShaderResourceVariable* v = g_gpup.srb_update->GetVariableByName(SHADER_TYPE_COMPUTE, "g_pos"))
+        v->Set(pos_srv);
+    ctx->CommitShaderResources(g_gpup.srb_update, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->DispatchCompute(DispatchComputeAttribs{(kGpuParts + 63) / 64, 1, 1});
+    if (groups && rmap_srv)
+    {
+        ctx->SetPipelineState(g_gpup.pso_spawn);
+        if (IShaderResourceVariable* v = g_gpup.srb_spawn->GetVariableByName(SHADER_TYPE_COMPUTE, "g_pos"))
+            v->Set(pos_srv);
+        if (IShaderResourceVariable* v = g_gpup.srb_spawn->GetVariableByName(SHADER_TYPE_COMPUTE, "g_rmap"))
+            v->Set(rmap_srv);
+        ctx->CommitShaderResources(g_gpup.srb_spawn, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->DispatchCompute(DispatchComputeAttribs{(groups + 63) / 64, 1, 1});
+        g_gpup.head = (g_gpup.head + groups * 4) % kRainParts;
+    }
+    if (emits)
+    {
+        ctx->SetPipelineState(g_gpup.pso_emit);
+        ctx->CommitShaderResources(g_gpup.srb_emit, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->DispatchCompute(DispatchComputeAttribs{emits, 1, 1});
+        g_gpup.hit_head = (g_gpup.hit_head + total) % kHitParts;
+    }
+    ctx->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    ctx->SetPipelineState(g_gpup.pso_draw);
+    if (IShaderResourceVariable* v = g_gpup.srb_draw->GetVariableByName(SHADER_TYPE_PIXEL, "g_pos"))
+        v->Set(pos_srv);
+    if (IShaderResourceVariable* v = g_gpup.srb_draw->GetVariableByName(SHADER_TYPE_VERTEX, "g_plight"))
+        v->Set(plt->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    ctx->CommitShaderResources(g_gpup.srb_draw, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 6;
+    da.NumInstances = kGpuParts;
+    ctx->Draw(da);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    ctx->InvalidateState();
+    if (t0)
+        frame_census::add_time("dg", "pass_gpu_particles", frame_census::now_ns() - t0);
+    return true;
+}
+

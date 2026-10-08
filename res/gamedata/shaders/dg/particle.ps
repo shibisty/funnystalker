@@ -46,6 +46,7 @@ float4 main( v2p I ) : SV_Target
 #endif	//	USE_SOFT_PARTICLES
 
 	clip(result.a-(0.01f/255.0f));
+	result = dg_particle_light( result, I.hpos ); // net718: свет точки (солнце с тенью, небо, фонари)
 	result = dg_fog_apply( result, I.hpos ); // net530: объёмный туман и для частиц
 	//clip(result.a-0.5);
 

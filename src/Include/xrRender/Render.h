@@ -318,6 +318,24 @@ public:
     // Prefer this function when possible
     virtual void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
         const Fvector& dir, float size) = 0;
+    // net724: попадание пули - GPU-частицы DG (осколки, пыль, искры, щепки); axis - ось разлёта (от поверхности),
+    // size - размер следа. true - рендер рисует сам (частицы F3 для этого попадания не нужны)
+    virtual bool impact_particles(const Fvector& /*point*/, const Fvector& /*axis*/, float /*size*/, u16 /*material*/)
+    {
+        return false;
+    }
+    // net726 (A1): постоянный источник GPU-частиц DG на этот кадр - вид из configs\fx\gpu_particles.ltx ([kind_<имя>]),
+    // частота - частиц в секунду (звать каждый кадр, пока источник жив). true - рендер рисует сам
+    virtual bool particles_stream(const Fvector& /*pos*/, const Fvector& /*dir*/, pcstr /*kind*/, float /*rate*/)
+    {
+        return false;
+    }
+    // net727 (A2): силовое поле для GPU-частиц на этот кадр: type 0 - отталкивает, 1 - притягивает, 2 - воронка,
+    // 3 - тело (капсула от pos высотой height: раздвигает, тянет со скоростью vel); strength - м/с²
+    virtual void force_field(const Fvector& /*pos*/, float /*radius*/, const Fvector& /*vel*/, float /*strength*/,
+        int /*type*/, float /*height*/)
+    {
+    }
 
     // virtual IBlender* blender_create (CLASS_ID cls) = 0;
     // virtual void blender_destroy (IBlender* &) = 0;

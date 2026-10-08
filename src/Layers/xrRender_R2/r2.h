@@ -747,6 +747,32 @@ public:
     void dg_dust_add(const Fvector& P, float s, u16 material); // net598: материал - пыль только от камня
     xr_vector<s8> m_dg_dust_mtl; // net598: по номеру материала: -1 не проверен, 0 нет пыли, 1 пыль
     void dg_dust_frame();
+    // net723: попадания по статике для GPU-частиц (осколки, пыль, искры, щепки) - по 8 float: точка, размер; нормаль,
+    // класс материала; до 64 за кадр (лишние отбрасываются)
+    xr_vector<float> m_dg_fx;
+    std::mutex m_dg_fx_lock;
+    xr_vector<s8> m_dg_fx_mtl; // по номеру материала: -1 не проверен, 0 нет частиц, 1 камень, 2 металл, 3 дерево, 4 земля
+public:
+    bool impact_particles(const Fvector& point, const Fvector& axis, float size, u16 material) override; // net724
+    // net725: виды частиц и классы материалов (configs\fx\gpu_particles.ltx), перечитываются по дате файла
+    void dg_fx_config();
+    bool particles_stream(const Fvector& pos, const Fvector& dir, pcstr kind, float rate) override; // net726
+    void dg_stream_add(const Fvector& pos, const Fvector& dir, int kind, float rate); // net726: по номеру вида
+    u32 dg_stream_take(float* out, u32 max);
+    void force_field(const Fvector& pos, float radius, const Fvector& vel, float strength, int type, float height) override; // net727
+    u32 dg_field_take(float* out, u32 max);
+    xr_vector<float> m_dg_fields; // по 12 float (под m_dg_fx_lock)
+    xr_vector<float> m_dg_streams; // по 8 float (под m_dg_fx_lock)
+    xr_vector<xr_string> m_dg_pkind_names; // net726: имя вида -> номер (индекс + 2)
+    float m_dg_pkinds[112 * 4]{}; // net730: 7 строк на вид
+    float m_dg_pclasses[16 * 4]{};
+    xr_vector<xr_vector<xr_string>> m_dg_pclass_mtl; // по классу (1..7) - части имён материалов
+    xr_vector<xr_string> m_dg_pexclude;
+    bool m_dg_pcfg_loaded{};
+    u32 m_dg_pcfg_age{};
+    float m_dg_pcfg_check{};
+    u32 dg_fx_take(float* out, u32 max); // забрать попадания кадра (сведение)
+private:
 private:
     taa_frame m_taa;
     struct dg_xform
@@ -800,6 +826,10 @@ private:
     void rp_flush_occq();
     void rp_msaa_edges();
     void rp_rain_sync();
+#ifdef XR_RENDER_DG
+    void dg_capture(); // net694: окружение E4.0 - захват граней куба G-буфера (проба); net695 - рабочий (E4.1)
+    bool dg_capture_face(const Fvector& at, int face, void* rt, float& calc_ms, float& draw_ms); // net695
+#endif
     void rp_light_only();
     void rp_sun();
     void rp_self_illum();

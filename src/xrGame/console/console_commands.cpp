@@ -2906,6 +2906,14 @@ void CCC_RegisterCommands()
     extern float g_ai_aim_min_speed;
     CMD4(CCC_Float, "ai_aim_min_speed", &g_ai_aim_min_speed, 0.f, 10.f * PI);
 
+    // net700: прицеливание актёра - скорость подъёма к прицелу (x к zoom_rotate_time), первая пуля очереди в центр
+    extern float g_wpn_aim_speed;
+    CMD4(CCC_Float, "wpn_aim_speed", &g_wpn_aim_speed, 0.25f, 10.f);
+    extern int g_wpn_first_shot_center;
+    CMD4(CCC_Integer, "wpn_first_shot_center", &g_wpn_first_shot_center, 0, 1);
+    extern int g_wpn_aim_diag;
+    CMD4(CCC_Integer, "wpn_aim_diag", &g_wpn_aim_diag, 0, 1); // net701
+
     extern float g_ai_aim_min_angle;
     CMD4(CCC_Float, "ai_aim_min_angle", &g_ai_aim_min_angle, 0.f, 10.f * PI);
 

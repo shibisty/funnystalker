@@ -34,6 +34,7 @@ public:
     virtual void ThrowInCenter(Fvector& C);
     virtual bool CheckAffectField(CPhysicsShellHolder* GO, float dist_to_radius);
     virtual void shedule_Update(u32 dt);
+    virtual void UpdateCL(); // net727 (A2): поле для GPU-частиц
     virtual bool BlowoutState();
     virtual bool IdleState();
 

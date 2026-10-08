@@ -139,6 +139,13 @@ struct ProbeInputs
     const float* la{}; // net633: w*h*w float4: свет источников a.rgb (готовый цвет)
     const float* lb{}; // net633: w*h*w float4: b.xyz по яркости, w - яркость a
     const float* tint{}; // net685: w*h*w float4: rgb - оттенок отражённого (альбедо стен вокруг / яркость), w - альбедо (0 - нет)
+    // net689/690: видимость (E3): w*h*w float4 x 4 - дальности 16 лучей зонда (спираль, как в phase_combine) - свет зонда
+    // не проходит сквозь стены
+    const float* vis0{};
+    const float* vis1{};
+    const float* vis2{};
+    const float* vis3{};
+    bool vis_on{true};
     float light_strength{1.f}; // net633: dg_probe_lights
     bool dirty{}; // данные сетки менялись - залить
     unsigned w{}, h{};
@@ -158,6 +165,38 @@ bool probes(const ProbeInputs& in);
 // net685: альбедо с экрана (окружение E1) - count точек G-буфера по хешу метки tag (одинаково на ЦП): float4(альбедо rgb
 // как в rt_Color, z вида); копия в кольцо, чтение через 4 кадра. out - образцы более раннего запуска с меткой tag_out
 // и размером экрана out_w x out_h (out = nullptr - готового нет)
+// net686: локальные кубы отражений (окружение E2). Кубы res x res x 6 в ячейках сетки у камеры (слот - по ячейке мира
+// по модулю), считает ЦП (лучи по статике, альбедо E1); в текселе передачи: солнце rgb + промах, небо rgb + дальность,
+// источники rgb. Здесь - заливка изменённых слотов и прибавка отражения к кадру (до SSR: SSR замещает, где попал)
+struct RCubeInputs
+{
+    ID3D11Resource* color{}; // rt_Generic_0 - прибавка
+    ID3D11Resource* position{};
+    ID3D11Resource* normal{};
+    ID3D11Resource* albedo{};
+    float proj[4]{};
+    float inv_view[12]{};
+    unsigned slots{}, res{16};
+    const float* data{}; // [слот][3][6 граней][res*res] float4
+    const unsigned* upload{}; // слоты к заливке
+    unsigned upload_count{};
+    const float* meta{}; // [слот] 3 x float4: центр + годен, мин бокса, макс бокса
+    float grid[4]{}; // шаг по xz, шаг по y, слотов по x/z, по y
+    float sun_color[3]{}, sky_color[3]{};
+    float strength{1.f};
+    float rough0{0.85f}, rough1{0.25f}, gloss{4.f}, metal{1.f};
+    float debug{};
+    // net699 (E4.3): свет захвата на GPU - солнце с тенью каскадов кадра (как у тумана), небо - hemi захвата
+    ID3D11Resource* smap{}; // rt_smap_depth
+    unsigned cascades{};
+    float shadow[64]{}; // по каскаду: мир -> (u, v, глубина карты)
+    float sun_dir[3]{}; // направление лучей солнца (мир)
+    bool gpu_light{}; // dg_rcube_gpu
+};
+bool rcubes(const RCubeInputs& in);
+// net695: массив захвата G-буфера кубов (E4): родная текстура D3D11 (куб-массив, slots * 6 граней res²);
+// net699: kind 0 - альбедо RGBA8, 1 - нормаль RGBA16 UNORM, 2 - z R32F
+ID3D11Resource* rcube_capture_array(unsigned slots, unsigned res, unsigned kind = 0);
 struct AlbedoGatherInputs
 {
     ID3D11Resource* albedo{}; // rt_Color
@@ -193,8 +232,63 @@ struct MotesInputs
     float indoor_origin[3]{};
     float fogness{};
     float cap{1.5f}; // предел яркости одной пылинки (яркость)
+    // net719: пылинки в лучах солнца - видимость солнца из сетки тумана (свет частиц, net718)
+    float sun_dir[3]{}; // направление лучей
+    float sun_color[3]{};
+    float sun_strength{}; // dg_motes_sun (0 - нет)
+    float sun_distance{6.f}; // dg_motes_sun_dist, м
+    float fog_near{0.5f}, fog_k{}; // сетка тумана: near и 1/ln(far/near) (0 - тумана нет)
 };
 bool motes(const MotesInputs& in);
+// net721 (F4.0): брызги дождя - GPU-частицы (рождение по карте дождя, движение, касание глубины кадра), после TAA
+// net723 (F4.1): общий буфер GPU-частиц - и частицы попаданий (осколки, пыль, искры, щепки, комья) с отскоком
+struct GpuParticleInputs
+{
+    ID3D11Resource* color{}; // кадр (после TAA и растяжки)
+    ID3D11Resource* position{}; // rt_Position (z вида)
+    ID3D11Resource* rain_map{}; // rt_smap_rain (вид сверху); nullptr - брызг не рождать (частицы доигрывают)
+    float rain_proj[12]{}; // мир -> карта дождя (uv, глубина), 3 строки
+    float proj[2]{};
+    float inv_view[12]{};
+    float cam[3]{};
+    float view_dir[3]{};
+    float time{}, dt{};
+    float rain{}; // сила дождя сейчас 0..1
+    float rate{60.f}; // dg_splash_rate - брызг на м² в с при полном дожде
+    float distance{18.f}; // dg_splash_dist, м
+    float strength{1.f}; // dg_splash
+    float size{1.f}; // dg_splash_size
+    int debug{};
+    float fog_near{0.5f}, fog_k{}; // сетка тумана (свет частиц net718)
+    float fallback[3]{}; // свет без сетки
+    // net723: попадания кадра - по 8 float: точка xyz, размер следа; нормаль xyz, класс (1 камень, 2 металл, 3 дерево,
+    // 4 земля); до 64
+    const float* hits{};
+    unsigned hit_count{};
+    float hit_scale{1.f}; // dg_impact - множитель числа частиц (0 - нет)
+    // net725: таблица видов (16 x 7 x float4, net730) и классов (8 x 2 x float4) - configs\fx\gpu_particles.ltx
+    const float* kinds{};
+    const float* classes{};
+    // net726 (A1): постоянные источники кадра - по 8 float: точка, число частиц; направление, вид (2..15)
+    const float* streams{};
+    unsigned stream_count{};
+    // net727 (A2): ветер (xyz м/с, w порывистость) и силовые поля - по 12 float (см. g_field), до 32
+    float wind[4]{};
+    float sun[4]{}; // net729 (A3): xyz - направление на солнце, w - сила подсветки клубов (0 - ночь)
+    float haze{1.f}; // net730 (A4): марево над пламенем (dg_particles_haze; 0 - нет)
+    float fall_count{}; // net734 (C): капель падающего дождя при силе 1 (dg_rain_drops; 0 - нет, старый дождь)
+    float fall_size{1.f}; // dg_rain_drop_size
+    float drip_rate{}; // net735: проб края крыш в кадре (dg_rain_drips; 0 - нет капели)
+    float wet{}; // net735: мокрость мира 0..1 (капель после дождя)
+    // net736: карта воды (как у дымки над водой) - круги от капель: по 2 float (доля, высота x доля), water_w^2 ячеек
+    const float* water{};
+    unsigned water_w{};
+    float water_cell{4.f};
+    float water_origin[2]{};
+    const float* fields{};
+    unsigned field_count{};
+};
+bool gpu_particles(const GpuParticleInputs& in);
 // net443: DLAA (DLSS на родном разрешении, NGX) вместо taa - те же входы: проход ps_mv (векторы в пикселях, глубина,
 // маска реакции) -> NGX -> итог в color. false - нет (не NVIDIA, драйвер, nvngx_dlss.dll) - тогда taa
 bool dlss(const TaaInputs& in);
@@ -290,6 +384,13 @@ struct FogInputs
     float mist_density{};
     float mist_height{3.f};
     float mist_light{2.f}; // net649: dg_fog_mist_light - добавка окружающего света дымке (белёсая, не тёмная)
+    // net737 (D1): подвижный туман - поля кадра (по 12 float, как у частиц: тела раздвигают, аномалии закручивают),
+    // шаг кадра (с), снос ветром (м/с, как у шума), сила (dg_fog_move; 0 - выкл)
+    const float* fields{};
+    unsigned field_count{};
+    float dt{};
+    float move_wind[3]{};
+    float move{1.f};
     // net583: эпиполярные лучи солнца - глубина сцены (rt_Position, z вида), солнце на экране (uv), 1 - солнце /
     // -1 - антисолнце (за спиной) / 0 - нет, сила (0 - выкл: солнце в сетке, как раньше), линий, точек на линии, шагов,
     // дальность марша по сцене и по небу (м)
@@ -303,6 +404,8 @@ struct FogInputs
 };
 ID3D11Resource* fog(const FogInputs& in);
 ID3D11Resource* epipolar_result(); // net583: RGBA16F по экрану - добавка лучей солнца (после fog того же кадра), nullptr - нет
+// net718: свет ячеек сетки тумана для частиц (RGBA16F 3D, как итог тумана) - после fog того же кадра
+ID3D11Resource* fog_particle_light();
 // net526: скопировать тень прожектора из карты (слой 0 rt_smap_depth, область источника u0, v0, size - доли карты)
 // в слой slot (0..3) карты теней тумана 512x512; зовётся после теней группы прожекторов (rp_lights). true - скопировано
 bool fog_light_shadow_copy(ID3D11Resource* smap, unsigned slot, const float rect[3]);

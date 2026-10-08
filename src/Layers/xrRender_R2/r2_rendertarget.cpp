@@ -699,6 +699,7 @@ CRenderTarget::CRenderTarget()
 #ifdef XR_RENDER_DG
         t_dg_fog.create("$user$dg_fog"); // net491: поверхность ставит проход тумана (phase_combine)
         t_dg_epi.create("$user$dg_epi"); // net583: эпиполярные лучи (проход тумана)
+        t_dg_plight.create("$user$dg_plight"); // net718: свет для частиц (проход тумана)
         t_dg_sky.create("$user$dg_sky"); // net537: поверхность ставит проход неба
         t_dg_sky_tone.create("$user$dg_sky_tone"); // net542
         t_dg_clouds.create("$user$dg_clouds"); // net549

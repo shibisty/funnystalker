@@ -894,6 +894,9 @@ void xrsdk_push_mouse_button(int button, int down, int x, int y)
 
 void xrsdk_push_mouse_wheel(int dx, int dy)
 {
+    static int s_wheel_log = 0; // net733: разбор «колесо не меняет оружие» - дошло ли от SDK
+    if (s_wheel_log++ < 20)
+        Msg("~ wheel: sdk push dx=%d dy=%d app=%d", dx, dy, s_app ? 1 : 0);
     if (!s_app)
         return;
 

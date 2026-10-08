@@ -600,6 +600,15 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
     fog_distance = (fi * A.fog_distance + f * B.fog_distance);
     fog_near = (1.0f - fog_density) * 0.85f * fog_distance;
     fog_far = 0.99f * fog_distance;
+    // net692: туман растягивается вместе с дальней плоскостью (rs_far_min, net688): иначе туман погоды (350 м) кончался
+    // на трети нового вида и дальние холмы стояли сплошной пеленой цвета тумана. Отношение тумана к дальности - как у
+    // погоды; без rs_far_min - как было
+    if (psFarMin > far_plane && far_plane > 1.f)
+    {
+        const float stretch = psFarMin / far_plane;
+        fog_near *= stretch;
+        fog_far *= stretch;
+    }
 
     rain_density = fi * A.rain_density + f * B.rain_density;
     rain_color.lerp(A.rain_color, B.rain_color, f);

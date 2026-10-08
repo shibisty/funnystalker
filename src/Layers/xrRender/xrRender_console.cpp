@@ -355,12 +355,22 @@ float ps_dg_fog_mist = 0.06f, ps_dg_fog_mist_height = 3.f, ps_dg_fog_mist_light 
 float ps_dg_motes = 1.f, ps_dg_motes_cell = 0.12f, ps_dg_motes_density = 0.08f, ps_dg_motes_dist = 10.f,
       ps_dg_motes_size = 0.003f, ps_dg_motes_contrast = 4.f; // net644: искры в луче
 float ps_dg_motes_motion = 1.f, ps_dg_motes_cap = 1.5f; // net646: гасить в движении; предел яркости пылинки
+float ps_dg_motes_sun = 0.5f, ps_dg_motes_sun_dist = 6.f; // net719: пылинки в лучах солнца - сила, дальность (м)
+float ps_dg_splash = 1.f, ps_dg_splash_rate = 60.f, ps_dg_splash_dist = 18.f, ps_dg_splash_size = 1.f; // net721: брызги дождя (F4.0)
+int ps_dg_splash_debug = 0; // net721
+float ps_dg_impact = 1.f; // net723: частицы попаданий (GPU) - множитель числа, 0 - выкл
+int ps_dg_particles_test = 0; // net726: проба постоянного источника - номер вида (1 - первый), 0 - выкл
+float ps_dg_particles_wind = 1.f, ps_dg_particles_fields = 1.f; // net727: ветер и силовые поля для GPU-частиц (множители)
+float ps_dg_particles_haze = 1.f; // net730: марево над пламенем (множитель, 0 - выкл)
+float ps_dg_rain_drops = 20000.f, ps_dg_rain_drop_size = 1.f; // net734: падающий дождь GPU-частицами (0 - старый)
+float ps_dg_rain_drips = 4096.f; // net735: капель с краёв крыш - проб в кадре (0 - нет)
 int ps_dg_sky_land_debug = 0;
 float ps_dg_fog_blend = 0.15f; // net498: доля нового кадра в накоплении (1 - без накопления)
 // net501: неоднородность плотности (шум в мире) и снос ветром погоды
 float ps_dg_fog_noise = 0.6f; // сила шума: 0 - ровный, 1 - клочья до нуля
 float ps_dg_fog_noise_size = 30.f; // размер клочьев, м
 float ps_dg_fog_wind = 1.f; // множитель скорости ветра погоды
+float ps_dg_fog_move = 1.f; // net737: подвижный туман (тела, аномалии): сила, 0 - выкл
 // net513: высота тумана - от низин уровня (10-я перцентиль высоты земли под травой), а не от камеры
 int ps_dg_fog_ground = 1; // 1 - от низин уровня, 0 - от камеры (как было)
 float ps_dg_fog_base = 2.f; // м над низинами - где плотность dg_fog_density
@@ -441,6 +451,30 @@ float ps_dg_probe_lights = 1.f; // net633: источники в зондах
 // net685: альбедо статики с экрана для зондов (окружение E1): учить, образцов за кадр, лог; множитель альбедо
 int ps_dg_albedo_learn = 1, ps_dg_albedo_samples = 256, ps_dg_albedo_debug = 0;
 float ps_dg_albedo_gain = 1.f;
+// net686: кубы отражений (окружение E2): сила, кубов на задачу, отладка (1 - только отражение кубов, 2 - слоты)
+float ps_dg_rcube = 1.f;
+int ps_dg_light_dump = 0; // net693: снимок источников в лог на N кадров
+int ps_dg_capture_test = 0; // net694: проба захвата куба G-буфера (E4.0)
+int ps_dg_rcube_capture = 1; // net695: захват G-буфера в кубы отражений (E4.1), грань за кадр
+int ps_dg_rcube_gpu = 1; // net699: свет захвата на GPU (E4.3) - солнце с тенью каскадов, небо по hemi захвата
+// net705 (B1): земля - смешивание 4 слоёв по высоте (яркость детальных текстур): сила, ширина перехода, отладка долей
+float ps_dg_terrain_hblend = 1.f, ps_dg_terrain_hblend_depth = 0.15f;
+int ps_dg_terrain_debug = 0;
+float ps_dg_terrain_slope = 0.75f; // net707 (B2): склоны с |n.y| ниже - боковая проекция детали (0 - выкл.)
+// net706 (I1): комнаты за стеклом окон - сила, отладка (1 маска стекла, 2 только комната)
+float ps_dg_interior = 1.f;
+int ps_dg_interior_debug = 0;
+// net708 (I2): свет в комнатах ночью - доля комнат (0 - выключен: мёртвый город), яркость свечения
+float ps_dg_interior_lights = 0.f, ps_dg_interior_glow = 1.5f;
+// net710: размеры комнат (м) - отступ стен от окна, пол ниже низа окна, потолок выше верха, глубина
+float ps_dg_interior_wall = 0.8f, ps_dg_interior_floor = 1.1f, ps_dg_interior_ceil = 0.35f, ps_dg_interior_depth = 4.5f;
+// net712: доля штор/тюля/жалюзи и мебели в комнатах (0 - выкл., 1 - как задумано)
+float ps_dg_interior_curtains = 1.f, ps_dg_interior_furniture = 1.f;
+// net714: линзы - фары машин и приборы (объём под стеклом): сила, отладка, глубина чаши фары и циферблата (радиусы)
+float ps_dg_lens = 1.f, ps_dg_lens_depth = 0.7f, ps_dg_lens_gauge_depth = 0.12f;
+int ps_dg_lens_debug = 0;
+int ps_dg_probe_vis = 1; // net689: видимость зондов (окружение E3) - тест Чебышёва по дальностям лучей
+int ps_dg_rcube_budget = 2, ps_dg_rcube_debug = 0;
 float ps_dg_probe_fade = 1.f; // net636 (net637: 1 с): проявление и перетекание зондов, с
 int ps_dg_rain_debug = 0; // net619: показ слагаемых мокрого
 int ps_dg_rain_water = 1; // net617: вода и стёкла в карте дождя
@@ -460,6 +494,10 @@ float ps_dg_clouds_sun = 2.f; // net550: сила солнца в облаках
 // net575: молния ЗП этого кадра (dxThunderboltRender) - xyz центр (мир, м), w фаза 0..1, [4] - кадр
 float g_dg_bolt[5] = {};
 bool g_dg_epi_ready = false; // net583: лучи этого кадра есть ($user$dg_epi)
+bool g_dg_plight_ready = false; // net718: свет для частиц этого кадра есть ($user$dg_plight)
+// net718: освещение частиц светом сетки тумана: сила (0 - как было), отладка (1 - только свет), доля для сложения
+float ps_dg_particle_light = 1.f, ps_dg_particle_light_gain = 1.f;
+int ps_dg_particle_light_debug = 0;
 // net575: молнии в облаках - сила (0 - нет), частота вспышек внутри облаков (1/с, -1 - по грозе), радиус свечения (км)
 float ps_dg_clouds_flash = 1.f, ps_dg_clouds_flash_rate = -1.f, ps_dg_clouds_flash_radius = 1.5f;
 float g_dg_clouds2[4] = {}; // net588: xy - сдвиг облаков ветром (км), z - период рисунка (ячеек на 48 км)
@@ -1256,11 +1294,27 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_motes_contrast", &ps_dg_motes_contrast, 0.f, 50.f)); // net644
     CV.push_back(RenderCVar::F("dg_motes_motion", &ps_dg_motes_motion, 0.f, 10.f)); // net646
     CV.push_back(RenderCVar::F("dg_motes_cap", &ps_dg_motes_cap, 0.05f, 20.f)); // net646
+    CV.push_back(RenderCVar::F("dg_motes_sun", &ps_dg_motes_sun, 0.f, 10.f)); // net719
+    CV.push_back(RenderCVar::F("dg_motes_sun_dist", &ps_dg_motes_sun_dist, 0.5f, 20.f));
+    CV.push_back(RenderCVar::F("dg_splash", &ps_dg_splash, 0.f, 4.f)); // net721
+    CV.push_back(RenderCVar::F("dg_splash_rate", &ps_dg_splash_rate, 0.f, 400.f)); // net721
+    CV.push_back(RenderCVar::F("dg_splash_dist", &ps_dg_splash_dist, 2.f, 40.f)); // net721
+    CV.push_back(RenderCVar::F("dg_splash_size", &ps_dg_splash_size, 0.2f, 4.f)); // net721
+    CV.push_back(RenderCVar::I("dg_splash_debug", &ps_dg_splash_debug, 0, 1)); // net721
+    CV.push_back(RenderCVar::F("dg_impact", &ps_dg_impact, 0.f, 4.f)); // net723
+    CV.push_back(RenderCVar::I("dg_particles_test", &ps_dg_particles_test, 0, 14)); // net726
+    CV.push_back(RenderCVar::F("dg_particles_wind", &ps_dg_particles_wind, 0.f, 4.f)); // net727
+    CV.push_back(RenderCVar::F("dg_particles_fields", &ps_dg_particles_fields, 0.f, 4.f)); // net727
+    CV.push_back(RenderCVar::F("dg_particles_haze", &ps_dg_particles_haze, 0.f, 4.f)); // net730
+    CV.push_back(RenderCVar::F("dg_rain_drops", &ps_dg_rain_drops, 0.f, 29000.f)); // net734
+    CV.push_back(RenderCVar::F("dg_rain_drop_size", &ps_dg_rain_drop_size, 0.2f, 4.f)); // net734
+    CV.push_back(RenderCVar::F("dg_rain_drips", &ps_dg_rain_drips, 0.f, 8192.f)); // net735
     CV.push_back(RenderCVar::I("dg_sky_land_debug", &ps_dg_sky_land_debug, 0, 1)); // net641
     CV.push_back(RenderCVar::F("dg_fog_blend", &ps_dg_fog_blend, 0.02f, 1.f)); // net498
     CV.push_back(RenderCVar::F("dg_fog_noise", &ps_dg_fog_noise, 0.f, 1.f)); // net501
     CV.push_back(RenderCVar::F("dg_fog_noise_size", &ps_dg_fog_noise_size, 2.f, 500.f)); // net501
     CV.push_back(RenderCVar::F("dg_fog_wind", &ps_dg_fog_wind, 0.f, 10.f)); // net501
+    CV.push_back(RenderCVar::F("dg_fog_move", &ps_dg_fog_move, 0.f, 2.f)); // net737
     CV.push_back(RenderCVar::I("dg_fog_ground", &ps_dg_fog_ground, 0, 1)); // net513
     CV.push_back(RenderCVar::F("dg_fog_base", &ps_dg_fog_base, -50.f, 200.f)); // net513
     CV.push_back(RenderCVar::F("dg_fog_tint", &ps_dg_fog_tint, 0.f, 1.f)); // net514
@@ -1323,6 +1377,35 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_albedo_samples", &ps_dg_albedo_samples, 16, 2048)); // net685
     CV.push_back(RenderCVar::I("dg_albedo_debug", &ps_dg_albedo_debug, 0, 2)); // net685
     CV.push_back(RenderCVar::F("dg_albedo_gain", &ps_dg_albedo_gain, 0.f, 4.f)); // net685
+    CV.push_back(RenderCVar::F("dg_rcube", &ps_dg_rcube, 0.f, 4.f)); // net686
+    CV.push_back(RenderCVar::I("dg_probe_vis", &ps_dg_probe_vis, 0, 1)); // net689
+    CV.push_back(RenderCVar::I("dg_light_dump", &ps_dg_light_dump, 0, 10)); // net693
+    CV.push_back(RenderCVar::I("dg_capture_test", &ps_dg_capture_test, 0, 1)); // net694
+    CV.push_back(RenderCVar::I("dg_rcube_capture", &ps_dg_rcube_capture, 0, 1)); // net695
+    CV.push_back(RenderCVar::I("dg_rcube_gpu", &ps_dg_rcube_gpu, 0, 1)); // net699
+    CV.push_back(RenderCVar::F("dg_terrain_hblend", &ps_dg_terrain_hblend, 0.f, 1.f)); // net705
+    CV.push_back(RenderCVar::F("dg_terrain_hblend_depth", &ps_dg_terrain_hblend_depth, 0.01f, 1.f));
+    CV.push_back(RenderCVar::I("dg_terrain_debug", &ps_dg_terrain_debug, 0, 2)); // net707: 2 - склоны
+    CV.push_back(RenderCVar::F("dg_terrain_slope", &ps_dg_terrain_slope, 0.f, 1.f)); // net707
+    CV.push_back(RenderCVar::F("dg_interior", &ps_dg_interior, 0.f, 1.f)); // net706
+    CV.push_back(RenderCVar::I("dg_interior_debug", &ps_dg_interior_debug, 0, 2));
+    CV.push_back(RenderCVar::F("dg_interior_lights", &ps_dg_interior_lights, 0.f, 1.f)); // net708
+    CV.push_back(RenderCVar::F("dg_interior_glow", &ps_dg_interior_glow, 0.f, 10.f));
+    CV.push_back(RenderCVar::F("dg_interior_wall", &ps_dg_interior_wall, 0.f, 5.f)); // net710
+    CV.push_back(RenderCVar::F("dg_interior_floor", &ps_dg_interior_floor, 0.f, 3.f));
+    CV.push_back(RenderCVar::F("dg_interior_ceil", &ps_dg_interior_ceil, 0.f, 3.f));
+    CV.push_back(RenderCVar::F("dg_interior_depth", &ps_dg_interior_depth, 0.5f, 20.f));
+    CV.push_back(RenderCVar::F("dg_interior_curtains", &ps_dg_interior_curtains, 0.f, 1.f)); // net712
+    CV.push_back(RenderCVar::F("dg_interior_furniture", &ps_dg_interior_furniture, 0.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_lens", &ps_dg_lens, 0.f, 1.f)); // net714
+    CV.push_back(RenderCVar::I("dg_lens_debug", &ps_dg_lens_debug, 0, 1));
+    CV.push_back(RenderCVar::F("dg_lens_depth", &ps_dg_lens_depth, 0.f, 2.f));
+    CV.push_back(RenderCVar::F("dg_lens_gauge_depth", &ps_dg_lens_gauge_depth, 0.f, 1.f));
+    CV.push_back(RenderCVar::F("dg_particle_light", &ps_dg_particle_light, 0.f, 1.f)); // net718
+    CV.push_back(RenderCVar::F("dg_particle_light_gain", &ps_dg_particle_light_gain, 0.f, 4.f));
+    CV.push_back(RenderCVar::I("dg_particle_light_debug", &ps_dg_particle_light_debug, 0, 1));
+    CV.push_back(RenderCVar::I("dg_rcube_budget", &ps_dg_rcube_budget, 1, 16)); // net686
+    CV.push_back(RenderCVar::I("dg_rcube_debug", &ps_dg_rcube_debug, 0, 3)); // net686, net696: 3 - альбедо отражения
     CV.push_back(RenderCVar::F("dg_curtain", &ps_dg_curtain, 0.f, 10.f)); // net624
     CV.push_back(RenderCVar::F("dg_curtain_dist", &ps_dg_curtain_dist, 1.f, 40.f)); // net624
     CV.push_back(RenderCVar::I("dg_curtain_steps", &ps_dg_curtain_steps, 4, 64)); // net624

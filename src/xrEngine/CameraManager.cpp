@@ -167,7 +167,7 @@ void CCameraManager::OnEffectorReleased(SBaseEffector* e)
 void CCameraManager::UpdateFromCamera(const CCameraBase* C)
 {
     Update(C->vPosition, C->vDirection, C->vNormal, C->f_fov, C->f_aspect,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane, C->m_Flags.flags);
+        std::max(g_pGamePersistent->Environment().CurrentEnv.far_plane, psFarMin), C->m_Flags.flags);
 }
 
 void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N, float fFOV_Dest, float fASPECT_Dest,
@@ -214,7 +214,8 @@ void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N
             ++g_dg_fov_dest_changes;
         g_dg_fov_dest_last = fFOV_Dest;
     }
-    m_cam_info.fFov = m_cam_info.fFov * dst + fFOV_Dest * src;
+    // net700: поле зрения - сразу к цели (плавность даёт источник: прицел - по доле подъёма оружия), без доводки
+    m_cam_info.fFov = fFOV_Dest;
     m_cam_info.fNear = VIEWPORT_NEAR;
     m_cam_info.fFar = m_cam_info.fFar * dst + fFAR_Dest * src;
     m_cam_info.fAspect = m_cam_info.fAspect * dst + (fASPECT_Dest * aspect) * src;

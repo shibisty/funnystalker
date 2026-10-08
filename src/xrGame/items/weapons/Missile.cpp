@@ -67,6 +67,10 @@ void CMissile::Load(LPCSTR section)
     m_vThrowDir = pSettings->r_fvector3(section, "throw_dir");
 
     m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
+    // net732: ближний бросок (ЛКМ) и упругость брошенной
+    m_fNearForce = READ_IF_EXISTS(pSettings, r_float, section, "force_near", 5.f);
+    m_fNearPitch = READ_IF_EXISTS(pSettings, r_float, section, "near_pitch_max", 0.17f);
+    m_fBounce = READ_IF_EXISTS(pSettings, r_float, section, "ph_bounce", 0.5f);
 }
 
 bool CMissile::net_Spawn(CSE_Abstract* DC)
@@ -479,6 +483,28 @@ void CMissile::Throw()
         m_fake_missile->m_fThrowForce = m_constpower ? m_fConstForce : m_fThrowForce;
     else
         m_fake_missile->m_fThrowForce = inventory_owner->missile_throw_force();
+    // net732: актёр - вдаль (net733: ЛКМ) одной силой force_max; под себя (ПКМ) - force_near, взгляд не выше near_pitch_max
+    // (рад) над горизонтом: падает в нескольких метрах впереди
+    if (m_throw_mode && smart_cast<CActor*>(H_Parent()))
+    {
+        if (m_throw_mode == 2)
+        {
+            m_fake_missile->m_fThrowForce = m_fNearForce;
+            Fvector d = m_throw_direction;
+            d.normalize_safe();
+            const float pitch = std::min(std::asin(std::clamp(d.y, -1.f, 1.f)), m_fNearPitch);
+            Fvector h;
+            h.set(d.x, 0.f, d.z);
+            if (h.square_magnitude() < 1e-6f)
+                h.set(0.f, 0.f, 1.f);
+            h.normalize();
+            d.set(h.x * _cos(pitch), _sin(pitch), h.z * _cos(pitch));
+            m_fake_missile->m_throw_direction = d;
+        }
+        else
+            m_fake_missile->m_fThrowForce = m_fMaxForce;
+        m_throw_mode = 0;
+    }
 
     m_fThrowForce = m_fMinForce;
 
@@ -542,10 +568,46 @@ void CMissile::Destroy()
         DestroyObject();
 }
 
+// net732: замах отменён (колесо мыши - смена оружия): в покой, не занят - инвентарь переключит слот
+bool CMissile::CancelThrow()
+{
+    const u32 st = GetState();
+    if (st != eThrowStart && st != eReady)
+        return false;
+    m_throw = false;
+    m_throw_mode = 0;
+    SwitchState(eIdle);
+    return true;
+}
+
 bool CMissile::Action(u16 cmd, u32 flags)
 {
     if (inherited::Action(cmd, flags))
         return true;
+
+    // net732: актёр - зажал - замах, отпустил - бросок; net733: ЛКМ - вдаль (одна сила), ПКМ - под себя.
+    // Пока зажата одна кнопка, вторая не действует
+    if ((cmd == kWPN_FIRE || cmd == kWPN_ZOOM) && smart_cast<CActor*>(H_Parent()))
+    {
+        const u8 mode = cmd == kWPN_FIRE ? 1 : 2; // net733: поменяны местами
+        if (flags & CMD_START)
+        {
+            if (GetState() == eIdle)
+            {
+                m_throw = false;
+                m_throw_mode = mode;
+                m_constpower = true;
+                SwitchState(eThrowStart);
+            }
+        }
+        else if (m_throw_mode == mode && (GetState() == eThrowStart || GetState() == eReady))
+        {
+            m_throw = true;
+            if (GetState() == eReady)
+                SwitchState(eThrow);
+        }
+        return true;
+    }
 
     switch (cmd)
     {
@@ -722,6 +784,7 @@ void CMissile::activate_physic_shell()
     //	m_pPhysicsShell->remove_ObjectContactCallback	(ExitContactCallback);
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
+    m_pPhysicsShell->set_bounce(m_fBounce); // net732: брошенная отскакивает, как мячик (Jolt)
 
     IKinematics* kinematics = smart_cast<IKinematics*>(Visual());
     VERIFY(kinematics);
@@ -766,7 +829,8 @@ u32 CMissile::ef_weapon_type() const
 bool CMissile::render_item_ui_query()
 {
     bool b_is_active_item = m_pInventory->ActiveItem() == this;
-    return b_is_active_item && (GetState() == eReady) && !m_throw && smart_cast<CActor*>(H_Parent());
+    // net733: индикатор силы броска не нужен - сила одна (net732)
+    return false && b_is_active_item && (GetState() == eReady) && !m_throw && smart_cast<CActor*>(H_Parent());
 }
 
 void CMissile::render_item_ui()

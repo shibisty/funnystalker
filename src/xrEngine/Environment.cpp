@@ -28,6 +28,9 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 ENGINE_API float psVisDistance = 1.f;
+// net688: дальняя плоскость вида не ближе (м): у погод ЗП far_plane 350 (x rs_vis_distance) - холмы за ~500 м
+// отсекались и «появлялись на глазах»; дымку вдали у DG даёт свой туман и атмосфера. 0 - как у погоды
+ENGINE_API float psFarMin = 0.f;
 static const float MAX_NOISE_FREQ = 0.03f;
 
 //#define WEATHER_LOGGING

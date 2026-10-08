@@ -24,6 +24,27 @@ float dg_fog_old_visibility( float d )
 	return 1.0 - saturate( 1.0 - ( 1.0 - fog ) / max( 1.0 - near_part, 1e-3 ) );
 }
 
+// net718: свет для частиц - сетка тумана считает в ячейке солнце с тенью каскадов и облаков, небо (под крышей -
+// слабее), фонари с тенью прожекторов; дым и пыль (обычное смешивание) - текстура как альбедо x свет точки.
+// Сложение (огонь, искры) и умножение - свои, не освещаются
+Texture3D<float4> s_dg_plight;
+uniform float4 dg_plight;	// x сила (0 - выкл.), y множитель, z отладка (1 - только свет)
+
+float4 dg_particle_light( float4 c, float4 hpos )
+{
+	if ( dg_plight.x <= 0.0 || dg_fog_mode.x < 0.5 || dg_fog_mode.x > 1.5 || hpos.w < 0.2 )
+		return c;
+	const float2 tc = hpos.xy * screen_res.zw;
+	const float fw = log( max( hpos.w, dg_fog.y ) / dg_fog.y ) * dg_fog.z - 0.5 / 64.0;
+	if ( fw > 1.0 )
+		return c;	// за краем сетки - как было
+	const float3 L = s_dg_plight.SampleLevel( smp_rtlinear, float3( tc, clamp( fw, 0.5 / 64.0, 1.0 - 0.5 / 64.0 ) ), 0 ).rgb * dg_plight.y;
+	if ( dg_plight.z > 0.5 )
+		return float4( L * 0.5, c.a );
+	c.rgb = lerp( c.rgb, c.rgb * L, dg_plight.x );
+	return c;
+}
+
 float4 dg_fog_apply( float4 c, float4 hpos )
 {
 	if ( !dg_fog_on() || hpos.w < 0.2 )

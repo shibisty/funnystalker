@@ -228,7 +228,25 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
     BOOL bStatic = !tgt_mtl->Flags.test(SGameMtl::flDynamic);
 
     // net410 (F3, doc/fx_plan.md): искры о металл, сколы бетона - частицы с отскоком по лучам Jolt
-    if (ShowMark)
+    // net724 (F4.1): в DG - GPU-частицы рендера (статика и динамика); взял рендер - частицы F3 не нужны.
+    // Ось разлёта - отражение выстрела, наполовину к нормали (как у F3)
+    bool gpu_fx = false;
+    if (ShowMark && !GEnv.isDedicatedServer)
+    {
+        Fvector n = vNormal;
+        if (n.square_magnitude() < 1e-8f)
+            n = particle_dir;
+        n.normalize_safe();
+        if (n.dotproduct(bullet->dir) > 0.f)
+            n.invert();
+        Fvector refl = bullet->dir;
+        refl.mad(n, -2.f * bullet->dir.dotproduct(n));
+        Fvector axis;
+        axis.add(refl, n).normalize_safe();
+        const float power = bullet->max_speed > 0.f ? bullet->speed / bullet->max_speed : 1.f;
+        gpu_fx = GEnv.Render->impact_particles(vEnd, axis, bullet->wallmark_size * (0.5f + 0.5f * power), target_material);
+    }
+    if (ShowMark && !gpu_fx)
         fx::spawn_impact(target_material, vEnd, particle_dir, bullet->dir,
             bullet->max_speed > 0.f ? bullet->speed / bullet->max_speed : 1.f);
 

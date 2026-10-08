@@ -103,6 +103,12 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
         }
     }
 
+    // net700: первая пуля очереди актёра (автомат, пистолет; не дробь) - в центр экрана, дальше разброс как есть
+    extern int g_wpn_first_shot_center;
+    if (m_center_shot && g_wpn_first_shot_center && l_cartridge.param_s.buckShot <= 1 && H_Parent() &&
+        smart_cast<CActor*>(H_Parent()))
+        fire_disp = 0.f;
+
     bool SendHit = SendHitAllowed(H_Parent());
     //выстерлить пулю (с учетом возможной стрельбы дробью)
     for (int i = 0; i < l_cartridge.param_s.buckShot; ++i)

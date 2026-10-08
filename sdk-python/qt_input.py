@@ -469,7 +469,14 @@ class InputBridge(QObject):
             self._button(event, False)
         elif t == QEvent.Type.Wheel:
             d = event.angleDelta()
-            dx, dy = d.x() // 120, d.y() // 120
+            # net733: копим доли щелчка (тачпад, мышь с мелким шагом дают < 120 - целочисленное деление вниз давало
+            # 0 для прокрутки вверх и -1 для вниз); шаг - целое число щелчков к нулю
+            self._wheel_acc_x = getattr(self, "_wheel_acc_x", 0) + d.x()
+            self._wheel_acc_y = getattr(self, "_wheel_acc_y", 0) + d.y()
+            dx = int(self._wheel_acc_x / 120)
+            dy = int(self._wheel_acc_y / 120)
+            self._wheel_acc_x -= dx * 120
+            self._wheel_acc_y -= dy * 120
             # Подстраховка: с зажатым модификатором Windows и Qt в некоторых
             # сочетаниях отдают прокрутку по горизонтальной оси. Для нас ось
             # одна, так что если по вертикали пусто - берём горизонталь.

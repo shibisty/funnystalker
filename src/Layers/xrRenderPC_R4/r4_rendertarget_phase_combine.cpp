@@ -115,6 +115,21 @@ struct WaterGrid
 };
 WaterGrid g_water;
 
+// net737: силовые поля кадра (тела, аномалии) - забираются один раз за кадр: туман (D1) и частицы (A2)
+float g_dg_fields[32 * 12];
+u32 g_dg_field_n{};
+u32 g_dg_field_frame{~0u};
+u32 dg_fields_frame()
+{
+    const u32 fr = RHost().Frame().dwFrame;
+    if (fr != g_dg_field_frame)
+    {
+        g_dg_field_frame = fr;
+        g_dg_field_n = RImplementation.dg_field_take(g_dg_fields, 32);
+    }
+    return g_dg_field_n;
+}
+
 Fvector2 water_probe(const CDB::MODEL* model, float cx, float cz, float top)
 {
     static const Fvector2 offs[4] = {{0.25f, 0.25f}, {0.75f, 0.25f}, {0.25f, 0.75f}, {0.75f, 0.75f}};
@@ -214,6 +229,9 @@ struct ProbeTodo // net637
 struct ProbeEntry
 {
     float tint[4]; // net685: rgb - оттенок отражённого (альбедо / яркость), w - средняя яркость альбедо стен
+    // net689: видимость (окружение E3); net690: дальность каждого из 16 лучей зонда (было - среднее по 6 сторонам: в
+    // стороне с проёмом среднее уходило за стену, видео 07.10 20:40 - «протечки на расстоянии»)
+    float vis[kPrRays];
     float sun[4];
     float sky[4];
     float la[4]; // net633: свет источников - a.rgb
@@ -224,7 +242,7 @@ struct ProbeEntry
     bool light_stale;
     u32 mark; // net635: кадр последней пометки источником (пометка во время задачи не теряется)
     // net636: показ - плавно к расчёту (sun, sky, la, lb подряд), fade - проявление нового (0..1), pending - в задаче
-    float show[20]; // net685: + tint
+    float show[20 + kPrRays]; // net685: + tint; net689/690: + дальности лучей
     float fade;
     bool pending;
     bool anim; // net638: цель сменилась - показ ещё перетекает
@@ -271,6 +289,7 @@ struct ProbeGrid
     float la[kPrN * 4]{};
     float lb[kPrN * 4]{};
     float tint[kPrN * 4]{}; // net685
+    float vis0[kPrN * 4]{}, vis1[kPrN * 4]{}, vis2[kPrN * 4]{}, vis3[kPrN * 4]{}; // net689, net690
     float info[kPrN * 2]{};
     Fvector origin[kPrCas]{}; // net637: по каскадам
     Ivector corner[kPrCas]{{INT_MAX, 0, 0}, {INT_MAX, 0, 0}};
@@ -376,12 +395,12 @@ int probe_index(int c, const Ivector& o) // net637: индекс в тексту
 }
 
 // net633: зонды в радиусе источника - к пересчёту
-void probe_mark(const Fvector& p, float range)
+void probe_mark(const Fvector& p, float range, float reach = kPrLightReach) // net686: reach - запас (источник - 6 м)
 {
     for (int c = 0; c < kPrCas; ++c)
     {
         const float st = kPrSteps[c];
-        const float r = range + kPrLightReach + (c ? st : 0.f);
+        const float r = range + reach + (c ? st : 0.f);
         const int x0 = iFloor((p.x - r) / st), x1 = iFloor((p.x + r) / st);
         const int y0 = iFloor((p.y - r) / st), y1 = iFloor((p.y + r) / st);
         const int z0 = iFloor((p.z - r) / st), z1 = iFloor((p.z + r) / st);
@@ -519,9 +538,11 @@ ProbeEntry probe_compute(ProbeJob& j, const Fvector& c, float range)
     u32 hits = 0, backs = 0;
     Fvector tint_n{}; // net685
     float tint_d = 0.f, alb_sum = 0.f;
+    u32 ray_i = 0; // net690
     for (const Fvector& d : g_probe.dirs)
     {
         xrc.ray_query(CDB::OPT_ONLYNEAREST, model, c, d, range);
+        e.vis[ray_i++] = xrc.r_count() ? xrc.r_begin()->range : range; // net690: дальность луча (промах - предел)
         if (!xrc.r_count())
             continue;
         const CDB::RESULT& r = *xrc.r_begin();
@@ -795,8 +816,10 @@ void albedo_learn(const CDB::MODEL* model, const float* data, u32 n, u32 tag, u3
         }
         g_alb.dirty = true;
     }
-    for (const Fvector& p : marks) // зонды у новых стен - пересчитать (в цвете)
-        probe_mark(p, 0.f);
+    // net686: зонды у новых стен - пересчитать (в цвете), только ближние 2 м: с запасом источника (6 м) пометки давали
+    // 10-22 тыс. пересчётов за 5 с (лог 07.10 19:03, «by lights»), пока учатся новые треугольники
+    for (const Fvector& p : marks)
+        probe_mark(p, 2.f, 0.f);
 }
 
 // net685: каждый кадр - запуск сбора и разбор готового
@@ -927,6 +950,7 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
                 std::memcpy(d.la, e.la, sizeof(e.la));
                 std::memcpy(d.lb, e.lb, sizeof(e.lb));
                 std::memcpy(d.tint, e.tint, sizeof(e.tint)); // net685
+                std::memcpy(d.vis, e.vis, sizeof(e.vis)); // net689
                 std::memcpy(d.info, e.info, sizeof(e.info));
                 d.to_sun = e.to_sun;
                 d.albedo = e.albedo;
@@ -940,6 +964,7 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
                     std::memcpy(d.show + 8, e.la, sizeof(e.la));
                     std::memcpy(d.show + 12, e.lb, sizeof(e.lb));
                     std::memcpy(d.show + 16, e.tint, sizeof(e.tint)); // net685
+                    std::memcpy(d.show + 20, e.vis, sizeof(e.vis)); // net689
                     d.fade = 0.f;
                 }
             }
@@ -1116,6 +1141,10 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
                 std::memset(g_probe.la + i * 4, 0, sizeof(float) * 4);
                 std::memset(g_probe.lb + i * 4, 0, sizeof(float) * 4);
                 std::memset(g_probe.tint + i * 4, 0, sizeof(float) * 4); // net685
+                std::memset(g_probe.vis0 + i * 4, 0, sizeof(float) * 4); // net689
+                std::memset(g_probe.vis1 + i * 4, 0, sizeof(float) * 4);
+                std::memset(g_probe.vis2 + i * 4, 0, sizeof(float) * 4);
+                std::memset(g_probe.vis3 + i * 4, 0, sizeof(float) * 4); // net690
                 g_probe.info[i * 2] = g_probe.info[i * 2 + 1] = 0.f;
             }
             continue;
@@ -1126,9 +1155,9 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
         if (moving)
         {
             e->fade = std::min(e->fade + k, 1.f);
-            const float* tgt[5] = {e->sun, e->sky, e->la, e->lb, e->tint}; // net685: + tint
+            const float* tgt[9] = {e->sun, e->sky, e->la, e->lb, e->tint, e->vis, e->vis + 4, e->vis + 8, e->vis + 12}; // net685, net689/690
             bool left = false;
-            for (int b = 0; b < 5; ++b)
+            for (int b = 0; b < 9; ++b)
                 for (int q = 0; q < 4; ++q)
                 {
                     float& s = e->show[b * 4 + q];
@@ -1149,6 +1178,10 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
         std::memcpy(g_probe.la + i * 4, e->show + 8, sizeof(float) * 4);
         std::memcpy(g_probe.lb + i * 4, e->show + 12, sizeof(float) * 4);
         std::memcpy(g_probe.tint + i * 4, e->show + 16, sizeof(float) * 4); // net685
+        std::memcpy(g_probe.vis0 + i * 4, e->show + 20, sizeof(float) * 4); // net689
+        std::memcpy(g_probe.vis1 + i * 4, e->show + 24, sizeof(float) * 4);
+        std::memcpy(g_probe.vis2 + i * 4, e->show + 28, sizeof(float) * 4);
+        std::memcpy(g_probe.vis3 + i * 4, e->show + 32, sizeof(float) * 4); // net690
         g_probe.info[i * 2] = e->info[0] > 0.5f ? e->fade : -1.f;
         g_probe.info[i * 2 + 1] = e->info[1];
     }
@@ -1157,12 +1190,386 @@ bool probe_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 b
     g_probe.ms = std::max(g_probe.ms * 0.95f, t.GetElapsed_sec() * 1000.f);
     return dirty;
 }
+
+// net686: локальные кубы отражений (окружение E2). Сетка 8 x 3 x 8 ячеек (4 x 3 x 4 м) у камеры, в ячейке - куб 16 x 16 x 6
+// из её центра: лучи по статике, в попадании - альбедо (E1) x солнце с тенью / небо / источники (передачи, цвета - в
+// шейдере каждый кадр), промах - небо (доля). Бокс параллакса - по точкам попаданий. Слот - по ячейке мира по модулю
+// сетки (сдвиг камеры не переливает массив). Считает фоновая задача (как зонды), по dg_rcube_budget кубов
+constexpr int kRcW = 8, kRcH = 3, kRcRes = 16, kRcLights = 4;
+constexpr float kRcStep = 4.f, kRcStepY = 3.f, kRcRange = 30.f;
+constexpr int kRcSlots = kRcW * kRcW * kRcH, kRcTexels = kRcRes * kRcRes;
+constexpr size_t kRcSlotFloats = size_t(4) * 6 * kRcTexels * 4; // net695: + альбедо (передачи - без него)
+struct RcSlot
+{
+    u64 key{~0ull};
+    Fvector center{}; // net695: центр куба (для захвата)
+    u8 cap_faces{}; // net695: захвачено граней G-буфера (E4) для этого ключа
+    Fvector to_sun{};
+    float albedo{-1.f};
+    float time{};
+    bool pending{};
+};
+struct RcTodo
+{
+    int slot;
+    u64 key;
+    Fvector c;
+};
+struct RcJob
+{
+    xr_vector<RcTodo> todo;
+    xr_vector<float> out; // todo x kRcSlotFloats
+    xr_vector<float> meta; // todo x 12
+    xr_vector<ProbeLight> lights;
+    const CDB::MODEL* model{};
+    Fvector to_sun{};
+    float albedo{}, sign{1.f};
+    float ms{};
+    Task* task{};
+    std::atomic_bool busy{};
+    xrXRC xrc{"dg rcube job"};
+};
+struct RcState
+{
+    const void* model{};
+    RcSlot slot[kRcSlots];
+    xr_vector<float> data; // kRcSlots x kRcSlotFloats
+    float meta[kRcSlots * 12]{};
+    xr_vector<unsigned> upload;
+    xr_vector<unsigned> cap_ready; // net695: слоты, у которых захват закончен (к заливке меты в этом кадре)
+    Fvector dirs[6 * kRcTexels]{};
+    bool dirs_ready{};
+    u32 computed{};
+    float job_ms{}, log_time{};
+    RcJob job;
+};
+RcState g_rcube;
+
+void rc_wait()
+{
+    if (g_rcube.job.task && g_rcube.job.busy.load(std::memory_order_acquire))
+        TaskScheduler->Wait(*g_rcube.job.task);
+    g_rcube.job.task = nullptr;
+    g_rcube.job.busy.store(false, std::memory_order_release);
+}
+
+int rc_mod(int a, int m)
+{
+    const int r = a % m;
+    return r < 0 ? r + m : r;
+}
+
+void rc_compute(RcJob& j, const RcTodo& td, float* out, float* meta)
+{
+    const CDB::MODEL* model = j.model;
+    xrXRC& xrc = j.xrc;
+    const Fvector& c = td.c;
+    const ProbeLight* near_l[kRcLights];
+    u32 nl = 0;
+    {
+        float near_w[kRcLights];
+        for (const ProbeLight& l : j.lights)
+        {
+            const float d = l.pos.distance_to(c);
+            if (d > l.range + kRcRange * 0.5f)
+                continue;
+            const float w = std::max(l.color.x, std::max(l.color.y, l.color.z)) * l.range / (d + 1.f);
+            u32 k = nl < kRcLights ? nl++ : kRcLights;
+            if (k == kRcLights)
+            {
+                u32 m = 0;
+                for (u32 q = 1; q < kRcLights; ++q)
+                    if (near_w[q] < near_w[m])
+                        m = q;
+                if (near_w[m] >= w)
+                    continue;
+                k = m;
+            }
+            near_l[k] = &l;
+            near_w[k] = w;
+        }
+    }
+    Fvector bmin = c, bmax = c;
+    u32 backs = 0;
+    for (int f = 0; f < 6; ++f)
+        for (int t = 0; t < kRcTexels; ++t)
+        {
+            const Fvector& d = g_rcube.dirs[f * kRcTexels + t];
+            float* s0 = out + (size_t(0 * 6 + f) * kRcTexels + t) * 4;
+            float* s1 = out + (size_t(1 * 6 + f) * kRcTexels + t) * 4;
+            float* s2 = out + (size_t(2 * 6 + f) * kRcTexels + t) * 4;
+            float* s3 = out + (size_t(3 * 6 + f) * kRcTexels + t) * 4; // net695: альбедо попадания
+            s0[0] = s0[1] = s0[2] = s1[0] = s1[1] = s1[2] = s2[0] = s2[1] = s2[2] = s2[3] = 0.f;
+            s3[0] = s3[1] = s3[2] = s3[3] = 0.f;
+            s0[3] = 0.f;
+            s1[3] = kRcRange;
+            xrc.ray_query(CDB::OPT_ONLYNEAREST, model, c, d, kRcRange);
+            if (!xrc.r_count())
+            {
+                s0[3] = 1.f; // промах - небо
+                Fvector e;
+                e.mad(c, d, kRcRange * 0.5f);
+                bmin.min(e);
+                bmax.max(e);
+                continue;
+            }
+            const CDB::RESULT& r = *xrc.r_begin();
+            const u32 tri_id = u32(r.id);
+            const float dist = r.range;
+            Fvector N;
+            N.mknormal(r.verts[0], r.verts[1], r.verts[2]);
+            N.mul(j.sign);
+            Fvector hit;
+            hit.mad(c, d, dist);
+            bmin.min(hit);
+            bmax.max(hit);
+            s1[3] = dist;
+            if (N.dotproduct(d) > 0.f)
+            {
+                ++backs;
+                continue;
+            }
+            Fvector hp;
+            hp.mad(hit, N, 0.05f);
+            const Fvector alb = albedo_at(model, tri_id, j.albedo);
+            s3[0] = alb.x, s3[1] = alb.y, s3[2] = alb.z, s3[3] = 1.f;
+            // net695: передачи без альбедо (альбедо - отдельно: ЦП или захват G-буфера)
+            if (const float ndl = N.dotproduct(j.to_sun); ndl > 0.f)
+            {
+                xrc.ray_query(CDB::OPT_ONLYFIRST, model, hp, j.to_sun, 300.f);
+                if (!xrc.r_count())
+                    s0[0] = s0[1] = s0[2] = ndl;
+            }
+            if (N.y > -0.5f)
+            {
+                Fvector up{N.x, N.y + 1.f, N.z};
+                up.normalize_safe();
+                xrc.ray_query(CDB::OPT_ONLYFIRST, model, hp, up, 60.f);
+                if (!xrc.r_count())
+                {
+                    const float k = 0.5f + 0.5f * N.y;
+                    s1[0] = s1[1] = s1[2] = k;
+                }
+            }
+            for (u32 li = 0; li < nl; ++li)
+            {
+                const ProbeLight& l = *near_l[li];
+                Fvector v;
+                v.sub(l.pos, hp);
+                const float d2 = v.square_magnitude();
+                const float r2 = l.range * l.range;
+                if (d2 >= r2 || d2 < 1e-4f)
+                    continue;
+                const float dl = _sqrt(d2);
+                v.div(dl);
+                const float ndl = N.dotproduct(v);
+                if (ndl <= 0.f)
+                    continue;
+                float k = (1.f - d2 / r2) * ndl;
+                if (l.cos_half > -1.5f)
+                {
+                    const float cs = -v.dotproduct(l.dir);
+                    k *= std::clamp((cs - l.cos_half) / std::max(1.f - l.cos_half, 0.05f) * 4.f, 0.f, 1.f);
+                }
+                if (k < 1e-3f)
+                    continue;
+                if (dl > 0.4f)
+                {
+                    xrc.ray_query(CDB::OPT_ONLYFIRST, model, hp, v, dl - 0.3f);
+                    if (xrc.r_count())
+                        continue;
+                }
+                s2[0] += l.color.x * k;
+                s2[1] += l.color.y * k;
+                s2[2] += l.color.z * k;
+            }
+        }
+    const bool valid = backs * 4 <= u32(6 * kRcTexels); // центр в стене - не годен
+    meta[0] = c.x, meta[1] = c.y, meta[2] = c.z, meta[3] = valid ? 1.f : 0.f;
+    meta[4] = bmin.x - 0.05f, meta[5] = bmin.y - 0.05f, meta[6] = bmin.z - 0.05f, meta[7] = 0.f;
+    meta[8] = bmax.x + 0.05f, meta[9] = bmax.y + 0.05f, meta[10] = bmax.z + 0.05f, meta[11] = 0.f;
+}
+
+// основной поток: итог задачи - в слоты (к заливке), новая задача - ближние ячейки без куба, затем пересвет по солнцу
+void rc_update(const Fvector& cam, const Fvector& to_sun, float albedo, u32 budget)
+{
+    const CDB::MODEL* model = RHost().ObjectSpace().GetStaticModel();
+    g_rcube.upload.clear();
+    g_rcube.upload.insert(g_rcube.upload.end(), g_rcube.cap_ready.begin(), g_rcube.cap_ready.end()); // net695
+    g_rcube.cap_ready.clear();
+    if (!model)
+        return;
+    if (model != g_rcube.model)
+    {
+        rc_wait();
+        g_rcube.model = model;
+        for (RcSlot& s : g_rcube.slot)
+            s = RcSlot{};
+        std::memset(g_rcube.meta, 0, sizeof(g_rcube.meta));
+        g_rcube.data.assign(size_t(kRcSlots) * kRcSlotFloats, 0.f);
+        for (unsigned k = 0; k < unsigned(kRcSlots); ++k)
+            g_rcube.upload.push_back(k);
+    }
+    if (!g_rcube.dirs_ready)
+    {
+        g_rcube.dirs_ready = true;
+        for (int f = 0; f < 6; ++f)
+            for (int y = 0; y < kRcRes; ++y)
+                for (int x = 0; x < kRcRes; ++x)
+                {
+                    const float u = (float(x) + 0.5f) / kRcRes * 2.f - 1.f, v = (float(y) + 0.5f) / kRcRes * 2.f - 1.f;
+                    Fvector d;
+                    switch (f) // грани D3D: +X, -X, +Y, -Y, +Z, -Z
+                    {
+                    case 0: d.set(1.f, -v, -u); break;
+                    case 1: d.set(-1.f, -v, u); break;
+                    case 2: d.set(u, 1.f, v); break;
+                    case 3: d.set(u, -1.f, -v); break;
+                    case 4: d.set(u, -v, 1.f); break;
+                    default: d.set(-u, -v, -1.f); break;
+                    }
+                    g_rcube.dirs[f * kRcTexels + y * kRcRes + x] = d.normalize();
+                }
+    }
+    RcJob& j = g_rcube.job;
+    const float now = RHost().Frame().fTimeGlobal;
+    if (j.task && !j.busy.load(std::memory_order_acquire))
+    {
+        j.task = nullptr;
+        if (j.model == model)
+            for (size_t i = 0; i < j.todo.size(); ++i)
+            {
+                const RcTodo& td = j.todo[i];
+                RcSlot& s = g_rcube.slot[td.slot];
+                s.pending = false;
+                if (s.key != td.key)
+                    continue;
+                std::memcpy(g_rcube.data.data() + size_t(td.slot) * kRcSlotFloats, j.out.data() + i * kRcSlotFloats,
+                    kRcSlotFloats * sizeof(float));
+                std::memcpy(g_rcube.meta + td.slot * 12, j.meta.data() + i * 12, 12 * sizeof(float));
+                s.center = td.c; // net695
+                g_rcube.meta[td.slot * 12 + 7] = s.cap_faces >= 6 ? 1.f : 0.f; // захват жив, пока ключ тот же
+                s.to_sun = j.to_sun;
+                s.albedo = j.albedo;
+                s.time = now;
+                g_rcube.upload.push_back(unsigned(td.slot));
+                ++g_rcube.computed;
+            }
+        g_rcube.job_ms = std::max(g_rcube.job_ms * 0.95f, j.ms);
+    }
+    if (j.task)
+        return;
+    // кандидаты: новые ячейки - по дальности; затем устаревшие по солнцу/альбедо или старше 60 с
+    struct Cand
+    {
+        int slot;
+        u64 key;
+        Fvector c;
+        float score;
+    };
+    static xr_vector<Cand> cand;
+    cand.clear();
+    const int cx = iFloor(cam.x / kRcStep) - kRcW / 2, cy = iFloor(cam.y / kRcStepY) - 1, cz = iFloor(cam.z / kRcStep) - kRcW / 2;
+    for (int y = 0; y < kRcH; ++y)
+        for (int z = 0; z < kRcW; ++z)
+            for (int x = 0; x < kRcW; ++x)
+            {
+                const int wx = cx + x, wy = cy + y, wz = cz + z;
+                const int sl = rc_mod(wx, kRcW) + rc_mod(wy, kRcH) * kRcW + rc_mod(wz, kRcW) * kRcW * kRcH;
+                const u64 key = probe_key(0, wx, wy, wz);
+                const Fvector c{(float(wx) + 0.5f) * kRcStep, (float(wy) + 0.5f) * kRcStepY, (float(wz) + 0.5f) * kRcStep};
+                const RcSlot& s = g_rcube.slot[sl];
+                if (s.pending)
+                    continue;
+                const float d = c.distance_to(cam);
+                if (s.key != key)
+                    cand.push_back({sl, key, c, d});
+                else if (s.to_sun.dotproduct(to_sun) < 0.9994f || s.albedo != albedo || now - s.time > 60.f)
+                    cand.push_back({sl, key, c, 1000.f + d});
+            }
+    if (cand.empty())
+        return;
+    std::sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.score < b.score; });
+    j.todo.clear();
+    for (const Cand& cd : cand)
+    {
+        if (j.todo.size() >= budget)
+            break;
+        RcSlot& s = g_rcube.slot[cd.slot];
+        if (s.key != cd.key) // net695: новая ячейка - захват заново
+        {
+            s.cap_faces = 0;
+            g_rcube.meta[cd.slot * 12 + 7] = 0.f;
+        }
+        s.key = cd.key;
+        s.pending = true;
+        j.todo.push_back({cd.slot, cd.key, cd.c});
+    }
+    j.out.resize(j.todo.size() * kRcSlotFloats);
+    j.meta.resize(j.todo.size() * 12);
+    j.lights = g_probe.lights;
+    j.model = model;
+    j.to_sun = to_sun;
+    j.albedo = albedo;
+    j.sign = g_probe.sign;
+    j.busy.store(true, std::memory_order_release);
+    j.task = &TaskManager::AddTask([] {
+        RcJob& jb = g_rcube.job;
+        CTimer jt;
+        jt.Start();
+        for (size_t i = 0; i < jb.todo.size(); ++i)
+            rc_compute(jb, jb.todo[i], jb.out.data() + i * kRcSlotFloats, jb.meta.data() + i * 12);
+        jb.ms = jt.GetElapsed_sec() * 1000.f;
+        jb.busy.store(false, std::memory_order_release);
+    });
+}
 } // namespace
+
+// net695: захват G-буфера кубов (E4, CRender::dg_capture) - следующая грань: ближайший к камере годный куб, у которого
+// захвачено меньше 6 граней. Центр - тот же, что у лучей E2 (направления текселей совпадают)
+bool dg_rcube_capture_next(const Fvector& cam, int& slot, int& face, Fvector& center)
+{
+    if (g_rcube.data.empty())
+        return false;
+    int best = -1;
+    float bd = flt_max;
+    for (int k = 0; k < kRcSlots; ++k)
+    {
+        const RcSlot& s = g_rcube.slot[k];
+        if (s.key == ~0ull || s.cap_faces >= 6 || g_rcube.meta[k * 12 + 3] < 0.5f ||
+            !s.center.similar(Fvector{g_rcube.meta[k * 12], g_rcube.meta[k * 12 + 1], g_rcube.meta[k * 12 + 2]}, 0.01f))
+            continue;
+        const float d = s.center.distance_to_sqr(cam);
+        if (d < bd)
+            bd = d, best = k;
+    }
+    if (best < 0)
+        return false;
+    slot = best;
+    face = g_rcube.slot[best].cap_faces;
+    center = g_rcube.slot[best].center;
+    return true;
+}
+void dg_rcube_capture_done(int slot, int face, const Fvector& center)
+{
+    if (slot < 0 || slot >= kRcSlots)
+        return;
+    RcSlot& s = g_rcube.slot[slot];
+    if (s.cap_faces != face || !s.center.similar(center, 0.01f))
+        return; // слот за это время сменил ячейку
+    if (++s.cap_faces >= 6)
+    {
+        g_rcube.meta[slot * 12 + 7] = 1.f;
+        g_rcube.cap_ready.push_back(unsigned(slot));
+    }
+}
+u32 dg_rcube_slots() { return kRcSlots; }
 
 // net635: выгрузка уровня ждёт фоновую задачу зондов (r2_loader)
 void dg_probe_wait()
 {
     probe_wait();
+    rc_wait(); // net686
     albedo_save(); // net685
     g_alb.model = nullptr; // новый уровень - загрузить свой кэш (адрес модели может совпасть)
 }
@@ -1553,6 +1960,7 @@ void CRenderTarget::dg_fog_dispatch()
         return;
     m_dg_fog_frame = frame;
     g_dg_fog_ready = false;
+    g_dg_plight_ready = false; // net718
     g_dg_epi_ready = false; // net583
     if (!(RImplementation.o.dg_gbuffer && ps_dg_fog && !RHost().OnRenderPPUI_query() && t_dg_fog._get()))
         return;
@@ -1750,6 +2158,17 @@ void CRenderTarget::dg_fog_dispatch()
             f.noise_offset[2] = s_wind_shift.z;
             f.noise_size = ps_dg_fog_noise_size;
             f.noise = ps_dg_fog_noise;
+            // net737 (D1): подвижный туман - тела раздвигают, аномалии закручивают; объём сносит тот же ветер, что шум
+            f.move = ps_dg_fog_move;
+            if (f.move > 0.f)
+            {
+                f.field_count = dg_fields_frame();
+                f.fields = f.field_count ? g_dg_fields : nullptr;
+                f.dt = dt;
+                f.move_wind[0] = dir.x * env.wind_velocity * ps_dg_fog_wind;
+                f.move_wind[1] = 0.05f * ps_dg_fog_wind;
+                f.move_wind[2] = dir.z * env.wind_velocity * ps_dg_fog_wind;
+            }
         }
         f.res = unsigned(std::clamp(ps_dg_fog_res, 0, 2)); // net517
         f.debug = ps_dg_fog_debug; // net518
@@ -1782,6 +2201,16 @@ void CRenderTarget::dg_fog_dispatch()
                 t_dg_fog->surface_set(static_cast<ID3DBaseTexture*>(tex));
             _RELEASE(cur);
             g_dg_fog_ready = true;
+            // net718: свет сетки для частиц -> $user$dg_plight
+            g_dg_plight_ready = false;
+            if (ID3D11Resource* pl = dg::fog_particle_light(); pl && t_dg_plight._get())
+            {
+                ID3DBaseTexture* cp = t_dg_plight->surface_get();
+                if (cp != pl)
+                    t_dg_plight->surface_set(static_cast<ID3DBaseTexture*>(pl));
+                _RELEASE(cp);
+                g_dg_plight_ready = true;
+            }
             // net583: эпиполярные лучи кадра -> $user$dg_epi (сборка 1 и небо)
             g_dg_epi_ready = false;
             if (ID3D11Resource* epi = dg::epipolar_result(); epi && t_dg_epi._get())
@@ -2046,7 +2475,9 @@ void CRenderTarget::phase_combine()
             Fmatrix m_rain;
             m_rain.mul(g_dg_rain_proj, RHost().View().mInvView);
             RCache.set_c("m_dg_rain", m_rain);
-            const bool on = g_dg_rain_valid && ps_dg_curtain > 0.f && g_dg_rain_now > 0.02f && ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
+            // net735: при капели GPU-частицами (dg_rain_drips) процедурная завеса не нужна
+            const bool on = g_dg_rain_valid && ps_dg_curtain > 0.f && g_dg_rain_now > 0.02f && ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) &&
+                !(ps_dg_rain_drips > 0.f && ps_dg_rain_drops > 0.f);
             RCache.set_c("dg_curtain", on ? ps_dg_curtain : 0.f, g_dg_rain_now, std::fmod(RHost().Frame().fTimeGlobal, 1000.f),
                 std::max(ps_dg_curtain_dist, 1.f));
             RCache.set_c("dg_curtain2", fogclr.x, fogclr.y, fogclr.z, float(std::clamp(ps_dg_curtain_steps, 4, 64)));
@@ -2122,6 +2553,11 @@ void CRenderTarget::phase_combine()
             g.la = g_probe.la; // net633
             g.lb = g_probe.lb;
             g.tint = g_probe.tint; // net685
+            g.vis0 = g_probe.vis0; // net689
+            g.vis1 = g_probe.vis1;
+            g.vis2 = g_probe.vis2;
+            g.vis3 = g_probe.vis3; // net690
+            g.vis_on = ps_dg_probe_vis > 0;
             g.light_strength = ps_dg_probe_lights;
             g.dirty = dirty;
             g.w = kPrW;
@@ -2150,6 +2586,83 @@ void CRenderTarget::phase_combine()
             if (dg::probes(g))
                 RCache.Invalidate();
             albedo_frame(*this, g_probe.model ? static_cast<const CDB::MODEL*>(g_probe.model) : nullptr); // net685
+            // net686: кубы отражений (окружение E2)
+            if (ps_dg_rcube > 0.f)
+            {
+                rc_update(view.vCameraPosition, to_sun, ps_dg_probe_albedo, u32(std::clamp(ps_dg_rcube_budget, 1, 16)));
+                if (!g_rcube.data.empty())
+                {
+                    dg::RCubeInputs rc;
+                    rc.color = rt_Generic_0_r->pSurface;
+                    rc.position = rt_Position->pSurface;
+                    rc.normal = rt_Normal->pSurface;
+                    rc.albedo = rt_Color->pSurface;
+                    std::memcpy(rc.proj, g.proj, sizeof(rc.proj));
+                    std::memcpy(rc.inv_view, g.inv_view, sizeof(rc.inv_view));
+                    rc.slots = kRcSlots;
+                    rc.res = kRcRes;
+                    rc.data = g_rcube.data.data();
+                    rc.upload = g_rcube.upload.data();
+                    rc.upload_count = u32(g_rcube.upload.size());
+                    // net696: при dg_rcube_capture 0 шейдер не берёт захваченное альбедо (флаг meta[7] гасим в копии)
+                    static float meta_send[kRcSlots * 12];
+                    std::memcpy(meta_send, g_rcube.meta, sizeof(meta_send));
+                    if (ps_dg_rcube_capture <= 0)
+                        for (u32 k = 0; k < kRcSlots; ++k)
+                            meta_send[k * 12 + 7] = 0.f;
+                    rc.meta = meta_send;
+                    rc.grid[0] = kRcStep;
+                    rc.grid[1] = kRcStepY;
+                    rc.grid[2] = float(kRcW);
+                    rc.grid[3] = float(kRcH);
+                    std::memcpy(rc.sun_color, g.sun_color, sizeof(rc.sun_color));
+                    std::memcpy(rc.sky_color, g.sky_color, sizeof(rc.sky_color));
+                    rc.strength = ps_dg_rcube;
+                    rc.rough0 = ps_dg_pbr_rough0;
+                    rc.rough1 = ps_dg_pbr_rough1;
+                    rc.gloss = ps_dg_ssr_gloss;
+                    rc.metal = ps_dg_pbr ? ps_dg_pbr_metal : 0.f;
+                    rc.debug = float(ps_dg_rcube_debug);
+                    // net699 (E4.3): свет захвата на GPU - каскады солнца кадра, как у тумана
+                    rc.gpu_light = ps_dg_rcube_gpu > 0 && ps_dg_rcube_capture > 0;
+                    if (rc.gpu_light && !RImplementation.o.oldshadowcascades && rt_smap_depth._get())
+                    {
+                        rc.smap = rt_smap_depth->pSurface;
+                        rc.cascades = R__NUM_SUN_CASCADES;
+                        const Fmatrix tex_adjust = {
+                            0.5f, 0.0f, 0.0f, 0.0f,
+                            0.0f, -0.5f, 0.0f, 0.0f,
+                            0.0f, 0.0f, 1.0f, 0.0f,
+                            0.5f, 0.5f, 0.0f, 1.0f};
+                        for (u32 c = 0; c < R__NUM_SUN_CASCADES && c < 4; ++c)
+                        {
+                            Fmatrix m;
+                            m.mul(tex_adjust, RImplementation.r_sun.m_sun_cascades[c].xform); // мир -> каскад -> uv
+                            std::memcpy(rc.shadow + c * 16, &m, sizeof(float) * 16);
+                        }
+                        const Fvector& sd = RHost().Environment().Descriptor().sun_dir;
+                        rc.sun_dir[0] = sd.x;
+                        rc.sun_dir[1] = sd.y;
+                        rc.sun_dir[2] = sd.z;
+                    }
+                    if (dg::rcubes(rc))
+                        RCache.Invalidate();
+                }
+                if (ps_dg_rcube_debug && RHost().Frame().fTimeGlobal - g_rcube.log_time > 5.f)
+                {
+                    g_rcube.log_time = RHost().Frame().fTimeGlobal;
+                    u32 valid = 0, captured = 0;
+                    for (int k = 0; k < kRcSlots; ++k)
+                    {
+                        valid += g_rcube.meta[k * 12 + 3] > 0.5f ? 1 : 0;
+                        captured += g_rcube.meta[k * 12 + 7] > 0.5f ? 1 : 0; // net695
+                    }
+                    Msg("~ dg: rcubes: computed %u in 5 s, valid %u of %d, captured %u, job %.2f ms (peak, background)",
+                        g_rcube.computed, valid, kRcSlots, captured, g_rcube.job_ms);
+                    g_rcube.computed = 0;
+                    g_rcube.job_ms = 0.f;
+                }
+            }
             const float now = RHost().Frame().fTimeGlobal;
             if (ps_dg_probe_debug && now - g_probe.log_time > 5.f)
             {
@@ -2368,8 +2881,116 @@ void CRenderTarget::phase_combine()
         RCache.Invalidate();
         steps.next("cb_bloom");
     }
+    // net721 (F4.0): брызги дождя - GPU-частицы; рождение по карте дождя (только при мокрых поверхностях: карта
+    // рисуется лишь тогда), после TAA - как пылинки; net723 (F4.1): и частицы попаданий (следы на статике)
+    if (RImplementation.o.dg_gbuffer && !_menu_pp)
+    {
+        static float hits[64 * 8];
+        RImplementation.dg_fx_config(); // net725: виды и классы (раз в секунду - дата файла)
+        const u32 hit_n = RImplementation.dg_fx_take(hits, 64);
+        // net726 (A1): проба источника - 2 м перед камерой, вверх, 40 частиц/с; затем источники кадра
+        if (ps_dg_particles_test > 0)
+        {
+            Fvector p, up;
+            p.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, 2.f);
+            up.set(0.f, 1.f, 0.f);
+            RImplementation.dg_stream_add(p, up, ps_dg_particles_test + 1, 40.f);
+        }
+        static float streams[64 * 8];
+        const u32 stream_n = RImplementation.dg_stream_take(streams, 64);
+        const u32 field_n = dg_fields_frame(); // net727 (A2); net737: общий с туманом
+        const float* fields = g_dg_fields;
+        const auto& view = RHost().View();
+        const auto& env = RHost().Environment().Descriptor();
+        dg::GpuParticleInputs s;
+        s.color = rt_Generic_0->pSurface;
+        s.position = rt_Position->pSurface;
+        const bool wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && g_dg_rain_valid && rt_smap_rain;
+        // net735: и после дождя, пока мокро (капель с крыш) - карта последнего дождя
+        s.rain_map = wet && (g_dg_rain_now > 0.02f || g_dg_wet > 0.05f) ? rt_smap_rain->pSurface : nullptr;
+        const Fmatrix& rp = g_dg_rain_proj;
+        const float rr[12] = {rp._11, rp._21, rp._31, rp._41, rp._12, rp._22, rp._32, rp._42, rp._13, rp._23, rp._33, rp._43};
+        std::memcpy(s.rain_proj, rr, sizeof(rr));
+        s.proj[0] = view.mProject._11;
+        s.proj[1] = view.mProject._22;
+        const Fmatrix& iv = view.mInvView;
+        const float rows[12] = {iv._11, iv._21, iv._31, iv._41, iv._12, iv._22, iv._32, iv._42, iv._13, iv._23,
+            iv._33, iv._43};
+        std::memcpy(s.inv_view, rows, sizeof(rows));
+        s.cam[0] = view.vCameraPosition.x;
+        s.cam[1] = view.vCameraPosition.y;
+        s.cam[2] = view.vCameraPosition.z;
+        s.view_dir[0] = view.vCameraDirection.x;
+        s.view_dir[1] = view.vCameraDirection.y;
+        s.view_dir[2] = view.vCameraDirection.z;
+        s.time = std::fmod(RHost().Frame().fTimeGlobal, 600.f);
+        s.dt = RHost().Frame().fTimeDelta;
+        s.rain = g_dg_rain_now;
+        s.rate = ps_dg_splash_rate;
+        s.distance = std::min(ps_dg_splash_dist, std::max(ps_r3_dyn_wet_surf_far, 2.f)); // дальше карты дождя нет
+        s.strength = ps_dg_splash;
+        s.size = ps_dg_splash_size;
+        s.debug = ps_dg_splash_debug;
+        if (g_dg_plight_ready)
+        {
+            s.fog_near = 0.5f;
+            s.fog_k = 1.f / std::log(std::max(ps_dg_fog_far, 1.f) / 0.5f);
+        }
+        s.fallback[0] = env.fog_color.x;
+        s.fallback[1] = env.fog_color.y;
+        s.fallback[2] = env.fog_color.z;
+        s.hits = hit_n ? hits : nullptr;
+        s.hit_count = hit_n;
+        s.hit_scale = ps_dg_impact;
+        s.kinds = RImplementation.m_dg_pkinds;
+        s.classes = RImplementation.m_dg_pclasses;
+        s.streams = stream_n ? streams : nullptr;
+        s.stream_count = stream_n;
+        // net727 (A2): ветер мира (как у пылинок) - для частиц целиком, порывистость 0,5; поля - аномалии и тела
+        {
+            const float ws = (env.world_wind_speed > 0.f ? env.world_wind_speed : env.wind_velocity) * ps_dg_particles_wind;
+            const float wd = env.world_wind_speed > 0.f ? env.world_wind_dir : env.wind_direction;
+            Fvector wv;
+            wv.setHP(wd, 0.f);
+            s.wind[0] = wv.x * ws;
+            s.wind[1] = 0.f;
+            s.wind[2] = wv.z * ws;
+            s.wind[3] = 0.5f;
+        }
+        s.fields = field_n ? fields : nullptr;
+        s.field_count = field_n;
+        // net729 (A3): солнце для клубов - направление на солнце, сила по высоте (ночью нет)
+        {
+            Fvector sd = env.sun_dir;
+            sd.invert();
+            sd.normalize_safe();
+            s.sun[0] = sd.x;
+            s.sun[1] = sd.y;
+            s.sun[2] = sd.z;
+            s.sun[3] = 0.6f * std::clamp(sd.y * 3.f, 0.f, 1.f);
+        }
+        s.haze = ps_dg_particles_haze; // net730
+        s.fall_count = ps_dg_rain_drops; // net734
+        s.fall_size = ps_dg_rain_drop_size;
+        s.drip_rate = ps_dg_rain_drips; // net735
+        s.wet = g_dg_wet;
+        // net736: круги на воде - карта воды (та же, что у дымки; 16 новых ячеек за кадр)
+        if (s.rain_map && g_dg_rain_now > 0.02f)
+            if (const float* wm = water_update(view.vCameraPosition, 16))
+            {
+                s.water = wm;
+                s.water_w = kWaW;
+                s.water_cell = kWaCell;
+                s.water_origin[0] = g_water.origin.x;
+                s.water_origin[1] = g_water.origin.y;
+            }
+        if (dg::gpu_particles(s))
+            RCache.Invalidate();
+    }
     // net644: искры в луче фонаря и ламп - после TAA (редкие подвижные точки TAA стёр бы), в полном разрешении
-    if (RImplementation.o.dg_gbuffer && ps_dg_motes > 0.f && !_menu_pp && !RImplementation.m_dg_fog_lights.empty())
+    // net719: и пылинки в лучах солнца (без источников кадра)
+    if (RImplementation.o.dg_gbuffer && ps_dg_motes > 0.f && !_menu_pp &&
+        (!RImplementation.m_dg_fog_lights.empty() || (ps_dg_motes_sun > 0.f && g_dg_plight_ready)))
     {
         const auto& view = RHost().View();
         const auto& env = RHost().Environment().Descriptor();
@@ -2391,7 +3012,7 @@ void CRenderTarget::phase_combine()
         m.cam[2] = view.vCameraPosition.z;
         const float t = std::fmod(RHost().Frame().fTimeGlobal, 600.f);
         m.time = t;
-        m.lights = &RImplementation.m_dg_fog_lights[0].x;
+        m.lights = RImplementation.m_dg_fog_lights.empty() ? nullptr : &RImplementation.m_dg_fog_lights[0].x;
         m.light_count = u32(RImplementation.m_dg_fog_lights.size() / 3);
         m.strength = ps_dg_motes / (1.f + around * std::max(ps_dg_motes_contrast, 0.f));
         // net646: в движении (бег, поворот) - тусклее: точки после TAA рябят и кажутся снегом
@@ -2440,6 +3061,21 @@ void CRenderTarget::phase_combine()
         m.wind[1] = -0.02f * t; // оседают
         m.wind[2] = wv.z * ws * t;
         m.wind[3] = 0.25f;
+        // net719: пылинки в лучах солнца - сила без ослабления окружением (луч в тёмном зале), но в движении тише
+        if (ps_dg_motes_sun > 0.f && g_dg_plight_ready)
+        {
+            m.sun_dir[0] = env.sun_dir.x;
+            m.sun_dir[1] = env.sun_dir.y;
+            m.sun_dir[2] = env.sun_dir.z;
+            m.sun_color[0] = env.sun_color.x;
+            m.sun_color[1] = env.sun_color.y;
+            m.sun_color[2] = env.sun_color.z;
+            m.sun_strength = ps_dg_motes_sun * ps_dg_motes * (m.strength * (1.f + around * std::max(ps_dg_motes_contrast, 0.f))) /
+                std::max(ps_dg_motes, 1e-3f);
+            m.sun_distance = ps_dg_motes_sun_dist;
+            m.fog_near = 0.5f;
+            m.fog_k = 1.f / std::log(std::max(ps_dg_fog_far, 1.f) / 0.5f);
+        }
         if (dg::motes(m))
             RCache.Invalidate();
     }

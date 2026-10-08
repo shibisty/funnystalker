@@ -580,10 +580,12 @@ void CWeaponMagazined::state_Fire(float dt)
 
             OnShot();
 
+            m_center_shot = m_iShotNum == 1; // net700: первая пуля очереди
             if (m_iShotNum > m_iBaseDispersionedBulletsCount)
                 FireTrace(p1, d);
             else
                 FireTrace(m_vStartPos, m_vStartDir);
+            m_center_shot = false;
         }
 
         if (m_iShotNum == m_iQueueSize)

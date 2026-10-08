@@ -45,6 +45,11 @@ extern float g_fTimeFactor;
 
 void CLevel::IR_OnMouseWheel(float x, float y)
 {
+    {
+        static u32 s_lvl_wheel_log = 0; // net733: разбор колеса - дошло ли до уровня
+        if (s_lvl_wheel_log++ < 20)
+            Msg("~ wheel: level y=%.1f disabled=%d", y, g_bDisableAllInput ? 1 : 0);
+    }
     if (g_bDisableAllInput)
         return;
 
@@ -55,7 +60,12 @@ void CLevel::IR_OnMouseWheel(float x, float y)
     }
 
     if (CurrentGameUI()->IR_UIOnMouseWheel(x, y))
+    {
+        static u32 s_ui_wheel_log = 0; // net732: колесо забрал интерфейс
+        if (s_ui_wheel_log++ < 10)
+            Msg("~ wheel: taken by UI (y=%.1f)", y);
         return;
+    }
 
 #ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))

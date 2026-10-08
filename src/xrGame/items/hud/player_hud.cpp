@@ -836,8 +836,8 @@ void player_hud::update_inertion(Fmatrix& trans) const
         { // Худ в режиме "Прицеливание"
             float factor = pMainHud->m_parent_hud_item->GetInertionFactor();
             _tendto_speed = inertion_data.m_tendto_speed_aim - (inertion_data.m_tendto_speed_aim - inertion_data.m_tendto_speed) * factor;
-            _origin_offset =
-                inertion_data.m_origin_offset_aim - (inertion_data.m_origin_offset_aim - inertion_data.m_origin_offset) * factor;
+            // net702: в прицеле без инерции (доводки ствола к камере) - смещение по доле: 0 при полном подъёме
+            _origin_offset = inertion_data.m_origin_offset * factor;
         }
         else
         { // Худ в режиме "От бедра"

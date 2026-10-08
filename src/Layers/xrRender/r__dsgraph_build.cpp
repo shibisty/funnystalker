@@ -185,7 +185,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
 
     float distSQ;
     float SSA = CalcSSA(distSQ, pVisual->vis.sphere.P, pVisual);
-    if (SSA <= r_ssaDISCARD)
+    // net691: тени источников - статика без отсева по размеру на экране (размер считается от камеры: издалека тонкая
+    // палуба над лампой выпадала из карты тени, свет проходил сквозь неё - скрин 07.10, рубка баржи). Солнце - как было
+    if (SSA <= r_ssaDISCARD && !(o.phase == CRender::PHASE_SMAP && !o.no_portals))
         return;
 
     // Distortive geometry should be marked and R2 special-cases it
@@ -440,7 +442,7 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual)
         ssa *= pV->lod_factor;
         if (ssa < r_ssaLOD_A)
         {
-            if (ssa < r_ssaDISCARD)
+            if (ssa < r_ssaDISCARD && !(o.phase == CRender::PHASE_SMAP && !o.no_portals)) // net691
                 return;
             mapLOD.insert_anyway(D, _LodItem({ ssa, pVisual }));
         }
@@ -670,7 +672,7 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         ssa *= pV->lod_factor;
         if (ssa < r_ssaLOD_A)
         {
-            if (ssa < r_ssaDISCARD)
+            if (ssa < r_ssaDISCARD && !(o.phase == CRender::PHASE_SMAP && !o.no_portals)) // net691
                 return;
             mapLOD.insert_anyway(D, _LodItem({ ssa, pVisual }));
         }

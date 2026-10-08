@@ -70,9 +70,41 @@ void light_census(const xr_vector<light*>& vis)
 }
 } // namespace
 
+#ifdef XR_RENDER_DG
+// net693: снимок источников кадра (dg_light_dump N: N кадров подряд, потом 0) - какой свет где и с тенью ли. Для
+// «протечки» лампы под палубой рубки (видео 07.10 21:02): ищем источник у стены, его тень и размер карты
+void light_dump(const light_Package& LP)
+{
+    if (ps_dg_light_dump <= 0)
+        return;
+    --ps_dg_light_dump;
+    const Fvector& cam = RHost().View().vCameraPosition;
+    Msg("~ dg light dump: frame %u cam [%.2f,%.2f,%.2f], shadowed %u, point %u, spot %u", RHost().Frame().dwFrame, cam.x,
+        cam.y, cam.z, u32(LP.v_shadowed.size()), u32(LP.v_point.size()), u32(LP.v_spot.size()));
+    const auto one = [&](const char* list, const light* L) {
+        static const char* types[] = {"direct", "point", "spot", "omnipart", "reflected"};
+        const u32 t = L->flags.type;
+        Msg("~   %s %s at [%.2f,%.2f,%.2f] d %.1f r %.2f col [%.2f %.2f %.2f] cone %.0f | shadow flag %d now %d, static %d, "
+            "smap %u, dir [%.2f,%.2f,%.2f]",
+            list, t < 5 ? types[t] : "?", L->position.x, L->position.y, L->position.z, cam.distance_to(L->position),
+            L->range, L->color.r, L->color.g, L->color.b, rad2deg(L->cone), L->flags.bShadow ? 1 : 0, L->shadow_now() ? 1 : 0,
+            L->flags.bStatic ? 1 : 0, u32(L->X.S.size), L->direction.x, L->direction.y, L->direction.z);
+    };
+    for (const light* L : LP.v_shadowed)
+        one("shadowed", L);
+    for (const light* L : LP.v_point)
+        one("point", L);
+    for (const light* L : LP.v_spot)
+        one("spot", L);
+}
+#endif
+
 void CRender::render_lights(light_Package& LP)
 {
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    light_dump(LP); // net693
+#endif
 
     //////////////////////////////////////////////////////////////////////////
     // Refactor order based on ability to pack shadow-maps

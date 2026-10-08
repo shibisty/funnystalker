@@ -33,6 +33,16 @@ void emit_embers(const Fvector& ground, float cell_size, float strength, float d
 
 // Стадия particles (до рендера): движение, лучи, последствия
 void update_event_particles();
+// net727 (A2): тела живых рядом с камерой - силовые поля GPU-частиц рендера (раздвигают дым, пыль, туман)
+void push_force_fields();
+// net731 (B1): огонь на GPU-частицах DG - вид по имени (configs\fx\gpu_particles.ltx), частота в с; gpu_fire - рендер
+// умеет (виды есть) - тогда старые частицы огня и дыма не нужны
+bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate);
+bool gpu_fire();
+// net731: костры - GPU-огонь каждый кадр (список живых костров)
+void campfire_add(class CZoneCampfire* cf);
+void campfire_remove(class CZoneCampfire* cf);
+void update_campfires_gpu();
 
 // Снос уровня: треугольники и тела старого уровня больше недействительны
 void clear_event_particles();

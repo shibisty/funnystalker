@@ -143,6 +143,7 @@ struct dxGeomUserData
     Fvector last_aabb_size;
     Fvector last_aabb_pos;
     bool ragdoll{false}; // net289: элемент рэгдолла Jolt - трение о статику x ph_rd_friction
+    float bounce{0.f}; // net732: своя упругость тела (> 0 - не по материалам: брошенная граната, болт), Jolt
 
     //	struct ContactsParameters
     //	{

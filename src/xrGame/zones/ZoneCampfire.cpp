@@ -3,6 +3,8 @@
 #include "effects/ParticlesObject.h"
 #include "level/GamePersistent.h"
 #include "xrEngine/LightAnimLibrary.h"
+#include "effects/event_particles.h" // net731
+#include "xrEngine/world/World.h" // net731: дождь
 /*
 CZoneCampfire* g_zone = NULL;
 void turn_zone()
@@ -17,10 +19,12 @@ void turn_zone()
 CZoneCampfire::CZoneCampfire()
 {
     //.	g_zone = this;
+    fx::campfire_add(this); // net731
 }
 
 CZoneCampfire::~CZoneCampfire()
 {
+    fx::campfire_remove(this); // net731
     CParticlesObject::Destroy(m_pDisabledParticles);
     CParticlesObject::Destroy(m_pEnablingParticles);
     m_disabled_sound.destroy();
@@ -59,6 +63,8 @@ void CZoneCampfire::GoDisabledState()
     str = pSettings->r_string(cNameSect(), "disabled_sound");
     m_disabled_sound.create(str, st_Effect, sg_SourceType);
     m_disabled_sound.play_at_pos(0, Position(), true);
+    if (world::instance().state().rain > 0.2f) // net731 (B2): погас в дождь - шипит паром
+        m_steam_until = Device.dwTimeGlobal + 10000;
 }
 
 #define OVL_TIME 3000
@@ -105,6 +111,11 @@ void CZoneCampfire::PlayIdleParticles(bool bIdleLight)
     if (m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (OVL_TIME - 2000))
     {
         inherited::PlayIdleParticles(bIdleLight);
+        if (m_pIdleParticles && fx::gpu_fire()) // net731 (B1): в DG огонь - GPU-частицы, старые не нужны (свет - остаётся)
+        {
+            m_pIdleParticles->Stop(FALSE);
+            CParticlesObject::Destroy(m_pIdleParticles);
+        }
         if (m_pEnablingParticles)
         {
             m_pEnablingParticles->Stop(FALSE);
@@ -172,5 +183,43 @@ void CZoneCampfire::UpdateWorkload(u32 dt)
         {
             StopIdleParticles(true);
         }
+    }
+}
+
+// net731 (B1): огонь костра на GPU-частицах - два очага в круге 0,25 м, языки, дым дерева, искры; разгорается и гаснет
+// за OVL_TIME; погасший в дождь - пар 10 с. Ветер, марево - в рендере
+void CZoneCampfire::gpu_emit()
+{
+    if (getDestroy())
+        return;
+    const Fvector& P = Position();
+    if (P.distance_to_sqr(Device.vCameraPosition) > 120.f * 120.f)
+        return;
+    float k = 0.f;
+    if (m_turned_on)
+        k = m_turn_time > Device.dwTimeGlobal ? 1.f - float(m_turn_time - Device.dwTimeGlobal) / float(OVL_TIME) : 1.f;
+    else if (m_turn_time > Device.dwTimeGlobal)
+        k = float(m_turn_time - Device.dwTimeGlobal) / float(OVL_TIME);
+    Fvector up;
+    up.set(0.f, 1.f, 0.f);
+    if (k > 0.f)
+        for (int i = 0; i < 2; ++i)
+        {
+            const float a = ::Random.randF(0.f, PI_MUL_2), r = ::Random.randF(0.f, 0.25f);
+            Fvector p = P;
+            p.x += _cos(a) * r;
+            p.z += _sin(a) * r;
+            p.y += 0.1f;
+            fx::gpu_stream("flame", p, up, 20.f * k);
+            fx::gpu_stream("flame_small", p, up, 12.f * k);
+            fx::gpu_stream("ember", p, up, 2.5f * k);
+            p.y += 0.7f;
+            fx::gpu_stream("smoke_wood", p, up, 3.f * k);
+        }
+    if (m_steam_until > Device.dwTimeGlobal)
+    {
+        Fvector p = P;
+        p.y += 0.2f;
+        fx::gpu_stream("steam", p, up, 12.f * float(m_steam_until - Device.dwTimeGlobal) / 10000.f);
     }
 }

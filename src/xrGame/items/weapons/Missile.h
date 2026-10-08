@@ -82,6 +82,15 @@ protected:
     // private:
     bool m_constpower;
     float m_fThrowForce;
+    // net732: бросок актёра - режим замаха (0 - нет, 1 - вдаль: ПКМ, 2 - под себя: ЛКМ), сила ближнего броска и его
+    // наибольший подъём; упругость брошенной (Jolt, «резиновый мячик»)
+    u8 m_throw_mode{0};
+    float m_fNearForce{5.f};
+    float m_fNearPitch{0.17f};
+    float m_fBounce{0.5f};
+
+public:
+    bool CancelThrow(); // net732: замах отменён (колесо - смена оружия): граната остаётся в руке/инвентаре
 
 protected:
     //относительная точка и направление вылета гранаты

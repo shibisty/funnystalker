@@ -73,6 +73,7 @@ public:
     u32 m_dg_sky_frame{u32(-1)};
     void dg_sky_dispatch(); // net537: перед небом (phase_combine)
     ref_texture t_dg_epi; // net583: эпиполярные лучи солнца ($user$dg_epi)
+    ref_texture t_dg_plight; // net718: свет сетки тумана для частиц ($user$dg_plight)
     ref_texture t_dg_fog; // net491 (DG): итог объёмного тумана (3D, Diligent) - s_dg_fog сборки 1
 #ifdef XR_RENDER_DG
     u32 m_dg_fog_frame{u32(-1)}; // net520: кадр, в котором туман посчитан

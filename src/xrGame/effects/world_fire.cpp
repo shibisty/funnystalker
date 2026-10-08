@@ -29,6 +29,7 @@
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/Kinematics.h" // net416
 #include "zones/ZoneCampfire.h" // net417
+#include "xrEngine/IGame_Persistent.h" // net731: SpatialSpace
 #include "Include/xrRender/Render.h" // net530: свет огня
 
 #include <memory>
@@ -97,6 +98,17 @@ struct Settings
     float campfire_scatter_range{4.f};
     float campfire_scatter_spread{300.f};
     float campfire_sync_period{10.f};
+    // net731 (B2): погода и костёр под открытым небом (крыша - луч вверх до 15 м): дождь не слабее campfire_rain_min
+    // мочит - гаснет за campfire_rain_time с при дожде 1 (под навесом горит); ветер не слабее campfire_wind_out м/с -
+    // гаснет с вероятностью campfire_wind_chance в секунду. Погашенный погодой зажигается снова через
+    // campfire_relight_min..max с после (дождь слабее 0,1 и ветер стих), если рядом (campfire_relight_radius м) есть живой
+    float campfire_rain_min{0.3f};
+    float campfire_rain_time{40.f};
+    float campfire_wind_out{14.f};
+    float campfire_wind_chance{0.05f};
+    float campfire_relight_min{60.f};
+    float campfire_relight_max{180.f};
+    float campfire_relight_radius{6.f};
     // net530: свет огня (трава и тела) - до light_max точечных источников без тени на скопления горящих клеток
     // (сетка light_cluster м), ближе light_distance м; дальность 2,5 м + light_range_k x sqrt(клеток) (до
     // light_range_max), яркость light_brightness x сила, цвет light_color, мерцание light_flicker (0..1)
@@ -148,6 +160,16 @@ struct CampfireState
     bool on;
 };
 xr_vector<CampfireState> g_campfires;
+// net731 (B2): погода у костра (сервер): намокание, погашен погодой, когда зажечь снова, крыша (-1 - не проверена)
+struct CampfireWeather
+{
+    float wet{};
+    bool out{};
+    float relight_in{-1.f};
+    int covered{-1};
+};
+xr_unordered_map<u16, CampfireWeather> g_cf_weather;
+u64 g_cf_rain_out{}, g_cf_wind_out{}, g_cf_relit{};
 xr_unordered_map<u16, bool> g_campfire_sent;
 float g_campfire_accum{}, g_campfire_sync_accum{};
 u32 g_campfire_clients{};
@@ -264,6 +286,14 @@ void load()
             READ_IF_EXISTS(&ini, r_float, s, "campfire_scatter_spread", g_set.campfire_scatter_spread);
         g_set.campfire_sync_period =
             READ_IF_EXISTS(&ini, r_float, s, "campfire_sync_period", g_set.campfire_sync_period);
+        g_set.campfire_rain_min = READ_IF_EXISTS(&ini, r_float, s, "campfire_rain_min", g_set.campfire_rain_min); // net731
+        g_set.campfire_rain_time = READ_IF_EXISTS(&ini, r_float, s, "campfire_rain_time", g_set.campfire_rain_time);
+        g_set.campfire_wind_out = READ_IF_EXISTS(&ini, r_float, s, "campfire_wind_out", g_set.campfire_wind_out);
+        g_set.campfire_wind_chance = READ_IF_EXISTS(&ini, r_float, s, "campfire_wind_chance", g_set.campfire_wind_chance);
+        g_set.campfire_relight_min = READ_IF_EXISTS(&ini, r_float, s, "campfire_relight_min", g_set.campfire_relight_min);
+        g_set.campfire_relight_max = READ_IF_EXISTS(&ini, r_float, s, "campfire_relight_max", g_set.campfire_relight_max);
+        g_set.campfire_relight_radius =
+            READ_IF_EXISTS(&ini, r_float, s, "campfire_relight_radius", g_set.campfire_relight_radius);
         g_set.light_max = READ_IF_EXISTS(&ini, r_u32, s, "light_max", g_set.light_max); // net530
         g_set.light_cluster = READ_IF_EXISTS(&ini, r_float, s, "light_cluster", g_set.light_cluster);
         g_set.light_distance = READ_IF_EXISTS(&ini, r_float, s, "light_distance", g_set.light_distance);
@@ -576,6 +606,77 @@ void update_campfires(float dt)
     if (g_campfires.empty())
         return;
     load();
+    // net731 (B2): дождь и ветер гасят костёр под открытым небом; погашенный погодой - зажигают снова, когда стихло
+    {
+        const world::State& st = world::instance().state();
+        for (CampfireState& cf : g_campfires)
+        {
+            CampfireWeather& w = g_cf_weather[cf.id];
+            if (w.covered < 0)
+            {
+                collide::rq_result r;
+                Fvector from = cf.pos;
+                from.y += 0.5f;
+                w.covered = Level().ObjectSpace.RayPick(from, Fvector{0.f, 1.f, 0.f}, 15.f, collide::rqtStatic, r, nullptr) ? 1 : 0;
+            }
+            CZoneCampfire* z = smart_cast<CZoneCampfire*>(Level().Objects.net_Find(cf.id));
+            if (!z)
+                continue;
+            if (cf.on)
+            {
+                w.relight_in = -1.f;
+                if (!w.covered && st.rain >= g_set.campfire_rain_min)
+                    w.wet += st.rain / std::max(g_set.campfire_rain_time, 1.f);
+                else
+                    w.wet = std::max(w.wet - 1.f / 60.f, 0.f);
+                const bool rain_out = w.wet >= 1.f;
+                const bool wind_out = !w.covered && st.wind_speed >= g_set.campfire_wind_out &&
+                    ::Random.randF(0.f, 1.f) < g_set.campfire_wind_chance;
+                if (rain_out || wind_out)
+                {
+                    z->turn_off_script();
+                    cf.on = z->is_on();
+                    w.out = !cf.on;
+                    w.wet = 0.f;
+                    ++(rain_out ? g_cf_rain_out : g_cf_wind_out);
+                    Msg("~ fire: campfire %u out (%s), rain %.2f wind %.1f", u32(cf.id), rain_out ? "rain" : "wind", st.rain,
+                        st.wind_speed);
+                }
+            }
+            else if (w.out)
+            {
+                if (st.rain >= 0.1f || st.wind_speed >= g_set.campfire_wind_out)
+                {
+                    w.relight_in = -1.f;
+                    continue;
+                }
+                if (w.relight_in < 0.f)
+                    w.relight_in = ::Random.randF(g_set.campfire_relight_min, g_set.campfire_relight_max);
+                w.relight_in -= 1.f;
+                if (w.relight_in > 0.f)
+                    continue;
+                // зажигают люди: живой рядом
+                static xr_vector<ISpatial*> near_list; // не near: макрос Windows
+                near_list.clear();
+                g_pGamePersistent->SpatialSpace.q_sphere(near_list, 0, STYPE_COLLIDEABLE, cf.pos, g_set.campfire_relight_radius);
+                bool someone = false;
+                for (ISpatial* sp : near_list)
+                    if (CEntityAlive* e = smart_cast<CEntityAlive*>(sp->dcast_GameObject()))
+                        if (e->g_Alive())
+                            someone = true;
+                if (!someone)
+                {
+                    w.relight_in = 10.f; // проверить позже
+                    continue;
+                }
+                z->turn_on_script();
+                cf.on = z->is_on();
+                w.out = false;
+                ++g_cf_relit;
+                Msg("~ fire: campfire %u relit after weather", u32(cf.id));
+            }
+        }
+    }
     // потухший костёр: горящая клетка под ним или рядом, горящее тело ближе 1 м - зажигается
     for (CampfireState& cf : g_campfires)
     {
@@ -1104,6 +1205,9 @@ void reset()
     g_body_mirror.clear();
     g_bodies_dirty = false;
     g_bodies_lit = 0;
+    if (g_cf_rain_out || g_cf_wind_out || g_cf_relit) // net731
+        Msg("* fire: campfires out by rain %llu, by wind %llu, relit %llu", (unsigned long long)g_cf_rain_out,
+            (unsigned long long)g_cf_wind_out, (unsigned long long)g_cf_relit);
     if (g_campfires_lit || g_campfire_scatter || g_campfire_applied)
         Msg("* fire: campfires lit by fire %llu, scatter %llu, applied from server %llu",
             (unsigned long long)g_campfires_lit, (unsigned long long)g_campfire_scatter,

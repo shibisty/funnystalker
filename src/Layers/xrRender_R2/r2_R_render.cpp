@@ -734,10 +734,215 @@ void CRender::rp_msaa_edges()
     Target->mark_msaa_edges();
 }
 
+#ifdef XR_RENDER_DG
+// net694 (окружение E4.0, проба): захват G-буфера куба из точки камеры - по грани за кадр (dg_capture_test 1). Свой
+// контекст отсечения (как дождь): вид грани 90°, сектор точки, порталы без HOM; G-буфер DG в малые цели (z R32F,
+// нормаль RGBA16, альбедо RGBA8, глубина D24S8) теми же шейдерами; итог каждой грани - в файлы
+// _appdata_/captures/dg_cap_<грань>_{z,n,a}.raw (u32 ш, u32 в, RGBA16F) и время в лог. Решить по цене и картинке,
+// делать ли E4.1 (кэш, расписание) и E4.2 (альбедо и нормали в кубы E2)
+namespace
+{
+struct DgCaptureRT
+{
+    ref_rt z, n, a, zb;
+    u32 res{};
+};
+struct DgCapture
+{
+    DgCaptureRT test, live; // проба 128² (в файлы), рабочий 64² (в массив кубов E4)
+    int face{-1};
+    Fvector at{};
+    u32 live_faces{};
+    float live_ms{};
+    float log_time{};
+};
+DgCapture g_cap;
+} // namespace
+
+// net695: расписание и итог захвата - у кубов E2 (r4_rendertarget_phase_combine.cpp)
+bool dg_rcube_capture_next(const Fvector& cam, int& slot, int& face, Fvector& center);
+void dg_rcube_capture_done(int slot, int face, const Fvector& center);
+u32 dg_rcube_slots();
+
+// грань куба G-буфера из точки at: свой контекст отсечения, цели rt (z, нормаль, альбедо, глубина)
+bool CRender::dg_capture_face(const Fvector& at, int f, void* rtp, float& calc_ms, float& draw_ms)
+{
+    DgCaptureRT& rt = *static_cast<DgCaptureRT*>(rtp);
+    const u32 res = rt.res;
+    static const Fvector dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    static const Fvector ups[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
+    Fmatrix view, proj, full;
+    view.build_camera_dir(at, dirs[f], ups[f]);
+    proj.build_projection(deg2rad(90.f), 1.f, VIEWPORT_NEAR, 150.f);
+    full.mul(proj, view);
+    CTimer t;
+    t.Start();
+    const u32 id = alloc_context();
+    if (id == R_dsgraph_structure::INVALID_CONTEXT_ID)
+        return false;
+    auto& ds = get_context(id);
+    ds.o.phase = CRender::PHASE_NORMAL;
+    ds.r_pmask(true, false);
+    ds.set_Recorder(nullptr);
+    ds.o.use_hom = false;
+    ds.o.is_main_pass = false;
+    ds.o.sector_id = ds.detect_sector(at);
+    ds.o.portal_traverse_flags = 0;
+    ds.o.spatial_traverse_flags = ISpatial_DB::O_ORDERED;
+    ds.o.spatial_types = STYPE_RENDERABLE;
+    ds.o.view_pos = at;
+    ds.o.xform = full;
+    ds.o.view_frustum.CreateFromMatrix(full, FRUSTUM_P_ALL);
+    ds.o.query_box_side = VIEWPORT_NEAR + EPS_L;
+    ds.o.precise_portals = true;
+    ds.o.mt_calculate = false;
+    const bool ok = ds.o.sector_id != IRender_Sector::INVALID_SECTOR_ID;
+    if (ok)
+        ds.build_subspace();
+    calc_ms = t.GetElapsed_sec() * 1000.f;
+    t.Start();
+    if (ok)
+    {
+        auto& cl = ds.cmd_list;
+        Target->u_setrt(cl, rt.z, rt.n, rt.a, rt.zb->pZRT[cl.context_id]);
+        cl.ClearRT(rt.z->pRT, {0.f, 0.f, 0.f, 0.f});
+        cl.ClearRT(rt.n->pRT, {0.f, 0.f, 0.f, 0.f});
+        cl.ClearRT(rt.a->pRT, {0.f, 0.f, 0.f, 0.f});
+        cl.ClearZB(rt.zb, 1.f, 0);
+        cl.SetViewport({0, 0, float(res), float(res), 0.f, 1.f});
+        cl.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        cl.set_CullMode(CULL_CCW);
+        cl.set_ColorWriteEnable();
+        cl.set_xform_world(Fidentity);
+        cl.set_xform_view(view);
+        cl.set_xform_project(proj);
+        ds.render_graph(0);
+        cl.submit();
+    }
+    release_context(id);
+    auto& imm = get_imm_context().cmd_list;
+    imm.Invalidate();
+    imm.set_xform_world(Fidentity);
+    imm.set_xform_view(RHost().View().mView);
+    imm.set_xform_project(RHost().View().mProject);
+    draw_ms = t.GetElapsed_sec() * 1000.f;
+    return ok;
+}
+
+void CRender::dg_capture()
+{
+    if (!RHost().HasLevel())
+    {
+        g_cap.face = -1;
+        return;
+    }
+    const auto make = [](DgCaptureRT& rt, u32 res, pcstr tag) {
+        if (rt.z._get())
+            return;
+        rt.res = res;
+        string64 nm;
+        xr_sprintf(nm, "$user$dg_cap%s_z", tag);
+        rt.z.create(nm, res, res, D3DFMT_R32F);
+        xr_sprintf(nm, "$user$dg_cap%s_n", tag);
+        rt.n.create(nm, res, res, D3DFMT_A16B16G16R16);
+        xr_sprintf(nm, "$user$dg_cap%s_a", tag);
+        rt.a.create(nm, res, res, D3DFMT_A8R8G8B8);
+        xr_sprintf(nm, "$user$dg_cap%s_zb", tag);
+        rt.zb.create(nm, res, res, D3DFMT_D24S8);
+    };
+    // проба (net694): 6 граней из точки камеры в файлы
+    if (ps_dg_capture_test > 0)
+    {
+        make(g_cap.test, 128, "t");
+        if (g_cap.face < 0)
+        {
+            g_cap.face = 0;
+            g_cap.at = RHost().View().vCameraPosition;
+            Msg("* dg capture: start at [%.2f,%.2f,%.2f], 128 x 128 x 6", g_cap.at.x, g_cap.at.y, g_cap.at.z);
+        }
+        const int f = g_cap.face;
+        float calc_ms = 0.f, draw_ms = 0.f;
+        const bool ok = dg_capture_face(g_cap.at, f, &g_cap.test, calc_ms, draw_ms);
+        if (ok)
+        {
+            string_path dir;
+            FS.update_path(dir, "$app_data_root$", "captures\\", false);
+            VerifyPath(dir);
+            const auto save = [&](CRT& rt, pcstr tag) {
+                xr_vector<u16> px;
+                u32 w = 0, h = 0;
+                if (!step_read_rt(rt, px, w, h))
+                    return;
+                string_path fn;
+                xr_sprintf(fn, "%sdg_cap_%d_%s.raw", dir, f, tag);
+                if (FILE* fp = fopen(fn, "wb"))
+                {
+                    fwrite(&w, 4, 1, fp);
+                    fwrite(&h, 4, 1, fp);
+                    fwrite(px.data(), 2, px.size(), fp);
+                    fclose(fp);
+                }
+            };
+            save(*g_cap.test.z, "z");
+            save(*g_cap.test.n, "n");
+            save(*g_cap.test.a, "a");
+        }
+        Msg("* dg capture: face %d %s, cull %.2f ms, draw+submit %.2f ms (CPU)", f, ok ? "ok" : "no sector", calc_ms,
+            draw_ms);
+        if (++g_cap.face >= 6)
+        {
+            g_cap.face = -1;
+            ps_dg_capture_test = 0;
+            Msg("* dg capture: done, files in %s", "_appdata_\\captures");
+        }
+        return;
+    }
+    g_cap.face = -1;
+    // net695 (E4.1): рабочий захват - по грани за кадр в массив кубов E2 (альбедо 64²)
+    if (ps_dg_rcube <= 0.f || ps_dg_rcube_capture <= 0)
+        return;
+    int slot = -1, face = 0;
+    Fvector center;
+    if (!dg_rcube_capture_next(RHost().View().vCameraPosition, slot, face, center))
+        return;
+    constexpr u32 res = 64;
+    make(g_cap.live, res, "l");
+    ID3D11Resource* dst = dg::rcube_capture_array(dg_rcube_slots(), res);
+    if (!dst)
+        return;
+    float calc_ms = 0.f, draw_ms = 0.f;
+    if (dg_capture_face(center, face, &g_cap.live, calc_ms, draw_ms))
+    {
+        const UINT sub = D3D11CalcSubresource(0, slot * 6 + face, 1);
+        auto* imm = HW.get_context(CHW::IMM_CTX_ID);
+        imm->CopySubresourceRegion(dst, sub, 0, 0, 0, g_cap.live.a->pSurface, 0, nullptr);
+        // net699 (E4.3): нормаль и z грани - для света захвата на GPU
+        if (ID3D11Resource* dn = dg::rcube_capture_array(dg_rcube_slots(), res, 1))
+            imm->CopySubresourceRegion(dn, sub, 0, 0, 0, g_cap.live.n->pSurface, 0, nullptr);
+        if (ID3D11Resource* dz = dg::rcube_capture_array(dg_rcube_slots(), res, 2))
+            imm->CopySubresourceRegion(dz, sub, 0, 0, 0, g_cap.live.z->pSurface, 0, nullptr);
+    }
+    dg_rcube_capture_done(slot, face, center); // и без сектора - грань пустая (чёрная), куб не встаёт
+    ++g_cap.live_faces;
+    g_cap.live_ms = std::max(g_cap.live_ms, calc_ms + draw_ms);
+    const float now = RHost().Frame().fTimeGlobal;
+    if (ps_dg_rcube_debug && now - g_cap.log_time > 5.f)
+    {
+        g_cap.log_time = now;
+        Msg("~ dg: rcube capture: %u faces in 5 s, peak %.2f ms CPU", g_cap.live_faces, g_cap.live_ms);
+        g_cap.live_faces = 0;
+        g_cap.live_ms = 0.f;
+    }
+}
+#endif
+
 // дождь: карта теней от дождя (отсечение шло параллельно)
 void CRender::rp_rain_sync()
 {
     r_rain.sync();
+#ifdef XR_RENDER_DG
+    dg_capture(); // net694
+#endif
 }
 
 // SDK: «только свет»
