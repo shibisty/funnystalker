@@ -1,15 +1,15 @@
 // net190 (R3): диспетчер намерений игрока - см. intents.h
 #include "StdAfx.h"
 
+#include "actor/Actor.h"        // net415
+#include "effects/world_fire.h" // net415
 #include "mp/core/player_context.h"
+#include "mp/server/intent_guard.h" // net415
 #include "mp/server/intents.h"
 #include "mp/server/present.h" // net319
 #include "mp/server/talk.h"
 #include "mp/server/upgrade.h"
 #include "xrEngine/world/World.h" // net372
-#include "mp/server/intent_guard.h" // net415
-#include "effects/world_fire.h" // net415
-#include "actor/Actor.h" // net415
 
 #include <cmath>
 
@@ -65,7 +65,10 @@ struct IntentHandlers
     // в пакете времени. Числа с провода - в допустимые пределы.
     void operator()(const protocol::WorldWindIntent& msg) const
     {
-        const auto field = [](float v, float hi) { return std::isfinite(v) && v >= 0.f ? std::fmin(v, hi) : -1.f; };
+        const auto field = [](float v, float hi)
+        {
+            return std::isfinite(v) && v >= 0.f ? std::fmin(v, hi) : -1.f;
+        };
         world::WindOverride ov;
         ov.speed = field(msg.speed, 60.f);
         ov.heading_deg = msg.heading_deg >= 0.f && std::isfinite(msg.heading_deg) ? std::fmod(msg.heading_deg, 360.f) : -1.f;

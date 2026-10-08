@@ -125,7 +125,7 @@ TEST_CASE("world: light without render - as net191 (net371)")
     const float ambient[3] = { 0.03f, 0.03f, 0.035f };
     const float hemi[3] = { 0.4f, 0.42f, 0.45f };
     const float sun[3] = { 0.9f, 0.85f, 0.8f };
-    CHECK(light(ambient, hemi, sun, 1.f) == doctest::Approx(1.f)); // снаружи днём - предел
+    CHECK(light(ambient, hemi, sun, 1.f) == doctest::Approx(1.f));    // снаружи днём - предел
     CHECK(light(ambient, hemi, sun, 0.f) == doctest::Approx(0.035f)); // под крышей - только окружение
     const float night_sun[3] = {};
     const float night_hemi[3] = { 0.05f, 0.05f, 0.05f };

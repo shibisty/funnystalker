@@ -7,8 +7,8 @@
 // test_skeleton.cpp). Без неё тесты сообщают, что пропущены, и проходят.
 #include "tests.h"
 
-#include "Layers/xrRenderNull/NullModels.h"
 #include "Include/xrEngine/EnnumerateVertices.h"
+#include "Layers/xrRenderNull/NullModels.h"
 #include "xrCore/FMesh.hpp"
 
 #include <cstdlib>
@@ -46,7 +46,7 @@ std::string null_native_path(std::string path)
     return path;
 }
 
-constexpr u16 MTL_NAMED = 7; // у кости есть имя материала
+constexpr u16 MTL_NAMED = 7;   // у кости есть имя материала
 constexpr u16 MTL_DEFAULT = 3; // "default_object"
 
 // Окружение пула без игры: файлы - с диска, время и кадр - от теста.
@@ -68,6 +68,7 @@ class TestNullEnv final : public NullModelEnv
         m_open.emplace(reader, std::move(data));
         return reader;
     }
+
     void close(IReader* reader)
     {
         m_open.erase(reader);
@@ -75,34 +76,72 @@ class TestNullEnv final : public NullModelEnv
     }
 
 public:
-    u32 time{1000};
-    u32 frame{1};
+    u32 time{ 1000 };
+    u32 frame{ 1 };
 
     explicit TestNullEnv(std::string meshes) : m_meshes(std::move(meshes)) {}
-    ~TestNullEnv() override { CHECK(m_open.empty()); }
 
-    u32 TimeGlobal() override { return time; }
-    u32 Frame() override { return frame; }
-    IReader* OpenModel(pcstr name) override { return open(m_meshes + name + ".ogf"); }
-    void CloseModel(IReader* reader) override { close(reader); }
-    u16 MaterialIdx(pcstr name) override { return name && name[0] ? MTL_NAMED : MTL_DEFAULT; }
+    ~TestNullEnv() override
+    {
+        CHECK(m_open.empty());
+    }
 
-    IReader* OpenMotions(xray::anim::ISkeletonHost&, pcstr omf_path) override { return open(m_meshes + omf_path); }
-    void CloseMotions(xray::anim::ISkeletonHost&, IReader* reader) override { close(reader); }
+    u32 TimeGlobal() override
+    {
+        return time;
+    }
+
+    u32 Frame() override
+    {
+        return frame;
+    }
+
+    IReader* OpenModel(pcstr name) override
+    {
+        return open(m_meshes + name + ".ogf");
+    }
+
+    void CloseModel(IReader* reader) override
+    {
+        close(reader);
+    }
+
+    u16 MaterialIdx(pcstr name) override
+    {
+        return name && name[0] ? MTL_NAMED : MTL_DEFAULT;
+    }
+
+    IReader* OpenMotions(xray::anim::ISkeletonHost&, pcstr omf_path) override
+    {
+        return open(m_meshes + omf_path);
+    }
+
+    void CloseMotions(xray::anim::ISkeletonHost&, IReader* reader) override
+    {
+        close(reader);
+    }
+
     void ListMotions(xray::anim::ISkeletonHost&, pcstr, xr_vector<xr_string>&) override {}
+
     // #include в user data моделей сталкеров - конфиги игры; без FS игры пропускаются
-    static bool no_includes(pcstr) { return false; }
+    static bool no_includes(pcstr)
+    {
+        return false;
+    }
+
     CInifile* CreateUserData(xray::anim::ISkeletonHost&, IReader* data) override
     {
         return xr_new<CInifile>(data, "xrTests\\", CInifile::allow_include_func_t(&no_includes));
     }
+
     void LoadPartition(xray::anim::ISkeletonHost&, CPartition&, xray::anim::SkeletonPose&, pcstr) override {}
 };
 
 struct CountVertices : SEnumVerticesCallback
 {
     u32 count{};
-    Fvector sum{0.f, 0.f, 0.f};
+    Fvector sum{ 0.f, 0.f, 0.f };
+
     void operator()(const Fvector& p) override
     {
         ++count;
@@ -205,7 +244,12 @@ TEST_CASE("null models: stalker skeleton, pick and pool")
     // PickBone: лучи к голове с четырёх сторон - хоть один попадает в её грани рядом с ней
     Fmatrix xform;
     xform.identity();
-    const Fvector dirs[] = {{0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
+    const Fvector dirs[] = {
+        {  0, 0, -1 },
+        {  0, 0,  1 },
+        {  1, 0,  0 },
+        { -1, 0,  0 }
+    };
     int hits = 0;
     for (const Fvector& d : dirs)
     {
@@ -255,9 +299,8 @@ TEST_CASE("null models: stalker skeleton, pick and pool")
     CHECK(pool.stats().instances == 0);
     CHECK(pool.stats().models == 0);
 
-    MESSAGE("null stalker_neutral_1: meshes " << meshes << ", vertices " << vertices << ", triangles "
-                                             << indices / 3 << ", head faces " << head_faces
-                                             << ", pick hits " << hits << "/4");
+    MESSAGE("null stalker_neutral_1: meshes " << meshes << ", vertices " << vertices << ", triangles " << indices / 3 << ", head faces " << head_faces
+                                              << ", pick hits " << hits << "/4");
 }
 
 TEST_CASE("null models: rigid skeleton")
@@ -285,6 +328,6 @@ TEST_CASE("null models: rigid skeleton")
 
     xr_vector<xr_vector<u16>> groups;
     CHECK(K->LL_GetBoneGroups(groups) > 0); // по граням мешей
-    pool.Delete(V, true); // сразу выгрузить
+    pool.Delete(V, true);                   // сразу выгрузить
     CHECK(pool.stats().models == 0);
 }

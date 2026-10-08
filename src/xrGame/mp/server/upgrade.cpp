@@ -8,8 +8,8 @@
 #include "mp/server/upgrade.h"
 
 #include "actor/Actor.h"
-#include "inventory/InventoryOwner.h"
 #include "character_info.h"
+#include "inventory/InventoryOwner.h"
 #include "inventory/eatable_item.h"
 #include "inventory/inventory_item.h"
 #include "inventory/upgrades/inventory_upgrade.h"

@@ -5,16 +5,16 @@
 
 #include "mp/client/pda.h"
 
-#include "actor/Actor.h"
 #include "Common/object_broker.h"
+#include "actor/Actor.h"
+#include "alife/alife_registry_wrappers.h"
+#include "gameplay/map/map_location.h"
+#include "gameplay/map/map_manager.h"
+#include "gameplay/news/game_news.h"
 #include "gameplay/tasks/GameTask.h"
 #include "gameplay/tasks/GametaskManager.h"
 #include "level/Level.h"
 #include "ui/game/UIGameCustom.h"
-#include "alife/alife_registry_wrappers.h"
-#include "gameplay/news/game_news.h"
-#include "gameplay/map/map_location.h"
-#include "gameplay/map/map_manager.h"
 
 namespace mp::client::pda
 {

@@ -13,11 +13,11 @@ enum class VehicleKey : u8
     back = 1,
     left = 2,
     right = 3,
-    brake = 4, // ручник / тормоз (kJUMP)
-    gear_up = 5, // kACCEL
+    brake = 4,     // ручник / тормоз (kJUMP)
+    gear_up = 5,   // kACCEL
     gear_down = 6, // kCROUCH
-    engine = 7, // kENGINE, kDETECTOR
-    lights = 8, // kTORCH
+    engine = 7,    // kENGINE, kDETECTOR
+    lights = 8,    // kTORCH
 };
 
 [[nodiscard]] constexpr bool wire_valid(VehicleKey key) noexcept
@@ -32,7 +32,7 @@ enum class VehicleKey : u8
     case VehicleKey::gear_up:
     case VehicleKey::gear_down:
     case VehicleKey::engine:
-    case VehicleKey::lights: return true;
+    case VehicleKey::lights:    return true;
     }
     return false;
 }

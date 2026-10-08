@@ -7,11 +7,11 @@
 #include "mp/protocol/messages.h"
 
 #include "actor/Actor.h"
-#include "inventory/Inventory.h"
-#include "level/Level.h"
-#include "items/pda/PDA.h"
 #include "gameplay/map/map_location.h"
 #include "gameplay/map/map_manager.h"
+#include "inventory/Inventory.h"
+#include "items/pda/PDA.h"
+#include "level/Level.h"
 #include "xrMessages.h"
 
 namespace mp::diag::census
@@ -74,7 +74,7 @@ pcstr event_name(u16 type)
     case GE_FREEZE_OBJECT:             return "freeze";
     case GE_LAUNCH_ROCKET:             return "rocket";
     case GE_WORLD_SOUND:               return "world_sound"; // net197
-    case GE_WORLD_FIRE:                return "world_fire"; // net412
+    case GE_WORLD_FIRE:                return "world_fire";  // net412
     default:                           return nullptr;
     }
 }

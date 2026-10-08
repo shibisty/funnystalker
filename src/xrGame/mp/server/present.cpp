@@ -47,6 +47,7 @@ struct RemoteTutorial
     shared_str name;
     u32 serial{};
 };
+
 std::map<u16, RemoteTutorial> s_remote_tutorial;
 u32 s_tutorial_serial = 0;
 
@@ -70,7 +71,8 @@ const std::set<xr_string>& tutorial_functions(pcstr name)
     XML_NODE root = xml.NavigateToNode(name, 0);
     if (!root)
         return out;
-    const auto collect = [&](XML_NODE node, pcstr tag) {
+    const auto collect = [&](XML_NODE node, pcstr tag)
+    {
         for (int i = 0, n = xml.GetNodesNum(node, tag); i < n; ++i)
             if (pcstr f = xml.Read(node, tag, i, nullptr); f && f[0])
                 out.insert(f);
@@ -101,8 +103,7 @@ bool start_tutorial(const ServerAuthority& server, pcstr name)
         return false;
     const u32 serial = ++s_tutorial_serial;
     s_remote_tutorial[target->ID()] = RemoteTutorial{ name, serial };
-    to_owner(server, *target,
-        protocol::PresentCmd{ .op = protocol::PresentOp::start_tutorial, .name = name, .id = s32(serial) });
+    to_owner(server, *target, protocol::PresentCmd{ .op = protocol::PresentOp::start_tutorial, .name = name, .id = s32(serial) });
     Msg("~ net319 tutorial [%s] #%u -> player actor #%u", name, serial, u32(target->ID()));
     return true;
 }
@@ -116,8 +117,7 @@ bool stop_tutorial(const ServerAuthority& server)
     if (it != s_remote_tutorial.end())
     {
         to_owner(server, *target, protocol::PresentCmd{ .op = protocol::PresentOp::stop_tutorial, .name = it->second.name });
-        Msg("~ net319 tutorial [%s] #%u stop -> player actor #%u", it->second.name.c_str(), it->second.serial,
-            u32(target->ID()));
+        Msg("~ net319 tutorial [%s] #%u stop -> player actor #%u", it->second.name.c_str(), it->second.serial, u32(target->ID()));
         s_remote_tutorial.erase(it);
     }
     return true;
@@ -136,8 +136,8 @@ void tutorial_intent(const ServerAuthority& server, CActor& actor, const protoco
     const auto it = s_remote_tutorial.find(actor.ID());
     if (it == s_remote_tutorial.end() || it->second.name != msg.tutorial || it->second.serial != msg.serial)
     {
-        Msg("! net319 tutorial intent [%s] #%u: actor #%u has no such tutorial open (open: #%u) - ignored",
-            msg.tutorial.c_str(), msg.serial, u32(actor.ID()), it == s_remote_tutorial.end() ? 0 : it->second.serial);
+        Msg("! net319 tutorial intent [%s] #%u: actor #%u has no such tutorial open (open: #%u) - ignored", msg.tutorial.c_str(), msg.serial, u32(actor.ID()),
+            it == s_remote_tutorial.end() ? 0 : it->second.serial);
         return;
     }
     if (msg.op == protocol::TutorialOp::done)

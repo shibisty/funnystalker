@@ -241,14 +241,14 @@ Diligent Engine (HLSL с кросс-компиляцией, `AttachToD3D11Device
      `D3DXRenderBase.cpp`; ещё 3DFluid;
    * **вызовы контекста** почти все в `dx11R_Backend_Runtime.h` (41), остальное — кэши состояний, буферы
      констант, `dx11BufferUtils.cpp` (Map/Unmap потоков), ImGui, `FSkinned`.
-   
+
    Порядок: (а) буферы — объект Diligent, движку родной `ID3D11Buffer`, привязка и Map прежние; (б) текстуры и
    SRV (обёртка уже проверена в RT2); (в) цели; (г) запросы; (д) шейдеры, состояния и раскладки — в кэш PSO
    Diligent вместе с переписью `CBackend` (`dx11R_Backend_Runtime.h`) на контекст Diligent — тогда же уходит
    правило `InvalidateState`. До (д) Diligent ничего не привязывает и не рисует — смешанного кадра нет.
    **(а) сделано — net422** (`dg_buffers.*`, `-dg_native_buffers` — по-старому для сравнения; принято 02.10:
    ~2360 буферов, ~195 МБ, отказов 0).
-   
+
    **(б) текстуры — разбор 02.10.** Файлы — одна точка, `dx11Texture.cpp::texture_load` (DirectXTex
    `CreateTextureEx`, `IMMUTABLE`, пропуск мипов `get_texture_load_lod`); SRV — `dx11SH_Texture.cpp` (5 мест);
    цели — `dx11SH_RT.cpp`. Хук освобождения, как у буферов, не годится: `pSurface` делят `surface_get` (AddRef),

@@ -82,7 +82,10 @@ TEST_CASE("sound probe: ray set")
 
 TEST_CASE("sound probe: room 5x5x3 is inside and small")
 {
-    const Box room{ { -2.5f, 0.f, -2.5f }, { 2.5f, 3.f, 2.5f } };
+    const Box room{
+        { -2.5f, 0.f, -2.5f },
+        {  2.5f, 3.f,  2.5f }
+    };
     const float at[3] = { 0.f, 1.7f, 0.f };
     const Estimate e = probe_box(room, at);
     CHECK(e.roof == 1.f);
@@ -98,7 +101,10 @@ TEST_CASE("sound probe: room 5x5x3 is inside and small")
 
 TEST_CASE("sound probe: hall 40x40x12 is a plant")
 {
-    const Box hall{ { -20.f, 0.f, -20.f }, { 20.f, 12.f, 20.f } };
+    const Box hall{
+        { -20.f,  0.f, -20.f },
+        {  20.f, 12.f,  20.f }
+    };
     const float at[3] = { 0.f, 1.7f, 0.f };
     const Estimate e = probe_box(hall, at);
     CHECK(e.roof == 1.f);
@@ -110,7 +116,10 @@ TEST_CASE("sound probe: hall 40x40x12 is a plant")
 
 TEST_CASE("sound probe: corridor 40x3x3 is a long corridor")
 {
-    const Box corridor{ { -1.5f, 0.f, -20.f }, { 1.5f, 3.f, 20.f } };
+    const Box corridor{
+        { -1.5f, 0.f, -20.f },
+        {  1.5f, 3.f,  20.f }
+    };
     const float at[3] = { 0.f, 1.7f, 0.f };
     const Estimate e = probe_box(corridor, at);
     CHECK(e.roof == 1.f);
@@ -132,7 +141,11 @@ TEST_CASE("sound probe: open field and a yard are outside")
     CHECK(dominant(classify(field)) == open_space);
 
     // Двор 30x30 без крыши, стены 10 м.
-    const Box yard_box{ { -15.f, 0.f, -15.f }, { 15.f, 10.f, 15.f }, false };
+    const Box yard_box{
+        { -15.f,  0.f, -15.f },
+        {  15.f, 10.f,  15.f },
+        false
+    };
     const float at[3] = { 0.f, 1.7f, 0.f };
     const Estimate y = probe_box(yard_box, at);
     CHECK(y.roof == 0.f);
@@ -161,9 +174,24 @@ TEST_CASE("sound probe: weights move smoothly with the roof")
 TEST_CASE("sound probe: room acoustics from the box (net206)")
 {
     const float at[3] = { 0.f, 1.7f, 0.f };
-    const Acoustics room = acoustics(probe_box(Box{ { -2.5f, 0.f, -2.5f }, { 2.5f, 3.f, 2.5f } }, at));
-    const Acoustics corridor = acoustics(probe_box(Box{ { -1.5f, 0.f, -20.f }, { 1.5f, 3.f, 20.f } }, at));
-    const Acoustics hall = acoustics(probe_box(Box{ { -20.f, 0.f, -20.f }, { 20.f, 12.f, 20.f } }, at));
+    const Acoustics room = acoustics(probe_box(
+        Box{
+            { -2.5f, 0.f, -2.5f },
+            {  2.5f, 3.f,  2.5f }
+    },
+        at));
+    const Acoustics corridor = acoustics(probe_box(
+        Box{
+            { -1.5f, 0.f, -20.f },
+            {  1.5f, 3.f,  20.f }
+    },
+        at));
+    const Acoustics hall = acoustics(probe_box(
+        Box{
+            { -20.f,  0.f, -20.f },
+            {  20.f, 12.f,  20.f }
+    },
+        at));
 
     // Размеры ящика - по лучам.
     CHECK(corridor.width == doctest::Approx(3.f).epsilon(0.02));
@@ -194,8 +222,18 @@ TEST_CASE("sound probe: a bush or a doorway is not a loud tiny room (net394)")
     // Слушатель в «ящике» 1 x 1 x 2 м (куст, проём двери, щель у забора): раньше ящик 1.5 x 1.5 x 2.2 м,
     // мокрый сигнал 0 дБ к импульсу и отражения +3 дБ через 3 мс - звук резко громче.
     const float at[3] = { 0.f, 1.7f, 0.f };
-    const Acoustics tight = acoustics(probe_box(Box{ { -0.5f, 0.f, -0.5f }, { 0.5f, 2.f, 0.5f } }, at));
-    const Acoustics room = acoustics(probe_box(Box{ { -2.5f, 0.f, -2.5f }, { 2.5f, 3.f, 2.5f } }, at));
+    const Acoustics tight = acoustics(probe_box(
+        Box{
+            { -0.5f, 0.f, -0.5f },
+            {  0.5f, 2.f,  0.5f }
+    },
+        at));
+    const Acoustics room = acoustics(probe_box(
+        Box{
+            { -2.5f, 0.f, -2.5f },
+            {  2.5f, 3.f,  2.5f }
+    },
+        at));
     CHECK(tight.width >= min_box_side);
     CHECK(tight.height >= min_box_side);
     CHECK(tight.wet_db <= max_wet_db);
@@ -226,7 +264,8 @@ TEST_CASE("sound probe: canopy and broken windows are not a closed room (net222)
     CHECK(outside(w) < 0.9f);
 
     // Комната 10x10x3 целая и та же с выбитыми окнами на половину сторон.
-    const auto room = [&](bool broken) {
+    const auto room = [&](bool broken)
+    {
         for (unsigned a = 0; a < azimuths; ++a)
         {
             d[a] = 5.f;

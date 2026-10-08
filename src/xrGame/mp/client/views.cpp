@@ -7,9 +7,9 @@
 #include "mp/client/upgrade.h"
 #include "mp/client/views.h"
 
-#include "actor/Actor.h" // net313
-#include "inventory/eatable_item.h"
+#include "actor/Actor.h"          // net313
 #include "actor/ActorCondition.h" // net316
+#include "inventory/eatable_item.h"
 
 namespace mp::client
 {
@@ -64,18 +64,17 @@ struct ViewHandlers
         CActorCondition& c = actor.conditions();
         switch (msg.param)
         {
-        case protocol::ConditionParam::health: c.ChangeHealth(msg.value); break;
+        case protocol::ConditionParam::health:     c.ChangeHealth(msg.value); break;
         case protocol::ConditionParam::psy_health: c.ChangePsyHealth(msg.value); break;
-        case protocol::ConditionParam::power: c.ChangePower(msg.value); break;
-        case protocol::ConditionParam::satiety: c.ChangeSatiety(msg.value); break;
-        case protocol::ConditionParam::radiation: c.ChangeRadiation(msg.value); break;
-        case protocol::ConditionParam::bleeding: c.ChangeBleeding(msg.value); break;
+        case protocol::ConditionParam::power:      c.ChangePower(msg.value); break;
+        case protocol::ConditionParam::satiety:    c.ChangeSatiety(msg.value); break;
+        case protocol::ConditionParam::radiation:  c.ChangeRadiation(msg.value); break;
+        case protocol::ConditionParam::bleeding:   c.ChangeBleeding(msg.value); break;
         case protocol::ConditionParam::health_set: actor.SetfHealth(std::clamp(msg.value, -0.01f, 1.f)); break;
         }
         static u32 logged = 0;
         if (logged++ < 64)
-            Msg("~ net316 condition: %s %+.3f -> actor #%u (health %.2f)", protocol::condition_name(msg.param), msg.value,
-                u32(actor.ID()), health);
+            Msg("~ net316 condition: %s %+.3f -> actor #%u (health %.2f)", protocol::condition_name(msg.param), msg.value, u32(actor.ID()), health);
     }
 };
 } // namespace

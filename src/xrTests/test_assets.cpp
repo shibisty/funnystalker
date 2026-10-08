@@ -3,13 +3,13 @@
 // как у test_null_models): levels/zaton.
 #include "tests.h"
 
-#include "utils/xrAssets/LevelB3.h"
-#include "utils/xrAssets/TexturesB3.h" // net385
-#include "utils/xrAssets/LevelMaterials.h" // net386
-#include "utils/xrAssets/MaterialOverrides.h" // net387
 #include "utils/xrAssets/ImageOut.h" // net387
-#include "utils/xrAssets/ShadowMask.h" // net390
-#include "utils/xrAssets/MeshesB3.h" // net392
+#include "utils/xrAssets/LevelB3.h"
+#include "utils/xrAssets/LevelMaterials.h"    // net386
+#include "utils/xrAssets/MaterialOverrides.h" // net387
+#include "utils/xrAssets/MeshesB3.h"          // net392
+#include "utils/xrAssets/ShadowMask.h"        // net390
+#include "utils/xrAssets/TexturesB3.h"        // net385
 
 #include <algorithm>
 #include <cmath>
@@ -27,20 +27,30 @@ namespace
 struct Bytes
 {
     std::vector<xa::u8> b;
+
     template <typename T>
     void put(const T& v)
     {
         const auto* p = reinterpret_cast<const xa::u8*>(&v);
         b.insert(b.end(), p, p + sizeof(T));
     }
-    void put_str(const char* s) { b.insert(b.end(), s, s + std::strlen(s) + 1); }
+
+    void put_str(const char* s)
+    {
+        b.insert(b.end(), s, s + std::strlen(s) + 1);
+    }
+
     void chunk(xa::u32 id, const Bytes& body)
     {
         put(id);
         put(xa::u32(body.b.size()));
         b.insert(b.end(), body.b.begin(), body.b.end());
     }
-    xa::Span span() const { return { b.data(), b.size() }; }
+
+    xa::Span span() const
+    {
+        return { b.data(), b.size() };
+    }
 };
 
 struct Vertex
@@ -56,18 +66,23 @@ struct Grid
     std::vector<Vertex> vertices;
     std::vector<xa::u16> indices;
 };
+
 template <typename H>
 Grid make_grid(int n, float size, H h)
 {
     Grid g;
     std::vector<int> id((n + 1) * (n + 1) * 2, -1);
-    const auto vertex = [&](int x, int z, int side) {
+    const auto vertex = [&](int x, int z, int side)
+    {
         int& slot = id[(z * (n + 1) + x) * 2 + side];
         if (slot < 0)
         {
             const float fx = size * x / n, fz = size * z / n;
             slot = int(g.vertices.size());
-            g.vertices.push_back({ { fx, h(fx, fz), fz }, { float(side), 0.f } });
+            g.vertices.push_back({
+                { fx, h(fx, fz), fz },
+                { float(side), 0.f }
+            });
         }
         return xa::u16(slot);
     };
@@ -75,8 +90,7 @@ Grid make_grid(int n, float size, H h)
         for (int x = 0; x < n; ++x)
         {
             const int side = x % 2; // шов по чётным столбцам
-            const xa::u16 a = vertex(x, z, side), b = vertex(x + 1, z, side), c = vertex(x, z + 1, side),
-                          d = vertex(x + 1, z + 1, side);
+            const xa::u16 a = vertex(x, z, side), b = vertex(x + 1, z, side), c = vertex(x, z + 1, side), d = vertex(x + 1, z + 1, side);
             g.indices.insert(g.indices.end(), { a, c, b, b, c, d });
         }
     return g;
@@ -87,7 +101,11 @@ Bytes geom_file(const Grid& g)
     Bytes vb, ib, file;
     vb.put(xa::u32(1));
     // D3DVERTEXELEMENT9: позиция FLOAT3, UV FLOAT2 (usage TEXCOORD = 5), конец
-    const xa::u8 decl[3][8] = { { 0, 0, 0, 0, 2, 0, 0, 0 }, { 0, 0, 12, 0, 1, 0, 5, 0 }, { 0xFF, 0, 0, 0, 17, 0, 0, 0 } };
+    const xa::u8 decl[3][8] = {
+        {    0, 0,  0, 0,  2, 0, 0, 0 },
+        {    0, 0, 12, 0,  1, 0, 5, 0 },
+        { 0xFF, 0,  0, 0, 17, 0, 0, 0 }
+    };
     for (const auto& e : decl)
         vb.b.insert(vb.b.end(), e, e + 8);
     vb.put(xa::u32(g.vertices.size()));
@@ -148,12 +166,19 @@ Bytes level_file(const Grid& g)
 float point_triangle(const float p[3], const float a[3], const float b[3], const float c[3])
 {
     // расстояние точки до треугольника (Эриксон, «Real-Time Collision Detection», 5.1.5)
-    const auto sub = [](const float* x, const float* y, float* r) { r[0] = x[0] - y[0], r[1] = x[1] - y[1], r[2] = x[2] - y[2]; };
-    const auto dot = [](const float* x, const float* y) { return x[0] * y[0] + x[1] * y[1] + x[2] * y[2]; };
+    const auto sub = [](const float* x, const float* y, float* r)
+    {
+        r[0] = x[0] - y[0], r[1] = x[1] - y[1], r[2] = x[2] - y[2];
+    };
+    const auto dot = [](const float* x, const float* y)
+    {
+        return x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+    };
     float ab[3], ac[3], ap[3], bp[3], cp[3], q[3];
     sub(b, a, ab), sub(c, a, ac), sub(p, a, ap);
     const float d1 = dot(ab, ap), d2 = dot(ac, ap);
-    const auto at = [&](const float* base, float u, const float* e1, float v, const float* e2) {
+    const auto at = [&](const float* base, float u, const float* e1, float v, const float* e2)
+    {
         for (int i = 0; i < 3; ++i)
             q[i] = base[i] + u * e1[i] + v * e2[i];
         float d[3];
@@ -192,6 +217,7 @@ struct Built
     xa::Level lv{};
     xa::Geometry g{};
 };
+
 void parse(Built& b)
 {
     std::string error;
@@ -202,7 +228,11 @@ void parse(Built& b)
 
 TEST_CASE("assets: flat grid with UV seams collapses to two triangles (net378)")
 {
-    const Grid grid = make_grid(16, 4.f, [](float, float) { return 0.f; });
+    const Grid grid = make_grid(16, 4.f,
+        [](float, float)
+        {
+            return 0.f;
+        });
     Built b{ level_file(grid), geom_file(grid) };
     parse(b);
     REQUIRE(b.lv.visuals.size() == 2);
@@ -219,7 +249,11 @@ TEST_CASE("assets: flat grid with UV seams collapses to two triangles (net378)")
 
 TEST_CASE("assets: bumpy grid - proxy within error, subset of source vertices, border lock (net378)")
 {
-    const Grid grid = make_grid(24, 6.f, [](float x, float z) { return 0.2f * std::sin(x * 1.3f) * std::cos(z * 0.9f); });
+    const Grid grid = make_grid(24, 6.f,
+        [](float x, float z)
+        {
+            return 0.2f * std::sin(x * 1.3f) * std::cos(z * 0.9f);
+        });
     Built b{ level_file(grid), geom_file(grid) };
     parse(b);
     const xa::GeomWindow& w = b.lv.visuals[0].geom;
@@ -249,8 +283,7 @@ TEST_CASE("assets: bumpy grid - proxy within error, subset of source vertices, b
         {
             float best = 1e9f;
             for (size_t t = 0; t < r.indices.size(); t += 3)
-                best = std::min(best, point_triangle(v.p, grid.vertices[r.indices[t]].p,
-                                          grid.vertices[r.indices[t + 1]].p, grid.vertices[r.indices[t + 2]].p));
+                best = std::min(best, point_triangle(v.p, grid.vertices[r.indices[t]].p, grid.vertices[r.indices[t + 1]].p, grid.vertices[r.indices[t + 2]].p));
             worst = std::max(worst, best);
         }
         CHECK(worst <= options.error * 1.5f);
@@ -261,7 +294,8 @@ TEST_CASE("assets: bumpy grid - proxy within error, subset of source vertices, b
             std::vector<bool> in_proxy(grid.vertices.size());
             for (xa::u16 i : r.indices)
                 in_proxy[i] = true;
-            const auto on_edge = [](const Vertex& v) {
+            const auto on_edge = [](const Vertex& v)
+            {
                 return v.p[0] <= 0.f || v.p[0] >= 6.f - 1e-4f || v.p[2] <= 0.f || v.p[2] >= 6.f - 1e-4f;
             };
             for (size_t i = 0; i < grid.vertices.size(); ++i)
@@ -279,7 +313,11 @@ TEST_CASE("assets: bumpy grid - proxy within error, subset of source vertices, b
 
 TEST_CASE("assets: level.b3 build, write, read, verify; same file for any thread count (net378)")
 {
-    const Grid grid = make_grid(20, 5.f, [](float x, float z) { return 0.3f * std::sin(x) * std::sin(z); });
+    const Grid grid = make_grid(20, 5.f,
+        [](float x, float z)
+        {
+            return 0.3f * std::sin(x) * std::sin(z);
+        });
     Built b{ level_file(grid), geom_file(grid) };
     parse(b);
 
@@ -347,7 +385,8 @@ TEST_CASE("assets: Zaton statics - proxies of the real level (net378)")
         return;
     }
     const std::filesystem::path dir = gamedata / "levels" / "zaton";
-    const auto read = [](const std::filesystem::path& p, std::vector<xa::u8>& out) {
+    const auto read = [](const std::filesystem::path& p, std::vector<xa::u8>& out)
+    {
         std::ifstream f(p, std::ios::binary | std::ios::ate);
         if (!f)
             return false;
@@ -438,8 +477,8 @@ std::vector<xa::u8> bgra(xa::u32 w, xa::u32 h, const std::function<void(xa::u32 
 Bytes make_thm(bool has_alpha, xa::u32 material, float weight, const char* bump)
 {
     Bytes params;
-    params.put(xa::u32(0));                               // fmt
-    params.put(xa::u32(has_alpha ? (1u << 25) : 0u));     // flags
+    params.put(xa::u32(0));                           // fmt
+    params.put(xa::u32(has_alpha ? (1u << 25) : 0u)); // flags
     for (int i = 0; i < 6; ++i)
         params.put(xa::u32(0));
     Bytes mat;
@@ -464,7 +503,8 @@ TEST_CASE("assets: BC1/BC3 blocks, mip chain and pick (net385)")
 {
     // BC1 8x8, 4 мипа: 4 блока красного (c0 = 0xF800, индексы 0), дальше - по блоку.
     std::vector<xa::u8> data;
-    const auto red_block = [&] {
+    const auto red_block = [&]
+    {
         const xa::u8 blk[8] = { 0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0 };
         data.insert(data.end(), blk, blk + 8);
     };
@@ -513,12 +553,18 @@ TEST_CASE("assets: BC1/BC3 blocks, mip chain and pick (net385)")
 TEST_CASE("assets: texture record - albedo over opaque texels, opacity, gloss from bump (net385)")
 {
     // 4x4: левая половина - красная непрозрачная, правая - синяя прозрачная.
-    const Bytes dds = make_dds(4, 4, 1, 0, bgra(4, 4, [](xa::u32 x, xa::u32, xa::u8* p) {
-        p[0] = x < 2 ? 0 : 255, p[1] = 0, p[2] = x < 2 ? 255 : 0, p[3] = x < 2 ? 255 : 0;
-    }));
-    const Bytes bump = make_dds(4, 4, 1, 0, bgra(4, 4, [](xa::u32, xa::u32, xa::u8* p) {
-        p[0] = 0, p[1] = 0, p[2] = 128, p[3] = 255; // R = 128 -> gloss (128/255)^2
-    }));
+    const Bytes dds = make_dds(4, 4, 1, 0,
+        bgra(4, 4,
+            [](xa::u32 x, xa::u32, xa::u8* p)
+            {
+                p[0] = x < 2 ? 0 : 255, p[1] = 0, p[2] = x < 2 ? 255 : 0, p[3] = x < 2 ? 255 : 0;
+            }));
+    const Bytes bump = make_dds(4, 4, 1, 0,
+        bgra(4, 4,
+            [](xa::u32, xa::u32, xa::u8* p)
+            {
+                p[0] = 0, p[1] = 0, p[2] = 128, p[3] = 255; // R = 128 -> gloss (128/255)^2
+            }));
     std::string error;
     xa::B3Texture t;
 
@@ -552,8 +598,14 @@ TEST_CASE("assets: texture record - albedo over opaque texels, opacity, gloss fr
 TEST_CASE("assets: textures.b3 build, write, read, find; bump maps are not records (net385)")
 {
     std::map<std::string, Bytes> files;
-    const auto solid = [](xa::u8 r, xa::u8 g, xa::u8 b) {
-        return make_dds(4, 4, 1, 0, bgra(4, 4, [=](xa::u32, xa::u32, xa::u8* p) { p[0] = b, p[1] = g, p[2] = r, p[3] = 255; }));
+    const auto solid = [](xa::u8 r, xa::u8 g, xa::u8 b)
+    {
+        return make_dds(4, 4, 1, 0,
+            bgra(4, 4,
+                [=](xa::u32, xa::u32, xa::u8* p)
+                {
+                    p[0] = b, p[1] = g, p[2] = r, p[3] = 255;
+                }));
     };
     files["wall\\w1.dds"] = solid(200, 100, 50);
     files["wall\\w1.thm"] = make_thm(false, 0, 0.f, "wall\\w1_bump");
@@ -569,7 +621,8 @@ TEST_CASE("assets: textures.b3 build, write, read, find; bump maps are not recor
     for (const auto& [path, bytes] : files)
         if (path.size() > 4 && path.compare(path.size() - 4, 4, ".dds") == 0)
             names.push_back(xa::normalize_texture_name(path));
-    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out) {
+    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out)
+    {
         const auto it = files.find(rel);
         if (it == files.end())
             return false;
@@ -618,7 +671,8 @@ TEST_CASE("assets: textures of the game - known averages (net385)")
         return;
     }
     const std::filesystem::path root = gamedata / "textures";
-    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out) {
+    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out)
+    {
         std::string generic = rel;
         std::replace(generic.begin(), generic.end(), '\\', '/');
         std::ifstream f(root / generic, std::ios::binary | std::ios::ate);
@@ -639,7 +693,10 @@ TEST_CASE("assets: textures of the game - known averages (net385)")
     const xa::B3Texture* t = xa::find_texture(b3, "grnd\\grnd_concrete_01");
     REQUIRE(t);
     // Разведка B3.0 (среднее по sRGB) - (0.45, 0.42, 0.35); среднее по линейному чуть выше.
-    const auto srgb = [](float c) { return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.f / 2.4f) - 0.055f; };
+    const auto srgb = [](float c)
+    {
+        return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.f / 2.4f) - 0.055f;
+    };
     CHECK(srgb(t->albedo[0]) == doctest::Approx(0.46).epsilon(0.05));
     CHECK(srgb(t->albedo[1]) == doctest::Approx(0.43).epsilon(0.05));
     CHECK(srgb(t->albedo[2]) == doctest::Approx(0.36).epsilon(0.05));
@@ -678,22 +735,31 @@ TEST_CASE("assets: shader string split and class (net386)")
 
 TEST_CASE("assets: level materials - textures.b3, source, level folder, missing; chunk round trip (net386)")
 {
-    const auto solid = [](xa::u8 r, xa::u8 g, xa::u8 bl) {
-        return make_dds(4, 4, 1, 0, bgra(4, 4, [=](xa::u32, xa::u32, xa::u8* p) { p[0] = bl, p[1] = g, p[2] = r, p[3] = 255; }));
+    const auto solid = [](xa::u8 r, xa::u8 g, xa::u8 bl)
+    {
+        return make_dds(4, 4, 1, 0,
+            bgra(4, 4,
+                [=](xa::u32, xa::u32, xa::u8* p)
+                {
+                    p[0] = bl, p[1] = g, p[2] = r, p[3] = 255;
+                }));
     };
     std::map<std::string, Bytes> textures, level_dir;
     textures["wall\\w1.dds"] = solid(200, 100, 50);
     textures["wall\\w2.dds"] = solid(10, 20, 30); // нет в textures.b3 - по исходнику
     textures["terrain\\terrain_x.thm"] = make_thm(false, 0, 0.f, nullptr);
     level_dir["terrain\\terrain_x.dds"] = solid(90, 80, 70);
-    const auto reader = [](const std::map<std::string, Bytes>& m) {
-        return xa::ReadFile([&m](const std::string& rel, std::vector<xa::u8>& out) {
-            const auto it = m.find(rel);
-            if (it == m.end())
-                return false;
-            out = it->second.b;
-            return true;
-        });
+    const auto reader = [](const std::map<std::string, Bytes>& m)
+    {
+        return xa::ReadFile(
+            [&m](const std::string& rel, std::vector<xa::u8>& out)
+            {
+                const auto it = m.find(rel);
+                if (it == m.end())
+                    return false;
+                out = it->second.b;
+                return true;
+            });
     };
     xa::TexturesStats ts;
     xa::TexturesB3 tb3 = xa::build_textures_b3({ "wall\\w1" }, reader(textures), {}, ts);
@@ -701,9 +767,8 @@ TEST_CASE("assets: level materials - textures.b3, source, level folder, missing;
     tb3.records[0].metalness = 1.f; // как будто из b3_materials.ltx - должно дойти до уровня
 
     xa::Level level;
-    level.shaders = { "", "default/wall\\w1,lmap#1_1,lmap#1_2", "def_shaders\\def_vertex/wall\\w2",
-        "levels\\x_asfalt/terrain\\terrain_x,terrain\\terrain_x_lm", "levels\\x_grass/terrain\\terrain_x,terrain\\terrain_x_lm",
-        "def_shaders\\def_aref/prop\\nothing", "effects\\glow" };
+    level.shaders = { "", "default/wall\\w1,lmap#1_1,lmap#1_2", "def_shaders\\def_vertex/wall\\w2", "levels\\x_asfalt/terrain\\terrain_x,terrain\\terrain_x_lm",
+        "levels\\x_grass/terrain\\terrain_x,terrain\\terrain_x_lm", "def_shaders\\def_aref/prop\\nothing", "effects\\glow" };
     xa::LevelB3 b3;
     xa::MaterialStats ms;
     xa::build_level_materials(level, &tb3, reader(textures), reader(level_dir), 64, b3, ms);
@@ -751,7 +816,10 @@ TEST_CASE("assets: level materials - textures.b3, source, level folder, missing;
 // net387 (B3.4.3): правки материалов человеком - b3_materials.ltx, миниатюры PNG для отчёта.
 namespace
 {
-xa::Span text_span(const std::string& s) { return { reinterpret_cast<const xa::u8*>(s.data()), s.size() }; }
+xa::Span text_span(const std::string& s)
+{
+    return { reinterpret_cast<const xa::u8*>(s.data()), s.size() };
+}
 } // namespace
 
 TEST_CASE("assets: b3_materials.ltx - masks, sections, errors (net387)")
@@ -782,7 +850,8 @@ TEST_CASE("assets: b3_materials.ltx - masks, sections, errors (net387)")
     CHECK(m.opacity == doctest::Approx(0.2f));
     CHECK(o.hash != 0);
 
-    const auto fails = [](const std::string& text, const char* expected) {
+    const auto fails = [](const std::string& text, const char* expected)
+    {
         xa::MaterialOverrides bad;
         std::string e;
         const bool ok = xa::parse_material_overrides(text_span(text), bad, e);
@@ -807,13 +876,20 @@ TEST_CASE("assets: b3_materials.ltx - masks, sections, errors (net387)")
 
 TEST_CASE("assets: b3_materials.ltx applied to textures.b3 - order, flag, unused, hash round trip (net387)")
 {
-    const auto solid = [](xa::u8 v) {
-        return make_dds(4, 4, 1, 0, bgra(4, 4, [=](xa::u32, xa::u32, xa::u8* p) { p[0] = p[1] = p[2] = v, p[3] = 255; }));
+    const auto solid = [](xa::u8 v)
+    {
+        return make_dds(4, 4, 1, 0,
+            bgra(4, 4,
+                [=](xa::u32, xa::u32, xa::u8* p)
+                {
+                    p[0] = p[1] = p[2] = v, p[3] = 255;
+                }));
     };
     std::map<std::string, Bytes> files;
     for (const char* n : { "mtl\\mtl_barrel_01", "mtl\\mtl_barrel_rust", "mtl\\mtl_pipe", "wall\\w1", "veh\\veh_niva_glass" })
         files[std::string(n) + ".dds"] = solid(128);
-    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out) {
+    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out)
+    {
         const auto it = files.find(rel);
         if (it == files.end())
             return false;
@@ -821,8 +897,7 @@ TEST_CASE("assets: b3_materials.ltx applied to textures.b3 - order, flag, unused
         return true;
     };
     xa::TexturesStats ts;
-    xa::TexturesB3 b3 = xa::build_textures_b3(
-        { "mtl\\mtl_barrel_01", "mtl\\mtl_barrel_rust", "mtl\\mtl_pipe", "wall\\w1", "veh\\veh_niva_glass" }, read, {}, ts);
+    xa::TexturesB3 b3 = xa::build_textures_b3({ "mtl\\mtl_barrel_01", "mtl\\mtl_barrel_rust", "mtl\\mtl_pipe", "wall\\w1", "veh\\veh_niva_glass" }, read, {}, ts);
     REQUIRE(b3.records.size() == 5);
     CHECK(b3.header.overrides_hash == 0);
 
@@ -839,9 +914,12 @@ TEST_CASE("assets: b3_materials.ltx applied to textures.b3 - order, flag, unused
     CHECK(st.material == 1);
     REQUIRE(st.unused.size() == 1);
     CHECK(st.unused[0] == "8): mtl\\no_such_*");
-    const auto rec = [&](const char* n) { return *xa::find_texture(b3, n); };
+    const auto rec = [&](const char* n)
+    {
+        return *xa::find_texture(b3, n);
+    };
     CHECK(rec("mtl\\mtl_barrel_01").metalness == 1.f);
-    CHECK(rec("mtl\\mtl_barrel_rust").metalness == 0.f); // [dielectric] после [metal], порядок в файле не важен
+    CHECK(rec("mtl\\mtl_barrel_rust").metalness == 0.f);                  // [dielectric] после [metal], порядок в файле не важен
     CHECK(rec("veh\\veh_niva_glass").metalness == doctest::Approx(0.5f)); // [material] последним
     CHECK(rec("veh\\veh_niva_glass").roughness == doctest::Approx(0.1f));
     CHECK((rec("mtl\\mtl_barrel_rust").flags & xa::B3T_OVERRIDE) != 0);
@@ -866,7 +944,10 @@ TEST_CASE("assets: PNG thumbnail - signature, IHDR, chunk CRC, stored deflate; b
     const xa::u8 signature[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
     REQUIRE(png.size() > 8 + 25 + 12);
     CHECK(std::memcmp(png.data(), signature, 8) == 0);
-    const auto be = [&](size_t at) { return xa::u32(png[at]) << 24 | xa::u32(png[at + 1]) << 16 | xa::u32(png[at + 2]) << 8 | png[at + 3]; };
+    const auto be = [&](size_t at)
+    {
+        return xa::u32(png[at]) << 24 | xa::u32(png[at + 1]) << 16 | xa::u32(png[at + 2]) << 8 | png[at + 3];
+    };
     CHECK(be(8) == 13);
     CHECK(std::memcmp(&png[12], "IHDR", 4) == 0);
     CHECK(be(16) == 3);
@@ -923,7 +1004,8 @@ Bytes tree_level_file(const Grid& g)
     shaders.put_str("flora\\trunk_wave/trees\\trees_bark_a_01");
     shaders.put_str("flora\\leaf_wave/trees\\trees_vetkagreen1");
     // экземпляр: тип, шейдер, масштаб матрицы (OGF_TREEDEF2: Fmatrix + 2 x 5 float)
-    const auto tree = [&](xa::u32 id, xa::u16 shader, float scale) {
+    const auto tree = [&](xa::u32 id, xa::u16 shader, float scale)
+    {
         Bytes v, h, gc, td;
         h.put(xa::u8(4));
         h.put(xa::u8(xa::VT_TREE_ST));
@@ -976,7 +1058,11 @@ TEST_CASE("assets: tree proxies - unique meshes, instance scale, leaf without pr
     CHECK(xa::tree_kind("def_shaders\\def_objects_lod/trees\\x") == xa::B3TK_OPAQUE);
 
     Built b;
-    const Grid grid = make_grid(32, 8.f, [](float x, float z) { return 0.3f * std::sin(x * 1.3f) * std::cos(z * 0.9f); });
+    const Grid grid = make_grid(32, 8.f,
+        [](float x, float z)
+        {
+            return 0.3f * std::sin(x * 1.3f) * std::cos(z * 0.9f);
+        });
     b.level = tree_level_file(grid);
     b.geom = geom_file(grid);
     parse(b);
@@ -1013,8 +1099,7 @@ TEST_CASE("assets: tree proxies - unique meshes, instance scale, leaf without pr
     {
         xa::ProxyOptions po;
         xa::ProxyResult coarse;
-        REQUIRE(xa::build_proxy(b.g.vb[0], b.g.ib[0], { 0, 0, xa::u32(grid.vertices.size()), 0, 0,
-            xa::u32(grid.indices.size()), true }, po, coarse));
+        REQUIRE(xa::build_proxy(b.g.vb[0], b.g.ib[0], { 0, 0, xa::u32(grid.vertices.size()), 0, 0, xa::u32(grid.indices.size()), true }, po, coarse));
         CHECK(coarse.indices.size() <= trunk.index_count);
     }
 
@@ -1117,14 +1202,15 @@ TEST_CASE("assets: tree trunk proxy - thin branch keeps its shadow (error refine
         for (int k = 0; k <= sides; ++k)
         {
             const float a = 6.2831853f * float(k % sides) / float(sides);
-            tube.vertices.push_back({ { 0.03f * std::cos(a), 1.f * float(r) / float(rings), 0.03f * std::sin(a) },
-                { float(k) / float(sides), float(r) / float(rings) } });
+            tube.vertices.push_back({
+                { 0.03f * std::cos(a), 1.f * float(r) / float(rings), 0.03f * std::sin(a) },
+                { float(k) / float(sides), float(r) / float(rings) }
+            });
         }
     for (int r = 0; r < rings; ++r)
         for (int k = 0; k < sides; ++k)
         {
-            const xa::u16 a = xa::u16(r * (sides + 1) + k), b2 = xa::u16(a + 1), c = xa::u16(a + sides + 1),
-                          d = xa::u16(c + 1);
+            const xa::u16 a = xa::u16(r * (sides + 1) + k), b2 = xa::u16(a + 1), c = xa::u16(a + sides + 1), d = xa::u16(c + 1);
             tube.indices.insert(tube.indices.end(), { a, c, b2, b2, c, d });
         }
     Built b;
@@ -1161,9 +1247,8 @@ TEST_CASE("assets: zlib fixed Huffman and indexed PNG - header, Adler-32, size (
     CHECK(z[0] == 0x78);
     CHECK(z[1] == 0x01);
     CHECK(z.size() < 1000); // повторы - ссылками LZ77
-    const xa::u32 adler = xa::u32(z[z.size() - 4]) << 24 | xa::u32(z[z.size() - 3]) << 16 | xa::u32(z[z.size() - 2]) << 8 |
-        z[z.size() - 1];
-    CHECK(adler == ((65536u % 65521u) << 16 | 1u)); // a = 1, b = 65536 * 1 mod 65521
+    const xa::u32 adler = xa::u32(z[z.size() - 4]) << 24 | xa::u32(z[z.size() - 3]) << 16 | xa::u32(z[z.size() - 2]) << 8 | z[z.size() - 1];
+    CHECK(adler == ((65536u % 65521u) << 16 | 1u));   // a = 1, b = 65536 * 1 mod 65521
     CHECK(xa::zlib_compress({}).size() == 2 + 2 + 4); // заголовок, пустой блок (10 бит), Adler-32
 
     std::vector<xa::u8> px(40 * 30, 1);
@@ -1249,10 +1334,13 @@ Bytes ogf_model(const std::vector<Bytes>& parts)
 
 TEST_CASE("assets: OGF parts - vertex formats, SWI window, children order, unknown format skipped (net392)")
 {
-    const Grid grid = make_grid(16, 2.f, [](float x, float z) { return 0.2f * std::sin(x * 3.f) * std::cos(z * 2.f); });
+    const Grid grid = make_grid(16, 2.f,
+        [](float x, float z)
+        {
+            return 0.2f * std::sin(x * 3.f) * std::cos(z * 2.f);
+        });
     const Bytes model = ogf_model({ ogf_part(4, grid, 1, true, "act\\act_test", "models\\model"),
-        ogf_part(5, grid, 2, false, "wpn\\wpn_test", "models\\model_aref"),
-        ogf_part(5, grid, 3 * 0x12071980u, false, "x", "y") }); // NL - не читается
+        ogf_part(5, grid, 2, false, "wpn\\wpn_test", "models\\model_aref"), ogf_part(5, grid, 3 * 0x12071980u, false, "x", "y") }); // NL - не читается
     std::vector<xa::OgfPart> parts;
     xa::u32 skipped = 0;
     std::string error;
@@ -1293,25 +1381,32 @@ TEST_CASE("assets: OGF parts - vertex formats, SWI window, children order, unkno
 
 TEST_CASE("assets: meshes.b3 - build, find, write, read, verify; same file for any thread count (net392)")
 {
-    const Grid grid = make_grid(16, 2.f, [](float x, float z) { return 0.2f * std::sin(x * 3.f) * std::cos(z * 2.f); });
+    const Grid grid = make_grid(16, 2.f,
+        [](float x, float z)
+        {
+            return 0.2f * std::sin(x * 3.f) * std::cos(z * 2.f);
+        });
     std::map<std::string, Bytes> files;
-    files["dynamics\\test\\m1.ogf"] = ogf_model({ ogf_part(4, grid, 1, true, "act\\act_test", "models\\model"),
-        ogf_part(5, grid, 2, false, "wpn\\wpn_test", "models\\model") });
+    files["dynamics\\test\\m1.ogf"] =
+        ogf_model({ ogf_part(4, grid, 1, true, "act\\act_test", "models\\model"), ogf_part(5, grid, 2, false, "wpn\\wpn_test", "models\\model") });
     files["actors\\a.ogf"] = ogf_model({ ogf_part(5, grid, 1, false, "act\\act_a", "models\\model") });
     files["bad.ogf"].b = { 1, 2, 3 };
-    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out) {
+    const xa::ReadFile read = [&](const std::string& rel, std::vector<xa::u8>& out)
+    {
         const auto it = files.find(rel);
         if (it == files.end())
             return false;
         out = it->second.b;
         return true;
     };
-    const xa::ReadFile no_textures = [](const std::string&, std::vector<xa::u8>&) { return false; };
+    const xa::ReadFile no_textures = [](const std::string&, std::vector<xa::u8>&)
+    {
+        return false;
+    };
     xa::MeshesOptions options;
     options.threads = 1;
     xa::MeshesStats st;
-    const xa::MeshesB3 b3 = xa::build_meshes_b3({ "dynamics\\test\\m1", "actors\\a", "bad", "missing" }, read,
-        no_textures, options, st);
+    const xa::MeshesB3 b3 = xa::build_meshes_b3({ "dynamics\\test\\m1", "actors\\a", "bad", "missing" }, read, no_textures, options, st);
     CHECK(st.models == 2);
     CHECK(st.failed == 2);
     CHECK(st.errors.size() == 2);
@@ -1342,8 +1437,7 @@ TEST_CASE("assets: meshes.b3 - build, find, write, read, verify; same file for a
 
     options.threads = 4;
     xa::MeshesStats st4;
-    CHECK(xa::write_meshes_b3(xa::build_meshes_b3({ "bad", "actors\\a", "dynamics\\test\\m1" }, read, no_textures,
-              options, st4)) == bytes);
+    CHECK(xa::write_meshes_b3(xa::build_meshes_b3({ "bad", "actors\\a", "dynamics\\test\\m1" }, read, no_textures, options, st4)) == bytes);
 
     // Модель поменялась - проверка ловит; испорченный пул - не читается.
     Grid moved = grid;

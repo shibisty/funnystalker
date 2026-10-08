@@ -9,6 +9,7 @@ theme = {}
 -- collections in the spawn frame is wasted. Queue it and drain with a time
 -- budget from actor_binder:update; play() already no-ops on uninited NPCs.
 __snd_pending = {}
+local snd_wait_since = nil -- 08.10: local (luacheck W113)
 __snd_pending_set = {}
 __snd_theme_list = nil
 local sounds_base = stalker_ids.sound_script + 10000
@@ -853,10 +854,10 @@ function process_pending_sound(budget_ms)
 			end
 		end
 		if level.sound_prefetch_pending() then
-			__snd_wait_since = __snd_wait_since or time_global()
-			if time_global() - __snd_wait_since < 3000 then return end
+			snd_wait_since = snd_wait_since or time_global()
+			if time_global() - snd_wait_since < 3000 then return end
 		end
-		__snd_wait_since = nil
+		snd_wait_since = nil
 	end
 	local deadline = os.clock()*1000 + budget_ms
 	while #__snd_pending > 0 do

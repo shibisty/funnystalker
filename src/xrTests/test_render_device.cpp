@@ -7,28 +7,28 @@
 
 #if defined(_WIN32)
 
-#include <d3d11.h>
+#    include <d3d11.h>
 
 // VERIFY есть и у xrCore, и у Diligent (DebugUtilities.hpp): ниже xrCore-версия не нужна
-#undef VERIFY
-#include "EngineFactoryD3D11.h"
-#include "RenderDeviceD3D11.h"
-#include "DeviceContextD3D11.h"
-#include "TextureD3D11.h"
-#include "TextureViewD3D11.h"
-#include "RefCntAutoPtr.hpp"
+#    undef VERIFY
+#    include "DeviceContextD3D11.h"
+#    include "EngineFactoryD3D11.h"
+#    include "RefCntAutoPtr.hpp"
+#    include "RenderDeviceD3D11.h"
+#    include "TextureD3D11.h"
+#    include "TextureViewD3D11.h"
 
-#include "../Layers/xrRenderPC_DG/dg_buffers.h" // net422
-#include "../Layers/xrRenderPC_DG/dg_textures.h" // net424
+#    include "../Layers/xrRenderPC_DG/dg_buffers.h"  // net422
+#    include "../Layers/xrRenderPC_DG/dg_textures.h" // net424
 
-#include <d3dcompiler.h>
+#    include <d3dcompiler.h>
 
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <string>
-#include <thread>
-#include <vector>
+#    include <cstdint>
+#    include <cstdlib>
+#    include <cstring>
+#    include <string>
+#    include <thread>
+#    include <vector>
 
 using namespace Diligent;
 
@@ -38,14 +38,15 @@ struct Warp
 {
     ID3D11Device* device{};
     ID3D11DeviceContext* context{};
+
     Warp()
     {
-        const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0};
+        const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0 };
         D3D_FEATURE_LEVEL got{};
-        if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 1, D3D11_SDK_VERSION, &device,
-                &got, &context)))
+        if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 1, D3D11_SDK_VERSION, &device, &got, &context)))
             device = nullptr, context = nullptr;
     }
+
     ~Warp()
     {
         if (context)
@@ -53,13 +54,18 @@ struct Warp
         if (device)
             device->Release();
     }
-    explicit operator bool() const { return device && context; }
+
+    explicit operator bool() const
+    {
+        return device && context;
+    }
 };
 
 struct Attached
 {
     RefCntAutoPtr<IRenderDevice> device;
     RefCntAutoPtr<IDeviceContext> context;
+
     explicit Attached(const Warp& w)
     {
         IEngineFactoryD3D11* factory = GetEngineFactoryD3D11();
@@ -72,7 +78,11 @@ struct Attached
         device.Attach(dev);
         context.Attach(ctx);
     }
-    explicit operator bool() const { return device && context; }
+
+    explicit operator bool() const
+    {
+        return device && context;
+    }
 };
 
 // Пиксель (x, y) текстуры RGBA8 - через D3D11: копия в промежуточную и Map
@@ -105,8 +115,8 @@ std::uint32_t read_pixel(const Warp& w, ID3D11Resource* tex, UINT x, UINT y)
 // RGBA8 в памяти: R - младший байт
 bool near_rgba(std::uint32_t px, int r, int g, int b, int a)
 {
-    const int c[4] = {int(px & 0xff), int((px >> 8) & 0xff), int((px >> 16) & 0xff), int(px >> 24)};
-    const int e[4] = {r, g, b, a};
+    const int c[4] = { int(px & 0xff), int((px >> 8) & 0xff), int((px >> 16) & 0xff), int(px >> 24) };
+    const int e[4] = { r, g, b, a };
     for (int i = 0; i < 4; ++i)
         if (std::abs(c[i] - e[i]) > 1)
             return false;
@@ -144,7 +154,8 @@ TEST_CASE("render device: Diligent attaches to a WARP D3D11 device and lets it g
         return;
     }
     // число ссылок до Diligent: наша и немедленного контекста (он держит устройство) - сравниваем с ним, а не с 1
-    const auto refs = [](IUnknown* u) {
+    const auto refs = [](IUnknown* u)
+    {
         u->AddRef();
         return u->Release();
     };
@@ -153,8 +164,7 @@ TEST_CASE("render device: Diligent attaches to a WARP D3D11 device and lets it g
         Attached dg(w);
         REQUIRE(dg);
         CHECK(dg.device->GetDeviceInfo().Type == RENDER_DEVICE_TYPE_D3D11);
-        MESSAGE("adapter: " << dg.device->GetAdapterInfo().Description << ", device refs before " << device_refs
-                            << ", with Diligent " << refs(w.device));
+        MESSAGE("adapter: " << dg.device->GetAdapterInfo().Description << ", device refs before " << device_refs << ", with Diligent " << refs(w.device));
         CHECK(refs(w.device) > device_refs); // Diligent держит устройство
     }
     // Diligent отпустил устройство и контекст
@@ -173,7 +183,7 @@ TEST_CASE("render device: target cleared by Diligent reads back through D3D11 (n
     REQUIRE(tex);
     ITextureView* rtv = tex->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
     dg.context->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    const float color[4] = {0.25f, 0.5f, 0.75f, 1.f};
+    const float color[4] = { 0.25f, 0.5f, 0.75f, 1.f };
     dg.context->ClearRenderTarget(rtv, color, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     dg.context->Flush();
     const std::uint32_t px = read_pixel(w, native(tex), 2, 3);
@@ -200,7 +210,7 @@ TEST_CASE("render device: D3D11 texture wrapped in Diligent, copied and mapped b
     REQUIRE(SUCCEEDED(w.device->CreateTexture2D(&d, nullptr, &raw)));
     ID3D11RenderTargetView* raw_rtv = nullptr;
     REQUIRE(SUCCEEDED(w.device->CreateRenderTargetView(raw, nullptr, &raw_rtv)));
-    const float red[4] = {1.f, 0.f, 0.f, 1.f};
+    const float red[4] = { 1.f, 0.f, 0.f, 1.f };
     w.context->ClearRenderTargetView(raw_rtv, red);
 
     RefCntAutoPtr<IRenderDeviceD3D11> dev11(dg.device, IID_RenderDeviceD3D11);
@@ -219,8 +229,7 @@ TEST_CASE("render device: D3D11 texture wrapped in Diligent, copied and mapped b
     RefCntAutoPtr<ITexture> staging;
     dg.device->CreateTexture(sd, nullptr, &staging);
     REQUIRE(staging);
-    CopyTextureAttribs copy(wrapped, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, staging,
-        RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    CopyTextureAttribs copy(wrapped, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, staging, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     dg.context->CopyTexture(copy);
     dg.context->WaitForIdle();
     MappedTextureSubresource m;
@@ -254,13 +263,13 @@ TEST_CASE("render device: Diligent and raw D3D11 interleaved with InvalidateStat
     REQUIRE(rtv_b11);
     ID3D11RenderTargetView* raw_b = static_cast<ID3D11RenderTargetView*>(rtv_b11->GetD3D11View());
     w.context->OMSetRenderTargets(1, &raw_b, nullptr);
-    const float green[4] = {0.f, 1.f, 0.f, 1.f};
+    const float green[4] = { 0.f, 1.f, 0.f, 1.f };
     w.context->ClearRenderTargetView(raw_b, green);
 
     // Diligent снова за работой: сначала сбросить кэш, потом очистить свою цель
     dg.context->InvalidateState();
     dg.context->SetRenderTargets(1, &rtv_a, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    const float blue[4] = {0.f, 0.f, 1.f, 1.f};
+    const float blue[4] = { 0.f, 0.f, 1.f, 1.f };
     dg.context->ClearRenderTarget(rtv_a, blue, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     dg.context->Flush();
 
@@ -348,7 +357,7 @@ TEST_CASE("render device: engine buffers are created by Diligent, used as native
     CHECK(std::memcmp(got.data(), verts, sizeof(verts)) == 0);
 
     // статический буфер индексов
-    const std::uint16_t idx[6] = {0, 1, 2, 2, 1, 3};
+    const std::uint16_t idx[6] = { 0, 1, 2, 2, 1, 3 };
     ID3D11Buffer* ib = reg.create(buffer_kind::index, sizeof(idx), false, idx);
     REQUIRE(ib);
     CHECK(desc_of(ib).BindFlags == D3D11_BIND_INDEX_BUFFER);
@@ -392,7 +401,7 @@ TEST_CASE("render device: engine buffers are created by Diligent, used as native
     CHECK(st.alive == 4);
     CHECK(st.alive_dynamic == 2);
     CHECK(st.alive_bytes == sizeof(verts) + sizeof(idx) + 256 + 48);
-    for (ID3D11Buffer* b : {vb, ib, dyn, cb})
+    for (ID3D11Buffer* b : { vb, ib, dyn, cb })
         CHECK(reg.release(b));
     CHECK(reg.stats().alive == 0);
     CHECK(reg.stats().released == 4);
@@ -449,18 +458,20 @@ TEST_CASE("render device: DG buffers created and released from several threads (
     std::vector<std::vector<ID3D11Buffer*>> made(threads);
     std::vector<std::thread> pool;
     for (int t = 0; t < threads; ++t)
-        pool.emplace_back([&, t] {
-            std::uint32_t data[16];
-            for (int i = 0; i < per_thread; ++i)
+        pool.emplace_back(
+            [&, t]
             {
-                for (std::uint32_t& v : data)
-                    v = std::uint32_t(t * 1000 + i);
-                made[t].push_back(reg.create(i & 1 ? buffer_kind::index : buffer_kind::vertex, sizeof(data), false, data));
-                // половину - сразу назад, как выгрузка вперемешку с загрузкой
-                if (i % 2 == 0 && made[t].back() && reg.release(made[t].back()))
-                    made[t].back() = nullptr;
-            }
-        });
+                std::uint32_t data[16];
+                for (int i = 0; i < per_thread; ++i)
+                {
+                    for (std::uint32_t& v : data)
+                        v = std::uint32_t(t * 1000 + i);
+                    made[t].push_back(reg.create(i & 1 ? buffer_kind::index : buffer_kind::vertex, sizeof(data), false, data));
+                    // половину - сразу назад, как выгрузка вперемешку с загрузкой
+                    if (i % 2 == 0 && made[t].back() && reg.release(made[t].back()))
+                        made[t].back() = nullptr;
+                }
+            });
     for (std::thread& t : pool)
         t.join();
     const xray::render::dg::BufferStats st = reg.stats();
@@ -504,13 +515,13 @@ float4 ps() : SV_Target { return color; }
     ID3D11InputLayout* layout = nullptr;
     REQUIRE(SUCCEEDED(w.device->CreateVertexShader(vs_blob->GetBufferPointer(), vs_blob->GetBufferSize(), nullptr, &vs)));
     REQUIRE(SUCCEEDED(w.device->CreatePixelShader(ps_blob->GetBufferPointer(), ps_blob->GetBufferSize(), nullptr, &ps)));
-    const D3D11_INPUT_ELEMENT_DESC el = {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0};
+    const D3D11_INPUT_ELEMENT_DESC el = { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 };
     REQUIRE(SUCCEEDED(w.device->CreateInputLayout(&el, 1, vs_blob->GetBufferPointer(), vs_blob->GetBufferSize(), &layout)));
 
     // вершины - динамический (поток, Map D3D11), индексы - статический, цвет - буфер констант (Map D3D11)
-    const float tri[6] = {-1.f, -1.f, -1.f, 3.f, 3.f, -1.f};
-    const std::uint16_t idx[3] = {0, 1, 2};
-    const float color[4] = {0.25f, 0.75f, 0.5f, 1.f};
+    const float tri[6] = { -1.f, -1.f, -1.f, 3.f, 3.f, -1.f };
+    const std::uint16_t idx[3] = { 0, 1, 2 };
+    const float color[4] = { 0.25f, 0.75f, 0.5f, 1.f };
     ID3D11Buffer* vb = reg.create(buffer_kind::vertex, sizeof(tri), true, nullptr);
     ID3D11Buffer* ib = reg.create(buffer_kind::index, sizeof(idx), false, idx);
     ID3D11Buffer* cb = reg.create(buffer_kind::constant, sizeof(color), true, nullptr);
@@ -522,10 +533,10 @@ float4 ps() : SV_Target { return color; }
     REQUIRE(target);
     RefCntAutoPtr<ITextureViewD3D11> rtv11(target->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET), IID_TextureViewD3D11);
     ID3D11RenderTargetView* rtv = static_cast<ID3D11RenderTargetView*>(rtv11->GetD3D11View());
-    const float black[4] = {0.f, 0.f, 0.f, 0.f};
+    const float black[4] = { 0.f, 0.f, 0.f, 0.f };
     w.context->ClearRenderTargetView(rtv, black);
     w.context->OMSetRenderTargets(1, &rtv, nullptr);
-    D3D11_VIEWPORT vp{0.f, 0.f, 4.f, 4.f, 0.f, 1.f};
+    D3D11_VIEWPORT vp{ 0.f, 0.f, 4.f, 4.f, 0.f, 1.f };
     w.context->RSSetViewports(1, &vp);
     const UINT stride = 8, offset = 0;
     w.context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
@@ -546,7 +557,7 @@ float4 ps() : SV_Target { return color; }
             CHECK(near_rgba(px, 64, 191, 128, 255));
         }
 
-    for (ID3D11Buffer* b : {vb, ib, cb})
+    for (ID3D11Buffer* b : { vb, ib, cb })
         CHECK(reg.release(b));
     layout->Release();
     ps->Release();
@@ -564,7 +575,8 @@ using xray::render::dg::TextureRegistry;
 struct Probe final : IUnknown
 {
     bool* gone{};
-    ULONG n{1};
+    ULONG n{ 1 };
+
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override
     {
         if (id == __uuidof(IUnknown))
@@ -576,7 +588,12 @@ struct Probe final : IUnknown
         *out = nullptr;
         return E_NOINTERFACE;
     }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++n; }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++n;
+    }
+
     ULONG STDMETHODCALLTYPE Release() override
     {
         const ULONG r = --n;
@@ -588,7 +605,10 @@ struct Probe final : IUnknown
         return r;
     }
 };
-const GUID probe_guid = {0x6b1f3c1a, 0x4d2e, 0x4f7a, {0x9b, 0x31, 0x2c, 0x5e, 0x7a, 0x10, 0x44, 0x21}};
+
+const GUID probe_guid = {
+    0x6b1f3c1a, 0x4d2e, 0x4f7a, { 0x9b, 0x31, 0x2c, 0x5e, 0x7a, 0x10, 0x44, 0x21 }
+};
 
 // D3D11 может откладывать уничтожение до сброса очереди - перед проверкой метки
 void settle(const Warp& w)
@@ -614,7 +634,7 @@ ID3D11Texture2D* make_file_texture(const Warp& w, std::uint32_t rgba, UINT slice
         p = rgba;
     D3D11_SUBRESOURCE_DATA init[6];
     for (UINT i = 0; i < slices; ++i)
-        init[i] = {px, 16, 0};
+        init[i] = { px, 16, 0 };
     D3D11_TEXTURE2D_DESC d{};
     d.Width = d.Height = 4;
     d.MipLevels = 1;
@@ -836,6 +856,7 @@ TEST_CASE("render device: DG registry wraps render targets and depth like CRT::c
     Attached dg(w);
     REQUIRE(dg);
     TextureRegistry reg(dg.device);
+
     struct Kind
     {
         const char* name;
@@ -846,25 +867,25 @@ TEST_CASE("render device: DG registry wraps render targets and depth like CRT::c
         TEXTURE_FORMAT expect;
         // Diligent не делает видов по умолчанию для R32/R16_TYPELESS (глубина это или цвет - не угадать,
         // TextureBase::CreateDefaultViews): такие виды - явно, с форматом (шаг (д)); UNKNOWN - виды по умолчанию есть
-        TEXTURE_FORMAT explicit_view{TEX_FORMAT_UNKNOWN};
-        TEXTURE_FORMAT explicit_srv{TEX_FORMAT_UNKNOWN};
+        TEXTURE_FORMAT explicit_view{ TEX_FORMAT_UNKNOWN };
+        TEXTURE_FORMAT explicit_srv{ TEX_FORMAT_UNKNOWN };
     };
+
     const Kind kinds[] = {
-        {"rt rgba16f", DXGI_FORMAT_R16G16B16A16_FLOAT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 1,
-            TEXTURE_VIEW_RENDER_TARGET, TEX_FORMAT_RGBA16_FLOAT},
-        {"depth r24g8 typeless", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1,
-            TEXTURE_VIEW_DEPTH_STENCIL, TEX_FORMAT_R24G8_TYPELESS},
-        {"shadow cascades r32 typeless x4", DXGI_FORMAT_R32_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 4, 1,
-            TEXTURE_VIEW_DEPTH_STENCIL, TEX_FORMAT_R32_TYPELESS, TEX_FORMAT_D32_FLOAT, TEX_FORMAT_R32_FLOAT},
-        {"depth r16 typeless", DXGI_FORMAT_R16_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1,
-            TEXTURE_VIEW_DEPTH_STENCIL, TEX_FORMAT_R16_TYPELESS, TEX_FORMAT_D16_UNORM, TEX_FORMAT_R16_UNORM},
-        {"rt msaa x4", DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 4,
-            TEXTURE_VIEW_RENDER_TARGET, TEX_FORMAT_RGBA8_UNORM},
-        {"depth msaa x4", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 4,
-            TEXTURE_VIEW_DEPTH_STENCIL, TEX_FORMAT_R24G8_TYPELESS},
-        {"rt uav", DXGI_FORMAT_R8G8B8A8_UNORM,
-            D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 1, 1,
-            TEXTURE_VIEW_UNORDERED_ACCESS, TEX_FORMAT_RGBA8_UNORM},
+        { "rt rgba16f", DXGI_FORMAT_R16G16B16A16_FLOAT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_RENDER_TARGET,
+         TEX_FORMAT_RGBA16_FLOAT },
+        { "depth r24g8 typeless", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_DEPTH_STENCIL,
+         TEX_FORMAT_R24G8_TYPELESS },
+        { "shadow cascades r32 typeless x4", DXGI_FORMAT_R32_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 4, 1, TEXTURE_VIEW_DEPTH_STENCIL,
+         TEX_FORMAT_R32_TYPELESS, TEX_FORMAT_D32_FLOAT, TEX_FORMAT_R32_FLOAT },
+        { "depth r16 typeless", DXGI_FORMAT_R16_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_DEPTH_STENCIL,
+         TEX_FORMAT_R16_TYPELESS, TEX_FORMAT_D16_UNORM, TEX_FORMAT_R16_UNORM },
+        { "rt msaa x4", DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 4, TEXTURE_VIEW_RENDER_TARGET,
+         TEX_FORMAT_RGBA8_UNORM },
+        { "depth msaa x4", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 4, TEXTURE_VIEW_DEPTH_STENCIL,
+         TEX_FORMAT_R24G8_TYPELESS },
+        { "rt uav", DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 1, 1,
+         TEXTURE_VIEW_UNORDERED_ACCESS, TEX_FORMAT_RGBA8_UNORM },
     };
     for (const Kind& k : kinds)
     {

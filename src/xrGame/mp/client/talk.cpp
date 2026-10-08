@@ -2,13 +2,13 @@
 // actor_communication.cpp (net162, net166) без изменения логики.
 #include "StdAfx.h"
 
-#include "mp/client/talk.h"
 #include "actor/player_msg.h"
+#include "mp/client/talk.h"
 
 #include "actor/Actor.h"
 #include "inventory/InventoryOwner.h"
-#include "ui/game/UIGameSP.h"
 #include "ui/UITalkWnd.h"
+#include "ui/game/UIGameSP.h"
 
 namespace mp::client::talk
 {

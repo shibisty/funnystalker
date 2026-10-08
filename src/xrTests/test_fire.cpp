@@ -15,16 +15,16 @@ Fuel field(int cx, int cz, float, void* ctx)
 {
     const bool with_break = ctx != nullptr;
     if (cz < -30 || cz > 30)
-        return {0.f, 1.f, 0.f};
+        return { 0.f, 1.f, 0.f };
     if (with_break && cx >= 10 && cx < 12)
-        return {0.f, 1.f, 0.f};
-    return {1.f, 1.f, 0.f};
+        return { 0.f, 1.f, 0.f };
+    return { 1.f, 1.f, 0.f };
 }
 
 struct Run
 {
     std::vector<Change> all;
-    int max_x{-1000}, min_x{1000};
+    int max_x{ -1000 }, min_x{ 1000 };
     std::size_t burnt{}, burning{}, cells{};
 };
 
@@ -37,15 +37,17 @@ Run simulate(Model& m, const Weather& w, float seconds, float dt = 0.1f)
         m.step(dt, w, ch);
         r.all.insert(r.all.end(), ch.begin(), ch.end());
     }
-    m.for_each([&](int cx, int, const Cell& c) {
-        if (c.state == CellState::burning || c.state == CellState::burnt)
+    m.for_each(
+        [&](int cx, int, const Cell& c)
         {
-            r.max_x = std::max(r.max_x, cx);
-            r.min_x = std::min(r.min_x, cx);
-        }
-        r.burnt += c.state == CellState::burnt;
-        r.burning += c.state == CellState::burning;
-    });
+            if (c.state == CellState::burning || c.state == CellState::burnt)
+            {
+                r.max_x = std::max(r.max_x, cx);
+                r.min_x = std::min(r.min_x, cx);
+            }
+            r.burnt += c.state == CellState::burnt;
+            r.burning += c.state == CellState::burning;
+        });
     r.cells = m.cells();
     return r;
 }
@@ -60,8 +62,7 @@ TEST_CASE("fire: spreads over grass, stops at a concrete firebreak, burns out (n
     Weather calm;
     calm.humidity = 40.f;
     const Run r = simulate(m, calm, 120.f);
-    MESSAGE("calm 120 s: x " << r.min_x << ".." << r.max_x << ", burnt " << r.burnt << ", burning " << r.burning
-                             << ", cells in memory " << r.cells);
+    MESSAGE("calm 120 s: x " << r.min_x << ".." << r.max_x << ", burnt " << r.burnt << ", burning " << r.burning << ", cells in memory " << r.cells);
     CHECK(r.burnt > 100);
     CHECK(r.max_x < 10); // просека держит
     CHECK(r.min_x < -8); // в другую сторону ушёл
@@ -173,10 +174,11 @@ TEST_CASE("fire: follows the ground height, stops at a cliff (net412)")
         {
             const float ground = cx >= 20 ? 10.f : 0.05f * float(cx);
             if (cz < -10 || cz > 10 || std::fabs(ground - y_hint) > 2.5f)
-                return {0.f, 1.f, y_hint};
-            return {1.f, 1.f, ground};
+                return { 0.f, 1.f, y_hint };
+            return { 1.f, 1.f, ground };
         }
     };
+
     Params p;
     Model m(p, &Ground::at, nullptr);
     m.ignite(0, 0, 0.f);
@@ -211,7 +213,10 @@ TEST_CASE("fire: cell limit stops the spread (net412)")
 namespace
 {
 // net413: бесконечное поле травы
-Fuel steppe(int, int, float, void*) { return {1.2f, 1.f, 0.f}; }
+Fuel steppe(int, int, float, void*)
+{
+    return { 1.2f, 1.f, 0.f };
+}
 
 void ignite_circle(Model& m)
 {
@@ -228,6 +233,7 @@ struct Burn
     std::size_t peak{};
     double worst_ms{};
 };
+
 Burn burn_out(Model& m, const Weather& w, float limit)
 {
     Burn b;
@@ -236,8 +242,7 @@ Burn burn_out(Model& m, const Weather& w, float limit)
     {
         const auto t0 = std::chrono::steady_clock::now();
         m.step(0.1f, w, ch);
-        b.worst_ms = std::max(
-            b.worst_ms, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+        b.worst_ms = std::max(b.worst_ms, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         b.peak = std::max(b.peak, m.burning());
         if (!m.burning())
             break;
@@ -254,7 +259,7 @@ TEST_CASE("fire: spread budget - a field fire burns about the given area and goe
     p.patch_floor = 0.f;
     Weather w;
     w.humidity = 50.f;
-    for (float wind : {0.f, 5.f})
+    for (float wind : { 0.f, 5.f })
     {
         Model m(p, &steppe, nullptr);
         m.add_spread(1500.f);
@@ -262,8 +267,8 @@ TEST_CASE("fire: spread budget - a field fire burns about the given area and goe
         w.wind_x = 1.f;
         w.wind_speed = wind;
         const Burn b = burn_out(m, w, 600.f);
-        MESSAGE("wind " << wind << ": out at " << b.t << " s, burnt " << m.burnt() << ", peak burning " << b.peak
-                        << ", worst step " << b.worst_ms << " ms, live cells " << m.cells());
+        MESSAGE("wind " << wind << ": out at " << b.t << " s, burnt " << m.burnt() << ", peak burning " << b.peak << ", worst step " << b.worst_ms
+                        << " ms, live cells " << m.cells());
         CHECK(m.burning() == 0);
         CHECK(b.t < 200.f);
         CHECK(m.burnt() > 1000);
@@ -310,8 +315,8 @@ TEST_CASE("fire: step cost does not grow with the burnt area (net413)")
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         (i < 1500 ? early : late) += ms;
     }
-    MESSAGE("burnt " << m.burnt() << ", live " << m.cells() << ", burning " << m.burning() << "; step avg first half "
-                     << early / 1500 << " ms, second half " << late / 1500 << " ms");
+    MESSAGE("burnt " << m.burnt() << ", live " << m.cells() << ", burning " << m.burning() << "; step avg first half " << early / 1500 << " ms, second half "
+                     << late / 1500 << " ms");
     CHECK(m.burnt() > 5000);
     CHECK(late / 1500 < 1.0);
 }

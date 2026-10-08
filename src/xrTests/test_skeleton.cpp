@@ -9,9 +9,9 @@
 // сообщают, что пропущены, и проходят.
 #include "tests.h"
 
-#include "xrAnimation/SkeletonAnimated.h"
 #include "xrAnimation/AnimationKeyCalculate.h" // net234: Dequantize - выборка X-Ray для сравнения
 #include "xrAnimation/OzzMotions.h"
+#include "xrAnimation/SkeletonAnimated.h"
 #include "xrCore/_fbox.h"
 
 #include <chrono>
@@ -70,29 +70,66 @@ class TestHost final : public ISkeletonHost
     std::map<IReader*, std::vector<char>> m_open;
 
 public:
-    u32 time{1000};
-    u32 frame{1};
+    u32 time{ 1000 };
+    u32 frame{ 1 };
     int calc_begin{};
     int calc_end{};
     int bounds_updates{};
     Fbox bounds{};
 
     explicit TestHost(std::string meshes) : m_meshes(std::move(meshes)) {}
-    ~TestHost() override { CHECK(m_open.empty()); }
 
-    IKinematics* HostKinematics() override { return nullptr; }
-    IKinematicsAnimated* HostAnimated() override { return nullptr; }
-    u32 HostTimeGlobal() override { return time; }
-    u32 HostFrame() override { return frame; }
-    pcstr HostHudSection() override { return "xrTests"; }
-    shared_str HostDebugName() override { return "xrTests"; }
-    void OnPoseCalculateBegin() override { ++calc_begin; }
-    void OnPoseCalculateEnd() override { ++calc_end; }
+    ~TestHost() override
+    {
+        CHECK(m_open.empty());
+    }
+
+    IKinematics* HostKinematics() override
+    {
+        return nullptr;
+    }
+
+    IKinematicsAnimated* HostAnimated() override
+    {
+        return nullptr;
+    }
+
+    u32 HostTimeGlobal() override
+    {
+        return time;
+    }
+
+    u32 HostFrame() override
+    {
+        return frame;
+    }
+
+    pcstr HostHudSection() override
+    {
+        return "xrTests";
+    }
+
+    shared_str HostDebugName() override
+    {
+        return "xrTests";
+    }
+
+    void OnPoseCalculateBegin() override
+    {
+        ++calc_begin;
+    }
+
+    void OnPoseCalculateEnd() override
+    {
+        ++calc_end;
+    }
+
     void OnPoseBounds(const Fbox& box) override
     {
         bounds = box;
         ++bounds_updates;
     }
+
     void OnPoseVisibilityChanged() override {}
 
     IReader* HostOpenMotions(pcstr omf_path) override
@@ -107,19 +144,27 @@ public:
         m_open.emplace(reader, std::move(data));
         return reader;
     }
+
     void HostCloseMotions(IReader* reader) override
     {
         m_open.erase(reader);
         xr_delete(reader);
     }
+
     void HostListMotions(pcstr, xr_vector<xr_string>&) override {} // в тесте масок нет
+
     // user data моделей сталкеров содержит #include конфигов игры - без FS игры их не
     // подтянуть; позе они не нужны, поэтому включения пропускаются
-    static bool no_includes(pcstr) { return false; }
+    static bool no_includes(pcstr)
+    {
+        return false;
+    }
+
     CInifile* HostCreateUserData(IReader* data) override
     {
         return xr_new<CInifile>(data, "xrTests\\", CInifile::allow_include_func_t(&no_includes));
     }
+
     void HostLoadPartition(CPartition&, SkeletonPose&, pcstr) override {} // части - из .omf, без .ltx
 };
 
@@ -178,8 +223,7 @@ bool pose_is_rigid(SkeletonPose& pose)
         if (!pose.LL_GetBoneVisible(i))
             continue;
         const Fmatrix& m = pose.LL_GetTransform(i);
-        if (!fsimilar(m.i.magnitude(), 1.f, 0.01f) || !fsimilar(m.j.magnitude(), 1.f, 0.01f) ||
-            !fsimilar(m.k.magnitude(), 1.f, 0.01f))
+        if (!fsimilar(m.i.magnitude(), 1.f, 0.01f) || !fsimilar(m.j.magnitude(), 1.f, 0.01f) || !fsimilar(m.k.magnitude(), 1.f, 0.01f))
             return false;
     }
     return true;
@@ -187,11 +231,15 @@ bool pose_is_rigid(SkeletonPose& pose)
 
 // Fidentity (корень позы считается от неё) заполняет Core._initialize -> _initialize_cpu;
 // тесты Core не поднимают
-void init_math() { Fidentity.identity(); }
+void init_math()
+{
+    Fidentity.identity();
+}
 
 struct MotionsContainerScope
 {
     bool own{};
+
     MotionsContainerScope()
     {
         if (!g_pMotionsContainer)
@@ -200,6 +248,7 @@ struct MotionsContainerScope
             own = true;
         }
     }
+
     ~MotionsContainerScope()
     {
         if (!own)
@@ -255,13 +304,12 @@ TEST_CASE("skeleton: stalker plays motions without render")
     const bool loaded = model.load(host, meshes, "actors\\stalker_neutral\\stalker_neutral_1");
     INFO("model file: " << model.path);
     REQUIRE(loaded);
-    const double load_ms =
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_load).count();
+    const double load_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_load).count();
 
     SkeletonAnimated& anim = *model.instance;
     CHECK(anim.LL_BoneCount() == 47);
     CHECK(anim.LL_MotionsSlotCount() == 4); // stalker_animation, scenario, scripts, smart_cover
-    CHECK(anim.partitions().count() == 3); // legs, torso, head
+    CHECK(anim.partitions().count() == 3);  // legs, torso, head
 
     // движение торса и любое движение ног
     const MotionID torso = anim.ID_Cycle_Safe("norm_torso_0_idle_1");
@@ -311,8 +359,7 @@ TEST_CASE("skeleton: stalker plays motions without render")
     CHECK(size.y > 0.3f);
     CHECK(size.y < 3.f);
 
-    MESSAGE("stalker_neutral_1: load " << load_ms << " ms, CalculateBones " << (calc_ms * 1000. / frames)
-                                       << " us per frame, max bone travel " << moved << " m");
+    MESSAGE("stalker_neutral_1: load " << load_ms << " ms, CalculateBones " << (calc_ms * 1000. / frames) << " us per frame, max bone travel " << moved << " m");
 }
 
 namespace
@@ -460,16 +507,15 @@ TEST_CASE("skeleton: ozz sampling matches x-ray")
         set_opt->Sample(sampler, probe.idx, probe_len * float(i % 997) / 997.f, keys.data(), u16(keys.size()));
     const double us_o = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / iters;
 
-    const auto mb = [](u64 bytes) { return double(bytes) / (1024.0 * 1024.0); };
-    MESSAGE("stalker_animation: " << set_exact->stats().motions << " motions, x-ray keys "
-                                  << mb(set_exact->stats().source_bytes) << " MB");
-    MESSAGE("  exact: convert " << set_exact->stats().convert_ms << " ms, " << mb(set_exact->stats().bytes)
-                                << " MB, max rot " << de.max_angle << " deg (" << de.worst << "), mean "
-                                << de.sum_angle / double(de.samples) << " deg, max T " << de.max_t * 1000.0 << " mm");
-    MESSAGE("  optimized: convert " << set_opt->stats().convert_ms << " ms, " << mb(set_opt->stats().bytes)
-                                    << " MB, max rot " << dopt.max_angle << " deg (" << dopt.worst << "), mean "
-                                    << dopt.sum_angle / double(dopt.samples) << " deg, max T " << dopt.max_t * 1000.0
-                                    << " mm");
+    const auto mb = [](u64 bytes)
+    {
+        return double(bytes) / (1024.0 * 1024.0);
+    };
+    MESSAGE("stalker_animation: " << set_exact->stats().motions << " motions, x-ray keys " << mb(set_exact->stats().source_bytes) << " MB");
+    MESSAGE("  exact: convert " << set_exact->stats().convert_ms << " ms, " << mb(set_exact->stats().bytes) << " MB, max rot " << de.max_angle << " deg ("
+                                << de.worst << "), mean " << de.sum_angle / double(de.samples) << " deg, max T " << de.max_t * 1000.0 << " mm");
+    MESSAGE("  optimized: convert " << set_opt->stats().convert_ms << " ms, " << mb(set_opt->stats().bytes) << " MB, max rot " << dopt.max_angle << " deg ("
+                                    << dopt.worst << "), mean " << dopt.sum_angle / double(dopt.samples) << " deg, max T " << dopt.max_t * 1000.0 << " mm");
     MESSAGE("  sample all bones: x-ray " << us_x << " us, ozz " << us_o << " us");
 }
 
@@ -511,13 +557,15 @@ TEST_CASE("skeleton: pose with anim_ozz matches x-ray")
 
     struct RestoreOzz
     {
-        int saved{psAnimOzz}, saved_blend{psAnimOzzBlend};
+        int saved{ psAnimOzz }, saved_blend{ psAnimOzzBlend };
+
         ~RestoreOzz()
         {
             psAnimOzz = saved;
             psAnimOzzBlend = saved_blend;
         }
     } restore;
+
     psAnimOzzBlend = 0; // net331: смешивание по умолчанию на ozz - здесь сравниваем только выборку
 
     const u16 bones = anim.LL_BoneCount();
@@ -556,9 +604,8 @@ TEST_CASE("skeleton: pose with anim_ozz matches x-ray")
         }
     }
     CHECK(max_diff < 0.01f); // 1 см по всей цепочке от корня до кончиков пальцев
-    MESSAGE("anim_ozz pose: max bone offset " << max_diff * 1000.f << " mm (" << std::string(anim.LL_BoneName_dbg(worst))
-                                              << "), CalculateBones x-ray " << us[0] / (frames - 1) << " us, ozz "
-                                              << us[1] / (frames - 1) << " us");
+    MESSAGE("anim_ozz pose: max bone offset " << max_diff * 1000.f << " mm (" << std::string(anim.LL_BoneName_dbg(worst)) << "), CalculateBones x-ray "
+                                              << us[0] / (frames - 1) << " us, ozz " << us[1] / (frames - 1) << " us");
 }
 
 // net330 (M2.1, §4.6): смешивание позы на ozz BlendingJob против X-Ray по костям. Ключи -
@@ -620,18 +667,21 @@ TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
 
     struct Restore
     {
-        int ozz{psAnimOzz}, blend{psAnimOzzBlend};
+        int ozz{ psAnimOzz }, blend{ psAnimOzzBlend };
+
         ~Restore()
         {
             psAnimOzz = ozz;
             psAnimOzzBlend = blend;
         }
     } restore;
+
     psAnimOzz = 0;
 
     const u16 bones = anim.LL_BoneCount();
     // кадр со смешиванием: у какой-то кости в канале два бленда с весом
-    auto mixed_frame = [&] {
+    auto mixed_frame = [&]
+    {
         for (u16 b = 0; b < bones; ++b)
         {
             int count[MAX_CHANNELS]{};
@@ -687,7 +737,7 @@ TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
                     if (!anim.LL_GetBoneVisible(b))
                         continue;
                     const Fmatrix& m = anim.LL_GetTransform(b);
-                    for (const float len : {m.i.magnitude(), m.j.magnitude(), m.k.magnitude()})
+                    for (const float len : { m.i.magnitude(), m.j.magnitude(), m.k.magnitude() })
                         if (_abs(len - 1.f) > worst_row)
                         {
                             worst_row = _abs(len - 1.f);
@@ -699,12 +749,11 @@ TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
                     ++rigid_reports;
                     const Fmatrix& m = anim.LL_GetTransform(worst_bone);
                     std::ostringstream os;
-                    os << "not rigid: frame " << f << (ozz ? " ozz" : " x-ray") << ", bone "
-                       << anim.LL_BoneName_dbg(worst_bone) << " rows " << m.i.magnitude() << " "
-                       << m.j.magnitude() << " " << m.k.magnitude() << "; blends:";
+                    os << "not rigid: frame " << f << (ozz ? " ozz" : " x-ray") << ", bone " << anim.LL_BoneName_dbg(worst_bone) << " rows " << m.i.magnitude()
+                       << " " << m.j.magnitude() << " " << m.k.magnitude() << "; blends:";
                     for (const CBlend* B : anim.LL_GetBlendInstance(worst_bone).blend_vector())
-                        os << " [ch " << int(B->channel) << " w " << B->blendAmount << " t " << B->timeCurrent
-                           << " motion " << B->motionID.slot << ":" << B->motionID.idx << "]";
+                        os << " [ch " << int(B->channel) << " w " << B->blendAmount << " t " << B->timeCurrent << " motion " << B->motionID.slot << ":"
+                           << B->motionID.idx << "]";
                     // ключи X-Ray этой кости и их длины (единичны ли кватернионы)
                     SKeyTable keys;
                     anim.LL_BuldBoneMatrixDequatize(&anim.LL_GetData(worst_bone), u8(-1), keys);
@@ -717,8 +766,7 @@ TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
                     if (parent != BI_NONE)
                     {
                         const Fmatrix& pm = anim.LL_GetTransform(parent);
-                        os << "; parent " << anim.LL_BoneName_dbg(parent) << " rows " << pm.i.magnitude() << " "
-                           << pm.j.magnitude() << " " << pm.k.magnitude();
+                        os << "; parent " << anim.LL_BoneName_dbg(parent) << " rows " << pm.i.magnitude() << " " << pm.j.magnitude() << " " << pm.k.magnitude();
                     }
                     MESSAGE(os.str());
                 }
@@ -749,13 +797,10 @@ TEST_CASE("skeleton: pose with anim_ozz_blend matches x-ray")
     // палец и кисть при весах 0.5/0.5 - строки 0.97). У ozz выход нормирован. Поэтому здесь
     // жёсткость требуется только от ozz, у X-Ray - отчёт.
     CHECK(not_rigid[1] == 0);
-    CHECK(frames_mixed > 0); // переходы действительно смешивались
+    CHECK(frames_mixed > 0);    // переходы действительно смешивались
     CHECK(max_single < 0.001f); // один бленд в канале - 1 мм
     CHECK(max_mixed < 0.05f);
-    MESSAGE("anim_ozz_blend pose: one blend per channel max " << max_single * 1000.f << " mm ("
-                                                              << std::string(anim.LL_BoneName_dbg(worst_single)) << "), mixing "
-                                                              << frames_mixed << " frames max " << max_mixed * 1000.f
-                                                              << " mm (" << std::string(anim.LL_BoneName_dbg(worst_mixed))
-                                                              << "), CalculateBones x-ray " << us[0] / frames
-                                                              << " us, ozz " << us[1] / frames << " us");
+    MESSAGE("anim_ozz_blend pose: one blend per channel max "
+        << max_single * 1000.f << " mm (" << std::string(anim.LL_BoneName_dbg(worst_single)) << "), mixing " << frames_mixed << " frames max " << max_mixed * 1000.f
+        << " mm (" << std::string(anim.LL_BoneName_dbg(worst_mixed)) << "), CalculateBones x-ray " << us[0] / frames << " us, ozz " << us[1] / frames << " us");
 }

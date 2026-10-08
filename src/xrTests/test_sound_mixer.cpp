@@ -4,10 +4,10 @@
 // xrSound/SoundRender_Mixer.h).
 #include "tests.h"
 
+#include "xrSound/SoundRender_Air.h"    // net367
+#include "xrSound/SoundRender_Layout.h" // net219
 #include "xrSound/SoundRender_Mixer.h"
 #include "xrSound/SoundRender_Pan.h"
-#include "xrSound/SoundRender_Layout.h" // net219
-#include "xrSound/SoundRender_Air.h"    // net367
 
 #include <cmath>
 #include <vector>
@@ -22,17 +22,31 @@ struct Measured
     float azimuth;
     float left, right;
 };
+
 constexpr Measured openal_azimuth[] = {
-    { 0, .597f, .597f }, { 15, .397f, .782f }, { 30, .215f, .923f }, { 45, .074f, 1.f }, { 60, 0.f, 1.f },
-    { 75, 0.f, 1.f }, { 90, 0.f, 1.f }, { 105, .008f, .960f }, { 120, .020f, .887f }, { 135, .079f, .788f },
-    { 150, .167f, .669f }, { 165, .278f, .538f }, { 180, .405f, .405f },
+    {   0, .597f, .597f },
+    {  15, .397f, .782f },
+    {  30, .215f, .923f },
+    {  45, .074f,   1.f },
+    {  60,   0.f,   1.f },
+    {  75,   0.f,   1.f },
+    {  90,   0.f,   1.f },
+    { 105, .008f, .960f },
+    { 120, .020f, .887f },
+    { 135, .079f, .788f },
+    { 150, .167f, .669f },
+    { 165, .278f, .538f },
+    { 180, .405f, .405f },
 };
 
-float db(float x) { return 20.f * std::log10(x); }
+float db(float x)
+{
+    return 20.f * std::log10(x);
+}
 
 // Смешать тон 1 кГц (амплитуда 0.5) одним голосом; вернуть RMS L и R.
-void render_tone(sound_mixer::Mixer* m, unsigned channels, unsigned only_channel, const sound_mixer::VoiceParams& p,
-    float& rms_l, float& rms_r, unsigned rate = 44100)
+void render_tone(sound_mixer::Mixer* m, unsigned channels, unsigned only_channel, const sound_mixer::VoiceParams& p, float& rms_l, float& rms_r,
+    unsigned rate = 44100)
 {
     const std::uint32_t frames = rate / 2;
     std::vector<float> src(size_t(frames) * channels, 0.f);
@@ -103,10 +117,8 @@ TEST_CASE("sound mixer: distance model is OpenAL inverse clamped")
     CHECK(sound_pan::distance_gain(150.f, 2.f, 100.f, .75f) == doctest::Approx(2.f / (2.f + .75f * 98.f)));
     // Замер OpenAL Soft, сумма по каналам: d=8 -11.73 дБ, d=64 -29.19 дБ (с -1.49 дБ панорамы спереди).
     const float front = std::sqrt(2.f) * 0.597f;
-    CHECK(db(front * sound_pan::distance_gain(8.f, 2.f, 100.f, .75f)) ==
-        doctest::Approx(-11.73f).epsilon(0.02));
-    CHECK(db(front * sound_pan::distance_gain(64.f, 2.f, 100.f, .75f)) ==
-        doctest::Approx(-29.19f).epsilon(0.02));
+    CHECK(db(front * sound_pan::distance_gain(8.f, 2.f, 100.f, .75f)) == doctest::Approx(-11.73f).epsilon(0.02));
+    CHECK(db(front * sound_pan::distance_gain(64.f, 2.f, 100.f, .75f)) == doctest::Approx(-29.19f).epsilon(0.02));
 }
 
 TEST_CASE("sound mixer: multichannel downmix matches OpenAL Soft")
@@ -258,7 +270,8 @@ TEST_CASE("sound layout: pan on 5.1 and 7.1 keeps power and places the sound")
 {
     using namespace sound_layout;
     const float norm2 = surround_norm * surround_norm;
-    const auto power = [](const Gains& g) {
+    const auto power = [](const Gains& g)
+    {
         float s = 0.f;
         for (float x : g)
             s += x * x;
@@ -373,10 +386,10 @@ TEST_CASE("sound mixer: 5.1 output mix")
 TEST_CASE("sound air: wind shadow (net375)")
 {
     CHECK(sound_air::wind_gain_db(0.f, -1.f, 500.f) == doctest::Approx(0.f));
-    CHECK(sound_air::wind_gain_db(10.f, -1.f, 10.f) == doctest::Approx(0.f));   // вблизи - нет
-    CHECK(sound_air::wind_gain_db(10.f, -1.f, 300.f) == doctest::Approx(-12.f)); // против ветра
-    CHECK(sound_air::wind_gain_db(10.f, 1.f, 300.f) == doctest::Approx(3.f));    // по ветру
-    CHECK(sound_air::wind_gain_db(10.f, 0.f, 300.f) == doctest::Approx(0.f));    // поперёк
+    CHECK(sound_air::wind_gain_db(10.f, -1.f, 10.f) == doctest::Approx(0.f));     // вблизи - нет
+    CHECK(sound_air::wind_gain_db(10.f, -1.f, 300.f) == doctest::Approx(-12.f));  // против ветра
+    CHECK(sound_air::wind_gain_db(10.f, 1.f, 300.f) == doctest::Approx(3.f));     // по ветру
+    CHECK(sound_air::wind_gain_db(10.f, 0.f, 300.f) == doctest::Approx(0.f));     // поперёк
     CHECK(sound_air::wind_gain_db(40.f, -1.f, 1000.f) == doctest::Approx(-18.f)); // предел
     // монотонно по расстоянию против ветра
     float prev = 1.f;
@@ -417,7 +430,13 @@ TEST_CASE("sound air: ISO 9613-1 absorption and the voice filter")
     {
         float d, tol;
     };
-    for (const Case c : { Case{ 50.f, 1.f }, Case{ 100.f, 1.5f }, Case{ 200.f, 3.5f }, Case{ 300.f, 4.5f } })
+
+    for (const Case c : {
+             Case{  50.f,  1.f },
+             Case{ 100.f, 1.5f },
+             Case{ 200.f, 3.5f },
+             Case{ 300.f, 4.5f }
+    })
     {
         const float fc = sound_air::cutoff_hz(c.d);
         for (const float f : { 1000.f, 2000.f, 4000.f, 8000.f })
@@ -467,13 +486,10 @@ TEST_CASE("sound mixer: air absorption dulls far sounds only")
     CHECK(db(level(8000.f, 8.f, 1.f) / level(8000.f, 8.f, 0.f)) == doctest::Approx(0.f).scale(1.f).epsilon(0.05));
     // 300 м: 4 и 8 кГц - как у фильтра, 500 Гц почти не тронут.
     const float fc = sound_air::cutoff_hz(300.f);
-    CHECK(db(level(4000.f, 300.f, 1.f) / level(4000.f, 300.f, 0.f)) ==
-        doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
-    CHECK(db(level(8000.f, 300.f, 1.f) / level(8000.f, 300.f, 0.f)) ==
-        doctest::Approx(sound_air::filter_db(fc, 8000.f, float(rate))).epsilon(0.05));
+    CHECK(db(level(4000.f, 300.f, 1.f) / level(4000.f, 300.f, 0.f)) == doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
+    CHECK(db(level(8000.f, 300.f, 1.f) / level(8000.f, 300.f, 0.f)) == doctest::Approx(sound_air::filter_db(fc, 8000.f, float(rate))).epsilon(0.05));
     CHECK(db(level(500.f, 300.f, 1.f) / level(500.f, 300.f, 0.f)) > -0.5f);
     // Множитель 2 - как вдвое дальше.
-    CHECK(db(level(4000.f, 150.f, 2.f) / level(4000.f, 150.f, 0.f)) ==
-        doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
+    CHECK(db(level(4000.f, 150.f, 2.f) / level(4000.f, 150.f, 0.f)) == doctest::Approx(sound_air::filter_db(fc, 4000.f, float(rate))).epsilon(0.05));
     sound_mixer::close(m);
 }

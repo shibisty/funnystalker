@@ -19,13 +19,24 @@ class CActor;
 class player_context
 {
 public:
-    explicit player_context(CActor* actor) : m_prev(s_acting) { s_acting = actor; }
-    ~player_context() { s_acting = m_prev; }
+    explicit player_context(CActor* actor) : m_prev(s_acting)
+    {
+        s_acting = actor;
+    }
+
+    ~player_context()
+    {
+        s_acting = m_prev;
+    }
+
     player_context(const player_context&) = delete;
     player_context& operator=(const player_context&) = delete;
 
     // Актёр, от имени которого идёт текущий вызов; nullptr - код мира.
-    static CActor* acting() { return s_acting; }
+    static CActor* acting()
+    {
+        return s_acting;
+    }
 
 private:
     CActor* m_prev;

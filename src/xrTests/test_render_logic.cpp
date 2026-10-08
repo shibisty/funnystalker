@@ -18,15 +18,16 @@ struct V3
 {
     float x, y, z;
 };
+
 using State = FarState<V3>;
 
 State base_state()
 {
     static int smap;
     State s;
-    s.cam_pos = {100.f, 10.f, -50.f};
-    s.cam_dir = {0.f, 0.f, 1.f};
-    s.sun_dir = {0.f, -0.8f, 0.6f};
+    s.cam_pos = { 100.f, 10.f, -50.f };
+    s.cam_dir = { 0.f, 0.f, 1.f };
+    s.sun_dir = { 0.f, -0.8f, 0.6f };
     s.fov = 67.5f;
     s.aspect = 16.f / 9.f;
     s.far_dist = 180.f;
@@ -45,13 +46,16 @@ FarCacheParams params(std::uint32_t interval = 3)
     return p;
 }
 
-bool same(const char* a, const char* b) { return a && b && std::strcmp(a, b) == 0; }
+bool same(const char* a, const char* b)
+{
+    return a && b && std::strcmp(a, b) == 0;
+}
 
 // поворот вектора вокруг y на deg
 V3 turn_y(V3 v, float deg)
 {
     const float a = deg * 3.14159265f / 180.f, c = std::cos(a), s = std::sin(a);
-    return {v.x * c + v.z * s, v.y, -v.x * s + v.z * c};
+    return { v.x * c + v.z * s, v.y, -v.x * s + v.z * c };
 }
 } // namespace
 
@@ -99,8 +103,8 @@ TEST_CASE("render: sun far cache - camera smoothing jitter is not a miss (net338
     State b = a;
     b.fov = a.fov + 0.004f;
     b.aspect = a.aspect * (1.f + 2e-5f);
-    b.cam_pos.y += 0.5f; // меньше порога 1 м
-    b.cam_dir = turn_y(a.cam_dir, 1.5f); // меньше порога 2 град
+    b.cam_pos.y += 0.5f;                  // меньше порога 1 м
+    b.cam_dir = turn_y(a.cam_dir, 1.5f);  // меньше порога 2 град
     b.sun_dir = turn_y(a.sun_dir, 0.05f); // меньше 0,1 град
     CHECK(far_state_miss(a, b, params()) == nullptr);
 }
@@ -140,7 +144,7 @@ TEST_CASE("render: sun far cache - interval, gap and switches over frames (net42
 TEST_CASE("render: scene split - every visual in exactly one part, parts even (net420)")
 {
     // адреса как у аллокатора: шаги 16, 48, 64, 4096 (пулы), разные начала
-    for (std::uintptr_t stride : {std::uintptr_t(16), std::uintptr_t(48), std::uintptr_t(64), std::uintptr_t(4096)})
+    for (std::uintptr_t stride : { std::uintptr_t(16), std::uintptr_t(48), std::uintptr_t(64), std::uintptr_t(4096) })
         for (std::uint32_t count = 2; count <= 8; ++count)
         {
             std::vector<std::uint32_t> hits(count, 0);
@@ -211,7 +215,7 @@ TEST_CASE("render logic: half to float (net426)")
     CHECK(half_to_float(0xc000) == -2.f);
     CHECK(half_to_float(0x7bff) == 65504.f);
     CHECK(half_to_float(0x3c01) == 1.0009765625f);
-    CHECK(half_to_float(0x0001) == std::ldexp(1.f, -24)); // наименьшее денормализованное
+    CHECK(half_to_float(0x0001) == std::ldexp(1.f, -24));    // наименьшее денормализованное
     CHECK(half_to_float(0x03ff) == std::ldexp(1023.f, -24)); // наибольшее денормализованное
     CHECK(std::isinf(half_to_float(0x7c00)));
     CHECK(half_to_float(0xfc00) < 0.f);
@@ -279,7 +283,7 @@ TEST_CASE("render logic: r__step images compared per channel with a tolerance (n
 
     // net427: допуск относительный - 1000 против 1000,5 (шаг half у 1000 - 0,5) при допуске 0,002 одинаковы
     std::vector<std::uint16_t> big1(w * h * 4, 0x63d0), big2 = big1; // 1000
-    big2[0] = 0x63d1; // 1000,5
+    big2[0] = 0x63d1;                                                // 1000,5
     d = compare_rgba16f(image_of(w, h, big1), image_of(w, h, big2), 0.002f);
     CHECK(d.same());
     CHECK(d.max_abs == doctest::Approx(0.5));
@@ -287,7 +291,7 @@ TEST_CASE("render logic: r__step images compared per channel with a tolerance (n
 
     // net433: маска - только там, где G-буфер писал. Пиксель 0 - «небо» (маска 0 в обеих), там разница не считается
     std::vector<std::uint16_t> c1 = a, c2 = a, m1 = a, m2 = a;
-    c2[0] = 0x3800; // пиксель 0: 1 -> 0,5
+    c2[0] = 0x3800;     // пиксель 0: 1 -> 0,5
     c2[5 * 4] = 0x3800; // пиксель 5: тоже
     for (int c = 0; c < 4; ++c)
         m1[c] = m2[c] = (c == 1 ? 0x8000 : 0); // пиксель 0 маски - нули (в т.ч. -0)
@@ -301,4 +305,3 @@ TEST_CASE("render logic: r__step images compared per channel with a tolerance (n
     // размеры разные
     CHECK(compare_rgba16f(image_of(w, h, a), image_of(h, w, a), 0.002f).size_mismatch);
 }
-

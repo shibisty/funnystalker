@@ -41,12 +41,12 @@ enum class ConditionParam : u8
 {
     switch (p)
     {
-    case ConditionParam::health: return "health";
+    case ConditionParam::health:     return "health";
     case ConditionParam::psy_health: return "psy_health";
-    case ConditionParam::power: return "power";
-    case ConditionParam::satiety: return "satiety";
-    case ConditionParam::radiation: return "radiation";
-    case ConditionParam::bleeding: return "bleeding";
+    case ConditionParam::power:      return "power";
+    case ConditionParam::satiety:    return "satiety";
+    case ConditionParam::radiation:  return "radiation";
+    case ConditionParam::bleeding:   return "bleeding";
     case ConditionParam::health_set: return "health_set";
     }
     return "?";

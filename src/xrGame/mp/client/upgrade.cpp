@@ -2,14 +2,14 @@
 // remote_upgrade.cpp (net171) без изменения логики.
 #include "StdAfx.h"
 
-#include "mp/client/upgrade.h"
 #include "actor/player_msg.h"
+#include "mp/client/upgrade.h"
 
 #include "actor/Actor.h"
 #include "inventory/InventoryOwner.h"
-#include "ui/game/UIGameCustom.h"
 #include "inventory/inventory_item.h"
 #include "ui/UIActorMenu.h"
+#include "ui/game/UIGameCustom.h"
 
 namespace mp::client::upgrade
 {

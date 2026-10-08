@@ -23,20 +23,22 @@ TEST_CASE("shared_str: reference count survives concurrent use and pool cleaning
     std::vector<std::thread> threads;
     for (int t = 0; t < 4; ++t)
     {
-        threads.emplace_back([&go, &running] {
-            ++running;
-            while (!go.load())
-                std::this_thread::yield();
-            for (int i = 0; i < 100000; ++i)
+        threads.emplace_back(
+            [&go, &running]
             {
-                shared_str a("net196 shared string under threads"); // dock
-                shared_str b = a;                                     // копия
-                shared_str c;
-                c = b;
-                a = nullptr;
-            }
-            --running;
-        });
+                ++running;
+                while (!go.load())
+                    std::this_thread::yield();
+                for (int i = 0; i < 100000; ++i)
+                {
+                    shared_str a("net196 shared string under threads"); // dock
+                    shared_str b = a;                                   // копия
+                    shared_str c;
+                    c = b;
+                    a = nullptr;
+                }
+                --running;
+            });
     }
     while (running.load() < 4)
         std::this_thread::yield();

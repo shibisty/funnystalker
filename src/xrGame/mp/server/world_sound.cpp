@@ -6,8 +6,8 @@
 #include "mp/server/world_sound.h"
 
 #include "actor/Actor.h"
-#include "objects/base/GameObject.h"
 #include "level/Level.h"
+#include "objects/base/GameObject.h"
 #include "server/xrServer.h"
 
 namespace mp::server::world_sound

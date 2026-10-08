@@ -10,7 +10,7 @@
 #include <thread>
 
 #if defined(XR_PLATFORM_WINDOWS)
-#include <tlhelp32.h> // net490: перечень потоков процесса
+#    include <tlhelp32.h> // net490: перечень потоков процесса
 #endif
 
 namespace mp::diag::hang_watchdog
@@ -45,8 +45,7 @@ void dump_main_thread(HANDLE thread, u32 frame, u32 stuck_ms)
 void dump_other_threads(DWORD main_id)
 {
     using GetThreadDescription_t = HRESULT(WINAPI*)(HANDLE, PWSTR*);
-    static const auto get_desc = reinterpret_cast<GetThreadDescription_t>(
-        GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription"));
+    static const auto get_desc = reinterpret_cast<GetThreadDescription_t>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription"));
 
     const DWORD self_id = GetCurrentThreadId();
     const DWORD pid = GetCurrentProcessId();

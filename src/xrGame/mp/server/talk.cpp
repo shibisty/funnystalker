@@ -6,11 +6,11 @@
 #include "mp/server/talk.h"
 
 #include "actor/Actor.h"
-#include "inventory/InventoryOwner.h"
+#include "character_info.h"
 #include "gameplay/dialogs/Phrase.h"
 #include "gameplay/dialogs/PhraseDialog.h"
 #include "gameplay/dialogs/PhraseDialogManager.h"
-#include "character_info.h"
+#include "inventory/InventoryOwner.h"
 
 namespace mp::server::talk
 {

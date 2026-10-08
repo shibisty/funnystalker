@@ -20,7 +20,10 @@ void put(std::vector<u8>& b, T v)
     b.insert(b.end(), p, p + sizeof(v));
 }
 
-void put_tag(std::vector<u8>& b, const char* tag) { b.insert(b.end(), tag, tag + 4); }
+void put_tag(std::vector<u8>& b, const char* tag)
+{
+    b.insert(b.end(), tag, tag + 4);
+}
 
 // WAV 16 бит: WAVE_FORMAT_EXTENSIBLE с маской каналов (mask != 0) или PCM.
 // Канал c кадра f = (c + 1) * 1000 + f: по значению видно, откуда отсчёт.
@@ -51,8 +54,7 @@ std::vector<u8> make_wav(u16 channels, u32 frames, u32 mask)
         put(b, bits);
         put(b, mask);
         // KSDATAFORMAT_SUBTYPE_PCM
-        const u8 guid[16] = { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38,
-            0x9B, 0x71 };
+        const u8 guid[16] = { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71 };
         b.insert(b.end(), guid, guid + 16);
     }
     put_tag(b, "data");
@@ -145,8 +147,7 @@ TEST_CASE("sound formats: miniaudio decodes WAV from memory, 5.1 in OpenAL order
     const auto wav = make_wav(6, 100, 0x60F);
     sound_miniaudio::Info info;
     const char* error = nullptr;
-    sound_miniaudio::Decoder* d =
-        sound_miniaudio::open(wav.data(), wav.size(), Container::wav, false, info, error);
+    sound_miniaudio::Decoder* d = sound_miniaudio::open(wav.data(), wav.size(), Container::wav, false, info, error);
     REQUIRE(d != nullptr);
     CHECK(info.channels == 6);
     CHECK(info.sample_rate == 44100);

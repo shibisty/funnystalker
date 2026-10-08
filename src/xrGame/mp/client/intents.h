@@ -3,11 +3,11 @@
 // talk.h, upgrade.h. Проверяет и исполняет сервер (mp/server/intents.h).
 #include "../core/role.h"
 #include "../protocol/trade.h"
-#include "../protocol/use.h"
-#include "../protocol/vehicle.h" // net255
 #include "../protocol/tutorial.h" // net319
-#include "../protocol/world_wind.h" // net372
+#include "../protocol/use.h"
+#include "../protocol/vehicle.h"    // net255
 #include "../protocol/world_fire.h" // net415
+#include "../protocol/world_wind.h" // net372
 
 class CActor;
 

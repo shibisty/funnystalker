@@ -46,7 +46,8 @@ Response impulse(const Params& p, float seconds = 10.f)
     double acc = 0;
     for (std::uint32_t i = n; i-- > 0;)
         sch[i] = (acc += e[i]);
-    const auto when = [&](double db) {
+    const auto when = [&](double db)
+    {
         const double level = total * std::pow(10.0, db / 10.0);
         for (std::uint32_t i = 0; i < n; ++i)
             if (sch[i] <= level)
@@ -56,8 +57,7 @@ Response impulse(const Params& p, float seconds = 10.f)
     return { float(10.0 * std::log10(total)), (when(-35) - when(-5)) * 2.f };
 }
 
-Params preset(float room, float hf, float decay, float hfr, float refl, float rd, float rev, float rvd, float size,
-    float diff, float room_rolloff = 0.f)
+Params preset(float room, float hf, float decay, float hfr, float refl, float rd, float rev, float rvd, float size, float diff, float room_rolloff = 0.f)
 {
     return from_eax(room, hf, decay, hfr, refl, rd, rev, rvd, size, diff, room_rolloff);
 }
@@ -102,13 +102,14 @@ TEST_CASE("sound reverb: probe presets are within a few dB of OpenAL Soft")
         Params params;
         float openal_db;
     };
+
     const Case cases[] = {
-        { "open_space", preset(-600, -2500, 2.5f, 0.15f, -2780, 0.3f, -1434, 0.1f, 100.f, 0.27f), -31.87f },
-        { "yard", preset(-1500, -2500, 2.5f, 0.3f, -2000, 0.15f, -969, 0.1f, 38.f, 0.33f), -35.47f },
-        { "house", preset(0, 0, 0.5f, 0.1f, -1376, 0.003f, -1104, 0.008f, 2.5f, 1.f), -17.08f },
-        { "room", preset(0, 0, 1.f, 0.2f, -1376, 0.006f, -1104, 0.01f, 2.5f, 1.f), -13.98f },
-        { "plant", preset(-1500, -1500, 4.f, 0.7f, -700, 0.04f, -214, 0.03f, 50.3f, 1.f), -23.30f },
-        { "long_corridor", preset(-1000, -500, 5.25f, 0.79f, -3262, 0.015f, -1339, 0.05f, 16.f, 1.f), -26.73f },
+        {    "open_space",  preset(-600, -2500,  2.5f, 0.15f, -2780,   0.3f, -1434,   0.1f, 100.f, 0.27f), -31.87f },
+        {          "yard", preset(-1500, -2500,  2.5f,  0.3f, -2000,  0.15f,  -969,   0.1f,  38.f, 0.33f), -35.47f },
+        {         "house",     preset(0,     0,  0.5f,  0.1f, -1376, 0.003f, -1104, 0.008f,  2.5f,   1.f), -17.08f },
+        {          "room",     preset(0,     0,   1.f,  0.2f, -1376, 0.006f, -1104,  0.01f,  2.5f,   1.f), -13.98f },
+        {         "plant", preset(-1500, -1500,   4.f,  0.7f,  -700,  0.04f,  -214,  0.03f, 50.3f,   1.f), -23.30f },
+        { "long_corridor", preset(-1000,  -500, 5.25f, 0.79f, -3262, 0.015f, -1339,  0.05f,  16.f,   1.f), -26.73f },
     };
     for (const Case& c : cases)
     {
@@ -131,7 +132,8 @@ TEST_CASE("sound reverb: silent without a room, voice sends in the mixer")
     sound_mixer::set_reverb(m, preset(0, 0, 1.f, 1.f, -10000, 0.f, 0, 0.f, 7.5f, 1.f));
 
     // Короткий щелчок голосом: после него - хвост реверба.
-    const auto tail_after_click = [&](float send) {
+    const auto tail_after_click = [&](float send)
+    {
         std::vector<float> click(4410, 0.f);
         click[0] = 1.f;
         REQUIRE(sound_mixer::voice_start(m, 0, 1, fs, true, 4410));
@@ -169,7 +171,8 @@ TEST_CASE("sound reverb: send falls off with distance outdoors (room rolloff, ne
     sound_mixer::set_air(m, 0.f);
 
     // Щелчок голосом на расстоянии d: энергия хвоста реверба.
-    const auto tail = [&](float room_rolloff, float distance) {
+    const auto tail = [&](float room_rolloff, float distance)
+    {
         sound_mixer::set_reverb(m, preset(0, 0, 1.f, 1.f, -10000, 0.f, 0, 0.f, 7.5f, 1.f, room_rolloff));
         std::vector<float> click(4410, 0.f);
         click[0] = 1.f;
@@ -216,7 +219,8 @@ TEST_CASE("sound reverb: a voice sends into its own bus (net207)")
     sound_mixer::set_reverb(m, 0, Params{});
     sound_mixer::set_reverb(m, 2, room);
 
-    const auto tail = [&](unsigned bus) {
+    const auto tail = [&](unsigned bus)
+    {
         std::vector<float> click(4410, 0.f);
         click[0] = 1.f;
         REQUIRE(sound_mixer::voice_start(m, 0, 1, fs, true, 4410));
@@ -264,7 +268,8 @@ TEST_CASE("sound mixer: occlusion muffles the direct sound (net209)")
     REQUIRE(m != nullptr);
 
     // Тон частоты hz, голос рядом (без реверба): энергия второй половины.
-    const auto level = [&](float hz, float occlusion) {
+    const auto level = [&](float hz, float occlusion)
+    {
         std::vector<float> tone(fs / 2);
         for (size_t i = 0; i < tone.size(); ++i)
             tone[i] = 0.5f * std::sin(6.2831853f * hz * float(i) / fs);
@@ -284,7 +289,10 @@ TEST_CASE("sound mixer: occlusion muffles the direct sound (net209)")
             e += double(out[i * 2]) * out[i * 2] + double(out[i * 2 + 1]) * out[i * 2 + 1];
         return e;
     };
-    const auto db = [](double a, double b) { return 10.0 * std::log10(a / b); };
+    const auto db = [](double a, double b)
+    {
+        return 10.0 * std::log10(a / b);
+    };
     // Открыт путь - звук как был; за стеной басы почти те же, верхи -25 дБ и больше.
     CHECK(db(level(5000.f, 0.f), level(5000.f, 0.0005f)) == doctest::Approx(0.0).epsilon(0.001).scale(1.0));
     CHECK(db(level(200.f, 1.f), level(200.f, 0.f)) > -1.5);
@@ -303,7 +311,8 @@ TEST_CASE("sound mixer: outdoors only loud sounds echo (net209)")
     sound_mixer::Mixer* m = sound_mixer::open(2, nullptr, false, fs, info, error);
     REQUIRE(m != nullptr);
 
-    const auto tail = [&](float outdoor, bool loud, bool impact = false) {
+    const auto tail = [&](float outdoor, bool loud, bool impact = false)
+    {
         Params env = preset(0, 0, 1.f, 1.f, -10000, 0.f, 0, 0.f, 7.5f, 1.f);
         env.outdoor = outdoor;
         sound_mixer::set_reverb(m, 0, env);
@@ -327,7 +336,7 @@ TEST_CASE("sound mixer: outdoors only loud sounds echo (net209)")
         sound_mixer::render(m, flush.data(), fs * 2);
         return e;
     };
-    sound_mixer::set_deafness(m, 0.f); // щелчки громких - без оглушения
+    sound_mixer::set_deafness(m, 0.f);            // щелчки громких - без оглушения
     const double impact = tail(0.f, false, true); // удар - посыл как есть
     // Громкий: в помещении +10 дБ в реверб, снаружи +6 дБ (net210-212).
     CHECK(tail(0.f, true) == doctest::Approx(impact * 10.0).epsilon(0.01));
@@ -350,7 +359,8 @@ TEST_CASE("sound echo: level and delay from the walls (net210)")
 
     // Одна стена справа в 51.5 м: слушатель и выстрел в нуле, эхо через
     // 2 * 51.5 / 343.3 = 0.3 с, справа громче.
-    const auto run = [](float amount, float* right_energy, float* left_energy, float* peak_time) {
+    const auto run = [](float amount, float* right_energy, float* left_energy, float* peak_time)
+    {
         Echo e;
         e.init(fs);
         Field f;
@@ -413,7 +423,8 @@ TEST_CASE("sound mixer: only loud voices echo (net210)")
     outside.outdoor = 1.f;
     sound_mixer::set_reverb(m, 0, outside);
 
-    const auto echo = [&](bool loud) {
+    const auto echo = [&](bool loud)
+    {
         std::vector<float> click(4410, 0.f);
         click[0] = 1.f;
         REQUIRE(sound_mixer::voice_start(m, 0, 1, fs, true, 4410));
@@ -449,7 +460,8 @@ TEST_CASE("sound mixer: long fire deafens and rings, a single shot does not (net
     // shots выстрелов (щелчок громкого голоса у слушателя) через 0.1 с, затем
     // 0.5 с тишины: энергия писка (3.7 кГц) в тишине и максимум оглушения.
     unsigned fire_bus = 0;
-    const auto fire = [&](unsigned shots, float* deaf) {
+    const auto fire = [&](unsigned shots, float* deaf)
+    {
         std::vector<float> click(480, 0.f);
         click[0] = 0.5f;
         std::vector<float> out(size_t(fs / 10) * 2);
@@ -526,7 +538,8 @@ TEST_CASE("sound mixer: long fire deafens and rings, a single shot does not (net
 TEST_CASE("sound mixer: echo of a distant shot stays below the shot (net369)")
 {
     constexpr float walls[16] = { 4, 5, 7, 9, 12, 15, 20, 25, 30, 40, 60, 80, 120, 200, 0, 0 };
-    const auto ratio_db = [&](float shooter, unsigned count) {
+    const auto ratio_db = [&](float shooter, unsigned count)
+    {
         sound_mixer::Info info;
         const char* error = nullptr;
         sound_mixer::Mixer* m = sound_mixer::open(2, nullptr, false, fs, info, error);
@@ -546,7 +559,8 @@ TEST_CASE("sound mixer: echo of a distant shot stays below the shot (net369)")
         outside.outdoor = 1.f;
         sound_mixer::set_reverb(m, 0, outside);
 
-        const auto render = [&](bool loud) {
+        const auto render = [&](bool loud)
+        {
             std::vector<float> click(fs / 10, 0.f);
             click[0] = 1.f;
             REQUIRE(sound_mixer::voice_start(m, 0, 1, fs, true, std::uint32_t(click.size())));

@@ -1,12 +1,10 @@
-# net174 (I1): CMake живой - он нужен для сборок вне Windows. Одна сборка
-# Ubuntu раз в сутки и по кнопке; не блокирует push/PR.
+# net174 (I1): CMake живой - он нужен для сборок вне Windows. Сборка Ubuntu
+# по кнопке; не блокирует push/PR. 08.10: ночная сборка (cron) убрана.
 # net175 (I2): xrNetServer собирается с настоящим транспортом GNS из
 # подмодуля - нужны protobuf и OpenSSL системы.
 name: CMake (Ubuntu)
 
 on:
-  schedule:
-    - cron: "30 2 * * *"
   workflow_dispatch:
 
 jobs:

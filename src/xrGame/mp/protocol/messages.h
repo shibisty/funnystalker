@@ -12,7 +12,7 @@
 // Добавили PlayerMsg без msg_traits - не соберётся (неполный тип); добавили
 // нагрузку без обработчика - не соберётся (static_assert в receive).
 #include "codec.h"
-#include "condition.h" // net316
+#include "condition.h"   // net316
 #include "item_effect.h" // net313
 #include "pda.h"
 #include "present.h"
@@ -21,9 +21,9 @@
 #include "tutorial.h" // net319
 #include "upgrade.h"
 #include "use.h"
-#include "vehicle.h" // net255
-#include "world_wind.h" // net372
+#include "vehicle.h"    // net255
 #include "world_fire.h" // net415
+#include "world_wind.h" // net372
 
 #ifdef _MSC_VER
 #    pragma warning(push, 2)
@@ -48,12 +48,12 @@ enum class PlayerMsg : u8
     present,
     upgrade,
     vehicle_input, // net255
-    item_effect, // net313
-    condition, // net316
-    tutorial, // net319
-    world_wind, // net372
-    world_fire, // net415
-    count_ // не сообщение: число сообщений
+    item_effect,   // net313
+    condition,     // net316
+    tutorial,      // net319
+    world_wind,    // net372
+    world_fire,    // net415
+    count_         // не сообщение: число сообщений
 };
 
 inline constexpr u32 player_msg_count = static_cast<u32>(PlayerMsg::count_);

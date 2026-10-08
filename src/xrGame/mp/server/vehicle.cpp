@@ -16,15 +16,15 @@ namespace
 {
     switch (key)
     {
-    case protocol::VehicleKey::forward: return kFWD;
-    case protocol::VehicleKey::back: return kBACK;
-    case protocol::VehicleKey::left: return kL_STRAFE;
-    case protocol::VehicleKey::right: return kR_STRAFE;
-    case protocol::VehicleKey::brake: return kJUMP;
-    case protocol::VehicleKey::gear_up: return kACCEL;
+    case protocol::VehicleKey::forward:   return kFWD;
+    case protocol::VehicleKey::back:      return kBACK;
+    case protocol::VehicleKey::left:      return kL_STRAFE;
+    case protocol::VehicleKey::right:     return kR_STRAFE;
+    case protocol::VehicleKey::brake:     return kJUMP;
+    case protocol::VehicleKey::gear_up:   return kACCEL;
     case protocol::VehicleKey::gear_down: return kCROUCH;
-    case protocol::VehicleKey::engine: return kENGINE;
-    case protocol::VehicleKey::lights: return kTORCH;
+    case protocol::VehicleKey::engine:    return kENGINE;
+    case protocol::VehicleKey::lights:    return kTORCH;
     }
     return kNOTBINDED;
 }
@@ -50,8 +50,7 @@ void vehicle_input(const ServerAuthority& server, CActor& actor, const protocol:
     if (logged < 32)
     {
         ++logged;
-        Msg("~ net255 vehicle: actor #%u -> [%s] key %u %s", u32(actor.ID()), car->cName().c_str(), u32(msg.key),
-            msg.pressed ? "down" : "up");
+        Msg("~ net255 vehicle: actor #%u -> [%s] key %u %s", u32(actor.ID()), car->cName().c_str(), u32(msg.key), msg.pressed ? "down" : "up");
     }
 }
 } // namespace mp::server

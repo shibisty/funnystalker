@@ -25,7 +25,7 @@ std::vector<v3> sample_points(int n)
     for (int i = 0; i < n; ++i)
     {
         const float a = float(i);
-        pts.push_back({a * 0.37f - 11.3f, std::sin(a * 0.11f) * 7.7f, a * -0.213f + 3.1f});
+        pts.push_back({ a * 0.37f - 11.3f, std::sin(a * 0.11f) * 7.7f, a * -0.213f + 3.1f });
     }
     return pts;
 }
@@ -34,12 +34,12 @@ std::vector<v3> sample_points(int n)
 TEST_CASE("noise: pcg4d matches the reference values (net547)")
 {
     // эталон - pcg4d (Jarzynski, Olano 2020), посчитан отдельно; меняется - меняются все миры и облака
-    const u4 a = pcg4d({0, 0, 0, 0});
+    const u4 a = pcg4d({ 0, 0, 0, 0 });
     CHECK(a.x == 0x0F02F829u);
     CHECK(a.y == 0x2D568769u);
     CHECK(a.z == 0x32B0C43Bu);
     CHECK(a.w == 0xD32548EAu);
-    const u4 b = pcg4d({1, 2, 3, 4});
+    const u4 b = pcg4d({ 1, 2, 3, 4 });
     CHECK(b.x == 0x3622CD16u);
     CHECK(b.w == 0x02B94C2Fu);
     CHECK(fnv1a("clouds") == 0x33BC1F77u);
@@ -53,7 +53,7 @@ TEST_CASE("noise: seeds - same seed same result, purposes and parents differ (ne
     CHECK(seed_str(level, "clouds") == seed_str(level, "clouds"));
     CHECK(seed_str(level, "clouds") != seed_str(level, "rust"));
     CHECK(seed_str(level, "clouds") != seed_str(seed_mix(world, 8u), "clouds"));
-    const v3 p{1.3f, -2.7f, 5.1f};
+    const v3 p{ 1.3f, -2.7f, 5.1f };
     CHECK(perlin3(p, 1u) == perlin3(p, 1u));
     CHECK(perlin3(p, 1u) != perlin3(p, 2u));
 }
@@ -73,8 +73,7 @@ TEST_CASE("noise: ranges and mean (net547)")
         vmin = std::min(vmin, v), vmax = std::max(vmax, v);
         wmin = std::min(wmin, w), wmax = std::max(wmax, w);
     }
-    INFO("perlin [" << pmin << ", " << pmax << "], value [" << vmin << ", " << vmax << "], worley [" << wmin << ", "
-                    << wmax << "]");
+    INFO("perlin [" << pmin << ", " << pmax << "], value [" << vmin << ", " << vmax << "], worley [" << wmin << ", " << wmax << "]");
     CHECK(pmin >= -1.1f);
     CHECK(pmax <= 1.1f);
     CHECK(pmax - pmin > 0.8f); // не вырожден
@@ -98,7 +97,7 @@ TEST_CASE("noise: continuous - small step, small change (net547)")
 {
     for (const v3& p : sample_points(2000))
     {
-        const v3 q{p.x + 1e-3f, p.y + 1e-3f, p.z - 1e-3f};
+        const v3 q{ p.x + 1e-3f, p.y + 1e-3f, p.z - 1e-3f };
         CHECK(std::fabs(perlin3(p, 5u) - perlin3(q, 5u)) < 0.02f);
         CHECK(std::fabs(value3(p, 5u) - value3(q, 5u)) < 0.02f);
         CHECK(std::fabs(worley3(p, 5u) - worley3(q, 5u)) < 0.02f);
@@ -107,10 +106,10 @@ TEST_CASE("noise: continuous - small step, small change (net547)")
 
 TEST_CASE("noise: tiling - period repeats, edges match (net547)")
 {
-    const i3 per{4, 8, 4};
+    const i3 per{ 4, 8, 4 };
     for (const v3& p : sample_points(1000))
     {
-        const v3 q{p.x + 4.f, p.y - 8.f, p.z + 8.f};
+        const v3 q{ p.x + 4.f, p.y - 8.f, p.z + 8.f };
         CHECK(std::fabs(perlin3(p, 2u, per) - perlin3(q, 2u, per)) < 1e-4f);
         CHECK(std::fabs(value3(p, 2u, per) - value3(q, 2u, per)) < 1e-4f);
         CHECK(std::fabs(worley3(p, 2u, per) - worley3(q, 2u, per)) < 1e-4f);
@@ -119,7 +118,7 @@ TEST_CASE("noise: tiling - period repeats, edges match (net547)")
     // без тайлинга - не повторяется
     int same = 0;
     for (const v3& p : sample_points(200))
-        same += std::fabs(perlin3(p, 2u) - perlin3({p.x + 4.f, p.y, p.z}, 2u)) < 1e-4f;
+        same += std::fabs(perlin3(p, 2u) - perlin3({ p.x + 4.f, p.y, p.z }, 2u)) < 1e-4f;
     CHECK(same < 20);
 }
 
@@ -129,9 +128,9 @@ TEST_CASE("noise: curl field has no divergence (net547)")
     double div_sum = 0.0, mag_sum = 0.0;
     for (const v3& p : sample_points(300))
     {
-        const v3 cx0 = curl3({p.x - e, p.y, p.z}, 4u), cx1 = curl3({p.x + e, p.y, p.z}, 4u);
-        const v3 cy0 = curl3({p.x, p.y - e, p.z}, 4u), cy1 = curl3({p.x, p.y + e, p.z}, 4u);
-        const v3 cz0 = curl3({p.x, p.y, p.z - e}, 4u), cz1 = curl3({p.x, p.y, p.z + e}, 4u);
+        const v3 cx0 = curl3({ p.x - e, p.y, p.z }, 4u), cx1 = curl3({ p.x + e, p.y, p.z }, 4u);
+        const v3 cy0 = curl3({ p.x, p.y - e, p.z }, 4u), cy1 = curl3({ p.x, p.y + e, p.z }, 4u);
+        const v3 cz0 = curl3({ p.x, p.y, p.z - e }, 4u), cz1 = curl3({ p.x, p.y, p.z + e }, 4u);
         const float div = (cx1.x - cx0.x + cy1.y - cy0.y + cz1.z - cz0.z) / (2.f * e);
         const v3 c = curl3(p, 4u);
         div_sum += std::fabs(div);
@@ -145,8 +144,8 @@ TEST_CASE("noise: curl field has no divergence (net547)")
 TEST_CASE("noise: integer path - exact, bounded, smooth, negative coordinates (net547)")
 {
     // значение в узле ячейки - старшие 16 бит хэша, точно
-    CHECK(value2_fixed(0, 0, 77u, 8) == (pcg4d({0u, 0u, 0u, 77u}).x >> 16));
-    CHECK(value2_fixed(-256, 512, 77u, 8) == (pcg4d({u32(-1), 2u, 0u, 77u}).x >> 16));
+    CHECK(value2_fixed(0, 0, 77u, 8) == (pcg4d({ 0u, 0u, 0u, 77u }).x >> 16));
+    CHECK(value2_fixed(-256, 512, 77u, 8) == (pcg4d({ u32(-1), 2u, 0u, 77u }).x >> 16));
     u32 prev = value2_fixed(-5000, 300, 9u, 10);
     u32 max_step = 0;
     for (s32 x = -4999; x < 5000; ++x)
@@ -164,8 +163,8 @@ TEST_CASE("noise: integer path - exact, bounded, smooth, negative coordinates (n
 
 // ---- RT2: HLSL-двойник на WARP ----
 #if defined(_WIN32)
-#include <d3d11.h>
-#include <d3dcompiler.h>
+#    include <d3d11.h>
+#    include <d3dcompiler.h>
 
 namespace
 {
@@ -175,8 +174,7 @@ std::string read_noise_hlsl()
     const std::size_t slash = here.find_last_of("/\\");
     here = slash == std::string::npos ? std::string() : here.substr(0, slash + 1);
     const char* rel = "res/gamedata/shaders/dg/dg_noise.h";
-    for (const std::string& path : {here + "../../" + rel, std::string(rel), std::string("../") + rel,
-             std::string("../../") + rel})
+    for (const std::string& path : { here + "../../" + rel, std::string(rel), std::string("../") + rel, std::string("../../") + rel })
     {
         std::ifstream f(path, std::ios::binary);
         if (f)
@@ -208,9 +206,8 @@ TEST_CASE("noise: GPU matches CPU (HLSL dg_noise.h on WARP, net547)")
     }
     ID3D11Device* dev = nullptr;
     ID3D11DeviceContext* ctx = nullptr;
-    const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0};
-    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 1, D3D11_SDK_VERSION, &dev,
-            nullptr, &ctx)))
+    const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0 };
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 1, D3D11_SDK_VERSION, &dev, nullptr, &ctx)))
     {
         MESSAGE("no WARP - GPU check skipped");
         return;
@@ -234,8 +231,7 @@ void main(uint3 id : SV_DispatchThreadID)
 )";
     ID3DBlob* blob = nullptr;
     ID3DBlob* err = nullptr;
-    const HRESULT hr = D3DCompile(src.data(), src.size(), "dg_noise_test", nullptr, nullptr, "main", "cs_5_0",
-        D3DCOMPILE_IEEE_STRICTNESS, 0, &blob, &err);
+    const HRESULT hr = D3DCompile(src.data(), src.size(), "dg_noise_test", nullptr, nullptr, "main", "cs_5_0", D3DCOMPILE_IEEE_STRICTNESS, 0, &blob, &err);
     if (FAILED(hr))
     {
         const std::string e = err ? std::string(static_cast<const char*>(err->GetBufferPointer()), err->GetBufferSize()) : "";
@@ -266,7 +262,7 @@ void main(uint3 id : SV_DispatchThreadID)
     bd.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     bd.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
     bd.StructureByteStride = 16;
-    D3D11_SUBRESOURCE_DATA init{in.data(), 0, 0};
+    D3D11_SUBRESOURCE_DATA init{ in.data(), 0, 0 };
     ID3D11Buffer* bin = nullptr;
     ID3D11Buffer* bout = nullptr;
     ID3D11Buffer* rb = nullptr;
@@ -295,7 +291,7 @@ void main(uint3 id : SV_DispatchThreadID)
     std::memcpy(out.data(), m.pData, out.size() * 4);
     ctx->Unmap(rb, 0);
 
-    const i3 per{4, 8, 4};
+    const i3 per{ 4, 8, 4 };
     float worst = 0.f;
     int hash_mismatch = 0;
     for (int i = 0; i < n; ++i)

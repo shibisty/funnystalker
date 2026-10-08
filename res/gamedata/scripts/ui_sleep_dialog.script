@@ -188,6 +188,7 @@ end
 -- клиентский, player_count() > 1 там ложно, сон уходил в одиночную ветку)
 -- net321: log() скрипта в лог не попадает (script_log сообщений), log1 - Msg движка
 local function coop_log(text)
+	local log1 = rawget(_G, "log1") -- 08.10: глобальная движка (luacheck W113)
 	if log1 ~= nil then log1(text) else log(text) end
 end
 
