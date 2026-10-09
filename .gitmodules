@@ -2,6 +2,7 @@
 	path = Externals/LuaJIT
 	url = https://github.com/OpenXRay/LuaJIT.git
 	branch = v2.1
+	ignore = dirty
 [submodule "Externals/luabind"]
 	path = Externals/luabind
 	url = https://github.com/OpenXRay/luabind-deboostified.git
@@ -9,6 +10,8 @@
 [submodule "Externals/AGS_SDK"]
 	path = Externals/AGS_SDK
 	url = https://github.com/GPUOpen-LibrariesAndSDKs/AGS_SDK.git
+	shallow = true
+	ignore = dirty
 [submodule "Externals/gli"]
 	path = Externals/gli
 	url = https://github.com/g-truc/gli.git
@@ -19,6 +22,7 @@
 	path = Externals/imgui
 	url = https://github.com/ocornut/imgui.git
 	branch = docking
+	shallow = true
 [submodule "Externals/xrLuaFix"]
 	path = Externals/xrLuaFix
 	url = https://github.com/OpenXRay/xrLuaFix.git
@@ -28,3 +32,11 @@
 [submodule "Externals/protobuf"]
 	path = Externals/protobuf
 	url = https://github.com/protocolbuffers/protobuf.git
+[submodule "Externals/JoltPhysics"]
+	path = Externals/JoltPhysics
+	url = https://github.com/jrouwe/JoltPhysics.git
+	shallow = true
+[submodule "Externals/miniaudio"]
+	path = Externals/miniaudio
+	url = https://github.com/mackron/miniaudio.git
+	shallow = true

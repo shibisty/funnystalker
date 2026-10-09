@@ -29,3 +29,13 @@ __pycache__
 
 Claude outputs
 _to_delete
+
+# net745: резервные копии шагов (.bak_netNNN и т.п.), локальные копии и временное - не в git
+*.bak
+*.bak[0-9]*
+*.bak_*
+*.bak-*
+_backup/
+sdk-python/venv/
+tools/tmp/
+doc/traces/

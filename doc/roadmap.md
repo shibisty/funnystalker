@@ -10702,6 +10702,23 @@ net397 (сквозь трупы), экзотика net309, бокс актива
   деревьев/труб при низком солнце (тени каскадов); `dg_fog_density 0.01`, `dg_fog_sun 3` — для наглядности; цена —
   `gpu_cb: cb_fog`.
 
+### net745 — внешние библиотеки подмодулями, история репозитория очищена
+
+- Подмодули git вместо копий: `JoltPhysics` (v5.6.0), `miniaudio` (0.11.25), `AGS_SDK` (v6.3.0), `gli`, `imgui`
+  (docking 913a3c6), `LuaJIT`, `luabind`, `xrLuaFix` (форки OpenXRay), `sse2neon` (1.9.1) — закреплены на тех же
+  коммитах, что лежали копиями (сверено по хешам файлов; отличия — только переводы строк и вложенные подмодули).
+  Записи `.gitmodules` для LuaJIT, luabind, AGS_SDK, gli, sse2neon, imgui, xrLuaFix были, но сами каталоги лежали
+  копиями — теперь настоящие подмодули. У больших (`AGS_SDK`, `JoltPhysics`, `imgui`, `miniaudio`) —
+  `shallow = true`.
+- Копиями остаются `DiligentCore` (правка net424), `DLSS`, `tracy` (правка OpenXRay), `ozz-animation`,
+  `meshoptimizer`, `doctest`, `OPCODE`, `DiscordGameSDK`. Сводка и заметки Jolt/miniaudio —
+  `Externals/README.md` (прежние `JoltPhysics/XRAY.md`, `miniaudio/README.md`).
+- История переписана (`git filter-repo`): из всех коммитов убраны копии этих библиотек, `*.bak*` (резервные
+  копии шагов), `sdk-python/venv` (создаётся `sdk-python/venv.bat`), `sdk-python/_to_delete`, `tools/tmp`,
+  `doc/traces`; всё это — в `.gitignore`. Упакованный репозиторий 157 → 73 МБ. Старые коммиты без копий
+  библиотек не собираются. Копия прежней истории — `_backup/before-rewrite-2026-10-09.bundle`.
+- **После обновления:** `git submodule update --init --recursive`.
+
 ### net744 — P9.4e: ODE удалён из сборки и репозитория
 
 - `engine.sln`: проект `ODE` (`Externals/ODE.vcxproj`) убран; `Externals/ODE.vcxproj(.filters)` и каталог
