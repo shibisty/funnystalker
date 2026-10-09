@@ -432,42 +432,7 @@ void CPhysicObject::PHObjectPositionUpdate()
     }
 }
 
-void CPhysicObject::AddElement(CPhysicsElement* root_e, int id)
-{
-    IKinematics* K = smart_cast<IKinematics*>(Visual());
-
-    CPhysicsElement* E = P_create_Element();
-    CBoneInstance& B = K->LL_GetBoneInstance(u16(id));
-    E->mXFORM.set(K->LL_GetTransform(u16(id)));
-    Fobb bb = K->LL_GetBox(u16(id));
-
-    if (bb.m_halfsize.magnitude() < 0.05f)
-    {
-        bb.m_halfsize.add(0.05f);
-    }
-    E->add_Box(bb);
-    E->setMass(10.f);
-    E->set_ParentElement(root_e);
-    B.set_callback(bctPhysics, m_pPhysicsShell->GetBonesCallback(), E);
-    m_pPhysicsShell->add_Element(E);
-    if (!(m_type == epotFreeChain && root_e == 0))
-    {
-        CPhysicsJoint* J = P_create_Joint(CPhysicsJoint::full_control, root_e, E);
-        J->SetAnchorVsSecondElement(0, 0, 0);
-        J->SetAxisDirVsSecondElement(1, 0, 0, 0);
-        J->SetAxisDirVsSecondElement(0, 1, 0, 2);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 0);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 1);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 2);
-        m_pPhysicsShell->add_Joint(J);
-    }
-
-    CBoneData& BD = K->LL_GetData(u16(id));
-    for (auto& bone : BD.children)
-    {
-        AddElement(E, bone->GetSelfID());
-    }
-}
+// net739 (P9.2): AddElement (цепь из боксов костей на суставах ODE) убран - цепи как скелет (net738)
 
 void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
 {
@@ -484,10 +449,27 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
     case epotFixedChain:
     case epotFreeChain:
     {
-        m_pPhysicsShell = P_create_Shell();
-        m_pPhysicsShell->set_Kinematics(pKinematics);
-        AddElement(0, pKinematics->LL_GetBoneRoot());
-        m_pPhysicsShell->setMass1(m_mass);
+        // net738 (P9.1): цепи (была оболочка ODE из боксов костей, AddElement) - как скелет: оболочка Jolt из
+        // форм костей модели; у неподвижной цепи без fixed_bones закреплён корень
+        const char* fixed = po->fixed_bones.c_str();
+        string256 root_name;
+        if (m_type == epotFixedChain && (!fixed || !fixed[0]))
+        {
+            xr_strcpy(root_name, pKinematics->LL_BoneName_dbg(pKinematics->LL_GetBoneRoot()));
+            fixed = root_name;
+        }
+        if (!fixed)
+            fixed = "";
+        static u32 s_logged = 0;
+        if (s_logged < 8)
+        {
+            ++s_logged;
+            Msg("~ [ph] chain [%s] (%s): built as skeleton, fixed '%s' (net738)", cName().c_str(),
+                m_type == epotFixedChain ? "fixed" : "free", fixed);
+        }
+        m_pPhysicsShell = P_build_ObjectShell(this, !po->_flags.test(CSE_PHSkeleton::flActive), fixed, &po->spawn_ini());
+        ApplySpawnIniToPhysicShell(&po->spawn_ini(), m_pPhysicsShell, fixed[0] != '\0');
+        ApplySpawnIniToPhysicShell(pKinematics->LL_UserData(), m_pPhysicsShell, fixed[0] != '\0');
     }
     break;
 

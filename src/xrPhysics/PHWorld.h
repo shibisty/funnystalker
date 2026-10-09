@@ -19,15 +19,6 @@ struct SPHNetState;
 class CPHSynchronize;
 typedef xr_vector<std::pair<CPHSynchronize*, SPHNetState>> V_PH_WORLD_STATE;
 
-class CPHMesh
-{
-    dGeomID Geom;
-
-public:
-    dGeomID GetGeom() { return Geom; }
-    void Create(dSpaceID space, dWorldID world);
-    void Destroy();
-};
 
 #define PHWORLD_SOUND_CACHE_SIZE 8
 
@@ -56,13 +47,11 @@ private:
     static const u32 update_delay = 1;
     ///	dSpaceID					Space														;
 
-    CPHMesh Mesh;
     PH_OBJECT_STORAGE m_objects;
     PH_OBJECT_STORAGE m_freezed_objects;
     PH_OBJECT_STORAGE m_recently_disabled_objects;
     PH_UPDATE_OBJECT_STORAGE m_update_objects;
     PH_UPDATE_OBJECT_STORAGE m_freezed_update_objects;
-    dGeomID m_motion_ray;
     CPHCommander* m_commander;
     CObjectSpace* m_object_space;
     CObjectList* m_level_objects;
@@ -75,13 +64,6 @@ public:
 
 private:
     u16 m_steps_short_num;
-    // net310: census of what still lives in ODE under the Jolt backend (see OdeCensus)
-    struct OdeCensusState
-    {
-        u32 steps{}, logged{}, max_shells{}, max_ode_characters{};
-        u64 contacts{}, total_contacts{};
-    } m_ode_census;
-    void OdeCensus(u64 contacts);
     // net322 (P7): Jolt world steps skipped while frozen (network correction-prediction steps)
     u64 m_jolt_frozen_skips{};
 
@@ -114,8 +96,6 @@ public:
     void RemoveFromRecentlyDisabled(PH_OBJECT_I i);
     void RemoveObject(PH_OBJECT_I i);
     void RemoveUpdateObject(PH_UPDATE_OBJECT_I i);
-    dGeomID GetMeshGeom() { return Mesh.GetGeom(); }
-    IC dGeomID GetMotionRayGeom() { return m_motion_ray; }
     void SetStep(float s);
     void Destroy();
     IC float FrameTime(bool frame_mark) { return b_frame_mark == frame_mark ? m_frame_time : m_previous_frame_time; }
@@ -164,7 +144,7 @@ public:
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
 
 private:
-    void StepNumIterations(int num_it);
+    void StepNumIterations(int /*num_it*/) {} // net743: итераций решателя ODE больше нет
     void set_step_time_callback(PhysicsStepTimeCallback* cb) { physics_step_time_callback = cb; }
 
 private:

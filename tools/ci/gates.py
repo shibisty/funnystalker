@@ -10,6 +10,9 @@
   4. net239 (P1, doc/physics_plan.md §2.5): типы и вызовы ODE вне src/xrPhysics
      (и включения заголовков xrPhysics, которые тянут ODE) - по файлам не растут.
      Цель P1 - пустая линия.
+  5. net744 (P9.4e, doc/physics_plan.md §2.13): ODE удалён из проекта - жёстко, без
+     базовой линии: нет включений <ode/...> в src, нет Externals/ode, ODE.vcxproj, xrODE
+     в файлах сборки (.sln, .vcxproj, .props, CMakeLists.txt).
 
 Для 2 и 3 - базовая линия tools/ci/baseline/gates.json:
     python tools/ci/gates.py            # проверить
@@ -43,6 +46,11 @@ ODE_INCLUDE = re.compile(
     r'#\s*include\s*["<](xrPhysics/)?(ExtendedGeom|PHObject|PHCharacter|Geometry|ode_include|MathUtilsOde'
     r"|PHElement|PHShell|PHJoint|PHDynamicData|PHWorld|CalculateTriangle)\.h[\">]|<ode/"
 )
+
+
+BUILD_FILES = (".sln", ".vcxproj", ".props", ".targets", ".cmake")
+ODE_BUILD = re.compile(r"Externals[\\/]ode\b|\bode[\\/]include\b|\bODE\.vcxproj|\bxrODE\b|\(xrExternals\)ode\b", re.I)
+ODE_HEADER = re.compile(r'#\s*include\s*[<"]ode/')
 
 
 def strip_comment(line):
@@ -96,6 +104,29 @@ def ode_outside_physics():
     return counts
 
 
+def gate_no_ode():
+    errors = []
+    for p in walk_sources(SRC):
+        for i, line in enumerate(read(p), 1):
+            if ODE_HEADER.search(strip_comment(line)):
+                errors.append("%s:%d: %s" % (os.path.relpath(p, ROOT), i, line.strip()))
+    for top in (SRC, os.path.join(ROOT, "Externals")):
+        for dp, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for f in files:
+                if not (f.endswith(BUILD_FILES) or f == "CMakeLists.txt"):
+                    continue
+                p = os.path.join(dp, f)
+                for i, line in enumerate(read(p), 1):
+                    if line.lstrip().startswith("#") and f == "CMakeLists.txt":
+                        continue
+                    if ODE_BUILD.search(line):
+                        errors.append("%s:%d: %s" % (os.path.relpath(p, ROOT), i, line.strip()))
+    if os.path.isdir(os.path.join(ROOT, "Externals", "ode")):
+        errors.append("Externals/ode: каталог ODE вернулся")
+    return errors
+
+
 def compare(title, now, base):
     bad = []
     for k, v in sorted(now.items()):
@@ -119,6 +150,7 @@ def main():
         return 0
     base = json.load(open(BASELINE, encoding="utf-8")) if os.path.exists(BASELINE) else {}
     failures = ["mp: " + e for e in gate_mp()]
+    failures += ["ode: " + e for e in gate_no_ode()]
     notes = []
     for key in current:
         bad, lower = compare(key, current[key], base.get(key, {}))

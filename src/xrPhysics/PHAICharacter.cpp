@@ -1,10 +1,9 @@
 #include "StdAfx.h"
 
-#include "PHDynamicData.h"
 #include "Physics.h"
-#include "ExtendedGeom.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "xrCDB/Intersect.hpp"
-#include "tri-colliderknoopc/__aabb_tri.h"
+#include "aabb_tri.h"
 
 #include "PHAICharacter.h"
 #include "PHJoltWorld.h" // net278: замер движения НПС
@@ -15,7 +14,6 @@
 #include "xrEngine/device.h"
 #include <chrono>
 
-extern int dTriListClass; // tri-colliderknoopc: геометрия статики уровня у ODE
 
 // net279 (P4.2): состояние НПС на Jolt CharacterVirtual (как SActorJoltMove, без лестниц,
 // воды, пандусов и камеры)
@@ -64,9 +62,7 @@ void CPHAICharacter::PhTune(dReal step)
     }
     if (m_jolt && m_jolt->active)
         JoltLeave();
-    if (m_no_ode) // net324: без тела ODE шага ODE нет
-        return;
-    inherited::PhTune(step);
+    // net324: без тела ODE шага ODE нет; net742: ветка ODE удалена
 }
 
 bool CPHAICharacter::TryPosition(Fvector pos, bool exact_state)
@@ -89,85 +85,7 @@ bool CPHAICharacter::TryPositionImpl(Fvector pos, bool exact_state)
         return false; // b_was_on_object||b_on_object||
     if (JoltWanted() && JoltEnsure()) // net279
         return JoltTryPosition(pos);
-    if (m_no_ode) // net324: капсула Jolt не создалась - пробы ODE нет
-        return false;
-    if (DoCollideObj())
-        return false;
-    Fvector current_pos;
-    GetPosition(current_pos);
-    Fvector cur_vel;
-    GetVelocity(cur_vel);
-
-    Fvector displace;
-    displace.sub(pos, current_pos);
-    float disp_mag = displace.magnitude();
-
-    if (fis_zero(disp_mag) || fis_zero(Device.fTimeDelta))
-        return true;
-    const u32 max_steps = 15;
-    const float fmax_steps = float(max_steps);
-    float fsteps_num = 1.f;
-    u32 steps_num = 1;
-    float disp_pstep = FootRadius();
-    float rest = 0.f;
-
-    float parts = disp_mag / disp_pstep;
-    fsteps_num = floor(parts);
-    steps_num = iFloor(parts);
-    if (steps_num > max_steps)
-    {
-        steps_num = max_steps;
-        fsteps_num = fmax_steps;
-        disp_pstep = disp_mag / fsteps_num;
-    }
-    rest = disp_mag - fsteps_num * disp_pstep;
-    m_try_substeps = steps_num + 1; // net278
-
-    Fvector vel;
-    vel.mul(displace, disp_pstep / fixed_step / disp_mag);
-    bool ret = true;
-    int save_gm = dBodyGetGravityMode(m_body);
-    dBodySetGravityMode(m_body, 0);
-    for (u32 i = 0; steps_num > i; ++i)
-    {
-        SetVelocity(vel);
-        Enable();
-        if (!step_single(fixed_step))
-        {
-            SetVelocity(cur_vel);
-            ret = false;
-            break;
-        }
-    }
-
-    vel.mul(displace, rest / fixed_step / disp_mag);
-    SetVelocity(vel);
-    Enable();
-    ret = step_single(fixed_step);
-
-    dBodySetGravityMode(m_body, save_gm);
-    SetVelocity(cur_vel);
-    Fvector pos_new;
-    GetPosition(pos_new);
-
-#if 0
-	Fvector	dif;dif .sub( pos, pos_new );
-	float	dif_m = dif.magnitude();
-	if(ret&&dif_m>EPS_L)
-	{
-		Msg("dif vec %f,%f,%f \n",dif.x,dif.y,dif.z);
-		Msg("dif mag %f \n",dif_m);
-	}
-#endif
-
-    SetPosition(pos_new);
-    m_last_move.sub(pos_new, current_pos).mul(1.f / Device.fTimeDelta);
-    m_body_interpolation.UpdatePositions();
-    m_body_interpolation.UpdatePositions();
-    if (ret)
-        Disable();
-    m_collision_damage_info.m_contact_velocity = 0.f;
-    return ret;
+    return false; // net324: капсула Jolt не создалась; net742: проба шагами ODE (step_single) удалена
 }
 /*
 void CPHAICharacter::		SetPosition	(const Fvector &pos)
@@ -233,36 +151,6 @@ void CPHAICharacter::ValidateWalkOn()
     // else
     //	 b_clamb_jump=true;
     inherited::ValidateWalkOn();
-}
-void CPHAICharacter::InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2)
-{
-    // net279: НПС на Jolt держит капсула Jolt - контакт ODE со статикой уровня без отклика
-    if (m_jolt && m_jolt->active &&
-        (dGeomGetClass(c->geom.g1) == dTriListClass || dGeomGetClass(c->geom.g2) == dTriListClass))
-    {
-        do_collide = false;
-        return;
-    }
-    SGameMtl* material_1 = GMLib.GetMaterialByIdx(material_idx_1);
-    SGameMtl* material_2 = GMLib.GetMaterialByIdx(material_idx_2);
-    if ((material_1 && material_1->Flags.test(SGameMtl::flActorObstacle)) ||
-        (material_2 && material_2->Flags.test(SGameMtl::flActorObstacle)))
-        do_collide = true;
-    inherited::InitContact(c, do_collide, material_idx_1, material_idx_2);
-    if (is_control || b_lose_control || b_jumping)
-        c->surface.mu = 0.00f;
-    dxGeomUserData* D1 = retrieveGeomUserData(c->geom.g1);
-    dxGeomUserData* D2 = retrieveGeomUserData(c->geom.g2);
-    if (D1 && D2 && D1->ph_object && D2->ph_object && D1->ph_object->CastType() == tpCharacter &&
-        D2->ph_object->CastType() == tpCharacter)
-    {
-        b_on_object = true;
-        b_valide_wall_contact = false;
-    }
-#ifdef DEBUG
-    if (debug_output().ph_dbg_draw_mask().test(phDbgNeverUseAiPhMove))
-        do_collide = false;
-#endif
 }
 /*
 EEnvironment CPHAICharacter::CheckInvironment()
@@ -354,7 +242,7 @@ ph::MoveParams jolt_npc_params()
 
 bool CPHAICharacter::JoltWanted()
 {
-    if (!b_exist || (!ph_console::ph_npc_move && !m_no_ode)) // net324: без тела ODE - только Jolt
+    if (!b_exist) // net324: без тела ODE - только Jolt; net740: ph_npc_move убран
         return false;
     if (m_jolt && m_jolt->failed)
         return false;
@@ -496,8 +384,6 @@ void CPHAICharacter::JoltTune(float step)
     }
     ph_npc_census_jolt_step();
     j.cv->set_ignore(world->ProxyBody(this));
-    if (!m_no_ode && dBodyGetData(m_body)) // net306: эффектор ODE (без статики ODE не появится) - отцепить
-        dBodySetData(m_body, nullptr);
     {
         // net306: проходимое и вредное под капсулой, брызги - из чувств Jolt (у ODE - контакты со статикой)
         const Fvector b = BodyPosition();
@@ -608,21 +494,10 @@ void CPHAICharacter::JoltTune(float step)
     const Fvector target{j.r.position.x, j.r.position.y + m_radius, j.r.position.z};
     j.body_target = target;
     j.target_valid = true;
-    if (m_no_ode)
-    {
-        // net324: тела ODE нет - положение пишет сам шаг
-        SetBodyPos(target);
-        SetBodyVel(j.st.velocity);
-        SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
-        return;
-    }
-    Fvector vel;
-    vel.sub(target, body).mul(1.f / step);
-    dBodySetGravityMode(m_body, 0);
-    dBodySetForce(m_body, 0.f, 0.f, 0.f);
-    dBodySetTorque(m_body, 0.f, 0.f, 0.f);
-    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-    dBodySetLinearVel(m_body, vel.x, vel.y, vel.z);
+    // net324: тела ODE нет - положение пишет сам шаг
+    SetBodyPos(target);
+    SetBodyVel(j.st.velocity);
+    SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
 }
 
 void CPHAICharacter::JoltDataUpdate()

@@ -36,6 +36,9 @@ XRPHYSICS_API CPhysicsShell* P_create_ObjectShell(IKinematics* K, const CInifile
 XRPHYSICS_API CPhysicsShell* P_create_ShardsShell(IKinematics* K);
 XRPHYSICS_API void P_shards_shell_built(CPhysicsShell* shell);
 XRPHYSICS_API bool P_is_jolt_shell(const CPhysicsShell* shell);
+// net738 (P9.1): коллизия по анимации персонажа - кинематическая оболочка Jolt из костей (не активна,
+// без колбэков костей); без мира Jolt или модель не годится - ODE (P_build_Shell), как было
+XRPHYSICS_API CPhysicsShell* P_build_AnimatedShell(IPhysicsShellHolder* obj);
 
 // net275: оружие в руке трупа на Jolt - своя оболочка суставом к элементу кисти (hand - элемент
 // оболочки Jolt, иначе false); снять - поза и скорости корню оболочки предмета

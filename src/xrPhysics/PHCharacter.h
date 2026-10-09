@@ -4,7 +4,8 @@
 #include "PHInterpolation.h"
 #include "PHSynchronize.h"
 #include "Include/xrEngine/alife_space.h"
-#include "PHDisabling.h"
+#include "DisablingParams.h"
+#include "PHOdeTypes.h" // net743
 
 #include "Include/xrEngine/IPhysicsShell.h"
 #include "IPHCharacter.h" // net240: то, что видит игра
@@ -25,7 +26,6 @@ enum EHitType : u32;
 class CPHCharacter :
     public CPHObject,
     public CPHSynchronize,
-    public CPHDisablingTranslational,
     public IPhysicsElement,
     public IPHCharacter // net240: последней базой - CPHObject по-прежнему в начале объекта
 #if 0//def DEBUG
@@ -40,14 +40,13 @@ protected:
     ////////////////////////// dynamic
 
     CPHInterpolation m_body_interpolation;
-    dBodyID m_body;
     IPhysicsShellHolder* m_phys_ref_object;
 
     // net324 (P8, §2.12 п. 5): персонаж без тела ODE. При мире Jolt (кроме ключа -ph_char_ode)
     // тела, геометрий и пространства ODE у персонажа нет: движение - CharacterVirtual, положение,
     // скорость, сила, «включён» - поля m_jbody, данные геометрии для прокси Jolt и колбэков -
     // отдельная m_jdata. Всё тело читается и пишется только через Body*() ниже
-    bool m_no_ode{false};
+    bool m_no_ode{true}; // net742 (P9.4c): ветки ODE у персонажа удалены - всегда true
     struct SJoltBody
     {
         Fvector pos{0.f, 0.f, 0.f};
@@ -59,59 +58,18 @@ protected:
 
 public:
     bool NoOde() const { return m_no_ode; }
-    const Fvector& BodyPos() const
-    {
-        return m_no_ode ? m_jbody.pos : *reinterpret_cast<const Fvector*>(dBodyGetPosition(m_body));
-    }
-    void SetBodyPos(const Fvector& p)
-    {
-        if (m_no_ode)
-            m_jbody.pos = p;
-        else
-            dBodySetPosition(m_body, p.x, p.y, p.z);
-    }
-    const Fvector& BodyVel() const
-    {
-        return m_no_ode ? m_jbody.vel : *reinterpret_cast<const Fvector*>(dBodyGetLinearVel(m_body));
-    }
-    void SetBodyVel(const Fvector& v)
-    {
-        if (m_no_ode)
-            m_jbody.vel = v;
-        else
-            dBodySetLinearVel(m_body, v.x, v.y, v.z);
-    }
-    const Fvector& BodyForce() const
-    {
-        return m_no_ode ? m_jbody.force : *reinterpret_cast<const Fvector*>(dBodyGetForce(m_body));
-    }
-    void SetBodyForce(const Fvector& f)
-    {
-        if (m_no_ode)
-            m_jbody.force = f;
-        else
-            dBodySetForce(m_body, f.x, f.y, f.z);
-    }
-    bool BodyEnabled() const { return m_no_ode ? m_jbody.enabled : !!dBodyIsEnabled(m_body); }
-    void BodyEnable(bool on)
-    {
-        if (m_no_ode)
-            m_jbody.enabled = on;
-        else if (on)
-            dBodyEnable(m_body);
-        else
-            dBodyDisable(m_body);
-    }
-    bool BodyGravity() const { return m_no_ode ? m_jbody.gravity : !!dBodyGetGravityMode(m_body); }
-    void SetBodyGravity(bool on)
-    {
-        if (m_no_ode)
-            m_jbody.gravity = on;
-        else
-            dBodySetGravityMode(m_body, on);
-    }
-    // тело ODE стоит прямо, без вращения и момента (у тела Jolt-персонажа вращения нет)
-    void BodyResetRotation();
+    // net742: тело - только поля m_jbody (тела ODE у персонажа нет)
+    const Fvector& BodyPos() const { return m_jbody.pos; }
+    void SetBodyPos(const Fvector& p) { m_jbody.pos = p; }
+    const Fvector& BodyVel() const { return m_jbody.vel; }
+    void SetBodyVel(const Fvector& v) { m_jbody.vel = v; }
+    const Fvector& BodyForce() const { return m_jbody.force; }
+    void SetBodyForce(const Fvector& f) { m_jbody.force = f; }
+    bool BodyEnabled() const { return m_jbody.enabled; }
+    void BodyEnable(bool on) { m_jbody.enabled = on; }
+    bool BodyGravity() const { return m_jbody.gravity; }
+    void SetBodyGravity(bool on) { m_jbody.gravity = on; }
+    void BodyResetRotation() {} // net742: у тела Jolt-персонажа вращения нет
 
 protected:
 
@@ -170,9 +128,7 @@ public:
     bool UpdateRestrictionType(IPHCharacter* ach) final { return UpdateRestrictionType(static_cast<CPHCharacter*>(ach)); }
     virtual void FreezeContent();
     virtual void UnFreezeContent();
-    virtual dBodyID get_body() { return m_body; }
     virtual void fix_body_rotation();
-    virtual dSpaceID dSpace() = 0;
     virtual void get_body_position(Fvector& p);
     virtual void Disable();
     virtual void ReEnable() { ; }

@@ -63,7 +63,6 @@ private:
     // Creating
     void CreateBody(CSE_ALifeObjectPhysic* po);
     void CreateSkeleton(CSE_ALifeObjectPhysic* po);
-    void AddElement(CPhysicsElement* root_e, int id);
     void create_collision_model();
 
 public:

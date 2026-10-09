@@ -1,9 +1,12 @@
 #pragma once
 
 #include "PHUpdateObject.h"
+// net742: было через PHIsland.h (ODE) - dReal, ph::Contact, CBoneInstance
+#include "PHOdeTypes.h" // net743: было ODE
+#include "PhysicsCommon.h"
+#include "PhysicsContact.h"
+#include "xrCore/Animation/Bone.hpp"
 
-#include "PHIsland.h"
-#include <ode/common.h>
 #include "IPHCapture.h"
 #include "jolt/JoltWorld.h" // net282
 class IPhysicsShellHolder;
@@ -29,9 +32,6 @@ protected:
     CPHCharacter* m_character;
     CPhysicsElement* m_taget_element;
     IPhysicsShellHolder* m_taget_object;
-    dJointID m_joint;
-    dJointID m_ajoint;
-    dJointFeedback m_joint_feedback;
     Fvector m_capture_pos;
     float m_back_force;
     float m_pull_force;
@@ -41,8 +41,6 @@ protected:
     u32 m_capture_time;
     u32 m_time_start;
     CBoneInstance* m_capture_bone;
-    dBodyID m_body;
-    CPHIsland m_island;
     // bool				b_failed;
     bool b_collide;
     bool b_disabled;
@@ -73,7 +71,6 @@ private:
     void Init();
 
     void Deactivate();
-    void CreateBody();
     bool Invalid();
     static void object_contactCallbackFun(
         bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);

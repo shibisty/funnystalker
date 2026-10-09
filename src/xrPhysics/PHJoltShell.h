@@ -200,6 +200,7 @@ private:
     ph::BodyId m_body;
     bool m_activating{false};
     bool m_fixed{false};
+    bool m_animated{false}; // net738 (P9.1): позу задаёт анимация - тело кинематическое (без тяжести и отклика)
     bool m_gravity{true};
     bool m_awake{false}; // как CPHObject в списке активных мира
     float m_k_l{default_k_l}, m_k_w{default_k_w};

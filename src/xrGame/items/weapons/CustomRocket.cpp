@@ -149,7 +149,8 @@ void CCustomRocket::create_physic_shell()
     // машины - всё это в мире Jolt): тот же элемент (бокс и две сферы) у оболочки Jolt
     CPhysicsShell* jolt_shell = P_create_SimpleJoltShell();
     // Physics (Elements)
-    CPhysicsElement* E = jolt_shell ? jolt_shell->get_ElementByStoreOrder(0) : P_create_Element();
+    R_ASSERT(jolt_shell); // net741: ODE удалён
+    CPhysicsElement* E = jolt_shell->get_ElementByStoreOrder(0);
     R_ASSERT(E);
 
     Fvector ax;
@@ -173,14 +174,7 @@ void CCustomRocket::create_physic_shell()
     E->add_Sphere(sphere2);
 
     // Physics (Shell)
-    if (jolt_shell)
-        m_pPhysicsShell = jolt_shell;
-    else
-    {
-        m_pPhysicsShell = P_create_Shell();
-        R_ASSERT(m_pPhysicsShell);
-        m_pPhysicsShell->add_Element(E);
-    }
+    m_pPhysicsShell = jolt_shell;
     m_pPhysicsShell->setMass(7.f);
     m_pPhysicsShell->SetAirResistance();
 }

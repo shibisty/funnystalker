@@ -13,8 +13,6 @@ struct XRPHYSICS_API ph_console
     // ph_backend, ph_objects_jolt, ph_ragdoll_jolt и ph_actor_smooth (net247) убраны.
     // net248 (P4.1): движение актёра - 1: капсула Jolt CharacterVirtual и правила Source,
     // 0 - персонаж ODE, как было. Числа ниже - правила Source (ph::MoveParams), на лету.
-    static int ph_actor_move;
-    static int ph_npc_move; // net279: НПС на Jolt CharacterVirtual (TryPosition и шаги под физикой)
     static float ph_mv_accel; // разгон на земле, 1/с (sv_accelerate)
     static float ph_mv_friction; // трение, 1/с (sv_friction)
     static float ph_mv_stopspeed; // м/с (sv_stopspeed)
@@ -27,7 +25,6 @@ struct XRPHYSICS_API ph_console
     static float ph_rd_drive; // net294: активный рэгдолл - сила моторов позы (0 - нет)
     static float ph_knock_drop; // net295: сбит с ног - от этой скорости роняет оружие, м/с (0 - никогда)
     static float ph_knock_jump; // net297: мутант в прыжке бьёт телом - доля импульса удара (0 - как было)
-    static int ph_car_jolt; // net302: машины на Jolt (VehicleConstraint) - новые при спавне; 0 - ODE, как было
     static float ph_mv_stick; // прижатие к полу, м
     static float ph_mv_maxspeed; // предел по горизонтали, м/с
     static float ph_mv_smooth; // сглаживание камеры на ступеньке, с (0 - нет)

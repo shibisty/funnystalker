@@ -2570,8 +2570,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_PHFps, "ph_frequency");
     CMD1(CCC_SpawnVehicle, "g_spawn_vehicle"); // net253
     // net248 (P4.1): актёр на Jolt CharacterVirtual с правилами Source
-    CMD4(CCC_Integer, "ph_actor_move", &ph_console::ph_actor_move, 0, 1);
-    CMD4(CCC_Integer, "ph_npc_move", &ph_console::ph_npc_move, 0, 1); // net279
+    // net740 (P9.3): ph_actor_move, ph_npc_move, ph_car_jolt убраны - только Jolt
     CMD4(CCC_Float, "ph_mv_accel", &ph_console::ph_mv_accel, 0.f, 50.f);
     CMD4(CCC_Float, "ph_mv_friction", &ph_console::ph_mv_friction, 0.f, 50.f);
     CMD4(CCC_Float, "ph_mv_stopspeed", &ph_console::ph_mv_stopspeed, 0.f, 10.f);
@@ -2584,7 +2583,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "ph_rd_drive", &ph_console::ph_rd_drive, 0.f, 5.f); // net294
     CMD4(CCC_Float, "ph_knock_drop", &ph_console::ph_knock_drop, 0.f, 50.f); // net295
     CMD4(CCC_Float, "ph_knock_jump", &ph_console::ph_knock_jump, 0.f, 5.f); // net297
-    CMD4(CCC_Integer, "ph_car_jolt", &ph_console::ph_car_jolt, 0, 1); // net302
     CMD4(CCC_Integer, "ph_jolt_threads", &ph_console::ph_jolt_threads, 0, 64); // net402
     CMD4(CCC_Integer, "ph_jolt_mt_bodies", &ph_console::ph_jolt_mt_bodies, 0, 100000); // net402
     CMD4(CCC_Integer, "ph_jolt_ab", &ph_console::ph_jolt_ab, 0, 1); // net403

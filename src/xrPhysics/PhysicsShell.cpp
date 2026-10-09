@@ -1,13 +1,7 @@
 #include "StdAfx.h"
 #pragma hdrstop
 #include "PhysicsShell.h"
-#include "PHDynamicData.h"
 #include "Physics.h"
-#include "PHJoint.h"
-#include "PHShell.h"
-#include "PHJoint.h"
-#include "PHJointDestroyInfo.h"
-#include "PHSplitedShell.h"
 
 #include "IPhysicsShellHolder.h"
 #include "PHItemShell.h" // net267: P_create_ObjectShell
@@ -24,28 +18,12 @@ CPhysicsShell::~CPhysicsShell()
     // if(ph_world)ph_world->NetRelcase(this);
 }
 
-CPhysicsElement* P_create_Element()
-{
-    CPHElement* element = xr_new<CPHElement>();
-    return element;
-}
+// net741 (P9.4b): P_create_Element/P_create_splited_Shell/P_create_Joint (ODE) удалены; P_create_Shell - оболочка
+// Jolt (PHJoltShell.cpp)
 
-CPhysicsShell* P_create_Shell()
+bool shape_is_physic(const SBoneShape& shape) // net741: было в PHShell.cpp
 {
-    CPhysicsShell* shell = xr_new<CPHShell>();
-    return shell;
-}
-
-CPhysicsShell* P_create_splited_Shell()
-{
-    CPhysicsShell* shell = xr_new<CPHSplitedShell>();
-    return shell;
-}
-
-CPhysicsJoint* P_create_Joint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second)
-{
-    CPhysicsJoint* joint = xr_new<CPHJoint>(type, first, second);
-    return joint;
+    return shape.type != SBoneShape::stNone && !shape.flags.test(SBoneShape::sfNoPhysics);
 }
 
 // net267 (P3.3): P_build_ObjectShell ставит флаг на время сборки - общий путь P_build_Shell
@@ -204,12 +182,9 @@ CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr
 
 CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state)
 {
-    // net309 (§2.12, шаг 4): бокс по модели (физобъект типа box) - оболочка Jolt из одного элемента;
-    // без мира Jolt (-ph_ode) - ODE, как было
+    // net309 (§2.12, шаг 4): бокс по модели (физобъект типа box) - оболочка Jolt из одного элемента
     CPhysicsShell* pPhysicsShell = P_create_SimpleJoltShell();
-    const bool jolt = pPhysicsShell != nullptr;
-    if (!pPhysicsShell)
-        pPhysicsShell = P_create_Shell();
+    R_ASSERT2(pPhysicsShell, "[ph] no Jolt world (net741: ODE shells removed)");
 #ifdef DEBUG
     pPhysicsShell->dbg_obj = (obj);
 #endif
@@ -220,11 +195,9 @@ CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool no
     Fobb obb;
     obj->ObjectKinematics()->GetBox().get_CD(obb.m_translate, obb.m_halfsize);
     obb.m_rotate.identity();
-    CPhysicsElement* E = jolt ? pPhysicsShell->get_ElementByStoreOrder(0) : P_create_Element();
+    CPhysicsElement* E = pPhysicsShell->get_ElementByStoreOrder(0);
     R_ASSERT(E);
     E->add_Box(obb);
-    if (!jolt)
-        pPhysicsShell->add_Element(E);
     pPhysicsShell->setMass(mass);
     pPhysicsShell->set_PhysicsRefObject(obj);
     if (!obj->has_parent_object())
@@ -379,33 +352,9 @@ bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O)
     return result;
 }
 
-float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm) // norm - from 2 to 1
-{
-    VERIFY(e1);
-    VERIFY(e2);
-    dBodyID b1 = static_cast<CPHElement*>(e1)->get_body();
-    VERIFY(b1);
-    dBodyID b2 = static_cast<CPHElement*>(e2)->get_body();
-    VERIFY(b2);
-    return E_NL(b1, b2, cast_fp(norm));
-}
 
 void StaticEnvironmentCB(bool& do_colide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
 {
-    if (contact.jolt())
-        return; // net265: у тел Jolt своего контакта ODE нет - обычное столкновение
-    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
-    dJointID contact_joint = dJointCreateContact(0, ContactGroup, &c);
-
-    if (bo1)
-    {
-        ((CPHIsland*)(retrieveGeomUserData(c.geom.g1)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), 0);
-    }
-    else
-    {
-        ((CPHIsland*)(retrieveGeomUserData(c.geom.g2)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, 0, dGeomGetBody(c.geom.g2));
-    }
-    do_colide = false;
+    // net265: у тел Jolt своего контакта ODE нет - обычное столкновение; net741: оболочек ODE больше нет,
+    // контакт - всегда Jolt (сустав контакта ODE к острову удалён)
 }

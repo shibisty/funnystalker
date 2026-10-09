@@ -10702,6 +10702,103 @@ net397 (сквозь трупы), экзотика net309, бокс актива
   деревьев/труб при низком солнце (тени каскадов); `dg_fog_density 0.01`, `dg_fog_sun 3` — для наглядности; цена —
   `gpu_cb: cb_fog`.
 
+### net744 — P9.4e: ODE удалён из сборки и репозитория
+
+- `engine.sln`: проект `ODE` (`Externals/ODE.vcxproj`) убран; `Externals/ODE.vcxproj(.filters)` и каталог
+  `Externals/ode` удалены, `Externals/CMakeLists.txt` — без `add_subdirectory(ode)`.
+- `xrPhysics.vcxproj` — без `ode/include` и ссылки на проект ODE; `xrGame.vcxproj` — без `ode/include`;
+  CMake xrPhysics — без `Externals/ode/include` и `xrODE`, CMake xrGame — без `Externals/ode/include`;
+  `xray_build.props` — без `dSINGLE`.
+- Стенд `tools/ph_joint_compare` (сравнение суставов ODE и Jolt, P3.1) удалён — сравнивать больше не с чем.
+  Копия удалённого — `tools/tmp/net744_ode_backup.tar`.
+- Ворота CI (`tools/ci/gates.py`, №5) — жёстко: нет `#include <ode/...>` в `src`, нет `Externals/ode`,
+  `ODE.vcxproj`, `xrODE`, `ode/include` в файлах сборки (`.sln`, `.vcxproj`, `.props`, `CMakeLists.txt`), нет
+  каталога `Externals/ode`.
+- **Сборка:** перезагрузить решение (проект ODE ушёл), полная пересборка (изменён `xray_build.props`).
+
+### net743 — P9.4d: ODE из проекта — мир без ODE
+
+- Удалены 49 файлов xrPhysics: `tri-colliderknoopc/*`, `dcylinder/*`, `dRayMotions.*`, `Geometry.*`,
+  `GeometryBits.*`, `ExtendedGeom.*`, `PHGeometryOwner.*`, `PHMoveStorage.*`, `PHIsland.*`, `MathUtilsOde.h`,
+  `ph_valid_ode.h`, `ode_include.h`, `ode_redefine.h`, `PHContactBodyEffector.*`, `PHBaseBodyEffector.h`,
+  `PHDynamicData.*`, `SpaceUtils.h`, `PHValideValues.h`, `PHDisabling.*` (и из `xrPhysics.vcxproj`, `.filters`,
+  `CMakeLists.txt`). Копия удалённого — `tools/tmp/net743_deleted_backup.tar`.
+- `PHOdeTypes.h` (новый): типы без ODE — `dReal`, `dVector3`, `dMatrix3`, `dContact`/`dContactGeom`/
+  `dSurfaceParameters`, непрозрачные `dGeomID`/`dBodyID`, `dDOT`/`dCROSS`/`dFabs`/`dSqrt`/`dInfinity`;
+  все `<ode/*>` заменены на него. `aabb_tri.h` — перенесён из `tri-colliderknoopc/__aabb_tri.h`.
+- `PHWorld.*`: мир ODE, `CPHMesh`, луч движения, перепись ODE — удалены; шаг: `Collide` (материал персонажа),
+  `PhTune`, объекты обновления, `PhDataUpdate`, `spatial_move`, затем шаг Jolt. `StepNumIterations` — пустой.
+- `PHObject.*`: остров, пространство ODE, лучи движения, `step_single`, `InitContact`, `CollideDynamics` —
+  удалены; `Collide()` — виртуальный (сбрасывает dirty). `PHInterpolation` — без тела ODE.
+- `PHCharacter`/`PHSimpleCharacter`: база `CPHDisablingTranslational`, `m_body`, пространство и геометрии ODE —
+  удалены. `PHStaticGeomShell.*` — только Jolt (стекло — статичный бокс Jolt, лестницы — список Jolt).
+- `Physics.cpp` — только константы; `PhysicsContact.cpp`, `PhysicsExternalCommon.cpp`,
+  `collisiondamagereceiver.cpp` — только Jolt; `xrPhysics.cpp` — без аллокатора ODE.
+- **Сборка:** xrPhysics (проект изменён — перезагрузить решение), xrGame.
+
+### net742 — P9.4c: ODE из проекта — персонажи, бокс активации, захват
+
+- `PHCharacter.*`: тело персонажа — только поля `m_jbody` (`m_no_ode` всегда true); `CutVelocity`,
+  `fix_body_rotation`, колбэк виртуального хода — без ODE.
+- `PHSimpleCharacter.*`: создание/удаление тела и геометрий ODE, шаг ODE (`PhTune`/`PhDataUpdate`),
+  `ApplyAcceleration`, `SafeAndLimitVelocity`, контакты ODE (`InitContact` — заглушка, `FootProcess`,
+  `UpdateStaticDamage`/`UpdateDynamicDamage`, `PHSimpleCharacterInline.h` удалён), проба рестриктора шагами мира,
+  `TestPathCallback` — удалены; колбэки и материал — только данные `m_jdata`.
+- `PHActorCharacter.*`: рестрикторы (цилиндры ODE), `InitContact`, `BigVelSeparate`, хвост шага ODE — удалены.
+- `PHAICharacter.*`: `TryPosition` шагами ODE (`step_single`) и `InitContact` — удалены (только Jolt).
+- `IActivationShape.cpp` — только Jolt, `PHActivationShape.*` удалены; `MovementBoxDynamicActivate.cpp` —
+  `ActivateBoxDynamic` принимает сразу (место проверяет `TryBoxJolt`).
+- `PHCapture*`: тело, суставы и остров ODE удалены; колбэк захвата берёт данные из `ph::Contact` (раньше —
+  геометрии ODE, на контакте Jolt это было чтение мусора).
+- **Сборка:** xrPhysics (проект изменён — перезагрузить решение), xrGame.
+
+### net741 — P9.4b: ODE из проекта — оболочки ODE удалены
+
+- Удалены 23 файла xrPhysics: `PHShell.*`, `PHShellActivate.cpp`, `PHShellNetState.cpp`, `PHShellBuildJoint.h`,
+  `PHElement.*`, `PHElementInline.h`, `PHElementNetState.cpp`, `PHJoint.*`, `PHJointDestroyInfo.*`,
+  `PHFracture.*`, `PHShellSplitter.*`, `PHSplitedShell.*`, `PhysicsShellAnimator.*`,
+  `PhysicsShellAnimatorBoneData.h`, `ShellHit.cpp` (и из `xrPhysics.vcxproj`, `.filters`, `CMakeLists.txt`).
+- `PhysicsShell.*`: `P_create_Element`, `P_create_Joint`, `P_create_splited_Shell`, `NonElasticCollisionEnergy`
+  убраны; `P_create_Shell` — пустая оболочка Jolt (`PHJoltShell.cpp`); `P_build_SimpleShell` — только Jolt;
+  `shape_is_physic` перенесён сюда.
+- `ActorCameraCollision.cpp` — только Jolt (оболочка камеры ODE удалена); `PHCapture.cpp` — захват только цели
+  Jolt (суставы ODE к элементу убраны); перепись ODE в `PHWorld.cpp` — без имён оболочек.
+- xrGame: `ai_rat.cpp`, `CustomRocket.cpp` — без запасного пути ODE.
+- **Сборка:** xrPhysics, xrGame (проекты xrPhysics изменены — перезагрузить решение).
+
+### net740 — P9.3: ODE из проекта — только Jolt, ключи и квары ODE убраны
+
+- `PHJoltWorld.cpp`: мир Jolt всегда; `-ph_ode`/`-ph_char_ode` — только строка `! [ph] ... removed`;
+  статика уровня не собралась — FATAL (запасного ODE нет).
+- `PHSimpleCharacter.cpp`: персонаж без тела ODE всегда (при мире Jolt); `PHActorCharacter/PHAICharacter`:
+  `JoltWanted` без `ph_actor_move/ph_npc_move`.
+- Квары `ph_actor_move`, `ph_npc_move`, `ph_car_jolt` убраны (`console_vars.*`, `console_commands.cpp`);
+  `Car.cpp`: машина — всегда Jolt, не вышло — `! [ph] car [...]: Jolt shell failed - ODE` (до P9.4).
+- Документы: `modding_physics.md`, `console_commands.md`, `launch_params.md`.
+- **Сборка:** xrPhysics, xrGame.
+
+### net739 — P9.2: ODE из проекта — запасные пути и ручные оболочки на Jolt
+
+- `PHJoltShell.cpp`: `jolt_shell_wanted` — при мире Jolt оболочка Jolt всегда (предмет, физобъект, осколки,
+  рэгдолл — и с ломкими костями, машина, коллизия по анимации); модель, не прошедшая проверку, — тоже Jolt,
+  лог `~ [ph] <что>: model check failed - Jolt anyway` (первые 16). Оружие в руке трупа — без проверки модели.
+- `ai_rat.cpp`: труп крысы — элемент `P_create_SimpleJoltShell`.
+- Удалены (не вызывались): `CPhysicItem::create_box_physic_shell/create_box2sphere_physic_shell`,
+  `CPhysicObject::AddElement`.
+- ODE создаётся только без мира Jolt (`-ph_ode`), машина при `ph_car_jolt 0`, `CPHStaticGeomShell` — P9.3.
+- **Сборка:** xrPhysics, xrGame.
+
+### net738 — P9.1: ODE из проекта — коллизия по анимации на Jolt, цепи как скелет
+
+- Решение 08.10: ODE убираем целиком (план — `physics_plan.md` §2.13, шаги P9.1–P9.4).
+- `PHJoltShell.*`: `CJoltElement::SetAnimated` — тело кинематическое (`m_animated`, и при создании
+  тела); `P_build_AnimatedShell` (`PHItemShell.h`) — оболочка Jolt из костей, не активна, без колбэков
+  костей; лог `~ [ph] animated collision [имя]: Jolt, N elements` (первые 8), ODE — `!` с причиной.
+- `physics_shell_animated.cpp` — через неё (препятствия дыма 3DFluid, `interactive_animation`).
+- `PhysicObject.cpp`: цепи (fixed/free chain) — `P_build_ObjectShell` как скелет, у неподвижной без
+  `fixed_bones` закреплён корень; лог `~ [ph] chain [имя] ...: built as skeleton` (первые 8).
+- **Сборка:** xrPhysics, xrGame.
+
 ### net737 — D1: подвижный туман (тела, грави-аномалии)
 
 - `dg_passes.cpp/.h`: проход `cs_move` (`kFogMoveSource`, `fog_move_create/run`) — объём 64×16×64 по 1 м у камеры,

@@ -204,8 +204,6 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRPHYSICS_API float NonElasticCollisionEnergy(
-    CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm); // norm - from 2 to 1
 
 // ABSTRACT:
 // Joint between two elements
@@ -444,11 +442,9 @@ XRPHYSICS_API void StaticEnvironmentCB(
     bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 // Implementation creator
-XRPHYSICS_API CPhysicsJoint* P_create_Joint(
-    CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
-XRPHYSICS_API CPhysicsElement* P_create_Element();
+// net741 (P9.4b): пустая оболочка Jolt (корневой элемент без форм); P_create_Element/P_create_Joint/
+// P_create_splited_Shell (ODE) удалены
 XRPHYSICS_API CPhysicsShell* P_create_Shell();
-XRPHYSICS_API CPhysicsShell* P_create_splited_Shell();
 XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
 XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
 XRPHYSICS_API CPhysicsShell* P_build_Shell(

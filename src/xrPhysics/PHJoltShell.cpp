@@ -339,7 +339,7 @@ void CJoltElement::CreateBody(const Fmatrix& frame, const Fvector& lin_vel, cons
     ApplyCollision();
     // net245b: не усыплять тело после задания скорости - Jolt при DeactivateBody обнуляет
     // скорости (брошенные гранаты и болты падали под ноги); спящее - сразу d.active = false
-    if (m_fixed)
+    if (m_fixed || m_animated) // net738: анимированное - кинематическое
         world->set_fixed(m_body, true);
     else if (!disable)
     {
@@ -834,10 +834,13 @@ void CJoltElement::set_DisableParams(const SAllDDOParams& params)
     census("set_DisableParams"); // у Jolt свои пороги сна
 }
 
+// net738 (P9.1): анимированный элемент (коллизия по анимации персонажа) - кинематическое тело: позу
+// ставит ToAnimBonesPositions, скорость - AnimToVelocityState; тяжести и отклика нет
 void CJoltElement::SetAnimated(bool v)
 {
-    if (v)
-        census("SetAnimated");
+    m_animated = v;
+    if (m_body.valid() && !m_fixed)
+        World()->set_fixed(m_body, v);
 }
 
 // --- колбэки (зов - net246) ---
@@ -2864,7 +2867,7 @@ bool CJoltShell::AttachItem(CJoltElement& hand, IPhysicsShellHolder* item, IPhys
 {
     CPHJoltWorld* w = ph_jolt_world();
     IKinematics* K = item ? item->ObjectKinematics() : nullptr;
-    if (!w || !K || !hand.m_body.valid() || !SupportsObject(*K))
+    if (!w || !K || !hand.m_body.valid()) // net739: без проверки модели (было - ODE-оболочка оружия)
         return false;
     auto* a = xr_new<CJoltShell>();
     a->build_FromKinematics(K, nullptr);
@@ -3444,6 +3447,13 @@ bool P_detach_item_jolt(CPhysicsElement* hand, CPhysicsElement* item_root)
     return e && e->Shell() && e->Shell()->DetachItem(item_root);
 }
 
+// net741 (P9.4b): оболочка по умолчанию - Jolt (CPHShell ODE удалён)
+CPhysicsShell* P_create_Shell()
+{
+    R_ASSERT2(ph_jolt_world(), "[ph] no Jolt world (net741: ODE shells removed)");
+    return xr_new<CJoltShell>();
+}
+
 CPhysicsShell* P_create_SimpleJoltShell()
 {
     if (!ph_backend_jolt() || !ph_jolt_world())
@@ -3451,11 +3461,27 @@ CPhysicsShell* P_create_SimpleJoltShell()
     return xr_new<CJoltShell>(); // один корневой элемент, без костей
 }
 
+// net739 (P9.2): при мире Jolt - всегда оболочка Jolt. Модель, которую не пропускает проверка, - тоже: типы
+// суставов CJoltShell берёт все, разлом - фиксированными суставами (net276); лог - что не прошло проверку.
+// Без мира Jolt (-ph_ode, до P9.3) - ODE, как было
+static bool jolt_shell_wanted(IKinematics* K, pcstr what, bool model_ok)
+{
+    if (!K || !ph_backend_jolt() || !ph_jolt_world())
+        return false;
+    static u32 s_logged = 0;
+    if (!model_ok && s_logged < 16)
+    {
+        ++s_logged;
+        Msg("~ [ph] %s: model check failed - Jolt anyway (net739)", what);
+    }
+    return true;
+}
+
 CPhysicsShell* P_create_ItemShell(IKinematics* K)
 {
     // net272: предметы - на Jolt, и с суставами (SupportsObject); net284: переключатель
-    // ph_objects_jolt убран - Jolt, если мир Jolt есть (нет ключа -ph_ode)
-    if (K && ph_backend_jolt() && ph_jolt_world() && CJoltShell::SupportsObject(*K))
+    // ph_objects_jolt убран - Jolt, если мир Jolt есть (нет ключа -ph_ode); net739: без проверки модели
+    if (jolt_shell_wanted(K, "item shell", K && CJoltShell::SupportsObject(*K)))
         return xr_new<CJoltShell>();
     return P_create_Shell();
 }
@@ -3463,18 +3489,15 @@ CPhysicsShell* P_create_ItemShell(IKinematics* K)
 // net267 (P3.3): физобъект уровня на Jolt (см. PHItemShell.h); net284: без ph_objects_jolt
 CPhysicsShell* P_create_ObjectShell(IKinematics* K, const CInifile* spawn_ini)
 {
-    if (!K || !ph_backend_jolt() || !ph_jolt_world())
+    if (!jolt_shell_wanted(K, "object shell", K && CJoltShell::SupportsObject(*K))) // net739
         return nullptr;
-    if (!CJoltShell::SupportsObject(*K))
-        return nullptr; // разлом - P3.4 (анимированные - на Jolt с net270)
     return xr_new<CJoltShell>();
 }
 
 CPhysicsShell* P_create_ShardsShell(IKinematics* K)
 {
-    if (K && ph_backend_jolt() && ph_jolt_world() && CJoltShell::SupportsObject(*K))
-        return xr_new<CJoltShell>();
-    return P_create_splited_Shell();
+    jolt_shell_wanted(K, "shards shell", K && CJoltShell::SupportsObject(*K)); // net739: лог
+    return xr_new<CJoltShell>(); // net741: CPHSplitedShell (ODE) удалён
 }
 
 void P_shards_shell_built(CPhysicsShell* shell)
@@ -3487,10 +3510,42 @@ void P_shards_shell_built(CPhysicsShell* shell)
 
 bool P_is_jolt_shell(const CPhysicsShell* shell) { return dynamic_cast<const CJoltShell*>(shell) != nullptr; }
 
+// net738 (P9.1): коллизия по анимации персонажа (physics_shell_animated, интерактивные анимации) - оболочка
+// Jolt из костей модели, кинематическая; без мира Jolt (-ph_ode) или модель не годится - ODE, как было
+CPhysicsShell* P_build_AnimatedShell(IPhysicsShellHolder* obj)
+{
+    IKinematics* K = obj ? obj->ObjectKinematics() : nullptr;
+    if (!jolt_shell_wanted(K, "animated collision", K && CJoltShell::SupportsObject(*K))) // net739
+    {
+        static u32 s_ode = 0;
+        if (obj && s_ode < 8)
+        {
+            ++s_ode;
+            Msg("! [ph] animated collision [%s]: ODE (no Jolt world or model not supported)", obj->ObjectName());
+        }
+        return P_build_Shell(obj, true, (BONE_P_MAP*)nullptr, true);
+    }
+    auto* shell = xr_new<CJoltShell>();
+    shell->build_FromKinematics(K, nullptr);
+    shell->set_PhysicsRefObject(obj);
+    shell->mXFORM.set(obj->ObjectXFORM());
+    shell->SetAnimated(true); // до Activate: тела сразу кинематические
+    shell->Activate(true, true);
+    static u32 s_logged = 0;
+    if (s_logged < 8)
+    {
+        ++s_logged;
+        Msg("~ [ph] animated collision [%s]: Jolt, %u elements (net738)", obj->ObjectName(),
+            u32(shell->get_ElementsNumber()));
+    }
+    return shell;
+}
+
 CPhysicsShell* P_create_RagdollShell(IKinematics* K)
 {
     // net264 (P3.2): труп - на Jolt; net284: без ph_ragdoll_jolt
-    if (K && ph_backend_jolt() && ph_jolt_world() && CJoltShell::SupportsRagdoll(*K))
+    // net739: и с ломкими костями (у Jolt - фиксированные суставы, net276; было - ODE)
+    if (jolt_shell_wanted(K, "ragdoll shell", K && CJoltShell::SupportsRagdoll(*K)))
     {
         return xr_new<CJoltShell>();
     }
@@ -3502,7 +3557,7 @@ CPhysicsShell* P_create_RagdollShell(IKinematics* K)
 
 CPhysicsShell* P_create_VehicleShell(IKinematics* K, const xr_vector<u16>& wheel_bones)
 {
-    if (!K || !ph_backend_jolt() || !ph_jolt_world() || !CJoltShell::SupportsObject(*K))
+    if (!jolt_shell_wanted(K, "vehicle shell", K && CJoltShell::SupportsObject(*K))) // net739
         return nullptr;
     auto* shell = xr_new<CJoltShell>();
     shell->SetSkipBones(wheel_bones);

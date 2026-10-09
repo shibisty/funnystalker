@@ -58,19 +58,8 @@ protected:
     ObjectContactCallbackFun* m_object_contact_callback;
     ////////////////////////// geometry
     Fvector m_last_move;
-    dGeomID m_geom_shell;
-    dGeomID m_wheel;
-    dGeomID m_hat;
-    dGeomID m_cap;
-
-    dGeomID m_hat_transform;
-    dGeomID m_wheel_transform;
-    dGeomID m_shell_transform;
-    dGeomID m_cap_transform;
-
-    dSpaceID m_space;
-    // net324: без ODE (m_no_ode) - данные «геометрии» персонажа: прокси Jolt (user), колбэки,
-    // материал, объект игры. С ODE - данные колеса (m_wheel)
+    // net324: данные «геометрии» персонажа: прокси Jolt (user), колбэки, материал, объект игры.
+    // net743: геометрий и пространства ODE у персонажа нет
     dxGeomUserData* m_jdata{nullptr};
     dxGeomUserData* WheelData() const;
     bool CreateNoOde(); // true - персонаж без тела ODE
@@ -147,11 +136,7 @@ public:
     /////////////////CPHObject//////////////////////////////////////////////
     virtual void PhDataUpdate(dReal step);
     virtual void PhTune(dReal step);
-    virtual void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/);
-    virtual dSpaceID dSpace() { return m_space; }
-    virtual dGeomID dSpacedGeom() { return (dGeomID)m_space; }
     virtual void get_spatial_params();
-    bool NeedsOdeGeom() const override { return !m_no_ode; } // net324
     void spatial_register() override;
     void spatial_move() override;
     /////////////////CPHCharacter////////////////////////////////////////////
@@ -203,8 +188,6 @@ public:
 private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
     void AddObjectContactCallback(ObjectContactCallbackFun* callback);
-    static void TestRestrictorContactCallbackFun(
-        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 public:
     // net244 (P2.3): капсула персонажа для мира Jolt - шар колеса (центр тела) и шар
@@ -275,7 +258,7 @@ public:
     }
     const Fvector& BodyPosition() const
     {
-        VERIFY(b_exist && (m_body || m_no_ode));
+        VERIFY(b_exist);
         return BodyPos();
     }
     // virtual		void		CaptureObject						(dBodyID body,const dReal* anchor);
@@ -290,16 +273,10 @@ public:
 
 protected: // net248: актёр на Jolt пользуется частью этого
     void CheckCaptureJoint();
-    void ApplyAcceleration();
 
     u16 RetriveContactBone();
-    void SafeAndLimitVelocity();
-    virtual void UpdateStaticDamage(dContact* c, SGameMtl* tri_material, bool bo1);
-    void UpdateDynamicDamage(dContact* c, u16 obj_material_idx, dBodyID b, bool bo1);
-    IC void FootProcess(dContact* c, bool& do_collide, bool bo);
-    IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
-    static void TestPathCallback(
-        bool& do_colide, bool bo1, ph::Contact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    // net742: ApplyAcceleration, SafeAndLimitVelocity, UpdateStaticDamage, UpdateDynamicDamage, FootProcess,
+    // foot_material_update, TestPathCallback - шаг и контакты персонажа ODE - удалены
     virtual void Collide();
     void OnStartCollidePhase();
 
@@ -310,24 +287,11 @@ private:
     // персонажа на Jolt (с net308 оно ни с чем не сталкивалось): скорость += сила / масса * dt, ход
     virtual void step(float dt)
     {
-        if (!m_no_ode)
-        {
-            CPHObject::step(dt);
-            return;
-        }
         m_jbody.vel.mad(m_jbody.force, dt / std::max(m_mass, 1.f));
         m_jbody.pos.mad(m_jbody.vel, dt);
     }
-    virtual void collision_disable()
-    {
-        if (!m_no_ode) // net324: вне пространства ODE и так
-            CPHObject::collision_disable();
-    }
-    virtual void collision_enable()
-    {
-        if (!m_no_ode)
-            CPHObject::collision_enable();
-    }
+    virtual void collision_disable() {} // net324: вне пространства ODE и так
+    virtual void collision_enable() {}
     virtual void NetRelcase(IPhysicsShellHolder* O);
 
 protected:

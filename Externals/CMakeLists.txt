@@ -7,7 +7,6 @@ endif()
 add_subdirectory(luabind)
 add_subdirectory(xrLuaFix)
 add_subdirectory(OPCODE)
-add_subdirectory(ode)
 
 # Silence all warnings for external libraries
 add_compile_options(${XRAY_DISABLE_WARNINGS})

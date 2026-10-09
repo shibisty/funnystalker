@@ -1,27 +1,15 @@
 #pragma once
-
-#include "PHGeometryOwner.h"
-#include "PHObject.h"
-#include "PHUpdateObject.h"
+// net743 (P9.4d): статическая оболочка без ODE (геометрии, объекта мира ODE) - стекло живёт боксом Jolt
+// (JoltAttach, net300), лестница - в списке лестниц Jolt (AddLadder, net306)
 #include "IPHStaticGeomShell.h"
-class CPHStaticGeomShell : public CPHGeometryOwner, public CPHObject, public CPHUpdateObject, public IPHStaticGeomShell
-{
-#ifdef DEBUG
-    virtual IPhysicsShellHolder* ref_object() { return CPHGeometryOwner::PhysicsRefObject(); }
-#endif
+#include "xrCore/_vector3d.h"
 
-    void get_spatial_params();
-    virtual void EnableObject(CPHObject* obj) { CPHUpdateObject::Activate(); }
-    virtual dGeomID dSpacedGeom() { return dSpacedGeometry(); }
-    virtual void PhDataUpdate(dReal step);
-    virtual void PhTune(dReal step) {}
-    virtual void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/) {}
-    virtual u16 get_elements_number() { return 0; };
-    virtual CPHSynchronize* get_element_sync(u16 element) { return NULL; };
+class IPhysicsShellHolder;
+class CPHStaticGeomShell : public IPHStaticGeomShell
+{
 public:
-    void Activate(const Fmatrix& form);
     void Deactivate();
-    // net300 (P5): бокс оболочки - и в мире Jolt (стекло: тела Jolt о него бьются и бьют его)
+    // net300 (P5): бокс оболочки - в мире Jolt (стекло: тела Jolt о него бьются и бьют его)
     void JoltAttach(IPhysicsShellHolder* obj, const Fvector& half, ObjectContactCallbackFun* callback);
     void JoltDetach();
 
@@ -29,12 +17,6 @@ private:
     u32 m_jolt_body{u32(-1)}; // ph::BodyId в мире Jolt
 
 public:
-    CPHStaticGeomShell();
-    virtual ~CPHStaticGeomShell(){};
+    CPHStaticGeomShell() = default;
+    ~CPHStaticGeomShell() override = default;
 };
-
-// CPHStaticGeomShell* P_BuildStaticGeomShell(CGameObject* obj,ObjectContactCallbackFun* object_contact_callback);
-// CPHStaticGeomShell* P_BuildStaticGeomShell(CGameObject* obj,ObjectContactCallbackFun* object_contact_callback,Fobb
-// &b);
-// void				P_BuildStaticGeomShell(CPHStaticGeomShell* shell,CGameObject* obj,ObjectContactCallbackFun*
-// object_contact_callback,Fobb &b);

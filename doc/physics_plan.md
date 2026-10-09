@@ -364,7 +364,7 @@ class IPhysicsBackend {
 1. **P3.1 — суставы в мире Jolt (net263, сделано).** `ph::IWorld::create_joint`:
    `ball` (jtCloth), `hinge`, `full` (jtJoint, три оси), `slider`, `fixed`; группа тел
    `RigidDesc::group` — тела одной оболочки друг с другом не сталкиваются (как геометрии
-   одной оболочки ODE). Замер против ODE — стенд `tools/ph_joint_compare`:
+   одной оболочки ODE). Замер против ODE — стенд `tools/ph_joint_compare` (удалён в net744):
    * **знаки:** ODE меряет угол как поворот РОДИТЕЛЯ относительно ребёнка (ребёнок на
      +a по правилу правой руки — AMotor Euler, hinge и поворот slider дают -a, сдвиг
      ребёнка +d — slider -d). Предел ODE `[lo, hi]` — это `[-hi, -lo]` у Jolt;
@@ -634,6 +634,61 @@ Jolt, `ph_car_jolt 0`). Шаг ODE стоит 0.01–0.03 мс (Jolt 0.14–0.2)
   например https://github.com/jerenchen/deformxfer. Для нас — скорее
   вершинный шейдер или морф колеса на рендере: деформировать мешей скелета
   движок сейчас не умеет.
+
+### 2.13 P9 — ODE из проекта (08.10)
+
+Решение 08.10: ODE как второй движок убираем целиком (вместе с `-ph_ode`, `-ph_char_ode`, проектом
+`Externals/ODE.vcxproj`). Цепей в игре не видно — переносить их не нужно, достаточно строить как скелет.
+Коллизию по анимации персонажей — перенести на Jolt.
+
+Где ODE ещё создаётся при мире Jolt (разведка 08.10, вызовы в xrGame/xrPhysics):
+
+| Место | Что | Шаг |
+|---|---|---|
+| `physics_shell_animated` (`CCharacterPhysicsSupport::create_animation_collision`, препятствия дыма 3DFluid) и `interactive_animation` (анимация с остановкой при касании) | `P_build_Shell` → `CPHShell` | P9.1 |
+| Цепи `physic_object` (fixed/free chain, `CPhysicObject::AddElement`) | `P_create_Shell` + боксы и суставы ODE | P9.1 |
+| Ручные оболочки: `CPhysicItem::create_box*_physic_shell`, крыса (`CAI_Rat::CreateSkeleton`), запасной путь ракеты и лампы | `P_create_Element/Shell` | P9.2 |
+| Запасные пути «модель не годится Jolt» (`P_create_ItemShell/RagdollShell/ObjectShell/ShardsShell`, машина при `ph_car_jolt 0`, оружие в руке трупа ODE) | `P_create_Shell`, `CPHSplitedShell` | P9.2 |
+| Статическая оболочка стекла и лестниц (`CPHStaticGeomShell`) — при Jolt уже без геометрии (net325) | объект ODE без геометрии | P9.3 |
+| Персонаж ODE (`-ph_char_ode`), мир ODE, шаг пустого мира, перепись `ode 10s` | `CPHWorld`, `CPHSimpleCharacter` | P9.3 |
+| Код ODE: `CPHShell`, `CPHElement`, `CPHJoint`, `CPHSplitedShell`, `CPHFracture`, `PHShellSplitter`, `tri-colliderknoopc`, `dcylinder`, `ExtendedGeom`, `MathUtilsOde`; ODE-ветки машины (`CarWheels`, `CarDoors`), `PHDebug` | — | P9.4 |
+
+Шаги:
+
+1. **P9.1 — net738:** коллизия по анимации — кинематическая оболочка Jolt из костей
+   (`P_build_AnimatedShell`; элементы `SetAnimated` → кинематические тела, позу ставит
+   `ToAnimBonesPositions`, скорость — `AnimToVelocityState`, касания — `CollideAll` Jolt). Цепи — как
+   скелет (`P_build_ObjectShell`, у неподвижной цепи закреплён корень).
+2. **P9.2 — net739:** запасные пути — при мире Jolt всегда Jolt (`jolt_shell_wanted`: предмет, физобъект,
+   осколки, рэгдолл — и с ломкими костями, машина, коллизия по анимации, оружие в руке трупа); модель, не
+   прошедшая проверку, — тоже Jolt (типы суставов CJoltShell берёт все), с логом. Ручные оболочки: крыса —
+   элемент оболочки Jolt (как ракета, net304); `CPhysicItem::create_box*_physic_shell` и
+   `CPhysicObject::AddElement` (не вызывались после net738) — удалены. ODE остаётся только без мира Jolt.
+3. **P9.3 — net740:** ключи `-ph_ode`, `-ph_char_ode` и квары `ph_car_jolt`, `ph_actor_move`, `ph_npc_move`
+   убраны: мир Jolt всегда (не создался — FATAL, запасного ODE нет), персонаж — только без тела ODE, машина —
+   всегда Jolt (не вышло — ODE с логом, до P9.4). Мир ODE (`CPHWorld`) и статическая оболочка с объектом
+   ODE — остаются до P9.4 (там же удаление их кода).
+4. **P9.4:** удалить код ODE из xrPhysics и xrGame, проект ODE из `engine.sln` и CMake; ворота CI — нет
+   `#include` ODE. Признак приёмки: сборка без `Externals/ODE`, прогон — предметы, трупы, двери, машины,
+   стекло, интерактивные анимации НПС. Разведка 08.10: xrGame уже без ODE (только интерфейсы xrPhysics),
+   ODE — ~80 файлов xrPhysics. По частям, каждая — сборка:
+   * **P9.4b — net741:** оболочки ODE удалены (23 файла: `CPHShell`, `CPHElement`, `CPHJoint`, разлом
+     `CPHFracture`, `CPHShellSplitter`, осколки `CPHSplitedShell`, аниматор, `ShellHit`, сетевые состояния).
+     `P_create_Shell` — пустая оболочка Jolt; `P_create_Element/Joint/splited_Shell`,
+     `NonElasticCollisionEnergy` — убраны. Камера — только Jolt (`ActorCameraCollision.cpp` переписан), захват —
+     только цель Jolt.
+   * **P9.4c — net742:** персонажи без ветки ODE (`CPHSimpleCharacter`/`Actor`/`AI` — только `CreateNoOde`;
+     шаг, контакты, урон по контакту ODE, рестрикторы актёра, `TryPosition` шагами ODE — удалены), бокс
+     активации и `ActivateBoxDynamic` — только Jolt (`CPHActivationShape` удалён), захват — без тела, суставов и
+     острова ODE. Типы ODE (`dReal`, `dVector3`, `dContact`) в заголовках персонажа — до P9.4d.
+   * **P9.4d — net743:** мир без ODE: `CPHWorld` (мир, пространство, группа контактов, `CPHMesh`) и
+     `CPHObject` (остров, пространство, лучи движения) — без ODE; `CPHIsland`, `CPHGeometryOwner`, геометрии
+     `Geometry`, `tri-colliderknoopc`, `dcylinder`, `ExtendedGeom`, `MathUtilsOde`, `dRayMotions`, `PHDisabling`,
+     `PHDynamicData` — удалены (49 файлов); `CPHStaticGeomShell` — только Jolt; `Physics.cpp` — только константы.
+     Типы ODE в интерфейсах — POD из `PHOdeTypes.h` (заголовки ODE больше не нужны xrPhysics).
+   * **P9.4e — net744:** проект `ODE` убран из `engine.sln`, CMake (`xrODE`), путей включения xrPhysics/xrGame и
+     `dSINGLE` из `xray_build.props`; `Externals/ode` и стенд `tools/ph_joint_compare` удалены; ворота CI №5
+     (`tools/ci/gates.py`) — без базовой линии. **P9 закрыт:** физика — только Jolt.
 
 ## 3. Соответствие X-Ray → Jolt
 

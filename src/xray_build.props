@@ -39,10 +39,9 @@
         4458 : declaration of 'x' hides class member
         -->
       <DisableSpecificWarnings>4201;4251;4275;4458</DisableSpecificWarnings>
-      <!-- MSVC;dSINGLE;WIN32 : for ODE and xrPhysics -->
+      <!-- MSVC;WIN32 (net744: dSINGLE убран вместе с ODE) -->
       <PreprocessorDefinitions>
         MSVC;
-        dSINGLE;
         WIN32;
         USE_OPENSSL;
         IMGUI_DISABLE_OBSOLETE_KEYIO;

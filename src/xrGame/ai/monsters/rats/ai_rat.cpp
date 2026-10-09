@@ -10,6 +10,7 @@
 #include "ai/monsters/rats/ai_rat.h"
 #include "ai/ai_monsters_misc.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net739: P_create_SimpleJoltShell
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -402,7 +403,10 @@ void CAI_Rat::CreateSkeleton()
 {
     if (!Visual())
         return;
-    CPhysicsElement* element = P_create_Element();
+    // net739 (P9.2): труп крысы - элемент оболочки Jolt (как у ракеты, net304); без мира Jolt - ODE, как было
+    CPhysicsShell* jolt_shell = P_create_SimpleJoltShell();
+    R_ASSERT(jolt_shell); // net741: ODE удалён
+    CPhysicsElement* element = jolt_shell->get_ElementByStoreOrder(0);
     Fobb box;
     box.m_rotate.identity();
     box.m_translate.set(0, 0.1f, -0.15f);
@@ -416,8 +420,7 @@ void CAI_Rat::CreateSkeleton()
     element->SetMaterial(smart_cast<IKinematics*>(
         Visual())->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
                              .game_mtl_idx);
-    m_pPhysicsShell = P_create_Shell();
-    m_pPhysicsShell->add_Element(element);
+    m_pPhysicsShell = jolt_shell;
     m_pPhysicsShell->Activate(XFORM(), 0, XFORM());
     m_pPhysicsShell->set_PhysicsRefObject(this);
     if (!fsimilar(0.f, m_saved_impulse))

@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "PHActorCharacter.h"
-#include "ExtendedGeom.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "PhysicsCommon.h"
 #include "console_vars.h" // net247
 
@@ -11,13 +11,11 @@
 #include "xrCDB/xr_area.h" // net664: луч по статике под пандусом
 #include "jolt/SourceMove.h"
 #include "xrEngine/device.h"
-#include "PHContactBodyEffector.h" // net249
 
 #include <chrono>
 #include <cmath>
-#include <ode/rotation.h>
+#include "PHOdeTypes.h" // net743: было ODE
 
-extern int dTriListClass; // tri-colliderknoopc: геометрия статики уровня у ODE
 
 // net248 (P4.1): состояние движения на Jolt CharacterVirtual
 struct SActorJoltMove
@@ -91,18 +89,10 @@ CPHActorCharacter::CPHActorCharacter(bool single_game) : b_single_game(single_ga
     // std::fill(m_restrictors_index,m_restrictors_index+CPHCharacter::rtNone,end(m_restrictors));
     // m_restrictors_index[CPHCharacter::rtStalker]		=begin(m_restrictors)+0;
     // m_restrictors_index[CPHCharacter::rtMonsterMedium]	=begin(m_restrictors)+1;
-
-    {
-        m_restrictors.resize(3);
-        m_restrictors[0] = (xr_new<stalker_restrictor>());
-        m_restrictors[1] = xr_new<stalker_small_restrictor>();
-        m_restrictors[2] = (xr_new<medium_monster_restrictor>());
-    }
 }
 
 CPHActorCharacter::~CPHActorCharacter(void)
 {
-    ClearRestrictors();
     if (m_jolt && m_jolt->steps)
         Msg("* [ph] actor jolt move: %llu steps, %.1f us per step (max %.0f), enters %u, step-ups %u, snaps down %u, "
             "jumps %u, landings %u (max impact %.1f m/s), ODE corrections %u (supports %u), teleports %u, max speed %.1f m/s",
@@ -117,15 +107,6 @@ void CPHActorCharacter::Create(dVector3 sizes)
     if (b_exist)
         return;
     inherited::Create(sizes);
-    if (!b_single_game)
-    {
-        ClearRestrictors();
-    }
-    RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i && !m_no_ode; ++i) // net324: рестрикторы - геометрии ODE; без тела ODE их нет
-    {
-        (*i)->Create(this, sizes);
-    }
 
     if (m_phys_ref_object)
     {
@@ -146,54 +127,8 @@ void CPHActorCharacter::ValidateWalkOn()
     else
         inherited::ValidateWalkOn();
 }
-void SPHCharacterRestrictor::Create(CPHCharacter* ch, dVector3 sizes)
-{
-    VERIFY(ch);
-    if (m_character)
-        return;
-    m_character = ch;
-    m_restrictor = dCreateCylinder(0, m_restrictor_radius, sizes[1]);
-    dGeomSetPosition(m_restrictor, 0.f, sizes[1] / 2.f, 0.f);
-    m_restrictor_transform = dCreateGeomTransform(0);
-    dGeomTransformSetCleanup(m_restrictor_transform, 0);
-    dGeomTransformSetInfo(m_restrictor_transform, 1);
-    dGeomTransformSetGeom(m_restrictor_transform, m_restrictor);
-    dGeomCreateUserData(m_restrictor);
-    dGeomGetUserData(m_restrictor)->b_static_colide = false;
 
-    dGeomSetBody(m_restrictor_transform, m_character->get_body());
-    dSpaceAdd(m_character->dSpace(), m_restrictor_transform);
-    dGeomUserDataSetPhObject(m_restrictor, (CPHObject*)m_character);
-    switch (m_type)
-    {
-    case rtStalker: static_cast<CPHActorCharacter::stalker_restrictor*>(this)->Create(ch, sizes); break;
-    case rtStalkerSmall: static_cast<CPHActorCharacter::stalker_small_restrictor*>(this)->Create(ch, sizes); break;
-    case rtMonsterMedium: static_cast<CPHActorCharacter::medium_monster_restrictor*>(this)->Create(ch, sizes); break;
-    default: NODEFAULT;
-    }
-}
 
-RESTRICTOR_I CPHActorCharacter::Restrictor(ERestrictionType rtype)
-{
-    R_ASSERT2(rtype < rtActor, "not valide restrictor");
-    return begin(m_restrictors) + rtype;
-}
-void CPHActorCharacter::SetRestrictorRadius(ERestrictionType rtype, float r)
-{
-    if (m_restrictors.size() > 0)
-        (*Restrictor(rtype))->SetRadius(r);
-}
-
-void SPHCharacterRestrictor::SetRadius(float r)
-{
-    m_restrictor_radius = r;
-    if (m_character)
-    {
-        float h;
-        dGeomCylinderGetParams(m_restrictor, &r, &h);
-        dGeomCylinderSetParams(m_restrictor, m_restrictor_radius, h);
-    }
-}
 void CPHActorCharacter::Destroy()
 {
     if (!b_exist)
@@ -204,68 +139,15 @@ void CPHActorCharacter::Destroy()
         m_jolt->active = false;
         m_jolt->target_valid = false;
     }
-    RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i; ++i)
-    {
-        (*i)->Destroy();
-    }
     inherited::Destroy();
-}
-void CPHActorCharacter::ClearRestrictors()
-{
-    RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i; ++i)
-    {
-        (*i)->Destroy();
-        xr_delete(*i);
-    }
-    m_restrictors.clear();
-}
-void SPHCharacterRestrictor::Destroy()
-{
-    if (m_restrictor)
-    {
-        dGeomDestroyUserData(m_restrictor);
-        dGeomDestroy(m_restrictor);
-        m_restrictor = NULL;
-    }
-
-    if (m_restrictor_transform)
-    {
-        dGeomDestroyUserData(m_restrictor_transform);
-        m_restrictor_transform = NULL;
-    }
-    m_character = NULL;
 }
 void CPHActorCharacter::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
 {
     inherited::SetPhysicsRefObject(ref_object);
-    RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i; ++i)
-    {
-        (*i)->SetPhysicsRefObject(ref_object);
-    }
-}
-void SPHCharacterRestrictor::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
-{
-    if (m_character)
-        dGeomUserDataSetPhysicsRefObject(m_restrictor, ref_object);
 }
 void CPHActorCharacter::SetMaterial(u16 material)
 {
     inherited::SetMaterial(material);
-    if (!b_exist)
-        return;
-    RESTRICTOR_I i = begin(m_restrictors), e = end(m_restrictors);
-    for (; e != i; ++i)
-    {
-        (*i)->SetMaterial(material);
-    }
-}
-void SPHCharacterRestrictor::SetMaterial(u16 material)
-{
-    if (m_restrictor) // net324: у персонажа без ODE рестрикторов нет
-        dGeomGetUserData(m_restrictor)->material = material;
 }
 void CPHActorCharacter::SetAcceleration(Fvector accel)
 {
@@ -344,205 +226,9 @@ void CPHActorCharacter::SetObjectContactCallback(ObjectContactCallbackFun* callb
 }
 
 void CPHActorCharacter::Disable() { inherited::Disable(); }
-struct SFindPredicate
-{
-    SFindPredicate(const dContact* ac, bool* b)
-    {
-        c = ac;
-        b1 = b;
-    }
-    bool* b1;
-    const dContact* c;
-    bool operator()(SPHCharacterRestrictor* o)
-    {
-        *b1 = c->geom.g1 == o->m_restrictor_transform;
-        return *b1 || c->geom.g2 == o->m_restrictor_transform;
-    }
-};
 
-static void BigVelSeparate(dContact* c, bool& do_collide)
-{
-    VERIFY(c);
-#ifdef DEBUG
-// if( !use_controllers_separation )
-// return;
-#endif
-    if (!do_collide)
-        return;
-    dxGeomUserData* dat1 = retrieveGeomUserData(c->geom.g1);
-    dxGeomUserData* dat2 = retrieveGeomUserData(c->geom.g2);
 
-    if (!dat1 || !dat2 || !dat1->ph_object || !dat2->ph_object ||
-        dat1->ph_object->CastType() != CPHObject::tpCharacter || dat2->ph_object->CastType() != CPHObject::tpCharacter)
-        return;
 
-    // float spr	= Spring( c->surface.soft_cfm,c->surface.soft_erp);
-    // float dmp	= Damping( c->surface.soft_cfm,c->surface.soft_erp);
-    // spr *=0.001f;
-    // dmp *=10.f;
-    // float cfm	= Cfm( spr, dmp );
-    // float e		= Erp( spr, dmp );
-    c->surface.soft_cfm *= 100.f;
-    c->surface.soft_erp *= 0.1f;
-    // MulSprDmp(c->surface.soft_cfm,c->surface.soft_erp ,0.1f,10);
-
-    CPHCharacter* ch1 = static_cast<CPHCharacter*>(dat1->ph_object);
-    CPHCharacter* ch2 = static_cast<CPHCharacter*>(dat2->ph_object);
-    Fvector v1, v2;
-    ch1->GetVelocity(v1);
-    ch2->GetVelocity(v2);
-    if (v1.square_magnitude() < 4.f && v2.square_magnitude() < 4.f)
-        return;
-    c->surface.mu = 1.00f;
-
-    dJointID contact_joint1 = dJointCreateContactSpecial(0, ContactGroup, c);
-    dJointID contact_joint2 = dJointCreateContactSpecial(0, ContactGroup, c);
-
-    ch1->Enable();
-    ch2->Enable();
-
-    dat1->ph_object->Island().DActiveIsland()->ConnectJoint(contact_joint1);
-    dat2->ph_object->Island().DActiveIsland()->ConnectJoint(contact_joint2);
-
-    dJointAttach(contact_joint1, dGeomGetBody(c->geom.g1), 0);
-
-    dJointAttach(contact_joint2, 0, dGeomGetBody(c->geom.g2));
-
-    do_collide = false;
-}
-
-void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2)
-{
-    // net248: актёра на Jolt держит капсула Jolt - контакт ODE со статикой уровня без отклика.
-    // Вода и прочее проходимое - только материал под ногами (звук шагов по луже); брызги
-    // и звук идут колбэком треугольника у коллайдера ODE, он от отклика не зависит.
-    if (m_jolt && m_jolt->active)
-    {
-        const bool tri1 = dGeomGetClass(c->geom.g1) == dTriListClass;
-        const bool tri2 = dGeomGetClass(c->geom.g2) == dTriListClass;
-        if (tri1 || tri2)
-        {
-            const u16 idx = tri1 ? material_idx_1 : material_idx_2;
-            const SGameMtl* m = GMLib.GetMaterialByIdx(idx);
-            if (m && m->Flags.test(SGameMtl::flPassable))
-            {
-                if (m->Flags.test(SGameMtl::flInjurious))
-                    injuriousMaterialIDX = idx;
-                else if (p_lastMaterialIDX)
-                    *p_lastMaterialIDX = idx;
-            }
-            do_collide = false;
-            return;
-        }
-    }
-    if (m_jolt)
-    {
-        // замер net268: второе тело контакта - объект, его класс и материал
-        dxGeomUserData* d1 = retrieveGeomUserData(c->geom.g1);
-        dxGeomUserData* d2 = retrieveGeomUserData(c->geom.g2);
-        dxGeomUserData* other = d1 && d1->ph_ref_object == PhysicsRefObject() ? d2 : d1;
-        if (other == d1 && d2 && d2->ph_ref_object != PhysicsRefObject() && (!d1 || !d1->ph_ref_object))
-            other = d2;
-        const u16 mtl = other == d1 ? material_idx_1 : material_idx_2;
-        const SGameMtl* m = GMLib.GetMaterialByIdx(mtl);
-        xr_sprintf(m_jolt->diag_partner, "%s, ph %d, mtl %s",
-            other && other->ph_ref_object ? other->ph_ref_object->ObjectName() : "no object",
-            other && other->ph_object ? int(other->ph_object->CastType()) : -1, m ? m->m_Name.c_str() : "?");
-        ++m_jolt->diag_partner_contacts;
-    }
-    bool b1 = false;
-    SFindPredicate fp(c, &b1);
-    RESTRICTOR_I r = std::find_if(begin(m_restrictors), end(m_restrictors), fp);
-    bool b_restrictor = (r != end(m_restrictors));
-    SGameMtl* material_1 = GMLib.GetMaterialByIdx(material_idx_1);
-    SGameMtl* material_2 = GMLib.GetMaterialByIdx(material_idx_2);
-    if ((material_1 && material_1->Flags.test(SGameMtl::flActorObstacle)) ||
-        (material_2 && material_2->Flags.test(SGameMtl::flActorObstacle)))
-        do_collide = true;
-    if (b_single_game)
-    {
-        if (b_restrictor)
-        {
-            b_side_contact = true;
-            // MulSprDmp(c->surface.soft_cfm,c->surface.soft_erp,def_spring_rate,def_dumping_rate);
-            c->surface.mu = 0.00f;
-        }
-        else
-            inherited::InitContact(c, do_collide, material_idx_1, material_idx_2);
-        if (b_restrictor && do_collide &&
-            !(b1 ? static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable() :
-                   static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
-        {
-            dJointID contact_joint = dJointCreateContactSpecial(0, ContactGroup, c);
-            Enable();
-            CPHObject::Island().DActiveIsland()->ConnectJoint(contact_joint);
-            if (b1)
-                dJointAttach(contact_joint, dGeomGetBody(c->geom.g1), 0);
-            else
-                dJointAttach(contact_joint, 0, dGeomGetBody(c->geom.g2));
-            do_collide = false;
-            m_friction_factor *= 0.1f;
-        }
-        // BigVelSeparate( c, do_collide );
-    }
-    else
-    {
-        dxGeomUserData* D1 = retrieveGeomUserData(c->geom.g1);
-        dxGeomUserData* D2 = retrieveGeomUserData(c->geom.g2);
-        if (D1 && D2)
-        {
-            IPhysicsShellHolder* A1 = (D1->ph_ref_object);
-            IPhysicsShellHolder* A2 = (D2->ph_ref_object);
-            if (A1 && A2 && A1->IsActor() && A2->IsActor())
-            {
-                do_collide =
-                    do_collide && !b_restrictor && (A1->ObjectPPhysicsShell() == 0) == (A2->ObjectPPhysicsShell() == 0);
-                c->surface.mu = 1.f;
-            }
-        }
-
-        if (do_collide)
-            inherited::InitContact(c, do_collide, material_idx_1, material_idx_2);
-        BigVelSeparate(c, do_collide);
-    }
-}
-
-void CPHActorCharacter::ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch)
-{
-    if (my_type != rtStalker || (ch->RestrictionType() != rtStalker && ch->RestrictionType() != rtStalkerSmall))
-        return;
-    float checkR = m_restrictors[rtStalkerSmall]
-                       ->m_restrictor_radius; // 1.5f;//+m_restrictors[rtStalker]->m_restrictor_radius)/2.f;
-
-    switch (ch->RestrictionType())
-    {
-    case rtStalkerSmall:
-        if (ch->ObjectRadius() > checkR)
-        {
-            // if(my_depth>0.05f)
-            ch->SetNewRestrictionType(rtStalker);
-            Enable();
-// else ch->SetRestrictionType(rtStalker);
-#ifdef DEBUG
-            if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgActorRestriction))
-                Msg("restriction ready to change small -> large");
-#endif
-        }
-        break;
-    case rtStalker:
-        if (ch->ObjectRadius() < checkR)
-        {
-#ifdef DEBUG
-            if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgActorRestriction))
-                Msg("restriction  change large ->  small");
-#endif
-            ch->SetRestrictionType(rtStalkerSmall);
-            Enable();
-        }
-        break;
-    default: NODEFAULT;
-    }
-}
 
 void CPHActorCharacter::update_last_material()
 {
@@ -563,17 +249,7 @@ void CPHActorCharacter::PhTune(dReal step)
     }
     if (m_jolt && m_jolt->active)
         JoltLeave();
-    if (m_no_ode) // net324: без тела ODE шага ODE нет (капсула Jolt не создалась - стоит)
-        return;
-    inherited::PhTune(step);
-    if (b_lose_control && !b_external_impulse) //
-    {
-        const float* force = dBodyGetForce(m_body);
-        float fy = force[1];
-        if (fy > free_fly_up_force_limit)
-            fy = free_fly_up_force_limit;
-        dBodySetForce(m_body, force[0], fy, force[2]);
-    }
+    // net324: без тела ODE шага ODE нет (капсула Jolt не создалась - стоит); net742: ветка ODE удалена
 }
 
 // ============================================================================
@@ -739,7 +415,7 @@ bool CPHActorCharacter::JoltWanted()
 {
     // net249: лестница, зона без гравитации, «не двигаться» - тоже на Jolt
     // net324: без тела ODE - только Jolt (ph_actor_move 0 некуда переключать)
-    if (!b_exist || (!ph_console::ph_actor_move && !m_no_ode))
+    if (!b_exist) // net740: ph_actor_move убран - только Jolt
         return false;
     if (m_jolt && m_jolt->failed)
         return false;
@@ -840,8 +516,6 @@ void CPHActorCharacter::JoltTune(float step)
     // net249: вода, болото - замедление. net306: не из эффектора контакта ODE (статику ODE персонаж на
     // Jolt больше не касается), а из чувств Jolt: капсула на 5 см ниже, обе стороны треугольников
     float water_slow = 0.f;
-    if (!m_no_ode && dBodyGetData(m_body)) // эффектор ODE (не должен появиться) - отцепить: пул чистится после шага
-        dBodySetData(m_body, nullptr);
     {
         const Fvector b = BodyPosition();
         CPHJoltWorld::CharacterSense s;
@@ -1384,7 +1058,7 @@ void CPHActorCharacter::JoltTune(float step)
             std::memset(&di.m_damege_contact, 0, sizeof(di.m_damege_contact));
             dVectorSet(di.m_damege_contact.geom.pos, cast_fp(j.out.impact_position));
             dVectorSet(di.m_damege_contact.geom.normal, cast_fp(j.out.impact_normal));
-            di.m_damege_contact.geom.g1 = m_wheel;
+            di.m_damege_contact.geom.g1 = nullptr; // net743: геометрии ODE (колеса) нет
             di.m_obj_id = u16(-1);
             di.m_hit_callback = nullptr;
         }
@@ -1451,23 +1125,10 @@ void CPHActorCharacter::JoltTune(float step)
     const Fvector target{j.r.position.x, j.r.position.y + m_radius, j.r.position.z};
     j.body_target = target;
     j.target_valid = true;
-    if (m_no_ode)
-    {
-        // net324: тела ODE нет - положение пишет сам шаг (раньше его доводил шаг ODE)
-        SetBodyPos(target);
-        SetBodyVel(j.st.velocity);
-        SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
-    }
-    else
-    {
-        Fvector vel;
-        vel.sub(target, body).mul(1.f / step);
-        dBodySetGravityMode(m_body, 0);
-        dBodySetForce(m_body, 0.f, 0.f, 0.f);
-        dBodySetTorque(m_body, 0.f, 0.f, 0.f);
-        dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-        dBodySetLinearVel(m_body, vel.x, vel.y, vel.z);
-    }
+    // net324: тела ODE нет - положение пишет сам шаг (раньше его доводил шаг ODE)
+    SetBodyPos(target);
+    SetBodyVel(j.st.velocity);
+    SetBodyForce(Fvector().set(0.f, 0.f, 0.f));
 
     const u64 ns = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     ++j.steps;

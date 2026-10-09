@@ -1,34 +1,15 @@
 #include "StdAfx.h"
 #include "PHInterpolation.h"
-#include "PHDynamicData.h"
 #include "Physics.h"
 #include "MathUtils.h"
-#include "ph_valid_ode.h"
 
 extern CPHWorld* ph_world;
 
-CPHInterpolation::CPHInterpolation()
-{
-    m_body = NULL;
-
-    //	fTimeDelta=0.f;
-}
-
-void CPHInterpolation::SetBody(dBodyID body)
-{
-    if (!body)
-        return;
-    m_body = body;
-    qPositions.fill_in(*((Fvector*)dBodyGetPosition(m_body)));
-    const dReal* dQ = dBodyGetQuaternion(m_body);
-    Fquaternion fQ;
-    fQ.set(-dQ[0], dQ[1], dQ[2], dQ[3]);
-    qRotations.fill_in(fQ);
-}
+// net743 (P9.4d): источник положения - только поле (тела ODE нет); поворотов у источника нет
+CPHInterpolation::CPHInterpolation() {}
 
 void CPHInterpolation::SetPositionSource(const Fvector* pos)
 {
-    m_body = NULL;
     m_pos_src = pos;
     if (!pos)
         return;
@@ -40,14 +21,13 @@ void CPHInterpolation::SetPositionSource(const Fvector* pos)
 
 const Fvector& CPHInterpolation::SourcePosition() const
 {
-    if (m_pos_src)
-        return *m_pos_src;
-    return *((const Fvector*)dBodyGetPosition(m_body));
+    VERIFY(m_pos_src);
+    return *m_pos_src;
 }
 
 void CPHInterpolation::UpdatePositions()
 {
-    VERIFY(m_body || m_pos_src);
+    VERIFY(m_pos_src);
     /// VERIFY2(dV_valid(dBodyGetPosition(m_body)),"invalid body position in update interpolation");
     Fvector p = SourcePosition();
     qPositions.push_back(p);
@@ -55,13 +35,7 @@ void CPHInterpolation::UpdatePositions()
 
 void CPHInterpolation::UpdateRotations()
 {
-    if (!m_body) // net324: no rotation without an ODE body
-        return;
-    // VERIFY2(dM_valid(dBodyGetRotation(m_body)),"invalid body rotation in update interpolation");
-    const dReal* dQ = dBodyGetQuaternion(m_body);
-    Fquaternion fQ;
-    fQ.set(-dQ[0], dQ[1], dQ[2], dQ[3]);
-    qRotations.push_back(fQ);
+    // net324: no rotation without an ODE body
 }
 
 void CPHInterpolation::InterpolatePosition(Fvector& pos)
@@ -86,49 +60,40 @@ void CPHInterpolation::InterpolateRotation(Fmatrix& rot)
 
 void CPHInterpolation::ResetPositions()
 {
-    if (!m_body && !m_pos_src)
+    if (!m_pos_src)
         return;
-    VERIFY2(m_pos_src || dBodyStateValide(m_body), "Invalid body state");
     Fvector p = SourcePosition();
     qPositions.fill_in(p);
 }
 
 void CPHInterpolation::ResetRotations()
 {
-    if (!m_body) // net324
-        return;
-    VERIFY2(dBodyStateValide(m_body), "Invalid body state");
-    const dReal* dQ = dBodyGetQuaternion(m_body);
-    Fquaternion fQ;
-    fQ.set(-dQ[0], dQ[1], dQ[2], dQ[3]);
-    qRotations.fill_in(fQ);
+    // net324: поворотов без тела ODE нет
 }
 
 void CPHInterpolation::GetRotation(Fquaternion& q, u16 num)
 {
-    if (!m_body)
-        return;
-    q.set(qRotations[num]);
+    (void)q;
+    (void)num; // net324: поворотов без тела ODE нет
 }
 
 void CPHInterpolation::GetPosition(Fvector& p, u16 num)
 {
     // net678: и без тела ODE (актёр на Jolt, m_pos_src): раньше выходило сразу - сдвиг точек в TryBoxJolt (net675)
     // не делался, глаз в прыжке с приседом на кадр уходил на 0,6 м вниз (лог 07.10 16:05, кадр 995)
-    if (!m_body && !m_pos_src)
+    if (!m_pos_src)
         return;
     p.set(qPositions[num]);
 }
 void CPHInterpolation::SetPosition(const Fvector& p, u16 num)
 {
-    if (!m_body && !m_pos_src) // net678
+    if (!m_pos_src) // net678
         return;
     qPositions[num].set(p);
 }
 
 void CPHInterpolation::SetRotation(const Fquaternion& q, u16 num)
 {
-    if (!m_body)
-        return;
-    qRotations[num] = q;
+    (void)q;
+    (void)num; // net324
 }

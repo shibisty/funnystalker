@@ -2,7 +2,7 @@
 #include "StdAfx.h"
 #include "PHCharacter.h"
 #include "Physics.h"
-#include "ExtendedGeom.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "PHCapture.h"
 #include "PHJoltShell.h" // net282
 
@@ -94,7 +94,7 @@ bool				b_character_feedback;
 
 CPHCapture::CPHCapture(
     CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, NearestToPointCallback* cb /*=0*/)
-    : m_joint(NULL), m_ajoint(NULL), m_body(NULL), m_taget_object(a_taget_object), m_character(a_character),
+    : m_taget_object(a_taget_object), m_character(a_character),
       b_disabled(false), b_character_feedback(false), e_state(cstFree),
       ///////////////////////////////////////////////////////////////
       m_taget_element(0),
@@ -121,7 +121,7 @@ CPHCapture::CPHCapture(
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, u16 a_taget_element)
-    : m_joint(NULL), m_ajoint(NULL), m_body(NULL), b_disabled(false), b_character_feedback(false),
+    : b_disabled(false), b_character_feedback(false),
       m_taget_object(a_taget_object), m_character(a_character), e_state(cstFree),
 
       ///////////////////////////////////////////////////////////////
@@ -198,7 +198,6 @@ void CPHCapture::Init()
     m_taget_element->set_DynamicLimits(default_l_limit * pulling_vel_scale, default_w_limit * pulling_vel_scale);
     // m_taget_element->PhysicsShell()->set_ObjectContactCallback(object_contactCallbackFun);
     m_character->SetObjectContactCallback(object_contactCallbackFun);
-    m_island.Init();
     // CActor* A=smart_cast<CActor*>(m_character->PhysicsRefObject());
     IPhysicsShellHolder* A = (m_character->PhysicsRefObject());
     if (A->IsActor())
@@ -214,28 +213,7 @@ void CPHCapture::Release()
 {
     if (e_state == cstReleased || e_state == cstFree)
         return;
-    VERIFY(m_island.DActiveIsland() == &m_island);
-
-    JoltRelease(); // net282
-    if (m_joint)
-    {
-        m_island.RemoveJoint(m_joint);
-        dJointDestroy(m_joint);
-    }
-    m_joint = NULL;
-    if (m_ajoint)
-    {
-        m_island.RemoveJoint(m_ajoint);
-        dJointDestroy(m_ajoint);
-    }
-    m_ajoint = NULL;
-
-    if (m_body)
-    {
-        m_island.RemoveBody(m_body);
-        dBodyDestroy(m_body);
-    }
-    m_body = NULL;
+    JoltRelease(); // net282; net742: тела и суставов ODE нет
 
     if (e_state == cstPulling && m_taget_element && !m_taget_object->ObjectGetDestroy() &&
         m_taget_object->ObjectPPhysicsShell() && m_taget_object->ObjectPPhysicsShell()->isActive())
@@ -255,13 +233,11 @@ void CPHCapture::Release()
 
     e_state = cstReleased;
 }
-#include "PHElement.h"
 void CPHCapture::Deactivate()
 {
     Release();
     if (m_taget_element)
     {
-        VERIFY(dynamic_cast<CPHElement*>(m_taget_element));
 
         m_taget_element->Enable();
     }

@@ -1,9 +1,8 @@
 #include "StdAfx.h"
-// net237 (P1.1): ph::Contact над dContact (ODE). См. PhysicsContact.h.
+// net237 (P1.1): ph::Contact. См. PhysicsContact.h. net743: только контакт Jolt
 
 #include "PhysicsContact.h"
-#include "ExtendedGeom.h"
-#include "CalculateTriangle.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "PHCharacter.h"
 
 bool dxGeomUserData::is_character() const
@@ -18,68 +17,31 @@ IPHCharacter* dxGeomUserData::character() const
 
 namespace ph
 {
-namespace
+// net743 (P9.4d): контакт - только Jolt (контакт ODE удалён); без контакта Jolt - пустые значения
+dxGeomUserData* Contact::data1() const { return m_jolt ? jolt()->data1 : nullptr; }
+dxGeomUserData* Contact::data2() const { return m_jolt ? jolt()->data2 : nullptr; }
+bool Contact::neg_triangle(bool /*first*/, const Fvector* /*static_verts*/, Fvector& /*norm*/, float& /*dist*/) const
 {
-dContact& ode(const Contact& c) { return *static_cast<dContact*>(c.native()); }
-} // namespace
-
-dxGeomUserData* Contact::data1() const
-{
-    return m_jolt ? jolt()->data1 : PHRetrieveGeomUserData(ode(*this).geom.g1);
-}
-dxGeomUserData* Contact::data2() const
-{
-    return m_jolt ? jolt()->data2 : PHRetrieveGeomUserData(ode(*this).geom.g2);
-}
-bool Contact::neg_triangle(bool first, const Fvector* static_verts, Fvector& norm, float& dist) const
-{
-    if (m_jolt)
-        return false; // у Jolt нет «продавливания» треугольника (pushing_neg)
-    // net238: было в CCustomRocket::ObjectContactCallback - CalculateTriangle(ud->neg_tri, g, ...)
-    const dContact& c = ode(*this);
-    dxGeom* g = first ? c.geom.g1 : c.geom.g2;
-    const dxGeomUserData* ud = first ? data1() : data2();
-    if (!ud || !ud->pushing_neg)
-        return false;
-    Triangle tri;
-    CalculateTriangle(ud->neg_tri, g, tri, static_verts);
-    norm = cast_fv(tri.norm);
-    dist = tri.dist;
-    return true;
+    return false; // у Jolt нет «продавливания» треугольника (pushing_neg)
 }
 
-Fvector Contact::position() const { return m_jolt ? jolt()->position : cast_fv(ode(*this).geom.pos); }
-Fvector Contact::normal() const { return m_jolt ? jolt()->normal : cast_fv(ode(*this).geom.normal); }
-float Contact::depth() const { return m_jolt ? jolt()->depth : ode(*this).geom.depth; }
+Fvector Contact::position() const { return m_jolt ? jolt()->position : Fvector().set(0.f, 0.f, 0.f); }
+Fvector Contact::normal() const { return m_jolt ? jolt()->normal : Fvector().set(0.f, 1.f, 0.f); }
+float Contact::depth() const { return m_jolt ? jolt()->depth : 0.f; }
 
-float Contact::friction() const { return m_jolt ? jolt()->friction : ode(*this).surface.mu; }
+float Contact::friction() const { return m_jolt ? jolt()->friction : 0.f; }
 void Contact::set_friction(float mu)
 {
     if (m_jolt)
         jolt()->friction = mu;
-    else
-        ode(*this).surface.mu = mu;
 }
 // мягкость контакта - только у ODE (у Jolt жёсткие контакты)
-float Contact::softness_cfm() const { return m_jolt ? 0.f : ode(*this).surface.soft_cfm; }
-void Contact::set_softness_cfm(float cfm)
-{
-    if (!m_jolt)
-        ode(*this).surface.soft_cfm = cfm;
-}
-float Contact::softness_erp() const { return m_jolt ? 1.f : ode(*this).surface.soft_erp; }
-void Contact::set_softness_erp(float erp)
-{
-    if (!m_jolt)
-        ode(*this).surface.soft_erp = erp;
-}
+float Contact::softness_cfm() const { return 0.f; }
+void Contact::set_softness_cfm(float /*cfm*/) {}
+float Contact::softness_erp() const { return 1.f; }
+void Contact::set_softness_erp(float /*erp*/) {}
 
-namespace
-{
-const dContactGeom& ode(const ContactGeom& c) { return *static_cast<const dContactGeom*>(c.native()); }
-} // namespace
-
-Fvector ContactGeom::position() const { return m_jolt ? jolt()->position : cast_fv(ode(*this).pos); }
-Fvector ContactGeom::normal() const { return m_jolt ? jolt()->normal : cast_fv(ode(*this).normal); }
-float ContactGeom::depth() const { return m_jolt ? jolt()->depth : ode(*this).depth; }
+Fvector ContactGeom::position() const { return m_jolt ? jolt()->position : Fvector().set(0.f, 0.f, 0.f); }
+Fvector ContactGeom::normal() const { return m_jolt ? jolt()->normal : Fvector().set(0.f, 1.f, 0.f); }
+float ContactGeom::depth() const { return m_jolt ? jolt()->depth : 0.f; }
 } // namespace ph

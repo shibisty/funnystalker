@@ -2,6 +2,7 @@
 #include "physics_shell_animated.h"
 
 #include "xrPhysics/PhysicsShell.h"
+#include "xrPhysics/PHItemShell.h" // net738: P_build_AnimatedShell
 
 #include "Include/xrRender/Kinematics.h"
 
@@ -27,7 +28,7 @@ bool physics_shell_animated::update(const Fmatrix& xrorm)
 physics_shell_animated::~physics_shell_animated() { destroy_physics_shell(physics_shell); }
 void physics_shell_animated::create_shell(CPhysicsShellHolder* O)
 {
-    physics_shell = P_build_Shell((IPhysicsShellHolder*)(O), true, (BONE_P_MAP*)0, true);
+    physics_shell = P_build_AnimatedShell((IPhysicsShellHolder*)(O)); // net738 (P9.1): Jolt, без ODE
     physics_shell->ToAnimBonesPositions(mh_unspecified);
     physics_shell->DisableCollision();
     physics_shell->SetAnimated(true);

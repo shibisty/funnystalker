@@ -6,7 +6,7 @@
 #include "PHJoltShell.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "PHWorld.h"
-#include "ExtendedGeom.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "IPhysicsShellHolder.h" // net251: имя объекта в логе колбэка
 #include "params.h" // net252: object_damage_factor
 
@@ -151,18 +151,15 @@ void ph_jolt_world_create(CObjectSpace& object_space, float gravity)
     g_jolt_world.reset();
     // net284 (P7): Jolt по умолчанию; -ph_ode - всё на ODE, как в оригинале (мира Jolt нет:
     // и актёр, и НПС - персонажи ODE)
-    g_backend_jolt = !has_key("-ph_ode");
-    if (!g_backend_jolt)
-    {
-        Msg("* [ph] backend ode (-ph_ode): physics as in the original, no jolt world");
-        return;
-    }
+    // net740 (P9.3): ODE убран - Jolt всегда; ключи -ph_ode и -ph_char_ode больше ничего не делают
+    g_backend_jolt = true;
+    if (has_key("-ph_ode") || has_key("-ph_char_ode"))
+        Msg("! [ph] -ph_ode / -ph_char_ode removed (net740): physics is Jolt only");
     auto world = std::make_unique<CPHJoltWorld>();
     if (!world->Create(object_space, gravity))
     {
-        Msg("! [ph] backend jolt: level static failed - physics stays on ODE");
-        g_backend_jolt = false;
-        return;
+        Msg("! [ph] backend jolt: level static failed");
+        FATAL("[ph] Jolt world not created (level static failed) - no ODE fallback since net740");
     }
     g_jolt_world = std::move(world);
 }

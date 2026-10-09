@@ -1,24 +1,18 @@
 #include "StdAfx.h"
 
 #include "PHCharacter.h"
-#include "PHDynamicData.h"
 #include "Physics.h"
-#include "ExtendedGeom.h"
+#include "PhysicsGeomData.h" // net743: было ExtendedGeom.h (ODE)
 #include "IPhysicsShellHolder.h"
 
 #include "xrCDB/Intersect.hpp"
 
-#include "tri-colliderknoopc/__aabb_tri.h"
-#include "ode/ode/src/util.h"
-#include "ph_valid_ode.h"
+#include "aabb_tri.h"
 #include "PHAICharacter.h"
 #include "PHActorCharacter.h"
 
-CPHCharacter::CPHCharacter(void) : CPHDisablingTranslational()
+CPHCharacter::CPHCharacter(void)
 {
-    m_params.acceleration = 0.001f;
-    m_params.velocity = 0.0001f;
-    m_body = NULL;
     m_safe_velocity[0] = 0.f;
     m_safe_velocity[1] = 0.f;
     m_safe_velocity[2] = 0.f;
@@ -57,17 +51,6 @@ void CPHCharacter::setForce(const Fvector& force)
     SetBodyForce(force);
 }
 
-// net324: у тела без ODE вращения нет
-void CPHCharacter::BodyResetRotation()
-{
-    if (m_no_ode || !m_body)
-        return;
-    dMatrix3 R;
-    dRSetIdentity(R);
-    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-    dBodySetTorque(m_body, 0.f, 0.f, 0.f);
-    dBodySetRotation(m_body, R);
-}
 
 void CPHCharacter::get_State(SPHNetState& state)
 {
@@ -111,7 +94,6 @@ void CPHCharacter::set_State(const SPHNetState& state)
     {
         Disable();
     };
-    VERIFY2(m_no_ode || dBodyStateValide(m_body), "WRONG BODYSTATE WAS SET");
 }
 
 void CPHCharacter::Disable()
@@ -138,20 +120,7 @@ void CPHCharacter::GetSavedVelocity(Fvector& vvel)
         GetVelocity(vvel);
 }
 
-void CPHCharacter::CutVelocity(float l_limit, float /*a_limit*/)
-{
-    if (m_no_ode) // net324: скорость персонажа на Jolt держит CharacterVirtual
-        return;
-    dVector3 limitedl, diffl;
-    if (dVectorLimit(dBodyGetLinearVel(m_body), l_limit, limitedl))
-    {
-        dVectorSub(diffl, limitedl, dBodyGetLinearVel(m_body));
-        dBodySetLinearVel(m_body, diffl[0], diffl[1], diffl[2]);
-        dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-        dxStepBody(m_body, fixed_step);
-        dBodySetLinearVel(m_body, limitedl[0], limitedl[1], limitedl[2]);
-    }
-}
+void CPHCharacter::CutVelocity(float /*l_limit*/, float /*a_limit*/) {} // net324: скорость держит CharacterVirtual
 
 const Fmatrix& CPHCharacter::XFORM() const
 {
@@ -163,57 +132,17 @@ const Fvector& CPHCharacter::mass_Center() const { return BodyVel(); } // так
 void CPHCharacter::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);
-    VERIFY(m_no_ode || get_body());
     p.set(BodyPos()); // net324
 }
 
-void virtual_move_collide_callback(bool& do_collide, bool bo1, ph::Contact& contact, SGameMtl* material_1, SGameMtl* material_2)
+// net742: контактов ODE у персонажа нет - колбэк виртуального хода (VirtualMoveTo) только гасит столкновение
+void virtual_move_collide_callback(
+    bool& do_collide, bool /*bo1*/, ph::Contact& /*contact*/, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dContact& c = ode_contact(contact); // net237: колбэк внутри xrPhysics - контакт ODE
-    if (!do_collide)
-        return;
     do_collide = false;
-    SGameMtl* oposite_matrial = bo1 ? material_1 : material_2;
-    if (oposite_matrial->Flags.test(SGameMtl::flPassable))
-        return;
-
-    dxGeomUserData* my_data = retrieveGeomUserData(bo1 ? c.geom.g1 : c.geom.g2);
-    dxGeomUserData* oposite_data = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
-    VERIFY(my_data);
-    if (oposite_data && oposite_data->ph_ref_object == my_data->ph_ref_object)
-        return;
-
-    // if( c.geom.depth > camera_collision_sckin_depth/2.f )
-    // cam_collided = true;
-    // if( !cam_step )
-    // return;
-
-    c.surface.mu = 0;
-    c.surface.soft_cfm = 0.01f;
-    dJointID contact_joint =
-        dJointCreateContact(0, ContactGroup, &c); // dJointCreateContactSpecial(0, ContactGroup, &c);
-    CPHObject* obj = (CPHObject*)my_data->callback_data;
-    VERIFY(obj);
-
-    obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
-
-    if (bo1)
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), 0);
-    else
-        dJointAttach(contact_joint, 0, dGeomGetBody(c.geom.g2));
 }
 
-void CPHCharacter::fix_body_rotation()
-{
-    dBodyID b = get_body(); // GetBody();
-    if (b && !m_no_ode)
-    {
-        dMatrix3 R;
-        dRSetIdentity(R);
-        dBodySetAngularVel(b, 0.f, 0.f, 0.f);
-        dBodySetRotation(b, R);
-    }
-}
+void CPHCharacter::fix_body_rotation() {} // net742: у тела Jolt-персонажа вращения нет
 
 // net240: было в CPHMovementControl::VirtualMoveTo (класс ph_character_state_save)
 void CPHCharacter::BeginVirtualMove()

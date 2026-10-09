@@ -607,7 +607,7 @@ void CCar::net_Import(NET_Packet& P)
     if (bool(flags & 32) != m_jolt && !m_net_jolt_warned)
     {
         m_net_jolt_warned = true;
-        Msg("! [ph] car [%s]: server car is %s, here - %s: ph_car_jolt differs between host and client", cName().c_str(),
+        Msg("! [ph] car [%s]: server car is %s, here - %s: Jolt shell failed on one side", cName().c_str(),
             (flags & 32) ? "jolt" : "ode", m_jolt ? "jolt" : "ode");
     }
 
@@ -1180,9 +1180,12 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
     }
     phys_shell_verify_object_model(*this);
 
-    // net302: машина на Jolt (ph_car_jolt); не вышло - ODE, как было
-    if (!(ph_console::ph_car_jolt && JoltCreateShell(po)))
+    // net302: машина на Jolt; net740: всегда (ph_car_jolt убран); не вышло - ODE до P9.4, с логом
+    if (!JoltCreateShell(po))
+    {
+        Msg("! [ph] car [%s]: Jolt shell failed - ODE (net740)", cName().c_str());
         m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
+    }
     if (!bone_map.empty())
         m_pPhysicsShell->SetPrefereExactIntegration();
 

@@ -4,13 +4,9 @@
 #include "PHWorld.h"
 #include "PHJoltProbe.h" // net243
 #include "PHJoltWorld.h" // net244
-#include "tri-colliderknoopc/dTriList.h"
 #include "PhysicsCommon.h"
 
-#include "ExtendedGeom.h"
-#include "dRayMotions.h"
 #include "PHCollideValidator.h"
-#include "PHShell.h" // net310: перепись ODE - имя объекта оболочки
 #include "IPhysicsShellHolder.h" // net310
 
 #include "params.h"
@@ -20,7 +16,6 @@
 
 #include "PHSynchronize.h"
 #include "PHNetState.h"
-#include "GeometryBits.h"
 #include "console_vars.h"
 #include "PHCommander.h"
 #include "PHSimpleCalls.h"
@@ -68,20 +63,7 @@ void destroy_physics_world()
 }
 
 void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
-void CPHMesh::Create(dSpaceID space, dWorldID world)
-{
-    Geom = dCreateTriList(space, 0, 0);
-    CPHGeometryBits::init_geom(*this);
-}
-/////////////////////////////////////////////////////////////////////////
-
-////////////////////////////////////////////////////////////////////////////
-
-void CPHMesh::Destroy()
-{
-    dGeomDestroy(Geom);
-    dTriListClass = -1;
-}
+// net743 (P9.4d): CPHMesh (статика уровня как геометрия ODE) удалён
 
 ////////////////////////////////////////////////////////////////////////////
 ///////////CPHWorld/////////////////////////////////////////////////////////
@@ -137,51 +119,17 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
     ZoneScoped;
 
     LoadParams();
-    dWorldID phWorld = 0;
     m_object_space = os;
     m_level_objects = lo;
     Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
-
-// dVector3 extensions={2048,256,2048};
-/*
-Fbox	level_box		=	Level().ObjectSpace.GetBoundingVolume();
-Fvector level_size,level_center;
-level_box				.	getsize		(level_size);
-level_box				.	getcenter	(level_center);
-dVector3 extensions		=	{ level_size.x ,256.f,level_size.z};
-dVector3 center			=	{level_center.x,0.f,level_center.z};
-*/
-
-#ifdef ODE_SLOW_SOLVER
-#else
-
-    dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
-/// dWorldSetContactSurfaceLayer(phWorld,0.f);
-// phWorld->contactp.min_depth =0.f;
-
-#endif
-    ContactGroup = dJointGroupCreate(0);
-    dWorldSetGravity(phWorld, 0, -Gravity(), 0); //-2.f*9.81f
-    Mesh.Create(0, phWorld);
-#ifdef PH_PLAIN
-    plane = dCreatePlane(Space, 0, 1, 0, 0.3f);
-#endif
-
-    // const  dReal k_p=2400000.f;//550000.f;///1000000.f;
-    // const dReal k_d=200000.f;
-    dWorldSetERP(phWorld, ERP(world_spring, world_damping));
-    dWorldSetCFM(phWorld, CFM(world_spring, world_damping));
-    // dWorldSetERP(phWorld,  0.2f);
-    // dWorldSetCFM(phWorld,  0.000001f);
+    // net743 (P9.4d): мир ODE (решатель, группа контактов, статика уровня, луч движения) не создаётся
     disable_count = 0;
-    m_motion_ray = dCreateRayMotions(0);
     phBoundaries.set(inl_ph_world().ObjectSpace().GetBoundingVolume());
     phBoundaries.y1 -= 30.f;
     CPHCollideValidator::Init();
     b_exist = true;
 
-    StepNumIterations(phIterations);
     SetStep(ph_console::ph_step_time);
 
     ph_jolt_static_probe(*os); // net243: -ph_jolt_static - статика уровня на Jolt против CDB
@@ -193,40 +141,22 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
 void CPHWorld::Destroy()
 {
     ZoneScoped;
-    if (ph_backend_jolt()) // net310
-        Msg("* [ph] ode census: contacts %llu, max active ODE shells %u, max characters on ODE %u",
-            (unsigned long long)m_ode_census.total_contacts, m_ode_census.max_shells,
-            m_ode_census.max_ode_characters);
     if (ph_jolt_world()) // net322
         Msg("* [ph] jolt: %llu world steps skipped during network correction (frozen world)",
             (unsigned long long)m_jolt_frozen_skips);
 
     r_spatial.clear();
     xr_delete(m_commander);
-    Mesh.Destroy();
-#ifdef PH_PLAIN
-    dGeomDestroy(plane);
-#endif
 #ifdef DEBUG
     debug_output().PH_DBG_Clear();
 #endif
-    dGeomDestroy(m_motion_ray);
-    dJointGroupEmpty(ContactGroup);
-    dJointGroupDestroy(ContactGroup);
-    ContactFeedBacks.clear();
-    ContactEffectors.clear();
-    dCloseODE();
-    dCylinderClassUser = -1;
-    dRayMotionsClassUser = -1;
     Device.RemoveSeqFrame(this);
     ph_jolt_world_destroy(); // net244
     b_exist = false;
 }
 void CPHWorld::SetGravity(float g)
 {
-    m_gravity = g;
-    dWorldID phWorld = 0;
-    dWorldSetGravity(phWorld, 0, -m_gravity, 0); //-2.f*9.81f
+    m_gravity = g; // net743: мира ODE нет (тяжесть мира Jolt задаётся при создании)
 }
 
 void CPHWorld::OnFrame()
@@ -296,35 +226,14 @@ void CPHWorld::Step()
 
     ++m_steps_num;
     ++m_steps_short_num;
-    stats.Collision.Begin();
-    const u64 census_collide = frame_census::enabled() ? frame_census::now_ns() : 0; // net224
-
+    // net743 (P9.4d): столкновений ODE нет - объекты мира (персонажи) сталкивает Jolt; Collide персонажа -
+    // только фаза материала (вредный материал под ногами)
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
     {
         CPHObject* obj = (*i_object);
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforeCollision(obj);
-#endif
+        ++i_object;
         obj->Collide();
-#ifdef DEBUG
-        debug_output().DBG_ObjAfterCollision(obj);
-#endif
-        ++i_object;
     }
-
-    stats.Collision.End();
-    if (census_collide)
-        frame_census::add_time("ph", "collide", frame_census::now_ns() - census_collide);
-
-#ifdef DEBUG
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
-            debug_output().DBG_DrawPHObject(obj);
-        ++i_object;
-    }
-#endif
 
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
     {
@@ -349,52 +258,15 @@ void CPHWorld::Step()
         obj->PhTune(fixed_step);
     }
 
-    stats.Core.Begin();
-    const u64 census_solve = frame_census::enabled() ? frame_census::now_ns() : 0; // net224
-
-#ifdef DEBUG
-    debug_output().dbg_bodies_num() = 0;
-    debug_output().dbg_joints_num() = 0;
-    debug_output().dbg_islands_num() = 0;
-#endif
     //////////////////////////////////////////////////////////////////////
     m_commander->update_threadsafety();
     //////////////////////////////////////////////////////////////////////
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-#ifdef DEBUG
-        if (debug_output().ph_dbg_draw_mask().test(phDbgDrawObjectStatistics))
-        {
-            if (obj->Island().IsActive())
-            {
-                debug_output().dbg_islands_num()++;
-                debug_output().dbg_joints_num() += obj->Island().nj;
-                debug_output().dbg_bodies_num() += obj->Island().nb;
-            }
-        }
-#endif
-
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforeStep(obj);
-#endif
-        obj->IslandStep(fixed_step);
-
-#ifdef DEBUG
-        debug_output().DBG_ObjAfterStep(obj);
-#endif
-    }
-
-    stats.Core.End();
-    if (census_solve)
-        frame_census::add_time("ph", "solve", frame_census::now_ns() - census_solve);
+    // net743 (P9.4d): решателя ODE (шаг островов) нет
 
     for (i_object = m_objects.begin(); m_objects.end() != i_object;)
     {
         CPHObject* obj = (*i_object);
         ++i_object;
-        obj->IslandReinit();
 
 #ifdef DEBUG
         debug_output().DBG_ObjBeforePhDataUpdate(obj);
@@ -416,34 +288,11 @@ void CPHWorld::Step()
         obj->PhDataUpdate(fixed_step);
     }
 
-#ifdef DEBUG
-    debug_output().dbg_contacts_num() = ContactGroup->num;
-#endif
     if (frame_census::enabled()) // net224 (P0): объём работы шага - за кадр, суммой по шагам
     {
-        u64 objects = 0, active = 0, bodies = 0, joints = 0;
-        for (i_object = m_objects.begin(); m_objects.end() != i_object; ++i_object)
-        {
-            ++objects;
-            CPHIsland& island = (*i_object)->Island();
-            if (island.IsActive())
-            {
-                ++active;
-                bodies += u64(island.nb);
-                joints += u64(island.nj);
-            }
-        }
         frame_census::add_count("ph", "steps", 1);
-        frame_census::add_count("ph", "objects", objects);
-        frame_census::add_count("ph", "active_islands", active);
-        frame_census::add_count("ph", "active_bodies", bodies);
-        frame_census::add_count("ph", "active_joints", joints);
-        frame_census::add_count("ph", "contacts", u64(ContactGroup->num));
+        frame_census::add_count("ph", "objects", u64(m_objects.count()));
     }
-    OdeCensus(u64(ContactGroup->num)); // net310
-    dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
 
     // net244 (P2.3): шаг мира Jolt - после ODE, персонажи ODE уже на новых местах.
     // net322 (P7): мир заморожен - это шаги коррекции-предсказания (CLevel::make_NetCorrectionPrediction):
@@ -466,57 +315,6 @@ void CPHWorld::Step()
     };
 }
 
-// net310 (§2.12, шаг 5): перепись ODE при Jolt - что ещё живёт в мире ODE. Раз в 1000 шагов (10 с):
-// персонажи на Jolt (вне столкновений ODE, net308) и на ODE, оболочки ODE (первые три по имени),
-// статические оболочки, контакты ODE за 10 с. В лог - только если в ODE что-то, кроме персонажей на
-// Jolt (первые 60 строк); итог - в Destroy
-void CPHWorld::OdeCensus(u64 contacts)
-{
-    if (!ph_backend_jolt())
-        return;
-    m_ode_census.contacts += contacts;
-    m_ode_census.total_contacts += contacts;
-    if (++m_ode_census.steps < 1000)
-        return;
-    m_ode_census.steps = 0;
-    u32 ch_jolt = 0, ch_ode = 0, shells = 0, statics = 0, other = 0;
-    string256 names = "";
-    u32 named = 0;
-    for (CPHObject* o : m_objects)
-    {
-        switch (o->CastType())
-        {
-        case CPHObject::tpCharacter: ++(CPHCollideValidator::DoCollideStatic(*o) ? ch_ode : ch_jolt); break;
-        case CPHObject::tpShell:
-        {
-            ++shells;
-            IPhysicsShellHolder* ref = static_cast<CPHShell*>(o)->Elements().empty() ?
-                nullptr :
-                static_cast<CPHShell*>(o)->PhysicsRefObject();
-            if (named < 3 && ref)
-            {
-                if (named++)
-                    xr_strcat(names, ", ");
-                xr_strcat(names, ref->ObjectName());
-            }
-            break;
-        }
-        case CPHObject::tpStaticShell: ++statics; break;
-        default: ++other;
-        }
-    }
-    m_ode_census.max_shells = std::max(m_ode_census.max_shells, shells);
-    m_ode_census.max_ode_characters = std::max(m_ode_census.max_ode_characters, ch_ode);
-    if ((m_ode_census.contacts || shells || ch_ode || other) && m_ode_census.logged < 60)
-    {
-        ++m_ode_census.logged;
-        Msg("~ [ph] ode 10s: characters on Jolt %u, on ODE %u, shells %u [%s], static shells %u, other %u, "
-            "contacts %llu",
-            ch_jolt, ch_ode, shells, names, statics, other, (unsigned long long)m_ode_census.contacts);
-    }
-    m_ode_census.contacts = 0;
-}
-
 void CPHWorld::StepTouch()
 {
     PH_OBJECT_I i_object;
@@ -532,18 +330,8 @@ void CPHWorld::StepTouch()
     {
         CPHObject* obj = (*i_object);
         ++i_object;
-        obj->Island().Enable();
-    }
-    for (i_object = m_objects.begin(); m_objects.end() != i_object;)
-    {
-        CPHObject* obj = (*i_object);
-        ++i_object;
-        obj->IslandReinit();
         obj->spatial_move();
     }
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
 }
 
 u32 CPHWorld::CalcNumSteps(u32 dTime)
@@ -711,4 +499,3 @@ void CPHWorld::GetState(V_PH_WORLD_STATE& state)
     }
 }
 
-void CPHWorld::StepNumIterations(int num_it) { dWorldSetQuickStepNumIterations(NULL, num_it); }

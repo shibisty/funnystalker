@@ -5,8 +5,6 @@
 #include "Physics.h"
 #include "PHObject.h"
 #include "PHWorld.h"
-#include "PHMoveStorage.h"
-#include "dRayMotions.h"
 #include "PHCollideValidator.h"
 #include "PHCharacter.h"
 #include "IPhysicsShellHolder.h"
@@ -22,14 +20,12 @@ CPHObject::CPHObject() : SpatialBase(g_pGamePersistent->SpatialSpacePhysic)
 {
     m_flags.flags = 0;
     spatial.type |= STYPE_PHYSIC;
-    m_island.Init();
     m_check_count = 0;
     CPHCollideValidator::InitObject(*this);
 }
 
 void CPHObject::activate()
 {
-    R_ASSERT2(dSpacedGeom() || !NeedsOdeGeom(), "trying to activate destroyed or not created object!");
     if (m_flags.test(st_activated))
         return;
     if (m_flags.test(st_freezed))
@@ -49,7 +45,6 @@ void CPHObject::deactivate()
 {
     if (!m_flags.test(st_activated))
         return;
-    VERIFY2(m_island.IsActive(), "can not do it during processing");
     ph_world->RemoveObject(PH_OBJECT_I(this));
     vis_update_deactivate();
     m_flags.set(st_activated, FALSE);
@@ -89,188 +84,7 @@ void CPHObject::spatial_move()
     m_flags.set(st_dirty, TRUE);
 }
 
-static pcstr ph_character_name(CPHObject* o); // net93
-
-void CPHObject::Collide()
-{
-    // net93: страховка от нечисловых координат. Оболочка, которую унесло в NaN,
-    // стоит в столкновении со статикой уровня ~150 мс за шаг - отсюда и брался
-    // полуторасекундный кадр. Источник NaN у гранаты закрыт в CExplosive
-    // (ненормированное направление взрывной волны), но сама проверка остаётся:
-    // NaN в физике может прийти откуда угодно, а цена у него всегда такая же.
-    // Такой объект в этом шаге просто не сталкиваем - и говорим об этом вслух.
-    if (!_valid(spatial.sphere.P) || !_valid(spatial.sphere.R) || !_valid(AABB))
-    {
-        static u32 s_nan_report = 0;
-        if (Device.dwTimeGlobal - s_nan_report > 1000)
-        {
-            s_nan_report = Device.dwTimeGlobal;
-            Msg("! ph collide: object at non-finite coords, collision skipped | %s type=%d raymotion=%d",
-                ph_character_name(this), int(CastType()), int(IsRayMotion()));
-        }
-        m_flags.set(st_dirty, FALSE);
-        return;
-    }
-
-    if (m_flags.test(fl_ray_motions))
-    {
-        CPHMoveStorage* tracers = MoveStorage();
-        CPHMoveStorage::iterator I = tracers->begin(), E = tracers->end();
-        for (; E != I; ++I)
-        {
-            const Fvector *from = 0, *to = 0;
-            Fvector dir;
-            I.Positions(from, to);
-            if (from->x == -dInfinity)
-                continue;
-            dir.sub(*to, *from);
-            float magnitude = dir.magnitude();
-            if (magnitude < EPS)
-                continue;
-            dir.mul(1.f / magnitude);
-            g_pGamePersistent->SpatialSpacePhysic.q_ray(
-                ph_world->r_spatial, 0, STYPE_PHYSIC, *from, dir, magnitude); //|ISpatial_DB::O_ONLYFIRST
-#ifdef DEBUG
-            if (debug_output().ph_dbg_draw_mask().test(phDbgDrawRayMotions))
-            {
-                debug_output().DBG_OpenCashedDraw();
-                debug_output().DBG_DrawLine(
-                    *from, Fvector().add(*from, Fvector().mul(dir, magnitude)), color_xrgb(0, 255, 0));
-                debug_output().DBG_ClosedCashedDraw(30000);
-            }
-
-#endif
-            qResultVec& result = ph_world->r_spatial;
-            auto i = result.begin(), e = result.end();
-            for (; i != e; ++i)
-            {
-                CPHObject* obj2 = smart_cast<CPHObject*>(*i);
-                VERIFY(obj2);
-                if (obj2 == this || !obj2->m_flags.test(st_dirty))
-                    continue;
-                dGeomID motion_ray = ph_world->GetMotionRayGeom();
-                dGeomRayMotionSetGeom(motion_ray, I.dGeom());
-                dGeomRayMotionsSet(motion_ray, (const dReal*)from, (const dReal*)&dir, magnitude);
-                NearCallback(this, obj2, motion_ray, obj2->dSpacedGeom());
-            }
-        }
-    }
-    CollideDynamics();
-    ///////////////////////////////
-    if (CPHCollideValidator::DoCollideStatic(*this))
-        CollideStatic(dSpacedGeom(), this);
-    m_flags.set(st_dirty, FALSE);
-}
-// Probe: character-vs-character pairs seen by the broad phase and whether the
-// validator lets them collide. Players' capsules share a group and must never
-// reach NearCallback; this shows it per second. Remove once pass-through is
-// smooth.
-static u32 s_char_pairs = 0;
-static u32 s_char_pairs_collided = 0;
-static u32 s_char_pairs_report = 0;
-static string256 s_char_pair_last;
-
-static pcstr ph_character_name(CPHObject* o)
-{
-    if (o->CastType() != CPHObject::tpCharacter)
-        return "?";
-    IPhysicsShellHolder* ref = static_cast<CPHCharacter*>(o)->PhysicsRefObject();
-    return ref ? ref->ObjectName() : "no-ref";
-}
-
-void CPHObject::CollideDynamics()
-{
-    g_pGamePersistent->SpatialSpacePhysic.q_box(ph_world->r_spatial, 0, STYPE_PHYSIC, spatial.sphere.P, AABB);
-    qResultVec& result = ph_world->r_spatial;
-    auto i = result.begin(), e = result.end();
-    for (; i != e; ++i)
-    {
-        CPHObject* obj2 = smart_cast<CPHObject*>(*i);
-        VERIFY(obj2);
-        if (obj2 == this || !obj2->m_flags.test(st_dirty))
-            continue;
-        const bool do_collide = CPHCollideValidator::DoCollide(*this, *obj2);
-        if (CastType() == tpCharacter && obj2->CastType() == tpCharacter)
-        {
-            ++s_char_pairs;
-            if (do_collide)
-            {
-                ++s_char_pairs_collided;
-                xr_sprintf(s_char_pair_last, "[%s](grp %u/%d) x [%s](grp %u/%d)", ph_character_name(this),
-                    u32(collide_bits()), int(CPHCollideValidator::IsGroupObject(*this)), ph_character_name(obj2),
-                    u32(obj2->collide_bits()), int(CPHCollideValidator::IsGroupObject(*obj2)));
-            }
-        }
-        if (do_collide)
-            NearCallback(this, obj2, dSpacedGeom(), obj2->dSpacedGeom());
-    }
-    if (s_char_pairs && Device.dwTimeGlobal - s_char_pairs_report >= 1000)
-    {
-        Msg("~ ph chars: pairs=%u collided=%u last=%s", s_char_pairs, s_char_pairs_collided,
-            s_char_pairs_collided ? s_char_pair_last : "-");
-        s_char_pairs_report = Device.dwTimeGlobal;
-        s_char_pairs = 0;
-        s_char_pairs_collided = 0;
-    }
-}
-void CPHObject::reinit_single()
-{
-    IslandReinit();
-    qResultVec& result = ph_world->r_spatial;
-    auto i = result.begin(), e = result.end();
-    for (; i != e; ++i)
-    {
-        CPHObject* obj = smart_cast<CPHObject*>(*i);
-        VERIFY(obj);
-        obj->IslandReinit();
-    }
-    result.clear();
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
-}
-
-void CPHObject::step_prediction(float time)
-{
-    // general idea:
-    // perform normal step by time as local as possible for this object then return world to
-    // the pervious state
-}
-bool CPHObject::step_single(dReal step)
-{
-    CollideDynamics();
-    bool ret = !m_island.IsObjGroun();
-    if (ret)
-    {
-        // PhTune							(step);
-        IslandStep(step);
-        reinit_single();
-        // PhDataUpdate					(step);
-        spatial_move();
-        CollideDynamics();
-        ret = !m_island.IsObjGroun();
-    }
-    reinit_single();
-    return ret;
-}
-
-void CPHObject::step(float time) // it is still not a true step for object because it collide the object only not
-                                 // subsequent collision is doing
-{
-    ph_world->r_spatial.clear();
-    reinit_single();
-    Collide();
-    IslandStep(time);
-    reinit_single();
-}
-
-bool CPHObject::DoCollideObj()
-{
-    CollideDynamics();
-    bool ret = m_island.IsObjGroun();
-    reinit_single();
-    return ret;
-}
+// net743 (P9.4d): Collide/CollideDynamics/step_single/DoCollideObj/reinit_single (ODE) удалены
 
 void CPHObject::FreezeContent()
 {
