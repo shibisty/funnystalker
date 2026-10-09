@@ -1,153 +1,154 @@
 # xray-1.7
 
-Движок для игр серии S.T.A.L.K.E.R. (Тень Чернобыля, Чистое небо, Зов
-Припяти). Основа — X-Ray 1.6.02 в редакции [OpenXRay](https://github.com/OpenXRay/xray-16)
-через форк [TmLev/xray-16](https://github.com/TmLev/xray-16). С сентября 2026
-проект развивается своим путём и в привычном смысле уже не форк OpenXRay:
-архитектура выполнения, сеть, сборка и часть подсистем переписаны под одну
-цель.
+An engine for the S.T.A.L.K.E.R. games (Shadow of Chernobyl, Clear Sky, Call
+of Pripyat). It is based on X-Ray 1.6.02 as maintained by
+[OpenXRay](https://github.com/OpenXRay/xray-16), by way of the
+[TmLev/xray-16](https://github.com/TmLev/xray-16) fork. Since September 2026
+the project has followed its own path and is no longer a fork of OpenXRay in
+the usual sense: the runtime architecture, networking, build and several
+subsystems have been rewritten around a single goal.
 
-> **English.** xray-1.7 is an engine for the S.T.A.L.K.E.R. games (SoC, CS,
-> CoP), derived from X-Ray 1.6.02 by way of OpenXRay and the TmLev/xray-16
-> fork. Since September 2026 it follows its own design: the whole A-Life
-> world runs on a headless server, clients only present it, and a second
-> player is simply another client of the same simulation. Documentation and
-> commit history are in Russian.
+Documentation (`doc/`) and commit history are in Russian.
 
-Проект любительский и не связан с GSC Game World. Моды и сборки на его основе
-должны соблюдать [EULA](https://www.gsc-game.com/eula/) и
-[правила фанатского контента](https://www.gsc-game.com/guidelines/) GSC.
+This is a hobby project and is not affiliated with GSC Game World. Mods and
+builds based on it must follow the GSC [EULA](https://www.gsc-game.com/eula/)
+and [fan content guidelines](https://www.gsc-game.com/guidelines/).
 
-## Цель
+## Goal
 
-**Весь A-Life живёт в симуляции; онлайн — только уровень детализации в кадре
-игрока. Клиент проигрывает мир, а не думает за него. Второй игрок — ещё один
-клиент той же симуляции.**
+**The whole of A-Life lives in the simulation; "online" is only the level of
+detail inside the player's view. The client plays back the world, it does not
+think for it. A second player is just another client of the same simulation.**
 
-Отсюда всё остальное: мир и его логика (A-Life, ИИ, скрипты, физика с
-авторитетом, инвентарь, задания) — на сервере; клиент получает виды,
-интерполирует и отправляет намерения игрока. Одиночная игра — тот же сервер
-и один клиент.
+Everything else follows from this. The world and its logic (A-Life, AI,
+scripts, authoritative physics, inventory, quests) run on the server; the
+client receives views, interpolates them and sends the player's intents.
+Single player is the same server with one client.
 
-## Архитектура
+## Architecture
 
-### Выполнение: сервер и клиенты
+### Runtime: server and clients
 
 ```
-            ┌──────────────── сервер (-headless) ────────────────┐
-            │ A-Life · ИИ сталкеров и монстров · Lua-схемы       │
-            │ физика · инвентарь, торговля, задания · события    │
-            │ звука для ИИ · mp/server: намерения → проверка →   │
-            │ мир; виды и проекция ПДА → владельцу               │
+            ┌───────────────── server (-headless) ───────────────┐
+            │ A-Life · stalker and monster AI · Lua schemes      │
+            │ physics · inventory, trade, quests · sound events  │
+            │ for AI · mp/server: intents → validation → world;  │
+            │ views and PDA projection → owner                   │
             └───────────────┬─────────────────────▲──────────────┘
-     кадры позы (ненадёжный │                     │ намерения игрока
-     канал), спавн, события │  GameNetworking-    │ (use, talk, trade,
-     и виды (надёжный)      ▼  Sockets, 2 канала  │  upgrade)
-            ┌──────────────── клиент (игрок) ────┴───────────────┐
-            │ рендер · звук · UI · ввод                          │
-            │ НПС и монстры — марионетки: очередь кадров,        │
-            │ интерполяция 100 мс, кодек анимаций                │
-            │ mp/client: применение видов, отправка намерений    │
+    pose frames (unreliable │                     │ player intents
+    channel), spawn, events │  GameNetworking-    │ (use, talk, trade,
+    and views (reliable)    ▼  Sockets, 2 channels│  upgrade)
+            ┌───────────────── client (player) ──┴───────────────┐
+            │ render · sound · UI · input                        │
+            │ NPCs and monsters are puppets: frame queue,        │
+            │ 100 ms interpolation, animation codec              │
+            │ mp/client: applying views, sending intents         │
             └────────────────────────────────────────────────────┘
 ```
 
-* **Бесголовый сервер** (`-headless`): без окна и картинки, без звукового
-  устройства; A-Life и ИИ работают как в игре. Освещённость для зрения НПС
-  на сервере оценивается по погоде и геометрии, а не по рендеру.
-* **Клиент-марионетка.** Мозг сталкера вызывается только на сервере (шов
-  `stalker_sim::tick`); на клиенте НПС и монстры проигрывают кадры позы и
-  анимаций.
-* **Модуль `src/xrGame/mp/`** — вся логика многопользовательской модели, со
-  строгими флагами компилятора:
-  * `protocol/` — сообщения игрока (`GE_PLAYER_*`) с единой функцией
-    `serialize()` для записи, чтения и размера, реестр сообщений, разделы ПДА;
-    полностью покрыт тестами;
-  * `core/` — роли процесса и «жетоны полномочий» (`ServerAuthority`,
-    `ClientView`: серверную логику нельзя вызвать из клиентского пути — не
-    соберётся), сессия «клиент ↔ актёр», строгие id;
-  * `server/` — диспетчер намерений с проверками (`intent_guard`), разговор,
-    торговля, апгрейды, вид игрока, сбор ПДА;
-  * `client/` — применение видов и отправка намерений; UI зовёт только его;
-  * `diag/` — переписи по ключу `-mp_diag`, сторож зависаний.
-* **SDK** (`-sdk`) — привилегированный клиент с инструментами (`xrSdk`,
-  редактор погоды) поверх того же мира.
+* **Headless server** (`-headless`): no window, no image, no sound device;
+  A-Life and AI work exactly as in the game. Lighting for NPC vision is
+  estimated on the server from weather and geometry, not from the renderer.
+* **Puppet client.** The stalker brain runs only on the server (the
+  `stalker_sim::tick` seam); on the client, NPCs and monsters play back pose
+  and animation frames.
+* **The `src/xrGame/mp/` module** holds all multiplayer-model logic and is
+  built with strict compiler flags:
+  * `protocol/` – player messages (`GE_PLAYER_*`) with a single
+    `serialize()` function for writing, reading and size, the message
+    registry, PDA sections; fully covered by tests;
+  * `core/` – process roles and "authority tokens" (`ServerAuthority`,
+    `ClientView`: server logic cannot be called from a client path – it will
+    not compile), the client ↔ actor session, strong ids;
+  * `server/` – intent dispatcher with checks (`intent_guard`), dialogue,
+    trade, upgrades, player view, PDA collection;
+  * `client/` – applying views and sending intents; the UI calls only this;
+  * `diag/` – censuses behind `-mp_diag`, hang watchdog.
+* **SDK** (`-sdk`) – a privileged client with tools (`xrSdk`, weather
+  editor) on top of the same world.
 
-### Сборка: слои
+### Build: layers
 
-Проекты разложены по слоям (платформа → ядро → подсистемы → каркас →
-службы → игра → точки входа), и зависимость «вверх» запрещена:
-`tools/deps/scan_includes.py` проверяет это при каждой сборке `xrCore`
-(сейчас восходящих зависимостей 0). Схема —
-[`doc/architecture-layers.svg`](doc/architecture-layers.svg), время
-выполнения — [`doc/architecture-runtime.svg`](doc/architecture-runtime.svg).
+Projects are arranged in layers (platform → core → subsystems → framework →
+services → game → entry points), and "upward" dependencies are forbidden:
+`tools/deps/scan_includes.py` checks this on every `xrCore` build (currently
+0 upward dependencies). Diagrams:
+[`doc/architecture-layers.svg`](doc/architecture-layers.svg) (layers) and
+[`doc/architecture-runtime.svg`](doc/architecture-runtime.svg) (runtime).
 
-### Подсистемы
+### Subsystems
 
-| Каталог `src/` | Что внутри |
+| `src/` directory | Contents |
 |---|---|
-| `xrCore` | память, строки, файловая система, `xrJobs` — граф кадра со стадиями и зависимостями |
-| `xrEngine` | устройство, кадр, консоль, уровень, ввод; контракты рендера в `Include/` |
-| `Layers/` | рендеры: R2 (r2/r2.5), R4 (r3/r4, DX11), GL, null (сервер); переключение на загруженном уровне (`doc/renderer-hot-switch.md`). **DG** (`-rdg`, Diligent Engine поверх DX11) — свой набор шейдеров `gamedata/shaders/dg`: G-буфер с линейной глубиной, TAA, DLSS-SR/DLAA, GTAO, AgX и экспозиция по гистограмме, PBR-lite (GGX, металл), SSR, вода с поглощением и каустикой, 4 каскада солнца с кэшем и контактные тени, атмосфера Hillaire, объёмные облака, объёмный туман и эпиполярные лучи, зонды отражённого света и SSGI (`doc/dg_plan.md`) |
-| `xrNetServer` | транспорт на GameNetworkingSockets (надёжный и ненадёжный каналы), клиент и сервер протокола |
-| `xrGame` | игра: A-Life, ИИ, актёр, инвентарь, UI; `mp/` — многопользовательская модель |
-| `xrSound` | звук: miniaudio (свой микшер; OpenAL убран, net626), без устройства — null (сервер, рассылает звук мира клиентам); `.ogg`, `.wav`, `.flac`, `.mp3`, вывод до 7.1; среда слушателя по геометрии — реверб, эхо, окклюзия, оглушение (`doc/sound_plan.md`, `doc/modding_sound.md`) |
-| `xrPhysics` | физика на Jolt (ODE в игре не используется): предметы, суставы, рэгдоллы и «сбит с ног», машины, разрушение; актёр и НПС — `CharacterVirtual` по правилам Source (ступеньки, прижатие к полу, лестницы) (`doc/physics_plan.md`, `doc/modding_physics.md`) |
-| `xrAnimation` | скелет и поза без GPU, ozz-animation |
-| `xrEngine/world` | мир без рендера: погода и условия в точке, «внутри/снаружи», ветер, одинаковые у сервера и клиентов (`doc/world_plan.md`) |
-| `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles`, `xrMaterialSystem` | коллизии, навигация, серверные объекты, Lua (LuaJIT + luabind), UI, частицы, материалы |
-| `xrSdk`, `sdk-python/`, `editors/` | SDK: движок в окне PyQt6 (`sdk-python`, `xrSdk.dll` через ctypes) — выбор и перенос объектов, спавн, погода, время, съёмка; редактор погоды |
-| `xrTests` | модульные тесты (doctest): протокол, ПДА, правила намерений, роли, строки, диагностика |
+| `xrCore` | memory, strings, file system, `xrJobs` – the frame graph with stages and dependencies |
+| `xrEngine` | device, frame, console, level, input; render contracts in `Include/` |
+| `Layers/` | renderers: R2 (r2/r2.5), R4 (r3/r4, DX11), GL, null (server); switching on a loaded level (`doc/renderer-hot-switch.md`). **DG** (`-rdg`, Diligent Engine on top of DX11) has its own shader set `gamedata/shaders/dg`: G-buffer with linear depth, TAA, DLSS-SR/DLAA, GTAO, AgX and histogram exposure, PBR-lite (GGX, metal), SSR, water with absorption and caustics, 4 cached sun cascades and contact shadows, Hillaire atmosphere, volumetric clouds, volumetric fog and epipolar light shafts, irradiance probes and SSGI (`doc/dg_plan.md`) |
+| `xrNetServer` | transport on GameNetworkingSockets (reliable and unreliable channels), protocol client and server |
+| `xrGame` | the game: A-Life, AI, actor, inventory, UI; `mp/` – the multiplayer model |
+| `xrSound` | sound: miniaudio with a custom mixer (OpenAL removed, net626); without a device – null (server, sends world sound to clients); `.ogg`, `.wav`, `.flac`, `.mp3`, output up to 7.1; listener environment from geometry – reverb, echo, occlusion, deafening (`doc/sound_plan.md`, `doc/modding_sound.md`) |
+| `xrPhysics` | physics on Jolt only (ODE removed from the project, net744): items, joints, ragdolls and knockdowns, vehicles, destruction; actor and NPCs use `CharacterVirtual` with Source-style rules (steps, ground snapping, ladders) (`doc/physics_plan.md`, `doc/modding_physics.md`) |
+| `xrAnimation` | skeleton and pose without a GPU, ozz-animation |
+| `xrEngine/world` | the world without a renderer: weather and conditions at a point, indoor/outdoor, wind – identical on server and clients (`doc/world_plan.md`) |
+| `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles`, `xrMaterialSystem` | collision, navigation, server objects, Lua (LuaJIT + luabind), UI, particles, materials |
+| `xrSdk`, `sdk-python/`, `editors/` | SDK: the engine inside a PyQt6 window (`sdk-python`, `xrSdk.dll` via ctypes) – object selection and moving, spawning, weather, time, capture; weather editor |
+| `xrTests` | unit tests (doctest): protocol, PDA, intent rules, roles, strings, diagnostics, physics, sound formats |
 
-## Состояние
+## Status
 
-На 7 октября 2026 (правки до net685):
+As of October 9, 2026 (changes up to net745):
 
-* **Мир и сеть.** Сервер `-headless` (null-рендер, без окна и звукового
-  устройства) и клиент на одной машине — проверено на ЗП и ТЧ; кооператив
-  (`/listen`): машины, лечение, сон, двери. НПС и монстры на клиенте —
-  марионетки; бой, разговор, торговля, апгрейды и ПДА идут через сервер.
-  Рефакторинг сетевого слоя (R0–R6) закончен.
-* **Физика** — Jolt у сервера и клиента; движение актёра на `CharacterVirtual`
-  доводится по прогонам (ступени, перемычки, пороги, присед в прыжке).
-* **Звук** — miniaudio с акустикой сред; план `sound_plan.md` закрыт.
-* **Рендер DG** — основная работа сейчас: ступени 1–3 `dg_plan.md` (основа,
-  DLSS, материал и атмосфера) сделаны; свет — тени источников по дальности и
-  размеру на экране; идёт ступень 5 «окружение» (зонды учат цвет стен с экрана).
-  ТЧ и ЧН на DG — после ЗП.
-* **SDK** — хост на PyQt6 с захватом мыши через Raw Input.
+* **World and networking.** A `-headless` server (null renderer, no window or
+  sound device) and a client on the same machine – tested on CoP and SoC;
+  co-op (`/listen`): vehicles, healing, sleep, doors. NPCs and monsters on the
+  client are puppets; combat, dialogue, trade, upgrades and the PDA go through
+  the server. The network layer refactoring (R0–R6) is complete.
+* **Physics** – Jolt on both server and client; ODE has been removed from the
+  project entirely (plan P9). Actor movement on `CharacterVirtual` is being
+  tuned from play-throughs (steps, ledges, thresholds, crouch-jumping).
+* **Sound** – miniaudio with environmental acoustics; `sound_plan.md` is done.
+* **DG renderer** – the main current work: stages 1–3 of `dg_plan.md`
+  (foundation, DLSS, materials and atmosphere) are done; lights – source
+  shadows by distance and on-screen size; stage 5 "environment" is in progress
+  (probes learn wall colour from the screen). SoC and CS on DG come after CoP.
+* **SDK** – a PyQt6 host with mouse capture via Raw Input.
 
-Дальше — по [`doc/roadmap.md`](doc/roadmap.md) и [`doc/dg_plan.md`](doc/dg_plan.md):
-окружение DG (локальные отражения, защита от протечек света), кэш теней
-источников и кластерный свет, вывод `db.actor` из мировых скриптов (игрок как
-контекст, а не глобальная переменная). Известное: на трапе к люку баржи
-(Затон) на кадр-два пропадают стены за порталом сектора — отложено.
+Next – see [`doc/roadmap.md`](doc/roadmap.md) and
+[`doc/dg_plan.md`](doc/dg_plan.md): DG environment (local reflections, light
+leak protection), light-source shadow cache and clustered lighting, removing
+`db.actor` from world scripts (the player as a context rather than a global
+variable). Known issue: on the ladder to the barge hatch (Zaton) the walls
+behind a sector portal disappear for a frame or two – postponed.
 
-## Документация
+## Documentation
 
-| Файл | О чём |
+All documents are in Russian.
+
+| File | About |
 |---|---|
-| [`doc/roadmap.md`](doc/roadmap.md) | дорожная карта и журнал правок (`netNNN`): замер, причина, исправление |
-| [`doc/status-2026-10-01.md`](doc/status-2026-10-01.md) | сводка на 01.10: сделано, где стоим, что осталось (прежняя — [`status-2026-09-23.md`](doc/status-2026-09-23.md)) |
-| [`doc/dg_plan.md`](doc/dg_plan.md) | рендер DG: что устарело, что добавить, порядок ступеней, ход работ |
-| [`doc/render_plan.md`](doc/render_plan.md) | рендер: фазы кадра, конвейер ресурсов (B3), переход на Diligent (B4) |
-| [`doc/diligent_components.md`](doc/diligent_components.md) | что есть в Diligent Core/FX/Samples и что из этого брать |
-| [`doc/physics_plan.md`](doc/physics_plan.md), [`doc/modding_physics.md`](doc/modding_physics.md) | физика на Jolt: план и настройка для модов |
-| [`doc/world_plan.md`](doc/world_plan.md) | мир без рендера: погода, свет, ветер, поле облаков |
-| [`doc/fx_plan.md`](doc/fx_plan.md), [`doc/modding_fire.md`](doc/modding_fire.md) | эффекты и огонь |
-| [`doc/assets_plan.md`](doc/assets_plan.md), [`doc/modding_assets.md`](doc/modding_assets.md) | конвейер ресурсов (`xrAssets`, `*.b3`) |
-| [`doc/modding_sound.md`](doc/modding_sound.md) | звук для модов: среды, параметры, диагностика |
-| [`doc/threads_plan.md`](doc/threads_plan.md), [`doc/ui_plan.md`](doc/ui_plan.md), [`doc/xrgame_layout.md`](doc/xrgame_layout.md) | потоки, интерфейс, раскладка `xrGame` по доменам |
-| [`doc/console_commands.md`](doc/console_commands.md), [`doc/launch_params.md`](doc/launch_params.md) | консольные команды и ключи запуска |
-| [`sdk-python/README.md`](sdk-python/README.md) | SDK на PyQt6: установка, запуск, инструменты |
-| [`doc/refactor_mp.md`](doc/refactor_mp.md) | многопользовательская модель и её рефакторинг (R0–R7) |
-| [`doc/step3-network-plan.md`](doc/step3-network-plan.md) | сеть: транспорт, каналы, часы |
-| [`doc/sound_plan.md`](doc/sound_plan.md) | звук: бэкенды, форматы, акустика (S0–S7) |
-| [`doc/renderer-hot-switch.md`](doc/renderer-hot-switch.md) | смена рендера на лету: инварианты |
-| `doc/procedure/` | правила кода, комментариев и коммитов |
+| [`doc/roadmap.md`](doc/roadmap.md) | roadmap and change log (`netNNN`): measurement, cause, fix |
+| [`doc/status-2026-10-01.md`](doc/status-2026-10-01.md) | summary as of 01.10: done, where we are, what is left (previous – [`status-2026-09-23.md`](doc/status-2026-09-23.md)) |
+| [`doc/dg_plan.md`](doc/dg_plan.md) | DG renderer: what is outdated, what to add, stage order, progress |
+| [`doc/render_plan.md`](doc/render_plan.md) | rendering: frame phases, asset pipeline (B3), move to Diligent (B4) |
+| [`doc/diligent_components.md`](doc/diligent_components.md) | what Diligent Core/FX/Samples offer and what to take |
+| [`doc/physics_plan.md`](doc/physics_plan.md), [`doc/modding_physics.md`](doc/modding_physics.md) | physics on Jolt: plan and tuning for mods |
+| [`doc/world_plan.md`](doc/world_plan.md) | world without a renderer: weather, light, wind, cloud field |
+| [`doc/fx_plan.md`](doc/fx_plan.md), [`doc/modding_fire.md`](doc/modding_fire.md) | effects and fire |
+| [`doc/assets_plan.md`](doc/assets_plan.md), [`doc/modding_assets.md`](doc/modding_assets.md) | asset pipeline (`xrAssets`, `*.b3`) |
+| [`doc/modding_sound.md`](doc/modding_sound.md) | sound for mods: environments, parameters, diagnostics |
+| [`doc/threads_plan.md`](doc/threads_plan.md), [`doc/ui_plan.md`](doc/ui_plan.md), [`doc/xrgame_layout.md`](doc/xrgame_layout.md) | threads, interface, `xrGame` layout by domain |
+| [`doc/console_commands.md`](doc/console_commands.md), [`doc/launch_params.md`](doc/launch_params.md) | console commands and launch parameters |
+| [`sdk-python/README.md`](sdk-python/README.md) | the PyQt6 SDK: installation, launch, tools |
+| [`doc/refactor_mp.md`](doc/refactor_mp.md) | the multiplayer model and its refactoring (R0–R7) |
+| [`doc/step3-network-plan.md`](doc/step3-network-plan.md) | networking: transport, channels, clocks |
+| [`doc/sound_plan.md`](doc/sound_plan.md) | sound: backends, formats, acoustics (S0–S7) |
+| [`doc/renderer-hot-switch.md`](doc/renderer-hot-switch.md) | switching renderers on the fly: invariants |
+| [`Externals/README.md`](Externals/README.md) | third-party libraries: submodules, pinned versions, local changes |
+| `doc/procedure/` | code, comment and commit rules |
 
-## Сборка
+## Building
 
-**Windows** (основная платформа): Visual Studio 2022 (v143), x64.
+**Windows** (main platform): Visual Studio 2022 (v143), x64.
 
 ```
 git clone --recursive https://github.com/shibisty/funnystalker.git
@@ -156,56 +157,66 @@ msbuild src\engine.sln /m /p:Configuration=Release /p:Platform=x64
 bin\x64\Release\xrTests.exe
 ```
 
-GameNetworkingSockets и protobuf собираются как проекты решения. Бинарники —
-в `bin\x64\<конфигурация>`.
-
-**CMake** (Linux): поддерживается; в CI — ночная сборка, не блокирующая.
-Основная проверка — Windows.
-
-**CI** (`.github/workflows`): сборка и `xrTests` на каждый push; проверки —
-пробелы и кодировка, clang-format для `src/xrGame/mp` и `src/xrTests`,
-luacheck по скриптам,
-«ворота» (`tools/ci/gates.py`: в `mp/` нет проверок режима игры и `VERIFY`,
-не растёт число `db.actor` в скриптах мира).
-
-## Запуск
-
-Нужна установленная игра (ресурсы GSC); ключ игры — `-soc`, `-cs` или `-cop`.
+Third-party libraries are git submodules (see
+[`Externals/README.md`](Externals/README.md)). If you cloned without
+`--recursive`, or after pulling a change to the submodules, run:
 
 ```
-:: сервер
+git submodule update --init --recursive
+```
+
+GameNetworkingSockets and protobuf are built as projects of the solution.
+Binaries go to `bin\x64\<configuration>`.
+
+**CMake** (Linux): supported; in CI it is a manual, non-blocking Ubuntu
+build. The main check is Windows.
+
+**CI** (`.github/workflows`): build and `xrTests` on every push; checks –
+whitespace and encoding, clang-format for `src/xrGame/mp` and `src/xrTests`,
+luacheck for scripts, and "gates" (`tools/ci/gates.py`: no game-mode checks
+or `VERIFY` in `mp/`, the number of `db.actor` uses in world scripts does not
+grow, ODE does not come back).
+
+## Running
+
+An installed copy of the game is required (GSC resources); the game key is
+`-soc`, `-cs` or `-cop`.
+
+```
+:: server
 xrEngine.exe -cop -headless -i -nosound -noprefetch -nosplash -start server(all/single/alife/listen) client(localhost)
-:: клиент (свой fsgame с отдельной папкой _appdata_client)
+:: client (its own fsgame with a separate _appdata_client folder)
 xrEngine.exe -cop -nosplash -start client(127.0.0.1) -fsltx fsgame_client.ltx
 ```
 
-Рендер: `-r4` (DX11) или `-rdg` (новый рендер DG; шейдеры — `gamedata/shaders/dg`,
-кэш — `_appdata_/shader_cache/dg`), `-rgl`. SDK: `python sdk-python/main.py`
-(см. [`sdk-python/README.md`](sdk-python/README.md)). Полный список ключей —
-[`doc/launch_params.md`](doc/launch_params.md), команд консоли —
-[`doc/console_commands.md`](doc/console_commands.md).
+Renderer: `-r4` (DX11), `-rdg` (the new DG renderer; shaders in
+`gamedata/shaders/dg`, cache in `_appdata_/shader_cache/dg`) or `-rgl`. SDK:
+`python sdk-python/main.py` (see [`sdk-python/README.md`](sdk-python/README.md)).
+Full lists: launch parameters – [`doc/launch_params.md`](doc/launch_params.md),
+console commands – [`doc/console_commands.md`](doc/console_commands.md).
 
-Диагностика: `-mp_diag all` (переписи сети и кадра, строки `~ diag.*`),
-`-snd_diag` (перепись звука), `-hang_ms <мс>` / `-no_hang_watchdog` (сторож
-зависаний).
+Diagnostics: `-mp_diag all` (network and frame censuses, `~ diag.*` lines),
+`-snd_diag` (sound census), `-hang_ms <ms>` / `-no_hang_watchdog` (hang
+watchdog).
 
-## Как ведётся работа
+## How we work
 
-* Замер до правки; признак приёмки называется до правки.
-* Каждая правка — номер `netNNN` в коде (короткая ссылка) и запись в
-  `doc/roadmap.md` (история, замер, причина).
-* `VERIFY` в Release пуст и проверкой не считается; в `mp/` — `XR_EXPECT`.
-* Этап рефакторинга не меняет поведения: сборка, тесты и прогон «сервер +
-  клиент» до начала следующего.
+* Measure before changing; the acceptance criterion is named before the change.
+* Every change gets a `netNNN` number in the code (a short reference) and an
+  entry in `doc/roadmap.md` (history, measurement, cause).
+* `VERIFY` is empty in Release and does not count as a check; `mp/` uses
+  `XR_EXPECT`.
+* A refactoring step does not change behaviour: build, tests and a
+  "server + client" run pass before the next step starts.
 
-## Лицензия
+## License
 
-[`License.txt`](License.txt): проект — производная работа на основе исходного
-кода X-Ray Engine (GSC Game World) и не является официальным продуктом GSC.
-Изменения и новый код OpenXRay и участников — под лицензией MIT; при
-создании модификаций соблюдайте EULA и правила фанатского контента GSC.
-Сторонние библиотеки в `Externals/` — под своими лицензиями (например,
-miniaudio — public domain или MIT No Attribution).
+[`License.txt`](License.txt): the project is a derivative work based on the
+X-Ray Engine source code (GSC Game World) and is not an official GSC product.
+Changes and new code by OpenXRay and contributors are under the MIT license;
+when making modifications, follow the GSC EULA and fan content guidelines.
+Third-party libraries in `Externals/` are under their own licenses (for
+example, miniaudio – public domain or MIT No Attribution).
 
 ## Thanks
 * [OpenXRay](https://github.com/OpenXRay/xray-16) – for the engine this project grew out of: x64, years of fixes and refactoring, the build system and the renderers. Everything listed below is their work and their community.
@@ -301,5 +312,19 @@ miniaudio — public domain или MIT No Attribution).
   * [CoderGears](https://www.cppdepend.com) – thanks for providing a [free Pro Licence for CppDepend](https://www.cppdepend.com/cppdependfoross), an amazing and powerful tool for C and C++. <br>
     [![CppDepend logo](https://www.cppdepend.com/images/cppdependlogo.png)](https://www.cppdepend.com)
   * [PVS-Studio LLC](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) – thanks for proving us a [free licence](https://pvs-studio.ru/ru/order/open-source-license/?utm_source=website&utm_medium=github&utm_campaign=open_source) for PVS-Studio, a static analyzer for C, C++, C#, and Java code.
+
+* Third-party libraries (git submodules in `Externals/`) and their authors:
+  * [Jolt Physics](https://github.com/jrouwe/JoltPhysics) by Jorrit Rouwe – the physics engine behind all of xrPhysics.
+  * [miniaudio](https://github.com/mackron/miniaudio) by David Reid – audio decoding and output for xrSound.
+  * [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut – debug and tool UI.
+  * [AMD GPU Services (AGS) SDK](https://github.com/GPUOpen-LibrariesAndSDKs/AGS_SDK) by AMD – GPU and driver information.
+  * [GLI](https://github.com/g-truc/gli) by Christophe Riccio (g-truc) – image and texture loading.
+  * [LuaJIT](https://github.com/OpenXRay/LuaJIT) by Mike Pall, in the OpenXRay fork – the Lua runtime for game scripts.
+  * [luabind-deboostified](https://github.com/OpenXRay/luabind-deboostified) – C++ bindings for Lua, maintained by OpenXRay.
+  * [xrLuaFix](https://github.com/OpenXRay/xrLuaFix) – Lua extensions (including LuaFileSystem), maintained by OpenXRay.
+  * [sse2neon](https://github.com/DLTcollab/sse2neon) by DLTcollab – SSE intrinsics on ARM NEON.
+  * [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) by Valve – the network transport.
+  * [Protocol Buffers](https://github.com/protocolbuffers/protobuf) by Google – required by GameNetworkingSockets.
+  * Also included as copies: [Diligent Engine](https://github.com/DiligentGraphics/DiligentCore) (DG renderer), [NVIDIA DLSS](https://github.com/NVIDIA/DLSS), [Tracy](https://github.com/wolfpld/tracy), [ozz-animation](https://github.com/guillaumeblanc/ozz-animation), [meshoptimizer](https://github.com/zeux/meshoptimizer), [doctest](https://github.com/doctest/doctest), OPCODE by Pierre Terdiman, Discord Game SDK.
 
 If your work is being used in this project and you are not mentioned here or in the [OpenXRay contributors page](https://github.com/OpenXRay/xray-16/graphs/contributors), please open an issue or send a pull request adding yourself to this list.
