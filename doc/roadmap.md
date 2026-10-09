@@ -10702,6 +10702,47 @@ net397 (сквозь трупы), экзотика net309, бокс актива
   деревьев/труб при низком солнце (тени каскадов); `dg_fog_density 0.01`, `dg_fog_sun 3` — для наглядности; цена —
   `gpu_cb: cb_fog`.
 
+### net747 — U1: модуль `xrUI` — RmlUi 6.3, QuickJS-ng 0.17.0, FreeType, шрифты PT Sans
+
+- План — `doc/ui_plan.md` («Итог U1»). Подмодули (`shallow`): `Externals/RmlUi` (`6.3`), `Externals/quickjs-ng`
+  (`v0.17.0`), `Externals/freetype` (`VER-2-14-3`).
+- Проекты библиотек со своими списками исходников: `Externals/rmlui-proj` (`xrRmlUi`, ядро + отладчик, шрифты
+  FreeType), `Externals/quickjs-proj` (`xrQuickJS`, без `quickjs-libc`, C11, плавающая точка `Precise`),
+  `Externals/freetype-proj` (`xrFreeType`). `engine.sln` — проекты `rmlui`, `quickjs`, `freetype` (папка
+  Externals) и `xrUI`; CMake — `Externals/CMakeLists.txt`, `src/CMakeLists.txt`.
+- `src/xrUI` (DLL): RmlUi с временем, логом и файлами движка (`FS`, `$game_data$`), шрифты из
+  `gamedata\ui\fonts`, движок JS (64 МБ, стек 256 КБ). Отрисовки и контекстов нет — U2.
+- `xrEngine/x_ray.cpp`: `xray::ui::Initialize()` у клиента (не `-headless`, не выделенный сервер), `Shutdown()` до
+  устройства. Ключ `-noui_rml` (`launch_params.md`). Лог: `* [ui] RmlUi 6.3, QuickJS-ng 0.17.0: 5 font face(s), N ms`.
+- Шрифты: PT Sans (4 начертания) + PT Mono, OFL 1.1 — `res/gamedata/ui/fonts` (с текстами OFL и `README.md`).
+- Тест `xrTests/test_ui_rml.cpp` — прототип U0 (doctest, шрифт из `res`); охрана слоёв знает `xrUI` (подсистемы);
+  `README.md` — благодарности RmlUi, QuickJS-ng, FreeType, ParaType; `Externals/README.md` — новые подмодули.
+- **Сборка:** `git submodule update --init` (новые подмодули уже на месте после правки), перезагрузить решение (новые
+  проекты), полная пересборка. **Проверить:** в логе клиента строка `* [ui] ...`; у сервера `-headless` её нет;
+  с `-noui_rml` — `* [ui] new UI is disabled`; `xrTests` — тест `ui: rmlui + quickjs ...` проходит.
+- **Первая сборка Windows:** `RMLUI_VERSION=\"6.3\"` в `PreprocessorDefinitions` ломал `Core.cpp` (MSBuild сам экранирует
+  кавычки) — версия теперь в `rmlui-proj/rmlui_version.h` (принудительно в `Core.cpp`); `Source/Core/Geometry.cpp` и
+  `Source/Debugger/Geometry.cpp` писали один `.obj` — у отладчика свой `$(IntDir)Debugger\`; нехватка памяти
+  компилятора (C1060/C3859 у PCH соседних проектов) — у `rmlui` не больше 4 процессов `cl.exe`.
+
+### net746 — U0: опись интерфейса и прототип RmlUi + QuickJS-ng
+
+- План — `doc/ui_plan.md`, дорожка U; итог U0 — там же («Итог U0»). Версии на сегодня: RmlUi 6.3 (август 2026, есть
+  свой бэкенд DX11), QuickJS-ng 0.17.0 (сентябрь 2026).
+- Опись по исходникам: меню актёра — 42 файла / 13 тыс. строк, ПДА — 32 / 6,7 тыс., разговор — 8 / 2,4 тыс., HUD —
+  18 / 4 тыс., меню и опции — 23 / 3,8 тыс.; диалогов `CUIDialogWnd` — 9 классов, `ShowDialog`/`HideDialog` — 56
+  вызовов; с сервера уже питаются разговор, апгрейд, торговля, рейтинг и достижения ПДА, обучение; окон Lua в `res`
+  — 6 скриптов; экспорт Lua — 39 + 8 классов; шрифтов — 11 растровых.
+- Прототип `tools/ui_proto/proto.cpp` (облако, без отрисовки): подмножество DOM на QuickJS, слабые ссылки на элементы
+  («мёртвый» элемент — `TypeError`, не вылет), модель данных RmlUi поверх обычного JS-объекта (свои
+  `VariableDefinition`). Все проверки прошли.
+- Замер: документ 50 строк — 4,4 мс; кадр контекста 50 строк — 0,03 мс, 500 строк — 0,4–0,6 мс (растёт с числом
+  элементов, даже скрытых скроллом — длинные списки делать виртуальными); событие → JS — 2,3 мкс; `textContent` из JS
+  — 0,6 мкс; 1000 открытий/закрытий — память не растёт.
+- Привязка U3 — порядка 3–4 тыс. строк (плагин Lua RmlUi: 22 класса, 138 точек, 5,4 тыс. строк).
+- В плане: U1 — библиотеки подмодулями (не копией); U2 — бэкенд DX11 RmlUi рисует и в DG.
+- **Сборка:** движок не менялся. Дальше — U1 (решение по шрифту).
+
 ### net745 — внешние библиотеки подмодулями, история репозитория очищена
 
 - Подмодули git вместо копий: `JoltPhysics` (v5.6.0), `miniaudio` (0.11.25), `AGS_SDK` (v6.3.0), `gli`, `imgui`

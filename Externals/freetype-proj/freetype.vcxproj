@@ -1,0 +1,85 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- net747 (U1, doc/ui_plan.md): FreeType 2.14.3 (FTL/GPLv2 - берём FTL) - растеризация шрифтов RmlUi.
+     Список - BASE_SRCS CMake FreeType; ftsystem/ftdebug - переносимые (src/base), одинаково с Linux.
+     ftoption.h по умолчанию: без zlib/bzip2/png/harfbuzz/brotli системы. -->
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>15.0</VCProjectVersion>
+    <ProjectGuid>{C9EAA36E-C7DE-423B-BD74-7BA59A70ABF1}</ProjectGuid>
+    <RootNamespace>freetype</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <EnableUnitySupport>false</EnableUnitySupport>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\src\xray.props" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>..\freetype\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>FT2_BUILD_LIBRARY;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\freetype\src\autofit\autofit.c" />
+    <ClCompile Include="..\freetype\src\base\ftbase.c" />
+    <ClCompile Include="..\freetype\src\base\ftbbox.c" />
+    <ClCompile Include="..\freetype\src\base\ftbdf.c" />
+    <ClCompile Include="..\freetype\src\base\ftbitmap.c" />
+    <ClCompile Include="..\freetype\src\base\ftcid.c" />
+    <ClCompile Include="..\freetype\src\base\ftfstype.c" />
+    <ClCompile Include="..\freetype\src\base\ftgasp.c" />
+    <ClCompile Include="..\freetype\src\base\ftglyph.c" />
+    <ClCompile Include="..\freetype\src\base\ftgxval.c" />
+    <ClCompile Include="..\freetype\src\base\ftinit.c" />
+    <ClCompile Include="..\freetype\src\base\ftmm.c" />
+    <ClCompile Include="..\freetype\src\base\ftotval.c" />
+    <ClCompile Include="..\freetype\src\base\ftpatent.c" />
+    <ClCompile Include="..\freetype\src\base\ftpfr.c" />
+    <ClCompile Include="..\freetype\src\base\ftstroke.c" />
+    <ClCompile Include="..\freetype\src\base\ftsynth.c" />
+    <ClCompile Include="..\freetype\src\base\fttype1.c" />
+    <ClCompile Include="..\freetype\src\base\ftwinfnt.c" />
+    <ClCompile Include="..\freetype\src\bdf\bdf.c" />
+    <ClCompile Include="..\freetype\src\bzip2\ftbzip2.c" />
+    <ClCompile Include="..\freetype\src\cache\ftcache.c" />
+    <ClCompile Include="..\freetype\src\cff\cff.c" />
+    <ClCompile Include="..\freetype\src\cid\type1cid.c" />
+    <ClCompile Include="..\freetype\src\gzip\ftgzip.c" />
+    <ClCompile Include="..\freetype\src\lzw\ftlzw.c" />
+    <ClCompile Include="..\freetype\src\pcf\pcf.c" />
+    <ClCompile Include="..\freetype\src\pfr\pfr.c" />
+    <ClCompile Include="..\freetype\src\psaux\psaux.c" />
+    <ClCompile Include="..\freetype\src\pshinter\pshinter.c" />
+    <ClCompile Include="..\freetype\src\psnames\psnames.c" />
+    <ClCompile Include="..\freetype\src\raster\raster.c" />
+    <ClCompile Include="..\freetype\src\sdf\sdf.c" />
+    <ClCompile Include="..\freetype\src\sfnt\sfnt.c" />
+    <ClCompile Include="..\freetype\src\smooth\smooth.c" />
+    <ClCompile Include="..\freetype\src\svg\svg.c" />
+    <ClCompile Include="..\freetype\src\truetype\truetype.c" />
+    <ClCompile Include="..\freetype\src\type1\type1.c" />
+    <ClCompile Include="..\freetype\src\type42\type42.c" />
+    <ClCompile Include="..\freetype\src\winfonts\winfnt.c" />
+    <ClCompile Include="..\freetype\src\base\ftsystem.c" />
+    <ClCompile Include="..\freetype\src\base\ftdebug.c" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

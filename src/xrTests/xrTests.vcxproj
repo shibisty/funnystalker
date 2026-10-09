@@ -79,6 +79,11 @@
       <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="test_assets.cpp" />
+    <!-- net747 (U1): RmlUi + QuickJS-ng без отрисовки (прототип U0) -->
+    <ClCompile Include="test_ui_rml.cpp">
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\RmlUi\Include;$(SolutionDir)..\Externals\quickjs-ng;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>RMLUI_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
     <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
@@ -140,6 +145,15 @@
     <ClInclude Include="..\xrGame\mp\core\player_context.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)..\Externals\rmlui-proj\rmlui.vcxproj">
+      <Project>{f78444d8-9f3c-4a49-856f-3d36e421f91c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\quickjs-proj\quickjs.vcxproj">
+      <Project>{ea454dea-e362-484b-ad27-58664ed750d1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\freetype-proj\freetype.vcxproj">
+      <Project>{c9eaa36e-c7de-423b-bd74-7ba59a70abf1}</Project>
+    </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
       <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
     </ProjectReference>

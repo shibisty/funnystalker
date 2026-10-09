@@ -40,3 +40,15 @@
 	path = Externals/miniaudio
 	url = https://github.com/mackron/miniaudio.git
 	shallow = true
+[submodule "Externals/RmlUi"]
+	path = Externals/RmlUi
+	url = https://github.com/mikke89/RmlUi.git
+	shallow = true
+[submodule "Externals/quickjs-ng"]
+	path = Externals/quickjs-ng
+	url = https://github.com/quickjs-ng/quickjs.git
+	shallow = true
+[submodule "Externals/freetype"]
+	path = Externals/freetype
+	url = https://github.com/freetype/freetype.git
+	shallow = true

@@ -325,6 +325,10 @@ example, miniaudio – public domain or MIT No Attribution).
   * [sse2neon](https://github.com/DLTcollab/sse2neon) by DLTcollab – SSE intrinsics on ARM NEON.
   * [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) by Valve – the network transport.
   * [Protocol Buffers](https://github.com/protocolbuffers/protobuf) by Google – required by GameNetworkingSockets.
+  * [RmlUi](https://github.com/mikke89/RmlUi) by Michael R. P. Ragazzon and contributors – the HTML/CSS user interface library behind the new UI.
+  * [QuickJS-ng](https://github.com/quickjs-ng/quickjs) by the QuickJS-ng team, based on QuickJS by Fabrice Bellard and Charlie Gordon – the JavaScript engine for UI scripts.
+  * [FreeType](https://freetype.org) by David Turner, Robert Wilhelm, Werner Lemberg and contributors – font rendering for the new UI. Portions of this software are copyright © 2026 The FreeType Project (www.freetype.org). All rights reserved.
+  * [PT Sans and PT Mono](https://www.paratype.com/public) by ParaType – the default UI fonts (SIL Open Font License 1.1).
   * Also included as copies: [Diligent Engine](https://github.com/DiligentGraphics/DiligentCore) (DG renderer), [NVIDIA DLSS](https://github.com/NVIDIA/DLSS), [Tracy](https://github.com/wolfpld/tracy), [ozz-animation](https://github.com/guillaumeblanc/ozz-animation), [meshoptimizer](https://github.com/zeux/meshoptimizer), [doctest](https://github.com/doctest/doctest), OPCODE by Pierre Terdiman, Discord Game SDK.
 
 If your work is being used in this project and you are not mentioned here or in the [OpenXRay contributors page](https://github.com/OpenXRay/xray-16/graphs/contributors), please open an issue or send a pull request adding yourself to this list.

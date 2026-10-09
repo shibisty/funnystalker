@@ -12,7 +12,7 @@ xrUICore снимается последним.
 Библиотеки:
 
 * **RmlUi** — https://github.com/mikke89/RmlUi.
-  * лицензия MIT, C++17; последний выпуск — 6.2 (январь 2025);
+  * лицензия MIT, C++17; последний выпуск — 6.3 (август 2026: переменные RCSS, свои бэкенды DX11 и DX12);
   * HTML/CSS-подобные RML и RCSS: flexbox, анимации и переходы, трансформации, градиенты, фильтры, тени;
   * привязки данных (MVC), отладчик с просмотром моделей данных;
   * бэкенды отрисовки — GL3, Vulkan, DX11, DX12, SDL GPU;
@@ -143,20 +143,109 @@ intent_guard: проверка и исполнение            рисует: 
 **Приёмка:** тест xrTests на прототипе; таблица описи в этом документе; оценка объёма привязки по образцу Lua
 (число классов и методов).
 
+#### Итог U0 (net746, 09.10)
+
+**Опись старого интерфейса (исходники).**
+
+| Что | Объём | Кто открывает | С сервера уже |
+|---|---|---|---|
+| xrUICore (окна, списки, поля, XML, шрифты, экспорт Lua) | 118 файлов, 17,8 тыс. строк | — | — |
+| меню актёра: инвентарь, торговля, обыск, апгрейд, ячейки и перетаскивание (`UIActorMenu*`, `UICellItem*`, `UIDragDrop*`, `UIInvUpgrade*`, `UIItemInfo`…) | 42 файла, 13,0 тыс. | C++ (`UIGameSP`), Lua (`UIActorMenu_script`) | апгрейд (`mp/client/upgrade`), торговля (`trade`) |
+| ПДА: карта, задания, логи, рейтинг, война группировок (`UIPda*`, `UIMap*`, `UITask*`, `UILogs*`, `UIRank*`, `UIFaction*`) | 32 файла, 6,7 тыс. | C++ (`UIGameSP`, клавиша) | рейтинг, достижения (`mp/client/pda`) |
+| разговор (`UITalk*`) | 8 файлов, 2,4 тыс. | C++ (`UIGameSP`), Lua | да (`mp/client/talk`) |
+| HUD: состояния, мини-карта, сообщения, прицел, подсказки (`UIMainIngameWnd`, `UIHudStatesWnd`, `UIZoneMap`, `UIMessagesWindow`, `HUDCrosshair`…) | 18 файлов, 4,0 тыс. | движок (всегда) | — |
+| главное меню, опции, клавиши, загрузка, сообщения (`MainMenu`, `UIMMShniaga`, `UIOptConCom`, `UIKeyBinding`, `UILoadingScreen`, `UIMessageBoxEx`…) | 23 файла, 3,8 тыс. | движок, Lua | не нужно |
+| прочее: обучение, чат, колесо, смена уровня, отладка шрифтов | остальное из 195 файлов `xrGame/ui` (37,4 тыс. строк) | C++ | обучение (`tutorial`) |
+
+* Окна-диалоги (`CUIDialogWnd` и наследники): `CUIActorMenu`, `CUIPdaWnd`, `CUITalkWnd`, `CUIMessageBoxEx`,
+  `CChangeLevelWnd`, `CUIChatWnd`, `CUIWheelMenu`, `CUIDebugFonts`, `CUIDialogWndEx` (база окон Lua). Вызовов
+  `ShowDialog`/`HideDialog` в xrGame — 56 в 9 файлах (в том числе консоль, `level_script`, `script_game_object`).
+* **Окна Lua в репозитории** (`res`): `ui_main_menu`, `ui_mm_opt_main` (и их правки для ТЧ/ЧН/ЗП), `ui_load_dialog`,
+  `ui_save_dialog`, `ui_sleep_dialog`, `ui_numpad` — 6 скриптов, всего с `CUIScriptWnd` 12 файлов; остальные окна
+  Lua ЗП (13 по прежней разведке) — в архивах игры.
+* **Разметка:** в `res` — 166 XML `configs/ui` (правки поверх архивов игры).
+* **Экспорт Lua:** xrUICore — 39 классов (`ui_export_script.cpp`, 320 `class_`/`.def`), xrGame — ещё 8
+  (`UIGameCustom_script`, `map_script`, `UIActorMenu_script`, `UIScriptWnd_script`).
+* **Шрифты:** 11 растровых наборов (`FontManager`: `hud_font_medium`, `ui_font_letterica*`, `ui_font_graffiti*`,
+  `stat_font`…); 4 из них — с `_russian` в имени.
+
+**Прототип** — `tools/ui_proto/proto.cpp` (сборка — `tools/ui_proto/README.md`), RmlUi 6.3 + QuickJS-ng 0.17.0,
+g++ 13, Linux, без отрисовки (пустой `RenderInterface`). Что есть:
+
+* JS: `document.getElementById`, у элемента `textContent` (с экранированием разметки, как в браузере), `id`,
+  `classList.add/remove/toggle/contains`, `addEventListener`, `setAttribute`, `querySelectorAll`; `console.log`.
+* Элемент в JS — слабая ссылка (`ObserverPtr`): после закрытия документа вызов даёт `TypeError: element is dead`,
+  а не вылет (проверено).
+* Модель данных — обычный JS-объект (`inv = { money, selected, items: [...] }`): свои `VariableDefinition` RmlUi
+  (скаляр, массив, объект) читают значения JS при вычислении выражений; разметка `{{money}}`, `data-for`,
+  `data-class-selected="i == selected"` работает. Изменение — `ui.dirty('items')` из JS (в U3 — само, через Proxy).
+* Проверки (число строк, выделение, текст, клики, экранирование, «мёртвый» элемент, память) — все прошли.
+
+| Замер (3 прогона, медиана) | Значение |
+|---|---|
+| инициализация RmlUi + шрифт | 1,2 мс |
+| загрузка документа (50 строк `data-for`) | 4,4 мс |
+| скрипт документа | 0,1 мс |
+| кадр контекста `Update`+`Render`, 50 строк | 0,03 мс (70 вызовов отрисовки) |
+| то же, 500 строк | 0,39 мс (со скроллом `overflow-y: auto` — 0,56 мс) |
+| событие `click` → обработчик JS | 2,3 мкс |
+| JS `textContent =` | 0,6 мкс |
+| модель: +450 строк, `Update` | 10,7 мс (создание элементов, разово) |
+| смена выделения + `Update` (500 строк) | 0,36 мс |
+| открыть документ + скрипт + закрыть | 1,2 мс |
+| 1000 открытий/закрытий | RSS и куча JS не растут (16,9 МБ; 123 КБ, 260 объектов) |
+
+**Выводы.**
+
+* По цене всё мелко: кадр интерфейса из десятков элементов — сотые доли мс; привязка JS добавляет микросекунды.
+* **Цена кадра растёт с числом элементов**, даже невидимых в скролле (500 строк — 0,4–0,6 мс): длинные списки
+  (торговля, логи ПДА) — рисовать окном видимых строк (виртуальный список), а не всеми; решение — в U5.
+* Шаблон `data-for` остаётся в документе скрытым элементом с атрибутом `data-for` — учитывать в запросах.
+* **Объём привязки по образцу Lua:** плагин Lua RmlUi — 30 файлов `.cpp`, 5,4 тыс. строк, 22 класса,
+  138 точек (55 методов, 59 геттеров, 24 сеттера). Прототип закрывает ~12 из них за ~650 строк; полная привязка U3
+  — порядка 3–4 тыс. строк (у QuickJS короче, чем у Lua: нет ручного стека).
+* Тест xrTests — в U1, когда RmlUi и QuickJS войдут в сборку: прототип переносится в него как есть.
+
 ### U1. Модуль `xrUI` в сборке
 
-* `Externals/RmlUi`, `Externals/quickjs-ng`, `Externals/freetype` — копией на теге, как Jolt и ozz.
+* `Externals/RmlUi` (6.3), `Externals/quickjs-ng` (0.17.0), `Externals/freetype` — подмодулями на теге (как с
+  net745 Jolt, imgui и другие).
 * Проекты: `engine.sln` и CMake.
 * Слой — подсистемы; охрана слоёв знает новый проект.
-* Шрифт TTF с кириллицей и открытой лицензией (OFL), например PT Sans или Noto — решение в U1.
+* Шрифт TTF с кириллицей и открытой лицензией (OFL) — **PT Sans + PT Mono** (решено 09.10).
 * `-noui_rml` — выключить новый интерфейс целиком.
 
 **Приёмка:** сборка Windows и Linux; сервер `-headless` не грузит `xrUI`; xrTests прототипа на месте.
 
+#### Итог U1 (net747, 09.10)
+
+* **Подмодули** (`shallow`): `Externals/RmlUi` — тег `6.3` (`ba95ffe`), `Externals/quickjs-ng` — `v0.17.0`
+  (`6d46d07`), `Externals/freetype` — `VER-2-14-3` (`0a0221a`).
+* **Проекты библиотек** — свои, со списком исходников (как `jolt-proj`): `Externals/rmlui-proj` (`rmlui.vcxproj`,
+  CMake `xrRmlUi`: все `.cpp` `Source/Core` и `Source/Debugger`, шрифты FreeType, `RMLUI_STATIC_LIB`),
+  `Externals/quickjs-proj` (`quickjs.vcxproj`, `xrQuickJS`: `dtoa`, `libregexp`, `libunicode`, `quickjs` — без
+  `quickjs-libc`: ввод-вывод и ОС скриптам интерфейса не даём; C11 с атомиками MSVC, плавающая точка `Precise` —
+  не `Fast` движка, числа JS), `Externals/freetype-proj` (`freetype.vcxproj`, `xrFreeType`: `BASE_SRCS`
+  FreeType, переносимые `ftsystem`/`ftdebug`, `ftoption.h` по умолчанию). Сборка всех трёх проверена в облаке (g++ 13).
+* **Модуль `src/xrUI`** (DLL, как xrSound; слой — подсистемы): `xray::ui::Initialize/Shutdown/IsActive/GetInfo`.
+  Время и лог RmlUi → движок (`! [ui]`, `~ [ui]`), файлы RmlUi → `FS` (`$game_data$`, пути с `/`), шрифты — все
+  `.ttf`/`.otf` из `gamedata\ui\fonts` (запасной — PT Sans Regular), движок JS: предел памяти 64 МБ, стека 256 КБ,
+  проба `String(6 * 7)`. Контекстов и отрисовки ещё нет (U2). Заголовки библиотек включаются раньше движка: макросы
+  `PlatformLinux.inl` (`NONE`, `TRUE`, `CONST`) ломают RmlUi.
+* **Подключение:** `CApplication` после создания звука — `xray::ui::Initialize()`, если не `-headless` и не
+  выделенный сервер; `-noui_rml` — выключить (`* [ui] new UI is disabled`); `Shutdown` — до разрушения устройства.
+  Лог при старте: `* [ui] RmlUi 6.3, QuickJS-ng 0.17.0: 5 font face(s), N ms`.
+  Отступление от приёмки: библиотека `xrUI.dll` связана с движком и грузится процессом всегда (так же, как
+  xrSound); сервер её **не поднимает** — ни RmlUi, ни JS, ни шрифтов. Отложенная загрузка DLL не нужна.
+* **Шрифты** — PT Sans (4 начертания) и PT Mono, OFL 1.1, `res/gamedata/ui/fonts` (+ `README.md`, тексты OFL).
+* **Тест** `xrTests/test_ui_rml.cpp` — прототип U0 как тест doctest (шрифт PT Sans из `res`, нет файла — пропуск):
+  20 проверок, в облаке проходят; замеры — в `MESSAGE`.
+
 ### U2. Отрисовка и ввод
 
 * Контракт `IRmlRender` в `Include/xrRender`. Реализация в `Layers/xrRender` — из бэкендов RmlUi для DX11 и GL3
-  (как `dxImGuiRender`). Рисуется в фазе движка `ui` (B2) после старого интерфейса; маркер `rml`.
+  (как `dxImGuiRender`). DG — теперь основной рендер; он стоит на DX11, тот же бэкенд DX11 рисует и в DG (поверх
+  кадра, после тонмапа); свой бэкенд Diligent — позже, вместе с записью команд DG (`threads_plan.md`). Рисуется в фазе движка `ui` (B2) после старого интерфейса; маркер `rml`.
 * Текстуры документов — из файловой системы движка (`FS`), форматы DDS и PNG.
 * Ввод: мышь, клавиатура, текст. Приоритеты захвата: ImGui SDK → RmlUi → старый UI → игра.
 * Масштаб под разрешение (`dp-ratio`) вместо пар `*_16.xml`.
@@ -270,7 +359,7 @@ intent_guard: проверка и исполнение            рисует: 
 
 ## 5. Решения, которые нужны от пользователя
 
-1. Шрифт (TTF, кириллица, OFL) — в U1.
+1. ~~Шрифт (TTF, кириллица, OFL) — в U1.~~ PT Sans + PT Mono (09.10).
 2. Формат модели показа: JSON-подобный или кодек — в U4, по замеру.
 3. Первое окно U5: предлагается окно сообщений, затем главное меню.
 4. Окна Lua у модов: порт или совместимость — в U6, по замеру.

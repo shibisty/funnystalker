@@ -15,6 +15,7 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrNetServer/NET_AuthCheck.h"
+#include "xrUI/xrUI.h" // net747 (U1): новый интерфейс
 
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
@@ -315,6 +316,11 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererMo
     TaskScheduler->Wait(createSoundDevicesList);
     Engine.Sound.Create();
 
+    // net747 (U1, doc/ui_plan.md): новый интерфейс (RmlUi + QuickJS-ng) - только у клиента;
+    // сервер (-headless) его не поднимает, -noui_rml выключает. Пока без отрисовки (U2).
+    if (!GEnv.isDedicatedServer && !g_headless)
+        xray::ui::Initialize();
+
     // ...command line for auto start
     pcstr startArgs = strstr(Core.Params, "-start ");
     if (startArgs)
@@ -381,6 +387,7 @@ CApplication::~CApplication()
 
     Device.CleanupVideoModes();
     Device.DestroyImGui();
+    xray::ui::Shutdown(); // net747 (U1)
     Engine.Sound.Destroy();
 
     Device.Destroy();

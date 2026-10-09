@@ -23,6 +23,7 @@ add_executable(xrTests
     test_celestial.cpp # net551: солнце и луна
     test_render_logic.cpp # net420: логика рендера без устройства (RT1)
     test_assets.cpp # net378: конвейер ресурсов (прокси статики)
+    test_ui_rml.cpp # net747 (U1): RmlUi + QuickJS-ng без отрисовки
     ../xrSound/SoundRender_Reverb.cpp
     ../xrSound/SoundRender_Echo.cpp
     ../xrSound/SoundRender_Mixer.cpp
@@ -48,6 +49,9 @@ target_link_libraries(xrTests
     xrPhysicsJolt # net242
     xrMiscMath
     xrAssets # net378
+    xrRmlUi # net747 (U1)
+    xrQuickJS
+    xrFreeType
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )

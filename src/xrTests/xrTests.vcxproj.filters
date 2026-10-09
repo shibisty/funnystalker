@@ -27,6 +27,7 @@
     <ClCompile Include="test_sound_probe.cpp" />
     <ClCompile Include="test_sound_reverb.cpp" />
     <ClCompile Include="test_world.cpp" />
+    <ClCompile Include="test_ui_rml.cpp" />
     <ClCompile Include="test_fire.cpp" />
     <ClCompile Include="test_noise.cpp" />
     <ClCompile Include="test_celestial.cpp" />

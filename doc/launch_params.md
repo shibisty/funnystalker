@@ -85,6 +85,7 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 | `-nosound` | Без устройства: null-бэкенд. Звуки симулируются, ИИ их слышит (net197). |
 | `-world_diag` | Раз в 5 с писать в лог условия мира (net370): `~ world: <уровень> seed=… time=… weather=… sun=… rain=… fog=… \| T=…C H=…% wind=… m/s heading=… gust=…`. У сервера и клиента строки в одно время игры должны совпадать. net371: вторая строка `~ world at eye: outdoor=… light=… T=… H=… wind x… \| probe cache=… new=… refused=…` — в точке камеры. |
 | `-snd_diag` | Раз в 5 с писать в лог среду, микшер и частые звуки: `~ snd.env`, `~ snd.mix`, `~ snd.top` (см. `doc/modding_sound.md` §7). |
+| `-noui_rml` | Не поднимать новый интерфейс (RmlUi + QuickJS-ng, net747): ни шрифтов, ни движка JS. Сервер (`-headless`) его и так не поднимает. |
 | `-sound_constant_speed` | Звук не замедляется вместе с `time_factor`. |
 
 ## Окно, ввод, лог

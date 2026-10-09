@@ -17,6 +17,9 @@
 | `sse2neon` | DLTcollab/sse2neon | `f1bc16e` (1.9.1) |
 | `GameNetworkingSockets` | ValveSoftware/GameNetworkingSockets | `2cb93a0` |
 | `protobuf` | protocolbuffers/protobuf | `f0dc78d` |
+| `RmlUi` | mikke89/RmlUi | `6.3` (`ba95ffe`) — проект `rmlui-proj` (net747) |
+| `quickjs-ng` | quickjs-ng/quickjs | `v0.17.0` (`6d46d07`) — проект `quickjs-proj` |
+| `freetype` | freetype/freetype (зеркало GitLab freedesktop) | `VER-2-14-3` (`0a0221a`) — проект `freetype-proj`; лицензия FTL |
 
 Копии в репозитории (с правками или частью дерева — подмодуль не нужен): `DiligentCore` (правка net424,
 `DiligentCore/XRAY.md`), `DLSS` (`DLSS/XRAY.md`), `tracy` (правка OpenXRay в `TracyLua.hpp`), `ozz-animation`,

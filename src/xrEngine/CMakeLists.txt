@@ -433,6 +433,7 @@ target_link_libraries(xrEngine
     xrMaterialSystem
     xrCore
     xrSound
+    xrUI # net747 (U1): новый интерфейс
     xrParticles
     xrScriptEngine
     xrNetServer

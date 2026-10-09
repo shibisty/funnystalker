@@ -14,6 +14,9 @@ add_compile_options(${XRAY_DISABLE_WARNINGS})
 add_subdirectory(imgui-proj)
 add_subdirectory(ozz-proj) # net234: ozz-animation для xrAnimation
 add_subdirectory(jolt-proj) # net242: Jolt Physics для xrPhysics
+add_subdirectory(freetype-proj) # net747 (U1): FreeType для RmlUi
+add_subdirectory(quickjs-proj) # net747 (U1): QuickJS-ng для xrUI
+add_subdirectory(rmlui-proj) # net747 (U1): RmlUi для xrUI
 if (WIN32)
     add_subdirectory(diligent-proj) # net419 (B4): Diligent (D3D11) для xrRender_DG
 endif()

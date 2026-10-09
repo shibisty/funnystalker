@@ -32,4 +32,5 @@ add_subdirectory(xrPhysics)
 add_subdirectory(xrPhysics/jolt) # net242: мир физики на Jolt (P2)
 add_subdirectory(xrScriptEngine)
 add_subdirectory(xrSound)
+add_subdirectory(xrUI) # net747 (U1): RmlUi + QuickJS-ng
 add_subdirectory(xrTests) # net185
