@@ -1,0 +1,164 @@
+#include "stdafx.h"
+#include "Layers/xrRender/light.h"
+#include "Layers/xrRender/FBasicVisual.h"
+
+namespace xray::render::RENDER_NAMESPACE
+{
+smapvis::smapvis()
+{
+    invalidate();
+    frame_sleep = 0;
+}
+smapvis::~smapvis()
+{
+    // invalidate() reclaims the outstanding query; flushoccq() must not be used
+    // here - its frame check would silently drop it
+    invalidate();
+}
+void smapvis::reclaimoccq()
+{
+    if (!testQ_pending)
+        return;
+    RImplementation.occq_cancel(testQ_id);
+    testQ_pending = false;
+}
+void smapvis::invalidate()
+{
+    reclaimoccq();
+    state = state_counting;
+    testQ_V = 0;
+    frame_sleep = RHost().Frame().dwFrame + ps_r__LightSleepFrames;
+    invisible.clear();
+}
+void smapvis::begin()
+{
+    auto& dsgraph = RImplementation.get_context(id);
+    dsgraph.clear_Counters();
+    switch (state)
+    {
+    case state_counting:
+        // do nothing -> we just prepare for testing process
+        break;
+    case state_working:
+        // mark already known to be invisible visuals, set breakpoint
+        // a query left over from a frame whose result nobody read must go back
+        // to the pool before testQ_id is overwritten
+        reclaimoccq();
+        testQ_V = 0;
+        testQ_id = 0;
+        mark();
+        dsgraph.set_Feedback(this, test_current);
+        break;
+    case state_usingTC:
+        // just mark
+        mark();
+        break;
+    }
+}
+void smapvis::end()
+{
+    auto& dsgraph = RImplementation.get_context(id);
+
+    // Gather stats
+    u32 ts, td;
+    dsgraph.get_Counters(ts, td);
+    RImplementation.Stats.ic_total += ts;
+    dsgraph.set_Feedback(0, 0);
+
+    switch (state)
+    {
+    case state_counting:
+        // switch to 'working'
+        if (sleep())
+        {
+            test_count = ts;
+            test_current = 0;
+            state = state_working;
+        }
+        break;
+    case state_working:
+        // feedback should be called at this time -> clear feedback
+        // issue query
+        if (testQ_V)
+        {
+            RImplementation.occq_begin(testQ_id);
+            dsgraph.marker += 1;
+            dsgraph.insert_static(testQ_V);
+            dsgraph.render_graph(0);
+            RImplementation.occq_end(testQ_id);
+            testQ_pending = true;
+            testQ_frame = RHost().Frame().dwFrame + 1; // get result on next frame
+        }
+        break;
+    case state_usingTC:
+        // nothing to do
+        break;
+    }
+}
+
+void smapvis::flushoccq()
+{
+    // the tough part
+    if (!testQ_pending)
+        return;
+
+    const u32 frame = RHost().Frame().dwFrame;
+    if (testQ_frame > frame)
+        return; // the result is due later - keep waiting
+
+    // Past this point the query does not survive the call in any branch: either
+    // its result is read, or it goes back to the pool. Returning while it is
+    // still outstanding is what leaked one device object per abandoned query.
+    if ((testQ_frame != frame) || (state != state_working) || (!testQ_V))
+    {
+        reclaimoccq();
+        return;
+    }
+
+    const auto fragments = RImplementation.occq_get(testQ_id);
+    testQ_pending = false;
+    if (0 == fragments)
+    {
+        // this is invisible shadow-caster, register it
+        // next time we will not get this caster, so 'test_current' remains the same
+        invisible.push_back(testQ_V);
+        test_count--;
+    }
+    else
+    {
+        // this is visible shadow-caster, advance testing
+        test_current++;
+    }
+
+    testQ_V = 0;
+
+    if (test_current == test_count)
+    {
+        // we are at the end of list
+        if (state == state_working)
+            state = state_usingTC;
+    }
+}
+void smapvis::resetoccq()
+{
+    if (testQ_frame == (RHost().Frame().dwFrame + 1))
+        testQ_frame--;
+    flushoccq();
+}
+
+void smapvis::mark()
+{
+    auto& dsgraph = RImplementation.get_context(id);
+    RImplementation.Stats.ic_culled += invisible.size();
+    u32 marker = dsgraph.marker + 1; // we are called befor marker increment
+    for (u32 it = 0; it < invisible.size(); it++)
+        invisible[it]->vis.marker[id] = marker; // this effectively disables processing
+}
+
+void smapvis::rfeedback_static(dxRender_Visual* V)
+{
+    testQ_V = V;
+    auto& dsgraph = RImplementation.get_context(id);
+    dsgraph.set_Feedback(0, 0);
+}
+} // namespace xray::render::RENDER_NAMESPACE

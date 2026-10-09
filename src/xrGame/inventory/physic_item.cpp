@@ -1,0 +1,162 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: physic_item.cpp
+//	Created 	: 11.02.2004
+//  Modified 	: 11.02.2004
+//	Author		: Dmitriy Iassenev
+//	Description : Physic item
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "physic_item.h"
+#include "xrPhysics/PhysicsShell.h"
+#include "xrServer_Objects.h"
+#include "Include/xrRender/RenderVisual.h"
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "Include/xrRender/Kinematics.h"
+#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
+    if (x > y)                                      \
+        if (x > z)                                  \
+        {                                           \
+            inst_x;                                 \
+        }                                           \
+        else                                        \
+        {                                           \
+            inst_z;                                 \
+        }                                           \
+    else if (y > z)                                 \
+    {                                               \
+        inst_y;                                     \
+    }                                               \
+    else                                            \
+    {                                               \
+        inst_z;                                     \
+    }
+
+CPhysicItem::CPhysicItem() { init(); }
+CPhysicItem::~CPhysicItem() { xr_delete(m_pPhysicsShell); }
+void CPhysicItem::init() { m_pPhysicsShell = 0; }
+void CPhysicItem::reinit()
+{
+    inherited::reinit();
+    m_ready_to_destroy = false;
+}
+
+void CPhysicItem::Load(LPCSTR section) { inherited::Load(section); }
+void CPhysicItem::reload(LPCSTR section) { inherited::reload(section); }
+void CPhysicItem::OnH_B_Independent(bool just_before_destroy)
+{
+    inherited::OnH_B_Independent(just_before_destroy);
+
+    if (m_ready_to_destroy)
+        return;
+
+    setVisible(TRUE);
+    setEnabled(TRUE);
+
+    if (!just_before_destroy)
+        activate_physic_shell();
+}
+
+void CPhysicItem::OnH_B_Chield()
+{
+    inherited::OnH_B_Chield();
+
+    setVisible(FALSE);
+    setEnabled(FALSE);
+
+    inherited::deactivate_physics_shell();
+}
+
+bool CPhysicItem::net_Spawn(CSE_Abstract* DC)
+{
+    if (!inherited::net_Spawn(DC))
+        return (FALSE);
+    IKinematics* pK = smart_cast<IKinematics*>(Visual());
+    pK->CalculateBones_Invalidate();
+    pK->CalculateBones(TRUE);
+    CSE_Abstract* abstract = (CSE_Abstract*)DC;
+    if (0xffff == abstract->ID_Parent)
+    {
+        if (!PPhysicsShell())
+            setup_physic_shell();
+        // else processing_deactivate();//.
+    }
+
+    setVisible(TRUE);
+    setEnabled(TRUE);
+
+    return (TRUE);
+}
+
+void CPhysicItem::net_Destroy() { inherited::net_Destroy(); }
+void CPhysicItem::UpdateCL()
+{
+    //	if (!xr_strcmp("bolt",cName()))
+    //		Log					("--- B - CBolt",renderable.xform);
+    if (!H_Parent() && m_pPhysicsShell && m_pPhysicsShell->isActive())
+        m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
+    //	if (!xr_strcmp("bolt",cName()))
+    //		Log						("--- C - CBolt",renderable.xform);
+    inherited::UpdateCL();
+    //	if (!xr_strcmp("bolt",cName()))
+    //		Log						("--- D - CBolt",renderable.xform);
+}
+
+void CPhysicItem::activate_physic_shell()
+{
+    IGameObject* object = smart_cast<IGameObject*>(H_Parent());
+    R_ASSERT(object);
+
+    // net125: предмет при выбросе копирует матрицу владельца и по ней строит
+    // физический шелл. Если матрица владельца битая (NaN), NaN уходит в ODE,
+    // коллбек кости возвращает NaN и вылетает R_ASSERT2 "callback kils bone
+    // matrix" в CKinematics::CLBone (SkeletonRigid.cpp:223). Поймано на
+    // клиенте в net_Stop -> ClearAllObjects: там сбрасывается ВЕСЬ инвентарь,
+    // и каждый предмет наследует матрицу владельца. Битую не берём и
+    // сообщаем, от кого она пришла.
+    if (_valid(object->XFORM()))
+        XFORM().set(object->XFORM());
+    else
+    {
+        static u32 s_reported = 0;
+        if (s_reported < 8)
+        {
+            ++s_reported;
+            Msg("! net125: [%d][%s] не берёт битую матрицу владельца [%d][%s]; своя матрица %s", ID(),
+                cName().c_str(), object->ID(), object->cName().c_str(),
+                _valid(XFORM()) ? "валидна" : "тоже битая");
+        }
+        if (!_valid(XFORM()))
+            XFORM().identity();
+    }
+
+    inherited::activate_physic_shell();
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    if (K)
+    {
+        K->CalculateBones_Invalidate();
+        K->CalculateBones(TRUE);
+    }
+    /// m_pPhysicsShell->Update		();
+}
+
+void CPhysicItem::setup_physic_shell()
+{
+    inherited::setup_physic_shell();
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    if (K)
+    {
+        K->CalculateBones_Invalidate();
+        K->CalculateBones(TRUE);
+    }
+
+    // m_pPhysicsShell->Update		();
+}
+
+// net739 (P9.2): create_box_physic_shell/create_box2sphere_physic_shell (ручные оболочки ODE) убраны - не вызывались
+
+void CPhysicItem::create_physic_shell()
+{
+    /// create_box_physic_shell();
+    inherited::create_physic_shell();
+}

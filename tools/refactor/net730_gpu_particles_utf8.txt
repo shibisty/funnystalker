@@ -1,0 +1,231 @@
+; net725 (F4.1, doc/fx_plan.md): GPU-частицы DG - виды и классы материалов попаданий пуль.
+; Перечитывается на ходу (раз в секунду по дате файла) - правка видна без перезапуска. Нет файла - те же значения
+; встроены в рендер.
+[gpu_particles]
+; классы по порядку (до 7): материал попадания - первый класс, в чьём materials есть часть имени материала
+classes = metal, wood, earth, stone
+; материалы без частиц (проверяются первыми; для них - старые частицы игры)
+exclude = glass, water, flesh, cloth, fabric, bush, grass, dead
+
+; emit - до трёх видов: вид:число (число - на пулю обычного размера; крупный след - до x4, dg_impact - множитель)
+[class_metal]
+materials = metal, iron, steel, tin, pipe, setka, barrel, car_cabine
+emit = spark:14, smoke:2
+
+[class_wood]
+materials = wood, tree, board
+emit = splinter:8, dust:3
+
+[class_earth]
+materials = earth, dirt, sand, gravel, mud, ground, soil
+emit = clod:12, edust:6
+
+[class_stone]
+materials = concrete, brick, stone, plaster, stucco, tile, cement, asphalt, rock, shifer
+emit = chip:10, dust:5
+
+; Вид (до 14). Поля (все необязательны):
+;   shape       - streak (штрих по скорости), puff (клуб), diamond (ромб, вертится), flame (язык пламени)
+;   color       - r, g, b (альбедо; у светящихся - цвет излучения)
+;   life        - мин, макс, с          size   - мин, макс, м (радиус)
+;   gravity     - м/с^2                  drag   - сопротивление, 1/с      buoyancy - всплытие, м/с^2
+;   grow        - клуб растёт во столько раз за жизнь; у ромба - вытянутость (щепка)
+;   restitution - доля нормальной скорости при отскоке; < 0 - без столкновений с кадром
+;   friction    - доля касательной скорости при отскоке        bounces - отскоков, потом лежит до конца срока
+;   emissive    - свечение (0 - освещается светом сцены; > 0 - светится, к концу краснеет, рисуется прибавкой)
+;   cone        - разлёт: cos наибольшего угла от оси (1 - строго по оси, 0 - полусфера)
+;   speed       - мин, макс, м/с        jitter - случайная добавка скорости, м/с
+;   opacity     - непрозрачность        smear  - смаз штриха, с       offset - рождение над поверхностью, м
+;   spin        - вращение ромба (0 - нет, 1 - обычное)
+;   haze        - марево над частицей (net730; 0 - нет)
+[kind_chip]
+shape = diamond
+color = 0.42, 0.40, 0.37
+life = 1.5, 3.0
+size = 0.004, 0.012
+gravity = 9.8
+drag = 0.2
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.3
+speed = 1.5, 4.5
+offset = 0.01
+
+[kind_dust]
+shape = puff
+color = 0.50, 0.47, 0.43
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.04
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+[kind_spark]
+shape = streak
+color = 1.0, 0.75, 0.35
+life = 0.25, 0.6
+size = 0.0012, 0.0012
+gravity = 9.8
+drag = 0.6
+restitution = 0.35
+friction = 0.6
+bounces = 4
+emissive = 8
+cone = 0.1
+speed = 3.0, 8.0
+smear = 0.03
+offset = 0.01
+
+[kind_splinter]
+shape = diamond
+color = 0.50, 0.37, 0.22
+life = 1.5, 3.0
+size = 0.004, 0.01
+gravity = 9.8
+drag = 0.2
+grow = 3
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.3
+speed = 1.0, 3.0
+offset = 0.01
+
+[kind_clod]
+shape = diamond
+color = 0.22, 0.18, 0.13
+life = 1.5, 3.0
+size = 0.006, 0.02
+gravity = 9.8
+drag = 0.2
+restitution = 0.25
+friction = 0.6
+bounces = 4
+cone = 0.4
+speed = 1.0, 3.5
+offset = 0.01
+
+[kind_edust]
+shape = puff
+color = 0.38, 0.32, 0.25
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.04
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+[kind_smoke]
+shape = puff
+color = 0.45, 0.45, 0.45
+life = 2.0, 4.0
+size = 0.06, 0.12
+gravity = 0
+drag = 2.5
+buoyancy = 0.15
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.4
+opacity = 0.3
+offset = 0.04
+
+; net729 (A3): дым и пар разных источников - для постоянных источников (огонь, бочки, пар)
+[kind_smoke_black]
+shape = puff
+color = 0.07, 0.065, 0.06
+life = 4.0, 7.0
+size = 0.15, 0.3
+gravity = 0
+drag = 1.2
+buoyancy = 0.6
+grow = 8
+restitution = -1
+cone = 0.85
+speed = 0.6, 1.2
+jitter = 0.3
+opacity = 0.55
+offset = 0.05
+
+[kind_smoke_wood]
+shape = puff
+color = 0.32, 0.31, 0.30
+life = 4.0, 7.0
+size = 0.12, 0.25
+gravity = 0
+drag = 1.2
+buoyancy = 0.45
+grow = 8
+restitution = -1
+cone = 0.85
+speed = 0.5, 1.0
+jitter = 0.3
+opacity = 0.35
+offset = 0.05
+
+[kind_steam]
+shape = puff
+color = 0.85, 0.86, 0.88
+life = 1.5, 3.0
+size = 0.08, 0.15
+gravity = 0
+drag = 2.0
+buoyancy = 0.5
+grow = 6
+restitution = -1
+cone = 0.9
+speed = 0.4, 0.9
+jitter = 0.2
+opacity = 0.22
+offset = 0.03
+
+; net730 (A4): пламя - shape = flame (язык, цвет по температуре, рисуется прибавкой), emissive - яркость,
+; grow - длина языка в размерах, haze - марево над частицей (дрожание воздуха)
+[kind_flame]
+shape = flame
+color = 1.0, 0.8, 0.55
+life = 0.35, 0.8
+size = 0.06, 0.12
+gravity = 0
+drag = 3
+buoyancy = 4
+grow = 2.5
+restitution = -1
+emissive = 6
+cone = 0.9
+speed = 0.3, 0.8
+jitter = 0.2
+offset = 0.02
+haze = 1.0
+
+[kind_flame_small]
+shape = flame
+color = 1.0, 0.8, 0.55
+life = 0.25, 0.5
+size = 0.02, 0.04
+gravity = 0
+drag = 3
+buoyancy = 3
+grow = 2.5
+restitution = -1
+emissive = 5
+cone = 0.9
+speed = 0.2, 0.5
+jitter = 0.1
+offset = 0.01
+haze = 0.5

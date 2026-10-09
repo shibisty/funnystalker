@@ -1,0 +1,22 @@
+// net720 (F4.0): брызги дождя - GPU-частицы (рождение по карте дождя, движение, касание глубины кадра), после TAA
+struct SplashInputs
+{
+    ID3D11Resource* color{}; // кадр (после TAA и растяжки)
+    ID3D11Resource* position{}; // rt_Position (z вида)
+    ID3D11Resource* rain_map{}; // rt_smap_rain (вид сверху); nullptr - не рождать (частицы доигрывают)
+    float rain_proj[12]{}; // мир -> карта дождя (uv, глубина), 3 строки
+    float proj[2]{};
+    float inv_view[12]{};
+    float cam[3]{};
+    float view_dir[3]{};
+    float time{}, dt{};
+    float rain{}; // сила дождя сейчас 0..1
+    float rate{60.f}; // dg_splash_rate - брызг на м² в с при полном дожде
+    float distance{18.f}; // dg_splash_dist, м
+    float strength{1.f}; // dg_splash
+    float size{1.f}; // dg_splash_size
+    int debug{};
+    float fog_near{0.5f}, fog_k{}; // сетка тумана (свет частиц net718)
+    float fallback[3]{}; // свет без сетки
+};
+bool splash(const SplashInputs& in);

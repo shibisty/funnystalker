@@ -1,0 +1,317 @@
+#include "common.h"
+
+struct         v2p
+{
+	float4	factor	: COLOR0;        // for SM3 - factor.rgb - tonemap-prescaled
+	float3	tc0		: TEXCOORD0;
+	float3	tc1		: TEXCOORD1;
+	float3	dir		: TEXCOORD2;	// net537
+	float4	hpos	: SV_Position;	// net549: пиксель - облака DG в доле разрешения экрана
+};
+struct        _out
+{
+	float4	low		: SV_Target0;
+	float4	high	: SV_Target1;
+};
+
+
+TextureCube	s_sky0	:register(t0);
+TextureCube	s_sky1	:register(t1);
+
+#include "dg_sky.h" // net541: атмосфера - общая с туманом сборки 1
+
+// net549: объёмные облака DG (dg_passes.cpp, clouds): rgb - свет в единицах таблицы вида, a - пропускание
+Texture2D	s_dg_clouds;
+// net583: эпиполярные лучи солнца на небе (лучи сквозь листву и края зданий против неба)
+Texture2D	s_dg_epi;
+uniform float4	dg_epi;
+uniform float4	dg_clouds;		// x - сила (0 - нет облаков этого кадра); net588: y - сила рисунка, z - ячейка (км), w - высота (км)
+uniform float4	dg_clouds2;		// net588: xy - сдвиг облаков ветром (км, по модулю 48), z - период рисунка (ячеек на 48 км)
+uniform float4	screen_res;		// x, y - размер цели, zw - 1/размер
+// net641: холмы, нарисованные в кубах неба погоды ЗП у горизонта, - атмосфера и облака DG их закрывали
+// («облака натянуты на холмы»). x - сила маски (0 - выкл), y - отладка (маска пурпурным)
+uniform float4	dg_sky_land;
+// net556: луна - dg_moon: xyz на луну, w яркость (0 - нет); dg_moon_sun: xyz на солнце (фаза), w угловой радиус
+uniform float4	dg_moon;
+uniform float4	dg_moon_sun;
+// net591: текстура луны (textures/sky/dg_moon.dds, 1024, мипы) - альбедо видимой стороны, север вверх; за диском - среднее
+Texture2D	s_dg_moon;
+
+// net557: звёзды - каталог Hipparcos до 6,5^m (dg_passes.cpp, stars): s_dg_stars - строка 2k: xyz экватора J2000 и
+// величина, 2k+1: цвет; s_dg_star_cells - куб 24x24 на грань в экваториальных: начало << 12 | число
+Texture2D		s_dg_stars;
+Texture2D<uint>	s_dg_star_cells;
+uniform float4	dg_stars_m0;	// столбцы поворота экватор -> мир
+uniform float4	dg_stars_m1;
+uniform float4	dg_stars_m2;
+uniform float4	dg_stars_p;		// x - радиан на пиксель, y - яркость (0 - нет), z - время
+
+static const int DG_STAR_CELLS = 24;
+
+uint dg_star_face( float3 e, out float2 uv )
+{
+	const float3 a = abs( e );
+	if ( a.x >= a.y && a.x >= a.z ) { uv = e.yz / a.x; return e.x > 0 ? 0 : 1; }
+	if ( a.y >= a.z ) { uv = e.xz / a.y; return e.y > 0 ? 2 : 3; }
+	uv = e.xy / a.z; return e.z > 0 ? 4 : 5;
+}
+
+// d - направление в мире; итог - свет звёзд в гамме неба (линейный поток -> ^(1/2,2): тусклые видны как на деле)
+float3 dg_stars( float3 d )
+{
+	const float3 e = float3( dot( dg_stars_m0.xyz, d ), dot( dg_stars_m1.xyz, d ), dot( dg_stars_m2.xyz, d ) );
+	float2 uv;
+	const uint face = dg_star_face( e, uv );
+	const int2 c = clamp( int2( ( uv * 0.5 + 0.5 ) * DG_STAR_CELLS ), 0, DG_STAR_CELLS - 1 );
+	const float pix = max( dg_stars_p.x, 1e-6 );
+	// у горизонта - толща воздуха: гаснут и мерцают
+	const float up = saturate( d.y );
+	const float airmass = 1.0 / max( up + 0.025, 0.05 );
+	const float ext = exp( -0.25 * ( airmass - 1.0 ) );
+	float3 sum = 0;
+	[loop] for ( int j = -1; j <= 1; ++j )
+	[loop] for ( int i = -1; i <= 1; ++i )
+	{
+		const int2 cc = c + int2( i, j );
+		if ( any( cc < 0 ) || any( cc >= DG_STAR_CELLS ) )
+			continue;
+		const uint packed = s_dg_star_cells.Load( int3( cc.x, int( face ) * DG_STAR_CELLS + cc.y, 0 ) );
+		const uint first = packed >> 12, count = packed & 4095u;
+		[loop] for ( uint k = 0; k < count; ++k )
+		{
+			const uint idx = first + k;
+			const int2 t = int2( idx % 1024u, ( idx / 1024u ) * 2u );
+			const float4 s = s_dg_stars.Load( int3( t, 0 ) );
+			// хорда вместо угла: 1 - dot на угле в пиксель ниже точности float
+			const float r = length( e - s.xyz ) / pix;	// пикселей
+			if ( r > 3.0 )
+				continue;
+			const float flux = exp2( -0.4 * 3.3219281 * s.w );	// 10^(-0,4 m)
+			const float tw = 1.0 + 0.35 * ( 1.0 - up ) * sin( dg_stars_p.z * ( 7.0 + frac( s.x * 913.7 ) * 9.0 ) + s.y * 517.3 );
+			const float sigma = 0.55 + 0.25 * saturate( 1.5 - s.w * 0.5 );	// яркие - чуть крупнее
+			const float psf = exp( -r * r / ( 2.0 * sigma * sigma ) );
+			const float3 col = s_dg_stars.Load( int3( t.x, t.y + 1, 0 ) ).rgb;
+			sum += col * flux * psf * tw;
+		}
+	}
+	return pow( max( sum * ext, 0.0 ), 1.0 / 2.2 ) * dg_stars_p.y * 0.35;
+}
+
+// net557: линии созвездий (dg_stars_lines 1, разбор) - отрезки дуг больших кругов: расстояние до круга в пикселях,
+// внутри отрезка - линия ~1,5 пикселя. Перебор всех ~740 отрезков - только для разбора
+float3 dg_star_lines( float3 d )
+{
+	const float3 e = float3( dot( dg_stars_m0.xyz, d ), dot( dg_stars_m1.xyz, d ), dot( dg_stars_m2.xyz, d ) );
+	const float pix = max( dg_stars_p.x, 1e-6 );
+	const uint row0 = uint( dg_stars_m0.w ), n = uint( dg_stars_m1.w );
+	float a = 0;
+	[loop] for ( uint s = 0; s < n; ++s )
+	{
+		const uint t = s * 2u;
+		const float3 p0 = s_dg_stars.Load( int3( t % 1024u, row0 + t / 1024u, 0 ) ).xyz;
+		const float3 p1 = s_dg_stars.Load( int3( ( t + 1u ) % 1024u, row0 + ( t + 1u ) / 1024u, 0 ) ).xyz;
+		const float3 nrm = normalize( cross( p0, p1 ) );
+		const float dist = abs( dot( e, nrm ) ) / pix;
+		if ( dist > 2.0 || dot( e, p0 + p1 ) <= 0.0 )
+			continue;
+		if ( dot( cross( p0, e ), nrm ) < 0.0 || dot( cross( e, p1 ), nrm ) < 0.0 )
+			continue;
+		a = max( a, saturate( 1.5 - dist ) );
+	}
+	return float3( 0.25, 0.45, 0.8 ) * a * 0.5;
+}
+
+// диск луны с фазой (освещена сторона к солнцу), тёмные «моря», мягкий край и ореол; a - доля диска (закрывает фон)
+float4 dg_moon_disc( float3 d )
+{
+	const float3 M = normalize( dg_moon.xyz );
+	const float r = dg_moon_sun.w;
+	const float c = dot( d, M );
+	if ( c < 0.9 )
+		return 0;
+	const float3 R = normalize( cross( abs( M.y ) < 0.99 ? float3( 0, 1, 0 ) : float3( 1, 0, 0 ), M ) );
+	const float3 U = cross( M, R );
+	const float2 p = float2( dot( d, R ), dot( d, U ) ) / r;
+	const float q = dot( p, p );
+	const float3 S = normalize( dg_moon_sun.xyz );
+	const float phase = 0.5 + 0.5 * dot( S, -M );	// освещённая доля
+	// ореол рассеяния вокруг (по фазе)
+	const float ang = sqrt( max( 2.0 * ( 1.0 - c ), 0.0 ) ) / r;	// в радиусах диска
+	float3 col = float3( 0.80, 0.86, 1.0 ) * exp( -ang * 0.35 ) * 0.03 * phase;
+	float a = 0;
+	if ( q < 1.0 )
+	{
+		const float z = sqrt( 1.0 - q );
+		const float3 n = normalize( R * p.x + U * p.y - M * z );
+		const float lit = saturate( dot( n, S ) );
+		// net591: альбедо - из текстуры (было - «моря» синусами); мип - по размеру диска в пикселях (dg_stars_p.x - радиан на
+		// пиксель): текселей на пиксель = 1024 * пиксель / диаметр
+		const float lod = log2( max( 1024.0 * max( dg_stars_p.x, 1e-6 ) / ( 2.0 * r ), 1.0 ) );
+		const float albedo = s_dg_moon.SampleLevel( smp_base, float2( p.x, -p.y ) * 0.5 + 0.5, lod ).r * 1.4;
+		a = smoothstep( 1.0, 0.85, sqrt( q ) );
+		// net592: диск без пересвета - ночью экспозиция высокая, светлое место диска уходило в белый: пик (освещённое
+		// светлое) после экспозиции - не выше 2 линейно (AgX - ещё с градацией), рисунок морей виден; днём (экспозиция ниже)
+		// - как было
+		const float E = dg_tonemap.x > 0.5 ? max( dg_tonemap.y, 1e-4 ) : 1.0;
+		const float peak = 1.4 * max( dg_moon.w, 1e-4 );
+		const float k = min( 1.0, pow( 2.0 / E, 1.0 / 2.2 ) / peak );
+		col += float3( 1.0, 0.97, 0.92 ) * ( lit * albedo + 0.01 ) * k;	// + пепельный свет
+	}
+	return float4( col * dg_moon.w, a );
+}
+
+// net588: рисунок облаков - мелкий узор «клубов» в полном разрешении экрана поверх облаков DG (их разрешение - доля
+// экрана, внутри облака плавный ход света без рисунка). Свет: выпуклые доли светлее, швы темнее; край: узор двигает
+// границу (рваный чёткий край). Октавы мельче пикселя гаснут, у горизонта рисунка нет.
+// net595: узор - не на плоскости высоты облаков (под углом к горизонту плоскость сжимается по вертикали: клубы
+// вытягивались в горизонтальные полосы), а 3D-шум на сфере направлений: клуб одинаков по ширине и высоте под любым
+// углом. Размер клуба в угле = ячейка / дальность до слоя; дальность по пикселям меняется - частоты по октавам
+// (степени 2), между соседними - плавное смешение (внутри полосы частота постоянна - без искажения). Сдвиг ветра
+// облаков - сдвиг области шума (плывёт с ними), период по x и z - 48 км (как сдвиг)
+float dg_pat_hash( float3 i ) { return frac( sin( dot( i, float3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+
+float dg_pat_noise( float3 p, float per )
+{
+	const float3 i = floor( p ), f = p - i;
+	const float3 u = f * f * ( 3.0 - 2.0 * f );
+	float3 i0 = i, i1 = i + 1.0;
+	i0.xz -= per * floor( i0.xz / per );
+	i1.xz -= per * floor( i1.xz / per );
+	const float a = dg_pat_hash( float3( i0.x, i0.y, i0.z ) ), b = dg_pat_hash( float3( i1.x, i0.y, i0.z ) );
+	const float c = dg_pat_hash( float3( i0.x, i1.y, i0.z ) ), d = dg_pat_hash( float3( i1.x, i1.y, i0.z ) );
+	const float e = dg_pat_hash( float3( i0.x, i0.y, i1.z ) ), g = dg_pat_hash( float3( i1.x, i0.y, i1.z ) );
+	const float h = dg_pat_hash( float3( i0.x, i1.y, i1.z ) ), j = dg_pat_hash( float3( i1.x, i1.y, i1.z ) );
+	return lerp( lerp( lerp( a, b, u.x ), lerp( c, d, u.x ), u.y ), lerp( lerp( e, g, u.x ), lerp( h, j, u.x ), u.y ), u.z );
+}
+
+// -0,5..0,5: «клубы» (1 - |2n - 1|) по октавам; px - пиксель в ячейках основной октавы
+float dg_pat( float3 p, float per, float px )
+{
+	float s = 0, w = 0.5, norm = 0;
+	[unroll] for ( int k = 0; k < 5; ++k )
+	{
+		const float fade = saturate( 1.5 - px * 2.0 );
+		const float n = 1.0 - abs( 2.0 * dg_pat_noise( p, per ) - 1.0 );
+		s += ( n - 0.55 ) * w * fade;
+		norm += w;
+		// целый сдвиг между октавами - период сохраняется
+		p = p * 2.0 + float3( 17.0, 5.0, 31.0 );
+		per *= 2.0;
+		px *= 2.0;
+		w *= 0.55;
+	}
+	return s / norm;
+}
+
+float4 dg_clouds_sample( float2 hpos, float3 dir )
+{
+	float4 cl = s_dg_clouds.SampleLevel( smp_rtlinear, hpos * screen_res.zw, 0 );
+	cl = lerp( float4( 0, 0, 0, 1 ), cl, saturate( dg_clouds.x ) );
+	const float3 d = normalize( dir );
+	const float cell = max( dg_clouds.z, 0.01 );
+	// угол пикселя (рад) - производные вне ветвления
+	const float pix = max( length( ddx( d ) ), length( ddy( d ) ) );
+	// частота на сфере: дальность до слоя / ячейка; две соседние степени 2 и доля между ними
+	const float range = dg_clouds.w / max( d.y, 0.05 );
+	const float lf = log2( max( range / cell, 1.0 ) );
+	const float f0 = exp2( floor( lf ) ), t = frac( lf );
+	const float3 wind = float3( dg_clouds2.x, 0.0, dg_clouds2.y ) / cell;
+	const float k = dg_clouds.y * saturate( ( d.y - 0.01 ) * 20.0 );
+	if ( k > 0.0 )
+	{
+		const float per = max( dg_clouds2.z, 1.0 );
+		const float n0 = dg_pat( d * f0 + wind, per, pix * f0 );
+		const float n1 = dg_pat( d * ( 2.0 * f0 ) + wind, per, pix * 2.0 * f0 );
+		// смешение частот: середина полосы - доля обеих, контраст не проседает (нормировка по энергии)
+		const float n = ( n0 * ( 1.0 - t ) + n1 * t ) / max( sqrt( ( 1.0 - t ) * ( 1.0 - t ) + t * t ), 0.5 );
+		const float o = cl.a, body = 1.0 - o;
+		const float a2 = saturate( o - n * k * 4.0 * o * body * 0.9 );
+		cl.rgb *= ( 1.0 - a2 ) / max( body, 1e-3 ) * max( 1.0 + n * k * 0.8 * body, 0.0 );
+		cl.a = a2;
+	}
+	return cl;
+}
+
+// net641: маска «земли в кубе»: у горизонта пиксель куба темнее неба над ним (на 0,12 выше) и менее синий - это
+// нарисованный холм/лес, не небо. Выше 0,2 и ниже -0,02 - нет
+float dg_land_mask( float3 tc0, float3 tc1, float w, float3 d )
+{
+	if ( dg_sky_land.x <= 0.0 || d.y > 0.2 || d.y < -0.02 )
+		return 0.0;
+	const float3 u0 = normalize( tc0 ) + float3( 0, 0.12, 0 );
+	const float3 u1 = normalize( tc1 ) + float3( 0, 0.12, 0 );
+	const float3 a = lerp( s_sky0.SampleLevel( smp_rtlinear, tc0, 0 ), s_sky1.SampleLevel( smp_rtlinear, tc1, 0 ), w );
+	const float3 b = lerp( s_sky0.SampleLevel( smp_rtlinear, u0, 0 ), s_sky1.SampleLevel( smp_rtlinear, u1, 0 ), w );
+	const float la = dot( a, float3( 0.3, 0.59, 0.11 ) ), lb = dot( b, float3( 0.3, 0.59, 0.11 ) );
+	const float darker = saturate( ( lb - la ) / max( lb, 1e-3 ) * 5.0 - 0.5 );
+	const float ba = a.b / max( a.r + a.g + a.b, 1e-3 ), bb = b.b / max( b.r + b.g + b.b, 1e-3 );
+	const float warm = saturate( ( bb - ba ) * 15.0 );
+	return saturate( darker * warm * 2.0 ) * saturate( ( 0.2 - d.y ) / 0.08 ) * saturate( dg_sky_land.x );
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Pixel
+_out main( v2p I )
+{
+//        float3         	s0  	= texCUBE        (s_sky0,I.tc0);
+//        float3         	s1      = texCUBE        (s_sky1,I.tc1);
+	float3	s0		= s_sky0.Sample( smp_rtlinear, I.tc0 );
+	float3	s1		= s_sky1.Sample( smp_rtlinear, I.tc1 );
+	float3	sky		= I.factor*lerp( s0, s1, I.factor.w );
+			sky		*= 0.33f;
+	// net588: облака DG (с рисунком) - один раз на пиксель
+	float4	cls		= float4( 0, 0, 0, 1 );
+	if ( dg_sky_on() && dg_clouds.x > 0.001 )
+		cls = dg_clouds_sample( I.hpos.xy, I.dir );
+	// net537: доля физической атмосферы - яркость по тонмапу и цвету неба погоды (factor), солнцу погоды (dg_sky_p.x)
+	if ( dg_sky_on() )
+	{
+		float3 atm = dg_atmosphere( I.dir );
+		if ( dg_clouds.x > 0.001 )
+		{
+			// облака поверх атмосферы: за облаком её видно на пропускание, свет облака - в тех же единицах
+			atm = atm * cls.a + cls.rgb;
+		}
+		atm *= dg_sky_p.x * dot( I.factor.rgb, 1.0 / 3.0 ) * 0.33;
+		// net538: разбор - NaN/Inf пурпурным (иначе он гасит экспозицию и весь кадр)
+		if ( any( isnan( atm ) ) || any( isinf( atm ) ) || dot( I.dir, I.dir ) < 1e-8 )
+			atm = float3( 0.3, 0.0, 0.3 );
+		// net641: нарисованная в кубе земля - остаётся кубом (облака и атмосфера её не закрывают)
+		const float land = dg_land_mask( I.tc0, I.tc1, I.factor.w, I.dir );
+		sky = lerp( sky, atm, dg_sky.w * ( 1.0 - land ) );
+		if ( dg_sky_land.y > 0.5 )
+			sky = lerp( sky, float3( 1, 0, 1 ), land );
+	}
+
+	// net556: луна, net557: звёзды - поверх ночного неба, за облаками DG
+	if ( dg_moon.w > 0.0 || dg_stars_p.y > 0.0 || dg_stars_m2.w > 0.5 )
+	{
+		const float3 d = normalize( I.dir );
+		float T = 1.0;
+		if ( dg_sky_on() && dg_clouds.x > 0.001 )
+			T = lerp( 1.0, cls.a, dg_sky.w );
+		float3 add = 0;
+		if ( dg_stars_p.y > 0.0 && d.y > -0.02 )
+			add += dg_stars( d );
+		if ( dg_stars_m2.w > 0.5 )
+			add += dg_star_lines( d );
+		// небо (воздух) - перед луной: свет диска прибавляется, тёмная сторона не «вырезает» дневное небо
+		if ( dg_moon.w > 0.0 )
+			add += dg_moon_disc( d ).rgb;
+		sky += add * T;
+	}
+
+	// net583: лучи солнца - и на небе (свет воздуха до дальности неба)
+	if ( dg_epi.x > 0.5 )
+		sky += s_dg_epi.SampleLevel( smp_rtlinear, I.hpos.xy * screen_res.zw, 0 ).rgb;
+
+	// final tone-mapping
+	_out			o;
+
+	o.low        	=		sky.xyzz		;
+	if ( dg_tonemap.x > 0.5 )
+		o.low.rgb	=		dg_tone( sky );	// net472: небо - той же кривой, что сцена
+	o.high        	=		o.low/def_hdr	;
+
+	return        	o;
+}

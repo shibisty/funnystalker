@@ -1,0 +1,43 @@
+# net174 (I1): сборка форка. Вместо унаследованного от OpenXRay cibuild.yml
+# (~50 заданий: msbuild x64/x86 в 4 конфигурациях, CMake под Linux/macOS/BSD,
+# Flatpak) - одна сборка Windows x64 Release тем же путём, каким собирается
+# игра: engine.sln. net176: GNS и protobuf - проекты решения, отдельного шага
+# зависимостей нет.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows Release x64
+    # Закреплено: движок собирается VS 2022 (v143).
+    runs-on: windows-2022
+    timeout-minutes: 150
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore src\engine.sln
+
+      - name: Build engine.sln
+        run: msbuild src\engine.sln /m /nologo /v:minimal /p:Configuration=Release /p:Platform=x64
+
+      # net185 (R0): модульные тесты doctest (src/xrTests). Код возврата
+      # ненулевой при любом упавшем CHECK.
+      - name: Unit tests
+        run: bin\x64\Release\xrTests.exe --no-colors --duration=false

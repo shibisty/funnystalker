@@ -1,0 +1,135 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- net176 (I2): protobuf 21.12 (libprotobuf, полная - GNS пользуется
+       рефлексией) собирается вместе с engine.sln, а не отдельным скриптом.
+       Список файлов - тот же, что у libprotobuf.vcxproj, сгенерированного
+       CMake протобафа 21.12 (cmake/libprotobuf.cmake). -->
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7A3E5C21-4B8D-4F6A-9E12-3C5D7B9A1F01}</ProjectGuid>
+    <RootNamespace>libprotobuf</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <!-- 08.10: unity-сборка CI (GITHUB_ACTIONS) ломает проект: одноимённые static/макросы в разных .cpp -->
+    <EnableUnitySupport>false</EnableUnitySupport>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\src\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <!-- Сторонний код собирается так же, как его собирал CMake: C++17, без
+           /permissive- и без /fp:fast движка. -->
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(xrExternals)protobuf\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\protobuf\src\google\protobuf\any_lite.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\arena.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\arenastring.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\arenaz_sampler.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\extension_set.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_enum_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_message_tctable_lite.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_message_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\implicit_weak_message.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\inlined_string_field.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\coded_stream.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\io_win32.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\strtod.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\zero_copy_stream.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\zero_copy_stream_impl.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\zero_copy_stream_impl_lite.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\map.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\message_lite.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\parse_context.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\repeated_field.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\repeated_ptr_field.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\bytestream.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\common.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\int128.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\status.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\statusor.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\stringpiece.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\stringprintf.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\structurally_valid.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\strutil.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\time.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\wire_format_lite.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\any.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\any.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\api.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\compiler\importer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\compiler\parser.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\descriptor.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\descriptor.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\descriptor_database.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\duration.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\dynamic_message.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\empty.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\extension_set_heavy.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\field_mask.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_message_bases.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_message_reflection.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\generated_message_tctable_full.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\gzip_stream.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\printer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\io\tokenizer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\map_field.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\message.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\reflection_ops.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\service.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\source_context.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\struct.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\stubs\substitute.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\text_format.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\timestamp.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\type.pb.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\unknown_field_set.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\delimited_message_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\field_comparator.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\field_mask_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\datapiece.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\default_value_objectwriter.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\error_listener.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\field_mask_utility.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\json_escaping.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\json_objectwriter.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\json_stream_parser.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\object_writer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\proto_writer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\protostream_objectsource.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\protostream_objectwriter.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\type_info.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\internal\utility.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\json_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\message_differencer.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\time_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\util\type_resolver_util.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\wire_format.cc" />
+    <ClCompile Include="..\protobuf\src\google\protobuf\wrappers.pb.cc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

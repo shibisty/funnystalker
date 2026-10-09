@@ -1,0 +1,24 @@
+{
+  "db_actor": {
+    "res/gamedata/scripts/ui_load_dialog.script": 2,
+    "res/gamedata/scripts/ui_main_menu.script": 4,
+    "res/gamedata/scripts/ui_sleep_dialog.script": 13,
+    "res/gamedata/scripts/xr_logic.script": 3,
+    "res/games/cop/fixes/gamedata/scripts/_g.script": 13,
+    "res/games/cop/fixes/gamedata/scripts/bind_stalker.script": 7,
+    "res/games/cop/fixes/gamedata/scripts/sim_board.script": 1,
+    "res/games/cop/fixes/gamedata/scripts/smart_terrain.script": 12,
+    "res/games/cop/fixes/gamedata/scripts/sound_theme.script": 6,
+    "res/games/cop/fixes/gamedata/scripts/sr_no_weapon.script": 3,
+    "res/games/cop/fixes/gamedata/scripts/ui_main_menu.script": 4,
+    "res/games/cop/fixes/gamedata/scripts/xr_meet.script": 4,
+    "res/games/cop/fixes/gamedata/scripts/xr_motivator.script": 11,
+    "res/games/cs/fixes/gamedata/scripts/sr_no_weapon.script": 2,
+    "res/games/cs/fixes/gamedata/scripts/ui_main_menu.script": 4,
+    "res/games/soc/fixes/gamedata/scripts/sr_no_weapon.script": 2,
+    "res/games/soc/fixes/gamedata/scripts/task_manager.script": 27,
+    "res/games/soc/fixes/gamedata/scripts/ui_main_menu.script": 2
+  },
+  "net_namespaces": {},
+  "ode_outside_physics": {}
+}

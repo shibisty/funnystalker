@@ -1,0 +1,19 @@
+#pragma once
+
+// The ICollidable contract lives in xrCDB/ICollidable.h (the object space is
+// its consumer); this header adds the engine-side base class only.
+#include "xrCDB/ICollidable.h"
+
+// XXX: merge into IGameObject
+// XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day
+class ENGINE_API /*XR_NOVTABLE*/ CollidableBase : public virtual ICollidable
+{
+public:
+    CollidableBase();
+    virtual ~CollidableBase();
+
+    virtual void SetCForm(ICollisionForm* cform) override { CForm = cform; }
+    virtual ICollisionForm* GetCForm() const override { return CForm; }
+protected:
+    ICollisionForm* CForm;
+};

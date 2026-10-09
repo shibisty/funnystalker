@@ -1,0 +1,61 @@
+[environment]
+; Set to false if you want weather config defined sun movement
+dynamic_sun_dir = true
+
+; Defines sun movement direction
+; Useless if dynamic_sun_dir is disabled
+sun_dir_azimuth = 0.0
+
+[gameplay]
+; You can set camera behaviour on actor death
+; Allowed values: firsteye, freelook, fixedlook
+; Note, that the player can turn on firsteye himself
+; if you set freelook or fixedlook
+actor_death_camera = freelook
+currency = RU
+
+[lua_scripting]
+; This will allow you to skip errors
+; related to wrong arguments passed
+; to functions.
+; WARNING. This may lead to
+; undefined behavior, random crashes
+; and saves corruption
+allow_nil_conversion = false
+
+; If false partially disables new LuaJIT escape sequences
+; that break compatibility with original game scripts.
+allow_escape_sequences = false
+
+[compatibility]
+; Compatibility with previous games
+; cop, cs, shoc or soc and unlock
+; unlock is cop with disabled restrictions
+game_mode = cop
+
+; Always try to put item in the slot, SOC behaviour
+; For the comparison, COP tries to do that only if item has default_to_ruck = false
+default_to_slot = false
+
+; SOC/CS slots ordering
+; e.g. knife slot is 0 in SOC/CS and 1 in COP
+minus_one_slot_ordering = false
+
+[world]
+; net370 (W1, doc/world_plan.md): климат мира - погоды ЗП не задают ни температуры,
+; ни влажности, а ветер во всех ключах 0. Температура и влажность - от высоты
+; солнца (день / ночь) и дождя погоды; ветер - из ключа погоды, если задан,
+; иначе wind_clear + wind_rain x дождь. Звук берёт отсюда поглощение воздухом.
+temperature_day   = 12    ; °C, ясный день
+temperature_night = 4     ; °C
+rain_cooling      = 4     ; °C холоднее при сильном дожде
+humidity_day      = 60    ; %
+humidity_night    = 85
+humidity_rain     = 95
+wind_clear        = 2     ; м/с без дождя
+wind_rain         = 6     ; м/с прибавка при сильном дожде
+wind_heading      = 45    ; градусы, куда дует (как wind_direction погоды)
+wind_veer         = 30    ; градусы, блуждание направления (часы игры)
+wind_gust         = 0.35  ; размах порывов, доля от средней силы
+indoor_temperature = 14   ; °C в помещении (net371: по пробе «внутри / снаружи»)
+indoor_humidity   = 60    ; % в помещении

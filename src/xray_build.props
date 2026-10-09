@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Common global settings -->
+  <PropertyGroup Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <!-- net180: общий лимит одновременных компиляций на всё решение. С /MP
+       каждый проект сам запускает по cl.exe на ядро, а msbuild /m собирает
+       проекты параллельно - при старте полной пересборки одновременно
+       стартуют все проекты без зависимостей (ODE, imgui, LuaJIT,
+       а с net176 ещё libprotobuf и GameNetworkingSockets с их тяжёлыми
+       файлами /bigobj): ядер^2 компиляторов, память кончается, сборка
+       встаёт. MultiToolTask раздаёт компиляции из одного пула на все
+       проекты (по числу ядер, либо MultiProcMaxCount). -->
+  <PropertyGroup>
+    <UseMultiToolTask>true</UseMultiToolTask>
+    <EnforceProcessCountAcrossBuilds>true</EnforceProcessCountAcrossBuilds>
+  </PropertyGroup>
+
+  <!-- net185 (R0, doc/refactor_mp.md §5.7): строгие флаги для кода модели 17a
+       (xrGame/mp/**) - движок целиком остаётся на Level2, а новый код с
+       первого дня на Level4 плюс ошибки для забытого case (4062),
+       неинициализированных переменных (4700, 4701) и нестандартного C++.
+       Подключаются к файлам mp/ в xrGame.vcxproj и xrTests.vcxproj вместе с
+       <WarningLevel>Level4</WarningLevel>. -->
+  <PropertyGroup>
+    <xrMpStrictOptions>/permissive- /we4062 /we4700 /we4701</xrMpStrictOptions>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!--
+        4201 : nonstandard extension used : nameless struct/union
+        4251 : class 'x' needs to have dll-interface to be used by clients of class 'y'
+        4275 : non dll-interface class 'x' used as base for dll-interface class 'y'
+        4458 : declaration of 'x' hides class member
+        -->
+      <DisableSpecificWarnings>4201;4251;4275;4458</DisableSpecificWarnings>
+      <!-- MSVC;WIN32 (net744: dSINGLE убран вместе с ODE) -->
+      <PreprocessorDefinitions>
+        MSVC;
+        WIN32;
+        USE_OPENSSL;
+        IMGUI_DISABLE_OBSOLETE_KEYIO;
+        IMGUI_DISABLE_OBSOLETE_FUNCTIONS;
+        IMGUI_DEFINE_MATH_OPERATORS;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <FloatingPointModel>Fast</FloatingPointModel>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ConformanceMode>true</ConformanceMode>
+      <WarningLevel>Level2</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Link>
+      <LargeAddressAware>true</LargeAddressAware>
+      <SubSystem>Windows</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Common non Master Gold settings -->
+  <ItemDefinitionGroup Condition="!$(Configuration.Contains('Master Gold'))">
+    <ClCompile>
+      <PreprocessorDefinitions>
+        XRAY_EXCEPTIONS=1;
+        LUABIND_DYNAMIC_LINK;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Common debug settings -->
+  <PropertyGroup Condition="$(Configuration.Contains('Debug'))" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="$(Configuration.Contains('Debug'))">
+    <ClCompile>
+      <PreprocessorDefinitions>DEBUG;_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Common release settings -->
+  <PropertyGroup Condition="$(Configuration.Contains('Release'))" Label="Configuration">
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="$(Configuration.Contains('Release'))">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- Profiling build: set the XR_TRACY=1 environment variable before opening VS / running msbuild
+           and rebuild everything. Tracy zones are compiled in, but recording only starts when the
+           Tracy profiler GUI (v0.11.1, matching Externals/tracy) connects (TRACY_ON_DEMAND). -->
+      <PreprocessorDefinitions Condition="'$(XR_TRACY)'=='1'">TRACY_ENABLE;TRACY_ON_DEMAND;TRACY_NO_FRAME_IMAGE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <Optimization>MaxSpeed</Optimization>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+    </ClCompile>
+
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <LinkTimeCodeGeneration>UseFastLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+    </Link>
+
+    <Lib>
+      <LinkTimeCodeGeneration>true</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+
+  <!-- /Common settings -->
+
+  <!-- Custom settings -->
+
+  <!-- Mixed settings -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Mixed'">
+    <ClCompile>
+      <PreprocessorDefinitions>
+        DEBUG;
+        MIXED;
+        TRACY_ENABLE;
+        TRACY_NO_FRAME_IMAGE;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+      <!-- Optimization is automatically enabled when UseDebugLibraries == false. That's why we'll turn it off manually -->
+      <Optimization>Disabled</Optimization>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>DebugFastLink</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Mixed non-CI settings -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Mixed' and '$(CI)' == ''" Label="Configuration">
+    <LinkIncremental>true</LinkIncremental>
+  </PropertyGroup>
+
+  <!-- Master Gold settings -->
+  <ItemDefinitionGroup Condition="$(Configuration.Contains('Master Gold'))">
+    <ClCompile>
+      <ExceptionHandling>false</ExceptionHandling>
+      <PreprocessorDefinitions>
+        XRAY_STATIC_BUILD;
+        XRAY_EXCEPTIONS=0;
+        MASTER_GOLD;
+        _HAS_EXCEPTIONS=0;
+        LUABIND_NO_EXCEPTIONS;
+        LUABIND_NO_ERROR_CHECKING;
+        dNODEBUG;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+      <DisableSpecificWarnings>4530;%(DisableSpecificWarnings)</DisableSpecificWarnings> <!-- XXX: remove warning 4530 deactivation -->
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ImportGroup Label="PropertySheets">
+    <Import Project="xray_build.user.props" Condition="Exists('xray_build.user.props')"/>
+  </ImportGroup>
+</Project>

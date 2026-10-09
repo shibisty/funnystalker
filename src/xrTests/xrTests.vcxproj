@@ -1,0 +1,182 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- net185 (R0, doc/refactor_mp.md §6): модульные тесты (doctest). Консольное
+       приложение в bin/<платформа>/<конфигурация>/ рядом с xrCore.dll; CI
+       запускает его после сборки решения, код возврата 0 - всё прошло. -->
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7A3E5C21-4B8D-4F6A-9E12-3C5D7B9A1F03}</ProjectGuid>
+    <RootNamespace>xrTests</RootNamespace>
+    <ProjectName>xrTests</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <!-- 08.10: без unity-сборки CI - в тестах одноимённые using/анонимные функции в разных .cpp -->
+    <EnableUnitySupport>false</EnableUnitySupport>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <!-- net421 (RT2): Diligent и WARP -->
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;d3dcompiler.lib;Shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="test_net_packet.cpp" />
+    <ClCompile Include="test_player_context.cpp" />
+    <ClCompile Include="test_shared_str.cpp" />
+    <ClCompile Include="test_sound_params.cpp" />
+    <ClCompile Include="test_sound_formats.cpp" />
+    <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_frame_census.cpp" />
+    <ClCompile Include="test_skeleton.cpp" />
+    <!-- net358 (B2.5): модели null-рендера - исходник модуля собирается прямо в тест -->
+    <ClCompile Include="test_null_models.cpp" />
+    <ClCompile Include="..\Layers\xrRenderNull\NullModels.cpp" />
+    <ClCompile Include="test_physics_jolt.cpp" />
+    <ClCompile Include="test_sound_probe.cpp" />
+    <ClCompile Include="test_sound_reverb.cpp" />
+    <!-- net370 (W1): модель мира (xrEngine/world/WorldModel.h, только заголовок) -->
+    <ClCompile Include="test_world.cpp" />
+    <!-- net411 (F7): модель горения (xrEngine/world/FireModel.h, только заголовок) -->
+    <ClCompile Include="test_fire.cpp" />
+    <!-- net547 (3.13): процедурный шум (xrCore/Math/Noise.hpp, только заголовок) + сверка с HLSL на WARP -->
+    <ClCompile Include="test_noise.cpp" />
+    <!-- net551: небесная механика (xrEngine/world/Celestial.h, только заголовок) -->
+    <ClCompile Include="test_celestial.cpp" />
+    <ClCompile Include="test_render_logic.cpp" />
+    <ClCompile Include="test_render_device.cpp">
+      <!-- net421 (RT2): WARP + Diligent - определения и пути Diligent (как у Externals/diligent-proj) -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_buffers.cpp">
+      <!-- net422 (RT2): реестр буферов DG (тот же файл, что в модуле DG) - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\Layers\xrRenderPC_DG\dg_textures.cpp">
+      <!-- net424 (RT2): реестр текстур DG (тот же файл, что в модуле DG) - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="test_assets.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Reverb.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Echo.cpp" />
+    <ClCompile Include="..\xrSound\SoundRender_Mixer.cpp" />
+    <!-- net200: декодеры miniaudio для test_sound_formats (сторонний код, без предупреждений). -->
+    <ClCompile Include="..\xrSound\SoundRender_Miniaudio.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <!-- Заголовки xrGame/mp - со строгими флагами каталога mp/ (xray_build.props). -->
+    <ClCompile Include="test_mp_core.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="test_protocol.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="test_intent_rules.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="test_pda.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="test_diag.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="test_world_sound.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="tests.h" />
+    <ClInclude Include="..\Layers\xrRenderNull\NullModels.h" />
+    <ClInclude Include="..\xrGame\mp\core\expect.h" />
+    <ClInclude Include="..\xrGame\mp\core\ids.h" />
+    <ClInclude Include="..\xrGame\mp\server\rules.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\codec.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\messages.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\use.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\talk.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\trade.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\upgrade.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\present.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\pda.h" />
+    <ClInclude Include="..\xrGame\mp\protocol\world_sound.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Params.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Formats.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Miniaudio.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Mixer.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Pan.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Probe.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Reverb.h" />
+    <ClInclude Include="..\xrSound\SoundRender_Echo.h" />
+    <ClInclude Include="..\xrGame\mp\diag\diag.h" />
+    <ClInclude Include="..\xrGame\mp\core\player_context.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrAnimation\xrAnimation.vcxproj">
+      <Project>{0cad5427-8489-4653-9cc3-724e2bc2efe2}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)utils\xrMiscMath\xrMiscMath.vcxproj">
+      <Project>{7885cf3c-ee04-4c67-9467-1fbf9a36b037}</Project>
+    </ProjectReference>
+    <!-- net242: мир Jolt (статические библиотеки - обе, ссылки не транзитивны) -->
+    <ProjectReference Include="$(SolutionDir)xrPhysics\jolt\xrPhysicsJolt.vcxproj">
+      <Project>{97219887-aaab-4c75-a9dd-27b4cc8ab28b}</Project>
+    </ProjectReference>
+    <!-- net378: конвейер ресурсов B3 (прокси статики) -->
+    <ProjectReference Include="$(SolutionDir)utils\xrAssets\xrAssets.vcxproj">
+      <Project>{776c34b5-2d53-465a-b5b8-e792320a86ef}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\diligent-proj\diligent.vcxproj"><!-- net421 (RT2) -->
+      <Project>{3e9b5c7a-1d24-4f6b-8a0e-5c2d7f91b3a6}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\jolt-proj\jolt.vcxproj">
+      <Project>{f740e896-7277-42f2-87b2-37890ed06863}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
+    <Import Project="..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets'))" />
+    <Error Condition="!Exists('..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets'))" />
+  </Target>
+</Project>
