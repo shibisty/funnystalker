@@ -1,4 +1,0 @@
-    float hit_scale{1.f}; // dg_impact - множитель числа частиц (0 - нет)
-    // net725: таблица видов (16 x 6 x float4) и классов (8 x 2 x float4) - configs\fx\gpu_particles.ltx
-    const float* kinds{};
-    const float* classes{};
