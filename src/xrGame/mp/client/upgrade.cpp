@@ -124,7 +124,7 @@ void apply(const ClientView&, CActor& actor, const protocol::UpgradeView& msg)
             item->net_install_upgrade(id);
     }
 
-    Msg("~ net171 upgrade view <- item #%u mechanic #%u can=%d upgrades=%u installed=%u repair=%u money=%u", u32(v.item), u32(v.mechanic),
+    DiagMsg("~ net171 upgrade view <- item #%u mechanic #%u can=%d upgrades=%u installed=%u repair=%u money=%u", u32(v.item), u32(v.mechanic),
         v.can_upgrade ? 1 : 0, u32(v.upgrades.size()), u32(installed.size()), u32(v.repair), money);
 
     const u16 item_id = v.item;

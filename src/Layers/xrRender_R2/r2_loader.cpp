@@ -120,7 +120,7 @@ void CRender::level_Load(IReader* fs)
     // загрузке уровня много и они разного происхождения. Дешевле напечатать
     // размеры один раз и сравнить две строки, чем перебирать подсистемы по
     // одной: первая загрузка и загрузка после свопа обязаны совпасть до числа.
-    Msg("~ renderer level loaded: visuals=%u sectors=%u portals=%s swi=%u vb=%u/%u ib=%u/%u "
+    DiagMsg("~ renderer level loaded: visuals=%u sectors=%u portals=%s swi=%u vb=%u/%u ib=%u/%u "
         "shaders=%u largest_sector=%u details=%s lights=%u/%u sun=%s",
         u32(Visuals.size()), u32(get_imm_context().Sectors.size()), rmPortals ? "set" : "NULL",
         u32(SWIs.size()), u32(nVB.size()), u32(xVB.size()), u32(nIB.size()), u32(xIB.size()),

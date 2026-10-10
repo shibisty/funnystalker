@@ -74,7 +74,7 @@ void CRenderDevice::RendererDrop()
     if (!b_is_Ready)
         return;
 
-    Log("~ Renderer: dropping current device...");
+    DiagLog("~ Renderer: dropping current device...");
 
     // The ImGui render backend was minted by the current renderer's factory;
     // release it before GEnv.RenderFactory is cleared. The ImGui *context*
@@ -100,7 +100,7 @@ void CRenderDevice::RendererBringup()
         return; // already up
 
     // GEnv is expected to already point at the new renderer (SetupEnv done).
-    Log("~ Renderer: bringing up new device...");
+    DiagLog("~ Renderer: bringing up new device...");
 
     UpdateWindowProps();
     GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);

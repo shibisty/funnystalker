@@ -132,6 +132,9 @@
     <ClCompile Include="frame_census.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
+    <ClCompile Include="CrashReport.cpp">
+      <Filter>Debug core</Filter>
+    </ClCompile>
     <ClCompile Include="xrCore.cpp">
       <Filter>Kernel</Filter>
     </ClCompile>
@@ -348,6 +351,12 @@
       <Filter>Kernel</Filter>
     </ClInclude>
     <ClInclude Include="frame_census.h">
+      <Filter>Kernel</Filter>
+    </ClInclude>
+    <ClInclude Include="CrashReport.h">
+      <Filter>Debug core</Filter>
+    </ClInclude>
+    <ClInclude Include="xr_diag.h">
       <Filter>Kernel</Filter>
     </ClInclude>
     <ClInclude Include="frame_census_math.h">

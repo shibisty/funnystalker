@@ -62,7 +62,7 @@ static void probe_second_player(const CCustomMonster* npc, const CEntityAlive* e
     if (Device.dwTimeGlobal - s_last_time < 1000)
         return;
     s_last_time = Device.dwTimeGlobal;
-    Msg("~ enemy probe: [%s] vs player #%u: %s", npc->cName().c_str(), entity->ID(), reason);
+    DiagMsg("~ enemy probe: [%s] vs player #%u: %s", npc->cName().c_str(), entity->ID(), reason);
 }
 
 bool CEnemyManager::useful(const CEntityAlive* entity_alive) const

@@ -18,6 +18,7 @@
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
     <Import Project="..\xray.props" />
+    <Import Project="..\..\Externals\sentry-proj\sentry.props" /><!-- net755 -->
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <ItemDefinitionGroup>
@@ -107,6 +108,7 @@ call .GitInfo.cmd</Command>
     <ClCompile Include="FS.cpp" />
     <ClCompile Include="FTimer.cpp" />
     <ClCompile Include="frame_census.cpp" />
+    <ClCompile Include="CrashReport.cpp" />
     <ClCompile Include="LocatorAPI.cpp" />
     <ClCompile Include="LocatorAPI_auth.cpp" />
     <ClCompile Include="LocatorAPI_defs.cpp" />
@@ -210,6 +212,8 @@ call .GitInfo.cmd</Command>
     <ClInclude Include="FS_internal.h" />
     <ClInclude Include="FTimer.h" />
     <ClInclude Include="frame_census.h" />
+    <ClInclude Include="CrashReport.h" />
+    <ClInclude Include="xr_diag.h" />
     <ClInclude Include="frame_census_math.h" />
     <ClInclude Include="intrusive_ptr.h" />
     <ClInclude Include="LocatorAPI.h" />
@@ -304,6 +308,11 @@ call .GitInfo.cmd</Command>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">
       <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Externals\sentry-proj\sentry.vcxproj"><!-- net755: собрать sentry до xrCore -->
+      <Project>{7adca501-5d67-43df-95a0-27eaa4148698}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

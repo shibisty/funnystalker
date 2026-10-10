@@ -21,8 +21,11 @@
 #include <typeinfo> // typeid(...).name() у вызывающих
 #include <utility>
 
+#include "xr_diag.h"
+
 namespace frame_census
 {
+#if XR_DIAG
 [[nodiscard]] XRCORE_API bool enabled() noexcept;
 [[nodiscard]] XRCORE_API std::uint64_t now_ns() noexcept;
 
@@ -55,6 +58,23 @@ XRCORE_API void end_frame(const FrameTimes& times) noexcept;
 // тип события) считается только для медленных.
 [[nodiscard]] XRCORE_API std::uint64_t slow_threshold_ns() noexcept;
 XRCORE_API void report_slow(const char* family, const char* name, std::uint64_t ns, const char* detail) noexcept;
+#else
+// net750: Release и Master Gold - перепись кадра не компилируется. Пустые встроенные функции: вызовы
+// и ветки под enabled() компилятор выбрасывает целиком, вызывающий код менять не нужно.
+struct FrameTimes
+{
+    std::uint64_t move_ns{}, graph_ns{}, sleep_ns{}, render_ns{}, parallel_ns{};
+};
+[[nodiscard]] constexpr bool enabled() noexcept { return false; }
+[[nodiscard]] constexpr std::uint64_t now_ns() noexcept { return 0; }
+constexpr void add_time(const char*, const char*, std::uint64_t) noexcept {}
+constexpr void add_count(const char*, const char*, std::uint64_t) noexcept {}
+constexpr void set_section(const char*) noexcept {}
+[[nodiscard]] constexpr const char* section() noexcept { return ""; }
+constexpr void end_frame(const FrameTimes&) noexcept {}
+[[nodiscard]] constexpr std::uint64_t slow_threshold_ns() noexcept { return ~std::uint64_t(0); }
+constexpr void report_slow(const char*, const char*, std::uint64_t, const char*) noexcept {}
+#endif // XR_DIAG
 
 // Время в ведро и, если дольше порога, строка slow. detail() -> строка
 // (xr_string или shared_str - что угодно с c_str()); зовётся после операции,

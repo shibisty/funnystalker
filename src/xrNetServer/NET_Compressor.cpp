@@ -277,7 +277,7 @@ void NET_Compressor::Initialize	()
     pcs->Enter();
 
 #if 1//def DEBUG
-    if (strstr(Core.Params, "-dump_traffic"))
+    if (XR_DIAG && strstr(Core.Params, "-dump_traffic")) // net750: только Debug/Mixed
     {
         OriginalTrafficDump = fopen("x:/network_out_original.dat", "wb");
         CompressedTrafficDump = fopen("x:/network_out_compressed.dat", "wb");
@@ -325,7 +325,7 @@ u16 NET_Compressor::Compress(u8* dest, const u32& dest_size, u8* src, const u32&
     VERIFY(count);
 
 #if 0 // def DEBUG
-    if (strstr(Core.Params, "-dump_traffic"))
+    if (XR_DIAG && strstr(Core.Params, "-dump_traffic")) // net750: только Debug/Mixed
     {
         fwrite(src, count, 1, OriginalTrafficDump);
         fflush(OriginalTrafficDump);
@@ -403,7 +403,7 @@ u16 NET_Compressor::Compress(u8* dest, const u32& dest_size, u8* src, const u32&
         _p->compressed_size += compressed_size;
 
 #if 0 // def DEBUG
-    if (strstr(Core.Params, "-dump_traffic"))
+    if (XR_DIAG && strstr(Core.Params, "-dump_traffic")) // net750: только Debug/Mixed
     {
         fwrite(dest, compressed_size, 1, CompressedTrafficDump);
         fflush(CompressedTrafficDump);

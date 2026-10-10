@@ -396,7 +396,7 @@ void CWeaponMagazined::ReloadMagazine()
     // следующей пачки в уже новый рожок.
     if (!m_bLockType && !m_magazine.empty() && DiscardMagOnReload())
     {
-        Msg("~ net383 reload: [%s] mag with %u round(s) of [%s] discarded", cNameSect().c_str(),
+        DiagMsg("~ net383 reload: [%s] mag with %u round(s) of [%s] discarded", cNameSect().c_str(),
             u32(m_magazine.size()), m_magazine.back().m_ammoSect.c_str());
         m_magazine.clear();
         iAmmoElapsed = 0;

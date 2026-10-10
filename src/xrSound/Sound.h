@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/xr_types.h"
+#include "xrCore/xr_diag.h" // net750
 #include "xrCore/_flags.h"
 #include "xrCore/xr_resource.h"
 #include "xrCore/_vector3d.h"
@@ -339,7 +340,11 @@ struct SoundCensus
     u64 update_us{}, update_us_max{};
 };
 XRSOUND_API SoundCensus& sound_census();
+#if XR_DIAG
 XRSOUND_API bool sound_census_enabled();
+#else // net750: Release и Master Gold - без -snd_diag
+[[nodiscard]] constexpr bool sound_census_enabled() noexcept { return false; }
+#endif
 
 class XRSOUND_API CSoundManager
 {

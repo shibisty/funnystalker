@@ -26,6 +26,17 @@ add_compile_definitions(
     $<$<CONFIG:Release,ReleaseMasterGold>:LUABIND_NO_ERROR_CHECKING>
 )
 
+# net750: Mixed = Profile - DEBUG + XR_DIAG (src/xrCore/xr_diag.h) с оптимизациями, для замеров.
+if (NOT CMAKE_CXX_FLAGS_MIXED)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        set(CMAKE_CXX_FLAGS_MIXED "/O2 /Zi")
+        set(CMAKE_C_FLAGS_MIXED "/O2 /Zi")
+    else()
+        set(CMAKE_CXX_FLAGS_MIXED "-O2 -g")
+        set(CMAKE_C_FLAGS_MIXED "-O2 -g")
+    endif()
+endif()
+
 # Link-time optimization
 include(CheckIPOSupported)
 check_ipo_supported(RESULT LTO_IS_SUPPORTED)

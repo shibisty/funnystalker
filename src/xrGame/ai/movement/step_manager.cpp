@@ -205,7 +205,7 @@ void step_census(CEntityAlive* object, u32 restarts, float cycle)
                 top[i].second.distance);
             xr_strcat(line, one);
         }
-        Msg("~ net215 steps/5s=%u objects=%u:%s", s_step_total, u32(s_step_counts.size()), line);
+        DiagMsg("~ net215 steps/5s=%u objects=%u:%s", s_step_total, u32(s_step_counts.size()), line);
     }
     s_step_counts.clear();
     s_step_total = 0;

@@ -99,7 +99,7 @@ void script_condition_to_owner(CEntityAlive& entity, mp::protocol::ConditionPara
     const bool sent = mp::session::send_to_owner(*server, *actor, mp::protocol::ConditionChange{ param, value });
     static u32 logged = 0;
     if (logged++ < 64)
-        Msg("~ net316 condition: %s %+.3f -> player actor #%u%s", mp::protocol::condition_name(param), value,
+        DiagMsg("~ net316 condition: %s %+.3f -> player actor #%u%s", mp::protocol::condition_name(param), value,
             u32(actor->ID()), sent ? "" : " - not sent");
 }
 

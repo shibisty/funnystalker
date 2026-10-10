@@ -156,7 +156,7 @@ void MultipacketSender::_FlushSendBuffer(u32 timeout, Buffer* buf)
             buf->buffer.B.count, buf->last_flags);
 #endif // NET_LOG_PACKETS
 
-        if (strstr(Core.Params, "-dump_traffic"))
+        if (XR_DIAG && strstr(Core.Params, "-dump_traffic")) // net750
         {
             static bool first_time = true;
             FILE* dump = fopen("raw-out-traffic.bins", (first_time) ? "wb" : "ab");
@@ -198,7 +198,7 @@ void MultipacketReciever::RecievePacket(const void* packet_data, u32 packet_sz, 
     Msg("# receive multi-packet %u", packet_sz);
 #endif
 
-    if (strstr(Core.Params, "-dump_traffic"))
+    if (XR_DIAG && strstr(Core.Params, "-dump_traffic")) // net750
     {
         static bool first_time = true;
         FILE* dump = fopen("raw-in-traffic.bins", (first_time) ? "wb" : "ab");

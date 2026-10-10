@@ -216,7 +216,7 @@ void CBreakableObject::Break()
     }
     m_break_time = Device.dwTimeGlobal;
     SheduleRegister();
-    Msg("~ net323 glass [%s]: broken, %u shards on %s", cName().c_str(), u32(el_num),
+    DiagMsg("~ net323 glass [%s]: broken, %u shards on %s", cName().c_str(), u32(el_num),
         P_is_jolt_shell(m_pPhysicsShell) ? "Jolt" : "ODE");
 }
 

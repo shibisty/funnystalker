@@ -139,7 +139,7 @@ void CLevel::net_Stop()
     // завершить игру у обоих игроков одновременно).
     {
         CEntityAlive* ea = smart_cast<CEntityAlive*>(CurrentControlEntity());
-        Msg("~ net127 net_Stop: server=%d client=%d puppet=%d quit_pending=%d start_pending=%d actor=%s",
+        DiagMsg("~ net127 net_Stop: server=%d client=%d puppet=%d quit_pending=%d start_pending=%d actor=%s",
             OnServer() ? 1 : 0, OnClient() ? 1 : 0, IsPuppetClient() ? 1 : 0,
             Engine.Event.Peek("KERNEL:quit") ? 1 : 0, Engine.Event.Peek("KERNEL:start") ? 1 : 0,
             ea ? (ea->g_Alive() ? "alive" : "dead") : "none");

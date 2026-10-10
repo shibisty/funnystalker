@@ -270,7 +270,7 @@ void ph_npc_census_static(CPHSimpleCharacter* character, u8 where, const Fvector
     {
         ++s_logged;
         static const pcstr names[3] = {"ai", "set", "step"};
-        Msg("~ [ph] npc in static (%s): [%s] depth %.2f m, %s n(%.2f %.2f %.2f) at (%.2f %.2f %.2f)", names[where],
+        DiagMsg("~ [ph] npc in static (%s): [%s] depth %.2f m, %s n(%.2f %.2f %.2f) at (%.2f %.2f %.2f)", names[where],
             census_name(character->PhysicsRefObject()), c.depth, mtl ? mtl->m_Name.c_str() : "?", c.normal.x,
             c.normal.y, c.normal.z, center.x, center.y - radius * 0.8f - half_height, center.z);
     }
@@ -317,7 +317,7 @@ static void report_npc_census(u64 steps)
     string512 objects, npcs;
     top(g_npc.objects, objects);
     top(g_npc.npcs, npcs);
-    Msg("~ [ph] npc move 10s: try %llu (fail %llu), substeps %.1f, %.1f us (max %.0f); physics steps %llu (%u npc), "
+    DiagMsg("~ [ph] npc move 10s: try %llu (fail %llu), substeps %.1f, %.1f us (max %.0f); physics steps %llu (%u npc), "
         "jumps %llu; inside jolt bodies %llu of %llu (dynamic %llu, kinematic %llu) - [%s] by [%s]; jolt: try %llu "
         "(blocked %llu), steps %llu, jumps %llu, capsules %u",
         (unsigned long long)g_npc.tries, (unsigned long long)g_npc.fails,
@@ -328,7 +328,7 @@ static void report_npc_census(u64 steps)
         (unsigned long long)g_npc.inside_dynamic, (unsigned long long)g_npc.inside_kinematic, objects, npcs,
         (unsigned long long)g_npc.jolt_tries, (unsigned long long)g_npc.jolt_blocked,
         (unsigned long long)g_npc.jolt_steps, (unsigned long long)g_npc.jolt_jumps, g_npc.jolt_characters);
-    Msg("~ [ph] npc in static 10s: ai %llu, set %llu, step %llu of %llu checks", (unsigned long long)g_npc.static_in[0],
+    DiagMsg("~ [ph] npc in static 10s: ai %llu, set %llu, step %llu of %llu checks", (unsigned long long)g_npc.static_in[0],
         (unsigned long long)g_npc.static_in[1], (unsigned long long)g_npc.static_in[2],
         (unsigned long long)g_npc.static_checks);
     const u32 reports = g_npc.reports;
@@ -481,7 +481,7 @@ bool CPHJoltWorld::CameraCollide(
     if (!r.resolved)
         ++m_camera_vetoes;
     if (m_camera_pushes <= 12)
-        Msg("~ [ph] jolt camera: shift %.3f (characters %s, walls and bodies %u it%s)", shift.magnitude(),
+        DiagMsg("~ [ph] jolt camera: shift %.3f (characters %s, walls and bodies %u it%s)", shift.magnitude(),
             touch ? "yes" : "no", r.iterations, r.resolved ? "" : ", not resolved");
     return true;
 }
@@ -541,7 +541,7 @@ ph::BodyId CPHJoltWorld::AddStaticBox(IPhysicsShellHolder* obj, const Fmatrix& x
     if (logged < 4)
     {
         ++logged;
-        Msg("~ [ph] jolt static box: [%s] %.2f x %.2f x %.2f m", obj->ObjectName(), d.half_extents.x * 2.f,
+        DiagMsg("~ [ph] jolt static box: [%s] %.2f x %.2f x %.2f m", obj->ObjectName(), d.half_extents.x * 2.f,
             d.half_extents.y * 2.f, d.half_extents.z * 2.f);
     }
     m_static_boxes.emplace(id.value, std::move(data));
@@ -591,7 +591,7 @@ bool CPHJoltWorld::ActivationBox(Fmatrix& box, const Fvector& half, IPhysicsShel
     if (!r.resolved)
         ++m_activations_unresolved;
     if ((m_activations <= 32 || !r.resolved || ms > 2.) && m_activation_logged++ < 96)
-        Msg("~ [ph] jolt activation [%s]: %s, size %.2fx%.2fx%.2f, it %u, shift %.3f, depth %.3f, %.2f ms",
+        DiagMsg("~ [ph] jolt activation [%s]: %s, size %.2fx%.2fx%.2f, it %u, shift %.3f, depth %.3f, %.2f ms",
             self ? self->ObjectName() : "?", who, 2.f * half.x, 2.f * half.y, 2.f * half.z, r.iterations,
             r.shift.magnitude(), r.depth, ms);
     return r.resolved;
@@ -608,7 +608,7 @@ void CPHJoltWorld::AddLadder(IClimableObject* ladder, const Fmatrix& xform, cons
     world.xform(local, xform);
     m_ladders.push_back({ladder, world});
     if (m_ladder_logged++ < 16)
-        Msg("~ [ph] jolt ladder: added, box %.2fx%.2fx%.2f at %.1f %.1f %.1f (%u)", 2.f * half.x, 2.f * half.y,
+        DiagMsg("~ [ph] jolt ladder: added, box %.2fx%.2fx%.2f at %.1f %.1f %.1f (%u)", 2.f * half.x, 2.f * half.y,
             2.f * half.z, xform.c.x, xform.c.y, xform.c.z, u32(m_ladders.size()));
 }
 
@@ -984,7 +984,7 @@ void CPHJoltWorld::Decide(ph::ContactEvent& e)
             const auto name = [](ph::GeomData* d) -> pcstr {
                 return d && d->ph_ref_object ? d->ph_ref_object->ObjectName() : (d ? "?" : "static");
             };
-            Msg("~ [ph] jolt object callback: [%s] vs [%s] - %s", name(d1), name(d2),
+            DiagMsg("~ [ph] jolt object callback: [%s] vs [%s] - %s", name(d1), name(d2),
                 do_collide ? "collide" : "pass through");
         }
         if (!do_collide)
@@ -1182,14 +1182,14 @@ static void report_awake_shells(const xr_vector<CJoltShell*>& shells, u64 steps)
             rows.push_back({s, d});
         }
     }
-    Msg("~ [ph] jolt awake: %u of %u shells, %u of %u elements", awake_shells, u32(shells.size()), awake_elements,
+    DiagMsg("~ [ph] jolt awake: %u of %u shells, %u of %u elements", awake_shells, u32(shells.size()), awake_elements,
         elements);
     std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.d.max_v + a.d.max_w > b.d.max_v + b.d.max_w; });
     for (size_t i = 0; i < rows.size() && i < 10; ++i)
     {
         const Row& r = rows[i];
         IPhysicsShellHolder* ref = r.shell->get_ElementByStoreOrder(0) ? r.shell->get_ElementByStoreOrder(0)->PhysicsRefObject() : nullptr;
-        Msg("~ [ph]   [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.3f, w %.3f",
+        DiagMsg("~ [ph]   [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.3f, w %.3f",
             ref ? ref->ObjectName() : "?", r.d.awake, r.d.elements, r.d.fixed, r.d.wakes, r.d.enables, r.d.states,
             r.d.motors, r.d.max_v, r.d.max_w);
     }
@@ -1201,7 +1201,7 @@ static void report_awake_shells(const xr_vector<CJoltShell*>& shells, u64 steps)
         IPhysicsShellHolder* ref = r.shell->get_ElementByStoreOrder(0) ? r.shell->get_ElementByStoreOrder(0)->PhysicsRefObject() : nullptr;
         // net398: и где - найти его в игре (ящик на решётке не засыпал минутами)
         const Fvector at = ref ? ref->ObjectXFORM().c : Fvector{0.f, 0.f, 0.f};
-        Msg("~ [ph]   slow [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.4f, w %.4f, at (%.1f %.1f %.1f)",
+        DiagMsg("~ [ph]   slow [%s] awake %d/%d, fixed %d, wakes %u, enable %u, set_state %u, motors %u, v %.4f, w %.4f, at (%.1f %.1f %.1f)",
             ref ? ref->ObjectName() : "?", r.d.awake, r.d.elements, r.d.fixed, r.d.wakes, r.d.enables, r.d.states,
             r.d.motors, r.d.max_v, r.d.max_w, at.x, at.y, at.z);
     }

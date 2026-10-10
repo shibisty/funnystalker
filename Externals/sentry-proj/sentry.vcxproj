@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- net755 (E0, doc/architecture_plan.md): sentry-native 0.17.2 + Crashpad (Externals/sentry-native, сабмодуль).
+     Проект Makefile: build_sentry.cmd собирает CMake'ом один раз (RelWithDebInfo, /MD) в build\sentry и ставит
+     в build\sentry\install (include, lib\sentry.lib, bin\sentry.dll + crashpad_handler.exe). Повторно не собирает,
+     пока версия та же; Rebuild - заново. Подключение к движку - sentry.props. Только x64. -->
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>15.0</VCProjectVersion>
+    <ProjectGuid>{7ADCA501-5D67-43DF-95A0-27EAA4148698}</ProjectGuid>
+    <RootNamespace>sentry</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\src\xray.props" />
+  </ImportGroup>
+  <PropertyGroup>
+    <xrSentrySrc>$(MSBuildThisFileDirectory)..\sentry-native</xrSentrySrc>
+    <xrSentryBuild>$(MSBuildThisFileDirectory)..\..\build\sentry\build</xrSentryBuild>
+    <xrSentryInstall>$(MSBuildThisFileDirectory)..\..\build\sentry\install</xrSentryInstall>
+    <xrSentryCmd>call "$(MSBuildThisFileDirectory)build_sentry.cmd" "$(xrSentrySrc)" "$(xrSentryBuild)" "$(xrSentryInstall)"</xrSentryCmd>
+    <NMakeBuildCommandLine Condition="'$(Platform)'=='x64'">$(xrSentryCmd)</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine Condition="'$(Platform)'=='x64'">$(xrSentryCmd) rebuild</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>echo sentry: clean is a no-op, use Rebuild</NMakeCleanCommandLine>
+    <NMakeBuildCommandLine Condition="'$(Platform)'!='x64'">echo sentry: skipped for $(Platform)</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine Condition="'$(Platform)'!='x64'">echo sentry: skipped for $(Platform)</NMakeReBuildCommandLine>
+    <NMakeIncludeSearchPath>$(xrSentrySrc)\include</NMakeIncludeSearchPath>
+    <NMakeOutput>$(xrSentryInstall)\bin\sentry.dll</NMakeOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="build_sentry.cmd" />
+    <None Include="sentry.props" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

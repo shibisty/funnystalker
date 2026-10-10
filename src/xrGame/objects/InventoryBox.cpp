@@ -34,7 +34,7 @@ void CInventoryBox::on_actor_took(CActor& actor, CGameObject& item)
     CInventoryBox* box = smart_cast<CInventoryBox*>(Level().Objects.net_Find(box_id));
     if (!box)
         return;
-    Msg("~ net173 box take: actor #%u took [%s] from box #%u", u32(actor.ID()), item.cName().c_str(), u32(box_id));
+    DiagMsg("~ net173 box take: actor #%u took [%s] from box #%u", u32(actor.ID()), item.cName().c_str(), u32(box_id));
     actor.callback(GameObject::eInvBoxItemTake)(box->lua_game_object(), item.lua_game_object());
 }
 

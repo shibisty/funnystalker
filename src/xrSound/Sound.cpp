@@ -174,11 +174,13 @@ SoundCensus& sound_census() // net195
     return census;
 }
 
+#if XR_DIAG
 bool sound_census_enabled() // net195
 {
     static const bool enabled = strstr(Core.Params, "-snd_diag") != nullptr;
     return enabled;
 }
+#endif
 
 void sound_prefetch_begin() { g_sound_prefetch_pending.fetch_add(1, std::memory_order_relaxed); }
 void sound_prefetch_end() { g_sound_prefetch_pending.fetch_sub(1, std::memory_order_release); }

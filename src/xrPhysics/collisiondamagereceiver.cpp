@@ -49,7 +49,7 @@ void DamageReceiverCollisionCallback(bool& do_colide, bool bo1, ph::Contact& con
         if (logged < 8 && energy > 50.f)
         {
             ++logged;
-            Msg("~ [ph] jolt collision damage: [%s] bone %u, energy %.0f J", self->ph_ref_object->ObjectName(),
+            DiagMsg("~ [ph] jolt collision damage: [%s] bone %u, energy %.0f J", self->ph_ref_object->ObjectName(),
                 u32(self->bone_id), energy);
         }
         return;
@@ -82,7 +82,7 @@ void BreakableObjectCollisionCallback(
         if (logged < 8 && energy > 50.f)
         {
             ++logged;
-            Msg("~ [ph] jolt glass hit: [%s] energy %.0f J (mass %.1f, %.1f m/s)", self->ph_ref_object->ObjectName(),
+            DiagMsg("~ [ph] jolt glass hit: [%s] energy %.0f J (mass %.1f, %.1f m/s)", self->ph_ref_object->ObjectName(),
                 energy, m, approach);
         }
         return;

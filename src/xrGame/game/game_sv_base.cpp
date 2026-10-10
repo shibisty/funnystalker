@@ -345,7 +345,7 @@ void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
         u32 hh = 0, mm = 0, ss = 0;
         env_dbg.GetGameTime(hh, mm, ss);
         const auto& d = env_dbg.Descriptor();
-        Msg("~ sv clock: game=%llu env=%llu factor=%.2f tglobal=%u tasync=%u tserver=%u | weather=[%s] name=[%s] "
+        DiagMsg("~ sv clock: game=%llu env=%llu factor=%.2f tglobal=%u tasync=%u tserver=%u | weather=[%s] name=[%s] "
             "wfx=%d rev=%u forced=%d | %02u:%02u:%02u sun(%.3f,%.3f,%.3f) sky(%.3f,%.3f,%.3f) fog=%.3f/%.0f",
             u64(GetGameTime()), u64(GetEnvironmentGameTime()), GetGameTimeFactor(), Device.dwTimeGlobal,
             Device.TimerAsync(), Level().timeServer(), cycle_dbg.size() ? cycle_dbg.c_str() : "",

@@ -149,7 +149,7 @@ bool CEatableItem::UseBy(CEntityAlive* entity_alive)
         {
             const bool sent =
                 mp::session::send_to_owner(*server, *actor, mp::protocol::ItemEffect{ m_physic_item->cNameSect() });
-            Msg("~ net313 item effect: [%s] -> player actor #%u%s", m_physic_item->cNameSect().c_str(),
+            DiagMsg("~ net313 item effect: [%s] -> player actor #%u%s", m_physic_item->cNameSect().c_str(),
                 u32(actor->ID()), sent ? "" : " - not sent");
         }
 

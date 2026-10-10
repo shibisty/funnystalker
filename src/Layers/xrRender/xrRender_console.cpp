@@ -1086,7 +1086,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r__detail_lod_min", &ps_r__detail_lod_min, 0.01f, 1.f));
     CV.push_back(RenderCVar::F("r__detail_far", &ps_r__detail_far, 0.f, 1.f)); // net459
     CV.push_back(RenderCVar::F("r__detail_far_start", &ps_r__detail_far_start, 0.f, 0.95f));
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("r__detail_far_debug", &ps_r__detail_far_debug, 0, 2));
+#endif
     CV.push_back(RenderCVar::I("r__detail_gpu", &ps_r__detail_gpu, 0, 2)); // net503, net508
     CV.push_back(RenderCVar::I("r__detail_spot_shadows", &ps_r__detail_spot_shadows, 0, 1)); // net543
     CV.push_back(RenderCVar::F("r__detail_edge", &ps_r__detail_edge, 0.f, 0.95f)); // net511
@@ -1191,7 +1193,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("r2_sun_details_cascades", &ps_r2_sun_details_cascades, 1, 4)); // net512
     CV.push_back(RenderCVar::I("r2_sun_cascade_interval", &ps_r2_sun_cascade_interval, 1, 8)); // net453
     CV.push_back(RenderCVar::F("r2_sun_cascade_band", &ps_r2_sun_cascade_band, 0.f, 0.25f)); // net453
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("r2_sun_cascade_debug", &ps_r2_sun_cascade_debug, 0, 1)); // net453
+#endif
     CV.push_back(RenderCVar::I("r2_sun_portals", &ps_r2_sun_portals, 0, 1)); // net456
     CV.push_back(RenderCVar::F("dg_contact", &ps_dg_contact, 0.f, 1.f)); // net465
     CV.push_back(RenderCVar::F("dg_contact_len", &ps_dg_contact_len, 0.02f, 2.f)); // net465
@@ -1201,16 +1205,20 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r2_sun_far_cache_turn", &ps_r2_sun_far_cache_turn, 0.f, 45.f));
     CV.push_back(RenderCVar::I("r2_sun_far_split", &ps_r2_sun_far_split, 0, 1)); // net339
     CV.push_back(RenderCVar::I("r2_sun_far_cover", &ps_r2_sun_far_cover, 0, 1)); // net342
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("r__gpu_passes", &ps_r__gpu_passes, 0, 1)); // net347
     CV.push_back(RenderCVar::A("r__step", r_step_action)); // net355
     CV.push_back(RenderCVar::A("r__step_compare", r_step_compare_action)); // net426 (RT3)
     CV.push_back(RenderCVar::A("r__step_pair", r_step_pair_action)); // net428 (RT3)
     CV.push_back(RenderCVar::I("r__step_keep", &ps_r__step_keep, 0, 1)); // net435
+#endif
 #ifdef XR_RENDER_DG
     CV.push_back(RenderCVar::I("dg_luminance", &ps_dg_luminance, 0, 2)); // net434
     CV.push_back(RenderCVar::I("dg_taa", &ps_dg_taa, 0, 1)); // net437
     CV.push_back(RenderCVar::F("dg_taa_blend", &ps_dg_taa_blend, 0.02f, 1.f)); // net437
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_taa_debug", &ps_dg_taa_debug, 0, 6)); // net437
+#endif
     CV.push_back(RenderCVar::F("dg_taa_reactive", &ps_dg_taa_reactive, 0.f, 1.f)); // net442
     CV.push_back(RenderCVar::I("dg_taa_jitter", &ps_dg_taa_jitter, 0, 1)); // net457
     CV.push_back(RenderCVar::I("dg_taa_velocity", &ps_dg_taa_velocity, 0, 1)); // net457
@@ -1234,14 +1242,18 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_pbr_metal_diffuse", &ps_dg_pbr_metal_diffuse, 0.f, 1.f)); // net476
     CV.push_back(RenderCVar::F("dg_pbr_env", &ps_dg_pbr_env, 0.f, 8.f)); // net477
     CV.push_back(RenderCVar::I("dg_pbr_ref", &ps_dg_pbr_ref, 0, 1)); // net606
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_light_debug", &ps_dg_light_debug, 0, 9)); // net607 (net639: 9 - туман)
+#endif
     CV.push_back(RenderCVar::F("dg_ambient_lod", &ps_dg_ambient_lod, 0.f, 5.f)); // net608
     CV.push_back(RenderCVar::F("dg_ssr", &ps_dg_ssr, 0.f, 4.f)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_rough", &ps_dg_ssr_rough, 0.05f, 1.f)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_dist", &ps_dg_ssr_dist, 1.f, 300.f)); // net478
     CV.push_back(RenderCVar::I("dg_ssr_steps", &ps_dg_ssr_steps, 4, 96)); // net478
     CV.push_back(RenderCVar::F("dg_ssr_thick", &ps_dg_ssr_thick, 0.01f, 5.f)); // net478
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_ssr_debug", &ps_dg_ssr_debug, 0, 4)); // net479, net481: 3, net482: 4
+#endif
     CV.push_back(RenderCVar::F("dg_ssr_gloss", &ps_dg_ssr_gloss, 0.5f, 8.f)); // net481
     CV.push_back(RenderCVar::F("dg_ssr_wet", &ps_dg_ssr_wet, 0.f, 1.f)); // net482
     CV.push_back(RenderCVar::F("dg_ssr_wet_boost", &ps_dg_ssr_wet_boost, 0.f, 10.f)); // net483
@@ -1300,16 +1312,22 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_splash_rate", &ps_dg_splash_rate, 0.f, 400.f)); // net721
     CV.push_back(RenderCVar::F("dg_splash_dist", &ps_dg_splash_dist, 2.f, 40.f)); // net721
     CV.push_back(RenderCVar::F("dg_splash_size", &ps_dg_splash_size, 0.2f, 4.f)); // net721
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_splash_debug", &ps_dg_splash_debug, 0, 1)); // net721
+#endif
     CV.push_back(RenderCVar::F("dg_impact", &ps_dg_impact, 0.f, 4.f)); // net723
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_particles_test", &ps_dg_particles_test, 0, 14)); // net726
+#endif
     CV.push_back(RenderCVar::F("dg_particles_wind", &ps_dg_particles_wind, 0.f, 4.f)); // net727
     CV.push_back(RenderCVar::F("dg_particles_fields", &ps_dg_particles_fields, 0.f, 4.f)); // net727
     CV.push_back(RenderCVar::F("dg_particles_haze", &ps_dg_particles_haze, 0.f, 4.f)); // net730
     CV.push_back(RenderCVar::F("dg_rain_drops", &ps_dg_rain_drops, 0.f, 29000.f)); // net734
     CV.push_back(RenderCVar::F("dg_rain_drop_size", &ps_dg_rain_drop_size, 0.2f, 4.f)); // net734
     CV.push_back(RenderCVar::F("dg_rain_drips", &ps_dg_rain_drips, 0.f, 8192.f)); // net735
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_sky_land_debug", &ps_dg_sky_land_debug, 0, 1)); // net641
+#endif
     CV.push_back(RenderCVar::F("dg_fog_blend", &ps_dg_fog_blend, 0.02f, 1.f)); // net498
     CV.push_back(RenderCVar::F("dg_fog_noise", &ps_dg_fog_noise, 0.f, 1.f)); // net501
     CV.push_back(RenderCVar::F("dg_fog_noise_size", &ps_dg_fog_noise_size, 2.f, 500.f)); // net501
@@ -1358,37 +1376,51 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_rain_hemi", &ps_dg_rain_hemi, 0.f, 1.f)); // net613
     CV.push_back(RenderCVar::F("dg_wet_time", &ps_dg_wet_time, 0.f, 48.f)); // net614
     CV.push_back(RenderCVar::I("dg_rain_water", &ps_dg_rain_water, 0, 1)); // net617
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_rain_debug", &ps_dg_rain_debug, 0, 8)); // net619 (net640: 8 - роса)
+#endif
     CV.push_back(RenderCVar::F("dg_ssgi", &ps_dg_ssgi, 0.f, 8.f)); // net630
     CV.push_back(RenderCVar::F("dg_ssgi_radius", &ps_dg_ssgi_radius, 0.2f, 20.f)); // net630
     CV.push_back(RenderCVar::F("dg_ssgi_thick", &ps_dg_ssgi_thick, 0.02f, 4.f)); // net630
     CV.push_back(RenderCVar::I("dg_ssgi_rays", &ps_dg_ssgi_rays, 1, 32)); // net630
     CV.push_back(RenderCVar::I("dg_ssgi_steps", &ps_dg_ssgi_steps, 2, 64)); // net630
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_ssgi_debug", &ps_dg_ssgi_debug, 0, 1)); // net630
+#endif
     CV.push_back(RenderCVar::I("dg_ssgi_half", &ps_dg_ssgi_half, 0, 1)); // net634
     CV.push_back(RenderCVar::F("dg_probe", &ps_dg_probe, 0.f, 8.f)); // net632
     CV.push_back(RenderCVar::F("dg_probe_albedo", &ps_dg_probe_albedo, 0.f, 1.f)); // net632
     CV.push_back(RenderCVar::F("dg_probe_sky", &ps_dg_probe_sky, 0.f, 4.f)); // net632
     CV.push_back(RenderCVar::I("dg_probe_budget", &ps_dg_probe_budget, 1, 512)); // net632
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_probe_debug", &ps_dg_probe_debug, 0, 3)); // net632
+#endif
     CV.push_back(RenderCVar::F("dg_probe_lights", &ps_dg_probe_lights, 0.f, 8.f)); // net633
     CV.push_back(RenderCVar::F("dg_probe_fade", &ps_dg_probe_fade, 0.f, 5.f)); // net636
     CV.push_back(RenderCVar::I("dg_albedo_learn", &ps_dg_albedo_learn, 0, 1)); // net685
     CV.push_back(RenderCVar::I("dg_albedo_samples", &ps_dg_albedo_samples, 16, 2048)); // net685
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_albedo_debug", &ps_dg_albedo_debug, 0, 2)); // net685
+#endif
     CV.push_back(RenderCVar::F("dg_albedo_gain", &ps_dg_albedo_gain, 0.f, 4.f)); // net685
     CV.push_back(RenderCVar::F("dg_rcube", &ps_dg_rcube, 0.f, 4.f)); // net686
     CV.push_back(RenderCVar::I("dg_probe_vis", &ps_dg_probe_vis, 0, 1)); // net689
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_light_dump", &ps_dg_light_dump, 0, 10)); // net693
     CV.push_back(RenderCVar::I("dg_capture_test", &ps_dg_capture_test, 0, 1)); // net694
+#endif
     CV.push_back(RenderCVar::I("dg_rcube_capture", &ps_dg_rcube_capture, 0, 1)); // net695
     CV.push_back(RenderCVar::I("dg_rcube_gpu", &ps_dg_rcube_gpu, 0, 1)); // net699
     CV.push_back(RenderCVar::F("dg_terrain_hblend", &ps_dg_terrain_hblend, 0.f, 1.f)); // net705
     CV.push_back(RenderCVar::F("dg_terrain_hblend_depth", &ps_dg_terrain_hblend_depth, 0.01f, 1.f));
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_terrain_debug", &ps_dg_terrain_debug, 0, 2)); // net707: 2 - склоны
+#endif
     CV.push_back(RenderCVar::F("dg_terrain_slope", &ps_dg_terrain_slope, 0.f, 1.f)); // net707
     CV.push_back(RenderCVar::F("dg_interior", &ps_dg_interior, 0.f, 1.f)); // net706
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_interior_debug", &ps_dg_interior_debug, 0, 2));
+#endif
     CV.push_back(RenderCVar::F("dg_interior_lights", &ps_dg_interior_lights, 0.f, 1.f)); // net708
     CV.push_back(RenderCVar::F("dg_interior_glow", &ps_dg_interior_glow, 0.f, 10.f));
     CV.push_back(RenderCVar::F("dg_interior_wall", &ps_dg_interior_wall, 0.f, 5.f)); // net710
@@ -1398,14 +1430,20 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_interior_curtains", &ps_dg_interior_curtains, 0.f, 1.f)); // net712
     CV.push_back(RenderCVar::F("dg_interior_furniture", &ps_dg_interior_furniture, 0.f, 1.f));
     CV.push_back(RenderCVar::F("dg_lens", &ps_dg_lens, 0.f, 1.f)); // net714
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_lens_debug", &ps_dg_lens_debug, 0, 1));
+#endif
     CV.push_back(RenderCVar::F("dg_lens_depth", &ps_dg_lens_depth, 0.f, 2.f));
     CV.push_back(RenderCVar::F("dg_lens_gauge_depth", &ps_dg_lens_gauge_depth, 0.f, 1.f));
     CV.push_back(RenderCVar::F("dg_particle_light", &ps_dg_particle_light, 0.f, 1.f)); // net718
     CV.push_back(RenderCVar::F("dg_particle_light_gain", &ps_dg_particle_light_gain, 0.f, 4.f));
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_particle_light_debug", &ps_dg_particle_light_debug, 0, 1));
+#endif
     CV.push_back(RenderCVar::I("dg_rcube_budget", &ps_dg_rcube_budget, 1, 16)); // net686
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_rcube_debug", &ps_dg_rcube_debug, 0, 3)); // net686, net696: 3 - альбедо отражения
+#endif
     CV.push_back(RenderCVar::F("dg_curtain", &ps_dg_curtain, 0.f, 10.f)); // net624
     CV.push_back(RenderCVar::F("dg_curtain_dist", &ps_dg_curtain_dist, 1.f, 40.f)); // net624
     CV.push_back(RenderCVar::I("dg_curtain_steps", &ps_dg_curtain_steps, 4, 64)); // net624
@@ -1455,7 +1493,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_fog_iso", &ps_dg_fog_iso, 0.f, 1.f)); // net522
     CV.push_back(RenderCVar::I("dg_fog_indoor_map", &ps_dg_fog_indoor_map, 0, 1024)); // net523
     CV.push_back(RenderCVar::F("dg_fog_indoor_ambient", &ps_dg_fog_indoor_ambient, 0.f, 1.f)); // net521
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_fog_debug", &ps_dg_fog_debug, 0, 4)); // net650: 4 - только дымка над водой // net518, net519: 2 - каскады цветом; net528: 3 - только источники
+#endif
     CV.push_back(RenderCVar::F("dg_skin_rough", &ps_dg_skin_rough, 0.f, 1.f)); // net486
     CV.push_back(RenderCVar::F("dg_skin_spec", &ps_dg_skin_spec, 0.f, 2.f)); // net486
     CV.push_back(RenderCVar::F("dg_ssr_water", &ps_dg_ssr_water, 0.f, 4.f)); // net480
@@ -1466,8 +1506,10 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_water_refract", &ps_dg_water_refract, 0.f, 5.f)); // net666
     CV.push_back(RenderCVar::F("dg_water_caustics", &ps_dg_water_caustics, 0.f, 5.f)); // net666
     CV.push_back(RenderCVar::F("dg_water_surface", &ps_dg_water_surface, 0.f, 1.f)); // net666
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_water_debug", &ps_dg_water_debug, 0, 3)); // net666
     CV.push_back(RenderCVar::I("dg_portal_dbg", &ps_dg_portal_dbg, 0, 7)); // net683
+#endif
     CV.push_back(RenderCVar::F("dg_water_algae", &ps_dg_water_algae, 0.f, 1.f)); // net667
     CV.push_back(RenderCVar::F("dg_water_weeds", &ps_dg_water_weeds, 0.f, 1.f)); // net667
     CV.push_back(RenderCVar::F("dg_water_algae_size", &ps_dg_water_algae_size, 0.5f, 50.f)); // net667
@@ -1492,8 +1534,10 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_gtao_spec", &ps_dg_gtao_spec, 0.f, 1.f)); // net449
     CV.push_back(RenderCVar::F("dg_gtao_bounce", &ps_dg_gtao_bounce, 0.f, 1.f)); // net449
 #endif
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::F("r__step_tolerance", &ps_r__step_tolerance, 0.f, 1.f)); // net426
     CV.push_back(RenderCVar::F("r__step_near_px", &ps_r__step_near_px, 0.f, 0.1f)); // net432
+#endif
     CV.push_back(RenderCVar::I("r2_sun_old_mt", &ps_r2_sun_old_mt, 0, 1)); // net348
 #endif
     CV.push_back(RenderCVar::F("r2_sun_near_border", &ps_r2_sun_near_border, .5f, 1.0f));
@@ -1524,7 +1568,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r2_dhemi_light_scale", &ps_r2_dhemi_light_scale, 0, 100.f));
     CV.push_back(RenderCVar::F("r2_dhemi_light_flow", &ps_r2_dhemi_light_flow, 0, 1.f));
     CV.push_back(RenderCVar::F("r2_dhemi_smooth", &ps_r2_lt_smooth, 0.f, 10.f));
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::M("rs_hom_depth_draw", &ps_r2_ls_flags_ext, R_FLAGEXT_HOM_DEPTH_DRAW));
+#endif
     CV.push_back(RenderCVar::M("r2_shadow_cascede_zcul", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_ZCULLING));
     CV.push_back(RenderCVar::M("r2_shadow_cascede_old", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_OLD));
 
@@ -1579,7 +1625,9 @@ void xrRender_initconsole()
     // Live since the fill mode is overridden on the backend for the main pass
     // (R_dsgraph_structure::render_graph); the blender still bakes it too, which
     // is harmless - it only ever sets the same mode.
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::M("r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME));
+#endif
     CV.push_back(RenderCVar::M("r4_light_only", &ps_r2_ls_flags_ext, R2FLAGEXT_LIGHT_ONLY));
     CV.push_back(RenderCVar::M("r4_flat_normals", &ps_r2_ls_flags_ext, R2FLAGEXT_FLAT_NORMALS));
     CV.push_back(RenderCVar::M("r2_steep_parallax", &ps_r2_ls_flags, R2FLAG_STEEP_PARALLAX));

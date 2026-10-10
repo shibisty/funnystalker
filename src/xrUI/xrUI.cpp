@@ -17,7 +17,10 @@ namespace xray::ui
 {
 namespace
 {
-constexpr pcstr FONTS_FOLDER = "ui" DELIMITER "fonts" DELIMITER;
+// net749: корень документов и шрифтов - gamedata\ui. $game_data$ в fsgame.ltx не рекурсивный (сканируются только
+// папки со своими псевдонимами: ai, levels, meshes...) - свой псевдоним $game_ui$ с рекурсией, если его нет.
+constexpr pcstr UI_ALIAS = "$game_ui$";
+constexpr pcstr FONTS_FOLDER = "fonts" DELIMITER;
 // Шрифт для символов, которых нет в шрифте документа (кириллица, знаки): PT Sans (OFL), net747.
 constexpr pcstr FALLBACK_FONT = "PT_Sans-Web-Regular.ttf";
 constexpr size_t JS_MEMORY_LIMIT = 64u << 20; // предохранитель от мода-обжоры
@@ -51,8 +54,8 @@ public:
     }
 };
 
-// Файлы RmlUi -> файловая система движка ($game_data$: распакованная gamedata и архивы).
-// Путь RmlUi - относительно gamedata, с '/' (как в RML: "ui/fonts/x.ttf").
+// Файлы RmlUi -> файловая система движка ($game_ui$ = gamedata\ui).
+// Путь RmlUi - относительно gamedata\ui, с '/' (как в RML: "fonts/x.ttf").
 class FileInterface final : public Rml::FileInterface
 {
     struct File
@@ -68,9 +71,9 @@ public:
         for (char* c = name; *c; ++c)
             if (*c == '/' || *c == '\\')
                 *c = _DELIMITER;
-        if (!FS.exist("$game_data$", name))
+        if (!FS.exist(UI_ALIAS, name))
             return 0;
-        IReader* reader = FS.r_open("$game_data$", name);
+        IReader* reader = FS.r_open(UI_ALIAS, name);
         if (!reader)
             return 0;
         return reinterpret_cast<Rml::FileHandle>(new File{ reader });
@@ -135,10 +138,10 @@ State* g_state = nullptr;
 u32 load_fonts()
 {
     u32 loaded = 0;
-    xr_vector<pstr>* list = FS.file_list_open("$game_data$", FONTS_FOLDER, FS_ListFiles);
+    xr_vector<pstr>* list = FS.file_list_open(UI_ALIAS, FONTS_FOLDER, FS_ListFiles);
     if (!list)
     {
-        Msg("! [ui] no fonts: folder gamedata\\%s is missing", FONTS_FOLDER);
+        Msg("! [ui] no fonts: folder gamedata\\ui\\%s is missing", FONTS_FOLDER);
         return 0;
     }
     for (pcstr name : *list)
@@ -146,7 +149,7 @@ u32 load_fonts()
         pcstr ext = strext(name);
         if (!ext || (xr_stricmp(ext, ".ttf") != 0 && xr_stricmp(ext, ".otf") != 0))
             continue;
-        const Rml::String path = Rml::String("ui/fonts/") + name;
+        const Rml::String path = Rml::String("fonts/") + name;
         const bool fallback = xr_stricmp(name, FALLBACK_FONT) == 0;
         if (Rml::LoadFontFace(path, fallback))
             ++loaded;
@@ -194,6 +197,8 @@ bool Initialize()
     }
 
     const auto start = Clock::now();
+    if (!FS.path_exist(UI_ALIAS))
+        FS.append_path(UI_ALIAS, FS.get_path("$game_data$")->m_Path, "ui" DELIMITER, true);
     g_state = xr_new<State>();
     State& s = *g_state;
     s.info.rmlui = "?";

@@ -123,7 +123,7 @@ void CSoundRender_Core::report_top_sounds()
     }
     const u32 dropped = sound_play_dropped(); // net215
     if (!plays.empty() || dropped)
-        Msg("~ snd.top plays/5s:%s | dropped(>40/s per file)=%u", line, dropped);
+        DiagMsg("~ snd.top plays/5s:%s | dropped(>40/s per file)=%u", line, dropped);
 
     struct Live
     {
@@ -155,7 +155,7 @@ void CSoundRender_Core::report_top_sounds()
         xr_strcat(line, one);
     }
     if (!list.empty())
-        Msg("~ snd.top live:%s", line);
+        DiagMsg("~ snd.top live:%s", line);
 }
 
 void CSoundRender_Core::render()

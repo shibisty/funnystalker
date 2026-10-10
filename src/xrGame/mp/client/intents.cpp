@@ -26,22 +26,22 @@ void vehicle_input(const ClientView& client, const CActor& actor, const protocol
 void tutorial(const ClientView& client, const CActor& actor, const protocol::TutorialIntent& intent)
 {
     player_msg::to_server(client, actor.ID(), intent);
-    Msg("~ net319 tutorial [%s] #%u -> server: %s", intent.tutorial.c_str(), intent.serial,
+    DiagMsg("~ net319 tutorial [%s] #%u -> server: %s", intent.tutorial.c_str(), intent.serial,
         intent.op == protocol::TutorialOp::done ? "closed" : intent.function.c_str());
 }
 
 void world_wind(const ClientView& client, const CActor& actor, const protocol::WorldWindIntent& intent) // net372
 {
     player_msg::to_server(client, actor.ID(), intent);
-    Msg("~ world_wind -> server: speed=%.1f heading=%.0f gust=%.2f", intent.speed, intent.heading_deg, intent.gust);
+    DiagMsg("~ world_wind -> server: speed=%.1f heading=%.0f gust=%.2f", intent.speed, intent.heading_deg, intent.gust);
 }
 
 void world_fire(const ClientView& client, const CActor& actor, const protocol::WorldFireIntent& intent) // net415
 {
     player_msg::to_server(client, actor.ID(), intent);
     if (intent.op == protocol::FireOp::ignite)
-        Msg("~ world_fire -> server: ignite [%.1f,%.1f,%.1f] r=%.1f", intent.point.x, intent.point.y, intent.point.z, intent.radius);
+        DiagMsg("~ world_fire -> server: ignite [%.1f,%.1f,%.1f] r=%.1f", intent.point.x, intent.point.y, intent.point.z, intent.radius);
     else
-        Msg("~ world_fire -> server: clear");
+        DiagMsg("~ world_fire -> server: clear");
 }
 } // namespace mp::client

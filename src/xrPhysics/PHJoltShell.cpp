@@ -21,7 +21,7 @@ void census(pcstr name)
 {
     static xr_set<pcstr> seen;
     if (seen.insert(name).second)
-        Msg("~ [ph] jolt shell: %s - not on jolt yet", name);
+        DiagMsg("~ [ph] jolt shell: %s - not on jolt yet", name);
 }
 
 // Кватернион X-Ray сопряжён кватерниону физики (замер net242)
@@ -739,7 +739,7 @@ void CJoltElement::applyImpulseTrace(const Fvector& pos, const Fvector& dir, flo
         ++s_logged;
         Fvector com;
         GetGlobalPositionDynamic(&com);
-        Msg("~ [ph] jolt hit: [%s] bone %u, impulse %.2f, mass %.2f, dv %.2f m/s (expected %.2f), arm %.2f m",
+        DiagMsg("~ [ph] jolt hit: [%s] bone %u, impulse %.2f, mass %.2f, dv %.2f m/s (expected %.2f), arm %.2f m",
             m_data.ph_ref_object ? m_data.ph_ref_object->ObjectName() : "?", id, val, m_mass, v1.distance_to(v0),
             m_mass > 0.f ? val / m_mass : 0.f, point.distance_to(com));
     }
@@ -1020,7 +1020,7 @@ void CJoltElement::LogStaticGuard(pcstr what, const ph::RayHit& hit, float moved
     if (m_body.valid())
         World()->get_linear_velocity(m_body, v);
     const SGameMtl* mtl = GMLib.GetMaterialByIdx(hit.material);
-    Msg("~ [ph] jolt under level (%s): [%s] bone %u, %u elements, moved %.2f m, v %.1f m/s, surface %s n(%.2f %.2f %.2f) at (%.1f %.1f %.1f)",
+    DiagMsg("~ [ph] jolt under level (%s): [%s] bone %u, %u elements, moved %.2f m, v %.1f m/s, surface %s n(%.2f %.2f %.2f) at (%.1f %.1f %.1f)",
         what, m_data.ph_ref_object ? m_data.ph_ref_object->ObjectName() : "?", u32(m_SelfID),
         u32(m_shell->m_elements.size()), moved, v.magnitude(), mtl ? mtl->m_Name.c_str() : "?", hit.normal.x,
         hit.normal.y, hit.normal.z, hit.point.x, hit.point.y, hit.point.z);
@@ -1190,7 +1190,7 @@ bool CJoltJoint::BreakByImpact(float scaled_force)
     {
         ++s_logged;
         IPhysicsShellHolder* ref = m_second->PhysicsRefObject();
-        Msg("~ [ph] jolt break [%s] bone %u by hit: force*factor %.1f, limit %.0f", ref ? ref->ObjectName() : "?",
+        DiagMsg("~ [ph] jolt break [%s] bone %u by hit: force*factor %.1f, limit %.0f", ref ? ref->ObjectName() : "?",
             u32(m_bone), scaled_force, m_break_force);
     }
     return true;
@@ -1224,7 +1224,7 @@ bool CJoltJoint::CheckBreak()
     {
         ++s_peaks;
         IPhysicsShellHolder* ref = m_second->PhysicsRefObject();
-        Msg("~ [ph] jolt break load [%s] bone %u: force %.0f N, torque %.0f N*m - %.0f%% of limit",
+        DiagMsg("~ [ph] jolt break load [%s] bone %u: force %.0f N, torque %.0f N*m - %.0f%% of limit",
             ref ? ref->ObjectName() : "?", u32(m_bone), f.magnitude(), t.magnitude(), ratio * 100.f);
     }
     m_peak_ratio = std::max(m_peak_ratio, ratio);
@@ -1235,7 +1235,7 @@ bool CJoltJoint::CheckBreak()
         {
             ++s_logged;
             IPhysicsShellHolder* ref = m_second->PhysicsRefObject();
-            Msg("~ [ph] jolt break [%s] bone %u (%s): force %.0f N, torque %.0f N*m, limit %.0f/%.0f, factor %g",
+            DiagMsg("~ [ph] jolt break [%s] bone %u (%s): force %.0f N, torque %.0f N*m, limit %.0f/%.0f, factor %g",
                 ref ? ref->ObjectName() : "?", u32(m_bone), m_break == Break::rigid ? "rigid" : "joint", f.magnitude(),
                 t.magnitude(), m_break_force, m_break_torque, k);
         }
@@ -1986,7 +1986,7 @@ void CJoltShell::CreateBodies(bool disable)
         for (CJoltJoint* j : m_joints)
             joints += j->bActive ? 1 : 0;
         IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
-        Msg("~ [ph] jolt bones shell [%s]: %u elements, %u/%u joints, mass %.1f kg", ref ? ref->ObjectName() : "?",
+        DiagMsg("~ [ph] jolt bones shell [%s]: %u elements, %u/%u joints, mass %.1f kg", ref ? ref->ObjectName() : "?",
             u32(m_elements.size()), joints, u32(m_joints.size()), getMass());
     }
     if (!disable)
@@ -2522,7 +2522,7 @@ void CJoltShell::CreateShellAnimator(CInifile const* ini, LPCSTR section)
     if (s_logged < 16)
     {
         ++s_logged;
-        Msg("~ [ph] jolt animated shell [%s]: %u controlled of %u elements, joints %s", obj ? obj->ObjectName() : "?",
+        DiagMsg("~ [ph] jolt animated shell [%s]: %u controlled of %u elements, joints %s", obj ? obj->ObjectName() : "?",
             u32(m_animator->elements.size()), u32(m_elements.size()), leave_joints ? "left" : "removed");
     }
 }
@@ -2572,7 +2572,7 @@ void CJoltShell::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float
         {
             ++s_logged;
             IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
-            Msg("~ [ph] jolt hit: [%s] bone %u is not physical - ignored", ref ? ref->ObjectName() : "?", id);
+            DiagMsg("~ [ph] jolt hit: [%s] bone %u is not physical - ignored", ref ? ref->ObjectName() : "?", id);
         }
         return;
     }
@@ -2608,7 +2608,7 @@ void CJoltShell::applyHit(const Fvector& pos, const Fvector& dir, float val, con
     {
         ++s_logged;
         IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
-        Msg("~ [ph] jolt blast: [%s] impulse %.1f, %u elements, per element %.1f, mass %.1f kg",
+        DiagMsg("~ [ph] jolt blast: [%s] impulse %.1f, %u elements, per element %.1f, mass %.1f kg",
             ref ? ref->ObjectName() : "?", val, u32(m_elements.size()), e_impulse, getMass());
     }
     for (CJoltElement* e : m_elements)
@@ -2885,7 +2885,7 @@ bool CJoltShell::AttachItem(CJoltElement& hand, IPhysicsShellHolder* item, IPhys
     if (s_logged < 16)
     {
         ++s_logged;
-        Msg("~ [ph] jolt item in hand: [%s] mass %.1f -> %.1f kg (hand %.1f kg)", item->ObjectName(), item_mass,
+        DiagMsg("~ [ph] jolt item in hand: [%s] mass %.1f -> %.1f kg (hand %.1f kg)", item->ObjectName(), item_mass,
             a->getMass(), hand.m_mass);
     }
     for (CJoltElement* e : a->m_elements)
@@ -3163,7 +3163,7 @@ CJoltShell* CJoltShell::SplitOff(CJoltJoint* j)
     {
         ++s_logged;
         IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
-        Msg("~ [ph] jolt split [%s]: bone %u -> piece %u elements, %u joints; left %u elements, %u joints",
+        DiagMsg("~ [ph] jolt split [%s]: bone %u -> piece %u elements, %u joints; left %u elements, %u joints",
             ref ? ref->ObjectName() : "?", u32(top->m_SelfID), u32(S->m_elements.size()), u32(S->m_joints.size()),
             u32(m_elements.size()), u32(m_joints.size()));
     }
@@ -3316,7 +3316,7 @@ void CJoltShell::ResolveStaticPose()
         ++s_logged;
         IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
         const SGameMtl* mtl = GMLib.GetMaterialByIdx(worst.material);
-        Msg("~ [ph] jolt pose lift: [%s] %.2f m%s, deepest bone %u under %s at (%.1f %.1f %.1f), walls %u",
+        DiagMsg("~ [ph] jolt pose lift: [%s] %.2f m%s, deepest bone %u under %s at (%.1f %.1f %.1f), walls %u",
             ref ? ref->ObjectName() : "?", total, too_deep ? " (deeper than 1.5 m - left as is)" : "",
             u32(worst_bone), mtl ? mtl->m_Name.c_str() : "?", worst.point.x, worst.point.y, worst.point.z, walls);
     }
@@ -3350,7 +3350,7 @@ void CJoltShell::DrivePose(float hold, float fade)
     {
         ++s_logged;
         IPhysicsShellHolder* ref = m_element->PhysicsRefObject();
-        Msg("~ [ph] jolt drive pose: [%s] %u joints, hold %.2f s, fade %.2f s, strength %.2f",
+        DiagMsg("~ [ph] jolt drive pose: [%s] %u joints, hold %.2f s, fade %.2f s, strength %.2f",
             ref ? ref->ObjectName() : "?", n, m_drive.hold, m_drive.fade, ph_console::ph_rd_drive);
     }
 }
@@ -3430,7 +3430,7 @@ void CJoltShell::CollideAll()
     if (max_depth > 0.01f && s_logged < 24)
     {
         ++s_logged;
-        Msg("~ [ph] jolt collide all: [%s] depth %.3f m, %s", self ? self->ObjectName() : "?", max_depth,
+        DiagMsg("~ [ph] jolt collide all: [%s] depth %.3f m, %s", self ? self->ObjectName() : "?", max_depth,
             max_mtl ? max_mtl->m_Name.c_str() : "?");
     }
 }
@@ -3535,7 +3535,7 @@ CPhysicsShell* P_build_AnimatedShell(IPhysicsShellHolder* obj)
     if (s_logged < 8)
     {
         ++s_logged;
-        Msg("~ [ph] animated collision [%s]: Jolt, %u elements (net738)", obj->ObjectName(),
+        DiagMsg("~ [ph] animated collision [%s]: Jolt, %u elements (net738)", obj->ObjectName(),
             u32(shell->get_ElementsNumber()));
     }
     return shell;
@@ -3680,7 +3680,7 @@ IPhysicsVehicle* P_create_Vehicle(CPhysicsShell* shell, const PhysicsVehicleSetu
     std::unique_ptr<ph::IVehicle> v = world->create_vehicle(root->JoltBody(), d);
     if (!v || !v->wheel_count())
         return nullptr;
-    Msg("~ [ph] jolt vehicle: mass %.0f kg, %u wheels, %u driven axles | torque %.0f N*m, top %.0f km/h, final "
+    DiagMsg("~ [ph] jolt vehicle: mass %.0f kg, %u wheels, %u driven axles | torque %.0f N*m, top %.0f km/h, final "
         "drive %.2f, gears %u (first %.2f), brake %.0f N*m",
         spec.mass, u32(d.wheels.size()), driven, t.max_torque, t.top_speed * 3.6f, t.differential_ratio,
         u32(t.gears.size()), t.gears.empty() ? 0.f : t.gears.front(), t.brake_torque);

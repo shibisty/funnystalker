@@ -828,7 +828,7 @@ void CCar::net_apply_targets()
         if (m_net_diag.max_step > 0.001f && s_diag_lines < 60)
         {
             ++s_diag_lines;
-            Msg("~ net262 car [%s]: packets %u (gap max %u ms) | frames interp %u extrap %u hold %u | root per frame: "
+            DiagMsg("~ net262 car [%s]: packets %u (gap max %u ms) | frames interp %u extrap %u hold %u | root per frame: "
                 "step max %.3f m, turn max %.2f deg | delay %d ms",
                 cName().c_str(), m_net_diag.packets, m_net_diag.max_gap, m_net_diag.interp, m_net_diag.extrap,
                 m_net_diag.hold, m_net_diag.max_step, m_net_diag.max_turn, g_net_car_delay);
@@ -1489,7 +1489,7 @@ void CCar::JoltInit()
         Msg("! [ph] jolt vehicle [%s]: not created - car stands still", cName().c_str());
     for (SJoltWheel& w : m_jolt_wheels)
         K->LL_GetBoneInstance(w.bone).set_callback(bctCustom, cb_JoltWheel, &w, TRUE);
-    Msg("~ [ph] jolt car [%s]: %u wheels, %u axles, steer %.2f rad, suspension %.2f m, %s", cName().c_str(),
+    DiagMsg("~ [ph] jolt car [%s]: %u wheels, %u axles, steer %.2f rad, suspension %.2f m, %s", cName().c_str(),
         u32(s.wheels.size()), u32(s.axles.size()), s.max_steer, s.suspension_travel,
         m_vehicle ? "vehicle" : "wheels from server");
 }
@@ -2275,7 +2275,7 @@ void CCar::PhDataUpdate(float step)
             ++m_drive_diag;
             Fvector v;
             m_pPhysicsShell->get_LinearVel(v);
-            Msg("~ net256 car [%s]: engine %d clutch %d fwd %d back %d gear %u rpm %.0f speed %.1f fuel %.2f",
+            DiagMsg("~ net256 car [%s]: engine %d clutch %d fwd %d back %d gear %u rpm %.0f speed %.1f fuel %.2f",
                 cName().c_str(), int(b_engine_on), int(b_clutch), int(fwp), int(bkp), u32(m_current_transmission_num),
                 m_current_rpm, v.magnitude(), m_fuel);
         }

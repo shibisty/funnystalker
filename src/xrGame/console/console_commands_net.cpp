@@ -382,8 +382,10 @@ void register_net_console_commands()
     CMD4(CCC_AuthCheck, "sv_ignore_version_mismatch", &g_sv_ignore_version_mismatch, 0, 1);
 #endif // MASTER_GOLD
 
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD4(CCC_Integer, "net_dbg_dump_update_write", &g_Dump_Update_Write, 0, 1);
     CMD4(CCC_Integer, "net_dbg_dump_update_read", &g_Dump_Update_Read, 0, 1);
+#endif
     CMD1(CCC_GetServerAddress, "get_server_address");
 
     CMD4(CCC_Integer, "sv_client_reconnect_time", (int*)&g_sv_Client_Reconnect_Time, 0, 60);

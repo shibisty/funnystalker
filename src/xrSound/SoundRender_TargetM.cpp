@@ -54,7 +54,7 @@ static void report_far_sound(const CSoundRender_Emitter& E)
     if (air_d > sound_air::min_distance)
     {
         const float fc = sound_air::cutoff_hz(air_d);
-        Msg("~ snd.far: %s d=%.0fm delay=%.0fms level=%.1fdB (vol %.2f, min %.0f max %.0f) air x%.2f: 1k %.1f 2k %.1f "
+        DiagMsg("~ snd.far: %s d=%.0fm delay=%.0fms level=%.1fdB (vol %.2f, min %.0f max %.0f) air x%.2f: 1k %.1f 2k %.1f "
             "4k %.1f 8k %.1f dB occ=%.2f",
             E.source()->file_name(), d, delay * 1000.f, 20.f * std::log10(level), E.p_source.volume,
             E.p_source.min_distance, E.p_source.max_distance, core->air_scale(),
@@ -62,7 +62,7 @@ static void report_far_sound(const CSoundRender_Emitter& E)
             sound_air::filter_db(fc, 4000.f, 48000.f), sound_air::filter_db(fc, 8000.f, 48000.f), occlusion);
     }
     else
-        Msg("~ snd.far: %s d=%.0fm delay=%.0fms level=%.1fdB (vol %.2f, min %.0f max %.0f) air off occ=%.2f",
+        DiagMsg("~ snd.far: %s d=%.0fm delay=%.0fms level=%.1fdB (vol %.2f, min %.0f max %.0f) air off occ=%.2f",
             E.source()->file_name(), d, delay * 1000.f, 20.f * std::log10(level), E.p_source.volume,
             E.p_source.min_distance, E.p_source.max_distance, occlusion);
 }

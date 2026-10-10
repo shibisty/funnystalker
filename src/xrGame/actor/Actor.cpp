@@ -899,7 +899,7 @@ void CActor::Die(IGameObject* who)
     // net127: отметка о смерти актёра в обоих логах - чтобы сопоставить её по
     // времени с тем, кто и почему следом рвёт уровень (см. net127 в net_Stop
     // и MakeReconnect).
-    Msg("~ net127 actor die: id=%u local=%d server=%d puppet=%d control=%d killer=[%s]", u32(ID()), Local() ? 1 : 0,
+    DiagMsg("~ net127 actor die: id=%u local=%d server=%d puppet=%d control=%d killer=[%s]", u32(ID()), Local() ? 1 : 0,
         OnServer() ? 1 : 0, Level().IsPuppetClient() ? 1 : 0,
         (Level().CurrentControlEntity() == this) ? 1 : 0, who ? who->cName().c_str() : "none");
 

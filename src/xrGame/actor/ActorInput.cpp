@@ -247,7 +247,7 @@ void CActor::IR_OnMouseWheel(float x, float y)
     const bool zoom = inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START);
     static u32 s_wheel_log = 0; // net732: разбор «колесо не меняет оружие» - первые 30 щелчков
     if (s_wheel_log++ < 30)
-        Msg("~ wheel: actor y=%.1f slot=%u zoom_took=%d", y, inventory().GetActiveSlot(), zoom ? 1 : 0);
+        DiagMsg("~ wheel: actor y=%.1f slot=%u zoom_took=%d", y, inventory().GetActiveSlot(), zoom ? 1 : 0);
     if (zoom)
         return;
 
@@ -709,7 +709,7 @@ void CActor::ActorUse()
         const collide::rq_result& RQ = HUD().GetCurrentRayQuery();
         static u32 logged = 0;
         if (logged++ < 48)
-            Msg("~ net319 use key: actor #%u, ray [%s] %.2f m, usable [%s], looking at [%s]", u32(ID()),
+            DiagMsg("~ net319 use key: actor #%u, ray [%s] %.2f m, usable [%s], looking at [%s]", u32(ID()),
                 RQ.O ? RQ.O->cName().c_str() : "-", RQ.range, m_pUsableObject ? m_pUsableObject->cName().c_str() : "-",
                 m_pObjectWeLookingAt ? m_pObjectWeLookingAt->cName().c_str() : "-");
     }

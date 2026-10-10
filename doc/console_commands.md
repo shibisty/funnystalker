@@ -5,6 +5,24 @@
 `xrGame/console_commands_net.cpp`, `Layers/xrRender/xrRender_console.cpp`. Ключи запуска —
 `doc/launch_params.md`, звук подробно — `doc/modding_sound.md`.
 
+## Только Debug/Mixed (net750, net751)
+
+В Release и Release Master Gold эти команды не регистрируются (`#if XR_DIAG`, `src/xrCore/xr_diag.h`); строка
+из `user.ltx` с ними даёт «unknown command» и ничего не ломает. Сам ImGui и инструменты (SDK, редактор погоды,
+HUD-тюнер, спавнер) остаются во всех сборках, кроме Master Gold; окно «UI Debugger» и пункт «ImGui metrics» —
+только Debug/Mixed.
+
+- Рендер: `r__step`, `r__step_compare`, `r__step_pair`, `r__step_keep`, `r__step_tolerance`, `r__step_near_px`,
+  `r__gpu_passes`, `r__detail_far_debug`, `r2_sun_cascade_debug`, `rs_hom_depth_draw`, `r4_wireframe`;
+  DG: `dg_taa_debug`, `dg_light_debug`, `dg_ssr_debug`, `dg_splash_debug`, `dg_particles_test`,
+  `dg_sky_land_debug`, `dg_rain_debug`, `dg_ssgi_debug`, `dg_probe_debug`, `dg_albedo_debug`, `dg_light_dump`,
+  `dg_capture_test`, `dg_terrain_debug`, `dg_interior_debug`, `dg_lens_debug`, `dg_particle_light_debug`,
+  `dg_rcube_debug`, `dg_fog_debug`, `dg_water_debug`, `dg_portal_dbg`.
+- Движок: `rdoc_capture`, `rdoc_ui`, `rdoc_status`, `rdoc_capture_on_switch`, `frame_hold`, `sdk_trace`,
+  `net_dbg_dump_export_obj`, `net_dbg_dump_import_obj`.
+- Игра: `cam_trace`, `wpn_aim_diag`, `ai_trace`, `dbg_cleanup_tasks`, `net_dbg_dump_update_write`,
+  `net_dbg_dump_update_read`.
+
 ## Как пользоваться
 
 - Консоль — клавиша `~`. `help` печатает все команды с текущим значением; `Tab` дополняет имя и

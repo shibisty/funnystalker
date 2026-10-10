@@ -215,7 +215,7 @@ void CPhysicsShellHolder::correct_spawn_pos()
     {
         static u32 s_logged = 0;
         if (s_logged++ < 16)
-            Msg("~ [ph] spawn before wall: [%s] from [%s] pulled %.2f m", cName().c_str(), H_Parent()->cName().c_str(),
+            DiagMsg("~ [ph] spawn before wall: [%s] from [%s] pulled %.2f m", cName().c_str(), H_Parent()->cName().c_str(),
                 c0.distance_to(c));
     }
 

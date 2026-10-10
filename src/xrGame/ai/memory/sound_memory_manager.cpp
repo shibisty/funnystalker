@@ -156,7 +156,7 @@ void CSoundMemoryManager::add_deafness(
     {
         m_deaf_reported = true;
         if (sound_census_enabled())
-            Msg("~ net221 npc deaf: [%s] deaf=%.2f dose=%.1f outdoor=%.2f (last from %s at %.1f m)",
+            DiagMsg("~ net221 npc deaf: [%s] deaf=%.2f dose=%.1f outdoor=%.2f (last from %s at %.1f m)",
                 m_object->cName().c_str(), deaf, m_deaf_dose, outdoor, object ? object->cName().c_str() : "world",
                 distance);
     }

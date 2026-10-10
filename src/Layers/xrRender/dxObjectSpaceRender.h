@@ -2,6 +2,7 @@
 
 #ifdef DEBUG
 #include "Include/xrRender/ObjectSpaceRender.h"
+#include "xrCore/_obb.h" // net753: Fobb - в Debug не приходил через PCH
 
 namespace xray::render::RENDER_NAMESPACE
 {

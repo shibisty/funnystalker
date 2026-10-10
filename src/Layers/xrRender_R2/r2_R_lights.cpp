@@ -53,7 +53,7 @@ void light_census(const xr_vector<light*>& vis)
     if (now - s_lc.t0 >= 10.f && s_lc.frames)
     {
         const float f = 1.f / float(s_lc.frames);
-        Msg("~ dg lights 10s: shadowed visible %.1f/frame (omni parts %.1f, spot %.1f, other %.1f) | dist <15m %.1f, "
+        DiagMsg("~ dg lights 10s: shadowed visible %.1f/frame (omni parts %.1f, spot %.1f, other %.1f) | dist <15m %.1f, "
             "15-40 %.1f, >40 %.1f | screen <3%% %.1f, 3-15%% %.1f, >15%% %.1f | still %.0f%%, level %.0f%% | smap <=128 "
             "%.1f, 256 %.1f, 512 %.1f, >=1024 %.1f",
             s_lc.vis * f, s_lc.omni * f, s_lc.spot * f, s_lc.other * f, s_lc.dist[0] * f, s_lc.dist[1] * f,
@@ -79,12 +79,12 @@ void light_dump(const light_Package& LP)
         return;
     --ps_dg_light_dump;
     const Fvector& cam = RHost().View().vCameraPosition;
-    Msg("~ dg light dump: frame %u cam [%.2f,%.2f,%.2f], shadowed %u, point %u, spot %u", RHost().Frame().dwFrame, cam.x,
+    DiagMsg("~ dg light dump: frame %u cam [%.2f,%.2f,%.2f], shadowed %u, point %u, spot %u", RHost().Frame().dwFrame, cam.x,
         cam.y, cam.z, u32(LP.v_shadowed.size()), u32(LP.v_point.size()), u32(LP.v_spot.size()));
     const auto one = [&](const char* list, const light* L) {
         static const char* types[] = {"direct", "point", "spot", "omnipart", "reflected"};
         const u32 t = L->flags.type;
-        Msg("~   %s %s at [%.2f,%.2f,%.2f] d %.1f r %.2f col [%.2f %.2f %.2f] cone %.0f | shadow flag %d now %d, static %d, "
+        DiagMsg("~   %s %s at [%.2f,%.2f,%.2f] d %.1f r %.2f col [%.2f %.2f %.2f] cone %.0f | shadow flag %d now %d, static %d, "
             "smap %u, dir [%.2f,%.2f,%.2f]",
             list, t < 5 ? types[t] : "?", L->position.x, L->position.y, L->position.z, cam.distance_to(L->position),
             L->range, L->color.r, L->color.g, L->color.b, rad2deg(L->cone), L->flags.bShadow ? 1 : 0, L->shadow_now() ? 1 : 0,

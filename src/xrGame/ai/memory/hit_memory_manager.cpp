@@ -111,7 +111,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(who);
     // Зонд: хит от второго игрока (актёр, но не Actor()) - дошёл ли до памяти.
     if (entity_alive && smart_cast<const CActor*>(entity_alive) && entity_alive != Actor())
-        Msg("~ hit probe: [%s] hit by player #%u, amount=%.3f, relation=%d, alive=%d", m_object->cName().c_str(),
+        DiagMsg("~ hit probe: [%s] hit by player #%u, amount=%.3f, relation=%d, alive=%d", m_object->cName().c_str(),
             entity_alive->ID(), amount, int(m_object->tfGetRelationType(entity_alive)), int(m_object->g_Alive()));
     if (!entity_alive || (m_object->tfGetRelationType(entity_alive) == ALife::eRelationTypeFriend))
         return;

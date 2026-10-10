@@ -540,7 +540,7 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
             if (s_logged < 16)
             {
                 ++s_logged;
-                Msg("~ [ph] death anim -> ragdoll by hit: [%s] impulse %.1f, %u ms after death", m_EntityAlife.Name(),
+                DiagMsg("~ [ph] death anim -> ragdoll by hit: [%s] impulse %.1f, %u ms after death", m_EntityAlife.Name(),
                     H.phys_impulse(), Device.dwTimeGlobal - m_kill_time);
             }
         }
@@ -603,7 +603,7 @@ void CCharacterPhysicsSupport::knock_measure(pcstr source, ALife::EHitType type,
     if (dv >= 1.5f && s_logged < 64)
     {
         ++s_logged;
-        Msg("~ [ph] knock candidate: [%s] (%s, %.0f kg) %s %s by [%s], impulse %.0f -> %.2f m/s", m_EntityAlife.cName().c_str(),
+        DiagMsg("~ [ph] knock candidate: [%s] (%s, %.0f kg) %s %s by [%s], impulse %.0f -> %.2f m/s", m_EntityAlife.cName().c_str(),
             kind, mass, source, type_name, who_name, impulse, dv);
     }
     const u32 now = Device.dwTimeGlobal;
@@ -619,7 +619,7 @@ void CCharacterPhysicsSupport::knock_measure(pcstr source, ALife::EHitType type,
             xr_sprintf(item, "%s%s x%u", top[0] ? ", " : "", key.c_str(), n);
             xr_strcat(top, item);
         }
-        Msg("~ [ph] knock 30s: hits with impulse %u; >=1 m/s %u, >=2 %u, >=4 %u, >=6 %u, >=8 %u; max %.2f m/s (%s); "
+        DiagMsg("~ [ph] knock 30s: hits with impulse %u; >=1 m/s %u, >=2 %u, >=4 %u, >=6 %u, >=8 %u; max %.2f m/s (%s); "
             ">=2 m/s by [%s]",
             g_knock.hits, g_knock.over[0], g_knock.over[1], g_knock.over[2], g_knock.over[3], g_knock.over[4],
             g_knock.max_dv, g_knock.max_what, top);
@@ -762,7 +762,7 @@ void CCharacterPhysicsSupport::knock_start(bool from_remote)
     {
         ++s_logged;
         const SHit& last = m_knock.hit[m_knock.hits > 0 ? m_knock.hits - 1 : 0];
-        Msg("~ [ph] knock down: [%s] %s, %.2f m/s (%u hits, impulse %.0f, %s)", m_EntityAlife.cName().c_str(),
+        DiagMsg("~ [ph] knock down: [%s] %s, %.2f m/s (%u hits, impulse %.0f, %s)", m_EntityAlife.cName().c_str(),
             from_remote ? "host flag" : "hit", m_knock.window_dv, m_knock.hits, impulse,
             m_knock.hits ? ALife::g_cafHitType2String(last.type()) : "-");
     }
@@ -808,7 +808,7 @@ void CCharacterPhysicsSupport::knock_try_drop()
             if (s_logged < 16)
             {
                 ++s_logged;
-                Msg("~ [ph] knock drop: [%s] drops [%s] at %.1f m/s (hit %.2f m/s)", m_EntityAlife.cName().c_str(),
+                DiagMsg("~ [ph] knock drop: [%s] drops [%s] at %.1f m/s (hit %.2f m/s)", m_EntityAlife.cName().c_str(),
                     item->object().cName().c_str(), speed, m_knock.window_dv);
             }
         }
@@ -923,7 +923,7 @@ void CCharacterPhysicsSupport::knock_getup()
     if (s_logged < 32)
     {
         ++s_logged;
-        Msg("~ [ph] knock up: [%s] after %.1f s, %.2f m from the fall (height %+.2f m), ground %s, ai mesh %s "
+        DiagMsg("~ [ph] knock up: [%s] after %.1f s, %.2f m from the fall (height %+.2f m), ground %s, ai mesh %s "
             "%+.2f m%s",
             m_EntityAlife.cName().c_str(), float(Device.dwTimeGlobal - m_knock.start) / 1000.f,
             pos.distance_to(m_knock.xform0.c), pos.y - m_knock.xform0.c.y,
@@ -967,7 +967,7 @@ bool CCharacterPhysicsSupport::knock_off_mesh_update()
     if (s_logged < 32)
     {
         ++s_logged;
-        Msg("~ [ph] knock: [%s] %s after %.1f s: %.2f m walked, height %+.2f m (was %+.2f above the mesh)",
+        DiagMsg("~ [ph] knock: [%s] %s after %.1f s: %.2f m walked, height %+.2f m (was %+.2f above the mesh)",
             m_EntityAlife.cName().c_str(), back ? "back on the ai mesh" : "still off the mesh - path takes over", t,
             pos.distance_to(m_offmesh.pos0), pos.y - m_offmesh.pos0.y, m_offmesh.dy0);
     }
@@ -985,7 +985,7 @@ void CCharacterPhysicsSupport::knock_to_dead()
     if (s_logged < 16)
     {
         ++s_logged;
-        Msg("~ [ph] knock: [%s] died on the ground - ragdoll stays as the corpse", m_EntityAlife.cName().c_str());
+        DiagMsg("~ [ph] knock: [%s] died on the ground - ragdoll stays as the corpse", m_EntityAlife.cName().c_str());
     }
 }
 
@@ -1135,7 +1135,7 @@ void CCharacterPhysicsSupport::probe_update()
         if (s_logged < 48)
         {
             ++s_logged;
-            Msg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f, mass %.0f kg (expected v %.2f m/s); "
+            DiagMsg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f, mass %.0f kg (expected v %.2f m/s); "
                 "v com %.2f/%.2f/%.2f/%.2f/%.2f, fastest bone %.1f/%.1f/%.1f/%.1f/%.1f m/s at 0.1/0.25/0.5/1/2 s; "
                 "height %+.2f/%+.2f/%+.2f/%+.2f/%+.2f m; moved %.2f m, rose %.2f m",
                 m_EntityAlife.Name(), strstr(Core.Params, "-ph_ode") ? "ode" : "jolt", p.kind, p.hits, p.impulse,
@@ -1155,7 +1155,7 @@ void CCharacterPhysicsSupport::probe_report()
     if (s_logged < 16)
     {
         ++s_logged;
-        Msg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f - cut by next hit after %u ms (v com at 0.1 s %.2f)",
+        DiagMsg("~ [ph] ragdoll response [%s] (%s): %s x%u, impulse %.0f - cut by next hit after %u ms (v com at 0.1 s %.2f)",
             m_EntityAlife.Name(), strstr(Core.Params, "-ph_ode") ? "ode" : "jolt", p.kind, p.hits, p.impulse,
             Device.dwTimeGlobal - p.start, p.v_com[0]);
     }

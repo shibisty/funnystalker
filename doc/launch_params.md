@@ -4,6 +4,19 @@
 (`strstr(Core.Params, "-…")` и подобные проверки в `src/`). Консольные команды —
 `doc/console_commands.md`, звук — `doc/modding_sound.md`.
 
+## Сборки и отладочные ключи (net750)
+
+| Сборка | Для чего | Отладка (`XR_DIAG`) |
+|---|---|---|
+| Debug | разработка | всё: ключи ниже, отладочные команды, RenderDoc, gpu-таймеры, диагностические строки `~` |
+| Mixed | замеры (Profile): `DEBUG` + оптимизации + Tracy | как Debug |
+| Release | внутриигровые тесты | нет; остаются `R_ASSERT`, BugTrap, минидампы, сторож зависаний (`-hang_*`, `-no_hang_watchdog`) |
+| Release Master Gold | конечная сборка | нет |
+
+Флаг — `src/xrCore/xr_diag.h`: `XR_DIAG` = 1 там, где определён `DEBUG` (Debug, Mixed). Ключи с пометкой
+**Debug/Mixed** в Release и Master Gold не читаются. Замеры времени (`-frame_diag`, `r__gpu_passes`) — в Mixed:
+в Debug нет оптимизаций, цифры неверные.
+
 ## Как читаются ключи
 
 - Ключ ищется **подстрокой** во всей командной строке. Отсюда две ловушки:
@@ -68,23 +81,23 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 | `-rnull` | С net366 не нужен (null у сервера по умолчанию), принимается без действия. Было (net359): null-рендер (`xrRender_Null`) — без устройства D3D/GL и геометрии уровня; модели и скелеты на ЦП. Проверка железа R4/GL не выполняется. Окна нет (видео SDL на драйвере `dummy`, net363). Клиенту недоступен. |
 | `-dedicated` | Старый выделенный сервер мультиплеера: в `xrGame` выключены мозги НПС, скрипты уровня, память актёра. Для нашей игры — `-headless`. |
 | `-net150_crows` | Для сравнения: вернуть на `-headless` старую «ворону» — редкое обновление далёких объектов. |
-| `-mp_diag [каналы]` | Переписи сетевой игры раз в секунду (строки `~ diag.<канал>:`). Каналы через запятую: `events`, `stalkers`, `anim`, `camera`, `timing`, `frame`, `sound`; `all` или без списка — все. |
+| `-mp_diag [каналы]` | **Debug/Mixed** (net750). Переписи сетевой игры раз в секунду (строки `~ diag.<канал>:`). Каналы через запятую: `events`, `stalkers`, `anim`, `camera`, `timing`, `frame`, `sound`; `all` или без списка — все. |
 | `-no_hang_watchdog` | Выключить сторож зависаний главного потока (Windows). По умолчанию он включён. |
 | `-hang_ms <мс>` | Порог сторожа зависаний, мс (по умолчанию 5000, не меньше 1000). |
 | `-mem_check` | net507: разбор порчи кучи — освобождение/realloc указателя не из кучи mimalloc (выделен CRT другого модуля или мусор) пишется в лог со стеком (`! mem_check: …`, первые 16) и пропускается. Цена — проверка на каждом free. **Под SDK (python.exe)** ключ сам не действует (net545) — `xray_sdk.py` ставит `XRAY_MEM=check` до загрузки DLL; режим — строка `* memory: …` в начале лога. |
 | `-sysalloc` | net507: вместо mimalloc — куча Windows (`_aligned_malloc` для всего). Вместе с PageHeap (`gflags /p /enable python.exe`, «Средства отладки для Windows») порча кучи ловится на самой операции, со стеком виновника. Медленнее; после разбора — `gflags /p /disable python.exe`. **Под SDK** — через `XRAY_MEM=sys` (ставит `xray_sdk.py`, net545); проверка — `* memory: windows heap …` в логе; PageHeap полный: `gflags /p /enable python.exe /full`. |
 | `-hang_main_only` | net490: при зависании — стек только главного потока (по умолчанию первое срабатывание печатает стеки всех потоков). |
 | `-dbactor_probe` | Зонд net172: печатать места чтения `db.actor` из скриптов. |
-| `-debug_ge` | Лог игровых событий (`GE_*`). |
-| `-dump_traffic` | Писать сетевой трафик в файлы `raw-*-traffic.bins`. Наследие старого транспорта. |
+| `-debug_ge` | **Debug/Mixed** (net750). Лог игровых событий (`GE_*`). |
+| `-dump_traffic` | **Debug/Mixed** (net750). Писать сетевой трафик в файлы `raw-*-traffic.bins`. Наследие старого транспорта. |
 
 ## Звук
 
 | Ключ | Что делает |
 |---|---|
 | `-nosound` | Без устройства: null-бэкенд. Звуки симулируются, ИИ их слышит (net197). |
-| `-world_diag` | Раз в 5 с писать в лог условия мира (net370): `~ world: <уровень> seed=… time=… weather=… sun=… rain=… fog=… \| T=…C H=…% wind=… m/s heading=… gust=…`. У сервера и клиента строки в одно время игры должны совпадать. net371: вторая строка `~ world at eye: outdoor=… light=… T=… H=… wind x… \| probe cache=… new=… refused=…` — в точке камеры. |
-| `-snd_diag` | Раз в 5 с писать в лог среду, микшер и частые звуки: `~ snd.env`, `~ snd.mix`, `~ snd.top` (см. `doc/modding_sound.md` §7). |
+| `-world_diag` | **Debug/Mixed** (net750). Раз в 5 с писать в лог условия мира (net370): `~ world: <уровень> seed=… time=… weather=… sun=… rain=… fog=… \| T=…C H=…% wind=… m/s heading=… gust=…`. У сервера и клиента строки в одно время игры должны совпадать. net371: вторая строка `~ world at eye: outdoor=… light=… T=… H=… wind x… \| probe cache=… new=… refused=…` — в точке камеры. |
+| `-snd_diag` | **Debug/Mixed** (net750). Раз в 5 с писать в лог среду, микшер и частые звуки: `~ snd.env`, `~ snd.mix`, `~ snd.top` (см. `doc/modding_sound.md` §7). |
 | `-noui_rml` | Не поднимать новый интерфейс (RmlUi + QuickJS-ng, net747): ни шрифтов, ни движка JS. Сервер (`-headless`) его и так не поднимает. |
 | `-sound_constant_speed` | Звук не замедляется вместе с `time_factor`. |
 
@@ -102,20 +115,23 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 | `-silent_error_mode` | При ошибке не показывать окно, сразу выйти. |
 | `-show_error_window` | Показывать окно ошибки в Retail-сборке (`MASTER_GOLD`). |
 | `-no_call_stack_assert` | Не собирать стек вызовов при assert. |
-| `-full_memory_dump` | Минидамп с полной памятью процесса (Windows). |
+| `-full_memory_dump` | Минидамп с полной памятью процесса (Windows). С Crashpad (net755) — второй, полный дамп `crash_<время>_full.dmp` в `crashdb\local` рядом с отчётом Crashpad; дамп зависания тоже полный. |
+| `-bugtrap` | net755: старый обработчик падений BugTrap вместо Crashpad (sentry-native). Без `sentry.dll` и `crashpad_handler.exe` рядом с exe BugTrap включается сам. Отчёты Crashpad — `%LOCALAPPDATA%\OpenXRay\crashdb`: `reports\*.dmp` — падения, `local\` — зависания (`hang_<время>.dmp`) и события. В лог при старте: `* crash: Crashpad on, reports -> …`; после падения в прошлый раз — `! crash: previous run crashed`. |
+| `-sentry_dsn <dsn>` | net755: отправлять отчёты на сервер Sentry (свой или sentry.io); то же — переменная окружения `XR_SENTRY_DSN`. Без DSN всё остаётся на диске. `XR_NO_SENTRY=1` — Crashpad выключен. |
+| `-sentry_debug` | net755: подробный лог sentry-native в консоль отладчика — если отчёты не появляются. |
 | `-detailed_minidump` | Минидамп с памятью, на которую ссылаются стеки (Windows). |
 | `-swap_on_compact` | После сжатия кучи отдать рабочий набор страниц ОС (Windows). |
 | `-xclsx` | Не показывать красные предупреждения статистики. |
-| `-renderdoc` | Загрузить RenderDoc (net332): `renderdoc.dll` из PATH, рядом с exe или `C:\Program Files\RenderDoc`; на Linux — `librenderdoc.so`. Без ключа движок RenderDoc не грузит (раньше DX11 грузил его всегда, если находил); запуск из самого RenderDoc подхватывается и без ключа. Консоль: `rdoc_capture`, `rdoc_ui`, `rdoc_status`, `rdoc_capture_on_switch`. |
-| `-renderdoc_debug` | То же, плюс проверка API (debug layer), стеки вызовов и проверка выхода за буферы — на всю сессию, заметно медленнее. |
-| `-frame_diag` | Перепись кадра раз в 5 с (net224): кадр, логика, граф, сон — медиана/p95/максимум; время по подписчикам кадра, классам объектов (`shedule_Update`, `UpdateCL`), костям, шагу физики, ИИ на воркерах; худший кадр окна. Строки `~ frame.census`. |
+| `-renderdoc` | **Debug/Mixed** (net750). Загрузить RenderDoc (net332): `renderdoc.dll` из PATH, рядом с exe или `C:\Program Files\RenderDoc`; на Linux — `librenderdoc.so`. Без ключа движок RenderDoc не грузит (раньше DX11 грузил его всегда, если находил); запуск из самого RenderDoc подхватывается и без ключа. Консоль: `rdoc_capture`, `rdoc_ui`, `rdoc_status`, `rdoc_capture_on_switch`. |
+| `-renderdoc_debug` | **Debug/Mixed** (net750). То же, плюс проверка API (debug layer), стеки вызовов и проверка выхода за буферы — на всю сессию, заметно медленнее. |
+| `-frame_diag` | **Debug/Mixed** (net750). Перепись кадра раз в 5 с (net224): кадр, логика, граф, сон — медиана/p95/максимум; время по подписчикам кадра, классам объектов (`shedule_Update`, `UpdateCL`), костям, шагу физики, ИИ на воркерах; худший кадр окна. Строки `~ frame.census`. |
 | `-anim_ozz` | Ключи блендов скелета из ozz-animation вместо X-Ray (net235, как `anim_ozz 1` в консоли, но независимо от сохранённого значения). |
 | `-anim_xray` | Весь путь анимации X-Ray — ключи и смешивание (net331), независимо от `anim_ozz`/`anim_ozz_blend` в `user.ltx`. С net331 ozz — по умолчанию, это запасной путь для сравнения. |
 | `-anim_ozz_blend` | Смешивание позы на ozz `BlendingJob` (net330, M2.1; как `anim_ozz_blend 1`). Ключи — как у `anim_ozz`. С net330 `-anim_ozz` срабатывает только целым ключом, а не на `-anim_ozz_blend`. |
-| `-ph_jolt_static` | Замер P2.2 (net243): при создании мира физики построить статику уровня в Jolt (или взять из `cdb_cache/<уровень>/jolt_static.bin`) и сравнить 8 192 луча Jolt с лучами CDB. Строки `[ph] jolt static` и `[ph] jolt rays` в логе. Игра Jolt не использует. `-no_cdb_cache` — без кэша. |
+| `-ph_jolt_static` | **Debug/Mixed** (net750). Замер P2.2 (net243): при создании мира физики построить статику уровня в Jolt (или взять из `cdb_cache/<уровень>/jolt_static.bin`) и сравнить 8 192 луча Jolt с лучами CDB. Строки `[ph] jolt static` и `[ph] jolt rays` в логе. Игра Jolt не использует. `-no_cdb_cache` — без кэша. |
 | `-ph_ode`, `-ph_char_ode` | Убраны в net740: физика только Jolt. Ключ пишет в лог `! [ph] -ph_ode / -ph_char_ode removed`. |
 | `-ph_jolt` | Не нужен с net284: Jolt по умолчанию (ключ принимается и ничего не меняет). |
-| `-ph_actor_diag` | Лог движения актёра. На Jolt (`ph_actor_move 1`, net248): раз в секунду `~ [ph] actor jolt:` — шагов, время шага, шагов в воздухе, ступенек, прижатий, поправок телами ODE, наибольшая скорость и желаемая, состояние земли; `~ [ph] actor jolt landing` — приземление с ударом больше 4 м/с. На ODE с `ph_actor_smooth 1` (net247): `~ [ph] actor step-up` / `snap`, не больше 20 в секунду. |
+| `-ph_actor_diag` | **Debug/Mixed** (net750). Лог движения актёра. На Jolt (`ph_actor_move 1`, net248): раз в секунду `~ [ph] actor jolt:` — шагов, время шага, шагов в воздухе, ступенек, прижатий, поправок телами ODE, наибольшая скорость и желаемая, состояние земли; `~ [ph] actor jolt landing` — приземление с ударом больше 4 м/с. На ODE с `ph_actor_smooth 1` (net247): `~ [ph] actor step-up` / `snap`, не больше 20 в секунду. |
 | `-spawn_vehicle <секция>[,<секция>…]` | Транспорт перед актёром один раз после появления живого актёра (net253–254): спавн через ALife **на сервере** — при `-headless` ключ ставится в строку сервера, не клиента. Несколько машин — через запятую, в ряд через 6 м, например `-spawn_vehicle veh_niva,veh_uaz_02,veh_btr`. |
 
 ## Рендер
@@ -128,7 +144,7 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 | `-dg_no_diligent` | DG без Diligent (net421): модуль не подключает Diligent к устройству — DG целиком прежний R4. Для сравнения цены и поиска виноватого. |
 | `-dg_native_buffers` | DG: буферы вершин, индексов и констант создаёт сам D3D11, а не Diligent (net422) — сравнение A/B шага 2.2. |
 | `-dg_native_textures` | DG: текстуры не оборачиваются Diligent — из файлов (net424), цели рендера и свои текстуры R4, видео, 3DFluid (net425); сравнение A/B шагов 2.2 (б), (в). |
-| `-d3d_debug` | Отладочный слой D3D11. Нужен компонент Windows «Graphics Tools»; без него — повтор без слоя. |
+| `-d3d_debug` | **Debug/Mixed** (net750). Отладочный слой D3D11. Нужен компонент Windows «Graphics Tools»; без него — повтор без слоя. |
 | `-no_dx11_2` | Не создавать swapchain DXGI 1.2. |
 | `-no_gl_context` | OpenGL: не требовать контекст GL 4.1 (версию выбирает драйвер). |
 | `-novtf` | OpenGL: без выборки текстур в вершинном шейдере. |

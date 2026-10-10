@@ -52,3 +52,7 @@
 	path = Externals/freetype
 	url = https://github.com/freetype/freetype.git
 	shallow = true
+[submodule "Externals/sentry-native"]
+	path = Externals/sentry-native
+	url = https://github.com/getsentry/sentry-native.git
+	shallow = true

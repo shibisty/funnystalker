@@ -223,7 +223,7 @@ void CInput::MouseUpdate()
         {
             static int s_wheel_log = 0; // net733: разбор колеса - дошло ли до ввода движка
             if (s_wheel_log++ < 20)
-                Msg("~ wheel: input y=%.1f which=%u", event.wheel.preciseY, unsigned(event.wheel.which));
+                DiagMsg("~ wheel: input y=%.1f which=%u", event.wheel.preciseY, unsigned(event.wheel.which));
         }
             mouseMoved = true;
             scroll[0] += event.wheel.preciseX;

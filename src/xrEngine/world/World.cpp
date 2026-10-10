@@ -25,7 +25,7 @@ void sound_wind(const Fvector& P, Fvector& wind) { wind = instance().conditions_
 
 bool diag_enabled()
 {
-    static const bool enabled = strstr(Core.Params, "-world_diag") != nullptr;
+    static const bool enabled = XR_DIAG && strstr(Core.Params, "-world_diag") != nullptr; // net750
     return enabled;
 }
 } // namespace
@@ -277,12 +277,12 @@ void World::report()
     const float out = outdoor_at(eye);
     const float lum = light_at(eye, nullptr);
     const Local here = local(m_climate, m_state, out < 0.f ? 1.f : out);
-    Msg("~ world at eye: outdoor=%.2f light=%.2f T=%.1fC H=%.0f%% wind x%.2f | probe cache=%u new=%u refused=%u",
+    DiagMsg("~ world at eye: outdoor=%.2f light=%.2f T=%.1fC H=%.0f%% wind x%.2f | probe cache=%u new=%u refused=%u",
         out, lum, here.temperature_c, here.humidity, here.wind_scale, u32(m_outdoor.size()), m_probes_window,
         m_probe_misses);
     m_probes_window = 0;
     m_probe_misses = 0;
-    Msg("~ world: %s seed=%08x time=%02u:%02u:%02u x%.0f weather=%s sun=%.0f deg rain=%.2f fog=%.2f key_wind=%.1f | "
+    DiagMsg("~ world: %s seed=%08x time=%02u:%02u:%02u x%.0f weather=%s sun=%.0f deg rain=%.2f fog=%.2f key_wind=%.1f | "
         "T=%.1fC H=%.0f%% wind=%.1f m/s (mean %.1f) heading=%.0f deg gust=%+.2f day=%.2f%s",
         g_pGameLevel->name().c_str(), m_seed, h, m, s, env.fTimeFactor,
         env.CurrentWeatherName.size() ? env.CurrentWeatherName.c_str() : "-", sun_deg,

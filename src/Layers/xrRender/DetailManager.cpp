@@ -1105,7 +1105,7 @@ void CDetailManager::dg_gpu_frame()
             min_z = std::min(min_z, S->sz);
             max_z = std::max(max_z, S->sz);
         }
-    Msg("~ dg: grass cpu: %u bushes in %u ready slots (%u pending), slots x %d..%d z %d..%d, camera slot (%d,%d)",
+    DiagMsg("~ dg: grass cpu: %u bushes in %u ready slots (%u pending), slots x %d..%d z %d..%d, camera slot (%d,%d)",
         bushes, ready, pending, min_x, max_x, min_z, max_z, int(std::floor(cam.x / dm_slot_size)),
         int(std::floor(cam.z / dm_slot_size)));
 }

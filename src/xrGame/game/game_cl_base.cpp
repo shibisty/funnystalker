@@ -56,7 +56,7 @@ static bool clock_needs_reset(pcstr what, u64 local, u64 remote, float local_fac
     // сразу после переустановки, то есть либо переустановка не действует, либо
     // часы хоста и клиента идут с разной скоростью.
     if (reset)
-        Msg("~ clock reset [%s]: local=%llu remote=%llu drift=%s%llu ms (tolerance %llu), factor %.2f -> %.2f, "
+        DiagMsg("~ clock reset [%s]: local=%llu remote=%llu drift=%s%llu ms (tolerance %llu), factor %.2f -> %.2f, "
             "tserver=%u tasync=%u",
             what, u64(local), u64(remote), (local > remote) ? "+" : "-", u64(drift), u64(tolerance), local_factor,
             remote_factor, Level().timeServer(), Level().timeServer_Async());

@@ -256,7 +256,7 @@ void CPHCapture::JoltCapture(const Fvector& capture_bone_position)
     if (s_logged < 16)
     {
         ++s_logged;
-        Msg("~ [ph] jolt capture: [%s] took [%s], force %.0f, mass %.1f kg",
+        DiagMsg("~ [ph] jolt capture: [%s] took [%s], force %.0f, mass %.1f kg",
             m_character->PhysicsRefObject() ? m_character->PhysicsRefObject()->ObjectName() : "?",
             m_taget_object ? m_taget_object->ObjectName() : "?", m_capture_force,
             m_taget_element->PhysicsShell()->getMass());
@@ -286,7 +286,7 @@ void CPHCapture::JoltCapturedUpdate()
             if (s_logged < 16)
             {
                 ++s_logged;
-                Msg("~ [ph] jolt capture: [%s] released - force %.0f > %.0f", m_taget_object->ObjectName(), mag,
+                DiagMsg("~ [ph] jolt capture: [%s] released - force %.0f > %.0f", m_taget_object->ObjectName(), mag,
                     m_capture_force);
             }
             Release();

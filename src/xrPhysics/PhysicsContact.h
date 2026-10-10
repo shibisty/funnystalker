@@ -88,6 +88,3 @@ public:
 };
 } // namespace ph
 
-#ifdef DEBUG
-XRPHYSICS_API bool IsCyliderContact(const ph::Contact& contact); // отладочная отрисовка игры
-#endif

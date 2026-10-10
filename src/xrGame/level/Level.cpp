@@ -141,7 +141,7 @@ CLevel::CLevel()
     stalker_voice_warmup::on_level_create();
     ZoneScoped;
 
-    g_bDebugEvents = strstr(Core.Params, "-debug_ge") != nullptr;
+    g_bDebugEvents = XR_DIAG && strstr(Core.Params, "-debug_ge") != nullptr; // net750: только Debug/Mixed
     game_events = xr_new<NET_Queue_Event>();
     eChangeRP = Engine.Event.Handler_Attach("LEVEL:ChangeRP", this);
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
@@ -523,7 +523,7 @@ static void script_spike_profile()
     shared_str owner;
     if (script_spike_take(count, worst_ms, owner))
     {
-        Msg("~ net226 lua spikes: %u binder updates > 15 ms in the window, worst %.1f ms [%s] - Lua profile of the window:",
+        DiagMsg("~ net226 lua spikes: %u binder updates > 15 ms in the window, worst %.1f ms [%s] - Lua profile of the window:",
             count, worst_ms, owner.c_str() ? owner.c_str() : "?");
         profiler.LogReport(30);
     }
@@ -622,7 +622,7 @@ void CLevel::MakeReconnect()
     // а сервер рассылает их всем клиентам сразу (xrServer::OnMessage,
     // SendBroadcast). Если игра завершается у обоих игроков одновременно -
     // эта строка будет в обоих логах.
-    Msg("~ net127 MakeReconnect: server=%d client=%d puppet=%d already_pending=%d", OnServer() ? 1 : 0,
+    DiagMsg("~ net127 MakeReconnect: server=%d client=%d puppet=%d already_pending=%d", OnServer() ? 1 : 0,
         OnClient() ? 1 : 0, IsPuppetClient() ? 1 : 0, Engine.Event.Peek("KERNEL:disconnect") ? 1 : 0);
 
     if (!Engine.Event.Peek("KERNEL:disconnect"))
@@ -1306,7 +1306,7 @@ void CLevel::make_NetCorrectionPrediction()
             // ObjectsNumber() в IPHWorld доступен только в DEBUG - без общего
             // счётчика активных физ. объектов, оставляем то, что есть.
             // net50: кто именно в pObjects4CrPr (на клиенте стабильно objects=1).
-            Msg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u first=%s, empty=%u",
+            DiagMsg("~ crpr: calls=%u steps=%u in %u ms, objects=%u actors=%u ping=%u wpn_events=%u first=%s, empty=%u",
                 s_calls, s_steps, Device.dwTimeGlobal - s_report_time, u32(pObjects4CrPr.size()),
                 u32(pActors4CrPr.size()), GetStatistic().getPing(), g_wpn_state_events,
                 (!pObjects4CrPr.empty() && pObjects4CrPr[0]) ? pObjects4CrPr[0]->cName().c_str() : "-",
@@ -1396,7 +1396,7 @@ void CLevel::SetNumCrSteps(u32 NumSteps)
         if (Device.dwTimeGlobal - s_last_report > 1000)
         {
             s_last_report = Device.dwTimeGlobal;
-            Msg("~ crpr: %u correction steps requested, clamped to %u (server time estimate jumped?)", NumSteps,
+            DiagMsg("~ crpr: %u correction steps requested, clamped to %u (server time estimate jumped?)", NumSteps,
                 max_correction_steps);
         }
         NumSteps = max_correction_steps;

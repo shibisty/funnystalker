@@ -57,7 +57,8 @@ class MainWindow(QMainWindow):
         self.settings = cfg.open_settings()
         i18n.set_language(cfg.get(self.settings, "ui/language"))
 
-        self.bin_dir = Path(cfg.get(self.settings, "paths/bin_dir"))
+        self.bin_dir = cfg.bin_dir(self.settings)  # net754: Debug/Mixed/Release - что собрано последним
+        print(f"engine: {self.bin_dir}")
         self.projects_root = Path(cfg.get(self.settings, "paths/projects_root"))
         self.projects = proj.scan(self.projects_root)
         self.project = proj.pick(self.projects, cfg.get(self.settings, "project/selected"))

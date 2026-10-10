@@ -84,7 +84,7 @@ void apply(const protocol::PdaTasks& msg)
         g_active_task_id[i] = msg.active[i];
     if (added && CurrentGameUI())
         CurrentGameUI()->UpdatePda();
-    Msg("~ net163 pda <- tasks: %u (added=%u updated=%u)", u32(tasks.size()), added, updated);
+    DiagMsg("~ net163 pda <- tasks: %u (added=%u updated=%u)", u32(tasks.size()), added, updated);
 }
 
 // ---------------------------------------------------------------- метки
@@ -130,7 +130,7 @@ void apply(const protocol::PdaMap& msg)
             ++it;
     }
     relink_tasks();
-    Msg("~ net163 pda <- map: %u locations (added=%u removed=%u)", u32(msg.spots.size()), added, removed);
+    DiagMsg("~ net163 pda <- map: %u locations (added=%u removed=%u)", u32(msg.spots.size()), added, removed);
 }
 
 void apply(const protocol::PdaPositions& msg)

@@ -267,7 +267,7 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
 
                     if (s_resync_outliers >= s_resync_confirm)
                     {
-                        Msg("~ net139: clock step %+d ms (delta %d -> %d, ping %u) - resync", sample - net_TimeDelta,
+                        DiagMsg("~ net139: clock step %+d ms (delta %d -> %d, ping %u) - resync", sample - net_TimeDelta,
                             net_TimeDelta, sample, ping);
                         s_resync_outliers = 0;
                         net_DeltaArray.clear();

@@ -11,6 +11,7 @@
 // легко найти или вырезать из лога. Сторож зависаний (hang_watchdog.h) -
 // не перепись: он включён всегда (выключить - -no_hang_watchdog).
 #include "xrCore/xr_types.h"
+#include "xrCore/xr_diag.h" // net750
 
 #include <algorithm>
 #include <string_view>
@@ -111,14 +112,19 @@ struct Parsed
     }
 }
 
+#if XR_DIAG
 // Включён ли канал (ключ -mp_diag разбирается один раз на процесс).
 [[nodiscard]] bool enabled(Channel c);
 
 // Строка переписи: "~ diag.<канал>: <текст>". Печатает и при выключенном
 // канале - проверка enabled() на стороне вызова (счётчики тоже не нужны).
 void log(Channel c, pcstr format, ...);
+#else // net750: Release и Master Gold - переписи не компилируются
+[[nodiscard]] constexpr bool enabled(Channel) noexcept { return false; }
+inline void log(Channel, pcstr, ...) {}
+#endif // XR_DIAG
 
 // Новый уровень (CLevel::CLevel): каналы - в лог и в движок (кадр), сторож
-// зависаний взводится заново.
+// зависаний взводится заново. net750: сторож есть и в Release, каналы - нет.
 void on_level_create();
 } // namespace mp::diag

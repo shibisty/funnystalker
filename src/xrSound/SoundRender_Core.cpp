@@ -588,13 +588,13 @@ void CSoundRender_Core::update_environment(const Fvector& P)
                 m_acoustics.width, m_acoustics.length, m_acoustics.height, m_acoustics.absorption,
                 m_acoustics.mean_free_path, m_acoustics.decay, m_acoustics.reflections_delay * 1000.f,
                 m_acoustics.wet_db, m_acoustics.early_db);
-        Msg("~ snd.env: probe roof=%.2f walls=%.2f open=%.2f/%.2f size=%.1f width=%.1f elong=%.1f ceil=%.1f -> "
+        DiagMsg("~ snd.env: probe roof=%.2f walls=%.2f open=%.2f/%.2f size=%.1f width=%.1f elong=%.1f ceil=%.1f -> "
             "outside=%.2f (%s)%s | room=%.0f decay=%.2f",
             estimate.roof, estimate.walls, estimate.open_sides, estimate.open_all, estimate.size, estimate.width,
             estimate.elongation, estimate.ceiling, outside, mix, room, e_target.Room, e_target.DecayTime);
     }
     else
-        Msg("~ snd.env: %s%s%s | room=%.0f decay=%.2f", source, forced ? " " : "", forced ? s_env_force.c_str() : "",
+        DiagMsg("~ snd.env: %s%s%s | room=%.0f decay=%.2f", source, forced ? " " : "", forced ? s_env_force.c_str() : "",
             e_target.Room, e_target.DecayTime);
 }
 

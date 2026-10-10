@@ -230,7 +230,7 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     {
         static xr_set<xr_string> s_logged;
         if (s_logged.insert(fname).second)
-            Msg("~ dg: surface '%s' -> %s (%s, vs %s)", fname, dg_cls->name.c_str(), dg_cls->define.c_str(), _vspec);
+            DiagMsg("~ dg: surface '%s' -> %s (%s, vs %s)", fname, dg_cls->name.c_str(), dg_cls->define.c_str(), _vspec);
     }
     // net487: диагностика - какие текстуры моделей похожи на лица/головы и что решено
     if (0 == xr_strcmp(_vspec, "model"))
@@ -240,7 +240,7 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         for (char* p = low; *p; ++p)
             *p = char(tolower(*p));
         if (dg_skin || strstr(low, "face") || strstr(low, "head") || strstr(low, "hero")) // net496: и мутанты
-            Msg("~ dg: skin? model texture '%s' -> %s (ps %s%s)", fname, dg_skin ? "skin" : "no", ps,
+            DiagMsg("~ dg: skin? model texture '%s' -> %s (ps %s%s)", fname, dg_skin ? "skin" : "no", ps,
                 (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0) ? ", tess" : "");
     }
 #endif

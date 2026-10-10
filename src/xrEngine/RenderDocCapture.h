@@ -6,6 +6,7 @@
 // все рендеры (R1-R4, GL, потом DG); смена рендера на лету его не трогает.
 //
 // Подключение:
+//   * net750: только Debug и Mixed (XR_DIAG); в Release и Master Gold - пустые функции.
 //   * игра запущена из RenderDoc (renderdoc.dll уже в процессе) - берётся он;
 //   * ключ -renderdoc - движок сам грузит renderdoc.dll (PATH, рядом с exe,
 //     C:\Program Files\RenderDoc) или librenderdoc.so; без ключа не грузит ничего;

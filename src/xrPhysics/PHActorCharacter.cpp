@@ -404,7 +404,7 @@ ph::MoveParams jolt_move_params()
 
 bool actor_diag_enabled()
 {
-    static const bool enabled = !!strstr(Core.Params, "-ph_actor_diag");
+    static const bool enabled = XR_DIAG && strstr(Core.Params, "-ph_actor_diag") != nullptr; // net750
     return enabled;
 }
 } // namespace
@@ -636,7 +636,7 @@ void CPHActorCharacter::JoltTune(float step)
             if (s_logged++ < 20)
             {
                 const SGameMtl* gm = j.r.ground_material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(j.r.ground_material) : nullptr;
-                Msg("~ [ph] actor slow: %.2f on %s (flotation %.2f) at [%.2f,%.2f,%.2f]", water_slow,
+                DiagMsg("~ [ph] actor slow: %.2f on %s (flotation %.2f) at [%.2f,%.2f,%.2f]", water_slow,
                     gm ? gm->m_Name.c_str() : "?", gm ? gm->fFlotationFactor : -1.f, j.r.position.x, j.r.position.y,
                     j.r.position.z);
             }
@@ -727,7 +727,7 @@ void CPHActorCharacter::JoltTune(float step)
     {
         static u32 logged = 0;
         if (logged++ < 64)
-            Msg("~ [ph] actor ladder top: mantle %s at [%.2f,%.2f,%.2f], below top %.2f, rose %.2f m in %.2f s",
+            DiagMsg("~ [ph] actor ladder top: mantle %s at [%.2f,%.2f,%.2f], below top %.2f, rose %.2f m in %.2f s",
                 mantle ? "start" : "end", j.r.position.x, j.r.position.y, j.r.position.z, below,
                 j.r.position.y - j.mantle_y0, j.mantle_t);
         j.mantle = mantle;
@@ -764,7 +764,7 @@ void CPHActorCharacter::JoltTune(float step)
         {
             ++s_logged;
             const Fvector f = j.cv->position();
-            Msg("~ [ph] actor head: %s at [%.2f,%.2f,%.2f], ground n.y %.2f%s, max cut %.2f m | fake: contacts %u, face %.2f, "
+            DiagMsg("~ [ph] actor head: %s at [%.2f,%.2f,%.2f], ground n.y %.2f%s, max cut %.2f m | fake: contacts %u, face %.2f, "
                 "over void %u",
                 j.head_cut > 0.f ? "touch" : "free", f.x, f.y, f.z, j.st.on_ground ? j.st.ground_normal.y : -1.f,
                 j.r.on_ramp ? " (ramp)" : "", s_max, g_jolt_fake_contacts, g_jolt_fake_face, g_jolt_fake_void);
@@ -898,19 +898,19 @@ void CPHActorCharacter::JoltTune(float step)
                     j.smooth -= lift; // глаз - без скачка, догонит сглаживанием ступеньки
                     static u32 s_logged = 0;
                     if (s_logged++ < 30)
-                        Msg("~ [ph] actor unstick: at [%.2f,%.2f,%.2f] lift %.3f, contacts %u (collided %u, discarded %u), hits %u%s",
+                        DiagMsg("~ [ph] actor unstick: at [%.2f,%.2f,%.2f] lift %.3f, contacts %u (collided %u, discarded %u), hits %u%s",
                             j.r.position.x, j.r.position.y, j.r.position.z, lift, j.r.contacts, j.r.contacts_hit,
                             j.r.contacts_discarded, j.r.hit_count, lip_hit ? " (lip)" : "");
                     if (s_logged <= 30)
                     {
-                        Msg("~ [ph]   wish [%.2f,%.2f] v [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f", move.x, move.z,
+                        DiagMsg("~ [ph]   wish [%.2f,%.2f] v [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f", move.x, move.z,
                             j.st.velocity.x, j.st.velocity.z, int(j.r.ground), j.r.ground_normal.y, u32(j.r.stair),
                             j.r.stair_edge);
                         for (u32 k = 0; k < j.r.all_count; ++k) // net679: все касания, и упреждающие
                         {
                             const ph::CharacterResult::Contact& c = j.r.all[k];
                             const SGameMtl* m = c.material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(c.material) : nullptr;
-                            Msg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
+                            DiagMsg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
                                 c.normal.z, c.position.y - j.r.position.y,
                                 std::sqrt(_sqr(c.position.x - j.r.position.x) + _sqr(c.position.z - j.r.position.z)), c.distance,
                                 c.hit ? "hit" : "predict", c.discarded ? " discarded" : "", c.back ? " back" : "", c.is_static ? "" : " body",
@@ -953,7 +953,7 @@ void CPHActorCharacter::JoltTune(float step)
                         m ? m->m_Name.c_str() : "?", h.is_static ? "" : " (body)");
                     xr_strcat(hits, one);
                 }
-                Msg("~ [ph] actor stuck: at [%.2f,%.2f,%.2f] wish [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f, "
+                DiagMsg("~ [ph] actor stuck: at [%.2f,%.2f,%.2f] wish [%.2f,%.2f], ground %d n.y %.2f, stair %u edge %.2f, "
                     "height %.2f r %.2f, cut %.2f, fake face %.2f (%u), hits %u%s",
                     f.x, f.y, f.z, move.x, move.z, int(j.r.ground), j.r.ground_normal.y, u32(j.r.stair), j.r.stair_edge,
                     2.f * j.half_now + 2.f * j.radius_now, j.radius_now, j.head_cut, g_jolt_fake_face,
@@ -962,7 +962,7 @@ void CPHActorCharacter::JoltTune(float step)
                 {
                     const ph::CharacterResult::Contact& c = j.r.all[k];
                     const SGameMtl* m = c.material < GMLib.CountMaterial() ? GMLib.GetMaterialByIdx(c.material) : nullptr;
-                    Msg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
+                    DiagMsg("~ [ph]   contact %u: n [%.2f,%.2f,%.2f] dy %.3f dxz %.2f dist %+.3f %s%s%s%s %s", k, c.normal.x, c.normal.y,
                         c.normal.z, c.position.y - j.r.position.y,
                         std::sqrt(_sqr(c.position.x - j.r.position.x) + _sqr(c.position.z - j.r.position.z)), c.distance,
                         c.hit ? "hit" : "predict", c.discarded ? " discarded" : "", c.back ? " back" : "", c.is_static ? "" : " body",
@@ -984,7 +984,7 @@ void CPHActorCharacter::JoltTune(float step)
         {
             static u32 s_logged = 0;
             if (s_logged++ < 40)
-                Msg("~ [ph] actor left ground: at [%.2f,%.2f,%.2f] v [%.2f,%.2f,%.2f], ground n.y before %.2f, stepped %.2f, "
+                DiagMsg("~ [ph] actor left ground: at [%.2f,%.2f,%.2f] v [%.2f,%.2f,%.2f], ground n.y before %.2f, stepped %.2f, "
                     "stick %.2f, jolt ground %d, ramp %d",
                     j.r.position.x, j.r.position.y, j.r.position.z, j.st.velocity.x, j.st.velocity.y, j.st.velocity.z,
                     gn_before_y, j.r.stepped, mv.stick_down, int(j.r.ground), int(j.r.on_ramp));
@@ -1096,7 +1096,7 @@ void CPHActorCharacter::JoltTune(float step)
                 Fvector ln{0.f, 0.f, 0.f};
                 m_elevator_state.GetLeaderNormal(ln);
                 const Fvector cd = CamDir();
-                Msg("~ [ph] actor ladder: state %d -> %d at [%.2f,%.2f,%.2f], move %d v %.2f, ground %d, control %d | "
+                DiagMsg("~ [ph] actor ladder: state %d -> %d at [%.2f,%.2f,%.2f], move %d v %.2f, ground %d, control %d | "
                     "accel [%.2f,%.2f,%.2f] norm [%.2f,%.2f,%.2f] cam [%.2f,%.2f,%.2f]",
                     s_state, state, pos.x, pos.y, pos.z, int(ladder_move), ladder_v.magnitude(), int(ground),
                     int(is_control), m_acceleration.x, m_acceleration.y, m_acceleration.z, ln.x, ln.y, ln.z, cd.x, cd.y,
@@ -1109,7 +1109,7 @@ void CPHActorCharacter::JoltTune(float step)
                 ++s_logged;
                 // net656: и чем толкнуло - касания шага (первое: нормаль, статика ли), радиус капсулы
                 const ph::CharacterHit* h0 = j.r.hit_count ? &j.r.hits[0] : nullptr;
-                Msg("~ [ph] actor jump: %.2f m in a step (expected %.2f) [%.2f,%.2f,%.2f] -> [%.2f,%.2f,%.2f], stepped %.2f, "
+                DiagMsg("~ [ph] actor jump: %.2f m in a step (expected %.2f) [%.2f,%.2f,%.2f] -> [%.2f,%.2f,%.2f], stepped %.2f, "
                     "height %.2f, r %.2f, ladder %d (state %d), ground %d | hits %u, first n [%.2f,%.2f,%.2f] static %d",
                     moved, expected, s_pos.x, s_pos.y, s_pos.z, pos.x, pos.y, pos.z, j.r.stepped, 2.f * j.half_now,
                     j.radius_now, int(ladder_move), state, int(ground), j.r.hit_count, h0 ? h0->normal.x : 0.f,
@@ -1150,20 +1150,20 @@ void CPHActorCharacter::JoltDiag(float step_ns)
     ++j.diag_steps;
     j.diag_ns += u64(step_ns);
     if (j.out.landed && j.out.impact > 4.f)
-        Msg("~ [ph] actor jolt landing: impact %.1f m/s, air %.2f s, speed %.1f m/s, material %u", j.out.impact,
+        DiagMsg("~ [ph] actor jolt landing: impact %.1f m/s, air %.2f s, speed %.1f m/s, material %u", j.out.impact,
             j.last_air, _sqrt(j.st.velocity.x * j.st.velocity.x + j.st.velocity.z * j.st.velocity.z),
             u32(j.out.impact_material));
     const u32 now = Device.dwTimeGlobal;
     if (now - j.diag_time < 1000)
         return;
     const Fvector p = BodyPosition();
-    Msg("~ [ph] actor jolt: %llu steps, %.1f us, air %u, step-ups %u, snaps %u, ODE corrections %u, max speed %.1f "
+    DiagMsg("~ [ph] actor jolt: %llu steps, %.1f us, air %u, step-ups %u, snaps %u, ODE corrections %u, max speed %.1f "
         "(wish %.1f), ground %d, at [%.1f,%.1f,%.1f]",
         (unsigned long long)j.diag_steps, j.diag_steps ? double(j.diag_ns) / double(j.diag_steps) / 1000.0 : 0.0,
         j.diag_air, j.diag_stepups, j.diag_snaps, j.diag_corrections, j.diag_speed, j.ground_wish,
         int(j.r.ground), p.x, p.y, p.z);
     if (j.diag_corrections > 30 && j.diag_partner_contacts) // net268: кто толкает
-        Msg("~ [ph] actor jolt: ODE pushes - last contact [%s] (%u contacts)", j.diag_partner, j.diag_partner_contacts);
+        DiagMsg("~ [ph] actor jolt: ODE pushes - last contact [%s] (%u contacts)", j.diag_partner, j.diag_partner_contacts);
     j.diag_partner_contacts = 0;
     j.diag_time = now;
     j.diag_steps = j.diag_ns = 0;
@@ -1374,7 +1374,7 @@ int CPHActorCharacter::TryBoxJolt(const Fvector& sizes, bool keep_top)
     if (logged < 16)
     {
         ++logged;
-        Msg("~ [ph] actor box jolt: height %.2f m%s -> %s (feet %+.2f m)", sizes.y, keep_top ? " in air" : "",
+        DiagMsg("~ [ph] actor box jolt: height %.2f m%s -> %s (feet %+.2f m)", sizes.y, keep_top ? " in air" : "",
             fits ? "fits" : "blocked", fits ? shift : 0.f);
     }
     return fits ? 1 : 0;

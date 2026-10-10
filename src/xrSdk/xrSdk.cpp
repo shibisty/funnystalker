@@ -531,7 +531,7 @@ void EngineThread(StartRequest* request)
                 if (now_us - s_report_us >= 1000000)
                 {
                     if (s_report_us)
-                        Msg("~ sdk gate census: frames=%u in %u ms, wait=%u ms, frame=%u ms", s_frames,
+                        DiagMsg("~ sdk gate census: frames=%u in %u ms, wait=%u ms, frame=%u ms", s_frames,
                             u32((now_us - s_report_us) / 1000), u32(s_wait_us / 1000), u32(s_frame_us / 1000));
                     s_report_us = now_us;
                     s_frames = 0;
@@ -896,7 +896,7 @@ void xrsdk_push_mouse_wheel(int dx, int dy)
 {
     static int s_wheel_log = 0; // net733: разбор «колесо не меняет оружие» - дошло ли от SDK
     if (s_wheel_log++ < 20)
-        Msg("~ wheel: sdk push dx=%d dy=%d app=%d", dx, dy, s_app ? 1 : 0);
+        DiagMsg("~ wheel: sdk push dx=%d dy=%d app=%d", dx, dy, s_app ? 1 : 0);
     if (!s_app)
         return;
 

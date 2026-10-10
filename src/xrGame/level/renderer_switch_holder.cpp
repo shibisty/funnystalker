@@ -129,7 +129,7 @@ void log_environment(pcstr when)
     CEnvironment& env = g_pGamePersistent->Environment();
     const CEnvDescriptorMixer& e = env.CurrentEnv;
 
-    Msg("~ renderer holders: env %s - sun(%.3f %.3f %.3f) dir(%.2f %.2f %.2f) "
+    DiagMsg("~ renderer holders: env %s - sun(%.3f %.3f %.3f) dir(%.2f %.2f %.2f) "
         "amb(%.3f %.3f %.3f) hemi(%.3f %.3f %.3f) sky(%.3f %.3f %.3f) "
         "env(%.3f %.3f %.3f w=%.3f) fog=%.3f far=%.1f cur=%s/%s",
         when,
@@ -152,7 +152,7 @@ void log_environment(pcstr when)
     {
         if (CActor* actor = smart_cast<CActor*>(Level().CurrentEntity()))
             if (IRender_ObjectSpecific* ros = actor->ROS())
-                Msg("~ renderer holders: env %s - actor hemi=%.3f lum=%.3f",
+                DiagMsg("~ renderer holders: env %s - actor hemi=%.3f lum=%.3f",
                     when, ros->get_luminocity_hemi(), ros->get_luminocity());
     }
 }
@@ -173,7 +173,7 @@ void CRendererSwitchHolder::OnRendererDetach()
 
         u32 animated_before = 0, slots_before = 0;
         count_motion_slots(all, animated_before, slots_before);
-        Msg("~ renderer holders: before - %u animated visual(s), %u motion slot(s)",
+        DiagMsg("~ renderer holders: before - %u animated visual(s), %u motion slot(s)",
             animated_before, slots_before);
 
         // Объект с визуалом, но без имени визуала - тот, кого нечем вернуть.
@@ -235,7 +235,7 @@ void CRendererSwitchHolder::OnRendererDetach()
             // остаться, и OnChangeVisual() с пустым визуалом звать нельзя.
             GEnv.Render->model_Delete(data.visual);
         }
-        Msg("~ renderer holders: released %u object visual(s) of %u object(s), %u without a name",
+        DiagMsg("~ renderer holders: released %u object visual(s) of %u object(s), %u without a name",
             u32(m_objects.size()), u32(all.size()), visual_without_name);
 
         // 1b. Освещение объекта (IRender_ObjectSpecific, он же CROS_impl).
@@ -265,7 +265,7 @@ void CRendererSwitchHolder::OnRendererDetach()
                 GEnv.Render->ros_destroy(data.pROS);
                 ++released;
             }
-            Msg("~ renderer holders: released %u object lighting record(s)", released);
+            DiagMsg("~ renderer holders: released %u object lighting record(s)", released);
         }
     }
 
@@ -280,7 +280,7 @@ void CRendererSwitchHolder::OnRendererDetach()
     //     Игра чистит его на каждом старте уровня (Level_network.cpp); смена
     //     рендера - тот же случай.
     stalker_animation_data_storage().clear();
-    Msg("~ renderer holders: stalker animation data storage cleared");
+    DiagMsg("~ renderer holders: stalker animation data storage cleared");
 
     // 2. Партиклы. Имя эффекта знает сам визуал, поэтому его надо снять до
     //    удаления. Состояние проигрывания восстановим - иначе зацикленные
@@ -323,7 +323,7 @@ void CRendererSwitchHolder::OnRendererDetach()
             GEnv.Render->model_Delete(data.visual);
             data.visual = nullptr;
         }
-        Msg("~ renderer holders: released %u particle visual(s)", u32(m_particles.size()));
+        DiagMsg("~ renderer holders: released %u particle visual(s)", u32(m_particles.size()));
     }
 
     // 3. HUD игрока. Уровень создаёт и удаляет его целиком, здесь то же самое.
@@ -357,7 +357,7 @@ void CRendererSwitchHolder::OnRendererDetach()
         g_player_hud->detach_item_idx(0);
         xr_delete(g_player_hud);
         m_had_player_hud = true;
-        Msg("~ renderer holders: player hud released, %u hud animation(s) stopped", stopped);
+        DiagMsg("~ renderer holders: player hud released, %u hud animation(s) stopped", stopped);
     }
 
     // 4. Окружение: небо, облака, дождь, молнии, блики. Пара уже написана и
@@ -366,7 +366,7 @@ void CRendererSwitchHolder::OnRendererDetach()
     {
         log_environment("before");
         g_pGamePersistent->Environment().OnDeviceDestroy();
-        Msg("~ renderer holders: environment released");
+        DiagMsg("~ renderer holders: environment released");
     }
 }
 
@@ -376,7 +376,7 @@ void CRendererSwitchHolder::OnRendererAttach()
     {
         g_pGamePersistent->Environment().OnDeviceCreate();
         log_environment("after ");
-        Msg("~ renderer holders: environment restored");
+        DiagMsg("~ renderer holders: environment restored");
     }
 
     if (m_had_player_hud)
@@ -384,7 +384,7 @@ void CRendererSwitchHolder::OnRendererAttach()
         g_player_hud = xr_new<player_hud>();
         g_player_hud->load_default();
         m_had_player_hud = false;
-        Msg("~ renderer holders: player hud restored");
+        DiagMsg("~ renderer holders: player hud restored");
     }
 
     u32 particles = 0;
@@ -418,7 +418,7 @@ void CRendererSwitchHolder::OnRendererAttach()
         }
         ++particles;
     }
-    Msg("~ renderer holders: restored %u particle visual(s)", particles);
+    DiagMsg("~ renderer holders: restored %u particle visual(s)", particles);
     m_particles.clear();
 
     // Обход ТЕКУЩЕГО списка, а не сохранённого: за время свопа объект мог быть
@@ -524,7 +524,7 @@ void CRendererSwitchHolder::OnRendererAttach()
         }
     }
 
-    Msg("~ renderer holders: restored %u object visual(s), %u kept their own, "
+    DiagMsg("~ renderer holders: restored %u object visual(s), %u kept their own, "
         "%u gone before the restore", visuals, spawned, u32(m_objects.size()));
 
     {
@@ -532,7 +532,7 @@ void CRendererSwitchHolder::OnRendererAttach()
         collect_objects(all);
         u32 animated_after = 0, slots_after = 0;
         count_motion_slots(all, animated_after, slots_after);
-        Msg("~ renderer holders: after  - %u animated visual(s), %u motion slot(s)",
+        DiagMsg("~ renderer holders: after  - %u animated visual(s), %u motion slot(s)",
             animated_after, slots_after);
     }
 
@@ -552,7 +552,7 @@ void CRendererSwitchHolder::OnRendererAttach()
             if (IRender_ObjectSpecific* ros = actor->ROS())
             {
                 ros->force_mode(IRender_ObjectSpecific::TRACE_ALL);
-                Msg("~ renderer holders: actor lighting mode restored");
+                DiagMsg("~ renderer holders: actor lighting mode restored");
             }
     }
 
@@ -601,7 +601,7 @@ void CRendererSwitchHolder::OnRendererAttach()
         if (mismatched)
             Msg("! renderer holders: %u physics shell(s) out of sync with their skeleton", mismatched);
         else
-            Msg("~ renderer holders: every physics shell matches its skeleton");
+            DiagMsg("~ renderer holders: every physics shell matches its skeleton");
     }
 
     m_objects.clear();

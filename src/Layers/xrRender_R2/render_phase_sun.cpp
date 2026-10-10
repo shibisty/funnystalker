@@ -92,7 +92,7 @@ void report_sun_state(pcstr who, bool active, const Fcolor& sun_color, const u32
         xr_sprintf(one, "%s%u", i ? " " : "", contexts[i]);
         xr_strcat(ctx, one);
     }
-    Msg("~ render_%s: ON - oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f ctx(%s) (flips not logged %u)",
+    DiagMsg("~ render_%s: ON - oldcascades=%d color(%.3f %.3f %.3f) lumscale=%.2f ctx(%s) (flips not logged %u)",
         who, old_cascades ? 1 : 0, sun_color.r, sun_color.g, sun_color.b, ps_r2_sun_lumscale, ctx, skipped);
 }
 

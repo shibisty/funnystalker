@@ -87,6 +87,12 @@
     <ClCompile>
       <PreprocessorDefinitions>DEBUG;_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <!-- net753: /ZI (Edit and Continue) не работает с /INCREMENTAL:NO и раздувает PCH - обычный PDB -->
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <!-- net753: PCH Debug большие; много cl.exe сразу - "не удалось создать виртуальную память для PCH".
+           По умолчанию 4 процесса на проект, своё число - переменная окружения XR_CL_MP. -->
+      <ProcessorNumber Condition="'$(XR_CL_MP)'==''">4</ProcessorNumber>
+      <ProcessorNumber Condition="'$(XR_CL_MP)'!=''">$(XR_CL_MP)</ProcessorNumber>
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <FunctionLevelLinking>true</FunctionLevelLinking>
     </ClCompile>
@@ -136,8 +142,10 @@
         TRACY_NO_FRAME_IMAGE;
         %(PreprocessorDefinitions)
       </PreprocessorDefinitions>
-      <!-- Optimization is automatically enabled when UseDebugLibraries == false. That's why we'll turn it off manually -->
-      <Optimization>Disabled</Optimization>
+      <!-- net750: Mixed = Profile. DEBUG-проверки и XR_DIAG (xrCore/xr_diag.h) плюс оптимизации: замеры
+           (frame_census, gpu-таймеры, Tracy) имеют смысл только в оптимизированной сборке. -->
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
     </ClCompile>
     <Link>
       <GenerateDebugInformation>DebugFastLink</GenerateDebugInformation>

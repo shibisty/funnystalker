@@ -1335,7 +1335,7 @@ bool __cdecl xrGameDateSet(u32 year, u32 month, u32 day, u32 hours, u32 mins)
     string64 cmd;
     xr_sprintf(cmd, "env_date_offset %d", offset);
     Console->Execute(cmd);
-    Msg("~ world date set: %04u-%02u-%02u %02u:%02u (offset %d days, clock +%d min)", year, month, day, hours, mins,
+    DiagMsg("~ world date set: %04u-%02u-%02u %02u:%02u (offset %d days, clock +%d min)", year, month, day, hours, mins,
         offset, dm);
     return true;
 }

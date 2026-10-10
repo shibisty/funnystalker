@@ -52,7 +52,7 @@ struct ViewHandlers
         }
         const float health = actor.GetfHealth();
         CEatableItem::ApplyEffects(&actor, msg.section);
-        Msg("~ net313 item effect: [%s] -> actor #%u (health %.2f)", msg.section.c_str(), u32(actor.ID()), health);
+        DiagMsg("~ net313 item effect: [%s] -> actor #%u (health %.2f)", msg.section.c_str(), u32(actor.ID()), health);
     }
 
     // net316: скрипт хоста поменял состояние актёра - то же у своего
@@ -74,7 +74,7 @@ struct ViewHandlers
         }
         static u32 logged = 0;
         if (logged++ < 64)
-            Msg("~ net316 condition: %s %+.3f -> actor #%u (health %.2f)", protocol::condition_name(msg.param), msg.value, u32(actor.ID()), health);
+            DiagMsg("~ net316 condition: %s %+.3f -> actor #%u (health %.2f)", protocol::condition_name(msg.param), msg.value, u32(actor.ID()), health);
     }
 };
 } // namespace

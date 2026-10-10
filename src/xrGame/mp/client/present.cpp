@@ -43,6 +43,6 @@ void apply(const ClientView&, CActor& actor, const protocol::PresentCmd& cmd)
     case Op::start_tutorial:      start_tutorial_local(cmd.name.c_str(), true, u32(cmd.id)); break; // net319, net321
     case Op::stop_tutorial:       stop_tutorial(); break;
     }
-    Msg("~ net169 present <- op %u", u32(cmd.op));
+    DiagMsg("~ net169 present <- op %u", u32(cmd.op));
 }
 } // namespace mp::client::present

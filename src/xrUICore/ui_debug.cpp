@@ -74,6 +74,11 @@ void CUIDebugger::OnUIReset()
 
 void CUIDebugger::on_tool_frame()
 {
+    if constexpr (!XR_DIAG) // net751: отладчик UI - только Debug/Mixed (окно могло открыться из настроек)
+    {
+        get_open_state() = false;
+        return;
+    }
 #ifndef MASTER_GOLD
     if (!get_open_state())
         return;

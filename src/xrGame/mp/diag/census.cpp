@@ -79,6 +79,7 @@ pcstr event_name(u16 type)
     }
 }
 
+#if XR_DIAG // net750: перепись - только Debug/Mixed; event_name выше нужна всегда
 namespace
 {
 struct Counts
@@ -240,4 +241,5 @@ void server_report()
         o[u8(Ownership::parent_invalid)], o[u8(Ownership::entity_invalid)], o[u8(Ownership::has_parent)], o[u8(Ownership::untrusted)], o[u8(Ownership::dead)],
         o[u8(Ownership::touch_reject)]);
 }
+#endif // XR_DIAG
 } // namespace mp::diag::census

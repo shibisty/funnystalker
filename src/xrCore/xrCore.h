@@ -33,6 +33,7 @@
 #endif
 
 #include <tracy/Tracy.hpp>
+#include "xr_diag.h" // net750
 
 #include "xrDebug.h"
 //#include "vector.h"

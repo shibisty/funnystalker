@@ -639,7 +639,7 @@ void update_campfires(float dt)
                     w.out = !cf.on;
                     w.wet = 0.f;
                     ++(rain_out ? g_cf_rain_out : g_cf_wind_out);
-                    Msg("~ fire: campfire %u out (%s), rain %.2f wind %.1f", u32(cf.id), rain_out ? "rain" : "wind", st.rain,
+                    DiagMsg("~ fire: campfire %u out (%s), rain %.2f wind %.1f", u32(cf.id), rain_out ? "rain" : "wind", st.rain,
                         st.wind_speed);
                 }
             }
@@ -673,7 +673,7 @@ void update_campfires(float dt)
                 cf.on = z->is_on();
                 w.out = false;
                 ++g_cf_relit;
-                Msg("~ fire: campfire %u relit after weather", u32(cf.id));
+                DiagMsg("~ fire: campfire %u relit after weather", u32(cf.id));
             }
         }
     }

@@ -361,7 +361,7 @@ void CPHDestroyable::NotificateDestroy(CPHDestroyableNotificate* dn)
     // по факту, хост уже решил.
     if (!OnServer() && CanDestroy())
     {
-        Msg("~ destroyable [%d] destroyed by host parts before local hit accounting", PPhysicsShellHolder()->ID());
+        DiagMsg("~ destroyable [%d] destroyed by host parts before local hit accounting", PPhysicsShellHolder()->ID());
         Destroy();
     }
     if (!m_depended_objects)

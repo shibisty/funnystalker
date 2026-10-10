@@ -6,12 +6,14 @@
 #include "os_clipboard.h"
 #include "log.h"
 #include "Threading/ScopeLock.hpp"
+#include "CrashReport.h" // net755: sentry-native + Crashpad
 
 #include <SDL.h>
 
 #include <csignal>
 #include <cstdarg>
 #include <cstdio>
+#include <filesystem>
 
 #if defined(XR_PLATFORM_WINDOWS)
 #   include <dbghelp.h>
@@ -343,10 +345,12 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
         case AssertionResult::abort:
             [[fallthrough]];
         default:
+            xray::crash::OnFatal(assertionInfo); // net755: текст ошибки - в отчёт Crashpad этого же падения
 #ifdef USE_BUG_TRAP
-            BT_SetUserMessage(assertionInfo);
+            if (!xray::crash::Active())
+                BT_SetUserMessage(assertionInfo);
 #endif
-            // calling DEBUG_BREAK with no debugger will trigger BugTrap
+            // calling DEBUG_BREAK with no debugger will trigger the crash handler (Crashpad or BugTrap)
             // we must hide the window
             if (windowHandler && !DebuggerIsPresent())
                 windowHandler->OnFatalError();
@@ -470,6 +474,15 @@ void WINAPI xrDebug::PreErrorHandler(INT_PTR)
 
 void xrDebug::SetupExceptionHandler()
 {
+    // net755 (E0): Crashpad (отдельный процесс) - основной; BugTrap - если sentry.dll нет или ключ -bugtrap
+    if (xray::crash::Initialize(s_commandLine))
+    {
+#if defined(XR_PLATFORM_WINDOWS)
+        const auto prevMode = SetErrorMode(SEM_NOGPFAULTERRORBOX);
+        SetErrorMode(prevMode | SEM_NOGPFAULTERRORBOX);
+#endif
+        return;
+    }
 #if defined(USE_BUG_TRAP) && defined(XR_PLATFORM_WINDOWS)
     const auto commandLine = s_commandLine;
 
@@ -513,19 +526,25 @@ void xrDebug::SetupExceptionHandler()
 
 void xrDebug::OnFilesystemInitialized()
 {
-#ifdef USE_BUG_TRAP
+    // net755: лог и user.ltx - вложения отчёта Crashpad; без него - лог в BugTrap, как раньше
     string_path path{};
-    FS.update_path(path, "$logs$", "", false);
-    if (!path[0] || path[0] != _DELIMITER && path[1] != ':') // relative path
+    FS.update_path(path, "$logs$", log_name(), false);
+    std::error_code ec;
+    const auto logPath = std::filesystem::absolute(std::filesystem::path(path), ec).string();
+    if (xray::crash::Active())
     {
-        string_path currentDir;
-        _getcwd(currentDir, sizeof(currentDir));
-        string_path relDir;
-        xr_strcpy(relDir, path);
-        strconcat(path, currentDir, DELIMITER, relDir);
+        string_path cfg{};
+        const auto cfgName = userConfigHandler ? userConfigHandler->GetUserConfigFileName() : "user.ltx";
+        FS.update_path(cfg, "$app_data_root$", cfgName);
+        if (!FS.exist(cfg))
+            FS.update_path(cfg, "$fs_root$", cfgName);
+        xray::crash::OnFilesystemInitialized(logPath.c_str(), FS.exist(cfg) ? cfg : nullptr);
+        if (*BugReportFile)
+            xray::crash::AttachFile(BugReportFile);
+        return;
     }
-    xr_strcat(path, log_name());
-    BT_AddLogFile(path);
+#ifdef USE_BUG_TRAP
+    BT_AddLogFile(logPath.c_str());
 
     if (FS.update_path(path, "$app_data_root$", "reports", false))
     {
@@ -619,10 +638,16 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
         msgRes = ShowMessage(fatalError, msg);
     }
 
-    BT_SetUserMessage(fatalError);
-    BT_SaveSnapshotEx(exPtrs, nullptr);
-
-    const auto reportRes = ReportFault(exPtrs, 0);
+    auto reportRes = frrvOk;
+    if (xray::crash::Active())
+        Msg("! crash: report -> %s (Crashpad)", xray::crash::DatabasePath()); // дамп снимет обработчик ниже (PrevFilter)
+    else
+    {
+        BT_SetUserMessage(fatalError);
+        BT_SaveSnapshotEx(exPtrs, nullptr);
+        reportRes = ReportFault(exPtrs, 0);
+    }
+    FlushLog();
     if (msgRes != AssertionResult::abort ||
         reportRes == frrvLaunchDebugger)
     {
@@ -633,7 +658,7 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
             DEBUG_BREAK;
     }
 
-    // Typically, PrevFilter is BugTrap filter
+    // PrevFilter - обработчик Crashpad (net755) или BugTrap
     if (PrevFilter)
     {
         if (windowHandler)
@@ -672,6 +697,13 @@ static void handler_base(const char* reason)
 {
     bool ignoreAlways = false;
     xrDebug::Fail(ignoreAlways, DEBUG_INFO, nullptr, reason, nullptr, nullptr);
+}
+
+// net755: std::terminate при Crashpad - через Fail: окно ошибки, затем падение и дамп
+[[noreturn]] static void xr_terminate_report()
+{
+    handler_base("unexpected application termination (std::terminate)");
+    std::abort();
 }
 
 #if defined(XR_PLATFORM_WINDOWS)
@@ -749,9 +781,12 @@ void xrDebug::OnThreadSpawn()
 #   endif
 
 #   ifdef USE_BUG_TRAP
-    BT_SetTerminate();
+    if (xray::crash::Active())
+        std::set_terminate(xr_terminate_report);
+    else
+        BT_SetTerminate();
 #   else
-    std::set_terminate(xr_terminate);
+    std::set_terminate(xray::crash::Active() ? xr_terminate_report : xr_terminate);
 #   endif
 #endif
 }
@@ -795,6 +830,7 @@ void xrDebug::Initialize(pcstr commandLine, bool installProcessWideHandlers /*= 
         return; // hosted: the outer runtime keeps its own crash handling
 
     SetupExceptionHandler();
+    OnThreadSpawn(); // net755: std::terminate - уже с учётом Crashpad
     // exception handler to all "unhandled" exceptions
 #if defined(XR_PLATFORM_WINDOWS)
     PrevFilter = SetUnhandledExceptionFilter(UnhandledFilter);
@@ -804,6 +840,8 @@ void xrDebug::Initialize(pcstr commandLine, bool installProcessWideHandlers /*= 
 void xrDebug::Finalize()
 {
     OnThreadExit();
+    if (s_installedProcessWideHandlers)
+        xray::crash::Shutdown(); // net755
     SDL_SetAssertionHandler(nullptr, nullptr);
 #if defined(XR_PLATFORM_WINDOWS)
     // Only undo what we installed - in hosted mode the filter belongs to the host.

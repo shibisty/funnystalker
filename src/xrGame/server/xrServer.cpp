@@ -373,12 +373,12 @@ void xrServer::SendUpdatesToAll()
                         int pending = -1;
                         if (self->m_net && self->m_net->get_stats(C->ID.value(), st))
                             pending = st.pending_reliable + st.pending_unreliable;
-                        Msg("~ sv updates: client 0x%08x pending=%d blocked=%u ready=%d pass=%d", C->ID.value(), pending,
+                        DiagMsg("~ sv updates: client 0x%08x pending=%d blocked=%u ready=%d pass=%d", C->ID.value(), pending,
                             C->stats.dwTimesBlocked, static_cast<xrClientData*>(C)->net_Ready ? 1 : 0,
                             static_cast<xrClientData*>(C)->net_PassUpdates ? 1 : 0);
                     }
                 };
-                Msg("~ sv updates: rounds=%u bytes=%u in %u ms, entities=%u", s_rounds, s_bytes,
+                DiagMsg("~ sv updates: rounds=%u bytes=%u in %u ms, entities=%u", s_rounds, s_bytes,
                     Device.dwTimeGlobal - s_report_time, u32(entities.size()));
                 client_report r{this};
                 ForEachClientDo(r);
@@ -505,7 +505,7 @@ void xrServer::ProcessNetQueue()
     if (Device.dwTimeGlobal - last_report > 60000 && (m_net_queued || m_net_dropped))
     {
         last_report = Device.dwTimeGlobal;
-        Msg("~ net216 main-thread messages: %u in 60 s, max per frame %u, dropped (client gone) %u", m_net_queued,
+        DiagMsg("~ net216 main-thread messages: %u in 60 s, max per frame %u, dropped (client gone) %u", m_net_queued,
             m_net_queued_max, m_net_dropped);
         m_net_queued = m_net_queued_max = m_net_dropped = 0;
     }

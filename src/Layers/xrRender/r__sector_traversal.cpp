@@ -28,7 +28,7 @@ static void portal_reject(const char* why, CPortal* portal, CSector* from, CSect
         return;
     last = frame;
     ++s_logged;
-    Msg("~ dg portal: frame %u reject %s: sector %d -> %d, portal at [%.2f,%.2f,%.2f] r %.2f, ssa %.6f",
+    DiagMsg("~ dg portal: frame %u reject %s: sector %d -> %d, portal at [%.2f,%.2f,%.2f] r %.2f, ssa %.6f",
         RHost().Frame().dwFrame, why, from ? int(from->unique_id) : -1, to ? int(to->unique_id) : -1,
         portal->S.P.x, portal->S.P.y, portal->S.P.z, portal->S.R, ssa);
 }

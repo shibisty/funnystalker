@@ -360,7 +360,7 @@ void __fastcall render_item(u32 context_id, const T& item)
             s_hud_log = now;
             const auto& cl = dsgraph.cmd_list;
             const Fvector& pos = light_obj->GetRenderData().xform.c;
-            Msg("~ hud light: %p at (%.1f %.1f %.1f) hemi %.3f sun %.3f | cube +x %.2f +y %.2f +z %.2f -x %.2f -y %.2f -z %.2f",
+            DiagMsg("~ hud light: %p at (%.1f %.1f %.1f) hemi %.3f sun %.3f | cube +x %.2f +y %.2f +z %.2f -x %.2f -y %.2f -z %.2f",
                 static_cast<const void*>(light_obj), pos.x, pos.y, pos.z, cl.o_hemi, cl.o_sun, cl.o_hemi_cube[0],
                 cl.o_hemi_cube[1], cl.o_hemi_cube[2], cl.o_hemi_cube[3], cl.o_hemi_cube[4], cl.o_hemi_cube[5]);
         }

@@ -74,7 +74,7 @@ struct IntentHandlers
         ov.heading_deg = msg.heading_deg >= 0.f && std::isfinite(msg.heading_deg) ? std::fmod(msg.heading_deg, 360.f) : -1.f;
         ov.gust = field(msg.gust, 1.f);
         world::instance().set_wind_override(ov);
-        Msg("~ world_wind from player: speed=%.1f heading=%.0f gust=%.2f (< 0 - auto)", ov.speed, ov.heading_deg, ov.gust);
+        DiagMsg("~ world_wind from player: speed=%.1f heading=%.0f gust=%.2f (< 0 - auto)", ov.speed, ov.heading_deg, ov.gust);
     }
 
     // net415 (F7): огонь для проверок - поджечь у точки взгляда игрока (не дальше 60 м от актёра, радиус
@@ -90,7 +90,7 @@ struct IntentHandlers
         if (msg.op == protocol::FireOp::clear)
         {
             fire_world::clear();
-            Msg("~ world_fire from player #%u: clear", u32(actor.ID()));
+            DiagMsg("~ world_fire from player #%u: clear", u32(actor.ID()));
             return;
         }
         const Fvector& p = msg.point;
@@ -107,7 +107,7 @@ struct IntentHandlers
         }
         const float radius = std::fmin(std::fmax(msg.radius, 0.5f), 4.f);
         fire_world::ignite(p, radius);
-        Msg("~ world_fire from player #%u: ignite [%.1f,%.1f,%.1f] r=%.1f", u32(actor.ID()), p.x, p.y, p.z, radius);
+        DiagMsg("~ world_fire from player #%u: ignite [%.1f,%.1f,%.1f] r=%.1f", u32(actor.ID()), p.x, p.y, p.z, radius);
     }
 };
 } // namespace

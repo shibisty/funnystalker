@@ -154,7 +154,7 @@ void handle(const ServerAuthority& server, CActor& actor, const protocol::Upgrad
                     funct(item->cast_game_object()->lua_game_object(), upgrade_id.c_str());
             }
         }
-        Msg("~ net171 upgrade: [%s] item [%s] #%u + [%s] %s, money %u", actor.Name(), item->m_section_id.c_str(), u32(item_id), upgrade_id.c_str(),
+        DiagMsg("~ net171 upgrade: [%s] item [%s] #%u + [%s] %s, money %u", actor.Name(), item->m_section_id.c_str(), u32(item_id), upgrade_id.c_str(),
             ok ? "installed" : "refused", actor.get_money());
         break;
     }
@@ -171,7 +171,7 @@ void handle(const ServerAuthority& server, CActor& actor, const protocol::Upgrad
                 funct(item->m_section_id.c_str(), condition);
             item->SetCondition(1.0f);
         }
-        Msg("~ net171 repair: [%s] item [%s] #%u condition %.2f %s, money %u", actor.Name(), item->m_section_id.c_str(), u32(item_id), condition,
+        DiagMsg("~ net171 repair: [%s] item [%s] #%u condition %.2f %s, money %u", actor.Name(), item->m_section_id.c_str(), u32(item_id), condition,
             ok ? "repaired" : "refused", actor.get_money());
         break;
     }

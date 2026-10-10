@@ -562,7 +562,7 @@ void CEnvironment::celestial_apply()
     e.ambient.mul(amb_k);
     e.env_color.x *= amb_k, e.env_color.y *= amb_k, e.env_color.z *= amb_k;
     if (log)
-        Msg("~ sky: %04u-%02u-%02u%s %05.2f h | sun alt %.1f az %.0f | moon alt %.1f az %.0f lit %.2f%s | light %s x%.2f%s",
+        DiagMsg("~ sky: %04u-%02u-%02u%s %05.2f h | sun alt %.1f az %.0f | moon alt %.1f az %.0f lit %.2f%s | light %s x%.2f%s",
             year, month, dayn, m_date_year ? "" : " (default)", fGameTime / 3600.f, sun_el, rad2deg(float(s.sun.azimuth)),
             moon_el, rad2deg(float(s.moon.azimuth)), e.moon_illum, e.moon_waxing ? " waxing" : " waning",
             day ? "sun" : "moon", k, m_sdk_env_override ? " | SDK weather override ON (sun from SDK)" : "");

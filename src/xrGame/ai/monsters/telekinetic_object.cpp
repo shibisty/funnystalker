@@ -52,7 +52,7 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
     m_raise_from = obj->Position();
     // net317: оболочки может не быть - живой персонаж в «мясорубке» (CMincer) (net299 падал здесь)
     if (tele_log())
-        Msg("~ [ph] tele raise [%s] mass %.1f, elements %u, strength %.2f, height +%.1f", obj->cName().c_str(),
+        DiagMsg("~ [ph] tele raise [%s] mass %.1f, elements %u, strength %.2f, height +%.1f", obj->cName().c_str(),
             obj->m_pPhysicsShell ? obj->m_pPhysicsShell->getMass() : 0.f,
             obj->m_pPhysicsShell ? obj->m_pPhysicsShell->get_ElementsNumber() : 0u, s, h);
     return true;
@@ -85,7 +85,7 @@ void CTelekineticObject::fire_update()
     if (time_fire_elapsed())
     {
         if (object && tele_log())
-            Msg("~ [ph] tele fire end [%s] flew %.1f m, %.1f m from target", object->cName().c_str(),
+            DiagMsg("~ [ph] tele fire end [%s] flew %.1f m, %.1f m from target", object->cName().c_str(),
                 object->Position().distance_to(m_fire_from), object->Position().distance_to(m_fire_target));
         release();
     }
@@ -140,7 +140,7 @@ void CTelekineticObject::prepare_keep()
     switch_state(TS_Keep);
     time_keep_updated = 0;
     if (object && tele_log())
-        Msg("~ [ph] tele keep [%s] rose %.2f m in %u ms", object->cName().c_str(), object->Position().y - m_raise_from.y,
+        DiagMsg("~ [ph] tele keep [%s] rose %.2f m in %u ms", object->cName().c_str(), object->Position().y - m_raise_from.y,
             Device.dwTimeGlobal - time_raise_started);
 }
 
@@ -233,7 +233,7 @@ void CTelekineticObject::fire_t(const Fvector& target, float time)
     {
         Fvector v;
         object->m_pPhysicsShell->get_LinearVel(v);
-        Msg("~ [ph] tele fire [%s] %.1f m in %.2f s: speed %.1f (asked %.1f)", object->cName().c_str(),
+        DiagMsg("~ [ph] tele fire [%s] %.1f m in %.2f s: speed %.1f (asked %.1f)", object->cName().c_str(),
             m_fire_from.distance_to(target), time, v.magnitude(), transference.magnitude());
     }
 
@@ -259,7 +259,7 @@ void CTelekineticObject::fire(const Fvector& target, float power)
     m_fire_from = object->Position();
     m_fire_target = target;
     if (tele_log())
-        Msg("~ [ph] tele fire [%s] %.1f m, power %.2f", object->cName().c_str(), m_fire_from.distance_to(target), power);
+        DiagMsg("~ [ph] tele fire [%s] %.1f m, power %.2f", object->cName().c_str(), m_fire_from.distance_to(target), power);
 
     // включить гравитацию
     object->m_pPhysicsShell->set_ApplyByGravity(TRUE);

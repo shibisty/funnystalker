@@ -20,6 +20,7 @@
 | `RmlUi` | mikke89/RmlUi | `6.3` (`ba95ffe`) — проект `rmlui-proj` (net747) |
 | `quickjs-ng` | quickjs-ng/quickjs | `v0.17.0` (`6d46d07`) — проект `quickjs-proj` |
 | `freetype` | freetype/freetype (зеркало GitLab freedesktop) | `VER-2-14-3` (`0a0221a`) — проект `freetype-proj`; лицензия FTL |
+| `sentry-native` | getsentry/sentry-native (с Crashpad) | `0.17.2` (`d043b2b`) — проект `sentry-proj` (net755): CMake-сборка в `build/sentry`, `sentry.dll` + `crashpad_handler.exe` рядом с exe; Crashpad тянет свои подмодули (`--recursive`); лицензия MIT |
 
 Копии в репозитории (с правками или частью дерева — подмодуль не нужен): `DiligentCore` (правка net424,
 `DiligentCore/XRAY.md`), `DLSS` (`DLSS/XRAY.md`), `tracy` (правка OpenXRay в `TracyLua.hpp`), `ozz-animation`,

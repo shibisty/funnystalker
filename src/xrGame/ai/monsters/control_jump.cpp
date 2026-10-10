@@ -580,7 +580,7 @@ void CControlJump::hit_test()
         if (s_logged < 24)
         {
             ++s_logged;
-            Msg("~ [ph] jump hit: [%s] -> [%s] %.1f m/s, %.0f kg on %.0f kg, impulse %.0f (%.2f m/s on the target)",
+            DiagMsg("~ [ph] jump hit: [%s] -> [%s] %.1f m/s, %.0f kg on %.0f kg, impulse %.0f (%.2f m/s on the target)",
                 m_object->cName().c_str(), target->cName().c_str(), closing, m1, m2, impulse, impulse / m2);
         }
     }

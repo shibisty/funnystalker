@@ -1898,6 +1898,12 @@ void CAI_Stalker::load(IReader& packet)
 {
     inherited::load(packet);
     CInventoryOwner::load(packet);
+    // net748: мозг - только у сервера. Его сохранение (client_data спавна) включает операторы и
+    // оценщики, которые добавляют скрипты (биндер сталкера), а у клиента-марионетки биндеров нет:
+    // планировщик короче, чтение уезжает и падает в IReader::r (переподключение к серверу, на котором
+    // сталкеры уже сохранили client_data). Хвост пакета клиенту не нужен.
+    if (Level().IsPuppetClient())
+        return;
     brain().load(packet);
 }
 

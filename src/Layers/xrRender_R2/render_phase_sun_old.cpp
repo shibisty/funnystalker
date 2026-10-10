@@ -23,7 +23,7 @@ void report_smap_state(pcstr which, bool normal, bool special, size_t n0, size_t
     s_reported[slot] = state;
 
     if (normal || special)
-        Msg("~ sun smap %s: rendered - normal=%u/%u special=%u/%u sorted=%u",
+        DiagMsg("~ sun smap %s: rendered - normal=%u/%u special=%u/%u sorted=%u",
             which, u32(n0), u32(m0), u32(n1), u32(m1), u32(sorted));
     else
         Msg("! sun smap %s: EMPTY - nothing to cast a shadow, depth buffer left as it was", which);

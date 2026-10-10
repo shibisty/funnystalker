@@ -11,6 +11,7 @@
 #include <thread>
 #include <vector>
 
+#if XR_DIAG // net750: в Release и Master Gold - пустые встроенные функции из frame_census.h
 namespace frame_census
 {
 namespace
@@ -322,3 +323,4 @@ void end_frame(const FrameTimes& t) noexcept
     }
 }
 } // namespace frame_census
+#endif // XR_DIAG

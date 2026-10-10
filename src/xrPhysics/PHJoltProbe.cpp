@@ -60,7 +60,7 @@ void compare_ray(ph::IWorld& world, CDB::COLLIDER& collider, const CDB::MODEL& m
         {
             const float d = cdb_hit ? r->range : hit.distance;
             const u32 tri = cdb_hit ? u32(r->id) : hit.triangle;
-            Msg("~ [ph] jolt ray: only %s, tri %u (%s) at %.2f m, from [%.1f,%.1f,%.1f] dir [%.2f,%.2f,%.2f]",
+            DiagMsg("~ [ph] jolt ray: only %s, tri %u (%s) at %.2f m, from [%.1f,%.1f,%.1f] dir [%.2f,%.2f,%.2f]",
                 cdb_hit ? "cdb" : "jolt", tri, material_name(u16(model.get_tris()[tri].material)), d, VPUSH(from),
                 VPUSH(dir));
         }
@@ -75,7 +75,7 @@ void compare_ray(ph::IWorld& world, CDB::COLLIDER& collider, const CDB::MODEL& m
     {
         ++s.far_hits;
         if (s.examples++ < 8)
-            Msg("~ [ph] jolt ray: cdb tri %d (%s) at %.3f m, jolt tri %u (%s) at %.3f m", r->id,
+            DiagMsg("~ [ph] jolt ray: cdb tri %d (%s) at %.3f m, jolt tri %u (%s) at %.3f m", r->id,
                 material_name(u16(model.get_tris()[r->id].material)), r->range, hit.triangle,
                 material_name(hit.material), hit.distance);
     }
@@ -85,7 +85,7 @@ void compare_ray(ph::IWorld& world, CDB::COLLIDER& collider, const CDB::MODEL& m
 
 void ph_jolt_static_probe(CObjectSpace& object_space)
 {
-    if (!strstr(Core.Params, "-ph_jolt_static"))
+    if (!XR_DIAG || !strstr(Core.Params, "-ph_jolt_static")) // net750: только Debug/Mixed
         return;
     ZoneScoped;
 

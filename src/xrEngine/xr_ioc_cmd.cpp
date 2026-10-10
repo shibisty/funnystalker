@@ -925,7 +925,9 @@ void CCC_Register()
     // General
     CMD1(CCC_Help, "help");
     CMD1(CCC_Quit, "quit");
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_FrameHold, "frame_hold"); // net428
+#endif
     CMD1(CCC_Start, "start");
     CMD1(CCC_Disconnect, "disconnect");
     CMD1(CCC_SaveCFG, "cfg_save");
@@ -969,7 +971,9 @@ void CCC_Register()
     CMD1(CCC_Editor, "rs_editor");
 
     CMD4(CCC_Integer, "rs_fps_limit", &ps_fps_limit, 30, 501);
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD4(CCC_Integer, "sdk_trace", &psSdkTrace, 0, 1);
+#endif
     CMD4(CCC_Integer, "rs_fps_limit_in_menu", &ps_fps_limit_in_menu, 30, 501);
     CMD3(CCC_Mask, "rs_always_active", &psDeviceFlags, rsAlwaysActive);
     CMD3(CCC_Mask, "rs_v_sync", &psDeviceFlags, rsVSync);
@@ -978,10 +982,12 @@ void CCC_Register()
     CMD1(CCC_Refresh60hz, "rs_refresh_60hz");
     CMD3(CCC_Mask, "rs_stats", &psDeviceFlags, rsStatistic);
     CMD1(CCC_StatDump, "stat_dump");
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_RdocCapture, "rdoc_capture"); // net332
     CMD1(CCC_RdocUI, "rdoc_ui");
     CMD1(CCC_RdocStatus, "rdoc_status");
     CMD4(CCC_RdocOnSwitch, "rdoc_capture_on_switch", &rdoc::capture_on_switch, 0, 1);
+#endif
     CMD3(CCC_Mask, "rs_fps", &psDeviceFlags, rsShowFPS);
     CMD3(CCC_Mask, "rs_fps_graph", &psDeviceFlags, rsShowFPSGraph);
     CMD4(CCC_Float, "rs_vis_distance", &psVisDistance, 0.4f, 1.5f);
@@ -1083,8 +1089,10 @@ void CCC_Register()
 
     extern int g_Dump_Export_Obj;
     extern int g_Dump_Import_Obj;
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD4(CCC_Integer, "net_dbg_dump_export_obj", &g_Dump_Export_Obj, 0, 1);
     CMD4(CCC_Integer, "net_dbg_dump_import_obj", &g_Dump_Import_Obj, 0, 1);
+#endif
 
 #ifdef DEBUG
     CMD1(CCC_DumpOpenFiles, "dump_open_files");

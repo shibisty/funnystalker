@@ -5,6 +5,7 @@
 #include "resource.h"
 #include "log.h"
 #include "xrCore/Threading/Lock.hpp"
+#include "CrashReport.h" // net755
 
 bool LogExecCB = true;
 string_path log_file_name{};
@@ -30,6 +31,18 @@ void FlushLog()
         LogWriter->flush();
 }
 
+// net755: из обработчика падения - без ожидания: замок лога может держать упавший поток
+bool TryFlushLog()
+{
+    if (no_log || !LogWriter)
+        return false;
+    if (!logCS.TryEnter())
+        return false;
+    LogWriter->flush();
+    logCS.Leave();
+    return true;
+}
+
 void AddOne(pcstr split)
 {
     ScopeLock scope{ &logCS };
@@ -38,6 +51,7 @@ void AddOne(pcstr split)
     OutputDebugString("\n");
 
     LogFile.push_back(split);
+    xray::crash::OnLogLine(split); // net755: ошибки "!" - хлебными крошками отчёта о падении
 
     // exec CallBack
     if (LogExecCB && LogCB)

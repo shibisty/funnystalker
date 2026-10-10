@@ -7837,13 +7837,13 @@ ID3D11Resource* fog(const FogInputs& in)
             if (smap)
             {
                 const TextureDesc& d = smap->GetDesc();
-                Msg("~ dg: fog smap: engine %p, found yes (%ux%u x%u, fmt %u, dim %u), view %s, cascades %u | camera in "
+                DiagMsg("~ dg: fog smap: engine %p, found yes (%ux%u x%u, fmt %u, dim %u), view %s, cascades %u | camera in "
                     "c0: uv (%.3f, %.3f) z %.4f w %.3f",
                     in.smap, d.Width, d.Height, d.ArraySize, unsigned(d.Format), unsigned(d.Type),
                     smap_srv ? "ok" : "none", cascades, u, v, z, w);
             }
             else
-                Msg("~ dg: fog smap: engine %p, found %s, cascades %u (in %u) | camera in c0: uv (%.3f, %.3f) z %.4f",
+                DiagMsg("~ dg: fog smap: engine %p, found %s, cascades %u (in %u) | camera in c0: uv (%.3f, %.3f) z %.4f",
                     in.smap, "no", cascades, in.cascades, u, v, z);
             // net533: докуда хватает тени солнца - по горизонтали вперёд от камеры: дальняя точка в каждом каскаде
             // (шаг 5 м до 1000 м) - граница длинных лучей в тумане
@@ -7869,7 +7869,7 @@ ID3D11Resource* fog(const FogInputs& in)
                                 reach[c] = d;
                         }
                     }
-                    Msg("~ dg: fog sun shadow reach (forward, m): c0 %.0f, c1 %.0f, c2 %.0f, c3 %.0f | fog far %.0f",
+                    DiagMsg("~ dg: fog sun shadow reach (forward, m): c0 %.0f, c1 %.0f, c2 %.0f, c3 %.0f | fog far %.0f",
                         reach[0], reach[1], reach[2], reach[3], in.far_dist);
                 }
             }
@@ -8347,7 +8347,7 @@ bool fog_light_shadow_copy(ID3D11Resource* smap, unsigned slot, const float rect
                 std::memcpy(&mn, &s[0], 4);
                 std::memcpy(&mx, &s[1], 4);
                 const TextureDesc& d = src->GetDesc();
-                Msg("~ dg: fog lsm: slot0 depth min %.5f max %.5f, zero %u, one %u of 262144 | rect %.4f %.4f %.4f | "
+                DiagMsg("~ dg: fog lsm: slot0 depth min %.5f max %.5f, zero %u, one %u of 262144 | rect %.4f %.4f %.4f | "
                     "smap %ux%u x%u fmt %u",
                     mn, mx, s[2], s[3], g_fog.lsm_stat_rect[0], g_fog.lsm_stat_rect[1], g_fog.lsm_stat_rect[2], d.Width,
                     d.Height, d.ArraySize, unsigned(d.Format));
@@ -10289,7 +10289,7 @@ ID3D11Resource* sky(const SkyInputs& in)
                 float mx, mn;
                 std::memcpy(&mx, &s[2], 4);
                 std::memcpy(&mn, &s[3], 4);
-                Msg("~ dg: sky view: nan %u, inf %u, lum min %.5f max %.5f (2 s) | sun (%.2f %.2f %.2f) h %.3f km, mie %.2f",
+                DiagMsg("~ dg: sky view: nan %u, inf %u, lum min %.5f max %.5f (2 s) | sun (%.2f %.2f %.2f) h %.3f km, mie %.2f",
                     s[0], s[1], mn, mx, g_sky.stat_in[0], g_sky.stat_in[1], g_sky.stat_in[2], g_sky.stat_in[3],
                     g_sky.stat_in[4]);
             }
@@ -11561,7 +11561,7 @@ bool grass_gpu_count(const GrassGpuFrame& in)
                 if (xr_strlen(kinds) + xr_strlen(one) < sizeof(kinds) - 1)
                     xr_strcat(kinds, one);
             }
-            Msg("~ dg: grass gpu: %u bushes (cells with kind %u, no ground %u) in %dx%d slots at (%d,%d), density %.2f |%s",
+            DiagMsg("~ dg: grass gpu: %u bushes (cells with kind %u, no ground %u) in %dx%d slots at (%d,%d), density %.2f |%s",
                 c[192], c[194], c[193], g.pending_frame.half_slots * 2 + 1, g.pending_frame.half_slots * 2 + 1,
                 g.pending_cx, g.pending_cz, g.pending_frame.density, kinds);
             ctx->UnmapBuffer(g.staging, MAP_READ);

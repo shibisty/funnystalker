@@ -1745,12 +1745,12 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         {
             s_zoomed = IsZoomed();
             s_t0 = now;
-            Msg("~ aim: %s", s_zoomed ? "zoom in" : "zoom out");
+            DiagMsg("~ aim: %s", s_zoomed ? "zoom in" : "zoom out");
         }
         if (now - s_t0 < 1.2f)
         {
             CCameraBase* cam = pActor->cam_Active();
-            Msg("~ aim: t %.3f zoomed %d aimmode %d factor %.3f fov aim %.2f frame %.2f | yaw %+.4f pitch %+.4f "
+            DiagMsg("~ aim: t %.3f zoomed %d aimmode %d factor %.3f fov aim %.2f frame %.2f | yaw %+.4f pitch %+.4f "
                 "(d %+.4f %+.4f) | state %u | hud offs %.3f %.3f %.3f",
                 now - s_t0, IsZoomed() ? 1 : 0, pActor->IsZoomAimingMode() ? 1 : 0,
                 m_zoom_params.m_fZoomRotationFactor, AimFov(g_fov), Device.fFOV, cam->yaw, cam->pitch,

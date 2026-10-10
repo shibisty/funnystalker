@@ -1983,7 +1983,7 @@ void SdkLightNetFlush(bool force)
             continue; // слот пуст и всегда был пуст - рассказывать нечего
 
         if (it == s_light_sent.end() || it->second.present != now.present)
-            Msg("~ sdk light: id=%d %s (type=%d range=%.1f cone=%.0f shadow=%d active=%d)", id,
+            DiagMsg("~ sdk light: id=%d %s (type=%d range=%.1f cone=%.0f shadow=%d active=%d)", id,
                 now.present ? "broadcast" : "removed", now.type, now.range, now.cone, int(now.shadow),
                 int(now.active));
 

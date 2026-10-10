@@ -39,7 +39,7 @@ void RenderReset_Unregister(IRenderResettable* holder)
 void RenderReset_DetachAll()
 {
     auto& list = registry();
-    Msg("~ RenderReset: detaching %u holder(s)", (u32)list.size());
+    DiagMsg("~ RenderReset: detaching %u holder(s)", (u32)list.size());
     for (IRenderResettable* holder : list)
         holder->OnRendererDetach();
 }
@@ -47,7 +47,7 @@ void RenderReset_DetachAll()
 void RenderReset_AttachAll()
 {
     auto& list = registry();
-    Msg("~ RenderReset: attaching %u holder(s)", (u32)list.size());
+    DiagMsg("~ RenderReset: attaching %u holder(s)", (u32)list.size());
     for (auto it = list.rbegin(); it != list.rend(); ++it)
         (*it)->OnRendererAttach();
 }

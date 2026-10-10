@@ -215,7 +215,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
         sh = o.sorted_smap;
         ++o.sorted_smap_count; // net620: разбор - сколько воды/стёкол попало в карту дождя
         if (o.sorted_smap_log) // net621: разбор - где они (центр, радиус), приоритет pmask
-            Msg("~ dg: rain smap transparent: at [%.1f %.1f %.1f] r %.1f, prio %d/%d, pmask %d", pVisual->vis.sphere.P.x,
+            DiagMsg("~ dg: rain smap transparent: at [%.1f %.1f %.1f] r %.1f, prio %d/%d, pmask %d", pVisual->vis.sphere.P.x,
                 pVisual->vis.sphere.P.y, pVisual->vis.sphere.P.z, pVisual->vis.sphere.R, vis_sh->E[0]->flags.iPriority,
                 sh->flags.iPriority, int(o.pmask[sh->flags.iPriority / 2]));
     }
@@ -831,7 +831,7 @@ void R_dsgraph_structure::build_subspace()
         {
             ++s_logged;
             xr_strcpy(s_prev, list);
-            Msg("~ dg sectors: frame %u cam [%.2f,%.2f,%.2f] in %d:%s", RHost().Frame().dwFrame, o.view_pos.x,
+            DiagMsg("~ dg sectors: frame %u cam [%.2f,%.2f,%.2f] in %d:%s", RHost().Frame().dwFrame, o.view_pos.x,
                 o.view_pos.y, o.view_pos.z, int(o.sector_id), list);
         }
     }

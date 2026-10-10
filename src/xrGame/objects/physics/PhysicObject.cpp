@@ -221,7 +221,7 @@ void CPhysicObject::diag_door_update()
     float lo = 0.f, hi = 0.f, force = 0.f, velocity = 0.f;
     joint->GetLimits(lo, hi, 0);
     joint->GetMaxForceAndVelocity(force, velocity, 0);
-    Msg("~ net320 door [%s]: angle %.3f limits [%.3f, %.3f], leaf %s, shell %s, motor %.0f/%.1f", cName().c_str(),
+    DiagMsg("~ net320 door [%s]: angle %.3f limits [%.3f, %.3f], leaf %s, shell %s, motor %.0f/%.1f", cName().c_str(),
         joint->GetAxisAngle(90), lo, hi, leaf->isFixed() ? "fixed" : "free", shell->isEnabled() ? "awake" : "asleep",
         force, velocity);
 }
@@ -464,7 +464,7 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
         if (s_logged < 8)
         {
             ++s_logged;
-            Msg("~ [ph] chain [%s] (%s): built as skeleton, fixed '%s' (net738)", cName().c_str(),
+            DiagMsg("~ [ph] chain [%s] (%s): built as skeleton, fixed '%s' (net738)", cName().c_str(),
                 m_type == epotFixedChain ? "fixed" : "free", fixed);
         }
         m_pPhysicsShell = P_build_ObjectShell(this, !po->_flags.test(CSE_PHSkeleton::flActive), fixed, &po->spawn_ini());

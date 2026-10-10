@@ -284,7 +284,7 @@ void CCustomRocket::ObjectContactCallback(
             {
                 ++logged;
                 const ph::GeomData* other = l_pUD1 && l_pUD1->ph_ref_object == l_this ? l_pUD2 : l_pUD1;
-                Msg("~ [ph] jolt rocket [%s]: hit [%s] (%s) at (%.1f %.1f %.1f)", l_this->cName().c_str(),
+                DiagMsg("~ [ph] jolt rocket [%s]: hit [%s] (%s) at (%.1f %.1f %.1f)", l_this->cName().c_str(),
                     other && other->ph_ref_object ? other->ph_ref_object->ObjectName() : "static",
                     material ? material->m_Name.c_str() : "?", l_pos.x, l_pos.y, l_pos.z);
             }

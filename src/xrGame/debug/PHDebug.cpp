@@ -81,24 +81,13 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     float depth;
     SPHContactDBGDraw(const ph::Contact& c)
     {
-        // if(dGeomGetBody(c.geom.g1))
-        //{
-        //	geomClass =dGeomGetClass(retrieveGeom(c.geom.g1));
-        //}
-        // else
-        //{
-        //	geomClass=dGeomGetClass(retrieveGeom(c.geom.g2));
-        //}
-
-        // is_cyl= (geomClass==dCylinderClassUser);
-        is_cyl = IsCyliderContact(c);
+        is_cyl = false; // net753: цилиндры были геометрией ODE; у Jolt-контакта их нет
         norm.set(c.normal());
         pos.set(c.position());
         depth = c.depth();
     }
     void render()
     {
-        // bool is_cyl= (geomClass==dCylinderClassUser);
         Level().debug_renderer().draw_aabb(pos, .01f, .01f, .01f, color_xrgb(255 * is_cyl, 0, 255 * !is_cyl));
         Fvector dir;
         dir.set(norm);

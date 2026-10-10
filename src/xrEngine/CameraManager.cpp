@@ -292,7 +292,7 @@ void CCameraManager::UpdateCamEffectors()
                 xr_strcat(line, one);
             }
         if (line[0] || g_dg_fov_dest_changes)
-            Msg("~ cam fov: %.2f (dest %.2f, dest changes %u) effectors:%s", m_cam_info.fFov, g_dg_fov_dest_last,
+            DiagMsg("~ cam fov: %.2f (dest %.2f, dest changes %u) effectors:%s", m_cam_info.fFov, g_dg_fov_dest_last,
                 g_dg_fov_dest_changes, line[0] ? line : " none");
         s_fov_time = Device.dwTimeGlobal;
         g_dg_fov_dest_changes = 0;

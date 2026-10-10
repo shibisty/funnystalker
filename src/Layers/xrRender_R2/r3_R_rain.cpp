@@ -482,7 +482,7 @@ void render_rain::calculate()
         dsgraph.build_subspace();
 #ifdef XR_RENDER_DG
         if (dbg_log && ps_dg_rain_debug > 0) // net622: строка разбора - только при показе
-            Msg("~ dg: rain smap: camera [%.1f %.1f %.1f], res %u, water elem %s (shader %s), transparent statics %u, static passes %u",
+            DiagMsg("~ dg: rain smap: camera [%.1f %.1f %.1f], res %u, water elem %s (shader %s), transparent statics %u, static passes %u",
                 RHost().View().vCameraPosition.x, RHost().View().vCameraPosition.y, RHost().View().vCameraPosition.z,
                 RImplementation.o.rain_smapsize, dsgraph.o.sorted_smap ? "ok" : "none",
                 dg_sorted_smap._get() ? "ok" : "none", dsgraph.o.sorted_smap_count,

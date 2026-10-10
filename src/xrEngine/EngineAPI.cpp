@@ -17,6 +17,7 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrScriptEngine/script_space.hpp"
+#include "xrCore/CrashReport.h" // net755
 
 extern xr_vector<xr_token> VidQualityToken;
 
@@ -96,6 +97,7 @@ void CEngineAPI::SelectRenderer()
     selectedRenderer->SetupEnv(selected_mode);
 
     Log("Selected renderer:", selected_mode);
+    xray::crash::SetTag("renderer", selected_mode); // net755
 }
 
 void CEngineAPI::Initialize(GameModule* game)
@@ -255,10 +257,10 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     const bool levelLoaded = g_pGameLevel != nullptr;
     const bool cyclePersistent = (g_pGamePersistent != nullptr) && !levelLoaded;
     if (levelLoaded)
-        Msg("~ renderer_switch: level is loaded - keeping the game-persistent layer");
+        DiagMsg("~ renderer_switch: level is loaded - keeping the game-persistent layer");
     if (cyclePersistent)
     {
-        Msg("~ renderer_switch: shutting down the game-persistent layer");
+        DiagMsg("~ renderer_switch: shutting down the game-persistent layer");
         FlushLog();
         g_pGamePersistent->OnAppEnd();
         gameModule->destroy_persistent(g_pGamePersistent);
@@ -284,7 +286,7 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         GEnv.Render->log_device_refs_named("before level_Unload");
         GEnv.Render->level_Unload();
         GEnv.Render->log_device_refs_named("after level_Unload");
-        Msg("~ renderer_switch: renderer-side level state unloaded");
+        DiagMsg("~ renderer_switch: renderer-side level state unloaded");
         FlushLog();
     }
 
@@ -356,7 +358,7 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         R_ASSERT2(levelStream, "renderer_switch: cannot reopen the level file");
         GEnv.Render->level_Load(levelStream);
         FS.r_close(levelStream);
-        Msg("~ renderer_switch: renderer-side level state loaded");
+        DiagMsg("~ renderer_switch: renderer-side level state loaded");
         FlushLog();
     }
 
@@ -367,7 +369,7 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     // 8. Bring the game-persistent layer back on top of the new renderer.
     if (cyclePersistent && gameModule)
     {
-        Msg("~ renderer_switch: restarting the game-persistent layer");
+        DiagMsg("~ renderer_switch: restarting the game-persistent layer");
         FlushLog();
         g_pGamePersistent = gameModule->create_persistent();
         R_ASSERT(g_pGamePersistent);
@@ -421,11 +423,13 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
         Device.Pause(false, true, false, "renderer_switch");
 
     const size_t mem_after = Memory.mem_usage();
-    Msg("~ renderer_switch: heap %u Kb -> %u Kb (%+d Kb)",
+    DiagMsg("~ renderer_switch: heap %u Kb -> %u Kb (%+d Kb)",
         u32(mem_before / 1024), u32(mem_after / 1024),
         int(s64(mem_after) - s64(mem_before)) / 1024);
 
     Msg("~ renderer_switch: done [%s] in %u ms", target_mode, Device.TimerAsync() - t0);
+    xray::crash::SetTag("renderer", target_mode); // net755
+    xray::crash::Breadcrumb("renderer", target_mode);
     rdoc::OnRendererSwitched(target_mode); // net332
     FlushLog();
 }

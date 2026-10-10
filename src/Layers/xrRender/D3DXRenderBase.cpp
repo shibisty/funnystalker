@@ -35,6 +35,7 @@ namespace xray::render::RENDER_NAMESPACE
 // контексты (r2_mt_render), попадает во время той фазы, где список команд исполнен.
 namespace gpu_timer
 {
+#if XR_DIAG // net750: метки времени GPU - только Debug/Mixed
 constexpr u32 frames_in_flight = 5;
 constexpr u32 max_spans = 320; // net347: было 64 - основной проход по шейдерам даёт ~150 отрезков
 constexpr u32 max_marks = max_spans * 2;
@@ -247,6 +248,13 @@ void release()
     active = false;
     depth = 0;
 }
+#else
+inline void begin_span(pcstr) {}
+inline void end_span() {}
+inline void frame_begin() {}
+inline void frame_end() {}
+inline void release() {}
+#endif // XR_DIAG
 } // namespace gpu_timer
 
 void D3DXRenderBase::setGamma(float fGamma)
@@ -328,7 +336,7 @@ void D3DXRenderBase::log_render_holders(pcstr when)
         xr_sprintf(one, " %s=%d", g_render_holder_names[k], g_render_holders[k]);
         xr_strcat(line, one);
     }
-    Msg("~ render holders (%s): total=%d%s", when, total, line[0] ? line : " (none)");
+    DiagMsg("~ render holders (%s): total=%d%s", when, total, line[0] ? line : " (none)");
 }
 
 void D3DXRenderBase::Destroy()
@@ -379,7 +387,7 @@ u32 D3DXRenderBase::log_device_refs(pcstr stage, u32 index)
     }
 #endif
 
-    Msg("~ reset #%u %-22s pDevice=%u", index, stage, refs);
+    DiagMsg("~ reset #%u %-22s pDevice=%u", index, stage, refs);
     return refs;
 }
 
@@ -395,13 +403,13 @@ u32 D3DXRenderBase::log_device_refs_named(pcstr stage)
     }
 #endif
 
-    Msg("~ device refs [%-24s] pDevice=%u", stage, refs);
+    DiagMsg("~ device refs [%-24s] pDevice=%u", stage, refs);
     return refs;
 }
 
 void D3DXRenderBase::log_reset_state(pcstr when, u32 index)
 {
-    Msg("~ render reset #%u %s", index, when);
+    DiagMsg("~ render reset #%u %s", index, when);
 
 #ifdef USE_DX11
     _SHOW_REF("~   refCount:pDevice", HW.pDevice);
@@ -646,7 +654,7 @@ void D3DXRenderBase::End()
             const u32 begun = g_device_objects[dok_query_begin];
             const u32 got = g_device_objects[dok_query_get];
 
-            Msg("~ device refs: frame=%u pDevice=%u | query=%u layout=%u buffer=%u state=%u tex=%u view=%u"
+            DiagMsg("~ device refs: frame=%u pDevice=%u | query=%u layout=%u buffer=%u state=%u tex=%u view=%u"
                 " | occq begin=%u get=%u cancel=%u abandoned=%d",
                 s_frame, refs, g_device_objects[dok_query], g_device_objects[dok_input_layout],
                 g_device_objects[dok_buffer], g_device_objects[dok_state], g_device_objects[dok_texture],

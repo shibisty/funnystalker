@@ -389,7 +389,7 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
         if ((_abs(dy) > 1.f || d > 2.f) && s_logged < 48)
         {
             ++s_logged;
-            Msg("~ [ai] npc jump: [%s] %.2f m (dy %+.2f) in one step, %s, speed %.1f, at (%.1f %.1f %.1f)",
+            DiagMsg("~ [ai] npc jump: [%s] %.2f m (dy %+.2f) in one step, %s, speed %.1f, at (%.1f %.1f %.1f)",
                 object().cName().c_str(), d, dy, movement_control->b_exect_position ? "path (exact)" : "physics",
                 desirable_speed, from.x, from.y, from.z);
         }

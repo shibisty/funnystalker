@@ -297,12 +297,12 @@ static void alife_refresh_anchors(CALifeGraphRegistry& registry, IPureServer& sr
             xr_strcat(where, one);
         }
         if (simulator)
-            Msg("~ alife anchors: extra=%u actor=(%.0f,%.0f,%.0f) online=%.0f offline=%.0f |%s",
+            DiagMsg("~ alife anchors: extra=%u actor=(%.0f,%.0f,%.0f) online=%.0f offline=%.0f |%s",
                 registry.anchor_count(), simulator->o_Position.x, simulator->o_Position.y,
                 simulator->o_Position.z, ai().alife().online_distance(), ai().alife().offline_distance(),
                 where[0] ? where : " -");
         else
-            Msg("~ alife anchors: extra=%u actor=no |%s", registry.anchor_count(), where[0] ? where : " -");
+            DiagMsg("~ alife anchors: extra=%u actor=no |%s", registry.anchor_count(), where[0] ? where : " -");
     }
 }
 

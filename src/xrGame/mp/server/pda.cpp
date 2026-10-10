@@ -65,7 +65,7 @@ void send_section(const ServerAuthority& server, const session::Owner& owner, Pd
     const xr_vector<protocol::PdaChunk> chunks = protocol::split_section(section, bytes);
     for (const protocol::PdaChunk& chunk : chunks)
         player_msg::to_client(server, owner.client, owner.actor, chunk);
-    Msg("~ net163 pda -> client 0x%08x: section=%s bytes=%u chunks=%u", owner.client.value(), protocol::section_name(section), u32(bytes.size()),
+    DiagMsg("~ net163 pda -> client 0x%08x: section=%s bytes=%u chunks=%u", owner.client.value(), protocol::section_name(section), u32(bytes.size()),
         u32(chunks.size()));
 }
 

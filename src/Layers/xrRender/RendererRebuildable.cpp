@@ -60,7 +60,7 @@ void renderer_rebuildable::release_all()
     for (renderer_rebuildable* holder : snapshot)
         holder->renderer_release();
 
-    Msg("~ renderer rebuildable: released %u object(s)", u32(snapshot.size()));
+    DiagMsg("~ renderer rebuildable: released %u object(s)", u32(snapshot.size()));
 }
 
 void renderer_rebuildable::rebuild_all()
@@ -74,7 +74,7 @@ void renderer_rebuildable::rebuild_all()
     for (renderer_rebuildable* holder : snapshot)
         holder->renderer_rebuild();
 
-    Msg("~ renderer rebuildable: rebuilt %u object(s)", u32(snapshot.size()));
+    DiagMsg("~ renderer rebuildable: rebuilt %u object(s)", u32(snapshot.size()));
 }
 
 u32 renderer_rebuildable::count()

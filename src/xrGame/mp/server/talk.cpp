@@ -76,7 +76,7 @@ static void send_view(const ServerAuthority& server, CActor& actor, const SSessi
             view.options.push_back({ options[i].text, options[i].value, options[i].finalizer });
     }
     player_msg::to_client(server, owner->client, owner->actor, view);
-    Msg("~ net162 talk view -> client 0x%08x: actor #%u %s answers=%u options=%u topic=%d", owner->client.value(), u32(actor.ID()), s ? "open" : "close",
+    DiagMsg("~ net162 talk view -> client 0x%08x: actor #%u %s answers=%u options=%u topic=%d", owner->client.value(), u32(actor.ID()), s ? "open" : "close",
         u32(answers.size()), u32(options.size()), topic ? 1 : 0);
 }
 
@@ -225,7 +225,7 @@ void select(const ServerAuthority& server, CActor& actor, pcstr value)
                     valid = true;
                 }
                 else
-                    Msg("~ net173 talk select [%s]: precondition no longer holds for actor #%u", value, u32(actor.ID()));
+                    DiagMsg("~ net173 talk select [%s]: precondition no longer holds for actor #%u", value, u32(actor.ID()));
                 break;
             }
     }

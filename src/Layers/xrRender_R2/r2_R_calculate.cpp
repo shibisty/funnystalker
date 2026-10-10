@@ -129,7 +129,7 @@ void CRender::rp_sector_lights()
                 {
                     const Fvector& c = RHost().View().vCameraPosition;
                     const SectorDetectInfo& i = g_sector_detect;
-                    Msg("~ dg: camera sector %d -> %d at [%.3f,%.3f,%.3f] frame %u: by %s, ray %s, portal tri %d at %.3f, geom tri %d at %.3f",
+                    DiagMsg("~ dg: camera sector %d -> %d at [%.3f,%.3f,%.3f] frame %u: by %s, ray %s, portal tri %d at %.3f, geom tri %d at %.3f",
                         int(last_sector_id), int(sector_id), c.x, c.y, c.z, RHost().Frame().dwFrame, i.by_portal ? "portal" : "geometry",
                         i.dir_y < 0.f ? "down" : "up", i.id_portal, i.range_portal, i.id_geom, i.range_geom);
                 }

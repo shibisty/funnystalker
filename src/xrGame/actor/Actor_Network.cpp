@@ -575,7 +575,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
                 u32(g_actor->ID()), u32(ID()), OnServer() ? 1 : 0, Level().IsPuppetClient() ? 1 : 0,
                 Level().CurrentControlEntity() ? int(Level().CurrentControlEntity()->ID()) : -1);
         else
-            Msg("~ net130: g_actor = #%u (server=%d puppet=%d)", u32(ID()), OnServer() ? 1 : 0,
+            DiagMsg("~ net130: g_actor = #%u (server=%d puppet=%d)", u32(ID()), OnServer() ? 1 : 0,
                 Level().IsPuppetClient() ? 1 : 0);
         g_actor = this;
     }

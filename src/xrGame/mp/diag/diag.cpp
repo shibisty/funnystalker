@@ -9,6 +9,7 @@
 
 namespace mp::diag
 {
+#if XR_DIAG
 namespace
 {
 [[nodiscard]] const Parsed& parsed()
@@ -33,8 +34,11 @@ void log(Channel c, pcstr format, ...)
     Msg("~ diag.%s: %s", channel_name(c), text);
 }
 
+#endif // XR_DIAG
+
 void on_level_create()
 {
+#if XR_DIAG
     const Parsed& p = parsed();
     g_frame_census = enabled(Channel::frame);
     static bool reported = false;
@@ -56,6 +60,7 @@ void on_level_create()
             Msg("* diag: channels [%s]%s", names, p.unknown ? " (unknown names in -mp_diag ignored)" : "");
         }
     }
+#endif // XR_DIAG
     hang_watchdog::arm();
 }
 } // namespace mp::diag

@@ -50,7 +50,7 @@ void vehicle_input(const ServerAuthority& server, CActor& actor, const protocol:
     if (logged < 32)
     {
         ++logged;
-        Msg("~ net255 vehicle: actor #%u -> [%s] key %u %s", u32(actor.ID()), car->cName().c_str(), u32(msg.key), msg.pressed ? "down" : "up");
+        DiagMsg("~ net255 vehicle: actor #%u -> [%s] key %u %s", u32(actor.ID()), car->cName().c_str(), u32(msg.key), msg.pressed ? "down" : "up");
     }
 }
 } // namespace mp::server

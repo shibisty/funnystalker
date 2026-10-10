@@ -121,6 +121,8 @@ void ide::ShowMain()
             }
             for (const auto& tool : m_tools)
             {
+                if (!XR_DIAG && tool->is_debug_tool()) // net751: отладочные окна - только Debug/Mixed
+                    continue;
                 ImGui::MenuItem(tool->tool_name(), nullptr, &tool->get_open_state());
             }
             ImGui::EndMenu();
@@ -128,7 +130,7 @@ void ide::ShowMain()
 #endif
         if (ImGui::BeginMenu("About"))
         {
-#ifndef MASTER_GOLD
+#if XR_DIAG // net751: было !MASTER_GOLD
 #   ifdef DEBUG
             ImGui::MenuItem("ImGui demo", nullptr, &show_imgui_demo);
 #   endif

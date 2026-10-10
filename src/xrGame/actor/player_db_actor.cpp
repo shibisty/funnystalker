@@ -51,7 +51,7 @@ bool hold_world_binder_update()
     {
         if (s_holding)
         {
-            Msg("~ net208: world actor #%d is on the level - world script updates resumed (%u held)",
+            DiagMsg("~ net208: world actor #%d is on the level - world script updates resumed (%u held)",
                 int(world_actor_id()), s_held_updates);
             s_holding = false;
             s_held_updates = 0;
@@ -60,7 +60,7 @@ bool hold_world_binder_update()
     }
     if (!s_holding)
     {
-        Msg("~ net208: world actor #%d is not on the level - world script updates held", int(world_actor_id()));
+        DiagMsg("~ net208: world actor #%d is not on the level - world script updates held", int(world_actor_id()));
         s_holding = true;
     }
     ++s_held_updates;
@@ -265,7 +265,7 @@ void server_update()
             Msg("! net172 db.actor context hook failed, retry in 10 s: %s", res.c_str());
             return;
         }
-        Msg("~ net172 db.actor context hook: %s (world actor #%d)", res.c_str(), int(world_actor_id()));
+        DiagMsg("~ net172 db.actor context hook: %s (world actor #%d)", res.c_str(), int(world_actor_id()));
         if (res != "installed" && res != "installed (probe)" && res != "ok")
             return; // нет таблицы db - повторим позже
         lua_pushboolean(L, 1);
@@ -282,7 +282,7 @@ void server_update()
         log_lines("~ net172 ", res);
     else
         Msg("! net172 report failed: %s", res.c_str());
-    Msg("~ net172 player actor binder updates/s: %.1f", g_player_binder_updates / seconds);
+    DiagMsg("~ net172 player actor binder updates/s: %.1f", g_player_binder_updates / seconds);
     g_player_binder_updates = 0;
 }
 } // namespace player_db_actor

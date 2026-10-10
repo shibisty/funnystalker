@@ -104,7 +104,7 @@ bool start_tutorial(const ServerAuthority& server, pcstr name)
     const u32 serial = ++s_tutorial_serial;
     s_remote_tutorial[target->ID()] = RemoteTutorial{ name, serial };
     to_owner(server, *target, protocol::PresentCmd{ .op = protocol::PresentOp::start_tutorial, .name = name, .id = s32(serial) });
-    Msg("~ net319 tutorial [%s] #%u -> player actor #%u", name, serial, u32(target->ID()));
+    DiagMsg("~ net319 tutorial [%s] #%u -> player actor #%u", name, serial, u32(target->ID()));
     return true;
 }
 
@@ -117,7 +117,7 @@ bool stop_tutorial(const ServerAuthority& server)
     if (it != s_remote_tutorial.end())
     {
         to_owner(server, *target, protocol::PresentCmd{ .op = protocol::PresentOp::stop_tutorial, .name = it->second.name });
-        Msg("~ net319 tutorial [%s] #%u stop -> player actor #%u", it->second.name.c_str(), it->second.serial, u32(target->ID()));
+        DiagMsg("~ net319 tutorial [%s] #%u stop -> player actor #%u", it->second.name.c_str(), it->second.serial, u32(target->ID()));
         s_remote_tutorial.erase(it);
     }
     return true;
@@ -143,7 +143,7 @@ void tutorial_intent(const ServerAuthority& server, CActor& actor, const protoco
     if (msg.op == protocol::TutorialOp::done)
     {
         s_remote_tutorial.erase(it);
-        Msg("~ net319 tutorial [%s] #%u closed by player actor #%u", msg.tutorial.c_str(), msg.serial, u32(actor.ID()));
+        DiagMsg("~ net319 tutorial [%s] #%u closed by player actor #%u", msg.tutorial.c_str(), msg.serial, u32(actor.ID()));
         return;
     }
     const std::set<xr_string>& allowed = tutorial_functions(msg.tutorial.c_str());
@@ -159,7 +159,7 @@ void tutorial_intent(const ServerAuthority& server, CActor& actor, const protoco
         Msg("! net319 tutorial intent [%s]: no script function [%s]", msg.tutorial.c_str(), msg.function.c_str());
         return;
     }
-    Msg("~ net319 tutorial [%s]: %s for player actor #%u", msg.tutorial.c_str(), msg.function.c_str(), u32(actor.ID()));
+    DiagMsg("~ net319 tutorial [%s]: %s for player actor #%u", msg.tutorial.c_str(), msg.function.c_str(), u32(actor.ID()));
     player_context ctx(&actor);
     fn();
 }

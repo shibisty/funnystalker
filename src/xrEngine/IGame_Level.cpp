@@ -11,6 +11,7 @@
 #include "Feel_Sound.h"
 #include "Include/xrEngine/ai_sounds.h" // net195: SOUND_TYPE_*
 #include "xrMaterialSystem/GameMtlLib.h" // net394: прозрачные для среды звука материалы
+#include "xrCore/CrashReport.h" // net755
 
 ENGINE_API IGame_Level* g_pGameLevel = NULL;
 extern bool g_bLoaded;
@@ -112,6 +113,11 @@ bool IGame_Level::Load(u32 dwNum)
     if (!FS.exist(temp, "$level$", "level.ltx"))
         xrDebug::Fatal(DEBUG_INFO, "Can't find level configuration file '%s'.", temp);
     pLevel = xr_new<CInifile>(temp);
+    if (const auto* level_path = FS.get_path("$level$")) // net755: уровень - в отчёт о падении
+    {
+        xray::crash::SetTag("level", level_path->m_Add);
+        xray::crash::Breadcrumb("level", level_path->m_Add);
+    }
 
     // Open
     g_pGamePersistent->LoadTitle("st_opening_stream");
@@ -328,7 +334,7 @@ void report_sound_census()
         return;
     c.last_report = Device.dwTimeGlobal;
     const SoundCensus& s = sound_census();
-    Msg("~ snd.census: create=%u (no_device=%u no_source=%u) play=%u (no_device=%u no_handle=%u) "
+    DiagMsg("~ snd.census: create=%u (no_device=%u no_source=%u) play=%u (no_device=%u no_handle=%u) "
         "target=%u steal=%u events=%u | level: registered=%u [weapon=%u monster=%u item=%u world=%u anomaly=%u "
         "other=%u] delegates=%u dispatched=%u | targets=%u busy_max=%u emitters_max=%u update_avg=%.3f "
         "update_max=%.3f ms",

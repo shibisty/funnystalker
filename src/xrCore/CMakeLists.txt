@@ -229,7 +229,10 @@ target_sources_grouped(
     FTimer.cpp
     FTimer.h
     frame_census.cpp
+    CrashReport.cpp
+    CrashReport.h
     frame_census.h
+    xr_diag.h
     frame_census_math.h
     ModuleLookup.cpp
     ModuleLookup.hpp

@@ -5,6 +5,7 @@
 #include "mp/diag/hang_watchdog.h"
 
 #include "xrCore/Debug/StackTrace.h"
+#include "xrCore/CrashReport.h" // net755
 
 #include <atomic>
 #include <thread>
@@ -125,6 +126,13 @@ void watch(HANDLE main_thread, u32 threshold)
             // net490: при первом срабатывании - и все остальные потоки (второе - только главный: сдвинулся ли)
             if (dumps_for_frame == 1 && !strstr(Core.Params, "-hang_main_only"))
                 dump_other_threads(GetThreadId(main_thread));
+            // net755: минидамп всех потоков без падения - в отчёт Crashpad (первое срабатывание на кадр)
+            if (dumps_for_frame == 1)
+            {
+                string256 reason;
+                xr_sprintf(reason, "main thread stuck on frame %u for %u ms", frame, stuck);
+                xray::crash::CaptureHang(reason);
+            }
         }
     }
 }

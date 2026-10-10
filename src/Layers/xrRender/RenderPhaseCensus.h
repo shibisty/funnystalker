@@ -15,7 +15,11 @@ namespace xray::render::RENDER_NAMESPACE
 extern thread_local pcstr g_rphase;
 } // namespace xray::render::RENDER_NAMESPACE
 
+#if XR_DIAG
 #define RPHASE_CENSUS(op) frame_census::Scope rphase_census(g_rphase ? g_rphase : "rp_none", op)
+#else // net750: Release и Master Gold - без переписи
+#define RPHASE_CENSUS(op) ((void)0)
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -117,7 +121,11 @@ public:
 };
 } // namespace xray::render::RENDER_NAMESPACE
 
+#if XR_DIAG
 // время операции + её вызовы/треугольники/смены состояния (op - строковый литерал)
 #define RPHASE_CENSUS_DRAW(op, cmd)                                                                \
     RPHASE_CENSUS(op);                                                                             \
     RPhaseDrawCount rphase_draws(cmd, op "_calls", op "_polys", op "_states", op "_proxy_tris", op "_proxy_saved")
+#else
+#define RPHASE_CENSUS_DRAW(op, cmd) ((void)(cmd))
+#endif // XR_DIAG

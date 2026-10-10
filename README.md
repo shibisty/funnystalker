@@ -323,6 +323,7 @@ example, miniaudio – public domain or MIT No Attribution).
   * [luabind-deboostified](https://github.com/OpenXRay/luabind-deboostified) – C++ bindings for Lua, maintained by OpenXRay.
   * [xrLuaFix](https://github.com/OpenXRay/xrLuaFix) – Lua extensions (including LuaFileSystem), maintained by OpenXRay.
   * [sse2neon](https://github.com/DLTcollab/sse2neon) by DLTcollab – SSE intrinsics on ARM NEON.
+  * [sentry-native](https://github.com/getsentry/sentry-native) by Sentry, with [Crashpad](https://chromium.googlesource.com/crashpad/crashpad) by the Chromium authors – out-of-process crash reports and minidumps.
   * [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) by Valve – the network transport.
   * [Protocol Buffers](https://github.com/protocolbuffers/protobuf) by Google – required by GameNetworkingSockets.
   * [RmlUi](https://github.com/mikke89/RmlUi) by Michael R. P. Ragazzon and contributors – the HTML/CSS user interface library behind the new UI.

@@ -115,7 +115,7 @@ def _library():
 
         from . import settings as app_settings
 
-        bin_dir = app_settings.get(app_settings.open_settings(), "paths/bin_dir")
+        bin_dir = app_settings.bin_dir(app_settings.open_settings())  # net754
         if bin_dir:
             _LIBRARY = xray_preview.Library.instance(bin_dir)
     except Exception as error:

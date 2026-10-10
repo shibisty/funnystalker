@@ -2649,7 +2649,9 @@ void CCC_RegisterCommands()
     // net258: смена оружия как в CS2 - скорость достать/убрать и мгновенное убирание
     CMD4(CCC_Float, "hud_switch_speed", &g_hud_switch_speed, 1.f, 4.f);
     CMD4(CCC_Float, "hud_reload_speed", &g_hud_reload_speed, 0.5f, 3.f); // net651
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD4(CCC_Integer, "cam_trace", &g_cam_trace, 0, 3000); // net676: замер камеры на N кадров
+#endif
     CMD4(CCC_Integer, "hud_fast_switch", &g_hud_fast_switch, 0, 1);
     // net461: покачивание камеры в ритм шагов (фаза - анимация ног, как у звука шагов) и оружие в том же ритме
     CMD4(CCC_Integer, "cam_bob", &g_cam_bob, 0, 1);
@@ -2669,7 +2671,9 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "g_cursor_intensity_max", &psCursorIntensityMax, 1.f, 100.f);
     CMD4(CCC_Float, "g_cursor_intensity_step", &psCursorIntensityStep, 0.f, 10.f);
 
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_CleanupTasks, "dbg_cleanup_tasks");
+#endif
 
 #ifdef DEBUG
     CMD1(CCC_ShowSmartCastStats, "show_smart_cast_stats");
@@ -2866,7 +2870,9 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "con_sensitive", &g_console_sensitive, 0.01f, 1.0f);
     CMD4(CCC_Integer, "wpn_aim_toggle", &b_toggle_weapon_aim, 0, 1);
 
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_AiTrace, "ai_trace");
+#endif
     CMD1(CCC_ALifeOnlineUpdate, "alife_online_update");
     CMD1(CCC_AiStalkerRemote, "ai_stalker_remote");
     CMD1(CCC_UIStyle, "ui_style");
@@ -2910,7 +2916,9 @@ void CCC_RegisterCommands()
     extern int g_wpn_first_shot_center;
     CMD4(CCC_Integer, "wpn_first_shot_center", &g_wpn_first_shot_center, 0, 1);
     extern int g_wpn_aim_diag;
+#if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD4(CCC_Integer, "wpn_aim_diag", &g_wpn_aim_diag, 0, 1); // net701
+#endif
 
     extern float g_ai_aim_min_angle;
     CMD4(CCC_Float, "ai_aim_min_angle", &g_ai_aim_min_angle, 0.f, 10.f * PI);

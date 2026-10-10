@@ -10702,6 +10702,126 @@ net397 (сквозь трупы), экзотика net309, бокс актива
   деревьев/труб при низком солнце (тени каскадов); `dg_fog_density 0.01`, `dg_fog_sun 3` — для наглядности; цена —
   `gpu_cb: cb_fog`.
 
+### net755 — папки решения по слоям (A1); отчёты о падениях: sentry-native + Crashpad (E0)
+
+План — `doc/architecture_plan.md` (решения 10.10: префикс `xr`, имена DLL прежние, Crashpad «как можно полнее»).
+
+- **A1.** `engine.sln`: папки решения Core, Engine (Render, Physics, Sound, UI), Game, Apps, Tools, Tests, Externals
+  (LuaJIT внутри), Obsolete (`dummy`); старые utils/editors/libs убраны. Файлы и проекты не переносились.
+- **E0. sentry-native 0.17.2 с Crashpad** — подмодуль `Externals/sentry-native` (с подмодулями Crashpad: mini_chromium,
+  zlib, lss). Проект `Externals/sentry-proj/sentry.vcxproj` (Makefile): `build_sentry.cmd` один раз собирает CMake'ом
+  (VS-шные cmake/ninja, RelWithDebInfo, /MD — одна сборка на все конфигурации, API на C) в `build/sentry`; повторно — только
+  при другой версии или Rebuild. `sentry.props` (xrCore; в Master Gold — xr_3da): заголовки, `sentry.lib`, отложенная
+  загрузка `sentry.dll`, после сборки `sentry.dll` + `crashpad_handler.exe` (+ PDB) копируются в `bin\x64\<конфигурация>`.
+  `XR_NO_SENTRY=1` при сборке — без sentry. ARM64 — без sentry.
+- **`xrCore/CrashReport.{h,cpp}`** (`xray::crash`): Crashpad — отдельный процесс, минидамп снимается и при испорченной
+  куче/переполненном стеке. База — `%LOCALAPPDATA%\OpenXRay\crashdb` (`reports\*.dmp`); без DSN события (зависания)
+  — файлами в `crashdb\local`, с DSN (`-sentry_dsn`, `XR_SENTRY_DSN`) — на сервер Sentry, плюс сессии. В отчёте:
+  вложения лог и `user.ltx`; теги `build`, `commit`, `branch`, `renderer` (и после смены на лету), `level`; текст
+  R_ASSERT/FATAL (`fatal` — в то же событие, что и дамп); хлебные крошки — строки лога `!` (≤ 20/с), уровень, смена рендера;
+  имена потоков. `-full_memory_dump` — дополнительно полный дамп в `local`. Сторож зависаний — при первом срабатывании на
+  кадр минидамп всех потоков **без падения** (`local\hang_<время>.dmp`) и событие. При старте в лог
+  `* crash: Crashpad on, reports -> …`; если прошлый запуск упал — `! crash: previous run crashed`.
+- **xrDebug:** Crashpad ставится первым, наш `UnhandledFilter` — поверх (лог стека, окно), затем передаёт Crashpad.
+  BugTrap — запасной: ключ `-bugtrap` или нет `sentry.dll`/`crashpad_handler.exe` рядом с xrCore. `std::terminate` при
+  Crashpad — через `Fail` (окно, затем дамп). `log.cpp: TryFlushLog()` — сброс лога из обработчика падения без ожидания замка.
+- Проверка: g++ — `CrashReport.cpp` с заголовками sentry (без Windows-части). **Сборка:** sentry (первый раз — несколько
+  минут), xrCore, xrEngine, xrGame, xr_3da. **Проверка в игре:** в логе `* crash: Crashpad on`; команда консоли `crash` (Debug:
+  VERIFY, затем запись по нулевому адресу) → `.dmp` в `crashdb\reports`; для сравнения — то же с `-bugtrap`.
+
+### net754 — SDK (sdk-python) берёт сборку движка, собранную последней
+
+- `engine start failed: Could not find module ...\bin\x64\Release\xrSdk.dll` — после перехода на Debug Release
+  не собран, а путь был записан в `settings.ini`. `sdk/settings.py: bin_dir()`: среди соседних сборок
+  (`Debug`, `Mixed`, `Release`, `Release Master Gold`) берётся та, где `xrSdk.dll` новее; `XR_CONFIG=Release` —
+  выбрать сборку явно, `XR_SDK_BIN=<папка>` — любая папка. Путь пишется в консоль: `engine: ...`.
+  `viewport_demo.py` — по умолчанию Debug. **Сборка:** не нужна.
+
+### net753 — первая сборка Debug: PCH, Fobb, IsCyliderContact
+
+- «Предел внутренней кучи» / «не удалось создать виртуальную память для PCH» — слишком много `cl.exe` с
+  большими PCH Debug сразу. Debug: 4 процесса `/MP` на проект (своё число — переменная окружения `XR_CL_MP`),
+  `/Zi` вместо `/ZI` (Edit and Continue с `/INCREMENTAL:NO` всё равно не работал — отсюда и предупреждения
+  «не учитывается /EDITANDCONTINUE»). `xrRender_GL.lib` не находился как следствие — GL не собрался.
+- `dxObjectSpaceRender.h` (только `DEBUG`): `Fobb` не объявлен — подключён `xrCore/_obb.h`.
+- `IsCyliderContact` объявлен, но определение ушло вместе с ODE (`rm ODE`) — неразрешённый символ в
+  `SPHContactDBGDraw` (xrGame, отладочная отрисовка контактов). Объявление убрано, у Jolt цилиндров нет: `is_cyl = false`.
+- **Сборка:** всё в Debug (меняется `xray_build.props`).
+
+### net752 — диагностические строки лога `~` — только Debug/Mixed
+
+- Пройдены все 308 строк `Msg("~ …")` / `Log("~ …")`, которые компилируются в Release. 233 — диагностика (замеры,
+  трассы, переписи: `[ph] jolt …`, `[ph] actor …`, `net1xx …` сетевой игры, `renderer holders`, `renderer_switch`
+  по шагам, `dg: …`, `snd.*`, `world`, `sky`, `cam`, `aim`, `wheel`, `crpr`, `sv clock`, `alife anchors`,
+  `device refs` и др.) — переведены на `DiagMsg` / `DiagLog` (`xrCore/xr_diag.h`): в Release и Master Gold вызов
+  и его аргументы не компилируются. 75 — предупреждения о данных и настройках (нет звука, нет шрифта у узла XML,
+  разная высота текстур рамки, дубликаты строк и путей, нет `level.b3`, нет карт DG у поверхности, неверный
+  синтаксис команды, «ShoC style weather», начало и конец `renderer_switch`, `stat_dump` и т.п.) — остались `Msg`.
+- Строки `Msg("* …")` не трогались.
+- **Сборка:** всё (xrCore.h, 90 файлов в 12 модулях).
+
+### net751 — отладочные окна ImGui — только Debug/Mixed
+
+- `ide_tool::is_debug_tool()` (xrEngine/editor_base.h): отладочное окно, а не инструмент. В меню Tools без
+  `XR_DIAG` не показывается; `CUIDebugger` («UI Debugger») — отладочное и в Release закрывается, даже если
+  открытым его вернули настройки. Пункт «ImGui metrics» — только Debug/Mixed (было — всё, кроме Master Gold).
+- SDK, редактор погоды, HUD-тюнер, спавнер объектов остаются во всех сборках, кроме Master Gold.
+- **Сборка:** xrEngine, xrUICore (и всё, что их включает).
+
+### net750 — сборки: отладка только в Debug/Mixed (`XR_DIAG`), Mixed = Profile
+
+- Разделение сборок: **Debug** — разработка, **Mixed** — замеры (Profile), **Release** — внутриигровые тесты,
+  **Release Master Gold** — конечная. Новый флаг `XR_DIAG` (`src/xrCore/xr_diag.h`, включается из `xrCore.h`):
+  1 при `DEBUG` (Debug, Mixed), 0 в Release и Master Gold; можно задать вручную определением компилятора.
+- **Mixed — с оптимизациями** (`xray_build.props`: `MaxSpeed` вместо `Disabled`; CMake: `/O2 /Zi` или `-O2 -g`):
+  замеры в неоптимизированном Debug бессмысленны. `DEBUG`-проверки и Tracy в Mixed остаются.
+- Без `XR_DIAG` не компилируются (пустые встроенные функции, вызывающий код не менялся):
+  - перепись кадра `frame_census` (`-frame_diag`) и `RPHASE_CENSUS`/`RPHASE_CENSUS_DRAW`;
+  - переписи сетевой игры `mp::diag` (`-mp_diag`) и `mp::diag::census`; сводка кадра в `CRenderDevice`
+    (`~ diag.frame`) вместе со своими накопителями;
+  - метки времени GPU (`gpu_timer`, `r__gpu_passes`); RenderDoc (было — всё, кроме Master Gold);
+  - `-snd_diag` (`sound_census_enabled()` — `constexpr false`), `-world_diag`, `-ph_actor_diag`,
+    `-ph_jolt_static`, `-debug_ge`, `-dump_traffic`, `-d3d_debug`.
+- Отладочные команды консоли регистрируются только при `XR_DIAG`: `r__step*`, `dg_*_debug`, `dg_particles_test`,
+  `dg_light_dump`, `dg_capture_test`, `dg_portal_dbg`, `r__detail_far_debug`, `r2_sun_cascade_debug`,
+  `rs_hom_depth_draw`, `r4_wireframe`, `rdoc_*`, `frame_hold`, `sdk_trace`, `net_dbg_dump_*`, `cam_trace`,
+  `wpn_aim_diag`, `ai_trace`, `dbg_cleanup_tasks` (список — `doc/console_commands.md`).
+- В Release остаются: `R_ASSERT`, BugTrap и минидампы, **сторож зависаний** (`-hang_*`, `-no_hang_watchdog`),
+  `-dump_bindings` (инструмент моддера), Lua-профайлер, `stat_*`/`rs_stats`. Ключи помечены в `doc/launch_params.md` (раздел «Сборки и отладочные ключи»).
+- **Сборка:** всё (меняется `xrCore.h` и `xray_build.props`). Проверка: Release — нет строк `~ frame.census`,
+  `~ diag.`, `~ [ph] jolt`, `~ renderer holders`; Mixed — `-frame_diag` пишет перепись.
+
+### net749 — шрифты интерфейса не находились; разбор вылета в каскаде солнца (DG)
+
+- **Шрифты (net747):** `$game_data$` в `fsgame.ltx` не рекурсивный — движок сканирует только папки со своими
+  псевдонимами (`ai`, `levels`, `meshes`…), `gamedata\ui` в списке файлов не было (`! [ui] no fonts`). `xrUI`
+  заводит свой рекурсивный псевдоним `$game_ui$` (= `gamedata\ui`), если его нет; пути RmlUi — от `gamedata\ui`
+  (`fonts/x.ttf`). **Сборка:** xrUI.
+- **Прогон 09.10 (net748):** сервер `-headless` — строк `[ui]` нет (так и надо); клиент отыграл ~20 мин с
+  переподключением — вылета на спавне больше нет (net748 работает).
+- **Вылет клиента 19:54 (DG):** поток-воркер каскада солнца (`render_sun::render`, каскад 3, контекст 3) в
+  `render_graph` → `item.pVisual->Render`: чтение по адресу 0 (`pVisual == nullptr`). Разбор дампа BugTrap
+  (`_appdata_client/reports/OpenXRay_snapshot_261009-195415.zip`): буфер списка `mapNormalItems` этого прохода
+  (11 элементов) содержит не пары «ssa + визуал», а массивы матриц 4×4, почти единичных (данные поз/костей), причём
+  два таких массива наложены со сдвигом 0x20 — буфер списка был освобождён и занят другими данными, пока каскад его
+  рисовал (use-after-free / порча кучи от параллельной работы). Контексты не делились (занятость пула — 0–3 солнце, 5
+  немедленный), главный поток ждал солнце в `rp_sun`. В тот момент памяти было занято 94 % (свободно 884 МБ).
+  Источник записи пока не найден; вылет одиночный за 20 мин. Дальше — сузить: `r2_sun_details_cascades 1` (трава в
+  двух каскадах параллельно — у пользователя `2`), затем `r2_mt_render 0`.
+
+### net748 — вылет клиента при переподключении: мозг сталкера из client_data
+
+- Прогон 09.10 (сервер `-sdk`, клиент `client(127.0.0.1)`): первое подключение клиента — без ошибок, оба
+  переподключения к тому же серверу — вылет на спавне сталкера: `IReader::r` ← `CActionPlanner::load` ←
+  `CGameObject::net_Load` ← `CAI_Stalker::net_Spawn` (клиент читает `client_data` спавна).
+- Причина: `client_data` пишет сервер (`CAI_Stalker::save` → `brain().save`): планировщик сталкера с
+  операторами и оценщиками, которые добавили скрипты биндера. У клиента-марионетки биндеров нет (net-шаг
+  «script binders are not created»), его планировщик короче — разбор уезжает за конец пакета. При первом
+  подключении `client_data` у сталкеров ещё пуст, поэтому вылета не было.
+- `CAI_Stalker::load`: у марионетки `brain().load` пропускается (мозг — только у сервера), тело и инвентарь
+  читаются как раньше; хвост пакета не нужен. Интерфейс (net747) к вылету отношения не имеет.
+- **Сборка:** xrGame. **Проверить:** сервер, клиент, выход клиента, повторное подключение — без вылета.
+
 ### net747 — U1: модуль `xrUI` — RmlUi 6.3, QuickJS-ng 0.17.0, FreeType, шрифты PT Sans
 
 - План — `doc/ui_plan.md` («Итог U1»). Подмодули (`shallow`): `Externals/RmlUi` (`6.3`), `Externals/quickjs-ng`

@@ -11,6 +11,7 @@
 //
 // При выключенном канале функции ничего не считают.
 #include "xrCore/xr_types.h"
+#include "xrCore/xr_diag.h" // net750
 
 class NET_Packet;
 
@@ -18,15 +19,6 @@ namespace mp::diag::census
 {
 // Имя игрового события для логов; nullptr - неизвестное.
 [[nodiscard]] pcstr event_name(u16 type);
-
-// ---- клиент
-void client_sent(const NET_Packet& packet); // пакет u_EventGen (прочие игнорируются)
-void client_received(u16 type);
-void client_unknown_dest();
-
-// ---- сервер
-// Событие от чужого клиента; has_receiver - нашёлся ли объект-получатель.
-void server_event(u16 type, bool has_receiver);
 
 // Чем кончился запрос владения (GE_OWNERSHIP_TAKE).
 enum class Ownership : u8
@@ -45,8 +37,26 @@ enum class Ownership : u8
 
 inline constexpr u8 ownership_count = 10;
 
+#if XR_DIAG
+// ---- клиент
+void client_sent(const NET_Packet& packet); // пакет u_EventGen (прочие игнорируются)
+void client_received(u16 type);
+void client_unknown_dest();
+
+// ---- сервер
+// Событие от чужого клиента; has_receiver - нашёлся ли объект-получатель.
+void server_event(u16 type, bool has_receiver);
+
 void ownership(Ownership what);
 
 // Отчёт сервера (после обработки события: счётчики владения обновились).
 void server_report();
+#else // net750: Release и Master Gold - перепись не компилируется
+inline void client_sent(const NET_Packet&) {}
+inline void client_received(u16) {}
+inline void client_unknown_dest() {}
+inline void server_event(u16, bool) {}
+inline void ownership(Ownership) {}
+inline void server_report() {}
+#endif // XR_DIAG
 } // namespace mp::diag::census

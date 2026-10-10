@@ -122,17 +122,17 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         createDeviceFlags |= D3D_CREATE_DEVICE_DEBUG;
 #endif
 
-    // Слой отладки по требованию и в релизе тоже.
+    // Слой отладки по требованию. net750: только Debug/Mixed (XR_DIAG).
     //
     // Без него ReportLiveDeviceObjects не отвечает ничего, а искать утечку
     // устройства больше нечем. Слой ставится отдельным компонентом Windows
     // ("Graphics Tools"), поэтому создание с ним может не удаться - ниже стоит
     // повтор без флага.
-    const bool want_debug_layer = strstr(Core.Params, "-d3d_debug") != nullptr;
+    const bool want_debug_layer = XR_DIAG && strstr(Core.Params, "-d3d_debug") != nullptr;
     if (want_debug_layer)
     {
         createDeviceFlags |= D3D_CREATE_DEVICE_DEBUG;
-        Log("~ D3D11 debug layer requested (-d3d_debug)");
+        DiagLog("~ D3D11 debug layer requested (-d3d_debug)");
     }
 
     HRESULT R;
@@ -463,7 +463,7 @@ void CHW::ReportLiveObjects(pcstr when)
     ID3D11Debug* debug = nullptr;
     if (FAILED(pDevice->QueryInterface(__uuidof(ID3D11Debug), reinterpret_cast<void**>(&debug))) || !debug)
     {
-        Msg("~ live objects [%s]: the D3D11 debug layer is off - start with -d3d_debug", when);
+        DiagMsg("~ live objects [%s]: the D3D11 debug layer is off - start with -d3d_debug", when);
         return;
     }
 
@@ -503,12 +503,12 @@ void CHW::ReportLiveObjects(pcstr when)
             auto* message = static_cast<D3D11_MESSAGE*>(xr_malloc(length));
             if (SUCCEEDED(queue->GetMessage(i, message, &length)) && message->pDescription)
             {
-                Msg("~   %s", message->pDescription);
+                DiagMsg("~   %s", message->pDescription);
                 ++printed;
             }
             xr_free(message);
         }
-        Msg("~ live objects [%s]: %u line(s)%s", when, u32(printed),
+        DiagMsg("~ live objects [%s]: %u line(s)%s", when, u32(printed),
             (printed == max_lines) ? " (truncated)" : "");
 
         queue->ClearStoredMessages();

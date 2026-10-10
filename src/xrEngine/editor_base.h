@@ -22,6 +22,8 @@ public:
     bool& get_open_state() { return is_opened; }
     bool is_open() const { return is_opened; }
     virtual bool is_active() const { return is_opened; }
+    // net751: отладочное окно (не инструмент): в меню Tools только при XR_DIAG (Debug/Mixed)
+    virtual bool is_debug_tool() const { return false; }
 
     ImGuiWindowFlags get_default_window_flags() const;
 

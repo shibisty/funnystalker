@@ -454,7 +454,7 @@ void CRender::rp_light_vis()
             if (bucket != s_reported)
             {
                 s_reported = bucket;
-                Msg("~ lights accumulated: shadowed=%u unshadowed=%u (point=%u spot=%u)",
+                DiagMsg("~ lights accumulated: shadowed=%u unshadowed=%u (point=%u spot=%u)",
                     u32(Stats.l_shadowed), u32(Stats.l_unshadowed),
                     u32(LP.v_point.size()), u32(LP.v_spot.size()));
             }
@@ -652,7 +652,7 @@ void CRender::rp_light_vis()
         if (ps_dg_fog_lights_pick > 1 && RHost().Frame().dwTimeGlobal - log_time > 2000)
         {
             log_time = RHost().Frame().dwTimeGlobal;
-            Msg("~ dg: fog lights: candidates %u, taken %u, skipped volumetric %u, shadowed %u/%u (no shadow - out %u), "
+            DiagMsg("~ dg: fog lights: candidates %u, taken %u, skipped volumetric %u, shadowed %u/%u (no shadow - out %u), "
                 "fading out %u, weakest key %.3f",
                 u32(cand.size()), taken, skipped_vol, m_dg_fog_lsm_prev_n, u32(m_dg_fog_lsm_want.size()), lsm_skipped, fade_out, taken && !cand.empty() ? cand[std::min<size_t>(taken, cand.size()) - 1].d2 : 0.f);
         }
@@ -929,7 +929,7 @@ void CRender::dg_capture()
     if (ps_dg_rcube_debug && now - g_cap.log_time > 5.f)
     {
         g_cap.log_time = now;
-        Msg("~ dg: rcube capture: %u faces in 5 s, peak %.2f ms CPU", g_cap.live_faces, g_cap.live_ms);
+        DiagMsg("~ dg: rcube capture: %u faces in 5 s, peak %.2f ms CPU", g_cap.live_faces, g_cap.live_ms);
         g_cap.live_faces = 0;
         g_cap.live_ms = 0.f;
     }
@@ -1277,10 +1277,10 @@ void CRender::taa_begin()
         if (now - s_time >= 1000)
         {
             if (s_noprev + s_jump + s_fov)
-                Msg("~ dg: taa resets %u of %u frames: no prev pass %u, camera jump %u (max %.1f m), fov %u (max %.2f)",
+                DiagMsg("~ dg: taa resets %u of %u frames: no prev pass %u, camera jump %u (max %.1f m), fov %u (max %.2f)",
                     s_noprev + s_jump + s_fov, s_frames, s_noprev, s_jump, s_jump_max, s_fov, s_fov_max);
             if (s_fov_small)
-                Msg("~ dg: taa fov changes > 0.5 deg: %u of %u frames, last %.2f -> %.2f", s_fov_small, s_frames,
+                DiagMsg("~ dg: taa fov changes > 0.5 deg: %u of %u frames, last %.2f -> %.2f", s_fov_small, s_frames,
                     s_fov_a, s_fov_b);
             s_time = now;
             s_frames = s_noprev = s_jump = s_fov = s_fov_small = 0;

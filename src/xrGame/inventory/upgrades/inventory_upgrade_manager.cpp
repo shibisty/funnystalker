@@ -525,7 +525,7 @@ Manager& manager()
     if (!s_client_manager)
     {
         s_client_manager = xr_new<Manager>(false);
-        Msg("~ net171 client upgrade manager created");
+        DiagMsg("~ net171 client upgrade manager created");
     }
     return *s_client_manager;
 }

@@ -33,6 +33,6 @@ void use_object(const ServerAuthority& server, CActor& actor, const protocol::Us
     }
     if (CPhysicObject* door = smart_cast<CPhysicObject*>(object)) // net320: замер двери
         door->diag_door_track();
-    Msg("~ net158 use: actor #%u -> [%s] #%u dist=%.1f result=%d", u32(actor.ID()), object->cName().c_str(), u32(raw(msg.object)), distance, result ? 1 : 0);
+    DiagMsg("~ net158 use: actor #%u -> [%s] #%u dist=%.1f result=%d", u32(actor.ID()), object->cName().c_str(), u32(raw(msg.object)), distance, result ? 1 : 0);
 }
 } // namespace mp::server

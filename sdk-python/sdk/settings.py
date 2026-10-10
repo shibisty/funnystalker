@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PyQt6.QtCore import QSettings
@@ -34,6 +35,34 @@ def open_settings() -> QSettings:
 def get(settings: QSettings, key: str, default: str = "") -> str:
     value = settings.value(key, DEFAULTS.get(key, default))
     return "" if value is None else str(value)
+
+
+# net754: сборки движка лежат рядом - bin/x64/<Debug|Mixed|Release|Release Master Gold>.
+BUILD_CONFIGS = ("Debug", "Mixed", "Release", "Release Master Gold")
+
+
+def bin_dir(settings: QSettings) -> Path:
+    """Папка с xrSdk.dll. paths/bin_dir - одна из сборок (или любая папка).
+
+    * XR_SDK_BIN=<папка> - взять её как есть;
+    * XR_CONFIG=Debug|Mixed|Release|... - эта сборка рядом с paths/bin_dir;
+    * иначе - сборка с самым свежим xrSdk.dll среди соседних (что собирали последним);
+      если xrSdk.dll нет нигде - paths/bin_dir как записан (ошибка покажет путь).
+    """
+    forced = os.environ.get("XR_SDK_BIN")
+    if forced:
+        return Path(forced)
+    stored = Path(get(settings, "paths/bin_dir"))
+    root = stored.parent if stored.name in BUILD_CONFIGS else stored
+    config = os.environ.get("XR_CONFIG")
+    if config:
+        return root / config
+    found = [root / c for c in BUILD_CONFIGS if (root / c / "xrSdk.dll").is_file()]
+    if (stored / "xrSdk.dll").is_file() and stored not in found:
+        found.append(stored)
+    if not found:
+        return stored
+    return max(found, key=lambda d: (d / "xrSdk.dll").stat().st_mtime)
 
 
 def get_list(settings: QSettings, key: str) -> list[str]:

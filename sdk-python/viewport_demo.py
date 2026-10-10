@@ -14,6 +14,7 @@ Why the widget looks the way it does:
 from __future__ import annotations
 
 import sys
+import os
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer
@@ -24,7 +25,7 @@ from PyQt6.QtWidgets import (
 from qt_input import InputBridge
 from xray_sdk import Engine
 
-BIN_DIR = Path(r"C:\OSPanel6\home\xray-1.7\bin\x64\Release")
+BIN_DIR = Path(os.environ.get("XR_SDK_BIN") or Path(r"C:\OSPanel6\home\xray-1.7\bin\x64") / os.environ.get("XR_CONFIG", "Debug"))  # net754
 GAME_DIR = Path(r"C:\soc-raw")
 
 # '-i'        - do not let the engine grab the mouse; the host feeds input in.

@@ -90,6 +90,7 @@ public:
 
 private:
     pcstr tool_name() const override { return "UI Debugger"; }
+    bool is_debug_tool() const override { return true; } // net751
 
     void reset_settings() override;
     void apply_setting(pcstr line) override;

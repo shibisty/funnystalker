@@ -372,7 +372,7 @@ void CSoundRender_CoreM::update(const Fvector& P, const Fvector& D, const Fvecto
             bus.env.Room + bus.env.Reverb, bus.outdoor, bus.voices);
         xr_strcat(buses, one);
     }
-    Msg("~ snd.mix: callbacks=%llu frames=%llu underrun_frames=%llu busy_avg=%.3f busy_max=%.3f ms playing_max=%u "
+    DiagMsg("~ snd.mix: callbacks=%llu frames=%llu underrun_frames=%llu busy_avg=%.3f busy_max=%.3f ms playing_max=%u "
         "occluded_max=%u listener_out=%.2f echo=%u/%u nearest=%.0fm deaf_max=%.2f dose_max=%.1f buses_max=%u%s",
         (unsigned long long)s.callbacks, (unsigned long long)s.frames, (unsigned long long)s.underrun_frames,
         s.callbacks ? double(s.busy_us) / double(s.callbacks) / 1000.0 : 0.0, double(s.busy_us_max) / 1000.0,

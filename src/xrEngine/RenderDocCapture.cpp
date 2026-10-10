@@ -7,7 +7,8 @@
 
 #include <ctime>
 
-#if !defined(MASTER_GOLD) && (defined(XR_PLATFORM_WINDOWS) || defined(XR_PLATFORM_LINUX))
+// net750: RenderDoc - только Debug/Mixed (XR_DIAG); было - всё, кроме Master Gold
+#if XR_DIAG && (defined(XR_PLATFORM_WINDOWS) || defined(XR_PLATFORM_LINUX))
 #   define XR_USE_RENDERDOC
 #endif
 

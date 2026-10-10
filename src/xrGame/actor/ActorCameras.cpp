@@ -360,16 +360,16 @@ void CActor::cam_Update(float dt, float fFOV)
         {
             s_dump_at = 0;
             ++s_dumps;
-            Msg("~ cam jerk %u: last 32 frames", s_dumps);
+            DiagMsg("~ cam jerk %u: last 32 frames", s_dumps);
             for (u32 k = s_n > 32 ? s_n - 32 : 0; k < s_n; ++k)
             {
                 const CamRec& q = s_ring[k % 32];
-                Msg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
+                DiagMsg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
                     q.frame, q.dt, q.x, q.y, q.z, q.cur, q.tgt, q.head, q.smooth, q.eye, q.d);
             }
         }
         else if (manual)
-            Msg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
+            DiagMsg("~ cam: f %u dt %.4f pos [%.3f,%.3f,%.3f] cur %.3f tgt %.3f head %.3f smooth %.3f eye %.3f d %+.3f",
                 r.frame, r.dt, r.x, r.y, r.z, r.cur, r.tgt, r.head, r.smooth, r.eye, r.d);
         s_eye = eye;
         s_d = d;

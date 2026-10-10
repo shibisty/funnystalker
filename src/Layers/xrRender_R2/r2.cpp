@@ -1070,7 +1070,7 @@ void CRender::report_options()
     const u32 api_b = 0;
 #endif
 
-    Msg("~ renderer options [api=%u/%X]: smap=%u rain_smap=%u advpp=%u sunstatic=%u oldcascades=%u rtarrays=%u "
+    DiagMsg("~ renderer options [api=%u/%X]: smap=%u rain_smap=%u advpp=%u sunstatic=%u oldcascades=%u rtarrays=%u "
         "hwsmap=%u/%u/%u fmt=%u depth16=%u mrt=%u mrtmixdepth=%u fp16=%u/%u albedo_wo=%u nullrt=%u "
         "sm4_1=%u msaa=%u/%u/%u/%u minmax=%u gbuf_opt=%u distortion=%u volfog=%u mblur=%u sunfilter=%u "
         "sjitter=%u noshadows=%u tshadows=%u gloss=%u/%.3f mt_stale=%u/%u",
@@ -1083,7 +1083,7 @@ void CRender::report_options()
         u32(o.sjitter), u32(o.noshadows), u32(o.Tshadows), u32(o.forcegloss), o.forcegloss_v,
         u32(o.mt_calculate), u32(o.mt_render));
 
-    Msg("~ renderer scalars: ls_flags=%08X ext=%08X gmaterial=%.3f tonemap(amount=%.3f mid=%.3f adapt=%.3f low=%.3f) "
+    DiagMsg("~ renderer scalars: ls_flags=%08X ext=%08X gmaterial=%.3f tonemap(amount=%.3f mid=%.3f adapt=%.3f low=%.3f) "
         "sun_lumscale=%.3f/hemi=%.3f/amb=%.3f slight_fade=%.3f ssao=%u/%u sun_quality=%u sun_shafts=%u",
         ps_r2_ls_flags.flags, ps_r2_ls_flags_ext.flags, ps_r2_gmaterial,
         ps_r2_tonemap_amount, ps_r2_tonemap_middlegray, ps_r2_tonemap_adaptation, ps_r2_tonemap_low_lum,
@@ -1451,7 +1451,7 @@ bool CRender::impact_particles(const Fvector& P, const Fvector& axis, float s, u
                     }
             static u32 s_logged = 0;
             if (s_logged++ < 32)
-                Msg("~ dg: impact material [%s] -> class %d", name, int(cls));
+                DiagMsg("~ dg: impact material [%s] -> class %d", name, int(cls));
         }
         m_dg_fx_mtl[material] = cls;
     }
@@ -1906,7 +1906,7 @@ void CRender::dg_fx_config()
             xr_sprintf(one, "%s%u %s", k ? ", " : "", u32(k + 1), kinds[k].c_str());
             xr_strcat(list, one);
         }
-        Msg("~ dg: gpu particles kinds (dg_particles_test): %s", list); // net726
+        DiagMsg("~ dg: gpu particles kinds (dg_particles_test): %s", list); // net726
     }
 }
 
@@ -2008,7 +2008,7 @@ void CRender::dg_dust_add(const Fvector& P, float s, u16 material)
                     dusty = true;
             static u32 s_logged = 0;
             if (s_logged++ < 24)
-                Msg("~ dg: dust material [%s] %s", name, dusty ? "dust" : "no dust");
+                DiagMsg("~ dg: dust material [%s] %s", name, dusty ? "dust" : "no dust");
         }
         m_dg_dust_mtl[material] = dusty ? 1 : 0;
     }

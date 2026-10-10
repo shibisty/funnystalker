@@ -115,7 +115,7 @@ void on_device_destroy()
         // net423: кто остался - вид, размер, сколько (первые 8 групп)
         static const char* kinds[] = {"vertex", "index", "constant"};
         for (std::size_t i = 0; i < groups.size() && i < 8; ++i)
-            Msg("~ dg: alive buffer %s %u B%s x%u", kinds[unsigned(groups[i].kind) % 3], groups[i].size,
+            DiagMsg("~ dg: alive buffer %s %u B%s x%u", kinds[unsigned(groups[i].kind) % 3], groups[i].size,
                 groups[i].dynamic ? " dynamic" : "", groups[i].count);
         g_buffers.reset();
     }

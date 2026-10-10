@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- net755 (E0): подключение sentry-native (xrCore/CrashReport.cpp). Импортирует xrCore (DLL) и, в Master Gold, где
+     xrCore - статическая библиотека, xr_3da. sentry.dll грузится отложенно: нет DLL рядом с exe - движок стартует со
+     старым обработчиком (BugTrap). Выключить совсем - переменная окружения XR_NO_SENTRY=1. -->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <xrSentryInstall>$(MSBuildThisFileDirectory)..\..\build\sentry\install\</xrSentryInstall>
+    <xrUseSentry Condition="'$(Platform)'=='x64' and '$(XR_NO_SENTRY)'==''">true</xrUseSentry>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(xrUseSentry)'=='true'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\sentry-native\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>XR_USE_SENTRY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(xrSentryInstall)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>sentry.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>sentry.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="XrCopySentry" AfterTargets="Build" Condition="'$(xrUseSentry)'=='true' and '$(ConfigurationType)'!='StaticLibrary'">
+    <ItemGroup>
+      <XrSentryFiles Include="$(xrSentryInstall)bin\sentry.dll;$(xrSentryInstall)bin\sentry.pdb;$(xrSentryInstall)bin\crashpad_handler.exe;$(xrSentryInstall)bin\crashpad_handler.pdb" />
+      <XrSentryFilesExisting Include="@(XrSentryFiles)" Condition="Exists('%(FullPath)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(XrSentryFilesExisting)" DestinationFolder="$(xrBinDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -363,7 +363,7 @@ void CharacterObjectImpact(IPhysicsShellHolder* character, IPhysicsShellHolder* 
     if (logged < 16 || (thrown && logged < 48))
     {
         ++logged;
-        Msg("~ [ph] jolt impact%s: [%s] -> [%s] speed %.1f m/s, health %.3f, impulse %.1f", thrown ? " (thrown)" : "",
+        DiagMsg("~ [ph] jolt impact%s: [%s] -> [%s] speed %.1f m/s, health %.3f, impulse %.1f", thrown ? " (thrown)" : "",
             thing->cName().c_str(), ea->cName().c_str(), contact_speed, lost, impulse);
     }
     if (!server || lost <= 0.f)

@@ -640,6 +640,8 @@ void CRenderDevice::ProcessFrame()
     // при 24 раундах рассылки в секунду друг другу противоречат. Печать -
     // только с g_frame_census (-mp_diag frame).
     {
+        const u64 endUs = TimerMM.GetElapsed_ns() / 1000;
+#if XR_DIAG // net750: сводка кадра (-mp_diag frame) и перепись кадра - только Debug/Mixed
         static u64 s_report_us = 0;
         static u32 s_frames = 0;
         static u64 s_move_us = 0, s_graph_us = 0, s_sleep_us = 0, s_max_us = 0;
@@ -652,7 +654,6 @@ void CRenderDevice::ProcessFrame()
         // стадии, здесь они уже готовы - граф отработал выше.
         static float s_stage_sum[MAX_JOB_STAGES] = {};
         static float s_stage_max[MAX_JOB_STAGES] = {};
-        const u64 endUs = TimerMM.GetElapsed_ns() / 1000;
         ++s_frames;
         s_move_us += moveEndUs - moveStartUs;
         s_graph_us += graphEndUs - moveEndUs;
@@ -717,6 +718,7 @@ void CRenderDevice::ProcessFrame()
             for (size_t i = 0; i < s_stage_count; ++i)
                 s_stage_sum[i] = s_stage_max[i] = 0.f;
         }
+#endif // XR_DIAG
         s_prev_end_us = endUs; // net145
     }
 }

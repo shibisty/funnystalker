@@ -872,7 +872,7 @@ void albedo_frame(CRenderTarget& rt, const CDB::MODEL* model)
             for (const AlbedoCell& m : g_alb.mtl)
                 nm += m.n ? 1 : 0;
         }
-        Msg("~ dg: albedo: triangles %u (+%u in 5 s), materials %u, samples %u matched %u (%.0f%%), avg linear "
+        DiagMsg("~ dg: albedo: triangles %u (+%u in 5 s), materials %u, samples %u matched %u (%.0f%%), avg linear "
             "[%.3f %.3f %.3f], saved %u",
             u32(g_alb.tri.size()), g_alb.fresh, nm, g_alb.tested, g_alb.matched,
             g_alb.tested ? 100.f * float(g_alb.matched) / float(g_alb.tested) : 0.f, avg.x, avg.y, avg.z,
@@ -2097,7 +2097,7 @@ void CRenderTarget::dg_fog_dispatch()
                     }
                     mdist = r.range - 1.f;
                 }
-                Msg("~ dg: water map: %u of %u cells with water, cache %u, mist %.2f (x dg_fog_mist %.3f) | under camera: "
+                DiagMsg("~ dg: water map: %u of %u cells with water, cache %u, mist %.2f (x dg_fog_mist %.3f) | under camera: "
                     "'%s' flags 0x%08x at %.2f m (liquid %d)",
                     cells, u32(kWaW * kWaW), u32(g_water.cache.size()), g_dg_mist, ps_dg_fog_mist, mname, mflags, mdist,
                     (mflags & SGameMtl::flLiquid) ? 1 : 0);
@@ -2657,7 +2657,7 @@ void CRenderTarget::phase_combine()
                         valid += g_rcube.meta[k * 12 + 3] > 0.5f ? 1 : 0;
                         captured += g_rcube.meta[k * 12 + 7] > 0.5f ? 1 : 0; // net695
                     }
-                    Msg("~ dg: rcubes: computed %u in 5 s, valid %u of %d, captured %u, job %.2f ms (peak, background)",
+                    DiagMsg("~ dg: rcubes: computed %u in 5 s, valid %u of %d, captured %u, job %.2f ms (peak, background)",
                         g_rcube.computed, valid, kRcSlots, captured, g_rcube.job_ms);
                     g_rcube.computed = 0;
                     g_rcube.job_ms = 0.f;
@@ -2670,7 +2670,7 @@ void CRenderTarget::phase_combine()
                 u32 in = 0;
                 for (const auto& [k, tr] : g_probe.tracks)
                     in += tr.in ? 1 : 0;
-                Msg("~ dg: probes: main %.2f ms, job %.2f ms (peak, background), computed %u (by lights %u), cache %u, "
+                DiagMsg("~ dg: probes: main %.2f ms, job %.2f ms (peak, background), computed %u (by lights %u), cache %u, "
                     "facing %s, lights %u near, %u baked",
                     g_probe.ms, g_probe.job_ms, g_probe.computed, g_probe.relit, u32(g_probe.cache.size()),
                     g_probe.sign > 0.f ? "+" : "-", u32(g_probe.tracks.size()), in);
@@ -2843,14 +2843,14 @@ void CRenderTarget::phase_combine()
             Fvector4 now, was;
             taa.project.transform(now, pv);
             reproject.transform(was, pv);
-            Msg("~ dg: taa proj: view _31 %.6f _32 %.6f | unjittered _31 %.6f _32 %.6f | jitter expects %+.6f %+.6f",
+            DiagMsg("~ dg: taa proj: view _31 %.6f _32 %.6f | unjittered _31 %.6f _32 %.6f | jitter expects %+.6f %+.6f",
                 proj_view[0], proj_view[1], taa.project._31, taa.project._32,
                 2.f * taa.jitter[0] / float(RHost().Frame().dwWidth), -2.f * taa.jitter[1] / float(RHost().Frame().dwHeight)); // net500
-            Msg("~ dg: taa check: now ndc (%.4f, %.4f) w %.3f | prev ndc (%.4f, %.4f) w %.3f | jitter (%.3f, %.3f)%s",
+            DiagMsg("~ dg: taa check: now ndc (%.4f, %.4f) w %.3f | prev ndc (%.4f, %.4f) w %.3f | jitter (%.3f, %.3f)%s",
                 now.x / now.w, now.y / now.w, now.w, was.x / was.w, was.y / was.w, was.w, taa.jitter[0], taa.jitter[1],
                 taa.reset ? " reset" : "");
             for (int r = 0; r < 4; ++r)
-                Msg("~ dg: taa reproject[%d] = %.4f %.4f %.4f %.4f | project[%d] = %.4f %.4f %.4f %.4f", r,
+                DiagMsg("~ dg: taa reproject[%d] = %.4f %.4f %.4f %.4f | project[%d] = %.4f %.4f %.4f %.4f", r,
                     reproject.m[r][0], reproject.m[r][1], reproject.m[r][2], reproject.m[r][3], r, taa.project.m[r][0],
                     taa.project.m[r][1], taa.project.m[r][2], taa.project.m[r][3]);
         }

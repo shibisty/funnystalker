@@ -63,7 +63,7 @@ void trade(const ServerAuthority& server, CActor& actor, const protocol::TradeIn
     deal->TransferItem(item, buying, free);
     this_owner->set_money(this_owner->get_money(), true);
     partner_owner->set_money(partner_owner->get_money(), true);
-    Msg("~ net166 trade: [%s] -> [%s] item [%s] price %u, money %u/%u", seller->Name(), buyer->Name(), item->object().cName().c_str(), price,
+    DiagMsg("~ net166 trade: [%s] -> [%s] item [%s] price %u, money %u/%u", seller->Name(), buyer->Name(), item->object().cName().c_str(), price,
         this_owner->get_money(), partner_owner->get_money());
 }
 } // namespace mp::server
