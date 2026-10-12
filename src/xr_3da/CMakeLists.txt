@@ -27,7 +27,6 @@ target_include_directories(xr_3da
 target_link_libraries(xr_3da
     PRIVATE
     xrCore
-    xrAPI
     xrEngine
     xrRender_GL
     xrRender_Null # net359

@@ -11,6 +11,7 @@
 // Потоки: всё, кроме колбэка, - главный поток. Голос защищён спин-блокировкой:
 // колбэк держит её, пока смешивает голос; главный берёт её на старт, стоп и
 // смену параметров. Кольцо - один писатель (главный), один читатель (колбэк).
+#include <atomic> // net758
 #include <cstdint>
 #include <string> // net626
 #include <vector>
@@ -171,4 +172,8 @@ std::uint32_t voice_write(Mixer* mixer, unsigned v, const void* frames, std::uin
 void voice_set(Mixer* mixer, unsigned v, const VoiceParams& params);
 // Сколько кадров источника голос уже сыграл с voice_start (для тестов).
 [[nodiscard]] std::uint64_t voice_consumed(Mixer* mixer, unsigned v);
+
+// net758: вызывается один раз в каждом потоке вывода (обратный вызов miniaudio) - движок записывает поток в реестр.
+// Микшер сам движок не знает (собирается и в тестах без xrCore).
+extern std::atomic<void (*)()> on_audio_thread;
 } // namespace sound_mixer

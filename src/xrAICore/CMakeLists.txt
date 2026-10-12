@@ -295,7 +295,6 @@ target_link_libraries(xrAICore
     xrCore
     xrEngine
     xrMiscMath
-    xrAPI
     xrScriptEngine
 )
 

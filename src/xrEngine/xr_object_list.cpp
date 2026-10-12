@@ -10,6 +10,7 @@
 
 #include "xr_object.h"
 #include "xrCore/net_utils.h"
+#include "xrCore/Threading/Guards.h" // net770 (E5)
 
 #include "CustomHUD.h"
 #include "GameFont.h"
@@ -390,6 +391,7 @@ void CObjectList::Update(bool bForce)
 
 void CObjectList::net_Register(IGameObject* O)
 {
+    XR_ASSERT_MAIN("CObjectList::net_Register"); // net770 (E5): список объектов - только главный поток
     R_ASSERT(O);
     R_ASSERT(O->ID() < 0xffff);
 
@@ -400,6 +402,7 @@ void CObjectList::net_Register(IGameObject* O)
 
 void CObjectList::net_Unregister(IGameObject* O)
 {
+    XR_ASSERT_MAIN("CObjectList::net_Unregister"); // net770 (E5): список объектов - только главный поток
     // R_ASSERT (O->ID() < 0xffff);
     if (O->ID() < 0xffff) // demo_spectator can have 0xffff
         map_NETID[O->ID()] = NULL;

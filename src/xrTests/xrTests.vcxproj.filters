@@ -16,6 +16,7 @@
     <ClCompile Include="test_diag.cpp" />
     <ClCompile Include="test_world_sound.cpp" />
     <ClCompile Include="test_shared_str.cpp" />
+    <ClCompile Include="test_threading.cpp" />
     <ClCompile Include="test_sound_params.cpp" />
     <ClCompile Include="test_sound_formats.cpp" />
     <ClCompile Include="test_sound_mixer.cpp" />

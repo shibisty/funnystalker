@@ -7,13 +7,18 @@
 #if defined(XR_USE_SENTRY)
 #include <sentry.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <mutex>
+
+#include "Threading/ThreadRegistry.h" // net758
+#include "Threading/FlightRecorder.h" // net765
 
 #if defined(XR_PLATFORM_WINDOWS)
 #   include <dbghelp.h>
@@ -33,6 +38,7 @@ namespace
 std::atomic_bool g_active{ false };
 string_path g_db{};    // база Crashpad: reports\*.dmp и служебное sentry
 string_path g_local{}; // события без DSN (зависания, ошибки) и полные дампы
+string_path g_flight{}; // net765: самописец - вложение каждого отчёта
 bool g_full_dump{ false };
 bool g_upload{ false };
 
@@ -160,6 +166,65 @@ MINIDUMP_TYPE dump_flags(bool full)
     return flags;
 }
 
+// net764 (E0, хвост): дампы зависаний копятся в local (под ASan - по ~140 МБ). Оставляем keep самых новых.
+// net766: и конверты *.envelope - без DSN локальный транспорт кладёт в них копию минидампа
+void prune_files(pcstr dir, pcstr pattern, size_t keep)
+{
+    string_path mask;
+    xr_sprintf(mask, "%s%s%s", dir, DELIMITER, pattern);
+    WIN32_FIND_DATAA fd;
+    const HANDLE find = FindFirstFileA(mask, &fd);
+    if (find == INVALID_HANDLE_VALUE)
+        return;
+    xr_vector<std::pair<u64, xr_string>> dumps;
+    do
+    {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            dumps.emplace_back(u64(fd.ftLastWriteTime.dwHighDateTime) << 32 | fd.ftLastWriteTime.dwLowDateTime,
+                fd.cFileName);
+    } while (FindNextFileA(find, &fd));
+    FindClose(find);
+    if (dumps.size() <= keep)
+        return;
+    std::sort(dumps.begin(), dumps.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (size_t i = keep; i < dumps.size(); ++i)
+    {
+        string_path path;
+        xr_sprintf(path, "%s%s%s", dir, DELIMITER, dumps[i].second.c_str());
+        DeleteFileA(path);
+    }
+}
+
+// net766: дамп зависания - ДРУГИМ процессом (тот же exe с ключом -xr_dump_process, см. DumpProcessMain).
+// MiniDumpWriteDump своего процесса останавливает все потоки и сам берёт замок загрузчика и кучи: если
+// остановленный поток держал их (клиент 12.10 грузил уровень), запись встаёт навсегда - игра «зависла» уже из-за
+// сторожа, файл дампа 0 байт. Чужой процесс читает память через ReadProcessMemory, замков игры не трогает.
+bool write_dump_out_of_process(pcstr path, bool full)
+{
+    wchar_t exe[MAX_PATH * 2];
+    if (!GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe))))
+        return false;
+    wchar_t wpath[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, int(std::size(wpath))))
+        return false;
+    wchar_t cmd[MAX_PATH * 6];
+    swprintf_s(cmd, L"\"%s\" -xr_dump_process %lu %d \"%s\"", exe, GetCurrentProcessId(), full ? 1 : 0, wpath);
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
+        return false;
+    CloseHandle(pi.hThread);
+    const DWORD wait = WaitForSingleObject(pi.hProcess, 180 * 1000);
+    DWORD code = 1;
+    if (wait == WAIT_OBJECT_0)
+        GetExitCodeProcess(pi.hProcess, &code);
+    else
+        TerminateProcess(pi.hProcess, 2);
+    CloseHandle(pi.hProcess);
+    return wait == WAIT_OBJECT_0 && code == 0;
+}
+
 // Свой минидамп процесса (зависание - без падения, -full_memory_dump - вся память). false - не вышло
 bool write_dump(pcstr path, EXCEPTION_POINTERS* exception, bool full)
 {
@@ -179,9 +244,39 @@ bool write_dump(pcstr path, EXCEPTION_POINTERS* exception, bool full)
 
 // В падающем процессе: только то, что безопасно - лог на диск (вложение читает уже обработчик Crashpad),
 // по -full_memory_dump - полный дамп рядом. Событие не трогаем.
-sentry_value_t on_crash(const sentry_ucontext_t* uctx, sentry_value_t event, sentry_hint_t*, void*)
+// net758: потоки из реестра (роль, имя, стадия/работа) и кадр - в событие падения. Буфер статический:
+// в падающем процессе куча может быть испорчена, своё описание собираем без выделений.
+char g_threads_text[16 * 1024];
+
+void add_threads(sentry_value_t event)
+{
+    Threading::DescribeThreads(g_threads_text, sizeof(g_threads_text));
+    sentry_value_t extra = sentry_value_get_by_key(event, "extra");
+    if (sentry_value_is_null(extra))
+    {
+        extra = sentry_value_new_object();
+        sentry_value_set_by_key(event, "extra", extra);
+    }
+    sentry_value_set_by_key(extra, "threads", sentry_value_new_string(g_threads_text));
+    char frame[16];
+    std::snprintf(frame, sizeof(frame), "%u", Threading::Frame());
+    sentry_value_t tags = sentry_value_get_by_key(event, "tags");
+    if (sentry_value_is_null(tags))
+    {
+        tags = sentry_value_new_object();
+        sentry_value_set_by_key(event, "tags", tags);
+    }
+    sentry_value_set_by_key(tags, "frame", sentry_value_new_string(frame));
+    if (const char* work = Threading::CurrentWork())
+        sentry_value_set_by_key(tags, "crashed_work", sentry_value_new_string(work)); // стадия упавшего потока
+    sentry_value_set_by_key(tags, "crashed_role", sentry_value_new_string(Threading::RoleName(Threading::CurrentThreadRole())));
+}
+
+sentry_value_t on_crash(const sentry_ucontext_t* uctx, sentry_value_t event, sentry_hint_t* hint, void*)
 {
     TryFlushLog();
+    xray::flight::DumpToFile(g_flight); // net765 (E3): события всех потоков до падения - вложением
+    add_threads(event);
 #if defined(XR_PLATFORM_WINDOWS)
     if (g_full_dump && uctx)
     {
@@ -189,10 +284,12 @@ sentry_value_t on_crash(const sentry_ucontext_t* uctx, sentry_value_t event, sen
         stamp(when, sizeof(when));
         string_path path;
         xr_sprintf(path, "%s%scrash_%s_full.dmp", g_local, DELIMITER, when);
-        write_dump(path, const_cast<EXCEPTION_POINTERS*>(&uctx->exception_ptrs), true);
+        if (write_dump(path, const_cast<EXCEPTION_POINTERS*>(&uctx->exception_ptrs), true) && hint)
+            sentry_hint_attach_file(hint, path); // полный дамп - вложением того же отчёта
     }
 #else
     (void)uctx;
+    (void)hint;
 #endif
     return event;
 }
@@ -279,6 +376,11 @@ bool Initialize(pcstr params)
     if (sentry_init(options) != 0) // options отдаются sentry и в случае ошибки
         return false;
     g_active = true;
+
+    // net765 (E3): самописец - файл пишется при падении/зависании, вложение регистрируется заранее
+    xr_sprintf(g_flight, "%s%sflight_recorder.txt", g_local, DELIMITER);
+    std::remove(g_flight); // прошлый не должен уйти с новым отчётом
+    AttachFile(g_flight);
 
     sentry_set_tag("build", build_name());
     sentry_set_tag("commit", xrCore::GetBuildCommit());
@@ -368,13 +470,18 @@ void CaptureHang(pcstr reason)
     if (!g_active)
         return;
     sentry_set_extra("hang", sentry_value_new_string(reason ? reason : ""));
+    Threading::DescribeThreads(g_threads_text, sizeof(g_threads_text)); // net758
+    sentry_set_extra("threads", sentry_value_new_string(g_threads_text));
     TryFlushLog();
+    xray::flight::DumpToFile(g_flight); // net765
 #if defined(XR_PLATFORM_WINDOWS)
     char when[32];
     stamp(when, sizeof(when));
     string_path path;
+    prune_files(g_local, "hang_*.dmp", 4); // net764: с новым - не больше 5
+    prune_files(g_local, "*.envelope", 9); // net766
     xr_sprintf(path, "%s%shang_%s.dmp", g_local, DELIMITER, when);
-    if (write_dump(path, nullptr, g_full_dump))
+    if (write_dump_out_of_process(path, g_full_dump)) // net766: не своим процессом - см. выше
     {
         sentry_capture_minidump(path);
         Msg("! crash: hang dump - %s", path);
@@ -386,6 +493,7 @@ void CaptureHang(pcstr reason)
         sentry_capture_event(event);
     }
     sentry_remove_extra("hang");
+    sentry_remove_extra("threads");
 }
 } // namespace xray::crash
 
@@ -408,3 +516,43 @@ void CaptureHang(pcstr) {}
 } // namespace xray::crash
 
 #endif // XR_USE_SENTRY
+
+// net766: помощник дампа зависаний. Тот же exe, запущенный с "-xr_dump_process <pid> <full 0/1> \"<путь>\"",
+// до движка (WinMain) снимает минидамп процесса pid и выходит: 0 - готово.
+#if defined(XR_PLATFORM_WINDOWS)
+#   include <dbghelp.h>
+#   pragma comment(lib, "dbghelp.lib")
+
+namespace xray::crash
+{
+int DumpProcessMain(pcstr args)
+{
+    unsigned long pid = 0;
+    int full = 0;
+    char path[MAX_PATH * 2]{};
+    const char* p = strstr(args, "-xr_dump_process");
+    if (!p || sscanf_s(p, "-xr_dump_process %lu %d \"%519[^\"]\"", &pid, &full, path, unsigned(sizeof(path))) != 3 || !pid || !*path)
+        return 3;
+    const HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_DUP_HANDLE, FALSE, pid);
+    if (!process)
+        return 4;
+    const HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(process);
+        return 5;
+    }
+    auto flags = MINIDUMP_TYPE(MiniDumpWithDataSegs | MiniDumpWithIndirectlyReferencedMemory | MiniDumpScanMemory |
+        MiniDumpWithProcessThreadData | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
+    if (full)
+        flags = MINIDUMP_TYPE(flags | MiniDumpWithFullMemory | MiniDumpIgnoreInaccessibleMemory |
+            MiniDumpWithHandleData | MiniDumpWithFullMemoryInfo);
+    const BOOL ok = MiniDumpWriteDump(process, pid, file, flags, nullptr, nullptr, nullptr);
+    CloseHandle(file);
+    CloseHandle(process);
+    if (!ok)
+        DeleteFileA(path);
+    return ok ? 0 : 6;
+}
+} // namespace xray::crash
+#endif

@@ -501,6 +501,12 @@ void IGame_Persistent::LoadDraw() const
 
     Device.dwFrame += 1;
 
+    // net762: сервер без окна (-headless, выделенный) - RenderBegin() отвечает «да», не открывая кадра (net142), и экран
+    // загрузки рисовался без кадра рендера: VERIFY(g_bRendering) в CUIStaticItem::Render (Debug, сервер 11.10).
+    // Рисовать некуда - и не рисуем.
+    if (GEnv.isDedicatedServer || g_headless)
+        return;
+
     if (!Device.RenderBegin())
         return;
 

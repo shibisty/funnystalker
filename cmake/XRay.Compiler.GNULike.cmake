@@ -79,6 +79,24 @@ else()
     add_compile_options(-Wl,--no-undefined)
 endif()
 
+# net771 (E6): Clang Thread Safety Analysis - аннотации xrCore/Threading/ThreadSafety.h (предупреждения, не ошибки)
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-Wthread-safety)
+endif()
+
+# net771 (E6): ThreadSanitizer - гонки данных с двумя стеками доступа. Не вместе с ASan.
+if (XRAY_USE_TSAN)
+    if (XRAY_USE_ASAN)
+        message(FATAL_ERROR "XRAY_USE_TSAN and XRAY_USE_ASAN cannot be combined")
+    endif()
+    add_compile_options(
+        -fsanitize=thread
+        -fno-omit-frame-pointer
+        -g
+    )
+    add_link_options(-fsanitize=thread)
+endif()
+
 # TODO test
 if (XRAY_USE_ASAN)
     add_compile_options(

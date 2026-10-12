@@ -61,6 +61,9 @@ void CSoundRender_CoreM::_initialize()
     sound_mixer::Info info;
     pcstr error = nullptr;
     // net219: каналы выхода - snd_channels (0 - как у устройства).
+    sound_mixer::on_audio_thread.store(+[] { // net758: поток вывода - в реестр потоков (отчёт о падении, сторож)
+        Threading::RegisterCurrentThread(Threading::ThreadRole::sound, "audio-mixer");
+    });
     m_mixer = sound_mixer::open(voices, wanted[0] ? wanted : nullptr, true, 0, info, error, u32(psSoundOutputChannels));
     if (!m_mixer)
     {

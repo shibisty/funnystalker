@@ -1391,7 +1391,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
     // Queue shrink
     VERIFY(_valid(Position()));
     u32 dwTimeCL = Level().timeServer() - net_interpolation_delay();
-    VERIFY(!NET.empty());
+    // net767: как у CCustomMonster (net763) - у удалённого NET пуст до первого net_Import
+    VERIFY(Remote() || !NET.empty());
     while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
         NET.pop_front();
 

@@ -188,7 +188,7 @@ void CUIStaticItem::RenderInternal(float angle)
 
 void CUIStaticItem::Render()
 {
-    VERIFY(g_bRendering);
+    VERIFY2(g_bRendering, DescribeRenderingState()); // net762
     GEnv.UIRender->SetShader(*hShader);
     GEnv.UIRender->StartPrimitive(8, IUIRender::ptTriList, UI().m_currentPointType);
     RenderInternal(vPos);
@@ -197,7 +197,7 @@ void CUIStaticItem::Render()
 
 void CUIStaticItem::Render(float angle)
 {
-    VERIFY(g_bRendering);
+    VERIFY2(g_bRendering, DescribeRenderingState()); // net762
 
     GEnv.UIRender->SetShader(*hShader);
     GEnv.UIRender->StartPrimitive(32, IUIRender::ptTriList, UI().m_currentPointType);

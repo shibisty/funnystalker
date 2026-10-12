@@ -7,7 +7,10 @@ namespace xray::render::RENDER_NAMESPACE
 {
 static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
 
-light::light() : SpatialBase(RHost().SpatialSpace())
+// net760: база - при первом включении (set_active). Свет бывает членом глобального CRender (render_rain::RainLight),
+// который строится при загрузке DLL рендера - мира (g_pGamePersistent) тогда нет: в Debug - VERIFY в
+// CRenderDevice::SpatialSpace, в Release - ссылка на мусор.
+light::light() : SpatialBase(nullptr)
 {
     note_render_holder(rhk_light, +1);
     spatial.type = STYPE_LIGHTSOURCE;
@@ -151,6 +154,8 @@ void light::set_active(bool a)
         if (flags.bActive)
             return;
         flags.bActive = true;
+        if (!spatial.space)
+            spatial.space = &RHost().SpatialSpace(); // net760
         spatial_register();
         spatial_move();
 //Msg("!!! L-register: %X", u32(this));

@@ -6,6 +6,7 @@
 #include "log.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "CrashReport.h" // net755
+#include "Threading/FlightRecorder.h" // net765
 
 bool LogExecCB = true;
 string_path log_file_name{};
@@ -13,7 +14,7 @@ bool no_log = true;
 #ifdef CONFIG_PROFILE_LOCKS
 Lock logCS(MUTEX_PROFILE_ID(log));
 #else // CONFIG_PROFILE_LOCKS
-Lock logCS;
+Lock logCS{ "log", LockRank::log }; // net771 (E6)
 #endif // CONFIG_PROFILE_LOCKS
 xr_vector<xr_string> LogFile;
 LogCallback LogCB = nullptr;
@@ -52,6 +53,7 @@ void AddOne(pcstr split)
 
     LogFile.push_back(split);
     xray::crash::OnLogLine(split); // net755: ошибки "!" - хлебными крошками отчёта о падении
+    xray::flight::Record(xray::flight::Kind::log, nullptr, split); // net765 (E3): самописец потока
 
     // exec CallBack
     if (LogExecCB && LogCB)

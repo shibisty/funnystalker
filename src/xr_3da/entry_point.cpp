@@ -3,6 +3,7 @@
 #include "xrEngine/x_ray.h"
 #include "xrGame/xrGame.h"
 #include "Include/xrRender/xrRender.h"
+#include "xrCore/CrashReport.h" // net766
 
 #if !defined(XR_PLATFORM_WINDOWS)
 #include <unistd.h>
@@ -65,6 +66,10 @@ int StackoverflowFilter(const int exceptionCode)
 
 int APIENTRY WinMain(HINSTANCE inst, HINSTANCE prevInst, char* commandLine, int cmdShow)
 {
+    // net766: помощник сторожа зависаний - снять дамп другого (зависшего) процесса и выйти, движок не поднимаем
+    if (strstr(commandLine, "-xr_dump_process"))
+        return xray::crash::DumpProcessMain(commandLine);
+
     int result = 0;
     // BugTrap can't handle stack overflow exception, so handle it here
     __try

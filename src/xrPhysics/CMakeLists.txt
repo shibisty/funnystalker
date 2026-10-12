@@ -352,7 +352,6 @@ target_link_libraries(xrPhysics
     xrMaterialSystem
     xrMiscMath
     xrScriptEngine
-    xrAPI
     xrCDB
     xrSound
     xrPhysicsJolt # net243

@@ -428,7 +428,6 @@ target_link_libraries(xrEngine
     xrMiscMath
 
     PRIVATE
-    xrAPI
     xrCDB
     xrMaterialSystem
     xrCore

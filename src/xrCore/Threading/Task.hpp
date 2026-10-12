@@ -49,6 +49,7 @@ private:
         Task*               parent;
         std::atomic_int16_t jobs; // at least 1 (task itself), zero means task is done.
         std::atomic_bool    has_result{};
+        unsigned char       origin{ 0xFF }; // net764: слот реестра потоков постановщика (Threading::no_thread_slot - нет)
 
         Data() = default;
         Data(CallFunc* call, Task* parent)

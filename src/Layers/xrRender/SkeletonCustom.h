@@ -4,6 +4,8 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAnimation/SkeletonPose.h" // net232: поза скелета - в xrAnimation
+#include <atomic> // net763
+#include <mutex>
 
 class CInifile;
 class CBoneData;
@@ -114,7 +116,7 @@ public:
     dxRender_Visual* m_lod;
 
     // net440 (DG): кости прошлого кадра - векторы движения скиннинга (sbones_prev_array, CSkeletonX::_Render).
-    // dg_bones_frame - раз в кадр, с первым рендером в G-буфер (основной поток): прошлые - снимок прошлого кадра;
+    // dg_bones_frame - раз в кадр, с первым рендером, где нужна константа (может быть любой поток - net763, под замком): прошлые - снимок прошлого кадра;
     // в прошлом кадре не рисовалась - прошлые = текущим (вектор 0)
     void dg_bones_frame();
     const Fmatrix& dg_prev_transform(u16 id) { return id < m_dg_prev.size() ? m_dg_prev[id] : LL_GetTransform_R(id); }
@@ -137,7 +139,10 @@ private:
     BodyHide m_body_hide;
     xr_vector<Fmatrix> m_dg_cur;
     xr_vector<Fmatrix> m_dg_prev;
-    u32 m_dg_frame{ u32(-1) };
+    // net763: dg_bones_frame зовут параллельно (каскады солнца, куски одной модели) - снимок под замком;
+    // кадр - атомарно: после обновления снимок до следующего кадра только читается.
+    std::atomic<u32> m_dg_frame{ u32(-1) };
+    std::mutex m_dg_lock;
 
 public:
 

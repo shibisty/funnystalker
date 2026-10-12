@@ -44,3 +44,25 @@ float4 main ( _input I ) : SV_Target0
 экранный и в 1.5 текселя. Заодно убран неиспользуемый `normalize` нулевого
 вектора (NaN на полу). Под навесом шире 2.5 текселя стена по-прежнему сухая;
 чем больше `r3_dynamic_wet_surfaces_sm_res`, тем тоньше край.
+
+## `gamedata/scripts/xr_reach_task.script` (net756)
+
+```lua
+local commander = level.object_by_id(self.npc_list[self.commander_id].soldier)
+if commander == nil then
+    return npc:level_vertex_id(), npc:direction(), self.current_state
+end
+```
+
+`PatrolManager:get_npc_command`: командир отряда ещё в списке патруля, но его объекта на уровне уже нет (ушёл в
+офлайн). Скрипт проверял `nil`, но вызывал `abort()`, а в `_g.script` ЗП `abort` пустой — следующей строкой
+`commander:direction()` и FATAL `attempt to index local 'commander' (a nil value)` (сервер `-headless`, 10.10).
+Теперь — как без командира: солдат стоит на своём месте до следующего обновления.
+
+## `gamedata/scripts/xr_conditions.script` (net757)
+
+`target_squad_name`: `if obj.group_id == 65535 or alife():object(obj.group_id) == nil then return false`.
+65535 (0xFFFF) — `ALife::INVALID_OBJECT_ID`, «нет отряда», а не переполнение. Условие проверялось у каждого сталкера
+каждого смарта каждый кадр работ, и `alife():object(65535)` писал в лог ошибку со стеком Lua: 582 тыс. раз за прогон
+10.10 (700 МБ лога). Результат тот же (`false`), просто без лишнего вызова.
+

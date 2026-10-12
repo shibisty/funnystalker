@@ -253,7 +253,7 @@ IC char* xr_strlwr(char* src)
     size_t i = 0;
     while (src[i])
     {
-        src[i] = (char)tolower(src[i]);// TODO rewrite locale-independent toupper_l()
+        src[i] = (char)tolower((u8)src[i]); // net761: кириллица - не отрицательный int в CRT// TODO rewrite locale-independent toupper_l()
         i++;
     }
     return src;

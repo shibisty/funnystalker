@@ -1,0 +1,805 @@
+{
+ "XR_3DA": {
+  "folder": "Apps",
+  "file": "src/xr_3da/xr_3da.vcxproj",
+  "type": "Application",
+  "target": "xrEngine",
+  "sources": 2,
+  "headers": 2,
+  "deps": [
+   "xrCore",
+   "xrEngine",
+   "xrGame",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4"
+  ],
+  "used_by": []
+ },
+ "xrSdk": {
+  "folder": "Apps",
+  "file": "src/xrSdk/xrSdk.vcxproj",
+  "type": "DynamicLibrary",
+  "target": "xrSdk",
+  "sources": 2,
+  "headers": 2,
+  "deps": [
+   "xrCore",
+   "xrEngine",
+   "xrGame",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4"
+  ],
+  "used_by": []
+ },
+ "xrPreview": {
+  "folder": "Apps",
+  "file": "src/xrPreview/xrPreview.vcxproj",
+  "type": "DynamicLibrary",
+  "target": "xrPreview",
+  "sources": 2,
+  "headers": 4,
+  "deps": [],
+  "used_by": []
+ },
+ "xrCompress": {
+  "folder": "Tools",
+  "file": "src/utils/xrCompress/xrCompress.vcxproj",
+  "type": "Application",
+  "target": null,
+  "sources": 3,
+  "headers": 2,
+  "deps": [
+   "xrCore"
+  ],
+  "used_by": []
+ },
+ "xrTests": {
+  "folder": "Tests",
+  "file": "src/xrTests/xrTests.vcxproj",
+  "type": "Application",
+  "target": null,
+  "sources": 35,
+  "headers": 24,
+  "deps": [
+   "diligent",
+   "freetype",
+   "jolt",
+   "quickjs",
+   "rmlui",
+   "xrAnimation",
+   "xrAssets",
+   "xrCore",
+   "xrMiscMath",
+   "xrPhysicsJolt"
+  ],
+  "used_by": []
+ },
+ "xrAssets": {
+  "folder": "Tools",
+  "file": "src/utils/xrAssets/xrAssets.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 32,
+  "headers": 13,
+  "deps": [],
+  "used_by": [
+   "xrAssetsBuild",
+   "xrTests"
+  ]
+ },
+ "xrAssetsBuild": {
+  "folder": "Tools",
+  "file": "src/utils/xrAssetsBuild/xrAssetsBuild.vcxproj",
+  "type": "Application",
+  "target": null,
+  "sources": 1,
+  "headers": 0,
+  "deps": [
+   "xrAssets"
+  ],
+  "used_by": []
+ },
+ "xrCDB": {
+  "folder": "Core",
+  "file": "src/xrCDB/xrCDB.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 16,
+  "headers": 10,
+  "deps": [
+   "OPCODE",
+   "xrCore",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrGame",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrSound"
+  ]
+ },
+ "xrCore": {
+  "folder": "Core",
+  "file": "src/xrCore/xrCore.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 78,
+  "headers": 136,
+  "deps": [
+   "sentry",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "OPCODE",
+   "XR_3DA",
+   "xrAICore",
+   "xrAnimation",
+   "xrCDB",
+   "xrCompress",
+   "xrEngine",
+   "xrGame",
+   "xrLuaFix",
+   "xrMaterialSystem",
+   "xrNetServer",
+   "xrParticles",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrScriptEngine",
+   "xrSdk",
+   "xrSound",
+   "xrTests",
+   "xrUI",
+   "xrUICore"
+  ]
+ },
+ "xrGame": {
+  "folder": "Game",
+  "file": "src/xrGame/xrGame.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 972,
+  "headers": 1307,
+  "deps": [
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrAICore",
+   "xrCDB",
+   "xrCore",
+   "xrEngine",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrNetServer",
+   "xrPhysics",
+   "xrScriptEngine",
+   "xrSound",
+   "xrUICore"
+  ],
+  "used_by": [
+   "XR_3DA",
+   "xrSdk"
+  ]
+ },
+ "xrNetServer": {
+  "folder": "Engine",
+  "file": "src/xrNetServer/xrNetServer.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 9,
+  "headers": 13,
+  "deps": [
+   "GameNetworkingSockets",
+   "libprotobuf",
+   "xrCore"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrGame"
+  ]
+ },
+ "xrParticles": {
+  "folder": "Engine",
+  "file": "src/xrParticles/xrParticles.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 8,
+  "headers": 8,
+  "deps": [
+   "xrCore",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4"
+  ]
+ },
+ "xrSound": {
+  "folder": "Engine/Sound",
+  "file": "src/xrSound/xrSound.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 21,
+  "headers": 26,
+  "deps": [
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrGame",
+   "xrPhysics",
+   "xrUICore"
+  ]
+ },
+ "xrEngine": {
+  "folder": "Engine",
+  "file": "src/xrEngine/xrEngine.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 81,
+  "headers": 82,
+  "deps": [
+   "DiscordGameSDK",
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrNetServer",
+   "xrParticles",
+   "xrScriptEngine",
+   "xrSound",
+   "xrUI"
+  ],
+  "used_by": [
+   "XR_3DA",
+   "xrAICore",
+   "xrGame",
+   "xrPhysics",
+   "xrSdk",
+   "xrUICore"
+  ]
+ },
+ "xrPhysics": {
+  "folder": "Engine/Physics",
+  "file": "src/xrPhysics/xrPhysics.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 39,
+  "headers": 61,
+  "deps": [
+   "jolt",
+   "luabind",
+   "LuaJIT",
+   "xrCDB",
+   "xrCore",
+   "xrEngine",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrPhysicsJolt",
+   "xrScriptEngine",
+   "xrSound"
+  ],
+  "used_by": [
+   "xrGame"
+  ]
+ },
+ "xrRender_R4": {
+  "folder": "Engine/Render",
+  "file": "src/Layers/xrRenderPC_R4/xrRender_R4.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 202,
+  "headers": 184,
+  "deps": [
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrAnimation",
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrParticles",
+   "xrScriptEngine"
+  ],
+  "used_by": [
+   "XR_3DA",
+   "xrSdk"
+  ]
+ },
+ "xrRender_DG": {
+  "folder": "Engine/Render",
+  "file": "src/Layers/xrRenderPC_DG/xrRender_DG.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 207,
+  "headers": 190,
+  "deps": [
+   "diligent",
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrAnimation",
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrParticles",
+   "xrScriptEngine"
+  ],
+  "used_by": [
+   "XR_3DA",
+   "xrSdk"
+  ]
+ },
+ "xrAICore": {
+  "folder": "Game",
+  "file": "src/xrAICore/xrAICore.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 12,
+  "headers": 84,
+  "deps": [
+   "luabind",
+   "LuaJIT",
+   "xrCore",
+   "xrEngine",
+   "xrMiscMath",
+   "xrScriptEngine"
+  ],
+  "used_by": [
+   "xrGame"
+  ]
+ },
+ "xrScriptEngine": {
+  "folder": "Engine",
+  "file": "src/xrScriptEngine/xrScriptEngine.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 14,
+  "headers": 22,
+  "deps": [
+   "luabind",
+   "LuaJIT",
+   "xrCore",
+   "xrLuaFix"
+  ],
+  "used_by": [
+   "xrAICore",
+   "xrEngine",
+   "xrGame",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4",
+   "xrUICore"
+  ]
+ },
+ "luabind": {
+  "folder": "Externals",
+  "file": "Externals/luabind.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 22,
+  "headers": 99,
+  "deps": [
+   "LuaJIT"
+  ],
+  "used_by": [
+   "xrAICore",
+   "xrEngine",
+   "xrGame",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4",
+   "xrScriptEngine",
+   "xrUICore"
+  ]
+ },
+ "Common": {
+  "folder": "Core",
+  "file": "src/Common/Common.vcxproj",
+  "type": "Utility",
+  "target": null,
+  "sources": 1,
+  "headers": 45,
+  "deps": [],
+  "used_by": []
+ },
+ "xrMiscMath": {
+  "folder": "Core",
+  "file": "src/utils/xrMiscMath/xrMiscMath.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 6,
+  "headers": 1,
+  "deps": [],
+  "used_by": [
+   "xrAICore",
+   "xrAnimation",
+   "xrCDB",
+   "xrCore",
+   "xrEngine",
+   "xrGame",
+   "xrParticles",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrSound",
+   "xrTests",
+   "xrUICore"
+  ]
+ },
+ "BuildVm": {
+  "folder": "Externals/LuaJIT",
+  "file": "Externals/LuaJIT-proj/BuildVm.vcxproj",
+  "type": "Application",
+  "target": null,
+  "sources": 5,
+  "headers": 1,
+  "deps": [],
+  "used_by": []
+ },
+ "minilua": {
+  "folder": "Externals/LuaJIT",
+  "file": "Externals/LuaJIT-proj/minilua.vcxproj",
+  "type": "Application",
+  "target": null,
+  "sources": 1,
+  "headers": 0,
+  "deps": [],
+  "used_by": []
+ },
+ "LuaJIT": {
+  "folder": "Externals/LuaJIT",
+  "file": "Externals/LuaJIT-proj/LuaJIT.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 1,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "luabind",
+   "xrAICore",
+   "xrEngine",
+   "xrGame",
+   "xrLuaFix",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4",
+   "xrScriptEngine",
+   "xrUICore"
+  ]
+ },
+ "OPCODE": {
+  "folder": "Externals",
+  "file": "Externals/OPCODE/OPCODE.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 24,
+  "headers": 40,
+  "deps": [
+   "xrCore"
+  ],
+  "used_by": [
+   "xrCDB"
+  ]
+ },
+ "xrRender_GL": {
+  "folder": "Engine/Render",
+  "file": "src/Layers/xrRenderPC_GL/xrRender_GL.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 181,
+  "headers": 160,
+  "deps": [
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrAnimation",
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath",
+   "xrParticles",
+   "xrScriptEngine"
+  ],
+  "used_by": [
+   "XR_3DA",
+   "xrSdk"
+  ]
+ },
+ "xrRender_Null": {
+  "folder": "Engine/Render",
+  "file": "src/Layers/xrRenderNull/xrRender_Null.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 3,
+  "headers": 2,
+  "deps": [
+   "imgui",
+   "xrAnimation",
+   "xrCDB",
+   "xrCore",
+   "xrMaterialSystem",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "XR_3DA"
+  ]
+ },
+ "xrUICore": {
+  "folder": "Engine/UI",
+  "file": "src/xrUICore/xrUICore.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 57,
+  "headers": 62,
+  "deps": [
+   "imgui",
+   "luabind",
+   "LuaJIT",
+   "xrCore",
+   "xrEngine",
+   "xrMiscMath",
+   "xrScriptEngine",
+   "xrSound"
+  ],
+  "used_by": [
+   "xrGame"
+  ]
+ },
+ "imgui": {
+  "folder": "Externals",
+  "file": "Externals/imgui.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 8,
+  "headers": 9,
+  "deps": [],
+  "used_by": [
+   "xrEngine",
+   "xrGame",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrUICore"
+  ]
+ },
+ "ozz": {
+  "folder": "Externals",
+  "file": "Externals/ozz-proj/ozz.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 39,
+  "headers": 78,
+  "deps": [],
+  "used_by": [
+   "xrAnimation"
+  ]
+ },
+ "xrLuaFix": {
+  "folder": "Externals",
+  "file": "Externals/xrLuaFix/xrLuaFix.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 9,
+  "headers": 7,
+  "deps": [
+   "LuaJIT",
+   "xrCore"
+  ],
+  "used_by": [
+   "xrScriptEngine"
+  ]
+ },
+ "DiscordGameSDK": {
+  "folder": "Externals",
+  "file": "Externals/DiscordGameSDK/DiscordGameSDK.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 6,
+  "headers": 10,
+  "deps": [],
+  "used_by": [
+   "xrEngine"
+  ]
+ },
+ "xrMaterialSystem": {
+  "folder": "Engine",
+  "file": "src/xrMaterialSystem/xrMaterialSystem.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 3,
+  "headers": 2,
+  "deps": [
+   "xrCore"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrGame",
+   "xrPhysics",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrSound"
+  ]
+ },
+ "xrAnimation": {
+  "folder": "Engine",
+  "file": "src/xrAnimation/xrAnimation.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 5,
+  "headers": 9,
+  "deps": [
+   "ozz",
+   "xrCore",
+   "xrMiscMath"
+  ],
+  "used_by": [
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_Null",
+   "xrRender_R4",
+   "xrTests"
+  ]
+ },
+ "libprotobuf": {
+  "folder": "Externals",
+  "file": "Externals/protobuf-proj/libprotobuf.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 84,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrNetServer"
+  ]
+ },
+ "GameNetworkingSockets": {
+  "folder": "Externals",
+  "file": "Externals/GameNetworkingSockets-proj/GameNetworkingSockets.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 39,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrNetServer"
+  ]
+ },
+ "jolt": {
+  "folder": "Externals",
+  "file": "Externals/jolt-proj/jolt.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 130,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrPhysics",
+   "xrPhysicsJolt",
+   "xrTests"
+  ]
+ },
+ "diligent": {
+  "folder": "Externals",
+  "file": "Externals/diligent-proj/diligent.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 92,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrRender_DG",
+   "xrTests"
+  ]
+ },
+ "xrPhysicsJolt": {
+  "folder": "Engine/Physics",
+  "file": "src/xrPhysics/jolt/xrPhysicsJolt.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 2,
+  "headers": 3,
+  "deps": [
+   "jolt"
+  ],
+  "used_by": [
+   "xrPhysics",
+   "xrTests"
+  ]
+ },
+ "rmlui": {
+  "folder": "Externals",
+  "file": "Externals/rmlui-proj/rmlui.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 200,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrTests",
+   "xrUI"
+  ]
+ },
+ "quickjs": {
+  "folder": "Externals",
+  "file": "Externals/quickjs-proj/quickjs.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 4,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrTests",
+   "xrUI"
+  ]
+ },
+ "freetype": {
+  "folder": "Externals",
+  "file": "Externals/freetype-proj/freetype.vcxproj",
+  "type": "StaticLibrary",
+  "target": null,
+  "sources": 42,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrTests",
+   "xrUI"
+  ]
+ },
+ "xrUI": {
+  "folder": "Engine/UI",
+  "file": "src/xrUI/xrUI.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 1,
+  "headers": 1,
+  "deps": [
+   "freetype",
+   "quickjs",
+   "rmlui",
+   "xrCore"
+  ],
+  "used_by": [
+   "xrEngine"
+  ]
+ },
+ "sentry": {
+  "folder": "Externals",
+  "file": "Externals/sentry-proj/sentry.vcxproj",
+  "type": "Makefile",
+  "target": null,
+  "sources": 0,
+  "headers": 0,
+  "deps": [],
+  "used_by": [
+   "xrCore"
+  ]
+ }
+}

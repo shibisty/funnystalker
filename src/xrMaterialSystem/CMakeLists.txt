@@ -20,7 +20,6 @@ target_link_libraries(xrMaterialSystem
     xrMiscMath
 
     PRIVATE
-    xrAPI
     xrCore
 )
 

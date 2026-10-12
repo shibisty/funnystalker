@@ -72,3 +72,5 @@ public:
 };
 
 extern ENGINE_API bool g_bRendering;
+// net762: кто открыл/закрыл кадр рендера - для VERIFY(g_bRendering)
+ENGINE_API pcstr DescribeRenderingState();

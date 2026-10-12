@@ -20,7 +20,7 @@ static void dg_lower_path(pstr t)
 {
     for (char* p = t; *p; ++p)
     {
-        *p = char(tolower(*p));
+        *p = char(tolower(u8(*p))); // net761: символ > 127 (кириллица) - не отрицательный
         if (*p == '/')
             *p = '\\';
     }
@@ -238,7 +238,7 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         string256 low;
         xr_strcpy(low, fname);
         for (char* p = low; *p; ++p)
-            *p = char(tolower(*p));
+            *p = char(tolower(u8(*p))); // net761: символ > 127 (кириллица) - не отрицательный
         if (dg_skin || strstr(low, "face") || strstr(low, "head") || strstr(low, "hero")) // net496: и мутанты
             DiagMsg("~ dg: skin? model texture '%s' -> %s (ps %s%s)", fname, dg_skin ? "skin" : "no", ps,
                 (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0) ? ", tess" : "");

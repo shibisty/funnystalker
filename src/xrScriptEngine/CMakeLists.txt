@@ -96,7 +96,6 @@ target_link_libraries(xrScriptEngine
     xrLuabind
 
     PRIVATE
-    xrAPI
     xrCore
     xrLuaFix
 )

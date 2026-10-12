@@ -2,6 +2,8 @@
 
 #include <thread>
 
+#include "ThreadRegistry.h" // net758: роли и работа потоков
+
 namespace Threading
 {
 enum class priority_class
@@ -40,6 +42,24 @@ template <typename Invocable, typename... Args>
     {
         [name](Invocable&& invocable2, Args&&... args2)
         {
+            SetCurrentThreadName(name);
+            _initialize_cpu_thread();
+            std::invoke(std::move(invocable2), std::move(args2)...);
+        },
+        std::forward<Invocable>(invocable),
+        std::forward<Args>(args)...
+    });
+}
+
+// net758: поток с ролью в реестре (Threading::ThreadRole) - для отчёта о падении и сторожа зависаний
+template <typename Invocable, typename... Args>
+[[nodiscard]] std::thread RunThread(ThreadRole role, cpcstr name, Invocable&& invocable, Args&&... args)
+{
+    return std::move(std::thread
+    {
+        [role, name](Invocable&& invocable2, Args&&... args2)
+        {
+            SetCurrentThreadRole(role);
             SetCurrentThreadName(name);
             _initialize_cpu_thread();
             std::invoke(std::move(invocable2), std::move(args2)...);

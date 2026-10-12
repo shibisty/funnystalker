@@ -157,7 +157,7 @@ CLocatorAPI::CLocatorAPI() :
 #ifdef CONFIG_PROFILE_LOCKS
     m_auth_lock(xr_new<Lock>(MUTEX_PROFILE_ID(CLocatorAPI::m_auth_lock)))
 #else
-    m_auth_lock(xr_new<Lock>())
+    m_auth_lock(xr_new<Lock>("fs_auth", LockRank::fs)) // net771 (E6)
 #endif // CONFIG_PROFILE_LOCKS
 {
     m_Flags.zero();

@@ -10,6 +10,11 @@
       <Configuration>Debug</Configuration>
       <Platform>ARM64</Platform>
     </ProjectConfiguration>
+    <!-- net759: Debug + AddressSanitizer (xray_build.props), только x64 -->
+    <ProjectConfiguration Include="Debug ASan|x64">
+      <Configuration>Debug ASan</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Mixed|x64">
       <Configuration>Mixed</Configuration>
       <Platform>x64</Platform>

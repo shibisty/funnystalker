@@ -359,16 +359,11 @@ protected:
     static int IsAlphaNum(unsigned char anyByte, TiXmlEncoding encoding);
     inline static int ToLower(int v, TiXmlEncoding encoding)
     {
-        if (encoding == TIXML_ENCODING_UTF8)
-        {
-            if (v < 128)
-                return tolower(v);
-            return v;
-        }
-        else
-        {
+        // net761: v приходит из char - кириллица отрицательная, CRT Debug падает на tolower(v < -1)
+        (void)encoding;
+        if (v >= 0 && v < 128)
             return tolower(v);
-        }
+        return v;
     }
     static void ConvertUTF32ToUTF8(unsigned long input, char* output, int* length);
 

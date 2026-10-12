@@ -50,7 +50,6 @@ target_link_libraries(xrCDB
     xrCore
     xrMiscMath
     xrOPCODE
-    xrAPI
 )
 
 target_compile_definitions(xrCDB

@@ -31,12 +31,15 @@ bool cmp_ssa(const T &lhs, const T &rhs)
 }
 
 // Sorting by SSA and changes minimizations
+// net763: было "equal() -> false, иначе ssa >= ssa" - не strict weak ordering (cmp(a, a) == true при равных ssa,
+// equal() ломал транзитивность): отладочная STL - "invalid comparator", в Release std::sort мог выйти за массив.
+// Теперь строгий порядок: больший ssa первым, при равных - по адресу прохода (детерминированно)
 template <typename T>
 bool cmp_pass(const T& left, const T& right)
 {
-    if (left->first->equal(*right->first))
-        return false;
-    return left->second.ssa >= right->second.ssa;
+    if (left->second.ssa != right->second.ssa)
+        return left->second.ssa > right->second.ssa;
+    return left->first < right->first;
 }
 
 // net347: имя отрезка времени GPU для группы проходов основного прохода - "gb:" + пиксельный
@@ -114,6 +117,7 @@ static void dg_render_trees(CBackend& cmd_list, mapNormalItems& items, bool smap
 
 void R_dsgraph_structure::render_graph(u32 _priority)
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_graph"); // net770 (E5)
     PIX_EVENT_CTX(cmd_list, dsgraph_render_graph);
     RPHASE_CENSUS_DRAW("graph", cmd_list); // net335, net336: + вызовы
     RImplementation.BasicStats.Primitives.Begin(); // XXX: Refactor a bit later
@@ -398,6 +402,7 @@ ICF void sort_back_to_front_render_and_clean(u32 context_id, T& vec)
 // HUD render
 void R_dsgraph_structure::render_hud()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_hud"); // net770 (E5)
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud);
     RPHASE_CENSUS_DRAW("hud", cmd_list); // net335, net336: + вызовы
@@ -416,6 +421,7 @@ void R_dsgraph_structure::render_hud()
 
 void R_dsgraph_structure::render_hud_ui()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_hud_ui"); // net770 (E5)
     ZoneScoped;
     IHUDRenderable* levelHud = RHost().HUD();
     VERIFY(levelHud && levelHud->RenderActiveItemUIQuery());
@@ -453,6 +459,7 @@ void R_dsgraph_structure::render_hud_ui()
 // strict-sorted render
 void R_dsgraph_structure::render_sorted()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_sorted"); // net770 (E5)
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_sorted);
     RPHASE_CENSUS_DRAW("sorted", cmd_list); // net335, net336: + вызовы
@@ -470,6 +477,7 @@ void R_dsgraph_structure::render_sorted()
 // strict-sorted render
 void R_dsgraph_structure::render_emissive()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_emissive"); // net770 (E5)
 #if RENDER != R_R1
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_emissive);
@@ -489,6 +497,7 @@ void R_dsgraph_structure::render_emissive()
 // strict-sorted render
 void R_dsgraph_structure::render_wmarks()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_wmarks"); // net770 (E5)
 #if RENDER != R_R1
     ZoneScoped;
     PIX_EVENT(dsgraph_render_wmarks);
@@ -502,6 +511,7 @@ void R_dsgraph_structure::render_wmarks()
 // strict-sorted render
 void R_dsgraph_structure::render_distort()
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_distort"); // net770 (E5)
     ZoneScoped;
     PIX_EVENT(dsgraph_render_distort);
     RPHASE_CENSUS_DRAW("distort", cmd_list); // net335, net336: + вызовы

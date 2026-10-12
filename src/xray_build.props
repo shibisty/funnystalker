@@ -175,6 +175,40 @@
     </ClCompile>
   </ItemDefinitionGroup>
 
+  <!-- net759 (E2, doc/architecture_plan.md): AddressSanitizer - конфигурация решения "Debug ASan" (x64): всё как Debug
+       (имя начинается с Debug - DEBUG, отладочная CRT), плюс /fsanitize=address; вывод - bin\x64\Debug ASan.
+       Порча памяти (use-after-free, выход за буфер) ловится в момент записи, с двумя стеками: где освободили и кто
+       пишет. Внешние библиотеки (Externals) - без ASan. /RTC и инкрементальная линковка с ASan несовместимы - выключены.
+       Куча Debug - malloc (USE_PURE_ALLOC), её ASan и видит; mimalloc (Release) - не видит. Отчёт ASan - в лог
+       и в отчёт Crashpad (xrDebug.cpp). Рядом с exe нужна clang_rt.asan_*.dll - копируется после сборки xrCore. -->
+  <!-- Пакеты NuGet (DirectXTex) выбирают отладочные библиотеки только по имени "debug" - для "Debug ASan" тоже -->
+  <PropertyGroup Condition="$(Configuration.StartsWith('Debug'))">
+    <NuGetConfiguration>Debug</NuGetConfiguration>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug ASan' and !$(MSBuildProjectDirectory.Contains('Externals'))">
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug ASan' and !$(MSBuildProjectDirectory.Contains('Externals'))">
+    <ClCompile>
+      <AdditionalOptions>/fsanitize=address %(AdditionalOptions)</AdditionalOptions>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <!-- Аннотации контейнеров STL (переполнение vector/string) - только когда ВСЁ собрано с ASan; Externals и пакеты
+           без ASan, и линковщик отказывает: annotate_vector "0" против "1" (LNK2038). Выключены - совпадают. -->
+      <PreprocessorDefinitions>XR_ASAN;_DISABLE_VECTOR_ANNOTATION;_DISABLE_STRING_ANNOTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalOptions>/INCREMENTAL:NO %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="XrCopyAsanRuntime" AfterTargets="Build" Condition="'$(Configuration)'=='Debug ASan' and '$(ProjectName)'=='xrCore'">
+    <ItemGroup>
+      <XrAsanRuntime Include="$(VCToolsInstallDir)bin\Hostx64\x64\clang_rt.asan_dynamic-x86_64.dll;$(VCToolsInstallDir)bin\Hostx64\x64\clang_rt.asan_dbg_dynamic-x86_64.dll;$(VCToolsInstallDir)bin\Hostx64\x64\clang_rt.asan_dynamic-x86_64.pdb;$(VCToolsInstallDir)bin\Hostx64\x64\clang_rt.asan_dbg_dynamic-x86_64.pdb" />
+      <XrAsanRuntimeExisting Include="@(XrAsanRuntime)" Condition="Exists('%(FullPath)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(XrAsanRuntimeExisting)" DestinationFolder="$(xrBinDir)" SkipUnchangedFiles="true" />
+    <Warning Condition="'@(XrAsanRuntimeExisting)'==''" Text="XR_ASAN: clang_rt.asan_*.dll not found in $(VCToolsInstallDir)bin\Hostx64\x64 - install the 'C++ AddressSanitizer' VS component" />
+  </Target>
+
   <ImportGroup Label="PropertySheets">
     <Import Project="xray_build.user.props" Condition="Exists('xray_build.user.props')"/>
   </ImportGroup>

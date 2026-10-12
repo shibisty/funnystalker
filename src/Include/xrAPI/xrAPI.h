@@ -1,9 +1,11 @@
 #pragma once
 
+// net773 (A2, doc/architecture_plan.md): GEnv живёт в xrCore - отдельный проект и DLL xrAPI упразднены
+// (xrCore, xrCDB, xrSound и др. ниже xrEngine им пользуются, поэтому не в xrEngine, а в самом нижнем модуле).
 #ifdef XRAY_STATIC_BUILD
 #   define XRAPI_API
 #else
-#   ifdef XRAPI_EXPORTS
+#   ifdef XRCORE_EXPORTS
 #      define XRAPI_API XR_EXPORT
 #   else
 #      define XRAPI_API XR_IMPORT

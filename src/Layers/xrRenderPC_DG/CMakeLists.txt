@@ -45,7 +45,6 @@ target_link_libraries(xrRenderPC_DG
     xrCDB
     xrParticles
     xrScriptEngine
-    xrAPI
     xrMiscMath
     # net443: DLSS (NGX) - статическая под /MD
     "${CMAKE_SOURCE_DIR}/Externals/DLSS/lib/x64/$<IF:$<CONFIG:Debug>,nvsdk_ngx_d_dbg.lib,nvsdk_ngx_d.lib>"

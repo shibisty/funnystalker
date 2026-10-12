@@ -38,7 +38,7 @@ def get(settings: QSettings, key: str, default: str = "") -> str:
 
 
 # net754: сборки движка лежат рядом - bin/x64/<Debug|Mixed|Release|Release Master Gold>.
-BUILD_CONFIGS = ("Debug", "Mixed", "Release", "Release Master Gold")
+BUILD_CONFIGS = ("Debug", "Debug ASan", "Mixed", "Release", "Release Master Gold")  # net759: + Debug ASan
 
 
 def bin_dir(settings: QSettings) -> Path:

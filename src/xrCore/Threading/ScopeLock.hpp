@@ -1,14 +1,15 @@
 #pragma once
 
 #include "Common/Noncopyable.hpp"
+#include "ThreadSafety.h" // net771 (E6)
 
-class Lock;
+#include "Lock.hpp" // net771: полный тип - для аннотации XR_ACQUIRE(SyncObject)
 
-class XRCORE_API ScopeLock : Noncopyable
+class XR_SCOPED_CAPABILITY XRCORE_API ScopeLock : Noncopyable
 {
     Lock* syncObject;
 
 public:
-    ScopeLock(Lock* SyncObject);
-    ~ScopeLock();
+    ScopeLock(Lock* SyncObject) XR_ACQUIRE(SyncObject);
+    ~ScopeLock() XR_RELEASE();
 };

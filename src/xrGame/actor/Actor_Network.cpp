@@ -391,12 +391,14 @@ void CActor::net_Import_Base(NET_Packet& P)
     if (OnClient())
     //------------------------------------------------
     {
-        // В пакете слот - байт: NO_ACTIVE_SLOT (0xffff) приходит как 0xff.
-        // CInventory::Activate на клиенте - пустышка (OnServer()), а без
-        // активного предмета CActor::shedule_Update не цепляет HUD-модель:
-        // второй игрок не видел своего оружия. Слот ставим напрямую - его
-        // выбрала хостовая копия актёра, она же ведёт состояния оружия.
-        if (ActiveSlot == 0xff)
+        // В пакете слот - байт. CInventory::Activate на клиенте - пустышка
+        // (OnServer()), а без активного предмета CActor::shedule_Update не
+        // цепляет HUD-модель: второй игрок не видел своего оружия. Слот ставим
+        // напрямую - его выбрала хостовая копия актёра, она же ведёт оружие.
+        // net772: в CoP NO_ACTIVE_SLOT == 0 (inventory_space.h), а не 0xffff -
+        // «нет слота» приходит нулём и раньше уходило в ItemFromSlot(0)
+        // (VERIFY NO_ACTIVE_SLOT != slot). 0xff оставлен для старых пакетов.
+        if (ActiveSlot == NO_ACTIVE_SLOT || ActiveSlot == 0xff)
             inventory().SetActiveSlot(NO_ACTIVE_SLOT);
         else
         {

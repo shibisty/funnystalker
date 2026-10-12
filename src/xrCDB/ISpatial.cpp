@@ -5,6 +5,7 @@
 #include "xrCore/_fbox.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Threading/Guards.h" // net770 (E5)
 #include "xrCore/frame_census.h" // net400
 
 
@@ -21,6 +22,16 @@ SpatialBase::SpatialBase(ISpatial_DB& space)
     spatial.node_ptr = NULL;
     spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
     spatial.space = &space;
+}
+SpatialBase::SpatialBase(std::nullptr_t) // net760: база - позже, до spatial_register()
+{
+    spatial.sphere.P.set(0, 0, 0);
+    spatial.sphere.R = 0;
+    spatial.node_center.set(0, 0, 0);
+    spatial.node_radius = 0;
+    spatial.node_ptr = NULL;
+    spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
+    spatial.space = nullptr;
 }
 SpatialBase::~SpatialBase(void) { spatial_unregister(); }
 bool SpatialBase::spatial_inside()
@@ -69,6 +80,7 @@ void SpatialBase::spatial_register()
     else
     {
         // register
+        XR_ASSERT_NOT_DURING_RENDER("spatial_register"); // net770 (E5): рендер обходит базу - мир не пишем
         R_ASSERT(spatial.space);
         spatial.space->insert(this);
         spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
@@ -80,6 +92,7 @@ void SpatialBase::spatial_unregister()
     if (spatial.node_ptr)
     {
         // remove
+        XR_ASSERT_NOT_DURING_RENDER("spatial_unregister"); // net770 (E5)
         spatial.space->remove(this);
         spatial.node_ptr = NULL;
         spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
@@ -103,6 +116,7 @@ void SpatialBase::spatial_move()
             return; // ???
         // net400 (T0): перестановка в пространственной базе (её обходит рендер) - в какой части кадра
         frame_census::add_count("spatial_move", frame_census::section(), 1);
+        XR_ASSERT_NOT_DURING_RENDER("spatial_move"); // net770 (E5)
         spatial.space->remove(this);
         spatial.space->insert(this);
     }
@@ -151,6 +165,8 @@ void ISpatial_NODE::_remove(ISpatial* S)
 ISpatial_DB::ISpatial_DB(pcstr name)
 #ifdef CONFIG_PROFILE_LOCKS
     : cs(MUTEX_PROFILE_ID(ISpatial_DB)),
+#else
+    : cs("spatial_db", LockRank::spatial) // net771 (E6)
 #endif // CONFIG_PROFILE_LOCKS
 
 {

@@ -35,6 +35,8 @@ static int pthread_setname_np(pthread_t /*threadId*/, const char* name)
 
 namespace Threading
 {
+void NameCurrentThreadSlot(const char* name) noexcept; // ThreadRegistry.cpp
+
 #if defined(XR_PLATFORM_WINDOWS)
 void SetThreadNameImpl(pcstr name)
 {
@@ -75,6 +77,7 @@ void SetThreadNameImpl(pcstr name)
 void SetCurrentThreadName(cpcstr name)
 {
     SetThreadNameImpl(name);
+    NameCurrentThreadSlot(name); // net758: и в реестре потоков
 #ifdef TRACY_ENABLE
     tracy::SetThreadName(name);
 #endif
@@ -123,7 +126,7 @@ void SetCurrentThreadPriorityLevel(priority_level prio)
     case priority_level::highest:       nPriority = THREAD_PRIORITY_HIGHEST; break;
     case priority_level::time_critical: nPriority = THREAD_PRIORITY_TIME_CRITICAL; break;
     }
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    SetThreadPriority(GetCurrentThread(), nPriority); // net758: было всегда TIME_CRITICAL
 }
 
 void SetCurrentProcessPriorityClass(priority_class cls)
@@ -144,6 +147,7 @@ void SetCurrentProcessPriorityClass(priority_class cls)
 #elif defined(XR_PLATFORM_POSIX)
 void SetCurrentThreadName(cpcstr name)
 {
+    NameCurrentThreadSlot(name); // net758
     if (auto error = pthread_setname_np(pthread_self(), name) != 0)
     {
         Msg("SetCurrentThreadName: failed to set thread name to '%s'. Errno: '%d'", name, error);
@@ -173,7 +177,7 @@ void SetCurrentProcessPriorityClass(priority_class cls)
 
 }
 #else
-void SetCurrentThreadName(cpcstr name) {}
+void SetCurrentThreadName(cpcstr name) { NameCurrentThreadSlot(name); }
 
 priority_level GetCurrentThreadPriorityLevel() { return priority_level::normal; }
 priority_class GetCurrentProcessPriorityClass() { return priority_class::normal; }

@@ -20,7 +20,6 @@ target_include_directories(xrRender_Null
 target_link_libraries(xrRender_Null
     PRIVATE
     xrCore
-    xrAPI
     xrMiscMath
     xrCDB
     xrMaterialSystem

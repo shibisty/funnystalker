@@ -60,7 +60,7 @@ void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, vo
     }
     else
     {
-        Threading::SpawnThread("CDB-construction", [&, this]
+        Threading::SpawnThread(Threading::ThreadRole::loader, "CDB-construction", [&, this]
         {
             ScopeLock lock{ pcs };
             build_internal(V, Vcnt, T, Tcnt, bc, bcp);

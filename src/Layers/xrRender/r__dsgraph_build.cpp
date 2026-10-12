@@ -37,7 +37,9 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
 }
 
 void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& Center)
-{    ZoneScoped;
+{
+    XR_EXCLUSIVE(m_excl, "render context: insert_dynamic"); // net770 (E5)
+    ZoneScoped;
 
     CRender& RI = RImplementation;
 
@@ -169,6 +171,7 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
 
 void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
 {
+    XR_EXCLUSIVE(m_excl, "render context: insert_static"); // net770 (E5)
     ZoneScoped;
 
     CRender& RI = RImplementation;
@@ -293,6 +296,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform)
 {
+    XR_EXCLUSIVE(m_excl, "render context: add_leafs_dynamic"); // net770 (E5)
     ZoneScoped;
 
     if (nullptr == pVisual)
@@ -379,6 +383,7 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
 
 void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual)
 {
+    XR_EXCLUSIVE(m_excl, "render context: add_leafs_static"); // net770 (E5)
     ZoneScoped;
 
     if (o.use_hom && !RImplementation.HOM.visible(pVisual->vis))
@@ -582,6 +587,7 @@ BOOL R_dsgraph_structure::add_Dynamic(dxRender_Visual* pVisual, u32 planes) // n
 
 void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& view, u32 planes)
 {
+    XR_EXCLUSIVE(m_excl, "render context: add_static"); // net770 (E5)
     ZoneScoped;
 
     vis_data& vis = pVisual->vis;
@@ -753,6 +759,7 @@ void R_dsgraph_structure::unload()
 // sub-space rendering - main procedure
 void R_dsgraph_structure::build_subspace()
 {
+    XR_EXCLUSIVE(m_excl, "render context: build_subspace"); // net770 (E5)
     ZoneScoped;
     RPHASE_CENSUS("cull"); // net335
 

@@ -211,7 +211,10 @@ void Graph::RunStage(Stage& stage)
     if (begin)
         begin(stage.name);
 
-    stage.work(stage.user);
+    {
+        Threading::WorkScope work(stage.name); // net758: стадия - в реестр потоков (отчёт о падении, сторож)
+        stage.work(stage.user);
+    }
 
     if (end)
         end(stage.name);

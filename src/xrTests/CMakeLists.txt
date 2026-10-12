@@ -6,6 +6,7 @@ add_executable(xrTests
     test_net_packet.cpp
     test_player_context.cpp
     test_shared_str.cpp
+    test_threading.cpp # net771 (E3-E6)
     test_sound_params.cpp
     test_sound_formats.cpp
     ../xrSound/SoundRender_Miniaudio.cpp

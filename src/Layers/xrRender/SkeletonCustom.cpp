@@ -691,10 +691,16 @@ const CKinematics::BodyHide& CKinematics::body_hide(u8 level)
 void CKinematics::dg_bones_frame()
 {
     const u32 frame = RHost().Frame().dwFrame;
-    if (frame == m_dg_frame)
+    if (frame == m_dg_frame.load(std::memory_order_acquire))
+        return;
+    // net763: несколько потоков рисуют одну модель (каскады солнца параллельно) - первый обновляет,
+    // остальные ждут; раньше resize/swap вектора шли одновременно (heap-use-after-free под ASan)
+    std::lock_guard lock(m_dg_lock);
+    const u32 last = m_dg_frame.load(std::memory_order_relaxed);
+    if (frame == last)
         return;
     const u16 count = LL_BoneCount();
-    const bool next = m_dg_frame != u32(-1) && frame == m_dg_frame + 1 && m_dg_cur.size() == count;
+    const bool next = last != u32(-1) && frame == last + 1 && m_dg_cur.size() == count;
     if (next)
         m_dg_prev.swap(m_dg_cur);
     m_dg_cur.resize(count);
@@ -702,7 +708,7 @@ void CKinematics::dg_bones_frame()
         m_dg_cur[id] = LL_GetTransform_R(id);
     if (!next)
         m_dg_prev = m_dg_cur;
-    m_dg_frame = frame;
+    m_dg_frame.store(frame, std::memory_order_release);
 }
 
 } // namespace xray::render::RENDER_NAMESPACE

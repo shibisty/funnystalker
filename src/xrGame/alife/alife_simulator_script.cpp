@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include <atomic> // net757
 
 #include "alife_simulator.h"
 #include "ai/ai_space.h"
@@ -43,7 +44,17 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, ALife::_OBJECT
     VERIFY(self);
     if (!valid_object_id(self, object_id))
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,"! alife():object(id): invalid id[%u] specified", object_id);
+        // net757: 65535 (0xFFFF, ALife::INVALID_OBJECT_ID) - не переполнение, а «объекта нет»: у сталкера вне
+        // отряда group_id = 65535, и скрипты ЗП (xr_conditions target_squad_name) зовут alife():object() с ним
+        // постоянно, проверяя результат на nil. Раньше - строка ошибки со стеком Lua на каждый вызов: 582 тыс.
+        // за прогон, 700 МБ лога. Теперь - стек только у первого вызова, дальше - счёт раз в 10 000.
+        static std::atomic<u32> s_count{0};
+        const u32 n = s_count.fetch_add(1) + 1;
+        if (n == 1)
+            GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+                "! alife():object(id): invalid id[%u] specified (65535 = no object; further calls are counted)", object_id);
+        else if (n % 10000 == 0)
+            Msg("~ alife():object(65535): %u calls with no object", n);
         return nullptr;
     }
     return (self->objects().object(object_id, true));

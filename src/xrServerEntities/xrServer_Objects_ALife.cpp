@@ -1024,7 +1024,23 @@ void CSE_ALifeObjectPhysic::UPDATE_Read(NET_Packet& tNetPacket)
         freezed = true;
     }
     // net161: pose of every shell element (mirror of CPhysicObject::net_Export).
+    // net763: the block is optional - update data stored in the original
+    // all.spawn (and in old saves) ends right after the "freezed" byte.
+    if (tNetPacket.r_eof())
+    {
+        m_net_elements.clear();
+        return;
+    }
     const u8 element_count = tNetPacket.r_u8();
+    constexpr u32 element_pose_size = sizeof(Fvector) + 4 * sizeof(float);
+    if (tNetPacket.B.count - tNetPacket.r_tell() < element_count * element_pose_size)
+    {
+        Msg("! [%s] %s: truncated shell pose block (%u elements, %u bytes left), ignored", __FUNCTION__,
+            name_replace(), element_count, tNetPacket.B.count - tNetPacket.r_tell());
+        tNetPacket.r_seek(tNetPacket.B.count);
+        m_net_elements.clear();
+        return;
+    }
     m_net_elements.resize(element_count);
     for (SNetElementPose& e : m_net_elements)
     {

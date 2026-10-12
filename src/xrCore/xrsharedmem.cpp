@@ -9,6 +9,8 @@ XRCORE_API smem_container* g_pSharedMemoryContainer = nullptr;
 smem_container::smem_container()
 #ifdef CONFIG_PROFILE_LOCKS
     : lock(MUTEX_PROFILE_ID(smem_container))
+#else
+    : lock("smem_container", LockRank::containers) // net771 (E6)
 #endif // CONFIG_PROFILE_LOCKS
 {
 }

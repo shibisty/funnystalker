@@ -2,6 +2,7 @@
 
 #include "r__sector.h"
 #include <atomic> // net460
+#include "xrCore/Threading/Guards.h" // net770 (E5)
 
 #include "Layers/xrRender/logic/SceneSplit.h" // net420: доля подпространства (xrTests)
 
@@ -114,6 +115,10 @@ struct R_dsgraph_structure
     xr_vector<dxRender_Visual*> lstVisuals;
 
     CBackend cmd_list{};
+
+    // net770 (E5): построение и рисование контекста - одним потоком за раз; второй поток в контексте (каскады солнца
+    // на общем контексте, net763) - FATAL с обоими потоками, а не порча списков проходов (Debug/Mixed)
+    Threading::ExclusiveGuard m_excl;
 
     u32 counter_S{};
     u32 counter_D{};

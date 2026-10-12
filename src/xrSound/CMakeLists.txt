@@ -152,7 +152,6 @@ target_link_libraries(xrSound
     PRIVATE
     xrCore
     xrMiscMath
-    xrAPI
     xrCDB
     xrMaterialSystem
     Ogg::Ogg

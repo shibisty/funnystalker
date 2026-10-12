@@ -10702,6 +10702,302 @@ net397 (сквозь трупы), экзотика net309, бокс актива
   деревьев/труб при низком солнце (тени каскадов); `dg_fog_density 0.01`, `dg_fog_sun 3` — для наглядности; цена —
   `gpu_cb: cb_fog`.
 
+### net773 — A0: опись модулей и граф проектов; A2: убраны dummy, редактор погоды, xrAPI → xrCore, Discord по ключу
+
+`architecture_plan.md` A0 и A2.
+
+- **A0:** `tools/deps/vcxproj_graph.py` (новый) читает `src/engine.sln` (проекты, папки решения) и `.vcxproj` (тип —
+  с учётом общего `xray_project_configuration.props`, бинарник, `ProjectReference`, число .cpp/.h) → `doc/modules.md`
+  (таблица по папкам решения, граф mermaid, «никто не ссылается») и `tools/deps/out/projects.json`. Перезапускать после
+  правок решения. Граф include'ов и слоёв — прежний `tools/deps/scan_includes.py`.
+- **A2, удалено из решения** (`engine.sln`, копия `engine.sln.bak_net773`; папки — `_to_delete/net773/`):
+  `dummy` (тестовый объект для dumpbin), `xrWeatherEditor` + `xrWeatherEngine` (редактор погоды на C++/CLI, собирался
+  в одной конфигурации), `xrAPI`.
+- **xrAPI → xrCore:** `GEnv` определён в `xrCore/xrAPI.cpp` (vcxproj, filters, CMake); `Include/xrAPI/xrAPI.h` —
+  экспорт по `XRCORE_EXPORTS`. Ссылки на `xrAPI.vcxproj` убраны из 16 проектов, `xrAPI` — из `target_link_libraries`
+  14 CMake-целей, `add_subdirectory(xrAPI)` — из `Layers/CMakeLists.txt`. Не в xrEngine (как было в плане): `GEnv`
+  читают модули ниже движка (xrCore, xrCDB, xrSound, xrMaterialSystem, xrScriptEngine). `xrAPI.dll` в `bin` — старая,
+  больше не грузится.
+- **Discord:** `CApplication::InitializeDiscord` — только по ключу `-discord` (решение 12.10: оставить выключенным).
+- Решение: 45 проектов (было 49), своих 28. Без ссылок на них остались `Common` (utility), `xrPreview`, `xrSdk`
+  (DLL, грузятся хостом/Python) — так и задумано.
+
+### net772 — клиент: `VERIFY(NO_ACTIVE_SLOT != slot)` в `CInventory::ItemFromSlot` из `CActor::net_Import_Base`
+
+Удалённый актёр без оружия в руках: хост пишет активный слот байтом, «нет слота» в CoP — `NO_ACTIVE_SLOT == 0`
+(`xrServerEntities/inventory_space.h`), а не `0xffff`, как считал комментарий в `Actor_Network.cpp`. Проверка ловила
+только `0xff`, ноль уходил в `inventory().Activate(0)` и `ItemFromSlot(0)` — VERIFY. Теперь «нет слота» — `0` или
+`0xff` (старые пакеты) → `SetActiveSlot(NO_ACTIVE_SLOT)`.
+
+### net771 — E6: замки с именем и рангом, lockdep, Tracy, Thread Safety, TSan — блок E закрыт
+
+`architecture_plan.md` E6.
+
+- **`Lock`** (`xrCore/Threading/Lock.{hpp,cpp}`): конструктор `Lock(name = nullptr, rank = LockRank::none,
+  source_location = current())` — без имени в сообщениях место создания (`lock@файл:строка`); `Name()`. Внутри
+  `LockImpl` — имя, ранг, уникальный id (адреса замков повторяются), место. Ветка `CONFIG_PROFILE_LOCKS` (давно не
+  собиралась) из `Lock` убрана, макрос `MUTEX_PROFILE_ID` оставлен под ней.
+- **Lockdep (Debug, не Mixed):** у потока — стек держимых замков (32); перед захватом — пары «держу A — беру B» в общий
+  набор (std::mutex, потоковый кэш известных пар — общий замок только на новой паре); есть обратная пара —
+  `! lock order: inversion - holding 'A', taking 'B'; elsewhere they were taken the other way round - possible
+  deadlock` + 24 кадра стека + самописец, один раз на пару. Ранги: держу ранг ≥ беру — `rank inversion`.
+  `-strict_locks` — FATAL. Повторный вход (замки рекурсивные) и `TryEnter` порядок не проверяют.
+- **Ранги** (`LockRank`): `fs` 300 (`CLocatorAPI::m_auth_lock`) < `spatial` 400 (`ISpatial_DB`) < `log` 1000 (`logCS`;
+  под ним только обратный вызов консоли) < `containers` 1100 (`str_container`, `smem_container` — листья).
+- **Tracy (Mixed с `XR_TRACY`):** именованные замки — `tracy::LockableCtx` (ожидание, захват, кто держит на графике).
+- **Thread Safety** (`xrCore/Threading/ThreadSafety.h`, новый): `XR_CAPABILITY`, `XR_GUARDED_BY`, `XR_REQUIRES`,
+  `XR_ACQUIRE/RELEASE/TRY_ACQUIRE`, `XR_EXCLUDES`… — атрибуты clang, у MSVC пусто. `Lock` — capability «mutex»,
+  `ScopeLock` — scoped (теперь включает `Lock.hpp`). CMake: `-Wthread-safety` для clang (предупреждения).
+- **TSan:** `-DXRAY_USE_TSAN=ON` (`cmake/XRay.Compiler.GNULike.cmake`, вместе с ASan нельзя). Прогон:
+  `cmake -B build-tsan -DXRAY_USE_TSAN=ON -DCMAKE_BUILD_TYPE=Debug && cmake --build build-tsan --target xrTests &&
+  ctest --test-dir build-tsan --output-on-failure`.
+- **xrTests:** `test_threading.cpp` — событие потока в сливе самописца, вложенный вход стража и проверка с другого
+  потока, имя и место замка, `ScopeLock`.
+
+### net770 — E5: проверки владения и фаз (Debug/Mixed)
+
+`architecture_plan.md` E5: чужой поток в чужих данных — FATAL на месте с обоими потоками, а не порча через 200 мс.
+
+- **`xrCore/Threading/Guards.{h,cpp}`** (новые; vcxproj, filters, CMake):
+  - `Threading::ExclusiveGuard` (атомик id потока-владельца + глубина), `XR_EXCLUSIVE(guard, "что")` — участок у одного
+    потока за раз, вложенно можно; второй поток — `FATAL: exclusive section '…' entered by two threads at once` с
+    описанием обоих из реестра (роль, имя, стадия, «для кого») и отметкой в самописце. `XR_ASSERT_FREE(guard, "что")` —
+    только проверка, что участок сейчас не у другого потока.
+  - `XR_ASSERT_MAIN("что")` — `xrJobs::AssertMainThreadStage`.
+  - Фазы: `Threading::RenderPhaseScope` (счётчик), `XR_ASSERT_NOT_DURING_RENDER("что")` — пока идёт стадия `render`
+    (рендер и его задачи обходят мир), мир не пишут. Нарушение — `! phase: … - world write during render (stage, thread)
+    at файл:строка` + 24 кадра стека, один раз на место; `-strict_phase` — FATAL.
+  - В Release и Master Gold макросы пустые; поле `ExclusiveGuard` остаётся (12 байт).
+- **Где стоит:**
+  - `R_dsgraph_structure` (`r__dsgraph_structure.h`, `r__dsgraph_build.cpp`, `r__dsgraph_render*.cpp`): `m_excl` на
+    `insert_*`, `add_*`, `build_subspace`, `render_graph/hud/hud_ui/sorted/emissive/wmarks/distort/lods` — класс
+    ошибки «два каскада солнца в одном контексте» (net763) теперь ловится на входе.
+  - Мир Jolt (`xrPhysics/jolt/JoltWorld.cpp`): `step` — `XR_EXCLUSIVE`; `add_static_mesh/add_static_cached/create_rigid/
+    create_body/destroy_body` — `XR_ASSERT_FREE` (тело посреди шага другим потоком). Запись свойств тел (`set_*`,
+    `add_impulse`) пока не проверяется: из колбэков контактов на потоках шага она бывает законной.
+  - `SpatialBase::spatial_register/unregister/move` (`xrCDB/ISpatial.cpp`) — `XR_ASSERT_NOT_DURING_RENDER`;
+    `CRenderDevice::StageRender` — `RenderPhaseScope`.
+  - `CObjectList::net_Register/net_Unregister` — `XR_ASSERT_MAIN`.
+- Ожидаемо в первых прогонах: строки `! phase:` от мест, которые двигают свет/частицы прямо в рендере (мягко, по одной);
+  их разбираем по одной — законные помечаем, остальные переносим в стадии мира.
+
+### net769 — E4: `-jobs_serial` — все пулы задач в один поток
+
+`architecture_plan.md` E4: бисекция гонок одним ключом — пропал вылет с `-jobs_serial`, значит гонка; не пропал —
+ошибка логики.
+
+- `xrCore/Threading/TaskManager.{hpp,cpp}`: `TaskManager::SetSerial/IsSerial`; при включённом — `SpawnThreads` не
+  создаёт воркеров (в лог: `* jobs: -jobs_serial - all task pools run on the calling thread (no workers)`),
+  `PushTask` сразу выполняет задачу на ставящем потоке (`ExecuteTask`, счётчики прежние, «для кого» — net764).
+- `xrCore/xrCore.cpp`: ключ читается до `SpawnThreads`.
+- Следствия без правок в модулях: `GetWorkersCount() == 1` → `ParallelFor` одним куском, Jolt выбирает
+  однопоточную систему задач (`ph_jolt_threads` < 2), стадии xrJobs без привязки и `seqParallel` — на главном,
+  параллельные фазы рендера (каскады солнца) — по очереди.
+- Не затронуты (не пулы): потоки сети, микшер звука, загрузчики (`-mt_cdb`, прогрев голосов), сторож, SDK.
+
+### net768 — A-Life: «object … is offline, but is on the level» — онлайн откладывается до ухода клиентского двойника
+
+Сервер (Debug ASan, 12.10): `VERIFY2` в `CALifeSwitchManager::try_switch_online` — `ammo_vog-25` (id 10182) офлайн, но
+его объект ещё в `Level().Objects`. A-Life идёт в параллельной стадии; объект только что ушёл в офлайн, уничтожение
+клиентского двойника отложенное (GE_DESTROY в очереди сети / `destroy_queue`), а при длинном кадре (ASan) следующий
+проход A-Life уже возвращал его в онлайн. В Debug — эта проверка, в Release — второй M_SPAWN с тем же id поверх живого.
+
+- `xrGame/alife/alife_switch_manager.cpp`: если двойник на уровне — онлайн откладывается (`return`), в лог один раз:
+  `~ alife: [имя][id] switch online postponed - client object still on the level (destroy pending|not requested yet)`.
+  Держится дольше 10 с — прежний `VERIFY2` с дампом списка объектов (это уже рассинхрон, а не задержка). Учёт —
+  статическая карта id → время первого откладывания (только поток A-Life, чистится при переходе и сверх 256).
+
+### net767 — клиент: `VERIFY(!NET.empty())` в `CAI_Stalker::shedule_Update`
+
+Двойник net763 (там — `CCustomMonster`): у удалённого сталкера очередь `NET` пополняет только `net_Import`, до первого
+пакета она пуста, а расписание успевает вызвать `shedule_Update`. Проверка — `VERIFY(Remote() || !NET.empty())`;
+дальше в функции очередь не читается. Остальные `R_ASSERT(!NET.empty())` — в `net_Export` (только локальный объект
+на сервере), их не трогаем. Найдено по самописцу (net765): `flight_recorder.txt` показал кадр, стадию `seq_early`
+и текст FATAL — без лога клиента. Дампы зависаний другим процессом (net766) у сервера сняты нормально.
+
+### net766 — клиент «зависал на загрузке» из-за сторожа: дамп зависания — другим процессом
+
+Клиент Debug ASan 12.10: загрузка под ASan дала кадр дольше 5 с, сторож снял стеки и начал свой минидамп —
+`hang_20261012-014100.dmp` так и остался 0 байт, игра стояла 10 минут, пока её не закрыли. `MiniDumpWriteDump` своего
+процесса останавливает все потоки и сама берёт замок загрузчика/кучи: если остановленный поток держал его (идёт
+загрузка уровня), запись встаёт навсегда — зависание делает уже сам сторож. Сервер (`-headless`) в тот же момент
+снял дамп нормально.
+
+- **Дамп зависания — отдельным процессом** (`xrCore/CrashReport.cpp`): `CaptureHang` запускает тот же exe с
+  `-xr_dump_process <pid> <full> "<путь>"` и ждёт до 180 с; помощник (`xray::crash::DumpProcessMain`, вызов в начале
+  `WinMain`, движок не поднимается) открывает процесс игры и пишет минидамп через `ReadProcessMemory` — замков игры
+  не трогает. Не вышло — событие без дампа, как раньше. Дамп падения по `-full_memory_dump` (в обработчике Crashpad)
+  не менялся.
+- **Самописец не забивается сторожем** (`FlightRecorder.cpp`): строки лога потока с ролью `watchdog` не пишутся —
+  стеки 15 потоков (сотни строк) вытесняли из 400 событий слива всё полезное (файл 12.10 — только они). У сторожа
+  самописец печатается в лог ДО стеков.
+- **Конверты в `crashdb\local`**: без DSN локальный транспорт кладёт в `*.envelope` копию минидампа (по 140 МБ под
+  ASan, набралось ~1,5 ГБ) — остаются 10 последних, дампов зависаний — 5.
+
+### net765 — E3: самописец (flight recorder) — что делали все потоки перед падением
+
+`architecture_plan.md` E3. Дамп показывает жертву, но не что делали другие потоки за мгновение до вылета.
+
+- **`xrCore/Threading/FlightRecorder.{h,cpp}`** (новые; vcxproj, filters, CMake): у каждого слота реестра потоков —
+  кольцо записей по 96 байт (время `steady_clock`, кадр, id потока, вид, литерал, до 66 символов текста); главный поток —
+  4096 записей, остальные — 1024; кольцо выделяется при первой записи потока и остаётся за слотом. Один писатель —
+  без замков (номер записи в `seq` после заполнения, читатель пропускает недописанные).
+- **Что пишется:** строка лога (`log.cpp`, `AddOne`); работа потока (`Threading::SetCurrentWork` — стадии графа
+  кадра xrJobs); начало кадра (`Threading::SetFrame`); отметки `XR_FLIGHT("...")` / `XR_FLIGHTF("...", fmt, ...)`.
+- **Слив:** `Dump` — слияние колец по времени (последние N событий, без выделений), строки
+  `-12.345 f1234 <id роль 'имя'> <вид> <текст>`. Падение (Crashpad `on_crash`) и зависание (`CaptureHang`) —
+  `crashdb\local\flight_recorder.txt` (вложение, регистрируется при старте, старый удаляется); FATAL/VERIFY по
+  «Отмене» — 60 событий в лог перед дампом; сторож зависаний — 80 в лог; консоль `flight_dump [N]` (по умолчанию 100).
+- **Реестр:** `Threading::DescribeSlotShort(slot, os_id, ...)` — имя потока для строки самописца (если слот уже
+  у другого потока — печатается только id).
+- Включён во всех сборках, `-no_flight` — выключить. Расход: ~0,4 МБ главный + 96 КБ на поток.
+
+### net764 — E0–E2 закрыты: отчёт ASan не «тихий», текст ошибки в окне, «для кого» задача, чистка дампов зависаний
+
+Хвосты `architecture_plan.md` E0–E2.
+
+- **Окно «Fatal error» без причины** (`xrCore/xrDebug.cpp`, `xrDebug::GatherInfo`): после текста ошибки стоял
+  `buffer = assertionInfo;` — стек писался с начала буфера поверх выражения/описания, в окне оставалось одно
+  «stack trace:» (последние скриншоты 11.10 — именно так). Теперь стек — после текста; в лог текст шёл и раньше.
+- **ASan — не «тихий вылет»** (`asan_report`, Debug ASan): ASan завершает процесс сам, без исключения — не было ни окна,
+  ни строки в логе, ни дампа Crashpad. Теперь после записи `asan_report.txt` суть отчёта (вид ошибки, чтение/запись,
+  где адрес, SUMMARY) и путь к полному — через `xrDebug::Fail`: лог, окно со стеком, отмена — дамп Crashpad
+  с текстом (OnFatal) и полным отчётом во вложении. Буфер статический, повтор изнутри не уходит в рекурсию.
+- **«Для кого» задача** (`Threading/ThreadRegistry`, `Task.hpp`, `TaskManager.cpp`): `Task::Data::origin` — слот реестра
+  постановщика (в свободных байтах структуры, `sizeof(Task)` прежний), `PushTask` его ставит, `ExecuteTask` на время
+  выполнения — `Threading::HelpScope`. В описании потоков (отчёт о падении, сторож): `... job 'worker 3' - <- for main
+  'primary' render` (до 3 звеньев, без петель). API: `CurrentThreadSlot`, `SetCurrentHelping`/`CurrentHelping`, `HelpScope`.
+- **Дампы зависаний** (`CrashReport.cpp`, `CaptureHang`): в `crashdb\local` остаются 5 последних `hang_*.dmp`
+  (под ASan каждый ~140 МБ).
+- **BugTrap** остаётся запасным (нет `sentry.dll`, ARM64, `-bugtrap`) — решение записано в E0.
+
+### net763 — Debug ASan: тихие вылеты сервера (spawn registry, A-Life A*), клиент — `CUIFocusSystem::Update` и гонка костей DG в каскадах солнца
+
+**Сервер.** ASan (`crashdb\local\asan_report.txt`): heap-buffer-overflow, чтение 1 байта сразу за 40-байтным `CPatrolPathStorage` в `AssociativeVector::lower_bound` (вызов `patrol_path_exists` из скрипта смарт-зоны при `Spawn_Read`). Причина: компаратор — пустая вторая база `AssociativeVector`, MSVC размещает её по смещению, равному размеру объекта; `std::lower_bound/upper_bound/sort` принимают компаратор по значению и копируют этот «байт» за концом объекта. В обычных сборках безвредно, ASan справедливо ловит. Исправление: в `xrCore/Containers/AssociativeVector.hpp` компаратор передаётся через `std::cref(...)` (lower_bound/upper_bound ×2, оба `std::sort`).
+
+**Клиент.** `CUIFocusSystem::Update` (`xrUICore/ui_focus.cpp`): в обоих циклах после `it = erase(it)` итератор ещё и увеличивался (`++it`) — пропуск элемента и выход за `end()`; в первом цикле, кроме того, разыменовывался результат `erase` (мог быть `end()`) и сравнивался с фокусом не тот элемент. Отладочная CRT ловила «list iterator not dereferencable». Циклы переписаны: `++it` только если элемент не удалён, сброс фокуса проверяет именно удалённое окно.
+
+**Сервер, шаг 2.** `CSE_ALifeObjectPhysic::UPDATE_Read` (`xrServerEntities/xrServer_Objects_ALife.cpp`) читал за концом пакета (`NET_Packet::r`, VERIFY `r_pos <= B.count`): блок поз элементов оболочки (net161) безусловно читался после байта `freezed`, а в update-данных оригинального `all.spawn` и старых сохранений его нет. Теперь блок опционален: при конце пакета — пустой список; при обрезанном блоке — сообщение в лог и пропуск. `UPDATE_Write` не менялся (всегда пишет счётчик, пусть и 0).
+
+**Сервер, шаг 3 (тихий вылет в A-Life, поток задач).** ASan: stack-use-after-scope в `CPathManagerGeneric::get_value` при поиске пути по глобальному графу (`CALifeMonsterDetailPathManager::actualize` → `CGraphEngine::search` → `CAStar::step`). `CVertexManagerFixed::VertexData::index()` возвращал индекс по значению, а `CGenericPathManager::begin(best.index(), ...)` сохранял указатель на аргумент (`best_node_index`) и разыменовывал его на каждом соседе — указатель на уже умерший временный объект. В Release это «работало» случайно (временный объект оставался в регистре/слоте стека). Исправление: `index()` возвращает `const Index&` (как в `vertex_manager_hash_fixed.h`); вершины лежат в фиксированном аллокаторе, ссылка стабильна на время шага.
+
+**Клиент, тихий вылет (тот самый «вылет на каскадах солнца»).** ASan: heap-use-after-free в `CKinematics::dg_bones_frame` (`Layers/xrRender/SkeletonCustom.cpp`): каскады солнца рисуются параллельно (`render_sun::render` → `ParallelFor`), шейдер тени скиннинга DG тоже берёт `sbones_prev_array`/`m_W_prev`, и два потока одновременно обновляли снимок костей одной модели — один делал `m_dg_cur.resize()` (перевыделение), другой копировал из старого буфера. Комментарий «раз в кадр, основной поток» устарел. Исправление: двойная проверка — `m_dg_frame` атомарный (acquire/release), обновление под `std::mutex m_dg_lock`; после обновления снимок до следующего кадра только читается, поэтому `dg_prev_transform` замка не требует.
+
+**Клиент, «invalid comparator».** Отладочная STL (`_Debug_lt_pred` в `std::sort` проходов `mapNormal_T`): `cmp_pass` в `Layers/xrRender/r__dsgraph_render.cpp` — `equal() → false, иначе ssa >= ssa` — не strict weak ordering (при равных ssa `cmp(a,b) == cmp(b,a) == true`, `equal()` ломает транзитивность). В Release `std::sort` с таким предикатом вправе выйти за границы массива (ещё один кандидат на «случайные» вылеты рендера). Теперь: больший ssa первым, при равенстве — по адресу прохода. Унаследовано из оригинального кода; используется и для `matPasses`.
+
+**Клиент (отдельно от сервера), `VERIFY(!NET.empty())` в `CCustomMonster::shedule_Update`.** У удалённого монстра очередь `NET` пополняет только `net_Import`; до первого пакета обновления расписание успевало вызвать `shedule_Update`. `UpdateCL` пустую очередь уже допускал. Теперь проверка — `VERIFY(Remote() || !NET.empty())` (локальному очередь заполняет `net_Spawn`); остальной код функции с пустой очередью безопасен (сжатие — при `size() > 2`, мысль/запись кадра — только у локального).
+
+### net762 — Debug: экран загрузки рисовался на сервере без окна (VERIFY(g_bRendering))
+
+- `VERIFY(g_bRendering)` в `CUIStaticItem::Render` ← прогресс-бар `UILoadingScreen::Draw` ← `IGame_Persistent::LoadDraw` ←
+  `LoadStage` ← `LoadTitle` ← `OnGameStart` (стадия `seq_early`). Окно было от **сервера** (`-headless`), не клиента.
+- Диагностика сначала: `RenderBegin`/`RenderEnd` запоминают поток, стадию (реестр потоков, net758) и кадр;
+  `DescribeRenderingState()` (xrEngine) — в текст `VERIFY2` у `CUIStaticItem::Render`. Второй запуск дал:
+  `g_bRendering=0; this thread … (main, seq_early); last RenderBegin: thread 0 (-) frame 0; last RenderEnd: thread 0 … frame 0`
+  — кадр не открывался ни разу: у сервера без окна `RenderBegin()` отвечает «да», не открывая кадра (net142), и `LoadDraw`
+  рисовал экран загрузки мимо рендера. Гонки нет.
+- Правка (`IGame_Persistent::LoadDraw`): при `isDedicatedServer || g_headless` — только счёт кадра, без рисования.
+  Диагностика `DescribeRenderingState()` остаётся.
+- **Сборка:** xrEngine, xrUICore.
+
+### net761 — Debug, клиент: `isctype.cpp` «c >= -1 && c <= 255»; окна отладочной CRT — через xrDebug
+
+- Клиент Debug ASan 11.10 сразу после инициализации ФС: окно отладочной CRT «Debug Assertion Failed, isctype.cpp line 36,
+  c >= -1 && c <= 255», без стека. Причина — `isspace/tolower/isdigit` от `char`: байт кириллицы (cp1251, ≥ 0x80)
+  становится отрицательным `int`. Release не проверяет и молча читает таблицу по отрицательному индексу.
+- Все 14 таких вызовов в дереве — через `u8`: `xr_ini.cpp` (разбор значений `.ltx`: пробелы после кавычек и разбор чисел —
+  главный подозреваемый, в `.ltx` ЗП русские комментарии и строки), `xr_strlwr` (`xrstring.h`), `xr_strlwr` для
+  `xr_string` (`xrCommon/xr_string.h`), `TiXmlBase::ToLower`, имена текстур в `uber_deffer.cpp`. Затем сервер (перехват уже со стеком): `std::isblank(*string)` в
+  `XMLDocument.cpp: ParseInclude` (строки XML строковой таблицы с кириллицей) — два вызова, тоже через `unsigned char`;
+  других вызовов `is*/to*` от `char` в `src` больше нет.
+- **`xrDebug.cpp`:** в Debug (`_DEBUG`) — `_CrtSetReportHook2`: ошибки и assert отладочной CRT идут через `xrDebug::Fail`
+  (стек в лог, окно движка, отчёт Crashpad) вместо безымянного окна CRT; `_CRT_WARN` — как было.
+- **Сборка:** всё (`xrstring.h`, `xr_string.h` — общие заголовки).
+
+### net760 — Debug ASan, старт: свет внутри глобального CRender брал базу мира до её появления
+
+- `VERIFY(g_pGamePersistent)` в `CRenderDevice::SpatialSpace()` при загрузке `xrRender_GL.dll`: глобальный
+  `RImplementation` (CRender) строится при загрузке DLL → `render_rain` → член `light RainLight` → `light::light()` →
+  `SpatialBase(RHost().SpatialSpace())`, а мира ещё нет. В Release проверки нет — свет хранил ссылку на мусор
+  (`nullptr` + смещение); не падало только потому, что `RainLight` не регистрируется в базе.
+- Правка: `SpatialBase(std::nullptr_t)` (xrCDB) — база задаётся позже; `light` берёт её при первом `set_active(true)`
+  перед `spatial_register()`. Первая находка первого запуска Debug-сборок (VERIFY), не ASan.
+- **Сборка:** xrCDB, рендеры R4 / DG / GL.
+
+### net759 — E2: конфигурация «Debug ASan» (AddressSanitizer)
+
+План — `doc/architecture_plan.md` (E2). Цель — порча памяти в момент записи, а не через сотни миллисекунд у жертвы
+(вылет каскада солнца, net749: буфер `mapNormalItems` перезаписан матрицами).
+
+- **Конфигурация решения `Debug ASan` (x64)** — выбрать в списке конфигураций VS, без переменных окружения (первый
+  вариант через `XR_ASAN=1` не срабатывал — убран). Имя начинается с `Debug`: всё, что проверяет
+  `Configuration.Contains/StartsWith('Debug')` (определения `DEBUG`, отладочная CRT, mimalloc-debug, отладочные AGS/DLSS),
+  работает как в Debug; точные проверки `=='Debug'` в xrRender_R4/DG и xrGame заменены на `StartsWith('Debug')`.
+  Пакеты NuGet (DirectXTex) выбирали отладочные библиотеки только по имени `debug` — `NuGetConfiguration=Debug` для всех
+  `Debug*`. Вывод — `bin\x64\Debug ASan`; SDK видит её среди сборок (`BUILD_CONFIGS`).
+- **`xray_build.props`:** `/fsanitize=address` (линковщик берёт библиотеки ASan сам), `/RTC` выключен, инкрементальная
+  линковка выключена, определение `XR_ASAN`; Externals — без ASan. После сборки xrCore рядом с exe копируются
+  `clang_rt.asan_dynamic-x86_64.dll` / `clang_rt.asan_dbg_dynamic-x86_64.dll` из `VCToolsInstallDir` (нет — предупреждение:
+  нужен компонент VS «C++ AddressSanitizer»).
+- **Куча:** в Debug — `malloc` (`USE_PURE_ALLOC`), её ASan и видит. Не видит: mimalloc (Release) и собственные пулы
+  (`FixedMap`, списки рендера, переиспользующие свой массив).
+- **Аннотации контейнеров STL выключены** (`_DISABLE_VECTOR_ANNOTATION`, `_DISABLE_STRING_ANNOTATION`): первая сборка — LNK2038
+  `annotate_vector`/`annotate_string` «0» против «1» (наши файлы с ASan против Externals и пакетов без него). Теряется только
+  переполнение внутри ёмкости `vector`/`string`; выход за выделенную память и use-after-free ловятся.
+- **Отчёт (`xrDebug.cpp`):** `__asan_set_error_report_callback` — текст отчёта ASan (что, где, стек записи, стек
+  освобождения) пишется без выделений памяти в `asan_report.txt` (при Crashpad — `crashdb\local\`, иначе рабочая
+  папка) и в отладочный вывод, лог сбрасывается; файл — вложение отчёта Crashpad, тег `asan=1`. Затем ASan роняет
+  процесс — дамп Crashpad.
+- **Первый прогон:** клиент на DG с `r2_sun_details_cascades 2`, как при вылете 09.10. Медленнее Debug в 1,5–3 раза.
+- **Сборка:** всё в конфигурации `Debug ASan` (CMake — пока нет).
+
+### net758 — E1: реестр потоков (роль, имя, стадия) — в отчёт о падении и сторож зависаний
+
+План — `doc/architecture_plan.md` (E1).
+
+- **`xrCore/Threading/ThreadRegistry.{h,cpp}`:** у каждого потока — слот (до 128, освободившиеся переиспользуются):
+  id ОС, роль (`main`, `job`, `render`, `sound`, `net`, `loader`, `watchdog`, `host`), имя, «что делает» (литерал).
+  Запись — одно чтение `thread_local` и одна запись атомика, без замков и выделений. `DescribeThreads()` — все живые
+  потоки строками `<id> <роль> '<имя>' <работа>` в готовый буфер (можно из обработчика падения); `DescribeThread(id)`;
+  `Threading::WorkScope`; номер кадра `SetFrame()` (`CRenderDevice::ProcessFrame`).
+- **Кто ставит:** `RunThread/SpawnThread(ThreadRole, имя, …)` — новая перегрузка; `SetCurrentThreadName` пишет имя и в
+  реестр. Главный поток — `main` (`x_ray.cpp`); воркеры `TaskManager` — `job`; стадия xrJobs — работа потока на время
+  стадии (`Graph::RunStage`); сеть (`net-client-recv`, `network-time-sync`, `net-server-recv`) — `net`; `CDB-construction`,
+  прогрев голосов (`voice-warmup`, было безымянное `std::thread`) — `loader`; сторож — `watchdog` (`hang-watchdog`);
+  поток вывода miniaudio — `sound` (`audio-mixer`, через `sound_mixer::on_audio_thread`: микшер собирается и в тестах
+  без движка).
+- **Отчёт Crashpad (`CrashReport.cpp`):** в событие падения — `extra.threads` (все потоки с ролью и стадией), теги
+  `frame`, `crashed_role`, `crashed_work` (стадия упавшего потока). Полный дамп `-full_memory_dump` — вложением того же
+  отчёта. Зависание — `extra.threads` в событии.
+- **Сторож:** строка потока — `! diag.hang: thread <id> '<имя>' [<id> <роль> '<имя>' <стадия>]:`.
+- Попутно: `SetCurrentThreadPriorityLevel` на Windows всегда ставил `TIME_CRITICAL` вместо запрошенного (не вызывается
+  нигде, но исправлено).
+- Проверка: g++ — реестр (4 воркера со стадиями, переиспользование слота, обрезка буфера), `CrashReport.cpp` с
+  заголовками sentry, перегрузки `RunThread`. **Сборка:** всё (`ThreadUtil.h` — в `xrCore.h`).
+
+### net757 — `alife():object(65535)`: 582 тыс. строк ошибки за прогон
+
+- 65535 = 0xFFFF = `ALife::INVALID_OBJECT_ID` — «объекта нет», не переполнение `u16`. У сталкера вне отряда
+  `group_id = 65535`; `xr_conditions.script: target_squad_name` (условие работ смартов, у каждого NPC) зовёт
+  `alife():object(obj.group_id)` и проверяет `nil` — логика верная, но движок на каждый такой вызов писал
+  `! alife():object(id): invalid id[65535]` + стек Lua в 10 строк: 582 363 раза за прогон 10.10, лог 718 МБ.
+- Движок (`alife_simulator_script.cpp`): стек — только у первого вызова, дальше счёт `~ alife():object(65535): N calls`
+  раз в 10 000. Возврат по-прежнему `nil`.
+- Скрипт: `target_squad_name` не зовёт `alife():object` при `group_id == 65535` (`res/games/cop/fixes`, в игре —
+  копия до правки `.bak_net757`).
+- **Сборка:** xrGame.
+
+### net756 — FATAL сервера: командир патруля вне уровня (xr_reach_task.script)
+
+- Прогон 10.10 (сервер `-headless`, сборка Release от 09.10 — ещё с BugTrap): `xr_reach_task.script:181: attempt to
+  index local 'commander' (a nil value)` ← `soldier_execute` ← планировщик. `PatrolManager:get_npc_command`: командир
+  отряда в списке патруля, его объекта на уровне нет; проверка на `nil` есть, но `abort()` в `_g.script` ЗП пустой.
+- Правка: при `commander == nil` — то же, что без командира (`npc:level_vertex_id(), npc:direction()`). Файл —
+  `res/games/cop/fixes/gamedata/scripts/xr_reach_task.script` и в игре (`gamedata/scripts`, копия до правки —
+  `.bak_net756`); описание — `res/games/cop/README.md`.
+- Рядом в логе — тысячи `alife():object(id): invalid id[65535]` из `xr_conditions.script:995` (условие с пустым id) —
+  шум, не причина. **Сборка:** не нужна.
+
 ### net755 — папки решения по слоям (A1); отчёты о падениях: sentry-native + Crashpad (E0)
 
 План — `doc/architecture_plan.md` (решения 10.10: префикс `xr`, имена DLL прежние, Crashpad «как можно полнее»).

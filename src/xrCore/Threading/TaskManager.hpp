@@ -36,6 +36,9 @@ private:
     std::atomic_bool shouldPause{};
     std::atomic_bool shouldStop{};
 
+    // net769 (E4): -jobs_serial - пулы в один поток: задача выполняется сразу в PushTask, воркеров нет
+    inline static bool s_serial{};
+
 private:
     ICN void TaskWorkerStart();
 
@@ -96,6 +99,10 @@ public:
     }
 
 public:
+    // net769 (E4): до SpawnThreads (xrCore::Initialize по -jobs_serial)
+    static void SetSerial(bool serial) noexcept { s_serial = serial; }
+    [[nodiscard]] static bool IsSerial() noexcept { return s_serial; }
+
     void Wait(const Task& task, bool updateSystemEvents = false) const;
     bool ExecuteOneTask() const;
 

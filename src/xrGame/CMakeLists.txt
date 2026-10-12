@@ -2335,7 +2335,6 @@ target_link_libraries(xrGame
     xrMaterialSystem
     xrMiscMath
     xrImGui
-    xrAPI
     xrAICore
     xrUICore
     xrSound

@@ -476,7 +476,7 @@ bool IPureClient::Connect(pcstr options)
 
         m_net_thread_run = true;
         m_net_thread_alive = true;
-        Threading::SpawnThread("net-client-recv", [this]
+        Threading::SpawnThread(Threading::ThreadRole::net, "net-client-recv", [this]
         {
             net_Thread();
         });
@@ -807,7 +807,7 @@ void IPureClient::net_Syncronize()
     net_Syncronised = false;
     net_DeltaArray.clear();
 
-    Threading::SpawnThread("network-time-sync", [this]
+    Threading::SpawnThread(Threading::ThreadRole::net, "network-time-sync", [this]
     {
         Sync_Thread();
     });

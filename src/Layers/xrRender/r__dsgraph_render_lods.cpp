@@ -17,6 +17,7 @@ template <class T> IC bool cmp_first_h(const T &lhs, const T &rhs) { return (lhs
 
 void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
 {
+    XR_EXCLUSIVE(m_excl, "render context: render_lods"); // net770 (E5)
     ZoneScoped;
     PIX_EVENT_CTX(cmd_list, dsgraph_render_lods);
     RPHASE_CENSUS_DRAW("lods", cmd_list); // net335, net336: + вызовы

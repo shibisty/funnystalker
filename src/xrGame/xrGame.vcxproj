@@ -1741,8 +1741,8 @@
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="ai\monsters\rats\ai_rat_templates.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)'=='Debug'">stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderOutputFile Condition="'$(Configuration)'=='Debug'">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="$(Configuration.StartsWith('Debug'))">stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="$(Configuration.StartsWith('Debug'))">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="ai\monsters\rats\rat_state_activation.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -1825,8 +1825,8 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="debug\ai\ai_debug_variables.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)'=='Debug'">stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderOutputFile Condition="'$(Configuration)'=='Debug'">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
+      <PrecompiledHeaderFile Condition="$(Configuration.StartsWith('Debug'))">stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="$(Configuration.StartsWith('Debug'))">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="objects\base\ai_obstacle.cpp" />
     <ClCompile Include="gameplay\dialogs\AI_PhraseDialogManager.cpp" />
@@ -2275,7 +2275,7 @@
     <ClCompile Include="level\Level_input.cpp" />
     <ClCompile Include="level\network\Level_load.cpp" />
     <ClCompile Include="level\level_map_locations.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="$(Configuration.StartsWith('Debug')) and '$(Platform)'=='x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="level\network\Level_network.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
@@ -3183,9 +3183,6 @@
     <ClCompile Include="items\artefacts\ZudaArtifact.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">
-      <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>
-    </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrNetServer\xrNetServer.vcxproj">
       <Project>{435bac9a-b225-457d-ab40-c9bd0cc8838c}</Project>
     </ProjectReference>

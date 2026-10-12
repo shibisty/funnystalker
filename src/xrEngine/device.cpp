@@ -6,6 +6,7 @@
 
 #include "xrCore/FS_impl.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Threading/Guards.h" // net770 (E5)
 
 #include "XR_IOConsole.h"
 #include "xr_input.h"
@@ -21,6 +22,46 @@ ENGINE_API CRenderDevice Device;
 ENGINE_API CLoadScreenRenderer load_screen_renderer;
 
 ENGINE_API bool g_bRendering = false;
+
+// net762: кто последним открыл и закрыл кадр рендера (RenderBegin / RenderEnd) - поток и его стадия из реестра
+// потоков. VERIFY(g_bRendering) в UI (Debug, 11.10: клиент, экран загрузки из seq_early) - с этим описанием
+// видно, не закрыл ли кадр другой поток посреди рисования.
+namespace
+{
+struct RenderMark
+{
+    std::atomic<unsigned> thread{ 0 };
+    std::atomic<const char*> work{ nullptr };
+    std::atomic<u32> frame{ 0 };
+    void set() noexcept
+    {
+#if defined(XR_PLATFORM_WINDOWS)
+        thread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+#endif
+        work.store(Threading::CurrentWork(), std::memory_order_relaxed);
+        frame.store(Device.dwFrame, std::memory_order_relaxed);
+    }
+};
+RenderMark s_render_begin, s_render_end;
+} // namespace
+
+ENGINE_API pcstr DescribeRenderingState()
+{
+    static thread_local string512 text;
+    const pcstr wb = s_render_begin.work.load(std::memory_order_relaxed);
+    const pcstr we = s_render_end.work.load(std::memory_order_relaxed);
+    unsigned self = 0;
+#if defined(XR_PLATFORM_WINDOWS)
+    self = GetCurrentThreadId();
+#endif
+    const pcstr wself = Threading::CurrentWork();
+    xr_sprintf(text, "g_bRendering=%d; this thread %u (%s, %s); last RenderBegin: thread %u (%s) frame %u; "
+        "last RenderEnd: thread %u (%s) frame %u; now frame %u", g_bRendering ? 1 : 0, self,
+        Threading::RoleName(Threading::CurrentThreadRole()), wself ? wself : "-",
+        s_render_begin.thread.load(), wb ? wb : "-", s_render_begin.frame.load(),
+        s_render_end.thread.load(), we ? we : "-", s_render_end.frame.load(), Device.dwFrame);
+    return text;
+}
 
 ENGINE_API bool g_bBenchmark = false;
 string512 g_sBenchmarkName;
@@ -64,6 +105,7 @@ bool CRenderDevice::RenderBegin()
     }
     GEnv.Render->Begin();
     g_bRendering = true;
+    s_render_begin.set(); // net762
 
     return true;
 }
@@ -104,6 +146,7 @@ void CRenderDevice::RenderEnd(void)
     }
     // end scene
     g_bRendering = false;
+    s_render_end.set(); // net762
     GEnv.Render->End();
 
     vCameraPositionSaved = vCameraPosition;
@@ -497,6 +540,7 @@ void CRenderDevice::StageParticles(void* self)
 void CRenderDevice::StageRender(void* self)
 {
     frame_census::set_section("render"); // net400 (T0): что рендер читает из игры и пишет сам
+    Threading::RenderPhaseScope render_phase; // net770 (E5): мир в эту стадию не пишут (XR_ASSERT_NOT_DURING_RENDER)
     static_cast<CRenderDevice*>(self)->DoRender();
     frame_census::set_section("other");
 }
@@ -559,6 +603,7 @@ void CRenderDevice::BuildFrameGraph()
 void CRenderDevice::ProcessFrame()
 {
     ZoneScoped;
+    Threading::SetFrame(dwFrame); // net758: номер кадра - в реестр потоков (отчёт о падении)
 
     // Apply a pending runtime renderer switch at the frame boundary, before any
     // rendering for this frame starts (the swap tears down and rebuilds the

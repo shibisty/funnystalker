@@ -50,7 +50,7 @@ void enqueue(std::function<void()> job)
         if (!s_started)
         {
             s_started = true;
-            std::thread(worker).detach();
+            Threading::SpawnThread(Threading::ThreadRole::loader, "voice-warmup", [] { worker(); }); // net758: было безымянное std::thread
         }
     }
     s_cv.notify_one();

@@ -407,7 +407,6 @@ target_include_directories(xrRender_GL
 
 target_link_libraries(xrRender_GL
     PRIVATE
-    xrAPI
     xrCDB
     xrCore
     xrAnimation # net231

@@ -17,6 +17,7 @@
 
 #include "Task.hpp"
 #include "TaskManager.hpp"
+#include "ThreadRegistry.h" // net764
 
 #include "ScopeLock.hpp"
 
@@ -155,6 +156,13 @@ void TaskManager::SpawnThreads()
 {
     ZoneScoped;
 
+    // net769 (E4): -jobs_serial - без воркеров: GetWorkersCount() == 1, ParallelFor - одним куском,
+    // Jolt - одним потоком (ph_jolt_threads < 2), задачи выполняет тот, кто их ставит (PushTask)
+    if (s_serial)
+    {
+        Msg("* jobs: -jobs_serial - all task pools run on the calling thread (no workers)");
+        return;
+    }
     const u32 threads = workers.capacity() - OTHER_THREADS_COUNT;
     workerThreads.reserve(threads);
 
@@ -234,6 +242,7 @@ void TaskManager::SetThreadStatus(bool active) noexcept
 
 void TaskManager::TaskWorkerStart()
 {
+    Threading::SetCurrentThreadRole(Threading::ThreadRole::job); // net758
     RegisterThisThreadAsWorker();
     SetThreadStatus(true);
 
@@ -297,6 +306,13 @@ Task* TaskManager::AllocateTask() noexcept
 
 void TaskManager::PushTask(Task& task) noexcept
 {
+    task.m_data.origin = Threading::CurrentThreadSlot(); // net764: кто поставил - в реестр на время выполнения
+    if (s_serial) // net769 (E4): сразу и здесь же - пропал вылет с этим ключом, значит это гонка
+    {
+        ++s_tl_worker.pushedTasks;
+        ExecuteTask(task);
+        return;
+    }
     s_tl_worker.push(&task);
     newWorkArrived.Set();
     ++s_tl_worker.pushedTasks;
@@ -304,6 +320,9 @@ void TaskManager::PushTask(Task& task) noexcept
 
 void TaskManager::ExecuteTask(Task& task)
 {
+    // net764 (E1): воркер «помогает» постановщику - в отчёте о падении и у сторожа видно, для какой стадии задача
+    const unsigned char origin = task.m_data.origin;
+    Threading::HelpScope help(origin == Threading::CurrentThreadSlot() ? Threading::no_thread_slot : origin);
     task();
     ++s_tl_worker.finishedTasks;
 }

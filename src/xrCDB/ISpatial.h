@@ -161,6 +161,9 @@ public:
     virtual IRenderable* dcast_Renderable() override { return nullptr; }
     virtual IRender_Light* dcast_Light() override { return nullptr; }
     SpatialBase(ISpatial_DB& space);
+    // net760: база ещё не известна (объект создан до мира, например свет внутри глобального CRender) -
+    // задать spatial.space до spatial_register()
+    explicit SpatialBase(std::nullptr_t);
     virtual ~SpatialBase();
 };
 

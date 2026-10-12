@@ -7,6 +7,7 @@
 #include "log.h"
 #include "Threading/ScopeLock.hpp"
 #include "CrashReport.h" // net755: sentry-native + Crashpad
+#include "Threading/FlightRecorder.h" // net765
 
 #include <SDL.h>
 
@@ -39,6 +40,113 @@
 #           define PTRACE_DETACH PT_DETACH
 #       endif
 #   endif
+#endif
+
+// net759 (E2): сборка с AddressSanitizer (XR_ASAN=1). Отчёт ASan (что испорчено, стек записи, стек освобождения) -
+// файлом asan_report.txt (рядом с отчётами Crashpad или в рабочей папке) и в отладочный вывод; файл - вложением
+// отчёта Crashpad, сам процесс после отчёта ASan падает (дамп). Пишем без выделений памяти: ошибка могла случиться
+// внутри аллокатора.
+#if defined(XR_ASAN) && defined(XR_PLATFORM_WINDOWS) && __has_include(<sanitizer/asan_interface.h>)
+#   include <sanitizer/asan_interface.h>
+#   define XR_ASAN_HOOKS
+bool TryFlushLog(); // log.cpp
+namespace
+{
+char s_asan_report_path[MAX_PATH * 2]{};
+
+void asan_report(const char* text)
+{
+    OutputDebugStringA(text);
+    const HANDLE file = CreateFileA(s_asan_report_path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        DWORD written = 0;
+        WriteFile(file, text, DWORD(strlen(text)), &written, nullptr);
+        CloseHandle(file);
+    }
+    TryFlushLog();
+
+    // net764 (E2, хвост): ASan завершает процесс сам, без исключения - Crashpad дампа не снимал, окна не было,
+    // в логе пусто («тихий вылет», причину приходилось искать в asan_report.txt). Теперь - как VERIFY: суть
+    // отчёта (вид ошибки, чтение/запись, SUMMARY) в лог и в окно «Fatal error» со стеком, отмена - дамп Crashpad
+    // с этим текстом и полным отчётом во вложении. Буфер статический: куча может быть испорчена.
+    static bool inside = false;
+    if (inside)
+        return;
+    inside = true;
+    static char brief[2048];
+    size_t len = 0;
+    auto take = [&](const char* line, const char* end) {
+        while (line < end && (*line == ' ' || *line == '='))
+            ++line;
+        while (line < end && len + 2 < sizeof(brief))
+            brief[len++] = *line++;
+        if (len + 1 < sizeof(brief))
+            brief[len++] = '\n';
+    };
+    for (const char* line = text; line && *line;)
+    {
+        const char* end = strchr(line, '\n');
+        if (!end)
+            end = line + strlen(line);
+        const size_t n = size_t(end - line);
+        auto has = [&](const char* what) {
+            const size_t w = strlen(what);
+            for (size_t i = 0; i + w <= n; ++i)
+                if (!strncmp(line + i, what, w))
+                    return true;
+            return false;
+        };
+        if (has("ERROR: AddressSanitizer") || has("READ of size") || has("WRITE of size") || has("SUMMARY:") ||
+            has(" is located "))
+            take(line, end);
+        line = *end ? end + 1 : end;
+    }
+    xr_sprintf(brief + len, sizeof(brief) - len, "\nfull report (alloc/free stacks): %s\n"
+        "the process exits after this dialog in any case", s_asan_report_path);
+    bool ignoreAlways = false;
+    xrDebug::Fail(ignoreAlways, DEBUG_INFO, "AddressSanitizer", brief);
+}
+
+void install_asan_hooks()
+{
+    if (xray::crash::Active())
+        xr_sprintf(s_asan_report_path, "%s%slocal%sasan_report.txt", xray::crash::DatabasePath(), DELIMITER, DELIMITER);
+    else
+        xr_strcpy(s_asan_report_path, "asan_report.txt");
+    DeleteFileA(s_asan_report_path); // старый отчёт не должен уйти с новым падением
+    xray::crash::AttachFile(s_asan_report_path); // файла ещё нет - Crashpad возьмёт, если появится
+    xray::crash::SetTag("asan", "1");
+    __asan_set_error_report_callback(asan_report);
+}
+} // namespace
+#endif
+
+// net761: отладочная CRT (Debug) - свои окна «Debug Assertion Failed» без стека и без лога (isctype.cpp:
+// c >= -1 && c <= 255 у клиента 11.10). Перехват: такое сообщение идёт через xrDebug::Fail - стек в лог, окно движка,
+// отчёт Crashpad. Предупреждения (_CRT_WARN) - как раньше.
+#if defined(XR_PLATFORM_WINDOWS) && defined(_DEBUG)
+#   include <crtdbg.h>
+namespace
+{
+int __cdecl crt_report_hook(int type, char* message, int* return_value)
+{
+    if (type == _CRT_WARN)
+        return FALSE;
+    static thread_local bool inside = false;
+    if (inside)
+        return FALSE; // повтор изнутри Fail - стандартное окно CRT
+    inside = true;
+    bool ignoreAlways = false;
+    xrDebug::Fail(ignoreAlways, DEBUG_INFO, "CRT debug assertion", message ? message : "");
+    inside = false;
+    if (return_value)
+        *return_value = 0; // не звать отладчик из CRT: Fail уже решил (продолжить или упасть)
+    return TRUE;
+}
+} // namespace
+#   define XR_CRT_REPORT_HOOK
 #endif
 
 constexpr SDL_MessageBoxButtonData buttons[] =
@@ -241,7 +349,9 @@ void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLoca
     Log(assertionInfo);
     FlushLog();
 
-    buffer = assertionInfo;
+    // net764: стек - ПОСЛЕ текста ошибки. Здесь было "buffer = assertionInfo;": стек писался с начала буфера
+    // поверх выражения и описания, и в окне «Fatal error» оставалось одно "stack trace:" без причины
+    // (в лог текст попадал - Log выше)
 #if defined(XR_PLATFORM_WINDOWS)
     // Polarity now matches the flag's own name, and matches how the very same
     // flag is used for hardware exceptions further down this file: there the
@@ -345,6 +455,8 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
         case AssertionResult::abort:
             [[fallthrough]];
         default:
+            // net765 (E3): что делали все потоки перед ошибкой - в лог (полный самописец - вложением отчёта)
+            xray::flight::DumpToLog(60);
             xray::crash::OnFatal(assertionInfo); // net755: текст ошибки - в отчёт Crashpad этого же падения
 #ifdef USE_BUG_TRAP
             if (!xray::crash::Active())
@@ -474,6 +586,7 @@ void WINAPI xrDebug::PreErrorHandler(INT_PTR)
 
 void xrDebug::SetupExceptionHandler()
 {
+    xray::flight::Initialize(s_commandLine); // net765 (E3): -no_flight
     // net755 (E0): Crashpad (отдельный процесс) - основной; BugTrap - если sentry.dll нет или ключ -bugtrap
     if (xray::crash::Initialize(s_commandLine))
     {
@@ -831,6 +944,12 @@ void xrDebug::Initialize(pcstr commandLine, bool installProcessWideHandlers /*= 
 
     SetupExceptionHandler();
     OnThreadSpawn(); // net755: std::terminate - уже с учётом Crashpad
+#ifdef XR_ASAN_HOOKS
+    install_asan_hooks(); // net759
+#endif
+#ifdef XR_CRT_REPORT_HOOK
+    _CrtSetReportHook2(_CRT_RPTHOOK_INSTALL, crt_report_hook); // net761
+#endif
     // exception handler to all "unhandled" exceptions
 #if defined(XR_PLATFORM_WINDOWS)
     PrevFilter = SetUnhandledExceptionFilter(UnhandledFilter);
@@ -842,6 +961,10 @@ void xrDebug::Finalize()
     OnThreadExit();
     if (s_installedProcessWideHandlers)
         xray::crash::Shutdown(); // net755
+#ifdef XR_CRT_REPORT_HOOK
+    if (s_installedProcessWideHandlers)
+        _CrtSetReportHook2(_CRT_RPTHOOK_REMOVE, crt_report_hook); // net761
+#endif
     SDL_SetAssertionHandler(nullptr, nullptr);
 #if defined(XR_PLATFORM_WINDOWS)
     // Only undo what we installed - in hosted mode the filter belongs to the host.

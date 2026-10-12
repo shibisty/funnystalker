@@ -384,7 +384,7 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
 
         m_net_thread_run = true;
         m_net_thread_alive = true;
-        Threading::SpawnThread("net-server-recv", [this]
+        Threading::SpawnThread(Threading::ThreadRole::net, "net-server-recv", [this]
         {
             net_Thread();
         });

@@ -343,7 +343,10 @@ void CCustomMonster::shedule_Update(u32 DT)
     // Queue shrink
     VERIFY(_valid(Position()));
     u32 dwTimeCL = Level().timeServer() - net_interpolation_delay();
-    VERIFY(!NET.empty());
+    // net763: у удалённого (клиент отдельно от сервера) NET пополняет только net_Import - до первого
+    // пакета он пуст; UpdateCL это уже допускает, здесь был VERIFY(!NET.empty()). Локальному NET
+    // заполняет net_Spawn, так что для него условие по-прежнему проверяется
+    VERIFY(Remote() || !NET.empty());
     while ((NET.size() > 2) && (NET[1].dwTimeStamp < dwTimeCL))
         NET.pop_front();
 

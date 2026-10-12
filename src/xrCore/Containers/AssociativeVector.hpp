@@ -122,7 +122,7 @@ IC _associative_vector::AssociativeVector(
     TIterator first, TIterator last, const key_compare& predicate, const allocator_type& allocator)
     : inherited(first, last), TComparer(predicate)
 {
-    std::sort(begin(), end(), static_cast<TComparer&>(*this));
+    std::sort(begin(), end(), std::cref(static_cast<const TComparer&>(*this)));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -235,7 +235,7 @@ IC typename _associative_vector::iterator _associative_vector::lower_bound(const
 {
     actualize();
     TComparer& self_ = *this;
-    return std::lower_bound(begin(), end(), key, self_);
+    return std::lower_bound(begin(), end(), key, std::cref(self_));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -243,7 +243,7 @@ IC typename _associative_vector::const_iterator _associative_vector::lower_bound
 {
     actualize();
     const TComparer& self_ = *this;
-    return std::lower_bound(begin(), end(), key, self_);
+    return std::lower_bound(begin(), end(), key, std::cref(self_));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -251,7 +251,7 @@ IC typename _associative_vector::iterator _associative_vector::upper_bound(const
 {
     actualize();
     TComparer& self_ = *this;
-    return std::upper_bound(begin(), end(), key, self_);
+    return std::upper_bound(begin(), end(), key, std::cref(self_));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -259,7 +259,7 @@ IC typename _associative_vector::const_iterator _associative_vector::upper_bound
 {
     actualize();
     const TComparer& self_ = *this;
-    return std::upper_bound(begin(), end(), key, self_);
+    return std::upper_bound(begin(), end(), key, std::cref(self_));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -300,7 +300,7 @@ IC void _associative_vector::insert(TIterator first, TIterator last)
         return;
     }
     inherited::insert(end(), first, last);
-    std::sort(begin(), end(), static_cast<TComparer&>(*this));
+    std::sort(begin(), end(), std::cref(static_cast<const TComparer&>(*this)));
 }
 
 TEMPLATE_SPECIALIZATION

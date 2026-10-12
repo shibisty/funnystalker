@@ -30,7 +30,6 @@ target_link_libraries(xrRenderPC_R4
     xrCDB
     xrParticles
     xrScriptEngine
-    xrAPI
     xrMiscMath
 )
 

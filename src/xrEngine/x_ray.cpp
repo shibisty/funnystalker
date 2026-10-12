@@ -219,6 +219,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererMo
 {
     TracySetProgramName("OpenXRay");
     Threading::SetCurrentThreadName("Primary thread");
+    Threading::SetCurrentThreadRole(Threading::ThreadRole::primary); // net758
     FrameMarkStart(FRAME_MARK_APPLICATION_STARTUP);
 
     if (strstr(commandLine, "-dedicated"))
@@ -591,6 +592,9 @@ void CApplication::HideSplash()
 void CApplication::InitializeDiscord()
 {
 #ifdef USE_DISCORD_INTEGRATION
+    // net773 (A2): статус в Discord - только по ключу -discord (решение 12.10: оставить, но выключено по умолчанию)
+    if (!strstr(Core.Params, "-discord"))
+        return;
     ZoneScoped;
     discord::Core* core;
     discord::Core::Create(DISCORD_APP_ID, discord::CreateFlags::NoRequireDiscord, &core);

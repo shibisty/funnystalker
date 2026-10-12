@@ -2,6 +2,7 @@
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "JoltWorld.h"
+#include "xrCore/Threading/Guards.h" // net770 (E5)
 
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
@@ -660,6 +661,7 @@ public:
     BodyId add_static_mesh(const Fvector* verts, u32 vert_count, const u32* indices, const u16* materials,
         u32 tri_count, const u32* tri_user) override
     {
+        XR_ASSERT_FREE(m_excl, "jolt add_static_mesh during step on another thread"); // net770 (E5)
         MeshShapeSettings settings;
         settings.mTriangleVertices.resize(vert_count);
         for (u32 i = 0; i < vert_count; ++i)
@@ -714,6 +716,7 @@ public:
 
     BodyId add_static_cached(const void* data, size_t size) override
     {
+        XR_ASSERT_FREE(m_excl, "jolt add_static_cached during step on another thread"); // net770 (E5)
         MemoryStreamIn stream(data, size);
         u32 magic{}, format{}, version{}, count{};
         stream.Read(magic);
@@ -773,6 +776,7 @@ public:
 
     BodyId create_rigid(const RigidDesc& desc) override
     {
+        XR_ASSERT_FREE(m_excl, "jolt create_rigid during step on another thread"); // net770 (E5)
         if (desc.shapes.empty())
             return {};
         const PhysicsMaterial* mtl = material(desc.material);
@@ -830,6 +834,7 @@ public:
 
     BodyId create_body(const BodyDesc& desc) override
     {
+        XR_ASSERT_FREE(m_excl, "jolt create_body during step on another thread"); // net770 (E5)
         const PhysicsMaterial* mtl = material(desc.material);
         ShapeSettings::ShapeResult shape;
         switch (desc.shape)
@@ -878,6 +883,7 @@ public:
 
     void destroy_body(BodyId id) override
     {
+        XR_ASSERT_FREE(m_excl, "jolt destroy_body during step on another thread"); // net770 (E5)
         if (!id.valid() || id.value >= m_bodies.size() || m_bodies[id.value].IsInvalid())
             return;
         BodyInterface& bi = m_system.GetBodyInterface();
@@ -901,6 +907,7 @@ public:
 
     void step(float dt) override
     {
+        XR_EXCLUSIVE(m_excl, "jolt step"); // net770 (E5)
         m_contact_events.store(0, std::memory_order_relaxed);
         const auto t0 = std::chrono::steady_clock::now();
         const u32 active = m_system.GetNumActiveBodies(EBodyType::RigidBody);
@@ -1886,6 +1893,8 @@ private:
     }
 
     JoltInit m_init; // первым: разрушается последним
+    // net770 (E5): шаг держит мир; добавить/убрать тело другим потоком посреди шага - FATAL с обоими потоками
+    Threading::ExclusiveGuard m_excl;
     BPLayerInterface m_bp_layers;
     ObjectVsBPFilter m_object_vs_bp;
     ObjectPairFilter m_pair_filter;

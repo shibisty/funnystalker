@@ -6,6 +6,7 @@
 
 #include "xrCore/Debug/StackTrace.h"
 #include "xrCore/CrashReport.h" // net755
+#include "xrCore/Threading/FlightRecorder.h" // net765
 
 #include <atomic>
 #include <thread>
@@ -89,7 +90,11 @@ void dump_other_threads(DWORD main_id)
         if (!got)
             continue;
         const xr_vector<xr_string> frames = BuildStackTrace(&ctx, 48);
-        Msg("! diag.hang: thread %u '%s':", u32(id), name);
+        string256 info{}; // net758: роль и работа из реестра потоков
+        if (Threading::DescribeThread(id, info, sizeof(info)))
+            Msg("! diag.hang: thread %u '%s' [%s]:", u32(id), name, info);
+        else
+            Msg("! diag.hang: thread %u '%s':", u32(id), name);
         for (const xr_string& f : frames)
             Msg("  %s", f.c_str());
     }
@@ -122,6 +127,12 @@ void watch(HANDLE main_thread, u32 threshold)
         if ((dumps_for_frame == 0 && stuck >= threshold) || (dumps_for_frame == 1 && stuck >= 3 * threshold))
         {
             ++dumps_for_frame;
+            if (dumps_for_frame == 1)
+            {
+                // net765/net766 (E3): что делали потоки до зависания - в лог первым делом (до стеков)
+                Msg("! diag.hang: flight recorder (last 80 events):");
+                xray::flight::DumpToLog(80);
+            }
             dump_main_thread(main_thread, frame, stuck);
             // net490: при первом срабатывании - и все остальные потоки (второе - только главный: сдвинулся ли)
             if (dumps_for_frame == 1 && !strstr(Core.Params, "-hang_main_only"))
@@ -154,6 +165,8 @@ void arm()
     std::thread(
         [main_thread, threshold]
         {
+            Threading::SetCurrentThreadRole(Threading::ThreadRole::watchdog); // net758
+            Threading::SetCurrentThreadName("hang-watchdog");
             watch(main_thread, threshold);
         })
         .detach();

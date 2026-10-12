@@ -14,7 +14,7 @@ XRCORE_API str_container* g_pStringContainer = nullptr;
 
 struct str_container_impl
 {
-    Lock cs;
+    Lock cs{ "str_container", LockRank::containers }; // net771 (E6)
     static constexpr size_t buffer_size = 1024u * 256u;
     str_value* buffer[buffer_size];
     int num_docs;

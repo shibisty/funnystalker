@@ -34,6 +34,12 @@ XRCORE_API void OnLogLine(pcstr line);
 // R_ASSERT / FATAL перед падением: текст ошибки - в отчёт того же падения (одно событие, не два)
 XRCORE_API void OnFatal(pcstr text);
 
-// Зависание (сторож): минидамп всех потоков без падения + событие с причиной
+// Зависание (сторож): минидамп всех потоков без падения + событие с причиной.
+// net766: дамп снимает отдельный процесс (тот же exe с -xr_dump_process) - см. DumpProcessMain
 XRCORE_API void CaptureHang(pcstr reason);
+
+#if defined(XR_PLATFORM_WINDOWS)
+// net766: режим помощника - зовётся из WinMain до движка, если в командной строке есть -xr_dump_process
+XRCORE_API int DumpProcessMain(pcstr commandLine);
+#endif
 } // namespace xray::crash

@@ -282,6 +282,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         Msg("\ncommand line %s\n", Params);
         _initialize_cpu();
         TaskScheduler = xr_make_unique<TaskManager>();
+        TaskManager::SetSerial(strstr(Params, "-jobs_serial") != nullptr); // net769 (E4)
         TaskScheduler->SpawnThreads();
         // xrDebug::Initialize ();
 

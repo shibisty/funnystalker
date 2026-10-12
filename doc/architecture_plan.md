@@ -5,6 +5,13 @@
 Связанные планы: `threads_plan.md` (T0–T6), `render_plan.md` (hot switch H1–H4), `physics_plan.md`,
 `sound_plan.md`, `ui_plan.md`.
 
+**Решения (10.10):** имена — с префиксом `xr` (`xrEngine.Render.DG`); имена DLL не меняются (A7 снят);
+отчёты о падениях — sentry-native с Crashpad, «чем полнее, тем лучше» (E0 — net755).
+
+**Статус:** A1 — net755 (папки решения); **E0–E2 закрыты** (net755–net764): Crashpad проверен на Windows,
+реестр потоков с «для кого» у задач, конфигурация `Debug ASan` нашла пять ошибок (net760–net763), отчёт ASan —
+окном и дампом. E3 — net765 (самописец), E4 — net769 (`-jobs_serial`), E5 — net770 (владение и фазы), E6 — net771 (`Lock` с именем и рангом, lockdep, Tracy, Thread Safety, TSan): **блок E закрыт**. A0, A2 — net773 (опись `doc/modules.md`, убраны dummy, редактор погоды, xrAPI → xrCore, Discord по ключу). Дальше — A3.
+
 ## A. Слои и модули
 
 ### A.1 Что есть сейчас (снято с `src/engine.sln` и папок)
@@ -12,7 +19,7 @@
 | Сейчас | Что это на деле |
 |---|---|
 | `Include/xrRender`, `Include/xrEngine`, `Include/xrAPI`, `Include/editor` | интерфейсы между модулями (заголовки) |
-| `Layers/xrAPI` (проект `xrAPI`) | одна глобальная структура `GEnv` (указатели на Render, Sound, UI, ScriptEngine…). Он один; «несколько xrAPI» — это проект `Layers/xrAPI` плюс заголовок `Include/xrAPI/xrAPI.h` |
+| `Layers/xrAPI` (проект `xrAPI`) | одна глобальная структура `GEnv` (указатели на Render, Sound, UI, ScriptEngine…). Он один; «несколько xrAPI» — это проект `Layers/xrAPI` плюс заголовок `Include/xrAPI/xrAPI.h`. net773: проекта больше нет, `GEnv` — в xrCore |
 | `Layers/xrRender` (305 файлов), `Layers/xrRender_R2` (35), `Layers/xrRenderDX11` (51), `Layers/xrRenderGL` (22) | **не проекты, а наборы исходников**: общий рендер, конвейер R2-семьи, бэкенд DX11, бэкенд GL. Каждый файл компилируется заново в каждой DLL рендера (~200 единиц × 3) — отсюда долгая сборка и «много xrRender» |
 | `Layers/xrRenderPC_R4`, `…_DG`, `…_GL`, `xrRenderNull` | DLL рендеров. DG — тот же код кадра R4 (`XR_RENDER_DG`) плюс Diligent. Все DLL рендеров грузятся при старте неявно (импорт), список модулей отдаёт `xr_3da` (`GetRendererModule`) |
 | `xrPhysics` + `xrPhysics/jolt` (`xrPhysicsJolt`, static lib) | игровая физика (оболочки, персонажи, машины, контакты) + мир Jolt. ODE удалён. Бэкенд вшит статически |
@@ -25,31 +32,34 @@
 | `utils/*`, `xrTests` | инструменты и тесты |
 | `dummy` (DLL), `editors/xrWeatherEditor`, `editors/xrWeatherEngine`, `DiscordGameSDK` | кандидаты на удаление (проверить ссылки) |
 
-### A.2 Цель: `Слой.Модуль[.Бэкенд]`
+### A.2 Цель: `xrСлой.Модуль[.Бэкенд]`
 
-Одно имя на папку, проект в решении, папку решения и (на втором шаге) имя бинарника.
+Одно имя на папку, проект в решении и папку решения. Префикс `xr` остаётся: `xrEngine.Render.DG`,
+`xrEngine.Physics.Jolt`, `xrEngine.Sound.Miniaudio`, `xrCore.Math`, `xrGame.AI`. Имена DLL не меняются
+(`xrRender_DG.dll`, `xrPhysics.dll`…): в `.vcxproj` — `TargetName` старый.
 
 | Слой | Модуль | Бэкенды (смена на лету) | Сейчас |
 |---|---|---|---|
-| **Core** | `Core` | — | xrCore, xrCommon, Common |
-| | `Core.Math` | — | utils/xrMiscMath |
-| | `Core.Collision` | — | xrCDB, OPCODE |
-| **Engine** | `Engine` | — | xrEngine (устройство, граф кадра, мир, консоль), `GEnv` из xrAPI переезжает сюда |
-| | `Engine.Render` | `.R4`, `.DG`, `.GL`, `.Null` | Include/xrRender + Layers/* |
-| | `Engine.Physics` | `.Jolt`, `.Rapier` (позже), `.Null` | xrPhysics + xrPhysicsJolt |
-| | `Engine.Sound` | `.Miniaudio`, `.Null` | xrSound |
-| | `Engine.UI` | `.Classic` (xrUICore), `.Rml` (xrUI) | xrUICore + xrUI |
-| | `Engine.Script` | — | xrScriptEngine |
-| | `Engine.Net` | — | xrNetServer |
-| | `Engine.Animation`, `Engine.Particles`, `Engine.Materials` | — | xrAnimation, xrParticles, xrMaterialSystem |
-| **Game** | `Game.AI`, `Game.Entities`, `Game` | — | xrAICore, xrServerEntities, xrGame |
-| **Apps** | `Apps.Launcher`, `Apps.Sdk`, `Apps.Preview` | — | xr_3da, xrSdk, xrPreview |
-| **Tools** | `Tools.Assets`, `Tools.AssetsBuild`, `Tools.Compress` | — | utils/* |
-| **Tests** | `Tests` | — | xrTests |
+| **Core** | `xrCore` | — | xrCore, xrCommon, Common |
+| | `xrCore.Math` | — | utils/xrMiscMath |
+| | `xrCore.Collision` | — | xrCDB, OPCODE |
+| **Engine** | `xrEngine` | — | xrEngine (устройство, граф кадра, мир, консоль), `GEnv` из xrAPI переезжает сюда |
+| | `xrEngine.Render` | `.R4`, `.DG`, `.GL`, `.Null` | Include/xrRender + Layers/* |
+| | `xrEngine.Physics` | `.Jolt`, `.Rapier` (позже), `.Null` | xrPhysics + xrPhysicsJolt |
+| | `xrEngine.Sound` | `.Miniaudio`, `.Null` | xrSound |
+| | `xrEngine.UI` | `.Classic` (xrUICore), `.Rml` (xrUI) | xrUICore + xrUI |
+| | `xrEngine.Script` | — | xrScriptEngine |
+| | `xrEngine.Net` | — | xrNetServer |
+| | `xrEngine.Animation`, `xrEngine.Particles`, `xrEngine.Materials` | — | xrAnimation, xrParticles, xrMaterialSystem |
+| **Game** | `xrGame.AI`, `xrGame.Entities`, `xrGame` | — | xrAICore, xrServerEntities, xrGame |
+| **Apps** | `xrApp.Launcher`, `xrApp.Sdk`, `xrApp.Preview` | — | xr_3da, xrSdk, xrPreview |
+| **Tools** | `xrTools.Assets`, `xrTools.AssetsBuild`, `xrTools.Compress` | — | utils/* |
+| **Tests** | `xrTests` | — | xrTests |
 | **Externals** | как есть | — | Externals/* |
 
-Папки: `src/Engine/Render/` (интерфейс и общий код), `src/Engine/Render/R4/`, `src/Engine/Render/DG/`…
-Папки решения повторяют слои.
+Папки: `src/xrEngine/Render/` (интерфейс и общий код), `src/xrEngine/Render/R4/`, `src/xrEngine/Render/DG/`…
+Папки решения повторяют слои (A1, net755: Core, Engine/{Render, Physics, Sound, UI}, Game, Apps, Tools, Tests,
+Externals, Obsolete).
 
 ### A.3 Устройство модуля с бэкендами
 
@@ -73,17 +83,22 @@
 ### A.4 Шаги A
 
 - **A0** — опись: таблица выше в `doc/xrgame_layout.md`-стиле на каждый модуль (кто от кого зависит, что экспортирует).
-  Граф зависимостей проектов из `.vcxproj` — скриптом, в `doc/`.
-- **A1** — папки решения по слоям (`engine.sln`: Solution Folders), без переноса файлов. Ничего не ломает.
+  Граф зависимостей проектов из `.vcxproj` — скриптом, в `doc/`. **Сделано — net773**: `tools/deps/vcxproj_graph.py` →
+  `doc/modules.md` (модули по папкам решения: тип, бинарник, .cpp/.h, зависит от / им пользуются; граф mermaid;
+  проекты без ссылок на них) и `tools/deps/out/projects.json`. Слои по include'ам — прежний `scan_includes.py`.
+- **A1** — папки решения по слоям (`engine.sln`: Solution Folders), без переноса файлов. **Сделано — net755.**
 - **A2** — удаление лишнего: `dummy`, `xrWeatherEditor`/`xrWeatherEngine` (если не используются), `DiscordGameSDK`
-  (решение отдельно), `xrAPI` → `GEnv` в xrEngine.
+  (решение отдельно), `xrAPI` → `GEnv` в xrEngine. **Сделано — net773**: `dummy`, `xrWeatherEditor`, `xrWeatherEngine`
+  убраны из решения (папки — `_to_delete/net773`); `xrAPI` упразднён, `GEnv` — в **xrCore** (`xrCore/xrAPI.cpp`), а не
+  в xrEngine: им пользуются xrCore, xrCDB, xrSound, xrMaterialSystem, xrScriptEngine — модули ниже xrEngine;
+  заголовок `Include/xrAPI/xrAPI.h` остался. Discord — решение 12.10: оставить, но только по ключу `-discord`.
 - **A3** — рендер: общий код (`Layers/xrRender`, `xrRender_R2`, `xrRenderDX11`) — статические библиотеки, собираются
   один раз; DLL R4/DG/GL линкуют их. Сборка рендеров станет заметно быстрее.
 - **A4** — звук: `Engine.Sound` (ядро) + `Engine.Sound.Miniaudio` + `Engine.Sound.Null`, выбор по имени.
 - **A5** — физика: `Engine.Physics` (ядро) + `Engine.Physics.Jolt` (интерфейс `IPhysicsBackend`), заготовка под Rapier.
 - **A6** — перенос папок и переименование проектов (`git mv` пачкой, правка путей в `.vcxproj`/CMake одним скриптом).
   Отдельным шагом, когда A3–A5 устоялись: перенос ломает все открытые ветки и `.bak`.
-- **A7** — имена бинарников (`Engine.Render.DG.dll`…) — после A6; мододелам — таблица соответствия.
+- ~~A7 — имена бинарников~~ — снято (10.10): DLL остаются с прежними именами.
 
 ## E. Ловля ошибок, особенно в потоках
 
@@ -146,12 +161,51 @@
 
 ### E.6 Шаги E
 
-- **E0** — Crashpad рядом с BugTrap (ключ `-crashpad`), сравнить на тестовом вылете; затем BugTrap — удалить.
-- **E1** — роли и имена потоков; аннотации Crashpad (рендер, уровень, кадр, фаза, задачи воркеров).
-- **E2** — конфигурация `Debug ASan`; первый прогон — каскад солнца.
-- **E3** — самописец.
-- **E4** — `-jobs_serial`.
+- **E0** — sentry-native + Crashpad основным, BugTrap — запасным (`-bugtrap` или нет `sentry.dll`). **Закрыто — net755,
+  net764**: проверено на Windows (дампы в `crashdb\reports`, вложения, дампы зависаний; в `local` хранятся 5 последних
+  `hang_*.dmp`). Решение по BugTrap: **не удалять**, пока sentry-native не собирается под все платформы сборки
+  (ARM64) — иначе там не останется никакого обработчика; запасной путь стоит один `#ifdef`.
+- **E1** — роли и имена потоков; аннотации Crashpad (рендер, уровень, кадр, фаза, задачи воркеров). **Закрыто — net758,
+  net764**: стадия xrJobs — в реестре; у задачи TaskManager имени нет, но она помнит слот постановщика
+  (`Task::Data::origin`, в свободных байтах — размер задачи прежний), воркер на время выполнения «помогает» ему:
+  `12345 job 'worker 3' - <- for main 'primary' render` — видно, для какой стадии крутится задача.
+- **E2** — конфигурация `Debug ASan`; первый прогон — каскад солнца. **Закрыто — net759–net764**: отдельная конфигурация
+  решения `Debug ASan` (переменная `XR_ASAN` не прижилась); Externals не инструментируются, аннотации STL выключены.
+  Найдено: свет в статической инициализации (net760), `isctype` cp1251 (net761), загрузочный экран на сервере
+  (net762), компаратор `AssociativeVector`, `CUIFocusSystem`, хвост пакета физобъекта, висячий индекс A*,
+  **гонка костей DG в каскадах солнца** (тот самый вылет), компаратор проходов `cmp_pass`, пустой `NET` удалённого
+  монстра (net763). Отчёт ASan — не «тихий вылет»: суть в лог и в окно «Fatal error» со стеком, отмена — дамп
+  Crashpad с полным отчётом во вложении (net764). Чужой аллокатор `-mem_system` не понадобился: xrMemory под ASan
+  идёт через `malloc`.
+- **E3** — самописец. **Сделано — net765**: `xrCore/Threading/FlightRecorder.{h,cpp}`. Кольцо на слот реестра потоков
+  (главный — 4096 записей, остальные — 1024, по 96 байт; выделяется при первой записи), один писатель, без замков.
+  Пишутся: строки лога (`log.cpp`), смена работы (`Threading::SetCurrentWork` — стадии xrJobs), начало кадра
+  (`Threading::SetFrame`), отметки `XR_FLIGHT(...)`/`XR_FLIGHTF(...)`. Слив — по времени, последние события всех потоков:
+  при падении (Crashpad `on_crash`) и зависании (`CaptureHang`) — `crashdb\local\flight_recorder.txt`, вложение
+  отчёта; при FATAL/VERIFY («Отмена») — 60 событий в лог; у сторожа — 80 в лог; консоль `flight_dump [N]`.
+  Выключение — `-no_flight`. Захваты замков — с E6 (`Lock` с рангом); загрузки ресурсов видны по строкам лога.
+  net766: строки лога сторожа в самописец не пишутся; дамп зависания снимает отдельный процесс (тот же exe с
+  `-xr_dump_process`) — свой `MiniDumpWriteDump` вешал клиент при загрузке.
+- **E4** — `-jobs_serial`. **Сделано — net769**: `TaskManager::SetSerial` до `SpawnThreads` (xrCore::Initialize):
+  воркеров нет (`GetWorkersCount() == 1`), `PushTask` выполняет задачу сразу на ставящем потоке. Отсюда само собой:
+  `ParallelFor` — одним куском, стадии xrJobs и `seqParallel` — на главном, Jolt — `JobSystemSingleThreaded`
+  (n < 2), фазы рендера — по очереди. Свои потоки (сеть, звук, загрузчики, сторож) остаются — это не пулы.
 - **E5** — проверки владения и фаз (`XR_ASSERT_THREAD`, `XR_ASSERT_PHASE`), начиная со списков рендера и мира физики.
-- **E6** — `Lock` с рангом и аннотациями Thread Safety; TSan-прогон `xrTests` на Linux.
+  **Сделано — net770**: `xrCore/Threading/Guards.{h,cpp}` (Debug/Mixed, в Release макросы пустые).
+  `ExclusiveGuard` + `XR_EXCLUSIVE(guard, "что")` — участок у одного потока за раз (вложенно — можно), второй поток —
+  FATAL с обоими потоками из реестра; `XR_ASSERT_FREE` — только проверить, что не у другого. `XR_ASSERT_MAIN` —
+  обёртка `xrJobs::AssertMainThreadStage`. Фаза: `Threading::RenderPhaseScope` в `CRenderDevice::StageRender`,
+  `XR_ASSERT_NOT_DURING_RENDER("что")` — мягко (лог со стеком, самописец, один раз на место), `-strict_phase` — FATAL.
+  Поставлено: контекст рендера `R_dsgraph_structure` (построение и все `render_*` — `m_excl`); мир Jolt (шаг —
+  `XR_EXCLUSIVE`, добавление/удаление тел — `XR_ASSERT_FREE`); `SpatialBase::spatial_register/unregister/move` —
+  не во время рендера; `CObjectList::net_Register/net_Unregister` — главный поток. Вместо отдельного
+  `XR_ASSERT_THREAD(role)` — `XR_ASSERT_MAIN` (других ролей с собственными данными пока нет).
+- **E6** — `Lock` с рангом и аннотациями Thread Safety; TSan-прогон `xrTests` на Linux. **Сделано — net771**:
+  `Lock(name, rank, source_location)`; Debug — lockdep: потоковый стек держимых замков, общий набор пар «держу A —
+  беру B», обратная пара — `! lock order: inversion` (один раз на пару, стек, самописец), ранг меньше держимого —
+  `rank inversion`; `-strict_locks` — FATAL. Ранги `LockRank`: fs 300 < spatial 400 < log 1000 < containers 1100.
+  Mixed с Tracy — именованные замки на графике (`tracy::LockableCtx`). `ThreadSafety.h` — `XR_GUARDED_BY`,
+  `XR_REQUIRES`, `XR_ACQUIRE`… (clang; `Lock` — capability, `ScopeLock` — scoped); CMake: `-Wthread-safety` для clang,
+  `-DXRAY_USE_TSAN=ON`. Пометка данных `XR_GUARDED_BY` — по модулям, по мере прогонов clang.
 
 Порядок с A: E0–E2 не зависят от раскладки и дают пользу сразу; A1–A3 — параллельно.

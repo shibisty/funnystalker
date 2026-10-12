@@ -330,6 +330,16 @@
     <ClCompile Include="Threading\ThreadUtil.cpp">
       <Filter>Threading\Util</Filter>
     </ClCompile>
+    <ClCompile Include="Threading\ThreadRegistry.cpp">
+      <Filter>Threading\Util</Filter>
+    </ClCompile>
+    <ClCompile Include="Threading\FlightRecorder.cpp">
+      <Filter>Threading\Util</Filter>
+    </ClCompile>
+    <ClCompile Include="Threading\Guards.cpp">
+      <Filter>Threading\Util</Filter>
+    </ClCompile>
+    <ClCompile Include="xrAPI.cpp" />
     <ClCompile Include="Media\ImageJPEG.cpp">
       <Filter>Media</Filter>
     </ClCompile>
@@ -726,6 +736,15 @@
       <Filter>shared memory/string library</Filter>
     </ClInclude>
     <ClInclude Include="Threading\ThreadUtil.h">
+      <Filter>Threading\Util</Filter>
+    </ClInclude>
+    <ClInclude Include="Threading\ThreadRegistry.h">
+      <Filter>Threading\Util</Filter>
+    </ClInclude>
+    <ClInclude Include="Threading\FlightRecorder.h">
+      <Filter>Threading\Util</Filter>
+    </ClInclude>
+    <ClInclude Include="Threading\Guards.h">
       <Filter>Threading\Util</Filter>
     </ClInclude>
     <ClInclude Include="Threading\ParallelFor.hpp">

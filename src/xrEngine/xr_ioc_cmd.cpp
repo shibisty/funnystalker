@@ -5,6 +5,7 @@
 #include "xr_ioc_cmd.h"
 #include "EngineAPI.h"
 #include "RenderDocCapture.h" // net332
+#include "xrCore/Threading/FlightRecorder.h" // net765
 
 #include "CameraManager.h"
 #include "Environment.h"
@@ -80,6 +81,20 @@ public:
 //-----------------------------------------------------------------------
 // net428 (RT3, doc/render_plan.md): frame_hold - следующий кадр повтором: время стоит, логика мира не идёт,
 // рендер рисует тот же мир ещё раз (сравнение картинки двух путей рендера без «шума» сцены; r__step_pair)
+// net765 (E3): flight_dump [N] - последние N (по умолчанию 100) событий самописца всех потоков - в лог
+class CCC_FlightDump : public IConsole_Command
+{
+public:
+    CCC_FlightDump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        int n = args && *args ? atoi(args) : 100;
+        clamp(n, 1, 2000);
+        xray::flight::DumpToLog(size_t(n));
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "[events=100] flight recorder of all threads to the log"); }
+};
+
 class CCC_FrameHold : public IConsole_Command
 {
 public:
@@ -927,6 +942,7 @@ void CCC_Register()
     CMD1(CCC_Quit, "quit");
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_FrameHold, "frame_hold"); // net428
+    CMD1(CCC_FlightDump, "flight_dump"); // net765
 #endif
     CMD1(CCC_Start, "start");
     CMD1(CCC_Disconnect, "disconnect");

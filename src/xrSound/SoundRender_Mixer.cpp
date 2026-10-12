@@ -21,6 +21,8 @@
 
 namespace sound_mixer
 {
+std::atomic<void (*)()> on_audio_thread{ nullptr }; // net758
+
 namespace
 {
 using sound_layout::max_out; // net219: выход - 2, 4, 6 или 8 каналов (Mixer::out_channels)
@@ -626,6 +628,14 @@ void mix(Mixer& m, float* out, std::uint32_t frames)
 
 void data_callback(ma_device* device, void* output, const void*, ma_uint32 frames)
 {
+    // net758: поток miniaudio - в реестр потоков движка (роль sound) при первом входе; микшер без движка (тесты)
+    static thread_local bool announced = false;
+    if (!announced)
+    {
+        announced = true;
+        if (const auto hook = on_audio_thread.load(std::memory_order_acquire))
+            hook();
+    }
     mix(*static_cast<Mixer*>(device->pUserData), static_cast<float*>(output), frames);
 }
 

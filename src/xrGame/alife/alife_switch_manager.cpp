@@ -192,10 +192,31 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
         return;
     }
 
-    VERIFY2((ai().game_graph().vertex(I->m_tGraphID)->level_id() != ai().level_graph().level_id()) ||
-            !Level().Objects.net_Find(I->ID) || Level().Objects.dump_all_objects(),
-        make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level", Device.dwFrame,
-            Device.dwTimeGlobal, I->name_replace(), I->ID));
+    // net768: объект только что ушёл в офлайн, а клиентский двойник ещё на уровне - уничтожение отложенное
+    // (GE_DESTROY в очереди сети или в destroy_queue списка объектов). Раньше здесь был VERIFY (Debug): под
+    // ASan кадр длинный, A-Life успевал вернуть объект в онлайн до уничтожения - «offline, but is on the level».
+    // В Release то же место давало второй M_SPAWN с тем же id. Теперь онлайн откладывается, пока двойник не
+    // уйдёт; держится дольше 10 с - это уже не задержка, а рассинхрон: тогда прежняя проверка с дампом списка.
+    static xr_map<ALife::_OBJECT_ID, u32> s_pending; // только поток A-Life
+    if (ai().game_graph().vertex(I->m_tGraphID)->level_id() == ai().level_graph().level_id())
+    {
+        if (IGameObject* client = Level().Objects.net_Find(I->ID))
+        {
+            const u32 now = Device.dwTimeGlobal;
+            if (s_pending.size() > 256) // забытые (объект удалён или ушёл с уровня) - не копим
+                s_pending.clear();
+            const auto [it, first] = s_pending.emplace(I->ID, now);
+            if (first)
+                Msg("~ alife: [%s][%d] switch online postponed - client object still on the level (destroy %s)",
+                    I->name_replace(), I->ID, client->getDestroy() ? "pending" : "not requested yet");
+            VERIFY2(now - it->second < 10000 || Level().Objects.dump_all_objects(),
+                make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level for %u ms",
+                    Device.dwFrame, now, I->name_replace(), I->ID, now - it->second));
+            return;
+        }
+    }
+    if (!s_pending.empty())
+        s_pending.erase(I->ID);
 
     I->try_switch_online();
 

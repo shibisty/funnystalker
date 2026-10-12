@@ -182,22 +182,32 @@ void CUIFocusSystem::Update(const CUIWindow* root)
     // temp vector allows to prevent calling for IsFocusValuable twice.
     buffer_vector<const CUIWindow*> temp{ xr_alloca(sizeof(CUIWindow*) * m_valuable.size()), m_valuable.size() };
 
-    for (auto it = m_valuable.begin(); it != m_valuable.end(); ++it)
+    // net763: erase() returns the next element, so the iterator must not be
+    // advanced (or dereferenced, it may be end()) after erasing.
+    for (auto it = m_valuable.begin(); it != m_valuable.end();)
     {
-        if ((*it)->IsFocusValuable(root, m_focus_locker))
+        const CUIWindow* window = *it;
+        if (window->IsFocusValuable(root, m_focus_locker))
+        {
+            ++it;
             continue;
-        temp.push_back(*it);
+        }
+        temp.push_back(window);
         it = m_valuable.erase(it);
 
-        if (*it == m_current_focused)
+        if (window == m_current_focused)
             m_current_focused = nullptr;
     }
 
-    for (auto it = m_non_valuable.begin(); it != m_non_valuable.end(); ++it)
+    for (auto it = m_non_valuable.begin(); it != m_non_valuable.end();)
     {
-        if (!(*it)->IsFocusValuable(root, m_focus_locker))
+        const CUIWindow* window = *it;
+        if (!window->IsFocusValuable(root, m_focus_locker))
+        {
+            ++it;
             continue;
-        m_valuable.emplace_back(*it);
+        }
+        m_valuable.emplace_back(window);
         it = m_non_valuable.erase(it);
     }
 

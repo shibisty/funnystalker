@@ -132,6 +132,10 @@ call .GitInfo.cmd</Command>
     <ClCompile Include="Threading\Jobs.cpp" />
     <ClCompile Include="Threading\TaskManager.cpp" />
     <ClCompile Include="Threading\ThreadUtil.cpp" />
+    <ClCompile Include="Threading\ThreadRegistry.cpp" />
+    <ClCompile Include="Threading\FlightRecorder.cpp" />
+    <ClCompile Include="Threading\Guards.cpp" />
+    <ClCompile Include="xrAPI.cpp" />
     <ClCompile Include="XML\tinystr.cpp" />
     <ClCompile Include="XML\tinyxml.cpp" />
     <ClCompile Include="XML\tinyxmlerror.cpp" />
@@ -247,6 +251,9 @@ call .GitInfo.cmd</Command>
     <ClInclude Include="Threading\Task.hpp" />
     <ClInclude Include="Threading\TaskManager.hpp" />
     <ClInclude Include="Threading\ThreadUtil.h" />
+    <ClInclude Include="Threading\ThreadRegistry.h" />
+    <ClInclude Include="Threading\FlightRecorder.h" />
+    <ClInclude Include="Threading\Guards.h" />
     <ClInclude Include="vector.h" />
     <ClInclude Include="XML\tinystr.h" />
     <ClInclude Include="XML\tinyxml.h" />
@@ -305,9 +312,6 @@ call .GitInfo.cmd</Command>
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)utils\xrMiscMath\xrMiscMath.vcxproj">
       <Project>{7885cf3c-ee04-4c67-9467-1fbf9a36b037}</Project>
-    </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)Layers\xrAPI\xrAPI.vcxproj">
-      <Project>{1daec516-e52c-4a3c-a4da-ae3553e6e0f8}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Externals\sentry-proj\sentry.vcxproj"><!-- net755: собрать sentry до xrCore -->
       <Project>{7adca501-5d67-43df-95a0-27eaa4148698}</Project>

@@ -428,6 +428,16 @@ target_sources_grouped(
     FILES
     Threading/ThreadUtil.cpp
     Threading/ThreadUtil.h
+    Threading/ThreadRegistry.cpp
+    Threading/ThreadRegistry.h
+    Threading/FlightRecorder.cpp
+    Threading/FlightRecorder.h
+    Threading/Guards.cpp
+    Threading/Guards.h
+)
+
+target_sources(xrCore PRIVATE
+    xrAPI.cpp # net773 (A2): GEnv - бывший проект xrAPI
 )
 
 target_sources_grouped(

@@ -20,7 +20,9 @@ struct CVertexManagerFixed
         Index _index;
         bool _opened;
 
-        Index index() const { return _index; }
+        // net763: by reference - CGenericPathManager::begin keeps a pointer to it
+        // (by value it pointed to a temporary: stack-use-after-scope).
+        const Index& index() const { return _index; }
         Index opened() const { return _opened; }
     };
 
