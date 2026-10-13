@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRender/dxEnvironmentRender.h" // net788
 #include "xrCore/frame_census.h" // net400
 #include "xrMaterialSystem/GameMtlLib.h" // net598: пыль от попаданий - по материалу
 #include "Layers/xrRender/RenderHolderCounters.h"
@@ -637,6 +638,9 @@ static bool must_enable_old_cascades()
 void CRender::create()
 {
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    apply_pipeline(); // net776: до опций, целей и шейдеров
+#endif
 
     RHost().SeqFrame().Add(this, REG_PRIORITY_HIGH + 0x12345678);
 
@@ -817,108 +821,7 @@ void CRender::create()
     o.disasm = (strstr(Core.Params, "-disasm")) ? TRUE : FALSE;
     o.forceskinw = (strstr(Core.Params, "-skinw")) ? TRUE : FALSE;
 
-    o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
-    o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
-    o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
-#if defined(USE_DX11)
-    o.ssao_hdao = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HDAO) && (ps_r_ssao != 0);
-    o.ssao_ultra = HW.ComputeShadersSupported && ssao_hdao_cs_shaders_exist();
-    o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
-#elif defined(USE_OGL)
-    // TODO: OGL: temporary disabled HBAO/HDAO, need to fix it
-    o.ssao_hbao = false;
-    o.ssao_hdao = false;
-#else
-#   error No graphics API selected or enabled!
-#endif
-
-    //	TODO: fix hbao shader to allow to perform per-subsample effect!
-    if (o.ssao_hbao && HW.Caps.id_vendor == 0x1002)
-        o.hbao_vectorized = true;
-    else
-        o.hbao_vectorized = false;
-
-#if defined(USE_DX11)
-    o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
-#elif defined(USE_OGL)
-    o.dx11_sm4_1 = true;
-#else
-#   error No graphics API selected or enabled!
-#endif
-
-    //	MSAA option dependencies
-#if defined(USE_DX11)
-    o.msaa = !!ps_r3_msaa;
-    o.msaa_samples = (1 << ps_r3_msaa);
-
-    o.msaa_opt = ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
-    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1) ||
-        o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0);
-
-    // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
-    o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
-#ifdef XR_RENDER_DG
-    // net470 (GB3): у DG MSAA нет - сглаживание TAA/DLSS (dg_plan 3.8); G-буфер 2, векторы, GTAO без MSAA.
-    // r3_msaa остаётся настройкой R4
-    if (o.msaa)
-        Msg("~ DG: r3_msaa %d ignored - DG uses TAA/DLSS instead of MSAA", ps_r3_msaa);
-    o.msaa = false;
-    o.msaa_samples = 1;
-    o.msaa_opt = false;
-    o.msaa_hybrid = false;
-#endif
-#elif defined(USE_OGL)
-    // TODO: OGL: temporary disabled, need to fix it
-    o.msaa = false;
-    o.msaa_samples = 0;
-    o.msaa_opt = o.msaa;
-    o.msaa_hybrid = false;
-#else
-#   error No graphics API selected or enabled!
-#endif
-#ifdef XR_RENDER_DG
-    dg_gtao_options(); // net448
-#else
-    o.dg_gtao = 0;
-#endif
-    //	Allow alpha test MSAA for DX10.0
-
-    // o.msaa_alphatest= ps_r2_ls_flags.test((u32)R3FLAG_MSAA_ALPHATEST);
-    // o.msaa_alphatest= o.msaa_alphatest && o.msaa;
-
-    // o.msaa_alphatest_atoc= (o.msaa_alphatest && !o.msaa_opt && !o.msaa_hybrid);
-
-    o.msaa_alphatest = 0;
-    if (o.msaa)
-    {
-        if (o.msaa_opt || o.msaa_hybrid)
-        {
-            if (ps_r3_msaa_atest == 1)
-                o.msaa_alphatest = MSAA_ATEST_DX10_1_ATOC;
-            else if (ps_r3_msaa_atest == 2)
-                o.msaa_alphatest = MSAA_ATEST_DX10_1_NATIVE;
-        }
-        else
-        {
-            if (ps_r3_msaa_atest)
-                o.msaa_alphatest = MSAA_ATEST_DX10_0_ATOC;
-        }
-    }
-
-    o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
-    // net467 (DG): G-буфер 2 (dg_gbuffer 1, без MSAA). Шейдеры идут путём GBUFFER_OPTIMIZATION (s_position - вид
-    // прежней упаковки поверх двух целей, common_samplers.h), поэтому gbuffer_opt включён
-#ifdef XR_RENDER_DG
-    o.dg_gbuffer = ps_dg_gbuffer != 0 && !o.msaa;
-    if (o.dg_gbuffer)
-        o.gbuffer_opt = true;
-    dg::set_gbuffer2(o.dg_gbuffer);
-    Msg("* DG: G-buffer %s", o.dg_gbuffer ? "2 (depth R32F, normal octahedral RGBA16)" : "R4 layout");
-#else
-    o.dg_gbuffer = 0;
-#endif
+    options_pipeline(); // net780 (A3.2b): опции, зависящие от конвейера - и при переключении на лету
 
     o.minmax_sm = ps_r3_minmax_sm;
     o.minmax_sm_screenarea_threshold = 1600 * 1200;
@@ -1021,7 +924,11 @@ void CRender::create()
     Resources->RegisterConstantSetup("triLOD", &binder_LOD);
 #endif
 
+#ifdef XR_RENDER_DG
+    Target = make_target(); // Main target; net788
+#else
     Target = xr_new<CRenderTarget>(); // Main target
+#endif
 
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
@@ -1093,6 +1000,14 @@ void CRender::report_options()
 
 void CRender::destroy()
 {
+#ifdef XR_RENDER_DG
+    m_target_elements[0].clear(); // net784
+    m_target_elements[1].clear();
+    xr_delete(m_targets[0]); // net788
+    xr_delete(m_targets[1]);
+    compare_release(); // net785
+    dg_capture_release(); // net796
+#endif
 #if defined(USE_DX11)
     FluidManager.Destroy();
 #endif
@@ -1149,17 +1064,141 @@ void CRender::reset_begin()
     //-AVO
 
     xr_delete(Target);
+#ifdef XR_RENDER_DG
+    xr_delete(m_targets[0]); // net788: и цели спящего конвейера (размер кадра меняется)
+    xr_delete(m_targets[1]);
+#endif
     HWOCC.occq_destroy();
     q_sync_point.Destroy();
 }
 
 #ifdef XR_RENDER_DG
+// net776 (A3.2a): конвейер кадра - по r_pipeline при создании рендера. «Классика»: корневые dg_* - нейтральные
+// (dg_pipeline_apply, копия игрока не трогается), MSAA как у R4, шейдеры r3, без опций сборки DG
+void CRender::apply_pipeline()
+{
+    if (ps_r_pipeline_start >= 0) // net782: режим модуля (renderer_r4/renderer_dg)
+        ps_r_pipeline = ps_r_pipeline_start;
+    m_pipeline_new = ps_r_pipeline != 0;
+    ps_r_pipeline_active = ps_r_pipeline; // net778
+    dg_pipeline_apply(!m_pipeline_new);
+    Msg("* render pipeline: %s (r_pipeline %d)", m_pipeline_new ? "new (DG)" : "classic (R4 picture)", ps_r_pipeline);
+}
+
+// net780 (A3.2b, doc/architecture_plan.md): смена конвейера на лету. Ресурсы (текстуры, геометрия, визуалы, сцена)
+// общие и не трогаются; своё у конвейера - опции, цели кадра (CRenderTarget пересоздаётся) и элементы шейдеров
+// (CResourceManager::switch_pipeline: у каждого Shader два набора, второй компилируется при первой смене и дальше
+// только меняется местами - повторное переключение без компиляции)
+void CRender::switch_pipeline()
+{
+    ZoneScoped;
+    CTimer timer;
+    timer.Start();
+    r_main.sync();
+    r_sun.sync();
+    r_sun_old.sync();
+    r_rain.sync();
+
+    const float t_sync = timer.GetElapsed_sec() * 1000.f;
+    const int from = m_pipeline_new ? 1 : 0;
+    if (ps_r_keep_inactive)
+    {
+        // net788: цели уходящего конвейера живут (свои имена у «нового») - возврат без создания целей
+        m_targets[from] = Target;
+        Target = nullptr;
+    }
+    else
+    {
+        // net784: держим все элементы на время сноса целей; после него те, что держим только мы (ref_count 1), -
+        // элементы шейдеров целей этого конвейера: оставить до следующего прихода в конвейер. Без этого его
+        // CRenderTarget каждый раз заново создавал программы (~0,7 с под ASan, net783)
+        xr_vector<ref_selement> hold;
+        Resources->hold_elements(hold);
+        xr_delete(Target); // до смены наборов: шейдеры целей уходят вместе с ними, а не компилируются впустую
+        xr_vector<ref_selement>& keep = m_target_elements[m_pipeline_new ? 1 : 0];
+        for (ref_selement& e : hold)
+            if (e->ref_count == 1)
+                keep.push_back(e);
+    }
+    const float t_drop = timer.GetElapsed_sec() * 1000.f;
+    apply_pipeline();
+    options_pipeline();
+    Resources->mark_scripts_dirty(); // net788: до целей кадра - их шейдеры по скриптам нового конвейера
+    // net788: цели кадра - до наборов шейдеров (их шейдеры создаются сразу в новом конвейере и не переводятся)
+    const int to = m_pipeline_new ? 1 : 0;
+    if (m_targets[to])
+    {
+        Target = m_targets[to];
+        m_targets[to] = nullptr;
+        // net789: размер сцены (m_dg_rw/rh, m_dg_scaled) считается в конструкторе CRenderTarget и общий у CRender -
+        // цели «классики» его сбросили (без DLSS - 1:1). Вернуть по текущим настройкам; цели сцены держащегося
+        // конвейера другого размера (DLSS/масштаб сменили, пока он спал) - пересоздать
+        dg_render_dims_update();
+        CRT* scene_rt = Target->rt_Position._get();
+        if (scene_rt && (scene_rt->dwWidth != m_dg_rw || scene_rt->dwHeight != m_dg_rh))
+        {
+            Msg("~ render pipeline: kept targets are %ux%u, scene is %ux%u now - recreated", scene_rt->dwWidth,
+                scene_rt->dwHeight, m_dg_rw, m_dg_rh);
+            xr_delete(Target);
+            Target = make_target();
+        }
+    }
+    else
+        Target = make_target();
+    const float t_targets = timer.GetElapsed_sec() * 1000.f;
+    const auto stats = Resources->switch_pipeline();
+    const float t_shaders = timer.GetElapsed_sec() * 1000.f;
+#if defined(USE_DX11)
+    FluidManager.SetScreenSize(dg_render_w(), dg_render_h());
+#endif
+    cleanup_contexts();
+    if (dxEnvironmentRender::s_active) // net788: стадии текстур неба - по новым элементам
+        dxEnvironmentRender::s_active->refresh_stages();
+    m_taa.prev_valid = false; // net789: история TAA держащихся целей - с кадра до смены, не брать
+    m_bFirstFrameAfterReset = true;
+    const float t_all = timer.GetElapsed_sec() * 1000.f;
+    Msg("* render pipeline: switched to %s in %.0f ms (shaders: %u swapped, %u compiled, %u shared, %u orphaned, "
+        "%u targets', %u current)",
+        m_pipeline_new ? "new (DG)" : "classic (R4 picture)", t_all, stats.swapped, stats.compiled, stats.shared,
+        stats.orphaned, stats.pinned, stats.current);
+    // net783 (A3.4): из чего время; net788: цели - до шейдеров, «kept» - цели спящего конвейера держались
+    Msg("* render pipeline: sync %.0f ms, targets drop %.0f ms, targets %s %.0f ms, shaders %.0f ms (scripts %.0f ms), "
+        "rest %.0f ms",
+        t_sync, t_drop - t_sync, ps_r_keep_inactive ? "kept/create" : "create", t_targets - t_drop,
+        t_shaders - t_targets, stats.scripts_ms, t_all - t_shaders);
+}
+
+CRenderTarget* CRender::make_target()
+{
+    // net788: имена целей «нового» (Resources->pipeline_rt_name) - всё, что CRenderTarget создаёт как цели; известные
+    // по r2_types.h - заранее (шейдер в конструкторе может взять текстуру цели раньше, чем она создана)
+    for (pcstr n : { r2_RT_depth, r2_RT_MSAAdepth, r2_RT_P, r2_RT_N, r2_RT_albedo, r2_RT_velocity, r2_RT_dg_scene,
+             r2_RT_accum, r2_RT_accum_temp, r2_RT_generic0, r2_RT_generic0_r, r2_RT_generic1, r2_RT_generic1_r,
+             r2_RT_generic2, r2_RT_generic, r2_RT_ssao_temp, r2_RT_half_depth, r2_RT_bloom1, r2_RT_bloom2,
+             r2_RT_luminance_t64, r2_RT_luminance_t8, r2_RT_luminance_src, r2_RT_smap_surf,
+             r2_RT_smap_depth, r2_RT_smap_rain, r2_RT_smap_depth_minmax, r2_jitter_mipped })
+        Resources->pipeline_rt_register(n);
+    for (int i = 0; i < 16; ++i)
+    {
+        // шум (текстуры CRenderTarget, не цели) и пул экспозиции
+        string64 n;
+        xr_sprintf(n, "%s%d", r2_jitter, i);
+        Resources->pipeline_rt_register(n);
+        xr_sprintf(n, "%s_%d", r2_RT_luminance_pool, i);
+        Resources->pipeline_rt_register(n);
+    }
+    Resources->m_rt_scope = true;
+    CRenderTarget* t = xr_new<CRenderTarget>();
+    Resources->m_rt_scope = false;
+    return t;
+}
+
 void CRender::dg_gtao_options()
 {
     // net448: GTAO DG вместо SSAO/HDAO/HBAO R4 - их пути (цели, проходы, макросы шейдеров) выключены; с MSAA - нет.
     // Снятые флаги после dg_gtao 0 + vid_restart не возвращаются (обычный SSAO в сборке 1 - да; HDAO/HBAO - после
     // перезапуска игры)
-    o.dg_gtao = o.msaa ? 0 : u32(std::clamp(ps_dg_gtao, 0, 2));
+    o.dg_gtao = o.msaa || !pipeline_new() ? 0 : u32(std::clamp(ps_dg_gtao, 0, 2)); // net776: классика - без GTAO
     if (o.dg_gtao)
     {
         o.ssao_blur_on = o.ssao_opt_data = o.ssao_half_data = false;
@@ -1167,6 +1206,117 @@ void CRender::dg_gtao_options()
     }
 }
 #endif
+
+// net780 (A3.2b): опции, зависящие от конвейера (SSAO/HDAO/HBAO, MSAA, GTAO, G-буфер) - из create() и при
+// переключении конвейера на лету (switch_pipeline): «новый» снимает SSAO и MSAA, «классика» должна их вернуть
+void CRender::options_pipeline()
+{
+    o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
+    o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
+    o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
+#if defined(USE_DX11)
+    o.ssao_hdao = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HDAO) && (ps_r_ssao != 0);
+    o.ssao_ultra = HW.ComputeShadersSupported && ssao_hdao_cs_shaders_exist();
+    o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
+#elif defined(USE_OGL)
+    // TODO: OGL: temporary disabled HBAO/HDAO, need to fix it
+    o.ssao_hbao = false;
+    o.ssao_hdao = false;
+#else
+#   error No graphics API selected or enabled!
+#endif
+
+    //	TODO: fix hbao shader to allow to perform per-subsample effect!
+    if (o.ssao_hbao && HW.Caps.id_vendor == 0x1002)
+        o.hbao_vectorized = true;
+    else
+        o.hbao_vectorized = false;
+
+#if defined(USE_DX11)
+    o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
+    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
+#elif defined(USE_OGL)
+    o.dx11_sm4_1 = true;
+#else
+#   error No graphics API selected or enabled!
+#endif
+
+    //	MSAA option dependencies
+#if defined(USE_DX11)
+    o.msaa = !!ps_r3_msaa;
+    o.msaa_samples = (1 << ps_r3_msaa);
+
+    o.msaa_opt = ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
+    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1) ||
+        o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0);
+
+    // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
+    o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
+    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
+#ifdef XR_RENDER_DG
+    // net470 (GB3): у DG MSAA нет - сглаживание TAA/DLSS (dg_plan 3.8); G-буфер 2, векторы, GTAO без MSAA.
+    // r3_msaa остаётся настройкой R4 (net776: и конвейера «классика»)
+    if (pipeline_new())
+    {
+        if (o.msaa)
+            Msg("~ DG: r3_msaa %d ignored - DG uses TAA/DLSS instead of MSAA", ps_r3_msaa);
+        o.msaa = false;
+        o.msaa_samples = 1;
+        o.msaa_opt = false;
+        o.msaa_hybrid = false;
+    }
+#endif
+#elif defined(USE_OGL)
+    // TODO: OGL: temporary disabled, need to fix it
+    o.msaa = false;
+    o.msaa_samples = 0;
+    o.msaa_opt = o.msaa;
+    o.msaa_hybrid = false;
+#else
+#   error No graphics API selected or enabled!
+#endif
+#ifdef XR_RENDER_DG
+    dg_gtao_options(); // net448
+#else
+    o.dg_gtao = 0;
+#endif
+    //	Allow alpha test MSAA for DX10.0
+
+    // o.msaa_alphatest= ps_r2_ls_flags.test((u32)R3FLAG_MSAA_ALPHATEST);
+    // o.msaa_alphatest= o.msaa_alphatest && o.msaa;
+
+    // o.msaa_alphatest_atoc= (o.msaa_alphatest && !o.msaa_opt && !o.msaa_hybrid);
+
+    o.msaa_alphatest = 0;
+    if (o.msaa)
+    {
+        if (o.msaa_opt || o.msaa_hybrid)
+        {
+            if (ps_r3_msaa_atest == 1)
+                o.msaa_alphatest = MSAA_ATEST_DX10_1_ATOC;
+            else if (ps_r3_msaa_atest == 2)
+                o.msaa_alphatest = MSAA_ATEST_DX10_1_NATIVE;
+        }
+        else
+        {
+            if (ps_r3_msaa_atest)
+                o.msaa_alphatest = MSAA_ATEST_DX10_0_ATOC;
+        }
+    }
+
+    o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
+    // net467 (DG): G-буфер 2 (dg_gbuffer 1, без MSAA). Шейдеры идут путём GBUFFER_OPTIMIZATION (s_position - вид
+    // прежней упаковки поверх двух целей, common_samplers.h), поэтому gbuffer_opt включён
+#ifdef XR_RENDER_DG
+    o.dg_gbuffer = ps_dg_gbuffer != 0 && !o.msaa && pipeline_new(); // net776
+    if (o.dg_gbuffer)
+        o.gbuffer_opt = true;
+    dg::set_gbuffer2(o.dg_gbuffer);
+    Msg("* DG: G-buffer %s", o.dg_gbuffer ? "2 (depth R32F, normal octahedral RGBA16)" : "R4 layout");
+#else
+    o.dg_gbuffer = 0;
+#endif
+}
 
 void CRender::reset_end()
 {
@@ -1176,8 +1326,10 @@ void CRender::reset_end()
 
 #ifdef XR_RENDER_DG
     dg_gtao_options(); // net448: dg_gtao меняется через vid_restart (цели и шейдеры сборки - заново)
-#endif
+    Target = make_target(); // net788
+#else
     Target = xr_new<CRenderTarget>();
+#endif
 
     //AVO: let's reload details while changed details options on vid_restart
     if (b_loaded && (dm_current_size != dm_size ||
@@ -1236,6 +1388,19 @@ void CRender::OnFrame()
     ZoneScoped;
 
     Models->DeleteQueue();
+#ifdef XR_RENDER_DG
+    // net780 (A3.2b): r_pipeline сменили - конвейер меняется здесь, в начале кадра (прошлый кадр дорисован)
+    compare_on_frame(); // net785
+    g_pso_census.frame_tick.fetch_add(1, std::memory_order_relaxed); // net800
+    // net782: до первого кадра конвейер держит режим (user.ltx и прочие ранние команды его не меняют)
+    if (ps_r_pipeline_start >= 0)
+    {
+        ps_r_pipeline = ps_r_pipeline_start;
+        ps_r_pipeline_start = -1;
+    }
+    if ((ps_r_pipeline != 0) != m_pipeline_new)
+        switch_pipeline();
+#endif
 
     if (RHost().MainMenuActiveOrLevelNotExist())
         return;

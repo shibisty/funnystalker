@@ -183,6 +183,50 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
             IMG.height = (IMG.height + 3u) & ~0x3u;
         }
 
+#ifdef XR_RENDER_DG
+        // net793 (A3.5.1): текстуру создаёт Diligent - подресурсы (срез, мип) из ScratchImage; не по силам (формат,
+        // 1D) - как раньше: DirectXTex и обёртка
+        if (IMG.dimension != DirectX::TEX_DIMENSION_TEXTURE1D)
+        {
+            const bool volume = IMG.dimension == DirectX::TEX_DIMENSION_TEXTURE3D;
+            const size_t arrays = volume ? 1 : IMG.arraySize;
+            xr_vector<dg::TextureSubData> subs;
+            subs.reserve(arrays * IMG.mipLevels);
+            bool ok = true;
+            for (size_t a = 0; a < arrays && ok; ++a)
+            {
+                for (size_t m = 0; m < IMG.mipLevels; ++m)
+                {
+                    const DirectX::Image* im = texture.GetImage(m + mip_lod, volume ? 0 : a, 0);
+                    if (!im)
+                    {
+                        ok = false;
+                        break;
+                    }
+                    subs.push_back({ im->pixels, u32(im->rowPitch), u32(im->slicePitch) });
+                }
+            }
+            if (ok)
+            {
+                dg::TextureInit init;
+                init.width = u32(IMG.width);
+                init.height = u32(IMG.height);
+                init.depth = volume ? u32(IMG.depth) : 1;
+                init.array_size = u32(arrays);
+                init.mip_levels = u32(IMG.mipLevels);
+                init.dxgi_format = int(IMG.format);
+                init.cube = IMG.IsCubemap();
+                init.volume = volume;
+                init.subs = subs.data();
+                pTexture2D = dg::create_texture_immutable(init, fn);
+            }
+            if (pTexture2D)
+            {
+                ret_msize = calc_texture_size(img_loaded_lod, IMG.mipLevels, img_size);
+                break;
+            }
+        }
+#endif
         hresult = CreateTextureEx(HW.pDevice, texture.GetImages() + mip_lod, texture.GetImageCount(), IMG,
             D3D_USAGE_IMMUTABLE, D3D_BIND_SHADER_RESOURCE, 0, IMG.miscFlags, DirectX::CREATETEX_DEFAULT,
             &pTexture2D);

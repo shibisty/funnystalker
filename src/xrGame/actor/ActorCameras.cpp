@@ -430,7 +430,9 @@ void CActor::cam_Update(float dt, float fFOV)
     }
     Cameras().UpdateFromCamera(C);
 
-    fCurAVelocity = vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / Device.fTimeDelta;
+    // net787: кадр-повтор (frame_hold) - шаг 0, скорость прежняя
+    if (Device.fTimeDelta > 0.f)
+        fCurAVelocity = vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / Device.fTimeDelta;
     vPrevCamDir = cameras[eacFirstEye]->vDirection;
 
 #ifdef DEBUG

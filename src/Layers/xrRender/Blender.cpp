@@ -45,7 +45,16 @@ IBlender::IBlender()
     xr_strcpy(oT_xform, "$null");
 }
 
-IBlender::~IBlender() {}
+IBlender::~IBlender()
+{
+#ifndef _EDITOR
+    // net781: рецепты шейдеров (net780) хранят IBlender*; бленды часто на стеке или у владельца, который умирает
+    // раньше шейдера - рецепт с этим блендом больше не годен (ASan 12.10: switch_pipeline -> _cpp_Compile по
+    // мёртвому бленду)
+    if (RImplementation.Resources)
+        RImplementation.Resources->forget_blender(this);
+#endif
+}
 void IBlender::Save(IWriter& fs)
 {
     fs.w(&description, sizeof(description));

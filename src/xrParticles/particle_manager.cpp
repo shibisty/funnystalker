@@ -85,9 +85,16 @@ int CParticleManager::CreateActionList()
 
 void CParticleManager::DestroyActionList(int alist_id)
 {
-    ScopeLock lock{ &pm_lock };
-    R_ASSERT(alist_id >= 0 && alist_id < (int)m_alist_vec.size());
-    xr_delete(m_alist_vec[alist_id]);
+    // net794: список - из таблицы под замком менеджера, удаление - вне его. ~ParticleActions берёт pa_lock, а
+    // PlayEffect/StopEffect/... держат pa_lock и берут pm_lock (GetEffectPtr) - обратный порядок (lockdep 13.10)
+    ParticleActions* pa = nullptr;
+    {
+        ScopeLock lock{ &pm_lock };
+        R_ASSERT(alist_id >= 0 && alist_id < (int)m_alist_vec.size());
+        pa = m_alist_vec[alist_id];
+        m_alist_vec[alist_id] = nullptr;
+    }
+    xr_delete(pa);
 }
 
 // control

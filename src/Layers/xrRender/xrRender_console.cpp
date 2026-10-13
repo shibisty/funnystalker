@@ -2,6 +2,9 @@
 #pragma hdrstop
 
 #include "xrRender_console.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net795: dg_resources
+#endif
 #include "xrCore/xr_token.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrAnimation/SkeletonPose.h" // net232: psSkeletonUpdate
@@ -539,6 +542,109 @@ int ps_dg_gbuffer_depth = 1; // net470: принято 03.10 (проход 0,08 
 int ps_dg_gbuffer = 1; // net470: принято 03.10 // net467: G-буфер DG 2 (глубина R32F, нормаль октаэдром RGBA16) - при создании рендера
 int ps_dg_taa_pass = 1; // net457: проход TAA (0 - дрожание и прочее TAA есть, свёртки истории нет - разбор)
 int ps_dg_taa_debug = 0; // net437: показ TAA - 1 сдвиг и маски, 2 вклад и ограничение
+
+// net776 (A3.2a): конвейер кадра (0 «классика» = картинка R4, 1 «новый» = DG). Читается в CRender::create.
+int ps_r_pipeline = 1;
+int ps_r_pipeline_active = -1; // net778
+int ps_r_pipeline_start = -1;
+int ps_r_compare_request = 0; // net785: r_compare - заказ (обрабатывает CRender::OnFrame)
+float ps_r_compare_split = 0.5f;
+int ps_r_keep_inactive = 1; // net788: цели кадра спящего конвейера держать (смена без создания целей) // net785: граница шторки, доля ширины // net782: конвейер режима (renderer_r4 - 0, renderer_dg - 1), до первого кадра
+
+// Корневые настройки фич DG. Все dg_* читаются только в коде DG (doc/render_pipelines.md: 282 из 283), поэтому
+// конвейер «классика» = корни выключены. Консоль и user.ltx работают с копией игрока (cv.value перенаправлен на
+// user), код рендера читает рабочую переменную: «новый» - значение игрока, «классика» - нейтральное. Сохранение
+// конфига пишет значения игрока, а не нейтральные.
+namespace dg_pipeline
+{
+struct Master
+{
+    void* effective;
+    bool is_float;
+    float neutral;
+    float user_f{};
+    int user_i{};
+    bool bound{};
+    void (*orig)(const RenderCVar&){};
+};
+#define DGM_I(v, n) Master{ &(v), false, float(n) }
+#define DGM_F(v, n) Master{ &(v), true, float(n) }
+Master s_masters[] = {
+    DGM_I(ps_dg_gbuffer, 0), DGM_I(ps_dg_gbuffer_depth, 0), DGM_I(ps_dg_gtao, 0), DGM_I(ps_dg_luminance, 0),
+    DGM_I(ps_dg_taa, 0), DGM_I(ps_dg_dlss, 0), DGM_I(ps_dg_fog, 0), DGM_I(ps_dg_tree_inst, 0),
+    DGM_I(ps_dg_rain_water, 0), DGM_I(ps_dg_rcube_capture, 0), DGM_I(ps_dg_capture_test, 0),
+    DGM_I(ps_dg_particles_test, 0), DGM_I(ps_dg_light_dump, 0), DGM_I(ps_dg_albedo_learn, 0),
+    DGM_I(ps_dg_fog_light_shadows, 0),
+    DGM_F(ps_dg_render_scale, 1), DGM_F(ps_dg_clouds, 0), DGM_F(ps_dg_clouds_shadow, 0), DGM_F(ps_dg_impact, 0),
+    DGM_F(ps_dg_fog_dust, 0), DGM_F(ps_dg_probe, 0), DGM_F(ps_dg_rcube, 0), DGM_F(ps_dg_ssgi, 0),
+    DGM_F(ps_dg_ssr, 0), DGM_F(ps_dg_ssr_water, 0), DGM_F(ps_dg_water, 0), DGM_F(ps_dg_sky_mix, 0),
+    DGM_F(ps_dg_light_shadow_dist, 0), DGM_F(ps_dg_rain_drops, 0), DGM_F(ps_dg_motes, 0), DGM_F(ps_dg_motes_sun, 0),
+    DGM_F(ps_dg_epi, 0), DGM_F(ps_dg_fog_mist, 0), DGM_F(ps_dg_fog_lights, 0), DGM_F(ps_dg_wet_time, 0),
+    DGM_F(ps_dg_puddles, 0), DGM_F(ps_dg_dew, 0), DGM_F(ps_dg_particles_fields, 0), DGM_F(ps_dg_contact, 0),
+};
+#undef DGM_I
+#undef DGM_F
+bool s_classic = false;
+
+void sync(Master& m)
+{
+    if (!m.bound)
+        return;
+    if (m.is_float)
+        *static_cast<float*>(m.effective) = s_classic ? m.neutral : m.user_f;
+    else
+        *static_cast<int*>(m.effective) = s_classic ? int(m.neutral) : m.user_i;
+}
+
+void changed(const RenderCVar& cv)
+{
+    for (Master& m : s_masters)
+    {
+        if (cv.value == &m.user_f || cv.value == &m.user_i)
+        {
+            sync(m);
+            if (m.orig)
+                m.orig(cv);
+            return;
+        }
+    }
+}
+
+// перед RHost().BindConsoleVars: команды корней - на копию игрока
+void bind(xr_vector<RenderCVar>& cvars)
+{
+    for (RenderCVar& cv : cvars)
+    {
+        for (Master& m : s_masters)
+        {
+            if (cv.value != m.effective)
+                continue;
+            if (m.is_float)
+            {
+                m.user_f = *static_cast<float*>(m.effective);
+                cv.value = &m.user_f;
+            }
+            else
+            {
+                m.user_i = *static_cast<int*>(m.effective);
+                cv.value = &m.user_i;
+            }
+            m.bound = true;
+            m.orig = cv.on_change;
+            cv.on_change = changed;
+        }
+    }
+    for (Master& m : s_masters)
+        sync(m);
+}
+} // namespace dg_pipeline
+
+void dg_pipeline_apply(bool classic)
+{
+    dg_pipeline::s_classic = classic;
+    for (dg_pipeline::Master& m : dg_pipeline::s_masters)
+        dg_pipeline::sync(m);
+}
 #endif
 int ps_r__gpu_passes = 0; // net347: время GPU основного прохода по пиксельным шейдерам (gpu_gb), только с -frame_diag
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
@@ -858,8 +964,24 @@ bool step_compare_impl(pcstr args) // net428: вне файла - r_step_compare
         if (e.is_regular_file(ec) && e.path().extension() == ".dds")
             files.push_back(e.path().filename());
     std::sort(files.begin(), files.end());
+    // net778: файлы - по имени стадии без номера «NN_»: номер - порядковый вызов step_after, и лишняя стадия одного
+    // рендера (у DG) сдвигала все следующие - «missing» вместо сравнения
+    const auto stage = [](const xr_string& n) {
+        const size_t u = n.find('_');
+        return u != xr_string::npos && u > 0 && std::all_of(n.begin(), n.begin() + u, ::isdigit) ? n.substr(u + 1) : n;
+    };
+    xr_map<xr_string, fs::path> b_files;
+    for (const fs::directory_entry& e : fs::directory_iterator(b, ec))
+        if (e.is_regular_file(ec) && e.path().extension() == ".dds")
+            b_files[stage(e.path().filename().string().c_str())] = e.path().filename();
+    const auto info = [&](const fs::path& dir) {
+        std::ifstream f(dir / "info.txt");
+        std::string line;
+        return f && std::getline(f, line) ? xr_string(line.c_str()) : xr_string("renderer=? (no info.txt)");
+    };
     Msg("* r__step_compare: %s vs %s, %u files, tolerance %g", a.filename().string().c_str(),
         b.filename().string().c_str(), u32(files.size()), ps_r__step_tolerance);
+    Msg("* r__step_compare: A %s | B %s", info(a).c_str(), info(b).c_str());
     u32 same = 0, near_count = 0, differ = 0, missing = 0, broken = 0;
     double worst = -1;
     xr_string worst_name;
@@ -867,7 +989,11 @@ bool step_compare_impl(pcstr args) // net428: вне файла - r_step_compare
     for (const fs::path& name : files)
     {
         const xr_string n = name.string().c_str();
-        if (!read(a / name, da) || !read(b / name, db))
+        const auto bi = b_files.find(stage(n));
+        const fs::path b_name = bi != b_files.end() ? bi->second : name;
+        if (bi != b_files.end())
+            b_files.erase(bi);
+        if (!read(a / name, da) || !read(b / b_name, db))
         {
             Msg("~ r__step_compare: %s - missing in %s", n.c_str(), b.filename().string().c_str());
             ++missing;
@@ -889,7 +1015,9 @@ bool step_compare_impl(pcstr args) // net428: вне файла - r_step_compare
             if (n.size() > suffix.size() && n.compare(n.size() - suffix.size(), suffix.size(), suffix) == 0)
             {
                 const xr_string pos = n.substr(0, n.size() - suffix.size()) + "_position.dds";
-                masked = read(a / pos.c_str(), ma) && read(b / pos.c_str(), mb) &&
+                const auto bp = b_files.find(stage(pos));
+                const xr_string b_pos = bp != b_files.end() ? xr_string(bp->second.string().c_str()) : pos;
+                masked = read(a / pos.c_str(), ma) && read(b / b_pos.c_str(), mb) &&
                     parse_step_dds(ma.data(), ma.size(), pa) && parse_step_dds(mb.data(), mb.size(), pb);
             }
         }
@@ -916,6 +1044,8 @@ bool step_compare_impl(pcstr args) // net428: вне файла - r_step_compare
             std::isinf(d.psnr) ? 999.0 : d.psnr, frac, (unsigned long long)d.nan_mismatch,
             masked ? " (masked by position)" : "");
     }
+    for (const auto& [st, fname] : b_files) // net778: цели, которых нет в А (лишние у Б)
+        Msg("~ r__step_compare: %s - only in %s", fname.string().c_str(), b.filename().string().c_str());
     Msg("%s r__step_compare: same %u, near %u, differ %u, missing %u, broken %u; worst %s (%.3f%% px)",
         differ || missing || broken ? "~" : "*", same, near_count, differ, missing, broken,
         worst_name.empty() ? "-" : worst_name.c_str(), worst < 0 ? 0.0 : worst);
@@ -1675,6 +1805,64 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("r2_mt_render", &ps_r2_mt_render,    0, 1));
 #endif
 
+#ifdef XR_RENDER_DG
+    // net776 (A3.2a): конвейер кадра - 0 «классика» (R4), 1 «новый» (DG)
+    {
+        // net780 (A3.2b): смена - на лету, в начале следующего кадра (CRender::OnFrame -> switch_pipeline)
+        // net782: не сохраняется - конвейер на старте задаёт режим (-r4 «классика», -rdg «новый»)
+        RenderCVar cv = RenderCVar::I("r_pipeline", &ps_r_pipeline, 0, 1);
+        cv.no_save = true;
+        CV.push_back(cv);
+        // net783 (A3.4): переключатель для клавиши - bind_console r_pipeline_toggle <клавиша>
+        CV.push_back(RenderCVar::A("r_pipeline_toggle", [](pcstr) { ps_r_pipeline = ps_r_pipeline ? 0 : 1; }));
+        // net785 (A3.4b): шторка - тот же кадр двумя конвейерами; повтор - выход
+        CV.push_back(RenderCVar::A("r_compare", [](pcstr) { ps_r_compare_request = 1; }));
+        CV.push_back(RenderCVar::F("r_compare_split", &ps_r_compare_split, 0.f, 1.f));
+        CV.push_back(RenderCVar::I("r_keep_inactive", &ps_r_keep_inactive, 0, 1)); // net788
+        CV.push_back(RenderCVar::A("dg_resources", [](pcstr) { xray::render::dg::log_resources(); })); // net795
+        // net800 (A3.5.2.0): перепись будущих PSO - r_pso_census 1 включить, 0 выключить и итог в лог
+        CV.push_back(RenderCVar::A("r_pso_census", [](pcstr args) {
+            PsoCensus& c = g_pso_census;
+            const bool want = args && atoi(args) != 0;
+            if (want && !c.on)
+            {
+                std::lock_guard guard(c.lock);
+                c.all.clear();
+                c.frame.clear();
+                c.frame_id = u32(-1);
+                c.draws = c.computes = 0;
+                c.last_unique = c.last_new = c.max_unique = c.max_new = c.frames = c.cur_new = 0;
+                c.on = true;
+                Msg("* r_pso_census: on (counting state sets per draw)");
+                return;
+            }
+            c.on = want;
+            std::lock_guard guard(c.lock);
+            Msg("* r_pso_census: %u frames, draws %llu, dispatches %llu; unique state sets %u; per frame - last %u "
+                "(new %u), max %u, max new in a frame %u%s",
+                c.frames, (unsigned long long)c.draws, (unsigned long long)c.computes, u32(c.all.size()),
+                c.last_unique, c.last_new, c.max_unique, c.max_new, want ? "" : " - off");
+        }));
+        // net805 (A3.5.2.1): теневой кэш PSO - r_pso_shadow 1 строить PSO Diligent на каждый новый набор, 0 - итог
+        CV.push_back(RenderCVar::A("r_pso_shadow", [](pcstr args) {
+            xray::render::dg::pso_shadow_set(args ? atoi(args) : 0); // net808: 2 - исходные слоты
+        }));
+        // net810 (A3.5.2.2): состояние вызова из PSO Diligent - 1 подмена, 2 сверка описаний, 0 выкл и итог
+        CV.push_back(RenderCVar::A("r_pso_draw", [](pcstr args) {
+            xray::render::dg::pso_draw_set(args ? atoi(args) : 0);
+        }));
+        // net790 (A3.4): память целей кадра по конвейерам
+        CV.push_back(RenderCVar::A("r_targets_mem", [](pcstr) {
+            u64 b[2];
+            u32 n[2];
+            RImplementation.Resources->targets_memory(b, n);
+            Msg("* r_targets_mem: classic + shared %u targets %.1f MB, new (DG, $user$dg|) %u targets %.1f MB; "
+                "r_keep_inactive %d", n[0], double(b[0]) / 1048576.0, n[1], double(b[1]) / 1048576.0,
+                ps_r_keep_inactive);
+        }));
+    }
+    dg_pipeline::bind(CV); // корни dg_* - на копию игрока (сохраняется она), рабочие - по конвейеру
+#endif
     RHost().BindConsoleVars(CV.data(), CV.size());
 }
 } // namespace xray::render::RENDER_NAMESPACE

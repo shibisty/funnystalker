@@ -110,8 +110,9 @@ void animation_movement_controller::GetInitalPositionBlenSpeed()
     animation_root_position(m0);
     float l, a;
     get_diff_value(m0, m1, l, a);
-    blend_linear_speed = l / Device.fTimeDelta;
-    blend_angular_speed = a / Device.fTimeDelta;
+    // net787: кадр-повтор (frame_hold) - шаг 0
+    blend_linear_speed = Device.fTimeDelta > 0.f ? l / Device.fTimeDelta : 0.f;
+    blend_angular_speed = Device.fTimeDelta > 0.f ? a / Device.fTimeDelta : 0.f;
     m_control_blend->timeCurrent = sv_blend_time;
 }
 

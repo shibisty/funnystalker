@@ -512,8 +512,9 @@ public:
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::D3D11; }
     u32 get_dx_level() override { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
 #ifdef XR_RENDER_DG
-    // net438: у DG свой набор шейдеров (gamedata/shaders/dg - вырос из r3); моды на r3 его не затрагивают
-    pcstr getShaderPath() override { return "dg\\"; }
+    // net438: у DG свой набор шейдеров (gamedata/shaders/dg - вырос из r3); моды на r3 его не затрагивают.
+    // net776: конвейер «классика» - шейдеры R4 (r3)
+    pcstr getShaderPath() override { return m_pipeline_new ? "dg\\" : "r3\\"; }
 #else
     pcstr getShaderPath() override { return "r3\\"; }
 #endif
@@ -672,6 +673,41 @@ public:
     bool model_ParticlesExist(pcstr name) override; // net628
     float PuddleAt(const Fvector& world_pos) override; // net625: r3_R_rain.cpp (вне XR_RENDER_DG: R4/GL - 0)
     int DgSurfaceState(float* out4) override; // net640: r3_R_rain.cpp
+
+    // net776 (A3.2a, doc/architecture_plan.md A.5): конвейер кадра. В модуле DG - «новый» (DG) или «классика»
+    // (картинка R4: корни фич DG выключены, шейдеры r3); выбор - r_pipeline при создании рендера. В R4/GL - всегда
+    // «классика». Мгновенная смена - A3.2b.
+    [[nodiscard]] bool pipeline_new() const { return m_pipeline_new; }
+    void options_pipeline(); // net780: опции, зависящие от конвейера (r2.cpp)
+#ifdef XR_RENDER_DG
+    void apply_pipeline();
+    void switch_pipeline(); // net780 (A3.2b): смена конвейера между кадрами (OnFrame по r_pipeline)
+    // net784 (A3.4): элементы шейдеров целей кадра каждого конвейера, удержанные после сноса его CRenderTarget -
+    // новый CRenderTarget того же конвейера находит их (и программы) готовыми, без создания шейдеров D3D
+    xr_vector<ref_selement> m_target_elements[2];
+    // net788: цели кадра спящего конвейера (r_keep_inactive 1) - у «нового» свои имена целей ($user$dg|…)
+    CRenderTarget* m_targets[2]{};
+    CRenderTarget* make_target(); // CRenderTarget под отметкой «идёт конструктор целей» (имена целей «нового»)
+    // net785 (A3.4b): шторка - тот же кадр двумя конвейерами рядом. r_compare: снимок итога в текущем конвейере (А),
+    // смена конвейера с удержанием мира (frame_hold), после установки TAA/экспозиции - снимок (Б), возврат; дальше
+    // каждый кадр поверх итога - А слева от r_compare_split, Б справа, между ними полоса. Повтор r_compare - выход
+    struct pipeline_compare
+    {
+        int state{}; // 0 выкл, 1 снять А, 2 ждём Б, 3 показ
+        int wait{};
+        int start{}; // конвейер А
+        ID3D11Texture2D* img[2]{};
+        ID3D11Texture2D* bar{};
+        u32 w{}, h{};
+    } m_cmp;
+    void compare_frame(); // r2_R_render.cpp, конец Render
+    void dg_capture_release(); // net796: цели захвата зондов (статические) - до менеджера ресурсов
+    void compare_release();
+    void compare_on_frame(); // OnFrame: удержание мира на время снимков
+    bool m_pipeline_new{true};
+#else
+    static constexpr bool m_pipeline_new = false;
+#endif
 #ifdef XR_RENDER_DG
     // net437 (B4, DG (д'), dg_plan.md 3.8): TAA. taa_begin (rp_sync, после отсечения) сдвигает проекцию вида на
     // долю пикселя (Холтон 2, 3 по 8 кадрам), taa_end (конец Render) возвращает её и запоминает прошлый кадр.

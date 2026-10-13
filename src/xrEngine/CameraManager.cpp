@@ -15,6 +15,8 @@
 #include "GameFont.h"
 #include "Render.h"
 
+#include <filesystem> // net779: cam_lock
+
 // net498: диагностика поля зрения (см. Update, UpdateCamEffectors)
 static float g_dg_fov_dest_last = -1.f;
 static u32 g_dg_fov_dest_changes = 0;
@@ -356,9 +358,99 @@ void CCameraManager::UpdatePPEffectors()
     pp_affected.validate("after applying pp");
 }
 
+// net779 (A3.2a, RT3): cam_lock save|load|off - одна и та же камера в разных запусках (R4 против DG «классики»:
+// конвейер выбирается при запуске, и r__step_compare сравнивал кадры с разных точек - 89% пикселей position).
+// save - текущая камера в $app_data_root$/captures/cam_lock.txt; load - камера из файла подменяет игровую (положение,
+// направление, FOV) до cam_lock off. Время суток и погода - не камера: печатаются, совпадение - на игроке
+namespace cam_lock
+{
+bool s_on = false;
+Fvector s_p{}, s_d{}, s_n{};
+float s_fov = 0;
+
+void path(string_path& out) { FS.update_path(out, "$app_data_root$", "captures" DELIMITER "cam_lock.txt", false); }
+
+pcstr env_time()
+{
+    static string64 buf;
+    u32 h = 0, m = 0, sec = 0;
+    if (g_pGamePersistent)
+        g_pGamePersistent->Environment().GetGameTime(h, m, sec);
+    xr_sprintf(buf, "%02u:%02u:%02u", h, m, sec);
+    return buf;
+}
+} // namespace cam_lock
+
+void cam_lock_command(pcstr args)
+{
+    using namespace cam_lock;
+    string_path file;
+    path(file);
+    if (args && 0 == xr_strcmp(args, "save"))
+    {
+        FS.update_path(file, "$app_data_root$", "captures", false);
+        std::error_code ec;
+        std::filesystem::create_directories(file, ec);
+        path(file);
+        FILE* f = fopen(file, "wt");
+        if (!f)
+        {
+            Msg("! cam_lock: can't write %s", file);
+            return;
+        }
+        const Fvector& p = Device.vCameraPosition;
+        const Fvector& d = Device.vCameraDirection;
+        const Fvector& n = Device.vCameraTop;
+        fprintf(f, "%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", p.x, p.y, p.z, d.x, d.y, d.z, n.x, n.y, n.z,
+            Device.fFOV);
+        fprintf(f, "time %s\n", env_time());
+        fclose(f);
+        Msg("* cam_lock: saved (%.2f %.2f %.2f) dir (%.3f %.3f %.3f) fov %.1f, game time %s -> %s", p.x, p.y, p.z, d.x, d.y,
+            d.z, Device.fFOV, env_time(), file);
+    }
+    else if (args && 0 == xr_strcmp(args, "load"))
+    {
+        FILE* f = fopen(file, "rt");
+        string64 saved_time{};
+        const int got = f ? fscanf(f, "%f %f %f %f %f %f %f %f %f %f time %63s", &s_p.x, &s_p.y, &s_p.z, &s_d.x, &s_d.y,
+                                &s_d.z, &s_n.x, &s_n.y, &s_n.z, &s_fov, saved_time) :
+                            0;
+        if (f)
+            fclose(f);
+        if (got < 10)
+        {
+            Msg("! cam_lock: no camera in %s (cam_lock save first)", file);
+            return;
+        }
+        s_d.normalize_safe();
+        s_n.normalize_safe();
+        s_on = true;
+        Msg("* cam_lock: on (%.2f %.2f %.2f) fov %.1f; game time saved %s, now %s", s_p.x, s_p.y, s_p.z, s_fov,
+            got > 10 ? saved_time : "?", env_time());
+    }
+    else if (args && 0 == xr_strcmp(args, "off"))
+    {
+        s_on = false;
+        Msg("* cam_lock: off");
+    }
+    else
+        Msg("~ cam_lock save|load|off - fixed camera for r__step comparisons across launches (%s, now %s)",
+            s_on ? "on" : "off", file);
+}
+
 void CCameraManager::ApplyDevice()
 {
     ZoneScoped;
+    // net779: cam_lock load - камера из файла вместо игровой
+    if (cam_lock::s_on && g_pGameLevel)
+    {
+        m_cam_info.p = cam_lock::s_p;
+        m_cam_info.d = cam_lock::s_d;
+        m_cam_info.n = cam_lock::s_n;
+        m_cam_info.r.crossproduct(m_cam_info.n, m_cam_info.d).normalize_safe();
+        m_cam_info.n.crossproduct(m_cam_info.d, m_cam_info.r).normalize_safe();
+        m_cam_info.fFov = cam_lock::s_fov;
+    }
     // Device params
     Device.mView.build_camera_dir(m_cam_info.p, m_cam_info.d, m_cam_info.n);
 

@@ -434,6 +434,14 @@ void render_sun::render()
     if (need_to_render_sunshafts)
         m_sun_cascades[R__NUM_SUN_CASCADES - 1].reset_chain = last_cascade_chain_mode;
 
+    // net803: задачу травы ждём здесь, до раздачи каскадов. Ожидание внутри задач каскадов давало цикл
+    // (13.10, кадр 15968): поток задачи травы в своём parallel_for крадёт корень parallel_for каскадов и ждёт
+    // его детей, а ребёнок на другом воркере ждёт задачу травы. После этого ожидания m_calc_task пуст -
+    // Render() в каскадах не ждёт. false - render() сам исполняется внутри задачи травы: трава в тени
+    // солнца в этом кадре пропускается
+    const bool sun_details = ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && RImplementation.Details &&
+        RImplementation.Details->WaitCalc();
+
     // Render shadow-map
     const auto render_cascade = [&, this](const TaskRange<u32>& range)
     {
@@ -457,8 +465,7 @@ void render_sun::render()
                 dsgraph.render_graph(0);
                 // net512: трава - только в ближних каскадах (r2_sun_details_cascades): тень травы вдали - доли пикселя
                 // карты, а рисовать её в каждый каскад - те же сотни тысяч кустов x4
-                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && RImplementation.Details &&
-                    int(cascade_ind) < ps_r2_sun_details_cascades)
+                if (sun_details && int(cascade_ind) < ps_r2_sun_details_cascades) // net803
                     RImplementation.Details->Render(dsgraph.cmd_list);
                 sun->X.D[cascade_ind].transluent = FALSE;
                 if (bSpecial)

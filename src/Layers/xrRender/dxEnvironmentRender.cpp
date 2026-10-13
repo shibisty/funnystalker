@@ -408,6 +408,20 @@ void dxEnvironmentRender::OnDeviceCreate()
     clouds_sh.create("clouds", "null");
     clouds_geom.create(v_clouds_fvf, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
 
+    s_active = this; // net788
+    refresh_stages();
+}
+
+// net788 (A3.4): стадии текстур неба и облаков - по элементу E[0] шейдеров неба; у конвейеров элементы разные
+// (r3 и dg), поэтому после смены конвейера - заново (CRender::switch_pipeline). Раньше - один раз при создании:
+// начав в «классике», «новый» оставался без атмосферы DG (dg_sky_tstage -1)
+dxEnvironmentRender* dxEnvironmentRender::s_active = nullptr;
+
+void dxEnvironmentRender::refresh_stages()
+{
+    if (!sh_2sky || !clouds_sh || !sh_2sky->E[0] || !clouds_sh->E[0])
+        return;
+    tsky0_tstage = tsky1_tstage = tclouds0_tstage = tclouds1_tstage = 0;
     const auto& sky2_constants = sh_2sky->E[0]->passes[0]->constants;
     const auto& clouds_constants = clouds_sh->E[0]->passes[0]->constants;
 
@@ -455,6 +469,8 @@ void dxEnvironmentRender::OnDeviceCreate()
 
 void dxEnvironmentRender::OnDeviceDestroy()
 {
+    if (s_active == this) // net788
+        s_active = nullptr;
     sky_r_textures.clear();
     clouds_r_textures.clear();
     dg_sky_tex = nullptr; // net538

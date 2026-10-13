@@ -304,15 +304,123 @@ void CResourceManager::CompatibilityCheck()
     }
 }
 
+void CResourceManager::remember_recipe(
+    Shader* S, IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+{
+    // net780: первый рецепт, которым шейдер получен (равные шейдеры из разных рецептов - один объект)
+    if (!S || S->recipe.set)
+        return;
+    S->recipe.blender = B;
+    S->recipe.shader = s_shader;
+    S->recipe.textures = s_textures;
+    S->recipe.constants = s_constants;
+    S->recipe.matrices = s_matrices;
+    S->recipe.set = true;
+    S->E_pipeline = RImplementation.pipeline_new() ? 1 : 0; // net788
+    S->recipe.pinned = RImplementation.Resources->m_rt_scope; // net788: шейдер CRenderTarget
+}
+
 Shader* CResourceManager::Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
     if (GEnv.isDedicatedServer)
         return nullptr;
 
-    return _cpp_Create(B, s_shader, s_textures, s_constants, s_matrices);
+    Shader* S = _cpp_Create(B, s_shader, s_textures, s_constants, s_matrices);
+    remember_recipe(S, B, s_shader, s_textures, s_constants, s_matrices);
+    return S;
 }
 
 Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+{
+    Shader* S = CreateByName(s_shader, s_textures, s_constants, s_matrices);
+    remember_recipe(S, nullptr, s_shader, s_textures, s_constants, s_matrices);
+    return S;
+}
+
+void CResourceManager::forget_blender(const IBlender* B)
+{
+    ScopeLock scope(&v_shaders_lock);
+    for (Shader* S : v_shaders)
+    {
+        if (S->recipe.set && S->recipe.blender == B)
+        {
+            S->recipe.set = false;
+            S->recipe.orphaned = true;
+        }
+    }
+}
+
+CResourceManager::PipelineSwitchStats CResourceManager::switch_pipeline()
+{
+    PipelineSwitchStats stats;
+    // скрипты *.s - из каталога шейдеров нового конвейера (getShaderPath уже сменился). net783: лениво - при
+    // первом _lua_HasShader/_lua_Create (сборка по рецепту ниже или новый шейдер); обмен наборов скриптов не трогает
+    m_ls_dirty = true; // (CRender::switch_pipeline отмечает раньше - до новых целей кадра)
+    const s8 to = RImplementation.pipeline_new() ? 1 : 0; // net788
+    CTimer ls_timer;
+    bool ls_counted = false;
+
+    xr_vector<Shader*> list;
+    {
+        ScopeLock scope(&v_shaders_lock);
+        list = v_shaders;
+    }
+    for (Shader* S : list)
+    {
+        // net788: шейдеры целей кадра - у каждого конвейера свои (цели спящего живут, r_keep_inactive); набор уже
+        // нужного конвейера (созданы после смены - новые цели кадра) - не трогать
+        if (S->recipe.pinned)
+        {
+            ++stats.pinned;
+            continue;
+        }
+        if (S->E_pipeline == to)
+        {
+            ++stats.current;
+            continue;
+        }
+        if (S->E_other_ready)
+        {
+            for (int i = 0; i < 6; ++i)
+                std::swap(S->E[i], S->E_other[i]);
+            if (S->E_pipeline >= 0)
+                S->E_pipeline = to;
+            ++stats.swapped;
+            continue;
+        }
+        if (!S->recipe.set)
+        {
+            // не через Create (собран вручную) или бленд рецепта уже удалён (net781) - набор один на оба конвейера
+            ++(S->recipe.orphaned ? stats.orphaned : stats.shared);
+            continue;
+        }
+        const Shader::Recipe& r = S->recipe;
+        if (!ls_counted && m_ls_dirty)
+        {
+            ls_counted = true;
+            ls_timer.Start();
+            LS_EnsureLoaded();
+            stats.scripts_ms = ls_timer.GetElapsed_sec() * 1000.f;
+        }
+        Shader* T = r.blender ?
+            _cpp_Create(r.blender, r.shader.c_str(), r.textures.c_str(), r.constants.c_str(), r.matrices.c_str()) :
+            CreateByName(r.shader.c_str(), r.textures.c_str(), r.constants.c_str(), r.matrices.c_str());
+        for (int i = 0; i < 6; ++i)
+        {
+            S->E_other[i] = S->E[i];
+            S->E[i] = T ? T->E[i] : ref_selement{};
+        }
+        S->E_other_ready = true;
+        S->E_pipeline = to;
+        ++stats.compiled;
+        // T - новый временный шейдер (никто не держит, его нет в списке) - удалить; найденный равный - оставить
+        if (T && T != S && T->ref_count == 0 && std::find(list.begin(), list.end(), T) == list.end())
+            xr_delete(T);
+    }
+    return stats;
+}
+
+Shader* CResourceManager::CreateByName(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
     if (!GEnv.isDedicatedServer)
     {

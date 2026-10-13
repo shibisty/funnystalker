@@ -262,20 +262,24 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         });
     }
 
-    // Create deferred contexts
+#ifdef XR_RENDER_DG
+    // net421: Diligent поверх устройства; net813 (A3.5.2.3): отложенные контексты CBackend создаёт Diligent - движок
+    // берёт их родные объекты (со своей ссылкой), чтобы контекст Diligent стоял за каждым контекстом движка
+    if (ThisInstanceIsGlobal())
+        dg::on_device_created(pDevice, get_context(CHW::IMM_CTX_ID), d3d_contexts_pool, R__NUM_PARALLEL_CONTEXTS);
+#endif
+    // Create deferred contexts (те, что не дал Diligent)
     if (ThisInstanceIsGlobal())
     {
         ZoneScopedN("Create deferred contexts");
         for (int id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         {
+            if (d3d_contexts_pool[id])
+                continue;
             R = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
             VERIFY(SUCCEEDED(R));
         }
     }
-#ifdef XR_RENDER_DG
-    if (ThisInstanceIsGlobal())
-        dg::on_device_created(pDevice, get_context(CHW::IMM_CTX_ID)); // net421
-#endif
 
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);

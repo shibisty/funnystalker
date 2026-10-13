@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreateImage.h" // net795/797
 
 #include <DirectXTex.h>
 
@@ -50,7 +51,7 @@ void CRenderTarget::build_textures()
         desc.CPUAccessFlags = D3D_CPU_ACCESS_READ;
         desc.MiscFlags = 0;
 
-        R_CHK(HW.pDevice->CreateTexture2D(&desc, 0, &t_ss_async));
+        R_CHK(CreateTexture2D(desc, nullptr, &t_ss_async));
     }
     // Build material(s)
     {
@@ -137,10 +138,7 @@ void CRenderTarget::build_textures()
         }
 
         ID3DTexture3D* t_material_surf;
-        R_CHK(HW.pDevice->CreateTexture3D(&desc, &subData, &t_material_surf));
-#ifdef XR_RENDER_DG
-        xray::render::dg::wrap_texture(t_material_surf); // net425: обёртка Diligent
-#endif
+        R_CHK(CreateTexture3D(desc, &subData, &t_material_surf));
         t_material = RImplementation.Resources->_CreateTexture(r2_material);
         t_material->surface_set(t_material_surf);
         _RELEASE(t_material_surf);
@@ -198,10 +196,7 @@ void CRenderTarget::build_textures()
         {
             string_path name;
             xr_sprintf(name, "%s%d", r2_jitter, it);
-            R_CHK(HW.pDevice->CreateTexture2D(&desc, &subData[it], &t_noise_surf[it]));
-#ifdef XR_RENDER_DG
-            xray::render::dg::wrap_texture(t_noise_surf[it]); // net425: обёртка Diligent
-#endif
+            R_CHK(CreateTexture2D(desc, &subData[it], &t_noise_surf[it]));
             t_noise[it] = RImplementation.Resources->_CreateTexture(name);
             t_noise[it]->surface_set(t_noise_surf[it]);
         }
@@ -254,10 +249,7 @@ void CRenderTarget::build_textures()
 
         string_path name;
         xr_sprintf(name, "%s%d", r2_jitter, it);
-        R_CHK(HW.pDevice->CreateTexture2D(&descHBAO, &subData[it], &t_noise_surf[it]));
-#ifdef XR_RENDER_DG
-        xray::render::dg::wrap_texture(t_noise_surf[it]); // net425: обёртка Diligent
-#endif
+        R_CHK(CreateTexture2D(descHBAO, &subData[it], &t_noise_surf[it]));
         t_noise[it] = RImplementation.Resources->_CreateTexture(name);
         t_noise[it]->surface_set(t_noise_surf[it]);
 
@@ -280,11 +272,8 @@ void CRenderTarget::build_textures()
             // WIC produces bad texture, non-WIC gives 100% identical texture as from D3DX11FilterTexture
             GenerateMipMaps(img, DirectX::TEX_FILTER_POINT | DirectX::TEX_FILTER_FORCE_NON_WIC, 0, mippedNoise);
 
-            R_CHK(CreateTexture(HW.pDevice, mippedNoise.GetImages(), mippedNoise.GetImageCount(),
-                mippedNoise.GetMetadata(), (ID3D11Resource**)&t_noise_surf_mipped));
-#ifdef XR_RENDER_DG
-            xray::render::dg::wrap_texture(t_noise_surf_mipped); // net425: обёртка Diligent
-#endif
+            // net797 (A3.5.1): через общее создание (Diligent в модуле DG)
+            R_CHK(CreateTextureFromImage(mippedNoise, (ID3D11Resource**)&t_noise_surf_mipped, r2_jitter_mipped));
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);
             t_noise_mipped->surface_set(t_noise_surf_mipped);

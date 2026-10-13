@@ -2057,6 +2057,24 @@ void DeviceContextD3D11Impl::ClearStateCache()
     m_CommittedPrimitiveTopology = PRIMITIVE_TOPOLOGY_UNDEFINED;
 }
 
+// XRAY (net811): the engine (OpenXRay CBackend) drives the same D3D11 context directly; before a pipeline state is
+// set through Diligent, its caches must not claim anything is bound.
+// XRAY (net812): not ClearStateCache() - it ends in ResetRenderTargets(), which calls OMSetRenderTargets(0, ...)
+// and unbound the engine's targets before every draw (r_pso_draw 3 froze the picture). Only the caches that
+// SetPipelineState() consults are reset here; nothing is issued to D3D11.
+void DeviceContextD3D11Impl::ForgetCachedState(const float* pBlendFactors, Uint32 StencilRef)
+{
+    m_pPipelineState.Release();
+    for (int ShaderType = 0; ShaderType < NumShaderTypes; ++ShaderType)
+        m_CommittedD3DShaders[ShaderType].Release();
+    m_CommittedD3D11InputLayout  = nullptr;
+    m_CommittedD3D11PrimTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+    m_CommittedPrimitiveTopology = PRIMITIVE_TOPOLOGY_UNDEFINED;
+    for (Uint32 i = 0; i < 4; ++i)
+        m_BlendFactors[i] = pBlendFactors != nullptr ? pBlendFactors[i] : 0.f;
+    m_StencilRef = StencilRef;
+}
+
 void DeviceContextD3D11Impl::InvalidateState()
 {
     TDeviceContextBase::InvalidateState();

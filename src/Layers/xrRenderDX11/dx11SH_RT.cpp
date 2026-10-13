@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #pragma hdrstop
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 
 #include "Layers/xrRender/ResourceManager.h"
 #include "dx11TextureUtils.h"
@@ -147,10 +148,8 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         }
 #endif
 
-        CHK_DX(HW.pDevice->CreateTexture2D(&desc, NULL, &pSurface));
-#ifdef XR_RENDER_DG
-        xray::render::dg::wrap_texture(pSurface); // net425: своя цель (не базовая - буфер цепочки обмена Diligent держать не должен)
-#endif
+        // net791/795 (A3.5.1): цель создаёт Diligent (dx11ResourceCreate.h; не по силам - D3D11 с обёрткой)
+        CHK_DX(CreateTexture2D(desc, nullptr, &pSurface, Name));
     }
 
 #ifdef DEBUG
@@ -202,7 +201,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
             ViewDesc.Format = desc.Format;
         }
 
-        CHK_DX(HW.pDevice->CreateDepthStencilView(pSurface, &ViewDesc, &dsv_all));
+        CHK_DX(CreateDepthStencilView(pSurface, &ViewDesc, &dsv_all));
 #if defined(DEBUG)
         {
             char name[128];
@@ -224,7 +223,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
                 ViewDesc.Texture2DMSArray.ArraySize = 1;
                 ViewDesc.Texture2DMSArray.FirstArraySlice = idx;
             }
-            CHK_DX(HW.pDevice->CreateDepthStencilView(pSurface, &ViewDesc, &dsv_per_slice[idx]));
+            CHK_DX(CreateDepthStencilView(pSurface, &ViewDesc, &dsv_per_slice[idx]));
 #ifdef DEBUG
             {
                 char name[128];
@@ -239,7 +238,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         }
     }
     else
-        CHK_DX(HW.pDevice->CreateRenderTargetView(pSurface, 0, &pRT));
+        CHK_DX(CreateRenderTargetView(pSurface, nullptr, &pRT));
 
 #ifdef USE_DX11
     if (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
@@ -249,7 +248,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         UAVDesc.ViewDimension = n_slices > 1 ? D3D_UAV_DIMENSION_TEXTURE2DARRAY : D3D_UAV_DIMENSION_TEXTURE2D;
         if (n_slices > 1)
             UAVDesc.Texture2DArray.ArraySize = n_slices;
-        CHK_DX(HW.pDevice->CreateUnorderedAccessView(pSurface, &UAVDesc, &pUAView));
+        CHK_DX(CreateUnorderedAccessView(pSurface, &UAVDesc, &pUAView));
     }
 #endif
     if (!(desc.BindFlags & D3D_BIND_SHADER_RESOURCE))

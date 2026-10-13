@@ -22,6 +22,7 @@ target_sources(xrRenderPC_DG PRIVATE
     dg_buffers.h
     dg_textures.cpp # net424: текстуры в обёртках Diligent
     dg_textures.h
+    dg_pso.cpp # net805: теневой кэш PSO (A3.5.2.1)
     dg_passes.cpp # net434: проходы DG на Diligent
     dg_passes.h
     dg_dlss.cpp # net443: DLSS через NGX (Externals/DLSS)
@@ -75,7 +76,7 @@ if (BUILD_SHARED_LIBS)
 endif()
 
 # net421: dg_diligent.cpp - без PCH, с определениями Diligent (их даёт xrDiligent PUBLIC)
-set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_passes.cpp dg_dlss.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_pso.cpp dg_passes.cpp dg_dlss.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # net443: nvngx_dlss.dll - рядом с модулем
 add_custom_command(TARGET xrRenderPC_DG POST_BUILD

@@ -18,6 +18,7 @@ protected:
     int m_iLifeTime;
     bool m_bAutoRemove;
     bool m_bDead;
+    bool m_bScheduled{ true }; // net798: стоит в расписании (снять в деструкторе); вне расписания - false
 
 protected:
     virtual void PSI_internal_delete();

@@ -227,8 +227,11 @@ void render_rain::init()
     rain_factor = RHost().Environment().Descriptor().rain_density;
 #ifdef XR_RENDER_DG
     dg_wet_update();
-    rain_factor = std::max(g_dg_wet, g_dg_puddle); // net614: после дождя - сохнет, проход мокрого идёт дальше
-    rain_factor = std::max(rain_factor, g_dg_dew * ps_dg_dew); // net640: роса - тот же проход мокрого
+    if (RImplementation.pipeline_new()) // net776: «классика» - мокрое по силе дождя, как у R4
+    {
+        rain_factor = std::max(g_dg_wet, g_dg_puddle); // net614: после дождя - сохнет, проход мокрого идёт дальше
+        rain_factor = std::max(rain_factor, g_dg_dew * ps_dg_dew); // net640: роса - тот же проход мокрого
+    }
     // net617: элемент глубины для воды и стёкол в карте дождя - создаётся здесь (главный поток, не в calculate)
     if (ps_dg_rain_water && !dg_sorted_smap._get() && RHost().HasLevel())
         dg_sorted_smap.create("def_shaders\\def_vertex", "water\\water_water");

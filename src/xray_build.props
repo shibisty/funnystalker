@@ -209,6 +209,20 @@
     <Warning Condition="'@(XrAsanRuntimeExisting)'==''" Text="XR_ASAN: clang_rt.asan_*.dll not found in $(VCToolsInstallDir)bin\Hostx64\x64 - install the 'C++ AddressSanitizer' VS component" />
   </Target>
 
+  <!-- net774 (A3.0, doc/architecture_plan.md): какие модули рендера собирать и регистрировать в xr_3da/xrSdk.
+       set XR_RENDERERS=DG;Null (переменная окружения) или /p:XR_RENDERERS=... ; по умолчанию - все.
+       Остальные проекты рендера остаются в решении, но их сборка ничего не делает (xray_skip_build.targets). -->
+  <PropertyGroup>
+    <!-- net782 (A3.3): по умолчанию без R4 - renderer_r4/-r4 даёт модуль DG с конвейером «классика»; старый R4 для
+         сравнения - XR_RENDERERS=R4;DG;GL;Null (режим renderer_r4 тогда за ним) -->
+    <XR_RENDERERS Condition="'$(XR_RENDERERS)'==''">DG;GL;Null</XR_RENDERERS>
+    <XrRendererDefines>XR_RENDERERS_SELECTED</XrRendererDefines>
+    <XrRendererDefines Condition="$(XR_RENDERERS.Contains('R4'))">$(XrRendererDefines);XR_WITH_RENDER_R4</XrRendererDefines>
+    <XrRendererDefines Condition="$(XR_RENDERERS.Contains('DG'))">$(XrRendererDefines);XR_WITH_RENDER_DG</XrRendererDefines>
+    <XrRendererDefines Condition="$(XR_RENDERERS.Contains('GL'))">$(XrRendererDefines);XR_WITH_RENDER_GL</XrRendererDefines>
+    <XrRendererDefines Condition="$(XR_RENDERERS.Contains('Null'))">$(XrRendererDefines);XR_WITH_RENDER_NULL</XrRendererDefines>
+  </PropertyGroup>
+
   <ImportGroup Label="PropertySheets">
     <Import Project="xray_build.user.props" Condition="Exists('xray_build.user.props')"/>
   </ImportGroup>

@@ -31,7 +31,10 @@ CPS_Instance::~CPS_Instance()
     VERIFY(it2 == g_pGamePersistent->ps_destroy.end());
 
     spatial_unregister();
-    shedule_unregister();
+    // net798: экземпляры вне расписания (fx::SpriteBatch - частицы симуляции) не регистрировались -
+    // VERIFY(Registered(A)) в CSheduler::Unregister при сносе частиц (выход с уровня, 13.10)
+    if (m_bScheduled)
+        shedule_unregister();
 }
 //----------------------------------------------------
 void CPS_Instance::shedule_Update(u32 dt)

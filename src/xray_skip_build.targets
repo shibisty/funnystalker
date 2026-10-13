@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- net774 (A3.0, doc/architecture_plan.md): модуль рендера не входит в XR_RENDERERS - сборка, пересборка и
+     очистка ничего не делают (проект остаётся в решении). Подключается в конце .vcxproj рендеров с условием. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="Build">
+    <Message Importance="high" Text="$(ProjectName): skipped - not in XR_RENDERERS ($(XR_RENDERERS))" />
+  </Target>
+  <Target Name="Rebuild" DependsOnTargets="Build" />
+  <Target Name="Clean" />
+</Project>

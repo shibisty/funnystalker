@@ -291,6 +291,9 @@ public:
     /// Implementation of IDeviceContextD3D11::GetD3D11DeviceContext().
     virtual ID3D11DeviceContext* DILIGENT_CALL_TYPE GetD3D11DeviceContext() override final { return m_pd3d11DeviceContext; }
 
+    /// XRAY (net811): implementation of IDeviceContextD3D11::ForgetCachedState().
+    virtual void DILIGENT_CALL_TYPE ForgetCachedState(const float* pBlendFactors, Uint32 StencilRef) override final;
+
     void CommitRenderTargets();
 
     /// Clears committed shader resource cache. This function

@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dx11SamplerStateCache.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net799
 #include "Layers/xrRenderDX11/dx11StateUtils.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -45,7 +46,7 @@ dx11SamplerStateCache::SHandle dx11SamplerStateCache::GetState(D3D_SAMPLER_DESC&
 
 void dx11SamplerStateCache::CreateState(StateDecs desc, IDeviceState** ppIState)
 {
-    CHK_DX(HW.pDevice->CreateSamplerState(&desc, ppIState));
+    CHK_DX(CreateSamplerState(desc, ppIState)); // net799 (A3.5.1): Diligent в модуле DG
 }
 
 dx11SamplerStateCache::SHandle dx11SamplerStateCache::FindState(const StateDecs& desc, u32 StateCRC)

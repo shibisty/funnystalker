@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 #include "Layers/xrRender/DeviceObjectCounters.h"
 #pragma hdrstop
 
@@ -53,6 +54,17 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     xr_sprintf(msg_buff, sizeof(msg_buff), "* Changing texture [%s] current pSurface RefCount =", cName.c_str());
     _SHOW_REF(msg_buff, pSurface);
 #endif // DEBUG
+
+    // net804: небо, карты окружения и цветокоррекция ставят поверхность каждый кадр (dxEnvironmentRender,
+    // ColorMapManager) - чаще ту же самую. Виды пересоздавались каждый раз: прогон 13.10 - 1,38 млн видов
+    // через Diligent и 0,58 млн напрямую за 14753 кадра (~130 на кадр). Тот же ресурс с готовым видом - вид
+    // тот же; только срез сбрасывается, как и раньше
+    if (surf && surf == pSurface && m_pSRView)
+    {
+        if (srv_all)
+            set_slice(-1);
+        return;
+    }
 
     if (surf)
         surf->AddRef();
@@ -123,7 +135,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
 
             _RELEASE(srv_all);
             xray::render::note_device_object(xray::render::dok_view);
-            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_all));
+            CHK_DX(CreateShaderResourceView(pSurface, &ViewDesc, &srv_all));
 
             srv_per_slice.resize(desc.ArraySize);
             for (u32 id = 0; id < desc.ArraySize; ++id)
@@ -141,7 +153,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
                     ViewDesc.Texture2DMSArray.FirstArraySlice = id;
                 }
                 xray::render::note_device_object(xray::render::dok_view);
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_per_slice[id]));
+                CHK_DX(CreateShaderResourceView(pSurface, &ViewDesc, &srv_per_slice[id]));
             }
             set_slice(-1);
         }
@@ -149,7 +161,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
         {
             _RELEASE(m_pSRView);
             xray::render::note_device_object(xray::render::dok_view);
-            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+            CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
         }
     }
 }
@@ -378,7 +390,7 @@ void CTexture::Load()
             desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
             xray::render::note_device_object(xray::render::dok_texture);
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
+            HRESULT hrr = CreateTexture2D(desc, nullptr, &pTexture);
 
             pSurface = pTexture;
             if (FAILED(hrr))
@@ -395,7 +407,7 @@ void CTexture::Load()
                 xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
 #endif
                 xray::render::note_device_object(xray::render::dok_view);
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
+                CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
         }
     }
@@ -428,7 +440,7 @@ void CTexture::Load()
             desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
             xray::render::note_device_object(xray::render::dok_texture);
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
+            HRESULT hrr = CreateTexture2D(desc, nullptr, &pTexture);
 
             pSurface = pTexture;
             if (FAILED(hrr))
@@ -445,7 +457,7 @@ void CTexture::Load()
                 xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
 #endif
                 xray::render::note_device_object(xray::render::dok_view);
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
+                CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
         }
     }
@@ -479,7 +491,7 @@ void CTexture::Load()
                     seqDATA.push_back(pSurface);
                     m_seqSRView.push_back(0);
                     xray::render::note_device_object(xray::render::dok_view);
-                    HW.pDevice->CreateShaderResourceView(seqDATA.back(), NULL, &m_seqSRView.back());
+                    CreateShaderResourceView(seqDATA.back(), nullptr, &m_seqSRView.back());
                     flags.MemoryUsage += mem;
                 }
             }
@@ -498,7 +510,7 @@ void CTexture::Load()
         {
             flags.MemoryUsage = mem;
             xray::render::note_device_object(xray::render::dok_view);
-            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+            CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
         }
     }
 

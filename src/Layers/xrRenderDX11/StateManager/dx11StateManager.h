@@ -20,6 +20,12 @@ public:
     void SetRasterizerState(ID3DRasterizerState* pRState);
     void SetDepthStencilState(ID3DDepthStencilState* pDSState);
     void SetBlendState(ID3DBlendState* pBlendState);
+    // net800 (A3.5.2.0): текущие объекты состояний - для подсчёта будущих PSO (pso_census)
+    ID3DRasterizerState* rasterizer() const { return m_pRState; }
+    ID3DDepthStencilState* depth_stencil() const { return m_pDepthStencilState; }
+    ID3DBlendState* blend() const { return m_pBlendState; }
+    u32 stencil_ref() const { return m_uiStencilRef; } // net810: r_pso_draw
+    u32 sample_mask() const { return m_uiSampleMask; }
     void SetStencilRef(u32 uiStencilRef);
     void SetAlphaRef(u32 uiAlphaRef);
 

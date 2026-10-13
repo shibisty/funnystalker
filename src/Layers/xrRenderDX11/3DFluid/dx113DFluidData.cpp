@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 #include "dx113DFluidData.h"
 #include "dx113DFluidManager.h"
 #include "xrCore/xr_token.h"
@@ -72,10 +73,7 @@ dx113DFluidData::~dx113DFluidData()
 void dx113DFluidData::CreateRTTextureAndViews(int rtIndex, D3D_TEXTURE3D_DESC TexDesc)
 {
     // Create the texture
-    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &m_pRTTextures[rtIndex]));
-#ifdef XR_RENDER_DG
-    xray::render::dg::wrap_texture(m_pRTTextures[rtIndex]); // net425: обёртка Diligent
-#endif
+    CHK_DX(CreateTexture3D(TexDesc, nullptr, &m_pRTTextures[rtIndex]));
     // Create the render target view
 
     D3D_RENDER_TARGET_VIEW_DESC DescRT;
@@ -85,7 +83,7 @@ void dx113DFluidData::CreateRTTextureAndViews(int rtIndex, D3D_TEXTURE3D_DESC Te
     DescRT.Texture3D.MipSlice = 0;
     DescRT.Texture3D.WSize = TexDesc.Depth;
 
-    CHK_DX(HW.pDevice->CreateRenderTargetView(m_pRTTextures[rtIndex], &DescRT, &m_pRenderTargetViews[rtIndex]));
+    CHK_DX(CreateRenderTargetView(m_pRTTextures[rtIndex], &DescRT, &m_pRenderTargetViews[rtIndex]));
 
     // Clear to zero
     RCache.ClearRT(m_pRenderTargetViews[rtIndex], {});

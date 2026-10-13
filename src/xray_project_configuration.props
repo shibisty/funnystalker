@@ -4,7 +4,8 @@
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <ConfigurationType Condition="$(Configuration.Contains('Master Gold'))">StaticLibrary</ConfigurationType>
     <CharacterSet>MultiByte</CharacterSet>
-    <EnableUnitySupport Condition="'$(GITHUB_ACTIONS)'!=''">true</EnableUnitySupport>
+    <!-- net774 (A3): unity-сборка и локально - set XR_UNITY=1 перед открытием VS/msbuild (полная пересборка в разы быстрее; на CI - всегда) -->
+    <EnableUnitySupport Condition="'$(GITHUB_ACTIONS)'!='' or '$(XR_UNITY)'=='1'">true</EnableUnitySupport>
   </PropertyGroup>
 
   <PropertyGroup Label="Globals">

@@ -743,6 +743,7 @@
     <ClInclude Include="dg_buffers.h" />
     <ClCompile Include="dg_textures.cpp" />
     <ClInclude Include="dg_textures.h" />
+    <ClCompile Include="dg_pso.cpp" />
     <ClCompile Include="dg_passes.cpp" />
     <ClInclude Include="dg_passes.h" />
     <ClCompile Include="dg_dlss.cpp" />

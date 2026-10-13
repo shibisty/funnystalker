@@ -6,7 +6,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
     float fRainFactor = RHost().Environment().Descriptor().rain_density;
 #ifdef XR_RENDER_DG
-    fRainFactor = g_dg_wet; // net614: мокрость (копится и сохнет), не сила дождя
+    if (RImplementation.pipeline_new()) // net776: «классика» - сила дождя, как у R4
+        fRainFactor = g_dg_wet; // net614: мокрость (копится и сохнет), не сила дождя
 #endif
 
     // Common calc for quad-rendering

@@ -38,6 +38,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
+      <!-- net774 (A3.0): какие модули рендера в списке (XR_RENDERERS, xray_build.props) -->
+      <PreprocessorDefinitions>$(XrRendererDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ProgramDatabaseFile>$(OutDir)$(ProjectName).pdb</ProgramDatabaseFile>
@@ -60,17 +62,17 @@
     <ProjectReference Include="$(SolutionDir)xrEngine\xrEngine.vcxproj">
       <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\Layers\xrRenderPC_GL\xrRender_GL.vcxproj">
+    <ProjectReference Include="..\Layers\xrRenderPC_GL\xrRender_GL.vcxproj" Condition="$(XR_RENDERERS.Contains('GL'))">
       <Project>{2c5af8c8-96a6-45b2-860b-5e9c9911ddd6}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\Layers\xrRenderPC_R4\xrRender_R4.vcxproj">
+    <ProjectReference Include="..\Layers\xrRenderPC_R4\xrRender_R4.vcxproj" Condition="$(XR_RENDERERS.Contains('R4'))">
       <Project>{ac9b12ed-a2d7-4337-a981-5bd8430e96d8}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\Layers\xrRenderPC_DG\xrRender_DG.vcxproj">
+    <ProjectReference Include="..\Layers\xrRenderPC_DG\xrRender_DG.vcxproj" Condition="$(XR_RENDERERS.Contains('DG'))">
       <Project>{d6a1f3c2-7b4e-4e8a-9c1d-3f5b2a8e6d41}</Project>
     </ProjectReference>
     <!-- net359 (B2.5): null-рендер для сервера (-headless -rnull) -->
-    <ProjectReference Include="..\Layers\xrRenderNull\xrRender_Null.vcxproj">
+    <ProjectReference Include="..\Layers\xrRenderNull\xrRender_Null.vcxproj" Condition="$(XR_RENDERERS.Contains('Null'))">
       <Project>{76cf0ddd-b01c-42e8-90d4-26bb78d1dc55}</Project>
     </ProjectReference>
     <ProjectReference Include="..\xrGame\xrGame.vcxproj">

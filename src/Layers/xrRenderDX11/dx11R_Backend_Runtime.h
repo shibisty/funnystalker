@@ -1,10 +1,33 @@
 #pragma once
+#include <atomic>
+#include <mutex>
+#include <unordered_set>
 
 #include "StateManager/dx11ShaderResourceStateCache.h"
 #include "Layers/xrRender/DeviceObjectCounters.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net805: теневой кэш PSO
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// net800 (A3.5.2.0, doc/architecture_plan.md): перепись будущих PSO. На Diligent (D3D12/Vulkan) каждый набор
+// «шейдеры + входной формат + класс топологии + смешивание/растеризация/глубина + форматы целей и выборки» -
+// отдельный объект конвейера. Перед заменой CBackend считаем, сколько их на деле: всего за сессию, за кадр, новых
+// за кадр (их пришлось бы создавать на ходу). Включается r_pso_census 1 (вызов рисования + GetDesc целей - дорого)
+struct PsoCensus
+{
+    std::atomic<bool> on{};
+    std::atomic<u32> frame_tick{}; // CRender::OnFrame
+    std::mutex lock;
+    std::unordered_set<u64> all, frame;
+    u32 frame_id{u32(-1)};
+    u64 draws{}, computes{};
+    u32 last_unique{}, last_new{}, max_unique{}, max_new{}, frames{};
+    u32 cur_new{};
+};
+inline PsoCensus g_pso_census;
+
 IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
 {
     stat.xforms++;
@@ -285,6 +308,106 @@ IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount)
     }
 }
 
+IC void CBackend::pso_note(bool compute)
+{
+    PsoCensus& c = g_pso_census;
+    const bool census = c.on.load(std::memory_order_relaxed);
+#ifdef XR_RENDER_DG
+    const bool shadow = xray::render::dg::pso_shadow_on(); // net805 (A3.5.2.1): теневой кэш PSO
+    const int draw = compute ? 0 : xray::render::dg::pso_draw_mode(); // net810 (A3.5.2.2): состояние из PSO
+#else
+    constexpr bool shadow = false;
+    constexpr int draw = 0;
+#endif
+    if (!census && !shadow && !draw)
+        return;
+    u64 h = 1469598103934665603ull;
+    const auto mix = [&h](u64 v) { h = (h ^ v) * 1099511628211ull; };
+    if (compute)
+        mix(reinterpret_cast<u64>(cs) | 1);
+    else
+    {
+        mix(reinterpret_cast<u64>(vs));
+        mix(reinterpret_cast<u64>(ps));
+        mix(reinterpret_cast<u64>(gs));
+        mix(reinterpret_cast<u64>(hs));
+        mix(reinterpret_cast<u64>(ds));
+        mix(reinterpret_cast<u64>(m_pInputLayout));
+        // net805: топология целиком - у Diligent она в PSO (D3D11-бэкенд ставит её из PSO), не только класс
+        mix(u64(m_PrimitiveTopology));
+        mix(reinterpret_cast<u64>(StateManager.blend()));
+        mix(reinterpret_cast<u64>(StateManager.rasterizer()));
+        mix(reinterpret_cast<u64>(StateManager.depth_stencil()));
+        // форматы целей и глубины, число выборок
+        for (ID3D11RenderTargetView* rtv : pRT)
+        {
+            D3D11_RENDER_TARGET_VIEW_DESC d{};
+            if (rtv)
+                rtv->GetDesc(&d);
+            mix(u64(d.Format) | (u64(d.ViewDimension) << 16));
+        }
+        D3D11_DEPTH_STENCIL_VIEW_DESC dz{};
+        if (pZB)
+            pZB->GetDesc(&dz);
+        mix(u64(dz.Format) | (u64(dz.ViewDimension) << 16));
+    }
+#ifdef XR_RENDER_DG
+    if (shadow || draw)
+    {
+        xray::render::dg::PsoState st;
+        if (compute)
+            st.cs = cs;
+        else
+        {
+            st.vs = vs;
+            st.ps = ps;
+            st.gs = gs;
+            st.hs = hs;
+            st.ds = ds;
+            if (decl && decl->dx11_dcl_code.size() > 1)
+            {
+                st.layout = decl->dx11_dcl_code.data();
+                st.layout_count = unsigned(decl->dx11_dcl_code.size() - 1); // последний - D3DDECL_END
+            }
+            st.topology = int(m_PrimitiveTopology);
+            st.blend = StateManager.blend();
+            st.raster = StateManager.rasterizer();
+            st.depth = StateManager.depth_stencil();
+            st.rt = pRT;
+            st.rt_count = u32(sizeof(pRT) / sizeof(pRT[0]));
+            st.zb = pZB;
+        }
+        if (shadow)
+            xray::render::dg::pso_shadow_note(h, st);
+        if (draw)
+            xray::render::dg::pso_draw_apply(
+                h, st, HW.get_context(context_id), StateManager.stencil_ref(), StateManager.sample_mask());
+    }
+    if (!census)
+        return;
+#endif
+    const u32 frame = c.frame_tick.load(std::memory_order_relaxed);
+    std::lock_guard guard(c.lock);
+    if (frame != c.frame_id)
+    {
+        if (c.frame_id != u32(-1))
+        {
+            c.last_unique = u32(c.frame.size());
+            c.last_new = c.cur_new;
+            c.max_unique = std::max(c.max_unique, c.last_unique);
+            c.max_new = std::max(c.max_new, c.last_new);
+            ++c.frames;
+        }
+        c.frame.clear();
+        c.cur_new = 0;
+        c.frame_id = frame;
+    }
+    (compute ? c.computes : c.draws) += 1;
+    c.frame.insert(h);
+    if (c.all.insert(h).second)
+        ++c.cur_new;
+}
+
 IC void CBackend::ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology)
 {
     if (m_PrimitiveTopology != Topology)
@@ -304,6 +427,7 @@ IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 Thre
 
     SRVSManager.Apply(context_id);
     StateManager.Apply();
+    pso_note(true); // net800
     //  State manager may alter constants
     constants.flush();
     HW.get_context(context_id)->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
@@ -349,6 +473,7 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
+    pso_note(false); // net800
     //  State manager may alter constants
     constants.flush();
     //  Msg("DrawIndexed: Start");
@@ -373,6 +498,7 @@ IC void CBackend::RenderInstanced(
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
+    pso_note(false); // net800
     constants.flush();
     HW.get_context(context_id)->DrawIndexedInstanced(iIndexCount, instances, startI, baseV, 0);
 }
@@ -389,6 +515,7 @@ IC void CBackend::RenderIndirectDG(ID3D11Buffer* args, u32 args_offset, ID3D11Sh
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
+    pso_note(false); // net800
     constants.flush();
     ID3D11DeviceContext* ctx = HW.get_context(context_id);
     ID3D11ShaderResourceView* srv[2] = {vs_inst, vs_base};
@@ -420,6 +547,7 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
+    pso_note(false); // net800
     //  State manager may alter constants
     constants.flush();
     //  Msg("Draw: Start");

@@ -187,7 +187,15 @@ void LoadD3DShaderResources(TShaderReflection*  pShaderReflection,
         pShaderReflection->GetResourceBindingDesc(Res, &BindingDesc);
 
         std::string Name;
-        const auto  ArrayIndex = Parsing::GetArrayIndex(BindingDesc.Name, Name);
+        auto        ArrayIndex = Parsing::GetArrayIndex(BindingDesc.Name, Name);
+        // XRAY (net807): implicit constant buffer "$Globals" (and other names that are not HLSL identifiers,
+        // produced by the compiler) - '$' is not an identifier character, so the name came out empty and the
+        // implicit signature was rejected ("Name must not be empty"). Keep the name as is, not an array.
+        if (Name.empty() && BindingDesc.Name != nullptr && BindingDesc.Name[0] != '\0')
+        {
+            Name       = BindingDesc.Name;
+            ArrayIndex = -1;
+        }
 
         if (BindingDesc.BindPoint == UINT32_MAX)
         {

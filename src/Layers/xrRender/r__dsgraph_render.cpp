@@ -287,8 +287,11 @@ public:
             HUD_VIEWPORT_NEAR, RHost().Environment().Descriptor().far_plane);
 #ifdef XR_RENDER_DG
         // net447: худу - то же дрожание TAA, что и сцене (иначе DLSS/TAA его не сглаживают), и свои векторы
-        RImplementation.dg_hud_project(prj_new);
-        cmd_list.dg_hud = true;
+        if (RImplementation.pipeline_new()) // net776: у «классики» худ как у R4
+        {
+            RImplementation.dg_hud_project(prj_new);
+            cmd_list.dg_hud = true;
+        }
 #endif
         cmd_list.set_xform_project(prj_new);
 

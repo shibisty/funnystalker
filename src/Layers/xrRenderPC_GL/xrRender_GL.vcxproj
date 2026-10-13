@@ -423,6 +423,8 @@
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- net774 (A3.0): не в XR_RENDERERS - не собирается -->
+  <Import Project="..\..\xray_skip_build.targets" Condition="!$(XR_RENDERERS.Contains('GL'))" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
     <Import Project="..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />

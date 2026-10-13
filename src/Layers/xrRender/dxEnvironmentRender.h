@@ -34,6 +34,8 @@ public:
     virtual void OnDeviceCreate();
     virtual void OnDeviceDestroy();
     virtual void Clear();
+    void refresh_stages(); // net788: стадии текстур неба по текущим элементам шейдеров (смена конвейера)
+    static dxEnvironmentRender* s_active; // net788: созданный (OnDeviceCreate) - для CRender::switch_pipeline
     virtual void lerp(EnvDescriptorData& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB);
     virtual particles_systems::library_interface const& particles_systems_library();
 

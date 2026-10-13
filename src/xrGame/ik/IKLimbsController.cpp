@@ -204,7 +204,12 @@ void CIKLimbsController::ObjectShift(float static_shift, const SCalculateData cd
     [[maybe_unused]] auto sh = smart_cast<CPhysicsShellHolder*>(m_object);
     VERIFY(sh);
     // CCharacterPhysicsSupport *ch = sh->character_physics_support();
-    _object_shift.freeze(!!Device.Paused()); // ch->is_interactive_motion() ||
+    // net787: кадр-повтор frame_hold (r_compare, r__step_pair) - шаг времени 0: set_taget делит на него
+    // (VERIFY(_valid(accel)) в ik_object_shift.cpp). Сдвиг стоит, как на паузе, цель не меняется
+    const bool still = !!Device.Paused() || Device.fTimeDelta <= 0.f;
+    _object_shift.freeze(still); // ch->is_interactive_motion() ||
+    if (still)
+        return;
 
     if (cnt_in_step != sz && PredictObjectShift(cd)) // cnt_in_step > 0 &&
         return;

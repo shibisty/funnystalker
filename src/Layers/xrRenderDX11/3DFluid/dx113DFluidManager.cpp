@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 #include "dx113DFluidManager.h"
 #include "dx113DFluidBlenders.h"
 #include "dx113DFluidData.h"
@@ -199,10 +200,7 @@ void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_D
     ID3DTexture3D* pRT;
 
     // Create the texture
-    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &pRT));
-#ifdef XR_RENDER_DG
-    xray::render::dg::wrap_texture(pRT); // net425: обёртка Diligent
-#endif
+    CHK_DX(CreateTexture3D(TexDesc, nullptr, &pRT));
     // Create the render target view
     D3D_RENDER_TARGET_VIEW_DESC DescRT;
     DescRT.Format = TexDesc.Format;
@@ -211,7 +209,7 @@ void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_D
     DescRT.Texture3D.MipSlice = 0;
     DescRT.Texture3D.WSize = TexDesc.Depth;
 
-    CHK_DX(HW.pDevice->CreateRenderTargetView(pRT, &DescRT, &pRenderTargetViews[rtIndex]));
+    CHK_DX(CreateRenderTargetView(pRT, &DescRT, &pRenderTargetViews[rtIndex]));
 
     pRTTextures[rtIndex]->surface_set(pRT);
 

@@ -249,6 +249,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     }
 
 #ifdef XR_RENDER_DG
+    if (RImplementation.pipeline_new()) // net776: у «классики» - шейдеры r3 без опций DG
+    {
     // net439: шейдеры G-буфера DG пишут смещение точки за кадр (f_deffer.velocity, gamedata/shaders/dg)
     appendShaderOption(true, "DG_VELOCITY", "1");
     // net448: сборка 1 берёт AO из s_occ (GTAO DG); 2 - показать AO
@@ -258,6 +260,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(RImplementation.o.oldshadowcascades, "DG_SUN_OLD", "1");
     // net467: G-буфер 2 (common_samplers.h, common_functions.h)
     appendShaderOption(RImplementation.o.dg_gbuffer, "DG_GBUFFER2", "1");
+    }
 #endif
 
     // FP16 Filter
@@ -521,7 +524,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         R_ASSERT(!"Feature levels lower than 10.0 are unsupported");
     }
 #ifdef XR_RENDER_DG
-    renderer = "dg" DELIMITER; // net438: свой кэш - исходники свои (gamedata/shaders/dg)
+    if (RImplementation.pipeline_new()) // net776: «классика» - кэш и исходники R4
+        renderer = "dg" DELIMITER; // net438: свой кэш - исходники свои (gamedata/shaders/dg)
 #endif
 
     string_path filename;

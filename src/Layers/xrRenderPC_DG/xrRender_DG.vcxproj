@@ -474,6 +474,12 @@
       <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="dg_pso.cpp">
+      <!-- net805: теневой кэш PSO - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
@@ -524,6 +530,8 @@
     <Natvis Include="..\..\OpenXRay.natvis" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- net774 (A3.0): не в XR_RENDERERS - не собирается -->
+  <Import Project="..\..\xray_skip_build.targets" Condition="!$(XR_RENDERERS.Contains('DG'))" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets" Condition="Exists('..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets')" />
     <Import Project="..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets" Condition="Exists('..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets')" />

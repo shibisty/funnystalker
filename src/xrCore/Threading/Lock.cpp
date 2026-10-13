@@ -46,6 +46,7 @@ struct LockImpl
     const char* name{};
     unsigned rank{};
     unsigned id{};          // уникален на всё время процесса (адреса замков повторяются)
+    unsigned cls{};         // net794: класс для lockdep - по имени или месту создания (все замки одного места - одно)
     char where[96]{};       // место создания - если имени нет
 #if XR_LOCK_TRACY
     tracy::LockableCtx* tracy{}; // только у именованных
@@ -58,12 +59,23 @@ std::atomic<unsigned> g_lock_ids{ 0 };
 
 const char* lock_label(const LockImpl& impl) noexcept { return impl.name ? impl.name : impl.where; }
 
+// net794: класс замка - FNV-1a подписи. Пары lockdep - по классам: у каждого ParticleActions свой замок, и пары по
+// экземплярам давали тысячи «once per pair» сообщений (13.10) и неограниченный рост набора пар
+unsigned lock_class(const LockImpl& impl) noexcept
+{
+    unsigned h = 2166136261u;
+    for (const char* c = lock_label(impl); *c; ++c)
+        h = (h ^ static_cast<unsigned char>(*c)) * 16777619u;
+    return h ? h : 1;
+}
+
 #if XR_LOCKDEP
 struct Held
 {
     const LockImpl* impl;
     unsigned id;
     unsigned rank;
+    unsigned cls; // net794
 };
 
 struct ThreadLocks
@@ -112,6 +124,9 @@ void check_order(const LockImpl& lock) noexcept
     for (int i = 0; i < tl.count; ++i)
     {
         const Held& h = tl.held[i];
+        // net794: два замка одного класса (два экземпляра) - не пара порядка
+        if (h.cls == lock.cls)
+            continue;
         // ранг: держу больший или равный - беру меньший
         if (h.rank && lock.rank && h.rank >= lock.rank)
         {
@@ -120,7 +135,7 @@ void check_order(const LockImpl& lock) noexcept
                 std::lock_guard guard(g_edges_lock);
                 if (!g_reported)
                     g_reported = new std::unordered_set<unsigned long long>();
-                first = g_reported->insert(edge(h.id, lock.id) | (1ull << 63)).second;
+                first = g_reported->insert(edge(h.cls, lock.cls) | (1ull << 63)).second;
             }
             if (first)
             {
@@ -131,7 +146,7 @@ void check_order(const LockImpl& lock) noexcept
             }
         }
         // пара «держу h - беру lock»; есть обратная - две нити могут встать друг за другом
-        const unsigned long long e = edge(h.id, lock.id);
+        const unsigned long long e = edge(h.cls, lock.cls);
         unsigned long long& cached = tl.known[(e ^ (e >> 29)) & 255];
         if (cached == e)
             continue; // пара известна: обратную проверил тот, кто вносил вторую из них
@@ -143,8 +158,8 @@ void check_order(const LockImpl& lock) noexcept
                 g_edges = new std::unordered_set<unsigned long long>();
             if (!g_reported)
                 g_reported = new std::unordered_set<unsigned long long>();
-            if (g_edges->insert(edge(h.id, lock.id)).second && g_edges->count(edge(lock.id, h.id)))
-                inverted = g_reported->insert(edge(std::min(h.id, lock.id), std::max(h.id, lock.id))).second;
+            if (g_edges->insert(edge(h.cls, lock.cls)).second && g_edges->count(edge(lock.cls, h.cls)))
+                inverted = g_reported->insert(edge(std::min(h.cls, lock.cls), std::max(h.cls, lock.cls))).second;
         }
         if (inverted)
         {
@@ -161,7 +176,7 @@ void push_held(const LockImpl& lock) noexcept
 {
     ThreadLocks& tl = t_locks;
     if (tl.count < int(std::size(tl.held)))
-        tl.held[tl.count++] = { &lock, lock.id, lock.rank };
+        tl.held[tl.count++] = { &lock, lock.id, lock.rank, lock.cls };
 }
 
 void pop_held(const LockImpl& lock) noexcept
@@ -193,6 +208,7 @@ Lock::Lock(const char* name, unsigned rank, std::source_location where) : impl(x
             file = slash + 1;
         std::snprintf(impl->where, sizeof(impl->where), "lock@%s:%u", file, unsigned(where.line()));
     }
+    impl->cls = lock_class(*impl); // net794
 #if XR_LOCK_TRACY
     if (name)
     {
@@ -221,6 +237,8 @@ Lock::Lock(Lock&& other) noexcept(false)
     other.impl = xr_new<LockImpl>();
     other.impl->id = g_lock_ids.fetch_add(1, std::memory_order_relaxed) + 1;
     std::snprintf(other.impl->where, sizeof(other.impl->where), "lock(moved-from)");
+    other.impl->name = nullptr;
+    other.impl->cls = lock_class(*other.impl); // net794
     other.lockCounter.store(0, std::memory_order_release);
 }
 
@@ -236,6 +254,8 @@ Lock& Lock::operator=(Lock&& other) noexcept(false)
     other.impl = xr_new<LockImpl>();
     other.impl->id = g_lock_ids.fetch_add(1, std::memory_order_relaxed) + 1;
     std::snprintf(other.impl->where, sizeof(other.impl->where), "lock(moved-from)");
+    other.impl->name = nullptr;
+    other.impl->cls = lock_class(*other.impl); // net794
     other.lockCounter.store(0, std::memory_order_release);
     return *this;
 }

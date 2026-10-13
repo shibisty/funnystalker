@@ -43,6 +43,7 @@ public:
     explicit SpriteBatch(pcstr effect) : CPS_Instance(false)
     {
         m_bAutoRemove = false;
+        m_bScheduled = false; // net798: в расписание не ставится - деструктор не снимает
         renderable.visual = GEnv.Render->model_CreateParticles(effect);
         spatial.type = 0;
     }

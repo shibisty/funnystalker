@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#if defined(USE_DX11)
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795 (GL этот файл тоже собирает)
+#endif
 
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/frame_census.h" // net334: время фаз
@@ -230,6 +233,23 @@ void CRender::step_after(pcstr phase)
             return;
         }
         Msg("* r__step: %s: %s %ux%u -> %s", phase, targets[i].name, w, h, file);
+    }
+    // net778: чем снят снимок - r__step_compare печатает это у обеих папок (сравнение «классики» DG с R4 без
+    // перезапуска после r_pipeline 0 сравнивало новый конвейер: DLSS 370x278 против 640x480 R4)
+    string_path info_rel, info;
+    xr_sprintf(info_rel, "captures" DELIMITER "step_%s_%u" DELIMITER "info.txt",
+        RHost().HasLevel() ? RHost().LevelName().c_str() : "nolevel", RHost().Frame().dwFrame);
+    FS.update_path(info, "$app_data_root$", info_rel, false);
+    if (!std::filesystem::exists(info))
+    {
+        if (std::ofstream f{ info }; f)
+        {
+#ifdef XR_RENDER_DG
+            f << "renderer=dg pipeline=" << (pipeline_new() ? "new" : "classic") << "\n";
+#else
+            f << "renderer=r4 pipeline=classic\n";
+#endif
+        }
     }
 }
 
@@ -1150,6 +1170,7 @@ void CRender::Render()
 #ifdef XR_RENDER_DG
     dg_scene_frame(false); // net444: на случай, если до растяжки не дошли
     taa_end(); // net437: проекция без дрожания, прошлый кадр
+    compare_frame(); // net785: шторка (итог кадра готов, интерфейс ещё не нарисован)
 #endif
     m_step[0] = 0;
     if (m_step_pair == 5)
@@ -1468,4 +1489,195 @@ void CRender::BeforeWorldRender() {}
 
 // После рендера мира и пост-эффектов --#SM+#--
 void CRender::AfterWorldRender() {}
+#ifdef XR_RENDER_DG
+// net785 (A3.4b): шторка «классика | новый» на одном кадре
+namespace
+{
+ID3D11Texture2D* compare_backbuffer(CRenderTarget& target)
+{
+    if (HW.CurrentBackBuffer >= target.rt_Base.size() || !target.rt_Base[HW.CurrentBackBuffer])
+        return nullptr;
+    CRT& rt = *target.rt_Base[HW.CurrentBackBuffer];
+    ID3DResource* resource = nullptr;
+    if (rt.pSurface)
+    {
+        resource = rt.pSurface;
+        resource->AddRef();
+    }
+    else if (rt.pRT)
+        rt.pRT->GetResource(&resource);
+    if (!resource)
+        return nullptr;
+    ID3D11Texture2D* tex = nullptr;
+    resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&tex));
+    _RELEASE(resource);
+    return tex;
+}
+} // namespace
+
+// net796: цели захвата зондов DG (g_cap, статический объект модуля) держат ref_rt; при выгрузке DLL их деструктор
+// шёл после CResourceManager - CRT::destroy -> ~CTexture -> _DeleteTexture по удалённой карте (ASan 13.10, выход).
+// Отпускаем в CRender::destroy, пока менеджер жив
+void CRender::dg_capture_release()
+{
+    for (DgCaptureRT* rt : { &g_cap.test, &g_cap.live })
+    {
+        rt->z = nullptr;
+        rt->n = nullptr;
+        rt->a = nullptr;
+        rt->zb = nullptr;
+        rt->res = 0;
+    }
+    g_cap.face = -1;
+}
+
+void CRender::compare_release()
+{
+    _RELEASE(m_cmp.img[0]);
+    _RELEASE(m_cmp.img[1]);
+    _RELEASE(m_cmp.bar);
+    m_cmp.state = 0;
+}
+
+void CRender::compare_on_frame()
+{
+    if (ps_r_compare_request)
+    {
+        ps_r_compare_request = 0;
+        if (m_cmp.state)
+        {
+            const bool capturing = m_cmp.state != 3;
+            compare_release();
+            ps_r_pipeline = m_cmp.start;
+            Msg("* r_compare: off%s", capturing ? " (capture aborted)" : "");
+        }
+        else if (!RHost().HasLevel())
+            Msg("! r_compare: needs a level");
+        else
+        {
+            m_cmp.start = m_pipeline_new ? 1 : 0;
+            m_cmp.state = 1;
+            Msg("* r_compare: capturing %s, then %s", m_pipeline_new ? "new" : "classic",
+                m_pipeline_new ? "classic" : "new");
+        }
+    }
+    // мир стоит, пока снимаем А и Б (смена конвейера, установка TAA/экспозиции)
+    if (m_cmp.state == 1 || m_cmp.state == 2)
+        RHost().ConsoleExecute("frame_hold");
+}
+
+void CRender::compare_frame()
+{
+    if (!m_cmp.state || !Target)
+        return;
+    ID3D11Texture2D* back = compare_backbuffer(*Target);
+    if (!back)
+        return;
+    D3D11_TEXTURE2D_DESC desc;
+    back->GetDesc(&desc);
+    ID3D11DeviceContext* ctx = HW.get_context(CHW::IMM_CTX_ID);
+
+    const auto make = [&](ID3D11Texture2D*& out) {
+        D3D11_TEXTURE2D_DESC d = desc;
+        d.BindFlags = 0;
+        d.CPUAccessFlags = 0;
+        d.MiscFlags = 0;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.MipLevels = 1;
+        d.ArraySize = 1;
+        return SUCCEEDED(CreateTexture2D(d, nullptr, &out));
+    };
+
+    if (m_cmp.state == 1)
+    {
+        _RELEASE(m_cmp.img[0]);
+        _RELEASE(m_cmp.img[1]);
+        if (!make(m_cmp.img[0]))
+        {
+            Msg("! r_compare: can't create a capture texture");
+            compare_release();
+        }
+        else
+        {
+            ctx->CopyResource(m_cmp.img[0], back);
+            m_cmp.w = desc.Width;
+            m_cmp.h = desc.Height;
+            m_cmp.state = 2;
+            m_cmp.wait = 16; // TAA (8 кадров дрожания) и экспозиция на стоящем мире
+            ps_r_pipeline = m_cmp.start ? 0 : 1; // смена - в начале следующего кадра
+        }
+    }
+    else if (m_cmp.state == 2)
+    {
+        if (m_pipeline_new == (m_cmp.start != 0) || --m_cmp.wait > 0)
+        {
+            _RELEASE(back);
+            return;
+        }
+        if (desc.Width != m_cmp.w || desc.Height != m_cmp.h || !make(m_cmp.img[1]))
+        {
+            Msg("! r_compare: frame size changed - stopped");
+            compare_release();
+        }
+        else
+        {
+            ctx->CopyResource(m_cmp.img[1], back);
+            // полоса: 2 px белого (8-битные форматы итога; у прочих - без полосы)
+            const u32 bpp = (desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
+                                desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
+                                desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB) ? 4 : 0;
+            if (bpp)
+            {
+                xr_vector<u8> white(size_t(2) * desc.Height * bpp, 0xFF);
+                D3D11_TEXTURE2D_DESC d = desc;
+                d.Width = 2;
+                d.BindFlags = 0;
+                d.CPUAccessFlags = 0;
+                d.MiscFlags = 0;
+                d.Usage = D3D11_USAGE_DEFAULT;
+                d.MipLevels = 1;
+                d.ArraySize = 1;
+                d.SampleDesc.Count = 1;
+                d.SampleDesc.Quality = 0;
+                D3D11_SUBRESOURCE_DATA init{ white.data(), 2 * bpp, 0 };
+                if (desc.SampleDesc.Count == 1)
+                    CreateTexture2D(d, &init, &m_cmp.bar);
+            }
+            m_cmp.state = 3;
+            ps_r_pipeline = m_cmp.start; // назад, к А
+            Msg("* r_compare: left - %s, right - %s; r_compare_split 0..1 moves the edge, r_compare again - off",
+                m_cmp.start ? "new" : "classic", m_cmp.start ? "classic" : "new");
+        }
+    }
+    else if (m_cmp.state == 3)
+    {
+        if (desc.Width != m_cmp.w || desc.Height != m_cmp.h)
+        {
+            Msg("! r_compare: frame size changed - stopped");
+            compare_release();
+            ps_r_pipeline = m_cmp.start;
+        }
+        else
+        {
+            const u32 x = u32(std::clamp(ps_r_compare_split, 0.f, 1.f) * float(m_cmp.w));
+            if (x > 0)
+            {
+                const D3D11_BOX left{ 0, 0, 0, x, m_cmp.h, 1 };
+                ctx->CopySubresourceRegion(back, 0, 0, 0, 0, m_cmp.img[0], 0, &left);
+            }
+            if (x < m_cmp.w)
+            {
+                const D3D11_BOX right{ x, 0, 0, m_cmp.w, m_cmp.h, 1 };
+                ctx->CopySubresourceRegion(back, 0, x, 0, 0, m_cmp.img[1], 0, &right);
+            }
+            if (m_cmp.bar && x >= 1 && x + 1 <= m_cmp.w)
+            {
+                const D3D11_BOX bar{ 0, 0, 0, 2, m_cmp.h, 1 };
+                ctx->CopySubresourceRegion(back, 0, x - 1, 0, 0, m_cmp.bar, 0, &bar);
+            }
+        }
+    }
+    _RELEASE(back);
+}
+#endif
 } // namespace xray::render::RENDER_NAMESPACE

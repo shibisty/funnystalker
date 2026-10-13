@@ -30,3 +30,16 @@ DiligentCore (glslang, SPIRV-*, Vulkan-Headers, volk, xxHash, googletest) не �
   `Texture1D/2D/3D_D3D11` передают `true`, проверка при нём пропускается. Файлы: `GraphicsEngineD3D11/include/
   TextureBaseD3D11.hpp`, `GraphicsEngineD3D11/src/{TextureBaseD3D11,Texture1D_D3D11,Texture2D_D3D11,
   Texture3D_D3D11}.cpp`.
+* **net807 — имена ресурсов не-идентификаторы (`$Globals`).** Загрузчик отражения шейдера
+  (`D3DShaderResourceLoader.hpp`) отрезал от имени индекс массива через `Parsing::GetArrayIndex`, которая принимает
+  только идентификатор HLSL; у неявного буфера констант `$Globals` (`$` - не символ идентификатора) имя выходило
+  пустым, неявная сигнатура PSO отвергалась («Desc.Resources[N].Name must not be empty») - у шейдеров X-Ray почти
+  все PSO. Пустое имя при непустом исходном - имя как есть, не массив. Файл: `GraphicsEngineD3DBase/include/
+  D3DShaderResourceLoader.hpp`.
+* **net811 — `IDeviceContextD3D11::ForgetCachedState(BlendFactors, StencilRef)`.** Движок (CBackend) ставит
+  состояние в тот же контекст D3D11 напрямую; кэши контекста Diligent (`m_pPipelineState` с ранним выходом,
+  `m_CommittedD3DShaders`, входной формат, топология, буферы) после этого врут, и `SetPipelineState` пропускает
+  нужные вызовы. Метод сбрасывает только то, на что смотрит `SetPipelineState` (PSO, шейдеры, входной формат, топология; net812 - не
+  `ClearStateCache()`: тот кончается `ResetRenderTargets()` с `OMSetRenderTargets(0, ...)`), без вызовов D3D11, и принимает коэффициенты смешивания/опорное значение трафарета, уже поставленные движком. Файлы:
+  `GraphicsEngineD3D11/interface/DeviceContextD3D11.h`, `include/DeviceContextD3D11Impl.hpp`,
+  `src/DeviceContextD3D11Impl.cpp`.

@@ -175,6 +175,22 @@ void CEngineAPI::SwitchRenderer(pcstr mode)
     // объекты старого модуля остаются у игры и зовут его уже снесённый менеджер ресурсов - вылет 02.10 в
     // UILoadingScreen::SetBackdrop -> render_dg::dxUIShader::create -> CResourceManager (свой DG -> R4). Из главного
     // меню слой игры пересоздаётся целиком - там своп между модулями работает.
+    // net782 (A3.3): тот же модуль и он умеет менять режим на лету (DG: renderer_r4 <-> renderer_dg) - без
+    // пересоздания устройства и уровня
+    if (selectedRenderer && target == selectedRenderer && target->SwitchModeInPlace(target_mode))
+    {
+        const bool prev = renderer_allow_override;
+        renderer_allow_override = true;
+        renderer_switch_applying = true;
+        string64 buf;
+        xr_sprintf(buf, "renderer %s", target_mode);
+        Console->Execute(buf);
+        renderer_switch_applying = false;
+        renderer_allow_override = prev;
+        Msg("~ renderer_switch: %s in place", target_mode);
+        return;
+    }
+
     if (g_pGameLevel && selectedRenderer && target != selectedRenderer)
     {
         Msg("! renderer_switch: %s -> %s changes the renderer module - not supported with a level loaded yet "
@@ -473,7 +489,9 @@ void CEngineAPI::CreateRendererList(const RendererModuleList& modules)
             const auto it = renderModes.find(mode);
             if (it != renderModes.end())
             {
-                VERIFY3(false, "Renderer mode duplicate. Skipping.", mode);
+                // net782 (A3.3): DG тоже даёт renderer_r4 (конвейер «классика»); собран и старый модуль R4 - режим
+                // остаётся за первым в списке (R4), это не ошибка
+                Msg("* renderer mode [%s] is provided by an earlier module - skipped", mode);
                 continue;
             }
             renderModes[mode] = module;

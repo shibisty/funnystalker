@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 #include "dx113DFluidRenderer.h"
 #include "dx113DFluidBlenders.h"
 #include "Layers/xrRender/BufferUtils.h"
@@ -199,10 +200,7 @@ void dx113DFluidRenderer::CreateJitterTexture()
 
     ID3DTexture2D* NoiseTexture = nullptr;
 
-    CHK_DX(HW.pDevice->CreateTexture2D(&desc, &dataDesc, &NoiseTexture));
-#ifdef XR_RENDER_DG
-    xray::render::dg::wrap_texture(NoiseTexture); // net425: обёртка Diligent
-#endif
+    CHK_DX(CreateTexture2D(desc, &dataDesc, &NoiseTexture));
 
     m_JitterTexture = RImplementation.Resources->_CreateTexture("$user$NVjitterTex");
     m_JitterTexture->surface_set(NoiseTexture);
@@ -258,10 +256,7 @@ void dx113DFluidRenderer::CreateHHGGTexture()
 
     ID3DTexture1D* HHGGTexture = nullptr;
 
-    CHK_DX(HW.pDevice->CreateTexture1D(&desc, &dataDesc, &HHGGTexture));
-#ifdef XR_RENDER_DG
-    xray::render::dg::wrap_texture(HHGGTexture); // net425: обёртка Diligent
-#endif
+    CHK_DX(CreateTexture1D(desc, &dataDesc, &HHGGTexture));
 
     m_HHGGTexture = RImplementation.Resources->_CreateTexture("$user$NVHHGGTex");
     m_HHGGTexture->surface_set(HHGGTexture);

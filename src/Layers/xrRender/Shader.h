@@ -137,6 +137,20 @@ struct ECORE_API Shader : public xr_resource_flagged
 {
     ref_selement E[6]; // R1 - 0=norm_lod0(det), 1=norm_lod1(normal), 2=L_point, 3=L_spot, 4=L_for_models,
     // R2 - 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
+
+    // net780 (A3.2b): из чего шейдер собран (для сборки во втором конвейере) и элементы спящего конвейера.
+    // E - всегда наборы активного конвейера (их читает весь код), E_other - другого; смена - обмен местами
+    struct Recipe
+    {
+        IBlender* blender{}; // явный бленд (Create(IBlender*...)), иначе - по имени s_shader
+        shared_str shader, textures, constants, matrices;
+        bool set{};
+        bool orphaned{}; // net781: бленд удалён раньше шейдера
+        bool pinned{}; // net788: шейдер целей кадра (создан в CRenderTarget) - свой у конвейера, не переводится
+    } recipe;
+    ref_selement E_other[6];
+    bool E_other_ready{};
+    s8 E_pipeline{ -1 }; // net788: конвейер набора E (0 «классика», 1 «новый», -1 - не знаем: общий)
     Shader() = default;
     ~Shader();
     BOOL equal(Shader* S);

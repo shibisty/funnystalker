@@ -5,6 +5,7 @@
 #pragma once
 
 #include "xrCore/xrPool.h"
+#include <atomic>
 #include "DetailFormat.h"
 #include "DetailModel.h"
 
@@ -287,13 +288,17 @@ public:
     void Render(CBackend& cmd_list);
 
     /// MT stuff
-    Task* m_calc_task{};
+    // net802: атомарный - ждут и главный поток (G-буфер), и воркеры каскадов солнца
+    std::atomic<Task*> m_calc_task{};
 
     void DispatchMTCalc();
     // Дождаться задачи кэша, если она в полёте, и забыть её. Зовётся перед
     // рендером, перед новой задачей и перед выгрузкой: задача читает данные
     // менеджера на рабочем потоке, и разбирать их под ней нельзя.
-    void WaitCalc();
+    // net802: false - ждать нельзя: этот поток сам внутри задачи кэша (её parallel_for, ожидая свои
+    // части, украл чужую задачу - каскад солнца - а та пришла сюда за травой). Ожидание = взаимная
+    // блокировка; вызывающий пропускает траву в этом проходе
+    bool WaitCalc();
 
     CDetailManager();
     virtual ~CDetailManager();

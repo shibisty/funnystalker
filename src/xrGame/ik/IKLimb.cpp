@@ -41,7 +41,9 @@ const IVektor gpos_vector = {1, 0, 0};
 
 // const float		ik_timedelta_eps = EPS;
 
-IC bool null_frame() { return !!Device.Paused(); }
+// net786: и кадр с нулевым шагом времени - повтор frame_hold (r_compare, r__step_pair): VERIFY(fTimeDelta > 0) в
+// reset_blend_speed/ToeTimeDiff и деление на ноль
+IC bool null_frame() { return !!Device.Paused() || Device.fTimeDelta <= 0.f; }
 IC const Fmatrix& cvm(const Matrix& IM) { return *((Fmatrix*)(&IM)); }
 string256 ik_bones[4] = {"bip01_l_thigh,bip01_l_calf,bip01_l_foot,bip01_l_toe0",
     "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",

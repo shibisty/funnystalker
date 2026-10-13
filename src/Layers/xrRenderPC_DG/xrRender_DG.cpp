@@ -13,6 +13,9 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 constexpr pcstr RENDERER_DG_MODE = "renderer_dg"; // id 8 (R4: 1-5, GL: 6, null: 7)
+// net782 (A3.3, doc/architecture_plan.md): режим R4 - этот же модуль с конвейером «классика» (картинка R4). Собран и
+// старый модуль R4 (XR_RENDERERS с R4) - режим за ним (он первый в списке), этот пропускается
+constexpr pcstr RENDERER_R4_MODE = "renderer_r4"; // id 5
 
 class DGRendererModule final : public RendererModule
 {
@@ -24,7 +27,10 @@ public:
         ZoneScoped;
         // как R4: нужен уровень DX11 (xrRender_test_hw: TRUE+TRUE); повторно не добавлять
         if (modes.empty() && xrRender_test_hw() == TRUE + TRUE)
+        {
+            modes.emplace_back(RENDERER_R4_MODE, 5);
             modes.emplace_back(RENDERER_DG_MODE, 8);
+        }
         return modes;
     }
 
@@ -38,9 +44,20 @@ public:
         return true;
     }
 
-    void SetupEnv(pcstr /*mode*/) override
+    // net782: режим задаёт конвейер на старте (user.ltx r_pipeline на старте не действует - CRender::OnFrame)
+    static int pipeline_of(pcstr mode) { return mode && 0 == xr_strcmp(mode, RENDERER_R4_MODE) ? 0 : 1; }
+
+    bool SwitchModeInPlace(pcstr mode) override
+    {
+        // net782: renderer_r4 <-> renderer_dg - смена конвейера на лету (CRender::switch_pipeline в начале кадра)
+        ps_r_pipeline = pipeline_of(mode);
+        return true;
+    }
+
+    void SetupEnv(pcstr mode) override
     {
         ZoneScoped;
+        ps_r_pipeline_start = pipeline_of(mode); // net782
         // флаги - целиком, как у режима renderer_r4 (см. xrRender_R4.cpp: SetupEnv зовётся и при смене на лету)
         ps_r2_sun_static = false;
         ps_r2_advanced_pp = true;

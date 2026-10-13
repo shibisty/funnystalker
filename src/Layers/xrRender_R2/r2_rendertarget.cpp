@@ -220,8 +220,9 @@ CRenderTarget::CRenderTarget()
 #ifdef XR_RENDER_DG
     // net617: карта дождя покрывает пирамиду до r3_dynamic_wet_surfaces_far: при 100 м и 256 - тексель ~0,8 м, мокрое
     // и сухое квадратами (и «подгрузка» квадратов при движении). Не крупнее ~0,1 м: far x 20, до 2048 (только статика)
-    RImplementation.o.rain_smapsize = std::max<u32>(RImplementation.o.rain_smapsize,
-        u32(std::clamp(ps_r3_dyn_wet_surf_far * 20.f, 256.f, 2048.f)));
+    if (RImplementation.pipeline_new()) // net776: «классика» - размер карты дождя как у R4
+        RImplementation.o.rain_smapsize = std::max<u32>(RImplementation.o.rain_smapsize,
+            u32(std::clamp(ps_r3_dyn_wet_surf_far * 20.f, 256.f, 2048.f)));
 #endif
 
     const auto& options = RImplementation.o;

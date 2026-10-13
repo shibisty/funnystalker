@@ -465,6 +465,7 @@ void CResourceManager::LS_Load()
 void CResourceManager::LS_Unload() { ScriptEngine.unload(); }
 BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
 {
+    LS_EnsureLoaded(); // net783
     string256 undercorated;
     for (int i = 0, l = xr_strlen(s_shader) + 1; i < l; i++)
         undercorated[i] = ('\\' == s_shader[i]) ? '_' : s_shader[i];
@@ -480,6 +481,7 @@ BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
 
 Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
 {
+    LS_EnsureLoaded(); // net783
     CBlender_Compile C;
     Shader S;
 

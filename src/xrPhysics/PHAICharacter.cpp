@@ -351,7 +351,10 @@ bool CPHAICharacter::JoltTryPosition(const Fvector& pos)
         pos_new.mad(current_pos, displace, f);
     }
     SetPosition(pos_new);
-    m_last_move.sub(pos_new, current_pos).mul(1.f / Device.fTimeDelta);
+    if (Device.fTimeDelta > 0.f) // net787: кадр-повтор (frame_hold) - шаг 0
+        m_last_move.sub(pos_new, current_pos).mul(1.f / Device.fTimeDelta);
+    else
+        m_last_move.set(0.f, 0.f, 0.f);
     m_body_interpolation.UpdatePositions();
     m_body_interpolation.UpdatePositions();
     if (!blocked)

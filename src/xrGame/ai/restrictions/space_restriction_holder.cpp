@@ -18,6 +18,14 @@
 CSpaceRestrictionHolder::~CSpaceRestrictionHolder() { clear(); }
 void CSpaceRestrictionHolder::clear()
 {
+    // net777: составные ограничения держат intrusive_ptr на мосты других ограничений этой же карты; карта удаляет
+    // мосты по порядку имён, и составное, удаляемое позже своих частей, отпускало ссылки на уже удалённые мосты
+    // (heap-use-after-free при выходе, ASan 12.10). Сначала составные отпускают части - пока живы все мосты
+    for (auto& [name, bridge] : m_restrictions)
+    {
+        if (auto* composition = smart_cast<CSpaceRestrictionComposition*>(&bridge->object()))
+            composition->release_parts();
+    }
 #ifndef XR_COMPILER_GCC // At least GCC call destructor of members at call parent destructor
     delete_data(m_restrictions);
 #endif

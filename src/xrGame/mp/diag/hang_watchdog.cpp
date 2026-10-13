@@ -22,6 +22,7 @@ namespace
 {
 std::atomic<bool> s_started{ false };
 std::atomic<u32> s_arm_frame{ 0 };
+int s_dump_budget = 2; // net778: минидампов зависания за сессию (-hang_dumps N)
 
 void dump_main_thread(HANDLE thread, u32 frame, u32 stuck_ms)
 {
@@ -137,9 +138,13 @@ void watch(HANDLE main_thread, u32 threshold)
             // net490: при первом срабатывании - и все остальные потоки (второе - только главный: сдвинулся ли)
             if (dumps_for_frame == 1 && !strstr(Core.Params, "-hang_main_only"))
                 dump_other_threads(GetThreadId(main_thread));
-            // net755: минидамп всех потоков без падения - в отчёт Crashpad (первое срабатывание на кадр)
-            if (dumps_for_frame == 1)
+            // net755: минидамп всех потоков без падения - в отчёт Crashpad.
+            // net778: только на втором срабатывании (кадр стоит 3x порог - настоящее зависание, а не медленный кадр
+            // Debug/ASan сборки: сервер под ASan давал 4 дампа по 50-200 МБ за 4 минуты при 0.4 fps) и не больше
+            // -hang_dumps N за сессию (по умолчанию 2, 0 - без дампов; стеки в лог пишутся всегда)
+            if (dumps_for_frame == 2 && s_dump_budget > 0)
             {
+                --s_dump_budget;
                 string256 reason;
                 xr_sprintf(reason, "main thread stuck on frame %u for %u ms", frame, stuck);
                 xray::crash::CaptureHang(reason);
@@ -156,7 +161,14 @@ void arm()
     s_arm_frame = Device.dwFrame + 300;
     if (strstr(Core.Params, "-no_hang_watchdog") || s_started.exchange(true))
         return;
+    // net778: Debug/ASan кадр на большом уровне легко идёт 5-7 с (alife + сеть) - порог втрое выше
+#if defined(__SANITIZE_ADDRESS__)
+    u32 threshold = 15000;
+#else
     u32 threshold = 5000;
+#endif
+    if (pcstr p = strstr(Core.Params, "-hang_dumps "))
+        s_dump_budget = std::max(0, atoi(p + 12));
     if (pcstr p = strstr(Core.Params, "-hang_ms "))
         threshold = std::max<u32>(1000, u32(atoi(p + 9)));
     HANDLE main_thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
@@ -170,7 +182,7 @@ void arm()
             watch(main_thread, threshold);
         })
         .detach();
-    Msg("* diag.hang: watchdog on, threshold %u ms", threshold);
+    Msg("* diag.hang: watchdog on, threshold %u ms, minidump at %u ms (max %d)", threshold, 3 * threshold, s_dump_budget);
 #endif
 }
 } // namespace mp::diag::hang_watchdog

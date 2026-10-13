@@ -475,6 +475,8 @@
     <Natvis Include="..\..\OpenXRay.natvis" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- net774 (A3.0): не в XR_RENDERERS - не собирается -->
+  <Import Project="..\..\xray_skip_build.targets" Condition="!$(XR_RENDERERS.Contains('R4'))" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets" Condition="Exists('..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets')" />
     <Import Project="..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets" Condition="Exists('..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets')" />

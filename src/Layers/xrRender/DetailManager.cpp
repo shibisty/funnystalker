@@ -11,6 +11,7 @@
 #ifdef XR_RENDER_DG
 #include <DirectXTex.h> // net459: цвет травы по текстурам деталей
 #include "Layers/xrRenderPC_DG/dg_diligent.h"
+#include "Layers/xrRenderDX11/dx11ResourceCreateImage.h" // net797
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net503
 #include "xrMaterialSystem/GameMtlLib.h" // net503: проходимые материалы - мимо, как в cache_Decompress
 #include <atomic>
@@ -278,6 +279,8 @@ void CDetailManager::Load()
     bwdithermap(2, dither);
 
 #ifdef XR_RENDER_DG
+    // net780: карта травы вдали - ресурс уровня, строится всегда (общий набор ресурсов: конвейер меняется на лету,
+    // читают её только шейдеры «нового»)
     dg_grass_far_build(); // net459
     {
         // net513: низины уровня для тумана - 10-я перцентиль основания слотов с травой (вода и берега, без крыш)
@@ -324,15 +327,40 @@ void CDetailManager::Load()
     swing_desc[1].speed = pSettings->r_float("details", "swing_fast_speed");
 }
 #endif
-void CDetailManager::WaitCalc()
+namespace
+{
+// net802: >0 - поток исполняет задачу кэша/видимости травы (с вложенными украденными задачами)
+thread_local int s_in_detail_calc = 0;
+struct DetailCalcScope
+{
+    DetailCalcScope() { ++s_in_detail_calc; }
+    ~DetailCalcScope() { --s_in_detail_calc; }
+};
+}
+
+bool CDetailManager::WaitCalc()
 {
     // После ожидания указатель обнуляем: объект задачи планировщик
     // переиспользует, и второй Wait по нему ждал бы чужую.
-    if (m_calc_task)
+    Task* task = m_calc_task.load(std::memory_order_acquire);
+    if (!task)
+        return true;
+    if (s_in_detail_calc > 0)
     {
-        TaskScheduler->Wait(*m_calc_task);
-        m_calc_task = nullptr;
+        // net802: зависание 13.10 (кадр 34391): UpdateVisibleM ждёт свой parallel_for, Wait крадёт
+        // каскад солнца, тот в Render ждёт эту же задачу - она выше по стеку этого же потока
+        static bool s_logged = false;
+        if (!s_logged)
+        {
+            s_logged = true;
+            Msg("! details: Render() inside own calc task (stolen sun cascade) - grass skipped in this pass");
+        }
+        return false;
     }
+    TaskScheduler->Wait(*task);
+    // обнуляет только тот, кто ждал именно эту задачу: иначе мог бы стереть уже новую
+    m_calc_task.compare_exchange_strong(task, nullptr, std::memory_order_acq_rel);
+    return true;
 }
 
 void CDetailManager::Unload()
@@ -612,7 +640,8 @@ void CDetailManager::Render(CBackend& cmd_list)
     // net343: трава по частям - ожидание расчёта видимости на воркере и отправка
     {
         RPHASE_CENSUS("details_wait");
-        WaitCalc();
+        if (!WaitCalc())
+            return; // net802
     }
 
     RImplementation.BasicStats.DetailRender.Begin();
@@ -653,8 +682,11 @@ void CDetailManager::DispatchMTCalc()
     if (dg_gpu_drawing())
         return; // net508: трава с GPU - кэш и видимость на ЦП не нужны
 #endif
-    m_calc_task = &TaskScheduler->AddTask([this]
+    // net802: создаём, запоминаем, потом ставим в очередь - иначе воркер мог бы прийти в Render
+    // раньше, чем указатель записан, и не дождаться
+    Task& calc = TaskScheduler->CreateTask([this]
     {
+        DetailCalcScope calc_scope; // net802
 #ifndef _EDITOR
         if (nullptr == RImplementation.Details)
             return; // possibly deleted
@@ -683,6 +715,8 @@ void CDetailManager::DispatchMTCalc()
             UpdateVisibleM();
         }
     });
+    m_calc_task.store(&calc, std::memory_order_release);
+    TaskScheduler->PushTask(calc);
 }
 #ifdef XR_RENDER_DG
 // net459 (G2): трава в цвете земли
@@ -869,12 +903,12 @@ void CDetailManager::dg_grass_far_build()
     const bool with_mips = SUCCEEDED(DirectX::GenerateMipMaps(*img.GetImage(0, 0, 0), DirectX::TEX_FILTER_BOX, 0, mips));
     const DirectX::ScratchImage& use = with_mips ? mips : img;
     ID3D11Resource* tex = nullptr;
-    if (FAILED(DirectX::CreateTexture(HW.pDevice, use.GetImages(), use.GetImageCount(), use.GetMetadata(), &tex)) || !tex)
+    // net797 (A3.5.1): через общее создание (Diligent)
+    if (FAILED(CreateTextureFromImage(use, &tex, "$user$grass_far")) || !tex)
     {
         Msg("! dg: grass far - texture %ux%u not created", sx, sz);
         return;
     }
-    dg::wrap_texture(tex);
     m_dg_grass_far.create("$user$grass_far");
     m_dg_grass_far->surface_set(static_cast<ID3DBaseTexture*>(tex));
     _RELEASE(tex);
@@ -1008,7 +1042,11 @@ bool CDetailManager::dg_gpu_build()
     return ok;
 }
 
-bool CDetailManager::dg_gpu_drawing() const { return ps_r__detail_gpu >= 2 && m_dg_gpu_ok && UseVS(); }
+bool CDetailManager::dg_gpu_drawing() const
+{
+    // net776: трава с GPU - путь DG; «классика» рисует траву путём R4
+    return ps_r__detail_gpu >= 2 && m_dg_gpu_ok && UseVS() && RImplementation.pipeline_new();
+}
 
 // net508 (G4.2): экземпляры кадра на GPU - основной поток, до фаз рендера (камера кадра, пирамида без дрожания TAA)
 void CDetailManager::dg_gpu_generate()

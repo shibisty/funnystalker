@@ -29,13 +29,26 @@ XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // AMD PowerXpr
 
 namespace
 {
+// net774 (A3.0): набор модулей рендера - XR_RENDERERS (xray_build.props); без него (CMake) - все, как раньше
+#ifndef XR_RENDERERS_SELECTED
+#   ifdef XR_PLATFORM_WINDOWS
+#       define XR_WITH_RENDER_R4
+#       define XR_WITH_RENDER_DG
+#   endif
+#   define XR_WITH_RENDER_GL
+#endif
+
 RendererModuleList s_render_modules =
 {
-#ifdef XR_PLATFORM_WINDOWS
+#if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_R4)
     xray::render::render_r4::GetRendererModule(),
+#endif
+#if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_DG)
     xray::render::render_dg::GetRendererModule(), // net418 (B4)
 #endif
+#ifdef XR_WITH_RENDER_GL
     xray::render::render_gl::GetRendererModule(),
+#endif
 };
 
 CApplication* s_app = nullptr;

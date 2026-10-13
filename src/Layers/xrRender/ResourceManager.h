@@ -95,6 +95,27 @@ public:
     xr_vector<std::pair<shared_str, R_constant_setup*>> v_constant_setup;
     BOOL bDeferredLoad;
     bool m_shader_fallback_allowed;
+    // net788 (A3.4): цели кадра у конвейеров - свои. CRenderTarget «нового» создаёт цели $user$X под именем
+    // $user$dg|X (список имён - m_pipeline_rt), и шейдеры «нового» берут текстуры целей под тем же именем; общие
+    // текстуры $user$ (небо, трава вдали, цветокоррекция) и базовый буфер не переименовываются. Так обе цели
+    // кадра живут одновременно (r_keep_inactive)
+    xr_set<xr_string> m_pipeline_rt;
+    bool m_rt_scope{}; // идёт конструктор CRenderTarget
+    pcstr pipeline_rt_name(pcstr name, string_path& buf, bool creating);
+    void pipeline_rt_register(pcstr name) { m_pipeline_rt.emplace(name); }
+    void mark_scripts_dirty() { m_ls_dirty = true; }
+    // net790: память целей кадра - [0] имена без приставки (цели «классики» и общие), [1] - «нового» ($user$dg|)
+    void targets_memory(u64 bytes[2], u32 count[2]) const;
+    bool m_ls_dirty{}; // net783: скрипты *.s - другого конвейера, перечитать при первой нужде (LS_EnsureLoaded)
+    void LS_EnsureLoaded()
+    {
+        if (m_ls_dirty)
+        {
+            m_ls_dirty = false;
+            LS_Unload();
+            LS_Load();
+        }
+    }
     CScriptEngine ScriptEngine;
     Lock ScriptEngineLock;
 
@@ -228,6 +249,31 @@ public:
     Shader* Create(
         IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
     void Delete(const Shader* S);
+
+    // net780 (A3.2b): смена конвейера - скрипты шейдеров из каталога нового конвейера, у каждого Shader наборы
+    // элементов меняются местами (второй собирается по рецепту при первой смене). Вызывать между кадрами
+    struct PipelineSwitchStats
+    {
+        u32 swapped{}, compiled{}, shared{}, orphaned{}; // net781: orphaned - бленд рецепта уже удалён
+        u32 pinned{}, current{}; // net788: шейдеры целей кадра; уже в нужном конвейере
+        float scripts_ms{}; // net783: перечитка *.s (только если собирали)
+    };
+    PipelineSwitchStats switch_pipeline();
+    void forget_blender(const IBlender* B); // net781: из ~IBlender - рецепты с ним больше не собрать
+    // net784: ссылки на все скомпилированные элементы (CRender::switch_pipeline - удержать элементы целей кадра)
+    void hold_elements(xr_vector<ref_selement>& out)
+    {
+        out.reserve(out.size() + v_elements.size());
+        for (ShaderElement* e : v_elements)
+            out.emplace_back(e);
+    }
+
+private:
+    Shader* CreateByName(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices);
+    static void remember_recipe(Shader* S, IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants,
+        LPCSTR s_matrices);
+
+public:
     void RegisterConstantSetup(LPCSTR name, R_constant_setup* s)
     {
         v_constant_setup.emplace_back(shared_str(name), s);

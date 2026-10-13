@@ -53,6 +53,13 @@ DILIGENT_BEGIN_INTERFACE(IDeviceContextD3D11, IDeviceContext)
     /// The method does *NOT* increment the reference counter of the returned object,
     /// so Release() must not be called.
     VIRTUAL ID3D11DeviceContext* METHOD(GetD3D11DeviceContext)(THIS) PURE;
+
+    /// XRAY (net811): forget all cached state without touching the D3D11 context (the application changed it
+    /// directly) and take the blend factors and stencil reference the application has set. The next
+    /// SetPipelineState() then issues every state call again.
+    VIRTUAL void METHOD(ForgetCachedState)(THIS_
+                                           const float* pBlendFactors,
+                                           Uint32       StencilRef) PURE;
 };
 DILIGENT_END_INTERFACE
 
@@ -61,6 +68,7 @@ DILIGENT_END_INTERFACE
 #if DILIGENT_C_INTERFACE
 
 #    define IDeviceContextD3D11_GetD3D11DeviceContext(This) CALL_IFACE_METHOD(DeviceContextD3D11, GetD3D11DeviceContext, This)
+#    define IDeviceContextD3D11_ForgetCachedState(This, ...) CALL_IFACE_METHOD(DeviceContextD3D11, ForgetCachedState, This, __VA_ARGS__)
 
 #endif
 

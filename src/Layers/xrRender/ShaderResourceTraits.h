@@ -1,6 +1,9 @@
 #pragma once
 
 #include "ResourceManager.h"
+#if defined(USE_DX11)
+#include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net799: шейдеры через Diligent в модуле DG
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -221,8 +224,7 @@ struct ShaderTypeTraits<SVS>
         ResultType res{};
 
 #if defined(USE_DX11)
-        res = HW.pDevice->CreateVertexShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(0, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -306,8 +308,7 @@ struct ShaderTypeTraits<SPS>
         ResultType res{};
 
 #if defined(USE_DX11)
-        res = HW.pDevice->CreatePixelShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(1, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -378,8 +379,7 @@ struct ShaderTypeTraits<SGS>
         ResultType res{};
 
 #   if defined(USE_DX11)
-        res = HW.pDevice->CreateGeometryShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(2, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #   elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -433,8 +433,7 @@ struct ShaderTypeTraits<SHS>
         ResultType res{};
 
 #   if defined(USE_DX11)
-        res = HW.pDevice->CreateHullShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(3, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #   elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -488,8 +487,7 @@ struct ShaderTypeTraits<SDS>
         ResultType res{};
 
 #   if defined(USE_DX11)
-        res = HW.pDevice->CreateDomainShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(4, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #   elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -560,8 +558,7 @@ struct ShaderTypeTraits<SCS>
         ResultType res{};
 
 #if defined(USE_DX11)
-        res = HW.pDevice->CreateComputeShader(buffer, size, linkage, &sh);
-        UNUSED(name);
+        res = CreateShaderFromBytecode(5, buffer, size, linkage, &sh, name); // net799: Diligent в модуле DG
 #elif defined(USE_OGL)
         if (linkage)
             res = GLUseBinary(buffer, size, linkage, name);
@@ -617,7 +614,18 @@ template <typename T>
 T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32 flags /*= 0*/)
 {
     typename ShaderTypeTraits<T>::MapType& sh_map = GetShaderMap<typename ShaderTypeTraits<T>::MapType>();
-    pstr N = pstr(name);
+    // net780 (A3.2b): программы конвейеров живут рядом - у «нового» ключ с приставкой "dg|" (имена файлов в
+    // gamedata/shaders/dg и r3 одинаковые, исходники и опции - разные). Файл и компиляция - по имени без приставки
+    pcstr key = name;
+#ifdef XR_RENDER_DG
+    string512 key_buf;
+    if (RImplementation.pipeline_new())
+    {
+        strconcat(key_buf, "dg|", name);
+        key = key_buf;
+    }
+#endif
+    pstr N = pstr(key);
     auto iterator = sh_map.find(N);
 
     if (iterator != sh_map.end())
@@ -627,7 +635,7 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         T* sh = xr_new<T>();
 
         sh->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-        sh_map.emplace(sh->set_name(name), sh);
+        sh_map.emplace(sh->set_name(key), sh);
         if (0 == xr_stricmp(name, "null"))
         {
             sh->sh = 0;

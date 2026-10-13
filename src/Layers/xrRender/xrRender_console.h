@@ -347,6 +347,15 @@ extern ECORE_API int ps_dg_gtao_quality; // net448
 extern ECORE_API float ps_dg_gtao_blend; // net449
 extern ECORE_API float ps_dg_gtao_spec; // net449
 extern ECORE_API float ps_dg_gtao_bounce; // net449
+// net776 (A3.2a, doc/architecture_plan.md): конвейер кадра модуля DG - 0 «классика» (картинка R4), 1 «новый» (DG).
+// Пока - при создании рендера (перезапуск игры); мгновенно - A3.2b
+extern ECORE_API int ps_r_pipeline;
+extern ECORE_API int ps_r_pipeline_active; // net778: конвейер этой сессии (-1 - ещё не выбран)
+extern ECORE_API int ps_r_pipeline_start;
+extern ECORE_API int ps_r_compare_request; // net785
+extern ECORE_API float ps_r_compare_split; // net785
+extern ECORE_API int ps_r_keep_inactive; // net788 // net782: конвейер режима модуля (renderer_r4 - 0, renderer_dg - 1)
+void dg_pipeline_apply(bool classic); // xrRender_console.cpp: корневые настройки dg_* - нейтральные / как у игрока
 #endif
 // net426: r__step_compare "А Б" (папки в captures) - и из рендера (r__step_pair, net428)
 void r_step_compare_action(pcstr args);

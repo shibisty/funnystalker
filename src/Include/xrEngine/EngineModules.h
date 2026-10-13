@@ -51,6 +51,9 @@ public:
     // net359 (B2.5): рендер без устройства (xrRender_Null) - только для сервера по -rnull,
     // клиенту в список режимов не попадает. Новые методы - в конец (правило 17).
     virtual bool IsNull() const { return false; }
+    // net782 (A3.3): смена режима внутри того же модуля без пересоздания устройства (DG: renderer_r4 <-> renderer_dg
+    // - конвейер «классика»/«новый» на лету). true - сделано, своп модуля не нужен
+    virtual bool SwitchModeInPlace(pcstr /*mode*/) { return false; }
 };
 
 // Модули рендера, которые знает исполняемый файл: R4 и DG (Windows), GL, null; пустые - nullptr.

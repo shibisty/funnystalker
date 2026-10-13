@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#if defined(USE_DX11)
+#include "stats_manager.h" // net790: get_format_pixel_size (GL его не собирает - net792)
+#endif
 
 #include <FlexibleVertexFormat.h>
 
@@ -98,9 +101,50 @@ void CResourceManager::_DeleteConstantTable(const R_constant_table* C)
     Msg("! ERROR: Failed to find compiled constant-table");
 }
 
+pcstr CResourceManager::pipeline_rt_name(pcstr name, string_path& buf, bool creating)
+{
+#ifdef XR_RENDER_DG
+    // net788: только у «нового», только $user$ и не базовый буфер, не уже переименованное
+    if (!name || !RImplementation.pipeline_new() || 0 != strncmp(name, "$user$", 6) ||
+        0 == strncmp(name, "$user$base", 10) || 0 == strncmp(name, "$user$dg|", 9) ||
+        0 == xr_strcmp(name, "$user$tonemap")) // net788: тонкарту держит и небо (dxEnvironmentRender::tonemap) - общая
+
+        return name;
+    if (creating && m_rt_scope)
+        m_pipeline_rt.emplace(name);
+    if (m_pipeline_rt.find(name) == m_pipeline_rt.end())
+        return name;
+    strconcat(buf, "$user$dg|", name + 6);
+    return buf;
+#else
+    UNUSED(creating);
+    UNUSED(buf);
+    return name;
+#endif
+}
+
+void CResourceManager::targets_memory(u64 bytes[2], u32 count[2]) const
+{
+    bytes[0] = bytes[1] = 0;
+    count[0] = count[1] = 0;
+    for (const auto& [name, rt] : m_rtargets)
+    {
+        const int k = 0 == strncmp(name, "$user$dg|", 9) ? 1 : 0;
+        const u64 px = u64(rt->dwWidth) * rt->dwHeight * std::max(rt->sampleCount, 1u) * std::max(rt->n_slices, 1u);
+#if defined(USE_DX11)
+        bytes[k] += px * get_format_pixel_size(rt->fmt);
+#else
+        bytes[k] += px * 4; // net792: у GL - без таблицы форматов, оценка
+#endif
+        ++count[k];
+    }
+}
+
 CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 sampleCount /* = 1 */, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {
     R_ASSERT(Name && Name[0] && w && h);
+    string_path pipeline_name; // net788
+    Name = pipeline_rt_name(Name, pipeline_name, true);
 
     // ***** first pass - search already created RT
     pstr N = pstr(Name);
@@ -241,6 +285,13 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name)
 #ifdef DEBUG
     simplify_texture(Name);
 #endif //	DEBUG
+    {
+        // net788: цель кадра «нового» - под своим именем
+        string_path pipeline_name;
+        pcstr mapped = pipeline_rt_name(Name, pipeline_name, false);
+        if (mapped != Name)
+            xr_strcpy(Name, mapped);
+    }
 
     // ***** first pass - search already loaded texture
     pstr N = pstr(Name);

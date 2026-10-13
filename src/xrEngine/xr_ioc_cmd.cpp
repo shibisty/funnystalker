@@ -95,6 +95,15 @@ public:
     void Info(TInfo& I) override { xr_strcpy(I, "[events=100] flight recorder of all threads to the log"); }
 };
 
+void cam_lock_command(pcstr args); // CameraManager.cpp, net779
+class CCC_CamLock : public IConsole_Command
+{
+public:
+    CCC_CamLock(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override { cam_lock_command(args); }
+    void Info(TInfo& I) override { xr_strcpy(I, "save|load|off - fixed camera for r__step comparisons"); }
+};
+
 class CCC_FrameHold : public IConsole_Command
 {
 public:
@@ -943,6 +952,7 @@ void CCC_Register()
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_FrameHold, "frame_hold"); // net428
     CMD1(CCC_FlightDump, "flight_dump"); // net765
+    CMD1(CCC_CamLock, "cam_lock"); // net779
 #endif
     CMD1(CCC_Start, "start");
     CMD1(CCC_Disconnect, "disconnect");
