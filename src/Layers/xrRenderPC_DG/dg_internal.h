@@ -8,6 +8,7 @@ struct IDeviceContext;
 struct IShader;
 }
 struct ID3D11DeviceChild;
+struct ID3D11DeviceContext; // net813
 #include <cstdint>
 
 namespace xray::render::dg
@@ -17,7 +18,6 @@ class BufferRegistry;
 
 [[nodiscard]] Diligent::IRenderDevice* diligent_device(); // nullptr - не подключён
 [[nodiscard]] Diligent::IDeviceContext* diligent_context();
-struct ID3D11DeviceContext;
 // net813: контекст Diligent за родным контекстом движка (немедленный или отложенный); nullptr - нет
 [[nodiscard]] Diligent::IDeviceContext* diligent_context_for(ID3D11DeviceContext* native);
 [[nodiscard]] TextureRegistry* texture_registry(); // nullptr - -dg_native_textures
