@@ -3,6 +3,9 @@
 #include "ModelPool.h"
 
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrResources/Resources.h" // net911 (RS1): открытие и учёт загрузки модели
+#include "ModelLoadStats.h" // net932
+#include <atomic>
 
 #ifndef _EDITOR
 #include "xrCore/FMesh.hpp"
@@ -113,15 +116,55 @@ dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
         Msg("- Uncached model loading: %s", fn);
 #endif // DEBUG
 
-    IReader* data = FS.r_open(fn);
+    namespace res = xray::resources;
+    res::LoadScope res_scope(res::Kind::model, N); // net911 (RS1)
+    namespace ms = xray::render::model_stats; // net932 (RS4.0): разбор времени
+    const ms::Acc ms0 = ms::acc();
+    const unsigned long long t0 = ms::now_ns();
+    IReader* data = res::open(res::Kind::model, N, fn);
+    R_ASSERT2(data, fn);
+    const unsigned long long t_io = ms::now_ns() - t0;
+    res_scope.bytes(data->length());
     ogf_header H;
     data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
     dxRender_Visual* V = Instance_Create(H.type);
     V->Load(N, data, 0);
-    FS.r_close(data);
+    res::close(data);
+    register_materials(V, H.type); // net934
+    {
+        const unsigned long long total = ms::now_ns() - t0;
+        // в кадре - от 5 мс, под загрузкой - от 30 мс (иначе сотни строк на уровень)
+        if (res::on_main_thread() && total > (res::loading() ? 30'000'000ull : 5'000'000ull))
+        {
+            const ms::Acc& a = ms::acc();
+            const double buf = double(a.buffers_ns - ms0.buffers_ns) / 1e6;
+            const double shd = double(a.shaders_ns - ms0.shaders_ns) / 1e6;
+            const double mot = double(a.motions_ns - ms0.motions_ns) / 1e6;
+            const double io = double(t_io) / 1e6;
+            const double tot = double(total) / 1e6;
+            Msg("~ model load '%s' %.2f ms%s: io %.2f, buffers %.2f (%u), shaders %.2f (%u), motions %.2f, other %.2f", N,
+                tot, res::loading() ? " (loading)" : "", io, buf, a.buffers - ms0.buffers, shd, a.shaders - ms0.shaders,
+                mot, tot - io - buf - shd - mot);
+            // net933: из «other» у скелета - разбор детей (вершины, без буферов и шейдеров), кости, AfterLoad, грани
+            const double ch = double(a.children_ns - ms0.children_ns) / 1e6;
+            if (ch > 0.0)
+                Msg("~   skeleton: children net %.2f, bones %.2f, after_load %.2f, bone_faces %.2f", ch - buf - shd,
+                    double(a.skeleton_ns - ms0.skeleton_ns) / 1e6, double(a.afterload_ns - ms0.afterload_ns) / 1e6,
+                    double(a.faces_ns - ms0.faces_ns) / 1e6);
+        }
+    }
 
-    // Register material
-    switch (H.type)
+    // Registration
+    if (allow_register)
+        Instance_Register(N, V);
+
+    return V;
+}
+
+// net934: материалы костей (было в Instance_Load) - и для собранных на фоне
+void CModelPool::register_materials(dxRender_Visual* V, u16 type)
+{
+    switch (type)
     {
     case MT_SKELETON_ANIM:
     case MT_SKELETON_RIGID:
@@ -148,12 +191,6 @@ dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
     }
     break;
     } // switch (V->getType())
-
-    // Registration
-    if (allow_register)
-        Instance_Register(N, V);
-
-    return V;
 }
 
 dxRender_Visual* CModelPool::Instance_Load(LPCSTR name, IReader* data, BOOL allow_register)
@@ -171,6 +208,120 @@ dxRender_Visual* CModelPool::Instance_Load(LPCSTR name, IReader* data, BOOL allo
     return V;
 }
 
+// net934 (RS4.1): базовая модель на фоне ------------------------------------------------------------------------
+struct CModelPool::AsyncModel
+{
+    shared_str name;
+    string_path fn{};
+    dxRender_Visual* V = nullptr;
+    u16 type = 0;
+    xray::render::model_async::Deferred deferred;
+    double build_ms = 0;
+    std::atomic<int> state{0}; // 0 - собирается, 1 - готова к доводке
+};
+
+bool CModelPool::AsyncRequest(LPCSTR name)
+{
+    if (!name || !name[0])
+        return true;
+    string_path low_name;
+    xr_strcpy(low_name, name);
+    xr_strlwr(low_name);
+    if (strext(low_name))
+        *strext(low_name) = 0;
+    if (Instance_Find(low_name))
+        return true;
+    for (const auto& j : m_async)
+        if (j->name == low_name)
+            return false;
+    auto job = std::make_shared<AsyncModel>();
+    job->name = low_name;
+    string_path file;
+    strconcat(sizeof(file), file, low_name, ".ogf");
+    if (!FS.exist(job->fn, "$level$", file) && !FS.exist(job->fn, "$game_meshes$", file))
+        return true; // нет файла - синхронный Create скажет (Fatal), как было
+    m_async.push_back(job);
+    xray::resources::run_background([this, job] {
+        namespace res = xray::resources;
+        namespace ms = xray::render::model_stats;
+        const unsigned long long t0 = ms::now_ns();
+        xray::render::model_async::ctx() = &job->deferred;
+        {
+            res::LoadScope res_scope(res::Kind::model, job->name.c_str());
+            IReader* data = res::open(res::Kind::model, job->name.c_str(), job->fn);
+            R_ASSERT2(data, job->fn);
+            res_scope.bytes(data->length());
+            ogf_header H;
+            data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
+            job->type = H.type;
+            job->V = Instance_Create(H.type);
+            job->V->Load(job->name.c_str(), data, 0);
+            res::close(data);
+        }
+        xray::render::model_async::ctx() = nullptr;
+        job->build_ms = double(ms::now_ns() - t0) / 1e6;
+        job->state.store(1, std::memory_order_release);
+    });
+    return false;
+}
+
+void CModelPool::AsyncPoll()
+{
+    for (size_t i = 0; i < m_async.size();)
+    {
+        const std::shared_ptr<AsyncModel> job = m_async[i];
+        if (job->state.load(std::memory_order_acquire) != 1)
+        {
+            ++i;
+            continue;
+        }
+        m_async.erase(m_async.begin() + i);
+        namespace ms = xray::render::model_stats;
+        const unsigned long long t0 = ms::now_ns();
+        auto& d = job->deferred;
+        const unsigned long long shd0 = ms::acc().shaders_ns; // net936
+        for (auto& f : d.gpu)
+            f();
+        const unsigned long long t1 = ms::now_ns();
+        for (auto& f : d.later)
+            f();
+        const unsigned long long t2 = ms::now_ns();
+        for (auto& f : d.motions)
+            f();
+        const unsigned long long t3 = ms::now_ns();
+        register_materials(job->V, job->type);
+        const double fin_ms = double(ms::now_ns() - t0) / 1e6;
+        if (Instance_Find(job->name.c_str()))
+        {
+            // пока собиралась, синхронный Create уже загрузил - наша лишняя
+            job->V->Release();
+            xr_delete(job->V);
+        }
+        else
+            Instance_Register(job->name.c_str(), job->V);
+        Msg("~ model async '%s': build %.2f ms in background, finalize %.2f ms (gpu %u: %.2f, later %u: %.2f - shaders "
+            "%.2f, motions %u: %.2f)", job->name.c_str(), job->build_ms, fin_ms, u32(d.gpu.size()), double(t1 - t0) / 1e6,
+            u32(d.later.size()), double(t2 - t1) / 1e6, double(ms::acc().shaders_ns - shd0) / 1e6, u32(d.motions.size()),
+            double(t3 - t2) / 1e6);
+    }
+}
+
+void CModelPool::AsyncDrain()
+{
+    while (!m_async.empty())
+    {
+        bool pending = false;
+        for (const auto& j : m_async)
+            pending |= j->state.load(std::memory_order_acquire) != 1;
+        if (pending)
+        {
+            Sleep(1);
+            continue;
+        }
+        AsyncPoll();
+    }
+}
+
 void CModelPool::Instance_Register(LPCSTR N, dxRender_Visual* V)
 {
     // Registration
@@ -182,6 +333,7 @@ void CModelPool::Instance_Register(LPCSTR N, dxRender_Visual* V)
 
 void CModelPool::Destroy()
 {
+    AsyncDrain(); // net934
     // Pool
     Pool.clear();
 
@@ -296,6 +448,11 @@ dxRender_Visual* CModelPool::CreateChild(LPCSTR name, IReader* data)
     xr_strlwr(low_name);
     if (strext(low_name))
         *strext(low_name) = 0;
+
+    // net934: сборка на фоне - дети из потока модели, без поиска в пуле (Models трогает только главный поток) и
+    // без копий (как у базовой при синхронной загрузке: bAllowChildrenDuplicate = FALSE)
+    if (xray::render::model_async::ctx() && data)
+        return Instance_Load(low_name, data, FALSE);
 
     // 1. Search for already loaded model
     dxRender_Visual* Base = Instance_Find(low_name);

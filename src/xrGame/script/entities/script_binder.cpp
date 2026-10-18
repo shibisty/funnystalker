@@ -10,6 +10,7 @@
 #include "xrCore/frame_census.h" // net224
 #include "ai/ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrScriptEngine/script_profiler.hpp" // net923
 #include "script_binder.h"
 #include "xrServer_Objects_ALife.h"
 #include "script/script_binder_object.h"
@@ -272,6 +273,10 @@ void CScriptBinder::shedule_Update(u32 time_delta)
         frame_census::SlowScope census_scope("script", typeid(*owner).name(),
             [name = frame_census::enabled() ? owner->cName() : shared_str()] { return xr_string(name.c_str() ? name.c_str() : "?"); });
         const u64 spike_start = frame_census::enabled() ? frame_census::now_ns() : 0; // net226
+        // net923: метка выборок профайлера Lua - рывок дольше 50 мс печатается сам по себе, полными стеками
+        CScriptProfiler* spike_prof = spike_start && GEnv.ScriptEngine && GEnv.ScriptEngine->m_profiler &&
+                GEnv.ScriptEngine->m_profiler->IsActive() ? GEnv.ScriptEngine->m_profiler : nullptr;
+        const size_t spike_mark = spike_prof ? spike_prof->SampleMark() : 0;
         try
         {
             m_object->shedule_Update(time_delta);
@@ -283,7 +288,22 @@ void CScriptBinder::shedule_Update(u32 time_delta)
             clear();
         }
         if (spike_start)
-            script_spike_note(owner, frame_census::now_ns() - spike_start);
+        {
+            const u64 spike_ns = frame_census::now_ns() - spike_start;
+            script_spike_note(owner, spike_ns);
+            if (spike_prof && spike_ns >= 50'000'000ull && spike_prof == GEnv.ScriptEngine->m_profiler)
+            {
+                static u32 s_spike_logs = 0; // не больше 40 за запуск
+                if (s_spike_logs < 40)
+                {
+                    ++s_spike_logs;
+                    string256 title;
+                    xr_sprintf(title, "net923 binder spike %.1f ms [%s] frame %u", double(spike_ns) / 1e6,
+                        owner ? owner->cName().c_str() : "?", Device.dwFrame);
+                    spike_prof->LogSamplesSince(spike_mark, 8, title);
+                }
+            }
+        }
     }
 }
 

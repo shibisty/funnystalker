@@ -25,6 +25,10 @@ public:
     virtual void Copy(dxRender_Visual* pFrom);
     virtual void Release();
     bool ProxyWindow(u32& iBase, u32& iCount, u32& vCount) const override; // net379
+    SGeometry* DrawArgs(float LOD, u32 args[5], u32& polys, u32& verts) override; // net882
+    // net901 (GD3/GD4): уровни SWI строками {индексов, первый индекс} в rows; fast - окна быстрого пути (m_fast,
+    // как Render при тени). Возвращает число уровней (0 - нет окон)
+    u32 gd_lod_rows(bool fast, xr_vector<u32>& rows) const;
 
 private:
     FProgressive(const FProgressive& other);

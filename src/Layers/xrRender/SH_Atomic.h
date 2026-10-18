@@ -28,7 +28,7 @@ typedef resptr_core<SInputSignature, resptr_base<SInputSignature>> ref_input_sig
 struct ECORE_API SVS : public xr_resource_named
 {
 #if defined(USE_DX11)
-    ID3DVertexShader* sh;
+    rhi::VertexShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -47,7 +47,7 @@ typedef resptr_core<SVS, resptr_base<SVS>> ref_vs;
 struct ECORE_API SPS : public xr_resource_named
 {
 #if defined(USE_DX11)
-    ID3DPixelShader* sh;
+    rhi::PixelShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -62,7 +62,7 @@ typedef resptr_core<SPS, resptr_base<SPS>> ref_ps;
 struct ECORE_API SGS : public xr_resource_named
 {
 #if defined(USE_DX11)
-    ID3DGeometryShader* sh;
+    rhi::GeometryShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -76,7 +76,7 @@ typedef resptr_core<SGS, resptr_base<SGS>> ref_gs;
 struct ECORE_API SHS : public xr_resource_named
 {
 #if defined(USE_DX11)
-	ID3D11HullShader* sh;
+	rhi::HullShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -90,7 +90,7 @@ typedef resptr_core<SHS, resptr_base<SHS>> ref_hs;
 struct ECORE_API SDS : public xr_resource_named
 {
 #if defined(USE_DX11)
-    ID3D11DomainShader* sh;
+    rhi::DomainShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -104,7 +104,7 @@ typedef resptr_core<SDS, resptr_base<SDS>> ref_ds;
 struct ECORE_API SCS : public xr_resource_named
 {
 #if defined(USE_DX11)
-    ID3D11ComputeShader* sh;
+    rhi::ComputeShader* sh;
 #elif defined(USE_OGL)
     GLuint sh;
 #else
@@ -145,7 +145,7 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
 {
 #if defined(USE_DX11)
     //	Maps input signature to input layout
-    xr_map<ID3DBlob*, ID3DInputLayout*> vs_to_layout;
+    xr_map<ID3DBlob*, rhi::InputLayout*> vs_to_layout;
     xr_vector<D3D_INPUT_ELEMENT_DESC> dx11_dcl_code;
 #elif defined(USE_OGL)
     GLuint dcl;

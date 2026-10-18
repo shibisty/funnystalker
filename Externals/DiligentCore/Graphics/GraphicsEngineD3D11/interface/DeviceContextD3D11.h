@@ -60,6 +60,18 @@ DILIGENT_BEGIN_INTERFACE(IDeviceContextD3D11, IDeviceContext)
     VIRTUAL void METHOD(ForgetCachedState)(THIS_
                                            const float* pBlendFactors,
                                            Uint32       StencilRef) PURE;
+
+    /// XRAY (net824): forget the bound render targets / depth-stencil (cache only, no D3D11 call) - the engine binds
+    /// them directly too; the next SetRenderTargets() issues OMSetRenderTargets again.
+    VIRTUAL void METHOD(ForgetRenderTargets)(THIS) PURE;
+
+    /// XRAY (net824): bind render targets / depth-stencil like SetRenderTargets (no state transitions), but keep the
+    /// viewports set by the engine (SetRenderTargets resets the viewport to the full target). The cache is forgotten
+    /// first, so OMSetRenderTargets is always issued.
+    VIRTUAL void METHOD(SetRenderTargetsKeepViewport)(THIS_
+                                                      Uint32                NumRenderTargets,
+                                                      ITextureView* const*  ppRenderTargets,
+                                                      ITextureView*         pDepthStencil) PURE;
 };
 DILIGENT_END_INTERFACE
 
@@ -69,6 +81,8 @@ DILIGENT_END_INTERFACE
 
 #    define IDeviceContextD3D11_GetD3D11DeviceContext(This) CALL_IFACE_METHOD(DeviceContextD3D11, GetD3D11DeviceContext, This)
 #    define IDeviceContextD3D11_ForgetCachedState(This, ...) CALL_IFACE_METHOD(DeviceContextD3D11, ForgetCachedState, This, __VA_ARGS__)
+#    define IDeviceContextD3D11_ForgetRenderTargets(This) CALL_IFACE_METHOD(DeviceContextD3D11, ForgetRenderTargets, This)
+#    define IDeviceContextD3D11_SetRenderTargetsKeepViewport(This, ...) CALL_IFACE_METHOD(DeviceContextD3D11, SetRenderTargetsKeepViewport, This, __VA_ARGS__)
 
 #endif
 

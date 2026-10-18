@@ -6,6 +6,7 @@
 #include "SkeletonX.h"
 #include <functional> // net462
 #include "xrCore/FMesh.hpp"
+#include "ModelLoadStats.h" // net933
 #include "xrCDB/Intersect.hpp"
 
 #ifndef _EDITOR
@@ -107,7 +108,11 @@ CSkeletonX* CKinematics::LL_GetChild(u32 idx)
 void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 {
     // Msg              ("skeleton: %s",N);
-    inherited::Load(N, data, dwFlags);
+    namespace ms = xray::render::model_stats; // net933
+    {
+        ms::Scope s(ms::acc().children_ns);
+        inherited::Load(N, data, dwFlags);
+    }
 
     m_lod = nullptr;
     // loading lods
@@ -125,6 +130,16 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             string_path lod_name;
             LD->r_string(lod_name, sizeof(lod_name));
             //.         strconcat       (sizeof(name_load),name_load, short_name, ":lod:", lod_name.c_str());
+            if (auto* d = xray::render::model_async::ctx()) // net934: LOD по имени - через пул, на главном
+            {
+                d->later.emplace_back([this, ln = xr_string(lod_name)] {
+                    m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(ln.c_str(), nullptr);
+                    if (CKinematics* lod_kinematics = dynamic_cast<CKinematics*>(m_lod))
+                        lod_kinematics->m_is_original_lod = true;
+                });
+            }
+            else
+            {
             m_lod = (dxRender_Visual*)RImplementation.model_CreateChild(lod_name, nullptr);
 
             if (CKinematics* lod_kinematics = dynamic_cast<CKinematics*>(m_lod))
@@ -133,6 +148,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             }
 
             VERIFY3(m_lod, "Cant create LOD model for", N);
+            }
             //VERIFY2(m_lod->Type==MT_HIERRARHY || m_lod->Type==MT_PROGRESSIVE ||
             //    m_lod->Type==MT_NORMAL,lod_name.c_str());
             /*
@@ -145,16 +161,21 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
     }
 
     // net232: скелетные чанки (user data, кости, родители, IK) читает поза
-    m_pose->LoadSkeleton(N, data, children.size());
+    {
+        ms::Scope s(ms::acc().skeleton_ns);
+        m_pose->LoadSkeleton(N, data, children.size());
+    }
 
     // after load process
     {
+        ms::Scope s(ms::acc().afterload_ns);
         for (u16 child_idx = 0; child_idx < (u16)children.size(); child_idx++)
             LL_GetChild(child_idx)->AfterLoad(this, child_idx);
     }
 
     // unique bone faces
     {
+        ms::Scope s(ms::acc().faces_ns);
         for (u32 bone_idx = 0; bone_idx < m_pose->bones->size(); bone_idx++)
         {
             CBoneData* B = (*m_pose->bones)[bone_idx];

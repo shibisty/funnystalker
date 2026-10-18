@@ -1,4 +1,4 @@
-# net399: схема времени выполнения (doc/architecture-runtime.svg). Содержание правится здесь руками
+# net399, обновлено net897: схема времени выполнения (doc/architecture-runtime.svg). Содержание правится здесь руками
 # вместе с doc/roadmap.md и doc/status-*.md; запуск: python3 tools/deps/render_runtime.py
 import html, textwrap
 W = 1680
@@ -8,10 +8,10 @@ def wrap(s, px, cw):
     n = max(8, int(px / cw))
     return textwrap.wrap(s, n) or [""]
 def box(x, y, w, cls, title, body, h=None):
-    tl = wrap(title, w - 20, 7.0)
+    tl = wrap(title, w - 20, 7.4)
     bl = []
     for para in body:
-        bl += wrap(para, w - 20, 5.9)
+        bl += wrap(para, w - 20, 6.3)
     hh = 14 + 16 * len(tl) + 14 * len(bl) + 6
     if h is None: h = hh
     if cls == "plan":
@@ -39,8 +39,8 @@ def pair(x, y, w, a, b, gap=10):
     # одинаковая высота пары
     def hgt(it):
         cls, t, bd = it
-        tl = wrap(t, hw - 20, 7.0); bl = []
-        for p in bd: bl += wrap(p, hw - 20, 5.9)
+        tl = wrap(t, hw - 20, 7.4); bl = []
+        for p in bd: bl += wrap(p, hw - 20, 6.3)
         return 14 + 16 * len(tl) + 14 * len(bl) + 6
     h = max(hgt(a), hgt(b))
     box(x, y, hw, a[0], a[1], a[2], h); box(x + hw + gap, y, hw, b[0], b[1], b[2], h)
@@ -57,9 +57,9 @@ server = [
 ]
 srv_pairs = [
  (("ok", "A-Life + детальный ИИ", ["GOAP + Lua-схемы; шов stalker_sim::tick (8a); расписание A-Life и для онлайна (4a)"]),
-  ("ok", "Физика Jolt — авторитет", ["персонажи CharacterVirtual, трупы и «сбит с ног», машины, ракеты; ODE — только -ph_ode (net284–325)"])),
+  ("ok", "Физика — только Jolt", ["персонажи CharacterVirtual, трупы и «сбит с ног», машины, ракеты; ODE удалён из проекта (P9, net738–744)"])),
  (("ok", "null-рендер по умолчанию (B2.5)", ["без окна и устройства: уровень 1,3 с, куча 536 МБ, ~94 fps (net366); кости — ядро xrAnimation"]),
-  ("ok", "xrWorld — мир без рендера (W1–W3)", ["погода, воздух, «внутри/снаружи», свет в точке, ветер — одинаково у всех (net370–373)"])),
+  ("ok", "xrWorld — мир без рендера (W1–W3)", ["погода, воздух, «внутри/снаружи», свет в точке, ветер, поле огня — одинаково у всех"])),
  (("ok", "mp/server: намерения игрока (R3)", ["intent_guard; разговор, торговля, ПДА, физобъекты — проекции (17.3–17.5, 17.8)"]),
   ("wip", "Шаг 1b: актёр #0 — первому клиенту", ["net156 сделано; открыто: смерть #0, скриптовые эффекты на актёра у клиента"])),
 ]
@@ -71,10 +71,11 @@ srv_plan_pairs = [
   ("plan", "Сейв = снимок мира (5c)", ["сейчас память и план NPC пишет клиент"])),
  (("plan", "ID объекта шире u16 (5b)", ["вместе с кодеком 8"]),
   ("plan", "xrAiHost отдельным процессом (9)", ["состояние ИИ вне процесса (5) — опись сделана"])),
+ (("plan", "ИИ: обход и расхождение (AI0–AI3)", ["физобъекты и трупы, ORCA, укрытие от дождя"]),
+  ("plan", "Большой мир: уровни склеиваются", ["страницы геометрии, ячейки мира, координаты от камеры (GD6)"])),
 ]
 srv_fallback = [("ok", "/listen и кооператив", ["хост и сервер в одном процессе; кооп проверен: машины, лечение, сон, двери (net255–321)"])]
 
-# транспорт
 trans = [
  ("ok", "Ненадёжный, nodelay — кадры позы", ["NPC, монстры, машины (net255–262); свой актёр — на сервер"]),
  ("ok", "Надёжный — спавн, события, смены", ["M_EVENT; сообщения клиентов — в главный поток сервера (net216)"]),
@@ -89,25 +90,28 @@ client = [
  ("ok", "Марионетки: очередь NET, интерполяция 100 мс", ["NPC, монстры, машины, физобъекты по элементам"]),
 ]
 cl_pairs = [
- (("ok", "Свой актёр на Jolt по правилам Source", ["CharacterVirtual, ступеньки, лестницы, камера Jolt (net248–307); сквозь трупы (net397)"]),
+ (("ok", "Свой актёр на Jolt по правилам Source", ["CharacterVirtual, ступеньки, лестницы, камера Jolt; сквозь трупы (net397)"]),
   ("ok", "Анимация на ozz по умолчанию", ["выборка и смешивание (net331); скелет — модуль xrAnimation (M1b)"])),
- (("ok", "Звук: miniaudio по умолчанию", ["среды и реверб по геометрии, окклюзия, 5.1/7.1, оглушение (S0–S7, net367–369, 394)"]),
+ (("ok", "Звук: miniaudio", ["среды и реверб по геометрии, окклюзия, 5.1/7.1, оглушение (S0–S7)"]),
+  ("ok", "xrUI: RmlUi + QuickJS (U0–U1)", ["модуль xrUI собран, шрифты FreeType; перенос меню и ПДА — дальше (net746–747)"])),
+ (("ok", "Эффекты: GPU-частицы, огонь, дождь", ["брызги, попадания, капли и капель, марево; огонь мира F7; пылинки (net893–895)"]),
   ("ok", "UI, ПДА, реестры — у актёра свои", ["решение 10.09: не синхронизировать"])),
 ]
 render = [
- (("ok", "R4 (DX11) и GL — своп на лету", ["контракт фаз B2: rp_*/cb_*, маркеры, время GPU, r__step"]),
-  ("ok", "Данные B3 (xrAssetsBuild)", ["textures.b3, level.b3 (прокси, деревья), meshes.b3; тени солнца по прокси (net379)"])),
- (("ok", "Ускорения R4 (B2.4)", ["кэш дальнего каскада, трава ×4 на вызов, карты солнца на воркере (net337–348)"]),
-  ("tmp", "Старый рендер не чиним (30.09)", ["тени «дорисовкой» — требования к DG; отложенные контексты DX11 проиграли (net349)"])),
+ (("ok", "Один модуль рендера DG", ["конвейеры «классика» (= R4, -r4) и «новый» (-rdg), смена r_pipeline на лету (A3, net776–790)"]),
+  ("ok", "Всё через Diligent: типы rhi::*", ["в модуле DG нет вызовов D3D11 (A3.5, net791–862); D3D12 по умолчанию, D3D11 — запасной (net864)"])),
+ (("ok", "D3D12: DXC SM 6.6–6.8, Agility SDK", ["отложенные контексты, DLSS на D3D12, волновые атомики (H.3, net864–871)"]),
+  ("ok", "«Новый»: dg_plan ступени 1–3 и 5", ["G-буфер, TAA/DLSS, GTAO, PBR-lite, атмосфера и облака, туман, эпиполяры, зонды, SSR/SSGI"])),
+ (("ok", "GPU-driven GD0–GD3", ["страницы геометрии, bindless-материалы, отбор статики на GPU: rp_gbuffer 5,6 → ~1 мс ЦП (net880–892)"]),
+  ("wip", "GD4 — тени солнца на GPU (net896)", ["отбор по 4 каскадам, прокси level.b3; ждёт прогона"])),
 ]
 dg = [
- ("plan", "DG на Diligent (B4): R4 под именем DG → слой устройства → DX12/Vulkan", ["модель ресурсов 4A, bindless; затем B5 асинхронность, B7 PBR → RT → RTGI, B8 инстансинг, B9 виртуальная геометрия"]),
- ("plan", "Снимок мира рендера, запись в потоки, render N ∥ game N+1 (T4–T6)", ["doc/threads_plan.md — только в DG"]),
+ ("tmp", "Узкие места сейчас: GPU кадра 21–30 мс, rp_lights ЦП 10–12 мс", ["тени источников на ЦП; rp_sun GPU 6–7 мс, cb_ao до 5,7 мс; GL-модуль отстаёт от DG"]),
+ ("plan", "Дальше: Hi-Z в два прохода, GD5 деревья, GD6 DAG / стриминг / visibility buffer", ["затем тени источников на GPU, Vulkan → WebGPU / WebGL2 (раздел G), RT: тени → AO → отражения → DDGI"]),
 ]
 cl_plan = [(("plan", "Blend-space локомоции (M3 = A3)", ["марионеткам хватит позиции и курса"]),
             ("plan", "IK на ozz (M4), рэгдолл из позы (M5)", []))]
 
-# высоты колонок считаем, рисуя
 y = TOP + 56
 y = stack(SX + 14, y, SW - 28, server)
 for a, b in srv_pairs: y = pair(SX + 14, y, SW - 28, a, b)
@@ -130,7 +134,7 @@ yt = y + 96
 y = TOP + 56
 y = stack(CX + 14, y, CW - 28, client)
 for a, b in cl_pairs: y = pair(CX + 14, y, CW - 28, a, b)
-sect(CX + 16, y + 16, "Рендер"); y += 26
+sect(CX + 16, y + 16, "Рендер — подробно в doc/architecture-render.svg"); y += 26
 for a, b in render: y = pair(CX + 14, y, CW - 28, a, b)
 y = stack(CX + 14, y, CW - 28, dg)
 sect(CX + 16, y + 16, "Анимация дальше"); y += 26
@@ -141,9 +145,8 @@ H1 = max(ys, yt, yc) - TOP + 8
 body = o; o = []
 col(SX, TOP, SW, H1, "СИМУЛЯЦИЯ — сервер -headless (процесс мира)", "xr_3da -headless: xrEngine + xrGame + null-рендер; 94 fps, без окна")
 col(TX, TOP, TW, H1, "ТРАНСПОРТ — xrNetServer (GNS)", "два канала; протокол игрока — mp/protocol")
-col(CX, TOP, CW, H1, "КЛИЕНТ — проигрывание, рендер, ввод", "xr_3da: xrEngine + xrGame + R4/GL; Затон 125 fps (кадр 7,4 мс)")
+col(CX, TOP, CW, H1, "КЛИЕНТ — проигрывание, рендер, ввод", "xr_3da: xrEngine + xrGame + DG на D3D12; Затон, «новый»: 35–39 fps (16.10)")
 cols = o; o = body
-# стрелки между колонками
 def arr(x1, x2, yy, lab, back=False):
     o.append(f'<path class="arr" d="M{x1},{yy} L{x2},{yy}" marker-end="url(#a)"' + (' marker-start="url(#a)"' if back else '') + '/>')
     o.append(f'<text class="arrl" text-anchor="middle" x="{(x1+x2)/2}" y="{yy-5}">{lab}</text>')
@@ -152,43 +155,36 @@ arr(SX + SW + 2, TX - 2, TOP + 140, "события", True)
 arr(TX + TW + 2, CX - 2, TOP + 75, "позы", True)
 arr(TX + TW + 2, CX - 2, TOP + 140, "спавн", False)
 
-# ---------------- общая полоса: кадр и потоки ----------------
 Y2 = TOP + H1 + 20
-o2 = []
 frame_items = [
- (("ok", "xrJobs: граф кадра", ["стадии, уровни, сродство MainThread, рельсы AssertMainThreadStage, тайминг; сейчас: FrameMove (главный) → parallel_seq (звук, сеть) ∥ render (главный)"]),
-  ("ok", "Уже на воркерах", ["отсечение рендера, карты старого солнца, видимость травы, кости для теней, прогрев звука"])),
- (("plan", "T0–T1: замер и FrameMove стадиями", ["опись: что рендер читает из игры, колбэки контактов Jolt"]),
-  ("plan", "T2 Jolt на xrJobs (P6), T3 позы пачкой (M2.2)", ["кадров ~2 %, но это опора для снимка рендера и сервера"])),
+ (("ok", "xrJobs: граф кадра (T0–T3)", ["стадии, уровни, сродство MainThread, рельсы AssertMainThreadStage; логика → poses → particles → рендер"]),
+  ("ok", "Запись рендера в потоки (D3D12)", ["отложенные контексты Diligent со своим учётом состояний (net865–866); каскады солнца и отбор — на воркерах"])),
+ (("plan", "T4–T6: снимок мира рендера", ["render N ∥ game N+1; запись G-буфера и теней источников пачками"]),
+  ("plan", "T2 Jolt на xrJobs (P6), T3 позы пачкой (M2.2)", ["опора для снимка рендера и для сервера"])),
 ]
-# общий блок шириной всей схемы
 GX, GW = 28, 1624
 Hf = 56 + 4
 for a, b in frame_items:
     _save = o; o = []; _y = pair(GX + 14, 0, GW - 28, a, b); o = _save; Hf += _y
 o.append(f'<rect class="col" x="{GX}" y="{Y2}" width="{GW}" height="{Hf}" rx="8"/>')
 o.append(f'<text class="h" x="{GX+16}" y="{Y2+26}">КАДР И ПОТОКИ — xrJobs (оба процесса)</text>')
-o.append(f'<text class="hs" x="{GX+16}" y="{Y2+43}">замер 01.10, Затон: кадр 7,4 мс = игра 2,8 (ИИ, Lua, объекты; Jolt 0,08, кости 0,05) + рендер на главном 4,25; GPU 4,8 мс и ждёт команд</text>')
-# боксы блока рисуем после фона
-o2 = []
-# ---------------- инструменты ----------------
+o.append(f'<text class="hs" x="{GX+16}" y="{Y2+43}">замер 16.10, Затон, DG «новый», D3D12: ЦП rp_cull_main ~1 мс, rp_gbuffer ~1 мс, rp_lights 10–12 мс; GPU кадра 21–30 мс — кадр упирается в GPU и тени источников</text>')
 Y3 = Y2 + Hf + 20
 tools = [
- (("ok", "SDK = клиент с привилегиями", ["sdk-python (PyQt6) + xrSdk.dll: движок внутри; спавн, сцены, захват Alt, меню B3"]),
-  ("ok", "xrTests (doctest, 190 случаев) и CI", ["физика, звук, скелет, null-модели, ресурсы, сеть; ворота: слои 0 вверх, ODE вне xrPhysics 0"])),
- (("ok", "RenderDoc внутри движка (B1)", ["rdoc_capture, rdc_markers.py; r__step — цели фазы в DDS"]),
-  ("ok", "xrGame по доменам (net326–329)", ["2206 файлов по папкам: ai, alife, objects, items, physics, …"])),
+ (("ok", "SDK = клиент с привилегиями", ["sdk-python (PyQt6) + xrSdk.dll: движок внутри; спавн, сцены, захват, меню B3"]),
+  ("ok", "xrTests (doctest) и CI, ворота", ["слои 0 вверх, ODE не возвращается, db.actor не растёт; внешние библиотеки — подмодули (net745)"])),
+ (("ok", "Ловля ошибок (E0–E6)", ["Crashpad + Sentry, Debug/ASan, самописец, lockdep, Tracy, TSan (net750–771)"]),
+  ("ok", "Переписи и замеры", ["frame_census (rp_*/cb_*/gd*), -frame_diag_all, r_pso_census, RenderDoc, r__step_pair"])),
 ]
 Ht = 56 + 4
 for a, b in tools:
     _save = o; o = []; _y = pair(GX + 14, 0, GW - 28, a, b); o = _save; Ht += _y
-# ---------------- итог ----------------
 Y4 = Y3 + Ht + 20
 nxt = [
- "1. Мир и сеть (A): 17.6 (actor_binder) → blend-space M3 (A3) → кодек 8 + ID 5b (A4) → свет NPC W5 (A5) → xrAiHost, сейв-снимок (A6).",
- "2. Рендер (B): DG фазы 1–3 (B4) с T0–T3 из threads_plan параллельно → асинхронность и снимок (B5, T4–T5) → PBR → RT → RTGI (B7) → инстансинг (B8).",
- "3. Физика: страховка от выпадения под карту, ящик не засыпает, детектор прыжков (телепорты); машины — привод, блокировки, тормоз, дрифт.",
- "4. Ждут проверки в игре: net395 (назад в прицеле), net397 (трупы), стекло (net300/323), экзотика (net309).",
+ "1. Рендер: прогон GD4 (net896) → Hi-Z в два прохода и сверка треугольников (GD3) → альфа-тест и progressive в GD → тени источников на GPU (rp_lights) → GD5 деревья → GD6.",
+ "2. Бэкенды: Vulkan (DXC → SPIR-V) → WebGPU через Dawn → браузер (G); D3D11 — заморозка, удаление по доле игроков.",
+ "3. Мир и сеть: 17.6 (actor_binder) → blend-space M3 (A3) → кодек 8 + ID 5b (A4) → свет NPC W5 (A5) → xrAiHost, сейв-снимок (A6).",
+ "4. Эффекты и ИИ: туман и пар D, аномалии E, бочки H, вода F; ИИ AI0–AI3. Модули: звук A4, физика A5, перенос папок A6 — последним.",
 ]
 Hn = 56 + 20 * len(nxt) + 30
 H = Y4 + Hn + 20
@@ -206,12 +202,12 @@ hdr = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 </style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b94a3"/></marker></defs>
 <rect class="bg" width="{W}" height="{H}"/>
-<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 1 октября 2026</text>
-<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net398.</text>
+<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 16 октября 2026</text>
+<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net896.</text>
 '''
 leg = []
 lx = 1180
-for cls, name in (("ok", "работает"), ("wip", "в работе"), ("plan", "план"), ("tmp", "решение / долг")):
+for cls, name in (("ok", "работает"), ("wip", "в работе"), ("plan", "план"), ("tmp", "узкое место / долг")):
     if cls == "plan":
         leg.append(f'<rect class="plan" x="{lx}" y="30" width="14" height="14" rx="3"/>')
     else:
@@ -219,20 +215,16 @@ for cls, name in (("ok", "работает"), ("wip", "в работе"), ("plan
     leg.append(f'<text class="fc" x="{lx+20}" y="42">{name}</text>')
     lx += 20 + 7 * len(name) + 22
 
-# сборка: фоны колонок, боксы колонок, стрелки, полосы
 out = [hdr] + leg + cols
-# всё, что нарисовано в o до полосы «кадр», уже включает боксы колонок и стрелки, фон полосы и её заголовок в конце
 out += o
-# боксы полосы «кадр»
 o = []
 y = Y2 + 56
 for a, b in frame_items: y = pair(GX + 14, y, GW - 28, a, b)
 out += o
-# инструменты
 o = []
 o.append(f'<rect class="col" x="{GX}" y="{Y3}" width="{GW}" height="{Ht}" rx="8"/>')
 o.append(f'<text class="h" x="{GX+16}" y="{Y3+26}">ИНСТРУМЕНТЫ И КАЧЕСТВО</text>')
-o.append(f'<text class="hs" x="{GX+16}" y="{Y3+43}">слои сборки — doc/architecture-layers.svg (35 проектов, 4078 файлов, восходящих зависимостей 0)</text>')
+o.append(f'<text class="hs" x="{GX+16}" y="{Y3+43}">слои сборки — doc/architecture-layers.svg (35 проектов, 3857 файлов, восходящих зависимостей 0)</text>')
 y = Y3 + 56
 for a, b in tools: y = pair(GX + 14, y, GW - 28, a, b)
 out += o
@@ -242,7 +234,7 @@ o.append(f'<text class="h" x="{GX+16}" y="{Y4+28}">Что дальше — по�
 yy = Y4 + 52
 for t in nxt:
     o.append(f'<text class="nx" x="{GX+16}" y="{yy}">{esc(t)}</text>'); yy += 20
-o.append(f'<text class="note" x="{GX+16}" y="{yy+8}">Сводка — doc/status-2026-10-01.md. Содержание правится руками в tools/deps/render_runtime.py вместе с roadmap; пересобирается: python3 tools/deps/render_runtime.py</text>')
+o.append(f'<text class="note" x="{GX+16}" y="{yy+8}">Сводка — doc/status-2026-10-16.md. Содержание правится руками в tools/deps/render_runtime.py; пересобирается: python3 tools/deps/render_runtime.py</text>')
 out += o
 out.append('</svg>')
 open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', '..', 'doc', 'architecture-runtime.svg'), 'w', encoding='utf-8').write('\n'.join(out))

@@ -540,7 +540,60 @@ void CResourceManager::_GetMemoryUsage(u32& m_base, u32& c_base, u32& m_lmaps, u
             m_base += m;
         }
     }
+    static u32 s_last = 0; // net932: опись - не чаще раза в 10 с (t-report и stat_memory подряд)
+    if (RHost().Frame().dwTimeGlobal - s_last > 10000 || !s_last)
+    {
+        s_last = RHost().Frame().dwTimeGlobal + 1;
+        _TextureSummary();
+    }
 }
+// net932 (RS3.0): что даст стриминг мипов - память по классам размера и сколько освободит потолок 1024/2048
+// (без верхних мипов), крупнейшие текстуры. Зовётся из t-report (конец загрузки уровня) и командой r_tex_report.
+void CResourceManager::_TextureSummary()
+{
+    struct Row
+    {
+        u32 mem, w, h, refs;
+        shared_str name;
+    };
+    xr_vector<Row> rows;
+    u64 by_class_mem[6]{};
+    u32 by_class_cnt[6]{};
+    u64 total = 0, save1024 = 0, save2048 = 0;
+    for (auto& [name, tex] : m_textures)
+    {
+        const u32 m = tex->flags.MemoryUsage;
+        if (!m)
+            continue; // не загружена (или 1x1-заглушка без учёта)
+        const u32 w = tex->get_Width(), h = tex->get_Height();
+        const u32 d = std::max(w, h);
+        int c = d <= 256 ? 0 : d <= 512 ? 1 : d <= 1024 ? 2 : d <= 2048 ? 3 : d <= 4096 ? 4 : 5;
+        by_class_mem[c] += m;
+        ++by_class_cnt[c];
+        total += m;
+        const auto saved = [&](u32 cap) -> u64 {
+            u64 rest = m;
+            for (u32 s = d; s > cap; s >>= 1)
+                rest /= 4; // мип ниже - вчетверо меньше (хвост мипов - в пределах погрешности)
+            return m - rest;
+        };
+        save1024 += saved(1024);
+        save2048 += saved(2048);
+        rows.push_back({m, w, h, tex->ref_count.load(), tex->cName});
+    }
+    static const char* cls[6] = {"<=256", "512", "1024", "2048", "4096", ">4096"};
+    Msg("* tex-report: %u textures, %.1f MB", u32(rows.size()), double(total) / (1024.0 * 1024.0));
+    for (int c = 0; c < 6; ++c)
+        if (by_class_cnt[c])
+            Msg("*   %6s: %5u textures, %8.1f MB", cls[c], by_class_cnt[c], double(by_class_mem[c]) / (1024.0 * 1024.0));
+    Msg("*   cap 2048 frees %.1f MB, cap 1024 frees %.1f MB (top mips of distant/unused textures - what mip streaming "
+        "can give)", double(save2048) / (1024.0 * 1024.0), double(save1024) / (1024.0 * 1024.0));
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.mem > b.mem; });
+    for (size_t i = 0; i < rows.size() && i < 15; ++i)
+        Msg("*   %7.1f MB %4ux%-4u refs %3u %s", double(rows[i].mem) / (1024.0 * 1024.0), rows[i].w, rows[i].h,
+            rows[i].refs, rows[i].name.c_str());
+}
+
 void CResourceManager::_DumpMemoryUsage()
 {
     xr_multimap<u32, std::pair<u32, shared_str>> mtex;

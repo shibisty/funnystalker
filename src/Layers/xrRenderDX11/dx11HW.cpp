@@ -1,12 +1,10 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net820
 
 #include "dx11HW.h"
 
 #include "StateManager/dx11SamplerStateCache.h"
 #include "dx11TextureUtils.h"
-#ifdef XR_RENDER_DG
-#include "Layers/xrRenderPC_DG/dg_diligent.h" // net421 (B4, DG фаза 2.1): Diligent поверх этого устройства
-#endif
 
 #include <SDL_syswm.h>
 
@@ -163,6 +161,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     };
 
     auto& pContext = d3d_contexts_pool[CHW::IMM_CTX_ID];
+    auto& pNativeDevice = pDevice;
 
     const auto createDevice = [&](const D3D_FEATURE_LEVEL* level, const u32 levels)
     {
@@ -171,7 +170,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         static const auto d3d11CreateDevice = static_cast<PFN_D3D11_CREATE_DEVICE>(hD3D->GetProcAddress("D3D11CreateDevice"));
         return d3d11CreateDevice(m_pAdapter, D3D_DRIVER_TYPE_UNKNOWN,
             nullptr, createDeviceFlags, level, levels,
-            D3D11_SDK_VERSION, &pDevice, &FeatureLevel, &pContext);
+            D3D11_SDK_VERSION, &pNativeDevice, &FeatureLevel, &pContext);
     };
 
     if (DX10Only)
@@ -198,7 +197,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
                 R = createDevice(featureLevels2, std::size(featureLevels2));
         }
     }
-
     if (SUCCEEDED(R))
     {
         pContext->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&pContext1));
@@ -262,20 +260,12 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         });
     }
 
-#ifdef XR_RENDER_DG
-    // net421: Diligent поверх устройства; net813 (A3.5.2.3): отложенные контексты CBackend создаёт Diligent - движок
-    // берёт их родные объекты (со своей ссылкой), чтобы контекст Diligent стоял за каждым контекстом движка
-    if (ThisInstanceIsGlobal())
-        dg::on_device_created(pDevice, get_context(CHW::IMM_CTX_ID), d3d_contexts_pool, R__NUM_PARALLEL_CONTEXTS);
-#endif
-    // Create deferred contexts (те, что не дал Diligent)
+    // Create deferred contexts
     if (ThisInstanceIsGlobal())
     {
         ZoneScopedN("Create deferred contexts");
         for (int id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         {
-            if (d3d_contexts_pool[id])
-                continue;
             R = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
             VERIFY(SUCCEEDED(R));
         }
@@ -375,6 +365,7 @@ bool CHW::CreateSwapChain(HWND hwnd)
     return SUCCEEDED(hr);
 }
 
+
 bool CHW::CreateSwapChain2(HWND hwnd)
 {
     if (strstr(Core.Params, "-no_dx11_2"))
@@ -403,7 +394,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     };
 
     // Select back-buffer format
-    desc.Format = SelectFormat(D3D11_FORMAT_SUPPORT_DISPLAY, formats);
+    desc.Format = SelectFormat(D3D_FORMAT_SUPPORT_DISPLAY, formats);
     Caps.fTarget = dx11TextureUtils::ConvertTextureFormat(desc.Format);
 
     // Buffering
@@ -528,10 +519,6 @@ void CHW::ReportLiveObjects(pcstr when)
 
 void CHW::DestroyDevice()
 {
-#ifdef XR_RENDER_DG
-    if (ThisInstanceIsGlobal())
-        dg::on_device_destroy(); // net421: Diligent держит устройство и контекст - отпустить первым
-#endif
     if (ThisInstanceIsGlobal()) // only if we are global HW
     {
         RSManager.ClearStateArray();
@@ -642,7 +629,9 @@ void CHW::Present()
     const bool bUseVSync = RHost().DeviceModeInfo().WindowStyle == rsFullscreen &&
         RHost().DeviceFlags().test(rsVSync); // xxx: weird tearing glitches when VSync turned on for windowed mode in DX11
 
-    switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, 0))
+    HRESULT present_hr;
+        present_hr = m_pSwapChain->Present(bUseVSync ? 1 : 0, 0);
+    switch (present_hr)
     {
     case DXGI_STATUS_OCCLUDED:
     case DXGI_ERROR_DEVICE_REMOVED:
@@ -651,11 +640,9 @@ void CHW::Present()
     }
 
     CurrentBackBuffer = (CurrentBackBuffer + 1) % BackBufferCount;
-#ifdef XR_RENDER_DG
-    dg::on_frame_end(); // net421
-#endif
 
-    TracyD3D11Collect(profiler_ctx);
+    if (profiler_ctx) // net854: на D3D12 (и до создания в задаче) контекста Tracy нет - Collect по nullptr падал
+        TracyD3D11Collect(profiler_ctx);
 }
 
 DeviceState CHW::GetDeviceState()

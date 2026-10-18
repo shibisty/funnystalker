@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "IGame_Persistent.h"
+#include "xrResources/Resources.h" // net911 (RS1): загрузка уровня - подгрузки внутри не «в кадре»
 #include "GameFont.h"
 #include "ILoadingScreen.h"
 #include "PerformanceAlert.hpp"
@@ -271,9 +272,9 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         //-----------------------------------------------------------
         PreStart(op_server);
         //-----------------------------------------------------------
+        LoadBegin(); // net923: до CreateLevel - конструктор CLevel грузит руки (player_hud::load_default, ~0,5 с)
         g_pGameLevel = CreateLevel();
         R_ASSERT(g_pGameLevel);
-        LoadBegin();
         Start(op_server);
         g_pGameLevel->net_Start(op_server, op_client);
         LoadEnd();
@@ -395,6 +396,7 @@ void IGame_Persistent::OnGameEnd()
 
 void IGame_Persistent::LoadBegin()
 {
+    xray::resources::loading_begin(); // net911
     ll_dwReference++;
     if (1 == ll_dwReference)
     {
@@ -406,6 +408,7 @@ void IGame_Persistent::LoadBegin()
 
 void IGame_Persistent::LoadEnd()
 {
+    xray::resources::loading_end(); // net911
     ll_dwReference--;
     if (0 == ll_dwReference)
     {

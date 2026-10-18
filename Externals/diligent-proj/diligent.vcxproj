@@ -1,5 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- net419 (B4, DG фаза 2.0): DiligentCore v2.5.6 (Apache-2.0), статическая библиотека - только бэкенд D3D11
+<!-- net852 (A3.5.4.4c): и бэкенд D3D12 (GraphicsEngineD3D12, GraphicsEngineNextGenBase; шейдеры GenerateMips - FxCompile в
+     $(IntDir)CompiledShaders, как add_custom_command fxc у DiligentCore; d3d12.dll - загрузчиком D3D12Loader).
+     net419 (B4, DG фаза 2.0): DiligentCore v2.5.6 (Apache-2.0), статическая библиотека - только бэкенд D3D11
      (без D3D12, Vulkan, GL, WebGPU, архиватора и SPIR-V). Исходники - ../DiligentCore (список - из CMakeLists
      модулей DiligentCore для PLATFORM_WIN32 и D3D11_SUPPORTED), HLSLDefinitions_inc.fxh - заранее в generated/.
      Правка сборки net419: include модулей Common и GraphicsEngineD3D11 - только их исходникам (в обоих свой pch.h, как PRIVATE в
@@ -32,8 +34,8 @@
   </ImportGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>..\DiligentCore\Primitives\interface;..\DiligentCore\Platforms\interface;..\DiligentCore\Platforms\Basic\interface;..\DiligentCore\Platforms\Win32\interface;..\DiligentCore\Common\interface;..\DiligentCore\Graphics\GraphicsEngine\interface;..\DiligentCore\Graphics\GraphicsEngine\include;..\DiligentCore\Graphics\GraphicsAccessories\interface;..\DiligentCore\Graphics\ShaderTools\include;..\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;..\DiligentCore\Graphics\GraphicsEngineD3DBase\include;..\DiligentCore\Graphics\GraphicsEngineD3D11\interface;..\DiligentCore\ThirdParty\DirectXShaderCompiler;..\DiligentCore\Graphics\GraphicsTools\interface;generated;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\DiligentCore\Primitives\interface;..\DiligentCore\Platforms\interface;..\DiligentCore\Platforms\Basic\interface;..\DiligentCore\Platforms\Win32\interface;..\DiligentCore\Common\interface;..\DiligentCore\Graphics\GraphicsEngine\interface;..\DiligentCore\Graphics\GraphicsEngine\include;..\DiligentCore\Graphics\GraphicsAccessories\interface;..\DiligentCore\Graphics\ShaderTools\include;..\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;..\DiligentCore\Graphics\GraphicsEngineD3DBase\include;..\DiligentCore\Graphics\GraphicsEngineD3D11\interface;..\DiligentCore\Graphics\GraphicsEngineD3D12\interface;..\DiligentCore\Graphics\GraphicsEngineNextGenBase\include;..\DiligentCore\ThirdParty\DirectXShaderCompiler;..\DiligentCore\Graphics\GraphicsTools\interface;generated;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -213,8 +215,237 @@
     <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D11\src\TextureViewD3D11Impl.cpp">
       <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D11\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <!-- net852 (A3.5.4.4c): бэкенд D3D12 -->
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineNextGenBase\src\dummy.cpp" />
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\BottomLevelASD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\BufferD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\BufferViewD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\CommandContext.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\CommandListManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\CommandQueueD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\D3D12DynamicHeap.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\D3D12TypeConversions.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\D3D12Utils.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\DescriptorHeap.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\DeviceContextD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\DeviceMemoryD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\DeviceObjectArchiveD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\EngineFactoryD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\FenceD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\FramebufferD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\GenerateMips.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\PipelineResourceSignatureD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\PipelineStateCacheD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\PipelineStateD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\QueryD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\QueryManagerD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\RenderDeviceD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\RenderPassD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\RootParamsManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\RootSignature.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\SamplerD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\DearchiverD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderBindingTableD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderResourceBindingD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderResourceCacheD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderResourcesD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\ShaderVariableManagerD3D12.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\SwapChainD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\TextureD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\TextureViewD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\TopLevelASD3D12Impl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\src\D3D12Loader.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineD3D12\include;$(IntDir)CompiledShaders;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>USE_D3D12_LOADER=1;D3D12_H_HAS_MESH_SHADER=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- net852: шейдеры GenerateMips бэкенда D3D12 (cs_5_0, переменная g_p<имя>) -->
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsGammaCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsGammaCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsGammaOddCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsGammaOddCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsGammaOddXCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsGammaOddXCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsGammaOddYCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsGammaOddYCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsLinearCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsLinearCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsLinearOddCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsLinearOddCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsLinearOddXCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsLinearOddXCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsLinearOddYCS.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <VariableName>g_pGenerateMipsLinearOddYCS</VariableName>
+      <HeaderFileOutput>$(IntDir)CompiledShaders\GenerateMips\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- net852: каталог заголовков шейдеров - до FxCompile -->
+  <Target Name="DgMakeShaderDir" BeforeTargets="FxCompile;ClCompile">
+    <MakeDir Directories="$(IntDir)CompiledShaders\GenerateMips" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

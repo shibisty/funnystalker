@@ -1,7 +1,9 @@
 #include "stdafx.h"
 #include "dx11SamplerStateCache.h"
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net820
 #include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net799
 #include "Layers/xrRenderDX11/dx11StateUtils.h"
+#include "Layers/xrRenderDX11/dx11StateDesc.h" // net832
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -37,6 +39,8 @@ dx11SamplerStateCache::SHandle dx11SamplerStateCache::GetState(D3D_SAMPLER_DESC&
         StateRecord rec;
         rec.m_crc = crc;
         CreateState(desc, &rec.m_pState);
+        rec.m_desc = desc; // net832
+        state_desc_note(rec.m_pState, desc);
         hResult = m_StateArray.size();
         m_StateArray.push_back(rec);
     }
@@ -57,8 +61,7 @@ dx11SamplerStateCache::SHandle dx11SamplerStateCache::FindState(const StateDecs&
     {
         if (m_StateArray[i].m_crc == StateCRC)
         {
-            StateDecs descCandidate;
-            m_StateArray[i].m_pState->GetDesc(&descCandidate);
+            const StateDecs& descCandidate = m_StateArray[i].m_desc; // net832
             if (descCandidate == desc)
             // return i;
             //	TEST
@@ -82,14 +85,16 @@ void dx11SamplerStateCache::ClearStateArray()
 {
     for (u32 i = 0; i < m_StateArray.size(); ++i)
     {
-        _RELEASE(m_StateArray[i].m_pState);
+        state_desc_forget(m_StateArray[i].m_pState); // net832
+        rhi::release(m_StateArray[i].m_pState); // net843: и ISampler Diligent
+        m_StateArray[i].m_pState = nullptr;
     }
 
     m_StateArray.clear();
 }
 
 void dx11SamplerStateCache::PrepareSamplerStates(HArray& samplers,
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT]) const
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT]) const
 {
     VERIFY(samplers.size() <= D3D_COMMONSHADER_SAMPLER_SLOT_COUNT);
     for (u32 i = 0; i < samplers.size(); ++i)
@@ -104,44 +109,68 @@ void dx11SamplerStateCache::PrepareSamplerStates(HArray& samplers,
 
 void dx11SamplerStateCache::VSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->VSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->VSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_vs, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::PSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->PSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->PSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_ps, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::GSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->GSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->GSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_gs, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::HSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->HSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->HSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_hs, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::DSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->DSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->DSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_ds, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::CSApplySamplers(u32 context_id, HArray& samplers)
 {
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     PrepareSamplerStates(samplers, pSS);
-    HW.get_context(context_id)->CSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#ifndef XR_RENDER_DG // net843: в модуле DG сэмплеры - объекты Diligent, ставит SRB (таблица привязок)
+    if (bind_native(context_id, HW.get_context(context_id))) // net821
+        HW.get_context(context_id)->CSSetSamplers(0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS);
+#endif
+    bind_note_smp(context_id, bs_cs, 0, D3D_COMMONSHADER_SAMPLER_SLOT_COUNT, pSS); // net820
 }
 
 void dx11SamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
@@ -156,9 +185,7 @@ void dx11SamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
     for (u32 i = 0; i < m_StateArray.size(); ++i)
     {
         StateRecord& rec = m_StateArray[i];
-        StateDecs desc;
-
-        rec.m_pState->GetDesc(&desc);
+        StateDecs desc = rec.m_desc; // net832: без GetDesc объекта D3D11
 
         //	MaxAnisitropy is reset by ValidateState if not aplicable
         //	to the filter mode used.
@@ -168,8 +195,11 @@ void dx11SamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
         dx11StateUtils::ValidateState(desc);
 
         //	This can cause fragmentation if called too often
-        rec.m_pState->Release();
+        state_desc_forget(rec.m_pState); // net832
+        rhi::release(rec.m_pState); // net843
         CreateState(desc, &rec.m_pState);
+        rec.m_desc = desc;
+        state_desc_note(rec.m_pState, desc);
     }
 }
 
@@ -183,16 +213,17 @@ void dx11SamplerStateCache::SetMipLODBias(float uiMipLODBias)
     for (u32 i = 0; i < m_StateArray.size(); ++i)
     {
         StateRecord& rec = m_StateArray[i];
-        StateDecs desc;
-
-        rec.m_pState->GetDesc(&desc);
+        StateDecs desc = rec.m_desc; // net832: без GetDesc объекта D3D11
 
         desc.MipLODBias = m_uiMipLODBias;
         dx11StateUtils::ValidateState(desc);
 
         // This can cause fragmentation if called too often
-        rec.m_pState->Release();
+        state_desc_forget(rec.m_pState); // net832
+        rhi::release(rec.m_pState); // net843
         CreateState(desc, &rec.m_pState);
+        rec.m_desc = desc;
+        state_desc_note(rec.m_pState, desc);
     }
 }
 } // namespace xray::render::RENDER_NAMESPACE

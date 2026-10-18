@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "Layers/xrRender/BufferUtils.h"
 #include "Layers/xrRender/DeviceObjectCounters.h"
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
+#include "Layers/xrRender/ModelLoadStats.h" // net932
 
 #include <FlexibleVertexFormat.h>
 
@@ -25,8 +27,8 @@ u32 GetDeclLength(const VertexElement* decl)
     return static_cast<u32>(::FVF::GetDeclLength(decl));
 }
 
-static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSize,
-    bool bDynamic, D3D_BIND_FLAG bufferType)
+static HRESULT CreateBuffer(rhi::Buffer** ppBuffer, const void* pData, u32 dataSize,
+    bool bDynamic, D3D_BIND_FLAG bufferType, const char* name = nullptr)
 {
     D3D_BUFFER_DESC desc;
     desc.ByteWidth      = dataSize;
@@ -45,32 +47,32 @@ static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSi
         const dg::buffer_kind kind = bufferType == D3D_BIND_VERTEX_BUFFER ? dg::buffer_kind::vertex :
             bufferType == D3D_BIND_INDEX_BUFFER                         ? dg::buffer_kind::index :
                                                                           dg::buffer_kind::constant;
-        if (ID3DBuffer* b = dg::create_buffer(kind, dataSize, bDynamic, pData))
-        {
-            *ppBuffer = b;
-            return S_OK;
-        }
+        // net845: rhi::Buffer - IBuffer Diligent, родного пути нет
+        (void)desc;
+        (void)subData;
+        *ppBuffer = dg::create_buffer(kind, dataSize, bDynamic, pData, name); // net854: имя - для учёта живых
+        return *ppBuffer ? S_OK : E_FAIL;
     }
-#endif
+#else
+    (void)name;
     HRESULT res = HW.pDevice->CreateBuffer(
         &desc,
         pData ? &subData : nullptr,
         ppBuffer);
 
     return res;
+#endif
 }
 
 // net422: буфер из Diligent (модуль DG) отпускает реестр DG - и ссылку движка, и объект Diligent
-static void ReleaseBuffer(ID3DBuffer*& buffer)
+static void ReleaseBuffer(rhi::Buffer*& buffer)
 {
 #ifdef XR_RENDER_DG
-    if (buffer && dg::release_buffer(buffer))
-    {
-        buffer = nullptr;
-        return;
-    }
-#endif
+    dg::release_buffer(buffer); // net845: IBuffer владельца - снять учёт в реестре DG и отпустить
+#else
     _RELEASE(buffer);
+#endif
+    buffer = nullptr;
 }
 
 static inline HRESULT CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
@@ -83,17 +85,17 @@ static inline HRESULT CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void*
     return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, D3D_BIND_INDEX_BUFFER);
 }
 
-static inline HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 dataSize)
+static inline HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 dataSize, const char* name = nullptr)
 {
-    return CreateBuffer(ppBuffer, nullptr, dataSize, true, D3D_BIND_CONSTANT_BUFFER);
+    return CreateBuffer(ppBuffer, nullptr, dataSize, true, D3D_BIND_CONSTANT_BUFFER, name);
 }
 
 namespace BufferUtils
 {
 // TODO: replace by streaming buffer instance in `dx11ConstantBuffer`
-HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
+HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize, const char* name)
 {
-    return RENDER_NAMESPACE::CreateConstantBuffer(ppBuffer, DataSize);
+    return RENDER_NAMESPACE::CreateConstantBuffer(ppBuffer, DataSize, name);
 }
 
 // net422: пара к CreateConstantBuffer (буфер мог создать Diligent)
@@ -247,7 +249,11 @@ void VertexStagingBuffer::Unmap(bool doFlush /*= false*/)
     VERIFY(m_HostBuffer && m_Size);
 
     // Upload data to device
-    R_CHK(CreateVertexBuffer(&m_DeviceBuffer, m_HostBuffer, m_Size, false));
+    {
+        xray::render::model_stats::Scope ms(xray::render::model_stats::acc().buffers_ns); // net932
+        ++xray::render::model_stats::acc().buffers;
+        R_CHK(CreateVertexBuffer(&m_DeviceBuffer, m_HostBuffer, m_Size, false));
+    }
     VERIFY(m_DeviceBuffer);
     HW.stats_manager.increment_stats_vb(m_DeviceBuffer);
 
@@ -287,9 +293,7 @@ size_t VertexStagingBuffer::GetVideoMemoryUsage() const
 {
     if (m_DeviceBuffer)
     {
-        D3D_BUFFER_DESC desc;
-        m_DeviceBuffer->GetDesc(&desc);
-        return desc.ByteWidth;
+        return rhi::buffer_bytes(m_DeviceBuffer); // net835
     }
 
     return 0;
@@ -339,7 +343,11 @@ void IndexStagingBuffer::Unmap(bool doFlush /*= false*/)
     VERIFY(m_HostBuffer && m_Size);
 
     // Upload data to device
-    R_CHK(CreateIndexBuffer(&m_DeviceBuffer, m_HostBuffer, m_Size, false));
+    {
+        xray::render::model_stats::Scope ms(xray::render::model_stats::acc().buffers_ns); // net932
+        ++xray::render::model_stats::acc().buffers;
+        R_CHK(CreateIndexBuffer(&m_DeviceBuffer, m_HostBuffer, m_Size, false));
+    }
     VERIFY(m_DeviceBuffer);
     HW.stats_manager.increment_stats_ib(m_DeviceBuffer);
 
@@ -379,9 +387,7 @@ size_t IndexStagingBuffer::GetVideoMemoryUsage() const
 {
     if (m_DeviceBuffer)
     {
-        D3D_BUFFER_DESC desc;
-        m_DeviceBuffer->GetDesc(&desc);
-        return desc.ByteWidth;
+        return rhi::buffer_bytes(m_DeviceBuffer); // net835
     }
 
     return 0;
@@ -397,6 +403,9 @@ void VertexStreamBuffer::Create(size_t size)
 {
     R_CHK(CreateVertexBuffer(&m_DeviceBuffer, nullptr, size, true));
     VERIFY(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    m_dg = dg::buffer_handle(m_DeviceBuffer); // net828
+#endif
     AddRef();
     HW.stats_manager.increment_stats_vb(m_DeviceBuffer);
 }
@@ -407,28 +416,55 @@ void VertexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
+    m_dg = nullptr; // net828
     ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
-void* VertexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= false*/) // TODO: this should be moved into backend
+void* VertexStreamBuffer::Map(size_t offset, size_t size, bool flush /*= false*/) // TODO: this should be moved into backend
 {
     VERIFY(m_DeviceBuffer);
 
     const auto flag = flush ? D3D_MAP_WRITE_DISCARD : D3D_MAP_WRITE_NO_OVERWRITE;
 
-    D3D11_MAPPED_SUBRESOURCE MappedSubRes;
+    // net828 (A3.5.3.3): через контекст Diligent (MapBuffer), иначе родной Map
+#ifdef XR_RENDER_DG
+    // net852: участок [offset, offset+size) - слой DG (D3D11: MapBuffer; D3D12/Vulkan: память потока и UpdateBuffer)
+    if (void* p = dg::map_stream(HW.get_context(CHW::IMM_CTX_ID), m_dg, u32(offset), u32(size), flush))
+    {
+        m_dg_mapped = true;
+        m_dg_off = u32(offset);
+        m_dg_size = u32(size);
+        return p;
+    }
+#endif
+#ifdef XR_RENDER_DG
+    (void)flag;
+    return nullptr; // net845: родного Map нет
+#else
+    D3D_MAPPED_SUBRESOURCE MappedSubRes;
     HW.get_context(CHW::IMM_CTX_ID)->Map(m_DeviceBuffer, 0, flag, 0, &MappedSubRes); // TODO: proper context id + check for flush & imm
 
     u8* pData = static_cast<u8*>(MappedSubRes.pData);
     pData += offset;
 
     return static_cast<void*>(pData);
+#endif
 }
 
 void VertexStreamBuffer::Unmap() // TODO: this should be moved into backend
 {
     VERIFY(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    if (m_dg_mapped) // net828
+    {
+        m_dg_mapped = false;
+        dg::unmap_stream(HW.get_context(CHW::IMM_CTX_ID), m_dg, m_dg_off, m_dg_size); // net852
+        return;
+    }
+#endif
+#ifndef XR_RENDER_DG // net845
     HW.get_context(CHW::IMM_CTX_ID)->Unmap(m_DeviceBuffer, 0); // TODO: proper context id
+#endif
 }
 
 bool VertexStreamBuffer::IsValid() const
@@ -446,6 +482,9 @@ void IndexStreamBuffer::Create(size_t size)
 {
     R_CHK(CreateIndexBuffer(&m_DeviceBuffer, nullptr, size, true));
     VERIFY(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    m_dg = dg::buffer_handle(m_DeviceBuffer); // net828
+#endif
     AddRef();
     HW.stats_manager.increment_stats_ib(m_DeviceBuffer);
 }
@@ -456,28 +495,53 @@ void IndexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);
+    m_dg = nullptr; // net828
     ReleaseBuffer(m_DeviceBuffer); // net422
 }
 
-void* IndexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= false*/)
+void* IndexStreamBuffer::Map(size_t offset, size_t size, bool flush /*= false*/)
 {
     VERIFY(m_DeviceBuffer);
 
     const auto flag = flush ? D3D_MAP_WRITE_DISCARD : D3D_MAP_WRITE_NO_OVERWRITE;
 
-    D3D11_MAPPED_SUBRESOURCE MappedSubRes;
+#ifdef XR_RENDER_DG
+    if (void* p = dg::map_stream(HW.get_context(CHW::IMM_CTX_ID), m_dg, u32(offset), u32(size), flush)) // net828/852
+    {
+        m_dg_mapped = true;
+        m_dg_off = u32(offset);
+        m_dg_size = u32(size);
+        return p;
+    }
+#endif
+#ifdef XR_RENDER_DG
+    (void)flag;
+    return nullptr; // net845: родного Map нет
+#else
+    D3D_MAPPED_SUBRESOURCE MappedSubRes;
     HW.get_context(CHW::IMM_CTX_ID)->Map(m_DeviceBuffer, 0, flag, 0, &MappedSubRes); // TODO: see above comms for vertex
 
     u8* pData = static_cast<u8*>(MappedSubRes.pData);
     pData += offset;
 
     return static_cast<void*>(pData);
+#endif
 }
 
 void IndexStreamBuffer::Unmap()
 {
     VERIFY(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    if (m_dg_mapped) // net828
+    {
+        m_dg_mapped = false;
+        dg::unmap_stream(HW.get_context(CHW::IMM_CTX_ID), m_dg, m_dg_off, m_dg_size); // net852
+        return;
+    }
+#endif
+#ifndef XR_RENDER_DG // net845
     HW.get_context(CHW::IMM_CTX_ID)->Unmap(m_DeviceBuffer, 0); // TODO: see above comms for vertex
+#endif
 }
 
 bool IndexStreamBuffer::IsValid() const

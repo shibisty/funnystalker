@@ -313,6 +313,51 @@ void CScriptProfiler::LogHookReport(u32 entries_limit)
  *
  * @param entries_limit - count of top entries to log
  */
+// net923: профиль одного рывка (script_binder.cpp): выборки с mark - по полному стеку (до 64 кадров) и по
+// состоянию VM (N - скомпилированный код, I - интерпретатор, C - C-функция, G - сборщик мусора, J - JIT-компилятор).
+void CScriptProfiler::LogSamplesSince(size_t mark, u32 entries_limit, pcstr title)
+{
+    if (mark >= m_sampling_profiling_log.size())
+    {
+        Msg("[S] %s: no samples", title);
+        return;
+    }
+    u64 total = 0;
+    u64 by_state[6]{}; // N I C G J other
+    xr_unordered_map<shared_str, u64> by_trace;
+    for (size_t i = mark; i < m_sampling_profiling_log.size(); ++i)
+    {
+        const auto& it = m_sampling_profiling_log[i];
+        total += it.m_samples;
+        int k = 5;
+        switch (it.m_state)
+        {
+        case 'N': k = 0; break;
+        case 'I': k = 1; break;
+        case 'C': k = 2; break;
+        case 'G': k = 3; break;
+        case 'J': k = 4; break;
+        default: break;
+        }
+        by_state[k] += it.m_samples;
+        by_trace[it.m_trace] += it.m_samples;
+    }
+    Msg("[S] %s: %llu samples | vm: jit %llu, interp %llu, C %llu, GC %llu, jit-compile %llu, other %llu", title,
+        (unsigned long long)total, (unsigned long long)by_state[0], (unsigned long long)by_state[1],
+        (unsigned long long)by_state[2], (unsigned long long)by_state[3], (unsigned long long)by_state[4],
+        (unsigned long long)by_state[5]);
+    xr_vector<std::pair<shared_str, u64>> entries(by_trace.begin(), by_trace.end());
+    std::sort(entries.begin(), entries.end(), [](const auto& l, const auto& r) { return l.second > r.second; });
+    u32 index = 0;
+    for (const auto& e : entries)
+    {
+        if (index++ >= entries_limit)
+            break;
+        Msg("[S] %5llu %5.1f%% | %.900s", (unsigned long long)e.second, double(e.second) * 100.0 / double(total ? total : 1),
+            e.first.c_str() ? e.first.c_str() : "?");
+    }
+}
+
 void CScriptProfiler::LogSamplingReport(u32 entries_limit)
 {
     if (m_sampling_profiling_log.empty())

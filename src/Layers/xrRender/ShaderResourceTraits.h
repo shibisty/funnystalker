@@ -181,8 +181,8 @@ struct ShaderTypeTraits<SVS>
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
 #elif defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DVertexShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::VertexShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #else
@@ -251,8 +251,8 @@ struct ShaderTypeTraits<SPS>
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
 #elif defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DPixelShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::PixelShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #else
@@ -330,8 +330,8 @@ struct ShaderTypeTraits<SGS>
     using MapType = CResourceManager::map_GS;
 
 #   if defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DGeometryShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::GeometryShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #   elif defined(USE_OGL)
@@ -356,7 +356,7 @@ struct ShaderTypeTraits<SGS>
             return "gs_4_1";
         case D3D_FEATURE_LEVEL_11_0:
         case D3D_FEATURE_LEVEL_11_1:
-#       ifdef HAS_DX11_3
+#       if defined(HAS_DX11_3) || defined(XR_RENDER_DG) // net862
         case D3D_FEATURE_LEVEL_12_0:
         case D3D_FEATURE_LEVEL_12_1:
 #       endif
@@ -401,8 +401,8 @@ struct ShaderTypeTraits<SHS>
     using MapType = CResourceManager::map_HS;
 
 #   if defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11HullShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::HullShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #   elif defined(USE_OGL)
@@ -455,8 +455,8 @@ struct ShaderTypeTraits<SDS>
     using MapType = CResourceManager::map_DS;
 
 #if defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11DomainShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::DomainShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #elif defined(USE_OGL)
@@ -509,8 +509,8 @@ struct ShaderTypeTraits<SCS>
     using MapType = CResourceManager::map_CS;
 
 #   if defined(USE_DX11)
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11ComputeShader*;
+    using LinkageType = D3D_CLASS_LINKAGE*; // net862
+    using HWShaderType = rhi::ComputeShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 #   elif defined(USE_OGL)
@@ -535,7 +535,7 @@ struct ShaderTypeTraits<SCS>
             return "cs_4_1";
         case D3D_FEATURE_LEVEL_11_0:
         case D3D_FEATURE_LEVEL_11_1:
-#       ifdef HAS_DX11_3
+#       if defined(HAS_DX11_3) || defined(XR_RENDER_DG) // net862
         case D3D_FEATURE_LEVEL_12_0:
         case D3D_FEATURE_LEVEL_12_1:
 #       endif

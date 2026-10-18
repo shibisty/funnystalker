@@ -238,6 +238,9 @@
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
       <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
     </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrResources\xrResources.vcxproj">
+      <Project>{4b42e117-b563-404b-8da3-7bafbacbf3dc}</Project>
+    </ProjectReference>
     <ProjectReference Include="$(xrExternals)imgui.vcxproj">
       <Project>{c8fbc3ce-d6de-4fc3-bc15-7b647614db09}</Project>
     </ProjectReference>

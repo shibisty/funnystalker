@@ -20,6 +20,13 @@ XR_EXPORT u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
 
 // https://gpuopen.com/amdpowerxpressrequesthighperformance/
 XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
+
+#if defined(XR_PLATFORM_WINDOWS)
+// net870 (H.3 шаг 3): Agility SDK - ядро D3D12 из bin\D3D12\ (D3D12Core.dll, d3d12SDKLayers.dll; sdk\binaries\x64\D3D12).
+// Версия = D3D12_SDK_VERSION комплекта (1.614.0 -> 614). Нет папки или старая ОС - тихо берётся системный D3D12
+XR_EXPORT extern const u32 D3D12SDKVersion = 614;
+XR_EXPORT extern const char* D3D12SDKPath = ".\\D3D12\\";
+#endif
 }
 
 // net774 (A3.0): набор модулей рендера - XR_RENDERERS (xray_build.props); без него (CMake) - все, как раньше

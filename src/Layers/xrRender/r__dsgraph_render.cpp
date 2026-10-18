@@ -4,6 +4,10 @@
 #include "Include/xrEngine/IRenderable.h"
 
 #include "FBasicVisual.h"
+#include "FVisual.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net891: gd3_buffers
+#endif // net882
 #include "SkeletonCustom.h"
 #include "FLOD.h"
 #include "FTreeVisual.h" // net471
@@ -113,7 +117,107 @@ static void dg_render_trees(CBackend& cmd_list, mapNormalItems& items, bool smap
         frame_census::add_count("trees", smap ? "smap_instances" : "instances", trees.size());
     }
 }
+
+// net899 (GD5): корзины деревьев отбора на GPU - вид view (0 - G-буфер, 1..4 - каскады солнца). Общие константы
+// дерева (ветер, волна, consts.z - множитель света) ставит FTreeVisual::Render дерева-образца после set_Pass
+static void dg_render_gd5(CBackend& cmd_list, u32 view, bool shadow)
+{
+    RImplementation.Gd5Draw(cmd_list, view, shadow); // net906: общее с проходом 2 Hi-Z
+}
+[[maybe_unused]] static void dg_render_gd5_old(CBackend& cmd_list, u32 view, bool shadow)
+{
+    rhi::Buffer* args = nullptr;
+    rhi::Buffer* counts = nullptr;
+    u32 draws = 0, nb = 0;
+    if (!dg::gd5_buffers(args, counts, draws, nb))
+        return;
+    SPass* cur = nullptr;
+    const auto& B = RImplementation.gd5_buckets;
+    u32 drawn = 0;
+    for (u32 b = 0; b < u32(B.size()) && b < nb; ++b)
+    {
+        if (B[b].shadow != shadow || !B[b].cap)
+            continue;
+        if (B[b].pass != cur)
+        {
+            cur = B[b].pass;
+            cmd_list.set_Pass(cur);
+#ifdef USE_DX11
+            cmd_list.LOD.set_LOD(1.f);
 #endif
+            static_cast<FTreeVisual*>(B[b].tree)->FTreeVisual::Render(cmd_list, 1.f, shadow);
+        }
+        cmd_list.set_Geometry(B[b].geom);
+        cmd_list.RenderCountDG(args, view * draws + B[b].base, B[b].cap, counts, (view * nb + b) * 4);
+        ++drawn;
+    }
+    if (frame_census::enabled())
+        frame_census::add_count("trees", shadow ? "gd5_smap_buckets" : "gd5_buckets", drawn);
+}
+#endif
+
+
+// net880 (GD0, gpu_driven_plan.md): что рисует основной проход и карты теней - вызовы, треугольники и время ЦП по виду
+// видимого (статика уровня: normal / progressive / деревья / LOD / прочее; динамика). Семьи gd0 (G-буфер) и
+// gd0_smap (тени). Только при -frame_diag
+namespace
+{
+struct Gd0Acc
+{
+    u32 calls[7]{}, polys[7]{};
+    u64 ns[7]{};
+    u64 gd2[5]{}; // net884: GD2 по частям - проход (set_Pass), сбор, геометрия, состояние, вызов
+    u32 gd2_passes{};
+    u32 gd2_bpasses{}, gd2_bdraws{}; // net889: bindless-проходы программ и их вызовы
+    u64 gd3_ns{}; // net891: рисование корзин отбора на GPU
+    u32 gd3_buckets{};
+};
+enum : int { kGdNormal, kGdProgressive, kGdTree, kGdLod, kGdStaticOther, kGdDynamic, kGdCount };
+int gd0_kind(const dxRender_Visual* v)
+{
+    switch (v->Type)
+    {
+    case MT_NORMAL: return kGdNormal;
+    case MT_PROGRESSIVE: return kGdProgressive;
+    case MT_TREE_ST:
+    case MT_TREE_PM: return kGdTree;
+    case MT_LOD: return kGdLod;
+    default: return kGdStaticOther;
+    }
+}
+void gd0_flush(const Gd0Acc& a, bool smap)
+{
+    static const char* const calls[2][6] = {
+        {"normal_calls", "progressive_calls", "tree_calls", "lod_calls", "static_other_calls", "dynamic_calls"},
+        {"normal_calls", "progressive_calls", "tree_calls", "lod_calls", "static_other_calls", "dynamic_calls"}};
+    static const char* const polys[6] = {"normal_tris", "progressive_tris", "tree_tris", "lod_tris", "static_other_tris",
+        "dynamic_tris"};
+    static const char* const times[6] = {"normal", "progressive", "tree", "lod", "static_other", "dynamic"};
+    const char* fam = smap ? "gd0_smap" : "gd0";
+    for (int k = 0; k < kGdCount; ++k)
+    {
+        if (!a.calls[k] && !a.ns[k])
+            continue;
+        frame_census::add_count(fam, calls[smap][k], a.calls[k]);
+        frame_census::add_count(fam, polys[k], a.polys[k]);
+        frame_census::add_time(fam, times[k], a.ns[k]);
+    }
+    if (a.gd2_passes || a.gd2_bpasses || a.gd3_buckets) // net884, net889, net891
+    {
+        static const char* const parts[5] = {"pass", "collect", "geom", "apply", "submit"};
+        for (int k = 0; k < 5; ++k)
+            frame_census::add_time("gd2", parts[k], a.gd2[k]);
+        frame_census::add_count("gd2", "passes", a.gd2_passes);
+        frame_census::add_count("gd2", "bindless_passes", a.gd2_bpasses); // net889
+        frame_census::add_count("gd2", "bindless_draws", a.gd2_bdraws);
+        if (a.gd3_buckets) // net891
+        {
+            frame_census::add_time("gd2", "gpu_cull_draw", a.gd3_ns);
+            frame_census::add_count("gd2", "gpu_cull_buckets", a.gd3_buckets);
+        }
+    }
+}
+} // namespace
 
 void R_dsgraph_structure::render_graph(u32 _priority)
 {
@@ -128,6 +232,126 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     const bool gpu_split = ps_r__gpu_passes && o.is_main_pass && _priority == 0 && frame_census::enabled();
 
     cmd_list.set_xform_world(Fidentity);
+
+    // net880 (GD0): разбор по видам - основной проход (приоритет 0) и карты теней
+    const bool gd0 = frame_census::enabled() && _priority == 0 &&
+        ((o.phase == CRender::PHASE_NORMAL && o.is_main_pass) || o.phase == CRender::PHASE_SMAP);
+    Gd0Acc gd0_acc;
+#ifdef XR_RENDER_DG
+    // net882 (GD2): статика основного прохода - по геометрии (буфер вершин/индексов) одним multi-draw indirect;
+    // шейдеры и состояние прохода - те же (вызовы статики уровня различаются только окном индексов)
+    // net899: корзины GD3/GD5 (их статику обход уже пропустил) - и при разбивке по проходам (r__gpu_passes 1, СДК):
+    // иначе статика и деревья пропадали. Разбивка остаётся только для старого пути
+    const bool gd_main = ps_dg_gd > 0 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && _priority == 0;
+    const bool gd2 = gd_main && !gpu_split;
+    if (gd_main)
+        RImplementation.GdMaterialsSync(); // net888 (GD2.3): виды текстур -> слоты bindless, раз в кадр
+#endif
+    const auto gd0_take = [&](int kind, u32 c0, u32 p0, u64 t0) {
+        gd0_acc.calls[kind] += cmd_list.stat.render.calls - c0;
+        gd0_acc.polys[kind] += cmd_list.stat.render.polys - p0;
+        gd0_acc.ns[kind] += frame_census::now_ns() - t0;
+    };
+#ifdef XR_RENDER_DG
+    // net882 (GD2): вызовы статики прохода (normal, progressive) - аргументы {индексов, 1, первый индекс, база вершин, 0}
+    // по геометрии; одна геометрия - один multi-draw indirect. Порядок внутри геометрии - по SSA, как раньше
+    const auto gd2_render = [&](mapNormalItems& items) -> bool {
+        struct GdItem
+        {
+            SGeometry* geom;
+            u32 args[5];
+            u32 polys, verts;
+        };
+        static thread_local xr_vector<GdItem> batch;
+        static thread_local xr_vector<u32> args;
+        batch.clear();
+        const u32 gc0 = cmd_list.stat.render.calls, gp0 = cmd_list.stat.render.polys;
+        const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+        for (const auto& item : items)
+        {
+            const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+            Fvisual* fv = item.pVisual->Type == MT_NORMAL || item.pVisual->Type == MT_PROGRESSIVE ?
+                dynamic_cast<Fvisual*>(item.pVisual) : nullptr;
+            if (!fv) // не статика уровня - как раньше
+            {
+#ifdef USE_DX11
+                cmd_list.LOD.set_LOD(LOD);
+#endif
+                item.pVisual->Render(cmd_list, LOD, false);
+                continue;
+            }
+            GdItem g{};
+            g.geom = fv->DrawArgs(LOD, g.args, g.polys, g.verts);
+            if (g.geom && g.args[0])
+                batch.push_back(g);
+        }
+        std::stable_sort(batch.begin(), batch.end(), [](const GdItem& a, const GdItem& b) { return a.geom < b.geom; });
+        if (gd0)
+        {
+            gd0_acc.gd2[1] += frame_census::now_ns() - gt0;
+            ++gd0_acc.gd2_passes;
+        }
+        for (size_t i = 0; i < batch.size();)
+        {
+            size_t j = i;
+            u32 polys = 0, verts = 0;
+            args.clear();
+            for (; j < batch.size() && batch[j].geom == batch[i].geom; ++j)
+            {
+                args.insert(args.end(), batch[j].args, batch[j].args + 5);
+                polys += batch[j].polys;
+                verts += batch[j].verts;
+            }
+            const u64 tg = gd0 ? frame_census::now_ns() : 0;
+            cmd_list.set_Geometry(batch[i].geom);
+            if (gd0)
+                gd0_acc.gd2[2] += frame_census::now_ns() - tg;
+            if (!cmd_list.RenderMultiDG(args.data(), u32(j - i), polys, verts, gd0 ? gd0_acc.gd2 + 3 : nullptr))
+                for (size_t k = i; k < j; ++k) // multi-draw нет (D3D11, тесселяция) - по одному
+                {
+                    const GdItem& g = batch[k];
+                    cmd_list.Render(D3DPT_TRIANGLELIST, g.args[3], 0, g.verts, g.args[2], g.args[0] / 3);
+                }
+            cmd_list.stat.r.s_static.add(verts);
+            i = j;
+        }
+        if (gd0)
+            gd0_take(kGdNormal, gc0, gp0, gt0);
+        return true;
+    };
+    // net889 (GD2.3): bindless - проходы статики с материалом собираются по программе (один bindless-проход на
+    // программу), номер материала - в аргументе StartInstanceLocation; рисуются после всех проходов приоритета
+    struct GdBItem
+    {
+        SPass* bp;
+        SGeometry* geom;
+        u32 args[5];
+        u32 polys, verts;
+    };
+    static thread_local xr_vector<GdBItem> gd_bitems;
+    gd_bitems.clear();
+    const bool gd3b = gd2 && ps_dg_gd >= 2;
+    const auto gd3_collect = [&](mapNormalItems& items, u32 material, SPass* bp) -> bool {
+        for (const auto& item : items)
+            if ((item.pVisual->Type != MT_NORMAL && item.pVisual->Type != MT_PROGRESSIVE) ||
+                !dynamic_cast<Fvisual*>(item.pVisual))
+                return false;
+        const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+        for (const auto& item : items)
+        {
+            GdBItem g{bp};
+            g.geom = static_cast<Fvisual*>(item.pVisual)->DrawArgs(calcLOD(item.ssa, item.pVisual->vis.sphere.R), g.args,
+                g.polys, g.verts);
+            if (!g.geom || !g.args[0])
+                continue;
+            g.args[4] = material;
+            gd_bitems.push_back(g);
+        }
+        if (gd0)
+            gd0_acc.gd2[1] += frame_census::now_ns() - gt0;
+        return true;
+    };
+#endif
 
     // net379 (B3.2): статика в карту тени - по прокси level.b3 (Fvisual::Render), на время этой отрисовки
     struct ProxyScope
@@ -155,20 +379,46 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             {
                 if (gpu_split)
                     RImplementation.MarkerBegin(gpu_pass_name(it->first, false));
+#ifdef XR_RENDER_DG
+                {
+                    u32 bmat = 0;
+                    SPass* bpass = nullptr;
+                    if (gd3b && !it->second.empty() && !dg_is_tree(it->second.front().pVisual) &&
+                        RImplementation.GdBindless(it->first, bmat, bpass) && gd3_collect(it->second, bmat, bpass))
+                    {
+                        it->second.clear();
+                        continue; // net889: нарисуется bindless-проходом программы
+                    }
+                }
+#endif
+                const u64 tp = gd0 ? frame_census::now_ns() : 0; // net884
                 cmd_list.set_Pass(it->first);
                 cmd_list.apply_lmaterial();
+                if (gd0)
+                    gd0_acc.gd2[0] += frame_census::now_ns() - tp;
 
                 mapNormalItems& items = it->second;
                 items.ssa = 0;
 
                 std::sort(items.begin(), items.end(), cmp_ssa<_NormalItem>);
 #ifdef XR_RENDER_DG
-                if (ps_dg_tree_inst && !items.empty() && dg_is_tree(items.front().pVisual))
+                if (gd2 && !items.empty() && !dg_is_tree(items.front().pVisual) && gd2_render(items))
+                {
+                }
+                else if (ps_dg_tree_inst && !items.empty() && dg_is_tree(items.front().pVisual))
+                {
+                    const u32 gc0 = cmd_list.stat.render.calls, gp0 = cmd_list.stat.render.polys;
+                    const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
                     dg_render_trees(cmd_list, items, o.phase == CRender::PHASE_SMAP); // net471
+                    if (gd0)
+                        gd0_take(kGdTree, gc0, gp0, gt0);
+                }
                 else
 #endif
                 for (const auto& item : items)
                 {
+                    const u32 gc0 = cmd_list.stat.render.calls, gp0 = cmd_list.stat.render.polys; // net880
+                    const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
                     const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
 #ifdef USE_DX11
                     cmd_list.LOD.set_LOD(LOD);
@@ -177,6 +427,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     // RCache.hemi.c_update(item.pVisual);
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
+                    if (gd0)
+                        gd0_take(gd0_kind(item.pVisual), gc0, gp0, gt0);
                 }
                 items.clear();
                 if (gpu_split)
@@ -185,6 +437,121 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             nrmPasses.clear();
             map.clear();
         }
+#ifdef XR_RENDER_DG
+        if (!gd_bitems.empty()) // net889 (GD2.3): bindless-проходы программ
+        {
+            const u32 gc0 = cmd_list.stat.render.calls, gp0 = cmd_list.stat.render.polys;
+            const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+            std::stable_sort(gd_bitems.begin(), gd_bitems.end(), [](const GdBItem& a, const GdBItem& b) {
+                return a.bp != b.bp ? a.bp < b.bp : a.geom < b.geom;
+            });
+            static thread_local xr_vector<u32> bargs;
+            SPass* cur = nullptr;
+            for (size_t i = 0; i < gd_bitems.size();)
+            {
+                if (gd_bitems[i].bp != cur)
+                {
+                    cur = gd_bitems[i].bp;
+                    const u64 tp = gd0 ? frame_census::now_ns() : 0;
+                    cmd_list.set_Pass(cur);
+                    if (gd0)
+                    {
+                        gd0_acc.gd2[0] += frame_census::now_ns() - tp;
+                        ++gd0_acc.gd2_bpasses;
+                    }
+                }
+                size_t j = i;
+                u32 polys = 0, verts = 0;
+                bargs.clear();
+                for (; j < gd_bitems.size() && gd_bitems[j].bp == cur && gd_bitems[j].geom == gd_bitems[i].geom; ++j)
+                {
+                    bargs.insert(bargs.end(), gd_bitems[j].args, gd_bitems[j].args + 5);
+                    polys += gd_bitems[j].polys;
+                    verts += gd_bitems[j].verts;
+                }
+                const u64 tg = gd0 ? frame_census::now_ns() : 0;
+                cmd_list.set_Geometry(gd_bitems[i].geom);
+                if (gd0)
+                    gd0_acc.gd2[2] += frame_census::now_ns() - tg;
+                cmd_list.RenderMultiDG(bargs.data(), u32(j - i), polys, verts, gd0 ? gd0_acc.gd2 + 3 : nullptr);
+                cmd_list.stat.r.s_static.add(verts);
+                if (gd0)
+                    gd0_acc.gd2_bdraws += u32(j - i);
+                i = j;
+            }
+            gd_bitems.clear();
+            if (gd0)
+                gd0_take(kGdNormal, gc0, gp0, gt0);
+        }
+#endif
+#ifdef XR_RENDER_DG
+        // net891 (GD3): корзины отбора на GPU - раз в кадр (аргументы и счётчики записал cs_gd3_cull в rp_gbuffer)
+        if (gd_main && RImplementation.gd3_on() && RImplementation.gd3_frame != RHost().Frame().dwFrame)
+        {
+            RImplementation.gd3_frame = RHost().Frame().dwFrame;
+            RImplementation.HorizonDraw(cmd_list); // net954 (FP6.2): дальний террейн - раз в кадр, с корзинами GD3
+            rhi::Buffer* gargs = nullptr;
+            rhi::Buffer* gcounts = nullptr;
+            if (dg::gd3_buffers(gargs, gcounts))
+            {
+                const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+                const auto& buckets = RImplementation.gd3_buckets;
+                RImplementation.Gd3Draw(cmd_list, 0); // net904: область 0 - проход 1 (область 1 - после Hi-Z, rp_gbuffer)
+                if (gd0)
+                {
+                    gd0_acc.gd3_ns += frame_census::now_ns() - gt0;
+                    gd0_acc.gd3_buckets += u32(buckets.size());
+                }
+            }
+        }
+#endif
+#ifdef XR_RENDER_DG
+        // net899 (GD5): деревья G-буфера - раз в кадр, как корзины GD3
+        if (gd_main && RImplementation.gd5_main_on() && RImplementation.gd5_frame != RHost().Frame().dwFrame)
+        {
+            RImplementation.gd5_frame = RHost().Frame().dwFrame;
+            const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+            dg_render_gd5(cmd_list, 0, false);
+            RImplementation.Fp4Draw(cmd_list); // net942 (FP4.2): импосторы дальних групп
+            if (gd0)
+                gd0_acc.gd3_ns += frame_census::now_ns() - gt0;
+        }
+        // net899 (GD5): деревья каскада солнца
+        if (o.phase == CRender::PHASE_SMAP && _priority == 0 && o.gd4_cascade >= 0 && RImplementation.gd5_sun_on())
+        {
+            dg_render_gd5(cmd_list, 1 + u32(o.gd4_cascade), true);
+            RImplementation.Fp4Draw(cmd_list, 1 + u32(o.gd4_cascade)); // net944 (FP4.3): тени дальних групп
+        }
+        // net896 (GD4): каскад солнца - корзины отбора на GPU (аргументы и счётчики - область каскада)
+        if (o.phase == CRender::PHASE_SMAP && _priority == 0 && o.gd4_cascade >= 0 && RImplementation.gd4_on())
+        {
+            rhi::Buffer* sargs = nullptr;
+            rhi::Buffer* scounts = nullptr;
+            u32 sdraws = 0, sbuckets = 0;
+            if (dg::gd4_buffers(sargs, scounts, sdraws, sbuckets))
+            {
+                const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
+                const u32 c = u32(o.gd4_cascade);
+                SPass* cur = nullptr;
+                const auto& buckets = RImplementation.gd4_buckets;
+                for (u32 b = 0; b < u32(buckets.size()) && b < sbuckets; ++b)
+                {
+                    if (buckets[b].pass != cur)
+                    {
+                        cur = buckets[b].pass;
+                        cmd_list.set_Pass(cur);
+                    }
+                    cmd_list.set_Geometry(buckets[b].geom);
+                    cmd_list.RenderCountDG(sargs, c * sdraws + buckets[b].base, buckets[b].cap, scounts, (c * sbuckets + b) * 4);
+                }
+                if (gd0)
+                {
+                    gd0_acc.gd3_ns += frame_census::now_ns() - gt0;
+                    gd0_acc.gd3_buckets += u32(buckets.size());
+                }
+            }
+        }
+#endif
     }
 
     // **************************************************** MATRIX
@@ -213,6 +580,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 std::sort(items.begin(), items.end(), cmp_ssa<_MatrixItem>);
                 for (auto& item : items)
                 {
+                    const u32 gc0 = cmd_list.stat.render.calls, gp0 = cmd_list.stat.render.polys; // net880
+                    const u64 gt0 = gd0 ? frame_census::now_ns() : 0;
                     cmd_list.set_xform_world(item.Matrix);
 #ifdef XR_RENDER_DG
                     RImplementation.dg_object_prev(cmd_list, item.pVisual, item.pObject); // net441
@@ -220,6 +589,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     // net451: тело от первого лица - в основном проходе голова и руки свёрнуты (CSkeletonX)
                     cmd_list.body_hide = o.phase == CRender::PHASE_NORMAL && item.pObject ?
                         item.pObject->GetRenderData().first_person_body : u8(0);
+                    cmd_list.body_hide_owner = cmd_list.body_hide ?
+                        (const dxRender_Visual*)item.pObject->GetRenderData().visual : nullptr; // net917
                     RImplementation.apply_object(cmd_list, item.pObject);
                     cmd_list.apply_lmaterial();
 
@@ -231,6 +602,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     // RCache.hemi.c_update(item.pVisual);
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
+                    if (gd0)
+                        gd0_take(kGdDynamic, gc0, gp0, gt0);
                 }
                 cmd_list.body_hide = 0; // net451
                 items.clear();
@@ -241,6 +614,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             map.clear();
         }
     }
+    if (gd0)
+        gd0_flush(gd0_acc, o.phase == CRender::PHASE_SMAP); // net880
 
     RImplementation.BasicStats.Primitives.End(); // XXX: Refactor a bit later
 }
@@ -349,6 +724,8 @@ void __fastcall render_item(u32 context_id, const T& item)
     // net451: тело от первого лица (прозрачное - стекло противогаза и т. п.); худ - нет
     dsgraph.cmd_list.body_hide = dsgraph.o.phase == CRender::PHASE_NORMAL && item.second.pObject &&
         !hud_transform_helper::active() ? item.second.pObject->GetRenderData().first_person_body : u8(0);
+    dsgraph.cmd_list.body_hide_owner = dsgraph.cmd_list.body_hide ?
+        (const dxRender_Visual*)item.second.pObject->GetRenderData().visual : nullptr; // net917
     // net555: худ освещается как игрок. Свой объект худа (оружие в руках) не в списке видимых - его ROS не
     // обновляется: hemi 0,024 / солнце 0,15 застыли с момента появления (замер net554: днём и ночью одно и то же) -
     // спиной к солнцу и в тени худ почти чёрный. ROS игрока (ViewEntity) обновляется каждый кадр

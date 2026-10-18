@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dx11ShaderResourceStateCache.h"
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net820
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -38,7 +39,11 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 {
     if (m_bUpdatePSViews)
     {
-        HW.get_context(context_id)->PSSetShaderResources(m_uiMinPSView, m_uiMaxPSView - m_uiMinPSView + 1, &m_PSViews[m_uiMinPSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->PSSetShaderResources(m_uiMinPSView, m_uiMaxPSView - m_uiMinPSView + 1, &m_PSViews[m_uiMinPSView]);
+#endif
+        bind_note_srv(context_id, bs_ps, m_uiMinPSView, m_uiMaxPSView - m_uiMinPSView + 1, &m_PSViews[m_uiMinPSView]); // net820
         m_uiMinPSView = 0xFFFFFFFF;
         m_uiMaxPSView = 0xFFFFFFFF;
         m_bUpdatePSViews = false;
@@ -46,7 +51,11 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 
     if (m_bUpdateGSViews)
     {
-        HW.get_context(context_id)->GSSetShaderResources(m_uiMinGSView, m_uiMaxGSView - m_uiMinGSView + 1, &m_GSViews[m_uiMinGSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->GSSetShaderResources(m_uiMinGSView, m_uiMaxGSView - m_uiMinGSView + 1, &m_GSViews[m_uiMinGSView]);
+#endif
+        bind_note_srv(context_id, bs_gs, m_uiMinGSView, m_uiMaxGSView - m_uiMinGSView + 1, &m_GSViews[m_uiMinGSView]); // net820
         m_uiMinGSView = 0xFFFFFFFF;
         m_uiMaxGSView = 0xFFFFFFFF;
         m_bUpdateGSViews = false;
@@ -54,7 +63,11 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 
     if (m_bUpdateVSViews)
     {
-        HW.get_context(context_id)->VSSetShaderResources(m_uiMinVSView, m_uiMaxVSView - m_uiMinVSView + 1, &m_VSViews[m_uiMinVSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->VSSetShaderResources(m_uiMinVSView, m_uiMaxVSView - m_uiMinVSView + 1, &m_VSViews[m_uiMinVSView]);
+#endif
+        bind_note_srv(context_id, bs_vs, m_uiMinVSView, m_uiMaxVSView - m_uiMinVSView + 1, &m_VSViews[m_uiMinVSView]); // net820
         m_uiMinVSView = 0xFFFFFFFF;
         m_uiMaxVSView = 0xFFFFFFFF;
         m_bUpdateVSViews = false;
@@ -62,7 +75,11 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 
     if (m_bUpdateHSViews)
     {
-        HW.get_context(context_id)->HSSetShaderResources(m_uiMinHSView, m_uiMaxHSView - m_uiMinHSView + 1, &m_HSViews[m_uiMinHSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->HSSetShaderResources(m_uiMinHSView, m_uiMaxHSView - m_uiMinHSView + 1, &m_HSViews[m_uiMinHSView]);
+#endif
+        bind_note_srv(context_id, bs_hs, m_uiMinHSView, m_uiMaxHSView - m_uiMinHSView + 1, &m_HSViews[m_uiMinHSView]); // net820
         m_uiMinHSView = 0xFFFFFFFF;
         m_uiMaxHSView = 0xFFFFFFFF;
         m_bUpdateHSViews = false;
@@ -70,7 +87,11 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 
     if (m_bUpdateDSViews)
     {
-        HW.get_context(context_id)->DSSetShaderResources(m_uiMinDSView, m_uiMaxDSView - m_uiMinDSView + 1, &m_DSViews[m_uiMinDSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->DSSetShaderResources(m_uiMinDSView, m_uiMaxDSView - m_uiMinDSView + 1, &m_DSViews[m_uiMinDSView]);
+#endif
+        bind_note_srv(context_id, bs_ds, m_uiMinDSView, m_uiMaxDSView - m_uiMinDSView + 1, &m_DSViews[m_uiMinDSView]); // net820
         m_uiMinDSView = 0xFFFFFFFF;
         m_uiMaxDSView = 0xFFFFFFFF;
         m_bUpdateDSViews = false;
@@ -78,14 +99,18 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
 
     if (m_bUpdateCSViews)
     {
-        HW.get_context(context_id)->CSSetShaderResources(m_uiMinCSView, m_uiMaxCSView - m_uiMinCSView + 1, &m_CSViews[m_uiMinCSView]);
+#ifndef XR_RENDER_DG // net846: SRV - только SRB (таблица привязок)
+        if (bind_native(context_id, HW.get_context(context_id))) // net821: r_pso_draw 7 - только таблица
+            HW.get_context(context_id)->CSSetShaderResources(m_uiMinCSView, m_uiMaxCSView - m_uiMinCSView + 1, &m_CSViews[m_uiMinCSView]);
+#endif
+        bind_note_srv(context_id, bs_cs, m_uiMinCSView, m_uiMaxCSView - m_uiMinCSView + 1, &m_CSViews[m_uiMinCSView]); // net820
         m_uiMinCSView = 0xFFFFFFFF;
         m_uiMaxCSView = 0xFFFFFFFF;
         m_bUpdateCSViews = false;
     }
 }
 
-void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxPixelShaderTextures);
 
@@ -106,7 +131,7 @@ void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxGeometryShaderTextures);
 
@@ -127,7 +152,7 @@ void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxVertexShaderTextures);
 
@@ -148,7 +173,7 @@ void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxHullShaderTextures);
 
@@ -169,7 +194,7 @@ void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxHullShaderTextures);
 
@@ -190,7 +215,7 @@ void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetCSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetCSResource(u32 uiSlot, rhi::SRV* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxComputeShaderTextures);
 

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -12,21 +13,16 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     }
     else
     {
-        D3D_DEPTH_STENCIL_VIEW_DESC desc;
-        zb->GetDesc(&desc);
-
+        // net835: формат вида и размер текстуры - rhi (реестр DG), не GetDesc/GetResource
+        u32 zfmt = 0, zdim = 0;
+        rhi::dsv_format(zb, zfmt, zdim);
         if (!RImplementation.o.msaa)
-            VERIFY(desc.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2D || desc.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2DARRAY);
+            VERIFY(zdim == D3D_DSV_DIMENSION_TEXTURE2D || zdim == D3D_DSV_DIMENSION_TEXTURE2DARRAY);
 
-        ID3DResource* pRes;
+        ID3DResource* pRes = rhi::view_resource(zb);
 
-        zb->GetResource(&pRes);
-
-        ID3DTexture2D* pTex = (ID3DTexture2D*)pRes;
-
-        D3D_TEXTURE2D_DESC TexDesc;
-
-        pTex->GetDesc(&TexDesc);
+        D3D_TEXTURE2D_DESC TexDesc{};
+        rhi::tex2d_desc(pRes, TexDesc);
 
         dwWidth[cmd_list.context_id] = TexDesc.Width;
         dwHeight[cmd_list.context_id] = TexDesc.Height;
@@ -59,20 +55,16 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     }
     else
     {
-        D3D_DEPTH_STENCIL_VIEW_DESC desc;
-        zb->GetDesc(&desc);
+        // net835: формат вида и размер текстуры - rhi (реестр DG), не GetDesc/GetResource
+        u32 zfmt = 0, zdim = 0;
+        rhi::dsv_format(zb, zfmt, zdim);
         if (!RImplementation.o.msaa)
-            VERIFY(desc.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2D || desc.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2DARRAY);
+            VERIFY(zdim == D3D_DSV_DIMENSION_TEXTURE2D || zdim == D3D_DSV_DIMENSION_TEXTURE2DARRAY);
 
-        ID3DResource* pRes;
+        ID3DResource* pRes = rhi::view_resource(zb);
 
-        zb->GetResource(&pRes);
-
-        ID3DTexture2D* pTex = (ID3DTexture2D*)pRes;
-
-        D3D_TEXTURE2D_DESC TexDesc;
-
-        pTex->GetDesc(&TexDesc);
+        D3D_TEXTURE2D_DESC TexDesc{};
+        rhi::tex2d_desc(pRes, TexDesc);
 
         dwWidth[cmd_list.context_id] = TexDesc.Width;
         dwHeight[cmd_list.context_id] = TexDesc.Height;

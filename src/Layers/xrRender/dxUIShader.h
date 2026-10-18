@@ -20,6 +20,11 @@ public:
 
     void renderer_release() override;
     void renderer_rebuild() override;
+    // net855: в опись при выходе - только с живым шейдером
+    const char* renderer_name() const override
+    {
+        return hShader ? (m_texture_name.size() ? m_texture_name.c_str() : "(ui shader without texture name)") : nullptr;
+    }
 
     bool operator==(const IUIShader& other) const override;
 

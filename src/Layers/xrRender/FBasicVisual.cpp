@@ -7,6 +7,7 @@
 
 #include "FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
+#include "ModelLoadStats.h" // net932
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -61,7 +62,19 @@ void dxRender_Visual::Load(const char* N, IReader* data, u32)
         string256 fnT, fnS;
         data->r_stringZ(fnT, sizeof(fnT));
         data->r_stringZ(fnS, sizeof(fnS));
-        shader.create(fnS, fnT);
+        if (auto* d = xray::render::model_async::ctx()) // net934: сборка на фоне - шейдер на главном
+        {
+            d->later.emplace_back([this, s = xr_string(fnS), t = xr_string(fnT)] {
+                xray::render::model_stats::Scope ms(xray::render::model_stats::acc().shaders_ns); // net936: доля шейдеров
+                shader.create(s.c_str(), t.c_str());
+            });
+        }
+        else
+        {
+            xray::render::model_stats::Scope ms(xray::render::model_stats::acc().shaders_ns); // net932
+            ++xray::render::model_stats::acc().shaders;
+            shader.create(fnS, fnT);
+        }
     }
 
 // desc

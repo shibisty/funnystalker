@@ -3,6 +3,7 @@
 
 #include "QueryHelper.h"
 #include "DeviceObjectCounters.h"
+#include "xrCore/frame_census.h" // net900: ожидание результатов
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -113,6 +114,8 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
         }
     }
     RImplementation.BasicStats.Wait.End();
+    if (frame_census::enabled()) // net900: сколько ЦП стоит в ожидании GPU
+        frame_census::add_time("occq", "get_wait", u64(T.GetElapsed_sec() * 1e9));
 
     if (0 == fragments)
         RImplementation.BasicStats.OcclusionCulled++;
@@ -136,6 +139,30 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     fids.emplace_back(ID);
     ID = 0;
     return fragments;
+}
+
+bool R_occlusion::occq_try(u32& ID, occq_result& out)
+{
+    if (!enabled || ID == iInvalidHandle)
+    {
+        out = 0xffffffff;
+        return true;
+    }
+    {
+        ScopeLock lock{ &render_lock };
+        occq_result fragments = 0;
+        const HRESULT hr = GetData(used[ID].Q, &fragments, sizeof(fragments));
+        if (hr == S_FALSE)
+        {
+            if (frame_census::enabled())
+                frame_census::add_count("occq", "try_not_ready", 1);
+            return false;
+        }
+        if (frame_census::enabled())
+            frame_census::add_count("occq", "try_ready", 1);
+    }
+    out = occq_get(ID); // готов - GetData сразу вернёт тот же результат; возврат в пул - общий
+    return true;
 }
 
 void R_occlusion::occq_cancel(u32& ID)

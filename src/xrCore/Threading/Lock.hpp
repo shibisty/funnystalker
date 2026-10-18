@@ -26,6 +26,7 @@ namespace LockRank
 enum : unsigned
 {
     none = 0,
+    resources = 250,   // net911: реестр xrResources (под ним - только контейнеры; FS - вне его)
     fs = 300,          // CLocatorAPI
     spatial = 400,     // ISpatial_DB
     cdb = 450,         // xrCDB MODEL

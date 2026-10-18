@@ -120,6 +120,7 @@ void CSoundRender_Core::_initialize()
 void CSoundRender_Core::_clear()
 {
     bReady = false;
+    async_wait_all(true); // net930; net935 - ссылки отложенных play бросаем
 
     // remove sources
     for (auto& kv : s_sources)
@@ -136,6 +137,7 @@ ISoundScene* CSoundRender_Core::create_scene()
 
 void CSoundRender_Core::destroy_scene(ISoundScene*& sound_scene)
 {
+    async_drop_scene(sound_scene); // net935
     m_scenes.erase(std::remove(m_scenes.begin(), m_scenes.end(), sound_scene), m_scenes.end());
     xr_delete(sound_scene);
 }
@@ -171,6 +173,7 @@ void CSoundRender_Core::release_voices()
 // net201: всё, что не зависит от устройства, переходит новому бэкенду.
 void CSoundRender_Core::adopt(CSoundRender_Core& old)
 {
+    old.async_wait_all(); // net930: фон пишет в источники прежнего бэкенда
     m_scenes = std::move(old.m_scenes);
     old.m_scenes.clear();
     {
@@ -208,7 +211,7 @@ CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_
     if (strext(fn))
         *strext(fn) = 0;
 
-    CSoundRender_Source* handle = i_create_source(fn);
+    CSoundRender_Source* handle = i_create_source_async(fn); // net930: в кадре - заготовка, файл на фоне
     if (!handle)
     {
         ++census.create_no_source;
@@ -218,13 +221,19 @@ CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_
     auto* snd = xr_new<CSound>(handle);
 
     snd->g_type = game_type;
-    if (game_type == sg_SourceType)
-        snd->g_type = snd->handle->game_type();
-
     snd->s_type = sound_type;
-
-    snd->dwBytesTotal = snd->handle->bytes_total();
-    snd->fTimeTotal = snd->handle->length_sec();
+    if (source_ready(handle))
+    {
+        if (game_type == sg_SourceType)
+            snd->g_type = snd->handle->game_type();
+        snd->dwBytesTotal = snd->handle->bytes_total();
+        snd->fTimeTotal = snd->handle->length_sec();
+    }
+    else
+    {
+        ++census.async_created; // длина, байты и тип (sg_SourceType) - async_refresh при play
+        snd->g_type = int(game_type);
+    }
 
     return snd;
 }
@@ -601,6 +610,7 @@ void CSoundRender_Core::update_environment(const Fvector& P)
 void CSoundRender_Core::refresh_sources()
 {
     stop_emitters();
+    async_wait_all(); // net930
 
     for (const auto& kv : s_sources)
     {

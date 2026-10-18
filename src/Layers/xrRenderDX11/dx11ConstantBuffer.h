@@ -1,4 +1,5 @@
 #pragma once
+#include "Layers/xrRender/ShaderReflection.h" // net856
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -8,11 +9,11 @@ struct R_constant_load;
 class dx11ConstantBuffer : public xr_resource_named
 {
 public:
-    dx11ConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable);
+    dx11ConstantBuffer(u32 context_id, const rhi::SrConstantBuffer& cb); // net856
     ~dx11ConstantBuffer();
 
     bool Similar(dx11ConstantBuffer& _in);
-    ID3DBuffer* GetBuffer() { return m_pBuffer; }
+    rhi::Buffer* GetBuffer() { return m_pBuffer; }
     void Flush(u32 context_id);
 
     //	Set copy data into constant buffer
@@ -32,7 +33,6 @@ private:
 
 private:
     shared_str m_strBufferName;
-    D3D_CBUFFER_TYPE m_eBufferType;
 
     // The one context whose v_constant_buffer holds this object. A buffer is
     // created and looked up per context, so it is registered exactly once - and
@@ -42,10 +42,11 @@ private:
 
     //	Buffer data description
     u32 m_uiMembersCRC;
-    xr_vector<D3D_SHADER_TYPE_DESC> m_MembersList;
+    xr_vector<rhi::SrVariable> m_MembersList; // net856: без имени типа D3D (указатель в памяти отражения)
     xr_vector<shared_str> m_MembersNames;
 
-    ID3DBuffer* m_pBuffer;
+    rhi::Buffer* m_pBuffer;
+    void* m_dg{}; // net828: объект Diligent буфера (dg::buffer_handle) - запись через контекст Diligent
     u32 m_uiBufferSize; //	Cache buffer size for debug validation
     void* m_pBufferData;
     bool m_bChanged;

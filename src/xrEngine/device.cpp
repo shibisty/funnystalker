@@ -13,6 +13,7 @@
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
+#include "xrResources/Resources.h" // net912: конец старта - первый кадр
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -112,6 +113,21 @@ bool CRenderDevice::RenderBegin()
 
 void CRenderDevice::Clear() { GEnv.Render->Clear(); }
 
+// net923 (RS2): кадры прекэша (после загрузки уровня под загрузочным экраном: спавн, прогрев, первая отрисовка) -
+// тоже загрузка для xrResources: текстуры грузятся сразу (не заглушкой - иначе после экрана загрузки видны серые
+// подмены), подгрузки не считаются «в кадре»
+static bool s_res_precache = false;
+static void res_precache(bool on)
+{
+    if (on == s_res_precache)
+        return;
+    s_res_precache = on;
+    if (on)
+        xray::resources::loading_begin();
+    else
+        xray::resources::loading_end();
+}
+
 void CRenderDevice::RenderEnd(void)
 {
     if (GEnv.isDedicatedServer || g_headless) // net142
@@ -124,6 +140,7 @@ void CRenderDevice::RenderEnd(void)
         dwPrecacheFrame--;
         if (!dwPrecacheFrame)
         {
+            res_precache(false); // net923
             GEnv.Render->updateGamma();
             if (precache_light)
             {
@@ -164,6 +181,7 @@ void CRenderDevice::PreCacheAbort()
     if (!dwPrecacheFrame && !precache_light)
         return;
     dwPrecacheFrame = dwPrecacheTotal = 0;
+    res_precache(false); // net923
     if (precache_light)
     {
         precache_light->set_active(false);
@@ -181,6 +199,7 @@ void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
         amount = 0;
 
     dwPrecacheFrame = dwPrecacheTotal = amount;
+    res_precache(amount != 0); // net923
     if (amount && !precache_light && g_pGameLevel && g_loading_events.empty())
     {
         precache_light = GEnv.Render->light_create();
@@ -384,6 +403,12 @@ void CRenderDevice::DoRender()
         render_split::account(0, t1 - t0);
         render_split::account(1, t2 - t1);
         render_split::account(2, t3 - t2);
+        if (frame_census::enabled()) // net875: стадия render по частям - сцена (seqRender), оверлей, Present
+        {
+            frame_census::add_time("render", "scene", (t1 - t0) * 1000);
+            frame_census::add_time("render", "overlay", (t2 - t1) * 1000);
+            frame_census::add_time("render", "present", (t3 - t2) * 1000);
+        }
         ++dwRenderedFrames;
     }
     else
@@ -604,6 +629,7 @@ void CRenderDevice::ProcessFrame()
 {
     ZoneScoped;
     Threading::SetFrame(dwFrame); // net758: номер кадра - в реестр потоков (отчёт о падении)
+    xray::resources::startup_done(); // net912: загрузки до первого кадра - не «в кадре»
 
     // Apply a pending runtime renderer switch at the frame boundary, before any
     // rendering for this frame starts (the swap tears down and rebuilds the

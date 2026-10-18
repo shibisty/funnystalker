@@ -31,9 +31,9 @@ private:
 
 private:
     //	All states are supposed to live along all application lifetime
-    ID3DRasterizerState* m_pRasterizerState{ nullptr }; //	Weak link
-    ID3DDepthStencilState* m_pDepthStencilState{ nullptr }; //	Weak link
-    ID3DBlendState* m_pBlendState{ nullptr }; //	Weak link
+    rhi::RasterizerState* m_pRasterizerState{ nullptr }; //	Weak link
+    rhi::DepthStencilState* m_pDepthStencilState{ nullptr }; //	Weak link
+    rhi::BlendState* m_pBlendState{ nullptr }; //	Weak link
 
     tSamplerHArray m_VSSamplers;
     tSamplerHArray m_PSSamplers;

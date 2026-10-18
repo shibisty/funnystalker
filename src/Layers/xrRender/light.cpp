@@ -42,6 +42,7 @@ light::light() : SpatialBase(nullptr)
     vis.frame2test = 0; // xffffffff;
     vis.query_id = 0;
     vis.query_order = 0;
+    vis.query_frame = 0; // net900
     vis.visible = true;
     vis.pending = false;
     for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)

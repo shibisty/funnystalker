@@ -55,6 +55,9 @@ public:
     void Stop();
     void Reset(bool quiet = false); // net226: quiet - без строки в лог (сброс окна переписи)
     void LogReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);
+    // net923: профиль одного рывка - выборки с метки (SampleMark) до сейчас, по полным стекам и состояниям VM
+    size_t SampleMark() const { return m_sampling_profiling_log.size(); }
+    void LogSamplesSince(size_t mark, u32 entries_limit, pcstr title);
     void LogHookReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);
     void LogSamplingReport(u32 entries_limit = PROFILE_ENTRIES_LOG_LIMIT_DEFAULT);
     void SaveReport();

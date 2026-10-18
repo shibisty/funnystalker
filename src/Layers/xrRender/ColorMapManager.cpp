@@ -29,7 +29,7 @@ void ColorMapManager::UpdateTexture(const shared_str& strTexName, int iTex)
         {
 
 #if defined(USE_DX11)
-            ID3DBaseTexture* e0 = I->second->surface_get();
+            rhi::Texture* e0 = I->second->surface_get();
             m_CMap[iTex]->surface_set(e0);
             _RELEASE(e0);
 #elif defined(USE_OGL)
@@ -47,7 +47,7 @@ void ColorMapManager::UpdateTexture(const shared_str& strTexName, int iTex)
             m_TexCache.emplace(strTexName, tmp);
 
 #if defined(USE_DX11)
-            ID3DBaseTexture* e0 = tmp->surface_get();
+            rhi::Texture* e0 = tmp->surface_get();
             m_CMap[iTex]->surface_set(e0);
             _RELEASE(e0);
 #elif defined(USE_OGL)

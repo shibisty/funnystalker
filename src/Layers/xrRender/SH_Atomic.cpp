@@ -47,7 +47,8 @@ SVS::~SVS()
 #endif
 
 #if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -63,7 +64,8 @@ SVS::~SVS()
 SPS::~SPS()
 {
 #if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -81,7 +83,8 @@ SPS::~SPS()
 SGS::~SGS()
 {
 #   if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #   elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -97,7 +100,8 @@ SGS::~SGS()
 SHS::~SHS()
 {
 #   if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #   elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -113,7 +117,8 @@ SHS::~SHS()
 SDS::~SDS()
 {
 #   if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #   elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -127,7 +132,8 @@ SDS::~SDS()
 SCS::~SCS()
 {
 #    if defined(USE_DX11)
-    _RELEASE(sh);
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
 #    elif defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
         CHK_GL(glDeleteProgram(sh));
@@ -185,13 +191,15 @@ SDeclaration::~SDeclaration()
     RImplementation.Resources->_DeleteDecl(this);
     //	Release vertex layout
 #if defined(USE_DX11)
-    xr_map<ID3DBlob*, ID3DInputLayout*>::iterator iLayout;
+#ifndef XR_RENDER_DG // net844: в модуле DG родных входных форматов нет (PSO)
+    xr_map<ID3DBlob*, rhi::InputLayout*>::iterator iLayout;
     iLayout = vs_to_layout.begin();
     for (; iLayout != vs_to_layout.end(); ++iLayout)
     {
         //	Release vertex layout
         _RELEASE(iLayout->second);
     }
+#endif
 #elif defined(USE_OGL)
     glDeleteVertexArrays(1, &dcl);
 #else

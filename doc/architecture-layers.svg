@@ -1,135 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1360" viewBox="0 0 1680 1360" font-family="Inter, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1248" viewBox="0 0 1680 1248" font-family="Inter, Segoe UI, sans-serif">
 <style>.bg{fill:#12151a}.row{fill:#191d24}.lay{fill:#7f8a99;font-size:13px;font-weight:600;letter-spacing:.04em}.box{fill:#232a34;stroke:#39424f;stroke-width:1}.hot{fill:#2b2436;stroke:#6d5591}.nm{fill:#e6e9ee;font-size:13px;font-weight:600}.fc{fill:#8b94a3;font-size:11px}.ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.note{fill:#8b94a3;font-size:12px}.ok{fill:#5fb37a;font-size:12px;font-weight:600}.warn{fill:#c98a3e;font-size:12px;font-weight:600}.same{stroke:#6d5591;stroke-width:2;fill:none}</style>
-<rect class="bg" x="0" y="0" width="1680" height="1360"/>
-<text class="ttl" x="28" y="44">Слои сборки: 35 проектов, 4078 файлов</text>
+<rect class="bg" x="0" y="0" width="1680" height="1248"/>
+<text class="ttl" x="28" y="44">Слои сборки: 35 проектов, 3857 файлов</text>
 <text class="ok" x="28" y="64">Восходящих зависимостей нет</text>
-<rect class="row" x="146" y="64" width="1506" height="120" rx="7"/>
-<text class="lay" x="28" y="128">инструменты</text>
-<rect class="row" x="146" y="246" width="1506" height="64" rx="7"/>
-<text class="lay" x="28" y="282">точки входа</text>
-<rect class="row" x="146" y="316" width="1506" height="120" rx="7"/>
-<text class="lay" x="28" y="380">игра</text>
-<rect class="row" x="146" y="498" width="1506" height="64" rx="7"/>
-<text class="lay" x="28" y="534">службы</text>
-<rect class="row" x="146" y="568" width="1506" height="64" rx="7"/>
-<text class="lay" x="28" y="604">каркас</text>
-<rect class="row" x="146" y="638" width="1506" height="120" rx="7"/>
-<text class="lay" x="28" y="702">ядро</text>
-<rect class="row" x="146" y="820" width="1506" height="120" rx="7"/>
-<text class="lay" x="28" y="884">подсистемы</text>
-<rect class="row" x="146" y="1002" width="1506" height="120" rx="7"/>
-<text class="lay" x="28" y="1066">платформа</text>
-<rect class="row" x="146" y="1184" width="1506" height="64" rx="7"/>
-<text class="lay" x="28" y="1220">внешние</text>
-<path class="same" d="M852,326 C852,300 208,300 208,382"/>
-<text class="note" text-anchor="middle" x="530" y="296">645</text>
-<path class="same" d="M208,382 C208,300 852,300 852,326"/>
-<text class="note" text-anchor="middle" x="530" y="296">193</text>
-<rect class="box" x="160" y="74" width="1074" height="44" rx="5"/>
-<text class="nm" x="169" y="93">editors</text>
-<text class="fc" x="169" y="108">208</text>
-<rect class="box" x="1246" y="74" width="186" height="44" rx="5"/>
-<text class="nm" x="1255" y="93">utils</text>
-<text class="fc" x="1255" y="108">38</text>
-<rect class="box" x="1444" y="74" width="102" height="44" rx="5"/>
-<text class="nm" x="1453" y="93">xrTests</text>
-<text class="fc" x="1453" y="108">22</text>
-<rect class="box" x="160" y="130" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="149">xrSdk</text>
-<text class="fc" x="169" y="164">4</text>
-<rect class="box" x="160" y="256" width="883" height="44" rx="5"/>
-<text class="nm" x="169" y="275">xrPreview</text>
-<text class="fc" x="169" y="290">6</text>
-<rect class="box" x="1055" y="256" width="584" height="44" rx="5"/>
-<text class="nm" x="1064" y="275">xr_3da</text>
-<text class="fc" x="1064" y="290">4</text>
-<rect class="box hot" x="160" y="326" width="1385" height="44" rx="5"/>
-<text class="nm" x="169" y="345">xrGame</text>
-<text class="fc" x="169" y="360">2206</text>
-<rect class="box hot" x="160" y="382" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="401">xrServerEntities</text>
-<text class="fc" x="169" y="416">111</text>
-<rect class="box" x="160" y="508" width="1480" height="44" rx="5"/>
-<text class="nm" x="169" y="527">xrAICore</text>
-<text class="fc" x="169" y="542">96</text>
-<rect class="box" x="160" y="578" width="886" height="44" rx="5"/>
-<text class="nm" x="169" y="597">xrPhysics</text>
-<text class="fc" x="169" y="612">180</text>
-<rect class="box" x="1058" y="578" width="581" height="44" rx="5"/>
-<text class="nm" x="1067" y="597">xrUICore</text>
-<text class="fc" x="1067" y="612">119</text>
-<rect class="box" x="160" y="648" width="1387" height="44" rx="5"/>
-<text class="nm" x="169" y="667">xrEngine</text>
-<text class="fc" x="169" y="682">163</text>
-<rect class="box" x="160" y="704" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="723">editor</text>
-<text class="fc" x="169" y="738">4</text>
-<rect class="box" x="160" y="830" width="407" height="44" rx="5"/>
-<text class="nm" x="169" y="849">Layers/xrRender</text>
-<text class="fc" x="169" y="864">302</text>
-<rect class="box" x="579" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="588" y="849">xrSound</text>
-<text class="fc" x="588" y="864">55</text>
-<rect class="box" x="687" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="696" y="849">xrRenderDX11</text>
-<text class="fc" x="696" y="864">51</text>
-<rect class="box" x="795" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="804" y="849">xrScriptEngine</text>
-<text class="fc" x="804" y="864">36</text>
-<rect class="box" x="903" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="912" y="849">xrRender_R2</text>
-<text class="fc" x="912" y="864">35</text>
-<rect class="box" x="1011" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1020" y="849">xrRender</text>
-<text class="fc" x="1020" y="864">32</text>
-<rect class="box" x="1119" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1128" y="849">xrEngine</text>
-<text class="fc" x="1128" y="864">26</text>
-<rect class="box" x="1227" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1236" y="849">xrCDB</text>
-<text class="fc" x="1236" y="864">26</text>
-<rect class="box" x="1335" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1344" y="849">xrRenderGL</text>
-<text class="fc" x="1344" y="864">22</text>
-<rect class="box" x="1443" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1452" y="849">xrNetServer</text>
-<text class="fc" x="1452" y="864">22</text>
-<rect class="box" x="1551" y="830" width="96" height="44" rx="5"/>
-<text class="nm" x="1560" y="849">xrParticles</text>
-<text class="fc" x="1560" y="864">16</text>
-<rect class="box" x="160" y="886" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="905">xrAnimation</text>
-<text class="fc" x="169" y="920">14</text>
-<rect class="box" x="268" y="886" width="96" height="44" rx="5"/>
-<text class="nm" x="277" y="905">xrRenderPC_R4</text>
-<text class="fc" x="277" y="920">13</text>
-<rect class="box" x="376" y="886" width="96" height="44" rx="5"/>
-<text class="nm" x="385" y="905">xrRenderPC_GL</text>
-<text class="fc" x="385" y="920">12</text>
-<rect class="box" x="484" y="886" width="96" height="44" rx="5"/>
-<text class="nm" x="493" y="905">xrRenderNull</text>
-<text class="fc" x="493" y="920">5</text>
-<rect class="box" x="592" y="886" width="96" height="44" rx="5"/>
-<text class="nm" x="601" y="905">xrMaterialSystem</text>
-<text class="fc" x="601" y="920">5</text>
-<rect class="box" x="160" y="1012" width="1029" height="44" rx="5"/>
-<text class="nm" x="169" y="1031">xrCore</text>
-<text class="fc" x="169" y="1046">194</text>
-<rect class="box" x="1201" y="1012" width="160" height="44" rx="5"/>
-<text class="nm" x="1210" y="1031">Common</text>
-<text class="fc" x="1210" y="1046">32</text>
-<rect class="box" x="1373" y="1012" width="96" height="44" rx="5"/>
-<text class="nm" x="1382" y="1031">xrCommon</text>
-<text class="fc" x="1382" y="1046">15</text>
-<rect class="box" x="1481" y="1012" width="96" height="44" rx="5"/>
-<text class="nm" x="1490" y="1031">xrAPI</text>
-<text class="fc" x="1490" y="1046">3</text>
-<rect class="box" x="160" y="1068" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="1087">xrAPI</text>
-<text class="fc" x="169" y="1102">1</text>
-<rect class="box" x="160" y="1194" width="96" height="44" rx="5"/>
-<text class="nm" x="169" y="1213">Externals</text>
-<text class="fc" x="169" y="1228">0</text>
-<text class="note" x="28" y="1298">Ширина блока — число файлов. Дуга сверху — внутрислойная связь: два проекта лежат одним слоем не по замыслу, а потому что иначе не разделяются.</text>
-<text class="note" x="28" y="1316">Пересобирается: python3 tools/deps/scan_includes.py &amp;&amp; python3 tools/deps/render_svg.py</text>
+<rect class="row" x="146" y="64" width="1506" height="64" rx="7"/>
+<text class="lay" x="28" y="100">инструменты</text>
+<rect class="row" x="146" y="134" width="1506" height="64" rx="7"/>
+<text class="lay" x="28" y="170">точки входа</text>
+<rect class="row" x="146" y="204" width="1506" height="120" rx="7"/>
+<text class="lay" x="28" y="268">игра</text>
+<rect class="row" x="146" y="386" width="1506" height="64" rx="7"/>
+<text class="lay" x="28" y="422">службы</text>
+<rect class="row" x="146" y="456" width="1506" height="64" rx="7"/>
+<text class="lay" x="28" y="492">каркас</text>
+<rect class="row" x="146" y="526" width="1506" height="120" rx="7"/>
+<text class="lay" x="28" y="590">ядро</text>
+<rect class="row" x="146" y="708" width="1506" height="120" rx="7"/>
+<text class="lay" x="28" y="772">подсистемы</text>
+<rect class="row" x="146" y="890" width="1506" height="120" rx="7"/>
+<text class="lay" x="28" y="954">платформа</text>
+<rect class="row" x="146" y="1072" width="1506" height="64" rx="7"/>
+<text class="lay" x="28" y="1108">внешние</text>
+<path class="same" d="M852,214 C852,188 208,188 208,270"/>
+<text class="note" text-anchor="middle" x="530" y="184">645</text>
+<path class="same" d="M208,270 C208,188 852,188 852,214"/>
+<text class="note" text-anchor="middle" x="530" y="184">193</text>
+<rect class="box" x="160" y="74" width="797" height="44" rx="5"/>
+<text class="nm" x="169" y="93">utils</text>
+<text class="fc" x="169" y="108">40</text>
+<rect class="box" x="969" y="74" width="574" height="44" rx="5"/>
+<text class="nm" x="978" y="93">xrTests</text>
+<text class="fc" x="978" y="108">29</text>
+<rect class="box" x="1555" y="74" width="96" height="44" rx="5"/>
+<text class="nm" x="1564" y="93">xrSdk</text>
+<text class="fc" x="1564" y="108">4</text>
+<rect class="box" x="160" y="144" width="883" height="44" rx="5"/>
+<text class="nm" x="169" y="163">xrPreview</text>
+<text class="fc" x="169" y="178">6</text>
+<rect class="box" x="1055" y="144" width="584" height="44" rx="5"/>
+<text class="nm" x="1064" y="163">xr_3da</text>
+<text class="fc" x="1064" y="178">4</text>
+<rect class="box hot" x="160" y="214" width="1385" height="44" rx="5"/>
+<text class="nm" x="169" y="233">xrGame</text>
+<text class="fc" x="169" y="248">2211</text>
+<rect class="box hot" x="160" y="270" width="96" height="44" rx="5"/>
+<text class="nm" x="169" y="289">xrServerEntities</text>
+<text class="fc" x="169" y="304">111</text>
+<rect class="box" x="160" y="396" width="1480" height="44" rx="5"/>
+<text class="nm" x="169" y="415">xrAICore</text>
+<text class="fc" x="169" y="430">96</text>
+<rect class="box" x="160" y="466" width="770" height="44" rx="5"/>
+<text class="nm" x="169" y="485">xrUICore</text>
+<text class="fc" x="169" y="500">119</text>
+<rect class="box" x="942" y="466" width="697" height="44" rx="5"/>
+<text class="nm" x="951" y="485">xrPhysics</text>
+<text class="fc" x="951" y="500">108</text>
+<rect class="box" x="160" y="536" width="1387" height="44" rx="5"/>
+<text class="nm" x="169" y="555">xrEngine</text>
+<text class="fc" x="169" y="570">165</text>
+<rect class="box" x="160" y="592" width="96" height="44" rx="5"/>
+<text class="nm" x="169" y="611">editor</text>
+<text class="fc" x="169" y="626">4</text>
+<rect class="box" x="160" y="718" width="360" height="44" rx="5"/>
+<text class="nm" x="169" y="737">Layers/xrRender</text>
+<text class="fc" x="169" y="752">309</text>
+<rect class="box" x="532" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="541" y="737">xrRenderDX11</text>
+<text class="fc" x="541" y="752">57</text>
+<rect class="box" x="640" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="649" y="737">xrSound</text>
+<text class="fc" x="649" y="752">55</text>
+<rect class="box" x="748" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="757" y="737">xrScriptEngine</text>
+<text class="fc" x="757" y="752">36</text>
+<rect class="box" x="856" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="865" y="737">xrRender_R2</text>
+<text class="fc" x="865" y="752">35</text>
+<rect class="box" x="964" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="973" y="737">xrRender</text>
+<text class="fc" x="973" y="752">32</text>
+<rect class="box" x="1072" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="1081" y="737">xrEngine</text>
+<text class="fc" x="1081" y="752">26</text>
+<rect class="box" x="1180" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="1189" y="737">xrCDB</text>
+<text class="fc" x="1189" y="752">26</text>
+<rect class="box" x="1288" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="1297" y="737">xrRenderGL</text>
+<text class="fc" x="1297" y="752">22</text>
+<rect class="box" x="1396" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="1405" y="737">xrNetServer</text>
+<text class="fc" x="1405" y="752">22</text>
+<rect class="box" x="1504" y="718" width="96" height="44" rx="5"/>
+<text class="nm" x="1513" y="737">xrRenderPC_DG</text>
+<text class="fc" x="1513" y="752">19</text>
+<rect class="box" x="160" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="169" y="793">xrParticles</text>
+<text class="fc" x="169" y="808">16</text>
+<rect class="box" x="268" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="277" y="793">xrAnimation</text>
+<text class="fc" x="277" y="808">14</text>
+<rect class="box" x="376" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="385" y="793">xrRenderPC_R4</text>
+<text class="fc" x="385" y="808">13</text>
+<rect class="box" x="484" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="493" y="793">xrRenderPC_GL</text>
+<text class="fc" x="493" y="808">12</text>
+<rect class="box" x="592" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="601" y="793">xrRenderNull</text>
+<text class="fc" x="601" y="808">5</text>
+<rect class="box" x="700" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="709" y="793">xrMaterialSystem</text>
+<text class="fc" x="709" y="808">5</text>
+<rect class="box" x="808" y="774" width="96" height="44" rx="5"/>
+<text class="nm" x="817" y="793">xrUI</text>
+<text class="fc" x="817" y="808">2</text>
+<rect class="box" x="160" y="900" width="1114" height="44" rx="5"/>
+<text class="nm" x="169" y="919">xrCore</text>
+<text class="fc" x="169" y="934">206</text>
+<rect class="box" x="1286" y="900" width="162" height="44" rx="5"/>
+<text class="nm" x="1295" y="919">Common</text>
+<text class="fc" x="1295" y="934">32</text>
+<rect class="box" x="1460" y="900" width="96" height="44" rx="5"/>
+<text class="nm" x="1469" y="919">xrCommon</text>
+<text class="fc" x="1469" y="934">15</text>
+<rect class="box" x="160" y="956" width="96" height="44" rx="5"/>
+<text class="nm" x="169" y="975">xrAPI</text>
+<text class="fc" x="169" y="990">1</text>
+<rect class="box" x="160" y="1082" width="96" height="44" rx="5"/>
+<text class="nm" x="169" y="1101">Externals</text>
+<text class="fc" x="169" y="1116">0</text>
+<text class="note" x="28" y="1186">Ширина блока — число файлов. Дуга сверху — внутрислойная связь: два проекта лежат одним слоем не по замыслу, а потому что иначе не разделяются.</text>
+<text class="note" x="28" y="1204">Пересобирается: python3 tools/deps/scan_includes.py &amp;&amp; python3 tools/deps/render_svg.py</text>
 </svg>

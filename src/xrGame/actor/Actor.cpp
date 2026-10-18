@@ -114,6 +114,10 @@ float g_actor_body_shift = 0.1f; // net451
 int g_actor_body_show = 55; // net462: % тела снизу (55 - ноги и таз, корпус над тазом скрыт)
 float g_actor_body_upright = 1.f; // net462
 int g_actor_body_cut = 1; // net464
+int g_actor_tfp = 0; // net916
+float g_actor_tfp_fwd = 0.12f, g_actor_tfp_side = 0.f, g_actor_tfp_up = 0.04f; // net916
+float g_actor_tfp_smooth = 0.08f; // net916
+int g_actor_tfp_show = 90; // net916
 
 float psLookIntensityMin  = 15.f;
 float psLookIntensityMax  = 60.f;
@@ -1674,9 +1678,13 @@ void CActor::shedule_Update(u32 DT)
             m_DangerSnd.stop();
     }
 
+    // net916: вид из головы своей модели - модель рисуется как от третьего лица (с оружием в руках), худа нет
+    m_tfp_active = g_actor_tfp && HUDview() && g_Alive() && !m_holder && !character_physics_support()->IsRemoved();
+    if (!m_tfp_active)
+        m_tfp_init = false;
     //если в режиме HUD, то сама модель актера не рисуется
     if (!character_physics_support()->IsRemoved())
-        setVisible(!HUDview());
+        setVisible(!HUDview() || m_tfp_active);
     // net451: от первого лица модель рисует CHUDManager::Render_Body (основной проход) - голова и руки скрыты
     renderable.first_person_body = psActorFlags.test(AF_FIRST_PERSON_BODY) && HUDview() && g_Alive() && !m_holder &&
             !character_physics_support()->IsRemoved() ?
@@ -1684,6 +1692,10 @@ void CActor::shedule_Update(u32 DT)
         u8(0);
     if (renderable.first_person_body == 1) // net462: 0 % - тела не видно совсем (тень - как раньше)
         renderable.first_person_body = 0;
+    // net916: скрыта только голова (срез по высоте позы привязки), руки и оружие видны. net917: уровень body_hide -
+    // доля, СКРЫТАЯ сверху (а не видимая снизу): show 90 давал срез на 10 % высоты - видны были только ступни
+    if (m_tfp_active)
+        renderable.first_person_body = u8(1 + std::clamp(100 - g_actor_tfp_show, 0, 99));
     if (renderable.first_person_body && g_actor_body_cut) // net464: режим среза - старший бит
         renderable.first_person_body |= 0x80;
 
@@ -1809,7 +1821,7 @@ bool CActor::FirstPersonBodyXForm(Fmatrix& m) const
     back.setHP(r_torso.yaw, 0.f); // = k модели при r_model_yaw == r_torso.yaw (rotateY(-yaw))
     if (!_valid(back))
         return false;
-    m.c.mad(back, -g_actor_body_shift);
+    m.c.mad(back, m_tfp_active ? 0.f : -g_actor_body_shift); // net916: из головы - без сдвига
     return true;
 }
 
@@ -1818,7 +1830,7 @@ bool CActor::FirstPersonBodyXForm(Fmatrix& m) const
 // (RenderData::first_person_body, CSkeletonX), тень - полная, как раньше
 void CActor::RenderFirstPersonBody(u32 context_id)
 {
-    if (!renderable.first_person_body || !Visual())
+    if (!renderable.first_person_body || !Visual() || m_tfp_active) // net916: из головы - обычный путь модели
         return;
     Fmatrix m;
     if (!FirstPersonBodyXForm(m)) // net464

@@ -44,6 +44,12 @@ public:
     // строка i массива; false - у шейдера массива нет (не набор dg)
     bool fill_instance(CBackend& cmd_list, u32 i) const;
     static void RenderBatch(CBackend& cmd_list, FTreeVisual* const* list, u32 count, const DrawRange& range, float LOD);
+    // net899 (GD5): строка таблицы g_tree - 24 float: m_xform (3 строки, как fill_instance), c_scale, c_bias,
+    // c_sun (xy) - без множителя ps_r__Tree_SBC (он - consts.z прохода); уровни LOD - куски сетки
+    void gd_tree_data(float* out) const;
+    const Fmatrix& gd_xform() const { return xform; } // net942 (FP4.2): поворот группы импостора
+    virtual u32 gd_levels() const { return 1; }
+    virtual DrawRange gd_level(u32 /*level*/) const { return {vBase, vCount, iBase, dwPrimitives}; }
 
     FTreeVisual(void);
     virtual ~FTreeVisual(void);
@@ -77,6 +83,8 @@ private:
 
 public:
     DrawRange draw_range(float LOD) override; // net471: LOD -> кусок сетки (как Render)
+    u32 gd_levels() const override; // net899
+    DrawRange gd_level(u32 level) const override;
 
 private:
 

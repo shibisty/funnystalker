@@ -19,6 +19,7 @@ v2p_bumped main( v_in I )
 #ifdef DG_VELOCITY
 	O.disp = 0;	// net439: смещается только с камерой
 #endif
+	DG_MAT_VS(O, I);	// net889 (GD2.3)
 	float3	Pe	= mul		(m_WV,  w_pos		);
 	O.hpos 		= mul		(m_WVP,	w_pos		);
 	O.tcdh 		= float4	(tc.xyyy			);
@@ -58,7 +59,7 @@ v2p_bumped main( v_in I )
 	O.M3 			= xform[2]; 
 
 #ifdef 	USE_TDETAIL
-	O.tcdbump		= O.tcdh * dt_params;		// dt tc
+	O.tcdbump		= O.tcdh * DG_DT(dt_params);		// dt tc
 #endif
 
 #ifdef	USE_LM_HEMI

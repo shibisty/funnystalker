@@ -2,6 +2,7 @@
 // net378 (B3.1, doc/assets_plan.md): сборка level.b3 - прокси статики уровня, запись и чтение.
 #include "Common/B3Format.hpp" // net380: общий формат (рендер тоже читает)
 #include "Proxy.h"
+#include "Cluster.h" // net881
 
 #include <map>
 
@@ -19,6 +20,16 @@ struct LevelB3
     std::vector<B3TreeProxy> trees;   // по возрастанию окна, затем строки шейдера
     std::vector<u16> tree_indices;
     std::vector<u8> tree_vertices;    // b3_tree_vertex_size на вершину
+    // net881 (GD1): кластеры статики (пусто - чанков нет)
+    std::vector<B3ClusterVisual> cluster_visuals; // по возрастанию visual
+    std::vector<B3Cluster> clusters;
+    std::vector<u16> cluster_vertices;
+    std::vector<u8> cluster_triangles;
+    // net948 (FP5.1): LOD статики (пусто - чанков нет)
+    std::vector<B3LodVisual> lod_visuals;
+    std::vector<u16> lod_indices;
+    // net952 (FP6.1): карта высот земли (тело чанка B3_HEIGHTMAP; пусто - чанка нет)
+    std::vector<u8> heightmap;
 };
 
 struct BuildOptions
@@ -30,6 +41,9 @@ struct BuildOptions
     // ни одна не прошла - прокси нет (тонкие ветви при любой ошибке пропадают).
     float tree_shadow_tolerance{ 0.05f };
     u32 tree_mask_resolution{ 128 };
+    bool clusters{ true }; // net881 (GD1): кластеры статики (-no_clusters - без них)
+    bool lods{ true };     // net948 (FP5.1): LOD статики (-no_lods - без них)
+    float lod_errors[b3_lod_levels]{ 0.05f, 0.15f, 0.40f }; // м; уровень берётся, если треугольников <= 80 % прежнего
 };
 
 struct BuildStats
@@ -57,6 +71,12 @@ struct BuildStats
         float max_shadow_diff{};  // net390: наибольшее расхождение маски у записанных прокси
     };
     std::map<u8, Tree> trees;
+    // net881: кластеры - видимых, кластеров, треугольников; полнота (средние треугольники/вершины на кластер)
+    u32 cluster_visuals{}, clusters{}, cluster_failed{};
+    u64 cluster_tris{}, cluster_verts{};
+    // net948: LOD - видимых с LOD, треугольники исходника и по уровням (у видимых без уровня - как прежний)
+    u32 lod_visuals{};
+    u64 lod_tris_src{}, lod_tris[b3_lod_levels]{};
     double seconds{};
 };
 

@@ -5,6 +5,8 @@
 
 #include "SoundRender_Stream.h" // net200
 
+#include "xrResources/Resources.h" // net911 (RS1): учёт загрузки звука
+
 #include <limits>
 
 #include "Include/xrEngine/ai_sounds.h" // net199: static_assert типов звука
@@ -245,6 +247,7 @@ bool sound_file_exist(string_path& fn, pcstr name)
 
 bool CSoundRender_Source::load(pcstr name)
 {
+    xray::resources::LoadScope res_scope(xray::resources::Kind::sound, name); // net911 (RS1)
     string_path fn, N;
     xr_strcpy(N, name);
 #ifdef XR_PLATFORM_WINDOWS
@@ -261,6 +264,7 @@ bool CSoundRender_Source::load(pcstr name)
 #ifndef MASTER_GOLD
         Msg("~ %s: Can't find sound '%s'", __FUNCTION__, name);
 #endif
+        res_scope.fail();
 #ifdef _EDITOR
         FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
         if (!FS.exist(fn))
@@ -270,7 +274,12 @@ bool CSoundRender_Source::load(pcstr name)
 #endif
     }
 
-    return LoadWave(fn);
+    const bool ok = LoadWave(fn);
+    if (ok)
+        res_scope.bytes(dwBytesTotal);
+    else
+        res_scope.fail();
+    return ok;
 }
 
 void CSoundRender_Source::unload()

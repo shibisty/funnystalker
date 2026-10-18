@@ -9,6 +9,9 @@
 #include "effects/EffectorBobbing.h"
 #include "items/weapons/WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "level/GamePersistent.h"
+#include "inventory/Inventory.h" // net921: вещи актёра - худ заранее
+#include "inventory/inventory_item.h"
+#include "xrResources/Resources.h" // net929
 
 player_hud* g_player_hud = nullptr;
 extern ENGINE_API shared_str current_player_hud_sect;
@@ -680,8 +683,98 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
     return 0;
 }
 
+int g_hud_precache = 1; // net921: худ-модели вещей актёра заранее (0 - при смене оружия, как было)
+
+namespace
+{
+xr_vector<shared_str> s_hud_precache_queue; // net922: главный поток
+}
+
+void hud_precache_request(const shared_str& hud_sect)
+{
+    if (!g_hud_precache || !hud_sect.size())
+        return;
+    // net931: под экраном загрузки - сразу (player_hud::update в кадрах прекэша может не вызываться - прогон
+    // 18.10 02:58: заказанное спавном доехало до игры и грузилось по одному раз в 5 кадров уже после экрана)
+    if (g_player_hud && xray::resources::loading() && g_player_hud->precache_now(hud_sect))
+        return;
+    s_hud_precache_queue.push_back(hud_sect);
+}
+
+bool player_hud::precache_now(const shared_str& sect)
+{
+    if (!m_model)
+        return false;
+    if (m_pool.find(sect) != m_pool.end() || !pSettings->section_exist(sect))
+        return true;
+    if (!pSettings->line_exist(sect, "item_visual") && !pSettings->line_exist(sect, "visual"))
+        return true;
+    m_pool[sect] = xr_new<attachable_hud_item>(this, sect, m_model);
+    return true;
+}
+
+void player_hud::precache_tick()
+{
+    if (!g_hud_precache)
+        return;
+    CActor* A = Actor();
+    if (!A)
+        return;
+    const bool burst = !m_precache_burst_done;
+    // net922: заказанные (оружие НПС, подходящих к онлайну); net929: под экраном загрузки - все сразу;
+    // net934 (RS4.1): в игре - сначала модель собирается на фоне (model_AsyncReady), худ-предмет создаётся,
+    // когда она готова (копия базовой - доли мс), по одному за кадр
+    const bool loading = xray::resources::loading();
+    const auto hud_visual = [](const shared_str& sect) -> pcstr {
+        if (pSettings->line_exist(sect, "item_visual"))
+            return pSettings->r_string(sect, "item_visual");
+        return pSettings->r_string(sect, "visual");
+    };
+    for (size_t i = 0; i < s_hud_precache_queue.size();)
+    {
+        const shared_str sect = s_hud_precache_queue[i];
+        if (m_pool.find(sect) != m_pool.end() || !pSettings->section_exist(sect) ||
+            (!pSettings->line_exist(sect, "item_visual") && !pSettings->line_exist(sect, "visual")))
+        {
+            s_hud_precache_queue.erase(s_hud_precache_queue.begin() + i);
+            continue;
+        }
+        if (!loading && !GEnv.Render->model_AsyncReady(hud_visual(sect)))
+        {
+            ++i; // собирается на фоне
+            continue;
+        }
+        s_hud_precache_queue.erase(s_hud_precache_queue.begin() + i);
+        m_pool[sect] = xr_new<attachable_hud_item>(this, sect, m_model);
+        m_precache_frame = Device.dwFrame;
+        if (!loading)
+            return;
+    }
+    if (!burst && Device.dwFrame - m_precache_frame < 15)
+        return;
+    for (PIItem it : A->inventory().m_all)
+    {
+        CHudItem* h = it ? it->cast_hud_item() : nullptr;
+        if (!h)
+            continue;
+        const shared_str& sect = h->HudSection();
+        if (!sect.size() || m_pool.find(sect) != m_pool.end() || !pSettings->section_exist(sect))
+            continue;
+        if (!pSettings->line_exist(sect, "item_visual") && !pSettings->line_exist(sect, "visual"))
+            continue;
+        if (!burst && !loading && !GEnv.Render->model_AsyncReady(hud_visual(sect)))
+            continue; // net934: собирается на фоне - в следующий раз
+        m_pool[sect] = xr_new<attachable_hud_item>(this, sect, m_model);
+        m_precache_frame = Device.dwFrame;
+        if (!burst)
+            break;
+    }
+    m_precache_burst_done = true;
+}
+
 void player_hud::update(const Fmatrix& cam_trans)
 {
+    precache_tick(); // net921
     Fmatrix trans = cam_trans;
     if (psHUD_Flags.test(HUD_LEFT_HANDED))
     {

@@ -27,6 +27,12 @@ struct ProxyResult
 bool build_proxy(const VertexBuffer& vb, const std::vector<u16>& ib, const GeomWindow& w, const ProxyOptions& options,
     ProxyResult& out);
 
+// net948 (FP5.1): LOD для показа - упрощение без сварки по позиции (швы UV/нормалей meshoptimizer держит сам по
+// совпадающим позициям), края закреплены; индексы - относительно vbase окна, как у исходных.
+// net949: lock_border = false - края тоже упрощаются (щель не больше ошибки; окно выбирается по экранной ошибке < 1 px)
+bool build_lod(const VertexBuffer& vb, const std::vector<u16>& ib, const GeomWindow& w, float error,
+    std::vector<u16>& out, float& out_error, bool lock_border = true);
+
 // Хеш окна (как в ProxyResult::hash) - для пересборки по частям.
 u32 window_hash(const VertexBuffer& vb, const std::vector<u16>& ib, const GeomWindow& w);
 } // namespace xray::assets

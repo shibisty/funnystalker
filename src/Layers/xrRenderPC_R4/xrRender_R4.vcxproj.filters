@@ -681,6 +681,9 @@
     <ClInclude Include="..\xrRenderDX11\CommonTypes.h">
       <Filter>Kernel</Filter>
     </ClInclude>
+    <ClInclude Include="..\xrRenderDX11\RhiTypes.h">
+      <Filter>Kernel</Filter>
+    </ClInclude>
     <ClInclude Include="..\xrRender\BufferUtils.h">
       <Filter>dx9 to dx11 Utils</Filter>
     </ClInclude>

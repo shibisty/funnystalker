@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net875
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 
@@ -206,8 +207,14 @@ void IGame_Level::OnRender()
     // Level render, only when no client output required
     {
         RenderMarkerScope marker(GEnv.Render, "scene"); // net333: отсечение + сцена до постобработки
-        GEnv.Render->Calculate();
-        GEnv.Render->Render();
+        {
+            frame_census::Scope census_calc_("render", "level_calculate"); // net875
+            GEnv.Render->Calculate();
+        }
+        {
+            frame_census::Scope census_render_("render", "level_render"); // net875: граф фаз (rphase) и вне его
+            GEnv.Render->Render();
+        }
     }
 
     // Font
@@ -343,6 +350,9 @@ void report_sound_census()
         c.registered, c.weapon, c.monster, c.item, c.world, c.anomaly, c.other, c.delegates, c.dispatched,
         s.targets, s.targets_busy_max, s.emitters_max, s.updates ? float(s.update_us) / s.updates / 1000.f : 0.f,
         float(s.update_us_max) / 1000.f);
+    if (s.async_created || s.async_waiting)
+        DiagMsg("~ snd.async: created=%u play_waiting=%u played_late=%u dropped_late=%u", s.async_created,
+            s.async_waiting, s.async_played, s.async_late); // net930
 }
 } // namespace
 

@@ -6,6 +6,8 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+extern float r_ssaDISCARD; // r__dsgraph_build.cpp - net896: отсев мелкой статики в тени солнца (GPU-путь)
+extern float r_ssaGLOD_start, r_ssaGLOD_end; // net901
 void render_sun::init()
 {
     float fBias = -0.0000025f;
@@ -389,6 +391,32 @@ void render_sun::calculate()
         // full-xform
     }
 
+#ifdef XR_RENDER_DG
+    // net896 (GD4): пирамиды каскадов для отбора статики на GPU - запуск на главном потоке (gd4_dispatch)
+    gd4_frame = {};
+    for (u32 c = 0; c < R__NUM_SUN_CASCADES && c < dg::kGd4Cascades; ++c)
+    {
+        const u32 np = std::min<u32>(u32(cull_frustum[c].p_count), 8u);
+        gd4_frame.plane_count[c] = np;
+        for (u32 k = 0; k < np; ++k) // плоскости CFrustum - наружу; шейдеру - внутрь
+        {
+            gd4_frame.planes[c][k][0] = -cull_frustum[c].planes[k].n.x;
+            gd4_frame.planes[c][k][1] = -cull_frustum[c].planes[k].n.y;
+            gd4_frame.planes[c][k][2] = -cull_frustum[c].planes[k].n.z;
+            gd4_frame.planes[c][k][3] = -cull_frustum[c].planes[k].d;
+        }
+        gd4_frame.proxy[c] = ps_r2_sun_proxy >= 2 || (ps_r2_sun_proxy >= 1 && c == R__NUM_SUN_CASCADES - 1);
+        gd4_frame.active[c] = !m_sun_cascades[c].skip;
+    }
+    gd4_frame.cam[0] = RHost().View().vCameraPosition.x;
+    gd4_frame.cam[1] = RHost().View().vCameraPosition.y;
+    gd4_frame.cam[2] = RHost().View().vCameraPosition.z;
+    gd4_frame.ssa_discard = ps_r2_sun_portals == 0 ? r_ssaDISCARD : 0.f; // как insert_static: отсев при no_portals
+    gd4_frame.glod_start = r_ssaGLOD_start; // net901: LOD progressive
+    gd4_frame.glod_end = r_ssaGLOD_end;
+    gd4_pending = true;
+#endif
+
     const auto process_cascade = [&, this](const TaskRange<u32>& range)
     {
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
@@ -409,6 +437,9 @@ void render_sun::calculate()
                 dsgraph.o.proxy_geo =
                     ps_r2_sun_proxy >= 2 || (ps_r2_sun_proxy >= 1 && cascade_ind == R__NUM_SUN_CASCADES - 1);
                 dsgraph.o.no_portals = ps_r2_sun_portals == 0; // net456
+#ifdef XR_RENDER_DG
+                dsgraph.o.gd4_cascade = RImplementation.gd4_on() ? int(cascade_ind) : -1; // net896 (GD4)
+#endif
 
                 // Fill the database
                 dsgraph.build_subspace();
@@ -442,6 +473,11 @@ void render_sun::render()
     const bool sun_details = ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && RImplementation.Details &&
         RImplementation.Details->WaitCalc();
 
+#ifdef XR_RENDER_DG
+    if (!o.mt_draw_enabled) // net896: render() на главном потоке - отбор до записи каскадов
+        gd4_dispatch();
+#endif
+
     // Render shadow-map
     const auto render_cascade = [&, this](const TaskRange<u32>& range)
     {
@@ -454,6 +490,10 @@ void render_sun::render()
             auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
 
             bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
+#ifdef XR_RENDER_DG
+            if (dsgraph.o.gd4_cascade >= 0) // net896 (GD4): статику каскада рисуют корзины отбора на GPU
+                bNormal = true;
+#endif
             bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
                 !dsgraph.mapSorted.empty();
             if (bNormal || bSpecial)
@@ -499,6 +539,9 @@ void render_sun::flush()
 {
     if (!o.active)
         return;
+#ifdef XR_RENDER_DG
+    gd4_dispatch(); // net896: при записи каскадов на воркерах - здесь, до исполнения их списков (accumulate_cascade)
+#endif
 
     if (RImplementation.o.support_rt_arrays)
     {
@@ -522,6 +565,17 @@ void render_sun::flush()
     cmd_list_imm.set_xform_view(RHost().View().mView);
     cmd_list_imm.set_xform_project(RHost().View().mProject);
 }
+
+#ifdef XR_RENDER_DG
+void render_sun::gd4_dispatch()
+{
+    if (!gd4_pending)
+        return;
+    gd4_pending = false;
+    RImplementation.Gd4SunCull(gd4_frame);
+    RImplementation.get_imm_context().cmd_list.Invalidate(); // контекст Diligent сброшен проходом
+}
+#endif
 
 void render_sun::accumulate_cascade(u32 cascade_ind)
 {

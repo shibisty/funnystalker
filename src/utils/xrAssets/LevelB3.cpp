@@ -88,6 +88,18 @@ struct Slot
     bool failed{};
     SourceWindow source;
     ProxyResult result;
+    // net881: кластеры (окно level.geom)
+    bool clustered{};
+    bool cluster_failed{};
+    GeomWindow cwindow;
+    u32 cindex_offset{}, cindex_count{};
+    ClusterResult clusters;
+    // net948: LOD (окно level.geom)
+    GeomWindow lwindow;
+    u32 lhash{};
+    u32 llevels{};
+    std::vector<u16> lindices[b3_lod_levels];
+    float lerror[b3_lod_levels]{};
 };
 } // namespace
 
@@ -107,6 +119,42 @@ LevelB3 build_level_b3(const Level& level, const Geometry& geom, const Geometry*
         {
             const Visual& v = level.visuals[k];
             Slot& s = slots[k];
+            if (options.clusters && proxied_type(v.type)) // net881: кластеры - по level.geom (все атрибуты)
+            {
+                SourceWindow cs;
+                if (source_window(v, geom, nullptr, cs) && cluster_indices(v, cs.window, s.cindex_offset, s.cindex_count))
+                {
+                    s.cwindow = cs.window;
+                    s.clustered = build_clusters(geom.vb[cs.window.vb], geom.ib[cs.window.ib], cs.window,
+                        s.cindex_offset, s.cindex_count, s.clusters);
+                }
+                s.cluster_failed = !s.clustered;
+            }
+            if (options.lods && v.type == VT_NORMAL) // net948 (FP5.1): LOD для показа - по level.geom
+            {
+                SourceWindow ls;
+                if (source_window(v, geom, nullptr, ls) && ls.window.icount >= 3 * 32)
+                {
+                    const GeomWindow& w = ls.window;
+                    s.lwindow = w;
+                    s.lhash = window_hash(geom.vb[w.vb], geom.ib[w.ib], w);
+                    size_t prev = w.icount;
+                    for (u32 l = 0; l < b3_lod_levels; ++l)
+                    {
+                        std::vector<u16> idx;
+                        float err = 0.f;
+                        // net949: края закреплены только у первого уровня (5 см, вблизи): у 15/40 см закреплённые края
+                        // держали почти всё (Затон 60,7 / 56,8 / 56,5 %)
+                        if (!build_lod(geom.vb[w.vb], geom.ib[w.ib], w, options.lod_errors[l], idx, err, l == 0) || idx.empty() ||
+                            idx.size() * 10 > prev * 8)
+                            continue;
+                        prev = idx.size();
+                        s.lindices[s.llevels] = std::move(idx);
+                        s.lerror[s.llevels] = err;
+                        ++s.llevels;
+                    }
+                }
+            }
             if (!proxied_type(v.type) || !source_window(v, geom, fast, s.source))
                 continue;
             const Geometry& g = s.source.fast ? *fast : geom;
@@ -160,6 +208,74 @@ LevelB3 build_level_b3(const Level& level, const Geometry& geom, const Geometry*
         ++t.visuals;
         t.tris += w.icount / 3;
         t.proxy_tris += r.proxy_count / 3;
+    }
+    // net881 (GD1): кластеры - по видимым подряд
+    for (size_t k = 0; k < slots.size(); ++k)
+    {
+        Slot& s = slots[k];
+        if (!options.clusters || !proxied_type(level.visuals[k].type))
+            continue;
+        stats.cluster_failed += s.cluster_failed;
+        if (!s.clustered)
+            continue;
+        const GeomWindow& w = s.cwindow;
+        B3ClusterVisual r{};
+        r.visual = u32(k);
+        r.vb = w.vb, r.vbase = w.vbase, r.vcount = w.vcount;
+        r.ib = w.ib, r.ibase = s.cindex_offset, r.icount = s.cindex_count;
+        r.hash = s.clusters.hash;
+        r.first_cluster = u32(b3.clusters.size());
+        r.cluster_count = u32(s.clusters.clusters.size());
+        r.shader = level.visuals[k].shader;
+        r.type = level.visuals[k].type;
+        const u32 vbase = u32(b3.cluster_vertices.size()), tbase = u32(b3.cluster_triangles.size());
+        const u32 slot = u32(b3.cluster_visuals.size());
+        for (B3Cluster c : s.clusters.clusters)
+        {
+            c.vertex_offset += vbase;
+            c.triangle_offset += tbase;
+            c.visual = slot;
+            stats.cluster_tris += c.triangle_count;
+            stats.cluster_verts += c.vertex_count;
+            b3.clusters.push_back(c);
+        }
+        b3.cluster_vertices.insert(b3.cluster_vertices.end(), s.clusters.vertices.begin(), s.clusters.vertices.end());
+        b3.cluster_triangles.insert(b3.cluster_triangles.end(), s.clusters.triangles.begin(), s.clusters.triangles.end());
+        b3.cluster_visuals.push_back(r);
+        ++stats.cluster_visuals;
+        stats.clusters += r.cluster_count;
+        s.clusters = {};
+    }
+    // net948 (FP5.1): LOD - по видимым подряд
+    for (size_t k = 0; k < slots.size(); ++k)
+    {
+        Slot& s = slots[k];
+        if (!s.llevels)
+            continue;
+        const GeomWindow& w = s.lwindow;
+        B3LodVisual r{};
+        r.visual = u32(k);
+        r.vb = w.vb, r.vbase = w.vbase, r.vcount = w.vcount;
+        r.ib = w.ib, r.ibase = w.ibase, r.icount = w.icount;
+        r.hash = s.lhash;
+        r.levels = s.llevels;
+        u64 last = w.icount / 3;
+        for (u32 l = 0; l < b3_lod_levels; ++l)
+        {
+            if (l < s.llevels)
+            {
+                r.lod[l].offset = u32(b3.lod_indices.size());
+                r.lod[l].count = u32(s.lindices[l].size());
+                r.lod[l].error = s.lerror[l];
+                b3.lod_indices.insert(b3.lod_indices.end(), s.lindices[l].begin(), s.lindices[l].end());
+                last = r.lod[l].count / 3;
+                s.lindices[l] = {};
+            }
+            stats.lod_tris[l] += last;
+        }
+        stats.lod_tris_src += w.icount / 3;
+        ++stats.lod_visuals;
+        b3.lod_visuals.push_back(r);
     }
     // net389 (B3.3): деревья - прокси на уникальную сетку. Сеток ~100 на уровень - без потоков.
     for (const auto& [key, mesh] : tree_meshes(level, geom))
@@ -262,6 +378,34 @@ std::vector<u8> write_level_b3(const LevelB3& b3)
         pool(B3_TREE_VERTICES, b3.tree_vertices.data(), u32(b3.tree_vertices.size() / b3_tree_vertex_size),
             b3_tree_vertex_size);
     }
+    if (!b3.cluster_visuals.empty()) // net881
+    {
+        const auto pool = [&](u32 id, const void* data, u32 count, size_t element) {
+            body.clear();
+            put(body, &count, 4);
+            put(body, data, count * element);
+            put_chunk(out, id, body);
+        };
+        pool(B3_CLUSTER_VISUALS, b3.cluster_visuals.data(), u32(b3.cluster_visuals.size()), sizeof(B3ClusterVisual));
+        pool(B3_CLUSTERS, b3.clusters.data(), u32(b3.clusters.size()), sizeof(B3Cluster));
+        pool(B3_CLUSTER_VERTICES, b3.cluster_vertices.data(), u32(b3.cluster_vertices.size()), sizeof(u16));
+        pool(B3_CLUSTER_TRIANGLES, b3.cluster_triangles.data(), u32(b3.cluster_triangles.size()), 1);
+    }
+    if (!b3.lod_visuals.empty()) // net948
+    {
+        body.clear();
+        u32 n = u32(b3.lod_visuals.size());
+        put(body, &n, 4);
+        put(body, b3.lod_visuals.data(), n * sizeof(B3LodVisual));
+        put_chunk(out, B3_LOD_VISUALS, body);
+        body.clear();
+        n = u32(b3.lod_indices.size());
+        put(body, &n, 4);
+        put(body, b3.lod_indices.data(), n * sizeof(u16));
+        put_chunk(out, B3_LOD_INDICES, body);
+    }
+    if (!b3.heightmap.empty()) // net952
+        put_chunk(out, B3_HEIGHTMAP, b3.heightmap);
     return out;
 }
 
@@ -346,6 +490,45 @@ bool read_level_b3(Span file, LevelB3& out, std::string& error)
                 return false;
             }
     }
+
+    // net881: кластеры - необязательные чанки 6, 9, 10, 11 (все или ни одного)
+    if (find_chunk(file, B3_CLUSTER_VISUALS).data)
+    {
+        if (!read_pool(file, B3_CLUSTER_VISUALS, sizeof(B3ClusterVisual), out.cluster_visuals, error) ||
+            !read_pool(file, B3_CLUSTERS, sizeof(B3Cluster), out.clusters, error) ||
+            !read_pool(file, B3_CLUSTER_VERTICES, sizeof(u16), out.cluster_vertices, error) ||
+            !read_pool(file, B3_CLUSTER_TRIANGLES, 1, out.cluster_triangles, error))
+            return false;
+        for (const B3ClusterVisual& r : out.cluster_visuals)
+            if (u64(r.first_cluster) + r.cluster_count > out.clusters.size())
+            {
+                error = "level.b3: cluster visual out of pool";
+                return false;
+            }
+        for (const B3Cluster& c : out.clusters)
+            if (u64(c.vertex_offset) + c.vertex_count > out.cluster_vertices.size() ||
+                u64(c.triangle_offset) + u64(c.triangle_count) * 3 > out.cluster_triangles.size() ||
+                c.visual >= out.cluster_visuals.size() || c.vertex_count > b3_cluster_max_vertices ||
+                c.triangle_count > b3_cluster_max_triangles)
+            {
+                error = "level.b3: cluster out of pool";
+                return false;
+            }
+    }
+    // net948: LOD - необязательные чанки 12, 13 (оба или ни одного)
+    if (find_chunk(file, B3_LOD_VISUALS).data)
+    {
+        if (!read_pool(file, B3_LOD_VISUALS, sizeof(B3LodVisual), out.lod_visuals, error) ||
+            !read_pool(file, B3_LOD_INDICES, sizeof(u16), out.lod_indices, error))
+            return false;
+        for (const B3LodVisual& r : out.lod_visuals)
+            for (u32 l = 0; l < r.levels && l < b3_lod_levels; ++l)
+                if (u64(r.lod[l].offset) + r.lod[l].count > out.lod_indices.size())
+                {
+                    error = "level.b3: lod out of pool";
+                    return false;
+                }
+    }
     return true;
 }
 
@@ -387,6 +570,62 @@ std::string verify_level_b3(const LevelB3& b3, const Level& level, const Geometr
         }
         if (r.proxy_count > w.icount)
             return at + "proxy larger than source";
+    }
+
+    // net881: кластеры - окно и хеш совпадают с видимым, треугольники кластеров - ровно исходные (с точностью до
+    // поворота тройки), вершины - в окне
+    for (size_t n = 0; n < b3.cluster_visuals.size(); ++n)
+    {
+        const B3ClusterVisual& r = b3.cluster_visuals[n];
+        const std::string at = "cluster visual " + std::to_string(r.visual) + ": ";
+        if (r.visual >= level.visuals.size() || (n && b3.cluster_visuals[n - 1].visual >= r.visual))
+            return at + "index out of level or out of order";
+        const Visual& v = level.visuals[r.visual];
+        SourceWindow s;
+        u32 io = 0, ic = 0;
+        if (!source_window(v, geom, nullptr, s) || !cluster_indices(v, s.window, io, ic))
+            return at + "no source window";
+        const GeomWindow& w = s.window;
+        if (r.vb != w.vb || r.vbase != w.vbase || r.vcount != w.vcount || r.ib != w.ib || r.ibase != io || r.icount != ic)
+            return at + "window differs from the level";
+        if (window_hash(geom.vb[w.vb], geom.ib[w.ib], w) != r.hash)
+            return at + "hash differs";
+        const auto norm = [](u32 a, u32 b, u32 c) {
+            // поворот тройки к наименьшему индексу (обход сохраняется)
+            if (b < a && b < c)
+                return std::tuple<u32, u32, u32>(b, c, a);
+            if (c < a && c < b)
+                return std::tuple<u32, u32, u32>(c, a, b);
+            return std::tuple<u32, u32, u32>(a, b, c);
+        };
+        std::vector<std::tuple<u32, u32, u32>> src, got;
+        const std::vector<u16>& ib = geom.ib[w.ib];
+        for (u32 k = 0; k < ic; k += 3)
+            src.push_back(norm(ib[io + k], ib[io + k + 1], ib[io + k + 2]));
+        for (u32 c = r.first_cluster; c < r.first_cluster + r.cluster_count; ++c)
+        {
+            const B3Cluster& cl = b3.clusters[c];
+            if (cl.visual != n)
+                return at + "cluster points to another visual";
+            for (u32 t = 0; t < cl.triangle_count; ++t)
+            {
+                u32 x[3];
+                for (int e = 0; e < 3; ++e)
+                {
+                    const u8 l = b3.cluster_triangles[cl.triangle_offset + t * 3 + e];
+                    if (l >= cl.vertex_count)
+                        return at + "local index outside cluster";
+                    x[e] = b3.cluster_vertices[cl.vertex_offset + l];
+                    if (x[e] >= w.vcount)
+                        return at + "cluster vertex outside window";
+                }
+                got.push_back(norm(x[0], x[1], x[2]));
+            }
+        }
+        std::sort(src.begin(), src.end());
+        std::sort(got.begin(), got.end());
+        if (src != got)
+            return at + "cluster triangles differ from the source";
     }
 
     // net389: деревья - запись на каждую уникальную сетку уровня, по порядку, с тем же числом экземпляров

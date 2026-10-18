@@ -97,6 +97,7 @@
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateCacheImpl.h" />
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateManager.h" />
     <ClInclude Include="..\xrRenderDX11\CommonTypes.h" />
+    <ClInclude Include="..\xrRenderDX11\RhiTypes.h" />
     <ClInclude Include="..\xrRender\Blender.h" />
     <ClInclude Include="..\xrRender\Blender_CLSID.h" />
     <ClInclude Include="..\xrRender\Blender_Recorder.h" />
@@ -439,6 +440,9 @@
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
       <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrResources\xrResources.vcxproj">
+      <Project>{4b42e117-b563-404b-8da3-7bafbacbf3dc}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrParticles\xrParticles.vcxproj">
       <Project>{94a1c366-3d19-48e6-8170-4adc2e70df97}</Project>

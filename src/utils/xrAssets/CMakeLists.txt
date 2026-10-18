@@ -25,6 +25,8 @@ target_sources(xrAssets PRIVATE
     OgfSource.cpp
     MeshesB3.h
     MeshesB3.cpp
+    Cluster.h
+    Cluster.cpp
 )
 
 # meshoptimizer (MIT, Externals/meshoptimizer) - сторонний код, без предупреждений.

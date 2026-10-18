@@ -62,7 +62,7 @@ void CHUDManager::Render_First(u32 context_id)
     if (0 == O)
         return;
     CActor* A = smart_cast<CActor*>(O);
-    if (!A || !A->HUDview())
+    if (!A || !A->HUDview() || A->TrueFirstPerson()) // net916: из головы модель рисуется обычным путём
         return;
 
     // On R1 render only shadow
@@ -100,7 +100,7 @@ bool need_render_hud()
         return false;
 
     CActor* A = smart_cast<CActor*>(O);
-    if (A && (!A->HUDview() || !A->g_Alive()))
+    if (A && (!A->HUDview() || !A->g_Alive() || A->TrueFirstPerson())) // net916: из головы - без худа
         return false;
 
     if (smart_cast<CCar*>(O))

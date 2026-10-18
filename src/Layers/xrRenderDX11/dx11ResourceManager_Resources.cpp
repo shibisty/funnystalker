@@ -70,6 +70,7 @@ void CResourceManager::_DeleteVS(const SVS* vs)
 {
     if (DestroyShader(vs))
     {
+#ifndef XR_RENDER_DG // net844: в модуле DG родных входных форматов нет
         for (const auto& iDecl : v_declarations)
         {
             const auto iLayout = iDecl->vs_to_layout.find(vs->signature->signature);
@@ -80,6 +81,7 @@ void CResourceManager::_DeleteVS(const SVS* vs)
                 iDecl->vs_to_layout.erase(iLayout);
             }
         }
+#endif
     }
 }
 
@@ -160,10 +162,9 @@ SDeclaration* CResourceManager::_CreateDecl(const D3DVERTEXELEMENT9* dcl)
 }
 
 //--------------------------------------------------------------------------------------------------------------
-dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const rhi::SrConstantBuffer& cb)
 {
-    VERIFY(pTable);
-    dx11ConstantBuffer* pTempBuffer = xr_new<dx11ConstantBuffer>(context_id, pTable);
+    dx11ConstantBuffer* pTempBuffer = xr_new<dx11ConstantBuffer>(context_id, cb); // net856
 
     for (dx11ConstantBuffer* buf : v_constant_buffer[context_id])
     {

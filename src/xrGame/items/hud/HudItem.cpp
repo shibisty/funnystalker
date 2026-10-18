@@ -9,6 +9,7 @@
 #include "inventory/Inventory.h"
 #include "xrEngine/CameraBase.h"
 #include "player_hud.h"
+#include "inventory/InventoryOwner.h" // net929
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrNetServer/NET_Messages.h"
 
@@ -227,7 +228,15 @@ void CHudItem::UpdateCL()
     }
 }
 
-void CHudItem::OnH_A_Chield() {}
+void CHudItem::OnH_A_Chield()
+{
+    // net929 (RS2): оружие у НПС считает длительность анимаций по худ-модели (motion_length -> create_hud_item) -
+    // заказать её заранее, как только вещь у кого-то, кроме актёра (вещи актёра - precache_tick сам)
+    // только у владельцев инвентаря (сталкеры, торговцы), не в ящиках и тайниках
+    IGameObject* parent = object().H_Parent();
+    if (parent && !parent->cast_actor() && smart_cast<CInventoryOwner*>(parent))
+        hud_precache_request(hud_sect);
+}
 void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
 void CHudItem::OnH_B_Independent(bool just_before_destroy)
 {

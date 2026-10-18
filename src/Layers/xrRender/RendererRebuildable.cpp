@@ -63,6 +63,28 @@ void renderer_rebuildable::release_all()
     DiagMsg("~ renderer rebuildable: released %u object(s)", u32(snapshot.size()));
 }
 
+void renderer_rebuildable::release_at_exit()
+{
+    xr_vector<renderer_rebuildable*> snapshot;
+    {
+        ScopeLock lock{ &registry_lock() };
+        snapshot = registry();
+    }
+    u32 n = 0;
+    for (renderer_rebuildable* holder : snapshot)
+    {
+        const char* name = holder->renderer_name();
+        if (!name)
+            continue;
+        if (n < 16)
+            Msg("! renderer rebuildable alive at exit: %s", name);
+        ++n;
+        holder->renderer_release();
+    }
+    if (n)
+        Msg("! renderer rebuildable: %u named object(s) alive at exit - released (holders not deleted by the game)", n);
+}
+
 void renderer_rebuildable::rebuild_all()
 {
     xr_vector<renderer_rebuildable*> snapshot;

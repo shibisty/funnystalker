@@ -1,6 +1,7 @@
 // ModelPool.h: interface for the CModelPool class.
 //////////////////////////////////////////////////////////////////////
 #pragma once
+#include <memory> // net934
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -47,7 +48,17 @@ class ECORE_API CModelPool
 
     void Destroy();
 
+    // net934 (RS4.1): базовые модели, собираемые на фоне (AsyncRequest -> фон -> AsyncPoll на главном)
+    struct AsyncModel;
+    xr_vector<std::shared_ptr<AsyncModel>> m_async;
+    void register_materials(dxRender_Visual* V, u16 type);
+
 public:
+    // net934: заказать базовую модель на фоне. true - уже готова (или файла нет - пусть синхронный путь скажет);
+    // false - собирается, спросить позже. После готовности Create(name) только копирует базовую.
+    bool AsyncRequest(LPCSTR name);
+    void AsyncPoll(); // главный поток, раз в кадр (CRender::OnFrame)
+    void AsyncDrain(); // дождаться и довести все (снос пула)
     CModelPool();
     virtual ~CModelPool();
     dxRender_Visual* Instance_Create(u32 Type);

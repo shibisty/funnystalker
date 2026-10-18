@@ -173,6 +173,12 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
 {
     XR_EXCLUSIVE(m_excl, "render context: insert_static"); // net770 (E5)
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    if (pVisual->dg_gd3 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && RImplementation.gd3_on())
+        return; // net891 (GD3): эту статику рисует отбор на GPU
+    if (pVisual->dg_gd4 && o.phase == CRender::PHASE_SMAP && o.gd4_cascade >= 0 && RImplementation.gd4_on())
+        return; // net896 (GD4): её тень в каскаде солнца рисует отбор на GPU
+#endif
 
     CRender& RI = RImplementation;
 
@@ -385,6 +391,12 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual)
 {
     XR_EXCLUSIVE(m_excl, "render context: add_leafs_static"); // net770 (E5)
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    if (pVisual->dg_gd3 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && RImplementation.gd3_on())
+        return; // net891 (GD3): эту статику рисует отбор на GPU
+    if (pVisual->dg_gd4 && o.phase == CRender::PHASE_SMAP && o.gd4_cascade >= 0 && RImplementation.gd4_on())
+        return; // net896 (GD4): её тень в каскаде солнца рисует отбор на GPU
+#endif
 
     if (o.use_hom && !RImplementation.HOM.visible(pVisual->vis))
         return;
@@ -445,7 +457,11 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual)
         float D;
         float ssa = CalcSSA(D, pV->vis.sphere.P, pV);
         ssa *= pV->lod_factor;
-        if (ssa < r_ssaLOD_A)
+        bool fp4_skip = false; // net942 (FP4.2): щит группы заменён импостором GD5
+#ifdef XR_RENDER_DG
+        fp4_skip = pV->dg_fp4 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && RImplementation.fp4_on();
+#endif
+        if (ssa < r_ssaLOD_A && !fp4_skip)
         {
             if (ssa < r_ssaDISCARD && !(o.phase == CRender::PHASE_SMAP && !o.no_portals)) // net691
                 return;
@@ -589,6 +605,12 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
 {
     XR_EXCLUSIVE(m_excl, "render context: add_static"); // net770 (E5)
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    if (pVisual->dg_gd3 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && RImplementation.gd3_on())
+        return; // net891 (GD3): эту статику рисует отбор на GPU
+    if (pVisual->dg_gd4 && o.phase == CRender::PHASE_SMAP && o.gd4_cascade >= 0 && RImplementation.gd4_on())
+        return; // net896 (GD4): её тень в каскаде солнца рисует отбор на GPU
+#endif
 
     vis_data& vis = pVisual->vis;
 
@@ -676,7 +698,11 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
         float D;
         float ssa = CalcSSA(D, pV->vis.sphere.P, pV);
         ssa *= pV->lod_factor;
-        if (ssa < r_ssaLOD_A)
+        bool fp4_skip = false; // net942 (FP4.2): щит группы заменён импостором GD5
+#ifdef XR_RENDER_DG
+        fp4_skip = pV->dg_fp4 && o.phase == CRender::PHASE_NORMAL && o.is_main_pass && RImplementation.fp4_on();
+#endif
+        if (ssa < r_ssaLOD_A && !fp4_skip)
         {
             if (ssa < r_ssaDISCARD && !(o.phase == CRender::PHASE_SMAP && !o.no_portals)) // net691
                 return;

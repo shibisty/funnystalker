@@ -26,6 +26,8 @@
 #include "mp/client/world_sound.h" // net197
 #include "mp/server/world_sound.h" // net197
 
+int g_snd_defer = 1; // net919 (RS2): коллекции монстров без прогрева - отложить до прогрева (0 - грузить сразу)
+
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {
     VERIFY(object);
@@ -62,6 +64,7 @@ void CSoundPlayer::CSoundSingle::destroy()
 }
 void CSoundPlayer::clear()
 {
+    m_deferred.clear(); // net919
     m_sounds.clear();
 
     xr_vector<CSoundSingle>::iterator I = m_playing_sounds.begin();
@@ -105,21 +108,69 @@ u32 CSoundPlayer::add(LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priori
     sound_params.m_type = type;
     sound_params.m_data = data;
 
+    // net919 (RS2, resources_plan.md §0): без префикса игрока (монстры) - если файлы коллекции ещё не прогреты, не
+    // грузить их в кадре: прогрев на потоке голосов, коллекция добавится, когда он кончится (flush_deferred из update).
+    // До тех пор звуков этого типа нет (play молчит) - лучше на миг тишина, чем фриз кадра
+    if (!m_sound_prefix.size() && g_snd_defer)
+    {
+        const CSoundCollectionParams& p = sound_params;
+        if (CSoundCollection::prefetch_async(p) || !CSoundCollection::prefetch_ready(p))
+        {
+            for (const auto& d : m_deferred)
+                if (d.second == internal_type)
+                    return 0;
+            m_deferred.emplace_back(sound_params, internal_type);
+            return 0;
+        }
+    }
+    add_now(sound_params, internal_type);
+    const auto it = m_sounds.find(internal_type);
+    return it != m_sounds.end() && it->second.second ? u32(it->second.second->m_sounds.size()) : 0;
+}
+
+void CSoundPlayer::add_now(const CSoundCollectionParamsFull& sound_params, u32 internal_type)
+{
+    if (m_sounds.find(internal_type) != m_sounds.end())
+        return;
     typedef CSoundCollectionStorage::SOUND_COLLECTION_PAIR SOUND_COLLECTION_PAIR;
     // net229: первая коллекция с такими параметрами грузит файлы, дальше - из хранилища
-    spawn_census::Part census_part("sounds", prefix, &spawn_census::Parts::sounds_ns, &spawn_census::Parts::sounds_n);
+    spawn_census::Part census_part("sounds", sound_params.m_sound_prefix.c_str(), &spawn_census::Parts::sounds_ns,
+        &spawn_census::Parts::sounds_n);
     const SOUND_COLLECTION_PAIR& pair = sound_collection_storage().object(sound_params);
     VERIFY(pair.first == (CSoundCollectionParams&)sound_params);
     VERIFY(pair.second);
     m_sounds.emplace(internal_type, std::make_pair(sound_params, pair.second));
-    return (pair.second->m_sounds.size());
+}
+
+void CSoundPlayer::flush_deferred()
+{
+    for (size_t i = 0; i < m_deferred.size();)
+    {
+        if (!CSoundCollection::prefetch_ready(m_deferred[i].first))
+        {
+            ++i;
+            continue;
+        }
+        add_now(m_deferred[i].first, m_deferred[i].second);
+        m_deferred[i] = m_deferred.back();
+        m_deferred.pop_back();
+    }
 }
 
 void CSoundPlayer::remove(u32 internal_type)
 {
+    // net919: отложенная коллекция ещё не добавлена - убрать из ожидания
+    for (size_t i = 0; i < m_deferred.size(); ++i)
+        if (m_deferred[i].second == internal_type)
+        {
+            m_deferred[i] = m_deferred.back();
+            m_deferred.pop_back();
+            return;
+        }
     SOUND_COLLECTIONS::iterator I = m_sounds.find(internal_type);
     VERIFY(m_sounds.end() != I);
-    m_sounds.erase(I);
+    if (I != m_sounds.end())
+        m_sounds.erase(I);
 }
 
 bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
@@ -152,6 +203,8 @@ bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
 void CSoundPlayer::update(float time_delta)
 {
     START_PROFILE("Sound Player")
+    if (!m_deferred.empty()) // net919
+        flush_deferred();
     remove_inappropriate_sounds(m_sound_mask);
     update_playing_sounds();
     STOP_PROFILE
@@ -331,8 +384,9 @@ void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& par
     // context - so refuse the work here instead of crashing inside a string
     // routine.
     pcstr const sound_prefix = params.m_sound_prefix.c_str();
-    pcstr const player_prefix = params.m_sound_player_prefix.c_str();
-    if (!sound_prefix || !player_prefix)
+    // net918: у монстров префикса игрока нет (пустой shared_str - nullptr) - это "", а не отказ
+    pcstr const player_prefix = params.m_sound_player_prefix.c_str() ? params.m_sound_player_prefix.c_str() : "";
+    if (!sound_prefix)
         return;
 
     for (int j = 0, N = _GetItemCount(sound_prefix); j < N; ++j)
@@ -366,13 +420,17 @@ void CSoundPlayer::CSoundCollection::enumerate(const CSoundCollectionParams& par
 namespace
 {
 std::atomic<int> s_script_warm_pending{0};
+// net919: ключи коллекций, чей прогрев поставлен и ещё не кончился (главный поток пишет при постановке, поток прогрева
+// снимает в конце - под замком)
+Lock s_warm_keys_lock;
+xr_unordered_map<xr_string, bool> s_warm_keys;
 xr_vector<std::unique_ptr<CSoundPlayer::CSoundCollectionParams>> s_script_warm_params;
 xr_unordered_map<xr_string, bool> s_script_warm_requested;
 } // namespace
 
 bool CSoundPlayer::CSoundCollection::prefetch_async(const CSoundCollectionParams& params)
 {
-    if (!params.m_sound_prefix.c_str() || !params.m_sound_player_prefix.c_str())
+    if (!params.m_sound_prefix.c_str()) // net918: пустой префикс игрока (монстры) - допустим
         return false;
     const xr_string key = NamesKey(params);
     if (!s_script_warm_requested.emplace(key, true).second)
@@ -384,8 +442,12 @@ bool CSoundPlayer::CSoundCollection::prefetch_async(const CSoundCollectionParams
     s_script_warm_params.emplace_back(std::make_unique<CSoundCollectionParams>(params));
     const CSoundCollectionParams* const job = s_script_warm_params.back().get();
     s_script_warm_pending.fetch_add(1, std::memory_order_relaxed);
+    {
+        ScopeLock scope(&s_warm_keys_lock); // net919
+        s_warm_keys[key] = true;
+    }
     sound_prefetch_begin();
-    stalker_voice_warmup::enqueue([job] {
+    stalker_voice_warmup::enqueue([job, key] {
         xr_vector<xr_string> names;
         ISoundManager* const snd = GEnv.Sound;
         if (snd && !stalker_voice_warmup::cancel_requested())
@@ -398,11 +460,21 @@ bool CSoundPlayer::CSoundCollection::prefetch_async(const CSoundCollectionParams
                 snd->prefetch(name.c_str());
             }
         }
+        {
+            ScopeLock scope(&s_warm_keys_lock); // net919: прогрев этой коллекции кончился
+            s_warm_keys.erase(key);
+        }
         stalker_voice_warmup::finished();
         sound_prefetch_end();
         s_script_warm_pending.fetch_sub(1, std::memory_order_release);
     });
     return true;
+}
+
+bool CSoundPlayer::CSoundCollection::prefetch_ready(const CSoundCollectionParams& params)
+{
+    ScopeLock scope(&s_warm_keys_lock);
+    return s_warm_keys.find(NamesKey(params)) == s_warm_keys.end();
 }
 
 bool CSoundPlayer::CSoundCollection::prefetch_pending()

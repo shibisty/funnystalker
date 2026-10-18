@@ -44,6 +44,7 @@
     <ClCompile Include="ShadowMask.cpp" />
     <ClCompile Include="OgfSource.cpp" />
     <ClCompile Include="MeshesB3.cpp" />
+    <ClCompile Include="Cluster.cpp" />
     <ClCompile Include="..\..\..\Externals\meshoptimizer\src\allocator.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -142,6 +143,7 @@
     <ClInclude Include="ShadowMask.h" />
     <ClInclude Include="OgfSource.h" />
     <ClInclude Include="MeshesB3.h" />
+    <ClInclude Include="Cluster.h" />
     <ClInclude Include="..\..\..\Externals\meshoptimizer\src\meshoptimizer.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -65,6 +65,8 @@ public:
     u32 Type; // visual's type
     vis_data vis; // visibility-data
     ref_shader shader; // pipe state, shared
+    bool dg_gd3{}; // net891 (GD3): статика рисуется отбором на GPU - основной проход её не обходит
+    bool dg_gd4{}; // net896 (GD4): тень солнца рисуется отбором на GPU - каскады её не обходят
 
     virtual void Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) {} // LOD - Level Of Detail  [0..1], Ignored
     virtual void Load(const char* N, IReader* data, u32 dwFlags);

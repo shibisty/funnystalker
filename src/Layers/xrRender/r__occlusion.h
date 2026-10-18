@@ -21,7 +21,7 @@ private:
     struct Query
     {
 #if defined(USE_DX11)
-        ID3DQuery* Q;
+        rhi::Query* Q;
 #elif defined(USE_OGL)
         GLuint Q;
 #else
@@ -54,6 +54,9 @@ public:
     u32 occq_begin(u32& ID); // returns 'order'
     void occq_end(u32& ID);
     occq_result occq_get(u32& ID);
+    // net900: результат без ожидания - false, если GPU ещё не дошёл (запрос остаётся, ID прежний); true - результат в
+    // out, запрос возвращён в пул (как occq_get)
+    bool occq_try(u32& ID, occq_result& out);
 
     // Return a query to the pool without waiting for its result. Used when the
     // issuer no longer wants the answer: without this the query object stays in

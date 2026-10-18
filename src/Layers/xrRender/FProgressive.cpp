@@ -79,6 +79,42 @@ bool FProgressive::ProxyWindow(u32& iBase_, u32& iCount_, u32& vCount_) const
     return true;
 }
 
+// net882 (GD2): окно SWI - как в Render основного прохода (по LOD, иначе прошлое)
+SGeometry* FProgressive::DrawArgs(float LOD, u32 args[5], u32& polys, u32& verts)
+{
+    int lod_id = last_lod;
+    if (LOD >= 0.f)
+    {
+        clamp(LOD, 0.f, 1.f);
+        lod_id = iFloor((1.f - LOD) * float(nSWI.count - 1) + 0.5f);
+        last_lod = lod_id;
+    }
+    lod_id = std::clamp(lod_id, 0, int(nSWI.count) - 1);
+    const FSlideWindow& SW = nSWI.sw[lod_id];
+    args[0] = SW.num_tris * 3;
+    args[1] = 1;
+    args[2] = iBase + SW.offset;
+    args[3] = vBase;
+    args[4] = 0;
+    polys = SW.num_tris;
+    verts = SW.num_verts;
+    return &*rm_geom;
+}
+
+u32 FProgressive::gd_lod_rows(bool fast, xr_vector<u32>& rows) const
+{
+    const FSlideWindowItem* swi = fast ? xSWI : &nSWI;
+    const u32 base = fast ? (m_fast ? m_fast->iBase : 0) : iBase;
+    if (!swi || !swi->sw || !swi->count || (fast && !m_fast))
+        return 0;
+    for (u32 l = 0; l < swi->count; ++l)
+    {
+        rows.push_back(swi->sw[l].num_tris * 3);
+        rows.push_back(base + swi->sw[l].offset);
+    }
+    return swi->count;
+}
+
 void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
 {
 #if RENDER != R_R1

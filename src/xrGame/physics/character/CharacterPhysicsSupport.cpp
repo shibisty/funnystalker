@@ -1220,6 +1220,10 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 #endif
     update_animation_collision();
     m_character_shell_control.CalculateTimeDelta();
+    // net950: оболочка уже снята с мира (тела Jolt удалены) - позу из неё не брать. Выход через xrSdk: в remove_objects
+    // мёртвый сталкер получил GE_OWNERSHIP_REJECT после разрушения оболочки - BodyLockInterface::LockRead на удалённом теле
+    if (m_pPhysicsShell && !m_pPhysicsShell->isFullActive())
+        return;
     if (m_pPhysicsShell && m_knock.active) // net291: сбит с ног - поза и объект по рэгдоллу
     {
         m_pPhysicsShell->SetRagDoll();

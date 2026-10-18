@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "xr_effgamma.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net861: гамма выхода
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,7 +28,7 @@ void CGammaControl::GenLUT(u16* r, u16* g, u16* b, u16 count) const
     }
 }
 
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG)
 void CGammaControl::GenLUT(const DXGI_GAMMA_CONTROL_CAPABILITIES& GC, DXGI_GAMMA_CONTROL& G) const
 {
     constexpr DXGI_RGB Offset = { 0, 0, 0 };
@@ -58,7 +61,23 @@ void CGammaControl::GenLUT(const DXGI_GAMMA_CONTROL_CAPABILITIES& GC, DXGI_GAMMA
 
 void CGammaControl::Update() const
 {
-#if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    // net861 (G.3 e): гамма выхода - у бэкенда (цепочка DXGI там); кривая - та же, что у DXGI-версии GenLUT
+    if (HW.pDevice)
+    {
+        const float og = 1.f / (fGamma + EPS);
+        const float B = fBrightness / 2.f;
+        const float C = fContrast / 2.f;
+        const auto curve = [&](float x, float* rgb) {
+            const float c = (C + .5f) * powf(x, og) + (B - 0.5f) * 0.5f - C * 0.5f + 0.25f;
+            rgb[0] = c * cBalance.r;
+            rgb[1] = c * cBalance.g;
+            rgb[2] = c * cBalance.b;
+        };
+        if (xray::render::dg::set_output_gamma(curve))
+            return;
+    }
+#elif defined(USE_DX11)
     if (HW.pDevice)
     {
         DXGI_GAMMA_CONTROL_CAPABILITIES GC;

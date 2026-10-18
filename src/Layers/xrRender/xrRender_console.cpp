@@ -149,6 +149,10 @@ int ps_r__detail_lod_keep_one = 1; // net506: при прореживании у
 float ps_r__detail_lod_widen = 2.f;
 float ps_r__detail_lod_min = 0.1f;
 // net459 (G2, DG): трава в цвете земли - сила подмешивания цвета травы в террейн и начало перехода (доля радиуса)
+float ps_r__detail_clump_radius = 700.f; // net909 (FP1): дальние кусты за радиусом травы до этого радиуса (м, 0 - выкл)
+float ps_r__detail_clump_count = 12.f; // net909: кустов на слот 2x2 м у края радиуса травы
+float ps_r__detail_clump_width = 2.5f; // net909: множитель ширины дальнего куста
+float ps_r__detail_clump_height = 1.f; // net909: множитель высоты
 float ps_r__detail_far = 0.6f;
 float ps_r__detail_far_start = 0.3f;
 float ps_r__detail_far_density = 4.f; // net459: множитель плотности (в данных CoP средняя ~0,17)
@@ -156,6 +160,9 @@ float ps_r__detail_far_gain = 1.5f; // net459: множитель цвета т�
 int ps_r__detail_far_debug = 0; // net459: 1 - вместо земли показать саму карту травы (цвет x плотность)
 float ps_r__detail_edge = 0.6f; // net511: трава на GPU - край радиуса дизерингом с этой доли радиуса (0 - сжатие, как ЦП)
 int ps_r__detail_spot_shadows = 0; // net543: трава в тенях прожекторов (фонарик) - 1 вкл (дорого: вся видимая трава в каждую карту)
+float ps_r__lod_px = 1.f; // net949 (FP5.2): LOD статики - окно, у которого ошибка на экране меньше стольких пикселей (0 - выкл)
+int ps_r__model_async = 1; // net934 (RS4.1): худ-прогрев и прогрев к онлайну - базовые модели на фоне
+int ps_r__tex_async = 1; // net919 (RS2): текстура в кадре - заглушка и фоновая загрузка (DG; 0 - сразу, как было)
 int ps_r__detail_gpu = 2; // net503: трава на GPU (DG) - 0 выкл, 1 - данные уровня и сверка с кэшем ЦП (лог раз в 2 с); net508: 2 - рисование с GPU
 float ps_r__Detail_rainbow_hemi = 0.75f;
 
@@ -218,6 +225,10 @@ Flags32 ps_r2_ls_flags_ext = {
     R3FLAGEXT_SSR_JITTER};
 
 float ps_r2_df_parallax_h = 0.02f;
+// net825 (dg_plan §3.20): POM крутого параллакса - качество (0 прежний, 1..3), множитель глубины, дальность, м
+int ps_r_pom_quality = 2;
+float ps_r_pom_scale = 1.f;
+float ps_r_pom_distance = 30.f;
 float ps_r2_df_parallax_range = 75.f;
 float ps_r2_tonemap_middlegray = 1.f; // r2-only
 float ps_r2_tonemap_adaptation = 1.f; // r2-only
@@ -358,6 +369,7 @@ float ps_dg_fog_mist = 0.06f, ps_dg_fog_mist_height = 3.f, ps_dg_fog_mist_light 
 float ps_dg_motes = 1.f, ps_dg_motes_cell = 0.12f, ps_dg_motes_density = 0.08f, ps_dg_motes_dist = 10.f,
       ps_dg_motes_size = 0.003f, ps_dg_motes_contrast = 4.f; // net644: искры в луче
 float ps_dg_motes_motion = 1.f, ps_dg_motes_cap = 1.5f; // net646: гасить в движении; предел яркости пылинки
+float ps_dg_motes_min = 0.003f; // net894: наименьшая видимая яркость пылинки - тусклее не рисуются
 float ps_dg_motes_sun = 0.5f, ps_dg_motes_sun_dist = 6.f; // net719: пылинки в лучах солнца - сила, дальность (м)
 float ps_dg_splash = 1.f, ps_dg_splash_rate = 60.f, ps_dg_splash_dist = 18.f, ps_dg_splash_size = 1.f; // net721: брызги дождя (F4.0)
 int ps_dg_splash_debug = 0; // net721
@@ -457,12 +469,18 @@ float ps_dg_albedo_gain = 1.f;
 // net686: кубы отражений (окружение E2): сила, кубов на задачу, отладка (1 - только отражение кубов, 2 - слоты)
 float ps_dg_rcube = 1.f;
 int ps_dg_light_dump = 0; // net693: снимок источников в лог на N кадров
+int ps_dg_fp4 = 1; // net939 (FP4.1): запекание импосторов деревьев при загрузке уровня
+int ps_dg_horizon = 1; // net954 (FP6.2): дальний террейн за краем уровня (кольцо по карте высот level.b3)
+float ps_dg_fp4_band = 1.6f; // net946: полоса перехода сетка -> импостор (SSA: порог x полоса), 1 - скачком
+int ps_dg_fp4_dump = 0; // net939: породу N - в файлы captures\fp4_N_*.raw (проверка атласа)
 int ps_dg_capture_test = 0; // net694: проба захвата куба G-буфера (E4.0)
 int ps_dg_rcube_capture = 1; // net695: захват G-буфера в кубы отражений (E4.1), грань за кадр
 int ps_dg_rcube_gpu = 1; // net699: свет захвата на GPU (E4.3) - солнце с тенью каскадов, небо по hemi захвата
 // net705 (B1): земля - смешивание 4 слоёв по высоте (яркость детальных текстур): сила, ширина перехода, отладка долей
 float ps_dg_terrain_hblend = 1.f, ps_dg_terrain_hblend_depth = 0.15f;
 int ps_dg_terrain_debug = 0;
+float ps_dg_terrain_far = 0.6f, ps_dg_terrain_far_start = 40.f, ps_dg_terrain_far_length = 160.f,
+      ps_dg_terrain_far_scale = 0.15f; // net909 (FP2): земля вдали - крупный слой детали
 float ps_dg_terrain_slope = 0.75f; // net707 (B2): склоны с |n.y| ниже - боковая проекция детали (0 - выкл.)
 // net706 (I1): комнаты за стеклом окон - сила, отладка (1 маска стекла, 2 только комната)
 float ps_dg_interior = 1.f;
@@ -537,6 +555,12 @@ float ps_dg_adapt_bright = 0.6f; // с - к свету (быстро)
 float ps_dg_adapt_dark = 3.f; // с - к темноте (медленно)
 float ps_dg_tonemap_exposure = 1.f;
 int ps_dg_tree_inst = 1; // net471: деревья экземплярами (DG)
+int ps_dg_gd = 3; // net882 (GD2): статика основного прохода - multi-draw indirect по геометрии (D3D12/Vulkan); net889: 2 - bindless-материалы (GD2.3); net892: 3 - отбор на GPU по умолчанию
+int ps_dg_gd_hiz_dbg = 0; // net905: разбор Hi-Z в лог
+int ps_dg_gd_lights = 1; // net908: тени источников - статика и деревья отбором на GPU (0 - обход, как было)
+int ps_dg_gd_hiz = 1; // net904: Hi-Z в два прохода для статики GD3 (0 - только пирамида видимости)
+int ps_dg_gd_trees = 1; // net899 (GD5): деревья - отбор на GPU (при загрузке уровня; 0 - как было)
+int ps_dg_gd_sun = 1; // net896 (GD4): тени солнца - статика отбором на GPU по каскадам (0 - обход каскадов, как было)
 int ps_dg_gbuffer_depth = 1; // net470: принято 03.10 (проход 0,08 мс GPU)
 // net468 (GB2): 1 - z из буфера глубины (проход линеаризации), 0 - пишет G-буфер
 int ps_dg_gbuffer = 1; // net470: принято 03.10 // net467: G-буфер DG 2 (глубина R32F, нормаль октаэдром RGBA16) - при создании рендера
@@ -571,7 +595,7 @@ struct Master
 #define DGM_F(v, n) Master{ &(v), true, float(n) }
 Master s_masters[] = {
     DGM_I(ps_dg_gbuffer, 0), DGM_I(ps_dg_gbuffer_depth, 0), DGM_I(ps_dg_gtao, 0), DGM_I(ps_dg_luminance, 0),
-    DGM_I(ps_dg_taa, 0), DGM_I(ps_dg_dlss, 0), DGM_I(ps_dg_fog, 0), DGM_I(ps_dg_tree_inst, 0),
+    DGM_I(ps_dg_taa, 0), DGM_I(ps_dg_dlss, 0), DGM_I(ps_dg_fog, 0), DGM_I(ps_dg_tree_inst, 0), DGM_I(ps_dg_gd, 0), DGM_I(ps_dg_gd_sun, 0), DGM_I(ps_dg_gd_trees, 0), DGM_I(ps_dg_gd_hiz, 0), DGM_I(ps_dg_gd_lights, 0),
     DGM_I(ps_dg_rain_water, 0), DGM_I(ps_dg_rcube_capture, 0), DGM_I(ps_dg_capture_test, 0),
     DGM_I(ps_dg_particles_test, 0), DGM_I(ps_dg_light_dump, 0), DGM_I(ps_dg_albedo_learn, 0),
     DGM_I(ps_dg_fog_light_shadows, 0),
@@ -580,7 +604,7 @@ Master s_masters[] = {
     DGM_F(ps_dg_ssr, 0), DGM_F(ps_dg_ssr_water, 0), DGM_F(ps_dg_water, 0), DGM_F(ps_dg_sky_mix, 0),
     DGM_F(ps_dg_light_shadow_dist, 0), DGM_F(ps_dg_rain_drops, 0), DGM_F(ps_dg_motes, 0), DGM_F(ps_dg_motes_sun, 0),
     DGM_F(ps_dg_epi, 0), DGM_F(ps_dg_fog_mist, 0), DGM_F(ps_dg_fog_lights, 0), DGM_F(ps_dg_wet_time, 0),
-    DGM_F(ps_dg_puddles, 0), DGM_F(ps_dg_dew, 0), DGM_F(ps_dg_particles_fields, 0), DGM_F(ps_dg_contact, 0),
+    DGM_F(ps_dg_puddles, 0), DGM_F(ps_dg_dew, 0), DGM_F(ps_dg_particles_fields, 0), DGM_F(ps_dg_contact, 0), DGM_F(ps_dg_terrain_far, 0),
 };
 #undef DGM_I
 #undef DGM_F
@@ -662,6 +686,7 @@ float ps_r2_dhemi_light_scale = 0.2f;
 float ps_r2_dhemi_light_flow = 0.1f;
 int ps_r2_dhemi_count = 5; // 5
 int ps_r2_wait_sleep = 0;
+int ps_r2_occq_async = 1; // net900: видимость источников - запросы без ожидания (результат прошлого кадра)
 int ps_r2_wait_timeout = 500;
 
 float ps_r2_lt_smooth = 1.f; // 1.f
@@ -1077,6 +1102,7 @@ void dump_resources_action(pcstr /*args*/)
 void stat_motions_action(pcstr /*args*/) { g_pMotionsContainer->dump(); }
 
 void stat_textures_action(pcstr /*args*/) { RImplementation.Resources->_DumpMemoryUsage(); }
+void tex_report_action(pcstr /*args*/) { RImplementation.Resources->_TextureSummary(); } // net932
 
 #if RENDER != R_R1
 void build_ssa_action(pcstr /*args*/)
@@ -1182,6 +1208,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("dump_resources", dump_resources_action));
     CV.push_back(RenderCVar::A("stat_motions", stat_motions_action));
     CV.push_back(RenderCVar::A("stat_textures", stat_textures_action));
+    CV.push_back(RenderCVar::A("r_tex_report", tex_report_action)); // net932 (RS3.0)
 #endif
 
     CV.push_back(RenderCVar::F("r__dtex_range", &r__dtex_range, 5, 175));
@@ -1215,11 +1242,18 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r__detail_lod_widen", &ps_r__detail_lod_widen, 1.f, 4.f));
     CV.push_back(RenderCVar::F("r__detail_lod_min", &ps_r__detail_lod_min, 0.01f, 1.f));
     CV.push_back(RenderCVar::F("r__detail_far", &ps_r__detail_far, 0.f, 1.f)); // net459
+    CV.push_back(RenderCVar::F("r__detail_clump_radius", &ps_r__detail_clump_radius, 0.f, 2000.f)); // net909: на лету
+    CV.push_back(RenderCVar::F("r__detail_clump_count", &ps_r__detail_clump_count, 0.f, 64.f));
+    CV.push_back(RenderCVar::F("r__detail_clump_width", &ps_r__detail_clump_width, 0.3f, 8.f));
+    CV.push_back(RenderCVar::F("r__detail_clump_height", &ps_r__detail_clump_height, 0.3f, 3.f));
     CV.push_back(RenderCVar::F("r__detail_far_start", &ps_r__detail_far_start, 0.f, 0.95f));
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("r__detail_far_debug", &ps_r__detail_far_debug, 0, 2));
 #endif
     CV.push_back(RenderCVar::I("r__detail_gpu", &ps_r__detail_gpu, 0, 2)); // net503, net508
+    CV.push_back(RenderCVar::I("r__tex_async", &ps_r__tex_async, 0, 1)); // net919: на лету
+    CV.push_back(RenderCVar::I("r__model_async", &ps_r__model_async, 0, 1)); // net934
+    CV.push_back(RenderCVar::F("r__lod_px", &ps_r__lod_px, 0.f, 16.f)); // net949
     CV.push_back(RenderCVar::I("r__detail_spot_shadows", &ps_r__detail_spot_shadows, 0, 1)); // net543
     CV.push_back(RenderCVar::F("r__detail_edge", &ps_r__detail_edge, 0.f, 0.95f)); // net511
     CV.push_back(RenderCVar::F("r__detail_far_density", &ps_r__detail_far_density, 0.f, 16.f));
@@ -1356,6 +1390,12 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_gbuffer", &ps_dg_gbuffer, 0, 1)); // net467: после перезапуска / vid_restart
     CV.push_back(RenderCVar::I("dg_gbuffer_depth", &ps_dg_gbuffer_depth, 0, 1)); // net468: на лету
     CV.push_back(RenderCVar::I("dg_tree_inst", &ps_dg_tree_inst, 0, 1)); // net471: на лету
+    CV.push_back(RenderCVar::I("dg_gd", &ps_dg_gd, 0, 3)); // net882 (GD2): на лету; net889: 2 - bindless; net891: 3 - отбор на GPU
+    CV.push_back(RenderCVar::I("dg_gd_sun", &ps_dg_gd_sun, 0, 1)); // net896 (GD4): на лету
+    CV.push_back(RenderCVar::I("dg_gd_trees", &ps_dg_gd_trees, 0, 1)); // net899 (GD5): при загрузке уровня
+    CV.push_back(RenderCVar::I("dg_gd_hiz", &ps_dg_gd_hiz, 0, 1)); // net904: на лету
+    CV.push_back(RenderCVar::I("dg_gd_hiz_dbg", &ps_dg_gd_hiz_dbg, 0, 1)); // net905
+    CV.push_back(RenderCVar::I("dg_gd_lights", &ps_dg_gd_lights, 0, 1)); // net908: на лету
     CV.push_back(RenderCVar::I("dg_exposure", &ps_dg_exposure, 0, 1)); // net472
     CV.push_back(RenderCVar::F("dg_exposure_low", &ps_dg_exposure_low, 0.f, 0.99f)); // net472
     CV.push_back(RenderCVar::F("dg_exposure_high", &ps_dg_exposure_high, 0.01f, 1.f)); // net472
@@ -1436,6 +1476,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_motes_contrast", &ps_dg_motes_contrast, 0.f, 50.f)); // net644
     CV.push_back(RenderCVar::F("dg_motes_motion", &ps_dg_motes_motion, 0.f, 10.f)); // net646
     CV.push_back(RenderCVar::F("dg_motes_cap", &ps_dg_motes_cap, 0.05f, 20.f)); // net646
+    CV.push_back(RenderCVar::F("dg_motes_min", &ps_dg_motes_min, 0.f, 0.1f)); // net894
     CV.push_back(RenderCVar::F("dg_motes_sun", &ps_dg_motes_sun, 0.f, 10.f)); // net719
     CV.push_back(RenderCVar::F("dg_motes_sun_dist", &ps_dg_motes_sun_dist, 0.5f, 20.f));
     CV.push_back(RenderCVar::F("dg_splash", &ps_dg_splash, 0.f, 4.f)); // net721
@@ -1538,6 +1579,10 @@ void xrRender_initconsole()
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_light_dump", &ps_dg_light_dump, 0, 10)); // net693
     CV.push_back(RenderCVar::I("dg_capture_test", &ps_dg_capture_test, 0, 1)); // net694
+    CV.push_back(RenderCVar::I("dg_fp4", &ps_dg_fp4, 0, 1)); // net939
+    CV.push_back(RenderCVar::I("dg_fp4_dump", &ps_dg_fp4_dump, -1, 255)); // net939
+    CV.push_back(RenderCVar::F("dg_fp4_band", &ps_dg_fp4_band, 1.f, 4.f)); // net946
+    CV.push_back(RenderCVar::I("dg_horizon", &ps_dg_horizon, 0, 1)); // net954
 #endif
     CV.push_back(RenderCVar::I("dg_rcube_capture", &ps_dg_rcube_capture, 0, 1)); // net695
     CV.push_back(RenderCVar::I("dg_rcube_gpu", &ps_dg_rcube_gpu, 0, 1)); // net699
@@ -1547,6 +1592,10 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_terrain_debug", &ps_dg_terrain_debug, 0, 2)); // net707: 2 - склоны
 #endif
     CV.push_back(RenderCVar::F("dg_terrain_slope", &ps_dg_terrain_slope, 0.f, 1.f)); // net707
+    CV.push_back(RenderCVar::F("dg_terrain_far", &ps_dg_terrain_far, 0.f, 1.f)); // net909: на лету
+    CV.push_back(RenderCVar::F("dg_terrain_far_start", &ps_dg_terrain_far_start, 0.f, 2000.f));
+    CV.push_back(RenderCVar::F("dg_terrain_far_length", &ps_dg_terrain_far_length, 1.f, 3000.f));
+    CV.push_back(RenderCVar::F("dg_terrain_far_scale", &ps_dg_terrain_far_scale, 0.01f, 1.f));
     CV.push_back(RenderCVar::F("dg_interior", &ps_dg_interior, 0.f, 1.f)); // net706
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_interior_debug", &ps_dg_interior_debug, 0, 2));
@@ -1690,6 +1739,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r2_gi_refl", &ps_r2_GI_refl, EPS_L, 0.99f));
 
     CV.push_back(RenderCVar::I("r2_wait_sleep", &ps_r2_wait_sleep, 0, 1));
+    CV.push_back(RenderCVar::I("r2_occq_async", &ps_r2_occq_async, 0, 1)); // net900: на лету
     CV.push_back(RenderCVar::I("r2_wait_timeout", &ps_r2_wait_timeout, 100, 1000));
 
 #ifndef MASTER_GOLD
@@ -1710,6 +1760,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r2_ls_depth_bias", &ps_r2_ls_depth_bias, -0.5, +0.5));
 
     CV.push_back(RenderCVar::F("r2_parallax_h", &ps_r2_df_parallax_h, .0f, .5f));
+    CV.push_back(RenderCVar::I("r_pom_quality", &ps_r_pom_quality, 0, 3)); // net825
+    CV.push_back(RenderCVar::F("r_pom_scale", &ps_r_pom_scale, 0.f, 4.f)); // net825
+    CV.push_back(RenderCVar::F("r_pom_distance", &ps_r_pom_distance, 4.f, 100.f)); // net825
     //  CMD4(CCC_Float,     "r2_parallax_range",    &ps_r2_df_parallax_range,   5.0f,   175.0f  );
 
     CV.push_back(RenderCVar::F("r2_slight_fade", &ps_r2_slight_fade, .2f, 1.f));
@@ -1843,14 +1896,7 @@ void xrRender_initconsole()
                 c.frames, (unsigned long long)c.draws, (unsigned long long)c.computes, u32(c.all.size()),
                 c.last_unique, c.last_new, c.max_unique, c.max_new, want ? "" : " - off");
         }));
-        // net805 (A3.5.2.1): теневой кэш PSO - r_pso_shadow 1 строить PSO Diligent на каждый новый набор, 0 - итог
-        CV.push_back(RenderCVar::A("r_pso_shadow", [](pcstr args) {
-            xray::render::dg::pso_shadow_set(args ? atoi(args) : 0); // net808: 2 - исходные слоты
-        }));
-        // net810 (A3.5.2.2): состояние вызова из PSO Diligent - 1 подмена, 2 сверка описаний, 0 выкл и итог
-        CV.push_back(RenderCVar::A("r_pso_draw", [](pcstr args) {
-            xray::render::dg::pso_draw_set(args ? atoi(args) : 0);
-        }));
+        // net850: r_pso_shadow и r_pso_draw сняты (модуль DG рисует только через Diligent; итог - в логе при выходе)
         // net790 (A3.4): память целей кадра по конвейерам
         CV.push_back(RenderCVar::A("r_targets_mem", [](pcstr) {
             u64 b[2];

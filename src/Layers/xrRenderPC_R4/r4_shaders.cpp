@@ -11,6 +11,21 @@ void CRender::addShaderOption(const char* name, const char* value)
     m_ShaderOptions.push_back(macro);
 }
 
+#ifdef XR_RENDER_DG
+// net856: счётчики сверки отражений - общие для всех видов шейдеров (static в шаблоне был бы свой у каждого вида)
+static void refl_check_note(bool ok, const std::string& diff, LPCSTR file_name)
+{
+    static u32 checked = 0, differ = 0, failed = 0;
+    ++checked;
+    if (!ok)
+        ++failed;
+    if (!diff.empty() && ++differ <= 40)
+        Msg("! dg: reflection differs %s: %s", file_name, diff.c_str());
+    if (checked % 100 == 0)
+        Msg("* dg: reflection check - shaders %u, differ %u, no Diligent reflection %u", checked, differ, failed);
+}
+#endif
+
 template <typename T>
 static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, LPCSTR const file_name,
     T*& result, bool const dx9compatibility)
@@ -23,21 +38,46 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, LPCS
         return E_FAIL;
     }
 
-#ifdef DEBUG
+#if defined(DEBUG) && !defined(XR_RENDER_DG) // net844: в модуле DG шейдер - IShader (имя - в его описании)
     if (result->sh)
     {
         result->sh->SetPrivateData(WKPDID_D3DDebugObjectName, xr_strlen(file_name), file_name);
     }
 #endif
 
+#ifdef XR_RENDER_DG
+    // net859/862 (G.3 e): отражение - всегда Diligent (DXIL D3DReflect не читает; fxc - сверено net856: 200 шейдеров без
+    // расхождений). -dg_refl_check (fxc) - сверка с D3DReflect бэкенда
+    rhi::ShaderReflection refl;
+    if (!dg::reflect_shader(result->sh, refl))
+    {
+        Msg("! dg: no Diligent reflection for %s", file_name);
+        return E_FAIL;
+    }
+    {
+        static const bool check = strstr(Core.Params, "-dg_refl_check") != nullptr;
+        if (check && !dg::dxc_mode())
+        {
+            rhi::ShaderReflection refl_d3d;
+            const bool ok = dg::reflect_bytecode_d3d(buffer, buffer_size, refl_d3d);
+            refl_check_note(ok, ok ? rhi::reflection_diff(refl_d3d, refl) : std::string("no D3D reflection"), file_name);
+        }
+    }
+    result->constants.dx9compatibility = dx9compatibility;
+    result->constants.parse(refl, ShaderTypeTraits<T>::GetShaderDest());
+    return _hr;
+#else
     ID3DShaderReflection* pReflection = 0;
     _hr = D3DReflect(buffer, buffer_size, IID_ID3DShaderReflection, (void**)&pReflection);
 
     if (SUCCEEDED(_hr) && pReflection)
     {
         result->constants.dx9compatibility = dx9compatibility;
+        // net856: отражение без API
+        rhi::ShaderReflection refl;
+        R_constant_table::reflect_d3d(pReflection, refl);
         // Parse constant table data
-        result->constants.parse(pReflection, ShaderTypeTraits<T>::GetShaderDest());
+        result->constants.parse(refl, ShaderTypeTraits<T>::GetShaderDest());
 
         _RELEASE(pReflection);
     }
@@ -47,6 +87,7 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, LPCS
     }
 
     return _hr;
+#endif // XR_RENDER_DG
 }
 
 static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size, LPCSTR const file_name,
@@ -67,8 +108,15 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         if (SUCCEEDED(_result))
         {
             //	Store input signature (need only for VS)
-            ID3DBlob* pSignatureBlob;
+            ID3DBlob* pSignatureBlob = nullptr;
+#ifdef XR_RENDER_DG
+            // net859/862: в модуле DG сигнатура - только часть ключа PSO (входной формат строит Diligent); у DXIL её для
+            // D3DGetInputSignatureBlob нет - метка по содержимому шейдера (блоб - бэкенд, d3dcompiler там)
+            const u32 key[2] = {crc32(buffer, u32(buffer_size)), u32(buffer_size)};
+            pSignatureBlob = dg::make_blob(key, sizeof(key));
+#else
             CHK_DX(D3DGetInputSignatureBlob(buffer, buffer_size, &pSignatureBlob));
+#endif
             VERIFY(pSignatureBlob);
 
             svs_result->signature = RImplementation.Resources->_CreateInputSignature(pSignatureBlob);
@@ -103,6 +151,16 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
 
     if (disasm)
     {
+#ifdef XR_RENDER_DG
+        std::string text; // net862: дизассемблер fxc - бэкенд
+        if (!dg::disassemble(buffer, buffer_size, text))
+            return _result;
+        string_path dname;
+        strconcat(sizeof(dname), dname, "disasm" DELIMITER, file_name, extension);
+        IWriter* W = FS.w_open("$app_data_root$", dname);
+        W->w(text.data(), text.size());
+        FS.w_close(W);
+#else
         ID3DBlob* disasm = 0;
         D3DDisassemble(buffer, buffer_size, FALSE, 0, &disasm);
         if (!disasm)
@@ -114,11 +172,13 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         W->w(disasm->GetBufferPointer(), disasm->GetBufferSize());
         FS.w_close(W);
         _RELEASE(disasm);
+#endif
     }
 
     return _result;
 }
 
+#ifndef XR_RENDER_DG // net862: в модуле DG include читает dxc_read_include (fxc и DXC - через бэкенд)
 class includer : public ID3DInclude
 {
 public:
@@ -154,6 +214,48 @@ public:
         return D3D_OK;
     }
 };
+#endif
+
+#ifdef XR_RENDER_DG
+// net856 (G.3 c): include для DXC и fxc (net862) - каталог шейдеров рендера, затем общий
+static bool dxc_read_include(const char* name, std::vector<char>& out, void*)
+{
+    string_path pname;
+    strconcat(pname, RImplementation.getShaderPath(), name);
+    IReader* R = FS.r_open("$game_shaders$", pname);
+    if (!R)
+        R = FS.r_open("$game_shaders$", name);
+    if (!R)
+        return false;
+    out.assign(static_cast<const char*>(R->pointer()), static_cast<const char*>(R->pointer()) + R->length());
+    FS.r_close(R);
+    return true;
+}
+
+static void dxc_check(IReader* fs, pcstr entry, pcstr target, const D3D_SHADER_MACRO* options, pcstr file)
+{
+    static u32 probed = 0, failed = 0;
+    std::vector<std::pair<std::string, std::string>> macros;
+    for (const D3D_SHADER_MACRO* m = options; m && m->Name; ++m)
+        macros.emplace_back(m->Name, m->Definition ? m->Definition : "");
+    std::string errors;
+    const bool ok = dg::dxc_probe(static_cast<const char*>(fs->pointer()), fs->length(), entry, target, macros,
+        dxc_read_include, nullptr, errors);
+    ++probed;
+    if (!ok)
+    {
+        ++failed;
+        if (failed <= 30)
+        {
+            // первая строка с error - самое полезное; весь вывод - слишком длинный
+            const char* e = strstr(errors.c_str(), "error");
+            Msg("! dg: DXC failed %s (%s %s): %.300s", file, target, entry, e ? e : errors.c_str());
+        }
+    }
+    if (probed % 100 == 0)
+        Msg("* dg: DXC check - shaders %u, failed %u", probed, failed);
+}
+#endif
 
 class shader_name_holder
 {
@@ -526,6 +628,14 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 #ifdef XR_RENDER_DG
     if (RImplementation.pipeline_new()) // net776: «классика» - кэш и исходники R4
         renderer = "dg" DELIMITER; // net438: свой кэш - исходники свои (gamedata/shaders/dg)
+    if (dg::dxc_mode()) // net859: DXIL - свой кэш (исходники те же); net867 - по ступени (dg_dxc66, r3_dxc66)
+    {
+        static string32 dirs[2];
+        const unsigned sm = dg::shader_tier().sm ? dg::shader_tier().sm : 0x60;
+        string32& dir = dirs[RImplementation.pipeline_new() ? 0 : 1];
+        xr_sprintf(dir, "%s_dxc%x" DELIMITER, RImplementation.pipeline_new() ? "dg" : "r3", sm);
+        renderer = dir;
+    }
 #endif
 
     string_path filename;
@@ -545,6 +655,15 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     u32 fileCrc = 0;
     getFileCrc32(fs, shadersFolder, fileCrc);
     fs->seek(0);
+
+#ifdef XR_RENDER_DG
+    // net856 (G.3 c): проба DXC на каждом шейдере (и из кэша), результат не используется
+    {
+        static const bool dxc = strstr(Core.Params, "-dg_dxc_check") != nullptr;
+        if (dxc)
+            dxc_check(fs, pFunctionName, pTarget, options.data(), filename);
+    }
+#endif
 
     if (FS.exist(file_name))
     {
@@ -572,6 +691,46 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         file->close();
     }
 
+#ifdef XR_RENDER_DG
+    if (FAILED(_result))
+    {
+        // net859: DXC (SM 6.0, HLSL 2018) через Diligent; net862: fxc - тоже бэкенд (dg::compile_fxc, повтор с
+        // D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY при X3523 - там же). Кэш - тот же формат
+        std::vector<std::pair<std::string, std::string>> macros;
+        for (const D3D_SHADER_MACRO* m = options.data(); m && m->Name; ++m)
+            macros.emplace_back(m->Name, m->Definition ? m->Definition : "");
+        std::vector<unsigned char> code;
+        std::string errors;
+        const bool dxc = dg::dxc_mode();
+        bool dx9compatibility = false;
+        const bool ok = dxc ?
+            dg::compile_dxc(static_cast<const char*>(fs->pointer()), fs->length(), pFunctionName, pTarget, macros,
+                dxc_read_include, nullptr, &code, errors) :
+            dg::compile_fxc(static_cast<const char*>(fs->pointer()), fs->length(), pFunctionName, pTarget, macros,
+                dxc_read_include, nullptr, Flags, &code, errors, dx9compatibility);
+        if (ok)
+        {
+            IWriter* file = FS.w_open(file_name);
+            file->w_u32(dx9compatibility);
+            file->w_u32(fileCrc);
+            file->w_u32(crc32(code.data(), u32(code.size()))); // Do not write anything below this line (crc32)
+            file->w(code.data(), code.size());
+            FS.w_close(file);
+#ifdef DEBUG
+            Log("- Compile shader:", file_name);
+#endif
+            _result = create_shader(pTarget, (DWORD*)code.data(), code.size(), filename, result, o.disasm,
+                dx9compatibility);
+        }
+        else
+        {
+            const char* e = strstr(errors.c_str(), "error");
+            Msg("! dg: %s compile failed %s: %.400s", dxc ? "DXC" : "fxc", file_name, e ? e : errors.c_str());
+            _result = E_FAIL;
+        }
+        return _result;
+    }
+#else
     if (FAILED(_result))
     {
         includer Includer;
@@ -620,6 +779,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
                 Msg("Can't compile shader hr=0x%08x", _result);
         }
     }
+#endif // XR_RENDER_DG
 
     return _result;
 }

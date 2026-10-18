@@ -48,6 +48,8 @@ IDeviceState* dx11StateCache<IDeviceState, StateDecs>::GetState(StateDecs& desc)
         StateRecord rec;
         rec.m_crc = crc;
         CreateState(desc, &rec.m_pState);
+        rec.m_desc = desc; // net832
+        state_desc_note(rec.m_pState, desc);
         pResult = rec.m_pState;
         m_StateArray.push_back(rec);
     }
@@ -63,8 +65,7 @@ IDeviceState* dx11StateCache<IDeviceState, StateDecs>::FindState(const StateDecs
     {
         if (m_StateArray[i].m_crc == StateCRC)
         {
-            StateDecs descCandidate;
-            m_StateArray[i].m_pState->GetDesc(&descCandidate);
+            const StateDecs& descCandidate = m_StateArray[i].m_desc; // net832: без GetDesc объекта D3D11
             // if ( !memcmp(&descCandidate, &desc, sizeof(desc)) )
             if (descCandidate == desc)
             // break;

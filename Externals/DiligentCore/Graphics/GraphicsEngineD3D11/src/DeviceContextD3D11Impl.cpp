@@ -100,7 +100,8 @@ void DeviceContextD3D11Impl::SetPipelineState(IPipelineState* pPipelineState)
     do                                                                      \
     {                                                                       \
         auto* pd3d11Shader = m_pPipelineState->GetD3D11##ShaderName();      \
-        if (m_CommittedD3DShaders[SN##Ind] != pd3d11Shader)                 \
+        if (m_CommittedD3DShaders[SN##Ind] != pd3d11Shader ||               \
+            m_bForceCommitShaders) /* XRAY (net834) */                      \
         {                                                                   \
             m_CommittedD3DShaders[SN##Ind] = pd3d11Shader;                  \
             m_pd3d11DeviceContext->SN##SetShader(pd3d11Shader, nullptr, 0); \
@@ -108,6 +109,7 @@ void DeviceContextD3D11Impl::SetPipelineState(IPipelineState* pPipelineState)
     } while (false)
 
         COMMIT_SHADER(CS, ComputeShader);
+        m_bForceCommitShaders = false; // XRAY (net834)
     }
     else if (Desc.PipelineType == PIPELINE_TYPE_GRAPHICS)
     {
@@ -117,6 +119,7 @@ void DeviceContextD3D11Impl::SetPipelineState(IPipelineState* pPipelineState)
         COMMIT_SHADER(HS, HullShader);
         COMMIT_SHADER(DS, DomainShader);
 #undef COMMIT_SHADER
+        m_bForceCommitShaders = false; // XRAY (net834)
 
         const auto& GraphicsPipeline = m_pPipelineState->GetGraphicsPipelineDesc();
 
@@ -422,7 +425,10 @@ void DeviceContextD3D11Impl::BindShaderResources(Uint32 BindSRBMask)
         m_BindInfo.BaseBindings[sign] = BaseBindings;
 #endif
         const auto* pResourceCache = m_BindInfo.ResourceCaches[sign];
-        DEV_CHECK_ERR(pResourceCache != nullptr, "Shader resource cache at index ", sign, " is null.");
+        // XRAY (net815): OpenXRay draws through Diligent with resources (SRV/CB/samplers) bound by the engine
+        // directly - no SRB is committed, the cache pointer is null (was an access violation in BindCacheResources)
+        if (pResourceCache == nullptr)
+            continue;
         if (m_BindInfo.StaleSRBMask & SignBit)
         {
             // Bind all cache resources
@@ -1554,6 +1560,19 @@ void DeviceContextD3D11Impl::ResetRenderTargets()
     m_pd3d11DeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
 }
 
+// XRAY (net824): see IDeviceContextD3D11::SetRenderTargetsKeepViewport()
+void DeviceContextD3D11Impl::SetRenderTargetsKeepViewport(Uint32 NumRenderTargets, ITextureView* const* ppRenderTargets, ITextureView* pDepthStencil)
+{
+    TDeviceContextBase::ResetRenderTargets();
+    SetRenderTargetsAttribs Attribs;
+    Attribs.NumRenderTargets    = NumRenderTargets;
+    Attribs.ppRenderTargets     = const_cast<ITextureView**>(ppRenderTargets);
+    Attribs.pDepthStencil       = pDepthStencil;
+    Attribs.StateTransitionMode = RESOURCE_STATE_TRANSITION_MODE_NONE;
+    TDeviceContextBase::SetRenderTargets(Attribs);
+    CommitRenderTargets();
+}
+
 void DeviceContextD3D11Impl::SetRenderTargetsExt(const SetRenderTargetsAttribs& Attribs)
 {
 #ifdef DILIGENT_DEVELOPMENT
@@ -2067,9 +2086,30 @@ void DeviceContextD3D11Impl::ForgetCachedState(const float* pBlendFactors, Uint3
     m_pPipelineState.Release();
     for (int ShaderType = 0; ShaderType < NumShaderTypes; ++ShaderType)
         m_CommittedD3DShaders[ShaderType].Release();
+    // XRAY (net834): the engine no longer sets shaders itself - stages without a shader in the PSO (GS/HS/DS) must be
+    // cleared explicitly, the native context may hold anything
+    m_bForceCommitShaders = true;
     m_CommittedD3D11InputLayout  = nullptr;
     m_CommittedD3D11PrimTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
     m_CommittedPrimitiveTopology = PRIMITIVE_TOPOLOGY_UNDEFINED;
+    // XRAY (net814): vertex/index buffers are set by the engine directly as well - the next draw through Diligent
+    // must issue IASetVertexBuffers/IASetIndexBuffer again
+    for (Uint32 vb = 0; vb < m_NumCommittedD3D11VBs; ++vb)
+    {
+        m_CommittedD3D11VertexBuffers[vb] = nullptr;
+        m_CommittedD3D11VBStrides[vb]     = 0;
+        m_CommittedD3D11VBOffsets[vb]     = 0;
+    }
+    m_NumCommittedD3D11VBs       = 0;
+    m_bCommittedD3D11VBsUpToDate = false;
+    m_CommittedD3D11IndexBuffer.Release();
+    m_CommittedIBFormat                  = VT_UNDEFINED;
+    m_CommittedD3D11IndexDataStartOffset = 0;
+    m_bCommittedD3D11IBUpToDate          = false;
+    // XRAY (net816): SRV/CB/samplers are bound by the engine directly too - forget what Diligent believes is
+    // committed, and the SRB of a previous draw (a draw without CommitShaderResources must not rebind it)
+    m_BindInfo = {};
+    m_CommittedRes.Clear();
     for (Uint32 i = 0; i < 4; ++i)
         m_BlendFactors[i] = pBlendFactors != nullptr ? pBlendFactors[i] : 0.f;
     m_StencilRef = StencilRef;

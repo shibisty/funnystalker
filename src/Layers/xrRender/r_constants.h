@@ -3,6 +3,7 @@
 #include "xrCore/xr_resource.h"
 
 #if defined(USE_DX11)
+#include "Layers/xrRender/ShaderReflection.h" // net856
 #include "Layers/xrRenderDX11/dx11ConstantBuffer.h"
 #endif
 
@@ -190,8 +191,9 @@ private:
     void fatal(LPCSTR s);
 
 #if defined(USE_DX11)
-    BOOL parseConstants(ID3DShaderReflectionConstantBuffer* pTable, u32 destination);
-    BOOL parseResources(ID3DShaderReflection* pReflection, int ResNum, u32 destination);
+    // net856: из отражения без API (rhi::ShaderReflection)
+    BOOL parseConstants(const rhi::SrConstantBuffer& cb, u32 destination);
+    BOOL parseResources(const rhi::ShaderReflection& refl, u32 destination);
 #endif
 
 public:
@@ -199,7 +201,16 @@ public:
     ~R_constant_table();
 
     void clear();
+#ifndef XR_RENDER_DG // net862: в модуле DG таблица - только из rhi::ShaderReflection (отражение Diligent)
     BOOL parse(void* desc, u32 destination);
+#endif
+#if defined(USE_DX11)
+    BOOL parse(const rhi::ShaderReflection& refl, u32 destination); // net856
+#ifndef XR_RENDER_DG
+    // net856: ID3D11ShaderReflection -> rhi::ShaderReflection (D3DReflect; на Linux/WASM - отражение Diligent)
+    static void reflect_d3d(ID3DShaderReflection* reflection, rhi::ShaderReflection& out);
+#endif
+#endif
     void merge(R_constant_table* C);
     ref_constant get(pcstr name, u16 type = u16(-1)) const; // slow search
     ref_constant get(const shared_str& name, u16 type = u16(-1)) const; // fast search

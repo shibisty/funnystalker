@@ -293,6 +293,10 @@ public:
 
     /// XRAY (net811): implementation of IDeviceContextD3D11::ForgetCachedState().
     virtual void DILIGENT_CALL_TYPE ForgetCachedState(const float* pBlendFactors, Uint32 StencilRef) override final;
+    /// XRAY (net824): implementation of IDeviceContextD3D11::ForgetRenderTargets().
+    virtual void DILIGENT_CALL_TYPE ForgetRenderTargets() override final { TDeviceContextBase::ResetRenderTargets(); }
+    /// XRAY (net824): implementation of IDeviceContextD3D11::SetRenderTargetsKeepViewport().
+    virtual void DILIGENT_CALL_TYPE SetRenderTargetsKeepViewport(Uint32 NumRenderTargets, ITextureView* const* ppRenderTargets, ITextureView* pDepthStencil) override final;
 
     void CommitRenderTargets();
 
@@ -561,6 +565,7 @@ private:
     void DvpVerifyCommittedShaders();
 
 #endif // DILIGENT_DEVELOPMENT
+    bool m_bForceCommitShaders = false; // XRAY (net834): see ForgetCachedState()
 };
 
 } // namespace Diligent

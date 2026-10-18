@@ -902,7 +902,7 @@ void CDetailManager::dg_grass_far_build()
     DirectX::ScratchImage mips;
     const bool with_mips = SUCCEEDED(DirectX::GenerateMipMaps(*img.GetImage(0, 0, 0), DirectX::TEX_FILTER_BOX, 0, mips));
     const DirectX::ScratchImage& use = with_mips ? mips : img;
-    ID3D11Resource* tex = nullptr;
+    rhi::Resource* tex = nullptr;
     // net797 (A3.5.1): через общее создание (Diligent)
     if (FAILED(CreateTextureFromImage(use, &tex, "$user$grass_far")) || !tex)
     {
@@ -910,7 +910,7 @@ void CDetailManager::dg_grass_far_build()
         return;
     }
     m_dg_grass_far.create("$user$grass_far");
-    m_dg_grass_far->surface_set(static_cast<ID3DBaseTexture*>(tex));
+    m_dg_grass_far->surface_set(static_cast<rhi::Texture*>(tex));
     _RELEASE(tex);
 
     // мир -> uv: слот sx_w покрывает [sx_w*2, sx_w*2+2), индекс в базе = sx_w + offs (QueryDB)
@@ -1079,6 +1079,10 @@ void CDetailManager::dg_gpu_generate()
     f.edge_dither = ps_r__detail_edge > 0.f; // net511
     f.edge_start = ps_r__detail_edge;
     f.shadow_keep = ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) ? 15.f : 0.f; // net512
+    f.far_radius = ps_r__detail_clump_radius; // net909 (FP1): дальние кусты
+    f.far_count = ps_r__detail_clump_count;
+    f.far_width = ps_r__detail_clump_width;
+    f.far_height = ps_r__detail_clump_height;
     CFrustum fr;
     Fmatrix vp = view.mFullTransform;
     fr.CreateFromMatrix(vp, FRUSTUM_P_ALL);

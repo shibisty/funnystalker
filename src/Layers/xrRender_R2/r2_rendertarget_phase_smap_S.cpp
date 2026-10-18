@@ -13,7 +13,9 @@ void CRenderTarget::phase_smap_spot_clear(CBackend& cmd_list)
     );
     cmd_list.ClearZB(rt_smap_depth, 1.0f);
 
-#if defined(USE_DX11)
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+    xray::render::dg::context_clear(HW.get_context(CHW::IMM_CTX_ID)); // net846
+#elif defined(USE_DX11)
     HW.get_context(CHW::IMM_CTX_ID)->ClearState();
 #endif
 }

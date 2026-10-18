@@ -17,6 +17,8 @@
 //       код возврата 1 и команда пересборки, если что-то устарело
 //
 // Ключи: -error <м> (0.05) - ошибка прокси; -lock_border - не двигать края видимых; -threads <n>;
+// net881 (GD1): -no_clusters - без кластеров статики (чанки 6, 9-11);
+// net948 (FP5.1): -no_lods - без LOD статики (чанки 12, 13);
 // net386: в level.b3 - ещё материалы шейдеров уровня по <gamedata>/textures/textures.b3 (собрать его
 // раньше: -textures), без него - по исходным .dds.
 // -dry - не писать level.b3 / textures.b3 (только цифры); -mip <сторона> (64) - по какому мипу
@@ -330,6 +332,18 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
     if (tree_tris)
         std::printf("    trees in shadows: %llu -> %llu tris (%.1f%%)\n", (unsigned long long)tree_tris,
             (unsigned long long)tree_proxy, percent(tree_proxy, tree_tris));
+    if (st.cluster_visuals || st.cluster_failed) // net881 (GD1)
+        std::printf("    clusters: %u visuals, %u clusters, %llu tris, fill %.1f tris / %.1f verts per cluster "
+                    "(of %u / %u), failed %u\n",
+            st.cluster_visuals, st.clusters, (unsigned long long)st.cluster_tris,
+            st.clusters ? double(st.cluster_tris) / st.clusters : 0.0,
+            st.clusters ? double(st.cluster_verts) / st.clusters : 0.0, b3_cluster_max_triangles,
+            b3_cluster_max_vertices, st.cluster_failed);
+    if (st.lod_visuals) // net948 (FP5.1)
+        std::printf("    lods: %u visuals, %llu tris -> %llu / %llu / %llu (%.1f%% / %.1f%% / %.1f%%; errors 5 / 15 / 40 cm)\n",
+            st.lod_visuals, (unsigned long long)st.lod_tris_src, (unsigned long long)st.lod_tris[0],
+            (unsigned long long)st.lod_tris[1], (unsigned long long)st.lod_tris[2], percent(st.lod_tris[0], st.lod_tris_src),
+            percent(st.lod_tris[1], st.lod_tris_src), percent(st.lod_tris[2], st.lod_tris_src));
 
     // net386 (B3.4.2): материалы строк fsL_SHADERS.
     MaterialStats ms;
@@ -344,6 +358,31 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
         ms.from_source, ms.level_local, ms.missing, by.c_str());
     for (const std::string& m : ms.missing_names)
         std::printf("      no texture: %s\n", m.c_str());
+
+    // net952 (FP6.1): карта высот и цвета земли - для дальнего плана за краем уровня
+    {
+        HeightmapStats hs;
+        std::vector<u8> preview;
+        b3.heightmap = build_level_heightmap(level, geom, file_reader(dir.parent_path().parent_path() / "textures"),
+            file_reader(dir), 4.f, hs, report ? &preview : nullptr);
+        if (!b3.heightmap.empty())
+        {
+            std::printf("    heightmap: %u x %u cells of %.0f m (%.0f x %.0f m), ground %.1f%%, height %.1f .. %.1f m, %u terrain tris, color %s\n",
+                hs.w, hs.h, hs.cell, hs.w * hs.cell, hs.h * hs.cell, percent(hs.covered, u64(hs.w) * hs.h), hs.hmin,
+                hs.hmax, hs.terrain_tris, hs.texture.empty() ? "-" : hs.texture.c_str());
+            if (report && !preview.empty() && !dry)
+            {
+                const std::vector<u8> png = encode_png_rgba(hs.w * 2, hs.h, preview.data());
+                if (FILE* fp = std::fopen((dir / "level_b3_heightmap.png").string().c_str(), "wb"))
+                {
+                    std::fwrite(png.data(), 1, png.size(), fp);
+                    std::fclose(fp);
+                }
+            }
+        }
+        else
+            std::printf("    heightmap: no terrain\n");
+    }
 
     // Проверка: то, что записали, читается и сходится с уровнем.
     const std::vector<u8> bytes = write_level_b3(b3);
@@ -1031,6 +1070,10 @@ int main(int argc, char** argv)
             options.proxy.error = float(std::atof(argv[++i]));
         else if (a == "-lock_border")
             options.proxy.lock_border = true;
+        else if (a == "-no_clusters") // net881 (GD1)
+            options.clusters = false;
+        else if (a == "-no_lods") // net948 (FP5.1)
+            options.lods = false;
         else if (a == "-threads" && i + 1 < argc)
             mesh_options.threads = texture_options.threads = options.threads = unsigned(std::atoi(argv[++i]));
         else if (a == "-mip" && i + 1 < argc)

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #if defined(USE_DX11)
 #include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795 (GL этот файл тоже собирает)
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
 #endif
 
 #include "xrCore/Threading/TaskManager.hpp"
@@ -13,14 +14,18 @@
 #include "Layers/xrRender/FBasicVisual.h"
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net468: dg::linear_depth
+#include "Layers/xrRender/Blender.h" // net942 (FP4.2): блендер импостора
+#include "Layers/xrRender/FVF.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
 void CRender::RenderMenu()
 {
-#if defined(USE_DX11)
-    TracyD3D11Zone(HW.profiler_ctx, "render_menu");
+#if defined(XR_RENDER_DG)
+    DG_GPU_ZONE(gpu_zone, "render_menu"); // net862: профайлер GPU - бэкенд (Tracy D3D11; на D3D12 - нет)
+#elif defined(USE_DX11)
+    TracyD3D11NamedZone(HW.profiler_ctx, gpu_zone, "render_menu", HW.profiler_ctx != nullptr); // net854: nullptr на D3D12
 #endif
     PIX_EVENT(render_menu);
     //	Globals
@@ -379,6 +384,9 @@ void CRender::rp_scene_prepare()
 void CRender::rp_gbuffer()
 {
     auto& dsgraph = get_imm_context();
+#ifdef XR_RENDER_DG
+    Gd3Cull(dsgraph.cmd_list); // net891 (GD3): отбор статики на GPU - до целей G-буфера
+#endif
     const bool split_the_scene_to_minimize_wait = ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE);
 
     //
@@ -408,6 +416,9 @@ void CRender::rp_gbuffer()
         Target->phase_scene_begin();
         dsgraph.render_hud();
         dsgraph.render_graph(0);
+#ifdef XR_RENDER_DG
+        Gd3HizPass2(dsgraph.cmd_list); // net904: Hi-Z проход 2 - закрытое в прошлом кадре, открывшееся в этом
+#endif
         dsgraph.render_lods(true, true);
         if (Details)
             Details->Render(dsgraph.cmd_list);
@@ -427,6 +438,9 @@ void CRender::rp_gbuffer()
                 MarkerEnd();
         }
         dsgraph.render_graph(0);
+#ifdef XR_RENDER_DG
+        Gd3HizPass2(dsgraph.cmd_list); // net904
+#endif
         Target->disable_aniso();
     }
 #ifdef USE_OGL
@@ -927,20 +941,20 @@ void CRender::dg_capture()
         return;
     constexpr u32 res = 64;
     make(g_cap.live, res, "l");
-    ID3D11Resource* dst = dg::rcube_capture_array(dg_rcube_slots(), res);
+    rhi::Resource* dst = dg::rcube_capture_array(dg_rcube_slots(), res);
     if (!dst)
         return;
     float calc_ms = 0.f, draw_ms = 0.f;
     if (dg_capture_face(center, face, &g_cap.live, calc_ms, draw_ms))
     {
-        const UINT sub = D3D11CalcSubresource(0, slot * 6 + face, 1);
+        const UINT sub = 0 + (slot * 6 + face) * 1; // net862: = D3D11CalcSubresource(мип 0, слой, 1 мип) - без d3d11.h
         auto* imm = HW.get_context(CHW::IMM_CTX_ID);
-        imm->CopySubresourceRegion(dst, sub, 0, 0, 0, g_cap.live.a->pSurface, 0, nullptr);
+        dg_copy_region(imm, dst, sub, 0, 0, 0, g_cap.live.a->pSurface, 0, nullptr);
         // net699 (E4.3): нормаль и z грани - для света захвата на GPU
-        if (ID3D11Resource* dn = dg::rcube_capture_array(dg_rcube_slots(), res, 1))
-            imm->CopySubresourceRegion(dn, sub, 0, 0, 0, g_cap.live.n->pSurface, 0, nullptr);
-        if (ID3D11Resource* dz = dg::rcube_capture_array(dg_rcube_slots(), res, 2))
-            imm->CopySubresourceRegion(dz, sub, 0, 0, 0, g_cap.live.z->pSurface, 0, nullptr);
+        if (rhi::Resource* dn = dg::rcube_capture_array(dg_rcube_slots(), res, 1))
+            dg_copy_region(imm, dn, sub, 0, 0, 0, g_cap.live.n->pSurface, 0, nullptr);
+        if (rhi::Resource* dz = dg::rcube_capture_array(dg_rcube_slots(), res, 2))
+            dg_copy_region(imm, dz, sub, 0, 0, 0, g_cap.live.z->pSurface, 0, nullptr);
     }
     dg_rcube_capture_done(slot, face, center); // и без сектора - грань пустая (чёрная), куб не встаёт
     ++g_cap.live_faces;
@@ -956,12 +970,307 @@ void CRender::dg_capture()
 }
 #endif
 
+#ifdef XR_RENDER_DG
+// net939 (FP4.1): запекание импосторов деревьев. Порода (группа FLOD по набору сеток, образец - одна группа уровня)
+// рисуется своими шейдерами G-буфера HQ в 64 кадра полуоктаэдра верхней полусферы (8x8, кадр 32x32, ортопроекция
+// по сфере группы) в цели z (R32F), нормаль (RGBA16), альбедо (RGBA8) - как захват кубов E4 - и копируется в слой
+// атласов fp4_atlas_array. По породе за кадр (в т.ч. под экраном загрузки).
+namespace
+{
+constexpr u32 kFp4Grid = 8, kFp4Frame = 32, kFp4Res = kFp4Grid * kFp4Frame;
+DgCaptureRT g_fp4_rt;
+// net942 (FP4.2): рисование импосторов - шейдер (блендер ниже), квад (индексы QuadIB, вершины - SV_VertexID),
+// атласы как текстуры движка $user$fp4_a/n/z
+ref_shader g_fp4_sh;
+ref_shader g_horizon_sh; // net954 (FP6.2)
+ref_geom g_fp4_geom;
+ref_texture g_fp4_tex[3];
+bool g_fp4_ready = false; // запекание всех пород закончено, поверхности поставлены
+class CBlender_fp4_impostor : public IBlender
+{
+public:
+    CBlender_fp4_impostor() { description.CLS = 0; }
+    virtual LPCSTR getComment() { return "INTERNAL: dg fp4 impostor"; }
+    virtual BOOL canBeDetailed() { return FALSE; }
+    virtual BOOL canBeLMAPped() { return FALSE; }
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        if (C.iElement == 1) // net944 (FP4.3): тень в каскаде - кадр по направлению света, только покрытие
+        {
+            C.r_Pass("dg_fp4_shadow", "dg_fp4_shadow", false, TRUE, TRUE);
+            C.r_dx11Texture("s_fp4_z", "$user$fp4_z");
+            C.r_End();
+            return;
+        }
+        C.r_Pass("dg_fp4_impostor", "dg_fp4_impostor", false, TRUE, TRUE);
+        C.r_dx11Texture("s_fp4_a", "$user$fp4_a");
+        C.r_dx11Texture("s_fp4_n", "$user$fp4_n");
+        C.r_dx11Texture("s_fp4_z", "$user$fp4_z");
+        C.r_End();
+    }
+};
+// полуоктаэдр (Y вверх): e в [-1, 1]^2 -> направление на верхней полусфере
+Fvector fp4_hemi_oct_dir(float ex, float ey)
+{
+    const float x = (ex + ey) * 0.5f, z = (ex - ey) * 0.5f;
+    Fvector v{x, 1.f - _abs(x) - _abs(z), z};
+    v.normalize();
+    return v;
+}
+} // namespace
+
+// net941: снос рендера - цели и атласы импосторов (иначе +31 живой объект Diligent при выходе)
+void fp4_release()
+{
+    g_fp4_rt.z.destroy();
+    g_fp4_rt.n.destroy();
+    g_fp4_rt.a.destroy();
+    g_fp4_rt.zb.destroy();
+    g_fp4_sh.destroy(); // net942
+    g_horizon_sh.destroy(); // net954
+    g_fp4_geom.destroy();
+    for (ref_texture& t : g_fp4_tex)
+    {
+        if (t._get())
+            t->surface_set(nullptr);
+        t.destroy();
+    }
+    g_fp4_ready = false;
+    dg::fp4_atlas_release();
+}
+
+extern float r_ssaDISCARD, r_ssaLOD_A; // r__dsgraph_build.cpp - net946
+
+// net954 (FP6.2): дальний террейн - G-буфер (цвет вершин, нормаль - в uv), блендер ниже
+namespace
+{
+class CBlender_dg_horizon : public IBlender
+{
+public:
+    CBlender_dg_horizon() { description.CLS = 0; }
+    virtual LPCSTR getComment() { return "INTERNAL: dg horizon"; }
+    virtual BOOL canBeDetailed() { return FALSE; }
+    virtual BOOL canBeLMAPped() { return FALSE; }
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("dg_horizon", "dg_horizon", false, TRUE, TRUE);
+        C.r_End();
+    }
+};
+} // namespace
+
+void CRender::HorizonDraw(CBackend& cmd_list)
+{
+    if (!ps_dg_horizon || !horizon_geom._get() || !horizon_tris)
+        return;
+    if (!g_horizon_sh._get())
+    {
+        CBlender_dg_horizon b;
+        g_horizon_sh.create(&b, "dg_horizon");
+        Msg("%s [FP6.2] horizon shader %s", g_horizon_sh._get() ? "*" : "!", g_horizon_sh._get() ? "ready" : "failed");
+    }
+    if (!g_horizon_sh._get() || !g_horizon_sh->E[0]._get())
+        return;
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_Element(g_horizon_sh->E[0]);
+    cmd_list.set_Geometry(horizon_geom);
+    cmd_list.set_CullMode(CULL_NONE);
+    cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, horizon_verts, 0, horizon_tris);
+    cmd_list.set_CullMode(CULL_CCW);
+}
+
+// net942 (FP4.2): импосторы включены - группы залиты, все породы запечены, GD5 рисует деревья G-буфера
+bool CRender::fp4_on() const
+{
+    return ps_dg_fp4 > 0 && g_fp4_ready && fp4_group_count && !fp4_species.empty() &&
+        fp4_next >= fp4_species.size() && gd5_main_on();
+}
+
+// net942 (FP4.2): один косвенный вызов - квад на группу из списка отбора cs_gd5_cull (вид 0);
+// net944 (FP4.3): region 1..4 - каскад солнца, элемент 1 (тень)
+void CRender::Fp4Draw(CBackend& cmd_list, u32 region)
+{
+    if (!fp4_on())
+        return;
+    Diligent::IBuffer* args = nullptr;
+    Diligent::IBufferView* list = nullptr;
+    Diligent::IBufferView* groups = nullptr;
+    u32 per_region = 0;
+    if (region > 4 || !dg::fp4_draw_info(args, list, groups, per_region))
+        return;
+    if (!g_fp4_sh._get())
+    {
+        if (region) // net944: каскады могут рисоваться не на главном потоке - шейдер создаёт G-буфер
+            return;
+        CBlender_fp4_impostor b;
+        g_fp4_sh.create(&b, "dg_fp4_impostor");
+        g_fp4_geom.create(FVF::F_V, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+        Msg("%s [FP4.2] impostor shader %s", g_fp4_sh._get() ? "*" : "!", g_fp4_sh._get() ? "ready" : "failed");
+    }
+    const u32 el = region ? 1 : 0;
+    if (!g_fp4_sh._get() || !g_fp4_sh->E[el]._get() || !g_fp4_geom._get())
+        return;
+    static const shared_str s_dg_fp4("dg_fp4");
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_Element(g_fp4_sh->E[el]);
+    // net946: x - начало области списка, y - полоса перехода, z - r_ssaDISCARD, w - r_ssaLOD_A (проявление дизерингом)
+    cmd_list.set_c(s_dg_fp4, Fvector4{float(region * per_region), std::max(ps_dg_fp4_band, 1.f), r_ssaDISCARD, r_ssaLOD_A});
+    cmd_list.set_Geometry(g_fp4_geom);
+    cmd_list.set_CullMode(CULL_NONE);
+    cmd_list.RenderIndirectDG(args, region * 20, list, groups);
+    cmd_list.set_CullMode(CULL_CCW);
+    if (frame_census::enabled())
+        frame_census::add_count("trees", region ? "fp4_shadow_draws" : "fp4_draws", 1);
+}
+
+void CRender::fp4_bake()
+{
+    if (ps_dg_fp4 <= 0 || !RHost().HasLevel() || fp4_species.empty() || fp4_next >= fp4_species.size())
+        return;
+    if (!g_fp4_rt.z._get())
+    {
+        g_fp4_rt.res = kFp4Res;
+        g_fp4_rt.z.create("$user$dg_fp4_z", kFp4Res, kFp4Res, D3DFMT_R32F);
+        g_fp4_rt.n.create("$user$dg_fp4_n", kFp4Res, kFp4Res, D3DFMT_A16B16G16R16);
+        g_fp4_rt.a.create("$user$dg_fp4_a", kFp4Res, kFp4Res, D3DFMT_A8R8G8B8);
+        g_fp4_rt.zb.create("$user$dg_fp4_zb", kFp4Res, kFp4Res, D3DFMT_D24S8);
+    }
+    const u32 slices = u32(fp4_species.size());
+    rhi::Resource* dst[3] = {dg::fp4_atlas_array(slices, kFp4Res, 0), dg::fp4_atlas_array(slices, kFp4Res, 1),
+        dg::fp4_atlas_array(slices, kFp4Res, 2)};
+    if (!dst[0] || !dst[1] || !dst[2])
+    {
+        fp4_next = slices; // не вышло - не пытаться каждый кадр
+        return;
+    }
+    CTimer t;
+    t.Start();
+    if (fp4_next == 0)
+        g_fp4_ready = false; // net942: новый уровень - импосторы до конца запекания выключены
+    const u32 si = fp4_next++;
+    const Fp4Species& S = fp4_species[si];
+    const u32 id = alloc_context();
+    if (id == R_dsgraph_structure::INVALID_CONTEXT_ID)
+    {
+        --fp4_next;
+        static u32 s_fail = 0; // net940
+        if (s_fail++ % 300 == 0)
+            Msg("! [FP4.1] species %u: no free render context (%u times)", fp4_next, s_fail);
+        return;
+    }
+    auto& ds = get_context(id);
+    auto& cl = ds.cmd_list;
+    DgCaptureRT& rt = g_fp4_rt;
+    Target->u_setrt(cl, rt.z, rt.n, rt.a, rt.zb->pZRT[cl.context_id]);
+    cl.ClearRT(rt.z->pRT, {0.f, 0.f, 0.f, 0.f});
+    cl.ClearRT(rt.n->pRT, {0.f, 0.f, 0.f, 0.f});
+    cl.ClearRT(rt.a->pRT, {0.f, 0.f, 0.f, 0.f});
+    cl.ClearZB(rt.zb, 1.f, 0);
+    cl.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+    cl.set_CullMode(CULL_NONE); // листва - двусторонние карточки
+    cl.set_ColorWriteEnable();
+    cl.set_xform_world(Fidentity);
+    const float R = std::max(S.sphere.R, 0.5f);
+    u32 draws = 0;
+    for (u32 j = 0; j < kFp4Grid; ++j)
+        for (u32 i = 0; i < kFp4Grid; ++i)
+        {
+            const float ex = (float(i) + 0.5f) / kFp4Grid * 2.f - 1.f;
+            const float ey = (float(j) + 0.5f) / kFp4Grid * 2.f - 1.f;
+            const Fvector dir = fp4_hemi_oct_dir(ex, ey); // от центра к камере
+            Fvector cam, look;
+            cam.mad(S.sphere.P, dir, R * 3.f);
+            look.invert(dir);
+            const Fvector up = _abs(dir.y) > 0.99f ? Fvector{0.f, 0.f, 1.f} : Fvector{0.f, 1.f, 0.f};
+            Fmatrix view, proj;
+            view.build_camera_dir(cam, look, up);
+            proj.build_projection_ortho(R * 2.f, R * 2.f, R * 1.f, R * 5.f);
+            cl.SetViewport({float(i * kFp4Frame), float(j * kFp4Frame), float(kFp4Frame), float(kFp4Frame), 0.f, 1.f});
+            cl.set_xform_view(view);
+            cl.set_xform_project(proj);
+            for (dxRender_Visual* v : S.pieces)
+            {
+                const ShaderElement* E = v->shader ? v->shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
+                if (!E)
+                    continue;
+                for (u32 p = 0; p < E->passes.size(); ++p)
+                {
+                    cl.set_Element(v->shader->E[SE_R2_NORMAL_HQ], p);
+                    v->Render(cl, 1.f, false);
+                    ++draws;
+                }
+            }
+        }
+    cl.submit();
+    release_context(id);
+    auto& imm = get_imm_context().cmd_list;
+    imm.Invalidate();
+    imm.set_xform_world(Fidentity);
+    imm.set_xform_view(RHost().View().mView);
+    imm.set_xform_project(RHost().View().mProject);
+    auto* ictx = HW.get_context(CHW::IMM_CTX_ID);
+    dg_copy_region(ictx, dst[0], si, 0, 0, 0, rt.a->pSurface, 0, nullptr);
+    dg_copy_region(ictx, dst[1], si, 0, 0, 0, rt.n->pSurface, 0, nullptr);
+    dg_copy_region(ictx, dst[2], si, 0, 0, 0, rt.z->pSurface, 0, nullptr);
+    fp4_ms += t.GetElapsed_sec() * 1000.f;
+    if (ps_dg_fp4_dump >= 0 && u32(ps_dg_fp4_dump) == si)
+    {
+        string_path dir;
+        FS.update_path(dir, "$app_data_root$", "captures\\", false);
+        VerifyPath(dir);
+        const auto save = [&](CRT& c, pcstr tag) {
+            xr_vector<u16> px;
+            u32 w = 0, h = 0;
+            if (!step_read_rt(c, px, w, h))
+                return;
+            string_path fn;
+            xr_sprintf(fn, "%sfp4_%u_%s.raw", dir, si, tag);
+            if (FILE* fp = fopen(fn, "wb"))
+            {
+                fwrite(&w, 4, 1, fp);
+                fwrite(&h, 4, 1, fp);
+                fwrite(px.data(), 2, px.size(), fp);
+                fclose(fp);
+            }
+        };
+        save(*rt.z, "z");
+        save(*rt.n, "n");
+        save(*rt.a, "a");
+        Msg("* [FP4.1] species %u dumped to captures (fp4_%u_*.raw), %u pieces, radius %.1f m", si, si,
+            u32(S.pieces.size()), S.sphere.R);
+    }
+    Msg("* [FP4.1] species %u/%u baked: %u pieces, %u trees, radius %.1f m, %u draws", si + 1, slices,
+        u32(S.pieces.size()), S.trees, S.sphere.R, draws); // net940: ход запекания
+    if (fp4_next >= slices) // net942: атласы - текстурам движка, импосторы включаются
+    {
+        static const pcstr names[3] = {"$user$fp4_a", "$user$fp4_n", "$user$fp4_z"};
+        g_fp4_ready = true;
+        for (u32 k = 0; k < 3; ++k)
+        {
+            if (!g_fp4_tex[k]._get())
+                g_fp4_tex[k].create(names[k]);
+            if (g_fp4_tex[k]._get())
+                g_fp4_tex[k]->surface_set(static_cast<ID3DBaseTexture*>(dst[k]));
+            else
+                g_fp4_ready = false;
+        }
+    }
+    if (fp4_next >= slices)
+        Msg("* [FP4.1] impostors baked: %u species, atlas %ux%u (8x8 frames of %u px), 3 layers x %u slices, %.1f ms total",
+            slices, kFp4Res, kFp4Res, kFp4Frame, slices, fp4_ms);
+    (void)draws;
+}
+#endif
+
 // дождь: карта теней от дождя (отсечение шло параллельно)
 void CRender::rp_rain_sync()
 {
     r_rain.sync();
 #ifdef XR_RENDER_DG
     dg_capture(); // net694
+    fp4_bake(); // net939 (FP4.1)
 #endif
 }
 
@@ -1077,8 +1386,10 @@ void CRender::rp_combine()
 void CRender::Render()
 {
     ZoneScoped;
-#if defined(USE_DX11)
-    TracyD3D11Zone(HW.profiler_ctx, "Render");
+#if defined(XR_RENDER_DG)
+    DG_GPU_ZONE(gpu_zone, "Render"); // net862: профайлер GPU - бэкенд (Tracy D3D11; на D3D12 - нет)
+#elif defined(USE_DX11)
+    TracyD3D11NamedZone(HW.profiler_ctx, gpu_zone, "Render", HW.profiler_ctx != nullptr); // net854: nullptr на D3D12
 #endif
     PIX_EVENT(CRender_Render);
 
@@ -1493,25 +1804,23 @@ void CRender::AfterWorldRender() {}
 // net785 (A3.4b): шторка «классика | новый» на одном кадре
 namespace
 {
-ID3D11Texture2D* compare_backbuffer(CRenderTarget& target)
+rhi::Texture2D* compare_backbuffer(CRenderTarget& target)
 {
     if (HW.CurrentBackBuffer >= target.rt_Base.size() || !target.rt_Base[HW.CurrentBackBuffer])
         return nullptr;
     CRT& rt = *target.rt_Base[HW.CurrentBackBuffer];
-    ID3DResource* resource = nullptr;
+    rhi::Resource* resource = nullptr;
     if (rt.pSurface)
     {
         resource = rt.pSurface;
         resource->AddRef();
     }
     else if (rt.pRT)
-        rt.pRT->GetResource(&resource);
+        resource = rhi::view_resource(rt.pRT); // net835
     if (!resource)
         return nullptr;
-    ID3D11Texture2D* tex = nullptr;
-    resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&tex));
-    _RELEASE(resource);
-    return tex;
+    // net846: ресурс цели - 2D-текстура (ссылка вызывающего переходит к ней), без QueryInterface
+    return static_cast<rhi::Texture2D*>(resource);
 }
 } // namespace
 
@@ -1570,19 +1879,19 @@ void CRender::compare_frame()
 {
     if (!m_cmp.state || !Target)
         return;
-    ID3D11Texture2D* back = compare_backbuffer(*Target);
+    rhi::Texture2D* back = compare_backbuffer(*Target);
     if (!back)
         return;
-    D3D11_TEXTURE2D_DESC desc;
-    back->GetDesc(&desc);
-    ID3D11DeviceContext* ctx = HW.get_context(CHW::IMM_CTX_ID);
+    D3D_TEXTURE2D_DESC desc{};
+    rhi::tex2d_desc(back, desc); // net835
+    rhi::Context* ctx = HW.get_context(CHW::IMM_CTX_ID);
 
-    const auto make = [&](ID3D11Texture2D*& out) {
-        D3D11_TEXTURE2D_DESC d = desc;
+    const auto make = [&](rhi::Texture2D*& out) {
+        D3D_TEXTURE2D_DESC d = desc;
         d.BindFlags = 0;
         d.CPUAccessFlags = 0;
         d.MiscFlags = 0;
-        d.Usage = D3D11_USAGE_DEFAULT;
+        d.Usage = D3D_USAGE_DEFAULT;
         d.MipLevels = 1;
         d.ArraySize = 1;
         return SUCCEEDED(CreateTexture2D(d, nullptr, &out));
@@ -1599,7 +1908,7 @@ void CRender::compare_frame()
         }
         else
         {
-            ctx->CopyResource(m_cmp.img[0], back);
+            dg_copy_resource(ctx, m_cmp.img[0], back);
             m_cmp.w = desc.Width;
             m_cmp.h = desc.Height;
             m_cmp.state = 2;
@@ -1621,7 +1930,7 @@ void CRender::compare_frame()
         }
         else
         {
-            ctx->CopyResource(m_cmp.img[1], back);
+            dg_copy_resource(ctx, m_cmp.img[1], back);
             // полоса: 2 px белого (8-битные форматы итога; у прочих - без полосы)
             const u32 bpp = (desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
                                 desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
@@ -1629,17 +1938,17 @@ void CRender::compare_frame()
             if (bpp)
             {
                 xr_vector<u8> white(size_t(2) * desc.Height * bpp, 0xFF);
-                D3D11_TEXTURE2D_DESC d = desc;
+                D3D_TEXTURE2D_DESC d = desc;
                 d.Width = 2;
                 d.BindFlags = 0;
                 d.CPUAccessFlags = 0;
                 d.MiscFlags = 0;
-                d.Usage = D3D11_USAGE_DEFAULT;
+                d.Usage = D3D_USAGE_DEFAULT;
                 d.MipLevels = 1;
                 d.ArraySize = 1;
                 d.SampleDesc.Count = 1;
                 d.SampleDesc.Quality = 0;
-                D3D11_SUBRESOURCE_DATA init{ white.data(), 2 * bpp, 0 };
+                D3D_SUBRESOURCE_DATA init{ white.data(), 2 * bpp, 0 };
                 if (desc.SampleDesc.Count == 1)
                     CreateTexture2D(d, &init, &m_cmp.bar);
             }
@@ -1662,18 +1971,18 @@ void CRender::compare_frame()
             const u32 x = u32(std::clamp(ps_r_compare_split, 0.f, 1.f) * float(m_cmp.w));
             if (x > 0)
             {
-                const D3D11_BOX left{ 0, 0, 0, x, m_cmp.h, 1 };
-                ctx->CopySubresourceRegion(back, 0, 0, 0, 0, m_cmp.img[0], 0, &left);
+                const D3D_BOX left{ 0, 0, 0, x, m_cmp.h, 1 };
+                dg_copy_region(ctx, back, 0, 0, 0, 0, m_cmp.img[0], 0, &left);
             }
             if (x < m_cmp.w)
             {
-                const D3D11_BOX right{ x, 0, 0, m_cmp.w, m_cmp.h, 1 };
-                ctx->CopySubresourceRegion(back, 0, x, 0, 0, m_cmp.img[1], 0, &right);
+                const D3D_BOX right{ x, 0, 0, m_cmp.w, m_cmp.h, 1 };
+                dg_copy_region(ctx, back, 0, x, 0, 0, m_cmp.img[1], 0, &right);
             }
             if (m_cmp.bar && x >= 1 && x + 1 <= m_cmp.w)
             {
-                const D3D11_BOX bar{ 0, 0, 0, 2, m_cmp.h, 1 };
-                ctx->CopySubresourceRegion(back, 0, x - 1, 0, 0, m_cmp.bar, 0, &bar);
+                const D3D_BOX bar{ 0, 0, 0, 2, m_cmp.h, 1 };
+                dg_copy_region(ctx, back, 0, x - 1, 0, 0, m_cmp.bar, 0, &bar);
             }
         }
     }

@@ -55,7 +55,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
     case RM_SINGLE_HQ:
     {
         // net451: тело от первого лица - кусок на скрытой кости (голова, рука) не рисуем
-        if (cmd_list.body_hide)
+        if (cmd_list.body_hide && static_cast<const dxRender_Visual*>(Parent) == cmd_list.body_hide_owner) // net917
         {
             const CKinematics::BodyHide& bh = Parent->body_hide(cmd_list.body_hide & 0x7F); // net464: 0x80 - режим среза
             if (bh.ok && RMS_boneid < 64 && ((bh.mask >> RMS_boneid) & 1))
@@ -100,7 +100,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
         // срез без «конуса» к точке корня (сведение в точку тянуло пояс/куртку шипами к позвонку)
         const bool cut = (cmd_list.body_hide & 0x80) != 0;
         constexpr float qnan = std::numeric_limits<float>::quiet_NaN();
-        if (cmd_list.body_hide)
+        if (cmd_list.body_hide && static_cast<const dxRender_Visual*>(Parent) == cmd_list.body_hide_owner) // net917
         {
             hide = &Parent->body_hide(cmd_list.body_hide & 0x7F);
             if (!hide->ok)

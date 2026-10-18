@@ -409,6 +409,7 @@ target_link_libraries(xrRender_GL
     PRIVATE
     xrCDB
     xrCore
+    xrResources # net911
     xrAnimation # net231
     xrMaterialSystem
     xrParticles

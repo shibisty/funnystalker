@@ -353,6 +353,9 @@ public:
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
     // net628: есть ли эффект/группа частиц (model_CreateParticles на несуществующем - R_ASSERT)
     virtual bool model_ParticlesExist(pcstr /*name*/) { return true; }
+    // net934 (RS4.1): заказать сборку базовой модели на фоне; true - уже готова (model_Create только скопирует),
+    // false - собирается. Рендеры без фоновой сборки - всегда true (модель соберётся в model_Create, как было).
+    virtual bool model_AsyncReady(pcstr /*name*/) { return true; }
     // virtual IRender_DetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderDetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderVisual* model_Create (pcstr name, IReader* data=0) = 0;

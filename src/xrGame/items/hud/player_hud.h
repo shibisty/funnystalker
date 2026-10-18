@@ -170,6 +170,20 @@ private:
     xr_vector<u16> m_ancors;
     attachable_hud_item* m_attached_items[2]{};
     xr_unordered_map<shared_str, attachable_hud_item*> m_pool;
+    // net921 (RS2/RS4): худ-модели вещей актёра - заранее, а не при смене оружия: первый кадр - все разом (он и так
+    // долгий), дальше подобранные - по одной не чаще раза в 15 кадров. Пока модели не грузятся фоном (RS4) - это
+    // переносит разбор модели из момента смены оружия
+    bool m_precache_burst_done{};
+    u32 m_precache_frame{};
+    void precache_tick();
+
+public:
+    bool precache_now(const shared_str& sect); // net931: создать худ-предмет сразу (под экраном загрузки)
+
+private:
 };
 
 extern player_hud* g_player_hud;
+// net922: худ-предмет секции заранее (главный поток; разбор - в precache_tick по одному). Оружие НПС тоже грузит
+// худ-модель: длительность анимации от третьего лица берётся из неё (CHudItem::PlayHUDMotion_noCB → motion_length)
+void hud_precache_request(const shared_str& hud_sect);

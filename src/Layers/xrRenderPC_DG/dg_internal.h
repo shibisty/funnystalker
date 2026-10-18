@@ -6,9 +6,14 @@ namespace Diligent
 struct IRenderDevice;
 struct IDeviceContext;
 struct IShader;
+struct ISampler;
+struct IDeviceObject; // net824
+struct ISwapChain; // net852
 }
 struct ID3D11DeviceChild;
 struct ID3D11DeviceContext; // net813
+struct ID3D12Device; // net852
+struct ID3D11SamplerState;
 #include <cstdint>
 
 namespace xray::render::dg
@@ -18,17 +23,32 @@ class BufferRegistry;
 
 [[nodiscard]] Diligent::IRenderDevice* diligent_device(); // nullptr - не подключён
 [[nodiscard]] Diligent::IDeviceContext* diligent_context();
-// net813: контекст Diligent за родным контекстом движка (немедленный или отложенный); nullptr - нет
-[[nodiscard]] Diligent::IDeviceContext* diligent_context_for(ID3D11DeviceContext* native);
+// net816: номер контекста (0 - немедленный, дальше отложенные) или -1; net848: контекст движка - сам контекст Diligent
+[[nodiscard]] int diligent_context_index(Diligent::IDeviceContext* ctx);
+// net851 (A3.5.4.4b): бэкенд Diligent - D3D11. Переходы состояний ресурсов на пути движка: D3D11 - не нужны (NONE),
+// D3D12/Vulkan - TRANSITION (Diligent отслеживает состояния)
+[[nodiscard]] bool api_d3d11();
+// net851: область вывода и обрезка контекста движка (последние pso_set_viewport/scissor) - заново
+void pso_raster_restore(Diligent::IDeviceContext* ctx);
+// net852: родное устройство D3D12 (только бэкенд D3D12: возможности, форматы); без ссылки, иначе nullptr
+[[nodiscard]] ID3D12Device* native_device12();
+// net852: цепочка обмена Diligent своего API (окна ImGui); со ссылкой
+[[nodiscard]] Diligent::ISwapChain* new_swapchain(void* hwnd, unsigned width, unsigned height, bool fullscreen);
 [[nodiscard]] TextureRegistry* texture_registry(); // nullptr - -dg_native_textures
+[[nodiscard]] BufferRegistry* buffer_registry(); // net814; nullptr - -dg_native_buffers
 // Отпустить объекты проходов (PSO, SRB, буферы) - перед отпусканием устройства Diligent
 void passes_release();
 
 // net805 (A3.5.2.1, dg_pso.cpp): теневой кэш PSO
 std::uint16_t tex_format_from_dxgi(int dxgi); // dg_textures.cpp: TEXTURE_FORMAT, 0 - не знаем
-// шейдер, созданный Diligent (create_shader): объект Diligent держится, пока движок держит родной
-void pso_register_shader(ID3D11DeviceChild* native, Diligent::IShader* shader);
-void pso_frame_end(); // снять шейдеры, отпущенные движком, и PSO с ними (часть реестра за кадр)
+// net844: движок отпустил шейдер (rhi::release) - ссылка переходит сюда; в конце кадра PSO с ним снимаются, ссылка
+// отпускается (адрес не достанется новому шейдеру, пока в кэше есть PSO с ключом на нём)
+void pso_release_shader(Diligent::IShader* shader);
+void pso_frame_end(); // снять шейдеры, отпущенные движком, и PSO с ними
 void pso_release(); // до отпускания устройства Diligent
 void pso_log(); // dg_resources
+void pso_draw_init(); // net823: рисование через Diligent - с подключением устройства (net850: только так)
+// net877: состояние контекста (PSO, ресурсы, их состояния, буферы) меняли мимо пути вызова рисования движка -
+// повторы PSO / буферов / SRB у следующего вызова не пропускать. Зовут проходы DG, ImGui, сдача и сброс контекстов
+void state_foreign();
 } // namespace xray::render::dg

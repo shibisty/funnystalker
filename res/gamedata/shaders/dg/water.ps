@@ -163,12 +163,13 @@ float dg_caustics( float2 p, float t )
 ////////////////////////////////////////////////////////////////////////////////
 // Pixel
 
-#ifdef GBUFFER_OPTIMIZATION
-float4 main( vf I, float4 pos2d : SV_Position ) : SV_Target
-#else
+// net856: позиция пикселя - из I.hpos (SV_Position уже во входе vf; второй параметр с тем же семантиком fxc
+// пропускал, DXC отвергает: "overlapping semantic index")
 float4 main( vf I ) : SV_Target
-#endif
 {
+#ifdef GBUFFER_OPTIMIZATION
+	float4 pos2d = I.hpos;
+#endif
 //	float4	base	= tex2D (s_base,I.tbase);
 //	float3	n0	= tex2D (s_nmap,I.tnorm0);
 //	float3	n1	= tex2D (s_nmap,I.tnorm1);

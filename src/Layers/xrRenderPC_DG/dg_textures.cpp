@@ -12,23 +12,19 @@
 #include "RefCntAutoPtr.hpp"
 
 #include "dg_textures.h"
+#include "Layers/xrRender/RhiResourceDesc.h" // net858
 
 #include <algorithm>
 #include <mutex>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <unordered_set>
 
 namespace xray::render::dg
 {
 namespace
 {
-// Текущее число ссылок (внешних) - AddRef/Release атомарны
-ULONG refs(IUnknown* u)
-{
-    u->AddRef();
-    return u->Release();
-}
 
 // net791: форматы целей кадра движка (dx11TextureUtils::ConvertTextureFormat и глубина CRT::create)
 Diligent::TEXTURE_FORMAT to_tex_format(DXGI_FORMAT f)
@@ -96,96 +92,51 @@ Diligent::TEXTURE_FORMAT to_tex_format(DXGI_FORMAT f)
 // net805 (A3.5.2.1): формат цели/глубины для PSO (dg_pso.cpp)
 std::uint16_t tex_format_from_dxgi(int dxgi) { return static_cast<std::uint16_t>(to_tex_format(static_cast<DXGI_FORMAT>(dxgi))); }
 
+namespace
+{
+// net847 (A3.5.4.3e2): формат DXGI по формату Diligent - обратная таблица to_tex_format (движку описания - в виде D3D11)
+std::uint32_t dxgi_of(Diligent::TEXTURE_FORMAT f)
+{
+    static std::uint32_t table[256]{};
+    static const bool built = [] {
+        for (int d = 1; d < 200; ++d)
+        {
+            const Diligent::TEXTURE_FORMAT t = to_tex_format(static_cast<DXGI_FORMAT>(d));
+            if (t != Diligent::TEX_FORMAT_UNKNOWN && unsigned(t) < 256 && !table[t])
+                table[t] = std::uint32_t(d);
+        }
+        return true;
+    }();
+    (void)built;
+    return unsigned(f) < 256 ? table[f] : 0u;
+}
+} // namespace
+
 struct TextureRegistry::Impl
 {
-    struct Entry
-    {
-        Diligent::RefCntAutoPtr<Diligent::ITexture> texture;
-        ID3D11Resource* native{};
-        ULONG own{}; // ссылок на родную текстуру у самого Diligent (текстура и её виды по умолчанию)
-    };
-    Diligent::RefCntAutoPtr<Diligent::IRenderDeviceD3D11> device;
-    // текстуры грузятся и из потоков загрузки; sweep() - главный поток
-    mutable std::mutex lock;
-    std::vector<Entry> entries;
-    std::unordered_map<ID3D11Resource*, std::size_t> index;
-    std::size_t cursor{};
+    Diligent::RefCntAutoPtr<Diligent::IRenderDevice> device;
+    mutable std::mutex lock; // счётчики: текстуры создаются и из потоков загрузки
     TextureStats stats;
-
-    // убрать запись i (последняя - на её место); обёртку отдать вызывающему
-    Diligent::RefCntAutoPtr<Diligent::ITexture> remove(std::size_t i)
-    {
-        Diligent::RefCntAutoPtr<Diligent::ITexture> t = std::move(entries[i].texture);
-        index.erase(entries[i].native);
-        if (i + 1 != entries.size())
-        {
-            entries[i] = std::move(entries.back());
-            index[entries[i].native] = i;
-        }
-        entries.pop_back();
-        return t;
-    }
 };
 
 TextureRegistry::TextureRegistry(Diligent::IRenderDevice* device) : m(std::make_unique<Impl>())
 {
-    m->device = Diligent::RefCntAutoPtr<Diligent::IRenderDeviceD3D11>(device, Diligent::IID_RenderDeviceD3D11);
+    m->device = device;
 }
 
-TextureRegistry::~TextureRegistry() { clear(); }
+TextureRegistry::~TextureRegistry() = default;
 
-bool TextureRegistry::wrap(ID3D11Resource* native)
+Diligent::ITexture* TextureRegistry::adopt(Diligent::ITexture* texture)
 {
-    if (!m->device || !native)
-        return false;
+    if (texture)
     {
         std::lock_guard<std::mutex> guard(m->lock);
-        if (m->index.count(native))
-        {
-            ++m->stats.repeated;
-            return true;
-        }
+        ++m->stats.adopted;
     }
-    using namespace Diligent;
-    const ULONG before = refs(native);
-    D3D11_RESOURCE_DIMENSION dim = D3D11_RESOURCE_DIMENSION_UNKNOWN;
-    native->GetType(&dim);
-    RefCntAutoPtr<ITexture> texture;
-    // интерфейсы текстур D3D11 наследуют ID3D11Resource - тот же объект, без QueryInterface (не трогает счётчик)
-    switch (dim)
-    {
-    case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-        m->device->CreateTexture1DFromD3DResource(static_cast<ID3D11Texture1D*>(native), RESOURCE_STATE_UNDEFINED, &texture);
-        break;
-    case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-        m->device->CreateTexture2DFromD3DResource(static_cast<ID3D11Texture2D*>(native), RESOURCE_STATE_UNDEFINED, &texture);
-        break;
-    case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-        m->device->CreateTexture3DFromD3DResource(static_cast<ID3D11Texture3D*>(native), RESOURCE_STATE_UNDEFINED, &texture);
-        break;
-    default: break;
-    }
-    const ULONG after = refs(native);
-    std::lock_guard<std::mutex> guard(m->lock);
-    // Diligent обязан держать текстуру; иначе не по чему судить, отпустил ли её движок
-    if (!texture || after <= before)
-    {
-        ++m->stats.failed;
-        return false;
-    }
-    if (m->index.count(native)) // другой поток успел раньше
-    {
-        ++m->stats.repeated;
-        return true;
-    }
-    m->index[native] = m->entries.size();
-    m->entries.push_back({std::move(texture), native, after - before});
-    ++m->stats.wrapped;
-    ++m->stats.alive;
-    return true;
+    return texture;
 }
 
-ID3D11Texture2D* TextureRegistry::create2d(const D3D11_TEXTURE2D_DESC& d, const char* name)
+Diligent::ITexture* TextureRegistry::create2d(const xray::render::rhi::Texture2DDesc& d, const char* name) // net858
 {
     TextureCreate tc;
     tc.dimension = 2;
@@ -200,18 +151,18 @@ ID3D11Texture2D* TextureRegistry::create2d(const D3D11_TEXTURE2D_DESC& d, const 
     tc.bind = d.BindFlags;
     tc.cpu_access = d.CPUAccessFlags;
     tc.misc = d.MiscFlags;
-    return static_cast<ID3D11Texture2D*>(create(tc, name));
+    return create(tc, name);
 }
 
-ID3D11Resource* TextureRegistry::create(const TextureCreate& c, const char* name)
+Diligent::ITexture* TextureRegistry::create(const TextureCreate& c, const char* name)
 {
     using namespace Diligent;
     const TEXTURE_FORMAT format = to_tex_format(static_cast<DXGI_FORMAT>(c.dxgi_format));
-    const bool cube = (c.misc & D3D11_RESOURCE_MISC_TEXTURECUBE) != 0;
+    const bool cube = (c.misc & xray::render::rhi::RESOURCE_MISC_TEXTURECUBE) != 0;
     // прочие флаги (GENERATE_MIPS, SHARED…), качество MSAA с особым шаблоном, незнакомый формат - движок сам
     const bool ok = m->device && format != TEX_FORMAT_UNKNOWN && c.quality == 0 &&
-        (c.misc & ~std::uint32_t(D3D11_RESOURCE_MISC_TEXTURECUBE)) == 0 && (!cube || c.array_size % 6 == 0) &&
-        c.mip_levels > 0 && (c.usage != D3D11_USAGE_IMMUTABLE || c.subs);
+        (c.misc & ~std::uint32_t(xray::render::rhi::RESOURCE_MISC_TEXTURECUBE)) == 0 && (!cube || c.array_size % 6 == 0) &&
+        c.mip_levels > 0 && (c.usage != xray::render::rhi::USAGE_IMMUTABLE || c.subs);
     if (!ok)
     {
         std::lock_guard<std::mutex> guard(m->lock);
@@ -240,24 +191,24 @@ ID3D11Resource* TextureRegistry::create(const TextureCreate& c, const char* name
     td.SampleCount = c.samples ? c.samples : 1;
     switch (c.usage)
     {
-    case D3D11_USAGE_IMMUTABLE: td.Usage = USAGE_IMMUTABLE; break;
-    case D3D11_USAGE_DYNAMIC: td.Usage = USAGE_DYNAMIC; break;
-    case D3D11_USAGE_STAGING: td.Usage = USAGE_STAGING; break;
+    case xray::render::rhi::USAGE_IMMUTABLE: td.Usage = USAGE_IMMUTABLE; break;
+    case xray::render::rhi::USAGE_DYNAMIC: td.Usage = USAGE_DYNAMIC; break;
+    case xray::render::rhi::USAGE_STAGING: td.Usage = USAGE_STAGING; break;
     default: td.Usage = USAGE_DEFAULT; break;
     }
     td.BindFlags = BIND_NONE;
-    if (c.bind & D3D11_BIND_SHADER_RESOURCE)
+    if (c.bind & xray::render::rhi::BIND_SHADER_RESOURCE)
         td.BindFlags |= BIND_SHADER_RESOURCE;
-    if (c.bind & D3D11_BIND_RENDER_TARGET)
+    if (c.bind & xray::render::rhi::BIND_RENDER_TARGET)
         td.BindFlags |= BIND_RENDER_TARGET;
-    if (c.bind & D3D11_BIND_DEPTH_STENCIL)
+    if (c.bind & xray::render::rhi::BIND_DEPTH_STENCIL)
         td.BindFlags |= BIND_DEPTH_STENCIL;
-    if (c.bind & D3D11_BIND_UNORDERED_ACCESS)
+    if (c.bind & xray::render::rhi::BIND_UNORDERED_ACCESS)
         td.BindFlags |= BIND_UNORDERED_ACCESS;
     td.CPUAccessFlags = CPU_ACCESS_NONE;
-    if (c.cpu_access & D3D11_CPU_ACCESS_WRITE)
+    if (c.cpu_access & xray::render::rhi::CPU_ACCESS_WRITE)
         td.CPUAccessFlags |= CPU_ACCESS_WRITE;
-    if (c.cpu_access & D3D11_CPU_ACCESS_READ)
+    if (c.cpu_access & xray::render::rhi::CPU_ACCESS_READ)
         td.CPUAccessFlags |= CPU_ACCESS_READ;
     std::vector<TextureSubResData> subs;
     TextureData data;
@@ -276,25 +227,17 @@ ID3D11Resource* TextureRegistry::create(const TextureCreate& c, const char* name
     }
     RefCntAutoPtr<ITexture> texture;
     m->device->CreateTexture(td, c.subs ? &data : nullptr, &texture);
-    RefCntAutoPtr<ITextureD3D11> t11(texture, IID_TextureD3D11);
-    ID3D11Resource* native = t11 ? t11->GetD3D11Texture() : nullptr;
     std::lock_guard<std::mutex> guard(m->lock);
-    if (!native)
+    if (!texture)
     {
         ++m->stats.create_failed;
         return nullptr;
     }
-    // доля Diligent (текстура и её виды по умолчанию) - до ссылки движка; ниже неё - движок отпустил
-    const ULONG own = refs(native);
-    native->AddRef();
-    m->index[native] = m->entries.size();
-    m->entries.push_back({std::move(texture), native, own});
     ++m->stats.created;
-    ++m->stats.alive;
-    return native;
+    return texture.Detach(); // net847: ссылка движка (rhi::Texture)
 }
 
-ID3D11Resource* TextureRegistry::create_immutable(const TextureInit& init, const char* name)
+Diligent::ITexture* TextureRegistry::create_immutable(const TextureInit& init, const char* name)
 {
     using namespace Diligent;
     const TEXTURE_FORMAT format = to_tex_format(static_cast<DXGI_FORMAT>(init.dxgi_format));
@@ -334,27 +277,19 @@ ID3D11Resource* TextureRegistry::create_immutable(const TextureInit& init, const
     TextureData data{subs.data(), count};
     RefCntAutoPtr<ITexture> texture;
     m->device->CreateTexture(td, &data, &texture);
-    RefCntAutoPtr<ITextureD3D11> t11(texture, IID_TextureD3D11);
-    ID3D11Resource* native = t11 ? t11->GetD3D11Texture() : nullptr;
     std::lock_guard<std::mutex> guard(m->lock);
-    if (!native)
+    if (!texture)
     {
         ++m->stats.load_failed;
         return nullptr;
     }
-    const ULONG own = refs(native);
-    native->AddRef();
-    m->index[native] = m->entries.size();
-    m->entries.push_back({std::move(texture), native, own});
     ++m->stats.loaded;
-    ++m->stats.alive;
-    return native;
+    return texture.Detach();
 }
 
-ID3D11View* TextureRegistry::create_view(ID3D11Resource* native, const ViewCreate& v)
+Diligent::ITextureView* TextureRegistry::create_view(Diligent::ITexture* texture, const ViewCreate& v)
 {
     using namespace Diligent;
-    ITexture* texture = native ? find(native) : nullptr;
     TEXTURE_FORMAT format = TEX_FORMAT_UNKNOWN;
     if (v.dxgi_format)
         format = to_tex_format(static_cast<DXGI_FORMAT>(v.dxgi_format));
@@ -389,92 +324,99 @@ ID3D11View* TextureRegistry::create_view(ID3D11Resource* native, const ViewCreat
         vd.AccessFlags = UAV_ACCESS_FLAG_READ_WRITE;
     RefCntAutoPtr<ITextureView> view;
     texture->CreateView(vd, &view);
-    RefCntAutoPtr<ITextureViewD3D11> v11(view, IID_TextureViewD3D11);
-    ID3D11View* native_view = v11 ? v11->GetD3D11View() : nullptr;
     std::lock_guard<std::mutex> guard(m->lock);
-    if (!native_view)
+    if (!view)
     {
         ++m->stats.views_native;
         return nullptr;
     }
-    native_view->AddRef(); // ссылка движка; обёртка Diligent уходит с view
     ++m->stats.views;
-    return native_view;
+    return view.Detach(); // ссылка движка (rhi::SRV/RTV/DSV/UAV)
 }
 
-Diligent::ITexture* TextureRegistry::find(ID3D11Resource* native) const
+bool TextureRegistry::info(Diligent::ITexture* t, NativeTexInfo& o) const
 {
-    std::lock_guard<std::mutex> guard(m->lock);
-    const auto it = m->index.find(native);
-    return it == m->index.end() ? nullptr : m->entries[it->second].texture.RawPtr();
-}
-
-std::uint32_t TextureRegistry::sweep(std::uint32_t budget)
-{
-    std::vector<Diligent::RefCntAutoPtr<Diligent::ITexture>> drop;
+    using namespace Diligent;
+    o = {};
+    if (!t)
+        return false;
+    const TextureDesc& d = t->GetDesc();
+    switch (d.Type)
     {
-        std::lock_guard<std::mutex> guard(m->lock);
-        for (std::uint32_t n = 0; n < budget && !m->entries.empty(); ++n)
-        {
-            if (m->cursor >= m->entries.size())
-                m->cursor = 0;
-            Impl::Entry& e = m->entries[m->cursor];
-            ++m->stats.checked;
-            // ниже доли Diligent счётчик не падает, пока обёртка жива; ровно она - движок отпустил всё
-            if (refs(e.native) <= e.own)
-                drop.push_back(m->remove(m->cursor)); // на место - последняя, курсор не двигаем
-            else
-                ++m->cursor;
-        }
-        m->stats.dropped += drop.size();
-        m->stats.alive = static_cast<std::uint32_t>(m->entries.size());
+    case RESOURCE_DIM_TEX_1D:
+    case RESOURCE_DIM_TEX_1D_ARRAY: o.dim = 1; break;
+    case RESOURCE_DIM_TEX_3D: o.dim = 3; break;
+    default: o.dim = 2; break;
     }
-    // обёртки - вне замка: с ними уходят виды и сама текстура
-    const auto n = static_cast<std::uint32_t>(drop.size());
-    drop.clear();
-    return n;
-}
-
-bool TextureRegistry::forget(ID3D11Resource* native)
-{
-    Diligent::RefCntAutoPtr<Diligent::ITexture> drop;
+    const bool cube = d.Type == RESOURCE_DIM_TEX_CUBE || d.Type == RESOURCE_DIM_TEX_CUBE_ARRAY;
+    o.width = d.Width;
+    o.height = o.dim == 1 ? 1 : d.Height;
+    o.depth = o.dim == 3 ? d.Depth : 1;
+    o.array = o.dim == 3 ? 1 : d.ArraySize;
+    o.mips = d.MipLevels;
+    o.format = dxgi_of(d.Format);
+    o.samples = d.SampleCount;
+    o.quality = 0;
+    switch (d.Usage)
     {
-        std::lock_guard<std::mutex> guard(m->lock);
-        const auto it = m->index.find(native);
-        if (it == m->index.end())
-            return false;
-        const std::size_t i = it->second;
-        drop = m->remove(i);
-        if (m->cursor > i && m->cursor > 0)
-            --m->cursor; // не обязательно точно: проход всё равно круговой
-        ++m->stats.forgotten;
-        m->stats.alive = static_cast<std::uint32_t>(m->entries.size());
+    case USAGE_IMMUTABLE: o.usage = xray::render::rhi::USAGE_IMMUTABLE; break;
+    case USAGE_DYNAMIC: o.usage = xray::render::rhi::USAGE_DYNAMIC; break;
+    case USAGE_STAGING: o.usage = xray::render::rhi::USAGE_STAGING; break;
+    default: o.usage = xray::render::rhi::USAGE_DEFAULT; break;
     }
-    return true; // обёртка уходит здесь, вне замка
+    o.bind = ((d.BindFlags & BIND_SHADER_RESOURCE) ? xray::render::rhi::BIND_SHADER_RESOURCE : 0u) |
+        ((d.BindFlags & BIND_RENDER_TARGET) ? xray::render::rhi::BIND_RENDER_TARGET : 0u) |
+        ((d.BindFlags & BIND_DEPTH_STENCIL) ? xray::render::rhi::BIND_DEPTH_STENCIL : 0u) |
+        ((d.BindFlags & BIND_UNORDERED_ACCESS) ? xray::render::rhi::BIND_UNORDERED_ACCESS : 0u);
+    o.cpu = ((d.CPUAccessFlags & CPU_ACCESS_WRITE) ? xray::render::rhi::CPU_ACCESS_WRITE : 0u) |
+        ((d.CPUAccessFlags & CPU_ACCESS_READ) ? xray::render::rhi::CPU_ACCESS_READ : 0u);
+    o.misc = (cube ? xray::render::rhi::RESOURCE_MISC_TEXTURECUBE : 0u) |
+        ((d.MiscFlags & MISC_TEXTURE_FLAG_GENERATE_MIPS) ? xray::render::rhi::RESOURCE_MISC_GENERATE_MIPS : 0u);
+    return true;
 }
 
-std::uint32_t TextureRegistry::sweep_budget() const
+bool TextureRegistry::view_info(Diligent::ITextureView* v, NativeViewInfo& o) const
 {
-    std::lock_guard<std::mutex> guard(m->lock);
-    return std::max<std::uint32_t>(32, static_cast<std::uint32_t>(m->entries.size() / 30));
+    using namespace Diligent;
+    o = {};
+    if (!v)
+        return false;
+    const TextureViewDesc& d = v->GetDesc();
+    ITexture* t = v->GetTexture();
+    o.texture = t;
+    switch (d.ViewType)
+    {
+    case TEXTURE_VIEW_SHADER_RESOURCE: o.kind = 0; break;
+    case TEXTURE_VIEW_RENDER_TARGET: o.kind = 1; break;
+    case TEXTURE_VIEW_DEPTH_STENCIL:
+    case TEXTURE_VIEW_READ_ONLY_DEPTH_STENCIL: o.kind = 2; break;
+    default: o.kind = 3; break;
+    }
+    o.format = dxgi_of(d.Format != TEX_FORMAT_UNKNOWN ? d.Format : (t ? t->GetDesc().Format : TEX_FORMAT_UNKNOWN));
+    const bool ms = t && t->GetDesc().SampleCount > 1;
+    // размерность вида D3D11 (SRV/RTV/UAV: 1D=2, 1D массив=3, 2D=4, 2D массив=5, 2DMS=6, 2DMS массив=7, 3D=8, куб=9,
+    // массив кубов=10; DSV: 1D=1, 1D массив=2, 2D=3, 2D массив=4, 2DMS=5, 2DMS массив=6)
+    unsigned dim = 0;
+    switch (d.TextureDim)
+    {
+    case RESOURCE_DIM_TEX_1D: dim = 2; break;
+    case RESOURCE_DIM_TEX_1D_ARRAY: dim = 3; break;
+    case RESOURCE_DIM_TEX_2D: dim = ms ? 6 : 4; break;
+    case RESOURCE_DIM_TEX_2D_ARRAY: dim = ms ? 7 : 5; break;
+    case RESOURCE_DIM_TEX_3D: dim = 8; break;
+    case RESOURCE_DIM_TEX_CUBE: dim = 9; break;
+    case RESOURCE_DIM_TEX_CUBE_ARRAY: dim = 10; break;
+    default: break;
+    }
+    if (o.kind == 2 && dim >= 2 && dim <= 7)
+        dim -= 1;
+    o.dimension = dim;
+    return true;
 }
 
 TextureStats TextureRegistry::stats() const
 {
     std::lock_guard<std::mutex> guard(m->lock);
     return m->stats;
-}
-
-std::uint32_t TextureRegistry::clear()
-{
-    std::vector<Impl::Entry> drop;
-    {
-        std::lock_guard<std::mutex> guard(m->lock);
-        drop.swap(m->entries);
-        m->index.clear();
-        m->cursor = 0;
-        m->stats.alive = 0;
-    }
-    return static_cast<std::uint32_t>(drop.size());
 }
 } // namespace xray::render::dg

@@ -137,6 +137,10 @@ public:
             TexDesc.Name = "Texture2D_D3D11 from native d3d11 texture";
 
         TexDesc.Type           = D3D11TexDesc.ArraySize > 1 ? RESOURCE_DIM_TEX_2D_ARRAY : RESOURCE_DIM_TEX_2D;
+        // XRAY (net819): a native cube texture is a cube for Diligent too - otherwise a TEXTURECUBE SRV of a wrapped
+        // cube was rejected ("Incorrect texture type for Texture 2D Array view")
+        if (D3D11TexDesc.MiscFlags & D3D11_RESOURCE_MISC_TEXTURECUBE)
+            TexDesc.Type = D3D11TexDesc.ArraySize > 6 ? RESOURCE_DIM_TEX_CUBE_ARRAY : RESOURCE_DIM_TEX_CUBE;
         TexDesc.Width          = Uint32{D3D11TexDesc.Width};
         TexDesc.Height         = Uint32{D3D11TexDesc.Height};
         TexDesc.ArraySize      = Uint32{D3D11TexDesc.ArraySize};

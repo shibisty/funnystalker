@@ -2,6 +2,8 @@
 #include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 #include "Layers/xrRender/DeviceObjectCounters.h"
 #pragma hdrstop
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net836
 
 #include "Layers/xrRender/ResourceManager.h"
 
@@ -12,6 +14,11 @@
 #endif
 #include "Layers/xrRender/xrTheora_Surface.h"
 #include "StateManager/dx11ShaderResourceStateCache.h"
+#include "xrResources/Resources.h" // net919 (RS2): асинхронные текстуры
+#include "xrCore/frame_census.h"
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -47,7 +54,7 @@ CTexture::~CTexture()
     RImplementation.Resources->_DeleteTexture(this);
 }
 
-void CTexture::surface_set(ID3DBaseTexture* surf)
+void CTexture::surface_set(rhi::Texture* surf)
 {
 #if 0//def DEBUG
     string_path msg_buff;
@@ -76,9 +83,9 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     {
         desc_update();
 
-        D3D_RESOURCE_DIMENSION type;
-        pSurface->GetType(&type);
-        if (D3D_RESOURCE_DIMENSION_TEXTURE2D == type)
+        rhi::TexInfo surf_info; // net835: rhi, не GetType
+        rhi::tex_info(pSurface, surf_info);
+        if (surf_info.dim == 2)
         {
             D3D_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
 
@@ -166,7 +173,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     }
 }
 
-ID3DBaseTexture* CTexture::surface_get() const
+rhi::Texture* CTexture::surface_get() const
 {
     if (pSurface)
         pSurface->AddRef();
@@ -236,23 +243,23 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
 {
     if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : RHost().Frame().dwTimeContinual))
     {
-        D3D_RESOURCE_DIMENSION type;
-        pSurface->GetType(&type);
-        R_ASSERT(D3D_RESOURCE_DIMENSION_TEXTURE2D == type);
-        ID3DTexture2D* T2D = (ID3DTexture2D*)pSurface;
+        rhi::TexInfo surf_info; // net835
+        R_ASSERT(rhi::tex_info(pSurface, surf_info) && surf_info.dim == 2);
+        rhi::Texture2D* T2D = (rhi::Texture2D*)pSurface;
         D3D_MAPPED_TEXTURE2D mapData;
         RECT rect;
         rect.left = 0;
         rect.top = 0;
         rect.right = pTheora->Width(true);
         rect.bottom = pTheora->Height(true);
-        R_CHK(HW.get_context(cmd_list.context_id)->Map(T2D, 0, D3D_MAP_WRITE_DISCARD, 0, &mapData));
+        const bool map_dg = dg_map_texture(HW.get_context(cmd_list.context_id), T2D, D3D_MAP_WRITE_DISCARD, mapData); // net836
+        R_ASSERT(mapData.pData);
         u32 _w = mapData.RowPitch / 4;
         int _pos = 0;
         pTheora->DecompressFrame((u32*)mapData.pData, _w - rect.right, _pos);
         VERIFY(u32(_pos) == rect.bottom * _w);
 
-        HW.get_context(cmd_list.context_id)->Unmap(T2D, 0);
+        dg_unmap_texture(HW.get_context(cmd_list.context_id), T2D, map_dg); // net836
     }
     Apply(cmd_list, dwStage);
 }
@@ -262,16 +269,16 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
     // AVI
     if (pAVI->NeedUpdate())
     {
-        D3D_RESOURCE_DIMENSION type;
-        pSurface->GetType(&type);
-        R_ASSERT(D3D_RESOURCE_DIMENSION_TEXTURE2D == type);
-        ID3DTexture2D* T2D = (ID3DTexture2D*)pSurface;
+        rhi::TexInfo surf_info; // net835
+        R_ASSERT(rhi::tex_info(pSurface, surf_info) && surf_info.dim == 2);
+        rhi::Texture2D* T2D = (rhi::Texture2D*)pSurface;
         D3D_MAPPED_TEXTURE2D mapData;
 
         u8* ptr{};
         pAVI->GetFrame(&ptr);
 
-        R_CHK(HW.get_context(CHW::IMM_CTX_ID)->Map(T2D, 0, D3D_MAP_WRITE_DISCARD, 0, &mapData));
+        const bool map_dg = dg_map_texture(HW.get_context(CHW::IMM_CTX_ID), T2D, D3D_MAP_WRITE_DISCARD, mapData); // net836
+        R_ASSERT(mapData.pData);
         size_t rowSize = size_t(pAVI->m_dwWidth) * 4;
         if (mapData.RowPitch == rowSize)
             CopyMemory(mapData.pData, ptr, rowSize * pAVI->m_dwHeight);
@@ -285,7 +292,7 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
                 destRow += mapData.RowPitch;
             }
         }
-        HW.get_context(CHW::IMM_CTX_ID)->Unmap(T2D, 0);
+        dg_unmap_texture(HW.get_context(CHW::IMM_CTX_ID), T2D, map_dg); // net836
     }
     Apply(cmd_list, dwStage);
 }
@@ -321,6 +328,191 @@ void CTexture::set_slice(int slice)
 {
     m_pSRView = (slice < 0) ? srv_all : srv_per_slice[slice];
     curr_slice = slice;
+}
+
+// net919 (RS2, resources_plan.md §0): текстура, понадобившаяся в кадре (вне загрузки уровня), грузится на фоновом
+// потоке xrResources; до готовности у неё заглушка - общая серая 1x1 (свои ссылки на неё: Unload отпускает как обычно).
+// Готовые подменяет главный поток в начале кадра (AsyncPoll из CRender::OnFrame). Только DG (Diligent создаёт
+// текстуры с любого потока); загрузка уровня, СДК-путь до первого кадра и не главный поток - как раньше, сразу
+namespace
+{
+#ifdef XR_RENDER_DG
+struct TexAsyncJob
+{
+    CTexture* tex{};
+    ref_texture hold; // объект жив до подмены (создаётся и отпускается на главном потоке)
+    xr_string name; // копия имени для фонового потока (shared_str на нём не трогаем)
+    bool seq{};
+    xr_vector<xr_string> frames;
+    rhi::Texture* result{};
+    u32 mem{};
+    xr_vector<rhi::Texture*> frame_tex;
+    xr_vector<u32> frame_mem;
+    std::atomic<bool> done{false};
+};
+xr_vector<TexAsyncJob*> s_tex_jobs; // главный поток
+rhi::Texture* s_ph_tex{};
+rhi::SRV* s_ph_srv{};
+bool s_ph_tried{};
+
+bool tex_placeholder()
+{
+    if (s_ph_tried)
+        return s_ph_tex && s_ph_srv;
+    s_ph_tried = true;
+    static const u32 gray = 0xff808080; // RGBA8: серый, альфа 1 (альфа-тест не вырезает всё)
+    dg::TextureSubData sub{&gray, 4, 4};
+    dg::TextureInit init;
+    init.width = 1;
+    init.height = 1;
+    init.depth = 1;
+    init.array_size = 1;
+    init.mip_levels = 1;
+    init.dxgi_format = int(DXGI_FORMAT_R8G8B8A8_UNORM);
+    init.subs = &sub;
+    s_ph_tex = dg::create_texture_immutable(init, "$res_placeholder");
+    if (s_ph_tex)
+        CreateShaderResourceView(s_ph_tex, nullptr, &s_ph_srv);
+    if (!s_ph_tex || !s_ph_srv)
+        Msg("! res: texture placeholder not created - in-frame textures load synchronously");
+    return s_ph_tex && s_ph_srv;
+}
+#endif
+} // namespace
+
+bool CTexture::LoadAsync(const xr_vector<xr_string>* seq_frames)
+{
+#ifdef XR_RENDER_DG
+    if (!ps_r__tex_async || xray::resources::loading() || !xray::resources::on_main_thread() || !tex_placeholder())
+        return false;
+    auto* job = xr_new<TexAsyncJob>();
+    job->tex = this;
+    job->hold = this;
+    job->name = cName.c_str();
+    job->seq = seq_frames != nullptr;
+    if (seq_frames)
+        job->frames = *seq_frames;
+    s_ph_tex->AddRef();
+    s_ph_srv->AddRef();
+    pSurface = s_ph_tex;
+    m_pSRView = s_ph_srv;
+    flags.MemoryUsage = 0;
+    s_tex_jobs.push_back(job);
+    xray::resources::run_background([job] {
+        if (job->seq)
+        {
+            for (const xr_string& f : job->frames)
+            {
+                u32 mem = 0;
+                if (rhi::Texture* t = RImplementation.texture_load(f.c_str(), mem))
+                {
+                    job->frame_tex.push_back(t);
+                    job->frame_mem.push_back(mem);
+                }
+            }
+        }
+        else
+            job->result = RImplementation.texture_load(job->name.c_str(), job->mem);
+        job->done.store(true, std::memory_order_release);
+    });
+    return true;
+#else
+    (void)seq_frames;
+    return false;
+#endif
+}
+
+void CTexture::AsyncPoll()
+{
+#ifdef XR_RENDER_DG
+    if (s_tex_jobs.empty())
+        return;
+    u32 applied = 0;
+    for (size_t i = 0; i < s_tex_jobs.size();)
+    {
+        TexAsyncJob* job = s_tex_jobs[i];
+        if (!job->done.load(std::memory_order_acquire))
+        {
+            ++i;
+            continue;
+        }
+        CTexture* t = job->tex;
+        // за время загрузки текстуру могли выгрузить (Unload отпустил заглушку) или подменить - результат не нужен
+        if (!t->flags.bLoaded || t->pSurface != s_ph_tex)
+        {
+            _RELEASE(job->result);
+            for (rhi::Texture*& f : job->frame_tex)
+                _RELEASE(f);
+        }
+        else
+        {
+            _RELEASE(t->m_pSRView); // ссылки на заглушку
+            _RELEASE(t->pSurface);
+            if (!job->seq)
+            {
+                t->pSurface = job->result;
+                if (t->pSurface)
+                {
+                    t->flags.MemoryUsage = job->mem;
+                    xray::render::note_device_object(xray::render::dok_view);
+                    CreateShaderResourceView(t->pSurface, nullptr, &t->m_pSRView);
+                }
+            }
+            else
+            {
+                for (size_t k = 0; k < job->frame_tex.size(); ++k)
+                {
+                    t->seqDATA.push_back(job->frame_tex[k]);
+                    t->m_seqSRView.push_back(nullptr);
+                    xray::render::note_device_object(xray::render::dok_view);
+                    CreateShaderResourceView(t->seqDATA.back(), nullptr, &t->m_seqSRView.back());
+                    t->flags.MemoryUsage += job->frame_mem[k];
+                }
+            }
+            t->desc_cache = nullptr;
+            t->PostLoad();
+            ++applied;
+        }
+        xr_delete(job); // ref_texture отпускается здесь, на главном потоке
+        s_tex_jobs[i] = s_tex_jobs.back();
+        s_tex_jobs.pop_back();
+    }
+    if (applied && frame_census::enabled())
+        frame_census::add_count("res", "texture_async_applied", applied);
+#endif
+}
+
+void CTexture::AsyncShutdown()
+{
+#ifdef XR_RENDER_DG
+    // фоновые загрузки создают текстуры через устройство - дождаться их до сноса (не дольше 10 с)
+    for (int i = 0; i < 2000; ++i)
+    {
+        bool all = true;
+        for (TexAsyncJob* job : s_tex_jobs)
+            all = all && job->done.load(std::memory_order_acquire);
+        if (all)
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    AsyncPoll(); // готовые - по местам (или отпустить)
+    // не дождались (зависшее чтение) - задачу не удалять: фоновый поток ещё запишет в неё; утечка лучше порчи памяти
+    if (!s_tex_jobs.empty())
+        Msg("! res: %u texture loads still running at renderer shutdown - left behind", u32(s_tex_jobs.size()));
+    s_tex_jobs.clear();
+    _RELEASE(s_ph_srv); // текстуры с заглушкой держат свои ссылки - объект уйдёт с последней
+    _RELEASE(s_ph_tex);
+    s_ph_tried = false;
+#endif
+}
+
+u32 CTexture::AsyncPending()
+{
+#ifdef XR_RENDER_DG
+    return u32(s_tex_jobs.size());
+#else
+    return 0;
+#endif
 }
 
 void CTexture::Preload()
@@ -373,7 +565,7 @@ void CTexture::Load()
             pTheora->Play(TRUE, RHost().Frame().dwTimeContinual);
 
             // Now create texture
-            ID3DTexture2D* pTexture = 0;
+            rhi::Texture2D* pTexture = 0;
             u32 _w = pTheora->Width(false);
             u32 _h = pTheora->Height(false);
 
@@ -403,9 +595,6 @@ void CTexture::Load()
             }
             else
             {
-#ifdef XR_RENDER_DG
-                xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
-#endif
                 xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
@@ -426,7 +615,7 @@ void CTexture::Load()
             flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
 
             // Now create texture
-            ID3DTexture2D* pTexture = 0;
+            rhi::Texture2D* pTexture = 0;
             D3D_TEXTURE2D_DESC desc;
             desc.Width = pAVI->m_dwWidth;
             desc.Height = pAVI->m_dwHeight;
@@ -453,9 +642,6 @@ void CTexture::Load()
             }
             else
             {
-#ifdef XR_RENDER_DG
-                xray::render::dg::wrap_texture(pSurface); // net425: видео (theora/avi)
-#endif
                 xray::render::note_device_object(xray::render::dok_view);
                 CHK_DX(CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
@@ -477,15 +663,23 @@ void CTexture::Load()
         u32 fps = atoi(buffer);
         seqMSPF = 1000 / fps;
 
+        // net919: имена кадров - сначала (файл .seq маленький), загрузка кадров - асинхронно, если можно
+        xr_vector<xr_string> frames;
         while (!_fs->eof())
         {
             _fs->r_string(buffer, sizeof(buffer));
             _Trim(buffer);
             if (buffer[0])
+                frames.emplace_back(buffer);
+        }
+        FS.r_close(_fs);
+        if (!LoadAsync(&frames))
+        {
+            for (const xr_string& f : frames)
             {
                 // Load another texture
                 u32 mem = 0;
-                pSurface = RImplementation.texture_load(buffer, mem);
+                pSurface = RImplementation.texture_load(f.c_str(), mem);
                 if (pSurface)
                 {
                     seqDATA.push_back(pSurface);
@@ -495,11 +689,10 @@ void CTexture::Load()
                     flags.MemoryUsage += mem;
                 }
             }
+            pSurface = 0;
         }
-        pSurface = 0;
-        FS.r_close(_fs);
     }
-    else
+    else if (!LoadAsync(nullptr)) // net919: в кадре - заглушка и фоновая загрузка
     {
         // Normal texture
         u32 mem = 0;
@@ -514,7 +707,7 @@ void CTexture::Load()
         }
     }
 
-#ifdef DEBUG
+#if defined(DEBUG) && !defined(XR_RENDER_DG) // net847
     if (pSurface)
     {
         pSurface->SetPrivateData(WKPDID_D3DDebugObjectName, cName.size(), cName.c_str());
@@ -561,7 +754,7 @@ void CTexture::Unload()
     // surface_set/Load) и принадлежит ей. Unload отпускала pSurface, srv_all и
     // срезы, а m_pSRView оставляла жить - а он держит ссылку на саму текстуру,
     // поэтому та не освобождалась вовсе. Перепись живых объектов после свопа
-    // показала ровно это: тысяча с лишним ID3D11ShaderResourceView с одной
+    // показала ровно это: тысяча с лишним rhi::SRV с одной
     // ссылкой и без внутренних, плюс полтора гигабайта кучи на каждый своп.
     //
     // В игре это не всплывало: текстуры выгружаются один раз, на выходе из
@@ -601,12 +794,9 @@ void CTexture::desc_update()
     desc_cache = pSurface;
     if (pSurface)
     {
-        D3D_RESOURCE_DIMENSION type;
-        pSurface->GetType(&type);
-        if (D3D_RESOURCE_DIMENSION_TEXTURE2D == type)
+        // net835: описание - rhi (реестр DG), не GetType/GetDesc родной текстуры
+        if (rhi::tex2d_desc(pSurface, desc))
         {
-            ID3DTexture2D* T = (ID3DTexture2D*)pSurface;
-            T->GetDesc(&desc);
             m_width = desc.Width;
             m_height = desc.Height;
         }
@@ -615,46 +805,9 @@ void CTexture::desc_update()
 
 D3D_USAGE CTexture::GetUsage()
 {
-    D3D_USAGE res = D3D_USAGE_DEFAULT;
-
-    if (pSurface)
-    {
-        D3D_RESOURCE_DIMENSION type;
-        pSurface->GetType(&type);
-        switch (type)
-        {
-        case D3D_RESOURCE_DIMENSION_TEXTURE1D:
-        {
-            ID3DTexture1D* T = (ID3DTexture1D*)pSurface;
-            D3D_TEXTURE1D_DESC descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        case D3D_RESOURCE_DIMENSION_TEXTURE2D:
-        {
-            ID3DTexture2D* T = (ID3DTexture2D*)pSurface;
-            D3D_TEXTURE2D_DESC descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        case D3D_RESOURCE_DIMENSION_TEXTURE3D:
-        {
-            ID3DTexture3D* T = (ID3DTexture3D*)pSurface;
-            D3D_TEXTURE3D_DESC descr;
-            T->GetDesc(&descr);
-            res = descr.Usage;
-        }
-        break;
-
-        default: VERIFY(!"Unknown texture format???");
-        }
-    }
-
-    return res;
+    // net835: rhi (реестр DG), не GetType/GetDesc
+    rhi::TexInfo info;
+    return rhi::tex_info(pSurface, info) ? info.usage : D3D_USAGE_DEFAULT;
 }
 
 void CTexture::video_Play(BOOL looped, u32 _time)

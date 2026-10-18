@@ -36,25 +36,25 @@ public:
 
     void Load(IReader* data);
 
-    void SetTexture(eVolumePrivateRT id, ID3DTexture3D* pT)
+    void SetTexture(eVolumePrivateRT id, rhi::Texture3D* pT)
     {
         pT->AddRef();
         m_pRTTextures[id]->Release();
         m_pRTTextures[id] = pT;
     }
-    void SetView(eVolumePrivateRT id, ID3DRenderTargetView* pV)
+    void SetView(eVolumePrivateRT id, rhi::RTV* pV)
     {
         pV->AddRef();
         m_pRenderTargetViews[id]->Release();
         m_pRenderTargetViews[id] = pV;
     }
 
-    ID3DTexture3D* GetTexture(eVolumePrivateRT id) const
+    rhi::Texture3D* GetTexture(eVolumePrivateRT id) const
     {
         m_pRTTextures[id]->AddRef();
         return m_pRTTextures[id];
     }
-    ID3DRenderTargetView* GetView(eVolumePrivateRT id) const
+    rhi::RTV* GetView(eVolumePrivateRT id) const
     {
         m_pRenderTargetViews[id]->AddRef();
         return m_pRenderTargetViews[id];
@@ -88,7 +88,7 @@ private:
 
     static DXGI_FORMAT m_VPRenderTargetFormats[VP_NUM_TARGETS];
 
-    ID3DRenderTargetView* m_pRenderTargetViews[VP_NUM_TARGETS];
-    ID3DTexture3D* m_pRTTextures[VP_NUM_TARGETS];
+    rhi::RTV* m_pRenderTargetViews[VP_NUM_TARGETS];
+    rhi::Texture3D* m_pRTTextures[VP_NUM_TARGETS];
 };
 } // namespace xray::render::RENDER_NAMESPACE

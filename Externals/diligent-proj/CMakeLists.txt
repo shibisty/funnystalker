@@ -94,6 +94,47 @@ set(DILIGENT_SOURCES
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D11/src/TextureBaseD3D11.cpp"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D11/src/TextureViewD3D11Impl.cpp"
     "${DILIGENT_ROOT}/Graphics/GraphicsTools/src/DurationQueryHelper.cpp" # net584: время GPU по проходам DG
+    # net852 (A3.5.4.4c): бэкенд D3D12
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineNextGenBase/src/dummy.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/BottomLevelASD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/BufferD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/BufferViewD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/CommandContext.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/CommandListManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/CommandQueueD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/D3D12DynamicHeap.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/D3D12TypeConversions.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/D3D12Utils.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/DescriptorHeap.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/DeviceContextD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/DeviceMemoryD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/DeviceObjectArchiveD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/EngineFactoryD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/FenceD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/FramebufferD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/GenerateMips.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/PipelineResourceSignatureD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/PipelineStateCacheD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/PipelineStateD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/QueryD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/QueryManagerD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/RenderDeviceD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/RenderPassD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/RootParamsManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/RootSignature.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/SamplerD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/DearchiverD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderBindingTableD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderResourceBindingD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderResourceCacheD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderResourcesD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/ShaderVariableManagerD3D12.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/SwapChainD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/TextureD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/TextureViewD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/TopLevelASD3D12Impl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/D3D12Loader.cpp"
 )
 add_library(xrDiligent STATIC ${DILIGENT_SOURCES})
 target_include_directories(xrDiligent
@@ -111,13 +152,15 @@ target_include_directories(xrDiligent
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3DBase/interface"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3DBase/include"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D11/interface"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/interface" # net852
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineNextGenBase/include"
     "${DILIGENT_ROOT}/ThirdParty/DirectXShaderCompiler"
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/generated"
 )
 target_compile_definitions(xrDiligent
     PUBLIC
-    PLATFORM_WIN32=1 D3D11_SUPPORTED=1 D3D12_SUPPORTED=0 GL_SUPPORTED=0 GLES_SUPPORTED=0
+    PLATFORM_WIN32=1 D3D11_SUPPORTED=1 D3D12_SUPPORTED=1 GL_SUPPORTED=0 GLES_SUPPORTED=0
     VULKAN_SUPPORTED=0 METAL_SUPPORTED=0 WEBGPU_SUPPORTED=0
     PRIVATE
     NOMINMAX
@@ -128,7 +171,27 @@ foreach(src ${DILIGENT_SOURCES})
         set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES "${DILIGENT_ROOT}/Common/include")
     elseif(src MATCHES "/GraphicsEngineD3D11/src/")
         set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D11/include")
+    elseif(src MATCHES "/GraphicsEngineD3D12/src/") # net852
+        set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+            "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/include" "${CMAKE_CURRENT_BINARY_DIR}/CompiledShaders")
+        set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS USE_D3D12_LOADER=1 D3D12_H_HAS_MESH_SHADER=1)
     endif()
 endforeach()
+# net852: шейдеры GenerateMips бэкенда D3D12 - fxc, как у DiligentCore
+set(DG_D3D12_SHADER_DIR "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/shaders/GenerateMips")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/CompiledShaders/GenerateMips")
+set(DG_D3D12_COMPILED)
+foreach(name GenerateMipsGammaCS GenerateMipsGammaOddCS GenerateMipsGammaOddXCS GenerateMipsGammaOddYCS
+        GenerateMipsLinearCS GenerateMipsLinearOddCS GenerateMipsLinearOddXCS GenerateMipsLinearOddYCS)
+    set(out "${CMAKE_CURRENT_BINARY_DIR}/CompiledShaders/GenerateMips/${name}.h")
+    add_custom_command(OUTPUT "${out}"
+        COMMAND fxc /T cs_5_0 /E main /Vn g_p${name} /Fh "${out}" "${DG_D3D12_SHADER_DIR}/${name}.hlsl"
+        WORKING_DIRECTORY "${DG_D3D12_SHADER_DIR}"
+        MAIN_DEPENDENCY "${DG_D3D12_SHADER_DIR}/${name}.hlsl"
+        DEPENDS "${DG_D3D12_SHADER_DIR}/GenerateMipsCS.hlsli"
+        VERBATIM)
+    list(APPEND DG_D3D12_COMPILED "${out}")
+endforeach()
+target_sources(xrDiligent PRIVATE ${DG_D3D12_COMPILED})
 set_target_properties(xrDiligent PROPERTIES CXX_STANDARD 17)
 target_link_libraries(xrDiligent PUBLIC dxgi d3d11 d3dcompiler Shlwapi)

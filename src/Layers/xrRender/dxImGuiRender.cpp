@@ -4,6 +4,9 @@
 
 #if defined(USE_DX11)
 #include <backends/imgui_impl_dx11.h>
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net830 (A3.5.3.4): ImGui через Diligent
+#endif
 #elif defined(USE_OGL)
 #include <backends/imgui_impl_opengl3.h>
 #endif
@@ -45,7 +48,15 @@ void dxImGuiRender::SetState(ImDrawData* data)
 void dxImGuiRender::Frame()
 {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (dg::imgui_on())
+    {
+        dg::imgui_new_frame();
+        return;
+    }
+#else // net848: в модуле DG ImGui рисует только Diligent
     ImGui_ImplDX11_NewFrame();
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_NewFrame();
 #endif
@@ -54,7 +65,22 @@ void dxImGuiRender::Frame()
 void dxImGuiRender::Render(ImDrawData* data)
 {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (dg::imgui_on())
+    {
+        // net830: состояние D3D11 меняет Diligent - кэши CBackend сбросить, цели вернуть
+        rhi::RTV* rt[4] = {RCache.get_RT(0), RCache.get_RT(1), RCache.get_RT(2), RCache.get_RT(3)};
+        rhi::DSV* zb = RCache.get_ZB();
+        dg::imgui_render(data);
+        RCache.Invalidate();
+        for (u32 i = 0; i < 4; ++i)
+            RCache.set_RT(rt[i], i);
+        RCache.set_ZB(zb);
+        return;
+    }
+#else // net848: в модуле DG ImGui рисует только Diligent
     ImGui_ImplDX11_RenderDrawData(data);
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_RenderDrawData(data);
 #endif
@@ -78,7 +104,12 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
     io.BackendRendererName = "xrRender";
 
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (!dg::imgui_init()) // net830; net848: родного запасного пути нет (контекст движка - контекст Diligent)
+        Msg("! dg: ImGui renderer is not available");
+#else
     ImGui_ImplDX11_Init(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID));
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_Init();
 #endif
@@ -86,7 +117,15 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
 void dxImGuiRender::OnDeviceDestroy()
 {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (dg::imgui_on())
+    {
+        dg::imgui_shutdown();
+        return;
+    }
+#else // net848: в модуле DG ImGui рисует только Diligent
     ImGui_ImplDX11_Shutdown();
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_Shutdown();
 #endif
@@ -95,7 +134,15 @@ void dxImGuiRender::OnDeviceDestroy()
 void dxImGuiRender::OnDeviceResetBegin()
 {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (dg::imgui_on())
+    {
+        dg::imgui_invalidate();
+        return;
+    }
+#else // net848: в модуле DG ImGui рисует только Diligent
     ImGui_ImplDX11_InvalidateDeviceObjects();
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
 #endif
@@ -104,7 +151,12 @@ void dxImGuiRender::OnDeviceResetBegin()
 void dxImGuiRender::OnDeviceResetEnd()
 {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    if (dg::imgui_on())
+        return; // net830: объекты - в следующем dg::imgui_new_frame
+#else // net848: в модуле DG ImGui рисует только Diligent
     ImGui_ImplDX11_CreateDeviceObjects();
+#endif
 #elif defined(USE_OGL)
     ImGui_ImplOpenGL3_CreateDeviceObjects();
 #endif

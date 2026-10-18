@@ -317,6 +317,11 @@ public:
     // привязки (стоя), закрутка вокруг позвоночника и поворот за взглядом остаются
     Fmatrix m_fp_bind[3]{};
     bool m_fp_bind_ok{};
+    // net916: вид из головы своей модели (g_actor_tfp) - активен ли в этом кадре; сглаженный сдвиг камеры от точки глаз
+    bool m_tfp_active{};
+    bool m_tfp_init{};
+    Fvector m_tfp_off{};
+    bool TrueFirstPerson() const { return m_tfp_active; }
     static void fp_upright(CBoneInstance* B, const Fmatrix& bind);
 
     virtual const SRotation Orientation() const { return r_torso; };

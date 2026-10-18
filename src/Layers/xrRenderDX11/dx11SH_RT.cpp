@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net824
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
 #include "Layers/xrRenderDX11/dx11ResourceCreate.h" // net795
 
 #include "Layers/xrRender/ResourceManager.h"
@@ -91,7 +93,11 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         required |= D3D_FORMAT_SUPPORT_RENDER_TARGET;
 
     if (!HW.CheckFormatSupport(dx11FMT, required))
+    {
+        Msg("! CRT: '%s' not created - format %d is not supported for %s", Name, int(dx11FMT),
+            useAsDepth ? "depth-stencil" : "render target"); // net838
         return;
+    }
 
     if (flags.test(CreateBase))
     {
@@ -101,7 +107,14 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
             u32 idx;
             char const* str = strrchr(Name, '_');
             sscanf(++str, "%u", &idx);
-            R_CHK(HW.m_pSwapChain->GetBuffer(idx, __uuidof(ID3DTexture2D), (LPVOID*)&pSurface));
+#ifdef XR_RENDER_DG
+            // net841 (A3.5.4.2): задний буфер - текстура цепочки обмена Diligent (без GetBuffer и обёртки)
+            // net847: родного пути нет - цепочка обмена только Diligent (-dg_native_swapchain не годится)
+            pSurface = xray::render::dg::back_buffer(idx);
+            R_ASSERT2(pSurface, "DG: back buffer of the Diligent swap chain is required (-dg_native_swapchain is not supported)");
+#else
+            R_CHK(HW.m_pSwapChain->GetBuffer(idx, __uuidof(rhi::Texture2D), (LPVOID*)&pSurface));
+#endif
         }
     }
 
@@ -111,7 +124,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     // Create the render target texture
     D3D_TEXTURE2D_DESC desc{};
     if (pSurface)
-        pSurface->GetDesc(&desc);
+        rhi::tex2d_desc(pSurface, desc); // net835: задний буфер - в реестре (net827), не GetDesc
     else
     {
         desc.Width = dwWidth;
@@ -143,7 +156,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
             if (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && !useAsDepth && SampleCount == 1 &&
                 HW.CheckFormatSupport(dx11FMT, D3D_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
             {
-                desc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+                desc.BindFlags |= D3D_BIND_UNORDERED_ACCESS;
             }
         }
 #endif
@@ -156,7 +169,9 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     if (pSurface)
     {
         HW.stats_manager.increment_stats_rtarget(pSurface);
+#ifndef XR_RENDER_DG // net847: ITexture - имя в описании Diligent
         pSurface->SetPrivateData(WKPDID_D3DDebugObjectName, cName.size(), cName.c_str());
+#endif
         Msg("* created RT(%s), %dx%d, format = %d samples = %d", Name, w, h, desc.Format, SampleCount);
     }
 #endif
@@ -202,7 +217,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         }
 
         CHK_DX(CreateDepthStencilView(pSurface, &ViewDesc, &dsv_all));
-#if defined(DEBUG)
+#if defined(DEBUG) && !defined(XR_RENDER_DG)
         {
             char name[128];
             xr_sprintf(name, "%s:all", Name);
@@ -224,7 +239,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
                 ViewDesc.Texture2DMSArray.FirstArraySlice = idx;
             }
             CHK_DX(CreateDepthStencilView(pSurface, &ViewDesc, &dsv_per_slice[idx]));
-#ifdef DEBUG
+#if defined(DEBUG) && !defined(XR_RENDER_DG)
             {
                 char name[128];
                 xr_sprintf(name, "%s:s%d", Name, idx);
@@ -241,9 +256,9 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         CHK_DX(CreateRenderTargetView(pSurface, nullptr, &pRT));
 
 #ifdef USE_DX11
-    if (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+    if (desc.BindFlags & D3D_BIND_UNORDERED_ACCESS)
     {
-        D3D11_UNORDERED_ACCESS_VIEW_DESC UAVDesc{};
+        D3D_UNORDERED_ACCESS_VIEW_DESC UAVDesc{};
         UAVDesc.Format = dx11FMT;
         UAVDesc.ViewDimension = n_slices > 1 ? D3D_UAV_DIMENSION_TEXTURE2DARRAY : D3D_UAV_DIMENSION_TEXTURE2D;
         if (n_slices > 1)
@@ -308,8 +323,8 @@ void CRT::resolve_into(CRT& destination) const // TODO: this should be moved int
     VERIFY(fmt == destination.fmt); // only RTs with same format supported
     auto srcSurf = pTexture->surface_get();
     auto destSurf = destination.pTexture->surface_get();
-    HW.get_context(CHW::IMM_CTX_ID)->ResolveSubresource(destSurf, 0,
-        srcSurf, 0, dx11TextureUtils::ConvertTextureFormat(fmt));
+    // net824: контекстом Diligent (r_pso_draw 7, обе текстуры в реестре), иначе родной вызов
+    dg_resolve(HW.get_context(CHW::IMM_CTX_ID), destSurf, 0, srcSurf, 0, dx11TextureUtils::ConvertTextureFormat(fmt));
     _RELEASE(srcSurf);
     _RELEASE(destSurf);
 }

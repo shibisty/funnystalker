@@ -12,6 +12,10 @@
 
 class NET_Packet;
 
+// net925: сжатие и запись сохранения - на фоновом потоке xrResources. poll - на главном потоке: закрыть готовый
+// файл (регистрация в FS); wait = true - дождаться (перед загрузкой, новым сохранением, чтением списка сохранений).
+void alife_save_poll(bool wait);
+
 class CALifeStorageManager : public virtual CALifeSimulatorBase
 {
     friend class CALifeUpdatePredicate;

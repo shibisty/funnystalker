@@ -132,6 +132,10 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
 
 CEffect_Thunderbolt::~CEffect_Thunderbolt()
 {
+    // net855: коллекции (и в них описания молний с шейдерами модели и бликов) не удалялись - 6 шейдеров и 30
+    // константных буферов доживали до сноса устройства
+    for (auto& item : collections)
+        xr_delete(item);
     collections.clear();
 
     CInifile::Destroy(m_thunderbolt_collections_config);

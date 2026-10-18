@@ -197,7 +197,7 @@ void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_D
 {
     // Resources must be already released by Destroy().
 
-    ID3DTexture3D* pRT;
+    rhi::Texture3D* pRT;
 
     // Create the texture
     CHK_DX(CreateTexture3D(TexDesc, nullptr, &pRT));
@@ -329,7 +329,7 @@ void dx113DFluidManager::AttachFluidData(dx113DFluidData& FluidData)
 
     for (size_t i = 0; i < dx113DFluidData::VP_NUM_TARGETS; ++i)
     {
-        ID3DTexture3D* pT = FluidData.GetTexture((dx113DFluidData::eVolumePrivateRT)i);
+        rhi::Texture3D* pT = FluidData.GetTexture((dx113DFluidData::eVolumePrivateRT)i);
         pRTTextures[RENDER_TARGET_VELOCITY0 + i]->surface_set(pT);
         _RELEASE(pT);
 
@@ -342,14 +342,14 @@ void dx113DFluidManager::DetachAndSwapFluidData(dx113DFluidData& FluidData)
 {
     PIX_EVENT(DetachAndSwapFluidData);
 
-    ID3DTexture3D* pTTarg = (ID3DTexture3D*)pRTTextures[RENDER_TARGET_COLOR]->surface_get();
-    ID3DTexture3D* pTSrc = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
+    rhi::Texture3D* pTTarg = (rhi::Texture3D*)pRTTextures[RENDER_TARGET_COLOR]->surface_get();
+    rhi::Texture3D* pTSrc = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
     FluidData.SetTexture(dx113DFluidData::VP_COLOR, pTTarg);
     pRTTextures[RENDER_TARGET_COLOR]->surface_set(pTSrc);
     _RELEASE(pTTarg);
     _RELEASE(pTSrc);
 
-    ID3DRenderTargetView* pV = FluidData.GetView(dx113DFluidData::VP_COLOR);
+    rhi::RTV* pV = FluidData.GetView(dx113DFluidData::VP_COLOR);
     FluidData.SetView(dx113DFluidData::VP_COLOR, pRenderTargetViews[RENDER_TARGET_COLOR]);
     _RELEASE(pRenderTargetViews[RENDER_TARGET_COLOR]);
     pRenderTargetViews[RENDER_TARGET_COLOR] = pV;
@@ -699,7 +699,7 @@ void dx113DFluidManager::RenderFluid(dx113DFluidData& FluidData)
     PIX_EVENT(render_fluid);
 
     //  Bind input texture
-    ID3DTexture3D* pT = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
+    rhi::Texture3D* pT = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
     pRTTextures[RENDER_TARGET_COLOR_IN]->surface_set(pT);
     _RELEASE(pT);
 

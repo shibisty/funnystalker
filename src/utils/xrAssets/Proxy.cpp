@@ -89,4 +89,40 @@ bool build_proxy(const VertexBuffer& vb, const std::vector<u16>& ib, const GeomW
     out.error = error;
     return true;
 }
+
+bool build_lod(const VertexBuffer& vb, const std::vector<u16>& ib, const GeomWindow& w, float error_m,
+    std::vector<u16>& out, float& out_error, bool lock_border)
+{
+    out.clear();
+    out_error = 0.f;
+    if (!w.icount)
+        return true;
+    std::vector<u32> local(w.vcount, ~0u);
+    std::vector<u32> used;
+    std::vector<u32> indices(w.icount);
+    for (u32 k = 0; k < w.icount; ++k)
+    {
+        const u16 i = ib[w.ibase + k];
+        if (i >= w.vcount)
+            return false;
+        if (local[i] == ~0u)
+        {
+            local[i] = u32(used.size());
+            used.push_back(i);
+        }
+        indices[k] = local[i];
+    }
+    std::vector<float> positions(used.size() * 3);
+    for (size_t k = 0; k < used.size(); ++k)
+        vertex_position(vb, w.vbase + used[k], &positions[k * 3]);
+    std::vector<u32> simplified(indices.size());
+    const size_t count = meshopt_simplify(simplified.data(), indices.data(), indices.size(), positions.data(),
+        used.size(), sizeof(float) * 3, 0, error_m,
+        meshopt_SimplifyErrorAbsolute | (lock_border ? unsigned(meshopt_SimplifyLockBorder) : 0u),
+        &out_error);
+    out.resize(count);
+    for (size_t k = 0; k < count; ++k)
+        out[k] = u16(used[simplified[k]]);
+    return true;
+}
 } // namespace xray::assets

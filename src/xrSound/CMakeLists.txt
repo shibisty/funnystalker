@@ -151,6 +151,7 @@ target_include_directories(xrSound
 target_link_libraries(xrSound
     PRIVATE
     xrCore
+    xrResources # net911
     xrMiscMath
     xrCDB
     xrMaterialSystem

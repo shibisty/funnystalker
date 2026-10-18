@@ -17,14 +17,17 @@ public:
     void UnmapConstants();
 
     //	Set appropriate state. The fastest method. Prefer this code.
-    void SetRasterizerState(ID3DRasterizerState* pRState);
-    void SetDepthStencilState(ID3DDepthStencilState* pDSState);
-    void SetBlendState(ID3DBlendState* pBlendState);
+    void SetRasterizerState(rhi::RasterizerState* pRState);
+    void SetDepthStencilState(rhi::DepthStencilState* pDSState);
+    void SetBlendState(rhi::BlendState* pBlendState);
     // net800 (A3.5.2.0): текущие объекты состояний - для подсчёта будущих PSO (pso_census)
-    ID3DRasterizerState* rasterizer() const { return m_pRState; }
-    ID3DDepthStencilState* depth_stencil() const { return m_pDepthStencilState; }
-    ID3DBlendState* blend() const { return m_pBlendState; }
+    rhi::RasterizerState* rasterizer() const { return m_pRState; }
+    rhi::DepthStencilState* depth_stencil() const { return m_pDepthStencilState; }
+    rhi::BlendState* blend() const { return m_pBlendState; }
     u32 stencil_ref() const { return m_uiStencilRef; } // net810: r_pso_draw
+    // net837 (A3.5.3.5): при r_pso_draw 7 смешивание/растеризацию/глубину ставит PSO Diligent - родные OMSet*/RSSetState
+    // только перед родным вызовом (CBackend::pipe_flush_if_dirty)
+    void FlushNativeIfDirty();
     u32 sample_mask() const { return m_uiSampleMask; }
     void SetStencilRef(u32 uiStencilRef);
     void SetAlphaRef(u32 uiAlphaRef);
@@ -66,9 +69,9 @@ private:
 
 private:
     //	All states are supposed to live along all application lifetime
-    ID3DRasterizerState* m_pRState; //	Weak link
-    ID3DDepthStencilState* m_pDepthStencilState; //	Weak link
-    ID3DBlendState* m_pBlendState; //	Weak link
+    rhi::RasterizerState* m_pRState; //	Weak link
+    rhi::DepthStencilState* m_pDepthStencilState; //	Weak link
+    rhi::BlendState* m_pBlendState; //	Weak link
 
     u32 m_uiStencilRef;
     u32 m_uiAlphaRef;
@@ -106,5 +109,6 @@ private:
     u32 m_uiSampleMask;
 
     CBackend& cmd_list;
+    bool m_bNativeDirty{true}; // net837: родной контекст отстал от состояний движка
 };
 } // namespace xray::render::RENDER_NAMESPACE

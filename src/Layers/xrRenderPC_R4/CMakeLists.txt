@@ -27,6 +27,7 @@ target_link_libraries(xrRenderPC_R4
     PRIVATE
     xrAnimation # net231
     xrCore
+    xrResources # net911
     xrCDB
     xrParticles
     xrScriptEngine

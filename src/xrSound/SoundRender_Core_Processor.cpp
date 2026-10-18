@@ -14,6 +14,7 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
 
     if (0 == bReady)
         return;
+    async_pump(); // net930: отложенные play - до блокировки (play под isLocked нельзя)
     Stats.Update.Begin();
     isLocked = true;
     CTimer census_timer; // net195: время обновления для переписи

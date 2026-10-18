@@ -18,6 +18,15 @@ public:
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, scale, scale, scale, 1 / r__dtex_range); }
 };
 
+bool dt_scaler_scale(const R_constant_setup* handler, float& scale) // net888
+{
+    const auto* d = dynamic_cast<const cl_dt_scaler*>(handler);
+    if (!d)
+        return false;
+    scale = d->scale;
+    return true;
+}
+
 void fix_texture_thm_name(pstr fn)
 {
     pstr _ext = strext(fn);

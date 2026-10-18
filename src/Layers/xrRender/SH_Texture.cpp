@@ -37,7 +37,7 @@ CTexture::~CTexture()
     RImplementation.Resources->_DeleteTexture(this);
 }
 
-void CTexture::surface_set(ID3DBaseTexture* surf)
+void CTexture::surface_set(rhi::Texture* surf)
 {
 #if 0//def DEBUG
     string_path msg_buff;
@@ -53,7 +53,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     pSurface = surf;
 }
 
-ID3DBaseTexture* CTexture::surface_get() const
+rhi::Texture* CTexture::surface_get() const
 {
     if (pSurface)
         pSurface->AddRef();
@@ -86,7 +86,7 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
     if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : RHost().Frame().dwTimeContinual))
     {
         R_ASSERT(D3DRTYPE_TEXTURE == pSurface->GetType());
-        ID3DTexture2D* T2D = static_cast<ID3DTexture2D*>(pTempSurface);
+        rhi::Texture2D* T2D = static_cast<rhi::Texture2D*>(pTempSurface);
         D3DLOCKED_RECT R;
         RECT rect;
         rect.left = 0;
@@ -111,7 +111,7 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
     if (pAVI->NeedUpdate())
     {
         R_ASSERT(D3DRTYPE_TEXTURE == pSurface->GetType());
-        ID3DTexture2D* T2D = static_cast<ID3DTexture2D*>(pTempSurface);
+        rhi::Texture2D* T2D = static_cast<rhi::Texture2D*>(pTempSurface);
 
         // AVI
         D3DLOCKED_RECT R;
@@ -204,9 +204,9 @@ void CTexture::Load()
                 u32 _h = pTheora->Height(false);
 
                 const auto hr = HW.pDevice->CreateTexture(_w, _h, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
+                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<rhi::Texture2D**>(&pSurface), nullptr);
                 const auto hr2 = HW.pDevice->CreateTexture(_w, _h, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
+                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<rhi::Texture2D**>(&pTempSurface), nullptr);
 
                 if (FAILED(hr) || FAILED(hr2))
                 {
@@ -233,9 +233,9 @@ void CTexture::Load()
 
                 // Now create texture
                 const auto hr = HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
+                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<rhi::Texture2D**>(&pSurface), nullptr);
                 const auto hr2 = HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
+                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<rhi::Texture2D**>(&pTempSurface), nullptr);
 
                 if (FAILED(hr) || FAILED(hr2))
                 {
@@ -336,7 +336,7 @@ void CTexture::desc_update()
     desc_cache = pSurface;
     if (pSurface && (D3DRTYPE_TEXTURE == pSurface->GetType()))
     {
-        ID3DTexture2D* T = (ID3DTexture2D*)pSurface;
+        rhi::Texture2D* T = (rhi::Texture2D*)pSurface;
         R_CHK(T->GetLevelDesc(0, &desc));
         m_width = desc.Width;
         m_height = desc.Height;

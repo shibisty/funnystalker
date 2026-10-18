@@ -67,6 +67,9 @@ extern int g_air_crouch;             // net375 (actor/Actor_Movement.cpp)
 extern int g_alife_freecam;          // net492 (alife/alife_update_manager.cpp)
 #include "mp/core/role.h"          // net372
 #include "mp/client/intents.h"     // net372
+#include "alife/alife_online_prefetch.h" // net918: res_prefetch_ahead
+extern int g_snd_defer; // net919: ai/sound/sound_player.cpp
+extern int g_hud_precache; // net921: items/hud/player_hud.cpp
 
 string_path g_last_saved_game;
 
@@ -841,7 +844,8 @@ public:
             return;
         }
 
-        Console->Execute("stat_memory");
+        // net925/926: stat_memory (чистка строк, обход текстур, сброс реестра, ~80 мс) при сохранении убран -
+        // это сводка в лог, сохранению она не нужна (по запросу - команда stat_memory)
 
         string_path S, S1;
         S[0] = 0;
@@ -890,7 +894,7 @@ public:
 #ifdef DEBUG
         timer.Start();
 #endif
-        MainMenu()->Screenshot(IRender::SM_FOR_GAMESAVE, S1);
+        MainMenu()->Screenshot(IRender::SM_FOR_GAMESAVE, S1); // снимок - через кадр (CMainMenu, net925: замер там)
 
 #ifdef DEBUG
         Msg("Screenshot overhead : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
@@ -2402,6 +2406,15 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "alife_freecam", &g_alife_freecam, 0, 1); // net492: свободная камера SDK - якорь A-Life
     CMD4(CCC_Float, "g_actor_body_upright", &g_actor_body_upright, 0.f, 1.f); // net462: корпус прямо
     CMD4(CCC_Integer, "g_actor_body_cut", &g_actor_body_cut, 0, 1); // net464: ровный срез тела
+    CMD4(CCC_Integer, "g_actor_tfp", &g_actor_tfp, 0, 1); // net916: вид из головы своей модели вместо худа
+    CMD4(CCC_Float, "g_actor_tfp_fwd", &g_actor_tfp_fwd, -0.3f, 0.5f);
+    CMD4(CCC_Float, "g_actor_tfp_side", &g_actor_tfp_side, -0.5f, 0.5f);
+    CMD4(CCC_Float, "g_actor_tfp_up", &g_actor_tfp_up, -0.3f, 0.3f);
+    CMD4(CCC_Float, "g_actor_tfp_smooth", &g_actor_tfp_smooth, 0.f, 0.5f);
+    CMD4(CCC_Integer, "g_actor_tfp_show", &g_actor_tfp_show, 1, 100);
+    CMD4(CCC_Float, "res_prefetch_ahead", &g_res_prefetch_ahead, 0.f, 4.f);
+    CMD4(CCC_Integer, "snd_defer_load", &g_snd_defer, 0, 1);
+    CMD4(CCC_Integer, "hud_precache", &g_hud_precache, 0, 1); // net921: худ-модели вещей актёра заранее // net919 (RS2): звуки монстров - после прогрева, не в кадре // net918 (RS2): прогрев к онлайну, доля online_distance
 
     CMD3(CCC_Mask, "g_multi_item_pickup", &psActorFlags, AF_MULTI_ITEM_PICKUP);
 

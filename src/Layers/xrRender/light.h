@@ -80,6 +80,7 @@ public:
         u32 frame2test; // frame the test is sheduled to
         u32 query_id; // ID of occlusion query
         u32 query_order; // order of occlusion query
+        u32 query_frame; // net900: кадр, в котором запрос выдан
         bool visible; // visible/invisible
         bool pending; // test is still pending
         u16 smap_ID;

@@ -17,7 +17,13 @@ namespace frame_census
 namespace
 {
 constexpr std::uint64_t window_ns = 5'000'000'000ull; // окно печати - 5 с
-constexpr std::size_t top_per_family = 12; // net336: было 8 - с ведрами-счётчиками рендера не хватало
+constexpr std::size_t top_per_family_default = 12; // net336: было 8 - с ведрами-счётчиками рендера не хватало
+// net875: -frame_diag_all - все ведра семейства (раскладка ЦП рендера по фазам целиком, без «+N more»)
+std::size_t top_per_family()
+{
+    static const std::size_t n = Core.Params && strstr(Core.Params, "-frame_diag_all") ? std::size_t(1000) : top_per_family_default;
+    return n;
+}
 constexpr std::size_t worst_top = 8;
 
 struct Bucket
@@ -153,7 +159,7 @@ void report(State& s, std::uint64_t now)
             return a->main_sum + a->worker_sum > b->main_sum + b->worker_sum;
         });
         xr_string line;
-        const std::size_t shown = std::min(list.size(), top_per_family);
+        const std::size_t shown = std::min(list.size(), top_per_family());
         for (std::size_t i = 0; i < shown; ++i)
         {
             const Bucket& b = *list[i];

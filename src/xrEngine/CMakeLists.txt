@@ -429,6 +429,7 @@ target_link_libraries(xrEngine
 
     PRIVATE
     xrCDB
+    xrResources # net911
     xrMaterialSystem
     xrCore
     xrSound

@@ -2,6 +2,7 @@
 #include "dx11StateManager.h"
 #include "Layers/xrRenderDX11/dx11StateUtils.h"
 #include "dx11StateCache.h"
+#include "Layers/xrRenderDX11/dx11StateDesc.h" // net832
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -56,7 +57,7 @@ void dx11StateManager::Reset()
 }
 
 void dx11StateManager::UnmapConstants() { m_cAlphaRef = 0; }
-void dx11StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
+void dx11StateManager::SetRasterizerState(rhi::RasterizerState* pRState)
 {
     m_bRSChanged = false;
     m_bRDInvalid = true;
@@ -76,7 +77,7 @@ void dx11StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
         SetFillMode(m_uiOverrideFillModeValue);
 }
 
-void dx11StateManager::SetDepthStencilState(ID3DDepthStencilState* pDSState)
+void dx11StateManager::SetDepthStencilState(rhi::DepthStencilState* pDSState)
 {
     m_bDSSChanged = false;
     m_bDSDInvalid = true;
@@ -88,7 +89,7 @@ void dx11StateManager::SetDepthStencilState(ID3DDepthStencilState* pDSState)
     }
 }
 
-void dx11StateManager::SetBlendState(ID3DBlendState* pBlendState)
+void dx11StateManager::SetBlendState(rhi::BlendState* pBlendState)
 {
     m_bBSChanged = false;
     m_bBDInvalid = true;
@@ -130,10 +131,7 @@ void dx11StateManager::ValidateRDesc()
 {
     if (m_bRDInvalid)
     {
-        if (m_pRState)
-            m_pRState->GetDesc(&m_RDesc);
-        else
-            dx11StateUtils::ResetDescription(m_RDesc);
+        state_desc_of(m_pRState, m_RDesc); // net832
 
         m_bRDInvalid = false;
     }
@@ -143,10 +141,7 @@ void dx11StateManager::ValidateDSDesc()
 {
     if (m_bDSDInvalid)
     {
-        if (m_pDepthStencilState)
-            m_pDepthStencilState->GetDesc(&m_DSDesc);
-        else
-            dx11StateUtils::ResetDescription(m_DSDesc);
+        state_desc_of(m_pDepthStencilState, m_DSDesc); // net832
 
         m_bDSDInvalid = false;
     }
@@ -156,10 +151,7 @@ void dx11StateManager::ValidateBDesc()
 {
     if (m_bBDInvalid)
     {
-        if (m_pBlendState)
-            m_pBlendState->GetDesc(&m_BDesc);
-        else
-            dx11StateUtils::ResetDescription(m_BDesc);
+        state_desc_of(m_pBlendState, m_BDesc); // net832
 
         m_bBDInvalid = false;
     }
@@ -169,6 +161,9 @@ void dx11StateManager::ValidateBDesc()
 void dx11StateManager::Apply()
 {
     auto* d3d_context = HW.get_context(cmd_list.context_id);
+#ifdef XR_RENDER_DG
+    (void)d3d_context; // net843: состояния - объекты движка, ставит только PSO Diligent
+#endif
 
     //  Apply rasterizer state
     if (m_bRSNeedApply || m_bRSChanged)
@@ -179,7 +174,11 @@ void dx11StateManager::Apply()
             m_bRSChanged = false;
         }
 
+#ifdef XR_RENDER_DG
+        m_bNativeDirty = true; // net837
+#else
         d3d_context->RSSetState(m_pRState);
+#endif
         m_bRSNeedApply = false;
     }
 
@@ -192,7 +191,11 @@ void dx11StateManager::Apply()
             m_bDSSChanged = false;
         }
 
+#ifdef XR_RENDER_DG
+        m_bNativeDirty = true; // net837
+#else
         d3d_context->OMSetDepthStencilState(m_pDepthStencilState, m_uiStencilRef);
+#endif
         m_bDSSNeedApply = false;
     }
 
@@ -207,9 +210,29 @@ void dx11StateManager::Apply()
 
         static const float BlendFactor[4] = {0.000f, 0.000f, 0.000f, 0.000f};
 
+#ifdef XR_RENDER_DG
+        (void)BlendFactor;
+        m_bNativeDirty = true; // net837
+#else
         d3d_context->OMSetBlendState(m_pBlendState, BlendFactor, m_uiSampleMask);
+#endif
         m_bBSNeedApply = false;
     }
+}
+
+// net837: родной контекст - состояниями движка (перед родным вызовом рисования при r_pso_draw 7)
+void dx11StateManager::FlushNativeIfDirty()
+{
+    if (!m_bNativeDirty)
+        return;
+    m_bNativeDirty = false;
+#ifndef XR_RENDER_DG // net843: в модуле DG родных объектов состояний нет - родной вызов рисования без них
+    auto* d3d_context = HW.get_context(cmd_list.context_id);
+    static const float BlendFactor[4] = {0.000f, 0.000f, 0.000f, 0.000f};
+    d3d_context->RSSetState(m_pRState);
+    d3d_context->OMSetDepthStencilState(m_pDepthStencilState, m_uiStencilRef);
+    d3d_context->OMSetBlendState(m_pBlendState, BlendFactor, m_uiSampleMask);
+#endif
 }
 
 void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)
@@ -443,10 +466,7 @@ void dx11StateManager::OverrideScissoring(bool bOverride, BOOL bValue)
         {
             D3D_RASTERIZER_DESC tmpDesc;
 
-            if (m_pRState)
-                m_pRState->GetDesc(&tmpDesc);
-            else
-                dx11StateUtils::ResetDescription(tmpDesc);
+            state_desc_of(m_pRState, tmpDesc); // net832
 
             m_RDesc.ScissorEnable = tmpDesc.ScissorEnable;
         }
@@ -464,10 +484,7 @@ void dx11StateManager::OverrideFillMode(bool bOverride, u32 Mode)
     {
         D3D_RASTERIZER_DESC tmpDesc;
 
-        if (m_pRState)
-            m_pRState->GetDesc(&tmpDesc);
-        else
-            dx11StateUtils::ResetDescription(tmpDesc);
+        state_desc_of(m_pRState, tmpDesc); // net832
 
         m_RDesc.FillMode = tmpDesc.FillMode;
     }

@@ -10,7 +10,8 @@ class XRPHYSICS_API CPHUpdateObject
 
 public:
     CPHUpdateObject();
-    virtual ~CPHUpdateObject() { Deactivate(); }
+    // net854: деструктор - в PHObject.cpp (рядом с Deactivate)
+    virtual ~CPHUpdateObject();
     void Activate();
     void Deactivate();
     IC bool IsActive() { return b_activated; }

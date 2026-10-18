@@ -37,6 +37,13 @@
 #endif
 #include <D3D9.h>
 
+#ifdef XR_RENDER_DG
+// net862 (G.3 e): модуль DG без d3d11.h/dxgi/d3dcompiler - D3D11, DXGI, fxc, Tracy D3D11 только в бэкенде (dg_*.cpp).
+// Общие типы - d3dcommon.h (D3D_FEATURE_LEVEL, D3D_PRIMITIVE_TOPOLOGY, D3D_SHADER_MACRO, ID3DBlob) и dxgiformat.h
+// (на Linux/WASM - DirectX-Headers); описания - свои (Rhi*Desc.h)
+#include <d3dcommon.h>
+#include <dxgiformat.h>
+#else
 #include <D3D11.h>
 #include <D3DCompiler.h>
 
@@ -56,6 +63,7 @@
 #endif
 
 #include <tracy/TracyD3D11.hpp>
+#endif // XR_RENDER_DG
 
 #define R_GL 0
 #define R_R1 1

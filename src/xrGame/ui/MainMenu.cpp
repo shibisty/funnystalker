@@ -526,7 +526,10 @@ void CMainMenu::OnFrame()
     if (m_Flags.test(flGameSaveScreenshot) && Device.dwFrame > m_screenshotFrame)
     {
         m_Flags.set(flGameSaveScreenshot, FALSE);
+        CTimer shot_timer; // net925: снимок для сохранения (чтение кадра с GPU, уменьшение, BC1, запись)
+        shot_timer.Start();
         GEnv.Render->Screenshot(IRender::SM_FOR_GAMESAVE, m_screenshot_name);
+        Msg("~ save: screenshot %.1f ms (frame %u)", shot_timer.GetElapsed_sec() * 1000.f, Device.dwFrame);
 
         if (g_pGameLevel && m_Flags.test(flActive))
         {

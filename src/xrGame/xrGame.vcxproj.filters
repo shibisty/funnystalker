@@ -4149,6 +4149,9 @@
     <ClInclude Include="Ai\Stalker\ai_stalker.h">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClInclude>
+    <ClInclude Include="alife\alife_online_prefetch.h">
+      <Filter>AI\AMonsters\humans\stalker</Filter>
+    </ClInclude>
     <ClInclude Include="ai\stalker\stalker_voice_warmup.h">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClInclude>
@@ -6937,6 +6940,9 @@
       <Filter>AI\AMonsters\humans\trader</Filter>
     </ClCompile>
     <ClCompile Include="Ai\Stalker\ai_stalker.cpp">
+      <Filter>AI\AMonsters\humans\stalker</Filter>
+    </ClCompile>
+    <ClCompile Include="alife\alife_online_prefetch.cpp">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClCompile>
     <ClCompile Include="ai\stalker\stalker_voice_warmup.cpp">

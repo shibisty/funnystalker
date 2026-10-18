@@ -16,6 +16,7 @@
 #include "alife_simulator_header.h"
 #include "alife_simulator.h"
 #include "alife_spawn_registry.h"
+#include "alife_storage_manager.h" // net925
 
 extern LPCSTR alife_section;
 
@@ -29,6 +30,7 @@ pcstr CSavedGameWrapper::saved_game_full_name(pcstr saved_game_name, string_path
 
 bool CSavedGameWrapper::saved_game_exist(LPCSTR saved_game_name)
 {
+    alife_save_poll(true); // net925: файл регистрируется в FS после фоновой записи
     string_path file_name;
     if (FS.exist(saved_game_full_name(saved_game_name, file_name, SAVE_EXTENSION)))
         return true;
@@ -51,6 +53,7 @@ bool CSavedGameWrapper::valid_saved_game(IReader& stream)
 
 bool CSavedGameWrapper::valid_saved_game(LPCSTR saved_game_name)
 {
+    alife_save_poll(true); // net925: файл может ещё писаться
     string_path file_name;
     if (!FS.exist(saved_game_full_name(saved_game_name, file_name, SAVE_EXTENSION)))
         if (!FS.exist(saved_game_full_name(saved_game_name, file_name, SAVE_EXTENSION_LEGACY)))
@@ -64,6 +67,7 @@ bool CSavedGameWrapper::valid_saved_game(LPCSTR saved_game_name)
 
 CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 {
+    alife_save_poll(true); // net925
     string_path file_name;
     saved_game_full_name(saved_game_name, file_name, SAVE_EXTENSION);
     if (!FS.exist(file_name))

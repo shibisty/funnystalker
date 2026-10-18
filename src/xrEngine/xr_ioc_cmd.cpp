@@ -14,6 +14,7 @@
 
 #include "xr_object.h"
 #include "xr_object_list.h"
+#include "xrResources/Resources.h" // net911 (RS1): res_dump
 
 xr_vector<xr_token> VidQualityToken;
 
@@ -82,6 +83,20 @@ public:
 // net428 (RT3, doc/render_plan.md): frame_hold - следующий кадр повтором: время стоит, логика мира не идёт,
 // рендер рисует тот же мир ещё раз (сравнение картинки двух путей рендера без «шума» сцены; r__step_pair)
 // net765 (E3): flight_dump [N] - последние N (по умолчанию 100) событий самописца всех потоков - в лог
+// net911 (RS1, doc/resources_plan.md): сводка реестра ресурсов в лог
+class CCC_ResDump : public IConsole_Command
+{
+public:
+    CCC_ResDump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        int n = args && *args ? atoi(args) : 20;
+        clamp(n, 0, 500);
+        xray::resources::dump(unsigned(n));
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "[top=20] resources registry: per kind and slowest in-frame loads"); }
+};
+
 class CCC_FlightDump : public IConsole_Command
 {
 public:
@@ -952,6 +967,7 @@ void CCC_Register()
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_FrameHold, "frame_hold"); // net428
     CMD1(CCC_FlightDump, "flight_dump"); // net765
+    CMD1(CCC_ResDump, "res_dump"); // net911
     CMD1(CCC_CamLock, "cam_lock"); // net779
 #endif
     CMD1(CCC_Start, "start");
@@ -1059,6 +1075,8 @@ void CCC_Register()
     CMD3(CCC_Token, "snd_backend", &psSoundBackend, snd_backend_token);
     // net203 (S5): среда слушателя по геометрии уровня, где нет level.snd_env.
     CMD4(CCC_Integer, "snd_env_probe", &psSoundEnvProbe, 0, 1);
+    CMD4(CCC_Integer, "snd_async_load", &psSoundAsyncLoad, 0, 1); // net930
+    CMD4(CCC_Integer, "snd_async_late", &psSoundAsyncLate, 0, 5000); // net930, мс
     CMD4(CCC_Float, "snd_env_gain", &psSoundEnvGain, -20.f, 20.f); // net203b, дБ
     CMD4(CCC_Float, "snd_echo_gain", &psSoundEchoGain, -40.f, 20.f); // net210, дБ; -40 - эха нет
     CMD4(CCC_Float, "snd_deafness", &psSoundDeafness, 0.f, 3.f); // net211: оглушение, 0 - выкл

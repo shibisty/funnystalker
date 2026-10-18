@@ -27,7 +27,7 @@ void SetGLVertexPointer(SDeclaration* decl);
 
 namespace BufferUtils
 {
-HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize);
+HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize, const char* name = nullptr); // net854: имя cbuffer
 // net422: отпустить буфер от CreateConstantBuffer (в модуле DG его мог создать Diligent); только DX11
 void ReleaseConstantBuffer(ConstantBufferHandle& buffer);
 };
@@ -201,6 +201,9 @@ private:
 
     VertexBufferHandle m_DeviceBuffer{};
     u32 m_RefCounter{};
+    void* m_dg{}; // net828 (DG): объект Diligent буфера - Map/Unmap через контекст Diligent
+    bool m_dg_mapped{};
+    u32 m_dg_off{}, m_dg_size{}; // net852: записанный участок (на D3D12/Vulkan - UpdateBuffer при Unmap)
 };
 
 class IndexStreamBuffer
@@ -240,5 +243,8 @@ private:
 
     IndexBufferHandle m_DeviceBuffer{};
     u32 m_RefCounter{};
+    void* m_dg{}; // net828 (DG)
+    bool m_dg_mapped{};
+    u32 m_dg_off{}, m_dg_size{}; // net852: записанный участок (на D3D12/Vulkan - UpdateBuffer при Unmap)
 };
 } // namespace xray::render::RENDER_NAMESPACE

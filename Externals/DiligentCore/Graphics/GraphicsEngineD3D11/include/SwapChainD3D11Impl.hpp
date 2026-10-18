@@ -61,6 +61,9 @@ public:
     /// Implementation of ISwapChainD3D11::GetDXGISwapChain() in Direct3D11 backend.
     virtual IDXGISwapChain* DILIGENT_CALL_TYPE GetDXGISwapChain() override final { return m_pSwapChain; }
 
+    /// XRAY (net827): implementation of ISwapChainD3D11::GetLastPresentResult().
+    virtual HRESULT DILIGENT_CALL_TYPE GetLastPresentResult() const override final { return m_LastPresentResult; }
+
     /// Implementation of ISwapChainD3D11::GetCurrentBackBufferRTV() in Direct3D11 backend.
     virtual ITextureViewD3D11* DILIGENT_CALL_TYPE GetCurrentBackBufferRTV() override final { return m_pRenderTargetView; }
 
@@ -74,6 +77,7 @@ private:
 
     RefCntAutoPtr<ITextureViewD3D11> m_pRenderTargetView;
     RefCntAutoPtr<ITextureViewD3D11> m_pDepthStencilView;
+    HRESULT                          m_LastPresentResult = S_OK; // XRAY (net827)
 };
 
 } // namespace Diligent

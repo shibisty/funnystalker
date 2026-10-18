@@ -8,64 +8,34 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable, u32 destination)
+BOOL R_constant_table::parseConstants(const rhi::SrConstantBuffer& cb, u32 destination)
 {
-    // VERIFY(_desc);
-    // ID3D10ShaderReflectionConstantBuffer *pTable = (ID3D10ShaderReflectionConstantBuffer *)_desc;
-    VERIFY(pTable);
-    D3D_SHADER_BUFFER_DESC TableDesc;
-    CHK_DX(pTable->GetDesc(&TableDesc));
-
-    // D3DXSHADER_CONSTANTTABLE* desc   = (D3DXSHADER_CONSTANTTABLE*) _desc;
-    // D3DXSHADER_CONSTANTINFO* it      = (D3DXSHADER_CONSTANTINFO*) (LPBYTE(desc)+desc->ConstantInfo);
-    // LPBYTE                    ptr    = LPBYTE(desc);
-    // for (u32 dwCount = desc->Constants; dwCount; dwCount--,it++)
-    for (u32 i = 0; i < TableDesc.Variables; ++i)
+    // net856: из rhi::ShaderReflection (прежде - ID3D11ShaderReflectionConstantBuffer); правила те же
+    for (const rhi::SrVariable& var : cb.vars)
     {
-        ID3DShaderReflectionVariable* pVar;
-        D3D_SHADER_VARIABLE_DESC VarDesc;
-        ID3DShaderReflectionType* pType;
-        D3D_SHADER_TYPE_DESC TypeDesc;
+        LPCSTR name = var.name.c_str();
 
-        pVar = pTable->GetVariableByIndex(i);
-        VERIFY(pVar);
-        pVar->GetDesc(&VarDesc);
-        pType = pVar->GetType();
-        VERIFY(pType);
-        pType->GetDesc(&TypeDesc);
-
-        // Name
-        // LPCSTR   name        =   LPCSTR(ptr+it->Name);
-        LPCSTR name = VarDesc.Name;
-
-        // Type
-        // u16      type        =   RC_float;
         u16 type = u16(-1);
-        switch (TypeDesc.Type)
+        switch (var.type)
         {
-        case D3D_SVT_FLOAT: type = RC_float; break;
-        case D3D_SVT_BOOL: type = RC_bool; break;
-        case D3D_SVT_INT: type = RC_int; break;
+        case rhi::SrType::Float: type = RC_float; break;
+        case rhi::SrType::Bool: type = RC_bool; break;
+        case rhi::SrType::Int: type = RC_int; break;
         default: fatal("R_constant_table::parse: unexpected shader variable type.");
         }
 
-        // Rindex,Rcount
-        // u16      r_index     =   it->RegisterIndex;
         //  Used as byte offset in constant buffer
-        VERIFY(VarDesc.StartOffset < 0x10000);
-        u16 r_index = u16(VarDesc.StartOffset);
+        VERIFY(var.offset < 0x10000);
+        u16 r_index = u16(var.offset);
         u16 r_type = u16(-1);
 
-        // TypeInfo + class
-        // D3DXSHADER_TYPEINFO* T   = (D3DXSHADER_TYPEINFO*)(ptr+it->TypeInfo);
         BOOL bSkip = FALSE;
-        // switch (T->Class)
-        switch (TypeDesc.Class)
+        switch (var.cls)
         {
-        case D3D_SVC_SCALAR: r_type = RC_1x1; break;
-        case D3D_SVC_VECTOR:
+        case rhi::SrClass::Scalar: r_type = RC_1x1; break;
+        case rhi::SrClass::Vector:
         {
-            switch (TypeDesc.Columns)
+            switch (var.cols)
             {
             case 4: r_type = RC_1x4; break;
             case 3: r_type = RC_1x3; break;
@@ -74,32 +44,16 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
             }
         }
         break;
-        case D3D_SVC_MATRIX_ROWS:
+        case rhi::SrClass::MatrixRows:
         {
-            switch (TypeDesc.Columns)
+            switch (var.cols)
             {
             case 4:
-                switch (TypeDesc.Rows)
+                switch (var.rows)
                 {
                 case 2: r_type = RC_2x4; break;
-                case 3:
-                    r_type = RC_3x4;
-                    break;
-                /*
-                switch (it->RegisterCount)
-                {
-                case 2: r_type  =   RC_2x4; break;
-                case 3: r_type  =   RC_3x4; break;
-                default:
-                fatal       ("MATRIX_ROWS: unsupported number of RegisterCount");
-                break;
-                }
-                break;
-                */
-                case 4:
-                    r_type = RC_4x4;
-                    // VERIFY(4 == it->RegisterCount);
-                    break;
+                case 3: r_type = RC_3x4; break;
+                case 4: r_type = RC_4x4; break;
                 default: fatal("MATRIX_ROWS: unsupported number of Rows"); break;
                 }
                 break;
@@ -107,51 +61,9 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
             }
         }
         break;
-        case D3D_SVC_MATRIX_COLUMNS: fatal("Pclass MATRIX_COLUMNS unsupported"); break;
-        case D3D_SVC_STRUCT: fatal("Pclass D3DXPC_STRUCT unsupported"); break;
-        case D3D_SVC_OBJECT:
-        {
-            //  TODO: DX11:
-            VERIFY(!"Implement shader object parsing.");
-            /*
-            switch (T->Type)
-            {
-            case D3DXPT_SAMPLER:
-            case D3DXPT_SAMPLER1D:
-            case D3DXPT_SAMPLER2D:
-            case D3DXPT_SAMPLER3D:
-            case D3DXPT_SAMPLERCUBE:
-            {
-            // ***Register sampler***
-            // We have determined all valuable info, search if constant already created
-            ref_constant    C       =   get (name);
-            if (!C) {
-            C                   =   new R_constant();//.g_constant_allocator.create();
-            C->name             =   name;
-            C->destination      =   RC_dest_sampler;
-            C->type             =   RC_sampler;
-            R_constant_load& L  =   C->samp;
-            L.index             =   u16(r_index + ( (destination&1)? 0 : D3DVERTEXTEXTURESAMPLER0 ));
-            L.cls               =   RC_sampler  ;
-            table.push_back     (C);
-            } else {
-            R_ASSERT            (C->destination ==  RC_dest_sampler);
-            R_ASSERT            (C->type        ==  RC_sampler);
-            R_constant_load& L  =   C->samp;
-            R_ASSERT            (L.index        ==  r_index);
-            R_ASSERT            (L.cls          ==  RC_sampler);
-            }
-            }
-            break;
-            default:
-            fatal       ("Pclass D3DXPC_OBJECT - object isn't of 'sampler' type");
-            break;
-            }
-            */
-        }
-            bSkip = TRUE;
-            break;
-        default: bSkip = TRUE; break;
+        case rhi::SrClass::MatrixColumns: fatal("Pclass MATRIX_COLUMNS unsupported"); break;
+        case rhi::SrClass::Struct: fatal("Pclass D3DXPC_STRUCT unsupported"); break;
+        default: bSkip = TRUE; break; // объекты в буфере констант SM4+ не бывают
         }
         if (bSkip)
             continue;
@@ -160,7 +72,7 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
         ref_constant C = get(name);
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>()); //.g_constant_allocator.create();
+            C = table.emplace_back(xr_new<R_constant>());
             C->name = name;
             C->destination = destination;
             C->type = type;
@@ -180,63 +92,42 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
     return TRUE;
 }
 
-BOOL R_constant_table::parseResources(ID3DShaderReflection* pReflection, int ResNum, u32 destination)
+BOOL R_constant_table::parseResources(const rhi::ShaderReflection& refl, u32 destination)
 {
-    for (int i = 0; i < ResNum; ++i)
+    for (const rhi::SrResource& res : refl.resources)
     {
-        D3D_SHADER_INPUT_BIND_DESC ResDesc;
-        pReflection->GetResourceBindingDesc(i, &ResDesc);
-
         u16 type = 0;
-
-        switch (ResDesc.Type)
+        switch (res.type)
         {
-        case D3D_SIT_TEXTURE: type = RC_dx11texture; break;
-        case D3D_SIT_SAMPLER: type = RC_sampler; break;
-        case D3D_SIT_UAV_RWTYPED: type = RC_dx11UAV; break;
+        case rhi::SrResourceType::Texture: type = RC_dx11texture; break;
+        case rhi::SrResourceType::Sampler: type = RC_sampler; break;
+        case rhi::SrResourceType::UavTyped: type = RC_dx11UAV; break;
         default: continue;
         }
 
-        VERIFY(ResDesc.BindCount == 1);
-
-        // u16  r_index = u16( ResDesc.BindPoint + ((destination&1)? 0 : CTexture::rstVertex) );
+        VERIFY(res.bind_count == 1);
 
         u16 r_index = u16(-1);
-
         if (destination & RC_dest_pixel)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstPixel);
-        }
+            r_index = u16(res.bind_point + CTexture::rstPixel);
         else if (destination & RC_dest_vertex)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstVertex);
-        }
+            r_index = u16(res.bind_point + CTexture::rstVertex);
         else if (destination & RC_dest_geometry)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstGeometry);
-        }
+            r_index = u16(res.bind_point + CTexture::rstGeometry);
         else if (destination & RC_dest_hull)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstHull);
-        }
+            r_index = u16(res.bind_point + CTexture::rstHull);
         else if (destination & RC_dest_domain)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstDomain);
-        }
+            r_index = u16(res.bind_point + CTexture::rstDomain);
         else if (destination & RC_dest_compute)
-        {
-            r_index = u16(ResDesc.BindPoint + CTexture::rstCompute);
-        }
+            r_index = u16(res.bind_point + CTexture::rstCompute);
         else
-        {
             VERIFY(0);
-        }
 
-        ref_constant C = get(ResDesc.Name, dx9compatibility ? type : u16(-1));
+        ref_constant C = get(res.name.c_str(), dx9compatibility ? type : u16(-1));
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>()); //.g_constant_allocator.create();
-            C->name = ResDesc.Name;
+            C = table.emplace_back(xr_new<R_constant>());
+            C->name = res.name.c_str();
             C->destination = RC_dest_sampler;
             C->type = type;
             R_constant_load& L = C->samp;
@@ -254,6 +145,86 @@ BOOL R_constant_table::parseResources(ID3DShaderReflection* pReflection, int Res
     }
     return TRUE;
 }
+
+#ifndef XR_RENDER_DG // net862 (G.3 e): в модуле DG - бэкенд (dg::reflect_bytecode_d3d, только сверка -dg_refl_check)
+void R_constant_table::reflect_d3d(ID3DShaderReflection* pReflection, rhi::ShaderReflection& out)
+{
+    // net856: всё, что движок берёт из D3DReflect, - в rhi::ShaderReflection
+    out = {};
+    D3D_SHADER_DESC ShaderDesc;
+    pReflection->GetDesc(&ShaderDesc);
+    for (u32 iBuf = 0; iBuf < ShaderDesc.ConstantBuffers; ++iBuf)
+    {
+        ID3DShaderReflectionConstantBuffer* pTable = pReflection->GetConstantBufferByIndex(iBuf);
+        if (!pTable)
+            continue;
+        D3D11_SHADER_BUFFER_DESC cb_desc{};
+        pTable->GetDesc(&cb_desc);
+        // net510: StructuredBuffer/tbuffer рефлексия тоже отдаёт «буфером констант» (D3D_CT_RESOURCE_BIND_INFO) - это
+        // ресурс, не константы
+        if (cb_desc.Type != D3D_CT_CBUFFER)
+            continue;
+        rhi::SrConstantBuffer& cb = out.cbuffers.emplace_back();
+        cb.name = cb_desc.Name ? cb_desc.Name : "";
+        cb.size = cb_desc.Size;
+        cb.slot = iBuf;
+        D3D11_SHADER_INPUT_BIND_DESC bind{};
+        if (SUCCEEDED(pReflection->GetResourceBindingDescByName(cb_desc.Name, &bind)))
+            cb.slot = bind.BindPoint;
+        for (u32 i = 0; i < cb_desc.Variables; ++i)
+        {
+            ID3DShaderReflectionVariable* pVar = pTable->GetVariableByIndex(i);
+            VERIFY(pVar);
+            D3D_SHADER_VARIABLE_DESC VarDesc;
+            pVar->GetDesc(&VarDesc);
+            ID3DShaderReflectionType* pType = pVar->GetType();
+            VERIFY(pType);
+            D3D_SHADER_TYPE_DESC TypeDesc;
+            pType->GetDesc(&TypeDesc);
+            rhi::SrVariable& v = cb.vars.emplace_back();
+            v.name = VarDesc.Name ? VarDesc.Name : "";
+            v.type_name = TypeDesc.Name ? TypeDesc.Name : "";
+            v.offset = VarDesc.StartOffset;
+            v.elements = TypeDesc.Elements;
+            v.rows = u8(TypeDesc.Rows);
+            v.cols = u8(TypeDesc.Columns);
+            switch (TypeDesc.Type)
+            {
+            case D3D_SVT_FLOAT: v.type = rhi::SrType::Float; break;
+            case D3D_SVT_INT: v.type = rhi::SrType::Int; break;
+            case D3D_SVT_BOOL: v.type = rhi::SrType::Bool; break;
+            default: v.type = rhi::SrType::Other; break;
+            }
+            switch (TypeDesc.Class)
+            {
+            case D3D_SVC_SCALAR: v.cls = rhi::SrClass::Scalar; break;
+            case D3D_SVC_VECTOR: v.cls = rhi::SrClass::Vector; break;
+            case D3D_SVC_MATRIX_ROWS: v.cls = rhi::SrClass::MatrixRows; break;
+            case D3D_SVC_MATRIX_COLUMNS: v.cls = rhi::SrClass::MatrixColumns; break;
+            case D3D_SVC_STRUCT: v.cls = rhi::SrClass::Struct; break;
+            case D3D_SVC_OBJECT: v.cls = rhi::SrClass::Object; break;
+            default: v.cls = rhi::SrClass::Other; break;
+            }
+        }
+    }
+    for (u32 i = 0; i < ShaderDesc.BoundResources; ++i)
+    {
+        D3D_SHADER_INPUT_BIND_DESC ResDesc;
+        pReflection->GetResourceBindingDesc(i, &ResDesc);
+        rhi::SrResource& r = out.resources.emplace_back();
+        r.name = ResDesc.Name ? ResDesc.Name : "";
+        r.bind_point = ResDesc.BindPoint;
+        r.bind_count = ResDesc.BindCount;
+        switch (ResDesc.Type)
+        {
+        case D3D_SIT_TEXTURE: r.type = rhi::SrResourceType::Texture; break;
+        case D3D_SIT_SAMPLER: r.type = rhi::SrResourceType::Sampler; break;
+        case D3D_SIT_UAV_RWTYPED: r.type = rhi::SrResourceType::UavTyped; break;
+        default: r.type = rhi::SrResourceType::Other; break;
+        }
+    }
+}
+#endif
 
 IC u32 dest_to_shift_value(u32 destination)
 {
@@ -285,66 +256,42 @@ IC u32 dest_to_cbuf_type(u32 destination)
     return 0;
 }
 
+#ifndef XR_RENDER_DG
 BOOL R_constant_table::parse(void* _desc, u32 destination)
 {
-    ID3DShaderReflection* pReflection = (ID3DShaderReflection*)_desc;
+    rhi::ShaderReflection refl;
+    reflect_d3d(static_cast<ID3DShaderReflection*>(_desc), refl);
+    return parse(refl, destination);
+}
+#endif
 
-    D3D_SHADER_DESC ShaderDesc;
-    pReflection->GetDesc(&ShaderDesc);
-
-    if (ShaderDesc.ConstantBuffers)
+BOOL R_constant_table::parse(const rhi::ShaderReflection& refl, u32 destination)
+{
+    if (!refl.cbuffers.empty())
     {
         for (int id = 0; id < R__NUM_CONTEXTS; ++id)
+            m_CBTable[id].reserve(refl.cbuffers.size());
+        for (const rhi::SrConstantBuffer& cb : refl.cbuffers)
         {
-            m_CBTable[id].reserve(ShaderDesc.ConstantBuffers);
-        }
-        //  Parse single constant table
-        ID3DShaderReflectionConstantBuffer* pTable = 0;
+            const u16 slot = u16(cb.slot);
+            //  Encode buffer index into destination
+            u32 updatedDest = destination;
+            updatedDest |= slot << dest_to_shift_value(destination);
+            //  Encode bind dest (pixel/vertex buffer) and bind point index
+            u32 uiBufferIndex = slot;
+            uiBufferIndex |= dest_to_cbuf_type(destination);
 
-        for (u16 iBuf = 0; iBuf < ShaderDesc.ConstantBuffers; ++iBuf)
-        {
-            pTable = pReflection->GetConstantBufferByIndex(iBuf);
-            if (pTable)
+            parseConstants(cb, updatedDest);
+            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
             {
-                // net510: StructuredBuffer/tbuffer рефлексия тоже отдаёт «буфером констант» (D3D_CT_RESOURCE_BIND_INFO,
-                // поле $Element) - это не константы, а ресурс (ставит сам код, трава на GPU: t8/t9). Пропуск; слот
-                // настоящего буфера - его точка привязки (при таких «буферах» индекс в списке с ней не совпадает)
-                D3D11_SHADER_BUFFER_DESC cb_desc{};
-                pTable->GetDesc(&cb_desc);
-                if (cb_desc.Type != D3D_CT_CBUFFER)
-                    continue;
-                u16 slot = iBuf;
-                {
-                    D3D11_SHADER_INPUT_BIND_DESC bind{};
-                    if (SUCCEEDED(pReflection->GetResourceBindingDescByName(cb_desc.Name, &bind)))
-                        slot = u16(bind.BindPoint);
-                }
-                //  Encode buffer index into destination
-                u32 updatedDest = destination;
-                updatedDest |= slot << dest_to_shift_value(destination); /*((destination&RC_dest_pixel)
-                    ? RC_dest_pixel_cb_index_shift : (destination&RC_dest_vertex)
-                    ? RC_dest_vertex_cb_index_shift : RC_dest_geometry_cb_index_shift);*/
-
-                //  Encode bind dest (pixel/vertex buffer) and bind point index
-                u32 uiBufferIndex = slot;
-                uiBufferIndex |= dest_to_cbuf_type(destination); /*(destination&RC_dest_pixel)
-                     ? CB_BufferPixelShader : (destination&RC_dest_vertex)
-                     ? CB_BufferVertexShader : CB_BufferGeometryShader;*/
-
-                parseConstants(pTable, updatedDest);
-                for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-                {
-                    ref_cbuffer tempBuffer = RImplementation.Resources->_CreateConstantBuffer(id, pTable);
-                    m_CBTable[id].push_back(cb_table_record(uiBufferIndex, tempBuffer));
-                }
+                ref_cbuffer tempBuffer = RImplementation.Resources->_CreateConstantBuffer(id, cb);
+                m_CBTable[id].push_back(cb_table_record(uiBufferIndex, tempBuffer));
             }
         }
     }
 
-    if (ShaderDesc.BoundResources)
-    {
-        parseResources(pReflection, ShaderDesc.BoundResources, destination);
-    }
+    if (!refl.resources.empty())
+        parseResources(refl, destination);
 
     std::sort(table.begin(), table.end(), [](const ref_constant& C1, const ref_constant& C2)
     {

@@ -246,6 +246,9 @@ UICore::~UICore()
     xr_delete(m_pUICursor);
     CUIXmlInitBase::DeleteColorDefs();
     CUITextureMaster::FreeTexInfo();
+    // net855: кэш шейдеров текстур интерфейса чистился только раз в 200 кадров (GamePersistent) - последний
+    // (ui_actor_pda) доживал до сноса устройства с константными буферами
+    CUITextureMaster::FreeCachedShaders();
 }
 
 void UICore::ReadTextureInfo()

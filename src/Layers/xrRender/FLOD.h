@@ -36,6 +36,7 @@ public:
     ref_geom geom;
     _face facets[8];
     float lod_factor;
+    bool dg_fp4 = false; // net942 (FP4.2): у группы есть импостор - щит не рисуется (G-буфер)
 
 public:
     virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored

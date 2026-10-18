@@ -2,6 +2,9 @@
 #include "dx11ConstantBuffer.h"
 
 #include "Layers/xrRender/BufferUtils.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net828
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -17,45 +20,41 @@ dx11ConstantBuffer::~dx11ConstantBuffer()
     xr_free(m_pBufferData);
 }
 
-dx11ConstantBuffer::dx11ConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer::dx11ConstantBuffer(u32 context_id, const rhi::SrConstantBuffer& cb)
     : m_context_id(context_id), m_bChanged(true)
 {
-    D3D_SHADER_BUFFER_DESC Desc;
-
-    CHK_DX(pTable->GetDesc(&Desc));
-
-    m_strBufferName._set(Desc.Name);
-    m_eBufferType = Desc.Type;
-    m_uiBufferSize = Desc.Size;
+    // net856: из rhi::SrConstantBuffer (прежде - ID3D11ShaderReflectionConstantBuffer)
+    m_strBufferName._set(cb.name.c_str());
+    m_uiBufferSize = cb.size;
 
     //	Fill member list with variable descriptions
-    m_MembersList.resize(Desc.Variables);
-    m_MembersNames.resize(Desc.Variables);
-    for (u32 i = 0; i < Desc.Variables; ++i)
+    m_MembersList.assign(cb.vars.begin(), cb.vars.end()); // xr_vector - свой распределитель
+    m_MembersNames.resize(cb.vars.size());
+    //	Buffers with the same layout can contain totally different members
+    u32 crc = 0;
+    for (std::size_t i = 0; i < cb.vars.size(); ++i)
     {
-        ID3DShaderReflectionVariable* pVar;
-        ID3DShaderReflectionType* pType;
-
-        D3D_SHADER_VARIABLE_DESC var_desc;
-
-        pVar = pTable->GetVariableByIndex(i);
-        VERIFY(pVar);
-        pType = pVar->GetType();
-        VERIFY(pType);
-        pType->GetDesc(&m_MembersList[i]);
-        //	Buffers with the same layout can contain totally different members
-        CHK_DX(pVar->GetDesc(&var_desc));
-        m_MembersNames[i] = var_desc.Name;
+        const rhi::SrVariable& v = cb.vars[i];
+        m_MembersNames[i] = v.name.c_str();
+        const u32 key[] = {v.offset, v.elements, u32(v.type), u32(v.cls), u32(v.rows), u32(v.cols)};
+        crc = crc32(key, sizeof(key), crc);
     }
+    m_uiMembersCRC = crc;
 
-    m_uiMembersCRC = crc32(&m_MembersList[0], Desc.Variables * sizeof(m_MembersList[0]));
-
-    R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, Desc.Size));
+    struct
+    {
+        u32 Size;
+        const char* Name;
+    } Desc{cb.size, cb.name.c_str()};
+    R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, Desc.Size, Desc.Name)); // net854: имя cbuffer - в Diligent
     VERIFY(m_pBuffer);
+#ifdef XR_RENDER_DG
+    m_dg = xray::render::dg::buffer_handle(m_pBuffer); // net828
+#endif
     m_pBufferData = xr_malloc(Desc.Size);
     VERIFY(m_pBufferData);
 
-#ifdef DEBUG
+#if defined(DEBUG) && !defined(XR_RENDER_DG) // net845: в модуле DG - IBuffer
     if (m_pBuffer)
     {
         m_pBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, xr_strlen(Desc.Name), Desc.Name);
@@ -65,10 +64,14 @@ dx11ConstantBuffer::dx11ConstantBuffer(u32 context_id, ID3DShaderReflectionConst
 
 bool dx11ConstantBuffer::Similar(dx11ConstantBuffer& _in)
 {
-    if (m_strBufferName._get() != _in.m_strBufferName._get())
+    // net856: прежде сравнивалась память D3D11_SHADER_TYPE_DESC вместе с указателем Name (в памяти отражения своего
+    // шейдера) - на D3D11 буферы разных шейдеров не совпадали никогда, у каждого шейдера свои. Описание теперь без
+    // указателей, и общие буферы стали бы возможны (замысел исходного кода, D3D10) - это смена поведения, поэтому
+    // только по ключу -cb_share (проверить отдельным прогоном)
+    static const bool share = strstr(Core.Params, "-cb_share") != nullptr;
+    if (!share)
         return false;
-
-    if (m_eBufferType != _in.m_eBufferType)
+    if (m_strBufferName._get() != _in.m_strBufferName._get())
         return false;
 
     if (m_uiMembersCRC != _in.m_uiMembersCRC)
@@ -77,8 +80,14 @@ bool dx11ConstantBuffer::Similar(dx11ConstantBuffer& _in)
     if (m_MembersList.size() != _in.m_MembersList.size())
         return false;
 
-    if (memcmp(&m_MembersList[0], &_in.m_MembersList[0], m_MembersList.size() * sizeof(m_MembersList[0])))
-        return false;
+    for (std::size_t i = 0; i < m_MembersList.size(); ++i) // net856: поля, а не память (в описании - строки)
+    {
+        const rhi::SrVariable& a = m_MembersList[i];
+        const rhi::SrVariable& b = _in.m_MembersList[i];
+        if (a.offset != b.offset || a.elements != b.elements || a.type != b.type || a.cls != b.cls ||
+            a.rows != b.rows || a.cols != b.cols || a.type_name != b.type_name)
+            return false;
+    }
 
     VERIFY(m_MembersNames.size() == _in.m_MembersNames.size());
 
@@ -98,9 +107,25 @@ void dx11ConstantBuffer::Flush(u32 context_id)
     {
         void* pData;
 #ifdef USE_DX11
-        D3D11_MAPPED_SUBRESOURCE pSubRes;
+        // net828 (A3.5.3.3): через контекст Diligent (MapBuffer, DISCARD), иначе родной Map
+        void* dg_data = nullptr;
+#ifdef XR_RENDER_DG
+        dg_data = xray::render::dg::map_buffer(HW.get_context(context_id), m_dg, true);
+#endif
+#ifdef XR_RENDER_DG
+        pData = dg_data; // net845: родного Map нет
+        if (!pData)
+            return;
+#else
+        if (dg_data)
+            pData = dg_data;
+        else
+        {
+        D3D_MAPPED_SUBRESOURCE pSubRes;
         CHK_DX(HW.get_context(context_id)->Map(m_pBuffer, 0, D3D_MAP_WRITE_DISCARD, 0, &pSubRes));
         pData = pSubRes.pData;
+        }
+#endif
 #else
         CHK_DX(m_pBuffer->Map(D3D_MAP_WRITE_DISCARD, 0, &pData));
 #endif
@@ -108,7 +133,11 @@ void dx11ConstantBuffer::Flush(u32 context_id)
         VERIFY(m_pBufferData);
         CopyMemory(pData, m_pBufferData, m_uiBufferSize);
 #ifdef USE_DX11
+#ifdef XR_RENDER_DG
+        xray::render::dg::unmap_buffer(HW.get_context(context_id), m_dg); // net845
+#else
         HW.get_context(context_id)->Unmap(m_pBuffer, 0);
+#endif
 #else
         m_pBuffer->Unmap();
 #endif

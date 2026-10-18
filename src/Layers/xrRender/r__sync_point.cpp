@@ -49,26 +49,47 @@ void R_sync_point::End()
 #elif defined(USE_DX11)
 void R_sync_point::Create()
 {
+#ifdef XR_RENDER_DG
+    dg_fence = dg::fence_create(); // net831 (A3.5.3.5): точка синхронизации - IFence Diligent
+    if (dg_fence)
+    {
+        q_sync_count = 0;
+        dg_value[0] = dg::fence_signal(dg_fence);
+        return;
+    }
+#endif
     for (u32 i = 0; i < HW.Caps.iGPUNum; ++i)
-        R_CHK(CreateQuery((ID3DQuery**)&q_sync_point[i], D3D_QUERY_EVENT));
+        R_CHK(CreateQuery((rhi::Query**)&q_sync_point[i], D3D_QUERY_EVENT));
     // Prevent error on first get data
-    CHK_DX(EndQuery((ID3DQuery*)q_sync_point[0]));
+    CHK_DX(EndQuery((rhi::Query*)q_sync_point[0]));
 }
 
 void R_sync_point::Destroy()
 {
+#ifdef XR_RENDER_DG
+    if (dg_fence)
+    {
+        dg::fence_release(dg_fence);
+        dg_fence = nullptr;
+        return;
+    }
+#endif
     for (u32 i = 0; i < HW.Caps.iGPUNum; ++i)
-        R_CHK(ReleaseQuery((ID3DQuery*)q_sync_point[i]));
+        R_CHK(ReleaseQuery((rhi::Query*)q_sync_point[i]));
 }
 
 bool R_sync_point::Wait(u32 wait_sleep, u64 timeout)
 {
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    if (dg_fence)
+        return dg::fence_wait(dg_fence, dg_value[q_sync_count], wait_sleep, timeout);
+#endif
     CTimer T;
     T.Start();
     BOOL result = FALSE;
     HRESULT hr = S_FALSE;
-    while ((hr = GetData((ID3DQuery*)q_sync_point[q_sync_count], &result, sizeof(result))) == S_FALSE)
+    while ((hr = GetData((rhi::Query*)q_sync_point[q_sync_count], &result, sizeof(result))) == S_FALSE)
     {
         if (!SwitchToThread())
             Sleep(wait_sleep);
@@ -84,7 +105,14 @@ bool R_sync_point::Wait(u32 wait_sleep, u64 timeout)
 void R_sync_point::End()
 {
     q_sync_count = (q_sync_count + 1) % HW.Caps.iGPUNum;
-    CHK_DX(EndQuery((ID3DQuery*)q_sync_point[q_sync_count]));
+#ifdef XR_RENDER_DG
+    if (dg_fence)
+    {
+        dg_value[q_sync_count] = dg::fence_signal(dg_fence);
+        return;
+    }
+#endif
+    CHK_DX(EndQuery((rhi::Query*)q_sync_point[q_sync_count]));
 }
 #else
 #   error No graphics API selected or enabled!

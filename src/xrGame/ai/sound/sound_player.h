@@ -70,6 +70,8 @@ public:
         static bool prefetch_async(const CSoundCollectionParams& params);
         // Главный поток: идут ли ещё прогревы, поставленные prefetch_async.
         static bool prefetch_pending();
+        // net919: главный поток - прогрев этой коллекции не идёт (готова или не заказывалась)
+        static bool prefetch_ready(const CSoundCollectionParams& params);
         // CLevel::CLevel (stalker_voice_warmup::on_level_create): забыть,
         // что прогревали, - источники могли уйти вместе с прошлым уровнем.
         static void prefetch_reset();
@@ -116,6 +118,10 @@ public:
 
 private:
     SOUND_COLLECTIONS m_sounds;
+    // net919 (RS2): коллекции, отложенные до прогрева (монстры при выходе в онлайн) - (параметры, внутренний тип)
+    xr_vector<std::pair<CSoundCollectionParamsFull, u32>> m_deferred;
+    void add_now(const CSoundCollectionParamsFull& params, u32 internal_type);
+    void flush_deferred();
     xr_vector<CSoundSingle> m_playing_sounds;
     u32 m_sound_mask;
     IGameObject* m_object;
@@ -149,5 +155,7 @@ public:
     IC void sound_prefix(const shared_str& sound_prefix);
     IC const shared_str& sound_prefix() const;
 };
+
+extern int g_snd_defer; // net919 (RS2): snd_defer_load
 
 #include "sound_player_inline.h"

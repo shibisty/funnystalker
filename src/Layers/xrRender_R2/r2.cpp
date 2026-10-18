@@ -78,6 +78,15 @@ static class cl_parallax : public R_constant_setup
     }
 } binder_parallax;
 
+// net825 (dg_plan §3.20): POM крутого параллакса (shaders/dg/sload.h)
+static class cl_dg_pom : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, float(ps_r_pom_quality), ps_r_pom_scale, ps_r_pom_distance, 0.f);
+    }
+} binder_dg_pom;
+
 #if defined(USE_DX11)
 static class cl_LOD : public R_constant_setup
 {
@@ -497,6 +506,16 @@ static class cl_dg_terrain : public R_constant_setup
     }
 } binder_dg_terrain;
 
+// net909 (FP2): земля вдали - крупный слой детали: x сила, y начало (м), z 1 / длина перехода, w масштаб слоя
+static class cl_dg_terrain2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_dg_terrain_far, 0.f, 1.f), ps_dg_terrain_far_start,
+            1.f / std::max(ps_dg_terrain_far_length, 1.f), std::clamp(ps_dg_terrain_far_scale, 0.01f, 1.f));
+    }
+} binder_dg_terrain2;
+
 // net706 (I1): комнаты за окнами - x сила, y отладка; net708 (I2): z доля комнат со светом (dg_interior_lights,
 // 0 - мёртвый город), w свечение = ночь x dg_interior_glow; ночь - по яркости солнца/луны погоды (ночью - луна, тусклая)
 static class cl_dg_interior : public R_constant_setup
@@ -865,6 +884,7 @@ void CRender::create()
 
     // constants
     Resources->RegisterConstantSetup("parallax", &binder_parallax);
+    Resources->RegisterConstantSetup("dg_pom", &binder_dg_pom); // net825
     Resources->RegisterConstantSetup("water_intensity", &binder_water_intensity);
     Resources->RegisterConstantSetup("sun_shafts_intensity", &binder_sun_shafts_intensity);
 #ifdef XR_RENDER_DG
@@ -912,6 +932,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_grass_far3", &binder_dg_grass_far3);
     Resources->RegisterConstantSetup("dg_v2w", &binder_dg_v2w);
     Resources->RegisterConstantSetup("dg_terrain", &binder_dg_terrain); // net705
+    Resources->RegisterConstantSetup("dg_terrain2", &binder_dg_terrain2); // net909
     Resources->RegisterConstantSetup("dg_interior", &binder_dg_interior); // net706
     Resources->RegisterConstantSetup("dg_interior2", &binder_dg_interior2); // net710
     Resources->RegisterConstantSetup("dg_interior3", &binder_dg_interior3); // net712
@@ -998,8 +1019,21 @@ void CRender::report_options()
         ps_r_ssao, ps_r_ssao_mode, ps_r_sun_quality, ps_r_sun_shafts);
 }
 
+#ifdef XR_RENDER_DG
+void gamesave_shot_poll(); // net926: dx11r_screenshot.cpp
+void gamesave_shot_shutdown();
+void fp4_release(); // net941: r2_R_render.cpp
+#endif
+
 void CRender::destroy()
 {
+#if defined(USE_DX11)
+    CTexture::AsyncShutdown(); // net921: фоновые текстуры и заглушка - до сноса устройства
+#endif
+#ifdef XR_RENDER_DG
+    gamesave_shot_shutdown(); // net926
+    fp4_release(); // net941
+#endif
 #ifdef XR_RENDER_DG
     m_target_elements[0].clear(); // net784
     m_target_elements[1].clear();
@@ -1386,8 +1420,15 @@ void CRender::OnCameraUpdated()
 void CRender::OnFrame()
 {
     ZoneScoped;
+#ifdef XR_RENDER_DG
+    gamesave_shot_poll(); // net926: картинка сохранения - чтение после забора, сжатие на фоне
+#endif
 
     Models->DeleteQueue();
+    Models->AsyncPoll(); // net934 (RS4.1): собранные на фоне базовые модели - доводка и регистрация
+#if defined(USE_DX11)
+    CTexture::AsyncPoll(); // net919 (RS2): готовые фоновые текстуры - вместо заглушек
+#endif
 #ifdef XR_RENDER_DG
     // net780 (A3.2b): r_pipeline сменили - конвейер меняется здесь, в начале кадра (прошлый кадр дорисован)
     compare_on_frame(); // net785
@@ -1439,6 +1480,13 @@ IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data)
     note_render_holder(rhk_visual, +1);
     return Models->Create(name, data);
 }
+bool CRender::model_AsyncReady(pcstr name) // net934
+{
+    if (!ps_r__model_async)
+        return true;
+    return Models->AsyncRequest(name);
+}
+
 IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data)
 {
     note_render_holder(rhk_visual, +1);
@@ -1534,22 +1582,36 @@ VertexStagingBuffer* CRender::getVB(int id, bool alternative)
 {
     if (alternative)
     {
-        VERIFY(id<int(xVB.size()));
-        return &xVB[id];
+        VERIFY(id < int(xVBref.size()));
+        return &xVB[xVBref[id].page];
     }
-    VERIFY(id < int(nVB.size()));
-    return &nVB[id];
+    VERIFY(id < int(nVBref.size()));
+    return &nVB[nVBref[id].page];
+}
+
+u32 CRender::getVB_Offset(int id, bool alternative) const
+{
+    const auto& refs = alternative ? xVBref : nVBref;
+    VERIFY(id < int(refs.size()));
+    return refs[id].offset;
+}
+
+u32 CRender::getIB_Offset(int id, bool alternative) const
+{
+    const auto& refs = alternative ? xIBref : nIBref;
+    VERIFY(id < int(refs.size()));
+    return refs[id].offset;
 }
 
 IndexStagingBuffer* CRender::getIB(int id, bool alternative)
 {
     if (alternative)
     {
-        VERIFY(id < int(xIB.size()));
-        return &xIB[id];
+        VERIFY(id < int(xIBref.size()));
+        return &xIB[xIBref[id].page];
     }
-    VERIFY(id < int(nIB.size()));
-    return &nIB[id];
+    VERIFY(id < int(nIBref.size()));
+    return &nIB[nIBref[id].page];
 }
 
 FSlideWindowItem* CRender::getSWI(int id)

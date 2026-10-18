@@ -280,6 +280,9 @@ struct         v_static
 	int2	lmh		:TEXCOORD1;	// (lmu,lmv)
 #endif
 //	float4	color	:COLOR0;	// (r,g,b,dir-occlusion)	//	Swizzle before use!!!
+#ifdef DG_GD_BINDLESS
+	uint	dg_sid	:SV_StartInstanceLocation;	// net889: номер материала (GD2.3)
+#endif
 	float4	P		:POSITION;	// (float,float,float,1)
 };
 
@@ -293,6 +296,9 @@ struct	v_static_color
 	int2	lmh		:TEXCOORD1;	// (lmu,lmv)
 #endif
 	float4	color	:COLOR0;	// (r,g,b,dir-occlusion)	//	Swizzle before use!!!
+#ifdef DG_GD_BINDLESS
+	uint	dg_sid	:SV_StartInstanceLocation;	// net889: номер материала (GD2.3)
+#endif
 	float4	P		:POSITION;	// (float,float,float,1)
 };
 
@@ -369,6 +375,9 @@ struct v2p_bumped
 #ifdef USE_LM_HEMI
 		float2	lmh	: TEXCOORD6;	// lm-hemi
 #endif
+#ifdef DG_GD_BINDLESS
+	nointerpolation uint dg_mat : TEXCOORD8;	// net889: номер материала (GD2.3)
+#endif
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)
 #endif
@@ -392,6 +401,9 @@ struct p_bumped
 #ifdef USE_LM_HEMI
 		float2	lmh	: TEXCOORD6;	// lm-hemi
 #endif
+#ifdef DG_GD_BINDLESS
+	nointerpolation uint dg_mat : TEXCOORD8;	// net889: номер материала (GD2.3)
+#endif
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)
 #endif
@@ -413,6 +425,9 @@ struct	v2p_flat
 #ifdef USE_LM_HEMI
 	float2	lmh		: TEXCOORD4;	// lm-hemi
 #endif
+#ifdef DG_GD_BINDLESS
+	nointerpolation uint dg_mat : TEXCOORD8;	// net889: номер материала (GD2.3)
+#endif
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)
 #endif
@@ -433,6 +448,9 @@ struct	p_flat
 #endif
 #ifdef USE_LM_HEMI
 	float2	lmh		: TEXCOORD4;	// lm-hemi
+#endif
+#ifdef DG_GD_BINDLESS
+	nointerpolation uint dg_mat : TEXCOORD8;	// net889: номер материала (GD2.3)
 #endif
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)

@@ -21,14 +21,60 @@
 #include "saved_game_wrapper.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "level/save/autosave_manager.h"
+#include "xrResources/Resources.h" // net925
+#include <atomic>
+#include <memory>
+#include <thread>
 
 using namespace ALife;
 
 extern string_path g_last_saved_game;
 
-CALifeStorageManager::~CALifeStorageManager() {}
+namespace
+{
+struct PendingSave // net925
+{
+    IWriter* writer = nullptr;
+    xr_vector<u8> source;
+    u32 source_count = 0;
+    u32 dest_count = 0;
+    float bg_ms = 0.f;
+    string_path name{};
+    string_path path{};
+    std::atomic<bool> done{false};
+};
+std::shared_ptr<PendingSave> s_pending_save;
+} // namespace
+
+void alife_save_poll(bool wait)
+{
+    if (!s_pending_save)
+        return;
+    if (!s_pending_save->done.load(std::memory_order_acquire))
+    {
+        if (!wait)
+            return;
+        CTimer t;
+        t.Start();
+        while (!s_pending_save->done.load(std::memory_order_acquire))
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        Msg("~ save: waited %.1f ms for the background write", t.GetElapsed_sec() * 1000.f);
+    }
+    PendingSave& P = *s_pending_save;
+    FS.w_close(P.writer); // регистрация файла в FS - только на главном потоке
+#ifdef DEBUG
+    Msg("* Game %s is successfully saved to file '%s' (%d bytes compressed to %d)", P.name, P.path, P.source_count,
+        P.dest_count + 4);
+#else // DEBUG
+    Msg("* Game %s is successfully saved to file '%s' (compress+write in background %.1f ms)", P.name, P.path, P.bg_ms);
+#endif // DEBUG
+    s_pending_save.reset();
+}
+
+CALifeStorageManager::~CALifeStorageManager() { alife_save_poll(true); }
 void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 {
+    alife_save_poll(true); // net925: предыдущее сохранение - до конца
     pcstr gameSaveExtension = SAVE_EXTENSION;
     if (ShadowOfChernobylMode || ClearSkyMode)
         gameSaveExtension = SAVE_EXTENSION_LEGACY;
@@ -62,9 +108,11 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         funct1((pcstr)m_save_name);
 	//-Alundaio
 
-    u32 source_count;
-    u32 dest_count;
-    void* dest_data;
+    // net925: состояние мира - в память на главном потоке (его нельзя трогать с фона); сжатие и запись файла - на
+    // фоновом потоке xrResources, закрытие файла - alife_save_poll (CLevel::OnFrame) на главном.
+    CTimer serialize_timer;
+    serialize_timer.Start();
+    auto pending = std::make_shared<PendingSave>();
     {
         CMemoryWriter stream;
         header().save(stream);
@@ -73,29 +121,39 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         objects().save(stream);
         registry().save(stream);
 
-        source_count = stream.tell();
-        void* source_data = stream.pointer();
-        dest_count = rtc_csize(source_count);
-        dest_data = xr_malloc(dest_count);
-        dest_count = rtc_compress(dest_data, dest_count, source_data, source_count);
+        const u8* src = static_cast<const u8*>(stream.pointer());
+        pending->source.assign(src, src + stream.tell());
     }
+    pending->source_count = u32(pending->source.size());
+    const float serialize_ms = serialize_timer.GetElapsed_sec() * 1000.f;
 
-    string_path temp;
-    FS.update_path(temp, "$game_saves$", m_save_name);
-    IWriter* writer = FS.w_open(temp);
-    writer->w_u32(u32(-1));
-    writer->w_u32(ALIFE_VERSION);
+    xr_strcpy(pending->name, m_save_name);
+    FS.update_path(pending->path, "$game_saves$", m_save_name);
+    pending->writer = FS.w_open(pending->path);
+    if (!pending->writer)
+    {
+        Msg("! save: cannot open '%s' for writing", pending->path);
+        return;
+    }
+    pending->writer->w_u32(u32(-1));
+    pending->writer->w_u32(ALIFE_VERSION);
+    pending->writer->w_u32(pending->source_count);
+    Msg("~ save: serialize %.1f ms (%u bytes), compress+write in background", serialize_ms, pending->source_count);
 
-    writer->w_u32(source_count);
-    writer->w(dest_data, dest_count);
-    xr_free(dest_data);
-    FS.w_close(writer);
-#ifdef DEBUG
-    Msg("* Game %s is successfully saved to file '%s' (%d bytes compressed to %d)", m_save_name, temp, source_count,
-        dest_count + 4);
-#else // DEBUG
-    Msg("* Game %s is successfully saved to file '%s'", m_save_name, temp);
-#endif // DEBUG
+    s_pending_save = pending;
+    xray::resources::run_background([pending] {
+        CTimer t;
+        t.Start();
+        u32 dest_count = rtc_csize(pending->source_count);
+        void* dest_data = xr_malloc(dest_count);
+        dest_count = rtc_compress(dest_data, dest_count, pending->source.data(), pending->source_count);
+        pending->writer->w(dest_data, dest_count);
+        xr_free(dest_data);
+        pending->dest_count = dest_count;
+        xr_vector<u8>().swap(pending->source);
+        pending->bg_ms = t.GetElapsed_sec() * 1000.f;
+        pending->done.store(true, std::memory_order_release);
+    });
 
 	//Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct2;
@@ -155,6 +213,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
 bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 {
+    alife_save_poll(true); // net925
     pcstr gameSaveExtension = SAVE_EXTENSION;
     if (ShadowOfChernobylMode || ClearSkyMode)
         gameSaveExtension = SAVE_EXTENSION_LEGACY;
@@ -235,7 +294,10 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 
 void CALifeStorageManager::save(NET_Packet& net_packet)
 {
+    CTimer t; // net925: разбор времени сохранения
+    t.Start();
     prepare_objects_for_save();
+    Msg("~ save: prepare objects (net_Save, script binders) %.1f ms", t.GetElapsed_sec() * 1000.f);
 
     shared_str game_name;
     net_packet.r_stringZ(game_name);

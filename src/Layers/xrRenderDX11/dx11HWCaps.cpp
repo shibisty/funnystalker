@@ -4,7 +4,9 @@
 #include "Layers/xrRender/HWCaps.h"
 #include "dx11HW.h"
 
-#if !defined(_EDITOR)
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net862: число GPU (NVAPI/AGS) - у бэкенда
+#elif !defined(_EDITOR)
 #include <nvapi.h>
 #include <ags_lib/inc/amd_ags.h>
 #endif
@@ -13,7 +15,19 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-#if !defined(_EDITOR)
+#ifdef XR_RENDER_DG
+// net862 (G.3 e): NVAPI/AGS (AGS создаёт своё устройство D3D11) - в бэкенде (dg_native.cpp)
+u32 GetGpuNum(u32* real = nullptr)
+{
+    u32 res = dg::gpu_count();
+    if (real) // net431: до подъёма до 2
+        *real = _max(res, 1u);
+    res = _max(res, 2);
+    res = _min(res, CHWCaps::MAX_GPUS);
+    Msg("* Starting rendering as %d-GPU (found %u; exposure pool by found - net431).", res, real ? *real : res);
+    return res;
+}
+#elif !defined(_EDITOR)
 u32 GetNVGpuNum()
 {
     NvLogicalGpuHandle logicalGPUs[NVAPI_MAX_LOGICAL_GPUS];
@@ -167,7 +181,7 @@ void CHWCaps::Update()
         break;
     case D3D_FEATURE_LEVEL_11_0:
     case D3D_FEATURE_LEVEL_11_1:
-#ifdef HAS_DX11_3
+#if defined(HAS_DX11_3) || defined(XR_RENDER_DG) // net862: уровень родного устройства D3D11 бэкенда
     case D3D_FEATURE_LEVEL_12_0:
     case D3D_FEATURE_LEVEL_12_1:
 #endif
@@ -202,7 +216,7 @@ void CHWCaps::Update()
         break;
     case D3D_FEATURE_LEVEL_11_0:
     case D3D_FEATURE_LEVEL_11_1:
-#ifdef HAS_DX11_3
+#if defined(HAS_DX11_3) || defined(XR_RENDER_DG) // net862: уровень родного устройства D3D11 бэкенда
     case D3D_FEATURE_LEVEL_12_0:
     case D3D_FEATURE_LEVEL_12_1:
 #endif

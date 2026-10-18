@@ -1,5 +1,7 @@
 #include "StdAfx.h"
 #include "Actor.h"
+#include "Actor_Flags.h" // net916
+#include "Include/xrRender/Kinematics.h" // net916: кость головы
 #include "xrEngine/CameraBase.h"
 #ifdef DEBUG
 #include "debug/PHDebug.h"
@@ -413,6 +415,46 @@ void CActor::cam_Update(float dt, float fFOV)
     float _viewport_near = VIEWPORT_NEAR;
     // calc point
     xform.transform_tiny(point);
+
+    // net916: вид из головы своей модели (g_actor_tfp) - глаз = кость головы + сдвиг (вперёд по взгляду, вбок, вверх);
+    // отличие от точки капсулы сглажено (качание головы в анимациях ходьбы и бега), присед и наклоны - из анимации
+    if (m_tfp_active && Visual() && m_head >= 0)
+    {
+        if (IKinematics* K = smart_cast<IKinematics*>(Visual()))
+        {
+            K->CalculateBones(TRUE);
+            Fmatrix hw;
+            hw.mul_43(XFORM(), K->LL_GetTransform(u16(m_head)));
+            Fvector dir = cameras[eacFirstEye]->vDirection;
+            dir.y = 0.f;
+            if (dir.square_magnitude() < EPS)
+                dir.set(0.f, 0.f, 1.f);
+            else
+                dir.normalize();
+            Fvector right;
+            right.crossproduct(Fvector().set(0.f, 1.f, 0.f), dir);
+            Fvector eye = hw.c;
+            eye.mad(dir, g_actor_tfp_fwd);
+            eye.mad(right, g_actor_tfp_side);
+            eye.y += g_actor_tfp_up;
+            Fvector off;
+            off.sub(eye, point);
+            if (_valid(off))
+            {
+                if (!m_tfp_init || g_actor_tfp_smooth <= 0.f)
+                {
+                    m_tfp_off = off;
+                    m_tfp_init = true;
+                }
+                else
+                {
+                    const float k = 1.f - std::exp(-dt / g_actor_tfp_smooth);
+                    m_tfp_off.lerp(m_tfp_off, off, k);
+                }
+                point.add(m_tfp_off);
+            }
+        }
+    }
 
     CCameraBase* C = cam_Active();
 

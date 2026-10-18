@@ -39,6 +39,17 @@ struct MaterialStats
 void build_level_materials(const Level& level, const TexturesB3* textures, const ReadFile& read_textures,
     const ReadFile& read_level, unsigned max_side, LevelB3& b3, MaterialStats& stats);
 
+// net952 (FP6.1): карта высот и цвета земли уровня - треугольники террейна (класс B3M_TERRAIN) сверху, клетка cell м;
+// цвет - текстура террейна (из папки уровня или textures, мип <= 1024). Тело чанка B3_HEIGHTMAP; пусто - террейна нет.
+struct HeightmapStats
+{
+    u32 w{}, h{}, covered{}, terrain_tris{};
+    float cell{}, hmin{}, hmax{};
+    std::string texture;
+};
+std::vector<u8> build_level_heightmap(const Level& level, const Geometry& geom, const ReadFile& read_textures,
+    const ReadFile& read_level, float cell, HeightmapStats& stats, std::vector<u8>* preview_rgba = nullptr);
+
 // Имя текстуры записи.
 const char* material_texture(const LevelB3& b3, const B3ShaderMaterial& m);
 } // namespace xray::assets

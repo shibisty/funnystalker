@@ -48,9 +48,14 @@ extern ECORE_API int ps_r__detail_lod_keep_one; // net506
 extern ECORE_API float ps_r__detail_lod_widen;
 extern ECORE_API float ps_r__detail_lod_min;
 extern ECORE_API float ps_r__detail_far; // net459
+extern ECORE_API float ps_r__detail_clump_radius, ps_r__detail_clump_count, ps_r__detail_clump_width,
+    ps_r__detail_clump_height; // net909
 extern ECORE_API float ps_r__detail_far_start;
 extern ECORE_API int ps_r__detail_far_debug;
 extern ECORE_API int ps_r__detail_gpu; // net503
+extern ECORE_API int ps_r__tex_async; // net919
+extern ECORE_API int ps_r__model_async; // net934
+extern ECORE_API float ps_r__lod_px; // net949
 extern ECORE_API int ps_r__detail_spot_shadows; // net543
 extern ECORE_API float ps_r__detail_edge; // net511
 extern ECORE_API float ps_r__detail_far_density;
@@ -126,6 +131,8 @@ extern ECORE_API float ps_r2_ssaLOD_B;
 extern ECORE_API Flags32 ps_r2_ls_flags; // r2-only
 extern ECORE_API Flags32 ps_r2_ls_flags_ext;
 extern ECORE_API float ps_r2_df_parallax_h; // r2-only
+extern ECORE_API int ps_r_pom_quality; // net825
+extern ECORE_API float ps_r_pom_scale, ps_r_pom_distance; // net825
 extern ECORE_API float ps_r2_df_parallax_range; // r2-only
 extern ECORE_API float ps_r2_gmaterial; // r2-only
 extern ECORE_API float ps_r2_tonemap_middlegray; // r2-only
@@ -182,6 +189,12 @@ extern ECORE_API int ps_dg_taa_pass; // net457
 extern ECORE_API int ps_dg_gbuffer; // net467
 extern ECORE_API int ps_dg_gbuffer_depth; // net468
 extern ECORE_API int ps_dg_tree_inst; // net471
+extern ECORE_API int ps_dg_gd; // net882
+extern ECORE_API int ps_dg_gd_sun; // net896
+extern ECORE_API int ps_dg_gd_trees; // net899
+extern ECORE_API int ps_dg_gd_hiz; // net904
+extern ECORE_API int ps_dg_gd_lights; // net908
+extern ECORE_API int ps_dg_gd_hiz_dbg; // net905
 extern ECORE_API int ps_dg_exposure, ps_dg_tonemap; // net472
 extern ECORE_API int ps_dg_adapt; // net473
 extern ECORE_API int ps_dg_pbr; // net475
@@ -217,6 +230,7 @@ extern ECORE_API float ps_dg_fog_mist, ps_dg_fog_mist_height, ps_dg_fog_mist_lig
 extern ECORE_API float ps_dg_motes, ps_dg_motes_cell, ps_dg_motes_density, ps_dg_motes_dist, ps_dg_motes_size,
     ps_dg_motes_contrast; // net644
 extern ECORE_API float ps_dg_motes_motion, ps_dg_motes_cap; // net646
+extern ECORE_API float ps_dg_motes_min; // net894
 extern ECORE_API float ps_dg_motes_sun, ps_dg_motes_sun_dist; // net719
 extern ECORE_API float ps_dg_splash, ps_dg_splash_rate, ps_dg_splash_dist, ps_dg_splash_size; // net721
 extern ECORE_API int ps_dg_splash_debug; // net721
@@ -283,11 +297,17 @@ extern ECORE_API float ps_dg_rcube; // net686
 extern ECORE_API int ps_dg_probe_vis; // net689
 extern ECORE_API int ps_dg_light_dump; // net693
 extern ECORE_API int ps_dg_capture_test; // net694
+extern ECORE_API int ps_dg_fp4; // net939
+extern ECORE_API int ps_dg_fp4_dump; // net939
+extern ECORE_API float ps_dg_fp4_band; // net946
+extern ECORE_API int ps_dg_horizon; // net954
 extern ECORE_API int ps_dg_rcube_capture; // net695
 extern ECORE_API int ps_dg_rcube_gpu; // net699
 extern ECORE_API float ps_dg_terrain_hblend, ps_dg_terrain_hblend_depth; // net705
 extern ECORE_API int ps_dg_terrain_debug;
 extern ECORE_API float ps_dg_terrain_slope; // net707
+extern ECORE_API float ps_dg_terrain_far, ps_dg_terrain_far_start, ps_dg_terrain_far_length,
+    ps_dg_terrain_far_scale; // net909
 extern ECORE_API float ps_dg_interior; // net706
 extern ECORE_API int ps_dg_interior_debug;
 extern ECORE_API float ps_dg_interior_lights, ps_dg_interior_glow; // net708
@@ -380,6 +400,7 @@ extern ECORE_API float ps_r2_dhemi_light_flow; // .1f
 extern ECORE_API int ps_r2_dhemi_count; // 5
 extern ECORE_API float ps_r2_slight_fade; // 1.f
 extern ECORE_API int ps_r2_wait_sleep;
+extern ECORE_API int ps_r2_occq_async; // net900
 extern ECORE_API int ps_r2_wait_timeout;
 
 //	x - min (0), y - focus (1.4), z - max (100)

@@ -8,6 +8,9 @@
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_diligent.h" // net805: теневой кэш PSO
 #endif
+#include "Layers/xrRenderDX11/dx11BindTable.h" // net820
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
+#include "xrCore/frame_census.h" // net884
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -35,58 +38,61 @@ IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
     // VERIFY(!"Implement CBackend::set_xform");
 }
 
-IC void CBackend::set_RT(ID3DRenderTargetView* RT, u32 ID)
+IC void CBackend::set_RT(rhi::RTV* RT, u32 ID)
 {
     if (RT != pRT[ID])
     {
         PGO(Msg("PGO:setRT"));
         stat.target_rt++;
         pRT[ID] = RT;
+        m_pso_rt_dirty = true; // net822
         //  Mark RT array dirty
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, 0);
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
         //  Reset all RT's here to allow RT to be bounded as input
         if (!m_bChangedRTorZB)
-            HW.get_context(context_id)->OMSetRenderTargets(0, 0, 0);
+            dg_unbind_targets(HW.get_context(context_id)); // net846
 
         m_bChangedRTorZB = true;
     }
 }
 
-IC void CBackend::set_ZB(ID3DDepthStencilView* ZB)
+IC void CBackend::set_ZB(rhi::DSV* ZB)
 {
     if (ZB != pZB)
     {
         PGO(Msg("PGO:setZB"));
         stat.target_zb++;
         pZB = ZB;
+        m_pso_rt_dirty = true; // net822
         // HW.pDevice->OMSetRenderTargets(0, 0, pZB);
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
         //  Reset all RT's here to allow RT to be bounded as input
         if (!m_bChangedRTorZB)
-            HW.get_context(context_id)->OMSetRenderTargets(0, 0, 0);
+            dg_unbind_targets(HW.get_context(context_id)); // net846
         m_bChangedRTorZB = true;
     }
 }
 
-IC void CBackend::ClearRT(ID3DRenderTargetView* rt, const Fcolor& color)
+// net824 (A3.5.2.6): очистки - контекстом Diligent (r_pso_draw 7, вид из реестра), иначе родные
+IC void CBackend::ClearRT(rhi::RTV* rt, const Fcolor& color)
 {
-    HW.get_context(context_id)->ClearRenderTargetView(rt, reinterpret_cast<const FLOAT*>(&color));
+    dg_clear_rt(HW.get_context(context_id), rt, reinterpret_cast<const FLOAT*>(&color));
 }
 
-IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth)
+IC void CBackend::ClearZB(rhi::DSV* zb, float depth)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH, depth, 0);
+    dg_clear_zb(HW.get_context(context_id), zb, D3D_CLEAR_DEPTH, depth, 0);
 }
 
-IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth, u8 stencil)
+IC void CBackend::ClearZB(rhi::DSV* zb, float depth, u8 stencil)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH | D3D_CLEAR_STENCIL, depth, stencil);
+    dg_clear_zb(HW.get_context(context_id), zb, D3D_CLEAR_DEPTH | D3D_CLEAR_STENCIL, depth, stencil);
 }
 
-IC bool CBackend::ClearRTRect(ID3DRenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects)
+IC bool CBackend::ClearRTRect(rhi::RTV* rt, const Fcolor& color, size_t numRects, const Irect* rects)
 {
-#ifdef USE_DX11
+#if defined(USE_DX11) && !defined(XR_RENDER_DG) // net847: в модуле DG ClearView нет (не используется)
     if (HW.pContext1)
     {
         HW.pContext1->ClearView(rt, reinterpret_cast<const FLOAT*>(&color),
@@ -101,9 +107,9 @@ IC bool CBackend::ClearRTRect(ID3DRenderTargetView* rt, const Fcolor& color, siz
     return false;
 }
 
-IC bool CBackend::ClearZBRect(ID3DDepthStencilView* zb, float depth, size_t numRects, const Irect* rects)
+IC bool CBackend::ClearZBRect(rhi::DSV* zb, float depth, size_t numRects, const Irect* rects)
 {
-#ifdef USE_DX11
+#if defined(USE_DX11) && !defined(XR_RENDER_DG) // net847: в модуле DG ClearView нет (не используется)
     if (HW.pContext1)
     {
         Fcolor color = { depth, depth, depth, depth };
@@ -129,7 +135,7 @@ ICF void CBackend::set_Format(SDeclaration* _decl)
     }
 }
 
-ICF void CBackend::set_PS(ID3DPixelShader* _ps, LPCSTR _n)
+ICF void CBackend::set_PS(rhi::PixelShader* _ps, LPCSTR _n)
 {
     if (ps != _ps)
     {
@@ -137,7 +143,14 @@ ICF void CBackend::set_PS(ID3DPixelShader* _ps, LPCSTR _n)
         stat.ps++;
         ps = _ps;
 #ifdef USE_DX11
-        HW.get_context(context_id)->PSSetShader(ps, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->PSSetShader(ps, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 #else
         HW.pContext->PSSetShader(ps);
 #endif
@@ -148,7 +161,7 @@ ICF void CBackend::set_PS(ID3DPixelShader* _ps, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_GS(ID3DGeometryShader* _gs, LPCSTR _n)
+ICF void CBackend::set_GS(rhi::GeometryShader* _gs, LPCSTR _n)
 {
     if (gs != _gs)
     {
@@ -156,7 +169,14 @@ ICF void CBackend::set_GS(ID3DGeometryShader* _gs, LPCSTR _n)
         stat.gs++;
         gs = _gs;
 #ifdef USE_DX11
-        HW.get_context(context_id)->GSSetShader(gs, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->GSSetShader(gs, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 #else
         HW.pContext->GSSetShader(gs);
 #endif
@@ -168,14 +188,21 @@ ICF void CBackend::set_GS(ID3DGeometryShader* _gs, LPCSTR _n)
 }
 
 #ifdef USE_DX11
-ICF void CBackend::set_HS(ID3D11HullShader* _hs, LPCSTR _n)
+ICF void CBackend::set_HS(rhi::HullShader* _hs, LPCSTR _n)
 {
     if (hs != _hs)
     {
         PGO(Msg("PGO:Hshader:%x", _ps));
         stat.hs++;
         hs = _hs;
-        HW.get_context(context_id)->HSSetShader(hs, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->HSSetShader(hs, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 
 #ifdef DEBUG
         hs_name = _n;
@@ -183,14 +210,21 @@ ICF void CBackend::set_HS(ID3D11HullShader* _hs, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_DS(ID3D11DomainShader* _ds, LPCSTR _n)
+ICF void CBackend::set_DS(rhi::DomainShader* _ds, LPCSTR _n)
 {
     if (ds != _ds)
     {
         PGO(Msg("PGO:Dshader:%x", _ps));
         stat.ds++;
         ds = _ds;
-        HW.get_context(context_id)->DSSetShader(ds, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->DSSetShader(ds, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 
 #ifdef DEBUG
         ds_name = _n;
@@ -198,14 +232,21 @@ ICF void CBackend::set_DS(ID3D11DomainShader* _ds, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_CS(ID3D11ComputeShader* _cs, LPCSTR _n)
+ICF void CBackend::set_CS(rhi::ComputeShader* _cs, LPCSTR _n)
 {
     if (cs != _cs)
     {
         PGO(Msg("PGO:Cshader:%x", _ps));
         stat.cs++;
         cs = _cs;
-        HW.get_context(context_id)->CSSetShader(cs, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->CSSetShader(cs, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 
 #ifdef DEBUG
         cs_name = _n;
@@ -216,7 +257,7 @@ ICF void CBackend::set_CS(ID3D11ComputeShader* _cs, LPCSTR _n)
 ICF bool CBackend::is_TessEnabled() { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && (ds != 0 || hs != 0); }
 #endif
 
-ICF void CBackend::set_VS(ID3DVertexShader* _vs, LPCSTR _n)
+ICF void CBackend::set_VS(rhi::VertexShader* _vs, LPCSTR _n)
 {
     if (vs != _vs)
     {
@@ -224,7 +265,14 @@ ICF void CBackend::set_VS(ID3DVertexShader* _vs, LPCSTR _n)
         stat.vs++;
         vs = _vs;
 #ifdef USE_DX11
-        HW.get_context(context_id)->VSSetShader(vs, 0, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net844: шейдер - IShader, ставит PSO Diligent
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->VSSetShader(vs, 0, 0);
+        else
+            m_pipe_dirty = true;
+#endif
 #else
         HW.pContext->VSSetShader(vs);
 #endif
@@ -235,7 +283,7 @@ ICF void CBackend::set_VS(ID3DVertexShader* _vs, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
+ICF void CBackend::set_Vertices(rhi::Buffer* _vb, u32 _vb_stride)
 {
     if ((vb != _vb) || (vb_stride != _vb_stride))
     {
@@ -245,7 +293,7 @@ ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
         vb_stride = _vb_stride;
         // CHK_DX           (HW.pDevice->SetStreamSource(0,vb,0,vb_stride));
         // UINT StreamNumber,
-        // ID3DVertexBuffer * pStreamData,
+        // rhi::Buffer * pStreamData,
         // UINT OffsetInBytes,
         // UINT Stride
 
@@ -254,19 +302,33 @@ ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
         // ID3DxxBuffer *const *ppVertexBuffers,
         // const UINT *pStrides,
         // const UINT *pOffsets
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net845: буфер - IBuffer, ставит контекст Diligent
+#else
         u32 iOffset = 0;
-        HW.get_context(context_id)->IASetVertexBuffers(0, 1, &vb, &_vb_stride, &iOffset);
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->IASetVertexBuffers(0, 1, &vb, &_vb_stride, &iOffset);
+        else
+            m_pipe_dirty = true;
+#endif
     }
 }
 
-ICF void CBackend::set_Indices(ID3DIndexBuffer* _ib)
+ICF void CBackend::set_Indices(rhi::Buffer* _ib)
 {
     if (ib != _ib)
     {
         PGO(Msg("PGO:IB:%x", _ib));
         stat.ib++;
         ib = _ib;
-        HW.get_context(context_id)->IASetIndexBuffer(ib, DXGI_FORMAT_R16_UINT, 0);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net845
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->IASetIndexBuffer(ib, DXGI_FORMAT_R16_UINT, 0);
+        else
+            m_pipe_dirty = true;
+#endif
     }
 }
 
@@ -308,19 +370,18 @@ IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount)
     }
 }
 
-IC void CBackend::pso_note(bool compute)
+IC int CBackend::pso_note(bool compute)
 {
     PsoCensus& c = g_pso_census;
     const bool census = c.on.load(std::memory_order_relaxed);
 #ifdef XR_RENDER_DG
-    const bool shadow = xray::render::dg::pso_shadow_on(); // net805 (A3.5.2.1): теневой кэш PSO
-    const int draw = compute ? 0 : xray::render::dg::pso_draw_mode(); // net810 (A3.5.2.2): состояние из PSO
+    constexpr bool draw = true; // net850: модуль DG рисует только через Diligent (r_pso_draw/r_pso_shadow сняты)
 #else
-    constexpr bool shadow = false;
-    constexpr int draw = 0;
+    constexpr bool draw = false;
 #endif
-    if (!census && !shadow && !draw)
-        return;
+    if (!census && !draw)
+        return 0;
+    int dg_draws = 0; // net814; net821: 0/1/2 - см. dg::pso_draw_apply
     u64 h = 1469598103934665603ull;
     const auto mix = [&h](u64 v) { h = (h ^ v) * 1099511628211ull; };
     if (compute)
@@ -332,31 +393,43 @@ IC void CBackend::pso_note(bool compute)
         mix(reinterpret_cast<u64>(gs));
         mix(reinterpret_cast<u64>(hs));
         mix(reinterpret_cast<u64>(ds));
-        mix(reinterpret_cast<u64>(m_pInputLayout));
+        mix(reinterpret_cast<u64>(decl)); // net833: формат и подпись VS вместо родного rhi::InputLayout
+        mix(reinterpret_cast<u64>(m_pInputSignature));
+        mix(u64(vb_stride)); // net814: шаг вершин - в PSO (у Diligent шаг слота задаёт входной формат)
         // net805: топология целиком - у Diligent она в PSO (D3D11-бэкенд ставит её из PSO), не только класс
         mix(u64(m_PrimitiveTopology));
         mix(reinterpret_cast<u64>(StateManager.blend()));
         mix(reinterpret_cast<u64>(StateManager.rasterizer()));
         mix(reinterpret_cast<u64>(StateManager.depth_stencil()));
-        // форматы целей и глубины, число выборок
-        for (ID3D11RenderTargetView* rtv : pRT)
+        mix(u64(StateManager.sample_mask())); // net850: маска выборок - в PSO
+        // форматы целей и глубины, число выборок; net822: GetDesc - только после смены цели (set_RT/set_ZB)
+        if (m_pso_rt_dirty)
         {
-            D3D11_RENDER_TARGET_VIEW_DESC d{};
-            if (rtv)
-                rtv->GetDesc(&d);
-            mix(u64(d.Format) | (u64(d.ViewDimension) << 16));
+            m_pso_rt_dirty = false;
+            u64 r = 1469598103934665603ull;
+            const auto rmix = [&r](u64 v) { r = (r ^ v) * 1099511628211ull; };
+            for (rhi::RTV* rtv : pRT)
+            {
+                u32 f = 0, dm = 0;
+                rhi::rtv_format(rtv, f, dm); // net835: из реестра, не GetDesc
+                rmix(u64(f) | (u64(dm) << 16));
+            }
+            u32 zf = 0, zd = 0;
+            rhi::dsv_format(pZB, zf, zd);
+            rmix(u64(zf) | (u64(zd) << 16));
+            m_pso_rt_key = r;
         }
-        D3D11_DEPTH_STENCIL_VIEW_DESC dz{};
-        if (pZB)
-            pZB->GetDesc(&dz);
-        mix(u64(dz.Format) | (u64(dz.ViewDimension) << 16));
+        mix(m_pso_rt_key);
     }
 #ifdef XR_RENDER_DG
-    if (shadow || draw)
+    if (draw)
     {
         xray::render::dg::PsoState st;
         if (compute)
+        {
             st.cs = cs;
+            st.binds = bind_table(context_id); // net824
+        }
         else
         {
             st.vs = vs;
@@ -376,15 +449,19 @@ IC void CBackend::pso_note(bool compute)
             st.rt = pRT;
             st.rt_count = u32(sizeof(pRT) / sizeof(pRT[0]));
             st.zb = pZB;
+            st.vb = vb; // net814
+            st.vb_stride = vb_stride;
+            st.ib = ib;
+            st.binds = bind_table(context_id); // net820
+            st.sample_mask = StateManager.sample_mask(); // net850
         }
-        if (shadow)
-            xray::render::dg::pso_shadow_note(h, st);
-        if (draw)
-            xray::render::dg::pso_draw_apply(
-                h, st, HW.get_context(context_id), StateManager.stencil_ref(), StateManager.sample_mask());
+        if (compute) // net824
+            dg_draws = xray::render::dg::pso_compute_apply(h, st, HW.get_context(context_id)) ? 1 : 0;
+        else
+            dg_draws = xray::render::dg::pso_draw_apply(h, st, HW.get_context(context_id), StateManager.stencil_ref());
     }
     if (!census)
-        return;
+        return dg_draws;
 #endif
     const u32 frame = c.frame_tick.load(std::memory_order_relaxed);
     std::lock_guard guard(c.lock);
@@ -406,6 +483,11 @@ IC void CBackend::pso_note(bool compute)
     c.frame.insert(h);
     if (c.all.insert(h).second)
         ++c.cur_new;
+#ifdef XR_RENDER_DG
+    return dg_draws;
+#else
+    return 0;
+#endif
 }
 
 IC void CBackend::ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology)
@@ -413,7 +495,14 @@ IC void CBackend::ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology)
     if (m_PrimitiveTopology != Topology)
     {
         m_PrimitiveTopology = Topology;
-        HW.get_context(context_id)->IASetPrimitiveTopology(m_PrimitiveTopology);
+#ifdef XR_RENDER_DG
+        m_pipe_dirty = true; // net846: топология - в PSO
+#else
+        if (pipe_native()) // net833
+            HW.get_context(context_id)->IASetPrimitiveTopology(m_PrimitiveTopology);
+        else
+            m_pipe_dirty = true;
+#endif
     }
 }
 
@@ -427,10 +516,23 @@ IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 Thre
 
     SRVSManager.Apply(context_id);
     StateManager.Apply();
-    pso_note(true); // net800
+    const int dg_cs = pso_note(true); // net800; net824: 1 - PSO вычислений и SRB (с UAV) поставил контекст Diligent
     //  State manager may alter constants
     constants.flush();
+#ifdef XR_RENDER_DG
+    if (dg_cs == 1)
+    {
+        m_pipe_dirty = true; // net834: CS поставил PSO вычислений Diligent
+        xray::render::dg::pso_dispatch(HW.get_context(context_id), ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
+        return;
+    }
+    // net846: родного Dispatch в модуле DG нет (отказ - счётчик dispatches «/ N»)
+#else
+    (void)dg_cs;
+    bind_flush_if_suppressed(context_id, HW.get_context(context_id)); // net821
+    pipe_flush_if_dirty(); // net833
     HW.get_context(context_id)->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
+#endif
 }
 #endif
 
@@ -447,8 +549,8 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
 #ifdef USE_DX11
     if (hs != 0 || ds != 0)
     {
-        R_ASSERT(Topology == D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        Topology = D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+        R_ASSERT(Topology == D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        Topology = D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
     }
 #endif
 
@@ -473,12 +575,19 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
-    pso_note(false); // net800
+    const int dg_draw = pso_note(false); // net800; net814 - рисует контекст Diligent
     //  State manager may alter constants
     constants.flush();
     //  Msg("DrawIndexed: Start");
     //  Msg("iIndexCount=%d, startI=%d, baseV=%d", iIndexCount, startI, baseV);
+#ifdef XR_RENDER_DG
+    // net846: родных вызовов рисования в модуле DG нет - без PSO/буфера вызов не рисуется (счётчики «not drawn»)
+    m_pipe_dirty = true;
+    if (dg_draw)
+        xray::render::dg::pso_draw_indexed(HW.get_context(context_id), iIndexCount, startI, int(baseV), 1);
+#else
     HW.get_context(context_id)->DrawIndexed(iIndexCount, startI, baseV);
+#endif
     //  Msg("DrawIndexed: End\n");
 
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
@@ -498,31 +607,96 @@ IC void CBackend::RenderInstanced(
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
-    pso_note(false); // net800
+    const int dg_draw = pso_note(false); // net800; net814
     constants.flush();
+#ifdef XR_RENDER_DG
+    // net846: родных вызовов рисования в модуле DG нет - без PSO/буфера вызов не рисуется (счётчики «not drawn»)
+    m_pipe_dirty = true;
+    if (dg_draw)
+        xray::render::dg::pso_draw_indexed(HW.get_context(context_id), iIndexCount, startI, int(baseV), instances);
+#else
     HW.get_context(context_id)->DrawIndexedInstanced(iIndexCount, instances, startI, baseV, 0);
+#endif
 }
 
 #if defined(USE_DX11) && defined(XR_RENDER_DG)
 // net508 (G4.2): трава на GPU - число экземпляров и смещения в args (пишет вычислительный шейдер раскладки);
 // SRV вершинной стадии t8/t9 ставятся после SRVSManager.Apply (менеджер о них не знает) и снимаются после вызова
-IC void CBackend::RenderIndirectDG(ID3D11Buffer* args, u32 args_offset, ID3D11ShaderResourceView* vs_inst,
-    ID3D11ShaderResourceView* vs_base)
+// net882 (GD2): multi-draw indirect - состояние ставится один раз, вызовы - одной командой Diligent
+IC bool CBackend::RenderMultiDG(const u32* args, u32 count, u32 polys, u32 verts, u64* census_ns)
 {
-    stat.render.calls++;
-    ApplyPrimitieTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    if (!count || hs != 0 || ds != 0 || !xray::render::dg::multi_draw_supported())
+        return false;
+    const u64 t0 = census_ns ? frame_census::now_ns() : 0; // net884: время по частям (только -frame_diag)
+    ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     SRVSManager.Apply(context_id);
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
-    pso_note(false); // net800
+    const int dg_draw = pso_note(false);
     constants.flush();
-    ID3D11DeviceContext* ctx = HW.get_context(context_id);
-    ID3D11ShaderResourceView* srv[2] = {vs_inst, vs_base};
-    ctx->VSSetShaderResources(8, 2, srv);
-    ctx->DrawIndexedInstancedIndirect(args, args_offset);
-    ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};
-    ctx->VSSetShaderResources(8, 2, none);
+    m_pipe_dirty = true;
+    const u64 t1 = census_ns ? frame_census::now_ns() : 0;
+    if (dg_draw != 1 || !xray::render::dg::pso_draw_indexed_multi(HW.get_context(context_id), args, count))
+        return false;
+    if (census_ns)
+    {
+        census_ns[0] += t1 - t0;
+        census_ns[1] += frame_census::now_ns() - t1;
+    }
+    stat.render.calls += count;
+    stat.render.polys += polys;
+    stat.render.verts += verts;
+    return true;
+}
+
+// net891 (GD3): корзина отбора на GPU - состояние как у RenderMultiDG, вызовы - по счётчику из буфера
+IC bool CBackend::RenderCountDG(rhi::Buffer* args, u32 first, u32 max_draws, rhi::Buffer* counts, u32 count_offset)
+{
+    if (!max_draws || hs != 0 || ds != 0 || !xray::render::dg::multi_draw_supported())
+        return false;
+    ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    ApplyVertexLayout();
+    StateManager.Apply();
+    const int dg_draw = pso_note(false);
+    constants.flush();
+    m_pipe_dirty = true;
+    if (dg_draw != 1 ||
+        !xray::render::dg::pso_draw_indexed_count(HW.get_context(context_id), args, first, max_draws, counts, count_offset))
+        return false;
+    ++stat.render.calls;
+    return true;
+}
+
+IC void CBackend::RenderIndirectDG(rhi::Buffer* args, u32 args_offset, rhi::BufferSRV* vs_inst,
+    rhi::BufferSRV* vs_base)
+{
+    stat.render.calls++;
+    ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    ApplyVertexLayout();
+    StateManager.Apply();
+    rhi::Context* ctx = HW.get_context(context_id);
+    // net824: t8/t9 - в таблицу до pso_note: SRB берёт их оттуда (виды буферов прохода травы - из реестра объектов
+    // проходов), вызов - DrawIndexedIndirect контекста Diligent
+    rhi::BufferSRV* srv[2] = {vs_inst, vs_base};
+    bind_note_bsrv(context_id, bs_vs, 8, 2, srv); // net820/847
+    const int dg_draw = pso_note(false); // net800
+    constants.flush();
+    if (!(dg_draw == 1 && xray::render::dg::pso_draw_indexed_indirect(ctx, args, args_offset)))
+    {
+        // net845: аргументы - IBuffer, родного вызова нет - трава этого кадра пропущена (счётчик indirect_native)
+        m_pipe_dirty = true;
+    }
+    if (dg_draw)
+        m_pipe_dirty = true; // net834: и при вызове Diligent
+    // снять всегда родным вызовом: буферы - UAV вычислений травы следующего кадра
+    rhi::BufferSRV* none[2] = {nullptr, nullptr};
+    xray::render::dg::hazard_buffer_srv(ctx, 0, 8, 2, none); // net846/847: снятие - забота бэкенда (D3D11)
+    bind_note_bsrv(context_id, bs_vs, 8, 2, none); // net820
 }
 #endif
 
@@ -547,13 +721,20 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     ApplyRTandZB();
     ApplyVertexLayout();
     StateManager.Apply();
-    pso_note(false); // net800
+    const int dg_draw = pso_note(false); // net800; net814
     //  State manager may alter constants
     constants.flush();
     //  Msg("Draw: Start");
     //  Msg("iVertexCount=%d, startV=%d", iVertexCount, startV);
     // CHK_DX               (HW.pDevice->DrawPrimitive(T, startV, PC));
+#ifdef XR_RENDER_DG
+    // net846: родных вызовов рисования в модуле DG нет - без PSO/буфера вызов не рисуется (счётчики «not drawn»)
+    m_pipe_dirty = true;
+    if (dg_draw)
+        xray::render::dg::pso_draw(HW.get_context(context_id), iVertexCount, startV);
+#else
     HW.get_context(context_id)->Draw(iVertexCount, startV);
+#endif
     //  Msg("Draw: End\n");
     PGO(Msg("PGO:DIP:%dv/%df", 3 * PC, PC));
 }
@@ -573,19 +754,32 @@ IC void CBackend::set_Scissor(const Irect* R)
         // CHK_DX       (HW.pDevice->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE));
         StateManager.EnableScissoring();
         RECT* clip = (RECT*)R;
+#ifdef XR_RENDER_DG
+        (void)clip;
+        (void)xray::render::dg::pso_set_scissor(HW.get_context(context_id), R->x1, R->y1, R->x2, R->y2); // net831/846
+#else
         HW.get_context(context_id)->RSSetScissorRects(1, clip);
+#endif
     }
     else
     {
         // CHK_DX       (HW.pDevice->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE));
         StateManager.EnableScissoring(FALSE);
+#ifndef XR_RENDER_DG // net846: в модуле DG обрезка выключается состоянием растеризации PSO
         HW.get_context(context_id)->RSSetScissorRects(0, 0);
+#endif
     }
 }
 
 IC void CBackend::SetViewport(const D3D_VIEWPORT& viewport) const
 {
+#ifdef XR_RENDER_DG
+    if (xray::render::dg::pso_set_viewport(HW.get_context(context_id), viewport.TopLeftX, viewport.TopLeftY,
+            viewport.Width, viewport.Height, viewport.MinDepth, viewport.MaxDepth)) // net831
+        return;
+#else
     HW.get_context(context_id)->RSSetViewports(1, &viewport);
+#endif
 }
 
 IC void CBackend::set_Stencil(
@@ -687,25 +881,81 @@ ICF void CBackend::SetAmbient(u32 /*factor*/) const
     // Not supported
 }
 
+// net833 (A3.5.3.5c): конвейер родными вызовами - только вне r_pso_draw 7 (там его ставит PSO Diligent)
+IC bool CBackend::pipe_native() const
+{
+#ifdef XR_RENDER_DG
+    return false; // net850: только PSO Diligent
+#else
+    return true;
+#endif
+}
+
+// net833: перед родным вызовом рисования/вычисления - шейдеры, буферы, топология, входной формат движка в контекст
+IC void CBackend::pipe_flush_if_dirty()
+{
+#ifdef XR_RENDER_DG
+    m_pipe_dirty = false; // net846: родного конвейера в модуле DG нет
+}
+#else
+    StateManager.FlushNativeIfDirty(); // net837: смешивание/растеризация/глубина
+    if (!m_pipe_dirty)
+        return;
+    m_pipe_dirty = false;
+    rhi::Context* c = HW.get_context(context_id);
+#ifndef XR_RENDER_DG // net844: в модуле DG шейдеры и входной формат - только в PSO Diligent
+    c->VSSetShader(vs, 0, 0);
+    c->PSSetShader(ps, 0, 0);
+    c->GSSetShader(gs, 0, 0);
+    c->HSSetShader(hs, 0, 0);
+    c->DSSetShader(ds, 0, 0);
+    c->CSSetShader(cs, 0, 0);
+    u32 offset = 0;
+    c->IASetVertexBuffers(0, 1, &vb, &vb_stride, &offset);
+    c->IASetIndexBuffer(ib, DXGI_FORMAT_R16_UINT, 0);
+#endif // net845: и буферы - в модуле DG только контекстом Diligent
+    c->IASetPrimitiveTopology(m_PrimitiveTopology);
+#ifndef XR_RENDER_DG
+    m_pInputLayout = nullptr;
+    if (vs && decl && m_pInputSignature)
+        ApplyVertexLayoutNative();
+#endif
+}
+#endif
+
 IC void CBackend::ApplyVertexLayout()
 {
+    if (!pipe_native()) // net833: входной формат - в PSO Diligent
+    {
+        m_pipe_dirty = true;
+        return;
+    }
+    ApplyVertexLayoutNative();
+}
+
+IC void CBackend::ApplyVertexLayoutNative()
+{
+#ifdef XR_RENDER_DG
+    // net844: входного формата как объекта в модуле DG нет - он в PSO (dx11_dcl_code объявления)
+}
+#else
     VERIFY(vs);
     VERIFY(decl);
     VERIFY(m_pInputSignature);
 
-    xr_map<ID3DBlob*, ID3DInputLayout*>::iterator it;
+    xr_map<ID3DBlob*, rhi::InputLayout*>::iterator it;
 
     it = decl->vs_to_layout.find(m_pInputSignature);
 
     if (it == decl->vs_to_layout.end())
     {
-        ID3DInputLayout* pLayout;
+        rhi::InputLayout* pLayout;
 
         xray::render::note_device_object(xray::render::dok_input_layout);
         CHK_DX(HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0], decl->dx11_dcl_code.size() - 1,
             m_pInputSignature->GetBufferPointer(), m_pInputSignature->GetBufferSize(), &pLayout));
 
-        it = decl->vs_to_layout.insert(std::pair<ID3DBlob*, ID3DInputLayout*>(m_pInputSignature, pLayout)).first;
+        it = decl->vs_to_layout.insert(std::pair<ID3DBlob*, rhi::InputLayout*>(m_pInputSignature, pLayout)).first;
     }
 
     if (m_pInputLayout != it->second)
@@ -714,6 +964,7 @@ IC void CBackend::ApplyVertexLayout()
         HW.get_context(context_id)->IASetInputLayout(m_pInputLayout);
     }
 }
+#endif
 
 ICF void CBackend::set_VS(ref_vs& _vs)
 {
@@ -843,7 +1094,7 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 VERIFY("Invalid enumeration");
         }
 
-        ID3DBuffer* tempBuffer[MaxCBuffers];
+        rhi::Buffer* tempBuffer[MaxCBuffers];
 
         u32 uiMin;
         u32 uiMax;
@@ -860,7 +1111,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                     tempBuffer[i] = 0;
             }
 
-            HW.get_context(context_id)->PSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->PSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_ps, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
 
         if (CBuffersNeedUpdate(m_aVertexConstants, aVertexConstants, uiMin, uiMax))
@@ -874,7 +1129,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 else
                     tempBuffer[i] = 0;
             }
-            HW.get_context(context_id)->VSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->VSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_vs, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
 
         if (CBuffersNeedUpdate(m_aGeometryConstants, aGeometryConstants, uiMin, uiMax))
@@ -888,7 +1147,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 else
                     tempBuffer[i] = 0;
             }
-            HW.get_context(context_id)->GSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->GSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_gs, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
 
         if (CBuffersNeedUpdate(m_aHullConstants, aHullConstants, uiMin, uiMax))
@@ -902,7 +1165,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 else
                     tempBuffer[i] = 0;
             }
-            HW.get_context(context_id)->HSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->HSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_hs, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
 
         if (CBuffersNeedUpdate(m_aDomainConstants, aDomainConstants, uiMin, uiMax))
@@ -916,7 +1183,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 else
                     tempBuffer[i] = 0;
             }
-            HW.get_context(context_id)->DSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->DSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_ds, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
 
         if (CBuffersNeedUpdate(m_aComputeConstants, aComputeConstants, uiMin, uiMax))
@@ -930,7 +1201,11 @@ IC void CBackend::set_Constants(R_constant_table* C)
                 else
                     tempBuffer[i] = 0;
             }
-            HW.get_context(context_id)->CSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#ifndef XR_RENDER_DG // net845: в модуле DG буферы констант - IBuffer, ставит SRB (таблица привязок)
+            if (bind_native(context_id, HW.get_context(context_id))) // net821
+                HW.get_context(context_id)->CSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
+#endif
+            bind_note_cb(context_id, bs_cs, uiMin, uiMax - uiMin, &tempBuffer[uiMin]); // net820
         }
         /*
         for (int i=0; i<MaxCBuffers; ++i)
@@ -979,7 +1254,12 @@ ICF void CBackend::ApplyRTandZB()
     if (m_bChangedRTorZB)
     {
         m_bChangedRTorZB = false;
+        // net824 (A3.5.2.6): цели - контекстом Diligent (r_pso_draw 7, виды из реестра; область вывода - движка)
+        if (dg_set_targets(HW.get_context(context_id), pRT, u32(sizeof(pRT) / sizeof(pRT[0])), pZB))
+            return;
+#ifndef XR_RENDER_DG // net846: в модуле DG только контекст Diligent (отказ - счётчик render targets «/ N»)
         HW.get_context(context_id)->OMSetRenderTargets(sizeof(pRT) / sizeof(pRT[0]), pRT, pZB);
+#endif
     }
 }
 
@@ -1002,12 +1282,20 @@ IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void*
 
 IC void CBackend::gpu_mark_begin(const wchar_t* name)
 {
+#ifdef XR_RENDER_DG
+    xray::render::dg::gpu_mark_begin(HW.get_context(context_id), name); // net846
+#else
     pAnnotation->BeginEvent(name);
+#endif
 }
 
 IC void CBackend::gpu_mark_end()
 {
+#ifdef XR_RENDER_DG
+    xray::render::dg::gpu_mark_end(HW.get_context(context_id)); // net846
+#else
     pAnnotation->EndEvent();
+#endif
 }
 
 IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& zb)

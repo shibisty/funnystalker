@@ -105,11 +105,11 @@ IC void Reduce(int& w, int& h, int& l, int& skip)
         h = 1;
 }
 
-ID3DTexture2D* TW_LoadTextureFromTexture(
-    ID3DTexture2D* t_from, D3DFORMAT& t_dest_fmt, int levels_2_skip, u32& w, u32& h)
+rhi::Texture2D* TW_LoadTextureFromTexture(
+    rhi::Texture2D* t_from, D3DFORMAT& t_dest_fmt, int levels_2_skip, u32& w, u32& h)
 {
     // Calculate levels & dimensions
-    ID3DTexture2D* t_dest = nullptr;
+    rhi::Texture2D* t_dest = nullptr;
     D3DSURFACE_DESC t_from_desc0;
     R_CHK(t_from->GetLevelDesc(0, &t_from_desc0));
     int levels_exist = t_from->GetLevelCount();
@@ -124,8 +124,8 @@ ID3DTexture2D* TW_LoadTextureFromTexture(
         0, t_dest_fmt, D3DPOOL_DEFAULT, &t_dest));
 
     // Copy surfaces & destroy temporary
-    ID3DTexture2D* T_src = t_from;
-    ID3DTexture2D* T_dst = t_dest;
+    rhi::Texture2D* T_src = t_from;
+    rhi::Texture2D* T_dst = t_dest;
 
     int L_src = T_src->GetLevelCount() - 1;
     int L_dst = T_dst->GetLevelCount() - 1;
@@ -151,7 +151,7 @@ ID3DTexture2D* TW_LoadTextureFromTexture(
 }
 
 template <class _It>
-void TW_Iterate_1OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src, const _It pred)
+void TW_Iterate_1OP(rhi::Texture2D* t_dst, rhi::Texture2D* t_src, const _It pred)
 {
     u32 mips = t_dst->GetLevelCount();
     R_ASSERT(mips == t_src->GetLevelCount());
@@ -181,7 +181,7 @@ void TW_Iterate_1OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src, const _It pred)
 }
 
 template <class _It>
-void TW_Iterate_2OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src0, ID3DTexture2D* t_src1, const _It pred)
+void TW_Iterate_2OP(rhi::Texture2D* t_dst, rhi::Texture2D* t_src0, rhi::Texture2D* t_src1, const _It pred)
 {
     u32 mips = t_dst->GetLevelCount();
     R_ASSERT(mips == t_src0->GetLevelCount());
@@ -251,13 +251,13 @@ IC u32 it_height_rev_base(u32 d, u32 s)
         (color_get_R(s) + color_get_G(s) + color_get_B(s)) / 3); // height
 }
 
-ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
+rhi::Texture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 {
     ret_msize = 0;
     R_ASSERT1_CURE(fRName && fRName[0], { return nullptr; });
 
     HRESULT result;
-    ID3DTexture2D* pTexture2D = nullptr;
+    rhi::Texture2D* pTexture2D = nullptr;
     IDirect3DCubeTexture9* pTextureCUBE = nullptr;
     string_path fn;
     u32 dwWidth, dwHeight;
@@ -350,7 +350,7 @@ _DDS_2D:
 {
     xr_strlwr(fn);
     // Load   SYS-MEM-surface, bound to device restrictions
-    ID3DTexture2D* T_sysmem;
+    rhi::Texture2D* T_sysmem;
     HRESULT const result =
         D3DXCreateTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, D3DX_DEFAULT,
             IMG.MipLevels, 0, IMG.Format, D3DPOOL_SYSTEMMEM, D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &T_sysmem);
@@ -411,13 +411,13 @@ _BUMP_from_base:
     D3DXIMAGE_INFO IMG;
     S = FS.r_open(fn);
     img_size = S->length();
-    ID3DTexture2D* T_base;
+    rhi::Texture2D* T_base;
     R_CHK2(D3DXCreateTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, D3DX_DEFAULT,
         D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &T_base), fn);
     FS.r_close(S);
 
     // Create HW-surface
-    ID3DTexture2D* T_normal_1 = nullptr;
+    rhi::Texture2D* T_normal_1 = nullptr;
     R_CHK(D3DXCreateTexture(
         HW.pDevice, IMG.Width, IMG.Height, D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &T_normal_1));
     R_CHK(D3DXComputeNormalMap(
@@ -429,16 +429,16 @@ _BUMP_from_base:
     // Compress
     fmt = D3DFMT_DXT5;
     img_loaded_lod = get_texture_load_lod(fn);
-    ID3DTexture2D* T_normal_1C = TW_LoadTextureFromTexture(T_normal_1, fmt, img_loaded_lod, dwWidth, dwHeight);
+    rhi::Texture2D* T_normal_1C = TW_LoadTextureFromTexture(T_normal_1, fmt, img_loaded_lod, dwWidth, dwHeight);
     mip_cnt = T_normal_1C->GetLevelCount();
 
 #if RENDER == R_R2
     // Decompress (back)
     fmt = D3DFMT_A8R8G8B8;
-    ID3DTexture2D* T_normal_1U = TW_LoadTextureFromTexture(T_normal_1C, fmt, 0, dwWidth, dwHeight);
+    rhi::Texture2D* T_normal_1U = TW_LoadTextureFromTexture(T_normal_1C, fmt, 0, dwWidth, dwHeight);
 
     // Calculate difference
-    ID3DTexture2D* T_normal_1D = 0;
+    rhi::Texture2D* T_normal_1D = 0;
     R_CHK(D3DXCreateTexture(HW.pDevice, dwWidth, dwHeight, T_normal_1U->GetLevelCount(), 0, D3DFMT_A8R8G8B8,
         D3DPOOL_SYSTEMMEM, &T_normal_1D));
     TW_Iterate_2OP(T_normal_1D, T_normal_1, T_normal_1U, it_difference);
@@ -448,7 +448,7 @@ _BUMP_from_base:
 
     // Compress
     fmt = D3DFMT_DXT5;
-    ID3DTexture2D* T_normal_2C = TW_LoadTextureFromTexture(T_normal_1D, fmt, 0, dwWidth, dwHeight);
+    rhi::Texture2D* T_normal_2C = TW_LoadTextureFromTexture(T_normal_1D, fmt, 0, dwWidth, dwHeight);
     _RELEASE(T_normal_1U);
     _RELEASE(T_normal_1D);
 

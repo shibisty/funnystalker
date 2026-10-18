@@ -130,6 +130,7 @@ public:
     IBlender* _FindBlender(LPCSTR Name);
     void _GetMemoryUsage(u32& m_base, u32& c_base, u32& m_lmaps, u32& c_lmaps);
     void _DumpMemoryUsage();
+    void _TextureSummary(); // net932 (RS3.0): опись текстур - размеры, память, экономия при потолке разрешения
     //.	BOOL							_GetDetailTexture	(LPCSTR Name, LPCSTR& T, R_constant_setup* &M);
 
     map_Blender& _GetBlenders() { return m_blenders; }
@@ -159,7 +160,7 @@ public:
     void _DeleteConstantTable(const R_constant_table* C);
 
 #if defined(USE_DX11)
-    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable);
+    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, const rhi::SrConstantBuffer& cb); // net856
     void _DeleteConstantBuffer(u32 context_id, const dx11ConstantBuffer* pBuffer);
 
     SInputSignature* _CreateInputSignature(ID3DBlob* pBlob);

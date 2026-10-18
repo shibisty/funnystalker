@@ -129,6 +129,7 @@ void CPHObject::UnFreeze()
 }
 
 CPHUpdateObject::CPHUpdateObject() { b_activated = false; }
+CPHUpdateObject::~CPHUpdateObject() { Deactivate(); } // net854
 void CPHUpdateObject::Activate()
 {
     if (b_activated)

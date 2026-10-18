@@ -46,6 +46,7 @@ LAYERS = [
                     "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy",
                     "xrNet2",
                     "xrAnimation", "Layers/xrRenderNull"]),  # net399: ядро анимации (M1b), null-рендер (B2.5)  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)
+    ("resources",  ["xrResources"]),  # net911 (RS1): единая точка доступа к ресурсам - ниже подсистем, выше платформы
     ("platform",   ["xrCore", "xrCommon", "Common", "Layers/xrAPI", "Include/xrAPI"]),
     ("externals",  ["Externals"]),
 ]

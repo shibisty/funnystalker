@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "xrCore/frame_census.h" // net879
 #include "Layers/xrRender/dxEnvironmentRender.h"
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net437: TAA на Diligent
@@ -7,6 +8,8 @@
 #include "xrMaterialSystem/GameMtlLib.h" // net643: вода (flLiquid) - дымка над водой
 #include <shared_mutex> // net685
 #include <fstream> // net685
+#include <memory>
+#include "xrResources/Resources.h" // net921: запись кэша альбедо - фоном
 #endif
 
 #define STENCIL_CULL 0
@@ -669,37 +672,56 @@ void albedo_file(const CDB::MODEL* model, string_path& out)
     xr_sprintf(name, "dg_cache\\albedo_%u_%08x.bin", model->get_tris_count(), h);
     FS.update_path(out, "$app_data_root$", name, false);
 }
-void albedo_save()
+// net921: снимок - в память на главном потоке (под чтением), запись файла - на фоновом потоке xrResources. Было: раз в
+// 60 с ~сотни тысяч мелких write прямо в кадре под замком - пики 50–70 мс `cb_probe:albedo_frame` (прогон net919)
+void albedo_save(bool sync = false)
 {
     if (!g_alb.model || !g_alb.dirty || !g_alb.file[0])
         return;
-    VerifyPath(g_alb.file);
-    std::ofstream f(g_alb.file, std::ios::binary | std::ios::trunc);
-    if (!f)
-        return;
-    std::shared_lock lk(g_alb.lock);
-    u32 nm = 0;
-    for (const AlbedoCell& m : g_alb.mtl)
-        nm += m.n ? 1 : 0;
-    const u32 head[4] = {kAlbMagic, 1u, u32(g_alb.tri.size()), nm};
-    f.write(reinterpret_cast<const char*>(head), sizeof(head));
-    for (const auto& [id, c] : g_alb.tri)
+    auto buf = std::make_shared<std::vector<char>>();
+    u32 saved = 0;
     {
-        f.write(reinterpret_cast<const char*>(&id), 4);
-        f.write(reinterpret_cast<const char*>(&c), sizeof(AlbedoCell));
-    }
-    for (u32 k = 0; k < kAlbMtl; ++k)
-        if (g_alb.mtl[k].n)
+        std::shared_lock lk(g_alb.lock);
+        u32 nm = 0;
+        for (const AlbedoCell& m : g_alb.mtl)
+            nm += m.n ? 1 : 0;
+        const u32 head[4] = {kAlbMagic, 1u, u32(g_alb.tri.size()), nm};
+        buf->reserve(sizeof(head) + (g_alb.tri.size() + nm) * (4 + sizeof(AlbedoCell)));
+        const auto put = [&](const void* p, size_t n) {
+            const char* c = static_cast<const char*>(p);
+            buf->insert(buf->end(), c, c + n);
+        };
+        put(head, sizeof(head));
+        for (const auto& [id, c] : g_alb.tri)
         {
-            f.write(reinterpret_cast<const char*>(&k), 4);
-            f.write(reinterpret_cast<const char*>(&g_alb.mtl[k]), sizeof(AlbedoCell));
+            put(&id, 4);
+            put(&c, sizeof(AlbedoCell));
         }
+        for (u32 k = 0; k < kAlbMtl; ++k)
+            if (g_alb.mtl[k].n)
+            {
+                put(&k, 4);
+                put(&g_alb.mtl[k], sizeof(AlbedoCell));
+            }
+        saved = u32(g_alb.tri.size());
+    }
     g_alb.dirty = false;
-    g_alb.saved_count = u32(g_alb.tri.size());
+    g_alb.saved_count = saved;
+    std::string path = g_alb.file;
+    VerifyPath(path.c_str());
+    auto write = [buf, path] {
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        if (f)
+            f.write(buf->data(), std::streamsize(buf->size()));
+    };
+    if (sync)
+        write();
+    else
+        xray::resources::run_background(std::move(write));
 }
 void albedo_load(const CDB::MODEL* model)
 {
-    albedo_save();
+    albedo_save(true); // net921: смена уровня - сразу (следом читается файл нового)
     probe_wait(); // задача зондов читает кэш
     std::unique_lock lk(g_alb.lock);
     g_alb.model = model;
@@ -1570,7 +1592,7 @@ void dg_probe_wait()
 {
     probe_wait();
     rc_wait(); // net686
-    albedo_save(); // net685
+    albedo_save(true); // net685; net921: выгрузка уровня - сразу
     g_alb.model = nullptr; // новый уровень - загрузить свой кэш (адрес модели может совпасть)
 }
 
@@ -1660,7 +1682,7 @@ void CRenderTarget::dg_sky_dispatch()
     }
     ID3DBaseTexture* env0 = t_dg_env0->surface_get();
     ID3DBaseTexture* env1 = t_dg_env1->surface_get();
-    ID3D11Resource* prev_env = dg::sky_env();
+    rhi::Resource* prev_env = dg::sky_env();
     if (ps_dg_sky_ambient > 0.f && env0 && env1 && env0 != prev_env && env1 != prev_env)
     {
         s.env0 = env0;
@@ -1668,7 +1690,7 @@ void CRenderTarget::dg_sky_dispatch()
     }
     s.env_mix = mix * ps_dg_sky_ambient;
     s.tone = std::clamp(ps_dg_sky_tone, 0.f, 1.f) * (1.f - night);
-    ID3D11Resource* tex = dg::sky(s);
+    rhi::Resource* tex = dg::sky(s);
     if (cube0)
         _RELEASE(cube0);
     if (cube1)
@@ -1684,7 +1706,7 @@ void CRenderTarget::dg_sky_dispatch()
             t_dg_sky->surface_set(static_cast<ID3DBaseTexture*>(tex));
         if (cur)
             _RELEASE(cur);
-        if (ID3D11Resource* tone = dg::sky_tone(); tone && t_dg_sky_tone._get()) // net542
+        if (rhi::Resource* tone = dg::sky_tone(); tone && t_dg_sky_tone._get()) // net542
         {
             ID3DBaseTexture* ct = t_dg_sky_tone->surface_get();
             if (ct != tone)
@@ -1693,7 +1715,7 @@ void CRenderTarget::dg_sky_dispatch()
                 _RELEASE(ct);
         }
         // net546: окружающий свет и отражения неба - из куба атмосферы (оба куба окружения: смешение уже внутри)
-        if (ID3D11Resource* ec = dg::sky_env(); ec && s.env0)
+        if (rhi::Resource* ec = dg::sky_env(); ec && s.env0)
         {
             t_dg_env0->surface_set(static_cast<ID3DBaseTexture*>(ec));
             t_dg_env1->surface_set(static_cast<ID3DBaseTexture*>(ec));
@@ -1712,8 +1734,8 @@ void CRenderTarget::dg_sky_dispatch()
         // net557: звёзды - каталог (shaders\dg\dg_stars.bin), один раз в текстуры DG; видны с сумерек
         if (t_dg_stars._get() && t_dg_star_cells._get())
         {
-            ID3D11Resource* st = nullptr;
-            ID3D11Resource* sc = nullptr;
+            rhi::Resource* st = nullptr;
+            rhi::Resource* sc = nullptr;
             unsigned lrow = 0, lcount = 0;
             if (dg::stars(st, sc, &lrow, &lcount))
             {
@@ -1910,7 +1932,7 @@ void CRenderTarget::dg_sky_dispatch()
                 c.cirrus_dir[1] = dz;
             }
             c.frame = frame;
-            if (ID3D11Resource* ct = dg::clouds(c))
+            if (rhi::Resource* ct = dg::clouds(c))
             {
                 ID3DBaseTexture* cc = t_dg_clouds->surface_get();
                 if (cc != ct)
@@ -1931,7 +1953,7 @@ void CRenderTarget::dg_sky_dispatch()
                 }
                 // net558: тень облаков - карта этого кадра; sunmask (shadow.h) берёт её в свете солнца следующего
                 // кадра: точка вида -> мир (mInvView, построчно) -> uv карты с центром, по которому она построена
-                if (ID3D11Resource* sh = dg::clouds_shadow(); sh && t_dg_cloud_shadow._get())
+                if (rhi::Resource* sh = dg::clouds_shadow(); sh && t_dg_cloud_shadow._get())
                 {
                     ID3DBaseTexture* cs = t_dg_cloud_shadow->surface_get();
                     if (cs != sh)
@@ -2193,7 +2215,7 @@ void CRenderTarget::dg_fog_dispatch()
                 f.lsm_count = RImplementation.m_dg_fog_lsm_prev_n;
             }
         }
-        if (ID3D11Resource* tex = dg::fog(f))
+        if (rhi::Resource* tex = dg::fog(f))
         {
             // поверхность (и вид) - только при смене текстуры (новая цель, пересоздание прохода)
             ID3DBaseTexture* cur = t_dg_fog->surface_get();
@@ -2203,7 +2225,7 @@ void CRenderTarget::dg_fog_dispatch()
             g_dg_fog_ready = true;
             // net718: свет сетки для частиц -> $user$dg_plight
             g_dg_plight_ready = false;
-            if (ID3D11Resource* pl = dg::fog_particle_light(); pl && t_dg_plight._get())
+            if (rhi::Resource* pl = dg::fog_particle_light(); pl && t_dg_plight._get())
             {
                 ID3DBaseTexture* cp = t_dg_plight->surface_get();
                 if (cp != pl)
@@ -2213,7 +2235,7 @@ void CRenderTarget::dg_fog_dispatch()
             }
             // net583: эпиполярные лучи кадра -> $user$dg_epi (сборка 1 и небо)
             g_dg_epi_ready = false;
-            if (ID3D11Resource* epi = dg::epipolar_result(); epi && t_dg_epi._get())
+            if (rhi::Resource* epi = dg::epipolar_result(); epi && t_dg_epi._get())
             {
                 ID3DBaseTexture* ce = t_dg_epi->surface_get();
                 if (ce != epi)
@@ -2529,8 +2551,18 @@ void CRenderTarget::phase_combine()
         const auto& env = RHost().Environment().Descriptor();
         Fvector to_sun = env.sun_dir;
         to_sun.invert().normalize_safe();
+        const u64 cbp_t0 = frame_census::enabled() ? frame_census::now_ns() : 0; // net879: части cb_probe на ЦП
+        const auto cbp_mark = [](const char* name, u64& t) {
+            if (!t)
+                return;
+            const u64 n = frame_census::now_ns();
+            frame_census::add_time("cb_probe", name, n - t);
+            t = n;
+        };
+        u64 cbp_t = cbp_t0;
         const bool dirty = probe_update(view.vCameraPosition, to_sun, ps_dg_probe_albedo,
             u32(std::clamp(ps_dg_probe_budget, 1, 512)), ps_dg_probe_lights > 0.f);
+        cbp_mark("probe_update", cbp_t);
         if (g_probe.model)
         {
             dg::ProbeInputs g;
@@ -2585,11 +2617,14 @@ void CRenderTarget::phase_combine()
             g.debug = float(ps_dg_probe_debug);
             if (dg::probes(g))
                 RCache.Invalidate();
+            cbp_mark("probes", cbp_t);
             albedo_frame(*this, g_probe.model ? static_cast<const CDB::MODEL*>(g_probe.model) : nullptr); // net685
+            cbp_mark("albedo_frame", cbp_t);
             // net686: кубы отражений (окружение E2)
             if (ps_dg_rcube > 0.f)
             {
                 rc_update(view.vCameraPosition, to_sun, ps_dg_probe_albedo, u32(std::clamp(ps_dg_rcube_budget, 1, 16)));
+                cbp_mark("rc_update", cbp_t);
                 if (!g_rcube.data.empty())
                 {
                     dg::RCubeInputs rc;
@@ -2647,6 +2682,7 @@ void CRenderTarget::phase_combine()
                     }
                     if (dg::rcubes(rc))
                         RCache.Invalidate();
+                    cbp_mark("rcubes", cbp_t);
                 }
                 if (ps_dg_rcube_debug && RHost().Frame().fTimeGlobal - g_rcube.log_time > 5.f)
                 {
@@ -2881,6 +2917,7 @@ void CRenderTarget::phase_combine()
         RCache.Invalidate();
         steps.next("cb_bloom");
     }
+    steps.next("cb_particles"); // net893: GPU-частицы (брызги дождя, попадания) - отдельно от bloom
     // net721 (F4.0): брызги дождя - GPU-частицы; рождение по карте дождя (только при мокрых поверхностях: карта
     // рисуется лишь тогда), после TAA - как пылинки; net723 (F4.1): и частицы попаданий (следы на статике)
     if (RImplementation.o.dg_gbuffer && !_menu_pp)
@@ -2987,6 +3024,7 @@ void CRenderTarget::phase_combine()
         if (dg::gpu_particles(s))
             RCache.Invalidate();
     }
+    steps.next("cb_motes"); // net893: искры и пылинки в лучах
     // net644: искры в луче фонаря и ламп - после TAA (редкие подвижные точки TAA стёр бы), в полном разрешении
     // net719: и пылинки в лучах солнца (без источников кадра)
     if (RImplementation.o.dg_gbuffer && ps_dg_motes > 0.f && !_menu_pp &&
@@ -3043,11 +3081,15 @@ void CRenderTarget::phase_combine()
             m.indoor_origin[1] = g_indoor.origin.y;
             m.indoor_origin[2] = g_indoor.origin.z;
         }
-        m.fogness = std::clamp((250.f - env.fog_distance) / 150.f, 0.f, 1.f) + g_dg_mist + env.rain_density * 0.5f;
+        // net873: снаружи в дождь пылинок нет - дождь прибивает пыль, капли в луче - сам дождь (было: дождь давал
+        // их больше); под крышей (карта) - как были. Дождь от 0,5 - снаружи совсем без них
+        const float rain_out = 1.f - std::clamp(env.rain_density * 2.f, 0.f, 1.f);
+        m.fogness = (std::clamp((250.f - env.fog_distance) / 150.f, 0.f, 1.f) + g_dg_mist) * rain_out;
         m.cap = ps_dg_motes_cap;
+        m.min_light = ps_dg_motes_min; // net894
         m.cell = ps_dg_motes_cell;
-        // гуще в тумане, дымке над водой и в дождь
-        m.density = ps_dg_motes_density * std::clamp(0.5f + env.fog_density + env.rain_density + g_dg_mist, 0.3f, 2.f);
+        // гуще в тумане и дымке над водой (net873: дождь - не гуще)
+        m.density = ps_dg_motes_density * std::clamp(0.5f + env.fog_density + g_dg_mist, 0.3f, 2.f);
         m.distance = ps_dg_motes_dist;
         m.size = ps_dg_motes_size;
         m.twinkle = 0.35f; // net646: мягче (было 0,6)
@@ -3076,11 +3118,13 @@ void CRenderTarget::phase_combine()
             m.fog_near = 0.5f;
             m.fog_k = 1.f / std::log(std::max(ps_dg_fog_far, 1.f) / 0.5f);
         }
-        if (dg::motes(m))
+        // net873: снаружи пылинок нет (дождь, ясно) и карты «под крышей» нет - прохода нет
+        if ((m.fogness > 0.f || m.indoor) && dg::motes(m))
             RCache.Invalidate();
     }
 #endif
     // for msaa we need a resolved color buffer - Holger
+    steps.next("cb_bloom"); // net893: сам bloom
     phase_bloom(); // HDR RT invalidated here
 
     // RImplementation.rmNormal();

@@ -3,6 +3,8 @@
 
 #include <DirectXTex.h>
 
+#include "xrResources/Resources.h" // net911 (RS1): поиск, открытие и учёт загрузки текстуры
+
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_diligent.h" // net424 (B4, DG фаза 2.2 (б)): текстуры в обёртках Diligent
 #endif
@@ -96,12 +98,14 @@ IC void Reduce(size_t& w, size_t& h, size_t& l, int skip)
         h = 1;
 }
 
-ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
+rhi::Texture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 {
     ret_msize = 0;
     R_ASSERT1_CURE(fRName && fRName[0], { return nullptr; });
+    namespace res = xray::resources;
+    res::LoadScope res_scope(res::Kind::texture, fRName); // net911 (RS1)
 
-    ID3DBaseTexture* pTexture2D{};
+    rhi::Texture* pTexture2D{};
     string_path fn;
     {
         // make file name
@@ -121,14 +125,8 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
         }
         else
         {
-            bool exist = false;
-
-            for (cpcstr folder : { "$level$", "$game_saves$", "$game_textures$" })
-            {
-                exist = FS.exist(fn, folder, fname, ".dds");
-                if (exist)
-                    break;
-            }
+            // net911 (RS1): папки поиска текстуры - правило xrResources ($level$, $game_saves$, $game_textures$)
+            const bool exist = res::resolve(res::Kind::texture, fname, ".dds", fn);
 
             if (!exist)
             {
@@ -140,8 +138,8 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
     }
 
     // Load and get header
-    IReader* S = FS.r_open(fn);
-    R_ASSERT3_CURE(S, "Can't open texture", fn, { return nullptr; });
+    IReader* S = res::open(res::Kind::texture, fRName, fn); // net911 (RS1)
+    R_ASSERT3_CURE(S, "Can't open texture", fn, { res_scope.fail(); return nullptr; });
 
     size_t img_size = S->length();
 #ifdef DEBUG
@@ -158,7 +156,8 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 
         R_ASSERT3_CURE(SUCCEEDED(hresult), "Failed to load texture from memory", fn,
         {
-            FS.r_close(S);
+            res::close(S);
+            res_scope.fail();
             return nullptr;
         });
 
@@ -226,17 +225,16 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
                 break;
             }
         }
-#endif
+        hresult = E_FAIL; // net847: родного пути (DirectXTex -> D3D11) нет - следующая попытка с другими флагами DDS
+#else
         hresult = CreateTextureEx(HW.pDevice, texture.GetImages() + mip_lod, texture.GetImageCount(), IMG,
             D3D_USAGE_IMMUTABLE, D3D_BIND_SHADER_RESOURCE, 0, IMG.miscFlags, DirectX::CREATETEX_DEFAULT,
             &pTexture2D);
+#endif
 
         if (SUCCEEDED(hresult))
         {
             // OK
-#ifdef XR_RENDER_DG
-            dg::wrap_texture(pTexture2D); // net424: пока её никто не держит - обёртка Diligent
-#endif
             ret_msize = calc_texture_size(img_loaded_lod, IMG.mipLevels, img_size);
             break;
         }
@@ -253,7 +251,11 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
         }
     }
 
-    FS.r_close(S);
+    res::close(S);
+    if (pTexture2D)
+        res_scope.bytes(ret_msize);
+    else
+        res_scope.fail();
     return pTexture2D;
 }
 } // namespace xray::render::RENDER_NAMESPACE

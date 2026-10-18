@@ -23,6 +23,11 @@ extern Flags32 psActorFlags;
 extern float g_actor_body_shift; // net451: тело от первого лица - сдвиг модели назад, м
 extern int g_actor_body_show; // net462: сколько тела видно снизу вверх, % (0 - нет, 100 - всё, с головой)
 extern int g_actor_body_cut; // net464: 1 - ровный срез (скрытое не рисуется), 0 - сведение в точку (net451)
+// net916: вид из глаз своей модели вместо худа (прототип) - камера у кости головы, худ не рисуется, оружие - мировое
+extern int g_actor_tfp; // 0 - худ (как было), 1 - вид из головы модели
+extern float g_actor_tfp_fwd, g_actor_tfp_side, g_actor_tfp_up; // сдвиг камеры от кости головы (вперёд, вправо, вверх), м
+extern float g_actor_tfp_smooth; // сглаживание качания головы, с (0 - без)
+extern int g_actor_tfp_show; // сколько модели видно снизу вверх, % (голова скрыта при ~90)
 extern float g_actor_body_upright; // net462: корпус прямо (0 - как в анимации, 1 - без наклона при ходьбе и беге)
 extern BOOL GodMode();
 

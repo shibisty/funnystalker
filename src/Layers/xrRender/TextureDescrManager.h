@@ -8,6 +8,9 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 class cl_dt_scaler;
+class ECORE_API R_constant_setup;
+// net888 (GD2.3): масштаб детальной текстуры из обработчика dt_params (cl_dt_scaler); false - не он
+bool dt_scaler_scale(const R_constant_setup* handler, float& scale);
 
 class CTextureDescrMngr
 {

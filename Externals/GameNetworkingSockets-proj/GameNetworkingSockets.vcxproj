@@ -45,6 +45,12 @@
       <AdditionalIncludeDirectories>$(xrExternals)GameNetworkingSockets\include;$(xrExternals)GameNetworkingSockets\src\common;$(xrExternals)GameNetworkingSockets\src\public;$(xrExternals)GameNetworkingSockets\src;$(MSBuildThisFileDirectory)generated;$(xrExternals)protobuf\src;$(xrSdkDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
+  <!-- net854: Mixed движка - DEBUG без _DEBUG/NDEBUG (CRT релизная); minbase_identify.h требует ровно одно из них -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Mixed'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\GameNetworkingSockets\src\common\steamid.cpp" />
     <ClCompile Include="..\GameNetworkingSockets\src\steamnetworkingsockets\steamnetworkingsockets_certs.cpp" />

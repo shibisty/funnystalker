@@ -4,6 +4,7 @@
 #include "xrCore/FMesh.hpp"
 #include "FVisual.h"
 #include "Layers/xrRender/BufferUtils.h"
+#include "Layers/xrRender/ModelLoadStats.h" // net934
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -49,6 +50,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
+        vBase += RImplementation.getVB_Offset(ID); // net883: страница геометрии
 
         vFormat = RImplementation.getVB_Format(ID);
         loaded_v = true;
@@ -62,6 +64,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
+        iBase += RImplementation.getIB_Offset(ID); // net883
 #endif
         // check for fast-vertices
 #if RENDER == R_R1
@@ -85,6 +88,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Vertices);
             m_fast->p_rm_Vertices = RImplementation.getVB(ID, true);
             m_fast->p_rm_Vertices->AddRef();
+            m_fast->vBase += RImplementation.getVB_Offset(ID, true); // net883
 
             fmt = RImplementation.getVB_Format(ID, true);
 
@@ -97,9 +101,13 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Indices);
             m_fast->p_rm_Indices = RImplementation.getIB(ID, true);
             m_fast->p_rm_Indices->AddRef();
+            m_fast->iBase += RImplementation.getIB_Offset(ID, true); // net883
 
             // geom
-            m_fast->rm_geom.create(fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
+            if (auto* d = xray::render::model_async::ctx()) // net934
+                d->later.emplace_back([f = m_fast, fmt] { f->rm_geom.create(fmt, *f->p_rm_Vertices, *f->p_rm_Indices); });
+            else
+                m_fast->rm_geom.create(fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
         }
     }
 
@@ -117,6 +125,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Vertices);
             p_rm_Vertices = RImplementation.getVB(ID);
             p_rm_Vertices->AddRef();
+            vBase += RImplementation.getVB_Offset(ID); // net883
 
             vFormat = RImplementation.getVB_Format(ID);
 #endif // !_EDITOR
@@ -134,7 +143,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             p_rm_Vertices->Create(vCount * vStride);
             u8* bytes = static_cast<u8*>(p_rm_Vertices->Map());
             CopyMemory(bytes, data->pointer(), vCount * vStride);
-            p_rm_Vertices->Unmap(true); // upload vertex data
+            p_rm_Vertices->Unmap(true); // upload vertex data (net936: и на фоне - Diligent создаёт буферы из любого потока)
         }
     }
 
@@ -153,6 +162,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = RImplementation.getIB(ID);
             p_rm_Indices->AddRef();
+            iBase += RImplementation.getIB_Offset(ID); // net883
 #endif // !_EDITOR
         }
         else
@@ -167,12 +177,21 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             p_rm_Indices->Create(iCount * 2, true); // indices are read in model-wallmarks code
             u8* bytes = static_cast<u8*>(p_rm_Indices->Map());
             CopyMemory(bytes, data->pointer(), iCount * 2);
-            p_rm_Indices->Unmap(true); // upload index data
+            p_rm_Indices->Unmap(true); // upload index data (net936: и на фоне)
         }
     }
 
     if (dwFlags & VLOAD_NOVERTICES)
         return;
+    if (auto* d = xray::render::model_async::ctx()) // net934: SGeometry - карта CResourceManager, на главном
+    {
+        d->later.emplace_back([this, fvf, vFormat] {
+            if (fvf)
+                rm_geom.create(fvf, *p_rm_Vertices, *p_rm_Indices);
+            else
+                rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
+        });
+    }
     else if (fvf)
         rm_geom.create(fvf, *p_rm_Vertices, *p_rm_Indices);
     else
@@ -210,6 +229,18 @@ void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
         cmd_list.Render(D3DPT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
         cmd_list.stat.r.s_static.add(vCount);
     }
+}
+
+SGeometry* Fvisual::DrawArgs(float, u32 args[5], u32& polys, u32& verts) // net882
+{
+    args[0] = dwPrimitives * 3;
+    args[1] = 1;
+    args[2] = iBase;
+    args[3] = vBase;
+    args[4] = 0;
+    polys = dwPrimitives;
+    verts = vCount;
+    return &*rm_geom;
 }
 
 #define PCOPY(a) a = pFrom->a

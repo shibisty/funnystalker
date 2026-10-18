@@ -11,11 +11,16 @@
 struct ID3D11Resource;
 struct ID3D11Texture2D;
 struct ID3D11View;
-struct D3D11_TEXTURE2D_DESC;
+struct ID3D11ShaderResourceView;
+namespace xray::render::rhi
+{
+struct Texture2DDesc; // net858
+} // namespace xray::render::rhi
 namespace Diligent
 {
 struct IRenderDevice;
 struct ITexture;
+struct ITextureView;
 }
 
 namespace xray::render::dg
@@ -73,8 +78,33 @@ struct TextureStats
     std::uint64_t load_failed{}; // net793: не по силам (формат) - создаёт DirectXTex
     std::uint64_t views{}; // net796: видов создано Diligent
     std::uint64_t views_native{}; // net796: текстура не в реестре или вид не по силам - D3D11
+    std::uint32_t views_alive{}; // net816: виды Diligent в реестре (для SRB)
+    std::uint64_t views_dropped{};
+    std::uint64_t views_adopted{}; // net817: родной SRV не от Diligent - вид Diligent с тем же описанием
+    std::uint64_t views_wrapped_late{}; // net818: текстура вида обёрнута при первой привязке через SRB
+    std::uint64_t adopted{}; // net841: текстура прохода DG (создана Diligent вне реестра) отдана движку
 };
 
+// net835 (A3.5.3.5d/e): описание текстуры и вида - у реестра (снято один раз при регистрации), движку - без GetDesc
+// родного объекта (на D3D12/Vulkan его не будет). dim: 1/2/3 - 1D/2D/3D; поля - как у описаний D3D11
+struct NativeTexInfo
+{
+    int dim{};
+    std::uint32_t width{}, height{}, depth{}, mips{}, array{}, format{}, samples{}, quality{}, usage{}, bind{}, cpu{},
+        misc{};
+};
+// kind: 0 SRV, 1 RTV, 2 DSV, 3 UAV; format/dimension - DXGI_FORMAT и *_DIMENSION вида D3D11; texture - без ссылки
+struct NativeViewInfo
+{
+    Diligent::ITexture* texture{}; // net847
+    int kind{};
+    std::uint32_t format{}, dimension{};
+};
+
+// net847 (A3.5.4.3e2): движок держит сами объекты Diligent (rhi::Texture = ITexture, rhi::SRV/RTV/... = ITextureView).
+// Реестр больше не сопоставляет родные указатели: он создаёт объекты (ссылка вызывающего), ведёт счётчики и отвечает на
+// вопросы движка об описании (в виде D3D11 - TexInfo/dx11RhiOps.h) по описанию Diligent. find/find_view/adopt_view -
+// тождественны (оставлены для проходов DG и PSO)
 class TextureRegistry
 {
 public:
@@ -83,32 +113,30 @@ public:
     TextureRegistry(const TextureRegistry&) = delete;
     TextureRegistry& operator=(const TextureRegistry&) = delete;
 
-    // Обернуть только что созданную текстуру (пока её больше никто не держит). true - в реестре
-    bool wrap(ID3D11Resource* native);
-    // net791 (A3.5.1): создать 2D-текстуру (цель кадра) самим Diligent - описание D3D11 переводится в TextureDesc.
-    // Возвращает родную текстуру со ссылкой вызывающего, в реестре (снятие - как у обёрток: sweep/forget); nullptr -
-    // не по силам (формат, качество MSAA, не DEFAULT) - движок создаёт сам
-    [[nodiscard]] ID3D11Texture2D* create2d(const D3D11_TEXTURE2D_DESC& desc, const char* name = nullptr);
-    // net795: общее - родная текстура со ссылкой вызывающего, в реестре; nullptr - не по силам (движок сам)
-    [[nodiscard]] ID3D11Resource* create(const TextureCreate& c, const char* name = nullptr);
-    // net793 (A3.5.1): неизменяемая текстура с начальными данными (файл DDS) - 2D/куб/массив/объём. Родная
-    // текстура со ссылкой вызывающего, в реестре; nullptr - не по силам (формат), создаёт DirectXTex
-    [[nodiscard]] ID3D11Resource* create_immutable(const TextureInit& init, const char* name = nullptr);
-    // net796: вид текстуры из реестра через Diligent; родной вид со ссылкой вызывающего (обёртка вида Diligent
-    // отпускается сразу - вид живёт ссылкой движка); nullptr - текстура не в реестре или вид не по силам
-    [[nodiscard]] ID3D11View* create_view(ID3D11Resource* native, const ViewCreate& v);
-    // Обёртка текстуры, без ссылки; nullptr - нет. Только из главного потока (sweep() может её снять)
-    [[nodiscard]] Diligent::ITexture* find(ID3D11Resource* native) const;
-    // Проверить до budget записей (по кругу); снять обёртки отпущенных движком. Возвращает, сколько снято
-    std::uint32_t sweep(std::uint32_t budget);
-    // net425: снять обёртку сразу (движок вот-вот отпустит текстуру: цель при смене разрешения) - не ждать sweep(),
-    // чтобы видеопамять старой цели не жила лишние кадры. true - обёртка была
-    bool forget(ID3D11Resource* native);
-    // Сколько проверять за кадр: весь реестр за ~30 кадров, не меньше 32
-    [[nodiscard]] std::uint32_t sweep_budget() const;
+    // net841: текстура прохода DG отдаётся движку - только счётчик
+    Diligent::ITexture* adopt(Diligent::ITexture* texture);
+    // создать текстуру (описание D3D11 -> TextureDesc); ссылка вызывающего; nullptr - не по силам (формат, флаги)
+    [[nodiscard]] Diligent::ITexture* create2d(const rhi::Texture2DDesc& desc, const char* name = nullptr); // net858
+    [[nodiscard]] Diligent::ITexture* create(const TextureCreate& c, const char* name = nullptr);
+    [[nodiscard]] Diligent::ITexture* create_immutable(const TextureInit& init, const char* name = nullptr);
+    // вид текстуры; ссылка вызывающего; nullptr - описание не по силам
+    [[nodiscard]] Diligent::ITextureView* create_view(Diligent::ITexture* texture, const ViewCreate& v);
+    [[nodiscard]] Diligent::ITextureView* find_view(Diligent::ITextureView* view) const { return view; }
+    [[nodiscard]] Diligent::ITextureView* adopt_view(Diligent::ITextureView* view, int& why)
+    {
+        why = view ? 0 : 2;
+        return view;
+    }
+    [[nodiscard]] Diligent::ITexture* find(Diligent::ITexture* texture) const { return texture; }
+    // описание в виде D3D11 (форматы DXGI, флаги D3D11_BIND_*) - из описания Diligent
+    [[nodiscard]] bool info(Diligent::ITexture* texture, NativeTexInfo& out) const;
+    [[nodiscard]] bool view_info(Diligent::ITextureView* view, NativeViewInfo& out) const;
+    // прежний учёт по ссылкам не нужен: объекты держит движок
+    std::uint32_t sweep(std::uint32_t) { return 0; }
+    bool forget(Diligent::ITexture*) { return false; }
+    [[nodiscard]] std::uint32_t sweep_budget() const { return 0; }
     [[nodiscard]] TextureStats stats() const;
-    // Снять все обёртки (конец устройства); родные текстуры, которые держит движок, живут дальше. Сколько было
-    std::uint32_t clear();
+    std::uint32_t clear() { return 0; }
 
 private:
     struct Impl;

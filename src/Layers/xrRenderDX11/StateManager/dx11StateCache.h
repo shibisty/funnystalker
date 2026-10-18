@@ -26,6 +26,7 @@ private:
     {
         u32 m_crc;
         IDeviceState* m_pState;
+        StateDecs m_desc; // net832: описание - у движка (сравнение без GetDesc)
     };
 
 private:
@@ -38,9 +39,10 @@ private:
     xr_vector<StateRecord> m_StateArray;
 };
 
-extern dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC> RSManager;
-extern dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
-extern dx11StateCache<ID3DBlendState, D3D_BLEND_DESC> BSManager;
+extern dx11StateCache<rhi::RasterizerState, D3D_RASTERIZER_DESC> RSManager;
+extern dx11StateCache<rhi::DepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
+extern dx11StateCache<rhi::BlendState, D3D_BLEND_DESC> BSManager;
 } // namespace xray::render::RENDER_NAMESPACE
 
+#include "Layers/xrRenderDX11/dx11StateDesc.h" // net832
 #include "dx11StateCacheImpl.h"

@@ -1,23 +1,23 @@
 #pragma once
 // net443 (B4, DG (д'), dg_plan.md 3.8): DLSS через NGX (NVIDIA DLSS SDK, Externals/DLSS) на устройстве D3D11 модуля.
 // Сначала - DLAA (родное разрешение, вместо TAA DG); входы готовит dg::dlss (dg_passes.cpp). Типов NGX здесь нет.
-struct ID3D11Device;
-struct ID3D11DeviceContext;
-struct ID3D11Resource;
+// net868: и D3D12 (NGX D3D12: устройство ID3D12Device, запись - в список команд контекста Diligent, ресурсы
+// ID3D12Resource; состояния ставит вызывающий: входы - SHADER_RESOURCE, выход - UNORDERED_ACCESS)
 
 namespace xray::render::dg::ngx
 {
-// Ленивая инициализация NGX (раз); false - нет (не NVIDIA, старый драйвер, нет nvngx_dlss.dll) - причина в логе
-bool available(ID3D11Device* device);
+// Ленивая инициализация NGX (раз); false - нет (не NVIDIA, старый драйвер, нет nvngx_dlss.dll) - причина в логе.
+// device - ID3D11Device* или ID3D12Device* (d3d12)
+bool available(void* device, bool d3d12);
 
 struct Eval
 {
-    ID3D11DeviceContext* ctx{};
-    ID3D11Resource* color{}; // кадр (с дрожанием), LDR
-    ID3D11Resource* output{}; // итог (UAV)
-    ID3D11Resource* depth{}; // глубина 0..1 (R32F)
-    ID3D11Resource* motion{}; // RG16F: прошлый - текущий, пиксели
-    ID3D11Resource* bias{}; // R8: доля текущего кадра (прозрачное), nullptr - нет
+    void* ctx{}; // ID3D11DeviceContext* или ID3D12GraphicsCommandList* (D3D12)
+    void* color{}; // кадр (с дрожанием), LDR; ID3D11Resource* / ID3D12Resource*
+    void* output{}; // итог (UAV)
+    void* depth{}; // глубина 0..1 (R32F)
+    void* motion{}; // RG16F: прошлый - текущий, пиксели
+    void* bias{}; // R8: доля текущего кадра (прозрачное), nullptr - нет
     unsigned width{}; // вход (сцена)
     unsigned height{};
     unsigned out_width{}; // net445: выход (экран); = вход - DLAA
@@ -30,5 +30,5 @@ struct Eval
 };
 bool evaluate(const Eval& e);
 
-void shutdown(ID3D11Device* device);
+void shutdown();
 } // namespace xray::render::dg::ngx

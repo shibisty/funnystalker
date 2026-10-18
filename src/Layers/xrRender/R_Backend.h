@@ -20,6 +20,9 @@
 #include "Layers/xrRenderDX11/StateManager/dx11StateManager.h"
 #include "Layers/xrRenderDX11/StateManager/dx11ShaderResourceStateCache.h"
 #include "Layers/xrRenderDX11/StateManager/dx11StateCache.h"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net850: раньше приходил через dx11StateDesc.h (реестр описаний снят)
+#endif
 #endif
 
 #include "FVF.h"
@@ -86,7 +89,7 @@ public:
     ref_cbuffer m_aDomainConstants[MaxCBuffers];
 
     D3D_PRIMITIVE_TOPOLOGY m_PrimitiveTopology;
-    ID3DInputLayout* m_pInputLayout;
+    rhi::InputLayout* m_pInputLayout;
     u32 dummy0; // Padding to avoid warning
     u32 dummy1; // Padding to avoid warning
     u32 dummy2; // Padding to avoid warning
@@ -94,8 +97,8 @@ public:
 private:
     // Render-targets
 #if defined (USE_DX11)
-    ID3DRenderTargetView* pRT[4];
-    ID3DDepthStencilView* pZB;
+    rhi::RTV* pRT[4];
+    rhi::DSV* pZB;
 #elif defined(USE_OGL)
     GLuint pFB;
     GLuint pRT[4];
@@ -117,12 +120,12 @@ private:
     // Shaders/State
     ID3DState* state;
 #if defined(USE_DX11)
-    ID3DPixelShader* ps;
-    ID3DVertexShader* vs;
-    ID3DGeometryShader* gs;
-    ID3D11HullShader* hs;
-    ID3D11DomainShader* ds;
-    ID3D11ComputeShader* cs;
+    rhi::PixelShader* ps;
+    rhi::VertexShader* vs;
+    rhi::GeometryShader* gs;
+    rhi::HullShader* hs;
+    rhi::DomainShader* ds;
+    rhi::ComputeShader* cs;
 #elif defined(USE_OGL)
     GLuint ps;
     GLuint vs;
@@ -261,6 +264,9 @@ public:
     // net451: рисуется тело актёра от первого лица (основной проход) - CSkeletonX сводит скрытые кости в точку;
     // значение - уровень (CKinematics::body_hide), 0 - нет
     u8 body_hide{};
+    // net917: чья модель скрывается (верхний визуал объекта); куски других моделей того же объекта (оружие в руках,
+    // вложения) - целиком: срез по высоте считался и для них и прятал оружие
+    const void* body_hide_owner{};
 
     void apply_lmaterial();
 
@@ -285,10 +291,10 @@ public:
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 
 #if defined(USE_DX11)
-    IC void set_RT(ID3DRenderTargetView* RT, u32 ID = 0);
-    IC void set_ZB(ID3DDepthStencilView* ZB);
-    IC ID3DRenderTargetView* get_RT(u32 ID = 0);
-    IC ID3DDepthStencilView* get_ZB();
+    IC void set_RT(rhi::RTV* RT, u32 ID = 0);
+    IC void set_ZB(rhi::DSV* ZB);
+    IC rhi::RTV* get_RT(u32 ID = 0);
+    IC rhi::DSV* get_ZB();
 #elif defined(USE_OGL)
     IC void set_FB(GLuint FB = 0);
     IC void set_RT(GLuint RT, u32 ID = 0);
@@ -301,13 +307,13 @@ public:
 #endif
 
 #if defined(USE_DX11)
-    IC void ClearRT(ID3DRenderTargetView* rt, const Fcolor& color);
+    IC void ClearRT(rhi::RTV* rt, const Fcolor& color);
 
-    IC void ClearZB(ID3DDepthStencilView* zb, float depth);
-    IC void ClearZB(ID3DDepthStencilView* zb, float depth, u8 stencil);
+    IC void ClearZB(rhi::DSV* zb, float depth);
+    IC void ClearZB(rhi::DSV* zb, float depth, u8 stencil);
 
-    IC bool ClearRTRect(ID3DRenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects);
-    IC bool ClearZBRect(ID3DDepthStencilView* zb, float depth, size_t numRects, const Irect* rects);
+    IC bool ClearRTRect(rhi::RTV* rt, const Fcolor& color, size_t numRects, const Irect* rects);
+    IC bool ClearZBRect(rhi::DSV* zb, float depth, size_t numRects, const Irect* rects);
 #elif defined(USE_OGL)
     IC void ClearRT(GLuint rt, const Fcolor& color);
 
@@ -369,7 +375,7 @@ public:
 
 private:
 #if defined(USE_DX11)
-    ICF void set_PS(ID3DPixelShader* _ps, LPCSTR _n = nullptr);
+    ICF void set_PS(rhi::PixelShader* _ps, LPCSTR _n = nullptr);
 #elif defined(USE_OGL)
     ICF void set_PS(GLuint _ps, LPCSTR _n = 0);
 #else
@@ -381,12 +387,12 @@ private:
     ICF void set_GS(ref_gs& _gs) { set_GS(_gs->sh, _gs->cName.c_str()); }
 
 #   if defined(USE_DX11)
-    ICF void set_GS(ID3DGeometryShader* _gs, LPCSTR _n = nullptr);
+    ICF void set_GS(rhi::GeometryShader* _gs, LPCSTR _n = nullptr);
 
-    ICF void set_HS(ID3D11HullShader* _hs, LPCSTR _n = nullptr);
+    ICF void set_HS(rhi::HullShader* _hs, LPCSTR _n = nullptr);
     ICF void set_HS(ref_hs& _hs) { set_HS(_hs->sh, _hs->cName.c_str()); }
 
-    ICF void set_DS(ID3D11DomainShader* _ds, LPCSTR _n = nullptr);
+    ICF void set_DS(rhi::DomainShader* _ds, LPCSTR _n = nullptr);
     ICF void set_DS(ref_ds& _ds) { set_DS(_ds->sh, _ds->cName.c_str()); }
 #   elif defined(USE_OGL)
     ICF void set_GS(GLuint _gs, LPCSTR _n = 0);
@@ -402,7 +408,7 @@ private:
 #endif
 
 #if defined(USE_DX11)
-    ICF void set_VS(ID3DVertexShader* _vs, LPCSTR _n = nullptr);
+    ICF void set_VS(rhi::VertexShader* _vs, LPCSTR _n = nullptr);
 #elif defined(USE_OGL)
     ICF void set_VS(GLuint _vs, LPCSTR _n = 0);
 #else
@@ -411,7 +417,7 @@ private:
 
 public:
 #if defined(USE_DX11)
-    ICF void set_CS(ID3D11ComputeShader* _cs, LPCSTR _n = nullptr);
+    ICF void set_CS(rhi::ComputeShader* _cs, LPCSTR _n = nullptr);
     ICF void set_CS(ref_cs& _cs) { set_CS(_cs->sh, _cs->cName.c_str()); }
     ICF void Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ);
 #endif
@@ -535,14 +541,21 @@ public:
     ICF void RenderInstanced(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC, u32 instances);
 #if defined(USE_DX11) && defined(XR_RENDER_DG)
     // net508 (G4.2): трава на GPU - DrawIndexedInstancedIndirect, экземпляры и начала областей в VS t8, t9
-    ICF void RenderIndirectDG(ID3D11Buffer* args, u32 args_offset, ID3D11ShaderResourceView* vs_inst,
-        ID3D11ShaderResourceView* vs_base);
+    ICF void RenderIndirectDG(rhi::Buffer* args, u32 args_offset, rhi::BufferSRV* vs_inst,
+        rhi::BufferSRV* vs_base); // net847: виды буферов прохода
+    // net882 (GD2): count вызовов с одной геометрией и состоянием - одним multi-draw indirect (аргументы - по 5 u32,
+    // как D3D12_DRAW_INDEXED_ARGUMENTS); polys/verts - для статистики. false - не нарисовано (рисовать по одному)
+    ICF bool RenderMultiDG(const u32* args, u32 count, u32 polys, u32 verts, u64* census_ns = nullptr); // net884: [2] состояние, вызов
+    ICF bool RenderCountDG(rhi::Buffer* args, u32 first, u32 max_draws, rhi::Buffer* counts, u32 count_offset); // net891 (GD3)
 #endif
 #endif
 
     ICF void submit()
     {
-#ifdef USE_DX11
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+        VERIFY(context_id != CHW::IMM_CTX_ID);
+        xray::render::dg::submit_deferred(HW.get_context(context_id), HW.get_context(CHW::IMM_CTX_ID)); // net846
+#elif defined(USE_DX11)
         VERIFY(context_id != CHW::IMM_CTX_ID);
         ID3D11CommandList* pCommandList{ nullptr };
         CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &pCommandList));
@@ -615,14 +628,26 @@ private:
     // void CreateConstantBuffers();
     // void DestroyConstantBuffers();
     void ApplyVertexLayout();
+    void ApplyVertexLayoutNative(); // net833: создать/поставить родной входной формат
+    // net833 (A3.5.3.5c): конвейер (шейдеры, буферы, топология, входной формат) при r_pso_draw 7 движок родными
+    // вызовами не ставит - его ставит PSO Diligent; перед родным вызовом рисования/вычисления - залить разом
+    bool pipe_native() const;
+    void pipe_flush_if_dirty();
+    bool m_pipe_dirty{true};
     void ApplyRTandZB();
     void ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology);
-    void pso_note(bool compute); // net800 (A3.5.2.0): учёт набора состояний вызова (r_pso_census)
+    // net800 (A3.5.2.0): учёт набора состояний вызова (r_pso_census); net814: true - вызов рисует контекст Diligent
+    int pso_note(bool compute); // net821: 0 - вызов движка, 1 - Diligent с SRB, 2 - Diligent без SRB
+    // net822: часть ключа PSO по целям (форматы видов) - пересчёт только после смены цели/глубины
+    u64 m_pso_rt_key{};
+    bool m_pso_rt_dirty{true};
     bool CBuffersNeedUpdate(ref_cbuffer buf1[MaxCBuffers], ref_cbuffer buf2[MaxCBuffers], u32& uiMin, u32& uiMax);
 
 private:
     ID3DBlob* m_pInputSignature{ nullptr };
+#ifndef XR_RENDER_DG // net846/862: в модуле DG метки GPU - слой DG (dg::gpu_mark_*)
     ID3DUserDefinedAnnotation* pAnnotation{ nullptr };
+#endif
 
     bool m_bChangedRTorZB;
 

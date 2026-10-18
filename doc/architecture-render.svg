@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="880" viewBox="0 0 1680 880" font-family="Inter, Segoe UI, sans-serif" role="img" aria-label="Рендер DG: слои от движка до D3D12 и путь кадра — что идёт на ЦП, что уже на GPU">
+<style>
+.bg{fill:#12151a}.col{fill:#191d24;stroke:#2a313c;stroke-width:1}
+.ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.sub{fill:#8b94a3;font-size:12px}
+.h{fill:#e6e9ee;font-size:14px;font-weight:700;letter-spacing:.02em}.hs{fill:#8b94a3;font-size:11px}
+.box{fill:#232a34;stroke:#39424f;stroke-width:1}
+.ok{stroke:#5fb37a;stroke-width:1.5}.wip{stroke:#c98a3e;stroke-width:1.5}.plan{stroke:#6d7787;stroke-width:1.2;stroke-dasharray:5 4;fill:#1c2129}.tmp{stroke:#b8534d;stroke-width:1.5}
+.nm{fill:#e6e9ee;font-size:12.5px;font-weight:600}.fc{fill:#8b94a3;font-size:11px}
+.ph{fill:#c4cad4;font-size:12.5px;font-weight:600}.lane{fill:#7f8a99;font-size:11px;font-weight:600;letter-spacing:.06em}
+.cost{fill:#d9b36c;font-size:12px;font-weight:600}
+.arr{stroke:#8b94a3;stroke-width:1.4;fill:none}.arrl{fill:#b3bac6;font-size:10.5px}
+.nx{fill:#c4cad4;font-size:12px}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b94a3"/></marker></defs>
+<rect class="bg" width="1680" height="880"/>
+<text class="ttl" x="28" y="42">Рендер DG: где стоим 16 октября 2026</text>
+<text class="sub" x="28" y="62">Один модуль рендера, всё через Diligent, D3D12 по умолчанию; статика уровня переходит на GPU-driven путь шаг за шагом. Последняя правка — net896.</text>
+
+<rect class="box ok" x="1180" y="30" width="14" height="14" rx="3"/>
+<text class="fc" x="1200" y="42">работает</text>
+<rect class="box wip" x="1278" y="30" width="14" height="14" rx="3"/>
+<text class="fc" x="1298" y="42">ждёт прогона</text>
+<rect class="plan" x="1404" y="30" width="14" height="14" rx="3"/>
+<text class="fc" x="1424" y="42">план</text>
+<rect class="box tmp" x="1474" y="30" width="14" height="14" rx="3"/>
+<text class="fc" x="1494" y="42">узкое место / запасное</text>
+<rect class="col" x="28" y="84" width="560" height="636" rx="8"/>
+<text class="h" x="44" y="110">СЛОИ: от движка до API</text>
+<text class="hs" x="44" y="127">в модуле DG нет ни одного вызова D3D11 (A3.5, net791–862)</text>
+<rect class="box ok" x="42" y="142" width="532" height="62" rx="5"/>
+<text class="nm" x="52" y="160">xrEngine — контракты рендера</text>
+<text class="fc" x="52" y="174">IRender, фазы кадра rp_*/cb_* с метками и временем GPU, перепись кадра</text>
+<text class="fc" x="52" y="188">frame_census</text>
+<path class="arr" d="M72,206 L72,234" marker-end="url(#a)"/>
+<text class="arrl" x="82" y="224.0">кадр, видимые</text>
+<rect class="box ok" x="42" y="236" width="532" height="62" rx="5"/>
+<text class="nm" x="52" y="254">xrRender + xrRender_R2 — общий код кадра</text>
+<text class="fc" x="52" y="268">загрузка уровня, секторы и HOM, dsgraph, Shader → элементы по конвейеру:</text>
+<text class="fc" x="52" y="282">«классика» (= R4, -r4) или «новый» (-rdg), смена r_pipeline на лету</text>
+<path class="arr" d="M72,300 L72,328" marker-end="url(#a)"/>
+<text class="arrl" x="82" y="318.0">проходы, вызовы</text>
+<rect class="box ok" x="42" y="330" width="532" height="62" rx="5"/>
+<text class="nm" x="52" y="348">xrRenderDX11 — CBackend, StateManager, типы rhi::*</text>
+<text class="fc" x="52" y="362">RhiTypes.h: в модуле DG rhi::Texture = ITexture, Buffer = IBuffer, Context =</text>
+<text class="fc" x="52" y="376">IDeviceContext…; состояния — описания движка → PSO</text>
+<path class="arr" d="M72,394 L72,422" marker-end="url(#a)"/>
+<text class="arrl" x="82" y="412.0">PSO, ресурсы</text>
+<rect class="box ok" x="42" y="424" width="532" height="62" rx="5"/>
+<text class="nm" x="52" y="442">xrRenderPC_DG — слой DG</text>
+<text class="fc" x="52" y="456">dg_pso (кэш PSO и SRB, косвенные вызовы), dg_passes (проходы на compute, GD-</text>
+<text class="fc" x="52" y="470">отбор), dg_bindless (g_tex[], g_mat), DLSS, ImGui</text>
+<path class="arr" d="M72,488 L72,516" marker-end="url(#a)"/>
+<text class="arrl" x="82" y="506.0">команды</text>
+<rect class="box ok" x="42" y="518" width="532" height="62" rx="5"/>
+<text class="nm" x="52" y="536">Diligent Engine 2.5.6</text>
+<text class="fc" x="52" y="550">IRenderDevice, отложенные контексты, сигнатуры ресурсов (своя + общая bindless),</text>
+<text class="fc" x="52" y="564">DXC; переходы состояний — свой учёт в отложенных списках</text>
+<path class="arr" d="M72,582 L72,610" marker-end="url(#a)"/>
+<text class="arrl" x="82" y="600.0">бэкенд -r_api</text>
+<rect class="box ok" x="42" y="612" width="127" height="92" rx="5"/>
+<text class="nm" x="52" y="630">D3D12</text>
+<text class="fc" x="52" y="644">по умолчанию;</text>
+<text class="fc" x="52" y="658">DXC SM 6.6–6.8,</text>
+<text class="fc" x="52" y="672">Agility SDK</text>
+<text class="fc" x="52" y="686">1.614, DLSS</text>
+<rect class="box tmp" x="177" y="612" width="127" height="92" rx="5"/>
+<text class="nm" x="187" y="630">D3D11</text>
+<text class="fc" x="187" y="644">запасной: откат</text>
+<text class="fc" x="187" y="658">при отказе; fxc,</text>
+<text class="fc" x="187" y="672">без bindless и</text>
+<text class="fc" x="187" y="686">GD</text>
+<rect class="plan" x="312" y="612" width="127" height="92" rx="5"/>
+<text class="nm" x="322" y="630">Vulkan</text>
+<text class="fc" x="322" y="644">DXC → SPIR-V;</text>
+<text class="fc" x="322" y="658">затем task/mesh</text>
+<rect class="plan" x="447" y="612" width="127" height="92" rx="5"/>
+<text class="nm" x="457" y="630">WebGPU /</text>
+<text class="nm" x="457" y="646">WebGL2</text>
+<text class="fc" x="457" y="660">Dawn, затем</text>
+<text class="fc" x="457" y="674">браузер (раздел</text>
+<text class="fc" x="457" y="688">G)</text>
+<rect class="col" x="612" y="84" width="1040" height="560" rx="8"/>
+<text class="h" x="628" y="110">КАДР «НОВОГО»: что на ЦП, что уже на GPU</text>
+<text class="hs" x="628" y="127">Затон, D3D12, 16.10: 35–39 fps (было 27–30 до GD2/GD3); GPU кадра 21–30 мс</text>
+<text class="lane" x="786" y="152">СТАРЫЙ ПУТЬ (ЦП)</text>
+<text class="lane" x="1126" y="152">GPU-DRIVEN (GD0–GD4)</text>
+<text class="lane" x="1506" y="152">ЦЕНА</text>
+<text class="ph" x="626" y="180">Загрузка уровня</text>
+<rect class="box ok" x="786" y="162" width="330" height="62" rx="5"/>
+<text class="nm" x="796" y="180">level.geom → страницы</text>
+<text class="fc" x="796" y="194">VB по формату вершин и одна IB, ссылки {страница,</text>
+<text class="fc" x="796" y="208">смещение} (net883)</text>
+<rect class="box ok" x="1126" y="162" width="370" height="62" rx="5"/>
+<text class="nm" x="1136" y="180">буферы экземпляров GD3/GD4</text>
+<text class="fc" x="1136" y="194">таблица материалов g_mat (1117), текстуры g_tex[16384]</text>
+<text class="fc" x="1136" y="208">(768), лайтмапы — номера в таблице</text>
+<text class="cost" x="1506" y="180">—</text>
+<text class="ph" x="626" y="252">Отбор основной</text>
+<rect class="box ok" x="786" y="234" width="330" height="62" rx="5"/>
+<text class="nm" x="796" y="252">секторы, порталы, HOM</text>
+<text class="fc" x="796" y="266">динамика, НПС, прозрачное, террейн, progressive,</text>
+<text class="fc" x="796" y="280">альфа-тест, окна и линзы</text>
+<rect class="box ok" x="1126" y="234" width="370" height="62" rx="5"/>
+<text class="nm" x="1136" y="252">cs_gd3_cull</text>
+<text class="fc" x="1136" y="266">пирамида, выбор HQ/LQ, 4703 экземпляра normal → 23</text>
+<text class="fc" x="1136" y="280">корзины и счётчики</text>
+<text class="cost" x="1506" y="252">ЦП 5 → 1 мс</text>
+<text class="ph" x="626" y="324">G-буфер</text>
+<rect class="box ok" x="786" y="306" width="330" height="62" rx="5"/>
+<text class="nm" x="796" y="324">проход на вызов</text>
+<text class="fc" x="796" y="338">set_Pass и PSO через CBackend, свои текстуры на</text>
+<text class="fc" x="796" y="352">проход</text>
+<rect class="box ok" x="1126" y="306" width="370" height="62" rx="5"/>
+<text class="nm" x="1136" y="324">DrawIndexedIndirect + счётчик</text>
+<text class="fc" x="1136" y="338">bindless deffer_base_*, номер материала —</text>
+<text class="fc" x="1136" y="352">SV_StartInstanceLocation; один PSO на программу</text>
+<text class="cost" x="1506" y="324">ЦП 5,6 → ~1 мс</text>
+<text class="ph" x="626" y="396">Тени солнца, 4</text>
+<text class="ph" x="626" y="412">каскада</text>
+<rect class="box ok" x="786" y="378" width="330" height="62" rx="5"/>
+<text class="nm" x="796" y="396">остальное — ЦП на воркерах</text>
+<text class="fc" x="796" y="410">альфа-тест, progressive, деревья, динамика; кэш</text>
+<text class="fc" x="796" y="424">дальнего каскада</text>
+<rect class="box wip" x="1126" y="378" width="370" height="62" rx="5"/>
+<text class="nm" x="1136" y="396">cs_gd4_cull (net896)</text>
+<text class="fc" x="1136" y="410">экземпляр × каскад, быстрый путь или прокси level.b3;</text>
+<text class="fc" x="1136" y="424">ждёт прогона</text>
+<text class="cost" x="1506" y="396">GPU 6–7 мс</text>
+<text class="ph" x="626" y="468">Свет источников</text>
+<rect class="box tmp" x="786" y="450" width="330" height="62" rx="5"/>
+<text class="nm" x="796" y="468">тени источников — на ЦП</text>
+<text class="fc" x="796" y="482">отбор и запись теней прожекторов и точечных;</text>
+<text class="fc" x="796" y="496">накопление кластерно</text>
+<rect class="plan" x="1126" y="450" width="370" height="62" rx="5"/>
+<text class="nm" x="1136" y="468">тени источников на GPU</text>
+<text class="fc" x="1136" y="482">тот же отбор по граням и конусам, что GD4</text>
+<text class="cost" x="1506" y="468">ЦП 10–12 мс</text>
+<text class="ph" x="626" y="540">Проходы DG</text>
+<rect class="box ok" x="786" y="522" width="710" height="48" rx="5"/>
+<text class="nm" x="796" y="540">compute и полноэкранные</text>
+<text class="fc" x="796" y="554">линейная глубина, Hi-Z, GTAO, SSR, SSGI, зонды и кубы, объёмный туман, эпиполярные лучи, небо, облака, звёзды</text>
+<text class="cost" x="1506" y="540">cb_ao до 5,7 мс</text>
+<text class="ph" x="626" y="598">Сведение и после</text>
+<rect class="box ok" x="786" y="580" width="710" height="48" rx="5"/>
+<text class="nm" x="796" y="598">combine → TAA / DLSS-SR</text>
+<text class="fc" x="796" y="612">затем GPU-частицы, пылинки, марево → bloom, экспозиция и тонмап (AgX) → HUD и UI</text>
+<text class="cost" x="1506" y="598">пылинки 3–4,4 мс</text>
+<path class="arr" d="M620,166 L620,624" marker-end="url(#a)"/>
+<rect class="col" x="28" y="740" width="1624" height="120" rx="8"/>
+<text class="h" x="44" y="768">Дальше по doc/gpu_driven_plan.md</text>
+<text class="nx" x="44" y="792">1. Прогон GD4: dg_gd_sun 1 против 0, rp_sun / rp_cull_sun, -d3d_debug. 2. GD3: Hi-Z в два прохода (прошлый кадр → рисование → новый HZB → досчёт), конус нормалей, сверка треугольников.</text>
+<text class="nx" x="44" y="812">3. Альфа-тест, progressive и террейн — на GPU-путь. 4. Тени источников на GPU (rp_lights). 5. GD5 деревья: экземпляры, импосторы. 6. GD6: DAG кластеров, стриминг страниц, visibility buffer, mesh-шейдеры.</text>
+<text class="nx" x="44" y="832">Большой мир — требование: страницы геометрии уже в формате {страница, смещение}; дальше ячейки мира и рендер от камеры. Отсечение статики — только Hi-Z на GPU, секторы остаются данными.</text>
+</svg>

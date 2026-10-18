@@ -26,6 +26,9 @@
 #include "Layers/xrRender/RenderPhaseCensus.h" // net335: ожидание задач отсечения по фазам
 #include "Layers/xrRender/logic/SunFarCache.h" // net420: решение кэша дальнего каскада (xrTests)
 #include "xrCore/FMesh.hpp"
+#ifdef XR_RENDER_DG
+#include "Layers/xrRenderPC_DG/dg_passes.h" // net896: dg::Gd4Frame
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -183,6 +186,11 @@ struct render_sun : public i_render_phase
 
     u32 contexts_ids[R__NUM_SUN_CASCADES];
     const void* m_cache_smap{}; // net453: цель карт солнца, под которую набран кэш каскадов
+#ifdef XR_RENDER_DG
+    dg::Gd4Frame gd4_frame{}; // net896 (GD4): пирамиды каскадов этого кадра (calculate) - отбор на GPU
+    bool gd4_pending{}; // отбор этого кадра ещё не запущен
+    void gd4_dispatch(); // главный поток
+#endif
 };
 
 struct render_sun_old : public i_render_phase
@@ -421,7 +429,33 @@ public:
     xr_vector<VertexDeclarator> nDC, xDC;
     xr_vector<VertexStagingBuffer> nVB, xVB;
     xr_vector<IndexStagingBuffer> nIB, xIB;
+    // net883 (GD2, doc/gpu_driven_plan.md): страницы геометрии - буферы level.geom(x) одного формата склеены в
+    // страницы; номер буфера из файла -> (страница, смещение в вершинах/индексах). Без страниц - один к одному
+    struct GeomPageRef
+    {
+        u32 page{};
+        u32 offset{};
+    };
+    xr_vector<GeomPageRef> nVBref, xVBref, nIBref, xIBref;
     xr_vector<IndexStagingBuffer> pIB; // net379 (B3.2): прокси статики из level.b3 (один буфер или пусто)
+    // net949 (FP5.2): LOD статики из level.b3 - пул индексов (один буфер или пусто), окна видимого
+    struct LodInfo
+    {
+        ref_geom geom; // вершины видимого + пул LOD
+        u32 levels{};
+        u32 first[3]{}, count[3]{};
+        float error[3]{};
+    };
+    xr_vector<IndexStagingBuffer> lodIB;
+    xr_unordered_map<const dxRender_Visual*, LodInfo> lod_of;
+    void LoadLods();
+    // net954 (FP6.2): дальний террейн - сетка вокруг уровня по карте высот level.b3 (B3_HEIGHTMAP), рисуется в G-буфер
+    VertexStagingBuffer horizon_vb;
+    IndexStagingBuffer horizon_ib;
+    ref_geom horizon_geom;
+    u32 horizon_verts{}, horizon_tris{};
+    void LoadHorizon();
+    void HorizonDraw(CBackend& cmd_list);
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
 
@@ -481,6 +515,109 @@ public:
     VertexElement* getVB_Format(int id, bool alternative = false);
     VertexStagingBuffer* getVB(int id, bool alternative = false);
     IndexStagingBuffer* getIB(int id, bool alternative = false);
+    u32 getVB_Offset(int id, bool alternative = false) const; // net883: база вершин буфера id в его странице
+    u32 getIB_Offset(int id, bool alternative = false) const; // net883: первый индекс буфера id в его странице
+#ifdef XR_RENDER_DG
+    void LogGdBuckets(); // net885 (GD3): перепись корзин статики уровня
+    // net888 (GD2.3): таблица материалов статики (bindless)
+    struct GdMat
+    {
+        u32 tex[7]{}; // номер в gd_textures, u32(-1) - нет
+        float dt_scale{1.f};
+        float mtl{};
+        u32 bpass{u32(-1)}; // net889: bindless-проход программы (gd_bpasses), u32(-1) - нет
+        bool ready{}; // net889: у всех текстур есть слот (GdMaterialsSync)
+    };
+    struct GdTex
+    {
+        CTexture* tex{};
+        rhi::SRV* view{};
+        u32 slot{u32(-1)};
+    };
+    xr_vector<GdMat> gd_mats;
+    xr_vector<GdTex> gd_textures;
+    xr_unordered_map<const SPass*, u32> gd_mat_of_pass;
+    u32 gd_mat_frame{u32(-1)};
+    xr_vector<ref_pass> gd_bpasses; // net889 (GD2.3): bindless-проход на программу
+    void GdMaterialsBuild();
+    void GdMaterialsSync();
+    void GdBindlessPasses(); // net889
+    // net891 (GD3): отбор статики на GPU - корзина (bindless-проход, страница геометрии), ёмкость и начало слотов
+    struct Gd3Bucket
+    {
+        SPass* bp{};
+        SGeometry* geom{};
+        u32 base{}, cap{};
+    };
+    xr_vector<Gd3Bucket> gd3_buckets;
+    u32 gd3_instances{};
+    bool gd3_active{}; // экземпляры загружены на GPU
+    u32 gd3_frame{u32(-1)}; // кадр, в котором корзины уже нарисованы
+    void Gd3Build();
+    void Gd3Cull(CBackend& cmd_list); // начало G-буфера (rp_gbuffer)
+    bool gd3_on() const;
+    // net904 (Hi-Z в два прохода): корзины области (0 - проход 1, 1 - проход 2); проход 2 - после рисования G-буфера
+    void Gd3Draw(CBackend& cmd_list, u32 region);
+    void Gd5Draw(CBackend& cmd_list, u32 region, bool shadow); // net906: 0 - G-буфер, 1..4 - каскады; net908: 5 - тень источника, 6 - Hi-Z проход 2
+    void Gd3HizPass2(CBackend& cmd_list);
+    float gd3_prev_view[3][4]{};
+    float gd3_prev_proj[4]{};
+    Fvector gd3_prev_cam{};
+    bool gd3_prev_valid{};
+    // net896 (GD4): тени солнца - корзина (проход теней, геометрия); экземпляры у DG (gd4_upload)
+    struct Gd4Bucket
+    {
+        SPass* pass{};
+        SGeometry* geom{};
+        u32 base{}, cap{};
+    };
+    xr_vector<Gd4Bucket> gd4_buckets;
+    bool gd4_active{};
+    bool gd4_on() const;
+#ifdef XR_RENDER_DG
+    void Gd4Build();
+    void Gd4SunCull(const dg::Gd4Frame& f); // главный поток, до исполнения списков каскадов
+    bool gd_lights_on() const; // net908: тени источников - корзины GD4/GD5
+    void Gd4LightCull(const Fmatrix& combine); // net908: немедленный контекст, перед картой источника
+#endif
+    // net899 (GD5): деревья - корзина (проход с DG_GD_TREE, геометрия); tree - дерево-образец: общие константы
+    // прохода (ветер, волна, consts) ставит его FTreeVisual::Render. shadow - корзина каскадов солнца
+    struct Gd5Bucket
+    {
+        SPass* pass{};
+        SGeometry* geom{};
+        dxRender_Visual* tree{};
+        u32 base{}, cap{};
+        bool shadow{};
+    };
+    xr_vector<Gd5Bucket> gd5_buckets;
+    xr_vector<ref_pass> gd5_passes;
+    xr_unordered_map<const SPass*, SPass*> gd5_made;
+    bool gd5_active{};
+    u32 gd5_frame{u32(-1)}; // кадр, в котором корзины G-буфера уже нарисованы
+    bool gd5_main_on() const { return gd5_active && gd3_on(); }
+    bool gd5_sun_on() const { return gd5_active && gd4_on(); }
+#ifdef XR_RENDER_DG
+    // net942 (FP4.2): импосторы в G-буфере - группы (отбор GD5, вид 0), запекание готово
+    u32 fp4_group_count{};
+    bool fp4_on() const;
+    void Fp4Draw(CBackend& cmd_list, u32 region = 0); // net944: 1..4 - каскады солнца (тень)
+#endif
+#ifdef XR_RENDER_DG
+    void Gd5Build();
+    SPass* Gd5Pass(SPass* p); // проход-образец -> проход с DG_GD_TREE (nullptr - не вышло)
+#endif
+    // net889: проход статики -> номер материала и bindless-проход его программы; false - старым путём
+    bool GdBindless(const SPass* p, u32& material, SPass*& bpass) const
+    {
+        const auto it = gd_mat_of_pass.find(p);
+        if (it == gd_mat_of_pass.end() || gd_mats[it->second].bpass == u32(-1) || !gd_mats[it->second].ready)
+            return false;
+        material = it->second;
+        bpass = gd_bpasses[gd_mats[it->second].bpass]._get();
+        return true;
+    }
+#endif
     FSlideWindowItem* getSWI(int id);
     IRenderVisual* model_CreatePE(LPCSTR name);
 
@@ -488,6 +625,7 @@ public:
     u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
     void occq_end(u32& ID) { HWOCC.occq_end(ID); }
     auto occq_get(u32& ID) { return HWOCC.occq_get(ID); }
+    bool occq_try(u32& ID, R_occlusion::occq_result& out) { return HWOCC.occq_try(ID, out); } // net900
     void occq_cancel(u32& ID) { HWOCC.occq_cancel(ID); }
 
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
@@ -545,7 +683,7 @@ public:
     void renderer_attach() override;
 
 #if defined(USE_DX11)
-    ID3DBaseTexture* texture_load(pcstr fname, u32& msize);
+    rhi::Texture* texture_load(pcstr fname, u32& msize);
 #elif defined(USE_OGL)
     GLuint           texture_load(pcstr fname, u32& msize, GLenum& ret_desc);
 #else
@@ -590,6 +728,7 @@ public:
     IRender_DetailModel* model_CreateDM(IReader* F);
     IRenderVisual* model_Create(LPCSTR name, IReader* data = nullptr) override;
     IRenderVisual* model_CreateChild(LPCSTR name, IReader* data) override;
+    bool model_AsyncReady(pcstr name) override; // net934
     IRenderVisual* model_Duplicate(IRenderVisual* V) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void model_Delete(IRender_DetailModel*& F);
@@ -696,8 +835,8 @@ public:
         int state{}; // 0 выкл, 1 снять А, 2 ждём Б, 3 показ
         int wait{};
         int start{}; // конвейер А
-        ID3D11Texture2D* img[2]{};
-        ID3D11Texture2D* bar{};
+        rhi::Texture2D* img[2]{};
+        rhi::Texture2D* bar{};
         u32 w{}, h{};
     } m_cmp;
     void compare_frame(); // r2_R_render.cpp, конец Render
@@ -863,6 +1002,17 @@ private:
     void rp_msaa_edges();
     void rp_rain_sync();
 #ifdef XR_RENDER_DG
+    // net939 (FP4.1): импосторы деревьев - порода = группа FLOD по набору сеток; образец - одна группа уровня
+    struct Fp4Species
+    {
+        xr_vector<dxRender_Visual*> pieces; // куски образца (FTreeVisual), рисуются своими шейдерами HQ
+        Fsphere sphere{}; // сфера группы-образца (мир)
+        u32 trees{};
+    };
+    xr_vector<Fp4Species> fp4_species;
+    u32 fp4_next{};
+    float fp4_ms{};
+    void fp4_bake(); // по породе за кадр: 8x8 кадров G-буфера в цели, копия в атласы
     void dg_capture(); // net694: окружение E4.0 - захват граней куба G-буфера (проба); net695 - рабочий (E4.1)
     bool dg_capture_face(const Fvector& at, int face, void* rt, float& calc_ms, float& draw_ms); // net695
 #endif

@@ -4,9 +4,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC> RSManager;
-dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
-dx11StateCache<ID3DBlendState, D3D_BLEND_DESC> BSManager;
+dx11StateCache<rhi::RasterizerState, D3D_RASTERIZER_DESC> RSManager;
+dx11StateCache<rhi::DepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
+dx11StateCache<rhi::BlendState, D3D_BLEND_DESC> BSManager;
 
 template <class IDeviceState, class StateDecs>
 dx11StateCache<IDeviceState, StateDecs>::dx11StateCache()
@@ -37,6 +37,7 @@ void dx11StateCache<IDeviceState, StateDecs>::ClearStateArray()
 {
     for (u32 i = 0; i < m_StateArray.size(); ++i)
     {
+        state_desc_forget(m_StateArray[i].m_pState); // net832
         _RELEASE(m_StateArray[i].m_pState);
     }
 
@@ -44,40 +45,52 @@ void dx11StateCache<IDeviceState, StateDecs>::ClearStateArray()
 }
 
 template <>
-void dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC>::CreateState(
-    D3D_RASTERIZER_DESC desc, ID3DRasterizerState** ppIState)
+void dx11StateCache<rhi::RasterizerState, D3D_RASTERIZER_DESC>::CreateState(
+    D3D_RASTERIZER_DESC desc, rhi::RasterizerState** ppIState)
 {
     xray::render::note_device_object(xray::render::dok_state);
+    #ifdef XR_RENDER_DG
+    *ppIState = new rhi::RasterizerState(desc); // net843: объект движка с описанием - PSO Diligent строится из него
+#else
     CHK_DX(HW.pDevice->CreateRasterizerState(&desc, ppIState));
+#endif
 
 //	TODO: DX11: Remove this.
 #ifdef DEBUG
-    Msg("ID3DRasterizerState #%d created.", m_StateArray.size());
+    Msg("rhi::RasterizerState #%d created.", m_StateArray.size());
 #endif //	DEBUG
 }
 
 template <>
-void dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
-    D3D_DEPTH_STENCIL_DESC desc, ID3DDepthStencilState** ppIState)
+void dx11StateCache<rhi::DepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
+    D3D_DEPTH_STENCIL_DESC desc, rhi::DepthStencilState** ppIState)
 {
     xray::render::note_device_object(xray::render::dok_state);
+    #ifdef XR_RENDER_DG
+    *ppIState = new rhi::DepthStencilState(desc); // net843: объект движка с описанием - PSO Diligent строится из него
+#else
     CHK_DX(HW.pDevice->CreateDepthStencilState(&desc, ppIState));
+#endif
 
 //	TODO: DX11: Remove this.
 #ifdef DEBUG
-    Msg("ID3DDepthStencilState #%d created.", m_StateArray.size());
+    Msg("rhi::DepthStencilState #%d created.", m_StateArray.size());
 #endif //	DEBUG
 }
 
 template <>
-void dx11StateCache<ID3DBlendState, D3D_BLEND_DESC>::CreateState(D3D_BLEND_DESC desc, ID3DBlendState** ppIState)
+void dx11StateCache<rhi::BlendState, D3D_BLEND_DESC>::CreateState(D3D_BLEND_DESC desc, rhi::BlendState** ppIState)
 {
     xray::render::note_device_object(xray::render::dok_state);
+    #ifdef XR_RENDER_DG
+    *ppIState = new rhi::BlendState(desc); // net843: объект движка с описанием - PSO Diligent строится из него
+#else
     CHK_DX(HW.pDevice->CreateBlendState(&desc, ppIState));
+#endif
 
 //	TODO: DX11: Remove this.
 #ifdef DEBUG
-    Msg("ID3DBlendState #%d created.", m_StateArray.size());
+    Msg("rhi::BlendState #%d created.", m_StateArray.size());
 #endif //	DEBUG
 }
 

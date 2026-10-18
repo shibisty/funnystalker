@@ -198,7 +198,7 @@ void dx113DFluidRenderer::CreateJitterTexture()
     dataDesc.pSysMem = data;
     dataDesc.SysMemPitch = 256;
 
-    ID3DTexture2D* NoiseTexture = nullptr;
+    rhi::Texture2D* NoiseTexture = nullptr;
 
     CHK_DX(CreateTexture2D(desc, &dataDesc, &NoiseTexture));
 
@@ -254,7 +254,7 @@ void dx113DFluidRenderer::CreateHHGGTexture()
     dataDesc.pSysMem = converted;
     dataDesc.SysMemPitch = sizeof(converted);
 
-    ID3DTexture1D* HHGGTexture = nullptr;
+    rhi::Texture1D* HHGGTexture = nullptr;
 
     CHK_DX(CreateTexture1D(desc, &dataDesc, &HHGGTexture));
 

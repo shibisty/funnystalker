@@ -24,6 +24,11 @@ void light::vis_prepare(CBackend& cmd_list)
     if (frame < vis.frame2test)
         return;
 
+    // net900: запрос прошлых кадров ещё в пути (результат читается без ожидания) - ждём его, состояние прежнее.
+    // Застрявший дольше 8 кадров - отменяем и выдаём заново
+    if (vis.pending && ps_r2_occq_async && frame - vis.query_frame < 8)
+        return;
+
     // A query still pending here belongs to an earlier frame whose vis_update()
     // never ran (the light left the package, or the frame was cut short).
     // frame2test is only advanced by vis_update(), so we get here every frame
@@ -58,6 +63,7 @@ void light::vis_prepare(CBackend& cmd_list)
 
     // testing
     vis.pending = true;
+    vis.query_frame = frame; // net900
     xform_calc();
     cmd_list.set_xform_world(m_xform);
     vis.query_order = RImplementation.occq_begin(vis.query_id);
@@ -92,7 +98,17 @@ void light::vis_update()
         return;
 
     const u32 frame = RHost().Frame().dwFrame;
-    const auto fragments = RImplementation.occq_get(vis.query_id);
+    // net900: rp_lights ЦП 4-12 мс - ожидание запросов, выданных в этом же кадре (rp_light_vis): на D3D12 результат
+    // есть только после исполнения списка - ЦП ждал GPU. Теперь без ожидания: не готов - остаётся прежнее
+    // «видим/не видим», запрос дочитаем в следующем кадре (задержка появления источника - 1-2 кадра)
+    R_occlusion::occq_result fragments = 0;
+    if (ps_r2_occq_async)
+    {
+        if (!RImplementation.occq_try(vis.query_id, fragments))
+            return;
+    }
+    else
+        fragments = RImplementation.occq_get(vis.query_id);
     // Log					("",fragments);
     vis.visible = (fragments > cullfragments);
     vis.pending = false;

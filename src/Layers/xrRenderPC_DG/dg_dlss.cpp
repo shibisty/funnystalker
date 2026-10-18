@@ -3,6 +3,7 @@
 #include "xrCore/xrCore.h"
 
 #include <d3d11.h>
+#include <d3d12.h> // net868: NGX D3D12
 #include <windows.h>
 
 #include "nvsdk_ngx.h"
@@ -11,6 +12,7 @@
 #include "dg_dlss.h"
 
 #include <string>
+#include <type_traits> // net868
 
 namespace xray::render::dg::ngx
 {
@@ -23,7 +25,8 @@ struct State
 {
     bool tried{};
     bool ok{};
-    ID3D11Device* device{};
+    bool d3d12{}; // net868
+    void* device{}; // ID3D11Device* / ID3D12Device*
     NVSDK_NGX_Parameter* params{};
     NVSDK_NGX_Handle* feature{};
     unsigned width{};
@@ -78,7 +81,7 @@ void release_feature()
 {
     if (g.feature)
     {
-        NVSDK_NGX_D3D11_ReleaseFeature(g.feature);
+        g.d3d12 ? NVSDK_NGX_D3D12_ReleaseFeature(g.feature) : NVSDK_NGX_D3D11_ReleaseFeature(g.feature);
         g.feature = nullptr;
     }
     g.width = g.height = g.out_width = g.out_height = 0;
@@ -102,7 +105,7 @@ const char* mode_name(int mode)
     return mode >= 0 && mode <= 4 ? names[mode] : "?";
 }
 
-bool create_feature(ID3D11DeviceContext* ctx, const Eval& e)
+bool create_feature(void* ctx, const Eval& e)
 {
     release_feature();
     // пресет - подсказка для всех режимов (0 - выбор SDK/драйвера)
@@ -129,7 +132,9 @@ bool create_feature(ID3D11DeviceContext* ctx, const Eval& e)
     cp.Feature.InPerfQualityValue = (ow == w && oh == h) ? NVSDK_NGX_PerfQuality_Value_DLAA : perf_quality(mode);
     // векторы - в разрешении входа, без дрожания; глубина прямая; LDR (без HDR и автоэкспозиции)
     cp.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
-    const NVSDK_NGX_Result r = NGX_D3D11_CREATE_DLSS_EXT(ctx, &g.feature, g.params, &cp);
+    const NVSDK_NGX_Result r = g.d3d12 ?
+        NGX_D3D12_CREATE_DLSS_EXT(static_cast<ID3D12GraphicsCommandList*>(ctx), 1, 1, &g.feature, g.params, &cp) :
+        NGX_D3D11_CREATE_DLSS_EXT(static_cast<ID3D11DeviceContext*>(ctx), &g.feature, g.params, &cp);
     if (NVSDK_NGX_FAILED(r) || !g.feature)
     {
         Msg("! dg: dlss - create feature %ux%u failed: %s (0x%08x)", w, h, result_text(r), unsigned(r));
@@ -148,30 +153,35 @@ bool create_feature(ID3D11DeviceContext* ctx, const Eval& e)
 }
 } // namespace
 
-bool available(ID3D11Device* device)
+bool available(void* device, bool d3d12)
 {
     if (g.tried)
-        return g.ok && g.device == device;
+        return g.ok && g.device == device && g.d3d12 == d3d12;
     g.tried = true;
     g.device = device;
+    g.d3d12 = d3d12;
     const std::wstring dir = module_dir();
     const std::wstring logs = logs_dir();
     const wchar_t* paths[] = {dir.c_str()};
     NVSDK_NGX_FeatureCommonInfo info{};
     info.PathListInfo.Path = paths;
     info.PathListInfo.Length = 1;
-    NVSDK_NGX_Result r = NVSDK_NGX_D3D11_Init_with_ProjectID(
-        kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "xray-1.7", logs.c_str(), device, &info);
+    NVSDK_NGX_Result r = d3d12 ?
+        NVSDK_NGX_D3D12_Init_with_ProjectID(kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "xray-1.7", logs.c_str(),
+            static_cast<ID3D12Device*>(device), &info) :
+        NVSDK_NGX_D3D11_Init_with_ProjectID(kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "xray-1.7", logs.c_str(),
+            static_cast<ID3D11Device*>(device), &info);
     if (NVSDK_NGX_FAILED(r))
     {
         Msg("! dg: dlss - NGX init failed: %s (0x%08x)", result_text(r), unsigned(r));
         return false;
     }
-    r = NVSDK_NGX_D3D11_GetCapabilityParameters(&g.params);
+    r = d3d12 ? NVSDK_NGX_D3D12_GetCapabilityParameters(&g.params) : NVSDK_NGX_D3D11_GetCapabilityParameters(&g.params);
     if (NVSDK_NGX_FAILED(r) || !g.params)
     {
         Msg("! dg: dlss - NGX parameters failed: %s", result_text(r));
-        NVSDK_NGX_D3D11_Shutdown1(device);
+        d3d12 ? NVSDK_NGX_D3D12_Shutdown1(static_cast<ID3D12Device*>(device)) :
+                NVSDK_NGX_D3D11_Shutdown1(static_cast<ID3D11Device*>(device));
         return false;
     }
     int supported = 0, needs_driver = 0;
@@ -185,13 +195,21 @@ bool available(ID3D11Device* device)
     if (NVSDK_NGX_FAILED(r) || !supported)
     {
         Msg("! dg: dlss - not available on this GPU/driver");
-        NVSDK_NGX_D3D11_DestroyParameters(g.params);
+        if (d3d12)
+        {
+            NVSDK_NGX_D3D12_DestroyParameters(g.params);
+            NVSDK_NGX_D3D12_Shutdown1(static_cast<ID3D12Device*>(device));
+        }
+        else
+        {
+            NVSDK_NGX_D3D11_DestroyParameters(g.params);
+            NVSDK_NGX_D3D11_Shutdown1(static_cast<ID3D11Device*>(device));
+        }
         g.params = nullptr;
-        NVSDK_NGX_D3D11_Shutdown1(device);
         return false;
     }
     g.ok = true;
-    Msg("* dg: dlss available (NGX, DLSS SDK %s)", "310.9.1");
+    Msg("* dg: dlss available (NGX %s, DLSS SDK %s)", d3d12 ? "D3D12" : "D3D11", "310.9.1");
     return true;
 }
 
@@ -209,20 +227,34 @@ bool evaluate(const Eval& e)
             return false;
         }
     }
-    NVSDK_NGX_D3D11_DLSS_Eval_Params ep{};
-    ep.Feature.pInColor = e.color;
-    ep.Feature.pInOutput = e.output;
-    ep.pInDepth = e.depth;
-    ep.pInMotionVectors = e.motion;
-    ep.pInBiasCurrentColorMask = e.bias;
-    ep.InJitterOffsetX = e.jitter_x;
-    ep.InJitterOffsetY = e.jitter_y;
-    ep.InRenderSubrectDimensions.Width = e.width;
-    ep.InRenderSubrectDimensions.Height = e.height;
-    ep.InReset = e.reset ? 1 : 0;
-    ep.InMVScaleX = 1.f;
-    ep.InMVScaleY = 1.f;
-    const NVSDK_NGX_Result r = NGX_D3D11_EVALUATE_DLSS_EXT(e.ctx, g.feature, g.params, &ep);
+    const auto fill = [&e](auto& ep, auto* res) {
+        using R = std::remove_pointer_t<decltype(res)>;
+        ep.Feature.pInColor = static_cast<R*>(e.color);
+        ep.Feature.pInOutput = static_cast<R*>(e.output);
+        ep.pInDepth = static_cast<R*>(e.depth);
+        ep.pInMotionVectors = static_cast<R*>(e.motion);
+        ep.pInBiasCurrentColorMask = static_cast<R*>(e.bias);
+        ep.InJitterOffsetX = e.jitter_x;
+        ep.InJitterOffsetY = e.jitter_y;
+        ep.InRenderSubrectDimensions.Width = e.width;
+        ep.InRenderSubrectDimensions.Height = e.height;
+        ep.InReset = e.reset ? 1 : 0;
+        ep.InMVScaleX = 1.f;
+        ep.InMVScaleY = 1.f;
+    };
+    NVSDK_NGX_Result r;
+    if (g.d3d12)
+    {
+        NVSDK_NGX_D3D12_DLSS_Eval_Params ep{};
+        fill(ep, static_cast<ID3D12Resource*>(nullptr));
+        r = NGX_D3D12_EVALUATE_DLSS_EXT(static_cast<ID3D12GraphicsCommandList*>(e.ctx), g.feature, g.params, &ep);
+    }
+    else
+    {
+        NVSDK_NGX_D3D11_DLSS_Eval_Params ep{};
+        fill(ep, static_cast<ID3D11Resource*>(nullptr));
+        r = NGX_D3D11_EVALUATE_DLSS_EXT(static_cast<ID3D11DeviceContext*>(e.ctx), g.feature, g.params, &ep);
+    }
     if (NVSDK_NGX_FAILED(r))
     {
         if (!g.failed_eval_logged)
@@ -235,16 +267,17 @@ bool evaluate(const Eval& e)
     return true;
 }
 
-void shutdown(ID3D11Device* device)
+void shutdown()
 {
     release_feature();
     if (g.params)
     {
-        NVSDK_NGX_D3D11_DestroyParameters(g.params);
+        g.d3d12 ? NVSDK_NGX_D3D12_DestroyParameters(g.params) : NVSDK_NGX_D3D11_DestroyParameters(g.params);
         g.params = nullptr;
     }
-    if (g.ok && device)
-        NVSDK_NGX_D3D11_Shutdown1(device);
+    if (g.ok && g.device)
+        g.d3d12 ? NVSDK_NGX_D3D12_Shutdown1(static_cast<ID3D12Device*>(g.device)) :
+                  NVSDK_NGX_D3D11_Shutdown1(static_cast<ID3D11Device*>(g.device));
     g = State{};
 }
 } // namespace xray::render::dg::ngx

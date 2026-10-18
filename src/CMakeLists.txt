@@ -23,6 +23,7 @@ add_subdirectory(xrAnimation) # net231: скелет и анимация вне 
 add_subdirectory(xrUICore)
 add_subdirectory(xrCDB)
 add_subdirectory(xrCore)
+add_subdirectory(xrResources) # net911 (RS1): единая точка доступа к ресурсам
 add_subdirectory(xrEngine)
 add_subdirectory(xrGame)
 add_subdirectory(xrMaterialSystem)

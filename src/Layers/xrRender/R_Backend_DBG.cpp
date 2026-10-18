@@ -260,11 +260,18 @@ void CBackend::dbg_OverdrawEnd()
 
 void CBackend::dbg_SetRS(D3DRENDERSTATETYPE p1, u32 p2)
 {
-    VERIFY(!"Not implemented");
+    // net907: в DX11+/DG состояния растеризации живут в PSO шейдера, а не
+    // переключаются по одному. Отладочные утилиты (рамки выделения в SDK)
+    // зовут это на каждом кадре - молча игнорируем вместо ассерта.
+    (void)p1;
+    (void)p2;
 }
 
 void CBackend::dbg_SetSS(u32 sampler, D3DSAMPLERSTATETYPE type, u32 value)
 {
-    VERIFY(!"Not implemented");
+    // net907: см. dbg_SetRS - сэмплеры задаются шейдером.
+    (void)sampler;
+    (void)type;
+    (void)value;
 }
 } // namespace xray::render::RENDER_NAMESPACE

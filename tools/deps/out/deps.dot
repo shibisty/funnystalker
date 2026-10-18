@@ -1,7 +1,6 @@
 digraph deps {
  rankdir=TB; node [shape=box, fontname=Helvetica];
  subgraph cluster_0 { label="tools"; style=dashed;
-  "editors";
   "utils";
   "xrSdk";
   "xrTests";
@@ -48,7 +47,6 @@ digraph deps {
  subgraph cluster_7 { label="platform"; style=dashed;
   "Common";
   "Include/xrAPI";
-  "Layers/xrAPI";
   "xrCommon";
   "xrCore";
  }
@@ -59,12 +57,6 @@ digraph deps {
  "Common" -> "Externals" [label="1", color=gray30];
  "Common" -> "xrCore" [label="10", color=gray60, style=dashed];
  "Common" -> "xrCommon" [label="3", color=gray60, style=dashed];
- "editors" -> "Include/editor" [label="36", color=gray30];
- "editors" -> "xrCore" [label="5", color=gray30];
- "editors" -> "Common" [label="32", color=gray30];
- "editors" -> "xrEngine" [label="23", color=gray30];
- "editors" -> "xrSound" [label="2", color=gray30];
- "editors" -> "Include/xrRender" [label="1", color=gray30];
  "Include/xrEngine" -> "xrCore" [label="12", color=gray30];
  "Include/xrEngine" -> "xrCommon" [label="10", color=gray30];
  "Include/xrEngine" -> "Include/xrRender" [label="6", color=gray60, style=dashed];
@@ -75,14 +67,13 @@ digraph deps {
  "Include/xrRender" -> "Include/xrAPI" [label="2", color=gray30];
  "Include/xrRender" -> "xrCDB" [label="3", color=gray60, style=dashed];
  "Include/xrRender" -> "Include/xrEngine" [label="7", color=gray60, style=dashed];
- "Layers/xrAPI" -> "Common" [label="1", color=gray60, style=dashed];
- "Layers/xrAPI" -> "Include/xrAPI" [label="1", color=gray60, style=dashed];
  "Layers/xrRender" -> "Include/xrEngine" [label="20", color=gray60, style=dashed];
- "Layers/xrRender" -> "xrCore" [label="50", color=gray30];
+ "Layers/xrRender" -> "xrCore" [label="52", color=gray30];
  "Layers/xrRender" -> "Include/xrRender" [label="30", color=gray60, style=dashed];
  "Layers/xrRender" -> "xrAnimation" [label="5", color=gray60, style=dashed];
+ "Layers/xrRender" -> "Layers/xrRenderPC_DG" [label="10", color=gray60, style=dashed];
  "Layers/xrRender" -> "xrCDB" [label="9", color=gray60, style=dashed];
- "Layers/xrRender" -> "Layers/xrRenderPC_DG" [label="3", color=gray60, style=dashed];
+ "Layers/xrRender" -> "Layers/xrRenderDX11" [label="14", color=gray60, style=dashed];
  "Layers/xrRender" -> "xrMaterialSystem" [label="3", color=gray60, style=dashed];
  "Layers/xrRender" -> "Externals" [label="2", color=gray30];
  "Layers/xrRender" -> "Include/xrAPI" [label="3", color=gray30];
@@ -90,13 +81,13 @@ digraph deps {
  "Layers/xrRender" -> "xrParticles" [label="1", color=gray60, style=dashed];
  "Layers/xrRender" -> "xrScriptEngine" [label="3", color=gray60, style=dashed];
  "Layers/xrRender" -> "Layers/xrRenderPC_R4" [label="1", color=gray60, style=dashed];
- "Layers/xrRender" -> "Layers/xrRenderDX11" [label="11", color=gray60, style=dashed];
  "Layers/xrRender" -> "Layers/xrRenderGL" [label="6", color=gray60, style=dashed];
  "Layers/xrRender" -> "xrCommon" [label="2", color=gray30];
- "Layers/xrRenderDX11" -> "Layers/xrRender" [label="38", color=gray60, style=dashed];
- "Layers/xrRenderDX11" -> "Layers/xrRenderPC_DG" [label="9", color=gray60, style=dashed];
- "Layers/xrRenderDX11" -> "xrCore" [label="5", color=gray30];
+ "Layers/xrRenderDX11" -> "Layers/xrRender" [label="42", color=gray60, style=dashed];
+ "Layers/xrRenderDX11" -> "Layers/xrRenderPC_DG" [label="14", color=gray60, style=dashed];
+ "Layers/xrRenderDX11" -> "xrCore" [label="6", color=gray30];
  "Layers/xrRenderDX11" -> "xrScriptEngine" [label="2", color=gray60, style=dashed];
+ "Layers/xrRenderDX11" -> "Externals" [label="4", color=gray30];
  "Layers/xrRenderDX11" -> "Include/xrEngine" [label="3", color=gray60, style=dashed];
  "Layers/xrRenderGL" -> "Layers/xrRender" [label="26", color=gray60, style=dashed];
  "Layers/xrRenderGL" -> "Common" [label="1", color=gray30];
@@ -110,10 +101,12 @@ digraph deps {
  "Layers/xrRenderNull" -> "xrAnimation" [label="1", color=gray60, style=dashed];
  "Layers/xrRenderNull" -> "Include/xrAPI" [label="1", color=gray30];
  "Layers/xrRenderNull" -> "xrMaterialSystem" [label="1", color=gray60, style=dashed];
- "Layers/xrRenderPC_DG" -> "Common" [label="3", color=gray30];
- "Layers/xrRenderPC_DG" -> "xrCore" [label="6", color=gray30];
+ "Layers/xrRenderPC_DG" -> "Common" [label="7", color=gray30];
+ "Layers/xrRenderPC_DG" -> "xrCore" [label="12", color=gray30];
+ "Layers/xrRenderPC_DG" -> "Layers/xrRenderDX11" [label="6", color=gray60, style=dashed];
+ "Layers/xrRenderPC_DG" -> "Layers/xrRender" [label="11", color=gray60, style=dashed];
+ "Layers/xrRenderPC_DG" -> "Externals" [label="1", color=gray30];
  "Layers/xrRenderPC_DG" -> "Layers/xrRenderPC_R4" [label="1", color=gray60, style=dashed];
- "Layers/xrRenderPC_DG" -> "Layers/xrRender" [label="4", color=gray60, style=dashed];
  "Layers/xrRenderPC_DG" -> "Include/xrRender" [label="1", color=gray60, style=dashed];
  "Layers/xrRenderPC_GL" -> "Layers/xrRender" [label="16", color=gray60, style=dashed];
  "Layers/xrRenderPC_GL" -> "Layers/xrRender_R2" [label="3", color=gray60, style=dashed];
@@ -126,8 +119,9 @@ digraph deps {
  "Layers/xrRenderPC_GL" -> "xrParticles" [label="1", color=gray60, style=dashed];
  "Layers/xrRenderPC_GL" -> "Layers/xrRenderGL" [label="2", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "Layers/xrRender" [label="15", color=gray60, style=dashed];
+ "Layers/xrRenderPC_R4" -> "Layers/xrRenderDX11" [label="5", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "Layers/xrRenderPC_DG" [label="2", color=gray60, style=dashed];
- "Layers/xrRenderPC_R4" -> "xrCore" [label="8", color=gray30];
+ "Layers/xrRenderPC_R4" -> "xrCore" [label="9", color=gray30];
  "Layers/xrRenderPC_R4" -> "xrMaterialSystem" [label="1", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "Layers/xrRender_R2" [label="2", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "Common" [label="2", color=gray30];
@@ -136,17 +130,17 @@ digraph deps {
  "Layers/xrRenderPC_R4" -> "Include/xrEngine" [label="6", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "Include/xrRender" [label="3", color=gray60, style=dashed];
  "Layers/xrRenderPC_R4" -> "xrParticles" [label="1", color=gray60, style=dashed];
- "Layers/xrRenderPC_R4" -> "Layers/xrRenderDX11" [label="2", color=gray60, style=dashed];
+ "Layers/xrRender_R2" -> "Layers/xrRender" [label="65", color=gray60, style=dashed];
  "Layers/xrRender_R2" -> "xrCore" [label="13", color=gray30];
  "Layers/xrRender_R2" -> "xrMaterialSystem" [label="1", color=gray60, style=dashed];
- "Layers/xrRender_R2" -> "Layers/xrRender" [label="63", color=gray60, style=dashed];
  "Layers/xrRender_R2" -> "Include/xrEngine" [label="4", color=gray60, style=dashed];
- "Layers/xrRender_R2" -> "Layers/xrRenderPC_DG" [label="4", color=gray60, style=dashed];
- "Layers/xrRender_R2" -> "Layers/xrRenderDX11" [label="2", color=gray60, style=dashed];
+ "Layers/xrRender_R2" -> "Layers/xrRenderPC_DG" [label="6", color=gray60, style=dashed];
+ "Layers/xrRender_R2" -> "Layers/xrRenderDX11" [label="4", color=gray60, style=dashed];
  "Layers/xrRender_R2" -> "Common" [label="2", color=gray30];
+ "Layers/xrRender_R2" -> "xrCommon" [label="1", color=gray30];
  "Layers/xrRender_R2" -> "xrCDB" [label="1", color=gray60, style=dashed];
- "utils" -> "Common" [label="8", color=gray30];
- "utils" -> "Externals" [label="1", color=gray30];
+ "utils" -> "Common" [label="9", color=gray30];
+ "utils" -> "Externals" [label="2", color=gray30];
  "utils" -> "xrCore" [label="13", color=gray30];
  "utils" -> "xrCommon" [label="1", color=gray30];
  "xrAICore" -> "xrCore" [label="20", color=gray30];
@@ -157,7 +151,7 @@ digraph deps {
  "xrAnimation" -> "xrCore" [label="19", color=gray30];
  "xrAnimation" -> "Include/xrRender" [label="3", color=gray60, style=dashed];
  "xrAnimation" -> "Common" [label="1", color=gray30];
- "xrCDB" -> "xrCore" [label="36", color=gray30];
+ "xrCDB" -> "xrCore" [label="37", color=gray30];
  "xrCDB" -> "Common" [label="5", color=gray30];
  "xrCDB" -> "Externals" [label="4", color=gray30];
  "xrCDB" -> "Include/xrAPI" [label="1", color=gray30];
@@ -167,8 +161,9 @@ digraph deps {
  "xrCommon" -> "xrCore" [label="5", color=gray60, style=dashed];
  "xrCore" -> "xrCommon" [label="47", color=gray60, style=dashed];
  "xrCore" -> "Common" [label="8", color=gray60, style=dashed];
+ "xrCore" -> "Include/xrAPI" [label="1", color=gray60, style=dashed];
  "xrCore" -> "Externals" [label="1", color=gray30];
- "xrEngine" -> "xrCore" [label="72", color=gray30];
+ "xrEngine" -> "xrCore" [label="78", color=gray30];
  "xrEngine" -> "xrCommon" [label="17", color=gray30];
  "xrEngine" -> "Include/xrRender" [label="32", color=gray30];
  "xrEngine" -> "Include/xrEngine" [label="27", color=gray30];
@@ -187,7 +182,7 @@ digraph deps {
  "xrGame" -> "xrScriptEngine" [label="136", color=gray30];
  "xrGame" -> "xrCommon" [label="31", color=gray30];
  "xrGame" -> "xrCDB" [label="18", color=gray30];
- "xrGame" -> "xrCore" [label="172", color=gray30];
+ "xrGame" -> "xrCore" [label="176", color=gray30];
  "xrGame" -> "xrPhysics" [label="243", color=gray30];
  "xrGame" -> "Include/xrRender" [label="234", color=gray30];
  "xrGame" -> "xrAICore" [label="297", color=gray30];
@@ -210,7 +205,7 @@ digraph deps {
  "xrParticles" -> "Common" [label="1", color=gray30];
  "xrPhysics" -> "xrEngine" [label="24", color=gray30];
  "xrPhysics" -> "xrCDB" [label="13", color=gray30];
- "xrPhysics" -> "xrCore" [label="47", color=gray30];
+ "xrPhysics" -> "xrCore" [label="48", color=gray30];
  "xrPhysics" -> "Include/xrRender" [label="6", color=gray30];
  "xrPhysics" -> "Include/xrEngine" [label="5", color=gray30];
  "xrPhysics" -> "xrCommon" [label="4", color=gray30];
@@ -241,7 +236,7 @@ digraph deps {
  "xrServerEntities" -> "xrSound" [label="2", color=gray30];
  "xrServerEntities" -> "Include/xrRender" [label="2", color=gray30];
  "xrServerEntities" -> "xrUICore" [label="1", color=gray30];
- "xrSound" -> "xrCore" [label="12", color=gray30];
+ "xrSound" -> "xrCore" [label="13", color=gray30];
  "xrSound" -> "xrCommon" [label="2", color=gray30];
  "xrSound" -> "Include/xrAPI" [label="1", color=gray30];
  "xrSound" -> "Common" [label="3", color=gray30];
@@ -249,7 +244,7 @@ digraph deps {
  "xrSound" -> "xrCDB" [label="3", color=gray60, style=dashed];
  "xrSound" -> "Externals" [label="1", color=gray30];
  "xrTests" -> "Common" [label="1", color=gray30];
- "xrTests" -> "xrCore" [label="9", color=gray30];
+ "xrTests" -> "xrCore" [label="13", color=gray30];
  "xrTests" -> "Externals" [label="1", color=gray30];
  "xrTests" -> "utils" [label="7", color=gray60, style=dashed];
  "xrTests" -> "xrEngine" [label="3", color=gray30];
@@ -276,6 +271,6 @@ digraph deps {
  "xr_3da" -> "xrEngine" [label="2", color=gray30];
  "xr_3da" -> "xrGame" [label="1", color=gray30];
  "xr_3da" -> "Include/xrRender" [label="1", color=gray30];
+ "xr_3da" -> "xrCore" [label="2", color=gray30];
  "xr_3da" -> "Common" [label="1", color=gray30];
- "xr_3da" -> "xrCore" [label="1", color=gray30];
 }

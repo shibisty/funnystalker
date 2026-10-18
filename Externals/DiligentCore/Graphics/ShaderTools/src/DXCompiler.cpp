@@ -775,6 +775,10 @@ void DXCompilerImpl::Compile(const ShaderCreateInfo& ShaderCI,
     DxilArgs.push_back((ShaderCI.CompileFlags & SHADER_COMPILE_FLAG_PACK_MATRIX_ROW_MAJOR) != 0 ?
                            DXC_ARG_PACK_MATRIX_ROW_MAJOR :
                            DXC_ARG_PACK_MATRIX_COLUMN_MAJOR);
+    // XRAY (net856): HLSL 2018 - правила fxc (векторное условие тернарного оператора, переменная цикла видна после
+    // цикла). Шейдеры X-Ray написаны под fxc; по умолчанию DXC берёт HLSL 2021 и их не собирает
+    DxilArgs.push_back(L"-HV");
+    DxilArgs.push_back(L"2018");
 
     CComPtr<IDxcBlob> pDXIL;
     CComPtr<IDxcBlob> pDxcLog;
@@ -1333,7 +1337,9 @@ void DXCompilerImpl::PatchResourceDeclaration(const TResourceBindingMap& Resourc
         for (; pos < DXIL.size(); ++pos)
         {
             const char c = DXIL[pos];
-            if (IsWordSymbol(c))
+            // XRAY (net859): '$' - буфер констант глобальных переменных HLSL "$Globals"; без него его запись
+            // пропускалась и PatchCreateHandle падал ("Index record for resource class 2 ... is not found")
+            if (IsWordSymbol(c) || c == '$')
                 continue;
 
             if (c == '"')
@@ -1490,7 +1496,7 @@ void DXCompilerImpl::PatchResourceDeclaration(const TResourceBindingMap& Resourc
             ResType = RES_TYPE_UAV;
         else if (std::strncmp(&DXIL[pos], RWFmtBufferPart.c_str(), RWFmtBufferPart.length()) == 0)
             ResType = RES_TYPE_UAV;
-        else if ((NameParts & ~ALIGNMENT_LEGACY_PART) == 0)
+        else if ((NameParts & ~(ALIGNMENT_LEGACY_PART | STRING_PART)) == 0) // XRAY (net859): %"$Globals"* - имя в кавычках
         {
             // !{i32 0, %Constants* undef,  or  !{i32 0, %dx.alignment.legacy.Constants* undef,
             //           ^                                                    ^
@@ -1512,7 +1518,7 @@ void DXCompilerImpl::PatchResourceDeclaration(const TResourceBindingMap& Resourc
                     if (IsWordSymbol(c))
                         continue; // name is partially equal, continue searching
 
-                    VERIFY_EXPR((c == '*' && ResInfo.first->second.ArraySize == 1) || (c == ']' && ResInfo.first->second.ArraySize >= 1));
+                    VERIFY_EXPR(((c == '*' || c == '"') /* XRAY (net859) */ && ResInfo.first->second.ArraySize == 1) || (c == ']' && ResInfo.first->second.ArraySize >= 1));
 
                     ResType = RES_TYPE_CBV;
                     break;

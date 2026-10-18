@@ -1,6 +1,8 @@
 #pragma once
 
 #include "xrCommon/xr_unordered_map.h"
+#include <unordered_set> // net930
+#include <atomic>
 
 #include "SoundRender.h"
 #include "SoundRender_Environment.h"
@@ -164,6 +166,40 @@ public:
 
 public:
     CSoundRender_Source* i_create_source(pcstr name);
+
+    // net930 (RS2): разовые звуки без подгрузки в кадре. create() на потоке кадра вне загрузки: источник - заготовка
+    // (имя есть, данных нет), файл читается на фоне xrResources; play до готовности запоминается (async_play_pending)
+    // и звучит, когда источник готов (разовый - если опоздал не больше snd_async_late мс, петля - всегда).
+    // s_pending_sources - под s_sources_lock; заготовка не в нём - готова.
+    CSoundRender_Source* i_create_source_async(pcstr name);
+    [[nodiscard]] bool source_ready(const CSound_source* src);
+    void async_pump(); // главный поток: проиграть отложенные (CSoundRender_Core::update)
+    void async_wait_all(bool leak_pending = false); // до сноса и перезагрузки источников; leak - при сносе звука
+    void async_drop_scene(ISoundScene* scene); // net935: отложенные play сцены - до её удаления
+    enum class PendingKind : u8 { play, at_pos, no_feedback };
+    struct PendingPlay
+    {
+        ref_sound sound;
+        ISoundScene* scene{};
+        PendingKind kind{};
+        u32 flags{};
+        float delay{};
+        Fvector pos{};
+        bool has_pos{};
+        float vol{}, freq{};
+        bool has_vol{}, has_freq{};
+        u64 when_ms{};
+    };
+    void async_play_pending(PendingPlay&& p);
+    // CSound, созданный для заготовки: длина, байты и тип - когда готова
+    static void async_refresh(CSound& S);
+
+private:
+    std::unordered_set<CSoundRender_Source*> s_pending_sources;
+    std::atomic<int> s_async_jobs{0};
+    xr_vector<PendingPlay> s_pending_plays;
+
+public:
 
     void i_destroy_source(CSoundRender_Source* S);
     void i_start(CSoundRender_Emitter* E) const;

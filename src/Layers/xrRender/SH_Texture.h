@@ -72,11 +72,18 @@ public:
     void Load();
     void PostLoad();
     void Unload();
+#if defined(USE_DX11)
+    // net919 (RS2): асинхронная загрузка в кадре - заглушка сейчас, текстура с фонового потока; главный поток
+    // в начале кадра (CRender::OnFrame) подменяет готовые
+    static void AsyncPoll();
+    static u32 AsyncPending();
+    static void AsyncShutdown(); // net921: снос рендера - дождаться фоновых, отпустить заглушку
+#endif
     // void Apply(u32 dwStage);
 
 #if defined(USE_DX11)
-    void surface_set(ID3DBaseTexture* surf);
-    [[nodiscard]] ID3DBaseTexture* surface_get() const;
+    void surface_set(rhi::Texture* surf);
+    [[nodiscard]] rhi::Texture* surface_get() const;
 #elif defined(USE_OGL)
     void surface_set(GLenum target, GLuint surf);
     [[nodiscard]] GLuint surface_get() const;
@@ -111,7 +118,8 @@ public:
     virtual ~CTexture();
 
 #if defined(USE_DX11)
-    ID3DShaderResourceView* get_SRView() const { return m_pSRView; }
+    rhi::SRV* get_SRView() const { return m_pSRView; }
+    bool is_sequence() const { return m_seqSRView.size() > 1; } // net888 (GD2.3): анимированная - не в bindless
 #endif
 
 #if defined(USE_DX11)
@@ -178,15 +186,15 @@ public: //	Public class members (must be encapsulated further)
 
 private:
 #if defined(USE_DX11)
-    ID3DBaseTexture* pSurface{};
-    ID3DBaseTexture* pTempSurface{};
+    rhi::Texture* pSurface{};
+    rhi::Texture* pTempSurface{};
     // Sequence data
-    xr_vector<ID3DBaseTexture*> seqDATA;
+    xr_vector<rhi::Texture*> seqDATA;
 
     // Description
     u32 m_width;
     u32 m_height;
-    ID3DBaseTexture* desc_cache;
+    rhi::Texture* desc_cache;
     D3D_TEXTURE2D_DESC desc;
 #elif defined(USE_OGL)
     GLuint pSurface;
@@ -203,11 +211,12 @@ private:
 #endif
 
 #if defined(USE_DX11)
-    ID3DShaderResourceView* m_pSRView{ nullptr };
-    ID3DShaderResourceView* srv_all{ nullptr };
-    xr_vector<ID3DShaderResourceView*> srv_per_slice;
+    rhi::SRV* m_pSRView{ nullptr };
+    rhi::SRV* srv_all{ nullptr };
+    xr_vector<rhi::SRV*> srv_per_slice;
     // Sequence view data
-    xr_vector<ID3DShaderResourceView*> m_seqSRView;
+    xr_vector<rhi::SRV*> m_seqSRView;
+    bool LoadAsync(const xr_vector<xr_string>* seq_frames); // net919: true - поставлена в очередь, стоит заглушка
 #endif
 };
 

@@ -20,6 +20,8 @@
 
 #ifdef DEBUG
 #include "level/Level.h"
+#include "alife_online_prefetch.h" // net918 (RS2)
+#include "xrServer_Objects_ALife_Monsters.h"
 #endif // DEBUG
 
 using namespace ALife;
@@ -217,6 +219,25 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
     }
     if (!s_pending.empty())
         s_pending.erase(I->ID);
+
+    // net918 (RS2, AI16): опережающий прогрев - офлайн-объект ближе online_distance x res_prefetch_ahead: модель,
+    // худ-модели вещей и звуки монстра читаются заранее, чтобы выход в онлайн не грузил их в кадре
+    if (g_res_prefetch_ahead > 0.f && graph().actor() && ai().game_graph().vertex(I->m_tGraphID)->level_id() ==
+            ai().level_graph().level_id())
+    {
+        const float d = graph().actor()->o_Position.distance_to(I->o_Position);
+        if (d <= online_distance() * g_res_prefetch_ahead)
+        {
+            std::vector<std::string> children;
+            for (const u16 cid : I->children)
+                if (CSE_ALifeDynamicObject* c = objects().object(cid, true))
+                    if (c->s_name.c_str())
+                        children.emplace_back(c->s_name.c_str());
+            CSE_Visual* vis = smart_cast<CSE_Visual*>(I);
+            alife_online_prefetch::request(I->ID, I->s_name.c_str(), vis ? vis->get_visual() : nullptr, children,
+                smart_cast<CSE_ALifeMonsterBase*>(I) != nullptr);
+        }
+    }
 
     I->try_switch_online();
 

@@ -28,10 +28,38 @@ enum B3Chunk : std::uint32_t
     B3_PROXY_INDICES = 3,  // u32 count + u16[count] - общий пул индексов прокси
     B3_TREE_PROXIES = 4,     // net389 (B3.3): u32 count + B3TreeProxy[count], по возрастанию окна
     B3_SHADER_MATERIALS = 5, // net386 (B3.4.2): u32 count + B3ShaderMaterial[count] + пул имён текстур
-    // 6 - кластеры (B9), зарезервировано
+    // net881 (GD1, gpu_driven_plan.md): кластеры статики - чанки 6, 9, 10, 11 (все или ни одного), необязательные
+    B3_CLUSTER_VISUALS = 6,    // u32 count + B3ClusterVisual[count], по возрастанию visual
     B3_TREE_INDICES = 7,     // net389: u32 count + u16[count] - пул индексов прокси деревьев
     B3_TREE_VERTICES = 8,    // net389: u32 count + вершины mu_model (32 байта)[count] - карточки кроны
+    B3_CLUSTERS = 9,          // net881: u32 count + B3Cluster[count] - по видимым подряд
+    B3_CLUSTER_VERTICES = 10, // net881: u32 count + u16[count] - вершины кластеров (относительно vbase окна видимого)
+    B3_CLUSTER_TRIANGLES = 11, // net881: u32 count + u8[count] - тройки локальных индексов кластера (count кратно 3)
+    // net948 (FP5.1, far_plan.md): LOD статики - окна индексов поверх вершин level.geom (необязательные, оба или ни одного)
+    B3_LOD_VISUALS = 12, // u32 count + B3LodVisual[count], по возрастанию visual
+    B3_LOD_INDICES = 13, // u32 count + u16[count] - пул индексов LOD (относительно vbase окна)
+    // net952 (FP6.1): карта высот и цвета земли уровня (необязательный) - B3Heightmap + u16[w*h] высоты + u32[w*h] цвет
+    B3_HEIGHTMAP = 14,
 };
+
+// net952 (FP6.1): земля уровня сверху - по треугольникам террейна (шейдеры levels\*): в клетке - наибольшая высота и
+// цвет текстуры террейна (sRGB RGBA8, A = 255 - есть земля, 0 - нет). Высота u16: hmin + v / 65534 * (hmax - hmin),
+// 0xFFFF - земли нет. Строки - по z (от z0), в строке - по x (от x0).
+struct B3Heightmap
+{
+    float x0, z0;      // угол сетки (мир)
+    float cell;        // сторона клетки, м
+    std::uint32_t w, h;
+    float hmin, hmax;
+    std::uint32_t covered; // клеток с землёй
+};
+static_assert(sizeof(B3Heightmap) == 32);
+
+// net881 (GD1): размер кластера - 128 вершин / 124 треугольника. Вершины в уровне с множеством швов (UV, лайтмап):
+// при 64 упор в вершины - Затон 38,6 тыс. кластеров по 43 треугольника; при 128 - 22,1 тыс. по 76. Рисование - выборкой
+// вершин (индекс = кластер << 7 | вершина кластера), предел вершин mesh shaders тут не нужен (GD6 - пересобрать)
+constexpr std::uint32_t b3_cluster_max_vertices = 128;
+constexpr std::uint32_t b3_cluster_max_triangles = 124;
 
 enum B3Source : std::uint8_t
 {
@@ -71,6 +99,26 @@ struct B3ProxyVisual
     float error;              // достигнутая ошибка, м
 };
 static_assert(sizeof(B3ProxyVisual) == 48);
+
+// net948 (FP5.1): LOD видимого normal - до 3 уровней, упрощение meshoptimizer поверх тех же вершин окна level.geom
+// (швы UV/нормалей - по позиции, края закреплены: щелей с соседями нет). Ошибка - абсолютная, м.
+constexpr std::uint32_t b3_lod_levels = 3;
+struct B3LodLevel
+{
+    std::uint32_t offset; // в пуле B3_LOD_INDICES
+    std::uint32_t count;  // индексов (кратно 3)
+    float error;          // достигнутая ошибка, м
+};
+struct B3LodVisual
+{
+    std::uint32_t visual;            // индекс видимого в fsL_VISUALS
+    std::uint32_t vb, vbase, vcount; // окно level.geom
+    std::uint32_t ib, ibase, icount;
+    std::uint32_t hash;              // как у B3ProxyVisual
+    std::uint32_t levels;            // заполнено уровней (1..b3_lod_levels)
+    B3LodLevel lod[b3_lod_levels];
+};
+static_assert(sizeof(B3LodVisual) == 72);
 
 // net386 (B3.4.2): материал строки fsL_SHADERS уровня - что DG нужно знать о поверхности без текстур.
 // Чанк необязательный: level.b3 без него (net378-385) читается как раньше, версия не меняется.
@@ -145,6 +193,37 @@ struct B3TreeProxy
     float error;             // достигнутая ошибка в мире (с max_scale), м
 };
 static_assert(sizeof(B3TreeProxy) == 64);
+
+// net881 (GD1): кластеры статики уровня (normal; progressive - самое детальное окно SWI). Вершины - те же
+// level.geom (окно видимого), кластер - список вершин окна (u16, относительно vbase) и треугольников (u8 тройки).
+// Запись на видимый с хешем окна - правка/перенос одного видимого перестраивает только его кластеры.
+struct B3ClusterVisual
+{
+    std::uint32_t visual;         // индекс в fsL_VISUALS
+    std::uint32_t vb, vbase, vcount; // окно level.geom
+    std::uint32_t ib, ibase, icount; // индексы, взятые в кластеры (progressive - SWI[0]: ibase со смещением)
+    std::uint32_t hash;           // window_hash окна (как у прокси)
+    std::uint32_t first_cluster;  // в B3_CLUSTERS
+    std::uint32_t cluster_count;
+    std::uint16_t shader;         // строка fsL_SHADERS
+    std::uint8_t type;            // VisualType
+    std::uint8_t reserved;
+};
+static_assert(sizeof(B3ClusterVisual) == 44);
+
+struct B3Cluster
+{
+    float sphere[4];              // центр (мир - статика в мировых координатах), радиус
+    std::int8_t cone_axis[3];     // конус нормалей (SNORM, /127)
+    std::int8_t cone_cutoff;      // cos половины угла (SNORM); 127 - отсечения по конусу нет
+    std::uint32_t vertex_offset;  // в B3_CLUSTER_VERTICES
+    std::uint32_t triangle_offset; // в B3_CLUSTER_TRIANGLES (байт, кратно 3)
+    std::uint8_t vertex_count;    // <= b3_cluster_max_vertices
+    std::uint8_t triangle_count;  // <= b3_cluster_max_triangles
+    std::uint16_t reserved;
+    std::uint32_t visual;         // индекс записи B3ClusterVisual
+};
+static_assert(sizeof(B3Cluster) == 36);
 #pragma pack(pop)
 
 // ---------------------------------------------------------------------------------------------

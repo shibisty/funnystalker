@@ -273,7 +273,7 @@ void CRenderTarget::build_textures()
             GenerateMipMaps(img, DirectX::TEX_FILTER_POINT | DirectX::TEX_FILTER_FORCE_NON_WIC, 0, mippedNoise);
 
             // net797 (A3.5.1): через общее создание (Diligent в модуле DG)
-            R_CHK(CreateTextureFromImage(mippedNoise, (ID3D11Resource**)&t_noise_surf_mipped, r2_jitter_mipped));
+            R_CHK(CreateTextureFromImage(mippedNoise, (rhi::Resource**)&t_noise_surf_mipped, r2_jitter_mipped));
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);
             t_noise_mipped->surface_set(t_noise_surf_mipped);

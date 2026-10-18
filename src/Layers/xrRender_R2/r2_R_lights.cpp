@@ -206,7 +206,16 @@ void CRender::render_lights(light_Package& LP)
 
             auto& dsgraph = get_context(batch_id);
 
-            const bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
+            bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
+#ifdef XR_RENDER_DG
+            // net908: статику и деревья тени источника рисуют корзины отбора на GPU - отбор перед картой
+            if (dsgraph.o.gd4_cascade >= 0)
+            {
+                RImplementation.Gd4LightCull(L->X.S.combine);
+                dsgraph.cmd_list.Invalidate(); // контекст Diligent сброшен проходом
+                bNormal = true;
+            }
+#endif
             const bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
                 !dsgraph.mapSorted.empty();
             if (bNormal || bSpecial)
@@ -307,6 +316,10 @@ void CRender::render_lights(light_Package& LP)
                     dsgraph.o.view_pos = L->position;
                     dsgraph.o.xform = L->X.S.combine;
                     dsgraph.o.view_frustum.CreateFromMatrix(L->X.S.combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));
+#ifdef XR_RENDER_DG
+                    // net908: статику с тенью из GD4 и деревья GD5 обход источника пропускает - их рисуют корзины
+                    dsgraph.o.gd4_cascade = RImplementation.gd_lights_on() ? int(dg::kGd4Light) : -1;
+#endif
 
                     dsgraph.build_subspace();
                 }

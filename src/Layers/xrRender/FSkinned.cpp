@@ -5,6 +5,7 @@
 #include "FSkinnedTypes.h"
 #include "SkeletonX.h"
 #include "Layers/xrRender/BufferUtils.h"
+#include "Layers/xrRender/ModelLoadStats.h" // net934
 #include "Include/xrEngine/EnnumerateVertices.h"
 #include "xrCore/xrDebug_macros.h"
 #include "xrCDB/Intersect.hpp"
@@ -159,7 +160,12 @@ void load_hw(Fvisual& V, const TSrc* src)
             src++;
         }
     }
-    V.p_rm_Vertices->Unmap(true); // upload vertex data
+    V.p_rm_Vertices->Unmap(true); // upload vertex data (net936: и на фоне)
+    if (auto* d = xray::render::model_async::ctx()) // net934: геометрия - на главном
+    {
+        d->later.emplace_back([pv = &V] { pv->rm_geom.create(get_decl<TDst>(), *pv->p_rm_Vertices, *pv->p_rm_Indices); });
+        return;
+    }
     V.rm_geom.create(get_decl<TDst>(), *V.p_rm_Vertices, *V.p_rm_Indices);
 }
 
@@ -169,7 +175,10 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
     {
     case RM_SKINNING_SOFT:
         //Msg("skinning: software");
-        V.rm_geom.create(vertRenderFVF, RImplementation.Vertex.Buffer(), *V.p_rm_Indices);
+        if (auto* d = xray::render::model_async::ctx()) // net934
+            d->later.emplace_back([pv = &V] { pv->rm_geom.create(vertRenderFVF, RImplementation.Vertex.Buffer(), *pv->p_rm_Indices); });
+        else
+            V.rm_geom.create(vertRenderFVF, RImplementation.Vertex.Buffer(), *V.p_rm_Indices);
         break;
 
     case RM_SINGLE:

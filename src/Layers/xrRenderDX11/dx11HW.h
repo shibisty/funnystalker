@@ -60,8 +60,12 @@ public:
     void OnAppDeactivate() override;
 
 private:
+#ifdef XR_RENDER_DG
+    bool CreateSwapChainDG(void* hwnd); // net827 (A3.5.3.2); net861: CHW модуля DG - dg_hw.cpp
+#else
     bool CreateSwapChain(HWND hwnd);
     bool CreateSwapChain2(HWND hwnd);
+#endif
 
     bool ThisInstanceIsGlobal() const;
 
@@ -82,12 +86,14 @@ public:
 
     ID3DDevice* pDevice = nullptr; // render device
 
+#ifndef XR_RENDER_DG // net861 (G.3 e): в модуле DG объектов DXGI у движка нет - адаптер и цепочка у бэкенда
     D3D_DRIVER_TYPE m_DriverType;
 
     IDXGIFactory1* m_pFactory = nullptr;
     IDXGIAdapter1* m_pAdapter = nullptr; // pD3D equivalent
     IDXGISwapChain* m_pSwapChain = nullptr;
-    D3D_FEATURE_LEVEL FeatureLevel;
+#endif
+    D3D_FEATURE_LEVEL FeatureLevel{};
     bool Valid = true;
     bool ComputeShadersSupported;
     bool DoublePrecisionFloatShaderOps;
@@ -97,6 +103,7 @@ public:
     ID3DDeviceContext* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 
     bool DX10Only = false;
+#ifndef XR_RENDER_DG // net848: в модуле DG контексты движка - контексты Diligent; net861: цепочка - у бэкенда
 #ifdef HAS_DX11_2
     IDXGISwapChain2* m_pSwapChain2 = nullptr;
 #endif
@@ -104,20 +111,34 @@ public:
     ID3D11Device3* pDevice3 = nullptr;
 #endif
     ID3D11DeviceContext1* pContext1 = nullptr;
+#endif
 
+#ifndef XR_RENDER_DG // net862: fxc - у бэкенда (dg::compile_fxc)
     using D3DCompileFunc = decltype(&D3DCompile);
     D3DCompileFunc D3DCompile = nullptr;
+#endif
 
 #if !defined(_MAYA_EXPORT)
     stats_manager stats_manager;
 #endif
+#ifndef XR_RENDER_DG // net862: профайлер GPU (Tracy D3D11) - у бэкенда (dg::gpu_profiler_*, DG_GPU_ZONE)
     TracyD3D11Ctx profiler_ctx{}; // TODO: this should be one per d3d11 context
+#endif
 private:
-    DXGI_SWAP_CHAIN_DESC m_ChainDesc; // DevPP equivalent
     bool doPresentTest{};
+#ifdef XR_RENDER_DG
+    // net861: режим и размер цепочки обмена бэкенда (dg::swapchain_info) - для GetSurfaceSize и активации окна
+    SDL_Window* m_window{};
+    bool m_windowed{true};
+    u32 m_width{};
+    u32 m_height{};
+    void UpdateSwapchainInfo();
+#else
+    DXGI_SWAP_CHAIN_DESC m_ChainDesc; // DevPP equivalent
     XRay::Module hD3DCompiler;
     XRay::Module hDXGI;
     XRay::Module hD3D;
+#endif
 };
 
 extern ECORE_API CHW HW;

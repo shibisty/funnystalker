@@ -37,7 +37,7 @@ public:
 
 private:
     void GenLUT(u16* r, u16* g, u16* b, u16 count) const;
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG) // net861: в модуле DG гамма выхода - у бэкенда
     void GenLUT(const DXGI_GAMMA_CONTROL_CAPABILITIES& GC, DXGI_GAMMA_CONTROL& G) const;
 #endif
 };

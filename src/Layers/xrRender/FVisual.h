@@ -17,6 +17,9 @@ public:
     // Окно быстрого пути, из которого xrAssetsBuild строил прокси (у progressive - полное окно SWI):
     // загрузчик сверяет его с записью level.b3. false - быстрого пути нет.
     virtual bool ProxyWindow(u32& iBase, u32& iCount, u32& vCount) const;
+    // net882 (GD2): то, что нарисовал бы Render основного прохода (полная геометрия, без быстрого пути и прокси):
+    // геометрия и аргументы вызова {индексов, 1, первый индекс, база вершин, 0}; polys/verts - для статистики
+    virtual SGeometry* DrawArgs(float LOD, u32 args[5], u32& polys, u32& verts);
 
 public:
     virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored ?

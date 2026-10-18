@@ -21,6 +21,7 @@ add_compile_definitions(
     # Tracy profiler
     $<$<BOOL:${XRAY_ENABLE_TRACY}>:TRACY_ENABLE>
     $<$<BOOL:${XRAY_ENABLE_TRACY}>:TRACY_NO_FRAME_IMAGE>
+    $<$<BOOL:${XRAY_ENABLE_TRACY}>:TRACY_ON_DEMAND>
     # Luabind
     $<$<CONFIG:Release,ReleaseMasterGold>:LUABIND_NO_EXCEPTIONS>
     $<$<CONFIG:Release,ReleaseMasterGold>:LUABIND_NO_ERROR_CHECKING>

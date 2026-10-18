@@ -26,7 +26,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(SolutionDir)Layers\xrRenderPC_R4;$(SolutionDir)Layers\xrRender_R2;$(xrExternals)imgui;$(xrExternals)OpenAutomate\inc;$(xrSdkDir)include\nvapi;$(xrSdkDir)include\DirectXMesh;$(xrExternals)AGS_SDK;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_USRDLL;XRRENDER_DG_EXPORTS;USE_DX11;RENDER_NAMESPACE=render_dg;XR_RENDER_DG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- net847 (A3.5.4.3e2): движок модуля DG видит интерфейсы Diligent (RhiTypes.h) - их определения для всех файлов -->
+      <PreprocessorDefinitions>_USRDLL;XRRENDER_DG_EXPORTS;USE_DX11;RENDER_NAMESPACE=render_dg;XR_RENDER_DG;PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions Condition="'$(EnableUnitySupport)'=='true'">/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -101,6 +102,7 @@
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateCacheImpl.h" />
     <ClInclude Include="..\xrRenderDX11\StateManager\dx11StateManager.h" />
     <ClInclude Include="..\xrRenderDX11\CommonTypes.h" />
+    <ClInclude Include="..\xrRenderDX11\RhiTypes.h" />
     <ClInclude Include="..\xrRender\Blender.h" />
     <ClInclude Include="..\xrRender\Blender_CLSID.h" />
     <ClInclude Include="..\xrRender\Blender_Recorder.h" />
@@ -265,7 +267,7 @@
     <ClCompile Include="..\xrRenderDX11\dx11BufferUtils.cpp" />
     <ClCompile Include="..\xrRenderDX11\dx11ConstantBuffer.cpp" />
     <ClCompile Include="..\xrRenderDX11\dx11DetailManager_VS.cpp" />
-    <ClCompile Include="..\xrRenderDX11\dx11HW.cpp" />
+    <ClCompile Include="dg_hw.cpp" /> <!-- net861: CHW модуля DG (G.3 e); dx11HW.cpp - только R4 -->
     <ClCompile Include="..\xrRenderDX11\dx11HWCaps.cpp" />
     <ClCompile Include="..\xrRenderDX11\dx11ResourceManager_Resources.cpp" />
     <ClCompile Include="..\xrRenderDX11\dx11ResourceManager_Scripting.cpp" />
@@ -448,14 +450,18 @@
     <ClCompile Include="dg_diligent.cpp">
       <!-- net421: заголовкам Diligent - свои определения и пути (как у Externals/diligent-proj), без PCH -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="dg_passes.cpp">
       <!-- net434: проходы DG на Diligent - как dg_diligent.cpp -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg_native.cpp">
+      <!-- net862 (G.3 e): fxc, Tracy D3D11, NVAPI/AGS - родные вызовы бэкенда Windows, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="dg_dlss.cpp">
       <!-- net443: DLSS через NGX - свои заголовки (Externals/DLSS/include), без PCH -->
@@ -465,25 +471,40 @@
     <ClCompile Include="dg_buffers.cpp">
       <!-- net422: буферы через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="dg_textures.cpp">
       <!-- net424: текстуры в обёртках Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="dg_pso.cpp">
       <!-- net805: теневой кэш PSO - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg_bindless.cpp">
+      <!-- net888: bindless-материалы (GD2.3) - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg_imgui.cpp">
+      <!-- net830: ImGui через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
       <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrResources\xrResources.vcxproj">
+      <Project>{4b42e117-b563-404b-8da3-7bafbacbf3dc}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrParticles\xrParticles.vcxproj">
       <Project>{94a1c366-3d19-48e6-8170-4adc2e70df97}</Project>

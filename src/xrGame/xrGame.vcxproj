@@ -493,6 +493,7 @@
     <ClInclude Include="ai\position_prediction.h" />
     <ClInclude Include="Ai\Stalker\ai_stalker.h" />
     <ClInclude Include="ai\stalker\stalker_voice_warmup.h" />
+    <ClInclude Include="alife\alife_online_prefetch.h" />
     <ClInclude Include="ai\stalker\ai_stalker_impl.h" />
     <ClInclude Include="ai\stalker\ai_stalker_inline.h" />
     <ClInclude Include="Ai\Stalker\ai_stalker_space.h" />
@@ -1780,6 +1781,7 @@
     <ClCompile Include="ai\Monsters\Zombie\zombie_state_manager.cpp" />
     <ClCompile Include="ai\phantom\phantom.cpp" />
     <ClCompile Include="ai\stalker\stalker_voice_warmup.cpp" />
+    <ClCompile Include="alife\alife_online_prefetch.cpp" />
     <ClCompile Include="Ai\Stalker\ai_stalker.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
@@ -3224,6 +3226,9 @@
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrMaterialSystem\xrMaterialSystem.vcxproj">
       <Project>{2c419512-6eee-4707-bc51-2e834855552e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)xrResources\xrResources.vcxproj">
+      <Project>{4b42e117-b563-404b-8da3-7bafbacbf3dc}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

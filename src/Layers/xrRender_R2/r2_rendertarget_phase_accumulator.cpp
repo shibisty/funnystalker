@@ -28,7 +28,11 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
         //	Need for MSAA to work correctly.
         if (RImplementation.o.msaa)
         {
+#ifdef XR_RENDER_DG
+            (void)dg_set_targets(HW.get_context(CHW::IMM_CTX_ID), &(rt_Accumulator->pRT), 1, nullptr); // net846
+#else
             HW.get_context(CHW::IMM_CTX_ID)->OMSetRenderTargets(1, &(rt_Accumulator->pRT), 0); // TODO: id
+#endif
         }
 #endif // USE_DX11
         cmd_list.ClearRT(rt_Accumulator, {}); // black

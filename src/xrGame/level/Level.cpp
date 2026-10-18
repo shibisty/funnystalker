@@ -72,6 +72,8 @@
 #include "debug/PHDebug.h"
 #include "debug/ai/debug_text_tree.h"
 #include "debug/ai/LevelGraphDebugRender.hpp"
+#include "alife/alife_online_prefetch.h" // net918
+#include "alife/alife_storage_manager.h" // net925
 #endif
 
 extern CUISequencer* g_tutorial;
@@ -139,6 +141,7 @@ CLevel::CLevel()
     // net161: новый уровень - прогрев голосов снова разрешён (стоп-кран
     // поднимает ~CLevel и оставляет поднятым до этой строки).
     stalker_voice_warmup::on_level_create();
+    alife_online_prefetch::reset(); // net918 (RS2)
     ZoneScoped;
 
     g_bDebugEvents = XR_DIAG && strstr(Core.Params, "-debug_ge") != nullptr; // net750: только Debug/Mixed
@@ -653,6 +656,7 @@ void CLevel::MakeReconnect()
 void CLevel::OnFrame()
 {
     ZoneScoped;
+    alife_online_prefetch::update(); // net918 (RS2): заказы прогрева от A-Life - на главном потоке
 
 #ifdef DEBUG
     DBG_RenderUpdate();
@@ -784,6 +788,7 @@ void CLevel::OnFrame()
     // анимацией, и наложить редакторский масштаб можно только теперь.
     xrGameSdkFrame();
     script_spike_profile(); // net226
+    alife_save_poll(false); // net925: закрыть готовое фоновое сохранение
 
     // Draw client/server stats
     if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))

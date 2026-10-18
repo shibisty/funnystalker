@@ -114,6 +114,14 @@
     <CopyFileToFolders Include="..\..\sdk\binaries\$(PlatformShortName)\AnselSDK$(PlatformArchitecture).dll">
       <FileType>Document</FileType>
     </CopyFileToFolders>
+    <!-- net870 (H.3 шаги 2-3): DXC и Agility SDK -->
+    <CopyFileToFolders Condition="'$(Platform)'=='x64'" Include="..\..\sdk\binaries\$(PlatformShortName)\DXC\dxcompiler.dll;..\..\sdk\binaries\$(PlatformShortName)\DXC\dxil.dll">
+      <FileType>Document</FileType>
+    </CopyFileToFolders>
+    <CopyFileToFolders Condition="'$(Platform)'=='x64'" Include="..\..\sdk\binaries\$(PlatformShortName)\D3D12\D3D12Core.dll;..\..\sdk\binaries\$(PlatformShortName)\D3D12\d3d12SDKLayers.dll">
+      <FileType>Document</FileType>
+      <DestinationFolders>$(OutDir)D3D12</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <Natvis Include="..\OpenXRay.natvis" />

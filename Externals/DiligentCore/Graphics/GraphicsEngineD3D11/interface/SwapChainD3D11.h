@@ -60,6 +60,10 @@ DILIGENT_BEGIN_INTERFACE(ISwapChainD3D11, ISwapChain)
     /// The method does *NOT* increment the reference counter of the returned object,
     /// so Release() must not be called.
     VIRTUAL IDXGISwapChain* METHOD(GetDXGISwapChain)(THIS) PURE;
+
+    /// XRAY (net827): HRESULT of the last IDXGISwapChain::Present() issued by Present() (DXGI_STATUS_OCCLUDED,
+    /// DXGI_ERROR_DEVICE_REMOVED, ...) - ISwapChain::Present() does not return it.
+    VIRTUAL HRESULT METHOD(GetLastPresentResult)(THIS) CONST PURE;
 };
 DILIGENT_END_INTERFACE
 
@@ -72,6 +76,7 @@ DILIGENT_END_INTERFACE
 #    define ISwapChainD3D11_GetCurrentBackBufferRTV(This) CALL_IFACE_METHOD(SwapChainD3D11, GetCurrentBackBufferRTV, This)
 #    define ISwapChainD3D11_GetDepthBufferDSV(This)       CALL_IFACE_METHOD(SwapChainD3D11, GetDepthBufferDSV,       This)
 #    define ISwapChainD3D11_GetDXGISwapChain(This)        CALL_IFACE_METHOD(SwapChainD3D11, GetDXGISwapChain,        This)
+#    define ISwapChainD3D11_GetLastPresentResult(This)    CALL_IFACE_METHOD(SwapChainD3D11, GetLastPresentResult,    This)
 
 // clang-format on
 

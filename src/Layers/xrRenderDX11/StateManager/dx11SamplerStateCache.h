@@ -33,20 +33,21 @@ public:
     void SetMipLODBias(float uiMipLODBias);
 
 private:
-    typedef ID3DSamplerState IDeviceState;
+    typedef rhi::SamplerState IDeviceState;
     typedef D3D_SAMPLER_DESC StateDecs;
 
     struct StateRecord
     {
         u32 m_crc;
         IDeviceState* m_pState;
+        StateDecs m_desc; // net832: описание - у движка
     };
 
 private:
     void CreateState(StateDecs desc, IDeviceState** ppIState);
     SHandle FindState(const StateDecs& desc, u32 StateCRC);
 
-    void PrepareSamplerStates(HArray& samplers, ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT]) const;
+    void PrepareSamplerStates(HArray& samplers, rhi::SamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT]) const;
 
     //	Private data
 private:

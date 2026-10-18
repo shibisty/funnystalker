@@ -89,6 +89,12 @@ void CRender::Calculate()
     o.mt_calculate  = ps_r2_mt_calculate > 0;
 #ifdef USE_DX11
     o.mt_render     = ps_r2_mt_render > 0;
+#ifdef XR_RENDER_DG
+    // net855/865: на D3D12/Vulkan запись отложенными контекстами - кроме -dg_st (состояния общих целей и буферов
+    // отложенных списков ставит немедленный контекст перед исполнением - submit_deferred)
+    if (o.mt_render && !dg::mt_record_allowed())
+        o.mt_render = false;
+#endif
 #else
     o.mt_render     = 0; // OpenGL does not support parallel draw calls
 #endif

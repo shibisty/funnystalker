@@ -311,8 +311,48 @@ static void choose_space(ref_sound& S, IGameObject* O, u32 flags)
         emitter->switch_to_2D();
 }
 
+// net930: источник ещё грузится на фоне - запомнить play (CSoundRender_Core::async_pump сыграет, когда готов);
+// готов - досчитать длину/байты/тип у CSound, созданного для заготовки
+static bool async_defer(ISoundScene* scene, ref_sound& S, CSoundRender_Core::PendingKind kind, u32 flags,
+    float delay, const Fvector* pos, const float* vol, const float* freq)
+{
+    if (!S._get() || !S._handle() || !SoundRender->bPresent)
+        return false;
+    if (SoundRender->source_ready(S._handle()))
+    {
+        CSoundRender_Core::async_refresh(*S);
+        return false;
+    }
+    CSoundRender_Core::PendingPlay p;
+    p.sound = S;
+    p.scene = scene;
+    p.kind = kind;
+    p.flags = flags;
+    p.delay = delay;
+    if (pos)
+    {
+        p.pos = *pos;
+        p.has_pos = true;
+    }
+    if (vol)
+    {
+        p.vol = *vol;
+        p.has_vol = true;
+    }
+    if (freq)
+    {
+        p.freq = *freq;
+        p.has_freq = true;
+    }
+    ++sound_census().async_waiting;
+    SoundRender->async_play_pending(std::move(p));
+    return true;
+}
+
 void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float delay)
 {
+    if (async_defer(this, S, CSoundRender_Core::PendingKind::play, flags, delay, nullptr, nullptr, nullptr)) // net930
+        return;
     if (!census_play(S)) // net195
         return;
     S->g_object = O;
@@ -329,6 +369,8 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
 void CSoundRender_Scene::play_no_feedback(
     ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos, float* vol, float* freq, Fvector2* range)
 {
+    if (async_defer(this, S, CSoundRender_Core::PendingKind::no_feedback, flags, delay, pos, vol, freq)) // net930
+        return;
     if (!census_play(S, true)) // net195, net220
         return;
     const ref_sound orig = S;
@@ -357,6 +399,8 @@ void CSoundRender_Scene::play_no_feedback(
 
 void CSoundRender_Scene::play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags, float delay)
 {
+    if (async_defer(this, S, CSoundRender_Core::PendingKind::at_pos, flags, delay, &pos, nullptr, nullptr)) // net930
+        return;
     if (!census_play(S)) // net195
         return;
     S->g_object = O;

@@ -5,12 +5,17 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "Layers/xrRenderDX11/dx11RhiOps.h" // net835
 #include "stats_manager.h"
+#include <mutex>
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// net936 (RS4.1): буферы моделей создаются и на фоне - учёт под замком
+static std::recursive_mutex s_stats_lock;
 void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location)
 {
+    std::lock_guard<std::recursive_mutex> stats_guard(s_stats_lock); // net936
     if (GEnv.isDedicatedServer)
         return;
 
@@ -21,6 +26,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
 
 void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location, void* buff_ptr)
 {
+    std::lock_guard<std::recursive_mutex> stats_guard(s_stats_lock); // net936
     if (GEnv.isDedicatedServer)
         return;
 
@@ -40,15 +46,15 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
 #endif
 }
 
-void stats_manager::increment_stats_rtarget(ID3DTexture2D* buff)
+void stats_manager::increment_stats_rtarget(rhi::Texture2D* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
     _D3DPOOL pool = D3DPOOL_DEFAULT;
 #if defined(USE_DX11)
-    D3D_TEXTURE2D_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_TEXTURE2D_DESC desc{};
+    rhi::tex2d_desc(buff, desc); // net835
 #else
 #   error No graphics API selected or enabled!
 #endif
@@ -57,48 +63,46 @@ void stats_manager::increment_stats_rtarget(ID3DTexture2D* buff)
     increment_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
 }
 
-void stats_manager::increment_stats_vb(ID3DVertexBuffer* buff)
+void stats_manager::increment_stats_vb(rhi::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
 #if defined(USE_DX11)
-    D3D_BUFFER_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_BUFFER_DESC desc{};
+    desc.ByteWidth = rhi::buffer_bytes(buff); // net835
     increment_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, D3DPOOL_MANAGED, buff);
 #else
 #   error No graphics API selected or enabled!
 #endif
 }
 
-void stats_manager::increment_stats_ib(ID3DIndexBuffer* buff)
+void stats_manager::increment_stats_ib(rhi::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
 #if defined(USE_DX11)
-    D3D_BUFFER_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_BUFFER_DESC desc{};
+    desc.ByteWidth = rhi::buffer_bytes(buff); // net835
     increment_stats(desc.ByteWidth, enum_stats_buffer_type_index, D3DPOOL_MANAGED, buff);
 #else
 #   error No graphics API selected or enabled!
 #endif
 }
 
-void stats_manager::decrement_stats_rtarget(ID3DTexture2D* buff)
+void stats_manager::decrement_stats_rtarget(rhi::Texture2D* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
+    if (rhi::refs(buff) > 1) // net845: и IBuffer Diligent (через слой DG)
         return;
 
     _D3DPOOL pool = D3DPOOL_DEFAULT;
 #if defined(USE_DX11)
-    D3D_TEXTURE2D_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_TEXTURE2D_DESC desc{};
+    rhi::tex2d_desc(buff, desc); // net835
 #else
 #   error No graphics API selected or enabled!
 #endif
@@ -107,38 +111,34 @@ void stats_manager::decrement_stats_rtarget(ID3DTexture2D* buff)
     decrement_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
 }
 
-void stats_manager::decrement_stats_vb(ID3DVertexBuffer* buff)
+void stats_manager::decrement_stats_vb(rhi::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
+    if (rhi::refs(buff) > 1) // net845: и IBuffer Diligent (через слой DG)
         return;
 
 #if defined(USE_DX11)
-    D3D_BUFFER_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_BUFFER_DESC desc{};
+    desc.ByteWidth = rhi::buffer_bytes(buff); // net835
     decrement_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, D3DPOOL_MANAGED, buff);
 #else
 #   error No graphics API selected or enabled!
 #endif
 }
 
-void stats_manager::decrement_stats_ib(ID3DIndexBuffer* buff)
+void stats_manager::decrement_stats_ib(rhi::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
+    if (rhi::refs(buff) > 1) // net845: и IBuffer Diligent (через слой DG)
         return;
 
 #if defined(USE_DX11)
-    D3D_BUFFER_DESC desc;
-    buff->GetDesc(&desc);
+    D3D_BUFFER_DESC desc{};
+    desc.ByteWidth = rhi::buffer_bytes(buff); // net835
     decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, D3DPOOL_MANAGED, buff);
 #else
 #   error No graphics API selected or enabled!
@@ -147,6 +147,7 @@ void stats_manager::decrement_stats_ib(ID3DIndexBuffer* buff)
 
 void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location)
 {
+    std::lock_guard<std::recursive_mutex> stats_guard(s_stats_lock); // net936
     if (GEnv.isDedicatedServer)
         return;
 
@@ -157,6 +158,7 @@ void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DP
 
 void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location, void* buff_ptr)
 {
+    std::lock_guard<std::recursive_mutex> stats_guard(s_stats_lock); // net936
     if (buff_ptr == nullptr || GEnv.isDedicatedServer)
         return;
 

@@ -2006,6 +2006,8 @@ target_sources(xrGame PRIVATE
     ai/stalker/ai_stalker_script_entity.cpp
     ai/stalker/stalker_voice_warmup.cpp
     ai/stalker/stalker_voice_warmup.h
+    alife/alife_online_prefetch.cpp
+    alife/alife_online_prefetch.h
     ai/stalker/ai_stalker_space.h
     ai/trader/ai_trader.cpp
     ai/trader/ai_trader.h
@@ -2331,6 +2333,7 @@ target_include_directories(xrGame
 target_link_libraries(xrGame
     PRIVATE
     xrCore
+    xrResources # net918
     xrEngine
     xrMaterialSystem
     xrMiscMath

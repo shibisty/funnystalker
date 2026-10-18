@@ -39,6 +39,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
+        vBase += RImplementation.getVB_Offset(ID); // net883: страница геометрии
 
         // indices
         dwPrimitives = 0;
@@ -50,6 +51,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
+        iBase += RImplementation.getIB_Offset(ID); // net883
     }
 
     // load tree-def
@@ -208,7 +210,12 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
 #endif
     float s = ps_r__Tree_SBC;
     cmd_list.tree.set_m_xform(xform); // matrix
+#if RENDER != R_R1
+    // net899 (GD5): z - множитель света дерева (шейдеры с DG_GD_TREE берут c_scale/c_bias/c_sun без него)
+    cmd_list.tree.set_consts(tvs.scale, tvs.scale, s * 1.3333f, 0); // consts/scale
+#else
     cmd_list.tree.set_consts(tvs.scale, tvs.scale, 0, 0); // consts/scale
+#endif
     cmd_list.tree.set_wave(tvs.wave); // wave
     cmd_list.tree.set_wind(tvs.wind); // wind
 #if RENDER != R_R1
@@ -252,6 +259,15 @@ bool FTreeVisual::fill_instance(CBackend& cmd_list, u32 i) const
     cmd_list.set_ca(C, b + 7, s * c_bias.rgb.x, s * c_bias.rgb.y, s * c_bias.rgb.z, s * c_bias.hemi);
     cmd_list.set_ca(C, b + 8, s * c_scale.sun, s * c_bias.sun, 0.f, 0.f);
     return true;
+}
+
+void FTreeVisual::gd_tree_data(float* out) const
+{
+    const Fmatrix& X = xform;
+    const float rows[24] = {X._11, X._21, X._31, X._41, X._12, X._22, X._32, X._42, X._13, X._23, X._33, X._43,
+        c_scale.rgb.x, c_scale.rgb.y, c_scale.rgb.z, c_scale.hemi, c_bias.rgb.x, c_bias.rgb.y, c_bias.rgb.z, c_bias.hemi,
+        c_scale.sun, c_bias.sun, 0.f, 0.f};
+    std::memcpy(out, rows, sizeof(rows));
 }
 
 void FTreeVisual::RenderBatch(
@@ -351,6 +367,16 @@ FTreeVisual::DrawRange FTreeVisual_PM::draw_range(float LOD)
         last_lod = lod_id;
     }
     const FSlideWindow& SW = pSWI->sw[lod_id];
+    return {vBase, SW.num_verts, iBase + SW.offset, SW.num_tris};
+}
+
+u32 FTreeVisual_PM::gd_levels() const { return pSWI ? pSWI->count : 1; }
+
+FTreeVisual::DrawRange FTreeVisual_PM::gd_level(u32 level) const
+{
+    if (!pSWI || !pSWI->count)
+        return {vBase, vCount, iBase, dwPrimitives};
+    const FSlideWindow& SW = pSWI->sw[std::min(level, u32(pSWI->count) - 1)];
     return {vBase, SW.num_verts, iBase + SW.offset, SW.num_tris};
 }
 

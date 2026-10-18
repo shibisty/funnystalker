@@ -4,11 +4,15 @@
 #include "D3DXRenderBase.h"
 #include "DeviceObjectCounters.h"
 #include "RenderHolderCounters.h"
+#include "RendererRebuildable.h" // net855: release_at_exit
 #include "D3DUtils.h"
 #include "dxUIRender.h"
 #include "Include/xrEngine/IGameFont.hpp"
 #include "Include/xrEngine/IPerformanceAlert.hpp"
 #include "xrCore/frame_census.h" // net335: время GPU по маркерам
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net829: метки времени - IQuery Diligent
+#endif
 
 // net332: загрузка RenderDoc перенесена в xrEngine (RenderDocCapture.cpp) - общая для всех рендеров
 
@@ -45,8 +49,10 @@ constexpr u16 no_span = u16(-1);
 struct Frame
 {
 #if defined(USE_DX11)
-    ID3D11Query* disjoint{};
-    ID3D11Query* stamps[max_marks]{};
+#ifndef XR_RENDER_DG
+    rhi::Query* disjoint{}; // net842: в модуле DG непрерывность меток - у Diligent (частота метки 0)
+#endif
+    rhi::Query* stamps[max_marks]{};
 #elif defined(USE_OGL)
     GLuint stamps[max_marks]{};
     bool created{};
@@ -74,11 +80,21 @@ u16 stamp(Frame& f)
 #if defined(USE_DX11)
     if (!f.stamps[i])
     {
+#ifdef XR_RENDER_DG
+        f.stamps[i] = xray::render::dg::create_query(D3D_QUERY_TIMESTAMP); // net829/842: метка - IQuery Diligent
+        if (!f.stamps[i])
+            return no_span;
+#else
         D3D11_QUERY_DESC desc{D3D11_QUERY_TIMESTAMP, 0};
         if (FAILED(HW.pDevice->CreateQuery(&desc, &f.stamps[i])))
             return no_span;
+#endif
     }
+#ifdef XR_RENDER_DG
+    (void)xray::render::dg::query_end(f.stamps[i]);
+#else
     HW.get_context(CHW::IMM_CTX_ID)->End(f.stamps[i]);
+#endif
 #elif defined(USE_OGL)
     glQueryCounter(f.stamps[i], GL_TIMESTAMP);
 #endif
@@ -124,7 +140,35 @@ bool collect(Frame& f)
 {
     double to_ns = 1.0;
 #if defined(USE_DX11)
-    ID3D11DeviceContext* ctx = HW.get_context(CHW::IMM_CTX_ID);
+#ifndef XR_RENDER_DG
+    rhi::Context* ctx = HW.get_context(CHW::IMM_CTX_ID);
+#endif
+    // net829: метки Diligent - частота у каждой метки (непрерывность - запрос DISJOINT Diligent, кончается в
+    // FinishFrame); свой DISJOINT - только для родных меток
+    bool dg_stamps = false;
+#ifdef XR_RENDER_DG
+    if (f.marks)
+    {
+        unsigned long long freq = 0;
+        u64 v0 = 0;
+        const int r = xray::render::dg::query_get(f.stamps[0], &v0, sizeof(v0), &freq);
+        if (r != 1)
+            return false; // net842: 0 - не готов; -1 - метки нет (не бывает)
+        // r == 1
+        {
+            dg_stamps = true;
+            if (!freq)
+            {
+                f.pending = false;
+                return true;
+            }
+            to_ns = 1e9 / double(freq);
+        }
+    }
+#endif
+#ifndef XR_RENDER_DG
+    if (!dg_stamps)
+    {
     D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj{};
     if (ctx->GetData(f.disjoint, &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
         return false;
@@ -134,13 +178,25 @@ bool collect(Frame& f)
         return true;
     }
     to_ns = 1e9 / double(dj.Frequency);
+    }
+#endif
 #endif
     u64 value[max_marks];
     for (u32 i = 0; i < f.marks; ++i)
     {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+        if (dg_stamps)
+        {
+            if (xray::render::dg::query_get(f.stamps[i], &value[i], sizeof(u64)) != 1)
+                return false;
+            continue;
+        }
+        return false;
+#else
         if (ctx->GetData(f.stamps[i], &value[i], sizeof(u64), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
             return false;
+#endif
 #elif defined(USE_OGL)
         GLint ready = 0;
         glGetQueryObjectiv(f.stamps[i], GL_QUERY_RESULT_AVAILABLE, &ready);
@@ -180,7 +236,7 @@ void frame_begin()
         f.pending = false;
         ++dropped;
     }
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG)
     if (!f.disjoint)
     {
         D3D11_QUERY_DESC desc{D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
@@ -211,7 +267,7 @@ void frame_end()
         end_span();
     end_span(); // "frame"
     Frame& f = frames[current];
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG)
     HW.get_context(CHW::IMM_CTX_ID)->End(f.disjoint);
 #endif
     f.pending = true;
@@ -234,9 +290,17 @@ void release()
     for (Frame& f : frames)
     {
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+        for (rhi::Query*& q : f.stamps)
+        {
+            xray::render::dg::release_query(q); // net842: ссылка движка на IQuery
+            q = nullptr;
+        }
+#else
         _RELEASE(f.disjoint);
-        for (ID3D11Query*& q : f.stamps)
+        for (rhi::Query*& q : f.stamps)
             _RELEASE(q);
+#endif
 #elif defined(USE_OGL)
         if (f.created)
             glDeleteQueries(max_marks, f.stamps);
@@ -342,6 +406,7 @@ void D3DXRenderBase::log_render_holders(pcstr when)
 void D3DXRenderBase::Destroy()
 {
     log_render_holders("renderer teardown");
+    renderer_rebuildable::release_at_exit(); // net855: ui_actor_pda и т.п. - до ~CResourceManager
     log_device_refs_named("Destroy entry");
     FlushLog();
     xr_delete(Resources);
@@ -413,8 +478,10 @@ void D3DXRenderBase::log_reset_state(pcstr when, u32 index)
 
 #ifdef USE_DX11
     _SHOW_REF("~   refCount:pDevice", HW.pDevice);
+#ifndef XR_RENDER_DG // net861: в модуле DG цепочка и адаптер - у бэкенда
     _SHOW_REF("~   refCount:m_pSwapChain", HW.m_pSwapChain);
     _SHOW_REF("~   refCount:m_pAdapter", HW.m_pAdapter);
+#endif
 #endif
 
     if (Resources)

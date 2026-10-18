@@ -566,92 +566,18 @@ float4 ps() : SV_Target { return color; }
     vs_blob->Release();
 }
 
-// ---- net424 (DG фаза 2.2 (б)): текстуры в обёртках Diligent (dg_textures.h) ----
+// ---- net847 (A3.5.4.3e2): реестр текстур DG создаёт ITexture/ITextureView и описывает их в виде D3D11 ----
+// (прежние проверки обёрток родных текстур net424/425 - wrap/sweep/forget - сняты вместе с самими обёртками)
 namespace
 {
+using xray::render::dg::NativeTexInfo;
+using xray::render::dg::NativeViewInfo;
+using xray::render::dg::TextureCreate;
 using xray::render::dg::TextureRegistry;
-
-// Метка на родной текстуре: D3D11 отпускает данные SetPrivateDataInterface при уничтожении объекта
-struct Probe final : IUnknown
-{
-    bool* gone{};
-    ULONG n{ 1 };
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override
-    {
-        if (id == __uuidof(IUnknown))
-        {
-            *out = this;
-            AddRef();
-            return S_OK;
-        }
-        *out = nullptr;
-        return E_NOINTERFACE;
-    }
-
-    ULONG STDMETHODCALLTYPE AddRef() override
-    {
-        return ++n;
-    }
-
-    ULONG STDMETHODCALLTYPE Release() override
-    {
-        const ULONG r = --n;
-        if (!r)
-        {
-            *gone = true;
-            delete this;
-        }
-        return r;
-    }
-};
-
-const GUID probe_guid = {
-    0x6b1f3c1a, 0x4d2e, 0x4f7a, { 0x9b, 0x31, 0x2c, 0x5e, 0x7a, 0x10, 0x44, 0x21 }
-};
-
-// D3D11 может откладывать уничтожение до сброса очереди - перед проверкой метки
-void settle(const Warp& w)
-{
-    w.context->ClearState();
-    w.context->Flush();
-}
-
-void attach_probe(ID3D11DeviceChild* object, bool* gone)
-{
-    *gone = false;
-    Probe* p = new Probe;
-    p->gone = gone;
-    object->SetPrivateDataInterface(probe_guid, p);
-    p->Release();
-}
-
-// Как текстура из файла (dx11Texture.cpp): IMMUTABLE, только чтение шейдером, с данными
-ID3D11Texture2D* make_file_texture(const Warp& w, std::uint32_t rgba, UINT slices = 1, UINT misc = 0)
-{
-    std::uint32_t px[16];
-    for (std::uint32_t& p : px)
-        p = rgba;
-    D3D11_SUBRESOURCE_DATA init[6];
-    for (UINT i = 0; i < slices; ++i)
-        init[i] = { px, 16, 0 };
-    D3D11_TEXTURE2D_DESC d{};
-    d.Width = d.Height = 4;
-    d.MipLevels = 1;
-    d.ArraySize = slices;
-    d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    d.SampleDesc.Count = 1;
-    d.Usage = D3D11_USAGE_IMMUTABLE;
-    d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    d.MiscFlags = misc;
-    ID3D11Texture2D* t = nullptr;
-    if (FAILED(w.device->CreateTexture2D(&d, init, &t)))
-        return nullptr;
-    return t;
-}
+using xray::render::dg::ViewCreate;
 } // namespace
 
-TEST_CASE("render device: DG registry wraps engine textures, Diligent sees them (net424)")
+TEST_CASE("render device: DG texture registry creates Diligent textures and describes them as D3D11 (net847)")
 {
     Warp w;
     if (!w)
@@ -660,320 +586,65 @@ TEST_CASE("render device: DG registry wraps engine textures, Diligent sees them 
     REQUIRE(dg);
     TextureRegistry reg(dg.device);
 
-    // 2D: формат и размеры у Diligent, данные читаются средствами Diligent
-    ID3D11Texture2D* t2 = make_file_texture(w, 0xff0000ffu); // красный (R - младший байт)
-    REQUIRE(t2);
-    CHECK(reg.wrap(t2));
-    ITexture* d2 = reg.find(t2);
-    REQUIRE(d2);
-    CHECK(d2->GetDesc().Type == RESOURCE_DIM_TEX_2D);
-    CHECK(d2->GetDesc().Width == 4);
-    CHECK(d2->GetDesc().Format == TEX_FORMAT_RGBA8_UNORM);
-    CHECK(d2->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) != nullptr);
-    TextureDesc sd;
-    sd.Name = "rt2 tex staging";
-    sd.Type = RESOURCE_DIM_TEX_2D;
-    sd.Width = sd.Height = 4;
-    sd.Format = TEX_FORMAT_RGBA8_UNORM;
-    sd.Usage = USAGE_STAGING;
-    sd.CPUAccessFlags = CPU_ACCESS_READ;
-    RefCntAutoPtr<ITexture> staging;
-    dg.device->CreateTexture(sd, nullptr, &staging);
-    REQUIRE(staging);
-    CopyTextureAttribs copy(d2, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, staging, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    dg.context->CopyTexture(copy);
-    dg.context->WaitForIdle();
-    MappedTextureSubresource m;
-    dg.context->MapTextureSubresource(staging, 0, 0, MAP_READ, MAP_FLAG_NONE, nullptr, m);
-    REQUIRE(m.pData != nullptr);
-    CHECK(near_rgba(*static_cast<const std::uint32_t*>(m.pData), 255, 0, 0, 255));
-    dg.context->UnmapTextureSubresource(staging, 0, 0);
-
-    // куб и объёмная
-    ID3D11Texture2D* cube = make_file_texture(w, 0xff00ff00u, 6, D3D11_RESOURCE_MISC_TEXTURECUBE);
-    REQUIRE(cube);
-    CHECK(reg.wrap(cube));
-    REQUIRE(reg.find(cube));
-    // Diligent 2.5.6 при обёртке теряет признак куба (TexDescFromD3D11Texture2D): массив из 6 слоёв. Для привязки
-    // кубом через Diligent (фаза 2.2 (д)) нужен свой вид TEX_CUBE - тест держит это поведение на виду
-    CHECK(reg.find(cube)->GetDesc().Type == RESOURCE_DIM_TEX_2D_ARRAY);
-    CHECK(reg.find(cube)->GetDesc().ArraySize == 6);
-    D3D11_TEXTURE3D_DESC d3{};
-    d3.Width = d3.Height = d3.Depth = 4;
-    d3.MipLevels = 1;
-    d3.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    d3.Usage = D3D11_USAGE_DEFAULT;
-    d3.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    ID3D11Texture3D* vol = nullptr;
-    REQUIRE(SUCCEEDED(w.device->CreateTexture3D(&d3, nullptr, &vol)));
-    CHECK(reg.wrap(vol));
-    REQUIRE(reg.find(vol));
-    CHECK(reg.find(vol)->GetDesc().Type == RESOURCE_DIM_TEX_3D);
-
-    // повтор - та же запись; не текстура и nullptr - отказ
-    CHECK(reg.wrap(t2));
-    CHECK_FALSE(reg.wrap(nullptr));
-    D3D11_BUFFER_DESC bd{};
-    bd.ByteWidth = 64;
-    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    ID3D11Buffer* buf = nullptr;
-    REQUIRE(SUCCEEDED(w.device->CreateBuffer(&bd, nullptr, &buf)));
-    CHECK_FALSE(reg.wrap(buf));
-    buf->Release();
-
-    const xray::render::dg::TextureStats st = reg.stats();
-    CHECK(st.wrapped == 3);
-    CHECK(st.repeated == 1);
-    CHECK(st.failed == 1);
-    CHECK(st.alive == 3);
-    // пока движок держит - не снимаются
-    CHECK(reg.sweep(100) == 0);
-    t2->Release();
-    cube->Release();
-    vol->Release();
-}
-
-TEST_CASE("render device: DG texture wrapper goes once the engine lets the texture go (net424)")
-{
-    Warp w;
-    if (!w)
-        return;
-    Attached dg(w);
-    REQUIRE(dg);
-    TextureRegistry reg(dg.device);
-    ID3D11Texture2D* t = make_file_texture(w, 0xffffffffu);
+    // цель кадра RGBA16F с SRV/RTV
+    TextureCreate c;
+    c.dimension = 2;
+    c.width = 64;
+    c.height = 32;
+    c.dxgi_format = int(DXGI_FORMAT_R16G16B16A16_FLOAT);
+    c.usage = int(D3D11_USAGE_DEFAULT);
+    c.bind = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    ITexture* t = reg.create(c, "test target");
     REQUIRE(t);
-    bool gone = false;
-    attach_probe(t, &gone);
-    REQUIRE(reg.wrap(t));
+    NativeTexInfo i;
+    REQUIRE(reg.info(t, i));
+    CHECK(i.dim == 2);
+    CHECK(i.width == 64);
+    CHECK(i.height == 32);
+    CHECK(i.format == std::uint32_t(DXGI_FORMAT_R16G16B16A16_FLOAT));
+    CHECK((i.bind & D3D11_BIND_RENDER_TARGET) != 0);
+    CHECK((i.bind & D3D11_BIND_SHADER_RESOURCE) != 0);
 
-    // второй держатель (как surface_get / seqDATA) - и снова один
-    t->AddRef();
-    CHECK(reg.sweep(100) == 0);
+    ViewCreate rv;
+    rv.kind = 1; // RTV
+    ITextureView* rtv = reg.create_view(t, rv);
+    REQUIRE(rtv);
+    NativeViewInfo vi;
+    REQUIRE(reg.view_info(rtv, vi));
+    CHECK(vi.kind == 1);
+    CHECK(vi.texture == t);
+    CHECK(vi.format == std::uint32_t(DXGI_FORMAT_R16G16B16A16_FLOAT));
+    CHECK(vi.dimension == 4); // D3D11_RTV_DIMENSION_TEXTURE2D
+
+    // глубина typeless + DSV/SRV с типизированными форматами (как CRT::create)
+    TextureCreate z;
+    z.dimension = 2;
+    z.width = 64;
+    z.height = 32;
+    z.dxgi_format = int(DXGI_FORMAT_R24G8_TYPELESS);
+    z.bind = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_DEPTH_STENCIL;
+    ITexture* zt = reg.create(z, "test depth");
+    REQUIRE(zt);
+    ViewCreate dv;
+    dv.kind = 2;
+    dv.dxgi_format = int(DXGI_FORMAT_D24_UNORM_S8_UINT);
+    ITextureView* dsv = reg.create_view(zt, dv);
+    REQUIRE(dsv);
+    REQUIRE(reg.view_info(dsv, vi));
+    CHECK(vi.kind == 2);
+    CHECK(vi.format == std::uint32_t(DXGI_FORMAT_D24_UNORM_S8_UINT));
+    CHECK(vi.dimension == 3); // D3D11_DSV_DIMENSION_TEXTURE2D
+
+    // тождества для проходов DG и PSO
+    CHECK(reg.find(t) == t);
+    CHECK(reg.find_view(rtv) == rtv);
+    CHECK(reg.stats().created == 2);
+    CHECK(reg.stats().views == 2);
+
+    dsv->Release();
+    zt->Release();
+    rtv->Release();
     t->Release();
-    CHECK(reg.sweep(100) == 0);
-    CHECK(reg.stats().alive == 1);
-
-    // движок: SRV есть, своих ссылок на текстуру нет - текстура жива (держит вид)
-    ID3D11ShaderResourceView* srv = nullptr;
-    REQUIRE(SUCCEEDED(w.device->CreateShaderResourceView(t, nullptr, &srv)));
-    t->Release();
-    reg.sweep(100);
-    settle(w);
-    CHECK_FALSE(gone);
-    // и вида нет - после прохода нет ни обёртки, ни текстуры
-    srv->Release();
-    reg.sweep(100);
-    settle(w);
-    CHECK(gone);
-    CHECK(reg.stats().alive == 0);
-    CHECK(reg.find(t) == nullptr);
-}
-
-TEST_CASE("render device: DG texture sweep walks the registry in parts; clear() keeps engine textures (net424)")
-{
-    Warp w;
-    if (!w)
-        return;
-    Attached dg(w);
-    REQUIRE(dg);
-    TextureRegistry reg(dg.device);
-    constexpr int count = 100;
-    ID3D11Texture2D* tex[count]{};
-    bool gone[count]{};
-    for (int i = 0; i < count; ++i)
-    {
-        tex[i] = make_file_texture(w, 0xff000000u | std::uint32_t(i));
-        REQUIRE(tex[i]);
-        attach_probe(tex[i], &gone[i]);
-        REQUIRE(reg.wrap(tex[i]));
-    }
-    CHECK(reg.sweep_budget() == 32);
-    // движок отпускает чётные (выгрузка уровня)
-    for (int i = 0; i < count; i += 2)
-        tex[i]->Release();
-    std::uint32_t dropped = 0;
-    dropped += reg.sweep(32);
-    CHECK(reg.stats().checked == 32);
-    for (int pass = 0; pass < 4; ++pass)
-        dropped += reg.sweep(32);
-    CHECK(dropped == count / 2);
-    CHECK(reg.stats().alive == count / 2);
-    settle(w);
-    bool even_gone = true, odd_alive = true;
-    for (int i = 0; i < count; ++i)
-    {
-        if (i % 2)
-            odd_alive = odd_alive && !gone[i];
-        else
-            even_gone = even_gone && gone[i];
-    }
-    CHECK(even_gone);
-    CHECK(odd_alive);
-
-    // конец устройства раньше текстур: обёртки сняты, текстуры живут у движка, потом уходят как обычно
-    CHECK(reg.clear() == count / 2);
-    settle(w);
-    bool still_alive = true;
-    for (int i = 1; i < count; i += 2)
-        still_alive = still_alive && !gone[i];
-    CHECK(still_alive);
-    for (int i = 1; i < count; i += 2)
-        CHECK(tex[i]->Release() == 0);
-    settle(w);
-    bool all_gone = true;
-    for (bool g : gone)
-        all_gone = all_gone && g;
-    CHECK(all_gone);
-}
-
-// ---- net425 (DG фаза 2.2 (в)): цели и свои текстуры рендера в обёртках Diligent ----
-namespace
-{
-// Как CRT::create (dx11SH_RT.cpp): цель или глубина, слои, MSAA, UAV
-ID3D11Texture2D* make_target_texture(const Warp& w, DXGI_FORMAT format, UINT bind, UINT slices = 1, UINT samples = 1)
-{
-    D3D11_TEXTURE2D_DESC d{};
-    d.Width = d.Height = 8;
-    d.MipLevels = 1;
-    d.ArraySize = slices;
-    d.Format = format;
-    d.SampleDesc.Count = samples;
-    d.Usage = D3D11_USAGE_DEFAULT;
-    d.BindFlags = bind;
-    ID3D11Texture2D* t = nullptr;
-    if (FAILED(w.device->CreateTexture2D(&d, nullptr, &t)))
-        return nullptr;
-    return t;
-}
-} // namespace
-
-TEST_CASE("render device: DG registry wraps render targets and depth like CRT::create (net425)")
-{
-    Warp w;
-    if (!w)
-        return;
-    Attached dg(w);
-    REQUIRE(dg);
-    TextureRegistry reg(dg.device);
-
-    struct Kind
-    {
-        const char* name;
-        DXGI_FORMAT format;
-        UINT bind;
-        UINT slices, samples;
-        TEXTURE_VIEW_TYPE view; // вид по умолчанию, который должен быть у Diligent
-        TEXTURE_FORMAT expect;
-        // Diligent не делает видов по умолчанию для R32/R16_TYPELESS (глубина это или цвет - не угадать,
-        // TextureBase::CreateDefaultViews): такие виды - явно, с форматом (шаг (д)); UNKNOWN - виды по умолчанию есть
-        TEXTURE_FORMAT explicit_view{ TEX_FORMAT_UNKNOWN };
-        TEXTURE_FORMAT explicit_srv{ TEX_FORMAT_UNKNOWN };
-    };
-
-    const Kind kinds[] = {
-        { "rt rgba16f", DXGI_FORMAT_R16G16B16A16_FLOAT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_RENDER_TARGET,
-         TEX_FORMAT_RGBA16_FLOAT },
-        { "depth r24g8 typeless", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_DEPTH_STENCIL,
-         TEX_FORMAT_R24G8_TYPELESS },
-        { "shadow cascades r32 typeless x4", DXGI_FORMAT_R32_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 4, 1, TEXTURE_VIEW_DEPTH_STENCIL,
-         TEX_FORMAT_R32_TYPELESS, TEX_FORMAT_D32_FLOAT, TEX_FORMAT_R32_FLOAT },
-        { "depth r16 typeless", DXGI_FORMAT_R16_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 1, TEXTURE_VIEW_DEPTH_STENCIL,
-         TEX_FORMAT_R16_TYPELESS, TEX_FORMAT_D16_UNORM, TEX_FORMAT_R16_UNORM },
-        { "rt msaa x4", DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 1, 4, TEXTURE_VIEW_RENDER_TARGET,
-         TEX_FORMAT_RGBA8_UNORM },
-        { "depth msaa x4", DXGI_FORMAT_R24G8_TYPELESS, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 1, 4, TEXTURE_VIEW_DEPTH_STENCIL,
-         TEX_FORMAT_R24G8_TYPELESS },
-        { "rt uav", DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 1, 1,
-         TEXTURE_VIEW_UNORDERED_ACCESS, TEX_FORMAT_RGBA8_UNORM },
-    };
-    for (const Kind& k : kinds)
-    {
-        INFO(std::string(k.name));
-        ID3D11Texture2D* t = make_target_texture(w, k.format, k.bind, k.slices, k.samples);
-        if (!t)
-        {
-            MESSAGE(k.name << ": WARP can't create - skipped");
-            continue;
-        }
-        CHECK(reg.wrap(t));
-        ITexture* d = reg.find(t);
-        REQUIRE(d);
-        CHECK(d->GetDesc().Format == k.expect);
-        CHECK(d->GetDesc().ArraySize == k.slices);
-        CHECK(d->GetDesc().SampleCount == k.samples);
-        if (k.explicit_view == TEX_FORMAT_UNKNOWN)
-        {
-            CHECK(d->GetDefaultView(k.view) != nullptr);
-            if (k.bind & D3D11_BIND_SHADER_RESOURCE)
-                CHECK(d->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) != nullptr);
-        }
-        else
-        {
-            CHECK(d->GetDefaultView(k.view) == nullptr);
-            // вид глубины и вид чтения - явно, как понадобится шагу (д)
-            TextureViewDesc vd;
-            vd.ViewType = k.view;
-            vd.Format = k.explicit_view;
-            RefCntAutoPtr<ITextureView> v;
-            d->CreateView(vd, &v);
-            CHECK(v != nullptr);
-            TextureViewDesc sd;
-            sd.ViewType = TEXTURE_VIEW_SHADER_RESOURCE;
-            sd.Format = k.explicit_srv;
-            RefCntAutoPtr<ITextureView> srv;
-            d->CreateView(sd, &srv);
-            CHECK(srv != nullptr);
-        }
-        t->Release();
-    }
-    CHECK(reg.stats().failed == 0);
-    // все отпущены движком - полный проход (как при сносе устройства) снимает всё
-    reg.sweep(2 * reg.stats().alive + 1);
-    CHECK(reg.stats().alive == 0);
-}
-
-TEST_CASE("render device: DG forget() drops the wrapper at once, the engine keeps its texture (net425)")
-{
-    Warp w;
-    if (!w)
-        return;
-    Attached dg(w);
-    REQUIRE(dg);
-    TextureRegistry reg(dg.device);
-    ID3D11Texture2D* t = make_target_texture(w, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
-    REQUIRE(t);
-    bool gone = false;
-    attach_probe(t, &gone);
-    REQUIRE(reg.wrap(t));
-    // CRT::destroy: обёртку - сразу, текстура пока у движка
-    CHECK(reg.forget(t));
-    CHECK_FALSE(reg.forget(t));
-    CHECK(reg.find(t) == nullptr);
-    CHECK(reg.stats().alive == 0);
-    CHECK(reg.stats().forgotten == 1);
-    settle(w);
-    CHECK_FALSE(gone);
-    // движок отпускает - текстура уходит без прохода
-    CHECK(t->Release() == 0);
-    settle(w);
-    CHECK(gone);
-    // forget() посреди реестра: проход после него не спотыкается
-    ID3D11Texture2D* many[5]{};
-    for (ID3D11Texture2D*& m : many)
-    {
-        m = make_target_texture(w, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_BIND_RENDER_TARGET);
-        REQUIRE(m);
-        REQUIRE(reg.wrap(m));
-    }
-    reg.sweep(2);
-    CHECK(reg.forget(many[1]));
-    CHECK(reg.sweep(100) == 0);
-    CHECK(reg.stats().alive == 4);
-    for (ID3D11Texture2D* m : many)
-        m->Release();
-    reg.sweep(100);
-    CHECK(reg.stats().alive == 0);
 }
 
 #endif // _WIN32

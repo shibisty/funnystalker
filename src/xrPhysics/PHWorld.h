@@ -95,7 +95,7 @@ public:
     void AddRecentlyDisabled(CPHObject* object);
     void RemoveFromRecentlyDisabled(PH_OBJECT_I i);
     void RemoveObject(PH_OBJECT_I i);
-    void RemoveUpdateObject(PH_UPDATE_OBJECT_I i);
+    void RemoveUpdateObject(CPHUpdateObject* object); // net854: итератор - в PHWorld.cpp (Mixed: LNK2019 в PHObject.obj)
     void SetStep(float s);
     void Destroy();
     IC float FrameTime(bool frame_mark) { return b_frame_mark == frame_mark ? m_frame_time : m_previous_frame_time; }

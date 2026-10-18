@@ -14,7 +14,9 @@ void CBackend::OnFrameEnd()
 {
     if (!GEnv.isDedicatedServer)
     {
-#if defined(USE_DX11)
+#if defined(USE_DX11) && defined(XR_RENDER_DG)
+        xray::render::dg::context_clear(HW.get_context(CHW::IMM_CTX_ID)); // net846
+#elif defined(USE_DX11)
         HW.get_context(CHW::IMM_CTX_ID)->ClearState();
 #endif
         Invalidate();
@@ -52,6 +54,10 @@ void CBackend::Invalidate()
     pRT[2] = 0;
     pRT[3] = 0;
     pZB = 0;
+#if defined(USE_DX11)
+    m_pso_rt_dirty = true; // net822; net824: поле только у D3D11 (GL не собирался)
+    m_pipe_dirty = true; // net833
+#endif
 #if defined(USE_OGL)
     pFB = 0;
     pp = 0;
@@ -348,7 +354,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_ps[_last_ps] = nullptr;
 #if defined(USE_DX11)
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         // HW.pDevice->PSSetShaderResources(_last_ps, 1, &pRes);
         SRVSManager.SetPSResource(_last_ps, pRes);
 #elif defined(USE_OGL)
@@ -371,7 +377,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_vs[_last_vs] = nullptr;
 #if defined(USE_DX11)
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         // HW.pDevice->VSSetShaderResources(_last_vs, 1, &pRes);
         SRVSManager.SetVSResource(_last_vs, pRes);
 #elif defined(USE_OGL)
@@ -396,7 +402,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_gs[_last_gs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         // HW.pDevice->GSSetShaderResources(_last_gs, 1, &pRes);
         SRVSManager.SetGSResource(_last_gs, pRes);
     }
@@ -408,7 +414,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_hs[_last_hs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         SRVSManager.SetHSResource(_last_hs, pRes);
     }
     for (++_last_ds; _last_ds < CTexture::mtMaxDomainShaderTextures; _last_ds++)
@@ -419,7 +425,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_ds[_last_ds] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         SRVSManager.SetDSResource(_last_ds, pRes);
     }
     for (++_last_cs; _last_cs < CTexture::mtMaxComputeShaderTextures; _last_cs++)
@@ -430,7 +436,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_cs[_last_cs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        rhi::SRV* pRes = 0;
         SRVSManager.SetCSResource(_last_cs, pRes);
     }
 #endif // USE_DX11
@@ -461,7 +467,7 @@ void CBackend::OnDeviceCreate()
 {
     ZoneScoped;
 
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG) // net846: в модуле DG метки - через слой DG
     HW.get_context(context_id)->QueryInterface(__uuidof(ID3DUserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
 #endif
 
@@ -478,11 +484,26 @@ void CBackend::OnDeviceDestroy()
     DestroyDebugDraw();
 
 #if defined(USE_DX11)
+    // net855: последние привязанные константные буферы ($Globals, dynamic_transforms, static_globals) держались
+    // ref_cbuffer'ами каждого контекста до сноса устройства - 30 буферов "живы при сносе" (6 контекстов x 5)
+    for (int i = 0; i < MaxCBuffers; ++i)
+    {
+        m_aPixelConstants[i] = 0;
+        m_aVertexConstants[i] = 0;
+        m_aGeometryConstants[i] = 0;
+        m_aHullConstants[i] = 0;
+        m_aDomainConstants[i] = 0;
+        m_aComputeConstants[i] = 0;
+    }
+    ctable = nullptr;
+#endif
+
+#if defined(USE_DX11)
     //  Destroy state managers
     StateManager.Reset();
 #endif
 
-#if defined(USE_DX11)
+#if defined(USE_DX11) && !defined(XR_RENDER_DG)
     _RELEASE(pAnnotation);
 #endif
 }

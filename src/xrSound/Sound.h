@@ -55,6 +55,8 @@ XRSOUND_API extern int psSoundVoices;
 // net203 (S5): среда слушателя по геометрии уровня (probe), где нет
 // level.snd_env: snd_env_probe 1 - вкл (по умолчанию), 0 - выкл.
 XRSOUND_API extern int psSoundEnvProbe;
+XRSOUND_API extern int psSoundAsyncLoad; // net930: snd_async_load - разовые звуки грузятся на фоне
+XRSOUND_API extern int psSoundAsyncLate; // net930: snd_async_late, мс
 // net203b: громкость реверба среды поверх пресета, дБ (snd_env_gain, 0 - как
 // в библиотеке сред). Пресеты ТЧ снаружи почти беззвучны (замер OpenAL Soft:
 // open_space -32 дБ, yard -35 дБ мокрого сигнала к импульсу).
@@ -338,6 +340,7 @@ struct SoundCensus
     u32 targets{}, targets_busy_max{}, emitters_max{};
     u32 updates{};
     u64 update_us{}, update_us_max{};
+    u32 async_created{}, async_waiting{}, async_played{}, async_late{}; // net930
 };
 XRSOUND_API SoundCensus& sound_census();
 #if XR_DIAG

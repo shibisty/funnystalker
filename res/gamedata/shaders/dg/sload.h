@@ -81,7 +81,11 @@ float4 tbase( float2 tc )
 static const float fParallaxStartFade = 8.0f;
 static const float fParallaxStopFade = 12.0f;
 
-void UpdateTC( inout p_bumped I)
+// net825 (dg_plan §3.20): POM. dg_pom: x - качество (0 - прежний крутой параллакс, 1..3 - POM), y - множитель
+// глубины (r_pom_scale), z - дальность (м, r_pom_distance), w - не используется
+uniform float4 dg_pom;
+
+void UpdateTC_legacy( inout p_bumped I)
 {
 	if (I.position.z < fParallaxStopFade)
 	{
@@ -138,13 +142,103 @@ void UpdateTC( inout p_bumped I)
 		float2	vTexCoord = I.tcdh + vParallaxOffset;
 	
 		//	Output the result
-		I.tcdh = vTexCoord;
+		I.tcdh.xy = vTexCoord;
 
 #if defined(USE_TDETAIL) && defined(USE_STEEPPARALLAX)
-		I.tcdbump = vTexCoord * dt_params;
+		I.tcdbump = vTexCoord * DG_DT(dt_params);
 #endif
 	}
 
+}
+
+
+// net825: POM - высоты по SampleGrad (производные исходных координат: без ряби вдали), цикл с ранним выходом,
+// шагов по углу и качеству, глубина x r_pom_scale, затухание по дальности и уровню мипа; вблизи (качество >= 2) -
+// уточнение пересечения делением отрезка пополам (Relief)
+void UpdateTC( inout p_bumped I)
+{
+	const float quality = dg_pom.x;
+	if (quality < 0.5)
+	{
+		UpdateTC_legacy(I);
+		return;
+	}
+	const float far_m = max(dg_pom.z, 1.0);
+	const float depth = I.position.z;
+	if (depth >= far_m)
+		return;
+
+	const float2 tc0 = I.tcdh.xy;
+	const float2 dx = ddx(tc0);
+	const float2 dy = ddy(tc0);
+
+	// уровень мипа карты высот: дальше ~3 - рельеф меньше пикселя, не тратим шаги
+	float tw, th;
+	s_bumpX.GetDimensions(tw, th);
+	const float2 px = max(abs(dx), abs(dy)) * float2(tw, th);
+	const float lod = log2(max(max(px.x, px.y), 1e-4));
+	const float fade = saturate((far_m - depth) / (0.33 * far_m)) * saturate(3.5 - lod);
+	if (fade <= 0.0)
+		return;
+
+	float3 eye = mul(float3x3(I.M1.x, I.M2.x, I.M3.x,
+							  I.M1.y, I.M2.y, I.M3.y,
+							  I.M1.z, I.M2.z, I.M3.z), -I.position.xyz);
+	eye = normalize(eye);
+
+	// смещение: как у прежнего (0.013 x 1.2) при взгляде в лоб, к скользящему углу - больше, но ограничено
+	const float scale = 0.0156 * max(dg_pom.y, 0.0);
+	const float2 vDelta = -eye.xy / max(eye.z * 0.65 + 0.35, 0.35) * scale * fade;
+
+	const float maxS = quality >= 2.5 ? 64.0 : (quality >= 1.5 ? 40.0 : 24.0);
+	const float minS = quality >= 2.5 ? 16.0 : (quality >= 1.5 ? 12.0 : 8.0);
+	const float steps = clamp(round(lerp(maxS, minS, saturate(eye.z)) * lerp(0.5, 1.0, fade)), 4.0, 64.0);
+	const float stepSize = 1.0 / steps;
+	const float2 tcStep = vDelta * stepSize;
+
+	float2 tc = tc0;
+	float bound = 1.0;
+	float h = s_bumpX.SampleGrad(smp_base, tc, dx, dy).a;
+	float prevH = h;
+	float2 prevTc = tc;
+	[loop] for (int i = 0; i < 64; ++i)
+	{
+		if (h >= bound || i >= (int)steps)
+			break;
+		prevTc = tc;
+		prevH = h;
+		tc += tcStep;
+		bound -= stepSize;
+		h = s_bumpX.SampleGrad(smp_base, tc, dx, dy).a;
+	}
+
+	// пересечение между прошлым и текущим шагом (POM: линейно по разнице высоты и луча)
+	const float prevBound = bound + stepSize;
+	const float d1 = h - bound;			// >= 0 - под поверхностью
+	const float d0 = prevH - prevBound;	// < 0 - над
+	float t = saturate(d0 / min(d0 - d1, -1e-5));
+	float2 hit = lerp(prevTc, tc, t);
+
+	// Relief: вблизи - 4 деления пополам вокруг найденного
+	if (quality >= 1.5 && lod < 1.5)
+	{
+		float2 a = prevTc, b = tc;
+		float ba = prevBound, bb = bound;
+		[unroll] for (int k = 0; k < 4; ++k)
+		{
+			const float2 m = 0.5 * (a + b);
+			const float bm = 0.5 * (ba + bb);
+			const float hm = s_bumpX.SampleGrad(smp_base, m, dx, dy).a;
+			if (hm >= bm) { b = m; bb = bm; }
+			else { a = m; ba = bm; }
+		}
+		hit = 0.5 * (a + b);
+	}
+
+	I.tcdh.xy = hit;
+#if defined(USE_TDETAIL)
+	I.tcdbump = hit * DG_DT(dt_params);
+#endif
 }
 
 #elif	defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
