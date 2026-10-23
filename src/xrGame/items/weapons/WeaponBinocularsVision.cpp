@@ -289,6 +289,18 @@ void CBinocularsVision::Draw()
         (*it)->Draw();
 }
 
+void CBinocularsVision::RmlWindows(xr_vector<CUIWindow*>& out)
+{
+    for (SBinocVisibleObj* o : m_active_objects)
+        if (!o->m_flags.test(flVisObjNotValid))
+        {
+            out.push_back(&o->m_lt);
+            out.push_back(&o->m_lb);
+            out.push_back(&o->m_rt);
+            out.push_back(&o->m_rb);
+        }
+}
+
 void CBinocularsVision::Load(const shared_str& section)
 {
     m_rotating_speed = pSettings->r_float(section, "vis_frame_speed");

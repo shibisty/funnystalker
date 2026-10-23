@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "ui/rml_game.h" // net971
 #include "effects/event_particles.h" // net409
 #include "effects/world_fire.h" // net412
 #include "effects/EffectorBobbing.h" // net461
@@ -2402,6 +2403,9 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "g_backrun", &psActorFlags, AF_RUN_BACKWARD);
     CMD3(CCC_Mask, "g_actor_body", &psActorFlags, AF_FIRST_PERSON_BODY); // net451
     CMD4(CCC_Float, "g_actor_body_shift", &g_actor_body_shift, -0.3f, 1.f); // net451, net462: шире
+    // net991: переключатели ui_rml_menu/hud/pda/talk/inventory/trade/msgbox/loading сняты - перехода в старый интерфейс
+    // нет (старые окна показываются, только если рендер не рисует RmlUi: GL, -noui_rml - до U7.3)
+    CMD4(CCC_Integer, "ui_rml_lua", &rml_game::g_ui_rml_lua, 0, 1); // net988 (U6.3): окна Lua с портом на JS
     CMD4(CCC_Integer, "g_actor_body_show", &g_actor_body_show, 0, 100); // net462: % тела снизу вверх
     CMD4(CCC_Integer, "alife_freecam", &g_alife_freecam, 0, 1); // net492: свободная камера SDK - якорь A-Life
     CMD4(CCC_Float, "g_actor_body_upright", &g_actor_body_upright, 0.f, 1.f); // net462: корпус прямо
@@ -2585,6 +2589,9 @@ void CCC_RegisterCommands()
     // net248 (P4.1): актёр на Jolt CharacterVirtual с правилами Source
     // net740 (P9.3): ph_actor_move, ph_npc_move, ph_car_jolt убраны - только Jolt
     CMD4(CCC_Float, "ph_mv_accel", &ph_console::ph_mv_accel, 0.f, 50.f);
+    CMD4(CCC_Integer, "g_ocean", &xrOcean::on, 0, 1); // net957: мировой океан (тест) - вкл
+    CMD4(CCC_Float, "g_ocean_level", &xrOcean::level, -500.f, 500.f); // высота поверхности, м
+    CMD4(CCC_Float, "g_ocean_buoyancy", &xrOcean::buoyancy, 0.f, 10.f); // плавучесть (x 1000 / плотность)
     CMD4(CCC_Float, "ph_mv_friction", &ph_console::ph_mv_friction, 0.f, 50.f);
     CMD4(CCC_Float, "ph_mv_stopspeed", &ph_console::ph_mv_stopspeed, 0.f, 10.f);
     CMD4(CCC_Float, "ph_mv_airaccel", &ph_console::ph_mv_airaccel, 0.f, 200.f);

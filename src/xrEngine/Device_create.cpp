@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
+#include "IUserInterface.h" // net965 (U2), net990
 #include "xrCDB/xrXRC.h"
 
 void CRenderDevice::SetupStates()
@@ -56,6 +57,8 @@ void CRenderDevice::Create()
     GEnv.Render->OnDeviceCreate(fname);
     m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
     m_imgui_render->OnDeviceCreate(GetImGuiContext());
+    if (g_pUserInterface)
+        g_pUserInterface->OnDeviceCreate(); // net965 (U2)
     Statistic->OnDeviceCreate();
     dwFrame = 0;
 }
@@ -85,6 +88,8 @@ void CRenderDevice::RendererDrop()
         GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);
         m_imgui_render = nullptr;
     }
+    if (g_pUserInterface)
+        g_pUserInterface->OnDeviceDestroy(); // net965 (U2): фабрика текущего рендера
 
     Statistic->OnDeviceDestroy();
     GEnv.Render->OnDeviceDestroy(false);
@@ -118,6 +123,8 @@ void CRenderDevice::RendererBringup()
     // dropped the main viewport's platform data; without it the first
     // NewFrame() dereferences null in Platform_GetWindowMinimized.
     ImGuiRegisterMainViewport();
+    if (g_pUserInterface)
+        g_pUserInterface->OnDeviceCreate(); // net965 (U2): xrUI пересоздаст сетки и картинки у нового рендера
 
     Statistic->OnDeviceCreate();
 }

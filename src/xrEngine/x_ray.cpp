@@ -15,7 +15,9 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrNetServer/NET_AuthCheck.h"
-#include "xrUI/xrUI.h" // net747 (U1): новый интерфейс
+#include "IUserInterface.h" // net990 (U7.0): интерфейс - в xrUICore, движок зовёт его через контракт
+
+ENGINE_API IUserInterface* g_pUserInterface = nullptr; // net990: ставит модуль игры
 
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
@@ -319,8 +321,8 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererMo
 
     // net747 (U1, doc/ui_plan.md): новый интерфейс (RmlUi + QuickJS-ng) - только у клиента;
     // сервер (-headless) его не поднимает, -noui_rml выключает. Пока без отрисовки (U2).
-    if (!GEnv.isDedicatedServer && !g_headless)
-        xray::ui::Initialize();
+    if (!GEnv.isDedicatedServer && !g_headless && g_pUserInterface)
+        g_pUserInterface->Initialize(); // net990: xrUICore (модуль игры поставил указатель в Engine.Initialize)
 
     // ...command line for auto start
     pcstr startArgs = strstr(Core.Params, "-start ");
@@ -388,7 +390,8 @@ CApplication::~CApplication()
 
     Device.CleanupVideoModes();
     Device.DestroyImGui();
-    xray::ui::Shutdown(); // net747 (U1)
+    if (g_pUserInterface)
+        g_pUserInterface->Shutdown(); // net747 (U1), net990
     Engine.Sound.Destroy();
 
     Device.Destroy();

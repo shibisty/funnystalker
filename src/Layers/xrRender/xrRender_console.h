@@ -360,6 +360,8 @@ extern ECORE_API float ps_dg_render_scale; // net444
 extern ECORE_API int ps_dg_dlss_preset; // net443
 extern ECORE_API int ps_dg_dlss_jitter; // net443
 extern ECORE_API int ps_dg_dlss_mode; // net445
+extern ECORE_API float ps_dg_dlss_mip; // net959
+extern ECORE_API bool dg_mip_bias_dlss; // net959
 extern ECORE_API int ps_dg_gtao; // net448
 extern ECORE_API float ps_dg_gtao_radius; // net448
 extern ECORE_API float ps_dg_gtao_power; // net448

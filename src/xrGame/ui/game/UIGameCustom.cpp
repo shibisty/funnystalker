@@ -16,6 +16,7 @@
 #include "game/game_cl_base.h"
 
 #include "ui/UICellItem.h" //Alundaio
+#include "ui/rml_game.h" // net975 (U5.3): HUD на новом интерфейсе
 //#include "script_game_object.h" //Alundaio
 
 EGameIDs ParseStringToGameType(const char* str);
@@ -60,6 +61,7 @@ void CUIGameCustom::OnUIReset()
 void CUIGameCustom::OnFrame()
 {
     CDialogHolder::OnFrame();
+    rml_game::game_frame(); // net977: отложенные действия нового интерфейса
     for (auto item : CustomStatics)
         item->Update();
     auto comparer = [](
@@ -84,8 +86,13 @@ void CUIGameCustom::OnFrame()
 
 void CUIGameCustom::Render()
 {
+    rml_game::hud_frame(); // net975
+    // net989 (U7.1): надписи и картинки HUD (custom statics), сетка прицела и рамки бинокля при новом HUD рисует он
+    // (зеркало окон, rml_game::statics_frame)
+    const bool rml = rml_game::hud_enabled();
     for (StaticDrawableWrapper* item : CustomStatics)
-        item->Draw();
+        if (!rml)
+            item->Draw();
     Window->Draw();
     CEntity* pEntity = smart_cast<CEntity*>(Level().CurrentEntity());
     if (pEntity)
@@ -99,7 +106,7 @@ void CUIGameCustom::Render()
             for (u16 slot = inventory.FirstSlot(); slot <= lastSlot; slot++)
             {
                 CInventoryItem* item = inventory.ItemFromSlot(slot);
-                if (item && item->render_item_ui_query())
+                if (item && item->render_item_ui_query() && !rml)
                     item->render_item_ui();
             }
         }
@@ -245,6 +252,7 @@ void CUIGameCustom::HidePdaMenu()
 void CUIGameCustom::SetClGame(game_cl_GameState* gameState) { gameState->SetGameUI(this); }
 void CUIGameCustom::UnLoad()
 {
+    rml_game::hud_close(); // net975
     xr_delete(MsgConfig);
     xr_delete(ActorMenu);
     xr_delete(PdaMenu);

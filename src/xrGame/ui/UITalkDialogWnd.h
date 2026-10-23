@@ -71,6 +71,30 @@ public:
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
+    // net978 (U5.5): разговор на новом интерфейсе. Окно ведёт ту же логику (списки, кнопки), а копию показа держит
+    // здесь - для модели talk; рисует новый интерфейс, если включён (ui_rml_talk 1).
+    struct RmlQuestion
+    {
+        shared_str value, text;
+        bool finalizer{};
+    };
+    struct RmlLine
+    {
+        shared_str name, text, icon;
+        Frect rect{};
+        bool has_rect{}, actor{}, iconed{};
+    };
+    xr_vector<RmlQuestion> m_rml_questions;
+    xr_vector<RmlLine> m_rml_answers;
+    shared_str m_rml_our_name, m_rml_others_name;
+    bool m_rml_osoznanie{}, m_rml_trade{}, m_rml_exit{true};
+    bool m_rml{}; // показан новым интерфейсом
+
+    void Draw() override;
+    void RmlSay(pcstr value); // как клик по вопросу
+    void RmlTrade();          // торговля/апгрейд
+    void RmlExit();           // кнопка «Выход»
+
 private:
     // List of questions we can ask the character
     CUIScrollView* UIQuestionsList;

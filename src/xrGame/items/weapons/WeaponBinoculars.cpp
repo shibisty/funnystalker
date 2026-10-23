@@ -92,6 +92,12 @@ bool CWeaponBinoculars::render_item_ui_query()
     return b_is_active_item && H_Parent() && IsZoomed() && !IsRotatingToZoom() && m_binoc_vision;
 }
 
+void CWeaponBinoculars::rml_item_ui(xr_vector<CUIWindow*>& out) // net989
+{
+    m_binoc_vision->RmlWindows(out);
+    inherited::rml_item_ui(out);
+}
+
 void CWeaponBinoculars::render_item_ui()
 {
     m_binoc_vision->Draw();
@@ -104,7 +110,13 @@ void GetZoomData(const float scope_factor, float& delta, float& min_zoom_factor)
     float min_zoom_k = 0.3f;
     float zoom_step_count = 3.0f;
     float delta_factor_total = def_fov - scope_factor;
-    VERIFY(delta_factor_total > 0);
+    // net972: fov не больше зума прицела (fov 5 записали сломанные настройки net971) - не падать: шагов зума нет
+    if (delta_factor_total <= 0.f)
+    {
+        min_zoom_factor = scope_factor;
+        delta = 0.f;
+        return;
+    }
     min_zoom_factor = def_fov - delta_factor_total * min_zoom_k;
     delta = (delta_factor_total * (1 - min_zoom_k)) / zoom_step_count;
 }

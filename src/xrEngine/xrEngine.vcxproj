@@ -32,6 +32,7 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="IUserInterface.h" />
     <ClInclude Include="AccessibilityShortcuts.hpp" />
     <ClInclude Include="CameraBase.h" />
     <ClInclude Include="CameraDefs.h" />
@@ -215,10 +216,6 @@
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrParticles\xrParticles.vcxproj">
       <Project>{94a1c366-3d19-48e6-8170-4adc2e70df97}</Project>
-    </ProjectReference>
-    <ProjectReference Include="$(SolutionDir)xrUI\xrUI.vcxproj">
-      <!-- net747 (U1): новый интерфейс -->
-      <Project>{c9dcba21-3003-428c-b677-6e099e660cca}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)xrSound\xrSound.vcxproj">
       <Project>{ccca7859-eb86-493e-9b53-c4235f45b3c5}</Project>

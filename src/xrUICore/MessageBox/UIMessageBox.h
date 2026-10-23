@@ -45,6 +45,17 @@ public:
 
     void OnYesOk();
 
+    // net973 (U5.1): окно показывает новый интерфейс (xrUI), а логика остаётся здесь - те же сообщения
+    // MESSAGE_BOX_*_CLICKED тем же получателям. Кнопка: 0 - да/ок, 1 - нет, 2 - отмена, 3 - копировать.
+    enum E_BUTTON { BUTTON_YES_OK, BUTTON_NO, BUTTON_CANCEL, BUTTON_COPY, BUTTON_COUNT };
+    pcstr ButtonText(int button) const; // nullptr - кнопки нет
+    void PressButton(int button);
+    // поля ввода: 0 - адрес, 1 - пароль, 2 - пароль пользователя, 3 - ссылка (копирование); nullptr - поля нет
+    enum E_FIELD { FIELD_HOST, FIELD_PASSWORD, FIELD_USER_PASSWORD, FIELD_URL, FIELD_COUNT };
+    pcstr FieldCaption(int field) const;
+    pcstr FieldText(int field) const;
+    void SetFieldText(int field, pcstr text);
+
     pcstr GetDebugType() override { return "CUIMessageBox"; }
 
 protected:

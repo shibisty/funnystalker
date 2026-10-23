@@ -457,6 +457,7 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
         default:
             // net765 (E3): что делали все потоки перед ошибкой - в лог (полный самописец - вложением отчёта)
             xray::flight::DumpToLog(60);
+            FlushLog(); // net974: дальше может не быть возможности дописать лог
             xray::crash::OnFatal(assertionInfo); // net755: текст ошибки - в отчёт Crashpad этого же падения
 #ifdef USE_BUG_TRAP
             if (!xray::crash::Active())

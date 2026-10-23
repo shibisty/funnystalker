@@ -1,0 +1,63 @@
+<rml>
+<head>
+    <title>Сон</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <style>
+        .box { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 640dp; height: 330dp;
+               padding: 22dp 26dp; background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; }
+        h1 { color: #f2c14e; margin-bottom: 14dp; }
+        .row { display: flex; flex-direction: row; align-items: center; margin-top: 10dp; }
+        input.range { flex: 1 1 0; height: 22dp; nav: auto; }
+        input.range slidertrack { height: 4dp; margin-top: 9dp; background-color: #3d4035; }
+        input.range sliderbar { width: 16dp; height: 22dp; background-color: #c9c5b8; border-radius: 3dp; }
+        input.range sliderbar:hover, input.range:focus-visible sliderbar { background-color: #f2c14e; }
+        input.range sliderarrowdec, input.range sliderarrowinc { width: 0; }
+        .hours { flex: 0 0 110dp; text-align: right; color: #f2c14e; font-size: 22dp; }
+        .wake { margin-top: 14dp; color: #b9b5aa; }
+        .warn { color: #ff8a6a; line-height: 24dp; }
+        .bar { display: flex; flex-direction: row; justify-content: flex-end; margin-top: 26dp; }
+        .bar button { margin: 0 0 0 10dp; min-width: 120dp; text-align: center; }
+    </style>
+    <!-- net988 (U6.3): окно сна - порт ui_sleep_dialog.script. Логика сна - в Lua (rml_bridge.sleep_go/sleep_cancel,
+         как OnButtonSleep/OnButtonCancel), часы и предупреждения - модель sleep. -->
+    <script>
+        const sl = ui.game.model('sleep', {
+            hours: 1, label: '', wake: '',
+            setHours(ev) { const v = Number(ev.value || (ev.params && ev.params.value)); if (v >= 1 && v <= 24) { sl.hours = Math.round(v); upd(sl); } },
+            go() { ui.game.act('lua.call', { fn: 'rml_bridge.sleep_go', arg: String(sl.hours) }); document.close(); },
+            cancel() { ui.game.act('lua.call', { fn: 'rml_bridge.sleep_cancel', arg: '' }); document.close(); },
+        }, (m) => upd(m));
+        function upd(m) {
+            const h = (m.hour + m.hours) % 24;
+            const word = (n) => (n % 10 === 1 && n % 100 !== 11) ? 'час' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'часа' : 'часов';
+            m.label = m.hours + ' ' + word(m.hours);
+            m.wake = 'Проснуться в ' + String(h).padStart(2, '0') + ':' + String(m.minute).padStart(2, '0');
+        }
+        window.sl = sl;
+    </script>
+</head>
+<body data-escape="sl.cancel()">
+    <div class="backdrop"></div>
+    <div class="box" data-model="sleep">
+        <h1>Сон</h1>
+        <div data-if="bleeding || radiation">
+            <div class="warn" data-if="bleeding &amp;&amp; radiation">Нельзя спать: кровотечение и облучение.</div>
+            <div class="warn" data-if="bleeding &amp;&amp; !radiation">Нельзя спать: кровотечение. Перевяжите рану.</div>
+            <div class="warn" data-if="!bleeding &amp;&amp; radiation">Нельзя спать: облучение. Выведите радиацию.</div>
+            <div class="bar"><button autofocus data-event-click="cancel()">ОК</button></div>
+        </div>
+        <div data-if="!bleeding &amp;&amp; !radiation">
+            <div class="row">
+                <input type="range" id="hours" class="range" min="1" max="24" step="1" value="1" data-event-change="setHours()"/>
+                <span class="hours">{{label}}</span>
+            </div>
+            <div class="wake">{{wake}}</div>
+            <div class="bar">
+                <button autofocus data-event-click="go()">Спать</button>
+                <button data-event-click="cancel()">Отмена</button>
+            </div>
+        </div>
+    </div>
+</body>
+</rml>

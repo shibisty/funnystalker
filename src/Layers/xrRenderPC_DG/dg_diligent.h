@@ -164,6 +164,21 @@ void imgui_shutdown();
 void imgui_new_frame();
 void imgui_render(ImDrawData* data);
 void imgui_invalidate(); // сброс устройства: объекты пересоздаются в imgui_new_frame
+
+// net965 (U2, doc/ui_plan.md): новый интерфейс (RmlUi) через Diligent (dg_rml.cpp). Ручки - u64, 0 - нет.
+// Вершина - 20 байт (как Rml::Vertex: float2 позиция, RGBA8 с умноженной альфой, float2 uv).
+[[nodiscard]] bool rml_init(); // объекты создаются при первом вызове; false - Diligent нет
+void rml_shutdown(); // снос устройства: все сетки и текстуры
+u64 rml_geometry(const void* vertices, u32 vertex_count, const int* indices, u32 index_count);
+void rml_release_geometry(u64 geometry);
+u64 rml_texture_rgba(const u8* rgba_premultiplied, int width, int height);
+u64 rml_texture_view(void* diligent_view, bool premultiplied); // чужой вид (текстура движка), не владеем
+void rml_release_texture(u64 texture);
+void rml_begin(int width, int height);
+void rml_transform(const float* column_major_4x4);
+void rml_scissor(bool enable, int x, int y, int width, int height);
+void rml_draw(u64 geometry, float translate_x, float translate_y, u64 texture);
+void rml_end();
 // net829 (A3.5.3.3) / net842 (A3.5.4.3): запросы движка - объекты Diligent (rhi::Query = IQuery): окклюзия и метки
 // времени. create_query - запрос со ссылкой движка (nullptr - тип не по силам: событие/DISJOINT - их нет в модуле DG).
 // query_begin/end: false - нет контекста. query_get: -1 нет запроса, 0 не готов, 1 готов (u64/u32; у метки времени -

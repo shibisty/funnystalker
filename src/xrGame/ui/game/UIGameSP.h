@@ -78,6 +78,10 @@ public:
     shared_str m_message_str;
 
     CChangeLevelWnd();
+    ~CChangeLevelWnd() override;
+    bool m_rml{}; // net989 (U7.1): показ - новым интерфейсом (документ окна сообщения), окно - логика
+    void Draw() override;
+    bool NeedCursor() const override { return !m_rml; }
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
     virtual bool WorkInPause() const { return true; }
     void Show(bool status) override;

@@ -1,0 +1,116 @@
+<rml>
+<head>
+    <title>Торговля</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <link type="text/rcss" href="trade.rcss"/>
+    <!-- net980 (U5.6 ч. 2): торговля и обыск (труп, тайник). Списки и сделку ведёт игра (старое окно), здесь - снимок
+         (модель trade) и перемещения: trade.move {id, to} (0 - мой рюкзак, 1 - продаю, 2 - покупаю, 3 - торговец/тайник),
+         trade.perform, trade.take_all, trade.store_all, trade.close. Двойной клик - в соседний список, перетаскивание. -->
+    <script>
+        const PAIR = [1, 0, 3, 2]; // куда уходит предмет по двойному клику (торговля)
+        const LISTS = ['actor_bag', 'actor_offer', 'partner_offer', 'partner_bag'];
+        const EMPTY = { id: -1, name: '', desc: '', icon: '', price: 0, weight: 0, condition: 1, count: 0, has: false };
+        let drag = null;
+        function find(m, id) {
+            for (let l = 0; l < 4; ++l) { const it = (m[LISTS[l]] || []).find((x) => x.id === id); if (it) return { it, l }; }
+            return null;
+        }
+        function refresh(m) {
+            const f = find(m, m.sel);
+            if (!f) m.sel = -1;
+            m.cur = f ? Object.assign({ has: true }, f.it) : Object.assign({}, EMPTY);
+            m.balance = m.offer_price - m.want_price; // + деньги мне, - я плачу
+            m.after = m.actor_money + m.balance;
+        }
+        const move = (id, to) => ui.game.act('trade.move', { id, to });
+        const tr = ui.game.model('trade', {
+            sel: -1, cur: Object.assign({}, EMPTY), balance: 0, after: 0,
+            pick(ev, id) { tr.sel = id; refresh(tr); },
+            quick(ev, id) {
+                const f = find(tr, id);
+                if (!f) return;
+                if (tr.mode === 'trade') move(id, PAIR[f.l]);
+                else move(id, f.l === 0 ? 3 : 0);
+            },
+            dragStart(ev, id) { drag = id; tr.sel = id; refresh(tr); },
+            dropTo(ev, to) { if (drag !== null) { move(drag, to); drag = null; } },
+            perform() { ui.game.act('trade.perform'); },
+            takeAll() { ui.game.act('trade.take_all'); },
+            storeAll() { ui.game.act('trade.store_all'); },
+            close() { ui.game.act('trade.close'); },
+        }, refresh);
+        window.tr = tr;
+    </script>
+</head>
+<body data-escape="tr.close()" data-on-inventory="tr.close()">
+    <div class="shade"></div>
+    <div class="win" data-model="trade">
+        <div class="cols" data-class-search="mode == 'search'">
+            <div class="col" data-event-dragdrop="dropTo(0)">
+                <div class="head">{{actor_name}}<span class="sub">рюкзак</span></div>
+                <div class="list">
+                    <div class="row" data-for="it : actor_bag" data-class-sel="it.id == sel" data-class-blocked="it.blocked"
+                         data-event-click="pick(it.id)" data-event-dblclick="quick(it.id)" data-event-dragstart="dragStart(it.id)">
+                        <div class="ib"><img src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="it.icon" data-style-width="(it.icon_w * 22) + 'dp'" data-style-height="(it.icon_h * 22) + 'dp'"/></div>
+                        <span class="n">{{it.name}}<span class="c" data-if="it.count > 1"> ×{{it.count}}</span></span>
+                        <span class="p" data-if="mode == 'trade'">{{it.price}}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col offer" data-if="mode == 'trade'" data-event-dragdrop="dropTo(1)">
+                <div class="head">Продаю<span class="sub">{{offer_price}} RU</span></div>
+                <div class="list">
+                    <div class="row" data-for="it : actor_offer" data-class-sel="it.id == sel"
+                         data-event-click="pick(it.id)" data-event-dblclick="quick(it.id)" data-event-dragstart="dragStart(it.id)">
+                        <div class="ib"><img src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="it.icon" data-style-width="(it.icon_w * 22) + 'dp'" data-style-height="(it.icon_h * 22) + 'dp'"/></div>
+                        <span class="n">{{it.name}}<span class="c" data-if="it.count > 1"> ×{{it.count}}</span></span>
+                        <span class="p">{{it.price}}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col offer" data-if="mode == 'trade'" data-event-dragdrop="dropTo(2)">
+                <div class="head">Покупаю<span class="sub">{{want_price}} RU</span></div>
+                <div class="list">
+                    <div class="row" data-for="it : partner_offer" data-class-sel="it.id == sel"
+                         data-event-click="pick(it.id)" data-event-dblclick="quick(it.id)" data-event-dragstart="dragStart(it.id)">
+                        <div class="ib"><img src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="it.icon" data-style-width="(it.icon_w * 22) + 'dp'" data-style-height="(it.icon_h * 22) + 'dp'"/></div>
+                        <span class="n">{{it.name}}<span class="c" data-if="it.count > 1"> ×{{it.count}}</span></span>
+                        <span class="p">{{it.price}}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col" data-event-dragdrop="dropTo(3)">
+                <div class="head">{{partner_name}}<span class="sub" data-if="mode == 'trade'">{{partner_money}} RU</span></div>
+                <div class="list">
+                    <div class="row" data-for="it : partner_bag" data-class-sel="it.id == sel"
+                         data-event-click="pick(it.id)" data-event-dblclick="quick(it.id)" data-event-dragstart="dragStart(it.id)">
+                        <div class="ib"><img src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="it.icon" data-style-width="(it.icon_w * 22) + 'dp'" data-style-height="(it.icon_h * 22) + 'dp'"/></div>
+                        <span class="n">{{it.name}}<span class="c" data-if="it.count > 1"> ×{{it.count}}</span></span>
+                        <span class="p" data-if="mode == 'trade'">{{it.price}}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="foot">
+            <div class="info">
+                <div data-if="cur.has"><b>{{cur.name}}</b> · {{cur.weight | format(2)}} кг · {{(cur.condition * 100) | format(0)}}%
+                    <span data-if="mode == 'trade'"> · {{cur.price}} RU</span><div class="desc">{{cur.desc}}</div></div>
+                <div class="muted" data-if="!cur.has">Двойной клик или перетаскивание - переложить. Esc - закрыть.</div>
+            </div>
+            <div class="sum" data-if="mode == 'trade'">
+                <div>Деньги: {{actor_money}} RU → <span data-class-bad="after &lt; 0">{{after}} RU</span></div>
+                <div class="msg">{{message}}</div>
+                <button data-event-click="perform()">Совершить сделку</button>
+            </div>
+            <div class="sum" data-if="mode == 'search'">
+                <div>Вес: {{actor_weight | format(1)}} / {{actor_max_weight | format(1)}} кг</div>
+                <div class="msg">{{message}}</div>
+                <button data-event-click="takeAll()">Взять всё</button>
+                <button data-event-click="storeAll()">Положить всё</button>
+            </div>
+            <button class="close" data-event-click="close()">Закрыть</button>
+        </div>
+    </div>
+</body>
+</rml>

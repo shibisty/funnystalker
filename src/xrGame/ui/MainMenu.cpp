@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
+#include "ui/rml_game.h" // net971 (U5.2)
 #include "ui/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -206,6 +207,8 @@ void CMainMenu::Activate(bool bActivate)
 
         if (m_startDialog->IsShown())
             m_startDialog->HideDialog();
+        if (rml_game::menu_enabled())
+            rml_game::menu_close(); // net971
 
         CleanInternals();
         if (g_pGameLevel)
@@ -289,6 +292,14 @@ bool CMainMenu::ReloadUI()
     m_startDialog = smart_cast<CUIDialogWnd*>(dlg);
     VERIFY(m_startDialog);
     m_startDialog->m_bWorkInPause = true;
+    // net971 (U5.2): меню на новом интерфейсе - окно Lua создано (на нём держится логика CMainMenu), но не
+    // показано; вместо него документ gamedata\ui\menu\main.rml. ui_rml_menu 0 - старое меню.
+    if (rml_game::menu_enabled())
+    {
+        rml_game::menu_open();
+        GetUICursor().Hide();
+        return true;
+    }
     m_startDialog->ShowDialog(true);
     return true;
 }

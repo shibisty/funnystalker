@@ -121,6 +121,10 @@ protected:
 public:
     CUILines* TextItemControl();
     shared_str m_stat_hint_text;
+    // net989 (U7.1): имя текстуры (как в InitTexture: из описаний textures_descr или файл) - новый интерфейс рисует
+    // старые статики сам (зеркало окон HUD), ему нужно имя, а не шейдер
+    shared_str m_texture_name;
+    bool TextureEnabled() const { return m_bTextureEnable; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CUIWindow);

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "UIActorMenu.h"
+#include "rml_game.h" // net979
 #include "UIActorStateInfo.h"
 #include "actor/Actor.h"
 #include "ui/game/UIGameSP.h"
@@ -173,6 +174,35 @@ void CUIActorMenu::Show(bool status)
     }
     m_ActorStateInfo->Show(status);
     m_message_static = nullptr;
+
+    // net979 (U5.6): инвентарь - документ inventory/inventory.rml; это окно остаётся диалогом (пауза, логика)
+    if (status && !m_rml && m_currMenuMode == mmInventory && rml_game::inventory_enabled())
+    {
+        m_rml = true;
+        m_rml_trade = false;
+        rml_game::inventory_show();
+    }
+    // net980: торговля и обыск (труп, ящик)
+    else if (status && !m_rml && (m_currMenuMode == mmTrade || m_currMenuMode == mmDeadBodySearch ||
+                 m_currMenuMode == mmUpgrade) && rml_game::trade_enabled()) // net982: и апгрейд
+    {
+        m_rml = true;
+        m_rml_trade = true;
+        rml_game::trade_show(this);
+    }
+    else if (!status && m_rml)
+    {
+        m_rml = false;
+        if (m_rml_trade)
+            rml_game::trade_hide(this);
+        else
+            rml_game::inventory_hide();
+    }
+}
+
+bool CUIActorMenu::NeedCursor() const
+{
+    return m_rml ? false : inherited::NeedCursor();
 }
 
 void CUIActorMenu::ShowDialog(bool bDoHideIndicators)
@@ -196,6 +226,8 @@ void CUIActorMenu::ShowDialog(bool bDoHideIndicators)
 
 void CUIActorMenu::Draw()
 {
+    if (m_rml)
+        return; // net979: рисует новый интерфейс
     CurrentGameUI()->UIMainIngameWnd->DrawZoneMap();
     CurrentGameUI()->UIMainIngameWnd->DrawMainIndicatorsForInventory();
 
@@ -996,6 +1028,10 @@ void CUIActorMenu::ClearAllLists()
 
 void CUIActorMenu::ShowMessage(pcstr text, pcstr staticMessage /*= nullptr*/, float staticMsgTtl /*= -1.0f*/)
 {
+    m_rml_message = text; // net980: и в новый интерфейс
+    m_rml_message_time = Device.dwTimeGlobal;
+    if (m_rml)
+        return; // окно сообщения покажет новый интерфейс (строкой), старое не нужно
     if (m_message_box_ok)
         CallMessageBoxOK(text);
     else if (staticMessage && ShadowOfChernobylMode)
@@ -1135,4 +1171,89 @@ CScriptGameObject* CUIActorMenu::GetCurrentItemAsGameObject()
         return GO->lua_game_object();
 
     return nullptr;
+}
+
+// ------------------------------------------------------------------ net980 (U5.6 ч. 2): торговля и обыск
+CUIDragDropListEx* CUIActorMenu::RmlList(int list) const
+{
+    switch (list)
+    {
+    case rmlActorBag: return m_pLists[eTradeActorBagList];
+    case rmlActorOffer: return m_pLists[eTradeActorList];
+    case rmlPartnerOffer: return m_pLists[eTradePartnerList];
+    case rmlPartnerBag: return m_pLists[eTradePartnerBagList];
+    case rmlLoot: return m_pLists[eSearchLootBagList];
+    case rmlActorLoot: return m_pLists[eSearchLootActorBagList];
+    }
+    return nullptr;
+}
+
+u32 CUIActorMenu::RmlPrice(PIItem item, bool partner_buying) const
+{
+    return m_partner_trade && item ? m_partner_trade->GetItemPrice(item, partner_buying) : 0;
+}
+
+bool CUIActorMenu::RmlMove(u16 item_id, int to)
+{
+    // где лежит: верхняя ячейка списка или её дочерняя (стопка одинаковых) - двигаем верхнюю, как мышь
+    int from = -1;
+    CUICellItem* cell = nullptr;
+    for (int l = 0; l < rmlListCount && !cell; ++l)
+    {
+        CUIDragDropListEx* list = RmlList(l);
+        if (!list || !list->IsShown())
+            continue;
+        for (u32 i = 0; i < list->ItemsCount() && !cell; ++i)
+        {
+            CUICellItem* ci = list->GetItemIdx(i);
+            bool match = ci->m_pData && static_cast<PIItem>(ci->m_pData)->object_id() == item_id;
+            for (u32 k = 0; k < ci->ChildsCount() && !match; ++k)
+                match = ci->Child(k)->m_pData && static_cast<PIItem>(ci->Child(k)->m_pData)->object_id() == item_id;
+            if (match)
+            {
+                cell = ci;
+                from = l;
+            }
+        }
+    }
+    if (!cell)
+        return false;
+    // только пары, как у перетаскивания в старом окне
+    bool ok = false;
+    if (from == rmlActorBag && to == rmlActorOffer)
+        ok = ToActorTrade(cell, false);
+    else if (from == rmlActorOffer && to == rmlActorBag)
+        ok = ToBag(cell, false);
+    else if (from == rmlPartnerBag && to == rmlPartnerOffer)
+        ok = ToPartnerTrade(cell, false);
+    else if (from == rmlPartnerOffer && to == rmlPartnerBag)
+        ok = ToPartnerTradeBag(cell, false);
+    else if (from == rmlActorLoot && to == rmlLoot)
+        ok = ToDeadBodyBag(cell, false);
+    else if (from == rmlLoot && to == rmlActorLoot)
+        ok = ToBag(cell, false);
+    if (ok && m_currMenuMode == mmTrade)
+        UpdatePrices();
+    return ok;
+}
+
+// net982 (U5.7): выбрать предмет для апгрейда (как клик по ячейке в старом окне)
+bool CUIActorMenu::RmlUpgradeSelect(u16 item_id)
+{
+    if (m_currMenuMode != mmUpgrade || !m_pUpgradeWnd)
+        return false;
+    CUIDragDropListEx* lists[] = {m_pLists[eInventoryBagList], m_pLists[eInventoryKnifeList], m_pLists[eInventoryPistolList],
+        m_pLists[eInventoryAutomaticList], m_pLists[eInventoryOutfitList], m_pLists[eInventoryHelmetList]};
+    for (CUIDragDropListEx* list : lists)
+        for (u32 i = 0; list && i < list->ItemsCount(); ++i)
+        {
+            CUICellItem* ci = list->GetItemIdx(i);
+            if (ci && ci->m_pData && static_cast<PIItem>(ci->m_pData)->object_id() == item_id)
+            {
+                SetCurrentItem(ci);
+                SetupUpgradeItem();
+                return true;
+            }
+        }
+    return false;
 }

@@ -1,0 +1,72 @@
+/* net965 (U2): тестовый документ нового интерфейса - отрисовка, ножницы, преобразования, ввод */
+body
+{
+    font-family: "PT Sans";
+    font-size: 18dp;
+    color: #e8e4da;
+    width: 640dp;
+    height: 520dp;
+    margin: auto;
+    top: 0; bottom: 0; left: 0; right: 0;
+    position: absolute;
+    background-color: #1b1d1acc;
+    border: 1dp #6b705c;
+    border-radius: 6dp;
+    padding: 18dp 22dp;
+    display: flex;
+    flex-direction: column;
+}
+h1 { font-size: 26dp; font-weight: bold; color: #f2c14e; margin-bottom: 6dp; display: block; }
+p { display: block; margin-bottom: 10dp; }
+.row { display: flex; flex-direction: row; align-items: center; margin-bottom: 10dp; }
+@spritesheet equipment
+{
+    src: /textures/ui/ui_icon_equipment.dds;
+    cell_0_0: 0px 0px 50px 50px;
+}
+.icon
+{
+    width: 64dp; height: 64dp;
+    decorator: image(cell_0_0);
+    border: 1dp #6b705c;
+    margin-right: 12dp;
+}
+.spin { width: 40dp; height: 40dp; background-color: #f2c14e; border-radius: 6dp; margin-right: 12dp;
+        transform: rotate(0deg); transition: transform 0.4s cubic-out; }
+.spin:hover { transform: rotate(135deg) scale(1.2); }
+.list
+{
+    flex: 1;
+    overflow-y: auto;
+    border: 1dp #3d4035;
+    padding: 4dp 8dp;
+    margin-bottom: 10dp;
+}
+.list div { display: block; padding: 3dp 4dp; }
+.list div:nth-child(odd) { background-color: #ffffff0a; }
+.list div:hover { background-color: #f2c14e33; }
+input.text { width: 260dp; padding: 4dp 6dp; border: 1dp #6b705c; background-color: #00000066; }
+button
+{
+    display: inline-block;
+    padding: 6dp 16dp;
+    margin-left: 10dp;
+    border: 1dp #6b705c;
+    border-radius: 4dp;
+    background-color: #2c2f28;
+    color: #e8e4da;
+    cursor: pointer;
+}
+button:hover { background-color: #3f4338; color: #f2c14e; }
+button:active { background-color: #f2c14e; color: #1b1d1a; }
+scrollbarvertical { width: 10dp; }
+scrollbarvertical slidertrack { background-color: #00000044; }
+scrollbarvertical sliderbar { background-color: #6b705c; border-radius: 4dp; }
+.list div.selected { background-color: #f2c14e55; color: #ffffff; }
+#counter { margin-left: 12dp; color: #f2c14e; }
+/* net968: клавиатура - Tab по полям и кнопкам, стрелки (nav), Enter/пробел = клик */
+button { tab-index: auto; nav: auto; }
+.list div { tab-index: auto; nav-up: auto; nav-down: auto; nav-left: none; nav-right: auto; }
+input.text { nav: auto; }
+button:focus-visible, .list div:focus-visible, input.text:focus-visible { border: 1dp #f2c14e; }
+.list div:focus-visible { background-color: #f2c14e22; }

@@ -3,6 +3,12 @@ add_library(xrUICore)
 target_sources(xrUICore PRIVATE
     pch.cpp
     pch.hpp
+    # net990 (U7.0): показ интерфейса - RmlUi + QuickJS-ng (бывший модуль xrUI)
+    html/engine_link.cpp
+    html/html_ui.cpp
+    html/html_ui.h
+    html/js_bind.cpp
+    html/js_bind.h
     ui_base.cpp
     ui_base.h
     ui_debug.cpp
@@ -136,12 +142,16 @@ target_link_libraries(xrUICore
     xrImGui
     xrCore
     xrSound
+    xrRmlUi # net990
+    xrQuickJS
+    xrFreeType
 )
 
 target_compile_definitions(xrUICore
     PRIVATE
     XRUICORE_EXPORTS
     PURE_DYNAMIC_CAST
+    RMLUI_STATIC_LIB # net990
 )
 
 set_target_properties(xrUICore PROPERTIES
@@ -152,6 +162,9 @@ target_precompile_headers(xrUICore
     PRIVATE
     pch.hpp
 )
+
+# net990: показ RmlUi - без общего заголовка (как было в xrUI)
+set_source_files_properties(html/html_ui.cpp html/js_bind.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 if (BUILD_SHARED_LIBS)
     install(TARGETS xrUICore LIBRARY

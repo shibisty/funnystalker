@@ -1,0 +1,24 @@
+/* net970: общие стили нового интерфейса - замена стилей браузера по умолчанию, которых у RmlUi нет
+   (div, p, span - строчные; полоса прокрутки без размеров занимает всю ширину блока).
+   Подключать первым: <link type="text/rcss" href="/base.rcss"/> */
+body, div, p, h1, h2, h3, h4, ul, ol, li, table, form, header, footer, section { display: block; }
+table { display: table; } tr { display: table-row; } td, th { display: table-cell; }
+h1 { font-size: 1.6em; font-weight: bold; }
+h2 { font-size: 1.35em; font-weight: bold; }
+h3 { font-size: 1.15em; font-weight: bold; }
+p { margin-bottom: 0.5em; }
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+img { display: inline-block; }
+input, select, button { display: inline-block; }
+input.text, input.password, textarea { cursor: text; }
+select selectbox { background-color: #1b1d1a; border: 1dp #6b705c; }
+select selectbox option:hover { background-color: #3f4338; }
+
+scrollbarvertical { width: 10dp; margin-left: 4dp; }
+scrollbarvertical slidertrack { background-color: #00000044; }
+scrollbarvertical sliderbar { background-color: #6b705c; border-radius: 4dp; min-height: 24dp; }
+scrollbarvertical sliderbar:hover { background-color: #8a8f78; }
+scrollbarhorizontal { height: 10dp; margin-top: 4dp; }
+scrollbarhorizontal slidertrack { background-color: #00000044; }
+scrollbarhorizontal sliderbar { background-color: #6b705c; border-radius: 4dp; min-width: 24dp; }

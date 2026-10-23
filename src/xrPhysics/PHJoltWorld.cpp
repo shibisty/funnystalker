@@ -1247,6 +1247,12 @@ void CPHJoltWorld::Step(float dt)
         shell->BeforeStep(dt); // net264: все элементы
     m_callback_calls = 0;
     apply_world_wind(*m_world); // net373
+    if (xrOcean::on) // net957: мировой океан - выталкивание тел ниже уровня
+    {
+        const u32 floating = m_world->apply_ocean(xrOcean::level, xrOcean::buoyancy, dt);
+        if (frame_census::enabled() && floating)
+            frame_census::add_count("ph", "ocean_bodies", floating);
+    }
     UpdateJobs(); // net402
     StepWorld(dt);
     m_object_callbacks_total += m_callback_calls;

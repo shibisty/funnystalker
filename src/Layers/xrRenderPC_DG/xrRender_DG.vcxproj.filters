@@ -750,6 +750,7 @@
     <ClCompile Include="dg_bindless.cpp" />
     <ClCompile Include="dg_native.cpp" />
     <ClCompile Include="dg_imgui.cpp" />
+    <ClCompile Include="dg_rml.cpp" />
     <ClCompile Include="dg_passes.cpp" />
     <ClInclude Include="dg_passes.h" />
     <ClCompile Include="dg_dlss.cpp" />

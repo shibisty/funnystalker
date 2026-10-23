@@ -31,6 +31,7 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(EnvDescriptorRender)
 #endif
     RENDER_FACTORY_DECLARE(FontRender)
+    RENDER_FACTORY_DECLARE(RmlRender) // net965 (U2)
 };
 
 extern dxRenderFactory RenderFactoryImpl;

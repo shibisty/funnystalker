@@ -1,0 +1,100 @@
+-- xray-1.7, net988 (U6.3): мост окон Lua -> новый интерфейс (RmlUi + JS).
+-- Движок зовёт rml_bridge.init() один раз на уровне (rml_game::game_frame), если новый интерфейс включён
+-- (ui_rml_lua 1). init подменяет точки входа окон Lua, у которых есть порт на JS: окно открывает документ
+-- (консоль ui_open), а действия документа зовут функции этого файла (ui.game.act('lua.call', {fn, arg}) -
+-- движок разрешает только функции rml_*-модулей). Подмена обратима: ui_rml_lua 0 и смена уровня - старые окна.
+
+local original = {}
+
+local function enabled()
+	local c = get_console()
+	return c and c:get_integer("ui_rml_lua") ~= 0
+end
+
+local function log_line(text)
+	if log1 ~= nil then log1(text) else log(text) end
+end
+
+-- ---------------------------------------------------------------- сон (ui_sleep_dialog)
+local sleep_hours = 1
+
+function sleep_open()
+	-- кооператив - как раньше (сохранение без сдвига времени)
+	if level.coop_session ~= nil and level.coop_session() then
+		return original.sleep()
+	end
+	get_console():execute("ui_open sleep/sleep.rml")
+end
+
+-- кнопка «Спать»: то же, что sleep_dialog:OnButtonSleep, часы - из окна
+function sleep_go(hours)
+	sleep_hours = math.max(1, math.min(24, tonumber(hours) or 1))
+	xr_effects.disable_ui(db.actor, nil)
+	level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "rml_bridge.dream_callback")
+	level.add_pp_effector("sleep_fade.ppe", 11, false)
+	db.actor:give_info_portion("actor_is_sleeping")
+	_G.mus_vol = get_console():get_float("snd_volume_music")
+	_G.amb_vol = get_console():get_float("snd_volume_eff")
+	get_console():execute("snd_volume_music 0")
+	get_console():execute("snd_volume_eff 0")
+	surge_manager.resurrect_skip_message()
+end
+
+-- «Отмена», Esc, «ОК» у предупреждения (кровотечение/радиация)
+function sleep_cancel()
+	db.actor:give_info_portion("tutorial_sleep")
+	disable_info("sleep_active")
+end
+
+function dream_callback()
+	level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback2")
+	level.change_game_time(0, sleep_hours, 0)
+	level_weathers.get_weather_manager():forced_weather_change()
+	surge_manager.get_surge_manager().time_forwarded = true
+	if (surge_manager.is_started() and level_weathers.get_weather_manager().weather_fx) then
+		level.stop_weather_fx()
+		level_weathers.get_weather_manager():forced_weather_change()
+	end
+	db.actor.power = 1
+	log_line("~ rml_bridge: sleep, time forwarded on " .. tostring(sleep_hours))
+end
+
+-- ---------------------------------------------------------------- кодовый замок (ui_numpad)
+-- ph_code: ui_numpad.numpad(owner):ShowDialog(true), по «Ввод» - owner:OnNumberReceive(text), по «Отмена» - ("")
+local numpad_owner = nil
+
+local numpad_proxy = {}
+numpad_proxy.__index = numpad_proxy
+function numpad_proxy:ShowDialog()
+	numpad_owner = self.owner
+	get_console():execute("ui_open numpad/numpad.rml")
+end
+function numpad_proxy:HideDialog() end
+
+local function numpad_new(owner)
+	return setmetatable({ owner = owner }, numpad_proxy)
+end
+
+function numpad_result(text)
+	local owner = numpad_owner
+	numpad_owner = nil
+	if owner ~= nil and owner.OnNumberReceive ~= nil then
+		owner:OnNumberReceive(text or "")
+	end
+end
+
+-- ---------------------------------------------------------------- подмена точек входа
+function init()
+	if not enabled() then
+		return
+	end
+	if ui_sleep_dialog ~= nil and original.sleep == nil then
+		original.sleep = ui_sleep_dialog.sleep
+		ui_sleep_dialog.sleep = sleep_open
+	end
+	if ui_numpad ~= nil and original.numpad == nil then
+		original.numpad = ui_numpad.numpad
+		ui_numpad.numpad = numpad_new
+	end
+	log_line("* rml_bridge: Lua windows -> new UI (sleep, numpad)")
+end

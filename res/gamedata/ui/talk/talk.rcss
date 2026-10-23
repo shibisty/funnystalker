@@ -1,0 +1,27 @@
+/* net978 (U5.5): разговор */
+.shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #00000066; }
+.talk { position: absolute; left: 0; right: 0; top: 40dp; bottom: 40dp; margin: 0 auto; width: 1100dp;
+        display: flex; flex-direction: column; background-color: #111310ee; border: 1dp #4d5144; border-radius: 6dp; }
+.who { display: flex; flex-direction: row; justify-content: space-between; padding: 14dp 18dp; border-bottom: 1dp #3d4035; }
+.person { display: flex; flex-direction: row; align-items: center; }
+.person .face { width: 110dp; height: 72dp; }
+.person .pname { margin: 0 14dp; font-size: 20dp; color: #f2c14e; }
+.person.me .pname { color: #b9b5aa; }
+.log { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 12dp 20dp; }
+/* net979: блок + плавающий значок вместо flex - текст переносится по ширине окна (в flex строка уходила за край) */
+.line { display: block; margin-bottom: 10dp; overflow: hidden; }
+.line .lbody { display: block; overflow: hidden; word-break: break-word; }
+.line .lname { font-size: 14dp; color: #f2c14e; }
+.line.me .lname { color: #9ab8cf; }
+.line .ltext { line-height: 24dp; white-space: pre-wrap; }
+.line.me .ltext { color: #c8d4dc; }
+.line.iconed { padding: 6dp; background-color: #ffffff08; }
+.line .ico { float: left; width: 50dp; height: 50dp; margin-right: 10dp; }
+.osoznanie .questions { flex: 1 1 0; }
+.questions { flex: 0 0 auto; max-height: 300dp; overflow-y: auto; padding: 10dp 20dp; border-top: 1dp #3d4035; }
+.q { padding: 6dp 10dp; cursor: pointer; tab-index: auto; nav: auto; line-height: 22dp; }
+.q:hover, .q:focus-visible { background-color: #f2c14e22; color: #f2c14e; }
+.q.fin { color: #b9b5aa; }
+.q .num { color: #f2c14e; margin-right: 8dp; }
+.bar { display: flex; flex-direction: row; justify-content: flex-end; padding: 10dp 20dp 14dp 20dp; }
+.bar button { margin: 0 0 0 10dp; min-width: 140dp; text-align: center; }

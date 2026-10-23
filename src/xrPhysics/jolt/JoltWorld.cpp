@@ -1539,6 +1539,44 @@ public:
         return st;
     }
 
+    u32 apply_ocean(float level, float buoyancy, float dt) override // net957
+    {
+        if (dt <= 0.f)
+            return 0;
+        BodyInterface& bi = m_system.GetBodyInterface();
+        const Vec3 g = m_system.GetGravity();
+        m_ocean_wake.clear();
+        u32 n = 0;
+        for (const BodyID& id : m_bodies)
+        {
+            if (id.IsInvalid())
+                continue;
+            BodyLockWrite lock(m_system.GetBodyLockInterface(), id);
+            if (!lock.Succeeded())
+                continue;
+            Body& body = lock.GetBody();
+            if (!body.IsDynamic() || body.IsSensor() || body.GetWorldSpaceBounds().mMin.GetY() >= level)
+                continue;
+            const MotionProperties* mp = body.GetMotionPropertiesUnchecked();
+            const float inv = mp ? mp->GetInverseMassUnchecked() : 0.f;
+            const float volume = body.GetShape()->GetVolume();
+            if (inv <= 0.f || volume <= 1e-5f)
+                continue;
+            const float density = 1.f / inv / volume;
+            const float b = std::clamp(buoyancy * 1000.f / std::max(density, 1.f), 0.2f, 3.f);
+            if (!body.IsActive())
+            {
+                m_ocean_wake.push_back(id); // в воде не спит - разбудить вне замка
+                continue;
+            }
+            if (body.ApplyBuoyancyImpulse(RVec3(0.f, level, 0.f), Vec3::sAxisY(), b, 0.5f, 0.05f, Vec3::sZero(), g, dt))
+                ++n;
+        }
+        for (const BodyID& id : m_ocean_wake)
+            bi.ActivateBody(id);
+        return n;
+    }
+
     WorldStats stats() const override
     {
         WorldStats s;
@@ -1913,6 +1951,7 @@ private:
         RVec3 point;
     };
     std::vector<WindWake> m_wind_wake;
+    std::vector<BodyID> m_ocean_wake; // net957
     std::map<u16, RefConst<PhysicsMaterial>> m_materials;
     ContactHook m_hook{};
     void* m_hook_user{};

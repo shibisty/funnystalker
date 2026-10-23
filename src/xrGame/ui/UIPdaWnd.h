@@ -40,6 +40,7 @@ protected:
     shared_str m_sActiveSection;
 
     UIHint* m_hint_wnd;
+    bool m_rml{}; // net977 (U5.4): показан новым интерфейсом (этот - диалог без рисования)
 
 public:
     // Поддиалоги PDA

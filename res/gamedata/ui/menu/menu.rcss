@@ -1,0 +1,18 @@
+/* net971 (U5.2): главное меню и настройки - общий стиль */
+body
+{
+    font-family: "PT Sans"; font-size: 18dp; color: #e8e4da;
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+}
+.backdrop { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #0b0c0acc; }
+.backdrop.solid { background-color: #0b0c0a; decorator: vertical-gradient(#1a1d17 #050604); }
+button, .btn
+{
+    display: block; padding: 9dp 18dp; margin-bottom: 6dp;
+    border: 1dp #4d5144; border-radius: 4dp; background-color: #1f221cdd; color: #e8e4da;
+    tab-index: auto; nav: auto; cursor: pointer;
+}
+button:hover, button:focus-visible, .btn:hover, .btn:focus-visible { background-color: #3a3e33; color: #f2c14e; border-color: #f2c14e; }
+button:active { background-color: #f2c14e; color: #1b1d1a; }
+button.danger:hover { color: #ff8a6a; border-color: #ff8a6a; }
+.muted { color: #9a978d; font-size: 15dp; }

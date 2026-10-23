@@ -33,6 +33,7 @@ public:
     virtual bool Action(u16 cmd, u32 flags);
     virtual void UpdateCL();
     virtual void render_item_ui();
+    void rml_item_ui(xr_vector<CUIWindow*>& out) override; // net989
     virtual bool render_item_ui_query();
     virtual bool use_crosshair() const { return false; }
     virtual bool GetBriefInfo(II_BriefInfo& info);

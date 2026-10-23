@@ -138,3 +138,12 @@ private:
 };
 
 extern XRCORE_API xrCore Core;
+
+// net957 (dg_plan.md §3.15): мировой океан - тест. Общие настройки: консоль xrGame (g_ocean, g_ocean_level,
+// g_ocean_buoyancy), рендер (плоскость воды), физика (выталкивание тел Jolt)
+struct XRCORE_API xrOcean
+{
+    static int on;         // 0 - выкл
+    static float level;    // высота поверхности, м (мир)
+    static float buoyancy; // множитель плавучести: тело плавает, если buoyancy * 1000 / плотность > 1
+};

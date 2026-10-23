@@ -279,6 +279,8 @@ int ps_r2_sun_old_mt = 1; // net348: карты каскадов старого 
 string64 ps_r__step{}; // net355: r__step - запрос снимка целей после фазы следующего кадра (фаза или "all")
 string64 ps_r__step_pair{}; // net428: r__step_pair - то же парой: кадр и его повтор, затем сравнение
 int ps_r__step_keep = 0; // net435: 1 - снимки прошедшей пары не удалять
+float ps_dg_dlss_mip = -1.f; // net959: DLSS со сценой ниже экрана - ещё сдвиг мипов (NVIDIA: log2(доля) - 1), чётче даль
+bool dg_mip_bias_dlss = false; // net959: ставит DG - DLSS с долей < 1 (тогда + ps_dg_dlss_mip)
 float dg_mip_bias_extra = 0.f; // net445: добавка к r2_tf_mipbias при сцене ниже экрана (log2 доли), ставит DG; вне DG - 0
 #ifdef XR_RENDER_DG
 int ps_dg_luminance = 2; // net434: экспозиция на Diligent - 0 нет, 1 всегда, 2 в кадре Б r__step_pair
@@ -693,7 +695,13 @@ float ps_r2_lt_smooth = 1.f; // 1.f
 float ps_r2_slight_fade = 0.5f; // 1.f
 
 //  x - min (0), y - focus (1.4), z - max (100)
+#ifdef XR_RENDER_DG
+// net960 (FP6.5): базовая ГРИП без размытия дали - у оригинала полное размытие к 600 м ("мыло" за 150-200 м при
+// дальности прорисовки в километры); ближняя (оружие) и прицельная (zoom_dof оружия) - как были
+Fvector3 ps_r2_dof = Fvector3().set(-1.25f, 1.4f, 10000.f);
+#else
 Fvector3 ps_r2_dof = Fvector3().set(-1.25f, 1.4f, 600.f);
+#endif
 float ps_r2_dof_sky = 30; //    distance to sky
 float ps_r2_dof_kernel_size = 5.0f; //  7.0f
 
@@ -765,7 +773,7 @@ void tf_mipbias_apply(const RenderCVar&)
 #if defined(USE_DX11)
     if (nullptr == HW.pDevice)
         return;
-    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra); // net445
+    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra + (dg_mip_bias_dlss ? ps_dg_dlss_mip : 0.f)); // net445; net959
 #endif
 }
 
@@ -1705,6 +1713,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_dlss_preset", &ps_dg_dlss_preset, 0, 15)); // net443
     CV.push_back(RenderCVar::I("dg_dlss_jitter", &ps_dg_dlss_jitter, 0, 3)); // net443
     CV.push_back(RenderCVar::I("dg_dlss_mode", &ps_dg_dlss_mode, 0, 4)); // net445
+    CV.push_back(RenderCVar::F("dg_dlss_mip", &ps_dg_dlss_mip, -2.f, 0.f).Changed(tf_mipbias_apply)); // net959
     CV.push_back(RenderCVar::I("dg_gtao", &ps_dg_gtao, 0, 2)); // net448
     CV.push_back(RenderCVar::F("dg_gtao_radius", &ps_dg_gtao_radius, 0.1f, 3.f)); // net448
     CV.push_back(RenderCVar::F("dg_gtao_power", &ps_dg_gtao_power, 0.5f, 4.f)); // net448

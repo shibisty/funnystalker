@@ -14,6 +14,7 @@
 #include "actor/Actor.h"
 #include "alife/alife_registry_wrappers.h"
 #include "UIHelper.h"
+#include "rml_game.h" // net978
 
 CUITalkDialogWnd::CUITalkDialogWnd()
     : CUIWindow("CUITalkDialogWnd"),
@@ -31,7 +32,12 @@ CUITalkDialogWnd::CUITalkDialogWnd()
       m_iNameTextColor(0),
       m_uOurReplicsColor(0) {}
 
-CUITalkDialogWnd::~CUITalkDialogWnd() { xr_delete(m_uiXml); }
+CUITalkDialogWnd::~CUITalkDialogWnd()
+{
+    if (m_rml)
+        rml_game::talk_hide(this); // net978
+    xr_delete(m_uiXml);
+}
 
 void CUITalkDialogWnd::InitTalkDialogWnd()
 {
@@ -138,6 +144,11 @@ void CUITalkDialogWnd::Show()
     ResetAll();
 
     UI().Focus().LockToWindow(UIQuestionsList);
+    if (!m_rml && rml_game::talk_enabled()) // net978
+    {
+        m_rml = true;
+        rml_game::talk_show(this);
+    }
 }
 
 void CUITalkDialogWnd::Hide()
@@ -148,6 +159,42 @@ void CUITalkDialogWnd::Hide()
     inherited::Show(false);
     inherited::Enable(false);
     g_btnHint->Discard();
+    if (m_rml) // net978
+    {
+        m_rml = false;
+        rml_game::talk_hide(this);
+    }
+}
+
+// ------------------------------------------------------------------ net978 (U5.5)
+void CUITalkDialogWnd::Draw()
+{
+    if (m_rml)
+        return; // рисует новый интерфейс
+    inherited::Draw();
+}
+
+void CUITalkDialogWnd::RmlSay(pcstr value)
+{
+    for (const RmlQuestion& q : m_rml_questions)
+        if (!xr_strcmp(q.value.c_str(), value))
+        {
+            m_ClickedQuestionID = q.value;
+            GetMessageTarget()->SendMessage(this, TALK_DIALOG_QUESTION_CLICKED);
+            return;
+        }
+}
+
+void CUITalkDialogWnd::RmlTrade()
+{
+    if (m_rml_trade && !m_rml_osoznanie)
+        OnTradeClicked(&UIToTradeButton, nullptr);
+}
+
+void CUITalkDialogWnd::RmlExit()
+{
+    if (m_rml_exit)
+        OnExitClicked(nullptr, nullptr);
 }
 
 void CUITalkDialogWnd::OnQuestionClicked(CUIWindow* w, void*)
@@ -182,12 +229,18 @@ void CUITalkDialogWnd::ClearAll()
 {
     UIAnswersList->Clear();
     ClearQuestions();
+    m_rml_answers.clear(); // net978
 }
 
-void CUITalkDialogWnd::ClearQuestions() { UIQuestionsList->Clear(); }
+void CUITalkDialogWnd::ClearQuestions()
+{
+    UIQuestionsList->Clear();
+    m_rml_questions.clear(); // net978
+}
 
 void CUITalkDialogWnd::SetOurName(pcstr name)
 {
+    m_rml_our_name = name; // net978
     const auto frameline = smart_cast<CUIFrameLineWnd*>(UIDialogFrameBottom);
     if (!frameline)
         return;
@@ -197,6 +250,7 @@ void CUITalkDialogWnd::SetOurName(pcstr name)
 
 void CUITalkDialogWnd::SetOthersName(pcstr name)
 {
+    m_rml_others_name = name; // net978
     const auto frameline = smart_cast<CUIFrameLineWnd*>(UIDialogFrameTop);
     if (!frameline)
         return;
@@ -206,6 +260,7 @@ void CUITalkDialogWnd::SetOthersName(pcstr name)
 
 void CUITalkDialogWnd::AddQuestion(LPCSTR str, LPCSTR value, int number, bool b_finalizer)
 {
+    m_rml_questions.push_back({value, str, b_finalizer}); // net978
     CUIQuestionItem* itm = xr_new<CUIQuestionItem>(m_uiXml, "question_item");
     itm->Init(value, str);
     ++number; // zero-based index
@@ -232,6 +287,14 @@ void CUITalkDialogWnd::AddQuestion(LPCSTR str, LPCSTR value, int number, bool b_
 
 void CUITalkDialogWnd::AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor)
 {
+    {
+        RmlLine l; // net978
+        l.name = SpeakerName;
+        l.text = str;
+        l.actor = bActor;
+        l.icon = (bActor ? UICharacterInfoLeft : UICharacterInfoRight).IconName();
+        m_rml_answers.push_back(l);
+    }
     CUIAnswerItem* itm = xr_new<CUIAnswerItem>(m_uiXml, bActor ? "actor_answer_item" : "other_answer_item");
     itm->Init(str, SpeakerName);
     UIAnswersList->AddWindow(itm, true);
@@ -255,6 +318,14 @@ void CUITalkDialogWnd::AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor)
 
 void CUITalkDialogWnd::AddIconedAnswer(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
 {
+    {
+        RmlLine l; // net978: «получен предмет» и т. п.
+        l.name = caption;
+        l.text = text;
+        l.icon = texture_name;
+        l.iconed = true;
+        m_rml_answers.push_back(l);
+    }
     CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
     itm->Init(text, caption, texture_name);
     UIAnswersList->AddWindow(itm, true);
@@ -273,6 +344,15 @@ void CUITalkDialogWnd::AddIconedAnswer(LPCSTR caption, LPCSTR text, LPCSTR textu
 
 void CUITalkDialogWnd::AddIconedAnswer(pcstr text, pcstr texture_name, Frect texture_rect, pcstr templ_name)
 {
+    {
+        RmlLine l; // net978
+        l.text = text;
+        l.icon = texture_name;
+        l.rect = texture_rect;
+        l.has_rect = true;
+        l.iconed = true;
+        m_rml_answers.push_back(l);
+    }
     CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
     itm->Init(text, texture_name, texture_rect);
     UIAnswersList->AddWindow(itm, true);
@@ -291,6 +371,7 @@ void CUITalkDialogWnd::AddIconedAnswer(pcstr text, pcstr texture_name, Frect tex
 
 void CUITalkDialogWnd::SetOsoznanieMode(bool b)
 {
+    m_rml_osoznanie = b; // net978
     if (UIOurIcon)
         UIOurIcon->Show(!b);
 
@@ -317,6 +398,8 @@ void CUITalkDialogWnd::SetOsoznanieMode(bool b)
 
 void CUITalkDialogWnd::UpdateButtonsLayout(bool b_disable_break, bool trade_enabled)
 {
+    m_rml_trade = trade_enabled; // net978
+    m_rml_exit = !b_disable_break;
     UIToTradeButton.Show(trade_enabled);
 
     if (UIToExitButton)

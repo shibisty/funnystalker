@@ -321,7 +321,9 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
     const bool restore = !beforeDialog;
     const bool needUpdateInput = pInput && pInput->IsExclusiveMode();
 
-    if (restore)
+    if (IsEmbedded())
+        ; // net974: окно хоста SDK - полноэкранного режима нет, вызовы окна из этого потока могут встать (см. OnFatalError)
+    else if (restore)
         UpdateWindowProps();
     else
         SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
@@ -332,6 +334,11 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 
 void CRenderDevice::OnFatalError()
 {
+    // net974: окно встроено в SDK (дочернее окно хоста, его поток - поток интерфейса хоста). Вызовы SDL отсюда - это
+    // SendMessage в поток хоста, а он может ждать кадр этого же потока: взаимная блокировка после «Отмена» в окне
+    // ошибки (SDK висел до снятия процесса, лог обрывался). Прятать нечего - окно хоста закроется с процессом.
+    if (IsEmbedded())
+        return;
     // make it sure window will hide in any way
     SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
     SDL_SetWindowAlwaysOnTop(m_sdlWnd, SDL_FALSE);

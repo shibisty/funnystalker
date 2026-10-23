@@ -964,6 +964,7 @@ void CCC_Register()
     // General
     CMD1(CCC_Help, "help");
     CMD1(CCC_Quit, "quit");
+    // net990: команды интерфейса (ui_test, ui_open...) регистрирует xrUICore - IUserInterface::RegisterCommands
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CMD1(CCC_FrameHold, "frame_hold"); // net428
     CMD1(CCC_FlightDump, "flight_dump"); // net765

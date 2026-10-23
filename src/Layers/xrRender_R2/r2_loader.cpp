@@ -236,8 +236,10 @@ void CRender::level_Unload()
     pIB.clear();
     lod_of.clear(); // net949: геометрии LOD - до буфера
     horizon_geom.destroy(); // net954
-    horizon_vb.Release();
-    horizon_ib.Release();
+    if (horizon_vb.IsValid()) // net959: без level.b3 / кольца буферов нет
+        horizon_vb.Release();
+    if (horizon_ib.IsValid())
+        horizon_ib.Release();
     horizon_verts = horizon_tris = 0;
     for (auto& indexBuffer : lodIB)
         indexBuffer.Release();
@@ -1761,7 +1763,58 @@ void CRender::Gd5Build()
         unflag();
         return;
     }
-    if (!fp4_groups.empty() && dg::fp4_upload(fp4_groups.data(), u32(fp4_groups.size()))) // net942 (FP4.2)
+    // net958 (FP6.3): дальний лес на кольце горизонта - группы импосторов пород уровня (крупные деревья, по числу
+    // экземпляров), без сеток и отбора: их список постоянный
+    u32 far_first = u32(fp4_groups.size()), far_n = 0;
+    if (!fp4_groups.empty() && !far_trees.empty())
+    {
+        xr_vector<u32> cand;
+        u32 total = 0;
+        for (u32 si = 0; si < fp4_species.size(); ++si)
+            if (fp4_species[si].sphere.R >= 3.f && !fp4_species[si].pieces.empty())
+            {
+                cand.push_back(si);
+                total += fp4_species[si].trees;
+            }
+        for (const FarTree& t : far_trees)
+        {
+            if (cand.empty() || !total)
+                break;
+            u32 pick = u32(t.pick * float(total)), si = cand.back();
+            for (u32 c : cand)
+            {
+                if (pick < fp4_species[c].trees)
+                {
+                    si = c;
+                    break;
+                }
+                pick -= fp4_species[c].trees;
+            }
+            const Fp4Species& S = fp4_species[si];
+            const Fvector base = static_cast<const FTreeVisual*>(S.pieces[0])->gd_xform().c;
+            const float up = S.sphere.P.y - base.y; // центр сферы над основанием
+            dg::Fp4Group G{};
+            G.sphere[0] = t.p.x;
+            G.sphere[1] = t.p.y + up * t.scale;
+            G.sphere[2] = t.p.z;
+            G.sphere[3] = S.sphere.R * t.scale;
+            const float cs = _cos(t.yaw), sn = _sin(t.yaw); // поворот вокруг Y: образец -> дерево
+            G.m0[0] = cs, G.m0[1] = 0.f, G.m0[2] = -sn;
+            G.m1[0] = 0.f, G.m1[1] = 1.f, G.m1[2] = 0.f;
+            G.m2[0] = sn, G.m2[1] = 0.f, G.m2[2] = cs;
+            std::memcpy(&G.m0[3], &si, 4);
+            G.m1[3] = 1.f;
+            const u32 none = u32(-1);
+            std::memcpy(&G.m2[3], &none, 4);
+            G.extra[0] = std::max(S.sphere.R, 0.5f);
+            G.extra[1] = S.sphere.R;
+            fp4_groups.push_back(G);
+            ++far_n;
+        }
+        if (far_n)
+            Msg("* [FP6.3] far forest: %u trees of %u species on the horizon ring", far_n, u32(cand.size()));
+    }
+    if (!fp4_groups.empty() && dg::fp4_upload(fp4_groups.data(), u32(fp4_groups.size()), far_first, far_n)) // net942 (FP4.2)
         fp4_group_count = u32(fp4_groups.size());
     else
         fp4_group_count = 0;
@@ -1878,6 +1931,7 @@ float horizon_fbm(float x, float z)
 
 void CRender::LoadHorizon()
 {
+    far_trees.clear(); // net958
     namespace xa = xray::assets;
     string_path fn;
     if (!FS.exist(fn, "$level$", "level.b3"))
@@ -1956,14 +2010,52 @@ void CRender::LoadHorizon()
             queue.push_back(k);
         }
     }
-    // net955: расстояние (клеток) до ближайшей пустой клетки - у края земли кольцо не опускается (иначе ступень вниз)
-    xr_vector<u32> dist_empty(N, u32(-1));
+    // net956: внешнее - пустые клетки, связанные с краем карты (за краем земли уровня); пустые внутри (пруды, дома,
+    // дороги не террейном) - не внешние, там кольца нет. Расстояние до внешнего - в клетках (у края земли - полоса)
+    xr_vector<u8> outer(N, 0);
+    xr_vector<u32> dist_out(N, u32(-1));
+    queue.clear();
+    for (int z = 0; z < H; ++z)
+        for (int x = 0; x < W; ++x)
+        {
+            const size_t c = size_t(z) * W + x;
+            if ((x == 0 || z == 0 || x == W - 1 || z == H - 1) && hq[c] == 0xFFFF)
+            {
+                outer[c] = 1;
+                queue.push_back(int(c));
+            }
+        }
+    for (size_t q = 0; q < queue.size(); ++q) // заливка внешнего по пустым клеткам
+    {
+        const int c = queue[q], x = c % W, z = c / W;
+        const int nb[4][2] = {{x - 1, z}, {x + 1, z}, {x, z - 1}, {x, z + 1}};
+        for (const auto& p : nb)
+        {
+            if (p[0] < 0 || p[1] < 0 || p[0] >= W || p[1] >= H)
+                continue;
+            const int k = p[1] * W + p[0];
+            if (outer[k] || hq[k] != 0xFFFF)
+                continue;
+            outer[k] = 1;
+            queue.push_back(k);
+        }
+    }
     queue.clear();
     for (size_t c = 0; c < N; ++c)
-        if (hq[c] == 0xFFFF)
+        if (outer[c])
         {
-            dist_empty[c] = 0;
+            dist_out[c] = 0;
             queue.push_back(int(c));
+        }
+    for (int z = 0; z < H; ++z) // край карты - тоже край земли
+        for (int x = 0; x < W; ++x)
+        {
+            const size_t c = size_t(z) * W + x;
+            if ((x == 0 || z == 0 || x == W - 1 || z == H - 1) && dist_out[c] == u32(-1))
+            {
+                dist_out[c] = 1;
+                queue.push_back(int(c));
+            }
         }
     for (size_t q = 0; q < queue.size(); ++q)
     {
@@ -1974,9 +2066,9 @@ void CRender::LoadHorizon()
             if (p[0] < 0 || p[1] < 0 || p[0] >= W || p[1] >= H)
                 continue;
             const int k = p[1] * W + p[0];
-            if (dist_empty[k] != u32(-1))
+            if (dist_out[k] != u32(-1))
                 continue;
-            dist_empty[k] = dist_empty[c] + 1;
+            dist_out[k] = dist_out[c] + 1;
             queue.push_back(k);
         }
     }
@@ -1986,23 +2078,23 @@ void CRender::LoadHorizon()
         cx = std::clamp(int((x - x0) / hm.cell), 0, W - 1);
         cz = std::clamp(int((z - z0) / hm.cell), 0, H - 1);
     };
-    // 2. Узлы по осям: внутри шаг 32 м, снаружи растёт до края + 3 км
+    // 2. Узлы по осям: внутри карты шаг 8 м (у края земли кольцо должно лечь вплотную), снаружи растёт в 1,25 раза
     const auto axis = [](float a0, float a1, xr_vector<float>& out) {
         constexpr float ext = 3000.f;
         xr_vector<float> left;
-        for (float s = 32.f, a = a0; a0 - a < ext;)
+        for (float s = 8.f, a = a0; a0 - a < ext;)
         {
-            s *= 1.2f;
+            s *= 1.25f;
             a -= s;
             left.push_back(a);
         }
         out.assign(left.rbegin(), left.rend());
-        for (float a = a0; a < a1; a += 32.f)
+        for (float a = a0; a < a1; a += 8.f)
             out.push_back(a);
         out.push_back(a1);
-        for (float s = 32.f, a = a1; a - a1 < ext;)
+        for (float s = 8.f, a = a1; a - a1 < ext;)
         {
-            s *= 1.2f;
+            s *= 1.25f;
             a += s;
             out.push_back(a);
         }
@@ -2024,42 +2116,47 @@ void CRender::LoadHorizon()
     };
     static_assert(sizeof(V) == 24, "F_LIT");
     xr_vector<V> verts(size_t(NX) * NZ);
+    xr_vector<u8> show(size_t(NX) * NZ, 0); // узел у края земли или за ним - треугольники с ним рисуются
+    constexpr float kBand = 24.f; // м внутрь земли от края: кольцо под краем (стык), глубже - не рисуется
     for (int j = 0; j < NZ; ++j)
         for (int i = 0; i < NX; ++i)
         {
             const float x = ax[i], z = az[j];
             const float dx = std::max({x0 - x, 0.f, x - x1}), dz = std::max({z0 - z, 0.f, z - z1});
-            const float d = _sqrt(dx * dx + dz * dz);
+            const float d_box = _sqrt(dx * dx + dz * dz);
             int cx, cz;
             cell_of(x, z, cx, cz);
-            float h;
             const size_t c = size_t(cz) * W + cx;
-            if (d <= 0.f)
+            // расстояние за краем земли: внутри карты - до ближайшей земли (внешние клетки), снаружи - плюс до карты
+            const bool out_cell = outer[c] != 0;
+            const float d = (out_cell ? float(dist[c]) * hm.cell : 0.f) + d_box;
+            const float inner = out_cell || d_box > 0.f ? 0.f : float(dist_out[c]) * hm.cell; // м внутрь от края
+            float h;
+            if (d > 0.f)
             {
-                // внутри - минимум в окрестности шага (треугольники между узлами не выходят из-под земли), глубже - вдали
-                // от края земли; у края (и у пустых клеток) - высота земли - 0,3 м: кольцо продолжает край без ступени
-                const int r = int(std::ceil(40.f / hm.cell));
-                float hmin_r = hgt[c];
-                for (int zz = std::max(0, cz - r); zz <= std::min(H - 1, cz + r); ++zz)
-                    for (int xx = std::max(0, cx - r); xx <= std::min(W - 1, cx + r); ++xx)
-                        hmin_r = std::min(hmin_r, hgt[size_t(zz) * W + xx]);
-                const u32 border = u32(std::min({cx, cz, W - 1 - cx, H - 1 - cz})) + 1;
-                const float inner = float(std::min(dist_empty[c], border)) * hm.cell; // м до края земли
-                const float k_in = std::clamp((inner - 16.f) / 32.f, 0.f, 1.f);
-                h = (hgt[c] - 0.3f) * (1.f - k_in) + (hmin_r - 3.f) * k_in;
-            }
-            else
-            {
-                // net955: холмы - сразу от края (к 400 м - полные), и общий подъём к горизонту (до 70 м к 2 км)
+                // за краем: высота края + холмы (полные к 400 м) + подъём к горизонту (70 м к 2 км)
                 const float t = std::min(d / 400.f, 1.f), u = std::min(d / 2000.f, 1.f);
                 h = hgt[c] - 0.3f + 45.f * t * t * (3.f - 2.f * t) * horizon_fbm(x, z) + 70.f * u * u * (3.f - 2.f * u);
             }
+            else
+            {
+                // земля уровня: минимум в 8 м - 0,3 м (треугольники между узлами не выше земли)
+                float hmin_r = hgt[c];
+                for (int zz = std::max(0, cz - 2); zz <= std::min(H - 1, cz + 2); ++zz)
+                    for (int xx = std::max(0, cx - 2); xx <= std::min(W - 1, cx + 2); ++xx)
+                        hmin_r = std::min(hmin_r, hgt[size_t(zz) * W + xx]);
+                h = hmin_r - 0.3f - std::max(inner - kBand, 0.f) * 0.2f;
+            }
+            show[size_t(j) * NX + i] = d > 0.f || inner <= kBand;
             const float k = std::min(d / 800.f, 1.f);
             const u32 e = clr[c];
             float rgb[3] = {float(e & 0xFF), float((e >> 8) & 0xFF), float((e >> 16) & 0xFF)};
             const float shade = 0.85f + 0.3f * horizon_value(x / 150.f, z / 150.f);
-            for (int a = 0; a < 3; ++a)
-                rgb[a] = std::clamp((rgb[a] + (avg_c[a] - rgb[a]) * k) * (d > 0.f ? shade : 1.f), 0.f, 255.f);
+            for (int a2 = 0; a2 < 3; ++a2)
+            {
+                const float mixed = (rgb[a2] + (avg_c[a2] - rgb[a2]) * k) * (d > 0.f ? shade : 1.f);
+                rgb[a2] = std::clamp(mixed + (rgb[a2] - mixed) * (1.f - std::min(d / 100.f, 1.f)), 0.f, 255.f);
+            }
             V& v = verts[size_t(j) * NX + i];
             v.p.set(x, h, z);
             v.color = color_rgba(u32(rgb[0]), u32(rgb[1]), u32(rgb[2]), 255);
@@ -2082,12 +2179,55 @@ void CRender::LoadHorizon()
                 n.invert();
             verts[size_t(j) * NX + i].t.set(n.x, n.z);
         }
+    // net958 (FP6.3): дальний лес - точки за краем земли (10 м .. 1,2 км), сетка 22 м с разбросом, пятнами по шуму;
+    // основание - высота кольца (билинейно по узлам)
+    far_trees.clear();
+    {
+        const auto node_h = [&](float x, float z) {
+            const int i0 = int(std::upper_bound(ax.begin(), ax.end(), x) - ax.begin()) - 1;
+            const int j0 = int(std::upper_bound(az.begin(), az.end(), z) - az.begin()) - 1;
+            const int i1 = std::clamp(i0, 0, NX - 2), j1 = std::clamp(j0, 0, NZ - 2);
+            const float fx = std::clamp((x - ax[i1]) / (ax[i1 + 1] - ax[i1]), 0.f, 1.f);
+            const float fz = std::clamp((z - az[j1]) / (az[j1 + 1] - az[j1]), 0.f, 1.f);
+            const float h00 = verts[size_t(j1) * NX + i1].p.y, h10 = verts[size_t(j1) * NX + i1 + 1].p.y;
+            const float h01 = verts[size_t(j1 + 1) * NX + i1].p.y, h11 = verts[size_t(j1 + 1) * NX + i1 + 1].p.y;
+            return (h00 * (1.f - fx) + h10 * fx) * (1.f - fz) + (h01 * (1.f - fx) + h11 * fx) * fz;
+        };
+        constexpr float step = 22.f, reach = 1200.f;
+        for (float z = z0 - reach; z <= z1 + reach; z += step)
+            for (float x = x0 - reach; x <= x1 + reach; x += step)
+            {
+                const int gx = int(std::floor(x / step)), gz = int(std::floor(z / step));
+                const float px = x + (horizon_hash(gx, gz) - 0.5f) * step, pz = z + (horizon_hash(gz + 7, gx - 3) - 0.5f) * step;
+                const float dx = std::max({x0 - px, 0.f, px - x1}), dz = std::max({z0 - pz, 0.f, pz - z1});
+                const float d_box = _sqrt(dx * dx + dz * dz);
+                int cx, cz;
+                cell_of(px, pz, cx, cz);
+                const size_t c = size_t(cz) * W + cx;
+                const float d = (outer[c] ? float(dist[c]) * hm.cell : 0.f) + d_box;
+                if (d < 10.f || d > reach)
+                    continue;
+                // пятна леса: шум 350 м, у края реже (не закрывать стык), дальше гуще
+                const float mask = horizon_value(px / 350.f + 3.f, pz / 350.f - 11.f) * 0.75f + horizon_value(px / 90.f, pz / 90.f) * 0.25f;
+                const float need = 0.62f - 0.12f * std::min(d / 600.f, 1.f);
+                if (mask < need || horizon_hash(gx * 3 + 1, gz * 5 + 2) > 0.85f)
+                    continue;
+                FarTree t;
+                t.p.set(px, node_h(px, pz) - 0.2f, pz);
+                t.yaw = horizon_hash(gx + 101, gz - 57) * PI_MUL_2;
+                t.scale = 0.8f + 0.45f * horizon_hash(gx - 13, gz + 29);
+                t.pick = horizon_hash(gx + 7, gz + 77);
+                far_trees.push_back(t);
+            }
+    }
     xr_vector<u16> idx;
     idx.reserve(size_t(NX - 1) * (NZ - 1) * 6);
     for (int j = 0; j + 1 < NZ; ++j)
         for (int i = 0; i + 1 < NX; ++i)
         {
             const u16 a = u16(j * NX + i), b = u16(a + 1), c = u16(a + NX), d = u16(c + 1);
+            if (!show[a] && !show[b] && !show[c] && !show[d]) // net956: глубоко под землёй уровня - не нужен
+                continue;
             // обход - как у террейна (лицом вверх при отсечении CCW)
             idx.insert(idx.end(), {a, c, b, b, c, d});
         }
@@ -2100,7 +2240,7 @@ void CRender::LoadHorizon()
     horizon_geom.create(FVF::F_LIT, horizon_vb, horizon_ib);
     horizon_verts = u32(verts.size());
     horizon_tris = u32(idx.size() / 3);
-    Msg("* [FP6.2] horizon: %d x %d nodes (%u tris), level %.0f x %.0f m + 3 km, heightmap %d x %d (ground %u), %.1f ms",
+    Msg("* [FP6.2] horizon: %d x %d nodes (%u tris, net956 - only at the outer edge of ground), level %.0f x %.0f m + 3 km, heightmap %d x %d (ground %u), %.1f ms",
         NX, NZ, horizon_tris, x1 - x0, z1 - z0, W, H, hm.covered, timer.GetElapsed_sec() * 1000.f);
 }
 

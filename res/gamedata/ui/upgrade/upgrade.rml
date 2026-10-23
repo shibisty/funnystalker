@@ -1,0 +1,83 @@
+<rml>
+<head>
+    <title>Апгрейд</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <link type="text/rcss" href="upgrade.rcss"/>
+    <!-- net982 (U5.7): апгрейд и ремонт у механика. Схему, проверки и установку ведёт игра (старое окно); здесь - снимок
+         (модель upgrade) и действия upgrade.select {id}, upgrade.install {upgrade} (вопрос «установить?» - окно
+         сообщения), upgrade.repair, upgrade.close. Ячейки - колонками схемы (col), сверху вниз (row). -->
+    <script>
+        const STATE = { ok: 'можно установить', installed: 'установлено', parents: 'сначала нужен предыдущий',
+                        group: 'несовместимо с установленным', money: 'не хватает денег', quest: 'механик пока не умеет',
+                        cant: 'нельзя', unknown: 'неизвестно' };
+        const EMPTY_UP = { id: '', name: '', text: '', state: '', stateText: '', prereq: '', has: false };
+        function refresh(m) {
+            const ups = (m.cur && m.cur.upgrades) || [];
+            const cols = [];
+            for (const u of ups) {
+                (cols[u.col] = cols[u.col] || []).push(Object.assign({}, u, { stateText: STATE[u.state] || u.state }));
+            }
+            m.cols = cols.filter(Boolean).map((c, i) => ({ i, cells: c.sort((a, b) => a.row - b.row) }));
+            const sel = ups.find((u) => u.id === m.upSel);
+            m.up = sel ? Object.assign({ has: true, stateText: STATE[sel.state] || sel.state }, sel) : Object.assign({}, EMPTY_UP);
+        }
+        const upg = ui.game.model('upgrade', {
+            cols: [], upSel: '', up: Object.assign({}, EMPTY_UP),
+            pickItem(ev, id) { upg.upSel = ''; ui.game.act('upgrade.select', { id }); },
+            pickUp(ev, id) { upg.upSel = id; refresh(upg); },
+            install(ev, id) { ui.game.act('upgrade.install', { upgrade: id || upg.upSel }); },
+            repair() { ui.game.act('upgrade.repair'); },
+            close() { ui.game.act('upgrade.close'); },
+        }, refresh);
+        window.upg = upg;
+    </script>
+</head>
+<body data-escape="upg.close()" data-on-inventory="upg.close()">
+    <div class="shade"></div>
+    <div class="win" data-model="upgrade">
+        <div class="items">
+            <div class="head">{{partner_name}}<span class="sub">{{actor_money}} RU</span></div>
+            <div class="list">
+                <div class="row" data-for="it : items" data-class-sel="it.id == cur.id" data-class-dim="!it.can_upgrade"
+                     data-event-click="pickItem(it.id)">
+                    <div class="ib"><img src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="it.icon" data-style-width="(it.icon_w * 22) + 'dp'" data-style-height="(it.icon_h * 22) + 'dp'"/></div>
+                    <span class="n">{{it.name}}</span>
+                    <div class="cond"><div data-style-width="(it.condition * 100) + '%'"></div></div>
+                </div>
+                <div class="empty" data-if="items.size == 0">Механику нечего улучшать или чинить</div>
+            </div>
+        </div>
+        <div class="scheme">
+            <div data-if="cur.id &gt;= 0">
+                <h2>{{cur.name}}</h2>
+                <div class="meta">Состояние: {{(cur.condition * 100) | format(0)}}%
+                    <button data-if="cur.can_repair" data-event-click="repair()">Починить</button></div>
+                <div class="cols">
+                    <div class="col" data-for="c : cols">
+                        <div class="cell" data-for="u : c.cells" data-class-sel="u.id == upSel" data-class-installed="u.state == 'installed'"
+                             data-class-ok="u.state == 'ok'" data-class-blocked="u.state != 'ok' &amp;&amp; u.state != 'installed'"
+                             data-event-click="pickUp(u.id)" data-event-dblclick="install(u.id)">
+                            <img data-if="u.icon != ''" data-attr-src="u.icon" data-attr-rect="u.icon_rect"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="noscheme" data-if="cols.size == 0">Этот предмет механик не улучшает - только ремонт</div>
+            </div>
+            <div class="empty" data-if="cur.id &lt; 0">Выберите предмет слева</div>
+        </div>
+        <div class="info">
+            <div data-if="up.has">
+                <h3>{{up.name}}</h3>
+                <div class="state" data-class-good="up.state == 'ok'" data-class-done="up.state == 'installed'">{{up.stateText}}</div>
+                <div class="text">{{up.text}}</div>
+                <div class="prereq">{{up.prereq}}</div>
+                <button data-if="up.state == 'ok'" data-event-click="install()">Установить</button>
+            </div>
+            <div class="muted" data-if="!up.has">Выберите улучшение. Двойной клик - установить.</div>
+            <div class="msg">{{message}}</div>
+            <button class="close" data-event-click="close()">Закрыть</button>
+        </div>
+    </div>
+</body>
+</rml>

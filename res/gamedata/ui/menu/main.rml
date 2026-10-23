@@ -1,0 +1,83 @@
+<rml>
+<head>
+    <title>Главное меню</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="menu.rcss"/>
+    <style>
+        .panel { position: absolute; left: 90dp; top: 0; bottom: 0; width: 380dp; padding-top: 180dp; }
+        .logo { font-size: 46dp; font-weight: bold; color: #f2c14e; letter-spacing: 2dp; margin-bottom: 4dp; }
+        .sub { font-size: 16dp; color: #9a978d; margin-bottom: 36dp; }
+        .page button { width: 300dp; }
+        .page h2 { color: #f2c14e; margin-bottom: 12dp; }
+        .status { margin-top: 14dp; color: #8fbf5a; }
+        .foot { position: absolute; left: 90dp; bottom: 30dp; font-size: 13dp; color: #6f6c63; }
+    </style>
+    <!-- net971 (U5.2): главное меню на новом интерфейсе. Esc: на вложенной странице - назад, в игре - продолжить -->
+    <script>
+        const menu = ui.game.model('menu', {
+            page: 'main',
+            status: '',
+            go(ev, page) { menu.page = page; menu.status = ''; },
+            resume() { ui.console('main_menu off'); },
+            start(ev, difficulty) {
+                ui.console('g_game_difficulty ' + difficulty);
+                if (menu.alife) ui.console('disconnect');
+                ui.console('start server(all/single/alife/new) client(localhost)');
+                ui.console('main_menu off');
+            },
+            lastSave() { ui.console('main_menu off'); ui.console('load_last_save'); },
+            quickSave() { ui.console('save quicksave'); menu.status = 'Сохранено: quicksave'; },
+            options() { ui.open('menu/options.rml'); },
+            saves(ev, mode) { window.savesMode = mode; ui.open('menu/saves.rml'); }, // net981
+            disconnect() { ui.console('disconnect'); },
+            quit() { ui.console('quit'); },
+        });
+        window.menu = menu;
+    </script>
+</head>
+<body data-escape="if (menu.page !== 'main') menu.page = 'main'; else if (menu.level) ui.console('main_menu off');">
+    <div data-model="menu">
+        <div class="backdrop" data-class-solid="!level"></div>
+        <div class="panel">
+            <div class="logo">S.T.A.L.K.E.R.</div>
+            <div class="sub">Зов Припяти · Open X-Ray</div>
+
+            <div class="page" data-if="page == 'main'">
+                <button autofocus data-if="level" data-event-click="resume()">Продолжить</button>
+                <button data-event-click="go('new')">Новая игра</button>
+                <button data-event-click="lastSave()">Загрузить последнее сохранение</button>
+                <button data-event-click="saves('load')">Загрузить игру</button>
+                <button data-if="can_save" data-event-click="saves('save')">Сохранить игру</button>
+                <button data-if="can_save" data-event-click="quickSave()">Быстрое сохранение</button>
+                <button data-event-click="options()">Настройки</button>
+                <button data-if="level" data-event-click="go('leave')">Выйти в главное меню</button>
+                <button class="danger" data-event-click="go('quit')">Выход из игры</button>
+                <div class="status">{{status}}</div>
+            </div>
+
+            <div class="page" data-if="page == 'new'">
+                <h2>Сложность</h2>
+                <button autofocus data-event-click="start('gd_novice')">Новичок</button>
+                <button data-event-click="start('gd_stalker')">Сталкер</button>
+                <button data-event-click="start('gd_veteran')">Ветеран</button>
+                <button data-event-click="start('gd_master')">Мастер</button>
+                <button data-event-click="go('main')">Назад</button>
+            </div>
+
+            <div class="page" data-if="page == 'leave'">
+                <h2>Выйти в главное меню?</h2>
+                <p class="muted">Несохранённый прогресс будет потерян.</p>
+                <button class="danger" data-event-click="disconnect()">Выйти</button>
+                <button autofocus data-event-click="go('main')">Отмена</button>
+            </div>
+
+            <div class="page" data-if="page == 'quit'">
+                <h2>Выйти из игры?</h2>
+                <button class="danger" data-event-click="quit()">Выйти</button>
+                <button autofocus data-event-click="go('main')">Отмена</button>
+            </div>
+        </div>
+        <div class="foot">Open X-Ray · интерфейс RmlUi + JS</div>
+    </div>
+</body>
+</rml>

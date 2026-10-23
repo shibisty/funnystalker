@@ -1,0 +1,30 @@
+#pragma once
+// net966 (U3, doc/ui_plan.md): привязка QuickJS-ng <-> RmlUi - DOM-подмножество, модели данных, модули, таймеры.
+// Внутренний заголовок показа xrUICore (снаружи не виден).
+#include <RmlUi/Core.h>
+#include "html_ui.h" // net990
+
+struct JSContext;
+
+namespace xray::ui::js
+{
+bool init(); // движок JS, классы, глобальные объекты, загрузчик модулей
+void shutdown(); // после удаления контекста RmlUi (слушатели уже отцеплены)
+void reset(); // ui_reload: модели, таймеры, контекст JS - заново (документы уже закрыты)
+void set_context(Rml::Context* context); // контекст RmlUi для моделей данных
+void frame(); // таймеры, requestAnimationFrame, задания Promise; зовётся до Update контекста
+void after_update(); // отпустить временные значения моделей
+Rml::ElementInstancer* document_instancer(); // "body" - документ со скриптами JS
+Rml::EventListener* inline_listener(const Rml::String& code, Rml::Element* element); // onclick="..."
+JSContext* context();
+// net969 (U4): данные игры (см. xrUI.h)
+void game_register_model(const char* name, GameModelBuilder builder);
+void game_register_actions(const char* ns, GameActionHandler handler);
+void game_unregister(const char* name);
+void game_touch(const char* name);
+// net971 (U5.2)
+void set_cvar_handlers(CvarGet get, CvarInfo info);
+void set_translator(Translator translator);
+void run_code(const Rml::String& code, Rml::Element* self); // код JS (event = null, document - свой), для data-escape
+const char* version();
+} // namespace xray::ui::js

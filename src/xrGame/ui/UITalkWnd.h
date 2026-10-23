@@ -31,6 +31,7 @@ public:
     void InitTalkWnd();
 
     virtual bool StopAnyMove() { return true; }
+    bool NeedCursor() const override; // net978: при новом интерфейсе курсор - у него
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
 
     virtual void Draw();

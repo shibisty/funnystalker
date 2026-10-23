@@ -21,7 +21,9 @@
   <PropertyGroup Label="UserMacros" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>XRUICORE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>XRUICORE_EXPORTS;RMLUI_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- net990 (U7.0): показ интерфейса - RmlUi + QuickJS-ng (бывший модуль xrUI, html\) -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\RmlUi\Include;$(SolutionDir)..\Externals\quickjs-ng;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>pch.hpp</PrecompiledHeaderFile>
       <AdditionalOptions Condition="'$(EnableUnitySupport)'=='true'">/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
@@ -50,6 +52,16 @@
     </ProjectReference>
     <ProjectReference Include="..\xrSound\xrSound.vcxproj">
       <Project>{ccca7859-eb86-493e-9b53-c4235f45b3c5}</Project>
+    </ProjectReference>
+    <!-- net990 (U7.0): RmlUi, QuickJS-ng, FreeType - статически (были у xrUI) -->
+    <ProjectReference Include="$(SolutionDir)..\Externals\rmlui-proj\rmlui.vcxproj">
+      <Project>{f78444d8-9f3c-4a49-856f-3d36e421f91c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\quickjs-proj\quickjs.vcxproj">
+      <Project>{ea454dea-e362-484b-ad27-58664ed750d1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)..\Externals\freetype-proj\freetype.vcxproj">
+      <Project>{c9eaa36e-c7de-423b-bd74-7ba59a70abf1}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
@@ -176,6 +188,22 @@
     <ClCompile Include="XML\UITextureMaster.cpp" />
     <ClCompile Include="XML\UIXmlInitBase.cpp" />
     <ClCompile Include="XML\xrUIXmlParser.cpp" />
+    <!-- net990 (U7.0): показ интерфейса (RmlUi + QuickJS), бывший xrUI; связь с движком - engine_link.cpp -->
+    <ClCompile Include="html\html_ui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="html\js_bind.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="html\engine_link.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="html\html_ui.h" />
+    <ClInclude Include="html\js_bind.h" />
   </ItemGroup>
   <ItemGroup>
     <Natvis Include="..\OpenXRay.natvis" />

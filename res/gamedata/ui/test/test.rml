@@ -1,0 +1,67 @@
+<rml>
+<head>
+    <title>Проверка интерфейса</title>
+    <link type="text/rcss" href="test.rcss"/>
+    <!-- net966 (U3): скрипт - модуль ES; модель данных создаётся до разбора <body>, работа с DOM - по событию load -->
+    <script>
+        const names = ['Аптечка', 'Бинт', 'Антирад', 'Консервы «Завтрак туриста»', 'Колбаса «Диетическая»', 'Батон',
+            'Энергетик «Non-Stop»', 'Водка «Казаки»', 'Патроны 5,45×39', 'Патроны 9×18', 'Граната РГД-5', 'Граната Ф-1',
+            'Детектор «Отклик»', 'ПДА', 'Фонарик', 'Нож', 'Бинокль', 'Болты', 'Медуза', 'Каменный цветок'];
+        const inv = ui.model('inv', {
+            items: names.map((name, i) => ({ name, weight: Math.round(((i * 37) % 9 + 1)) / 10 })),
+            selected: -1,
+            total: 0,
+            pick(ev, i) { inv.selected = inv.selected === i ? -1 : i; },
+        });
+        const recount = () => { inv.total = inv.items.reduce((s, it) => s + it.weight, 0).toFixed(1); };
+        recount();
+
+        document.addEventListener('load', () => {
+            let clicks = 0;
+            const counter = document.getElementById('counter');
+            document.getElementById('add').addEventListener('click', () => {
+                clicks++;
+                counter.textContent = 'нажато: ' + clicks;
+                inv.items.push({ name: 'Новый предмет ' + clicks, weight: 0.5 });
+                recount();
+            });
+            document.getElementById('drop').addEventListener('click', () => {
+                if (inv.selected < 0) return;
+                inv.items.splice(inv.selected, 1);
+                inv.selected = -1;
+                recount();
+            });
+            const clock = document.getElementById('clock');
+            const tick = () => { clock.textContent = new Date().toLocaleTimeString(); };
+            tick();
+            setInterval(tick, 1000);
+            console.log('test.rml: script ok, items', inv.items.length);
+        });
+    </script>
+</head>
+<body>
+    <h1>Новый интерфейс: RmlUi + JS</h1>
+    <p>Шаг U3 — скрипты: модель данных, события, таймеры. Время: <span id="clock"></span></p>
+    <div class="row">
+        <div class="icon"></div>
+        <div class="spin"></div>
+        <span>Иконка — текстура игры; квадрат вращается при наведении (transform).</span>
+    </div>
+    <div class="list" data-model="inv">
+        <div data-for="it, i : items" data-class-selected="i == selected" data-event-click="pick(i)">{{i + 1}}. {{it.name}} — {{it.weight}} кг</div>
+    </div>
+    <div class="row" data-model="inv">
+        <span>Всего: {{total}} кг, предметов: {{items.size}}</span>
+    </div>
+    <div class="row">
+        <input type="text" class="text" value="Поле ввода: печатай"/>
+        <button id="add" autofocus>Добавить</button>
+        <button id="drop">Выбросить</button>
+        <span id="counter"></span>
+    </div>
+    <div class="row">
+        <button onclick="document.close()">Закрыть</button>
+        <button onclick="console:ui_debugger">Отладчик</button>
+    </div>
+</body>
+</rml>

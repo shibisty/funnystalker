@@ -121,6 +121,7 @@ public:
     void highlight_relation(bool enable);
 
     IC ButtonState get_button_state() const { return m_button_state; }
+    int m_rml_result{-1}; // net982: последний результат проверки (inventory::upgrade::UpgradeStateResult) - новому окну
     void set_button_state(ButtonState state) { m_button_state = state; }
     IC Ivector2 const& get_scheme_index() const { return m_scheme_index; }
     Upgrade_type* get_upgrade();

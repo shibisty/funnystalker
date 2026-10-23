@@ -492,3 +492,55 @@ void CUIMessageBox::SetPasswordMode(bool b)
     if (m_UIStaticPass)
         m_UIStaticPass->Show(b);
 }
+
+// ------------------------------------------------------------------ net973 (U5.1): окно на новом интерфейсе
+pcstr CUIMessageBox::ButtonText(int button) const
+{
+    const CUI3tButton* b = button == BUTTON_YES_OK ? m_UIButtonYesOk
+        : button == BUTTON_NO                      ? m_UIButtonNo
+        : button == BUTTON_CANCEL                  ? m_UIButtonCancel
+        : button == BUTTON_COPY                    ? m_UIButtonCopy
+                                                   : nullptr;
+    return b ? b->GetText() : nullptr;
+}
+
+void CUIMessageBox::PressButton(int button)
+{
+    CUI3tButton* b = button == BUTTON_YES_OK ? m_UIButtonYesOk
+        : button == BUTTON_NO                ? m_UIButtonNo
+        : button == BUTTON_CANCEL            ? m_UIButtonCancel
+        : button == BUTTON_COPY              ? m_UIButtonCopy
+                                             : nullptr;
+    if (b)
+        SendMessage(b, BUTTON_CLICKED, nullptr); // как клик мышью по кнопке старого окна
+}
+
+pcstr CUIMessageBox::FieldCaption(int field) const
+{
+    const CUIStatic* s = field == FIELD_HOST ? m_UIStaticHost
+        : field == FIELD_PASSWORD            ? m_UIStaticPass
+        : field == FIELD_USER_PASSWORD       ? m_UIStaticUserPass
+                                             : nullptr;
+    return s ? s->GetText() : nullptr;
+}
+
+pcstr CUIMessageBox::FieldText(int field) const
+{
+    const CUIEditBox* e = field == FIELD_HOST ? m_UIEditHost
+        : field == FIELD_PASSWORD             ? m_UIEditPass
+        : field == FIELD_USER_PASSWORD        ? m_UIEditUserPass
+        : field == FIELD_URL                  ? m_UIEditURL
+                                              : nullptr;
+    return e ? e->GetText() : nullptr;
+}
+
+void CUIMessageBox::SetFieldText(int field, pcstr text)
+{
+    CUIEditBox* e = field == FIELD_HOST ? m_UIEditHost
+        : field == FIELD_PASSWORD       ? m_UIEditPass
+        : field == FIELD_USER_PASSWORD  ? m_UIEditUserPass
+        : field == FIELD_URL            ? m_UIEditURL
+                                        : nullptr;
+    if (e)
+        e->SetText(text ? text : "");
+}

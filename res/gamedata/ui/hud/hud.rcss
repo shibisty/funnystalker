@@ -1,0 +1,88 @@
+/* net975 (U5.3): HUD. Размеры в dp: 1 dp = 1 px при высоте 1080. Ничего не ловит мышь (pointer-events: none). */
+body
+{
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: -10;
+    font-family: "PT Sans"; font-size: 16dp; color: #e8e4da; pointer-events: none;
+}
+.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* сообщения ПДА - слева сверху, под мини-картой старого HUD нет места: слева */
+.news { position: absolute; left: 28dp; top: 260dp; width: 440dp; }
+.msg { display: block; overflow: hidden; margin-bottom: 8dp; padding: 8dp 10dp; background-color: #0c0d0bcc;
+       border-left: 3dp #f2c14e; }
+.msg .face { float: left; width: 64dp; height: 64dp; margin-right: 10dp; }
+.msg .body { display: block; overflow: hidden; word-break: break-word; }
+.msg .cap { color: #f2c14e; font-size: 15dp; }
+.msg .txt { font-size: 15dp; line-height: 20dp; }
+
+/* подсказка - под прицелом */
+.hint { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font-size: 18dp; color: #f2e6c4;
+        font-effect: shadow(1dp 1dp #000000cc); }
+
+/* состояние - слева снизу */
+.state { position: absolute; left: 28dp; bottom: 28dp; width: 300dp; }
+.warns { display: flex; flex-direction: row; flex-wrap: wrap; margin-bottom: 6dp; }
+.warn { display: block; padding: 2dp 8dp; margin: 0 6dp 4dp 0; font-size: 13dp; color: #f2c14e;
+        border: 1dp #f2c14e88; background-color: #0c0d0bb0; }
+.warn.hot { color: #ff8a6a; border-color: #ff8a6a; }
+.warn.boost { color: #8fbf5a; border-color: #8fbf5a88; } /* net983 */
+.bar { display: flex; flex-direction: row; align-items: center; height: 18dp; margin-top: 3dp; }
+.bar .name { flex: 0 0 104dp; font-size: 13dp; color: #b9b5aa; font-effect: shadow(1dp 1dp #000000cc); }
+.track { flex: 1 1 0; height: 8dp; background-color: #00000099; border: 1dp #ffffff22; }
+.fill { height: 100%; }
+.fill.hp { background-color: #c8473a; }
+.fill.sp { background-color: #c9c5b8; }
+.fill.sp.tired { background-color: #8a6a3a; }
+.fill.ap { background-color: #6f8fa8; }
+
+/* быстрые слоты - снизу по центру */
+.quick { position: absolute; left: 0; right: 0; bottom: 28dp; margin: 0 auto; width: 344dp; display: flex; flex-direction: row; }
+.slot { position: relative; flex: 0 0 80dp; height: 56dp; margin-right: 8dp; background-color: #0c0d0b99; border: 1dp #ffffff22; }
+.slot.empty { opacity: 0.45; }
+.slot .icon { position: absolute; left: 16dp; top: 3dp; width: 50dp; height: 50dp; }
+.slot .key { position: absolute; left: 4dp; top: 2dp; font-size: 12dp; color: #b9b5aa; }
+.slot .count { position: absolute; right: 4dp; bottom: 2dp; font-size: 13dp; color: #f2c14e; }
+
+/* оружие - справа снизу */
+.weapon { position: absolute; right: 28dp; bottom: 28dp; width: 320dp; text-align: right; }
+.wname { font-size: 15dp; color: #b9b5aa; font-effect: shadow(1dp 1dp #000000cc); }
+.ammo-row { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; height: 46dp; }
+.ammo-icon { width: 50dp; height: 25dp; margin-right: 10dp; }
+.ammo { font-size: 36dp; color: #f2e6c4; font-effect: shadow(2dp 2dp #000000cc); }
+.wfoot { font-size: 13dp; color: #9a978d; }
+.wfoot .mode { margin-left: 10dp; color: #f2c14e; }
+.wfoot .gren { margin-left: 10dp; }
+
+/* net988 (U6.2): прицел, подпись цели, мини-карта, шум, артефакты */
+.cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.cross .ln { position: absolute; }
+.cross .up { left: -1px; bottom: 0; width: 2px; }
+.cross .dn { left: -1px; top: 0; width: 2px; }
+.cross .lf { top: -1px; right: 0; height: 2px; }
+.cross .rt { top: -1px; left: 0; height: 2px; }
+.cross .pt { position: absolute; left: -1px; top: -1px; width: 2px; height: 2px; }
+.dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -4px 0 0 -4px; border: 1px #ffffff80; border-radius: 4px; }
+.tinfo { position: absolute; left: 0; right: 0; top: 53%; text-align: center; font-size: 18dp; font-effect: shadow(1dp 1dp #000000cc); }
+.tdist { font-size: 14dp; }
+.minimap { position: absolute; right: 28dp; top: 28dp; width: 260dp; height: 260dp; overflow: hidden; clip: always;
+           background-color: #0a0b09cc; border: 2px #4d5144; }
+.minimap .mimg { position: absolute; }
+.minimap .tex { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.minimap .ms { position: absolute; transform: translate(-50%, -50%); }
+.minimap .ms img { width: 100%; height: 100%; }
+.minimap .me { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; transform-origin: 50% 50%;
+               decorator: image(/textures/ui/ui_hud_map_arrow.dds); }
+.minimap .north { position: absolute; left: 0; right: 0; top: 2px; text-align: center; font-size: 13dp; color: #f2c14e; }
+.belt { position: absolute; right: 28dp; top: 320dp; width: 260dp; text-align: right; }
+.belt img { display: inline-block; width: 40dp; height: 40dp; margin-left: 4dp; }
+.noise { position: absolute; right: 28dp; top: 294dp; width: 260dp; display: flex; flex-direction: row; align-items: center; }
+.noise span { flex: 0 0 50dp; font-size: 12dp; color: #b9b5aa; }
+.noise .fill { background-color: #c9c5b8; }
+
+/* net989 (U7.1): зеркало старых окон HUD (надписи, картинки, прицел оптики) - размеры задаёт модель statics */
+.statics { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.st { position: absolute; }
+.st img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.stxt { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex;
+        flex-direction: column; font-weight: bold; color: #f0d9b6; font-effect: shadow(1dp 1dp #000000cc); }
+.stxt div { display: block; word-break: break-word; }

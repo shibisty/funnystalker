@@ -687,11 +687,13 @@ struct Fp4Group
     float extra[4]; // x - радиус запекания породы
 };
 // после gd5_upload; n = 0 - заглушки (импосторов нет)
-bool fp4_upload(const Fp4Group* groups, unsigned n);
+// net958 (FP6.3): группы [far_first, far_first + far_n) - дальний лес на кольце горизонта: их список - область 5,
+// постоянная (без отбора), аргументы - со смещения 100
+bool fp4_upload(const Fp4Group* groups, unsigned n, unsigned far_first = 0, unsigned far_n = 0);
 // аргументы косвенного вызова (20 байт на область), список групп (t8), таблица групп (t9)
 // net944: per_region - групп на область списка (область r: аргументы с r * 20, список с r * per_region)
 bool fp4_draw_info(Diligent::IBuffer*& args, Diligent::IBufferView*& list, Diligent::IBufferView*& groups,
-    unsigned& per_region);
+    unsigned& per_region, unsigned* far_n = nullptr);
 // sw - пары {число индексов, первый индекс} уровней LOD; tree - 24 float на дерево (как g_tree)
 bool gd5_upload(const Gd5Instance* inst, const float* tree, unsigned n, const unsigned* sw, unsigned sw_count,
     const unsigned* bucket_base, unsigned buckets, unsigned draws);

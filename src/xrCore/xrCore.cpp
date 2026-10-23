@@ -27,6 +27,9 @@
 extern compression::ppmd::stream* trained_model;
 
 XRCORE_API xrCore Core;
+int xrOcean::on = 0; // net957
+float xrOcean::level = 0.f;
+float xrOcean::buoyancy = 0.35f;
 
 static u32 init_counter = 0;
 

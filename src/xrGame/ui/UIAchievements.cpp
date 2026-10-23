@@ -117,3 +117,9 @@ void CUIAchievements::Reset()
     }
     inherited::Reset();
 }
+
+// net991: для нового ПДА (rml_game)
+pcstr CUIAchievements::RmlName() const { return m_name ? m_name->GetText() : ""; }
+pcstr CUIAchievements::RmlDescription() const { return m_descr ? m_descr->GetText() : ""; }
+pcstr CUIAchievements::RmlHint() const { return m_hint ? m_hint->get_text() : ""; }
+pcstr CUIAchievements::RmlIcon() const { return m_icon ? m_icon->m_texture_name.c_str() : ""; }

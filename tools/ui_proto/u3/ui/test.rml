@@ -1,0 +1,63 @@
+<rml>
+<head>
+  <title>U3</title>
+  <style>
+    body { font-family: "PT Sans"; font-size: 14dp; width: 800dp; height: 600dp; }
+    .row { display: block; height: 20dp; }
+  </style>
+  <script>
+    import { fmt } from 'lib/util.js';
+    const inv = ui.model('inv', {
+      money: 1500,
+      selected: 1,
+      items: [{ name: 'Аптечка', price: 100 }, { name: 'Бинт', price: 20 }, { name: 'Водка', price: 50 }],
+      buy(ev, i) { inv.money -= inv.items[i].price; inv.selected = i; log.push('buy ' + i + ' ' + ev.type); },
+    });
+    window.inv = inv;
+    window.log = [];
+    window.fmtTest = fmt(5);
+    document.addEventListener('load', () => log.push('loaded'));
+  </script>
+  <script src="helper.js"></script>
+  <script>
+    document.addEventListener('load', () => {
+    const btn = document.getElementById('btn');
+    let clicks = 0;
+    const h = (e) => { clicks++; log.push('click ' + e.target.id); };
+    btn.addEventListener('click', h);
+    window.removeH = () => btn.removeEventListener('click', h);
+    window.clicks = () => clicks;
+    setTimeout(() => { document.getElementById('title').textContent = 'timer <b>'; }, 10);
+    let rafs = 0;
+    const tick = () => { if (++rafs < 3) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    window.rafs = () => rafs;
+    const iv = setInterval(() => { log.push('iv'); }, 5);
+    setTimeout(() => clearInterval(iv), 30);
+    btn.style.color = 'red';
+    btn.style.marginLeft = '5px';
+    window.styleRead = btn.style.color;
+    btn.classList.add('x'); btn.classList.toggle('y');
+    window.cls = btn.className;
+    const list = document.getElementById('list');
+    for (let i = 0; i < 3; i++) { const d = document.createElement('div'); d.textContent = 'n' + i; d.setAttribute('data-i', String(i)); list.appendChild(d); }
+    const orphan = document.createElement('span'); // не вставлен - удалится с объектом JS
+    window.listCount = () => list.children.length;
+    window.removeFirst = () => list.removeChild(list.firstElementChild);
+    Promise.resolve().then(() => log.push('promise'));
+    window.dead = list.firstElementChild;
+    });
+  </script>
+</head>
+<body>
+  <div id="title">Инвентарь</div>
+  <div id="ext"></div>
+  <div data-model="inv">
+    <div id="money">{{money}}</div>
+    <div class="row" data-for="it, i : items" data-class-selected="i == selected" data-event-click="buy(i)">{{it.name}} {{it.price}}</div>
+    <input id="nm" type="text" data-value="items[0].name"/>
+  </div>
+  <button id="btn" onclick="log.push('inline ' + this.id + ' ' + document.title); event.stopPropagation();">B</button>
+  <div id="list"></div>
+</body>
+</rml>

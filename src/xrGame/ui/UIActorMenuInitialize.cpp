@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "UIActorMenu.h"
+#include "rml_game.h" // net980
 #include "UIXmlInit.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UICharacterInfo.h"
@@ -54,6 +55,9 @@ CUIActorMenu::CUIActorMenu()
 
 CUIActorMenu::~CUIActorMenu()
 {
+    if (m_rml && m_rml_trade)
+        rml_game::trade_hide(this); // net980: снимок больше не собирать
+
     xr_delete(m_message_box_yes_no);
     xr_delete(m_message_box_ok);
     xr_delete(m_UIPropertiesBox);

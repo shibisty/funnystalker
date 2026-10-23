@@ -52,11 +52,13 @@ bool CUIStatic::InitTexture(pcstr texture, bool fatal /*= true*/)
 
 void CUIStatic::CreateShader(const char* tex, const char* sh)
 {
+    m_texture_name = tex; // net989
     m_UIStaticItem.CreateShader(tex, sh);
 }
 
 bool CUIStatic::InitTextureEx(pcstr texture, pcstr shader, bool /*fatal = true*/)
 {
+    m_texture_name = texture; // net989
     LPCSTR res_shname = GEnv.UIRender->UpdateShaderName(texture, shader);
     bool result = CUITextureMaster::InitTexture(texture, &m_UIStaticItem, res_shname);
 

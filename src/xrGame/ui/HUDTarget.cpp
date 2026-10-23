@@ -22,6 +22,39 @@
 #include "inventory/Inventory.h"
 
 #include "ai/monsters/poltergeist/poltergeist.h"
+#include "rml_game.h" // net988 (U6.2): прицел и подпись цели - новым интерфейсом
+
+namespace
+{
+// net988: вывод текста подписи цели - в шрифт (старый HUD) или в снимок для нового интерфейса
+struct TargetOut
+{
+    CGameFont* F;
+    bool rml;
+    u32 color{};
+    void SetAligment(CGameFont::EAligment a) { if (!rml) F->SetAligment(a); }
+    void OutSetI(float x, float y) { if (!rml) F->OutSetI(x, y); }
+    void OutSkip() { if (!rml) F->OutSkip(); }
+    void SetColor(u32 c)
+    {
+        color = c;
+        if (!rml)
+            F->SetColor(c);
+    }
+    void OutNext(pcstr fmt, ...)
+    {
+        string512 buf;
+        va_list args;
+        va_start(args, fmt);
+        std::vsnprintf(buf, sizeof(buf), fmt, args);
+        va_end(args);
+        if (rml)
+            rml_game::target_line(buf, color);
+        else
+            F->OutNext("%s", buf);
+    }
+};
+} // namespace
 
 namespace detail::hud_target
 {
@@ -146,7 +179,11 @@ void CHUDTarget::Render()
     pt.y = -pt.y;
     float di_size = C_SIZE / powf(pt.w, .2f);
 
-    CGameFont* F = UI().Font().pFontGraffiti19Russian;
+    const bool rml = rml_game::hud_enabled(); // net988
+    if (rml)
+        rml_game::target_begin();
+    TargetOut F_out{UI().Font().pFontGraffiti19Russian, rml};
+    TargetOut* F = &F_out;
     F->SetAligment(CGameFont::alCenter);
     F->OutSetI(0.f, 0.05f);
 
@@ -275,6 +312,14 @@ void CHUDTarget::Render()
             fuzzyShowInfo -= HIDE_INFO_SPEED * Device.fTimeDelta;
         }
         clamp(fuzzyShowInfo, 0.f, 1.f);
+    }
+
+    if (rml) // net988: прицел и подписи рисует новый интерфейс - отдать ему размеры, цвет, дальность
+    {
+        float gap = 0.f, length = 0.f;
+        HUDCrosshair.RmlMeasure(gap, length);
+        rml_game::target_end(m_bShowCrosshair, gap, length, C, PP.RQ.range, psHUD_Flags.test(HUD_CROSSHAIR_DIST));
+        return;
     }
 
     if (psHUD_Flags.test(HUD_CROSSHAIR_DIST))

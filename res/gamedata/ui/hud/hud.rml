@@ -1,0 +1,177 @@
+<rml>
+<head>
+    <title>HUD</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="hud.rcss"/>
+    <!-- net975 (U5.3): HUD на новом интерфейсе. Пассивный документ (data-passive): ввод не забирает, лежит под окнами.
+         Данные - модель hud (обновляется каждый кадр, в разметку уходит только изменившееся). Прицел, мини-карта,
+         шум, бустеры и артефакты - net983/988; надписи и картинки старых окон (custom statics) - net989. -->
+    <script>
+        const BOOSTS = ['Лечение', 'Выносливость', 'Вывод радиации', 'Остановка крови', 'Переносимый вес', 'Защита от радиации',
+                        'Пси-защита', 'Химзащита', 'Защита от огня', 'Защита от тока', 'Иммунитет к радиации', 'Пси-иммунитет',
+                        'Химиммунитет', 'Защита от взрыва', 'Защита от удара', 'Защита от пуль', 'Защита от ран'];
+        const pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10 + '%';
+        const hud = ui.game.model('hud', {
+            // вычисляемые поля (onUpdate): ширины полос, предупреждения
+            hp: '0%', sp: '0%', ap: '0%', hm: '0%',
+            warn: [],
+            ammo: '', noisePct: '0%', tgap: '0px', tlen: '0px', tdist: '',
+        }, (m) => {
+            // net988: прицел - отступ и длина штрихов (px экрана), шум
+            const t = m.target || {};
+            m.tgap = Math.round(t.gap || 0) + 'px'; m.tlen = Math.max(1, Math.round(t.len || 0)) + 'px';
+            m.tdist = t.show_dist ? (t.dist || 0).toFixed(1) : '';
+            m.noisePct = Math.round(Math.max(0, Math.min(1, m.noise || 0)) * 100) + '%';
+            const mm = document.getElementById('minimap'); // мини-карта - вне блока hud: прятать вместе с HUD
+            if (mm) mm.style.display = m.visible ? 'block' : 'none';
+            m.hp = pct(m.health || 0);
+            m.sp = pct(m.power || 0);
+            m.ap = pct(Math.max(m.armor || 0, 0));
+            m.hm = pct(Math.max(m.helmet || 0, 0));
+            const w = [];
+            if (m.bleeding > 0.001) w.push({ id: 'bleed', label: 'Кровотечение', level: m.bleeding > 0.5 ? 2 : 1 });
+            if (m.radiation > 0.01) w.push({ id: 'rad', label: 'Радиация', level: m.radiation > 0.5 ? 2 : 1 });
+            if (m.psy < 0.99) w.push({ id: 'psy', label: 'Пси', level: m.psy < 0.5 ? 2 : 1 });
+            if (m.satiety < 0.3) w.push({ id: 'food', label: 'Голод', level: m.satiety < 0.1 ? 2 : 1 });
+            if (m.max_weight > 0 && m.weight > m.max_weight) w.push({ id: 'weight', label: 'Перегруз', level: 1 });
+            if (m.armor >= 0 && m.armor < 0.25) w.push({ id: 'armor', label: 'Броня', level: 1 });
+            if (m.weapon && m.weapon.present && m.weapon.condition < 0.25) w.push({ id: 'gun', label: 'Оружие', level: 1 });
+            // net983: бустеры (EBoostParams) - зелёным, с оставшимися секундами
+            for (const b of m.boosters || []) {
+                const name = BOOSTS[b.type];
+                if (name) w.push({ id: 'b' + b.type, label: name + (b.time > 0 ? ' ' + Math.ceil(b.time) + ' с' : ''), level: 0 });
+            }
+            m.warn = w;
+            const wp = m.weapon || {};
+            m.ammo = wp.present && wp.cur !== '' ? wp.cur + (wp.total !== '' ? ' / ' + wp.total : '') : '';
+        });
+
+        // net989 (U7.1): зеркало старых окон HUD (модель statics): надписи и картинки ui_custom_msgs.xml и скриптов,
+        // сетка прицела, рамки целей бинокля. Координаты - старого интерфейса (1024x768, растянуто на экран), шрифт -
+        // высота старого шрифта (768 строк) в dp (1080 строк).
+        const P = (v, base) => (v * 100 / base).toFixed(3) + '%';
+        const statics = ui.game.model('statics', { list: [] }, (m) => {
+            m.list = (m.items || []).map((s) => {
+                const fs = Math.max(10, Math.min(48, s.fs || 16)) * 1.25;
+                const just = s.valign === 'c' ? 'center' : s.valign === 'b' ? 'flex-end' : 'flex-start';
+                return {
+                    box: 'left:' + P(s.x, 1024) + ';top:' + P(s.y, 768) + ';width:' + P(s.w, 1024) + ';height:' + P(s.h, 768) + ';' +
+                         (s.rot ? 'transform:rotate(' + s.rot.toFixed(4) + 'rad);' : ''),
+                    src: s.src, r: s.trect || s.rect,
+                    img: 'image-color:' + s.tcolor + ';',
+                    text: s.text,
+                    txt: 'color:' + s.color + ';font-size:' + fs.toFixed(1) + 'dp;line-height:' + (fs * 1.2).toFixed(1) + 'dp;' +
+                         'text-align:' + (s.align === 'c' ? 'center' : s.align === 'r' ? 'right' : 'left') + ';justify-content:' + just + ';' +
+                         'padding-left:' + P(Math.max(0, s.tx || 0), Math.max(1, s.w)) + ';padding-top:' + P(Math.max(0, s.ty || 0), Math.max(1, s.h)) + ';',
+                };
+            });
+        });
+
+        // net988 (U6.2): мини-карта - та же карта уровня, что в ПДА (модель minimap), север вверху, игрок в центре
+        const MZOOM = 3.2; // масштаб относительно 1000 px на уровень
+        const mini = ui.game.model('minimap', { mw: '0px', mh: '0px', mx: '0px', my: '0px', arot: 'rotate(0deg)', mspots: [] }, (m) => {
+            const bw = Math.max(1, m.bx2 - m.bx1), bh = Math.max(1, m.by2 - m.by1);
+            const box = document.getElementById('minimap');
+            const MINI = box && box.clientWidth > 0 ? box.clientWidth : 260;
+            const W = 1000 * MZOOM, H = W * bh / bw;
+            const u = (x) => (x - m.bx1) / bw, v = (z) => (m.by2 - z) / bh;
+            m.mw = W + 'px'; m.mh = H + 'px';
+            m.mx = (MINI / 2 - u(m.actor_x) * W) + 'px'; m.my = (MINI / 2 - v(m.actor_z) * H) + 'px';
+            m.arot = 'rotate(' + Math.round(m.actor_heading * 180 / Math.PI) + 'deg)';
+            m.mspots = (m.spots || []).filter((s) => s.mini !== '').map((s) => ({ left: (u(s.x) * 100) + '%', top: (v(s.z) * 100) + '%',
+                w: Math.max(6, s.mw || 12) + 'px', h: Math.max(6, s.mh || 12) + 'px', icon: s.mini, rect: s.mini_rect }));
+        });
+    </script>
+</head>
+<body data-passive="" data-escape="none">
+    <!-- net989 (U7.1): надписи и картинки старого HUD, прицел оружия с оптикой - под остальным HUD -->
+    <div class="statics" data-model="statics">
+        <div class="st" data-for="s : list" data-attr-style="s.box">
+            <img data-if="s.src != '' &amp;&amp; s.r != ''" data-attr-src="s.src" data-attr-rect="s.r" data-attr-style="s.img"/>
+            <img data-if="s.src != '' &amp;&amp; s.r == ''" data-attr-src="s.src" data-attr-style="s.img"/>
+            <div class="stxt" data-if="s.text != ''" data-attr-style="s.txt"><div>{{s.text}}</div></div>
+        </div>
+    </div>
+    <div data-model="hud">
+        <div class="hud" data-if="visible">
+
+            <!-- сообщения ПДА -->
+            <div class="news">
+                <div class="msg" data-for="n : news">
+                    <img class="face" data-if="n.icon != ''" data-attr-src="n.icon" data-attr-rect="n.icon_rect"/>
+                    <div class="body">
+                        <div class="cap">{{n.caption}}</div>
+                        <div class="txt">{{n.text}}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- прицел и подпись цели (net988) -->
+            <div class="cross" data-if="target.cross">
+                <div class="ln up" data-style-height="tlen" data-style-margin-bottom="tgap" data-style-background-color="target.color"></div>
+                <div class="ln dn" data-style-height="tlen" data-style-margin-top="tgap" data-style-background-color="target.color"></div>
+                <div class="ln lf" data-style-width="tlen" data-style-margin-right="tgap" data-style-background-color="target.color"></div>
+                <div class="ln rt" data-style-width="tlen" data-style-margin-left="tgap" data-style-background-color="target.color"></div>
+                <div class="pt" data-style-background-color="target.color"></div>
+            </div>
+            <div class="dot" data-if="!target.cross" data-style-border-color="target.color"></div>
+            <div class="tinfo">
+                <div data-if="tdist != ''" class="tdist" data-style-color="target.color">{{tdist}}</div>
+                <div data-for="l : target.lines" data-style-color="l.color">{{l.text}}</div>
+            </div>
+
+            <!-- артефакты на поясе, шум (net988) -->
+            <div class="belt"><img data-for="b : belt" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="b.icon"/></div>
+            <div class="noise"><span>Шум</span><div class="track"><div class="fill" data-style-width="noisePct"></div></div></div>
+
+            <!-- подсказка действия -->
+            <div class="hint" data-if="hint != ''">{{hint}}</div>
+
+            <!-- состояние -->
+            <div class="state">
+                <div class="warns">
+                    <span class="warn" data-for="w : warn" data-class-hot="w.level == 2" data-class-boost="w.level == 0">{{w.label}}</span>
+                </div>
+                <div class="bar"><span class="name">Здоровье</span><div class="track"><div class="fill hp" data-style-width="hp"></div></div></div>
+                <div class="bar"><span class="name">Выносливость</span><div class="track"><div class="fill sp" data-class-tired="cant_sprint" data-style-width="sp"></div></div></div>
+                <div class="bar" data-if="armor >= 0"><span class="name">Броня</span><div class="track"><div class="fill ap" data-style-width="ap"></div></div></div>
+                <div class="bar" data-if="helmet >= 0"><span class="name">Шлем</span><div class="track"><div class="fill ap" data-style-width="hm"></div></div></div>
+            </div>
+
+            <!-- быстрые слоты -->
+            <div class="quick">
+                <div class="slot" data-for="q : quick" data-class-empty="q.count == 0">
+                    <img class="icon" data-if="q.icon != ''" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="q.icon"/>
+                    <span class="key">{{q.key}}</span>
+                    <span class="count" data-if="q.section != ''">×{{q.count}}</span>
+                </div>
+            </div>
+
+            <!-- оружие -->
+            <div class="weapon" data-if="weapon.present">
+                <div class="wname">{{weapon.name}}</div>
+                <div class="ammo-row">
+                    <img class="ammo-icon" data-if="weapon.ammo_icon != ''" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="weapon.ammo_icon"/>
+                    <span class="ammo" data-if="ammo != ''">{{ammo}}</span>
+                </div>
+                <div class="wfoot">
+                    <span class="aname" data-if="weapon.ammo_name != ''">{{weapon.ammo_name}}</span>
+                    <span class="mode" data-if="weapon.fire_mode != ''">{{weapon.fire_mode}}</span>
+                    <span class="gren" data-if="weapon.grenade != ''">гранаты {{weapon.grenade}}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- мини-карта (net988): своя модель minimap - отдельный блок -->
+    <div id="minimap" class="minimap" data-model="minimap">
+        <div class="mimg" data-style-width="mw" data-style-height="mh" data-style-left="mx" data-style-top="my">
+            <img class="tex" data-if="texture != ''" data-attr-src="texture"/>
+            <div class="ms" data-for="s : mspots" data-style-left="s.left" data-style-top="s.top" data-style-width="s.w" data-style-height="s.h">
+                <img data-attr-src="s.icon" data-attr-rect="s.rect"/>
+            </div>
+        </div>
+        <div class="me" data-style-transform="arot"></div>
+        <div class="north">С</div>
+    </div>
+</body>
+</rml>

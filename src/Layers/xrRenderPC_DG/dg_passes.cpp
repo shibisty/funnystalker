@@ -13761,6 +13761,7 @@ struct Gd5State
     RefCntAutoPtr<ITexture> dummy;
     unsigned n{}, buckets{}, draws{};
     unsigned fp4_n{}; // групп импосторов (0 - заглушки)
+    unsigned fp4_far{}; // net958: из них дальний лес (последние)
     std::vector<Uint32> zeros;
 };
 Gd5State g_gd5;
@@ -13947,8 +13948,10 @@ bool gd5_upload(const Gd5Instance* inst, const float* tree, unsigned n, const un
 }
 
 // net942 (FP4.2): таблица групп импосторов, список и аргументы вызова; n = 0 - по одному элементу (заглушки)
-bool fp4_upload(const Fp4Group* groups, unsigned n)
+bool fp4_upload(const Fp4Group* groups, unsigned n, unsigned far_first, unsigned far_n)
 {
+    if (!groups || far_first + far_n > n)
+        far_first = far_n = 0;
     IRenderDevice* dev = diligent_device();
     if (!dev || !g_gd5.ok)
         return false;
@@ -13972,12 +13975,16 @@ bool fp4_upload(const Fp4Group* groups, unsigned n)
     {
         BufferDesc d;
         d.Name = "dg fp4 list";
-        d.Size = Uint64(cnt) * 4 * kFp4Regions; // net944: область на вид (G-буфер, 4 каскада)
+        d.Size = Uint64(cnt) * 4 * (kFp4Regions + 1); // net944: область на вид (G-буфер, 4 каскада); net958: + дальний лес
         d.Usage = USAGE_DEFAULT;
         d.BindFlags = BIND_SHADER_RESOURCE | BIND_UNORDERED_ACCESS;
         d.Mode = BUFFER_MODE_STRUCTURED;
         d.ElementByteStride = 4;
-        dev->CreateBuffer(d, nullptr, &g_gd5.fp4_list);
+        std::vector<Uint32> init(size_t(cnt) * (kFp4Regions + 1), 0u);
+        for (unsigned k = 0; k < far_n; ++k)
+            init[size_t(cnt) * kFp4Regions + k] = far_first + k;
+        BufferData bdata{init.data(), d.Size};
+        dev->CreateBuffer(d, &bdata, &g_gd5.fp4_list);
     }
     {
         BufferDesc d;
@@ -13987,8 +13994,9 @@ bool fp4_upload(const Fp4Group* groups, unsigned n)
         d.BindFlags = BIND_UNORDERED_ACCESS | BIND_INDIRECT_DRAW_ARGS;
         d.Mode = BUFFER_MODE_RAW;
         Uint32 init[32] = {};
-        for (unsigned r = 0; r < kFp4Regions; ++r)
+        for (unsigned r = 0; r <= kFp4Regions; ++r)
             init[r * 5] = 6;
+        init[kFp4Regions * 5 + 1] = far_n; // net958: дальний лес - число постоянное
         BufferData bdata{init, sizeof(init)};
         dev->CreateBuffer(d, &bdata, &g_gd5.fp4_args);
     }
@@ -14011,15 +14019,18 @@ bool fp4_upload(const Fp4Group* groups, unsigned n)
     if (IShaderResourceVariable* v = g_gd5.srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_fp4_args"))
         v->Set(g_gd5.fp4_args->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS), SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
     g_gd5.fp4_n = groups ? n : 0;
+    g_gd5.fp4_far = g_gd5.fp4_n ? far_n : 0; // net958
     if (g_gd5.fp4_n)
         Msg("* dg: fp4 - %u impostor groups", n);
     return true;
 }
 
 bool fp4_draw_info(Diligent::IBuffer*& args, Diligent::IBufferView*& list, Diligent::IBufferView*& groups,
-    unsigned& per_region)
+    unsigned& per_region, unsigned* far_n)
 {
     per_region = g_gd5.fp4_n;
+    if (far_n)
+        *far_n = g_gd5.fp4_far;
     const bool ok = g_gd5.ok && g_gd5.n && g_gd5.fp4_n && g_gd5.fp4_args;
     args = ok ? g_gd5.fp4_args.RawPtr() : nullptr;
     list = ok ? g_gd5.fp4_list->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE) : nullptr;

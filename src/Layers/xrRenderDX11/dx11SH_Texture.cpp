@@ -380,6 +380,15 @@ bool tex_placeholder()
 #endif
 } // namespace
 
+bool CTexture::IsAsyncPending() const
+{
+#ifdef XR_RENDER_DG
+    return s_ph_tex && pSurface == s_ph_tex;
+#else
+    return false;
+#endif
+}
+
 bool CTexture::LoadAsync(const xr_vector<xr_string>* seq_frames)
 {
 #ifdef XR_RENDER_DG

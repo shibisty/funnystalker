@@ -206,6 +206,27 @@ public:
     void RemoteUpgradeRefresh(u16 item_id); // net171: вид окна апгрейда с сервера
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
+
+    // net980 (U5.6 ч. 2): торговля и обыск на новом интерфейсе. Списки и сделку ведёт это окно (как раньше), новое
+    // показывает их снимок и двигает предметы теми же функциями, что перетаскивание мышью.
+    enum ERmlList { rmlActorBag, rmlActorOffer, rmlPartnerOffer, rmlPartnerBag, rmlLoot, rmlActorLoot, rmlListCount };
+    CUIDragDropListEx* RmlList(int list) const;
+    bool RmlMove(u16 item_id, int to);
+    void RmlPerformTrade() { OnBtnPerformTrade(nullptr, nullptr); }
+    void RmlTakeAll() { TakeAllFromPartner(nullptr, nullptr); }
+    void RmlStoreAll() { StoreAllToPartner(nullptr, nullptr); }
+    u32 RmlPrice(PIItem item, bool partner_buying) const;
+    bool RmlCanSell(PIItem item) { return CanMoveToPartner(item); }
+    CInventoryOwner* RmlActorOwner() const { return m_pActorInvOwner; }
+    // net982 (U5.7): апгрейд и ремонт у механика
+    CUIInventoryUpgradeWnd* RmlUpgradeWnd() const { return m_pUpgradeWnd; }
+    PIItem RmlUpgradeItem() { return get_upgrade_item(); }
+    bool RmlUpgradeSelect(u16 item_id);
+    bool RmlCanUpgrade(PIItem item) { return item && m_pPartnerInvOwner && CanUpgradeItem(item); }
+    void RmlRepair() { TryRepairItem(nullptr, nullptr); }
+    CUIDragDropListEx* RmlBag() const { return m_pLists[eInventoryBagList]; }
+    shared_str m_rml_message; // последнее сообщение окна (нет денег и т. п.) - id строки
+    u32 m_rml_message_time{};
 private:
     void PropertiesBoxForSlots(PIItem item, bool& b_show);
     void PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show);
@@ -366,6 +387,9 @@ public:
     virtual void Update();
     virtual void Show(bool status);
     void ShowDialog(bool bDoHideIndicators) override;
+    bool NeedCursor() const override; // net979: инвентарь на новом интерфейсе - курсор у него
+    bool m_rml{}; // net979 (U5.6): режим «инвентарь» показывает новый интерфейс
+    bool m_rml_trade{}; // net980: показаны торговля/обыск (а не инвентарь)
 
     virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);

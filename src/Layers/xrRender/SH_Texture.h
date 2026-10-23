@@ -78,6 +78,7 @@ public:
     static void AsyncPoll();
     static u32 AsyncPending();
     static void AsyncShutdown(); // net921: снос рендера - дождаться фоновых, отпустить заглушку
+    bool IsAsyncPending() const; // net979: стоит заглушка асинхронной загрузки (новому интерфейсу нужны размеры)
 #endif
     // void Apply(u32 dwStage);
 

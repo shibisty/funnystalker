@@ -594,6 +594,9 @@ public:
     [[nodiscard]] virtual WorldStats stats() const = 0;
     // net373 (W3): ветер на лёгкие тела - перед шагом (силы действуют до следующего шага).
     virtual WindStats apply_wind(const WindParams& wind) = 0;
+    // net957: мировой океан - выталкивание и сопротивление воды подвижным телам ниже level (перед шагом); тело
+    // плавает, если buoyancy * 1000 / плотность (масса / объём формы) > 1. Число всплывающих тел
+    virtual u32 apply_ocean(float level, float buoyancy, float dt) { (void)level, (void)buoyancy, (void)dt; return 0; }
     // Хэш положений, поворотов и скоростей всех тел - один вход, один хэш
     [[nodiscard]] virtual u64 state_hash() const = 0;
 };

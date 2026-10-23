@@ -1,0 +1,100 @@
+<rml>
+<head>
+    <title>Сохранения</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="menu.rcss"/>
+    <style>
+        .win { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 1200dp; height: 760dp;
+               display: flex; flex-direction: column; background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; padding: 18dp 24dp; }
+        h1 { color: #f2c14e; margin-bottom: 12dp; }
+        .body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: row; }
+        .list { flex: 0 0 560dp; overflow-y: auto; border: 1dp #3d4035; background-color: #00000055; }
+        .row { display: flex; flex-direction: row; padding: 7dp 10dp; cursor: pointer; tab-index: auto; nav: auto; }
+        .row:hover, .row:focus-visible { background-color: #ffffff0a; }
+        .row.sel { background-color: #f2c14e22; color: #f2c14e; }
+        .row .n { flex: 1 1 0; min-width: 0; word-break: break-word; }
+        .row .t { flex: 0 0 140dp; text-align: right; color: #8a877e; font-size: 14dp; }
+        .side { flex: 1 1 0; min-width: 0; padding-left: 20dp; }
+        .shot { width: 100%; height: 330dp; background-color: #00000066; }
+        .shot img { width: 100%; height: 100%; }
+        .facts { margin-top: 12dp; line-height: 26dp; }
+        .facts span { color: #8a877e; display: inline-block; width: 150dp; }
+        .newname { display: flex; flex-direction: row; align-items: center; margin-top: 14dp; }
+        .newname input { flex: 1 1 0; height: 30dp; padding: 3dp 8dp; border: 1dp #6b705c; background-color: #00000066; nav: auto; tab-index: auto; }
+        .bar { display: flex; flex-direction: row; align-items: center; margin-top: 14dp; }
+        .bar button { margin: 0 10dp 0 0; }
+        .bar .status { flex: 1 1 0; text-align: right; color: #8fbf5a; }
+        .confirm { color: #ff8a6a; margin-top: 10dp; }
+        .empty { padding: 20dp; color: #6f6c63; }
+    </style>
+    <!-- net981 (U5.7): загрузка и сохранение игры. Модель saves: list[] (name, time, shot), info (выбранное: level,
+         game_time, health, valid). Действия: saves.refresh, saves.select/load/save/delete {name}. Режим - window.savesMode
+         (load/save), задаёт главное меню. -->
+    <script>
+        const sv = ui.game.model('saves', {
+            mode: window.savesMode === 'save' ? 'save' : 'load',
+            sel: '', shot: '', newName: '', status: '', confirm: '',
+            pick(ev, name) {
+                sv.sel = name; sv.confirm = ''; sv.newName = name;
+                const it = sv.list.find((x) => x.name === name);
+                sv.shot = it ? it.shot : '';
+                ui.game.act('saves.select', { name });
+            },
+            load() { if (sv.sel) ui.game.act('saves.load', { name: sv.sel }); },
+            quick(ev, name) { sv.pick(ev, name); if (sv.mode === 'load') sv.load(); },
+            askDelete() { if (sv.sel) sv.confirm = 'delete'; },
+            del() { ui.game.act('saves.delete', { name: sv.sel }); sv.sel = ''; sv.shot = ''; sv.confirm = ''; sv.status = 'Удалено'; },
+            save() {
+                const name = String(document.getElementById('newname').value || '').trim();
+                if (!name) { sv.status = 'Введите название'; return; }
+                if (sv.list.some((x) => x.name === name.toLowerCase()) && sv.confirm !== 'overwrite') { sv.confirm = 'overwrite'; sv.newName = name; return; }
+                ui.game.act('saves.save', { name });
+                sv.confirm = ''; sv.status = 'Сохранено: ' + name;
+                setTimeout(() => ui.game.act('saves.refresh'), 1500); // запись идёт в фоне
+            },
+            cancel() { sv.confirm = ''; },
+            close() { document.close(); },
+        });
+        ui.game.act('saves.refresh');
+        window.sv = sv;
+    </script>
+</head>
+<body data-escape="if (sv.confirm) sv.confirm = ''; else document.close();">
+    <div class="backdrop"></div>
+    <div class="win" data-model="saves">
+        <h1>{{mode == 'save' ? 'Сохранить игру' : 'Загрузить игру'}}</h1>
+        <div class="body">
+            <div class="list">
+                <div class="row" data-for="s : list" data-class-sel="s.name == sel" data-event-click="pick(s.name)"
+                     data-event-dblclick="quick(s.name)">
+                    <span class="n">{{s.name}}</span><span class="t">{{s.time}}</span>
+                </div>
+                <div class="empty" data-if="list.size == 0">Сохранений нет</div>
+            </div>
+            <div class="side">
+                <div class="shot"><img data-if="shot != ''" data-attr-src="shot"/></div>
+                <div class="facts" data-if="sel != '' &amp;&amp; info.name == sel">
+                    <div data-if="info.valid"><span>Локация</span>{{info.level}}</div>
+                    <div data-if="info.valid"><span>Время в игре</span>{{info.game_time}}</div>
+                    <div data-if="info.valid"><span>Здоровье</span>{{(info.health * 100) | format(0)}}%</div>
+                    <div class="confirm" data-if="!info.valid">Сохранение повреждено или от другой версии</div>
+                </div>
+                <div class="newname" data-if="mode == 'save'">
+                    <input type="text" id="newname" data-attr-value="newName" maxlength="60"/>
+                </div>
+                <div class="confirm" data-if="confirm == 'overwrite'">Перезаписать «{{newName}}»?
+                    <button data-event-click="save()">Да</button> <button data-event-click="cancel()">Нет</button></div>
+                <div class="confirm" data-if="confirm == 'delete'">Удалить «{{sel}}»?
+                    <button class="danger" data-event-click="del()">Удалить</button> <button data-event-click="cancel()">Нет</button></div>
+            </div>
+        </div>
+        <div class="bar">
+            <button data-if="mode == 'load'" autofocus data-event-click="load()">Загрузить</button>
+            <button data-if="mode == 'save'" data-event-click="save()">Сохранить</button>
+            <button data-event-click="askDelete()">Удалить</button>
+            <button data-event-click="close()">Закрыть</button>
+            <div class="status">{{status}}</div>
+        </div>
+    </div>
+</body>
+</rml>

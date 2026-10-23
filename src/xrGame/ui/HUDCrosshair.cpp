@@ -148,3 +148,15 @@ void CHUDCrosshair::OnRender()
         OnRenderFirstBulletDispertion();
 #endif
 }
+
+// net988 (U6.2): те же размеры, что рисует OnRender (радиус - сразу целевой, как там)
+void CHUDCrosshair::RmlMeasure(float& gap, float& length)
+{
+    const float w = float(Device.dwWidth);
+    const float min_radius = min_radius_perc * w;
+    const float max_radius = max_radius_perc * w;
+    clamp(target_radius, min_radius, max_radius);
+    radius = target_radius;
+    gap = min_radius + radius;
+    length = cross_length_perc * w;
+}

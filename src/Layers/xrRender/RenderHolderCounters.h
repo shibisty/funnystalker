@@ -37,6 +37,7 @@ enum render_holder_kind
     rhk_env_descriptor,
     rhk_font,
     rhk_object_space,
+    rhk_rml, // net965 (U2)
 
     rhk_count
 };

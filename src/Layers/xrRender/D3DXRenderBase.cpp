@@ -25,7 +25,7 @@ const char* g_render_holder_names[rhk_count] = {
     "visual", "dm", "ros", "light", "glow",
     "ui_shader", "ui_video", "stat_graph", "wm_array", "flare",
     "tbolt", "tbolt_desc", "rain", "lens_flare", "imgui",
-    "environment", "env_desc", "font", "obj_space",
+    "environment", "env_desc", "font", "obj_space", "rml",
 };
 }
 

@@ -398,3 +398,18 @@ CUIInventoryUpgradeWnd::Manager_type& CUIInventoryUpgradeWnd::get_manager()
 {
     return inventory::upgrade::manager(); // net171
 }
+
+// net982 (U5.7): клик по ячейке из нового окна - то же, что мышь (проверка, вопрос «установить?», установка по «Да»)
+bool CUIInventoryUpgradeWnd::RmlClick(pcstr upgrade_id)
+{
+    if (!m_current_scheme || !m_inv_item || !upgrade_id)
+        return false;
+    UpdateAllUpgrades();
+    for (UIUpgrade* cell : m_current_scheme->cells)
+        if (cell->get_upgrade() && !xr_strcmp(cell->get_upgrade()->id_str(), upgrade_id))
+        {
+            cell->OnClick();
+            return true;
+        }
+    return false;
+}

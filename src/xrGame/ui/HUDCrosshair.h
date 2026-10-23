@@ -38,4 +38,7 @@ public:
 #endif
 
     void Load();
+
+    // net988 (U6.2): прицел рисует новый интерфейс - отступ от центра и длина штриха (пиксели экрана), как в OnRender
+    void RmlMeasure(float& gap, float& length);
 };

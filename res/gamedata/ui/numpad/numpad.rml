@@ -1,0 +1,51 @@
+<rml>
+<head>
+    <title>Кодовый замок</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <style>
+        .pad { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 340dp; height: 470dp;
+               padding: 18dp; background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; }
+        .screen { height: 54dp; margin-bottom: 14dp; padding: 10dp 14dp; background-color: #0b1a0b; border: 1dp #3d4035;
+                  font-family: "PT Mono"; font-size: 30dp; color: #8fdf6a; text-align: right; }
+        .keys { display: flex; flex-direction: row; flex-wrap: wrap; }
+        .keys button { width: 92dp; height: 62dp; margin: 0 9dp 9dp 0; padding: 0; text-align: center; line-height: 60dp; font-size: 24dp; }
+        .keys button.w { width: 194dp; }
+        .keys button.ok { color: #8fbf5a; }
+        .keys button { tab-index: none; } /* Enter - всегда «Ввод» (клавиатура обрабатывается в JS), а не кнопка в фокусе */
+    </style>
+    <!-- net988 (U6.3): кодовый замок - порт ui_numpad.script; результат - rml_bridge.numpad_result(text) -> ph_code -->
+    <script>
+        const np = ui.model('numpad', {
+            code: '',
+            add(ev, d) { if (np.code.length < 12) np.code += String(d); },
+            back() { np.code = np.code.slice(0, -1); },
+            clear() { np.code = ''; },
+            enter() { ui.game.act('lua.call', { fn: 'rml_bridge.numpad_result', arg: np.code }); document.close(); },
+            cancel() { ui.game.act('lua.call', { fn: 'rml_bridge.numpad_result', arg: '' }); document.close(); },
+        });
+        document.addEventListener('load', () => document.addEventListener('keydown', (ev) => {
+            const k = Number(ev.key_identifier);
+            if (k >= 2 && k <= 11) np.add(null, k - 2);           // KI_0..KI_9
+            else if (k >= 51 && k <= 60) np.add(null, k - 51);    // KI_NUMPAD0..9
+            else if (k === 69) np.back();                          // KI_BACK
+            else if (k === 72 || k === 61) np.enter();             // KI_RETURN, KI_NUMPADENTER
+        }));
+        window.np = np;
+    </script>
+</head>
+<body data-escape="np.cancel()">
+    <div class="backdrop"></div>
+    <div class="pad" data-model="numpad">
+        <div class="screen">{{code}}</div>
+        <div class="keys">
+            <button data-event-click="add(7)">7</button><button data-event-click="add(8)">8</button><button data-event-click="add(9)">9</button>
+            <button data-event-click="add(4)">4</button><button data-event-click="add(5)">5</button><button data-event-click="add(6)">6</button>
+            <button data-event-click="add(1)">1</button><button data-event-click="add(2)">2</button><button data-event-click="add(3)">3</button>
+            <button data-event-click="clear()">C</button><button data-event-click="add(0)">0</button><button data-event-click="back()">←</button>
+            <button class="w" data-event-click="cancel()">Отмена</button>
+            <button class="ok" data-event-click="enter()">Ввод</button>
+        </div>
+    </div>
+</body>
+</rml>

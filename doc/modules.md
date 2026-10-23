@@ -13,26 +13,26 @@
 | Apps | xrSdk | DLL | xrSdk | 2 | 2 | xrCore, xrEngine, xrGame, xrRender_DG, xrRender_GL, xrRender_R4 | — |
 | Core | Common | utility | Common | 1 | 45 | — | — |
 | Core | xrCDB | DLL | xrCDB | 16 | 10 | OPCODE, xrCore, xrMiscMath | xrEngine, xrGame, xrPhysics, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrSound |
-| Core | xrCore | DLL | xrCore | 78 | 136 | sentry, xrMiscMath | OPCODE, XR_3DA, xrAICore, xrAnimation, xrCDB, xrCompress, xrEngine, xrGame, xrLuaFix, xrMaterialSystem, xrNetServer, xrParticles, xrPhysics, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrScriptEngine, xrSdk, xrSound, xrTests, xrUI, xrUICore |
+| Core | xrCore | DLL | xrCore | 78 | 136 | sentry, xrMiscMath | OPCODE, XR_3DA, xrAICore, xrAnimation, xrCDB, xrCompress, xrEngine, xrGame, xrLuaFix, xrMaterialSystem, xrNetServer, xrParticles, xrPhysics, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrResources, xrScriptEngine, xrSdk, xrSound, xrTests, xrUICore |
 | Core | xrMiscMath | lib | xrMiscMath | 6 | 1 | — | xrAICore, xrAnimation, xrCDB, xrCore, xrEngine, xrGame, xrParticles, xrPhysics, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrSound, xrTests, xrUICore |
 | Engine | xrAnimation | DLL | xrAnimation | 5 | 9 | ozz, xrCore, xrMiscMath | xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrTests |
-| Engine | xrEngine | DLL | xrEngine | 81 | 82 | DiscordGameSDK, imgui, luabind, LuaJIT, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrNetServer, xrParticles, xrScriptEngine, xrSound, xrUI | XR_3DA, xrAICore, xrGame, xrPhysics, xrSdk, xrUICore |
+| Engine | xrEngine | DLL | xrEngine | 81 | 83 | DiscordGameSDK, imgui, luabind, LuaJIT, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrNetServer, xrParticles, xrResources, xrScriptEngine, xrSound | XR_3DA, xrAICore, xrGame, xrPhysics, xrSdk, xrUICore |
 | Engine | xrMaterialSystem | DLL | xrMaterialSystem | 3 | 2 | xrCore | xrEngine, xrGame, xrPhysics, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrSound |
 | Engine | xrNetServer | DLL | xrNetServer | 9 | 13 | GameNetworkingSockets, libprotobuf, xrCore | xrEngine, xrGame |
 | Engine | xrParticles | DLL | xrParticles | 8 | 8 | xrCore, xrMiscMath | xrEngine, xrRender_DG, xrRender_GL, xrRender_R4 |
+| Engine | xrResources | DLL | xrResources | 2 | 2 | xrCore | xrEngine, xrGame, xrRender_DG, xrRender_GL, xrRender_R4, xrSound |
 | Engine | xrScriptEngine | DLL | xrScriptEngine | 14 | 22 | luabind, LuaJIT, xrCore, xrLuaFix | xrAICore, xrEngine, xrGame, xrPhysics, xrRender_DG, xrRender_GL, xrRender_R4, xrUICore |
 | Engine/Physics | xrPhysics | DLL | xrPhysics | 39 | 61 | jolt, luabind, LuaJIT, xrCDB, xrCore, xrEngine, xrMaterialSystem, xrMiscMath, xrPhysicsJolt, xrScriptEngine, xrSound | xrGame |
 | Engine/Physics | xrPhysicsJolt | lib | xrPhysicsJolt | 2 | 3 | jolt | xrPhysics, xrTests |
-| Engine/Render | xrRender_DG | DLL | xrRender_DG | 207 | 190 | diligent, imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrScriptEngine | XR_3DA, xrSdk |
-| Engine/Render | xrRender_GL | DLL | xrRender_GL | 181 | 160 | imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrScriptEngine | XR_3DA, xrSdk |
+| Engine/Render | xrRender_DG | DLL | xrRender_DG | 212 | 191 | diligent, imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrResources, xrScriptEngine | XR_3DA, xrSdk |
+| Engine/Render | xrRender_GL | DLL | xrRender_GL | 181 | 160 | imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrResources, xrScriptEngine | XR_3DA, xrSdk |
 | Engine/Render | xrRender_Null | DLL | xrRender_Null | 3 | 2 | imgui, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath | XR_3DA |
-| Engine/Render | xrRender_R4 | DLL | xrRender_R4 | 202 | 184 | imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrScriptEngine | XR_3DA, xrSdk |
-| Engine/Sound | xrSound | DLL | xrSound | 21 | 26 | xrCDB, xrCore, xrMaterialSystem, xrMiscMath | xrEngine, xrGame, xrPhysics, xrUICore |
-| Engine/UI | xrUI | DLL | xrUI | 1 | 1 | freetype, quickjs, rmlui, xrCore | xrEngine |
-| Engine/UI | xrUICore | DLL | xrUICore | 57 | 62 | imgui, luabind, LuaJIT, xrCore, xrEngine, xrMiscMath, xrScriptEngine, xrSound | xrGame |
-| Externals | diligent | lib | diligent | 92 | 0 | — | xrRender_DG, xrTests |
+| Engine/Render | xrRender_R4 | DLL | xrRender_R4 | 202 | 185 | imgui, luabind, LuaJIT, xrAnimation, xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrParticles, xrResources, xrScriptEngine | XR_3DA, xrSdk |
+| Engine/Sound | xrSound | DLL | xrSound | 21 | 26 | xrCDB, xrCore, xrMaterialSystem, xrMiscMath, xrResources | xrEngine, xrGame, xrPhysics, xrUICore |
+| Engine/UI | xrUICore | DLL | xrUICore | 60 | 64 | freetype, imgui, luabind, LuaJIT, quickjs, rmlui, xrCore, xrEngine, xrMiscMath, xrScriptEngine, xrSound | xrGame |
+| Externals | diligent | lib | diligent | 132 | 0 | — | xrRender_DG, xrTests |
 | Externals | DiscordGameSDK | lib | DiscordGameSDK | 6 | 10 | — | xrEngine |
-| Externals | freetype | lib | freetype | 42 | 0 | — | xrTests, xrUI |
+| Externals | freetype | lib | freetype | 42 | 0 | — | xrTests, xrUICore |
 | Externals | GameNetworkingSockets | lib | GameNetworkingSockets | 39 | 0 | — | xrNetServer |
 | Externals | imgui | lib | imgui | 8 | 9 | — | xrEngine, xrGame, xrRender_DG, xrRender_GL, xrRender_Null, xrRender_R4, xrUICore |
 | Externals | jolt | lib | jolt | 130 | 0 | — | xrPhysics, xrPhysicsJolt, xrTests |
@@ -40,17 +40,17 @@
 | Externals | luabind | DLL | luabind | 22 | 99 | LuaJIT | xrAICore, xrEngine, xrGame, xrPhysics, xrRender_DG, xrRender_GL, xrRender_R4, xrScriptEngine, xrUICore |
 | Externals | OPCODE | DLL | OPCODE | 24 | 40 | xrCore | xrCDB |
 | Externals | ozz | lib | ozz | 39 | 78 | — | xrAnimation |
-| Externals | quickjs | lib | quickjs | 4 | 0 | — | xrTests, xrUI |
-| Externals | rmlui | lib | rmlui | 200 | 0 | — | xrTests, xrUI |
+| Externals | quickjs | lib | quickjs | 4 | 0 | — | xrTests, xrUICore |
+| Externals | rmlui | lib | rmlui | 200 | 0 | — | xrTests, xrUICore |
 | Externals | sentry | make | sentry | 0 | 0 | — | xrCore |
 | Externals | xrLuaFix | lib | xrLuaFix | 9 | 7 | LuaJIT, xrCore | xrScriptEngine |
 | Externals/LuaJIT | BuildVm | exe | BuildVm | 5 | 1 | — | — |
 | Externals/LuaJIT | LuaJIT | DLL | LuaJIT | 1 | 0 | — | luabind, xrAICore, xrEngine, xrGame, xrLuaFix, xrPhysics, xrRender_DG, xrRender_GL, xrRender_R4, xrScriptEngine, xrUICore |
 | Externals/LuaJIT | minilua | exe | minilua | 1 | 0 | — | — |
 | Game | xrAICore | DLL | xrAICore | 12 | 84 | luabind, LuaJIT, xrCore, xrEngine, xrMiscMath, xrScriptEngine | xrGame |
-| Game | xrGame | DLL | xrGame | 972 | 1307 | imgui, luabind, LuaJIT, xrAICore, xrCDB, xrCore, xrEngine, xrMaterialSystem, xrMiscMath, xrNetServer, xrPhysics, xrScriptEngine, xrSound, xrUICore | XR_3DA, xrSdk |
+| Game | xrGame | DLL | xrGame | 974 | 1308 | imgui, luabind, LuaJIT, xrAICore, xrCDB, xrCore, xrEngine, xrMaterialSystem, xrMiscMath, xrNetServer, xrPhysics, xrResources, xrScriptEngine, xrSound, xrUICore | XR_3DA, xrSdk |
 | Tests | xrTests | exe | xrTests | 35 | 24 | diligent, freetype, jolt, quickjs, rmlui, xrAnimation, xrAssets, xrCore, xrMiscMath, xrPhysicsJolt | — |
-| Tools | xrAssets | lib | xrAssets | 32 | 13 | — | xrAssetsBuild, xrTests |
+| Tools | xrAssets | lib | xrAssets | 33 | 14 | — | xrAssetsBuild, xrTests |
 | Tools | xrAssetsBuild | exe | xrAssetsBuild | 1 | 0 | xrAssets | — |
 | Tools | xrCompress | exe | xrCompress | 3 | 2 | xrCore | — |
 
@@ -101,9 +101,9 @@ graph LR
     xrEngine_2578 --> xrMiscMath_7885
     xrEngine_2578 --> xrNetServer_435B
     xrEngine_2578 --> xrParticles_94A1
+    xrEngine_2578 --> xrResources_4B42
     xrEngine_2578 --> xrScriptEngine_132C
     xrEngine_2578 --> xrSound_CCCA
-    xrEngine_2578 --> xrUI_C9DC
     xrGame_2006["xrGame"]
     xrGame_2006 -.-> imgui_C8FB["imgui"]
     xrGame_2006 -.-> luabind_CCD4["luabind"]
@@ -116,6 +116,7 @@ graph LR
     xrGame_2006 --> xrMiscMath_7885
     xrGame_2006 --> xrNetServer_435B
     xrGame_2006 --> xrPhysics_98D2
+    xrGame_2006 --> xrResources_4B42
     xrGame_2006 --> xrScriptEngine_132C
     xrGame_2006 --> xrSound_CCCA
     xrGame_2006 --> xrUICore_37B3
@@ -155,6 +156,7 @@ graph LR
     xrRender_DG_D6A1 --> xrMaterialSystem_2C41
     xrRender_DG_D6A1 --> xrMiscMath_7885
     xrRender_DG_D6A1 --> xrParticles_94A1
+    xrRender_DG_D6A1 --> xrResources_4B42
     xrRender_DG_D6A1 --> xrScriptEngine_132C
     xrRender_GL_2C5A["xrRender_GL"]
     xrRender_GL_2C5A -.-> imgui_C8FB["imgui"]
@@ -166,6 +168,7 @@ graph LR
     xrRender_GL_2C5A --> xrMaterialSystem_2C41
     xrRender_GL_2C5A --> xrMiscMath_7885
     xrRender_GL_2C5A --> xrParticles_94A1
+    xrRender_GL_2C5A --> xrResources_4B42
     xrRender_GL_2C5A --> xrScriptEngine_132C
     xrRender_Null_76CF["xrRender_Null"]
     xrRender_Null_76CF -.-> imgui_C8FB["imgui"]
@@ -184,7 +187,10 @@ graph LR
     xrRender_R4_AC9B --> xrMaterialSystem_2C41
     xrRender_R4_AC9B --> xrMiscMath_7885
     xrRender_R4_AC9B --> xrParticles_94A1
+    xrRender_R4_AC9B --> xrResources_4B42
     xrRender_R4_AC9B --> xrScriptEngine_132C
+    xrResources_4B42["xrResources"]
+    xrResources_4B42 --> xrCore_A0F7
     xrScriptEngine_132C["xrScriptEngine"]
     xrScriptEngine_132C -.-> luabind_CCD4["luabind"]
     xrScriptEngine_132C -.-> LuaJIT_632A["LuaJIT"]
@@ -202,6 +208,7 @@ graph LR
     xrSound_CCCA --> xrCore_A0F7
     xrSound_CCCA --> xrMaterialSystem_2C41
     xrSound_CCCA --> xrMiscMath_7885
+    xrSound_CCCA --> xrResources_4B42
     xrTests_7A3E["xrTests"]
     xrTests_7A3E -.-> diligent_3E9B["diligent"]
     xrTests_7A3E -.-> freetype_C9EA["freetype"]
@@ -213,15 +220,13 @@ graph LR
     xrTests_7A3E --> xrCore_A0F7
     xrTests_7A3E --> xrMiscMath_7885
     xrTests_7A3E --> xrPhysicsJolt_9721
-    xrUI_C9DC["xrUI"]
-    xrUI_C9DC -.-> freetype_C9EA["freetype"]
-    xrUI_C9DC -.-> quickjs_EA45["quickjs"]
-    xrUI_C9DC -.-> rmlui_F784["rmlui"]
-    xrUI_C9DC --> xrCore_A0F7
     xrUICore_37B3["xrUICore"]
+    xrUICore_37B3 -.-> freetype_C9EA["freetype"]
     xrUICore_37B3 -.-> imgui_C8FB["imgui"]
     xrUICore_37B3 -.-> luabind_CCD4["luabind"]
     xrUICore_37B3 -.-> LuaJIT_632A["LuaJIT"]
+    xrUICore_37B3 -.-> quickjs_EA45["quickjs"]
+    xrUICore_37B3 -.-> rmlui_F784["rmlui"]
     xrUICore_37B3 --> xrCore_A0F7
     xrUICore_37B3 --> xrEngine_2578
     xrUICore_37B3 --> xrMiscMath_7885

@@ -17,6 +17,7 @@
 #endif // _EDITOR
 
 #include "dxFontRender.h"
+#include "dxImGuiRender.h" // net965: dxRmlRender
 #include "dxWallMarkArray.h"
 #include "dxUISequenceVideoItem.h"
 #include "dxUIShader.h"
@@ -58,4 +59,5 @@ RENDER_FACTORY_IMPLEMENT_AS(EnvDescriptorRender, rhk_env_descriptor)
 RENDER_FACTORY_IMPLEMENT_AS(FlareRender, rhk_flare)
 #endif
 RENDER_FACTORY_IMPLEMENT_AS(FontRender, rhk_font)
+RENDER_FACTORY_IMPLEMENT_AS(RmlRender, rhk_rml) // net965 (U2): класс - в dxImGuiRender.h
 } // namespace xray::render::RENDER_NAMESPACE

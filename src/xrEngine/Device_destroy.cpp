@@ -2,6 +2,7 @@
 
 #include "Render.h"
 #include "xr_input.h"
+#include "IUserInterface.h" // net965 (U2), net990
 
 void CRenderDevice::Destroy()
 {
@@ -11,6 +12,8 @@ void CRenderDevice::Destroy()
     ZoneScoped;
     Log("Destroying Render...");
     b_is_Ready = false;
+    if (g_pUserInterface)
+        g_pUserInterface->OnDeviceDestroy(); // net965 (U2): объекты RmlUi у рендера - до сноса устройства
     Statistic->OnDeviceDestroy();
     GEnv.Render->OnDeviceDestroy(false);
     Memory.mem_compact();

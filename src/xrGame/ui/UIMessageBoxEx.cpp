@@ -2,6 +2,7 @@
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "UIMessageBoxEx.h"
 #include "UIDialogHolder.h"
+#include "rml_game.h" // net973
 
 CUIMessageBoxEx::CUIMessageBoxEx() : CUIDialogWnd(CUIMessageBoxEx::GetDebugType())
 {
@@ -11,7 +12,31 @@ CUIMessageBoxEx::CUIMessageBoxEx() : CUIDialogWnd(CUIMessageBoxEx::GetDebugType(
     AttachChild(m_pMessageBox);
 }
 
-CUIMessageBoxEx::~CUIMessageBoxEx() { xr_delete(m_pMessageBox); }
+CUIMessageBoxEx::~CUIMessageBoxEx()
+{
+    if (m_rml)
+        rml_game::msgbox_hide(this); // net973
+    xr_delete(m_pMessageBox);
+}
+
+// net973 (U5.1): окно на новом интерфейсе. Старое остаётся в стеке диалогов (паузы, порядок, HideDialog из
+// обратных вызовов - как было), но его содержимое не рисуется; кнопки нового окна жмут кнопки старого.
+void CUIMessageBoxEx::Show(bool status)
+{
+    CUIDialogWnd::Show(status);
+    if (status && !m_rml && rml_game::msgbox_enabled())
+    {
+        m_rml = true;
+        m_pMessageBox->Show(false);
+        rml_game::msgbox_show(this);
+    }
+    else if (!status && m_rml)
+    {
+        m_rml = false;
+        m_pMessageBox->Show(true);
+        rml_game::msgbox_hide(this);
+    }
+}
 
 bool CUIMessageBoxEx::InitMessageBox(LPCSTR xml_template)
 {
@@ -52,6 +77,8 @@ void CUIMessageBoxEx::OnNOClicked(CUIWindow* w, void* d)
 
 bool CUIMessageBoxEx::NeedCursor() const
 {
+    if (m_rml)
+        return false; // net973: курсор - у нового интерфейса
     if (pInput->IsCurrentInputTypeKeyboardMouse())
         return true;
 

@@ -512,6 +512,11 @@ void CWeapon::Load(LPCSTR section)
     def_dof.set(-1, -1, -1);
     m_zoom_params.m_ZoomDof = READ_IF_EXISTS(pSettings, r_fvector3, section, "zoom_dof",Fvector().set(-1, -1, -1));
     m_zoom_params.m_bZoomDofEnabled = !def_dof.similar(m_zoom_params.m_ZoomDof);
+    // net962: размытие дали при прицеливании с мушки (zoom_dof, даль за 150-180 м) - выкл.; вернуть -
+    // [zone_pick_dof] weapon_zoom = true в system.ltx
+    static const bool zoom_dof_on = !!READ_IF_EXISTS(pSettings, r_bool, "zone_pick_dof", "weapon_zoom", false);
+    if (!zoom_dof_on)
+        m_zoom_params.m_bZoomDofEnabled = false;
 
     m_zoom_params.m_ReloadDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_dof",Fvector4().set(-1, -1, -1, -1));
     m_zoom_params.m_ReloadEmptyDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_empty_dof", Fvector4().set(-1, -1, -1, -1));
@@ -1868,6 +1873,17 @@ bool CWeapon::render_item_ui_query()
     bool b_is_active_item = (m_pInventory->ActiveItem() == this);
     bool res = b_is_active_item && IsZoomed() && ZoomHideCrosshair() && ZoomTexture() && !IsRotatingToZoom();
     return res;
+}
+
+void CWeapon::rml_item_ui(xr_vector<CUIWindow*>& out) // net989: как render_item_ui
+{
+    if (m_zoom_params.m_pVision)
+        m_zoom_params.m_pVision->RmlWindows(out);
+    if (CUIWindow* scope = ZoomTexture())
+    {
+        scope->Update();
+        out.push_back(scope);
+    }
 }
 
 void CWeapon::render_item_ui()

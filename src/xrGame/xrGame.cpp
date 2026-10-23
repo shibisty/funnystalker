@@ -18,6 +18,8 @@
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_styles.h"
+#include "xrUICore/html/html_ui.h" // net990: интерфейс игрока - движку
+#include "xrEngine/IUserInterface.h"
 
 // Для экспорта постановки: спавн через alife, очередь действий и проверка
 // анимации по скелету объекта.
@@ -3801,6 +3803,9 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
 
     // Fill ui style token
     UIStyles = xr_new<UIStyleManager>();
+    // net990 (U7.0): интерфейс игрока (xrUICore: окна + показ RmlUi/QuickJS) - движку, до xray::ui::Initialize
+    g_pUserInterface = xray::ui::EngineLink();
+    g_pUserInterface->RegisterCommands();
     // register console commands
     CCC_RegisterCommands();
     // register localization
@@ -3826,6 +3831,13 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
 
 void xrGameModule::finalize()
 {
+    // net990: модуль игры (и xrUICore) выгружается - движок интерфейс больше не зовёт; объекты RmlUi у рендера -
+    // отпустить сейчас (устройство ещё живо, Device.Destroy - позже)
+    if (g_pUserInterface)
+    {
+        g_pUserInterface->OnDeviceDestroy();
+        g_pUserInterface = nullptr;
+    }
     xr_delete(UIStyles);
     StringTable().Destroy();
     CCC_DeregisterInput(); // XXX: Remove if possible

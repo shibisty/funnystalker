@@ -1,0 +1,148 @@
+<rml>
+<head>
+    <title>Инвентарь</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <link type="text/rcss" href="inventory.rcss"/>
+    <!-- net979 (U5.6): инвентарь на новом интерфейсе. Данные - модели actor и inventory, действия inventory.* - те же
+         события сервера, что у старого окна (CUIActorMenu). Перетаскивание: предмет -> слот / пояс / рюкзак / мимо окна
+         (выбросить). Двойной клик: использовать / надеть / снять. Esc и клавиша инвентаря - закрыть. -->
+    <script>
+        const CELL = 46; // dp на клетку сетки иконок
+        const SLOTS = [
+            { slot: 1, label: 'Нож' }, { slot: 2, label: 'Пистолет' }, { slot: 3, label: 'Основное' },
+            { slot: 7, label: 'Костюм' }, { slot: 12, label: 'Шлем' }, { slot: 9, label: 'Детектор' },
+            { slot: 5, label: 'Бинокль' },
+        ];
+        const EMPTY = { id: -1, name: '', desc: '', icon: '', w: '0dp', h: '0dp', weight: 0, cost: 0, condition: 1,
+                        place: '', kind: '', usable: false, can_slot: false, can_belt: false, count: 1, has: false };
+        const view = (it) => it ? { id: it.id, name: it.name, desc: it.desc, icon: it.icon,
+            w: (it.icon_w * CELL) + 'dp', h: (it.icon_h * CELL) + 'dp', weight: it.weight, cost: it.cost,
+            condition: it.condition, place: it.place, kind: it.kind, usable: it.usable, can_slot: it.can_slot,
+            can_belt: it.can_belt, count: it.count, has: true } : Object.assign({}, EMPTY);
+        let dragId = -1, dropped = false;
+
+        function split(m) {
+            const items = m.items || [];
+            m.slots = SLOTS.map((s) => {
+                const it = items.find((x) => x.place === 'slot' && x.slot === s.slot);
+                return Object.assign(view(it), { slot: s.slot, label: s.label });
+            });
+            const belt = items.filter((x) => x.place === 'belt');
+            m.belt = [];
+            for (let i = 0; i < Math.max(m.belt_size, belt.length); ++i) m.belt.push(view(belt[i]));
+            // рюкзак: крупные первыми - плотнее укладка
+            m.ruck = items.filter((x) => x.place === 'ruck')
+                .sort((a, b) => (b.icon_w * b.icon_h - a.icon_w * a.icon_h) || (a.name < b.name ? -1 : 1))
+                .map(view);
+            const sel = items.find((x) => x.id === m.sel);
+            if (!sel) m.sel = -1;
+            m.cur = view(sel);
+            m.weightText = (m.weight || 0).toFixed(1) + ' / ' + (m.max_weight || 0).toFixed(1) + ' кг';
+            m.over = m.max_weight > 0 && m.weight > m.max_weight;
+        }
+        const act = (what, args) => ui.game.act('inventory.' + what, args);
+        const inv = ui.game.model('inventory', {
+            sel: -1, slots: [], belt: [], ruck: [], cur: Object.assign({}, EMPTY), weightText: '', over: false,
+            pick(ev, id) { inv.sel = id; split(inv); },
+            dragStart(ev, id) { dragId = id; dropped = false; inv.sel = id; split(inv); },
+            dragEnd(ev) { dragId = -1; }, // мимо окна - это фон .ground (dropGround)
+            dropSlot(ev, slot) { if (dragId >= 0) { dropped = true; act('slot', { id: dragId, slot }); } },
+            dropBelt(ev) { if (dragId >= 0) { dropped = true; act('belt', { id: dragId }); } },
+            dropRuck(ev) { if (dragId >= 0) { dropped = true; act('ruck', { id: dragId }); } },
+            dropGround(ev) { if (dragId >= 0) { dropped = true; act('drop', { id: dragId }); } },
+            quick(ev, id) {
+                const it = (inv.items || []).find((x) => x.id === id);
+                if (!it) return;
+                if (it.usable) act('use', { id });
+                else if (it.place === 'ruck' && it.can_slot) act('slot', { id });
+                else if (it.place === 'ruck' && it.can_belt) act('belt', { id });
+                else if (it.place !== 'ruck') act('ruck', { id });
+            },
+            doUse() { if (inv.sel >= 0) act('use', { id: inv.sel }); },
+            doSlot() { if (inv.sel >= 0) act('slot', { id: inv.sel }); },
+            doBelt() { if (inv.sel >= 0) act('belt', { id: inv.sel }); },
+            doRuck() { if (inv.sel >= 0) act('ruck', { id: inv.sel }); },
+            doDrop() { if (inv.sel >= 0) { act('drop', { id: inv.sel }); inv.sel = -1; } },
+            close() { act('close'); },
+        }, split);
+        const actor = ui.game.model('actor', { hp: '0%', sp: '0%', rp: '0%' }, (m) => {
+            const pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100) + '%';
+            m.hp = pct(m.health); m.sp = pct(m.power); m.rp = pct(m.radiation);
+        });
+        window.inv = inv;
+    </script>
+</head>
+<body data-escape="inv.close()" data-on-inventory="inv.close()">
+    <div class="ground" data-model="inventory" data-event-dragdrop="dropGround()"></div>
+    <div class="win">
+        <div class="col left">
+            <div class="who" data-model="actor">
+                <div class="name">{{name}}</div>
+                <div class="stat"><span>Здоровье</span><div class="track"><div class="fill hp" data-style-width="hp"></div></div></div>
+                <div class="stat"><span>Выносливость</span><div class="track"><div class="fill sp" data-style-width="sp"></div></div></div>
+                <div class="stat"><span>Радиация</span><div class="track"><div class="fill rp" data-style-width="rp"></div></div></div>
+            </div>
+            <div data-model="inventory">
+                <div class="slots">
+                    <div class="slot" data-for="s : slots" data-class-on="s.has" data-class-sel="s.has &amp;&amp; s.id == sel"
+                         data-event-dragdrop="dropSlot(s.slot)">
+                        <span class="slabel">{{s.label}}</span>
+                        <div class="item" data-if="s.has" data-event-click="pick(s.id)" data-event-dblclick="quick(s.id)"
+                             data-event-dragstart="dragStart(s.id)" data-event-dragend="dragEnd()">
+                            <img class="icon" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="s.icon"/>
+                        </div>
+                        <div class="cond" data-if="s.has"><div data-style-width="(s.condition * 100) + '%'"></div></div>
+                    </div>
+                </div>
+                <div class="belt" data-event-dragdrop="dropBelt()">
+                    <span class="blabel">Пояс</span>
+                    <div class="bcell" data-for="b : belt" data-class-sel="b.has &amp;&amp; b.id == sel">
+                        <div class="item" data-if="b.has" data-event-click="pick(b.id)" data-event-dblclick="quick(b.id)"
+                             data-event-dragstart="dragStart(b.id)" data-event-dragend="dragEnd()">
+                            <img class="icon" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="b.icon"/>
+                        </div>
+                    </div>
+                    <div class="bnone" data-if="belt.size == 0">Нет мест под артефакты</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col mid" data-model="inventory">
+            <div class="ruck-head"><span>Рюкзак</span><span class="weight" data-class-over="over">{{weightText}}</span></div>
+            <div class="ruck" data-event-dragdrop="dropRuck()">
+                <div class="ritem" data-for="r : ruck" data-class-sel="r.id == sel" data-style-width="r.w" data-style-height="r.h"
+                     data-event-click="pick(r.id)" data-event-dblclick="quick(r.id)"
+                     data-event-dragstart="dragStart(r.id)" data-event-dragend="dragEnd()">
+                    <img class="icon" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="r.icon"/>
+                    <span class="cnt" data-if="r.kind == 'ammo'">{{r.count}}</span>
+                </div>
+            </div>
+            <div class="money">{{money}} RU</div>
+        </div>
+
+        <div class="col right" data-model="inventory">
+            <div class="info" data-if="cur.has">
+                <div class="big"><img class="icon" src="/textures/ui/ui_icon_equipment.dds" data-attr-rect="cur.icon" data-style-width="cur.w" data-style-height="cur.h"/></div>
+                <h2>{{cur.name}}</h2>
+                <div class="facts">
+                    <span>Вес: {{cur.weight | format(2)}} кг</span>
+                    <span>Цена: {{cur.cost}} RU</span>
+                    <span data-if="cur.kind == 'weapon' || cur.kind == 'outfit' || cur.kind == 'helmet'">Состояние: {{(cur.condition * 100) | format(0)}}%</span>
+                </div>
+                <div class="desc">{{cur.desc}}</div>
+                <div class="btns">
+                    <button data-if="cur.usable" data-event-click="doUse()">Использовать</button>
+                    <button data-if="cur.place == 'ruck' &amp;&amp; cur.can_slot" data-event-click="doSlot()">Надеть / в слот</button>
+                    <button data-if="cur.can_belt" data-event-click="doBelt()">На пояс</button>
+                    <button data-if="cur.place != 'ruck'" data-event-click="doRuck()">В рюкзак</button>
+                    <button class="danger" data-event-click="doDrop()">Выбросить</button>
+                </div>
+            </div>
+            <div class="hint" data-if="!cur.has">Выберите предмет. Перетащите в слот, на пояс, в рюкзак или за окно - выбросить.
+                Двойной клик - использовать или надеть.</div>
+            <button class="close" data-event-click="close()">Закрыть</button>
+        </div>
+    </div>
+</body>
+</rml>

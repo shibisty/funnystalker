@@ -42,7 +42,7 @@ LAYERS = [
     ("subsystems", ["Layers/xrRender", "Layers/xrRenderDX11", "Layers/xrRenderGL",
                     "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRenderPC_DG", "Layers/xrRender_R2",  # net418: DG
                     "Include/xrRender", "Include/xrEngine",
-                    "xrScriptEngine", "xrSound", "xrUI", "xrParticles",  # net747 (U1): xrUI - новый интерфейс
+                    "xrScriptEngine", "xrSound", "xrParticles",  # net990: xrUI слит в xrUICore (framework)
                     "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy",
                     "xrNet2",
                     "xrAnimation", "Layers/xrRenderNull"]),  # net399: ядро анимации (M1b), null-рендер (B2.5)  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)

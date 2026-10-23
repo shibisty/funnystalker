@@ -2,6 +2,7 @@
 #include "xrCore/frame_census.h" // net224
 #include "GamePersistent.h"
 #include "renderer_switch_holder.h" // держатели объектов рендера при hot switch
+#include "ui/rml_game.h" // net969
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -95,6 +96,7 @@ CGamePersistent::CGamePersistent()
     }
 
     eQuickLoad = Engine.Event.Handler_Attach("Game:QuickLoad", this);
+    rml_game::register_all(); // net969 (U4): данные игры для нового интерфейса
     // net360: r2_dof заводит рендер; у рендера без неё (null до net360) - не падать
     if (const Fvector3* DofValue = Console->GetFVectorPtr("r2_dof"))
         SetBaseDof(*DofValue);
@@ -105,6 +107,7 @@ CGamePersistent::~CGamePersistent()
     ZoneScoped;
 
     RenderReset_Unregister(&s_renderer_switch_holder);
+    rml_game::unregister_all(); // net969
 
     FS.r_close(pDemoFile);
     Device.seqFrame.Remove(this);
@@ -851,6 +854,12 @@ void CGamePersistent::UpdateDof()
         pick_dof.y = HUD().GetCurrentRayQuery().range;
         pick_dof.x = pick_dof.y + diff_near;
         pick_dof.z = pick_dof.y + diff_far;
+        // net961: бинокль/прицел - фокус по лучу прицела; без попадания луч = far_plane погоды, и всё дальше фокуса
+        // (+10 м по [zone_pick_dof] far) размывалось - "мыло" вдали при дальности в километры. Фокус дальше
+        // hyperfocal - даль резкая (как у реальной оптики, сфокусированной вдаль); ближе - прежний эффект
+        static float hyperfocal = pSettings->read_if_exists<float>("zone_pick_dof", "hyperfocal", 25.0f);
+        if (hyperfocal > 0.f && pick_dof.y >= hyperfocal)
+            pick_dof.z = std::max(pick_dof.z, 10000.f);
         m_dof[0] = pick_dof;
         m_dof[2] = m_dof[1]; // current
     }

@@ -1,0 +1,39 @@
+<rml>
+<head>
+    <title>Загрузка</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <style>
+        body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #050604; font-family: "PT Sans";
+               color: #e8e4da; pointer-events: none; }
+        .logo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+        .logo img { width: 100%; height: 100%; }
+        .shade { position: absolute; left: 0; right: 0; bottom: 0; height: 300dp; decorator: vertical-gradient(#00000000 #000000e6); }
+        .panel { position: absolute; left: 120dp; right: 120dp; bottom: 70dp; }
+        .tip h { display: block; color: #f2c14e; font-size: 18dp; }
+        .tip .num { color: #8a877e; font-size: 14dp; margin-left: 8dp; }
+        .tip .txt { display: block; font-size: 18dp; line-height: 26dp; margin-top: 6dp; max-width: 1300dp; }
+        .bar { margin-top: 24dp; height: 6dp; background-color: #ffffff22; }
+        .bar div { height: 100%; background-color: #f2c14e; }
+        .row { display: flex; flex-direction: row; justify-content: space-between; margin-top: 8dp; font-size: 15dp; color: #b9b5aa; }
+    </style>
+    <!-- net983: экран загрузки на новом интерфейсе (ui_rml_loading 1). Модель loading: progress (0..1), stage, header,
+         number, tip, logo. Пассивный: ввод не забирает. -->
+    <script>
+        ui.game.model('loading', { pct: '0%' }, (m) => { m.pct = Math.round(Math.max(0, Math.min(1, m.progress)) * 100) + '%'; });
+    </script>
+</head>
+<body data-passive="" data-escape="none">
+    <div data-model="loading">
+        <div class="logo"><img data-if="logo != ''" data-attr-src="logo"/></div>
+        <div class="shade"></div>
+        <div class="panel">
+            <div class="tip" data-if="tip != ''">
+                <h>{{header}}<span class="num">{{number}}</span></h>
+                <span class="txt">{{tip}}</span>
+            </div>
+            <div class="bar"><div data-style-width="pct"></div></div>
+            <div class="row"><span>{{stage}}</span><span>{{pct}}</span></div>
+        </div>
+    </div>
+</body>
+</rml>

@@ -38,6 +38,13 @@ public:
 
     pcstr GetDebugType() override { return "CUIAchievements"; }
 
+    // net991: для нового ПДА - получено ли (как показывает старое окно: в списке), тексты и значок
+    bool RmlDone() { return ParentHasMe(); }
+    pcstr RmlName() const;
+    pcstr RmlDescription() const;
+    pcstr RmlHint() const;
+    pcstr RmlIcon() const;
+
 protected:
     bool ParentHasMe();
 };

@@ -91,6 +91,7 @@ public:
     // XXX nitrocaster: make not public
     CUIMainIngameWnd* UIMainIngameWnd;
     CUIMessagesWindow* m_pMessagesWnd;
+    const xr_vector<StaticDrawableWrapper*>& GetCustomStatics() const { return CustomStatics; } // net989
 
     CUIGameCustom();
     virtual ~CUIGameCustom();

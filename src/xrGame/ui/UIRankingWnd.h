@@ -64,6 +64,9 @@ public:
 
     pcstr GetDebugType() override { return "CUIRankingWnd"; }
 
+    // net991: достижения - новому ПДА (логика - здесь: функторы Lua, «получено», повторяемые)
+    const xr_vector<CUIAchievements*>& RmlAchievements() const { return m_achieves_vec; }
+
 protected:
     void add_faction(CUIXml& xml, shared_str const& faction_id);
     void clear_all_factions();

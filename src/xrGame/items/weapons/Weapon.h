@@ -54,6 +54,7 @@ public:
     bool need_renderable() override;
 
     virtual void render_item_ui();
+    void rml_item_ui(xr_vector<CUIWindow*>& out) override; // net989
     virtual bool render_item_ui_query();
 
     virtual void OnH_B_Chield();

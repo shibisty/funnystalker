@@ -1,0 +1,253 @@
+<rml>
+<head>
+    <title>Настройки</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="menu.rcss"/>
+    <style>
+        .win { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 1100dp; height: 760dp;
+               background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; padding: 18dp 24dp;
+               display: flex; flex-direction: column; }
+        h1 { color: #f2c14e; margin-bottom: 10dp; }
+        .tabs { display: flex; flex-direction: row; border-bottom: 1dp #3d4035; margin-bottom: 12dp; }
+        .tab { padding: 8dp 16dp; margin-right: 4dp; color: #b9b5aa; border: 1dp transparent; border-bottom-width: 0;
+               border-radius: 4dp 4dp 0 0; tab-index: auto; nav: auto; cursor: pointer; }
+        .tab:hover, .tab:focus-visible { color: #f2c14e; }
+        .tab.on { color: #f2c14e; background-color: #23261f; border-color: #3d4035; }
+        .body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 8dp; }
+        .row { display: flex; flex-direction: row; align-items: center; min-height: 40dp; padding: 2dp 6dp; }
+        .row:hover { background-color: #ffffff08; }
+        .row .label { flex: 1 1 0; }
+        .row .label .cv { font-size: 12dp; color: #6f6c63; margin-left: 8dp; }
+        .row .restart { font-size: 12dp; color: #e0a040; margin-left: 6dp; }
+        .row .ctl { flex: 0 0 420dp; display: flex; flex-direction: row; align-items: center; }
+        input.range { flex: 1 1 0; height: 18dp; nav: auto; }
+        input.range slidertrack { height: 4dp; margin-top: 7dp; background-color: #3d4035; }
+        input.range sliderbar { width: 14dp; height: 18dp; background-color: #c9c5b8; border-radius: 3dp; }
+        input.range sliderbar:hover, input.range:focus-visible sliderbar { background-color: #f2c14e; }
+        input.range sliderarrowdec, input.range sliderarrowinc { width: 0; }
+        .num { flex: 0 0 70dp; text-align: right; color: #f2c14e; }
+        input.checkbox { width: 22dp; height: 22dp; border: 1dp #6b705c; background-color: #00000066; nav: auto; }
+        input.checkbox:checked { background-color: #f2c14e; }
+        select { flex: 1 1 0; height: 28dp; padding: 3dp 8dp; border: 1dp #6b705c; background-color: #00000066; nav: auto; }
+        select selectvalue { height: 22dp; }
+        select selectbox { padding: 4dp; max-height: 300dp; overflow-y: auto; }
+        select selectbox option { padding: 4dp 8dp; }
+        .keys { display: none; }
+        .groups { display: flex; flex-direction: row; flex-wrap: wrap; margin: 10dp 0 8dp 0; }
+        .group { padding: 5dp 12dp; margin: 0 6dp 6dp 0; border: 1dp #3d4035; border-radius: 12dp; font-size: 15dp;
+                 tab-index: auto; nav: auto; cursor: pointer; }
+        .group.on { border-color: #f2c14e; color: #f2c14e; }
+        .key { flex: 0 0 170dp; margin-left: 8dp; padding: 5dp 8dp; text-align: center; border: 1dp #4d5144;
+               border-radius: 3dp; background-color: #1f221c; tab-index: auto; nav: auto; cursor: pointer; }
+        .key:hover, .key:focus-visible { border-color: #f2c14e; }
+        .key.wait { color: #1b1d1a; background-color: #f2c14e; }
+        .x { flex: 0 0 26dp; margin-left: 4dp; text-align: center; color: #9a978d; cursor: pointer; }
+        .x:hover { color: #ff8a6a; }
+        .bar { display: flex; flex-direction: row; margin-top: 12dp; }
+        .bar button { margin: 0 10dp 0 0; }
+        .bar .status { flex: 1 1 0; text-align: right; color: #8fbf5a; padding-top: 9dp; }
+    </style>
+    <!-- net971 (U5.2): настройки на новом интерфейсе. Описание строк - options.js, группы клавиш - keybinds.js -->
+    <script>
+        import { TABS, OPTIONS } from './options.js';
+        import { KEY_GROUPS } from './keybinds.js';
+
+        // net972: поля настроек строятся из JS (не двусторонней привязкой данных). В net971 привязка
+        // data-value/data-checked записывала в строки то, что элемент выставил сам при создании (ползунок - минимум
+        // до прихода пределов, список - первый вариант до прихода вариантов, флажок - строку вместо bool), и
+        // «Применить» отправляло это в консоль: fov 5, мышь инвертирована и т. д. Теперь значение строки меняет только
+        // ввод игрока, и всё перед записью проверяется (число в пределах, вариант из списка).
+        const decimals = (step) => { const s = String(step); return s.includes('.') ? s.length - s.indexOf('.') - 1 : 0; };
+        const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN; };
+
+        function readRow(tab, o) {
+            const info = ui.cvar.info(o.cvar);
+            if (!info) return null;
+            const status = ui.cvar.get(o.cvar) || '';
+            const row = { tab, cvar: o.cvar, label: o.label, restart: !!o.restart, kind: '', value: '', orig: '',
+                          choices: [], min: 0, max: 1, step: 0.01, dec: 2 };
+            if (o.choices) {
+                row.kind = 'select';
+                row.choices = o.choices.map(([v, l]) => ({ value: String(v), label: l }));
+                row.value = String(num(status));
+            } else if (info.type === 'bool') {
+                row.kind = 'check';
+                row.value = status === 'on' || status === '1' || status === 'true';
+            } else if (info.type === 'token') {
+                row.kind = 'select';
+                row.choices = info.tokens.map((t) => ({ value: t, label: ui.text(t) }));
+                row.value = status;
+            } else if (info.type === 'float' || info.type === 'int') {
+                row.kind = 'slider';
+                row.min = Math.max(o.min !== undefined ? o.min : info.min, info.min);
+                row.max = Math.min(o.max !== undefined ? o.max : info.max, info.max);
+                row.step = o.step !== undefined ? o.step : (info.type === 'int' ? 1 : (row.max - row.min) / 100);
+                row.dec = decimals(row.step);
+                row.value = num(status);
+                if (!Number.isFinite(row.value)) return null;
+            } else return null;
+            if (row.kind === 'select' && !row.choices.some((c) => c.value === row.value))
+                row.choices.unshift({ value: row.value, label: row.value }); // текущее значение не из списка - показать как есть
+            row.orig = row.value;
+            return row;
+        }
+
+        let rows = [];
+        const readAll = () => {
+            rows = [];
+            for (const t of TABS)
+                for (const o of OPTIONS[t.id] || []) { const r = readRow(t.id, o); if (r) rows.push(r); }
+        };
+
+        const changed = (r) => r.kind === 'slider' ? Math.abs(r.value - r.orig) > 1e-6 : r.value !== r.orig;
+        const consoleValue = (r) => r.kind === 'check' ? (r.value ? 'on' : 'off')
+                                  : r.kind === 'slider' ? r.value.toFixed(r.dec) : r.value;
+        const shown = (r) => r.kind === 'slider' ? r.value.toFixed(r.dec) : '';
+
+        // ввод игрока: событие change засчитывается, только если недавно было нажатие/колесо в окне
+        let lastInput = -1e9, armed = false;
+        const userInput = () => performance.now() - lastInput < 3000;
+
+        function controlRml(r, i) {
+            if (r.kind === 'slider')
+                return `<input type="range" class="range" id="c${i}" min="${r.min}" max="${r.max}" step="${r.step}" value="${r.value}"/>` +
+                       `<span class="num" id="n${i}">${shown(r)}</span>`;
+            if (r.kind === 'check')
+                return `<input type="checkbox" class="checkbox" id="c${i}"${r.value ? ' checked=""' : ''}/>`;
+            return `<select id="c${i}">` + r.choices.map((c) =>
+                `<option value="${esc(c.value)}"${c.value === r.value ? ' selected=""' : ''}>${esc(c.label)}</option>`).join('') + '</select>';
+        }
+
+        function onChange(i, el) {
+            const r = rows[i];
+            if (!r || !armed || !userInput()) return;
+            if (r.kind === 'slider') {
+                const v = num(el.value);
+                if (!Number.isFinite(v)) return;
+                r.value = Math.min(r.max, Math.max(r.min, v));
+                const n = document.getElementById('n' + i);
+                if (n) n.textContent = shown(r);
+            } else if (r.kind === 'check') {
+                r.value = !!el.checked;
+            } else {
+                const v = String(el.value);
+                if (r.choices.some((c) => c.value === v)) r.value = v;
+            }
+            opt.dirty = rows.filter(changed).length;
+        }
+
+        function render() {
+            const box = document.getElementById('rows');
+            if (!box) return;
+            armed = false;
+            const tab = opt.tab;
+            let html = '';
+            rows.forEach((r, i) => {
+                if (r.tab !== tab) return;
+                html += `<div class="row"><div class="label">${esc(r.label)}` +
+                        (r.restart ? '<span class="restart">перезапуск видео</span>' : '') +
+                        `<span class="cv">${esc(r.cvar)}</span></div><div class="ctl">${controlRml(r, i)}</div></div>`;
+            });
+            box.innerRML = html;
+            rows.forEach((r, i) => {
+                if (r.tab !== tab) return;
+                const el = document.getElementById('c' + i);
+                if (el) el.addEventListener('change', () => onChange(i, el));
+            });
+            // события, которые элементы шлют сами при создании, приходят в ближайшие кадры - их пропускаем
+            requestAnimationFrame(() => requestAnimationFrame(() => { armed = true; }));
+            document.getElementById('keys').style.display = tab === 'controls' ? 'block' : 'none';
+        }
+
+        readAll();
+        const opt = ui.model('opt', {
+            tab: TABS[0].id,
+            tabs: TABS,
+            status: '',
+            dirty: 0,
+            show(ev, id) { opt.tab = id; render(); },
+            apply() {
+                let n = 0, restart = false;
+                for (const r of rows) {
+                    if (!changed(r)) continue;
+                    ui.cvar.set(r.cvar, consoleValue(r));
+                    restart = restart || r.restart;
+                    n++;
+                }
+                if (n) ui.console('cfg_save');
+                readAll(); // как приняла консоль (пределы, токены)
+                opt.dirty = 0;
+                opt.status = n ? 'Применено: ' + n + (restart ? ', перезапуск видео…' : '') : 'Нет изменений';
+                render();
+                if (restart) ui.console('vid_restart');
+            },
+            revert() { readAll(); opt.dirty = 0; opt.status = 'Изменения отменены'; render(); },
+            close() { ui.game.act('keybinds.cancel'); document.close(); },
+        });
+
+        window.opt = opt; // для консоли отладки и стенда
+
+        function rebuild(m) {
+            const keys = {};
+            for (const a of m.actions) keys[a.name] = a;
+            const g = KEY_GROUPS.find((x) => x.id === m.group) || KEY_GROUPS[0];
+            m.rows = g.actions.map(([label, action]) => ({
+                action, label: ui.text(label),
+                k0: (keys[action] && keys[action].k0) || '—',
+                k1: (keys[action] && keys[action].k1) || '—',
+                w0: m.capture === action + ':0',
+                w1: m.capture === action + ':1',
+            }));
+        }
+        const kb = ui.game.model('keybinds', {
+            group: KEY_GROUPS[0].id,
+            groups: KEY_GROUPS.map((g) => ({ id: g.id, label: ui.text(g.id) })),
+            rows: [],
+            pick(ev, id) { kb.group = id; rebuild(kb); },
+            bind(ev, action, index) { ui.game.act('keybinds.capture', { action, index }); },
+            clear(ev, action, index) { ui.game.act('keybinds.clear', { action, index }); },
+            defaults() { ui.game.act('keybinds.defaults'); },
+        }, rebuild);
+
+        document.addEventListener('load', () => {
+            for (const t of ['mousedown', 'keydown', 'mousescroll'])
+                document.addEventListener(t, () => { lastInput = performance.now(); }, true);
+            render();
+        });
+    </script>
+</head>
+<body data-escape="ui.game.act('keybinds.cancel'); document.close();">
+    <div class="backdrop"></div>
+    <div class="win">
+        <div data-model="opt">
+            <h1>Настройки</h1>
+            <div class="tabs">
+                <div class="tab" data-for="t : tabs" data-class-on="t.id == tab" data-event-click="show(t.id)">{{t.label}}</div>
+            </div>
+        </div>
+        <div class="body">
+            <div id="rows"></div>
+            <div id="keys" class="keys" data-model="keybinds">
+                <div class="groups">
+                    <div class="group" data-for="g : groups" data-class-on="g.id == group" data-event-click="pick(g.id)">{{g.label}}</div>
+                </div>
+                <div class="row" data-for="k : rows">
+                    <div class="label">{{k.label}}<span class="cv">{{k.action}}</span></div>
+                    <div class="key" data-class-wait="k.w0" data-event-click="bind(k.action, 0)">{{k.w0 ? 'нажмите клавишу…' : k.k0}}</div>
+                    <div class="x" data-event-click="clear(k.action, 0)">×</div>
+                    <div class="key" data-class-wait="k.w1" data-event-click="bind(k.action, 1)">{{k.w1 ? 'нажмите клавишу…' : k.k1}}</div>
+                    <div class="x" data-event-click="clear(k.action, 1)">×</div>
+                </div>
+                <button data-event-click="defaults()">Сбросить клавиши по умолчанию</button>
+            </div>
+        </div>
+        <div class="bar" data-model="opt">
+            <button autofocus data-event-click="apply()">Применить</button>
+            <button data-event-click="revert()">Отменить изменения</button>
+            <button data-event-click="close()">Закрыть</button>
+            <div class="status"><span data-if="dirty > 0">Не применено: {{dirty}}. </span>{{status}}</div>
+        </div>
+    </div>
+</body>
+</rml>

@@ -261,6 +261,12 @@ void CUITalkWnd::Update()
 }
 
 void CUITalkWnd::Draw() { inherited::Draw(); }
+bool CUITalkWnd::NeedCursor() const
+{
+    if (UITalkDialogWnd && UITalkDialogWnd->m_rml)
+        return false;
+    return inherited::NeedCursor();
+}
 void CUITalkWnd::Show(bool status)
 {
     inherited::Show(status);

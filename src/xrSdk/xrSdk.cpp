@@ -17,6 +17,7 @@
 #include <string>
 #include <thread>
 
+#include "xrCore/CrashReport.h" // net972: дамп перед выходом при смерти движка
 #include "xrCore/Debug/StackTrace.h" // BuildStackTrace(PCONTEXT) for the hang dump
 
 // Always request high performance GPU - same contract as xr_3da/entry_point.cpp,
@@ -278,6 +279,15 @@ int EngineExceptionFilter(EXCEPTION_POINTERS* ep, pcstr stage)
     xrDebug::LogStackTrace("! xrSdk: stack of the faulting frame");
 
     FlushLog();
+
+    // net972: движок мёртв (FATAL/R_ASSERT с «Отмена» или падение) - SDK закрывается сам, а не висит до снятия
+    // процесса: дамп - помощником (как у сторожа зависаний, без остановки своего процесса), лог, выход процесса.
+    // Восстановление на месте не пробуем: после падения в кадре половина движка в неизвестном состоянии, а
+    // остановка (End) на нём падала второй раз или висла (замок xrDebug остаётся взятым - SEH не зовёт деструкторы).
+    xray::crash::CaptureHang(stage);
+    Msg("! xrSdk: the engine died during %s - the SDK process exits (log and dump above)", stage);
+    FlushLog();
+    TerminateProcess(GetCurrentProcess(), 1);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 

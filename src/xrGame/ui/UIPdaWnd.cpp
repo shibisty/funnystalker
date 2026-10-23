@@ -29,6 +29,7 @@
 #include "UIRankingWnd.h"
 #include "UILogsWnd.h"
 #include "UIScriptWnd.h"
+#include "rml_game.h" // net977
 
 #define PDA_XML "pda.xml"
 
@@ -219,6 +220,20 @@ void CUIPdaWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 void CUIPdaWnd::Show(bool status)
 {
     inherited::Show(status);
+    // net977 (U5.4): новый ПДА - документ pda/pda.rml; этот остаётся диалогом (пауза, порядок окон, инфопоршни)
+    if (status && !m_rml && rml_game::pda_enabled())
+    {
+        m_rml = true;
+        rml_game::pda_show();
+    }
+    else if (!status)
+    {
+        if (m_rml)
+        {
+            m_rml = false;
+            rml_game::pda_hide();
+        }
+    }
     if (status)
     {
         InventoryUtilities::SendInfoToActor("ui_pda");
@@ -383,6 +398,8 @@ void CUIPdaWnd::Show_ContactsWnd(bool status)
 
 void CUIPdaWnd::Draw()
 {
+    if (m_rml)
+        return; // net977: рисует новый интерфейс
     inherited::Draw();
     //.	DrawUpdatedSections();
     DrawHint();
@@ -405,6 +422,8 @@ void CUIPdaWnd::DrawHint()
 
 bool CUIPdaWnd::NeedCursor() const
 {
+    if (m_rml)
+        return false; // net977: курсор - у нового интерфейса
     if (m_pActiveDialog && m_pActiveDialog->IsUsingCursorRightNow())
        return true;
 

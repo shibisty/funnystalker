@@ -1,0 +1,75 @@
+<rml>
+<head>
+    <title>Разговор</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <link type="text/rcss" href="talk.rcss"/>
+    <!-- net978 (U5.5): разговор на новом интерфейсе. Диалог ведёт игра (старое окно - логика), здесь - показ и выбор.
+         Клавиши: 1..9, 0 - вопрос; Esc/«Использовать» - прощальная фраза или выход; «Торговля» (X) - торговля или
+         апгрейд; Q/E - прокрутка реплик. -->
+    <script>
+        const KI_0 = 2; // Rml::Input::KI_0, дальше KI_1..KI_9
+        let lastAnswers = -1;
+        const talk = ui.game.model('talk', {
+            say(ev, value) { ui.game.act('talk.say', { value }); },
+            toTrade() { ui.game.act('talk.trade'); },
+            close() { ui.game.act('talk.close'); },
+        }, (m) => {
+            const n = m.answers.length ? m.answers[m.answers.length - 1].n : -1;
+            if (n !== lastAnswers) {
+                lastAnswers = n;
+                setTimeout(() => { const log = document.getElementById('log'); if (log) log.scrollTop = log.scrollHeight; }, 0);
+            }
+        });
+        window.talkBack = () => {
+            const fin = talk.questions.find((q) => q.finalizer);
+            if (fin) talk.say(null, fin.value);
+            else if (talk.can_exit) talk.close();
+        };
+        window.talkScroll = (d) => { const log = document.getElementById('log'); if (log) log.scrollTop += d * 120; };
+        document.addEventListener('load', () => {
+            document.addEventListener('keydown', (ev) => {
+                const k = Number(ev.key_identifier) - KI_0;
+                if (k < 0 || k > 9) return;
+                const q = talk.questions.find((x) => x.num === k);
+                if (q) talk.say(null, q.value);
+            });
+        });
+        window.talk = talk;
+    </script>
+</head>
+<body data-escape="talkBack()" data-on-use="talkBack()" data-on-talk_switch_to_trade="talk.toTrade()"
+      data-on-talk_log_scroll_up="talkScroll(-1)" data-on-talk_log_scroll_down="talkScroll(1)">
+    <div class="shade"></div>
+    <div class="talk" data-model="talk" data-class-osoznanie="osoznanie">
+        <div class="who">
+            <div class="person">
+                <img class="face" data-if="others_icon != ''" data-attr-src="others_icon" data-attr-rect="others_icon_rect"/>
+                <div class="pname">{{others_name}}</div>
+            </div>
+            <div class="person me">
+                <div class="pname">{{our_name}}</div>
+                <img class="face" data-if="our_icon != ''" data-attr-src="our_icon" data-attr-rect="our_icon_rect"/>
+            </div>
+        </div>
+        <div id="log" class="log" data-if="!osoznanie">
+            <div class="line" data-for="a : answers" data-class-me="a.actor" data-class-iconed="a.iconed">
+                <img class="ico" data-if="a.iconed &amp;&amp; a.icon != ''" data-attr-src="a.icon" data-attr-rect="a.icon_rect"/>
+                <div class="lbody">
+                    <div class="lname" data-if="a.name != ''">{{a.name}}</div>
+                    <div class="ltext">{{a.text}}</div>
+                </div>
+            </div>
+        </div>
+        <div class="questions">
+            <div class="q" data-for="q : questions" data-class-fin="q.finalizer" data-event-click="say(q.value)">
+                <span class="num" data-if="q.num >= 0">{{q.num}}.</span>{{q.text}}
+            </div>
+        </div>
+        <div class="bar">
+            <button data-if="trade" data-event-click="toTrade()">{{mechanic ? 'Апгрейд' : 'Торговать'}}</button>
+            <button data-if="can_exit" data-event-click="close()">Выход</button>
+        </div>
+    </div>
+</body>
+</rml>

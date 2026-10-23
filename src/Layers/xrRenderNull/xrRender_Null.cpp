@@ -25,6 +25,7 @@
 #include "Include/xrRender/RainRender.h"
 #include "Include/xrRender/LensFlareRender.h"
 #include "Include/xrRender/ImGuiRender.h"
+#include "Include/xrRender/RmlRender.h" // net965
 #include "Include/xrRender/ThunderboltRender.h"
 #include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/FontRender.h"
@@ -384,6 +385,23 @@ public:
 } static s_debug_render;
 #endif
 
+// net965 (U2): сервер интерфейс не рисует
+class NullRmlRender final : public IRmlRender
+{
+public:
+    bool Available() override { return false; }
+    u64 CreateGeometry(const RmlVertex*, u32, const int*, u32) override { return 0; }
+    void ReleaseGeometry(u64) override {}
+    u64 LoadTexture(pcstr, int& w, int& h) override { w = h = 0; return 0; }
+    u64 CreateTexture(const u8*, int, int) override { return 0; }
+    void ReleaseTexture(u64) override {}
+    void BeginFrame(int, int) override {}
+    void SetTransform(const float*) override {}
+    void SetScissor(bool, int, int, int, int) override {}
+    void Draw(u64, float, float, u64) override {}
+    void EndFrame() override {}
+};
+
 #define NULL_FACTORY(Class)\
     I##Class* Create##Class() override { return xr_new<Null##Class>(); }\
     void Destroy##Class(I##Class* pObject) override { xr_delete(pObject); }
@@ -407,6 +425,7 @@ public:
     NULL_FACTORY(ThunderboltDescRender)
     NULL_FACTORY(FlareRender)
     NULL_FACTORY(FontRender)
+    NULL_FACTORY(RmlRender) // net965
 } static s_factory;
 #undef NULL_FACTORY
 

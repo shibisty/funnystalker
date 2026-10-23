@@ -80,6 +80,10 @@ public:
     void set_info_cur_upgrade(Upgrade_type* upgrade);
     UIUpgrade* FindUIUpgrade(Upgrade_type const* upgr);
 
+    // net982 (U5.7): новое окно апгрейда - ячейки текущей схемы и клик по ячейке (как мышью: спросит «установить?»)
+    const xr_vector<UIUpgrade*>* RmlCells() const { return m_current_scheme ? &m_current_scheme->cells : nullptr; }
+    bool RmlClick(pcstr upgrade_id);
+
 private:
     void LoadCellsBacks(CUIXml& uiXml);
     void LoadCellStates(LPCSTR state_str, LPCSTR texture_name, LPCSTR texture_name2, u32 color);

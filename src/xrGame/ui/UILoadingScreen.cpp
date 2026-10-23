@@ -9,6 +9,7 @@
 
 #include "StdAfx.h"
 #include "UILoadingScreen.h"
+#include "rml_game.h" // net983: экран загрузки на новом интерфейсе
 #include "UILoadingScreenHardcoded.h"
 
 #include "UIHelper.h"
@@ -83,6 +84,7 @@ void UILoadingScreen::Update(const int stagesCompleted, const int stagesTotal)
     const float progress = float(stagesCompleted) / stagesTotal * loadingProgress->GetRange_max();
     loadingProgress->ForceSetProgressPos(progress); // XXX: use SetProgressPos() when CApplication rendering will be integrated into the normal rendering cycle
 
+    rml_game::loading_progress(stagesCompleted, stagesTotal); // net983
     if (loadingProgressPercent)
     {
         string16 buf;
@@ -122,6 +124,8 @@ void UILoadingScreen::Draw()
         return;
     }
 
+    if (rml_game::loading_draw()) // net983: новый интерфейс нарисовал экран сам
+        return;
     CUIWindow::Draw();
 }
 
@@ -174,6 +178,7 @@ void UILoadingScreen::SetLevelLogo(const char* name)
     ScopeLock scope(&loadingLock);
 
     loadingLogo->InitTexture(name);
+    rml_game::loading_logo(name); // net983
 }
 
 void UILoadingScreen::SetStageTitle(const char* title)
@@ -188,6 +193,7 @@ void UILoadingScreen::SetStageTitle(const char* title)
 
         loadingStage->SetText(title);
     }
+    rml_game::loading_stage(title); // net983
 }
 
 void UILoadingScreen::SetStageTip(const char* header, const char* tipNumber, const char* tip)
@@ -200,11 +206,14 @@ void UILoadingScreen::SetStageTip(const char* header, const char* tipNumber, con
         loadingTipNumber->SetText(tipNumber);
     if (loadingTip)
         loadingTip->SetText(tip);
+    rml_game::loading_tip(header, tipNumber, tip); // net983
 }
 
 void UILoadingScreen::Show(bool show)
 {
     CUIWindow::Show(show);
+    if (!show)
+        rml_game::loading_hide(); // net983
     if (!show)
     {
         loadingLogo->GetStaticItem()->GetShader()->destroy();

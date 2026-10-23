@@ -21,6 +21,7 @@
 #include "ui/UIPdaWnd.h"
 #include "ui/UITalkWnd.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
+#include "ui/rml_game.h" // net989
 
 CUIGameSP::CUIGameSP() : m_game(NULL), m_game_objective(NULL)
 {
@@ -306,6 +307,18 @@ CChangeLevelWnd::CChangeLevelWnd() : CUIDialogWnd(CChangeLevelWnd::GetDebugType(
     AttachChild(m_messageBox);
 }
 
+CChangeLevelWnd::~CChangeLevelWnd()
+{
+    if (m_rml)
+        rml_game::msgbox_hide_owner(this); // net989
+}
+
+void CChangeLevelWnd::Draw()
+{
+    if (!m_rml)
+        inherited::Draw();
+}
+
 void CChangeLevelWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
     if (pWnd == m_messageBox)
@@ -439,10 +452,21 @@ void CChangeLevelWnd::ShowDialog(bool bDoHideIndicators)
     Device.Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
     bShowPauseString = false;
     inherited::ShowDialog(bDoHideIndicators);
+    // net989 (U7.1): вопрос «перейти на уровень?» - документом окна сообщения; кнопки жмут кнопки m_messageBox
+    if (!m_rml && rml_game::msgbox_enabled())
+    {
+        m_rml = true;
+        rml_game::msgbox_show_box(m_messageBox, this);
+    }
 }
 
 void CChangeLevelWnd::HideDialog()
 {
+    if (m_rml)
+    {
+        m_rml = false;
+        rml_game::msgbox_hide_owner(this); // net989
+    }
     g_block_pause = false;
     Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
     inherited::HideDialog();

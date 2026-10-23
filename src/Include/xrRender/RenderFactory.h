@@ -24,6 +24,7 @@ class IThunderboltDescRender;
 class IRainRender;
 class ILensFlareRender;
 class IImGuiRender;
+class IRmlRender; // net965 (U2)
 class IEnvironmentRender;
 class IStatGraphRender;
 class IFlareRender;
@@ -62,6 +63,8 @@ public:
     RENDER_FACTORY_INTERFACE(FlareRender)
 #endif // _EDITOR
     RENDER_FACTORY_INTERFACE(FontRender)
+    // net965 (U2): только в конец - иначе сдвиг таблицы виртуальных функций у старых модулей (правило 17)
+    RENDER_FACTORY_INTERFACE(RmlRender)
 protected:
     // virtual IEnvDescriptorRender *CreateEnvDescriptorRender() = 0;
     // virtual void DestroyEnvDescriptorRender(IEnvDescriptorRender *pObject) = 0;

@@ -2,6 +2,9 @@
 #include "UIMainIngameWnd.h"
 #include "UIMessagesWindow.h"
 #include "UIZoneMap.h"
+#include "rml_game.h" // net975
+#include "UIHudStatesWnd.h"
+#include "UIArtefactPanel.h" // net988
 #include "actor/Actor.h"
 #include "actor/ActorCondition.h"
 #include "objects/base/EntityCondition.h"
@@ -39,6 +42,7 @@
 #include "gameplay/news/game_news.h"
 #include "utils/static_cast_checked.hpp"
 #include "UIHudStatesWnd.h"
+#include "UIArtefactPanel.h" // net988
 #include "UIActorMenu.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "UIArtefactPanel.h"
@@ -306,14 +310,45 @@ void CUIMainIngameWnd::Draw()
 
     UIMotionIcon->SetNoise((s16)(0xffff & iFloor(pActor->m_snd_noise * 100.0f)));
 
-    UIMotionIcon->Draw();
-
-    UIZoneMap->visible = true;
-    UIZoneMap->Render();
+    // net988 (U6.2): мини-карту, шум и артефакты рисует новый HUD
+    const bool rml_hud_map = rml_game::hud_enabled();
+    if (!rml_hud_map)
+    {
+        UIMotionIcon->Draw();
+        UIZoneMap->visible = true;
+        UIZoneMap->Render();
+    }
 
     bool tmp = UIMotionIcon->IsShown();
     UIMotionIcon->Show(false);
+    // net975 (U5.3): новый HUD рисует состояние, оружие, предупреждения, быстрые слоты и подсказку - старые не
+    // рисуются (показ возвращается после кадра: логика окна не меняется). Мини-карта, шум, бустеры - старые.
+    const bool rml_hud = rml_game::hud_enabled();
+    xr_vector<std::pair<CUIWindow*, bool>> hidden;
+    if (rml_hud)
+    {
+        auto hide = [&hidden](CUIWindow* w) {
+            if (w && w->IsShown())
+            {
+                hidden.emplace_back(w, true);
+                w->Show(false);
+            }
+        };
+        hide(m_ui_hud_states);
+        hide(static_cast<CUIWindow*>(UIArtefactPanel)); // net988
+        for (CUIWindow* w : {static_cast<CUIWindow*>(m_ind_bleeding), static_cast<CUIWindow*>(m_ind_radiation),
+                 static_cast<CUIWindow*>(m_ind_starvation), static_cast<CUIWindow*>(m_ind_weapon_broken),
+                 static_cast<CUIWindow*>(m_ind_helmet_broken), static_cast<CUIWindow*>(m_ind_outfit_broken),
+                 static_cast<CUIWindow*>(m_ind_overweight), static_cast<CUIWindow*>(UIStaticQuickHelp)})
+            hide(w);
+        for (CUIStatic* w : m_quick_slots_icons)
+            hide(w);
+        for (CUIStatic* w : m_quick_slots_texts)
+            hide(w);
+    }
     CUIWindow::Draw();
+    for (auto& [w, shown] : hidden)
+        w->Show(shown);
     UIMotionIcon->Show(tmp);
 
     RenderQuickInfos();
@@ -393,7 +428,8 @@ void CUIMainIngameWnd::ReceiveNews(const GAME_NEWS_DATA* news)
 {
     VERIFY(news->texture_name.size());
 
-    CurrentGameUI()->m_pMessagesWnd->AddIconedPdaMessage(news);
+    if (!rml_game::hud_news(news)) // net975: сообщение - в новом HUD
+        CurrentGameUI()->m_pMessagesWnd->AddIconedPdaMessage(news);
     CurrentGameUI()->UpdatePda();
 }
 

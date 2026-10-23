@@ -26,6 +26,7 @@ enum EHandDependence : u8
 };
 
 class CSE_Abstract;
+class CUIWindow; // net989
 class CGameObject;
 class CFoodItem;
 class CMissile;
@@ -133,6 +134,8 @@ public:
     virtual bool net_SaveRelevant() { return true; }
     virtual void render_item_ui(){}; // when in slot & query return TRUE
     virtual bool render_item_ui_query() { return false; }; // when in slot
+    // net989 (U7.1): то же, что рисует render_item_ui, - окнами для нового интерфейса (сетка прицела, рамки бинокля)
+    virtual void rml_item_ui(xr_vector<CUIWindow*>& /*out*/) {}
     virtual void UpdateCL();
 
     virtual void Hit(SHit* pHDS);

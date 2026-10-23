@@ -82,8 +82,8 @@
   "file": "src/utils/xrAssets/xrAssets.vcxproj",
   "type": "StaticLibrary",
   "target": null,
-  "sources": 32,
-  "headers": 13,
+  "sources": 33,
+  "headers": 14,
   "deps": [],
   "used_by": [
    "xrAssetsBuild",
@@ -154,11 +154,11 @@
    "xrRender_GL",
    "xrRender_Null",
    "xrRender_R4",
+   "xrResources",
    "xrScriptEngine",
    "xrSdk",
    "xrSound",
    "xrTests",
-   "xrUI",
    "xrUICore"
   ]
  },
@@ -167,8 +167,8 @@
   "file": "src/xrGame/xrGame.vcxproj",
   "type": "DynamicLibrary",
   "target": null,
-  "sources": 972,
-  "headers": 1307,
+  "sources": 974,
+  "headers": 1308,
   "deps": [
    "imgui",
    "luabind",
@@ -181,6 +181,7 @@
    "xrMiscMath",
    "xrNetServer",
    "xrPhysics",
+   "xrResources",
    "xrScriptEngine",
    "xrSound",
    "xrUICore"
@@ -236,7 +237,8 @@
    "xrCDB",
    "xrCore",
    "xrMaterialSystem",
-   "xrMiscMath"
+   "xrMiscMath",
+   "xrResources"
   ],
   "used_by": [
    "xrEngine",
@@ -251,7 +253,7 @@
   "type": "DynamicLibrary",
   "target": null,
   "sources": 81,
-  "headers": 82,
+  "headers": 83,
   "deps": [
    "DiscordGameSDK",
    "imgui",
@@ -263,9 +265,9 @@
    "xrMiscMath",
    "xrNetServer",
    "xrParticles",
+   "xrResources",
    "xrScriptEngine",
-   "xrSound",
-   "xrUI"
+   "xrSound"
   ],
   "used_by": [
    "XR_3DA",
@@ -306,7 +308,7 @@
   "type": "DynamicLibrary",
   "target": null,
   "sources": 202,
-  "headers": 184,
+  "headers": 185,
   "deps": [
    "imgui",
    "luabind",
@@ -317,6 +319,7 @@
    "xrMaterialSystem",
    "xrMiscMath",
    "xrParticles",
+   "xrResources",
    "xrScriptEngine"
   ],
   "used_by": [
@@ -329,8 +332,8 @@
   "file": "src/Layers/xrRenderPC_DG/xrRender_DG.vcxproj",
   "type": "DynamicLibrary",
   "target": null,
-  "sources": 207,
-  "headers": 190,
+  "sources": 212,
+  "headers": 191,
   "deps": [
    "diligent",
    "imgui",
@@ -342,6 +345,7 @@
    "xrMaterialSystem",
    "xrMiscMath",
    "xrParticles",
+   "xrResources",
    "xrScriptEngine"
   ],
   "used_by": [
@@ -523,6 +527,7 @@
    "xrMaterialSystem",
    "xrMiscMath",
    "xrParticles",
+   "xrResources",
    "xrScriptEngine"
   ],
   "used_by": [
@@ -554,12 +559,15 @@
   "file": "src/xrUICore/xrUICore.vcxproj",
   "type": "DynamicLibrary",
   "target": null,
-  "sources": 57,
-  "headers": 62,
+  "sources": 60,
+  "headers": 64,
   "deps": [
+   "freetype",
    "imgui",
    "luabind",
    "LuaJIT",
+   "quickjs",
+   "rmlui",
    "xrCore",
    "xrEngine",
    "xrMiscMath",
@@ -648,6 +656,25 @@
    "xrSound"
   ]
  },
+ "xrResources": {
+  "folder": "Engine",
+  "file": "src/xrResources/xrResources.vcxproj",
+  "type": "DynamicLibrary",
+  "target": null,
+  "sources": 2,
+  "headers": 2,
+  "deps": [
+   "xrCore"
+  ],
+  "used_by": [
+   "xrEngine",
+   "xrGame",
+   "xrRender_DG",
+   "xrRender_GL",
+   "xrRender_R4",
+   "xrSound"
+  ]
+ },
  "xrAnimation": {
   "folder": "Engine",
   "file": "src/xrAnimation/xrAnimation.vcxproj",
@@ -711,7 +738,7 @@
   "file": "Externals/diligent-proj/diligent.vcxproj",
   "type": "StaticLibrary",
   "target": null,
-  "sources": 92,
+  "sources": 132,
   "headers": 0,
   "deps": [],
   "used_by": [
@@ -744,7 +771,7 @@
   "deps": [],
   "used_by": [
    "xrTests",
-   "xrUI"
+   "xrUICore"
   ]
  },
  "quickjs": {
@@ -757,7 +784,7 @@
   "deps": [],
   "used_by": [
    "xrTests",
-   "xrUI"
+   "xrUICore"
   ]
  },
  "freetype": {
@@ -770,24 +797,7 @@
   "deps": [],
   "used_by": [
    "xrTests",
-   "xrUI"
-  ]
- },
- "xrUI": {
-  "folder": "Engine/UI",
-  "file": "src/xrUI/xrUI.vcxproj",
-  "type": "DynamicLibrary",
-  "target": null,
-  "sources": 1,
-  "headers": 1,
-  "deps": [
-   "freetype",
-   "quickjs",
-   "rmlui",
-   "xrCore"
-  ],
-  "used_by": [
-   "xrEngine"
+   "xrUICore"
   ]
  },
  "sentry": {

@@ -983,6 +983,11 @@ DgCaptureRT g_fp4_rt;
 // атласы как текстуры движка $user$fp4_a/n/z
 ref_shader g_fp4_sh;
 ref_shader g_horizon_sh; // net954 (FP6.2)
+ref_shader g_ocean_sh; // net957: мировой океан
+ref_geom g_ocean_geom;
+VertexStagingBuffer g_ocean_vb;
+IndexStagingBuffer g_ocean_ib;
+u32 g_ocean_verts = 0, g_ocean_tris = 0;
 ref_geom g_fp4_geom;
 ref_texture g_fp4_tex[3];
 bool g_fp4_ready = false; // запекание всех пород закончено, поверхности поставлены
@@ -1029,6 +1034,13 @@ void fp4_release()
     g_fp4_rt.zb.destroy();
     g_fp4_sh.destroy(); // net942
     g_horizon_sh.destroy(); // net954
+    g_ocean_sh.destroy(); // net957
+    g_ocean_geom.destroy();
+    if (g_ocean_vb.IsValid()) // net959: океан не включали - буферов нет (VERIFY при выходе)
+        g_ocean_vb.Release();
+    if (g_ocean_ib.IsValid())
+        g_ocean_ib.Release();
+    g_ocean_verts = g_ocean_tris = 0;
     g_fp4_geom.destroy();
     for (ref_texture& t : g_fp4_tex)
     {
@@ -1060,6 +1072,96 @@ public:
     }
 };
 } // namespace
+
+// net957: мировой океан - блендер: шейдер воды уровня (water_soft.ps, как effects\\water.s), свой вершинный
+namespace
+{
+class CBlender_dg_ocean : public IBlender
+{
+public:
+    CBlender_dg_ocean() { description.CLS = 0; }
+    virtual LPCSTR getComment() { return "INTERNAL: dg ocean"; }
+    virtual BOOL canBeDetailed() { return FALSE; }
+    virtual BOOL canBeLMAPped() { return FALSE; }
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("dg_ocean", "water_soft", true, TRUE, FALSE, TRUE, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+        C.r_dx11Texture("s_base", "water\\water_water");
+        C.r_dx11Texture("s_nmap", "water\\water_normal");
+        C.r_dx11Texture("s_env0", "$user$sky0");
+        C.r_dx11Texture("s_env1", "$user$sky1");
+        C.r_dx11Texture("s_position", "$user$position");
+        C.r_dx11Texture("s_scene", "$user$dg_scene");
+        C.r_dx11Texture("s_leaves", "water\\water_foam");
+        C.r_dx11Sampler("smp_base");
+        C.r_dx11Sampler("smp_nofilter");
+        C.r_dx11Sampler("smp_rtlinear");
+        C.r_End();
+    }
+};
+} // namespace
+
+// net957 (dg_plan.md §3.15): мировой океан - круг сетки у камеры (кольца от 4 м, шаг растёт в 1,15 раза до 6 км),
+// на высоте xrOcean::level; шейдер - вода уровня (отражения, SSR, глубина, каустика), суша выше - по глубине сцены
+void CRender::OceanDraw(CBackend& cmd_list)
+{
+    if (!xrOcean::on)
+        return;
+    if (!g_ocean_geom._get())
+    {
+        constexpr u32 seg = 96;
+        xr_vector<float> radii{0.f};
+        for (float r = 4.f, s = 4.f; r < 6000.f; s *= 1.15f, r += s)
+            radii.push_back(r);
+        xr_vector<FVF::L> v;
+        for (float r : radii)
+            for (u32 k = 0; k < (r > 0.f ? seg : 1u); ++k)
+            {
+                const float a = PI_MUL_2 * float(k) / float(seg);
+                FVF::L p;
+                p.set(r * _cos(a), 0.f, r * _sin(a), color_rgba(255, 255, 255, 255));
+                v.push_back(p);
+            }
+        xr_vector<u16> idx;
+        for (u32 k = 0; k < seg; ++k) // центр
+            idx.insert(idx.end(), {u16(0), u16(1 + (k + 1) % seg), u16(1 + k)});
+        for (u32 ring = 1; ring + 1 < radii.size(); ++ring)
+        {
+            const u32 a0 = 1 + (ring - 1) * seg, b0 = a0 + seg;
+            for (u32 k = 0; k < seg; ++k)
+            {
+                const u16 a = u16(a0 + k), b = u16(a0 + (k + 1) % seg), c = u16(b0 + k), d = u16(b0 + (k + 1) % seg);
+                idx.insert(idx.end(), {a, b, c, c, b, d});
+            }
+        }
+        g_ocean_vb.Create(v.size() * sizeof(FVF::L));
+        std::memcpy(g_ocean_vb.Map(), v.data(), v.size() * sizeof(FVF::L));
+        g_ocean_vb.Unmap(true);
+        g_ocean_ib.Create(idx.size() * sizeof(u16));
+        std::memcpy(g_ocean_ib.Map(), idx.data(), idx.size() * sizeof(u16));
+        g_ocean_ib.Unmap(true);
+        g_ocean_geom.create(FVF::F_L, g_ocean_vb, g_ocean_ib);
+        g_ocean_verts = u32(v.size());
+        g_ocean_tris = u32(idx.size() / 3);
+        CBlender_dg_ocean b;
+        g_ocean_sh.create(&b, "dg_ocean");
+        Msg("%s [ocean] mesh %u verts, %u tris; shader %s", g_ocean_sh._get() ? "*" : "!", g_ocean_verts, g_ocean_tris,
+            g_ocean_sh._get() ? "ready" : "failed");
+    }
+    if (!g_ocean_sh._get() || !g_ocean_sh->E[0]._get())
+        return;
+    const Fvector& cam = RHost().View().vCameraPosition;
+    Fmatrix w;
+    w.translate(std::floor(cam.x / 16.f) * 16.f, xrOcean::level, std::floor(cam.z / 16.f) * 16.f);
+    cmd_list.set_xform_world(w);
+    cmd_list.set_Element(g_ocean_sh->E[0]);
+    cmd_list.set_Geometry(g_ocean_geom);
+    cmd_list.set_CullMode(CULL_NONE);
+    cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, g_ocean_verts, 0, g_ocean_tris);
+    cmd_list.set_CullMode(CULL_CCW);
+    cmd_list.set_xform_world(Fidentity);
+}
 
 void CRender::HorizonDraw(CBackend& cmd_list)
 {
@@ -1097,8 +1199,8 @@ void CRender::Fp4Draw(CBackend& cmd_list, u32 region)
     Diligent::IBuffer* args = nullptr;
     Diligent::IBufferView* list = nullptr;
     Diligent::IBufferView* groups = nullptr;
-    u32 per_region = 0;
-    if (region > 4 || !dg::fp4_draw_info(args, list, groups, per_region))
+    u32 per_region = 0, far_n = 0;
+    if (region > 4 || !dg::fp4_draw_info(args, list, groups, per_region, &far_n))
         return;
     if (!g_fp4_sh._get())
     {
@@ -1120,6 +1222,11 @@ void CRender::Fp4Draw(CBackend& cmd_list, u32 region)
     cmd_list.set_Geometry(g_fp4_geom);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.RenderIndirectDG(args, region * 20, list, groups);
+    if (!region && far_n && ps_dg_horizon) // net958 (FP6.3): дальний лес - постоянный список (область 5), без проявления
+    {
+        cmd_list.set_c(s_dg_fp4, Fvector4{float(5 * per_region), 1.f, 0.f, r_ssaLOD_A});
+        cmd_list.RenderIndirectDG(args, 5 * 20, list, groups);
+    }
     cmd_list.set_CullMode(CULL_CCW);
     if (frame_census::enabled())
         frame_census::add_count("trees", region ? "fp4_shadow_draws" : "fp4_draws", 1);
@@ -1726,12 +1833,15 @@ void CRender::dg_render_dims_update()
     m_dg_rh = m_dg_scaled ? std::max(u32(float(m_dg_fh) * scale + 0.5f) & ~1u, 64u) : m_dg_fh;
     // net445: текстуры - мипы на долю ниже (как у полного разрешения после растяжки)
     dg_mip_bias_extra = m_dg_scaled ? std::log2(float(m_dg_rw) / float(m_dg_fw)) : 0.f;
+    // net959: DLSS восстанавливает детали из дрожания - мипам нужен ещё сдвиг (рекомендация NVIDIA: -1), иначе даль - "мыло"
+    dg_mip_bias_dlss = m_dg_scaled && by_dlss;
+    const float dlss_mip = dg_mip_bias_dlss ? ps_dg_dlss_mip : 0.f;
 #if defined(USE_DX11)
-    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra);
+    SSManager.SetMipLODBias(ps_r__tf_Mipbias + dg_mip_bias_extra + dlss_mip);
 #endif
     if (m_dg_scaled)
         Msg("* dg: scene %ux%u of %ux%u (%s %.3f, mip bias %+.2f)", m_dg_rw, m_dg_rh, m_dg_fw, m_dg_fh,
-            by_dlss ? "dg_dlss_mode" : "dg_render_scale", scale, dg_mip_bias_extra);
+            by_dlss ? "dg_dlss_mode" : "dg_render_scale", scale, dg_mip_bias_extra + dlss_mip);
     else if (scale < 0.999f)
         Msg("! dg: render scale %.3f ignored - msaa is on", scale);
 }
@@ -1789,6 +1899,9 @@ void CRender::render_forward()
         //	Igor: we don't want to render old lods on next frame.
         dsgraph.mapLOD.clear();
         dsgraph.render_graph(1); // normal level, secondary priority
+#ifdef XR_RENDER_DG
+        OceanDraw(dsgraph.cmd_list); // net957: мировой океан (тест)
+#endif
         dsgraph.PortalTraverser.fade_render(); // faded-portals
         dsgraph.render_sorted(); // strict-sorted geoms
         RHost().Environment().RenderLast(); // rain/thunder-bolts

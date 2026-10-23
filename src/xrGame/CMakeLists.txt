@@ -2059,6 +2059,8 @@ target_sources(xrGame PRIVATE
     ui/UIActorMenu.h
     ui/UIActorMenuInitialize.cpp
     ui/UIActorMenuInventory.cpp
+    ui/rml_game.cpp # net969 (U4)
+    ui/rml_game.h
     ui/UIActorMenu_script.cpp
     ui/UIActorMenuTrade.cpp
     ui/UIActorMenuUpgrade.cpp

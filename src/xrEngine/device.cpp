@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "IUserInterface.h" // net965 (U2), net990
 #include "xrCore/frame_census.h" // net224
 #include "RenderDocCapture.h" // net332
 
@@ -388,6 +389,14 @@ void CRenderDevice::DoRender()
 
         {
             RenderMarkerScope marker(GEnv.Render, "overlay"); // net333: статистика, ImGui, SDK
+            {
+                RenderMarkerScope rml(GEnv.Render, "rml"); // net965 (U2): новый интерфейс (RmlUi) - до ImGui
+                const u64 r0 = render_split::now_us();
+                if (g_pUserInterface)
+                    g_pUserInterface->OnFrame(int(dwWidth), int(dwHeight));
+                if (frame_census::enabled())
+                    frame_census::add_time("render", "rml", (render_split::now_us() - r0) * 1000);
+            }
             CalcFrameStats();
             Statistic->Show();
 

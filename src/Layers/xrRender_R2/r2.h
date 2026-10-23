@@ -454,8 +454,16 @@ public:
     IndexStagingBuffer horizon_ib;
     ref_geom horizon_geom;
     u32 horizon_verts{}, horizon_tris{};
+    // net958 (FP6.3): дальний лес на кольце - точки (основание), поворот, масштаб; породы - при сборке GD5 (FP4)
+    struct FarTree
+    {
+        Fvector p;
+        float yaw{}, scale{1.f}, pick{};
+    };
+    xr_vector<FarTree> far_trees;
     void LoadHorizon();
     void HorizonDraw(CBackend& cmd_list);
+    void OceanDraw(CBackend& cmd_list); // net957: мировой океан (тест) - xrOcean, проход прозрачного
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
 

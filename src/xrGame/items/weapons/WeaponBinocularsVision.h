@@ -45,6 +45,7 @@ public:
     ~CBinocularsVision();
     void Update();
     void Draw();
+    void RmlWindows(xr_vector<CUIWindow*>& out); // net989: рамки целей - окнами для нового интерфейса
     void remove_links(IGameObject* object);
 
 protected:

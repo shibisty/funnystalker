@@ -1,0 +1,218 @@
+<rml>
+<head>
+    <title>ПДА</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <link type="text/rcss" href="pda.rcss"/>
+    <!-- net977 (U5.4): ПДА на новом интерфейсе - задания, карта (net984), журнал, персонаж, достижения (net991).
+         Перехода в старый ПДА нет (net991).
+         Закрытие: Esc, клавиша ПДА/карты/контактов (data-on-<действие>), кнопка ×. -->
+    <script>
+        const EMPTY = { id: '', title: '', text: '', state: '', received: '', finished: '', hint: '', icon: '', icon_rect: '', active: false, steps: [] };
+        const FILTERS = [{ id: 'progress', label: 'Текущие' }, { id: 'done', label: 'Выполненные' }, { id: 'fail', label: 'Проваленные' }];
+        const TABS = [{ id: 'tasks', label: 'Задания' }, { id: 'map', label: 'Карта' }, { id: 'log', label: 'Журнал' }, { id: 'actor', label: 'Персонаж' }, { id: 'ach', label: 'Достижения' }];
+        const STAT_LABELS = ['Выбросов пережито', 'Заданий выполнено', 'Убито мутантов', 'Убито сталкеров', 'Найдено артефактов', 'Найдено тайников'];
+        function refresh(m) {
+            m.statRows = ((m.actor && m.actor.stats) || []).map((s, i) => ({ label: STAT_LABELS[i] || '', value: s.value }));
+            // net991: достижения - полученные первыми; неполученные - с подсказкой, как получить
+            const ach = m.achievements || [];
+            m.achView = ach.filter((a) => a.done).concat(ach.filter((a) => !a.done));
+            m.achDone = ach.filter((a) => a.done).length; m.achTotal = ach.length;
+            m.view = m.tasks.filter((t) => t.state === m.filter);
+            for (const f of m.filters) f.count = m.tasks.filter((t) => t.state === f.id).length;
+            let cur = m.view.find((t) => t.id === m.sel);
+            if (!cur) { cur = m.view.find((t) => t.active) || m.view[0]; m.sel = cur ? cur.id : ''; }
+            m.cur = cur ? Object.assign({}, cur) : Object.assign({}, EMPTY);
+            m.filters = m.filters.slice(); // счётчики - в разметку
+        }
+        const pda = ui.game.model('pda', {
+            tab: 'tasks', filter: 'progress', sel: '',
+            tabs: TABS,
+            statRows: [],
+            achView: [], achDone: 0, achTotal: 0, // net991
+            filters: FILTERS.map((f) => ({ id: f.id, label: f.label, count: 0 })),
+            view: [], cur: Object.assign({}, EMPTY),
+            show(ev, id) {
+                pda.tab = id;
+                const mp = document.getElementById('mappage');
+                if (mp) mp.style.display = id === 'map' ? 'flex' : 'none';
+                if (id === 'map') setTimeout(() => mapView.center(), 0);
+            },
+            pick(ev, id) { pda.sel = id; refresh(pda); },
+            setFilter(ev, id) { pda.filter = id; pda.sel = ''; refresh(pda); },
+            makeActive(ev) { if (pda.cur.id) ui.game.act('pda.set_active', { id: pda.cur.id }); },
+            showMap() { pda.show(null, 'map'); },
+            close() { ui.game.act('pda.close'); },
+        }, refresh);
+        window.pda = pda;
+
+        // net984 (U6.1): карта уровня. Модель map (игра): texture, bx1..by2 (границы уровня, мир X/Z), actor_x/z/heading,
+        // spots[] (x, z, icon, icon_rect, w, h, hint, type). Здесь - масштаб, сдвиг, положение меток в процентах карты.
+        const BASE = 1000; // px карты при масштабе 1
+        const mv = { zoom: 1, ox: 0, oy: 0, sx: 0, sy: 0, ox0: 0, oy0: 0, follow: true };
+        // net987: пока игрок не двигал карту - держать его в центре (размер окна узнаётся не сразу)
+        function mapLayout(m) {
+            if (mv.follow) {
+                const box = document.getElementById('mapview');
+                if (box && box.clientWidth > 0) {
+                    const bw0 = Math.max(1, m.bx2 - m.bx1), bh0 = Math.max(1, m.by2 - m.by1);
+                    const W0 = BASE * mv.zoom, H0 = W0 * bh0 / bw0;
+                    mv.ox = box.clientWidth / 2 - (m.actor_x - m.bx1) / bw0 * W0;
+                    mv.oy = box.clientHeight / 2 - (m.by2 - m.actor_z) / bh0 * H0;
+                }
+            }
+            const bw = Math.max(1, m.bx2 - m.bx1), bh = Math.max(1, m.by2 - m.by1);
+            const W = BASE * mv.zoom, H = W * bh / bw;
+            const u = (x) => (x - m.bx1) / bw, v = (z) => (m.by2 - z) / bh;
+            m.mw = W + 'px'; m.mh = H + 'px'; m.mx = mv.ox + 'px'; m.my = mv.oy + 'px';
+            m.ax = (u(m.actor_x) * 100) + '%'; m.ay = (v(m.actor_z) * 100) + '%';
+            m.arot = 'rotate(' + Math.round(m.actor_heading * 180 / Math.PI) + 'deg)';
+            m.view = (m.spots || []).map((s) => ({ left: (u(s.x) * 100) + '%', top: (v(s.z) * 100) + '%',
+                w: Math.max(8, s.w || 16) + 'px', h: Math.max(8, s.h || 16) + 'px', icon: s.icon, rect: s.icon_rect, hint: s.hint }));
+        }
+        const mapView = ui.game.model('map', {
+            mw: '0px', mh: '0px', mx: '0px', my: '0px', ax: '0%', ay: '0%', arot: 'rotate(0deg)', view: [], hint: '',
+            center() {
+                const box = document.getElementById('mapview');
+                if (!box) return;
+                mv.follow = true;
+                if (box.clientWidth <= 0) { setTimeout(() => mapView.center(), 30); return; } // разметка ещё не готова
+                mapLayout(mapView);
+            },
+            grab(ev) { mv.follow = false; mv.sx = ev.mouse_x; mv.sy = ev.mouse_y; mv.ox0 = mv.ox; mv.oy0 = mv.oy; },
+            move(ev) { mv.ox = mv.ox0 + (ev.mouse_x - mv.sx); mv.oy = mv.oy0 + (ev.mouse_y - mv.sy); mapLayout(mapView); },
+            wheel(ev) {
+                const d = ev.params && (ev.params.wheel_delta_y || ev.params.wheel_delta) || 0;
+                if (!d) return;
+                const box = document.getElementById('mapview');
+                const cx = box ? box.clientWidth / 2 : 0, cy = box ? box.clientHeight / 2 : 0;
+                const k = Math.min(8, Math.max(0.5, mv.zoom * (d < 0 ? 1.25 : 0.8))) / mv.zoom;
+                // масштаб вокруг центра окна
+                mv.ox = cx - (cx - mv.ox) * k; mv.oy = cy - (cy - mv.oy) * k; mv.zoom *= k;
+                mapLayout(mapView);
+            },
+            zoomIn() { mapView.wheel({ params: { wheel_delta_y: -1 } }); },
+            zoomOut() { mapView.wheel({ params: { wheel_delta_y: 1 } }); },
+            hover(ev, h) { mapView.hint = h; },
+        }, mapLayout);
+        window.mapView = mapView;
+
+    </script>
+</head>
+<body data-escape="ui.game.act('pda.close')" data-on-active_jobs="ui.game.act('pda.close')"
+      data-on-map="ui.game.act('pda.close')" data-on-contacts="ui.game.act('pda.close')">
+    <div class="backdrop"></div>
+    <div class="pda" data-model="pda">
+        <div class="head">
+            <span class="title">ПДА</span>
+            <div class="tab" data-for="t : tabs" data-class-on="t.id == tab" data-event-click="show(t.id)">{{t.label}}</div>
+            <span class="clock">{{time}}</span>
+            <div class="x" data-event-click="close()">×</div>
+        </div>
+
+        <!-- задания -->
+        <div class="page tasks" data-if="tab == 'tasks'">
+            <div class="list">
+                <div class="filters">
+                    <div class="filter" data-for="f : filters" data-class-on="f.id == filter" data-event-click="setFilter(f.id)">{{f.label}} <span class="n">{{f.count}}</span></div>
+                </div>
+                <div class="scroll">
+                    <div class="task" data-for="t : view" data-class-sel="t.id == sel" data-class-active="t.active" data-event-click="pick(t.id)">
+                        <img class="ticon" data-if="t.icon != ''" data-attr-src="t.icon" data-attr-rect="t.icon_rect"/>
+                        <div class="tbody">
+                            <div class="ttitle">{{t.title}}</div>
+                            <div class="tmeta">{{t.received}}<span class="mark" data-if="t.active"> · активное</span></div>
+                        </div>
+                    </div>
+                    <div class="empty" data-if="view.size == 0">Нет заданий</div>
+                </div>
+            </div>
+            <div class="detail" data-if="cur.id != ''">
+                <h2>{{cur.title}}</h2>
+                <div class="meta">Получено: {{cur.received}}<span data-if="cur.finished != ''"> · завершено: {{cur.finished}}</span></div>
+                <div class="text">{{cur.text}}</div>
+                <div class="steps" data-if="cur.steps.size > 0">
+                    <div class="step" data-for="s : cur.steps" data-class-done="s.state == 'done'" data-class-fail="s.state == 'fail'">{{s.title}}</div>
+                </div>
+                <div class="hint" data-if="cur.hint != ''">На карте: {{cur.hint}}</div>
+                <div class="actions">
+                    <button data-if="cur.state == 'progress' &amp;&amp; !cur.active" data-event-click="makeActive()">Сделать активным</button>
+                    <span class="isactive" data-if="cur.active">Активное задание</span>
+                    <button data-event-click="showMap()">Показать на карте</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- журнал -->
+        <div class="page log" data-if="tab == 'log'">
+            <div class="msg" data-for="n : news">
+                <img class="face" data-if="n.icon != ''" data-attr-src="n.icon" data-attr-rect="n.icon_rect"/>
+                <div class="mbody">
+                    <div class="mhead"><span class="cap">{{n.caption}}</span><span class="when">{{n.time}}</span></div>
+                    <div class="mtext">{{n.text}}</div>
+                </div>
+            </div>
+            <div class="empty" data-if="news.size == 0">Сообщений нет</div>
+        </div>
+
+        <!-- персонаж -->
+        <div class="page actor" data-if="tab == 'actor'">
+            <img class="portrait" data-if="actor.icon != ''" data-attr-src="actor.icon" data-attr-rect="actor.icon_rect"/>
+            <div class="facts">
+                <h2>{{actor.name}}</h2>
+                <div class="fact"><span>Группировка</span>{{actor.community}}</div>
+                <div class="fact"><span>Ранг</span>{{actor.rank}}</div>
+                <div class="fact"><span>Репутация</span>{{actor.reputation}}</div>
+                <div class="fact"><span>Деньги</span>{{actor.money}} RU</div>
+                <div class="fact"><span>В Зоне</span>{{actor.in_zone}}</div>
+                <h2 class="stats-h" data-if="statRows.size > 0">Статистика</h2>
+                <div class="fact" data-for="s : statRows"><span>{{s.label}}</span>{{s.value}}</div>
+                <div class="fact" data-if="actor.weapon != ''"><span>Любимое оружие</span>{{actor.weapon}}</div>
+            </div>
+            <div class="trophy" data-if="actor.monster != ''">
+                <div class="tcap">Лучший трофей</div>
+                <img data-attr-src="actor.monster" data-attr-rect="actor.monster_rect"/>
+            </div>
+        </div>
+
+        <!-- достижения (net991): логика - старое окно рейтинга (achievements.ltx, функторы Lua) -->
+        <div class="page achpage" data-if="tab == 'ach'">
+            <div class="achsum">Получено {{achDone}} из {{achTotal}}</div>
+            <div class="achlist">
+                <div class="ach" data-for="a : achView" data-class-done="a.done">
+                    <img class="aicon" data-if="a.icon != '' &amp;&amp; a.icon_rect != ''" data-attr-src="a.icon" data-attr-rect="a.icon_rect"/>
+                    <img class="aicon" data-if="a.icon != '' &amp;&amp; a.icon_rect == ''" data-attr-src="a.icon"/>
+                    <div class="abody">
+                        <div class="aname">{{a.name}}</div>
+                        <div class="adesc" data-if="a.done">{{a.desc}}</div>
+                        <div class="ahint" data-if="!a.done">{{a.hint}}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- карта (net984): своя модель map - отдельным слоем поверх тела ПДА (модели не вкладываются) -->
+    <div id="mappage" class="mappage">
+            <div data-model="map" class="mapwrap">
+                <div id="mapview" class="mapview" data-event-dragstart="grab()" data-event-drag="move()" data-event-mousescroll="wheel()">
+                    <div class="mapimg" data-style-width="mw" data-style-height="mh" data-style-left="mx" data-style-top="my">
+                        <img class="tex" data-if="texture != ''" data-attr-src="texture"/>
+                        <div class="spot" data-for="s : view" data-style-left="s.left" data-style-top="s.top"
+                             data-style-width="s.w" data-style-height="s.h" data-event-mouseover="hover(s.hint)">
+                            <img data-attr-src="s.icon" data-attr-rect="s.rect"/>
+                            <span class="lbl" data-if="s.hint != ''">{{s.hint}}</span>
+                        </div>
+                        <div class="me" data-style-left="ax" data-style-top="ay" data-style-transform="arot"></div>
+                    </div>
+                </div>
+                <div class="mapbar">
+                    <span class="lvl">{{level_name}}</span>
+                    <span class="mhint">{{hint}}</span>
+                    <button data-event-click="zoomOut()">−</button>
+                    <button data-event-click="zoomIn()">+</button>
+                    <button data-event-click="center()">Я</button>
+                </div>
+            </div>
+    </div>
+</body>
+</rml>

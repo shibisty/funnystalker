@@ -1,0 +1,67 @@
+<rml>
+<head>
+    <title>Сообщение</title>
+    <link type="text/rcss" href="/base.rcss"/>
+    <link type="text/rcss" href="../menu/menu.rcss"/>
+    <style>
+        body { z-index: 100; }
+        .shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #00000099; }
+        .box { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 620dp; height: 300dp;
+               display: flex; flex-direction: column; padding: 22dp 26dp; border: 1dp #4d5144; border-radius: 6dp;
+               background-color: #15170fee; }
+        .box.info { height: 160dp; }
+        .text { flex: 1 1 0; min-height: 0; overflow-y: auto; white-space: pre-wrap; line-height: 26dp; }
+        .field { display: flex; flex-direction: row; align-items: center; margin-top: 8dp; }
+        .field .cap { flex: 0 0 170dp; color: #9a978d; font-size: 16dp; }
+        .field input { flex: 1 1 0; height: 28dp; padding: 3dp 8dp; border: 1dp #6b705c; background-color: #00000066; nav: auto; tab-index: auto; }
+        .field input:focus { border-color: #f2c14e; }
+        .buttons { display: flex; flex-direction: row; justify-content: flex-end; margin-top: 16dp; }
+        .buttons button { margin: 0 0 0 10dp; min-width: 120dp; text-align: center; }
+        .count { position: absolute; right: 12dp; top: 8dp; font-size: 12dp; color: #6f6c63; }
+    </style>
+    <!-- net973 (U5.1): окно сообщения игры (CUIMessageBoxEx). Текст, кнопки и поля - модель msgbox (из старого окна),
+         нажатие - действие msgbox.press: то же, что клик по кнопке старого окна (обратные вызовы и т. д.) -->
+    <script>
+        const YES = 0, NO = 1, CANCEL = 2;
+        function focusFirst() {
+            setTimeout(() => {
+                const el = document.querySelector('.field input') || document.querySelector('.buttons button');
+                if (el) el.focus();
+            }, 0);
+        }
+        let shownId = -1;
+        const box = ui.game.model('msgbox', {
+            press(ev, button) {
+                const args = { id: box.id, button };
+                for (const f of box.fields) {
+                    const el = document.getElementById('f' + f.id);
+                    if (el) args['f' + f.id] = String(el.value);
+                }
+                ui.game.act('msgbox.press', args);
+            },
+        }, (m) => { if (m.present && m.id !== shownId) { shownId = m.id; focusFirst(); } });
+        // Esc: «нет», иначе «отмена», иначе «ок» (одна кнопка); у окна без кнопок (ожидание) - ничего
+        window.msgboxEscape = () => {
+            const has = (id) => box.buttons.some((b) => b.id === id);
+            const b = has(NO) ? NO : has(CANCEL) ? CANCEL : box.buttons.length === 1 ? box.buttons[0].id : -1;
+            if (b >= 0) box.press(null, b);
+        };
+    </script>
+</head>
+<body data-escape="msgboxEscape()">
+    <div class="shade"></div>
+    <div data-model="msgbox">
+        <div class="box" data-class-info="style == 'info'">
+            <div class="count" data-if="count > 1">окон: {{count}}</div>
+            <div class="text">{{text}}</div>
+            <div class="field" data-for="f : fields">
+                <span class="cap">{{f.caption}}</span>
+                <input type="text" data-attr-id="'f' + f.id" data-attr-value="f.value" data-attr-type="f.password ? 'password' : 'text'"/>
+            </div>
+            <div class="buttons">
+                <button data-for="b : buttons" data-event-click="press(b.id)">{{b.label}}</button>
+            </div>
+        </div>
+    </div>
+</body>
+</rml>

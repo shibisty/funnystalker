@@ -326,6 +326,7 @@ target_sources_grouped(
     FrameProfile.h
     Device_destroy.cpp
     Device_imgui.cpp
+    IUserInterface.h # net990 (U7.0): контракт интерфейса (реализация - xrUICore/html/engine_link.cpp)
     Device_Initialize.cpp
     Device_mode.cpp
     Device_overdraw.cpp
@@ -433,7 +434,6 @@ target_link_libraries(xrEngine
     xrMaterialSystem
     xrCore
     xrSound
-    xrUI # net747 (U1): новый интерфейс
     xrParticles
     xrScriptEngine
     xrNetServer

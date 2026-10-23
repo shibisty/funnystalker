@@ -8607,6 +8607,9 @@
     <ClCompile Include="ui\UIActorMenuInventory.cpp">
       <Filter>UI\Common\Inventory</Filter>
     </ClCompile>
+    <ClCompile Include="ui\rml_game.cpp">
+      <Filter>UI\Common\Inventory</Filter>
+    </ClCompile>
     <ClCompile Include="ui\UIActorMenuTrade.cpp">
       <Filter>UI\Common\Inventory</Filter>
     </ClCompile>
@@ -8939,4 +8942,4 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
-</Project>
+</Project>

@@ -26,8 +26,12 @@ public:
     void OnNOClicked(CUIWindow*, void*);
 
     bool NeedCursor() const override;
+    void Show(bool status) override; // net973 (U5.1): показ - новым интерфейсом, если включён
     bool NeedCenterCursor() const override { return false; }
     CUIMessageBox* m_pMessageBox;
+
+private:
+    bool m_rml{}; // net973: окно рисует новый интерфейс (старое скрыто, логика его)
 
     pcstr GetDebugType() override { return "CUIMessageBoxEx"; }
 };

@@ -373,6 +373,7 @@ void UIUpgrade::update_item(CInventoryItem* inv_item)
     else
         res = get_upgrade()->can_install(*inv_item, false);
 
+    m_rml_result = int(res); // net982
     m_item->SetTextureColor(color_rgba(100, 100, 100, 255));
     switch (res)
     {
