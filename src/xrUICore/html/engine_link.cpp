@@ -20,6 +20,7 @@
 #include "xrCore/Text/StringConversion.hpp"
 
 #include <SDL.h>
+#include <chrono>
 #include <locale>
 #include <string>
 
@@ -156,6 +157,44 @@ pcstr cvar_info(pcstr name)
     else
         j += "\"action\"";
     j += '}';
+    return j.c_str();
+}
+
+// net994: имена команд консоли с одним из префиксов (через запятую) - JSON-массив
+pcstr cvar_list(pcstr prefixes)
+{
+    static std::string j;
+    j = "[";
+    if (Console && prefixes)
+    {
+        xr_vector<xr_string> pre;
+        for (pcstr p = prefixes; *p;)
+        {
+            pcstr e = strchr(p, ',');
+            const xr_string one = e ? xr_string(p, e) : xr_string(p);
+            if (!one.empty())
+                pre.push_back(one);
+            if (!e)
+                break;
+            p = e + 1;
+        }
+        bool first = true;
+        for (const auto& [name, cmd] : Console->Commands)
+        {
+            if (!cmd || !name) // bEnabled у команды защищённый - выключенных почти нет, их строку покажет и примет консоль
+                continue;
+            bool ok = false;
+            for (const xr_string& p : pre)
+                ok = ok || !strncmp(name, p.c_str(), p.size());
+            if (!ok)
+                continue;
+            if (!first)
+                j += ',';
+            first = false;
+            json_escape(j, name);
+        }
+    }
+    j += ']';
     return j.c_str();
 }
 
@@ -336,8 +375,37 @@ public:
             return;
         }
         xray::ui::InputKey(dik, true);
+        // net1001: повтор при удержании (Backspace, Delete, стрелки) - движок шлёт нажатие один раз, дальше Hold
+        m_rep_key = repeatable(dik) ? dik : -1;
+        m_rep_next = std::chrono::steady_clock::now() + std::chrono::milliseconds(400);
     }
-    void IR_OnKeyboardRelease(int dik) override { xray::ui::InputKey(dik, false); }
+    void IR_OnKeyboardHold(int dik) override
+    {
+        if (dik != m_rep_key)
+            return;
+        const auto now = std::chrono::steady_clock::now();
+        if (now < m_rep_next)
+            return;
+        m_rep_next = now + std::chrono::milliseconds(35);
+        xray::ui::InputKey(dik, true);
+    }
+    void IR_OnKeyboardRelease(int dik) override
+    {
+        if (dik == m_rep_key)
+            m_rep_key = -1;
+        xray::ui::InputKey(dik, false);
+    }
+    static bool repeatable(int dik)
+    {
+        switch (dik)
+        {
+        case SDL_SCANCODE_BACKSPACE: case SDL_SCANCODE_DELETE: case SDL_SCANCODE_LEFT: case SDL_SCANCODE_RIGHT:
+        case SDL_SCANCODE_UP: case SDL_SCANCODE_DOWN: case SDL_SCANCODE_PAGEUP: case SDL_SCANCODE_PAGEDOWN: return true;
+        default: return false;
+        }
+    }
+    int m_rep_key = -1;
+    std::chrono::steady_clock::time_point m_rep_next{};
     void IR_OnTextInput(pcstr text) override { xray::ui::InputText(text); }
 } g_receiver;
 
@@ -418,6 +486,7 @@ void device_create()
     xray::ui::SetRender(g_render);
     xray::ui::SetCommandHandler(execute);
     xray::ui::SetCvarHandlers(cvar_get, cvar_info); // net971
+    xray::ui::SetCvarList(cvar_list); // net994
     xray::ui::SetTranslator(translate);
     xray::ui::RegisterGameModel("keybinds", build_keybinds);
     xray::ui::RegisterGameActions("keybinds", keybinds_action);

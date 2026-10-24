@@ -133,6 +133,12 @@ extern ECORE_API Flags32 ps_r2_ls_flags_ext;
 extern ECORE_API float ps_r2_df_parallax_h; // r2-only
 extern ECORE_API int ps_r_pom_quality; // net825
 extern ECORE_API float ps_r_pom_scale, ps_r_pom_distance; // net825
+extern ECORE_API float ps_r_pom_shadow; // net997
+extern ECORE_API int ps_r_pom_all; // net1000
+extern ECORE_API int ps_r_pom_depth; // net1003
+extern ECORE_API float ps_r_pom_terrain, ps_r_pom_terrain_dist; // net1009
+extern ECORE_API float ps_r_pom_t_ground, ps_r_pom_t_asphalt, ps_r_pom_t_stone, ps_r_pom_t_other; // net1010
+extern ECORE_API float ps_r_pom_m_depth[8], ps_r_pom_m_shadow[8]; // net1013
 extern ECORE_API float ps_r2_df_parallax_range; // r2-only
 extern ECORE_API float ps_r2_gmaterial; // r2-only
 extern ECORE_API float ps_r2_tonemap_middlegray; // r2-only
@@ -304,6 +310,7 @@ extern ECORE_API int ps_dg_horizon; // net954
 extern ECORE_API int ps_dg_rcube_capture; // net695
 extern ECORE_API int ps_dg_rcube_gpu; // net699
 extern ECORE_API float ps_dg_terrain_hblend, ps_dg_terrain_hblend_depth; // net705
+extern ECORE_API float ps_dg_terrain_hmap, ps_dg_terrain_seams_wet, ps_dg_terrain_seams_level; // net1011
 extern ECORE_API int ps_dg_terrain_debug;
 extern ECORE_API float ps_dg_terrain_slope; // net707
 extern ECORE_API float ps_dg_terrain_far, ps_dg_terrain_far_start, ps_dg_terrain_far_length,

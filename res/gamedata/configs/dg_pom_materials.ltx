@@ -1,0 +1,24 @@
+; net1013 (doc/dg_plan.md 3.20, шаг 6): параллакс по материалам (стены, предметы - крутой параллакс, sload.h).
+; [classes]: подстрока имени текстуры (с папкой, через \) = класс; первая подходящая строка; нет совпадения - other.
+; Классы: brick, concrete, metal, tile, wood, plaster, glass, other.
+; Множители класса - консоль/настройки, на лету: r_pom_m_<класс> (глубина, x r_pom_scale), r_pom_m_<класс>_shadow (тень).
+; [textures]: точное имя текстуры = глубина[, тень] - поверх класса (своя настройка одной текстуры).
+; Правка файла - при следующей загрузке уровня.
+[classes]
+briks\        = brick
+crete\        = concrete
+wall\         = concrete
+beton         = concrete
+stucco        = plaster
+mtl\          = metal
+veh\          = metal
+tile\         = tile
+floor\        = tile
+wood\         = wood
+door\         = wood
+glas          = glass
+
+[textures]
+; примеры:
+; briks\briks_br1        = 1.6, 1.4
+; tile\tile_white_01     = 0.4

@@ -825,6 +825,7 @@ void RegisterGameActions(pcstr ns, GameActionHandler handler) { js::game_registe
 void UnregisterGame(pcstr name) { js::game_unregister(name); }
 void TouchGameModel(pcstr name) { js::game_touch(name); }
 void SetCvarHandlers(CvarGet get, CvarInfo info) { js::set_cvar_handlers(get, info); }
+void SetCvarList(CvarList list) { js::set_cvar_list(list); } // net994
 void SetTranslator(Translator translator) { js::set_translator(translator); }
 bool CanRender() { return g_state && g_state->info.active && g_state->render.render() != nullptr; }
 

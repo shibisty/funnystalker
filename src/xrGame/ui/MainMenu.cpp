@@ -170,13 +170,16 @@ void CMainMenu::Activate(bool bActivate)
                 Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
         }
 
+        // net1004: при новом меню мир рисуется и дальше - правка настроек видна сразу, без выхода в игру
+        m_keep_scene = g_pGameLevel && rml_game::menu_enabled();
         if (g_pGameLevel)
         {
             if (b_is_single)
             {
                 Device.seqFrame.Remove(g_pGameLevel);
             }
-            Device.seqRender.Remove(g_pGameLevel);
+            if (!m_keep_scene)
+                Device.seqRender.Remove(g_pGameLevel);
             CCameraManager::ResetPP();
         };
         Device.seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial
@@ -217,8 +220,10 @@ void CMainMenu::Activate(bool bActivate)
             {
                 Device.seqFrame.Add(g_pGameLevel);
             }
-            Device.seqRender.Add(g_pGameLevel);
+            if (!m_keep_scene)
+                Device.seqRender.Add(g_pGameLevel);
         };
+        m_keep_scene = false;
         if (m_Flags.test(flRestoreConsole))
             Console->Show();
 
@@ -305,7 +310,7 @@ bool CMainMenu::ReloadUI()
 }
 
 bool CMainMenu::IsActive() const { return m_Flags.test(flActive); }
-bool CMainMenu::CanSkipSceneRendering() { return IsActive() && !m_Flags.test(flGameSaveScreenshot); }
+bool CMainMenu::CanSkipSceneRendering() { return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_keep_scene; } // net1004
 
 void CMainMenu::IR_OnActivate()
 {
@@ -459,7 +464,8 @@ void CMainMenu::IR_OnControllerHold(int dik, const ControllerAxisState& state)
     CDialogHolder::IR_UIOnControllerHold(dik, state);
 }
 
-bool CMainMenu::OnRenderPPUI_query() { return IsActive() && !m_Flags.test(flGameSaveScreenshot) && b_shniaganeed_pp; }
+// net1004: при живой сцене меню-PP нет - иначе phase_combine выключает TAA/DLSS, туман, отражения, кубы окружения
+bool CMainMenu::OnRenderPPUI_query() { return IsActive() && !m_Flags.test(flGameSaveScreenshot) && b_shniaganeed_pp && !m_keep_scene; }
 
 void CMainMenu::OnRender()
 {
@@ -469,7 +475,10 @@ void CMainMenu::OnRender()
         return;
 
     RenderMarkerScope marker(GEnv.Render, "main_menu"); // net333
-    GEnv.Render->RenderMenu();
+    // net1004: RenderMenu - полноэкранная копия rt_Generic_0 (слой PP-UI старого меню) в итог кадра: при живой сцене
+    // она затирала мир (оставалось небо, что лежало в rt_Generic_0). Новое меню рисует RmlUi поверх - копия не нужна
+    if (!m_keep_scene)
+        GEnv.Render->RenderMenu();
     if (!OnRenderPPUI_query())
     {
         DoRenderDialogs();
@@ -545,7 +554,8 @@ void CMainMenu::OnFrame()
         if (g_pGameLevel && m_Flags.test(flActive))
         {
             Device.seqFrame.Remove(g_pGameLevel);
-            Device.seqRender.Remove(g_pGameLevel);
+            if (!m_keep_scene)
+                Device.seqRender.Remove(g_pGameLevel);
         };
 
         if (m_Flags.test(flRestoreConsole))
@@ -578,7 +588,8 @@ void CMainMenu::Screenshot(IRender::ScreenshotMode mode, LPCSTR name)
         if (g_pGameLevel && m_Flags.test(flActive))
         {
             Device.seqFrame.Add(g_pGameLevel);
-            Device.seqRender.Add(g_pGameLevel);
+            if (!m_keep_scene)
+                Device.seqRender.Add(g_pGameLevel);
         };
         m_screenshotFrame = Device.dwFrame + 1;
         m_Flags.set(flRestoreConsole, Console->bVisible);

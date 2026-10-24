@@ -16,6 +16,19 @@
 #include "shadow.h"
 #include "dg_sun_in.h" // net452
 
+#ifdef DG_POM_SHADOW
+// net997: самозатенение POM из G-буфера (velocity.w, common_functions.h): 0 - не писалось (небо, проходы без
+// velocity) - 1; 0,5..1 - доля солнца
+Texture2D s_dg_velocity;
+float dg_pom_sun( float2 pos2d )
+{
+	const float w = s_dg_velocity.Load( int3( pos2d, 0 ) ).w;
+	return w < 0.25 ? 1.0 : saturate( ( w - 0.5 ) * 2.0 );
+}
+#else
+float dg_pom_sun( float2 pos2d ) { return 1.0; }
+#endif
+
 #ifndef DG_SUN_OLD
 // net605: мягкий край тени солнца (PCSS, Fernando 2005): полутень растёт с расстоянием от заслонителя до точки - у
 // основания столба тень резкая, вдали - размытая; ширина - в метрах (угловой размер солнца 0,53 градуса x dg_sun_params.z),
@@ -159,6 +172,8 @@ float4 main ( DG_SUN_IN I ) : SV_Target
 #ifndef DG_SUN_OLD
 	}
 #endif
+
+	s *= dg_pom_sun( hpos.xy ); // net997: самозатенение рельефа POM
 
 #ifndef DG_SUN_OLD
 	// net465 (S4): контактные тени - только где солнце светит

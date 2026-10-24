@@ -4,10 +4,10 @@
     <link type="text/rcss" href="/base.rcss"/>
     <link type="text/rcss" href="menu.rcss"/>
     <style>
-        .win { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 1100dp; height: 760dp;
-               background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; padding: 18dp 24dp;
-               display: flex; flex-direction: column; }
-        h1 { color: #f2c14e; margin-bottom: 10dp; }
+        /* net996: настройки - на левой половине экрана (.halfpane, menu.rcss), страницами: список разделов -> раздел */
+        .pages { display: block; }
+        .pages button.page { width: 420dp; text-align: left; }
+        .pages button.page .hint { display: block; font-size: 13dp; color: #8a877e; margin-top: 2dp; }
         .tabs { display: flex; flex-direction: row; border-bottom: 1dp #3d4035; margin-bottom: 12dp; }
         .tab { padding: 8dp 16dp; margin-right: 4dp; color: #b9b5aa; border: 1dp transparent; border-bottom-width: 0;
                border-radius: 4dp 4dp 0 0; tab-index: auto; nav: auto; cursor: pointer; }
@@ -19,7 +19,7 @@
         .row .label { flex: 1 1 0; }
         .row .label .cv { font-size: 12dp; color: #6f6c63; margin-left: 8dp; }
         .row .restart { font-size: 12dp; color: #e0a040; margin-left: 6dp; }
-        .row .ctl { flex: 0 0 420dp; display: flex; flex-direction: row; align-items: center; }
+        .row .ctl { flex: 0 0 360dp; display: flex; flex-direction: row; align-items: center; }
         input.range { flex: 1 1 0; height: 18dp; nav: auto; }
         input.range slidertrack { height: 4dp; margin-top: 7dp; background-color: #3d4035; }
         input.range sliderbar { width: 14dp; height: 18dp; background-color: #c9c5b8; border-radius: 3dp; }
@@ -43,6 +43,19 @@
         .key.wait { color: #1b1d1a; background-color: #f2c14e; }
         .x { flex: 0 0 26dp; margin-left: 4dp; text-align: center; color: #9a978d; cursor: pointer; }
         .x:hover { color: #ff8a6a; }
+        /* net994: «Графика: все» - поиск, группы, описание под подписью */
+        .advbar { display: none; flex-direction: row; align-items: center; margin-bottom: 8dp; }
+        .advbar input.search { flex: 1 1 0; height: 28dp; padding: 3dp 8dp; border: 1dp #6b705c; background-color: #00000066; nav: auto; }
+        .advbar .qx { display: inline-block; margin: 0 0 0 4dp; padding: 3dp 10dp; }
+        .pagehead .game { margin: 0 0 0 auto; padding: 6dp 14dp; }
+        .advbar .cnt { margin: 0 12dp; color: #8a877e; font-size: 14dp; }
+        .advbar button { margin: 0 0 0 6dp; }
+        .sec { margin-top: 6dp; padding: 7dp 10dp; background-color: #1d201a; border-left: 3dp #4d5144; color: #d8d3c4;
+               cursor: pointer; tab-index: auto; nav: auto; }
+        .sec:hover, .sec:focus-visible { color: #f2c14e; }
+        .sec.open { border-left-color: #f2c14e; color: #f2c14e; }
+        .sec .n { color: #8a877e; font-size: 13dp; margin-left: 8dp; }
+        .row .label .desc { display: block; font-size: 12dp; line-height: 15dp; color: #8a877e; margin-top: 2dp; word-break: break-word; }
         .bar { display: flex; flex-direction: row; margin-top: 12dp; }
         .bar button { margin: 0 10dp 0 0; }
         .bar .status { flex: 1 1 0; text-align: right; color: #8fbf5a; padding-top: 9dp; }
@@ -51,6 +64,8 @@
     <script>
         import { TABS, OPTIONS } from './options.js';
         import { KEY_GROUPS } from './keybinds.js';
+        import { ADV_PREFIXES, ADV_HIDE, ADV_GROUPS } from './options_groups.js'; // net994
+        import { DOCS } from './options_docs.js';
 
         // net972: поля настроек строятся из JS (не двусторонней привязкой данных). В net971 привязка
         // data-value/data-checked записывала в строки то, что элемент выставил сам при создании (ползунок - минимум
@@ -66,7 +81,10 @@
             if (!info) return null;
             const status = ui.cvar.get(o.cvar) || '';
             const row = { tab, cvar: o.cvar, label: o.label, restart: !!o.restart, kind: '', value: '', orig: '',
-                          choices: [], min: 0, max: 1, step: 0.01, dec: 2 };
+                          choices: [], min: 0, max: 1, step: 0.01, dec: 2, desc: o.desc || '', group: o.group || '', intBool: false };
+            // net994: перечень из документации - только у чисел и только в пределах переменной
+            if (o.choices && o.auto && !((info.type === 'int' || info.type === 'float') &&
+                o.choices.every(([v]) => v >= info.min && v <= info.max))) o = Object.assign({}, o, { choices: null });
             if (o.choices) {
                 row.kind = 'select';
                 row.choices = o.choices.map(([v, l]) => ({ value: String(v), label: l }));
@@ -74,6 +92,10 @@
             } else if (info.type === 'bool') {
                 row.kind = 'check';
                 row.value = status === 'on' || status === '1' || status === 'true';
+            } else if (info.type === 'int' && info.min === 0 && info.max === 1) { // net994: целое 0/1 - флажок
+                row.kind = 'check';
+                row.intBool = true;
+                row.value = num(status) === 1;
             } else if (info.type === 'token') {
                 row.kind = 'select';
                 row.choices = info.tokens.map((t) => ({ value: t, label: ui.text(t) }));
@@ -94,14 +116,30 @@
         }
 
         let rows = [];
+        // net994: «Графика: все» - строки по списку переменных консоли (строятся при первом открытии вкладки)
+        let advBuilt = false;
+        const groupOf = (name) => { for (const g of ADV_GROUPS) if (g.p.some((p) => name.startsWith(p))) return g.id; return 'other'; };
+        function readAdv() {
+            for (const name of ui.cvar.list(ADV_PREFIXES)) {
+                if (ADV_HIDE.some((re) => re.test(name))) continue; // и те, что есть на других вкладках, - здесь всё
+                const d = DOCS[name] || {};
+                const r = readRow('advanced', { cvar: name, label: d.l || name, desc: d.d && d.d !== d.l ? d.d : '',
+                                                restart: !!d.r, choices: d.c, auto: true, group: groupOf(name) });
+                if (r) rows.push(r);
+            }
+        }
         const readAll = () => {
             rows = [];
             for (const t of TABS)
                 for (const o of OPTIONS[t.id] || []) { const r = readRow(t.id, o); if (r) rows.push(r); }
+            if (advBuilt) readAdv();
         };
 
         const changed = (r) => r.kind === 'slider' ? Math.abs(r.value - r.orig) > 1e-6 : r.value !== r.orig;
-        const consoleValue = (r) => r.kind === 'check' ? (r.value ? 'on' : 'off')
+        // net997: правка применяется сразу (переменные «на лету» - картинка меняется под рукой); ждут «Применить»
+        // только строки с перезапуском видео. «Отменить изменения» возвращает значения, что были при открытии.
+        let live = 0;
+        const consoleValue = (r) => r.kind === 'check' ? (r.intBool ? (r.value ? '1' : '0') : (r.value ? 'on' : 'off'))
                                   : r.kind === 'slider' ? r.value.toFixed(r.dec) : r.value;
         const shown = (r) => r.kind === 'slider' ? r.value.toFixed(r.dec) : '';
 
@@ -134,7 +172,40 @@
                 const v = String(el.value);
                 if (r.choices.some((c) => c.value === v)) r.value = v;
             }
-            opt.dirty = rows.filter(changed).length;
+            // net994: та же переменная на другой вкладке («Графика: все» повторяет общие) - то же значение
+            for (const o of rows) if (o !== r && o.cvar === r.cvar && o.kind === r.kind) o.value = r.value;
+            if (!r.restart) { ui.cvar.set(r.cvar, consoleValue(r)); live++; } // net997: сразу
+            opt.dirty = new Set(rows.filter((x) => x.restart && changed(x)).map((x) => x.cvar)).size;
+            opt.status = live ? 'Изменено на лету: ' + new Set(rows.filter((x) => !x.restart && changed(x)).map((x) => x.cvar)).size : '';
+        }
+
+        const rowRml = (r, i) => `<div class="row"><div class="label">${esc(r.label)}` +
+            (r.restart ? '<span class="restart">перезапуск видео</span>' : '') +
+            `<span class="cv">${esc(r.cvar)}</span>` + (r.desc ? `<div class="desc">${esc(r.desc)}</div>` : '') +
+            `</div><div class="ctl">${controlRml(r, i)}</div></div>`;
+
+        // net1001: страница, поиск, раскрытые группы и прокрутка помнятся, пока игра запущена (контекст JS общий для
+        // документов) - вышел проверить картинку, вернулся туда же
+        const S = window.optState || (window.optState = { tab: '', query: '', open: {}, scroll: {} });
+        // net994: группы «Графики: все» свёрнуты; поиск раскрывает совпадения
+        const openSec = S.open;
+        let query = S.query;
+        const matches = (r, q) => !q || r.cvar.toLowerCase().includes(q) || r.label.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q);
+        function advRml() {
+            const q = query.trim().toLowerCase();
+            let html = '', total = 0;
+            for (const g of ADV_GROUPS) {
+                const idx = [];
+                rows.forEach((r, i) => { if (r.tab === 'advanced' && r.group === g.id && matches(r, q)) idx.push(i); });
+                if (!idx.length) continue;
+                total += idx.length;
+                const open = q !== '' || !!openSec[g.id];
+                html += `<div class="sec${open ? ' open' : ''}" id="sec_${g.id}">${open ? '−' : '+'} ${esc(g.label)}<span class="n">${idx.length}</span></div>`;
+                if (open) for (const i of idx) html += rowRml(rows[i], i);
+            }
+            const cnt = document.getElementById('advcnt');
+            if (cnt) cnt.textContent = q ? 'найдено: ' + total : 'переменных: ' + total;
+            return html || '<div class="row">Ничего не найдено</div>';
         }
 
         function render() {
@@ -142,48 +213,106 @@
             if (!box) return;
             armed = false;
             const tab = opt.tab;
+            if (tab === 'advanced' && !advBuilt) { advBuilt = true; readAdv(); }
             let html = '';
-            rows.forEach((r, i) => {
-                if (r.tab !== tab) return;
-                html += `<div class="row"><div class="label">${esc(r.label)}` +
-                        (r.restart ? '<span class="restart">перезапуск видео</span>' : '') +
-                        `<span class="cv">${esc(r.cvar)}</span></div><div class="ctl">${controlRml(r, i)}</div></div>`;
-            });
+            if (tab === '')
+                html = '<div class="pages">' + TABS.map((t) => `<button class="page" id="pg_${t.id}">${esc(t.label)}` +
+                    (PAGE_HINTS[t.id] ? `<span class="hint">${esc(PAGE_HINTS[t.id])}</span>` : '') + '</button>').join('') + '</div>';
+            else if (tab === 'advanced')
+                html = advRml();
+            else
+                rows.forEach((r, i) => { if (r.tab === tab) html += rowRml(r, i); });
             box.innerRML = html;
             rows.forEach((r, i) => {
                 if (r.tab !== tab) return;
                 const el = document.getElementById('c' + i);
                 if (el) el.addEventListener('change', () => onChange(i, el));
             });
+            if (tab === '')
+                for (const t of TABS) {
+                    const b = document.getElementById('pg_' + t.id);
+                    if (b) b.addEventListener('click', () => opt.show(null, t.id));
+                }
+            if (tab === 'advanced')
+                for (const g of ADV_GROUPS) {
+                    const h = document.getElementById('sec_' + g.id);
+                    if (h) h.addEventListener('click', () => { openSec[g.id] = !openSec[g.id]; render(); });
+                }
+            document.getElementById('advbar').style.display = tab === 'advanced' ? 'flex' : 'none';
             // события, которые элементы шлют сами при создании, приходят в ближайшие кадры - их пропускаем
             requestAnimationFrame(() => requestAnimationFrame(() => { armed = true; }));
             document.getElementById('keys').style.display = tab === 'controls' ? 'block' : 'none';
         }
 
+        const scroller = () => document.querySelector('.body');
+        function saveScroll() { const b = scroller(); if (b) S.scroll[opt.tab] = b.scrollTop; }
+        // прокрутка ставится, когда строки разложены (через кадр-два после render)
+        function restoreScroll() {
+            const y = S.scroll[opt.tab] || 0, tab = opt.tab;
+            requestAnimationFrame(() => requestAnimationFrame(() => { const b = scroller(); if (b && opt.tab === tab) b.scrollTop = y; }));
+        }
+
         readAll();
+        const PAGE_HINTS = { video: 'разрешение, окно, кадры, поле зрения, гамма', quality: 'основное: DLSS, сглаживание, эффекты',
+            distance: 'дальность видимости, трава, тени вдали', advanced: 'все переменные рендера по группам, поиск',
+            sound: 'громкость, устройство, акустика', game: 'сложность, прицел, подсказки', controls: 'мышь и клавиши' };
+        const crumbOf = (tab) => { const t = TABS.find((x) => x.id === tab); return t ? t.label : ''; };
         const opt = ui.model('opt', {
-            tab: TABS[0].id,
+            tab: S.tab, // net996: '' - список разделов (первая страница), иначе - раздел; net1001: последний открытый
             tabs: TABS,
+            crumb: crumbOf(S.tab),
+            ingame: !!(window.menu && window.menu.level),
             status: '',
             dirty: 0,
-            show(ev, id) { opt.tab = id; render(); },
+            show(ev, id) { saveScroll(); opt.tab = id; opt.crumb = crumbOf(id); S.tab = id; render(); restoreScroll(); },
+            // net996: «Назад» и Esc: из раздела - к списку разделов, со списка - закрыть (в меню)
+            // net1001: Esc при непустом поиске сначала очищает поиск
+            back() {
+                if (opt.tab === 'advanced' && query !== '') { opt.clearSearch(); return; }
+                if (opt.tab !== '') { saveScroll(); opt.tab = ''; opt.crumb = ''; render(); } else opt.close();
+            },
+            clearSearch() {
+                const q = document.getElementById('q');
+                if (q) q.value = '';
+                query = ''; S.query = ''; render();
+            },
+            // net1001: в игру, не закрывая настроек: следующее Esc откроет меню сразу на этой странице
+            toGame() { saveScroll(); if (live) ui.console('cfg_save'); live = 0; window.menuReturn = 'options'; ui.console('main_menu off'); },
             apply() {
                 let n = 0, restart = false;
+                const done = new Set();
                 for (const r of rows) {
-                    if (!changed(r)) continue;
-                    ui.cvar.set(r.cvar, consoleValue(r));
-                    restart = restart || r.restart;
+                    if (!changed(r) || done.has(r.cvar)) continue;
+                    done.add(r.cvar);
+                    if (r.restart) { ui.cvar.set(r.cvar, consoleValue(r)); restart = true; } // остальные уже применены
                     n++;
                 }
-                if (n) ui.console('cfg_save');
+                if (n || live) ui.console('cfg_save');
+                live = 0;
                 readAll(); // как приняла консоль (пределы, токены)
                 opt.dirty = 0;
-                opt.status = n ? 'Применено: ' + n + (restart ? ', перезапуск видео…' : '') : 'Нет изменений';
+                opt.status = n ? 'Сохранено: ' + n + (restart ? ', перезапуск видео…' : '') : 'Нет изменений';
                 render();
                 if (restart) ui.console('vid_restart');
             },
-            revert() { readAll(); opt.dirty = 0; opt.status = 'Изменения отменены'; render(); },
-            close() { ui.game.act('keybinds.cancel'); document.close(); },
+            revert() {
+                // net997: правки на лету уже в консоли - вернуть значения, что были при открытии
+                const done = new Set();
+                for (const r of rows)
+                    if (!r.restart && changed(r) && !done.has(r.cvar)) {
+                        done.add(r.cvar);
+                        ui.cvar.set(r.cvar, consoleValue(Object.assign({}, r, { value: r.orig })));
+                    }
+                live = 0;
+                readAll(); opt.dirty = 0; opt.status = 'Изменения отменены'; render();
+            },
+            expandAll() { for (const g of ADV_GROUPS) openSec[g.id] = true; render(); },   // net994
+            collapseAll() { for (const g of ADV_GROUPS) openSec[g.id] = false; render(); },
+            close() {
+                saveScroll(); window.menuReturn = ''; // net1001: закрыты явно - меню при следующем Esc обычное
+                if (live) ui.console('cfg_save'); // net997: правки на лету - в конфиг
+                ui.game.act('keybinds.cancel'); if (window.menuSub) window.menuSub(''); document.close();
+            },
         });
 
         window.opt = opt; // для консоли отладки и стенда
@@ -213,18 +342,34 @@
         document.addEventListener('load', () => {
             for (const t of ['mousedown', 'keydown', 'mousescroll'])
                 document.addEventListener(t, () => { lastInput = performance.now(); }, true);
+            // net994: поиск по подписи, описанию и имени переменной
+            const q = document.getElementById('q');
+            let qt = 0;
+            if (q) {
+                q.value = query; // net1001: поиск с прошлого раза
+                q.addEventListener('change', () => { clearTimeout(qt); qt = setTimeout(() => { query = String(q.value || ''); S.query = query; render(); }, 150); });
+            }
+            const b = scroller();
+            if (b) b.addEventListener('scroll', () => { S.scroll[opt.tab] = b.scrollTop; });
             render();
+            restoreScroll();
+            window.menuReturn = 'options'; // net1001: меню закрыли не через «Закрыть»/«Назад» - вернёмся сюда
         });
     </script>
 </head>
-<body data-escape="ui.game.act('keybinds.cancel'); document.close();">
-    <div class="backdrop"></div>
-    <div class="win">
-        <div data-model="opt">
-            <h1>Настройки</h1>
-            <div class="tabs">
-                <div class="tab" data-for="t : tabs" data-class-on="t.id == tab" data-event-click="show(t.id)">{{t.label}}</div>
-            </div>
+<body data-escape="opt.back()">
+    <div class="halfpane"><div class="fade"></div>
+        <div class="pagehead" data-model="opt">
+            <button class="back" data-event-click="back()">‹ Назад</button>
+            <span class="crumb"><span data-if="crumb != ''">Настройки › </span><span class="cur">{{crumb != '' ? crumb : 'Настройки'}}</span></span>
+            <button class="game" data-if="ingame" data-event-click="toGame()">В игру ›</button>
+        </div>
+        <div id="advbar" class="advbar" data-model="opt">
+            <input type="text" id="q" class="search" placeholder="Поиск: тени, туман, dg_ssr…"/>
+            <button class="qx" id="qx" data-event-click="clearSearch()">×</button>
+            <span id="advcnt" class="cnt"></span>
+            <button data-event-click="expandAll()">Раскрыть всё</button>
+            <button data-event-click="collapseAll()">Свернуть</button>
         </div>
         <div class="body">
             <div id="rows"></div>
@@ -243,10 +388,10 @@
             </div>
         </div>
         <div class="bar" data-model="opt">
-            <button autofocus data-event-click="apply()">Применить</button>
+            <button autofocus data-event-click="apply()">Сохранить</button>
             <button data-event-click="revert()">Отменить изменения</button>
             <button data-event-click="close()">Закрыть</button>
-            <div class="status"><span data-if="dirty > 0">Не применено: {{dirty}}. </span>{{status}}</div>
+            <div class="status"><span data-if="dirty > 0">Ждут перезапуска видео: {{dirty}}. </span>{{status}}</div>
         </div>
     </div>
 </body>

@@ -123,6 +123,16 @@ const inv = ui.game.model('inventory', {          // + свои поля и об
 * Модель `keybinds`: `capture` («действие:индекс» во время захвата), `actions[]` — `name`, `k0`, `k1`. Действия
   `keybinds.capture {action, index}`, `cancel`, `clear {action, index}`, `defaults`.
 * `data-escape` на `<body>` — что делает Esc: `close`, `console:<команда>`, `toggle:<путь>`, `none` или код JS.
+* **Страницы меню** (net996): меню и его страницы — на левой половине (`menu.rcss`: `.halfpane`, `.fade`, шапка
+  `.pagehead` с «‹ Назад» и путём `.crumb`). Своя страница меню мода: в `main.rml` — `menu.sub = 'моя'` и
+  `ui.open('путь.rml')`, страница при закрытии — `window.menuSub('')` (меню снова видно, подложка одна).
+* **«Графика: все»** (net994): строки строятся сами — все включённые переменные консоли с префиксами
+  `ADV_PREFIXES` (`menu\options_groups.js`: `dg_`, `r_`, `r2_`…, `rs_`), кроме `ADV_HIDE` (отладка, замеры, служебное);
+  группа — по первому совпавшему префиксу `ADV_GROUPS`; вид поля — по типу (`bool` и целое 0/1 — флажок, `token` и
+  перечень из документации — список, число — ползунок в пределах переменной). Подписи и описания —
+  `menu\options_docs.js`, его создаёт `tools/ui/gen_options_docs.py` из `doc/console_commands.md` (после правки таблиц —
+  перезапустить). Мод: свои префиксы и группы — в `options_groups.js`, подписи своих переменных — в `DOCS`.
+  JS: `ui.cvar.list(["dg_", "r2_"])` — имена переменных по префиксам.
 
 ## HUD
 

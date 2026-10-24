@@ -229,6 +229,17 @@ float ps_r2_df_parallax_h = 0.02f;
 int ps_r_pom_quality = 2;
 float ps_r_pom_scale = 1.f;
 float ps_r_pom_distance = 30.f;
+float ps_r_pom_shadow = 1.f; // net997: самозатенение POM (сила; 0 - выкл.)
+int ps_r_pom_all = 1; // net1000: POM на всех материалах с bump#, не только помеченных в .thm
+int ps_r_pom_depth = 1; // net1003: смещение глубины POM (позиция G-буфера - в точку попадания)
+float ps_r_pom_terrain = 0.06f; // net1009: параллакс земли - глубина рельефа, м (0 - выкл.)
+float ps_r_pom_terrain_dist = 25.f; // net1009: дальность параллакса земли, м
+// net1010: множители глубины параллакса земли по зонам (класс слоя - configs\dg_terrain_relief.ltx)
+float ps_r_pom_t_ground = 1.f, ps_r_pom_t_asphalt = 0.35f, ps_r_pom_t_stone = 1.5f, ps_r_pom_t_other = 1.f;
+// net1013: параллакс по материалам - множители глубины и тени класса (кирпич, бетон, металл, плитка, дерево, штукатурка,
+// стекло, прочее; класс - configs\dg_pom_materials.ltx)
+float ps_r_pom_m_depth[8] = {1.2f, 0.8f, 0.45f, 0.6f, 0.7f, 0.6f, 0.3f, 1.f};
+float ps_r_pom_m_shadow[8] = {1.2f, 1.f, 0.6f, 0.8f, 0.8f, 0.8f, 0.f, 1.f};
 float ps_r2_df_parallax_range = 75.f;
 float ps_r2_tonemap_middlegray = 1.f; // r2-only
 float ps_r2_tonemap_adaptation = 1.f; // r2-only
@@ -480,6 +491,7 @@ int ps_dg_rcube_capture = 1; // net695: захват G-буфера в кубы 
 int ps_dg_rcube_gpu = 1; // net699: свет захвата на GPU (E4.3) - солнце с тенью каскадов, небо по hemi захвата
 // net705 (B1): земля - смешивание 4 слоёв по высоте (яркость детальных текстур): сила, ширина перехода, отладка долей
 float ps_dg_terrain_hblend = 1.f, ps_dg_terrain_hblend_depth = 0.15f;
+float ps_dg_terrain_hmap = 1.f, ps_dg_terrain_seams_wet = 1.f, ps_dg_terrain_seams_level = 0.35f; // net1011
 int ps_dg_terrain_debug = 0;
 float ps_dg_terrain_far = 0.6f, ps_dg_terrain_far_start = 40.f, ps_dg_terrain_far_length = 160.f,
       ps_dg_terrain_far_scale = 0.15f; // net909 (FP2): земля вдали - крупный слой детали
@@ -550,7 +562,7 @@ float ps_dg_water_weeds = 0.6f; // net667: водоросли на дне
 float ps_dg_water_algae_size = 6.f; // net667: размер пятен, м
 float ps_dg_pbr_env = 1.f; // net477: сила отражения окружения (кубы неба)
 int ps_dg_light_debug = 0; // net607: показ слагаемых освещения
-float ps_dg_ambient_lod = 0.f; // net608: мип куба окружения для окружающего света (размытие по полусфере)
+float ps_dg_ambient_lod = 5.f; // net608: мип куба окружения для окружающего света (размытие по полусфере); net1008: было 0 - резкий куб с облаками давал пятна
 int ps_dg_pbr_ref = 1; // net606: поправки по glTF PBR (цвет блика, Френель металла, диффузное x (1 - F))
 int ps_dg_adapt = 1; // net473: привыкание глаза к свету и темноте
 float ps_dg_adapt_bright = 0.6f; // с - к свету (быстро)
@@ -1596,6 +1608,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_rcube_gpu", &ps_dg_rcube_gpu, 0, 1)); // net699
     CV.push_back(RenderCVar::F("dg_terrain_hblend", &ps_dg_terrain_hblend, 0.f, 1.f)); // net705
     CV.push_back(RenderCVar::F("dg_terrain_hblend_depth", &ps_dg_terrain_hblend_depth, 0.01f, 1.f));
+    CV.push_back(RenderCVar::F("dg_terrain_hmap", &ps_dg_terrain_hmap, 0.f, 1.f)); // net1011
+    CV.push_back(RenderCVar::F("dg_terrain_seams_wet", &ps_dg_terrain_seams_wet, 0.f, 2.f)); // net1011
+    CV.push_back(RenderCVar::F("dg_terrain_seams_level", &ps_dg_terrain_seams_level, 0.f, 1.f)); // net1011
 #if XR_DIAG // net750: отладочные команды - только Debug/Mixed
     CV.push_back(RenderCVar::I("dg_terrain_debug", &ps_dg_terrain_debug, 0, 2)); // net707: 2 - склоны
 #endif
@@ -1772,6 +1787,27 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("r_pom_quality", &ps_r_pom_quality, 0, 3)); // net825
     CV.push_back(RenderCVar::F("r_pom_scale", &ps_r_pom_scale, 0.f, 4.f)); // net825
     CV.push_back(RenderCVar::F("r_pom_distance", &ps_r_pom_distance, 4.f, 100.f)); // net825
+    CV.push_back(RenderCVar::F("r_pom_shadow", &ps_r_pom_shadow, 0.f, 3.f)); // net997
+    CV.push_back(RenderCVar::I("r_pom_all", &ps_r_pom_all, 0, 1)); // net1000
+    CV.push_back(RenderCVar::I("r_pom_depth", &ps_r_pom_depth, 0, 1)); // net1003
+    CV.push_back(RenderCVar::F("r_pom_terrain", &ps_r_pom_terrain, 0.f, 0.3f)); // net1009
+    CV.push_back(RenderCVar::F("r_pom_terrain_dist", &ps_r_pom_terrain_dist, 4.f, 80.f)); // net1009
+    CV.push_back(RenderCVar::F("r_pom_t_ground", &ps_r_pom_t_ground, 0.f, 3.f)); // net1010
+    CV.push_back(RenderCVar::F("r_pom_t_asphalt", &ps_r_pom_t_asphalt, 0.f, 3.f)); // net1010
+    CV.push_back(RenderCVar::F("r_pom_t_stone", &ps_r_pom_t_stone, 0.f, 3.f)); // net1010
+    CV.push_back(RenderCVar::F("r_pom_t_other", &ps_r_pom_t_other, 0.f, 3.f)); // net1010
+    {
+        // net1013: r_pom_m_<класс> - глубина, r_pom_m_<класс>_shadow - тень (имена - постоянные строки)
+        static constexpr pcstr depth_names[8] = {"r_pom_m_brick", "r_pom_m_concrete", "r_pom_m_metal", "r_pom_m_tile",
+            "r_pom_m_wood", "r_pom_m_plaster", "r_pom_m_glass", "r_pom_m_other"};
+        static constexpr pcstr shadow_names[8] = {"r_pom_m_brick_shadow", "r_pom_m_concrete_shadow", "r_pom_m_metal_shadow",
+            "r_pom_m_tile_shadow", "r_pom_m_wood_shadow", "r_pom_m_plaster_shadow", "r_pom_m_glass_shadow", "r_pom_m_other_shadow"};
+        for (int i = 0; i < 8; ++i)
+        {
+            CV.push_back(RenderCVar::F(depth_names[i], &ps_r_pom_m_depth[i], 0.f, 3.f));
+            CV.push_back(RenderCVar::F(shadow_names[i], &ps_r_pom_m_shadow[i], 0.f, 3.f));
+        }
+    }
     //  CMD4(CCC_Float,     "r2_parallax_range",    &ps_r2_df_parallax_range,   5.0f,   175.0f  );
 
     CV.push_back(RenderCVar::F("r2_slight_fade", &ps_r2_slight_fade, .2f, 1.f));

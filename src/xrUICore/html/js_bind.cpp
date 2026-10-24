@@ -1127,6 +1127,7 @@ void game_unwatch_all()
 // ------------------------------------------------------------------------------------------- консоль, тексты (U5.2)
 CvarGet g_cvar_get = nullptr;
 CvarInfo g_cvar_info = nullptr;
+CvarList g_cvar_list = nullptr; // net994
 Translator g_translator = nullptr;
 
 JSValue js_cvar_get(JSContext* ctx, JSValueConst, int, JSValueConst* argv)
@@ -1137,6 +1138,11 @@ JSValue js_cvar_get(JSContext* ctx, JSValueConst, int, JSValueConst* argv)
 JSValue js_cvar_info(JSContext* ctx, JSValueConst, int, JSValueConst* argv)
 {
     const char* v = g_cvar_info ? g_cvar_info(to_string(ctx, argv[0]).c_str()) : nullptr;
+    return v ? JS_NewString(ctx, v) : JS_NULL;
+}
+JSValue js_cvar_list(JSContext* ctx, JSValueConst, int, JSValueConst* argv) // net994
+{
+    const char* v = g_cvar_list ? g_cvar_list(to_string(ctx, argv[0]).c_str()) : nullptr;
     return v ? JS_NewString(ctx, v) : JS_NULL;
 }
 JSValue js_text(JSContext* ctx, JSValueConst, int, JSValueConst* argv)
@@ -1275,6 +1281,8 @@ constexpr char kBootstrap[] = R"JS(
   ui.cvar = {
     get(name) { return __cvarGet(name); },
     info(name) { const j = __cvarInfo(name); return j === null ? null : JSON.parse(j); },
+    // net994: имена переменных по префиксам (массив или строка через запятую)
+    list(prefixes) { const j = __cvarList(Array.isArray(prefixes) ? prefixes.join(',') : String(prefixes || '')); return j === null ? [] : JSON.parse(j); },
     set(name, value) { ui.console(name + ' ' + value); },
   };
   ui.text = function (id) { return __text(id); };
@@ -1353,6 +1361,7 @@ bool make_context()
     add_func(global, "__gameAct", js_game_act, 2);
     add_func(global, "__cvarGet", js_cvar_get, 1); // net971
     add_func(global, "__cvarInfo", js_cvar_info, 1);
+    add_func(global, "__cvarList", js_cvar_list, 1); // net994
     add_func(global, "__text", js_text, 1);
     JSValue ui = JS_NewObject(g_ctx);
     add_magic(ui, "toggle", js_ui_toggle, 1, 0);
@@ -1688,6 +1697,7 @@ void set_cvar_handlers(CvarGet get, CvarInfo info)
     g_cvar_get = get;
     g_cvar_info = info;
 }
+void set_cvar_list(CvarList list) { g_cvar_list = list; } // net994
 void set_translator(Translator translator) { g_translator = translator; }
 
 void run_code(const Rml::String& code, Rml::Element* self)

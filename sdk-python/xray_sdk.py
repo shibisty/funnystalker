@@ -41,7 +41,18 @@ class Engine:
         os.add_dll_directory(str(self._bin_dir))
         os.chdir(self._game_dir)
 
-        lib = ctypes.CDLL(str(self._bin_dir / "xrSdk.dll"))
+        # net995: сборка, упавшая на одном проекте, оставляет bin без его DLL и всех, кто от него зависит
+        # (xrUICore -> xrGame). Тогда CDLL падает «модуль или одна из зависимостей не найдены», лога движка ещё
+        # нет - со стороны выглядело как тихое падение. Проверяем заранее и называем, чего нет.
+        required = ("xrCore.dll", "xrEngine.dll", "xrUICore.dll", "xrGame.dll", "xrSdk.dll")
+        missing = [n for n in required if not (self._bin_dir / n).exists()]
+        if missing:
+            raise RuntimeError("no " + ", ".join(missing) + " in " + str(self._bin_dir)
+                               + " - the build did not finish, see the build errors")
+        try:
+            lib = ctypes.CDLL(str(self._bin_dir / "xrSdk.dll"))
+        except OSError as exc:
+            raise OSError(f"xrSdk.dll or one of its DLLs failed to load from {self._bin_dir}: {exc}") from exc
         lib.xrsdk_start.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
         lib.xrsdk_start.restype = ctypes.c_int
         lib.xrsdk_frame.argtypes = []

@@ -1578,7 +1578,7 @@ void CRender::Render()
     dg_scene_frame(true); // net444: сцена - в своём разрешении (до растяжки в phase_combine)
     // net508 (G4.2): трава с GPU - экземпляры кадра до фаз (запись травы в G-буфер идёт позже, в т.ч. на воркере -
     // отложенный контекст исполняется после этого вычисления)
-    if (Details && !RHost().MainMenuActiveOrLevelNotExist())
+    if (Details && !(!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering()) /* net1004: мир под новым меню рисуется */)
     {
         Details->dg_gpu_generate();
         RCache.Invalidate();

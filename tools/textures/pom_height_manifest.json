@@ -1,0 +1,3164 @@
+{
+ "briks/briks_big_01_bump#.dds": {
+  "approx_hi": 169.0,
+  "approx_lo": 35.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br1_bump#.dds": {
+  "approx_hi": 162.0,
+  "approx_lo": 45.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br2_bump#.dds": {
+  "approx_hi": 165.0,
+  "approx_lo": 35.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br2a_bump#.dds": {
+  "approx_hi": 156.0,
+  "approx_lo": 15.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br3_bump#.dds": {
+  "approx_hi": 161.0,
+  "approx_lo": 41.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br4_bump#.dds": {
+  "approx_hi": 198.0,
+  "approx_lo": 64.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br5_bump#.dds": {
+  "approx_hi": 203.0,
+  "approx_lo": 13.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_br6_bump#.dds": {
+  "approx_hi": 163.0,
+  "approx_lo": 6.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_dirt_01_bump#.dds": {
+  "approx_hi": 163.0,
+  "approx_lo": 25.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_inside_01_bump#.dds": {
+  "approx_hi": 198.0,
+  "approx_lo": 44.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_inside_02_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 0.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_inside_03_bump#.dds": {
+  "approx_hi": 163.0,
+  "approx_lo": 18.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_stones_01_bump#.dds": {
+  "approx_hi": 227.0,
+  "approx_lo": 7.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_stucco_bump#.dds": {
+  "approx_hi": 160.0,
+  "approx_lo": 41.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_tube_01_bump#.dds": {
+  "approx_hi": 208.0,
+  "approx_lo": 49.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "briks/briks_tube_02_bump#.dds": {
+  "approx_hi": 223.0,
+  "approx_lo": 15.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_0_bump#.dds": {
+  "hi": 251.0,
+  "lo": 77.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_1_bump#.dds": {
+  "hi": 251.0,
+  "lo": 77.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_2_bump#.dds": {
+  "approx_hi": 173.0,
+  "approx_lo": 79.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_3_bump#.dds": {
+  "approx_hi": 144.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_4_bump#.dds": {
+  "hi": 255.0,
+  "lo": 35.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_5_bump#.dds": {
+  "hi": 255.0,
+  "lo": 76.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_6_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 94.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_7_bump#.dds": {
+  "approx_hi": 153.0,
+  "approx_lo": 95.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_8_bump#.dds": {
+  "hi": 240.0,
+  "lo": 2.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_dirt_01_bump#.dds": {
+  "hi": 255.0,
+  "lo": 123.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_lom_bump#.dds": {
+  "approx_hi": 203.0,
+  "approx_lo": 28.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_plita_3_bump#.dds": {
+  "approx_hi": 144.0,
+  "approx_lo": 84.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_plita_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_beton_pod_03_bump#.dds": {
+  "hi": 232.0,
+  "lo": 23.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_beton_slag_bump#.dds": {
+  "approx_hi": 139.0,
+  "approx_lo": 77.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_border_01_bump#.dds": {
+  "approx_hi": 154.0,
+  "approx_lo": 80.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_border_02_bump#.dds": {
+  "hi": 248.0,
+  "lo": 28.68,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_circle_beton_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 91.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_column_01_bump#.dds": {
+  "approx_hi": 152.0,
+  "approx_lo": 72.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_column_cap_01_bump#.dds": {
+  "approx_hi": 186.0,
+  "approx_lo": 52.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_cupola_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 114.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_debris_01_bump#.dds": {
+  "approx_hi": 203.0,
+  "approx_lo": 29.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_decor_bump#.dds": {
+  "approx_hi": 223.0,
+  "approx_lo": 32.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_dirt_1_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 60.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_dirt_2_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 60.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_dirt_3_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 61.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_dirt_4_bump#.dds": {
+  "approx_hi": 163.0,
+  "approx_lo": 60.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_house_wall_1_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_monolith_bump#.dds": {
+  "hi": 240.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_old_beton_bump#.dds": {
+  "approx_hi": 141.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_plate_bump#.dds": {
+  "approx_hi": 200.0,
+  "approx_lo": 82.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_pol_brown_1_bump#.dds": {
+  "approx_hi": 143.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_pol_brown_bort_1_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 95.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stanc_bump#.dds": {
+  "hi": 255.0,
+  "lo": 31.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_stena_04a_bump#.dds": {
+  "approx_hi": 142.0,
+  "approx_lo": 72.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_04d_bump#.dds": {
+  "approx_hi": 168.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_04e_bump#.dds": {
+  "approx_hi": 165.0,
+  "approx_lo": 82.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_04f_bump#.dds": {
+  "approx_hi": 207.0,
+  "approx_lo": 96.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_04g_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 48.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_04h_bump#.dds": {
+  "approx_hi": 157.0,
+  "approx_lo": 82.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_07_a_j_bump#.dds": {
+  "hi": 255.0,
+  "lo": 175.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_stena_ch_08_bump#.dds": {
+  "approx_hi": 147.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_ch_11_1_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_ch_11_2_bump#.dds": {
+  "approx_hi": 153.0,
+  "approx_lo": 66.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stena_ch_14_bump#.dds": {
+  "approx_hi": 143.0,
+  "approx_lo": 64.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stolb_rail_bump#.dds": {
+  "hi": 247.0,
+  "lo": 55.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_stupeni_a_bump#.dds": {
+  "approx_hi": 156.0,
+  "approx_lo": 93.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_stupeni_b_bump#.dds": {
+  "approx_hi": 146.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_walls10_bump#.dds": {
+  "approx_hi": 152.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_walls_01_bump#.dds": {
+  "hi": 255.0,
+  "lo": 32.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_walls_02_bump#.dds": {
+  "approx_hi": 149.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_walls_old_01_1_bump#.dds": {
+  "approx_hi": 180.0,
+  "approx_lo": 21.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_walls_old_02_bump#.dds": {
+  "approx_hi": 159.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_welts_bump#.dds": {
+  "hi": 255.0,
+  "lo": 30.0,
+  "thm": [
+   2
+  ]
+ },
+ "crete/crete_zabor_02_bump#.dds": {
+  "approx_hi": 208.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "crete/crete_zabor_bump#.dds": {
+  "approx_hi": 223.0,
+  "approx_lo": 44.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_beton_det4_bump#.dds": {
+  "approx_hi": 159.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_beton_det4_u2_bump#.dds": {
+  "approx_hi": 155.0,
+  "approx_lo": 99.35000000000002,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_beton_det4_u_bump#.dds": {
+  "approx_hi": 159.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_bitum_det2_bump#.dds": {
+  "approx_hi": 161.0,
+  "approx_lo": 98.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_brick_det1_bump#.dds": {
+  "approx_hi": 162.0,
+  "approx_lo": 90.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_brick_det1_u_bump#.dds": {
+  "approx_hi": 162.0,
+  "approx_lo": 91.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_dirt_det1_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_dirt_det1_u_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_earth_det1_bump#.dds": {
+  "approx_hi": 186.0,
+  "approx_lo": 62.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_earth_det2_bump#.dds": {
+  "hi": 235.65,
+  "lo": 3.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_fabric_det2_bump#.dds": {
+  "approx_hi": 167.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_fabtic_det1_bump#.dds": {
+  "hi": 255.0,
+  "lo": 71.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_fabtic_det1_u_bump#.dds": {
+  "hi": 255.0,
+  "lo": 71.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_grnd_asphalt_bump#.dds": {
+  "approx_hi": 169.0,
+  "approx_lo": 73.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_grnd_cracked_bump#.dds": {
+  "approx_hi": 187.0,
+  "approx_lo": 34.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_grnd_earth_bump#.dds": {
+  "hi": 234.0,
+  "lo": 71.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_grnd_grass_bump#.dds": {
+  "hi": 243.0,
+  "lo": 67.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_grnd_leaves_bump#.dds": {
+  "hi": 228.0,
+  "lo": 6.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_grnd_pebbles_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 58.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_grnd_plates_bump#.dds": {
+  "approx_hi": 141.0,
+  "approx_lo": 46.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_grnd_sand_bump#.dds": {
+  "hi": 237.0,
+  "lo": 10.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_grnd_yantar_bump#.dds": {
+  "hi": 232.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det1_bump#.dds": {
+  "hi": 255.0,
+  "lo": 117.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det2_bump#.dds": {
+  "hi": 251.0,
+  "lo": 143.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det2_u_bump#.dds": {
+  "hi": 251.0,
+  "lo": 143.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det2_v2_bump#.dds": {
+  "hi": 255.0,
+  "lo": 175.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det2_v_bump#.dds": {
+  "hi": 255.0,
+  "lo": 175.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det3_bump#.dds": {
+  "hi": 247.0,
+  "lo": 99.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_metall_det3_u_bump#.dds": {
+  "hi": 247.0,
+  "lo": 99.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_rocks_det1_bump#.dds": {
+  "hi": 243.0,
+  "lo": 5.35,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_skin_1_bump#.dds": {
+  "hi": 248.32,
+  "lo": 23.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_stucco_det1_bump#.dds": {
+  "hi": 251.0,
+  "lo": 111.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_stucco_det1_u_bump#.dds": {
+  "hi": 252.0,
+  "lo": 123.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_stucco_det1_v_bump#.dds": {
+  "hi": 251.0,
+  "lo": 131.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_stucco_det4_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 102.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_tile_det1_bump#.dds": {
+  "approx_hi": 175.0,
+  "approx_lo": 72.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "detail/detail_tile_det2_bump#.dds": {
+  "hi": 251.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_tile_det3_bump#.dds": {
+  "hi": 255.0,
+  "lo": 83.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_tile_det4_bump#.dds": {
+  "hi": 255.0,
+  "lo": 163.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_wood_det1_bump#.dds": {
+  "hi": 247.0,
+  "lo": 52.0,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_wood_det2_bump#.dds": {
+  "hi": 247.0,
+  "lo": 52.68,
+  "thm": [
+   2
+  ]
+ },
+ "detail/detail_wood_det2_v_bump#.dds": {
+  "hi": 247.0,
+  "lo": 52.36,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_brown_bump#.dds": {
+  "approx_hi": 202.0,
+  "approx_lo": 59.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_electricunit_01_bump#.dds": {
+  "approx_hi": 172.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_electricunit_02_bump#.dds": {
+  "hi": 255.0,
+  "lo": 39.0,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_electricunit_03_bump#.dds": {
+  "approx_hi": 155.0,
+  "approx_lo": 94.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_electricunit_04_bump#.dds": {
+  "hi": 247.0,
+  "lo": 75.0,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_electricunit_05_bump#.dds": {
+  "approx_hi": 151.0,
+  "approx_lo": 82.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gate_metal_01_bump#.dds": {
+  "approx_hi": 150.0,
+  "approx_lo": 93.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gate_metal_02_bump#.dds": {
+  "hi": 255.0,
+  "lo": 107.0,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_gate_metal_03_bump#.dds": {
+  "approx_hi": 222.0,
+  "approx_lo": 100.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gate_metal_04_bump#.dds": {
+  "approx_hi": 207.0,
+  "approx_lo": 54.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gate_train_bump#.dds": {
+  "approx_hi": 167.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gr1_bump#.dds": {
+  "approx_hi": 167.0,
+  "approx_lo": 53.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_gr2_bump#.dds": {
+  "approx_hi": 180.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_katakomb_01_bump#.dds": {
+  "approx_hi": 156.0,
+  "approx_lo": 101.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_kotelna_bump#.dds": {
+  "approx_hi": 149.0,
+  "approx_lo": 59.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_lift_01_bump#.dds": {
+  "hi": 252.0,
+  "lo": 49.0,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_metal_01_bump#.dds": {
+  "approx_hi": 175.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_metal_02_bump#.dds": {
+  "hi": 255.0,
+  "lo": 191.0,
+  "thm": [
+   2
+  ]
+ },
+ "door/door_metal_03_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 75.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_rusty_iron_0_bump#.dds": {
+  "approx_hi": 177.0,
+  "approx_lo": 100.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_sheet_bump#.dds": {
+  "approx_hi": 156.0,
+  "approx_lo": 64.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_ship_metall_bump#.dds": {
+  "approx_hi": 198.0,
+  "approx_lo": 100.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_trader_bump#.dds": {
+  "approx_hi": 200.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_white_01_bump#.dds": {
+  "approx_hi": 141.0,
+  "approx_lo": 84.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_white_02_bump#.dds": {
+  "approx_hi": 184.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_white_03_bump#.dds": {
+  "approx_hi": 192.0,
+  "approx_lo": 105.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_white_04_bump#.dds": {
+  "approx_hi": 168.0,
+  "approx_lo": 103.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_wood_01_bump#.dds": {
+  "approx_hi": 184.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_wood_02_bump#.dds": {
+  "approx_hi": 219.0,
+  "approx_lo": 46.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "door/door_wood_03_bump#.dds": {
+  "approx_hi": 158.0,
+  "approx_lo": 97.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_dirty1_gr_bump#.dds": {
+  "approx_hi": 177.0,
+  "approx_lo": 66.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_dirty_gr_bump#.dds": {
+  "approx_hi": 171.0,
+  "approx_lo": 58.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_linoleum_02_bump#.dds": {
+  "approx_hi": 149.0,
+  "approx_lo": 57.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_pitch_01_bump#.dds": {
+  "hi": 241.0,
+  "lo": 10.0,
+  "thm": [
+   2
+  ]
+ },
+ "floor/floor_rock_tile_01_bump#.dds": {
+  "approx_hi": 160.0,
+  "approx_lo": 72.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_01_bump#.dds": {
+  "hi": 247.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "floor/floor_tile_02_bump#.dds": {
+  "approx_hi": 199.0,
+  "approx_lo": 99.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_03_bump#.dds": {
+  "approx_hi": 192.0,
+  "approx_lo": 34.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_04_bump#.dds": {
+  "approx_hi": 146.0,
+  "approx_lo": 32.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_05_bump#.dds": {
+  "approx_hi": 164.0,
+  "approx_lo": 2.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_07_bump#.dds": {
+  "hi": 251.0,
+  "lo": 23.0,
+  "thm": [
+   2
+  ]
+ },
+ "floor/floor_tile_08_bump#.dds": {
+  "approx_hi": 141.0,
+  "approx_lo": 66.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "floor/floor_tile_10_bump#.dds": {
+  "hi": 241.0,
+  "lo": 147.0,
+  "thm": [
+   2
+  ]
+ },
+ "glas/glas_ch_01_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 93.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "glass/glass_blocks_bump#.dds": {
+  "approx_hi": 153.0,
+  "approx_lo": 68.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_concrete_01_bump#.dds": {
+  "approx_hi": 155.0,
+  "approx_lo": 67.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_dirt_dark_bump#.dds": {
+  "approx_hi": 197.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_dirt_dust_02_bump#.dds": {
+  "approx_hi": 193.0,
+  "approx_lo": 73.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_dry_gr_bump#.dds": {
+  "approx_hi": 214.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_garbage_bump#.dds": {
+  "approx_hi": 200.0,
+  "approx_lo": 68.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_heat_bump#.dds": {
+  "hi": 243.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "grnd/grnd_land_01_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 42.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_leaves_bump#.dds": {
+  "approx_hi": 143.0,
+  "approx_lo": 71.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_obriv_01_bump#.dds": {
+  "hi": 230.0,
+  "lo": 5.0,
+  "thm": [
+   2
+  ]
+ },
+ "grnd/grnd_rocks_02_bump#.dds": {
+  "approx_hi": 185.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_shlak_01_bump#.dds": {
+  "approx_hi": 184.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_shlak_02_bump#.dds": {
+  "approx_hi": 202.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_shlak_03_bump#.dds": {
+  "approx_hi": 191.0,
+  "approx_lo": 81.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_train_road_bump#.dds": {
+  "approx_hi": 231.0,
+  "approx_lo": 54.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "grnd/grnd_train_road_wood_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_angar_a_b_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 72.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_arm_2_bump#.dds": {
+  "approx_hi": 209.0,
+  "approx_lo": 68.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_barrel_big_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 89.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_barrel_bump#.dds": {
+  "approx_hi": 187.0,
+  "approx_lo": 75.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_batarea_p_bump#.dds": {
+  "approx_hi": 176.0,
+  "approx_lo": 84.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_big_containers_a_bump#.dds": {
+  "approx_hi": 195.0,
+  "approx_lo": 84.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_big_konteyneri_bump#.dds": {
+  "approx_hi": 191.0,
+  "approx_lo": 28.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_bochka_01_bump#.dds": {
+  "approx_hi": 206.0,
+  "approx_lo": 97.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_bochka_02_bump#.dds": {
+  "approx_hi": 192.0,
+  "approx_lo": 78.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_bochka_06_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 79.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_01_bump#.dds": {
+  "hi": 251.0,
+  "lo": 187.25,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_control_center_02_bump#.dds": {
+  "approx_hi": 163.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_03_bump#.dds": {
+  "approx_hi": 205.0,
+  "approx_lo": 47.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_04_bump#.dds": {
+  "approx_hi": 188.0,
+  "approx_lo": 78.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_door_01_bump#.dds": {
+  "hi": 243.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_control_center_wall_01_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 90.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_wall_02_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 90.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_wall_03_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 94.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_wall_04_bump#.dds": {
+  "approx_hi": 164.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_wall_05_bump#.dds": {
+  "hi": 255.0,
+  "lo": 117.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_control_center_windows_01_bump#.dds": {
+  "approx_hi": 195.0,
+  "approx_lo": 74.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_windows_02_bump#.dds": {
+  "approx_hi": 185.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_control_center_windows_03_bump#.dds": {
+  "approx_hi": 189.0,
+  "approx_lo": 78.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_fence_01_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 94.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_fence_ql_bump#.dds": {
+  "approx_hi": 158.0,
+  "approx_lo": 81.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_floor_fence_01_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 54.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_floor_plate_01_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 76.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_floor_plate_03_bump#.dds": {
+  "approx_hi": 168.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_fly_polosa_bump#.dds": {
+  "approx_hi": 226.0,
+  "approx_lo": 61.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_garage_02_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 15.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_gilder_bump#.dds": {
+  "approx_hi": 157.0,
+  "approx_lo": 39.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_girder_reil_a_bump#.dds": {
+  "approx_hi": 187.0,
+  "approx_lo": 110.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_girder_reil_b_bump#.dds": {
+  "approx_hi": 211.0,
+  "approx_lo": 89.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_girder_reil_bump#.dds": {
+  "approx_hi": 208.0,
+  "approx_lo": 112.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_gofra_1_bump#.dds": {
+  "approx_hi": 148.0,
+  "approx_lo": 66.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_gofra_2_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 43.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_kreplen_pod_01_bump#.dds": {
+  "approx_hi": 182.0,
+  "approx_lo": 0.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_lampa_pod_01_bump#.dds": {
+  "approx_hi": 215.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_luk_ch_01_bump#.dds": {
+  "approx_hi": 198.0,
+  "approx_lo": 50.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_luk_ch_02_bump#.dds": {
+  "approx_hi": 209.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_luk_n_bump#.dds": {
+  "approx_hi": 204.0,
+  "approx_lo": 38.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_metall_02_a_bump#.dds": {
+  "approx_hi": 206.0,
+  "approx_lo": 66.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_musor_bak_bump#.dds": {
+  "approx_hi": 150.0,
+  "approx_lo": 93.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_plates_bump#.dds": {
+  "approx_hi": 147.0,
+  "approx_lo": 17.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_pod_01_bump#.dds": {
+  "hi": 255.0,
+  "lo": 119.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_pod_01_stears_bump#.dds": {
+  "hi": 255.0,
+  "lo": 143.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_pod_green_bump#.dds": {
+  "hi": 255.0,
+  "lo": 191.25,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_railroad_01_bump#.dds": {
+  "approx_hi": 229.0,
+  "approx_lo": 71.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_railroad_items_bump#.dds": {
+  "approx_hi": 215.0,
+  "approx_lo": 81.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_railway_1_bump#.dds": {
+  "approx_hi": 180.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_red_gate_bump#.dds": {
+  "hi": 247.0,
+  "lo": 59.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_red_painted_bump#.dds": {
+  "hi": 255.0,
+  "lo": 166.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_reshetka_pot_bump#.dds": {
+  "approx_hi": 255.0,
+  "approx_lo": 58.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_rja_01_bump#.dds": {
+  "hi": 239.0,
+  "lo": 5.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_rja_02_bump#.dds": {
+  "hi": 236.0,
+  "lo": 3.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_rja_02_holes_bump#.dds": {
+  "hi": 251.0,
+  "lo": 180.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_rja_green_bump#.dds": {
+  "approx_hi": 139.0,
+  "approx_lo": 119.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_rja_holes_bump#.dds": {
+  "hi": 255.0,
+  "lo": 191.25,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_rust_dark_bump#.dds": {
+  "approx_hi": 154.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_rusted_01_bump#.dds": {
+  "approx_hi": 238.0,
+  "approx_lo": 95.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_rusted_02_bump#.dds": {
+  "approx_hi": 249.0,
+  "approx_lo": 96.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_shkaf_bump#.dds": {
+  "approx_hi": 172.0,
+  "approx_lo": 57.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_skadovsk_in_bump#.dds": {
+  "approx_hi": 182.0,
+  "approx_lo": 117.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_stena_08_bump#.dds": {
+  "approx_hi": 219.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_stena_ch_03_bump#.dds": {
+  "approx_hi": 231.0,
+  "approx_lo": 69.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_stena_ch_04_bump#.dds": {
+  "hi": 250.0,
+  "lo": 22.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_stena_ch_071_bump#.dds": {
+  "approx_hi": 160.0,
+  "approx_lo": 31.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_stripes_bump#.dds": {
+  "hi": 255.0,
+  "lo": 171.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_truba_ch_02_bump#.dds": {
+  "hi": 249.0,
+  "lo": 66.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_truba_gaz_bump#.dds": {
+  "hi": 251.0,
+  "lo": 135.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_truba_pod_02_bump#.dds": {
+  "hi": 249.0,
+  "lo": 66.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_tubes3_bump#.dds": {
+  "approx_hi": 154.0,
+  "approx_lo": 75.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_tubes3b_bump#.dds": {
+  "approx_hi": 149.0,
+  "approx_lo": 70.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_tubes7_bump#.dds": {
+  "approx_hi": 153.0,
+  "approx_lo": 47.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_ventil_pod_01_bump#.dds": {
+  "hi": 255.0,
+  "lo": 167.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_ventil_pod_02_bump#.dds": {
+  "hi": 255.0,
+  "lo": 26.0,
+  "thm": [
+   2
+  ]
+ },
+ "mtl/mtl_wall_01_bump#.dds": {
+  "approx_hi": 150.0,
+  "approx_lo": 116.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_wall_02_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 122.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_wall_04_bump#.dds": {
+  "approx_hi": 197.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_walls10_bump#.dds": {
+  "approx_hi": 154.0,
+  "approx_lo": 96.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_walls7_bump#.dds": {
+  "approx_hi": 176.0,
+  "approx_lo": 99.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_walls8_bump#.dds": {
+  "approx_hi": 169.0,
+  "approx_lo": 86.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "mtl/mtl_walls9a_bump#.dds": {
+  "approx_hi": 158.0,
+  "approx_lo": 101.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_audio_video_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 62.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_bag_bump#.dds": {
+  "hi": 242.0,
+  "lo": 1.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_ballon1_bump#.dds": {
+  "approx_hi": 168.0,
+  "approx_lo": 116.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_ballon2_bump#.dds": {
+  "hi": 255.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_ballon3_bump#.dds": {
+  "hi": 249.0,
+  "lo": 149.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_barbwire3_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 119.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_barocamera_bump#.dds": {
+  "approx_hi": 195.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_bayda_wall2_bump#.dds": {
+  "hi": 251.0,
+  "lo": 23.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_bear_bump#.dds": {
+  "hi": 255.0,
+  "lo": 51.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_bidon_bump#.dds": {
+  "hi": 242.0,
+  "lo": 3.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_biliard_bump#.dds": {
+  "hi": 255.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_blanket_bump#.dds": {
+  "hi": 249.0,
+  "lo": 91.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_blind01_bump#.dds": {
+  "approx_hi": 157.0,
+  "approx_lo": 99.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_blue_gate_bump#.dds": {
+  "hi": 255.0,
+  "lo": 175.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_bochenok_bump#.dds": {
+  "approx_hi": 165.0,
+  "approx_lo": 65.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_border_bump#.dds": {
+  "approx_hi": 170.0,
+  "approx_lo": 83.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_box_3_bump#.dds": {
+  "hi": 225.0,
+  "lo": 1.68,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_brezent_bump#.dds": {
+  "hi": 249.0,
+  "lo": 129.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_bridge_01_bump#.dds": {
+  "hi": 231.0,
+  "lo": 60.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_cable_bobbin_bump#.dds": {
+  "approx_hi": 175.0,
+  "approx_lo": 88.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_carpet_bump#.dds": {
+  "approx_hi": 137.0,
+  "approx_lo": 75.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_cash_register_bump#.dds": {
+  "hi": 255.0,
+  "lo": 39.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_crate1_bump#.dds": {
+  "approx_hi": 157.0,
+  "approx_lo": 78.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_dangerbox_2_bump#.dds": {
+  "approx_hi": 192.0,
+  "approx_lo": 102.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_dangerbox_bump#.dds": {
+  "approx_hi": 164.0,
+  "approx_lo": 101.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_dizell_bump#.dds": {
+  "approx_hi": 166.0,
+  "approx_lo": 62.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_door_lock_01_bump#.dds": {
+  "approx_hi": 161.0,
+  "approx_lo": 121.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_el_box_bump#.dds": {
+  "hi": 240.0,
+  "lo": 5.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_el_shkaf_01_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 95.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_electricalunit3_bump#.dds": {
+  "approx_hi": 221.0,
+  "approx_lo": 59.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_electricalunit4_bump#.dds": {
+  "hi": 255.0,
+  "lo": 119.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_electroengine1_bump#.dds": {
+  "hi": 252.0,
+  "lo": 51.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_elektro_2_bump#.dds": {
+  "approx_hi": 183.0,
+  "approx_lo": 78.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_freez_bump#.dds": {
+  "hi": 255.0,
+  "lo": 31.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_fresco_1_bump#.dds": {
+  "approx_hi": 179.0,
+  "approx_lo": 84.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_fresco_2_bump#.dds": {
+  "hi": 171.0,
+  "lo": 73.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_friendship_sign_bump#.dds": {
+  "hi": 222.0,
+  "lo": 15.0,
+  "thm": [
+   3
+  ]
+ },
+ "prop/prop_generator_bump#.dds": {
+  "hi": 177.0,
+  "lo": 75.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_girder_02_bump#.dds": {
+  "hi": 245.0,
+  "lo": 37.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_governmentbox_1_bump#.dds": {
+  "hi": 157.0,
+  "lo": 93.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_grate_01_bump#.dds": {
+  "hi": 213.0,
+  "lo": 85.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_grate_02_bump#.dds": {
+  "hi": 216.0,
+  "lo": 85.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_instrument_1_bump#.dds": {
+  "hi": 132.0,
+  "lo": 68.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_iten4_bump#.dds": {
+  "hi": 227.0,
+  "lo": 80.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_kanistra_bump#.dds": {
+  "hi": 140.0,
+  "lo": 76.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_kitchen_stuff_bump#.dds": {
+  "hi": 166.0,
+  "lo": 102.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_komp_bump#.dds": {
+  "hi": 235.0,
+  "lo": 48.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_lamppost_bump#.dds": {
+  "hi": 139.0,
+  "lo": 75.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_letterbox_bump#.dds": {
+  "hi": 165.0,
+  "lo": 75.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_m_vagon_bump#.dds": {
+  "hi": 183.0,
+  "lo": 91.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_mattress1_bump#.dds": {
+  "hi": 164.0,
+  "lo": 84.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_mtl_big_wheel_bump#.dds": {
+  "hi": 195.0,
+  "lo": 102.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_musor_01_bump#.dds": {
+  "hi": 201.0,
+  "lo": 96.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_musor_02_bump#.dds": {
+  "hi": 160.0,
+  "lo": 69.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_phone_01_bump#.dds": {
+  "hi": 210.0,
+  "lo": 50.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_pila_bump#.dds": {
+  "approx_hi": 154.0,
+  "approx_lo": 97.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_playyard_giraffe_bump#.dds": {
+  "hi": 142.0,
+  "lo": 78.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_plita_bump#.dds": {
+  "hi": 147.0,
+  "lo": 66.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_pribori_02_bump#.dds": {
+  "hi": 174.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_pribori_face_01_bump#.dds": {
+  "hi": 190.0,
+  "lo": 54.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_projektor_bump#.dds": {
+  "hi": 227.0,
+  "lo": 68.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_provod_01_bump#.dds": {
+  "hi": 178.0,
+  "lo": 41.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_provod_02_bump#.dds": {
+  "hi": 197.0,
+  "lo": 19.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_provod_04_bump#.dds": {
+  "hi": 255.0,
+  "lo": 111.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_pult5_bump#.dds": {
+  "hi": 190.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_railing_bump#.dds": {
+  "hi": 205.0,
+  "lo": 112.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_roadblock_bump#.dds": {
+  "hi": 162.0,
+  "lo": 66.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_roadborder_2_bump#.dds": {
+  "hi": 171.0,
+  "lo": 98.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_safe_1_bump#.dds": {
+  "hi": 169.0,
+  "lo": 105.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_safe_bump#.dds": {
+  "hi": 181.0,
+  "lo": 81.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_schetchik_bump#.dds": {
+  "hi": 153.0,
+  "lo": 89.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_shitok_bump#.dds": {
+  "hi": 160.0,
+  "lo": 96.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_shlang_01_bump#.dds": {
+  "hi": 156.0,
+  "lo": 92.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_sigaret_bump#.dds": {
+  "approx_hi": 190.0,
+  "approx_lo": 14.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "prop/prop_signs_05_bump#.dds": {
+  "hi": 134.0,
+  "lo": 70.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_signs_bump#.dds": {
+  "hi": 150.0,
+  "lo": 86.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_small_stove_bump#.dds": {
+  "hi": 144.0,
+  "lo": 80.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_sodavoda_bump#.dds": {
+  "hi": 148.0,
+  "lo": 74.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_spade_bump#.dds": {
+  "hi": 199.0,
+  "lo": 95.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_stena_07_d_bump#.dds": {
+  "hi": 141.0,
+  "lo": 77.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_target_bump#.dds": {
+  "hi": 147.0,
+  "lo": 83.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_teapot_1_bump#.dds": {
+  "hi": 140.0,
+  "lo": 76.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_transformer_dw_bump#.dds": {
+  "hi": 169.0,
+  "lo": 92.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_tubedetails1_bump#.dds": {
+  "hi": 212.0,
+  "lo": 78.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_umivalnik_01_bump#.dds": {
+  "hi": 188.0,
+  "lo": 55.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_unitaz_old_bump#.dds": {
+  "hi": 157.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_urna_bump#.dds": {
+  "hi": 139.0,
+  "lo": 75.25,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_vent_bump#.dds": {
+  "hi": 183.0,
+  "lo": 50.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_ventstack_01_bump#.dds": {
+  "hi": 207.0,
+  "lo": 9.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_vesy_1_bump#.dds": {
+  "hi": 187.0,
+  "lo": 86.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_vishka_01_bump#.dds": {
+  "hi": 170.0,
+  "lo": 86.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_vnz_ant_bump#.dds": {
+  "hi": 226.0,
+  "lo": 118.0,
+  "thm": [
+   2
+  ]
+ },
+ "prop/prop_woodenreel1_bump#.dds": {
+  "hi": 145.0,
+  "lo": 81.25,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_crete_01_bump#.dds": {
+  "hi": 215.0,
+  "lo": 106.0,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_golima_bump#.dds": {
+  "hi": 169.0,
+  "lo": 43.0,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_metal_01_bump#.dds": {
+  "hi": 169.0,
+  "lo": 88.0,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_metal_01_holes_bump#.dds": {
+  "hi": 184.0,
+  "lo": 34.0,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_schiffer_01_bump#.dds": {
+  "hi": 195.0,
+  "lo": 73.0,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_smola_02_bump#.dds": {
+  "hi": 209.0,
+  "lo": 69.68,
+  "thm": [
+   2
+  ]
+ },
+ "roof/roof_smola_bump#.dds": {
+  "hi": 175.0,
+  "lo": 84.0,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_green_bump#.dds": {
+  "hi": 166.0,
+  "lo": 58.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_marble_1_bump#.dds": {
+  "hi": 157.0,
+  "lo": 46.0,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_mortar_01_bump#.dds": {
+  "hi": 191.0,
+  "lo": 67.0,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_plitka_lab_bump#.dds": {
+  "hi": 167.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_plitka_y_02_bump#.dds": {
+  "hi": 160.0,
+  "lo": 96.25,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_stena_ch_bump#.dds": {
+  "hi": 154.0,
+  "lo": 40.0,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_walls_mortar_01_bump#.dds": {
+  "hi": 179.0,
+  "lo": 79.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_walls_pink_01_bump#.dds": {
+  "hi": 159.0,
+  "lo": 36.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_walls_rg01_bump#.dds": {
+  "hi": 141.0,
+  "lo": 77.25,
+  "thm": [
+   2
+  ]
+ },
+ "tile/tile_walls_white_01_br_bump#.dds": {
+  "hi": 204.0,
+  "lo": 16.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_walls_white_01_bump#.dds": {
+  "hi": 179.29,
+  "lo": 2.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_walls_white_02_bump#.dds": {
+  "hi": 155.0,
+  "lo": 31.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_white_01_bump#.dds": {
+  "hi": 148.0,
+  "lo": 27.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_white_02_bump#.dds": {
+  "hi": 158.0,
+  "lo": 71.0,
+  "thm": [
+   3
+  ]
+ },
+ "tile/tile_white_blasted_01_bump#.dds": {
+  "hi": 176.0,
+  "lo": 22.0,
+  "thm": [
+   3
+  ]
+ },
+ "trees/trees_bark_a_01_bump#.dds": {
+  "hi": 227.0,
+  "lo": 57.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_bark_a_02_bump#.dds": {
+  "hi": 199.0,
+  "lo": 58.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_bark_sosna_01_bump#.dds": {
+  "hi": 202.0,
+  "lo": 45.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_bark_sosna_02_bump#.dds": {
+  "hi": 210.0,
+  "lo": 34.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_bark_sux_mox_bump#.dds": {
+  "hi": 239.0,
+  "lo": 42.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_byaka1_bump#.dds": {
+  "hi": 172.0,
+  "lo": 95.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_det1_bump#.dds": {
+  "hi": 255.0,
+  "lo": 35.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_det2_bump#.dds": {
+  "hi": 206.0,
+  "lo": 47.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_dub_bark_bump#.dds": {
+  "hi": 170.0,
+  "lo": 51.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_sosna_bump#.dds": {
+  "hi": 187.0,
+  "lo": 106.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_sosna_low_bump#.dds": {
+  "hi": 237.0,
+  "lo": 43.0,
+  "thm": [
+   2
+  ]
+ },
+ "trees/trees_spil_bump#.dds": {
+  "hi": 255.0,
+  "lo": 49.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_avtobus_gaz_bump#.dds": {
+  "hi": 216.0,
+  "lo": 53.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_avtobus_laz_fire_bump#.dds": {
+  "hi": 151.0,
+  "lo": 87.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_bochka_pricep_bump#.dds": {
+  "hi": 187.32,
+  "lo": 78.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_btr_bump#.dds": {
+  "hi": 178.0,
+  "lo": 95.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_bugger_1_bump#.dds": {
+  "hi": 245.0,
+  "lo": 108.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_bugger_2_bump#.dds": {
+  "hi": 255.0,
+  "lo": 26.0,
+  "thm": [
+   3
+  ]
+ },
+ "veh/veh_bugger_bucket_bump#.dds": {
+  "hi": 197.0,
+  "lo": 69.0,
+  "thm": [
+   3
+  ]
+ },
+ "veh/veh_bugger_cab_bump#.dds": {
+  "hi": 255.0,
+  "lo": 68.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_bugger_glasses_bump#.dds": {
+  "hi": 180.0,
+  "lo": 57.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_bugger_wheel_bump#.dds": {
+  "hi": 217.0,
+  "lo": 2.0,
+  "thm": [
+   3
+  ]
+ },
+ "veh/veh_buldozer_bump#.dds": {
+  "hi": 208.0,
+  "lo": 31.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_buldozer_kovsh_bump#.dds": {
+  "hi": 207.0,
+  "lo": 78.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_chp75b_bump#.dds": {
+  "hi": 221.0,
+  "lo": 45.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_ekskavator_bump#.dds": {
+  "hi": 203.0,
+  "lo": 3.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_ekskavator_kovsh_bump#.dds": {
+  "hi": 185.0,
+  "lo": 65.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_electrichka_bump#.dds": {
+  "hi": 154.0,
+  "lo": 90.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_gaz66_bump#.dds": {
+  "hi": 164.0,
+  "lo": 83.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_gaz_f_bump#.dds": {
+  "hi": 147.0,
+  "lo": 83.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_kamaz_u_br_bump#.dds": {
+  "hi": 225.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_kinder_auto_bump#.dds": {
+  "hi": 152.0,
+  "lo": 88.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_kuchnya_bump#.dds": {
+  "hi": 168.0,
+  "lo": 69.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_lorry_1_bump#.dds": {
+  "hi": 230.0,
+  "lo": 37.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_lorry_2_bump#.dds": {
+  "hi": 234.0,
+  "lo": 41.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_lorry_3_bump#.dds": {
+  "hi": 255.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_mi24_bump#.dds": {
+  "hi": 177.0,
+  "lo": 24.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_mi6_bump#.dds": {
+  "hi": 172.0,
+  "lo": 3.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_molokovoz_bump#.dds": {
+  "hi": 172.0,
+  "lo": 19.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_moskvitch_01_bump#.dds": {
+  "approx_hi": 242.0,
+  "approx_lo": 82.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "veh/veh_niva_bump#.dds": {
+  "hi": 228.0,
+  "lo": 46.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_nivawheels1_bump#.dds": {
+  "hi": 162.0,
+  "lo": 75.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_ship_motor_boat_1_bump#.dds": {
+  "hi": 177.0,
+  "lo": 82.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_ship_motor_boat_2_bump#.dds": {
+  "hi": 161.0,
+  "lo": 97.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_spyaircraft_bump#.dds": {
+  "hi": 153.0,
+  "lo": 89.25,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_tanchik_bump#.dds": {
+  "hi": 218.0,
+  "lo": 35.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_traktor_br_bump#.dds": {
+  "hi": 242.32,
+  "lo": 21.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_uaz_2_bump#.dds": {
+  "hi": 166.0,
+  "lo": 42.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_uazik_bump#.dds": {
+  "hi": 184.0,
+  "lo": 14.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_uazik_new_bump#.dds": {
+  "hi": 179.0,
+  "lo": 7.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_vagon1_01_bump#.dds": {
+  "hi": 215.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_vagon1_02_bump#.dds": {
+  "hi": 195.0,
+  "lo": 52.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_vagon_03_bump#.dds": {
+  "hi": 176.0,
+  "lo": 82.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_vagoni_cpm_bump#.dds": {
+  "hi": 208.0,
+  "lo": 39.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_zaz968_bump#.dds": {
+  "hi": 195.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_zil_130_bump#.dds": {
+  "hi": 238.0,
+  "lo": 25.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_zil_131_bump#.dds": {
+  "approx_hi": 165.0,
+  "approx_lo": 92.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "veh/veh_zil_bump#.dds": {
+  "hi": 252.0,
+  "lo": 41.0,
+  "thm": [
+   2
+  ]
+ },
+ "veh/veh_zil_fire_bump#.dds": {
+  "hi": 187.0,
+  "lo": 95.0,
+  "thm": [
+   2
+  ]
+ },
+ "vine/vine_dried_up_bump#.dds": {
+  "hi": 155.0,
+  "lo": 91.25,
+  "thm": [
+   2
+  ]
+ },
+ "vine/vine_rich_bump#.dds": {
+  "hi": 156.0,
+  "lo": 92.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_border_01_bump#.dds": {
+  "hi": 194.0,
+  "lo": 44.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_border_02_bump#.dds": {
+  "hi": 181.0,
+  "lo": 45.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_border_03_bump#.dds": {
+  "hi": 160.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_border_04_bump#.dds": {
+  "hi": 162.0,
+  "lo": 83.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_ceiling_01_bump#.dds": {
+  "hi": 146.0,
+  "lo": 82.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_farm_bump#.dds": {
+  "hi": 167.0,
+  "lo": 62.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_house_white_01_bump#.dds": {
+  "hi": 164.0,
+  "lo": 83.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_house_white_02_bump#.dds": {
+  "hi": 164.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_hr_gr1_bump#.dds": {
+  "hi": 206.0,
+  "lo": 56.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_hr_gr2_bump#.dds": {
+  "hi": 178.0,
+  "lo": 56.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_orange_01_bump#.dds": {
+  "hi": 141.0,
+  "lo": 77.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_orange_02_bump#.dds": {
+  "hi": 150.0,
+  "lo": 86.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_pripyat_houses_bump#.dds": {
+  "hi": 179.0,
+  "lo": 63.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_red_01_bump#.dds": {
+  "hi": 164.0,
+  "lo": 72.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_roses_03_bump#.dds": {
+  "approx_hi": 240.0,
+  "approx_lo": 13.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "wall/wall_schiffer_01_bump#.dds": {
+  "hi": 226.0,
+  "lo": 28.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stalinki_bump#.dds": {
+  "hi": 206.0,
+  "lo": 54.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stena_01_bump#.dds": {
+  "hi": 168.0,
+  "lo": 39.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stena_05a_bump#.dds": {
+  "hi": 141.0,
+  "lo": 77.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stena_05b_bump#.dds": {
+  "hi": 179.0,
+  "lo": 13.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_01_bump#.dds": {
+  "hi": 152.0,
+  "lo": 74.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_02_bump#.dds": {
+  "hi": 155.0,
+  "lo": 47.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_03_bump#.dds": {
+  "hi": 188.0,
+  "lo": 8.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_04_bump#.dds": {
+  "hi": 183.0,
+  "lo": 58.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_05_bump#.dds": {
+  "hi": 147.0,
+  "lo": 83.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_06_bump#.dds": {
+  "hi": 151.0,
+  "lo": 80.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_08_bump#.dds": {
+  "hi": 153.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_09_bump#.dds": {
+  "hi": 151.0,
+  "lo": 87.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_10_bump#.dds": {
+  "hi": 154.0,
+  "lo": 90.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_11_bump#.dds": {
+  "hi": 152.0,
+  "lo": 62.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_12_bump#.dds": {
+  "hi": 146.0,
+  "lo": 79.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_stucco_13_bump#.dds": {
+  "hi": 143.0,
+  "lo": 79.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_village_bump#.dds": {
+  "hi": 158.0,
+  "lo": 55.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_wallpaper_01_bump#.dds": {
+  "hi": 136.0,
+  "lo": 72.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_wallpaper_02_bump#.dds": {
+  "hi": 138.0,
+  "lo": 74.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_wallpaper_03_bump#.dds": {
+  "hi": 135.0,
+  "lo": 71.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_walls_paint_01_bump#.dds": {
+  "hi": 141.0,
+  "lo": 77.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_walls_paint_02_bump#.dds": {
+  "hi": 152.0,
+  "lo": 77.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_walls_paint_03_bump#.dds": {
+  "hi": 173.0,
+  "lo": 67.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_walls_paint_05_bump#.dds": {
+  "hi": 139.0,
+  "lo": 75.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_wood_01_bump#.dds": {
+  "hi": 211.0,
+  "lo": 40.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_yellow_01_bump#.dds": {
+  "hi": 147.0,
+  "lo": 83.25,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_yellow_02_bump#.dds": {
+  "hi": 153.0,
+  "lo": 65.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_yellow_dekor_bump#.dds": {
+  "hi": 218.0,
+  "lo": 101.0,
+  "thm": [
+   2
+  ]
+ },
+ "wall/wall_yellow_gate_bump#.dds": {
+  "hi": 240.0,
+  "lo": 16.0,
+  "thm": [
+   2
+  ]
+ },
+ "water/water_ryaska1_bump#.dds": {
+  "hi": 223.0,
+  "lo": 44.0,
+  "thm": [
+   2
+  ]
+ },
+ "water/water_studen_bump#.dds": {
+  "hi": 239.0,
+  "lo": 72.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_01_bump#.dds": {
+  "hi": 200.0,
+  "lo": 90.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_02_bump#.dds": {
+  "hi": 199.0,
+  "lo": 107.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_03_bump#.dds": {
+  "hi": 217.0,
+  "lo": 96.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_brown_bump#.dds": {
+  "hi": 236.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_factory_bump#.dds": {
+  "hi": 156.0,
+  "lo": 92.25,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr02_bump#.dds": {
+  "hi": 169.0,
+  "lo": 99.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr04_bump#.dds": {
+  "hi": 180.0,
+  "lo": 101.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr05_bump#.dds": {
+  "hi": 197.0,
+  "lo": 86.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr06_bump#.dds": {
+  "hi": 226.0,
+  "lo": 99.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr09_bump#.dds": {
+  "hi": 176.0,
+  "lo": 102.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr10_bump#.dds": {
+  "hi": 208.0,
+  "lo": 4.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr11_bump#.dds": {
+  "hi": 232.32,
+  "lo": 89.0,
+  "thm": [
+   2
+  ]
+ },
+ "wind/wind_gr_bump#.dds": {
+  "hi": 203.0,
+  "lo": 0.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_blue_painted_01_bump#.dds": {
+  "approx_hi": 252.0,
+  "approx_lo": 31.0,
+  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+ },
+ "wood/wood_board_01_bump#.dds": {
+  "hi": 146.0,
+  "lo": 72.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_board_02_bump#.dds": {
+  "hi": 154.0,
+  "lo": 54.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_border_01_bump#.dds": {
+  "hi": 162.0,
+  "lo": 60.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_collect_bump#.dds": {
+  "hi": 152.0,
+  "lo": 88.25,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_doski2_bump#.dds": {
+  "hi": 190.0,
+  "lo": 74.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_fence_01_bump#.dds": {
+  "hi": 153.0,
+  "lo": 66.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_fire_bump#.dds": {
+  "hi": 186.0,
+  "lo": 49.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_jasik_bump#.dds": {
+  "hi": 150.0,
+  "lo": 6.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_old_bump#.dds": {
+  "hi": 143.0,
+  "lo": 69.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_plank6_bump#.dds": {
+  "hi": 142.0,
+  "lo": 62.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_plank8_bump#.dds": {
+  "hi": 171.0,
+  "lo": 55.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_spil_1_bump#.dds": {
+  "hi": 154.0,
+  "lo": 73.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_table_01_bump#.dds": {
+  "hi": 145.0,
+  "lo": 81.25,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_veranda_01_bump#.dds": {
+  "hi": 181.0,
+  "lo": 55.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_veranda_02_bump#.dds": {
+  "hi": 167.0,
+  "lo": 95.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_walls8_bump#.dds": {
+  "hi": 158.0,
+  "lo": 50.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_white_painted_01_bump#.dds": {
+  "hi": 169.0,
+  "lo": 83.0,
+  "thm": [
+   2
+  ]
+ },
+ "wood/wood_wire_bump#.dds": {
+  "hi": 191.0,
+  "lo": 54.0,
+  "thm": [
+   2
+  ]
+ }
+}

@@ -58,7 +58,14 @@ void hmodel
 	float3	e1d		= env_s1.SampleLevel( smp_rtlinear, nw, 0 );
 #endif
 	float3	env_d	= env_color.xyz * lerp( e0d, e1d, env_color.w );
+#ifdef DG_GBUFFER2
+	// net1008: «контраст» R4 (квадрат) - для кубов погоды в 0..1; куб DG из атмосферы с облаками (net546/560) - HDR:
+	// освещённый край облака 1,5-3 в квадрате давал 2-9 - белые пятна на листве и склонах по нормали. Выше 1 - линейно
+	// (до 1 - как было, картинка R4 та же)
+			env_d	*= min( env_d, 1.0 );
+#else
 			env_d	*=env_d;	// contrast
+#endif
 			hdiffuse= env_d * light.xyz + L_ambient.rgb;
 
 	// specular color

@@ -10,10 +10,133 @@ uniform float4	dg_grass_far;	// мир -> uv: u = x * x + y, v = z * z + w
 uniform float4	dg_grass_far2;	// x сила (0 - выкл.), y начало перехода (м), z 1 / длина перехода, w отладка
 uniform float4	dg_grass_far3;	// x множитель плотности, y множитель цвета (r__detail_far_density / _gain)
 uniform float3x4	dg_v2w;		// вид -> мир
+// net705 (B1, dg_plan 3.9): смешивание слоёв земли по высоте - x сила (0 - линейно, как было), y ширина перехода,
+// z - запас (трипланарка склонов), w отладка (1 - доли слоёв цветом: r, g, b, жёлтый - a)
+uniform float4	dg_terrain;
+// net909 (FP2, far_plan.md): земля вдали - детальные слои ещё и в крупном масштабе (тайл в 1/w раз больше), доля - по
+// расстоянию: x сила (0 - выкл), y начало (м), z 1 / длина перехода, w масштаб крупного слоя. Вдали детальная
+// текстура мелкого масштаба сходится в средний цвет (мипы) - земля «мыльная»; крупный слой даёт ей рисунок
+uniform float4	dg_terrain2;
+// net1011 (dg_plan §3.20, шаг 5): x - доля карт высот (альфа bump#) в смешивании слоёв вместо яркости; y - вода в швах
+// при дожде (сила); z - уровень воды (доля глубины рельефа при полной мокрости). Мокрость - dg_puddle.x (копится дождём)
+uniform float4	dg_terrain3;
+uniform float4	dg_puddle;
 
 #if defined(USE_TDETAIL) && defined(USE_4_DETAIL)
 #	define	USE_4_BUMP
 #endif
+
+#ifdef USE_4_BUMP
+// net1009 (dg_plan §3.20, шаг 4): параллакс земли - высота = сумма высот детальных слоёв (альфа bump#, net1002 -
+// растянута) по маске; луч в касательном пространстве земли, смещение - общее для всех слоёв (tcdbump).
+// x глубина рельефа, м (0 - выкл.); y дальность, м (знак - смещение глубины); z качество; w самозатенение
+Texture2D	s_dn_rX;
+Texture2D	s_dn_gX;
+Texture2D	s_dn_bX;
+Texture2D	s_dn_aX;
+uniform float4	dg_terrain_pom;
+// net1010: множитель глубины каждого слоя по его зоне (асфальт, грунт, камень - configs\dg_terrain_relief.ltx, r_pom_t_*)
+uniform float4	dg_terrain_cls;
+static float4	dg_tkn = 1.0;	// множители слоёв, делённые на наибольший у точки
+float dg_terrain_h( float2 uv, float4 w, float2 gx, float2 gy )
+{
+	const float4	h	= float4( s_dn_rX.SampleGrad( smp_base, uv, gx, gy ).a, s_dn_gX.SampleGrad( smp_base, uv, gx, gy ).a,
+		s_dn_bX.SampleGrad( smp_base, uv, gx, gy ).a, s_dn_aX.SampleGrad( smp_base, uv, gx, gy ).a );
+	return dot( w, 1.0 - dg_tkn * ( 1.0 - h ) );	// мельче слой - его впадины ближе к поверхности
+}
+// возвращает новые координаты деталей; глубину попадания (м, вдоль луча) - в dg_pom_depth, долю солнца - в dg_pom_sun_w
+float2 dg_terrain_parallax( inout p_bumped I, float4 w, float side )
+{
+	const float2	tc0		= I.tcdbump;
+	// net1010: глубина - по самому глубокому слою, что есть у точки; остальные - в долю от него
+	// (вес присутствия плавный - на стыке зон глубина меняется без ступеньки)
+	const float4	kc	= max( dg_terrain_cls, 0.0 );
+	const float4	kz	= kc * saturate( w / 0.15 );
+	const float		kmax	= max( max( kz.x, kz.y ), max( kz.z, kz.w ) );
+	dg_tkn	= min( kc / max( kmax, 1e-4 ), 1.0 );
+	const float		depth_m	= dg_terrain_pom.x * kmax;
+	const float		far_m	= max( abs( dg_terrain_pom.y ), 1.0 );
+	const float		dist	= length( I.position.xyz );
+	// производные - до ветвлений (в расходящемся потоке не определены)
+	const float2	gx	= ddx( tc0 ), gy = ddy( tc0 );
+	const float3	pdx	= ddx( I.position.xyz ), pdy = ddy( I.position.xyz );
+	if ( depth_m <= 0.0 || dist >= far_m || side > 0.99 )
+		return tc0;
+	// мир на единицу координат деталей - по производным точки и координат (плотность текстуры на земле)
+	const float		uvd	= sqrt( max( length( gx ) * length( gy ), 1e-12 ) );
+	const float		wpd	= sqrt( max( length( pdx ) * length( pdy ), 1e-12 ) );
+	const float		wpu	= wpd / uvd;
+	float	tw, th;
+	s_dn_rX.GetDimensions( tw, th );
+	const float2	px	= max( abs( gx ), abs( gy ) ) * float2( tw, th );
+	const float		lod	= log2( max( max( px.x, px.y ), 1e-4 ) );
+	const float		fade	= saturate( ( far_m - dist ) / ( 0.33 * far_m ) ) * saturate( 3.5 - lod ) * ( 1.0 - side );
+	if ( fade <= 0.0 )
+		return tc0;
+	float3	eye	= mul( float3x3( I.M1.x, I.M2.x, I.M3.x, I.M1.y, I.M2.y, I.M3.y, I.M1.z, I.M2.z, I.M3.z ), -I.position.xyz );
+	eye	= normalize( eye );
+	const float		scale	= depth_m / max( wpu, 1e-4 ) * fade;	// глубина в единицах координат деталей
+	const float2	vDelta	= -eye.xy / max( eye.z * 0.65 + 0.35, 0.35 ) * scale;
+	const float		q	= dg_terrain_pom.z;
+	const float		maxS	= q >= 2.5 ? 32.0 : ( q >= 1.5 ? 20.0 : 12.0 );
+	const float		minS	= q >= 2.5 ? 10.0 : ( q >= 1.5 ? 6.0 : 4.0 );
+	const float		steps	= clamp( round( lerp( maxS, minS, saturate( eye.z ) ) * lerp( 0.5, 1.0, fade ) ), 4.0, 32.0 );
+	const float		stepSize	= 1.0 / steps;
+	const float2	tcStep	= vDelta * stepSize;
+	float2	tc = tc0, prevTc = tc0;
+	float	bound = 1.0, h = dg_terrain_h( tc, w, gx, gy ), prevH = h;
+	[loop] for ( int i = 0; i < 32; ++i )
+	{
+		if ( h >= bound || i >= (int)steps )
+			break;
+		prevTc = tc; prevH = h;
+		tc += tcStep;
+		bound -= stepSize;
+		h = dg_terrain_h( tc, w, gx, gy );
+	}
+	const float	prevBound	= bound + stepSize;
+	const float	d1	= h - bound, d0 = prevH - prevBound;
+	const float	t	= saturate( d0 / min( d0 - d1, -1e-5 ) );
+	const float2	hit	= lerp( prevTc, tc, t );
+	const float	hitBound	= lerp( prevBound, bound, t );
+	if ( dg_terrain_pom.y > 0.0 )	// смещение глубины (r_pom_depth)
+		dg_pom_depth	= min( saturate( 1.0 - hitBound ) * depth_m * fade / max( eye.z * 0.65 + 0.35, 0.35 ), 0.25 );
+#ifdef DG_VELOCITY
+	if ( dg_terrain_pom.w > 0.0 )	// самозатенение - луч к солнцу над высотами (как sload.h, net997)
+	{
+		float3	Lt	= mul( float3x3( I.M1.x, I.M2.x, I.M3.x, I.M1.y, I.M2.y, I.M3.y, I.M1.z, I.M2.z, I.M3.z ),
+			-mul( m_V, float4( L_sun_dir_w, 0.0 ) ) );
+		Lt	= normalize( Lt );
+		if ( Lt.z > 0.02 )
+		{
+			const float		hh	= dg_terrain_h( hit, w, gx, gy );
+			const float2	vL	= Lt.xy / max( Lt.z * 0.65 + 0.35, 0.35 ) * scale;
+			const int		sn	= q >= 2.5 ? 12 : 8;
+			float	occ	= 0.0;
+			[loop] for ( int j = 1; j <= sn; ++j )
+			{
+				const float	tt	= float( j ) / float( sn );
+				const float	ray	= hh + tt * ( 1.0 - hh );
+				occ	= max( occ, ( dg_terrain_h( hit + vL * ( tt * ( 1.0 - hh ) ), w, gx, gy ) - ray ) * ( 1.0 - tt ) * 8.0 );
+			}
+			dg_pom_sun_w	= 0.5 + 0.5 * ( 1.0 - saturate( occ * dg_terrain_pom.w ) * fade );
+		}
+	}
+#endif
+	return hit;
+}
+#endif
+
+// net707 (B2, dg_plan 3.10): склоны - детальные слои земли ещё и боковой проекцией (по главной горизонтальной оси
+// нормали), доля - по крутизне (dg_terrain.z - порог |n.y|); градиенты боковой проекции - вне ветвления
+struct dg_tside { float2 uv, gx, gy; float k; };
+float4 dg_tsample( Texture2D t, SamplerState s, float2 uvt, dg_tside sd )
+{
+	float4	a	= t.Sample( s, uvt );
+	[branch] if ( sd.k > 0.001 )
+		a	= lerp( a, t.SampleGrad( s, sd.uv, sd.gx, sd.gy ), sd.k );
+	return a;
+}
 
 #ifdef USE_4_BUMP
 f_deffer 	main	( p_bumped I 	)
@@ -41,12 +164,77 @@ f_deffer 	main	( p_flat I 		)
 //	float3	d_G	= tex2D		(s_dt_g, I.tcdbump)*mask.g;
 //	float3	d_B	= tex2D		(s_dt_b, I.tcdbump)*mask.b;
 //	float3	d_A	= tex2D		(s_dt_a, I.tcdbump)*mask.a;
-	float3	d_R	= s_dt_r.Sample ( smp_base, I.tcdbump)*mask.r;
-	float3	d_G	= s_dt_g.Sample ( smp_base, I.tcdbump)*mask.g;
-	float3	d_B	= s_dt_b.Sample ( smp_base, I.tcdbump)*mask.b;
-	float3	d_A	= s_dt_a.Sample ( smp_base, I.tcdbump)*mask.a;
+	// net707: боковая проекция на склонах - мир из точки вида, нормаль - по производным точки, масштаб детали (uv на
+	// метр) - из производных tcdbump по xz (земля развёрнута сверху)
+	dg_tside	sd;
+	sd.uv	= 0; sd.gx = 0; sd.gy = 0; sd.k = 0;
+	if ( dg_terrain.z > 0.0 )
+	{
+		const float3	wp	= mul( dg_v2w, float4( I.position.xyz, 1.0 ) );
+		const float3	px	= ddx( wp ), py = ddy( wp );
+		const float3	gn	= normalize( cross( px, py ) );
+		const float		kx	= length( ddx( I.tcdbump ) ) / max( length( px.xz ), 1e-4 );
+		const float		ky	= length( ddy( I.tcdbump ) ) / max( length( py.xz ), 1e-4 );
+		const float		k	= 0.5 * ( kx + ky );
+		const bool		ax	= abs( gn.x ) > abs( gn.z );
+		const float2	sp	= ax ? wp.zy : wp.xy;
+		sd.uv	= sp * k;
+		sd.gx	= ( ax ? px.zy : px.xy ) * k;
+		sd.gy	= ( ax ? py.zy : py.xy ) * k;
+		sd.k	= saturate( ( dg_terrain.z - abs( gn.y ) ) / 0.2 );
+	}
+#ifdef USE_4_BUMP
+	I.tcdbump	= dg_terrain_parallax( I, mask, sd.k );	// net1009: параллакс земли - до выборок слоёв
+#endif
+	float3	c_R	= dg_tsample( s_dt_r, smp_base, I.tcdbump, sd ).rgb;
+	float3	c_G	= dg_tsample( s_dt_g, smp_base, I.tcdbump, sd ).rgb;
+	float3	c_B	= dg_tsample( s_dt_b, smp_base, I.tcdbump, sd ).rgb;
+	float3	c_A	= dg_tsample( s_dt_a, smp_base, I.tcdbump, sd ).rgb;
+	// net909 (FP2): крупный слой вдали - градиенты до ветвления
+	const float2	uvm	= I.tcdbump * dg_terrain2.w;
+	const float2	gmx	= ddx( uvm ), gmy = ddy( uvm );
+	const float		fm	= dg_terrain2.x * saturate( ( length( I.position.xyz ) - dg_terrain2.y ) * dg_terrain2.z );
+	[branch] if ( fm > 0.001 )
+	{
+		c_R	= lerp( c_R, s_dt_r.SampleGrad( smp_base, uvm, gmx, gmy ).rgb, fm );
+		c_G	= lerp( c_G, s_dt_g.SampleGrad( smp_base, uvm, gmx, gmy ).rgb, fm );
+		c_B	= lerp( c_B, s_dt_b.SampleGrad( smp_base, uvm, gmx, gmy ).rgb, fm );
+		c_A	= lerp( c_A, s_dt_a.SampleGrad( smp_base, uvm, gmx, gmy ).rgb, fm );
+	}
+	// net705: доли слоёв по высоте - высота слоя = яркость его детальной текстуры (камень и бугры светлее щелей):
+	// слой, у которого маска + высота больше, вытесняет соседей в пределах ширины перехода, а не просвечивает
+	float4	wb	= mask;
+	// net1011: высоты слоёв в точке (после параллакса) - для смешивания и воды в швах
+	float4	hl	= 0.5;
+#ifdef USE_4_BUMP
+	hl	= float4( dg_tsample( s_dn_rX, smp_base, I.tcdbump, sd ).a, dg_tsample( s_dn_gX, smp_base, I.tcdbump, sd ).a,
+				  dg_tsample( s_dn_bX, smp_base, I.tcdbump, sd ).a, dg_tsample( s_dn_aX, smp_base, I.tcdbump, sd ).a );
+#endif
+	if ( dg_terrain.x > 0.0 )
+	{
+		const float3	lw	= float3( 0.299, 0.587, 0.114 );
+		const float4	lum	= float4( dot( c_R, lw ), dot( c_G, lw ), dot( c_B, lw ), dot( c_A, lw ) );
+		// net1011: высота слоя - его карта высот (камень над песком по-настоящему), а не яркость (светлое - не всегда выше)
+#ifdef USE_4_BUMP
+		const float4	A	= lerp( lum, hl, saturate( dg_terrain3.x ) ) + mask;
+#else
+		const float4	A	= lum + mask;
+#endif
+		const float		ma	= max( max( A.x, A.y ), max( A.z, A.w ) ) - max( dg_terrain.y, 0.01 );
+		float4	b	= max( A - ma, 0.0 ) * step( 0.001, mask );	// слой без маски не появляется
+		b	/= max( dot( b, 1.0 ), 1e-5 );
+		wb	= lerp( mask, b, saturate( dg_terrain.x ) );
+	}
+	float3	d_R	= c_R*wb.r;
+	float3	d_G	= c_G*wb.g;
+	float3	d_B	= c_B*wb.b;
+	float3	d_A	= c_A*wb.a;
 	float3	dt	= d_R+d_G+d_B+d_A;
 		D.rgb	= 2*D.rgb*dt	 ;
+	if ( dg_terrain.w > 1.5 )	// net707: dg_terrain_debug 2 - доля боковой проекции (пурпур)
+		D.rgb	= lerp( float3( 0.3, 0.3, 0.3 ), float3( 1, 0, 1 ), sd.k );
+	else if ( dg_terrain.w > 0.5 )	// net705: dg_terrain_debug 1 - доли слоёв
+		D.rgb	= wb.r * float3( 1, 0, 0 ) + wb.g * float3( 0, 1, 0 ) + wb.b * float3( 0, 0, 1 ) + wb.a * float3( 1, 1, 0 );
 
   # ifdef USE_4_BUMP
 
@@ -54,21 +242,45 @@ f_deffer 	main	( p_flat I 		)
 //	 float4	n_Gt = tex2D	(s_dn_g, I.tcdbump).wzyx;
 //	 float4	n_Bt = tex2D	(s_dn_b, I.tcdbump).wzyx;
 //	 float4	n_At = tex2D	(s_dn_a, I.tcdbump).wzyx;
- 	 float4	n_Rt = s_dn_r.Sample ( smp_linear, I.tcdbump).wzyx;
-	 float4	n_Gt = s_dn_g.Sample ( smp_linear, I.tcdbump).wzyx;
-	 float4	n_Bt = s_dn_b.Sample ( smp_linear, I.tcdbump).wzyx;
-	 float4	n_At = s_dn_a.Sample ( smp_linear, I.tcdbump).wzyx;
+ 	 float4	n_Rt = dg_tsample( s_dn_r, smp_linear, I.tcdbump, sd ).wzyx;	// net707
+	 float4	n_Gt = dg_tsample( s_dn_g, smp_linear, I.tcdbump, sd ).wzyx;
+	 float4	n_Bt = dg_tsample( s_dn_b, smp_linear, I.tcdbump, sd ).wzyx;
+	 float4	n_At = dg_tsample( s_dn_a, smp_linear, I.tcdbump, sd ).wzyx;
+	 [branch] if ( fm > 0.001 )	// net909 (FP2): крупный слой нормалей вдали
+	 {
+		n_Rt	= lerp( n_Rt, s_dn_r.SampleGrad( smp_linear, uvm, gmx, gmy ).wzyx, fm );
+		n_Gt	= lerp( n_Gt, s_dn_g.SampleGrad( smp_linear, uvm, gmx, gmy ).wzyx, fm );
+		n_Bt	= lerp( n_Bt, s_dn_b.SampleGrad( smp_linear, uvm, gmx, gmy ).wzyx, fm );
+		n_At	= lerp( n_At, s_dn_a.SampleGrad( smp_linear, uvm, gmx, gmy ).wzyx, fm );
+	 }
 	 
- 	 float3	n_R = (n_Rt-0.5)*mask.r; float g_R=n_Rt.w*mask.r;
-	 float3	n_G = (n_Gt-0.5)*mask.g; float g_G=n_Gt.w*mask.g;
-	 float3	n_B = (n_Bt-0.5)*mask.b; float g_B=n_Bt.w*mask.b;
-	 float3	n_A = (n_At-0.5)*mask.a; float g_A=n_At.w*mask.a;
+ 	 float3	n_R = (n_Rt-0.5)*wb.r; float g_R=n_Rt.w*wb.r;	// net705: доли по высоте и для нормали/блеска
+	 float3	n_G = (n_Gt-0.5)*wb.g; float g_G=n_Gt.w*wb.g;
+	 float3	n_B = (n_Bt-0.5)*wb.b; float g_B=n_Bt.w*wb.b;
+	 float3	n_A = (n_At-0.5)*wb.a; float g_A=n_At.w*wb.a;
 
 	 float3	mix		= 	n_R+n_G+n_B+n_A;
 			mix.z	*=	0.5;		//. make bump twice as contrast (fake, remove me if possible)
 	 float3	N		= 	mul     	(float3x3(I.M1, I.M2, I.M3), mix.xyz);
 
 	 	 	G 		= 	g_R+g_G+g_B+g_A;
+
+	// net1011: вода в швах - при мокрости (дождь копит dg_puddle.x) низкие места рельефа под открытым небом заливает:
+	// темнее, глянец, нормаль - ровная (вода). Уровень растёт с мокростью; сохнет так же, как лужи
+	[branch] if ( dg_terrain3.y > 0.0 && dg_puddle.x > 0.001 )
+	{
+		const float	Ht		= dot( wb, hl );
+		const float	level	= dg_terrain3.z * saturate( dg_puddle.x * 1.5 );
+		const float	open	= saturate( ( D.w - 0.35 ) / 0.3 );	// hemi земли: под навесом и в тени зданий воды нет
+		const float	seam	= saturate( ( level - Ht ) / 0.04 ) * saturate( dg_terrain3.y ) * open;
+		if ( seam > 0.0 )
+		{
+			const float3	Ng	= normalize( float3( I.M1.z, I.M2.z, I.M3.z ) );	// геометрическая нормаль (вид)
+			N		= lerp( N, Ng * length( N ), seam );
+			D.rgb	*= lerp( 1.0, 0.55, seam );
+			G		= lerp( G, 1.0, seam );
+		}
+	}
 //			G 	= 0			;
 //			G 	= mix.w		;		// gloss
   # else
@@ -111,7 +323,7 @@ f_deffer 	main	( p_flat I 		)
   DG_DISP(I);	// net439
   O				= pack_gbuffer( 
 								Ne,	// hemi
-								float4 	(I.position.xyz + Ne.xyz*def_virtualh/2.h, 	ms			),	//
+								float4 	(I.position.xyz + normalize( I.position.xyz ) * dg_pom_depth + Ne.xyz*def_virtualh/2.h, 	ms			),	// net1009: + смещение глубины
 								float4	(D.x,	D.y,	D.z,						G			) );	// OUT: rgb.gloss
 
   return O;

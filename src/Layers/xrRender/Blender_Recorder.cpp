@@ -120,8 +120,16 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
 #endif
     }
 
-    bUseSteepParallax =
-        RImplementation.Resources->m_textures_description.UseSteepParallax(base) && BT->canUseSteepParallax();
+    // net1000: r_pom_all - POM на всех материалах с картой рельефа (bump#: высота в альфе), а не только на
+    // помеченных в .thm «параллакс» (в оригинале таких единицы)
+    bUseSteepParallax = BT->canUseSteepParallax() &&
+        (RImplementation.Resources->m_textures_description.UseSteepParallax(base) ||
+#ifndef _EDITOR
+            // net1005: кроме альфа-теста (листва, кусты, сетки) - POM по листу с дырами даёт пересвет и «кипение»
+            (ps_r_pom_all && 0 != xr_strcmp(BT->getComment(), "LEVEL: defer-base-aref") &&
+                RImplementation.Resources->m_textures_description.GetBumpName(base).size()) ||
+#endif
+            false);
 /*
     if (DEV->m_textures_description.UseSteepParallax(base))
     {

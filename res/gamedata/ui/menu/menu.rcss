@@ -4,8 +4,19 @@ body
     font-family: "PT Sans"; font-size: 18dp; color: #e8e4da;
     position: absolute; left: 0; top: 0; right: 0; bottom: 0;
 }
-.backdrop { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #0b0c0acc; }
-.backdrop.solid { background-color: #0b0c0a; decorator: vertical-gradient(#1a1d17 #050604); }
+/* net996: в игре фон не затемняется - игра видна справа от меню; без уровня (запуск) - сплошной фон */
+.backdrop { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+.backdrop.solid { display: block; background-color: #0b0c0a; decorator: vertical-gradient(#1a1d17 #050604); }
+/* net996: меню и его страницы (настройки, сохранения) - на левой половине экрана, одним слоем: страница заменяет
+   меню, а не ложится поверх (прозрачности не складываются) */
+.halfpane { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; min-width: 760dp; box-sizing: border-box;
+            padding: 36dp 40dp 24dp 72dp; background-color: #0b0c0ae8; display: flex; flex-direction: column; }
+.halfpane .fade { position: absolute; top: 0; bottom: 0; right: -90dp; width: 90dp;
+                  decorator: horizontal-gradient(#0b0c0ae8 #0b0c0a00); }
+.pagehead { display: flex; flex-direction: row; align-items: center; margin-bottom: 14dp; }
+.pagehead button.back { display: inline-block; margin: 0 16dp 0 0; padding: 6dp 14dp; }
+.pagehead .crumb { color: #8a877e; font-size: 16dp; }
+.pagehead .crumb .cur { color: #f2c14e; font-size: 22dp; }
 button, .btn
 {
     display: block; padding: 9dp 18dp; margin-bottom: 6dp;

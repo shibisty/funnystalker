@@ -1646,7 +1646,7 @@ void menu_open()
 void menu_close()
 {
     // net973: только документы меню - окно сообщения (если показано) остаётся
-    for (pcstr doc : {"menu/options.rml", "menu/main.rml"})
+    for (pcstr doc : {"menu/options.rml", "menu/saves.rml", "menu/main.rml"}) // net1001: и сохранения
         if (xray::ui::IsDocumentOpen(doc))
             xray::ui::ToggleDocument(doc);
 }

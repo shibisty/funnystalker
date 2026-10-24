@@ -4,19 +4,20 @@
     <link type="text/rcss" href="/base.rcss"/>
     <link type="text/rcss" href="menu.rcss"/>
     <style>
-        .panel { position: absolute; left: 90dp; top: 0; bottom: 0; width: 380dp; padding-top: 180dp; }
+        .panel { flex: 1 1 0; padding-top: 140dp; } /* net996: внутри левой половины (.halfpane) */
         .logo { font-size: 46dp; font-weight: bold; color: #f2c14e; letter-spacing: 2dp; margin-bottom: 4dp; }
         .sub { font-size: 16dp; color: #9a978d; margin-bottom: 36dp; }
         .page button { width: 300dp; }
         .page h2 { color: #f2c14e; margin-bottom: 12dp; }
         .status { margin-top: 14dp; color: #8fbf5a; }
-        .foot { position: absolute; left: 90dp; bottom: 30dp; font-size: 13dp; color: #6f6c63; }
+        .foot { font-size: 13dp; color: #6f6c63; }
     </style>
     <!-- net971 (U5.2): главное меню на новом интерфейсе. Esc: на вложенной странице - назад, в игре - продолжить -->
     <script>
         const menu = ui.game.model('menu', {
             page: 'main',
             status: '',
+            sub: '', // net996: открыта страница меню (настройки, сохранения) - меню прячется, страница - на его месте
             go(ev, page) { menu.page = page; menu.status = ''; },
             resume() { ui.console('main_menu off'); },
             start(ev, difficulty) {
@@ -27,17 +28,21 @@
             },
             lastSave() { ui.console('main_menu off'); ui.console('load_last_save'); },
             quickSave() { ui.console('save quicksave'); menu.status = 'Сохранено: quicksave'; },
-            options() { ui.open('menu/options.rml'); },
-            saves(ev, mode) { window.savesMode = mode; ui.open('menu/saves.rml'); }, // net981
+            options() { menu.sub = 'options'; ui.open('menu/options.rml'); },
+            saves(ev, mode) { window.savesMode = mode; menu.sub = 'saves'; ui.open('menu/saves.rml'); }, // net981
             disconnect() { ui.console('disconnect'); },
             quit() { ui.console('quit'); },
         });
         window.menu = menu;
+        window.menuSub = (v) => { menu.sub = v || ''; }; // net996: страница закрылась - меню снова видно
+        // net1001: из настроек ушли «В игру» (или меню закрылось само) - Esc открывает меню сразу на них
+        if (window.menuReturn === 'options') document.addEventListener('load', () => { if (menu.level) menu.options(); else window.menuReturn = ''; });
     </script>
 </head>
 <body data-escape="if (menu.page !== 'main') menu.page = 'main'; else if (menu.level) ui.console('main_menu off');">
     <div data-model="menu">
         <div class="backdrop" data-class-solid="!level"></div>
+        <div class="halfpane" data-if="sub == ''"><div class="fade"></div>
         <div class="panel">
             <div class="logo">S.T.A.L.K.E.R.</div>
             <div class="sub">Зов Припяти · Open X-Ray</div>
@@ -78,6 +83,7 @@
             </div>
         </div>
         <div class="foot">Open X-Ray · интерфейс RmlUi + JS</div>
+        </div>
     </div>
 </body>
 </rml>

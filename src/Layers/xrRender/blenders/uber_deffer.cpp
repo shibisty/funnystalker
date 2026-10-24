@@ -120,6 +120,117 @@ static const DgSurfaceClass* dg_surface_class(pcstr texture, pcstr vspec)
 }
 #endif
 
+#ifdef XR_RENDER_DG
+// net1013 (dg_plan §3.20, шаг 6а/6б/6в): параллакс по материалам - класс текстуры (кирпич, бетон, металл, плитка, дерево,
+// штукатурка, стекло, прочее) по configs\dg_pom_materials.ltx ([classes]: подстрока имени = класс, первая подходящая;
+// нет файла - по папкам ЗП), своя строка текстуры - [textures]: имя = глубина[, тень]. Константа dg_pom_mat прохода
+// (x множитель глубины, y множитель тени): обработчик текстуры читает переменные класса при каждой установке - на лету
+namespace
+{
+constexpr u32 POM_CLASSES = 8;
+constexpr pcstr pom_class_names[POM_CLASSES] = {"brick", "concrete", "metal", "tile", "wood", "plaster", "glass", "other"};
+
+u32 pom_class_id(pcstr s)
+{
+    for (u32 i = 0; i < POM_CLASSES; ++i)
+        if (strstr(s, pom_class_names[i]))
+            return i;
+    return POM_CLASSES - 1;
+}
+
+struct PomMaterialRules
+{
+    xr_vector<std::pair<xr_string, u32>> classes;
+    xr_map<xr_string, Fvector2> textures; // глубина, тень (< 0 - как у класса)
+};
+
+const PomMaterialRules& pom_material_rules()
+{
+    static PomMaterialRules r;
+    static bool loaded = false;
+    if (loaded)
+        return r;
+    loaded = true;
+    const auto low = [](pcstr in, string256& out) {
+        xr_strcpy(out, in ? in : "");
+        xr_strlwr(out);
+        for (char* c = out; *c; ++c)
+            if (*c == '/')
+                *c = '\\';
+    };
+    string_path fn;
+    if (FS.exist(fn, "$game_config$", "dg_pom_materials.ltx"))
+    {
+        CInifile ini(fn);
+        if (ini.section_exist("classes"))
+            for (const auto& item : ini.r_section("classes").Data)
+                if (item.first.c_str() && item.second.c_str())
+                {
+                    string256 k, v;
+                    low(item.first.c_str(), k);
+                    low(item.second.c_str(), v);
+                    r.classes.emplace_back(k, pom_class_id(v));
+                }
+        if (ini.section_exist("textures"))
+            for (const auto& item : ini.r_section("textures").Data)
+                if (item.first.c_str() && item.second.c_str())
+                {
+                    string256 k;
+                    low(item.first.c_str(), k);
+                    Fvector2 v{-1.f, -1.f};
+                    sscanf(item.second.c_str(), "%f , %f", &v.x, &v.y);
+                    r.textures[k] = v;
+                }
+    }
+    else
+    {
+        const std::pair<pcstr, u32> builtin[] = {{"briks\\", 0}, {"crete\\", 1}, {"wall\\", 1}, {"beton", 1}, {"mtl\\", 2},
+            {"veh\\", 2}, {"tile\\", 3}, {"floor\\", 3}, {"wood\\", 4}, {"door\\", 4}, {"stucco", 5}, {"glas", 6}};
+        for (const auto& [k, id] : builtin)
+            r.classes.emplace_back(k, id);
+    }
+    Msg("* dg: pom materials - %u class rule(s), %u texture(s)", u32(r.classes.size()), u32(r.textures.size()));
+    return r;
+}
+
+class cl_dg_pom_mat : public R_constant_setup
+{
+public:
+    u32 cls = POM_CLASSES - 1;
+    Fvector2 own{-1.f, -1.f};
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float depth = own.x >= 0.f ? own.x : ps_r_pom_m_depth[cls];
+        const float shadow = own.y >= 0.f ? own.y : ps_r_pom_m_shadow[cls];
+        cmd_list.set_c(C, depth, shadow, float(cls), 0.f);
+    }
+};
+
+R_constant_setup* pom_material_binder(pcstr texture)
+{
+    static xr_map<xr_string, cl_dg_pom_mat*> binders; // живут до выхода (обработчик - сырой указатель в таблице констант)
+    string256 t;
+    xr_strcpy(t, texture ? texture : "");
+    xr_strlwr(t);
+    if (auto it = binders.find(t); it != binders.end())
+        return it->second;
+    const PomMaterialRules& r = pom_material_rules();
+    auto* b = xr_new<cl_dg_pom_mat>();
+    for (const auto& [key, id] : r.classes)
+        if (strstr(t, key.c_str()))
+        {
+            b->cls = id;
+            break;
+        }
+    if (auto it = r.textures.find(t); it != r.textures.end())
+        b->own = it->second;
+    binders[t] = b;
+    return b;
+}
+} // namespace
+
+#endif
+
 void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOOL _aref, LPCSTR _detail_replace,
     bool DO_NOT_FINISH)
 {
@@ -375,6 +486,9 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         else
             Msg("~ dg: lens surface '%s' - no lens map %s.dds", fname, lens);
     }
+    // net1013: параллакс по материалам - множители класса/текстуры (крутой параллакс, sload.h)
+    if (hq && C.bUseSteepParallax)
+        C.r_Constant("dg_pom_mat", pom_material_binder(fname));
     // net722: PBR-текстура - <текстура>_orm.dds (r - затенение, g - шероховатость, b - металл)
     if (dg_cls && dg_cls->define == "DG_SURF_PBR")
     {

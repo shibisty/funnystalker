@@ -24,6 +24,7 @@ void game_unregister(const char* name);
 void game_touch(const char* name);
 // net971 (U5.2)
 void set_cvar_handlers(CvarGet get, CvarInfo info);
+void set_cvar_list(CvarList list); // net994
 void set_translator(Translator translator);
 void run_code(const Rml::String& code, Rml::Element* self); // код JS (event = null, document - свой), для data-escape
 const char* version();

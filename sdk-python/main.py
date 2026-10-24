@@ -771,7 +771,7 @@ class MainWindow(QMainWindow):
         if not self.log_tail.is_running():
             self.log_tail.start()
         if getattr(self, "splash", None) is not None:
-            self.splash.fail(f"{tr('the engine did not start')} - {tr('see the engine log below')}")
+            self.splash.fail(f"{tr('the engine did not start')}: {message}")  # net995: причина - на заставке
             self.splash = None
         self.statusBar().showMessage(
             f"{tr('the engine did not start')} - {tr('see the engine log below')} ({message})")

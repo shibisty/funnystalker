@@ -1,5 +1,14 @@
 #include "common.h"
 #include "sload.h"
+#ifdef DG_SURF_LENS
+#	include "dg_lens.h"	// net714: фары и приборы - объём под стеклом
+#endif
+#ifdef DG_SURF_WINDOW
+#	include "dg_interior.h"	// net706: комната за стеклом (класс окна - configs\\dg_surfaces.ltx)
+#endif
+#ifdef DG_SURF_PBR
+Texture2D	s_dg_orm;	// net722: r - затенение, g - шероховатость, b - металл (<текстура>_orm.dds)
+#endif
 
 f_deffer main ( p_bumped I )
 {
@@ -30,7 +39,25 @@ f_deffer main ( p_bumped I )
 # endif
 #endif
 
+#ifdef DG_SURF_LENS
+	dg_lens_apply( I.position.xyz, I.M1, I.M2, I.M3, I.tcdh.xy, Ne, S.base.xyz, S.gloss );	// net714
+#endif
+#ifdef DG_SURF_WINDOW
+	// net706 (I1): геометрическая нормаль вида - третий столбец матрицы касательных
+	dg_interior_apply( I.position.xyz, float3( I.M1.z, I.M2.z, I.M3.z ), I.tcdh.xy, S.base.xyz );
+#endif
+#ifdef DG_SURF_PBR
+	// net722: металл и шероховатость по текселю. Металл - через материал G-буфера (dg_metal: m = (2,5 + металл) / 4,
+	// плюс полшага 5-битной упаковки); шероховатость - обратно через dg_roughness (блеск -> lerp(dg_pbr.y, dg_pbr.z))
+	{
+		const float3 orm	= s_dg_orm.Sample( smp_base, I.tcdh.xy ).rgb;
+		ms		= ( 2.5 + orm.b ) * 0.25 + 0.5 * 1.333333333 / 31.0;
+		S.gloss	= saturate( ( orm.g - dg_pbr.y ) / max( dg_pbr.z - dg_pbr.y, 1e-3 ) );
+	}
+#endif
 	DG_DISP(I);	// net439
+	// net1003: смещение глубины POM - точка G-буфера уходит вдоль луча взгляда на глубину попадания
+	I.position.xyz += normalize( I.position.xyz ) * dg_pom_depth;
 	O			= pack_gbuffer(
 								float4	(Ne, 										h		),
 								float4 	(I.position.xyz + Ne*S.height*def_virtualh, ms		),

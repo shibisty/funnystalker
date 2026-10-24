@@ -81,6 +81,10 @@ XRUI_API void TouchGameModel(pcstr name); // пересобрать в ближ�
 using CvarGet = pcstr (*)(pcstr name);
 using CvarInfo = pcstr (*)(pcstr name);
 XRUI_API void SetCvarHandlers(CvarGet get, CvarInfo info);
+// net994: список консольных переменных по префиксам ("dg_,r2_,rs_") - JSON-массив имён (включённые команды, по алфавиту).
+// JS: ui.cvar.list(["dg_", "r2_"]) - для расширенных настроек графики.
+using CvarList = pcstr (*)(pcstr prefixes);
+XRUI_API void SetCvarList(CvarList list);
 // Перевод строки по id (таблица строк игры) в UTF-8; нет перевода - сам id. JS: ui.text(id).
 using Translator = pcstr (*)(pcstr id);
 XRUI_API void SetTranslator(Translator translator);

@@ -67,6 +67,9 @@ protected:
 
 public:
     u32 m_deactivated_frame;
+    // net1004: новое меню (половина экрана) - мир под ним рисуется дальше (пауза времени, кадр уровня стоит):
+    // настройки видны сразу. true - уровень оставлен в seqRender при открытии меню
+    bool m_keep_scene = false;
     void DestroyInternal(bool bForce) override;
 
     CMainMenu();

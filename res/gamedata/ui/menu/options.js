@@ -6,6 +6,7 @@ export const TABS = [
     { id: 'video', label: 'Экран' },
     { id: 'quality', label: 'Графика' },
     { id: 'distance', label: 'Дальность' },
+    { id: 'advanced', label: 'Графика: все' }, // net994: все переменные рендера - options_groups.js, options_docs.js
     { id: 'sound', label: 'Звук' },
     { id: 'game', label: 'Игра' },
     { id: 'controls', label: 'Управление' },

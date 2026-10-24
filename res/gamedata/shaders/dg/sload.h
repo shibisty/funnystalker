@@ -3,6 +3,10 @@
 
 #include "common.h"
 
+// net1003 (dg_plan §3.20, шаг 3): смещение глубины POM - насколько точка попадания глубже поверхности вдоль луча
+// взгляда (м, вид); deffer_base_bump.ps сдвигает позицию G-буфера (линейная глубина - по ней свет, SSAO, тени)
+static float dg_pom_depth = 0.0;
+
 #ifdef	MSAA_ALPHATEST_DX10_1
 #if MSAA_SAMPLES == 2
 static const float2 MSAAOffsets[2] = { float2(4,4), float2(-4,-4) };
@@ -84,6 +88,9 @@ static const float fParallaxStopFade = 12.0f;
 // net825 (dg_plan §3.20): POM. dg_pom: x - качество (0 - прежний крутой параллакс, 1..3 - POM), y - множитель
 // глубины (r_pom_scale), z - дальность (м, r_pom_distance), w - не используется
 uniform float4 dg_pom;
+// net1013 (§3.20 шаг 6): параллакс по материалам - x множитель глубины, y множитель тени (класс текстуры или своя строка,
+// configs\dg_pom_materials.ltx, r_pom_m_*), z номер класса; проход без своего - 1, 1
+uniform float4 dg_pom_mat;
 
 void UpdateTC_legacy( inout p_bumped I)
 {
@@ -163,7 +170,7 @@ void UpdateTC( inout p_bumped I)
 		UpdateTC_legacy(I);
 		return;
 	}
-	const float far_m = max(dg_pom.z, 1.0);
+	const float far_m = max(abs(dg_pom.z), 1.0);	// net1003: знак z - смещение глубины (r_pom_depth)
 	const float depth = I.position.z;
 	if (depth >= far_m)
 		return;
@@ -187,7 +194,9 @@ void UpdateTC( inout p_bumped I)
 	eye = normalize(eye);
 
 	// смещение: как у прежнего (0.013 x 1.2) при взгляде в лоб, к скользящему углу - больше, но ограничено
-	const float scale = 0.0156 * max(dg_pom.y, 0.0);
+	const float scale = 0.0156 * max(dg_pom.y, 0.0) * max(dg_pom_mat.x, 0.0);	// net1013: x класс материала
+	if (scale <= 0.0)
+		return;
 	const float2 vDelta = -eye.xy / max(eye.z * 0.65 + 0.35, 0.35) * scale * fade;
 
 	const float maxS = quality >= 2.5 ? 64.0 : (quality >= 1.5 ? 40.0 : 24.0);
@@ -218,6 +227,7 @@ void UpdateTC( inout p_bumped I)
 	const float d0 = prevH - prevBound;	// < 0 - над
 	float t = saturate(d0 / min(d0 - d1, -1e-5));
 	float2 hit = lerp(prevTc, tc, t);
+	float hitBound = lerp(prevBound, bound, t);	// net1003: высота луча в точке попадания
 
 	// Relief: вблизи - 4 деления пополам вокруг найденного
 	if (quality >= 1.5 && lod < 1.5)
@@ -233,11 +243,52 @@ void UpdateTC( inout p_bumped I)
 			else { a = m; ba = bm; }
 		}
 		hit = 0.5 * (a + b);
+		hitBound = 0.5 * (ba + bb);
 	}
 
 	I.tcdh.xy = hit;
+
+	// net1003: глубина попадания в метрах - UV -> мир по производным позиции и координат (плотность текселей
+	// поверхности), путь вдоль луча - тем же ограничением угла, что и смещение (eye.z x 0,65 + 0,35)
+	if (dg_pom.z > 0.0)
+	{
+		const float uv = sqrt(max(length(dx) * length(dy), 1e-12));
+		const float wp = sqrt(max(length(ddx(I.position.xyz)) * length(ddy(I.position.xyz)), 1e-12));
+		const float world_per_uv = wp / uv;
+		const float d = saturate(1.0 - hitBound) * scale * fade * world_per_uv;
+		dg_pom_depth = min(d / max(eye.z * 0.65 + 0.35, 0.35), 0.25);
+	}
 #if defined(USE_TDETAIL)
 	I.tcdbump = hit * DG_DT(dt_params);
+#endif
+
+#ifdef DG_VELOCITY
+	// net997 (шаг 2): самозатенение - из точки попадания луч к солнцу над картой высот (касательное пространство);
+	// мягко: заслон тем сильнее, чем выше рельеф над лучом и чем ближе к точке (Tatarchuk). Доля солнца -> velocity.w
+	// (G-буфер), её умножает проход солнца (accum_sun_near/far). dg_pom.w - сила (r_pom_shadow, 0 - выкл.)
+	if (dg_pom.w * dg_pom_mat.y > 0.0)	// net1013: тень - и по классу материала
+	{
+		float3 Lt = mul(float3x3(I.M1.x, I.M2.x, I.M3.x,
+								 I.M1.y, I.M2.y, I.M3.y,
+								 I.M1.z, I.M2.z, I.M3.z), -mul(m_V, float4(L_sun_dir_w, 0.0))); // к солнцу, вид -> касательное
+		Lt = normalize(Lt);
+		if (Lt.z > 0.02)
+		{
+			const float hh = s_bumpX.SampleGrad(smp_base, hit, dx, dy).a;
+			const float2 vL = Lt.xy / max(Lt.z * 0.65 + 0.35, 0.35) * scale * fade;
+			const int sn = quality >= 2.5 ? 16 : (quality >= 1.5 ? 12 : 8);
+			float occ = 0.0;
+			[loop] for (int j = 1; j <= sn; ++j)
+			{
+				const float t = float(j) / float(sn);
+				const float ray = hh + t * (1.0 - hh);
+				const float hs = s_bumpX.SampleGrad(smp_base, hit + vL * (t * (1.0 - hh)), dx, dy).a;
+				occ = max(occ, (hs - ray) * (1.0 - t) * 8.0);
+			}
+			const float lit = 1.0 - saturate(occ * dg_pom.w * dg_pom_mat.y) * fade;
+			dg_pom_sun_w = 0.5 + 0.5 * lit;
+		}
+	}
 #endif
 }
 

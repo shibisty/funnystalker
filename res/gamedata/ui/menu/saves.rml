@@ -4,18 +4,18 @@
     <link type="text/rcss" href="/base.rcss"/>
     <link type="text/rcss" href="menu.rcss"/>
     <style>
-        .win { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 1200dp; height: 760dp;
-               display: flex; flex-direction: column; background-color: #121410f2; border: 1dp #4d5144; border-radius: 6dp; padding: 18dp 24dp; }
-        h1 { color: #f2c14e; margin-bottom: 12dp; }
-        .body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: row; }
-        .list { flex: 0 0 560dp; overflow-y: auto; border: 1dp #3d4035; background-color: #00000055; }
+        /* net996: на левой половине экрана (.halfpane, menu.rcss): сверху снимок и сведения, ниже - список */
+        .win { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+        .body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+        .list { flex: 1 1 0; min-height: 0; overflow-y: auto; border: 1dp #3d4035; background-color: #00000055; margin-top: 12dp; }
         .row { display: flex; flex-direction: row; padding: 7dp 10dp; cursor: pointer; tab-index: auto; nav: auto; }
         .row:hover, .row:focus-visible { background-color: #ffffff0a; }
         .row.sel { background-color: #f2c14e22; color: #f2c14e; }
         .row .n { flex: 1 1 0; min-width: 0; word-break: break-word; }
         .row .t { flex: 0 0 140dp; text-align: right; color: #8a877e; font-size: 14dp; }
-        .side { flex: 1 1 0; min-width: 0; padding-left: 20dp; }
-        .shot { width: 100%; height: 330dp; background-color: #00000066; }
+        .side { flex: 0 0 auto; display: flex; flex-direction: row; }
+        .shot { flex: 0 0 320dp; height: 180dp; background-color: #00000066; margin-right: 18dp; }
+        .side .info { flex: 1 1 0; min-width: 0; }
         .shot img { width: 100%; height: 100%; }
         .facts { margin-top: 12dp; line-height: 26dp; }
         .facts span { color: #8a877e; display: inline-block; width: 150dp; }
@@ -53,26 +53,23 @@
                 setTimeout(() => ui.game.act('saves.refresh'), 1500); // запись идёт в фоне
             },
             cancel() { sv.confirm = ''; },
-            close() { document.close(); },
+            close() { if (window.menuSub) window.menuSub(''); document.close(); }, // net996: назад в меню
         });
         ui.game.act('saves.refresh');
         window.sv = sv;
     </script>
 </head>
-<body data-escape="if (sv.confirm) sv.confirm = ''; else document.close();">
-    <div class="backdrop"></div>
+<body data-escape="if (sv.confirm) sv.confirm = ''; else sv.close();">
+    <div class="halfpane"><div class="fade"></div>
     <div class="win" data-model="saves">
-        <h1>{{mode == 'save' ? 'Сохранить игру' : 'Загрузить игру'}}</h1>
+        <div class="pagehead">
+            <button class="back" data-event-click="close()">‹ Назад</button>
+            <span class="crumb"><span class="cur">{{mode == 'save' ? 'Сохранить игру' : 'Загрузить игру'}}</span></span>
+        </div>
         <div class="body">
-            <div class="list">
-                <div class="row" data-for="s : list" data-class-sel="s.name == sel" data-event-click="pick(s.name)"
-                     data-event-dblclick="quick(s.name)">
-                    <span class="n">{{s.name}}</span><span class="t">{{s.time}}</span>
-                </div>
-                <div class="empty" data-if="list.size == 0">Сохранений нет</div>
-            </div>
             <div class="side">
                 <div class="shot"><img data-if="shot != ''" data-attr-src="shot"/></div>
+                <div class="info">
                 <div class="facts" data-if="sel != '' &amp;&amp; info.name == sel">
                     <div data-if="info.valid"><span>Локация</span>{{info.level}}</div>
                     <div data-if="info.valid"><span>Время в игре</span>{{info.game_time}}</div>
@@ -86,6 +83,14 @@
                     <button data-event-click="save()">Да</button> <button data-event-click="cancel()">Нет</button></div>
                 <div class="confirm" data-if="confirm == 'delete'">Удалить «{{sel}}»?
                     <button class="danger" data-event-click="del()">Удалить</button> <button data-event-click="cancel()">Нет</button></div>
+                </div>
+            </div>
+            <div class="list">
+                <div class="row" data-for="s : list" data-class-sel="s.name == sel" data-event-click="pick(s.name)"
+                     data-event-dblclick="quick(s.name)">
+                    <span class="n">{{s.name}}</span><span class="t">{{s.time}}</span>
+                </div>
+                <div class="empty" data-if="list.size == 0">Сохранений нет</div>
             </div>
         </div>
         <div class="bar">
@@ -95,6 +100,7 @@
             <button data-event-click="close()">Закрыть</button>
             <div class="status">{{status}}</div>
         </div>
+    </div>
     </div>
 </body>
 </rml>

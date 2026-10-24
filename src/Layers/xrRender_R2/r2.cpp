@@ -83,9 +83,27 @@ static class cl_dg_pom : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, float(ps_r_pom_quality), ps_r_pom_scale, ps_r_pom_distance, 0.f);
+        cmd_list.set_c(C, float(ps_r_pom_quality), ps_r_pom_scale,
+            ps_r_pom_depth ? ps_r_pom_distance : -ps_r_pom_distance, ps_r_pom_shadow); // net997: w; net1003: знак z - смещение глубины
     }
 } binder_dg_pom;
+
+// net1009 (dg_plan §3.20, шаг 4): параллакс земли (shaders/dg/deffer_impl_flat.ps): x глубина рельефа, м (0 - выкл.),
+// y дальность, м (знак - смещение глубины, как у dg_pom.z), z качество (r_pom_quality), w самозатенение (r_pom_shadow)
+static class cl_dg_terrain_pom : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_r_pom_terrain, ps_r_pom_depth ? ps_r_pom_terrain_dist : -ps_r_pom_terrain_dist,
+            float(ps_r_pom_quality), ps_r_pom_shadow);
+    }
+} binder_dg_terrain_pom;
+
+// net1013: параллакс по материалам - по умолчанию (проход без своего обработчика) множители 1
+static class cl_dg_pom_mat_default : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, 1.f, 1.f, 7.f, 0.f); }
+} binder_dg_pom_mat_default;
 
 #if defined(USE_DX11)
 static class cl_LOD : public R_constant_setup
@@ -516,6 +534,17 @@ static class cl_dg_terrain2 : public R_constant_setup
     }
 } binder_dg_terrain2;
 
+// net1011 (dg_plan §3.20, шаг 5): x - доля карт высот (альфа bump#) в смешивании слоёв земли вместо яркости (0 - как
+// net705), y - вода в швах при дожде (сила), z - высота уровня воды (доля глубины рельефа), w - запас
+static class cl_dg_terrain3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_dg_terrain_hmap, 0.f, 1.f), std::clamp(ps_dg_terrain_seams_wet, 0.f, 2.f),
+            std::clamp(ps_dg_terrain_seams_level, 0.f, 1.f), 0.f);
+    }
+} binder_dg_terrain3;
+
 // net706 (I1): комнаты за окнами - x сила, y отладка; net708 (I2): z доля комнат со светом (dg_interior_lights,
 // 0 - мёртвый город), w свечение = ночь x dg_interior_glow; ночь - по яркости солнца/луны погоды (ночью - луна, тусклая)
 static class cl_dg_interior : public R_constant_setup
@@ -885,6 +914,8 @@ void CRender::create()
     // constants
     Resources->RegisterConstantSetup("parallax", &binder_parallax);
     Resources->RegisterConstantSetup("dg_pom", &binder_dg_pom); // net825
+    Resources->RegisterConstantSetup("dg_terrain_pom", &binder_dg_terrain_pom); // net1009
+    Resources->RegisterConstantSetup("dg_pom_mat", &binder_dg_pom_mat_default); // net1013
     Resources->RegisterConstantSetup("water_intensity", &binder_water_intensity);
     Resources->RegisterConstantSetup("sun_shafts_intensity", &binder_sun_shafts_intensity);
 #ifdef XR_RENDER_DG
@@ -933,6 +964,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_v2w", &binder_dg_v2w);
     Resources->RegisterConstantSetup("dg_terrain", &binder_dg_terrain); // net705
     Resources->RegisterConstantSetup("dg_terrain2", &binder_dg_terrain2); // net909
+    Resources->RegisterConstantSetup("dg_terrain3", &binder_dg_terrain3); // net1011
     Resources->RegisterConstantSetup("dg_interior", &binder_dg_interior); // net706
     Resources->RegisterConstantSetup("dg_interior2", &binder_dg_interior2); // net710
     Resources->RegisterConstantSetup("dg_interior3", &binder_dg_interior3); // net712
@@ -1398,7 +1430,7 @@ void CRender::OnCameraUpdated()
     // Frustum
     ViewBase.CreateFromMatrix(RHost().View().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
-    if (RHost().MainMenuActiveOrLevelNotExist())
+    if ((!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering()) /* net1004: мир под новым меню рисуется */)
         return;
 
     // Кадр, который не дойдёт до рендера (устройство потеряно, окно ещё не
@@ -1443,7 +1475,7 @@ void CRender::OnFrame()
         switch_pipeline();
 #endif
 
-    if (RHost().MainMenuActiveOrLevelNotExist())
+    if ((!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering()) /* net1004: мир под новым меню рисуется */)
         return;
 }
 

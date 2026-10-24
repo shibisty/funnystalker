@@ -164,7 +164,10 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
 {
 #ifdef XR_PLATFORM_WINDOWS // because Windows default Message box is fancy
     HWND hwnd = nullptr;
-    if (windowHandler)
+    // net1007: в SDK (движок в чужом окне, s_installedProcessWideHandlers == false) окно движка - дочернее окну Qt;
+    // окно ошибки с таким владельцем цепляет очередь ввода потока интерфейса, а тот ждёт движок у ворот - кнопки не
+    // нажимались, SDK приходилось снимать. Без владельца - окно своё, «Отмена» доходит до фильтра xrSdk (выход)
+    if (windowHandler && s_installedProcessWideHandlers)
         hwnd = static_cast<HWND>(windowHandler->GetApplicationWindowHandle());
 
     if (simpleMode)

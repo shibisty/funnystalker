@@ -1,0 +1,19 @@
+; net1010 (doc/dg_plan.md 3.20, шаг 4б): зоны параллакса земли - класс детального сло€ по имени текстуры.
+; [classes]: подстрока имени детальной текстуры = класс; перва€ подход€ща€ строка; нет совпадени€ - ground.
+;  лассы: ground (грунт, песок, трава), asphalt (асфальт, плиты), stone (галька, камни, трещины), other.
+; √лубина класса = r_pom_terrain x множитель класса (консоль/настройки, на лету):
+;   r_pom_t_ground 1, r_pom_t_asphalt 0.35, r_pom_t_stone 1.5, r_pom_t_other 1
+; ѕравка файла - при следующей загрузке уровн€ (шейдеры земли собираютс€ при загрузке).
+[classes]
+detail_grnd_asphalt = asphalt
+detail_grnd_plates  = asphalt
+detail_bitum        = asphalt
+detail_beton        = asphalt
+detail_grnd_pebbles = stone
+detail_grnd_cracked = stone
+detail_rocks        = stone
+detail_grnd_earth   = ground
+detail_grnd_sand    = ground
+detail_grnd_grass   = ground
+detail_grnd_leaves  = ground
+detail_grnd_yantar  = other

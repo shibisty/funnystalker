@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <filesystem> // net1006
 #include "r2.h"
 #include "Layers/xrRender/ShaderResourceTraits.h"
 #include "xrCore/FileCRC32.h"
@@ -362,6 +363,15 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(RImplementation.o.oldshadowcascades, "DG_SUN_OLD", "1");
     // net467: G-буфер 2 (common_samplers.h, common_functions.h)
     appendShaderOption(RImplementation.o.dg_gbuffer, "DG_GBUFFER2", "1");
+    // net997: самозатенение POM - солнце читает velocity.w (цель векторов есть только без MSAA)
+    appendShaderOption(!RImplementation.o.msaa, "DG_POM_SHADOW", "1");
+    // net1008: ревизия кэша шейдеров - кэш сверяет CRC только главного файла, правки include (hmodel.h, sload.h) его не
+    // сбрасывают. Поднять номер при правке общих include - кэш соберётся заново, без чистки папок на ходу
+    {
+        static constexpr cpcstr cache_rev = "1013"; // net1013: sload.h - dg_pom_mat
+        options.add("DG_CACHE_REV", cache_rev);
+        sh_name.append(cache_rev);
+    }
     }
 #endif
 
@@ -665,7 +675,10 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     }
 #endif
 
-    if (FS.exist(file_name))
+    // net1006: список файлов FS снят при запуске - кэш, убранный/удалённый на ходу (очистка кэша при правке include),
+    // он считал существующим, и r_open падал (FileDownload). Проверка на диске - и мимо кэша, если файла нет
+    std::error_code cache_ec;
+    if (FS.exist(file_name) && std::filesystem::exists(file_name, cache_ec))
     {
         IReader* file = FS.r_open(file_name);
         if (file->length() > 4)
@@ -703,11 +716,26 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         std::string errors;
         const bool dxc = dg::dxc_mode();
         bool dx9compatibility = false;
-        const bool ok = dxc ?
+        bool ok = dxc ?
             dg::compile_dxc(static_cast<const char*>(fs->pointer()), fs->length(), pFunctionName, pTarget, macros,
                 dxc_read_include, nullptr, &code, errors) :
             dg::compile_fxc(static_cast<const char*>(fs->pointer()), fs->length(), pFunctionName, pTarget, macros,
                 dxc_read_include, nullptr, Flags, &code, errors, dx9compatibility);
+        // net1007: DXC не собрал (старый синтаксис исходников R3 - texture2D, эффекты) - повтор через fxc, а не вылет
+        // (классический конвейер r_pipeline 0 на SSAO HBAO); в лог - обе причины
+        if (!ok && dxc)
+        {
+            const char* e = strstr(errors.c_str(), "error");
+            Msg("! dg: DXC compile failed %s: %.400s - retry with fxc", file_name, e ? e : errors.c_str());
+            std::vector<unsigned char> code_fxc;
+            std::string errors_fxc;
+            ok = dg::compile_fxc(static_cast<const char*>(fs->pointer()), fs->length(), pFunctionName, pTarget, macros,
+                dxc_read_include, nullptr, Flags, &code_fxc, errors_fxc, dx9compatibility);
+            if (ok)
+                code.swap(code_fxc);
+            else
+                errors += "\n[fxc] " + errors_fxc;
+        }
         if (ok)
         {
             IWriter* file = FS.w_open(file_name);

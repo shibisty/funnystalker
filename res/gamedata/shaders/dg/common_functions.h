@@ -58,6 +58,11 @@ uniform float4 dg_foliage2;
 // z наименьшая шероховатость, w сила блика
 uniform float4 dg_skin;
 uniform float4 dg_skin2;	// net489: x - разница каналов обёртки (рассеяние красного)
+// net706/708: комнаты за окнами - x сила, y отладка, z доля комнат со светом (0 - мёртвый город), w свечение ночью
+// (ночь x яркость; сведение прибавляет альбедо x w там, где бит 15 rt_Normal.w)
+uniform float4 dg_interior;
+uniform float4 dg_interior2;	// net710: x отступ стен от окна, y пол ниже низа окна, z потолок выше верха, w глубина (м)
+uniform float4 dg_interior3;	// net712: x доля штор/тюля/жалюзи (0 - нет), y доля мебели (0 - нет)
 // net483: мокрое (дождь) - x сила (dg_ssr_wet: шероховатость к 0,05), y усиление доли отражения (dg_ssr_wet_boost)
 uniform float4 dg_wet;
 // net607: x - режим показа слагаемых освещения (dg_light_debug); net608: y - мип куба для окружающего (dg_ambient_lod)
@@ -259,13 +264,17 @@ float3 gbuf_unpack_normal( float2 e )
 	n.y += n.y >= 0.0 ? -t : t;
 	return normalize( n );
 }
-float gbuf_pack_hemi_mtl( float hemi, float mtl, float foliage = 0, float skin = 0 )
+float gbuf_pack_hemi_mtl( float hemi, float mtl, float foliage = 0, float skin = 0, float glow = 0 )
 {
 	uint pm = uint( ( mtl / 1.333333333 ) * 31.0 ) & 31u;
-	// net484: бит 13 - листва (биты 13-15 были свободны); net486: бит 14 - кожа
+	// net484: бит 13 - листва (биты 13-15 были свободны); net486: бит 14 - кожа; net708: бит 15 - свечение (окна)
 	uint packed = uint( saturate( hemi ) * 255.9 ) | ( pm << 8 ) | ( foliage > 0.5 ? ( 1u << 13 ) : 0u )
-		| ( skin > 0.5 ? ( 1u << 14 ) : 0u );
+		| ( skin > 0.5 ? ( 1u << 14 ) : 0u ) | ( glow > 0.5 ? ( 1u << 15 ) : 0u );
 	return float( packed ) / 65535.0;
+}
+float gbuf_unpack_glow( float v )
+{
+	return float( ( uint( v * 65535.0 + 0.5 ) >> 15 ) & 1u );
 }
 float gbuf_unpack_foliage( float v )
 {
@@ -342,9 +351,25 @@ float gbuf_unpack_mtl( float mtl_hemi )
 // net439 (DG): смещение точки за кадр (вид) - ставит пиксельный шейдер (DG_DISP) до pack_gbuffer; не ставил - 0
 static float3 dg_disp = 0;
 #define DG_DISP(I) dg_disp = (I).disp
+// net997 (dg_plan §3.20 шаг 2): самозатенение POM - доля солнца точки в velocity.w: 1 - как всегда (нет рельефа),
+// 0,5..1 - пишет POM (0,5 - рельеф целиком закрывает солнце); 0 - цель не писалась (очищена) - солнцу «нет сведений»
+static float dg_pom_sun_w = 1.0;
 #else
 #define DG_DISP(I)
 #endif
+
+#include "dg_surface.h"	// net703: ступень 4 «Поверхности»
+
+// net708: свечение точки (окно с огнём ночью) - ставит пиксельный шейдер до pack_gbuffer (бит 15 rt_Normal.w)
+static float dg_glow_out = 0;
+
+// net947 (FP4.4, восстановлено net998): порог дизеринга по лучу точки (вид) - у сетки дерева и импостора на одном
+// пикселе одинаков (точки на одном луче: одно xy/z); interleaved gradient noise по направлению луча
+float dg_fp4_noise( float3 pv )
+{
+	const float2 p = pv.xy / max( abs( pv.z ), 1e-3 ) * 1024.0;
+	return frac( 52.9829189 * frac( dot( floor( p ), float2( 0.06711056, 0.00583715 ) ) ) );
+}
 
 #ifndef EXTEND_F_DEFFER
 f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col )
@@ -365,6 +390,14 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 	// net484: hemi > 1,5 - метка вершинного шейдера дерева/травы (DG_FOLIAGE_HEMI); листва - только с альфа-тестом
 	float	dg_h	= norm.w;
 	float	dg_fol	= 0;
+	// net947 (восстановлено net998): метка доли импостора дерева - DG_FOLIAGE_HEMI(h) = h + 2 + 4 x (1 + q), q = 0..15
+	// (dg_tree_inst.h): снять и уступить точку импостору - сетка остаётся при пороге >= q/15
+	if ( dg_h > 3.5 )
+	{
+		const float k = floor( ( dg_h - 2.0 ) / 4.0 );	// 1 + q
+		dg_h -= 4.0 * k;
+		clip( dg_fp4_noise( pos.xyz ) - ( k - 1.0 ) / 15.0 );
+	}
 	if ( dg_h > 1.5 )
 	{
 		dg_h	-= 2.0;
@@ -372,11 +405,12 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 		dg_fol	= 1;
 #endif
 	}
+	dg_surface_layers( norm.xyz, pos.xyz, dg_h, col );	// net703 (S4.0c): слои поверхности, пока пусто
 	float	dg_skin_f	= 0;
 #ifdef DG_SKIN
 	dg_skin_f	= 1;	// net486: лицо (uber_deffer - по имени текстуры)
 #endif
-	res.Ne			= float4( gbuf_pack_normal( norm.xyz ), saturate( col.w ), gbuf_pack_hemi_mtl( dg_h, pos.w, dg_fol, dg_skin_f ) );
+	res.Ne			= float4( gbuf_pack_normal( norm.xyz ), saturate( col.w ), gbuf_pack_hemi_mtl( dg_h, pos.w, dg_fol, dg_skin_f, dg_glow_out ) );
 	res.C			   = col;
 #else
 	res.position	= float4( gbuf_pack_normal( norm ), pos.z, gbuf_pack_hemi_mtl( norm.w, pos.w ) );
@@ -387,7 +421,7 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
    res.mask = imask;
 #endif
 #ifdef DG_VELOCITY
-	res.velocity	= float4( dg_disp, 1 );
+	res.velocity	= float4( dg_disp, dg_pom_sun_w ); // net997: w - доля солнца после самозатенения POM
 #endif
 
 	return res;
@@ -403,6 +437,8 @@ static float dg_gb_wet = 0;
 static float dg_gb_foliage = 0;
 // net486: кожа точки (бит 14 rt_Normal.w)
 static float dg_gb_skin = 0;
+// net708: свечение точки (бит 15 rt_Normal.w)
+static float dg_gb_glow = 0;
 #endif
 #ifdef GBUFFER_OPTIMIZATION
 gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample )
@@ -437,6 +473,7 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 	dg_gb_wet = saturate( ( dg_gb_gloss - s_normal.Sample( smp_nofilter, tc ).z ) * 2.0 ) * dg_wet.x;
 	dg_gb_foliage = gbuf_unpack_foliage( P.w ) * step( 0.5, dg_foliage.x );
 	dg_gb_skin = gbuf_unpack_skin( P.w ) * step( 0.5, dg_skin.x );
+	dg_gb_glow = gbuf_unpack_glow( P.w );	// net708
 #endif
 
 	// reconstruct N
