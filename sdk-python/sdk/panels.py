@@ -33,6 +33,7 @@ from .docs_panel import DocsPanel
 from .reputation_panel import ReputationPanel
 from .staging_panel import StagingPanel
 from .world_panel import WorldPanel
+from .pom_panel import PomPanel
 from .console_input import ConsoleInput
 
 
@@ -145,6 +146,12 @@ class ResourcesPanel(KeyedTabs, QTabWidget):
         if self.world_panel is not None:
             self._add_tab("World", self.world_panel)
 
+        # net1050 (dg_plan 6г): параллакс-материал под прицелом
+        self.pom_panel = PomPanel(engine) if engine is not None else None
+        if self.pom_panel is not None:
+            self.pom_panel.set_gamedata(gamedata)
+            self._add_tab("Parallax", self.pom_panel)
+
         self.budget_panel = None  # Frame-budget tab removed
 
         if engine is not None:
@@ -188,6 +195,8 @@ class ResourcesPanel(KeyedTabs, QTabWidget):
             self.actor_panel = self.saves_panel = None
 
     def set_root(self, gamedata: Path) -> None:
+        if getattr(self, "pom_panel", None) is not None:
+            self.pom_panel.set_gamedata(gamedata)
         self.model.setRootPath(str(gamedata))
         self.tree.setRootIndex(self.model.index(str(gamedata)))
         self.compat_revert.set_paths(backups.compat_edits(gamedata))
@@ -211,6 +220,8 @@ class ResourcesPanel(KeyedTabs, QTabWidget):
             self.settings_panel.set_engine(engine)
         if self.world_panel is not None:
             self.world_panel.set_engine(engine)
+        if self.pom_panel is not None:
+            self.pom_panel.set_engine(engine)
         # «Документация» сюда не входит намеренно: она читает файлы с диска и
         # про движок не знает вовсе.
         for panel in (self.light_panel, self.camera_panel, self.staging_panel, self.reputation_panel,

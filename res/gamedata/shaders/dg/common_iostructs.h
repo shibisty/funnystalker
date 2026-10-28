@@ -381,6 +381,10 @@ struct v2p_bumped
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)
 #endif
+#ifdef DG_POM_TESS
+	float	dg_tres	: TEXCOORD9;	// net1025: доля рельефа от геометрии тесселяции (0..1) - POM берёт остаток
+	float3	dg_wpos	: TEXCOORD10;	// net1041: точка в мире - дальность тесселяции от камеры и в проходе теней (вид - источника)
+#endif
 	float4	hpos	: SV_Position;
 };
 
@@ -406,6 +410,10 @@ struct p_bumped
 #endif
 #ifdef DG_VELOCITY
 	float3	disp	: TEXCOORD7;	// net439 (DG): смещение точки за кадр, вид (векторы движения)
+#endif
+#ifdef DG_POM_TESS
+	float	dg_tres	: TEXCOORD9;	// net1025: доля рельефа от геометрии тесселяции (0..1) - POM берёт остаток
+	float3	dg_wpos	: TEXCOORD10;	// net1041: точка в мире - дальность тесселяции от камеры и в проходе теней (вид - источника)
 #endif
 };
 ////////////////////////////////////////////////////////////////

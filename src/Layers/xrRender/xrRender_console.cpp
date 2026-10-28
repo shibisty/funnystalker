@@ -232,6 +232,32 @@ float ps_r_pom_distance = 30.f;
 float ps_r_pom_shadow = 1.f; // net997: самозатенение POM (сила; 0 - выкл.)
 int ps_r_pom_all = 1; // net1000: POM на всех материалах с bump#, не только помеченных в .thm
 int ps_r_pom_depth = 1; // net1003: смещение глубины POM (позиция G-буфера - в точку попадания)
+int ps_r_pom_method = 3; // net1015: метод параллакса (0 крутой ЗП, 1 offset-limited, 2 POM, 3 POM + секущие, 4 relief, 5/6 конусы)
+float ps_r_pom_shadow_soft = 0.6f; // net1015: мягкость тени рельефа по расстоянию (0 - как net997)
+float ps_r_pom_lod_near = 6.f, ps_r_pom_lod_mid = 18.f, ps_r_pom_lod_band = 0.15f; // net1016: ступени параллакса по дальности
+// net1017: тесселяция со смещением вблизи (статика с крутым параллаксом): вкл., дальность, наибольший множитель ребра,
+// целевая длина ребра (доля расстояния)
+int ps_r_tess_phong_static = 0; // net1052: Phong на статике (круглые предметы): перезагрузка уровня
+int ps_r_tess_phong = 0, ps_r_tess_chars = 0, ps_r_tess_trees = 0; // net1044 (T3-T5): смена - перезагрузка уровня
+float ps_r_tess_phong_alpha = 0.6f, ps_r_tess_phong_dist = 8.f, ps_r_tess_phong_max = 10.f, ps_r_tess_phong_bend = 6.f,
+    ps_r_tess_phong_edge = 0.25f, ps_r_tess_phong_hard = 0.f; // net1044; net1056: max 10, bend 6; hard 0 (net1057: порог по грани давал трещины у труб)
+int ps_r_pom_t_tess = 0; // net1043: тесселяция земли (детальные слои вблизи); смена - перезагрузка уровня
+float ps_r_pom_t_tess_dist = 12.f, ps_r_pom_t_tess_depth = 0.08f, ps_r_pom_t_tess_bias = 0.5f; // net1043
+int ps_r_pom_tess_models = 0; // net1042: тесселяция и моделям с крутым параллаксом без опции шейдера
+int ps_r_pom_tess = 0; // net1020: по умолчанию выкл. - объекты с тесселяцией в DG пропадали (разбор)
+float ps_r_pom_tess_budget = 0.f; // net1054 (T6): бюджет патчей с тесселяцией за кадр (0 - без предела)
+volatile int ps_r_gb_seen = 0; // net1062: в кадре есть прозрачный проход стеклоблока - снимок сцены нужен (сбрасывает кадр сборки)
+float ps_r_gb_refl = 0.35f; // net1070: сила отражения неба на стеклоблоке (Френель умножается на это)
+int ps_r_gb_dbg = 0; // net1063: отладка прохода стеклоблока (1 сцена без сдвига, 2 небо, 3 только преломление, 4 uv, 5 глубина, 6 нормаль, 7 зелёный)
+int ps_r_gb_fwd = 1; // net1062 (GB2): стеклоблоки - прозрачный проход со сквозным видом (применяется при пересоздании шейдеров)
+float ps_r_pom_tess_maxm = 0.05f; // net1059: предел геометрического смещения тесселяции, м (0 - без предела)
+float ps_r_pom_tess_gain = 1.f; // net1050: множитель геометрического смещения тесселяции
+float ps_r_pom_tess_hmin = 1.5f; // net1050: деление от высоты - наименьшее смещение, мм (0 - только от длины ребра)
+float ps_r_pom_tess_fade = 0.15f; // net1024: затухание смещения у рёбер треугольника, м
+float ps_r_pom_tess_pom_cut = 0.7f; // net1025: доля POM, снимаемая там, где рельеф дала геометрия
+int ps_r_pom_tess_filter = 1; // net1024: высота по шагу сетки
+int ps_r_pom_tess_debug = 0; // net1022: 1 - множители 1 без смещения, 2 - множители как есть без смещения
+float ps_r_pom_tess_dist = 8.f, ps_r_pom_tess_max = 64.f, /* net1025: 16 -> 64 - сетка до шага рисунка */ ps_r_pom_tess_edge = 0.02f;
 float ps_r_pom_terrain = 0.06f; // net1009: параллакс земли - глубина рельефа, м (0 - выкл.)
 float ps_r_pom_terrain_dist = 25.f; // net1009: дальность параллакса земли, м
 // net1010: множители глубины параллакса земли по зонам (класс слоя - configs\dg_terrain_relief.ltx)
@@ -240,6 +266,10 @@ float ps_r_pom_t_ground = 1.f, ps_r_pom_t_asphalt = 0.35f, ps_r_pom_t_stone = 1.
 // стекло, прочее; класс - configs\dg_pom_materials.ltx)
 float ps_r_pom_m_depth[8] = {1.2f, 0.8f, 0.45f, 0.6f, 0.7f, 0.6f, 0.3f, 1.f};
 float ps_r_pom_m_shadow[8] = {1.2f, 1.f, 0.6f, 0.8f, 0.8f, 0.8f, 0.f, 1.f};
+float ps_r_pom_m_dist[8] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f}; // net1017: множитель дальности и ступеней класса
+// net1049 (§3.20 шаг 7б): метод класса (-1 - общий r_pom_method): кладка и плитка - конусы, металл и стекло - один шаг
+int ps_r_pom_m_method[8] = {5, -1, 1, 5, -1, -1, 1, -1};
+int ps_r_pom_auto = 1; // net1049 (6д): глубина по исходному диапазону высот карты (configs\dg_pom_auto.ltx)
 float ps_r2_df_parallax_range = 75.f;
 float ps_r2_tonemap_middlegray = 1.f; // r2-only
 float ps_r2_tonemap_adaptation = 1.f; // r2-only
@@ -334,6 +364,21 @@ int ps_dg_ssr_steps = 24;
 float ps_dg_ssr_thick = 0.5f; // м, толщина заслона
 int ps_dg_ssr_debug = 0; // net479: 1 маска, 2 цвет отражения, 3 блеск
 float ps_dg_ssr_gloss = 4.f; // net481: множитель блеска для шероховатости SSR (net482: 4 - по прогону)
+float ps_dg_wet_rough = 0.3f; // net1034: 0,45 -> 0,3 (и цель 0,06..0,25)
+float ps_dg_wet_film = 1.f; // net1034: к горизонту - гладь воды над шершавым (Френель воды)
+float ps_dg_skylight_dome = 1.f, ps_dg_skylight_fog = 1.f; // net1035: доля цвета неба на куполе и тумане
+float ps_dg_skylight_refl = 1.f, ps_dg_skylight_light = 0.f; // net1037: на отражениях неба; на свете от неба (0 - как был)
+// net1038: мир по времени суток и погоде - множители (1 - как было) для слотов день, рассвет, закат, ночь,
+// пасмурно, дождь, туман, гроза. Небо: голубизна (Рэлей), дымка (Ми), тон ЗП. Туман: плотность, высота слоя (спад
+// с высотой /), солнце, свет неба, воздушная перспектива
+float ps_dg_skyw[8][3] = {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
+float ps_dg_fogw[8][5] = {{1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}};
+int ps_dg_skylight = 1; // net1034/1037: цвет неба по времени суток и погоде (dg_skylight_<слот>_<r|g|b|i|s|a>)
+// [слот][r, g, b, сила, насыщенность, замена цвета]: день, рассвет, закат, ночь (по высоте солнца), пасмурно, дождь,
+// туман, гроза. Замена 0 - цвет как был (оттенок не действует)
+float ps_dg_skylight_v[8][6] = {{1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0},
+    {1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 0}};
 float ps_dg_ssr_wet = 1.f; // net482: мокрое от дождя - гладкое (0 - не учитывать)
 int ps_dg_ssr_hiz = 1; // net604: SSR по пирамиде Hi-Z (0 - равные шаги, как было)
 float ps_dg_sun_soft = 3.f; // net605: мягкость края тени солнца (x угловой размер солнца), 0 - прежний PCF
@@ -514,7 +559,11 @@ float ps_dg_probe_fade = 1.f; // net636 (net637: 1 с): проявление и 
 int ps_dg_rain_debug = 0; // net619: показ слагаемых мокрого
 int ps_dg_rain_water = 1; // net617: вода и стёкла в карте дождя
 float ps_dg_wet_time = 2.f; // net614: часов игры до высыхания плёнки на солнце (0 - как ЗП: мокро = дождь)
+float ps_dg_cavity = 0.7f; // net1033: впадина рельефа для источников (швы темнее в свете фонаря)
+float ps_dg_wet_relief = 1.f, ps_dg_wet_relief_streaks = 0.6f; // net1026: мокрая кладка по рельефу, подтёки
 float ps_dg_puddles = 0.45f, ps_dg_puddle_size = 4.f; // net614: доля площади под лужами, размер пятен, м
+float ps_dg_puddle_low = 0.8f, ps_dg_puddle_low_radius = 4.f, ps_dg_puddle_low_depth = 0.12f; // net1053: лужи по низинам карты высот земли (сила, радиус сглаживания м, глубина низины м)
+float ps_dg_flow = 0.6f; // net1053: поток по склону террейна (0 - выкл)
 float ps_dg_rain_hemi = 0.4f, ps_dg_rain_hemi_width = 0.2f; // net613: мокро у проёмов по видимости неба (порог, ширина; 0 - выкл)
 float ps_dg_rain_cover = 0.35f; // net596, net598: косой дождь - наклон (tg, 0,35 ~ 20 градусов): под трубой мокро, 0 - как в ЗП // net587: кеш неба по направлениям (облака при повороте - из уже виденного), 0 - выкл
 int ps_dg_clouds_manual = 0;
@@ -618,7 +667,7 @@ Master s_masters[] = {
     DGM_F(ps_dg_ssr, 0), DGM_F(ps_dg_ssr_water, 0), DGM_F(ps_dg_water, 0), DGM_F(ps_dg_sky_mix, 0),
     DGM_F(ps_dg_light_shadow_dist, 0), DGM_F(ps_dg_rain_drops, 0), DGM_F(ps_dg_motes, 0), DGM_F(ps_dg_motes_sun, 0),
     DGM_F(ps_dg_epi, 0), DGM_F(ps_dg_fog_mist, 0), DGM_F(ps_dg_fog_lights, 0), DGM_F(ps_dg_wet_time, 0),
-    DGM_F(ps_dg_puddles, 0), DGM_F(ps_dg_dew, 0), DGM_F(ps_dg_particles_fields, 0), DGM_F(ps_dg_contact, 0), DGM_F(ps_dg_terrain_far, 0),
+    DGM_F(ps_dg_puddles, 0), DGM_F(ps_dg_puddle_low, 0), DGM_F(ps_dg_flow, 0), DGM_F(ps_dg_dew, 0), DGM_F(ps_dg_particles_fields, 0), DGM_F(ps_dg_contact, 0), DGM_F(ps_dg_terrain_far, 0),
 };
 #undef DGM_I
 #undef DGM_F
@@ -752,6 +801,11 @@ float ps_r2_gloss_factor = 4.0f;
 //-----------------------------------------------------------------------
 // Console hooks. The engine owns the commands (Device_renderconsole.cpp);
 // the renderer only publishes data + these callbacks.
+// net1051: объявление вне безымянного пространства имён (внутреннее связывание -> LNK/C4211 «символ не определён»)
+#ifdef XR_RENDER_DG
+bool pom_material_set(pcstr texture, float depth, float shadow, float dist, int method); // uber_deffer.cpp (net1049)
+#endif
+
 namespace
 {
 //AVO: detail draw radius
@@ -1123,6 +1177,36 @@ void stat_motions_action(pcstr /*args*/) { g_pMotionsContainer->dump(); }
 
 void stat_textures_action(pcstr /*args*/) { RImplementation.Resources->_DumpMemoryUsage(); }
 void tex_report_action(pcstr /*args*/) { RImplementation.Resources->_TextureSummary(); } // net932
+// net1017 (dg_plan §3.20, 6г): текстура и класс параллакса под прицелом
+void pom_pick_action(pcstr /*args*/)
+{
+#ifdef XR_RENDER_DG
+    RImplementation.dg_pom_pick();
+#else
+    Msg("! r_pom_pick: DG only");
+#endif
+}
+// net1049 (6г): r_pom_set <текстура> <глубина> <тень> <дальность> [метод] - своя строка текстуры на лету (как [textures]
+// dg_pom_materials.ltx до перезапуска; < 0 - как у класса). Пишет в файл панель SDK «Параллакс: материал под прицелом»
+void pom_set_action(pcstr args)
+{
+#ifdef XR_RENDER_DG
+    string256 tex{};
+    float d = -1.f, s = -1.f, r = -1.f;
+    int m = -1;
+    if (!args || sscanf(args, "%255s %f %f %f %d", tex, &d, &s, &r, &m) < 2)
+    {
+        Msg("~ r_pom_set <texture> <depth> [shadow] [distance] [method]; < 0 - as the class");
+        return;
+    }
+    if (pom_material_set(tex, d, s, r, m))
+        Msg("* r_pom_set: %s = %.2f, %.2f, %.2f, %d", tex, d, s, r, m);
+    else
+        Msg("~ r_pom_set: %s - not used by a loaded shader yet (applies when it loads)", tex);
+#else
+    Msg("! r_pom_set: DG only");
+#endif
+}
 
 #if RENDER != R_R1
 void build_ssa_action(pcstr /*args*/)
@@ -1229,6 +1313,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("stat_motions", stat_motions_action));
     CV.push_back(RenderCVar::A("stat_textures", stat_textures_action));
     CV.push_back(RenderCVar::A("r_tex_report", tex_report_action)); // net932 (RS3.0)
+    CV.push_back(RenderCVar::A("r_pom_pick", pom_pick_action)); // net1017
 #endif
 
     CV.push_back(RenderCVar::F("r__dtex_range", &r__dtex_range, 5, 175));
@@ -1446,6 +1531,59 @@ void xrRender_initconsole()
 #endif
     CV.push_back(RenderCVar::F("dg_ssr_gloss", &ps_dg_ssr_gloss, 0.5f, 8.f)); // net481
     CV.push_back(RenderCVar::F("dg_ssr_wet", &ps_dg_ssr_wet, 0.f, 1.f)); // net482
+    CV.push_back(RenderCVar::F("dg_wet_rough", &ps_dg_wet_rough, 0.f, 1.f)); // net1030
+    CV.push_back(RenderCVar::F("dg_wet_film", &ps_dg_wet_film, 0.f, 2.f)); // net1034
+    CV.push_back(RenderCVar::I("dg_skylight", &ps_dg_skylight, 0, 1)); // net1034
+    CV.push_back(RenderCVar::F("dg_skylight_dome", &ps_dg_skylight_dome, 0.f, 1.f)); // net1035
+    CV.push_back(RenderCVar::F("dg_skylight_fog", &ps_dg_skylight_fog, 0.f, 1.f)); // net1035
+    CV.push_back(RenderCVar::F("dg_skylight_refl", &ps_dg_skylight_refl, 0.f, 1.f)); // net1037
+    {
+        // net1038: небо и туман по времени суток и погоде (имена - постоянные строки)
+        static constexpr pcstr sky_names[8][3] = {
+            "dg_sky_day_ray", "dg_sky_day_haze", "dg_sky_day_tone",
+            "dg_sky_dawn_ray", "dg_sky_dawn_haze", "dg_sky_dawn_tone",
+            "dg_sky_dusk_ray", "dg_sky_dusk_haze", "dg_sky_dusk_tone",
+            "dg_sky_night_ray", "dg_sky_night_haze", "dg_sky_night_tone",
+            "dg_sky_overcast_ray", "dg_sky_overcast_haze", "dg_sky_overcast_tone",
+            "dg_sky_rain_ray", "dg_sky_rain_haze", "dg_sky_rain_tone",
+            "dg_sky_fog_ray", "dg_sky_fog_haze", "dg_sky_fog_tone",
+            "dg_sky_storm_ray", "dg_sky_storm_haze", "dg_sky_storm_tone"};
+        static constexpr pcstr fog_names[8][5] = {
+            "dg_fogw_day_dens", "dg_fogw_day_height", "dg_fogw_day_sun", "dg_fogw_day_amb", "dg_fogw_day_aerial",
+            "dg_fogw_dawn_dens", "dg_fogw_dawn_height", "dg_fogw_dawn_sun", "dg_fogw_dawn_amb", "dg_fogw_dawn_aerial",
+            "dg_fogw_dusk_dens", "dg_fogw_dusk_height", "dg_fogw_dusk_sun", "dg_fogw_dusk_amb", "dg_fogw_dusk_aerial",
+            "dg_fogw_night_dens", "dg_fogw_night_height", "dg_fogw_night_sun", "dg_fogw_night_amb", "dg_fogw_night_aerial",
+            "dg_fogw_overcast_dens", "dg_fogw_overcast_height", "dg_fogw_overcast_sun", "dg_fogw_overcast_amb", "dg_fogw_overcast_aerial",
+            "dg_fogw_rain_dens", "dg_fogw_rain_height", "dg_fogw_rain_sun", "dg_fogw_rain_amb", "dg_fogw_rain_aerial",
+            "dg_fogw_fog_dens", "dg_fogw_fog_height", "dg_fogw_fog_sun", "dg_fogw_fog_amb", "dg_fogw_fog_aerial",
+            "dg_fogw_storm_dens", "dg_fogw_storm_height", "dg_fogw_storm_sun", "dg_fogw_storm_amb", "dg_fogw_storm_aerial"};
+        static constexpr float sky_hi[3] = {4.0f, 8.0f, 4.0f};
+        static constexpr float fog_hi[5] = {10.0f, 4.0f, 4.0f, 4.0f, 4.0f};
+        for (int s = 0; s < 8; ++s)
+        {
+            for (int p = 0; p < 3; ++p)
+                CV.push_back(RenderCVar::F(sky_names[s][p], &ps_dg_skyw[s][p], 0.f, sky_hi[p]));
+            for (int p = 0; p < 5; ++p)
+                CV.push_back(RenderCVar::F(fog_names[s][p], &ps_dg_fogw[s][p], 0.f, fog_hi[p]));
+        }
+    }
+    CV.push_back(RenderCVar::F("dg_skylight_light", &ps_dg_skylight_light, 0.f, 1.f)); // net1037
+    {
+        // net1034/1037: цвет неба - имена постоянными строками (как r_pom_m_*)
+        static constexpr pcstr sky_names[8][6] = {
+            "dg_skylight_day_r", "dg_skylight_day_g", "dg_skylight_day_b", "dg_skylight_day_i", "dg_skylight_day_s", "dg_skylight_day_a",
+            "dg_skylight_dawn_r", "dg_skylight_dawn_g", "dg_skylight_dawn_b", "dg_skylight_dawn_i", "dg_skylight_dawn_s", "dg_skylight_dawn_a",
+            "dg_skylight_dusk_r", "dg_skylight_dusk_g", "dg_skylight_dusk_b", "dg_skylight_dusk_i", "dg_skylight_dusk_s", "dg_skylight_dusk_a",
+            "dg_skylight_night_r", "dg_skylight_night_g", "dg_skylight_night_b", "dg_skylight_night_i", "dg_skylight_night_s", "dg_skylight_night_a",
+            "dg_skylight_overcast_r", "dg_skylight_overcast_g", "dg_skylight_overcast_b", "dg_skylight_overcast_i", "dg_skylight_overcast_s", "dg_skylight_overcast_a",
+            "dg_skylight_rain_r", "dg_skylight_rain_g", "dg_skylight_rain_b", "dg_skylight_rain_i", "dg_skylight_rain_s", "dg_skylight_rain_a",
+            "dg_skylight_fog_r", "dg_skylight_fog_g", "dg_skylight_fog_b", "dg_skylight_fog_i", "dg_skylight_fog_s", "dg_skylight_fog_a",
+            "dg_skylight_storm_r", "dg_skylight_storm_g", "dg_skylight_storm_b", "dg_skylight_storm_i", "dg_skylight_storm_s", "dg_skylight_storm_a"};
+        static constexpr float sky_hi[6] = {2.f, 2.f, 2.f, 4.f, 2.f, 1.f};
+        for (int s = 0; s < 8; ++s)
+            for (int p = 0; p < 6; ++p)
+                CV.push_back(RenderCVar::F(sky_names[s][p], &ps_dg_skylight_v[s][p], 0.f, sky_hi[p]));
+    }
     CV.push_back(RenderCVar::F("dg_ssr_wet_boost", &ps_dg_ssr_wet_boost, 0.f, 10.f)); // net483
     CV.push_back(RenderCVar::F("dg_ssr_glossy", &ps_dg_ssr_glossy, 0.f, 1.f)); // net603
     CV.push_back(RenderCVar::I("dg_ssr_hiz", &ps_dg_ssr_hiz, 0, 1)); // net604
@@ -1650,7 +1788,14 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_curtain_dist", &ps_dg_curtain_dist, 1.f, 40.f)); // net624
     CV.push_back(RenderCVar::I("dg_curtain_steps", &ps_dg_curtain_steps, 4, 64)); // net624
     CV.push_back(RenderCVar::F("dg_puddles", &ps_dg_puddles, 0.f, 1.f)); // net614
+    CV.push_back(RenderCVar::F("dg_wet_relief", &ps_dg_wet_relief, 0.f, 2.f)); // net1026
+    CV.push_back(RenderCVar::F("dg_cavity", &ps_dg_cavity, 0.f, 1.f)); // net1033
+    CV.push_back(RenderCVar::F("dg_wet_relief_streaks", &ps_dg_wet_relief_streaks, 0.f, 2.f)); // net1026
     CV.push_back(RenderCVar::F("dg_puddle_size", &ps_dg_puddle_size, 0.5f, 30.f)); // net614
+    CV.push_back(RenderCVar::F("dg_puddle_low", &ps_dg_puddle_low, 0.f, 1.f)); // net1053
+    CV.push_back(RenderCVar::F("dg_puddle_low_radius", &ps_dg_puddle_low_radius, 1.f, 32.f)); // net1053
+    CV.push_back(RenderCVar::F("dg_puddle_low_depth", &ps_dg_puddle_low_depth, 0.02f, 1.f)); // net1053
+    CV.push_back(RenderCVar::F("dg_flow", &ps_dg_flow, 0.f, 1.f)); // net1053
     CV.push_back(RenderCVar::F("dg_rain_hemi_width", &ps_dg_rain_hemi_width, 0.01f, 1.f)); // net613
     CV.push_back(RenderCVar::F("dg_clouds_pattern", &ps_dg_clouds_pattern, 0.f, 3.f)); // net588
     CV.push_back(RenderCVar::F("dg_clouds_pattern_scale", &ps_dg_clouds_pattern_scale, 0.1f, 5.f)); // net588
@@ -1790,6 +1935,41 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("r_pom_shadow", &ps_r_pom_shadow, 0.f, 3.f)); // net997
     CV.push_back(RenderCVar::I("r_pom_all", &ps_r_pom_all, 0, 1)); // net1000
     CV.push_back(RenderCVar::I("r_pom_depth", &ps_r_pom_depth, 0, 1)); // net1003
+    CV.push_back(RenderCVar::I("r_pom_method", &ps_r_pom_method, 0, 6)); // net1015
+    CV.push_back(RenderCVar::F("r_pom_shadow_soft", &ps_r_pom_shadow_soft, 0.f, 2.f)); // net1015
+    CV.push_back(RenderCVar::F("r_pom_lod_near", &ps_r_pom_lod_near, 0.f, 50.f)); // net1016
+    CV.push_back(RenderCVar::F("r_pom_lod_mid", &ps_r_pom_lod_mid, 0.f, 100.f)); // net1016
+    CV.push_back(RenderCVar::F("r_pom_lod_band", &ps_r_pom_lod_band, 0.01f, 1.f)); // net1016
+    CV.push_back(RenderCVar::I("r_pom_tess", &ps_r_pom_tess, 0, 1));
+    CV.push_back(RenderCVar::I("r_pom_tess_models", &ps_r_pom_tess_models, 0, 2));
+    CV.push_back(RenderCVar::I("r_pom_t_tess", &ps_r_pom_t_tess, 0, 1)); // net1043: смена - перезагрузка уровня
+    CV.push_back(RenderCVar::I("r_tess_phong", &ps_r_tess_phong, 0, 1)); // net1044 (T3): перезагрузка уровня
+    CV.push_back(RenderCVar::I("r_tess_phong_static", &ps_r_tess_phong_static, 0, 1)); // net1052
+    CV.push_back(RenderCVar::I("r_tess_chars", &ps_r_tess_chars, 0, 2)); // net1044 (T4): перезагрузка уровня
+    CV.push_back(RenderCVar::I("r_tess_trees", &ps_r_tess_trees, 0, 3)); // net1044 (T5): перезагрузка уровня
+    CV.push_back(RenderCVar::F("r_tess_phong_alpha", &ps_r_tess_phong_alpha, 0.f, 1.f)); // net1044
+    CV.push_back(RenderCVar::F("r_tess_phong_dist", &ps_r_tess_phong_dist, 0.5f, 40.f)); // net1044
+    CV.push_back(RenderCVar::F("r_tess_phong_max", &ps_r_tess_phong_max, 1.f, 16.f)); // net1044
+    CV.push_back(RenderCVar::F("r_tess_phong_bend", &ps_r_tess_phong_bend, 0.f, 20.f)); // net1044
+    CV.push_back(RenderCVar::F("r_tess_phong_edge", &ps_r_tess_phong_edge, 0.f, 0.33f)); // net1059
+    CV.push_back(RenderCVar::F("r_tess_phong_hard", &ps_r_tess_phong_hard, 0.f, 85.f)); // net1056
+    CV.push_back(RenderCVar::F("r_pom_t_tess_dist", &ps_r_pom_t_tess_dist, 1.f, 60.f)); // net1043
+    CV.push_back(RenderCVar::F("r_pom_t_tess_depth", &ps_r_pom_t_tess_depth, 0.f, 0.5f)); // net1043
+    CV.push_back(RenderCVar::F("r_pom_t_tess_bias", &ps_r_pom_t_tess_bias, 0.f, 1.f)); // net1043 // net1042: смена - перезагрузка уровня // net1017: смена - перезагрузка уровня / vid_restart
+    CV.push_back(RenderCVar::F("r_pom_tess_hmin", &ps_r_pom_tess_hmin, 0.f, 50.f)); // net1050
+    CV.push_back(RenderCVar::F("r_pom_tess_gain", &ps_r_pom_tess_gain, 0.f, 4.f)); // net1050
+    CV.push_back(RenderCVar::F("r_glassblock_refl", &ps_r_gb_refl, 0.f, 1.f)); // net1070
+    CV.push_back(RenderCVar::I("r_glassblock_dbg", &ps_r_gb_dbg, 0, 11)); // net1063, net1065: 8-9, net1066: 10-11
+    CV.push_back(RenderCVar::I("r_glassblock_fwd", &ps_r_gb_fwd, 0, 1)); // net1062 (GB2)
+    CV.push_back(RenderCVar::F("r_pom_tess_maxm", &ps_r_pom_tess_maxm, 0.f, 1.f)); // net1059
+    CV.push_back(RenderCVar::F("r_pom_tess_budget", &ps_r_pom_tess_budget, 0.f, 2000000.f)); // net1054 (T6)
+    CV.push_back(RenderCVar::F("r_pom_tess_fade", &ps_r_pom_tess_fade, 0.f, 2.f)); // net1024
+    CV.push_back(RenderCVar::F("r_pom_tess_pom_cut", &ps_r_pom_tess_pom_cut, 0.f, 1.f)); // net1025
+    CV.push_back(RenderCVar::I("r_pom_tess_filter", &ps_r_pom_tess_filter, 0, 1)); // net1024
+    CV.push_back(RenderCVar::I("r_pom_tess_debug", &ps_r_pom_tess_debug, 0, 2)); // net1022: разбор пропадания
+    CV.push_back(RenderCVar::F("r_pom_tess_dist", &ps_r_pom_tess_dist, 1.f, 40.f)); // net1017
+    CV.push_back(RenderCVar::F("r_pom_tess_max", &ps_r_pom_tess_max, 1.f, 64.f)); // net1017
+    CV.push_back(RenderCVar::F("r_pom_tess_edge", &ps_r_pom_tess_edge, 0.002f, 0.2f)); // net1017
     CV.push_back(RenderCVar::F("r_pom_terrain", &ps_r_pom_terrain, 0.f, 0.3f)); // net1009
     CV.push_back(RenderCVar::F("r_pom_terrain_dist", &ps_r_pom_terrain_dist, 4.f, 80.f)); // net1009
     CV.push_back(RenderCVar::F("r_pom_t_ground", &ps_r_pom_t_ground, 0.f, 3.f)); // net1010
@@ -1802,11 +1982,20 @@ void xrRender_initconsole()
             "r_pom_m_wood", "r_pom_m_plaster", "r_pom_m_glass", "r_pom_m_other"};
         static constexpr pcstr shadow_names[8] = {"r_pom_m_brick_shadow", "r_pom_m_concrete_shadow", "r_pom_m_metal_shadow",
             "r_pom_m_tile_shadow", "r_pom_m_wood_shadow", "r_pom_m_plaster_shadow", "r_pom_m_glass_shadow", "r_pom_m_other_shadow"};
+        static constexpr pcstr dist_names[8] = {"r_pom_m_brick_dist", "r_pom_m_concrete_dist", "r_pom_m_metal_dist",
+            "r_pom_m_tile_dist", "r_pom_m_wood_dist", "r_pom_m_plaster_dist", "r_pom_m_glass_dist", "r_pom_m_other_dist"};
+        static constexpr pcstr method_names[8] = {"r_pom_m_brick_method", "r_pom_m_concrete_method", "r_pom_m_metal_method",
+            "r_pom_m_tile_method", "r_pom_m_wood_method", "r_pom_m_plaster_method", "r_pom_m_glass_method",
+            "r_pom_m_other_method"};
         for (int i = 0; i < 8; ++i)
         {
             CV.push_back(RenderCVar::F(depth_names[i], &ps_r_pom_m_depth[i], 0.f, 3.f));
             CV.push_back(RenderCVar::F(shadow_names[i], &ps_r_pom_m_shadow[i], 0.f, 3.f));
+            CV.push_back(RenderCVar::F(dist_names[i], &ps_r_pom_m_dist[i], 0.25f, 4.f)); // net1017
+            CV.push_back(RenderCVar::I(method_names[i], &ps_r_pom_m_method[i], -1, 6)); // net1049
         }
+        CV.push_back(RenderCVar::I("r_pom_auto", &ps_r_pom_auto, 0, 1)); // net1049
+        CV.push_back(RenderCVar::A("r_pom_set", pom_set_action, false)); // net1049
     }
     //  CMD4(CCC_Float,     "r2_parallax_range",    &ps_r2_df_parallax_range,   5.0f,   175.0f  );
 

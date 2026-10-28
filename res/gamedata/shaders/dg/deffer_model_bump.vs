@@ -17,6 +17,10 @@ v2p_bumped _main( v_model I )
 #ifdef DG_VELOCITY
 	O.disp = 0;	// net439: смещается только с камерой
 #endif
+#ifdef DG_POM_TESS
+	O.dg_tres = 0;	// net1042 (T2): доля смещения - доменный шейдер
+	O.dg_wpos = mul( m_W, w_pos );	// net1042: точка в мире - дальность тесселяции от камеры
+#endif
 	O.hpos 		= mul( m_WVP, w_pos	);
 	float2 	tc 	= I.tc;
 	float3	Pe	= mul( m_WV, w_pos );

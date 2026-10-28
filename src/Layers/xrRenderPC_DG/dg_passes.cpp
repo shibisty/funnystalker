@@ -2289,6 +2289,7 @@ cbuffer DGSsr
     float4 g_p4;     // net483: x - усиление доли отражения на мокром (dg_ssr_wet_boost); net603: y - блеск по GGX (0/1),
                      // z - доля хвоста GGX (меньше - лепесток уже, меньше шума); net604: w - мипов Hi-Z (0 - обычный марш)
     float4 g_p3;     // x, y - шероховатость при блеске 0/1, z - отладка (net479: 1 маска, 2 цвет, 3 блеск), w - множитель блеска (net481)
+    float4 g_p5;     // net1030: x - шероховатость мокрого / сухая (dg_wet_rough)
 };
 Texture2D g_color;
 SamplerState g_color_sampler;
@@ -2375,10 +2376,24 @@ float4 ps_ssr(VSOut i) : SV_Target
     // net481: блеск X-Ray мал (сухой асфальт ~0,1, дождь прибавляет до 0,5) - для SSR растягиваем (dg_ssr_gloss)
     float rough = clamp(lerp(g_p3.x, g_p3.y, saturate(alb.w * g_p3.w)), 0.04, 1.0);
     float4 nw = g_nrm.Load(int3(p, 0));
+    nw.z = floor(round(nw.z * 65535.0) / 256.0) / 255.0; // net1033: z - блеск (старшие 8 бит) + впадина (младшие)
     // net482: мокрое - прибавка дождя к блеску (rt_Color.a после дождя минус rt_Normal.z до него, до 0,5) -
     // плёнка воды гладкая: шероховатость к 0,05
     float wet = saturate((alb.w - nw.z) * 2.0) * g_p2.w;
-    rough = lerp(rough, 0.05, wet);
+    // net1030: мокрое - не зеркало: по сухой шероховатости (блеск до дождя - rt_Normal.z) x dg_wet_rough, не ниже 0,05;
+    // лужа (блеск ~1) - 0,03. Как dg_wet_roughness (common_functions.h)
+    if (wet > 0.0)
+    {
+        // net1034: цель 0,06..0,25 (мокрый асфальт - отражение пятном, не пропадает); к горизонту - гладь воды
+        const float dry = clamp(lerp(g_p3.x, g_p3.y, saturate(nw.z * g_p3.w)), 0.04, 1.0);
+        float target = clamp(dry * g_p5.x, 0.06, 0.25);
+        target = lerp(target, 0.03, saturate((alb.w - 0.97) * 33.0));
+        rough = lerp(dry, target, wet);
+        const float3 Nw = oct_decode(nw.xy);
+        const float3 Vw = normalize(view_pos((float2(p) + 0.5) * g_screen.zw, z));
+        const float gz = 1.0 - saturate(dot(Nw, -Vw));
+        rough = lerp(rough, 0.04, wet * gz * gz * gz * g_p5.y);
+    }
     if (dbg > 3.5) // net482: мокрое серым
         return float4(wet.xxx, 1.0);
     if (rough > g_p.y)
@@ -2744,6 +2759,7 @@ struct SsrConstants
     float p2[4];
     float p4[4]; // net483
     float p3[4];
+    float p5[4]; // net1030
 };
 
 bool ssr_create(IRenderDevice* dev)
@@ -2904,6 +2920,9 @@ bool ssr(const SsrInputs& in)
             c.p4[1] = in.glossy ? 1.f : 0.f; // net603
             c.p4[2] = std::clamp(in.glossy_bias, 0.1f, 1.f);
             c.p4[3] = float(hiz_levels); // net604
+            c.p5[0] = std::clamp(in.wet_rough, 0.f, 1.f); // net1030
+            c.p5[1] = std::clamp(in.wet_film, 0.f, 2.f); // net1034
+            c.p5[2] = c.p5[3] = 0.f;
             std::memcpy(p, &c, sizeof(c));
             ctx->UnmapBuffer(g_ssr.cb, MAP_WRITE);
         }

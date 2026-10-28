@@ -13,9 +13,16 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	//interpolate in screen space
 	//uvw = uvw*input.www/dot(uvw,input.www);
 	
+#ifdef DG_POM_TESS
+	dg_rel_w	= saturate( ( input.dg_rel - 1.0 ) * 2.0 );	// net1056: деление только от Phong - без смещения (доски не выгибать)
+#endif
 	float  minc = min( uvw.x, min( uvw.y, uvw.z ) );
 	// if the vertex is not on an edge of the original triangle
+#ifdef DG_POM_TESS
+	[flatten]if (false)	// net1017: множители рёбер без трещин - сдвиг к рёбрам не нужен
+#else
 	[flatten]if (minc!=0.0f)
+#endif
 	{
 		// if we are at not the centre of the triangle
 		[flatten]if( ((1.0f/3.0f)-minc)> 0.01f )
@@ -55,6 +62,13 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 #ifdef DG_VELOCITY
 	output.disp		= bp[0].disp*w + bp[1].disp*v + bp[2].disp*u;	// net439
 #endif
+#ifdef DG_POM_TESS
+	output.dg_tres	= 0;	// net1025: ниже - доля смещения
+	output.dg_wpos	= bp[0].dg_wpos*w + bp[1].dg_wpos*v + bp[2].dg_wpos*u;	// net1041; net1044 - до Phong
+#endif
+#ifdef DG_GD_BINDLESS
+	output.dg_mat	= bp[0].dg_mat;	// net1020: номер материала патча (у трёх вершин один)
+#endif
 
 #if TESS_PN
 	float3 N[3] =
@@ -74,7 +88,48 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	ComputePatchVertex(P, N, uvw, input.patch, output.position.xyz, Normal);
 #endif
 
-#if TESS_HM
+#ifdef DG_TESS_PHONG
+	// net1044 (dg_plan §3.20б, T3): Phong - точка проецируется на касательные плоскости трёх вершин, смесь по барицентрам;
+	// сила - dg_phong.x, к дальности - затухание (дальше - плоско, как было)
+	{
+		const float3	n0	= normalize( float3( bp[0].M1.z, bp[0].M2.z, bp[0].M3.z ) );
+		const float3	n1	= normalize( float3( bp[1].M1.z, bp[1].M2.z, bp[1].M3.z ) );
+		const float3	n2	= normalize( float3( bp[2].M1.z, bp[2].M2.z, bp[2].M3.z ) );
+		const float3	p	= output.position.xyz;
+		const float3	q0	= p - dot( p - bp[0].position.xyz, n0 ) * n0;
+		const float3	q1	= p - dot( p - bp[1].position.xyz, n1 ) * n1;
+		const float3	q2	= p - dot( p - bp[2].position.xyz, n2 ) * n2;
+		// net1056: вес жёсткости (барицентрами): у коробок с усреднёнными нормалями - 0 (остаются плоскими)
+		const float3	nf	= dg_phong_face( bp[0].position.xyz, bp[1].position.xyz, bp[2].position.xyz );
+		const float		sg	= dg_phong_sgn( nf, n0, n1, n2 );
+		const float		hw	= dg_phong_vw( n0, nf, sg )*w + dg_phong_vw( n1, nf, sg )*v + dg_phong_vw( n2, nf, sg )*u;
+		// net1059: у рёбер исходного треугольника Phong гаснет (шов: копии вершины с разными нормалями двигались порознь - щели)
+		const float		fe	= dg_phong2.z > 0.0 ? smoothstep( 0.0, min( dg_phong2.z, 0.33 ), min( uvw.x, min( uvw.y, uvw.z ) ) ) : 1.0;
+		const float		k	= saturate( dg_phong.x ) * hw * fe * dg_phong_weight( length( output.dg_wpos - eye_position ) );
+		output.position.xyz	= lerp( p, q0*w + q1*v + q2*u, k );
+	}
+#endif
+
+#if defined(DG_POM_TESS) && !defined(DG_TESS_NODISP)
+	// net1017/1024/1025 - смещение по высоте (общее с картой теней, tess.h dg_pom_tess_disp); net1041: дальность - от
+	// камеры по миру (dg_wpos)
+	{
+		output.dg_wpos	= bp[0].dg_wpos*w + bp[1].dg_wpos*v + bp[2].dg_wpos*u;
+		float	share;
+#ifdef DG_TERRAIN_TESS
+		// net1043 (T7): земля - по детальным слоям
+		const float	disp	= dg_terrain_tess_disp( bp[0].position.xyz, bp[1].position.xyz, bp[2].position.xyz,
+			bp[0].tcdbump, bp[1].tcdbump, bp[2].tcdbump, output.tcdh.xy, output.tcdbump, uvw, input.Inside,
+			length( output.dg_wpos - eye_position ), share );
+#else
+		const float	disp	= dg_pom_tess_disp( bp[0].position.xyz, bp[1].position.xyz, bp[2].position.xyz,
+			bp[0].tcdh.xy, bp[1].tcdh.xy, bp[2].tcdh.xy, output.tcdh.xy, uvw, input.Inside,
+			length( output.dg_wpos - eye_position ), share );
+#endif
+		output.position.xyz	+= Normal * disp;
+		output.dg_tres		= share;	// net1025: POM пикселя снимает только эту долю
+	}
+#elif TESS_HM && !defined(DG_POM_TESS)	// net1044: DG_TESS_NODISP - без смещения ЗП
 #	ifdef USE_TDETAIL
 	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, output.tcdbump);
 #	else
@@ -83,8 +138,10 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 #endif
 	
 
+#ifndef DG_POM_TESS
 	[flatten]if( minc==0 )
 		output.position.xyz = triPos;
+#endif
 
 	
 	//output.M1.z = Normal.x;

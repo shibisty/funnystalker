@@ -71,6 +71,9 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_water", "water\\water_SBumpVolume");
         // C.r_dx11Texture		("s_waterFall",	"water\\water_normal");
         C.r_dx11Texture("s_waterFall", "water\\water_flowing_nmap");
+#ifdef XR_RENDER_DG
+        C.r_dx11Texture("s_ground_h", "$user$ground_h"); // net1053: низины для луж
+#endif
 
         C.r_End();
 
@@ -200,6 +203,9 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_water", "water\\water_SBumpVolume");
         // C.r_dx11Texture		("s_waterFall",	"water\\water_normal");
         C.r_dx11Texture("s_waterFall", "water\\water_flowing_nmap");
+#ifdef XR_RENDER_DG
+        C.r_dx11Texture("s_ground_h", "$user$ground_h"); // net1053: низины для луж
+#endif
 
         C.r_End();
 

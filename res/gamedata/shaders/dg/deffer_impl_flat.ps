@@ -1,5 +1,9 @@
 #include "common.h"
 #include "sload.h"
+#include "dg_ground.h"	// net1053
+#if defined(DG_TERRAIN_TESS) && !(defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX))
+uniform float4 dg_pom_tess2;	// net1045: sload.h объявляет её только с крутым параллаксом
+#endif
 
 #define	USE_4_DETAIL
 
@@ -37,7 +41,11 @@ Texture2D	s_dn_aX;
 uniform float4	dg_terrain_pom;
 // net1010: множитель глубины каждого слоя по его зоне (асфальт, грунт, камень - configs\dg_terrain_relief.ltx, r_pom_t_*)
 uniform float4	dg_terrain_cls;
-static float4	dg_tkn = 1.0;	// множители слоёв, делённые на наибольший у точки
+static float4	dg_tkn = 1.0;
+// net1016: ступени по дальности (как у стен, sload.h): x/y - границы точной ступени и POM (м, для r_pom_distance), z полоса,
+// w 1 / r_pom_distance - у земли границы в той же доле её дальности; dg_pom_mat.w - мягкость тени (r_pom_shadow_soft)
+uniform float4	dg_pom_lod;
+uniform float4	dg_pom_mat;	// множители слоёв, делённые на наибольший у точки
 float dg_terrain_h( float2 uv, float4 w, float2 gx, float2 gy )
 {
 	const float4	h	= float4( s_dn_rX.SampleGrad( smp_base, uv, gx, gy ).a, s_dn_gX.SampleGrad( smp_base, uv, gx, gy ).a,
@@ -75,16 +83,30 @@ float2 dg_terrain_parallax( inout p_bumped I, float4 w, float side )
 		return tc0;
 	float3	eye	= mul( float3x3( I.M1.x, I.M2.x, I.M3.x, I.M1.y, I.M2.y, I.M3.y, I.M1.z, I.M2.z, I.M3.z ), -I.position.xyz );
 	eye	= normalize( eye );
-	const float		scale	= depth_m / max( wpu, 1e-4 ) * fade;	// глубина в единицах координат деталей
+	float		scale	= depth_m / max( wpu, 1e-4 ) * fade;	// глубина в единицах координат деталей
+#ifdef DG_TERRAIN_TESS
+	scale	*= 1.0 - saturate( I.dg_tres ) * dg_pom_tess2.z;	// net1043 (T7): рельеф, данный геометрией, POM не дублирует
+#endif
 	const float2	vDelta	= -eye.xy / max( eye.z * 0.65 + 0.35, 0.35 ) * scale;
 	const float		q	= dg_terrain_pom.z;
+	// net1016: ступени - вблизи POM + секущие, дальше POM, к краю - один шаг (offset-limited), полосы перехода
+	const float		nb		= max( dg_pom_lod.z, 0.01 );
+	const float		kd		= far_m * dg_pom_lod.w;
+	const float		lNear	= dg_pom_lod.x * kd, lMid = max( dg_pom_lod.y, dg_pom_lod.x ) * kd;
+	const float		wNear	= saturate( ( lNear * ( 1.0 + 0.5 * nb ) - dist ) / max( lNear * nb, 0.01 ) ) * saturate( 2.5 - lod );
+	const float		wMarch	= saturate( ( lMid * ( 1.0 + 0.5 * nb ) - dist ) / max( lMid * nb, 0.01 ) );
+	const float		h0		= dg_terrain_h( tc0, w, gx, gy );
+	float2	hit			= tc0 - eye.xy * scale * ( 1.0 - h0 );
+	float	hitBound	= h0;
+	[branch] if ( wMarch > 0.0 )
+	{
 	const float		maxS	= q >= 2.5 ? 32.0 : ( q >= 1.5 ? 20.0 : 12.0 );
 	const float		minS	= q >= 2.5 ? 10.0 : ( q >= 1.5 ? 6.0 : 4.0 );
 	const float		steps	= clamp( round( lerp( maxS, minS, saturate( eye.z ) ) * lerp( 0.5, 1.0, fade ) ), 4.0, 32.0 );
 	const float		stepSize	= 1.0 / steps;
 	const float2	tcStep	= vDelta * stepSize;
 	float2	tc = tc0, prevTc = tc0;
-	float	bound = 1.0, h = dg_terrain_h( tc, w, gx, gy ), prevH = h;
+	float	bound = 1.0, h = h0, prevH = h;
 	[loop] for ( int i = 0; i < 32; ++i )
 	{
 		if ( h >= bound || i >= (int)steps )
@@ -94,11 +116,30 @@ float2 dg_terrain_parallax( inout p_bumped I, float4 w, float side )
 		bound -= stepSize;
 		h = dg_terrain_h( tc, w, gx, gy );
 	}
-	const float	prevBound	= bound + stepSize;
-	const float	d1	= h - bound, d0 = prevH - prevBound;
-	const float	t	= saturate( d0 / min( d0 - d1, -1e-5 ) );
-	const float2	hit	= lerp( prevTc, tc, t );
-	const float	hitBound	= lerp( prevBound, bound, t );
+	float2	a = prevTc, b = tc;
+	float	ba = bound + stepSize, bb = bound;
+	float	d0 = prevH - ba, d1 = h - bb;
+	float	t	= saturate( d0 / min( d0 - d1, -1e-5 ) );
+	float2	mHit	= lerp( a, b, t );
+	float	mBound	= lerp( ba, bb, t );
+	[branch] if ( wNear > 0.0 )	// секущие - 3 итерации
+	{
+		[unroll] for ( int k = 0; k < 3; ++k )
+		{
+			const float		tt	= saturate( d0 / min( d0 - d1, -1e-5 ) );
+			const float2	m	= lerp( a, b, tt );
+			const float		bm	= lerp( ba, bb, tt );
+			const float		dm	= dg_terrain_h( m, w, gx, gy ) - bm;
+			if ( dm >= 0.0 ) { b = m; bb = bm; d1 = dm; }
+			else { a = m; ba = bm; d0 = dm; }
+		}
+		t	= saturate( d0 / min( d0 - d1, -1e-5 ) );
+		mHit	= lerp( mHit, lerp( a, b, t ), wNear );
+		mBound	= lerp( mBound, lerp( ba, bb, t ), wNear );
+	}
+	hit			= lerp( hit, mHit, wMarch );
+	hitBound	= lerp( hitBound, mBound, wMarch );
+	}
 	if ( dg_terrain_pom.y > 0.0 )	// смещение глубины (r_pom_depth)
 		dg_pom_depth	= min( saturate( 1.0 - hitBound ) * depth_m * fade / max( eye.z * 0.65 + 0.35, 0.35 ), 0.25 );
 #ifdef DG_VELOCITY
@@ -117,7 +158,12 @@ float2 dg_terrain_parallax( inout p_bumped I, float4 w, float side )
 			{
 				const float	tt	= float( j ) / float( sn );
 				const float	ray	= hh + tt * ( 1.0 - hh );
-				occ	= max( occ, ( dg_terrain_h( hit + vL * ( tt * ( 1.0 - hh ) ), w, gx, gy ) - ray ) * ( 1.0 - tt ) * 8.0 );
+				const float	hs	= dg_terrain_h( hit + vL * ( tt * ( 1.0 - hh ) ), w, gx, gy );
+				// net1016: мягкий край по расстоянию (как у стен, net1015)
+				if ( dg_pom_mat.w > 0.0 )
+					occ	= max( occ, saturate( ( hs - ray ) / ( 0.015 + dg_pom_mat.w * tt * ( 1.0 - hh ) ) ) * ( 1.0 - 0.5 * tt ) );
+				else
+					occ	= max( occ, ( hs - ray ) * ( 1.0 - tt ) * 8.0 );
 			}
 			dg_pom_sun_w	= 0.5 + 0.5 * ( 1.0 - saturate( occ * dg_terrain_pom.w ) * fade );
 		}
@@ -270,7 +316,10 @@ f_deffer 	main	( p_flat I 		)
 	[branch] if ( dg_terrain3.y > 0.0 && dg_puddle.x > 0.001 )
 	{
 		const float	Ht		= dot( wb, hl );
-		const float	level	= dg_terrain3.z * saturate( dg_puddle.x * 1.5 );
+		// net1053: уровень воды по низине (карта высот земли): в низинах швы заливает выше, на бугре - ниже
+		const float3	wpl	= mul( dg_v2w, float4( I.position.xyz, 1.0 ) );
+		const float	low	= dg_ground_low( wpl );
+		const float	level	= dg_terrain3.z * saturate( dg_puddle.x * 1.5 ) * clamp( 1.0 + low * dg_ground.x, 0.0, 2.0 );
 		const float	open	= saturate( ( D.w - 0.35 ) / 0.3 );	// hemi земли: под навесом и в тени зданий воды нет
 		const float	seam	= saturate( ( level - Ht ) / 0.04 ) * saturate( dg_terrain3.y ) * open;
 		if ( seam > 0.0 )
@@ -279,6 +328,27 @@ f_deffer 	main	( p_flat I 		)
 			N		= lerp( N, Ng * length( N ), seam );
 			D.rgb	*= lerp( 1.0, 0.55, seam );
 			G		= lerp( G, 1.0, seam );
+		}
+		// net1053: поток по склону - мокрая земля стекает вниз по уклону сглаженной карты высот: вытянутые по стоку
+		// полосы (ручейки) бегут вниз, темнее и глянцевее, нормаль изгибается к стоку; сильнее, пока идёт дождь
+		[branch] if ( dg_ground2.z > 0.0 )
+		{
+			const float3	fl	= dg_ground_flow( wpl );
+			const float	slope_k	= saturate( ( fl.z - 0.02 ) / 0.08 ) * saturate( ( 0.9 - fl.z ) / 0.4 );
+			const float	wetk	= saturate( dg_puddle.x * 1.5 ) * open * slope_k * saturate( dg_ground2.z ) * ( 0.35 + 0.65 * saturate( dg_puddle.w * 4.0 ) );
+			if ( wetk > 0.0 )
+			{
+				const float2	dir	= fl.xy, perp = float2( -dir.y, dir.x );
+				const float	across	= dot( wpl.xz, perp ), along	= dot( wpl.xz, dir );
+				const float	t	= timers.x * ( 0.6 + 2.0 * fl.z );
+				const float	r1	= dgg_noise( float2( across * 2.5, along * 0.5 - t ) );
+				const float	r2	= dgg_noise( float2( across * 6.1 + 7.3, along * 1.1 - t * 1.7 ) );
+				const float	rill	= saturate( ( r1 * 0.65 + r2 * 0.35 - 0.45 ) / 0.25 ) * wetk;
+				const float3	nf	= mul( m_V, float3( dir.x, 0.0, dir.y ) );
+				N		= normalize( N + nf * ( rill * 0.35 * length( N ) ) );
+				D.rgb	*= lerp( 1.0, 0.75, rill );
+				G		= lerp( G, 1.0, rill * 0.8 );
+			}
 		}
 	}
 //			G 	= 0			;

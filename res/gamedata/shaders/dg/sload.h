@@ -29,6 +29,7 @@ struct	surface_bumped
 	float3	normal;
 	float	gloss;
 	float	height;
+	float	dg_h;	// net1026: высота карты (альфа bump#) в точке попадания POM - мокрое по рельефу
 
 };
 
@@ -89,8 +90,14 @@ static const float fParallaxStopFade = 12.0f;
 // глубины (r_pom_scale), z - дальность (м, r_pom_distance), w - не используется
 uniform float4 dg_pom;
 // net1013 (§3.20 шаг 6): параллакс по материалам - x множитель глубины, y множитель тени (класс текстуры или своя строка,
-// configs\dg_pom_materials.ltx, r_pom_m_*), z номер класса; проход без своего - 1, 1
+// configs\dg_pom_materials.ltx, r_pom_m_*), z множитель дальности (net1017), w мягкость тени (net1015); без своего - 1
 uniform float4 dg_pom_mat;
+// net1016: ступени по дальности - x граница точной ступени (м), y граница POM (м), z полоса перехода (доля), w 1 / r_pom_distance
+uniform float4 dg_pom_lod;
+#ifdef DG_POM_TESS
+uniform float4 dg_pom_tess;	// net1017: x дальность тесселяции (м) - ближе глубину даёт геометрия
+uniform float4 dg_pom_tess2;	// net1025: z - сколько POM снимать там, где рельеф дала геометрия (r_pom_tess_pom_cut)
+#endif
 
 void UpdateTC_legacy( inout p_bumped I)
 {
@@ -164,13 +171,19 @@ void UpdateTC_legacy( inout p_bumped I)
 // уточнение пересечения делением отрезка пополам (Relief)
 void UpdateTC( inout p_bumped I)
 {
-	const float quality = dg_pom.x;
-	if (quality < 0.5)
+	// net1015 (§3.20 шаг 7а): dg_pom.x = метод x 4 + качество. Методы (r_pom_method): 0 - крутой параллакс ЗП,
+	// 1 - offset-limited (один шаг), 2 - POM, 3 - POM + секущие, 4 - relief (полшага слоёв + 8 делений), 5/6 - конусы
+	// (пока без карт конусов - как 3); качество (r_pom_quality) 1..3 - число шагов
+	const float method = floor(dg_pom.x * 0.25 + 0.001);
+	const float quality = max(dg_pom.x - method * 4.0, 1.0);
+	if (method < 0.5)
 	{
 		UpdateTC_legacy(I);
 		return;
 	}
-	const float far_m = max(abs(dg_pom.z), 1.0);	// net1003: знак z - смещение глубины (r_pom_depth)
+	// net1017: z - множитель дальности материала (класс или своя строка текстуры) - и для ступеней
+	const float matDist = max(dg_pom_mat.z, 0.1);
+	const float far_m = max(abs(dg_pom.z), 1.0) * matDist;	// net1003: знак z - смещение глубины (r_pom_depth)
 	const float depth = I.position.z;
 	if (depth >= far_m)
 		return;
@@ -195,55 +208,104 @@ void UpdateTC( inout p_bumped I)
 
 	// смещение: как у прежнего (0.013 x 1.2) при взгляде в лоб, к скользящему углу - больше, но ограничено
 	const float scale = 0.0156 * max(dg_pom.y, 0.0) * max(dg_pom_mat.x, 0.0);	// net1013: x класс материала
+	float scaleP = scale;	// net1017: глубина POM - вблизи её даёт тесселяция (DG_POM_TESS), тень рельефа - полная
+#ifdef DG_POM_TESS
+	scaleP	*= 1.0 - saturate(I.dg_tres) * dg_pom_tess2.z;	// net1025: снять только долю, которую дала геометрия (DS)
+#endif
 	if (scale <= 0.0)
 		return;
-	const float2 vDelta = -eye.xy / max(eye.z * 0.65 + 0.35, 0.35) * scale * fade;
+	const float2 vDelta = -eye.xy / max(eye.z * 0.65 + 0.35, 0.35) * scaleP * fade;
 
-	const float maxS = quality >= 2.5 ? 64.0 : (quality >= 1.5 ? 40.0 : 24.0);
-	const float minS = quality >= 2.5 ? 16.0 : (quality >= 1.5 ? 12.0 : 8.0);
-	const float steps = clamp(round(lerp(maxS, minS, saturate(eye.z)) * lerp(0.5, 1.0, fade)), 4.0, 64.0);
-	const float stepSize = 1.0 / steps;
-	const float2 tcStep = vDelta * stepSize;
+	// net1016 (§3.20 шаг 7ж, ступени как в CryEngine): ближе r_pom_lod_near - выбранный метод с точным пересечением
+	// (секущие/relief), до r_pom_lod_mid - POM (линейно), дальше - offset-limited, за r_pom_distance - только нормали.
+	// Между ступенями - полосы перехода (r_pom_lod_band, доля границы): считаются обе ступени, смещения смешиваются
+	const float nb = max(dg_pom_lod.z, 0.01);
+	const float lodNear = dg_pom_lod.x * matDist, lodMid = max(dg_pom_lod.y, dg_pom_lod.x) * matDist;
+	const float meth = method > 4.5 ? 3.0 : method;	// конусы (5/6) - до карт конусов как 3
+	// вес «точной» ступени и вес «шагов по лучу» против одного шага; уточнение - и только на крупных мипах
+	const float wNear = (meth > 2.5 ? saturate((lodNear * (1.0 + 0.5 * nb) - depth) / max(lodNear * nb, 0.01)) : 0.0)
+		* saturate(2.5 - lod);
+	const float wMarch = meth > 1.5 ? saturate((lodMid * (1.0 + 0.5 * nb) - depth) / max(lodMid * nb, 0.01)) : 0.0;
 
-	float2 tc = tc0;
-	float bound = 1.0;
-	float h = s_bumpX.SampleGrad(smp_base, tc, dx, dy).a;
-	float prevH = h;
-	float2 prevTc = tc;
-	[loop] for (int i = 0; i < 64; ++i)
+	// один шаг (offset-limited): без деления на угол
+	const float h0 = s_bumpX.SampleGrad(smp_base, tc0, dx, dy).a;
+	float2 hit = tc0 - eye.xy * scaleP * fade * (1.0 - h0);
+	float hitBound = h0;
+	[branch] if (wMarch > 0.0)
 	{
-		if (h >= bound || i >= (int)steps)
-			break;
-		prevTc = tc;
-		prevH = h;
-		tc += tcStep;
-		bound -= stepSize;
-		h = s_bumpX.SampleGrad(smp_base, tc, dx, dy).a;
-	}
+		const float maxS = quality >= 2.5 ? 64.0 : (quality >= 1.5 ? 40.0 : 24.0);
+		const float minS = quality >= 2.5 ? 16.0 : (quality >= 1.5 ? 12.0 : 8.0);
+		float stepsF = lerp(maxS, minS, saturate(eye.z)) * lerp(0.5, 1.0, fade);
+		if (meth > 3.5 && wNear > 0.0)
+			stepsF *= 0.5;	// relief: грубые слои, точность - делением
+		const float steps = clamp(round(stepsF), 4.0, 64.0);
+		const float stepSize = 1.0 / steps;
+		const float2 tcStep = vDelta * stepSize;
 
-	// пересечение между прошлым и текущим шагом (POM: линейно по разнице высоты и луча)
-	const float prevBound = bound + stepSize;
-	const float d1 = h - bound;			// >= 0 - под поверхностью
-	const float d0 = prevH - prevBound;	// < 0 - над
-	float t = saturate(d0 / min(d0 - d1, -1e-5));
-	float2 hit = lerp(prevTc, tc, t);
-	float hitBound = lerp(prevBound, bound, t);	// net1003: высота луча в точке попадания
-
-	// Relief: вблизи - 4 деления пополам вокруг найденного
-	if (quality >= 1.5 && lod < 1.5)
-	{
-		float2 a = prevTc, b = tc;
-		float ba = prevBound, bb = bound;
-		[unroll] for (int k = 0; k < 4; ++k)
+		float2 tc = tc0;
+		float bound = 1.0;
+		float h = h0;
+		float prevH = h;
+		float2 prevTc = tc;
+		[loop] for (int i = 0; i < 64; ++i)
 		{
-			const float2 m = 0.5 * (a + b);
-			const float bm = 0.5 * (ba + bb);
-			const float hm = s_bumpX.SampleGrad(smp_base, m, dx, dy).a;
-			if (hm >= bm) { b = m; bb = bm; }
-			else { a = m; ba = bm; }
+			if (h >= bound || i >= (int)steps)
+				break;
+			prevTc = tc;
+			prevH = h;
+			tc += tcStep;
+			bound -= stepSize;
+			h = s_bumpX.SampleGrad(smp_base, tc, dx, dy).a;
 		}
-		hit = 0.5 * (a + b);
-		hitBound = 0.5 * (ba + bb);
+
+		// пересечение между прошлым и текущим шагом (POM: линейно по разнице высоты и луча)
+		float2 a = prevTc, b = tc;
+		float ba = bound + stepSize, bb = bound;
+		float d0 = prevH - ba;	// < 0 - над поверхностью
+		float d1 = h - bb;		// >= 0 - под
+		float t = saturate(d0 / min(d0 - d1, -1e-5));
+		float2 mHit = lerp(a, b, t);
+		float mBound = lerp(ba, bb, t);
+
+		[branch] if (wNear > 0.0)
+		{
+			float2 rHit;
+			float rBound;
+			if (meth > 3.5)
+			{
+				// relief: 8 делений пополам
+				[unroll] for (int k = 0; k < 8; ++k)
+				{
+					const float2 m = 0.5 * (a + b);
+					const float bm = 0.5 * (ba + bb);
+					const float hm = s_bumpX.SampleGrad(smp_base, m, dx, dy).a;
+					if (hm >= bm) { b = m; bb = bm; }
+					else { a = m; ba = bm; }
+				}
+				rHit = 0.5 * (a + b);
+				rBound = 0.5 * (ba + bb);
+			}
+			else
+			{
+				// POM + секущие (interval mapping): 3 итерации - точнее делений пополам за те же выборки
+				[unroll] for (int k = 0; k < 3; ++k)
+				{
+					const float tt = saturate(d0 / min(d0 - d1, -1e-5));
+					const float2 m = lerp(a, b, tt);
+					const float bm = lerp(ba, bb, tt);
+					const float dm = s_bumpX.SampleGrad(smp_base, m, dx, dy).a - bm;
+					if (dm >= 0.0) { b = m; bb = bm; d1 = dm; }
+					else { a = m; ba = bm; d0 = dm; }
+				}
+				t = saturate(d0 / min(d0 - d1, -1e-5));
+				rHit = lerp(a, b, t);
+				rBound = lerp(ba, bb, t);
+			}
+			mHit = lerp(mHit, rHit, wNear);
+			mBound = lerp(mBound, rBound, wNear);
+		}
+		hit = lerp(hit, mHit, wMarch);
+		hitBound = lerp(hitBound, mBound, wMarch);
 	}
 
 	I.tcdh.xy = hit;
@@ -255,7 +317,7 @@ void UpdateTC( inout p_bumped I)
 		const float uv = sqrt(max(length(dx) * length(dy), 1e-12));
 		const float wp = sqrt(max(length(ddx(I.position.xyz)) * length(ddy(I.position.xyz)), 1e-12));
 		const float world_per_uv = wp / uv;
-		const float d = saturate(1.0 - hitBound) * scale * fade * world_per_uv;
+		const float d = saturate(1.0 - hitBound) * scaleP * fade * world_per_uv;
 		dg_pom_depth = min(d / max(eye.z * 0.65 + 0.35, 0.35), 0.25);
 	}
 #if defined(USE_TDETAIL)
@@ -283,7 +345,12 @@ void UpdateTC( inout p_bumped I)
 				const float t = float(j) / float(sn);
 				const float ray = hh + t * (1.0 - hh);
 				const float hs = s_bumpX.SampleGrad(smp_base, hit + vL * (t * (1.0 - hh)), dx, dy).a;
-				occ = max(occ, (hs - ray) * (1.0 - t) * 8.0);
+				// net1015: тень с мягким краем по расстоянию (contact hardening): у основания рельефа - резкая, дальше от
+				// заслона - шире полутень (dg_pom_mat.w - мягкость, r_pom_shadow_soft; 0 - как net997)
+				if (dg_pom_mat.w > 0.0)
+					occ = max(occ, saturate((hs - ray) / (0.015 + dg_pom_mat.w * t * (1.0 - hh))) * (1.0 - 0.5 * t));
+				else
+					occ = max(occ, (hs - ray) * (1.0 - t) * 8.0);
 			}
 			const float lit = 1.0 - saturate(occ * dg_pom.w * dg_pom_mat.y) * fade;
 			dg_pom_sun_w = 0.5 + 0.5 * lit;
@@ -332,6 +399,7 @@ surface_bumped sload_i( p_bumped I)
 	S.normal	= Nu.wzy + (NuE.xyz - 1.0h);	//	(Nu.wzyx - .5h) + (E-.5)
 	S.gloss		= Nu.x*Nu.x;					//	S.gloss = Nu.x*Nu.x;
 	S.height	= NuE.z;
+	S.dg_h		= NuE.w;	// net1026
 	//S.height	= 0;
 
 #ifdef        USE_TDETAIL
@@ -374,6 +442,7 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
 	S.normal	= Nu.wzyx + (NuE.xyz - 1.0h);	//	(Nu.wzyx - .5h) + (E-.5)
 	S.gloss		= Nu.x*Nu.x;					//	S.gloss = Nu.x*Nu.x;
 	S.height	= NuE.z;
+	S.dg_h		= NuE.w;	// net1026
 	//S.height	= 0;
 
 #ifdef        USE_TDETAIL

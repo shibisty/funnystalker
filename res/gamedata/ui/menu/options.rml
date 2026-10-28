@@ -143,7 +143,10 @@
                                   : r.kind === 'slider' ? r.value.toFixed(r.dec) : r.value;
         const shown = (r) => r.kind === 'slider' ? r.value.toFixed(r.dec) : '';
 
-        // ввод игрока: событие change засчитывается, только если недавно было нажатие/колесо в окне
+        // ввод игрока: событие change засчитывается, только если недавно было нажатие/клавиша в окне.
+        // net1028: колесо больше не в счёт - прокрутка страницы колесом над ползунком двигала его (шаг - сотая
+        // диапазона) и правка применялась сразу: r2_ls_depth_bias -0,0003 -> 0,32, r2_sun_depth_* - тени ламп и
+        // солнца ломались. Ползунок меняется только нажатием (перетаскивание, щелчок) или клавишами
         let lastInput = -1e9, armed = false;
         const userInput = () => performance.now() - lastInput < 3000;
 
@@ -159,7 +162,11 @@
 
         function onChange(i, el) {
             const r = rows[i];
-            if (!r || !armed || !userInput()) return;
+            if (!r || !armed || !userInput()) {
+                // net1028: не ввод игрока (колесо, перестройка) - вернуть элементу текущее значение
+                if (r && r.kind === 'slider' && Math.abs(num(el.value) - r.value) > 1e-9) el.value = String(r.value);
+                return;
+            }
             if (r.kind === 'slider') {
                 const v = num(el.value);
                 if (!Number.isFinite(v)) return;
@@ -340,8 +347,10 @@
         }, rebuild);
 
         document.addEventListener('load', () => {
-            for (const t of ['mousedown', 'keydown', 'mousescroll'])
+            for (const t of ['mousedown', 'keydown'])	// net1028: без 'mousescroll'
                 document.addEventListener(t, () => { lastInput = performance.now(); }, true);
+            // net1028: колесо снимает «недавний ввод» - щелчок по разделу и сразу прокрутка не должны двигать ползунки
+            document.addEventListener('mousescroll', () => { lastInput = -1e9; }, true);
             // net994: поиск по подписи, описанию и имени переменной
             const q = document.getElementById('q');
             let qt = 0;

@@ -423,10 +423,36 @@ std::unordered_map<unsigned long long, PsoEntry> g_cache;
 Stats g_stats;
 std::vector<std::string> g_fail_notes; // первые причины отказа - в итог
 
+// net1022: отказ PSO - сразу в лог с именами шейдеров (итог печатался только при уничтожении устройства, а вылет
+// до него терял причину; тесселяция статики - объекты без PSO не рисуются)
+thread_local const PsoState* t_build{};
 void fail_note(const char* what)
 {
     if (g_fail_notes.size() < 8)
         g_fail_notes.emplace_back(what);
+    static std::atomic<int> s_left{32};
+    if (s_left.fetch_sub(1) <= 0)
+        return;
+    const auto nm = [](IShader* sh) { return sh && sh->GetDesc().Name ? sh->GetDesc().Name : "-"; };
+    const PsoState* st = t_build;
+    if (st)
+    {
+        Msg("! dg: PSO not built - %s (vs %s | hs %s | ds %s | ps %s; topology %d)", what, nm(st->vs), nm(st->hs),
+            nm(st->ds), nm(st->ps), st->topology);
+        // net1063: входной формат геометрии этого вызова (имена и смещения) - у отказа «NORMAL/TANGENT/BINORMAL нет в
+        // объявлении» видно, какой формат вершин пришёл с шейдером, которому нужна касательная
+        if (st->layout && st->layout_count)
+        {
+            std::string lay;
+            for (unsigned i = 0; i < st->layout_count && i < 16; ++i)
+                lay += std::string(i ? " " : "") + (st->layout[i].SemanticName ? st->layout[i].SemanticName : "?") +
+                    std::to_string(st->layout[i].SemanticIndex) + "@" + std::to_string(st->layout[i].AlignedByteOffset);
+            Msg("! dg:   layout (%u): %s | vs name %s", st->layout_count, lay.c_str(),
+                st->vs && st->vs->GetDesc().Name ? st->vs->GetDesc().Name : "-");
+        }
+    }
+    else
+        Msg("! dg: PSO not built - %s", what);
 }
 
 IShader* find_shader(IShader* s) { return s; } // net844: движок держит сам IShader
@@ -731,6 +757,8 @@ bool build_signature(IRenderDevice* device, const char* name, IShader* const* sh
 void build(unsigned long long key, const PsoState& s)
 {
     PsoEntry& entry = g_cache[key]; // запись и при отказе: тот же набор не пробуем каждый вызов
+    t_build = &s; // net1022
+    struct BuildScope { ~BuildScope() { t_build = nullptr; } } build_scope;
     entry.srb.resize(kMaxCtx); // net822: без resize в быстром пути (потоки)
     entry.vars.resize(kMaxCtx);
     entry.memo.resize(kMaxCtx);
@@ -1369,7 +1397,16 @@ RefCntAutoPtr<IBuffer> g_multi_args;
 Uint32 g_multi_offset = 0;
 bool g_multi_failed = false;
 std::atomic<u64> g_multi_calls{}, g_multi_draws{};
+std::atomic<u64> g_tess_draws{}, g_tess_patches{}, g_tess_patches_last{}; // net1054 (T6)
 } // namespace
+
+// net1054 (T6): вне безымянного пространства имён - их зовут dx11R_Backend_Runtime.h и r2.cpp
+void tess_note(unsigned patches)
+{
+    g_tess_draws.fetch_add(1, std::memory_order_relaxed);
+    g_tess_patches.fetch_add(patches, std::memory_order_relaxed);
+}
+unsigned long long tess_patches_last() { return g_tess_patches_last.load(std::memory_order_relaxed); }
 
 void state_foreign() { g_state_gen.fetch_add(1, std::memory_order_acq_rel); } // net877
 
@@ -1377,6 +1414,16 @@ void pso_frame_end()
 {
     // net882 (GD2): кольцо аргументов - с начала; перепись - вызовов multi-draw и рисований в них за кадр
     g_multi_offset = 0;
+    {
+        // net1054 (T6): патчей с тесселяцией за кадр - в «прошлый кадр» (бюджет r_pom_tess_budget) и в перепись
+        const u64 draws = g_tess_draws.exchange(0), patches = g_tess_patches.exchange(0);
+        g_tess_patches_last.store(patches, std::memory_order_relaxed);
+        if (frame_census::enabled())
+        {
+            frame_census::add_count("dg_tess", "draws", draws);
+            frame_census::add_count("dg_tess", "patches", patches);
+        }
+    }
     if (frame_census::enabled())
     {
         frame_census::add_count("dg_draw", "multi_calls", g_multi_calls.exchange(0));
@@ -1907,6 +1954,27 @@ void pso_unbind_targets(IDeviceContext* ctx)
 
 // net848 (A3.5.4.3f): список команд отложенного контекста - средствами Diligent (на D3D11 - те же
 // FinishCommandList/ExecuteCommandList без сохранения состояния); отложенный контекст снова открывается на очередь 0
+// net1021: состояние ресурса из списка отложенного контекста - под SEH: после сброса устройства (vid_restart в уровне)
+// запись списка указывала на неживой объект - нарушение доступа в submit_deferred (проход солнца), процесс SDK падал.
+// Без объектов с деструкторами (SEH и раскрутка C++ в одной функции несовместимы)
+std::atomic<u64> g_list_bad{0};
+RESOURCE_STATE list_state_safe(IDeviceObject* obj, bool tex)
+{
+#if defined(XR_PLATFORM_WINDOWS)
+    __try
+    {
+        return tex ? static_cast<ITexture*>(obj)->GetState() : static_cast<IBuffer*>(obj)->GetState();
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_list_bad.fetch_add(1, std::memory_order_relaxed);
+        return RESOURCE_STATE_UNKNOWN;
+    }
+#else
+    return tex ? static_cast<ITexture*>(obj)->GetState() : static_cast<IBuffer*>(obj)->GetState();
+#endif
+}
+
 void submit_deferred(IDeviceContext* deferred, IDeviceContext* immediate)
 {
     state_foreign(); // net877
@@ -1919,9 +1987,8 @@ void submit_deferred(IDeviceContext* deferred, IDeviceContext* immediate)
     const int idx = diligent_context_index(deferred);
     ListUses* L = idx >= 0 && size_t(idx) < kMaxCtx ? &g_list_uses[idx] : nullptr;
     const bool own = tm() != RESOURCE_STATE_TRANSITION_MODE_NONE;
-    auto tracked = [](const ListUse& u) {
-        return u.tex ? static_cast<ITexture*>(u.obj.RawPtr())->GetState() : static_cast<IBuffer*>(u.obj.RawPtr())->GetState();
-    };
+    auto tracked = [](const ListUse& u) { return list_state_safe(u.obj.RawPtr(), u.tex); }; // net1021
+    const u64 bad0 = g_list_bad.load(std::memory_order_relaxed);
     if (own && list)
     {
         if (L)
@@ -1929,7 +1996,7 @@ void submit_deferred(IDeviceContext* deferred, IDeviceContext* immediate)
             for (const ListUse& u : L->v)
             {
                 const RESOURCE_STATE cur = tracked(u);
-                if (u.tex)
+                if (cur != RESOURCE_STATE_UNKNOWN && u.tex)
                     trace_state("submit", immediate, static_cast<ITexture*>(u.obj.RawPtr()), u.first);
                 if (cur == RESOURCE_STATE_UNKNOWN)
                 {
@@ -1968,6 +2035,17 @@ void submit_deferred(IDeviceContext* deferred, IDeviceContext* immediate)
                 else
                     static_cast<IBuffer*>(u.obj.RawPtr())->SetState(u.cur);
             }
+        // net1021: были неживые записи - ссылки не отпускать (Release по мусорному указателю - то же падение), утечка
+        // разовая; в лог
+        if (const u64 bad = g_list_bad.load(std::memory_order_relaxed) - bad0)
+        {
+            for (ListUse& u : L->v)
+                u.obj.Detach();
+            static std::atomic<int> s_logged{0};
+            if (s_logged.fetch_add(1) < 8)
+                Msg("! dg: deferred list - %llu resource(s) not alive (after a device reset?) - skipped, refs dropped",
+                    (unsigned long long)bad);
+        }
         L->clear();
     }
     deferred->Begin(0);
@@ -2335,7 +2413,10 @@ void* map_texture(IDeviceContext* ctx, ITexture* texture, bool read, unsigned& r
         return nullptr;
     // net851 (A3.5.4.4b): чтение на D3D12/Vulkan - сначала дождаться GPU (D3D11 ждёт в Map сам); только немедленный
     if (read && !tl.ctx11 && !tl.ctx->GetDesc().IsDeferred)
+    {
         tl.ctx->WaitForIdle();
+        dred_check("map_texture"); // net1048
+    }
     MappedTextureSubresource m;
     tl.ctx->MapTextureSubresource(t, 0, 0, read ? MAP_READ : MAP_WRITE, read ? MAP_FLAG_NONE : MAP_FLAG_DISCARD,
         nullptr, m);
@@ -2505,6 +2586,31 @@ void unmap_stream(IDeviceContext* ctx, void* handle, unsigned offset, unsigned s
     }
     // net855: обратно в чтение - в submit_deferred, один раз перед исполнением отложенных списков (переход после
     // каждой записи давал пары барьеров "в чтение / в копию" в одной пачке - слой: kind 1008)
+}
+
+// net1022: тихий вылет после RESET - в g_streams оставался сырой указатель уничтоженного потока, submit_deferred
+// (проход солнца) читал его GetDesc(). Поток снимается при уничтожении; список уплотняется (обход - до первого пустого)
+void stream_forget(void* handle)
+{
+    IBuffer* b = static_cast<IBuffer*>(handle);
+    if (!b)
+        return;
+    std::lock_guard guard(g_stream_lock);
+    g_stream_mem.erase(b);
+    size_t i = 0;
+    for (; i < kMaxStreams; ++i)
+    {
+        IBuffer* v = g_streams[i].load(std::memory_order_relaxed);
+        if (!v)
+            return;
+        if (v == b)
+            break;
+    }
+    if (i == kMaxStreams)
+        return;
+    for (; i + 1 < kMaxStreams; ++i)
+        g_streams[i].store(g_streams[i + 1].load(std::memory_order_relaxed), std::memory_order_release);
+    g_streams[kMaxStreams - 1].store(nullptr, std::memory_order_release);
 }
 
 } // namespace xray::render::dg

@@ -259,6 +259,8 @@ _out main( v2p I )
 	float3	s1		= s_sky1.Sample( smp_rtlinear, I.tc1 );
 	float3	sky		= I.factor*lerp( s0, s1, I.factor.w );
 			sky		*= 0.33f;
+	if ( !dg_sky_on() )
+		sky	= dg_sky_grade( sky, dg_skylight2.z );	// net1037: без атмосферы - куб погоды
 	// net588: облака DG (с рисунком) - один раз на пиксель
 	float4	cls		= float4( 0, 0, 0, 1 );
 	if ( dg_sky_on() && dg_clouds.x > 0.001 )
@@ -267,6 +269,7 @@ _out main( v2p I )
 	if ( dg_sky_on() )
 	{
 		float3 atm = dg_atmosphere( I.dir );
+		atm = dg_sky_grade( atm, dg_skylight2.z );	// net1037: цвет неба - воздух, облака поверх - своими цветами
 		if ( dg_clouds.x > 0.001 )
 		{
 			// облака поверх атмосферы: за облаком её видно на пропускание, свет облака - в тех же единицах

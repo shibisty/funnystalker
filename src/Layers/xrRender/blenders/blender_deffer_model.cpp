@@ -322,6 +322,9 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
             {
                 // if (RImplementation.o.HW_smap)	C.r_Pass	("shadow_direct_model","dumb",	FALSE,TRUE,TRUE,FALSE);
                 // else							C.r_Pass	("shadow_direct_model","shadow_direct_base",FALSE);
+#if RENDER == R_R4
+                if (!uber_shadow_model(C)) // net1058 (T2б): тень смещённой модели (тесселяция DG)
+#endif
                 C.r_Pass("shadow_direct_model", "dumb", FALSE, TRUE, TRUE, FALSE);
                 // C.r_Sampler		("s_base",C.L_textures[0]);
                 C.r_dx11Texture("s_base", C.L_textures[0]);

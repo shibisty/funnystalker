@@ -84,7 +84,8 @@ void hmodel
 	// углу (split-sum), видимость неба - hemi (в помещении небо не отражается). Цвет металла - в сборке (x альбедо)
 	if ( dg_pbr.x > 0.5 )
 	{
-		float	rough	= lerp( dg_roughness( s ), 0.05, dg_gb_wet );	// net483: мокрое - гладкое
+		float	nv		= saturate( dot( nw, -v2Pnt ) );
+		float	rough	= dg_wet_roughness( dg_roughness( dg_gb_wet > 0.0 ? dg_gb_gloss_dry : s ), dg_gb_wet, dg_gb_gloss, nv );	// net483; net1030/1034
 		uint	cw, ch, levels;
 		env_s0.GetDimensions( 0, cw, ch, levels );
 		float	lod		= rough * ( float( levels ) - 1.0 );
@@ -92,13 +93,15 @@ void hmodel
 		float3	r1		= env_s1.SampleLevel( smp_rtlinear, vreflect, lod );
 		float3	env_r	= env_color.xyz * lerp( r0, r1, env_color.w );
 				env_r	*= env_r;	// как у R4 - «контраст»
-		float	nv		= saturate( dot( nw, -v2Pnt ) );
 		float	metal	= dg_metal( m );
 		float3	brdf	= dg_env_brdf( lerp( 0.04, 1.0, metal ).xxx, rough, nv );
 		// net615: усиление - плёнке (частично мокрое), лужа (мокрое 1) - как вода, без усиления
 		hspecular		= env_r * brdf * saturate( h ) * dg_pbr2.z * ( 1.0 + dg_gb_wet * ( 1.0 - dg_gb_wet ) * 4.0 * dg_wet.y );	// net483
 		hspecular		*= lerp( 1.0, dg_foliage.w, dg_gb_foliage );	// net484: листва - отражение неба слабее
 	}
+	// net1037: цвет неба - отражениям неба (лужи, вода, мокрое); свет от неба - по доле (по умолчанию как был)
+	hspecular	= dg_sky_grade( hspecular, dg_skylight3.x );
+	hdiffuse	= dg_sky_grade( hdiffuse, dg_skylight3.y );
 #endif
 }
 

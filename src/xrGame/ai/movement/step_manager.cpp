@@ -235,6 +235,9 @@ void CStepManager::update(bool b_hud_view)
 
     // пройти по всем ногам и проверить время
     SGameMtlPair* mtl_pair = 0;
+    // net1031: пара для частиц шага - поверхности под ногой. Лужа рендера (net625) меняет только звук: круги воды
+    // из пары «вода» были в разы больше лужи и шли по воздуху за краем доски. Водоём (материал воды) - как раньше
+    SGameMtlPair* ps_pair = 0;
     bool material_picked = false;
 
     for (u32 i = 0; i < m_legs_count; i++)
@@ -251,6 +254,7 @@ void CStepManager::update(bool b_hud_view)
             if (!material_picked)
             {
                 mtl_pair = m_object->material().get_current_pair();
+                ps_pair = mtl_pair; // net1031
                 // net625: ГГ - в глубокой луже (DG: рисунок луж рендера, без крыши над ногой) - шаг по воде
                 if (mtl_pair && GEnv.Render && m_object->cast_actor())
                 {
@@ -304,9 +308,9 @@ void CStepManager::update(bool b_hud_view)
             }
 
             // Играть партиклы
-            if (b_play && !mtl_pair->CollideParticles.empty())
+            if (b_play && ps_pair && !ps_pair->CollideParticles.empty()) // net1031: частицы - по поверхности, не по луже
             {
-                LPCSTR ps_name = mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
+                LPCSTR ps_name = ps_pair->CollideParticles[::Random.randI(0, ps_pair->CollideParticles.size())].c_str();
 
                 //отыграть партиклы столкновения материалов
                 CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);

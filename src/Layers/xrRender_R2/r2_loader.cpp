@@ -793,7 +793,7 @@ void CRender::Gd3Build()
     // net901: строки LOD; net949: по 4 u32 - {индексов, первый индекс, корзины окна HQ | LQ << 16, ошибка (float)}
     xr_vector<u32> sw;
     const auto f2u = [](float x) { u32 u; std::memcpy(&u, &x, 4); return u; };
-    u32 skipped = 0, progressive = 0, own = 0, special = 0, with_lod = 0, lod_rows = 0;
+    u32 skipped = 0, progressive = 0, own = 0, special = 0, with_lod = 0, lod_rows = 0, tess = 0; // net1023: tess
     for (dxRender_Visual* v : Visuals)
     {
         // net901: и progressive - уровень SWI выбирает отбор на GPU (как calcLOD + FProgressive::Render)
@@ -805,9 +805,11 @@ void CRender::Gd3Build()
         bool ok = fv->rm_geom._get() && fv->dwPrimitives;
         bool by_own = false;
         // net908: искажение и свечение (L_special) обход добавляет в свои списки по пути - такую статику не берём
-        if (ok && v->shader->E[4]._get() && v->shader->E[4]->flags.bDistort)
+        if (ok && v->shader->E[4]._get() && (v->shader->E[4]->flags.bDistort || v->shader->E[4]->flags.bDgGlass)) // net1062: + стеклоблок
         {
             ++special;
+            if (v->shader->E[4]->flags.bDgGlass)
+                Msg("* [GD3] glassblock visual excluded (transparent pass)"); // net1064
             ok = false;
         }
         const int ids[2] = {SE_R2_NORMAL_HQ, SE_R2_NORMAL_LQ};
@@ -817,6 +819,15 @@ void CRender::Gd3Build()
             if (!e || e->flags.iPriority / 2 != 0 || e->passes.size() != 1 || !e->passes[0]._get() ||
                 e->flags.bStrictB2F || e->flags.bWmark || e->flags.bEmissive) // net908: эти обход раскладывает иначе
             {
+                ok = false;
+                break;
+            }
+            // net1023: проход с тесселяцией (HS/DS, r_pom_tess / TESS_HM) - корзинам нельзя: RenderCountDG его не рисует
+            // (топология патчей), а основной проход видимые корзин обходит - статика пропадала. Такие - старым путём
+            if (const SPass* p0 = e->passes[0]._get();
+                (p0->hs._get() && p0->hs->sh) || (p0->ds._get() && p0->ds->sh))
+            {
+                ++tess;
                 ok = false;
                 break;
             }
@@ -972,9 +983,9 @@ void CRender::Gd3Build()
             ++hier;
     gd3_instances = u32(inst.size());
     gd3_active = true;
-    Msg("* [GD3] GPU culling: %u instances (%u progressive, %u by own pass; %u statics not eligible, %u with L_special), "
-        "%u buckets, %u draw slots, %u hierarchies skipped by the CPU traversal", gd3_instances, progressive, own, skipped,
-        special, u32(gd3_buckets.size()), draws, hier);
+    Msg("* [GD3] GPU culling: %u instances (%u progressive, %u by own pass; %u statics not eligible, %u with L_special, "
+        "%u tessellated), %u buckets, %u draw slots, %u hierarchies skipped by the CPU traversal", gd3_instances,
+        progressive, own, skipped, special, tess, u32(gd3_buckets.size()), draws, hier);
 }
 
 void CRender::Gd3Cull(CBackend& cmd_list)

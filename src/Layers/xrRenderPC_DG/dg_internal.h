@@ -32,6 +32,8 @@ class BufferRegistry;
 void pso_raster_restore(Diligent::IDeviceContext* ctx);
 // net852: родное устройство D3D12 (только бэкенд D3D12: возможности, форматы); без ссылки, иначе nullptr
 [[nodiscard]] ID3D12Device* native_device12();
+// net1048: отчёт DRED при потере устройства D3D12 (-dg_dred): причина, последние команды по спискам, адрес сбоя
+void dred_check(const char* where);
 // net852: цепочка обмена Diligent своего API (окна ImGui); со ссылкой
 [[nodiscard]] Diligent::ISwapChain* new_swapchain(void* hwnd, unsigned width, unsigned height, bool fullscreen);
 [[nodiscard]] TextureRegistry* texture_registry(); // nullptr - -dg_native_textures

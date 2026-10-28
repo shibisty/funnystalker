@@ -121,6 +121,7 @@ struct ECORE_API ShaderElement : public xr_resource_flagged
         u32 bEmissive : 1;
         u32 bDistort : 1;
         u32 bWmark : 1;
+        u32 bDgGlass : 1; // net1062 (GB2): E[4] - прозрачный проход стеклоблока (insert_static кладёт в mapSorted)
     };
 
     Sflags flags;

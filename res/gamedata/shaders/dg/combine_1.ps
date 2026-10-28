@@ -273,7 +273,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 			float	lum		= dot( L.rgb, float3( 0.2126, 0.7152, 0.0722 ) );
 			float3	lc		= lum > 1e-4 ? min( L.rgb / lum, 4.0 ) : float3( 1, 1, 1 );
 			float	pnv		= saturate( dot( N.xyz, -normalize( P.xyz ) ) );
-			float	prough	= lerp( dg_roughness( D.w ), 0.05, dg_gb_wet );
+			float	prough	= dg_wet_roughness( dg_roughness( dg_gb_wet > 0.0 ? dg_gb_gloss_dry : D.w ), dg_gb_wet, D.w, pnv );	// net1030
 			float	eAB		= dg_env_brdf( float3( 1, 1, 1 ), prough, pnv ).x;	// A + B
 			float	eB		= dg_env_brdf( float3( 0, 0, 0 ), prough, pnv ).x;	// B
 			tint			= lerp( D.rgb, float3( 1, 1, 1 ), saturate( eB / max( eAB, 1e-4 ) ) );
@@ -293,6 +293,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		float3       color     = C.rgb + spec     ;
 #ifdef DG_GBUFFER2
 	color	+= dg_curtain_add( P.xyz, I.tc0.xy );	// net624
+	color	+= D.rgb * ( dg_gb_glow * dg_interior.w );	// net708: окна с огнём ночью - своё свечение
 #endif
 #ifdef DG_GBUFFER2
 	if ( dg_foliage.x > 1.5 && dg_gb_foliage > 0.5 )	// net484: отладка - листва зелёным
@@ -373,6 +374,8 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		const float3 wd = m_V[0].xyz * pos.x + m_V[1].xyz * pos.y + m_V[2].xyz * pos.z;
 		fogc = lerp( fogc, dg_atmosphere( wd ) * dg_sky_p.x * dg_sky_p.z, dg_sky.w );
 	}
+	// net1035: туман и дымка у горизонта - тем же светом неба, что купол (без шва у горизонта)
+	fogc = dg_sky_grade( fogc, dg_skylight2.w );	// net1037: туман - цветом неба
 #endif
 #ifdef DG_GBUFFER2
 	// net639: воздушная перспектива - объёмный туман гасил (T), но мало рассеивал: тёмное (проём, тень) вдали

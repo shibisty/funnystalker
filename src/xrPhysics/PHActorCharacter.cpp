@@ -45,6 +45,7 @@ struct SActorJoltMove
     float slow_s{}; // net674: замедление в воде/грязи - сглаженное
     u16 slow_mtl{u16(-1)}; // net674: материал последнего замедления (замер)
     float unstick_t{}; // net673: с прошлого выталкивания из «зацепа», с
+    float wedge_t{}; // net1039: сколько ещё капсула узкая (заклинило в щели между крутыми поверхностями), с
     float stair_t{10.f}; // net672: с прошлой ступеньки, с - на лестнице камера сглаживается дольше
     float stair_streak{}; // net672: доля «идём по лестнице» 0..1
     // net656: выход с лестницы наверх - подъём, пока вперёд не пускает (кромка люка, поручни), потом вперёд
@@ -738,7 +739,11 @@ void CPHActorCharacter::JoltTune(float step)
     // net273: рост по склону и касанию головой (лестницы-пандусы под перекрытием, Скадовск)
     {
         // net656: радиус капсулы - ph_mv_radius (уже - и цилиндр выше на разницу, рост тот же)
-        const float rr = jolt_radius(m_radius);
+        // net1039: заклинило в щели (скала и стена - обе круче ходьбы, капсула висит в «V») - на время узкая: проваливается
+        // из щели вниз, на землю; расширение назад - с проверкой (set_capsule), пока не влезет - остаётся узкой
+        if (j.wedge_t > 0.f)
+            j.wedge_t = std::max(j.wedge_t - step, 0.f);
+        const float rr = j.wedge_t > 0.f ? std::max(0.5f * jolt_radius(m_radius), 0.1f) : jolt_radius(m_radius);
         const float hh = std::max(0.5f * (m_cyl_hight - j.height.cut(j.st, j.r, m_radius)), 0.01f) + (m_radius - rr);
         if ((std::abs(hh - j.half_now) > 0.005f || std::abs(rr - j.radius_now) > 0.001f) &&
             j.cv->set_capsule(rr, hh, false))
@@ -863,6 +868,26 @@ void CPHActorCharacter::JoltTune(float step)
             // земля под ногами, упора нет, а не идёт - зацеп за рёбра сетки земли. Без упора с боков 0,25 с - приподнять
             // на 3 см (раз в 0,25 с)
             j.unstick_t += step;
+            // net1039: жмёт и стоит, а опора - только крутая (n.y < 0,6: склон, кромка скалы) - щель между крутыми
+            // поверхностями (лог 25.10: [314.6,20.4,35.0], earth_slide n.y 0,36, висит между скалой и стеной)
+            if (is_control && j.stuck_t > 0.25f && j.wedge_t <= 0.f && j.r.ground_normal.y < 0.6f)
+            {
+                bool flat = false;
+                for (u32 k = 0; k < j.r.all_count; ++k)
+                {
+                    const ph::CharacterResult::Contact& h = j.r.all[k];
+                    if (!h.discarded && h.distance <= 0.05f && h.normal.y >= 0.6f)
+                        flat = true;
+                }
+                if (!flat)
+                {
+                    j.wedge_t = 0.6f;
+                    static u32 s_wlog = 0;
+                    if (s_wlog++ < 20)
+                        DiagMsg("~ [ph] actor wedge: at [%.2f,%.2f,%.2f] ground n.y %.2f, contacts %u - narrow capsule %.2f s",
+                            j.r.position.x, j.r.position.y, j.r.position.z, j.r.ground_normal.y, j.r.all_count, j.wedge_t);
+                }
+            }
             // net684: раньше - 0,08 с (было 0,25: «стак на микроскопических порогах» палубы - стоял четверть секунды)
             if (is_control && j.stuck_t > 0.08f && j.unstick_t > 0.1f && j.st.on_ground)
             {

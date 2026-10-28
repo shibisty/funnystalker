@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <atomic>
 #include "Layers/xrRender/RenderPhaseCensus.h" // net335
 
 #include "FHierrarhyVisual.h"
@@ -211,6 +212,17 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
         {
             mapDistort.insert_anyway(distSQ, _MatrixItemS({ SSA, nullptr, pVisual, Fidentity, sh_d })); // sh_d -> L_special
         }
+#ifdef XR_RENDER_DG
+        // net1062 (GB2): стеклоблок - ещё и прозрачный проход (E[4]); отложенный элемент вырезает целые блоки
+        if (sh_d->flags.bDgGlass && o.phase == CRender::PHASE_NORMAL && o.pmask[sh_d->flags.iPriority / 2])
+        {
+            mapSorted.insert_anyway(distSQ, _MatrixItemS({ SSA, nullptr, pVisual, Fidentity, sh_d }));
+            ps_r_gb_seen = 1; // net1062: снимок сцены для прохода стекла (cb_scene_copy)
+            static std::atomic<int> s_gb_n{ 0 };
+            if (s_gb_n.fetch_add(1) < 3) // net1064: разбор - прозрачный проход стеклоблока попал в mapSorted
+                Msg("* dg: glassblock sorted insert: visual %p, prio %d, pass %u", static_cast<void*>(pVisual), int(sh_d->flags.iPriority), u32(sh_d->passes.size()));
+        }
+#endif
     }
 
     // Select shader
@@ -233,6 +245,15 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual)
     if (!o.pmask[sh->flags.iPriority / 2])
         return;
 
+#ifdef XR_RENDER_DG
+    if (sh_d && sh_d->flags.bDgGlass && o.phase == CRender::PHASE_NORMAL) // net1067: разбор - отложенный элемент блока дошёл до карт
+    {
+        static std::atomic<int> s_gb_cl{ 0 };
+        if (s_gb_cl.fetch_add(1) < 4)
+            Msg("* dg: glassblock classic: visual %p, sh prio %d, strictB2F %d, passes %u, gd3 %d", static_cast<void*>(pVisual),
+                int(sh->flags.iPriority), int(sh->flags.bStrictB2F), u32(sh->passes.size()), int(pVisual->dg_gd3));
+    }
+#endif
     // net339: чужая доля - только коробка в запись отбрасывателей (см. insert_dynamic)
     if (split_skip(pVisual))
     {

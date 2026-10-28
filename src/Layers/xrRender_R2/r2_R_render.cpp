@@ -1299,12 +1299,27 @@ void CRender::fp4_bake()
             cl.set_xform_project(proj);
             for (dxRender_Visual* v : S.pieces)
             {
-                const ShaderElement* E = v->shader ? v->shader->E[SE_R2_NORMAL_HQ]._get() : nullptr;
-                if (!E)
+                // net1046: проход с тесселяцией (кора деревьев T5) - элементом LQ: дальность тесселяции считается от
+                // камеры запекания (eye_position - вид кадра), 64 вида вплотную к стволу давали сотни миллионов
+                // треугольников за кадр - зависание GPU (TDR) и вылет; импостору смещение не нужно
+                u32 el = SE_R2_NORMAL_HQ;
+                const ShaderElement* E = v->shader ? v->shader->E[el]._get() : nullptr;
+                const auto has_tess = [](const ShaderElement* e) {
+                    for (const auto& ps : e->passes)
+                        if (ps._get() && ((ps->hs._get() && ps->hs->sh) || (ps->ds._get() && ps->ds->sh)))
+                            return true;
+                    return false;
+                };
+                if (E && has_tess(E) && v->shader->E[SE_R2_NORMAL_LQ]._get())
+                {
+                    el = SE_R2_NORMAL_LQ;
+                    E = v->shader->E[el]._get();
+                }
+                if (!E || has_tess(E))
                     continue;
                 for (u32 p = 0; p < E->passes.size(); ++p)
                 {
-                    cl.set_Element(v->shader->E[SE_R2_NORMAL_HQ], p);
+                    cl.set_Element(v->shader->E[el], p);
                     v->Render(cl, 1.f, false);
                     ++draws;
                 }
@@ -1580,6 +1595,7 @@ void CRender::Render()
     // отложенный контекст исполняется после этого вычисления)
     if (Details && !(!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering()) /* net1004: мир под новым меню рисуется */)
     {
+        Details->dg_ground_h_frame(); // net1053: карта высот земли для луж (один раз на уровень)
         Details->dg_gpu_generate();
         RCache.Invalidate();
     }

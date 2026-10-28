@@ -12,8 +12,10 @@
 #include "Include/xrEngine/IPerformanceAlert.hpp"
 
 #include "Layers/xrRender/FBasicVisual.h"
+#include "Layers/xrRender/FHierrarhyVisual.h" // net1017: r_pom_pick
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net467: dg::set_gbuffer2
+#include "Layers/xrRenderPC_DG/dg_diligent.h" // net1054: dg::tess_patches_last
 #endif
 #include "Layers/xrRender/SkeletonCustom.h"
 #include "Layers/xrRender/dxWallMarkArray.h"
@@ -83,7 +85,9 @@ static class cl_dg_pom : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, float(ps_r_pom_quality), ps_r_pom_scale,
+        // net1015: x = метод x 4 + качество (r_pom_quality 0 - прежний крутой параллакс, как было)
+        const float mq = ps_r_pom_quality <= 0 ? 0.f : float(std::clamp(ps_r_pom_method, 0, 6) * 4 + std::clamp(ps_r_pom_quality, 1, 3));
+        cmd_list.set_c(C, mq, ps_r_pom_scale,
             ps_r_pom_depth ? ps_r_pom_distance : -ps_r_pom_distance, ps_r_pom_shadow); // net997: w; net1003: знак z - смещение глубины
     }
 } binder_dg_pom;
@@ -102,8 +106,111 @@ static class cl_dg_terrain_pom : public R_constant_setup
 // net1013: параллакс по материалам - по умолчанию (проход без своего обработчика) множители 1
 static class cl_dg_pom_mat_default : public R_constant_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, 1.f, 1.f, 7.f, 0.f); }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, 1.f, 1.f, 1.f, ps_r_pom_shadow_soft); } // net1015: w; net1017: z - дальность x1
 } binder_dg_pom_mat_default;
+
+// net1016 (§3.20 шаг 7ж): ступени параллакса по дальности - x граница точной ступени, y граница POM (м), z полоса
+// перехода (доля границы), w 1 / r_pom_distance (земля - те же доли своей дальности)
+static class cl_dg_pom_lod : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::max(ps_r_pom_lod_near, 0.f), std::max(ps_r_pom_lod_mid, 0.f),
+            std::clamp(ps_r_pom_lod_band, 0.01f, 1.f), 1.f / std::max(ps_r_pom_distance, 1.f));
+    }
+} binder_dg_pom_lod;
+
+// net1017 (§3.20 шаг 7ж п. 4): тесселяция со смещением вблизи - x дальность (м), y наибольший множитель ребра,
+// z целевая длина ребра (доля расстояния до камеры)
+// net1054 (T6): бюджет патчей: прошлый кадр дал больше r_pom_tess_budget патчей с тесселяцией - дальность сжимается
+// (0,25…1; быстро вниз, медленно вверх - без дрожания), меньше - возвращается. Обновляется раз за кадр
+static float tess_budget_scale()
+{
+    static float scale = 1.f;
+    static u32 last_frame = u32(-1);
+    const u32 frame = RHost().Frame().dwFrame;
+    if (frame != last_frame)
+    {
+        last_frame = frame;
+        if (ps_r_pom_tess_budget <= 0.f)
+            scale = 1.f;
+        else
+        {
+#ifdef XR_RENDER_DG
+            const float used = float(xray::render::dg::tess_patches_last());
+#else
+            const float used = 0.f;
+#endif
+            const float target = used > 1.f ? std::clamp(ps_r_pom_tess_budget / used, 0.25f, 1.f) : 1.f;
+            scale += (target - scale) * (target < scale ? 0.25f : 0.03f);
+        }
+    }
+    return scale;
+}
+static class cl_dg_pom_tess : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::max(ps_r_pom_tess_dist * tess_budget_scale(), 1.f), std::clamp(ps_r_pom_tess_max, 1.f, 64.f),
+            std::clamp(ps_r_pom_tess_edge, 0.002f, 0.2f), float(ps_r_pom_tess_debug)); // net1022: w - режим разбора
+    }
+} binder_dg_pom_tess;
+// net1024: x - ширина затухания смещения у рёбер исходного треугольника (м; углы и жёсткие рёбра без трещин),
+// y - 1: высота сглажена по шагу сетки (мип по длине сегмента - кирпич не плывёт)
+static class cl_dg_pom_tess2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_r_pom_tess_fade, 0.f, 2.f), ps_r_pom_tess_filter ? 1.f : 0.f,
+            std::clamp(ps_r_pom_tess_pom_cut, 0.f, 1.f),
+            std::clamp(ps_r_pom_tess_hmin, 0.f, 50.f) * 0.001f); // net1025: z - снятие POM по доле геометрии; net1050: w - порог смещения (м) для деления от высоты
+    }
+} binder_dg_pom_tess2;
+// net1050: x - множитель геометрического смещения тесселяции (только геометрия; POM пикселя не меняется)
+static class cl_dg_pom_tess3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_r_pom_tess_gain, 0.f, 4.f), std::clamp(ps_r_pom_tess_maxm, 0.f, 1.f), 0.f, 0.f); // net1059: y - предел смещения (м)
+    }
+} binder_dg_pom_tess3;
+// net1043 (T7): земля - x дальность тесселяции (м), y глубина смещения (м), z середина (доля высоты на месте)
+static class cl_dg_t_tess : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::max(ps_r_pom_t_tess_dist, 1.f), std::clamp(ps_r_pom_t_tess_depth, 0.f, 0.5f),
+            std::clamp(ps_r_pom_t_tess_bias, 0.f, 1.f), 0.f);
+    }
+} binder_dg_t_tess;
+// net1044 (T3): Phong - x сила, y предел деления ребра, z дальность (м), w чувствительность к изгибу
+static class cl_dg_phong : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, std::clamp(ps_r_tess_phong_alpha, 0.f, 1.f), std::clamp(ps_r_tess_phong_max, 1.f, 16.f),
+            std::max(ps_r_tess_phong_dist, 0.5f), std::max(ps_r_tess_phong_bend, 0.f));
+    }
+} binder_dg_phong;
+// net1056: жёсткость Phong - cos границ (полный вес / нулевой) по углу отклонения нормали вершины от нормали грани
+static class cl_dg_phong2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float a = std::clamp(ps_r_tess_phong_hard, 0.f, 85.f);
+        const float rad = PI / 180.f;
+        if (a <= 0.f)
+            cmd_list.set_c(C, -2.f, -2.f, std::clamp(ps_r_tess_phong_edge, 0.f, 0.33f), 0.f);
+        else
+            cmd_list.set_c(C, std::cos(std::max(a - 8.f, 0.f) * rad), std::cos(std::min(a + 8.f, 89.f) * rad),
+                std::clamp(ps_r_tess_phong_edge, 0.f, 0.33f), 0.f);
+    }
+} binder_dg_phong2;
+// net1063: отладка прохода стеклоблока (r_glassblock_dbg)
+static class cl_dg_gb : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r_gb_dbg), ps_r_gb_refl, 0.f, 0.f); }
+} binder_dg_gb;
 
 #if defined(USE_DX11)
 static class cl_LOD : public R_constant_setup
@@ -244,7 +351,7 @@ static class cl_dg_wet : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_dg_ssr_wet, ps_dg_ssr_wet_boost, 0.f, 0.f);
+        cmd_list.set_c(C, ps_dg_ssr_wet, ps_dg_ssr_wet_boost, std::clamp(ps_dg_wet_rough, 0.f, 1.f), std::clamp(ps_dg_wet_film, 0.f, 2.f)); // net1030: z - шероховатость мокрого / сухая; net1034: w - гладь к горизонту
     }
 } binder_dg_wet;
 
@@ -321,7 +428,7 @@ static class cl_dg_fog2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_dg_fog_aerial, std::clamp(ps_dg_fog_aerial_sat, 0.f, 1.f), 0.f, 0.f); // net640: y
+        cmd_list.set_c(C, ps_dg_fog_aerial * dg_world_mult(&ps_dg_fogw[0][4], 5), std::clamp(ps_dg_fog_aerial_sat, 0.f, 1.f), 0.f, 0.f); // net1038: x - по времени и погоде // net640: y
     }
 } binder_dg_fog2;
 
@@ -394,6 +501,157 @@ static class cl_dg_puddle : public R_constant_setup
         cmd_list.set_c(C, g_dg_puddle, ps_dg_puddles, on ? std::max(ps_dg_puddle_size, 0.1f) : 0.f, g_dg_rain_now);
     }
 } binder_dg_puddle;
+// net1053: карта высот земли уровня ($user$ground_h) - dg_ground_uv: мир -> uv; dg_ground: x сила низин, y мип радиуса
+// сглаживания, z глубина низины (м), w карта есть; dg_ground2: x ymin, y диапазон высоты, z сила потока, w шаг градиента (м)
+static class cl_dg_ground_uv : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& p = dg_ground_h_params;
+        cmd_list.set_c(C, p.su, p.ou, p.sv, p.ov);
+    }
+} binder_dg_ground_uv;
+static class cl_dg_ground : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& p = dg_ground_h_params;
+        const bool on = p.valid && ps_dg_wet_time > 0.f;
+        const float mip = std::max(std::log2(std::max(ps_dg_puddle_low_radius, 1.f) / std::max(p.cell, 0.1f)), 0.f);
+        cmd_list.set_c(C, on ? std::clamp(ps_dg_puddle_low, 0.f, 1.f) : 0.f, mip, std::max(ps_dg_puddle_low_depth, 0.02f), p.valid ? 1.f : 0.f);
+    }
+} binder_dg_ground;
+static class cl_dg_ground2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const auto& p = dg_ground_h_params;
+        const bool on = p.valid && ps_dg_wet_time > 0.f;
+        cmd_list.set_c(C, p.ymin, p.yrange, on ? std::clamp(ps_dg_flow, 0.f, 1.f) : 0.f, 2.f);
+    }
+} binder_dg_ground2;
+// net1026 (§3.20а, задача B): мокрая кладка по рельефу - x мокрость плёнки (копится дождём, сохнет), y сила,
+// z подтёки, w дождь сейчас
+static class cl_dg_wet_relief : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_dg_wet, std::max(ps_dg_wet_relief, 0.f), std::clamp(ps_dg_wet_relief_streaks, 0.f, 2.f),
+            g_dg_rain_now);
+    }
+} binder_dg_wet_relief;
+// net1033 (§3.20а, A(1)): x - сила впадины рельефа (POM) для источников света
+static class cl_dg_cavity : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, std::clamp(ps_dg_cavity, 0.f, 1.f), 0.f, 0.f, 0.f); }
+} binder_dg_cavity;
+// net1034: свет неба (окружающий и отражение неба) по времени суток и погоде - оттенок x сила (rgb), насыщенность (w).
+// Время - по высоте солнца (ночь < -14 град... день > 18 град, между - рассвет/закат по часу), погода - модуляция
+// поверх: пасмурно (облачность DG), дождь, туман, гроза. Все слоты 1 - как было
+// net1038: веса мира на кадр - общие для цвета неба, атмосферы и тумана (раз в кадр)
+void dg_world_weights(float time_w[4], float event_w[4])
+{
+    static u32 s_frame = u32(-1);
+    static float s_t[4] = {1, 0, 0, 0}, s_e[4] = {};
+    const u32 frame = RHost().Frame().dwFrame;
+    if (frame != s_frame && RHost().HasLevel())
+    {
+        s_frame = frame;
+        const auto& e = RHost().Environment().Descriptor();
+        const float elev = rad2deg(std::asin(std::clamp(-e.sky_sun_dir.y, -1.f, 1.f)));
+        const auto sstep = [](float a, float b, float x) {
+            const float t = std::clamp((x - a) / (b - a), 0.f, 1.f);
+            return t * t * (3.f - 2.f * t);
+        };
+        const float w_day = sstep(4.f, 18.f, elev);
+        const float w_night = 1.f - sstep(-14.f, -4.f, elev);
+        const float w_tw = std::max(0.f, 1.f - w_day - w_night);
+        const bool morning = std::fmod(e.world_seconds, 86400.0) < 43200.0;
+        s_t[0] = w_day;
+        s_t[1] = morning ? w_tw : 0.f;
+        s_t[2] = morning ? 0.f : w_tw;
+        s_t[3] = w_night;
+        s_e[0] = std::clamp(e.dg_clouds[EnvDescriptorData::dgc_cover], 0.f, 1.f);
+        s_e[1] = std::clamp(e.rain_density, 0.f, 1.f);
+        s_e[2] = std::clamp(e.fog_density, 0.f, 1.f);
+        s_e[3] = std::clamp(e.dg_clouds[EnvDescriptorData::dgc_storm], 0.f, 1.f);
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        time_w[i] = s_t[i];
+        event_w[i] = s_e[i];
+    }
+}
+float dg_world_mult(const float* p, int stride)
+{
+    float tw[4], ew[4];
+    dg_world_weights(tw, ew);
+    float v = 0.f;
+    for (int s = 0; s < 4; ++s)
+        v += tw[s] * p[s * stride];
+    for (int k = 0; k < 4; ++k)
+        v *= 1.f + (p[(4 + k) * stride] - 1.f) * ew[k];
+    return std::max(v, 0.f);
+}
+// net1037: значения слотов на кадр (общие для dg_skylight, dg_skylight2, dg_skylight3) - r, g, b, сила, насыщенность, замена
+static void dg_skylight_values(float v[6])
+{
+    for (int p = 0; p < 6; ++p)
+        v[p] = p < 5 ? 1.f : 0.f;
+    if (!ps_dg_skylight || !RHost().HasLevel())
+        return;
+    float wt[4], ev[4];
+    dg_world_weights(wt, ev); // net1038
+    for (int p = 0; p < 6; ++p)
+    {
+        v[p] = 0.f;
+        for (int s = 0; s < 4; ++s)
+            v[p] += wt[s] * ps_dg_skylight_v[s][p];
+    }
+    for (int k = 0; k < 4; ++k)
+    {
+        const float* q = ps_dg_skylight_v[4 + k];
+        const float w = ev[k] * q[5]; // оттенок события действует по его «замене»
+        for (int p = 0; p < 3; ++p)
+            v[p] = v[p] + (v[p] * q[p] - v[p]) * w;
+        v[3] *= 1.f + (q[3] - 1.f) * ev[k]; // сила и насыщенность - всегда
+        v[4] *= 1.f + (q[4] - 1.f) * ev[k];
+        v[5] = v[5] + (1.f - v[5]) * w;
+    }
+}
+// net1034/1037: цвет неба по времени суток и погоде - rgb оттенок (яркость 1), w сила
+static class cl_dg_skylight : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        float v[6];
+        dg_skylight_values(v);
+        const float l = std::max(0.2126f * v[0] + 0.7152f * v[1] + 0.0722f * v[2], 1e-3f);
+        cmd_list.set_c(C, v[0] / l, v[1] / l, v[2] / l, v[3]);
+    }
+} binder_dg_skylight;
+// net1037: x насыщенность, y замена цвета, z доля на небе, w на тумане
+static class cl_dg_skylight2 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        float v[6];
+        dg_skylight_values(v);
+        const bool on = ps_dg_skylight != 0;
+        cmd_list.set_c(C, v[4], v[5], on ? std::clamp(ps_dg_skylight_dome, 0.f, 1.f) : 0.f,
+            on ? std::clamp(ps_dg_skylight_fog, 0.f, 1.f) : 0.f);
+    }
+} binder_dg_skylight2;
+// net1037: x доля на отражениях неба, y на свете от неба
+static class cl_dg_skylight3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool on = ps_dg_skylight != 0;
+        cmd_list.set_c(C, on ? std::clamp(ps_dg_skylight_refl, 0.f, 1.f) : 0.f,
+            on ? std::clamp(ps_dg_skylight_light, 0.f, 1.f) : 0.f, 0.f, 0.f);
+    }
+} binder_dg_skylight3;
 // net556: луна в небе - dg_moon: xyz - на луну (мир), w - яркость диска (0 - нет: днём, за горизонтом, механика
 // выкл); dg_moon_sun: xyz - на солнце (сторона освещения - фаза), w - угловой радиус диска, рад
 static class cl_dg_moon : public R_constant_setup
@@ -916,6 +1174,14 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_pom", &binder_dg_pom); // net825
     Resources->RegisterConstantSetup("dg_terrain_pom", &binder_dg_terrain_pom); // net1009
     Resources->RegisterConstantSetup("dg_pom_mat", &binder_dg_pom_mat_default); // net1013
+    Resources->RegisterConstantSetup("dg_pom_lod", &binder_dg_pom_lod); // net1016
+    Resources->RegisterConstantSetup("dg_pom_tess", &binder_dg_pom_tess); // net1017
+    Resources->RegisterConstantSetup("dg_pom_tess2", &binder_dg_pom_tess2); // net1024
+    Resources->RegisterConstantSetup("dg_pom_tess3", &binder_dg_pom_tess3); // net1050
+    Resources->RegisterConstantSetup("dg_t_tess", &binder_dg_t_tess); // net1043
+    Resources->RegisterConstantSetup("dg_phong", &binder_dg_phong); // net1044
+    Resources->RegisterConstantSetup("dg_phong2", &binder_dg_phong2); // net1056
+    Resources->RegisterConstantSetup("dg_gb", &binder_dg_gb); // net1063
     Resources->RegisterConstantSetup("water_intensity", &binder_water_intensity);
     Resources->RegisterConstantSetup("sun_shafts_intensity", &binder_sun_shafts_intensity);
 #ifdef XR_RENDER_DG
@@ -948,6 +1214,14 @@ void CRender::create()
     Resources->RegisterConstantSetup("dg_clouds2", &binder_dg_clouds2); // net588
     Resources->RegisterConstantSetup("dg_rain", &binder_dg_rain); // net596
     Resources->RegisterConstantSetup("dg_puddle", &binder_dg_puddle); // net614
+    Resources->RegisterConstantSetup("dg_ground_uv", &binder_dg_ground_uv); // net1053
+    Resources->RegisterConstantSetup("dg_ground", &binder_dg_ground);
+    Resources->RegisterConstantSetup("dg_ground2", &binder_dg_ground2);
+    Resources->RegisterConstantSetup("dg_wet_relief", &binder_dg_wet_relief); // net1026
+    Resources->RegisterConstantSetup("dg_cavity", &binder_dg_cavity); // net1033
+    Resources->RegisterConstantSetup("dg_skylight", &binder_dg_skylight); // net1034
+    Resources->RegisterConstantSetup("dg_skylight2", &binder_dg_skylight2); // net1035
+    Resources->RegisterConstantSetup("dg_skylight3", &binder_dg_skylight3); // net1037
     Resources->RegisterConstantSetup("dg_moon", &binder_dg_moon); // net556
     Resources->RegisterConstantSetup("dg_moon_sun", &binder_dg_moon_sun);
     Resources->RegisterConstantSetup("dg_cshadow_0", &binder_dg_cshadow_0); // net558
@@ -2427,4 +2701,116 @@ void CRender::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     HOM.DumpStatistics(font, alert);
     Sectors_xrc.DumpStatistics(font, alert);
 }
+#ifdef XR_RENDER_DG
+void pom_material_describe(pcstr texture, xr_string& out); // uber_deffer.cpp (net1017)
+void pom_material_values(pcstr texture, xr_string& out); // uber_deffer.cpp (net1049)
+
+// net1017 (dg_plan §3.20, 6г): r_pom_pick - что под прицелом: луч по статике уровня (CDB) -> точка -> наименьшая
+// статическая модель уровня, чья рамка её содержит -> текстуры её шейдера (нормальный проход) -> класс параллакса
+void CRender::dg_pom_pick()
+{
+    if (!RHost().HasLevel())
+    {
+        Msg("! r_pom_pick: no level");
+        return;
+    }
+    const auto& view = RHost().View();
+    collide::rq_result R;
+    if (!RHost().ObjectSpace().RayPick(view.vCameraPosition, view.vCameraDirection, 300.f, collide::rqtStatic, R, nullptr))
+    {
+        Msg("! r_pom_pick: nothing under the crosshair (static, 300 m)");
+        return;
+    }
+    Fvector P;
+    P.mad(view.vCameraPosition, view.vCameraDirection, R.range);
+    dxRender_Visual* best = nullptr;
+    float best_vol = flt_max;
+    const auto test = [&](dxRender_Visual* v, const auto& self) -> void {
+        if (!v)
+            return;
+        if (auto* h = dynamic_cast<FHierrarhyVisual*>(v))
+        {
+            for (dxRender_Visual* c : h->children)
+                self(c, self);
+            return;
+        }
+        Fbox b = v->getVisData().box;
+        b.grow(0.05f);
+        if (!b.contains(P))
+            return;
+        Fvector sz;
+        b.getsize(sz);
+        const float vol = sz.x * sz.y * sz.z;
+        if (vol < best_vol && v->shader)
+        {
+            best_vol = vol;
+            best = v;
+        }
+    };
+    for (dxRender_Visual* v : Visuals)
+        test(v, test);
+    Msg("* r_pom_pick: hit at %.1f m [%.2f, %.2f, %.2f]", R.range, P.x, P.y, P.z);
+    if (!best)
+    {
+        Msg("! r_pom_pick: no static visual box contains the point (dynamic object or LOD)");
+        return;
+    }
+    Shader* sh = best->shader._get();
+    ShaderElement* e = sh ? sh->E[0]._get() : nullptr;
+    if (!e || e->passes.empty() || !e->passes[0]->T._get())
+    {
+        Msg("! r_pom_pick: visual without textures");
+        return;
+    }
+    pcstr base = nullptr;
+    pcstr bump = nullptr; // net1049
+    for (const auto& [stage, tex] : *e->passes[0]->T._get())
+    {
+        if (!tex._get())
+            continue;
+        pcstr n = tex->cName.c_str();
+        Msg("*   texture [%u] %s", stage, n ? n : "?");
+        if (!base && n && n[0] != '$')
+            base = n;
+        if (!bump && n && strstr(n, "_bump") && !strchr(n, '#') && !strstr(n, "_cone"))
+            bump = n;
+    }
+    if (base)
+    {
+        xr_string d;
+        pom_material_describe(base, d);
+        Msg("* r_pom_pick: %s - %s; steep parallax %s", base, d.c_str(),
+            Resources->m_textures_description.UseSteepParallax(base) ? "by .thm" : "by r_pom_all / none");
+        Msg("*   dg_pom_materials.ltx [textures]: %s = depth, shadow, distance, method", base);
+        // net1049 (6г): итог - в файл для панели SDK «Параллакс: материал под прицелом» (_appdata_\dg_pom_pick.txt)
+        xr_string v;
+        pom_material_values(base, v);
+        string_path cone{}, fn;
+        bool has_cone = false;
+        if (bump)
+        {
+            strconcat(sizeof(cone), cone, bump, "_cone");
+            has_cone = !!FS.exist(fn, "$game_textures$", cone, ".dds");
+        }
+        string_path out;
+        FS.update_path(out, "$app_data_root$", "dg_pom_pick.txt");
+        if (FILE* f = fopen(out, "wb"))
+        {
+            fprintf(f, "texture=%s\nbump=%s\ncone=%d\nrange=%.1f\n%s", base, bump ? bump : "", int(has_cone), R.range,
+                v.c_str());
+            fclose(f);
+        }
+    }
+    else
+    {
+        string_path out;
+        FS.update_path(out, "$app_data_root$", "dg_pom_pick.txt");
+        if (FILE* f = fopen(out, "wb"))
+        {
+            fprintf(f, "texture=\n");
+            fclose(f);
+        }
+    }
+}
+#endif
 } // namespace xray::render::RENDER_NAMESPACE

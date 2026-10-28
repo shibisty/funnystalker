@@ -287,6 +287,26 @@ int EngineExceptionFilter(EXCEPTION_POINTERS* ep, pcstr stage)
     xray::crash::CaptureHang(stage);
     Msg("! xrSdk: the engine died during %s - the SDK process exits (log and dump above)", stage);
     FlushLog();
+    // net1021: не молча - окно с причиной до выхода (без владельца: поток интерфейса может ждать движок у ворот).
+    // Модуль и смещение места падения - по адресу исключения; полный стек - в логе
+    {
+        char module[MAX_PATH] = "?";
+        HMODULE hm = nullptr;
+        const void* addr = ep->ExceptionRecord->ExceptionAddress;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                static_cast<LPCSTR>(addr), &hm) && hm)
+        {
+            GetModuleFileNameA(hm, module, MAX_PATH);
+            if (const char* slash = strrchr(module, '\\'))
+                memmove(module, slash + 1, strlen(slash + 1) + 1);
+        }
+        char text[1024];
+        sprintf_s(text, "The engine crashed during %s.\n\nException 0x%08X in %s + 0x%llX.\n\n"
+            "The SDK will close. Full stack and dump - in the engine log (_appdata_\\logs, last openxray_*.log).",
+            stage, unsigned(ep->ExceptionRecord->ExceptionCode), module,
+            hm ? (unsigned long long)(static_cast<const char*>(addr) - reinterpret_cast<const char*>(hm)) : 0ull);
+        MessageBoxA(nullptr, text, "X-Ray SDK - engine crash", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+    }
     TerminateProcess(GetCurrentProcess(), 1);
     return EXCEPTION_EXECUTE_HANDLER;
 }

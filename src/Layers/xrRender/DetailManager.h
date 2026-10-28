@@ -59,6 +59,16 @@ struct DgGrassFar
     bool valid{};
 };
 extern DgGrassFar dg_grass_far_params;
+// net1053: карта высот земли уровня ($user$ground_h, R16_UNORM, мипы): мир -> uv (u = x * su + ou, v = z * sv + ov),
+// высота = ymin + texel * yrange; valid - карта построена. Читают шейдеры луж (низины: высота минус сглаженная)
+struct DgGroundH
+{
+    float su{}, ou{}, sv{}, ov{};
+    float ymin{}, yrange{1.f};
+    float cell{1.f}; // м на тексель
+    bool valid{};
+};
+extern DgGroundH dg_ground_h_params;
 #endif
 
 class ECORE_API CDetailManager
@@ -175,6 +185,12 @@ public:
     // $user$grass_far; читает шейдер террейна (deffer_impl_flat.ps набора dg) за радиусом травы
     ref_texture m_dg_grass_far;
     void dg_grass_far_build();
+    // net1053: карта высот земли (растр вверх обращённых треугольников коллизии, самый низкий в тексселе) - строится в
+    // первом кадре со статикой; без неё (или при ошибке) - текстура 1x1, valid = false
+    ref_texture m_dg_ground_h;
+    bool m_dg_ground_tried{};
+    void dg_ground_h_build();
+    void dg_ground_h_frame(); // вызывает r2_R_render.cpp
     // net503 (G4.1): трава на GPU - данные уровня (карта высот строится при первом кадре со статикой) и сверка
     // net513: низины уровня - 10-я перцентиль высоты основания слотов с травой (для тумана)
     float dg_ground_low{};

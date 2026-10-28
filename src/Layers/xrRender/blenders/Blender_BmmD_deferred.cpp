@@ -311,6 +311,7 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_dn_a", strconcat(sizeof(mask), mask, oA_Name, "_bump"));
 #ifdef XR_RENDER_DG
         C.r_dx11Texture("s_grass_far", "$user$grass_far"); // net459 (G2): трава в цвете земли
+        C.r_dx11Texture("s_ground_h", "$user$ground_h"); // net1053: низины и сток для воды в швах
 #endif
 
 #ifdef XR_RENDER_DG
@@ -353,6 +354,36 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
     case SE_R2_SHADOW: // smap
         // if (RImplementation.o.HW_smap)	C.r_Pass	("shadow_direct_base","dumb",	FALSE,TRUE,TRUE,FALSE);
         // else							C.r_Pass	("shadow_direct_base","shadow_direct_base",FALSE);
+#ifdef XR_RENDER_DG
+        // net1043 (T7): тень земли - с тем же смещением детальных слоёв, что в G-буфере (tess_shadow.ds)
+        if (RImplementation.o.tessellation && ps_r_pom_t_tess && (C.bDetail_Diffuse || C.bDetail_Bump))
+        {
+            const char* params = "(TESS_HM,DG_POM_TESS,DG_TERRAIN_TESS,USE_TDETAIL,)";
+            RImplementation.addShaderOption("TESS_HM", "1");
+            RImplementation.addShaderOption("DG_POM_TESS", "1");
+            RImplementation.addShaderOption("DG_TERRAIN_TESS", "1");
+            RImplementation.addShaderOption("USE_TDETAIL", "1");
+            string256 vs, hs, ds;
+            strconcat(sizeof(vs), vs, "deffer_base_bump", params);
+            strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
+            strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess_shadow", params);
+            C.r_TessPass(vs, hs, ds, "null", "dumb", FALSE, TRUE, TRUE, FALSE);
+            RImplementation.clearAllShaderOptions();
+            C.r_dx11Texture("s_mask", mask);
+            C.r_dx11Texture("s_dn_rX", strconcat(sizeof(mask), mask, oR_Name, "_bump#"));
+            C.r_dx11Texture("s_dn_gX", strconcat(sizeof(mask), mask, oG_Name, "_bump#"));
+            C.r_dx11Texture("s_dn_bX", strconcat(sizeof(mask), mask, oB_Name, "_bump#"));
+            C.r_dx11Texture("s_dn_aX", strconcat(sizeof(mask), mask, oA_Name, "_bump#"));
+            C.r_Constant("dg_terrain_cls", terrain_relief_binder(oR_Name, oG_Name, oB_Name, oA_Name));
+            const u32 stage = C.r_dx11Sampler("smp_bump_ds");
+            if (stage != u32(-1))
+            {
+                C.i_Address(stage, D3DTADDRESS_WRAP);
+                C.i_dx11FilterAnizo(stage, TRUE);
+            }
+        }
+        else
+#endif
         C.r_Pass("shadow_direct_base", "dumb", FALSE, TRUE, TRUE, FALSE);
         // C.r_Sampler		("s_base",C.L_textures[0]);
         C.r_dx11Texture("s_base", C.L_textures[0]);

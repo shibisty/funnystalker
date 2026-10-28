@@ -1274,9 +1274,11 @@
   ]
  },
  "mtl/mtl_rja_green_bump#.dds": {
-  "approx_hi": 139.0,
-  "approx_lo": 119.0,
-  "note": "net1002 первый проход: параметры и исходник не сохранились (оценка p1..p99 по исходнику)"
+  "src": "normal",
+  "from": "mtl_rja_green_bump.dds",
+  "old_lo": 119.0,
+  "old_hi": 139.0,
+  "lowcut": 2.0
  },
  "mtl/mtl_rja_holes_bump#.dds": {
   "hi": 255.0,
@@ -3160,5 +3162,19 @@
   "thm": [
    2
   ]
+ },
+ "floor/floor_linoleum_01_bump#.dds": {
+  "src": "normal",
+  "from": "floor_linoleum_01_bump.dds",
+  "old_lo": 126.0,
+  "old_hi": 130.0,
+  "lowcut": 2.0
+ },
+ "mtl/mtl_high_tention_tower_bump#.dds": {
+  "src": "normal",
+  "from": "mtl_high_tention_tower_bump.dds",
+  "old_lo": 125.0,
+  "old_hi": 125.0,
+  "lowcut": 2.0
  }
 }

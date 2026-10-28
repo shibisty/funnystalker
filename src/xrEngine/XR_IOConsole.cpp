@@ -13,6 +13,21 @@
 
 #include <imgui_internal.h>
 
+#include "defines.h"
+
+#include <algorithm>
+#include <cstring>
+
+#include "console_access.inl"
+
+bool CConsole::IsClientCommand(pcstr name)
+{
+    const auto* b = std::begin(kClientCommands);
+    const auto* e = std::end(kClientCommands);
+    const auto* it = std::lower_bound(b, e, name, [](pcstr a, pcstr n) { return std::strcmp(a, n) < 0; });
+    return it != e && std::strcmp(*it, name) == 0;
+}
+
 static u32 const cmd_history_max = 64;
 
 static Fcolor const prompt_font_color  = color_rgba(228, 228, 255, 255);
@@ -454,7 +469,11 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
     if (it != Commands.end())
     {
         IConsole_Command* cc = it->second;
-        if (cc && cc->bEnabled)
+        if (cc && cc->bEnabled && !SdkMode && (record_cmd || CfgDepth > 0) && !IsClientCommand(first))
+        {
+            Log("! SDK-only command: ", first);
+        }
+        else if (cc && cc->bEnabled)
         {
             if (cc->bLowerCaseArgs)
             {

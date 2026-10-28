@@ -551,6 +551,9 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
     {
         R_ASSERT(Topology == D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         Topology = D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+#ifdef XR_RENDER_DG
+        xray::render::dg::tess_note(PC); // net1054 (T6): цена тесселяции
+#endif
     }
 #endif
 
@@ -599,6 +602,16 @@ IC void CBackend::RenderInstanced(
 {
     D3D_PRIMITIVE_TOPOLOGY Topology = TranslateTopology(T);
     const u32 iIndexCount = GetIndexCount(T, PC);
+#ifdef USE_DX11
+    if (hs != 0 || ds != 0) // net1044 (T5): деревья экземплярами с тесселяцией коры - патчи, как в Render
+    {
+        R_ASSERT(Topology == D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        Topology = D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+#ifdef XR_RENDER_DG
+        xray::render::dg::tess_note(PC * instances); // net1054 (T6)
+#endif
+    }
+#endif
     stat.render.calls++;
     stat.render.verts += countV * instances;
     stat.render.polys += PC * instances;

@@ -136,9 +136,33 @@ extern ECORE_API float ps_r_pom_scale, ps_r_pom_distance; // net825
 extern ECORE_API float ps_r_pom_shadow; // net997
 extern ECORE_API int ps_r_pom_all; // net1000
 extern ECORE_API int ps_r_pom_depth; // net1003
+extern ECORE_API int ps_r_pom_method; // net1015
+extern ECORE_API float ps_r_pom_shadow_soft; // net1015
+extern ECORE_API float ps_r_pom_lod_near, ps_r_pom_lod_mid, ps_r_pom_lod_band; // net1016
+extern ECORE_API int ps_r_pom_tess; // net1017
+extern ECORE_API int ps_r_gb_fwd; // net1062 (GB2)
+extern ECORE_API int ps_r_gb_dbg; // net1063
+extern ECORE_API float ps_r_gb_refl; // net1070
+extern ECORE_API volatile int ps_r_gb_seen; // net1062
+extern ECORE_API int ps_r_pom_tess_models; // net1042
+extern ECORE_API int ps_r_pom_t_tess; // net1043
+extern ECORE_API int ps_r_tess_phong, ps_r_tess_chars, ps_r_tess_trees; // net1044
+extern ECORE_API int ps_r_tess_phong_static; // net1052
+extern ECORE_API float ps_r_tess_phong_alpha, ps_r_tess_phong_dist, ps_r_tess_phong_max, ps_r_tess_phong_bend, ps_r_tess_phong_hard, ps_r_tess_phong_edge; // net1044; net1056
+extern ECORE_API float ps_r_pom_t_tess_dist, ps_r_pom_t_tess_depth, ps_r_pom_t_tess_bias; // net1043
+extern ECORE_API int ps_r_pom_tess_debug; // net1022
+extern ECORE_API float ps_r_pom_tess_hmin, ps_r_pom_tess_gain, ps_r_pom_tess_maxm; // net1050; net1059
+extern ECORE_API float ps_r_pom_tess_budget; // net1054 (T6)
+extern ECORE_API float ps_r_pom_tess_fade; // net1024
+extern ECORE_API int ps_r_pom_tess_filter; // net1024
+extern ECORE_API float ps_r_pom_tess_pom_cut; // net1025
+extern ECORE_API float ps_r_pom_tess_dist, ps_r_pom_tess_max, ps_r_pom_tess_edge; // net1017
 extern ECORE_API float ps_r_pom_terrain, ps_r_pom_terrain_dist; // net1009
 extern ECORE_API float ps_r_pom_t_ground, ps_r_pom_t_asphalt, ps_r_pom_t_stone, ps_r_pom_t_other; // net1010
 extern ECORE_API float ps_r_pom_m_depth[8], ps_r_pom_m_shadow[8]; // net1013
+extern ECORE_API float ps_r_pom_m_dist[8]; // net1017
+extern ECORE_API int ps_r_pom_m_method[8]; // net1049
+extern ECORE_API int ps_r_pom_auto; // net1049
 extern ECORE_API float ps_r2_df_parallax_range; // r2-only
 extern ECORE_API float ps_r2_gmaterial; // r2-only
 extern ECORE_API float ps_r2_tonemap_middlegray; // r2-only
@@ -288,6 +312,16 @@ extern ECORE_API int ps_r3_rain_dynamic; // net596
 extern ECORE_API float ps_dg_rain_cover; // net596
 extern ECORE_API float ps_dg_rain_hemi, ps_dg_rain_hemi_width; // net613
 extern ECORE_API float ps_dg_wet_time, ps_dg_puddles, ps_dg_puddle_size; // net614
+extern ECORE_API float ps_dg_puddle_low, ps_dg_puddle_low_radius, ps_dg_puddle_low_depth, ps_dg_flow; // net1053
+extern ECORE_API float ps_dg_wet_relief, ps_dg_wet_relief_streaks; // net1026
+extern ECORE_API float ps_dg_wet_rough; // net1030
+extern ECORE_API float ps_dg_cavity; // net1033
+extern ECORE_API float ps_dg_wet_film; // net1034
+extern ECORE_API int ps_dg_skylight; // net1034
+extern ECORE_API float ps_dg_skylight_dome, ps_dg_skylight_fog; // net1035
+extern ECORE_API float ps_dg_skylight_refl, ps_dg_skylight_light; // net1037
+extern ECORE_API float ps_dg_skylight_v[8][6]; // net1034/1037
+extern ECORE_API float ps_dg_skyw[8][3], ps_dg_fogw[8][5]; // net1038
 extern ECORE_API int ps_dg_rain_water; // net617
 extern ECORE_API int ps_dg_rain_debug; // net619
 extern ECORE_API float ps_dg_ssgi, ps_dg_ssgi_radius, ps_dg_ssgi_thick; // net630

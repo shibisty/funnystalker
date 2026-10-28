@@ -376,6 +376,11 @@ void CDetailManager::Unload()
         m_dg_grass_far->surface_set(nullptr); // net459
     m_dg_grass_far = nullptr;
     dg_grass_far_params = {};
+    if (m_dg_ground_h._get())
+        m_dg_ground_h->surface_set(nullptr); // net1053
+    m_dg_ground_h = nullptr;
+    m_dg_ground_tried = false;
+    dg_ground_h_params = {};
     dg::grass_gpu_release(); // net503
     m_dg_gpu_tried = m_dg_gpu_ok = false;
     dg_ground_valid = false; // net513
@@ -721,6 +726,7 @@ void CDetailManager::DispatchMTCalc()
 #ifdef XR_RENDER_DG
 // net459 (G2): трава в цвете земли
 DgGrassFar dg_grass_far_params;
+DgGroundH dg_ground_h_params; // net1053
 
 namespace
 {
@@ -926,6 +932,182 @@ void CDetailManager::dg_grass_far_build()
     for (u32 i = 0; i < objects.size(); ++i)
         if (has[i])
             Msg("* dg: grass far detail %u color %.2f %.2f %.2f", i, colors[i].x, colors[i].y, colors[i].z);
+}
+
+// net1053: карта высот земли уровня для луж: растр обращённых вверх (|n.y| > 0,6) непроходимых треугольников коллизии на
+// сетку 1 м (слот 2 м x 2); в тексселе - самый низкий (пол под крышей и потолком - ниже; шейдер сверяет с высотой точки,
+// чужие высоты отбрасывает). Пустые тексели - от соседей. R16_UNORM по [ymin, ymax], мипы - сглаженная земля
+void CDetailManager::dg_ground_h_frame()
+{
+    if (m_dg_ground_tried || !dtSlots || !RHost().ObjectSpace().GetStaticModel())
+        return;
+    m_dg_ground_tried = true;
+    dg_ground_h_build();
+}
+
+void CDetailManager::dg_ground_h_build()
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    dg_ground_h_params = {};
+    auto make = [&](const DirectX::ScratchImage& img) {
+        rhi::Resource* tex = nullptr;
+        if (FAILED(CreateTextureFromImage(img, &tex, "$user$ground_h")) || !tex)
+            return false;
+        m_dg_ground_h.create("$user$ground_h");
+        m_dg_ground_h->surface_set(static_cast<rhi::Texture*>(tex));
+        _RELEASE(tex);
+        return true;
+    };
+    auto fallback = [&](const char* why) {
+        Msg("! dg: ground height - %s", why);
+        DirectX::ScratchImage img;
+        if (SUCCEEDED(img.Initialize2D(DXGI_FORMAT_R16_UNORM, 1, 1, 1, 1)))
+        {
+            *reinterpret_cast<u16*>(img.GetImage(0, 0, 0)->pixels) = 0;
+            make(img);
+        }
+    };
+    const u32 sx = dtH.x_size(), sz = dtH.z_size();
+    const CDB::MODEL* model = RHost().ObjectSpace().GetStaticModel();
+    CDB::TRI* tris = RHost().ObjectSpace().GetStaticTris();
+    Fvector* verts = RHost().ObjectSpace().GetStaticVerts();
+    if (!sx || !sz || sx > 4096 || sz > 4096 || !model || !tris || !verts)
+    {
+        fallback("no level data");
+        return;
+    }
+    const float cell = dm_slot_size * 0.5f;
+    const u32 W = sx * 2, H = sz * 2;
+    const float x0 = -float(dtH.x_offs()) * dm_slot_size, z0 = -float(dtH.z_offs()) * dm_slot_size;
+    constexpr float kEmpty = 1e9f;
+    xr_vector<float> hm(size_t(W) * H, kEmpty);
+    const u32 n_tris = u32(model->get_tris_count());
+    u32 used = 0;
+    for (u32 t = 0; t < n_tris; ++t)
+    {
+        const CDB::TRI& T = tris[t];
+        if (GMLib.GetMaterialByIdx(T.material)->Flags.test(SGameMtl::flPassable))
+            continue;
+        const Fvector& a = verts[T.verts[0]];
+        const Fvector& b = verts[T.verts[1]];
+        const Fvector& c = verts[T.verts[2]];
+        const Fvector e1{b.x - a.x, b.y - a.y, b.z - a.z}, e2{c.x - a.x, c.y - a.y, c.z - a.z};
+        const float nx = e1.y * e2.z - e1.z * e2.y, ny = e1.z * e2.x - e1.x * e2.z, nz = e1.x * e2.y - e1.y * e2.x;
+        const float nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+        if (nl < 1e-9f || std::abs(ny) < 0.6f * nl)
+            continue; // стены и крутое - не земля
+        const float den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+        if (std::abs(den) < 1e-9f)
+            continue;
+        const float minx = std::min({a.x, b.x, c.x}), maxx = std::max({a.x, b.x, c.x});
+        const float minz = std::min({a.z, b.z, c.z}), maxz = std::max({a.z, b.z, c.z});
+        const int i0 = std::max(0, int(std::floor((minx - x0) / cell - 0.5f))), i1 = std::min(int(W) - 1, int(std::ceil((maxx - x0) / cell - 0.5f)));
+        const int j0 = std::max(0, int(std::floor((minz - z0) / cell - 0.5f))), j1 = std::min(int(H) - 1, int(std::ceil((maxz - z0) / cell - 0.5f)));
+        bool any = false;
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i)
+            {
+                const float px = x0 + (float(i) + 0.5f) * cell, pz = z0 + (float(j) + 0.5f) * cell;
+                const float l1 = ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den;
+                const float l2 = ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den;
+                const float l3 = 1.f - l1 - l2;
+                if (l1 < -1e-4f || l2 < -1e-4f || l3 < -1e-4f)
+                    continue;
+                const float y = l1 * a.y + l2 * b.y + l3 * c.y;
+                float& dst = hm[size_t(j) * W + i];
+                dst = std::min(dst, y);
+                any = true;
+            }
+        used += any ? 1 : 0;
+    }
+    // пустые тексели - от соседей (несколько проходов), остаток - средняя высота
+    double sum = 0;
+    size_t cnt = 0;
+    for (float v : hm)
+        if (v < kEmpty * 0.5f)
+        {
+            sum += v;
+            ++cnt;
+        }
+    if (!cnt)
+    {
+        fallback("no ground triangles");
+        return;
+    }
+    for (int pass = 0; pass < 8; ++pass)
+    {
+        xr_vector<float> nxt = hm;
+        bool changed = false;
+        for (u32 j = 0; j < H; ++j)
+            for (u32 i = 0; i < W; ++i)
+            {
+                if (hm[size_t(j) * W + i] < kEmpty * 0.5f)
+                    continue;
+                float s = 0.f;
+                int k = 0;
+                for (int dj = -1; dj <= 1; ++dj)
+                    for (int di = -1; di <= 1; ++di)
+                    {
+                        const int ii = int(i) + di, jj = int(j) + dj;
+                        if (ii < 0 || jj < 0 || ii >= int(W) || jj >= int(H))
+                            continue;
+                        const float v = hm[size_t(jj) * W + ii];
+                        if (v < kEmpty * 0.5f)
+                        {
+                            s += v;
+                            ++k;
+                        }
+                    }
+                if (k)
+                {
+                    nxt[size_t(j) * W + i] = s / float(k);
+                    changed = true;
+                }
+            }
+        hm.swap(nxt);
+        if (!changed)
+            break;
+    }
+    const float mean = float(sum / double(cnt));
+    float ymin = 1e9f, ymax = -1e9f;
+    for (float& v : hm)
+    {
+        if (v >= kEmpty * 0.5f)
+            v = mean;
+        ymin = std::min(ymin, v);
+        ymax = std::max(ymax, v);
+    }
+    const float yr = std::max(ymax - ymin, 1.f);
+    DirectX::ScratchImage img;
+    if (FAILED(img.Initialize2D(DXGI_FORMAT_R16_UNORM, W, H, 1, 1)))
+    {
+        fallback("image not created");
+        return;
+    }
+    const DirectX::Image& im = *img.GetImage(0, 0, 0);
+    for (u32 j = 0; j < H; ++j)
+    {
+        u16* row = reinterpret_cast<u16*>(im.pixels + size_t(j) * im.rowPitch);
+        for (u32 i = 0; i < W; ++i)
+            row[i] = u16(std::clamp((hm[size_t(j) * W + i] - ymin) / yr, 0.f, 1.f) * 65535.f + 0.5f);
+    }
+    DirectX::ScratchImage mips;
+    const bool with_mips = SUCCEEDED(DirectX::GenerateMipMaps(*img.GetImage(0, 0, 0), DirectX::TEX_FILTER_BOX, 0, mips));
+    if (!make(with_mips ? mips : img))
+    {
+        fallback("texture not created");
+        return;
+    }
+    dg_ground_h_params.su = 1.f / (dm_slot_size * float(sx));
+    dg_ground_h_params.ou = float(dtH.x_offs()) / float(sx);
+    dg_ground_h_params.sv = 1.f / (dm_slot_size * float(sz));
+    dg_ground_h_params.ov = float(dtH.z_offs()) / float(sz);
+    dg_ground_h_params.ymin = ymin;
+    dg_ground_h_params.yrange = yr;
+    dg_ground_h_params.cell = cell;
+    dg_ground_h_params.valid = true;
+    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    Msg("* dg: ground height %ux%u (%.1f m), %u triangles, y %.1f..%.1f, %.0f ms", W, H, cell, used, ymin, ymax, ms);
 }
 
 // net503 (G4.1): карта высот земли под травой - 4x4 текселя на слот (0,5 м), высота - как луч cache_Decompress:

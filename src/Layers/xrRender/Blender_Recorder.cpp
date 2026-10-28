@@ -8,6 +8,9 @@
 #include "Layers/xrRender/ResourceManager.h"
 #include "Blender_Recorder.h"
 #include "Blender.h"
+#ifdef XR_RENDER_DG
+#   include "blenders/uber_deffer.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -143,6 +146,11 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
 #endif
 
     // Compile
+#ifdef XR_RENDER_DG
+    // net1062 (GB2): элемент 4 - прозрачный проход стеклоблока (иначе у блендера элемента 4 нет)
+    if (iElement == 4 && dg_glassblock_forward(*this))
+        return;
+#endif
     BT->Compile(*this);
 }
 

@@ -77,7 +77,20 @@ u32 R_occlusion::occq_begin(u32& ID)
         used.emplace_back(std::move(pool.back()));
     }
     pool.pop_back();
-    CHK_DX(BeginQuery(used[ID].Q));
+    // net1027: после сброса устройства (vid_restart в уровне) запрос мог остаться без контекста/объекта - BeginQuery
+    // давал E_FAIL и FATAL (CHK_DX). Теперь запрос - обратно в пул, источник считается видимым (как без окклюзии)
+    if (FAILED(BeginQuery(used[ID].Q)))
+    {
+        static u32 s_logged = 0;
+        if (s_logged++ < 8)
+            Msg("! occq: BeginQuery failed (query %p) - treated as visible", (void*)(uintptr_t)used[ID].Q);
+        if (used[ID].Q)
+            pool.emplace_back(std::move(used[ID]));
+        used[ID].Q = 0;
+        fids.emplace_back(ID);
+        ID = iInvalidHandle;
+        return 0;
+    }
 
     return used[ID].order;
 }
@@ -88,6 +101,11 @@ void R_occlusion::occq_end(u32& ID)
 
     ScopeLock lock{ &render_lock };
 
+    if (ID >= used.size() || !used[ID].Q) // net1039: пул пересоздан (сброс устройства, выход) - номер устарел
+    {
+        ID = iInvalidHandle;
+        return;
+    }
     CHK_DX(EndQuery(used[ID].Q));
 }
 R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
@@ -97,6 +115,13 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
 
     ScopeLock lock{ &render_lock };
 
+    // net1039: вылет на выходе (лог 25.10 04:00): после *** RESET источник спросил результат по старому номеру -
+    // Diligent QueryD3D12Impl::GetData по запросу, которого нет/не начинали - нарушение доступа. Устаревший - видим
+    if (ID >= used.size() || !used[ID].Q)
+    {
+        ID = iInvalidHandle;
+        return 0xffffffff;
+    }
     occq_result fragments = 0;
     HRESULT hr;
     CTimer T;
@@ -150,6 +175,12 @@ bool R_occlusion::occq_try(u32& ID, occq_result& out)
     }
     {
         ScopeLock lock{ &render_lock };
+        if (ID >= used.size() || !used[ID].Q) // net1039: устаревший номер (пул пересоздан) - видим
+        {
+            ID = iInvalidHandle;
+            out = 0xffffffff;
+            return true;
+        }
         occq_result fragments = 0;
         const HRESULT hr = GetData(used[ID].Q, &fragments, sizeof(fragments));
         if (hr == S_FALSE)

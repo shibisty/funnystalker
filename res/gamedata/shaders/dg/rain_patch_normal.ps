@@ -1,6 +1,7 @@
 #include "common.h"
 #include "lmodel.h"
 #include "shadow.h"
+#include "dg_ground.h"	// net1053
 
 
 float3x4 m_sunmask;	// ortho-projection
@@ -257,7 +258,10 @@ float4 main ( float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1 ) : SV_Target
 	if ( dg_puddle.z > 0.01 )
 	{
 		const	float2	pp	= WorldP.xz / dg_puddle.z;
-		const	float	pn	= dgp_noise( pp ) * 0.5 + dgp_noise( pp * 2.03 + 17.1 ) * 0.3 + dgp_noise( pp * 4.1 + 5.3 ) * 0.2;
+		float	pn	= dgp_noise( pp ) * 0.5 + dgp_noise( pp * 2.03 + 17.1 ) * 0.3 + dgp_noise( pp * 4.1 + 5.3 ) * 0.2;
+		// net1053: вода собирается в низинах уровня (карта высот земли): лужа растёт от низа, на бугре и выше склона - сухо.
+		// Сдвиг шума: низина +, бугор -; карты нет - 0, как было
+		pn	+= dg_ground_low( WorldP ) * dg_ground.x * 0.5;
 		// net623: пятнами сохнет только открытое сверху; мокрое сбоку (косой дождь, hemi: под водой, под крышей у проёма)
 		// - ровно, без рисунка шума: иначе под водой пятна «луж» на дне
 		const	float	att	= fAtten * fAtten;

@@ -20,6 +20,10 @@ v2p_bumped main( v_in I )
 	O.disp = 0;	// net439: смещается только с камерой
 #endif
 	DG_MAT_VS(O, I);	// net889 (GD2.3)
+#ifdef DG_POM_TESS
+	O.dg_tres = 0;	// net1025: задаёт доменный шейдер
+	O.dg_wpos = w_pos.xyz;	// net1041: статика - мир (m_W единичная)
+#endif
 	float3	Pe	= mul		(m_WV,  w_pos		);
 	O.hpos 		= mul		(m_WVP,	w_pos		);
 	O.tcdh 		= float4	(tc.xyyy			);

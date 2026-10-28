@@ -6,8 +6,12 @@ float4 main ( p_shadow_direct_aref I ) : SV_Target
 {
 #ifdef 	USE_HWSMAP
 //	return 	tex2D		(s_base, I.tc0);
-	float4 	C 	= s_base.Sample( smp_linear, I.tc0);
-	clip	(C.w - def_aref);
+	// net1032: тонкое с альфа-тестом (сетка-рабица, провода, ветки) в карте теней пропадало: тексель карты крупнее
+	// ячейки сетки, выборка уходит в дальний мип - альфа усредняется (~0,3) и ниже порога 0,78 - тень вся отсекалась.
+	// Мип не дальше 3-го, альфа растёт с мипом (сохранение покрытия), порог в тени - 0,5
+	const float	lod	= s_base.CalculateLevelOfDetail( smp_linear, I.tc0 );
+	float4 	C 	= s_base.SampleLevel( smp_linear, I.tc0, min( lod, 3.0 ) );
+	clip	( C.w * ( 1.0 + max( lod, 0.0 ) * 0.35 ) - 0.5 );
 	return  C;
 #else
 	// 1. Base texture + kill pixels with low alpha

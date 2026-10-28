@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <atomic>
 #include "Layers/xrRender/RenderPhaseCensus.h" // net335
 
 #include "Include/xrEngine/IRenderable.h"
@@ -761,6 +762,15 @@ void __fastcall render_item(u32 context_id, const T& item)
     // (FProgressive / CSkeletonX_PM выбирают nSWI.sw[lod_id]). Разная
     // триангуляция - разная глубина, и второй проход (самосвет, стекло, вода)
     // проигрывал бы тест глубины против G-буфера. ssa лежит в самом элементе.
+#ifdef XR_RENDER_DG
+    if (item.second.se && item.second.se->flags.bDgGlass) // net1065: разбор - дошёл ли прозрачный проход стеклоблока до отрисовки
+    {
+        static std::atomic<int> s_gb_draw{ 0 };
+        if (s_gb_draw.fetch_add(1) < 4)
+            Msg("* dg: glassblock draw: visual %p, passes %u, phase %d, rt %p", static_cast<void*>(V),
+                u32(item.second.se->passes.size()), int(dsgraph.o.phase), (void*)nullptr);
+    }
+#endif
     V->Render(dsgraph.cmd_list, calcLOD(item.second.ssa, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
 

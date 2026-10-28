@@ -7,9 +7,9 @@ uniform float4 		wind,wave;
 uniform float4 		wave_prev, wind_prev;	// net439 (DG): волна и ветер прошлого кадра (векторы движения)
 #endif
 
-v2p_bumped 	main 	(v_tree I, uint iid : SV_InstanceID)
+v2p_bumped 	main 	(v_tree I, DG_TREE_IID)
 {
-	dg_tree_load( iid );	// net471
+	DG_TREE_LOAD;	// net471
 	I.Nh	=	unpack_D3DCOLOR(I.Nh);
 	I.T		=	unpack_D3DCOLOR(I.T);
 	I.B		=	unpack_D3DCOLOR(I.B);
@@ -48,6 +48,10 @@ v2p_bumped 	main 	(v_tree I, uint iid : SV_InstanceID)
 	O.position		= float4	(Pe, 	DG_FOLIAGE_HEMI( hemi )	);	// net484: метка листвы (G-буфер 2)
 #ifdef DG_VELOCITY
 	O.disp			= mul		((float3x3)m_V, disp_w);	// net439
+#endif
+#ifdef DG_POM_TESS
+	O.dg_tres		= 0;			// net1044 (T5): кора стволов - доменный шейдер
+	O.dg_wpos		= w_pos.xyz;	// net1044: точка в мире (с ветром) - дальность тесселяции
 #endif
 
 #if defined(USE_R2_STATIC_SUN) && !defined(USE_LM_HEMI)

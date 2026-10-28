@@ -1632,6 +1632,10 @@ void CRenderTarget::dg_sky_dispatch()
     s.sun_dir[2] = to_sun.z;
     s.camera_height_km = std::max(RHost().View().vCameraPosition.y, 0.f) * 0.001f + 0.02f;
     s.mie_scale = ps_dg_sky_haze * (0.5f + 1.5f * std::clamp(env.fog_density, 0.f, 2.f));
+    // net1038: атмосфера по времени суток и погоде - голубизна (Рэлей: меньше - выцветшее, 0 - серое) и дымка (Ми:
+    // белёсо-серое у горизонта); градиент неба, туман, свет и отражения неба (кубы из атмосферы) - физически, не фильтром
+    s.rayleigh_scale = dg_world_mult(&ps_dg_skyw[0][0], 3);
+    s.mie_scale *= dg_world_mult(&ps_dg_skyw[0][1], 3);
     // net542: тон ЗП - кубы неба погоды ($user$sky0/1 - ставит dxEnvironmentRender::lerp), их смешение, цвет неба
     const float sun_lum = 0.3f * env.sun_color.x + 0.59f * env.sun_color.y + 0.11f * env.sun_color.z;
     s.brightness = ps_dg_sky_scale * std::max(sun_lum, 0.05f);
@@ -1689,7 +1693,7 @@ void CRenderTarget::dg_sky_dispatch()
         s.env1 = env1;
     }
     s.env_mix = mix * ps_dg_sky_ambient;
-    s.tone = std::clamp(ps_dg_sky_tone, 0.f, 1.f) * (1.f - night);
+    s.tone = std::clamp(ps_dg_sky_tone * dg_world_mult(&ps_dg_skyw[0][2], 3), 0.f, 1.f) * (1.f - night); // net1038: тон ЗП по времени и погоде
     rhi::Resource* tex = dg::sky(s);
     if (cube0)
         _RELEASE(cube0);
@@ -2017,7 +2021,7 @@ void CRenderTarget::dg_fog_dispatch()
         f.sun_color[0] = env.sun_color.x;
         f.sun_color[1] = env.sun_color.y;
         f.sun_color[2] = env.sun_color.z;
-        f.sun_scale = ps_dg_fog_sun;
+        f.sun_scale = ps_dg_fog_sun * dg_world_mult(&ps_dg_fogw[0][2], 5); // net1038
         // net559: тень облаков в тумане - лучи в разрывах (карта прошлого кадра; облака были в прошлом кадре)
         f.cloud_shadow = g_dg_clouds[0] > 0.f ? ps_dg_clouds_shadow : 0.f;
         // net583: эпиполярные лучи - точка источника света сцены (солнце/луна) на экране; за спиной - антисолнце
@@ -2067,7 +2071,15 @@ void CRenderTarget::dg_fog_dispatch()
             const float k = std::clamp(300.f / std::max(env.fog_distance, 30.f), 0.5f, 3.f);
             f.density *= 1.f + (k - 1.f) * std::clamp(ps_dg_fog_weather, 0.f, 1.f);
         }
-        f.height_falloff = ps_dg_fog_height;
+        // net1038: туман по времени суток и погоде (SDK «Мир» → «Туман»): плотность, свет неба в тумане
+        f.density *= dg_world_mult(&ps_dg_fogw[0][0], 5);
+        {
+            const float amb = dg_world_mult(&ps_dg_fogw[0][3], 5);
+            f.ambient[0] *= amb;
+            f.ambient[1] *= amb;
+            f.ambient[2] *= amb;
+        }
+        f.height_falloff = ps_dg_fog_height / std::max(dg_world_mult(&ps_dg_fogw[0][1], 5), 0.05f); // net1038: высота слоя - больше: выше
         f.anisotropy = ps_dg_fog_aniso;
         f.near_dist = 0.5f; // как в константе dg_fog (r2.cpp)
         f.far_dist = ps_dg_fog_far;
@@ -2768,6 +2780,8 @@ void CRenderTarget::phase_combine()
         s.gloss = ps_dg_ssr_gloss;
         s.wet = ps_dg_ssr_wet;
         s.wet_boost = ps_dg_ssr_wet_boost;
+        s.wet_rough = ps_dg_wet_rough; // net1030
+        s.wet_film = ps_dg_wet_film; // net1034
         s.glossy = ps_dg_ssr_glossy > 0.f; // net603
         s.glossy_bias = ps_dg_ssr_glossy;
         s.hiz = ps_dg_ssr_hiz != 0; // net604
@@ -2778,7 +2792,10 @@ void CRenderTarget::phase_combine()
     // net480: снимок непрозрачного (с SSR) для воды - water.ps (прозрачное, рисуется в этот же кадр) ищет в нём
     // отражение лучом по rt_Position
     // net666: и для воды по толщине (дно - из снимка)
-    if (RImplementation.o.dg_gbuffer && (ps_dg_ssr_water > 0.f || ps_dg_water > 0.f) && !_menu_pp &&
+    // net1062 (GB2): и для стеклоблоков (ps_r_gb_seen - в кадре есть прозрачный проход блока; без снимка там был мусор/красный)
+    const bool gb_seen = ps_r_gb_seen != 0;
+    ps_r_gb_seen = 0;
+    if (RImplementation.o.dg_gbuffer && (ps_dg_ssr_water > 0.f || ps_dg_water > 0.f || gb_seen) && !_menu_pp &&
         rt_dg_scene._get())
     {
         steps.next("cb_scene_copy");

@@ -416,6 +416,9 @@ void VertexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    dg::stream_forget(m_dg); // net1022: снять поток из списков слоя до освобождения (RESET пересоздаёт потоки)
+#endif
     m_dg = nullptr; // net828
     ReleaseBuffer(m_DeviceBuffer); // net422
 }
@@ -495,6 +498,9 @@ void IndexStreamBuffer::Destroy()
         return;
 
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);
+#ifdef XR_RENDER_DG
+    dg::stream_forget(m_dg); // net1022: снять поток из списков слоя до освобождения (RESET пересоздаёт потоки)
+#endif
     m_dg = nullptr; // net828
     ReleaseBuffer(m_DeviceBuffer); // net422
 }

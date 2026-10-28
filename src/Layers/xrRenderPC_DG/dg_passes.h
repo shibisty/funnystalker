@@ -101,6 +101,8 @@ struct SsrInputs
     float rough0{0.85f}, rough1{0.25f}; // как dg_pbr_rough0/1
     float metal{1.f}; // dg_pbr_metal
     float wet_boost{3.f}; // net483: dg_ssr_wet_boost
+    float wet_rough{0.3f}; // net1030: dg_wet_rough - шероховатость мокрого = сухая x это
+    float wet_film{1.f}; // net1034: dg_wet_film - гладь воды к горизонту
     bool glossy{true}; // net603: матовое отражение по GGX (TAA сводит выборки)
     float glossy_bias{0.7f}; // net603: доля хвоста GGX
     bool hiz{true}; // net604: обход по пирамиде Hi-Z (дальние лучи)

@@ -196,7 +196,8 @@ const CLocatorAPI::file* CLocatorAPI::Register(
 {
     ZoneScoped;
 
-    string256 temp_file_name;
+    // net1054: string256 - кэш шейдеров с длинным набором опций (путь > 255) валил strcpy_s (invalid parameter) в w_close
+    string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
     xr_fs_strlwr(temp_file_name);
 

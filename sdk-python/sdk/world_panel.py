@@ -17,8 +17,9 @@ net564: календарь мира (год, месяц, день) ставит�
 from __future__ import annotations
 
 from PyQt6.QtCore import QDate, QDateTime, QTime, QTimer
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QCheckBox, QColorDialog, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -179,6 +180,8 @@ class WorldPanel(QWidget):
         layout.addWidget(weather_box)
         layout.addWidget(self.state_box)
         layout.addWidget(self._build_fine_weather())
+        layout.addWidget(self._build_world_look())
+        layout.addWidget(self._build_skylight())
         layout.addWidget(self.hint)
         layout.addStretch(1)
 
@@ -251,6 +254,225 @@ class WorldPanel(QWidget):
                "return to the weather cycle.")))
         return box
 
+    # -- net1034: свет неба по времени суток и погоде (DG). Переменные консоли
+    # dg_skylight_<слот>_<r|g|b|i|s>: оттенок, сила, насыщенность окружающего
+    # света и отражения неба. Время - по высоте солнца, погода - множителем
+    # поверх по облачности, дождю, туману, грозе. Значения пишутся консолью
+    # сразу; «Сохранить» - cfg_save (в user.ltx).
+    SKY_SLOTS = (("day", "Day"), ("dawn", "Dawn"), ("dusk", "Dusk"), ("night", "Night"),
+                 ("overcast", "Overcast"), ("rain", "Rain"), ("fog", "Fog"), ("storm", "Storm"))
+    # net1037: цвет самого неба (воздух без облаков), его отражений и тумана; свет сцены - как был.
+    # a - замена цвета (0 - как было: оттенок не действует), s - насыщенность (0 - серое небо)
+    SKY_PARAMS = (("a", "Color replace", 1.0), ("r", "R", 2.0), ("g", "G", 2.0), ("b", "B", 2.0),
+                  ("i", "Intensity", 4.0), ("s", "Saturation", 2.0))
+
+    # -- net1038: небо и туман по времени суток и погоде (DG). Множители (1 - как было) к самой атмосфере
+    # (градиент сохраняется - меняется физика, а не краска) и к объёмному туману. Слоты - как у цвета неба.
+    LOOK_PARAMS = (
+        ("Sky", (("dg_sky", "ray", "Blueness", 4.0), ("dg_sky", "haze", "Haze", 8.0), ("dg_sky", "tone", "Weather tone", 4.0))),
+        ("Fog", (("dg_fogw", "dens", "Density", 10.0), ("dg_fogw", "height", "Layer height", 4.0),
+                 ("dg_fogw", "sun", "Sun in fog", 4.0), ("dg_fogw", "amb", "Sky light in fog", 4.0),
+                 ("dg_fogw", "aerial", "Aerial perspective", 4.0))),
+    )
+
+    def _build_world_look(self) -> QGroupBox:
+        self._look_updating = False
+        self.look_slot = QComboBox()
+        for key, label in self.SKY_SLOTS:
+            self.look_slot.addItem(tr(label), key)
+        self.look_slot.currentIndexChanged.connect(lambda _i: self._look_read())
+        box = QGroupBox(tr("Sky and fog by time and weather"))
+        lay = QVBoxLayout(box)
+        top = QFormLayout()
+        top.addRow(tr("Time / event"), self.look_slot)
+        lay.addLayout(top)
+        self._look_spins = {}
+        for section, params in self.LOOK_PARAMS:
+            head = QLabel(tr(section))
+            head.setStyleSheet("font-weight: bold;")
+            lay.addWidget(head)
+            form = QFormLayout()
+            for prefix, key, label, hi in params:
+                spin = QDoubleSpinBox()
+                spin.setRange(0.0, hi)
+                spin.setSingleStep(0.05)
+                spin.setDecimals(2)
+                spin.setValue(1.0)
+                spin.valueChanged.connect(lambda v, pr=prefix, k=key: self._look_set(pr, k, v))
+                self._look_spins[(prefix, key)] = spin
+                form.addRow(tr(label), spin)
+            lay.addLayout(form)
+        row = QHBoxLayout()
+        b_reset = QPushButton(tr("Reset slot"))
+        b_reset.clicked.connect(lambda: [s.setValue(1.0) for s in self._look_spins.values()])
+        b_save = QPushButton(tr("Save"))
+        b_save.clicked.connect(lambda: self._engine.console("cfg_save"))
+        row.addWidget(b_reset)
+        row.addWidget(b_save)
+        lay.addLayout(row)
+        lay.addWidget(self._note(tr(
+            "Multipliers (1 - unchanged). Blueness - air scattering (lower - faded, 0 - grey sky), Haze - whitish "
+            "grey near the horizon, Weather tone - follow weather sky colors. The sky gradient, its light and "
+            "reflections change physically. Time slots blend by sun height, events apply on top. DG only.")))
+        return box
+
+    def _look_name(self, prefix: str, key: str) -> str:
+        return f"{prefix}_{self.look_slot.currentData()}_{key}"
+
+    def _look_read(self) -> None:
+        try:
+            rows = {r[0]: r[2] for r in self._engine.console_list()}
+        except Exception:
+            rows = {}
+        self._look_updating = True
+        try:
+            for (prefix, key), spin in self._look_spins.items():
+                v = rows.get(self._look_name(prefix, key))
+                if v is not None:
+                    try:
+                        spin.setValue(float(v))
+                    except ValueError:
+                        pass
+        finally:
+            self._look_updating = False
+
+    def _look_set(self, prefix: str, key: str, value: float) -> None:
+        if self._look_updating:
+            return
+        self._engine.console(f"{self._look_name(prefix, key)} {value:.3f}")
+
+    def _build_skylight(self) -> QGroupBox:
+        self._sky_updating = False
+        self.sky_on = QCheckBox(tr("Enabled"))
+        self.sky_on.setChecked(True)
+        self.sky_on.toggled.connect(lambda on: self._engine.console(f"dg_skylight {1 if on else 0}"))
+        self.sky_slot = QComboBox()
+        for key, label in self.SKY_SLOTS:
+            self.sky_slot.addItem(tr(label), key)
+        self.sky_slot.currentIndexChanged.connect(lambda _i: self._sky_read())
+        grid = QFormLayout()
+        grid.addRow(tr("Time / event"), self.sky_slot)
+        # net1036: выбор цвета - оттенок в R, G, B (нормировка по яркости: цвет задаёт тон, сила - отдельно)
+        self.sky_color = QPushButton(tr("Pick color..."))
+        self.sky_color.clicked.connect(self._sky_pick)
+        grid.addRow(tr("Tint"), self.sky_color)
+        self._sky_spins = {}
+        for key, label, hi in self.SKY_PARAMS:
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, hi)
+            spin.setSingleStep(0.02)
+            spin.setDecimals(2)
+            spin.setValue(0.0 if key == "a" else 1.0)
+            spin.valueChanged.connect(lambda v, k=key: self._sky_set(k, v))
+            self._sky_spins[key] = spin
+            grid.addRow(tr(label), spin)
+        # net1035: доля на куполе неба и на тумане у горизонта (общие для всех слотов)
+        self._sky_share = {}
+        share = QFormLayout()
+        for cvar, label in (("dg_skylight_dome", "On sky dome"), ("dg_skylight_fog", "On fog / haze"),
+                            ("dg_skylight_refl", "On sky reflections"), ("dg_skylight_light", "On light from sky")):
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, 1.0)
+            spin.setSingleStep(0.05)
+            spin.setDecimals(2)
+            spin.setValue(0.0 if cvar == "dg_skylight_light" else 1.0)
+            spin.valueChanged.connect(
+                lambda v, c=cvar: None if self._sky_updating else self._engine.console(f"{c} {v:.3f}"))
+            self._sky_share[cvar] = spin
+            share.addRow(tr(label), spin)
+        btn_reset = QPushButton(tr("Reset slot"))
+        btn_reset.clicked.connect(self._sky_reset)
+        btn_save = QPushButton(tr("Save"))
+        btn_save.clicked.connect(lambda: self._engine.console("cfg_save"))
+        row = QHBoxLayout()
+        row.addWidget(btn_reset)
+        row.addWidget(btn_save)
+        box = QGroupBox(tr("Sky light"))
+        lay = QVBoxLayout(box)
+        lay.addWidget(self.sky_on)
+        lay.addLayout(grid)
+        lay.addLayout(share)
+        lay.addLayout(row)
+        lay.addWidget(self._note(tr(
+            "Color of the sky itself (air, not clouds), its reflections and fog; scene light stays as it was. "
+            "Color replace 0 - unchanged; Saturation 0 - grey sky. Time slots blend by sun height, events apply on "
+            "top by cloud cover, rain, fog and storm. DG only.")))
+        return box
+
+    def _sky_name(self, key: str) -> str:
+        return f"dg_skylight_{self.sky_slot.currentData()}_{key}"
+
+    def _sky_read(self) -> None:
+        try:
+            rows = {r[0]: r[2] for r in self._engine.console_list()}
+        except Exception:
+            rows = {}
+        self._sky_updating = True
+        try:
+            if "dg_skylight" in rows:
+                self.sky_on.blockSignals(True)
+                self.sky_on.setChecked(rows["dg_skylight"].strip() not in ("0", "off"))
+                self.sky_on.blockSignals(False)
+            for cvar, spin in self._sky_share.items():
+                v = rows.get(cvar)
+                if v is not None:
+                    try:
+                        spin.setValue(float(v))
+                    except ValueError:
+                        pass
+            for key, spin in self._sky_spins.items():
+                v = rows.get(self._sky_name(key))
+                if v is not None:
+                    try:
+                        spin.setValue(float(v))
+                    except ValueError:
+                        pass
+        finally:
+            self._sky_updating = False
+        self._sky_swatch()
+
+    def _sky_set(self, key: str, value: float) -> None:
+        if self._sky_updating:
+            return
+        self._engine.console(f"{self._sky_name(key)} {value:.3f}")
+        if key in ("r", "g", "b"):
+            self._sky_swatch()
+
+    # net1036: цвет -> параметры движка. R, G, B - множители 0..2 с яркостью 1 (тон без смены силы: серый - 1, 1, 1),
+    # обратно - кнопка показывает тон текущего слота
+    @staticmethod
+    def _lum(r: float, g: float, b: float) -> float:
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    def _sky_swatch(self) -> None:
+        r, g, b = (self._sky_spins[k].value() for k in ("r", "g", "b"))
+        m = max(r, g, b, 1e-4)
+        c = QColor(int(255 * r / m), int(255 * g / m), int(255 * b / m))
+        fg = "#000" if self._lum(c.redF(), c.greenF(), c.blueF()) > 0.5 else "#fff"
+        self.sky_color.setStyleSheet(f"background-color: {c.name()}; color: {fg};")
+
+    def _sky_pick(self) -> None:
+        r, g, b = (self._sky_spins[k].value() for k in ("r", "g", "b"))
+        m = max(r, g, b, 1e-4)
+        start = QColor(int(255 * r / m), int(255 * g / m), int(255 * b / m))
+        c = QColorDialog.getColor(start, self, tr("Sky light tint"))
+        if not c.isValid():
+            return
+        cr, cg, cb = c.redF(), c.greenF(), c.blueF()
+        lum = self._lum(cr, cg, cb)
+        if lum < 1e-3:
+            cr = cg = cb = lum = 1.0
+        vals = [min(2.0, x / lum) for x in (cr, cg, cb)]
+        for k, v in zip(("r", "g", "b"), vals):
+            self._sky_spins[k].setValue(v)  # valueChanged -> консоль
+        if self._sky_spins["a"].value() < 0.01:  # net1037: выбранный цвет - сразу в дело
+            self._sky_spins["a"].setValue(1.0)
+        self._sky_swatch()
+
+    def _sky_reset(self) -> None:
+        for key, spin in self._sky_spins.items():
+            spin.setValue(0.0 if key == "a" else 1.0)
+
     def _fine_read_into_spins(self) -> None:
         values = self._engine.env_get()
         if not values:
@@ -276,6 +498,14 @@ class WorldPanel(QWidget):
             return
         values = [spin.value() if spin is not None else 0.0 for spin in self._fine_spins]
         self._engine.env_set(values)
+
+    def showEvent(self, ev) -> None:  # net1034: значения света неба - при открытии вкладки
+        super().showEvent(ev)
+        try:
+            self._sky_read()
+            self._look_read()  # net1038
+        except Exception:
+            pass
 
     def set_engine(self, engine) -> None:
         self._engine = engine

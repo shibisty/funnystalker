@@ -132,6 +132,10 @@ extern float g_dg_dew, g_dg_frost, g_dg_dew_base; // net640: роса (0..1), и
 extern float g_dg_mist; // net643: дымка над водой - сила по условиям (0..1, сглажена)
 extern Fmatrix g_dg_rain_proj; // net624: мир -> карта дождя (r3_rendertarget_draw_rain.cpp)
 extern bool g_dg_rain_valid;
+// net1038: мир по времени суток и погоде - веса слотов кадра (день, рассвет, закат, ночь по высоте солнца;
+// пасмурно, дождь, туман, гроза по погоде) и итоговый множитель параметра (p - слот 0, шаг stride)
+void dg_world_weights(float time_w[4], float event_w[4]);
+float dg_world_mult(const float* p, int stride);
 #endif
 
 struct render_rain : public i_render_phase
@@ -526,6 +530,7 @@ public:
     u32 getVB_Offset(int id, bool alternative = false) const; // net883: база вершин буфера id в его странице
     u32 getIB_Offset(int id, bool alternative = false) const; // net883: первый индекс буфера id в его странице
 #ifdef XR_RENDER_DG
+    void dg_pom_pick(); // net1017 (§3.20 6г): r_pom_pick - статика под прицелом: текстуры и класс параллакса
     void LogGdBuckets(); // net885 (GD3): перепись корзин статики уровня
     // net888 (GD2.3): таблица материалов статики (bindless)
     struct GdMat

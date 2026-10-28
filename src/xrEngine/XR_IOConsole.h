@@ -129,6 +129,10 @@ public:
     void Execute(pcstr cmd);
     void ExecuteScript(pcstr str);
     void ExecuteCommand(pcstr cmd, bool record_cmd = true);
+    // net1061: роли. Клиент (процесс без -sdk) из консоли и из cfg-файлов выполняет только свои настройки
+    // (колонка "Доступ" в doc/console_commands.md -> console_access.inl); всё остальное - только SDK.
+    static bool IsClientCommand(pcstr name);
+    int CfgDepth{}; // >0 пока cfg_load читает файл (строки файла тоже проходят проверку роли)
     void SelectCommand();
 
     bool GetBool(pcstr cmd) const;

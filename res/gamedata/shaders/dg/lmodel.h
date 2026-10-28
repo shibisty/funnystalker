@@ -41,7 +41,9 @@ float4 dg_light( float m, float3 N, float3 V, float3 L )
 	if ( dg_pbr.x > 0.5 )
 	{
 		float metal = dg_metal( m );
-		t.w		= dg_ggx_spec( N, V, L, dg_gb_gloss, metal );
+		// net1029: мокрое (дождь, мокрая кладка net1026: блеск в альбедо выше блеска G-буфера) - блик источника
+		// узкий, как отражение окружения (hmodel/SSR, net483): шероховатость к 0,05
+		t.w		= dg_ggx_spec_r( N, V, L, dg_wet_roughness( dg_roughness( dg_gb_wet > 0.0 ? dg_gb_gloss_dry : dg_gb_gloss ), dg_gb_wet, dg_gb_gloss, saturate( dot( N, V ) ) ), metal );	// net1030
 		t.xyz	*= lerp( 1.0, dg_pbr2.y, metal );	// у металла диффузного нет (P3 - отражение окружения)
 	}
 	// net484: листва - тонкий полупрозрачный лист: мягкий терминатор (обёртка), просвет сзади (сильнее по линии на
@@ -109,6 +111,9 @@ float4 plight_local( float m, float3 pnt, float3 normal, float3 light_position, 
 		rsqr	= dot		(L2P,L2P);					// distance 2 light (squared)
   	float  att 	= saturate	(1 - rsqr*light_range_rsq);			// q-linear attenuate
 	float4 light	= dg_light( m, N, V, L );	// net475
+#ifdef DG_GBUFFER2
+	light	*= dg_gb_cav;	// net1033 (A(1)): швы и впадины рельефа - в тени соседних кирпичей для источников
+#endif
   	return att*light;
 }
 

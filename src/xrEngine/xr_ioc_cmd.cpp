@@ -322,12 +322,14 @@ void CCC_LoadCFG::Execute(pcstr args)
     string1024 str;
     if (F != nullptr)
     {
+        ++Console->CfgDepth;
         while (!F->eof())
         {
             F->r_string(str, sizeof(str));
             if (allow(str))
                 Console->Execute(str);
         }
+        --Console->CfgDepth;
         FS.r_close(F);
         Msg("[%s] successfully loaded.", cfg_full_name);
     }

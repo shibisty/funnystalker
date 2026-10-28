@@ -44,7 +44,22 @@ v2p_shadow_direct main( HS_CONSTANT_DATA_OUTPUT input,
 	ComputePatchVertex(P, N, uvw, input.patch, Pos, Norm);
 #endif
 
-#if TESS_HM
+#ifdef DG_POM_TESS
+	// net1041 (dg_plan §3.20б, T1): тени от смещённой статики - то же смещение, что в G-буфере (tess.h): выступы
+	// кладки отбрасывают тень солнца и прожекторов. Pos - вид источника, дальность - от камеры по миру
+	{
+		const float3	wp	= bp[0].dg_wpos*w + bp[1].dg_wpos*v + bp[2].dg_wpos*u;
+		dg_rel_w	= saturate( ( input.dg_rel - 1.0 ) * 2.0 );	// net1056
+		float	share;
+#ifdef DG_TERRAIN_TESS
+		Pos	+= Norm * dg_terrain_tess_disp( bp[0].position.xyz, bp[1].position.xyz, bp[2].position.xyz,
+			bp[0].tcdbump, bp[1].tcdbump, bp[2].tcdbump, tc, tcd, uvw, input.Inside, length( wp - eye_position ), share );	// net1043
+#else
+		Pos	+= Norm * dg_pom_tess_disp( bp[0].position.xyz, bp[1].position.xyz, bp[2].position.xyz,
+			bp[0].tcdh.xy, bp[1].tcdh.xy, bp[2].tcdh.xy, tc, uvw, input.Inside, length( wp - eye_position ), share );
+#endif
+	}
+#elif TESS_HM
 	ComputeDisplacedVertex(Pos, Norm, tc, tcd);
 #endif
 	

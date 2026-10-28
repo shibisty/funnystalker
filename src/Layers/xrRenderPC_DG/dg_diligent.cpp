@@ -559,6 +559,30 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
         ci.QueryPoolSizes[Diligent::QUERY_TYPE_TIMESTAMP] = 8192;
         ci.QueryPoolSizes[Diligent::QUERY_TYPE_DURATION] = 1024;
         ci.AdapterId = pick_adapter(factory, ci.GraphicsAPIVersion);
+        // net1048: DRED - при потере устройства (зависание GPU, TDR, сбой страницы) знать, на какой команде; включается
+        // до создания устройства, без слоя отладки, цена - несколько процентов (только -dg_dred)
+        if (strstr(Core.Params, "-dg_dred"))
+        {
+            using GetDbg = HRESULT(WINAPI*)(REFIID, void**);
+            HMODULE m = GetModuleHandleA("d3d12.dll");
+            GetDbg get = m ? reinterpret_cast<GetDbg>(GetProcAddress(m, "D3D12GetDebugInterface")) : nullptr;
+            ID3D12DeviceRemovedExtendedDataSettings* st = nullptr;
+            if (get && SUCCEEDED(get(IID_PPV_ARGS(&st))) && st)
+            {
+                st->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+                st->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+                ID3D12DeviceRemovedExtendedDataSettings1* st1 = nullptr;
+                if (SUCCEEDED(st->QueryInterface(IID_PPV_ARGS(&st1))) && st1)
+                {
+                    st1->SetBreadcrumbContextEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+                    st1->Release();
+                }
+                st->Release();
+                Msg("* dg: DRED on (breadcrumbs, page faults)");
+            }
+            else
+                Msg("! dg: DRED not available");
+        }
         try
         {
             factory->CreateDeviceAndContextsD3D12(ci, &dev, ctxs.data());
@@ -661,6 +685,96 @@ ID3D12Device* native_device12()
         return nullptr;
     Diligent::RefCntAutoPtr<Diligent::IRenderDeviceD3D12> d12(g_device, Diligent::IID_RenderDeviceD3D12);
     return d12 ? d12->GetD3D12Device() : nullptr;
+}
+
+// net1048: DRED - потеря устройства: причина, по каждому списку команд - последняя выполненная команда (и метки
+// проходов рядом), сбой страницы - адрес и ресурсы около него
+void dred_check(const char* where)
+{
+    static std::atomic<bool> s_done{false};
+    ID3D12Device* d = native_device12();
+    if (!d || s_done.load())
+        return;
+    const HRESULT why = d->GetDeviceRemovedReason();
+    if (SUCCEEDED(why) || s_done.exchange(true))
+        return;
+    Msg("! dg: D3D12 device removed (0x%08X) - noticed at %s", unsigned(why), where);
+    static const char* const kOp[] = {"SetMarker", "BeginEvent", "EndEvent", "DrawInstanced", "DrawIndexedInstanced",
+        "ExecuteIndirect", "Dispatch", "CopyBufferRegion", "CopyTextureRegion", "CopyResource", "CopyTiles",
+        "ResolveSubresource", "ClearRTV", "ClearUAV", "ClearDSV", "ResourceBarrier", "ExecuteBundle", "Present",
+        "ResolveQueryData", "BeginSubmission", "EndSubmission"};
+    const auto op_name = [](D3D12_AUTO_BREADCRUMB_OP op) {
+        return unsigned(op) < std::size(kOp) ? kOp[op] : "op";
+    };
+    const auto narrow = [](const wchar_t* w) {
+        std::string r;
+        for (; w && *w; ++w)
+            r += *w < 128 ? char(*w) : '?';
+        return r;
+    };
+    ID3D12DeviceRemovedExtendedData1* dred1 = nullptr;
+    ID3D12DeviceRemovedExtendedData* dred = nullptr;
+    if (FAILED(d->QueryInterface(IID_PPV_ARGS(&dred))) || !dred)
+    {
+        Msg("! dg: DRED: no data (start with -dg_dred)");
+        return;
+    }
+    d->QueryInterface(IID_PPV_ARGS(&dred1));
+    u32 lists = 0;
+    if (dred1)
+    {
+        D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 out{};
+        if (SUCCEEDED(dred1->GetAutoBreadcrumbsOutput1(&out)))
+            for (const D3D12_AUTO_BREADCRUMB_NODE1* n = out.pHeadAutoBreadcrumbNode; n && lists < 64; n = n->pNext)
+            {
+                const u32 last = n->pLastBreadcrumbValue ? *n->pLastBreadcrumbValue : 0;
+                if (last >= n->BreadcrumbCount)
+                    continue; // список выполнен целиком
+                ++lists;
+                Msg("! dg: DRED list '%s' queue '%s': %u of %u done", narrow(n->pCommandListDebugNameW).c_str(),
+                    narrow(n->pCommandQueueDebugNameW).c_str(), last, n->BreadcrumbCount);
+                std::string ctx;
+                for (u32 c = 0; c < n->BreadcrumbContextsCount; ++c)
+                    if (n->pBreadcrumbContexts[c].BreadcrumbIndex <= last)
+                        ctx = narrow(n->pBreadcrumbContexts[c].pContextString);
+                if (!ctx.empty())
+                    Msg("! dg: DRED   last marker before the stop: %s", ctx.c_str());
+                const u32 b = last > 6 ? last - 6 : 0, e = std::min(n->BreadcrumbCount, last + 4);
+                for (u32 i = b; i < e; ++i)
+                    Msg("! dg: DRED   %s%u %s", i == last ? "> " : "  ", i, op_name(n->pCommandHistory[i]));
+            }
+    }
+    else
+    {
+        D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT out{};
+        if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&out)))
+            for (const D3D12_AUTO_BREADCRUMB_NODE* n = out.pHeadAutoBreadcrumbNode; n && lists < 64; n = n->pNext)
+            {
+                const u32 last = n->pLastBreadcrumbValue ? *n->pLastBreadcrumbValue : 0;
+                if (last >= n->BreadcrumbCount)
+                    continue;
+                ++lists;
+                Msg("! dg: DRED list '%s': %u of %u done, next %s", narrow(n->pCommandListDebugNameW).c_str(), last,
+                    n->BreadcrumbCount, op_name(n->pCommandHistory[last]));
+            }
+    }
+    if (!lists)
+        Msg("! dg: DRED: all command lists completed (no breadcrumbs - started without -dg_dred?)");
+    D3D12_DRED_PAGE_FAULT_OUTPUT pf{};
+    if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&pf)) && pf.PageFaultVA)
+    {
+        Msg("! dg: DRED page fault at VA 0x%llX", (unsigned long long)pf.PageFaultVA);
+        u32 k = 0;
+        for (const D3D12_DRED_ALLOCATION_NODE* a = pf.pHeadExistingAllocationNode; a && k < 8; a = a->pNext, ++k)
+            Msg("! dg: DRED   existing: %s (type %u)", narrow(a->ObjectNameW).c_str(), unsigned(a->AllocationType));
+        k = 0;
+        for (const D3D12_DRED_ALLOCATION_NODE* a = pf.pHeadRecentFreedAllocationNode; a && k < 8; a = a->pNext, ++k)
+            Msg("! dg: DRED   freed: %s (type %u)", narrow(a->ObjectNameW).c_str(), unsigned(a->AllocationType));
+    }
+    if (dred1)
+        dred1->Release();
+    dred->Release();
+    FlushLog();
 }
 
 bool device_caps(DeviceCaps& caps)
@@ -1028,6 +1142,7 @@ PresentResult present(unsigned sync)
         (::xray::render::dg::state_foreign(), g_context)->CopyTexture(a);
     }
     g_swapchain->Present(sync);
+    dred_check("present"); // net1048: потеря устройства - отчёт DRED сразу (дешёво: GetDeviceRemovedReason)
     return PresentResult::ok;
 }
 

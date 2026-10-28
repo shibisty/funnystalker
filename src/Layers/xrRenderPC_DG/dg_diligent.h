@@ -200,6 +200,8 @@ void unmap_buffer(Diligent::IDeviceContext* ctx, void* handle);
 // кадрами): запись в память слоя, unmap_stream - UpdateBuffer участка немедленным контекстом
 [[nodiscard]] void* map_stream(Diligent::IDeviceContext* ctx, void* handle, unsigned offset, unsigned size, bool discard);
 void unmap_stream(Diligent::IDeviceContext* ctx, void* handle, unsigned offset, unsigned size);
+// net1022: поток уничтожается (сброс устройства пересоздаёт потоки) - убрать из списка потоков и памяти записи слоя
+void stream_forget(void* handle);
 // net856 (G.3 b): отражение шейдера Diligent (ресурсы, буферы констант) -> rhi::ShaderReflection; false - нет отражения
 bool reflect_shader(Diligent::IShader* shader, rhi::ShaderReflection& out);
 // net856 (G.3 c): проба компиляции исходника HLSL через DXC (SM 6.0, D3D12) - совместимость шейдеров движка с DXC
@@ -364,6 +366,9 @@ int pso_draw_apply(unsigned long long key, const PsoState& s, Diligent::IDeviceC
 void pso_draw_indexed(Diligent::IDeviceContext* ctx, unsigned index_count, unsigned start_index, int base_vertex,
     unsigned instances);
 void pso_draw(Diligent::IDeviceContext* ctx, unsigned vertex_count, unsigned start_vertex);
+// net1054 (T6): цена тесселяции - рисование с HS/DS: вызовов и патчей (треугольников исходной сетки) за кадр; прошлый кадр - tess_patches_last()
+void tess_note(unsigned patches);
+unsigned long long tess_patches_last();
 
 // net824 (A3.5.2.6): остальное, что движок делал контекстом D3D11 напрямую, - через контекст Diligent.
 // Трава GPU: косвенный вызов (после pso_draw_apply == 1; буфер аргументов - из реестра объектов проходов);

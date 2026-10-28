@@ -57,6 +57,8 @@ void actor::revert_states(doors_type& doors, door_state const state)
 }
 
 //Alundaio: add the ability to get lua game object
+bool actor::is_spawned() const { return m_object.is_spawned(); }
+
 CScriptGameObject* actor::lua_game_object() const
 {
     return m_object.lua_game_object();

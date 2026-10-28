@@ -1,15 +1,32 @@
 #include "common.h"
 #include "sload.h"
+#include "dg_wet_relief.h"	// net1026: мокрая кладка по рельефу
+uniform float4 dg_cavity;	// net1033: x - сила впадины рельефа для источников света (dg_cavity)
 #ifdef DG_SURF_LENS
 #	include "dg_lens.h"	// net714: фары и приборы - объём под стеклом
 #endif
 #ifdef DG_SURF_WINDOW
 #	include "dg_interior.h"	// net706: комната за стеклом (класс окна - configs\\dg_surfaces.ltx)
 #endif
+#ifdef DG_SURF_GLASSBLOCK
+#	include "dg_glassblock.h"	// net1060 (GB1): стеклоблоки
+#endif
 #ifdef DG_SURF_PBR
 Texture2D	s_dg_orm;	// net722: r - затенение, g - шероховатость, b - металл (<текстура>_orm.dds)
 #endif
 
+#ifdef DG_GB_FWD
+// net1062 (GB2): прозрачный проход стеклоблока (тот же вершинный шейдер и sload, что у отложенного)
+float4 main ( p_bumped I ) : SV_Target
+{
+	surface_bumped S = sload ( I );
+	float3 Ne = normalize ( mul ( float3x3( I.M1, I.M2, I.M3 ), S.normal ) );
+	float3 alb = S.base.xyz;
+	float gl = S.gloss, gb_edge;
+	const float gb = dg_glassblock_apply ( I.M1, I.M2, I.M3, I.tcdh.xy, Ne, alb, gl, gb_edge );
+	return dg_glassblock_forward ( I.position.xyz, float3( I.M1.z, I.M2.z, I.M3.z ), Ne, gb, gb_edge );
+}
+#else
 f_deffer main ( p_bumped I )
 {
   f_deffer	O;
@@ -46,6 +63,21 @@ f_deffer main ( p_bumped I )
 	// net706 (I1): геометрическая нормаль вида - третий столбец матрицы касательных
 	dg_interior_apply( I.position.xyz, float3( I.M1.z, I.M2.z, I.M3.z ), I.tcdh.xy, S.base.xyz );
 #endif
+#ifdef DG_SURF_GLASSBLOCK
+	{
+		float gb_edge;
+		const float gb = dg_glassblock_apply( I.M1, I.M2, I.M3, I.tcdh.xy, Ne, S.base.xyz, S.gloss, gb_edge );	// net1060 (GB1)
+#	ifdef DG_GB_CLIP
+#ifdef DG_GB_HARD
+		S.base.xyz = float3( 0.0, 1.0, 0.0 );	// net1068: без uniform - блок целиком зелёный, без дыры
+#else
+		const int dbgd = int( dg_gb.x + 0.5 );	// net1066: 10 - без дыры (как GB1), 11 - дыра закрашена зелёным
+		if ( dbgd == 11 && gb >= 0.5 ) S.base.xyz = float3( 0.0, 1.0, 0.0 );
+		if ( dbgd != 10 && dbgd != 11 ) clip( 0.5 - gb );	// net1062 (GB2): целый блок рисует прозрачный проход (dg_glassblock_forward), здесь - дыра
+#endif
+#	endif
+	}
+#endif
 #ifdef DG_SURF_PBR
 	// net722: металл и шероховатость по текселю. Металл - через материал G-буфера (dg_metal: m = (2,5 + металл) / 4,
 	// плюс полшага 5-битной упаковки); шероховатость - обратно через dg_roughness (блеск -> lerp(dg_pbr.y, dg_pbr.z))
@@ -54,6 +86,18 @@ f_deffer main ( p_bumped I )
 		ms		= ( 2.5 + orm.b ) * 0.25 + 0.5 * 1.333333333 / 31.0;
 		S.gloss	= saturate( ( orm.g - dg_pbr.y ) / max( dg_pbr.z - dg_pbr.y, 1e-3 ) );
 	}
+#endif
+	const float gloss_dry = S.gloss;	// net1029: блеск до мокрого - в rt_Normal.z (свет узнаёт мокрое по разнице)
+#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
+	dg_wet_relief_apply( S.dg_h, I.tcdh.xy, h, I.position.xyz, float3( I.M1.z, I.M2.z, I.M3.z ), S.base.xyz, S.gloss );	// net1030: + точка и нормаль	// net1026: только с картой высот (POM)
+#endif
+#if defined(DG_GBUFFER2) && defined(GBUFFER_OPTIMIZATION)
+	// net1029: rt_Normal.z - сухой блеск, rt_Color.a - мокрый: dg_gb_wet = (мокрый - сухой) x 2 (common_functions.h)
+	dg_gloss_dry_out = saturate( gloss_dry );
+#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
+	// net1033 (A(1)): впадина - по высоте в точке попадания POM: низ шва 1 - dg_cavity.x, верх - 1
+	dg_cav_out = 1.0 - dg_cavity.x * saturate( ( 0.55 - S.dg_h ) / 0.45 );
+#endif
 #endif
 	DG_DISP(I);	// net439
 	// net1003: смещение глубины POM - точка G-буфера уходит вдоль луча взгляда на глубину попадания
@@ -66,3 +110,4 @@ f_deffer main ( p_bumped I )
 
   return O;
 }
+#endif // DG_GB_FWD

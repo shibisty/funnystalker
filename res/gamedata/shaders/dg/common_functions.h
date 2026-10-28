@@ -77,6 +77,34 @@ float dg_roughness( float gloss )
 {
 	return clamp( lerp( dg_pbr.y, dg_pbr.z, saturate( gloss ) ), 0.04, 1.0 );
 }
+// net1030: шероховатость мокрого. Было: мокрое - 0,05 у любой поверхности (асфальт и земля - зеркало). Плёнка воды
+// заполняет микрорельеф лишь частью: шероховатость мокрого = сухая x dg_wet.z (0,45), не ниже 0,05; лужа (блеск
+// после дождя ~1: проход дождя ставит его в пятнах луж) - ровная вода, 0,03. wet - доля мокрого (dg_gb_wet)
+// net1034: (1) мокрое не теряет отражение совсем: цель - в пределах 0,06..0,25 (у шершавого асфальта 0,3 x 0,85 = 0,25 -
+// отражение света и предметов пятном, без деталей, как на фото мокрого асфальта у фонаря); (2) угол: плёнка воды над
+// шершавым - под ногами видно шероховатость (свет уходит в воду и рассеивается), к горизонту растёт отражение от
+// гладкой поверхности воды (Френель воды): шероховатость к 0,04 по (1 - nv)^3 x dg_wet.w (dg_wet_film)
+float dg_wet_roughness( float rough, float wet, float gloss_wet, float nv )
+{
+	float	target	= clamp( rough * dg_wet.z, 0.06, 0.25 );
+	target	= lerp( target, 0.03, saturate( ( gloss_wet - 0.97 ) * 33.0 ) );
+	float	r		= lerp( rough, target, saturate( wet ) );
+	const float	g	= 1.0 - saturate( nv );
+	return lerp( r, 0.04, saturate( wet ) * g * g * g * dg_wet.w );
+}
+// net1037: цвет неба по времени суток и погоде (dg_skylight_*, считает r2.cpp) - перекраска самого неба (атмосферы, без
+// облаков), его отражений и тумана; свет сцены - как был (доля dg_skylight_light, 0). Не фильтр на мир: яркость
+// сохраняется, меняется цвет: m = lerp(яркость, цвет, насыщенность) -> к яркость x оттенок (доля «замены») -> x сила
+uniform float4 dg_skylight;		// rgb - оттенок (яркость 1), w - сила
+uniform float4 dg_skylight2;	// x - насыщенность, y - замена цвета, z - доля на небе, w - на тумане
+uniform float4 dg_skylight3;	// x - доля на отражениях неба, y - на свете от неба (окружающий)
+float3 dg_sky_grade( float3 c, float share )
+{
+	const float	l	= dot( c, float3( 0.2126, 0.7152, 0.0722 ) );
+	float3	m	= max( lerp( l.xxx, c, dg_skylight2.x ), 0.0 );
+	m	= lerp( m, l * dg_skylight.rgb, saturate( dg_skylight2.y ) ) * dg_skylight.w;
+	return lerp( c, m, saturate( share ) );
+}
 // net477 (P3): доля отражения окружения (split-sum, приближение Karis 2014 вместо таблицы BRDF)
 float3 dg_env_brdf( float3 F0, float rough, float nv )
 {
@@ -354,6 +382,25 @@ static float3 dg_disp = 0;
 // net997 (dg_plan §3.20 шаг 2): самозатенение POM - доля солнца точки в velocity.w: 1 - как всегда (нет рельефа),
 // 0,5..1 - пишет POM (0,5 - рельеф целиком закрывает солнце); 0 - цель не писалась (очищена) - солнцу «нет сведений»
 static float dg_pom_sun_w = 1.0;
+// net1033 (dg_plan §3.20а, задача A(1)): rt_Normal.z (16 бит) - блеск до мокрого (старшие 8 бит) и «впадина» рельефа
+// (младшие 8: 1 - открыто, 0 - глубина шва). Впадину пишет POM (высота в точке попадания), её умножают источники света
+// (lmodel.h): швы кладки темнее в свете фонаря, как на эталоне Homefront. Блеск для z - dg_gloss_dry_out (мокрая
+// кладка net1029), иначе блеск альбедо
+static float dg_cav_out = 1.0;
+static float dg_gloss_dry_out = -1.0;
+float dg_pack_gloss_cav( float gloss, float cav )
+{
+	return ( round( saturate( gloss ) * 255.0 ) * 256.0 + round( saturate( cav ) * 255.0 ) ) / 65535.0;
+}
+float dg_unpack_gloss( float z )
+{
+	return floor( round( z * 65535.0 ) / 256.0 ) / 255.0;
+}
+float dg_unpack_cav( float z )
+{
+	const float v = round( z * 65535.0 );
+	return ( v - floor( v / 256.0 ) * 256.0 ) / 255.0;
+}
 #else
 #define DG_DISP(I)
 #endif
@@ -410,7 +457,8 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 #ifdef DG_SKIN
 	dg_skin_f	= 1;	// net486: лицо (uber_deffer - по имени текстуры)
 #endif
-	res.Ne			= float4( gbuf_pack_normal( norm.xyz ), saturate( col.w ), gbuf_pack_hemi_mtl( dg_h, pos.w, dg_fol, dg_skin_f, dg_glow_out ) );
+	res.Ne			= float4( gbuf_pack_normal( norm.xyz ), dg_pack_gloss_cav( dg_gloss_dry_out >= 0.0 ? dg_gloss_dry_out : col.w, dg_cav_out ),	// net1033
+						  gbuf_pack_hemi_mtl( dg_h, pos.w, dg_fol, dg_skin_f, dg_glow_out ) );
 	res.C			   = col;
 #else
 	res.position	= float4( gbuf_pack_normal( norm ), pos.z, gbuf_pack_hemi_mtl( norm.w, pos.w ) );
@@ -433,6 +481,8 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 static float dg_gb_gloss = 0;
 // net483: мокрое точки - прибавка дождя к блеску (rt_Color.a после дождя минус rt_Normal.z до него, до 0,5)
 static float dg_gb_wet = 0;
+static float dg_gb_gloss_dry = 0;	// net1030: блеск поверхности до мокрого (rt_Normal.z)
+static float dg_gb_cav = 1;	// net1033: впадина рельефа (1 - открыто)
 // net484: листва точки (бит 13 rt_Normal.w)
 static float dg_gb_foliage = 0;
 // net486: кожа точки (бит 14 rt_Normal.w)
@@ -470,7 +520,12 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
 	// net475; net478: блеск - из альбедо (rt_Color.a): дождь (rain_apply_gloss) поднимает его там, после G-буфера -
 	// мокрое глянцевое и в PBR. s_diffuse привязан везде, где s_position (Blender_Recorder_R3)
 	dg_gb_gloss = s_diffuse.Sample( smp_nofilter, tc ).w;
-	dg_gb_wet = saturate( ( dg_gb_gloss - s_normal.Sample( smp_nofilter, tc ).z ) * 2.0 ) * dg_wet.x;
+	{
+		const float nz = s_normal.Sample( smp_nofilter, tc ).z;
+		dg_gb_gloss_dry = dg_unpack_gloss( nz );	// net1030; net1033: старшие 8 бит
+		dg_gb_cav = dg_unpack_cav( nz );	// net1033
+	}
+	dg_gb_wet = saturate( ( dg_gb_gloss - dg_gb_gloss_dry ) * 2.0 ) * dg_wet.x;
 	dg_gb_foliage = gbuf_unpack_foliage( P.w ) * step( 0.5, dg_foliage.x );
 	dg_gb_skin = gbuf_unpack_skin( P.w ) * step( 0.5, dg_skin.x );
 	dg_gb_glow = gbuf_unpack_glow( P.w );	// net708

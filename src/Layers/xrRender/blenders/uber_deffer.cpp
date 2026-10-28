@@ -118,6 +118,8 @@ static const DgSurfaceClass* dg_surface_class(pcstr texture, pcstr vspec)
     }
     return nullptr;
 }
+// net1062 (GB2): идёт компиляция элемента 4 стеклоблока (прозрачный проход) - uber_deffer берёт пиксельный шейдер с DG_GB_FWD
+static bool s_dg_gb_fwd = false;
 #endif
 
 #ifdef XR_RENDER_DG
@@ -141,7 +143,9 @@ u32 pom_class_id(pcstr s)
 struct PomMaterialRules
 {
     xr_vector<std::pair<xr_string, u32>> classes;
-    xr_map<xr_string, Fvector2> textures; // глубина, тень (< 0 - как у класса)
+    xr_map<xr_string, Fvector3> textures; // глубина, тень, дальность (< 0 - как у класса); net1017: + дальность
+    xr_map<xr_string, int> methods; // net1049 (7б): четвёртое число [textures] - метод (< 0 - как у класса)
+    xr_map<xr_string, float> autos; // net1049 (6д): bump -> множитель глубины (configs\dg_pom_auto.ltx, pom_auto.py)
 };
 
 const PomMaterialRules& pom_material_rules()
@@ -177,9 +181,12 @@ const PomMaterialRules& pom_material_rules()
                 {
                     string256 k;
                     low(item.first.c_str(), k);
-                    Fvector2 v{-1.f, -1.f};
-                    sscanf(item.second.c_str(), "%f , %f", &v.x, &v.y);
+                    Fvector3 v{-1.f, -1.f, -1.f};
+                    float m = -1.f;
+                    sscanf(item.second.c_str(), "%f , %f , %f , %f", &v.x, &v.y, &v.z, &m);
                     r.textures[k] = v;
+                    if (m >= 0.f)
+                        r.methods[k] = int(m + 0.5f);
                 }
     }
     else
@@ -189,7 +196,20 @@ const PomMaterialRules& pom_material_rules()
         for (const auto& [k, id] : builtin)
             r.classes.emplace_back(k, id);
     }
-    Msg("* dg: pom materials - %u class rule(s), %u texture(s)", u32(r.classes.size()), u32(r.textures.size()));
+    if (FS.exist(fn, "$game_config$", "dg_pom_auto.ltx")) // net1049 (6д)
+    {
+        CInifile ini(fn);
+        if (ini.section_exist("auto"))
+            for (const auto& item : ini.r_section("auto").Data)
+                if (item.first.c_str() && item.second.c_str())
+                {
+                    string256 k;
+                    low(item.first.c_str(), k);
+                    r.autos[k] = float(atof(item.second.c_str()));
+                }
+    }
+    Msg("* dg: pom materials - %u class rule(s), %u texture(s), %u auto depth(s)", u32(r.classes.size()),
+        u32(r.textures.size()), u32(r.autos.size()));
     return r;
 }
 
@@ -198,24 +218,66 @@ class cl_dg_pom_mat : public R_constant_setup
 public:
     u32 cls = POM_CLASSES - 1;
     Fvector2 own{-1.f, -1.f};
+    float own_dist = -1.f; // net1017
+    int own_method = -1; // net1049
+    float autod = 1.f; // net1049 (6д): множитель глубины класса по исходному диапазону высот карты
+    bool auto_checked = false;
+    float depth_now() const { return own.x >= 0.f ? own.x : ps_r_pom_m_depth[cls] * (ps_r_pom_auto ? autod : 1.f); }
+    int method_now() const { return own_method >= 0 ? own_method : ps_r_pom_m_method[cls]; }
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float depth = own.x >= 0.f ? own.x : ps_r_pom_m_depth[cls];
+        const float depth = depth_now();
         const float shadow = own.y >= 0.f ? own.y : ps_r_pom_m_shadow[cls];
-        cmd_list.set_c(C, depth, shadow, float(cls), 0.f);
+        const float dist = own_dist >= 0.f ? own_dist : ps_r_pom_m_dist[cls]; // net1017: z - множитель дальности и ступеней
+        cmd_list.set_c(C, depth, shadow, dist, ps_r_pom_shadow_soft); // net1015: w - мягкость тени
     }
 };
 
-R_constant_setup* pom_material_binder(pcstr texture)
+// net1049 (7б): метод материала - вторая константа прохода (x - метод + 1, 0 - общий r_pom_method)
+class cl_dg_pom_mat2 : public R_constant_setup
+{
+public:
+    const cl_dg_pom_mat* m{};
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const int method = m ? m->method_now() : -1;
+        cmd_list.set_c(C, method >= 0 ? float(method + 1) : 0.f, 0.f, 0.f, 0.f);
+    }
+};
+
+xr_map<xr_string, cl_dg_pom_mat*>& pom_binders()
 {
     static xr_map<xr_string, cl_dg_pom_mat*> binders; // живут до выхода (обработчик - сырой указатель в таблице констант)
+    return binders;
+}
+
+R_constant_setup* pom_material_binder(pcstr texture, pcstr bump = nullptr)
+{
+    auto& binders = pom_binders();
     string256 t;
     xr_strcpy(t, texture ? texture : "");
     xr_strlwr(t);
-    if (auto it = binders.find(t); it != binders.end())
-        return it->second;
     const PomMaterialRules& r = pom_material_rules();
+    const auto find_auto = [&](cl_dg_pom_mat* b) {
+        if (!bump || !bump[0] || b->auto_checked) // net1049 (6д): множитель по карте высот
+            return;
+        b->auto_checked = true;
+        string256 bl;
+        xr_strcpy(bl, bump);
+        xr_strlwr(bl);
+        for (char* c = bl; *c; ++c)
+            if (*c == '/')
+                *c = '\\';
+        if (auto it = r.autos.find(bl); it != r.autos.end())
+            b->autod = it->second;
+    };
+    if (auto it = binders.find(t); it != binders.end())
+    {
+        find_auto(it->second); // первым мог прийти проход теней (без имени карты рельефа)
+        return it->second;
+    }
     auto* b = xr_new<cl_dg_pom_mat>();
+    find_auto(b);
     for (const auto& [key, id] : r.classes)
         if (strstr(t, key.c_str()))
         {
@@ -223,12 +285,137 @@ R_constant_setup* pom_material_binder(pcstr texture)
             break;
         }
     if (auto it = r.textures.find(t); it != r.textures.end())
-        b->own = it->second;
+    {
+        b->own.set(it->second.x, it->second.y);
+        b->own_dist = it->second.z;
+    }
+    if (auto it = r.methods.find(t); it != r.methods.end())
+        b->own_method = it->second;
     binders[t] = b;
+    return b;
+}
+
+R_constant_setup* pom_material2_binder(pcstr texture, pcstr bump)
+{
+    static xr_map<xr_string, cl_dg_pom_mat2*> binders2;
+    string256 t;
+    xr_strcpy(t, texture ? texture : "");
+    xr_strlwr(t);
+    if (auto it = binders2.find(t); it != binders2.end())
+        return it->second;
+    auto* b = xr_new<cl_dg_pom_mat2>();
+    b->m = static_cast<const cl_dg_pom_mat*>(pom_material_binder(texture, bump));
+    binders2[t] = b;
     return b;
 }
 } // namespace
 
+// net1049 (6г): r_pom_set - своя строка текстуры на лету (панель SDK); false - текстура ещё не загружена шейдером
+bool pom_material_set(pcstr texture, float depth, float shadow, float dist, int method)
+{
+    string256 t;
+    xr_strcpy(t, texture ? texture : "");
+    xr_strlwr(t);
+    for (char* c = t; *c; ++c)
+        if (*c == '/')
+            *c = '\\';
+    auto& binders = pom_binders();
+    const auto it = binders.find(t);
+    if (it == binders.end())
+        return false;
+    it->second->own.set(depth, shadow);
+    it->second->own_dist = dist;
+    it->second->own_method = method;
+    return true;
+}
+
+// net1049 (6г): действующие значения для панели SDK (файл dg_pom_pick.txt): класс, глубина, тень, дальность, метод,
+// свои/по классу, авто-множитель
+void pom_material_values(pcstr texture, xr_string& out)
+{
+    const auto* b = static_cast<const cl_dg_pom_mat*>(pom_material_binder(texture));
+    string512 s;
+    xr_sprintf(s, "class=%s\ndepth=%.3f\nshadow=%.3f\ndist=%.3f\nmethod=%d\nown_depth=%d\nown_shadow=%d\nown_dist=%d\n"
+        "own_method=%d\nauto=%.3f\n", pom_class_names[b->cls], b->depth_now(),
+        b->own.y >= 0.f ? b->own.y : ps_r_pom_m_shadow[b->cls], b->own_dist >= 0.f ? b->own_dist : ps_r_pom_m_dist[b->cls],
+        b->method_now(), b->own.x >= 0.f, b->own.y >= 0.f, b->own_dist >= 0.f, b->own_method >= 0, b->autod);
+    out = s;
+}
+
+// net1017 (6г): r_pom_pick - класс и действующие значения параллакса текстуры (r2.cpp)
+void pom_material_describe(pcstr texture, xr_string& out)
+{
+    const auto* b = static_cast<const cl_dg_pom_mat*>(pom_material_binder(texture));
+    string512 s;
+    xr_sprintf(s, "class %s: depth %.2f%s, shadow %.2f%s, distance x%.2f%s, method %d%s, auto x%.2f",
+        pom_class_names[b->cls], b->depth_now(), b->own.x >= 0.f ? " (own)" : "",
+        b->own.y >= 0.f ? b->own.y : ps_r_pom_m_shadow[b->cls], b->own.y >= 0.f ? " (own)" : "",
+        b->own_dist >= 0.f ? b->own_dist : ps_r_pom_m_dist[b->cls], b->own_dist >= 0.f ? " (own)" : "", b->method_now(),
+        b->own_method >= 0 ? " (own)" : "", b->autod);
+    out = s;
+}
+#endif
+
+#ifdef XR_RENDER_DG
+// net1058 (T2б): решение о пути тесселяции DG (смещение / Phong) - общее для прохода G-буфера и карты теней моделей;
+// на входе dg_pom_tess - предпосылки (bump, hq, тесселяция включена, без альфа-теста, pspec base)
+static void dg_tess_flags(CBlender_Compile& C, LPCSTR _vspec, pcstr fname, bool dg_skin, bool& dg_pom_tess,
+    bool& dg_phong, bool& dg_nodisp)
+{
+    // net1044 (dg_plan §3.20б, T3-T5): Phong (DG_TESS_PHONG) - сглаживание контура; DG_TESS_NODISP - без смещения
+    dg_phong = false;
+    dg_nodisp = false;
+    const bool dg_base_ok = dg_pom_tess;
+    if (0 == xr_strcmp(_vspec, "base"))
+    {
+        // net1052: Phong на статике (колёса, трубы, бочки уровня): сглаживание контура; смещение - как раньше, если есть
+        // крутой параллакс, иначе только Phong (DG_TESS_NODISP). Швы: деление и сила - по расхождению нормалей патча
+        const bool zp_st = C.bUseSteepParallax && C.TessMethod == 0;
+        const bool phong_st = ps_r_tess_phong_static && C.TessMethod == 0;
+        dg_pom_tess = dg_base_ok && (zp_st || phong_st);
+        dg_phong = dg_pom_tess && phong_st;
+        dg_nodisp = dg_pom_tess && phong_st && !zp_st;
+    }
+    else if (0 == xr_strcmp(_vspec, "model"))
+    {
+        const bool zp_hm = C.TessMethod == CBlender_Compile::TESS_HM || C.TessMethod == CBlender_Compile::TESS_PN_HM ||
+            (C.TessMethod == 0 && ((ps_r_pom_tess_models == 1 && C.bUseSteepParallax) || ps_r_pom_tess_models >= 2));
+        // net1047: r_pom_tess_models 2 - все динамические с картой нормалей (бочки, ящики, оружие): смещение по bump#
+        const bool zp_pn = C.TessMethod == CBlender_Compile::TESS_PN || C.TessMethod == CBlender_Compile::TESS_PN_HM;
+        // T4: персонажи - текстуры act\ (тела, одежда, лица): Phong силуэта + смещение складок одежды; кожа - без смещения
+        bool actor = false;
+        if (ps_r_tess_chars)
+        {
+            string256 low;
+            xr_strcpy(low, fname);
+            for (char* c = low; *c; ++c)
+                *c = char(tolower(u8(*c)));
+            actor = 0 == strncmp(low, "act", 3) && (low[3] == '\\' || low[3] == '/');
+        }
+        const bool phong_pn = ps_r_tess_phong && zp_pn; // T3: PN ЗП -> Phong на пути DG (дальность, изгиб)
+        dg_pom_tess = dg_base_ok && (zp_hm || phong_pn || actor);
+        dg_phong = dg_pom_tess && (phong_pn || actor);
+        dg_nodisp = dg_pom_tess && !zp_hm && (!actor || ps_r_tess_chars == 2 || dg_skin);
+        if (actor && dg_pom_tess)
+        {
+            static xr_set<xr_string> s_logged;
+            if (s_logged.insert(fname).second)
+                DiagMsg("~ dg: tess actor '%s' -> phong%s", fname, dg_nodisp ? "" : " + disp");
+        }
+    }
+    else if (0 == xr_strcmp(_vspec, "tree")) // T5: кора стволов и толстых ветвей (без альфа-теста): смещение + Phong
+    {
+        // net1047: 1 - смещение, 2 - смещение + Phong, 3 - только Phong. Phong на стволах даёт щели по швам развёртки
+        // (копии вершин шва с разными нормалями - точки ребра проецируются по-разному), поэтому по умолчанию без него
+        dg_pom_tess = dg_base_ok && ps_r_tess_trees;
+        dg_phong = dg_pom_tess && ps_r_tess_trees >= 2;
+        dg_nodisp = dg_pom_tess && ps_r_tess_trees == 3;
+    }
+    else
+        dg_pom_tess = false;
+    if (dg_pom_tess && 0 == xr_strcmp(_vspec, "base")) // net1052: без Phong - только крутой параллакс, как раньше
+        dg_pom_tess = dg_pom_tess && (dg_phong || (C.bUseSteepParallax && C.TessMethod == 0));
+}
 #endif
 
 void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOOL _aref, LPCSTR _detail_replace,
@@ -337,6 +524,9 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     // net703: класс поверхности (кожа, окно, ...) - опция шейдера define
     const DgSurfaceClass* dg_cls = RImplementation.o.dg_gbuffer ? dg_surface_class(fname, _vspec) : nullptr;
     const bool dg_skin = dg_cls && dg_cls->define == "DG_SKIN";
+    // net1062 (GB2): стеклоблок - целый блок вырезан в отложенном проходе (DG_GB_CLIP), рисует его прозрачный проход (E[4])
+    const bool dg_gb = dg_cls && dg_cls->define == "DG_SURF_GLASSBLOCK" && !_aref && bump && ps_r_gb_fwd &&
+        0 == xr_strcmp(_vspec, "base");
     if (dg_cls && !dg_skin)
     {
         static xr_set<xr_string> s_logged;
@@ -358,6 +548,33 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
 
 // Uber-construct
 #if defined(USE_DX11)
+#ifdef XR_RENDER_DG
+    // net1017 (§3.20 шаг 7ж п. 4): тесселяция со смещением вблизи - статике с крутым параллаксом (без альфа-теста), если
+    // в шейдере уровня тесселяции нет: TESS_HM + DG_POM_TESS, пиксельный - тот же _steep (POM вдали, тень рельефа)
+    // net1042 (dg_plan §3.20б, T2): модели - на тот же путь: смещение ЗП (TESS_HM / TESS_PN_HM по опции шейдера) -
+    // множители рёбер по дальности и длине ребра (вместо постоянного triLOD), смещение в метрах по классу материала,
+    // затухание к дальности, доля геометрии/POM; модели без опции - с крутым параллаксом при r_pom_tess_models
+    bool dg_pom_tess = bump && hq && RImplementation.o.tessellation && ps_r_pom_tess && !_aref && 0 == xr_strcmp(_pspec, "base");
+    // net1049 (dg_plan §3.20, шаг 7г): карта конусов <bump>_cone.dds (tools/textures/pom_cone.py) - вариант пиксельного
+    // шейдера с DG_POM_CONE и s_bumpC (методы 5/6); нет карты - методы 5/6 в шейдере как 3
+    string_path dg_cone_name{};
+    bool dg_cone = false;
+    if (bump && hq && C.bUseSteepParallax && fnameA[0])
+    {
+        string_path fn;
+        strconcat(sizeof(dg_cone_name), dg_cone_name, fnameA, "_cone");
+        dg_cone = !!FS.exist(fn, "$game_textures$", dg_cone_name, ".dds");
+    }
+    bool dg_phong = false, dg_nodisp = false;
+    dg_tess_flags(C, _vspec, fname, dg_skin, dg_pom_tess, dg_phong, dg_nodisp);
+    if (dg_gb) // net1062: вершинный шейдер отложенного и прозрачного проходов один, без тесселяции
+    {
+        dg_pom_tess = false;
+        C.TessMethod = 0;
+    }
+    if (dg_pom_tess && (C.TessMethod == 0 || dg_phong)) // Phong вместо PN: опция PN не нужна (ни патча, ни отсечения)
+        C.TessMethod = CBlender_Compile::TESS_HM;
+#endif
     if (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0)
     {
         char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
@@ -388,6 +605,28 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
             RImplementation.addShaderOption("USE_LM_HEMI", "1");
             xr_strcat(params, "USE_LM_HEMI,");
         }
+#ifdef XR_RENDER_DG
+        if (dg_pom_tess) // net1017
+        {
+            RImplementation.addShaderOption("DG_POM_TESS", "1");
+            xr_strcat(params, "DG_POM_TESS,");
+        }
+        if (dg_phong) // net1044
+        {
+            RImplementation.addShaderOption("DG_TESS_PHONG", "1");
+            xr_strcat(params, "DG_TESS_PHONG,");
+        }
+        if (dg_nodisp) // net1044
+        {
+            RImplementation.addShaderOption("DG_TESS_NODISP", "1");
+            xr_strcat(params, "DG_TESS_NODISP,");
+        }
+        if (dg_cone && dg_pom_tess && C.bUseSteepParallax) // net1049: пиксельный _steep с картой конусов
+        {
+            RImplementation.addShaderOption("DG_POM_CONE", "1");
+            xr_strcat(params, "DG_POM_CONE,");
+        }
+#endif
 
         if (C.bDetail_Diffuse)
         {
@@ -404,12 +643,17 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         xr_strcat(params, ")");
 
         strconcat(sizeof(vs), vs, "deffer_", _vspec, "_bump", params);
+#ifdef XR_RENDER_DG
+        if (dg_pom_tess && C.bUseSteepParallax) // net1042: модель со смещением ЗП без параллакса - обычный пиксельный
+            strconcat(sizeof(ps), ps, "deffer_", _pspec, "_steep-hq", params); // net1017: POM вдали и тень рельефа
+        else
+#endif
         strconcat(sizeof(ps), ps, "deffer_", _pspec, _aref ? "_aref" : "", "_bump", params);
         strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
         strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess", params);
 
         VERIFY(strstr(vs, "bump") != 0);
-        VERIFY(strstr(ps, "bump") != 0);
+        VERIFY(strstr(ps, "bump") != 0 || strstr(ps, "steep") != 0); // net1018: тесселяция параллакса - пиксельный _steep
         C.r_TessPass(vs, hs, ds, "null", ps, FALSE);
         RImplementation.clearAllShaderOptions();
         u32 stage = C.r_dx11Sampler("smp_bump_ds");
@@ -427,18 +671,64 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
             C.r_dx11Texture("s_tdetailBumpX", texDetailBumpX);
         }
     }
+#ifdef XR_RENDER_DG
+    // net1043 (dg_plan §3.20б, T7): земля - тесселяция со смещением детальных слоёв вблизи: VS - deffer_base_bump с
+    // USE_TDETAIL (как deffer_impl_flat_d.vs), HS/DS - общие (DG_TERRAIN_TESS), пиксельный - deffer_impl_flat
+    else if (!bump && hq && RImplementation.o.tessellation && ps_r_pom_t_tess && !_aref && 0 == xr_strcmp(_vspec, "impl") &&
+        0 == xr_strcmp(_pspec, "impl") && (C.bDetail_Diffuse || C.bDetail_Bump))
+    {
+        const char* params = "(TESS_HM,DG_POM_TESS,DG_TERRAIN_TESS,USE_TDETAIL,)";
+        RImplementation.addShaderOption("TESS_HM", "1");
+        RImplementation.addShaderOption("DG_POM_TESS", "1");
+        RImplementation.addShaderOption("DG_TERRAIN_TESS", "1");
+        RImplementation.addShaderOption("USE_TDETAIL", "1");
+        char hs[256], ds[256];
+        strconcat(sizeof(vs), vs, "deffer_base_bump", params);
+        strconcat(sizeof(ps), ps, "deffer_impl_flat", params);
+        strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
+        strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess", params);
+        C.r_TessPass(vs, hs, ds, "null", ps, FALSE);
+        RImplementation.clearAllShaderOptions();
+        const u32 stage = C.r_dx11Sampler("smp_bump_ds");
+        if (stage != u32(-1))
+        {
+            C.i_Address(stage, D3DTADDRESS_WRAP);
+            C.i_dx11FilterAnizo(stage, TRUE);
+        }
+    }
+#endif
     else
     {
 #ifdef XR_RENDER_DG
         // net486: кожа - тот же пиксельный шейдер с DG_SKIN (бит 14 rt_Normal.w, свет - lmodel.h); имя с "(...)" -
         // отдельный шейдер в кэше, файл тот же
-        if (dg_cls) // net703: любой класс поверхности
+        const bool cone_ps = dg_cone && C.bUseSteepParallax && strstr(ps, "_steep"); // net1049
+        if (dg_cls || cone_ps) // net703: любой класс поверхности; net1049: карта конусов
         {
-            RImplementation.addShaderOption(dg_cls->define.c_str(), "1");
             xr_strcat(ps, "(");
-            xr_strcat(ps, dg_cls->define.c_str());
-            xr_strcat(ps, ",)");
-            C.r_Pass(vs, ps, FALSE);
+            if (dg_cls)
+            {
+                RImplementation.addShaderOption(dg_cls->define.c_str(), "1");
+                xr_strcat(ps, dg_cls->define.c_str());
+                xr_strcat(ps, ",");
+            }
+            if (cone_ps)
+            {
+                RImplementation.addShaderOption("DG_POM_CONE", "1");
+                xr_strcat(ps, "DG_POM_CONE,");
+            }
+            if (dg_gb) // net1062 (GB2)
+            {
+                pcstr o = s_dg_gb_fwd ? "DG_GB_FWD" : "DG_GB_CLIP";
+                RImplementation.addShaderOption(o, "1");
+                xr_strcat(ps, o);
+                xr_strcat(ps, ",");
+            }
+            xr_strcat(ps, ")");
+            if (dg_gb && s_dg_gb_fwd)
+                C.r_Pass(vs, ps, FALSE, TRUE, FALSE, FALSE); // прозрачный проход: тест глубины, без записи, без смешивания (clip)
+            else
+                C.r_Pass(vs, ps, FALSE);
             RImplementation.clearAllShaderOptions();
         }
         else
@@ -486,9 +776,24 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         else
             Msg("~ dg: lens surface '%s' - no lens map %s.dds", fname, lens);
     }
+    // net1062 (GB2): прозрачный проход стеклоблока - снимок сцены, небо, глубина
+    if (dg_gb && s_dg_gb_fwd)
+    {
+        C.r_dx11Texture("s_scene", "$user$dg_scene");
+        C.r_dx11Texture("s_env0", "$user$sky0");
+        C.r_dx11Texture("s_env1", "$user$sky1");
+        C.r_dx11Texture("s_position", "$user$position");
+        C.r_dx11Sampler("smp_nofilter");
+        C.r_dx11Sampler("smp_rtlinear");
+    }
     // net1013: параллакс по материалам - множители класса/текстуры (крутой параллакс, sload.h)
-    if (hq && C.bUseSteepParallax)
-        C.r_Constant("dg_pom_mat", pom_material_binder(fname));
+    if (hq && (C.bUseSteepParallax || dg_pom_tess)) // net1044: и тесселяции без параллакса (глубина и дальность класса)
+    {
+        C.r_Constant("dg_pom_mat", pom_material_binder(fname, fnameA));
+        C.r_Constant("dg_pom_mat2", pom_material2_binder(fname, fnameA)); // net1049 (7б): метод материала
+    }
+    if (dg_cone && strstr(ps, "_steep")) // net1049 (7г)
+        C.r_dx11Texture("s_bumpC", dg_cone_name);
     // net722: PBR-текстура - <текстура>_orm.dds (r - затенение, g - шероховатость, b - металл)
     if (dg_cls && dg_cls->define == "DG_SURF_PBR")
     {
@@ -552,6 +857,23 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         C.r_End();
 }
 
+#ifdef XR_RENDER_DG
+// net1058 (dg_plan §3.20б, T2б): тень от смещённой модели - только там, где G-буфер даёт смещение (не Phong-only):
+// то же решение (dg_tess_flags), смещение по тем же HS (DG_POM_TESS) и DS (tess_shadow). Модель с PN - без тени смещения
+static bool dg_shadow_model_tess(CBlender_Compile& C, pcstr fname, bool bump)
+{
+    if (!bump || !RImplementation.o.tessellation || !ps_r_pom_tess)
+        return false;
+    if (C.TessMethod != 0 && C.TessMethod != CBlender_Compile::TESS_HM)
+        return false;
+    const DgSurfaceClass* dg_cls = RImplementation.o.dg_gbuffer ? dg_surface_class(fname, "model") : nullptr;
+    const bool dg_skin = dg_cls && dg_cls->define == "DG_SKIN";
+    bool tess = true, phong = false, nodisp = false;
+    dg_tess_flags(C, "model", fname, dg_skin, tess, phong, nodisp);
+    return tess && !phong && !nodisp;
+}
+#endif
+
 #if defined(USE_DX11)
 void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
 {
@@ -606,6 +928,15 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
         strconcat(sizeof(fnameB), fnameB, fnameA, "#");
     }
 
+#ifdef XR_RENDER_DG
+    // net1041 (dg_plan §3.20б, T1): тени от смещённой статики - статике с тесселяцией параллакса (net1017) и карта
+    // теней с тем же смещением (DG_POM_TESS, tess_shadow.ds). Корзины GD4 проходы с HS не берут - каскады старым путём
+    const bool dg_pom_tess = (bump && RImplementation.o.tessellation && ps_r_pom_tess && C.bUseSteepParallax &&
+        C.TessMethod == 0 && 0 == xr_strcmp(_vspec, "base")) ||
+        (0 == xr_strcmp(_vspec, "model") && dg_shadow_model_tess(C, fname, bump)); // net1058 (T2б)
+    if (dg_pom_tess)
+        C.TessMethod = CBlender_Compile::TESS_HM;
+#endif
     if (bump && RImplementation.o.tessellation && C.TessMethod != 0)
     {
         char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
@@ -629,6 +960,13 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
             xr_strcat(params, "USE_LM_HEMI,");
         }
 
+#ifdef XR_RENDER_DG
+        if (dg_pom_tess) // net1041: тот же порядок опций, что у прохода G-буфера - те же HS
+        {
+            RImplementation.addShaderOption("DG_POM_TESS", "1");
+            xr_strcat(params, "DG_POM_TESS,");
+        }
+#endif
         if (C.bDetail_Diffuse)
         {
             RImplementation.addShaderOption("USE_TDETAIL", "1");
@@ -650,6 +988,13 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
         C.r_TessPass(vs, hs, ds, "null", "dumb", FALSE, TRUE, TRUE, FALSE);
         RImplementation.clearAllShaderOptions();
         C.r_dx11Texture("s_base", C.L_textures[0]);
+#ifdef XR_RENDER_DG
+        if (dg_pom_tess) // net1041: доменный берёт высоту из s_tbumpX и глубину класса материала
+        {
+            C.r_dx11Texture("s_tbumpX", fnameB);
+            C.r_Constant("dg_pom_mat", pom_material_binder(fname));
+        }
+#endif
         C.r_dx11Texture("s_bumpX", fnameB); // should be before base bump
         C.r_dx11Texture("s_bump", fnameA);
         if (bHasDetailBump)
@@ -670,4 +1015,60 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
         C.r_Pass("shadow_direct_base", "dumb", FALSE, TRUE, TRUE, FALSE);
 }
 #endif
+#if defined(USE_DX11)
+// net1058 (T2б): проход тени модели со смещением; false - модель без смещения, остаётся прежний shadow_direct_model
+bool uber_shadow_model(CBlender_Compile& C)
+{
+#ifdef XR_RENDER_DG
+    string256 fname;
+    xr_strcpy(fname, C.L_textures[0].c_str());
+    fix_texture_name(fname);
+    ref_texture _t;
+    _t.create(fname);
+    if (!dg_shadow_model_tess(C, fname, _t.bump_exist()))
+        return false;
+    uber_shadow(C, "model");
+    return true;
+#else
+    return false;
+#endif
+}
+#endif
+#ifdef XR_RENDER_DG
+// net1062 (GB2): элемент 4 блендера уровня ("LEVEL: defer-base-normal") для текстуры класса стеклоблока с картой рельефа -
+// тот же путь uber_deffer, но пиксельный шейдер прозрачного прохода (DG_GB_FWD); приоритет 2, flags.bDgGlass:
+// insert_static кладёт такой визуал ещё и в mapSorted. Другие текстуры и блендеры - без элемента 4 (false)
+bool dg_glassblock_forward(CBlender_Compile& C)
+{
+    if (!RImplementation.o.dg_gbuffer || !ps_r_gb_fwd || !C.BT || C.L_textures.empty())
+        return false;
+    pcstr cm = C.BT->getComment();
+    if (!cm || 0 != xr_strcmp(cm, "LEVEL: defer-base-normal"))
+        return false;
+    string256 fname;
+    xr_strcpy(fname, C.L_textures[0].c_str());
+    fix_texture_name(fname);
+    const DgSurfaceClass* c = dg_surface_class(fname, "base");
+    if (!c || c->define != "DG_SURF_GLASSBLOCK")
+        return false;
+    ref_texture t;
+    t.create(fname);
+    if (!t.bump_exist())
+        return false;
+    static xr_set<xr_string> s_gb_logged;
+    if (s_gb_logged.insert(fname).second)
+        Msg("* dg: glassblock forward element for '%s' (E[4], priority 2)", fname); // net1063
+    s_dg_gb_fwd = true;
+    C.iElement = 0; // SE_R2_NORMAL_HQ: блендер собирает свой обычный элемент (HQ); пиксельный шейдер подменён флагом
+    C.BT->Compile(C);
+    C.iElement = 4;
+    s_dg_gb_fwd = false;
+    if (C.SH->passes.empty())
+        return true;
+    C.SetParams(2, true);
+    C.SH->flags.bDgGlass = TRUE;
+    return true;
+}
+#endif
+
 } // namespace xray::render::RENDER_NAMESPACE
