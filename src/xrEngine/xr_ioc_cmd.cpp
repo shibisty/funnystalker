@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <initializer_list>
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -222,6 +223,10 @@ public:
         string_path cfg_full_name;
         xr_strcpy(cfg_full_name, (xr_strlen(args) > 0) ? args : Console->ConfigFile);
 
+        const bool own_file = xr_strlen(args) == 0; // net1086: основной файл настроек (user.ltx)
+        if (own_file)
+            Console->SyncCfgFromDisk(); // правка файла рукой не затирается: сначала применить, затем сохранить
+
         bool b_abs_name = xr_strlen(cfg_full_name) > 2 && cfg_full_name[1] == ':';
 
         if (!b_abs_name)
@@ -280,7 +285,11 @@ public:
             }
 
             if (!failed)
+            {
+                if (own_file)
+                    Console->CfgSnapshot.assign(reinterpret_cast<const char*>(mem.pointer()), mem.size()); // net1086
                 Msg("Config-file [%s] saved successfully", cfg_full_name);
+            }
             else
             {
                 string1024 error{};
@@ -351,33 +360,27 @@ class CCC_Start : public IConsole_Command
             sscanf(strstr(args, name) + xr_strlen(name), "(%[^)])", dest);
     }
 
-    void protect_Name_strlwr(pstr str)
+    // net1075: в нижний регистр - всё, кроме значений name=, pass=, psw=, sdkpsw= (имя и пароли чувствительны
+    // к регистру). Ключ ищется только после начала строки или '/', чтобы psw= не нашёлся внутри sdkpsw=.
+    static void protect_values_strlwr(pstr str, std::initializer_list<pcstr> keys)
     {
-        string4096 out;
-        xr_strcpy(out, sizeof(out), str);
+        string4096 orig;
+        xr_strcpy(orig, sizeof(orig), str);
         xr_strlwr(str);
-
-        pcstr name_str = "name=";
-        pcstr name1 = strstr(str, name_str);
-        if (!name1 || !xr_strlen(name1))
+        const size_t len = xr_strlen(str);
+        for (pcstr key : keys)
         {
-            return;
-        }
-        int begin_p = xr_strlen(str) - xr_strlen(name1) + xr_strlen(name_str);
-        if (begin_p < 1)
-        {
-            return;
-        }
-
-        pcstr name2 = strchr(name1, '/');
-        int end_p = xr_strlen(str) - ((name2) ? xr_strlen(name2) : 0);
-        if (begin_p >= end_p)
-        {
-            return;
-        }
-        for (int i = begin_p; i < end_p; ++i)
-        {
-            str[i] = out[i];
+            const size_t klen = xr_strlen(key);
+            for (size_t pos = 0; pos + klen <= len; ++pos)
+            {
+                if ((pos != 0 && str[pos - 1] != '/') || strncmp(str + pos, key, klen) != 0)
+                    continue;
+                size_t end = pos + klen;
+                while (end < len && str[end] != '/')
+                    ++end;
+                for (size_t k = pos + klen; k < end; ++k)
+                    str[k] = orig[k];
+            }
         }
     }
 
@@ -397,8 +400,8 @@ public:
         parse(op_server, args, "server"); // 1. server
         parse(op_client, args, "client"); // 2. client
 
-        xr_strlwr(op_server);
-        protect_Name_strlwr(op_client);
+        protect_values_strlwr(op_server, {"psw=", "sdkpsw="});
+        protect_values_strlwr(op_client, {"name=", "pass=", "psw=", "sdkpsw="});
 
         if (!op_client[0] && strstr(op_server, "single"))
             xr_strcpy(op_client, "localhost");

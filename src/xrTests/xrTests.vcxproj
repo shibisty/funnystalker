@@ -98,6 +98,7 @@
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
+    <ClCompile Include="test_net_rights.cpp" />
     <ClCompile Include="test_protocol.cpp">
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>

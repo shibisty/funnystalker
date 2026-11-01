@@ -86,9 +86,19 @@ struct Level
     std::vector<u32> sector_roots;    // корневой видимый каждого сектора
 };
 
+// net1080: элемент объявления вершины (D3DVERTEXELEMENT9) - для запекания, где вершины интерполируются целиком
+struct VertexElement
+{
+    u16 offset{};
+    u8 type{};        // D3DDECLTYPE
+    u8 usage{};       // D3DDECLUSAGE: POSITION 0, NORMAL 3, TEXCOORD 5, TANGENT 6, BINORMAL 7
+    u8 usage_index{};
+};
+
 struct VertexBuffer
 {
     u32 count{};
+    std::vector<VertexElement> elements; // net1080
     u32 stride{};
     u32 position_offset{}; // D3DDECLUSAGE_POSITION, float3
     u32 uv_offset{};       // net390: D3DDECLUSAGE_TEXCOORD 0 (uv_type - D3DDECLTYPE: FLOAT2 1, SHORT2 6, SHORT4 7)

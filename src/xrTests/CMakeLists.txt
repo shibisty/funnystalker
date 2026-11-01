@@ -34,6 +34,7 @@ add_executable(xrTests
     test_pda.cpp
     test_diag.cpp
     test_world_sound.cpp
+    test_net_rights.cpp
 )
 
 target_include_directories(xrTests

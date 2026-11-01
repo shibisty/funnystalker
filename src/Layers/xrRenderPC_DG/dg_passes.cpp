@@ -25,12 +25,14 @@
 #include "dg_internal.h"
 #include "dg_diligent.h" // net867: dxc_mode, ступень шейдеров
 #include "dg_passes.h"
+#include "dg_gi.h" // net1099: gi_shutdown
 #include "dg_textures.h"
 #include "dg_dlss.h" // net443
 
 #include <cstring>
 #include <string> // net467
-#include <algorithm> // net478
+#include <algorithm>
+#include <bit> // net478
 #include <cmath> // net491
 #include <map> // net584
 #include <vector> // net585
@@ -40,6 +42,7 @@
 
 namespace xray::render::dg
 {
+thread_local const char* tl_gpu_scope = ""; // net1150: имя текущего прохода DG (GpuScope) - для -dg_gpu_serial в dg_pso.cpp
 // net467: G-буфер 2 - z в rt_Position.x, нормаль октаэдром в rt_Normal (set_gbuffer2); префикс исходников TAA и GTAO
 static bool s_gbuffer2 = false;
 void set_gbuffer2(bool on) { s_gbuffer2 = on; }
@@ -58,6 +61,11 @@ namespace
 // конструктора жил до выхода из процесса и держал запросы Diligent после сноса устройства)
 std::map<std::string, std::unique_ptr<DurationQueryHelper>> g_gpu_helpers;
 
+// net1149: -dg_gpu_serial - после каждого прохода DG дождаться GPU (Flush + WaitForIdle) и записать время ожидания в перепись
+// `dg_gpu_serial`: грубая, но прямая цена прохода на GPU, когда метки времени не доезжают (GPU сильно отстаёт)
+// net1150: Flush внутри прохода сбрасывает PSO/привязки Diligent (вылет DispatchCompute без конвейера) - ожидание перенесено
+// на стыки проходов (invalidate_state в dg_pso.cpp), имя последнего прохода - в tl_gpu_scope
+
 class GpuScope
 {
 public:
@@ -65,7 +73,10 @@ public:
     {
         if (!m_ctx)
             return;
+        tl_gpu_scope = name; // net1150
         m_ctx->BeginDebugGroup(name);
+        // net1132: на Vulkan запросы времени были выключены (запросы попадали в буферы команд, которые InvalidateState отбрасывал -
+        // Begin/End вне записи, GetData по несозданному); net1148: сбросов нет (net1147) - включены, чтобы увидеть цену проходов GPU
         if (frame_census::enabled())
         {
             auto& h = g_gpu_helpers[name];
@@ -571,7 +582,7 @@ bool luminance(const LuminanceTargets& t, const float middle_gray[4], float bloo
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_luminance"); // net584
     // стык: D3D11 менял состояние мимо Diligent
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx); // net436: окно вывода D3D11 - вернуть при выходе (после InvalidateState ниже)
 
     const auto run = [&](int i, ITextureView* rt, ITextureView* image, float ts, float src) {
@@ -618,7 +629,7 @@ bool luminance(const LuminanceTargets& t, const float middle_gray[4], float bloo
 
     // ресурсы прохода - отвязать: дальше D3D11 R4 пишет в них как в цели
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_luminance", frame_census::now_ns() - t0);
     return true;
@@ -1124,7 +1135,7 @@ bool taa(const TaaInputs& in)
 
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_taa"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState(); // стык: D3D11 менял состояние мимо Diligent
+    invalidate_state(ctx); // стык: D3D11 менял состояние мимо Diligent
     const NativeRasterGuard raster(ctx); // net436: окно вывода D3D11 - вернуть при выходе
 
     // кадр -> вход (одну цель читать и писать нельзя)
@@ -1186,7 +1197,7 @@ bool taa(const TaaInputs& in)
 
     // цели отвязать: дальше R4 пишет в rt_Generic_0 и глубину через D3D11
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g_taa.cur ^= 1;
     g_taa.opaque_fresh = false; // net442: снимок - на один кадр
     if (t0)
@@ -1338,7 +1349,7 @@ bool dlss(const TaaInputs& in)
 
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_dlss"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
 
     {
@@ -1387,7 +1398,7 @@ bool dlss(const TaaInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState(); // дальше NGX ставит своё прямо в D3D11
+    invalidate_state(ctx); // дальше NGX ставит своё прямо в D3D11
 
     // NGX: дрожание - как у проекции (пиксели); dg_dlss_jitter - перевернуть x (1), y (2)
     ngx::Eval e;
@@ -1429,13 +1440,13 @@ bool dlss(const TaaInputs& in)
     // сбросить - список исполнить и начать новый
     if (d3d12)
         (::xray::render::dg::state_foreign(), ctx)->Flush();
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (ok)
     {
         CopyTextureAttribs copy(g_taa.dlss_out, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, output,
             RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
         (::xray::render::dg::state_foreign(), ctx)->CopyTexture(copy);
-        (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+        invalidate_state(ctx);
     }
     g_taa.opaque_fresh = false;
     if (t0)
@@ -1567,7 +1578,7 @@ bool blit(ITexture* src_native, ITexture* dst_native)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_blit"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     ctx->SetViewports(1, nullptr, 0, 0);
@@ -1579,7 +1590,7 @@ bool blit(ITexture* src_native, ITexture* dst_native)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_blit", frame_census::now_ns() - t0);
     return true;
@@ -1602,11 +1613,11 @@ bool taa_opaque(ITexture* color_native)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "taa_opaque"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     CopyTextureAttribs copy(color, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_taa.opaque,
         RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     (::xray::render::dg::state_foreign(), ctx)->CopyTexture(copy);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g_taa.opaque_fresh = true;
     if (t0)
         frame_census::add_time("dg", "taa_opaque", frame_census::now_ns() - t0);
@@ -2045,7 +2056,7 @@ bool gtao(const GtaoInputs& in)
 
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_gtao"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     {
         void* p = nullptr;
@@ -2103,7 +2114,7 @@ bool gtao(const GtaoInputs& in)
     run(g_gtao.blur_pso, g_gtao.blur_srb, out_rt, g_gtao.raw->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     g_gtao.cur ^= 1; // net449
     g_gtao.hist_valid = true;
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState(); // дальше R4 через D3D11
+    invalidate_state(ctx); // дальше R4 через D3D11
     if (t0)
         frame_census::add_time("dg", "pass_gtao", frame_census::now_ns() - t0);
     return true;
@@ -2248,7 +2259,7 @@ bool linear_depth(const LinearDepthInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_linear_depth"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     {
         void* p = nullptr;
@@ -2270,7 +2281,7 @@ bool linear_depth(const LinearDepthInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_linear_depth", frame_census::now_ns() - t0);
     return true;
@@ -2885,7 +2896,7 @@ bool ssr(const SsrInputs& in)
     GpuScope gpu_scope_(ctx, "pass_ssr"); // net584
     // net604: пирамида Hi-Z (вычислительный проход до рисования SSR)
     const Uint32 hiz_levels = in.hiz ? hiz_build(dev, ctx, position) : 0;
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     {
         CopyTextureAttribs copy(color, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_ssr.copy,
@@ -2951,7 +2962,7 @@ bool ssr(const SsrInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_ssr", frame_census::now_ns() - t0);
     return true;
@@ -3150,6 +3161,411 @@ struct SsgiConstants
     float p2[4];
 };
 
+constexpr char kGiViewHead[] = R"(
+cbuffer DGGiView
+{
+    float4 g_proj;       // _11, _22, _31, _32
+    float4 g_screen;     // ширина, высота, 1/ширина, 1/высота
+    float4 g_right;
+    float4 g_up;
+    float4 g_fwd;
+    float4 g_cam;
+    float4 g_corner[4];  // xyz - угол куба каскада, w - воксель
+    float4 g_p;          // x - каскадов, y - режим
+};
+Texture2D g_pos;
+Texture3D<float4> g_alb; // net1105: альбедо ячеек
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+)";
+
+constexpr char kGiViewTail[] = R"(
+// ближайшее попадание: x - t (<0 нет), y - каскад, z - шагов, w - номер кирпича (режим 1)
+float4 gi_trace(float3 o, float3 d, float tmax, bool bricks)
+{
+    float t = 0.0;
+    int n = int(g_p.x);
+    [loop] for (int i = 0; i < 400; ++i)
+    {
+        if (t > tmax) break;
+        float3 p = o + d * t;
+        int c = cascade_of(p);
+        if (c < 0)
+        {
+            // вне каскадов: к ближайшему входу в куб впереди
+            float tn = 1e30;
+            [loop] for (int k = 0; k < n; ++k)
+            {
+                float3 lo = g_corner[k].xyz, hi = lo + 512.0 * g_corner[k].w;
+                float3 inv = float3(1.0 / (abs(d.x) < 1e-6 ? 1e-6 : d.x), 1.0 / (abs(d.y) < 1e-6 ? 1e-6 : d.y), 1.0 / (abs(d.z) < 1e-6 ? 1e-6 : d.z));
+                float3 t0 = (lo - o) * inv, t1 = (hi - o) * inv;
+                float tin = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), min(t0.z, t1.z));
+                float tout = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z));
+                if (tout > t && tin <= tout)
+                    tn = min(tn, max(tin, t) + 1e-3);
+            }
+            if (tn > 1e29) break;
+            t = tn;
+            continue;
+        }
+        float v = g_corner[c].w;
+        float B = 8.0 * v;
+        float3 l = (p - g_corner[c].xyz) / v;
+        int3 vox = int3(floor(l));
+        int3 cell = vox >> 3;
+        uint lin = uint(cell.x) + 64u * (uint(cell.y) + 64u * uint(cell.z));
+        uint bid = map_at(c, lin);
+        bool skip = bid == 0xffffffffu;
+        if (bricks && !skip && i > 0)
+        {
+            // режим 1: рёбра непустых кирпичей (точка входа у ребра - две оси у границы кирпича)
+            float3 lp = (p - (g_corner[c].xyz + float3(cell) * B)) / B;
+            float3 ed = min(lp, 1.0 - lp);
+            if (int(ed.x < 0.035) + int(ed.y < 0.035) + int(ed.z < 0.035) >= 2)
+                return float4(t, c, i, lin);
+        }
+        if (bricks)
+            skip = true;   // кирпичи не загораживают друг друга
+        if (skip)
+        {
+            float3 bmin = g_corner[c].xyz + float3(cell) * B;
+            float3 e = float3(d.x > 0.0 ? (bmin.x + B - p.x) / d.x : (d.x < 0.0 ? (bmin.x - p.x) / d.x : 1e30),
+                              d.y > 0.0 ? (bmin.y + B - p.y) / d.y : (d.y < 0.0 ? (bmin.y - p.y) / d.y : 1e30),
+                              d.z > 0.0 ? (bmin.z + B - p.z) / d.z : (d.z < 0.0 ? (bmin.z - p.z) / d.z : 1e30));
+            t += max(min(e.x, min(e.y, e.z)), 1e-3 * v) + 1e-3 * v;
+            continue;
+        }
+        float dist = sdf_world(p);
+        if (dist < 0.6 * v)
+            return float4(t, c, i, lin);
+        t += max(dist - 0.87 * v, 0.2 * v);
+    }
+    return float4(-1.0, 0.0, 400.0, 0.0);
+}
+float3 hash_col(uint h)
+{
+    h = h * 747796405u + 2891336453u;
+    h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+    h = (h >> 22u) ^ h;
+    return float3(float(h & 255u), float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0 * 0.6 + 0.3;
+}
+float4 ps_gi_view(VSOut i) : SV_Target
+{
+    int2 px = int2(i.pos.xy);
+    float2 uv = (float2(px) + 0.5) * g_screen.zw;
+    float2 nd = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    float3 vd = float3((nd.x - g_proj.z) / g_proj.x, (nd.y - g_proj.w) / g_proj.y, 1.0);
+    float3 d = normalize(g_right.xyz * vd.x + g_up.xyz * vd.y + g_fwd.xyz * vd.z);
+    int mode = int(g_p.y);
+    float sz = g_pos.Load(int3(px, 0)).x;
+    float tmax = mode == 4 && sz > 0.3 ? (sz * 1.5 + 5.0) / max(dot(d, g_fwd.xyz), 0.1) : 1500.0;
+    float4 h = gi_trace(g_cam.xyz, d, tmax, mode == 1);
+    int c = int(h.y);
+    float3 tint = c == 0 ? float3(1.0, 0.85, 0.7) : (c == 1 ? float3(0.7, 0.85, 1.0) : (c == 2 ? float3(0.75, 1.0, 0.75) : float3(1.0, 0.8, 1.0)));
+    if (mode == 3)
+        return float4(float3(h.z / 400.0, 1.0 - h.z / 400.0, 0.2), 0.8);
+    if (mode == 4)
+    {
+        // расстояние SDF в точке поверхности из G-буфера (не зависит от угла луча): зелёный - до 1 вокселя, жёлтый - до 3, красный - дальше
+        // (поверхности нет в SDF или смещена), синий - вне каскадов; небо - ничего (оранжевый - SDF нашёл поверхность там, где небо)
+        if (sz < 0.3)
+            return h.x >= 0.0 ? float4(1.0, 0.6, 0.0, 0.5) : float4(0, 0, 0, 0);
+        float3 ps = g_cam.xyz + d * (sz / max(dot(d, g_fwd.xyz), 0.05));
+        int cs = cascade_of(ps);
+        if (cs < 0)
+            return float4(0.0, 0.3, 1.0, 0.35);
+        float vs = g_corner[cs].w;
+        float s = sdf_world(ps) / vs;
+        float3 col = s <= 1.0 ? float3(0.0, 1.0, 0.0) : (s <= 3.0 ? float3(1.0, 0.9, 0.0) : float3(1.0, 0.0, 0.0));
+        return float4(col, 0.55);
+    }
+    if (h.x < 0.0 && mode < 5)
+        return float4(0, 0, 0, 0);
+    if (mode >= 5)
+    {
+        // net1105 (G4): кэш в точке поверхности из G-буфера: 5 - излучение (albedo * свет), 6 - снятое альбедо;
+        // пурпурный - кирпича нет или ячейка ещё не освещена/не снята
+        if (sz < 0.3)
+            return float4(0, 0, 0, 0);
+        float3 ps = g_cam.xyz + d * (sz / max(dot(d, g_fwd.xyz), 0.05));
+        int cs = cascade_of(ps);
+        if (cs < 0)
+            return float4(0, 0, 0, 0);
+        float vs = g_corner[cs].w;
+        int3 cl = int3(floor((ps - g_corner[cs].xyz) / (2.0 * vs)));
+        int3 bc = cl >> 2;
+        uint bid = map_at(cs, uint(bc.x) + 64u * (uint(bc.y) + 64u * uint(bc.z)));
+        if (bid == 0xffffffffu)
+            return float4(0.5, 0.0, 0.5, 0.35);
+        uint3 ab = uint3(bid & 63u, (bid >> 6u) & 63u, bid >> 12u);
+        int4 tc = int4(int3(ab * 4u) + (cl & 3), 0);
+        float4 r = mode == 5 ? g_rad.Load(tc) : g_alb.Load(tc);
+        if (r.a < 0.5)
+            return float4(0.5, 0.0, 0.5, 0.5);
+        return float4(r.rgb, 0.95);
+    }
+    if (mode == 1)
+        return float4(hash_col(uint(h.w)) * tint, 0.75);
+    float3 p = g_cam.xyz + d * h.x;
+    float e = g_corner[c].w;
+    float3 n = normalize(float3(sdf_world(p + float3(e, 0, 0)) - sdf_world(p - float3(e, 0, 0)),
+                                sdf_world(p + float3(0, e, 0)) - sdf_world(p - float3(0, e, 0)),
+                                sdf_world(p + float3(0, 0, e)) - sdf_world(p - float3(0, 0, e))) + 1e-5);
+    float sh = 0.25 + 0.75 * saturate(dot(n, normalize(float3(0.4, 0.8, 0.3))));
+    return float4(sh * tint, 0.85);
+}
+)";
+
+struct GiViewState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> vs, ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+};
+GiViewState g_giv;
+
+bool gi_view_create(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (!g_giv.tried)
+    {
+        g_giv.tried = true;
+        ShaderCreateInfo ci;
+        ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+        const std::string src = std::string(kGiViewHead) + ::xray::render::dg::gi_sdf_hlsl() + kGiViewTail;
+        ci.Source = src.c_str();
+        ci.Desc.UseCombinedTextureSamplers = true;
+        const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+            ci.Desc.ShaderType = type;
+            ci.Desc.Name = entry;
+            ci.EntryPoint = entry;
+            RefCntAutoPtr<IDataBlob> log;
+            dg_create_shader(dev, ci, &out, &log);
+            if (!out)
+                Msg("! dg: shader '%s' failed: %s", entry, log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+            return out != nullptr;
+        };
+        BufferDesc bd;
+        bd.Name = "dg gi view constants";
+        bd.Size = sizeof(float) * 4 * (6 + 4 + 1);
+        bd.Usage = USAGE_DYNAMIC;
+        bd.BindFlags = BIND_UNIFORM_BUFFER;
+        bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+        dev->CreateBuffer(bd, nullptr, &g_giv.cb);
+        g_giv.ok = g_giv.cb && make(SHADER_TYPE_VERTEX, "vs_main", g_giv.vs) && make(SHADER_TYPE_PIXEL, "ps_gi_view", g_giv.ps);
+        Msg("%s dg: pass gi view %s", g_giv.ok ? "*" : "!", g_giv.ok ? "ready" : "failed");
+    }
+    if (!g_giv.ok)
+        return false;
+    if (g_giv.pso && g_giv.format == format)
+        return true;
+    g_giv.pso.Release();
+    g_giv.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg gi view";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True;
+    bl.SrcBlend = BLEND_FACTOR_SRC_ALPHA;
+    bl.DestBlend = BLEND_FACTOR_INV_SRC_ALPHA;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_giv.vs;
+    pci.pPS = g_giv.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &g_giv.pso);
+    if (!g_giv.pso)
+        return false;
+    g_giv.pso->CreateShaderResourceBinding(&g_giv.srb, true);
+    if (!g_giv.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_giv.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGGiView"))
+        v->Set(g_giv.cb);
+    g_giv.format = format;
+    return true;
+}
+
+// net1106 (GI G5): диффузный свет экранных зондов в кадр
+constexpr char kGiApplySource[] = R"(
+cbuffer DGGiApply
+{
+    float4 g_screen;  // ширина, высота, 1/ширина, 1/высота
+    float4 g_right;
+    float4 g_up;
+    float4 g_fwd;
+    float4 g_p;       // x - множитель, y - режим, zw - зондов по x, y
+};
+Texture2D g_pos;
+Texture2D g_nrm;
+Texture2D g_alb;
+Texture2D<float4> g_pe;
+Texture2D<float4> g_pg;
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+float3 oct_decode(float2 e)
+{
+    float2 f = e * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = saturate(-n.z);
+    n.x += n.x >= 0.0 ? -t : t;
+    n.y += n.y >= 0.0 ? -t : t;
+    return normalize(n);
+}
+float4 ps_gi_apply(VSOut i) : SV_Target
+{
+    int2 px = int2(i.pos.xy);
+    float z = g_pos.Load(int3(px, 0)).x;
+    if (z < 0.3 || z > 150.0)
+        return float4(0, 0, 0, 0);
+    float3 Nv = oct_decode(g_nrm.Load(int3(px, 0)).xy);
+    float3 N = normalize(g_right.xyz * Nv.x + g_up.xyz * Nv.y + g_fwd.xyz * Nv.z);
+    float2 t = (float2(px) + 0.5) / 8.0 - 0.5;
+    int2 i0 = int2(floor(t));
+    float2 f = t - float2(i0);
+    int2 dims = int2(g_p.zw);
+    float3 acc = 0.0;
+    float ws = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k)
+    {
+        int2 o = int2(k & 1, k >> 1);
+        int2 tile = clamp(i0 + o, int2(0, 0), dims - 1);
+        float4 pg = g_pg.Load(int3(tile, 0));
+        if (pg.w < 0.0) continue;
+        float2 b = lerp(1.0 - f, f, float2(o));
+        float w = b.x * b.y * pow(saturate(dot(pg.xyz, N)), 4.0) * exp(-8.0 * abs(pg.w - z) / z);
+        acc += g_pe.Load(int3(tile, 0)).rgb * w;
+        ws += w;
+    }
+    if (ws < 1e-3)
+        return float4(0, 0, 0, 0);
+    float3 E = acc / ws * g_p.x;
+    int mode = int(g_p.y);
+    if (mode == 3)
+        return float4(E, 1.0);
+    float3 c = g_alb.Load(int3(px, 0)).rgb * E;
+    return mode == 2 ? float4(c, 1.0) : float4(c, 0.0);
+}
+)";
+
+struct GiApplyState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> vs, ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+};
+GiApplyState g_gia;
+
+struct GiSpecState
+{
+    bool tried{}, ok{};
+    RefCntAutoPtr<IShader> vs, ps;
+    RefCntAutoPtr<IBuffer> cb;
+    TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+    RefCntAutoPtr<IPipelineState> pso;
+    RefCntAutoPtr<IShaderResourceBinding> srb;
+};
+GiSpecState g_gis;
+
+bool gi_apply_create(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (!g_gia.tried)
+    {
+        g_gia.tried = true;
+        ShaderCreateInfo ci;
+        ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+        ci.Source = kGiApplySource;
+        ci.Desc.UseCombinedTextureSamplers = true;
+        const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+            ci.Desc.ShaderType = type;
+            ci.Desc.Name = entry;
+            ci.EntryPoint = entry;
+            RefCntAutoPtr<IDataBlob> log;
+            dg_create_shader(dev, ci, &out, &log);
+            if (!out)
+                Msg("! dg: shader '%s' failed: %s", entry, log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+            return out != nullptr;
+        };
+        BufferDesc bd;
+        bd.Name = "dg gi apply constants";
+        bd.Size = sizeof(float) * 4 * 5;
+        bd.Usage = USAGE_DYNAMIC;
+        bd.BindFlags = BIND_UNIFORM_BUFFER;
+        bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+        dev->CreateBuffer(bd, nullptr, &g_gia.cb);
+        g_gia.ok = g_gia.cb && make(SHADER_TYPE_VERTEX, "vs_main", g_gia.vs) && make(SHADER_TYPE_PIXEL, "ps_gi_apply", g_gia.ps);
+        Msg("%s dg: pass gi apply %s", g_gia.ok ? "*" : "!", g_gia.ok ? "ready" : "failed");
+    }
+    if (!g_gia.ok)
+        return false;
+    if (g_gia.pso && g_gia.format == format)
+        return true;
+    g_gia.pso.Release();
+    g_gia.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg gi apply";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // прибавка (a = 0) или замена (a = 1)
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_INV_SRC_ALPHA;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_gia.vs;
+    pci.pPS = g_gia.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &g_gia.pso);
+    if (!g_gia.pso)
+        return false;
+    g_gia.pso->CreateShaderResourceBinding(&g_gia.srb, true);
+    if (!g_gia.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_gia.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGGiApply"))
+        v->Set(g_gia.cb);
+    g_gia.format = format;
+    return true;
+}
+
 bool ssgi_create(IRenderDevice* dev)
 {
     ShaderCreateInfo ci;
@@ -3315,7 +3731,7 @@ bool ssgi(const SsgiInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_ssgi");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     {
         CopyTextureAttribs copy(color, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_ssgi.copy,
@@ -3387,7 +3803,7 @@ bool ssgi(const SsgiInputs& in)
         du.NumVertices = 3;
         ctx->Draw(du);
         (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-        (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+        invalidate_state(ctx);
         if (t0)
             frame_census::add_time("dg", "pass_ssgi", frame_census::now_ns() - t0);
         return true;
@@ -3406,7 +3822,7 @@ bool ssgi(const SsgiInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_ssgi", frame_census::now_ns() - t0);
     return true;
@@ -3817,7 +4233,7 @@ bool probes(const ProbeInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_probe");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     if (in.dirty || fresh)
     {
@@ -3914,7 +4330,7 @@ bool probes(const ProbeInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_probe", frame_census::now_ns() - t0);
     return true;
@@ -4384,7 +4800,7 @@ bool rcubes(const RCubeInputs& in)
     const unsigned cascades = smap_srv ? std::min(in.cascades, 4u) : 0u;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_rcube");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     // заливка слотов: грань - срез массива (слот * 6 + грань), в половинной точности
     const unsigned texels = in.res * in.res;
@@ -4493,7 +4909,7 @@ bool rcubes(const RCubeInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_rcube", frame_census::now_ns() - t0);
     return true;
@@ -4660,7 +5076,7 @@ bool albedo_gather(const AlbedoGatherInputs& in, const float*& out, unsigned& n,
     const TextureDesc& pd = pos->GetDesc();
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_albedo_gather");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     {
         void* p = nullptr;
         ctx->MapBuffer(g_ag.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
@@ -4682,7 +5098,7 @@ bool albedo_gather(const AlbedoGatherInputs& in, const float*& out, unsigned& n,
     ctx->DispatchCompute(DispatchComputeAttribs{(count + 63) / 64, 1, 1});
     (::xray::render::dg::state_foreign(), ctx)->CopyBuffer(g_ag.out, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_ag.rb[slot], 0, count * 16,
         RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g_ag.tag[slot] = in.tag;
     g_ag.n[slot] = count;
     g_ag.w[slot] = pd.Width;
@@ -5353,7 +5769,7 @@ bool motes(const MotesInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_motes");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     {
         void* p = nullptr;
@@ -5479,7 +5895,7 @@ bool motes(const MotesInputs& in)
         da.AttribsBufferStateTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
         ctx->DrawIndirect(da);
         (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-        (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+        invalidate_state(ctx);
         if (t0)
             frame_census::add_time("dg", "pass_motes", frame_census::now_ns() - t0);
         return true;
@@ -5501,7 +5917,7 @@ bool motes(const MotesInputs& in)
     da.NumVertices = 3;
     ctx->Draw(da);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_motes", frame_census::now_ns() - t0);
     return true;
@@ -6698,7 +7114,7 @@ bool gpu_particles(const GpuParticleInputs& in)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_gpu_particles");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const NativeRasterGuard raster(ctx);
     // групп брызг: частота (1/м²/с) x площадь сектора x шаг x дождь; не больше 1/4 кольца за 0,7 с жизни
     const float dt = std::clamp(in.dt, 0.f, 0.1f);
@@ -6957,7 +7373,7 @@ bool gpu_particles(const GpuParticleInputs& in)
         }
     }
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_gpu_particles", frame_census::now_ns() - t0);
     return true;
@@ -8509,7 +8925,7 @@ ITexture* fog(const FogInputs& in)
 
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_fog"); // net584
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     // net737 (D1): подвижный туман - шаг объёма до сетки
     float move_org[3]{};
     g_fog_move_view = nullptr;
@@ -8792,7 +9208,7 @@ ITexture* fog(const FogInputs& in)
         if (te)
             frame_census::add_time("dg", "pass_epipolar", frame_census::now_ns() - te);
     }
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g_fog.cur ^= 1; // net498
     g_fog.media_valid = true;
     if (t0)
@@ -8995,7 +9411,7 @@ bool fog_light_shadow_copy(ITexture* smap, unsigned slot, const float rect[3])
             RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
         g_fog.lsm_stat_pending = true;
     }
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "fog_lsm_copy", frame_census::now_ns() - t0);
     return true;
@@ -9347,6 +9763,8 @@ struct SkyState
     RefCntAutoPtr<ITexture> env; // net546: куб окружения 32x32 x 6, мипы
     RefCntAutoPtr<ITextureView> env_uav;
     RefCntAutoPtr<IBuffer> cb;
+    RefCntAutoPtr<IBuffer> cb_a; // net1117: копия констант неба для очереди compute (динамический буфер действует только в контексте записи)
+    unsigned char last[256]{}; // net1117: последние константы неба (байты) - для cb_a
     RefCntAutoPtr<ITexture> trans, ms, view;
     RefCntAutoPtr<IBuffer> stat, stat_rb; // net538: разбор
     bool stat_pending{};
@@ -10592,6 +11010,10 @@ struct CloudsState
     RefCntAutoPtr<IPipelineState> pso;
     RefCntAutoPtr<IShaderResourceBinding> srb;
     RefCntAutoPtr<IBuffer> cb;
+    RefCntAutoPtr<IBuffer> cb_a; // net1116: константы для очереди compute (динамический буфер действует только в контексте, где записан)
+    unsigned long long sig{};
+    unsigned calls{}; // net1120: вызовов прохода (очередь compute - не раньше kAsyncWarmup)
+    bool pending{}; // net1116: на очереди compute запущено, графика ещё не ждала
     RefCntAutoPtr<ITexture> out;
     Uint32 w{}, h{};
     bool chk{}; // net578: сырой кадр - четверть размера (шахматка)
@@ -10829,6 +11251,8 @@ bool clouds_create(IRenderDevice* dev)
     bd.BindFlags = BIND_UNIFORM_BUFFER;
     bd.CPUAccessFlags = CPU_ACCESS_WRITE;
     dev->CreateBuffer(bd, nullptr, &g_clouds.cb);
+    bd.Name = "dg clouds constants (compute queue)";
+    dev->CreateBuffer(bd, nullptr, &g_clouds.cb_a); // net1116
     return g_clouds.srb && g_clouds.cb;
 }
 } // namespace
@@ -10873,6 +11297,8 @@ ITexture* sky(const SkyInputs& in)
         c.tone2[2] = std::clamp(in.env_mix, 0.f, 1.f); // net546
         c.tone2[3] = std::clamp(in.tone, 0.f, 1.f);
         std::memcpy(p, &c, sizeof(c));
+        static_assert(sizeof(SkyConstants) <= sizeof(g_sky.last), "SkyState::last");
+        std::memcpy(g_sky.last, &c, sizeof(c)); // net1117
         ctx->UnmapBuffer(g_sky.cb, MAP_WRITE);
     }
     const auto run = [&](int i, ITexture* out, Uint32 w, Uint32 h) {
@@ -10997,7 +11423,7 @@ ITexture* sky(const SkyInputs& in)
     StateTransitionDesc barrier{g_sky.view.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE,
         STATE_TRANSITION_FLAG_UPDATE_STATE};
     (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(1, &barrier);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_sky", frame_census::now_ns() - t0);
     return exported(g_sky.view);
@@ -11098,6 +11524,16 @@ ITexture* clouds(const CloudsInputs& in)
     if (!g_clouds.ok)
         return nullptr;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    // net1116: основные проходы (облака, накопление, кеш неба) - на очереди compute; тень облаков и куб окружения (GenerateMips,
+    // копия на ЦП) остаются на графике
+    IDeviceContext* const ac = in.async ? async_context() : nullptr;
+    bool use_async_fail = false; // net1117
+    // net1120: первые кадры (запекание импосторов FP4 и др.) - облака на графике: тяжёлая отрисовка рядом с облаками на второй
+    // очереди в прогоне net1118 превысила предел TDR (0x887A0006); потом очередь compute включается сама
+    constexpr unsigned kAsyncWarmup = 600;
+    ++g_clouds.calls;
+    const bool use_async0 = ac && g_clouds.cb_a && g_clouds.calls > kAsyncWarmup;
+    g_clouds.pending = false;
     GpuScope gpu_scope_(ctx, "pass_clouds"); // net584
     // net578: шахматка - только с накоплением (дорисовка из истории); сырой кадр - четверть размера
     const bool chk = in.checker && in.temporal > 0.f && g_clouds.pso_rs && g_clouds.srb_rs;
@@ -11247,35 +11683,78 @@ ITexture* clouds(const CloudsInputs& in)
         g_clouds.last_frame = in.frame;
         std::memcpy(p, &c, sizeof(c));
         ctx->UnmapBuffer(g_clouds.cb, MAP_WRITE);
+        if (use_async0)
+        {
+            // net1117: DGSky (g_sky.cb) записан на графике - на очереди compute свой экземпляр с теми же байтами; иначе GPU читает
+            // чужую/пустую динамическую память (зависание D3D12 0x887A0006 в прогоне net1116)
+            if (!g_sky.cb_a)
+            {
+                BufferDesc sd;
+                sd.Name = "dg sky constants (compute queue)";
+                sd.Size = sizeof(SkyConstants);
+                sd.Usage = USAGE_DYNAMIC;
+                sd.BindFlags = BIND_UNIFORM_BUFFER;
+                sd.CPUAccessFlags = CPU_ACCESS_WRITE;
+                dev->CreateBuffer(sd, nullptr, &g_sky.cb_a);
+            }
+            void* ps = nullptr;
+            if (g_sky.cb_a)
+                ac->MapBuffer(g_sky.cb_a, MAP_WRITE, MAP_FLAG_DISCARD, ps);
+            if (ps)
+            {
+                std::memcpy(ps, g_sky.last, sizeof(SkyConstants));
+                ac->UnmapBuffer(g_sky.cb_a, MAP_WRITE);
+            }
+            else
+                use_async_fail = true;
+            void* pa = nullptr;
+            ac->MapBuffer(g_clouds.cb_a, MAP_WRITE, MAP_FLAG_DISCARD, pa);
+            if (pa)
+            {
+                std::memcpy(pa, &c, sizeof(c));
+                ac->UnmapBuffer(g_clouds.cb_a, MAP_WRITE);
+            }
+        }
     }
-    (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_clouds.pso);
+    // net1116: очередь compute видит всё, что график записал до этого места (таблицы атмосферы этого кадра, история прошлого)
+    const bool use_async = use_async0 && !use_async_fail;
+    IDeviceContext* const cc_ = use_async && async_gfx_to_compute() ? ac : ctx;
+    const bool on_ac = cc_ == ac && ac;
+    IBuffer* const cbx = on_ac ? g_clouds.cb_a.RawPtr() : g_clouds.cb.RawPtr();
+    const auto cx = [&]() -> IDeviceContext* {
+        if (!on_ac)
+            ::xray::render::dg::state_foreign();
+        return cc_;
+    };
+    cx()->SetPipelineState(g_clouds.pso);
     const auto set = [&](const char* n, IDeviceObject* o) {
         if (IShaderResourceVariable* v = g_clouds.srb->GetVariableByName(SHADER_TYPE_COMPUTE, n))
             v->Set(o);
     };
-    set("DGSky", g_sky.cb);
-    set("DGClouds", g_clouds.cb);
+    set("DGSky", on_ac ? g_sky.cb_a.RawPtr() : g_sky.cb.RawPtr()); // net1117
+    set("DGClouds", cbx);
     set("g_trans", g_sky.trans->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_view", g_sky.view->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_cshape", g_cnoise.shape->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_cdetail", g_cnoise.detail->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_out", g_clouds.out->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
-    (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_clouds.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    ctx->DispatchCompute(DispatchComputeAttribs{(rw + 7) / 8, (rh + 7) / 8, 1}); // net578: шахматка - четверть
+    cx()->CommitShaderResources(g_clouds.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    cc_->DispatchCompute(DispatchComputeAttribs{(rw + 7) / 8, (rh + 7) / 8, 1}); // net578: шахматка - четверть
     StateTransitionDesc tb{g_clouds.out.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE,
         STATE_TRANSITION_FLAG_UPDATE_STATE};
-    (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(1, &tb);
+    if (!on_ac)
+        cx()->TransitionResourceStates(1, &tb);
     // net566: накопление по кадрам: raw (out) + hist[прошлый] -> hist[этот]
     ITexture* result = g_clouds.out;
     if (in.temporal > 0.f && g_clouds.pso_rs && g_clouds.srb_rs && g_clouds.hist[0] && g_clouds.hist[1])
     {
         const Uint32 prev = g_clouds.cur, next = g_clouds.cur ^ 1u;
-        (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_clouds.pso_rs);
+        cx()->SetPipelineState(g_clouds.pso_rs);
         const auto setr = [&](const char* n, IDeviceObject* o) {
             if (IShaderResourceVariable* v = g_clouds.srb_rs->GetVariableByName(SHADER_TYPE_COMPUTE, n))
                 v->Set(o);
         };
-        setr("DGClouds", g_clouds.cb);
+        setr("DGClouds", cbx);
         setr("g_craw", g_clouds.out->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
         setr("g_chist", g_clouds.hist[prev]->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
         setr("g_out", g_clouds.hist[next]->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
@@ -11284,34 +11763,38 @@ ITexture* clouds(const CloudsInputs& in)
         ITexture* stamp_in = g_clouds.stamp ? g_clouds.stamp.RawPtr() : g_clouds.hist[prev].RawPtr();
         setr("g_ccache_tex", cache_in->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
         setr("g_cstamp", stamp_in->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
-        (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_clouds.srb_rs, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-        ctx->DispatchCompute(DispatchComputeAttribs{(in.width + 7) / 8, (in.height + 7) / 8, 1});
+        cx()->CommitShaderResources(g_clouds.srb_rs, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        cc_->DispatchCompute(DispatchComputeAttribs{(in.width + 7) / 8, (in.height + 7) / 8, 1});
         StateTransitionDesc th{g_clouds.hist[next].RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE,
             STATE_TRANSITION_FLAG_UPDATE_STATE};
-        (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(1, &th);
+        if (!on_ac)
+            cx()->TransitionResourceStates(1, &th);
         g_clouds.cur = next;
         g_clouds.hist_valid = true;
         result = g_clouds.hist[next];
         // net587: кеш неба - видимые направления берут накопленное этого кадра
         if (g_clouds.cache_on)
         {
-            (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_clouds.pso_cc);
+            cx()->SetPipelineState(g_clouds.pso_cc);
             const auto setc = [&](const char* n, IDeviceObject* o) {
                 if (IShaderResourceVariable* v = g_clouds.srb_cc->GetVariableByName(SHADER_TYPE_COMPUTE, n))
                     v->Set(o);
             };
-            setc("DGClouds", g_clouds.cb);
+            setc("DGClouds", cbx);
             setc("g_chist", g_clouds.hist[next]->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
             setc("g_ccache_out", g_clouds.cache->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
             setc("g_cstamp_out", g_clouds.stamp->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
-            (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_clouds.srb_cc, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-            ctx->DispatchCompute(DispatchComputeAttribs{kSkyCache / 8, kSkyCache / 8, 1});
+            cx()->CommitShaderResources(g_clouds.srb_cc, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+            cc_->DispatchCompute(DispatchComputeAttribs{kSkyCache / 8, kSkyCache / 8, 1});
             StateTransitionDesc tc[2] = {
                 {g_clouds.cache.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE},
                 {g_clouds.stamp.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE}};
-            (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(2, tc);
+            if (!on_ac)
+                cx()->TransitionResourceStates(2, tc);
         }
     }
+    if (on_ac && async_compute_signal(&g_clouds.sig)) // net1116: сигнал сразу; ожидание графики - clouds_wait перед сборкой
+        g_clouds.pending = true;
     // net558: тень облаков на земле
     g_clouds.shadow_ready = false;
     if (in.shadow > 0.f && g_clouds.pso_sh && g_clouds.srb_sh && g_clouds.shadow)
@@ -11332,8 +11815,10 @@ ITexture* clouds(const CloudsInputs& in)
         ctx->DispatchCompute(DispatchComputeAttribs{32, 32, 1});
         // net855: чтение шейдером и копия в readback (раз в 16 кадров) - одно составное состояние чтения, без пары
         // барьеров SRV -> COPY_SOURCE в одной пачке (слой D3D12, kind 1008)
+        // net1145: на Vulkan составное состояние не переводится в слой изображения (барьер с newLayout UNDEFINED) - одно
         StateTransitionDesc ts{g_clouds.shadow.RawPtr(), RESOURCE_STATE_UNKNOWN,
-            RESOURCE_STATE(RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_COPY_SOURCE), STATE_TRANSITION_FLAG_UPDATE_STATE};
+            dev->GetDeviceInfo().IsVulkanDevice() ? RESOURCE_STATE_SHADER_RESOURCE :
+                RESOURCE_STATE(RESOURCE_STATE_SHADER_RESOURCE | RESOURCE_STATE_COPY_SOURCE), STATE_TRANSITION_FLAG_UPDATE_STATE};
         (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(1, &ts);
         g_clouds.shadow_ready = true;
         g_clouds.shadow_center[0] = in.shadow_center_km[0] * 1000.f; // net559
@@ -11536,6 +12021,15 @@ bool clouds_shadow_view(ITextureView*& view, float& cx, float& cz, float& size)
     return view != nullptr;
 }
 
+bool async_ready() { return async_context() != nullptr; } // net1116
+void clouds_wait() // net1116
+{
+    if (!g_clouds.pending)
+        return;
+    g_clouds.pending = false;
+    if (!async_gfx_wait(g_clouds.sig))
+        Msg("! dg: clouds - graphics wait failed");
+}
 ITexture* clouds_shadow() { return g_clouds.shadow_ready ? exported(g_clouds.shadow) : nullptr; } // net558
 ITexture* sky_env() { return g_sky.ok && g_sky.env_ready ? exported(g_sky.env) : nullptr; } // net546
 
@@ -12357,7 +12851,7 @@ bool grass_gpu_count(const GrassGpuFrame& in)
     // net504: у этой версии Diligent CopyBuffer - аргументами, без CopyBufferAttribs
     (::xray::render::dg::state_foreign(), ctx)->CopyBuffer(g.count, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g.staging, 0, kGrassCounters * 4,
         RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g.pending = true;
     g.pending_frame = in;
     g.pending_cx = cx;
@@ -12426,7 +12920,7 @@ bool grass_gpu_generate(const GrassGpuFrame& in)
         {g.inst.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE},
         {g.base.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE}};
     (::xray::render::dg::state_foreign(), ctx)->TransitionResourceStates(3, barriers);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     g.drawn_ready = true;
     if (t0)
         frame_census::add_time("dg", "grass_gen", frame_census::now_ns() - t0);
@@ -12450,6 +12944,7 @@ bool grass_gpu_draw_info(GrassGpuDraw& out)
 
 void passes_release()
 {
+    gi_shutdown(); // net1099
     g_gpu_helpers.clear(); // net855
     g_lum = LumState{};
     // net443: NGX - до сноса устройства (нужно родное устройство D3D11)
@@ -12475,6 +12970,9 @@ void passes_release()
     // net855 (F.2 «ждём ноль»): состояния проходов, которые не сбрасывались - их PSO/SRB/текстуры доживали до
     // выхода из процесса и держали устройство Diligent
     g_hiz = HizState{};
+    g_giv = GiViewState{}; // net1101
+    g_gia = GiApplyState{}; // net1106
+    g_gis = GiSpecState{}; // net1107
     g_ssgi = SsgiState{};
     g_probe = ProbeState{};
     g_rc = RCubeState{};
@@ -12496,6 +12994,84 @@ void passes_release()
 // счётчики - две области подряд (0 - проход 1, 1 - проход 2)
 namespace
 {
+// net1095 (VG5, gpu_driven_plan.md): потоковая подгрузка страниц запечённой статики - положение кластеров в пулах (loc) и
+// запросы GPU (req: биты групп, затем биты использованных страниц) с чтением обратно кольцом
+constexpr unsigned kVgRing = 4;
+constexpr unsigned kVgDelay = 3; // кадров между копией и чтением (как у сбора альбедо)
+struct VgStreamState
+{
+    RefCntAutoPtr<IBuffer> loc, req, dummy_loc, dummy_req;
+    RefCntAutoPtr<IBuffer> rb[kVgRing];
+    unsigned clusters{}, groups{}, pages{}, group_words{}, page_words{};
+    unsigned tag[kVgRing]{}, age[kVgRing]{};
+    std::vector<Uint32> zeros, cpu;
+    bool on{};
+};
+VgStreamState g_vgs;
+// net1097: VG-код в шейдерах отбора - только когда страничный поток есть
+std::string vg_defs()
+{
+    return g_vgs.on ? std::string("#define DG_VG 1\n") : std::string();
+}
+unsigned vg_group_words()
+{
+    return g_vgs.on ? g_vgs.group_words : 0u;
+}
+// привязки отбора GD3 / GD4: без потоковой статики (уровень без level.vg) - пустые буферы
+void vg_bind(IShaderResourceBinding* srb)
+{
+    if (!g_vgs.dummy_loc || !g_vgs.dummy_req)
+    {
+        IRenderDevice* dev = diligent_device();
+        if (!dev)
+            return;
+        static const Uint32 kZero[4]{};
+        BufferDesc l;
+        l.Name = "dg vg loc (none)";
+        l.Size = 16;
+        l.Usage = USAGE_IMMUTABLE;
+        l.BindFlags = BIND_SHADER_RESOURCE;
+        l.Mode = BUFFER_MODE_STRUCTURED;
+        l.ElementByteStride = 16;
+        BufferData ld{kZero, 16};
+        dev->CreateBuffer(l, &ld, &g_vgs.dummy_loc);
+        BufferDesc r;
+        r.Name = "dg vg req (none)";
+        r.Size = 16;
+        r.Usage = USAGE_DEFAULT;
+        r.BindFlags = BIND_UNORDERED_ACCESS;
+        r.Mode = BUFFER_MODE_RAW;
+        dev->CreateBuffer(r, nullptr, &g_vgs.dummy_req);
+    }
+    IBuffer* loc = g_vgs.on ? g_vgs.loc.RawPtr() : g_vgs.dummy_loc.RawPtr();
+    IBuffer* req = g_vgs.on ? g_vgs.req.RawPtr() : g_vgs.dummy_req.RawPtr();
+    if (!loc || !req)
+        return;
+    if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_vg_loc"))
+        v->Set(loc->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE), SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+    if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_COMPUTE, "g_vg_req"))
+        v->Set(req->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS), SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+}
+// раз в кадр (проход отбора G-буфера): запросы прошлого кадра - в кольцо чтения, затем обнуление
+void vg_frame_copy(IDeviceContext* ctx)
+{
+    if (!g_vgs.on)
+        return;
+    for (unsigned k = 0; k < kVgRing; ++k)
+        if (g_vgs.tag[k])
+            ++g_vgs.age[k];
+    const Uint64 bytes = Uint64(g_vgs.group_words + g_vgs.page_words) * 4;
+    for (unsigned k = 0; k < kVgRing; ++k)
+        if (!g_vgs.tag[k] && g_vgs.rb[k])
+        {
+            ctx->CopyBuffer(g_vgs.req, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, g_vgs.rb[k], 0, bytes,
+                RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+            g_vgs.tag[k] = 1;
+            g_vgs.age[k] = 0;
+            break;
+        }
+    ctx->UpdateBuffer(g_vgs.req, 0, bytes, g_vgs.zeros.data(), RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+}
 const char* const kGd3Source = R"(
 cbuffer DGGd3
 {
@@ -12509,6 +13085,7 @@ cbuffer DGGd3
     float4 g_p;     // проекция: _11, _22, _31, _32
     float4 g_hz;    // x, y - размер уровня 0 пирамиды; z - ближняя граница вида
     float4 g_lodpx; // net949: x - масштаб экрана (px на м на расстоянии 1), y - порог (px), 0 - выкл
+    uint4  g_vgm;   // net1095 (VG5): x - слов запросов групп в g_vg_req (далее биты использованных страниц)
 };
 struct Gd3Inst
 {
@@ -12523,6 +13100,11 @@ struct Gd3Inst
 StructuredBuffer<Gd3Inst> g_inst;
 StructuredBuffer<uint4>   g_sw;     // net949: {индексов, первый, корзины окна HQ | LQ << 16, ошибка (float)}
 StructuredBuffer<uint>    g_base;
+StructuredBuffer<float4>  g_dag;    // net1087 (VG3): кластеры запечённой статики, по 3 float4
+#ifdef DG_VG
+StructuredBuffer<uint4>   g_vg_loc; // net1095 (VG5): положение кластера в пулах, флаги, группа детей
+RWByteAddressBuffer       g_vg_req; // net1095: биты запросов групп, затем использованных страниц
+#endif
 RWByteAddressBuffer       g_args;
 RWByteAddressBuffer       g_count;
 RWByteAddressBuffer       g_cand;   // [0] - число, далее номера экземпляров
@@ -12586,8 +13168,50 @@ bool occluded(float4 s)
     const float zmax = max(max(hz_load(L, a), hz_load(L, int2(b.x, a.y))), max(hz_load(L, int2(a.x, b.y)), hz_load(L, b)));
     return zn > zmax * 1.001;
 }
+// net1087 (VG3) / net1095 (VG5) / net1097: DAG кластеров. Кластер рисуется, если его страница в памяти, ошибка родителя на
+// экране больше порога, а сам он достаточен (ошибка не больше порога) либо не уточняется (страницы детей нет в памяти -
+// тогда запрашивается группа детей). Страница нарисованного кластера отмечается использованной (вытеснение по
+// давности). Всё - прямо в emit, без функций с out-параметром (с ними отбор GD3 вешал GPU, net1097)
 void emit(uint idx, Gd3Inst I, uint region)
 {
+    uint4 vgl = uint4(0u, 0u, 0u, 0u);
+#ifdef DG_VG
+    if (I.pad != 0u)
+    {
+        const uint vdi = I.pad - 1u;
+        vgl = g_vg_loc[vdi];
+        if ((vgl.z & 1u) == 0u)
+            return;
+        const float4 va = g_dag[vdi * 3u];
+        const float4 vb = g_dag[vdi * 3u + 1u];
+        const float4 vc = g_dag[vdi * 3u + 2u];
+        const float vd0 = max(length(va.xyz - g_eye.xyz) - va.w, 0.1);
+        const float vd1 = max(length(vb.xyz - g_eye.xyz) - vc.x, 0.1);
+        if (!(vc.y * g_lodpx.x > g_lodpx.z * vd1))
+            return;
+        const uint vpage = vgl.z >> 2u;
+        const bool vfine = vb.w * g_lodpx.x <= g_lodpx.z * vd0;
+        if (!vfine && (vgl.z & 2u) != 0u)
+            return; // дети в памяти - рисуют они
+        if (!vfine && vgl.w != 0xFFFFFFFFu)
+        {
+            const uint ga = (vgl.w >> 5u) * 4u;
+            const uint gbit = 1u << (vgl.w & 31u);
+            if ((g_vg_req.Load(ga) & gbit) == 0u)
+            {
+                uint gov;
+                g_vg_req.InterlockedOr(ga, gbit, gov);
+            }
+        }
+        const uint pa = (g_vgm.x + (vpage >> 5u)) * 4u;
+        const uint pbit = 1u << (vpage & 31u);
+        if ((g_vg_req.Load(pa) & pbit) == 0u)
+        {
+            uint pov;
+            g_vg_req.InterlockedOr(pa, pbit, pov);
+        }
+    }
+#endif
     const float3 dv = I.sphere.xyz - g_eye.xyz;
     const float dist2 = dot(dv, dv) + 1e-5;
     const uint q = (sqrt(dist2) - I.sphere.w) < g_eye.w ? 0u : 1u;
@@ -12621,7 +13245,12 @@ void emit(uint idx, Gd3Inst I, uint region)
     uint slot;
     g_count.InterlockedAdd((region * g_n.y + b) * 4u, 1u, slot);
     const uint o = (region * g_n.z + g_base[b] + slot) * 20u;
-    g_args.Store4(o, uint4(sw.x, 1u, sw.y, asuint(I.basev)));
+#ifdef DG_VG
+    if (I.pad != 0u) // net1095: положение кластера в пулах страниц
+        g_args.Store4(o, uint4(sw.x, 1u, vgl.x, vgl.y));
+    else
+#endif
+        g_args.Store4(o, uint4(sw.x, 1u, sw.y, asuint(I.basev)));
     g_args.Store(o + 16u, I.mat[q]);
 }
 [numthreads(64, 1, 1)]
@@ -12726,7 +13355,7 @@ struct Gd3State
     RefCntAutoPtr<IShader> cs, cs2;
     RefCntAutoPtr<IPipelineState> pso, pso2;
     RefCntAutoPtr<IShaderResourceBinding> srb, srb2;
-    RefCntAutoPtr<IBuffer> cb, inst, sw, base, args, count, cand;
+    RefCntAutoPtr<IBuffer> cb, inst, sw, base, args, count, cand, dag; // net1087: dag
     unsigned n{}, buckets{}, draws{};
     std::vector<Uint32> zeros;
     // net904: пирамида дальней z
@@ -12779,12 +13408,14 @@ bool gd3_make(IRenderDevice* dev, const char* src, const char* entry, RefCntAuto
 
 bool gd3_create(IRenderDevice* dev)
 {
-    if (!gd3_make(dev, kGd3Source, "cs_gd3_cull", g_gd3.cs, g_gd3.pso, g_gd3.srb) ||
-        !gd3_make(dev, kGd3Source, "cs_gd3_cull2", g_gd3.cs2, g_gd3.pso2, g_gd3.srb2))
+    // net1097: код виртуальной геометрии (g_vg_*) - в шейдер только когда страничный поток есть (иначе он не нужен)
+    const std::string gd3_src = vg_defs() + kGd3Source; // net1097
+    if (!gd3_make(dev, gd3_src.c_str(), "cs_gd3_cull", g_gd3.cs, g_gd3.pso, g_gd3.srb) ||
+        !gd3_make(dev, gd3_src.c_str(), "cs_gd3_cull2", g_gd3.cs2, g_gd3.pso2, g_gd3.srb2))
         return false;
     BufferDesc bd;
     bd.Name = "dg gd3 constants";
-    bd.Size = 240; // net904: + вид, проекция, пирамида; net949: + g_lodpx
+    bd.Size = 256; // net904: + вид, проекция, пирамида; net949: + g_lodpx; net1095: + g_vgm
     bd.Usage = USAGE_DYNAMIC;
     bd.BindFlags = BIND_UNIFORM_BUFFER;
     bd.CPUAccessFlags = CPU_ACCESS_WRITE;
@@ -12850,10 +13481,12 @@ void gd3_constants(IDeviceContext* ctx, const Gd3Frame& f, bool hiz, Uint32 regi
     ctx->MapBuffer(g_gd3.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
     if (!p)
         return;
-    float c[60]{};
+    float c[64]{};
     std::memcpy(c, f.planes, sizeof(f.planes));
+    c[60] = std::bit_cast<float>(vg_group_words()); // net1095: g_vgm.x
     c[56] = f.lod_scale; // net949
     c[57] = f.lod_px;
+    c[58] = f.vg_px; // net1087 (VG3)
     c[24] = f.eye[0];
     c[25] = f.eye[1];
     c[26] = f.eye[2];
@@ -12875,7 +13508,7 @@ void gd3_constants(IDeviceContext* ctx, const Gd3Frame& f, bool hiz, Uint32 regi
 } // namespace
 
 bool gd3_upload(const Gd3Instance* inst, unsigned n, const unsigned* sw, unsigned sw_rows, const unsigned* bucket_base,
-    unsigned buckets, unsigned draws)
+    unsigned buckets, unsigned draws, const float* dag, unsigned dag_count)
 {
     IRenderDevice* dev = diligent_device();
     if (!dev || api_d3d11() || !inst || !n || !sw || !sw_rows || !bucket_base || !buckets || !draws)
@@ -12894,6 +13527,7 @@ bool gd3_upload(const Gd3Instance* inst, unsigned n, const unsigned* sw, unsigne
     g_gd3.args.Release();
     g_gd3.count.Release();
     g_gd3.cand.Release();
+    g_gd3.dag.Release();
     g_gd3.n = 0;
     const auto structured = [dev](const char* name, const void* data, Uint64 size, Uint32 stride,
                                 RefCntAutoPtr<IBuffer>& out) {
@@ -12919,10 +13553,14 @@ bool gd3_upload(const Gd3Instance* inst, unsigned n, const unsigned* sw, unsigne
     structured("dg gd3 instances", inst, Uint64(n) * sizeof(Gd3Instance), sizeof(Gd3Instance), g_gd3.inst);
     structured("dg gd3 lod table", sw, Uint64(sw_rows) * 16, 16, g_gd3.sw); // net949: строка - 4 u32
     structured("dg gd3 bucket base", bucket_base, Uint64(buckets) * 4, 4, g_gd3.base);
+    {
+        static const float kNoDag[12]{}; // net1087: без кластеров - один пустой (привязка нужна всегда)
+        structured("dg gd3 vg dag", dag && dag_count ? dag : kNoDag, Uint64(dag && dag_count ? dag_count : 1u) * 48, 16, g_gd3.dag);
+    }
     raw("dg gd3 args", Uint64(draws) * 2 * 20, BIND_UNORDERED_ACCESS | BIND_INDIRECT_DRAW_ARGS, g_gd3.args);
     raw("dg gd3 counts", Uint64(buckets) * 2 * 4, BIND_UNORDERED_ACCESS | BIND_INDIRECT_DRAW_ARGS, g_gd3.count);
     raw("dg gd3 candidates", Uint64(n + 1) * 4, BIND_UNORDERED_ACCESS, g_gd3.cand);
-    if (!g_gd3.inst || !g_gd3.sw || !g_gd3.base || !g_gd3.args || !g_gd3.count || !g_gd3.cand)
+    if (!g_gd3.inst || !g_gd3.sw || !g_gd3.base || !g_gd3.dag || !g_gd3.args || !g_gd3.count || !g_gd3.cand)
     {
         Msg("! dg: gd3 buffers not created (%u instances, %u buckets, %u draws)", n, buckets, draws);
         return false;
@@ -12940,6 +13578,9 @@ bool gd3_upload(const Gd3Instance* inst, unsigned n, const unsigned* sw, unsigne
         set("g_inst", g_gd3.inst->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
         set("g_sw", g_gd3.sw->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
         set("g_base", g_gd3.base->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+        set("g_dag", g_gd3.dag->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+        if (g_vgs.on)
+            vg_bind(srb); // net1095
         set("g_args", g_gd3.args->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
         set("g_count", g_gd3.count->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
         set("g_cand", g_gd3.cand->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
@@ -12958,13 +13599,14 @@ bool gd3_cull(const Gd3Frame& f)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_gd3_cull");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const bool hiz = f.hiz && gd3_hiz_ready();
     gd3_constants(ctx, f, hiz, 0);
     // счётчики обеих областей и число кандидатов - в ноль
     ctx->UpdateBuffer(g_gd3.count, 0, Uint64(g_gd3.buckets) * 2 * 4, g_gd3.zeros.data(),
         RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     ctx->UpdateBuffer(g_gd3.cand, 0, 4, g_gd3.zeros.data(), RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    vg_frame_copy(ctx); // net1095
     gd3_bind_hzb(g_gd3.srb);
     ctx->SetPipelineState(g_gd3.pso);
     ctx->CommitShaderResources(g_gd3.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
@@ -12974,7 +13616,7 @@ bool gd3_cull(const Gd3Frame& f)
         {g_gd3.args, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE},
         {g_gd3.count, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE}};
     ctx->TransitionResourceStates(2, tr);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_gd3_cull", frame_census::now_ns() - t0);
     return true;
@@ -13050,7 +13692,7 @@ bool gd3_hiz_phase2(const Gd3Frame& f, Diligent::ITexture* depth_in, float proj3
     }
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_gd3_hiz");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
     // пирамида дальней z этого кадра
     // SRB уровней - один раз на набор текстур (и вид глубины)
@@ -13241,7 +13883,7 @@ bool gd3_hiz_phase2(const Gd3Frame& f, Diligent::ITexture* depth_in, float proj3
             }
         }
     }
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_gd3_hiz", frame_census::now_ns() - t0);
     return ok;
@@ -13265,6 +13907,127 @@ void gd3_layout(unsigned& draws, unsigned& buckets)
 void gd3_release()
 {
     g_gd3 = Gd3State{};
+    vg_stream_release(); // net1095
+    g_vgs.dummy_loc.Release();
+    g_vgs.dummy_req.Release();
+}
+
+// net1095 (VG5) ------------------------------------------------------------------------------------------------------
+bool vg_stream_init(unsigned clusters, unsigned groups, unsigned pages, const unsigned* loc)
+{
+    vg_stream_release();
+    IRenderDevice* dev = diligent_device();
+    if (!dev || api_d3d11() || !clusters || !loc)
+        return false;
+    BufferDesc l;
+    l.Name = "dg vg loc";
+    l.Size = Uint64(clusters) * 16;
+    l.Usage = USAGE_DEFAULT;
+    l.BindFlags = BIND_SHADER_RESOURCE;
+    l.Mode = BUFFER_MODE_STRUCTURED;
+    l.ElementByteStride = 16;
+    BufferData ld{loc, l.Size};
+    dev->CreateBuffer(l, &ld, &g_vgs.loc);
+    g_vgs.groups = groups;
+    g_vgs.pages = pages;
+    g_vgs.group_words = std::max((groups + 31) / 32, 1u);
+    g_vgs.page_words = std::max((pages + 31) / 32, 1u);
+    const Uint64 bytes = Uint64(g_vgs.group_words + g_vgs.page_words) * 4;
+    BufferDesc r;
+    r.Name = "dg vg req";
+    r.Size = bytes;
+    r.Usage = USAGE_DEFAULT;
+    r.BindFlags = BIND_UNORDERED_ACCESS;
+    r.Mode = BUFFER_MODE_RAW;
+    dev->CreateBuffer(r, nullptr, &g_vgs.req);
+    for (auto& rb : g_vgs.rb)
+    {
+        BufferDesc d;
+        d.Name = "dg vg req readback";
+        d.Size = bytes;
+        d.Usage = USAGE_STAGING;
+        d.CPUAccessFlags = CPU_ACCESS_READ;
+        dev->CreateBuffer(d, nullptr, &rb);
+        if (!rb)
+        {
+            vg_stream_release();
+            return false;
+        }
+    }
+    if (!g_vgs.loc || !g_vgs.req)
+    {
+        vg_stream_release();
+        return false;
+    }
+    g_vgs.clusters = clusters;
+    g_vgs.zeros.assign(g_vgs.group_words + g_vgs.page_words, 0u);
+    g_vgs.cpu.assign(g_vgs.group_words + g_vgs.page_words, 0u);
+    g_vgs.on = true;
+    Msg("* dg: vg stream - %u clusters, %u groups, %u pages (request buffer %u B)", clusters, groups, pages, unsigned(bytes));
+    return true;
+}
+
+void vg_stream_release()
+{
+    g_vgs.on = false;
+    g_vgs.loc.Release();
+    g_vgs.req.Release();
+    for (auto& rb : g_vgs.rb)
+        rb.Release();
+    for (unsigned k = 0; k < kVgRing; ++k)
+        g_vgs.tag[k] = g_vgs.age[k] = 0;
+    g_vgs.clusters = g_vgs.groups = g_vgs.pages = g_vgs.group_words = g_vgs.page_words = 0;
+}
+
+bool vg_loc_update(unsigned first_cluster, unsigned count, const unsigned* loc4)
+{
+    IDeviceContext* ctx = diligent_context();
+    if (!ctx || !g_vgs.on || !count || first_cluster + count > g_vgs.clusters || !loc4)
+        return false;
+    (::xray::render::dg::state_foreign(), ctx)->UpdateBuffer(g_vgs.loc, Uint64(first_cluster) * 16, Uint64(count) * 16, loc4,
+        RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    return true;
+}
+
+bool vg_stream_poll(const unsigned*& words, unsigned& group_words, unsigned& page_words)
+{
+    words = nullptr;
+    group_words = page_words = 0;
+    IDeviceContext* ctx = diligent_context();
+    if (!ctx || !g_vgs.on)
+        return false;
+    int ready = -1;
+    for (unsigned k = 0; k < kVgRing; ++k)
+        if (g_vgs.tag[k] && g_vgs.age[k] >= kVgDelay && (ready < 0 || g_vgs.age[k] > g_vgs.age[ready]))
+            ready = int(k);
+    if (ready < 0)
+        return false;
+    void* p = nullptr;
+    ctx->MapBuffer(g_vgs.rb[ready], MAP_READ, MAP_FLAG_NONE, p);
+    g_vgs.tag[ready] = 0;
+    if (!p)
+        return false;
+    std::memcpy(g_vgs.cpu.data(), p, g_vgs.cpu.size() * 4);
+    ctx->UnmapBuffer(g_vgs.rb[ready], MAP_READ);
+    words = g_vgs.cpu.data();
+    group_words = g_vgs.group_words;
+    page_words = g_vgs.page_words;
+    return true;
+}
+
+bool vg_pool_update(Diligent::IBuffer* b, unsigned offset, unsigned size, const void* data)
+{
+    IDeviceContext* ctx = diligent_context();
+    if (!ctx || !b || !size || !data)
+        return false;
+    (::xray::render::dg::state_foreign(), ctx)->UpdateBuffer(b, offset, size, data, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    // net1096: пул - не поток слоя (тот возвращается в состояние чтения в submit_deferred): после записи сразу обратно в
+    // чтение, иначе рисование в отложенных списках берёт буфер в COPY_DEST
+    const Diligent::BIND_FLAGS f = b->GetDesc().BindFlags;
+    const RESOURCE_STATE st = (f & BIND_INDEX_BUFFER) ? RESOURCE_STATE_INDEX_BUFFER : RESOURCE_STATE_VERTEX_BUFFER;
+    StateTransitionDesc tr{b, RESOURCE_STATE_UNKNOWN, st, STATE_TRANSITION_FLAG_UPDATE_STATE};
+    ctx->TransitionResourceStates(1, &tr);
+    return true;
 }
 
 // net896 (GD4 шаг 1, gpu_driven_plan.md): тени солнца - отбор статики на GPU по каскадам. Экземпляр - видимый normal
@@ -13281,7 +14044,8 @@ cbuffer DGGd4
     float4 g_cam;        // xyz - камера, w - порог SSA (0 - без отсева)
     float4 g_lod;        // net901: x - GLOD start, y - GLOD end
     uint4  g_n;          // x - экземпляров, y - корзин, z - слотов на каскад, w - первая область (net908)
-    float4 g_lodpx;      // net951: x - масштаб экрана, y - порог (px), 0 - выкл
+    float4 g_lodpx;      // net951: x - масштаб экрана, y - порог (px), 0 - выкл; net1088: z - порог ошибки кластера VG
+    uint4  g_vgm;        // net1095 (VG5): x - слов запросов групп в g_vg_req (далее биты использованных страниц)
 };
 struct Gd4Row            // net951
 {
@@ -13297,7 +14061,13 @@ struct Gd4Inst
     uint2  sw_base;  // net901: строки LOD {индексов, первый индекс}
     uint2  sw_count;
     int2   basev;
+    uint4  vg;       // net1088 (VG4): x - индекс кластера DAG + 1
 };
+StructuredBuffer<float4>  g_dag;     // net1088: как у GD3, по 3 float4 на кластер
+#ifdef DG_VG
+StructuredBuffer<uint4>   g_vg_loc;  // net1095 (VG5): как у GD3
+RWByteAddressBuffer       g_vg_req;  // net1095: тени только отмечают страницы использованными (запросы - от G-буфера)
+#endif
 StructuredBuffer<Gd4Inst> g_inst;
 StructuredBuffer<Gd4Row>  g_sw;
 StructuredBuffer<uint>    g_base;
@@ -13311,6 +14081,25 @@ void cs_gd4_cull(uint3 id : SV_DispatchThreadID)
     if (id.x >= g_n.x || q >= 4u || g_cas[q].z < 0.5)
         return;
     const Gd4Inst I = g_inst[id.x];
+    uint4 vgl = uint4(0u, 0u, 0u, 0u);
+#ifdef DG_VG
+    if (I.vg.x != 0u) // net1088 (VG4) / net1095 (VG5): кластер запечённой статики - то же правило, что в G-буфере
+    {
+        const uint di = I.vg.x - 1u;
+        vgl = g_vg_loc[di];
+        if ((vgl.z & 1u) == 0u)
+            return;
+        const float4 da = g_dag[di * 3u];
+        const float4 db = g_dag[di * 3u + 1u];
+        const float4 dc = g_dag[di * 3u + 2u];
+        const float d0 = max(length(da.xyz - g_cam.xyz) - da.w, 0.1);
+        const float d1 = max(length(db.xyz - g_cam.xyz) - dc.x, 0.1);
+        if (!(dc.y * g_lodpx.x > g_lodpx.z * d1))
+            return;
+        if (!(db.w * g_lodpx.x <= g_lodpx.z * d0) && (vgl.z & 2u) != 0u)
+            return;
+    }
+#endif
     const uint np = min(uint(g_cas[q].x), 8u);
     for (uint k = 0; k < np; ++k)
     {
@@ -13320,9 +14109,9 @@ void cs_gd4_cull(uint3 id : SV_DispatchThreadID)
     }
     const float3 d = I.sphere.xyz - g_cam.xyz;
     const float ssa = I.sphere.w / (dot(d, d) + 1e-5);
-    if (g_cam.w > 0.0 && ssa <= g_cam.w)
+    if (I.vg.x == 0u && g_cam.w > 0.0 && ssa <= g_cam.w)
         return;
-    const uint v = g_cas[q].y > 0.5 ? 1u : 0u;
+    const uint v = (g_cas[q].y > 0.5 && I.vg.x == 0u) ? 1u : 0u;
     uint b = I.bucket[v];
     if (b == 0xffffffffu || I.sw_count[v] == 0u)
         return;
@@ -13353,7 +14142,22 @@ void cs_gd4_cull(uint3 id : SV_DispatchThreadID)
     uint slot;
     g_count.InterlockedAdd((c * g_n.y + b) * 4u, 1u, slot);
     const uint o = (c * g_n.z + g_base[b] + slot) * 20u;
-    g_args.Store4(o, uint4(sw.count, 1u, sw.first, asuint(sw.basev)));
+#ifdef DG_VG
+    if (I.vg.x != 0u)
+    {
+        const uint page = vgl.z >> 2u; // net1095: страница использована (вытеснение по давности)
+        const uint a = (g_vgm.x + (page >> 5u)) * 4u;
+        const uint bit = 1u << (page & 31u);
+        if ((g_vg_req.Load(a) & bit) == 0u)
+        {
+            uint ov;
+            g_vg_req.InterlockedOr(a, bit, ov);
+        }
+        g_args.Store4(o, uint4(sw.count, 1u, vgl.x, vgl.y));
+    }
+    else
+#endif
+        g_args.Store4(o, uint4(sw.count, 1u, sw.first, asuint(sw.basev)));
     g_args.Store(o + 16u, 0u);
 }
 )";
@@ -13364,7 +14168,7 @@ struct Gd4State
     RefCntAutoPtr<IShader> cs;
     RefCntAutoPtr<IPipelineState> pso;
     RefCntAutoPtr<IShaderResourceBinding> srb;
-    RefCntAutoPtr<IBuffer> cb, inst, sw, base, args, count;
+    RefCntAutoPtr<IBuffer> cb, inst, sw, base, args, count, dag; // net1088: dag
     unsigned n{}, buckets{}, draws{};
     std::vector<Uint32> zeros;
 };
@@ -13374,7 +14178,8 @@ bool gd4_create(IRenderDevice* dev)
 {
     ShaderCreateInfo ci;
     ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
-    ci.Source = kGd4Source;
+    const std::string gd4_src = vg_defs() + kGd4Source; // net1097
+    ci.Source = gd4_src.c_str();
     ci.Desc.ShaderType = SHADER_TYPE_COMPUTE;
     ci.Desc.UseCombinedTextureSamplers = true;
     ci.Desc.Name = "cs_gd4_cull";
@@ -13398,7 +14203,7 @@ bool gd4_create(IRenderDevice* dev)
     g_gd4.pso->CreateShaderResourceBinding(&g_gd4.srb, true);
     BufferDesc bd;
     bd.Name = "dg gd4 constants";
-    bd.Size = sizeof(float) * 4 * (32 + 4 + 1 + 1 + 1 + 1); // net901: + g_lod; net951: + g_lodpx
+    bd.Size = sizeof(float) * 4 * (32 + 4 + 1 + 1 + 1 + 1 + 1); // net901: + g_lod; net951: + g_lodpx; net1095: + g_vgm
     bd.Usage = USAGE_DYNAMIC;
     bd.BindFlags = BIND_UNIFORM_BUFFER;
     bd.CPUAccessFlags = CPU_ACCESS_WRITE;
@@ -13411,8 +14216,423 @@ bool gd4_create(IRenderDevice* dev)
 }
 } // namespace
 
+// net1101 (GI G2d/G3): отладочный вид SDF - полноэкранный проход, лучи по каскадам, результат смешением поверх кадра
+bool gi_view(const GiViewInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    GiViewResources res;
+    if (!dev || !ctx || !reg || !gi_view_resources(res))
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    if (!color || !position)
+        return false;
+    if (!gi_view_create(dev, color->GetDesc().Format))
+        return false;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    GpuScope gpu_scope_(ctx, "pass_gi_view");
+    invalidate_state(ctx);
+    const NativeRasterGuard raster(ctx);
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_giv.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        float c[4 * 11]{};
+        const TextureDesc& pd = position->GetDesc();
+        std::memcpy(c, in.proj, 16);
+        c[4] = float(pd.Width);
+        c[5] = float(pd.Height);
+        c[6] = 1.f / float(pd.Width);
+        c[7] = 1.f / float(pd.Height);
+        std::memcpy(c + 8, in.right, 12);
+        std::memcpy(c + 12, in.up, 12);
+        std::memcpy(c + 16, in.fwd, 12);
+        std::memcpy(c + 20, in.cam, 12);
+        for (unsigned k = 0; k < 4; ++k)
+        {
+            const unsigned kk = std::min(k, res.cascades - 1);
+            std::memcpy(c + 24 + k * 4, res.corner[kk], 12);
+            c[24 + k * 4 + 3] = res.voxel[kk];
+        }
+        c[40] = float(res.cascades);
+        c[41] = float(in.mode);
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_giv.cb, MAP_WRITE);
+    }
+    (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_giv.pso);
+    const auto bind = [](const char* name, IDeviceObject* object) {
+        if (IShaderResourceVariable* v = g_giv.srb->GetVariableByName(SHADER_TYPE_PIXEL, name))
+            v->Set(object, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+    };
+    bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_atlas", res.atlas->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    if (res.radiance)
+        bind("g_rad", res.radiance->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    if (res.albedo)
+        bind("g_alb", res.albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    const char* maps[4] = {"g_map0", "g_map1", "g_map2", "g_map3"};
+    for (unsigned k = 0; k < 4; ++k)
+        bind(maps[k], res.map[std::min(k, res.cascades - 1)]->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_giv.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    invalidate_state(ctx);
+    return true;
+}
+
+// net1106 (GI G5): прибавка диффузного света зондов к кадру
+bool gi_apply(const GiApplyInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    GiProbeResources pr;
+    if (!dev || !ctx || !reg || !gi_probe_resources(pr))
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    ITexture* normal = in.normal ? reg->find(in.normal) : nullptr;
+    ITexture* albedo = in.albedo ? reg->find(in.albedo) : nullptr;
+    if (!color || !position || !normal || !albedo || !gi_apply_create(dev, color->GetDesc().Format))
+        return false;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    GpuScope gpu_scope_(ctx, "pass_gi_apply");
+    invalidate_state(ctx);
+    const NativeRasterGuard raster(ctx);
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_gia.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        float c[4 * 5]{};
+        const TextureDesc& pd = position->GetDesc();
+        c[0] = float(pd.Width);
+        c[1] = float(pd.Height);
+        c[2] = 1.f / float(pd.Width);
+        c[3] = 1.f / float(pd.Height);
+        std::memcpy(c + 4, in.right, 12);
+        std::memcpy(c + 8, in.up, 12);
+        std::memcpy(c + 12, in.fwd, 12);
+        c[16] = in.scale;
+        c[17] = float(in.mode);
+        c[18] = float(pr.w);
+        c[19] = float(pr.h);
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_gia.cb, MAP_WRITE);
+    }
+    (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_gia.pso);
+    const auto bind = [](const char* name, IDeviceObject* object) {
+        if (IShaderResourceVariable* v = g_gia.srb->GetVariableByName(SHADER_TYPE_PIXEL, name))
+            v->Set(object, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+    };
+    bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_pe", pr.irradiance->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_pg", pr.geometry->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_gia.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    invalidate_state(ctx);
+    return true;
+}
+
+// net1107 (GI G6): отражения по SDF - луч от поверхности по зеркальному (GGX) направлению, в попадании излучение кэша
+constexpr char kGiSpecHead[] = R"(
+cbuffer DGGiSpec
+{
+    float4 g_corner[4];  // xyz - угол куба каскада, w - воксель
+    float4 g_p;          // x - каскадов
+    float4 g_screen;     // ширина, высота, 1/ширина, 1/высота
+    float4 g_proj;       // _11, _22, _31, _32
+    float4 g_right;
+    float4 g_up;
+    float4 g_fwd;
+    float4 g_cam;
+    float4 g_s;          // x - сила, y - шероховатость при блеске 0, z - при блеске 1, w - множитель блеска
+    float4 g_t;          // x - металл, y - предел шероховатости, z - кадр, w - режим
+};
+Texture2D g_pos;
+Texture2D g_nrm;
+Texture2D g_alb;
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+)";
+
+constexpr char kGiSpecTail[] = R"(
+float3 oct_decode(float2 e)
+{
+    float2 f = e * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = saturate(-n.z);
+    n.x += n.x >= 0.0 ? -t : t;
+    n.y += n.y >= 0.0 ? -t : t;
+    return normalize(n);
+}
+float4 ps_gi_spec(VSOut i) : SV_Target
+{
+    int2 p = int2(i.pos.xy);
+    float z = g_pos.Load(int3(p, 0)).x;
+    if (z < 0.3 || z > 150.0)
+        return float4(0, 0, 0, 0);
+    float4 alb = g_alb.Load(int3(p, 0));
+    float rough = clamp(lerp(g_s.y, g_s.z, saturate(alb.w * g_s.w)), 0.04, 1.0);
+    if (rough > g_t.y)
+        return float4(0, 0, 0, 0);
+    float4 nw = g_nrm.Load(int3(p, 0));
+    float3 N = oct_decode(nw.xy);
+    uint packed = uint(nw.w * 65535.0 + 0.5);
+    float mtl = float((packed >> 8) & 31u) / 31.0 * 1.333333;
+    float metal = saturate(1.0 - abs(mtl * 4.0 - 0.5 - 3.0)) * g_t.x;
+    float2 nd = float2((float(p.x) + 0.5) * g_screen.z * 2.0 - 1.0, 1.0 - (float(p.y) + 0.5) * g_screen.w * 2.0);
+    float3 P = float3((nd.x - g_proj.z) / g_proj.x, (nd.y - g_proj.w) / g_proj.y, 1.0) * z;
+    float3 V = normalize(P);
+    float3 R = reflect(V, N);
+    if (rough > 0.08)
+    {
+        // выборка GGX вокруг нормали (своя на пиксель и кадр), TAA сводит кадры в размытое отражение
+        float x1 = frac(52.9829189 * frac(dot(float2(p) + 3.1 + 7.13 * g_t.z, float2(0.06711056, 0.00583715))));
+        float x2 = frac(52.9829189 * frac(dot(float2(p) + 11.7 + 3.71 * g_t.z, float2(0.00583715, 0.06711056)))) * 0.7;
+        float al = rough * rough;
+        float cos_t = sqrt((1.0 - x2) / (1.0 + (al * al - 1.0) * x2));
+        float sin_t = sqrt(max(1.0 - cos_t * cos_t, 0.0));
+        float phi = 6.2831853 * x1;
+        float3 up = abs(N.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+        float3 T = normalize(cross(up, N));
+        float3 B = cross(N, T);
+        float3 H = normalize(T * (sin_t * cos(phi)) + B * (sin_t * sin(phi)) + N * cos_t);
+        float3 Rg = reflect(V, H);
+        if (dot(Rg, N) > 0.05)
+            R = Rg;
+    }
+    float3 Nw = normalize(g_right.xyz * N.x + g_up.xyz * N.y + g_fwd.xyz * N.z);
+    float3 Rw = normalize(g_right.xyz * R.x + g_up.xyz * R.y + g_fwd.xyz * R.z);
+    float3 Pw = g_cam.xyz + g_right.xyz * P.x + g_up.xyz * P.y + g_fwd.xyz * P.z;
+    float3 o = Pw + Nw * (g_corner[0].w * 1.1);
+    float t = gi_cast(o, Rw, 80.0);
+    if (t < 0.0)
+        return float4(0, 0, 0, 0);
+    float4 r = rad_at(o + Rw * t);
+    if (r.a < 0.5)
+        return float4(0, 0, 0, 0);
+    float nv = saturate(dot(N, -V));
+    float3 F0 = lerp(float3(0.04, 0.04, 0.04), alb.rgb, metal);
+    float3 F = F0 + (1.0 - F0) * pow(1.0 - nv, 5.0);
+    float fade = 1.0 - smoothstep(0.5 * g_t.y, g_t.y, rough);
+    float3 c = r.rgb * F * fade * g_s.x;
+    return int(g_t.w) == 2 ? float4(c, 1.0) : float4(c, 0.0);
+}
+)";
+
+
+bool gi_spec_create(IRenderDevice* dev, TEXTURE_FORMAT format)
+{
+    if (!g_gis.tried)
+    {
+        g_gis.tried = true;
+        ShaderCreateInfo ci;
+        ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+        const std::string src = std::string(kGiSpecHead) + ::xray::render::dg::gi_sdf_hlsl() + kGiSpecTail;
+        ci.Source = src.c_str();
+        ci.Desc.UseCombinedTextureSamplers = true;
+        const auto make = [&](SHADER_TYPE type, const char* entry, RefCntAutoPtr<IShader>& out) {
+            ci.Desc.ShaderType = type;
+            ci.Desc.Name = entry;
+            ci.EntryPoint = entry;
+            RefCntAutoPtr<IDataBlob> log;
+            dg_create_shader(dev, ci, &out, &log);
+            if (!out)
+                Msg("! dg: shader '%s' failed: %s", entry, log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+            return out != nullptr;
+        };
+        BufferDesc bd;
+        bd.Name = "dg gi spec constants";
+        bd.Size = sizeof(float) * 4 * 13;
+        bd.Usage = USAGE_DYNAMIC;
+        bd.BindFlags = BIND_UNIFORM_BUFFER;
+        bd.CPUAccessFlags = CPU_ACCESS_WRITE;
+        dev->CreateBuffer(bd, nullptr, &g_gis.cb);
+        g_gis.ok = g_gis.cb && make(SHADER_TYPE_VERTEX, "vs_main", g_gis.vs) && make(SHADER_TYPE_PIXEL, "ps_gi_spec", g_gis.ps);
+        Msg("%s dg: pass gi spec %s", g_gis.ok ? "*" : "!", g_gis.ok ? "ready" : "failed");
+    }
+    if (!g_gis.ok)
+        return false;
+    if (g_gis.pso && g_gis.format == format)
+        return true;
+    g_gis.pso.Release();
+    g_gis.srb.Release();
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg gi spec";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    auto& bl = pci.GraphicsPipeline.BlendDesc.RenderTargets[0];
+    bl.BlendEnable = True; // прибавка (a = 0) или замена (a = 1)
+    bl.SrcBlend = BLEND_FACTOR_ONE;
+    bl.DestBlend = BLEND_FACTOR_INV_SRC_ALPHA;
+    bl.BlendOp = BLEND_OPERATION_ADD;
+    bl.SrcBlendAlpha = BLEND_FACTOR_ZERO;
+    bl.DestBlendAlpha = BLEND_FACTOR_ONE;
+    bl.BlendOpAlpha = BLEND_OPERATION_ADD;
+    pci.pVS = g_gis.vs;
+    pci.pPS = g_gis.ps;
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &g_gis.pso);
+    if (!g_gis.pso)
+        return false;
+    g_gis.pso->CreateShaderResourceBinding(&g_gis.srb, true);
+    if (!g_gis.srb)
+        return false;
+    if (IShaderResourceVariable* v = g_gis.srb->GetVariableByName(SHADER_TYPE_PIXEL, "DGGiSpec"))
+        v->Set(g_gis.cb);
+    g_gis.format = format;
+    return true;
+}
+
+bool gi_spec(const GiSpecInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    GiViewResources res;
+    if (!dev || !ctx || !reg || !gi_view_resources(res) || !res.radiance)
+        return false;
+    ITexture* color = in.color ? reg->find(in.color) : nullptr;
+    ITexture* position = in.position ? reg->find(in.position) : nullptr;
+    ITexture* normal = in.normal ? reg->find(in.normal) : nullptr;
+    ITexture* albedo = in.albedo ? reg->find(in.albedo) : nullptr;
+    if (!color || !position || !normal || !albedo || !gi_spec_create(dev, color->GetDesc().Format))
+        return false;
+    ITextureView* rtv = color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!rtv)
+        return false;
+    GpuScope gpu_scope_(ctx, "pass_gi_spec");
+    invalidate_state(ctx);
+    const NativeRasterGuard raster(ctx);
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_gis.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        float c[4 * 13]{};
+        for (unsigned k = 0; k < 4; ++k)
+        {
+            const unsigned kk = std::min(k, res.cascades - 1);
+            std::memcpy(c + k * 4, res.corner[kk], 12);
+            c[k * 4 + 3] = res.voxel[kk];
+        }
+        c[16] = float(res.cascades);
+        const TextureDesc& pd = position->GetDesc();
+        c[20] = float(pd.Width);
+        c[21] = float(pd.Height);
+        c[22] = 1.f / float(pd.Width);
+        c[23] = 1.f / float(pd.Height);
+        std::memcpy(c + 24, in.proj, 16);
+        std::memcpy(c + 28, in.right, 12);
+        std::memcpy(c + 32, in.up, 12);
+        std::memcpy(c + 36, in.fwd, 12);
+        std::memcpy(c + 40, in.cam, 12);
+        c[44] = in.strength;
+        c[45] = in.rough0;
+        c[46] = in.rough1;
+        c[47] = in.gloss;
+        c[48] = in.metal;
+        c[49] = in.max_rough;
+        c[50] = float(in.frame & 0xFFFF);
+        c[51] = float(in.mode);
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_gis.cb, MAP_WRITE);
+    }
+    (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(g_gis.pso);
+    const auto bind = [](const char* name, IDeviceObject* object) {
+        if (IShaderResourceVariable* v = g_gis.srb->GetVariableByName(SHADER_TYPE_PIXEL, name))
+            v->Set(object, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+    };
+    bind("g_pos", position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_nrm", normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_alb", albedo->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_atlas", res.atlas->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    bind("g_rad", res.radiance->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    const char* maps[4] = {"g_map0", "g_map1", "g_map2", "g_map3"};
+    for (unsigned k = 0; k < 4; ++k)
+        bind(maps[k], res.map[std::min(k, res.cascades - 1)]->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(g_gis.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    invalidate_state(ctx);
+    return true;
+}
+
+// net1105 (GI G4): освещение кэша излучения - текстуры движка в Diligent, остальное в dg_gi.cpp
+bool gi_light(const GiLightInputs& in)
+{
+    TextureRegistry* reg = texture_registry();
+    ITexture* position = reg && in.position ? reg->find(in.position) : nullptr;
+    ITexture* albedo = reg && in.albedo ? reg->find(in.albedo) : nullptr;
+    ITexture* normal = reg && in.normal ? reg->find(in.normal) : nullptr;
+    if (!position || !albedo)
+        return false;
+    GiLightParams lp = in.params;
+    lp.width = position->GetDesc().Width;
+    lp.height = position->GetDesc().Height;
+    GpuScope gpu_scope_(diligent_context(), "pass_gi_light");
+    return gi_light_run(position, normal, albedo, lp);
+}
+
+// net1099 (GI G2): compute-шейдер из исходника тем же путём, что проходы DG (DXC при возможности, кэш байткода); для dg_gi.cpp
+bool pass_create_cs(Diligent::IRenderDevice* dev, const char* name, const char* entry, const char* source, Diligent::IShader** out)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = source;
+    ci.Desc.ShaderType = SHADER_TYPE_COMPUTE;
+    ci.Desc.UseCombinedTextureSamplers = true;
+    ci.Desc.Name = name;
+    ci.EntryPoint = entry;
+    RefCntAutoPtr<IDataBlob> log;
+    RefCntAutoPtr<IShader> cs;
+    dg_create_shader(dev, ci, &cs, &log);
+    if (!cs)
+    {
+        Msg("! dg: shader '%s' failed: %s", name, log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return false;
+    }
+    *out = cs.Detach();
+    return true;
+}
+
 bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigned sw_rows, const unsigned* bucket_base,
-    unsigned buckets, unsigned draws)
+    unsigned buckets, unsigned draws, const float* dag, unsigned dag_count)
 {
     IRenderDevice* dev = diligent_device();
     if (!dev || api_d3d11() || !inst || !n || !sw || !sw_rows || !bucket_base || !buckets || !draws)
@@ -13430,7 +14650,20 @@ bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigne
     g_gd4.base.Release();
     g_gd4.args.Release();
     g_gd4.count.Release();
+    g_gd4.dag.Release();
     g_gd4.n = 0;
+    {
+        static const float kNoDag[12]{}; // net1088 (VG4): без кластеров - один пустой (привязка нужна всегда)
+        BufferDesc dd;
+        dd.Name = "dg gd4 vg dag";
+        dd.Size = Uint64(dag && dag_count ? dag_count : 1u) * 48;
+        dd.Usage = USAGE_IMMUTABLE;
+        dd.BindFlags = BIND_SHADER_RESOURCE;
+        dd.Mode = BUFFER_MODE_STRUCTURED;
+        dd.ElementByteStride = 16;
+        BufferData ddata{dag && dag_count ? dag : kNoDag, dd.Size};
+        dev->CreateBuffer(dd, &ddata, &g_gd4.dag);
+    }
     BufferDesc d;
     d.Name = "dg gd4 instances";
     d.Size = Uint64(n) * sizeof(Gd4Instance);
@@ -13474,7 +14707,7 @@ bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigne
     c.BindFlags = BIND_UNORDERED_ACCESS | BIND_INDIRECT_DRAW_ARGS;
     c.Mode = BUFFER_MODE_RAW;
     dev->CreateBuffer(c, nullptr, &g_gd4.count);
-    if (!g_gd4.inst || !g_gd4.sw || !g_gd4.base || !g_gd4.args || !g_gd4.count)
+    if (!g_gd4.inst || !g_gd4.sw || !g_gd4.base || !g_gd4.dag || !g_gd4.args || !g_gd4.count)
     {
         Msg("! dg: gd4 buffers not created (%u instances, %u buckets, %u draws)", n, buckets, draws);
         return false;
@@ -13488,6 +14721,9 @@ bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigne
             v->Set(o, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
     };
     set("g_inst", g_gd4.inst->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    set("g_dag", g_gd4.dag->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    if (g_vgs.on)
+        vg_bind(g_gd4.srb); // net1095
     set("g_sw", g_gd4.sw->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
     set("g_base", g_gd4.base->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
     set("g_args", g_gd4.args->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
@@ -13505,15 +14741,17 @@ bool gd4_cull(const Gd4Frame& f, unsigned first, unsigned count)
     const bool light = first >= kGd4Light;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, light ? "pass_gd4_cull_light" : "pass_gd4_cull");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     {
         void* p = nullptr;
         ctx->MapBuffer(g_gd4.cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
         if (!p)
             return false;
-        float c[4 * 40]{};
+        float c[4 * 41]{};
+        c[160] = std::bit_cast<float>(vg_group_words()); // net1095: g_vgm.x
         c[156] = f.lod_scale; // net951
         c[157] = f.lod_px;
+        c[158] = f.vg_px; // net1088 (VG4)
         std::memcpy(c, f.planes, sizeof(f.planes));
         for (unsigned k = 0; k < kGd4Cascades; ++k)
         {
@@ -13541,7 +14779,7 @@ bool gd4_cull(const Gd4Frame& f, unsigned first, unsigned count)
         {g_gd4.args, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE},
         {g_gd4.count, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE}};
     ctx->TransitionResourceStates(2, tr);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", light ? "pass_gd4_cull_light" : "pass_gd4_cull", frame_census::now_ns() - t0);
     return true;
@@ -14066,7 +15304,7 @@ bool gd5_cull(const Gd5Frame& f, unsigned first, unsigned count)
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     const char* scope = first == 0 ? "pass_gd5_cull" : (first >= kGd5Light ? "pass_gd5_cull_light" : "pass_gd5_cull_sun");
     GpuScope gpu_scope_(ctx, scope);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     const bool hiz = first == 0 && f.hiz && gd3_hiz_ready();
     if (!gd5_constants(ctx, f, first, hiz))
         return false;
@@ -14098,7 +15336,7 @@ bool gd5_cull(const Gd5Frame& f, unsigned first, unsigned count)
         {g_gd5.fp4_args, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE},
         {g_gd5.fp4_list, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE}};
     ctx->TransitionResourceStates(fp4_regions ? 4 : 2, tr); // net942
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", scope, frame_census::now_ns() - t0);
     return true;
@@ -14111,7 +15349,7 @@ bool gd5_hiz_phase2(const Gd5Frame& f)
         return false;
     const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
     GpuScope gpu_scope_(ctx, "pass_gd5_hiz");
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (!gd5_constants(ctx, f, 0, true))
         return false;
     gd5_bind_hzb(g_gd5.srb2);
@@ -14122,7 +15360,7 @@ bool gd5_hiz_phase2(const Gd5Frame& f)
         {g_gd5.args, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE},
         {g_gd5.count, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_INDIRECT_ARGUMENT, STATE_TRANSITION_FLAG_UPDATE_STATE}};
     ctx->TransitionResourceStates(2, tr);
-    (::xray::render::dg::state_foreign(), ctx)->InvalidateState();
+    invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_gd5_hiz", frame_census::now_ns() - t0);
     return true;

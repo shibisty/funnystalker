@@ -27,6 +27,15 @@ target_sources(xrAssets PRIVATE
     MeshesB3.cpp
     Cluster.h
     Cluster.cpp
+    Displace.h
+    Displace.cpp
+    Bake.h
+    Bake.cpp
+    VgFile.h
+    VgFile.cpp
+    VgPaged.h
+    VgPaged.cpp
+    ../../Common/VgFormat.hpp
 )
 
 # meshoptimizer (MIT, Externals/meshoptimizer) - сторонний код, без предупреждений.

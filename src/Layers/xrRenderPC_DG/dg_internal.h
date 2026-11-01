@@ -23,6 +23,12 @@ class BufferRegistry;
 
 [[nodiscard]] Diligent::IRenderDevice* diligent_device(); // nullptr - не подключён
 [[nodiscard]] Diligent::IDeviceContext* diligent_context();
+// net1112 (O2): вторая очередь (compute) и синхронизация; определены в dg_diligent.cpp
+[[nodiscard]] Diligent::IDeviceContext* async_context();
+bool async_gfx_to_compute();
+bool async_compute_to_gfx();
+bool async_compute_signal(unsigned long long* value); // net1116: сигнал в очереди compute (без ожидания графики)
+bool async_gfx_wait(unsigned long long value); // net1116: графика ждёт сигнал на GPU (там, где результат нужен)
 // net816: номер контекста (0 - немедленный, дальше отложенные) или -1; net848: контекст движка - сам контекст Diligent
 [[nodiscard]] int diligent_context_index(Diligent::IDeviceContext* ctx);
 // net851 (A3.5.4.4b): бэкенд Diligent - D3D11. Переходы состояний ресурсов на пути движка: D3D11 - не нужны (NONE),
@@ -40,6 +46,8 @@ void dred_check(const char* where);
 [[nodiscard]] BufferRegistry* buffer_registry(); // net814; nullptr - -dg_native_buffers
 // Отпустить объекты проходов (PSO, SRB, буферы) - перед отпусканием устройства Diligent
 void passes_release();
+// net1099 (GI G2): compute-шейдер из исходника (DXC / кэш, как у проходов DG); false - не собрался (причина в логе)
+bool pass_create_cs(Diligent::IRenderDevice* dev, const char* name, const char* entry, const char* source, Diligent::IShader** out);
 
 // net805 (A3.5.2.1, dg_pso.cpp): теневой кэш PSO
 std::uint16_t tex_format_from_dxgi(int dxgi); // dg_textures.cpp: TEXTURE_FORMAT, 0 - не знаем
@@ -53,4 +61,5 @@ void pso_draw_init(); // net823: рисование через Diligent - с п�
 // net877: состояние контекста (PSO, ресурсы, их состояния, буферы) меняли мимо пути вызова рисования движка -
 // повторы PSO / буферов / SRB у следующего вызова не пропускать. Зовут проходы DG, ImGui, сдача и сброс контекстов
 void state_foreign();
+void invalidate_state(Diligent::IDeviceContext* ctx); // net1146: InvalidateState (на Vulkan - с Flush перед ним)
 } // namespace xray::render::dg

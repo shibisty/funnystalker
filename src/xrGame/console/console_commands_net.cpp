@@ -11,6 +11,9 @@
 #include "game/game_cl_base.h"
 #include "xrServer_Object_Base.h"
 #include "xrNetServer/NET_Messages.h"
+#include "xrNetServer/NET_Rights.h"
+#include "actor/Actor.h"
+#include "xrEngine/SdkCamera.h"
 
 namespace detail::console_commands::net
 {
@@ -208,6 +211,206 @@ static char const* exclude_raid_from_args(LPCSTR args, pstr dest, size_t dest_si
     return dest;
 }
 
+// net1074 (RL1): sv_sdk_grant / sv_sdk_revoke <id | 'last'> - право SDK на лету (только сервер).
+class CCC_SdkRight : public IConsole_Command
+{
+    bool m_grant;
+
+public:
+    CCC_SdkRight(LPCSTR N, bool grant) : IConsole_Command(N), m_grant(grant) { bEmptyArgsHandled = false; }
+    virtual void Execute(LPCSTR args)
+    {
+        if (!g_pGameLevel || !Level().Server)
+        {
+            Msg("! %s: нет сервера на этом процессе", cName);
+            return;
+        }
+        ClientID client_id(0);
+        if (!strncmp(args, LAST_PRINTED_PLAYER_STR, sizeof(LAST_PRINTED_PLAYER_STR) - 1))
+            client_id = last_printed_player;
+        else
+        {
+            u32 id;
+            if (sscanf(args, "%u", &id) != 1)
+            {
+                Msg("! %s <player session id | '%s'> (см. sv_listplayers)", cName, LAST_PRINTED_PLAYER_STR);
+                return;
+            }
+            client_id.set(id);
+        }
+        IClient* C = Level().Server->GetClientByID(client_id);
+        if (!C)
+        {
+            Msg("! %s: клиент %u не найден", cName, client_id.value());
+            return;
+        }
+        const u32 rights = m_grant ? (C->rights | netrights::right_sdk) : (C->rights & ~netrights::right_sdk);
+        Level().Server->SetClientRights(C, rights);
+    }
+};
+
+// net1074 (RL1b): наблюдение за игроками из SDK. Работает на любой стороне: актёры берутся из
+// объектов уровня этого процесса (у клиента SDK это актёр хоста/другого клиента, у сервера - все).
+namespace
+{
+u16 g_sdk_follow_id = 0; // 0 - не следим
+bool g_sdk_follow_on = false;
+
+CActor* sdk_find_actor(u16 id)
+{
+    return smart_cast<CActor*>(Level().Objects.net_Find(id));
+}
+
+// Камера SDK за спиной актёра, смотрит на него. smooth: 1 - сразу, <1 - догоняет.
+bool sdk_camera_to_actor(CActor* A, float smooth)
+{
+    if (!A || !SdkCameraAttach())
+        return false;
+    Fvector eye = A->Position();
+    eye.y += 1.6f;
+    const Fvector back = A->XFORM().k;
+    Fvector want;
+    want.set(eye.x - back.x * 3.f, eye.y + 0.6f, eye.z - back.z * 3.f);
+    Fvector cur, hpb;
+    float fov = 0.f;
+    SdkCameraGet(cur, hpb, fov);
+    if (smooth < 1.f)
+        want.lerp(cur, want, smooth);
+    Fvector dir;
+    dir.sub(eye, want);
+    if (dir.magnitude() < 1e-3f)
+        return true;
+    dir.normalize();
+    float h = atan2f(dir.x, dir.z);
+    if (h < 0.f)
+        h += PI_MUL_2;
+    hpb.set(h, asinf(dir.y), 0.f);
+    return SdkCameraSet(want, hpb, fov);
+}
+} // namespace
+
+// Вызывается каждый кадр из CLevel::OnFrame.
+void sdk_observe_tick()
+{
+    if (!g_sdk_follow_on)
+        return;
+    CActor* A = sdk_find_actor(g_sdk_follow_id);
+    if (!A)
+    {
+        Msg("* sdk_follow: объект %u пропал - слежение выключено", g_sdk_follow_id);
+        g_sdk_follow_on = false;
+        return;
+    }
+    sdk_camera_to_actor(A, 0.2f);
+}
+
+void sdk_observe_reset()
+{
+    g_sdk_follow_on = false;
+    g_sdk_follow_id = 0;
+}
+
+class CCC_SdkPlayers : public IConsole_Command
+{
+public:
+    CCC_SdkPlayers(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR)
+    {
+        if (!g_pGameLevel)
+        {
+            Msg("! sdk_players: уровня нет");
+            return;
+        }
+        Fvector cam;
+        cam.set(0, 0, 0);
+        Fvector dummy;
+        SdkViewGet(cam, dummy);
+        const u32 n = Level().Objects.o_count();
+        u32 found = 0;
+        Msg("- ----actors begin-----");
+        for (u32 i = 0; i < n; ++i)
+        {
+            CActor* A = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(i));
+            if (!A)
+                continue;
+            ++found;
+            const Fvector p = A->Position();
+            Msg("- (id : %u), (name : %s), (%s%s%s), (pos : %.1f %.1f %.1f), (hp : %.2f), (dist : %.1f m)", A->ID(),
+                A->cName().c_str(), A->Local() ? "local" : "remote",
+                A == Level().CurrentViewEntity() ? ", view" : "", A->g_Alive() ? "" : ", dead", p.x, p.y, p.z,
+                A->GetfHealth(), cam.distance_to(p));
+        }
+        Msg("- ----actors end: %u-----", found);
+        if (g_sdk_follow_on)
+            Msg("- следим за объектом %u (sdk_follow 0 - выключить)", g_sdk_follow_id);
+    }
+};
+
+// sdk_goto <id>: камера SDK к актёру (один раз). sdk_follow <id|0>: следовать за ним.
+class CCC_SdkGoto : public IConsole_Command
+{
+    bool m_follow;
+
+public:
+    CCC_SdkGoto(LPCSTR N, bool follow) : IConsole_Command(N), m_follow(follow) { bEmptyArgsHandled = false; }
+    virtual void Execute(LPCSTR args)
+    {
+        if (!g_pGameLevel)
+        {
+            Msg("! %s: уровня нет", cName);
+            return;
+        }
+        u32 id = 0;
+        if (sscanf(args, "%u", &id) != 1)
+        {
+            Msg("! %s <id актёра> (список - sdk_players)%s", cName, m_follow ? "; 0 - выключить" : "");
+            return;
+        }
+        if (m_follow && id == 0)
+        {
+            sdk_observe_reset();
+            Msg("- sdk_follow: выключено");
+            return;
+        }
+        CActor* A = sdk_find_actor(u16(id));
+        if (!A)
+        {
+            Msg("! %s: актёра %u нет (sdk_players)", cName, id);
+            return;
+        }
+        if (!sdk_camera_to_actor(A, 1.f))
+        {
+            Msg("! %s: камера SDK недоступна", cName);
+            return;
+        }
+        Msg("- %s: камера у '%s' (%u)", cName, A->cName().c_str(), id);
+        if (m_follow)
+        {
+            g_sdk_follow_id = u16(id);
+            g_sdk_follow_on = true;
+        }
+        else
+            g_sdk_follow_on = false;
+    }
+};
+
+// net1074: cl_rights - какие права дал нам сервер.
+class CCC_ClRights : public IConsole_Command
+{
+public:
+    CCC_ClRights(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR)
+    {
+        if (!g_pGameLevel)
+        {
+            Msg("! cl_rights: уровня нет");
+            return;
+        }
+        const u32 r = Level().GetRights();
+        Msg("- cl_rights = 0x%x%s", r, (r & netrights::right_sdk) ? " (sdk)" : "");
+    }
+};
+
 class CCC_ListPlayers : public IConsole_Command
 {
 public:
@@ -233,8 +436,9 @@ public:
                 DWORD dwPort = 0;
                 Level().Server->GetClientAddress(client->ID, Address, &dwPort);
                 string512 tmp_string;
-                xr_sprintf(tmp_string, "- (player session id : %u), (name : %s), (ip: %s), (ping: %u);",
-                    client->ID.value(), l_pC->ps->getName(), Address.to_string().c_str(), l_pC->ps->ping);
+                xr_sprintf(tmp_string, "- (player session id : %u), (name : %s), (ip: %s), (ping: %u), (sdk: %s);",
+                    client->ID.value(), l_pC->ps->getName(), Address.to_string().c_str(), l_pC->ps->ping,
+                    (client->rights & netrights::right_sdk) ? "yes" : "no");
                 if (filter_string)
                 {
                     if (strstr(tmp_string, filter_string))
@@ -371,6 +575,23 @@ void register_net_console_commands()
 
     CMD1(CCC_KickPlayerByID, "sv_kick_id");
     CMD1(CCC_ListPlayers, "sv_listplayers");
+    // net1074 (RL1)
+    {
+        static CCC_SdkRight grant("sv_sdk_grant", true);
+        static CCC_SdkRight revoke("sv_sdk_revoke", false);
+        Console->AddCommand(&grant);
+        Console->AddCommand(&revoke);
+    }
+    CMD1(CCC_ClRights, "cl_rights");
+    // net1074 (RL1b): наблюдение
+    {
+        static CCC_SdkPlayers players("sdk_players");
+        static CCC_SdkGoto go("sdk_goto", false);
+        static CCC_SdkGoto follow("sdk_follow", true);
+        Console->AddCommand(&players);
+        Console->AddCommand(&go);
+        Console->AddCommand(&follow);
+    }
 
     CMD4(CCC_Integer, "cl_cod_pickup_mode", &g_b_COD_PickUpMode, 0, 1);
     CMD4(CCC_Integer, "sv_remove_weapon", &g_iWeaponRemove, -1, 1);

@@ -26,6 +26,8 @@
 #include "Layers/xrRender/RenderPhaseCensus.h" // net335: ожидание задач отсечения по фазам
 #include "Layers/xrRender/logic/SunFarCache.h" // net420: решение кэша дальнего каскада (xrTests)
 #include "xrCore/FMesh.hpp"
+#include "Common/VgFormat.hpp" // net1085 (VG2a)
+#include "Common/B3Format.hpp"
 #ifdef XR_RENDER_DG
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net896: dg::Gd4Frame
 #endif
@@ -453,6 +455,39 @@ public:
     xr_vector<IndexStagingBuffer> lodIB;
     xr_unordered_map<const dxRender_Visual*, LodInfo> lod_of;
     void LoadLods();
+    // net1085 (VG2a, gpu_driven_plan.md 3d): запечённая статика из level.vg (xrAssetsBuild -vg_edge, dg_vg) - вершины
+    // записей (плотная сетка вместо тесселяции HS/DS) и кластеры с DAG. vg_active - файл выбран и найден: статика
+    // уровня компилируется без тесселяции (смещение запечено). Рисование - VG2b/VG3 (пока только загрузка и лог)
+    struct VgCluster
+    {
+        u32 first_index; // net1095 (VG5): положение в пулах - в GPU-таблице loc (здесь 0), строка LOD держит только число индексов
+        u32 index_count;
+        int base_vertex;
+        u32 record;      // запись vg_records
+    };
+    bool vg_active{};
+    xr_vector<xray::assets::VgVisual> vg_records;
+    xr_vector<u32> vg_record_group; // запись -> группа вершин
+    xr_vector<xray::assets::VgPageCluster> vg_b3; // net1095: все кластеры уровня (граница, DAG, группа, страница)
+    xr_vector<VgCluster> vg_clusters;
+    xr_vector<VertexStagingBuffer> vgVB; // пул вершин по группе (одинаковые объявление и шаг); страницы пишутся участками
+    xr_vector<ref_geom> vg_geom; // по группе
+    xr_vector<IndexStagingBuffer> vgIB; // пул индексов страниц (u16, от первой вершины страницы)
+    xr_unordered_map<const dxRender_Visual*, u32> vg_of; // видимое -> запись
+    // net1095 (VG5): потоковая подгрузка страниц (r2_loader.cpp). Корневые страницы всегда в памяти, остальные приходят по
+    // запросам GPU (кластер не уточняется - запрашивается страница его детей) и вытесняются по давности
+    struct VgStream;
+    VgStream* vg_stream{};
+    bool VgPageIn(u32 page, const u8* blob);
+    void VgPageOut(u32 page);
+    bool VgEvict(u32 group);
+    void VgStreamFrame(); // раз в кадр, до отбора GD3
+    void LoadVg();
+    void UnloadVg();
+    void GiBuild(); // net1098 (GI G1): ресурсы SDF-каскадов по запечённой статике (после LoadVg)
+    void GiFrame(); // net1099 (GI G2a): раз в кадр - первый сбор треугольников статики вокруг камеры
+    void GiGather(const Fvector& cam, u32 only); // only - один каскад, иначе все
+    bool gi_gathered{};
     // net954 (FP6.2): дальний террейн - сетка вокруг уровня по карте высот level.b3 (B3_HEIGHTMAP), рисуется в G-буфер
     VertexStagingBuffer horizon_vb;
     IndexStagingBuffer horizon_ib;

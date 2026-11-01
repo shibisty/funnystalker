@@ -118,6 +118,10 @@
     <CopyFileToFolders Condition="'$(Platform)'=='x64'" Include="..\..\sdk\binaries\$(PlatformShortName)\DXC\dxcompiler.dll;..\..\sdk\binaries\$(PlatformShortName)\DXC\dxil.dll">
       <FileType>Document</FileType>
     </CopyFileToFolders>
+    <!-- net1125 (A3.5.4.5 V2): DXC со SPIR-V для Vulkan (dxcompiler.dll из Vulkan SDK под именем spv_dxcompiler.dll) - если файл положен -->
+    <CopyFileToFolders Condition="'$(Platform)'=='x64' And Exists('..\..\sdk\binaries\x64\DXC\spv_dxcompiler.dll')" Include="..\..\sdk\binaries\$(PlatformShortName)\DXC\spv_dxcompiler.dll">
+      <FileType>Document</FileType>
+    </CopyFileToFolders>
     <CopyFileToFolders Condition="'$(Platform)'=='x64'" Include="..\..\sdk\binaries\$(PlatformShortName)\D3D12\D3D12Core.dll;..\..\sdk\binaries\$(PlatformShortName)\D3D12\d3d12SDKLayers.dll">
       <FileType>Document</FileType>
       <DestinationFolders>$(OutDir)D3D12</DestinationFolders>

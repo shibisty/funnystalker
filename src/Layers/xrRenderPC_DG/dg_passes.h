@@ -1,4 +1,5 @@
 #pragma once
+#include "dg_gi.h" // net1105: GiLightParams
 // net434 (B4, DG фаза 2.2 (д') - «замена по фазам», doc/render_plan.md): проходы DG прямо на Diligent. Старые фазы R4
 // живут на D3D11 в том же кадре; на стыке: перед проходом Diligent - InvalidateState (dg_passes.cpp), после -
 // RCache.Invalidate() у движка (его кэши состояний не знают, что ставил Diligent).
@@ -131,6 +132,57 @@ struct SsgiInputs
     unsigned frame{};
 };
 bool ssgi(const SsgiInputs& in);
+// net1101 (GI G2d/G3): отладочный вид SDF поверх кадра - лучи из камеры по каскадам. 1 - кирпичи, 2 - SDF с освещением по
+// нормали, 3 - число шагов, 4 - сверка с глубиной G-буфера (зелёный - в пределах двух вокселей, красный - SDF ближе, синий - дальше)
+struct GiViewInputs
+{
+    Diligent::ITexture* color{}; // rt_Generic_0: рисуется поверх (смешением)
+    Diligent::ITexture* position{}; // rt_Position (z вида)
+    float proj[4]{}; // _11, _22, _31, _32
+    float right[3]{}, up[3]{}, fwd[3]{}, cam[3]{}; // камера в мире
+    int mode{};
+};
+bool gi_view(const GiViewInputs& in);
+
+// net1105 (GI G4): освещение кэша излучения (захват альбедо с G-буфера + свет солнца и неба в ячейки)
+struct GiLightInputs
+{
+    Diligent::ITexture* position{}; // rt_Position (z вида)
+    Diligent::ITexture* normal{}; // rt_Normal
+    Diligent::ITexture* albedo{}; // rt_Color
+    GiLightParams params; // камера, солнце, небо (размер G-буфера берётся из текстуры)
+};
+bool gi_light(const GiLightInputs& in);
+
+// net1106 (GI G5): диффузный свет зондов в кадр - albedo * освещённость (билинейно по 4 зондам с весами по нормали и глубине)
+struct GiApplyInputs
+{
+    Diligent::ITexture* color{}; // rt_Generic_0: прибавка
+    Diligent::ITexture* position{}; // rt_Position (z вида)
+    Diligent::ITexture* normal{}; // rt_Normal
+    Diligent::ITexture* albedo{}; // rt_Color
+    float right[3]{}, up[3]{}, fwd[3]{};
+    float scale{1.f};
+    int mode{}; // 1 - прибавка отскока; 2 - только albedo * полный свет (вместо кадра); 3 - только освещённость
+};
+bool gi_apply(const GiApplyInputs& in);
+
+// net1107 (GI G6): отражения по SDF - луч по зеркальному (GGX) направлению, в попадании излучение кэша; прибавкой к кадру
+struct GiSpecInputs
+{
+    Diligent::ITexture* color{}; // rt_Generic_0: прибавка
+    Diligent::ITexture* position{}; // rt_Position
+    Diligent::ITexture* normal{}; // rt_Normal
+    Diligent::ITexture* albedo{}; // rt_Color (альбедо, блеск)
+    float proj[4]{};
+    float right[3]{}, up[3]{}, fwd[3]{}, cam[3]{};
+    float strength{1.f};
+    float rough0{0.85f}, rough1{0.25f}, gloss{4.f}, metal{1.f}, max_rough{0.6f}; // как у SSR
+    unsigned frame{};
+    int mode{}; // 1 - прибавка (промах = 0, там отражение неба движка), 2 - только отражение вместо кадра
+};
+bool gi_spec(const GiSpecInputs& in);
+
 // net632: зонды отражённого света - сетка вокруг камеры (CPU, лучи по статике), прибавкой к color до SSGI
 struct ProbeInputs
 {
@@ -451,6 +503,7 @@ Diligent::ITexture* sky(const SkyInputs& in);
 // a - пропускание. Зовётся после sky() того же кадра; nullptr - нет (шум не запечён, выкл.)
 struct CloudsInputs
 {
+    bool async{}; // net1116: основные проходы облаков - на очереди compute (ожидание - clouds_wait)
     unsigned width{}, height{}; // разрешение вывода (доля экрана)
     float inv_view[16]{}; // вид -> мир (Fmatrix)
     float proj[4]{}; // _11, _22, _31, _32
@@ -500,6 +553,8 @@ Diligent::ITexture* clouds(const CloudsInputs& in);
 // net585: пропускание облаков к свету в точке мира (м) по карте тени облаков (копия на ЦП, задержка ~0,3 с);
 // -1 - неизвестно (нет карты, вне её). Молнии ЗП - только под облаками
 float cloud_shadow_at(float x, float z);
+[[nodiscard]] bool async_ready(); // net1116: есть вторая очередь (compute)
+void clouds_wait(); // net1116: графика ждёт результат облаков с очереди compute (если он был запущен там); безвредно, если нет
 Diligent::ITexture* clouds_shadow(); // net558: карта тени облаков 256x256 R16F (после clouds этого кадра); nullptr - нет
 // net557: звёзды (dg_stars.bin) - текстура звёзд и ячеек для sky2.ps; false - нет каталога/устройства
 // line_row/lines - линии созвездий в текстуре звёзд: первая строка, число отрезков (по 2 текселя: a.xyz, b.xyz)
@@ -596,11 +651,14 @@ struct Gd3Frame
     bool debug; // net905: раз в ~2 с - снимок пирамиды и счётчиков в лог (ждёт GPU)
     // net949 (FP5.2): LOD статики - ошибка окна (м) x lod_scale / расстояние < lod_px (пикселей); lod_px 0 - выкл
     float lod_scale{}, lod_px{};
+    float vg_px{}; // net1087 (VG3): порог ошибки кластера запечённой статики, пикселей
 };
 // bucket_base[b] - первый слот аргументов корзины b; draws - всего слотов (сумма ёмкостей); sw - строки LOD по 4 u32:
 // {индексов, первый индекс, корзины окна HQ | LQ << 16 (~0u - корзины экземпляра), ошибка окна (float; < 0 - progressive)}
 bool gd3_upload(const Gd3Instance* inst, unsigned n, const unsigned* sw, unsigned sw_rows, const unsigned* bucket_base,
-    unsigned buckets, unsigned draws);
+    unsigned buckets, unsigned draws, const float* dag = nullptr, unsigned dag_count = 0);
+// net1087 (VG3): dag - по 12 float на кластер (3 float4): {lod_sphere}, {parent_sphere.xyz, error}, {parent_sphere.w, parent_error, 0, 0};
+// Gd3Instance::pad = индекс + 1 (0 - не кластер)
 bool gd3_cull(const Gd3Frame& f); // немедленный контекст, до рисования корзин
 bool gd3_buffers(Diligent::IBuffer*& args, Diligent::IBuffer*& counts);
 // net904: проход 2 Hi-Z - после рисования G-буфера: пирамида дальней z из буфера глубины (proj33/43 - линеаризация),
@@ -610,6 +668,20 @@ bool gd3_hiz_ready(); // пирамида прошлого кадра есть
 void gd3_invalidate_hiz(); // скачок камеры - пирамида прошлого кадра не годится
 void gd3_layout(unsigned& draws, unsigned& buckets); // слотов и корзин на область
 void gd3_release();
+
+// net1095 (VG5, gpu_driven_plan.md): потоковая подгрузка страниц запечённой статики. loc - по кластеру uint4 {первый индекс
+// в пуле индексов, первая вершина в пуле вершин группы, флаги (бит 0 - страница кластера в памяти, бит 1 - страница его
+// детей в памяти) | страница << 2, группа детей (~0u - лист)}; отбор GD3/GD4 читает loc и пишет в req биты запросов групп и
+// использованных страниц (слов групп = ceil(groups / 32), далее ceil(pages / 32) слов страниц). Раз в кадр (gd3_cull) req
+// копируется в кольцо чтения и обнуляется; vg_stream_poll отдаёт готовое с задержкой в несколько кадров.
+constexpr unsigned kVgNoGroup = 0xFFFFFFFFu;
+bool vg_stream_init(unsigned clusters, unsigned groups, unsigned pages, const unsigned* loc);
+void vg_stream_release();
+bool vg_loc_update(unsigned first_cluster, unsigned count, const unsigned* loc4); // немедленный контекст
+// words: group_words + page_words слов; false - готового нет. Вызывать раз в кадр до gd3_cull
+bool vg_stream_poll(const unsigned*& words, unsigned& group_words, unsigned& page_words);
+// запись участка буфера движка (пул вершин / индексов страниц) немедленным контекстом
+bool vg_pool_update(Diligent::IBuffer* buffer, unsigned offset, unsigned size, const void* data);
 
 // net896 (GD4 шаг 1): тени солнца - отбор статики на GPU по каскадам (dg_passes.cpp). Экземпляр - 48 байт
 constexpr unsigned kGd4Cascades = 4;
@@ -623,6 +695,8 @@ struct Gd4Instance
     unsigned bucket[2]; // вариант 0 - быстрый путь/полная, 1 - прокси level.b3; ~0u - нет
     unsigned sw_base[2], sw_count[2]; // net901: строки таблицы LOD варианта (progressive - уровни SWI)
     int base_vertex[2];
+    unsigned dag;      // net1088 (VG4): индекс кластера DAG + 1 (0 - обычный экземпляр)
+    unsigned pad[3];
 };
 struct Gd4Frame
 {
@@ -634,12 +708,13 @@ struct Gd4Frame
     float ssa_discard; // 0 - без отсева по размеру
     float glod_start, glod_end; // net901
     float lod_scale{}, lod_px{}; // net951 (FP5.3): LOD статики в тени - как Gd3Frame (lod_px 0 - выкл)
+    float vg_px{}; // net1088 (VG4): порог ошибки кластера запечённой статики, пикселей (по камере)
 };
 // net951: строки LOD - по 8 u32 {индексов, первый индекс, корзина (~0u - варианта), база вершин, ошибка (float;
 // < 0 - progressive), 0, 0, 0}
 // draws - слотов на каскад (сумма ёмкостей корзин); области каскадов идут подряд
 bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigned sw_rows, const unsigned* bucket_base,
-    unsigned buckets, unsigned draws);
+    unsigned buckets, unsigned draws, const float* dag = nullptr, unsigned dag_count = 0);
 // области [first, first + count): каскады - (0, 4), тень источника - (kGd4Light, 1), её пирамида - planes[0]
 bool gd4_cull(const Gd4Frame& f, unsigned first = 0, unsigned count = kGd4Cascades); // немедленный контекст
 bool gd4_buffers(Diligent::IBuffer*& args, Diligent::IBuffer*& counts, unsigned& draws, unsigned& buckets);

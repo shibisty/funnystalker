@@ -1612,6 +1612,13 @@ void CRenderTarget::dg_cloud_shadow_constants()
     g_dg_cshadow[8] = 1.f;
 }
 
+// net1116: небо и облака до фаз кадра (CRender::Render), когда облака считаются на очереди compute: окно - G-буфер и тени
+void CRenderTarget::dg_sky_early()
+{
+    if (ps_dg_async_clouds && ps_dg_clouds > 0.f && dg::async_ready())
+        dg_sky_dispatch();
+}
+
 void CRenderTarget::dg_sky_dispatch()
 {
     const u32 frame = RHost().Frame().dwFrame;
@@ -1936,6 +1943,7 @@ void CRenderTarget::dg_sky_dispatch()
                 c.cirrus_dir[1] = dz;
             }
             c.frame = frame;
+            c.async = ps_dg_async_clouds == 1; // net1116; net1118: 2 - только ранний порядок (облака на графике), для поиска причины
             if (rhi::Resource* ct = dg::clouds(c))
             {
                 ID3DBaseTexture* cc = t_dg_clouds->surface_get();
@@ -2328,6 +2336,7 @@ void CRenderTarget::phase_combine()
     }
     // net539: таблица неба - здесь, до установки целей неба/сборки: проход Diligent (InvalidateState) снимает
     // привязанные цели, а кэш движка (RCache) о них «помнит» - перед небом весь кадр шёл мимо целей (чёрный экран)
+    dg::clouds_wait(); // net1116: облака запущены на очереди compute рано (dg_sky_early) - графика ждёт здесь
     dg_sky_dispatch();
     // net503 (G4.1): трава на GPU - данные уровня и сверка с кэшем ЦП (раз в 2 с, r__detail_gpu)
     if (ps_r__detail_gpu && RImplementation.Details && !_menu_pp)
@@ -2787,6 +2796,111 @@ void CRenderTarget::phase_combine()
         s.hiz = ps_dg_ssr_hiz != 0; // net604
         s.frame = RHost().Frame().dwFrame;
         if (dg::ssr(s))
+            RCache.Invalidate();
+    }
+    // net1105 (GI G4): освещение кэша излучения (захват альбедо с G-буфера, солнце и небо в ячейки) - каждый кадр при dg_gi 1
+    if (RImplementation.o.dg_gbuffer && ps_dg_gi > 0 && dg::gi_active() && !_menu_pp)
+    {
+        const auto& view = RHost().View();
+        const auto& env = RHost().Environment().Descriptor();
+        Fmatrix iv;
+        iv.invert(view.mView);
+        dg::GiLightInputs gl;
+        gl.position = rt_Position->pSurface;
+        gl.albedo = rt_Color->pSurface;
+        gl.normal = rt_Normal->pSurface; // net1106
+        dg::GiLightParams& lp = gl.params;
+        lp.proj[0] = view.mProject._11;
+        lp.proj[1] = view.mProject._22;
+        lp.proj[2] = view.mProject._31;
+        lp.proj[3] = view.mProject._32;
+        const Fvector* axes[4] = {&iv.i, &iv.j, &iv.k, &iv.c};
+        float* outs[4] = {lp.right, lp.up, lp.fwd, lp.cam};
+        for (int a = 0; a < 4; ++a)
+        {
+            outs[a][0] = axes[a]->x;
+            outs[a][1] = axes[a]->y;
+            outs[a][2] = axes[a]->z;
+        }
+        Fvector to_sun = env.celestial ? env.sky_sun_dir : env.sun_dir; // как у атмосферы (net551): ночью - луна
+        to_sun.invert().normalize_safe();
+        lp.to_sun[0] = to_sun.x;
+        lp.to_sun[1] = to_sun.y;
+        lp.to_sun[2] = to_sun.z;
+        lp.sun[0] = env.sun_color.x;
+        lp.sun[1] = env.sun_color.y;
+        lp.sun[2] = env.sun_color.z;
+        lp.sky[0] = env.ambient.x + env.hemi_color.x;
+        lp.sky[1] = env.ambient.y + env.hemi_color.y;
+        lp.sky[2] = env.ambient.z + env.hemi_color.z;
+        lp.albedo_default = ps_dg_gi_albedo;
+        lp.diffuse = ps_dg_gi_diffuse; // net1106 (G5)
+        lp.frame = u32(RHost().Frame().dwFrame);
+        lp.light_split = u32(std::max(ps_dg_gi_light_split, 1)); // net1121
+        if (dg::gi_light(gl))
+            RCache.Invalidate();
+        if (ps_dg_gi_diffuse > 0)
+        {
+            dg::GiApplyInputs ga;
+            ga.color = rt_Generic_0_r->pSurface;
+            ga.position = rt_Position->pSurface;
+            ga.normal = rt_Normal->pSurface;
+            ga.albedo = rt_Color->pSurface;
+            std::memcpy(ga.right, lp.right, sizeof(ga.right));
+            std::memcpy(ga.up, lp.up, sizeof(ga.up));
+            std::memcpy(ga.fwd, lp.fwd, sizeof(ga.fwd));
+            ga.scale = ps_dg_gi_diffuse_scale;
+            ga.mode = ps_dg_gi_diffuse;
+            if (dg::gi_apply(ga))
+                RCache.Invalidate();
+        }
+        if (ps_dg_gi_spec > 0) // net1107 (G6)
+        {
+            dg::GiSpecInputs gs;
+            gs.color = rt_Generic_0_r->pSurface;
+            gs.position = rt_Position->pSurface;
+            gs.normal = rt_Normal->pSurface;
+            gs.albedo = rt_Color->pSurface;
+            std::memcpy(gs.proj, lp.proj, sizeof(gs.proj));
+            std::memcpy(gs.right, lp.right, sizeof(gs.right));
+            std::memcpy(gs.up, lp.up, sizeof(gs.up));
+            std::memcpy(gs.fwd, lp.fwd, sizeof(gs.fwd));
+            std::memcpy(gs.cam, lp.cam, sizeof(gs.cam));
+            gs.strength = ps_dg_gi_spec_scale;
+            gs.rough0 = ps_dg_pbr_rough0;
+            gs.rough1 = ps_dg_pbr_rough1;
+            gs.gloss = ps_dg_ssr_gloss;
+            gs.metal = ps_dg_pbr ? ps_dg_pbr_metal : 0.f;
+            gs.max_rough = ps_dg_ssr_rough;
+            gs.frame = lp.frame;
+            gs.mode = ps_dg_gi_spec;
+            if (dg::gi_spec(gs))
+                RCache.Invalidate();
+        }
+    }
+    // net1101 (GI G2d): отладочный вид SDF поверх кадра (dg_gi_view)
+    if (RImplementation.o.dg_gbuffer && ps_dg_gi_view > 0 && !_menu_pp)
+    {
+        const auto& view = RHost().View();
+        Fmatrix iv;
+        iv.invert(view.mView);
+        dg::GiViewInputs gv;
+        gv.color = rt_Generic_0_r->pSurface;
+        gv.position = rt_Position->pSurface;
+        gv.proj[0] = view.mProject._11;
+        gv.proj[1] = view.mProject._22;
+        gv.proj[2] = view.mProject._31;
+        gv.proj[3] = view.mProject._32;
+        const Fvector* axes[4] = {&iv.i, &iv.j, &iv.k, &iv.c};
+        float* outs[4] = {gv.right, gv.up, gv.fwd, gv.cam};
+        for (int a = 0; a < 4; ++a)
+        {
+            outs[a][0] = axes[a]->x;
+            outs[a][1] = axes[a]->y;
+            outs[a][2] = axes[a]->z;
+        }
+        gv.mode = ps_dg_gi_view;
+        if (dg::gi_view(gv))
             RCache.Invalidate();
     }
     // net480: снимок непрозрачного (с SSR) для воды - water.ps (прозрачное, рисуется в этот же кадр) ищет в нём

@@ -2,6 +2,8 @@
 //
 //   xrAssetsBuild [ключи] <папка уровня> [<папка уровня> ...]
 //   xrAssetsBuild [ключи] -levels <gamedata/levels>     - все уровни в папке
+//   xrAssetsBuild [ключи] -gamedata <папка> [-only a,b] - net1090: путь к gamedata (или выше), уровни ищутся сами;
+//       -only - только названные уровни (через запятую)
 //   xrAssetsBuild [ключи] -textures <gamedata>          - textures.b3 по gamedata/textures (net385, B3.4)
 //       с правками <gamedata>/configs/b3_materials.ltx (net387); -report - textures_b3_report.html рядом:
 //       кандидаты в металлы с миниатюрами и список [metal] для b3_materials.ltx
@@ -27,6 +29,11 @@
 //
 // SDK (sdk-python) зовёт этот же exe; редактор в игре позже возьмёт библиотеку xrAssets напрямую.
 #include "utils/xrAssets/LevelB3.h"
+#include "utils/xrAssets/Displace.h"
+#include "utils/xrAssets/Bake.h"
+#include "utils/xrAssets/VgFile.h"
+#include "utils/xrAssets/VgPaged.h" // net1095
+#include "utils/xrAssets/Proxy.h" // net1078
 #include "utils/xrAssets/LevelMaterials.h"
 #include "utils/xrAssets/MaterialOverrides.h"
 #include "utils/xrAssets/ImageOut.h"
@@ -44,6 +51,7 @@
 #include <memory>
 #include <cstdio>
 #include <cstdlib>
+#include <cfloat>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -280,6 +288,273 @@ void print_tree_masks(const std::vector<TreeMaskRow>& rows)
                 100.0 * sum / weight, 100.0 * worst->worst(), worst->texture.c_str(),
                 baseline ? " - simplify 5 cm for comparison, not written" : "");
     }
+}
+
+// net1078 (VG0): перепись запекания тесселяции в сетку - только цифры, ничего не пишет.
+bool vg0_one(const fs::path& dir, float edge_m, float relief_min_m)
+{
+    const std::string name = dir.filename().string();
+    std::vector<u8> level_bytes, geom_bytes;
+    if (!read_file(dir / "level", level_bytes) || !read_file(dir / "level.geom", geom_bytes))
+    {
+        std::printf("! %s: no level / level.geom\n", name.c_str());
+        return false;
+    }
+    std::string error;
+    Level level;
+    Geometry geom;
+    if (!parse_level({ level_bytes.data(), level_bytes.size() }, level, error) ||
+        !parse_geometry({ geom_bytes.data(), geom_bytes.size() }, geom, error))
+    {
+        std::printf("! %s: %s\n", name.c_str(), error.c_str());
+        return false;
+    }
+    const fs::path gamedata = dir.parent_path().parent_path();
+    VgOptions o;
+    o.edge_m = edge_m;
+    o.relief_min_m = relief_min_m;
+    const VgStats st = vg_census(level, geom, file_reader(gamedata / "textures"), file_reader(dir),
+        file_reader(gamedata / "configs"), o);
+    const auto row = [](const char* what, const VgBucket& b) {
+        std::printf("    %-34s %6u visuals %10llu tris -> %11llu tris  %8.1f MB\n", what, b.visuals,
+            (unsigned long long)b.src_tris, (unsigned long long)b.dense_tris, vg_bytes(b.dense_tris) / (1024.0 * 1024.0));
+    };
+    std::printf("* %s: bake census, edge %.0f cm, relief >= %.1f mm (%.2f s, %u bump textures without height map)\n",
+        name.c_str(), 100.f * edge_m, 1000.f * relief_min_m, st.seconds, st.missing_height);
+    row("opaque, bump height, relief", st.relief);
+    row("opaque, bump height, flat", st.flat);
+    row("opaque, no height (Phong only)", st.no_height);
+    row("terrain (height field, separate)", st.terrain);
+    row("other classes", st.other);
+    VgBucket all{};
+    for (const VgBucket* b : { &st.relief, &st.flat, &st.no_height, &st.terrain, &st.other })
+    {
+        all.visuals += b->visuals;
+        all.src_tris += b->src_tris;
+        all.dense_tris += b->dense_tris;
+    }
+    row("total", all);
+    static const char* bin_names[VgStats::bins] = { "<2 mm", "2-5 mm", "5-10 mm", "1-2 cm", "2-5 cm", "cap" };
+    for (int b = 0; b < VgStats::bins; ++b)
+        std::printf("      local relief %-8s %10llu tris -> %11llu tris\n", bin_names[b], (unsigned long long)st.bin_src[b],
+            (unsigned long long)st.bin_dense[b]);
+    int shown = 0;
+    for (const VgTexture& t : st.textures)
+    {
+        if (!t.relief || shown++ >= 12)
+            continue;
+        std::printf("      %-44s %-8s depth %.2f spread %.2f disp<=%.1f cm  %6u vis %9llu -> %10llu tris\n",
+            t.texture.c_str(), t.cls.c_str(), t.depth, t.spread, 100.f * t.max_disp_m, t.b.visuals,
+            (unsigned long long)t.b.src_tris, (unsigned long long)t.b.dense_tris);
+    }
+    return true;
+}
+
+// net1081 (VG1b): сухой прогон запекания - считает сетку, проверяет, ничего не пишет (кроме -vg_obj).
+bool vg_bake_one(const fs::path& dir, float edge_m, float relief_min_m, const fs::path& obj_path, bool write,
+    const std::string& out_suffix, bool no_dag)
+{
+    const std::string name = dir.filename().string();
+    std::vector<u8> level_bytes, geom_bytes;
+    if (!read_file(dir / "level", level_bytes) || !read_file(dir / "level.geom", geom_bytes))
+    {
+        std::printf("! %s: no level / level.geom\n", name.c_str());
+        return false;
+    }
+    std::string error;
+    Level level;
+    Geometry geom;
+    if (!parse_level({ level_bytes.data(), level_bytes.size() }, level, error) ||
+        !parse_geometry({ geom_bytes.data(), geom_bytes.size() }, geom, error))
+    {
+        std::printf("! %s: %s\n", name.c_str(), error.c_str());
+        return false;
+    }
+    const fs::path gamedata = dir.parent_path().parent_path();
+    BakeOptions bo;
+    bo.vg.edge_m = edge_m;
+    bo.vg.relief_min_m = relief_min_m;
+    const VgMaterials mats = vg_load_materials(level, file_reader(gamedata / "textures"), file_reader(dir),
+        file_reader(gamedata / "configs"), bo.vg);
+    const auto t0 = std::chrono::steady_clock::now();
+    u64 src = 0, dense = 0, vertices = 0, visuals = 0, baked_visuals = 0, bad_idx = 0;
+    BakeChecks sum;
+    BakedVisual biggest;
+    LevelVg vg;
+    u64 over_limit = 0;
+    for (const Visual& v : level.visuals)
+    {
+        if (v.type != VT_NORMAL && v.type != VT_PROGRESSIVE)
+            continue;
+        SourceWindow sw;
+        if (!source_window(v, geom, nullptr, sw) || !sw.window.valid || v.shader >= mats.slots.size())
+            continue;
+        const VgSlot& slot = mats.slots[v.shader];
+        if (slot.cls != B3M_OPAQUE || !slot.opaque_bump)
+            continue;
+        const GeomWindow& w = sw.window;
+        BakedVisual bv;
+        ++visuals;
+        if (!bake_visual(geom.vb[w.vb], geom.ib[w.ib], w, slot, bo, bv))
+        {
+            ++bad_idx;
+            continue;
+        }
+        src += bv.src_tris;
+        dense += bv.indices.size() / 3;
+        vertices += bv.vertices.size() / std::max(bv.stride, 1u);
+        for (u32 i : bv.indices)
+            if (u64(i) * bv.stride >= bv.vertices.size())
+            {
+                ++bad_idx;
+                break;
+            }
+        if (bv.checks.subdivided)
+            ++baked_visuals;
+        sum.subdivided += bv.checks.subdivided;
+        sum.copied += bv.checks.copied;
+        sum.flipped += bv.checks.flipped;
+        sum.non_finite += bv.checks.non_finite;
+        sum.max_area_err = std::max(sum.max_area_err, bv.checks.max_area_err);
+        sum.max_disp = std::max(sum.max_disp, bv.checks.max_disp);
+        if (write)
+        {
+            VgVisual proto{};
+            proto.visual = v.index;
+            proto.vb = w.vb;
+            proto.hash = window_hash(geom.vb[w.vb], geom.ib[w.ib], w);
+            proto.src_triangles = u32(bv.src_tris);
+            proto.shader = v.shader;
+            proto.type = v.type;
+            if (!vg_add_visual(vg, bv, geom.vb[w.vb].position_offset, proto, !no_dag))
+                ++over_limit;
+        }
+        if (bv.indices.size() > biggest.indices.size() && bv.indices.size() < 3000000)
+            biggest = std::move(bv);
+    }
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("* %s: bake %s, edge %.1f cm, relief >= %.1f mm (%.1f s)\n", name.c_str(), write ? "write" : "dry run", 100.f * edge_m,
+        1000.f * relief_min_m, sec);
+    std::printf("    %llu visuals (%llu split): %llu tris -> %llu tris, %llu vertices, %.1f MB\n",
+        (unsigned long long)visuals, (unsigned long long)baked_visuals, (unsigned long long)src,
+        (unsigned long long)dense, (unsigned long long)vertices, vg_bytes(dense) / (1024.0 * 1024.0));
+    std::printf("    split %llu tris, kept %llu; flipped %llu, non-finite %llu, bad indices %llu; "
+                "max area error %.2e, max displacement %.2f cm\n",
+        (unsigned long long)sum.subdivided, (unsigned long long)sum.copied, (unsigned long long)sum.flipped,
+        (unsigned long long)sum.non_finite, (unsigned long long)bad_idx, sum.max_area_err, 100.f * sum.max_disp);
+    if (write)
+    {
+        VgHeader& h = vg.header;
+        h.magic = vg_magic;
+        h.version = vg_version;
+        h.formula_version = vg_formula_version;
+        h.visuals = u32(vg.visuals.size());
+        h.edge_cm = 100.f * edge_m;
+        h.relief_min_cm = 100.f * relief_min_m;
+        h.min_edge_texels = bo.vg.min_edge_texels;
+        h.cap_cm = 100.f * bo.vg.cap_m;
+        h.scale = bo.vg.scale;
+        h.gain = bo.vg.gain;
+        h.max_factor = bo.vg.max_factor;
+        h.size_level = level_bytes.size();
+        h.size_geom = geom_bytes.size();
+        h.src_triangles = src;
+        h.triangles = dense;
+        {
+            u32 max_span = 0, rec_over = 0;
+            u64 over = 0;
+            vg_span_stats(vg, max_span, over, rec_over);
+            std::printf("    cluster vertex span: max %u, %llu clusters >= 65536 (%u records)\n", max_span, (unsigned long long)over, rec_over);
+        }
+        std::string verr;
+        const bool ok = over_limit == 0 && verify_level_vg(vg, verr);
+        u64 leaves = 0, roots = 0, root_tris = 0;
+        u32 max_level = 0;
+        for (size_t k = 0; k < vg.dag.size(); ++k)
+        {
+            const VgClusterDag& d = vg.dag[k];
+            leaves += d.level == 0;
+            if (d.parent_error == FLT_MAX)
+            {
+                ++roots;
+                root_tris += vg.clusters[k].triangle_count;
+            }
+            max_level = std::max(max_level, d.level);
+        }
+        if (!vg.dag.empty())
+            std::printf("    DAG roots hold %llu tris (%.2f %% of baked)\n", (unsigned long long)root_tris,
+                dense ? 100.0 * root_tris / dense : 0.0);
+        std::printf("    clusters %zu (%llu leaves, %.1f tris avg), DAG levels %u, roots %llu, verify before write: %s\n",
+            vg.clusters.size(), (unsigned long long)leaves, leaves ? double(dense) / leaves : 0.0, max_level,
+            (unsigned long long)roots, ok ? "ok" : verr.empty() ? "pool over 4 GB" : verr.c_str());
+        if (!ok)
+            return false;
+        const fs::path file = dir / (out_suffix.empty() ? "level.vg" : "level.vg_" + out_suffix);
+        if (obj_path.empty()) // исходники больше не нужны: запись и чтение обратно требуют памяти (в VM ~4 ГБ)
+        {
+            level_bytes = {};
+            geom_bytes = {};
+            geom = Geometry{};
+            level = Level{};
+        }
+        // net1095 (VG5): файл версии 2 - страницы групп DAG; сверка по содержимому вершин (digest) - при чтении обратно
+        PagedStats pst;
+        std::string werr;
+        if (!write_level_vg_paged_file(vg, file.string().c_str(), pst, werr))
+        {
+            std::printf("! %s: write failed: %s\n", file.string().c_str(), werr.c_str());
+            return false;
+        }
+        vg = LevelVg{}; // память: дальше сверка только с диска
+        biggest = BakedVisual{};
+        std::error_code ec;
+        std::printf("    pages %u (%u root, %.1f MB resident roots), groups %u, max page %.1f KB / %u vertices / %u indices\n", pst.pages,
+            pst.root_pages, double(pst.root_bytes) / (1024.0 * 1024.0), pst.groups, double(pst.max_page_bytes) / 1024.0,
+            pst.max_page_vertices, pst.max_page_indices);
+        if (fs::file_size(file, ec) > (300ull << 20)) // чтение обратно в этом же процессе не умещается в память VM
+        {
+            std::printf("    wrote %s: %.1f MB; verify with -vg_check\n", file.string().c_str(), double(fs::file_size(file, ec)) / (1024.0 * 1024.0));
+            return true;
+        }
+        std::vector<u8> back;
+        LevelVgPaged rd;
+        std::string rerr;
+        if (!read_file(file, back) || !read_level_vg_paged({ back.data(), back.size() }, rd, rerr) || !verify_level_vg_paged(rd, rerr))
+        {
+            std::printf("! %s: read-back check failed: %s\n", file.string().c_str(), rerr.c_str());
+            return false;
+        }
+        std::printf("    wrote %s: %.1f MB, read back and verified\n", file.string().c_str(), back.size() / (1024.0 * 1024.0));
+    }
+    if (!obj_path.empty() && !biggest.indices.empty())
+    {
+        if (FILE* f = std::fopen(obj_path.string().c_str(), "w"))
+        {
+            // позиция - первые 12 байт вершины не гарантированы: берём смещение из объявления
+            u32 off = 0;
+            for (const Visual& v : level.visuals)
+            {
+                SourceWindow sw;
+                if (source_window(v, geom, nullptr, sw) && sw.window.valid)
+                {
+                    off = geom.vb[sw.window.vb].position_offset;
+                    break;
+                }
+            }
+            const size_t n = biggest.vertices.size() / biggest.stride;
+            for (size_t i = 0; i < n; ++i)
+            {
+                float p[3];
+                std::memcpy(p, biggest.vertices.data() + i * biggest.stride + off, 12);
+                std::fprintf(f, "v %f %f %f\n", p[0], p[1], p[2]);
+            }
+            for (size_t i = 0; i + 2 < biggest.indices.size(); i += 3)
+                std::fprintf(f, "f %u %u %u\n", biggest.indices[i] + 1, biggest.indices[i + 1] + 1, biggest.indices[i + 2] + 1);
+            std::fclose(f);
+            std::printf("    OBJ (%zu tris): %s\n", biggest.indices.size() / 3, obj_path.string().c_str());
+        }
+    }
+    return bad_idx == 0 && sum.flipped == 0 && sum.non_finite == 0;
 }
 
 bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_side, bool dry, bool report)
@@ -872,10 +1147,12 @@ bool build_textures(const fs::path& gamedata, const TexturesOptions& options, bo
 
 void usage()
 {
-    std::printf("usage: xrAssetsBuild [-error m] [-lock_border] [-threads n] [-dry] <level dir>... | -levels <dir>\n"
+    std::printf("usage: xrAssetsBuild -gamedata <path> [-only a,b] [keys]  (levels are searched automatically, net1090)\n"
+                "       xrAssetsBuild [-error m] [-lock_border] [-threads n] [-dry] <level dir>... | -levels <dir>\n"
                 "       xrAssetsBuild [-threads n] [-mip side] [-dry] [-report] -textures <gamedata>\n"
                 "       -report with levels: level_b3_trees.html (tree shadow masks, net390)\n"
                 "       xrAssetsBuild [-threads n] [-dry] [-report] -meshes <gamedata> (meshes.b3, net392)\n"
+                "       xrAssetsBuild -vg0 <edge cm> <level dir>... (bake census of tessellated statics, net1078)\n"
                 "       xrAssetsBuild [-threads n] [-dry] [-report] -all <gamedata> (all of the above, net393)\n"
                 "       xrAssetsBuild -check <gamedata> (compare all .b3 with sources, no writes, net393)\n");
 }
@@ -1055,13 +1332,49 @@ bool build_meshes(const fs::path& gamedata, const MeshesOptions& options, bool d
     return true;
 }
 
+// net1090: -gamedata <папка> - уровни ищутся сами: <папка>/levels, иначе (папка выше gamedata, сама levels или папка
+// уровня) - обход вглубь до 5 уровней; уровень = папка с файлом "level". Папки внутри найденного уровня не смотрим
+static void find_levels(const fs::path& root, int depth, std::vector<fs::path>& out)
+{
+    std::error_code ec;
+    if (fs::is_regular_file(root / "level", ec))
+    {
+        out.push_back(root);
+        return;
+    }
+    if (depth <= 0)
+        return;
+    for (const fs::directory_entry& e : fs::directory_iterator(root, ec))
+        if (e.is_directory(ec))
+            find_levels(e.path(), depth - 1, out);
+}
+// имя игровой папки gamedata для сообщений: найденный <...>/levels/<имя>
+static std::vector<fs::path> locate_levels(const fs::path& root)
+{
+    std::vector<fs::path> out;
+    std::error_code ec;
+    if (fs::is_directory(root / "gamedata" / "levels", ec))
+        find_levels(root / "gamedata" / "levels", 1, out);
+    else if (fs::is_directory(root / "levels", ec))
+        find_levels(root / "levels", 1, out);
+    if (out.empty())
+        find_levels(root, 5, out);
+    return out;
+}
+
 int main(int argc, char** argv)
 {
     BuildOptions options;
     TexturesOptions texture_options;
     bool dry = false, report = false;
+    float vg0_edge_cm = 0.f, vg_min_cm = 1.f, vg_bake_cm = 0.f, vg_edge_cm = 0.f;
+    std::string vg_out;
+    bool vg_no_dag = false;
+    fs::path vg_check;
+    fs::path vg_obj;
     std::vector<fs::path> dirs;
     fs::path textures_gamedata, meshes_gamedata, check_gamedata;
+    std::string only; // net1090
     MeshesOptions mesh_options;
     for (int i = 1; i < argc; ++i)
     {
@@ -1072,6 +1385,22 @@ int main(int argc, char** argv)
             options.proxy.lock_border = true;
         else if (a == "-no_clusters") // net881 (GD1)
             options.clusters = false;
+        else if (a == "-vg0" && i + 1 < argc) // net1078: перепись запекания, длина ребра в см
+            vg0_edge_cm = float(std::atof(argv[++i]));
+        else if (a == "-vg_bake" && i + 1 < argc) // net1081: сухой прогон запекания
+            vg_bake_cm = float(std::atof(argv[++i]));
+        else if (a == "-vg_edge" && i + 1 < argc) // net1082: запечь и записать level.vg
+            vg_edge_cm = float(std::atof(argv[++i]));
+        else if (a == "-vg_check" && i + 1 < argc) // net1083: сверить level.vg
+            vg_check = argv[++i];
+        else if (a == "-vg_no_dag") // net1083: без DAG (только плотные кластеры)
+            vg_no_dag = true;
+        else if (a == "-vg_out" && i + 1 < argc) // имя варианта: level.vg_<имя>
+            vg_out = argv[++i];
+        else if (a == "-vg_obj" && i + 1 < argc)
+            vg_obj = argv[++i];
+        else if (a == "-vg_min" && i + 1 < argc) // net1079: рельеф участка меньше (см) - не делится
+            vg_min_cm = float(std::atof(argv[++i]));
         else if (a == "-no_lods") // net948 (FP5.1)
             options.lods = false;
         else if (a == "-threads" && i + 1 < argc)
@@ -1090,6 +1419,21 @@ int main(int argc, char** argv)
                 if (e.is_directory() && fs::exists(e.path() / "level"))
                     dirs.push_back(e.path());
         }
+        else if (a == "-gamedata" && i + 1 < argc) // net1090: уровни ищутся сами
+        {
+            const fs::path root = argv[++i];
+            const std::vector<fs::path> found = locate_levels(root);
+            if (found.empty())
+            {
+                std::printf("! no levels found under %s (looking for folders with a 'level' file)\n", root.string().c_str());
+                return 1;
+            }
+            for (const fs::path& p : found)
+                dirs.push_back(p);
+            std::printf("* %zu level(s) found under %s\n", found.size(), root.string().c_str());
+        }
+        else if (a == "-only" && i + 1 < argc) // net1090: имена уровней через запятую (после -gamedata/-levels/-all)
+            only += "," + std::string(argv[++i]) + ",";
         else if (a == "-check" && i + 1 < argc) // net393
             check_gamedata = argv[++i];
         else if (a == "-dry")
@@ -1113,8 +1457,107 @@ int main(int argc, char** argv)
             usage();
             return 1;
         }
-        else
-            dirs.emplace_back(a);
+        else // net1092: папка без файла "level" (gamedata, игра, levels) - уровни ищутся сами, как у -gamedata
+        {
+            std::error_code ec;
+            const fs::path p(a);
+            if (fs::is_regular_file(p / "level", ec))
+                dirs.push_back(p);
+            else
+            {
+                const std::vector<fs::path> found = locate_levels(p);
+                if (found.empty())
+                    dirs.push_back(p); // прежнее сообщение об ошибке
+                else
+                {
+                    std::printf("* %zu level(s) found under %s\n", found.size(), a.c_str());
+                    dirs.insert(dirs.end(), found.begin(), found.end());
+                }
+            }
+        }
+    }
+    for (fs::path& d : dirs) // net1093: путь уровня - абсолютный и без хвостового разделителя (gamedata считается по родителям)
+    {
+        std::error_code ec;
+        const fs::path abs = fs::absolute(d, ec).lexically_normal();
+        if (!ec)
+            d = abs.has_filename() ? abs : abs.parent_path();
+    }
+    if (!only.empty()) // net1090: оставить только названные уровни
+    {
+        std::vector<fs::path> keep;
+        for (const fs::path& p : dirs)
+            if (only.find("," + p.filename().string() + ",") != std::string::npos)
+                keep.push_back(p);
+        dirs = keep;
+        if (dirs.empty())
+        {
+            std::printf("! -only: none of the named levels found\n");
+            return 1;
+        }
+    }
+    if (!vg_check.empty()) // net1083: сверка записанного level.vg отдельным процессом (память)
+    {
+        std::vector<u8> bytes;
+        std::string err;
+        if (!read_file(vg_check, bytes))
+        {
+            std::printf("! %s: cannot read\n", vg_check.string().c_str());
+            return 1;
+        }
+        const Span file{ bytes.data(), bytes.size() };
+        if (level_vg_version(file) == vg_version_paged) // net1095 (VG5)
+        {
+            LevelVgPaged vg;
+            if (!read_level_vg_paged(file, vg, err) || !verify_level_vg_paged(vg, err))
+            {
+                std::printf("! %s: %s\n", vg_check.string().c_str(), err.c_str());
+                return 1;
+            }
+            std::printf("* %s: ok (paged v2) - edge %.1f cm, relief %.1f cm, formula %u, %u visuals, %llu tris, %zu clusters, %zu pages "
+                        "(%u root, %.1f MB roots), %zu groups, page data %.1f MB, max page %.1f KB\n",
+                vg_check.string().c_str(), vg.header.edge_cm, vg.header.relief_min_cm, vg.header.formula_version,
+                vg.header.visuals, (unsigned long long)vg.header.triangles, vg.clusters.size(), vg.pages.size(),
+                vg.info.root_pages, double(vg.info.root_bytes) / (1024.0 * 1024.0), vg.groups.size(),
+                double(vg.info.page_data_bytes) / (1024.0 * 1024.0), double(vg.info.max_page_bytes) / 1024.0);
+            return 0;
+        }
+        LevelVg vg;
+        if (!read_level_vg(file, vg, err))
+        {
+            std::printf("! %s: %s\n", vg_check.string().c_str(), err.c_str());
+            return 1;
+        }
+        bytes = {};
+        if (!verify_level_vg(vg, err))
+        {
+            std::printf("! %s: %s\n", vg_check.string().c_str(), err.c_str());
+            return 1;
+        }
+        u32 max_span = 0, rec_over = 0;
+        u64 over = 0;
+        vg_span_stats(vg, max_span, over, rec_over);
+        std::printf("    cluster vertex span: max %u, %llu clusters >= 65536 (%u records)\n", max_span, (unsigned long long)over, rec_over);
+        std::printf("* %s: ok (v1, rebuild for streaming) - edge %.1f cm, relief %.1f cm, formula %u, %u visuals, %llu tris, %zu clusters%s\n",
+            vg_check.string().c_str(), vg.header.edge_cm, vg.header.relief_min_cm, vg.header.formula_version,
+            vg.header.visuals, (unsigned long long)vg.header.triangles, vg.clusters.size(), vg.dag.empty() ? "" : ", DAG");
+        return 0;
+    }
+    if (vg_bake_cm > 0.f || vg_edge_cm > 0.f) // net1081 / net1082
+    {
+        std::sort(dirs.begin(), dirs.end());
+        int bad = 0;
+        for (const fs::path& d : dirs)
+            bad += vg_bake_one(d, (vg_edge_cm > 0.f ? vg_edge_cm : vg_bake_cm) / 100.f, vg_min_cm / 100.f, vg_obj, vg_edge_cm > 0.f, vg_out, vg_no_dag) ? 0 : 1;
+        return bad ? 1 : 0;
+    }
+    if (vg0_edge_cm > 0.f) // net1078
+    {
+        std::sort(dirs.begin(), dirs.end());
+        int bad = 0;
+        for (const fs::path& d : dirs)
+            bad += vg0_one(d, vg0_edge_cm / 100.f, vg_min_cm / 100.f) ? 0 : 1;
+        return bad ? 1 : 0;
     }
     if (!check_gamedata.empty()) // net393: только сверка, ничего не пишет
         return check_all(check_gamedata, texture_options) ? 0 : 1;

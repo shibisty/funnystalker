@@ -567,9 +567,11 @@ void uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     }
     bool dg_phong = false, dg_nodisp = false;
     dg_tess_flags(C, _vspec, fname, dg_skin, dg_pom_tess, dg_phong, dg_nodisp);
-    if (dg_gb) // net1062: вершинный шейдер отложенного и прозрачного проходов один, без тесселяции
+    if (dg_gb || (RImplementation.vg_active && 0 == xr_strcmp(_vspec, "base"))) // net1062: вершинный шейдер отложенного и прозрачного проходов один, без тесселяции; net1085 (VG2a): статика уровня с level.vg - смещение запечено
     {
         dg_pom_tess = false;
+        dg_phong = false;
+        dg_nodisp = false;
         C.TessMethod = 0;
     }
     if (dg_pom_tess && (C.TessMethod == 0 || dg_phong)) // Phong вместо PN: опция PN не нужна (ни патча, ни отсечения)
@@ -934,7 +936,7 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
     const bool dg_pom_tess = (bump && RImplementation.o.tessellation && ps_r_pom_tess && C.bUseSteepParallax &&
         C.TessMethod == 0 && 0 == xr_strcmp(_vspec, "base")) ||
         (0 == xr_strcmp(_vspec, "model") && dg_shadow_model_tess(C, fname, bump)); // net1058 (T2б)
-    if (dg_pom_tess)
+    if (dg_pom_tess && !(RImplementation.vg_active && 0 == xr_strcmp(_vspec, "base"))) // net1085 (VG2a): тень статики уровня с level.vg - без смещения
         C.TessMethod = CBlender_Compile::TESS_HM;
 #endif
     if (bump && RImplementation.o.tessellation && C.TessMethod != 0)

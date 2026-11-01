@@ -45,6 +45,10 @@
     <ClCompile Include="OgfSource.cpp" />
     <ClCompile Include="MeshesB3.cpp" />
     <ClCompile Include="Cluster.cpp" />
+    <ClCompile Include="Displace.cpp" />
+    <ClCompile Include="Bake.cpp" />
+    <ClCompile Include="VgFile.cpp" />
+    <ClCompile Include="VgPaged.cpp" />
     <ClCompile Include="..\..\..\Externals\meshoptimizer\src\allocator.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -144,6 +148,11 @@
     <ClInclude Include="OgfSource.h" />
     <ClInclude Include="MeshesB3.h" />
     <ClInclude Include="Cluster.h" />
+    <ClInclude Include="Displace.h" />
+    <ClInclude Include="Bake.h" />
+    <ClInclude Include="VgFile.h" />
+    <ClInclude Include="VgPaged.h" />
+    <ClInclude Include="..\..\Common\VgFormat.hpp" />
     <ClInclude Include="..\..\..\Externals\meshoptimizer\src\meshoptimizer.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

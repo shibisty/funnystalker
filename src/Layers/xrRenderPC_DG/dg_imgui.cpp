@@ -121,6 +121,11 @@ bool create_objects()
         return false;
     ShaderCreateInfo sci;
     sci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    if (diligent_device()->GetDeviceInfo().IsVulkanDevice()) // net1138: у Vulkan нет glslang - HLSL только через DXC
+    {
+        sci.ShaderCompiler = SHADER_COMPILER_DXC;
+        sci.HLSLVersion = {6, 0};
+    }
     sci.EntryPoint = "main";
     RefCntAutoPtr<IShader> vs, ps;
     sci.Desc.ShaderType = SHADER_TYPE_VERTEX;
@@ -143,6 +148,7 @@ bool create_objects()
     g.NumRenderTargets = 1;
     g.RTVFormats[0] = TEX_FORMAT_RGBA8_UNORM;
     g.DSVFormat = TEX_FORMAT_UNKNOWN;
+    // net1141/1144: на Vulkan проход PSO сверяется с целями - интерфейс привязывает цель без глубины сам (ui_bind_target)
     g.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     g.RasterizerDesc.CullMode = CULL_MODE_NONE;
     g.RasterizerDesc.ScissorEnable = True;
@@ -177,6 +183,12 @@ bool create_objects()
     el[2].RelativeOffset = Uint32(offsetof(ImDrawVert, col));
     for (LayoutElement& e : el)
         e.Stride = sizeof(ImDrawVert);
+    if (diligent_device()->GetDeviceInfo().IsVulkanDevice()) // net1138: location по таблице семантик (dg_pso.cpp vk_input_location)
+    {
+        el[0].InputIndex = 0; // POSITION
+        el[1].InputIndex = 10; // TEXCOORD0
+        el[2].InputIndex = 8; // COLOR0
+    }
     g.InputLayout.LayoutElements = el;
     g.InputLayout.NumElements = 3;
 

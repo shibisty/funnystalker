@@ -27,6 +27,8 @@ target_sources(xrRenderPC_DG PRIVATE
     dg_imgui.cpp # net830: ImGui через Diligent (A3.5.3.4)
     dg_passes.cpp # net434: проходы DG на Diligent
     dg_passes.h
+    dg_gi.cpp # net1098: GI - ресурсы SDF-каскадов (Brixelizer)
+    dg_gi.h
     dg_dlss.cpp # net443: DLSS через NGX (Externals/DLSS)
     dg_dlss.h
     dg_internal.h
@@ -78,7 +80,7 @@ if (BUILD_SHARED_LIBS)
 endif()
 
 # net421: dg_diligent.cpp - без PCH, с определениями Diligent (их даёт xrDiligent PUBLIC)
-set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_pso.cpp dg_bindless.cpp dg_imgui.cpp dg_passes.cpp dg_dlss.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_pso.cpp dg_bindless.cpp dg_imgui.cpp dg_passes.cpp dg_gi.cpp dg_dlss.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # net443: nvngx_dlss.dll - рядом с модулем
 add_custom_command(TARGET xrRenderPC_DG POST_BUILD

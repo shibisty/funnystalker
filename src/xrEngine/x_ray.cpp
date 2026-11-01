@@ -211,6 +211,7 @@ void execUserScript()
     ZoneScoped;
     Console->Execute("default_controls");
     Console->ExecuteScript(Console->ConfigFile);
+    Console->TakeCfgSnapshot(); // net1086: user.ltx - единственный источник: правка рукой не затирается
 }
 
 constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";

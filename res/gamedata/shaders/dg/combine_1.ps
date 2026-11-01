@@ -226,6 +226,12 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 #endif
 #endif // USE_HDAO
 	
+#ifdef DG_GBUFFER2
+	// net1158: AO на листве слабее (dg_foliage_ao - доля AO у травы и крон): экранный AO (GTAO, SSAO) считает каждую
+	// травинку стеной для соседних - куртина внутри уходила в треть окружающего света, а окружающий у травы главный
+	// (прямого N·L почти нет); у листвы свет рассеивается сквозь лист - такого затенения нет
+	occ = lerp( occ, 1.0, dg_gb_foliage * ( 1.0 - dg_foliage2.z ) );
+#endif
 	hmodel	(hdiffuse, hspecular, mtl, N.w, D.w, P.xyz, N.xyz);
 	float3	dbg_amb	= hdiffuse;	// net607: окружающий до AO
 //      hmodel		(hdiffuse, hspecular, mtl, 1, D.w, P.xyz, N.xyz);
@@ -296,8 +302,18 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	color	+= D.rgb * ( dg_gb_glow * dg_interior.w );	// net708: окна с огнём ночью - своё свечение
 #endif
 #ifdef DG_GBUFFER2
-	if ( dg_foliage.x > 1.5 && dg_gb_foliage > 0.5 )	// net484: отладка - листва зелёным
+	if ( dg_foliage.x > 1.5 && dg_foliage.x < 2.5 && dg_gb_foliage > 0.5 )	// net484: отладка - листва зелёным
 		color = lerp( color, float3( 0.0, 0.6, 0.0 ), 0.6 );
+	// net1157: разбор тёмной травы - слагаемые по отдельности (на всём кадре): 3 прямой свет L.rgb, 4 окружающий до AO,
+	// 5 hemi G-буфера серым, 6 AO серым, 7 альбедо
+	if ( dg_foliage.x > 2.5 )
+	{
+		if ( dg_foliage.x < 3.5 )		color = L.rgb;
+		else if ( dg_foliage.x < 4.5 )	color = dbg_amb;
+		else if ( dg_foliage.x < 5.5 )	color = N.www;
+		else if ( dg_foliage.x < 6.5 )	color = occ.xxx;
+		else							color = D.rgb;
+	}
 	if ( dg_skin.x > 1.5 && dg_gb_skin > 0.5 )	// net486: отладка - кожа оранжевым
 		color = lerp( color, float3( 1.0, 0.45, 0.0 ), 0.6 );
 #endif

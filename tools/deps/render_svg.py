@@ -15,7 +15,7 @@ DST = os.path.join(ROOT, "doc", "architecture-layers.svg")
 LAYER_TITLE = {
     "tools": "инструменты", "entry": "точки входа", "game": "игра",
     "services": "службы", "framework": "каркас", "core": "ядро",
-    "subsystems": "подсистемы", "platform": "платформа", "externals": "внешние",
+    "subsystems": "подсистемы", "resources": "ресурсы", "platform": "платформа", "externals": "внешние",
 }
 
 W = 1680

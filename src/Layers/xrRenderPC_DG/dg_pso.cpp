@@ -489,6 +489,21 @@ PRIMITIVE_TOPOLOGY topology(int t)
 }
 
 // формат элемента вершины -> тип, число компонент, нормализация (обратное TypeToDXGI_Format Diligent)
+// net1133: Vulkan - location входа вершинного шейдера по стандартной семантике D3D (таблица совпадает с Diligent SPIRVShaderResources.cpp)
+static unsigned vk_input_location(const char* name, unsigned idx, unsigned fallback)
+{
+    static const struct { const char* n; unsigned base, count; } T[] = {{"POSITIONT", 0, 1}, {"POSITION", 0, 4}, {"NORMAL", 4, 2}, {"TANGENT", 6, 1},
+        {"BINORMAL", 7, 1}, {"COLOR", 8, 2}, {"TEXCOORD", 10, 12}, {"BLENDINDICES", 22, 1}, {"BLENDWEIGHT", 23, 1}, {"PSIZE", 24, 1}, {"FOG", 25, 1}};
+    if (!name)
+        return fallback;
+    if (!_strnicmp(name, "ATTRIB", 6))
+        return idx;
+    for (const auto& t : T)
+        if (!_stricmp(name, t.n) && idx < t.count)
+            return t.base + idx;
+    return fallback;
+}
+
 bool vertex_format(DXGI_FORMAT f, LayoutElement& e)
 {
     struct Row { DXGI_FORMAT f; VALUE_TYPE vt; Uint32 n; bool norm; };
@@ -557,18 +572,24 @@ thread_local bool t_bindless_seen = false; // net889: отражение вст�
 bool reflect_stage_dg(IShader* sh, std::vector<SigRes>& out, std::string& why)
 {
     RefCntAutoPtr<IShaderD3D> d3d(sh, IID_ShaderD3D);
-    if (!d3d)
-    {
-        why = "no HLSL registers (not a D3D shader)";
-        return false;
-    }
+    // net1127 (A3.5.4.5 V3): Vulkan (SPIR-V) - регистров HLSL нет; точки привязки условные - по порядку в своём виде
+    // (cbuffer, SRV, сэмплер, UAV), ровно как у reflect_shader (таблица констант движка): совпадение номеров обязательно
+    UINT seq[4]{};
     const Uint32 n = sh->GetResourceCount();
     for (Uint32 i = 0; i < n; ++i)
     {
-        HLSLShaderResourceDesc h;
-        d3d->GetHLSLResource(i, h);
+        HLSLShaderResourceDesc h{};
+        ShaderResourceDesc rd{};
+        if (d3d)
+            d3d->GetHLSLResource(i, h);
+        else
+        {
+            sh->GetResourceDesc(i, rd);
+            h.Name = rd.Name;
+            h.Type = rd.Type;
+            h.ArraySize = rd.ArraySize;
+        }
         SigRes r{};
-        r.reg = h.ShaderRegister;
         r.count = h.ArraySize ? h.ArraySize : 1;
         r.flags = PIPELINE_RESOURCE_FLAG_NONE;
         r.type = h.Type;
@@ -587,6 +608,15 @@ bool reflect_stage_dg(IShader* sh, std::vector<SigRes>& out, std::string& why)
         {
             t_bindless_seen = true;
             continue;
+        }
+        r.reg = d3d ? h.ShaderRegister : seq[r.range]++;
+        // net1154: буферы травы движок кладёт в таблицу привязок по жёстким слотам t8/t9 (RenderIndirectDG) - на Vulkan
+        // условная нумерация давала другой номер, SRB оставался без буферов (валидация 08114), DrawIndexedIndirect читал
+        // мусорный дескриптор - VK_ERROR_DEVICE_LOST в первом кадре
+        if (!d3d && r.range == 1 && (r.name == "dg_grass_inst" || r.name == "dg_grass_base"))
+        {
+            --seq[1];
+            r.reg = r.name == "dg_grass_inst" ? 8 : 9;
         }
         out.push_back(std::move(r));
     }
@@ -686,7 +716,9 @@ bool keep_registers() { return api_d3d11(); }
 
 SHADER_RESOURCE_VARIABLE_TYPE var_type(SHADER_RESOURCE_TYPE t)
 {
-    if (api_d3d11() || t == SHADER_RESOURCE_TYPE_SAMPLER)
+    // net1134: Vulkan - набор дескрипторов MUTABLE нельзя обновлять после записи в буфер команд (валидация: буфер недействителен),
+    // сэмплеры тоже DYNAMIC (ограничения кучи сэмплеров - только у D3D12)
+    if (api_d3d11() || (t == SHADER_RESOURCE_TYPE_SAMPLER && strcmp(render_api(), "vulkan")))
         return SHADER_RESOURCE_VARIABLE_TYPE_MUTABLE;
     return SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
 }
@@ -852,6 +884,10 @@ void build(unsigned long long key, const PsoState& s)
         LayoutElement& e = elements[i];
         e.HLSLSemantic = d.SemanticName;
         e.InputIndex = d.SemanticIndex;
+        if (device->GetDeviceInfo().IsVulkanDevice()) // net1133: location = по таблице (как MapHLSLVertexShaderInputs в SPIRVShaderResources.cpp)
+        {
+            e.InputIndex = vk_input_location(d.SemanticName, d.SemanticIndex, e.InputIndex);
+        }
         e.BufferSlot = d.InputSlot;
         e.RelativeOffset = d.AlignedByteOffset == rhi::APPEND_ALIGNED_ELEMENT ? LAYOUT_ELEMENT_AUTO_OFFSET : d.AlignedByteOffset;
         e.Frequency = d.InputSlotClass == rhi::INPUT_PER_INSTANCE_DATA ? INPUT_ELEMENT_FREQUENCY_PER_INSTANCE :
@@ -1078,6 +1114,23 @@ T* bound_one(const BindTable* t, IDeviceContext* ctx, SHADER_TYPE st, int range,
     return nullptr;
 }
 
+// net1145: сэмплер по умолчанию (линейный, clamp) для слотов, которые движок не заполнил (blender не звал r_dx11Sampler):
+// на D3D12 пустой дескриптор терпится, на Vulkan выборка не определена (валидация vkCmdDraw*-None-08114)
+ISampler* default_sampler()
+{
+    static RefCntAutoPtr<ISampler> s = [] {
+        RefCntAutoPtr<ISampler> r;
+        SamplerDesc d;
+        d.Name = "dg: default sampler";
+        d.MinFilter = d.MagFilter = d.MipFilter = FILTER_TYPE_LINEAR;
+        d.AddressU = d.AddressV = d.AddressW = TEXTURE_ADDRESS_CLAMP;
+        if (IRenderDevice* dev = diligent_device())
+            dev->CreateSampler(d, &r);
+        return r;
+    }();
+    return s;
+}
+
 bool bind_resources(PsoEntry& e, IDeviceContext* ctx, IDeviceContext* dctx, const BindTable* table, bool warm_srb)
 {
     const int idx = diligent_context_index(ctx);
@@ -1213,6 +1266,8 @@ bool bind_resources(PsoEntry& e, IDeviceContext* ctx, IDeviceContext* dctx, cons
                 else
                 {
                     ISampler* sm = bound_one<ISampler>(table, ctx, r.stage, 2, reg, from_ctx);
+                    if (!sm && diligent_device()->GetDeviceInfo().IsVulkanDevice())
+                        sm = default_sampler(); // net1145: не заданный движком сэмплер - на Vulkan дескриптор не определён
                     native = sm;
                     d = sm; // net843: таблица держит сам ISampler
                 }
@@ -1316,7 +1371,20 @@ struct TlDraw
     IShaderResourceBinding* last_srb{};
     IBuffer* last_vb{};
     IBuffer* last_ib{};
+    bool no_targets{}; // net1143: после pso_unbind_targets / set_targets без целей - рисовать нечего (Vulkan: вне прохода)
 };
+std::atomic<unsigned> g_no_target_draws{0}; // net1143
+// net1143: на Vulkan вызов рисования без целей - команда вне render pass (валидация vkCmdDraw*-renderpass, поведение не
+// определено); на D3D12 такой вызов просто ничего не пишет. Пропускаем и считаем; первые - в лог с именем PSO
+bool skip_no_targets(TlDraw& tl, const char* what)
+{
+    if (!tl.no_targets || !tl.ctx || !diligent_device()->GetDeviceInfo().IsVulkanDevice())
+        return false;
+    const unsigned n = g_no_target_draws.fetch_add(1, std::memory_order_relaxed);
+    if (n < 8)
+        Msg("~ dg: %s without render targets skipped (pso '%s')", what, tl.last_pso ? tl.last_pso->GetDesc().Name : "?");
+    return true;
+}
 TlDraw& tl_draw()
 {
     static thread_local TlDraw t;
@@ -1673,6 +1741,8 @@ void pso_draw_indexed(IDeviceContext* ctx, unsigned index_count, unsigned start_
     a.BaseVertex = Uint32(base_vertex);
     a.NumInstances = instances;
     a.Flags = DRAW_FLAG_NONE;
+    if (skip_no_targets(tl, "DrawIndexed")) // net1143
+        return;
     const u64 td = t_draw_sample ? frame_census::now_ns() : 0; // net876: Diligent - корневые таблицы, динамические буферы
     dctx->DrawIndexed(a);
     if (td)
@@ -1694,6 +1764,8 @@ void pso_draw(IDeviceContext* ctx, unsigned vertex_count, unsigned start_vertex)
     a.NumVertices = vertex_count;
     a.StartVertexLocation = start_vertex;
     a.Flags = DRAW_FLAG_NONE;
+    if (skip_no_targets(tl, "Draw")) // net1143
+        return;
     dctx->Draw(a);
     ++g_draw_stats.dg_draws;
 }
@@ -1928,8 +2000,32 @@ bool pso_set_targets(IDeviceContext* ctx, ITextureView* const* rt, unsigned coun
         tl.ctx->SetRenderTargets(n, views, ds, target_tm(tl.ctx, views, n, ds)); // net855
         pso_raster_restore(tl.ctx);
     }
+    tl.no_targets = n == 0 && !ds; // net1143
     ++g_extra.targets;
     return true;
+}
+
+// net1144: см. dg_diligent.h
+void ui_bind_target(ITextureView* rt)
+{
+    IDeviceContext* ctx = diligent_context();
+    if (!ctx || !diligent_device()->GetDeviceInfo().IsVulkanDevice())
+        return;
+    state_foreign();
+    TlDraw& tl = tl_draw();
+    tl_context(tl, ctx);
+    TextureRegistry* textures = texture_registry();
+    ITextureView* v = rt && textures ? textures->find_view(rt) : nullptr;
+    RefCntAutoPtr<ITexture> bb;
+    if (!v)
+    {
+        bb.Attach(back_buffer(0));
+        v = bb ? bb->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET) : nullptr;
+    }
+    if (!v)
+        return;
+    ctx->SetRenderTargets(1, &v, nullptr, tm());
+    tl.no_targets = false;
 }
 
 void pso_unbind_targets(IDeviceContext* ctx)
@@ -1949,6 +2045,7 @@ void pso_unbind_targets(IDeviceContext* ctx)
         tl.ctx->SetRenderTargets(0, nullptr, nullptr, target_tm(tl.ctx, nullptr, 0, nullptr)); // net851/855
         pso_raster_restore(tl.ctx);
     }
+    tl.no_targets = true; // net1143
     ++g_extra.targets;
 }
 
@@ -2054,9 +2151,35 @@ void submit_deferred(IDeviceContext* deferred, IDeviceContext* immediate)
 // net848: сброс состояния контекста - InvalidateState Diligent (на D3D11 снимает шейдеры, цели, буферы, ресурсы)
 void context_clear(IDeviceContext* ctx)
 {
+    invalidate_state(ctx);
+}
+
+// net1146: на Vulkan InvalidateState Diligent сбрасывает и текущий буфер команд (VulkanCommandBuffer::Reset) - всё записанное
+// с последнего Flush пропадало (сцена рисовалась в пустоту, оставался интерфейс после последнего сброса); на D3D12 список
+// команд остаётся. Перед сбросом - Flush (immediate-контексты; у отложенного Flush нет)
+void invalidate_state(IDeviceContext* ctx)
+{
     state_foreign(); // net877
-    if (ctx)
-        ctx->InvalidateState();
+    if (!ctx)
+        return;
+    // net1147: на Vulkan сброс Diligent не нужен вовсе: движок после Invalidate ставит цели, PSO и ресурсы заново, а Flush
+    // перед каждым сбросом (net1146) давал десятки vkQueueSubmit за кадр и кадр 1,4 с (rp_sync упирался в r2_wait_timeout)
+    if (diligent_device()->GetDeviceInfo().IsVulkanDevice())
+    {
+        // net1150: -dg_gpu_serial - на стыке проходов дождаться GPU; время - на имя последнего прохода DG (GpuScope)
+        static const bool serial = strstr(Core.Params, "-dg_gpu_serial") != nullptr;
+        if (serial && !ctx->GetDesc().IsDeferred)
+        {
+            extern thread_local const char* tl_gpu_scope;
+            const u64 t0 = frame_census::now_ns();
+            ctx->Flush();
+            ctx->WaitForIdle();
+            frame_census::add_time("dg_gpu_serial", tl_gpu_scope && *tl_gpu_scope ? tl_gpu_scope : "other", frame_census::now_ns() - t0);
+            tl_gpu_scope = "";
+        }
+        return;
+    }
+    ctx->InvalidateState();
 }
 
 // net848: метки GPU - группы отладки Diligent (на D3D11 - ID3DUserDefinedAnnotation, на D3D12/Vulkan - свои)

@@ -58,10 +58,12 @@ protected:
     string64 m_user_name;
     string64 m_user_pass;
     string64 m_session_password;
+    string64 m_sdk_password; // sdkpsw= - для права SDK (net1074)
     string256 m_server_address;
     u32 m_server_port;
     shared_str m_session_name;
     volatile bool m_descr_received;
+    volatile u32 m_rights = 0; // от сервера (MSYS_RIGHTS)
     // Счётчики сообщений для статистики (GNS отдаёт байты и пакеты в секунду,
     // а панель хочет сообщения).
     u32 m_messages_received;
@@ -97,6 +99,11 @@ public:
     virtual ~IPureClient();
 
     bool Connect(pcstr server_name);
+
+    // net1074 (RL1): процесс просит право SDK (ставит xrGame из SdkMode), итог - в GetRights().
+    bool m_want_sdk = false;
+    u32 GetRights() const { return m_rights; }
+    bool HasRight(u32 mask) const { return (m_rights & mask) == mask; }
     void Disconnect();
 
     void net_Syncronize();
@@ -126,6 +133,8 @@ public:
     virtual void OnInvalidPassword() {}
     virtual void OnSessionFull() {}
     virtual void OnConnectRejected() {}
+    // net1074 (RL1): итог от сервера (MSYS_RIGHTS), приходит и при смене на лету.
+    virtual void OnRightsChanged(u32 /*old_rights*/, u32 /*new_rights*/) {}
 
     bool net_HasBandwidth();
     void ClearStatistic();

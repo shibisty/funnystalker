@@ -32,6 +32,7 @@ enum : u32
     NET_SYS_HELLO = 1, // клиент -> сервер, сразу после соединения: кто я
     NET_SYS_DESCR = 2, // сервер -> клиент: описание игры (карта, версия, url)
     NET_SYS_REJECT = 3, // сервер -> клиент: отказ, причина внутри
+    NET_SYS_RIGHTS = 4, // сервер -> клиент: права на сессии (net1074, RL1)
 };
 
 enum : u32
@@ -67,6 +68,21 @@ struct MSYS_HELLO
     char pass[64]; // пароль игрока (pass=), не сессии
     char session_password[64]; // пароль сессии (psw=)
     u32 process_id;
+    u32 flags; // NET_HELLO_WANT_SDK ... (net1074)
+    char sdk_password[64]; // sdkpsw= клиента; сервер сверяет со своим
+};
+
+enum : u32
+{
+    NET_HELLO_WANT_SDK = 1, // процесс запущен с -sdk и просит право SDK
+};
+
+struct MSYS_RIGHTS
+{
+    u32 sign1;
+    u32 sign2;
+    u32 kind; // NET_SYS_RIGHTS
+    u32 rights; // маска netrights::right_*
 };
 
 struct MSYS_DESCR

@@ -947,12 +947,17 @@ void R_dsgraph_structure::build_subspace()
         if (o.spatial_traverse_flags & ISpatial_DB::O_ORDERED) // this should be inside of query functions
         {
             // Exact sorting order (front-to-back)
-            std::sort(lstRenderables.begin(), lstRenderables.end(), [&](ISpatial* s1, ISpatial* s2)
-                {
-                    const float d1 = s1->GetSpatialData().sphere.P.distance_to_sqr(o.view_pos);
-                    const float d2 = s2->GetSpatialData().sphere.P.distance_to_sqr(o.view_pos);
-                    return d1 < d2;
-                });
+            // net1109: ключи (расстояние^2) считаем один раз, а не в каждом сравнении (2 виртуальных вызова + sqrt-free дистанция x N log N)
+            {
+                static thread_local xr_vector<std::pair<float, ISpatial*>> keyed;
+                keyed.clear();
+                keyed.reserve(lstRenderables.size());
+                for (ISpatial* sp : lstRenderables)
+                    keyed.emplace_back(sp->GetSpatialData().sphere.P.distance_to_sqr(o.view_pos), sp);
+                std::sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                for (size_t i = 0; i < keyed.size(); ++i)
+                    lstRenderables[i] = keyed[i].second;
+            }
         }
 
         u32 uID_LTRACK = 0xffffffff;

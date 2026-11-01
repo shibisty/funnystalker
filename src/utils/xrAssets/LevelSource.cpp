@@ -282,6 +282,7 @@ bool parse_geometry(Span file, Geometry& out, std::string& error)
                     break;
                 if (type < 18)
                     b.stride = std::max(b.stride, u32(offset) + decl_type_size[type]);
+                b.elements.push_back({ offset, type, usage, usage_index }); // net1080
                 if (usage == decl_usage_position && usage_index == 0 && type == decl_float3)
                 {
                     b.position_offset = offset;

@@ -72,6 +72,7 @@ public:
     shared_str pass;
 
     Flags flags; // local/host/normal
+    u32 rights = 0; // net1074 (RL1): маска netrights::right_*, решает сервер
     u32 dwTime_LastUpdate;
 
     ip_address m_cAddress;
@@ -175,6 +176,7 @@ protected:
 
     u32 m_max_players;
     string64 m_session_password;
+    string64 m_sdk_password; // sdkpsw=: пароль на право SDK (пусто - только loopback)
     GameDescriptionData m_game_descr;
 
     NET_Compressor net_Compressor;
@@ -208,6 +210,7 @@ protected:
     void net_Thread();
     void net_Pump();
     void net_OnHello(u32 peer, const MSYS_HELLO& hello);
+    void net_SendRights(u32 peer, u32 rights);
     void net_OnPeerLost(u32 peer, pcstr reason);
     void net_Reject(u32 peer, u32 code, pcstr reason);
     static void net_PeerCallback(transport::peer_id peer, transport::peer_event event, const char* reason, void* context);
@@ -266,6 +269,8 @@ public:
     bool GetClientAddress(ClientID ID, ip_address& Address, DWORD* pPort = nullptr);
     //bool DisconnectClient(IClient* C);
     virtual bool DisconnectClient(IClient* C, pcstr Reason);
+    // net1074: выдать/отобрать права на лету (sv_sdk_grant/revoke); клиенту уходит MSYS_RIGHTS.
+    void SetClientRights(IClient* C, u32 rights);
     virtual bool DisconnectAddress(const ip_address& Address, pcstr reason);
     virtual void BanClient(IClient* C, u32 BanTime);
     virtual void BanAddress(const ip_address& Address, u32 BanTime);

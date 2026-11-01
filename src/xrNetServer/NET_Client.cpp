@@ -3,6 +3,7 @@
 #include "NET_Client.h"
 #include "NET_Server.h"
 #include "NET_Messages.h"
+#include "NET_Rights.h"
 #include "NET_Log.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "xrNetServer/transport/transport.h"
@@ -304,6 +305,16 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
             return;
         }
 
+        if (data_size == sizeof(MSYS_RIGHTS) && ((const MSYS_RIGHTS*)data)->kind == NET_SYS_RIGHTS)
+        {
+            const u32 old_rights = m_rights;
+            m_rights = ((const MSYS_RIGHTS*)data)->rights;
+            Msg("* mp: rights from server = 0x%x%s", m_rights, (m_rights & netrights::right_sdk) ? " (sdk)" : "");
+            if (old_rights != m_rights)
+                OnRightsChanged(old_rights, m_rights);
+            return;
+        }
+
         if (data_size == sizeof(MSYS_REJECT) && ((const MSYS_REJECT*)data)->kind == NET_SYS_REJECT)
         {
             const MSYS_REJECT* r = (const MSYS_REJECT*)data;
@@ -348,7 +359,7 @@ IPureClient::IPureClient(CTimer* timer)
       net_Connected(EnmConnectionFails), net_Syncronised(false), net_Disconnected(true), net_Statistic(timer),
       net_Time_LastUpdate(0), net_TimeDelta(0), net_TimeDelta_Calculated(0), net_TimeDelta_User(0)
 {
-    m_user_name[0] = m_user_pass[0] = m_session_password[0] = m_server_address[0] = 0;
+    m_user_name[0] = m_user_pass[0] = m_session_password[0] = m_server_address[0] = m_sdk_password[0] = 0;
     pClNetLog = nullptr; // new INetLog("logs\\net_cl_log.log", timeServer());
 }
 
@@ -418,6 +429,7 @@ bool IPureClient::Connect(pcstr options)
             xr_strcpy(server_name, options);
 
         option_value(options, "psw=", m_session_password, sizeof(m_session_password));
+        option_value(options, "sdkpsw=", m_sdk_password, sizeof(m_sdk_password));
         option_value(options, "name=", m_user_name, sizeof(m_user_name));
         option_value(options, "pass=", m_user_pass, sizeof(m_user_pass));
 
@@ -564,6 +576,8 @@ void IPureClient::net_SendHello()
     xr_strcpy(h.pass, m_user_pass);
     xr_strcpy(h.session_password, m_session_password);
     h.process_id = u32(GetCurrentProcessId());
+    h.flags = m_want_sdk ? NET_HELLO_WANT_SDK : 0;
+    xr_strcpy(h.sdk_password, m_sdk_password);
     m_net->send(m_server_peer, transport::channel::reliable, &h, sizeof(h));
 }
 

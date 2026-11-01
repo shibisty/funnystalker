@@ -74,6 +74,7 @@ void dxImGuiRender::Render(ImDrawData* data)
         // net830: состояние D3D11 меняет Diligent - кэши CBackend сбросить, цели вернуть
         rhi::RTV* rt[4] = {RCache.get_RT(0), RCache.get_RT(1), RCache.get_RT(2), RCache.get_RT(3)};
         rhi::DSV* zb = RCache.get_ZB();
+        dg::ui_bind_target(rt[0]); // net1144
         dg::imgui_render(data);
         RCache.Invalidate();
         for (u32 i = 0; i < 4; ++i)
@@ -226,7 +227,11 @@ void dxRmlRender::ReleaseTexture(u64 t)
     dg::rml_release_texture(t);
     m_engine_textures.erase(t);
 }
-void dxRmlRender::BeginFrame(int w, int h) { dg::rml_begin(w, h); }
+void dxRmlRender::BeginFrame(int w, int h)
+{
+    dg::ui_bind_target(RCache.get_RT(0)); // net1144
+    dg::rml_begin(w, h);
+}
 void dxRmlRender::SetTransform(const float* m) { dg::rml_transform(m); }
 void dxRmlRender::SetScissor(bool on, int x, int y, int w, int h) { dg::rml_scissor(on, x, y, w, h); }
 void dxRmlRender::Draw(u64 g, float tx, float ty, u64 tex) { dg::rml_draw(g, tx, ty, tex); }

@@ -11,6 +11,7 @@ target_sources(xrNetServer PRIVATE
     NET_Client.h
     NET_Common.cpp
     NET_Common.h
+    NET_Rights.h
     NET_Compressor.cpp
     NET_Compressor.h
     NET_Log.cpp

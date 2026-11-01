@@ -60,6 +60,12 @@ namespace xray::render::dg
 // (модуль DG без Diligent не работает; подключения к устройству движка - on_device_created / -dg_native_device - нет)
 // net849: устройство движка - сам IRenderDevice (со ссылкой движка). net861 (G.3 e): адаптер выбирает бэкенд (первый
 // аппаратный в списке Diligent - тот же порядок, что у DXGI EnumAdapters1); у движка объектов DXGI нет
+// net1110 (O2): immediate-контекст отдельной очереди compute (-dg_async, D3D12); nullptr - нет, асинхронные проходы идут в основной очереди
+[[nodiscard]] Diligent::IDeviceContext* async_context();
+// net1112 (O2): синхронизация очередей через IFence (по одному на направление, значения растут). Обе - ставят сигнал в
+// очереди-источнике (с Flush) и ожидание в очереди-приёмнике на GPU, поток не блокируют. false - второй очереди нет
+bool async_gfx_to_compute(); // команды compute после этого вызова видят всё, что графика записала до него
+bool async_compute_to_gfx(); // команды графики после этого вызова видят всё, что compute записала до него
 [[nodiscard]] bool create_device(bool debug, Diligent::IRenderDevice** device, Diligent::IDeviceContext** contexts,
     unsigned deferred);
 // net861: сведения об адаптере устройства (для журнала и CHWCaps); false - устройства нет
@@ -163,6 +169,10 @@ void fence_release(void* fence);
 void imgui_shutdown();
 void imgui_new_frame();
 void imgui_render(ImDrawData* data);
+// net1144: цель интерфейса (ImGui/RmlUi) - явно, без глубины: на Vulkan PSO и привязанные цели сверяются, а цели движка
+// ставятся лениво (ApplyRTandZB перед вызовом движка) - к рисованию интерфейса в контексте могло не быть ни одной.
+// rt - вид движка (rhi::RTV) или nullptr - задний буфер движка
+void ui_bind_target(Diligent::ITextureView* rt);
 void imgui_invalidate(); // сброс устройства: объекты пересоздаются в imgui_new_frame
 
 // net965 (U2, doc/ui_plan.md): новый интерфейс (RmlUi) через Diligent (dg_rml.cpp). Ручки - u64, 0 - нет.

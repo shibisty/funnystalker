@@ -71,6 +71,7 @@ public:
     Fvector2 m_dg_cirrus_offset{0.f, 0.f}; // net565: сдвиг перистых, км в осях полос (по модулю 12 и 4 масштаба)
     ref_texture t_dg_sky; // net537 (DG): таблица вида неба (атмосфера) - s_dg_sky неба
     u32 m_dg_sky_frame{u32(-1)};
+    void dg_sky_early(); // net1116: до фаз кадра, облака на очереди compute
     void dg_sky_dispatch(); // net537: перед небом (phase_combine)
     ref_texture t_dg_epi; // net583: эпиполярные лучи солнца ($user$dg_epi)
     ref_texture t_dg_plight; // net718: свет сетки тумана для частиц ($user$dg_plight)

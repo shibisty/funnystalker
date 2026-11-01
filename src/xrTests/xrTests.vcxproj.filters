@@ -11,6 +11,7 @@
     <ClCompile Include="test_player_context.cpp" />
     <ClCompile Include="test_mp_core.cpp" />
     <ClCompile Include="test_protocol.cpp" />
+    <ClCompile Include="test_net_rights.cpp" />
     <ClCompile Include="test_intent_rules.cpp" />
     <ClCompile Include="test_pda.cpp" />
     <ClCompile Include="test_diag.cpp" />

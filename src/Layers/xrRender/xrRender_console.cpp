@@ -391,6 +391,7 @@ float ps_dg_foliage_trans = 0.6f; // просвет - свет сзади скв
 float ps_dg_foliage_spec = 0.25f; // сила блика и отражения неба
 float ps_dg_foliage_rough = 0.7f; // наименьшая шероховатость
 float ps_dg_foliage_diffuse = 0.85f; // сила диффузного
+float ps_dg_foliage_ao = 0.3f; // net1158: доля экранного AO у листвы (0 - AO на траве и кронах нет, 1 - как у всего)
 int ps_dg_alpha_smooth = 1; // net485: альфа-тест при увеличении - бикубика (0 выкл, 1 вкл, 2 отладка)
 float ps_dg_alpha_ref = 200.f / 255.f; // net485: порог альфа-теста (как def_aref)
 // net486: кожа (лица людей)
@@ -480,6 +481,7 @@ float ps_dg_clouds_thick = 2.5f;
 float ps_dg_clouds_wind = 1.f;
 int ps_dg_clouds_steps = 48;
 float ps_dg_clouds_ambient = 1.f;
+int ps_dg_async_clouds = 0; // net1116: облака на очереди compute (-dg_async), запуск до фаз кадра
 int ps_dg_clouds_res = 1; // net589: по умолчанию полное (2 - для слабых ПК, с рисунком net588)
 float ps_dg_clouds_haze = 40.f;
 float ps_dg_moon_bright = 4.f; // net556: яркость диска луны в небе
@@ -618,6 +620,23 @@ float ps_dg_adapt_bright = 0.6f; // с - к свету (быстро)
 float ps_dg_adapt_dark = 3.f; // с - к темноте (медленно)
 float ps_dg_tonemap_exposure = 1.f;
 int ps_dg_tree_inst = 1; // net471: деревья экземплярами (DG)
+float ps_dg_vg_px = 1.5f; // net1087 (VG3): порог ошибки кластера на экране, пикселей
+int ps_dg_vg_mem = 0; // net1095 (VG5): бюджет пулов страниц запечённой статики, МБ (при загрузке уровня); 0 - всё в памяти
+int ps_dg_vg_pages = 32; // net1095: страниц, начинающих загрузку за кадр
+int ps_dg_vg_log = 0; // net1095: раз в ~5 с строка о подгрузке страниц
+int ps_dg_gi = 0; // net1098 (GI G1): ресурсы SDF-каскадов по level.vg при загрузке уровня (D3D12); 0 - нет
+int ps_dg_gi_cascades = 3; // net1098: число каскадов, воксель каскада = dg_gi_voxel * 2^k
+float ps_dg_gi_voxel = 0.25f; // net1098: самый мелкий воксель, м
+int ps_dg_gi_view = 0; // net1101: отладочный вид SDF (0 выкл, 1 кирпичи, 2 SDF, 3 шаги, 4 сверка с глубиной, 5 излучение кэша, 6 альбедо кэша)
+int ps_dg_gi_diffuse = 0; // net1106 (G5): 0 выкл, 1 отскок света прибавкой, 2 полный свет вместо кадра (отладка), 3 освещённость зондов
+float ps_dg_gi_diffuse_scale = 1.f; // net1106
+int ps_dg_gi_light_split = 1; // net1121
+int ps_dg_gi_spec = 0; // net1107 (G6): 0 выкл, 1 отражения по SDF прибавкой, 2 только отражение вместо кадра (отладка)
+float ps_dg_gi_spec_scale = 1.f; // net1107
+float ps_dg_gi_albedo = 0.35f; // net1105: альбедо ячеек кэша, которых камера ещё не видела
+int ps_dg_gi_debug = 0; // net1099: 1 - статистика построения SDF, 2 - ещё сверка атласа с расчётом на CPU
+int ps_dg_gi_scratch = 256; // net1098: рабочий буфер построения SDF, МБ
+int ps_dg_vg = 0; // net1085 (VG2a): запечённая статика из level.vg - при загрузке уровня; 1 - level.vg, N > 1 - level.vg_e<N>
 int ps_dg_gd = 3; // net882 (GD2): статика основного прохода - multi-draw indirect по геометрии (D3D12/Vulkan); net889: 2 - bindless-материалы (GD2.3); net892: 3 - отбор на GPU по умолчанию
 int ps_dg_gd_hiz_dbg = 0; // net905: разбор Hi-Z в лог
 int ps_dg_gd_lights = 1; // net908: тени источников - статика и деревья отбором на GPU (0 - обход, как было)
@@ -1496,6 +1515,23 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_gbuffer_depth", &ps_dg_gbuffer_depth, 0, 1)); // net468: на лету
     CV.push_back(RenderCVar::I("dg_tree_inst", &ps_dg_tree_inst, 0, 1)); // net471: на лету
     CV.push_back(RenderCVar::I("dg_gd", &ps_dg_gd, 0, 3)); // net882 (GD2): на лету; net889: 2 - bindless; net891: 3 - отбор на GPU
+    CV.push_back(RenderCVar::F("dg_vg_px", &ps_dg_vg_px, 0.05f, 64.f)); // net1087 (VG3): на лету
+    CV.push_back(RenderCVar::I("dg_vg_mem", &ps_dg_vg_mem, 0, 65536)); // net1095 (VG5): при загрузке уровня; 0 - все страницы в памяти
+    CV.push_back(RenderCVar::I("dg_vg_pages", &ps_dg_vg_pages, 1, 1024)); // net1095: на лету
+    CV.push_back(RenderCVar::I("dg_vg_log", &ps_dg_vg_log, 0, 1)); // net1095: на лету
+    CV.push_back(RenderCVar::I("dg_gi", &ps_dg_gi, 0, 1)); // net1098 (GI G1): при загрузке уровня; нужен level.vg
+    CV.push_back(RenderCVar::I("dg_gi_cascades", &ps_dg_gi_cascades, 1, 8)); // net1098: при загрузке уровня
+    CV.push_back(RenderCVar::F("dg_gi_voxel", &ps_dg_gi_voxel, 0.05f, 8.f)); // net1098: при загрузке уровня
+    CV.push_back(RenderCVar::I("dg_gi_scratch", &ps_dg_gi_scratch, 16, 4096)); // net1098: МБ, при загрузке уровня
+    CV.push_back(RenderCVar::I("dg_gi_debug", &ps_dg_gi_debug, 0, 2)); // net1099: при загрузке уровня
+    CV.push_back(RenderCVar::I("dg_gi_view", &ps_dg_gi_view, 0, 6)); // net1101: сразу
+    CV.push_back(RenderCVar::I("dg_gi_diffuse", &ps_dg_gi_diffuse, 0, 3)); // net1106: сразу
+    CV.push_back(RenderCVar::F("dg_gi_diffuse_scale", &ps_dg_gi_diffuse_scale, 0.f, 16.f)); // net1106: сразу
+    CV.push_back(RenderCVar::I("dg_gi_light_split", &ps_dg_gi_light_split, 1, 64)); // net1121: сразу
+    CV.push_back(RenderCVar::I("dg_gi_spec", &ps_dg_gi_spec, 0, 2)); // net1107: сразу
+    CV.push_back(RenderCVar::F("dg_gi_spec_scale", &ps_dg_gi_spec_scale, 0.f, 8.f)); // net1107: сразу
+    CV.push_back(RenderCVar::F("dg_gi_albedo", &ps_dg_gi_albedo, 0.f, 1.f)); // net1105: сразу
+    CV.push_back(RenderCVar::I("dg_vg", &ps_dg_vg, 0, 1000)); // net1085 (VG2a): 0 - выкл; 1 - level.vg; N - level.vg_e<N> (длина ребра, см); при загрузке уровня
     CV.push_back(RenderCVar::I("dg_gd_sun", &ps_dg_gd_sun, 0, 1)); // net896 (GD4): на лету
     CV.push_back(RenderCVar::I("dg_gd_trees", &ps_dg_gd_trees, 0, 1)); // net899 (GD5): при загрузке уровня
     CV.push_back(RenderCVar::I("dg_gd_hiz", &ps_dg_gd_hiz, 0, 1)); // net904: на лету
@@ -1588,12 +1624,13 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_ssr_glossy", &ps_dg_ssr_glossy, 0.f, 1.f)); // net603
     CV.push_back(RenderCVar::I("dg_ssr_hiz", &ps_dg_ssr_hiz, 0, 1)); // net604
     CV.push_back(RenderCVar::F("dg_sun_soft", &ps_dg_sun_soft, 0.f, 20.f)); // net605
-    CV.push_back(RenderCVar::I("dg_foliage", &ps_dg_foliage, 0, 2)); // net484
+    CV.push_back(RenderCVar::I("dg_foliage", &ps_dg_foliage, 0, 7)); // net484; net1157: 3..7 - виды сборки
     CV.push_back(RenderCVar::F("dg_foliage_wrap", &ps_dg_foliage_wrap, 0.f, 1.f)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_trans", &ps_dg_foliage_trans, 0.f, 2.f)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_spec", &ps_dg_foliage_spec, 0.f, 1.f)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_rough", &ps_dg_foliage_rough, 0.f, 1.f)); // net484
     CV.push_back(RenderCVar::F("dg_foliage_diffuse", &ps_dg_foliage_diffuse, 0.f, 2.f)); // net484
+    CV.push_back(RenderCVar::F("dg_foliage_ao", &ps_dg_foliage_ao, 0.f, 1.f)); // net1158
     CV.push_back(RenderCVar::I("dg_alpha_smooth", &ps_dg_alpha_smooth, 0, 2)); // net485
     CV.push_back(RenderCVar::F("dg_alpha_ref", &ps_dg_alpha_ref, 0.2f, 0.95f)); // net485
     CV.push_back(RenderCVar::I("dg_skin", &ps_dg_skin, 0, 2)); // net486
@@ -1688,6 +1725,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_clouds_steps", &ps_dg_clouds_steps, 8, 256));
     CV.push_back(RenderCVar::F("dg_clouds_ambient", &ps_dg_clouds_ambient, 0.f, 4.f));
     CV.push_back(RenderCVar::I("dg_clouds_res", &ps_dg_clouds_res, 1, 4));
+    CV.push_back(RenderCVar::I("dg_async_clouds", &ps_dg_async_clouds, 0, 2)); // net1116
     CV.push_back(RenderCVar::F("dg_clouds_haze", &ps_dg_clouds_haze, 5.f, 200.f));
     CV.push_back(RenderCVar::F("dg_clouds_sun", &ps_dg_clouds_sun, 0.f, 8.f)); // net550
     CV.push_back(RenderCVar::F("dg_clouds_shadow", &ps_dg_clouds_shadow, 0.f, 1.f)); // net558

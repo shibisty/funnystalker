@@ -370,7 +370,7 @@ static class cl_dg_foliage2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_dg_foliage_rough, ps_dg_foliage_diffuse, 0.f, 0.f);
+        cmd_list.set_c(C, ps_dg_foliage_rough, ps_dg_foliage_diffuse, ps_dg_foliage_ao, 0.f); // net1158: z - доля AO у листвы
     }
 } binder_dg_foliage2;
 
@@ -1112,6 +1112,13 @@ void CRender::create()
     o.advancedpp = ps_r2_advanced_pp;
 #if defined(USE_DX11)
     o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
+#   ifdef XR_RENDER_DG
+    if (o.volumetricfog && !strcmp(dg::render_api(), "vulkan")) // net1129: 3DFluid - геометрические шейдеры R4 (Vulkan: потом)
+    {
+        o.volumetricfog = false;
+        Msg("~ dg: volumetric smoke (3DFluid, geometry shaders) is off on Vulkan");
+    }
+#   endif
 #elif defined(USE_OGL)
     // TODO: OGL: temporary disabled, need to fix it
     o.volumetricfog = false;
@@ -1135,6 +1142,13 @@ void CRender::create()
 #if defined(USE_DX11)
     o.tessellation =
         HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
+#ifdef XR_RENDER_DG
+    if (o.tessellation && !strcmp(dg::render_api(), "vulkan"))
+    {
+        o.tessellation = false;
+        Msg("~ dg: tessellation (hull/domain shaders) is off on Vulkan");
+    }
+#endif
     o.support_rt_arrays = true;
 #else
     o.support_rt_arrays = false;

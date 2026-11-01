@@ -135,6 +135,58 @@ set(DILIGENT_SOURCES
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/TextureViewD3D12Impl.cpp"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/TopLevelASD3D12Impl.cpp"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/src/D3D12Loader.cpp"
+    # net1123 (A3.5.4.5, V1): бэкенд Vulkan
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/BottomLevelASVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/BufferViewVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/BufferVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/CommandPoolManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/CommandQueueVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/DearchiverVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/DescriptorPoolManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/DeviceContextVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/DeviceMemoryVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/DeviceObjectArchiveVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/EngineFactoryVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/FenceVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/FramebufferCache.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/FramebufferVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/GenerateMipsVkHelper.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/PipelineLayoutVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/PipelineResourceSignatureVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/PipelineStateCacheVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/PipelineStateVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/QueryManagerVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/QueryVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/RenderDeviceVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/RenderPassCache.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/RenderPassVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/SamplerVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/ShaderBindingTableVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/ShaderResourceBindingVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/ShaderResourceCacheVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/ShaderVariableManagerVk.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/ShaderVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/SwapChainVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/TextureViewVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/TextureVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/TopLevelASVkImpl.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanDynamicHeap.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanTypeConversions.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUploadHeap.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanCommandBuffer.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanCommandBufferPool.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanDebug.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanInstance.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanLogicalDevice.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanMemoryManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanPhysicalDevice.cpp"
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/src/VulkanUtilities/VulkanSyncObjectManager.cpp"
+    "${DILIGENT_ROOT}/Graphics/ShaderTools/src/SPIRVShaderResources.cpp"
+    "${DILIGENT_ROOT}/Graphics/ShaderTools/src/SPIRVUtils.cpp"
+    "${DILIGENT_ROOT}/ThirdParty/SPIRV-Cross/spirv_cross.cpp"
+    "${DILIGENT_ROOT}/ThirdParty/SPIRV-Cross/spirv_parser.cpp"
+    "${DILIGENT_ROOT}/ThirdParty/SPIRV-Cross/spirv_cross_parsed_ir.cpp"
+    "${DILIGENT_ROOT}/ThirdParty/SPIRV-Cross/spirv_cfg.cpp"
 )
 add_library(xrDiligent STATIC ${DILIGENT_SOURCES})
 target_include_directories(xrDiligent
@@ -153,6 +205,7 @@ target_include_directories(xrDiligent
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3DBase/include"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D11/interface"
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineD3D12/interface" # net852
+    "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/interface" # net1123
     "${DILIGENT_ROOT}/Graphics/GraphicsEngineNextGenBase/include"
     "${DILIGENT_ROOT}/ThirdParty/DirectXShaderCompiler"
     PRIVATE
@@ -161,12 +214,19 @@ target_include_directories(xrDiligent
 target_compile_definitions(xrDiligent
     PUBLIC
     PLATFORM_WIN32=1 D3D11_SUPPORTED=1 D3D12_SUPPORTED=1 GL_SUPPORTED=0 GLES_SUPPORTED=0
-    VULKAN_SUPPORTED=0 METAL_SUPPORTED=0 WEBGPU_SUPPORTED=0
+    VULKAN_SUPPORTED=1 METAL_SUPPORTED=0 WEBGPU_SUPPORTED=0
     PRIVATE
     NOMINMAX
 )
 # net419 (правка сборки): свой pch.h у Common и GraphicsEngineD3D11 - include только их исходникам
 foreach(src ${DILIGENT_SOURCES})
+    if(src MATCHES "/GraphicsEngineVulkan/src/|/ShaderTools/src/SPIRV|/SPIRV-Cross/") # net1123
+        set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+            "${DILIGENT_ROOT}/Graphics/GraphicsEngineVulkan/include" "${DILIGENT_ROOT}/ThirdParty/Vulkan-Headers/include"
+            "${DILIGENT_ROOT}/ThirdParty/volk" "${DILIGENT_ROOT}/ThirdParty/SPIRV-Headers/include" "${DILIGENT_ROOT}/ThirdParty/SPIRV-Cross")
+        set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS VK_USE_PLATFORM_WIN32_KHR=1 DILIGENT_USE_VOLK=1 DILIGENT_NO_GLSLANG=1 DILIGENT_NO_HLSL=1
+            SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross)
+    endif()
     if(src MATCHES "/Common/src/")
         set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES "${DILIGENT_ROOT}/Common/include")
     elseif(src MATCHES "/GraphicsEngineD3D11/src/")

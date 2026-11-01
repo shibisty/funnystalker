@@ -529,6 +529,7 @@ void CConsole::Show()
         return;
     }
     bVisible = true;
+    SyncCfgFromDisk(); // net1086: правка user.ltx рукой - подхватить при открытии консоли
 
     m_edit_string[0] = '\0';
     reset_cmd_history_idx();
@@ -580,6 +581,99 @@ void CConsole::SelectCommand()
 }
 
 void CConsole::Execute(pcstr cmd) { ExecuteCommand(cmd, false); }
+
+// net1086: см. XR_IOConsole.h (CfgSnapshot)
+namespace
+{
+bool cfg_file_path(string_path& out, pcstr name)
+{
+    xr_strcpy(out, name);
+    if (xr_strlen(out) <= 2 || out[1] != ':')
+        FS.update_path(out, "$app_data_root$", out);
+    if (strext(out))
+        *strext(out) = 0;
+    xr_strcat(out, ".ltx");
+    return true;
+}
+
+bool cfg_read_text(pcstr path, xr_string& text)
+{
+    text.clear();
+    FILE* f = fopen(path, "rb");
+    if (!f)
+        return false;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+        text.append(buf, n);
+    fclose(f);
+    return true;
+}
+
+// строка настройки -> (имя, строка); пустые и комментарии пропускаются
+void cfg_lines(const xr_string& text, xr_map<xr_string, xr_string>& out)
+{
+    size_t p = 0;
+    while (p < text.size())
+    {
+        size_t e = text.find('\n', p);
+        if (e == xr_string::npos)
+            e = text.size();
+        xr_string line = text.substr(p, e - p);
+        p = e + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
+            line.pop_back();
+        size_t b = 0;
+        while (b < line.size() && (line[b] == ' ' || line[b] == '\t'))
+            ++b;
+        line.erase(0, b);
+        if (line.empty() || line[0] == ';' || line[0] == '/')
+            continue;
+        const size_t sp = line.find_first_of(" \t");
+        out[line.substr(0, sp)] = line;
+    }
+}
+} // namespace
+
+void CConsole::TakeCfgSnapshot()
+{
+    string_path path;
+    cfg_file_path(path, ConfigFile);
+    if (!cfg_read_text(path, CfgSnapshot))
+        CfgSnapshot.clear();
+}
+
+void CConsole::SyncCfgFromDisk()
+{
+    string_path path;
+    cfg_file_path(path, ConfigFile);
+    xr_string now;
+    if (CfgSnapshot.empty()) // снимка нет (файл на старте не грузили) - отправная точка, ничего не применяем
+    {
+        TakeCfgSnapshot();
+        return;
+    }
+    if (!cfg_read_text(path, now) || now == CfgSnapshot)
+        return;
+    xr_map<xr_string, xr_string> before, after;
+    cfg_lines(CfgSnapshot, before);
+    cfg_lines(now, after);
+    CfgSnapshot = now; // раньше выполнения: команды могут сами вызвать cfg_save
+    u32 applied = 0;
+    for (const auto& [name, line] : after)
+    {
+        const auto it = before.find(name);
+        if (it != before.end() && it->second == line)
+            continue;
+        if (name == "cfg_save" || name == "cfg_load" || name == "start" || name == "quit")
+            continue; // не настройки
+        Msg("* [cfg] %s changed outside the game: %s", ConfigFile, line.c_str());
+        Execute(line.c_str());
+        ++applied;
+    }
+    if (applied)
+        Msg("* [cfg] %u setting(s) from %s applied (take effect as when typed in the console)", applied, ConfigFile);
+}
 void CConsole::ExecuteScript(pcstr str)
 {
     u32 str_size = xr_strlen(str);

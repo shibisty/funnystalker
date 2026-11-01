@@ -1528,6 +1528,10 @@ void CRender::Render()
         Target->u_setrt(RCache, RHost().Frame().dwWidth, RHost().Frame().dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
         return;
     }
+#ifdef XR_RENDER_DG
+    VgStreamFrame(); // net1096 (VG5): страницы запечённой статики - в самом начале кадра, до отбора GD3/GD4 и записи теневых списков
+    GiFrame(); // net1099 (GI G2a)
+#endif
 
     if (m_bFirstFrameAfterReset)
     {
@@ -1597,6 +1601,13 @@ void CRender::Render()
     {
         Details->dg_ground_h_frame(); // net1053: карта высот земли для луж (один раз на уровень)
         Details->dg_gpu_generate();
+        RCache.Invalidate();
+    }
+#endif
+#ifdef XR_RENDER_DG
+    if (Target && !(!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering()))
+    {
+        Target->dg_sky_early(); // net1116: небо и облака на очереди compute до G-буфера (dg_async_clouds)
         RCache.Invalidate();
     }
 #endif

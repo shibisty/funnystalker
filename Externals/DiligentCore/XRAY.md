@@ -89,3 +89,7 @@ DiligentCore (glslang, SPIRV-*, Vulkan-Headers, volk, xxHash, googletest) не �
 * **net867 — максимум модели шейдеров D3D12 6.8/6.9.** `RenderDeviceD3D12Impl` спрашивал `D3D12_FEATURE_SHADER_MODEL`
   начиная с 6.7 - у устройства 6.8 Diligent видел 6.7 и урезал запрошенную модель. Добавлены 0x69 и 0x68. Файл:
   `Graphics/GraphicsEngineD3D12/src/RenderDeviceD3D12Impl.cpp`.
+
+## net1123 (A3.5.4.5, V1): Vulkan
+
+Из тега v2.5.6 без изменений: `Graphics/GraphicsEngineVulkan`; `ThirdParty/Vulkan-Headers` (include), `ThirdParty/volk` (volk.h/volk.c/CMake), `ThirdParty/SPIRV-Headers` (include), `ThirdParty/SPIRV-Cross` (исходники и заголовки ядра, cpp для сборки: spirv_cross, spirv_parser, spirv_cross_parsed_ir, spirv_cfg). Не взяты: glslang, SPIRV-Tools (сборка с `DILIGENT_NO_GLSLANG=1`, `DILIGENT_NO_HLSL=1`). Во время работы Vulkan нужен `spv_dxcompiler.dll` (DXC со SPIR-V, из Vulkan SDK).

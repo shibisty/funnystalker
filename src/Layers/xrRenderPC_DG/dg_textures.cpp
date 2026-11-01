@@ -307,6 +307,11 @@ Diligent::ITextureView* TextureRegistry::create_view(Diligent::ITexture* texture
         RESOURCE_DIM_TEX_1D_ARRAY, RESOURCE_DIM_TEX_2D, RESOURCE_DIM_TEX_2D_ARRAY, RESOURCE_DIM_TEX_3D,
         RESOURCE_DIM_TEX_CUBE, RESOURCE_DIM_TEX_CUBE_ARRAY};
     vd.TextureDim = dims[(v.dimension >= 0 && v.dimension <= 7) ? v.dimension : 0];
+    // net1145: SRV одного среза массива (srv_per_slice: каскады теней солнца, s_smap в шейдере - Texture2D) - на Vulkan
+    // вид обязан быть 2D, иначе выборка не определена (тени нулевые, сцена тёмная); D3D терпел массив из одного среза
+    if (vd.ViewType == TEXTURE_VIEW_SHADER_RESOURCE && vd.TextureDim == RESOURCE_DIM_TEX_2D_ARRAY && v.slices == 1 &&
+        texture->GetDesc().ArraySize > 1 && m->device && m->device->GetDeviceInfo().IsVulkanDevice())
+        vd.TextureDim = RESOURCE_DIM_TEX_2D;
     vd.Format = format;
     vd.MostDetailedMip = v.first_mip;
     vd.NumMipLevels = v.mips;

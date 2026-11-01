@@ -137,6 +137,7 @@ CLevel::CLevel()
 #endif
 {
     mp::diag::on_level_create(); // net194: каналы -mp_diag, сторож зависаний
+    m_want_sdk = SdkMode; // net1074 (RL1): SDK-процесс просит право SDK у сервера
 
     // net161: новый уровень - прогрев голосов снова разрешён (стоп-кран
     // поднимает ~CLevel и оставляет поднятым до этой строки).
@@ -653,9 +654,12 @@ void CLevel::MakeReconnect()
     }
 }
 
+extern void sdk_observe_tick(); // net1074 (console/console_commands_net.cpp)
+
 void CLevel::OnFrame()
 {
     ZoneScoped;
+    sdk_observe_tick();
     alife_online_prefetch::update(); // net918 (RS2): заказы прогрева от A-Life - на главном потоке
 
 #ifdef DEBUG

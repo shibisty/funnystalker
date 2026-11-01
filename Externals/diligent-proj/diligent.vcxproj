@@ -34,8 +34,8 @@
   </ImportGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>..\DiligentCore\Primitives\interface;..\DiligentCore\Platforms\interface;..\DiligentCore\Platforms\Basic\interface;..\DiligentCore\Platforms\Win32\interface;..\DiligentCore\Common\interface;..\DiligentCore\Graphics\GraphicsEngine\interface;..\DiligentCore\Graphics\GraphicsEngine\include;..\DiligentCore\Graphics\GraphicsAccessories\interface;..\DiligentCore\Graphics\ShaderTools\include;..\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;..\DiligentCore\Graphics\GraphicsEngineD3DBase\include;..\DiligentCore\Graphics\GraphicsEngineD3D11\interface;..\DiligentCore\Graphics\GraphicsEngineD3D12\interface;..\DiligentCore\Graphics\GraphicsEngineNextGenBase\include;..\DiligentCore\ThirdParty\DirectXShaderCompiler;..\DiligentCore\Graphics\GraphicsTools\interface;generated;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\DiligentCore\Primitives\interface;..\DiligentCore\Platforms\interface;..\DiligentCore\Platforms\Basic\interface;..\DiligentCore\Platforms\Win32\interface;..\DiligentCore\Common\interface;..\DiligentCore\Graphics\GraphicsEngine\interface;..\DiligentCore\Graphics\GraphicsEngine\include;..\DiligentCore\Graphics\GraphicsAccessories\interface;..\DiligentCore\Graphics\ShaderTools\include;..\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;..\DiligentCore\Graphics\GraphicsEngineD3DBase\include;..\DiligentCore\Graphics\GraphicsEngineD3D11\interface;..\DiligentCore\Graphics\GraphicsEngineD3D12\interface;..\DiligentCore\Graphics\GraphicsEngineVulkan\interface;..\DiligentCore\Graphics\GraphicsEngineNextGenBase\include;..\DiligentCore\ThirdParty\DirectXShaderCompiler;..\DiligentCore\Graphics\GraphicsTools\interface;generated;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=1;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -376,6 +376,211 @@
   </ItemGroup>
   <ItemGroup>
     <!-- net852: шейдеры GenerateMips бэкенда D3D12 (cs_5_0, переменная g_p<имя>) -->
+    <!-- net1123 (A3.5.4.5, V1): бэкенд Vulkan (GraphicsEngineVulkan, volk - заголовочный режим, SPIRV-Cross core, SPIR-V части ShaderTools). Без glslang и SPIRV-Tools: HLSL только через DXC (spv_dxcompiler.dll). -->
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\BottomLevelASVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\BufferViewVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\BufferVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\CommandPoolManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\CommandQueueVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\DearchiverVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\DescriptorPoolManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\DeviceContextVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\DeviceMemoryVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\DeviceObjectArchiveVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\EngineFactoryVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\FenceVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\FramebufferCache.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\FramebufferVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\GenerateMipsVkHelper.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\PipelineLayoutVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\PipelineResourceSignatureVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\PipelineStateCacheVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\PipelineStateVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\QueryManagerVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\QueryVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\RenderDeviceVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\RenderPassCache.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\RenderPassVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\SamplerVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\ShaderBindingTableVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\ShaderResourceBindingVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\ShaderResourceCacheVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\ShaderVariableManagerVk.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\ShaderVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\SwapChainVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\TextureViewVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\TextureVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\TopLevelASVkImpl.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanDynamicHeap.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanTypeConversions.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUploadHeap.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanCommandBuffer.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanCommandBufferPool.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanDebug.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanInstance.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanLogicalDevice.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanMemoryManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanPhysicalDevice.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\GraphicsEngineVulkan\src\VulkanUtilities\VulkanSyncObjectManager.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\ShaderTools\src\SPIRVShaderResources.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\Graphics\ShaderTools\src\SPIRVUtils.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\ThirdParty\SPIRV-Cross\spirv_cross.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\ThirdParty\SPIRV-Cross\spirv_parser.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\ThirdParty\SPIRV-Cross\spirv_cross_parsed_ir.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\DiligentCore\ThirdParty\SPIRV-Cross\spirv_cfg.cpp">
+      <AdditionalIncludeDirectories>..\DiligentCore\Graphics\GraphicsEngineVulkan\include;..\DiligentCore\ThirdParty\Vulkan-Headers\include;..\DiligentCore\ThirdParty\volk;..\DiligentCore\ThirdParty\SPIRV-Headers\include;..\DiligentCore\ThirdParty\SPIRV-Cross;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>VK_USE_PLATFORM_WIN32_KHR=1;DILIGENT_USE_VOLK=1;DILIGENT_NO_GLSLANG=1;DILIGENT_NO_HLSL=1;SPIRV_CROSS_NAMESPACE_OVERRIDE=diligent_spirv_cross;DILIGENT_SPIRV_CROSS_NAMESPACE=diligent_spirv_cross;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <FxCompile Include="..\DiligentCore\Graphics\GraphicsEngineD3D12\shaders\GenerateMips\GenerateMipsGammaCS.hlsl">
       <ShaderType>Compute</ShaderType>
       <ShaderModel>5.0</ShaderModel>

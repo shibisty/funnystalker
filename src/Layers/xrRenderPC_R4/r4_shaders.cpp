@@ -643,7 +643,9 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         static string32 dirs[2];
         const unsigned sm = dg::shader_tier().sm ? dg::shader_tier().sm : 0x60;
         string32& dir = dirs[RImplementation.pipeline_new() ? 0 : 1];
-        xr_sprintf(dir, "%s_dxc%x" DELIMITER, RImplementation.pipeline_new() ? "dg" : "r3", sm);
+        // net1127: Vulkan - SPIR-V, свой кэш (spv), не DXIL
+        xr_sprintf(dir, "%s_%s%x" DELIMITER, RImplementation.pipeline_new() ? "dg" : "r3",
+            !strcmp(dg::render_api(), "vulkan") ? "spv" : "dxc", sm);
         renderer = dir;
     }
 #endif
@@ -723,7 +725,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
                 dxc_read_include, nullptr, Flags, &code, errors, dx9compatibility);
         // net1007: DXC не собрал (старый синтаксис исходников R3 - texture2D, эффекты) - повтор через fxc, а не вылет
         // (классический конвейер r_pipeline 0 на SSAO HBAO); в лог - обе причины
-        if (!ok && dxc)
+        if (!ok && dxc && strcmp(dg::render_api(), "vulkan")) // net1127: на Vulkan fxc (DXBC) не подходит
         {
             const char* e = strstr(errors.c_str(), "error");
             Msg("! dg: DXC compile failed %s: %.400s - retry with fxc", file_name, e ? e : errors.c_str());

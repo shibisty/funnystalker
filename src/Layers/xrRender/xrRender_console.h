@@ -219,6 +219,23 @@ extern ECORE_API int ps_dg_taa_pass; // net457
 extern ECORE_API int ps_dg_gbuffer; // net467
 extern ECORE_API int ps_dg_gbuffer_depth; // net468
 extern ECORE_API int ps_dg_tree_inst; // net471
+extern ECORE_API int ps_dg_vg; // net1085
+extern ECORE_API float ps_dg_vg_px; // net1087
+extern ECORE_API int ps_dg_vg_mem; // net1095 (VG5)
+extern ECORE_API int ps_dg_vg_pages;
+extern ECORE_API int ps_dg_vg_log;
+extern ECORE_API int ps_dg_gi; // net1098 (GI G1)
+extern ECORE_API int ps_dg_gi_cascades;
+extern ECORE_API float ps_dg_gi_voxel;
+extern ECORE_API int ps_dg_gi_scratch;
+extern ECORE_API int ps_dg_gi_debug; // net1099
+extern ECORE_API int ps_dg_gi_view; // net1101
+extern ECORE_API float ps_dg_gi_albedo; // net1105
+extern ECORE_API int ps_dg_gi_diffuse; // net1106
+extern ECORE_API int ps_dg_gi_spec; // net1107
+extern ECORE_API float ps_dg_gi_spec_scale; // net1107
+extern ECORE_API float ps_dg_gi_diffuse_scale; // net1106
+extern ECORE_API int ps_dg_gi_light_split; // net1121
 extern ECORE_API int ps_dg_gd; // net882
 extern ECORE_API int ps_dg_gd_sun; // net896
 extern ECORE_API int ps_dg_gd_trees; // net899
@@ -243,7 +260,7 @@ extern ECORE_API int ps_dg_ssr_hiz; // net604
 extern ECORE_API float ps_dg_sun_soft; // net605
 extern ECORE_API int ps_dg_foliage; // net484
 extern ECORE_API float ps_dg_foliage_wrap, ps_dg_foliage_trans, ps_dg_foliage_spec, ps_dg_foliage_rough,
-    ps_dg_foliage_diffuse; // net484
+    ps_dg_foliage_diffuse, ps_dg_foliage_ao; // net484; net1158
 extern ECORE_API int ps_dg_alpha_smooth; // net485
 extern ECORE_API float ps_dg_alpha_ref; // net485
 extern ECORE_API int ps_dg_skin; // net486
@@ -297,7 +314,7 @@ extern ECORE_API float ps_dg_sky_glow; // net543
 extern ECORE_API float ps_dg_sky_ambient; // net546
 extern ECORE_API float ps_dg_clouds, ps_dg_clouds_cover, ps_dg_clouds_type, ps_dg_clouds_density; // net549
 extern ECORE_API float ps_dg_clouds_bottom, ps_dg_clouds_thick, ps_dg_clouds_wind, ps_dg_clouds_ambient, ps_dg_clouds_haze;
-extern ECORE_API int ps_dg_clouds_steps, ps_dg_clouds_res;
+extern ECORE_API int ps_dg_clouds_steps, ps_dg_clouds_res, ps_dg_async_clouds; // net1116
 extern ECORE_API float ps_dg_clouds_sun; // net550
 extern ECORE_API float ps_dg_clouds_shadow, ps_dg_clouds_shadow_size, g_dg_cshadow[12]; // net558
 extern ECORE_API int ps_dg_clouds_env; // net560

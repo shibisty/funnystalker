@@ -836,7 +836,28 @@ void SPIRVShaderResources::MapHLSLVertexShaderInputs(std::vector<uint32_t>& SPIR
 
         if (*p != 0)
         {
-            LOG_ERROR_MESSAGE("Unable to map semantic '", Input.Semantic, "' to input location: semantics must have '", Prefix, "x' format.");
+            // X-Ray (net1133): стандартные семантики D3D - фиксированная таблица (та же в dg_pso.cpp: xray_vk_input_location)
+            static const struct { const char* name; uint32_t base; uint32_t count; } Table[] =
+                {{"POSITIONT", 0, 1}, {"POSITION", 0, 4}, {"NORMAL", 4, 2}, {"TANGENT", 6, 1}, {"BINORMAL", 7, 1}, {"COLOR", 8, 2}, {"TEXCOORD", 10, 12},
+                 {"BLENDINDICES", 22, 1}, {"BLENDWEIGHT", 23, 1}, {"PSIZE", 24, 1}, {"FOG", 25, 1}};
+            std::string Name = Input.Semantic;
+            size_t      Len  = Name.size();
+            while (Len > 0 && Name[Len - 1] >= '0' && Name[Len - 1] <= '9')
+                --Len;
+            const uint32_t Idx = Len < Name.size() ? static_cast<uint32_t>(atoi(Name.c_str() + Len)) : 0;
+            Name.resize(Len);
+            for (auto& c : Name)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            bool Mapped = false;
+            for (const auto& t : Table)
+                if (Name == t.name && Idx < t.count)
+                {
+                    SPIRV[Input.LocationDecorationOffset] = t.base + Idx;
+                    Mapped = true;
+                    break;
+                }
+            if (!Mapped)
+                LOG_ERROR_MESSAGE("Unable to map semantic '", Input.Semantic, "' to input location: semantics must have '", Prefix, "x' format or be a standard D3D semantic.");
             continue;
         }
 

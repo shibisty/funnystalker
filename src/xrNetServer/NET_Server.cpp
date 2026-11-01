@@ -3,6 +3,7 @@
 #include "NET_Server.h"
 #include <functional>
 #include "NET_Messages.h"
+#include "NET_Rights.h"
 #include "NET_Log.h"
 #include "NET_Ports.h" // net175: порты - свои, не GameSpy
 #include "xrCore/buffer_vector.h"
@@ -260,6 +261,7 @@ IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated
     m_net_thread_alive = false;
     m_max_players = 32;
     m_session_password[0] = 0;
+    m_sdk_password[0] = 0;
     ZeroMemory(&m_game_descr, sizeof(m_game_descr));
     pSvNetLog = nullptr; // new INetLog("logs//net_sv_log.log", TimeGlobal(device_timer));
 #ifdef DEBUG
@@ -317,6 +319,7 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
 
     string64 tmp;
     option_value(options, "psw=", m_session_password, sizeof(m_session_password));
+    option_value(options, "sdkpsw=", m_sdk_password, sizeof(m_sdk_password));
 
     option_value(options, "maxplayers=", tmp, sizeof(tmp));
     m_max_players = tmp[0] ? u32(atol(tmp)) : 0;
@@ -580,7 +583,41 @@ void IPureServer::net_OnHello(u32 peer, const MSYS_HELLO& hello)
     cl_data.process_id = xrpid_t(hello.process_id);
     cl_data.clientID.set(peer);
 
+    // net1074 (RL1): право SDK. Сообщение уходит до new_client, чтобы клиент знал
+    // свои права к моменту первых игровых пакетов.
+    const bool want_sdk = (hello.flags & NET_HELLO_WANT_SDK) != 0;
+    const bool loopback = HAddr.m_data.a1 == 127;
+    const netrights::SdkGrant grant =
+        netrights::decide_sdk_grant(want_sdk, m_sdk_password, hello.sdk_password, loopback, false);
+    const u32 rights = netrights::granted(grant) ? netrights::right_sdk : netrights::right_none;
+    if (want_sdk || rights)
+        Msg("* mp: client '%s' (0x%08x, %s) sdk right: %s (%s)", hello.name, peer, HAddr.to_string().c_str(),
+            rights ? "granted" : "denied", netrights::reason(grant));
+    net_SendRights(peer, rights);
+
     new_client(&cl_data);
+    if (IClient* C = GetClientByID(ID))
+        C->rights = rights;
+}
+
+void IPureServer::net_SendRights(u32 peer, u32 rights)
+{
+    MSYS_RIGHTS r;
+    ZeroMemory(&r, sizeof(r));
+    r.sign1 = NET_SYS_SIGN1;
+    r.sign2 = NET_SYS_SIGN2;
+    r.kind = NET_SYS_RIGHTS;
+    r.rights = rights;
+    m_net->send(peer, transport::channel::reliable, &r, sizeof(r));
+}
+
+void IPureServer::SetClientRights(IClient* C, u32 rights)
+{
+    if (!C)
+        return;
+    C->rights = rights;
+    net_SendRights(C->ID.value(), rights);
+    Msg("* mp: client '%s' (0x%08x) rights = 0x%x", C->name.c_str(), C->ID.value(), rights);
 }
 
 void IPureServer::net_OnPeerLost(u32 peer, pcstr reason)

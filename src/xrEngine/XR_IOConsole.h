@@ -120,6 +120,14 @@ public:
     // сохранении пишутся как были - иначе R4 стирал все настройки DG и DG шёл с умолчаниями
     xr_map<xr_string, xr_string> UnknownCfgLines;
 
+    // net1086: user.ltx - единственный источник значений: правка файла рукой не затирается при cfg_save (выход, закрытие
+    // консоли). Снимок - содержимое файла, каким его знает движок (после загрузки на старте или своей записи);
+    // SyncCfgFromDisk применяет строки, изменённые или добавленные в файле после снимка (как введённые в консоли:
+    // значение проверяет сама команда), и обновляет снимок
+    xr_string CfgSnapshot;
+    void TakeCfgSnapshot();
+    void SyncCfgFromDisk();
+
     void AddCommand(IConsole_Command* cc);
     void RemoveCommand(IConsole_Command* cc);
 

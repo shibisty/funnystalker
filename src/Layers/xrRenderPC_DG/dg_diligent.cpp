@@ -128,6 +128,7 @@ static_assert(xray::render::rhi::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPEL
 #include <d3d12sdklayers.h>
 #pragma comment(lib, "version.lib") // net870: версия D3D12Core.dll в отчёте
 #include "EngineFactoryD3D12.h"
+#include "EngineFactoryVk.h" // net1125 (A3.5.4.5 V2): бэкенд Vulkan
 #include "RenderDeviceD3D12.h"
 #include "SwapChainD3D12.h"
 #include "RefCntAutoPtr.hpp"
@@ -164,6 +165,8 @@ std::mutex g_fences_lock;
 // net848: контексты движка - сами контексты Diligent: 0 - немедленный, дальше отложенные (без ссылок - их держат
 // g_context / g_deferred)
 std::vector<Diligent::IDeviceContext*> g_ctx_list;
+Diligent::RefCntAutoPtr<Diligent::IDeviceContext> g_async; // net1110 (O2): immediate-контекст очереди compute (-dg_async), нет - nullptr
+bool g_async_want = false;
 // net816 (A3.5.2.5): сэмплеры Diligent - для SRB (их десятки, движок держит их до конца устройства)
 u64 g_frames{};
 std::unique_ptr<BufferRegistry> g_buffers; // net422
@@ -254,10 +257,9 @@ const char* requested_api()
         return "d3d11";
     if (!strncmp(p, "d3d12", 5)) // net852 (A3.5.4.4c)
         return "d3d12";
-    if (!strncmp(p, "vulkan", 6) || !strncmp(p, "vk", 2))
-        Msg("~ dg: -r_api %.6s is not available yet (A3.5.4.5) - using d3d12", p);
-    else
-        Msg("~ dg: -r_api %.8s is unknown - using d3d12", p);
+    if (!strncmp(p, "vulkan", 6) || !strncmp(p, "vk", 2)) // net1125 (A3.5.4.5 V2)
+        return "vulkan";
+    Msg("~ dg: -r_api %.8s is unknown - using d3d12", p);
     return "d3d12";
 }
 
@@ -374,6 +376,20 @@ void tier_setup(ID3D12Device* d)
     Msg("* dg: shader tier - SM %u.%u (device %u.%u)%s; wave ops %d, fp16 %d, int64 %d, bindless %d", sm >> 4, sm & 0xF,
         g_sm_max >> 4, g_sm_max & 0xF, strstr(Core.Params, "-dg_sm ") ? " (-dg_sm)" : "", int(g_tier.wave),
         int(g_tier.fp16), int(g_tier.int64), int(g_tier.bindless));
+}
+} // namespace
+
+// net1127 (A3.5.4.5 V3): ступень шейдеров Vulkan - пока минимальная (SM 6.0 как база DXC, без волн/fp16/int64/bindless): сначала
+// собрать все шейдеры, возможности - потом по таблице устройства
+namespace
+{
+void tier_setup_vk()
+{
+    g_tier = {};
+    g_tier.sm = 0x60;
+    g_tier_macros = {{"DG_SM", "60"}, {"DG_WAVE", "0"}, {"DG_FP16", "0"}, {"DG_INT64", "0"}, {"DG_BINDLESS", "0"},
+        {"DG_VULKAN", "1"}};
+    Msg("* dg: shader tier (Vulkan) - SM 6.0 base (DXC -> SPIR-V), wave/fp16/int64/bindless off");
 }
 } // namespace
 
@@ -506,6 +522,113 @@ void common_info(CI& ci, bool debug, unsigned count)
 }
 } // namespace
 
+namespace
+{
+// net1125 (A3.5.4.5, V2): устройство Vulkan. Очереди -dg_async - те же, что у D3D12: ищем отдельную очередь compute.
+// Шейдеры движка пока не собираются (V3): без них игра до рисования не дойдёт - проверяется создание устройства,
+// адаптер, очереди, цепочка обмена
+bool create_vulkan(bool debug, unsigned count, Diligent::IRenderDevice*& dev, std::vector<Diligent::IDeviceContext*>& ctxs)
+{
+    Diligent::IEngineFactoryVk* factory = Diligent::GetEngineFactoryVk();
+    if (!factory)
+    {
+        Msg("! dg: no Diligent Vulkan engine factory");
+        return false;
+    }
+    factory->SetMessageCallback(on_message);
+    Diligent::EngineVkCreateInfo ci;
+    common_info(ci, debug, count);
+    ci.GraphicsAPIVersion = Diligent::Version{1, 3}; // Vulkan 1.3 (H, ступень A)
+    // net1135: динамическая куча Vulkan (8 МБ по умолчанию) кончалась за кадр - константы и потоковые вершины движка
+    ci.DynamicHeapSize = 256u << 20;
+    // net1136: пулы запросов Vulkan - как у D3D12 (net854): метки времени переписи кадра и окклюзия движка
+    ci.QueryPoolSizes[Diligent::QUERY_TYPE_OCCLUSION] = 4096;
+    ci.QueryPoolSizes[Diligent::QUERY_TYPE_BINARY_OCCLUSION] = 1024;
+    ci.QueryPoolSizes[Diligent::QUERY_TYPE_TIMESTAMP] = 8192;
+    ci.QueryPoolSizes[Diligent::QUERY_TYPE_DURATION] = 1024;
+    ci.AdapterId = pick_adapter(factory, ci.GraphicsAPIVersion);
+    Diligent::ImmediateContextCreateInfo ictx[2];
+    // net1141: вторая очередь на Vulkan - шаг V4 (слои изображений между очередями не учитываются: задний буфер
+    // оставался UNDEFINED, сцена чёрная); до него -dg_async на Vulkan не действует
+    if (strstr(Core.Params, "-dg_async"))
+        Msg("~ dg: -dg_async is ignored on Vulkan until V4 (queue layout tracking)");
+    if (false)
+    {
+        Diligent::Uint32 an = 0;
+        factory->EnumerateAdapters(ci.GraphicsAPIVersion, an, nullptr);
+        std::vector<Diligent::GraphicsAdapterInfo> ainfos(an);
+        if (an)
+            factory->EnumerateAdapters(ci.GraphicsAPIVersion, an, ainfos.data());
+        int cq = -1;
+        if (ci.AdapterId < an)
+        {
+            const Diligent::GraphicsAdapterInfo& a = ainfos[ci.AdapterId];
+            for (Diligent::Uint32 q = 0; q < a.NumQueues; ++q)
+                if ((a.Queues[q].QueueType & Diligent::COMMAND_QUEUE_TYPE_PRIMARY_MASK) == Diligent::COMMAND_QUEUE_TYPE_COMPUTE &&
+                    a.Queues[q].MaxDeviceContexts > 0)
+                {
+                    cq = int(q);
+                    break;
+                }
+        }
+        if (cq >= 0)
+        {
+            ictx[0] = Diligent::ImmediateContextCreateInfo("dg graphics", 0);
+            ictx[1] = Diligent::ImmediateContextCreateInfo("dg compute", Diligent::Uint8(cq));
+            ci.pImmediateContextInfo = ictx;
+            ci.NumImmediateContexts = 2;
+            ctxs.assign(2 + count, nullptr);
+            g_async_want = true;
+            Msg("* dg: -dg_async: compute queue %d (Vulkan)", cq);
+        }
+        else
+            Msg("~ dg: -dg_async: no separate compute queue on the adapter - async compute off");
+    }
+    try
+    {
+        factory->CreateDeviceAndContextsVk(ci, &dev, ctxs.data());
+    }
+    catch (...)
+    {
+        dev = nullptr;
+    }
+    bool ok = dev != nullptr;
+    for (Diligent::IDeviceContext* c : ctxs)
+        ok = ok && c;
+    if (ok)
+    {
+        const Diligent::GraphicsAdapterInfo& a = dev->GetAdapterInfo();
+        Msg("* dg: Vulkan device - %s (vendor %04x, device %04x), %llu MB local, API %u.%u", a.Description, a.VendorId,
+            a.DeviceId, (unsigned long long)(a.Memory.LocalMemory >> 20), dev->GetDeviceInfo().APIVersion.Major,
+            dev->GetDeviceInfo().APIVersion.Minor);
+        if (!GetModuleHandleA("spv_dxcompiler.dll"))
+        {
+            // net1128: имя без пути ищется по правилам поиска DLL процесса - пробуем и рядом с exe, и рядом с модулем DG
+            HMODULE self = nullptr;
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCSTR>(&create_vulkan), &self);
+            char dir[MAX_PATH]{};
+            GetModuleFileNameA(self, dir, MAX_PATH);
+            if (char* sl = strrchr(dir, '\\'))
+                sl[1] = 0;
+            char full[MAX_PATH + 32]{};
+            xr_sprintf(full, "%sspv_dxcompiler.dll", dir);
+            HMODULE m = LoadLibraryA(full);
+            if (!m)
+                m = LoadLibraryA("spv_dxcompiler.dll");
+            if (m)
+                Msg("* dg: spv_dxcompiler.dll loaded (%s)", full);
+            else
+                Msg("! dg: spv_dxcompiler.dll (DXC with SPIR-V) not loaded from '%s' - error %lu - shaders will not build", full,
+                    GetLastError());
+        }
+    }
+    else
+        Msg("! dg: Diligent failed to create the Vulkan device");
+    return ok;
+}
+} // namespace
+
 bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::IDeviceContext** contexts, unsigned count)
 {
     if (g_device || !out_device || !contexts)
@@ -516,8 +639,19 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
     if (strstr(Core.Params, "-dg_native_contexts"))
         Msg("! dg: -dg_native_contexts is not supported since net848 - ignored");
     bool d3d12 = !strcmp(render_api(), "d3d12"); // net852 (A3.5.4.4c); net864 - по умолчанию
+    bool vk = !strcmp(render_api(), "vulkan"); // net1125 (A3.5.4.5 V2)
     Diligent::IRenderDevice* dev = nullptr;
     std::vector<Diligent::IDeviceContext*> ctxs(1 + count, nullptr);
+    if (vk && !create_vulkan(debug, count, dev, ctxs))
+    {
+        Msg("! dg: Vulkan did not start - falling back to D3D12");
+        release_all(dev, ctxs);
+        ctxs.assign(1 + count, nullptr);
+        g_async_want = false;
+        dev = nullptr;
+        vk = false;
+        d3d12 = true;
+    }
     Diligent::IEngineFactoryD3D12* factory12 = d3d12 ? Diligent::GetEngineFactoryD3D12() : nullptr;
     if (d3d12 && (!factory12 || !factory12->LoadD3D12()))
     {
@@ -559,6 +693,41 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
         ci.QueryPoolSizes[Diligent::QUERY_TYPE_TIMESTAMP] = 8192;
         ci.QueryPoolSizes[Diligent::QUERY_TYPE_DURATION] = 1024;
         ci.AdapterId = pick_adapter(factory, ci.GraphicsAPIVersion);
+        // net1110 (O2): -dg_async - вторая очередь (compute) для асинхронных проходов. Контексты Diligent: [0] графика,
+        // [1] compute, затем отложенные; ищем отдельную очередь compute на адаптере (не графическую)
+        Diligent::ImmediateContextCreateInfo ictx[2];
+        if (strstr(Core.Params, "-dg_async"))
+        {
+            Diligent::Uint32 an = 0;
+            factory->EnumerateAdapters(ci.GraphicsAPIVersion, an, nullptr);
+            std::vector<Diligent::GraphicsAdapterInfo> ainfos(an);
+            if (an)
+                factory->EnumerateAdapters(ci.GraphicsAPIVersion, an, ainfos.data());
+            int cq = -1;
+            if (ci.AdapterId < an)
+            {
+                const Diligent::GraphicsAdapterInfo& a = ainfos[ci.AdapterId];
+                for (Diligent::Uint32 q = 0; q < a.NumQueues; ++q)
+                    if ((a.Queues[q].QueueType & Diligent::COMMAND_QUEUE_TYPE_PRIMARY_MASK) == Diligent::COMMAND_QUEUE_TYPE_COMPUTE &&
+                        a.Queues[q].MaxDeviceContexts > 0)
+                    {
+                        cq = int(q);
+                        break;
+                    }
+            }
+            if (cq >= 0)
+            {
+                ictx[0] = Diligent::ImmediateContextCreateInfo("dg graphics", 0);
+                ictx[1] = Diligent::ImmediateContextCreateInfo("dg compute", Diligent::Uint8(cq));
+                ci.pImmediateContextInfo = ictx;
+                ci.NumImmediateContexts = 2;
+                ctxs.assign(2 + count, nullptr);
+                g_async_want = true;
+                Msg("* dg: -dg_async: compute queue %d", cq);
+            }
+            else
+                Msg("~ dg: -dg_async: no separate compute queue on the adapter - async compute off");
+        }
         // net1048: DRED - при потере устройства (зависание GPU, TDR, сбой страницы) знать, на какой команде; включается
         // до создания устройства, без слоя отладки, цена - несколько процентов (только -dg_dred)
         if (strstr(Core.Params, "-dg_dred"))
@@ -616,14 +785,21 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
         if (!ok)
         {
             release_all(dev, ctxs);
+            ctxs.assign(1 + count, nullptr); // net1110: откат на D3D11 - без второй очереди
+            g_async_want = false;
             dev = nullptr;
             g_sm_max = g_fl12 = 0;
             tier_setup(nullptr);
             d3d12 = false;
         }
     }
-    g_api = d3d12 ? "d3d12" : "d3d11"; // net864: бэкенд устройства (с учётом отката)
-    if (!d3d12)
+    if (vk)
+    {
+        g_sm_max = 0x60; // net1127: ступень Vulkan - база DXC SM 6.0
+        tier_setup_vk();
+    }
+    g_api = vk ? "vulkan" : d3d12 ? "d3d12" : "d3d11"; // net864: бэкенд устройства (с учётом отката)
+    if (!d3d12 && !vk)
     {
         Diligent::IEngineFactoryD3D11* factory = factory_or_null();
         if (!factory)
@@ -645,7 +821,7 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
         all = all && c;
     if (!all)
     {
-        Msg("! dg: Diligent failed to create the %s device and %u contexts", d3d12 ? "D3D12" : "D3D11",
+        Msg("! dg: Diligent failed to create the %s device and %u contexts", vk ? "Vulkan" : d3d12 ? "D3D12" : "D3D11",
             unsigned(ctxs.size()));
         release_all(dev, ctxs);
         return false;
@@ -654,6 +830,11 @@ bool create_device(bool debug, Diligent::IRenderDevice** out_device, Diligent::I
         Msg("~ dg: Diligent created a software (WARP) device");
     dev->AddRef(); // net849: устройство движка - IRenderDevice, ссылка движка (CHW::DestroyDevice - _RELEASE)
     *out_device = dev;
+    if (g_async_want && ctxs.size() == 2 + count)
+    {
+        g_async.Attach(ctxs[1]); // net1110: контекст compute - у модуля, не у движка
+        ctxs.erase(ctxs.begin() + 1);
+    }
     // ссылки движка (CHW::DestroyDevice - _RELEASE): отложенные - [0..count), немедленный - [count]
     for (unsigned i = 0; i < count; ++i)
     {
@@ -699,6 +880,7 @@ void dred_check(const char* where)
     if (SUCCEEDED(why) || s_done.exchange(true))
         return;
     Msg("! dg: D3D12 device removed (0x%08X) - noticed at %s", unsigned(why), where);
+    debug_queue_drain(); // net1119: сообщения слоя отладки, накопленные до потери устройства (раньше выводились только в конце кадра - до него не доходили)
     static const char* const kOp[] = {"SetMarker", "BeginEvent", "EndEvent", "DrawInstanced", "DrawIndexedInstanced",
         "ExecuteIndirect", "Dispatch", "CopyBufferRegion", "CopyTextureRegion", "CopyResource", "CopyTiles",
         "ResolveSubresource", "ClearRTV", "ClearUAV", "ClearDSV", "ResourceBarrier", "ExecuteBundle", "Present",
@@ -851,7 +1033,7 @@ void adopt(Diligent::IRenderDevice* dev, std::vector<Diligent::IDeviceContext*>&
         // net864: у D3D12 уровень - из D3D12_FEATURE_FEATURE_LEVELS (прежде печаталось 0.0)
         const unsigned fl = is12 ? g_fl12 :
             d11 && d11->GetD3D11Device() ? unsigned(d11->GetD3D11Device()->GetFeatureLevel()) : 0u;
-        Msg("* dg: Diligent created the %s device - adapter '%s', API %u.%u, feature level %u.%u", is12 ? "D3D12" : "D3D11",
+        Msg("* dg: Diligent created the %s device - adapter '%s', API %u.%u, feature level %u.%u", is12 ? "D3D12" : di.Type == Diligent::RENDER_DEVICE_TYPE_VULKAN ? "Vulkan" : "D3D11",
             ai.Description, unsigned(di.APIVersion.Major), unsigned(di.APIVersion.Minor), (fl >> 12) & 0xF, (fl >> 8) & 0xF);
         if (is12 && ai.Type == Diligent::ADAPTER_TYPE_SOFTWARE)
             Msg("~ dg: D3D12 on a software adapter");
@@ -904,6 +1086,11 @@ Diligent::ISwapChain* new_swapchain(void* hwnd, unsigned width, unsigned height,
             if (Diligent::IEngineFactoryD3D11* f = Diligent::GetEngineFactoryD3D11())
                 f->CreateSwapChainD3D11(g_device, g_context, sd, fs, wnd, &sc);
         }
+        else if (g_device->GetDeviceInfo().Type == Diligent::RENDER_DEVICE_TYPE_VULKAN) // net1125
+        {
+            if (Diligent::IEngineFactoryVk* f = Diligent::GetEngineFactoryVk())
+                f->CreateSwapChainVk(g_device, g_context, sd, wnd, &sc);
+        }
         else if (Diligent::IEngineFactoryD3D12* f = Diligent::GetEngineFactoryD3D12())
             f->CreateSwapChainD3D12(g_device, g_context, sd, fs, wnd, &sc);
     }
@@ -930,7 +1117,8 @@ bool create_swapchain(void* hwnd, unsigned width, unsigned height, bool windowed
         native = sc11 ? sc11->GetDXGISwapChain() : sc12 ? static_cast<IDXGISwapChain*>(sc12->GetDXGISwapChain()) : nullptr;
         g_swapchain11 = sc11;
     }
-    if (!native)
+    const bool vk_chain = sc && g_device->GetDeviceInfo().Type == Diligent::RENDER_DEVICE_TYPE_VULKAN; // net1125
+    if (!native && !vk_chain)
     {
         Msg("! dg: Diligent failed to create the swap chain");
         g_swapchain11.Release();
@@ -974,6 +1162,15 @@ bool swapchain_info(SwapchainInfo& info)
 {
     info = {};
     IDXGISwapChain* n = dxgi_chain();
+    if (!n && g_swapchain) // net1126: Vulkan - цепочки DXGI нет, размер и формат - из описания цепочки Diligent
+    {
+        const Diligent::SwapChainDesc& sc = g_swapchain->GetDesc();
+        info.width = sc.Width;
+        info.height = sc.Height;
+        info.format = int(DXGI_FORMAT_R8G8B8A8_UNORM); // RGBA8_UNORM цепочки (new_swapchain)
+        info.windowed = true;
+        return true;
+    }
     DXGI_SWAP_CHAIN_DESC d{};
     if (!n || FAILED(n->GetDesc(&d)))
         return false;
@@ -987,6 +1184,8 @@ bool swapchain_info(SwapchainInfo& info)
 PresentResult present_test()
 {
     IDXGISwapChain* n = dxgi_chain();
+    if (!n && g_swapchain) // net1126: Vulkan - проверки показа нет, окно считаем доступным
+        return PresentResult::ok;
     return n ? present_result(n->Present(0, DXGI_PRESENT_TEST)) : PresentResult::failed;
 }
 
@@ -1198,7 +1397,7 @@ Diligent::IQuery* create_query(int type)
     Diligent::QueryDesc qd;
     if (type == rhi::QUERY_OCCLUSION && f.OcclusionQueries)
         qd.Type = Diligent::QUERY_TYPE_OCCLUSION;
-    else if (type == rhi::QUERY_TIMESTAMP && f.TimestampQueries)
+    else if (type == rhi::QUERY_TIMESTAMP && f.TimestampQueries && !g_device->GetDeviceInfo().IsVulkanDevice()) // net1137: на Vulkan метки времени выключены
         qd.Type = Diligent::QUERY_TYPE_TIMESTAMP;
     else
     {
@@ -1230,6 +1429,11 @@ void* fence_create()
     Diligent::FenceDesc fd;
     fd.Name = "xr sync point";
     fd.Type = Diligent::FENCE_TYPE_CPU_WAIT_ONLY;
+    // net1152: на Vulkan забор CPU_WAIT_ONLY (список SyncPoint по VkFence отправок) застревал на значении 2 и при простое
+    // GPU (net1151); GENERAL - timeline-семафор (Vulkan 1.2+): значение подписывается самой отправкой, GetCompletedValue -
+    // vkGetSemaphoreCounterValue, без SyncPoint
+    if (g_device->GetDeviceInfo().IsVulkanDevice())
+        fd.Type = Diligent::FENCE_TYPE_GENERAL;
     Diligent::RefCntAutoPtr<Diligent::IFence> f;
     try
     {
@@ -1274,6 +1478,19 @@ bool fence_wait(void* fence, unsigned long long value, unsigned sleep_ms, unsign
         }
         if (!SwitchToThread())
             Sleep(sleep_ms);
+        // net1151: на Vulkan забор не завершается, хотя GPU простаивает (rp_sync упирался в r2_wait_timeout каждый кадр):
+        // через 20 мс - WaitForIdle и в лог (первые 10) значения забора; разбор - по этим строкам
+        if (g_device && g_device->GetDeviceInfo().IsVulkanDevice() && t.GetElapsed_ms() > 20)
+        {
+            static std::atomic<unsigned> logged{0};
+            const unsigned long long before = f->GetCompletedValue();
+            (::xray::render::dg::state_foreign(), g_context)->WaitForIdle();
+            const unsigned long long after = f->GetCompletedValue();
+            if (logged.fetch_add(1) < 10)
+                Msg("~ dg: fence wait (Vulkan): value %llu, completed %llu -> after WaitForIdle %llu, %.1f ms", value, before, after,
+                    t.GetElapsed_ms());
+            return after >= value;
+        }
         if (t.GetElapsed_ms() > timeout_ms)
             return false;
     }
@@ -1444,6 +1661,8 @@ void on_device_destroy()
     // контекст - первым: он держит устройство
     g_ctx_list.clear();
     g_deferred.clear(); // net813
+    g_async.Release(); // net1110
+    g_async_want = false;
     g_context.Release();
     g_device.Release();
     if (g_msg_invalidate || g_msg_readback) // net853
@@ -1464,6 +1683,8 @@ void on_frame_end()
     if (!api_d3d11())
         for (auto& dc : g_deferred)
             (::xray::render::dg::state_foreign(), dc)->FinishFrame();
+    if (g_async) // net1110: у дополнительных immediate-контекстов FinishFrame вызывает приложение
+        (::xray::render::dg::state_foreign(), g_async)->FinishFrame();
     ++g_frames;
     // net424: снять обёртки текстур, которые движок отпустил (часть реестра за кадр)
     std::uint32_t tex_dropped = 0;
@@ -1626,7 +1847,7 @@ bool reflect_shader(Diligent::IShader* shader, rhi::ShaderReflection& out)
                 return false; // отражение переменных не загружено
             rhi::SrConstantBuffer& cb = out.cbuffers.emplace_back();
             cb.name = name;
-            cb.size = bd->Size;
+            cb.size = d3d ? bd->Size : ((bd->Size + 15u) & ~15u); // net1131: SPIRV-Cross - размер до конца последнего члена, у D3D - кратный 16
             cb.slot = d3d ? reg : seq[0]++;
             for (Uint32 k = 0; k < bd->NumVariables; ++k)
             {
@@ -1667,7 +1888,9 @@ bool reflect_shader(Diligent::IShader* shader, rhi::ShaderReflection& out)
         case SHADER_RESOURCE_TYPE_TEXTURE_SRV: r.type = rhi::SrResourceType::Texture; r.bind_point = d3d ? reg : seq[1]++; break;
         case SHADER_RESOURCE_TYPE_SAMPLER: r.type = rhi::SrResourceType::Sampler; r.bind_point = d3d ? reg : seq[2]++; break;
         case SHADER_RESOURCE_TYPE_TEXTURE_UAV: r.type = rhi::SrResourceType::UavTyped; r.bind_point = d3d ? reg : seq[3]++; break;
-        default: r.type = rhi::SrResourceType::Other; r.bind_point = reg; break; // буферы SRV/UAV и прочее
+        case SHADER_RESOURCE_TYPE_BUFFER_SRV: r.type = rhi::SrResourceType::Other; r.bind_point = d3d ? reg : seq[1]++; break; // net1127
+        case SHADER_RESOURCE_TYPE_BUFFER_UAV: r.type = rhi::SrResourceType::Other; r.bind_point = d3d ? reg : seq[3]++; break;
+        default: r.type = rhi::SrResourceType::Other; r.bind_point = reg; break; // прочее
         }
     }
     return true;
@@ -1731,9 +1954,10 @@ bool compile_dxc(const char* source, size_t size, const char* entry, const char*
 {
     using namespace Diligent;
     errors.clear();
-    if (!g_device || g_device->GetDeviceInfo().Type != RENDER_DEVICE_TYPE_D3D12 || !source || !entry || !profile)
+    if (!g_device || (g_device->GetDeviceInfo().Type != RENDER_DEVICE_TYPE_D3D12 &&
+                         g_device->GetDeviceInfo().Type != RENDER_DEVICE_TYPE_VULKAN) || !source || !entry || !profile)
     {
-        errors = "DXC probe needs the D3D12 backend";
+        errors = "DXC probe needs the D3D12 or Vulkan backend";
         return false;
     }
     SHADER_TYPE type = SHADER_TYPE_UNKNOWN;
@@ -1775,9 +1999,9 @@ bool compile_dxc(const char* source, size_t size, const char* entry, const char*
     ++tl_quiet;
     g_device->CreateShader(sci, &shader, &output);
     --tl_quiet;
-    if (!GetModuleHandleA("dxcompiler.dll"))
+    if (!GetModuleHandleA(g_device->GetDeviceInfo().Type == RENDER_DEVICE_TYPE_VULKAN ? "spv_dxcompiler.dll" : "dxcompiler.dll"))
     {
-        errors = "dxcompiler.dll not loaded (Diligent fell back to fxc)";
+        errors = "DXC not loaded (Diligent fell back to fxc / no spv_dxcompiler.dll)";
         return false;
     }
     if (output && output->GetSize())
@@ -1798,8 +2022,11 @@ bool dxc_mode()
 {
     // net859: шейдеры движка - DXC (DXIL), только D3D12; отражение - Diligent. net864 (H.3 шаг 1): на D3D12 - по
     // умолчанию; -dg_fxc - DXBC (fxc) для сравнения; -dg_dxc_check - fxc с пробой DXC; без dxcompiler.dll - fxc
-    if (!g_device || g_device->GetDeviceInfo().Type != Diligent::RENDER_DEVICE_TYPE_D3D12)
+    if (!g_device || (g_device->GetDeviceInfo().Type != Diligent::RENDER_DEVICE_TYPE_D3D12 &&
+                         g_device->GetDeviceInfo().Type != Diligent::RENDER_DEVICE_TYPE_VULKAN))
         return false;
+    if (g_device->GetDeviceInfo().Type == Diligent::RENDER_DEVICE_TYPE_VULKAN) // net1127: Vulkan - только DXC -> SPIR-V
+        return true;
     static const bool on = [] {
         const char* why = nullptr;
         if (strstr(Core.Params, "-dg_fxc"))
@@ -2031,3 +2258,67 @@ void release(Diligent::IShader* s)
         xray::render::dg::pso_release_shader(s); // net844: PSO с ним - в конце кадра
 }
 } // namespace xray::render::rhi
+
+namespace xray::render::dg
+{
+// net1110 (O2): контекст очереди compute (-dg_async); nullptr, если очереди нет (D3D11, нет отдельной compute, выключено)
+Diligent::IDeviceContext* async_context() { return g_async.RawPtr(); }
+
+namespace
+{
+Diligent::RefCntAutoPtr<Diligent::IFence> g_fence_gc, g_fence_cg; // графика -> compute, compute -> графика
+Diligent::Uint64 g_val_gc = 0, g_val_cg = 0;
+
+bool fence_make(Diligent::RefCntAutoPtr<Diligent::IFence>& f, const char* name)
+{
+    if (f)
+        return true;
+    if (!g_device)
+        return false;
+    Diligent::FenceDesc fd;
+    fd.Name = name;
+    fd.Type = Diligent::FENCE_TYPE_GENERAL;
+    g_device->CreateFence(fd, &f);
+    return f != nullptr;
+}
+} // namespace
+
+bool async_gfx_to_compute()
+{
+    if (!g_async || !g_context || !fence_make(g_fence_gc, "dg fence gfx->compute"))
+        return false;
+    const Diligent::Uint64 v = ++g_val_gc;
+    (state_foreign(), g_context)->EnqueueSignal(g_fence_gc, v);
+    (state_foreign(), g_context)->Flush();
+    g_async->DeviceWaitForFence(g_fence_gc, v);
+    invalidate_state(g_context); // net1115: Flush посреди кадра - состояние контекста и кэши DG заново, как после других сбросов GI
+    return true;
+}
+
+bool async_compute_signal(unsigned long long* value)
+{
+    if (!g_async || !fence_make(g_fence_cg, "dg fence compute->gfx"))
+        return false;
+    const Diligent::Uint64 v = ++g_val_cg;
+    g_async->EnqueueSignal(g_fence_cg, v);
+    g_async->Flush();
+    if (value)
+        *value = v;
+    return true;
+}
+
+bool async_gfx_wait(unsigned long long value)
+{
+    if (!g_async || !g_context || !g_fence_cg)
+        return false;
+    (state_foreign(), g_context)->DeviceWaitForFence(g_fence_cg, value);
+    invalidate_state(g_context); // net1115: ожидание сбрасывает список - состояние заново
+    return true;
+}
+
+bool async_compute_to_gfx()
+{
+    unsigned long long v = 0;
+    return async_compute_signal(&v) && async_gfx_wait(v);
+}
+} // namespace xray::render::dg

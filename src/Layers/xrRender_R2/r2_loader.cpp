@@ -11,7 +11,14 @@
 #include "xrCore/frame_census.h" // net906
 #include <tuple>
 #include <functional>
+#include <bit> // net1095 (VG5)
+#include <condition_variable>
+#include <cstdio>
+#include <deque>
+#include <mutex>
+#include <thread>
 #include "Layers/xrRenderPC_DG/dg_passes.h" // net891: gd3_*
+#include "Layers/xrRenderPC_DG/dg_gi.h" // net1098: GI
 #include "Layers/xrRender/TextureDescrManager.h" // net888: dt_scaler_scale
 #include "xrCommon/xr_map.h"
 #include "Common/B3Format.hpp" // net379, net380: level.b3 (конвейер ресурсов B3)
@@ -39,6 +46,23 @@ void CRender::level_Load(IReader* fs)
     RHost().LoadBegin();
     Resources->DeferredLoad(TRUE);
     IReader* chunk;
+
+    // net1085 (VG2a): файл запечённой статики выбран и есть - шейдеры статики компилируются без тесселяции (до их создания)
+    vg_active = false;
+#ifdef XR_RENDER_DG
+    if (ps_dg_vg > 0 && !GEnv.isDedicatedServer)
+    {
+        string_path fn;
+        char name[32];
+        if (ps_dg_vg == 1)
+            xr_strcpy(name, "level.vg");
+        else
+            xr_sprintf(name, "level.vg_e%d", ps_dg_vg);
+        vg_active = !!FS.exist(fn, "$level$", name);
+        if (!vg_active)
+            Msg("~ [VG] dg_vg %d: no %s next to the level - tessellation stays", ps_dg_vg, name);
+    }
+#endif
 
     // Shaders
     RHost().LoadTitle("st_loading_shaders");
@@ -95,6 +119,7 @@ void CRender::level_Load(IReader* fs)
         chunk->close();
         LoadProxies(); // net379 (B3.2)
         LoadLods(); // net949 (FP5.2)
+        LoadVg(); // net1085 (VG2a)
         LoadHorizon(); // net954 (FP6.2)
 #ifdef XR_RENDER_DG
         LogGdBuckets(); // net885 (GD3): сколько корзин дал бы отбор на GPU
@@ -235,6 +260,7 @@ void CRender::level_Unload()
     }
     pIB.clear();
     lod_of.clear(); // net949: геометрии LOD - до буфера
+    UnloadVg(); // net1085
     horizon_geom.destroy(); // net954
     if (horizon_vb.IsValid()) // net959: без level.b3 / кольца буферов нет
         horizon_vb.Release();
@@ -794,6 +820,7 @@ void CRender::Gd3Build()
     xr_vector<u32> sw;
     const auto f2u = [](float x) { u32 u; std::memcpy(&u, &x, 4); return u; };
     u32 skipped = 0, progressive = 0, own = 0, special = 0, with_lod = 0, lod_rows = 0, tess = 0; // net1023: tess
+    u32 vg_visuals = 0, vg_instances = 0; // net1087 (VG3)
     for (dxRender_Visual* v : Visuals)
     {
         // net901: и progressive - уровень SWI выбирает отбор на GPU (как calcLOD + FProgressive::Render)
@@ -812,6 +839,11 @@ void CRender::Gd3Build()
                 Msg("* [GD3] glassblock visual excluded (transparent pass)"); // net1064
             ok = false;
         }
+        // net1087 (VG3): запись level.vg у видимого - рисуется кластерами запечённой сетки (геометрия группы вершин)
+        u32 vg_rec = u32(-1);
+        if (const auto vgi = vg_of.find(v); vgi != vg_of.end() && vg_record_group[vgi->second] != u32(-1))
+            vg_rec = vgi->second;
+        SGeometry* const bucket_geom = vg_rec != u32(-1) ? vg_geom[vg_record_group[vg_rec]]._get() : fv->rm_geom._get();
         const int ids[2] = {SE_R2_NORMAL_HQ, SE_R2_NORMAL_LQ};
         for (int q = 0; q < 2 && ok; ++q)
         {
@@ -847,18 +879,62 @@ void CRender::Gd3Build()
                 by_own = true;
             }
             bps[q] = bp;
-            const auto key = std::make_pair((const SPass*)bp, (const SGeometry*)fv->rm_geom._get());
+            const auto key = std::make_pair((const SPass*)bp, (const SGeometry*)bucket_geom);
             auto b = bucket_of.find(key);
             if (b == bucket_of.end())
             {
                 b = bucket_of.emplace(key, u32(gd3_buckets.size())).first;
-                gd3_buckets.push_back({bp, fv->rm_geom._get(), 0, 0});
+                gd3_buckets.push_back({bp, bucket_geom, 0, 0});
             }
             bk[q] = b->second;
         }
         if (!ok)
         {
             ++skipped;
+            continue;
+        }
+        if (vg_rec != u32(-1))
+        {
+            // net1087 (VG3): кластер = экземпляр; строка LOD - одно окно кластера, индекс DAG - в pad (+1)
+            const xray::assets::VgVisual& rec = vg_records[vg_rec];
+            u32 added = 0;
+            for (u32 c = rec.first_cluster; c < rec.first_cluster + rec.cluster_count && c < vg_clusters.size(); ++c)
+            {
+                const VgCluster& K = vg_clusters[c];
+                if (!K.index_count)
+                    continue;
+                dg::Gd3Instance CI{};
+                CI.sphere[0] = vg_b3[c].sphere[0];
+                CI.sphere[1] = vg_b3[c].sphere[1];
+                CI.sphere[2] = vg_b3[c].sphere[2];
+                CI.sphere[3] = vg_b3[c].sphere[3];
+                CI.bucket[0] = bk[0];
+                CI.bucket[1] = bk[1];
+                CI.mat[0] = mat[0];
+                CI.mat[1] = mat[1];
+                CI.sw_base = u32(sw.size() / 4);
+                CI.sw_count = 1;
+                CI.base_vertex = K.base_vertex;
+                CI.pad = c + 1u; // net1095: положение - в g_vg_loc
+                sw.push_back(K.index_count);
+                sw.push_back(K.first_index);
+                sw.push_back(u32(-1));
+                sw.push_back(f2u(0.f));
+                inst.push_back(CI);
+                ++gd3_buckets[bk[0]].cap;
+                if (bk[1] != bk[0])
+                    ++gd3_buckets[bk[1]].cap;
+                ++added;
+            }
+            if (added)
+            {
+                v->dg_gd3 = true;
+                vg_visuals += 1;
+                vg_instances += added;
+                own += by_own;
+                continue;
+            }
+            ++skipped; // кластеров нет - видимое старым путём (исходная сетка)
             continue;
         }
         dg::Gd3Instance I{};
@@ -954,7 +1030,18 @@ void CRender::Gd3Build()
     }
     if (with_lod)
         Msg("* [FP5.2] static LOD: %u visuals with %u LOD windows in GD3", with_lod, lod_rows);
-    if (!dg::gd3_upload(inst.data(), u32(inst.size()), sw.data(), u32(sw.size() / 4), base.data(), u32(base.size()), draws))
+    xr_vector<float> vg_dag_gpu; // net1087 (VG3): по 12 float на кластер
+    vg_dag_gpu.reserve(vg_b3.size() * 12);
+    for (const xray::assets::VgPageCluster& d : vg_b3)
+    {
+        vg_dag_gpu.insert(vg_dag_gpu.end(), {d.lod_sphere[0], d.lod_sphere[1], d.lod_sphere[2], d.lod_sphere[3],
+            d.parent_sphere[0], d.parent_sphere[1], d.parent_sphere[2], d.error, d.parent_sphere[3], d.parent_error, 0.f, 0.f});
+    }
+    if (vg_visuals)
+        Msg("* [VG] GD3: %u visuals as %u cluster instances (DAG error threshold dg_vg_px %.2f px)", vg_visuals, vg_instances,
+            ps_dg_vg_px);
+    if (!dg::gd3_upload(inst.data(), u32(inst.size()), sw.data(), u32(sw.size() / 4), base.data(), u32(base.size()), draws,
+            vg_dag_gpu.empty() ? nullptr : vg_dag_gpu.data(), u32(vg_b3.size())))
     {
         for (dxRender_Visual* v : Visuals)
             if (v)
@@ -1017,6 +1104,7 @@ void CRender::Gd3Cull(CBackend& cmd_list)
     f.glod_end = r_ssaGLOD_end;
     f.lod_scale = RHost().View().mProject._22 * float(RHost().Frame().dwHeight) * 0.5f; // net949 (FP5.2)
     f.lod_px = ps_r__lod_px;
+    f.vg_px = ps_dg_vg_px; // net1087 (VG3)
     // net904: проход 1 - отсев по пирамиде прошлого кадра с его матрицами; скачок камеры - без отсева
     std::memcpy(f.view, gd3_prev_view, sizeof(f.view));
     std::memcpy(f.proj, gd3_prev_proj, sizeof(f.proj));
@@ -1109,6 +1197,7 @@ void CRender::Gd3HizPass2(CBackend& cmd_list)
     f.glod_end = r_ssaGLOD_end;
     f.lod_scale = RHost().View().mProject._22 * float(RHost().Frame().dwHeight) * 0.5f; // net949 (FP5.2)
     f.lod_px = ps_r__lod_px;
+    f.vg_px = ps_dg_vg_px; // net1087 (VG3)
     f.hiz = true;
     f.debug = ps_dg_gd_hiz_dbg != 0; // net905
     if (!dg::gd3_hiz_phase2(f, Target->rt_MSAADepth->pSurface, P._33, P._43))
@@ -1195,6 +1284,7 @@ void CRender::Gd4Build()
     xr_vector<dg::Gd4Instance> inst;
     xr_vector<u32> sw; // net901: строки LOD; net951: по 8 u32 (dg_passes.h)
     u32 no_shadow = 0, textured = 0, other = 0, progressive = 0, with_lod = 0;
+    u32 vg_shadow_clusters = 0, vg_shadow_visuals = 0; // net1088 (VG4)
     const auto row = [&](u32 count, u32 first, u32 bucket_id, int basev, float err) {
         u32 e;
         std::memcpy(&e, &err, 4);
@@ -1234,6 +1324,39 @@ void CRender::Gd4Build()
             tex = tex || (c && c->type == RC_dx11texture);
         if (tex)
             ++textured; // net901: альфа-тест в тени - тоже корзиной (текстуры - прохода, как у старого пути)
+        if (const auto vgi = vg_of.find(v); vgi != vg_of.end() && vg_record_group[vgi->second] != u32(-1) && !vg_b3.empty())
+        {
+            // net1088 (VG4): кластер запечённой статики = экземпляр; тот же DAG и порог dg_vg_px по камере, что в G-буфере
+            const xray::assets::VgVisual& rec = vg_records[vgi->second];
+            SGeometry* const gv = vg_geom[vg_record_group[vgi->second]]._get();
+            const u32 b = bucket(p, gv);
+            u32 added = 0;
+            for (u32 c = rec.first_cluster; gv && c < rec.first_cluster + rec.cluster_count && c < vg_clusters.size(); ++c)
+            {
+                const VgCluster& K = vg_clusters[c];
+                if (!K.index_count)
+                    continue;
+                dg::Gd4Instance CI{};
+                for (int k = 0; k < 4; ++k)
+                    CI.sphere[k] = vg_b3[c].sphere[k];
+                CI.bucket[0] = CI.bucket[1] = b;
+                CI.sw_base[0] = CI.sw_base[1] = u32(sw.size() / 8);
+                CI.sw_count[0] = CI.sw_count[1] = 1;
+                CI.base_vertex[0] = CI.base_vertex[1] = K.base_vertex;
+                CI.dag = c + 1u;
+                row(K.index_count, K.first_index, u32(-1), K.base_vertex, 0.f);
+                inst.push_back(CI);
+                ++gd4_buckets[b].cap;
+                ++added;
+            }
+            if (added)
+            {
+                v->dg_gd4 = true;
+                vg_shadow_clusters += added;
+                ++vg_shadow_visuals;
+                continue;
+            }
+        }
         // геометрия - как Fvisual/FProgressive::Render при тени: быстрый путь (m_fast), иначе полная
         const IRender_Mesh* m0 = fv->m_fast ? fv->m_fast : nullptr;
         SGeometry* g0 = m0 ? m0->rm_geom._get() : fv->rm_geom._get();
@@ -1317,6 +1440,11 @@ void CRender::Gd4Build()
     }
     if (inst.empty())
         return;
+    xr_vector<float> vg_dag_gpu4; // net1088 (VG4): DAG - как у GD3
+    vg_dag_gpu4.reserve(vg_b3.size() * 12);
+    for (const xray::assets::VgPageCluster& d : vg_b3)
+        vg_dag_gpu4.insert(vg_dag_gpu4.end(), {d.lod_sphere[0], d.lod_sphere[1], d.lod_sphere[2], d.lod_sphere[3],
+            d.parent_sphere[0], d.parent_sphere[1], d.parent_sphere[2], d.error, d.parent_sphere[3], d.parent_error, 0.f, 0.f});
     xr_vector<u32> base(gd4_buckets.size());
     u32 draws = 0;
     for (size_t b = 0; b < gd4_buckets.size(); ++b)
@@ -1325,9 +1453,13 @@ void CRender::Gd4Build()
         base[b] = draws;
         draws += gd4_buckets[b].cap;
     }
+    if (vg_shadow_visuals)
+        Msg("* [VG] GD4: %u visuals as %u cluster instances in shadows (dg_vg_px %.2f px)", vg_shadow_visuals,
+            vg_shadow_clusters, ps_dg_vg_px);
     if (with_lod)
         Msg("* [FP5.3] static LOD in sun shadows: %u visuals", with_lod);
-    if (!dg::gd4_upload(inst.data(), u32(inst.size()), sw.data(), u32(sw.size() / 8), base.data(), u32(base.size()), draws))
+    if (!dg::gd4_upload(inst.data(), u32(inst.size()), sw.data(), u32(sw.size() / 8), base.data(), u32(base.size()), draws,
+            vg_dag_gpu4.empty() ? nullptr : vg_dag_gpu4.data(), u32(vg_b3.size())))
     {
         for (dxRender_Visual* v : Visuals)
             if (v)
@@ -1366,6 +1498,7 @@ void CRender::Gd4SunCull(const dg::Gd4Frame& f)
         dg::Gd4Frame g = f; // net951 (FP5.3): LOD статики в каскадах - по экранной ошибке камеры, как GD3
         g.lod_scale = RHost().View().mProject._22 * float(RHost().Frame().dwHeight) * 0.5f;
         g.lod_px = ps_r__lod_px;
+        g.vg_px = ps_dg_vg_px; // net1088 (VG4)
         dg::gd4_cull(g);
     }
     if (gd5_sun_on()) // net899 (GD5): деревья в каскадах - виды 1..4
@@ -1418,6 +1551,8 @@ void CRender::Gd4LightCull(const Fmatrix& combine)
     f.ssa_discard = 0.f; // как обход источника - без отсева по размеру
     f.glod_start = r_ssaGLOD_start;
     f.glod_end = r_ssaGLOD_end;
+    f.lod_scale = view.mProject._22 * float(RHost().Frame().dwHeight) * 0.5f; // net1088 (VG4): ошибка кластеров - по камере
+    f.vg_px = ps_dg_vg_px;
     dg::gd4_cull(f, dg::kGd4Light, 1);
     if (gd5_sun_on())
     {
@@ -2340,6 +2475,892 @@ void CRender::LoadLods()
     Msg("* [FP5.2] level.b3: static LOD for %u visuals (%u skipped - level differs), tris %llu -> %llu / %llu / %llu",
         attached, differs, (unsigned long long)tris[0], (unsigned long long)tris[1], (unsigned long long)tris[2],
         (unsigned long long)tris[3]);
+}
+
+#ifdef XR_RENDER_DG
+namespace
+{
+// net1095 (VG5): свободные участки пула (смещение, длина), по возрастанию смещения; слияние соседних при освобождении
+struct VgRanges
+{
+    xr_vector<std::pair<u32, u32>> r;
+    void init(u32 cap)
+    {
+        r.clear();
+        if (cap)
+            r.emplace_back(0u, cap);
+    }
+    bool alloc(u32 len, u32& off)
+    {
+        for (size_t i = 0; i < r.size(); ++i)
+            if (r[i].second >= len)
+            {
+                off = r[i].first;
+                r[i].first += len;
+                r[i].second -= len;
+                if (!r[i].second)
+                    r.erase(r.begin() + i);
+                return true;
+            }
+        return false;
+    }
+    void release(u32 off, u32 len)
+    {
+        size_t i = 0;
+        while (i < r.size() && r[i].first < off)
+            ++i;
+        r.insert(r.begin() + i, std::make_pair(off, len));
+        if (i + 1 < r.size() && r[i].first + r[i].second == r[i + 1].first)
+        {
+            r[i].second += r[i + 1].second;
+            r.erase(r.begin() + i + 1);
+        }
+        if (i > 0 && r[i - 1].first + r[i - 1].second == r[i].first)
+        {
+            r[i - 1].second += r[i].second;
+            r.erase(r.begin() + i);
+        }
+    }
+};
+
+int vg_seek(FILE* f, u64 pos)
+{
+#ifdef _WIN32
+    return _fseeki64(f, static_cast<long long>(pos), SEEK_SET);
+#else
+    return fseeko(f, static_cast<off_t>(pos), SEEK_SET);
+#endif
+}
+
+struct VgLoaded
+{
+    u32 page{};
+    xr_vector<u8> data; // пусто - не прочиталась
+};
+
+constexpr u32 kVgEvictAge = 12; // кадров без использования до вытеснения (запросы GPU приходят с задержкой)
+} // namespace
+
+struct CRender::VgStream
+{
+    xray::assets::VgHeader header{};
+    xray::assets::VgInfo2 info{};
+    xr_vector<xray::assets::VgPage> pages;
+    xr_vector<u32> group_page;
+    xr_vector<u32> loc;                 // по 4 u32 на кластер - копия GPU-таблицы g_vg_loc
+    xr_vector<u32> par_first, par_list; // страница -> кластеры, чьи дети лежат на ней
+    xr_vector<u32> page_pool;           // страница -> группа вершин (~0u - запись без видимого, страница не нужна)
+    struct Rt
+    {
+        u32 state{}; // 0 - нет, 1 - читается, 2 - в памяти
+        u32 vb{}, ib{}, ilen{};
+        u32 stamp{};
+        u32 child_res{}; // страниц детей в памяти (с такой страницей вытеснять нельзя)
+        u32 at{};        // место в resident
+    };
+    xr_vector<Rt> rt;
+    xr_vector<u32> resident; // не корневые страницы в памяти
+    xr_vector<VgRanges> vfree;
+    xr_vector<u32> vstride;
+    VgRanges ifree;
+    xr_vector<u32> dirty; // кластеры, у которых loc изменился с прошлой отправки
+    string_path file{};
+    u64 data_abs{};
+    u32 frame{};
+    u32 in_flight{};
+    struct
+    {
+        u64 loads{}, evicts{}, dropped{}, requests{}, failed{}, bytes{};
+    } st{}, last{};
+    u32 log_frame{};
+    // поток чтения: страницы читаются по смещению в файле (мимо FS - 1 ГБ файл целиком не нужен)
+    std::thread th;
+    std::mutex m;
+    std::condition_variable cv;
+    std::deque<u32> todo;
+    xr_vector<VgLoaded> done;
+    bool quit{};
+
+    void run()
+    {
+        FILE* f = std::fopen(file, "rb");
+        for (;;)
+        {
+            u32 p;
+            {
+                std::unique_lock lock(m);
+                cv.wait(lock, [&] { return quit || !todo.empty(); });
+                if (quit)
+                    break;
+                p = todo.front();
+                todo.pop_front();
+            }
+            VgLoaded L;
+            L.page = p;
+            const xray::assets::VgPage& pg = pages[p];
+            if (f && vg_seek(f, data_abs + pg.offset) == 0)
+            {
+                L.data.resize(pg.bytes);
+                if (std::fread(L.data.data(), 1, pg.bytes, f) != pg.bytes)
+                    L.data.clear();
+            }
+            std::lock_guard lock(m);
+            done.push_back(std::move(L));
+        }
+        if (f)
+            std::fclose(f);
+    }
+    void stop()
+    {
+        {
+            std::lock_guard lock(m);
+            quit = true;
+        }
+        cv.notify_all();
+        if (th.joinable())
+            th.join();
+    }
+    void touch(u32 c) { dirty.push_back(c); }
+};
+#endif
+
+void CRender::UnloadVg()
+{
+#ifdef XR_RENDER_DG
+    if (vg_stream)
+    {
+        vg_stream->stop();
+        xr_delete(vg_stream);
+        dg::vg_stream_release();
+    }
+    dg::gi_release(); // net1098
+#endif
+    vg_of.clear();
+    vg_geom.clear();
+    for (auto& b : vgVB)
+        if (b.IsValid())
+            b.Release();
+    vgVB.clear();
+    for (auto& b : vgIB)
+        if (b.IsValid())
+            b.Release();
+    vgIB.clear();
+    vg_records.clear();
+    vg_record_group.clear();
+    vg_b3.clear();
+    vg_clusters.clear();
+}
+
+#ifdef XR_RENDER_DG
+// net1095 (VG5): страница в память пулов: вершины и индексы - участками буферов, loc кластеров страницы и флаги детей у
+// родителей. false - не хватило места (нечего вытеснять) или страница не годится
+bool CRender::VgPageIn(u32 P, const u8* blob)
+{
+    namespace xa = xray::assets;
+    VgStream& S = *vg_stream;
+    const xa::VgPage& pg = S.pages[P];
+    const u32 g = S.page_pool[P];
+    if (g == u32(-1) || !blob)
+        return false;
+    const u32 stride = S.vstride[g];
+    const u32 vbytes = (pg.vertex_count * stride + 3u) & ~3u;
+    const u32 ilen = (pg.index_count + 1u) & ~1u;
+    u32 vb = 0, ib = 0;
+    while (!S.vfree[g].alloc(pg.vertex_count, vb))
+        if (!VgEvict(g))
+            return false;
+    while (!S.ifree.alloc(ilen, ib))
+        if (!VgEvict(u32(-1)))
+        {
+            S.vfree[g].release(vb, pg.vertex_count);
+            return false;
+        }
+    VertexBufferHandle vh = vgVB[g];
+    IndexBufferHandle ih = vgIB[0];
+    if (!dg::vg_pool_update(vh, vb * stride, vbytes, blob) || !dg::vg_pool_update(ih, ib * 2u, ilen * 2u, blob + vbytes))
+    {
+        S.vfree[g].release(vb, pg.vertex_count);
+        S.ifree.release(ib, ilen);
+        return false;
+    }
+    VgStream::Rt& rt = S.rt[P];
+    rt.state = 2;
+    rt.vb = vb;
+    rt.ib = ib;
+    rt.ilen = ilen;
+    rt.stamp = S.frame;
+    for (u32 c = pg.first_cluster; c < pg.first_cluster + pg.cluster_count; ++c)
+    {
+        const xa::VgPageCluster& cl = vg_b3[c];
+        const bool ref = cl.group_in != xa::vg_no_group && S.rt[S.group_page[cl.group_in]].state == 2;
+        u32* L = &S.loc[size_t(c) * 4];
+        L[0] = ib + cl.first_index;
+        L[1] = vb;
+        L[2] = 1u | (P << 2) | (ref ? 2u : 0u);
+        L[3] = cl.group_in;
+        S.touch(c);
+    }
+    for (u32 k = S.par_first[P]; k < S.par_first[P + 1]; ++k)
+    {
+        const u32 X = S.par_list[k];
+        S.loc[size_t(X) * 4 + 2] |= 2u;
+        S.touch(X);
+        ++S.rt[vg_b3[X].page].child_res;
+    }
+    if (!(pg.flags & xa::vg_page_root))
+    {
+        rt.at = u32(S.resident.size());
+        S.resident.push_back(P);
+    }
+    return true;
+}
+
+void CRender::VgPageOut(u32 P)
+{
+    namespace xa = xray::assets;
+    VgStream& S = *vg_stream;
+    const xa::VgPage& pg = S.pages[P];
+    VgStream::Rt& rt = S.rt[P];
+    for (u32 c = pg.first_cluster; c < pg.first_cluster + pg.cluster_count; ++c)
+    {
+        S.loc[size_t(c) * 4 + 2] &= ~1u;
+        S.touch(c);
+    }
+    for (u32 k = S.par_first[P]; k < S.par_first[P + 1]; ++k)
+    {
+        const u32 X = S.par_list[k];
+        S.loc[size_t(X) * 4 + 2] &= ~2u;
+        S.touch(X);
+        --S.rt[vg_b3[X].page].child_res;
+    }
+    S.vfree[S.page_pool[P]].release(rt.vb, pg.vertex_count);
+    S.ifree.release(rt.ib, rt.ilen);
+    if (!(pg.flags & xa::vg_page_root))
+    {
+        const u32 last = S.resident.back();
+        S.resident[rt.at] = last;
+        S.rt[last].at = rt.at;
+        S.resident.pop_back();
+    }
+    rt.state = 0;
+    ++S.st.evicts;
+}
+
+// вытесняет давнейшую страницу группы вершин (~0u - любой группы), у которой нет детей в памяти; false - некого
+bool CRender::VgEvict(u32 group)
+{
+    VgStream& S = *vg_stream;
+    u32 best = u32(-1), best_stamp = u32(-1);
+    for (u32 P : S.resident)
+    {
+        const VgStream::Rt& rt = S.rt[P];
+        if (rt.child_res || S.frame - rt.stamp < kVgEvictAge || (group != u32(-1) && S.page_pool[P] != group))
+            continue;
+        if (rt.stamp < best_stamp)
+        {
+            best = P;
+            best_stamp = rt.stamp;
+        }
+    }
+    if (best == u32(-1))
+        return false;
+    VgPageOut(best);
+    return true;
+}
+
+void CRender::VgStreamFrame()
+{
+    if (!vg_stream)
+        return;
+    VgStream& S = *vg_stream;
+    ++S.frame;
+    xr_vector<VgLoaded> done;
+    {
+        std::lock_guard lock(S.m);
+        done.swap(S.done);
+    }
+    for (VgLoaded& L : done)
+    {
+        --S.in_flight;
+        if (S.rt[L.page].state != 1)
+            continue;
+        S.rt[L.page].state = 0;
+        // родитель мог выйти из памяти, пока страница читалась - дети без родителя не нужны
+        bool parent_ok = S.par_first[L.page] == S.par_first[L.page + 1];
+        for (u32 k = S.par_first[L.page]; !parent_ok && k < S.par_first[L.page + 1]; ++k)
+            parent_ok = S.rt[vg_b3[S.par_list[k]].page].state == 2;
+        if (!parent_ok || L.data.size() != S.pages[L.page].bytes)
+        {
+            ++S.st.dropped;
+            continue;
+        }
+        if (!VgPageIn(L.page, L.data.data()))
+        {
+            ++S.st.failed;
+            continue;
+        }
+        ++S.st.loads;
+        S.st.bytes += L.data.size();
+    }
+    const unsigned* w = nullptr;
+    unsigned gw = 0, pw = 0;
+    if (dg::vg_stream_poll(w, gw, pw))
+    {
+        const u32 pages = u32(S.pages.size());
+        for (u32 i = 0; i < pw; ++i)
+            for (u32 bits = w[gw + i]; bits; bits &= bits - 1)
+            {
+                const u32 p = i * 32u + u32(std::countr_zero(bits));
+                if (p < pages && S.rt[p].state == 2)
+                    S.rt[p].stamp = S.frame;
+            }
+        u32 issued = 0;
+        const u32 cap = u32(std::max(ps_dg_vg_pages, 1));
+        for (u32 i = 0; i < gw; ++i)
+            for (u32 bits = w[i]; bits; bits &= bits - 1)
+            {
+                const u32 g = i * 32u + u32(std::countr_zero(bits));
+                if (g >= S.group_page.size())
+                    continue;
+                const u32 P = S.group_page[g];
+                if (S.page_pool[P] == u32(-1) || S.rt[P].state != 0)
+                    continue;
+                ++S.st.requests;
+                if (issued >= cap || S.in_flight >= 256)
+                    continue;
+                S.rt[P].state = 1;
+                ++S.in_flight;
+                ++issued;
+                std::lock_guard lock(S.m);
+                S.todo.push_back(P);
+            }
+        if (issued)
+            S.cv.notify_one();
+    }
+    if (!S.dirty.empty())
+    {
+        std::sort(S.dirty.begin(), S.dirty.end());
+        S.dirty.erase(std::unique(S.dirty.begin(), S.dirty.end()), S.dirty.end());
+        size_t i = 0;
+        while (i < S.dirty.size())
+        {
+            const u32 first = S.dirty[i];
+            u32 last = first;
+            ++i;
+            while (i < S.dirty.size() && S.dirty[i] - last <= 8)
+                last = S.dirty[i++];
+            dg::vg_loc_update(first, last - first + 1, &S.loc[size_t(first) * 4]);
+        }
+        S.dirty.clear();
+    }
+    if (ps_dg_vg_log && S.frame - S.log_frame >= 300)
+    {
+        u32 resident = 0;
+        for (const VgStream::Rt& r : S.rt)
+            resident += r.state == 2;
+        Msg("* [VG] stream: %u/%zu pages resident, +%llu loaded (%.1f MB), %llu evicted, %llu requests, %llu dropped, %llu no room, %u reading",
+            resident, S.pages.size(), (unsigned long long)(S.st.loads - S.last.loads),
+            double(S.st.bytes - S.last.bytes) / (1024.0 * 1024.0), (unsigned long long)(S.st.evicts - S.last.evicts),
+            (unsigned long long)(S.st.requests - S.last.requests), (unsigned long long)(S.st.dropped - S.last.dropped),
+            (unsigned long long)(S.st.failed - S.last.failed), S.in_flight);
+        S.last = S.st;
+        S.log_frame = S.frame;
+    }
+}
+#endif
+
+// net1085 (VG2a, gpu_driven_plan.md 3d): level.vg (xrAssetsBuild -vg_edge) - запечённая плотная сетка статики и кластеры
+// с DAG. net1095 (VG5): файл версии 2 - страницы групп DAG; вершины и индексы страниц - в пулы по группам вершин
+// (объявление вершины, шаг) и один пул индексов; корневые страницы грузятся сразу, остальные - по запросам GPU
+// (бюджет dg_vg_mem, 0 - все страницы сразу). Запись без видимого или с другим числом треугольников (уровень
+// пересобран) пропускается
+void CRender::LoadVg()
+{
+#ifdef XR_RENDER_DG
+    namespace xa = xray::assets;
+    UnloadVg();
+    if (!vg_active)
+        return;
+    CTimer timer;
+    timer.Start();
+    string_path fn;
+    char name[32];
+    if (ps_dg_vg == 1)
+        xr_strcpy(name, "level.vg");
+    else
+        xr_sprintf(name, "level.vg_e%d", ps_dg_vg);
+    if (!FS.exist(fn, "$level$", name))
+        return;
+    FILE* F = std::fopen(fn, "rb");
+    if (!F)
+        return;
+    // чанки файла: заголовок, страницы (не читаются - только смещение), таблицы
+    xr_vector<u8> info_raw, rec_raw, cl_raw, grp_raw, pg_raw;
+    xa::VgHeader header{};
+    bool has_header = false, has_info = false;
+    u64 data_abs = 0, data_size = 0;
+    xa::VgInfo2 info{};
+    {
+        u64 pos = 0;
+        for (;;)
+        {
+            u32 hd[2];
+            if (vg_seek(F, pos) != 0 || std::fread(hd, 4, 2, F) != 2)
+                break;
+            const u64 body = pos + 8;
+            const auto take = [&](xr_vector<u8>& out) {
+                out.resize(hd[1]);
+                return std::fread(out.data(), 1, hd[1], F) == hd[1];
+            };
+            switch (hd[0])
+            {
+            case xa::VG_HEADER:
+                has_header = hd[1] >= sizeof(header) && std::fread(&header, sizeof(header), 1, F) == 1;
+                break;
+            case xa::VG2_INFO:
+                has_info = hd[1] == sizeof(info) && std::fread(&info, sizeof(info), 1, F) == 1;
+                break;
+            case xa::VG2_PAGE_DATA:
+                data_abs = body;
+                data_size = hd[1];
+                break;
+            case xa::VG_VISUALS:
+                take(rec_raw);
+                break;
+            case xa::VG2_CLUSTERS:
+                take(cl_raw);
+                break;
+            case xa::VG2_GROUPS:
+                take(grp_raw);
+                break;
+            case xa::VG2_PAGES:
+                take(pg_raw);
+                break;
+            default:
+                break;
+            }
+            pos = body + hd[1];
+        }
+    }
+    if (!has_header || header.magic != xa::vg_magic)
+    {
+        Msg("! [VG] %s: not a level.vg file - rebuild it (xrAssetsBuild -vg_edge <cm>)", name);
+        std::fclose(F);
+        vg_active = false;
+        return;
+    }
+    if (header.version != xa::vg_version_paged)
+    {
+        Msg("! [VG] %s: version %u is old (streaming needs version %u) - rebuild it (xrAssetsBuild -vg_edge <cm>)", name,
+            header.version, xa::vg_version_paged);
+        std::fclose(F);
+        vg_active = false;
+        return;
+    }
+    const auto count_of = [](const xr_vector<u8>& raw, size_t element, const u8*& data) -> u32 {
+        u32 n = 0;
+        data = nullptr;
+        if (raw.size() < 4)
+            return 0;
+        std::memcpy(&n, raw.data(), 4);
+        if (4 + u64(n) * element != raw.size())
+            return 0;
+        data = raw.data() + 4;
+        return n;
+    };
+    const u8 *p_rec = nullptr, *p_cl = nullptr, *p_grp = nullptr, *p_pg = nullptr;
+    const u32 n_rec = count_of(rec_raw, sizeof(xa::VgVisual), p_rec);
+    const u32 n_cl = count_of(cl_raw, sizeof(xa::VgPageCluster), p_cl);
+    const u32 n_grp = count_of(grp_raw, 4, p_grp);
+    const u32 n_pg = count_of(pg_raw, sizeof(xa::VgPage), p_pg);
+    if (!has_info || !data_abs || !p_rec || !p_cl || !p_pg || !n_cl || !n_pg || info.clusters != n_cl || info.pages != n_pg ||
+        info.groups != n_grp || info.page_data_bytes != data_size)
+    {
+        Msg("! [VG] %s: chunks missing or sizes do not match - rebuild it", name);
+        std::fclose(F);
+        vg_active = false;
+        return;
+    }
+    // записи -> видимые; группы вершин по (объявление, шаг)
+    vg_records.assign(reinterpret_cast<const xa::VgVisual*>(p_rec), reinterpret_cast<const xa::VgVisual*>(p_rec) + n_rec);
+    vg_record_group.assign(n_rec, u32(-1));
+    xr_vector<std::string> group_key;
+    xr_vector<xr_vector<u32>> group_records;
+    u32 matched = 0, no_visual = 0, differs = 0, bad_range = 0;
+    for (u32 r = 0; r < n_rec; ++r)
+    {
+        const xa::VgVisual& rec = vg_records[r];
+        if (rec.visual >= Visuals.size() || !Visuals[rec.visual] || rec.vb >= nVBref.size())
+        {
+            ++no_visual;
+            continue;
+        }
+        dxRender_Visual* v = Visuals[rec.visual];
+        if (v->Type != MT_NORMAL && v->Type != MT_PROGRESSIVE)
+        {
+            ++differs;
+            continue;
+        }
+        const Fvisual* fv = static_cast<Fvisual*>(v);
+        const VertexElement* decl = getVB_Format(rec.vb);
+        if (!decl || GetDeclVertexSize(decl, 0) != rec.stride || (rec.stride & 3u) || (v->Type == MT_NORMAL && fv->dwPrimitives != rec.src_triangles) ||
+            u64(rec.first_cluster) + rec.cluster_count > n_cl)
+        {
+            ++differs;
+            continue;
+        }
+        std::string key(reinterpret_cast<const char*>(&rec.stride), 4);
+        for (const VertexElement* e = decl; e->Stream != 0xFF; ++e)
+            key.append(reinterpret_cast<const char*>(e), sizeof(VertexElement));
+        u32 g = 0;
+        for (; g < group_key.size(); ++g)
+            if (group_key[g] == key)
+                break;
+        if (g == group_key.size())
+        {
+            group_key.push_back(key);
+            group_records.emplace_back();
+        }
+        vg_record_group[r] = g;
+        group_records[g].push_back(r);
+        vg_of[v] = r;
+        ++matched;
+    }
+    const u32 groups = u32(group_key.size());
+    vg_b3.assign(reinterpret_cast<const xa::VgPageCluster*>(p_cl), reinterpret_cast<const xa::VgPageCluster*>(p_cl) + n_cl);
+
+    vg_stream = xr_new<VgStream>();
+    VgStream& S = *vg_stream;
+    S.header = header;
+    S.info = info;
+    S.pages.assign(reinterpret_cast<const xa::VgPage*>(p_pg), reinterpret_cast<const xa::VgPage*>(p_pg) + n_pg);
+    S.group_page.assign(reinterpret_cast<const u32*>(p_grp), reinterpret_cast<const u32*>(p_grp) + n_grp);
+    S.data_abs = data_abs;
+    xr_strcpy(S.file, fn);
+    // страницы -> группы вершин; потребность пулов
+    S.page_pool.assign(n_pg, u32(-1));
+    S.rt.assign(n_pg, VgStream::Rt{});
+    xr_vector<u64> vtx_all(groups, 0), vtx_root(groups, 0), idx_all(groups, 0);
+    u64 idx_total = 0, idx_root = 0, roots_bytes = 0, all_bytes = 0;
+    u32 root_pages = 0, used_pages = 0;
+    bool pages_ok = true;
+    for (u32 P = 0; P < n_pg && pages_ok; ++P)
+    {
+        const xa::VgPage& pg = S.pages[P];
+        if (pg.record >= n_rec || u64(pg.first_cluster) + pg.cluster_count > n_cl || u64(pg.offset) + pg.bytes > data_size)
+        {
+            pages_ok = false;
+            break;
+        }
+        const u32 g = vg_record_group[pg.record];
+        if (g == u32(-1))
+            continue;
+        const u32 stride = vg_records[pg.record].stride;
+        S.page_pool[P] = g;
+        ++used_pages;
+        const u64 il = (pg.index_count + 1u) & ~1u;
+        vtx_all[g] += pg.vertex_count;
+        idx_all[g] += il;
+        idx_total += il;
+        all_bytes += u64(pg.vertex_count) * stride + il * 2;
+        if (pg.flags & xa::vg_page_root)
+        {
+            ++root_pages;
+            vtx_root[g] += pg.vertex_count;
+            idx_root += il;
+            roots_bytes += u64(pg.vertex_count) * stride + il * 2;
+        }
+    }
+    if (!pages_ok || !used_pages)
+    {
+        Msg("! [VG] %s: %s", name, pages_ok ? "no usable pages" : "page table out of range - rebuild it");
+        std::fclose(F);
+        UnloadVg();
+        vg_active = false;
+        return;
+    }
+    // кластеры -> таблица loc; parents страницы: кластеры, чьи дети лежат на странице
+    S.loc.assign(size_t(n_cl) * 4, 0u);
+    vg_clusters.assign(n_cl, VgCluster{0, 0, 0, u32(-1)});
+    S.par_first.assign(size_t(n_pg) + 1, 0u);
+    for (u32 c = 0; c < n_cl; ++c)
+    {
+        const xa::VgPageCluster& cl = vg_b3[c];
+        if (cl.page >= n_pg || S.page_pool[cl.page] == u32(-1))
+            continue;
+        vg_clusters[c].index_count = cl.index_count;
+        vg_clusters[c].record = cl.record;
+        S.loc[size_t(c) * 4 + 2] = cl.page << 2;
+        S.loc[size_t(c) * 4 + 3] = cl.group_in;
+        if (cl.group_in != xa::vg_no_group && cl.group_in < n_grp && S.group_page[cl.group_in] < n_pg)
+            ++S.par_first[S.group_page[cl.group_in] + 1];
+        else if (cl.group_in != xa::vg_no_group)
+            ++bad_range;
+    }
+    for (u32 P = 0; P < n_pg; ++P)
+        S.par_first[P + 1] += S.par_first[P];
+    if (bad_range)
+    {
+        Msg("! [VG] %s: %u cluster links point outside the group / page tables - rebuild it", name, bad_range);
+        std::fclose(F);
+        UnloadVg();
+        vg_active = false;
+        return;
+    }
+    S.par_list.assign(S.par_first[n_pg], 0u);
+    {
+        xr_vector<u32> fill(S.par_first.begin(), S.par_first.end() - 1);
+        for (u32 c = 0; c < n_cl; ++c)
+        {
+            const xa::VgPageCluster& cl = vg_b3[c];
+            if (cl.page >= n_pg || S.page_pool[cl.page] == u32(-1) || cl.group_in == xa::vg_no_group || cl.group_in >= n_grp ||
+                S.group_page[cl.group_in] >= n_pg)
+                continue;
+            S.par_list[fill[S.group_page[cl.group_in]]++] = c;
+        }
+    }
+    // размеры пулов: без бюджета - все страницы; с бюджетом - корни и доля остального, плюс запас на несколько страниц
+    const u64 budget = u64(std::max(ps_dg_vg_mem, 0)) << 20;
+    double share = 1.0;
+    if (budget && budget < all_bytes)
+        share = budget > roots_bytes ? double(budget - roots_bytes) / double(all_bytes - roots_bytes) : 0.0;
+    const u64 slack_v = u64(info.max_page_vertices) * 4, slack_i = u64(info.max_page_indices) * 4;
+    S.vfree.resize(groups);
+    S.vstride.assign(groups, 0u);
+    vgVB.resize(groups);
+    vg_geom.resize(groups);
+    u64 vertex_bytes = 0;
+    for (u32 g = 0; g < groups; ++g)
+    {
+        S.vstride[g] = vg_records[group_records[g][0]].stride;
+        u64 cap = share >= 1.0 ? vtx_all[g] : vtx_root[g] + u64(double(vtx_all[g] - vtx_root[g]) * share) + slack_v;
+        cap = std::min(std::max<u64>(cap, 1), vtx_all[g] ? vtx_all[g] : 1);
+        if (cap > 0xFFFFFFFFull / S.vstride[g])
+            cap = 0xFFFFFFFFull / S.vstride[g];
+        S.vfree[g].init(u32(cap));
+        vgVB[g].Create(size_t(cap) * S.vstride[g]);
+        vgVB[g].Map();
+        vgVB[g].Unmap(true);
+        vertex_bytes += cap * S.vstride[g];
+    }
+    u64 icap = share >= 1.0 ? idx_total : idx_root + u64(double(idx_total - idx_root) * share) + slack_i;
+    icap = std::min(std::max<u64>(icap, 2), std::max<u64>(idx_total, 2));
+    S.ifree.init(u32(icap));
+    vgIB.resize(1);
+    vgIB[0].Create(size_t(icap) * 2);
+    vgIB[0].Map();
+    vgIB[0].Unmap(true);
+    for (u32 g = 0; g < groups; ++g)
+        vg_geom[g].create(getVB_Format(vg_records[group_records[g][0]].vb), vgVB[g], vgIB[0]);
+    // страницы, нужные сразу: корни; без бюджета - все
+    u32 preloaded = 0, preload_failed = 0;
+    {
+        xr_vector<u8> blob;
+        for (u32 P = 0; P < n_pg; ++P)
+        {
+            const xa::VgPage& pg = S.pages[P];
+            if (S.page_pool[P] == u32(-1) || (!(pg.flags & xa::vg_page_root) && share < 1.0))
+                continue;
+            blob.resize(pg.bytes);
+            if (vg_seek(F, data_abs + pg.offset) != 0 || std::fread(blob.data(), 1, pg.bytes, F) != pg.bytes || !VgPageIn(P, blob.data()))
+            {
+                ++preload_failed;
+                continue;
+            }
+            ++preloaded;
+        }
+    }
+    std::fclose(F);
+    S.dirty.clear(); // loc уходит в GPU целиком при создании
+    if (!preloaded || !dg::vg_stream_init(n_cl, n_grp, n_pg, S.loc.data()))
+    {
+        Msg("! [VG] %s: no resident pages or GPU stream not created", name);
+        UnloadVg();
+        vg_active = false;
+        return;
+    }
+    S.th = std::thread([&S] { S.run(); });
+    u32 clusters_used = 0;
+    for (u32 c = 0; c < n_cl; ++c)
+        clusters_used += vg_clusters[c].index_count != 0;
+    Msg("* [VG] %s: edge %.1f cm, relief >= %.1f cm, formula %u; %u records (%u matched to visuals, %u without visual, %u differ), "
+        "%u vertex groups, %u clusters (%u usable, %u bad links), %u pages (%u root = %.1f MB), %u groups; "
+        "pools: vertices %.1f MB, indices %.1f MB of %.1f MB total (%s), %u pages preloaded%s, %.0f ms",
+        name, header.edge_cm, header.relief_min_cm, header.formula_version, n_rec, matched, no_visual, differs, groups, n_cl,
+        clusters_used, bad_range, n_pg, root_pages, double(roots_bytes) / (1024.0 * 1024.0), n_grp,
+        double(vertex_bytes) / (1024.0 * 1024.0), double(icap * 2) / (1024.0 * 1024.0), double(all_bytes) / (1024.0 * 1024.0),
+        share >= 1.0 ? "all resident" : "streaming", preloaded, preload_failed ? " (some failed)" : "", timer.GetElapsed_sec() * 1000.f);
+    GiBuild(); // net1098
+#endif
+}
+
+// net1098 (GI G1): сведения о статике из запечённых кластеров (level.vg) и ресурсы SDF-каскадов; построение SDF - G2
+void CRender::GiBuild()
+{
+#ifdef XR_RENDER_DG
+    if (ps_dg_gi <= 0 || vg_b3.empty())
+        return;
+    dg::GiGeometryStats st;
+    st.instances = u32(vg_records.size());
+    st.clusters = u32(vg_b3.size());
+    for (int k = 0; k < 3; ++k)
+    {
+        st.aabb_min[k] = flt_max;
+        st.aabb_max[k] = -flt_max;
+    }
+    for (const xray::assets::VgPageCluster& c : vg_b3)
+    {
+        const u64 tris = c.index_count / 3u;
+        if (c.group_in == xray::assets::vg_no_group)
+            st.leaf_triangles += tris;
+        if (c.parent_error >= flt_max)
+            st.root_triangles += tris;
+        for (int k = 0; k < 3; ++k)
+        {
+            st.aabb_min[k] = std::min(st.aabb_min[k], c.sphere[k] - c.sphere[3]);
+            st.aabb_max[k] = std::max(st.aabb_max[k], c.sphere[k] + c.sphere[3]);
+        }
+    }
+    dg::GiConfig cfg;
+    cfg.cascades = u32(ps_dg_gi_cascades);
+    cfg.voxel = ps_dg_gi_voxel;
+    cfg.scratch_mb = u32(ps_dg_gi_scratch);
+    cfg.debug = ps_dg_gi_debug; // net1099
+    dg::gi_init(cfg, st);
+#endif
+}
+
+// net1099 (GI G2a): треугольники статики для построения SDF. Для каждого каскада - куб вокруг камеры (по шагу кирпича),
+// срез DAG: кластер берётся, если его ошибка не больше половины вокселя, а у родителя - больше (мельче воксель - глубже срез).
+// Страницы читаются из файла напрямую (листья не в памяти - стриминг VG5). Позиции вершин - float3 в начале вершины
+void CRender::GiFrame()
+{
+#ifdef XR_RENDER_DG
+    if (!dg::gi_active() || !vg_stream)
+        return;
+    const Fvector& cam = RHost().View().vCameraPosition;
+    if (!gi_gathered)
+    {
+        gi_gathered = true;
+        GiGather(cam, u32(-1));
+        return;
+    }
+    // net1102: камера ушла от центра куба больше чем на четверть ребра - каскад собирается заново вокруг неё (по одному за кадр)
+    for (u32 k = 0; k < dg::gi_cascade_count(); ++k)
+    {
+        float c[3];
+        if (!dg::gi_cascade_center(k, c))
+            continue;
+        const float lim = dg::gi_cascade_extent(k) * 0.25f;
+        if (fabsf(cam.x - c[0]) > lim || fabsf(cam.y - c[1]) > lim || fabsf(cam.z - c[2]) > lim)
+        {
+            GiGather(cam, k);
+            return;
+        }
+    }
+#endif
+}
+
+void CRender::GiGather(const Fvector& cam, u32 only)
+{
+#ifdef XR_RENDER_DG
+    namespace xa = xray::assets;
+    VgStream& S = *vg_stream;
+    FILE* f = std::fopen(S.file, "rb");
+    if (!f)
+    {
+        Msg("! [GI] cannot open %s", S.file);
+        return;
+    }
+    xr_vector<u8> blob;
+    xr_vector<float> tri;
+    for (u32 k = 0; k < dg::gi_cascade_count(); ++k)
+    {
+        if (only != u32(-1) && k != only)
+            continue;
+        CTimer t;
+        t.Start();
+        const float voxel = dg::gi_cascade_voxel(k);
+        const float half = dg::gi_cascade_extent(k) * 0.5f;
+        const float step = voxel * float(dg::kGiBrickVoxels);
+        const float c[3] = {floorf(cam.x / step) * step, floorf(cam.y / step) * step, floorf(cam.z / step) * step};
+        const float cut = voxel * 0.5f;
+        xr_vector<u32> sel;
+        for (u32 i = 0; i < u32(vg_b3.size()); ++i)
+        {
+            const xa::VgPageCluster& cl = vg_b3[i];
+            if (cl.error > cut || cl.parent_error <= cut)
+                continue;
+            const float r = half + cl.sphere[3];
+            if (fabsf(cl.sphere[0] - c[0]) > r || fabsf(cl.sphere[1] - c[1]) > r || fabsf(cl.sphere[2] - c[2]) > r)
+                continue;
+            sel.push_back(i);
+        }
+        std::sort(sel.begin(), sel.end(), [&](u32 a, u32 b) { return vg_b3[a].page != vg_b3[b].page ? vg_b3[a].page < vg_b3[b].page : a < b; });
+        tri.clear();
+        u32 pages = 0, bad_pos = 0, bad_idx = 0;
+        u64 tri_all = 0, bytes = 0;
+        u32 cur = u32(-1);
+        for (u32 ci : sel)
+        {
+            const xa::VgPageCluster& cl = vg_b3[ci];
+            const xa::VgPage& pg = S.pages[cl.page];
+            if (cl.page != cur)
+            {
+                cur = cl.page;
+                blob.resize(pg.bytes);
+                if (vg_seek(f, S.data_abs + pg.offset) != 0 || std::fread(blob.data(), 1, pg.bytes, f) != pg.bytes)
+                {
+                    blob.clear();
+                    ++bad_idx;
+                    continue;
+                }
+                ++pages;
+                bytes += pg.bytes;
+            }
+            if (blob.empty())
+                continue;
+            const u32 stride = vg_records[pg.record].stride;
+            const u32 vbytes = (pg.vertex_count * stride + 3u) & ~3u;
+            const u16* idx = reinterpret_cast<const u16*>(blob.data() + vbytes);
+            for (u32 t3 = 0; t3 + 2 < cl.index_count; t3 += 3)
+            {
+                const u16* ii = idx + cl.first_index + t3;
+                if (ii[0] >= pg.vertex_count || ii[1] >= pg.vertex_count || ii[2] >= pg.vertex_count)
+                {
+                    ++bad_idx;
+                    continue;
+                }
+                float v[9];
+                for (int q = 0; q < 3; ++q)
+                    std::memcpy(v + q * 3, blob.data() + size_t(ii[q]) * stride, 12);
+                ++tri_all;
+                if (t3 == 0)
+                {
+                    const float dx = v[0] - cl.sphere[0], dy = v[1] - cl.sphere[1], dz = v[2] - cl.sphere[2];
+                    if (dx * dx + dy * dy + dz * dz > (cl.sphere[3] * 1.05f + 0.05f) * (cl.sphere[3] * 1.05f + 0.05f))
+                        ++bad_pos;
+                }
+                bool out = false;
+                for (int a = 0; a < 3 && !out; ++a)
+                {
+                    const float lo = std::min({v[a], v[3 + a], v[6 + a]}), hi = std::max({v[a], v[3 + a], v[6 + a]});
+                    out = hi < c[a] - half || lo > c[a] + half;
+                }
+                if (!out)
+                    tri.insert(tri.end(), v, v + 9);
+            }
+        }
+        const u32 n = u32(tri.size() / 9);
+        const bool ok = dg::gi_upload_triangles(k, tri.data(), n, c);
+        Msg("* [GI] cascade %u (camera %.0f %.0f %.0f): voxel %.2f m, cube %.0f m at (%.0f %.0f %.0f), DAG cut error <= %.3f m: %zu clusters, %u pages read (%.1f MB), "
+            "%llu triangles read, %u inside the cube (%.1f MB)%s; bad vertex %u, bad index %u; %.0f ms",
+            k, cam.x, cam.y, cam.z, voxel, half * 2.f, c[0], c[1], c[2], cut, sel.size(), pages, double(bytes) / (1024.0 * 1024.0), (unsigned long long)tri_all, n,
+            double(n) * 36.0 / (1024.0 * 1024.0), ok ? "" : " (NOT uploaded)", bad_pos, bad_idx, t.GetElapsed_sec() * 1000.0);
+    }
+    std::fclose(f);
+    dg::gi_build(only); // net1099 (G2b/G2c): вокселизация и расстояния в атлас
+#endif
 }
 
 // net379 (B3.2, doc/assets_plan.md): прокси статики из level.b3 (xrAssetsBuild) - свои индексы поверх
