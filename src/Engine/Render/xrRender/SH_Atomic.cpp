@@ -1,0 +1,157 @@
+#include "stdafx.h"
+#pragma hdrstop
+
+#include "SH_Atomic.h"
+#include "ResourceManager.h"
+
+namespace xray::render::RENDER_NAMESPACE
+{
+// Atomic
+//SVS::~SVS()
+//{
+//    _RELEASE(vs);
+//    dxRenderDeviceRender::Instance().Resources->_DeleteVS(this);
+//}
+//SPS::~SPS()
+//{
+//     _RELEASE(ps);
+//     dxRenderDeviceRender::Instance().Resources->_DeletePS(this);
+//}
+//SState::~SState()
+//{
+//    _RELEASE(state);
+//    dxRenderDeviceRender::Instance().Resources->_DeleteState(this);
+//}
+//SDeclaration::~SDeclaration()
+//{
+//    _RELEASE(dcl);
+//    dxRenderDeviceRender::Instance().Resources->_DeleteDecl(this);
+//}
+
+///////////////////////////////////////////////////////////////////////
+//  SVS
+SVS::SVS() : sh(0)
+#if defined(USE_DX11)
+//  ,signature(0)
+#endif
+{}
+
+SVS::~SVS()
+{
+    RImplementation.Resources->_DeleteVS(this);
+
+#if defined(USE_DX11)
+    // XXX: check just in case
+    //_RELEASE(signature);
+    //	Now it is release automatically
+#endif
+
+#if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#else
+#   error No graphics API selected or enabled!
+#endif
+}
+
+///////////////////////////////////////////////////////////////////////
+// SPS
+SPS::~SPS()
+{
+#if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#else
+#   error No graphics API selected or enabled!
+#endif
+
+    RImplementation.Resources->_DeletePS(this);
+}
+
+///////////////////////////////////////////////////////////////////////
+// SGS
+SGS::~SGS()
+{
+#   if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#   else
+#       error No graphics API selected or enabled!
+#   endif
+
+    RImplementation.Resources->_DeleteGS(this);
+}
+
+SHS::~SHS()
+{
+#   if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#   else
+#       error No graphics API selected or enabled!
+#   endif
+
+    RImplementation.Resources->_DeleteHS(this);
+}
+
+SDS::~SDS()
+{
+#   if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#   endif
+
+    RImplementation.Resources->_DeleteDS(this);
+}
+
+SCS::~SCS()
+{
+#    if defined(USE_DX11)
+    rhi::release(sh); // net844: в модуле DG - IShader через слой DG
+    sh = nullptr;
+#    else
+#       error No graphics API selected or enabled!
+#    endif
+
+    RImplementation.Resources->_DeleteCS(this);
+}
+
+
+
+#if defined(USE_DX11)
+///////////////////////////////////////////////////////////////////////
+//	SInputSignature
+SInputSignature::SInputSignature(ID3DBlob* pBlob)
+{
+    VERIFY(pBlob);
+    signature = pBlob;
+    signature->AddRef();
+};
+
+SInputSignature::~SInputSignature()
+{
+    _RELEASE(signature);
+    RImplementation.Resources->_DeleteInputSignature(this);
+}
+#endif
+
+///////////////////////////////////////////////////////////////////////
+//	SState
+SState::~SState()
+{
+    _RELEASE(state);
+    RImplementation.Resources->_DeleteState(this);
+}
+
+///////////////////////////////////////////////////////////////////////
+//	SDeclaration
+SDeclaration::~SDeclaration()
+{
+    RImplementation.Resources->_DeleteDecl(this);
+    //	Release vertex layout
+#if defined(USE_DX11)
+#else
+#   error No graphics API selected or enabled!
+#endif
+}
+} // namespace xray::render::RENDER_NAMESPACE

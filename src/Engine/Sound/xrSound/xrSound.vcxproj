@@ -1,0 +1,114 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{CCCA7859-EB86-493E-9B53-C4235F45B3C5}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\..\xray_project_configuration.props" />
+  </ImportGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(xrSdkDir)include\AL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USRDLL;XRSOUND_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>libogg_static.lib;libvorbis_static.lib;libvorbisfile.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <Lib>
+      <AdditionalDependencies>libogg_static.lib;libvorbis_static.lib;libvorbisfile.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="SoundManager.h" />
+    <ClInclude Include="SoundRender.h" />
+    <ClInclude Include="SoundRender_Core.h" />
+    <ClInclude Include="SoundRender_CoreNull.h" />
+    <ClInclude Include="SoundRender_CoreM.h" />
+    <ClInclude Include="SoundRender_TargetM.h" />
+    <ClInclude Include="SoundRender_Mixer.h" />
+    <ClInclude Include="SoundRender_Pan.h" />
+    <ClInclude Include="SoundRender_Reverb.h" />
+    <ClInclude Include="SoundRender_Echo.h" />
+    <ClInclude Include="SoundRender_Air.h" />
+    <ClInclude Include="SoundRender_Layout.h" />
+    <ClInclude Include="SoundRender_MiniaudioConfig.h" />
+    <ClInclude Include="SoundRender_Params.h" />
+    <ClInclude Include="SoundRender_Formats.h" />
+    <ClInclude Include="SoundRender_Miniaudio.h" />
+    <ClInclude Include="SoundRender_Stream.h" />
+    <ClInclude Include="..\..\..\..\Externals\miniaudio\miniaudio.h" />
+    <ClInclude Include="SoundRender_Effects.h" />
+    <ClInclude Include="SoundRender_Emitter.h" />
+    <ClInclude Include="SoundRender_Environment.h" />
+    <ClInclude Include="SoundRender_Scene.h" />
+    <ClInclude Include="SoundRender_Source.h" />
+    <ClInclude Include="SoundRender_Target.h" />
+    <ClInclude Include="stdafx.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Sound.cpp" />
+    <ClCompile Include="sound_console.cpp" /><!-- net1175: snd_* из xr_ioc_cmd.cpp -->
+    <ClCompile Include="SoundRender_Core.cpp" />
+    <ClCompile Include="SoundRender_CoreNull.cpp" />
+    <ClCompile Include="SoundRender_CoreM.cpp" />
+    <ClCompile Include="SoundRender_TargetM.cpp" />
+    <!-- net201: микшер miniaudio - без PCH (включает miniaudio.h, движок не нужен). -->
+    <ClCompile Include="SoundRender_Mixer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <!-- net204: реверб - без движка и без PCH. -->
+    <ClCompile Include="SoundRender_Reverb.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Echo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Core_Processor.cpp" />
+    <ClCompile Include="SoundRender_Core_SourceManager.cpp" />
+    <ClCompile Include="SoundRender_Core_StartStop.cpp" />
+    <ClCompile Include="SoundRender_Emitter.cpp" />
+    <ClCompile Include="SoundRender_Emitter_FSM.cpp" />
+    <ClCompile Include="SoundRender_Emitter_StartStop.cpp" />
+    <ClCompile Include="SoundRender_Environment.cpp" />
+    <ClCompile Include="SoundRender_Scene.cpp" />
+    <ClCompile Include="SoundRender_Source.cpp" />
+    <ClCompile Include="SoundRender_Stream.cpp" />
+    <!-- net200: реализация miniaudio (Externals/miniaudio) - сторонний код: без PCH и без предупреждений. -->
+    <ClCompile Include="SoundRender_Miniaudio.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="SoundRender_Target.cpp" />
+    <ClCompile Include="stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)Engine\xrEngine\xrEngine.vcxproj"><!-- net1175 (F3b): звук - модуль над фреймворком -->
+      <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Core\xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="..\..\..\OpenXRay.natvis" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

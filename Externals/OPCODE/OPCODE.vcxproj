@@ -12,6 +12,9 @@
   <ImportGroup Label="PropertySheets">
     <Import Project="..\..\src\xray_project_configuration.props" />
   </ImportGroup>
+  <PropertyGroup Label="Configuration"><!-- net1166: всегда static lib - линкуется в xrCore (xrCDB переехал в xrCore, DLL дала бы цикл) -->
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
@@ -22,8 +25,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <PrecompiledHeaderFile>pch.hpp</PrecompiledHeaderFile>
-      <PreprocessorDefinitions Condition="$(Configuration.Contains('Master Gold'))">OPCODE_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <PreprocessorDefinitions>OPCODE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>OPCODE_STATIC;XRCORE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions><!-- net1167: часть xrCore.dll - XRCORE_API как export, иначе LNK4217 -->
       <FloatingPointModel Condition="'$(Platform)'=='x64'">Precise</FloatingPointModel>
     </ClCompile>
   </ItemDefinitionGroup>
@@ -99,11 +101,6 @@
     <ClInclude Include="OPC_Types.h" />
     <ClInclude Include="OPC_VolumeCollider.h" />
     <ClInclude Include="pch.hpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="$(SolutionDir)xrCore\xrCore.vcxproj">
-      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
-    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

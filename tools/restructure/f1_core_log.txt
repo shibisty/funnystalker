@@ -1,0 +1,40 @@
+! не удалён пустой каталог /sessions/rcw-01b9d2ncvvw2jy8fg2shdulu/mnt/xray-1.7/src/Core/xrCommon
+! не удалён пустой каталог /sessions/rcw-01b9d2ncvvw2jy8fg2shdulu/mnt/xray-1.7/src/Core/xrMiscMath
+в _to_delete: src/Core/xrCore/math/CMakeLists.txt
+в _to_delete: src/Core/xrCore/math/pch.cpp
+в _to_delete: src/Core/xrCore/math/pch.hpp
+в _to_delete: src/Core/xrCore/common/Common.vcxproj
+в _to_delete: src/Core/xrCore/common/Common.vcxproj.filters
+правка src/Core/xrCore/xrCore.vcxproj
+правка src/Core/xrCore/xrCore.vcxproj.filters
+правка src/Engine/Physics/xrPhysics/xrPhysics.vcxproj
+правка src/Engine/Render/xrRenderNull/xrRender_Null.vcxproj
+правка src/Engine/Render/xrRenderPC_DG/xrRender_DG.vcxproj
+правка src/Engine/Render/xrRenderPC_GL/xrRender_GL.vcxproj
+правка src/Engine/Render/xrRenderPC_R4/xrRender_R4.vcxproj
+правка src/Engine/Sound/xrSound/xrSound.vcxproj
+правка src/Engine/UI/xrUICore/xrUICore.vcxproj
+правка src/Engine/xrAnimation/xrAnimation.vcxproj
+правка src/Engine/xrEngine/xrEngine.vcxproj
+правка src/Engine/xrParticles/xrParticles.vcxproj
+правка src/Game/xrAICore/xrAICore.vcxproj
+правка src/Game/xrGame/xrGame.vcxproj
+правка src/Tests/xrTests/xrTests.vcxproj
+правка src/engine.sln
+правка src/Core/xrCore/CMakeLists.txt
+правка src/Engine/Physics/xrPhysics/CMakeLists.txt
+правка src/Engine/Render/xrRenderNull/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_DG/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_GL/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_R4/CMakeLists.txt
+правка src/Engine/Sound/xrSound/CMakeLists.txt
+правка src/Engine/UI/xrUICore/CMakeLists.txt
+правка src/Engine/xrAnimation/CMakeLists.txt
+правка src/Engine/xrEngine/CMakeLists.txt
+правка src/Engine/xrMaterialSystem/CMakeLists.txt
+правка src/Engine/xrParticles/CMakeLists.txt
+правка src/Game/xrAICore/CMakeLists.txt
+правка src/Game/xrGame/CMakeLists.txt
+правка src/Tests/xrTests/CMakeLists.txt
+
+переписаны:

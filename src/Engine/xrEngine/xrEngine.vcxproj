@@ -1,0 +1,413 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{2578C6D8-660D-48AE-9322-7422F8664F06}</ProjectGuid>
+    <RootNamespace>xrEngine</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\xray_project_configuration.props" />
+  </ImportGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(xrExternals)imgui;$(xrExternals)ozz-animation\include;$(xrExternals)sse2neon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories><!-- net1168: ozz (animation/), sse2neon (particles/) -->
+      <PreprocessorDefinitions>ENGINE_BUILD;INGAME_EDITOR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>libogg_static.lib;libtheora_static.lib;vfw32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <Lib>
+      <AdditionalDependencies>libogg_static.lib;libtheora_static.lib;vfw32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="IUserInterface.h" />
+    <ClInclude Include="AccessibilityShortcuts.hpp" />
+    <ClInclude Include="CameraBase.h" />
+    <ClInclude Include="CameraDefs.h" />
+    <ClInclude Include="CameraManager.h" />
+    <ClInclude Include="cf_dynamic_mesh.h" />
+    <ClInclude Include="CustomHUD.h" />
+    <ClInclude Include="defines.h" />
+    <ClInclude Include="device.h" />
+    <ClInclude Include="SdkCamera.h" />
+    <ClInclude Include="editor_base.h" />
+    <ClInclude Include="editor_helper.h" />
+    <ClInclude Include="edit_actions.h" />
+    <ClInclude Include="Effector.h" />
+    <ClInclude Include="EffectorPP.h" />
+    <ClInclude Include="embedded_resources_management.h" />
+    <ClInclude Include="Engine.h" />
+    <ClInclude Include="embed\embed.h" />
+    <ClInclude Include="api\sound\Sound.h" /><!-- net1175: интерфейс звука -->
+    <ClInclude Include="api\sound\SoundProbe.h" />
+    <ClInclude Include="Stdio_Console.h" />
+    <ClInclude Include="engine_api.h" />
+    <ClInclude Include="EngineAPI.h" />
+    <ClInclude Include="IRenderResettable.h" />
+    <ClInclude Include="EnnumerateVertices.h" />
+    <ClInclude Include="Environment.h" />
+    <ClInclude Include="EventAPI.h" />
+    <ClInclude Include="FDemoPlay.h" />
+    <ClInclude Include="FDemoRecord.h" />
+    <ClInclude Include="Feel_Sound.h" />
+    <ClInclude Include="Feel_Touch.h" />
+    <ClInclude Include="Feel_Vision.h" />
+    <ClInclude Include="GameFont.h" />
+    <ClInclude Include="ICollidable.h" />
+    <ClInclude Include="IGameFont.hpp" />
+    <ClInclude Include="IGame_Level.h" />
+    <ClInclude Include="IGame_ObjectPool.h" />
+    <ClInclude Include="IGame_Persistent.h" />
+    <ClInclude Include="IInputReceiver.h" />
+    <ClInclude Include="ILoadingScreen.h" />
+    <ClInclude Include="IObjectPhysicsCollision.h" />
+    <ClInclude Include="IPerformanceAlert.hpp" />
+    <ClInclude Include="IPHdebug.h" />
+    <ClInclude Include="IPhysicsGeometry.h" />
+    <ClInclude Include="IPhysicsShell.h" />
+    <ClInclude Include="IRenderable.h" />
+    <ClInclude Include="ISheduled.h" />
+    <ClInclude Include="LightAnimLibrary.h" />
+    <ClInclude Include="line_edit_control.h" />
+    <ClInclude Include="mp_logging.h" />
+    <ClInclude Include="ObjectAnimator.h" />
+    <ClInclude Include="ObjectDump.h" />
+    <ClInclude Include="PerformanceAlert.hpp" />
+    <ClInclude Include="RenderDocCapture.h" />
+    <ClInclude Include="perlin.h" />
+    <ClInclude Include="profiler.h" />
+    <ClInclude Include="profiler_inline.h" />
+    <ClInclude Include="Properties.h" />
+    <ClInclude Include="PS_instance.h" />
+    <ClInclude Include="pure.h" />
+    <ClInclude Include="pure_relcase.h" />
+    <ClInclude Include="Rain.h" />
+    <ClInclude Include="Render.h" />
+    <ClInclude Include="ShadersExternalData.h" />
+    <ClInclude Include="StatGraph.h" />
+    <ClInclude Include="Stats.h" />
+    <ClInclude Include="stdafx.h" />
+    <ClInclude Include="StringTable\StringTable.h" />
+    <ClInclude Include="world\World.h" />
+    <ClInclude Include="world\WorldModel.h" />
+    <ClInclude Include="world\FireModel.h" />
+    <ClInclude Include="world\Celestial.h" />
+    <ClInclude Include="Text_Console.h" />
+    <ClInclude Include="thunderbolt.h" />
+    <ClInclude Include="vis_common.h" />
+    <ClInclude Include="vis_object_data.h" />
+    <ClInclude Include="WaveForm.h" />
+    <ClInclude Include="xrHemisphere.h" />
+    <ClInclude Include="xrSheduler.h" />
+    <ClInclude Include="xr_collide_form.h" />
+    <ClInclude Include="xr_efflensflare.h" />
+    <ClInclude Include="xr_input.h" />
+    <ClInclude Include="xr_level_controller.h" />
+    <ClInclude Include="XR_IOConsole.h" />
+    <ClInclude Include="xr_ioc_cmd.h" />
+    <ClInclude Include="xr_object.h" />
+    <ClInclude Include="xr_object_list.h" />
+    <ClInclude Include="x_ray.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="CameraBase.cpp" />
+    <ClCompile Include="CameraManager.cpp" />
+    <ClCompile Include="cf_dynamic_mesh.cpp" />
+    <ClCompile Include="CustomHUD.cpp" />
+    <ClCompile Include="defines.cpp" />
+    <ClCompile Include="device.cpp" />
+    <ClCompile Include="SdkCamera.cpp" />
+    <ClCompile Include="Device_create.cpp" />
+    <ClCompile Include="Device_renderhost.cpp" />
+    <ClCompile Include="Device_renderconsole.cpp" />
+    <ClCompile Include="FrameProfile.cpp" />
+    <ClCompile Include="Device_destroy.cpp" />
+    <ClCompile Include="Device_imgui.cpp" />
+    <ClCompile Include="Device_Initialize.cpp" />
+    <ClCompile Include="Device_mode.cpp" />
+    <ClCompile Include="Device_overdraw.cpp" />
+    <ClCompile Include="editor_base.cpp" />
+    <ClCompile Include="editor_base_input.cpp" />
+    <ClCompile Include="editor_helper.cpp" />
+    <ClCompile Include="edit_actions.cpp" />
+    <ClCompile Include="Effector.cpp" />
+    <ClCompile Include="EffectorPP.cpp" />
+    <ClCompile Include="Engine.cpp" />
+    <ClCompile Include="embed\embed.cpp" /><!-- net1172 (F5.1): API встраивания -->
+    <ClCompile Include="Stdio_Console.cpp" />
+    <ClCompile Include="EngineAPI.cpp" />
+    <ClCompile Include="RenderReset.cpp" />
+    <ClCompile Include="Environment.cpp" />
+    <ClCompile Include="Environment_editor.cpp" />
+    <ClCompile Include="Environment_misc.cpp" />
+    <ClCompile Include="Environment_render.cpp" />
+    <ClCompile Include="EventAPI.cpp" />
+    <ClCompile Include="FDemoPlay.cpp" />
+    <ClCompile Include="FDemoRecord.cpp" />
+    <ClCompile Include="Feel_Touch.cpp" />
+    <ClCompile Include="Feel_Vision.cpp" />
+    <ClCompile Include="GameFont.cpp" />
+    <ClCompile Include="ICollidable.cpp" />
+    <ClCompile Include="IGame_Level.cpp" />
+    <ClCompile Include="IGame_Level_check_textures.cpp" />
+    <ClCompile Include="IGame_ObjectPool.cpp" />
+    <ClCompile Include="IGame_Persistent.cpp" />
+    <ClCompile Include="IInputReceiver.cpp" />
+    <ClCompile Include="IRenderable.cpp" />
+    <ClCompile Include="ISheduled.cpp" />
+    <ClCompile Include="key_binding_registrator_script.cpp" />
+    <ClCompile Include="LightAnimLibrary.cpp" />
+    <ClCompile Include="line_edit_control.cpp" />
+    <ClCompile Include="mailSlot.cpp" />
+    <ClCompile Include="ObjectAnimator.cpp" />
+    <ClCompile Include="ObjectDump.cpp" />
+    <ClCompile Include="PerformanceAlert.cpp" />
+    <ClCompile Include="RenderDocCapture.cpp" />
+    <ClCompile Include="perlin.cpp" />
+    <ClCompile Include="phdebug.cpp" />
+    <ClCompile Include="profiler.cpp" />
+    <ClCompile Include="PS_instance.cpp" />
+    <ClCompile Include="pure.cpp" />
+    <ClCompile Include="pure_relcase.cpp" />
+    <ClCompile Include="Rain.cpp" />
+    <ClCompile Include="Render.cpp" />
+    <ClCompile Include="StatGraph.cpp" />
+    <ClCompile Include="Stats.cpp" />
+    <ClCompile Include="stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="StringTable\StringTable.cpp" />
+    <ClCompile Include="world\World.cpp" />
+    <ClCompile Include="Text_Console.cpp" />
+    <ClCompile Include="Text_Console_WndProc.cpp" />
+    <ClCompile Include="thunderbolt.cpp" />
+    <ClCompile Include="xrHemisphere.cpp" />
+    <ClCompile Include="xrSheduler.cpp" />
+    <ClCompile Include="xr_collide_form.cpp" />
+    <ClCompile Include="xr_efflensflare.cpp" />
+    <ClCompile Include="xr_input.cpp" />
+    <ClCompile Include="XR_IOConsole_script.cpp" />
+    <ClCompile Include="xr_level_controller.cpp" />
+    <ClCompile Include="XR_IOConsole.cpp" />
+    <ClCompile Include="XR_IOConsole_callback.cpp" />
+    <ClCompile Include="XR_IOConsole_control.cpp" />
+    <ClCompile Include="XR_IOConsole_get.cpp" />
+    <ClCompile Include="xr_ioc_cmd.cpp" />
+    <ClCompile Include="xr_object_list.cpp" />
+    <ClCompile Include="x_ray.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="ClientServer.txt" />
+    <Text Include="Effects description.txt" />
+    <Text Include="features.txt" />
+    <Text Include="TODO.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)..\Externals\ozz-proj\ozz.vcxproj"><!-- net1168: из xrAnimation -->
+      <Project>{6446b2f6-d5b9-4011-b544-2c9003d84952}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)xrLuaFix\xrLuaFix.vcxproj"><!-- net1168: из xrScriptEngine -->
+      <Project>{4e076feb-dc78-4bf7-99c7-ac8267247989}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)luabind.vcxproj">
+      <Project>{ccd4afae-aa10-42c6-a452-fdee497ccdf1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)LuaJIT-proj\LuaJIT.vcxproj">
+      <Project>{632aeeb6-dc06-4e15-9551-b2b09a4b73c5}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Core\xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)imgui.vcxproj">
+      <Project>{c8fbc3ce-d6de-4fc3-bc15-7b647614db09}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)DiscordGameSDK\DiscordGameSDK.vcxproj">
+      <Project>{cff9f0dd-c2fc-424c-800b-bfba35003932}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="..\..\OpenXRay.natvis" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup><!-- net1167 (F1b): CObjectSpace и xrXRC из xrCore/cdb (нужны IGameFont, FactoryPtr) -->
+    <ClInclude Include="xr_area.h" />
+    <ClCompile Include="xr_area.cpp" />
+    <ClCompile Include="xr_area_query.cpp" />
+    <ClCompile Include="xr_area_raypick.cpp" />
+    <ClInclude Include="xrXRC.h" />
+    <ClCompile Include="xrXRC.cpp" />
+  </ItemGroup>
+  <ItemGroup><!-- net1168 (F2): xrAnimation -> animation/, xrParticles -> particles/, xrScriptEngine -> script/, xrMaterialSystem -> materials/ -->
+    <ClInclude Include="animation\AnimationChannels.h" />
+    <ClInclude Include="animation\AnimationKeyCalculate.h" />
+    <ClInclude Include="api\render\KinematicAnimatedDefs.h" />
+    <ClInclude Include="api\render\KinematicsAddBoneTransform.hpp" />
+    <ClInclude Include="animation\OzzMotions.h" />
+    <ClInclude Include="animation\SkeletonAnimated.h" />
+    <ClInclude Include="animation\SkeletonPose.h" />
+    <ClInclude Include="animation\stdafx.h" />
+    <ClInclude Include="animation\xrAnimation.h" />
+    <ClCompile Include="animation\AnimationChannels.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="animation\OzzMotions.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="animation\SkeletonAnimated.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="animation\SkeletonPose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClInclude Include="particles\noise.h" />
+    <ClInclude Include="particles\particle_actions.h" />
+    <ClInclude Include="particles\particle_actions_collection.h" />
+    <ClInclude Include="particles\particle_core.h" />
+    <ClInclude Include="particles\particle_effect.h" />
+    <ClInclude Include="particles\particle_manager.h" />
+    <ClInclude Include="particles\psystem.h" />
+    <ClInclude Include="particles\stdafx.h" />
+    <ClCompile Include="particles\noise.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_actions.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_actions_collection.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_actions_collection_io.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_core.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_effect.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="particles\particle_manager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClInclude Include="script\BindingsDumper.hpp" />
+    <ClInclude Include="script\Functor.hpp" />
+    <ClInclude Include="script\mslotutils.h" />
+    <ClInclude Include="script\pch.hpp" />
+    <ClInclude Include="script\ScriptEngineScript.hpp" />
+    <ClInclude Include="script\ScriptExporter.hpp" />
+    <ClInclude Include="script\ScriptExportMacros.hpp" />
+    <ClInclude Include="script\script_callback_ex.h" />
+    <ClInclude Include="script\script_callStack.hpp" />
+    <ClInclude Include="script\script_debugger.hpp" />
+    <ClInclude Include="script\script_debugger_messages.hpp" />
+    <ClInclude Include="script\script_debugger_threads.hpp" />
+    <ClInclude Include="script\script_engine.hpp" />
+    <ClInclude Include="script\script_lua_helper.hpp" />
+    <ClInclude Include="script\script_profiler.hpp" />
+    <ClInclude Include="script\script_profiler_portions.hpp" />
+    <ClInclude Include="script\script_process.hpp" />
+    <ClInclude Include="script\script_space.hpp" />
+    <ClInclude Include="script\script_space_forward.hpp" />
+    <ClInclude Include="script\script_stack_tracker.hpp" />
+    <ClInclude Include="script\script_thread.hpp" />
+    <ClInclude Include="script\xrScriptEngine.hpp" />
+    <ClCompile Include="script\BindingsDumper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_callStack.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_debugger.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_debugger_threads.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_engine.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\ScriptEngineScript.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_lua_helper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_profiler.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_process.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_stack_tracker.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\script_thread.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\ScriptExporter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="script\xrScriptEngine.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClInclude Include="materials\GameMtlLib.h" />
+    <ClInclude Include="materials\stdafx.h" />
+    <ClCompile Include="materials\GameMtlLib.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="materials\GameMtlLib_Engine.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
+    <Import Project="..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets'))" />
+    <Error Condition="!Exists('..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets'))" />
+  </Target>
+</Project>

@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1040" width="1560" height="1040" role="img" aria-label="Блюпринт АК-74: компоненты, наследование, события выстрела и потребители через интерфейсы">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7d838b"/></marker></defs>
+<rect width="1560" height="1040" fill="#f6f5f1"/>
+<text x="40" y="46" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="bold" fill="#22262b" text-anchor="start">Блюпринт АК-74 после G2–G7</text>
+<text x="40" y="72" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#6b7078" text-anchor="start">Один класс CGameObject + набор компонентов из данных. Старое имя секции - алиас. ИИ, худ, Lua и SDK видят предмет через интерфейсы.</text>
+<rect x="1080" y="23" width="16" height="12" rx="3" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<text x="1102" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7078" text-anchor="start">унаследовано из bp_rifle_base</text>
+<rect x="1080" y="42" width="16" height="12" rx="3" fill="#fff4e0" stroke="#d9902f" stroke-width="1.2"/>
+<text x="1102" y="53" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7078" text-anchor="start">своё / переопределено в bp_wpn_ak74</text>
+<rect x="1080" y="61" width="16" height="12" rx="3" fill="#fbe9ec" stroke="#c0485d" stroke-width="1.2"/>
+<text x="1102" y="72" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7078" text-anchor="start">наследник без C++</text>
+<rect x="1330" y="23" width="16" height="12" rx="3" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="1352" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7078" text-anchor="start">механизм / интерфейс (уже есть)</text>
+<rect x="1330" y="42" width="16" height="12" rx="3" fill="#ecf6e8" stroke="#4f9a3a" stroke-width="1.2"/>
+<text x="1352" y="53" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7078" text-anchor="start">Lua-хуки (G6)</text>
+<rect x="40" y="110" width="250" height="74" rx="8" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.5"/>
+<text x="55" y="134" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">weapons.ltx  [wpn_ak74]</text>
+<text x="55" y="154" font-family="Consolas, 'Courier New', monospace" font-size="12" font-weight="normal" fill="#22262b" text-anchor="start">class = WP_AK74</text>
+<text x="55" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="start">старая секция: сейвы, спавн, торговля</text>
+<line x1="290" y1="147" x2="355" y2="147" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="322" y="140" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="middle">алиас</text>
+<rect x="360" y="110" width="300" height="74" rx="8" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.5"/>
+<text x="375" y="134" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">object_factory</text>
+<text x="375" y="154" font-family="Consolas, 'Courier New', monospace" font-size="12" font-weight="normal" fill="#22262b" text-anchor="start">WP_AK74 → bp_wpn_ak74</text>
+<text x="375" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="start">спавн → CGameObject + компоненты</text>
+<line x1="660" y1="147" x2="720" y2="147" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="690" y="140" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="middle">OnSpawn</text>
+<rect x="720" y="100" width="800" height="514" rx="14" fill="#fffdf8" stroke="#d9902f" stroke-width="2.5"/>
+<text x="738" y="130" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#22262b" text-anchor="start">blueprints/weapons.ltx  [bp_wpn_ak74] : bp_rifle_base</text>
+<text x="738" y="152" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">visual = dynamics\weapons\wpn_ak74\wpn_ak74.ogf      hooks = wpn_hooks.ak74</text>
+<rect x="738" y="170" width="245" height="92" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="738" y="170" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="738" y="184" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="748" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">item</text>
+<text x="975" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">CInventoryItem</text>
+<text x="748" y="214" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">slot = 2</text>
+<text x="748" y="232" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">weight = 3.0</text>
+<text x="748" y="250" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">cost = 3000</text>
+<rect x="997" y="170" width="245" height="92" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="997" y="170" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="997" y="184" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="1007" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">hud_item</text>
+<text x="1234" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">CHudItem</text>
+<text x="1007" y="214" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">hud = wpn_ak74_hud</text>
+<text x="1007" y="232" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">anm: show/hide/idle</text>
+<text x="1007" y="250" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">anm_shots, anm_reload</text>
+<rect x="1256" y="170" width="245" height="74" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="1256" y="170" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="1256" y="184" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="1266" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">physics_shell</text>
+<text x="1493" y="188" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">PhysicsShell</text>
+<text x="1266" y="214" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">mass из .ogf</text>
+<text x="1266" y="232" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">бросок / падение</text>
+<rect x="738" y="276" width="504" height="196" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="2"/>
+<rect x="738" y="276" width="504" height="26" rx="8" fill="#d9902f"/><rect x="738" y="290" width="504" height="12" fill="#d9902f"/>
+<text x="748" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#fff" text-anchor="start">weapon_state</text>
+<text x="1234" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#fff" text-anchor="end">машина состояний - данные</text>
+<text x="748" y="320" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">modes = 1, -1        ; одиночный, автомат</text>
+<rect x="758" y="368" width="84" height="30" rx="15" fill="#fff" stroke="#d9902f" stroke-width="1.4"/>
+<text x="800.0" y="388" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">idle</text>
+<rect x="856" y="368" width="84" height="30" rx="15" fill="#fff" stroke="#d9902f" stroke-width="1.4"/>
+<text x="898.0" y="388" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">fire</text>
+<rect x="954" y="368" width="84" height="30" rx="15" fill="#fff" stroke="#d9902f" stroke-width="1.4"/>
+<text x="996.0" y="388" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">reload</text>
+<rect x="1052" y="368" width="84" height="30" rx="15" fill="#fff" stroke="#d9902f" stroke-width="1.4"/>
+<text x="1094.0" y="388" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">empty</text>
+<rect x="1150" y="368" width="84" height="30" rx="15" fill="#fff" stroke="#d9902f" stroke-width="1.4"/>
+<text x="1192.0" y="388" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">misfire</text>
+<path d="M788.0,368 C788.0,346 886.0,346 886.0,368" fill="none" stroke="#d9902f" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="837.0" y="348.5" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="middle">ЛКМ</text>
+<path d="M812.0,368 C812.0,328 1008.0,328 1008.0,368" fill="none" stroke="#d9902f" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="910.0" y="335.0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="middle">R (перезарядка)</text>
+<path d="M886.0,398 C886.0,418 788.0,418 788.0,398" fill="none" stroke="#d9902f" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="837.0" y="425.0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="middle">отпустил</text>
+<path d="M906.0,398 C906.0,432 1102.0,432 1102.0,398" fill="none" stroke="#d9902f" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1004.0" y="435.5" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="middle">нет патрона</text>
+<path d="M918.0,398 C918.0,450 1212.0,450 1212.0,398" fill="none" stroke="#d9902f" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="1065.0" y="449.0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="middle">клин (Lua / износ)</text>
+<text x="748" y="460" font-family="Consolas, 'Courier New', monospace" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">переходы, анимации, звуки - таблица; IWeapon::eFire/eReload - те же номера</text>
+<rect x="1256" y="276" width="245" height="110" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="1256" y="276" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="1256" y="290" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="1266" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">magazine</text>
+<text x="1493" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">IWeaponMagazine</text>
+<text x="1266" y="320" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">size = 30</text>
+<text x="1266" y="338" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">ammo = 5.45x39_fmj,</text>
+<text x="1266" y="356" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">       5.45x39_ap</text>
+<text x="1266" y="374" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">take_round() / refill()</text>
+<rect x="738" y="486" width="245" height="110" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="738" y="486" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="738" y="500" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="748" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">ballistics</text>
+<text x="975" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">Cartridge.h</text>
+<text x="748" y="530" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">rpm = 600</text>
+<text x="748" y="548" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">dispersion = 0.2</text>
+<text x="748" y="566" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">recoil = cam_recoil_ak74</text>
+<text x="748" y="584" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">→ bullet manager</text>
+<rect x="997" y="486" width="245" height="92" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="997" y="486" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="997" y="500" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="1007" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">addons</text>
+<text x="1234" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">вместо флагов</text>
+<text x="1007" y="530" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">scope = permanent_off</text>
+<text x="1007" y="548" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">silencer = attachable</text>
+<text x="1007" y="566" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">grenade_launcher = attachable</text>
+<rect x="1256" y="486" width="245" height="92" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<rect x="1256" y="486" width="245" height="26" rx="8" fill="#c9ced5" opacity="0.6"/>
+<rect x="1256" y="500" width="245" height="12" fill="#c9ced5" opacity="0.6"/>
+<text x="1266" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">strap + ai_weapon</text>
+<text x="1493" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" fill="#6b7078" text-anchor="end">для ИИ</text>
+<text x="1266" y="530" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">strap bones: из hud</text>
+<text x="1266" y="548" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">ef_type = 6</text>
+<text x="1266" y="566" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">hit_probability</text>
+<rect x="40" y="230" width="300" height="232" rx="8" fill="#e9ecef" stroke="#b9bec5" stroke-width="1.2"/>
+<text x="55" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">[bp_rifle_base]  - база автоматов</text>
+<text x="55" y="276" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">components = item, hud_item,</text>
+<text x="55" y="294" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">  physics_shell, weapon_state,</text>
+<text x="55" y="312" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">  magazine, ballistics, addons,</text>
+<text x="55" y="330" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">  strap, ai_weapon</text>
+<text x="55" y="354" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">item.slot = 2</text>
+<text x="55" y="372" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">item.weight = 3.0</text>
+<text x="55" y="390" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">weapon_state.modes = 1, -1</text>
+<text x="55" y="408" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">ai_weapon.ef_type = 6</text>
+<text x="55" y="440" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="start">общие поля пишутся один раз</text>
+<line x1="340" y1="300" x2="720" y2="300" stroke="#8a9099" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="6 4"/>
+<text x="530" y="292" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="middle">наследует ( : )</text>
+<rect x="40" y="500" width="300" height="178" rx="8" fill="#fbe9ec" stroke="#c0485d" stroke-width="2"/>
+<text x="55" y="524" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">[bp_wpn_ak74_gl_sil] : bp_wpn_ak74</text>
+<text x="55" y="548" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">addons.grenade_launcher =</text>
+<text x="55" y="566" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">    permanent_on</text>
+<text x="55" y="586" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">addons.silencer = permanent_on</text>
+<text x="55" y="606" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">+ grenade_launcher</text>
+<text x="55" y="624" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">    ammo = ammo_vog-25</text>
+<text x="55" y="652" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#c0485d" text-anchor="start">новый ствол без компиляции</text>
+<text x="55" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="start">(свой магазин подствольника)</text>
+<line x1="720" y1="600" x2="340" y2="600" stroke="#c0485d" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="6 4"/>
+<text x="530" y="592" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b7078" text-anchor="middle">наследует</text>
+<rect x="720" y="638" width="390" height="172" rx="8" fill="#ecf6e8" stroke="#4f9a3a" stroke-width="2"/>
+<text x="734" y="662" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">Lua-хуки   wpn_hooks.script  (G6)</text>
+<text x="734" y="686" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">ak74.on_shot(obj, cartridge)</text>
+<text x="734" y="702" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">ak74.on_reload_end(obj)</text>
+<text x="734" y="718" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">  if obj:condition() &lt; 0.3 and</text>
+<text x="734" y="734" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">     math.random() &lt; 0.05 then</text>
+<text x="734" y="750" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">    obj:component("weapon_state")</text>
+<text x="734" y="766" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">       :set("misfire")</text>
+<text x="734" y="798" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4f9a3a" text-anchor="start">blueprint_reload bp_wpn_ak74 - на лету</text>
+<rect x="1130" y="638" width="390" height="172" rx="8" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.5"/>
+<text x="1144" y="662" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#22262b" text-anchor="start">Сохранение - блок на компонент, с версией</text>
+<text x="1144" y="688" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">magazine   {ver 1, rounds 27, type ap}</text>
+<text x="1144" y="707" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">addons     {ver 1, silencer on}</text>
+<text x="1144" y="726" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">weapon_state {ver 1, mode -1}</text>
+<text x="1144" y="745" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">item       {ver 1, condition 0.83}</text>
+<text x="1144" y="764" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">старые сейвы: конвертер блоков</text>
+<rect x="40" y="700" width="640" height="318" rx="12" fill="#ffffff" stroke="#c9ced5" stroke-width="1.5"/>
+<text x="56" y="728" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#22262b" text-anchor="start">Кто видит предмет и через что</text>
+<rect x="56" y="742" width="250" height="38" rx="6" fill="#f3f4f6" stroke="#d5d9de" stroke-width="1"/>
+<text x="66" y="766" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">ИИ сталкера, object_handler, аниматор</text>
+<line x1="306" y1="761" x2="370" y2="761" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="372" y="742" width="292" height="38" rx="6" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="382" y="760" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">IWeapon / IWeaponMagazine</text>
+<text x="382" y="775" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">без изменений кода (net1189–1210)</text>
+<rect x="56" y="794" width="250" height="38" rx="6" fill="#f3f4f6" stroke="#d5d9de" stroke-width="1"/>
+<text x="66" y="818" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">Худ, инвентарь, торговля</text>
+<line x1="306" y1="813" x2="370" y2="813" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="372" y="794" width="292" height="38" rx="6" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="382" y="812" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">hud_item / item</text>
+<text x="382" y="827" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">CHudItem, CInventoryItem</text>
+<rect x="56" y="846" width="250" height="38" rx="6" fill="#f3f4f6" stroke="#d5d9de" stroke-width="1"/>
+<text x="66" y="870" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">Bullet manager, попадания</text>
+<line x1="306" y1="865" x2="370" y2="865" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="372" y="846" width="292" height="38" rx="6" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="382" y="864" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">ballistics → CCartridge</text>
+<text x="382" y="879" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">Cartridge.h (net1222)</text>
+<rect x="56" y="898" width="250" height="38" rx="6" fill="#f3f4f6" stroke="#d5d9de" stroke-width="1"/>
+<text x="66" y="922" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">Lua: obj:weapon(), obj:component("magazine")</text>
+<line x1="306" y1="917" x2="370" y2="917" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="372" y="898" width="292" height="38" rx="6" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="382" y="916" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">реестр компонентов</text>
+<text x="382" y="931" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">старые методы - обёртки</text>
+<rect x="56" y="950" width="250" height="38" rx="6" fill="#f3f4f6" stroke="#d5d9de" stroke-width="1"/>
+<text x="66" y="974" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#22262b" text-anchor="start">SDK (G7): граф блюпринта</text>
+<line x1="306" y1="969" x2="370" y2="969" stroke="#3d74b8" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="372" y="950" width="292" height="38" rx="6" fill="#e3eefb" stroke="#3d74b8" stroke-width="1.2"/>
+<text x="382" y="968" font-family="Consolas, 'Courier New', monospace" font-size="11.5" font-weight="bold" fill="#22262b" text-anchor="start">рефлексия полей</text>
+<text x="382" y="983" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="start">правка → «заспавнить в кадре»</text>
+<text x="720" y="838" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#22262b" text-anchor="start">Выстрел: события между компонентами</text>
+<rect x="720" y="852" width="122" height="52" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="1.4"/>
+<text x="781.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">hud_item</text>
+<text x="781.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">OnAction(fire)</text>
+<rect x="854" y="852" width="122" height="52" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="1.4"/>
+<text x="915.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">weapon_state</text>
+<text x="915.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">idle → fire</text>
+<line x1="842" y1="878" x2="854" y2="878" stroke="#7d838b" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="988" y="852" width="122" height="52" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="1.4"/>
+<text x="1049.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">magazine</text>
+<text x="1049.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">take_round()</text>
+<line x1="976" y1="878" x2="988" y2="878" stroke="#7d838b" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1122" y="852" width="122" height="52" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="1.4"/>
+<text x="1183.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">ballistics</text>
+<text x="1183.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">shoot(cart, fp, fd)</text>
+<line x1="1110" y1="878" x2="1122" y2="878" stroke="#7d838b" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1256" y="852" width="122" height="52" rx="8" fill="#fff4e0" stroke="#d9902f" stroke-width="1.4"/>
+<text x="1317.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">addons</text>
+<text x="1317.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">звук, вспышка</text>
+<line x1="1244" y1="878" x2="1256" y2="878" stroke="#7d838b" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1390" y="852" width="122" height="52" rx="8" fill="#ecf6e8" stroke="#4f9a3a" stroke-width="1.4"/>
+<text x="1451.0" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#22262b" text-anchor="middle">Lua</text>
+<text x="1451.0" y="892" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#6b7078" text-anchor="middle">on_shot</text>
+<line x1="1378" y1="878" x2="1390" y2="878" stroke="#7d838b" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="720" y="930" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#6b7078" text-anchor="start">нет патрона → weapon_state: empty (щелчок);  пуля → bullet manager (как сейчас);  отдача камеры - CameraRecoil</text>
+</svg>

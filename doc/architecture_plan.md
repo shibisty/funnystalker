@@ -270,9 +270,35 @@ graph TB
   - **A3.7** — Metal (macOS/iOS), на потом (net1124): после A3.5.4.5 и A3.6, см. H.3 п.11.
 - **A4 — звук:** `ISoundOutput` (miniaudio, Null) за ядром; выбор устройства на лету.
 - **A5 — физика:** `xrPhysics` говорит только с `ph::IWorld`; `xrPhysicsJolt` — бэкенд; заготовка Rapier/Null.
-- **A6** — перенос папок и переименование проектов в `xrСлой.Модуль` — последним, когда A3–A5 устоялись: перенос
-  ломает пути, ветки и `.bak`.
+- **A6 — перенос папок: сделано (net1161, 01.11).** Дерево `src/` повторяет папки решения `engine.sln`; имена проектов и DLL
+  не менялись (переименование в `xrСлой.Модуль` снято вместе с A7). Соответствие старых путей новым:
+
+  | было | стало |
+  |---|---|
+  | `xrCore`, `xrCDB`, `Common`, `xrCommon`, `Include`, `utils/xrMiscMath` | `Core/…` |
+  | `xrEngine`, `xrAnimation`, `xrMaterialSystem`, `xrNetServer`, `xrParticles`, `xrResources`, `xrScriptEngine` | `Engine/…` |
+  | `xrPhysics` (с `jolt/`) | `Engine/Physics/xrPhysics` |
+  | `Layers/xrRender*` (8 каталогов) | `Engine/Render/xrRender*` |
+  | `xrSound` / `xrUICore` | `Engine/Sound/xrSound` / `Engine/UI/xrUICore` |
+  | `xrGame`, `xrAICore`, `xrServerEntities` | `Game/…` |
+  | `xr_3da`, `xrSdk`, `xrPreview`, `editors` | `Apps/…` |
+  | `utils/xrAssets`, `utils/xrAssetsBuild`, `utils/xrCompress`, `utils/xrLC_Light` | `Tools/…` |
+  | `xrTests` | `Tests/xrTests` |
+
+  `#include` - полные пути от `src` (`Core/xrCore/xrCore.h`, `Engine/Render/xrRender/…`), include-корень один - `$(SolutionDir)`.
+  Скрипт переноса (повторяемый, с `--dry-run`): `tools/restructure/move_src.py`. Пути в истории roadmap и старых планах
+  остаются старыми - читать по таблице.
 - ~~A7 — имена бинарников~~ — снято (10.10): DLL остаются с прежними именами.
+
+### A.7 Дальше: один фреймворк (решение 01.11, net1163)
+
+После переноса дерева (A6) — следующий этап: `xrEngine`/`xrCore`/`xrAPI` сводятся к одному фреймворку над слоями
+(`xrCDB`, `xrMiscMath`, `Common` → `xrCore`; транспорт из `xrNetServer` → `Core/xrNet`; `Include/*`, `xrResources`,
+`xrMaterialSystem`, `xrAnimation`, `xrParticles`, `xrScriptEngine` → один `xrEngine`), рендер — `xrRender` (DG) +
+`xrRenderNull`, звук/физика — один модуль с бэкендами внутри, `xrUICore` → `xrUI`, API встраивания `xrEngine/embed`
+для Apps (Preview с анимациями, консольный `xrServer`, `xrFrame` — кадр без видеокарты через WARP/lavapipe).
+План, шаги F1–F8, ворота и риски — **`doc/framework_plan.md`**. Решения A.5 (бэкенд выбирается при запуске; один
+набор ресурсов; классика как конвейер) остаются в силе.
 
 ## E. Ловля ошибок, особенно в потоках
 

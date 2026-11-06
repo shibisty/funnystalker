@@ -35,7 +35,7 @@ def skip(name, why):
 
 
 def new_code_sources():
-    for folder in (os.path.join("src", "xrGame", "mp"), os.path.join("src", "xrTests")):
+    for folder in (os.path.join("src", "Game", "xrGame", "mp"), os.path.join("src", "Tests", "xrTests")):
         for dp, _, files in os.walk(os.path.join(ROOT, folder)):
             for f in sorted(files):
                 if f.endswith((".cpp", ".h", ".hpp", ".inl")):

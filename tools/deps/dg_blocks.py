@@ -18,7 +18,7 @@ import os
 import re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-DIRS = ['xrRender', 'xrRender_R2', 'xrRenderDX11', 'xrRenderPC_R4']
+DIRS = ['xrRender']  # net1170 (F4a): всё общее - в xrRender/{.,pipeline,rhi}; dg/ - сам DG
 OVERRIDE = {
     # ручные решения по разбору 12.10 (файл:строка -> класс, примечание)
     'xrRender/Blender_Recorder_R2.cpp:234': ('S', 'сэмплер s_dg_fog - только если шейдер его объявил'),
@@ -85,11 +85,11 @@ RULES = [
 
 def blocks():
     for d in DIRS:
-        for f in sorted(glob.glob(os.path.join(ROOT, 'src', 'Layers', d, '**', '*.*'), recursive=True)):
+        for f in sorted(glob.glob(os.path.join(ROOT, 'src', 'Engine/Render', d, '**', '*.*'), recursive=True)):
             if not f.endswith(('.cpp', '.h', '.hpp')) or '.bak' in f:
                 continue
             lines = open(f, encoding='utf-8', errors='replace').read().split('\n')
-            rel = os.path.relpath(f, os.path.join(ROOT, 'src', 'Layers')).replace('\\', '/')
+            rel = os.path.relpath(f, os.path.join(ROOT, 'src', 'Engine/Render')).replace('\\', '/')
             for i, l in enumerate(lines):
                 if 'XR_RENDER_DG' not in l or not re.match(r'\s*#\s*(if|ifdef|ifndef|elif)', l):
                     continue
@@ -194,7 +194,7 @@ def dg_ranges():
     """{файл: [(начало, конец)]} - строки внутри #if XR_RENDER_DG (без ветки #else)"""
     out = {}
     for d in DIRS:
-        for f in glob.glob(os.path.join(ROOT, 'src', 'Layers', d, '**', '*.*'), recursive=True):
+        for f in glob.glob(os.path.join(ROOT, 'src', 'Engine/Render', d, '**', '*.*'), recursive=True):
             if not f.endswith(('.cpp', '.h', '.hpp')) or '.bak' in f:
                 continue
             lines = open(f, encoding='utf-8', errors='replace').read().split('\n')
@@ -219,7 +219,7 @@ def dg_ranges():
 def cvar_table():
     ranges = dg_ranges()
     reads = {}  # var -> [dg_only_reads, shared_reads]
-    srcs = glob.glob(os.path.join(ROOT, 'src', 'Layers', '**', '*.*'), recursive=True)
+    srcs = glob.glob(os.path.join(ROOT, 'src', 'Engine/Render', '**', '*.*'), recursive=True)
     for f in srcs:
         if not f.endswith(('.cpp', '.h', '.hpp')) or '.bak' in f or 'xrRender_console' in f:
             continue
@@ -231,7 +231,7 @@ def cvar_table():
             for v in set(re.findall(r'\bps_dg_\w+', l)):
                 inside = dg_file or any(a < i < b for a, b in rs)
                 reads.setdefault(v, [0, 0])[0 if inside else 1] += 1
-    con = open(os.path.join(ROOT, 'src', 'Layers', 'xrRender', 'xrRender_console.cpp'), encoding='utf-8', errors='replace').read()
+    con = open(os.path.join(ROOT, 'src', 'Engine/Render', 'xrRender', 'xrRender_console.cpp'), encoding='utf-8', errors='replace').read()
     regs = {}
     for m in re.finditer(r'RenderCVar::(\w+)\("(dg_\w+)",\s*&(ps_dg_\w+)(?:,\s*([^,)]+))?(?:,\s*([^,)]+))?', con):
         regs[m.group(3)] = (m.group(2), m.group(1), (m.group(4) or '').strip(), (m.group(5) or '').strip())

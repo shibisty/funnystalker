@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="mp">
+      <UniqueIdentifier>{7A3E5C21-4B8D-4F6A-9E12-3C5D7B9A1F10}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="test_net_packet.cpp" />
+    <ClCompile Include="test_player_context.cpp" />
+    <ClCompile Include="test_mp_core.cpp" />
+    <ClCompile Include="test_protocol.cpp" />
+    <ClCompile Include="test_net_rights.cpp" />
+    <ClCompile Include="test_intent_rules.cpp" />
+    <ClCompile Include="test_pda.cpp" />
+    <ClCompile Include="test_diag.cpp" />
+    <ClCompile Include="test_world_sound.cpp" />
+    <ClCompile Include="test_shared_str.cpp" />
+    <ClCompile Include="test_threading.cpp" />
+    <ClCompile Include="test_sound_params.cpp" />
+    <ClCompile Include="test_sound_formats.cpp" />
+    <ClCompile Include="test_sound_mixer.cpp" />
+    <ClCompile Include="test_frame_census.cpp" />
+    <ClCompile Include="test_skeleton.cpp" />
+    <ClCompile Include="test_null_models.cpp" />
+    <ClCompile Include="..\..\Engine\Render\xrRenderNull\NullModels.cpp" />
+    <ClCompile Include="test_physics_jolt.cpp" />
+    <ClCompile Include="test_sound_probe.cpp" />
+    <ClCompile Include="test_sound_reverb.cpp" />
+    <ClCompile Include="test_world.cpp" />
+    <ClCompile Include="test_ui_rml.cpp" />
+    <ClCompile Include="test_fire.cpp" />
+    <ClCompile Include="test_noise.cpp" />
+    <ClCompile Include="test_celestial.cpp" />
+    <ClCompile Include="test_render_logic.cpp" />
+    <ClCompile Include="test_render_device.cpp" />
+    <ClCompile Include="..\..\Engine\Render\xrRender\dg\dg_buffers.cpp" />
+    <ClCompile Include="..\..\Engine\Render\xrRender\dg\dg_textures.cpp" />
+    <ClCompile Include="..\..\Engine\Sound\xrSound\SoundRender_Reverb.cpp" />
+    <ClCompile Include="..\..\Engine\Sound\xrSound\SoundRender_Echo.cpp" />
+    <ClCompile Include="..\..\Engine\Sound\xrSound\SoundRender_Mixer.cpp" />
+    <ClCompile Include="..\..\Engine\Sound\xrSound\SoundRender_Miniaudio.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="tests.h" />
+    <ClInclude Include="..\..\Engine\Render\xrRenderNull\NullModels.h" />
+    <ClInclude Include="..\..\Game\xrGame\mp\core\expect.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\core\ids.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\server\rules.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\codec.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\messages.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\use.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\talk.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\trade.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\upgrade.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\present.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\protocol\pda.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Game\xrGame\mp\core\player_context.h">
+      <Filter>mp</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,567 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{D6A1F3C2-7B4E-4E8A-9C1D-3F5B2A8E6D41}</ProjectGuid>
+    <RootNamespace>xrRender</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\..\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Render\xrRender\pipeline;$(SolutionDir)Engine\Render\xrRender\pipeline;$(xrExternals)imgui;$(xrExternals)OpenAutomate\inc;$(xrSdkDir)include\nvapi;$(xrSdkDir)include\DirectXMesh;$(xrExternals)AGS_SDK;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- net847 (A3.5.4.3e2): движок модуля DG видит интерфейсы Diligent (RhiTypes.h) - их определения для всех файлов -->
+      <PreprocessorDefinitions>_USRDLL;XRRENDER_DG_EXPORTS;USE_DX11;RENDER_NAMESPACE=render_dg;PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions Condition="'$(EnableUnitySupport)'=='true'">/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;Shlwapi.lib;libogg_static.lib;libtheora_static.lib;vfw32.lib;dxguid.lib;d3dcompiler.lib;nvapi$(PlatformArchitecture).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="!$(Configuration.StartsWith('Debug'))">amd_ags_$(PlatformShortName)_2019_MD.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="$(Configuration.StartsWith('Debug'))">amd_ags_$(PlatformShortName)_2019_MDd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(xrExternals)OpenAutomate\libraries;$(xrExternals)AGS_SDK\ags_lib\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(Platform)'=='x64'">$(xrExternals)nvapi\amd64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <!-- net443: DLSS (NGX), Externals/DLSS - статическая под /MD -->
+      <AdditionalDependencies Condition="!$(Configuration.StartsWith('Debug'))">nvsdk_ngx_d.lib;Version.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="$(Configuration.StartsWith('Debug'))">nvsdk_ngx_d_dbg.lib;Version.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories Condition="'$(Platform)'=='x64'">$(xrExternals)DLSS\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <Lib>
+      <AdditionalDependencies>dxguid.lib;d3dcompiler.lib;nvapi$(PlatformArchitecture).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="!$(Configuration.StartsWith('Debug'))">amd_ags_$(PlatformShortName)_2019_MD.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="$(Configuration.StartsWith('Debug'))">amd_ags_$(PlatformShortName)_2019_MDd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(xrExternals)OpenAutomate\libraries;$(xrExternals)AGS_SDK\ags_lib\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(Platform)'=='x64'">$(xrExternals)nvapi\amd64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\xrEngine\api\render\DebugRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\DebugShader.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\DrawUtils.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\EnvironmentRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\FactoryPtr.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\FontRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\ImGuiRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\Kinematics.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\KinematicsAnimated.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\LensFlareRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\ObjectSpaceRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\ParticleCustom.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\RainRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\RenderDetailModel.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\RenderFactory.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\RenderVisual.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\StatGraphRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\ThunderboltDescRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\ThunderboltRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\UIRender.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\UISequenceVideoItem.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\UIShader.h" />
+    <ClInclude Include="..\..\xrEngine\api\render\WallMarkArray.h" />
+    <ClInclude Include="..\..\..\Tools\xrLC_Light\R_light.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidBlenders.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidData.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidEmitters.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidGrid.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidManager.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidObstacles.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidRenderer.h" />
+    <ClInclude Include="rhi\3DFluid\dx113DFluidVolume.h" />
+    <ClInclude Include="tntQAVI.h" />
+    <ClInclude Include="xrTheora_Stream.h" />
+    <ClInclude Include="xrTheora_Surface.h" />
+    <ClInclude Include="xrImage_Resampler.h" />
+    <ClInclude Include="blenders\dx11RainBlender.h" />
+    <ClInclude Include="rhi\dx11ConstantBuffer.h" />
+    <ClInclude Include="rhi\dx11ConstantBuffer_impl.h" />
+    <ClInclude Include="rhi\dx11HW.h" />
+    <ClInclude Include="rhi\dx11R_Backend_Runtime.h" />
+    <ClInclude Include="rhi\dx11r_constants_cache.h" />
+    <ClInclude Include="rhi\dx11StateUtils.h" />
+    <ClInclude Include="rhi\dx11TextureUtils.h" />
+    <ClInclude Include="blenders\dx11MSAABlender.h" />
+    <ClInclude Include="rhi\StateManager\dx11SamplerStateCache.h" />
+    <ClInclude Include="rhi\StateManager\dx11ShaderResourceStateCache.h" />
+    <ClInclude Include="rhi\StateManager\dx11State.h" />
+    <ClInclude Include="rhi\StateManager\dx11StateCache.h" />
+    <ClInclude Include="rhi\StateManager\dx11StateCacheImpl.h" />
+    <ClInclude Include="rhi\StateManager\dx11StateManager.h" />
+    <ClInclude Include="rhi\CommonTypes.h" />
+    <ClInclude Include="rhi\RhiTypes.h" />
+    <ClInclude Include="Blender.h" />
+    <ClInclude Include="Blender_CLSID.h" />
+    <ClInclude Include="Blender_Recorder.h" />
+    <ClInclude Include="blenders\Blender_BmmD.h" />
+    <ClInclude Include="blenders\Blender_detail_still.h" />
+    <ClInclude Include="blenders\Blender_Editor_Selection.h" />
+    <ClInclude Include="blenders\Blender_Editor_Wire.h" />
+    <ClInclude Include="blenders\Blender_Lm(EbB).h" />
+    <ClInclude Include="blenders\Blender_Model_EbB.h" />
+    <ClInclude Include="blenders\Blender_Particle.h" />
+    <ClInclude Include="blenders\Blender_Screen_SET.h" />
+    <ClInclude Include="blenders\Blender_tree.h" />
+    <ClInclude Include="BufferUtils.h" />
+    <ClInclude Include="ColorMapManager.h" />
+    <ClInclude Include="D3DUtils.h" />
+    <ClInclude Include="D3DXRenderBase.h" />
+    <ClInclude Include="Debug\dxPixEventWrapper.h" />
+    <ClInclude Include="DetailFormat.h" />
+    <ClInclude Include="DetailManager.h" />
+    <ClInclude Include="DetailModel.h" />
+    <ClInclude Include="du_box.h" />
+    <ClInclude Include="du_cone.h" />
+    <ClInclude Include="du_cylinder.h" />
+    <ClInclude Include="du_sphere.h" />
+    <ClInclude Include="du_sphere_part.h" />
+    <ClInclude Include="dxDebugRender.h" />
+    <ClInclude Include="dxEnvironmentRender.h" />
+    <ClInclude Include="dxFontRender.h" />
+    <ClInclude Include="dxImGuiRender.h" />
+    <ClInclude Include="dxLensFlareRender.h" />
+    <ClInclude Include="dxObjectSpaceRender.h" />
+    <ClInclude Include="dxParticleCustom.h" />
+    <ClInclude Include="dxRainRender.h" />
+    <ClInclude Include="dxRenderFactory.h" />
+    <ClInclude Include="dxStatGraphRender.h" />
+    <ClInclude Include="dxThunderboltDescRender.h" />
+    <ClInclude Include="dxThunderboltRender.h" />
+    <ClInclude Include="dxUIRender.h" />
+    <ClInclude Include="dxUISequenceVideoItem.h" />
+    <ClInclude Include="dxUIShader.h" />
+    <ClInclude Include="dxWallMarkArray.h" />
+    <ClInclude Include="ETextureParams.h" />
+    <ClInclude Include="FBasicVisual.h" />
+    <ClInclude Include="FHierrarhyVisual.h" />
+    <ClInclude Include="FLOD.h" />
+    <ClInclude Include="FProgressive.h" />
+    <ClInclude Include="FSkinned.h" />
+    <ClInclude Include="FSkinnedTypes.h" />
+    <ClInclude Include="FTreeVisual.h" />
+    <ClInclude Include="FVF.h" />
+    <ClInclude Include="FVisual.h" />
+    <ClInclude Include="HOM.h" />
+    <ClInclude Include="HWCaps.h" />
+    <ClInclude Include="IRenderDetailModel.h" />
+    <ClInclude Include="light.h" />
+    <ClInclude Include="LightTrack.h" />
+    <ClInclude Include="Light_DB.h" />
+    <ClInclude Include="Light_Package.h" />
+    <ClInclude Include="ModelPool.h" />
+    <ClInclude Include="NvTriStrip.h" />
+    <ClInclude Include="NvTriStripObjects.h" />
+    <ClInclude Include="occRasterizer.h" />
+    <ClInclude Include="ParticleEffect.h" />
+    <ClInclude Include="ParticleEffectDef.h" />
+    <ClInclude Include="ParticleGroup.h" />
+    <ClInclude Include="PSLibrary.h" />
+    <ClInclude Include="QueryHelper.h" />
+    <ClInclude Include="ResourceManager.h" />
+    <ClInclude Include="R_Backend.h" />
+    <ClInclude Include="R_Backend_hemi.h" />
+    <ClInclude Include="R_Backend_Runtime.h" />
+    <ClInclude Include="R_Backend_tree.h" />
+    <ClInclude Include="R_Backend_xform.h" />
+    <ClInclude Include="r_constants.h" />
+    <ClInclude Include="r_constants_cache.h" />
+    <ClInclude Include="R_DStreams.h" />
+    <ClInclude Include="r_sun_cascades.h" />
+    <ClInclude Include="r__dsgraph_structure.h" />
+    <ClInclude Include="r__dsgraph_types.h" />
+    <ClInclude Include="r__occlusion.h" />
+    <ClInclude Include="r__pixel_calculator.h" />
+    <ClInclude Include="r__sector.h" />
+    <ClInclude Include="r__sync_point.h" />
+    <ClInclude Include="Shader.h" />
+    <ClInclude Include="ShaderResourceTraits.h" />
+    <ClInclude Include="SH_Atomic.h" />
+    <ClInclude Include="SH_Constant.h" />
+    <ClInclude Include="SH_Matrix.h" />
+    <ClInclude Include="SH_RT.h" />
+    <ClInclude Include="SH_Texture.h" />
+    <ClInclude Include="SkeletonAnimated.h" />
+    <ClInclude Include="SkeletonCustom.h" />
+    <ClInclude Include="SkeletonX.h" />
+    <ClInclude Include="SkeletonXSkinXW.h" />
+    <ClInclude Include="stats_manager.h" />
+    <ClInclude Include="TextureDescrManager.h" />
+    <ClInclude Include="tss.h" />
+    <ClInclude Include="tss_def.h" />
+    <ClInclude Include="blenders\uber_deffer.h" />
+    <ClInclude Include="Utils\dxHashHelper.h" />
+    <ClInclude Include="VertexCache.h" />
+    <ClInclude Include="WallmarksEngine.h" />
+    <ClInclude Include="xrRender_console.h" />
+    <ClInclude Include="xrStripify.h" />
+    <ClInclude Include="xr_effgamma.h" />
+    <ClInclude Include="blenders\blender_bloom_build.h" />
+    <ClInclude Include="blenders\blender_combine.h" />
+    <ClInclude Include="blenders\blender_deffer_aref.h" />
+    <ClInclude Include="blenders\blender_deffer_flat.h" />
+    <ClInclude Include="blenders\blender_deffer_model.h" />
+    <ClInclude Include="blenders\blender_light_direct.h" />
+    <ClInclude Include="blenders\blender_light_mask.h" />
+    <ClInclude Include="blenders\blender_light_occq.h" />
+    <ClInclude Include="blenders\blender_light_point.h" />
+    <ClInclude Include="blenders\blender_light_reflected.h" />
+    <ClInclude Include="blenders\blender_light_spot.h" />
+    <ClInclude Include="blenders\blender_luminance.h" />
+    <ClInclude Include="blenders\blender_ssao.h" />
+    <ClInclude Include="pipeline\r2.h" />
+    <ClInclude Include="pipeline\r2_rendertarget_wallmarks.h" />
+    <ClInclude Include="pipeline\r2_R_sun_support.h" />
+    <ClInclude Include="pipeline\r2_types.h" />
+    <ClInclude Include="pipeline\SMAP_Allocator.h" />
+    <ClInclude Include="blenders\dx11HDAOCSBlender.h" />
+    <ClInclude Include="blenders\dx11MinMaxSMBlender.h" />
+    <ClInclude Include="light_gi.h" />
+    <ClInclude Include="Light_Render_Direct.h" />
+    <ClInclude Include="light_smapvis.h" />
+    <ClInclude Include="RendererRebuildable.h" />
+    <ClInclude Include="pipeline\r4_rendertarget.h" />
+    <ClInclude Include="pipeline\R_Backend_LOD.h" />
+    <ClInclude Include="dg\stdafx.h" />
+    <ClInclude Include="dg\dg_diligent.h" />
+    <ClInclude Include="dg\dg_buffers.h" />
+    <ClInclude Include="dg\dg_textures.h" />
+    <ClInclude Include="dg\dg_passes.h" />
+    <ClInclude Include="dg\dg_gi.h" />
+    <ClInclude Include="dg\dg_dlss.h" />
+    <ClInclude Include="dg\dg_internal.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="rhi\3DFluid\dx113DFluidBlenders.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidData.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidEmitters.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidGrid.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidManager.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidObstacles.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidRenderer.cpp" />
+    <ClCompile Include="rhi\3DFluid\dx113DFluidVolume.cpp" />
+    <ClCompile Include="rhi\Blender_Recorder_R3.cpp" />
+    <ClCompile Include="rhi\dx11r_screenshot.cpp" />
+    <ClCompile Include="rhi\StateManager\dx11StateCache.cpp" />
+    <ClCompile Include="tntQAVI.cpp" />
+    <ClCompile Include="xrTheora_Stream.cpp" />
+    <ClCompile Include="xrTheora_Surface.cpp" />
+    <ClCompile Include="xrImage_Resampler.cpp" />
+    <ClCompile Include="blenders\Blender_BmmD_deferred.cpp" />
+    <ClCompile Include="blenders\Blender_detail_still_deferred.cpp" />
+    <ClCompile Include="blenders\Blender_Model_EbB_deferred.cpp" />
+    <ClCompile Include="blenders\Blender_Particle_deferred.cpp" />
+    <ClCompile Include="blenders\Blender_tree_deferred.cpp" />
+    <ClCompile Include="blenders\dx11RainBlender.cpp" />
+    <ClCompile Include="rhi\dx11BufferUtils.cpp" />
+    <ClCompile Include="rhi\dx11ConstantBuffer.cpp" />
+    <ClCompile Include="rhi\dx11DetailManager_VS.cpp" />
+    <ClCompile Include="dg\dg_hw.cpp" /> <!-- net861: CHW модуля DG (G.3 e); dx11HW.cpp - только R4 -->
+    <ClCompile Include="rhi\dx11HWCaps.cpp" />
+    <ClCompile Include="rhi\dx11ResourceManager_Resources.cpp" />
+    <ClCompile Include="rhi\dx11ResourceManager_Scripting.cpp" />
+    <ClCompile Include="rhi\dx11r_constants.cpp" />
+    <ClCompile Include="rhi\dx11r_constants_cache.cpp" />
+    <ClCompile Include="rhi\dx11SH_RT.cpp" />
+    <ClCompile Include="rhi\dx11SH_Texture.cpp" />
+    <ClCompile Include="rhi\dx11StateUtils.cpp" />
+    <ClCompile Include="rhi\dx11Texture.cpp" />
+    <ClCompile Include="rhi\dx11TextureUtils.cpp" />
+    <ClCompile Include="blenders\dx11MSAABlender.cpp" />
+    <ClCompile Include="rhi\StateManager\dx11SamplerStateCache.cpp" />
+    <ClCompile Include="rhi\StateManager\dx11ShaderResourceStateCache.cpp" />
+    <ClCompile Include="rhi\StateManager\dx11State.cpp" />
+    <ClCompile Include="rhi\StateManager\dx11StateManager.cpp" />
+    <ClCompile Include="Blender.cpp" />
+    <ClCompile Include="Blender_Recorder.cpp" />
+    <ClCompile Include="blenders\Blender_Editor_Selection.cpp" />
+    <ClCompile Include="blenders\Blender_Editor_Wire.cpp" />
+    <ClCompile Include="blenders\Blender_Lm(EbB).cpp" />
+    <ClCompile Include="Blender_Recorder_R2.cpp" />
+    <ClCompile Include="Blender_Recorder_StandartBinding.cpp" />
+    <ClCompile Include="blenders\Blender_Screen_SET.cpp" />
+    <ClCompile Include="ColorMapManager.cpp" />
+    <ClCompile Include="D3DUtils.cpp" />
+    <ClCompile Include="D3DXRenderBase.cpp" />
+    <ClCompile Include="DetailManager.cpp" />
+    <ClCompile Include="DetailManager_CACHE.cpp" />
+    <ClCompile Include="DetailManager_Decompress.cpp" />
+    <ClCompile Include="DetailManager_soft.cpp" />
+    <ClCompile Include="DetailManager_VS.cpp" />
+    <ClCompile Include="DetailModel.cpp" />
+    <ClCompile Include="du_box.cpp" />
+    <ClCompile Include="du_cone.cpp" />
+    <ClCompile Include="du_cylinder.cpp" />
+    <ClCompile Include="du_sphere.cpp" />
+    <ClCompile Include="du_sphere_part.cpp" />
+    <ClCompile Include="dxDebugRender.cpp" />
+    <ClCompile Include="dxEnvironmentRender.cpp" />
+    <ClCompile Include="dxFontRender.cpp" />
+    <ClCompile Include="dxImGuiRender.cpp" />
+    <ClCompile Include="dxLensFlareRender.cpp" />
+    <ClCompile Include="dxObjectSpaceRender.cpp" />
+    <ClCompile Include="dxParticleCustom.cpp" />
+    <ClCompile Include="dxRainRender.cpp" />
+    <ClCompile Include="dxRenderFactory.cpp" />
+    <ClCompile Include="dxStatGraphRender.cpp" />
+    <ClCompile Include="dxThunderboltDescRender.cpp" />
+    <ClCompile Include="dxThunderboltRender.cpp" />
+    <ClCompile Include="dxUIRender.cpp" />
+    <ClCompile Include="dxUISequenceVideoItem.cpp" />
+    <ClCompile Include="dxUIShader.cpp" />
+    <ClCompile Include="dxWallMarkArray.cpp" />
+    <ClCompile Include="ETextureParams.cpp" />
+    <ClCompile Include="FBasicVisual.cpp" />
+    <ClCompile Include="FHierrarhyVisual.cpp" />
+    <ClCompile Include="FLOD.cpp" />
+    <ClCompile Include="FProgressive.cpp" />
+    <ClCompile Include="FSkinned.cpp" />
+    <ClCompile Include="FTreeVisual.cpp" />
+    <ClCompile Include="FVisual.cpp" />
+    <ClCompile Include="HOM.cpp" />
+    <ClCompile Include="light.cpp" />
+    <ClCompile Include="LightTrack.cpp" />
+    <ClCompile Include="Light_DB.cpp" />
+    <ClCompile Include="Light_Package.cpp" />
+    <ClCompile Include="ModelPool.cpp" />
+    <ClCompile Include="NvTriStrip.cpp" />
+    <ClCompile Include="NvTriStripObjects.cpp" />
+    <ClCompile Include="occRasterizer.cpp" />
+    <ClCompile Include="occRasterizer_core.cpp" />
+    <ClCompile Include="ParticleEffect.cpp" />
+    <ClCompile Include="ParticleEffectDef.cpp" />
+    <ClCompile Include="ParticleGroup.cpp" />
+    <ClCompile Include="PSLibrary.cpp" />
+    <ClCompile Include="ResourceManager.cpp" />
+    <ClCompile Include="ResourceManager_Loader.cpp" />
+    <ClCompile Include="ResourceManager_Reset.cpp" />
+    <ClCompile Include="ResourceManager_Resources.cpp" />
+    <ClCompile Include="R_Backend.cpp" />
+    <ClCompile Include="R_Backend_DBG.cpp" />
+    <ClCompile Include="R_Backend_hemi.cpp" />
+    <ClCompile Include="R_Backend_Runtime.cpp" />
+    <ClCompile Include="R_Backend_tree.cpp" />
+    <ClCompile Include="R_Backend_xform.cpp" />
+    <ClCompile Include="r_constants.cpp" />
+    <ClCompile Include="R_DStreams.cpp" />
+    <ClCompile Include="r__dsgraph_build.cpp" />
+    <ClCompile Include="r__dsgraph_render.cpp" />
+    <ClCompile Include="r__dsgraph_render_lods.cpp" />
+    <ClCompile Include="r__occlusion.cpp" />
+    <ClCompile Include="RendererRebuildable.cpp" />
+    <ClCompile Include="r__pixel_calculator.cpp" />
+    <ClCompile Include="r__sector.cpp" />
+    <ClCompile Include="r__sector_detect.cpp" />
+    <ClCompile Include="r__sector_traversal.cpp" />
+    <ClCompile Include="r__sync_point.cpp" />
+    <ClCompile Include="Shader.cpp" />
+    <ClCompile Include="SH_Atomic.cpp" />
+    <ClCompile Include="SH_Constant.cpp" />
+    <ClCompile Include="SH_Matrix.cpp" />
+    <ClCompile Include="SkeletonAnimated.cpp" />
+    <ClCompile Include="SkeletonCustom.cpp" />
+    <ClCompile Include="SkeletonRigid.cpp" />
+    <ClCompile Include="SkeletonX.cpp" />
+    <ClCompile Include="SkeletonXSkinXW_CPP.cpp" />
+    <ClCompile Include="SkeletonXSkinXW_SSE.cpp" />
+    <ClCompile Include="stats_manager.cpp" />
+    <ClCompile Include="TextureDescrManager.cpp" />
+    <ClCompile Include="tss_def.cpp" />
+    <ClCompile Include="blenders\uber_deffer.cpp" />
+    <ClCompile Include="Utils\dxHashHelper.cpp" />
+    <ClCompile Include="VertexCache.cpp" />
+    <ClCompile Include="WallmarksEngine.cpp" />
+    <ClCompile Include="xrRender_console.cpp" />
+    <ClCompile Include="xrStripify.cpp" />
+    <ClCompile Include="xr_effgamma.cpp" />
+    <ClCompile Include="blenders\blender_bloom_build.cpp" />
+    <ClCompile Include="blenders\blender_combine.cpp" />
+    <ClCompile Include="blenders\blender_deffer_aref.cpp" />
+    <ClCompile Include="blenders\blender_deffer_flat.cpp" />
+    <ClCompile Include="blenders\blender_deffer_model.cpp" />
+    <ClCompile Include="blenders\blender_light_direct.cpp" />
+    <ClCompile Include="blenders\blender_light_mask.cpp" />
+    <ClCompile Include="blenders\blender_light_occq.cpp" />
+    <ClCompile Include="blenders\blender_light_point.cpp" />
+    <ClCompile Include="blenders\blender_light_reflected.cpp" />
+    <ClCompile Include="blenders\blender_light_spot.cpp" />
+    <ClCompile Include="blenders\blender_luminance.cpp" />
+    <ClCompile Include="blenders\blender_ssao.cpp" />
+    <ClCompile Include="pipeline\r2.cpp" />
+    <ClCompile Include="pipeline\r2_blenders.cpp" />
+    <ClCompile Include="pipeline\r2_loader.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_accum_omnipart_geom.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_accum_point_geom.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_accum_reflected.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_accum_spot_geom.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_draw_volume.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_enable_scissor.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_phase_accumulator.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_phase_bloom.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_phase_luminance.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_phase_PP.cpp" />
+    <ClCompile Include="pipeline\r2_rendertarget_phase_smap_S.cpp" />
+    <ClCompile Include="pipeline\r2_R_calculate.cpp" />
+    <ClCompile Include="pipeline\r2_R_lights.cpp" />
+    <ClCompile Include="pipeline\r2_R_render.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_accum_point.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_accum_spot.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_create_minmaxSM.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_draw_rain.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_mark_msaa_edges.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_phase_occq.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_phase_scene.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_phase_smap_D.cpp" />
+    <ClCompile Include="pipeline\r3_rendertarget_phase_ssao.cpp" />
+    <ClCompile Include="pipeline\r3_R_rain.cpp" />
+    <ClCompile Include="pipeline\render_phase_sun.cpp" />
+    <ClCompile Include="pipeline\render_phase_sun_old.cpp" />
+    <ClCompile Include="blenders\dx11HDAOCSBlender.cpp" />
+    <ClCompile Include="blenders\dx11MinMaxSMBlender.cpp" />
+    <ClCompile Include="light_GI.cpp" />
+    <ClCompile Include="Light_Render_Direct.cpp" />
+    <ClCompile Include="Light_Render_Direct_ComputeXFS.cpp" />
+    <ClCompile Include="light_smapvis.cpp" />
+    <ClCompile Include="light_vis.cpp" />
+    <ClCompile Include="pipeline\r4_rendertarget_build_textures.cpp" />
+    <ClCompile Include="pipeline\r4_rendertarget_u_set_rt.cpp" />
+    <ClCompile Include="pipeline\r2_test_hw.cpp" />
+    <ClCompile Include="pipeline\r4_rendertarget_accum_direct.cpp" />
+    <ClCompile Include="pipeline\r4_rendertarget_phase_combine.cpp" />
+    <ClCompile Include="pipeline\r4_rendertarget_phase_hdao.cpp" />
+    <ClCompile Include="pipeline\r4_shaders.cpp" />
+    <ClCompile Include="pipeline\R_Backend_LOD.cpp" />
+    <ClCompile Include="dg\stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="dg\xrRender_DG.cpp" />
+    <ClCompile Include="dg\dg_diligent.cpp">
+      <!-- net421: заголовкам Diligent - свои определения и пути (как у Externals/diligent-proj), без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_passes.cpp">
+      <!-- net434: проходы DG на Diligent - как dg_diligent.cpp -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_gi.cpp">
+      <!-- net1098: GI (SDF-каскады) на Diligent - как dg_passes.cpp -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_native.cpp">
+      <!-- net862 (G.3 e): fxc, Tracy D3D11, NVAPI/AGS - родные вызовы бэкенда Windows, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="dg\dg_dlss.cpp">
+      <!-- net443: DLSS через NGX - свои заголовки (Externals/DLSS/include), без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DLSS\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="dg\dg_buffers.cpp">
+      <!-- net422: буферы через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_textures.cpp">
+      <!-- net424: текстуры в обёртках Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_pso.cpp">
+      <!-- net805: теневой кэш PSO - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_bindless.cpp">
+      <!-- net888: bindless-материалы (GD2.3) - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_imgui.cpp">
+      <!-- net830: ImGui через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="dg\dg_rml.cpp">
+      <!-- net965 (U2): RmlUi через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)Core\xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Engine\xrEngine\xrEngine.vcxproj"><!-- net1167: xrXRC/CObjectSpace теперь в xrEngine; рендер - модуль над фреймворком -->
+      <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)luabind.vcxproj">
+      <Project>{ccd4afae-aa10-42c6-a452-fdee497ccdf1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)LuaJIT-proj\LuaJIT.vcxproj">
+      <Project>{632aeeb6-dc06-4e15-9551-b2b09a4b73c5}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\..\Externals\imgui.vcxproj">
+      <Project>{c8fbc3ce-d6de-4fc3-bc15-7b647614db09}</Project>
+    </ProjectReference>
+    <!-- net421 (B4, DG фаза 2.1): Diligent (D3D11), статическая библиотека -->
+    <ProjectReference Include="$(xrExternals)diligent-proj\diligent.vcxproj">
+      <Project>{3e9b5c7a-1d24-4f6b-8a0e-5c2d7f91b3a6}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="dg\packages.config" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Platform)'=='x64'">
+    <!-- net443: библиотека DLSS - рядом с модулем (NGX ищет её там, dg_dlss.cpp) -->
+    <CopyFileToFolders Include="$(xrExternals)DLSS\redist\nvngx_dlss.dll">
+      <DestinationFolders>$(OutDir)</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="..\..\..\OpenXRay.natvis" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- net774 (A3.0): не в XR_RENDERERS - не собирается -->
+  <Import Project="..\..\..\xray_skip_build.targets" Condition="!$(XR_RENDERERS.Contains('DG'))" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets" Condition="Exists('..\..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets')" />
+    <Import Project="..\..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets" Condition="Exists('..\..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets')" />
+    <Import Project="..\..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
+    <Import Project="..\..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>Данный проект ссылается на пакеты NuGet, отсутствующие на этом компьютере. Используйте восстановление пакетов NuGet, чтобы скачать их.  Дополнительную информацию см. по адресу: http://go.microsoft.com/fwlink/?LinkID=322105. Отсутствует следующий файл: {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\packages\directxtex_desktop_2019.2024.10.29.1\build\native\directxtex_desktop_2019.targets'))" />
+    <Error Condition="!Exists('..\..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\packages\directxmath.2024.10.15.1\build\native\directxmath.targets'))" />
+    <Error Condition="!Exists('..\..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets'))" />
+    <Error Condition="!Exists('..\..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets'))" />
+  </Target>
+</Project>

@@ -53,7 +53,7 @@ Single player is the same server with one client.
 * **Puppet client.** The stalker brain runs only on the server (the
   `stalker_sim::tick` seam); on the client, NPCs and monsters play back pose
   and animation frames.
-* **The `src/xrGame/mp/` module** holds all multiplayer-model logic and is
+* **The `src/Game/xrGame/mp/` module** holds all multiplayer-model logic and is
   built with strict compiler flags:
   * `protocol/` – player messages (`GE_PLAYER_*`) with a single
     `serialize()` function for writing, reading and size, the message
@@ -117,10 +117,12 @@ xrEngine            IRender, frame phases rp_*/cb_* with GPU timings
 | `xrGame` | the game: A-Life, AI, actor, inventory, UI; `mp/` – the multiplayer model |
 | `xrSound` | sound: miniaudio with a custom mixer (OpenAL removed, net626); without a device – null (server, sends world sound to clients); `.ogg`, `.wav`, `.flac`, `.mp3`, output up to 7.1; listener environment from geometry – reverb, echo, occlusion, deafening (`doc/sound_plan.md`, `doc/modding_sound.md`) |
 | `xrPhysics` | physics on Jolt only (ODE removed from the project, net744): items, joints, ragdolls and knockdowns, vehicles, destruction; actor and NPCs use `CharacterVirtual` with Source-style rules (steps, ground snapping, ladders) (`doc/physics_plan.md`, `doc/modding_physics.md`) |
-| `xrAnimation` | skeleton and pose without a GPU, ozz-animation |
+| `xrEngine/animation` | skeleton and pose without a GPU, ozz-animation (inside xrEngine since net1168) |
 | `xrEngine/world` | the world without a renderer: weather and conditions at a point, indoor/outdoor, wind – identical on server and clients (`doc/world_plan.md`) |
-| `xrUI` | the new interface module: RmlUi + QuickJS-ng + FreeType (`doc/ui_plan.md`); menus and the PDA move to it next |
-| `xrCDB`, `xrAICore`, `xrServerEntities`, `xrScriptEngine`, `xrUICore`, `xrParticles`, `xrMaterialSystem` | collision, navigation, server objects, Lua (LuaJIT + luabind), UI, particles, materials |
+| `xrUI` | the whole interface module (xrUICore renamed, net1169): windows and widgets, plus the new RmlUi + QuickJS-ng + FreeType presentation (`doc/ui_plan.md`) |
+| `xrCore/cdb`, `xrCore/net`, `xrCore/resources`, `xrEngine/{script,particles,materials}`, `xrGame/entities`, `xrAICore` | collision, network transport and protocol, resource queue, Lua (LuaJIT + luabind), particles, materials, server objects, navigation — folded into xrCore / xrEngine / xrGame by the framework plan (`doc/framework_plan.md`, net1166–1169) |
+| `xrServer` | the server as a console application (net1172): same engine and game as `xrEngine.exe -headless`, no window, null renderer, log to stdout, console commands from stdin, Ctrl+C quits; built on the embedding API `xrEngine/embed` (`doc/framework_plan.md` §3.5–3.6) |
+| `xrFrame` | a frame on demand from the console, no screen (net1173): hidden window, DG renderer, `--level --pos --hpb --fov --frames --out`, `--software` for a machine without a GPU (WARP); `--npc/--visual/--anim` put a game object or a raw `.ogf` with an animation in front of the camera (net1174/1176); `--serve` keeps the level loaded and renders further frames from `frame ...` lines on stdin (net1177); like Godot `--headless` + a screenshot |
 | `xrSdk`, `sdk-python/`, `editors/` | SDK: the engine inside a PyQt6 window (`sdk-python`, `xrSdk.dll` via ctypes) – object selection and moving, spawning, weather, time, capture; weather editor |
 | `xrTests` | unit tests (doctest): protocol, PDA, intent rules, roles, strings, diagnostics, physics, sound formats |
 
@@ -218,7 +220,7 @@ Binaries go to `bin\x64\<configuration>`.
 build. The main check is Windows.
 
 **CI** (`.github/workflows`): build and `xrTests` on every push; checks –
-whitespace and encoding, clang-format for `src/xrGame/mp` and `src/xrTests`,
+whitespace and encoding, clang-format for `src/Game/xrGame/mp` and `src/Tests/xrTests`,
 luacheck for scripts, and "gates" (`tools/ci/gates.py`: no game-mode checks
 or `VERIFY` in `mp/`, the number of `db.actor` uses in world scripts does not
 grow, ODE does not come back).

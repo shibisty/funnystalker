@@ -1,0 +1,319 @@
+макросы: src/Engine/UI/xrUICore/ui_base.h
+макросы: src/Engine/UI/xrUICore/ui_debug.h
+макросы: src/Engine/UI/xrUICore/ui_defs.h
+макросы: src/Engine/UI/xrUICore/ui_focus.h
+макросы: src/Engine/UI/xrUICore/ui_styles.h
+макросы: src/Engine/UI/xrUICore/arrow/ui_arrow.h
+макросы: src/Engine/UI/xrUICore/Buttons/UI3tButton.h
+макросы: src/Engine/UI/xrUICore/Buttons/UIBtnHint.h
+макросы: src/Engine/UI/xrUICore/Buttons/UIButton.h
+макросы: src/Engine/UI/xrUICore/Buttons/UICheckButton.h
+макросы: src/Engine/UI/xrUICore/Callbacks/callback_info.h
+макросы: src/Engine/UI/xrUICore/Callbacks/UIWndCallback.h
+макросы: src/Engine/UI/xrUICore/ComboBox/UIComboBox.h
+макросы: src/Engine/UI/xrUICore/Cursor/UICursor.h
+макросы: src/Engine/UI/xrUICore/EditBox/UICustomEdit.h
+макросы: src/Engine/UI/xrUICore/EditBox/UIEditBox.h
+макросы: src/Engine/UI/xrUICore/FontManager/FontManager.h
+макросы: src/Engine/UI/xrUICore/Hint/UIHint.h
+макросы: src/Engine/UI/xrUICore/html/html_ui.h
+макросы: src/Engine/UI/xrUICore/Lines/UILines.h
+макросы: src/Engine/UI/xrUICore/ListBox/UIListBox.h
+макросы: src/Engine/UI/xrUICore/ListBox/UIListBoxItem.h
+макросы: src/Engine/UI/xrUICore/ListWnd/UIListItem.h
+макросы: src/Engine/UI/xrUICore/ListWnd/UIListItemEx.h
+макросы: src/Engine/UI/xrUICore/ListWnd/UIListWnd.h
+макросы: src/Engine/UI/xrUICore/MessageBox/UIMessageBox.h
+макросы: src/Engine/UI/xrUICore/Options/UIOptionsItem.h
+макросы: src/Engine/UI/xrUICore/Options/UIOptionsManager.h
+макросы: src/Engine/UI/xrUICore/ProgressBar/UIDoubleProgressBar.h
+макросы: src/Engine/UI/xrUICore/ProgressBar/UIProgressBar.h
+макросы: src/Engine/UI/xrUICore/ProgressBar/UIProgressShape.h
+макросы: src/Engine/UI/xrUICore/PropertiesBox/UIPropertiesBox.h
+макросы: src/Engine/UI/xrUICore/ScrollBar/UIFixedScrollBar.h
+макросы: src/Engine/UI/xrUICore/ScrollBar/UIScrollBar.h
+макросы: src/Engine/UI/xrUICore/ScrollView/UIScrollView.h
+макросы: src/Engine/UI/xrUICore/SpinBox/UICustomSpin.h
+макросы: src/Engine/UI/xrUICore/SpinBox/UISpinNum.h
+макросы: src/Engine/UI/xrUICore/SpinBox/UISpinText.h
+макросы: src/Engine/UI/xrUICore/Static/UIAnimatedStatic.h
+макросы: src/Engine/UI/xrUICore/Static/UILanimController.h
+макросы: src/Engine/UI/xrUICore/Static/UIStatic.h
+макросы: src/Engine/UI/xrUICore/Static/UIStaticItem.h
+макросы: src/Engine/UI/xrUICore/TabControl/UITabButton.h
+макросы: src/Engine/UI/xrUICore/TabControl/UITabControl.h
+макросы: src/Engine/UI/xrUICore/TrackBar/UITrackBar.h
+макросы: src/Engine/UI/xrUICore/Windows/UIFrameLineWnd.h
+макросы: src/Engine/UI/xrUICore/Windows/UIFrameWindow.h
+макросы: src/Engine/UI/xrUICore/Windows/UIWindow.h
+макросы: src/Engine/UI/xrUICore/XML/UITextureMaster.h
+макросы: src/Engine/UI/xrUICore/XML/UIXmlInitBase.h
+макросы: src/Engine/UI/xrUICore/XML/xrUIXmlParser.cpp
+макросы: src/Engine/UI/xrUICore/XML/xrUIXmlParser.h
+макросы: src/Engine/xrResources/Resources.h
+правка src/Engine/xrResources/Resources.h
+правка src/Engine/UI/xrUICore/html/html_ui.h
+! не удалён пустой каталог /sessions/rcw-01b9d2ncvvw2jy8fg2shdulu/mnt/xray-1.7/src/Engine/UI/xrUICore
+в _to_delete: src/Core/xrCore/resources/xrResources.vcxproj
+в _to_delete: src/Core/xrCore/resources/xrResources.vcxproj.filters
+в _to_delete: src/Core/xrCore/resources/CMakeLists.txt
+в _to_delete: src/Core/xrCore/resources/stdafx.cpp
+в _to_delete: src/Engine/Physics/xrPhysics/jolt/xrPhysicsJolt.vcxproj
+правка src/Core/xrCore/xrCore.vcxproj
+правка src/Core/xrCore/xrCore.vcxproj.filters
+правка src/Engine/Physics/xrPhysics/xrPhysics.vcxproj
+правка src/Engine/Physics/xrPhysics/xrPhysics.vcxproj.filters
+правка src/Engine/UI/xrUI/xrUI.vcxproj
+правка src/Engine/Render/xrRenderPC_DG/xrRender_DG.vcxproj
+правка src/Engine/Render/xrRenderPC_GL/xrRender_GL.vcxproj
+правка src/Engine/Render/xrRenderPC_R4/xrRender_R4.vcxproj
+правка src/Engine/Sound/xrSound/xrSound.vcxproj
+правка src/Engine/xrEngine/xrEngine.vcxproj
+правка src/Game/xrGame/xrGame.vcxproj
+правка src/Tests/xrTests/xrTests.vcxproj
+правка src/engine.sln
+правка src/Core/xrCore/CMakeLists.txt
+правка src/Engine/UI/xrUI/CMakeLists.txt
+правка src/Engine/xrEngine/CMakeLists.txt
+правка src/Game/xrGame/CMakeLists.txt
+
+переписаны:
+src/CMakeLists.txt
+src/engine.sln
+src/Engine/Render/xrRender/ModelPool.cpp
+src/Engine/Render/xrRenderDX11/dx11r_screenshot.cpp
+src/Engine/Render/xrRenderDX11/dx11SH_Texture.cpp
+src/Engine/Render/xrRenderDX11/dx11Texture.cpp
+src/Engine/Render/xrRenderPC_DG/xrRender_DG.vcxproj
+src/Engine/Render/xrRenderPC_GL/xrRender_GL.vcxproj
+src/Engine/Render/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp
+src/Engine/Render/xrRenderPC_R4/xrRender_R4.vcxproj
+src/Engine/Sound/xrSound/SoundRender_Core_SourceManager.cpp
+src/Engine/Sound/xrSound/SoundRender_Source.cpp
+src/Engine/Sound/xrSound/xrSound.vcxproj
+src/Engine/UI/xrUICore/arrow/ui_arrow.h
+src/Engine/UI/xrUICore/Buttons/UI3tButton.h
+src/Engine/UI/xrUICore/Buttons/UIBtnHint.h
+src/Engine/UI/xrUICore/Buttons/UIButton.h
+src/Engine/UI/xrUICore/Buttons/UICheckButton.h
+src/Engine/UI/xrUICore/Buttons/UIRadioButton.h
+src/Engine/UI/xrUICore/ComboBox/UIComboBox.h
+src/Engine/UI/xrUICore/EditBox/UICustomEdit.h
+src/Engine/UI/xrUICore/EditBox/UIEditBox.h
+src/Engine/UI/xrUICore/EditBox/UIEditBoxEx.h
+src/Engine/UI/xrUICore/Hint/UIHint.h
+src/Engine/UI/xrUICore/InteractiveBackground/UIInteractiveBackground.h
+src/Engine/UI/xrUICore/InteractiveBackground/UI_IB_Static.h
+src/Engine/UI/xrUICore/Lines/UILines.h
+src/Engine/UI/xrUICore/ListBox/UIListBox.h
+src/Engine/UI/xrUICore/ListBox/UIListBoxItem.h
+src/Engine/UI/xrUICore/ListWnd/UIListItem.h
+src/Engine/UI/xrUICore/ListWnd/UIListWnd.h
+src/Engine/UI/xrUICore/MessageBox/UIMessageBox.h
+src/Engine/UI/xrUICore/ProgressBar/UIDoubleProgressBar.h
+src/Engine/UI/xrUICore/ProgressBar/UIProgressBar.h
+src/Engine/UI/xrUICore/ProgressBar/UIProgressShape.h
+src/Engine/UI/xrUICore/PropertiesBox/UIPropertiesBox.h
+src/Engine/UI/xrUICore/ScrollBar/UIScrollBar.h
+src/Engine/UI/xrUICore/ScrollView/UIScrollView.h
+src/Engine/UI/xrUICore/SpinBox/UICustomSpin.h
+src/Engine/UI/xrUICore/SpinBox/UISpinNum.h
+src/Engine/UI/xrUICore/SpinBox/UISpinText.h
+src/Engine/UI/xrUICore/Static/UILanimController.h
+src/Engine/UI/xrUICore/Static/UIStatic.h
+src/Engine/UI/xrUICore/Static/UIStaticItem.h
+src/Engine/UI/xrUICore/TabControl/UITabButton.h
+src/Engine/UI/xrUICore/TabControl/UITabControl.h
+src/Engine/UI/xrUICore/TrackBar/UITrackBar.h
+src/Engine/UI/xrUICore/Windows/UIWindow.h
+src/Engine/UI/xrUICore/XML/UITextureMaster.cpp
+src/Engine/UI/xrUICore/XML/UITextureMaster.h
+src/Engine/UI/xrUICore/XML/UIXmlInitBase.h
+src/Engine/xrEngine/device.cpp
+src/Engine/xrEngine/IGame_Persistent.cpp
+src/Engine/xrEngine/xrEngine.vcxproj
+src/Engine/xrEngine/xr_ioc_cmd.cpp
+src/Engine/xrResources/xrResources.vcxproj
+src/Engine/xrResources/xrResources.vcxproj.filters
+src/Game/xrGame/StdAfx.h
+src/Game/xrGame/xrGame.cpp
+src/Game/xrGame/xrGame.vcxproj
+src/Game/xrGame/xrgame_dll_detach.cpp
+src/Game/xrGame/actor/Actor.h
+src/Game/xrGame/actor/ActorAnimation.cpp
+src/Game/xrGame/actor/ActorCondition.cpp
+src/Game/xrGame/actor/ActorInput.cpp
+src/Game/xrGame/ai/monsters/basemonster/base_monster_feel.cpp
+src/Game/xrGame/ai/monsters/controller/controller.cpp
+src/Game/xrGame/ai/stalker/ai_stalker_debug.cpp
+src/Game/xrGame/alife/alife_online_prefetch.cpp
+src/Game/xrGame/alife/alife_storage_manager.cpp
+src/Game/xrGame/console/console_commands.cpp
+src/Game/xrGame/debug/level_debug.cpp
+src/Game/xrGame/debug/PHDebug.cpp
+src/Game/xrGame/debug/ai/debug_text_tree.cpp
+src/Game/xrGame/debug/ai/LevelGraphDebugRender.cpp
+src/Game/xrGame/entities/smart_cast.cpp
+src/Game/xrGame/gameplay/dialogs/PhraseScript.cpp
+src/Game/xrGame/gameplay/encyclopedia/encyclopedia_article.h
+src/Game/xrGame/gameplay/tasks/GameTask.cpp
+src/Game/xrGame/gameplay/tasks/GametaskManager.cpp
+src/Game/xrGame/inventory/attachable_item.cpp
+src/Game/xrGame/items/devices/CustomDetector.cpp
+src/Game/xrGame/items/devices/EliteDetector.cpp
+src/Game/xrGame/items/hud/HudItem.cpp
+src/Game/xrGame/items/hud/player_hud.cpp
+src/Game/xrGame/items/hud/player_hud_tune.cpp
+src/Game/xrGame/items/weapons/Missile.cpp
+src/Game/xrGame/items/weapons/Weapon.cpp
+src/Game/xrGame/items/weapons/WeaponBinoculars.cpp
+src/Game/xrGame/items/weapons/WeaponBinocularsVision.cpp
+src/Game/xrGame/items/weapons/WeaponBinocularsVision.h
+src/Game/xrGame/items/weapons/WeaponMagazined.cpp
+src/Game/xrGame/items/weapons/ballistics/Tracer.h
+src/Game/xrGame/level/GamePersistent.cpp
+src/Game/xrGame/script/ui/ScriptXMLInit.cpp
+src/Game/xrGame/script/ui/ScriptXMLInit.h
+src/Game/xrGame/script/ui/ui_export_script.cpp
+src/Game/xrGame/server/filetransfer/file_transfer.cpp
+src/Game/xrGame/ui/ArtefactDetectorUI.cpp
+src/Game/xrGame/ui/ArtefactDetectorUI.h
+src/Game/xrGame/ui/FactionState.h
+src/Game/xrGame/ui/FractionState.h
+src/Game/xrGame/ui/HUDCrosshair.cpp
+src/Game/xrGame/ui/HUDCrosshair.h
+src/Game/xrGame/ui/HUDTarget.cpp
+src/Game/xrGame/ui/KillMessageStruct.h
+src/Game/xrGame/ui/MainMenu.cpp
+src/Game/xrGame/ui/MainMenu.h
+src/Game/xrGame/ui/map_hint.cpp
+src/Game/xrGame/ui/map_hint.h
+src/Game/xrGame/ui/map_spot.cpp
+src/Game/xrGame/ui/map_spot.h
+src/Game/xrGame/ui/MMSound.cpp
+src/Game/xrGame/ui/rml_game.cpp
+src/Game/xrGame/ui/UIAchievements.cpp
+src/Game/xrGame/ui/UIAchievements.h
+src/Game/xrGame/ui/UIActorInfo.cpp
+src/Game/xrGame/ui/UIActorInfo.h
+src/Game/xrGame/ui/UIActorMenu.cpp
+src/Game/xrGame/ui/UIActorMenu.h
+src/Game/xrGame/ui/UIActorMenuDeadBodySearch.cpp
+src/Game/xrGame/ui/UIActorMenuInitialize.cpp
+src/Game/xrGame/ui/UIActorMenuInventory.cpp
+src/Game/xrGame/ui/UIActorMenuTrade.cpp
+src/Game/xrGame/ui/UIActorMenuUpgrade.cpp
+src/Game/xrGame/ui/UIActorMenu_action.cpp
+src/Game/xrGame/ui/UIActorMenu_script.cpp
+src/Game/xrGame/ui/UIActorStateInfo.cpp
+src/Game/xrGame/ui/UIActorStateInfo.h
+src/Game/xrGame/ui/UIArtefactPanel.h
+src/Game/xrGame/ui/UIBoosterInfo.cpp
+src/Game/xrGame/ui/UIBoosterInfo.h
+src/Game/xrGame/ui/UICellCustomItems.cpp
+src/Game/xrGame/ui/UICellItem.cpp
+src/Game/xrGame/ui/UICellItem.h
+src/Game/xrGame/ui/UICharacterInfo.cpp
+src/Game/xrGame/ui/UICharacterInfo.h
+src/Game/xrGame/ui/UIChatWnd.cpp
+src/Game/xrGame/ui/UIChatWnd.h
+src/Game/xrGame/ui/UIDebugFonts.h
+src/Game/xrGame/ui/UIDialogHolder.cpp
+src/Game/xrGame/ui/UIDialogHolder.h
+src/Game/xrGame/ui/UIDialogWnd.h
+src/Game/xrGame/ui/UIDragDropListEx.cpp
+src/Game/xrGame/ui/UIDragDropListEx.h
+src/Game/xrGame/ui/UIDragDropReferenceList.cpp
+src/Game/xrGame/ui/UIEditKeyBind.cpp
+src/Game/xrGame/ui/UIEditKeyBind.h
+src/Game/xrGame/ui/UIFactionWarWnd.cpp
+src/Game/xrGame/ui/UIFactionWarWnd.h
+src/Game/xrGame/ui/UIGameLog.cpp
+src/Game/xrGame/ui/UIGameLog.h
+src/Game/xrGame/ui/UIGameTutorial.cpp
+src/Game/xrGame/ui/UIGameTutorialSimpleItem.cpp
+src/Game/xrGame/ui/UIGameTutorialVideoItem.cpp
+src/Game/xrGame/ui/UIHelper.cpp
+src/Game/xrGame/ui/UIHudStatesWnd.cpp
+src/Game/xrGame/ui/UIHudStatesWnd.h
+src/Game/xrGame/ui/UIInventoryUpgradeWnd.cpp
+src/Game/xrGame/ui/UIInventoryUpgradeWnd.h
+src/Game/xrGame/ui/UIInventoryUpgradeWnd_add.cpp
+src/Game/xrGame/ui/UIInventoryUtilities.cpp
+src/Game/xrGame/ui/UIInventoryUtilities.h
+src/Game/xrGame/ui/UIInvUpgrade.cpp
+src/Game/xrGame/ui/UIInvUpgrade.h
+src/Game/xrGame/ui/UIInvUpgradeInfo.cpp
+src/Game/xrGame/ui/UIInvUpgradeInfo.h
+src/Game/xrGame/ui/UIInvUpgradeProperty.cpp
+src/Game/xrGame/ui/UIInvUpgradeProperty.h
+src/Game/xrGame/ui/UIItemInfo.cpp
+src/Game/xrGame/ui/UIItemInfo.h
+src/Game/xrGame/ui/UIKeyBinding.cpp
+src/Game/xrGame/ui/UIKeyBinding.h
+src/Game/xrGame/ui/UILoadingScreen.cpp
+src/Game/xrGame/ui/UILoadingScreen.h
+src/Game/xrGame/ui/UILogsWnd.cpp
+src/Game/xrGame/ui/UILogsWnd.h
+src/Game/xrGame/ui/UIMainIngameWnd.cpp
+src/Game/xrGame/ui/UIMap.h
+src/Game/xrGame/ui/UIMapFilters.cpp
+src/Game/xrGame/ui/UIMapFilters.h
+src/Game/xrGame/ui/UIMapLegend.cpp
+src/Game/xrGame/ui/UIMapLegend.h
+src/Game/xrGame/ui/UIMapWnd.cpp
+src/Game/xrGame/ui/UIMapWnd.h
+src/Game/xrGame/ui/UIMapWnd2.cpp
+src/Game/xrGame/ui/UIMessageBoxEx.cpp
+src/Game/xrGame/ui/UIMessageBoxEx.h
+src/Game/xrGame/ui/UIMessagesWindow.cpp
+src/Game/xrGame/ui/UIMessagesWindow.h
+src/Game/xrGame/ui/UIMMShniaga.cpp
+src/Game/xrGame/ui/UIMMShniaga.h
+src/Game/xrGame/ui/UIMoneyIndicator.cpp
+src/Game/xrGame/ui/UIMoneyIndicator.h
+src/Game/xrGame/ui/UIMotionIcon.h
+src/Game/xrGame/ui/UINewsItemWnd.cpp
+src/Game/xrGame/ui/UINewsItemWnd.h
+src/Game/xrGame/ui/UIOutfitInfo.cpp
+src/Game/xrGame/ui/UIOutfitInfo.h
+src/Game/xrGame/ui/UIPdaKillMessage.h
+src/Game/xrGame/ui/UIPdaMsgListItem.cpp
+src/Game/xrGame/ui/UIPdaMsgListItem.h
+src/Game/xrGame/ui/UIPdaWnd.cpp
+src/Game/xrGame/ui/UIRankFaction.cpp
+src/Game/xrGame/ui/UIRankFaction.h
+src/Game/xrGame/ui/UIRankingsCoC.h
+src/Game/xrGame/ui/UIRankingWnd.cpp
+src/Game/xrGame/ui/UIRankingWnd.h
+src/Game/xrGame/ui/UIScriptWnd.cpp
+src/Game/xrGame/ui/UIScriptWnd_script.cpp
+src/Game/xrGame/ui/UISecondTaskWnd.cpp
+src/Game/xrGame/ui/UISecondTaskWnd.h
+src/Game/xrGame/ui/UISleepStatic.cpp
+src/Game/xrGame/ui/UISleepStatic.h
+src/Game/xrGame/ui/UIStatix.h
+src/Game/xrGame/ui/UITalkDialogWnd.cpp
+src/Game/xrGame/ui/UITalkDialogWnd.h
+src/Game/xrGame/ui/UITalkWnd.cpp
+src/Game/xrGame/ui/UITalkWnd.h
+src/Game/xrGame/ui/UITaskWnd.cpp
+src/Game/xrGame/ui/UITaskWnd.h
+src/Game/xrGame/ui/UIWarState.cpp
+src/Game/xrGame/ui/UIWarState.h
+src/Game/xrGame/ui/UIWpnParams.h
+src/Game/xrGame/ui/UIXmlInit.cpp
+src/Game/xrGame/ui/UIXmlInit.h
+src/Game/xrGame/ui/UIZoneMap.h
+src/Game/xrGame/ui/ui_af_params.cpp
+src/Game/xrGame/ui/ui_af_params.h
+src/Game/xrGame/ui/game/UIGameCustom.cpp
+src/Game/xrGame/ui/game/UIGameCustom_script.cpp
+src/Game/xrGame/ui/game/UIGameSP.cpp
+src/Game/xrGame/ui/hud/HitMarker.cpp
+src/Game/xrGame/ui/hud/HitMarker.h
+src/Game/xrGame/ui/hud/HUDManager.cpp
+src/Game/xrGame/vehicles/car/DBG_Car.cpp
+src/Game/xrGame/vehicles/heli/Helicopter.cpp
+src/Game/xrGame/zones/space_restrictor.cpp
+tools/deps/scan_includes.py

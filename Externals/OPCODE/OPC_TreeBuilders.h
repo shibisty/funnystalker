@@ -21,7 +21,7 @@
 #define __OPC_TREEBUILDERS_H__
 
 #include "OPC_AABBTree.h"
-#include "xrCore/xrPool.h"
+#include "Core/xrCore/xrPool.h"
 
 //! Tree splitting rules
 enum SplittingRules

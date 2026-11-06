@@ -1,0 +1,6 @@
+# net1172 (F5.1): сервер как консольное приложение (см. main.cpp)
+add_executable(xrServer main.cpp stdafx.h)
+target_include_directories(xrServer PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(xrServer PRIVATE xrCore xrEngine xrSound xrRender_Null xrGame)
+set_target_properties(xrServer PROPERTIES PREFIX "")
+install(TARGETS xrServer RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

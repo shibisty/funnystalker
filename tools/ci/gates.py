@@ -29,12 +29,12 @@ import db_actor  # noqa: E402
 
 BASELINE = os.path.join(ROOT, "tools", "ci", "baseline", "gates.json")
 SRC = os.path.join(ROOT, "src")
-MP = os.path.join(SRC, "xrGame", "mp")
+MP = os.path.join(SRC, "Game", "xrGame", "mp")  # net1161: дерево решения
 MP_DIAG = os.path.join(MP, "diag")
 SOURCES = (".cpp", ".h", ".hpp", ".inl", ".c")
 MP_FORBIDDEN = re.compile(r"\b(IsPuppetClient|IsGameTypeSingle)\b|\bVERIFY\s*\(")
 NET_NAMESPACE = re.compile(r"^\s*namespace\s+net\d+\b")
-PHYSICS = os.path.join(SRC, "xrPhysics")
+PHYSICS = os.path.join(SRC, "Engine", "Physics", "xrPhysics")  # net1161
 ODE_TOKEN = re.compile(
     r"\b(dReal|dVector[34]|dMatrix[34]|dQuaternion|dMass|dContact(Geom)?|dSurfaceParameters|dInfinity"
     r"|d(Body|Geom|Joint|Space|World)ID|dx(Geom|GeomUserData|Body|Joint|Space|World)"
@@ -43,7 +43,7 @@ ODE_TOKEN = re.compile(
 # заголовки xrPhysics, которые включают ODE (публичные PhysicsShell.h, IPHWorld.h,
 # PhysicsGeomData.h, PhysicsContact.h, MathUtils.h - без ODE)
 ODE_INCLUDE = re.compile(
-    r'#\s*include\s*["<](xrPhysics/)?(ExtendedGeom|PHObject|PHCharacter|Geometry|ode_include|MathUtilsOde'
+    r'#\s*include\s*["<](Engine/Physics/xrPhysics/)?(ExtendedGeom|PHObject|PHCharacter|Geometry|ode_include|MathUtilsOde'
     r"|PHElement|PHShell|PHJoint|PHDynamicData|PHWorld|CalculateTriangle)\.h[\">]|<ode/"
 )
 

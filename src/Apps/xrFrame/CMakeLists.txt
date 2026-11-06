@@ -1,0 +1,6 @@
+# net1173 (F5.2): кадр по параметрам без экрана (см. main.cpp)
+add_executable(xrFrame main.cpp stdafx.h)
+target_include_directories(xrFrame PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(xrFrame PRIVATE xrCore xrEngine xrSound xrRender xrGame)
+set_target_properties(xrFrame PROPERTIES PREFIX "")
+install(TARGETS xrFrame RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

@@ -5,7 +5,7 @@
 # DXGI, обёртки Diligent; группы - по каталогу.
 import os, re, sys, collections
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-SRC = os.path.join(ROOT, 'src', 'Layers')
+SRC = os.path.join(ROOT, 'src', 'Engine/Render')
 OUT = os.path.join(ROOT, 'doc', 'rhi_inventory.md')
 SKIP_DIRS = {'xrRenderGL', 'xrRenderPC_GL', 'xrRender_Null', 'xrRenderPC_Null'}
 PAT = collections.OrderedDict([

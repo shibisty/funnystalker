@@ -110,7 +110,7 @@ def main():
         o.append('<text class="note" text-anchor="middle" x="%.0f" y="%.0f">%d</text>'
                  % ((x1 + x2) / 2, top - 4, e["count"]))
 
-    hot = {"xrGame", "xrServerEntities"}
+    hot = {"Game/xrGame", "Game/xrGame/entities"}
     for name, (x, y2, w, h) in place.items():
         o.append('<rect class="box%s" x="%d" y="%d" width="%d" height="%d" rx="5"/>'
                  % (" hot" if name in hot else "", x, y2, w, h))

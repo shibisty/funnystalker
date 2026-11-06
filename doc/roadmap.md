@@ -10853,6 +10853,1448 @@ net397 (сквозь трупы), экзотика net309, бокс актива
 
 - **Прогон net1158 (01.11):** чернота куртин ушла, трава читается; у самого корня остаток тени. Проверка `dg_foliage_ao 0`: остаток у корня от листвы (тогда умолчание 0,15–0,2) или от земли под куртиной (полный AO земли от травинок над ней - честная контактная тень, смягчать `dg_gtao_radius`/затуханием, не долей листвы).
 
+### net1233 — G2.11: вес и цена предмета - в компоненте `item`; поля `item.*` из блюпринта
+
+**Прогон net1232:** собрано; лог `net1232 bp_test: condition obj=1.000 item=1.000` - совпадает (аптечки, износ 1).
+
+**Шаг 1 - данные предмета** (`objects/base/item_data.h`, `.bak_net1233`): `gameplay::item_data {condition, weight, cost}`
+- владеет `item_component`; `CInventoryItem` смотрит через `m_data` (до привязки - своя копия `m_unbound`, при
+`bind_item_component` копия переносится в компонент). `m_weight`, `m_cost` убраны: `Weight/SetWeight/Cost`,
+`Load` (`inv_weight`, `cost`), апгрейды (`process_if_exists` пишет в `m_data->cost/weight`), `CEatableItem`
+(`m_fWeightFull`) - через `m_data`. Поля `item`: `condition`, `weight`, `cost` - записываемые (Lua `component_set`).
+
+**Шаг 2 - блюпринт меняет предмет данными:** в `CInventoryItem::Load` поля `item.weight`, `item.cost`,
+`item.condition` секции блюпринта переопределяют значения секции предмета. Проба: `[bp_test_hooks]` `item.cost = 777`
+(у `[medkit]` - 250).
+
+**Проверка:** `bp_info medkit` - `cost = 777`; цена аптечки у торговца (клиентская - от 777; торговля НПС в A-Life
+считает по серверной сущности - там по-прежнему секция); вес в инвентаре, апгрейды у техника (вес/цена), еда/аптечки
+(вес по использованиям) - как раньше. Швы - 0.
+
+### net1232 — G2.10: компоненты собираются в `Load`; состояние предмета (`condition`) - данные компонента `item`
+
+**Прогон net1231:** собрано; сейв по компонентам проверен на данных: аптечка #1009 `picked=3` → F5 → F9 → подбор
+`picked=4`, остальные продолжили счёт; `bp_info` - поля (`item: weight/cost/condition/base_slot (read-only)`,
+`storage: picked`).
+
+**Шаг 1 - сборка в `CGameObject::Load`** (`.bak_net1232`): список компонентов (фасады + данные) создаётся при загрузке
+секции - раньше `Load` наследников (`CInventoryItemObject::Load` → `CPhysicItem::Load` → `CGameObject::Load`, затем
+`CInventoryItem::Load`), до `net_Spawn`/`net_Load`; в `net_Destroy` - только событие `destroy`, удаление - в
+деструкторе (`lua_hooks` сбрасывает «запущен» - при новом спавне снова `on_spawn`). В `net_Spawn` - запасная сборка.
+
+**Шаг 2 - первый перенос данных (G2.10):** `CInventoryItem::m_fCondition` убран; состояние - поле `item_component`
+(`condition/set_condition`, 0..1), `CInventoryItem::GetCondition/SetCondition/ChangeCondition` - через компонент
+(`bind_item_component` при сборке); до привязки - запасное `m_fCondition_unbound`. Поле `condition` у `item` -
+записываемое: Lua `obj:component_set("item", "condition", "0.5")` меняет износ. Сохранение - как было (данные класса
+`save/load` и серверная сущность `CSE_ALifeInventoryItem`), формат сейва не менялся.
+
+**Проба:** `bp_test.on_attach` += `net1232 bp_test: condition obj=… item=…` (должны совпадать).
+
+**Проверка:** износ оружия при стрельбе, ремонт/апгрейд у техника, цены по состоянию в торговле, сейв/загрузка -
+как раньше; лог `net1232` - совпадение. Швы - 0.
+
+### net1231 — G2.8–G2.9: компонент с состоянием `storage` (проверка сейва), поля компонентов
+
+**Прогон net1230:** собрано; `bp_info medkit` - 8 аптечек, `item` + `lua_hooks`; `bp_info wpn_ak74` - `item` +
+`hud_item`. (`Too many lmap-textures` в логе - старое предупреждение уровня, не связано.)
+
+**Найдено и исправлено:** `CGameObject::net_Load` зовётся внутри `net_Spawn` (клиентские данные сейва) - раньше,
+чем собирались компоненты (net1226): блок компонентов (net1227) прочёл бы скриптовый биндер. Теперь сборка списка
+(фасады + данные) - до `net_Load`, `spawn` - на прежнем месте. До net1231 блок не писался (компонентов с состоянием
+не было) - старые сейвы не затронуты.
+
+**Шаг 1 - `storage` (G2.8)** (`objects/base/component_storage.cpp`): строки ключ → значение у объекта, `save_relevant`
+при непустом - блок в сейве (формат G2.3); `storage.init = k:v, …` - начальные. Lua: `obj:component_get("storage", k)`,
+`obj:component_set("storage", k, v)` (пусто - удалить).
+
+**Шаг 2 - поля (G2.9):** `component_field {name, value, writable}`, `IComponent::get_fields/set_field`; фасады
+`item` (`weight, cost, condition, base_slot`) и `hud_item` (`state, animation_slot`) - только чтение; `bp_info`
+печатает поля; Lua `component_get/component_set` для любых компонентов. Задел под редактор SDK (G7).
+
+**Проба (данные):** `[bp_test_hooks]` - `components = lua_hooks, storage`, `storage.init = picked:0`; `bp_test.on_attach`
+увеличивает `picked` → лог `net1231 bp_test.on_attach [medkit] #id -> actor, picked=N`.
+
+**Проверка:** подобрать аптечку (picked=1), выбросить, подобрать (2), F5, F9 - подобрать ещё раз: `picked=3` у той же
+аптечки (id) - значение пережило сейв; `bp_info medkit` - `storage v1 save`, `picked = …`; `item: weight = … (read-only)`.
+Швы - 0.
+
+### net1230 — G2.7: компоненты-фасады `item`/`hud_item`; порядок событий `lua_hooks`
+
+**Прогон net1229:** собрано; лог пробы: `net1226 bp_test.on_spawn [medkit] … name zaton_medkit_0004`,
+`net1228 … blueprint [bp_test_hooks] components {lua_hooks} has lua_hooks=true`, `net1227 on_attach -> actor / НПС`,
+`on_detach from …` - G2.1–2.6 работают. Замечено: у предметов в инвентаре при загрузке `on_attach` раньше `on_spawn`
+(on_spawn ждёт первого `UpdateCL`).
+
+**Шаг 1 - порядок** (`component_lua_hooks.cpp`, `.bak_net1230`): событие до первого кадра - сначала `on_spawn`.
+
+**Шаг 2 - фасады (G2.7)** (`objects/base/component_adapters.h/.cpp`): `add_class_components` - каждый
+`CInventoryItem` получает компонент `item` (`weight/cost/condition/base_slot`, `item()`), каждый `CHudItem` -
+`hud_item` (`state/animation_slot`, `hud()`); добавляются до компонентов из данных. Тот же доступ, что у будущих
+вырезанных компонентов (`find<item_component>()`, Lua `has_component("item")`, `bp_info`); данные и код - пока в
+классах, переносятся по одному. Сохранения не пишут (`save_relevant` - нет), обновления не просят. `bp_info` без
+аргумента - только объекты с компонентами из данных (фасады есть у всех предметов).
+
+**Проверка:** `bp_info medkit` - `item`, `lua_hooks`; `bp_info wpn_ak74` - `item`, `hud_item`; лог `net1228 … components
+{item,lua_hooks}`; сейв/загрузка (F5/F9), инвентарь, стрельба - без изменений. Швы - 0.
+
+**Дальше:** G2.8 - первый перенос данных: состояние предмета (`condition`) в `item` с сохранением по блоку (проверка
+формата G2.3), затем `hud_item`.
+
+### net1229 — проба G2: лог Lua через `log1`, подсказка `bp_info`
+
+**Прогон net1228:** собрано; `bp_test.script` загружается (хуки вызываются), но строк в логе нет: `log` в Lua пишет
+через `script_log` (канал Lua, по умолчанию молчит) - проба переведена на `log1` (`Msg`); в `on_spawn` - имя объекта
+(для `bp_info`). `bp_info` без аргумента консоль не звала в `Execute` (`bEmptyArgsHandled`). Теперь `bp_info` - все онлайн-объекты
+с компонентами (до 40) и итог; `bp_info <имя или секция>` - совпадения по имени или секции (`bp_info medkit`).
+**Сборка:** xrGame (скрипт - без сборки).
+
+### net1228 — G2.5–G2.6: компоненты в Lua, блюпринты-секции, `bp_info`
+
+**Прогон net1227:** собрано, «всё работает».
+
+**Шаг 1 - Lua-доступ (G2.5)** (`.bak_net1228`): `game_object` += `has_component(name)`, `component_count()`,
+`component_name(i)`, `blueprint()` (`script_game_object.h`, `_use.cpp`, `_script2.cpp`). Консоль `bp_info <имя
+объекта>` - секция, блюпринт, компоненты (версия, update, save).
+
+**Шаг 2 - блюпринты (G2.6):** `blueprint = bp_x` в секции объекта - компоненты и их поля берутся из секции
+блюпринта (`component_list::build`, `blueprint()`); нет секции - сообщение в лог и объект без компонентов. Данные:
+`configs/blueprints/blueprints.ltx` (`#include` в `system.ltx`, `.bak_net1228`) - `[bp_test_hooks]` (lua_hooks →
+bp_test); `[medkit]` теперь `blueprint = bp_test_hooks` вместо двух строк (убрать после проверки).
+Алиасы «класс фабрики → блюпринт» - с первым классом, который заменит блюпринт (G3).
+
+**Проверка:** лог `net1228 bp_test: blueprint [bp_test_hooks] components {lua_hooks} has lua_hooks=true` при
+появлении аптечки; `bp_info <имя аптечки>` в консоли.
+
+**Дальше:** G2.7+ - первые вырезанные компоненты (`item`, `hud_item`) без изменения поведения.
+
+### net1227 — G2.3–G2.4: сохранение по компонентам и игровые события
+
+**Прогон net1226:** собрано, аптечка работает. Лога пробы не было: `printf` в `_g.script` ЗП заглушен -
+`bp_test.script` переведён на `log(...)`.
+
+**Шаг 1 - сохранение (G2.3)** (`component.h/.cpp`, `GameObject.cpp`, `.bak_net1227`): `IComponent` +=
+`save_relevant()`, `save(NET_Packet&)`, `load(IReader&, saved_version)`. `CGameObject::net_Save` - блок после данных
+класса, до скриптового биндера: `[метка 'CMP1'][count] {name, version, chunk16}` - только `save_relevant`
+компоненты; нет таких - ничего не пишется. `net_Load` - метки нет → чтение не сдвигается (сейв до появления
+компонентов у секции читается как раньше); блок неизвестного компонента пропускается; после `load` - точный переход в
+конец блока. `net_SaveRelevant` - и при компоненте с состоянием. Компонентов с состоянием пока нет - формат проверится
+на первом вырезанном компоненте.
+
+**Шаг 2 - события (G2.4):** `gameplay::component_event` (`hit`, `use`, `attach`, `detach`, `hud_state`),
+`IComponent::on_event`, `CGameObject::component_event()`. Источники: `OnEvent GE_HIT` (после `Hit`), `use()`,
+`OnH_A_Chield` (взят), `OnH_B_Independent` (выброшен), `CHudItem::OnStateSwitch`. `lua_hooks` пересылает в Lua:
+`on_hit(obj, power, who)`, `on_use(obj, who)`, `on_attach(obj, parent)`, `on_detach(obj, parent)`,
+`on_hud_state(obj, state, old)`. Без компонентов - одна проверка указателя. Швы - 0.
+
+**Проверка:** лог `net1226 bp_test.on_spawn [medkit]`, подобрать - `net1227 … on_attach`, выбросить - `on_detach`,
+выстрел в лежащую - `on_hit`; сохранение/загрузка (F5/F9) без ошибок.
+
+**Заметка (не ошибка):** F7 в сборке Mixed (не `MASTER_GOLD`, `Level_input.cpp`) - отладочный `M_RELOAD_GAME`:
+перечитать конфиги/скрипты и перезапуститься с опциями запуска (из SDK - `all.scop`), а не быстрая загрузка.
+Быстрая загрузка - `quick_load` (у пользователя F9).
+
+### net1226 — G2.1–G2.2: каркас компонентов объекта + первый компонент `lua_hooks`
+
+**Прогон net1224+1225:** собрано; TAA (net1223) - «уже лучше».
+
+**Шаг 1 - каркас** (`objects/base/component.h/.cpp`, `.bak_net1226`): `gameplay::IComponent` (`name`, `version`,
+`wants_update`, `on_spawn/on_update/on_destroy`), реестр по имени (`register_component`), `component_list`
+(`build` по строке `components = a, b` секции объекта - ltx-наследование работает; `find(name)`, `find<T>()`).
+`CGameObject`: `m_components` (nullptr, если в секции нет `components` - старые секции без изменений и без затрат),
+сборка + `spawn` в конце `net_Spawn` (перед биндером), `update` в `UpdateCL` (до ранних выходов «в руках»/«матрица не
+менялась», только компоненты с `wants_update`), `destroy` в начале `net_Destroy`; `components()`.
+
+**Шаг 2 - `lua_hooks`** (`objects/base/component_lua_hooks.cpp`): поля `lua_hooks.module`, `lua_hooks.update`;
+`<module>.on_spawn(obj)` - в первом `UpdateCL` (наследники объекта уже готовы), `on_update(obj, dt)` - если
+`update = true`, `on_destroy(obj)`; функции необязательны, исключение Lua - в лог. Зачаток G6.
+
+**Проба (данные, CoP):** `gamedata/scripts/bp_test.script` (лог `net1226 bp_test.on_spawn/on_destroy`),
+`configs/misc/items.ltx` `[medkit]` += `components = lua_hooks`, `lua_hooks.module = bp_test` (`.bak_net1226` -
+убрать после проверки). Ключ `components` больше нигде в конфигах не встречается.
+
+Новые файлы - в `xrGame.vcxproj`/`.filters`/`CMakeLists.txt`. Швы - 0.
+
+**Проверка в игре:** выбросить аптечку из инвентаря / подойти к лежащей - в логе `net1226 bp_test.on_spawn [medkit]`;
+уйти/подобрать - `on_destroy`; поведение аптечки без изменений.
+
+**Дальше:** G2.3 - сохранение по компонентам (блок с версией), G2.4 - первый «вырезанный» компонент (`hud_item` или
+`item`) без изменения поведения; G3 - компоненты оружия.
+
+### net1225 — сборка net1224: `CController*` → `const CEntity*` в состоянии «под контролем»
+
+`monster_state_controlled_inline.h` присваивал `get_controller()` (теперь `CController` объявлен вперёд в
+`controlled_entity.h`) в `SControlledInfo::m_object` (`const CEntity*`) - преобразование без полного типа невозможно
+(6 ошибок - по видам монстров). **Фикс:** `monster_control::controller_entity(CController*)` (тело - `controller.cpp`).
+**Сборка:** xrGame.
+
+### net1224 — G3.1c-15: швы xrGame «механизм → домен» - 0 (8 структурных - явным списком)
+
+Параллельно net1223 (TAA), сборка вместе.
+
+**Инструмент** (`tools/deps/game_layers.py`, `.bak_net1224`): резолвер не видел включения по голому имени из
+`entities/` (каталог в include-путях vcxproj) - честный счёт был **67**, не 41. Исправлено (`'entities/' + i`).
+Новый список `ALLOWED` - структурные швы, которые развязываются компонентами (G4/G5), а не правкой включений:
+профиль НПС `character_info.h` ×5 и `specific_character.h` (член `CInventoryOwner`), `AI_PhraseDialogManager.h`
+(база `CAI_Stalker`), список реестров A-Life (корень композиции). В baseline не входят.
+
+**Разметка** (без доменных зависимостей - механизмы/граница): схема сетевых сообщений `mp/protocol/*`, `mp/core/ids.h`,
+`role.h`; заголовки серверных сущностей `entities/xrServer_Objects*.h` и их замыкание (одни определения: `alife_space`,
+`xrServer_Space`, `ShapeData`, `PHNetState`, `inventory_space`, `InfoPortionDefs`, `character_info_defs`, `xrEProps`…),
+`smart_cast*.h`; бывшая `xrServerEntities`: фабрика объектов (`object_factory*`, `object_item*`), «мозги» A-Life
+(`alife_*_brain`), `restriction_space.h`, `ai_sounds.h`, `game_base_space.h`, макросы Lua-экспорта, `script_value*`;
+`UIDialogHolder.h`, `GameTaskDefs.h`, `player_name_modifyer`. Доменом: перепись mp (`census.cpp`), контроль актёра
+контролёром (`controlled_actor`), отладка сталкера (`ai_stalker_debug.cpp`), инфопоршни (`inventory_owner_info.cpp`).
+
+**Код:**
+* двери (`ai/doors`) - `door(CGameObject*, closed, open)`, векторы считает `script_game_object` (`CPhysicObject`);
+* `entity_relations` += `relation_type()`, `clear()` - `ai_stalker_misc.cpp`, `alife_monster_abstract.cpp`;
+* `CInventoryOwner` += `outfit_hit_protection()` - `zone_effector.cpp`; `InventoryOwner.h` - `class CBackpack;`;
+* `PhysicsShellHolder.cpp` - `IExplosiveSource` вместо ракеты/гранаты (MP: игнор динамики);
+* `monster_enemy_memory.cpp` (собака), `CharacterPhysicsSupport.cpp` (полтергейст) - `get_monster_class_name()`;
+* `controlled_entity.h` - `CController` вперёд, команда/отпускание - `monster_control::` (тела в `controller.cpp`);
+* `level_game` += `debug_render_team_base()`, `time_string/date_string/game_time_string_minutes/uptime_string` -
+  `LevelGraphDebugRender.cpp`, `xrServer.cpp`, `xr_time.cpp` (Lua `xrTime`);
+* пустые `ai_trader.h`, `FoodItem.h` сняты.
+
+**Швы:** 67 (честно) → **0**, baseline записан; `ALLOWED` - 8.
+
+**Проверка в игре:** двери (НПС открывают), отношения (атака/убийство), аномалии и защита костюма (пси/радиация
+эффекторы), контролёр берёт под контроль и отпускает, собаки зовут стаю, полтергейст, время в ПДА/скриптах (`xrTime`).
+
+**Дальше:** G3 (оружие - компоненты/блюпринты), G4 (профиль и разговор НПС - компоненты: снять `ALLOWED`).
+
+### net1223 — DG TAA: шлейф за НПС на траве - метка «свой ход» в истории, узкая коробка при раскрытии фона
+
+**Прогон net1221+1222:** собрано. Шлейф остался, хотя вектор объекта теперь непрерывен (лог `net1219`:
+`object_changed 0`, `moving_lost 0`) - net1221 причину не убрал (но и не лишний: смена `pObject` обнуляла вектор).
+
+**Причина:** фон за идущим НПС стоит (сдвиг 0) → коробка истории широкая (`dg_taa_clip` 2,5σ на месте, net494 против
+мерцания тонких краёв); у травы разброс соседей 3x3 большой - цвета НПС из истории проходят коробку и держатся
+несколько кадров. С `dg_taa 0` шлейфа нет.
+
+**Фикс** (`dg/dg_passes.cpp`, `ps_taa`, `.bak_net1223`): альфа истории - метка своего хода: 0 там, где точка
+движется сама (`g_vel` > 1 см за кадр), +1/3 за кадр покоя. Где по прошлой точке метка свежая, а сейчас точка
+стоит (фон раскрылся за объектом), - коробка 1σ и доля нового кадра не меньше 0,5 (`react`). Покой, ветер в траве,
+камера - как было.
+
+**Сборка:** xrRender_DG (шейдеры DG соберутся заново). **Проверка:** `dg_taa 1` - за идущими/бегущими НПС на траве
+без шлейфа; дальние тонкие края (трубы, ветки) не мигают (net494); `dg_taa_debug 2` - зелёное (срез истории) по
+следу НПС.
+
+### net1222 — G3.1c-14: баллистика, фонарь, звук мира по сети, данные-механизмы (54 → 41)
+
+Параллельно net1221 (шлейфы), сборка вместе.
+
+**Шаг 1 - предметы** (`.bak_net1222`): `items/weapons/Cartridge.h` - `SCartridgeParam`/`CCartridge` вынесены из
+`WeaponAmmo.h` без изменений (bullet manager, `game_cl_base.h` включают его); `Level_bullet_manager_firetrace.cpp` -
+`IWeapon::hit_probability()`; `ITorch` (`weapon_api.h`: `torch_item/torch_switch`, `CTorch` реализует) -
+`object_handler.cpp` (фонарь НПС), `ai_stalker_script_entity.cpp` (скриптовое вкл/выкл).
+
+**Шаг 2 - звук и данные:** `objects/base/world_sound_net.h/.cpp` (DOMAIN) - `play/stop/set_position/volume/
+frequency/suppress_puppet_voice` (net197) вместо `mp::server/client::world_sound` в `sound_player.cpp`,
+`script_sound.cpp`. Размечены механизмами (без доменных зависимостей): `CameraRecoil.h`, `firedeps.h`,
+`Cartridge.h`, `monster_community.h/.cpp` (таблица видов существ).
+
+**Швы:** 54 → **41**, baseline записан.
+
+**Проверка в игре:** стрельба (патроны, трассеры, попадания по игроку), фонарь НПС ночью, скриптовые звуки
+(костёр, гитара, музыка), голоса НПС; MP - звуки у клиента.
+
+**Дальше:** G3.1c-15 - `census.cpp` (4), A-Life-сущности сервера в `base_monster*`/`ai_stalker*` (5),
+`controlled_actor` (актёр под контролёром), `server/xrServer*` (UI, messages).
+
+### net1221 — DG: шлейфы за НПС - вектор объекта не обнуляется сменой `pObject`
+
+**Прогон net1219+1220:** собрано. Лог `net1219` (стоя у идущих НПС, `dg_taa_debug 5`): на 120 кадров
+`calls ~1300–1500, moved ~650–830, object_changed ~250–480, moving_lost ~95–190, gap3+ ~120–210` (карта ~19 визуалов).
+**Причина:** `dg_object_prev` обнулял прошлую матрицу, если визуал пришёл с другим `pObject` - а один визуал за кадр
+приходит из разных контекстов dsgraph с разными `pObject` (корень иерархии / само вложение), порядок контекстов при
+`r2_mt_render` плавает → у идущего НПС вектор 0 через кадр → TAA держит историю → шлейф.
+
+**Фикс** (`r2_R_render.cpp`, `.bak_net1221`): история визуала обновляется один раз за кадр (первый вызов), повторные
+вызовы в кадре её не трогают; непрерывность - только по кадрам (`e.frame + 1 == frame`), объект не сравнивается
+(счётчик `object_changed` оставлен для учёта). Лог `net1219` оставлен.
+
+**Сборка:** xrRender_DG. **Проверка:** `dg_taa 1`, идущие НПС без шлейфа; `dg_taa_debug 5` - идущий НПС красный
+постоянно (без мигания); строки `net1219`: `moving_lost` близко к 0. Если `gap3+` остаётся большим и шлейф местами
+есть - следующий шаг (визуалы, рисуемые не каждый кадр).
+
+### net1220 — G3.1c-13: монстры, сталкер, `objects/base` без доменных включений (66 → 54)
+
+Параллельно разбору шлейфов (net1219), сборка вместе.
+
+**Шаг 1 - НПС** (`.bak_net1220`): `CustomMonster.cpp` - «персонаж у SDK» через `level_game::sdk_held()`, пустые
+`snork.h`/`burer.h` сняты; `ai_stalker_events.cpp` - взятое оружие `IWeapon` вместо `CShootingObject`, пустой `PDA.h`;
+`stalker_animation_head.cpp` - анимация головы «говорит» по `level_game::talk_sound_playing(owner)` (окно разговора
+`CUIGameSP::TalkMenu` - в `level_game.cpp`).
+
+**Шаг 2 - `objects/base`:** `CEntityCondition::HitOutfitEffect/HitPowerEffect` - броня через `CInventoryOwner::
+armor_worn/armor_hit_through/armor_power_loss` (тела - `InventoryOwner_trade.cpp`, перенос без изменений);
+`CEntityAlive::Hit/Die` - отношения через `objects/base/entity_relations.h/.cpp` (DOMAIN: `RELATION_REGISTRY`
+`FightRegister`/`ATTACK`/`KILL`); `GameObject.cpp` - пустые `PhysicObject.h`, `HangingLamp.h` сняты.
+
+**Швы:** 66 → **54**, baseline записан.
+
+**Проверка в игре:** урон по сталкеру в броне/шлеме (как раньше), выносливость при попадании, отношения: атака
+нейтрала делает врагом, убийство - репутация; голова НПС при разговоре; монстры/сталкеры в SDK-правке не думают.
+
+**Дальше:** G3.1c-14 - `census.cpp` (4), `stalker_anomaly_actions`, `ai_stalker_misc`, `base_monster*` (A-Life
+сущности сервера), `sound_player`/`script_sound` (world_sound mp).
+
+### net1219 — DG: шлейфы за идущими НПС при TAA - диагностика вектора объекта
+
+**Прогон net1218:** собрано. **Замечено:** за идущими сталкерами шлейф (TAA; DLSS выкл.). `dg_taa 0` - шлейфа нет.
+Видео `dg_taa_debug 5`: у идущего НПС вектор **мигает** - в одних кадрах силуэт красный (вектор есть), в других
+тёмно-зелёный (запись есть, смещение 0) при том же шаге - TAA в эти кадры держит историю на месте → шлейф.
+(Трава красная волнами - ветер, это векторы листвы net439, норма.)
+
+**Гипотеза:** `CRender::dg_object_prev` обнуляет вектор (прошлое = текущему), если визуал не рисовался в прошлом
+кадре (`e.frame + 1 != frame`) или сменился объект (`e.object != object`) - у НПС это срабатывает через кадр.
+
+**Диагностика** (`r2_R_render.cpp`, `r2.h`, `.bak_net1219`): при `dg_taa_debug 5` раз в 120 кадров лог
+`~ net1219 taa prev: calls, moved, still, first, gap2, gap3+, object_changed, moving_lost` - `moving_lost`: двигался
+в прошлом кадре, а вектор обнулён. Поведение не меняется.
+
+**Сборка:** xrRender_DG. **Проверка:** `dg_taa_debug 5`, постоять рядом с идущими НПС ~10 с, прислать строки
+`net1219` из лога.
+
+### net1218 — G3.1c-12: `ai_stalker.cpp`, `Inventory.cpp` без доменных включений; разметка ИИ-утилит (85 → 66)
+
+**Прогон net1217:** собрано.
+
+**Шаг 1 - сталкер** (`.bak_net1218`): `ai_monsters_misc.h/.cpp` (`dwfChooseAction` - шансы отряда, его зовут сталкер
+и монстры), `ai_monsters_anims.h` (`CAniVector`), `items/outfit/BoneProtections.h/.cpp` (`SBoneProtections` - защита
+костей; зависит только от `IKinematics`) размечены механизмами - доменных зависимостей у них нет. `ai_stalker.cpp`:
+сняты пустые `Artefact.h`, `relation_registry.h`, `alife_human_brain.h`; отладочная метка на карте (`_DEBUG`) и
+«персонаж у SDK» - `level_game::debug_map_location()/sdk_held()` вместо `map_manager.h`/`xrGame.h`.
+
+**Шаг 2 - инвентарь:** `inventory/inventory_ui.h/.cpp` (DOMAIN) - `on_take/on_reject/on_eaten`
+(окно актёра, обыск трупа), `free_room_in_belt` (раскладка пояса `InventoryUtilities`); `CInventoryOwner` +=
+`outfit_allows_helmet()`, `outfit_artefact_slots()` (тела - `InventoryOwner_trade.cpp`). Из `Inventory.cpp` ушли
+`CustomOutfit.h`, `trade.h`, `UIActorMenu.h`, `UIInventoryUtilities.h`.
+
+**Швы:** 85 → **66**, baseline записан.
+
+**Проверка в игре:** подбор/выброс предметов (окно инвентаря обновляется), обыск трупа, еда/аптечка (ячейка),
+шлем при костюме без шлема (запрещён), артефакты на поясе (число ячеек от костюма).
+
+**Дальше:** G3.1c-13 - `census.cpp` (4), `CustomMonster.cpp` (burer/snork/xrGame.h), `ai_stalker_events/misc`,
+`objects/base` (`EntityCondition`, `GameObject`, `entity_alive`).
+
+### net1217 — G3.1c-11: зоны и костры через `IZone`/`ICampfire`, экономика сталкера - домен (101 → 85)
+
+**Прогон net1216:** собрано.
+
+**Шаг 1 - зоны** (`.bak_net1217`): `objects/base/zone_api.h` - `IZone` (`zone_restrictor()` → `CSpaceRestrictor`:
+тип, `inside()`, ID, имя; `zone_is_radioactive()`), `ICampfire` (`campfire_object/on/turn_on/turn_off/gpu_emit`).
+`CCustomZone` реализует `IZone` (`CRadioactiveZone` - радиоактивная), `CZoneCampfire` - `ICampfire`. Переведены:
+восприятие монстров (`CustomMonster.cpp` - `feel_touch_*`), обход аномалий сталкером (`ai_stalker_fire.cpp`,
+`stalker_anomaly_actions.cpp`), детектор аномалий монстров, отлёт тела от зоны (`character_shell_control.cpp`),
+огонь мира (`world_fire.cpp`: костры гаснут/зажигаются), GPU-частицы костров (`event_particles` - `fx::campfire_add/
+remove(ICampfire*)`). `zones/space_restrictor.h` размечен механизмом (рестриктор ИИ; его `.cpp` - домен).
+
+**Шаг 2:** `ai/stalker/ai_stalker_alife.cpp` (закупка/продажа, выбор еды/аптечек/детектора/оружия в A-Life) размечен
+доменом - экономика поверх механизма НПС.
+
+**Швы:** 101 → **85**, baseline записан.
+
+**Проверка в игре:** сталкеры обходят аномалии (не радиацию), монстры не лезут в аномалии, костры гаснут под дождём и
+зажигаются, частицы костров, отлёт трупа от аномалии.
+
+**Дальше:** G3.1c-12 - `ai_stalker.cpp` (10), `Inventory.cpp` (4), `census.cpp` (4), `CustomMonster.cpp` (3).
+
+### net1216 — G3.1c-10: уровень, эффекторы и худ без доменных включений (112 → 101)
+
+**Прогон net1215:** собрано.
+
+**`level_game`** += `hide_top_dialog()` (Esc), `menu_screenshot_for_save()`, `sdk_apply_remote_edit/light()` (net87/91),
+`move_artefact()` (`M_COMPRESSED_UPDATE_OBJECTS`), `set/restore_effector_dof()`, `hud_tuner_active()`, `hud_ray_query()`.
+
+**Шаг 1 - уровень** (`.bak_net1216`): `Level_input.cpp` (`UIDialogWnd.h`), `autosave_manager.cpp` (`MainMenu.h`),
+`Level_network_messages.cpp` (`Artefact.h`, `xrGame.h`), `Level_load.cpp` (`GameType()` - `g_pGamePersistent`),
+`Level_start.cpp` (пустой `MainMenu.h`), `Level_network_start_client.cpp` (`pHUD` - `CCustomHUD` движка вместо
+`HUDManager.h`); `LevelFogOfWar.cpp/.h` (туман карты ПДА - окно UI `CUICustomMap`) размечен доменом.
+
+**Шаг 2 - эффекторы и худ:** `EffectorFall.cpp` (DOF), `player_hud.cpp` (настройка худа), `player_hud_tune.cpp`
+(луч прицела) - без `GamePersistent.h`/`HUDManager.h`.
+
+**Швы:** 112 → **101**, baseline записан.
+
+**Проверка в игре:** Esc закрывает окна, сохранение со скриншотом, DOF при падении/эффекторах, `hud_adjust` (настройка
+худа), MP/SDK: правки и лампы с хоста, артефакты.
+
+**Дальше:** G3.1c-11 - зоны (`CustomZone.h` ×5: `IZone`), `ai_stalker.cpp` (10), `ai_stalker_alife.cpp` (4), `Inventory.cpp` (4).
+
+### net1215 — G3.1c-9: сеть уровня, съеденный предмет в коопе, реестры A-Life за швом (126 → 112)
+
+**Прогон net1214:** собрано.
+
+**Шаг 1 - `Level_network.cpp`** (`.bak_net1215`): `level_game` += `menu_set_error(menu_error, only_if_none)` (неверная
+версия/пароль/хост, сервер полон), `on_net_stop_ui()` (лампы SDK по сети - net91, закрыть диалоги, сброс ПДА, стоп
+обучения); бан/ошибка профиля - `level_game::session_terminate`. Из файла ушли `xrGame.h`, `MainMenu.h`,
+`UIGameTutorial.h`, `UIPdaWnd.h`.
+
+**Шаг 2:** `CEatableItem::UseBy` - пересылка эффекта удалённому игроку (net313) вынесена в
+`inventory/eatable_item_net.h/.cpp` (DOMAIN: `CActor`, `mp::session`, `ItemEffect`), лишний `UIActorMenu.h` снят;
+`alife/alife_registry_container_composition.h` (список доменных реестров сохранения: инфопоршни, отношения,
+контакты, энциклопедия, новости, задания, карта, статистика) размечен доменом - корень композиции, механизм-контейнер
+включает только его (7 швов → 1).
+
+Новые файлы - в `xrGame.vcxproj`/`.filters`/`CMakeLists.txt`.
+
+**Швы:** 126 → **112**, baseline записан.
+
+**Проверка в игре:** выход в меню/смена уровня (обучение, ПДА, диалоги закрыты), MP: ошибки подключения в меню,
+аптечка/еда у второго игрока; сохранение/загрузка (реестры).
+
+**Дальше:** G3.1c-10 - `census.cpp` (4), `CustomMonster.cpp` (4), `ai_stalker.cpp` (остаток), `objects/base` (6).
+
+### net1214 — фикс `start_pose` (критические попадания FC2) + G3.1c-8: торговля/разговор владельца инвентаря, `game_cl_base` (140 → 126)
+
+**Прогон net1213:** собрано; ошибка (без вылета) `VERIFY start_pose` в `CGameObject::create_anim_mov_ctrl` для
+`norm_2_critical_hit_torso_2` (`fc2_animation.omf`).
+
+**Причина:** критические попадания FC2 (MF-A, net1195) - клипы с ходом, у них флаг root mover; сталкер играет их
+глобальной анимацией вне смарт-кавера, где `m_target_matrix` нет. **Фикс** (`stalker_animation_pair.cpp`,
+`.bak_net1214`): без цели начальная поза контроллера движения - текущая матрица НПС (`XFORM()`); ход клипа
+работает от того места, где НПС стоит.
+
+**G3.1c-8, шаг 1 - `CInventoryOwner`:** разговор, торговля, ПДА, закупки, костюм/рюкзак, переносимый вес, спавн
+(`net_Spawn` - `CTrade`, параметры торговли, диалоги), апдейт торговли, деструктор - перенесены без изменений в
+`inventory/InventoryOwner_trade.cpp` (DOMAIN). В базе (`InventoryOwner.cpp`) - инвентарь, слоты, сохранение,
+ранг/репутация/сообщество, деньги, броски, обыск трупа.
+
+**Шаг 2 - `game_cl_base.cpp`:** окружение - `g_pGamePersistent->Environment()` (интерфейс движка) вместо
+`GamePersistent()`; четыре пустых включения UI сняты (`StartStopMenu` передаёт указатель окна дальше).
+
+**Швы:** 140 → **126**, baseline записан.
+
+**Проверка в игре:** критическое попадание по сталкеру (FC2-клип отыгрывает, НПС не телепортируется), разговор и
+торговля с НПС, обыск трупа, ПДА-контакты, перегруз по весу (костюм/рюкзак), смена погоды/времени в MP.
+
+**Дальше:** G3.1c-9 - `alife_registry_container_composition.h` (7), `eatable_item.cpp` (4), `Level_network.cpp` (4),
+`mp/diag/census.cpp` (4).
+
+### net1213 — G3.1c-7: окна игрового UI и контекст игрока Lua-биндера за швом (156 → 140)
+
+**Прогон net1212:** собрано (после `level_game::sdk_frame/sdk_selection_render` вместо `xrGame.h` в `Level.cpp`).
+
+**Шаг 1 - `CUIGameCustom`** (`.bak_net1213`): держатель (механизм, `UIGameCustom.cpp`) оставил кастомные статики
+(`Get/RemoveCustomStatic`, `StaticDrawableWrapper`), список карт `CMapListHelper`, `SetClGame`; окна - меню актёра,
+ПДА, главное окно, сообщения, обучение, рендер UI предметов актёра, `Load/UnLoad`, `AddCustomStatic` (xml), отладочное
+дерево - перенесены без изменений в `ui/game/UIGameCustom_windows.cpp` (DOMAIN). Тот же класс, другая единица
+трансляции (PCH `pch_script.h`, как у исходника).
+
+**Шаг 2 - Lua-биндер:** `script/entities/binder_player.h` - `binder_player_scope` (RAII, вместо
+`std::optional<player_context>` + `open_player_context`), `binder_player::is_foreign_actor/hold_world_update/
+note_update`; тела - `binder_player.cpp` (DOMAIN: `CActor`, `player_context`, `player_db_actor`). Из `script_binder.cpp`
+ушли `Actor.h`, `player_context.h`, `player_db_actor.h`. `actor/actor_defs.h` размечен механизмом (контракт
+движения/ввода/интерполяции игрока, без доменных зависимостей; его читают худ и эффекторы).
+
+Новые файлы - в `xrGame.vcxproj`/`.filters`/`CMakeLists.txt`.
+
+**Швы:** 156 → **140**, baseline записан.
+
+**Проверка в игре:** инвентарь/обыск/торговля (меню актёра), ПДА, сообщения и подсказки, иконки оружия на худе,
+обучение; скрипты актёра (db.actor, actor_binder) после загрузки и при смене уровня; в MP - второй игрок.
+
+**Дальше:** G3.1c-8 - `InventoryOwner.cpp` (10), `alife_registry_container_composition.h` (7), `game_cl_base.cpp` (5).
+
+### net1212 — фикс вылета `player_hud.cpp:513` + G3.1c-6: домен уровня за швом `level_game` (177 → 156)
+
+**Прогон net1211:** собрано; вылет при броске гранаты - `VERIFY(current_actor)` в `attachable_hud_item::anim_play`.
+
+**Причина:** `AsPlayer()` (net1211) проверял `IsPlayer()` по `GetClassId() == CLSID_OBJECT_ACTOR`, а у актёра в
+игре класс другой - вернулся `nullptr`. **Фикс:** `AsPlayer()` - только `dynamic_cast<IPlayer*>`, `IsPlayer()` - через
+`AsPlayer()` (признак - интерфейс, не CLSID). Это же чинит молча неработавшие проверки net1182/1210/1211
+(`InventoryOwner` разговоры, `PHMovementControl`, «враг видит меня», колбэк конца анимации худа, быстрая смена).
+
+**G3.1c-6 - `Level.cpp`:** новый `level/level_game.h` (механизм, только объявления) + `level/level_game.cpp`
+(DOMAIN, `FILE_OVERRIDE` в `game_layers.py`) - корень композиции домена уровня: создание/снос/обновление
+карты и заданий, HUD (`CHUDManager`, `RenderUI`), сброс хранилищ при (вы)грузке A-Life, mp-хуки (апгрейды клиента,
+звуки сервера, ПДА, db.actor), `M_MOVE_PLAYERS`, торговые параметры, обучение, меню (`OnSessionTerminate`),
+отладочный рендер (физобъекты, рестрикторы, лестницы, базы), список зон детекторов `CZoneList` (перенесён).
+Из `Level.cpp` убран 21 доменный include (`Actor.h`, `Car.h`, `MainMenu.h`, `HUDManager.h`, …), остался
+`mp/protocol/messages.h` (коды событий). Файлы добавлены в `xrGame.vcxproj`/`.filters`/`CMakeLists.txt`.
+
+**Швы:** 177 → **156**, baseline записан.
+
+**Проверка в игре:** бросок гранаты (вылет), карта/метки ПДА и задания обновляются, HUD рисуется, выход в меню,
+загрузка сохранения (хранилища меток), детекторы аномалий.
+
+**Дальше:** G3.1c-7 - `ui/game/UIGameCustom.cpp` (10) тем же приёмом, `script_binder`, `actor_defs.h`.
+
+### net1211 — G3.1c-5: `actor/Actor.h` из механизмов худа, инвентаря, ИИ, физики (185 → 177)
+
+**Прогон net1209+1210:** собрано (после правок `Cost()` в quickswitch и `vision_client.h` в `visual_memory_manager.cpp`).
+
+**`IPlayer`** (`objects/base/player.h`) += `player_hud_view()`, `player_holder()`, `player_any_move()`,
+`player_zoom_seed()/player_shot_seed()/player_new_zoom_seed()/player_new_shot_seed()`; новая `AsPlayer(IGameObject*)` -
+любой актёр (и удалённый в MP) как `IPlayer` (`IsPlayer` + `dynamic_cast`), в отличие от `PlayerIf()` (только свой).
+
+**Шаг 1 - худ и ИИ** (`.bak_net1211`): `HudItem.cpp` (колбэк конца анимации, быстрая смена, режим худа, idle-анимации
+при беге/ходьбе, проекция в худ-камеру через `CActorCameraManager`), `player_hud.cpp` (камера-эффекты оружия,
+прекэш худа по инвентарю игрока), `CharacterPhysicsSupport.cpp` (актёр в машине), `EffectorBobbing.cpp`
+(фаза шага - `CStepManager`), `EffectorShot.h` (`SetActor(CEntityAlive*)`), `ai_stalker.cpp`,
+`stalker_alife_task_actions.cpp` (`g_actor` → `Player()`).
+
+**Шаг 2 - инвентарь** (`.bak_net1211b`): `Inventory.cpp` - живость владельца при выбросе, `GE_INV_ACTION` с сидами,
+колбэк `eUseObject`, вес для игрока, пояс по костюму (`CInventoryOwner::GetOutfit`) - без `CActor`.
+
+**Швы:** 185 → **177**, baseline записан.
+
+**Проверка в игре:** анимации рук при беге/ходьбе/присяде, быстрая смена оружия, эффекты камеры при перезарядке,
+покачивание при ходьбе, сесть/выйти из машины, использование еды/аптечек, артефакты на поясе, стрельба (MP-сиды).
+
+**Дальше:** G3.1c-6 - `Level.cpp` (22), `ui/game/UIGameCustom.cpp` (10), `script_binder`, `controlled_actor`, `actor_defs.h`.
+
+### net1210 — G3.1c-4: взрывчатка/болт для отряда на интерфейсах, `actor_memory.h` из механизмов (205 → 185)
+
+**Прогон net1209:** в работе у пользователя (собирается вместе с этой пачкой).
+
+**Интерфейсы** (`inventory/weapon_api.h`): `IExplosiveSource` += `explosive_parent_id()` (`CExplosive::m_iCurrentParentID`);
+`IThrowable` += `throwable_is_bolt()` (`CBolt` - true), `throwable_destroy_time()` (`CMissile::destroy_time`).
+
+**Шаг 1 - взрывчатка, болт, зум** (`.bak_net1210`): менеджер отряда (`ai/agent_manager`: `CDangerExplosive`,
+`CMemberOrder::CGrenadeReaction`, `register_explosive`) хранит `const IExplosiveSource*` вместо `CExplosive*`;
+кросс-приведения к `CGameObject`/`IThrowable` - `dynamic_cast`. `ai_stalker_misc.cpp` (полезность предмета,
+реакция на гранату, болт), `agent_member_manager.cpp`, `stalker_combat_planner.cpp` (лишний `Explosive.h`),
+`InventoryOwner.cpp` (болт), `GameObject.cpp` (лишний `Bolt.h`), `CEffectorZoomInertion::Init(IWeapon*)`
+(в `Actor.cpp` `WeaponMagazined.h` теперь включён явно).
+
+**Шаг 2 - память актёра:** `actor/actor_memory.h` в механизмах заменён на `ai/memory/visual_memory_manager.h`
+(память игрока и так через `Player()->visual_memory()` с net1182): `monster_enemy_manager`, `monster_enemy_memory`,
+`control_path_builder`, `visual_memory_manager`, `CameraLook`; `stalker_property_evaluators.cpp`
+(«враг видит меня», «игрок на пути») и `base_monster_debug.cpp` - `Player()`/`IsPlayer()` вместо `CActor`.
+
+**Швы:** 205 → **185**, baseline записан.
+
+**Проверка в игре:** НПС реагируют на брошенную гранату (крик, уход), не подбирают болты; зум-инерция прицела;
+монстры/сталкеры видят игрока как раньше.
+
+**Дальше:** G3.1c-5 - `actor/Actor.h` в механизмах (16: `IPlayer` расширить), `ui/game` → `ui` (10).
+
+### net1209 — G3.1c-2b + G3.1c-3: `CAI_Stalker`, инвентарь, худ, физика персонажа на интерфейсах оружия (226 → 205)
+
+**Прогон net1208:** собрано.
+
+**Интерфейсы** (`inventory/weapon_api.h`): `IWeapon` += `weapon_zoom_cam_recoil()`, `silencer_cam_dispersion()`,
+`silencer_cam_disper_inc()`; `IWeaponMagazine` += `is_shotgun()` (`CWeaponMagazined` - false, `CWeaponShotgun` - true);
+`IThrowable` += `throwable_point_offset()`, `throwable_is_grenade()` (`CMissile` - false, `CGrenade` - true);
+новый `IExplosiveSource` (`CExplosive` реализует) - признак взрывчатки без класса.
+
+**Шаг 1 - G3.1c-2b, `CAI_Stalker`** (`.bak_net1209`): сигнатуры `on_weapon_shot_start/remove/hide(IWeapon*)`
+(и у `CInventoryOwner`/`CActor`), `attach_available_ammo`, `non_conflicted/enough_ammo/conflicted/update_conflicted`
+на `const IWeapon*`; `GetCurrentWeapon()` возвращает `CGameObject*` (скрипт и так брал объект);
+`ai_stalker.cpp`, `ai_stalker_alife.cpp` (выбор/обмен оружия - `weapon_item().GetCondition()/Cost()`),
+`ai_stalker_fire.cpp` (точка броска третьего лица - `IThrowable`), `ai_stalker_debug.cpp`,
+`ai_stalker_script_entity.cpp`; `EffectorShot::Shot(IWeapon*)`, `Actor_Weapon.cpp`.
+
+**Шаг 2 - G3.1c-3, механизмы вне ИИ:** `Inventory.cpp` (разрядка магазина в рюкзак, типы гранат, обвесы при смене
+худа), `inventory_quickswitch.cpp`, `inventory_item_upgrade.cpp` (снятие обвесов/разрядка перед апгрейдом -
+`IWeaponMagazine`/`IWeaponGrenadeLauncher`), `player_hud.cpp` (смещения прицеливания подствольника),
+`HudItem.cpp` (лишнее включение `Missile.h`), `death_anims_predicates.cpp` (дробовик/снайпер/взрыв),
+`CharacterPhysicsSupport.cpp` (выбить оружие из рук).
+
+**Швы:** 226 → **205**, baseline записан.
+
+**Проверка в игре:** стрельба сталкеров и игрока (отдача, глушитель), бросок гранат НПС, переключение гранат (G),
+апгрейд оружия у техника, смерть от дробовика/взрыва (анимации), выбивание оружия.
+
+**Дальше:** G3.1c-4 - швы актёра (`IPlayer`), UI (`ui/*` → оружие/костюм), остальной `ai/monsters`.
+
+### net1208 — G3.1c-2 (часть 1): аниматор и действия сталкера на `IWeapon`/`IThrowable` (244 → 226)
+
+**Прогон net1207:** собрано.
+
+**Переведены** (`ai/stalker`, `.bak_net1208`):
+* **аниматор:** `stalker_animation_manager.h` - `m_weapon`/`m_missile` теперь `IWeapon*`/`IThrowable*`
+  (`fill_object_info` - `smart_cast` к интерфейсам, слот анимации - `weapon_hud()/throwable_hud().animation_slot()`);
+  `stalker_animation_torso.cpp` - состояния `IWeapon::eReload/eFire/eFire2`, `IWeapon::eSubstateReload*`,
+  `CHUDState::eShowing/eHiding/eHidden/eBore`, `IThrowable::eThrowStart/eReady/eThrow/eThrowEnd`;
+  `stalker_animation_global.cpp` (критическое ранение по слоту оружия), `stalker_animation_legs.cpp` - лишние
+  включения сняты;
+* **действия:** `stalker_combat_actions.cpp`, `stalker_combat_planner.cpp` (пистолет в слоте 2 - `IWeaponMagazine`,
+  сравнение по предмету вместо ID), `stalker_danger_grenade_actions.cpp` (ремень - `can_be_strapped/strapped_mode`),
+  `stalker_death_actions.cpp` (очередь до конца магазина при смерти - `IWeaponMagazine::SetQueueSize` +
+  `IWeapon::GetAmmoElapsed`), `stalker_kill_wounded_actions.cpp` (добить пистолетом), `stalker_alife_task_actions.cpp`
+  (ремень в A-Life), `stalker_property_evaluators.cpp` (мало патронов - `weapon_hud().GetState()`),
+  `stalker_movement_manager_smart_cover.cpp` - лишний `Weapon.h` снят.
+
+**Сторож:** 226 швов, baseline записан. Осталось в `ai/stalker`: `ai_stalker.cpp/.h`, `ai_stalker_alife.cpp`
+(выбор оружия и патронов), `ai_stalker_fire.cpp`, `ai_stalker_debug.cpp`, `ai_stalker_script_entity.cpp` - там
+сигнатуры `CAI_Stalker` с `CWeapon*` (часть 2).
+
+**Сборка:** xrGame.
+
+### net1207 — G3.1c-1: `IThrowable` для метательного, ИИ без `Missile.h`/`Weapon.h` в 11 файлах (255 → 244)
+
+**Что.** Возврат к разбору xrGame (G3: оружие как блюпринт). В `inventory/weapon_api.h` - `IThrowable`: состояния броска
+`EMissileStates` (`eThrowStart..eThrowEnd`, перенесены из `CMissile`, тот наследует), `throwable_item()` (предмет:
+ID, инвентарь, объект), `throwable_hud()` (состояние худа). `CMissile : CHudItemObject, IThrowable`.
+
+**Переведены на интерфейсы** (`.bak_net1207`):
+* `ai/object_handler`: оценщики метательного (`CObjectPropertyEvaluatorMissile*` - `CObjectPropertyEvaluatorBase
+  <IThrowable>`, состояния `IThrowable::eThrow/eThrowEnd`, `CHUDState::eHidden/eShowing`), `add_evaluators/
+  add_operators(IThrowable*)` - действия получают `&throwable_item()`, `CSObjectActionBase` - объект предмета;
+  выбор в планировщике - `smart_cast<IThrowable*>`.
+* `ai/eval/ef_primary.cpp` (лучшее оружие по патронам, износ - `weapon_item().GetCondition()`),
+  `ai/monsters/anti_aim_ability.cpp`, `ai/sight/aimers_weapon.h/.cpp` (секция оружия - `weapon_item().object().
+  cNameSect()`) и `sight_manager.cpp`, `ai/stalker/ai_stalker_cover.cpp` (слот - `weapon_item().BaseSlot()`),
+  `smart_cover_loophole_planner_actions.cpp`, `smart_cover_planner_target_provider.cpp` - `IWeapon`;
+  `stalker_alife_actions.cpp` - лишний `WeaponMagazined.h` снят.
+
+**Сторож:** швов 244 (было 255), baseline записан. Дальше G3.1c-2 - остальной `ai/stalker` (анимации, бой, смерть,
+A-Life), инвентарь, `EffectorShot`, физика персонажа (`game_plan.md`).
+
+**Сборка:** xrGame.
+
+### net1206 — MF-A A4 (часть): лицо Metro на сталкера - глаза, веко, челюсть; варианты головы в движке
+
+**Можно ли брать лицо уже сейчас.** Частично. Лицо Metro - 40 костей `bn_*` (брови, щёки, 10 губ, веки по 6 на
+глаз, язык); у моделей сталкера в голове 4 лицевые кости - `jaw_1`, `eye_left`, `eye_right`, `eyelid_1` (одно веко
+на оба глаза), и меш головы привязан только к ним. Значит, сейчас переносится то, что эти 4 кости могут показать:
+взгляд (глазные яблоки), моргание/прищур (веко), движение челюсти. Мимика (брови, губы, щёки, улыбка) - только на
+головах, привязанных к лицевым костям (A5: новые головы/перепривязка весов), это в плане.
+
+**Инструмент (`retarget-fc2.ts`, `.bak_net1205`):** карта Metro дополнена `bn_jaw→jaw_1`, `bn_eyeball_l/r→eye_left/
+right`, `bn_blink_upper_l→eyelid_1`; лицевые кости переносятся мировой дельтой без доворота по оси кости (оси
+лицевых костей у ригов не сравнимы); клипы `human/face` (простои `face_idle_05..07`, `ygy`, `close_eyes`, `smex`,
+`fear`, `kivaet`, `fedor_ulybka`) → `head_idle_v1..N`, часть 2 (голова: 4 кости).
+
+**Движок (`ai/stalker/stalker_animation_data.h/.cpp`, `stalker_animation_head.cpp`, `.bak_net1206`):** голова
+сталкера играла ровно одно движение на состояние (`head_idle_0`/`head_talk_0`, `CAniFVector`). Теперь при загрузке
+собираются пулы `head_idle` и `head_talk` (родное + `_v1.._v63` с пропусками), а выбор - свой у каждого NPC (по ID) и
+меняется раз в 15–25 с (стабилен между кадрами, цикл не перезапускается). Говорящая голова (`head_talk_v*`) - когда
+появятся клипы речи (у Metro речь - не клипами; липсинк - A4 полностью).
+
+**Прогон (04.11):** Metro 7,6 МБ - 10 реакций `*_v41/42`, 12 голов `head_idle_v1..12`; FC2 9,7 МБ - 80 вариантов
+реакций, хромота `dmg_norm_walk_fwd_2..5`. Оба OMF положены в CoP.
+
+**Сборка:** xrGame; перегнать Metro (`--metro … --out out_metro`), скопировать OMF.
+
+### net1205 — MF-A: всё, что можно подключить данными сейчас (реакции Metro, хромота, смерти, раненый на колене)
+
+Принцип (по просьбе 04.11): что можно добавить без новых механизмов - добавляется сейчас, остальное - в план.
+
+**Подключено:**
+* **Реакции на попадание Metro** (`delta_hit_danger_*`, аддитивные 4A, 5 кадров): в инструменте поза = bind ∘ дельта
+  (смещение - bind + дельта), канал реакций X-Ray вычтет ключ 0 и снова получит дельту; слоты - варианты пулов
+  `hitback17`/`hitfront17`/`hitf_left17`/`hitf_right17`/`hit_left|right_shoulder17`/`hit_downl|r` с номером 41
+  (FC2 - 1..40). Движок (`character_hit_animations.cpp`): варианты `_v1.._v63` перебираются с пропусками.
+* **Хромота FC2** `3rdge_limpwalk{1..4}phfast` → `dmg_norm_walk_fwd_2..5` (пул ходьбы раненого, родные _0/_1; выбор
+  движка случайный): цикл на месте (ход и курс корня сняты, `inPlace`), часть 0 - ноги, как у родных.
+* **Смерти FC2** `fc2_die_0..9` (выстрел в голову, падение без хода) - в `m_stalker.ltx` `kill_headshot`, группа
+  front (к 11 родным `ragdoll_headshot_front_*`), `.bak_net1205`.
+* **Раненый на колене (FC2)** - `wounded_fc2_knee` (опускается `standtokneeph`, сидит `kneeidleph` + рация
+  `kneecallph*`, встаёт `kneetostandph`) в `state_mgr_animation_list`/`state_lib`, седьмым в `xr_wounded`
+  (`id % 7`), `.bak_net1205`.
+* **Перенос Metro** по умолчанию берёт и `climb|jump|stairs` (перелезание, прыжки, лестницы - на будущее AI7a).
+
+**В план (механизм нужен):** укрытия Metro - новые типы смарт-каверов (net1204); перелезание/прыжки/рвы - AI7a;
+варианты ходьбы/бега Metro в пулы движения - подбор скорости шага под скорость ИИ (иначе скольжение стоп);
+`man_danger_criticalhit_*_kapral` (смерть лёжа после ранения) - переход из раненого в смерть по скрипту; лицо -
+A4/A5; метки шагов у циклов ходьбы (звук шагов хромоты).
+
+**Запуск:** собрать xrGame; перегнать FC2 (прежняя команда) и Metro (`--metro … --out out_metro`); скопировать оба OMF.
+
+**Сборка:** xrGame.
+
+### net1204 — MF-A: укрытия Metro не ложатся на смарт-каверы X-Ray 1:1; план переходов через препятствия (AI7a)
+
+**Сверка кадрами (xrFrame `--at 1`):** `loophole_stand_front_left_look_idle_0` X-Ray - лицом к укрытию, выглядывает
+наклоном вбок; `metro_man_cover_hi_l_look_90_idle_0` - стоит боком/спиной к стене и выглядывает за угол
+разворотом (углы 45/90/135 - угол выглядывания от стены); `cover_hi_r` - то же зеркально. То есть геометрия укрытия
+у движков разная (X-Ray: «лицом к препятствию», 4A: «плечом к стене за углом»), и подстановка вариантов в
+существующие `smart_covers_loophole_*` поставит ствол в стену. Решение: укрытия Metro - **новые типы смарт-каверов**
+(свои описания `smart_covers_loophole_metro_{hi,lo}_{l,r}` с направлениями `fov`/`enter` под геометрию 4A и
+действиями idle/look_45..135/attack_45..135/reload/grenade/переходы) и расстановка на уровнях (SDK) - этап после
+редактора меток; в существующие укрытия - ничего.
+
+**Переходы через препятствия - в план ИИ (`ai_plan.md` AI7a):** в Metro есть клипы перелезания, спрыгивания,
+прыжка с бега и лестниц (`man_*_action_stand_climbup/climbdown`, `man_alert_jump_down_left_*`,
+`man_danger_run_jump_0`, `*_stairsup/down`). Механизм - связи вне сетки навмеша (Detour off-mesh), находимые сборкой
+по геометрии (забор 0,4–1,2 м, ров до 2–2,5 м, уступ 1–3 м), исполнение - выравнивание у связи + клип root mover;
+до навмеша - временные рёбра-исключения поверх `level.ai` отдельным файлом уровня (только «перелезть»), рвы и
+спрыгивания - с навмешем. Старый путь (правка `level.ai`) не берём.
+
+**Сборка:** не требуется.
+
+### net1203 — MF-A A3 Metro: раненый из клипов Metro в Lua; сверка укрытий Metro с смарт-каверами X-Ray
+
+**FC2 перегнан и положен** (9,6 МБ, 80 вариантов `*_v*`; `hitback17_v1…`, падения без root mover).
+
+**Раненый Metro (`gamedata/scripts`, `.bak_net1202`):** `state_mgr_animation_list` - `wounded_metro` (вход
+`metro_man_danger_criticalhit_low_torso_fwd_0` - падение вперёд, лёжа `…_fwd_0_idle_0/1`, выход `fc2_getup_0`) и
+`wounded_metro_2` (падение на бок `…_low_torso_right_0`, лёжа `…_right_idle_1`); `state_lib` - оба состояния (как
+`wounded_heavy`); `xr_wounded` - `wounded_by_state[3..5] = wounded_fc2, wounded_metro, wounded_metro_2`, выбор
+`id % 6` (половина раненых - на новых клипах). Падения Metro - без хода (root mover не нужен). Кодировка cp1251, CRLF.
+
+**Смарт-каверы (разбор, без правок).** Анимации укрытий X-Ray - в `stalker_smart_cover_animation.omf`, списки - в
+`smart_covers_loophole_*.script` (`actions.idle/lookout/fire/reload` и `transitions` - массивы имён, то есть варианты
+добавляются данными). Сверка поз числом (таз, голова, курс носка в системе корня): у обоих таз в начале координат,
+высоты совпадают по классам - стоя 0,84–0,89 (X-Ray `loophole_stand_*`) / 0,84–0,88 (Metro `cover_hi_*`), присев
+0,36–0,49 / 0,36–0,56. Предварительное соответствие: `stand_front_left` ↔ `cover_hi_l`, `stand_front_right` ↔
+`cover_hi_r`, `crouch_front_left/right` ↔ `cover_lo_l/r`; idle ↔ `idle_0`, lookout ↔ `look_90_idle`, fire ↔
+`attack_90_idle`, переходы ↔ `look_90_in/out`, `attack_90_in/out`, reload ↔ `reload_0`. Расхождение, из-за которого
+это не делается вслепую: X-Ray при выглядывании сдвигает голову вбок (`front_left` - голова x +0,22), Metro - вперёд
+(`hi_l look_90` - z +0,37), то есть «лево/право» и сторона стены у движков могут означать разное; неверное
+соответствие = голова и ствол внутри стены. Нужна сверка кадрами xrFrame пар (X-Ray idle/look против Metro) - затем
+варианты в массивы `actions`.
+
+**Дальше:** кадры для сверки укрытий; перенос `delta_hit_*` дельтой (формат 4A-дельт - разобрать по ключу 0).
+
+**Сборка:** не требуется (данные).
+
+### net1202 — MF-A A2 Metro: высота в `bip01` разложена, 369 клипов на сталкере, набор подключён
+
+**Прогоны `--metro`:** (1) падение - порядок костей в файле скелета Metro не «родитель раньше детей»; мировые позы
+переписаны рекурсивно с запоминанием. (2) таз на 0, стопы на −0,75 - в Metro высота персонажа в `bip01` (таз
+относительно него на нуле, `bip01` в bind повёрнут на −90° по курсу), а ядро берёт ход корня только приращением.
+Теперь `bip01` раскладывается по кадрам: корень = курс `bip01` (кручение вокруг Y) + горизонтальный ход, таз =
+корень⁻¹ ∘ `bip01` ∘ таз (в bind таз на 1,13 м в осях Metro). (3) итог: зеркальность совпадает, курс −90,4° (Yb 0,4°
+по `man_cover_hi_l_look_45_in_0`), 369 клипов, 6,4 МБ: стоя таз 0,86–0,95, низкое укрытие 0,36, стопы 0,08–0,13
+(как у FC2 и родных), лёжа (`danger_criticalhit_low_torso_*_idle`) 0,15–0,18. Клипы: укрытия hi/lo (вход по углам
+0/90/180/270, выглядывание и стрельба 45/90/135, гранаты, перезарядка, выходы), попадания в укрытии (`hit_*`,
+`criticalhit_*` по частям тела и сторонам), падение с ранением и лёжа (`danger_criticalhit_*`, `kapral`).
+`delta_hit_*` (5 кадров) - аддитивные дельты 4A, как позы непригодны: перенос дельтой - отдельно.
+
+**Подключено:** `metro_animation.omf` в CoP, `animation_packs.ltx` (`.bak_net1202`): `actors\stalker_animation =
+actors\fc2_animation, actors\metro_animation`. Слотов Metro нет - имена `metro_*`, играются скриптом/xrFrame.
+
+**Дальше (A3 для Metro):** слоты - `danger_criticalhit_*` → критические и раненый (второй вариант `wounded`),
+попадания в укрытии → смарт-кавер X-Ray (`smart_cover` анимации `loophole`: вход/idle/выглядывание/стрельба -
+соответствие имён по таблице), `delta_hit_*` → варианты `hit*17` после переноса дельтой.
+
+**Сборка:** не требуется.
+
+### net1201 — MF-A: раненый «в воздухе» (падение без root mover), Metro-источник в том же инструменте
+
+**Проверка net1200 в игре:** раненый FC2 работает (падение → лежит), но тело висит над землёй; новых реакций на
+попадание нет - набор после net1200 не перегоняли (OMF 01:21, в нём нет `hitback17_v*`), это ожидаемо.
+**Причина «в воздухе»:** падения `fc2_fall_*` были root mover с ходом ~1,1 м назад; контроллер ведёт объект по корню
+без привязки к земле (высота - от точки старта), на склоне к луже тело остаётся выше поверхности. **Правка
+(`retarget-fc2.ts`, `.bak_net1201`):** правило слота получило `rootMover: false` - у падений, смертей
+(`fc2_die_*`, `fc2_lying_die_*`) ход остаётся в тазу, объект стоит на своей точке земли.
+
+**Metro (A2 для 4A, тот же инструмент):** `--metro <папка Metro 2033>` вместо `--fc2`: `content.vfi`, `human.skeleton`,
+движения из его папок; `bip01` (ход персонажа) уходит в дорожку корня, таз - корень источника; карта костей - по
+совпадению имён (`bip01_*`, без корней); данные Metro (Y вверх) переводятся в оси ядра теми же `pV/pQ` (сами себе
+обратные), курс (Yb) - по первому стоячему клипу, как у FC2. Префикс `metro_`, фильтр по умолчанию
+`delta_hit|hit_|cover|wound|limp`, слоты пустые (сначала смотрим, что получилось). Добавлена проверка зеркальности
+источника (знак тройки «бедро L−R × вперёд по носку» у источника и у X-Ray) - для FC2 обязана показать «совпадает».
+Лицевые `bn_*` не переносятся (A4).
+
+**На потом (FC2):** хромота `limpwalk1..4`/`limpfall1..6` (3,5–6,8 м хода) - кандидат в ходьбу раненого
+(движение сталкера с низким здоровьем: `dmg_norm_*`-пулы).
+
+**Запуск:** FC2 - прежняя команда (в отчёте `hitback17_v1…`, падения без «root mover»); Metro -
+`npx vite-node tools/retarget-fc2.ts -- --metro "C:\Program Files (x86)\Steam\steamapps\common\Metro 2033" --ogf
+"…\stalker_neutral_2.ogf" --parts "…\stalker_animation.omf" --out out_metro --report`.
+
+**Сборка:** не требуется (инструмент).
+
+### net1200 — MF-A A3 хвосты: реакции на попадание - пулы вариантов, метки шагов, раненый FC2 в Lua
+
+**Реакции на попадание (разбор).** Родные `norm_damage_*` (FX на кости) сталкером не играются - вызов `play_fx`
+закомментирован (`ai_stalker_fire.cpp`). Живые реакции - `character_hit_animations` (физика персонажа): аддитивные
+циклы `hitback17`/`hitfront17`/`hitf_left17`/`hitf_right17` (торс, канал 2), `hit_downl/r` (ноги, канал 3),
+`hit_left/right_shoulder17` (поворот); канал `add` вычитает ключ 0 движения, по одному движению на направление.
+
+**Движок (`physics/character/character_hit_animations.h/.cpp`, `.bak_net1200`):** каждое из девяти направлений -
+пул: родное движение + варианты `<имя>_v1.._vN` из подключённых наборов (подряд, до пропуска), выбор случайный на
+попадание. Без вариантов поведение прежнее.
+
+**Инструмент (`ext-mv/tools/retarget-fc2.ts`, `.bak_net1200`):** (1) лёгкие попадания FC2 (`hurt_minor*`, 32 клипа,
+раньше `fc2_flinch_*`) → варианты пулов: верх (часть 1 - торс) по стороне удара `hitback17_vN`/`hitfront17_vN`/
+`hitf_left17_vN`/`hitf_right17_vN`, низ (часть 0 - ноги) `hit_downl_vN`/`hit_downr_vN`, вперёд/назад -
+`hitf_down17_vN`; флаги как у родных (StopAtEnd), аддитивность даёт канал (FC2-клипы начинаются стоя - ключ 0
+нейтрален). (2) Метки шагов («Left foot»/«Right foot», интервалы опоры в секундах - как у родных): стопа ниже своего
+минимума за клип + 6 см и горизонтальная скорость < 0,6 м/с; пишутся клипам с esmUseFootSteps (критические
+попадания) - по ним IK ставит стопы, `No foot steps` уходит.
+
+**Lua (`gamedata/scripts`, CoP, `.bak_net1200`):** `state_mgr_animation_list` - `wounded_fc2` (вход `fc2_fall_0..3`,
+цикл `fc2_lying_7` + случайные `lying_0..3,8..10` - без поворотов и стрельбы лёжа, выход `fc2_getup_0..1`),
+`state_lib` - состояние `wounded_fc2` (как `wounded_heavy`), `xr_wounded` - `wounded_fc2` четвёртым в
+`wounded_by_state`, выбор `id % 4` (каждый четвёртый раненый, кроме зомби). Кодировка cp1251 и CRLF сохранены.
+
+**Проверка:** перегон `retarget-fc2.ts` (в отчёте `hitback17_v1…`, у критических - без замечаний), копия OMF; xrFrame
+`--anim hitback17_v1 --at 0.4` (в xrFrame скриптовый клип играется целиком, не аддитивно - только чтобы увидеть
+позу); в игре: стрельба по сталкеру в торс - разные вздрагивания; ранение до «раненого» у NPC с id % 4 == 3 -
+падение FC2, лёжа, после аптечки - подъём.
+
+**Сборка:** xrGame.
+
+### net1199 — план NG: рендер нового поколения копией DG (`render_plan.md` B6); xrFrame `--at` после прогрева
+
+**Записано (по просьбе 04.11).** Следующий конвейер освещения не делается внутри DG: тем же приёмом, что DG от R4
+(копия → переработка), заводится `xrRender_NG` (`src/Engine/Render/xrRenderNG`, `render_ng`, режим `renderer_ng`,
+ключ `-rng`, своп DG ↔ NG по контракту B2, только D3D12/Vulkan). Назначение - сравнить на одной сцене Clustered
+Forward+ и Clustered Deferred на одних кластерах (NG2–NG3, переключатель `ng_pipeline`), выбрать по замерам и
+дальше растить рендер нового поколения по образцу Godot 4 / UE5 / Spartan: граф кадра и bindless (NG1), визибилити-
+буфер и мешлеты, виртуальные тени, материалы-графы (NG4), затем смена эталона (NG5). Фазы NG0–NG5, образцы и
+ворота - `render_plan.md` B6; решение net1181 остаётся решением для DG (пометка в `dg_plan.md` §3.1).
+
+**xrFrame `--at`** (`Apps/xrFrame/main.cpp`, `.bak_net1199`): кадр net1198 - ошибок нет, но сталкер снова стоит:
+`--at` отсчитывался от приказа, а приказ уходил до прогрева в 60 кадров (с построением GI - секунды), падение
+доигрывало, StopAtEnd снимался. Теперь при `--at` в шаге Subject отдаётся только взгляд, клип стартует после прогрева
+(`m_anim_pending`), от него и ждём `--at`; в лог - `animation '…' started after warm-up, shot in N s`.
+
+**Сборка:** xrFrame; затем `--anim fc2_fall_0 --at 0.8`, `--anim norm_1_critical_hit_torso_2 --at 1.5`.
+
+**Прогон (04.11):** первый кадр - снова стоячий: в игре лежал OMF до правки писателя (лог: `373 descriptions for 243
+motions` - защита net1198 сработала, имена со сдвигом). После перегона (373 движения = 373 описания, 9,6 МБ) -
+`norm_1_critical_hit_torso_2 --at 1.5`: сталкер согнулся вперёд от удара в спину и шагнул к камере, лицом к ней -
+курс, ход root mover и поза совпадают с FC2. `No foot steps` - у клипов FC2 нет меток шагов (звук шагов; метки -
+по высоте стоп, позже). `fc2_fall_0 --at 0.8`: сталкер в середине падения (согнулся, оседает), `error in stalker` в
+логе нет. **A3 по FC2 закрыт:** перенос, курс, root mover, имена в пулах сталкера, загрузка набором данных.
+
+### net1198 — MF-A A3: причина исключения - описания-псевдонимы в OMF (движок нумерует движения по порядку описаний)
+
+**Диагностика net1197 сработала:** `exception 0xE06D7363` (C++) на старте `fc2_fall_0`. Разбор `motions_value::load`
+(`Core/xrCore/Animation/SkeletonMotions.cpp`): карта имён строится как `m_cycle[name] = mot_i` - **по порядку
+описаний в S_SMPARAMS**, поле «номер движения» описания (`CMotionDef::motion`) читается и не используется; данные
+ключей берутся `bone_motions->at(motion_ID.idx)`. Наш набор net1195 писал критические попадания одним движением и
+тремя описаниями (`norm_1/2/3_critical_hit_*` → один индекс): описаний стало 371 на 243 движения, и все имена после
+первого псевдонима указывали на **чужие** клипы (`getup_0`/`critical_hit_legs_left_6` в кадрах net1195–1196 играли не
+себя), а имена с индексом ≥ 243 (`fc2_fall_0` - в конце списка) - за конец вектора: `std::out_of_range` без текста,
+каждый кадр.
+
+**Правки.** (1) `write-omf.ts`: псевдонимы разворачиваются в полные копии движения (ключи дублируются; формат с
+описанием-ссылкой движок не читает) - набор вырастет примерно на 3,5 МБ (64 критических × 2). (2) Движок,
+`SkeletonMotions.cpp` (`.bak_net1198`): если описаний больше, чем движений, - строка в лог и лишние описания
+отрезаются из карт (`m_cycle`/`m_fx`/`m_motion_map`), чтобы сторонний набор не ронял аниматор молча. (3) Диагностика
+net1197 дополнена: C++-исключения логируются с типом и `what()` (`std::out_of_range` теперь виден текстом).
+
+**Дальше:** собрать xrCore+xrGame, перегнать `retarget-fc2.ts` (ожидание: 371 движение, ≈10 МБ), скопировать OMF,
+`xrFrame --anim fc2_fall_0 --at 0.8` и `--anim norm_1_critical_hit_torso_2 --at 1.5`.
+
+**Сборка:** xrCore, xrGame.
+
+### net1197 — MF-A A3: курс анимаций FC2 (стояли боком, −98°), диагностика исключения в аниматоре сталкера
+
+**Кадр net1196 (`fc2_fall_0 --at 0.8`):** тот же результат - тело в воде и столбец `! error in stalker…` с первого же
+кадра приказа; в логе этого прогона нет строки `ozz: motions 'actors\fc2_animation.omf'`, то есть исключение
+происходит при *старте* скриптовой анимации, до первого расчёта костей (для `getup_0` и `critical_hit_legs_left_6`
+той же сборки всё проходило). `catch (...)` при `/EHa` глотает и access violation - причина в лог не попадала.
+
+**Диагностика (`ai/stalker/stalker_animation_manager_update.cpp`, `.h`, `.bak_net1197`):** `update_impl()` зовётся
+через SEH-обёртку (`__try/__except`), в лог идут код и адрес исключения и имя текущей скриптовой анимации:
+`! error in stalker with visual … : exception 0x%08X at %p, script animation 'fc2_fall_0'`. `update_impl` стал
+публичным (обёртка - свободная функция). По коду (0xC0000005 - AV, 0xE06D7363 - C++ исключение, т. е. R_ASSERT)
+и адресу (карта xrGame.map) - следующий шаг.
+
+**Курс (найдено числом по записанному OMF):** у всех клипов FC2 сталкер в кадре 0 смотрит на −X (курс −98°), родные -
+на +Z (`$editor` −14°, `norm_idle_0` −1°); ход `critical_hit_torso_2` (удар в спину) - (−0,82, 0, 0,11), то есть
+*вперёд для повёрнутого тела*: само тело повёрнуто на 90°. Причина: `pelvis_ref.skeleton` FC2 стоит не так, как
+анимации (анимационная база повёрнута к bind на ~90° курса), а G считался по bind. Правка (`retarget-fc2.ts`,
+`.bak_net1197`): `Gb` (по bind) остаётся для опорной позы цели `refW`, а для кадров `G = Gb·Yb⁻¹`, где `Yb` - курс
+оси таза первого стоячего клипа (таз выше 0,6 м, ось горизонтальна) в кадре 0 относительно bind; `--yaw <град>` -
+ручная поправка. Это эквивалентно «bind источника = bind, повёрнутый на Yb» - дельты, ход корня и D(k) идут через
+новый G. Ожидание после перегона: курс в кадре 0 ≈ 0° у стоячих клипов, `torso_2` шагает по +Z.
+
+**Прогон:** Yb = −87,4° (по `limptakecoverph`), G для кадров −2,6°. Первый перегон дал стопы до −0,16 м - в формуле
+дельты справа стоял новый G вместо `Gb⁻¹` (опорная поза построена по Gb); исправлено (`G·Δw·Gb⁻¹·refW`), стопы
+вернулись к прежним. Проверка числом по OMF: ось таза (R−L) = (+0,24, 0, 0) как у родных, курс носка −10° (родной
+`$editor` −14°), `standidle` 0°; ход `torso_2` (удар в спину) = (0,08, 0, +0,82) - вперёд; `fall_0` - назад на 1,12 м;
+`legs_left_6` - вправо на 2,14 м. OMF положен в CoP.
+
+**Сборка:** xrGame (диагностика); затем `xrFrame --anim fc2_fall_0 --at 0.8`
+(лог - строка с кодом исключения) и `--anim norm_1_critical_hit_torso_2 --at 1.5`.
+
+### net1196 — MF-A A3: корень root mover - только курс (fc2_fall_0 валил логику сталкера), xrFrame `--at`
+
+**Прогон net1195 (xrFrame):** `fc2_getup_0` и `norm_1_critical_hit_legs_left_6` - кадр в конце клипа (оба стоят,
+потому и «одинаковые»; критический - со смещением в сторону, ход root mover работает), `fc2_fall_0` - тело полулежит
+в воде и в лог каждый кадр `! error in stalker with visual …` (исключение в `CStalkerAnimationManager::update_impl`).
+Причина: у root mover корневая кость несла весь поворот `D(k)` из .mab, а в падении он с креном/тангажом; объект
+игры (XFORM сталкера) через `animation_movement_controller` наклоняется, и логика (путь, повороты) сыплет
+исключениями. У клипов с ходом стоя (`critical_hit_*`) D - почти чистое рыскание, потому они прошли.
+
+**Правка (`ext-mv/tools/retarget-fc2.ts`):** корень - только рыскание (курс из направления `G·D·G⁻¹·(0,0,1)`),
+крен и тангаж остаются в тазу (`lq[pelvis] = root⁻¹·tw`). Перегнать набор той же командой, положить OMF.
+
+**xrFrame `--at <с>` (`Apps/xrFrame/main.cpp`, `.bak_net1196`):** снимок через столько секунд после старта
+`--anim` (после прогрева `--frames`), чтобы видеть середину клипа, а не конечную позу: `--anim fc2_fall_0 --at 0.8`.
+Также в `frame …` консоли.
+
+**Проверка направления хода:** `--anim norm_1_critical_hit_torso_2 --at 1.5` (удар в спину сзади: ход 0,84 м вперёд -
+к камере, сталкер смотрит в камеру).
+
+**Сборка:** xrFrame.
+
+### net1195 — MF-A A3 (шаг 2): клипы FC2 в слоты поведения сталкера данными (`--slots`), root mover, части тела
+
+**Проверка net1194:** кадр xrFrame `--anim fc2_lyingcallph` - сталкер лежит на спине, рука у головы («похоже работает»).
+
+**Как сталкер выбирает анимации (разбор).** Пулы движка собираются по именам из наборов модели
+(`CAniVector::Load`, `ai/ai_monsters_misc.cpp`): `<состояние><оружие><действие>N`, N подряд (разрыв до 10 допустим) -
+`norm_damage_0..11` (это FX на кости, flags 1), `norm_{1,2,3}_critical_hit_{head,torso,hend_left,hend_right,legs_left,
+legs_right}_0` (flags 18 = StopAtEnd|UseFootSteps, часть 65535 = всё тело; выбор - `critical_wound_type()` + слот
+оружия), `norm_dead_stop_0`, `norm_escape_*`. Раненые - в Lua: `state_mgr_animation_list.script` (`wounded_heavy_N`:
+`into`/`idle`/`out`), выбор состояния - `xr_wounded`. Root motion: родные наборы держат `root_stalker` и `bip01` на
+нуле, высота - в `bip01_pelvis`; клипы с ходом помечены `esmRootMover` (32), и `animation_movement_controller`
+(xrGame) двигает объект по корневой кости модели. Части набора: `legs`/`torso`/`head` (13/30/4 костей); описания с
+`part 0` в нашем наборе означали бы «только ноги» в partition модели - потому `boneOrPart` = 65535.
+
+**Сделано (`ext-mv/tools/retarget-fc2.ts`, `write-omf.ts`, резервы `.bak_net1195`).** (1) `--slots <json>`
+(по умолчанию встроенная таблица): правила «регулярное выражение по пути клипа → имя X-Ray с `{n}` (счётчик на
+итоговое имя, `from`), `{P}` (часть тела по группам up/low × front/back/left/right), флаги, часть, `aliases`, `lua`».
+Встроено: `hurt(move)?critical{up,low}{dir}` → `norm_1_critical_hit_{torso|hend_*|legs_*}_{n}` с 2, aliases
+`norm_2_…`/`norm_3_…` (одни ключи - три описания: писатель OMF теперь пишет несколько описаний на одно движение);
+`hurtspothead` → `…critical_hit_head_{n}`; `hurtspot{l,r}{up,dwn}` → `fc2_fall_{n}` (вход раненого);
+`lying{idle,turn,callph,drawph,fireph}` → `fc2_lying_{n}` (циклы лёжа); `lyingexpire` → `fc2_lying_die_{n}`;
+`getupmulti|kneerecover` → `fc2_getup_{n}` (выход); `diehead*` → `fc2_die_{n}`; `hurt_minor*` → `fc2_flinch_{n}`
+(родные `damage_` - FX, аддитивный перенос позже). (2) Root mover: ход корня за клип ≥ `--root-move` (0.3 м) → флаг
+32, `D(k)` и горизонтальный ход пишутся в корневую кость модели (`root_stalker`), `bip01` = 0, таз - относительно
+корня; без хода - корень и `bip01` на нуле, таз с высотой (как у родных). (3) `--parts <stalker_animation.omf>` -
+части тела набора копируются из набора модели. (4) `out/state_mgr_animation_list_fc2.lua` - готовая запись
+`wounded_fc2 = { into = {fc2_fall_*}, idle = fc2_lying_0, rnd = {fc2_lying_*}, out = {fc2_getup_*} }` для вставки в
+`state_mgr_animation_list.script` (включение - `wounded_state = wounded_fc2` в логике, `xr_wounded`).
+
+**Прогон:** `npx vite-node tools/retarget-fc2.ts -- --fc2 "…\Far Cry 2\Data_Win32" --ogf "…\stalker_neutral_2.ogf"
+--parts "…\meshes\actors\stalker_animation.omf" --report`, затем `fc2_animation.omf` → `gamedata/meshes/actors/`.
+Проверка в игре без Lua: критическое ранение сталкера (попадание в ноги/торс при `critical_wound` - движок сам берёт
+`norm_N_critical_hit_*` из пула, теперь с FC2-вариантами), xrFrame `--anim fc2_fall_0`, `fc2_getup_0`.
+
+**Прогон (03.11):** 243 клипа, 6,5 МБ: `norm_1_critical_hit_{torso,hend_*,legs_*}_2..17` (+aliases слотов 2/3),
+`…_head_2`, `fc2_fall_0..3`, `fc2_lying_0..12`, `fc2_lying_die_0`, `fc2_getup_0..1`, `fc2_die_0..9`, `fc2_flinch_0..31`;
+root mover у всех критических (ход 0,5–3,9 м) и смертей. Побочно - полезное на потом: `fc2_limpfall/limpwalk*`
+(хромота, 3,5–6,8 м), `fc2_knee*`/`stand*`/`cover*` (раненый на колене, в укрытии), `onfire*` (горение).
+Брак: парные `healedrevive*/healerrevive*/helperrevive/victimrevive` (стопы на −1 м - клипы с общим пивотом двух
+людей, в одиночку не переносить). OMF положен в CoP, `state_mgr_animation_list_fc2.lua` сгенерирован.
+
+**Сборка:** не требуется (инструмент + данные).
+
+### net1194 — MF-A A3 (шаг 1): `animation_packs.ltx` - наборы движений к модели данными, `fc2_animation.omf` в игре
+
+**Что.** Движения из других игр надо подключать к моделям сталкеров без правки OGF (у модели в `OGF_S_MOTION_REFS` -
+`actors\stalker_animation`, и так у всех ~200 моделей). Новый хук хоста скелета `ISkeletonHost::HostExtraMotions(ref,
+names)` (`Engine/xrEngine/animation/SkeletonPose.h/.cpp`): по умолчанию читает `$game_config$\animation_packs.ltx`,
+секция `[packs]`, ключ - ref набора модели без расширения (регистр и `/` нормализуются), значение - список наборов через
+запятую (`actors\stalker_animation = actors\fc2_animation`). `CKinematicsAnimated::Load` (`SkeletonAnimated.cpp`)
+после каждого набора из `OGF_S_MOTION_REFS`/`REFS2` докует дополнительные тем же `loadOMF` (отдельный слот `m_Motions`,
+свой partition; `m_Partition` остаётся от первого набора модели - части FC2-набора («default», все кости) на него не
+влияют). Файла нет - набор молча не подключается (сообщение `Unable to load motion file` от `loadOMF`). Тестовый хост
+(`Tests/xrTests/test_skeleton.cpp`) переопределяет хук пустым. Данные: `gamedata/configs/animation_packs.ltx` и
+`gamedata/meshes/actors/fc2_animation.omf` (49 клипов из `ext-mv/out_retarget`, после правки net1193 - в gmv легли верно)
+положены в CoP.
+
+**Проверка:** `xrFrame.exe -cop --level zaton --pos 10,2,-30 --hpb 90,0,0 --npc sim_default_stalker_0 --anim
+fc2_lyingcallph --out C:\tmp\fc2.png` (ожидание: сталкер лежит и говорит по рации; имена - `retarget_report.txt`).
+В логе `Unable to load motion file 'actors\fc2_animation.omf'` - нет файла; `subject has no animation` - набор не
+подключился (проверить ключ в ltx).
+
+**Дальше (A3, шаг 2):** привязка клипов к поведению xrGame - реакции на попадание (`hit`-клипы вместо текущих
+`norm_damage_*`), падение/раненый/вставание (`wounded`-состояние сталкера), по данным (`stalker_animation.ltx`-подобная
+таблица), через механизм анимаций ИИ (`ai/stalker/ai_stalker_animations`) - то, что в game_plan.md G3 станет
+«реализатором движений».
+
+**Сборка:** xrEngine (animation), xrRenderNull/xrTests не меняли API - пересборка по зависимости; xrFrame для теста.
+
+### net1193 — MF-A A2: ретаргет FC2 переведён в мировые координаты (крен костей), разбор «кости стоят, геометрия нет»
+
+**Разбор.** Проверено кодом самого gmv (`parseOGF`/`parseOMF`/`XraySkeleton.auto`/`motionError`, собрано tsc в
+CommonJS и прогнано node на Linux): на `stalker_neutral_2.ogf` и `stalker_neytral_balon_1.ogf` клипы
+`fc2_animation.omf` дают ошибку длин рёбер меша 4–5 % - как у родных `stalker_animation.omf` (3–7 %), bbox меша -
+лежащее тело; знак кватерниона просмотрщик выбирает тот же (`inv=false`). Соглашение ключей OMF (`conj(q)`, порядок
+xyzw, ×32767) и bind-вариант A - верны. Значит, меш не «взрывается», а **перекручен**: позиции костей верны (линии
+скелета), а крен костей вокруг своей оси - нет. Причина - метод локальных дельт `цель = bind_цели·(bind_FC2⁻¹·anim_FC2)`
+предполагает одинаковые локальные оси костей у ригов; сравнение bind-поз (`tools/retarget-fc2.ts` + дампы скелетов)
+показало расхождение локальных поворотов: кисть 85°, ключица 24°, плечо 29°, бедро 9°, челюсть 112°, глаза 92° - крен
+Biped-костей в FC2 и у сталкера разный, дельта в такой системе крутит кость вокруг своей оси.
+
+**Правка (`ext-mv/tools/retarget-fc2.ts`, резерв `.bak_net1193`).** Перенос в мировых координатах: для кости FC2
+`Δw = animW·bindW⁻¹`, цель `tw = G·Δw·G⁻¹·refW`, где `G` - поворот вокруг Y, совмещающий ось таза ригов (левое
+бедро → правое; получилось −90°: FC2 после замены осей стоит боком), `refW` - мировой bind цели, довёрнутый
+минимальным поворотом так, чтобы ось кости (X у Biped) смотрела как у FC2 в bind (поза покоя FC2 - A, X-Ray - T; крен
+остаётся от bind сталкера). Несопоставленные кости держат локальный bind, `bip01` несёт `G·D(k)·G⁻¹` и ход таза
+(тоже через `G`), локальные ключи `lq = parent⁻¹·tw`. Проверка на bind-позе без анимации (Python по тем же формулам):
+сталкер встаёт в A-позу FC2 лицом туда же, стопы/голова на месте, ошибка рёбер 3 %.
+
+**Дальше:** прогон `retarget-fc2.ts` (та же команда), просмотр в gmv; затем A3.
+
+### net1192 — MF-A A0 по Metro 2033: скелет людей 4A - Biped с именами X-Ray, 40 лицевых костей, аддитивные реакции
+
+**Прогон (03.11):** 1 071 скелет, 5 536 `.motion`. Люди: `human.skeleton` 113 костей (1 968 движений), `woman`,
+`kids`, `model_fx` (120). **Скелет - тот же Biped, что у сталкера, с теми же именами** (`bip01`, `bip01_pelvis`,
+`bip01_spine..spine3`, `bip01_l_thigh/calf/foot/toe0`, `bip01_l_clavicle/upperarm/forearm/hand`, `bip01_l_finger0..4`
+по три фаланги) + твисты (`bip01_l_foretwist`, `lcalftwist`, `lthightwist`, `luparmtwist`), `bone_weapon`,
+`attach_*`, `rucksack`, плащ, и **40 лицевых `bn_*`**: веки по 6 на глаз (`bn_blink_{upper,lower}_{in,out,}_{l,r}`),
+брови (`bn_eyebrow_{c,inner,outer}`), щёки (`high/low`), губы 10 (`bn_lips_{upper,lower}_{c,inner,outer}`, уголки),
+челюсть (`bn_jaw`, `bn_jaw_pivot`), язык 3, ноздри, глазные яблоки. 4A - наследник X-Ray, перенос тела на сталкера -
+по совпадению имён, без карты.
+
+**Движения людей:** `human_script` 771 (сцены), `mocap_ai` 764 (ИИ: `man_free_idle` 273, `man_cover_hi/lo` 346,
+`man_alert/danger_*` ходьба/бег/жесты, `man_dngr_meleattck` 36, `man_danger_criticalhit_*` 11 - критические
+попадания с падением и `death_idle`, `man_free_trup` 24 - трупы), `covers` 345, **`delta` 19 - аддитивные слои**:
+`delta_hit_danger_{hand_l/r, head_fwd/bwd, leg_l/r, tors_fwd/bwd/l/r}` (попадание по части тела поверх любого цикла -
+то, чего X-Ray не имеет, канал 2 аддитива у него как раз для этого), `delta_man_free_head_left/right_90`,
+`delta_eyes_*`; **`face` 20 - лицевые клипы**: `face_idle_05..07` (21/4/9 с), `face_idle_fear`, `face_fright*`,
+`face_idle_smex*` (смех), `face_idle_close_eyes`, `face_kivaet`, `fedor_ulybka`, `face_death_0..2`, диалог Бурбона
+(`l02_riga_5_burbon_3..5`). Нет у Metro: раненый лёжа, вставание, перекаты (у FC2 есть).
+
+**Вывод для MF-A:** тело - из двух источников: FC2 (падения, лёжа, вставание, `hurt_*`), Metro (аддитивные
+попадания по частям тела, укрытия, жесты, трупы); лицо - из Metro: риг `bn_*` на нашем же Biped и готовые клипы
+эмоций, то есть A5 - вариант (б) с готовым образцом рига, а A4 (лимит костей, часть лица, аддитивный слой) становится
+первоочередным механизмом. Ретаргет Metro → сталкер - `retarget-metro.ts` по образцу FC2 (кватернионы `.motion`
+сопряжены к повороту скелета, углы Ry·Rx·Rz - как в `engines/metro/motion.ts`), карта - тождество имён.
+
+**Файлы:** ext-mv `tools/mf-a-census.ts` (полная опись Metro), результаты `mf_a_metro.md`, `_metro_all.tsv`,
+`_metro_skeleton.json`.
+
+### net1191 — MF-A A0 прогнан, A2 ретаргет FC2 → bip01 (`ext-mv/tools/retarget-fc2.ts`)
+
+**A0 (прогон пользователя 03.11):** 4 266 `.mab`, людей 4 175, все читаются. По папкам: `weapons` 1 654,
+`choreographed_scene` 1 037, `smart_terrain` 299, `vehicles` 269, `communication` 209, `locomotion` 166, **`hurt` 148**
+(`receiving_wound/hits`: `hurt_critical{low,up}{back,front,left,right}` ×4 варианта - падения с ходом корня 0,5–3 м;
+`hurt_minor*` ×4 - попадания без падения; `onfire*`), **`hmr/health` 99** (раненый: `lyingidle/lyingfire/lyingturn/
+lyingcall/lyingdraw`, `kneeph/kneefire/kneecall`, `facedwn2faceup`, `getupmulti`, `limptakecover`, `coveragrfire*`),
+`hurt/revive` 10 (`fall`, `expire`, `healedrevive*`, `sufferloop`), `special_actions/buddy_down` 59.
+**Скелет людей FC2 - 3ds Max Biped, 119 костей:** `Pelvis`, `Spine/1/2`, `Neck`, `Head`, `L/R Thigh/Calf/Foot/Toe`,
+`L/R Clavicle/UpperArm/Forearm/Hand`, пальцы по три фаланги, твисты предплечий/плеч и **36 лицевых костей**
+(`Jaw`, `Tongue`, `Chin`, `Lip_U/D`, `L/R_Lip*`, `L/R_Eyelid_U/D`, `L/R_Eyebrow_1/2`, `L/R_Cheek_U/L`, `L/R_Zygo`,
+`L/R_Puff`, `Nose`, `L/R_Eye`) - источник лица для A4/A5 есть и в FC2, не только в Metro. Пропорции близки к сталкеру
+(бедро 0,428/0,398, голень 0,451/0,471, плечо 0,257/0,283, предплечье 0,265/0,249).
+
+**A2:** `tools/retarget-fc2.ts`. Оба скелета Biped (кость X вдоль себя, одни имена) - перенос по локальным дельтам
+в системе кости: Δ = bind⁻¹·anim (FC2 после перевода осей Max Z-вверх → X-Ray Y-вверх, отражение `P = swap(y,z)`:
+`v' = (x, z, y)`, `q' = (w, −x, −z, −y)`), цель = bind_цели·Δ; корень `bip01`: горизонтальный ход - от первого
+ключа дорожки корня `.mab`, высота - абсолютная × отношение длин ног (0,99), поворот - дельта от первого ключа;
+карта костей по умолчанию - 44 пары (`--map` для своей), пальцы Thumb/Index/Middle → finger0/1/2, `Jaw → jaw_1`,
+`L/R_Eye → eye_*`, `L_Eyelid_U → eyelid_1`; ключи 30 к/с, запись `writeOMF` (одна часть, незамапленные кости - поза
+привязки). Соглашения X-Ray: bind из `XraySkeleton` (матрица `setXYZi` построчно = обычная column-major),
+`Fmatrix::rotation(q)` строит матрицу для вектора-строки, поэтому в ключ пишется `conj(q)`. Отчёт на клип: кадры,
+минимальная высота стоп, диапазон высоты таза. Типы проходят; прогон - у пользователя:
+`npx vite-node tools/retarget-fc2.ts -- --fc2 <Data_Win32> --ogf <stalker_neutral_2.ogf> --clips
+"hurt/receiving_wound/hits/3rdge_fulb_hurt_critical|hmr/health/3rdge_fulb_(lying|facedwn|getup)|getupmulti|hurt/revive/mulge_fulb_fall"
+--out out_retarget --report`; проверка - модель + `out_retarget/fc2_animation.omf` в просмотрщике ext-mv (стопы на
+земле, руки не в теле), затем A3 (в игру). Что может потребовать правки по первому прогону: знак кватерниона
+(`conj`), вариант трактовки углов bind (`transposeBind`), высота корня (абсолютная `rootPos.z` - предположение).
+
+**Файлы:** ext-mv: `tools/retarget-fc2.ts` (новый), `tools/mf-a-census.ts` (дамп скелетов), результаты A0 в
+`ext-mv/mf_a_census*.{md,tsv,json}`.
+
+### net1190 — G3.1b: планировщик предметов ИИ (`ai/object_handler`) на `IWeapon` (262 → 255)
+
+**Что:** первый потребитель интерфейса оружия - обработчик предметов сталкера (планировщик GOAP: оценки свойств,
+действия, настройка очереди). `CObjectPropertyEvaluatorBase<CWeapon>` → `<IWeapon>`; поля `CWeapon*`/
+`CWeaponMagazined*` → `IWeapon*`/`IWeaponMagazine*`; `smart_cast<CWeapon*>` → `smart_cast<IWeapon*>` (кросс-каст через
+`dynamic_cast` работает от `CInventoryItem`/`CGameObject`); состояние - `weapon_hud().GetState()` и `IWeapon::eFire/
+eReload`, `CHUDState::eShowing`; предмет - `weapon_item()` (`ID()`, `cName()`, `m_pInventory`, `BaseSlot()`); отдача -
+`weapon_cam_recoil()`; патроны - `ammo_types()`; действия планировщика получают `&weapon->weapon_item()` (им нужен
+`CInventoryItem*`), оценки - `IWeapon*`. Патроны-предмет: `IWeaponAmmo` (`ammo_item()`, `box_size/box_curr/
+set_box_curr`) - `CWeaponAmmo` реализует; бесконечные патроны ИИ (`try_advance_ammo`) и респавн коробки - через него.
+В `weapon_api.h` добавлена const-перегрузка `weapon_item()`. `CObjectActionQueueWait` сравнивает активный предмет с
+`m_item` (тот же предмет), а не с указателем на магазин. Из `ai/object_handler` ушли `Weapon.h`, `WeaponMagazined.h`,
+`WeaponAmmo.h`; остался `Missile.h` (граната - следующий интерфейс `IThrowable`: состояния `eThrowStart/eReady/eThrow/
+eThrowEnd`, `throw_point_offset`, `destroy_time`). Baseline **255**.
+
+**Файлы:** `inventory/weapon_api.h`, `items/weapons/Weapon.h`, `WeaponAmmo.h`, `ai/object_handler/{object_actions.h/.cpp,
+object_property_evaluators.h/.cpp, object_handler.h/.cpp, object_handler_planner.h/.cpp, object_handler_planner_weapon.cpp}`
+(все `.bak_net1190`), baseline.
+
+**Проверить:** сборка xrGame; сталкеры в бою: достают/прячут оружие, перезаряжают, стреляют очередями, ремень за
+спиной при ходьбе; бесконечные патроны у НПС (`infinite_ammo`); подбор коробки патронов.
+
+### net1189 — G3.1a: интерфейс оружия `IWeapon` (`inventory/weapon_api.h`); MF-A A0/A1 в ext-mv; user.ltx - бинды и старт
+
+**xrGame (G3, первый шаг).** Главный шов после net1187 - оружие (64 включения из механизмов). По описи вызовов
+(ИИ, обработчик предметов, инвентарь, эффекторы, баллистика зовут ~50 методов) - `inventory/weapon_api.h`: `IWeapon`
+(патроны `GetAmmoElapsed/MagSize/SuitableAmmoTotal`, `IsMisfire`, `GetReloadState`, `ammo_types()`; ремень
+`strapped_mode/can_be_strapped/strap_bone*`; обвесы `Is*Attached/*Attachable/Get*Name/InitAddons/UpdateAddonsVisibility`;
+зум и стрельба `IsZoomEnabled/IsZoomed/GetCurrentFireMode/ShotsFired/get_LastFP/get_LastFD/ef_weapon_type/can_kill/
+hit_probability/weapon_cam_recoil/SetActivationSpeedOverride`; общие части - `weapon_item()` → `CInventoryItem&`,
+`weapon_hud()` → `CHudItem&`), `IWeaponMagazine` (`SetQueueSize/GetQueueSize/UnloadMagazine/StopedAfterQueueFired/
+Detach/CanDetach`), `IWeaponGrenadeLauncher` (`PerformSwitchGL`). `CWeapon : IWeapon`, `CWeaponMagazined :
+IWeaponMagazine`, `CWeaponMagazinedWGrenade : IWeaponGrenadeLauncher` - существующие методы с теми же сигнатурами
+переопределяют неявно; `EWeaponStates/EWeaponSubStates` перенесены в `IWeapon` (`CWeapon::eFire` работает как раньше).
+Вызовов пока никто не переписан - шаг только добавляет границу и должен собраться; **G3.1b** - перевод
+`ai/object_handler` (планировщик предметов: `CObjectPropertyEvaluatorBase<IWeapon>`, `CObjectActionBase<IWeapon>`,
+`m_item->object()` → `weapon_item().object()`), затем `ai/stalker/*_fire/_alife/_torso`, `inventory`, `EffectorShot`,
+`ef_primary`, баллистика - по файлам, с проверкой сборкой.
+
+**user.ltx (03.11, вторая волна).** К net1186: пропали бинды (`accel kLMENU`, `sprint_toggle kLSHIFT`, `use kE`,
+`active_jobs kQ`) и `load_last_save all` (старт с машиной) - те же два пути потери: `bind` в процессе `-i` неизвестен,
+SDK-only (`ai_trace`, `g_actor_tfp_*`, `mt_*`, `sdk_trace`, `wpn_aim_diag`, `lua_gcstep`, `sv_*`, `r2em`,
+`g_game_difficulty`) ставились по умолчанию; восстановлены из `user.ltx.bak_dgvg_test` (18 строк), прежний -
+`user.ltx.bak_net1188`. После сборки net1186 повторяться не должно.
+
+**MF-A (ext-mv).** A0: `tools/mf-a-census.ts` - опись `.mab` людей FC2 (группы по словам имени: попадание, падение,
+вставание, раненый/лёжа, перекат, укрытие…; длительность, ключи, ход корня) и лицевых костей Metro по `.skeleton`
+(`jaw/lip/brow/eye/cheek/tongue…`, папки движений), плюс группы движений `stalker_animation.omf` для сравнения; запуск
+на Windows: `npx vite-node tools/mf-a-census.ts -- --fc2 <Data_Win32> --metro <папка content.vfi> --omf
+…/stalker_animation.omf --ogf …/stalker_neutral_2.ogf`. A1: `packages/gmv/src/engines/xray/write-omf.ts` - писатель
+OMF (S_SMPARAMS v4 с частями, описаниями и метками; S_MOTIONS: поворот s16×4 постоянный/по кадрам с crc, смещение
+s8/s16 по размаху + size/init или постоянное) и `tools/omf-roundtrip.ts` - круг чтение→запись→чтение по всем костям
+(ожидание: поворот 0 квантов, смещение < 0,1 мм). Типы проходят (`tsc` обоих проектов); прогон - на Windows (в VM
+`node_modules` без linux-rollup). A2 (ретаргет) - после A0: нужны имена и поза привязки скелета FC2.
+
+**Файлы:** `inventory/weapon_api.h` (новый), `items/weapons/Weapon.h`, `WeaponMagazined.h`, `WeaponMagazinedWGrenade.h`
+(`.bak_net1189`), `xrGame.vcxproj(.filters)`, `CMakeLists.txt`; ext-mv: `tools/mf-a-census.ts`, `tools/omf-roundtrip.ts`,
+`packages/gmv/src/engines/xray/write-omf.ts`.
+
+### net1188 — план MF-A: анимации поведения из Far Cry 2 и лицо из Metro 2033 через ext-mv (`mod_formats_plan.md` §6)
+
+**Что:** у пользователя есть `ext-mv` (Game Model Viewer, TypeScript) с чтением по файлам игр: FC2 - скелет людей и
+все 4 266 `.mab` (с движением корня), Metro 2033 - скелеты и `.motion`; для X-Ray - чтение OGF/OMF и запись `.object`.
+План: A0 опись клипов FC2 по именам (`hit_*`, `fall`, `getup`, `wounded`, `prone`, `roll`) и лицевых костей Metro →
+A1 писатель OMF в ext-mv (круг на `stalker_animation.omf`) → A2 ретаргет FC2 → `bip01_*` (дельта к позе привязки,
+корень по длине ног, IK стоп; отчёт кадрами) → A3 в игру (`xrFrame --visual --anim`, состояния ИИ, Lua) → A4 лицо как
+механизм (лимит костей, часть `[part_face]`, аддитивный слой ozz) → A5 лицевой контент (головы Metro или свой риг по
+образцу). Поведение (A0–A3) - польза сразу без правок движка; лицо - после M2. Один писатель OMF и один ретаргет - на
+все источники (MF4 Arma/GTA, IM7 Mixamo/CMU); вопрос §5.1 решён в пользу инструмента.
+
+**Файлы:** `doc/mod_formats_plan.md` (`.bak_net1188`).
+
+### net1187 — G2, шаг 6: сталкер - механизм «НПС-человек»; главный шов - оружие (baseline 262)
+
+**Что:** кластер `ai/memory`, `ai/object_handler`, `ai/sight`, `ai/agent_manager` → `ai/stalker` (≈60 швов) разобран по
+вызовам: `object()` этих менеджеров - `CAI_Stalker&`, зовётся `movement()` 162 раза, `inventory()` 98, `animation()` 36,
+`memory()` 31, `control()` 30, `EnemyMan` 26 - это не «механизм знает соседа», это один механизм, разложенный по
+папкам. Уточнение методологии описи: фабричный класс, чьи вариации уже данные (у сталкера - фракции, роли,
+поведение: ltx-секции, Lua-схемы `xr_logic`, смарт-террейны; в C++ один класс на 6,6 тыс. строк), - **механизм**, а
+не домен; домен - листья, отличающиеся параметрами/логикой (виды монстров, оружие, предметы, зоны). `ai/stalker`
+размечен MECH (`game_layers.py`): MECH 178 тыс. строк, DOMAIN 182 тыс.
+
+**Счётчик честнее:** 246 → **262** (собственные швы сталкера стали видны): `Weapon.h` 29, `Actor.h` 16,
+`WeaponMagazined.h` 13, `Missile.h` 11, `Explosive.h` 6, `Grenade.h` 5 - **оружие 64 шва**, пары `ai/stalker→items/weapons`
+33, `ai/object_handler→items/weapons` 10, `inventory→items/weapons` 5. Это и есть G3: ИИ и инвентарь должны видеть
+оружие через интерфейс/компонент (`IWeapon`: состояние, магазин, тип боеприпаса, готовность), а не через иерархию
+классов `CWeapon → CWeaponMagazined → …WGrenade`. Остальное: `Actor.h` 16 (актёрские поля), `xrServer_Objects_ALife_
+Monsters.h` 5 (серверные объекты), `CustomZone.h`/`space_restrictor.h` 9.
+
+**Файлы:** `tools/deps/game_layers.py`, `game_layers_baseline.json`, `doc/game_plan.md`.
+
+### net1186 — user.ltx затирался xrServer/xrFrame: неизвестные и SDK-only строки сохраняются как были
+
+**Симптом (03.11):** в игре пропал интерфейс, трава стала редкой и короткой. В `user.ltx`: `_preset Default`,
+`hud_draw off`, `keypress_on_start 0`, `r__detail_density 0.6` (было 0.1), `r__detail_radius 49` (300),
+`r2_sun_quality medium` (extreme), POM/тесселяция выключены - 63 настройки рендера на умолчаниях.
+
+**Причина - две.** (1) `xrServer` (`-rnull`): у null-рендера нет консольных переменных `r__*`, `r2_*`, `_preset` -
+при загрузке `user.ltx` они «Unknown command», а `cfg_save` на выходе пишет только существующие команды (и dg_* по
+net629) - строки рендера из файла **выпали**. Следующий запуск игры: `_preset` по умолчанию = Default → `cfg_load
+rspec_default.ltx` → трава, тени, анизотропия, POM - как на слабой машине. То же сделал бы `-nosound` со `snd_*`.
+(2) `xrFrame` ставит `hud_draw 0`, `hud_crosshair 0`, `keypress_on_start 0` и возвращал их только в своём `quit()`;
+выход по Ctrl+C / `quit` из stdin шёл мимо - значения уехали в `user.ltx`.
+
+**Стало.** Движок: любая неизвестная строка cfg-файла (не только `dg_*`) запоминается (`UnknownCfgLines`) и на
+`cfg_save` пишется как была; строка, пропущенная как «только SDK» в процессе без `-sdk`, тоже (`SkippedCfgLines`) -
+вместо значения по умолчанию, которое у команды осталось. Так ни null-рендер, ни `-nosound`, ни клиентский режим не
+теряют настройки других конфигураций. xrFrame: `restore()` в деструкторе контроллера - на любом выходе до `cfg_save`.
+`user.ltx` пользователя восстановлен из `user.ltx.bak_dgvg_test` (30.10) по префиксам `r__/r2_/r3_/r_pom/r_tess/_preset`
++ `hud_*`, `keypress_on_start` (63 строки; `dg_*` оставлены текущие, GI новее); прежний - `user.ltx.bak_net1186`.
+
+**Файлы:** `Engine/xrEngine/XR_IOConsole.h/.cpp`, `xr_ioc_cmd.cpp`, `Apps/xrFrame/main.cpp` (все `.bak_net1186`).
+
+**Проверить:** игра - интерфейс и трава как раньше; затем `xrServer` → выход → в `user.ltx` строки `r__*` на месте;
+`xrFrame` → Ctrl+C → `hud_draw on`.
+
+### net1185 — G2, шаг 5: `Actor.h` 20 → 11, держатель игрока без класса (251 → 246)
+
+**Что:** `ui/game/UIGameCustom.*` - база держателя игрового UI (фабричный лист `CUIGameSP` - домен) - размечен
+механизмом (его собственные швы к экранам теперь видны: 10). По `Actor.h`: 4 включения без обращений сняты
+(`inventory_item`, `inventory_quickswitch`, `Level_Bullet_Manager`, `death_anims_predicates`); `zone_effector` -
+игрок как `CEntityAlive*` + камеры через `PlayerIf()`, костюм через `CInventoryOwner`; `renderer_switch_holder` -
+`ROS()` есть у любого объекта, класс не нужен; `PHDestroyable` - `character_physics_support()` у `CEntityAlive`;
+`firetrace` - два булевых `IsPlayer`. **Держатель** (`CHolderCustom`: машина, пулемёт, вертолёт): водитель хранится
+как `CEntityAlive*` (`OwnerEntity()`), а `CActor* OwnerActor()` объявлен в заголовке механизма и **определён в домене**
+(`actor/Actor.cpp`) - машины и пулемёт работают как раньше, держатель класса не знает; `HolderEntityObject`
+(механизм) ведёт камеру и торс водителя через `IPlayer` (новый `player_set_torso`), `IsMyCamera()` - у `CEntity`.
+Baseline **246** швов. `Actor.h` остался в 11 механизмах: `Inventory.cpp` (`Get/SetShotRndSeed`, `GetZoomRndSeed` -
+сид случайности выстрела для сети, актёрское), `HudItem.cpp` (`g_State`, `HUDview`), `player_hud.cpp`, `Level.cpp`
+(`MoveActor`, `Remote`, `UpdatePosStack`), `CharacterPhysicsSupport` (`Holder`), `EffectorBobbing` (`step_phase`),
+`EffectorShot.h`, `controlled_actor`, `eatable_item` (`mp::session::is_remote_player(CActor&)`), `script_binder`
+(`player_context(CActor*)`), `base_monster_debug` (`g_debug_actor`), `UIGameCustom.cpp`.
+
+**Файлы:** `objects/base/{player.h, holder_custom.h/.cpp, HolderEntityObject.cpp}`, `objects/physics/PHDestroyable.cpp`,
+`effects/zone_effector.h/.cpp`, `level/renderer_switch_holder.cpp`, `items/weapons/ballistics/Level_bullet_manager_firetrace.cpp`,
+`actor/Actor.h/.cpp`, 4 снятых включения - `.bak_net1185`; `game_layers.py`, baseline.
+
+*После сборки:* в `firetrace` у актёра звался `HitProbability()` (вероятность попадания от сложности) - добавлен в `IPlayer`
+(`player_hit_probability`).
+
+**Проверить:** сборка xrGame; машина и стационарный пулемёт (камера за водителем, поворот головы), аномалия с
+пост-эффектом на игроке (`zone_effector`), разрушаемый объект (`PHDestroyable`).
+
+### net1184 — G2, шаг 4: режим игры - базы в механизм, сервер без `game_sv_Single` (258 → 251)
+
+**Что:** по методологии описи домен - фабричные классы; у режима игры это `game_cl_Single` и `game_sv_Single`, а
+`IGameState`, `game_GameState`, `game_cl_GameState`, `game_sv_GameState`, очередь событий, респавн предметов,
+`player_account` - механизм «состояние режима», размечены MECH в `game_layers.py` (счётчик при этом не упал: 6 швов
+`level→game_cl_base.h` ушли, но `game_cl_base.cpp`/`game_sv_base.cpp` сами знают UI и `GamePersistent` - теперь это
+их швы, настоящие). `game_sv_single.h` включали 7 механизмов: 5 - зря (сняты), 2 звали одиночный режим напрямую -
+`hand_alife_actor(CL)` при подключении клиента стал виртуальным хуком `game_sv_GameState` (одиночный переопределяет),
+`_game->alife().release()` при уничтожении - `ai().alife().release()` (симулятор один; `const_cast` - у `ai_space`
+он const). Baseline **251** швов (111 файлов, 95 целей). Главные цели: `ai_stalker.h` 30, `Actor.h` 20, `Weapon.h`
+12, `UIGameCustom.h` 7, `cover_evaluators.h` 7, `GamePersistent.h` 4.
+
+**Файлы:** `game/game_sv_base.h`, `game_sv_single.h`, `server/xrServer_CL_connect.cpp`, `xrServer_process_event_destroy.cpp`,
+`xrServer_CL_disconnect.cpp`, `xrServer_Connect.cpp`, `xrServer_process_event.cpp`, `objects/base/GameObject.cpp`,
+`debug/ai/LevelGraphDebugRender.cpp` (все `.bak_net1184`), `tools/deps/game_layers.py`, baseline.
+
+**Проверить:** сборка xrGame; кооператив - подключение второго клиента (A-Life-актёр уходит ему локальным);
+уничтожение A-Life-объекта на сервере (подобрать предмет, труп исчезает).
+
+### net1183 — G2, шаг 3: `GamePersistent()` → интерфейс движка, пустые включения по вызовам (275 → 258)
+
+**Что:** разбор остальных целей по *вызовам* (что механизм зовёт у домена, а не какие символы встречаются):
+`game_cl_base.h` - 7 из 13 файлов не зовут `Game()` вовсе, `GamePersistent.h` - `visual_memory_manager`,
+`UIGameCustom.h` - `eatable_item`, `Weapon.h` - `base_monster_debug`, `script_entity` - 12 пустых включений сняты.
+Пять механизмов звали `GamePersistent().ps_needtoplay` / `.Environment()` - это поля `IGame_Persistent` движка, не
+`CGamePersistent`: переписано на `g_pGamePersistent->` (`CustomMonster`, `step_manager`, `Level_Bullet_Manager`,
+`firetrace`, `physics_game`), `GamePersistent.h` снят. Baseline **258** швов (116 файлов, 97 целей).
+
+**Что осталось по этим целям (нужен интерфейс):** `Game()->OnDestroy/OnSpawn/OnGameMessage/OnRender/Type/
+GetPlayerByGameID/On*Message/local_player` из `level/*` (6 файлов) - мир зовёт режим игры: кандидат `IGameMode` в
+механизме, `game_cl_GameState` реализует; `GamePersistent()->SetEffectorDOF/RestoreEffectorDOF` (`EffectorFall`),
+`GetHudTuner` (`player_hud`), `m_game_params/LoadTitle/GameType` (`Level_load`) - 3 файла; `CurrentGameUI()->…` из
+`Inventory`, `Level_input`, `Level_network`, `Level_start`, `autosave_manager`, `base_monster_feel` - мир зовёт UI:
+кандидат `IGameUI` (TopInputReceiver, IR_UI*, AddCustomStatic, OnConnected, HideShownDialogs, OnInventoryAction).
+`ai_stalker.h` (30) - иной случай: `object_handler`, `agent_manager`, `memory` *параметризованы* `CAI_Stalker`
+(шаблоны планировщика, `object()` возвращает `CAI_Stalker&`) - это ИИ сталкера как механизм с одним владельцем;
+разрез - интерфейс владельца ИИ, крупный шаг, отдельно.
+
+**Файлы:** 17 файлов xrGame (`.bak_net1183`), `game_layers_baseline.json`.
+
+### net1182 — G2, шаг 2: игрок для механизмов без класса CActor (`objects/base/player.h`)
+
+**Что:** `Actor.h` включали 46 файлов-механизмов, и почти всем от игрока нужно немного: «это игрок?» (40 раз
+`smart_cast<CActor*>` как булево), позиция/жив/ID/callback (это `CEntityAlive`), память (`visual_memory()` - уже
+виртуальный в `CEntityAlive`), инвентарь (`CInventoryOwner`), камеры и два действия. Новый заголовок механизма
+`objects/base/player.h`: `Player()` - текущий игрок как `CEntityAlive*` (ставится/снимается в `CActor::net_Spawn/
+net_Destroy` рядом с `g_actor`, `PlayerSet`), `PlayerIf()` - интерфейс `IPlayer` {`player_cameras()` → `CCameraManager&`,
+`player_camera()`, `player_use_holder()`, `player_lock_accel()`}, который реализует `CActor`; `IsPlayer(o)` - по
+`CLS_ID == CLSID_OBJECT_ACTOR`. Хук смерти `try_coop_respawn()` стал виртуальным в `CEntityAlive` (воронка смерти
+`CEntity::KillEntity` больше не знает актёра). `AddEffector/RemoveEffector` и `SndShockEffector` принимают `IPlayer*`
+(вызовы из домена с `CActor*` компилируются без изменений - неявное приведение к базе). Переписаны скриптом
+`tools/restructure/g2_player.py` (однократный, с проверками счётчиков) 26 механизмов: память ИИ (enemy/hit/sound/
+visual/danger), монстры (`base_monster*`, `monster_aura`, `monster_enemy_*`, `control_path_builder`, `anti_aim_ability`,
+`CustomMonster`), `sight_manager_target`, эффекторы (`CameraLook`, `pp_effector_custom`, `script_effector`,
+`ActorEffector.h/.cpp`), `entity.cpp`, `HolderEntityObject`, `Level_input` (callbacks и инвентарь через
+`CInventoryOwner`), `Level_network_messages`, `PHMovementControl`, `InventoryOwner`, `autosave_manager`, `census`.
+`clsid_game.h` размечен механизмом (данные границы). `player.cpp/.h` - в vcxproj/filters/CMake.
+
+**Счётчик:** `Actor.h` 46 → **20** включений из механизмов; baseline 301 → **275**. Остаток по `Actor.h` - файлы, где
+механизм зовёт поле/метод именно актёра (`g_State`, `MoveActor`, `ROS`, `step_phase`, `SetShotRndSeed`, `GetOutfit`,
+`character_physics_support`, `HUDview`, `Holder`, `cast_actor()` в `script_binder`, `mp::session::is_remote_player(CActor&)`)
+- каждый требует своего интерфейса или переноса в домен; дальше по счётчику.
+
+**Файлы:** `objects/base/player.h/.cpp` (новые), `actor/Actor.h`, `Actor.cpp`, `Actor_Network.cpp`, `objects/base/
+entity_alive.h`, 26 механизмов, `xrGame.vcxproj(.filters)`, `CMakeLists.txt`, `tools/deps/game_layers.py`,
+`game_layers_baseline.json` - все `.bak_net1182`; `tools/restructure/g2_player.py`.
+
+*После сборки:* `IGameObject` объявлен в `Engine/xrEngine/xr_object.h` (отдельного заголовка нет), класс-идентификатор
+читается `GetClassId()`; хук `try_coop_respawn()` перенесён из `CEntityAlive` в `CEntity` - там `KillEntity`. Собралось.
+
+**Проверить:** сборка xrGame; в игре - удар монстра (эффектор камеры, запрет бега), аура контролёра/пси-собаки (пост-
+эффект), смерть актёра в кооперативе (респавн), вход в машину (`use_HolderEx`), автосейв, клавиши в скриптах
+(`eKeyPress` callback).
+
+### net1181 — решение по архитектуре света: Clustered Deferred, не Forward+ (`dg_plan.md` §3.1)
+
+**Что:** разобран переход DG на Clustered Forward+ (3D-кластеры, Pre-Z, свет в материальных шейдерах). Решение —
+основу (отложенный рендер, тонкий G-буфер GB3) сохранить, взять из Forward+ кластеры: шаги C1–C4 в `dg_plan.md`
+уточнены (сетка 16×16×16–24 в compute без атомиков, тени по индексу в записи источника; один проход освещения
+вместо объёмов и запросов окклюзии; кэш теней; прозрачное и туман по тем же спискам) с воротами (паритет картинки,
+`rp_lights` GPU ≤ 1 мс, ЦП без `occq`, частицы у лампы её цветом). Почему не Forward+: MSAA нам не нужен (TAA/DLSS),
+G-буфер нужен (GTAO, SSGI, GI, следы, дождь, векторы), Pre-Z удваивает геометрию, которая уходит на GPU (GD/VG),
+сотни материальных шейдеров получили бы свет внутри. Делать на D3D12/Vulkan после PBR P1–P4.
+
+**Файлы:** `doc/dg_plan.md` (`.bak_net1181`).
+
+### net1180 — G2, шаг 1: пустые швы сняты, клей домена размечен (493 → 298 швов)
+
+**Что:** `tools/deps/g2_seams.py` - по каждому доменному заголовку, включённому из механизмов, какие его символы
+(классы, функции, макросы, enum и их значения, namespace, typedef/using, шаблоны, inline-функции, константы) реально
+используются во включающем файле. Включение без единого символа - пустое: `--fix` снимает его (53 файла, `.bak_net1180`
+рядом); заголовок-заглушка (`entities/alife_space.h`, `ai_sounds.h` - один `#include "Engine/..."`) не снимается, а
+переписывается на цель. Разметка `game_layers.py` уточнена: `script/game_object/*.cpp`, `script/ui`,
+`level/level_script.cpp`, `GamePersistent`, `console_commands*.cpp`, `xrGame.cpp/.h` - **клей домена** (Lua-экспорт,
+консоль, C-API SDK: знают всё по роли, с блюпринтами сжимаются - считать их механизмами значит мерить неустранимое),
+`script_game_object.h` (тип обёртки) - механизм. Baseline: **298 швов** из 126 файлов в 97 целей (было 493/155/143).
+Главные цели теперь: `actor/Actor.h` 46 (механизмы зовут `Cameras()` 24, `Position()` 12, `callback` 10, `memory` 7,
+`inventory` 5; `smart_cast<CActor*>` - «это игрок?» в 40 местах), `ai_stalker.h` 30, `Weapon.h` 14, `game_cl_base.h` 13,
+`GamePersistent.h` 9.
+
+**Зачем:** сначала снять то, что швом не является, чтобы счётчик показывал реальную работу G2; следующий разрез -
+`Actor.h`: «игрок как особый случай» в 46 механизмах - через `Level().CurrentEntity()`/интерфейс камеры и событий, а не
+через класс.
+
+**Файлы:** `tools/deps/g2_seams.py` (новый), `game_layers.py`, `game_layers_baseline.json`, 53 файла xrGame (только
+строки `#include`; `.bak_net1180`).
+
+**Риск:** снятое включение могло тянуть что-то транзитивно - проверяется сборкой xrGame; при ошибке - вернуть нужный
+*недоменный* заголовок напрямую.
+
+*После сборки:* `EntityCondition.h` → `game/game_type.h` снято зря: `OnServer()`/`IsGameTypeSingle()` объявлены с `noexcept`,
+регулярка функций их не видела; включение возвращено, `game_type.h` размечен механизмом (вопрос о роли процесса,
+не режим игры), регулярка учитывает `const/noexcept/override`.
+Вторая сборка: `actor_memory.h` снят в трёх файлах с `Actor()->memory().visual()` - класс `CActorMemory` там по имени не
+встречается, а нужен (возврат по ссылке); возвращено (`control_path_builder.cpp`, `base_monster_debug.cpp`,
+`CameraLook.cpp`, `monster_enemy_manager.cpp`). Урок для `g2_seams.py`: пустота по символам не ловит типы, приходящие через возврат метода, -
+каждый снятый include проверяется сборкой. Третья сборка: то же в `script_game_object.cpp` (`actor->memory()`), и
+`CCustomZone` для `smart_cast`/`ObjectCast` приходил через `script_zone.h`/`ZoneCampfire.h` в `script_game_object4.cpp`,
+`script_game_object_script3.cpp` - три файла возвращены из `.bak` (это клей домена, на счётчик не влияют). Четвёртая: `g_actor->memory()` в `monster_enemy_memory.cpp` - возвращён;
+`g2_seams.py` теперь считает `actor_memory.h` использованным по вызову `->memory()` у актёра. Baseline 301.
+
+### net1179 — G1a: граница механизм/домен внутри xrGame, сторож-храповик (`game_layers.py`)
+
+**Что:** проверка замкнутости (`tools/deps/g1_scope.py`): даже каталоги, не знающие доменных классов (`ik`, `ai/movement`,
+`ai/cover`, `ai/decision`, `ai/moving_objects`, `utils` - 21,8 тыс. строк), включают 37 файлов остатка xrGame 149 раз
+(`ai_space.h` 21, `script_game_object.h` 12, `Level.h` 9, `GameObject.h` 8, `CustomMonster.h` 8...) - перенос в отдельную
+DLL как чистый move не замкнут, тянет мир и ядро объекта, а те знают домен. Поэтому G1 разбит: **G1a** - граница
+проводится внутри проекта и охраняется, как восходящие включения слоёв: `tools/deps/game_layers.py` размечает каталоги
+MECH (ядро объекта, физика, ik, эффекты, инвентарь, hud-предмет, баллистика, ИИ-механизмы, корень `ai/monsters`
+(control_*, state_manager, squad), симулятор, мир, сервер, сеть, биндинг, отладка, консоль, `xrMessages.h`, `xrGame.h`)
+и DOMAIN (остальное: actor, stalker, виды монстров, items, zones, ui, game, vehicles, gameplay, trade, mp); каждое
+включение MECH→DOMAIN - шов. Сейчас: MECH 163 018 строк, DOMAIN 197 191, **493 шва** из 155 файлов в 143 цели;
+главные цели - `actor/Actor.h` 56, `ai/stalker/ai_stalker.h` 39, `game/game_cl_base.h` 22, `items/weapons/Weapon.h` 15,
+`stalker_movement_manager_smart_cover.h` 14, `UIGameCustom.h` 12, `game_sv_single.h` 12; пары каталогов -
+`script/game_object→ai/stalker` 18, `level→ui` 16, `ai/memory→ai/stalker` 13, `server→game` 13, `ai/monsters→actor` 10.
+Швы заморожены в `tools/deps/game_layers_baseline.json`; `scan_includes.py --check` (сторож в сборке xrCore) теперь
+зовёт и `game_layers.main_check()` - новый шов валит сборку, снятый фиксируется `game_layers.py --write-baseline`.
+Отчёт - `tools/deps/out/game_layers.md`. **G1b** (DLL `xrGameplay`, вливание xrAICore) - когда швов ≈0, после G2.
+
+**Зачем:** правило 2 плана («механизм не знает соседей по домену») становится проверяемым и не откатывается; G2 режет
+швы сверху вниз по счётчику, и разрез на DLL в конце - механика, как F1–F4.
+
+**Файлы:** `tools/deps/game_layers.py` (новый), `g1_scope.py` (новый), `game_layers_baseline.json`, `scan_includes.py`
+(`.bak_net1179`), `doc/game_plan.md` (`.bak_net1179`, G1 переписан).
+
+### net1178 — план разбора xrGame: реализаторы во фреймворк, реализации в блюпринты (`doc/game_plan.md`)
+
+**Что:** опись xrGame по каталогам (≈350 тыс. строк; `ai/monsters` 56 тыс., `ui` 42 тыс., `ai/stalker` 30 тыс.,
+`items` 28 тыс.; фабрика - 157 классов, из них ≈120 отличаются от родителя только параметрами) с разметкой
+«механизм / домен»; правила разреза (механизм не знает секций и соседей по домену, «отличается параметрами» =
+блюпринт, «логикой» = Lua-хук/компонент, «вычислением» = механизм); целевая картина: новый модуль `Engine/xrGameplay`
+(объект, компоненты, ИИ-механизмы + xrAICore, симулятор, мир, загрузчик блюпринтов), `xrGame` - сжимающийся домен,
+`gamedata/blueprints` + Lua - реализации; шаги G0 опись → G1 перенос чистых механизмов → G2 компоненты → G3 оружие
+→ G4 предметы/зоны → G5 монстры → G6 Lua на лету → G7 редактор блюпринтов в SDK.
+
+**Зачем:** блюпринты в SDK (предмет, НПС, квест, карта, режим без перекомпиляции) и смена логики на лету без потери
+производительности: C++ считает, данные и Lua выбирают.
+
+**G0 сделано (тот же net1178):** `tools/deps/game_census.py --write` → `doc/game_census.md`. Домен задан фабрикой
+(128 `ADD`, 158 классов); файл M/X/D по включениям и `smart_cast` доменных классов. 362 530 строк: **M 53 %**
+(192,7 тыс. - в xrGameplay как есть), **X 34 %** (124,8 тыс. - швы: `script/game_object` 130+ `smart_cast<CAI_Stalker*>`,
+`ui/UIActorMenu*`, `actor/*` 10,7 тыс., `ai/stalker` 20 тыс.), **D 12 %** (45 тыс. - в блюпринты). Фабрика: params 43,
+logic 72, compute 13 (`CActor`, `CAI_Stalker`, `CCar`, `CAI_Rat`, `CCustomZone`, `CWeaponMagazined`...). Вывод в
+`game_plan.md` §2.1. Следующий - G1: перенос 100 %-M каталогов (`ik`, `ai/movement`, `ai/cover`, `ai/decision`,
+`ai/moving_objects`, `utils`) и ≥70 %-M (`physics`, `inventory`, `alife`, `server`, `objects/base`) в `Engine/xrGameplay`.
+
+### net1177 — xrFrame `--serve`: кадры по запросу без перезагрузки уровня (F6 `--serve`)
+
+**Что:** `xrFrame --serve ...` снимает первый кадр как обычно и не выходит: уровень и движок остаются, в stdout
+`* xrFrame: done <файл>` и `* xrFrame: ready`, дальше хост пишет в stdin строки консоли движка (`-console_stdio` у
+xrFrame уже стоит): `frame --pos x,y,z --hpb h,p,b --out 2.png`, `frame --visual actors\... --anim idle_0_idle_0 --out 3.png`,
+`frame quit`. Команда `frame` - `IConsole_Command` xrFrame (`CCC_Frame`), регистрируется только при `--serve`; строка
+разбирается тем же `parse_into`, что и командная строка (кавычки - для путей с пробелами). Запрос наследует уровень,
+размер, прогрев, `--dist/--fov`; камера/объект/файл - свои; без `--pos` камера остаётся где была; другой `--level` -
+переход. Подставка прошлого кадра убирается новым `xrGameNpcRemove(id)` (`DestroyObject`, как `xrGameNpcDropItem`).
+Занят (кадр ещё снимается) - запрос отвергается с `! xrFrame: busy`. Таймаут в ожидании не тикает.
+
+**Зачем:** п. 3.6/F6 плана - «как в godot на сервере»: загрузка уровня 30-60 с один раз, дальше кадр за секунды
+(прогрев `--frames` + снимок). Это и путь для Preview SDK: держать один `xrFrame --serve` и просить кадры модели.
+
+**Файлы:** `Apps/xrFrame/main.cpp` (`.bak_net1177`), `Game/xrGame/xrGame.h/.cpp` (`xrGameNpcRemove`), `doc/launch_params.md`,
+`README.md`, `doc/framework_plan.md`.
+
+**Не сделано:** простой `quit` из stdin оставляет `keypress_on_start 0`/`hud_draw 0` в user.ltx (использовать `frame quit`);
+кадр в stdout/pipe (сейчас только файл); параллельные запросы (очередь).
+
+### net1176 — xrFrame `--visual`: сырой OGF на подставке-секции (F5.3, шаг 2)
+
+**Что:** `xrFrame --visual <ogf> [--npc секция] [--anim цикл]` - модель без секции игры в кадре: спавнится подставка
+(`--npc`, по умолчанию `sim_default_stalker_0` - человеческий скелет под большинство моделей и `.omf`), после `alive`
+отдельным кадром `xrGameNpcSetVisual` подменяет модель (внутри `reload()` скелета и аниматора, `.omf` приходят по ссылкам
+из самого `.ogf` - как в игре при смене костюма), затем, как в net1174, `--anim` проверяется уже по новому набору, взгляд
+в камеру, камера переставляется к груди. Путь - полный или относительно `$game_meshes$`, расширение можно опустить
+(`SdkVisualExists`).
+
+**Зачем:** п. 3.5 плана - «передать модель, применить анимацию, получить вид» для файла, а не секции. Уровень-подставка
+не нужен: любой уровень (`--level`) и секция-подставка дают свет, тени, материалы DG и аниматор бесплатно; свой разбор
+OGF (xrPreview) для кадра не требуется.
+
+**Прогон 1 (без `--pos`):** камера (0,0,0), heading 8.8e16, подставка «did not appear» - `CSdkCamera` сеялась из
+`Device.mView`, которая до первого кадра уровня не задана. Два исправления: конструктор `CSdkCamera` проверяет `_valid`
+и при мусоре даёт ноль (`SdkCamera.cpp`, `.bak_net1176`); xrFrame без `--pos` ставит камеру к актёру (глаза +1.65 м,
+его heading) - раньше без `--pos` кадр не получался вовсе.
+
+**Файлы:** `Apps/xrFrame/main.cpp` (`.bak_net1176`), `Engine/xrEngine/SdkCamera.cpp`, `doc/launch_params.md`, `README.md`.
+
+**Не сделано:** модели не для человеческого скелета (монстры, предметы) требуют своей подставки через `--npc`;
+Preview SDK на embed (замена `xrPreview.dll`) - отдельный шаг; `--serve`.
+
+### net1175 — F3b: звук - модуль над фреймворком (xrEngine не линкует xrSound)
+
+`framework_plan.md` §3.4, долг F3. Скрипт `tools/restructure/f3b_sound.py` (одноразовый, см. шапку). (1) Интерфейс звука - в фреймворк: `Sound/xrSound/Sound.h` → `Engine/xrEngine/api/sound/Sound.h`, `SoundRender_Probe.h` → `api/sound/SoundProbe.h` (его включает `world/World.cpp`); include переписаны (xrSound, xrGame, xrUI, тесты). (2) `ISoundModule` (в `Sound.h`): `CreateDevicesList/GetDevicesList/Create/Destroy/Restart/IsSoundEnabled/env_*/RegisterConsole`; реализация - `CSoundManager` (теперь внутренний `xrSound/SoundManager.h`), фабрика `XRSOUND_API ISoundModule* xrSound_Module()`. `CEngine::Sound` - указатель на модуль (был объект `CSoundManager`); его передаёт приложение: `CApplication(cmd, game, modules, sound)`, `xr::Engine::Create(desc, game, modules, xrSound_Module())` - `xr_3da`, `xrSdk`, `xrServer`, `xrFrame`. (3) `ISoundManager` (конец, правило 17): `set_time_factor`, `set_default_scene`, `set_air_provider`, `set_wind_provider`, `env_force`, `census_enabled`, `census` - всё, что движок трогал напрямую через экспорт xrSound (`device.cpp`, `IGame_Level/Persistent.cpp`, `world/World.cpp`), теперь через `GEnv.Sound`. (4) Команды консоли `snd_*` (`snd_volume_*`, `snd_backend`, `snd_voices`, `snd_env_*`, `snd_device`, `snd_restart`, …) и чтение `occlusion_scale` из `system.ltx` - из `xr_ioc_cmd.cpp` в `xrSound/sound_console.cpp` (`CSoundManager::RegisterConsole`), движок зовёт его из `CCC_Register` - до `user.ltx`, значения не теряются; `snd_stats_*` (флаги статистики движка) остались. (5) Проекты: xrEngine без ссылки на xrSound; xrSound ссылается на xrEngine; xrSound добавлен в ссылки xr_3da, xrSdk, xrServer, xrFrame, xrTests. `scan_includes`: xrSound - в `framework` (над xrEngine, как рендер, физика, UI), слои `subsystems`/`resources` вычищены от хвостов F2/F3; восходящих 0. `modules.md`, SVG перестроены. Поведение игры не меняется (те же `psSound*`, тот же `CSoundRender_Core`); на что смотреть: звук в игре, `snd_restart`/`snd_device` в консоли, значения `snd_*` из user.ltx после перезапуска. Теперь картина §3 целиком: xrEngine линкует только xrCore, а рендер, звук, физика, UI - модули над ним. **Сборка: всё решение.**
+
+*После сборки 2:* в `xrSound/stdafx.h` добавлен `SoundManager.h` (база `CSoundRender_Core`); `sound_console.cpp` включает `Engine/xrEngine/Engine.h` до `XR_IOConsole.h` (ENGINE_API/pureFrame); в `xr_ioc_cmd.cpp` убран висячий `if (!GEnv.isDedicatedServer)` после вырезанного `snd_device`; `Engine.Sound.` → `->` ещё в двух файлах xrGame (UIGameTutorial*Item.cpp).
+
+*После сборки 3:* `DefaultSoundScene` теперь определён в движке (`Engine.cpp`, `ENGINE_API`; `ref_sound::play` обращается к нему напрямую), модуль задаёт его через `set_default_scene`; `CSound_stats_ext` без `XRSOUND_API` (всё inline - иначе dllimport конструктора); `sound_console.cpp` включает `IInputReceiver.h` (база `CConsole`). Сторож upward-include поймал `api/sound/Sound.h -> engine_api.h` - вместо include макрос `ENGINE_API` объявлен в Sound.h тем же блоком, что и `XRSOUND_API` (слой api не включает ядро).
+
+### net1174 — F5.3 (шаг 1): xrFrame `--npc`/`--anim` - кадр модели с анимацией; кадр без HUD
+
+Прогон net1173: кадр снимается (Затон, свободная камера), но с интерфейсом. Сделано: (1) по умолчанию `hud_draw 0`, `hud_crosshair 0` на время кадра (`--hud` оставляет; перед `quit` возвращаются). (2) `--npc <секция> [--anim <цикл>] [--dist 3]`: после камеры спавнится объект игры на `--dist` по направлению взгляда (на уровне ног камеры), берётся под управление сцены (`xrGameNpcScriptControl`), цикл - `xrGameNpcAction(anim, nullptr, lookAt=камера)` (если `xrGameNpcHasAnimation`), потом прогрев и снимок. Это первый шаг F5.3 (`framework_plan.md` §3.5): «передать модель, применить анимацию, получить вид» для секций игры (NPC, монстры, предметы со скелетом) на настоящем освещении уровня, через уже существующий API сцены xrGame (тот же, что у SDK). Сырой OGF без секции и без уровня остаётся за xrPreview (свой разбор OGF/OMF) - для него нужен уровень-подставка (пустой маленький уровень в `gamedata/levels/`), отдельная задача с данными. Пример: `xrFrame.exe -cop --level zaton --pos 10,2,-30 --hpb 90,0,0 --npc sim_default_stalker_0 --anim idle_0_idle_0 --out C:\tmp\npc.png`. Первый прогон: `subject did not appear` - NPC заспавнен (id в логе), но не стал alive: актёр оставался на точке старта, а объект дальше дистанции переключения A-Life живёт офлайн. Теперь при `--pos` актёр переставляется к камере (1 м позади, на уровне ног; в кадре его нет - камера свободная) - онлайн-пузырь вокруг точки съёмки. Второй прогон: кадр есть, NPC нет - спавн на `y-1.7` от камеры ушёл под землю; теперь и NPC, и актёр ставятся на высоте камеры (на землю опускает физика), в лог пишется, через сколько кадров объект ожил и где. Добавлен `--look x,y,z` (смотреть в точку; heading X-Ray: 0 - +Z, 90° - −X, отсюда «камера развёрнута не туда» при `--hpb 90`). Сообщения заданий и красные строки «can't find texture» в кадре - UI, не HUD; `hud_draw 0` их не снимает - долг. Третий прогон: NPC ожил сразу, но на y = −7.3 (земля), а камера на y = 2 - в 9 м выше, в кронах ёлок, вот и «тот же кадр». Теперь после посадки объекта камера переставляется к нему: на --dist перед грудью (y+1.2), взгляд на грудь (если --look не задан). **Сборка: xrFrame.**
+
+### net1173 — F5.2: `xrFrame` - кадр по параметрам без экрана; `-hidden`, `-dg_software`
+
+П. 6 просьбы 01.11 («консольная версия: получать кадр по параметрам, как в Godot, на сервере без видеокарты»), `framework_plan.md` §3.6. (1) `-hidden` (`g_hidden_window`, `device.cpp`/`x_ray.cpp`): окно SDL создаётся, но не показывается, кадр рисуется как у клиента; активность держится как у встроенного окна (`rsAlwaysActive`, `b_is_Active`), иначе `DoRender()` пропускал бы кадры без фокуса. В `xr::EngineDesc` `Window::Hidden` теперь даёт `-hidden` (не `-headless -rgpu`: у `-headless` `RenderBegin/DoRender` выключены - он не рисует вовсе). (2) `-dg_software` (`EngineDesc::Device::Software`): `pick_adapter` в `dg_diligent.cpp` берёт первый `ADAPTER_TYPE_SOFTWARE` (WARP; Linux - lavapipe), иначе предупреждение и прежний выбор. (3) `Apps/xrFrame` (консольный exe, ссылки xrCore/xrEngine/xrRender/xrGame; `engine.sln` Apps, CMake под WIN32): `EngineDesc{Hidden, DG, Stdio, без звука/ввода/UI}`, остаток аргументов - движку (`-cop`, `-fsltx`, `-r_api`…), без `-start`/`-load` добавляется `-start server(<--spawn>/single/alife) client(localhost)`. `FrameController` (`pureFrame`): ждёт `xrGameActorReady`, при `--level` не равном текущему - `jump_to_level` и снова ждёт актёра, `SdkCameraAttach/Set` (`--pos x,y,z`, `--hpb h,p,b` в градусах, `--fov`), `--frames` кадров прогрева (TAA, экспозиция, подгрузка), `SdkScreenshot` (`--out имя` → tga `SM_FOR_LEVELMAP`, без имени - нумерованный jpeg `SM_NORMAL`), 5 кадров на запись, `quit`. Код возврата 0 - снимок запрошен, 2 - `--timeout` (600 с) истёк. Первый прогон: снимок пришёлся на экран загрузки - ЗП после загрузки ждёт нажатия клавиши (`g_keypress_on_start`, `CGamePersistent::update_game_loaded`); xrFrame на первом кадре ставит `keypress_on_start 0`, перед `quit` возвращает 1 (quit пишет user.ltx), и прогрев считается только после `Device.dwPrecacheFrame == 0`. `doc/launch_params.md` (ключи, примеры), `README.md`, `scan_includes` (entry). Добавлено после первого прогона: `--out <путь.png>` - новый режим `IRender::SM_PNG_FILE = 5` (в конец перечисления; `dx11r_screenshot.cpp`: весь кадр через `SaveToWICMemory(PNG)` по полному пути - `SM_FOR_LEVELMAP` давал квадрат высота×высота, он для карты уровня); `--size WxH` - `vid_mode` + `vid_restart` до загрузки уровня, прежнее значение возвращается перед `quit`. Не сделано: режим службы `--serve`, `--model` без уровня (F5.3). **Сборка: всё решение** (новый проект xrFrame; проверка: `xrFrame.exe -cop --level zaton --frames 60 --out probe` - в `$screenshots$` появится `probe.tga`, процесс завершится сам; затем то же с `--software`).
+
+### net1172 — F5.1: API встраивания `xrEngine/embed` и консольный сервер `xrServer`
+
+Первый шаг F5 (`framework_plan.md` §3.5) и п. 7 просьбы 01.11 (сервер - консольное приложение). (1) `Engine/xrEngine/embed/embed.h/.cpp` (не `engine.cpp`: MSVC складывает `Engine.obj` и `engine.obj` в один файл): `xr::EngineDesc` (окно Native/Hidden/None, рендер DG/Null, консоль Game/Stdio, `api`, `sound/input/ui/game`, `fsltx`, `command_line`, `host_window`) и `xr::Engine` (`CommandLine(desc)` - ключи собираются в одном месте: `-headless`, `-rgpu`, `-rnull`, `-console_stdio`, `-nosound`, `-i`, `-noui_rml`, `-nogame`, `-r_api`, `-fsltx`; `Create(desc, game, modules)`, `Run`, `Begin/Frame/End`, `ExitRequested`, `Console`, `App()`). Внутри - прежний `CApplication`: поведение игры не меняется. `xr_3da` (`entry_point.cpp`) и `xrSdk` (`StartHere`: окно хоста через `desc.host_window`, останов - `delete s_engine`) переведены на него. (2) `CStdioConsole` (`Engine/xrEngine/Stdio_Console.h/.cpp`, выбирается ключом `-console_stdio` в `InitConsole`): лог через `SetLogCB` в `stdout`, поток чтения `stdin` → очередь → `ExecuteCommand` в `OnFrame`, Ctrl+C/Ctrl+Break/закрытие окна (`SetConsoleCtrlHandler`) и EOF stdin → `quit`. Правка после первого запуска (Ctrl+C не останавливал): `CConsole` встаёт в `Device.seqFrame` только в `Show()` (экранная консоль), поэтому `OnFrame` stdio-консоли не вызывался - регистрация в `Initialize`; обработчик Ctrl+C ступенчатый: 1-й - `quit` через консоль, 2-й - `SDL_QUIT` напрямую, 3-й - `_Exit(3)`. (3) `Apps/xrServer` (`main.cpp`, `xrServer.vcxproj` из `xr_3da.vcxproj`: `SubSystem Console`, `TargetName xrServer`, ссылки xrCore/xrEngine/xrRenderNull/xrGame - без xrRender, без ресурсов и копирования DLL; `engine.sln` - папка Apps; CMake): `EngineDesc{None, Null, Stdio, без звука/ввода/UI}` + аргументы как у `xr_3da` → `xrServer.exe -cop -start server(all/single/alife/listen) client(localhost)`. `doc/launch_params.md` (`-console_stdio`, строка запуска), `README.md`, `scan_includes` (слой entry), `modules.md` (34 проекта, 17 наших), SVG. Дальше F5.2: offscreen-кадр (`RT_frame` без swapchain + ReadBack → PNG) и `xrFrame`; F5.3: `LoadVisual/Play/Render` для Preview без уровня. **Сборка: всё решение** (новый проект xrServer; после сборки - `xrServer.exe -cop -start server(all) client(localhost)` из консоли: лог в окне, `quit` или Ctrl+C завершают).
+
+### net1171 — F4b: снята условная компиляция GL и «не-DG» (USE_OGL, XR_RENDER_DG)
+
+Код, не переносы: скрипт `tools/restructure/f4b_ifdef.py` (повторяемый, `--dry-run`) разбирает `#if/#ifdef/#ifndef/#elif/#else/#endif` как дерево, упрощает условия (`defined(USE_OGL)` → 0, `defined(XR_RENDER_DG)` → 1: `#if A && !defined(XR_RENDER_DG)` → ветка долой, `#if defined(USE_DX11) … #elif defined(USE_OGL) … #else … #endif` → `#if defined(USE_DX11) … #else … #endif`, `#ifdef XR_RENDER_DG X #else Y #endif` → `X`), ложные ветки удаляет, истинные раскрывает, неизвестные (`USE_DX11`, `DEBUG`, `HAS_DX11_3`) оставляет. 780 блоков в 105 файлах, −4124 строки - это код GL и «классического» R4-пути, который в сборке DG и так не компилировался. Определение `XR_RENDER_DG` снято из `xrRender.vcxproj` и CMake (в коде его больше нет - только в комментариях); `USE_DX11` остаётся до Vulkan V6 (§3.3). Бэкапы `.bak_net1171` у всех 105 файлов (список - `tools/restructure/f4b_ifdef_log.txt`). Ожидание: картинка и fps без изменений - препроцессор раньше делал то же самое. **Сборка: xrRender (и всё решение для верности).** После сборки - короткий прогон D3D12 и Vulkan.
+
+### net1170 — F4a: рендер - два каталога, два проекта: xrRender (DG) и xrRenderNull
+
+Шаг F4 `framework_plan.md` §3.3, часть «а» (переносы), скрипт `tools/restructure/f4a_render.py` (повторяемый, `--dry-run`). Сняты: GL - каталоги `xrRenderPC_GL` и `xrRenderGL` (34 файла) и проект `xrRender_GL`; проект `xrRender_R4` (старый D3D11-модуль; в сборке по умолчанию его и так не было - `XR_RENDERERS=DG;GL;Null`), его собственные файлы `xrRender_R4.cpp`, `stdafx.*` - в `_to_delete/net1170/`. Слито в `Engine/Render/xrRender/`: `xrRender_R2` → `pipeline/` (конвейер кадра r2/r3), остаток `xrRenderPC_R4` (`r4_rendertarget_*`, `r4_shaders`, `R_Backend_LOD`, `r2_test_hw` - их компилирует DG) → тоже `pipeline/`, `xrRenderDX11` → `rhi/`, `xrRenderPC_DG` → `dg/`; общий код остаётся в корне `xrRender/`. Проект `xrRender_DG` → **`xrRender`** (`xrRender.vcxproj` в корне каталога, тот же GUID, `xrRender.dll`), `xrRender_Null` → **`xrRenderNull`** (`xrRenderNull.dll`); макросы `XRRENDER_DG_API`/`RENDER_NAMESPACE=render_dg` не трогались. `xr_3da`/`xrSdk`: ссылки на GL/R4 и блоки `XR_WITH_RENDER_R4/GL` в `entry_point.cpp`/`xrSdk.cpp` сняты; `xray_build.props`: `XR_RENDERERS` по умолчанию `DG;Null`. CMake: `add_subdirectory` R4/GL сняты, цель `xrRenderPC_DG` → `xrRender`. `tools/deps/dg_blocks.py` (опись `#ifdef XR_RENDER_DG`) - один каталог. Переписано 68 файлов (1694 пути в `.vcxproj/.filters`). `scan_includes`: восходящих 0; `modules.md` (33 проекта, 16 наших), `architecture-layers.svg` (20) перестроены. Каталогов рендера 8 → 2. Пустой `src/Engine/Render/xrRenderPC_R4` удалить руками. Правка после первой сборки: `dg/stdafx.h` включает `stdafx.h` бывшего R4 (`../pipeline/stdafx.h`) - это общий pch конвейера, а не файл проекта R4; возвращён из `_to_delete` в `pipeline/` (его include переписаны руками: `xrRenderDX11/` → `rhi/`). В `AdditionalDependencies` голые имена библиотек (`nvsdk_ngx_d.lib`, `Version.lib`, `amd_ags_*`, `nvapi*`, `d3d11.lib`, `dxgi.lib`… - 12 штук) скрипт принял за файлы проекта и переписал в `dg\...` - исправлено, `move_src.py` теперь не трогает имена без разделителей, если такого файла нет. **Дальше F4b** (код, не переносы): снять `USE_OGL` (54 файла/202 строки) и ветки `#elif defined(USE_OGL)`; `XR_RENDER_DG` → безусловно (606 строк, опись `dg_blocks.py`); `USE_DX11` - после Vulkan V6; `dx11*` в `rhi/` → `rhi_*` тогда же. Строка `"xrRender_R4"` в `NET_AuthCheck.cpp` (список модулей для проверки) оставлена. **Сборка: всё решение** (в `bin` вместо `xrRender_DG.dll`/`xrRender_Null.dll` - `xrRender.dll`/`xrRenderNull.dll`; старые и `xrRender_GL.dll` можно удалить).
+
+### net1169 — F3: xrResources → xrCore/resources, xrPhysicsJolt внутри xrPhysics, xrUICore → xrUI
+
+Шаг F3 `framework_plan.md` §4, скрипт `tools/restructure/f3_modules.py` (повторяемый, `--dry-run`). (1) `Engine/xrResources` → `Core/xrCore/resources/` - это очередь и учёт подгрузки ресурсов, зависит только от xrCore (потоки, `frame_census`), т.е. «очереди - в нижний слой»; `XRRESOURCES_API` → `XRCORE_API`; проект снят из решения и ссылок xrEngine/xrGame/xrSound/рендеров. Этим снимается и причина, по которой xrResources не вошёл в F2 (xrSound его линкует - теперь через xrCore). (2) `xrPhysicsJolt` (static lib, `jolt/JoltWorld`, `LevelStatic`) - внутрь проекта `xrPhysics` (файлы `jolt\*`, include `$(xrExternals)JoltPhysics`, `NotUsing` PCH); ссылки из xrPhysics и xrTests сняты; CMake: `xrJolt` линкуется прямо в xrPhysics, `add_subdirectory(.../jolt)` снят. (3) `Engine/UI/xrUICore` → `Engine/UI/xrUI`: проект `xrUI.vcxproj` (тот же GUID, `RootNamespace xrUI`, DLL `xrUI.dll`), `XRUICORE_API` → `XRUI_API` (50 файлов), `XRUICORE_EXPORTS` → `XRUI_EXPORTS`; `html/html_ui.h` определял свой `XRUI_API` - теперь берёт из `ui_defs.h`; имя в `engine.sln`, цели CMake, `README.md`. Переписано 239 файлов. `scan_includes` (слой `resources` снят): восходящих 0; `modules.md` (35 проектов, 18 наших), `architecture-layers.svg` (26) перестроены. Пустые каталоги удалить руками: `src/Engine/xrResources`, `src/Engine/UI/xrUICore` (и прежние). Старый `bin/.../xrUI.dll` (net990) перезапишется новым. Правки после первой сборки: (1) в `xrUI.vcxproj` и CMake остался `XRUICORE_EXPORTS` (скрипт менял макросы только в исходниках) → `XRUI_EXPORTS`, иначе весь модуль «несовместимое связывание dll»; (2) `xrTests` звал `ph::create_jolt_world`, `resolve_box`, `level_static_*` напрямую из static lib - теперь это `xrPhysics.dll`: семь объявлений в `jolt/JoltWorld.h`, `jolt/LevelStatic.h` получили `XRPHYSICS_API` (включён `xrPhysics.h`), у xrTests добавлена ссылка на xrPhysics. **Не сделано в F3 и переносится**: звук как модуль над фреймворком (xrEngine линкует xrSound напрямую и трогает ~30 его экспортов - `psSound*`, `DefaultSoundScene`, `sound_set_*_provider`, `CSound_params`; для переворота нужен ISound-API, отдельный шаг F3b); раскладка `xrSound/{core,output/miniaudio,output/null}` и `backend/null` у физики - вместе с F3b. **Сборка: всё решение** (из `bin` уходят `xrResources.dll`, `xrUICore.dll`).
+
+### net1168 — F2: xrAnimation, xrParticles, xrScriptEngine, xrMaterialSystem внутри xrEngine
+
+Шаг F2 `framework_plan.md` §4, скрипт `tools/restructure/f2_engine.py` (повторяемый, `--dry-run`). `Engine/xrAnimation` → `Engine/xrEngine/animation/`, `xrParticles` → `particles/`, `xrScriptEngine` → `script/`, `xrMaterialSystem` → `materials/` - одна DLL `xrEngine`. Четыре проекта сняты из `engine.sln` и из ссылок 11 проектов (рендеры, xrPhysics, xrUICore, xrAICore, xrGame, xrSound, xrTests); xrEngine получил ссылки на ozz и xrLuaFix, include ozz-animation и sse2neon; файлы модулей - `NotUsing` PCH (свои `stdafx.h`/`pch.hpp` в подкаталогах), вне unity. Экспорт: блоки `XRANIMATION_API`/`PARTICLES_API`/`XRSCRIPTENGINE_API`/`MTL_EXPORT_API` заменены на `#include "engine_api.h"` + `#define X ENGINE_API` (псевдонимы - чтобы не трогать сотни объявлений; снять позже одной заменой). **xrResources остаётся отдельной DLL до F3**: его линкует xrSound, а xrSound линкует xrEngine - слияние дало бы цикл; уйдёт, когда звук станет модулем над фреймворком. У xrSound снята ссылка на xrMaterialSystem (ни одного include - иначе цикл с xrEngine). `xrTests` ссылался на xrAnimation, но не на xrEngine - добавлена ссылка на xrEngine. `KinematicAnimatedDefs.h`, `KinematicsAddBoneTransform.hpp` → `api/render/` (их включают интерфейсы `Kinematics*.h`). Переписано 223 файла. `scan_includes`: восходящих 0; `modules.md` (37 проектов, 20 наших), `architecture-layers.svg` (27) перестроены. Пустые каталоги удалить руками: `src/Engine/{xrAnimation,xrParticles,xrScriptEngine,xrMaterialSystem}`; `_to_delete/net1168/`. Бэкапы `.bak_net1168`. **Сборка: всё решение** (в `bin` исчезают `xrAnimation.dll`, `xrParticles.dll`, `xrScriptEngine.dll`, `xrMaterialSystem.dll`).
+
+### net1167 — F1b: Include → xrEngine/api, xrNetServer → xrCore/net, xrServerEntities → xrGame/entities
+
+Второй шаг F1 (`framework_plan.md` §4), скрипт `tools/restructure/f1b_core.py` (повторяемый, `--dry-run`). Переносы: `Core/Include/xrAPI/xrAPI.h` → `Core/xrCore/xrAPI.h` (GEnv определён в `xrCore/xrAPI.cpp` - заголовок туда же); `Core/Include/{xrEngine,xrRender,editor}` → `Engine/xrEngine/api/{engine,render,editor}` (интерфейсы фреймворка); `Engine/xrNetServer` → `Core/xrCore/net/` целиком (он зависел только от xrCore: транспорт `transport/` + протокол `NET_*`; `XRNETSERVER_API` → `XRCORE_API`, макрос из `NET_Shared.h` убран, проект `xrNetServer` снят из `engine.sln` и ссылок xrEngine/xrGame; xrCore получил ссылки на GameNetworkingSockets и libprotobuf, `Ws2_32/Crypt32/Winmm/Iphlpapi.lib`, для файлов `net/` - `STEAMNETWORKINGSOCKETS_STATIC_LINK;_WINDOWS`, include GNS, `NotUsing` PCH, вне unity; `transport_gns.cpp` без /WX как было); `Game/xrServerEntities` → `Game/xrGame/entities/` (и раньше была папкой без проекта - 111 путей в `xrGame.vcxproj`); долг net1166: `xr_area.*`, `xr_area_query/raypick.cpp`, `xrXRC.*` из `xrCore/cdb` → `Engine/xrEngine/` (`XRCORE_API` → `ENGINE_API`, локальные include - на `Core/xrCore/cdb/...`; CObjectSpace рисует через `FactoryPtr<IObjectSpaceRender>` и пишет статистику в `IGameFont` - это уровень движка; `xrPhysics`, рендеры и xrGame ссылаются на xrEngine, им всё равно). Переписано 456 файлов. `scan_includes.py`: слои переразмечены по факту - рендеры (все `Engine/Render/*`) теперь в `framework` над `xrEngine` вместе с xrPhysics и xrUICore (они ссылаются на xrEngine проектом и включают `xr_area.h`/`xrXRC.h`; раньше включали только `Include/*`), `Engine/xrEngine/api` - свой «проект» интерфейсов в `subsystems` (как было `Include/*`), `Game/xrGame/entities` - в xrGame; восходящих **0**, `upward_baseline.json` пуст. `modules.md` (41 проект, 24 наших), `architecture-layers.svg` (31 проект) перестроены. Пустые каталоги удалить руками: `src/Core/Include`, `src/Engine/xrNetServer`, `src/Game/xrServerEntities` (плюс прежние `src/Core/xrCommon`, `src/Core/xrMiscMath`); `_to_delete/net1167/` - файлы проекта xrNetServer. Правки после первой сборки: (1) `xrCore.vcxproj/.filters` всё ещё компилировали `xr_area*`/`xrXRC*` - `move_src` переписал их пути в `..\..\Engine\xrEngine\...` раньше, чем скрипт их вычищал (отсюда «dllimport данные», переопределение `bDebug`, несовместимое связывание); сняты. (2) `ENGINE_API` в `xr_area.h`/`xrXRC.h` был не определён у рендеров (они не включают `Engine.h`) - макрос вынесен в `Engine/xrEngine/engine_api.h` (как `xrCore_api.h`), его включают `Engine.h` и оба заголовка. (3) В xrEngine `bDebug` - глобальная переменная (`defines.h`, в релизе макрос `0`), а в `xr_area_raypick.cpp` была функция `bDebug()` → переименована в `cdb_debug()`. (4) Рендеры (`xrRender_DG/GL/R4/Null`) не ссылались на xrEngine проектом (только на `Include/*`) - `xrXRC`/`CObjectSpace` не разрешались; добавлен `ProjectReference` на xrEngine (рендер - модуль над фреймворком, как и размечено в `scan_includes`). (5) OPCODE: `XRCORE_EXPORTS` в определениях (объекты входят в xrCore.dll; без него LNK4217 «символ импортирован»). Бэкапы `.bak_net1167`. **Сборка: всё решение.**
+
+### net1166 — F1a: xrCDB, xrMiscMath, Common, xrCommon внутри xrCore
+
+Первый шаг `framework_plan.md` §4 (F1 Core). Скрипт `tools/restructure/f1_core.py` (повторяемый, `--dry-run`; подменяет MOVES у `move_src.py` и дописывает проекты): `Core/xrCDB` → `Core/xrCore/cdb/`, `Core/xrMiscMath` → `Core/xrCore/math/` (слился с уже бывшим там `math/`: Noise, Random32, fast_lc16), `Core/Common` + `Core/xrCommon` → `Core/xrCore/common/`. Проекты `xrCDB`, `xrMiscMath`, `Common` сняты из `engine.sln` и из `ProjectReference` 15 проектов; их `.vcxproj/.filters/CMakeLists/pch` - в `_to_delete/net1166/`. `xrCore.vcxproj`: 73 файла в новых `ItemGroup` (cdb/math - `NotUsing` PCH, `IncludeInUnityFile=false`, `FloatingPointModel Precise` как было у xrCDB), фильтры `cdb/math/common`, ссылка на OPCODE, `OPCODE_STATIC`. **OPCODE - всегда static lib** (`Externals/OPCODE/OPCODE.vcxproj`: `ConfigurationType StaticLibrary`, `OPCODE_STATIC`, ссылка на xrCore снята) - иначе цикл xrCore ↔ OPCODE. Экспорт из xrCore того, что раньше линковалось статически: `XRCDB_API` → `XRCORE_API` (17 мест, определение макроса из `xrCDB.h` убрано); `Fmatrix` - `XRCORE_API` на 27 объявлениях членов, определённых в `math/matrix.cpp`; `Fquaternion::set(const Fmatrix&)`; свободные функции `math_funcs.h`, `_vector3d_ext.h`, `rsqrt/exact_normalize` в `_vector3d.h`; `_vector3<float>` - явная инстанциация класса `template struct XRCORE_API _vector3<float>;` в `math/vector.cpp` (прежние поимённые инстанциации сняты) и `extern template struct XRCORE_API _vector3<float>;` в `_vector3d.h` под `#ifndef XRCORE_EXPORTS`. `pch.hpp` xrMiscMath → `Core/xrCore/stdafx.h`. Переписано 425 файлов (`#include`, `.vcxproj`, `.sln`, CMake: `add_subdirectory(Core/xrCDB)` снят, в `xrCore/CMakeLists.txt` группы cdb/math и `OPCODE`). `scan_includes`: восходящих 2 (`cdb/xrXRC.cpp` → `Include/xrEngine/IGameFont`, `cdb/xr_area.h` → `Include/xrRender/FactoryPtr`) - долг xrCDB, был и раньше, теперь виден, т.к. xrCDB стал слоем platform; записан в `upward_baseline.json`, снимется в F2 (`xr_area*`/`xrXRC` - в xrEngine). `modules.md`, `architecture-layers.svg` перестроены (36 проектов). Пустые `src/Core/xrCommon` и `src/Core/xrMiscMath` удалить руками. Правка после первой сборки: `Externals/OPCODE/pch.hpp` включал `Core/Common/Common.hpp` (OPCODE не входил в обход `move_src.py`; теперь входит) - из-за него не собрались OPCODE и xrCore, остальные ошибки `xrCore.lib` - следствие. Бэкапы `.bak_net1166` (заголовки, `xrCore.vcxproj`, `engine.sln`, `OPCODE.vcxproj`). **Сборка: всё решение** (открыть `engine.sln` заново; при ошибках линковки по математике - смотреть список экспортов выше).
+
+### net1165 — Правило именования: xr* = проект = .dll/.exe, остальное - папки
+
+Решение пользователя 01.11: префикс `xr` носит только проект решения, собираемый в `.dll`/`.exe` своего имени; папки решения и подпапки внутри проекта - без префикса. Следствия в `framework_plan.md` §3: статических lib-проектов нет - транспорт сети становится `xrCore/net/` (вместо `xrNet`), серверные сущности - `xrGame/entities/` (сейчас `Game/xrServerEntities` - уже папка без проекта), Jolt - `xrPhysics/jolt/`; имена по файлу: `xrRender_Null` → `xrRenderNull`, `xrRender_DG` → `xrRender`. Итог §7: проектов ~30 → ~18, DLL 22 → 11. Схема `architecture-target.svg` перестроена. **Сборка: изменений нет.**
+
+### net1164 — Схема целевой архитектуры
+
+`doc/architecture-target.svg` (скрипт `tools/deps/render_target.py`, содержание - руками, по `framework_plan.md`): слои по вертикали (Apps·Tools·Tests / Game / Engine / Core / Externals), в слое модули по горизонтали с типом (exe/dll/lib) и подмодулями-каталогами, как они будут в папках решения и в `src/`. Зелёное - новое (`xrServer`, `xrFrame`, `xrNet`), лиловое - меняется (`xrCore`, `xrEngine`, `xrRender`, `xrSound`, `xrPhysics`, `xrUI`, `xrPreview`), стрелки `←` - откуда переезжает. **Сборка: изменений нет.**
+
+### net1163 — План фреймворка: один xrEngine, рендер DG+Null, консольный сервер, кадр без видеокарты
+
+Решение пользователя 01.11: свести `xrEngine`/`xrCore`/`xrAPI` к одному фреймворку над слоями; память, сеть, очереди - в нижние слои; 8 каталогов рендера - к DG и Null; звук и физика - один модуль с бэкендами; `xrUICore` → `xrUI`; Apps проще (Preview: модель → анимации → view); консольная версия для кадра по параметрам на сервере без видеокарты (как Godot `--headless`); сервер - консольное приложение. Написан `doc/framework_plan.md`: опись (файлы/строки по модулям, `GEnv`, `USE_OGL` 54 файла, `USE_DX11` 341 строка, `XR_RENDER_DG` 606), целевая картина (Core: `xrCore` + `cdb/math/common`, `Core/xrNet` - транспорт из `xrNetServer`; Engine: один `xrEngine` c `api/` из `Include/*`, ресурсами, материалами, анимацией, частицами, скриптами, протоколом игры; Render: `xrRender/{pipeline,dg,rhi}` + `xrRenderNull`; `xrSound/{core,output}`, `xrPhysics/backend/jolt`, `xrUI`), API встраивания `xrEngine/embed` (`xr::Engine::Create(EngineDesc)`, `LoadVisual/Play/Render/Tick`), консольный `Apps/xrServer` (SUBSYSTEM:CONSOLE, stdin/stdout, без SDL) и `Apps/xrFrame` (offscreen-кадр через software-устройство Diligent: WARP на Windows, lavapipe/SwiftShader на Linux; CLI и `--serve`), шаги F1–F8 с воротами и порядком относительно Vulkan V4/V6, риски, рекомендации (начать с F1 Core и F5 embed; GL снять сразу, R4 - конвейером, D3D11 - по V6). Ссылка из `architecture_plan.md` A.7. **Сборка: изменений нет.**
+
+### net1162 — Скрипт чистки репозитория
+
+`tools/cleanup/cleanup.py` (по просьбе 01.11 «подчистить устаревшие файлы и древние бэкапы»): по умолчанию отчёт (dry-run), `--apply` удаляет. Категории: `*.bak_netNNN` с номером < `--keep-from` (1100), `.bak` без номера, `.orig/.rej/.chk/.tmp/~`, `__pycache__`, пустые `src/utils` и `src/Layers`, мусор в корне (`_to_delete`, `_xrp_check`, `vg_test.obj`, `Externals/_to_delete*`); по ключам `--all-bak`, `--scratch` (`Claude outputs/`, `_tools/`), `--backup` (`_backup/vendored`; bundle не трогается никогда), `--vs`, `--intermediate`. Список - `tools/cleanup/last_cleanup.txt`. **Сборка: не требуется.**
+
+### net1161 — A6: дерево `src/` по папкам решения
+
+- **Первая сборка после переноса (01.11):** три промаха скрипта исправлены. (1) `utils/` мапился как префикс - 52 `#include "utils/…"` внутри xrGame (`utils/ini_id_loader.h`, `quadtree.h`, `date_time.h`, `Random.hpp`…) и `utils/ETools` стали `Tools/…` - возвращены (44 файла); (2) `Include=` со списком через `;` (`CopyFileToFolders` DXC и Agility SDK в `xr_3da.vcxproj`) склеивался в один путь - восстановлены оба списка; (3) `Externals/xrLuaFix/xrLuaFix.vcxproj` ссылался на `$(SolutionDir)\xrCore` - теперь `Core\xrCore`. `move_src.py` поправлен (DIR_ALIAS только на сам каталог, `;`-списки в атрибутах). Остальные строки лога - прежний шум (LIBCMT, импорт из xrMiscMath, pdb lzo/vorbis, `clean_ctx`, кодовая страница).
+
+- **Вторая сборка:** (4) `../xrEngine/…` в `xrGame/effects/SleepEffector.h` и `ui/ContextMenu.cpp` резолвились через include-каталог проекта, не от файла - заменены на `Engine/xrEngine/…`; (5) скрипт писал файлы с BOM, которого не было (декодер `utf-8-sig` принимает и файл без BOM) - MSVC стал читать их как UTF-8, и `¼`/`²` в строках шейдеров `dg_passes.cpp` дали C4566 под /WX (C2220). BOM снят в 1648 файлах по сверке с `git show HEAD:`; `move_src.py` - BOM сохраняется только там, где был.
+
+Решение пользователя 01.11: разложить `src/` как в `engine.sln` (папки и подпапки решения), Include - в `Core/Include`, `#include` переписать на новые пути, всё разом. Скрипт `tools/restructure/move_src.py` (повторяемый, `--dry-run`): 39 переносов, 1691 файл правок - 4219 `#include` (пути от `src` и `../`), 558 путей в `.vcxproj/.filters` (Import, ProjectReference, каталоги include, `Exists(...)`), 28 в `engine.sln`, 60 в CMake (`add_subdirectory`, `../`), 49 строк в `tools/deps/*.py`. Дерево: `Core/{xrCore,xrCDB,Common,xrCommon,Include,xrMiscMath}`, `Engine/{xrEngine,xrAnimation,xrMaterialSystem,xrNetServer,xrParticles,xrResources,xrScriptEngine,Physics/xrPhysics,Render/xrRender*,Sound/xrSound,UI/xrUICore}`, `Game/{xrGame,xrAICore,xrServerEntities}`, `Apps/{xr_3da,xrSdk,xrPreview,editors}`, `Tools/{xrAssets,xrAssetsBuild,xrCompress,xrLC_Light}`, `Tests/xrTests` (таблица - `architecture_plan.md` A6). Вручную: `scan_includes.py` (`project_of` по глубине 2/3, LAYERS; бэкап `.bak_net1161`), `tools/ci/gates.py`, `run_checks.py`, `.github/workflows/checks.yml`, `Externals/OPCODE` (`pch.hpp`, `OPC_TreeBuilders.h`, `OPCODE.vcxproj` - include и ссылка на xrCore), `README.md`. Проверки: `scan_includes` - 40 проектов, восходящих 0, непривязанных 0; `modules.md` и `architecture-layers.svg` перестроены; `gates.py` - только прежние 2 отказа `db_actor` по скриптам. Пустые `src/utils` и `src/Layers` удалить руками (у среды нет прав на удаление). `.bak_*` переехали вместе с каталогами. **Сборка: всё решение** (открыть `engine.sln` заново; `.vs` и `build/intermediate` можно снести).
+
 ### net1160 — Vulkan против D3D12: парный замер (паритет по скорости)
 
 Прогон 01.11 11:13, `-r_api d3d12`, то же место и настройки, без валидации: **12–14 fps**, кадр 67–86 мс среднее - то же, что Vulkan (13–13,5 fps, net1159). Оба упираются в GPU (`rp_sync` 23–24 мс).

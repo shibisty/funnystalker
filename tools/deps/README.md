@@ -66,3 +66,12 @@ off for the libraries under test).
 - MSBuild unescapes `%XX` when XX are two hex digits: `%DEPS_DIR%` becomes
   `ÞPS_DIR%` (`%DE` = 0xDE). Name variables so the character after `%` is not
   a hex digit — that is why they are `GUARD_*`, not `DEPS_*`.
+
+## game_layers.py (net1179, G1a)
+
+Граница «механизм / домен» внутри `xrGame` (план `doc/game_plan.md`). `python3 tools/deps/game_layers.py` - отчёт
+`out/game_layers.md` (швы MECH→DOMAIN по целям, парам каталогов, файлам); `--check` - новые швы валят сборку (зовётся из
+`scan_includes.py --check`); `--write-baseline` - зафиксировать снятые швы в `game_layers_baseline.json`. Разметка
+каталогов - списки `MECH`, `MECH_FILES`, `MECH_DIR_FILES`, `FILE_OVERRIDE` в самом скрипте. `g1_scope.py <каталоги>` -
+замкнутость набора каталогов (что он включает из остатка xrGame).
+

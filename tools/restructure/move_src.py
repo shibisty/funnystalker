@@ -69,9 +69,10 @@ def map_rel(rel):
     for old, new in MOVES:
         if rel == old or rel.startswith(old + '/'):
             return new + rel[len(old):]
+    # net1161b: только сам каталог (add_subdirectory, слои) - не префикс: utils/ есть и внутри проектов (xrGame/utils)
     for old, new in DIR_ALIAS.items():
-        if rel == old or rel.startswith(old + '/'):
-            return new + rel[len(old):]
+        if rel == old:
+            return new
     return None
 
 def map_abs(path):
@@ -141,6 +142,10 @@ def rewrite_token(tok, old_dir, new_dir, stats):
     if ':' in tn:
         return tok
     absold = norm(os.path.normpath(os.path.join(old_dir, tn)))
+    # net1170: голое имя без разделителей (nvsdk_ngx_d.lib, Version.lib в AdditionalDependencies) - не путь, если
+    # такого файла нет рядом с проектом
+    if '/' not in tn and '\\' not in tn and (not os.path.exists(absold) or '$(' in tn):
+        return tok
     srcn = norm(SRC)
     if not (absold == srcn or absold.startswith(srcn + '/')) and not absold.startswith(norm(ROOT) + '/'):
         return tok
@@ -162,7 +167,9 @@ def rewrite_token(tok, old_dir, new_dir, stats):
 
 def rewrite_msbuild(text, old_dir, new_dir, stats):
     def attr(m):
-        return m.group(1) + rewrite_token(m.group(2), old_dir, new_dir, stats) + m.group(3)
+        # net1161b: в Include= бывает список через ';' (CopyFileToFolders)
+        items = [rewrite_token(i, old_dir, new_dir, stats) for i in m.group(2).split(';')]
+        return m.group(1) + ';'.join(items) + m.group(3)
     text = ATTR_RE.sub(attr, text)
     text = EXISTS_RE.sub(attr, text)
     def lst(m):
@@ -245,7 +252,7 @@ def iter_files():
                     ext = '.vcxproj'
                 if ext in TEXT_EXT or fn == 'CMakeLists.txt':
                     yield os.path.join(dp, fn)
-    extra = [os.path.join(ROOT, 'Externals', 'xrLuaFix')]
+    extra = [os.path.join(ROOT, 'Externals', 'xrLuaFix'), os.path.join(ROOT, 'Externals', 'OPCODE')]  # net1166: OPCODE тоже включает Core/
     for base in extra:
         for dp, dns, fns in os.walk(base):
             for fn in fns:
@@ -259,7 +266,14 @@ def iter_files():
 def read(p):
     with io.open(p, 'rb') as f:
         data = f.read()
-    for enc in ('utf-8-sig', 'utf-8', 'cp1251'):
+    # net1161b: BOM - только если он был (utf-8-sig декодирует и файл без BOM, и запись добавляла BOM в 1648 файлов:
+    # MSVC начинал читать их как UTF-8 и ронял сборку на ¼/² в строках шейдеров - C4566 под /WX)
+    if data.startswith(b'\xef\xbb\xbf'):
+        try:
+            return data.decode('utf-8-sig'), 'utf-8-sig'
+        except UnicodeDecodeError:
+            return None, None
+    for enc in ('utf-8', 'cp1251'):
         try:
             return data.decode(enc), enc
         except UnicodeDecodeError:

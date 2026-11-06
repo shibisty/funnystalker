@@ -1,0 +1,271 @@
+правка src/Engine/xrAnimation/xrAnimation.h
+правка src/Engine/xrParticles/psystem.h
+правка src/Engine/xrScriptEngine/xrScriptEngine.hpp
+правка src/Engine/xrMaterialSystem/GameMtlLib.h
+в _to_delete: src/Engine/xrEngine/animation/xrAnimation.vcxproj
+в _to_delete: src/Engine/xrEngine/animation/xrAnimation.vcxproj.filters
+в _to_delete: src/Engine/xrEngine/animation/CMakeLists.txt
+в _to_delete: src/Engine/xrEngine/animation/stdafx.cpp
+в _to_delete: src/Engine/xrEngine/particles/xrParticles.vcxproj
+в _to_delete: src/Engine/xrEngine/particles/xrParticles.vcxproj.filters
+в _to_delete: src/Engine/xrEngine/particles/CMakeLists.txt
+в _to_delete: src/Engine/xrEngine/particles/stdafx.cpp
+в _to_delete: src/Engine/xrEngine/particles/xrParticlesB.bpf
+в _to_delete: src/Engine/xrEngine/particles/xrParticlesB.bpr
+в _to_delete: src/Engine/xrEngine/script/xrScriptEngine.vcxproj
+в _to_delete: src/Engine/xrEngine/script/xrScriptEngine.vcxproj.filters
+в _to_delete: src/Engine/xrEngine/script/CMakeLists.txt
+в _to_delete: src/Engine/xrEngine/script/pch.cpp
+в _to_delete: src/Engine/xrEngine/materials/xrMaterialSystem.vcxproj
+в _to_delete: src/Engine/xrEngine/materials/xrMaterialSystem.vcxproj.filters
+в _to_delete: src/Engine/xrEngine/materials/CMakeLists.txt
+в _to_delete: src/Engine/xrEngine/materials/stdafx.cpp
+правка src/Engine/xrEngine/xrEngine.vcxproj
+правка src/Engine/xrEngine/xrEngine.vcxproj.filters
+правка src/Engine/Physics/xrPhysics/xrPhysics.vcxproj
+правка src/Engine/Render/xrRenderNull/xrRender_Null.vcxproj
+правка src/Engine/Render/xrRenderPC_DG/xrRender_DG.vcxproj
+правка src/Engine/Render/xrRenderPC_GL/xrRender_GL.vcxproj
+правка src/Engine/Render/xrRenderPC_R4/xrRender_R4.vcxproj
+правка src/Engine/Sound/xrSound/xrSound.vcxproj
+правка src/Engine/UI/xrUICore/xrUICore.vcxproj
+правка src/Game/xrAICore/xrAICore.vcxproj
+правка src/Game/xrGame/xrGame.vcxproj
+правка src/Tests/xrTests/xrTests.vcxproj
+правка src/Tests/xrTests/xrTests.vcxproj
+правка src/engine.sln
+правка src/Engine/xrEngine/CMakeLists.txt
+правка src/Engine/Physics/xrPhysics/CMakeLists.txt
+правка src/Engine/Render/xrRenderNull/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_DG/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_GL/CMakeLists.txt
+правка src/Engine/Render/xrRenderPC_R4/CMakeLists.txt
+правка src/Engine/Sound/xrSound/CMakeLists.txt
+правка src/Engine/UI/xrUICore/CMakeLists.txt
+правка src/Game/xrAICore/CMakeLists.txt
+правка src/Game/xrGame/CMakeLists.txt
+
+переписаны:
+src/CMakeLists.txt
+src/engine.sln
+src/Engine/Physics/xrPhysics/PHJoltProbe.cpp
+src/Engine/Physics/xrPhysics/PHJoltShell.cpp
+src/Engine/Physics/xrPhysics/PHJoltWorld.cpp
+src/Engine/Physics/xrPhysics/PHScriptCall.h
+src/Engine/Physics/xrPhysics/PHSimpleCalls.h
+src/Engine/Physics/xrPhysics/PHSimpleCallsScript.cpp
+src/Engine/Physics/xrPhysics/PHStaticGeomShell.cpp
+src/Engine/Physics/xrPhysics/PHWorld.h
+src/Engine/Physics/xrPhysics/PHWorldScript.cpp
+src/Engine/Physics/xrPhysics/PhysicsShell.h
+src/Engine/Physics/xrPhysics/PhysicsShellScript.cpp
+src/Engine/Physics/xrPhysics/StdAfx.h
+src/Engine/Physics/xrPhysics/xrPhysics.vcxproj
+src/Engine/Render/xrRender/D3DXRenderBase.cpp
+src/Engine/Render/xrRender/DetailManager.cpp
+src/Engine/Render/xrRender/DetailManager_Decompress.cpp
+src/Engine/Render/xrRender/ModelPool.cpp
+src/Engine/Render/xrRender/ParticleGroup.cpp
+src/Engine/Render/xrRender/ResourceManager.h
+src/Engine/Render/xrRender/ResourceManager_Scripting.cpp
+src/Engine/Render/xrRender/SkeletonAnimated.h
+src/Engine/Render/xrRender/SkeletonCustom.h
+src/Engine/Render/xrRender/xrRender_console.cpp
+src/Engine/Render/xrRenderDX11/dx11ResourceManager_Scripting.cpp
+src/Engine/Render/xrRenderGL/glResourceManager_Scripting.cpp
+src/Engine/Render/xrRenderNull/NullModels.h
+src/Engine/Render/xrRenderNull/xrRender_Null.cpp
+src/Engine/Render/xrRenderNull/xrRender_Null.vcxproj
+src/Engine/Render/xrRenderPC_DG/xrRender_DG.vcxproj
+src/Engine/Render/xrRenderPC_GL/stdafx.h
+src/Engine/Render/xrRenderPC_GL/xrRender_GL.vcxproj
+src/Engine/Render/xrRenderPC_R4/r4_rendertarget_phase_combine.cpp
+src/Engine/Render/xrRenderPC_R4/stdafx.h
+src/Engine/Render/xrRenderPC_R4/xrRender_R4.vcxproj
+src/Engine/Render/xrRender_R2/r2.cpp
+src/Engine/Sound/xrSound/xrSound.vcxproj
+src/Engine/UI/xrUICore/ui_export_script.cpp
+src/Engine/UI/xrUICore/xrUICore.vcxproj
+src/Engine/UI/xrUICore/Callbacks/callback_info.h
+src/Engine/UI/xrUICore/Windows/UIWindow.h
+src/Engine/xrAnimation/AnimationChannels.h
+src/Engine/xrAnimation/AnimationKeyCalculate.h
+src/Engine/xrAnimation/OzzMotions.h
+src/Engine/xrAnimation/SkeletonAnimated.h
+src/Engine/xrAnimation/SkeletonPose.h
+src/Engine/xrAnimation/xrAnimation.vcxproj
+src/Engine/xrAnimation/xrAnimation.vcxproj.filters
+src/Engine/xrEngine/device.cpp
+src/Engine/xrEngine/device.h
+src/Engine/xrEngine/EngineAPI.cpp
+src/Engine/xrEngine/IGame_Level.cpp
+src/Engine/xrEngine/IGame_Persistent.cpp
+src/Engine/xrEngine/key_binding_registrator_script.cpp
+src/Engine/xrEngine/LightAnimLibrary.cpp
+src/Engine/xrEngine/xrEngine.vcxproj
+src/Engine/xrEngine/xr_efflensflare.cpp
+src/Engine/xrEngine/XR_IOConsole_script.cpp
+src/Engine/xrEngine/xr_level_controller.h
+src/Engine/xrEngine/x_ray.cpp
+src/Engine/xrEngine/api/render/Kinematics.h
+src/Engine/xrEngine/api/render/KinematicsAnimated.h
+src/Engine/xrMaterialSystem/xrMaterialSystem.vcxproj
+src/Engine/xrMaterialSystem/xrMaterialSystem.vcxproj.filters
+src/Engine/xrParticles/xrParticles.vcxproj
+src/Engine/xrParticles/xrParticles.vcxproj.filters
+src/Engine/xrScriptEngine/xrScriptEngine.vcxproj
+src/Engine/xrScriptEngine/xrScriptEngine.vcxproj.filters
+src/Game/xrAICore/xrAICore.vcxproj
+src/Game/xrAICore/Components/script_world_property_script.cpp
+src/Game/xrAICore/Components/script_world_state_script.cpp
+src/Game/xrAICore/Navigation/game_graph.h
+src/Game/xrAICore/Navigation/game_graph_script.cpp
+src/Game/xrAICore/Navigation/graph_engine_space.h
+src/Game/xrAICore/Navigation/PatrolPath/patrol_path_params.cpp
+src/Game/xrAICore/Navigation/PatrolPath/patrol_path_params.h
+src/Game/xrAICore/Navigation/PatrolPath/patrol_path_params_script.cpp
+src/Game/xrGame/StdAfx.h
+src/Game/xrGame/xrGame.vcxproj
+src/Game/xrGame/actor/Actor.cpp
+src/Game/xrGame/actor/ActorCondition.cpp
+src/Game/xrGame/actor/ActorVehicle.cpp
+src/Game/xrGame/actor/actor_communication.cpp
+src/Game/xrGame/actor/Actor_Feel.cpp
+src/Game/xrGame/actor/player_db_actor.cpp
+src/Game/xrGame/ai/ai_space.cpp
+src/Game/xrGame/ai/components/material_manager.h
+src/Game/xrGame/ai/cover/smart_cover_action.h
+src/Game/xrGame/ai/cover/smart_cover_description.cpp
+src/Game/xrGame/ai/cover/smart_cover_detail.h
+src/Game/xrGame/ai/cover/smart_cover_loophole.h
+src/Game/xrGame/ai/cover/smart_cover_transition.cpp
+src/Game/xrGame/ai/crow/ai_crow.cpp
+src/Game/xrGame/ai/decision/script_action_wrapper.cpp
+src/Game/xrGame/ai/decision/script_property_evaluator_wrapper.cpp
+src/Game/xrGame/ai/doors/doors_door.cpp
+src/Game/xrGame/ai/eval/ef_storage_script.cpp
+src/Game/xrGame/ai/memory/enemy_manager.h
+src/Game/xrGame/ai/memory/hit_memory_manager.cpp
+src/Game/xrGame/ai/memory/visual_memory_manager.cpp
+src/Game/xrGame/ai/monsters/basemonster/base_monster.cpp
+src/Game/xrGame/ai/monsters/basemonster/base_monster_feel.cpp
+src/Game/xrGame/ai/movement/patrol_path_manager.cpp
+src/Game/xrGame/ai/movement/patrol_path_manager.h
+src/Game/xrGame/ai/sound/sound_player.cpp
+src/Game/xrGame/ai/stalker/ai_stalker.cpp
+src/Game/xrGame/ai/stalker/ai_stalker_script_entity.cpp
+src/Game/xrGame/ai/stalker/smart_cover_planner_target_selector.h
+src/Game/xrGame/ai/stalker/stalker_animation_manager_update.cpp
+src/Game/xrGame/ai/stalker/stalker_animation_script.cpp
+src/Game/xrGame/ai/stalker/stalker_movement_manager_smart_cover_loopholes.cpp
+src/Game/xrGame/ai/trader/ai_trader.cpp
+src/Game/xrGame/ai/trader/trader_animation.cpp
+src/Game/xrGame/alife/alife_simulator.cpp
+src/Game/xrGame/alife/alife_simulator_script.cpp
+src/Game/xrGame/console/console_commands.cpp
+src/Game/xrGame/effects/ActorEffector_script.cpp
+src/Game/xrGame/effects/event_particles.cpp
+src/Game/xrGame/effects/world_fire.cpp
+src/Game/xrGame/entities/object_factory_script.cpp
+src/Game/xrGame/entities/object_item_script.cpp
+src/Game/xrGame/entities/object_item_script.h
+src/Game/xrGame/entities/pch_script.h
+src/Game/xrGame/entities/script_ini_file.cpp
+src/Game/xrGame/entities/script_ini_file_script.cpp
+src/Game/xrGame/entities/script_properties_list_helper_script.cpp
+src/Game/xrGame/entities/xrServer_Objects_ALife.cpp
+src/Game/xrGame/entities/xrServer_Objects_Alife_Smartcovers.cpp
+src/Game/xrGame/entities/xrServer_script_macroses.h
+src/Game/xrGame/game/game_base.cpp
+src/Game/xrGame/game/game_cl_base.cpp
+src/Game/xrGame/game/game_sv_base.cpp
+src/Game/xrGame/gameplay/InfoPortion.cpp
+src/Game/xrGame/gameplay/dialogs/PhraseDialog.cpp
+src/Game/xrGame/gameplay/dialogs/PhraseDialogManager.cpp
+src/Game/xrGame/gameplay/dialogs/PhraseScript.cpp
+src/Game/xrGame/gameplay/map/map_manager.cpp
+src/Game/xrGame/gameplay/relations/relation_registry.cpp
+src/Game/xrGame/gameplay/tasks/GameTask.cpp
+src/Game/xrGame/gameplay/tasks/GameTask.h
+src/Game/xrGame/ik/ik_foot_collider.cpp
+src/Game/xrGame/inventory/Inventory.cpp
+src/Game/xrGame/inventory/InventoryOwner.cpp
+src/Game/xrGame/inventory/InventoryOwner.h
+src/Game/xrGame/inventory/inventory_owner_info.cpp
+src/Game/xrGame/inventory/upgrades/inventory_upgrade.cpp
+src/Game/xrGame/inventory/upgrades/inventory_upgrade.h
+src/Game/xrGame/inventory/upgrades/inventory_upgrade_property.cpp
+src/Game/xrGame/items/explosives/Explosive.cpp
+src/Game/xrGame/items/explosives/wallmark_manager.cpp
+src/Game/xrGame/items/pda/PDA.cpp
+src/Game/xrGame/items/weapons/CustomRocket.cpp
+src/Game/xrGame/items/weapons/WeaponAmmo.cpp
+src/Game/xrGame/items/weapons/WeaponKnife.cpp
+src/Game/xrGame/items/weapons/WeaponMagazined.cpp
+src/Game/xrGame/items/weapons/ballistics/Level_bullet_manager_firetrace.cpp
+src/Game/xrGame/level/client_spawn_manager.cpp
+src/Game/xrGame/level/client_spawn_manager.h
+src/Game/xrGame/level/GamePersistent.cpp
+src/Game/xrGame/level/Level.cpp
+src/Game/xrGame/level/Level_input.cpp
+src/Game/xrGame/level/level_script.cpp
+src/Game/xrGame/level/network/Level_load.cpp
+src/Game/xrGame/level/network/Level_network.cpp
+src/Game/xrGame/mp/server/pda.cpp
+src/Game/xrGame/mp/server/present.cpp
+src/Game/xrGame/mp/server/upgrade.cpp
+src/Game/xrGame/objects/HangingLamp.cpp
+src/Game/xrGame/objects/InventoryBox.cpp
+src/Game/xrGame/objects/base/entity_alive.cpp
+src/Game/xrGame/objects/base/GameObject.cpp
+src/Game/xrGame/objects/base/GameObject.h
+src/Game/xrGame/objects/physics/animation_script_callback.cpp
+src/Game/xrGame/objects/physics/ClimableObject.cpp
+src/Game/xrGame/objects/physics/DestroyablePhysicsObject.cpp
+src/Game/xrGame/objects/physics/PhysicsShellHolder.cpp
+src/Game/xrGame/physics/PHSoundPlayer.h
+src/Game/xrGame/physics/physics_game.cpp
+src/Game/xrGame/physics/character/PHMovementControl.cpp
+src/Game/xrGame/script/base_client_classes_wrappers.h
+src/Game/xrGame/script/script_sound.cpp
+src/Game/xrGame/script/actions/script_sound_action.cpp
+src/Game/xrGame/script/entities/script_binder.cpp
+src/Game/xrGame/script/entities/script_entity.cpp
+src/Game/xrGame/script/game_object/script_game_object.cpp
+src/Game/xrGame/script/game_object/script_game_object.h
+src/Game/xrGame/script/game_object/script_game_object2.cpp
+src/Game/xrGame/script/game_object/script_game_object3.cpp
+src/Game/xrGame/script/game_object/script_game_object_impl.h
+src/Game/xrGame/script/game_object/script_game_object_inventory_owner.cpp
+src/Game/xrGame/script/game_object/script_game_object_script2.cpp
+src/Game/xrGame/script/game_object/script_game_object_smart_covers.cpp
+src/Game/xrGame/script/game_object/script_game_object_use.cpp
+src/Game/xrGame/trade/trade.cpp
+src/Game/xrGame/trade/trade2.cpp
+src/Game/xrGame/ui/FactionState.cpp
+src/Game/xrGame/ui/FractionState.cpp
+src/Game/xrGame/ui/HUDTarget.cpp
+src/Game/xrGame/ui/rml_game.cpp
+src/Game/xrGame/ui/UIAchievements.cpp
+src/Game/xrGame/ui/UIActorMenuTrade.cpp
+src/Game/xrGame/ui/UIActorMenu_script.cpp
+src/Game/xrGame/ui/UIFactionWarWnd.cpp
+src/Game/xrGame/ui/UIGameTutorial.cpp
+src/Game/xrGame/ui/UIGameTutorial.h
+src/Game/xrGame/ui/UIGameTutorialSimpleItem.cpp
+src/Game/xrGame/ui/UIInventoryUpgradeWnd.cpp
+src/Game/xrGame/ui/UIInventoryUtilities.cpp
+src/Game/xrGame/ui/UIRankingWnd.cpp
+src/Game/xrGame/ui/UIScriptWnd.h
+src/Game/xrGame/ui/UIWpnParams.cpp
+src/Game/xrGame/utils/mixed_delegate.h
+src/Game/xrGame/vehicles/car/Car.cpp
+src/Game/xrGame/vehicles/heli/Helicopter.cpp
+src/Game/xrGame/vehicles/heli/Helicopter2.cpp
+src/Game/xrGame/vehicles/heli/HelicopterMovementManager.cpp
+src/Game/xrGame/zones/script_zone.cpp
+src/Game/xrGame/zones/script_zone.h
+src/Game/xrGame/zones/space_restrictor.cpp
+src/Tests/xrTests/test_skeleton.cpp
+src/Tests/xrTests/xrTests.vcxproj
+tools/deps/scan_includes.py

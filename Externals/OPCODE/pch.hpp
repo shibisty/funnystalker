@@ -1,6 +1,6 @@
 #pragma once
 
 #include <algorithm>
-#include "Common/Common.hpp"
-#include "xrCore/xrCore.h"
+#include "Core/xrCore/common/Common.hpp"
+#include "Core/xrCore/xrCore.h"
 #include "Opcode.h"

@@ -49,6 +49,14 @@ xrEngine.exe -cop -nosplash -fsltx fsgame_client.ltx -start client(127.0.0.1)
 
 # Сервер без окна и звука (ИИ и A-Life работают, кадр не рисуется)
 xrEngine.exe -cop -headless -nosound -i -start server(all/single/alife/listen) client(localhost)
+xrServer.exe -cop -start server(all/single/alife/listen) client(localhost)     # net1172: то же, консольное приложение
+
+# Кадр без экрана (net1173): уровень, точка, поворот (град.), прогрев 60 кадров, PNG по пути (без --out - jpeg в $screenshots$)
+xrFrame.exe -cop --level zaton --pos 10,2,-30 --hpb 90,0,0 --fov 75 --frames 60 --size 1280x720 --out C:\tmp\zaton_01.png
+xrFrame.exe -cop --level zaton --software --api d3d12 --out z   # программный адаптер (WARP) - без видеокарты
+xrFrame.exe -cop --level zaton --npc sim_default_stalker_0 --anim idle_0_idle_0 --dist 3 --out C:\tmp\npc.png   # net1174: модель с анимацией перед камерой, без HUD (--hud оставляет)
+xrFrame.exe -cop --level zaton --visual actors\stalker_neutral\stalker_neutral_2 --anim idle_0_idle_0 --out C:\tmp\model.png   # net1176: сырой .ogf на подставке-секции (--npc; по умолчанию сталкер), .omf - по ссылкам из .ogf
+xrFrame.exe -cop --level zaton --serve --out C:\tmp\first.png   # net1177: после кадра ждёт строк stdin: `frame --pos 10,2,-30 --hpb 90,0,0 --out C:\tmp\2.png`, `frame --visual ... --anim ... --out ...`, `frame quit`; ответ `* xrFrame: done <файл>` / `* xrFrame: ready`
 
 # Загрузить сейв
 xrEngine.exe -cop -start server(<сейв>/single/alife/load) client(localhost)
@@ -84,6 +92,9 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 
 | Ключ | Что делает |
 |---|---|
+| `-hidden` | net1173 (F5.2): окно создаётся, но не показывается; кадр рисуется как у клиента (в отличие от `-headless`, где рендера нет). Для `xrFrame.exe` и будущего Preview; активность держится всегда (`rsAlwaysActive`), иначе без фокуса кадры пропускались бы. |
+| `-dg_software` | net1173 (F5.2): рендер DG берёт программный адаптер Diligent (WARP на Windows; на Linux - lavapipe, если установлен ICD) - кадр на машине без видеокарты, медленно (секунды на кадр). Нет такого адаптера - предупреждение и обычный выбор. |
+| `-console_stdio` | net1172 (F5.1): консоль движка - в стандартные потоки процесса: лог в `stdout`, команды консоли строками из `stdin`, Ctrl+C или закрытие `stdin` - `quit`. Для консольного приложения `xrServer.exe` ставится само (вместе с `-headless -rnull -nosound -i -noui_rml`); у `xr_3da` можно добавить руками к `-headless`. |
 | `-headless` | Бесголовый процесс (net142): полный одиночный сервер с A-Life и ИИ, но кадр не рисуется, окно не показывается, консоль текстовая. Рендер — null (`xrRender_Null`, net366): без устройства, без окна, модели на ЦП; настоящий — по `-rgpu`. Все объекты обновляются каждый кадр, не «вороной» (net150). Звук и ввод выключают `-nosound` и `-i`. |
 | `-rgpu` | Только с `-headless`/`-dedicated` (net366): настоящий рендер вместо null — первый режим первого модуля (Windows — `renderer_r2` модуля R4, Linux — GL) как загрузчик моделей, с устройством и скрытым окном (net357). Для сравнения с null. |
 | `-rnull` | С net366 не нужен (null у сервера по умолчанию), принимается без действия. Было (net359): null-рендер (`xrRender_Null`) — без устройства D3D/GL и геометрии уровня; модели и скелеты на ЦП. Проверка железа R4/GL не выполняется. Окна нет (видео SDL на драйвере `dummy`, net363). Клиенту недоступен. |

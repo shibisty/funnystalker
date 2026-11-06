@@ -1,0 +1,16 @@
+#pragma once
+#include "Engine/UI/xrUI/XML/UIXmlInitBase.h"
+
+class CUIDragDropList;
+class CUISleepStatic;
+
+class CUIXmlInit : public CUIXmlInitBase
+{
+public:
+    CUIXmlInit();
+    virtual ~CUIXmlInit();
+
+    static bool InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUIDragDropListEx* pWnd);
+    static bool InitSleepStatic(CUIXml& xml_doc, LPCSTR path, int index, CUISleepStatic* pWnd);
+    static bool InitHintWindow(CUIXml& xml_doc, LPCSTR path, int index, UIHintWindow* pWnd);
+};

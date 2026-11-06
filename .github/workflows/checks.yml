@@ -84,7 +84,7 @@ jobs:
       # net185 (R0): новый код - целиком и обязательно.
       - name: Check formatting of new code (mp, xrTests)
         run: |
-          find src/xrGame/mp src/xrTests -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' -o -name '*.inl' \) -print0 |
+          find src/Game/xrGame/mp src/Tests/xrTests -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' -o -name '*.inl' \) -print0 |
             xargs -0 -r clang-format-${{ env.LLVM_VERSION }} --dry-run --Werror
 
       # Остальное - только изменённые строки. Пока код до рефакторинга не

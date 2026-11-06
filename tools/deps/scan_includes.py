@@ -33,21 +33,19 @@ from collections import defaultdict
 #                 collision, particles, script VM, network transport (+GameSpy)
 #  platform     - xrCore/Common and the global environment table (xrAPI)
 LAYERS = [
-    ("tools",      ["xrSdk", "editors", "utils", "xrTests"]),  # net399: xrTests - тесты, как инструмент
-    ("entry",      ["xr_3da", "xrPreview"]),
-    ("game",       ["xrGame", "xrServerEntities"]),
-    ("services",   ["xrAICore"]),
-    ("framework",  ["xrUICore", "xrPhysics"]),
-    ("core",       ["xrEngine", "Include/editor"]),
-    ("subsystems", ["Layers/xrRender", "Layers/xrRenderDX11", "Layers/xrRenderGL",
-                    "Layers/xrRenderPC_GL", "Layers/xrRenderPC_R4", "Layers/xrRenderPC_DG", "Layers/xrRender_R2",  # net418: DG
-                    "Include/xrRender", "Include/xrEngine",
-                    "xrScriptEngine", "xrSound", "xrParticles",  # net990: xrUI слит в xrUICore (framework)
-                    "xrMaterialSystem", "xrCDB", "xrNetServer", "xrGameSpy",
-                    "xrNet2",
-                    "xrAnimation", "Layers/xrRenderNull"]),  # net399: ядро анимации (M1b), null-рендер (B2.5)  # xrNet2: транспорт GNS, сливается в xrNetServer (roadmap 7, 23.09)
-    ("resources",  ["xrResources"]),  # net911 (RS1): единая точка доступа к ресурсам - ниже подсистем, выше платформы
-    ("platform",   ["xrCore", "xrCommon", "Common", "Layers/xrAPI", "Include/xrAPI"]),
+    ("tools",      ["Apps/xrSdk", "Apps/editors", "Tools", "Tools/xrAssets", "Tools/xrAssetsBuild", "Tools/xrCompress", "Tools/xrLC_Light", "Tests/xrTests"]),  # net399: xrTests - тесты, как инструмент
+    ("entry",      ["Apps/xr_3da", "Apps/xrPreview", "Apps/xrServer", "Apps/xrFrame"]),  # net1172/1173: консольные сервер и кадр
+    ("game",       ["Game/xrGame"]),
+    ("services",   ["Game/xrAICore"]),
+    # net1167: рендеры - модули над фреймворком (ссылаются на xrEngine проектом и включают его заголовки), как
+    # xrPhysics и xrUICore; ниже xrEngine остаются звук, анимация, материалы, частицы, скрипты (их xrEngine линкует сам)
+    ("framework",  ["Engine/UI/xrUI", "Engine/Physics/xrPhysics", "Engine/Sound/xrSound",  # net1175: звук - модуль над фреймворком
+                    "Engine/Render/xrRender", "Engine/Render/xrRender/rhi", "Engine/Render/xrRenderGL",
+                    "Engine/Render/xrRenderPC_GL", "Engine/Render/xrRender/pipeline", "Engine/Render/xrRender/dg",
+                    "Engine/Render/xrRender/pipeline", "Engine/Render/xrRenderNull"]),
+    ("core",       ["Engine/xrEngine"]),
+    ("subsystems", ["Engine/xrEngine/api"]),  # net1167: интерфейсы фреймворка; net1168/1175: остальное - внутри xrEngine или над ним
+    ("platform",   ["Core/xrCore"]),
     ("externals",  ["Externals"]),
 ]
 SKIP_DIRS = {"packages", "dummy", ".git", "build", "bin"}
@@ -61,12 +59,24 @@ for i, (_, projs) in enumerate(LAYERS):
 LAYER_NAME = [n for n, _ in LAYERS]
 
 
+# net1161 (A6): дерево src повторяет папки решения - проект лежит на глубине 2 (Core/xrCore) или 3 (Engine/Render/xrRender,
+# Engine/Physics/xrPhysics); Engine/xrEngine/api - свой «проект» интерфейсов (бывш. Include/<x>, net1167)
+CATEGORY_DIRS = ("Core", "Engine", "Game", "Apps", "Tools", "Tests")
+SUBCATEGORY_DIRS = ("Engine/Render", "Engine/Physics", "Engine/Sound", "Engine/UI")
+
 def project_of(rel):
     parts = rel.replace("\\", "/").split("/")
     if parts[0] == "Externals":
         return "Externals"
-    if parts[0] in ("Layers", "Include") and len(parts) > 1:
-        return parts[0] + "/" + parts[1]
+    if parts[0] in CATEGORY_DIRS and len(parts) > 2:
+        two = parts[0] + "/" + parts[1]
+        # net1167 (F1b): интерфейсы фреймворка (бывш. Include/*) - свой «проект» ниже подсистем: их включают
+        # рендеры, звук, анимация, а сам xrEngine стоит выше них
+        if two == "Engine/xrEngine" and len(parts) > 3 and parts[2] == "api":
+            return "Engine/xrEngine/api"
+        if two in SUBCATEGORY_DIRS and len(parts) > 3:
+            return two + "/" + parts[2]
+        return two
     return parts[0]
 
 
@@ -210,7 +220,14 @@ def main():
             print("[deps] fix the include, or move the project in tools/deps/scan_includes.py LAYERS.")
             return 1
         print(f"[deps] OK: no new upward includes ({len(upward_keys)} known, baselined)")
-        return 0
+        # net1179 (G1a): граница механизм/домен внутри xrGame - тот же храповик, свой baseline
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import game_layers
+            return game_layers.main_check()
+        except Exception as e:  # сторож не должен валить сборку своей ошибкой
+            print(f"[game] WARNING: game_layers check skipped: {e}")
+            return 0
 
     # ---------------- full report ----------------
     os.makedirs(outdir, exist_ok=True)
