@@ -3,10 +3,8 @@
 i18n.py
 Локализация ИНТЕРФЕЙСА ЛАУНЧЕРА (не игры).
 
-Настройка "Language" в окне Settings меняет только текст самого лаунчера
-(заголовки, кнопки, подписи). Игровой движок всегда получает фиксированный
-+Lan en (см. config.ENGINE_LANGUAGE_CODE) — это отдельная, не связанная
-настройка.
+Настройка языка в окне настроек меняет только текст самого лаунчера
+(заголовки, кнопки, подписи); язык игры задаётся её собственными файлами.
 
 Переводы хранятся в JSON-файлах: resources/locales/<code>.json
 """
@@ -16,8 +14,9 @@ import os
 
 from config import resource_path
 
-DEFAULT_LANGUAGE = "eng"
-SUPPORTED_LANGUAGES = ("eng", "ua")
+DEFAULT_LANGUAGE = "ru"
+FALLBACK_LANGUAGE = "eng"
+SUPPORTED_LANGUAGES = ("ru", "ua", "eng")
 
 _current_lang = DEFAULT_LANGUAGE
 _strings = {}
@@ -44,9 +43,9 @@ def load_language(lang_code: str) -> None:
     _current_lang = lang_code
     _strings = _load_json(lang_code)
 
-    # английский всегда держим как запасной вариант, если ключа нет в переводе
-    if lang_code != DEFAULT_LANGUAGE:
-        _fallback_strings = _load_json(DEFAULT_LANGUAGE)
+    # английский — запасной вариант, если ключа нет в переводе
+    if lang_code != FALLBACK_LANGUAGE:
+        _fallback_strings = _load_json(FALLBACK_LANGUAGE)
     else:
         _fallback_strings = _strings
 

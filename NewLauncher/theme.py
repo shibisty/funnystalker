@@ -32,19 +32,19 @@ from PyQt5.QtWidgets import QApplication
 from config import resource_path
 
 _DARK_PALETTE_COLORS = {
-    QPalette.Window: "#121214",
-    QPalette.WindowText: "#eaeaea",
-    QPalette.Base: "#0e0e10",
-    QPalette.AlternateBase: "#1c1c1f",
-    QPalette.ToolTipBase: "#1c1c1f",
-    QPalette.ToolTipText: "#eaeaea",
-    QPalette.Text: "#d8d8da",
-    QPalette.Button: "#1c1c1f",
-    QPalette.ButtonText: "#eaeaea",
-    QPalette.BrightText: "#ff5c4d",
-    QPalette.Link: "#e04b3a",
-    QPalette.Highlight: "#8b1a1a",
-    QPalette.HighlightedText: "#ffffff",
+    QPalette.Window: "#16150f",
+    QPalette.WindowText: "#cfc6a8",
+    QPalette.Base: "#100f0b",
+    QPalette.AlternateBase: "#1f1d16",
+    QPalette.ToolTipBase: "#24211a",
+    QPalette.ToolTipText: "#e3d9b8",
+    QPalette.Text: "#cfc6a8",
+    QPalette.Button: "#24211a",
+    QPalette.ButtonText: "#d8cfb0",
+    QPalette.BrightText: "#e8b44c",
+    QPalette.Link: "#d99a3a",
+    QPalette.Highlight: "#7a4a1c",
+    QPalette.HighlightedText: "#f3e7c4",
 }
 
 
@@ -54,9 +54,9 @@ def apply_dark_theme(app: QApplication) -> None:
     palette = QPalette()
     for role, color in _DARK_PALETTE_COLORS.items():
         palette.setColor(role, QColor(color))
-    palette.setColor(QPalette.Disabled, QPalette.Text, QColor("#5a5a5e"))
-    palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor("#5a5a5e"))
-    palette.setColor(QPalette.Disabled, QPalette.WindowText, QColor("#5a5a5e"))
+    palette.setColor(QPalette.Disabled, QPalette.Text, QColor("#5e5848"))
+    palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor("#5e5848"))
+    palette.setColor(QPalette.Disabled, QPalette.WindowText, QColor("#5e5848"))
     app.setPalette(palette)
 
     qss_path = resource_path(os.path.join("resources", "style.qss"))

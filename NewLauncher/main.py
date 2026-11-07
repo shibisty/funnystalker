@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 main.py
-Точка входа лаунчера F.E.A.R. Online.
+Точка входа лаунчера Open X-Ray (S.T.A.L.K.E.R.).
 Требует Windows + PyQt5 + PyQtWebEngine.
 """
 
@@ -21,15 +21,15 @@ def main():
         sys.exit(1)
 
     app = QApplication(sys.argv)
-    app.setApplicationName("FEAR Online Launcher")
+    app.setApplicationName("Open X-Ray Launcher")
 
     # Тема применяется на уровне QApplication — одинаково влияет на
     # главное окно и на все дочерние окна (Settings и т.д.)
     apply_dark_theme(app)
 
-    # Язык интерфейса лаунчера (НЕ язык игры — см. config.ENGINE_LANGUAGE_CODE)
+    # Язык интерфейса лаунчера (не язык игры)
     cfg = load_config()
-    load_language(cfg.get("language", "eng"))
+    load_language(cfg.get("language", "ru"))
 
     window = MainWindow()
     window.show()

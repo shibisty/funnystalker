@@ -41,7 +41,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='FEAR_Online_Launcher',
+    name='OpenXRay_Launcher',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -63,5 +63,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='FEAR_Online_Launcher',
+    name='OpenXRay_Launcher',
 )

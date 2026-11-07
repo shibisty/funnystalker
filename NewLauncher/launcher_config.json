@@ -1,14 +1,16 @@
 {
-    "windowed": true,
     "language": "eng",
-    "engine_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\FEAR Online\\FEAR_Online\\Engine.exe",
-    "working_directory": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\FEAR Online\\FEAR_Online",
-    "uid": "test123",
-    "launcher_id": "1",
-    "login_server_ip": "127.0.0.1",
-    "login_server_port": "30003",
-    "window_width": 1336,
-    "window_height": 972,
-    "zoom_factor": 1.4,
-    "display_url": "https://address.com"
+    "game_mode": "cop",
+    "engine_path": "C:\\OSPanel6\\home\\xray-1.7\\bin\\x64\\Release\\xrEngine.exe",
+    "game_dirs": {
+        "cop": "C:\\games\\stalker\\Call of Pripyat",
+        "cs": "C:\\games\\stalker\\Clear Sky",
+        "shoc": "C:\\games\\stalker\\Shadow of Chernobyl"
+    },
+    "window_mode": "windowed",
+    "extra_args": "-nosplash",
+    "close_on_start": false,
+    "window_width": 2006,
+    "window_height": 1062,
+    "zoom_factor": 1.2
 }

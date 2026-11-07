@@ -1,123 +1,146 @@
-# -*- coding: utf-8 -*-
-"""
-settings_window.py
-Окно настроек.
+/* Open X-Ray launcher — "Зона": сажа, хаки, ржавчина, янтарь КПК.
+   Размеры шрифтов задаются из кода (масштаб окна), здесь — цвета и рамки. */
 
-ВАЖНО — два разных по смыслу параметра:
- - Display mode (windowed) — настройка ИГРЫ. Передаётся движку как
-   +windowed 0/1 при запуске (см. config.build_launch_args).
- - Language — настройка ЛАУНЧЕРА. Меняет только язык интерфейса самого
-   лаунчера (тексты, кнопки), см. i18n.py. На игру не влияет: движок
-   всегда получает фиксированный +Lan en (config.ENGINE_LANGUAGE_CODE).
-"""
+* {
+    font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+    color: #cfc6a8;
+}
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (
-    QDialog, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
-    QButtonGroup, QRadioButton, QFrame
-)
+QWidget#Root {
+    background-color: #16150f;
+    border: 1px solid #3b372a;
+}
 
-from config import load_config, save_config
-from i18n import tr
+/* ---------- заголовок окна ---------- */
+QWidget#TitleBar {
+    background-color: #100f0b;
+    border-bottom: 1px solid #3b372a;
+}
+QLabel#TitleBarLabel {
+    color: #8a8268;
+    letter-spacing: 2px;
+}
+QLabel#TitleBarMark {
+    color: #d99a3a;
+}
+QPushButton#WinButton, QPushButton#WinButtonClose {
+    background: transparent;
+    border: none;
+    color: #8a8268;
+}
+QPushButton#WinButton:hover { background-color: #2a271e; color: #e3d9b8; }
+QPushButton#WinButtonClose:hover { background-color: #7a2e1c; color: #f3e7c4; }
 
+/* ---------- страница КПК ---------- */
+QWebEngineView#WebView { background-color: #16150f; }
 
-class SettingsWindow(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(420, 340)
-        self.setWindowFlags(
-            Qt.Dialog | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowCloseButtonHint
-        )
+/* ---------- меню справа ---------- */
+QWidget#Menu {
+    background-color: #1b1a14;
+    border-left: 1px solid #3b372a;
+}
+QLabel#MenuHeader {
+    color: #6f6853;
+    letter-spacing: 3px;
+}
+QLabel#MenuMode {
+    color: #8a8268;
+}
 
-        self.cfg = load_config()
+QPushButton#MenuButton {
+    background-color: #24211a;
+    border: 1px solid #3b372a;
+    border-left: 3px solid #4a4434;
+    text-align: left;
+}
+QPushButton#MenuButton:hover {
+    background-color: #2d2a20;
+    border-left: 3px solid #d99a3a;
+}
+QPushButton#MenuButton:pressed { background-color: #1a1913; }
+QPushButton#MenuButton:disabled {
+    background-color: #1d1c16;
+    border-left: 3px solid #2f2c22;
+}
+QPushButton#MenuButton[primary="true"] {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #5a3415, stop:1 #3a2510);
+    border: 1px solid #8a5a24;
+    border-left: 3px solid #f0b54a;
+}
+QPushButton#MenuButton[primary="true"]:hover {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #6e4119, stop:1 #452c12);
+    border: 1px solid #c0842f;
+    border-left: 3px solid #ffc95e;
+}
 
-        self._build_ui()
-        self._load_values()
+/* ---------- нижняя строка ---------- */
+QWidget#Footer {
+    background-color: #100f0b;
+    border-top: 1px solid #3b372a;
+}
+QLabel#StatusLabel { color: #8a8268; }
+QSizeGrip#SizeGrip { background: transparent; }
 
-    # ------------------------------------------------------------------ UI
-    def _build_ui(self):
-        self.setWindowTitle(tr("settings_title"))
+/* ---------- окно настроек ---------- */
+QDialog { background-color: #1b1a14; }
+QLabel#SettingsTitle { color: #e3d9b8; letter-spacing: 3px; }
+QLabel#SectionLabel  { color: #d99a3a; letter-spacing: 2px; }
+QLabel#FieldLabel    { color: #8a8268; }
+QFrame#Divider {
+    color: #3b372a;
+    background-color: #3b372a;
+    max-height: 1px;
+    border: none;
+}
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 20)
-        root.setSpacing(18)
+QLineEdit {
+    background-color: #100f0b;
+    border: 1px solid #3b372a;
+    padding: 4px 8px;
+    color: #cfc6a8;
+    selection-background-color: #7a4a1c;
+}
+QLineEdit:focus { border: 1px solid #a8742c; }
 
-        title = QLabel(tr("settings_title"))
-        title.setObjectName("SettingsTitle")
-        root.addWidget(title)
+QRadioButton, QCheckBox { color: #c2b998; spacing: 8px; }
+QRadioButton:hover, QCheckBox:hover { color: #efe4c2; }
+QRadioButton::indicator, QCheckBox::indicator {
+    width: 13px; height: 13px;
+    border: 1px solid #5a5340;
+    background-color: #100f0b;
+}
+QRadioButton::indicator { border-radius: 7px; }
+QRadioButton::indicator:checked, QCheckBox::indicator:checked {
+    background-color: #d99a3a;
+    border: 1px solid #f0b54a;
+}
 
-        divider = QFrame()
-        divider.setObjectName("Divider")
-        divider.setFrameShape(QFrame.HLine)
-        root.addWidget(divider)
+QPushButton#PrimaryButton {
+    background-color: #5a3415;
+    border: 1px solid #a8742c;
+    color: #ffd88a;
+    letter-spacing: 2px;
+}
+QPushButton#PrimaryButton:hover { background-color: #6e4119; border-color: #f0b54a; }
+QPushButton#SecondaryButton, QPushButton#BrowseButton {
+    background-color: #24211a;
+    border: 1px solid #3b372a;
+    color: #c2b998;
+    letter-spacing: 2px;
+}
+QPushButton#SecondaryButton:hover, QPushButton#BrowseButton:hover {
+    background-color: #2d2a20; border-color: #6f6853; color: #efe4c2;
+}
 
-        # --- Windowed mode (GAME setting) ---
-        root.addWidget(self._section_label(tr("section_display_mode")))
-        windowed_row = QHBoxLayout()
-        self.windowed_group = QButtonGroup(self)
-        self.rb_windowed_no = QRadioButton(tr("windowed_no_default"))
-        self.rb_windowed_yes = QRadioButton(tr("windowed_yes"))
-        self.windowed_group.addButton(self.rb_windowed_no, 0)
-        self.windowed_group.addButton(self.rb_windowed_yes, 1)
-        windowed_row.addWidget(self.rb_windowed_no)
-        windowed_row.addWidget(self.rb_windowed_yes)
-        root.addLayout(windowed_row)
-
-        # --- Language (LAUNCHER setting, not sent to the game) ---
-        root.addWidget(self._section_label(tr("section_language")))
-        lang_row = QHBoxLayout()
-        self.lang_group = QButtonGroup(self)
-        self.rb_lang_eng = QRadioButton(tr("lang_option_eng_default"))
-        self.rb_lang_ua = QRadioButton(tr("lang_option_ua"))
-        self.lang_group.addButton(self.rb_lang_eng, 0)
-        self.lang_group.addButton(self.rb_lang_ua, 1)
-        lang_row.addWidget(self.rb_lang_eng)
-        lang_row.addWidget(self.rb_lang_ua)
-        root.addLayout(lang_row)
-
-        root.addStretch(1)
-
-        divider2 = QFrame()
-        divider2.setObjectName("Divider")
-        divider2.setFrameShape(QFrame.HLine)
-        root.addWidget(divider2)
-
-        # --- Buttons ---
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        self.btn_cancel = QPushButton(tr("btn_cancel"))
-        self.btn_cancel.setObjectName("SecondaryButton")
-        self.btn_save = QPushButton(tr("btn_save"))
-        self.btn_save.setObjectName("PrimaryButton")
-        self.btn_cancel.setCursor(Qt.PointingHandCursor)
-        self.btn_save.setCursor(Qt.PointingHandCursor)
-        self.btn_cancel.clicked.connect(self.reject)
-        self.btn_save.clicked.connect(self._on_save)
-        btn_row.addWidget(self.btn_cancel)
-        btn_row.addWidget(self.btn_save)
-        root.addLayout(btn_row)
-
-    @staticmethod
-    def _section_label(text: str) -> QLabel:
-        lbl = QLabel(text)
-        lbl.setObjectName("SectionLabel")
-        return lbl
-
-    # --------------------------------------------------------------- logic
-    def _load_values(self):
-        if self.cfg.get("windowed"):
-            self.rb_windowed_yes.setChecked(True)
-        else:
-            self.rb_windowed_no.setChecked(True)
-
-        if self.cfg.get("language") == "ua":
-            self.rb_lang_ua.setChecked(True)
-        else:
-            self.rb_lang_eng.setChecked(True)
-
-    def _on_save(self):
-        self.cfg["windowed"] = self.rb_windowed_yes.isChecked()   # -> игра
-        self.cfg["language"] = "ua" if self.rb_lang_ua.isChecked() else "eng"  # -> лаунчер
-        save_config(self.cfg)
-        self.accept()
-        
+QToolTip {
+    background-color: #24211a;
+    color: #e3d9b8;
+    border: 1px solid #5a5340;
+}
+QMessageBox { background-color: #1b1a14; }
+QMessageBox QPushButton {
+    background-color: #24211a; border: 1px solid #3b372a; padding: 5px 18px; min-width: 70px;
+}
+QMessageBox QPushButton:hover { border-color: #d99a3a; }
+QScrollBar:vertical { background: #100f0b; width: 10px; }
+QScrollBar::handle:vertical { background: #3b372a; min-height: 24px; }

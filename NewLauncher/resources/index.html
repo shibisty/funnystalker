@@ -1,54 +1,137 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
-<meta charset="UTF-8">
-<title>F.E.A.R. Online</title>
+<meta charset="utf-8">
+<title>Open X-Ray</title>
 <style>
-    html, body {
-        margin: 0;
-        padding: 0;
-        height: 100%;
-        background: radial-gradient(ellipse at center, #1a0a0a 0%, #050505 70%);
-        color: #d8d8da;
-        font-family: "Consolas", "Segoe UI", monospace;
-        overflow: hidden;
-    }
-    .wrap {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        text-align: center;
-    }
-    h1 {
-        font-size: 42px;
-        letter-spacing: 10px;
-        margin: 0;
-        color: #eaeaea;
-        text-shadow: 0 0 18px rgba(192, 57, 43, 0.55);
-    }
-    h1 span {
-        color: #c0392b;
-    }
-    .news {
-        margin-top: 60px;
-        width: 70%;
-        border-top: 1px solid #3a1414;
-        padding-top: 18px;
-        font-size: 12px;
-        color: #8a8a8d;
-        letter-spacing: 1px;
-    }
+  :root {
+    --ground: #16150f;
+    --panel: #1d1b14;
+    --line: #3b372a;
+    --text: #cfc6a8;
+    --dim: #8a8268;
+    --amber: #e3a444;
+    --amber-hi: #ffc95e;
+    --ok: #9fae5a;
+    --bad: #c0563a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(120, 92, 40, .16), transparent 60%),
+      radial-gradient(ellipse at 80% 90%, rgba(70, 80, 40, .14), transparent 55%),
+      var(--ground);
+    color: var(--text);
+    font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+    padding: 28px 32px;
+    overflow: auto;
+  }
+  /* зерно + строки развёртки, как на старом экране КПК */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+  }
+  .hazard {
+    height: 8px; margin-bottom: 22px; opacity: .55;
+    background: repeating-linear-gradient(-45deg, #b88a2c 0 12px, #15130d 12px 24px);
+  }
+  .tag {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px; letter-spacing: .28em; color: var(--amber);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .tag .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+    animation: blink 2.4s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .tag .dot { animation: none; } }
+
+  h1 {
+    margin: 14px 0 10px; font-weight: 600;
+    font-size: 40px; line-height: 1.05; letter-spacing: .02em;
+    color: #ece2c0; text-wrap: balance;
+    text-shadow: 0 2px 0 #000, 0 0 24px rgba(227,164,68,.15);
+  }
+  .lead { max-width: 62ch; color: var(--dim); font-size: 16px; line-height: 1.5; margin: 0 0 26px; }
+
+  .pda {
+    max-width: 760px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(36,33,26,.92), rgba(24,22,17,.92));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.45);
+  }
+  .pda-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; border-bottom: 1px solid var(--line);
+    font-family: Consolas, monospace; font-size: 11px; letter-spacing: .2em; color: #6f6853;
+  }
+  .rows { display: grid; grid-template-columns: max-content 1fr max-content; }
+  .row { display: contents; }
+  .row > div {
+    padding: 11px 14px; border-bottom: 1px dashed rgba(59,55,42,.8);
+    font-size: 15px; display: flex; align-items: center;
+  }
+  .row:last-child > div { border-bottom: none; }
+  .k { color: var(--dim); text-transform: uppercase; letter-spacing: .12em; font-size: 12px !important; }
+  .v { font-family: Consolas, monospace; color: #e3d9b8; word-break: break-all; }
+  .chip {
+    font-family: Consolas, monospace; font-size: 11px !important; letter-spacing: .12em;
+    text-transform: uppercase; justify-content: flex-end;
+  }
+  .chip span { border: 1px solid currentColor; padding: 2px 8px; }
+  .chip.ok { color: var(--ok); }
+  .chip.bad { color: var(--bad); }
+  .chip.none { color: transparent; }
+  .hint {
+    margin-top: 18px; font-family: Consolas, monospace; font-size: 12px; color: #6f6853;
+  }
+  .hint::before { content: "> "; color: var(--amber); }
 </style>
 </head>
 <body>
-    <div class="wrap">
-        <h1>F.E.A.R<span>.</span> ONLINE</h1>
-        <div class="news">
-            The game is not guaranteed to work on your computer.<br>
-            The Launcher application is not guaranteed to work during the development stage.
-        </div>
+  <div class="hazard" aria-hidden="true"></div>
+  <div class="tag"><i class="dot"></i><span id="t_tag">КПК · ЗОНА ОТЧУЖДЕНИЯ</span></div>
+  <h1 id="t_title">Добро пожаловать в Зону, сталкер</h1>
+  <p class="lead" id="t_lead">Лаунчер запускает движок Open X-Ray с выбранной частью серии.</p>
+
+  <section class="pda" aria-label="Состояние">
+    <div class="pda-head"><span>OPEN X-RAY</span><span id="clock">--:--</span></div>
+    <div class="rows">
+      <div class="row"><div class="k" id="k_game">Часть</div><div class="v" id="v_game">—</div><div class="chip none"><span>—</span></div></div>
+      <div class="row"><div class="k" id="k_dir">Папка</div><div class="v" id="v_dir">—</div><div class="chip" id="c_dir"><span>—</span></div></div>
+      <div class="row"><div class="k" id="k_engine">Движок</div><div class="v" id="v_engine">—</div><div class="chip" id="c_engine"><span>—</span></div></div>
+      <div class="row"><div class="k" id="k_save">Последний сейв</div><div class="v" id="v_save">—</div><div class="chip none"><span>—</span></div></div>
     </div>
+  </section>
+  <p class="hint" id="t_hint">Ctrl + колесо — масштаб страницы.</p>
+
+<script>
+  function setText(id, s) { var e = document.getElementById(id); if (e && s != null) e.textContent = s; }
+  function chip(id, ok, t) {
+    var e = document.getElementById(id); if (!e) return;
+    e.className = "chip " + (ok ? "ok" : "bad");
+    e.firstChild.textContent = ok ? t.page_ok : t.page_missing;
+  }
+  // вызывается лаунчером: window.setInfo({t: {...строки...}, game, dir, dir_ok, engine, engine_ok, save})
+  window.setInfo = function (d) {
+    var t = d.t || {};
+    setText("t_tag", t.page_tag); setText("t_title", t.page_title);
+    setText("t_lead", t.page_lead); setText("t_hint", t.page_hint);
+    setText("k_game", t.page_game); setText("k_dir", t.page_dir);
+    setText("k_engine", t.page_engine); setText("k_save", t.page_save);
+    setText("v_game", d.game); setText("v_dir", d.dir); setText("v_engine", d.engine);
+    setText("v_save", d.save || t.page_save_none);
+    chip("c_dir", d.dir_ok, t); chip("c_engine", d.engine_ok, t);
+  };
+  function tick() {
+    var n = new Date();
+    setText("clock", ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2));
+  }
+  tick(); setInterval(tick, 10000);
+</script>
 </body>
 </html>
