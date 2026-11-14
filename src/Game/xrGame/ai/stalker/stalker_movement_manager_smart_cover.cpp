@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "stalker_movement_manager_smart_cover.h"
 #include "ai/movement/movement_manager_space.h"
 #include "smart_cover_animation_selector.h"
@@ -163,7 +164,7 @@ void stalker_movement_manager_smart_cover::on_frame(CPHMovementControl* movement
     inherited::on_frame(movement_control, dest_position);
 }
 
-extern float g_smart_cover_animation_speed_factor;
+extern XRGAMEPLAY_DATA float g_smart_cover_animation_speed_factor;
 
 void stalker_movement_manager_smart_cover::modify_animation(CBlend* blend)
 {

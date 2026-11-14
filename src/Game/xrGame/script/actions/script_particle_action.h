@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "particle_params.h"
 
 class CParticlesObject;
 
-class CScriptParticleAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptParticleAction : public CScriptAbstractAction
 {
 public:
     enum EGoalType : u32

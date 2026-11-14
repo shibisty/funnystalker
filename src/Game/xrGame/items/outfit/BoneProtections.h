@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class IKinematics;
 
-struct SBoneProtections
+struct XRGAMEPLAY_API SBoneProtections
 {
     static constexpr cpcstr HIT_FRACTION     = "hit_fraction";
     static constexpr cpcstr HIT_FRACTION_NPC = "hit_fraction_npc";

@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Created		: 24.06.2009
 //	Author		: Dmitriy Iassenev
@@ -16,7 +17,7 @@ class CScriptGameObject; //Alundaio: Needed for return type
 
 namespace doors
 {
-class actor : private Noncopyable
+class XRGAMEPLAY_API actor : private Noncopyable
 {
 public:
     actor(CAI_Stalker const& object);

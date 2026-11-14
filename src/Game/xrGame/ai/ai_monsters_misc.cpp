@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "ai_monsters_misc.h"
 #include "ai_space.h"
 #include "ai/monsters/common/CustomMonster.h"
@@ -95,7 +96,7 @@ bool bfGetActionSuccessProbability(GroupHierarchyHolder::MEMBER_REGISTRY& Member
     return (j >= J);
 }
 
-u32 dwfChooseAction(u32 dwActionRefreshRate, float fMinProbability0, float fMinProbability1, float fMinProbability2,
+XRGAMEPLAY_API u32 dwfChooseAction(u32 dwActionRefreshRate, float fMinProbability0, float fMinProbability1, float fMinProbability2,
     float fMinProbability3, u32 dwTeam, u32 dwSquad, u32 dwGroup, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4,
     CEntity* tpEntity, float fGroupDistance)
 {

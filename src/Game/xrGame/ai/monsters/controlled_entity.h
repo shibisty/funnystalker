@@ -1,6 +1,7 @@
 #pragma once
 class CEntity;
-class CController; // net1224: контролёр (вид) - за швом, его команда и отпускание - через monster_control
+class CBaseMonster;
+using CController = CBaseMonster; // net1224/net1356: контролёр - вид CGenericMonster, за швом: его команда и отпускание - через monster_control
 
 namespace monster_control
 {

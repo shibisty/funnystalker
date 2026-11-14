@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 
@@ -22,7 +23,7 @@ enum ERestrictorTypes : u32;
 template <bool add>
 struct CRestrictionPredicate;
 
-class CRestrictedObject
+class XRGAMEPLAY_API CRestrictedObject
 {
 private:
     friend struct CRestrictionPredicate<true>;

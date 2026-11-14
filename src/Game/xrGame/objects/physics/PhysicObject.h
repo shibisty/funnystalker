@@ -4,6 +4,10 @@
 #include "PhysicsShellHolder.h"
 #include "PhysicsSkeletonObject.h"
 #include "PHSkeleton.h"
+#include "PHDestroyable.h" // net1343: разрушаемый физобъект - данные (был CDestroyablePhysicsObject)
+#include "PHCollisionDamageReceiver.h"
+#include "objects/base/hit_immunity.h"
+#include "ai/components/damage_manager.h"
 #include "animation_script_callback.h"
 #include "xrServer_Objects_ALife.h"
 #include "Core/xrCore/common/xr_deque.h"
@@ -46,7 +50,12 @@ struct net_updatePhData
     // u32				m_dwILastUpdateTime;
 };
 
-class CPhysicObject : public CPhysicsShellHolder, public CPHSkeleton
+class CPhysicObject : public CPhysicsShellHolder,
+                      public CPHSkeleton,
+                      public CPHDestroyable, // net1343: базы бывшего CDestroyablePhysicsObject
+                      public CPHCollisionDamageReceiver,
+                      public CHitImmunity,
+                      public CDamageManager
 {
 protected:
     using inherited = CPhysicsShellHolder;
@@ -82,6 +91,30 @@ public:
 
 public:
     CPhysicObject(void);
+
+    // net1343 (G4.44): разрушаемый физобъект - бывший CDestroyablePhysicsObject: здоровье, иммунитеты и урон по костям
+    // из UserData модели, при разрушении - обломки (секция `destroyed` UserData), звук и частицы. Включается классом
+    // конфига (P_DSTRBL / O_DSTR_S) или ключом `destroyable` секции
+    bool m_destroyable{};
+    float m_fHealth{1.f};
+    ref_sound m_destroy_sound;
+    shared_str m_destroy_particles;
+    xr_vector<pcstr> hit_object_name;
+    void Hit(SHit* pHDS) override;
+    ICollisionDamageReceiver* PHCollisionDamageReceiver() override
+    {
+        return m_destroyable ? static_cast<ICollisionDamageReceiver*>(this) : inherited::PHCollisionDamageReceiver();
+    }
+    CPHDestroyable* ph_destroyable() override { return m_destroyable ? this : inherited::ph_destroyable(); }
+    IFactoryObject* _construct() override;
+    bool CanRemoveObject() override;
+    void OnChangeVisual() override;
+
+protected:
+    void destroyable_spawn(CSE_Abstract* DC);
+    void destroy_object();
+
+public:
     virtual ~CPhysicObject(void);
     // virtual void						make_Interpolation	(); // interpolation from last visible to corrected
     // position/rotation
@@ -163,5 +196,5 @@ protected:
     u32 m_diag_door_next{0};
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

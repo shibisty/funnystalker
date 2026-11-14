@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "debug_text_tree.h"
 #include "level/Level.h"
 #include "Engine/UI/xrUI/ui_base.h"
@@ -98,7 +99,7 @@ void draw_text_tree(text_tree& tree,
     tree.output(detail::texttree_draw_helper(), indent);
 }
 
-void log_text_tree(text_tree& tree) { tree.output(detail::texttree_log_helper(), 2); }
+XRGAMEPLAY_API void log_text_tree(text_tree& tree) { tree.output(detail::texttree_log_helper(), 2); }
 //-----------------------------------------------
 // text_tree
 //-----------------------------------------------

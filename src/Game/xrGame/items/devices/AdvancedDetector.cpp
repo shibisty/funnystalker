@@ -1,23 +1,16 @@
 #include "StdAfx.h"
-#include "AdvancedDetector.h"
+#include "CustomDetector.h"
 #include "ui/ArtefactDetectorUI.h"
 #include "Engine/xrEngine/api/render/Kinematics.h"
 #include "items/hud/player_hud.h"
 #include "objects/base/game_object_space.h"
 
-CAdvancedDetector::CAdvancedDetector() { m_artefacts.m_af_rank = 2; }
-CAdvancedDetector::~CAdvancedDetector() {}
-void CAdvancedDetector::CreateUI()
+// net1340 (G4.42): класса CAdvancedDetector нет - «Медведь» это CCustomDetector с видом advanced
+void CCustomDetector::update_af_advanced()
 {
-    R_ASSERT(NULL == m_ui);
-    m_ui = xr_new<CUIArtefactDetectorAdv>();
-    ui().construct(this);
-}
+    CUIArtefactDetectorAdv& ui = *static_cast<CUIArtefactDetectorAdv*>(m_ui);
 
-CUIArtefactDetectorAdv& CAdvancedDetector::ui() { return *((CUIArtefactDetectorAdv*)m_ui); }
-void CAdvancedDetector::UpdateAf()
-{
-    ui().SetValue(0.0f, Fvector().set(0, 0, 0));
+    ui.SetValue(0.0f, Fvector().set(0, 0, 0));
     if (m_artefacts.m_ItemInfos.size() == 0)
         return;
 
@@ -42,7 +35,7 @@ void CAdvancedDetector::UpdateAf()
 
         if (pAf->CanBeInvisible())
         {
-            if (d < m_fAfVisRadius)
+            if (d < m_det->af_vis_radius)
                 pAf->SwitchVisibility(true);
         }
     }
@@ -52,7 +45,7 @@ void CAdvancedDetector::UpdateAf()
     CArtefact* pCurrentAf = it->first;
 
     float dist = min_dist;
-    float fRelPow = (dist / m_fAfDetectRadius);
+    float fRelPow = (dist / m_det->af_radius);
     clamp(fRelPow, 0.f, 1.f);
 
     // direction
@@ -82,10 +75,10 @@ void CAdvancedDetector::UpdateAf()
     else
         af_info.snd_time += Device.fTimeDelta;
 
-    ui().SetValue(_diff, dir_to_artefact);
+    ui.SetValue(_diff, dir_to_artefact);
 }
 
-void CUIArtefactDetectorAdv::construct(CAdvancedDetector* p)
+void CUIArtefactDetectorAdv::construct(CCustomDetector* p)
 {
     m_parent = p;
     m_target_dir.set(0, 0, 0);
@@ -132,16 +125,18 @@ void CUIArtefactDetectorAdv::update()
     */
     m_cur_y_rot = angle_inertion_var(m_cur_y_rot, dest_y_rot, PI_DIV_4, PI_MUL_4, PI_MUL_2, Device.fTimeDelta);
 }
-void CAdvancedDetector::on_a_hud_attach()
+void CCustomDetector::on_a_hud_attach()
 {
     inherited::on_a_hud_attach();
-    ui().SetBoneCallbacks();
+    if (m_det_kind == detector_kind::advanced && m_ui) // было CAdvancedDetector::on_a_hud_attach
+        static_cast<CUIArtefactDetectorAdv*>(m_ui)->SetBoneCallbacks();
 }
 
-void CAdvancedDetector::on_b_hud_detach()
+void CCustomDetector::on_b_hud_detach()
 {
     inherited::on_b_hud_detach();
-    ui().ResetBoneCallbacks();
+    if (m_det_kind == detector_kind::advanced && m_ui)
+        static_cast<CUIArtefactDetectorAdv*>(m_ui)->ResetBoneCallbacks();
 }
 
 void CUIArtefactDetectorAdv::BoneCallback(CBoneInstance* B)

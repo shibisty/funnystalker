@@ -21,7 +21,7 @@
 #include "inventory/inventory_item.h"
 #include "inventory/Inventory.h"
 
-#include "ai/monsters/poltergeist/poltergeist.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "rml_game.h" // net988 (U6.2): прицел и подпись цели - новым интерфейсом
 
 namespace
@@ -192,7 +192,7 @@ void CHUDTarget::Render()
 
     if (psHUD_Flags.test(HUD_INFO))
     {
-        bool const is_poltergeist = PP.RQ.O && !!smart_cast<CPoltergeist*>(PP.RQ.O);
+        bool const is_poltergeist = PP.RQ.O && (smart_cast<CGenericMonster*>(PP.RQ.O) && smart_cast<CGenericMonster*>(PP.RQ.O)->is_poltergeist());
 
         if ((PP.RQ.O && PP.RQ.O->getVisible()) || is_poltergeist)
         {

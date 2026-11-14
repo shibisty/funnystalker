@@ -34,7 +34,7 @@
 #include "ui/game/UIGameSP.h"
 #include "ui/UITalkWnd.h"
 
-CInventoryOwner::~CInventoryOwner()
+void CInventoryOwner::destroy_domain() // net1245: тело ~CInventoryOwner (деструктор - механизм)
 {
     xr_delete(m_inventory);
     xr_delete(m_pTrade);
@@ -45,7 +45,7 @@ CInventoryOwner::~CInventoryOwner()
 }
 
 // call this after CGameObject::net_Spawn
-bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
+bool CInventoryOwner::net_Spawn_domain(CSE_Abstract* DC)
 {
     if (!m_pTrade)
         m_pTrade = xr_new<CTrade>(this);
@@ -79,7 +79,7 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
         m_known_info_registry->registry().init(E->ID);
         //-------------------------------------
 
-        CAI_PhraseDialogManager* dialog_manager = smart_cast<CAI_PhraseDialogManager*>(this);
+        CAI_PhraseDialogManager* dialog_manager = ai_phrase_dialog_manager(this); // net1250 (G1b.18)
         if (dialog_manager && !dialog_manager->GetStartDialog().size())
         {
             dialog_manager->SetStartDialog(CharacterInfo().StartDialog());
@@ -105,7 +105,7 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
+void CInventoryOwner::UpdateInventoryOwner_domain(u32 deltaT)
 {
     inventory().Update();
 
@@ -160,39 +160,7 @@ CTrade* CInventoryOwner::GetTrade()
     return m_pTrade;
 }
 
-//нам предлагают поговорить,
-//проверяем наше отношение
-//и если не враг начинаем разговор
-bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
-{
-    if (!IsTalkEnabled())
-        return false;
 
-    //проверить отношение к собеседнику
-    CEntityAlive* pPartnerEntityAlive = smart_cast<CEntityAlive*>(talk_partner);
-    R_ASSERT(pPartnerEntityAlive);
-
-    //	ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(this, talk_partner);
-    //	if(relation == ALife::eRelationTypeEnemy) return false;
-
-    if (!is_alive() || !pPartnerEntityAlive->g_Alive())
-        return false;
-
-    StartTalk(talk_partner);
-
-    return true;
-}
-
-void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
-{
-    // net173: у НПС собеседников может быть несколько (игроки говорят с ним
-    // одновременно, у каждого - своя сессия на сервере, remote_talk.h);
-    // m_pTalkPartner - последний заговоривший, к нему НПС и повёрнут
-    // (xr_meet: npc:talk_partner()).
-    m_bTalking = true;
-    m_pTalkPartner = talk_partner;
-    m_talk_started = Device.dwTimeGlobal;
-}
 
 // net173: НПС - самый поздний из актёров, которые ещё говорят именно с ним.
 CInventoryOwner* CInventoryOwner::latest_talker_to_me()
@@ -210,7 +178,7 @@ CInventoryOwner* CInventoryOwner::latest_talker_to_me()
     return best;
 }
 
-void CInventoryOwner::StopTalk()
+void CInventoryOwner::StopTalk_domain()
 {
     m_pTalkPartner = NULL;
     m_bTalking = false;
@@ -220,7 +188,6 @@ void CInventoryOwner::StopTalk()
         ui_sp->TalkMenu->Stop();
 }
 
-bool CInventoryOwner::IsTalking() { return m_bTalking; }
 
 void CInventoryOwner::StartTrading() { m_bTrading = true; }
 
@@ -238,13 +205,13 @@ void CInventoryOwner::StopTrading()
 bool CInventoryOwner::IsTrading() { return m_bTrading; }
 
 //максимальный переносимы вес
-float CInventoryOwner::MaxCarryWeight() const
+float CInventoryOwner::MaxCarryWeight_domain() const
 {
     float ret = inventory().GetMaxWeight();
 
     const CCustomOutfit* outfit = GetOutfit();
     if (outfit)
-        ret += outfit->m_additional_weight2;
+        ret += outfit->m_out->additional_weight2;
 
     return ret;
 }
@@ -259,12 +226,6 @@ CBackpack* CInventoryOwner::GetBackpack() const
     return smart_cast<CBackpack*>(inventory().ItemFromSlot(BACKPACK_SLOT));
 }
 
-LPCSTR CInventoryOwner::trade_section() const
-{
-    const CGameObject* game_object = smart_cast<const CGameObject*>(this);
-    VERIFY(game_object);
-    return (READ_IF_EXISTS(pSettings, r_string, game_object->cNameSect(), "trade_section", "trade"));
-}
 
 float CInventoryOwner::deficit_factor(const shared_str& section) const
 {
@@ -311,31 +272,26 @@ void CInventoryOwner::sell_useless_items()
     }
 }
 
-bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
+bool CInventoryOwner::AllowItemToTrade_domain(CInventoryItem const* item, const SInvItemPlace& place) const
 {
     return (trade_parameters().enabled(CTradeParameters::action_sell(0), item->object().cNameSect()));
 }
 
 // net1218: костюм для инвентаря (механизм) - без CCustomOutfit
-bool CInventoryOwner::outfit_allows_helmet() const
+bool CInventoryOwner::outfit_allows_helmet_domain() const
 {
     const CCustomOutfit* outfit = GetOutfit();
     return !outfit || outfit->bIsHelmetAvaliable;
 }
 
-u32 CInventoryOwner::outfit_artefact_slots() const
+u32 CInventoryOwner::outfit_artefact_slots_domain() const
 {
     const CCustomOutfit* outfit = GetOutfit();
     return outfit ? outfit->get_artefact_count() : 0;
 }
 
-// net1220: броня для CEntityCondition (перенесено из HitOutfitEffect/HitPowerEffect без изменений)
-bool CInventoryOwner::armor_worn() const
-{
-    return inventory().ItemFromSlot(OUTFIT_SLOT) || inventory().ItemFromSlot(HELMET_SLOT);
-}
 
-float CInventoryOwner::armor_hit_through(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type)
+float CInventoryOwner::armor_hit_through_domain(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type)
 {
     CCustomOutfit* pOutfit = (CCustomOutfit*)inventory().ItemFromSlot(OUTFIT_SLOT);
     CHelmet* pHelmet = (CHelmet*)inventory().ItemFromSlot(HELMET_SLOT);
@@ -347,7 +303,7 @@ float CInventoryOwner::armor_hit_through(float hit_power, s16 element, float ap,
     return new_hit_power;
 }
 
-float CInventoryOwner::armor_power_loss(float power_loss) const
+float CInventoryOwner::armor_power_loss_domain(float power_loss) const
 {
     const CCustomOutfit* pOutfit = GetOutfit();
     if (!pOutfit)
@@ -355,8 +311,33 @@ float CInventoryOwner::armor_power_loss(float power_loss) const
     return power_loss * pOutfit->GetPowerLoss();
 }
 
-float CInventoryOwner::outfit_hit_protection(ALife::EHitType hit_type) const // net1224
+float CInventoryOwner::outfit_hit_protection_domain(ALife::EHitType hit_type) const // net1224
 {
     const CCustomOutfit* outfit = GetOutfit();
     return outfit ? outfit->GetDefHitTypeProtection(hit_type) : 0.f;
 }
+
+// net1245 (G1b.9): тела методов CInventoryOwner в домене - через таблицу указателей на члены (механизм вызывает
+// CInventoryOwner::X, тот - this->*inventory_owner_hooks.X; экземпляр - objects/base/domain_hooks.cpp)
+static const bool s_inventory_owner_hooks = []
+{
+    inventory_owner_hooks_t& h = inventory_owner_hooks;
+    h.destroy = &CInventoryOwner::destroy_domain;
+    h.net_Spawn = &CInventoryOwner::net_Spawn_domain;
+    h.UpdateInventoryOwner = &CInventoryOwner::UpdateInventoryOwner_domain;
+    h.StopTalk = &CInventoryOwner::StopTalk_domain;
+    h.MaxCarryWeight = &CInventoryOwner::MaxCarryWeight_domain;
+    h.AllowItemToTrade = &CInventoryOwner::AllowItemToTrade_domain;
+    h.armor_hit_through = &CInventoryOwner::armor_hit_through_domain;
+    h.armor_power_loss = &CInventoryOwner::armor_power_loss_domain;
+    h.outfit_allows_helmet = &CInventoryOwner::outfit_allows_helmet_domain;
+    h.outfit_artefact_slots = &CInventoryOwner::outfit_artefact_slots_domain;
+    h.outfit_hit_protection = &CInventoryOwner::outfit_hit_protection_domain;
+    h.OnEvent = &CInventoryOwner::OnEvent_domain;
+    h.OnReceiveInfo = &CInventoryOwner::OnReceiveInfo_domain;
+    h.OnDisableInfo = &CInventoryOwner::OnDisableInfo_domain;
+    h.TransferInfo = &CInventoryOwner::TransferInfo_domain;
+    h.HasInfo = &CInventoryOwner::HasInfo_domain;
+    h.GetInfo = &CInventoryOwner::GetInfo_domain;
+    return true;
+}();

@@ -96,7 +96,7 @@ void CHelicopter::MGunUpdateFire()
     if (fShotTimeCounter <= 0)
     {
         OnShot();
-        fShotTimeCounter += fOneShotTime;
+        fShotTimeCounter += m_fire->one_shot_time;
     }
 }
 void CHelicopter::OnShot()
@@ -143,7 +143,7 @@ void CHelicopter::OnShot()
         fire_dir.sub(enemy_pos, fire_pos).normalize_safe();
     };
 
-    FireBullet(fire_pos, fire_dir, fireDispersionBase, m_CurrentAmmo, ID(), ID(), OnServer(), ::Random.randI(0, 30));
+    FireBullet(fire_pos, fire_dir, m_fire->dispersion_base, m_CurrentAmmo, ID(), ID(), OnServer(), ::Random.randI(0, 30));
 
     StartShotParticles();
     if (m_bLightShotEnabled)

@@ -3,36 +3,19 @@
 #include "Weapon.h"
 #include "WeaponMagazined.h"
 #include "WeaponMagazinedWGrenade.h"
+#include "WeaponCustomPistol.h"
+#include "Grenade.h"
 #include "WeaponBinoculars.h"
-#include "weaponBM16.h"
-#include "F1.h"
-#include "WeaponFN2000.h"
-#include "WeaponFORT.h"
 #include "WeaponAmmo.h"
-#include "WeaponHPSA.h"
 #include "WeaponKnife.h"
-#include "WeaponLR300.h"
-#include "WeaponPM.h"
-#include "RGD5.h"
-#include "WeaponRPG7.h"
-#include "WeaponSVD.h"
-#include "WeaponSVU.h"
-#include "WeaponAK74.h"
 #include "WeaponAutomaticShotgun.h"
-#include "WeaponGroza.h"
-#include "WeaponRG6.h"
 #include "WeaponShotgun.h"
-#include "WeaponUSP45.h"
-#include "WeaponVal.h"
-#include "WeaponVintorez.h"
-#include "WeaponWalther.h"
-#include "items/consumables/medkit.h"
-#include "items/consumables/antirad.h"
-#include "items/consumables/FoodItem.h"
-#include "items/consumables/BottleItem.h"
+#include "inventory/eatable_item_object.h" // net1292
+#include "inventory/inventory_item_object.h" // net1307
 #include "items/explosives/ExplosiveItem.h"
 #include "objects/InventoryBox.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeapon, CGameObject) // net1257
 void CWeapon::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -45,6 +28,7 @@ void CWeapon::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponMagazined, CWeapon) // net1257
 void CWeaponMagazined::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -56,6 +40,7 @@ void CWeaponMagazined::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponMagazinedWGrenade, CWeaponMagazined) // net1257
 void CWeaponMagazinedWGrenade::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -67,6 +52,7 @@ void CWeaponMagazinedWGrenade::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponBinoculars, CWeaponMagazined) // net1257
 void CWeaponBinoculars::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -78,6 +64,7 @@ void CWeaponBinoculars::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponShotgun, CWeaponMagazined) // net1257
 void CWeaponShotgun::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -89,57 +76,23 @@ void CWeaponShotgun::script_register(lua_State* luaState)
         ];
 }
 
-void CWeaponBM16::script_register(lua_State* luaState)
+// net1268 (G4.1): CWeaponFN2000 убран (пустой класс; wpn_fn2000 - CWeaponMagazined)
+
+IMPLEMENT_SCRIPT_REGISTER_NODE(CGrenade, CGameObject, CExplosive) // net1288 (было CF1)
+void CGrenade::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
     module(luaState)
     [
-        class_<CWeaponBM16, CWeaponShotgun>("CWeaponBM16")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponFN2000::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponFN2000, CWeaponMagazined>("CWeaponFN2000")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponFORT::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponFORT, CWeaponMagazined>("CWeaponFORT")
-            .def(constructor<>())
-    ];
-}
-
-void CF1::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CF1, bases<CGameObject, CExplosive>>("CF1")
+        class_<CGrenade, bases<CGameObject, CExplosive>>("CGrenade") // net1288: F1, РГД-5 - секции
             .def(constructor<>()),
         // new 14.10.08 peacemaker
         class_<CWeaponAmmo, CGameObject>("CWeaponAmmo")
             .def(constructor<>()),
-        class_<CMedkit, CGameObject>("CMedkit")
+        class_<CInventoryItemObject, CGameObject>("CInventoryItemObject") // net1307: прицел, глушитель, подствольник - класс конфига
             .def(constructor<>()),
-        class_<CAntirad, CGameObject>("CAntirad")
-            .def(constructor<>()),
-        class_<CFoodItem, CGameObject>("CFoodItem")
-            .def(constructor<>()),
-        class_<CBottleItem, CGameObject>("CBottleItem")
+        class_<CEatableItemObject, CGameObject>("CEatableItemObject") // net1292: аптечки, антирад, еда, бутылка - секции
             .def(constructor<>()),
         class_<CInventoryBox, CGameObject>("CInventoryBox")
             .def(constructor<>()),
@@ -148,17 +101,7 @@ void CF1::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponHPSA::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponHPSA, CWeaponMagazined>("CWeaponHPSA")
-            .def(constructor<>())
-    ];
-}
-
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponKnife, CWeapon) // net1257
 void CWeaponKnife::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -170,83 +113,7 @@ void CWeaponKnife::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponLR300::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponLR300, CWeaponMagazined>("CWeaponLR300")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponPM::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponPM, CWeaponMagazined>("CWeaponPM")
-            .def(constructor<>())
-    ];
-}
-
-void CRGD5::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CRGD5, bases<CGameObject, CExplosive>>("CRGD5")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponRPG7::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponRPG7, CWeaponMagazined>("CWeaponRPG7")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponSVD::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponSVD, CWeaponMagazined>("CWeaponSVD")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponSVU::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponSVU, CWeaponMagazined>("CWeaponSVU")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponAK74::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponAK74, CWeaponMagazinedWGrenade>("CWeaponAK74")
-            .def(constructor<>())
-    ];
-}
-
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponAutomaticShotgun, CWeaponMagazined) // net1257
 void CWeaponAutomaticShotgun::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -258,68 +125,15 @@ void CWeaponAutomaticShotgun::script_register(lua_State* luaState)
     ];
 }
 
-void CWeaponGroza::script_register(lua_State* luaState)
+// net1288 (G4.17): пистолеты - секции (ПМ, ПБ, HPSA, USP45, Walther; СВУ - CWeaponCustomPistol)
+IMPLEMENT_SCRIPT_REGISTER_NODE(CWeaponCustomPistol, CWeaponMagazined)
+void CWeaponCustomPistol::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
     module(luaState)
     [
-        class_<CWeaponGroza, CWeaponMagazinedWGrenade>("CWeaponGroza")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponRG6::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponRG6, CWeaponShotgun>("CWeaponRG6")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponUSP45::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponUSP45, CWeaponMagazined>("CWeaponUSP45")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponVal::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponVal, CWeaponMagazined>("CWeaponVal")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponVintorez::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponVintorez, CWeaponMagazined>("CWeaponVintorez")
-            .def(constructor<>())
-    ];
-}
-
-void CWeaponWalther::script_register(lua_State* luaState)
-{
-    using namespace luabind;
-
-    module(luaState)
-    [
-        class_<CWeaponWalther, CWeaponMagazined>("CWeaponWalther")
+        class_<CWeaponCustomPistol, CWeaponMagazined>("CWeaponCustomPistol")
             .def(constructor<>())
     ];
 }

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "script_properties_list_helper.h"
 #include "ai/ai_space.h"
@@ -23,7 +24,7 @@ using TPHelper = IPropHelper&(*)();
 TPHelper _PHelper = nullptr;
 XRay::Module prop_helper_module;
 constexpr pcstr prop_helper_library = "xrEPropsB", prop_helper_func = "PHelper";
-CScriptPropertiesListHelper* g_property_list_helper = nullptr;
+XRGAMEPLAY_DATA CScriptPropertiesListHelper* g_property_list_helper = nullptr;
 
 void load_prop_helper()
 {

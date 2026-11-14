@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
+#include "zones/space_restrictor.h" // net1249
 #include "space_restriction_shape.h"
 #include "ai/ai_space.h"
 #include "Game/xrAICore/Navigation/level_graph.h"
@@ -202,3 +204,8 @@ Fsphere CSpaceRestrictionShape::sphere() const
     result.R = m_restrictor->Radius();
     return (result);
 }
+
+// net1249 (G1b.17): CSpaceRestrictor::inside - тело в домене (zones/space_restrictor.cpp: зоны, костёр), механизм
+// (рестрикторы ИИ, монстры) зовёт через таблицу; экземпляр здесь
+XRGAMEPLAY_DATA space_restrictor_hooks_t space_restrictor_hooks{};
+bool CSpaceRestrictor::inside(const Fsphere& sphere) const { return (this->*space_restrictor_hooks.inside)(sphere); }

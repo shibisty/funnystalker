@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "Engine/xrEngine/Feel_Touch.h"
 #include "Engine/xrEngine/Feel_Sound.h"
@@ -862,10 +863,10 @@ private:
     // static CPhysicsShell		*actor_camera_shell;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };
 
-extern bool isActorAccelerated(u32 mstate, bool ZoomMode);
+extern XRGAMEPLAY_API bool isActorAccelerated(u32 mstate, bool ZoomMode);
 
 IC CActorCondition& CActor::conditions() const
 {
@@ -875,6 +876,6 @@ IC CActorCondition& CActor::conditions() const
 
 extern Fvector g_start_position;
 extern int g_start_game_vertex_id;
-extern CActor* g_actor;
-CActor* Actor();
+extern XRGAMEPLAY_DATA CActor* g_actor;
+XRGAMEPLAY_API CActor* Actor();
 extern const float s_fFallTime;

@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "inventory/inventory_item_object.h"
 #include "HudItem.h"
 
-class CHudItemObject : public CInventoryItemObject, public CHudItem
+class XRGAMEPLAY_API CHudItemObject : public CInventoryItemObject, public CHudItem
 {
 protected: //чтоб нельзя было вызвать на прямую
     CHudItemObject();

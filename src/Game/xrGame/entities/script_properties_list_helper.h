@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/cdb/xrCDB.h"
 #include "Engine/xrEngine/api/sound/Sound.h"
@@ -16,7 +17,7 @@
 
 class CScriptTokenList;
 
-struct CScriptPropertiesListHelper
+struct XRGAMEPLAY_API CScriptPropertiesListHelper
 {
 public:
     bool FvectorRDOnAfterEdit(PropValue* sender, Fvector& edit_val);

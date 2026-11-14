@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 
 class CScriptGameObject;
 
-class CScriptHit
+class XRGAMEPLAY_API CScriptHit
 {
 public:
     float m_fPower;

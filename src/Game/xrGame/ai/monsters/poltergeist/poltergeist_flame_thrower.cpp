@@ -1,5 +1,6 @@
 #include "StdAfx.h"
-#include "poltergeist.h"
+#include "poltergeist_ability.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "Game/xrGame/entities/xrMessages.h"
 #include "Game/xrAICore/Navigation/ai_object_location.h"
 #include "Game/xrAICore/Navigation/level_graph.h"
@@ -10,7 +11,7 @@
 #include "effects/ActorEffector.h"
 #include "ai/monsters/ai_monster_effector.h"
 
-CPolterFlame::CPolterFlame(CPoltergeist* polter) : inherited(polter) {}
+CPolterFlame::CPolterFlame(CGenericMonster* polter) : inherited(polter) {}
 CPolterFlame::~CPolterFlame() {}
 void CPolterFlame::load(LPCSTR section)
 {

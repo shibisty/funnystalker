@@ -1,11 +1,12 @@
 #include "StdAfx.h"
-#include "poltergeist.h"
+#include "poltergeist_ability.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "objects/physics/PhysicsShellHolder.h"
 #include "level/Level.h"
 #include "actor/Actor.h"
 #include "Engine/Physics/xrPhysics/IColisiondamageInfo.h"
 
-CPolterTele::CPolterTele(CPoltergeist* polter)
+CPolterTele::CPolterTele(CGenericMonster* polter)
     : inherited(polter), m_pmt_object_collision_damage(0.5f) {}
 
 CPolterTele::~CPolterTele() {}
@@ -69,7 +70,7 @@ void CPolterTele::update_schedule()
 
         if (m_state == eStartRaiseObjects)
         {
-            if (m_object->CTelekinesis::get_objects_count() >= m_pmt_object_count)
+            if (m_object->polter_tele().get_objects_count() >= m_pmt_object_count)
             {
                 m_state = eRaisingObjects;
                 m_time = time();
@@ -94,7 +95,7 @@ void CPolterTele::update_schedule()
             m_time_next = m_pmt_time_to_wait_in_objects / 2 + Random.randI(m_pmt_time_to_wait_in_objects / 2);
         }
 
-        if (m_object->CTelekinesis::get_objects_count() == 0)
+        if (m_object->polter_tele().get_objects_count() == 0)
         {
             m_state = eWait;
             m_time = time();
@@ -203,7 +204,7 @@ void CPolterTele::tele_find_objects(xr_vector<IGameObject*>& objects, const Fvec
             (obj->spawn_ini() && obj->spawn_ini()->section_exist("ph_heavy")) ||
             (obj->m_pPhysicsShell->getMass() < m_pmt_object_min_mass) ||
             (obj->m_pPhysicsShell->getMass() > m_pmt_object_max_mass) || (obj == m_object) ||
-            m_object->CTelekinesis::is_active_object(obj) || !obj->m_pPhysicsShell->get_ApplyByGravity())
+            m_object->polter_tele().is_active_object(obj) || !obj->m_pPhysicsShell->get_ApplyByGravity())
             continue;
 
         Fvector center;
@@ -265,7 +266,7 @@ bool CPolterTele::tele_raise_objects()
         // применить телекинез на объект
         bool rotate = false;
 
-        CTelekineticObject* tele_obj = m_object->CTelekinesis::activate(
+        CTelekineticObject* tele_obj = m_object->polter_tele().activate(
             obj, m_pmt_raise_speed, m_pmt_object_height, m_pmt_time_object_keep, rotate);
         tele_obj->set_sound(m_sound_tele_hold, m_sound_tele_throw);
 
@@ -299,9 +300,9 @@ struct SCollisionHitCallback : public ICollisionHitCallback
 
 void CPolterTele::tele_fire_objects()
 {
-    for (u32 i = 0; i < m_object->CTelekinesis::get_objects_total_count(); i++)
+    for (u32 i = 0; i < m_object->polter_tele().get_objects_total_count(); i++)
     {
-        CTelekineticObject tele_object = m_object->CTelekinesis::get_object_by_index(i);
+        CTelekineticObject tele_object = m_object->polter_tele().get_object_by_index(i);
         // if (tele_object.get_state() != TS_Fire) {
         if ((tele_object.get_state() == TS_Raise) || (tele_object.get_state() == TS_Keep))
         {
@@ -312,7 +313,7 @@ void CPolterTele::tele_fire_objects()
 
             VERIFY(hobj);
             hobj->set_collision_hit_callback(xr_new<SCollisionHitCallback>(hobj, m_pmt_object_collision_damage));
-            m_object->CTelekinesis::fire_t(tele_object.get_object(), enemy_pos,
+            m_object->polter_tele().fire_t(tele_object.get_object(), enemy_pos,
                 tele_object.get_object()->Position().distance_to(enemy_pos) / m_pmt_fly_velocity);
             return;
         }

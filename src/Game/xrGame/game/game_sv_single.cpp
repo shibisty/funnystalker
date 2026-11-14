@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "game_sv_single.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife/alife_simulator.h"
@@ -63,8 +64,8 @@ CSE_Abstract*		game_sv_Single::get_entity_from_eid		(u16 id)
 // второго игрока (CActor::shedule_Update, ветка make_Interpolation). Значения:
 // id актёра - отдать клиенту; g_alife_actor_restore - вернуть серверу.
 static void reown_entity_tree(xrServer& server, CSE_Abstract* E, xrClientData* owner); // ниже
-std::atomic<u16> g_alife_actor_handed{u16(-1)};
-std::atomic<u16> g_alife_actor_restore{u16(-1)};
+extern XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_handed; // net1242: определены в game_sv_base.cpp (механизм) - их читает CLevel
+extern XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_restore;
 
 bool game_sv_Single::hand_alife_actor(xrClientData* CL)
 {

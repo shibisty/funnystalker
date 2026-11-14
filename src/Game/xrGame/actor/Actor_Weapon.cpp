@@ -300,7 +300,7 @@ void CActor::SpawnAmmoForWeapon(CInventoryItem* pIItem)
     if (!pWM || !pWM->AutoSpawnAmmo())
         return;
 
-    ///	CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny( (pWM->m_ammoTypes[0].c_str()) ));
+    ///	CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny( (pWM->m_mag->ammo_types[0].c_str()) ));
     //	if (!pAmmo)
     pWM->SpawnAmmo(0xffffffff, NULL, ID());
 };
@@ -316,7 +316,7 @@ void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)
     if (!pWM || !pWM->AutoSpawnAmmo())
         return;
 
-    CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny(pWM->m_ammoTypes[0].c_str()));
+    CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny(pWM->m_mag->ammo_types[0].c_str()));
     if (!pAmmo)
         return;
     //--- мы нашли патроны к текущему оружию
@@ -331,7 +331,7 @@ void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)
     CWeaponMagazined* pWM = smart_cast<CWeaponMagazined*> (pItem);
     if (!pWM || !pWM->AutoSpawnAmmo()) continue;
     if (pWM == pIItem) continue;
-    if (pWM->m_ammoTypes[0] != pAmmo->CInventoryItem::object().cNameSect()) continue;
+    if (pWM->m_mag->ammo_types[0] != pAmmo->CInventoryItem::object().cNameSect()) continue;
     CanRemove = false;
     break;
     };

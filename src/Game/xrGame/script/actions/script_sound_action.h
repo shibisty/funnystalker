@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "ai_sounds.h"
@@ -14,7 +15,7 @@
 #include "script/script_sound.h"
 #include "ai/monsters/monster_sound_defs.h"
 
-class CScriptSoundAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptSoundAction : public CScriptAbstractAction
 {
 public:
     enum EGoalType : u32

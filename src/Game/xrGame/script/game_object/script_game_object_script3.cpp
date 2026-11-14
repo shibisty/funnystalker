@@ -30,7 +30,7 @@
 #include "gameplay/relations/relation_registry.h"
 #include "gameplay/tasks/GameTask.h"
 #include "vehicles/car/Car.h"
-#include "zones/ZoneCampfire.h"
+#include "zones/CustomZone.h" // net1327: CZoneCampfire убран
 #include "objects/physics/PhysicObject.h"
 #include "items/artefacts/Artefact.h"
 #include "zones/level_changer.h"

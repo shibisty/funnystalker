@@ -255,9 +255,8 @@ IC bool operator>(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex)
 IC bool operator==(const u32& vertex_xz, const CLevelGraph::CLevelVertex& vertex);
 
 #if defined(DEBUG) && !defined(AI_COMPILER)
-extern BOOL g_bDebugNode;
-extern u32 g_dwDebugNodeSource;
-extern u32 g_dwDebugNodeDest;
+// net1257: g_bDebugNode/g_dwDebugNodeSource/g_dwDebugNodeDest - переменные xrGame (console/console_vars.cpp,
+// экспорт из xrGameplay.dll), объявлены у пользователей: console_commands.cpp, LevelGraphDebugRender.cpp
 #endif
 
 #include "Game/xrAICore/Navigation/level_graph_inline.h"

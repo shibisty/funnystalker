@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "level/Level.h"
 #include "Engine/xrEngine/script/script_engine.hpp"
@@ -20,7 +21,7 @@ class CScriptCallbackEx;
 class CRestrictedObject;
 class CGameObject;
 
-class CPatrolPathManager
+class XRGAMEPLAY_API CPatrolPathManager
 {
 private:
     friend struct CAccessabilityEvaluator;

@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "seniority_hierarchy_space.h"
 
 class CTeamHierarchyHolder;
 
-class CSeniorityHierarchyHolder
+class XRGAMEPLAY_API CSeniorityHierarchyHolder
 {
 private:
     enum

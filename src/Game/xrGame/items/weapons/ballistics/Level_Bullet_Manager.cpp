@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "level/Level.h"
 #include "Level_Bullet_Manager.h"
 #include "ai/mt_config.h"
@@ -21,11 +22,11 @@ float CBulletManager::m_fMinBulletSpeed = 2.f;
 float const CBulletManager::parent_ignore_distance = 3.f;
 
 #ifdef DEBUG
-float air_resistance_epsilon = .1f;
+XRGAMEPLAY_DATA float air_resistance_epsilon = .1f;
 #else // #ifdef DEBUG
 constexpr float air_resistance_epsilon = .1f;
 #endif // #ifdef DEBUG
-float g_bullet_time_factor = 1.f;
+XRGAMEPLAY_DATA float g_bullet_time_factor = 1.f;
 
 SBullet::SBullet(const Fvector& position, const Fvector& direction, float starting_speed, float power,
     float impulse, u16 sender_id, u16 sendersweapon_id, ALife::EHitType e_hit_type, float maximum_distance,
@@ -684,7 +685,7 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
     bullet.tracer_start_position = bullet.bullet_pos;
 
 #if 0 // def DEBUG
-    extern BOOL g_bDrawBulletHit;
+    extern XRGAMEPLAY_DATA BOOL g_bDrawBulletHit;
     if (g_bDrawBulletHit)
     {
         Msg	(
@@ -755,7 +756,7 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
 }
 
 #ifdef DEBUG
-BOOL g_bDrawBulletHit = FALSE;
+XRGAMEPLAY_DATA BOOL g_bDrawBulletHit = FALSE;
 #endif
 
 float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, const Fvector& dir)
@@ -820,7 +821,7 @@ void CBulletManager::Render()
     // 2-пробивание материала
     if (g_bDrawBulletHit)
     {
-        extern xr_vector<Fvector> g_hit[];
+        extern XRGAMEPLAY_DATA xr_vector<Fvector> g_hit[];
         u32 C[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
         // RCache.set_xform_world(Fidentity);
         GEnv.DRender->CacheSetXformWorld(Fidentity);

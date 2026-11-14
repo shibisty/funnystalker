@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/common/xr_vector.h"
 #include "Core/xrCore/xrstring.h"
 
@@ -55,9 +56,9 @@ struct SInvItemPlace
     };
 };
 
-extern u16 INV_STATE_LADDER;
-extern u16 INV_STATE_CAR;
-extern u16 INV_STATE_BLOCK_ALL;
+extern XRGAMEPLAY_DATA u16 INV_STATE_LADDER;
+extern XRGAMEPLAY_DATA u16 INV_STATE_CAR;
+extern XRGAMEPLAY_DATA u16 INV_STATE_BLOCK_ALL;
 extern u16 INV_STATE_INV_WND;
 extern u16 INV_STATE_BUY_MENU;
 

@@ -10853,6 +10853,1421 @@ net397 (сквозь трупы), экзотика net309, бокс актива
 
 - **Прогон net1158 (01.11):** чернота куртин ушла, трава читается; у самого корня остаток тени. Проверка `dg_foliage_ao 0`: остаток у корня от листвы (тогда умолчание 0,15–0,2) или от земли под куртиной (полный AO земли от травинок над ней - честная контактная тень, смягчать `dg_gtao_radius`/затуханием, не долей листвы).
 
+### net1356 — G5.10: контролёр → вид CGenericMonster
+
+Прогон net1355 (бюрер, полтергейст) работает. Вид `controller` (`CController`, `SM_CONTR`, `monster_kind controller`). Особенность:
+`create_base_controls` (своя анимация `CControllerAnimation` и направление `CControllerDirection`) зовётся в `_construct` до `Load`, когда вид
+ещё неизвестен, а `CLS_ID` проставлялся позже. Фабрика теперь ставит `GetClassId()` до `_construct` (`CObjectItemScript`,
+`CObjectItemClientServer`), а `CGenericMonster::_construct` определяет вид controller и подменяет базовые компоненты. Закрытые поля - в
+`controller_state` (.cpp), публичные - звуки, скорости, `m_psy_hit`, `m_controlled_objects`, трубка и т.д. (читают состояния и
+`CControllerPsyHit`). Менеджер состояний `state_manager_controller`; `CControlledActor` - общий член `m_ctrl_actor`. «Контролёр»
+в `controlled_entity.h` - теперь `using CController = CBaseMonster` (тела `monster_control::*` - в generic). Состояния, анимация,
+направление, psy-hit, трубка остались в `controller/`, переведены на `CGenericMonster`. Не перенесены: пустой `test_covers`,
+`TakeUnderControl` (без тела), отладочные `show_debug_info`/`debug_on_key`. Фабрика (47 классов), CMake, vcxproj, filters,
+`class_registrator.script`; старые файлы - `_to_delete/net1356`. Также net1355: `m_nearest` в `PhysicalImpulse` полтергейста стал локальным.
+
+### net1355 — G5.9: бюрер → вид CGenericMonster
+
+Вид `burer` (`CBurer`, `SM_BURER`, `monster_kind burer`). База `CTelekinesis` и «быстрая гравитация» (`CBurerFastGravi`) - в `burer_state`
+(.cpp); `CTelekinesis::` в состояниях телекинеза → `burer_tele()`. Менеджер состояний `state_manager_burer` (с состоянием сканирования
+и `setup_substates`); параметры гравитации/телекинеза/щита - публичные поля (читают шаблоны состояний), `UpdateGraviObject`, `Hit` со
+щитом (партиклы вместо урона), `Die`, `net_Relcase`, анти-аим (`PostLoad` + `StaminaHit`), `need_shotmark`. Lua
+(`burer_set/get_force_gravi_attack`) - через `is_burer()`. Не перенесены: `can_scan` (нигде не читался), пустой `ProcessTurn`, отладочный
+`show_debug_info`. Фабрика (48 классов), CMake, vcxproj, filters, `class_registrator.script`; старые файлы - `_to_delete/net1355`.
+
+### net1354 — G5.8: полтергейст → вид CGenericMonster
+
+Прогон net1353 (кровосос) работает. Вид `poltergeist` (`CPoltergeist`, `SM_POLTR`, `monster_kind poltergeist`). Базы `CTelekinesis` и
+`CEnergyHolder` стали составными частями в `polter_state` (.cpp; у энергии - тонкая обёртка, зовущая `polter_on_activate/deactivate`),
+туда же ушли поля обнаружения актёра, высоты и способности. Менеджер состояний `state_manager_poltergeist`; невидимость
+(`polter_hide/show`), обнаружение с постпроцессом, динамическая высота, `net_remote_hidden`, `ForceFinalAnimation`. Менеджер движения
+`CPoltergeisMovementManager` создаётся до `Load` (вид ещё неизвестен) - теперь общий для видов, поведение полтергейста включается
+только у вида poltergeist. Способности огня/телекинеза вынесены в `poltergeist_ability.h` и работают с `CGenericMonster`
+(`polter_tele()`, `ability()`). Lua (`poltergeist_set/get_actor_ignore`) и `HUDTarget` переведены на `is_poltergeist()`. Отладочный
+`show_debug_info` (только DEBUG) не перенесён. Фабрика (49 классов), CMake, vcxproj, filters, `class_registrator.script`; старые файлы -
+`_to_delete/net1354`.
+
+### net1353 — G5.7: кровосос → вид CGenericMonster
+
+Прогон net1352 работает. Вид `bloodsucker` (`CAI_Bloodsucker`, `SM_BLOOD`, `monster_kind bloodsucker`). В классе: менеджер состояний
+`state_manager_bloodsucker` (прыжок-захват, отдых, паника, атака, еда, слухи, попадание, вампиризм; `drag_object`, `check_vampire`),
+невидимость/хищник (`update_invisibility`, `start/stop_invisible_predator`, видимость), вампиризм (желание, эффектор), инопланетное
+управление актёром, перетаскивание, критический удар, колбэки костей позвоночника/головы (`bloodsucker_state`), звуки, анимации
+(`load_bloodsucker`). `CControlledActor` из базы стал членом `m_ctrl_actor`. Шаблоны состояний/alien/эффектор остались в `bloodsucker/`,
+переведены на `CGenericMonster`. Lua: `force_visibility_state` сохранён и у класса, и у `game_object`. Фабрика (50 классов), CMake,
+vcxproj, filters, `class_registrator.script`; старые файлы - `_to_delete/net1353`.
+
+### net1352 — G5.6: чёрная собака, психо-пёс, фантом → виды CGenericMonster
+
+Прогон net1351 работает. Виды `pseudodog` (`CAI_PseudoDog`, `SM_P_DOG`), `psydog` (`CPsyDog`, `SM_DOG_P`) и `phantom`
+(`CPsyDogPhantom`, `SM_DOG_F`, серверный класс `CSE_ALifePsyDogPhantom`). Общая часть: таблица анимаций, `state_manager_pseudodog`
+(у психо-пса + состояние «прятаться» `eStateAttack_Psy`, пока фантомов меньше минимума), прыжки, psi-атака. Психо-пёс: состояние
+`psydog_state` (аура актёра, массив фантомов и их времена возрождения), `Think` (спавн/удаление фантомов), `Die`, `net_Destroy`.
+Фантом: состояние `phantom_state` (родитель, эффектор появления, частицы), свой `Think`/`Hit` (базовый не зовётся - как раньше),
+`net_Spawn`/`net_Destroy`/`Die`. Аура (`psy_dog_aura`) и состояния psy-атаки остались в `pseudodog/`, переведены на
+`CGenericMonster`. Не перенесены: неиспользуемые `m_anger_*_threshold` (читались `r_float`, нигде не применялись),
+`m_time_became_angry`, `time_growling`, пустой `pseudodog_psi_effector`. Фабрика (51 класс), CMake, vcxproj, filters,
+`class_registrator.script`; старые файлы - `_to_delete/net1352`.
+
+### net1351 — сборка: m_target_node у CGenericMonster
+
+`CStateMonsterTestCover` (`state_test_state_inline.h`, состояние `eStateFindEnemy` снорка) читает `object->m_target_node`; в net1348 я
+посчитал поле отладочным и убрал. Возвращено публичным полем `CGenericMonster::m_target_node` (0 в `reinit` снорка).
+
+### net1350 — сборка: fake_death_* у CGenericMonster
+
+Сборка net1349: `script_game_object_use2.cpp` включал `ai/monsters/zombie/zombie.h` (Lua `fake_death_fall_down/stand_up` -
+ложная смерть сталкера-зомби и монстра). Заголовок убран в net1347; методы возвращены как `CGenericMonster::
+fake_death_fall_down/stand_up` (вид zombie), включение и `smart_cast` в скриптовом файле - на `CGenericMonster`.
+Других включений убранных классов монстров в `src/Game` нет (проверено поиском).
+
+### net1349 — G5.5: химера и псевдогигант → виды CGenericMonster
+
+Виды `chimera` (бывший `CChimera`, `CLSID_AI_CHIMERA`/`SM_CHIMS`) и `giant` (`CPseudoGigant`, `CLSID_AI_GIANT`/`SM_GIANT`).
+Химера: таблица анимаций, `state_manager_chimera` с `ChimeraAttackState` (перенесён в `generic/`), параметры прыжковой атаки
+(`get_attack_params`), `jump`, `CustomVelocityIndex2Action`, `reinit` (прыжки). Гигант: таблица анимаций, `state_manager_giant`,
+состояние удара-угрозы и эффекторов - структура `giant_state` в .cpp (звуки, постпроцесс, тайминги), `event_on_step`
+(землетрясение шагов), `on_threaten_execute` (бросок предметов, хит и эффекты на актёре), `check_start_conditions`/
+`on_activate_control` (угроза), `TranslateActionToPathParams` (шаг вместо бега), `ability_earthquake`; контролируем. Файл
+`pseudo_gigant_step_effector` остаётся на месте. Не перенесены: неиспользуемые состояния угрозы/охоты химеры (в менеджере были
+закомментированы). Фабрика (54 класса), CMake, vcxproj, filters, `class_registrator.script`; старые файлы -
+`_to_delete/net1349`.
+
+### net1348 — G5.4: собака (dog_red) и снорк → виды CGenericMonster
+
+Прогон net1347: зомби в игре нет (убраны из спавна, «зомбированные» - вид сталкера), идём дальше. Виды `dog` (бывший `CAI_Dog`,
+`CLSID_AI_DOG_RED`/`SM_DOG_S`) и `snork` (`CSnork`, `SM_SNORK`). Собака: таблица анимаций, групповые состояния
+(`CStateGroup*` теперь над `CGenericMonster`), «холостые» анимации (`start_animation`, `random_anim`, поля читают групповые
+состояния - публичные), прыжки (`can_use_agressive_jump`, `check_start_conditions`, SoC/ЗП-ветки), `reinit` (повороты-прыжки,
+дома), `UpdateCL` (конец анимации), контролируема. Способности (`add_ability`) перенесены из конструкторов в `Load` вида.
+Снорк: таблица анимаций, `state_manager_snork` (`start_threaten` при входе в атаку), `jump`, `ability_jump_over_physics`,
+`ability_distant_feel`, `run_home_point_when_enemy_inaccessible`, `check_start_conditions`/`on_activate_control` (угроза).
+Общее: `HitEntityInJump` по виду (кот/собака/снорк). Не перенесены: отладочные `find_geometry/trace*`, `m_target_node`, пустой
+`snork_jump`, отладочный `UpdateCL` снорка. `pseudodog` не тронут - от него наследуется `CPsyDog`. Фабрика (56 классов),
+CMake, vcxproj, filters, `class_registrator.script`; старые файлы - `_to_delete/net1348`.
+
+### net1347 — G5.3: зомби → вид CGenericMonster
+
+Прогон net1346 готов. Вид `zombie` (бывший `CZombie`, `CLSID_AI_ZOMBIE`/`SM_ZOMBI`): таблица анимаций (`load_zombie`),
+менеджер `state_manager_zombie` (атака = бег + ближний бой, `CStateZombieAttackRun` перенесён в `generic/`), ложная
+смерть - `Hit`/`shedule_Update`/`reload`/`reinit` с состоянием в `zombie_state` (кости, тройные анимации, счётчики;
+структура в .cpp, у класса указатель). `ability_pitch_correction` выключена, `use_center_to_aim` включён у зомби.
+Контролируем. Отладочные `fake_death_fall_down/stand_up` и неиспользуемый `BoneCallback` не перенесены. Фабрика,
+CMake, vcxproj, filters, `class_registrator.script`; старые файлы - `_to_delete/net1347`. Классов фабрики: 58.
+
+### net1346 — G5.2: плоть, кабан, кот → виды CGenericMonster
+
+Прогон net1345 работает. `CGenericMonster` получил виды `flesh` (бывший `CAI_Flesh`), `boar` (`CAI_Boar`), `cat`
+(`CCat`): вид - ключ `monster_kind` секции, по умолчанию - класс конфига (`CLSID_AI_FLESH`/`SM_FLESH`, `..BOAR`/`SM_BOARW`,
+`..CAT`/`SM_CAT_S`). Таблицы анимаций (`load_flesh/boar/cat`) и `CheckSpecParams` - из бывших классов без изменений;
+менеджеры состояний: `state_manager_beast` (плоть: паника только при сильном враге и без попадания; кабан: по типу
+опасности) и `state_manager_cat` (с `eStateThreaten`). Контролируемы тушкан, плоть, кабан (составная часть). Кабан:
+колбэк головы (`BoneCallback`, поля `_cur_delta`…), правило поворота-прыжка в `reinit`, `UpdateCL`; `ability_can_drag`
+у плоти и кабана; `HitEntityInJump` - у кота. `m_fEyeShiftYaw = PI_DIV_6` у плоти ставится в `Load`. Мёртвый код
+(`ConeSphereIntersection`, `CCat::try_to_jump`, `ID_Cycle_Safe` под VERIFY) не перенесён. Фабрика, CMake, vcxproj,
+filters, `class_registrator.script` (`CGenericMonster`); старые файлы - `_to_delete/net1346`. Классов фабрики: 59.
+Зомби - следующим шагом (ложная смерть, кости, `Hit`/`shedule_Update`).
+
+### net1345 — сборка: get_data/get_controller у CGenericMonster
+
+Состояние `CStateMonsterControlled<T>` зовёт `object->get_data()` и `object->get_controller()` - раньше их давала база
+`CControlledEntity<T>`. У `CGenericMonster` добавлены как переходники к составной части (`m_own_controlled`); у вида
+без контролируемости - пустые данные и нет контролёра. Других обращений состояний к базе контролируемого нет.
+
+### net1344 — G5.1: монстр-вид CGenericMonster (тушкан, излом)
+
+Прогон net1343: коробки ломаются. G5 - монстры: 22 класса; у каждого класс = таблица анимаций (`AddAnim`/
+`LinkAction` в `Load`) + менеджер состояний из общих шаблонных состояний + особые реакции. `CBaseMonster` - механизм
+(xrGameplay), виды - домен (xrGame), поэтому общий класс вида - новый доменный `CGenericMonster : CBaseMonster`
+(`ai/monsters/generic/`): вид - ключ `monster_kind` секции, по умолчанию - класс конфига; таблица анимаций, менеджер
+состояний (шаблоны состояний инстанцированы на `CGenericMonster`) и `CheckSpecParams` - по виду; менеджер создаётся в
+`Load`. Виды: `tushkano` (бывший `CTushkano`), `fracture` (бывший `CFracture`; в ЗП не используется).
+«Контролируемость» (контролёр берёт под контроль) у вида - составная часть (`CControlledEntity<CGenericMonster>` в
+`m_controlled`), а не база класса; шесть мест `smart_cast<CControlledEntityBase*>` (контролёр, состояния «под
+контролем») идут через `controlled_entity_of()` (base_monster.h). `class_registrator.script`: SM_TUSHK, SM_IZLOM →
+`CGenericMonster`. Файлы - `_to_delete/net1344`. Фабрика: 62 класса.
+
+### net1343 — G4.44: CDestroyablePhysicsObject → CPhysicObject (разрушаемый - данные)
+
+Прогон net1339-1342: детекторы, РПГ-7, РГ-6, спавн зоны консолью - работают. Разрушаемый физобъект (класс конфига
+P_DSTRBL и скриптовый O_DSTR_S) - флаг `m_destroyable` у `CPhysicObject` (ключ `destroyable` секции, по умолчанию -
+класс конфига): базы `CPHDestroyable`, `CPHCollisionDamageReceiver`, `CHitImmunity`, `CDamageManager` перенесены в
+`CPhysicObject`; здоровье, иммунитеты, урон по костям, обломки (`destroyed` в UserData модели), звук и частицы -
+тела бывшего класса под флагом. `ph_destroyable()` и `PHCollisionDamageReceiver()` у неразрушаемого - как раньше
+(null). `class_registrator.script`: O_DSTR_S → `CPhysicObject`; Lua-класс `CDestroyablePhysicsObject` убран.
+Файлы - `_to_delete/net1343`. Фабрика: 63 класса.
+
+Не объединены и остаются: `CPhysicsSkeletonObject` (куски расколотых оболочек; другой серверный класс
+`CSE_ALifePHSkeletonObject` и другой сетевой формат - у `CPhysicObject` свой экспорт/импорт и предсказание) и
+`CBreakableObject` (статическая геометрия, которая ломается, - другой механизм). G4 на этом закрыт: 153 → 63.
+
+### net1342 — сборка: Actor_Feel.cpp включал WeaponRPG7.h
+
+После net1341 сборка падала: `actor/Actor_Feel.cpp` включал удалённый `items/weapons/WeaponRPG7.h` (класс там не
+использовался) - заменён на `WeaponCustomPistol.h`. Остальные каталоги xrGame проверены: других включений убранных
+заголовков (РПГ-7, РГ-6, детекторы) нет.
+
+### net1341 — G4.43: РПГ-7 и РГ-6 - данные (CWeaponRPG7, CWeaponRG6 убраны)
+
+`CWeaponCustomPistol` наследует `CRocketLauncher`; режим ракет `m_rocket` - ключ `rocket_mode` секции /
+`weapon.rocket_mode` блюпринта (none/single/drum), по умолчанию - класс конфига. single (бывший `CWeaponRPG7`): одна
+ракета `rocket_class`, кость «grenade» видна, пока заряжен, пуск в `switch2_Fire`, своя анимация перезарядки, зум из
+`max_zoom_factor`. drum (бывший `CWeaponRG6`, у `CWeaponShotgun`): ракета на каждый патрон (`fake_grenade_name`
+патрона), пуск в `FireStart` с навесной траекторией в прицеле. Приём/пуск ракет (`OnEvent`) - общий. Значок улучшений
+РПГ - по `is_rocket_single()`. `class_registrator.script`: WP_RG6 → `CWeaponShotgun`, WP_RPG7 → `CWeaponCustomPistol`.
+Файлы - `_to_delete/net1341`.
+
+### net1340 — G4.42: детекторы - один класс CCustomDetector
+
+«Отклик», «Медведь», «Велес», научный: вид `m_det_kind` - ключ `detector_ui` секции / `detector.ui` блюпринта
+(simple/advanced/elite/scientific), по умолчанию - класс конфига; старший ранг видимых артефактов - `af_rank_max` /
+`detector.af_rank_max` (по умолчанию 1/2/3/3). Экраны (`CUIArtefactDetectorSimple/Adv/Elite`) остались, родитель у них
+- `CCustomDetector`; тела `UpdateAf` - `update_af_simple/advanced/elite`, научный - `update_scientific` + список
+аномалий `m_zones`. Поля компонента `detector`: `ui`, `af_rank_max`. `class_registrator.script`: все DET_* →
+`CCustomDetector`; Lua-классы четырёх детекторов убраны. Заголовки - `_to_delete/net1340`.
+
+### net1339 — падение g_spawn зоны: «space restrictor has no border»
+
+`g_spawn zone_bp_pull_fire`: у объекта, заспавненного консолью, нет фигур - `CSpaceRestrictionShape::build_border`
+падал. `CSpaceRestrictor::net_Spawn`: без фигур - сфера по умолчанию (`$def_sphere` секции, иначе 3 м), строка
+`net1339 restrictor ... default sphere`. Прожектор (`CProjector`) с лампой не объединён: скриптовый объект с
+поворотом по костям против физической лампы - разные базы и серверные классы; в спавне ЗП прожекторов нет.
+Фабрика: 64 класса.
+
+### net1338 — G4.41: аномалии - поля компонента zone, блюпринт gravi, новая аномалия из данных
+
+- Компонент `zone`: поля `kind` (plain/mosquito/radioactive/hairs/ameba/gravi), `no_gravity`, `campfire`, `moving`,
+  `model`; у gravi - `throw_in_impulse`, `throw_in_impulse_alive`, `blowout_radius_percent`,
+  `actor_blowout_radius_percent`, `tele_height`. bp_check проверяет `zone.kind`, `zone.no_gravity` и ключи gravi.
+- Блюпринт поверх секции: `zone.campfire`; gravi - `zone.throw_in_impulse`, `zone.throw_in_impulse_alive`,
+  `zone.blowout_radius_percent`, `zone.actor_blowout_radius_percent`, `zone.tele_height`, `zone.throw_out_impulse`.
+- Проба: `bp_test_gravi` на `zone_mine_gravitational_average` («Воронка») - тяга живых 3000 вместо 1000.
+- Новая аномалия без компиляции: `[zone_bp_pull_fire]:zone_mine_thermal_weak` + `zone_kind = gravi` - жарка, которая
+  тянет к центру (`g_spawn zone_bp_pull_fire`; спавн зоны консолью не проверялся).
+
+### net1337 — «воронка» не тянула актёра (Jolt)
+
+Прогон net1335-1336: всё работает, кроме тяги к центру. Причина не в переносе: `gravi_pull` зовёт
+`CPHMovementControl::AddControlVel`, а в `Calculate` у актёра на Jolt внешний толчок отбрасывается (net248: толчок
+`ApplyImpulse` уже в скорости) - тяга зоны терялась с перехода актёра на Jolt. `AddPull` - отдельный накопитель: у
+актёра на Jolt тяга идёт в скорость ускорением min(0.1·|тяга|, 30) м/с² (через `ApplyForce`), у остальных - как было.
+bp_expect: у gravi «затронут» ставится только в момент удара (до него зона тянет, а не бьёт) - ложное
+«affected in a blowout ... but got no hit» в прошлом прогоне.
+
+### net1336 — G4.40: CVisualZone → CCustomZone (зона с моделью)
+
+Зона с моделью (жгучий пух, ржавые волосы, амёба; серверный `CSE_ALifeZoneVisual`) - `CCustomZone`: в `net_Spawn` по
+серверному объекту берутся анимации покоя и атаки, модель видна; при выходе из выброса - анимация покоя, в выбросе по
+`attack_animation_start`/`_end` секции - атака и обратно (тела - zone_kinds.cpp, состояние - `zone_visual_anims`).
+`class_registrator.script`: ZS_BFUZZ → `CCustomZone`; Lua-класс `CVisualZone` убран. Файлы - `_to_delete/net1336`.
+Фабрика: 69 классов; все аномалии - один класс `CCustomZone`.
+
+### net1335 — G4.39: CMincer → CCustomZone + zone_kind gravi
+
+Прогон net1333-1334: детектор находит артефакты. «Мясорубка» («трамплин», «воронка»; классы конфига Z_MINCER,
+Z_GALANT, ZS_MINCE, ZS_GALAN) - вид зоны `gravi` у `CCustomZone` (ключ `zone_kind = gravi` / `zone.kind`): тела
+`CMincer` - `zones/zone_gravi.cpp` (методы `gravi_*`), состояние (вихрь `CTeleWhirlwind`, импульсы, телекинез покоя,
+звук/частицы разрыва) - `gravi_state` по указателю. `CCustomZone` наследует `CPHDestroyableNotificator` (вихрь
+сообщает о разорванном теле по ID зоны; у не-gravi - пусто) и переопределяет `Center` (у gravi - позиция объекта).
+`class_registrator.script`: ZS_GALAN, ZS_MINCE → `CCustomZone`; Lua-класс `CMincer` убран. Файлы -
+`_to_delete/net1335`. Фабрика: 70 классов; все аномалии - `CCustomZone`/`CVisualZone`.
+
+### net1334 — G4.38: «Мясорубка» - один класс (CBaseGraviZone и CGraviZone убраны)
+
+`CMincer` наследует `CCustomZone` напрямую: тела `CBaseGraviZone` (затягивание к центру, удар в момент выброса,
+телекинез неживого в покое, поле для GPU-частиц) слиты в `Mincer.cpp`; где `CMincer` переопределял метод базы -
+оставлен итог (неживое не тянется - его несёт вихрь; не-актёра при затягивании бьёт; центр затягивания - центр вихря).
+`CGraviZone` нигде не использовался. Поведение не менялось; фабрика - 71 класс (класс `CMincer` остаётся: следующий
+шаг - вид зоны). Файлы `GraviZone.h/.cpp` - `_to_delete/net1334`.
+
+### net1333 — артефакты уровня: подтверждено, уборка диагностики
+
+Прогон net1332: `net1330 af spawn [af_fireball] at (8.22 9.99 -388.87) server (8.22 9.56 -388.87)` - удвоения нет,
+строк `! net1332 spawn` нет (у обычных предметов расхождения не было); артефакт спрятался через 5 с, детектор его
+показал (`visible 0 -> 1`), актёр подобрал и выбросил. Причина была в `CArtefact::create_physic_shell` (сборка
+оболочки на XFORM объекта + повторная активация в `setup_physic_shell`). Убраны `net1330` (спавн, выброс, трасса),
+`! net1332 spawn`, `net1326 af`.
+
+### net1332 — артефакты уровня на удвоенных координатах
+
+Прогон net1330-1331: выброс медузы и поиск детектором работают (net1321, net1325). Артефакты уровня - нет:
+`net1330 af spawn [af_dummy_glassbeads] at (787.34 -9.25 869.50) server (393.79 -4.66 434.76)` - клиент ставит
+артефакт на удвоенные координаты сервера, дальше он падает (за 5 с до y -46), то же у af_night_star, квестового
+af_quest_b14_twisted (y 413). Выброшенный артефакт (путь `activate_physic_shell`) - на месте. Различие путей - спавн
+идёт через `setup_physic_shell`; оболочка артефакта собирается `P_build_ObjectShell` на XFORM объекта, активируется,
+гасится и активируется ещё раз. Исправление (гипотеза): `CArtefact::create_physic_shell` собирает оболочку в начале
+координат. Диагностика `! net1332 spawn` (`CPhysicItem::net_Spawn`, любые предметы): позиция сервера, до и после
+оболочки - если расходится больше 1 м (первые 30).
+
+### net1331 — уборка диагностики (зоны, гранаты, детектор)
+
+Подтверждено прогонами - убраны строки лога: `net1300 zone ... kind` и `net1300 ... affect actor` (виды зон, net1296-1306),
+`net1290 missile ... fake missile` (бросок гранаты, net1291), `net1326 detector` и `net1329` (детектор исправен,
+net1329). Остаются: предупреждение `! net1290 grenade ... not thrown` (ошибка, не трасса), `net1326 af` (смена
+видимости артефакта) и `net1330` - до разбора удвоенной позиции артефактов.
+
+### net1330 — выброшенный артефакт проваливается под землю
+
+Прогон net1329: детектор работает - стеклянные бусы (`af_dummy_glassbeads`) пространственный запрос находит
+(`query: 32 objects, artefacts 1`), отсекает их список типов Отклика (`in types 0`, так и должно быть). Медуза не
+найдена, потому что её нет в радиусе: через 5 с после выброса она на (817 -54 889) при земле этого поля около y -9 -
+провалилась. Диагностика: `net1330 drop` - позиция владельца и предмета при выбросе (`CInventoryItem::
+OnH_B_Independent`), `net1330 af` - позиция, скорость, оболочка артефакта 6 с после выброса (раз в 0,5 с).
+Дополнение: единственный свободный артефакт прогона (бусы #10863) вышел в онлайн на (386.64 -4.66 442.98), а через
+время его видимость сменилась на (773.3 -9.3 886.0) - ровно удвоенные координаты: где-то позиция артефакта
+складывается сама с собой. Поэтому в «жарке» детектору нечего найти: артефакты поля - вдвое дальше от начала координат.
+`net1330 af spawn` - позиция при спавне (клиент/сервер) и трасса 6 с после спавна.
+
+### net1329 — детектор: список артефактов пуст
+
+Прогон net1326-1328 (Отклик, ранг 1, радиус 60): `in list 0 (on ground 0)` весь прогон - и у выброшенной медузы
+(ранг 1, в списке типов Отклика), и в «жарке». Видимость артефакта по таймеру работает (`net1326 af ... 1 -> 0`).
+Значит, `CAfList::feel_touch_update` (пространственный запрос `ObjectSpace.GetNearest`, тип STYPE_COLLIDEABLE)
+артефактов не находит. Диагностика `net1329`: раз в 2 с - что даёт запрос (объектов/артефактов) и все артефакты уровня
+в радиусе по списку объектов: флаги пространства, зарегистрирован ли, сфера, включён/виден, форма столкновений, тип в
+списке детектора, `feel_touch_contact`.
+
+### net1328 — G4.37: CInfoDocument → CInventoryItemObject
+
+Документ (`obj_document`, серверный `CSE_ALifeItemDocument`) - обычный предмет: инфопорция `m_wDoc` берётся в
+`net_Spawn` из серверного объекта и при подъёме уходит владельцу инвентаря (`GE_INFO_TRANSFER`), как было.
+Файлы - `_to_delete/net1328`.
+
+### net1327 — G4.36: CZoneCampfire → CCustomZone (костёр)
+
+Костёр - флаг `m_campfire` у `CCustomZone` (ключ `campfire` секции, по умолчанию - класс `Z_CAMPF`): включение/гашение
+скриптом с разгоранием 3 с, частицы включения/гашения, звук, огонь на GPU-частицах DG, пар в дождь - тела бывшего
+класса (zone_kinds.cpp). `ICampfire` теперь у всех зон, поэтому `smart_cast<ICampfire*>` заменён на
+`CGameObject::cast_campfire()` (не null только у костра): огонь мира (world_fire), рестриктор ИИ. Lua:
+`obj:get_campfire()` отдаёт `CCustomZone` (костёр) или nil, у `CCustomZone` - `turn_on`/`turn_off`/`is_on`; узел
+Lua-экспорта зон - на `CCustomZone`. Файлы - `_to_delete/net1327`. Фабрика: 71 класс.
+
+### net1326 — диагностика: детектор не показывает артефакты
+
+Прогон net1325: выброшенный артефакт не виден и с детектором в руке, в «жарке» детектор артефакт не нашёл. По коду цепочка
+цела: детектор собирает артефакты своих секций (`af_class_N`) с рангом не выше своего (Отклик 1, Медведь 2, Велес и
+научный 3; у af_gravi ранг 3) и в `af_vis_radius` вызывает `SwitchVisibility(true)`. Логи: `net1326 detector` раз в 2 с
+(ранг, радиусы, сколько в списке, ближайший: ранг, видимость), `net1326 af` - смена видимости артефакта (первые 40).
+
+### net1325 — выброшенный артефакт пропадал сразу
+
+Прогон net1321-1324: «spawn before wall» больше нет, грави активирован у актёра штатно, но на земле не виден. Причина -
+механизм ЗП (`SArtefactDetectorsSupport`, `can_be_controlled = true` у af_base): артефакт с рангом прячется через 5 с
+после последнего показа, показывает детектор. Отсчёт шёл от давнего показа - артефакт прятался в кадр выброса.
+`CArtefact::OnH_B_Independent`: отсчёт - от выброса (виден 5 с, дальше - детектором).
+
+### net1324 — уборка: диагностика LR-300
+
+LR-300 подтверждён (net1318). Убраны строки `net1311 hud addons` (`CWeapon::UpdateHUDAddonsVisibility`) и
+`net1315 skin` (`CSkeletonX::_Render`). Защита net1313 (бит снят - матрица сводится) остаётся.
+
+### net1323 — G4.35: CBastArtefact → CArtefact + af_kind bast
+
+«Мочалка» (`AF_BAST`; в конфигах ЗП нет) - поведение `bast` у `CArtefact`: живые в радиусе (Feel::Touch объекта
+поведения, в `shedule_Update`), сильный хит копит энергию и выбирает цель, артефакт бросается на неё, при касании
+живого - следующая цель; с энергией поднять нельзя (`Useful`). Колбэк контакта физики - на `CArtefact` с проверкой
+вида. Добавлено: при `net_Relcase` живой убирается из списков (у класса висели указатели). Файлы - `_to_delete/net1323`.
+
+### net1322 — G4.34: CBlackGraviArtefact → CArtefact + af_kind gravi_strike
+
+«Чёрный грави»/«иглы» (`AF_BGRAV`/`AF_NEEDL`; в конфигах ЗП нет) - поведение `gravi_strike`: частицы «галантина» при
+спавне, после хита сильнее `impulse_threshold` - удар по округе и частицы `particle`. Хиты удара в оригинале не
+уходили никогда (список костей не заполнялся) - оставлено как было. Данные и Feel::Touch - объект поведения
+`af_active` (items/artefacts/artefact_kinds.cpp), ключ `af_kind` секции. Lua-классы `CBlackGraviArtefact`/
+`CBastArtefact` убраны. Файлы - `_to_delete/net1322`. Фабрика: 73 класса.
+
+### net1321 — выброшенный предмет за сотни метров
+
+Прогон net1318-1320: LR-300 - в порядке. Выброшенную медузу не найти: она появилась сразу в инвентаре (проба
+блюпринта), в руках не была, её XFORM - позиция спавна; при выбросе `CArtefact::UpdateXForm` выходит раньше (на поясе /
+без костей рук), а `correct_spawn_pos` тянет бокс от владельца к старой позиции - «spawn before wall ... pulled 264 m».
+`CInventoryItem::OnH_B_Independent`: перед `UpdateXForm` - позиция владельца + 1 м по высоте (дальше - как было:
+руки, стена).
+
+### net1320 — G4.33: CWeaponPistol → CWeaponCustomPistol (пистолетные анимации данными)
+
+Поведение бывшего `CWeaponPistol` - флаг `m_pistol_anims` у `CWeaponCustomPistol`: «пустые» анимации при пустом
+магазине (`anm_show_empty`, `anm_idle_empty`, `anm_idle_moving_empty`, `anm_idle_sprint_empty`, `anm_idle_aim_empty`,
+`anm_bore_empty`, `anm_hide_empty` со звуком `snd_close`), выстрел `anm_shots` / последний `anm_shot_l`, стрельба во
+время работы. Ключ `pistol_anims` секции / `weapon.pistol_anims` блюпринта, по умолчанию - классы конфига, которые
+фабрика отдавала `CWeaponPistol` (HPSA, ПМ, Форт, Walther, USP45 и их `WP_*`). `class_registrator.script`: пистолеты →
+`CWeaponCustomPistol`. Файлы - `_to_delete/net1320`.
+
+### net1319 — G4.32: CGraviArtefact → CArtefact (прыжки данными)
+
+Все артефакты ЗП (класс `ARTEFACT`) и `AF_GRAVI` были `CGraviArtefact`: подпрыгивание над землёй по `jump_height`
+секции и в «охоте за артефактами» - положение на кости носителя. Теперь это `CArtefact::UpdateCLChild` (прыжки - если
+`jump_height` > 0). `CBlackGraviArtefact` наследует `CArtefact`. Файлы - `_to_delete/net1319`.
+
+### net1318 — LR-300: навесное в руках - граната держала кусок навесного видимым
+
+Прогон net1315 (рендер): у АК-74 кусок навесного (`wpn_upgrade`) не рисуется вовсе - все его кости скрыты, и
+`CKinematics::Visibility_Update` убирает кусок в невидимые; граната у АК - отдельным куском. У LR-300 вершины гранаты -
+в том же куске, что прицел, глушитель и подствольник, а `UpdateGrenadeVisibility` включает кость `grenade` по наличию
+патронов, даже без подствольника (маска 0x42f: бит 5). Кусок остаётся в отрисовке, все его кости - с нулевой матрицей,
+и всё же навесное видно (сведение матрицы в ноль скрывает часть куска не во всех путях рендера - отдельный вопрос).
+Исправление: граната видима только при установленном подствольнике. Диагностика net1311/net1315 пока остаётся.
+
+### net1317 — G4.31: CAmebaZone → CVisualZone + zone_kind ameba
+
+Амёба (CLSID `Z_AMEBA`/`ZS_AMEBA`; в конфигах ЗП не используется) - поведение `ameba` у `CCustomZone`: в выбросе бьёт
+всех внутри каждый такт (сила по расстоянию до центра), живых в радиусе ограничивает по скорости
+(`max_velocity_in_zone`). Ограничение - в шаге физики: вторая база `CPHUpdateObject` заменена объектом-помощником
+`ameba_physics` (zone_kinds.cpp), включается на выброс. Исправлено расстояние до центра (было x дважды вместо x и z).
+Ключ `zone_kind = ameba` / `zone.kind = ameba` - для любой визуальной зоны. Узел Lua-экспорта визуальных зон -
+на `CVisualZone`. Файлы - `_to_delete/net1317`.
+
+### net1316 — G4.30: CTorridZone → CCustomZone (движение по пути)
+
+Движущаяся аномалия («огненный шар», `ZS_TORRD`) - `CCustomZone`: если серверный объект `CSE_ALifeTorridZone`, в
+`net_Spawn` создаётся аниматор пути (`m_motion`); `UpdateWorkload` двигает зону, звуки следуют за ней, зона всегда
+обновляется (`AlwaysTheCrow`), видна другим зонам, без света в медленном режиме. Поведение (mosquito) - как было,
+по CLSID. `class_registrator.script`: `ZS_TORRD` → `CCustomZone`. Файлы - `_to_delete/net1316`. Фабрика: 77 классов.
+
+### net1315 — LR-300: диагностика на стороне рендера
+
+Прогон net1313-1314: bp_check чистый (216 полей, 0 расхождений, 0 непроверенных). LR-300 - навесное в руках по-прежнему,
+хотя в логике у костей wpn_scope/wpn_silencer/wpn_launcher снят бит и матрица нулевая (net1313 не сработал - сводить
+нечего). Модель та же, что в rawdata (сверено), устроена как у АК, только куски прогрессивные (SWI). Значит, рендер рисует
+не теми матрицами. В `CSkeletonX::_Render` для худ-моделей - строка `net1315 skin` на 300-м и 3000-м вызове куска: режим
+скиннинга, число костей, маска видимости, какие кости уходят в шейдер с нулевой матрицей (`z`).
+
+### net1314 — bp_check: непроверяемые ключи блюпринта - полями
+
+В прогоне net1311 `bp_check 2` писал «not a field - unchecked» для `lua_hooks.module/update`, `weapon.grenade_class`,
+`weapon.silencer_status`, `eatable.boost_*`/`boost_time`. Теперь это поля компонентов:
+- `lua_hooks` - `module`, `update`;
+- `weapon` - `scope_status`/`silencer_status`/`grenade_launcher_status` (none/permanent/attachable) и `grenade_class`
+  (список через запятую);
+- `eatable` - каждый бустер предмета (секция + блюпринт) `boost_<тип>` и `boost_time`.
+Сравнение в bp_check понимает синонимы: статус числом (0/1/2) и словом, логическое true/false/1/0/on/off.
+
+### net1313 — LR-300: навесное в руках при снятых битах видимости
+
+Прогон net1311: у LR-300 в худе статусы 2/2/2, флаги 0, биты костей wpn_scope/wpn_silencer/wpn_launcher сняты, но
+прицел, глушитель и подствольник рисуются. Модель (wpn_lr300_hud.ogf) как у АК: навесное - один кусок wpn_upgrade на
+своих костях, скрытие - сведением матрицы кости в ноль. Гипотеза: поза создаётся с уже снятым битом, CLBone скрытую
+кость не считает, матрица остаётся с создания; `attachable_hud_item::set_bone_visible` видит «уже скрыта» и ничего не
+делает. Исправление: при скрытии, если бит снят, а матрица не нулевая - сводим заново (лог `net1313 hud ... re-hide`
+один раз на кость). Диагностика net1311 теперь показывает +10 у кости с ненулевой матрицей.
+
+### net1312 — G4.29: `CWeaponBM16` → `CWeaponShotgun` + `anim_by_rounds`
+
+- Двустволка отличалась только анимациями и звуком перезарядки по числу патронов в стволах (`anm_shot_1/2`, `anm_idle_0/1/2`, `anm_reload_1/2`, `snd_reload_1` …). Теперь это `CWeaponShotgun` с флагом `m_anim_by_rounds` (`anim_by_rounds` секции, `weapon.anim_by_rounds` блюпринта, по умолчанию - класс W_BM16/WP_BM16); у обычного дробовика девять переопределений зовут базу.
+- Lua-узел убран, `class_registrator.script` (WP_BM16 → `"CWeaponShotgun"`). Файлы - `_to_delete/net1312/`. Классов фабрики: 79 → 78.
+
+### net1311 — диагностика: LR-300 в руках со всеми навесными
+
+- LR-300 в ЗП - `class = WP_AK74` (`CWeaponMagazinedWGrenade`, net1309 её не трогал), в профиле `addons = 0`. Кости навесных в худ-модели (`wpn_scope`, `wpn_silencer`, `wpn_launcher`) есть; код скрытия (`UpdateHUDAddonsVisibility`, каждый `UpdateCL`) с net1235 не менялся, кроме переноса полей в `m_addons`. За АК не замечено.
+- `CWeapon::UpdateHUDAddonsVisibility`: лог раз на предмет и через 60 кадров - статусы навесных, флаги, `Is*Attached`, видимость костей худ-модели после установки, адрес модели (`net1311 hud addons`). Различит: игра считает навесное поставленным / кости не скрываются / скрытие перезаписывается.
+
+### net1309–1310 — G4.27–28: `CWeaponLR300`, `CWeaponFORT` → базовые; СВД - затвор данными у `CWeaponCustomPistol`
+
+- Прогон net1306–1308 (лог 13-11-26_00-44): `bp_check` - 42 объекта, 113 полей, 0 расхождений (+1 апгрейды), 0 невыполненных ожиданий; пух - `kind 3` (сам не найден в игре), глушитель/подствольник/бутылка - работают.
+- **net1309**: `CWeaponLR300` (пустой) → `CWeaponMagazined`, `CWeaponFORT` (пустой) → `CWeaponPistol`.
+- **net1310**: `CWeaponSVD` → `CWeaponCustomPistol` + `m_fire_anim_lock` (`fire_anim_lock` секции, `weapon.fire_anim_lock` блюпринта, по умолчанию - класс конфига W_SVD/WP_SVD): после выстрела оружие занято до конца анимации выстрела (было `CWeaponSVD::switch2_Fire/OnAnimationEnd`).
+- Lua-узлы трёх классов убраны, `class_registrator.script` (WP_LR300 → `"CWeaponMagazined"`, WP_SVD → `"CWeaponCustomPistol"`). Файлы - `_to_delete/net1309/` (5). Классов фабрики: 82 → 79.
+
+### net1307–1308 — G4.25–26: глушитель/подствольник → класс конфига; бутылка → `CEatableItemObject`
+
+- **net1307**: `CSilencer`, `CGrenadeLauncher` убраны - это `CInventoryItemObject`; распознавание - `is_silencer_item` / `is_grenade_launcher_item` (класс конфига W_SILENC/WP_SILEN, W_GLAUNC/WP_GLAUN) в `CanAttach/Attach` оружия, меню инвентаря, Lua `IsSilencer/IsGrenadeLauncher`. Скорость гранаты подствольника - `grenade_vel` секции (было `CGrenadeLauncher::GetGrenadeVel`). Lua `CInventoryItemObject` - в узле `CGrenade`; `Scope.cpp` (узел на `CSilencer`) убран.
+- **net1308**: `CBottleItem` убран - бьющаяся бутылка это `CEatableItemObject` с `break_particles`/`break_sound` в секции (`m_breakable`): сильный удар (> 5) или взрыв - звук, частицы, уничтожение.
+- `class_registrator.script`: WP_SILEN, WP_GLAUN → `"CInventoryItemObject"`, S_BOTTL → `"CEatableItemObject"`. Файлы - `_to_delete/net1307/` (7). Классов фабрики: 85 → 82.
+
+### net1306 — G4.24: `CHairsZone` → `CVisualZone` с поведением `hairs`
+
+- Прогон net1305 (лог 12-11-26_23-59): `bp_check` - 38 объектов, 106 полей, расхождений 0 (+1 апгрейды), невыполненных ожиданий 0.
+- `zone_kind::hairs` (жгучий пух, ржавые волосы; класс конфига Z_BFUZZ, Z_RUSTYH, ZS_BFUZZ): удар по горизонтали (`hairs_affect`, `zone_kinds.cpp`), просыпается от движения быстрее `min_speed_to_react` (`CCustomZone::CheckForAwaking`), ветка выброса как у радиации. Фабрика - `CVisualZone` (анимации зоны); Lua `"CVisualZone"`, узел - `CAmebaZone`; `class_registrator.script` (ZS_BFUZZ). Файлы - `_to_delete/net1306/`. Имена фабрики: 87 (`CVisualZone` вместо `CHairsZone`; класс `CHairsZone` убран).
+
+### net1305 — `bp_expect` зоны: судить только тех, кого удар выброса застал, и при заметной силе
+
+- Прогон net1303–1304 (лог 12-11-26_22-37): полей с расхождениями 0 (113 проверено, 1 - апгрейды; непроверяемые - `lua_hooks.*`, бустеры, `weapon.grenade_class/silencer_status`). Правил net1304 в логе нет - срабатываний не было. Два `bp_expect` по зонам пара/жара (zat_b53) - снова ложные: актёр вошёл в выброс после его удара (первые `affect actor` - позже записи).
+- `SZoneObjectInfo::affected` (ставит `AffectObjects` перед `Affect`); итог по выбросу - только если удар прошёл при объекте, сила по расстоянию `Power(dist, Radius()) >= 0.02` (порог удара жарки 0.01) и `CreateHit` по нему не было.
+
+### net1304 — `bp_expect`: правила для оружия, еды и гранаты
+
+- **Темп очереди** (`CWeaponMagazined::OnShot`, `bp_finish_burst`): автоматическая очередь (без отсечки, без циклического темпа) от 6 выстрелов - средний интервал против `60/rpm` блюпринта (`m_fire->one_shot_time`), допуск ±25 %; итог - на первом выстреле следующей очереди. `! bp_expect … rpm: burst of N shots, X ms between shots, expected Y ms`.
+- **Перезарядка** (`ReloadMagazine`, внешний вызов): у игрока магазин неполон (`weapon.magazine_size`), а патронов того же типа ещё есть - `… reload: magazine a/b while N rounds of [..] remain`.
+- **Еда** (`CEatableItem::UseBy`): употребление - ровно минус доза (кроме бесконечных 255) - `… use: doses a -> b, expected c (max_uses ..)`.
+- **Граната** (`CGrenade::Throw`): бросок без ложной гранаты - `… throw: no flying grenade`.
+
+### net1303 — `bp_check` по первому прогону: жарка работает, правило зоны - по выбросу, апгрейды
+
+- Прогон net1300–1302 (лог 12-11-26_22-15): виды зон верные (жарка/пар/кислота/электра `ZS_MBALD` → 1, поля радиации/кислоты/жара/пси `ZS_RADIO` → 2, бенгальский огонь `ZS_TORRD` → 1, костёр → 1). Жарка бьёт актёра (`affect actor` в выбросе), урона почти нет из-за пробы `bp_test_outfit` на костюме сталкера: `outfit.burn_protection = 0.9`. Сводка: 39 объектов, 108 полей, 1 расхождение, 2 невыполненных ожидания.
+- Невыполненные ожидания - ложные: правило net1302 мерило 8 с от входа, а зона ещё копила (state 3). Теперь итог - по окончании выброса, через который прошёл объект: ни одного удара за выброс - `bp_expect … stayed through a blowout without a hit`.
+- Расхождение `stalker_outfit_barge` `outfit.fire_wound_protection` 0.5 → 0.55 - апгрейды на костюме НПС. У предмета с апгрейдами расхождение не ошибка: счётчик `by upgrades`, в лог при `bp_check 2`.
+
+### net1301–1302 — `bp_check`: проверка блюпринтов в самой игре (вход - строки блюпринта, выход - поля и следствия)
+
+- Идея пользователя: у блюпринта известны вход и выход - игра сама логирует, если результат не тот.
+- **net1301, уровень 1 - поля** (`objects/base/bp_check.h/.cpp`, механизм): `component_list::spawn` ставит объект с блюпринтом в очередь; через 30 кадров (классы применяют блюпринт и после спавна - машина в `ParseDefinitions`) каждая строка `компонент.поле = значение` сверяется с `get_fields()`: числа с допуском 1e-3, `true/false/on/off` = 1/0, строки - без пробелов и кавычек. Лог: `! bp_check [секция] bp [..] ключ: expected [..], object has [..]`, `… no component '..'`; ключи, которых компонент не показывает полем (списки, бустеры) - `unchecked`, в лог при `bp_check 2`. Одна запись на пару секция/ключ.
+- **net1302, уровень 2 - следствия**: аномалия (`CCustomZone::check_expectations`): живой не игнорируемый объект в включённой зоне с силой удара > 0 пробыл 8 с без единого `CreateHit` - `! bp_expect [зона] … without a hit (kind, state, max_power)`. Невесомость пропускается. API `bp_check::expect_failed` - для следующих правил (оружие, еда, граната).
+- Консоль: `bp_check 0|1|2` (по умолчанию 1), `bp_check_report` - сводка (объекты, проверено полей, расхождения, нет компонента, непроверяемые ключи, невыполненные ожидания).
+
+### net1300 — диагностика: жарка не наносит урон (после net1296)
+
+- Прогон: новая игра стартует (net1299), но проход через жарку - без урона. Класс конфига жарки - `ZS_MBALD` (→ `mosquito`), `CLS_ID` выставляет фабрика до `Load`.
+- `zone_kinds.cpp`: лог вида зоны по секции (`net1300 zone [секция] class [..] kind N`, раз на секцию) и удара по актёру (`net1300 zone [..] affect actor: ignore state`).
+
+### net1299 — фикс net1298: новая игра - `g_actor` вместо `Actor()`
+
+- net1298 проверял `g_pGameLevel`, но уровень к `new_game` уже создан, а режима игры ещё нет: `Actor()` → `GameID()` → `Game().Type()` по nullptr - тот же вылет.
+- `player_profile`: `writes_profile_of` и `on_saved` берут `g_actor` (без `GameID`): при новой игре актёра ещё нет - профиль не пишется, предметы (если есть) остаются в сейве мира.
+
+### net1298 — фикс: вылет на старте новой игры (`GameID()` без уровня)
+
+- `CALifeUpdateManager::new_game` сохраняет сейв `all` до создания уровня; хук `player_profile_hooks::writes_profile_of` (net1282) звал `Actor()` → `GameID()` → `Level()` = nullptr, 0xC0000005.
+- `player_profile`: без `g_pGameLevel` профиль не пишется (`writes_profile_of` = false - предметы актёра, если есть, остаются в сейве мира; `on_saved` выходит). Профиль запишет первое сохранение на уровне.
+
+### net1296–1297 — G4.22–23: поведение аномалии - данные (`zone_kind`): `CMosquitoBald`, `CRadioactiveZone` → `CCustomZone`
+
+- **net1296**: `CCustomZone::m_kind` (`plain` / `mosquito` / `radioactive`): `zone_kind` секции, `zone.kind` блюпринта, по умолчанию - класс конфига (Z_MBALD, Z_ACIDF, Z_DEAD, Z_CFIRE, Z_TORRID, ZS_MBALD, ZS_TORRD → mosquito; Z_RADIO, ZS_RADIO → radioactive). Тела без изменений - в `zones/zone_kinds.cpp`: `Affect`, вторичный удар, ветка `BlowoutState`, у радиации - касание только актёра, мультиплеерный хит в `UpdateWorkload`/`feel_touch_new`, `zone_is_radioactive`.
+- **net1297**: наследники переведены на `CCustomZone`: `CZoneCampfire`, `CTorridZone` (были от `CMosquitoBald`). ИИ (`space_restrictor.cpp`) - `zone_is_radioactive()` вместо `smart_cast<CRadioactiveZone>`. Lua: `"CCustomZone"` (узел - `CZoneCampfire`), `class_registrator.script` (ZS_MBALD, ZS_RADIO). Файлы - `_to_delete/net1296/` (4), новый `zone_kinds.cpp` в vcxproj/CMake.
+- Имена фабрики: 89 → 87.
+
+### net1294–1295 — G4.20–21: артефакты `CElectricBall`, `CMercuryBall` → `CArtefact`; невесомость → `CCustomZone`
+
+- Прогон net1292–1293: еда/аптечки/прицел работают.
+- **net1294**: `CArtefact::UpdateCLChild` по умолчанию - следовать за владельцем (было у `CElectricBall`); подрагивание на земле - если в секции `impulse_min` (`time_to_update`, `impulse_max`; было у `CMercuryBall`). Оба класса убраны: фабрика (`art_electric_ball`, `art_mercury_ball`, скриптовый `SCRPTART`) - `CArtefact`, `class_registrator.script` - `"CArtefact"`, Lua-экспорт убран. Мёртвые классы `CNeedles`, `CFryupZone` (в фабрике не было) - убраны.
+- **net1295**: `CNoGravityZone` убран - у `CCustomZone` флаг `m_no_gravity` (`no_gravity` секции, `zone.no_gravity` блюпринта, по умолчанию - класс конфига Z_NOGRAV/ZS_NGRAV): вход/выход снимают/возвращают гравитацию, `UpdateWorkload` без цикла состояний. Тело - `NoGravityZone.cpp` (`CCustomZone::switch_gravity`). Lua-экспорт `CNoGravityZone` (`HairsZone_script.cpp`) убран - в скриптах ЗП не используется.
+- Файлы - `_to_delete/net1294/` (9). Имена фабрики: 92 → 89.
+
+### net1292–1293 — G4.18–19: метки типа `CMedkit`, `CAntirad`, `CFoodItem`, `CScope` → данные
+
+- Прогон net1291: гранаты бросаются, еда работает (net1286–1288 проверены).
+- **net1292**: `CMedkit`, `CAntirad`, `CFoodItem` убраны - аптечка/бинт/антирад/еда это `CEatableItemObject` (фабрика, Lua `CEatableItemObject`, `class_registrator.script`). `CBottleItem` (бьётся - своя логика) - на `CEatableItemObject`. Интерфейс: надпись действия `CEatableItem::UseActionText` - `eatable.use_action` блюпринта / `use_action` секции, иначе по классу конфига (II_MEDKI/II_BANDG/II_ANTIR → `st_use`, II_BOTTL → `st_drink`), иначе прежняя эвристика по имени секции. `CFoodItem` для ИИ (`cast_food_item`) и раньше всегда давал nullptr - остаётся только объявление.
+- **net1293**: `CScope` убран - прицел это `CInventoryItemObject`; `is_scope_item` (класс конфига W_SCOPE/WP_SCOPE) в `CWeaponMagazined::CanAttach/Attach`, меню инвентаря, Lua `IsScope`. Lua-узел аддонов - на `CSilencer` (`Scope.cpp` - его место), экспорт `CInventoryItemObject`.
+- Файлы - `_to_delete/net1292/` (7). Имена клиентских классов фабрики: 95 → 92 (`CEatableItemObject`, `CInventoryItemObject` - базовые).
+
+### net1291 — фикс: граната не бросается (метка анимации броска не приходит)
+
+- Прогон net1290: `spawn fake missile` и `fake missile #12907 taken` есть, `throw […]` нет - ложная граната на месте, но `Throw` не зовётся. Бросок у `CMissile`: по метке анимации `anm_throw` (`OnMotionMark`), а по концу анимации - только если меток нет. У гранат метка есть, у болта нет - болт бросался по концу анимации, граната ждала метку, которая не приходит.
+- `CMissile`: флаг `m_thrown_by_mark` (сброс на входе в `eThrow`); конец анимации `eThrow` без броска - `Throw()` до `SwitchState(eThrowEnd)` (как по метке), лог `net1291 … throw motion mark not received`. Почему не приходят метки HUD-анимации - отдельно (касается всех предметов с метками).
+
+### net1290 — F4 не переключает камеру; диагностика броска гранаты
+
+- F4 (быстрый слот 4) в не-Master сборке ещё и переключал «текущую сущность» на следующее живое существо (`Level_input.cpp`, отладка X-Ray) - камера уходила в монстра/НПС. Теперь отладка - только Ctrl+F4.
+- Граната (видео 12.11 18:32): анимация броска идёт, граната не летит, болт летит. В логе один `throw [294]` - до `CMissile::Throw` граната не доходит, значит у неё нет ложной гранаты (`m_fake_missile`: спавнится на `eThrowStart`, приходит `GE_OWNERSHIP_TAKE`). Логи: `net1290 missile … spawn fake missile`, `… fake missile #N taken`, `! net1290 grenade … throw without fake missile`.
+
+### net1289 — фикс: выход из игры - `CInventory::InSlot` (`m_slots[CurrSlot].m_pIItem == pIItem`)
+
+- Прогон net1283–1285 (лог 12-11-26_18-11): загрузка, игра, сохранение (профиль 45 предметов) - без вылетов; вылет при выходе: `CLevel::net_Stop` → `remove_objects` → `CActor::OnEvent` → `DropItem` → `InSlot`, у второго `wpn_ak74`.
+- Причина: предмет, пришедший раньше профильного (АК от `bp_test.script` до net1285 - выдача при каждой загрузке, отсюда 45 предметов), занял слот 3; `player_profile::place_items` клал в тот же слот профильный АК-74У через `Slot(…, strict)`, а у прежнего владельца место оставалось «слот 3».
+- `place_items`: занявший слот предмет сначала уходит в рюкзак (`Ruck`), затем `Slot`.
+
+### net1286–1288 — G4.15–17: данные еды и машины - в компонентах; 12 пустых классов (в Lua по имени) → базовые
+
+- **net1286**: `inventory/eatable_data.h` - `max_uses`, `remove_after_use`, `weight_full`, `weight_empty`. `CEatableItem::m_eat` (остаток доз `m_iRemainingUses` - состояние, в классе); компонент `eatable` (`component_adapters`, MECH) - `data()`, привязка `bind_eatable_data`.
+- **net1287**: `vehicles/car/car_data.h` - `max_power`, `max_rpm`, `fuel_tank`, `fuel_consumption`, `steering_speed` (единицы CCar). `CCar::m_cdata` (топливо в баке `m_fuel` - состояние); `Car.cpp`, `CarWheels.cpp`, `DBG_Car.cpp`; компонент `car` - `data()`.
+- **net1288**: пустые классы, которые держал `class_registrator.script` по имени luabind, - убраны, скрипт переписан на базовые имена: `CWeaponAK74`, `CWeaponGroza` → `CWeaponMagazinedWGrenade`; `CWeaponHPSA`, `CWeaponPM`, `CWeaponUSP45`, `CWeaponWalther` → `CWeaponPistol`; `CWeaponSVU` → `CWeaponCustomPistol`; `CWeaponVal`, `CWeaponVintorez` → `CWeaponMagazined`; `CF1`, `CRGD5` → `CGrenade`; `CStalkerOutfit` → `CCustomOutfit`. Звуковые типы ИИ (`SOUND_TYPE_WEAPON_*`) в движке равны - разницы нет. Lua-узлы: `CGrenade` (вместо `CF1`, с патронами/едой/ящиком/взрывчаткой), `CWeaponCustomPistol` (+`CWeaponPistol`). CLSID и скриптовые имена фабрики прежние. Файлы - `_to_delete/net1288/` (19), vcxproj/filters/CMake. Имена фабрики: 104 → 95.
+- Оставлены как метки типа (их ищет `smart_cast` в UI/ИИ): `CMedkit`, `CAntirad`, `CFoodItem`, `CScope` - уйдут, когда UI будет спрашивать компонент, а не класс.
+
+### net1285 — фикс: `xr_effects.script:3058` (`nightvision` nil) - инвентарь из профиля создаётся на сервере при загрузке
+
+- Прогон (лог 12-11-26_17-36): автосейв net1282 (предметов игрока в сейве мира нет) грузится, но сцена на первых кадрах зовёт `disable_actor_nightvision` - `db.actor:object("device_torch")` = nil: предметы из профиля создавались на клиенте на кадре 110.
+- `player_profile::on_loaded` (хук `loaded`, после загрузки сейва, до спавна уровня): предметы актёра из сейва мира (старые сейвы) снимаются `release`, по описаниям профиля создаются серверные объекты `spawn_item(…, false)` → состояние → `register_object` (сюжетный id регистрируется). Уровень спавнит их вместе с актёром - скрипты видят инвентарь с первого кадра.
+- На клиенте (`tick`): эффекты (после `net_Spawn` актёра), место/дозы/активный слот - как net1277. Кадры 100/110 и клиентский `Process_spawn` убраны.
+- Лог того же прогона: загрузка quicksave - профиль старше сейва мира (в мире +8 предметов от пробы `bp_test.script`, выдающей АК/подствольник/глушитель/гранаты при каждой загрузке) - инвентарь взят из профиля, как задумано.
+
+### net1283–1284 — G4.13–14: данные шлема и детектора - в компонентах
+
+- **net1283**: `gameplay::helmet_data` (`outfit_data.h`): восстановления, `power_loss`, `hearing_protection`, `nearest_enemies_dist`. `CHelmet` - `m_hlm_unbound` + `m_hlm`, `add_own_components` переносит в компонент `helmet` (`data()`). Секция, апгрейды и блюпринт пишут туда. Lua-поля `CHelmet` (`m_fPowerLoss`, `m_f*RestoreSpeed`) - `property`. `Actor.cpp` (защита слуха) - `helmet->m_hlm->…`.
+- **net1284**: `items/devices/detector_data.h` - `af_radius`, `af_vis_radius`, `decay_rate`. `CCustomDetector` - `m_det`; наследники (простой, продвинутый, элитный, научный) читают `m_det->…`. Компонент `detector` - `data()`. Файл в vcxproj и CMake.
+
+### net1282 — GS6.1–2: предметы игрока - только в профиле; сторож старых сейвов
+
+- Прогон net1281: сейв 129 грузится, смарт-террейны живы.
+- `CALifeObjectRegistry::m_skip_children_of`: при сохранении предметы актёра в сейв мира не пишутся, если домен подтвердил, что запишет его профиль (`player_profile_hooks::writes_profile_of` - есть локальный `Actor()` с этим id). Сам актёр в сейве мира остаётся (позиция, A-Life требует актёра). Связи родитель-ребёнок при загрузке строятся заново - пустой актёр корректен.
+- Сверка профиля: если в сейве мира у актёра нет предметов - сообщение `world save has no player items`, сравнение предметов пропускается; инвентарь создаёт профиль (net1277).
+- Сторож: при загрузке старого сейва (128) - число объектов, у которых `custom_data` в сейве отличался от all.spawn/секции (первые 5 - по имени), в строке `net1279 save: … N old differed`.
+
+### net1281 — фикс: загрузка сейва 129 - `smart_terrain.script:841` (`already_spawned` nil)
+
+- Lua-`STATE_read` смарт-террейна (`CWrapperAbstractZone<CSE_ALifeSmartZone>::STATE_Read`) разбирает `custom_data` прямо при чтении пакета, а net1280 возвращал его только после загрузки всех объектов (`restore_spawn_properties`) - у террейна не было `respawn_params`, `already_spawned` = nil.
+- `CSE_ALifeObject::STATE_Read`: для сейва 129 `custom_data` берётся из объекта реестра спавна сразу (`m_tSpawnID` прочитан в `Spawn_Read` до состояния, реестр спавна загружен до объектов). `restore_spawn_properties` остаётся для свойств классов.
+
+### net1280 — GS5.1–2: сейв мира без `custom_data`, переходов, смарт-каверов, типа рестриктора
+
+- Прогон net1279: сейв мира без свойств аномалий/ламп/физобъектов/вертолёта/лестниц.
+- `CSE_ALifeObject`: `custom_data` (`m_ini_string`) в сейве 129 не пишется и не читается; после загрузки - из объекта all.spawn (`copy_spawn_properties` базы, цепочка от всех классов net1279). У созданных в игре - из секции конструктором.
+- `CSE_ALifeSpaceRestrictor` - тип; `CSE_ALifeLevelChanger` - куда ведёт (вершина, узел, позиция, углы, уровень, точка, тихий режим); `CSE_SmartCover` - описание, время удержания, дистанции входа/выхода (в сейве - `is_combat_cover`, `can_fire`: их меняют скрипты).
+- `restore_spawn_properties`: источник all.spawn ищется у всех объектов; новый объект секции создаётся только для старых сейвов (128) классов со свойствами - у сейва 129 свойства уже дал конструктор.
+- Осталось в сейве осознанно: формы (`cform`) рестрикторов и аномалий (у созданных в игре - своя форма), визуалы (у НПС - выбор из профиля при спавне, это состояние), флаги объекта (онлайн/офлайн меняют скрипты). Крыса/зомби ТЧ - не трогаем (в ЗП не спавнятся).
+
+### net1279 — GS4.1–2: сейв мира без свойств - аномалии, физобъекты, лампы, вертолёт, лестницы
+
+- Прогон net1278: эффекты в профиле (`boost_0 = energy_drink, 1, 52.807`).
+- Формат: `SPAWN_VERSION_SAVE = 129` - пакет объекта в сейве мира без свойств. `cse_save_writing` (ставит `CALifeStorageManager::save` только вокруг `objects().save`) → `Spawn_Write` пишет 129, `STATE_Write` пропускает свойства. Сеть и all.spawn - прежние 128 со свойствами (клиенту они нужны). `STATE_Read` по `m_wVersion`: 129 - читает только состояние; старые сейвы (128) читаются как раньше.
+- После загрузки сейва `CALifeStorageManager::restore_spawn_properties`: у объектов с `has_spawn_properties()` свойства - из объекта реестра спавна той же секции по `m_tSpawnID` (all.spawn), иначе из нового объекта секции (`F_entity_Create`, конфиг). Старые сейвы тоже перекрываются - из сейва свойства не берутся. Лог `net1279 save: spawn properties restored - N from all.spawn, M from sections`.
+- Классы (`copy_spawn_properties`): `CSE_ALifeCustomZone` (`m_maxPower`, `enabled/disabled_time`, `start_time_shift`; в сейве - владелец), `CSE_ALifeAnomalousZone` (`offline_interactive_radius`, `artefact_position_offset`; в сейве - число артефактов), `CSE_ALifeZoneVisual` (анимации), `CSE_ALifeObjectPhysic` (`type`, `mass`, `fixed_bones`), `CSE_ALifeObjectHangingLamp` (20 полей света; в сейве - здоровье), `CSE_ALifeHelicopter` (`startup_animation`, `engine_sound`), `CSE_ALifeObjectClimable` (`material`).
+- Дальше (GS5): смарт-кавер, переход, рестриктор, крыса/зомби, `custom_data`, визуал.
+
+### net1278 — GS3.1–2: эффекты в профиле - секцией и временем; дозы - не больше блюпринта
+
+- Прогон net1277: инвентарь при загрузке создаётся из профиля.
+- `SBooster`, `SMedicineInfluenceValues`: поле `source` (секция предмета) - ставят `CActorCondition::ApplyInfluence/ApplyBooster`.
+- `CEatableItem::LoadBooster` (вынесено из `ApplyEffects`): бустер типа из секции с блюпринтом поверх.
+- Профиль: `[effects]` - `medicine` + `medicine_time` (остаток), `boost_N = секция,тип,остаток`. При загрузке (кадр 100) `CActorCondition::RestoreEffects`: эффекты из сейва мира снимаются, значения пересчитываются из секции/блюпринта, из профиля - только время. Профиль без `[effects]` (net1276–1277) - эффекты из сейва мира.
+- Еда: `eat_portions_num` ЗП - запасной ключ к `max_uses`; остаток доз при загрузке (сейв мира и профиль) не больше максимума; износ по дозам - деление в float (было целочисленное: 0 или 1).
+- Сейв мира пока пишет значения эффектов актёра (как ЗП) - уходит вместе с актёром из снимка мира (GS4).
+
+### net1277 — GS2.1–2: инвентарь при загрузке - из профиля игрока
+
+- Прогон net1276: `<сейв>.player.ltx` пишется (37 предметов, 18 инфопорций, состояние персонажа).
+- `actor/player_profile.cpp`: после загрузки сейва (кадр 100, после сверки) предметы актёра из сейва мира снимаются (`DestroyObject`); на кадре 110 (уничтожение прошло, сюжетные id свободны) предметы создаются по описаниям профиля - как `CALifeSimulator__spawn_item2`, но состояние кладётся в пакет спавна: износ, апгрейды, патроны/тип/навесное, гранаты подствольника, патроны в пачке, `story_id`. Свойства предмет берёт сам - из блюпринта и секции.
+- Дальше на клиенте: место (слот/пояс, иначе рюкзак) и остаток доз - когда предмет пришёл в инвентарь; затем активный слот. Лог `net1277 player_profile: … removed / … created / inventory restored`.
+- Профиль пишет `story_id` сюжетных предметов. Сейв без профиля (до GS1) - инвентарь из сейва мира, как раньше.
+
+### net1276 — GS1.1–2: профиль игрока отдельным файлом (запись при сохранении, сверка при загрузке)
+
+- Решение 12.11 (game_plan, этап GS): свойства никогда не берутся из сейва; сейв игрока - только игрок и его предметы, мир хранит сервер своим снимком.
+- `alife/player_profile_hooks.h` (механизм): таблица `saved`/`loaded`, экземпляр - `domain_hooks.cpp`; `CALifeStorageManager::save` зовёт `saved(m_save_name)` после записи мира, `load` - `loaded(...)` после загрузки.
+- `actor/player_profile.h/.cpp` (домен, регистратор заполняет таблицу): файл `$game_saves$/<сейв>.player.ltx` - `[player]` (версия, имя, профиль, группировка, ранг, репутация, деньги, здоровье, выносливость, радиация, пси, сытость, алкоголь, активный слот, быстрые слоты), `[info]` (инфопорции), `[item_NNN]` - описания предметов: секция, блюпринт, место и слот, износ, апгрейды, остаток доз, патроны/тип/навесное, подствольник, патроны в пачке. Свойств предметов в файле нет.
+- Сверка: через 100 кадров после загрузки (`CActor::UpdateCL` → `player_profile::tick`) профиль сравнивается с актёром из сейва мира - деньги, здоровье, число предметов каждой секции, число инфопорций; лог `net1276 player_profile check`. Инвентарь из профиля пока не подменяется (GS2).
+
+### net1275 — G4.12: данные костюма - в компоненте `outfit` (`gameplay::outfit_data`)
+
+- Новый `items/outfit/outfit_data.h`: `outfit_data` - восстановления (`restore_data`), `power_loss`, `hearing_protection`, `additional_weight`, `additional_weight2`.
+- `CCustomOutfit`: поля `m_fPowerLoss`, `m_hearing_protection`, `m_additional_weight(2)`, `m_f*RestoreSpeed` → `m_out_unbound` + указатель `m_out`; `add_own_components` копирует данные в компонент и перенаправляет `m_out` (как у оружия). Секция, апгрейды (`install_upgrade_impl`) и блюпринт пишут уже в компонент.
+- Пользователи: `Actor.cpp` (восстановления, вес, слух), `Actor_Movement.cpp`, `InventoryOwner_trade.cpp`, `script_game_object_inventory_owner.cpp` - через `outfit->m_out->…`.
+- Lua: прежние имена (`m_fPowerLoss`, `m_additional_weight`, `m_fHealthRestoreSpeed`, …) - `property` с лямбдами вместо `def_readwrite`. Шлем и рюкзак не тронуты.
+
+### net1274 — G4.11: данные артефакта - в компоненте `artefact` (`gameplay::artefact_data`)
+
+- Новый `items/artefacts/artefact_data.h`: `restore_data` (health, radiation, satiety, power, bleeding - общий с костюмом) и `artefact_data` (`restore`, `additional_weight`).
+- `CArtefact`: `m_f*RestoreSpeed`, `m_additional_weight` → `m_art_unbound` + `m_art`; `add_own_components` переносит данные в `artefact_component::data()`. Геттеры `Get*Power`/`Set*Power`, `AdditionalInventoryWeight` - прежние.
+- `Actor.cpp`: `artefact->m_art->restore.*`. Файлы в vcxproj и CMake.
+
+### net1273 — фикс: вылет JPH_ASSERT в `cast_capsule_dynamic` (снорк, TryPosition)
+
+- Вылет после прогона net1272: `0x80000003` в `CollisionCollector::UpdateEarlyOutFraction` ← `ClosestHitCollisionCollector::AddHit` ← `JoltWorld::cast_capsule_dynamic` ← `CPHAICharacter::JoltTryPosition` ← `CSnork::UpdateCL`. Ассерт `inFraction <= mEarlyOutFraction` проваливается на NaN-доле попадания (NaN-ход ИИ или тело с NaN-позой). К car/zone net1272 не относится.
+- `JoltWorld::cast_capsule_dynamic`: проверка входа на конечность (from/move/radius/half_height) и ход ≤ 100 м; свой коллектор `SafeClosest` вместо `ClosestHitCollisionCollector` - отбрасывает попадания с нечисловой долей.
+- `CPHAICharacter::JoltTryPosition`: NaN цели/текущей позиции - отказ хода (`return false`).
+
+### net1272 — G4.9–10: аномалия - ритм и отдача из блюпринта; компонент `car`
+
+**Прогон net1271:** работает (`net1271 detector [detector_*] … af_radius 60.0`, шлем из блюпринта).
+
+**Шаг 1 - аномалия** (`zones/CustomZone.h/.cpp`, `zone_component.*`, `.bak_net1272`): `apply_zone_blueprint` - после
+времён состояний (в `Load` перенесён ниже) и дополнительно: `zone.awaking_time`, `zone.blowout_time`,
+`zone.accumulate_time`, `zone.disable_time` (мс), `zone.hit_impulse_scale`, `zone.ignore_nonalive`,
+`zone.ignore_artefacts`; поля компонента `zone` - те же (запись, кроме флагов). Лог `net1272 zone [секция] blueprint …`.
+
+**Шаг 2 - машина** (`vehicles/car/car_component.h/.cpp` - новые, домен; `Car.h/.cpp`, vcxproj/filters/CMake): фасад
+`car` - `engine_power`, `max_engine_rpm`, `fuel`, `fuel_tank` (запись), `fuel_consumption`, `steering_speed`,
+`engine_on`. Параметры машины - из UserData модели (`car_definition`), не из секции: `car.*` блюпринта (те же единицы)
+поверх, в конце `CCar::ParseDefinitions`; лог `net1272 car [секция] blueprint …`.
+
+**Проба** (CoP gamedata, `.bak_net1272`): «Электры» - `[bp_test_zone_fast]` (`blowout_time = 2000`, `accumulate_time =
+500`, `hit_impulse_scale = 3`); `[veh_niva]` - `[bp_test_car]` (`engine_power = 200`, `fuel_tank = 150`).
+
+**Проверка:** «Электра» - выброс длиннее, перезаряд короче, болт отлетает дальше; Нива (`g_spawn_vehicle veh_niva`) -
+резвее, бак 150 (`bp_info veh_niva`); прочие аномалии и машины - как раньше.
+
+### net1271 — G4.7–8: бустеры из блюпринта (`eatable.boost_*`), компонент `detector`
+
+**Прогон net1270:** работает (аптечка из блюпринта, шлем).
+
+**Шаг 1 - бустеры** (`inventory/eatable_item.cpp`, `.bak_net1271`): в `CEatableItem::ApplyEffects` бустер берётся из
+секции и/или `eatable.<boost_*>` блюпринта (блюпринт может добавить бустер, которого в секции нет: время - секции
+`boost_time` или `eatable.boost_time`); `eatable.boost_time` переопределяет время всех бустеров предмета.
+
+**Шаг 2 - детектор** (`items/devices/detector_component.h/.cpp` - новые, домен; `CustomDetector.h/.cpp`, vcxproj/filters/
+CMake): фасад `detector` у `CCustomDetector` и наследников - `af_radius`, `af_vis_radius`, `decay_rate` (запись),
+`working`; `detector.*` блюпринта в конце `CCustomDetector::Load`; лог `net1271 detector [секция] blueprint …`.
+
+**Проба** (CoP gamedata, `.bak_net1271`): `[bp_test_eatable]` (аптечка) += `boost_max_weight = 30`, `boost_time = 60`
+(+30 кг на минуту; лечение бустером - тоже минуту вместо 10 с); `blueprint = bp_test_detector` у `[detector_simple]` (его
+наследуют все детекторы ЗП), `[bp_test_detector]` - `af_radius = 60`.
+
+**Проверка:** аптечка - предел веса +30 кг на 60 с (значок бустера); детектор - пищит на артефакт с 60 м, `bp_info
+detector_simple` (или ваш) - поля `detector`.
+
+### net1270 — G4.5–6: компоненты `helmet` и `eatable`, блюпринты `helmet.*` и `eatable.*`
+
+**Прогон net1269:** «Заря» - 5 ячеек пояса и +20 кг (`outfit` из блюпринта) работает; артефакта для пробы не было.
+Сборка 1: `restore_field` (свободная функция) не видела защищённые поля `CArtefact` - стала статическим членом компонента.
+
+**Шаг 1 - шлем** (`items/outfit/helmet_component.h/.cpp` - новые, домен; `ActorHelmet.h/.cpp`, `.bak_net1270`): как
+`outfit` (net1269) без веса и слотов: `<хит>_protection`, `power_loss`, `*_restore_speed` - запись, `hearing_protection` -
+чтение; `helmet.<поле>` блюпринта в конце `CHelmet::Load`; лог `net1270 helmet [секция] blueprint …`.
+
+**Шаг 2 - съедобное** (`objects/base/component_adapters.*` - механизм, рядом с `item`/`health`; `inventory/eatable_item.*`):
+фасад `eatable` у всех `CEatableItem` (еда, аптечки, антирад) - влияния `eat_health`, `eat_power`, `eat_satiety`,
+`eat_radiation`, `wounds_heal_perc`, `eat_max_power`, `eat_alcohol`, `apply_time_sec`, `max_uses`, `remaining_uses`
+(запись), `remove_after_use`. `CEatableItem::LoadInfluence` - секция и `eatable.*` блюпринта (блюпринт - из строки
+`blueprint` секции: `ApplyEffects` статический, у клиента кооператива - только секция из `ItemEffect`); `eatable.max_uses`
+в `Load`. Бустеры (`boost_*`) - пока из секции.
+
+**Проба** (CoP gamedata, `.bak_net1270`): `[bp_test_helmet]` у `helm_respirator`, `helm_hardhat` - `telepatic_protection
+= 0.5`, `fire_wound_protection = 0.3`; `[bp_test_eatable]` у `medkit` - `eat_health = 0.5` (сразу +50 %, в секции -
+только бустер), `max_uses = 2`.
+
+**Проверка:** аптечка - мгновенно +половина здоровья, две дозы (новые аптечки: `g_spawn medkit`); респиратор/каска -
+`bp_info helm_respirator` - поля `helmet`, лог `net1270 helmet …`; `bp_info medkit` - поля `eatable`; еда и прочие
+аптечки - как раньше.
+
+### net1269 — G4.3–4: компоненты `artefact` и `outfit` (фасады), блюпринты `artefact.*` и `outfit.*`
+
+**Прогон net1268:** работает (11 пустых классов → базовые).
+
+**Шаг** (`items/artefacts/artefact_component.h/.cpp` - новые, домен; `Artefact.h/.cpp`, `objects/base/hit_immunity.*`,
+vcxproj/filters/CMake, `.bak_net1269`): `CArtefact::add_own_components` добавляет `artefact`. Поля: `*_restore_speed`
+(здоровье, радиация, сытость, сила, кровотечение) и `additional_weight` - запись; `rank`, защиты `<хит>_immunity`
+(burn, strike, shock, wound, radiation, telepatic, chemical_burn, explosion, fire_wound) - чтение. Блюпринт в конце
+`CArtefact::Load`: те же ключи с `artefact.`, `artefact.rank`, `artefact.<хит>_immunity` (`CHitImmunity::OverrideImmunities`
+- общий для будущего `outfit`); лог `net1269 artefact [секция] blueprint [bp]: health … radiation … weight …`.
+
+**Проба** (CoP gamedata, `.bak_net1269`): `blueprint = bp_test_artefact` у `[af_medusa]`; `[bp_test_artefact]` -
+`additional_weight = 10`, `health_restore_speed = 0.002`, `radiation_restore_speed = 0`, `burn_immunity = 0.5`.
+
+**Проверка:** «Медуза» на поясе - предел веса +10 кг, здоровье медленно растёт, радиацию не меняет; `bp_info af_medusa`
+- поля `artefact`; другие артефакты - как раньше.
+
+**Шаг 2 - костюм** (`items/outfit/outfit_component.h/.cpp` - новые; `CustomOutfit.h/.cpp`, `.bak_net1269`): `outfit` -
+защиты `<хит>_protection` (burn, strike, shock, wound, radiation, telepatic, chemical_burn, explosion, fire_wound),
+`power_loss`, `additional_weight`, `*_restore_speed` - запись; `artefact_count`, `hearing_protection` - чтение. Блюпринт
+в конце `CCustomOutfit::Load`: `outfit.<поле>`, `outfit.artefact_count` (до 5); лог `net1269 outfit [секция] blueprint …`.
+Шлем (`CHelmet`) - отдельный класс, позже.
+
+**Проба** (`misc/outfit.ltx`, `.bak_net1269`): `blueprint = bp_test_outfit` у `[novice_outfit]` и `[stalker_outfit]`;
+`[bp_test_outfit]` - `artefact_count = 5`, `additional_weight = 20`, `burn_protection = 0.9`, `fire_wound_protection = 0.5`.
+
+**Проверка 2:** куртка новичка / «Заря» - 5 ячеек пояса, предел веса +20 кг, `bp_info novice_outfit` - поля `outfit`.
+
+### net1268 — G3 закрыт; G4.1–2: перепись фабрики объектов, 11 пустых классов → базовые
+
+**Прогон net1267:** `g_spawn wpn_bp_rifle` - в инвентарь (`* g_spawn: [wpn_bp_rifle] -> actor inventory, id 12801`),
+BP-74 стреляет (`ammo=…/40 rpm=750.0 hit=0.450`), без вылета. **G3 закрыт:** оружие - компонент `weapon` (выстрел,
+магазин, навесное, режимы, гранаты - данные компонента, `weapon.*` блюпринта), новое оружие - секцией и блюпринтом.
+
+**Шаг 1 - перепись** (`entities/object_factory_register.cpp`): 153 `ADD`, 111 клиентских классов. Пустые (≤ 2
+виртуальных, без полей, ≤ 4 тел) - 29; из них в Lua ЗП по имени (`class_registrator.script`) - 17 (оружие `CWeaponAK74` …,
+`CMedkit`, `CAntirad`, `CFoodItem`, `CStalkerOutfit`, `CF1`, `CRGD5`, `CScope`) и `CSmartZone` (`ce_smart_zone`, своё
+`register_schedule`) - остаются; `lua_help.script` - справка, не код.
+
+**Шаг 2 - 11 классов → базовые** (`.bak_net1268`; файлы - `_to_delete/net1268/`): артефакты `CBlackDrops`,
+`CDummyArtefact`, `CZudaArtefact`, `CThornArtefact`, `CFadedBall`, `CRustyHairArtefact`, `CGalantineArtefact` →
+`CArtefact`; костюмы `CScientificOutfit`, `CMilitaryOutfit`, `CExoOutfit` → `CCustomOutfit`; `CWeaponFN2000` →
+`CWeaponMagazined`. CLSID и имена скриптовых классов фабрики (`art_zuda`, `equ_exo` …) - прежние, их видят `clsid.*` и
+сейвы. Из Lua убраны имена luabind этих классов (`artefact_script.cpp`, `WeaponScript.cpp`). vcxproj/filters/CMake -
+22 файла. Клиентских классов фабрики: 111 → 100.
+
+**Проверка:** сборка; артефакты (Зуд, Колючка, Капли, Ржавые волосы, Галантин), научный/военный костюмы и экзоскелет,
+ФН-2000 - спавнятся (`g_spawn af_…`, `g_spawn scientific_outfit` и т. п.), надеваются/работают; старые сейвы с ними
+грузятся.
+
+### net1267 — фикс net1266: `g_spawn` в инвентарь - через `alife():create` (вылет `xrServer::verify_entity`)
+
+**Прогон net1266 (Debug):** вылет в `xrServer::verify_entity` (разыменование `end()` списка сущностей сервера): у актёра в
+`children` - id предмета, которого нет в карте сервера. `CALifeSimulator::spawn_item(..., parent)` для онлайнового
+родителя только заводит объект в A-Life и вписывает его в детей; сервер о нём не знает.
+
+**Исправление** (`console/console_commands.cpp`): `CALifeSimulator__spawn_item2` - то же, что `alife():create` в Lua: у
+онлайнового родителя пакет `M_SPAWN` в `xrServer::Process_spawn` (объект рождается на сервере и у клиента сразу с
+родителем); офлайнового - как раньше.
+
+### net1266 — `g_spawn` предмета - в инвентарь актёра
+
+**Прогон net1265:** `g_spawn wpn_bp_rifle` - объект есть (`net1258 weapon [wpn_bp_rifle] blueprint [bp_rifle]: rpm=750.0
+magazine=40 hit=0.450`, `on_spawn`), но «не видно»: команда клала его актёру под ноги локальным объектом
+(`M_SPAWN_OBJECT_LOCAL`), он падал с крыши; при загрузке пропадал (`GE_DESTROY`). Спам `! Setting rank to 0. Cannot find
+rank for: [wpn_bp_rifle]` - ранги закупки мультиплеера (`ui/Restrictions.cpp`), на одиночную игру не влияют.
+
+**Шаг** (`console/console_commands.cpp`, `.bak_net1266`): `CCC_Spawn` - если у секции есть `inv_weight` (предмет
+инвентаря), сервер и A-Life есть - `alife.spawn_item(..., Actor()->ID())`: сразу в инвентарь, как `alife():create` с
+родителем; лог `* g_spawn: [секция] -> actor inventory, id N`. Остальное (монстры, НПС, физобъекты) - как раньше.
+
+### net1265 — G3.10–11: новое оружие без компиляции (`wpn_bp_rifle`), перепись классов оружия фабрики
+
+**Прогон net1264:** подствольник стреляет без вылета, режимы огня переключаются (одиночный / очередь 3 / автомат).
+
+**Шаг 1 - оружие из данных** (CoP gamedata `configs/blueprints/blueprints.ltx`, `.bak_net1265`; код не менялся):
+`[wpn_bp_rifle]:wpn_ak74` + `blueprint = bp_rifle`, `[bp_rifle]` - `weapon.rpm = 750`, `magazine_size = 40`,
+`hit_power = 0.45`, `bullet_speed = 800`, `fire_dispersion_base = 0.15`, `fire_modes = 1, 2, -1`, `silencer_status` и
+`grenade_launcher_status = attachable`, `grenade_class = ammo_vog-25, ammo_m209`, `item.cost = 9000`. Класс (WP_AK74 -
+`CWeaponMagazinedWGrenade`), модель, худ, звуки, апгрейды - от АК-74; имя - текстом (`BP-74 (blueprint)`).
+
+**Шаг 2 - перепись классов оружия фабрики** (`entities/object_factory_register.cpp`): 21 класс огнестрела.
+- **Пустые (только конструктор/деструктор) - 11:** `CWeaponAK74`, `CWeaponGroza` (= `CWeaponMagazinedWGrenade`),
+  `CWeaponFN2000`, `CWeaponLR300`, `CWeaponVal`, `CWeaponVintorez` (= `CWeaponMagazined`), `CWeaponHPSA`, `CWeaponPM`,
+  `CWeaponFORT`, `CWeaponWalther`, `CWeaponUSP45` (= `CWeaponPistol`); плюс `CWeaponSVU` (= `CWeaponCustomPistol`).
+  Это уже алиасы: оружие с ними отличается только секцией. Убрать сами классы мешает Lua: `class_registrator.script`
+  ЗП регистрирует скриптовые варианты (`wpn_ak74_s` …) по их именам luabind (`CWeaponAK74` …), а один C++-класс
+  luabind под двумя именами не держит - оставлены как есть (по 4 строки).
+- **С поведением - 10:** `CWeaponMagazined`, `CWeaponMagazinedWGrenade`, `CWeaponCustomPistol`, `CWeaponPistol`,
+  `CWeaponShotgun`, `CWeaponBM16`, `CWeaponRG6`, `CWeaponRPG7`, `CWeaponBinoculars`, `CWeaponSVD` (одиночный с
+  ожиданием анимации), а также нож, револьвер, автоматический дробовик, стационарный пулемёт - механики, не модели.
+- Вывод для G3: «новое оружие» = секция с классом-механикой + блюпринт; новые C++-классы под модель не нужны.
+
+**Проверка:** `g_spawn wpn_bp_rifle` - «BP-74 (blueprint)», цена 9000; 40 патронов, темп 750, режимы одиночный /
+по 2 / автомат (клавиша 0); на него ставятся глушитель и подствольник, гранаты ВОГ-25 и M209 (Y); `bp_info wpn_bp_rifle`.
+
+### net1264 — фикс: вылет при выстреле из подствольника (`CRocketLauncher::DetachRocket`)
+
+**Прогон net1263 (Debug):** набор пробы выдан (`wpn_ak74`, подствольник, ВОГ-25, M209), подствольник ставится,
+`grenade_types=ammo_vog-25,ammo_m209`; при выстреле гранатой - `Debug Assertion: can't dereference invalidated vector
+iterator` в `CRocketLauncher::DetachRocket` (из `CWeaponMagazinedWGrenade::OnEvent`, `GE_LAUNCH_ROCKET`).
+
+**Причина** (исходная ошибка X-Ray, не net1263): во второй ветке `(*It)->m_bLaunched` - итератор `m_rockets`, который
+уже стёрт `erase` в первой ветке (или равен `end()`); нужен `It_l`. В Release - запись по висячему указателю без
+проверки. **Исправление** (`items/weapons/RocketLauncher.cpp`, `.bak_net1264`): `(*It_l)->m_bLaunched`.
+
+**Проверка:** выстрел из подствольника АК-74 (ВОГ-25 и M209), РГ-6 и РПГ-7 - без вылета.
+
+### net1263 — G3.8–9: режимы огня и гранаты подствольника - в компоненте и из блюпринта
+
+**Прогон net1262:** глушитель ставится и снимается из нового окна инвентаря. Работает.
+
+**Шаг 1 - режимы огня** (`weapon_data.h`, `WeaponMagazined.h/.cpp`, `.bak_net1263`): `fire_data.fire_modes`,
+`has_fire_modes` (были `CWeaponMagazined::m_aFireModes`, `m_bHasDifferentFireModes`); текущий режим (`m_iCurFireMode`) -
+в классе. `weapon.fire_modes` блюпринта поверх секции (`CWeapon::weapon_src` - общий помощник «блюпринт или секция»,
+им же теперь читается навесное net1261); `preffered_fire_mode` за пределами списка - сброс.
+
+**Шаг 2 - гранаты подствольника** (`WeaponMagazinedWGrenade.h/.cpp`, `ui/UIActorMenu.cpp`): `magazine_data.ammo_types2`
+(был `m_ammoTypes2`; в режиме подствольника по-прежнему меняется местами с `ammo_types`). `weapon.grenade_class`,
+`weapon.grenade_vel` (встроенный подствольник) блюпринта поверх секции. Компонент: поля `fire_modes`, `grenade_types`.
+
+**Проба** (`blueprints.ltx`, `bp_test.script`, `.bak_net1263`): `[bp_test_weapon]` += `weapon.fire_modes = 1, 3, -1`,
+`weapon.grenade_class = ammo_vog-25, ammo_m209`; лог `net1263 bp_test: [wpn_ak74u] fire_modes=1,3,-1 grenade_types=…`
+при перезарядке.
+
+**Проверка:** у АКС-74У переключение режимов огня - одиночный / очередь 3 / автомат (в секции - без очереди); у АК-74 с
+подствольником - выбор между ВОГ-25 и M209 (если в инвентаре есть оба); другое оружие - как раньше.
+
+### net1262 — окно инвентаря (RmlUi): навесное - установить на оружие / снять
+
+**Прогон net1261:** глушитель выдан пробой (`bp_test.give_silencer`), но поставить нельзя: в новом окне инвентаря (net979,
+`ui/inventory/inventory.rml`) навесного не было вовсе - только использовать / в слот / на пояс / в рюкзак / выбросить
+(старое `CUIActorMenu` ставило перетаскиванием на оружие).
+
+**Шаг** (`ui/rml_game.cpp`, `inventory.rml` - `res/gamedata` и копия в gamedata ЗП, `.bak_net1262`): у предмета в модели
+`attach_to` - id оружия в слоте (основное, затем пистолет), которое `CanAttach` его; у оружия `det_scope`/`det_silencer`/
+`det_gl` - съёмное и стоит. Действия `inventory.attach {id, target}` и `inventory.detach {id, addon: 0|1|2}` - как
+`CUIActorMenu::AttachAddon/DetachAddon` (у клиента - `GE_ADDON_ATTACH/DETACH` на сервер, `Attach`/`Detach`). Кнопки
+«Установить на оружие», «Снять прицел / глушитель / подствольник»; навесное, перетащенное на слот с подходящим оружием, -
+ставится.
+
+**Проверка:** глушитель → «Установить на оружие» (или перетащить на «Основное») - пропадает из рюкзака, `bp_info` /
+`on_weapon_reload` - `silencer=attached`, выстрел тише; у АКС-74У «Снять глушитель» - возвращается в рюкзак. Прицел и
+подствольник на оружии, где они съёмные (АК-74 - подствольник), - так же.
+
+### net1261 — G3.7: навесное из блюпринта (`weapon.scope_status`, `weapon.silencer_status`, …)
+
+**Шаг** (`Weapon.cpp`, `Weapon.h`, `WeaponMagazinedWGrenade.h`, `.bak_net1260`): в `CWeapon::Load` навесное читается
+через `addon_src`: `weapon.<ключ>` блюпринта, если есть, иначе секция. Ключи: `scope_status`, `silencer_status`,
+`grenade_launcher_status` (`none`/`permanent`/`attachable` или 0/1/2), `scopes_sect`, `silencer_name/_x/_y`,
+`grenade_launcher_name/_x/_y`. Читается там же, где раньше (статусы решают, что грузить дальше), а не в
+`apply_weapon_blueprint`. Подствольник из блюпринта - только у класса с ним (`grenade_launcher_capable()`, true у
+`CWeaponMagazinedWGrenade`), иначе `! net1261 … grenade launcher needs a launcher class … - off`.
+
+**Проба** (CoP gamedata, `blueprints.ltx.bak_net1261`): `[bp_test_weapon]` += `weapon.silencer_status = attachable`
+(у `wpn_ak74u`/`wpn_ak74` в секции 0). Глушитель - `silencer_name` секции (`wpn_addon_silencer`).
+
+**Проверка:** на АКС-74У ставится глушитель (из инвентаря / перетаскиванием), выстрел тише, `bp_info` -
+`silencer=attached`, `on_weapon_reload … silencer=attached`; снимается. На модели АКС-74У кости глушителя может не
+быть - тогда его не видно, но работает (звук, сила). Без блюпринта навесное - как раньше.
+
+### net1260 — G3.6: навесное в компоненте `weapon`
+
+**Прогон net1259:** работает (техника - `CarWeapon`/`Helicopter*` - исправлены в сборке 1).
+
+**Шаг** (`weapon_data.h`, `Weapon.h/.cpp`, `WeaponMagazined.cpp`, `WeaponMagazinedWGrenade.cpp`, `WeaponUpgrade.cpp`,
+`weapon_component.h`, `.bak_net1260`): `gameplay::addons_data` - статусы прицела/глушителя/подствольника, секции
+навесного, смещения значков, список съёмных прицелов (были `m_eScopeStatus`, `m_sSilencerName`, `m_iScopeX`, `m_scopes`
+и т. д.); `CWeapon::m_addons` - указатель, как `m_fire`/`m_mag`. Что стоит сейчас (`m_flagsAddOnState`, `m_cur_scope`) -
+состояние экземпляра в классе. 128 мест в 5 файлах.
+
+### net1259 — G3.4–5: данные оружия в компоненте `weapon` - параметры выстрела и магазин
+
+**Прогон net1258:** АКС-74У (`[wpn_ak74u]` - своя секция, проба добавлена и туда): `rpm=300.0`, магазин 45/45,
+`on_weapon_shot` на каждый выстрел (`ammo=45/45 … 44/45 …`), `on_weapon_reload ammo=45/45 type=ammo_5.45x39_fmj`. Работает.
+
+**Шаг 1 - выстрел** (`items/weapons/weapon_data.h` - новый, `ShootingObject.h/.cpp`, `.bak_net1259`):
+`gameplay::fire_data` - `one_shot_time`, `mode_shot_time`, `hit_power[4]`, `hit_power_critical[4]`, `hit_impulse`,
+`bullet_speed`, `fire_distance`, `dispersion_base`, `air_resistance_factor` (были полями `CShootingObject`: `fOneShotTime`,
+`fvHitPower`, `fHitImpulse`, `m_fStartBulletSpeed`, `fireDistance`, `fireDispersionBase`, …). `CShootingObject::m_fire` -
+указатель: своя копия (`m_fire_unbound`), у `CWeapon` - данные компонента (`add_own_components` копирует и
+перенаправляет до чтения секции - `CShootingObject::Load`, апгрейды, блюпринт пишут уже в компонент). Нож и
+стационарный пулемёт (`CWeaponStatMgun` - не `CWeapon`) - со своей копией. 86 мест в 10 файлах.
+
+**Шаг 2 - магазин:** `gameplay::magazine_data` - `size`, `ammo_types` (были `CWeapon::iMagazineSize`, `m_ammoTypes`),
+`CWeapon::m_mag` - так же через указатель. Состояние экземпляра (`iAmmoElapsed`, `m_magazine`, `m_ammoType`) - в
+классе (сейв через CSE). Подствольник меняет местами `size/ammo_types` с `iMagazineSize2/m_ammoTypes2` как раньше.
+99 мест в 15 файлах (оружие, актёр, Lua-обёртка, UI).
+
+**Сборка 1:** `fireDispersionBase` не объявлен - стреляющие объекты техники тоже `CShootingObject`: `vehicles/car/CarWeapon.cpp`, `vehicles/heli/Helicopter2.cpp`, `HelicopterWeapon.cpp` (10 мест) - на `m_fire->` (`.bak_net1259`).
+
+**Проверка:** сборка; поведение не меняется - АКС-74У с пробой: 300 выстр./мин, 45 патронов; другое оружие, нож,
+подствольник (переключение, перезарядка гранатой), апгрейды (вместимость/скорострельность), пулемёт на вертолёте/БТР -
+как раньше; `bp_info wpn_ak74u` - те же поля. Швов 0 (всё - домен).
+
+### net1258 — G3.2–3: компонент `weapon` (фасад огнестрела), блюпринт `weapon.*`, события выстрела и перезарядки
+
+**Прогон net1257:** игра запустилась (Debug, xrGameplay.dll + xrGame.dll). **G1b закрыт**: механизмы - отдельная DLL.
+
+**Шаг 1 - фасад** (`items/weapons/weapon_component.h/.cpp`, домен; `Weapon.h/.cpp`, `.bak_net1258`): `CWeapon::add_own_components`
+добавляет `weapon` (как `zone`, net1239). Поля (bp_info / Lua `component_get/set` / SDK): `state`, `ammo_elapsed` (запись,
+0..магазин - `SetAmmoElapsed`), `magazine_size`, `ammo_type`, `ammo_types`, `rpm`, `hit_power` (мастер; запись меняет все
+сложности пропорционально - `set_hit_power_master`), `hit_impulse`, `bullet_speed`, `fire_distance`,
+`fire_dispersion_base` (градусы) - запись; `misfire`, `scope`/`silencer`/`grenade_launcher` (none/permanent/attached/detached).
+Данные пока в классе (как `health`, net1237) - перенос в компонент следующими шагами.
+
+**Блюпринт:** `CWeapon::apply_weapon_blueprint` в конце `CWeapon::Load` - `weapon.rpm`, `weapon.magazine_size`,
+`weapon.hit_power`, `weapon.hit_impulse`, `weapon.bullet_speed`, `weapon.fire_distance`, `weapon.fire_dispersion_base`
+поверх секции. Апгрейды и навесное (глушитель) применяются позже - поверх блюпринта, как и поверх секции.
+
+**Шаг 2 - события** (`component.h`, `component_lua_hooks.cpp`, `WeaponMagazined.cpp`): `weapon_shot` (`OnShot`, каждый
+выстрел), `weapon_reload` (конец `ReloadMagazine`, внешний вызов; `state` - патронов в магазине). Lua:
+`on_weapon_shot(obj)`, `on_weapon_reload(obj)`. Проект: `weapon_component.*` в vcxproj/filters/CMake.
+
+**Проба** (CoP gamedata, `.bak_net1258`): `[bp_test_weapon]` (`weapon.rpm = 300`, `weapon.magazine_size = 45`) у
+`[wpn_ak74]`; `bp_test.script` пишет `net1258 bp_test.on_weapon_shot [wpn_ak74] … ammo=…/45 rpm=300.0 …` и
+`on_weapon_reload … ammo=45/45 type=ammo_5.45x39_fmj …`.
+
+**Прогон 1:** в магазине по-прежнему 30 - в инвентаре АКС-74У (`[wpn_ak74u]` - своя секция, не наследует `[wpn_ak74]`).
+Проба добавлена и в `w_ak74u.ltx` (`.bak_net1258`); в `apply_weapon_blueprint` - строка лога
+`net1258 weapon [секция] blueprint [bp]: rpm=… magazine=… hit=…`.
+
+**Проверка:** сборка; АК-74 стреляет вдвое реже, в магазине 45, после перезарядки 45; `bp_info wpn_ak74` - `weapon` с
+полями; другое оружие - как раньше. Сторож швов - 0 (компонент - домен, в механизме только два вида события).
+
+### net1257 — G1b.26: xrGameplay - DLL
+
+- `xrGameplay.vcxproj`: `DynamicLibrary` (Master Gold - по-прежнему `StaticLibrary`, вливается в xrGame.lib), определения `XRGAMEPLAY_DLL;XRGAMEPLAY_EXPORTS`. Зависимости - те же ProjectReference, что у xrGame.
+- `xrGame.vcxproj`: `XRGAMEPLAY_DLL` (импорт), `/WHOLEARCHIVE:xrGameplay.lib` снят - линкуется импорт-библиотека через ProjectReference. Саморегистрация не теряется: в DLL входят все её объекты.
+- CMake: `add_library(xrGameplay)` следует `BUILD_SHARED_LIBS` (как xrGame); при разделяемой сборке - `XRGAMEPLAY_DLL` PUBLIC, `XRGAMEPLAY_EXPORTS` PRIVATE, `PREFIX ""`, install; статически - прежний whole-archive.
+- `gameplay_api.h`: вне Windows - `visibility("default")`.
+- Проверено перед переключением: экспортируемых движку функций (`xrFactory_*`, `XRGAME_API`) в механизмах нет - остаются в xrGame.dll; общих статических реестров в заголовках (inline static/локальные static), которые разъехались бы по двум модулям, у механизмов с доменом нет (`player_context`, `CUIXml` карт/заданий - только домен); `operator new` - из xrCore. imgui - статическая: у xrGameplay.dll свой контекст и аллокатор, `CHudTuner` ставит оба (как `xrGameModule::initialize`).
+- Сборка 1: C2492 - `static thread_local CGameObject::render_shift` (net555) в экспортируемом классе. Переменная вынесена в `GameObject.cpp` (`s_render_shift`), доступ - `CGameObject::render_shift()` (ссылка), `Actor.cpp` - через неё. Других `thread_local` в экспортируемых классах нет; `spawn_census::g_current` (inline thread_local) читают и пишут только механизмы.
+- Сборка 2: C4273 (несовместимое связывание) - 59 классов механизма с телами методов в домене (`X_domain`, `script_register` схемы `CSE_*`, почти весь `CScriptGameObject`, `CUIGameCustom`, `CDialogHolder`, `CSpaceRestrictor`, `CLevel::script_register`, `CHolderCustom::OwnerActor`) - член импортируемого класса нельзя определить в xrGame. Эти классы экспортируются **по членам**: макрос с класса снят, `XRGAMEPLAY_API`/`XRGAMEPLAY_DATA` - на 890 объявлениях членов, определённых в механизме (`tools/deps/net1256/split_cls.py` - где определён каждый член, `split_apply.py` - разметка). `CEntity`, `AnselManager` (все тела в домене) - без экспорта. Узел Lua-экспорта (`inline static m_script_export_node` из `DECLARE_SCRIPT_REGISTER_FUNCTION`) у неэкспортируемого класса определился бы в обоих модулях - двойная регистрация; для `CAI_Stalker`, `CObjectFactory`, `CHolderCustom` (их `script_register` - в механизме, а наследники/пользователи - и в домене) новый вариант `DECLARE_SCRIPT_REGISTER_FUNCTION_API(API, ...)` + `IMPLEMENT_SCRIPT_REGISTER_NODE(класс, ...)` в их `*_script.cpp` (`xrEngine/script/ScriptExporter.hpp`): узел один, в xrGameplay.dll. C2370 `g_bDebugNode/g_dwDebugNode*` - объявления без экспорта в `xrAICore/Navigation/level_graph.h` сняты (в xrAICore не используются), объявлены в `LevelGraphDebugRender.cpp`. `__is_polymorphic` неполных типов (`CEF_Storage`, `CCoverManager`, …) - `CAI_Space()` = default перенесён в `ai_space.cpp`.
+- Сборка 3: `split_apply.py` в 38 местах (5 заголовков: `ai_stalker.h`, `object_factory.h`, `xrServer_Objects_ALife*.h`, `Level.h`) поставил макрос перед `#ifdef/#endif` внутри класса (начало объявления считалось от `;`, а директивы не пропускались) - перенесён на первую строку объявления после директив.
+- Сборка 4: `ALife::g_tfString2HitType/g_cafHitType2String` объявлены в заголовке движка `xrEngine/api/engine/alife_space.h` без экспорта - там `ALIFE_SPACE_GAMEPLAY_API` (экспорт/импорт только при `XRGAMEPLAY_DLL`, другим модулям пусто); `mp::diag::census::hooks` - объявление в `census.h` не размечено (`namespace mp::diag::census` одной строкой разметчик не узнал).
+- Сборка 5: из 14 функций, размеченных в net1256 на определении, у трёх объявление в заголовке механизма всё же есть (разметчик не узнал из-за `namespace` / `[[nodiscard]]`): `inventory::upgrade::manager/destroy_client_manager`, `mp::diag::enabled` - макрос и на объявлении.
+- Сборка 6 (линковка, 72 + 102 символа):
+  - **Общий PCH** (`StdAfx.h` включает `Actor.h`, `UIActorMenu.h`, `Level.h`, схемы `CSE_*` …) - xrGameplay определял inline-узлы Lua-экспорта доменных классов со ссылкой на их `script_register` (в xrGame). У 125 классов с `script_register` в домене узел вынесен из заголовка: `DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(...)` + `IMPLEMENT_SCRIPT_REGISTER_NODE` перед телом `script_register` (`tools/deps/net1256/nodes.py`, 81 заголовок, 55 .cpp). Узел один, в модуле тела.
+  - `xrServer_Objects_script2.cpp` (Lua `CSE_PHSkeleton`, `CSE_AbstractVisual` - базы MECH-наследников) - механизм (`game_layers._ENT_CORE`).
+  - IK-решатель `ik/*.cxx` (aint, eqn, eulersolver, jtlimits, limb) был в xrGame (`game_layers` не видит `.cxx`), его зовёт `CIKLimb` - в xrGameplay (`gameplay_split.EXTRA_MECH`, vcxproj, cmake).
+  - `CEntity`, `AnselManager` - снова экспорт классом: разметчик net1257 счёл их тела доменом (`entity.cpp`, `AnselManager.cpp` нет в списке CMake - источник правды теперь `xrGameplay.vcxproj`). AnselSDK - в `<Link>` xrGameplay.
+  - Вложенные классы: `CLevelDebug::{CObjectInfo,CTextInfo,CLevelInfo}`, `CSE_ALifeCar::{SDoorState,SWheelState}`, `CCustomMonster::SAnimState`, `CSoundPlayer::CSoundCollection`; класс `CAnimatorCamLerpEffector`.
+  - `FillProps` у 48 схем `CSE_*`, экспортируемых по членам: `SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)` (`xrServer_Space.h`).
+  - 61 свободная функция - `XRGAMEPLAY_API` и на определении (TU определения не всегда видит заголовок: `split_time`, `detail::object_exists_in_alife_registry`, `ai_dbg::*`, …).
+  - `_destroy_item_data_vector_cont` (зовёт шаблон `CXML_IdToIndex` в механизме) - из `InfoPortion.cpp` (домен) в `character_info.cpp`.
+- Сборка 7: xrGameplay не скомпилировалась (`text` не член `SLevelItem`): dllexport вложенного `CLevelDebug::CLevelInfo : CItemBase<SLevelItem>` инстанцирует все члены шаблона-базы, в т.ч. `remove_item(LPCSTR)` с `item.text`. `CObjectInfo/CTextInfo/CLevelInfo` - экспорт по членам (`add_item`, `draw_*`). Остальные ~500 «неразрешённых» в xrGame - следствие (старая xrGameplay.lib).
+- Сборка 8: `objects/base/gameplay_api.h` не находился у проектов без пути `src/Game/xrGame` (заголовки xrGame включают и они) - во всех 340 файлах путь от `src`: `Game/xrGame/objects/base/gameplay_api.h`.
+- Debug собрался (xrGameplay.dll 23 МБ рядом с xrGame.dll). `sdk-python/xray_sdk.py`: проверка DLL до загрузки ждала `xrUICore.dll` (давно `xrUI.dll`) - теперь `xrUI.dll` и `xrGameplay.dll`.
+- Возможные ошибки сборки: dllexport класса порождает неявные копирующие члены (C2280 при некопируемых полях - закрыть `= delete`), `XRGAMEPLAY_DATA` на имени, которое на деле определено в домене (`__imp_` не найден), недостающие символы механизмов вне списка (LNK2019 в xrGame) - список дополнить.
+
+### net1256 — G1b.24–25: данные и свободные функции механизмов размечены `XRGAMEPLAY_DATA` / `XRGAMEPLAY_API`
+
+- **Данные (134)**: из списка «нужно домену» (`tools/deps/net1256/ge_list.json`, его делает `ge_list.py` по COFF Mixed). `annot_data.py` ставит `XRGAMEPLAY_DATA` на определение в MECH-cpp (134) и на все `extern`-объявления (190, в т.ч. локальные внутри функций; для имён в пространствах - только где виден этот `namespace`). Таблицы хуков (`level_game::hooks` и др.) - тоже. Отладочная `air_resistance_epsilon` - только не-`constexpr` ветка.
+- **Свободные функции (71 уникальная)**: 54 размечены на объявлениях в MECH-заголовках (`annot_func.py`, 60 объявлений, 24 заголовка), 14 без объявления в заголовке (локальные `extern` в домене) - `XRGAMEPLAY_API` на определении (экспорт достаточно поставить там; функции импортируются и без `dllimport`).
+- **Классы в пространствах имён (9)**, пропущенные net1255: `doors::actor`, `doors::manager`, `debug::text_tree`, `inventory::upgrade::{Manager,Upgrade,Property}`, `gameplay::component_list`, `smart_cover::object`, `MemorySpace::CMemoryInfo`.
+- Макросы пока пустые - поведение и код не меняются. Включение `objects/base/gameplay_api.h` добавлено после `#pragma once` / первого `#include` (pch) в 163 файлах; копии `.bak_net1256`. Швов 0.
+- Дальше: xrGameplay → DynamicLibrary (свой `<Link>`, `XRGAMEPLAY_DLL;XRGAMEPLAY_EXPORTS`), xrGame - `XRGAMEPLAY_DLL` и импорт-библиотека без `/WHOLEARCHIVE`.
+
+### net1255 — G1b.22–23: объём экспорта будущей xrGameplay.dll; классы механизмов размечены `XRGAMEPLAY_API` (пока пустой)
+
+Master Gold отложен (линковка LTCG трёх exe не помещается в память, net1254); работаем по Mixed.
+
+**Шаг 1 - замер** (`tools/deps/gameplay_exports.py` - новый): обратная сторона `gameplay_link.py` - что домен берёт из
+механизмов по `.obj` Mixed (оба каталога). **2418 символов** механизма нужны домену, **345** классов/пространств
+имён, из них **138 данных** (консольные переменные, глобалы вроде `g_actor`, `g_ai_space`, `g_object_factory`,
+таблицы хуков `*_hooks`) - им при DLL нужен `dllimport` на объявлении. Больше всего: `CGameObject` 84,
+`CBaseMonster` 83, `CPhysicsShellHolder` 60, `CInventoryItem` 58, `CCustomMonster` 56, `CInventoryOwner` 55.
+Отчёт - `tools/deps/out/gameplay_exports.md`. Проверено попутно: luabind и LuaJIT - DLL (общие для обоих модулей),
+imgui статический, но единственный механизм с ImGui (`player_hud_tune.cpp`) уже сам ставит контекст.
+
+**Шаг 2 - разметка** (`objects/base/gameplay_api.h` - новый; 182 заголовка механизмов, `.bak_net1255`):
+`gameplay_exports.py --annotate` - 265 классов, которые видит домен, получили `class XRGAMEPLAY_API Имя` и
+`#include "objects/base/gameplay_api.h"`. Макрос пуст, пока не определён `XRGAMEPLAY_DLL` (тогда dllexport в
+xrGameplay / dllimport в xrGame) - сборка не меняется. Не размечены автоматически 38 имён (пространства имён
+`level_game`, `inventory_ui`, ..., свободные функции, шаблоны) и данные - следующий шаг (`XRGAMEPLAY_DATA`).
+
+**Проверка:** сборка Mixed (только добавлен пустой макрос и включение) - без изменений поведения.
+
+### net1254 — Release Master Gold: починка давних ошибок сборки (не от разреза)
+
+**Прогон:** полная сборка Release Master Gold (впервые с 20.09): сначала падали узлы MSBuild (память/параллельность),
+затем список ошибок. Разобраны:
+- `g_res_prefetch_ahead` / `alife_online_prefetch::request` не объявлены - `alife/alife_switch_manager.cpp`: заголовки
+  прогрева (net918) включались под `#ifdef DEBUG`, а вызов - во всех сборках; в Mixed незаметно (там DEBUG).
+  Включения `alife_online_prefetch.h`, `xrServer_Objects_ALife_Monsters.h` - без условия (`.bak_net1254`). Из-за этой
+  ошибки не собрался `xrGameplay.lib` MG - отсюда «не удаётся открыть xrGameplay.lib».
+- 34 × `__imp_sentry_*` - `Apps/xrSdk`, `Apps/xrPreview`: в MG xrCore статический и тянет sentry, а sentry.props
+  подключали только xr_3da/xrFrame/xrServer (net755); добавлено с тем же условием.
+- doctest `Exceptions are disabled!` - xrTests в MG (исключения выключены, `_HAS_EXCEPTIONS=0`); тесты в MG не
+  собираются (`engine.sln`: сняты `Build.0` MG для xrTests).
+- Остальное в списке - предупреждения (`__NULL_IMPORT_DESCRIPTOR`, `const`, перечисления, `VERIFY`, `clean_ctx` во
+  внешней библиотеке).
+
+**Второй прогон MG** (`.bak_net1254`):
+- `alife_online_prefetch::reset/update` не найдены - `level/Level.cpp`: тот же заголовок тоже был под `#ifdef DEBUG`;
+  вынесен из условия.
+- `LL_MotionDefName_dbg` не член `IKinematicsAnimated` - `ai/stalker/stalker_animation_manager_update.cpp`: имя
+  скриптовой анимации для лога сбоя (обёртка `__try`) бралось и без DEBUG, а метод есть только в DEBUG; без DEBUG -
+  без имени (`'-'` в логе).
+- 34 × `__imp_sentry_*` остались - их давал `Tools/xrCompress` (приложение, в MG статический xrCore); sentry.props
+  добавлен и туда. Предупреждение `/DELAYLOAD:sentry.dll игнорируется` у xrSdk/xrPreview - безвредно.
+- «Отказано в доступе» к `bin/x64/Release Master Gold/soft_oal.dll` - файл занят (запущены игра/SDK из этой папки)
+  или только для чтения - не ошибка кода.
+
+**Третий прогон MG:** xrGameplay/xrGame собираются; у трёх exe - 23 × `D3D11CreateDevice`, `CreateDXGIFactory1`,
+`NVSDK_NGX_*` (DLSS). В MG рендер - статическая библиотека, `<Link>` проекта не действует, а `<Lib>` перечислял не всё:
+в `Engine/Render/xrRender/xrRender.vcxproj` (`.bak_net1254`) в `<Lib>` добавлены `d3d11.lib`, `dxgi.lib`,
+`nvsdk_ngx_d(_dbg).lib`, `Version.lib` и каталог `Externals/DLSS/lib/x64`. Повторы `ogg*` («второе определение
+пропущено»), отсутствующие `.pdb` сторонних библиотек - предупреждения. «Отказано в доступе» к
+`msvcp140_atomic_wait.dll` - файл в `bin/x64/Release Master Gold` занят (запущен exe оттуда).
+
+**Проверка:** Release Master Gold `/m:1` (или 2 проекта параллельно) - xrGameplay.lib, xrGame.lib, xr_3da.exe; запуск
+xr_3da MG.
+
+### net1253 — G1b.21: разрез в CMake (Linux) и Master Gold
+
+**Прогон net1252:** сборка Mixed прошла - `xrGameplay.lib` (170 МБ, 566 объектов в `intermediate/x64/Mixed/xrGameplay`)
++ `xrGame.dll`; линковщик не нашёл неразрешённых и повторных символов. `gameplay_link.py --check` по двум каталогам -
+`OK` (0), `gameplay_split.py` - `OK, misplaced 0`. Игра после разреза ещё не запускалась (последний лог - до сборки).
+
+**Шаг 1 - CMake** (`src/Game/xrGame/CMakeLists.txt`, `xrGameplay_sources.cmake` - новый, генерируемый;
+`tools/deps/gameplay_split.py`; `.bak_net1253`): список `.cpp` xrGame не переписывался - 558 MECH-файлов из
+`target_sources(xrGame)` перечислены в `xrGameplay_sources.cmake` (`gameplay_split.py --write-cmake`; `--check`
+теперь сверяет и его) и снимаются с xrGame (`list(REMOVE_ITEM)` по свойству SOURCES). Цель `xrGameplay` - STATIC,
+`POSITION_INDEPENDENT_CODE` (линкуется в shared xrGame), те же пути/зависимости/определения/PCH. Линковка целиком:
+`$<LINK_LIBRARY:WHOLE_ARCHIVE,xrGameplay>` (CMake ≥ 3.24), иначе `/WHOLEARCHIVE` (MSVC) или
+`-Wl,--whole-archive`. Строгие флаги `mp/**` - по обоим спискам. Проверено конфигурацией CMake 3.28 на заглушках:
+xrGame 1770 файлов после разреза, в `link.txt` shared xrGame - `--whole-archive libxrGameplay.a`.
+
+**Шаг 2 - Master Gold** (`xrGame.vcxproj`): в MG xrGame - статическая библиотека, `/WHOLEARCHIVE` не применяется;
+ссылке на xrGameplay выставлено `LinkLibraryDependencies=true` - lib.exe вливает `xrGameplay.lib` в `xrGame.lib`, и
+exe (`xr_3da`) получает механизмы через xrGame, как раньше получал весь xrGame.
+
+**Проверка:** игра после разреза (новая игра/загрузка, Lua, консоль, `bp_info`, диалоги); Linux-сборка (CMake) - если
+собираешь; Release Master Gold - при случае.
+
+### net1252 — G1b.20: разрез - механизмы xrGame в статическую библиотеку `xrGameplay`
+
+**Прогон net1251:** отладка сталкера работает; `gameplay_link.py --check` - `OK: new 0, removed 7` - **связей
+«механизм → домен» по линковке 0**, baseline 0.
+
+**Шаг 1 - проект** (`src/Game/xrGame/xrGameplay.vcxproj` + `.filters` - новые; `xrGame.vcxproj/.filters`,
+`src/engine.sln`; `.bak_net1252`): 561 `.cpp`, размеченный механизмом (`game_layers.py`: MECH), перенесён в проект
+`xrGameplay` (`ConfigurationType = StaticLibrary` во всех конфигурациях; та же папка, те же пути, свойства, PCH,
+правило `mp\**`); в xrGame - 429 доменных. Оба проекта собирают свои PCH (`StdAfx.cpp`, `entities/pch_script.cpp`).
+xrGame ссылается на xrGameplay и линкует его целиком: `/WHOLEARCHIVE:xrGameplay.lib` (кроме Master Gold) - в
+механизмах саморегистрация (Lua-экспорт, консоль, компоненты), такие объекты без внешних ссылок линковщик выбросил бы.
+Решение: проект в той же папке решения, конфигурации - как у xrGame. Это проверка разреза линковщиком: если
+xrGame.dll собирается и игра идёт, механизм отделим; следующий шаг - DLL.
+
+**Шаг 2 - сторожа** (`tools/deps/gameplay_split.py` - новый; `gameplay_link.py`): `gameplay_split.py --check` -
+каждый `.cpp` в своём проекте по разметке (новый файл механизма в xrGame или домена в xrGameplay - FAIL);
+`gameplay_link.py` читает `.obj` обоих каталогов (`intermediate/x64/Mixed/xrGame`, `.../xrGameplay`).
+
+Не сделано: CMake (Linux) - xrGame пока одной целью; Master Gold (всё статическое) - без `/WHOLEARCHIVE`,
+проверить отдельно.
+
+**Проверка:** открыть `engine.sln` (появится xrGameplay), сборка xrGame Mixed (первая сборка xrGameplay - с нуля);
+игра: новая игра/загрузка, Lua (биндеры, диалоги), консольные команды, компоненты (`bp_info`); `gameplay_split.py
+--check`, `gameplay_link.py --check`.
+
+### net1251 — G1b.19: отладка сталкера через таблицу - связей «механизм → домен» по линковке 0 (ожидаемо)
+
+**Прогон net1250 (с фиксом `CActor::UpdateAvailableDialogs`):** диалоги работают (сталкеры, торговец);
+`gameplay_link.py --check` - `OK: new 0, removed 12` (19 → 7), baseline записан.
+
+**Шаг** (`ai/stalker/ai_stalker.h`, `ai_stalker.cpp`, `ai_stalker_debug.cpp`; `.bak_net1251`): отладочные
+`CAI_Stalker::OnHUDDraw/OnRender/debug_text/dbg_draw_vision/dbg_draw_visibility_rays` (тела знают актёра и HUD) -
+`*_domain`, вызов через `stalker_debug_hooks` (указатели на члены); свободные `restore_actor`,
+`try_change_current_entity` (ввод уровня, смена управляемого объекта) - указатели в той же таблице. Всё под
+`#ifdef DEBUG` (в Release этих символов нет). Ожидаемо **7 → 0**.
+
+**Итог G1b по линковке** (net1241–1251): 236 → 0 связей «механизм → домен» в Mixed (`tools/deps/gameplay_link.py`,
+храповик `gameplay_link_baseline.json`); швы по включениям 0. Приёмы: разметка схем данных механизмом (CSE_*,
+профиль, фабрика), переменные/тела без домена - в механизм, корни композиции - таблицы хуков (`domain_hooks.cpp`,
+указатели на функции и на члены, регистраторы домена), разговор сталкера - компонент. Следующий шаг G1b - сам
+разрез: MECH-файлы в отдельную DLL `xrGameplay` (сначала статическая библиотека внутри сборки, проверка линковкой).
+
+**Проверка:** сборка; отладка сталкера (Mixed: `ai_dbg_*`/выбор НПС, смена управляемого объекта, возврат к актёру);
+`gameplay_link.py --check` - `OK: new 0, removed 7`.
+
+### net1250 — G1b.18: разговор сталкера - компонент вместо базового класса `CAI_PhraseDialogManager`
+
+**Прогон net1249:** сборка, сообщения на экране - без изменений; `gameplay_link.py --check` - `OK: new 0,
+removed 14` (33 → 19), baseline записан.
+
+**Шаг** (`.bak_net1250`): `CAI_Stalker` больше не наследует `CAI_PhraseDialogManager` (домен: диалоги, Lua, окно
+разговора) - механизм из-за этого тянул конструктор/деструктор менеджера (векторы `intrusive_ptr<CPhraseDialog>`) и
+все его виртуальные методы (12 связей).
+- `ai/stalker/stalker_talk.h` (новый, механизм): таблица `stalker_talk::hooks` - `create/destroy` менеджера,
+  `start_dialog/set_start_dialog` (стартовый диалог в сетевом пакете сталкера); экземпляр - `ai_stalker.cpp`.
+  Сталкер держит `m_dialogs` (создаёт в конструкторе, удаляет в деструкторе), `dialog_manager()`.
+- `gameplay/dialogs/stalker_dialogs.cpp` (новый, домен): `CStalkerDialogManager` (менеджер с владельцем) и
+  регистрация таблицы; помощники `phrase_dialog_manager(obj|owner)`, `ai_phrase_dialog_manager(obj|owner)` - у
+  сталкера компонент, у актёра и торговца (наследуют, как раньше) - сам объект.
+- `CPhraseDialogManager::dialog_object()` (виртуальный): объект за менеджером-собеседником; приведения
+  «менеджер → объект» (`smart_cast<CGameObject*>(this/partner/FirstSpeaker())`) в `PhraseDialogManager.cpp`,
+  `AI_PhraseDialogManager.cpp`, `PhraseDialog.cpp` заменены на него; «объект → менеджер» в
+  `InventoryOwner_trade.cpp`, `mp/server/talk.cpp`, `script_game_object2.cpp`, `UITalkWnd.cpp` - на помощники.
+- `CAI_Stalker::UpdateAvailableDialogs` (сквозной вызов базы) удалён; шов `ai_stalker.h → AI_PhraseDialogManager.h`
+  из `ALLOWED` снят. vcxproj/filters/CMake.
+
+Ожидаемо 19 → 7 (остаётся отладка сталкера, только DEBUG).
+
+**Фикс прогона (вылет при разговоре):** `VERIFY(pInvOwnerPartner)` в `CActor::UpdateAvailableDialogs`
+(`actor/actor_communication.cpp`, `.bak_net1250b`) - собеседник-менеджер приводился к `CInventoryOwner` через
+`smart_cast`, у сталкера это теперь компонент; заменено на `partner->dialog_object()`. Других приведений параметров
+`CPhraseDialogManager*` (`partner`, `dialog_partner`, `speaker_*`, `dialog_manager`) к объектам не найдено.
+
+**Проверка:** сборка; разговор с НПС (окно, выбор фраз, ответы НПС, торговля из разговора), стартовый диалог
+(НПС сам заговаривает), Lua `npc:set_start_dialog/restore_default_start_dialog`, сейв/загрузка, торговец (Сидорович -
+наследование не менялось); `gameplay_link.py --check` - `OK: new 0, removed 12`.
+
+### net1249 — G1b.16–17: диагностика mp, методы UI-держателя, рестриктора и сталкера (торговля/подбор) - через таблицы
+
+**Прогон net1248:** профили НПС, диалоги, спаунер - без изменений; `gameplay_link.py --check` - `OK: new 0,
+removed 29` (62 → 33), baseline записан.
+
+**Шаг 1 - перепись событий mp** (`mp/diag/census.h/.cpp`, `objects/base/domain_hooks.cpp`; `.bak_net1249`): шесть
+функций `mp::diag::census` (уровень и сервер считают события; тела знают карту и ПДА) - таблица `census::hooks`
+только при `XR_DIAG` (Release/Master Gold - пустые inline, как было).
+
+**Шаг 2 - методы классов** (указатели на члены, тела `*_domain`; `.bak_net1249`):
+- `CUIGameCustom::AddCustomStatic/CommonMessageOut/OnConnected` - `ui_game_custom_hooks` (экземпляр и
+  переходники - `UIGameCustom.cpp`, тела - `UIGameCustom_windows.cpp`);
+- `CSpaceRestrictor::inside` - `space_restrictor_hooks` (экземпляр и переходник -
+  `ai/restrictions/space_restriction_shape.cpp`, тело - `zones/space_restrictor.cpp`);
+- `CAI_Stalker::can_take/on_after_take/AllowItemToTrade` - `stalker_alife_hooks` (`ai_stalker.cpp`,
+  тела - `ai_stalker_alife.cpp`);
+- `CDialogHolder::TopInputReceiver` (без домена) - перенесён в `UIGameCustom.cpp`.
+
+Ожидаемо 33 → 19. Остаются: диалоги сталкера 12 (`CAI_Stalker` наследует `CAI_PhraseDialogManager`: деструкторы
+векторов `intrusive_ptr<CPhraseDialog>` - в механизме; нужен компонент «разговор» вместо базы, G4) и отладка
+сталкера 7 (`ai_stalker_debug.cpp`, только DEBUG).
+
+**Проверка:** сборка; сообщения и подписи на экране (подключение, лог сообщений), подбор предметов НПС, торговля
+с НПС, аномалии/рестрикторы (НПС обходят), диагностика `diag events`; `gameplay_link.py --check` -
+`OK: new 0, removed 14`.
+
+### net1248 — G1b.14–15: профиль персонажа - механизм (схема данных НПС); тела фабрики объектов в домене - через таблицу
+
+**Прогон net1247:** игра, сейв/загрузка работают; `gameplay_link.py --check` - `OK: new 0, removed 38`
+(100 → 62), baseline записан.
+
+**Шаг 1 - профиль** (`tools/deps/game_layers.py`; `entities/character_info.h/.cpp`, `specific_character.h/.cpp`,
+`character_info_defs.h`; `.bak_net1248`): `CSpecificCharacter`, `CCharacterInfo`, `CHARACTER_COMMUNITY/RANK/REPUTATION`
+и их опоры `shared_data.h`, `xml_str_id_loader.h` размечены механизмом - это схема данных НПС из xml (имя, сообщество,
+ранг, репутация, визуал, голос, боевые параметры сталкера), её читают ИИ, баллистика, схема торговца и
+`CInventoryOwner`, как `CSE_*`. Чтобы профиль не включал диалоги: `DIALOG_ID_VECTOR` (тот же псевдоним) - в
+`character_info_defs.h`, включения `PhraseDialogDefs.h` / `PhraseDialog.h` из профиля сняты (не использовались).
+Разрешённые швы «профиль» (G2) теперь не швы. Счёт по разметке (без сборки): 62 → 36.
+
+**Шаг 2 - фабрика объектов** (`entities/object_factory.h/.cpp`, `object_factory_register.cpp`,
+`object_factory_spawner.cpp`, `objects/base/domain_hooks.cpp`): `register_classes` (регистратор всех классов -
+домен), `on_tool_frame`, `init_spawn_data` (спаунер SDK, не MASTER_GOLD) - тела `*_domain`, механизм зовёт через
+`object_factory_hooks` (указатели на члены). Фабрика создаётся лениво (`object_factory()`), после регистрации.
+Ожидаемо 36 → 33.
+
+**Проверка:** сборка; новая игра и загрузка (профили НПС: имена, сообщества, ранги, голоса, визуалы), разговор
+(диалоги актёра из профиля), спаунер SDK; `gameplay_link.py --check` - `OK: new 0, removed 29`.
+
+### net1247 — G1b.13: контейнер реестров A-Life - домен, симулятор создаёт его через таблицу; фикс net1246 (деструктор Lua-обёртки)
+
+**Прогон net1246:** игра работает (в логе только давний `Too many lmap-textures`); `gameplay_link.py --check` -
+`FAIL: new 1, removed 16`: новый `CScriptGameObject::{dtor}` - конструктор в `script_game_object_core.cpp`
+(механизм) ссылается на деструктор (раскрутка при исключении), а тот остался в домене.
+
+**Фикс** (`script/game_object/script_game_object_core.cpp`, `script_game_object_use.cpp`,
+`script_game_object_inventory_owner.cpp`; `.bak_net1247`): `~CScriptGameObject` и `unregister_door` (только
+`ai().doors()` - механизм ИИ) - в `script_game_object_core.cpp`.
+
+**Шаг - реестры A-Life** (`alife/alife_registry_factory.h` - новый; `alife_simulator_base.cpp`,
+`alife_registry_container.cpp`, `objects/base/domain_hooks.cpp`, `tools/deps/game_layers.py`): контейнер реестров -
+шаблоны над доменными типами (инфопорции, отношения, контакты, статьи, новости, задания, метки карты, статистика);
+22 связи - их `load/save/destroy`, инстанцированные в механизме. Тела контейнера (`alife_registry_container.cpp`)
+размечены доменом; симулятор держит контейнер по указателю, `load/save` зовёт виртуально, а `xr_new`/`xr_delete`
+заменены на `alife_registries::create()/destroy()` (таблица, экземпляр - `domain_hooks.cpp`, регистратор -
+`alife_registry_container.cpp`). Ожидаемо 100 → 62 (16 net1246 + 22).
+
+**Проверка:** сборка; новая игра, сейв/загрузка (инфопорции, задания, отношения, новости, метки карты, статистика -
+всё в сейве), выход в меню и повторная загрузка (контейнер пересоздаётся); `gameplay_link.py --check` -
+`OK: new 0, removed 38`.
+
+### net1246 — G1b.11–12: мелкие связи - тела без домена в механизм; свободные функции домена через `level_game::hooks`
+
+**Прогон net1245:** игра работает (в логе только давний `Too many lmap-textures`); `gameplay_link.py --check` -
+`OK: new 0, removed 22` (122 → 100), baseline записан.
+
+**Шаг 1 - перенос в механизм без изменений тел** (`.bak_net1246`):
+- `psActorFlags`, `isActorAccelerated`, `g_actor` + `Actor()` - `objects/base/player.cpp` (из `Actor.cpp`,
+  `Actor_Movement.cpp`, `Actor_Network.cpp`); `actor/Actor_Flags.h` (enum `AF_*`) размечен механизмом;
+- `GameTypeToString`, `MainMenu()` (приведение указателя меню движка) - `game/game_type.cpp`;
+- `g_wpn_state_events` - `console/console_vars.cpp`; `g_block_pause` - `ui/game/UIGameCustom.cpp`;
+- `_nrand` + `random_dir` (разброс рикошета) - `Level_bullet_manager_firetrace.cpp` (из `WeaponFire.cpp`);
+- ядро Lua-обёртки `CScriptGameObject` (конструктор, `Name`, `cName`, `operator IGameObject*`) -
+  `script/game_object/script_game_object_core.cpp` (новый, механизм; vcxproj/filters/CMake).
+
+**Шаг 2 - свободные функции домена через таблицу** (`level/level_game.h/.cpp`, `objects/base/domain_hooks.cpp`):
+`CurrentGameUI`, `SetActorVisibility`, `sdk_observe_tick`, `rebind_after_visual_change` определены в механизме
+(`domain_hooks.cpp`) и зовут `level_game::hooks.*`; тела в домене переименованы `*_domain` (`HUDManager` - лямбда
+в регистраторе `level_game.cpp`, `UIMotionIcon.cpp`, `console_commands_net.cpp`, `xrGame.cpp`). Ожидаемо 100 → 84.
+
+**Проверка:** сборка; HUD и сообщения (`CurrentGameUI`), индикатор заметности актёра (монстры/НПС смотрят),
+бег/ускорение и качание камеры, рикошеты, смена визуала в SDK, флаги `g_god`/`g_unlimitedammo`, пауза;
+`gameplay_link.py --check` - `OK: new 0, removed 16`.
+
+### net1245 — G1b.9–10: методы `CInventoryOwner` с телами в домене - через таблицу указателей на члены; 5 методов - в механизм
+
+**Прогон net1244:** игра работает (в логе только давний `Too many lmap-textures`); `gameplay_link.py --check` -
+`OK: new 0, removed 11` (133 → 122), baseline записан.
+
+**Шаг 1 - таблица методов** (`inventory/InventoryOwner.h/.cpp`, `InventoryOwner_trade.cpp`,
+`inventory_owner_info.cpp`, `objects/base/domain_hooks.cpp`; `.bak_net1245`): 17 методов класса-механизма с телами в
+домене (разговор/торговля/костюм/броня - `InventoryOwner_trade.cpp`, инфопорции и `OnEvent` -
+`inventory_owner_info.cpp`, деструктор): тела переименованы в `X_domain` (тот же класс - доступ к членам без правок),
+публичные методы (в т. ч. виртуальные) определены в механизме `InventoryOwner.cpp` как
+`(this->*inventory_owner_hooks.X)(...)`; `inventory_owner_hooks_t` - указатели на члены, экземпляр -
+`domain_hooks.cpp`, регистратор - `InventoryOwner_trade.cpp`. Деструктор: `~CInventoryOwner` - механизм, тело
+(удаление торговли, профиля, реестра инфопорций, закупок) - `destroy_domain`.
+
+**Шаг 2 - перенос в механизм** (без домена в теле): `OfferTalk`, `StartTalk`, `IsTalking`, `trade_section`,
+`armor_worn` - из `InventoryOwner_trade.cpp` в `InventoryOwner.cpp` без изменений. Ожидаемо 122 → 100.
+
+**Проверка:** сборка; разговор с НПС и торговля (открыть/закрыть, НПС поворачивается), инфопорции (задания,
+диалоги), костюм/шлем (защита, ячейки артефактов, переносимый вес), смерть/уход НПС с инвентарём, сейв/загрузка;
+`gameplay_link.py --check` - `OK: new 0, removed 22`.
+
+### net1244 — G1b.7–8: `binder_player` через таблицу хуков; глобалы игрока и UI-флаг - в механизм
+
+**Прогон net1243:** игра работает; `gameplay_link.py --check` - `OK: new 0, removed 51` (184 → 133), baseline записан.
+
+**Шаг 1 - `binder_player`** (`script/entities/binder_player.h/.cpp`, `objects/base/domain_hooks.cpp`,
+`.bak_net1244`): область `binder_player_scope` (контекст игрока на время net_spawn/update/net_destroy биндера) больше
+не тело в домене - `inline` над двумя новыми функциями `scope_enter` / `scope_leave`; они и `is_foreign_actor`,
+`hold_world_update`, `note_update` - в таблице `binder_player::hooks` (экземпляр - `domain_hooks.cpp`, регистратор -
+`binder_player.cpp`).
+
+**Шаг 2 - глобалы** (`actor/Actor_Network.cpp`, `objects/base/player.cpp`, `ui/game/UIGameCustom.cpp`,
+`UIGameCustom_windows.cpp`): `g_start_game_vertex_id`, `g_start_position` (точку старта ставят A-Life и скрипты),
+`g_actor_imports`, `g_actor_interp_frames`, `g_actor_snap_frames` (диагностика марионетки) - в механизм «игрок»
+`player.cpp`; `g_b_ClearGameCaptions` (ставит сеть уровня) - в `UIGameCustom.cpp`. Ожидаемо 133 → 122.
+
+Проверено и оставлено: `mp/diag/census.cpp` как механизм даёт швы (карта, ПДА) - остаётся доменом.
+
+**Проверка:** сборка; биндеры (скрипты актёра и объектов работают, `db.actor`), старт новой игры и загрузка (точка
+старта), сообщения на экране при подключении/выходе; `gameplay_link.py --check` - `OK: new 0, removed 11`.
+
+### net1243 — G1b.5–6: корни композиции через таблицы хуков (`level_game`, `world_sound_net`, `entity_relations`, `inventory_ui`, `eatable_item_net`)
+
+**Прогон net1242:** игра без изменений (в логе только давний `Too many lmap-textures`); `gameplay_link.py --check` -
+`OK: new 0, removed 3` (187 → 184), baseline записан.
+
+**Шаг 1 - `level_game` (36 связей)** (`level/level_game.h/.cpp`, `.bak_net1243`): CLevel и др. зовут
+`level_game::*`, тела - домен. Для DLL связь переведена с линковки на таблицу: `level_game::hooks_t` (указатели на все
+36 функций) и `inline`-обёртки с теми же именами в заголовке (вызовы механизма не менялись; объявления оставлены
+справочником, аргументы по умолчанию - в них). Тела в `level_game.cpp` - `namespace level_game::impl`, в конце
+статический регистратор `s_level_game_hooks` заполняет таблицу при загрузке модуля (таблица нулевая на этапе
+константной инициализации, поэтому порядок TU не важен).
+
+**Шаг 2 - мелкие корни (15 связей)** (`objects/base/world_sound_net.h/.cpp`, `entity_relations.h/.cpp`,
+`inventory/inventory_ui.h/.cpp`, `eatable_item_net.h/.cpp`, `.bak_net1243`): тот же приём. Экземпляры всех пяти таблиц -
+`objects/base/domain_hooks.cpp` (новый, механизм; vcxproj/filters/CMake). Обёртки и регистраторы сгенерированы
+скриптом по объявлениям заголовка. Ожидаемо 184 → 133.
+
+Не тронуты: `InventoryOwner_trade.cpp` (16 - методы `CInventoryOwner`, часть виртуальные - другой приём),
+`binder_player` (класс `binder_player_scope`), `UIGameCustom_windows` (методы `CUIGameCustom`).
+
+**Проверка:** сборка; игра: карта и задания в ПДА, HUD и интерфейс, звуки НПС и скриптов, отношения (атака/убийство
+меняют отношение), подбор/выброс/еда предметов (инвентарь обновляется), уход с уровня/загрузка, меню ошибок;
+`gameplay_link.py --check` - `OK: new 0, removed 51`, затем `--write-baseline`.
+
+### net1242 — G1b.3–4: схема серверных объектов и базовые Lua-обёртки - механизм; сложность игры и флаги передачи актёра - в механизм
+
+**Прогон net1241:** игра без изменений; `gameplay_link.py --check` - `OK: new 0, removed 12` (236 → 224), baseline
+записан.
+
+**Шаг 1 - разметка** (`tools/deps/game_layers.py`, `.bak_net1242`; без правки кода - символы .obj те же, поэтому
+счёт точный без сборки): в механизм - схема серверных объектов A-Life (`xrServer_Objects*.cpp` - тела, пакеты, базовый
+Lua-экспорт; заголовки - механизм с net1224), `xrServer_Factory`, фабрика объектов (кроме регистратора классов
+`object_factory_register.cpp` и спаунера SDK `object_factory_spawner` - домен), мозги A-Life `alife_human_brain`,
+`alife_monster_brain`, свойства редактора (`xrEProps`, `script_properties_list_helper`, `gametype_chooser`),
+Lua-обёртки базовых типов (вектор, матрица, цвет, флаги, пакет, reader, ini, токены, `alife_space`). Швы по
+включениям - 0; профиль в схеме торговца (`character_info.h`, `specific_character.h`) - в `ALLOWED`, как у
+`alife_trader_abstract` (шов «профиль», G4). Линковка: **224 → 187** (снято 44, добавилось 7: профиль
+`CSpecificCharacter::*` из схемы торговца и хуки фабрики `register_classes`, `on_tool_frame` - группы «профиль» и
+«корни композиции»).
+
+**Шаг 2 - глобалы режима в механизм** (`game/game_type.h/.cpp`, `game_cl_single.h/.cpp`, `game_sv_single.cpp`,
+`game_sv_base.cpp`; `.bak_net1242`): `ESingleGameDifficulty` и `g_SingleGameDifficulty` - в `game_type` (её читают
+стрельба НПС и `ShootingObject`; таблица имён `difficulty_type_token` осталась в домене); `g_alife_actor_handed`,
+`g_alife_actor_restore` (передача актёра клиенту, net156) - определения в `game_sv_base.cpp`, их читает
+`CLevel::OnFrame`. Ожидаемо 187 → 184.
+
+**Проверка:** сборка; сложность в меню/консоли (`g_game_difficulty`) меняется и влияет как раньше; сейв/загрузка;
+`gameplay_link.py --check` - `OK: new 0, removed 3`, затем `--write-baseline`.
+
+### net1241 — G1b.1–2: связи линковки «механизм → домен» (сторож по .obj) и переменные консоли в механизм
+
+**Прогон net1240:** `frame.census components: event` - от 0 до 71 событий/с, среднее 0.00 мс, худший кадр 0.06 мс;
+`update` не появляется (обновляемых компонентов нет). Сейв `quicksave` 06.11 (с пробной аптечкой) загружен -
+`saved component 'storage' ... skipped`, F5/F9 - без сообщений. G2 закрыт.
+
+**Шаг 1 - сторож линковки** (`tools/deps/gameplay_link.py` - новый; `link_deps.py`: починен `demangle_hint`,
+`.bak_net1241`): швы по включениям = 0, но DLL требует больше - ни один символ, нужный объекту-механизму, не должен
+определяться только в объекте-домене. Источник - таблицы символов COFF `.obj` сборки Mixed
+(`build/intermediate/x64/Mixed/xrGame`, без /GL): 978 объектов (MECH 521, DOMAIN 457). **236 символов** домена
+нужны 105 объектам-механизмам, определены в 67 объектах-доменах (`tools/deps/out/gameplay_link.md`). Храповик:
+`gameplay_link_baseline.json`, `--check` после сборки (новые связи - FAIL), `--write-baseline`.
+
+Состав 236 (план следующих шагов G1b):
+- **корни композиции** (тело механизма в домене, net1209+): `level/level_game.cpp` 36, `InventoryOwner_trade.cpp` 16,
+  `world_sound_net` 6, `binder_player` 5, `entity_relations` 4, `inventory_ui` 4, `UIGameCustom_windows` 4,
+  `eatable_item_net` 1 и др. - для DLL нужны не тела в соседнем .cpp, а таблица хуков, которую домен регистрирует
+  при старте (`gameplay::domain_hooks`);
+- **схема серверных объектов** (`CSE_*`: `xrServer_Objects_ALife*.cpp`, `alife_monster_brain`, `object_factory`,
+  `xrServer_Factory`) ~35 - заголовки уже граница, тела тоже уходят в механизм;
+- **доменные классы, которые зовёт механизм** (профиль/диалоги/отношения/карта/задания/новости/статистика,
+  `CActor` в 1–2 местах) ~70 - интерфейсы;
+- **глобалы консоли** 13 - шаг 2.
+
+**Шаг 2 - переменные консоли** (`console/console_vars.cpp` - новый, механизм; `console_commands.cpp`,
+`console_commands_net.cpp`, vcxproj/filters/CMake; `.bak_net1241`): определения `g_mt_config`, `g_last_saved_game`,
+`g_AI_inactive_time`, `g_uCommonFlags`, `g_aim_predict_time`, `g_normalize_*_mouse_sens`, `g_dwEventDelay`,
+отладочные `dbg_net_Draw_Flags`, `g_bDebugNode`, `g_dwDebugNode*` - в механизме; команды в домене через `extern`.
+Ожидаемо 236 → 224 (`sdk_observe_tick` - хук, остаётся до таблицы хуков).
+
+**Проверка:** сборка Mixed; игра как раньше (настройки `ai_*`, `mt_*` в консоли работают);
+`python tools/deps/gameplay_link.py --check` - `OK: new 0, removed 12`, затем `--write-baseline`.
+
+### net1240 — G2.19–20: закрытие G2 - цена компонентов в frame census, пробы сняты, проверка сейвов
+
+**Прогон net1239:** «Электры» - 8 × `on_zone_enter` / `on_zone_blowout` / `on_zone_exit` (болт и актёр), например
+`on_zone_enter [zone_mine_electric_average] #261 <- bolt state=idle power=0.800 radius=1.000 hit=shock` → `blowout` →
+`exit -> bolt`; у вошедшего актёра `state=accumulate` (зона заряжалась после болта). Аномалии бьют как раньше.
+
+**Шаг 1 - цена** (`objects/base/component.cpp`, `.bak_net1240`): `frame.census components: update ... | event ...` -
+время `component_list::update` (только у объектов с обновляемыми компонентами, пустой список - выход до замера) и
+`dispatch` (события; основная цена - Lua-хуки). Фасады (`item`, `hud_item`, `physics_shell`, `health`, `zone`)
+не обновляются и событий не обрабатывают - их цена в кадре ≈ 0, только память списка.
+
+**Шаг 2 - пробы сняты** (CoP gamedata, `.bak_net1240`): `blueprint = bp_test_hooks` у `[medkit]`
+(`misc/items.ltx`), `blueprint = bp_test_zone` у `[zone_mine_electric]`. Секции `configs/blueprints/blueprints.ltx`
+и `scripts/bp_test.script` оставлены как пример (ничем не подключены). Сейвы с пробной аптечкой грузятся: блок
+компонентов читается, `storage`/`lua_hooks` пропускаются с `! net1227 components: saved component ... skipped`.
+
+**Итог G2** (net1226–1240): компонентная модель у `CGameObject` - реестр, блюпринты, сейв по компонентам с версией,
+события (hit/use/attach/detach/hud_state/shell/death/zone), Lua и `bp_info`; данные `item`, `hud_item`, `zone` - в
+компонентах (класс смотрит через указатель), фасады `physics_shell`, `health`. Швы MECH→DOMAIN: 0
+(`tools/deps/out/game_layers.md`: MECH 186 656 строк, DOMAIN 175 598).
+
+**Проверка:** сборка; в логе строка `frame.census components:`; загрузить сейв до G2 (`autosave` 04.11, `выброс`
+27.10) - игра идёт, F5 → F9 грузит новый сейв; загрузить сейв с пробной аптечкой (09.11) - только сообщения
+`skipped`, без вылета.
+
+### net1239 — G2.17–18: компонент `zone` (данные аномалии) и события `zone_enter` / `zone_exit` / `zone_blowout`
+
+**Прогон net1238:** `net1237 bp_test.on_death [dog_weak] #12800 killer=zat_b40_merc_squad_leader_27167 health=-1.000
+max=1.000 alive=false` (и #13056) - по строке на труп, убийца передан. Проба с собак и тушканов снята
+(`m_dog.ltx`, `m_tushkano.ltx`, `.bak_net1239`).
+
+**Шаг 1 - данные зоны** (`zones/zone_component.h/.cpp` - новые, домен; `zones/CustomZone.h/.cpp`, `AmebaZone`,
+`GraviZone`, `HairsZone`, `Mincer`, `MosquitoBald`, `RadioactiveZone`; `.bak_net1239`): `gameplay::zone_data
+{max_power, attenuation, effective_radius, hit_type}` владеет `zone_component`; зона смотрит через `m_zone_data`
+(члены `m_fMaxPower`, `m_fAttenuation`, `m_fEffectiveRadius`, `m_eHitTypeBlowout` убраны). Компонент - домен, поэтому
+его добавляет сама зона: новый виртуальный `CGameObject::add_own_components(list)` (зовётся после
+`add_class_components` в `Load` и в запасной сборке `net_Spawn`) - механизм `objects/base` о зонах не знает.
+Блюпринт: `zone.max_power`, `zone.attenuation`, `zone.effective_radius`, `zone.hit_type` - поверх секции, и в `Load`,
+и в `net_Spawn` (сила и затухание читаются там). Поля: `state` (idle/awaking/blowout/accumulate/disabled),
+`max_power` (запись), `attenuation`, `effective_radius`, `hit_type`.
+
+**Шаг 2 - события** (`component.h`, `component_lua_hooks.cpp`): `zone_enter` (`feel_touch_new`, other - объект),
+`zone_exit` (`feel_touch_delete`; уходящий с уровня объект - nullptr), `zone_blowout` (`OnStateSwitch` в выброс).
+Lua: `on_zone_enter(obj, who)`, `on_zone_exit(obj, who)`, `on_zone_blowout(obj)`; `zone_exit` до `on_spawn`/после
+`on_destroy` скрипту не отдаётся. Проект: `zone_component.*` в vcxproj/filters/CMake.
+
+**Проба** (CoP gamedata): `[bp_test_zone]` на `[zone_mine_electric]` (все «Электры»); лог
+`net1239 bp_test.on_zone_enter [zone_mine_electric_...] <- actor state=... power=... radius=... hit=strike`,
+`on_zone_blowout`, `on_zone_exit`.
+
+**Проверка:** сборка; кинуть болт в «Электру» - `on_zone_enter <- bolt...`, `on_zone_blowout`; аномалии бьют как
+раньше (сила, радиус, тип урона); `bp_info zone_mine` - поля зоны. Сторож швов и `scan_includes` - 0.
+
+### net1238 — фикс net1237: событие `death` не отправлялось
+
+**Прогон net1237:** блюпринт на собаках работает (`components {physics_shell,health,lua_hooks}`, `on_spawn`,
+`on_hit ... by actor`), `dog_strong10648` убит (`[ph] ragdoll response ... kill`), но `on_death` в логе нет.
+
+**Причина:** `CEntity::KillEntity` ставит `set_death_time()` до `GE_DIE`, поэтому в `CEntity::Die` `AlreadyDie()`
+уже истинно и признак «первая смерть» был ложным всегда.
+
+**Фикс** (`objects/base/Entity.h`, `entity.cpp`, `.bak_net1238`): отдельный флаг `m_death_dispatched` (сброс в
+`CEntity::net_Spawn`), событие `death` - один раз на жизнь объекта. Время смерти ставится как раньше.
+
+**Проверка:** убить собаку/тушкана - `net1237 bp_test.on_death [dog_...] killer=actor health=-1.000 ... alive=false`,
+одна строка на труп.
+
+### net1237 — G2.15–16: компонент `health` (фасад здоровья) и событие `death`
+
+**Прогон net1236:** выброс аптечки - `on_shell_on [medkit] #1009 shell=active mass=10.000`, подбор -
+`on_shell_off ... shell=sleep`, затем `on_attach picked=2`; `bp_info`: в рюкзаке `shell = none`, на земле `sleep`.
+При выходе (`on_detach` после destroy) лишних `on_spawn`/`on_shell_off` нет - отсечка работает.
+
+**Шаг 1 - фасад** (`objects/base/component_adapters.h/.cpp`, `.bak_net1237`): `health_component` у всех `CEntity`
+(актёр, НПС, монстры). Данные остаются в `CEntityCondition`. Поля: `health` (запись - только живому, 0..`max_health`;
+убить записью нельзя, смерть по-прежнему через хит/`Die`), `max_health`, `alive`.
+
+**Шаг 2 - смерть** (`component.h`, `component_lua_hooks.cpp`, `objects/base/entity.cpp`): `component_event::death`
+в `CEntity::Die` только при первой смерти (`AlreadyDie` до `set_death_time`), `other` - убийца. Lua
+`<module>.on_death(obj, killer)`.
+
+**Проба** (CoP gamedata, `.bak_net1237`): блюпринт `[bp_test_creature]` (`lua_hooks`, модуль `bp_test`) на
+`[m_dog_e]` и `[m_tushkano_e]`; `bp_test.on_death` пишет
+`net1237 bp_test.on_death [dog_...] #id killer=... health=-1.000 max=1.000 alive=false`. После проверки строки
+`blueprint = bp_test_creature` убрать.
+
+**Проверка:** сборка; убить собаку/тушкана - строка `net1237 ... on_death` с убийцей; повторных `on_death` у трупа
+нет; `bp_info dog` - у живых `health`, `max_health`, `alive = true`. Сторож швов 0.
+
+### net1236 — G2.13–14: компонент `physics_shell` (фасад оболочки) и события `shell_on` / `shell_off`
+
+**Прогон net1235:** работает; в логе `net1235 bp_test: item cost=777 weight=0.100` - цена из блюпринта (у `[medkit]`
+250), вес из секции. HUD-предметы без изменений.
+
+**Шаг 1 - фасад** (`objects/base/component_adapters.h/.cpp`, `.bak_net1236`): `physics_shell_component` у всех
+`CPhysicsShellHolder` (`add_class_components`). Оболочка и её код остаются в классе (xrPhysics); компонент даёт поля
+`shell` (`none` / `off` / `sleep` / `active`) и `mass` (`GetMass`) - `bp_info`, Lua `component_get`. Только чтение.
+
+**Шаг 2 - события** (`component.h`, `component_lua_hooks.cpp`, `objects/physics/PhysicsShellHolder.cpp`):
+`component_event::shell_on` - в конце `CPhysicsShellHolder::activate_physic_shell` (предмет выброшен/объект ожил в
+физике), `shell_off` - в `deactivate_physics_shell`, пока оболочка ещё есть. `lua_hooks`: `<module>.on_shell_on(obj)`,
+`on_shell_off(obj)`; до `on_spawn` и после `on_destroy` (оболочка снимается в `net_Destroy` уже после события destroy)
+события оболочки скрипту не отдаются - иначе снятие оболочки при уходе объекта снова звало бы `on_spawn`.
+Проба `bp_test.script` (`.bak_net1236`): `net1236 bp_test.on_shell_on [medkit] #id shell=active mass=...` при выбросе,
+`on_shell_off ... shell=active|sleep` при подборе.
+
+**Проверка:** сборка; выбросить аптечку - `on_shell_on` с `shell=active` и массой > 0, подобрать - `on_shell_off`;
+`bp_info medkit` - у лежащей аптечки `shell = active/sleep`, у аптечки в рюкзаке `shell = none`. Физика предметов
+не меняется. Сторож швов 0.
+
+### net1235 — G2.12: данные HUD-предмета (секция `hud`, слот анимаций) - в компоненте `hud_item`; проба цены в логе
+
+**Прогон net1233:** собрано, сессия без вылета; аптечки с блюпринтом спавнятся и подбираются (`net1231/1232` в логе).
+Цену проверяем строкой лога (шаг 2) - `bp_info` в прогоне не вызывался.
+
+**Шаг 1 - данные HUD** (`objects/base/item_data.h`, `component_adapters.h/.cpp`, `items/hud/HudItem.h/.cpp`,
+`items/devices/CustomDetector.cpp`, `items/weapons/Weapon.cpp`; `.bak_net1235`): `gameplay::hud_item_data
+{hud_sect, animation_slot}` - владеет `hud_item_component`; `CHudItem` смотрит через `m_hud_data` (до привязки -
+`m_hud_unbound`, `bind_hud_component` переносит копию, как у `item` в net1233). Члены `hud_sect`, `m_animation_slot`
+убраны: `HudSection()`, `animation_slot()`, `Load`, прекеш HUD, лог анимаций, `CCustomDetector` (слот 7),
+`CWeapon::Load` (`zoom_hide_crosshair`) - через данные. Порядок: `CHudItemObject::Load` → `CInventoryItemObject::Load`
+(там `CGameObject::Load` собирает компоненты) → `CHudItem::Load` пишет уже в компонент. Блюпринт: `hud_item.hud`,
+`hud_item.animation_slot` переопределяют секцию. Поле `hud` в `bp_info` (только чтение).
+
+**Шаг 2 - проба** (`gamedata/scripts/bp_test.script`, `.bak_net1235`): на подборе аптечки
+`net1235 bp_test: item cost=777 weight=...`.
+
+**Проверка:** сборка; оружие/болт/детектор достаются, анимации рук те же, прицел с `zoom_hide_crosshair` как был;
+в логе `net1235 bp_test: item cost=777`; `bp_info wpn_` - у оружия поля `hud = wpn_..._hud`, `animation_slot`.
+Сторож швов 0.
+
 ### net1234 — NewLauncher: лаунчер Open X-Ray в стиле S.T.A.L.K.E.R., кнопка «Одиночная игра»
 
 Лаунчер (`NewLauncher/`, PyQt5 + QtWebEngine) переделан из лаунчера F.E.A.R. Online; файлы с `.bak_net1234`.

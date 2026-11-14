@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #ifdef DEBUG
 
 #include "Engine/xrEngine/api/render/DebugRender.h"
 
-class CDebugRenderer
+class XRGAMEPLAY_API CDebugRenderer
 {
 private:
     void add_lines(

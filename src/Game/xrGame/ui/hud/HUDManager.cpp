@@ -16,7 +16,7 @@
 #include "debug/PHDebug.h"
 #endif
 
-extern CUIGameCustom* CurrentGameUI() { return HUD().GetGameUI(); }
+// CurrentGameUI() - // net1246 (G1b.12): objects/base/domain_hooks.cpp (механизм) через level_game::hooks.current_game_ui
 
 //--------------------------------------------------------------------
 CHUDManager::CHUDManager() : m_pHUDTarget(xr_new<CHUDTarget>()) {}

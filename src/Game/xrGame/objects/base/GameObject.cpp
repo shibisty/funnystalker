@@ -252,6 +252,7 @@ void CGameObject::Load(LPCSTR section)
     {
         auto* list = xr_new<gameplay::component_list>();
         gameplay::add_class_components(*this, *list);
+        add_own_components(*list); // net1239
         list->build(*this, cNameSect());
         if (!list->items().empty())
             m_components = list;
@@ -521,6 +522,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     {
         auto* list = xr_new<gameplay::component_list>();
         gameplay::add_class_components(*this, *list);
+        add_own_components(*list); // net1239
         list->build(*this, cNameSect());
         if (!list->items().empty())
             m_components = list;
@@ -1108,17 +1110,19 @@ Fvector CGameObject::get_last_local_point_on_mesh(Fvector const& local_point, u1
     return result;
 }
 
-thread_local const Fvector* CGameObject::render_shift = nullptr; // net555
+// net555; net1257: thread_local вне класса - экспортируемый класс не может иметь такой член (C2492)
+static thread_local const Fvector* s_render_shift = nullptr;
+const Fvector*& CGameObject::render_shift() noexcept { return s_render_shift; }
 
 void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
 {
     //
     MakeMeCrow();
     // ~
-    if (render_shift) // net555
+    if (s_render_shift) // net555
     {
         Fmatrix m = XFORM();
-        m.c.add(*render_shift);
+        m.c.add(*s_render_shift);
         GEnv.Render->add_Visual(context_id, root, Visual(), m);
     }
     else

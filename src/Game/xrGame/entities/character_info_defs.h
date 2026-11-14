@@ -28,3 +28,7 @@ typedef shared_str CHARACTER_COMMUNITY_ID;
 
 typedef int CHARACTER_COMMUNITY_INDEX;
 #define NO_COMMUNITY_INDEX CHARACTER_COMMUNITY_INDEX(-1)
+
+// net1248 (G1b.14): список id диалогов профиля (тот же псевдоним, что в gameplay/dialogs/PhraseDialogDefs.h) - профиль
+// персонажа (механизм) не включает заголовки диалогов
+using DIALOG_ID_VECTOR = xr_vector<shared_str>;

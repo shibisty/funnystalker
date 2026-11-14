@@ -179,7 +179,7 @@ u32 s_ownership[ownership_count]{};
 Throttle s_server_throttle;
 } // namespace
 
-void client_sent(const NET_Packet& packet)
+void client_sent_domain(const NET_Packet& packet)
 {
     if (!enabled(Channel::events))
         return;
@@ -195,7 +195,7 @@ void client_sent(const NET_Packet& packet)
     client_report();
 }
 
-void client_received(u16 type)
+void client_received_domain(u16 type)
 {
     if (!enabled(Channel::events))
         return;
@@ -203,13 +203,13 @@ void client_received(u16 type)
     client_report();
 }
 
-void client_unknown_dest()
+void client_unknown_dest_domain()
 {
     if (enabled(Channel::events))
         ++s_unknown_dest;
 }
 
-void server_event(u16 type, bool has_receiver)
+void server_event_domain(u16 type, bool has_receiver)
 {
     if (!enabled(Channel::events))
         return;
@@ -220,13 +220,13 @@ void server_event(u16 type, bool has_receiver)
     server_report();
 }
 
-void ownership(Ownership what)
+void ownership_domain(Ownership what)
 {
     if (enabled(Channel::events))
         ++s_ownership[static_cast<u8>(what)];
 }
 
-void server_report()
+void server_report_domain()
 {
     if (!enabled(Channel::events))
         return;
@@ -242,5 +242,18 @@ void server_report()
         o[u8(Ownership::parent_invalid)], o[u8(Ownership::entity_invalid)], o[u8(Ownership::has_parent)], o[u8(Ownership::untrusted)], o[u8(Ownership::dead)],
         o[u8(Ownership::touch_reject)]);
 }
+// net1249 (G1b.16): регистрация тел в таблице механизма
+static const bool s_census_hooks = []
+{
+    hooks_t& h = hooks;
+    h.client_sent = &client_sent_domain;
+    h.client_received = &client_received_domain;
+    h.client_unknown_dest = &client_unknown_dest_domain;
+    h.server_event = &server_event_domain;
+    h.ownership = &ownership_domain;
+    h.server_report = &server_report_domain;
+    return true;
+}();
 #endif // XR_DIAG
+
 } // namespace mp::diag::census

@@ -40,7 +40,7 @@ void CCar::DbgCreatePlots()
     e_state_drive = drive;
     //////////////////////////////
     int y_pos = 0, y_w = 100;
-    m_dbg_power_rpm.Init(CFunctionGraph::type_function(this, &CCar::Parabola), m_min_rpm, m_max_rpm, 0, y_pos, 500, y_w,
+    m_dbg_power_rpm.Init(CFunctionGraph::type_function(this, &CCar::Parabola), m_min_rpm, m_cdata->max_rpm, 0, y_pos, 500, y_w,
         1000, color_xrgb(0, 0, 255));
     m_dbg_power_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(255, 0, 0));
     m_dbg_power_rpm.AddMarker(CStatGraph::stHor, 0, color_xrgb(0, 0, 255));
@@ -52,7 +52,7 @@ void CCar::DbgCreatePlots()
     y_pos += y_w + 10;
 
     m_dbg_torque_rpm.Init(
-        CFunctionGraph::type_function(this, &CCar::TorqueRpmFun), m_min_rpm, m_max_rpm, 0, y_pos, 500, y_w, 1000);
+        CFunctionGraph::type_function(this, &CCar::TorqueRpmFun), m_min_rpm, m_cdata->max_rpm, 0, y_pos, 500, y_w, 1000);
     m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(255, 0, 0));
     m_dbg_torque_rpm.AddMarker(CStatGraph::stHor, 0, color_xrgb(0, 255, 0));
     m_dbg_torque_rpm.AddMarker(CStatGraph::stVert, 0, color_xrgb(0, 0, 0));
@@ -78,12 +78,12 @@ void CCar::DbgCreatePlots()
     //--------------------------------------
     m_dbg_dynamic_plot = xr_new<CStatGraph>();
     m_dbg_dynamic_plot->SetRect(0, y_pos, 500, y_w, color_xrgb(255, 255, 255), color_xrgb(255, 255, 255));
-    m_dbg_dynamic_plot->SetMinMax(Parabola(m_min_rpm), m_max_power, 1000);
+    m_dbg_dynamic_plot->SetMinMax(Parabola(m_min_rpm), m_cdata->max_power, 1000);
     m_dbg_dynamic_plot->AppendSubGraph(CStatGraph::stCurve);
-    torq_pow_max_ratio = Parabola(m_torque_rpm) / m_torque_rpm / m_max_power;
+    torq_pow_max_ratio = Parabola(m_torque_rpm) / m_torque_rpm / m_cdata->max_power;
 
     m_dbg_dynamic_plot->AppendSubGraph(CStatGraph::stCurve);
-    rpm_pow_max_ratio = m_max_rpm / m_max_power;
+    rpm_pow_max_ratio = m_cdata->max_rpm / m_cdata->max_power;
     //--------------------------------------
     m_dbg_dynamic_plot->AddMarker(CStatGraph::stHor, 0, color_xrgb(255, 0, 0));
     xr_vector<Fvector>::iterator i = m_gear_ratious.begin() + 1, e = m_gear_ratious.end();

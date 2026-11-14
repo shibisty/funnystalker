@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "CameraEffector.h"
 
@@ -6,7 +7,7 @@ class CObjectAnimator;
 class CEffectorController;
 struct IPlayer; // net1182: эффекторы ставятся игроку через интерфейс, не через класс
 
-class CActorCameraManager : public CCameraManager
+class XRGAMEPLAY_API CActorCameraManager : public CCameraManager
 {
     SCamEffectorInfo m_cam_info_hud;
 
@@ -27,11 +28,11 @@ public:
 
 typedef fastdelegate::FastDelegate0<float> GET_KOEFF_FUNC;
 
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name);
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, float factor);
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC);
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, CEffectorController*);
-void RemoveEffector(IPlayer* A, int type);
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name);
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, float factor);
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC);
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, CEffectorController*);
+XRGAMEPLAY_API void RemoveEffector(IPlayer* A, int type);
 
 class CEffectorController
 {
@@ -49,7 +50,7 @@ public:
     virtual float GetFactor() = 0;
 };
 
-class CAnimatorCamEffector : public CEffectorCam
+class XRGAMEPLAY_API CAnimatorCamEffector : public CEffectorCam
 {
     bool m_bCyclic;
 
@@ -73,7 +74,7 @@ public:
     virtual bool AbsolutePositioning() { return m_bAbsolutePositioning; }
 };
 
-class CAnimatorCamEffectorScriptCB : public CAnimatorCamEffector
+class XRGAMEPLAY_API CAnimatorCamEffectorScriptCB : public CAnimatorCamEffector
 {
     shared_str cb_name;
 
@@ -87,7 +88,7 @@ public:
     virtual void ProcessIfInvalid(SCamEffectorInfo& info);
 };
 
-class CAnimatorCamLerpEffector : public CAnimatorCamEffector
+class XRGAMEPLAY_API CAnimatorCamLerpEffector : public CAnimatorCamEffector
 {
 protected:
     using inherited = CAnimatorCamEffector;
@@ -98,7 +99,7 @@ public:
     virtual bool ProcessCam(SCamEffectorInfo& info);
 };
 
-class CAnimatorCamLerpEffectorConst : public CAnimatorCamLerpEffector
+class XRGAMEPLAY_API CAnimatorCamLerpEffectorConst : public CAnimatorCamLerpEffector
 {
 protected:
     float m_factor;
@@ -123,7 +124,7 @@ public:
     virtual bool Valid();
 };
 
-class SndShockEffector : public CEffectorController
+class XRGAMEPLAY_API SndShockEffector : public CEffectorController
 {
 protected:
     using inherited = CEffectorController;
@@ -148,7 +149,7 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-class CControllerPsyHitCamEffector final : public CEffectorCam
+class XRGAMEPLAY_API CControllerPsyHitCamEffector final : public CEffectorCam
 {
     static constexpr float DELTA_ANGLE_X = 0.5f * PI / 180.f;
     static constexpr float DELTA_ANGLE_Y = 0.5f * PI / 180.f;

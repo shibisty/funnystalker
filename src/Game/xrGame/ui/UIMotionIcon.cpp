@@ -233,7 +233,7 @@ void CUIMotionIcon::Update()
     }
 }
 
-void SetActorVisibility(u16 who_id, float value)
+void SetActorVisibility_domain(u16 who_id, float value) // net1246 (G1b.12): механизм зовёт SetActorVisibility (domain_hooks.cpp)
 {
     if (!IsGameTypeSingle())
         return;

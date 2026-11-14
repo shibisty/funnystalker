@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCreatureCrow, CSE_ALifeCreatureAbstract) // net1257
 void CSE_ALifeCreatureCrow::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -21,6 +22,7 @@ void CSE_ALifeCreatureCrow::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeMonsterZombie, CSE_ALifeMonsterAbstract) // net1257
 void CSE_ALifeMonsterZombie::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -31,6 +33,7 @@ void CSE_ALifeMonsterZombie::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeMonsterBase, CSE_ALifeMonsterAbstract, CSE_PHSkeleton) // net1257
 void CSE_ALifeMonsterBase::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -41,6 +44,7 @@ void CSE_ALifeMonsterBase::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeHumanStalker, CSE_ALifeHumanAbstract, CSE_PHSkeleton) // net1257
 void CSE_ALifeHumanStalker::script_register(lua_State* luaState)
 {
     using namespace luabind;

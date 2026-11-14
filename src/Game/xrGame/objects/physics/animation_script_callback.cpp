@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #include "animation_script_callback.h"
 #include "Engine/xrEngine/script/script_callback_ex.h"
@@ -6,7 +7,7 @@
 #include "objects/base/game_object_space.h"
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 
-CBlend* PlayMotionByParts(
+XRGAMEPLAY_API CBlend* PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam)
 {
     CBlend* ret = 0;

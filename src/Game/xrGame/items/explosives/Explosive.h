@@ -172,7 +172,7 @@ protected:
     } effector;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 void random_point_in_object_box(Fvector& out_pos, IGameObject* obj);

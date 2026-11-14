@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Game/xrAICore/Components/problem_solver.h"
 #include "Game/xrAICore/Navigation/graph_engine.h"
@@ -91,7 +92,7 @@ public:
 
 using CScriptActionPlanner = CActionPlanner<CScriptGameObject>;
 
-class CScriptActionPlannerExport
+class XRGAMEPLAY_API CScriptActionPlannerExport
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

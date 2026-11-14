@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Created		: 23.06.2009
 //	Author		: Dmitriy Iassenev
@@ -18,7 +19,7 @@ namespace doors
 class actor;
 class door;
 
-class manager : private Noncopyable
+class XRGAMEPLAY_API manager : private Noncopyable
 {
 public:
     manager(Fbox const& bounding_box);

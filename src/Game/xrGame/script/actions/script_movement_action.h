@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "ai/movement/detail_path_manager_space.h"
@@ -31,7 +32,7 @@ class CPatrolPath;
 class CScriptGameObject;
 class CPatrolPathParams;
 
-class CScriptMovementAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptMovementAction : public CScriptAbstractAction
 {
 public:
     enum EGoalType : u32

@@ -18,7 +18,7 @@
 #include "Engine/xrEngine/script/script_callback_ex.h"
 #include "objects/base/game_object_space.h"
 
-void CInventoryOwner::OnEvent(NET_Packet& P, u16 type)
+void CInventoryOwner::OnEvent_domain(NET_Packet& P, u16 type)
 {
     switch (type)
     {
@@ -41,7 +41,7 @@ void CInventoryOwner::OnEvent(NET_Packet& P, u16 type)
     }
 }
 
-bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
+bool CInventoryOwner::OnReceiveInfo_domain(shared_str info_id) const
 {
     VERIFY(info_id.size());
     //добавить запись в реестр
@@ -92,7 +92,7 @@ void CInventoryOwner::DumpInfo() const
 }
 #endif
 
-void CInventoryOwner::OnDisableInfo(shared_str info_id) const
+void CInventoryOwner::OnDisableInfo_domain(shared_str info_id) const
 {
     VERIFY(info_id.size());
 //удалить запись из реестра
@@ -110,7 +110,7 @@ void CInventoryOwner::OnDisableInfo(shared_str info_id) const
     known_info.erase(it);
 }
 
-void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const
+void CInventoryOwner::TransferInfo_domain(shared_str info_id, bool add_info) const
 {
     VERIFY(info_id.size());
     const IGameObject* pThisObject = smart_cast<const IGameObject*>(this);
@@ -134,7 +134,7 @@ void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const
     }
 }
 
-bool CInventoryOwner::HasInfo(shared_str info_id) const
+bool CInventoryOwner::HasInfo_domain(shared_str info_id) const
 {
     VERIFY(info_id.size());
     const KNOWN_INFO_VECTOR* known_info = m_known_info_registry->registry().objects_ptr();
@@ -147,7 +147,7 @@ bool CInventoryOwner::HasInfo(shared_str info_id) const
     return true;
 }
 
-bool CInventoryOwner::GetInfo(shared_str info_id, INFO_DATA& info_data) const
+bool CInventoryOwner::GetInfo_domain(shared_str info_id, INFO_DATA& info_data) const
 {
     VERIFY(info_id.size());
     const KNOWN_INFO_VECTOR* known_info = m_known_info_registry->registry().objects_ptr();

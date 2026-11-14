@@ -39,5 +39,5 @@ public:
     void FillDebugInfo() override;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIWindow, CDialogHolder);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CUIWindow, CDialogHolder); // net1257: узел - в .cpp с script_register (домен)
 };

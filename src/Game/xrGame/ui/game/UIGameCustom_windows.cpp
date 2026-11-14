@@ -2,6 +2,7 @@
 // статики, диалоги, список карт; создание/показ меню актёра, ПДА, главного окна, сообщений, рендер предметов
 // актёра - здесь (DOMAIN, FILE_OVERRIDE в game_layers.py). Перенос без изменений кода.
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "UIGameCustom.h"
 #include "level/Level.h"
 #include "ui/UIXmlInit.h"
@@ -46,7 +47,7 @@ CUIGameCustom::CUIGameCustom()
     InventoryUtilities::CreateShaders();
 }
 
-bool g_b_ClearGameCaptions = false;
+extern XRGAMEPLAY_DATA bool g_b_ClearGameCaptions; // net1244 (G1b.8): определение - UIGameCustom.cpp (механизм), его ставит сеть уровня
 
 CUIGameCustom::~CUIGameCustom()
 {
@@ -121,7 +122,7 @@ void CUIGameCustom::Render()
     DoRenderDialogs();
 }
 
-StaticDrawableWrapper* CUIGameCustom::AddCustomStatic(const char* id, bool singleInstance, float ttlDefault /*= -1.0f*/)
+StaticDrawableWrapper* CUIGameCustom::AddCustomStatic_domain(const char* id, bool singleInstance, float ttlDefault /*= -1.0f*/)
 {
     if (singleInstance)
     {
@@ -290,7 +291,7 @@ void CUIGameCustom::Load()
     Init(2);
 }
 
-void CUIGameCustom::OnConnected()
+void CUIGameCustom::OnConnected_domain()
 {
     if (!g_pGameLevel)
         return;
@@ -299,7 +300,7 @@ void CUIGameCustom::OnConnected()
     UIMainIngameWnd->OnConnected();
 }
 
-void CUIGameCustom::CommonMessageOut(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text); }
+void CUIGameCustom::CommonMessageOut_domain(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text); }
 void CUIGameCustom::UpdatePda() { GetPdaMenu().UpdatePda(); }
 void CUIGameCustom::update_fake_indicators(u8 type, float power)
 {
@@ -356,3 +357,12 @@ void CUIGameCustom::FillDebugInfo()
     }
 #endif
 }
+
+// net1249 (G1b.17): регистрация тел CUIGameCustom в таблице механизма
+static const bool s_ui_game_custom_hooks = []
+{
+    ui_game_custom_hooks.AddCustomStatic = &CUIGameCustom::AddCustomStatic_domain;
+    ui_game_custom_hooks.CommonMessageOut = &CUIGameCustom::CommonMessageOut_domain;
+    ui_game_custom_hooks.OnConnected = &CUIGameCustom::OnConnected_domain;
+    return true;
+}();

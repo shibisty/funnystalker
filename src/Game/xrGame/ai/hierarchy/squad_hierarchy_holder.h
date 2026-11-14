@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "seniority_hierarchy_space.h"
 
@@ -19,7 +20,7 @@ namespace SquadHierarchyHolder
 typedef xr_vector<CGroupHierarchyHolder*> GROUP_REGISTRY;
 }
 
-class CSquadHierarchyHolder
+class XRGAMEPLAY_API CSquadHierarchyHolder
 {
 private:
     enum

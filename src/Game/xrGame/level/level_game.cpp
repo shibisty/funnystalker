@@ -34,9 +34,12 @@
 #include "items/devices/CustomDetector.h"
 
 extern CUISequencer* g_tutorial;
+void SetActorVisibility_domain(u16 who, float value); // net1246: ui/UIMotionIcon.cpp
+void sdk_observe_tick_domain(); // net1246: console/console_commands_net.cpp
+void rebind_after_visual_change_domain(CGameObject* object); // net1246: xrGame.cpp
 extern CUISequencer* g_tutorial2;
 
-namespace level_game
+namespace level_game::impl // net1243: тела таблицы level_game::hooks (регистрация - ниже)
 {
 void create_managers(CMapManager*& map, CGameTaskManager*& tasks)
 {
@@ -248,7 +251,56 @@ void destroy_hud_zones(CZoneList*& list)
     delete_data(list);
     list = nullptr;
 }
-} // namespace level_game
+} // namespace level_game::impl
+
+static const bool s_level_game_hooks = [] // net1243 (G1b.5): регистрация тел в таблице механизма
+{
+    level_game::hooks_t& h = level_game::hooks;
+    h.create_managers = &level_game::impl::create_managers;
+    h.destroy_managers = &level_game::impl::destroy_managers;
+    h.create_hud = &level_game::impl::create_hud;
+    h.render_ui = &level_game::impl::render_ui;
+    h.reset_storage = &level_game::impl::reset_storage;
+    h.update_map = &level_game::impl::update_map;
+    h.update_tasks = &level_game::impl::update_tasks;
+    h.on_destroy_begin = &level_game::impl::on_destroy_begin;
+    h.on_destroy_end = &level_game::impl::on_destroy_end;
+    h.on_world_sound = &level_game::impl::on_world_sound;
+    h.client_update = &level_game::impl::client_update;
+    h.server_player_update = &level_game::impl::server_player_update;
+    h.move_actor = &level_game::impl::move_actor;
+    h.debug_render_object = &level_game::impl::debug_render_object;
+    h.session_terminate = &level_game::impl::session_terminate;
+    h.sdk_frame = &level_game::impl::sdk_frame;
+    h.talk_sound_playing = &level_game::impl::talk_sound_playing;
+    h.sdk_held = &level_game::impl::sdk_held;
+    h.debug_map_location = &level_game::impl::debug_map_location;
+    h.sdk_selection_render = &level_game::impl::sdk_selection_render;
+    h.menu_set_error = &level_game::impl::menu_set_error;
+    h.on_net_stop_ui = &level_game::impl::on_net_stop_ui;
+    h.hide_top_dialog = &level_game::impl::hide_top_dialog;
+    h.menu_screenshot_for_save = &level_game::impl::menu_screenshot_for_save;
+    h.sdk_apply_remote_edit = &level_game::impl::sdk_apply_remote_edit;
+    h.sdk_apply_remote_light = &level_game::impl::sdk_apply_remote_light;
+    h.move_artefact = &level_game::impl::move_artefact;
+    h.set_effector_dof = &level_game::impl::set_effector_dof;
+    h.restore_effector_dof = &level_game::impl::restore_effector_dof;
+    h.debug_render_team_base = &level_game::impl::debug_render_team_base;
+    h.time_string = &level_game::impl::time_string;
+    h.date_string = &level_game::impl::date_string;
+    h.game_time_string_minutes = &level_game::impl::game_time_string_minutes;
+    h.uptime_string = &level_game::impl::uptime_string;
+    h.hud_tuner_active = &level_game::impl::hud_tuner_active;
+    h.hud_ray_query = &level_game::impl::hud_ray_query;
+    h.create_hud_zones = &level_game::impl::create_hud_zones;
+    h.destroy_hud_zones = &level_game::impl::destroy_hud_zones;
+    // net1246 (G1b.12)
+    h.current_game_ui = []() -> CUIGameCustom* { return HUD().GetGameUI(); };
+    h.set_actor_visibility = &SetActorVisibility_domain;
+    h.sdk_observe_tick = &sdk_observe_tick_domain;
+    h.rebind_after_visual_change = &rebind_after_visual_change_domain;
+    return true;
+}();
 
 // net1212: перенесено из Level.cpp - список зон для детекторов
 bool CZoneList::feel_touch_contact(IGameObject* O)

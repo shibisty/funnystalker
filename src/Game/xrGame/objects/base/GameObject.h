@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #if !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)
 #define AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_
 
@@ -55,7 +56,7 @@ class CScriptCallbackEx;
 #pragma pack(push, 4)
 namespace gameplay { class component_list; struct component_event; } // net1226
 
-class CGameObject : public IGameObject,
+class XRGAMEPLAY_API CGameObject : public IGameObject,
                     public FactoryObjectBase,
                     public SpatialBase,
                     public ScheduledBase,
@@ -224,6 +225,8 @@ public:
     virtual CAttachableItem* cast_attachable_item() override { return NULL; }
     virtual CHolderCustom* cast_holder_custom() override { return NULL; }
     virtual CBaseMonster* cast_base_monster() override { return NULL; }
+    // net1327 (G4.36): костёр - вид зоны, не класс; smart_cast<ICampfire*> заменён этим (у всех зон есть ICampfire)
+    virtual struct ICampfire* cast_campfire() { return nullptr; }
     CShellLauncher* cast_shell_launcher() override { return nullptr; }
     virtual bool feel_touch_on_contact(IGameObject*) override { return TRUE; }
     // Utilities
@@ -266,7 +269,8 @@ public:
     void renderable_Render(u32 context_id, IRenderable* root) override;
     // net555: сдвиг модели при выводе (поток вывода): тело от первого лица сдвинуто назад - оружие в руках и
     // вложения игрока рисуются (их тень) с тем же сдвигом. nullptr - без сдвига
-    static thread_local const Fvector* render_shift;
+    // net1257: thread_local нельзя экспортировать из DLL (C2492) - сама переменная в GameObject.cpp, доступ - функцией
+    static const Fvector*& render_shift() noexcept;
     virtual void OnEvent(NET_Packet& P, u16 type) override;
     virtual void Hit(SHit* pHDS) override {}
     virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir) override {}
@@ -392,6 +396,8 @@ public:
     // Drops the Lua binder and everything the scheme hung off it. One-way: the
     // scheme cannot be rebuilt from here. See xrGameNpcScriptControl().
     gameplay::component_list* components() const { return m_components; } // net1226
+    // net1239 (G2.17): класс добавляет свои компоненты (домен - без включения в механизм: зона, позже другие)
+    virtual void add_own_components(gameplay::component_list& list) {}
     void component_event(const gameplay::component_event& e); // net1227: событие всем компонентам (если есть)
     void clear_script_binder() { scriptBinder.clear(); }
     // Обратимая альтернатива clear_script_binder: схема остаётся, но не

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257: XRGAMEPLAY_DATA
 // net194 (R6): перепись событий M_EVENT (net153) - канал events (diag.h).
 //
 // Клиент: сколько и каких событий он ОТПРАВИЛ серверу (CLevel::Send) и
@@ -51,6 +52,25 @@ void ownership(Ownership what);
 
 // Отчёт сервера (после обработки события: счётчики владения обновились).
 void server_report();
+
+// net1249 (G1b.16): тела - домен (census.cpp: карта, ПДА); механизм (уровень, сервер) зовёт через таблицу
+// (экземпляр - objects/base/domain_hooks.cpp, заполняет census.cpp при загрузке модуля)
+struct hooks_t
+{
+    void (*client_sent)(const NET_Packet& packet){};
+    void (*client_received)(u16 type){};
+    void (*client_unknown_dest)(){};
+    void (*server_event)(u16 type, bool has_receiver){};
+    void (*ownership)(Ownership what){};
+    void (*server_report)(){};
+};
+extern XRGAMEPLAY_DATA hooks_t hooks; // net1257
+inline void client_sent(const NET_Packet& packet) { hooks.client_sent(packet); }
+inline void client_received(u16 type) { hooks.client_received(type); }
+inline void client_unknown_dest() { hooks.client_unknown_dest(); }
+inline void server_event(u16 type, bool has_receiver) { hooks.server_event(type, has_receiver); }
+inline void ownership(Ownership what) { hooks.ownership(what); }
+inline void server_report() { hooks.server_report(); }
 #else // net750: Release и Master Gold - перепись не компилируется
 inline void client_sent(const NET_Packet&) {}
 inline void client_received(u16) {}

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #define AI_MAX_EVALUATION_FUNCTION_COUNT 128
 
@@ -102,7 +103,7 @@ struct CEnemyFunction : public T
     }
 };
 
-class CEF_Storage
+class XRGAMEPLAY_API CEF_Storage
 {
 public:
     typedef CEnemyFunction<CPersonalHealthFunction> CEnemyHealthFunction;

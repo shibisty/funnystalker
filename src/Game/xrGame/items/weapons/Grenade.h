@@ -72,4 +72,8 @@ public:
     void set_destroy_callback(destroy_callback callback) { m_destroy_callback = callback; }
 private:
     destroy_callback m_destroy_callback;
+
+    // net1288 (G4.17): узел Lua-экспорта (CGrenade, патроны, еда, ящик, взрывчатка) - вместо CF1/CRGD5
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject, CExplosive);
 };

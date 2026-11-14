@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "ClimableObject.h"
 #include "Engine/Physics/xrPhysics/IPHStaticGeomShell.h"
 #include "xrServer_Objects_ALife.h"
@@ -339,7 +340,7 @@ void CClimableObject::ObjectContactCallback(
         do_colide = false;
 }
 #ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 void CClimableObject::OnRender()
 {
     if (!dbg_net_Draw_Flags.test(dbg_draw_climbable) && !ph_dbg_draw_mask.test(phDbgLadder))

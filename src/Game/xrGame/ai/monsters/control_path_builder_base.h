@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "ai_monster_defs.h"
 #include "control_combase.h"
 #include "ai/movement/movement_manager_space.h"
@@ -6,7 +7,7 @@
 class CMotionStats;
 class CCoverEvaluatorCloseToEnemy;
 
-class CControlPathBuilderBase : public CControl_ComBase
+class XRGAMEPLAY_API CControlPathBuilderBase : public CControl_ComBase
 {
     typedef CControl_ComBase inherited;
 

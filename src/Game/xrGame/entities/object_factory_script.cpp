@@ -14,6 +14,9 @@
 
 #include "Engine/xrEngine/script/script_engine.hpp"
 
+// net1257: узел экспорта - здесь (один на оба модуля), класс экспортируется по членам
+IMPLEMENT_SCRIPT_REGISTER_NODE(CObjectFactory)
+
 void CObjectFactory::register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid)
 {
     ZoneScoped;

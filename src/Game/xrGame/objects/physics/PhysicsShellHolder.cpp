@@ -10,6 +10,7 @@
 #include "Engine/Physics/xrPhysics/PHCommander.h"
 #include "Engine/Physics/xrPhysics/PHScriptCall.h"
 #include "inventory/weapon_api.h" // net1224: IExplosiveSource
+#include "objects/base/component.h" // net1236: события shell_on/shell_off
 
 #include "Engine/Physics/xrPhysics/IPHWorld.h"
 #include "Engine/Physics/xrPhysics/IActivationShape.h"
@@ -409,6 +410,9 @@ void CPhysicsShellHolder::activate_physic_shell()
     CPhysicsShellHolder* P = smart_cast<CPhysicsShellHolder*>(H_Parent());
     if (P)
         P->on_child_shell_activate(this);
+
+    gameplay::component_event e{gameplay::component_event::shell_on}; // net1236 (G2.14)
+    component_event(e);
 }
 
 void CPhysicsShellHolder::setup_physic_shell()
@@ -441,7 +445,15 @@ void CPhysicsShellHolder::setup_physic_shell()
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
 }
 
-void CPhysicsShellHolder::deactivate_physics_shell() { destroy_physics_shell(m_pPhysicsShell); }
+void CPhysicsShellHolder::deactivate_physics_shell()
+{
+    if (m_pPhysicsShell) // net1236 (G2.14): событие до снятия - компоненты ещё видят оболочку
+    {
+        gameplay::component_event e{gameplay::component_event::shell_off};
+        component_event(e);
+    }
+    destroy_physics_shell(m_pPhysicsShell);
+}
 void CPhysicsShellHolder::PHSetMaterial(u16 m)
 {
     if (m_pPhysicsShell)

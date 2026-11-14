@@ -1,5 +1,7 @@
 #include "StdAfx.h"
 #include "CustomDetector.h"
+#include "detector_component.h" // net1271
+#include "entities/clsid_game.h" // net1340
 #include "ui/ArtefactDetectorUI.h"
 #include "ui/hud/HUDManager.h"
 #include "inventory/Inventory.h"
@@ -158,8 +160,8 @@ void CCustomDetector::OnAnimationEnd(u32 state)
     case eShowing:
     {
         SwitchState(eIdle);
-        if (IsUsingCondition() && m_fDecayRate > 0.f)
-            this->SetCondition(-m_fDecayRate);
+        if (IsUsingCondition() && m_det->decay_rate > 0.f)
+            this->SetCondition(-m_det->decay_rate);
     }
     break;
     case eHiding:
@@ -185,6 +187,7 @@ CCustomDetector::CCustomDetector()
 CCustomDetector::~CCustomDetector()
 {
     m_artefacts.destroy();
+    m_zones.destroy(); // net1340: было ~CScientificDetector
     TurnDetectorInternal(false);
     xr_delete(m_ui);
 }
@@ -197,21 +200,24 @@ bool CCustomDetector::net_Spawn(CSE_Abstract* DC)
 
 void CCustomDetector::Load(LPCSTR section)
 {
-    m_animation_slot = 7;
+    m_hud_data->animation_slot = 7; // net1235: данные - в компоненте hud_item
     inherited::Load(section);
 
-    m_fAfDetectRadius = pSettings->read_if_exists<float>(section, "af_radius", 30.0f);
-    m_fAfVisRadius = pSettings->read_if_exists<float>(section, "af_vis_radius", 2.0f);
-    m_fDecayRate = READ_IF_EXISTS(pSettings, r_float, section, "decay_rate", 0.f); //Alundaio
+    m_det->af_radius = pSettings->read_if_exists<float>(section, "af_radius", 30.0f);
+    m_det->af_vis_radius = pSettings->read_if_exists<float>(section, "af_vis_radius", 2.0f);
+    m_det->decay_rate = READ_IF_EXISTS(pSettings, r_float, section, "decay_rate", 0.f); //Alundaio
     m_artefacts.load(section, "af");
+    load_detector_kind(section); // net1340
 
     m_sounds.LoadSound(section, "snd_draw", "sndShow");
     m_sounds.LoadSound(section, "snd_holster", "sndHide");
+    apply_detector_blueprint(); // net1271 (G4.8)
 }
 
 void CCustomDetector::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
+    update_zones(); // net1340
 
     if (!IsWorking())
         return;
@@ -224,14 +230,76 @@ void CCustomDetector::shedule_Update(u32 dt)
     if (IsUsingCondition() && GetCondition() <= 0.01f)
         return;
 
-    m_artefacts.feel_touch_update(P, m_fAfDetectRadius);
+    m_artefacts.feel_touch_update(P, m_det->af_radius);
+}
+
+// net1340: было CScientificDetector::shedule_Update - аномалии вокруг (и когда детектор не в руке)
+void CCustomDetector::update_zones()
+{
+    if (m_det_kind != detector_kind::scientific || !H_Parent())
+        return;
+    Fvector P;
+    P.set(H_Parent()->Position());
+    m_zones.feel_touch_update(P, m_det->af_radius);
 }
 
 bool CCustomDetector::IsWorking() { return m_bWorking && H_Parent() && H_Parent() == Level().CurrentViewEntity(); }
 void CCustomDetector::UpfateWork()
 {
+    if (m_det_kind == detector_kind::scientific) // net1340: было CScientificDetector::UpfateWork
+    {
+        update_scientific();
+        return;
+    }
     UpdateAf();
     m_ui->update();
+}
+
+// net1340 (G4.42): вид детектора - см. CustomDetector.h
+void CCustomDetector::load_detector_kind(LPCSTR section)
+{
+    switch (CLS_ID) // класс конфига - как регистрировала фабрика до net1340
+    {
+    case CLSID_DETECTOR_ADVANCED:
+    case xray::make_clsid("DET_ADVA"): m_det_kind = detector_kind::advanced; break;
+    case CLSID_DETECTOR_ELITE:
+    case xray::make_clsid("DET_ELIT"): m_det_kind = detector_kind::elite; break;
+    case CLSID_DETECTOR_SCIENTIFIC:
+    case xray::make_clsid("DET_SCIE"): m_det_kind = detector_kind::scientific; break;
+    default: m_det_kind = detector_kind::simple; break;
+    }
+    const auto parse = [this](pcstr v)
+    {
+        m_det_kind = !xr_strcmp(v, "advanced") ? detector_kind::advanced : !xr_strcmp(v, "elite") ? detector_kind::elite :
+            !xr_strcmp(v, "scientific") ? detector_kind::scientific : detector_kind::simple;
+    };
+    if (pSettings->line_exist(section, "detector_ui"))
+        parse(pSettings->r_string(section, "detector_ui"));
+    shared_str bp;
+    if (pSettings->line_exist(section, "blueprint"))
+    {
+        bp = pSettings->r_string(section, "blueprint");
+        if (!pSettings->section_exist(bp))
+            bp = nullptr;
+    }
+    if (bp.size() && pSettings->line_exist(bp, "detector.ui"))
+        parse(pSettings->r_string(bp, "detector.ui"));
+    static constexpr int rank_by_kind[] = {1, 2, 3, 3};
+    m_artefacts.m_af_rank = pSettings->read_if_exists<int>(section, "af_rank_max", rank_by_kind[int(m_det_kind)]);
+    if (bp.size())
+        m_artefacts.m_af_rank = pSettings->read_if_exists<int>(bp, "detector.af_rank_max", m_artefacts.m_af_rank);
+    if (m_det_kind == detector_kind::scientific)
+        m_zones.load(section, "zone");
+}
+
+void CCustomDetector::UpdateAf()
+{
+    switch (m_det_kind)
+    {
+    case detector_kind::simple: update_af_simple(); break;
+    case detector_kind::advanced: update_af_advanced(); break;
+    default: update_af_elite(); break;
+    }
 }
 
 void CCustomDetector::UpdateVisibility()
@@ -294,6 +362,7 @@ void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
 
     m_artefacts.clear();
+    m_zones.clear(); // net1340: было CScientificDetector::OnH_B_Independent
 
 	if (GetState() != eHidden)
 	{
@@ -346,4 +415,27 @@ bool CAfList::feel_touch_contact(IGameObject* O)
             res = false;
     }
     return res;
+}
+
+// net1271 (G4.8): компонент `detector` - фасад (данные в классе), блюпринт `detector.*`
+void CCustomDetector::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::detector_component>(*this);
+    c->data() = *m_det; // net1284 (G4.14): данные - в компоненте
+    m_det = &c->data();
+    list.add(c);
+}
+
+void CCustomDetector::apply_detector_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    m_det->af_radius = pSettings->read_if_exists<float>(bp, "detector.af_radius", m_det->af_radius);
+    m_det->af_vis_radius = pSettings->read_if_exists<float>(bp, "detector.af_vis_radius", m_det->af_vis_radius);
+    m_det->decay_rate = pSettings->read_if_exists<float>(bp, "detector.decay_rate", m_det->decay_rate);
+    Msg("net1271 detector [%s] blueprint [%s]: af_radius %.1f af_vis_radius %.1f", cNameSect().c_str(), bp.c_str(),
+        m_det->af_radius, m_det->af_vis_radius);
 }

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ef_base.h"
 
@@ -88,7 +89,7 @@ public:
     virtual float ffGetValue();
 };
 
-class CPersonalWeaponTypeFunction : public CBaseFunction
+class XRGAMEPLAY_API CPersonalWeaponTypeFunction : public CBaseFunction
 {
 public:
     typedef CBaseFunction inherited;

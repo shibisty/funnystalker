@@ -23,7 +23,9 @@ IC CSObjectItemClientServer::CObjectItemClientServer(const CLASS_ID& clsid, LPCS
 TEMPLATE_SPECIALIZATION
 ObjectFactory::ClientObjectBaseClass* CSObjectItemClientServer::client_object() const
 {
-    return (xr_new<CLIENT_TYPE>())->_construct();
+    auto* object = xr_new<CLIENT_TYPE>();
+    object->GetClassId() = clsid(); // net1356: вид монстра (CGenericMonster) нужен уже в _construct
+    return object->_construct();
 }
 
 TEMPLATE_SPECIALIZATION

@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "player_hud.h"
 
-class CHudTuner final : public xray::editor::ide_tool
+class XRGAMEPLAY_API CHudTuner final : public xray::editor::ide_tool
 {
 public:
     CHudTuner();

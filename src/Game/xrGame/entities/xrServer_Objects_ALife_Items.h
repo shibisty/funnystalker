@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: xrServer_Objects_ALife_Items.h
 //	Created 	: 19.09.2002
@@ -61,46 +62,46 @@ public:
     xr_vector<shared_str> m_upgrades;
 
 public:
-    CSE_ALifeInventoryItem(LPCSTR caSection);
-    virtual ~CSE_ALifeInventoryItem();
+    XRGAMEPLAY_API CSE_ALifeInventoryItem(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeInventoryItem();
     // we need this to prevent virtual inheritance :-(
     virtual CSE_Abstract* base() = 0;
     virtual const CSE_Abstract* base() const = 0;
-    virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return nullptr; };
     virtual CSE_ALifeInventoryItem* cast_inventory_item() { return this; };
-    virtual u32 update_rate() const;
-    virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual u32 update_rate() const;
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
 
-    bool has_upgrade(const shared_str& upgrade_id);
-    void add_upgrade(const shared_str& upgrade_id);
+    XRGAMEPLAY_API bool has_upgrade(const shared_str& upgrade_id);
+    XRGAMEPLAY_API void add_upgrade(const shared_str& upgrade_id);
 
 private:
     bool prev_freezed;
     bool freezed;
     u32 m_freeze_time;
-    static const u32 m_freeze_delta_time;
-    static const u32 random_limit;
+    XRGAMEPLAY_DATA static const u32 m_freeze_delta_time;
+    XRGAMEPLAY_DATA static const u32 random_limit;
     CRandom m_relevent_random;
 
 public:
     // end of the virtual inheritance dependant code
 
     IC bool attached() const { return (base()->ID_Parent < ALife::INVALID_OBJECT_ID); }
-    virtual bool bfUseful();
+    XRGAMEPLAY_API virtual bool bfUseful();
 
     /////////// network ///////////////
     u8 m_u8NumItems;
     SPHNetState State;
     ///////////////////////////////////
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItem : public CSE_ALifeDynamicObjectVisual, public CSE_ALifeInventoryItem
@@ -111,23 +112,23 @@ class CSE_ALifeItem : public CSE_ALifeDynamicObjectVisual, public CSE_ALifeInven
 public:
     bool m_physics_disabled;
 
-    CSE_ALifeItem(LPCSTR caSection);
-    virtual ~CSE_ALifeItem();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
-    virtual CSE_Abstract* init();
+    XRGAMEPLAY_API CSE_ALifeItem(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItem();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeInventoryItem* cast_inventory_item() { return this; };
-    virtual BOOL Net_Relevant();
-    virtual void OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, ClientID sender);
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, ClientID sender);
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_ALifeInventoryItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_ALifeInventoryItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemTorch : public CSE_ALifeItem
@@ -144,17 +145,17 @@ public:
     bool m_active;
     bool m_nightvision_active;
     bool m_attached;
-    CSE_ALifeItemTorch(LPCSTR caSection);
-    virtual ~CSE_ALifeItemTorch();
-    virtual BOOL Net_Relevant();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemTorch(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemTorch();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemAmmo : public CSE_ALifeItem
@@ -165,19 +166,19 @@ public:
     u16 a_elapsed;
     u16 m_boxSize;
 
-    CSE_ALifeItemAmmo(LPCSTR caSection);
-    virtual ~CSE_ALifeItemAmmo();
+    XRGAMEPLAY_API CSE_ALifeItemAmmo(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemAmmo();
     virtual CSE_ALifeItemAmmo* cast_item_ammo() { return this; };
-    virtual bool can_switch_online() const /* noexcept */;
-    virtual bool can_switch_offline() const /* noexcept */;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual bool can_switch_online() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_switch_offline() const /* noexcept */;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemWeapon : public CSE_ALifeItem
@@ -229,30 +230,30 @@ public:
     u32 m_ef_main_weapon_type;
     u32 m_ef_weapon_type;
 
-    CSE_ALifeItemWeapon(LPCSTR caSection);
-    virtual ~CSE_ALifeItemWeapon();
-    virtual void OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender);
-    virtual u32 ef_main_weapon_type() const;
-    virtual u32 ef_weapon_type() const;
-    u8 get_slot();
-    u16 get_ammo_limit();
-    u16 get_ammo_total();
-    u16 get_ammo_elapsed();
-    void set_ammo_elapsed(u16 count);
-    u16 get_ammo_magsize();
-    void clone_addons(CSE_ALifeItemWeapon* parent);
+    XRGAMEPLAY_API CSE_ALifeItemWeapon(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemWeapon();
+    XRGAMEPLAY_API virtual void OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender);
+    XRGAMEPLAY_API virtual u32 ef_main_weapon_type() const;
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API u8 get_slot();
+    XRGAMEPLAY_API u16 get_ammo_limit();
+    XRGAMEPLAY_API u16 get_ammo_total();
+    XRGAMEPLAY_API u16 get_ammo_elapsed();
+    XRGAMEPLAY_API void set_ammo_elapsed(u16 count);
+    XRGAMEPLAY_API u16 get_ammo_magsize();
+    XRGAMEPLAY_API void clone_addons(CSE_ALifeItemWeapon* parent);
 
-    virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
 
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemWeaponMagazined : public CSE_ALifeItemWeapon
@@ -261,18 +262,18 @@ class CSE_ALifeItemWeaponMagazined : public CSE_ALifeItemWeapon
 
 public:
     u8 m_u8CurFireMode;
-    CSE_ALifeItemWeaponMagazined(LPCSTR caSection);
-    virtual ~CSE_ALifeItemWeaponMagazined();
+    XRGAMEPLAY_API CSE_ALifeItemWeaponMagazined(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemWeaponMagazined();
 
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItemWeapon); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemWeaponMagazinedWGL : public CSE_ALifeItemWeaponMagazined
@@ -281,18 +282,18 @@ class CSE_ALifeItemWeaponMagazinedWGL : public CSE_ALifeItemWeaponMagazined
 
 public:
     bool m_bGrenadeMode;
-    CSE_ALifeItemWeaponMagazinedWGL(LPCSTR caSection);
-    virtual ~CSE_ALifeItemWeaponMagazinedWGL();
+    XRGAMEPLAY_API CSE_ALifeItemWeaponMagazinedWGL(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemWeaponMagazinedWGL();
 
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeaponMagazined);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItemWeaponMagazined); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemWeaponShotGun : public CSE_ALifeItemWeaponMagazined
@@ -301,18 +302,18 @@ class CSE_ALifeItemWeaponShotGun : public CSE_ALifeItemWeaponMagazined
 
 public:
     xr_vector<u8> m_AmmoIDs;
-    CSE_ALifeItemWeaponShotGun(LPCSTR caSection);
-    virtual ~CSE_ALifeItemWeaponShotGun();
+    XRGAMEPLAY_API CSE_ALifeItemWeaponShotGun(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemWeaponShotGun();
 
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItemWeapon); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemWeaponAutoShotGun : public CSE_ALifeItemWeaponShotGun
@@ -320,18 +321,18 @@ class CSE_ALifeItemWeaponAutoShotGun : public CSE_ALifeItemWeaponShotGun
     using inherited = CSE_ALifeItemWeaponShotGun;
 
 public:
-    CSE_ALifeItemWeaponAutoShotGun(LPCSTR caSection);
-    virtual ~CSE_ALifeItemWeaponAutoShotGun();
+    XRGAMEPLAY_API CSE_ALifeItemWeaponAutoShotGun(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemWeaponAutoShotGun();
 
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItemWeapon);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItemWeapon); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemDetector : public CSE_ALifeItem
@@ -340,18 +341,18 @@ class CSE_ALifeItemDetector : public CSE_ALifeItem
 
 public:
     u32 m_ef_detector_type;
-    CSE_ALifeItemDetector(LPCSTR caSection);
-    virtual ~CSE_ALifeItemDetector();
-    virtual u32 ef_detector_type() const;
+    XRGAMEPLAY_API CSE_ALifeItemDetector(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemDetector();
+    XRGAMEPLAY_API virtual u32 ef_detector_type() const;
     virtual CSE_ALifeItemDetector* cast_item_detector() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemArtefact : public CSE_ALifeItem
@@ -360,17 +361,17 @@ class CSE_ALifeItemArtefact : public CSE_ALifeItem
 
 public:
     float m_fAnomalyValue;
-    CSE_ALifeItemArtefact(LPCSTR caSection);
-    virtual ~CSE_ALifeItemArtefact();
-    virtual BOOL Net_Relevant();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemArtefact(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemArtefact();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemPDA : public CSE_ALifeItem
@@ -382,16 +383,16 @@ public:
     shared_str m_specific_character;
     shared_str m_info_portion;
 
-    CSE_ALifeItemPDA(LPCSTR caSection);
+    XRGAMEPLAY_API CSE_ALifeItemPDA(LPCSTR caSection);
     virtual CSE_ALifeItemPDA* cast_item_pda() { return this; };
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemDocument : public CSE_ALifeItem
@@ -400,15 +401,15 @@ class CSE_ALifeItemDocument : public CSE_ALifeItem
 
 public:
     shared_str m_wDoc;
-    CSE_ALifeItemDocument(LPCSTR caSection);
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemDocument(LPCSTR caSection);
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemGrenade : public CSE_ALifeItem
@@ -417,17 +418,17 @@ class CSE_ALifeItemGrenade : public CSE_ALifeItem
 
 public:
     u32 m_ef_weapon_type;
-    CSE_ALifeItemGrenade(LPCSTR caSection);
-    virtual ~CSE_ALifeItemGrenade();
-    virtual u32 ef_weapon_type() const;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemGrenade(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemGrenade();
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemExplosive : public CSE_ALifeItem
@@ -435,16 +436,16 @@ class CSE_ALifeItemExplosive : public CSE_ALifeItem
     using inherited = CSE_ALifeItem;
 
 public:
-    CSE_ALifeItemExplosive(LPCSTR caSection);
-    virtual ~CSE_ALifeItemExplosive();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemExplosive(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemExplosive();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemBolt : public CSE_ALifeItem
@@ -453,19 +454,19 @@ class CSE_ALifeItemBolt : public CSE_ALifeItem
 
 public:
     u32 m_ef_weapon_type;
-    CSE_ALifeItemBolt(LPCSTR caSection);
-    virtual ~CSE_ALifeItemBolt();
-    virtual bool can_save() const /* noexcept */;
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual u32 ef_weapon_type() const;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemBolt(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemBolt();
+    XRGAMEPLAY_API virtual bool can_save() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemCustomOutfit : public CSE_ALifeItem
@@ -474,18 +475,18 @@ class CSE_ALifeItemCustomOutfit : public CSE_ALifeItem
 
 public:
     u32 m_ef_equipment_type;
-    CSE_ALifeItemCustomOutfit(LPCSTR caSection);
-    virtual ~CSE_ALifeItemCustomOutfit();
-    virtual u32 ef_equipment_type() const;
-    virtual BOOL Net_Relevant();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemCustomOutfit(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemCustomOutfit();
+    XRGAMEPLAY_API virtual u32 ef_equipment_type() const;
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeItemHelmet : public CSE_ALifeItem
@@ -493,17 +494,17 @@ class CSE_ALifeItemHelmet : public CSE_ALifeItem
     using inherited = CSE_ALifeItem;
 
 public:
-    CSE_ALifeItemHelmet(LPCSTR caSection);
-    virtual ~CSE_ALifeItemHelmet();
-    virtual BOOL Net_Relevant();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeItemHelmet(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeItemHelmet();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 #pragma warning(pop)

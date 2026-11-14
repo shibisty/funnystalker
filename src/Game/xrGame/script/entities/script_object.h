@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/base/GameObject.h"
 #include "script_entity.h"
 
-class CScriptObject : public CGameObject, public CScriptEntity
+class XRGAMEPLAY_API CScriptObject : public CGameObject, public CScriptEntity
 {
 public:
     CScriptObject();

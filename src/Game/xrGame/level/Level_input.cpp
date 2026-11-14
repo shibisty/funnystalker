@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "objects/base/player.h" // net1182: игрок без CActor
 #include "Engine/xrEngine/XR_IOConsole.h"
 #include "objects/base/entity_alive.h"
@@ -35,8 +36,8 @@ extern void try_change_current_entity();
 extern void restore_actor();
 #endif
 
-bool g_bDisableAllInput = false;
-extern float g_fTimeFactor;
+XRGAMEPLAY_DATA bool g_bDisableAllInput = false;
+extern XRGAMEPLAY_DATA float g_fTimeFactor;
 
 #define CURRENT_ENTITY() (game ? ((GameID() == eGameIDSingle) ? CurrentEntity() : CurrentControlEntity()) : NULL)
 
@@ -115,7 +116,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 }
 
 // Обработка нажатия клавиш
-extern bool g_block_pause;
+extern XRGAMEPLAY_DATA bool g_block_pause;
 
 // Lain: added TEMP!!!
 #ifdef DEBUG
@@ -327,6 +328,9 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     case SDL_SCANCODE_F4:
     {
+        // net1290: отладка «камера в следующее живое существо» - только с Ctrl: F4 без модификатора - быстрый слот 4
+        if (!pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL) && !pInput->iGetAsyncKeyState(SDL_SCANCODE_RCTRL))
+            break;
         if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
             break;
 

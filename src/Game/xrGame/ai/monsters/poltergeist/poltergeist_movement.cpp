@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "poltergeist_movement.h"
-#include "poltergeist.h"
+#include "poltergeist_ability.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "ai/movement/detail_path_manager.h"
 
 void CPoltergeisMovementManager::move_along_path(

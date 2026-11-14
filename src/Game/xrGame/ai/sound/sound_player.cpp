@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "sound_player.h"
 #include "Core/xrCore/Threading/ScopeLock.hpp"
 #include "Core/xrCore/Threading/Lock.hpp"
@@ -25,7 +26,7 @@
 #include "Core/xrCore/common/object_broker.h"
 #include "objects/base/world_sound_net.h" // net1222: звук мира по сети - домен
 
-int g_snd_defer = 1; // net919 (RS2): коллекции монстров без прогрева - отложить до прогрева (0 - грузить сразу)
+XRGAMEPLAY_DATA int g_snd_defer = 1; // net919 (RS2): коллекции монстров без прогрева - отложить до прогрева (0 - грузить сразу)
 
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {

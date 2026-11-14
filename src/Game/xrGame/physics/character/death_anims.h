@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 struct SHit;
 
 #include "Engine/xrEngine/api/render/animation_motion.h"
@@ -73,5 +74,5 @@ private:
 };
 
 #ifdef DEBUG
-extern BOOL death_anim_debug;
+extern XRGAMEPLAY_DATA BOOL death_anim_debug;
 #endif

@@ -11,21 +11,21 @@ void CStateControllerFastMoveAbstract::initialize()
 {
     inherited::initialize();
 
-    object->set_mental_state(CController::eStateIdle);
+    object->set_mental_state(CGenericMonster::eStateIdle);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerFastMoveAbstract::finalize()
 {
     inherited::finalize();
-    object->set_mental_state(CController::eStateDanger);
+    object->set_mental_state(CGenericMonster::eStateDanger);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerFastMoveAbstract::critical_finalize()
 {
     inherited::critical_finalize();
-    object->set_mental_state(CController::eStateDanger);
+    object->set_mental_state(CGenericMonster::eStateDanger);
 }
 
 TEMPLATE_SPECIALIZATION

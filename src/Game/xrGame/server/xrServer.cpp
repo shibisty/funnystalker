@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer.h"
 #include "xrMessages.h"
 #include "xrServer_Objects_ALife_All.h"
@@ -122,7 +123,7 @@ IClient* xrServer::client_Find_Get(ClientID ID)
     return newCL;
 };
 
-u32 g_sv_Client_Reconnect_Time = 3;
+XRGAMEPLAY_DATA u32 g_sv_Client_Reconnect_Time = 3;
 
 void xrServer::client_Destroy(IClient* C)
 {
@@ -188,7 +189,7 @@ void xrServer::GetPooledState(xrClientData* xrCL)
 }
 
 //--------------------------------------------------------------------
-int g_Dump_Update_Write = 0;
+XRGAMEPLAY_DATA int g_Dump_Update_Write = 0;
 
 #ifdef DEBUG
 bool g_sv_SendUpdate = false;
@@ -1095,7 +1096,7 @@ void xrServer::AddDelayedPacket(NET_Packet& Packet, ClientID Sender)
     DelayedPackestCS.Leave();
 }
 
-u32 g_sv_dwMaxClientPing = 2000;
+XRGAMEPLAY_DATA u32 g_sv_dwMaxClientPing = 2000;
 u32 g_sv_time_for_ping_check = 15000; // 15 sec
 u8 g_sv_maxPingWarningsCount = 5;
 

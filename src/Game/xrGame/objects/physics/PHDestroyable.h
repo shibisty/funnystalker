@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef PH_DESTROYABLE
 #define PH_DESTROYABLE
 
@@ -12,7 +13,7 @@ public:
     virtual void NotificateDestroy(CPHDestroyableNotificate* dn) = 0;
 };
 
-class CPHDestroyable : public CPHDestroyableNotificator
+class XRGAMEPLAY_API CPHDestroyable : public CPHDestroyableNotificator
 
 {
 public:

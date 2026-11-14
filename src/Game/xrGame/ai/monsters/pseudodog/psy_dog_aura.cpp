@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "psy_dog_aura.h"
-#include "psy_dog.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
 #include "actor/actor_memory.h"
@@ -72,7 +72,8 @@ void CPsyDogAura::update_schedule()
     for (; I != E; ++I)
     {
         const CGameObject* obj = (*I).m_object;
-        if (smart_cast<const CPsyDogPhantom*>(obj))
+        const CGenericMonster* phantom = smart_cast<const CGenericMonster*>(obj);
+        if (phantom && phantom->monster_kind() == CGenericMonster::kind::phantom)
         {
             if (m_actor->memory().visual().visible_now(obj))
                 m_time_actor_saw_phantom = time();
@@ -80,8 +81,9 @@ void CPsyDogAura::update_schedule()
     }
 
     // check memory and enemy manager of phantoms whether they see actor
-    xr_vector<CPsyDogPhantom*>::iterator it = m_object->m_storage.begin();
-    for (; it != m_object->m_storage.end(); ++it)
+    const xr_vector<CGenericMonster*>& phantoms = m_object->psydog_phantoms();
+    xr_vector<CGenericMonster*>::const_iterator it = phantoms.begin();
+    for (; it != phantoms.end(); ++it)
     {
         if ((*it)->EnemyMan.get_enemy() == m_actor)
             m_time_phantom_saw_actor = time();

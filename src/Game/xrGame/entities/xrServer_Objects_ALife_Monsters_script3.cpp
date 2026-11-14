@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCreatureActor, CSE_ALifeCreatureAbstract, CSE_ALifeTraderAbstract, CSE_PHSkeleton) // net1257
 void CSE_ALifeCreatureActor::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -22,6 +23,7 @@ void CSE_ALifeCreatureActor::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeTorridZone, CSE_ALifeCustomZone, CSE_Motion) // net1257
 void CSE_ALifeTorridZone::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -32,6 +34,7 @@ void CSE_ALifeTorridZone::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeZoneVisual, CSE_ALifeAnomalousZone, CSE_Visual) // net1257
 void CSE_ALifeZoneVisual::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -42,6 +45,7 @@ void CSE_ALifeZoneVisual::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCreaturePhantom, CSE_ALifeCreatureAbstract) // net1257
 void CSE_ALifeCreaturePhantom::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -52,6 +56,7 @@ void CSE_ALifeCreaturePhantom::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCreatureAbstract, CSE_ALifeDynamicObjectVisual) // net1257
 void CSE_ALifeCreatureAbstract::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -68,6 +73,7 @@ void CSE_ALifeCreatureAbstract::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeOnlineOfflineGroup, CSE_ALifeDynamicObject, CSE_ALifeSchedulable) // net1257
 void CSE_ALifeOnlineOfflineGroup::script_register(lua_State* luaState)
 {
     using namespace luabind;

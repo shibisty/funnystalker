@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 
 #include "ai_trace.h"
 #include "objects/base/GameObject.h"
@@ -49,9 +50,9 @@ void open_if_needed()
 }
 } // namespace
 
-bool enabled() { return s_enabled; }
+XRGAMEPLAY_API bool enabled() { return s_enabled; }
 
-void set_enabled(bool on)
+XRGAMEPLAY_API void set_enabled(bool on)
 {
     ScopeLock guard(&s_lock);
 

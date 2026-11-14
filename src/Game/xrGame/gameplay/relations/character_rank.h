@@ -4,13 +4,14 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/ini_id_loader.h"
 #include "utils/ini_table_loader.h"
 
 #include "character_info_defs.h"
 
-struct RANK_DATA
+struct XRGAMEPLAY_API RANK_DATA
 {
     RANK_DATA(int, shared_str, LPCSTR);
 
@@ -23,7 +24,7 @@ class CHARACTER_RANK;
 
 typedef CIni_IdToIndex<true, RANK_DATA, shared_str, int, CHARACTER_RANK> CHARACTER_RANK_base;
 
-class CHARACTER_RANK : public CHARACTER_RANK_base
+class XRGAMEPLAY_API CHARACTER_RANK : public CHARACTER_RANK_base
 {
 private:
     typedef CHARACTER_RANK_base inherited;

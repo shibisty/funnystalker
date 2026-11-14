@@ -7,9 +7,10 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
-u64 generate_time(
+XRGAMEPLAY_API u64 generate_time(
     u32 years, u32 months, u32 days, u32 hours, u32 minutes, u32 seconds, u32 milliseconds = 0);
 
-void split_time(u64 time,
+XRGAMEPLAY_API void split_time(u64 time,
     u32& years, u32& months, u32& days, u32& hours, u32& minutes, u32& seconds, u32& milliseconds);

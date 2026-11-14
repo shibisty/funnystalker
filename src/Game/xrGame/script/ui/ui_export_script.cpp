@@ -11,6 +11,7 @@
 #include "ui/UIMMShniaga.h"
 #include "ui/UISleepStatic.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CDialogHolder) // net1257
 void CDialogHolder::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -28,6 +29,7 @@ void CDialogHolder::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CUIDialogWnd, CUIWindow, CDialogHolder) // net1257
 void CUIDialogWnd::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -50,6 +52,7 @@ void CUIDialogWnd::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CMainMenu, CDialogHolder, CUIDialogWnd, CUIWindow) // net1257
 void CMainMenu::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -89,6 +92,7 @@ void CMainMenu::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CUISleepStatic, CUIStatic) // net1257
 void CUISleepStatic::script_register(lua_State* luaState)
 {
     using namespace luabind;

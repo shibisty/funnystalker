@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/common/xr_vector.h"
 #include "Core/xrCore/_flags.h"
@@ -56,7 +57,7 @@ public:
 
     // dialogs
     void OnExternalHideIndicators();
-    CUIDialogWnd* TopInputReceiver();
+    XRGAMEPLAY_API CUIDialogWnd* TopInputReceiver();
     void AddDialogToRender(CUIWindow* pDialog);
     void RemoveDialogToRender(CUIWindow* pDialog);
     void SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove);
@@ -86,5 +87,5 @@ public:
     void FillDebugInfo() override;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 
 #if 0
 #define CHECK_YEAR(year)                                                 \
@@ -158,7 +159,7 @@ static void split_time_impl(
     days = u32(time);
 }
 
-u64 generate_time(u32 years, u32 months, u32 days, u32 hours, u32 minutes, u32 seconds, u32 milliseconds)
+XRGAMEPLAY_API u64 generate_time(u32 years, u32 months, u32 days, u32 hours, u32 minutes, u32 seconds, u32 milliseconds)
 {
     u64 const result = generate_time_impl(years, months, days, hours, minutes, seconds, milliseconds);
 
@@ -190,7 +191,7 @@ u64 generate_time(u32 years, u32 months, u32 days, u32 hours, u32 minutes, u32 s
     return (result);
 }
 
-void split_time(u64 time, u32& years, u32& months, u32& days, u32& hours, u32& minutes, u32& seconds, u32& milliseconds)
+XRGAMEPLAY_API void split_time(u64 time, u32& years, u32& months, u32& days, u32& hours, u32& minutes, u32& seconds, u32& milliseconds)
 {
     split_time_impl(time, years, months, days, hours, minutes, seconds, milliseconds);
 #ifdef DEBUG

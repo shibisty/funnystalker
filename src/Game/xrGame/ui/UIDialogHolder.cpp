@@ -163,12 +163,7 @@ void CDialogHolder::OnExternalHideIndicators()
     }
 }
 
-CUIDialogWnd* CDialogHolder::TopInputReceiver()
-{
-    if (!m_input_receivers.empty())
-        return m_input_receivers.back().m_item;
-    return NULL;
-};
+// TopInputReceiver - net1249 (G1b.17): ui/game/UIGameCustom.cpp (механизм; его зовёт ввод уровня)
 
 void CDialogHolder::SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove)
 {

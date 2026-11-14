@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef VISION_CLIENT_H
 #define VISION_CLIENT_H
 
@@ -17,7 +18,7 @@ class IGameObject;
 class CEntity;
 class CVisualMemoryManager;
 
-class vision_client : public ScheduledBase, public Feel::Vision
+class XRGAMEPLAY_API vision_client : public ScheduledBase, public Feel::Vision
 {
 private:
     typedef ScheduledBase inherited;

@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CScriptGameObject;
 
-class CScriptSoundInfo
+class XRGAMEPLAY_API CScriptSoundInfo
 {
 public:
     CScriptGameObject* who;

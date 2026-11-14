@@ -1,5 +1,8 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
+#include "objects/base/item_data.h" // net1235
+namespace gameplay { class hud_item_component; }
 class CSE_Abstract;
 class CPhysicItem;
 class NET_Packet;
@@ -51,7 +54,7 @@ public:
     virtual void OnStateSwitch(u32 S, u32 oldState) = 0;
 };
 
-class CHudItem : public CHUDState
+class XRGAMEPLAY_API CHudItem : public CHUDState
 {
 protected:
     CHudItem();
@@ -152,7 +155,9 @@ public:
     virtual bool CheckCompatibility(CHudItem*) { return true; }
 protected:
     IC void SetPending(BOOL H) { m_huditem_flags.set(fl_pending, H); }
-    shared_str hud_sect;
+    // net1235 (G2.12): секция HUD и слот анимаций - данные компонента hud_item (до привязки - запасная копия)
+    gameplay::hud_item_data m_hud_unbound;
+    gameplay::hud_item_data* m_hud_data{&m_hud_unbound};
 
     //кадры момента пересчета XFORM и FirePos
     u32 dwFP_Frame;
@@ -160,7 +165,6 @@ protected:
 
     IC void EnableHudInertion(BOOL B) { m_huditem_flags.set(fl_inertion_enable, B); }
     IC void AllowHudInertion(BOOL B) { m_huditem_flags.set(fl_inertion_allow, B); }
-    u32 m_animation_slot;
 
     HUD_SOUND_COLLECTION m_sounds;
 
@@ -169,7 +173,8 @@ private:
     CInventoryItem* m_item;
 
 public:
-    const shared_str& HudSection() const { return hud_sect; }
+    const shared_str& HudSection() const { return m_hud_data->hud_sect; }
+    void bind_hud_component(gameplay::hud_item_component* c); // net1235
     IC CPhysicItem& object() const
     {
         VERIFY(m_object);
@@ -180,7 +185,7 @@ public:
         VERIFY(m_item);
         return (*m_item);
     }
-    IC u32 animation_slot() { return m_animation_slot; }
+    IC u32 animation_slot() { return m_hud_data->animation_slot; }
     virtual void on_renderable_Render(u32 context_id, IRenderable* root) = 0;
 
     virtual CHudItem* cast_hud_item() { return this; }

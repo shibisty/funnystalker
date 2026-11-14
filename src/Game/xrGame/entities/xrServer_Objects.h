@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "xrServer_Object_Base.h"
 #include "ShapeData.h"
@@ -166,8 +167,12 @@
 // 128	 CSE_ALifeObjectClimable		added can_fire in smart covers;
 //------------------------------------------------------------------------------
 #define SPAWN_VERSION u16(128)
+// net1279 (GS4): пакет сейва мира - без свойств (STATE_Write при cse_save_writing; STATE_Read по m_wVersion). Сеть и
+// all.spawn - SPAWN_VERSION, со свойствами
+#define SPAWN_VERSION_SAVE u16(129)
+extern XRGAMEPLAY_DATA bool cse_save_writing;
 
-class CSE_Shape : public IServerEntityShape, public CShapeData
+class XRGAMEPLAY_API CSE_Shape : public IServerEntityShape, public CShapeData
 {
     using inherited1 = IServerEntityShape;
     using inherited2 = CShapeData;
@@ -184,7 +189,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class CSE_Spectator : public CSE_Abstract
+class XRGAMEPLAY_API CSE_Spectator : public CSE_Abstract
 {
     using inherited = CSE_Abstract;
 
@@ -202,7 +207,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
 };
 
-class CSE_Temporary : public CSE_Abstract
+class XRGAMEPLAY_API CSE_Temporary : public CSE_Abstract
 {
     using inherited = CSE_Abstract;
 
@@ -223,8 +228,8 @@ private:
 class CSE_PHSkeleton
 {
 public:
-    CSE_PHSkeleton(LPCSTR caSection);
-    virtual ~CSE_PHSkeleton();
+    XRGAMEPLAY_API CSE_PHSkeleton(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_PHSkeleton();
 
     enum
     {
@@ -236,24 +241,24 @@ public:
     Flags8 _flags;
     SPHBonesData saved_bones;
     u16 source_id; // for break only
-    virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
     virtual bool need_save() const noexcept { return !_flags.test(flNotSave); }
     virtual void set_sorce_id(u16 si) { source_id = si; }
     virtual u16 get_source_id() { return source_id; }
     virtual CSE_Abstract* cast_abstract() { return nullptr; }
 protected:
-    virtual void data_load(NET_Packet& tNetPacket);
-    virtual void data_save(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual void data_load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual void data_save(NET_Packet& tNetPacket);
 
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_API(XRGAMEPLAY_API); // net1257: узел - xrServer_Objects_script2.cpp (наследники и в домене)
 };
 
 class CSE_AbstractVisual : public CSE_Abstract, public CSE_Visual
@@ -262,23 +267,23 @@ public:
     using inherited1 = CSE_Abstract;
     using inherited2 = CSE_Visual;
 
-    CSE_AbstractVisual(LPCSTR caSection);
-    virtual             ~CSE_AbstractVisual();
-    virtual CSE_Visual* visual();
-    pcstr               getStartupAnimation() const;
-    virtual void        UPDATE_Read(NET_Packet& P);
-    virtual void        UPDATE_Write(NET_Packet& P);
-    virtual void        STATE_Read(NET_Packet& P, u16 size);
-    virtual void        STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_AbstractVisual(LPCSTR caSection);
+    XRGAMEPLAY_API virtual             ~CSE_AbstractVisual();
+    XRGAMEPLAY_API virtual CSE_Visual* visual();
+    XRGAMEPLAY_API pcstr               getStartupAnimation() const;
+    XRGAMEPLAY_API virtual void        UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void        UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void        STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void        STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Visual, CSE_Abstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_API(XRGAMEPLAY_API, CSE_Visual, CSE_Abstract); // net1257
 };
 
 #ifndef AI_COMPILER
-extern CSE_Abstract* F_entity_Create(LPCSTR caSection);
-extern CSE_Abstract* F_entity_Create(LPCSTR caSection, bool no_assert);
+extern XRGAMEPLAY_API CSE_Abstract* F_entity_Create(LPCSTR caSection);
+extern XRGAMEPLAY_API CSE_Abstract* F_entity_Create(LPCSTR caSection, bool no_assert);
 #endif
 
 #pragma warning(pop)

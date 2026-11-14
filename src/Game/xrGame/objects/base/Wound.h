@@ -3,13 +3,14 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 #include "hit_immunity.h"
 
 class NET_Packet;
 
-class CWound
+class XRGAMEPLAY_API CWound
 {
 public:
     CWound(u16 bone_num);

@@ -17,6 +17,10 @@ extern ENGINE_API float psHUD_FOV;
 
 CHudTuner::CHudTuner()
 {
+    // net1257: imgui - статическая библиотека, у xrGameplay.dll свои GImGui и аллокатор - как в xrGameModule::initialize
+    ImGui::SetAllocatorFunctions(
+        [](size_t size, void* /*user_data*/) { return xr_malloc(size); },
+        [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
     ImGui::SetCurrentContext(Device.GetImGuiContext());
     paused = fsimilar(Device.time_factor(), EPS);
 }

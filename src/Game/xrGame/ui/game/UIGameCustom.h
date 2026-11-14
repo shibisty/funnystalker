@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/common/object_interfaces.h"
 #include "inventory_space.h"
@@ -22,7 +23,7 @@ struct KillMessageStruct;
 class CUIMainIngameWnd;
 class CUIMessagesWindow;
 
-class StaticDrawableWrapper : public IPureDestroyableObject
+class XRGAMEPLAY_API StaticDrawableWrapper : public IPureDestroyableObject
 {
 public:
     CUIStatic* m_static;
@@ -95,7 +96,7 @@ public:
 
     CUIGameCustom();
     virtual ~CUIGameCustom();
-    virtual void SetClGame(game_cl_GameState* gameState);
+    XRGAMEPLAY_API virtual void SetClGame(game_cl_GameState* gameState);
     virtual void OnInventoryAction(PIItem item, u16 actionType);
     virtual void Init(int stage) {}
     virtual void Render();
@@ -117,16 +118,22 @@ public:
     bool CrosshairShown() { return !!psHUD_Flags.test(HUD_CROSSHAIR_RT); }
     virtual void HideShownDialogs() {}
     virtual void ReinitDialogs() {}
-    StaticDrawableWrapper* AddCustomStatic(const char* id, bool singleInstance, float ttlDefault = -1.0f);
+    XRGAMEPLAY_API StaticDrawableWrapper* AddCustomStatic(const char* id, bool singleInstance, float ttlDefault = -1.0f);
     StaticDrawableWrapper* GetCustomStatic(const char* id);
     void RemoveCustomStatic(const char* id);
-    void CommonMessageOut(const char* text);
+    XRGAMEPLAY_API void CommonMessageOut(const char* text);
     virtual void ChangeTotalMoneyIndicator(const char* newMoneyString) {}
     virtual void DisplayMoneyChange(const char* deltaMoney) {}
     virtual void DisplayMoneyBonus(KillMessageStruct* bonus) {}
     virtual void UnLoad();
     void Load();
-    void OnConnected();
+    XRGAMEPLAY_API void OnConnected();
+    // net1249 (G1b.17): тела - домен, механизм зовёт через ui_game_custom_hooks (указатели на члены)
+public:
+    StaticDrawableWrapper* AddCustomStatic_domain(const char* id, bool singleInstance, float ttlDefault);
+    void CommonMessageOut_domain(const char* text);
+    void OnConnected_domain();
+
     void UpdatePda();
     void update_fake_indicators(u8 type, float power);
     void enable_fake_indicators(bool enable);
@@ -136,7 +143,16 @@ public:
     void FillDebugInfo() override;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CDialogHolder); // net1257: узел - в .cpp с script_register (домен)
 };
 
-extern CUIGameCustom* CurrentGameUI();
+extern XRGAMEPLAY_API CUIGameCustom* CurrentGameUI();
+
+// net1249 (G1b.17): таблица тел CUIGameCustom в домене (экземпляр - objects/base/domain_hooks.cpp)
+struct ui_game_custom_hooks_t
+{
+    StaticDrawableWrapper* (CUIGameCustom::*AddCustomStatic)(const char* id, bool singleInstance, float ttlDefault){};
+    void (CUIGameCustom::*CommonMessageOut)(const char* text){};
+    void (CUIGameCustom::*OnConnected)(){};
+};
+extern XRGAMEPLAY_DATA ui_game_custom_hooks_t ui_game_custom_hooks;

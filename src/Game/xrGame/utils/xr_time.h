@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 
-class xrTime
+class XRGAMEPLAY_API xrTime
 {
     ALife::_TIME_ID m_time;
 
@@ -33,5 +34,5 @@ public:
     LPCSTR timeToString(int mode);
 };
 
-extern u32 get_time();
-extern xrTime get_time_struct();
+extern XRGAMEPLAY_API u32 get_time();
+extern XRGAMEPLAY_API xrTime get_time_struct();

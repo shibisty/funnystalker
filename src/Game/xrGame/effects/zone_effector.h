@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/api/engine/alife_space.h"
 class CEntityAlive;
 class CPostprocessAnimatorLerp;
 
-class CZoneEffector
+class XRGAMEPLAY_API CZoneEffector
 {
     float r_min_perc;
     float r_max_perc;

@@ -1,22 +1,15 @@
 #include "StdAfx.h"
-#include "SimpleDetector.h"
+#include "CustomDetector.h"
 #include "ui/ArtefactDetectorUI.h"
 #include "Engine/xrEngine/api/render/Kinematics.h"
 #include "Engine/xrEngine/LightAnimLibrary.h"
 #include "items/hud/player_hud.h"
 
-CSimpleDetector::CSimpleDetector(void) { m_artefacts.m_af_rank = 1; }
-CSimpleDetector::~CSimpleDetector(void) {}
-void CSimpleDetector::CreateUI()
+// net1340 (G4.42): класса CSimpleDetector нет - «Отклик» это CCustomDetector с видом simple
+void CCustomDetector::update_af_simple()
 {
-    R_ASSERT(NULL == m_ui);
-    m_ui = xr_new<CUIArtefactDetectorSimple>();
-    ui().construct(this);
-}
+    CUIArtefactDetectorSimple& ui = *static_cast<CUIArtefactDetectorSimple*>(m_ui);
 
-CUIArtefactDetectorSimple& CSimpleDetector::ui() { return *((CUIArtefactDetectorSimple*)m_ui); }
-void CSimpleDetector::UpdateAf()
-{
     if (m_artefacts.m_ItemInfos.size() == 0)
         return;
 
@@ -41,7 +34,7 @@ void CSimpleDetector::UpdateAf()
         }
         if (pAf->CanBeInvisible())
         {
-            if (d < m_fAfVisRadius)
+            if (d < m_det->af_vis_radius)
                 pAf->SwitchVisibility(true);
         }
     }
@@ -52,7 +45,7 @@ void CSimpleDetector::UpdateAf()
 
     float dist = min_dist;
 
-    float fRelPow = (dist / m_fAfDetectRadius);
+    float fRelPow = (dist / m_det->af_radius);
     clamp(fRelPow, 0.f, 1.f);
 
     //определить текущую частоту срабатывания сигнала
@@ -67,7 +60,7 @@ void CSimpleDetector::UpdateAf()
     {
         af_info.snd_time = 0;
         HUD_SOUND_ITEM::PlaySound(item_type->detect_snds, Fvector().set(0, 0, 0), this, true, false);
-        ui().Flash(true, fRelPow);
+        ui.Flash(true, fRelPow);
         if (item_type->detect_snds.m_activeSnd)
             item_type->detect_snds.m_activeSnd->snd.set_frequency(snd_freq);
     }
@@ -75,7 +68,7 @@ void CSimpleDetector::UpdateAf()
         af_info.snd_time += Device.fTimeDelta;
 }
 
-void CUIArtefactDetectorSimple::construct(CSimpleDetector* p)
+void CUIArtefactDetectorSimple::construct(CCustomDetector* p)
 {
     m_parent = p;
     m_flash_bone = BI_NONE;

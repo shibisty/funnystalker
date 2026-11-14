@@ -4,12 +4,13 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "character_info_defs.h"
 #include "shared_data.h"
 #include "xml_str_id_loader.h"
 
-#include "gameplay/dialogs/PhraseDialogDefs.h"
+// net1248: DIALOG_ID_VECTOR - character_info_defs.h (без заголовков диалогов)
 #include "gameplay/relations/character_community.h"
 
 //////////////////////////////////////////////////////////////////////////
@@ -77,7 +78,7 @@ class CInventoryOwner;
 class CCharacterInfo;
 class CSE_ALifeTraderAbstract;
 
-class CSpecificCharacter : public CSharedClass<SSpecificCharacterData, shared_str, false>,
+class XRGAMEPLAY_API CSpecificCharacter : public CSharedClass<SSpecificCharacterData, shared_str, false>,
                            public CXML_IdToIndex<CSpecificCharacter>
 {
 private:

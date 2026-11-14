@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife/alife_simulator.h"
 #include "specific_character.h"
@@ -19,7 +20,7 @@
 #include "Game/xrGame/entities/xrMessages.h"
 
 #ifdef DEBUG
-extern Flags32 psAI_Flags;
+extern XRGAMEPLAY_DATA Flags32 psAI_Flags;
 #endif
 
 void CSE_ALifeTraderAbstract::spawn_supplies()

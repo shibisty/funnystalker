@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 
@@ -14,7 +15,7 @@
 
 class CScriptGameObject;
 
-class CScriptObjectAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptObjectAction : public CScriptAbstractAction
 {
 public:
     IGameObject* m_tpObject{};

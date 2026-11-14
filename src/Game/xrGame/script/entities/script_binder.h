@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CSE_Abstract;
 class CScriptBinderObject;
 class NET_Packet;
 class CGameObject;
 
-class CScriptBinder
+class XRGAMEPLAY_API CScriptBinder
 {
 protected:
     CScriptBinderObject* m_object;

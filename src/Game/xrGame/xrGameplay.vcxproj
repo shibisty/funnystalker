@@ -1,0 +1,1165 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\xray_project_configurations.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{71EF8EC8-B858-4A4A-B790-6C3793F6D9DF}</ProjectGuid>
+    <RootNamespace>xrGameplay</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\xray_project_configuration.props" />
+  </ImportGroup>
+  <PropertyGroup Label="Configuration">
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+    <!-- net1252 (G1b.20): механизмы xrGame (разметка tools/deps/game_layers.py: MECH). Связей «механизм -> домен»
+         по линковке 0 (tools/deps/gameplay_link.py). Список файлов - tools/deps/gameplay_split.py.
+         net1257 (G1b.26): xrGameplay.dll (экспорт - XRGAMEPLAY_API/XRGAMEPLAY_DATA, objects/base/gameplay_api.h);
+         Master Gold - статическая сборка, библиотека вливается в xrGame.lib -->
+    <ConfigurationType Condition="!$(Configuration.Contains('Master Gold'))">DynamicLibrary</ConfigurationType>
+    <ConfigurationType Condition="$(Configuration.Contains('Master Gold'))">StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\xray.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir)Game\xrGame\entities;$(xrExternals)OpenAutomate\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_USRDLL;XRGAME_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- net1257: экспорт механизмов -->
+      <PreprocessorDefinitions Condition="!$(Configuration.Contains('Master Gold'))">XRGAMEPLAY_DLL;XRGAMEPLAY_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4237;4250;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Condition="'$(EnableUnitySupport)'=='true'">
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <MaxFilesInUnityFile Condition="$(Configuration.Contains('Release'))">50</MaxFilesInUnityFile>
+    </ClCompile>
+    <Link>
+      <!-- net1257: AnselManager.cpp (механизм) - NVIDIA Ansel, как у xrGame -->
+      <DelayLoadDLLs>AnselSDK$(PlatformArchitecture).dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <AdditionalDependencies>AnselSDK$(PlatformArchitecture).lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Ik\aint.cxx" />
+    <ClCompile Include="Ik\eqn.cxx" />
+    <ClCompile Include="Ik\eulersolver.cxx" />
+    <ClCompile Include="Ik\jtlimits.cxx" />
+    <ClCompile Include="Ik\limb.cxx" />
+    <ClCompile Include="entities\xrServer_Objects_script2.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\pch_script.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="StdAfx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="entities\alife_human_brain.cpp" />
+    <ClCompile Include="entities\alife_monster_brain.cpp" />
+    <ClCompile Include="entities\alife_space.cpp" />
+    <ClCompile Include="entities\character_info.cpp" />
+    <ClCompile Include="entities\gametype_chooser.cpp" />
+    <ClCompile Include="entities\object_factory.cpp" />
+    <ClCompile Include="entities\object_factory_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\object_item_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_fcolor_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_flags_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_fmatrix_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_fvector_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_ini_file.cpp" />
+    <ClCompile Include="entities\script_ini_file_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_net_packet_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_properties_list_helper.cpp" />
+    <ClCompile Include="entities\script_properties_list_helper_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_reader_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_rtoken_list_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\script_token_list.cpp" />
+    <ClCompile Include="entities\script_token_list_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\specific_character.cpp" />
+    <ClCompile Include="entities\xrServer_Factory.cpp" />
+    <ClCompile Include="entities\xrServer_Objects.cpp" />
+    <ClCompile Include="entities\xrServer_Objects_Abstract.cpp" />
+    <ClCompile Include="entities\xrServer_Objects_ALife.cpp" />
+    <ClCompile Include="entities\xrServer_Objects_ALife_Items.cpp" />
+    <ClCompile Include="entities\xrServer_Objects_ALife_Monsters.cpp" />
+    <ClCompile Include="entities\xrServer_Objects_ALife_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\xrServer_Objects_Alife_Smartcovers.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\xrServer_Objects_Alife_Smartcovers_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\xrServer_Objects_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="entities\xrServer_Object_Base.cpp" />
+    <ClCompile Include="ai\decision\action_base_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\action_planner_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\action_planner_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="physics\character\ActivatingCharCollisionDelay.cpp" />
+    <ClCompile Include="effects\ActorEffector.cpp" />
+    <ClCompile Include="effects\ActorEffector_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\agent_manager\agent_corpse_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_enemy_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\agent_manager\agent_explosive_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_location_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_actions.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_planner.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_manager_properties.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\agent_manager\agent_member_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\agent_memory_manager.cpp" />
+    <ClCompile Include="ai\sight\aimers_base.cpp" />
+    <ClCompile Include="ai\sight\aimers_weapon.cpp" />
+    <ClCompile Include="AI\ai_monsters_misc.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\Monsters\ai_monster_bones.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_effector.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_motion_stats.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_squad.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_squad_attack.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_squad_manager.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_squad_rest.cpp" />
+    <ClCompile Include="ai\Monsters\ai_monster_utils.cpp" />
+    <ClCompile Include="ai\Monsters\anim_triple.cpp" />
+    <ClCompile Include="ai\Monsters\anomaly_detector.cpp" />
+    <ClCompile Include="ai\monsters\anti_aim_ability.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_anim.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_debug.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_feel.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_misc.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_net.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_path.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_startup.cpp" />
+    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_think.cpp" />
+    <ClCompile Include="ai\Monsters\control_animation.cpp" />
+    <ClCompile Include="ai\Monsters\control_animation_base.cpp" />
+    <ClCompile Include="ai\Monsters\control_animation_base_accel.cpp" />
+    <ClCompile Include="ai\Monsters\control_animation_base_load.cpp" />
+    <ClCompile Include="ai\Monsters\control_animation_base_update.cpp" />
+    <ClCompile Include="ai\Monsters\control_critical_wound.cpp" />
+    <ClCompile Include="ai\Monsters\control_direction.cpp" />
+    <ClCompile Include="ai\Monsters\control_direction_base.cpp" />
+    <ClCompile Include="ai\Monsters\control_jump.cpp" />
+    <ClCompile Include="ai\Monsters\control_manager.cpp" />
+    <ClCompile Include="ai\Monsters\control_manager_custom.cpp" />
+    <ClCompile Include="ai\Monsters\control_melee_jump.cpp" />
+    <ClCompile Include="ai\Monsters\control_movement.cpp" />
+    <ClCompile Include="ai\Monsters\control_movement_base.cpp" />
+    <ClCompile Include="ai\Monsters\control_path_builder.cpp" />
+    <ClCompile Include="ai\Monsters\control_path_builder_base.cpp" />
+    <ClCompile Include="ai\Monsters\control_path_builder_base_path.cpp" />
+    <ClCompile Include="ai\Monsters\control_path_builder_base_set.cpp" />
+    <ClCompile Include="ai\Monsters\control_path_builder_base_update.cpp" />
+    <ClCompile Include="ai\Monsters\control_rotation_jump.cpp" />
+    <ClCompile Include="ai\Monsters\control_run_attack.cpp" />
+    <ClCompile Include="ai\Monsters\control_sequencer.cpp" />
+    <ClCompile Include="ai\Monsters\control_threaten.cpp" />
+    <ClCompile Include="ai\Monsters\corpse_cover.cpp" />
+    <ClCompile Include="ai\Monsters\energy_holder.cpp" />
+    <ClCompile Include="ai\Monsters\invisibility.cpp" />
+    <ClCompile Include="ai\Monsters\melee_checker.cpp" />
+    <ClCompile Include="ai\monsters\monster_aura.cpp" />
+    <ClCompile Include="ai\Monsters\monster_corpse_manager.cpp" />
+    <ClCompile Include="ai\Monsters\monster_corpse_memory.cpp" />
+    <ClCompile Include="ai\Monsters\monster_cover_manager.cpp" />
+    <ClCompile Include="ai\Monsters\monster_enemy_manager.cpp" />
+    <ClCompile Include="ai\Monsters\monster_enemy_memory.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\Monsters\monster_event_manager.cpp" />
+    <ClCompile Include="ai\Monsters\monster_hit_memory.cpp" />
+    <ClCompile Include="ai\Monsters\monster_home.cpp" />
+    <ClCompile Include="ai\Monsters\monster_morale.cpp" />
+    <ClCompile Include="ai\Monsters\monster_sound_memory.cpp" />
+    <ClCompile Include="ai\Monsters\psy_aura.cpp" />
+    <ClCompile Include="ai\monsters\state.cpp" />
+    <ClCompile Include="ai\Monsters\telekinesis.cpp" />
+    <ClCompile Include="ai\Monsters\telekinetic_object.cpp" />
+    <ClCompile Include="ai\stalker\stalker_voice_warmup.cpp" />
+    <ClCompile Include="alife\alife_online_prefetch.cpp" />
+    <ClCompile Include="Ai\Stalker\ai_stalker.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\ai_stalker_cover.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_events.cpp" />
+    <ClCompile Include="Ai\Stalker\ai_stalker_feel.cpp" />
+    <ClCompile Include="Ai\Stalker\ai_stalker_fire.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_misc.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="Ai\Stalker\ai_stalker_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\ai_stalker_script_entity.cpp" />
+    <ClCompile Include="ai\weighted_random.cpp" />
+    <ClCompile Include="debug\ai\ai_debug_variables.cpp">
+      <PrecompiledHeaderFile Condition="$(Configuration.StartsWith('Debug'))">stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="$(Configuration.StartsWith('Debug'))">$(IntDir)$(ProjectName).pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\ai_obstacle.cpp" />
+    <ClCompile Include="ai\sound\ai_sounds.cpp" />
+    <ClCompile Include="debug\ai\ai_trace.cpp" />
+    <ClCompile Include="ai\ai_space.cpp" />
+    <ClCompile Include="alife\objects\alife_anomalous_zone.cpp" />
+    <ClCompile Include="alife\alife_combat_manager.cpp" />
+    <ClCompile Include="alife\alife_communication_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_creature_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_dynamic_object.cpp" />
+    <ClCompile Include="alife\alife_graph_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_group_abstract.cpp" />
+    <ClCompile Include="alife\alife_group_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_human_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_human_brain_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_human_object_handler.cpp" />
+    <ClCompile Include="alife\alife_interaction_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_abstract.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_base.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_brain_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_monster_detail_path_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_detail_path_manager_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_monster_movement_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_movement_manager_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_object.cpp" />
+    <ClCompile Include="alife\alife_object_registry.cpp" />
+    <ClCompile Include="alife\objects\alife_online_offline_group.cpp" />
+    <ClCompile Include="alife\objects\alife_online_offline_group_brain.cpp" />
+    <ClCompile Include="alife\alife_schedule_registry.cpp" />
+    <ClCompile Include="alife\alife_simulator.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\alife_simulator_base.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\alife_simulator_base2.cpp" />
+    <ClCompile Include="alife\alife_simulator_header.cpp" />
+    <ClCompile Include="alife\alife_simulator_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\alife_smart_terrain_registry.cpp" />
+    <ClCompile Include="alife\alife_smart_terrain_task.cpp" />
+    <ClCompile Include="alife\alife_smart_terrain_task_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="alife\objects\alife_smart_zone.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry_header.cpp" />
+    <ClCompile Include="alife\alife_spawn_registry_spawn.cpp" />
+    <ClCompile Include="alife\alife_storage_manager.cpp" />
+    <ClCompile Include="alife\alife_story_registry.cpp" />
+    <ClCompile Include="alife\alife_surge_manager.cpp" />
+    <ClCompile Include="alife\alife_switch_manager.cpp" />
+    <ClCompile Include="alife\alife_time_manager.cpp" />
+    <ClCompile Include="alife\objects\alife_trader.cpp" />
+    <ClCompile Include="alife\objects\alife_trader_abstract.cpp" />
+    <ClCompile Include="alife\alife_update_manager.cpp" />
+    <ClCompile Include="physics\character\animation_movement_controller.cpp" />
+    <ClCompile Include="objects\physics\animation_script_callback.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="physics\character\animation_utils.cpp" />
+    <ClCompile Include="effects\AnselManager.cpp" />
+    <ClCompile Include="inventory\attachable_item.cpp" />
+    <ClCompile Include="inventory\attachment_owner.cpp" />
+    <ClCompile Include="level\save\autosave_manager.cpp" />
+    <ClCompile Include="script\base_client_classes_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="items\outfit\BoneProtections.cpp" />
+    <ClCompile Include="effects\CameraEffector.cpp" />
+    <ClCompile Include="effects\CameraFirstEye.cpp" />
+    <ClCompile Include="effects\CameraLook.cpp" />
+    <ClCompile Include="physics\character\CharacterPhysicsSupport.cpp" />
+    <ClCompile Include="gameplay\relations\character_community.cpp" />
+    <ClCompile Include="physics\character\character_hit_animations.cpp" />
+    <ClCompile Include="gameplay\relations\character_rank.cpp" />
+    <ClCompile Include="gameplay\relations\character_reputation.cpp" />
+    <ClCompile Include="physics\character\character_shell_control.cpp" />
+    <ClCompile Include="level\client_spawn_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="level\client_spawn_manager_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="utils\configs_common.cpp" />
+    <ClCompile Include="console\console_vars.cpp" />
+    <ClCompile Include="ai\stalker\cover_evaluators.cpp" />
+    <ClCompile Include="ai\cover\cover_manager.cpp" />
+    <ClCompile Include="ai\cover\cover_point_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\monsters\common\CustomMonster.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\monsters\common\CustomMonster_VCPU.cpp" />
+    <ClCompile Include="physics\DamagableItem.cpp" />
+    <ClCompile Include="ai\components\damage_manager.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_cover_location.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_explosive.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_location.cpp" />
+    <ClCompile Include="ai\memory\danger_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\danger_object.cpp" />
+    <ClCompile Include="ai\agent_manager\danger_object_location.cpp" />
+    <ClCompile Include="utils\date_time.cpp" />
+    <ClCompile Include="debug\ai\dbg_draw_frustum.cpp" />
+    <ClCompile Include="physics\character\death_anims.cpp" />
+    <ClCompile Include="physics\character\death_anims_predicates.cpp" />
+    <ClCompile Include="debug\debug_renderer.cpp" />
+    <ClCompile Include="debug\ai\debug_text_tree.cpp" />
+    <ClCompile Include="ai\movement\detail_path_manager.cpp" />
+    <ClCompile Include="ai\movement\detail_path_manager_smooth.cpp" />
+    <ClCompile Include="ai\doors\doors_actor.cpp" />
+    <ClCompile Include="ai\doors\doors_door.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\doors\doors_manager.cpp" />
+    <ClCompile Include="effects\DynamicHeightMap.cpp">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\dynamic_obstacles_avoider.cpp" />
+    <ClCompile Include="inventory\eatable_item.cpp" />
+    <ClCompile Include="inventory\eatable_item_object.cpp" />
+    <ClCompile Include="effects\EffectorBobbing.cpp" />
+    <ClCompile Include="effects\EffectorFall.cpp" />
+    <ClCompile Include="effects\EffectorShot.cpp" />
+    <ClCompile Include="effects\EffectorShotX.cpp" />
+    <ClCompile Include="effects\EffectorZoomInertion.cpp" />
+    <ClCompile Include="ai\eval\ef_pattern.cpp" />
+    <ClCompile Include="ai\eval\ef_primary.cpp" />
+    <ClCompile Include="ai\eval\ef_storage.cpp" />
+    <ClCompile Include="ai\eval\ef_storage_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\enemy_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\entity.cpp" />
+    <ClCompile Include="objects\base\EntityCondition.cpp" />
+    <ClCompile Include="objects\base\component_adapters.cpp" />
+    <ClCompile Include="objects\base\component.cpp" />
+    <ClCompile Include="objects\base\bp_check.cpp" />
+    <ClCompile Include="objects\base\component_storage.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\component_lua_hooks.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\entity_alive.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="server\filetransfer\filereceiver_node.cpp" />
+    <ClCompile Include="server\filetransfer\filetransfer_node.cpp" />
+    <ClCompile Include="server\filetransfer\file_transfer.cpp" />
+    <ClCompile Include="script\fs_registrator_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\GameObject.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="game\game_base.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="game\game_base_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="game\game_cl_base.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="game\game_cl_base_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="game\game_sv_base.cpp" />
+    <ClCompile Include="game\game_sv_base_console_vars.cpp" />
+    <ClCompile Include="game\game_sv_base_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="game\game_sv_event_queue.cpp" />
+    <ClCompile Include="game\game_sv_item_respawner.cpp" />
+    <ClCompile Include="game\game_type.cpp" />
+    <ClCompile Include="level\GlobalFeelTouch.cpp" />
+    <ClCompile Include="ai\hierarchy\group_hierarchy_holder.cpp" />
+    <ClCompile Include="utils\gsc_dsigned_ltx.cpp" />
+    <ClCompile Include="physics\Hit.cpp" />
+    <ClCompile Include="objects\base\hit_immunity.cpp" />
+    <ClCompile Include="ai\memory\hit_memory_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\HolderEntityObject.cpp" />
+    <ClCompile Include="objects\base\holder_custom.cpp" />
+    <ClCompile Include="objects\base\player.cpp" />
+    <ClCompile Include="objects\base\holder_custom_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="items\hud\HudItem.cpp" />
+    <ClCompile Include="items\hud\HudSound.cpp" />
+    <ClCompile Include="items\hud\hud_item_object.cpp" />
+    <ClCompile Include="ik\IKFoot.cpp" />
+    <ClCompile Include="ik\IKLimbsController.cpp" />
+    <ClCompile Include="Ik\Dof7control.cpp" />
+    <ClCompile Include="Ik\IKLimb.cpp" />
+    <ClCompile Include="Ik\math3d.cpp" />
+    <ClCompile Include="Ik\mathTrig.cpp" />
+    <ClCompile Include="ik\ik_anim_state.cpp" />
+    <ClCompile Include="ik\ik_calculate_data.cpp" />
+    <ClCompile Include="ik\ik_dbg_matrix.cpp" />
+    <ClCompile Include="ik\ik_foot_collider.cpp" />
+    <ClCompile Include="ik\ik_limb_state.cpp" />
+    <ClCompile Include="ik\ik_object_shift.cpp" />
+    <ClCompile Include="physics\character\imotion_position.cpp" />
+    <ClCompile Include="physics\character\imotion_velocity.cpp" />
+    <ClCompile Include="physics\character\interactive_animation.cpp" />
+    <ClCompile Include="physics\character\interactive_motion.cpp" />
+    <ClCompile Include="inventory\Inventory.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\InventoryOwner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\inventory_item.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\inventory_item_object.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_item_upgrade.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\inventory_quickswitch.cpp" />
+    <ClCompile Include="inventory\upgrades\inventory_upgrade.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_base.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_group.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_property.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="inventory\upgrades\inventory_upgrade_root.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\item_manager.cpp" />
+    <ClCompile Include="level\Level.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="items\weapons\ballistics\Level_Bullet_Manager.cpp" />
+    <ClCompile Include="items\weapons\ballistics\Level_bullet_manager_firetrace.cpp" />
+    <ClCompile Include="debug\level_debug.cpp" />
+    <ClCompile Include="debug\ai\LevelGraphDebugRender.cpp" />
+    <ClCompile Include="level\Level_input.cpp" />
+    <ClCompile Include="level\network\Level_load.cpp" />
+    <ClCompile Include="level\level_map_locations.cpp">
+      <ExcludedFromBuild Condition="$(Configuration.StartsWith('Debug')) and '$(Platform)'=='x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="level\network\Level_network.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="level\network\Level_network_compressed_updates.cpp" />
+    <ClCompile Include="level\network\Level_network_map_sync.cpp" />
+    <ClCompile Include="level\network\Level_network_messages.cpp" />
+    <ClCompile Include="level\network\Level_network_spawn.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="level\network\Level_network_start_client.cpp" />
+    <ClCompile Include="objects\base\domain_hooks.cpp" />
+    <ClCompile Include="level\network\Level_secure_messaging.cpp" />
+    <ClCompile Include="level\save\Level_SLS_Default.cpp" />
+    <ClCompile Include="level\save\Level_SLS_Load.cpp" />
+    <ClCompile Include="level\save\Level_SLS_Save.cpp" />
+    <ClCompile Include="level\level_sounds.cpp" />
+    <ClCompile Include="level\network\Level_start.cpp" />
+    <ClCompile Include="ai\movement\location_manager.cpp" />
+    <ClCompile Include="objects\base\magic_box3.cpp" />
+    <ClCompile Include="objects\base\magic_minimize_1d.cpp" />
+    <ClCompile Include="mp\diag\diag.cpp" />
+    <ClCompile Include="mp\diag\hang_watchdog.cpp" />
+    <ClCompile Include="ai\components\material_manager.cpp" />
+    <ClCompile Include="ai\memory\memory_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\memory_space_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\base\min_obb.cpp" />
+    <ClCompile Include="gameplay\relations\monster_community.cpp" />
+    <ClCompile Include="ai\movement\movement_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\movement\movement_manager_game.cpp" />
+    <ClCompile Include="ai\movement\movement_manager_level.cpp" />
+    <ClCompile Include="ai\movement\movement_manager_patrol.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\movement\movement_manager_physic.cpp" />
+    <ClCompile Include="physics\moving_bones_snd_player.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_object.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_dynamic.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_dynamic_collision.cpp" />
+    <ClCompile Include="ai\moving_objects\moving_objects_static.cpp" />
+    <ClCompile Include="ai\object_handler\object_actions.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\object_handler\object_handler_planner.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler_planner_missile.cpp" />
+    <ClCompile Include="ai\object_handler\object_handler_planner_weapon.cpp" />
+    <ClCompile Include="ai\object_handler\object_property_evaluators.cpp" />
+    <ClCompile Include="ai\moving_objects\obstacles_query.cpp" />
+    <ClCompile Include="effects\ParticlesObject.cpp" />
+    <ClCompile Include="effects\event_particles.cpp" />
+    <ClCompile Include="effects\world_fire.cpp" />
+    <ClCompile Include="objects\base\ParticlesPlayer.cpp" />
+    <ClCompile Include="script\actions\particle_params_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\movement\patrol_path_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="objects\physics\PHCollisionDamageReceiver.cpp" />
+    <ClCompile Include="debug\PHDebug.cpp" />
+    <ClCompile Include="objects\physics\PHDestroyable.cpp" />
+    <ClCompile Include="objects\physics\PHDestroyableNotificate.cpp" />
+    <ClCompile Include="physics\character\PHMovementControl.cpp" />
+    <ClCompile Include="physics\character\PHMovementDynamicActivate.cpp" />
+    <ClCompile Include="physics\PHShellCreator.cpp" />
+    <ClCompile Include="objects\physics\PHSkeleton.cpp" />
+    <ClCompile Include="physics\PHSoundPlayer.cpp" />
+    <ClCompile Include="physics\PhysicsGamePars.cpp" />
+    <ClCompile Include="objects\physics\PhysicsShellHolder.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="physics\physics_game.cpp" />
+    <ClCompile Include="physics\character\physics_shell_animated.cpp" />
+    <ClCompile Include="inventory\physic_item.cpp" />
+    <ClCompile Include="game\player_account.cpp" />
+    <ClCompile Include="items\hud\player_hud.cpp" />
+    <ClCompile Include="level\renderer_switch_holder.cpp" />
+    <ClCompile Include="items\hud\player_hud_tune.cpp" />
+    <ClCompile Include="ui\multiplayer\player_name_modifyer.cpp" />
+    <ClCompile Include="physics\character\poses_blending.cpp" />
+    <ClCompile Include="ik\pose_extrapolation.cpp" />
+    <ClCompile Include="effects\PostprocessAnimator.cpp" />
+    <ClCompile Include="effects\pp_effector_custom.cpp" />
+    <ClCompile Include="effects\pp_effector_distance.cpp" />
+    <ClCompile Include="ai\decision\property_evaluator_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\property_storage_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="utils\Random.cpp" />
+    <ClCompile Include="utils\raypick.cpp" />
+    <ClCompile Include="utils\RegistryFuncs.cpp" />
+    <ClCompile Include="ai\movement\restricted_object.cpp" />
+    <ClCompile Include="ai\stalker\restricted_object_obstacle.cpp" />
+    <ClCompile Include="alife\saved_game_wrapper.cpp" />
+    <ClCompile Include="alife\saved_game_wrapper_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_action_condition_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\script_action_planner_action_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\script_action_planner_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\script_action_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_animation_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\entities\script_binder.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_binder_object.cpp" />
+    <ClCompile Include="script\script_binder_object_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_binder_object_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_effector.cpp" />
+    <ClCompile Include="script\script_effector_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_effector_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\entities\script_entity.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_entity_action.cpp" />
+    <ClCompile Include="script\actions\script_entity_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\game_object\script_game_object_core.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_hit.cpp" />
+    <ClCompile Include="script\script_hit_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_monster_action.cpp" />
+    <ClCompile Include="script\actions\script_monster_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_monster_hit_info_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_movement_action.cpp" />
+    <ClCompile Include="script\actions\script_movement_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\entities\script_object.cpp" />
+    <ClCompile Include="script\actions\script_object_action.cpp" />
+    <ClCompile Include="script\actions\script_object_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_particles.cpp" />
+    <ClCompile Include="script\script_particles_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_particle_action.cpp" />
+    <ClCompile Include="script\actions\script_particle_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\decision\script_property_evaluator_wrapper.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_sound.cpp" />
+    <ClCompile Include="script\actions\script_sound_action.cpp" />
+    <ClCompile Include="script\actions\script_sound_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_sound_info_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\script_sound_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="script\actions\script_watch_action.cpp" />
+    <ClCompile Include="script\actions\script_watch_action_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="net\secure_messaging.cpp" />
+    <ClCompile Include="ai\hierarchy\seniority_hierarchy_holder.cpp" />
+    <ClCompile Include="alife\server_entity_wrapper.cpp" />
+    <ClCompile Include="ai\sight\sight_action.cpp" />
+    <ClCompile Include="ai\sight\sight_manager.cpp" />
+    <ClCompile Include="ai\sight\sight_manager_target.cpp" />
+    <ClCompile Include="ai\cover\smart_cover.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_action.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_animation_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_animation_selector.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_default_behaviour_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_description.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_detail.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_evaluators.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_loophole.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_loophole_planner_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_object.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_object_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_planner_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_planner_target_provider.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\smart_cover_planner_target_selector.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_storage.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_transition.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\cover\smart_cover_transition_animation.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\sound\sound_collection_storage.cpp" />
+    <ClCompile Include="ai\memory\sound_memory_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\sound\sound_player.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_base.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_bridge.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_composition.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_holder.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_manager.cpp" />
+    <ClCompile Include="ai\restrictions\space_restriction_shape.cpp" />
+    <ClCompile Include="ai\hierarchy\squad_hierarchy_holder.cpp" />
+    <ClCompile Include="ai\stalker\stalker_alife_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_alife_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_alife_task_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_callbacks.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_data.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_data_storage.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_global.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_head.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_legs.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager_debug.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_manager_update.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_animation_names.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_pair.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_script.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_animation_state.cpp" />
+    <ClCompile Include="ai\stalker\stalker_animation_torso.cpp" />
+    <ClCompile Include="ai\stalker\stalker_anomaly_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_anomaly_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_base_action.cpp" />
+    <ClCompile Include="ai\stalker\stalker_combat_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_combat_action_base.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_combat_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_danger_by_sound_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_by_sound_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_grenade_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_grenade_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_in_direction_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_in_direction_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_danger_property_evaluators.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_danger_unknown_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_danger_unknown_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_death_actions.cpp" />
+    <ClCompile Include="ai\stalker\stalker_death_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_get_distance_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_get_distance_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_kill_wounded_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_kill_wounded_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_low_cover_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_low_cover_planner.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_movement_manager_base.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles_path.cpp" />
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_fov_range.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_loopholes.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_movement_params.cpp" />
+    <ClCompile Include="ai\stalker\stalker_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_property_evaluators.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_search_actions.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_search_planner.cpp" />
+    <ClCompile Include="ai\stalker\stalker_sound_data.cpp" />
+    <ClCompile Include="ai\stalker\stalker_sound_data_visitor.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\stalker_velocity_collection.cpp" />
+    <ClCompile Include="ai\stalker\stalker_velocity_holder.cpp" />
+    <ClCompile Include="utils\static_cast_checked_test.cpp">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="ai\stalker\static_obstacles_avoider.cpp" />
+    <ClCompile Include="ai\monsters\steering\steering_behaviour.cpp" />
+    <ClCompile Include="ai\movement\step_manager.cpp" />
+    <ClCompile Include="ai\hierarchy\team_hierarchy_holder.cpp" />
+    <ClCompile Include="ai\monsters\common\TeleWhirlwind.cpp" />
+    <ClCompile Include="items\weapons\ballistics\Tracer.cpp" />
+    <ClCompile Include="net\traffic_optimization.cpp" />
+    <ClCompile Include="ai\monsters\common\trajectories.cpp" />
+    <ClCompile Include="ui\game\UIGameCustom.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\vision_client.cpp" />
+    <ClCompile Include="ai\memory\visual_memory_manager.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="ai\memory\visual_memory_params.cpp" />
+    <ClCompile Include="objects\base\Wound.cpp" />
+    <ClCompile Include="server\xrClientsPool.cpp" />
+    <ClCompile Include="server\xrServer.cpp">
+      <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClCompile Include="server\xrServerMapSync.cpp" />
+    <ClCompile Include="server\xrServer_balance.cpp" />
+    <ClCompile Include="server\xrServer_CL_connect.cpp" />
+    <ClCompile Include="server\xrServer_CL_disconnect.cpp" />
+    <ClCompile Include="server\xrServer_Connect.cpp" />
+    <ClCompile Include="server\xrServer_Disconnect.cpp" />
+    <ClCompile Include="server\xrServer_info.cpp" />
+    <ClCompile Include="server\xrServer_perform_GameExport.cpp" />
+    <ClCompile Include="server\xrServer_perform_migration.cpp" />
+    <ClCompile Include="server\xrServer_perform_RPgen.cpp" />
+    <ClCompile Include="server\xrServer_perform_sls_default.cpp" />
+    <ClCompile Include="server\xrServer_perform_sls_load.cpp" />
+    <ClCompile Include="server\xrServer_perform_sls_save.cpp" />
+    <ClCompile Include="server\xrServer_perform_transfer.cpp" />
+    <ClCompile Include="server\xrServer_process_event.cpp" />
+    <ClCompile Include="server\xrServer_process_event_activate.cpp" />
+    <ClCompile Include="server\xrServer_process_event_destroy.cpp" />
+    <ClCompile Include="server\xrServer_process_event_ownership.cpp" />
+    <ClCompile Include="server\xrServer_process_event_reject.cpp" />
+    <ClCompile Include="server\xrServer_process_spawn.cpp" />
+    <ClCompile Include="server\xrServer_process_update.cpp" />
+    <ClCompile Include="server\xrServer_secure_messaging.cpp" />
+    <ClCompile Include="server\xrServer_sls_clear.cpp" />
+    <ClCompile Include="server\xrServer_svclient_validation.cpp" />
+    <ClCompile Include="server\xrServer_updates_compressor.cpp" />
+    <ClCompile Include="utils\xr_time.cpp" />
+    <ClCompile Include="effects\zone_effector.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)Game\xrAICore\xrAICore.vcxproj">
+      <Project>{5cb057d8-4464-40a6-af10-c26b826d1d90}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)LuaJIT-proj\LuaJIT.vcxproj">
+      <Project>{632aeeb6-dc06-4e15-9551-b2b09a4b73c5}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Core\xrCore\xrCore.vcxproj">
+      <Project>{a0f7d1fb-59a7-4717-a7e4-96f37e91998e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Engine\xrEngine\xrEngine.vcxproj">
+      <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Engine\Physics\xrPhysics\xrPhysics.vcxproj">
+      <Project>{98d24a3d-7666-4c11-9d6e-b10393ce8cba}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Engine\Sound\xrSound\xrSound.vcxproj">
+      <Project>{ccca7859-eb86-493e-9b53-c4235f45b3c5}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(xrExternals)luabind.vcxproj">
+      <Project>{ccd4afae-aa10-42c6-a452-fdee497ccdf1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Engine\UI\xrUI\xrUI.vcxproj">
+      <Project>{37b3642c-b706-4c93-bc54-badadc8fc9b1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Externals\imgui.vcxproj">
+      <Project>{c8fbc3ce-d6de-4fc3-bc15-7b647614db09}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- net185 (R0): всё, что появится в mp/, компилируется со строгими флагами
+       каталога (xray_build.props, xrMpStrictOptions). Правило стоит после
+       списка файлов и действует на уже перечисленные в нём mp\*.cpp. -->
+  <!-- net187: /wd4652 - PCH (StdAfx.h) собран на уровне движка, а у файлов mp/
+       свой /W4; C4652 «/W<n> не совпадает с PCH, действует командная строка» - ожидаемо:
+       /W4 действует на код после #include "StdAfx.h", ради этого и правило.
+       net190: /external - заголовки движка и сторонние (src, Externals, sdk) -
+       на уровне движка (/external:W2), включая шаблоны из них, развёрнутые в
+       коде mp/ (smart_cast, luabind): /W4 и /we* - только для самих .cpp mp/.
+       Заголовки mp/ те же флаги получают в xrTests (там они не external).
+       ObjectFileName по подкаталогу: mp\server\trade.cpp и trade.cpp (и
+       будущие mp\client\*.cpp рядом с mp\server\*.cpp) - разные .obj. -->
+  <ItemGroup>
+    <ClCompile Update="mp\**\*.cpp">
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>$(xrMpStrictOptions) /wd4652 /external:I "$(SolutionDir)." /external:I "$(xrExternals)." /external:I "$(xrSdkDir)include" %(AdditionalOptions)</AdditionalOptions>
+      <ExternalWarningLevel>Level2</ExternalWarningLevel>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets" Condition="Exists('..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" />
+    <Import Project="..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets" Condition="Exists('..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.redist.2.32.4\build\native\sdl2.nuget.redist.targets'))" />
+    <Error Condition="!Exists('..\..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\sdl2.nuget.2.32.4\build\native\sdl2.nuget.targets'))" />
+  </Target>
+</Project>

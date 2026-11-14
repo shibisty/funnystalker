@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 namespace extrapolation
 {
 class points;
 }
-class object_shift
+class XRGAMEPLAY_API object_shift
 {
     float current{};
     float taget{};

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/physics/PhysicsShellHolder.h"
 #include "ai/components/damage_manager.h"
@@ -13,7 +14,7 @@ class CWeaponList;
 class CPHMovementControl;
 class CHudItem;
 
-class CEntity : public CPhysicsShellHolder, public CDamageManager
+class XRGAMEPLAY_API CEntity : public CPhysicsShellHolder, public CDamageManager
 {
     friend class CEntityCondition;
 
@@ -109,6 +110,9 @@ public:
     // time of entity death
     u32 m_level_death_time;
     ALife::_TIME_ID m_game_death_time;
+    // net1238: событие death компонентам уже отдано. Не по AlreadyDie: KillEntity ставит время смерти до GE_DIE,
+    // и к CEntity::Die оно уже есть - net1237 из-за этого не слал death ни разу
+    bool m_death_dispatched{};
 
     void set_death_time();
     virtual void set_ready_to_save();

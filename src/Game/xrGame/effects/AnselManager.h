@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class AnselCamera : public CCameraBase
 {
@@ -15,7 +16,7 @@ public:
     bool ProcessCam(SCamEffectorInfo& info) override;
 };
 
-class AnselManager : public CGameObject, public pureFrame
+class XRGAMEPLAY_API AnselManager : public CGameObject, public pureFrame
 {
     XRay::Module anselModule;
     AnselCamera camera;

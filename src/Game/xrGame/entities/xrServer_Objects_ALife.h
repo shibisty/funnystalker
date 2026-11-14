@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 ////////////////////////////////////////////////////////////////////////////
 //  Module      : xrServer_Objects_ALife.h
 //  Created     : 19.09.2002
@@ -48,7 +49,7 @@ struct SFillPropData
     void dec();
 };
 
-class CSE_ALifeSchedulable : public IPureSchedulableObject
+class XRGAMEPLAY_API CSE_ALifeSchedulable : public IPureSchedulableObject
 {
     using inherited = IPureSchedulableObject;
 
@@ -89,7 +90,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class CSE_ALifeGraphPoint : public CSE_Abstract
+class XRGAMEPLAY_API CSE_ALifeGraphPoint : public CSE_Abstract
 {
     using inherited = CSE_Abstract;
 
@@ -115,12 +116,13 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
 };
 
-class CSE_ALifeObject : public CSE_Abstract, public CRandom
+class XRGAMEPLAY_API CSE_ALifeObject : public CSE_Abstract, public CRandom
 {
     using inherited1 = CSE_Abstract;
     using inherited2 = CRandom;
 
 public:
+    void copy_spawn_properties(const CSE_Abstract& source) override; // net1280
     enum
     {
         flUseSwitches = u32(1) << 0,
@@ -191,7 +193,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
 };
 
-class CSE_ALifeGroupAbstract
+class XRGAMEPLAY_API CSE_ALifeGroupAbstract
 {
 public:
     ALife::OBJECT_VECTOR m_tpMembers;
@@ -302,7 +304,7 @@ public:
 //
 // Ставит обработчик тот, кому он нужен (CMapManager), и снимает его за собой.
 using alife_object_unregister_notify = void (*)(u16 object_id);
-extern alife_object_unregister_notify g_alife_on_object_unregister;
+extern XRGAMEPLAY_DATA alife_object_unregister_notify g_alife_on_object_unregister;
 
 // Шаг 4a. Держать ли онлайновые объекты в реестре расписания ALife.
 // Исторически они из него выпадали (need_update требовал !m_bOnline), потому что
@@ -310,13 +312,13 @@ extern alife_object_unregister_notify g_alife_on_object_unregister;
 // клиентом. Локомоция теперь отделена, но правка меняет то, как ALife обновляет
 // всё живое, поэтому она под ключом: консольная команда alife_online_update,
 // по умолчанию 0 - поведение ровно как прежде.
-extern bool g_alife_online_update;
+extern XRGAMEPLAY_DATA bool g_alife_online_update;
 
 // Ключ переключили - реестр расписания надо пересобрать по текущим объектам.
 // Флаг снимает сам симулятор, сделав это.
-extern bool g_alife_online_update_dirty;
+extern XRGAMEPLAY_DATA bool g_alife_online_update_dirty;
 
-class CSE_ALifeDynamicObject : public CSE_ALifeObject
+class XRGAMEPLAY_API CSE_ALifeDynamicObject : public CSE_ALifeObject
 {
     using inherited = CSE_ALifeObject;
 
@@ -356,7 +358,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeObject);
 };
 
-class CSE_ALifeDynamicObjectVisual : public CSE_ALifeDynamicObject, public CSE_Visual
+class XRGAMEPLAY_API CSE_ALifeDynamicObjectVisual : public CSE_ALifeDynamicObject, public CSE_Visual
 {
     using inherited1 = CSE_ALifeDynamicObject;
     using inherited2 = CSE_Visual;
@@ -375,7 +377,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Visual);
 };
 
-class CSE_ALifePHSkeletonObject : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
+class XRGAMEPLAY_API CSE_ALifePHSkeletonObject : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
 {
     using inherited1 = CSE_ALifeDynamicObjectVisual;
     using inherited2 = CSE_PHSkeleton;
@@ -398,12 +400,13 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
 };
 
-class CSE_ALifeSpaceRestrictor : public CSE_ALifeDynamicObject, public CSE_Shape
+class XRGAMEPLAY_API CSE_ALifeSpaceRestrictor : public CSE_ALifeDynamicObject, public CSE_Shape
 {
     using inherited1 = CSE_ALifeDynamicObject;
     using inherited2 = CSE_Shape;
 
 public:
+    void copy_spawn_properties(const CSE_Abstract& source) override; // net1280
     u8 m_space_restrictor_type;
 
     CSE_ALifeSpaceRestrictor(LPCSTR caSection);
@@ -421,11 +424,12 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Shape);
 };
 
-class CSE_ALifeLevelChanger : public CSE_ALifeSpaceRestrictor
+class XRGAMEPLAY_API CSE_ALifeLevelChanger : public CSE_ALifeSpaceRestrictor
 {
     using inherited = CSE_ALifeSpaceRestrictor;
 
 public:
+    void copy_spawn_properties(const CSE_Abstract& source) override; // net1280
     GameGraph::_GRAPH_ID m_tNextGraphID;
     u32 m_dwNextNodeID;
     Fvector m_tNextPosition;
@@ -452,23 +456,23 @@ class CSE_ALifeSmartZone : public CSE_ALifeSpaceRestrictor, public CSE_ALifeSche
     using inherited2 = CSE_ALifeSchedulable;
 
 public:
-    CSE_ALifeSmartZone(LPCSTR caSection);
-    virtual ~CSE_ALifeSmartZone();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
-    virtual CSE_Abstract* init();
+    XRGAMEPLAY_API CSE_ALifeSmartZone(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeSmartZone();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
-    virtual void update();
-    virtual float detect_probability();
-    virtual void smart_touch(CSE_ALifeMonsterAbstract* monster);
+    XRGAMEPLAY_API virtual void update();
+    XRGAMEPLAY_API virtual float detect_probability();
+    XRGAMEPLAY_API virtual void smart_touch(CSE_ALifeMonsterAbstract* monster);
     virtual bool used_ai_locations() const /* noexcept */ { return true; };
     virtual CSE_ALifeSmartZone* cast_smart_zone() { return this; };
 #ifdef XRGAME_EXPORTS
-    virtual bool bfActive();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual ALife::EMeetActionType tfGetActionType(
+    XRGAMEPLAY_API virtual bool bfActive();
+    XRGAMEPLAY_API virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
+    XRGAMEPLAY_API virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
+    XRGAMEPLAY_API virtual ALife::EMeetActionType tfGetActionType(
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
     // additional functionality
     virtual bool enabled(CSE_ALifeMonsterAbstract* object) const { return false; };
@@ -477,14 +481,14 @@ public:
     virtual void unregister_npc(CSE_ALifeMonsterAbstract* object){};
     virtual CALifeSmartTerrainTask* task(CSE_ALifeMonsterAbstract* object) { return 0; };
 #endif
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeSpaceRestrictor, CSE_ALifeSchedulable);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeSpaceRestrictor, CSE_ALifeSchedulable); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeObjectPhysic : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
@@ -493,25 +497,27 @@ class CSE_ALifeObjectPhysic : public CSE_ALifeDynamicObjectVisual, public CSE_PH
     using inherited2 = CSE_PHSkeleton;
 
 public:
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
     u32 type;
     f32 mass;
     shared_str fixed_bones;
-    CSE_ALifeObjectPhysic(LPCSTR caSection);
-    virtual ~CSE_ALifeObjectPhysic();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool can_save() const /* noexcept */;
-    virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API CSE_ALifeObjectPhysic(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeObjectPhysic();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_save() const /* noexcept */;
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
     virtual CSE_Abstract* cast_abstract() { return this; }
     //  virtual void                    load                    (IReader& r){inherited::load(r);}
     //  using inherited::load(IReader&);
 private:
     u32 m_freeze_time;
-    static const u32 m_freeze_delta_time;
+    XRGAMEPLAY_DATA static const u32 m_freeze_delta_time;
 #ifdef DEBUG // only for testing interpolation
     u32 m_last_update_time;
-    static const u32 m_update_delta_time;
+    XRGAMEPLAY_DATA static const u32 m_update_delta_time;
 #endif
-    static const u32 random_limit;
+    XRGAMEPLAY_DATA static const u32 random_limit;
     CRandom m_relevent_random;
 
 private:
@@ -553,16 +559,16 @@ public:
     };
     xr_vector<SNetElementPose> m_net_elements;
 
-    virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
 
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeObjectHangingLamp : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
@@ -571,7 +577,9 @@ class CSE_ALifeObjectHangingLamp : public CSE_ALifeDynamicObjectVisual, public C
     using inherited2 = CSE_PHSkeleton;
 
 public:
-    void OnChangeFlag(PropValue* sender);
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
+    XRGAMEPLAY_API void OnChangeFlag(PropValue* sender);
     enum
     {
         flPhysic = (1 << 0),
@@ -613,25 +621,25 @@ public:
     // game
     float m_health;
 
-    CSE_ALifeObjectHangingLamp(LPCSTR caSection);
-    virtual ~CSE_ALifeObjectHangingLamp();
-    virtual void load(NET_Packet& tNetPacket);
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool match_configuration() const /* noexcept */;
-    virtual bool validate();
+    XRGAMEPLAY_API CSE_ALifeObjectHangingLamp(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeObjectHangingLamp();
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool match_configuration() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool validate();
 #ifndef MASTER_GOLD
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
+    XRGAMEPLAY_API virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
         const Fmatrix& parent, int priority, bool strictB2F);
 #endif // #ifndef XRGAME_EXPORTS
     virtual CSE_Abstract* cast_abstract() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeObjectProjector : public CSE_ALifeDynamicObjectVisual
@@ -639,17 +647,17 @@ class CSE_ALifeObjectProjector : public CSE_ALifeDynamicObjectVisual
     using inherited = CSE_ALifeDynamicObjectVisual;
 
 public:
-    CSE_ALifeObjectProjector(LPCSTR caSection);
-    virtual ~CSE_ALifeObjectProjector();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeObjectProjector(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeObjectProjector();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeHelicopter : public CSE_ALifeDynamicObjectVisual, public CSE_Motion, public CSE_PHSkeleton
@@ -659,22 +667,24 @@ class CSE_ALifeHelicopter : public CSE_ALifeDynamicObjectVisual, public CSE_Moti
     using inherited3 = CSE_PHSkeleton;
 
 public:
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
     shared_str engine_sound;
-    CSE_ALifeHelicopter(LPCSTR caSection);
-    virtual ~CSE_ALifeHelicopter();
-    virtual void load(NET_Packet& tNetPacket);
-    virtual bool can_save() const /* noexcept */;
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual CSE_Motion* motion();
+    XRGAMEPLAY_API CSE_ALifeHelicopter(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeHelicopter();
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual bool can_save() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual CSE_Motion* motion();
     virtual CSE_Abstract* cast_abstract() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_Motion, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_Motion, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCar : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
@@ -683,14 +693,14 @@ class CSE_ALifeCar : public CSE_ALifeDynamicObjectVisual, public CSE_PHSkeleton
     using inherited2 = CSE_PHSkeleton;
 
 public:
-    struct SDoorState
+    struct XRGAMEPLAY_API SDoorState /* net1257 */
     {
         void read(NET_Packet& P);
         void write(NET_Packet& P);
         u8 open_state;
         float health;
     };
-    struct SWheelState
+    struct XRGAMEPLAY_API SWheelState /* net1257 */
     {
         void read(NET_Packet& P);
         void write(NET_Packet& P);
@@ -705,27 +715,27 @@ public:
     // больше не трогает этот заголовок (он в общем заголовке xrGame)
     u8 m_net_flags{};
     xr_vector<u8> m_net_payload;
-    CSE_ALifeCar(LPCSTR caSection);
-    virtual ~CSE_ALifeCar();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual void load(NET_Packet& tNetPacket);
-    virtual bool can_save() const /* noexcept */;
+    XRGAMEPLAY_API CSE_ALifeCar(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCar();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual bool can_save() const /* noexcept */;
     virtual CSE_Abstract* cast_abstract() { return this; }
 protected:
-    virtual void data_load(NET_Packet& tNetPacket);
-    virtual void data_save(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual void data_load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API virtual void data_save(NET_Packet& tNetPacket);
 
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
     // net257: без него сервер не рассылал обновления машины (Net_Relevant базы - FALSE)
-    virtual BOOL Net_Relevant();
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeObjectBreakable : public CSE_ALifeDynamicObjectVisual
@@ -734,18 +744,18 @@ class CSE_ALifeObjectBreakable : public CSE_ALifeDynamicObjectVisual
 
 public:
     float m_health;
-    CSE_ALifeObjectBreakable(LPCSTR caSection);
-    virtual ~CSE_ALifeObjectBreakable();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool can_switch_offline() const /* noexcept */;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeObjectBreakable(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeObjectBreakable();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_switch_offline() const /* noexcept */;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeObjectClimable : public CSE_Shape, public CSE_ALifeDynamicObject
@@ -754,24 +764,26 @@ class CSE_ALifeObjectClimable : public CSE_Shape, public CSE_ALifeDynamicObject
     using inherited2 = CSE_ALifeDynamicObject;
 
 public:
-    CSE_ALifeObjectClimable(LPCSTR caSection);
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
+    XRGAMEPLAY_API CSE_ALifeObjectClimable(LPCSTR caSection);
     shared_str material;
-    virtual ~CSE_ALifeObjectClimable();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool can_switch_offline() const /* noexcept */;
-    virtual IServerEntityShape* shape();
+    XRGAMEPLAY_API virtual ~CSE_ALifeObjectClimable();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_switch_offline() const /* noexcept */;
+    XRGAMEPLAY_API virtual IServerEntityShape* shape();
 
 #ifndef MASTER_GOLD
-    virtual void set_additional_info(void* info);
+    XRGAMEPLAY_API virtual void set_additional_info(void* info);
 #endif
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Shape, CSE_Abstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_Shape, CSE_Abstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeMountedWeapon : public CSE_ALifeDynamicObjectVisual
@@ -779,19 +791,19 @@ class CSE_ALifeMountedWeapon : public CSE_ALifeDynamicObjectVisual
     using inherited = CSE_ALifeDynamicObjectVisual;
 
 public:
-    CSE_ALifeMountedWeapon(LPCSTR caSection);
-    virtual ~CSE_ALifeMountedWeapon();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeMountedWeapon(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeMountedWeapon();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual); // net1257: узел - в .cpp с script_register (домен)
 };
 
-class CSE_ALifeStationaryMgun : public CSE_ALifeDynamicObjectVisual
+class XRGAMEPLAY_API CSE_ALifeStationaryMgun : public CSE_ALifeDynamicObjectVisual
 {
     using inherited = CSE_ALifeDynamicObjectVisual;
 
@@ -814,21 +826,21 @@ class CSE_ALifeTeamBaseZone : public CSE_ALifeSpaceRestrictor
     using inherited = CSE_ALifeSpaceRestrictor;
 
 public:
-    CSE_ALifeTeamBaseZone(LPCSTR caSection);
-    virtual ~CSE_ALifeTeamBaseZone();
+    XRGAMEPLAY_API CSE_ALifeTeamBaseZone(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeTeamBaseZone();
 
     u8 m_team;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeSpaceRestrictor);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeSpaceRestrictor); // net1257: узел - в .cpp с script_register (домен)
 };
 
-class CSE_ALifeInventoryBox : public CSE_ALifeDynamicObjectVisual
+class XRGAMEPLAY_API CSE_ALifeInventoryBox : public CSE_ALifeDynamicObjectVisual
 {
     using inherited = CSE_ALifeDynamicObjectVisual;
 

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "Game/xrAICore/Navigation/game_graph.h"
 #include "Game/xrAICore/Navigation/game_level_cross_table.h"
@@ -22,7 +23,7 @@
 #include "ai/moving_objects/moving_objects.h"
 #include "ai/doors/doors_manager.h"
 
-CAI_Space* g_ai_space;
+XRGAMEPLAY_DATA CAI_Space* g_ai_space;
 
 CAI_Space& CAI_Space::GetInstance()
 {
@@ -56,6 +57,8 @@ void CAI_Space::init()
 
     m_inited = true;
 }
+
+CAI_Space::CAI_Space() = default; // net1257
 
 CAI_Space::~CAI_Space()
 {

@@ -3,6 +3,7 @@
 #include "gameplay/map/map_location.h"
 #include "gameplay/map/map_manager.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CMapManager) // net1257
 void CMapManager::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -17,6 +18,7 @@ void CMapManager::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CMapLocation) // net1257
 void CMapLocation::script_register(lua_State* luaState)
 {
     using namespace luabind;

@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CSE_ALifeObject;
 class CScriptGameObject;
 class NET_Packet;
 
-class CScriptBinderObject
+class XRGAMEPLAY_API CScriptBinderObject
 {
 public:
     typedef CSE_ALifeObject* SpawnType;

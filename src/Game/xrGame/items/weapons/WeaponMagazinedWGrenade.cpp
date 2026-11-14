@@ -2,7 +2,6 @@
 #include "WeaponMagazinedWGrenade.h"
 #include "objects/base/Entity.h"
 #include "effects/ParticlesObject.h"
-#include "GrenadeLauncher.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "ExplosiveRocket.h"
 #include "actor/Actor.h"
@@ -36,14 +35,16 @@ void CWeaponMagazinedWGrenade::Load(LPCSTR section)
 
     m_sFlameParticles2 = pSettings->r_string(section, "grenade_flame_particles");
 
-    if (m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
+    if (m_addons->grenade_launcher_status == ALife::eAddonPermanent)
     {
-        CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(section, "grenade_vel");
+        string64 l; // net1263 (G3.9): weapon.grenade_vel блюпринта поверх секции
+        CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(weapon_src(section, "grenade_vel", l), l);
     }
 
     // load ammo classes SECOND (grenade_class)
-    m_ammoTypes2.clear();
-    LPCSTR S = pSettings->r_string(section, "grenade_class");
+    m_mag->ammo_types2.clear();
+    string64 grenades_line; // net1263 (G3.9): weapon.grenade_class блюпринта поверх секции
+    LPCSTR S = pSettings->r_string(weapon_src(section, "grenade_class", grenades_line), grenades_line);
     if (S && S[0])
     {
         string128 _ammoItem;
@@ -51,11 +52,11 @@ void CWeaponMagazinedWGrenade::Load(LPCSTR section)
         for (int it = 0; it < count; ++it)
         {
             _GetItem(S, it, _ammoItem);
-            m_ammoTypes2.push_back(_ammoItem);
+            m_mag->ammo_types2.push_back(_ammoItem);
         }
     }
 
-    iMagazineSize2 = iMagazineSize;
+    iMagazineSize2 = m_mag->size;
 }
 
 void CWeaponMagazinedWGrenade::net_Destroy() { inherited::net_Destroy(); }
@@ -72,7 +73,7 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
     iAmmoElapsed2 = weapon->a_elapsed_grenades.grenades_count;
     m_ammoType2 = weapon->a_elapsed_grenades.grenades_type;
 
-    m_DefaultCartridge2.Load(m_ammoTypes2[m_ammoType2].c_str(), m_ammoType2);
+    m_DefaultCartridge2.Load(m_mag->ammo_types2[m_ammoType2].c_str(), m_ammoType2);
 
     if (!IsGameTypeSingle())
     {
@@ -167,9 +168,9 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
 {
     m_bGrenadeMode = !m_bGrenadeMode;
 
-    iMagazineSize = m_bGrenadeMode ? 1 : iMagazineSize2;
+    m_mag->size = m_bGrenadeMode ? 1 : iMagazineSize2;
 
-    m_ammoTypes.swap(m_ammoTypes2);
+    m_mag->ammo_types.swap(m_mag->ammo_types2);
 
     std::swap(m_ammoType, m_ammoType2);
     std::swap(m_DefaultCartridge, m_DefaultCartridge2);
@@ -218,7 +219,7 @@ bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
 #include "inventory/InventoryOwner.h"
 void CWeaponMagazinedWGrenade::state_Fire(float dt)
 {
-    VERIFY(fOneShotTime > 0.f);
+    VERIFY(m_fire->one_shot_time > 0.f);
 
     //режим стрельбы подствольника
     if (m_bGrenadeMode)
@@ -397,7 +398,7 @@ void CWeaponMagazinedWGrenade::ReloadMagazine()
     //перезарядка подствольного гранатомета
     if (iAmmoElapsed && !getRocketCount() && m_bGrenadeMode)
     {
-        shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
+        shared_str fake_grenade_name = pSettings->r_string(m_mag->ammo_types[m_ammoType].c_str(), "fake_grenade_name");
 
         CRocketLauncher::SpawnRocket(fake_grenade_name.c_str(), this);
     }
@@ -453,11 +454,11 @@ void CWeaponMagazinedWGrenade::OnH_B_Independent(bool just_before_destroy)
 
 bool CWeaponMagazinedWGrenade::CanAttach(PIItem pIItem)
 {
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
+    PIItem pGrenadeLauncher = is_grenade_launcher_item(pIItem) ? pIItem : nullptr; // net1307
 
-    if (pGrenadeLauncher && ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
+    if (pGrenadeLauncher && ALife::eAddonAttachable == m_addons->grenade_launcher_status &&
         0 == (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(m_sGrenadeLauncherName.c_str(), pIItem->object().cNameSect()))
+        !xr_strcmp(m_addons->grenade_launcher_name.c_str(), pIItem->object().cNameSect()))
         return true;
     else
         return inherited::CanAttach(pIItem);
@@ -465,9 +466,9 @@ bool CWeaponMagazinedWGrenade::CanAttach(PIItem pIItem)
 
 bool CWeaponMagazinedWGrenade::CanDetach(LPCSTR item_section_name)
 {
-    if (ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
+    if (ALife::eAddonAttachable == m_addons->grenade_launcher_status &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(m_sGrenadeLauncherName.c_str(), item_section_name))
+        !xr_strcmp(m_addons->grenade_launcher_name.c_str(), item_section_name))
         return true;
     else
         return inherited::CanDetach(item_section_name);
@@ -475,15 +476,15 @@ bool CWeaponMagazinedWGrenade::CanDetach(LPCSTR item_section_name)
 
 bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
 {
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(pIItem);
+    PIItem pGrenadeLauncher = is_grenade_launcher_item(pIItem) ? pIItem : nullptr; // net1307
 
-    if (pGrenadeLauncher && ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
+    if (pGrenadeLauncher && ALife::eAddonAttachable == m_addons->grenade_launcher_status &&
         0 == (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(m_sGrenadeLauncherName.c_str(), pIItem->object().cNameSect()))
+        !xr_strcmp(m_addons->grenade_launcher_name.c_str(), pIItem->object().cNameSect()))
     {
         m_flagsAddOnState |= CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
 
-        CRocketLauncher::m_fLaunchSpeed = pGrenadeLauncher->GetGrenadeVel();
+        CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(pGrenadeLauncher->object().cNameSect(), "grenade_vel"); // net1307: было CGrenadeLauncher::GetGrenadeVel
 
         //уничтожить подствольник из инвентаря
         if (b_send_event)
@@ -505,9 +506,9 @@ bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
 
 bool CWeaponMagazinedWGrenade::Detach(LPCSTR item_section_name, bool b_spawn_item)
 {
-    if (ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
+    if (ALife::eAddonAttachable == m_addons->grenade_launcher_status &&
         0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher) &&
-        !xr_strcmp(m_sGrenadeLauncherName.c_str(), item_section_name))
+        !xr_strcmp(m_addons->grenade_launcher_name.c_str(), item_section_name))
     {
         m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
 
@@ -536,7 +537,7 @@ void CWeaponMagazinedWGrenade::InitAddons()
     {
         if (IsGrenadeLauncherAttached())
         {
-            CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(m_sGrenadeLauncherName.c_str(), "grenade_vel");
+            CRocketLauncher::m_fLaunchSpeed = pSettings->r_float(m_addons->grenade_launcher_name.c_str(), "grenade_vel");
         }
     }
 }
@@ -772,7 +773,10 @@ void CWeaponMagazinedWGrenade::UpdateGrenadeVisibility(bool visibility)
 {
     if (!GetHUDmode())
         return;
-    HudItemData()->set_bone_visible("grenade", visibility, TRUE);
+    // net1318: без подствольника граната не видна. Иначе кусок навесного, где есть вершины гранаты (у LR-300 - один
+    // кусок wpn_upgrade с прицелом, глушителем и подствольником), остаётся в отрисовке с одной видимой костью - и
+    // навесное рисуется, хотя его кости скрыты (у АК граната - отдельным куском, кусок навесного скрывается целиком)
+    HudItemData()->set_bone_visible("grenade", visibility && IsGrenadeLauncherAttached(), TRUE);
 }
 
 void CWeaponMagazinedWGrenade::save(NET_Packet& output_packet)
@@ -794,7 +798,7 @@ void CWeaponMagazinedWGrenade::load(IReader& input_packet)
     load_data(sz, input_packet);
 
     CCartridge l_cartridge;
-    l_cartridge.Load(m_ammoTypes2[m_ammoType2].c_str(), m_ammoType2);
+    l_cartridge.Load(m_mag->ammo_types2[m_ammoType2].c_str(), m_ammoType2);
 
     while (sz > m_magazine2.size())
         m_magazine2.push_back(l_cartridge);
@@ -827,8 +831,8 @@ float CWeaponMagazinedWGrenade::Weight() const
 
 bool CWeaponMagazinedWGrenade::IsNecessaryItem(const shared_str& item_sect)
 {
-    return (std::find(m_ammoTypes.begin(), m_ammoTypes.end(), item_sect) != m_ammoTypes.end() ||
-        std::find(m_ammoTypes2.begin(), m_ammoTypes2.end(), item_sect) != m_ammoTypes2.end());
+    return (std::find(m_mag->ammo_types.begin(), m_mag->ammo_types.end(), item_sect) != m_mag->ammo_types.end() ||
+        std::find(m_mag->ammo_types2.begin(), m_mag->ammo_types2.end(), item_sect) != m_mag->ammo_types2.end());
 }
 
 u8 CWeaponMagazinedWGrenade::GetCurrentHudOffsetIdx()
@@ -849,13 +853,13 @@ bool CWeaponMagazinedWGrenade::install_upgrade_ammo_class(LPCSTR section, bool t
     LPCSTR str;
 
     bool result = process_if_exists(section, "ammo_mag_size", &CInifile::r_s32, iMagazineSize2, test);
-    iMagazineSize = m_bGrenadeMode ? 1 : iMagazineSize2;
+    m_mag->size = m_bGrenadeMode ? 1 : iMagazineSize2;
 
     //	ammo_class = ammo_5.45x39_fmj, ammo_5.45x39_ap  // name of the ltx-section of used ammo
     bool result2 = process_if_exists_set(section, "ammo_class", &CInifile::r_string, str, test);
     if (result2 && !test)
     {
-        xr_vector<shared_str>& ammo_types = m_bGrenadeMode ? m_ammoTypes2 : m_ammoTypes;
+        xr_vector<shared_str>& ammo_types = m_bGrenadeMode ? m_mag->ammo_types2 : m_mag->ammo_types;
         ammo_types.clear();
         for (int i = 0, count = _GetItemCount(str); i < count; ++i)
         {
@@ -881,7 +885,7 @@ bool CWeaponMagazinedWGrenade::install_upgrade_impl(LPCSTR section, bool test)
     bool result2 = process_if_exists_set(section, "grenade_class", &CInifile::r_string, str, test);
     if (result2 && !test)
     {
-        xr_vector<shared_str>& ammo_types = !m_bGrenadeMode ? m_ammoTypes2 : m_ammoTypes;
+        xr_vector<shared_str>& ammo_types = !m_bGrenadeMode ? m_mag->ammo_types2 : m_mag->ammo_types;
         ammo_types.clear();
         for (int i = 0, count = _GetItemCount(str); i < count; ++i)
         {
@@ -945,7 +949,7 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
         return false;
 
-    const size_t at_size = m_bGrenadeMode ? m_ammoTypes2.size() : m_ammoTypes.size();
+    const size_t at_size = m_bGrenadeMode ? m_mag->ammo_types2.size() : m_mag->ammo_types.size();
     if (unlimited_ammo() || at_size == 0)
     {
         info.fmj_ammo._set("--");
@@ -987,13 +991,13 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
 
     if (ae != 0 && m_magazine.size() != 0)
     {
-        LPCSTR ammo_type = m_ammoTypes[m_magazine.back().m_LocalAmmoType].c_str();
+        LPCSTR ammo_type = m_mag->ammo_types[m_magazine.back().m_LocalAmmoType].c_str();
         info.name._set(StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short")));
         info.icon._set(ammo_type);
     }
     else
     {
-        LPCSTR ammo_type = m_ammoTypes[m_ammoType].c_str();
+        LPCSTR ammo_type = m_mag->ammo_types[m_ammoType].c_str();
         info.name._set(StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short")));
         info.icon._set(ammo_type);
     }
@@ -1022,7 +1026,7 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
 int CWeaponMagazinedWGrenade::GetAmmoCount2(u8 ammo2_type) const
 {
     VERIFY(m_pInventory);
-    R_ASSERT(ammo2_type < m_ammoTypes2.size());
+    R_ASSERT(ammo2_type < m_mag->ammo_types2.size());
 
-    return GetAmmoCount_forType(m_ammoTypes2[ammo2_type]);
+    return GetAmmoCount_forType(m_mag->ammo_types2[ammo2_type]);
 }

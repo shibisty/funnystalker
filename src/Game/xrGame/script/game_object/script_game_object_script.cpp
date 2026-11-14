@@ -17,6 +17,7 @@ extern luabind::class_<CScriptGameObject>& script_register_game_object1(luabind:
 extern luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_<CScriptGameObject>&);
 extern luabind::class_<CScriptGameObject>& script_register_game_object_trader(luabind::class_<CScriptGameObject>&);
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CScriptGameObject) // net1257
 void CScriptGameObject::script_register(lua_State* luaState)
 {
     using namespace luabind;

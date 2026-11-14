@@ -1,7 +1,8 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "control_combase.h"
 
-class CControlDirectionBase : public CControl_ComBase
+class XRGAMEPLAY_API CControlDirectionBase : public CControl_ComBase
 {
     typedef CControl_ComBase inherited;
 

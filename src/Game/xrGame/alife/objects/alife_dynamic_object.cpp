@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer_Objects_ALife.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_schedule_registry.h"
@@ -39,7 +40,7 @@ void CSE_ALifeDynamicObject::on_register()
 
 void CSE_ALifeDynamicObject::on_before_register() {}
 
-alife_object_unregister_notify g_alife_on_object_unregister = nullptr;
+XRGAMEPLAY_DATA alife_object_unregister_notify g_alife_on_object_unregister = nullptr;
 
 void CSE_ALifeDynamicObject::on_unregister()
 {

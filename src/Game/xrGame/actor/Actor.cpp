@@ -1,6 +1,8 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/frame_census.h" // net224
 #include "mp/core/role.h" // net187
+#include "player_profile.h" // net1276
 #include "mp/server/talk.h" // net162, net190
 #include "xrGame.h" // Fun Mod: без урона от падения
 #include "Actor_Flags.h"
@@ -101,16 +103,7 @@ extern int g_first_person_death;
 string32 ACTOR_DEFS::g_quick_use_slots[4] = {};
 // skeleton
 
-Flags32 psActorFlags =
-{
-    AF_GODMODE_RT |
-    AF_AUTOPICKUP |
-    AF_RUN_BACKWARD |
-    AF_IMPORTANT_SAVE |
-    AF_MULTI_ITEM_PICKUP |
-    AF_USE_TRACERS
-    // net451: AF_FIRST_PERSON_BODY (g_actor_body) - выключено по умолчанию: срез у пояса виден при повороте камеры
-};
+extern XRGAMEPLAY_DATA Flags32 psActorFlags; // net1246 (G1b.11): определение - objects/base/player.cpp (механизм)
 float g_actor_body_shift = 0.1f; // net451
 int g_actor_body_show = 55; // net462: % тела снизу (55 - ноги и таз, корпус над тазом скрыт)
 float g_actor_body_upright = 1.f; // net462
@@ -1149,14 +1142,15 @@ static float actor_hearing_protection(CActor& actor)
 {
     float open = 1.f;
     if (const CCustomOutfit* outfit = actor.GetOutfit())
-        open *= 1.f - std::clamp(outfit->m_hearing_protection, 0.f, 1.f);
+        open *= 1.f - std::clamp(outfit->m_out->hearing_protection, 0.f, 1.f);
     if (const CHelmet* helmet = smart_cast<CHelmet*>(actor.inventory().ItemFromSlot(HELMET_SLOT)))
-        open *= 1.f - std::clamp(helmet->m_hearing_protection, 0.f, 1.f);
+        open *= 1.f - std::clamp(helmet->m_hlm->hearing_protection, 0.f, 1.f);
     return 1.f - open;
 }
 
 void CActor::UpdateCL()
 {
+    player_profile::tick(*this); // net1276 (GS1): отложенная сверка профиля после загрузки
     if (GEnv.Sound && Level().CurrentViewEntity() == this) // net221
         GEnv.Sound->set_hearing_protection(actor_hearing_protection(*this));
     if (const std::optional<mp::ServerAuthority> server = mp::as_server()) // net187
@@ -1804,9 +1798,9 @@ void CActor::renderable_Render(u32 context_id, IRenderable* root)
         Visual()->getVisData().hom_frame = Device.dwFrame;
         // net555: оружие в руках и вложения - с тем же сдвигом, что тело (их тень - у тени рук, а не впереди)
         const Fvector shift = Fvector().sub(fp.c, XFORM().c);
-        CGameObject::render_shift = &shift;
+        CGameObject::render_shift() = &shift; // net1257
         CInventoryOwner::renderable_Render(context_id, root);
-        CGameObject::render_shift = nullptr;
+        CGameObject::render_shift() = nullptr;
         return;
     }
     inherited::renderable_Render(context_id, root);
@@ -2188,29 +2182,29 @@ void CActor::UpdateArtefactsOnBeltAndOutfit()
         if (artefact)
         {
             const float art_cond = artefact->GetCondition();
-            conditions().ChangeBleeding((artefact->m_fBleedingRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeHealth((artefact->m_fHealthRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangePower((artefact->m_fPowerRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeSatiety((artefact->m_fSatietyRestoreSpeed * art_cond) * f_update_time);
-            if (artefact->m_fRadiationRestoreSpeed * art_cond > 0.0f)
+            conditions().ChangeBleeding((artefact->m_art->restore.bleeding * art_cond) * f_update_time);
+            conditions().ChangeHealth((artefact->m_art->restore.health * art_cond) * f_update_time);
+            conditions().ChangePower((artefact->m_art->restore.power * art_cond) * f_update_time);
+            conditions().ChangeSatiety((artefact->m_art->restore.satiety * art_cond) * f_update_time);
+            if (artefact->m_art->restore.radiation * art_cond > 0.0f)
             {
-                float val = (artefact->m_fRadiationRestoreSpeed * art_cond) - conditions().GetBoostRadiationImmunity();
+                float val = (artefact->m_art->restore.radiation * art_cond) - conditions().GetBoostRadiationImmunity();
                 clamp(val, 0.0f, val);
                 conditions().ChangeRadiation(val * f_update_time);
             }
             else
-                conditions().ChangeRadiation((artefact->m_fRadiationRestoreSpeed * art_cond) * f_update_time);
+                conditions().ChangeRadiation((artefact->m_art->restore.radiation * art_cond) * f_update_time);
         }
     }
 
     CCustomOutfit* outfit = GetOutfit();
     if (outfit)
     {
-        conditions().ChangeBleeding(outfit->m_fBleedingRestoreSpeed * f_update_time);
-        conditions().ChangeHealth(outfit->m_fHealthRestoreSpeed * f_update_time);
-        conditions().ChangePower(outfit->m_fPowerRestoreSpeed * f_update_time);
-        conditions().ChangeSatiety(outfit->m_fSatietyRestoreSpeed * f_update_time);
-        conditions().ChangeRadiation(outfit->m_fRadiationRestoreSpeed * f_update_time);
+        conditions().ChangeBleeding(outfit->m_out->restore.bleeding * f_update_time);
+        conditions().ChangeHealth(outfit->m_out->restore.health * f_update_time);
+        conditions().ChangePower(outfit->m_out->restore.power * f_update_time);
+        conditions().ChangeSatiety(outfit->m_out->restore.satiety * f_update_time);
+        conditions().ChangeRadiation(outfit->m_out->restore.radiation * f_update_time);
     }
     else
     {
@@ -2401,12 +2395,12 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fHealthRestoreSpeed * artefact->GetCondition();
+                res += artefact->m_art->restore.health * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
         if (outfit)
-            res += outfit->m_fHealthRestoreSpeed;
+            res += outfit->m_out->restore.health;
 
         break;
     }
@@ -2416,12 +2410,12 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fRadiationRestoreSpeed * artefact->GetCondition();
+                res += artefact->m_art->restore.radiation * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
         if (outfit)
-            res += outfit->m_fRadiationRestoreSpeed;
+            res += outfit->m_out->restore.radiation;
 
         break;
     }
@@ -2433,12 +2427,12 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fSatietyRestoreSpeed * artefact->GetCondition();
+                res += artefact->m_art->restore.satiety * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
         if (outfit)
-            res += outfit->m_fSatietyRestoreSpeed;
+            res += outfit->m_out->restore.satiety;
 
         break;
     }
@@ -2450,14 +2444,14 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fPowerRestoreSpeed * artefact->GetCondition();
+                res += artefact->m_art->restore.power * artefact->GetCondition();
         }
         auto outfit = GetOutfit();
         if (outfit)
         {
-            res += outfit->m_fPowerRestoreSpeed;
-            VERIFY(outfit->m_fPowerLoss != 0.0f);
-            res /= outfit->m_fPowerLoss;
+            res += outfit->m_out->restore.power;
+            VERIFY(outfit->m_out->power_loss != 0.0f);
+            res /= outfit->m_out->power_loss;
         }
         else
             res /= 0.5f;
@@ -2472,12 +2466,12 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fBleedingRestoreSpeed * artefact->GetCondition();
+                res += artefact->m_art->restore.bleeding * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
         if (outfit)
-            res += outfit->m_fBleedingRestoreSpeed;
+            res += outfit->m_out->restore.bleeding;
 
         break;
     }

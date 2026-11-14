@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class CScriptRTokenList
+class XRGAMEPLAY_API CScriptRTokenList
 {
 public:
     typedef xr_vector<shared_str> RTOKEN_LIST;

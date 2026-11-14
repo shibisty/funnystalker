@@ -17,5 +17,5 @@ public:
     pcstr GetDebugType() override { return "CUISleepStatic"; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIStatic);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CUIStatic); // net1257: узел - в .cpp с script_register (домен)
 };

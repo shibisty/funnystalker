@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "ai_stalker.h"
 #include "inventory/inventory_item.h"
 #include "ai/memory/memory_manager.h"
@@ -17,7 +18,7 @@
 
 #ifdef DEBUG
 #include "debug/ai/ai_debug.h"
-extern Flags32 psAI_Flags;
+extern XRGAMEPLAY_DATA Flags32 psAI_Flags;
 #endif // DEBUG
 
 bool CAI_Stalker::feel_vision_isRelevant(IGameObject* O)

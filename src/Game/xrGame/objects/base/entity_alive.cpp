@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "entity_alive.h"
 #include "inventory/InventoryOwner.h"
 #include "inventory/Inventory.h"
@@ -814,7 +815,7 @@ void CEntityAlive::fill_hit_bone_surface_areas() const
     std::sort(m_hit_bone_surface_areas.begin(), m_hit_bone_surface_areas.end(), sort_surface_area_predicate());
 }
 
-BOOL g_ai_use_old_vision = 0;
+XRGAMEPLAY_DATA BOOL g_ai_use_old_vision = 0;
 
 Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
 {

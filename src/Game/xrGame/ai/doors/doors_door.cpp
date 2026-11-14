@@ -5,6 +5,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "doors_door.h"
 #include "objects/base/GameObject.h" // net1224
 #include "Engine/xrEngine/script/script_callback_ex.h"
@@ -117,7 +118,7 @@ bool door::is_blocked(door_state const state) const
 }
 
 #ifdef DEBUG
-extern BOOL g_debug_doors;
+extern XRGAMEPLAY_DATA BOOL g_debug_doors;
 #endif // #ifdef DEBUG
 
 void door::lock()

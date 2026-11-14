@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_monster_brain.h"
 
 class CALifeHumanObjectHandler;
 class CSE_ALifeHumanAbstract;
 
-class CALifeHumanBrain : public CALifeMonsterBrain
+class XRGAMEPLAY_API CALifeHumanBrain : public CALifeMonsterBrain
 {
 private:
     typedef CALifeMonsterBrain inherited;

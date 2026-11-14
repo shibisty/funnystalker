@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "step_manager_defs.h"
 
 class CEntityAlive;
 class CBlend;
 struct SGameMtlPair;
-class CStepManager
+class XRGAMEPLAY_API CStepManager
 {
     u8 m_legs_count;
 

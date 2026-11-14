@@ -1,6 +1,8 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "HudItem.h"
 #include "objects/base/component.h" // net1227
+#include "objects/base/component_adapters.h" // net1235
 #include "inventory/physic_item.h"
 #include "objects/base/player.h" // net1211: игрок без CActor
 #include "objects/base/entity.h"
@@ -18,7 +20,7 @@
 
 CHudItem::CHudItem()
 {
-    m_animation_slot = u32(-1);
+    m_hud_data->animation_slot = u32(-1);
     RenderHud(TRUE);
     EnableHudInertion(TRUE);
     AllowHudInertion(TRUE);
@@ -39,15 +41,31 @@ IFactoryObject* CHudItem::_construct()
 }
 
 CHudItem::~CHudItem() {}
+
+void CHudItem::bind_hud_component(gameplay::hud_item_component* c) // net1235
+{
+    c->data() = *m_hud_data;
+    m_hud_data = &c->data();
+}
 void CHudItem::Load(cpcstr section)
 {
     //загрузить hud, если он нужен
-    hud_sect = pSettings->read_if_exists<pcstr>(section, "hud", nullptr);
+    gameplay::hud_item_data& d = *m_hud_data;
+    d.hud_sect = pSettings->read_if_exists<pcstr>(section, "hud", nullptr);
 
-    if (m_animation_slot != u32(-1)) // if it has default hardcoded slot, then don't crash
-        pSettings->read_if_exists(m_animation_slot, section, "animation_slot");
+    if (d.animation_slot != u32(-1)) // if it has default hardcoded slot, then don't crash
+        pSettings->read_if_exists(d.animation_slot, section, "animation_slot");
     else // if it doesn't, then crash if line is missing from config
-        m_animation_slot = pSettings->r_u32(section, "animation_slot");
+        d.animation_slot = pSettings->r_u32(section, "animation_slot");
+
+    // net1235 (G2.12): блюпринт меняет HUD данными - hud_item.hud, hud_item.animation_slot
+    if (const gameplay::component_list* list = m_object ? m_object->components() : nullptr; list && list->blueprint().size())
+    {
+        const shared_str& bp = list->blueprint();
+        if (pcstr h = pSettings->read_if_exists<pcstr>(bp, "hud_item.hud", nullptr))
+            d.hud_sect = h;
+        d.animation_slot = pSettings->read_if_exists<u32>(bp, "hud_item.animation_slot", d.animation_slot);
+    }
 
     m_sounds.LoadSound(section, "snd_bore", "sndBore", true);
 }
@@ -161,7 +179,7 @@ void CHudItem::OnAnimationEnd(u32 state)
     {
         actor->callback(GameObject::eActorHudAnimationEnd)(
             smart_cast<CGameObject*>(this)->lua_game_object(),
-            hud_sect.c_str(), m_current_motion.c_str(), state, animation_slot());
+            HudSection().c_str(), m_current_motion.c_str(), state, animation_slot());
     }
     switch (state)
     {
@@ -243,7 +261,7 @@ void CHudItem::OnH_A_Chield()
     // только у владельцев инвентаря (сталкеры, торговцы), не в ящиках и тайниках
     IGameObject* parent = object().H_Parent();
     if (parent && !parent->cast_actor() && smart_cast<CInventoryOwner*>(parent))
-        hud_precache_request(hud_sect);
+        hud_precache_request(HudSection());
 }
 void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
 void CHudItem::OnH_B_Independent(bool just_before_destroy)
@@ -291,7 +309,7 @@ void CHudItem::on_a_hud_attach()
     }
 }
 
-extern int g_hud_fast_switch; // net258, player_hud.cpp
+extern XRGAMEPLAY_DATA int g_hud_fast_switch; // net258, player_hud.cpp
 
 // net258: актёр переключается на другой слот - убираемое оружие исчезает сразу, как в
 // CS2 (конец анимации убирания - на следующем кадре, eHidden идёт обычным путём)

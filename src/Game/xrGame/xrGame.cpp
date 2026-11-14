@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrGame.h"
 #include "objects/base/visual_rebind.h"
 
@@ -1265,7 +1266,7 @@ bool __cdecl xrGameNpcGetHealth(u32 id, float* out)
 
 // Пересборка всего, что привязано к скелету, после подмены визуала.
 // Объявление и объяснение - в visual_rebind.h.
-void rebind_after_visual_change(CGameObject* object)
+void rebind_after_visual_change_domain(CGameObject* object) // net1246 (G1b.12): механизм зовёт rebind_after_visual_change
 {
     if (!object || !object->Visual())
         return;
@@ -3782,7 +3783,7 @@ void __cdecl xrGameSdkPanel(bool on)
 
 void CCC_RegisterCommands();
 
-extern float g_fTimeFactor;
+extern XRGAMEPLAY_DATA float g_fTimeFactor;
 
 extern "C"
 {

@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Game/xrAICore/Navigation/graph_engine_space.h"
 
-class CPropertyStorage
+class XRGAMEPLAY_API CPropertyStorage
 {
 public:
     typedef GraphEngineSpace::_solver_condition_type _condition_type;

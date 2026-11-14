@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "effects/ParticlesObject.h"
 #include "Engine/xrEngine/materials/GameMtlLib.h"
 #include "level/Level.h"
@@ -372,5 +373,5 @@ void CharacterObjectImpact(IPhysicsShellHolder* character, IPhysicsShellHolder* 
     ea->Hit(&hit);
 }
 
-ContactCallbackFun* ContactShotMark = &TContactShotMark<EffectPars>;
+XRGAMEPLAY_DATA ContactCallbackFun* ContactShotMark = &TContactShotMark<EffectPars>;
 ContactCallbackFun* CharacterContactShotMark = &TContactShotMark<CharacterEffectPars>;

@@ -5,15 +5,17 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "alife_space.h"
+#include "weapon_data.h" // net1259
 #include "Engine/xrEngine/Render.h"
 
 class CCartridge;
 class CParticlesObject;
 class IRender_Sector;
 
-extern const Fvector zero_vel;
+extern XRGAMEPLAY_DATA const Fvector zero_vel;
 
 #define WEAPON_MATERIAL_NAME "objects" DELIMITER "bullet"
 
@@ -31,10 +33,11 @@ protected:
     Fvector m_vCurrentShootDir{};
     Fvector m_vCurrentShootPos{};
 
-private:
-    float m_air_resistance_factor;
-
 protected:
+    // net1259 (G3.4): параметры выстрела - через указатель: своя копия или данные компонента `weapon` (CWeapon)
+    gameplay::fire_data m_fire_unbound;
+    gameplay::fire_data* m_fire{&m_fire_unbound};
+
     // ID персонажа который иницировал действие
     u16 m_iCurrentParentID{ 0xFFFF };
 
@@ -46,8 +49,8 @@ protected:
     virtual bool SendHitAllowed(IGameObject* pUser);
     virtual void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
         u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum = 0);
-    void SetBulletSpeed(float new_speed) { m_fStartBulletSpeed = new_speed; }
-    float GetBulletSpeed() { return m_fStartBulletSpeed; }
+    void SetBulletSpeed(float new_speed) { m_fire->bullet_speed = new_speed; }
+    float GetBulletSpeed() { return m_fire->bullet_speed; }
     virtual void FireStart();
     virtual void FireEnd();
 
@@ -59,20 +62,9 @@ protected:
     // Weapon fires now
     bool bWorking{};
 
-    float fOneShotTime{};
-    float fModeShotTime;
     bool bCycleDown;
-    Fvector4 fvHitPower{};
-    Fvector4 fvHitPowerCritical{};
-    float fHitImpulse;
-
-    //скорость вылета пули из ствола
-    float m_fStartBulletSpeed;
-    //максимальное расстояние стрельбы
-    float fireDistance;
-
-    //рассеивание во время стрельбы
-    float fireDispersionBase;
+    // net1259: fOneShotTime, fModeShotTime, fvHitPower(Critical), fHitImpulse, m_fStartBulletSpeed, fireDistance,
+    // fireDispersionBase, m_air_resistance_factor - в gameplay::fire_data (m_fire->...)
 
     //счетчик времени, затрачиваемого на выстрел
     float fShotTimeCounter{};

@@ -106,7 +106,7 @@ static bool phrase_still_valid(CActor& actor, CInventoryOwner* partner, const SS
 static bool build_options(CActor& actor, SSession& s, CInventoryOwner* partner, xr_vector<SAnswer>& answers, xr_vector<SOption>& options, bool recheck = false)
 {
     CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
+    CPhraseDialogManager* other = phrase_dialog_manager(partner);
     for (int guard = 0; guard < 16; ++guard)
     {
         options.clear();
@@ -154,7 +154,7 @@ void start(const ServerAuthority& server, CActor& actor, CInventoryOwner* partne
     s_sink = &answers;
     // Зеркало CUITalkWnd::InitOthersStartDialog: собеседник начинает сам.
     CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
+    CPhraseDialogManager* other = phrase_dialog_manager(partner);
     other->UpdateAvailableDialogs(our);
     if (!other->AvailableDialogs().empty())
     {
@@ -187,7 +187,7 @@ void select(const ServerAuthority& server, CActor& actor, pcstr value)
         return;
     }
     CPhraseDialogManager* our = smart_cast<CPhraseDialogManager*>(&actor);
-    CPhraseDialogManager* other = smart_cast<CPhraseDialogManager*>(partner);
+    CPhraseDialogManager* other = phrase_dialog_manager(partner);
     const shared_str id = value;
 
     xr_vector<SAnswer> answers;

@@ -131,10 +131,7 @@ void CAI_Stalker::DropItemSendMessage(IGameObject* O)
     u_EventSend(P);
 }
 
-void CAI_Stalker::UpdateAvailableDialogs(CPhraseDialogManager* partner)
-{
-    CAI_PhraseDialogManager::UpdateAvailableDialogs(partner);
-}
+// UpdateAvailableDialogs - // net1250 (G1b.18): был сквозной вызов базы; разговор теперь компонент
 
 void CAI_Stalker::feel_touch_new(IGameObject* O)
 {

@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "controller_animation.h"
-#include "controller.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "ai/movement/detail_path_manager.h"
 #include "level/Level.h"
 #include "ai/monsters/control_direction_base.h"
@@ -12,7 +12,7 @@ const float _pmt_psy_attack_time = 0.5f;
 
 void CControllerAnimation::reinit()
 {
-    m_controller = smart_cast<CController*>(m_object);
+    m_controller = smart_cast<CGenericMonster*>(m_object);
 
     load();
     inherited::reinit();
@@ -86,7 +86,7 @@ void CControllerAnimation::update_frame()
     inherited::update_frame();
     return;
 
-    // if (m_controller->m_mental_state == CController::eStateIdle) {
+    // if (m_controller->m_mental_state == CGenericMonster::eStateIdle) {
     //	inherited::update_frame();
     //	return;
     //}
@@ -379,7 +379,7 @@ void CControllerAnimation::set_path_params()
 
 void CControllerAnimation::on_switch_controller()
 {
-    if (m_controller->m_mental_state == CController::eStateDanger)
+    if (m_controller->m_mental_state == CGenericMonster::eStateDanger)
     {
         m_wait_torso_anim_end = false;
         set_body_state(eTorsoIdle, eLegsTypeStand);

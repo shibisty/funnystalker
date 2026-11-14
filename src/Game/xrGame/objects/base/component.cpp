@@ -1,8 +1,10 @@
 // net1226 (G2.1): реестр компонентов и список компонентов объекта.
 #include "StdAfx.h"
 #include "component.h"
+#include "bp_check.h" // net1301
 #include "GameObject.h"
 #include "Core/xrCore/net_utils.h"
+#include "Core/xrCore/frame_census.h" // net1240 (G2.19): цена компонентов в кадре
 
 namespace gameplay
 {
@@ -82,12 +84,18 @@ void component_list::spawn(CGameObject& owner)
 {
     for (IComponent* c : m_items)
         c->on_spawn(owner);
+    bp_check::schedule(owner); // net1301: сверка блюпринта с полями - через несколько кадров
 }
 
 void component_list::update(CGameObject& owner)
 {
+    if (m_update.empty())
+        return;
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0; // net1240
     for (IComponent* c : m_update)
         c->on_update(owner);
+    if (frame_census::enabled())
+        frame_census::add_time("components", "update", frame_census::now_ns() - t0);
 }
 
 void component_list::destroy(CGameObject& owner)
@@ -106,8 +114,11 @@ IComponent* component_list::find(pcstr name) const
 // net1227 (G2.3/G2.4) ---------------------------------------------------------------------------------------------
 void component_list::dispatch(CGameObject& owner, const component_event& e)
 {
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0; // net1240: события (Lua-хуки - основная цена)
     for (IComponent* c : m_items)
         c->on_event(owner, e);
+    if (frame_census::enabled())
+        frame_census::add_time("components", "event", frame_census::now_ns() - t0);
 }
 
 bool component_list::save_relevant() const

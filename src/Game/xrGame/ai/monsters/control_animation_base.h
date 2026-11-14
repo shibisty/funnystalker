@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "control_combase.h"
 #include "ai_monster_defs.h"
@@ -11,7 +12,7 @@ struct SEventVelocityBounce : public ControlCom::IEventData
 };
 
 //////////////////////////////////////////////////////////////////////////
-class CControlAnimationBase : public CControl_ComBase
+class XRGAMEPLAY_API CControlAnimationBase : public CControl_ComBase
 {
     typedef CControl_ComBase inherited;
 

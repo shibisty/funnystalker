@@ -5,8 +5,8 @@
 #include "PHDestroyable.h"
 #include "objects/base/hit_immunity.h"
 #include "ai/components/damage_manager.h"
-#include "DestroyablePhysicsObject.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CPhysicObject, CGameObject) // net1257
 void CPhysicObject::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -23,9 +23,6 @@ void CPhysicObject::script_register(lua_State* luaState)
             .def("play_bones_sound", &CPhysicObject::play_bones_sound)
             .def("stop_bones_sound", &CPhysicObject::stop_bones_sound)
             .def("set_door_ignore_dynamics", &CPhysicObject::set_door_ignore_dynamics)
-            .def("unset_door_ignore_dynamics", &CPhysicObject::unset_door_ignore_dynamics),
-
-        class_<CDestroyablePhysicsObject, CPhysicObject>("CDestroyablePhysicsObject")
-            .def(constructor<>())
+            .def("unset_door_ignore_dynamics", &CPhysicObject::unset_door_ignore_dynamics)
     ];
 }

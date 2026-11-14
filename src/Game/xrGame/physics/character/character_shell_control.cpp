@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "character_shell_control.h"
 
@@ -12,7 +13,7 @@
 #include "objects/base/zone_api.h" // net1217
 
 #ifdef DEBUG
-extern BOOL death_anim_debug;
+extern XRGAMEPLAY_DATA BOOL death_anim_debug;
 #endif // DEBUG
 
 void character_shell_control::Load(LPCSTR section)

@@ -1,7 +1,8 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "controller_psy_hit.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "controller.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -41,7 +42,7 @@ void CControllerPsyHit::reinit()
 bool CControllerPsyHit::tube_ready() const
 {
     u32 tube_condition_min_delay = 5000;
-    if (CController* controller = smart_cast<CController*>(m_object))
+    if (CGenericMonster* controller = smart_cast<CGenericMonster*>(m_object))
         tube_condition_min_delay = controller->m_tube_condition_min_delay;
 
     return m_time_last_tube + tube_condition_min_delay < time();
@@ -164,7 +165,7 @@ bool check_actor_visibility(const Fvector trace_from, const Fvector trace_to, IG
 
 } // namespace detail
 
-extern CActor* g_actor;
+extern XRGAMEPLAY_DATA CActor* g_actor;
 
 bool CControllerPsyHit::see_enemy()
 {
@@ -220,10 +221,10 @@ void CControllerPsyHit::death_glide_start()
 
     HUD().SetRenderable(false);
 
-    if (CController* controller = smart_cast<CController*>(m_object))
+    if (CGenericMonster* controller = smart_cast<CGenericMonster*>(m_object))
     {
-        controller->CControlledActor::install();
-        controller->CControlledActor::dont_need_turn();
+        controller->m_ctrl_actor.install();
+        controller->m_ctrl_actor.dont_need_turn();
     }
 
     // Start effector
@@ -250,7 +251,7 @@ void CControllerPsyHit::death_glide_start()
     Actor()->Cameras().AddCamEffector(xr_new<CControllerPsyHitCamEffector>(eCEControllerPsyHit, src_pos, target_pos,
         m_man->animation().motion_time(m_stage[1], m_object->Visual()), base_fov, dest_fov));
 
-    smart_cast<CController*>(m_object)->draw_fire_particles();
+    smart_cast<CGenericMonster*>(m_object)->draw_fire_particles();
 
     dir.sub(src_pos, target_pos);
     dir.normalize();
@@ -281,7 +282,7 @@ void CControllerPsyHit::death_glide_start()
 
 void CControllerPsyHit::death_glide_end()
 {
-    CController* monster = smart_cast<CController*>(m_object);
+    CGenericMonster* monster = smart_cast<CGenericMonster*>(m_object);
     monster->draw_fire_particles();
 
     monster->m_sound_tube_hit_left.play_at_pos(Actor(), Fvector().set(-1.f, 0.f, 1.f), sm_2D);
@@ -296,7 +297,7 @@ void CControllerPsyHit::death_glide_end()
 void CControllerPsyHit::update_frame()
 {
     // if (m_sound_state == eStart) {
-    //	CController *monster = smart_cast<CController *>(m_object);
+    //	CGenericMonster *monster = smart_cast<CGenericMonster *>(m_object);
     //	if (!monster->m_sound_tube_start._feedback()) {
     //		m_sound_state = ePull;
     //		monster->m_sound_tube_pull.play_at_pos(Actor(), Fvector().set(0.f, 0.f, 0.f), sm_2D);
@@ -306,7 +307,7 @@ void CControllerPsyHit::update_frame()
 
 void CControllerPsyHit::set_sound_state(ESoundState state)
 {
-    CController* monster = smart_cast<CController*>(m_object);
+    CGenericMonster* monster = smart_cast<CGenericMonster*>(m_object);
     if (state == ePrepare)
     {
         monster->m_sound_tube_prepare.play_at_pos(Actor(), Fvector().set(0.f, 0.f, 0.f), sm_2D);
@@ -344,7 +345,7 @@ void CControllerPsyHit::set_sound_state(ESoundState state)
 
 void CControllerPsyHit::hit()
 {
-    // CController *monster	= smart_cast<CController *>(m_object);
+    // CGenericMonster *monster	= smart_cast<CGenericMonster *>(m_object);
 
     set_sound_state(eHit);
     // m_object->Hit_Psy		(Actor(), monster->m_tube_damage);
@@ -354,9 +355,9 @@ void CControllerPsyHit::stop()
 {
     HUD().SetRenderable(true);
 
-    if (CController* controller = smart_cast<CController*>(m_object))
-        if (controller->CControlledActor::is_controlling())
-            controller->CControlledActor::release();
+    if (CGenericMonster* controller = smart_cast<CGenericMonster*>(m_object))
+        if (controller->m_ctrl_actor.is_controlling())
+            controller->m_ctrl_actor.release();
 
     // Stop camera effector
     CEffectorCam* ce = Actor()->Cameras().GetCamEffector(eCEControllerPsyHit);

@@ -13,7 +13,7 @@ extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,
     GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent);
 
-void CObjectFactory::init_spawn_data()
+void CObjectFactory::init_spawn_data_domain() // net1248 (G1b.15)
 {
     using namespace xray;
 
@@ -160,7 +160,7 @@ static void print_sim_squad_scripted(const CInifile::Sect* section)
     });
 }
 
-void CObjectFactory::on_tool_frame()
+void CObjectFactory::on_tool_frame_domain() // net1248 (G1b.15)
 {
     using namespace xray;
 

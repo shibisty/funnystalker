@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/Random.hpp"
 #include "alife_space.h"
@@ -39,7 +40,7 @@ class Manager;
 }
 } // namespace upgrade, inventory
 
-class CALifeSimulatorBase : public IPureDestroyableObject
+class XRGAMEPLAY_API CALifeSimulatorBase : public IPureDestroyableObject
 {
 protected:
     IPureServer* m_server;

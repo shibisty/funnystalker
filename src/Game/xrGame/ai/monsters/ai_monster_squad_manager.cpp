@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "ai_monster_squad_manager.h"
 #include "ai_monster_squad.h"
 #include "objects/base/Entity.h"
@@ -6,7 +7,7 @@
 //////////////////////////////////////////////////////////////////////////
 // SQUAD MANAGER Implementation
 //////////////////////////////////////////////////////////////////////////
-CMonsterSquadManager* g_monster_squad = 0;
+XRGAMEPLAY_DATA CMonsterSquadManager* g_monster_squad = 0;
 
 CMonsterSquadManager::CMonsterSquadManager() {}
 CMonsterSquadManager::~CMonsterSquadManager()

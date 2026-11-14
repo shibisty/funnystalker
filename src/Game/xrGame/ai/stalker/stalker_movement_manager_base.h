@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED
 
@@ -27,7 +28,7 @@ class CAI_Stalker;
 class CStalkerVelocityCollection;
 class CGameObject;
 
-class stalker_movement_manager_base : public CMovementManager
+class XRGAMEPLAY_API stalker_movement_manager_base : public CMovementManager
 {
 private:
     typedef CMovementManager inherited;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai/monsters/common/CustomMonster.h"
 #include "ai/monsters/monster_enemy_memory.h"
@@ -51,7 +52,7 @@ class text_tree;
 
 class anti_aim_ability;
 
-class CBaseMonster : public CCustomMonster, public CStepManager, public CInventoryOwner
+class XRGAMEPLAY_API CBaseMonster : public CCustomMonster, public CStepManager, public CInventoryOwner
 {
 protected:
     using inherited = CCustomMonster;
@@ -623,6 +624,16 @@ Type CBaseMonster::override_if_debug(pcstr var_name, Type value)
 #else // DEBUG
     return value;
 #endif // DEBUG
+}
+
+// net1344 (G5.1): «контролируемый» монстр. У монстра-вида (CGenericMonster) это составная часть - m_controlled, а не
+// база класса, поэтому smart_cast<CControlledEntityBase*> его не находит; у остальных m_controlled ставит Load тем же
+// smart_cast. Все места, где искали «контролируемого», идут через эту функцию
+template <typename T>
+inline CControlledEntityBase* controlled_entity_of(T* object)
+{
+    CBaseMonster* monster = object ? smart_cast<CBaseMonster*>(object) : nullptr;
+    return monster ? monster->m_controlled : nullptr;
 }
 
 #include "base_monster_inline.h"

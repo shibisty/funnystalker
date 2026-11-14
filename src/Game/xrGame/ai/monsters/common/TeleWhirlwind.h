@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef TELE_WHIRLWIND
 #define TELE_WHIRLWIND
 #include "ai/monsters/telekinesis.h"
@@ -29,7 +30,7 @@ public:
     virtual bool destroy_object(const Fvector dir, float val);
 };
 
-class CTeleWhirlwind : public CTelekinesis
+class XRGAMEPLAY_API CTeleWhirlwind : public CTelekinesis
 {
     typedef CTelekinesis inherited;
     Fvector m_center;

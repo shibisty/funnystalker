@@ -95,7 +95,7 @@ void CWeaponStatMgun::UpdateFire()
     if (fShotTimeCounter <= 0)
     {
         OnShot();
-        fShotTimeCounter += fOneShotTime;
+        fShotTimeCounter += m_fire->one_shot_time;
     }
     else
     {
@@ -108,7 +108,7 @@ void CWeaponStatMgun::OnShot()
 {
     VERIFY(Owner());
 
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), SendHitAllowed(Owner()), ::Random.randI(0,30));
+    FireBullet(m_fire_pos, m_fire_dir, m_fire->dispersion_base, *m_Ammo, Owner()->ID(), ID(), SendHitAllowed(Owner()), ::Random.randI(0,30));
 
     StartShotParticles();
 
@@ -123,8 +123,8 @@ void CWeaponStatMgun::OnShot()
     m_sounds.PlaySound("sndShot", m_fire_pos, Owner(), b_hud_mode);
 
     AddShotEffector();
-    m_dAngle.set(::Random.randF(-fireDispersionBase, fireDispersionBase),
-        ::Random.randF(-fireDispersionBase, fireDispersionBase));
+    m_dAngle.set(::Random.randF(-m_fire->dispersion_base, m_fire->dispersion_base),
+        ::Random.randF(-m_fire->dispersion_base, m_fire->dispersion_base));
 }
 
 void CWeaponStatMgun::AddShotEffector()

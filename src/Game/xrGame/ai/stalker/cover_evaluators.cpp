@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "cover_evaluators.h"
 #include "ai/cover/cover_point.h"
 #include "ai/ai_space.h"
@@ -19,7 +20,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 
-float g_smart_cover_factor = 1.f;
+XRGAMEPLAY_DATA float g_smart_cover_factor = 1.f;
 
 CCoverEvaluatorBase::CCoverEvaluatorBase(CRestrictedObject* object)
     : m_best_loophole_value(0), m_loophole(nullptr), m_can_use_smart_covers(false)

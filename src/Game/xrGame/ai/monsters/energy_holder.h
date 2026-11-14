@@ -1,6 +1,7 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class CEnergyHolder
+class XRGAMEPLAY_API CEnergyHolder
 {
     // энергия
     float m_value; // текущее значение энергии

@@ -59,3 +59,17 @@ void CHitImmunity::AddImmunities(const char* imm_sect, const CInifile* ini, bool
         m_HitImmunityKoefs[hit_type] += immunity;
     }
 }
+
+// net1269 (G4.3): поля блюпринта (`<prefix><имя>`) поверх загруженного - только те, что есть
+void CHitImmunity::OverrideImmunities(const char* section, const char* prefix, const CInifile* ini)
+{
+    if (!section || !ini->section_exist(section))
+        return;
+    for (const auto& [hit_type, immunity_name, _] : hit_immunities)
+    {
+        string128 key;
+        xr_sprintf(key, "%s%s", prefix, immunity_name);
+        if (ini->line_exist(section, key))
+            m_HitImmunityKoefs[hit_type] = ini->r_float(section, key);
+    }
+}

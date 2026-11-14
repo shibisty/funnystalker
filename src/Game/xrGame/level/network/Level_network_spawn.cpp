@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer_Objects_ALife_All.h"
 #include "level/Level.h"
 #include "game/game_cl_base.h"
@@ -80,7 +81,7 @@ void CLevel::g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos)
 }
 
 #ifdef DEBUG
-extern Flags32 psAI_Flags;
+extern XRGAMEPLAY_DATA Flags32 psAI_Flags;
 extern float debug_on_frame_gather_stats_frequency;
 #include "debug/ai/ai_debug.h"
 #endif // DEBUG

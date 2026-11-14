@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "inventory_item.h"
 
 class CInventory;
@@ -29,7 +30,7 @@ private:
 
 typedef xr_vector<CInventorySlot> TISlotArr;
 
-class CInventory
+class XRGAMEPLAY_API CInventory
 {
 public:
     CInventory();

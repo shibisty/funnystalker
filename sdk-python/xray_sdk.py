@@ -44,7 +44,8 @@ class Engine:
         # net995: сборка, упавшая на одном проекте, оставляет bin без его DLL и всех, кто от него зависит
         # (xrUICore -> xrGame). Тогда CDLL падает «модуль или одна из зависимостей не найдены», лога движка ещё
         # нет - со стороны выглядело как тихое падение. Проверяем заранее и называем, чего нет.
-        required = ("xrCore.dll", "xrEngine.dll", "xrUICore.dll", "xrGame.dll", "xrSdk.dll")
+        # net1257: xrUICore.dll давно xrUI.dll; механизмы игры - отдельная xrGameplay.dll (её грузит xrGame)
+        required = ("xrCore.dll", "xrEngine.dll", "xrUI.dll", "xrGameplay.dll", "xrGame.dll", "xrSdk.dll")
         missing = [n for n in required if not (self._bin_dir / n).exists()]
         if missing:
             raise RuntimeError("no " + ", ".join(missing) + " in " + str(self._bin_dir)

@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class IKinematicsAnimated;
 class CBlend;
 class CGameObject;
-class anim_script_callback
+class XRGAMEPLAY_API anim_script_callback
 {
     bool on_end;
     bool on_begin;

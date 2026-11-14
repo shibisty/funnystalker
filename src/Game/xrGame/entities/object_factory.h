@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/editor_base.h"
 
@@ -55,7 +56,7 @@ protected:
     mutable bool m_actual;
 
 protected:
-    void register_classes();
+    XRGAMEPLAY_API void register_classes();
     IC void add(CObjectItemAbstract* item);
     IC const OBJECT_ITEM_STORAGE& clsids() const;
     IC void actualize() const;
@@ -70,24 +71,31 @@ protected:
     IC const CObjectItemAbstract* item(const CLASS_ID& clsid, bool no_assert) const;
 
 public:
-    CObjectFactory();
-    virtual ~CObjectFactory();
-    void init();
+    XRGAMEPLAY_API CObjectFactory();
+    XRGAMEPLAY_API virtual ~CObjectFactory();
+    XRGAMEPLAY_API void init();
+    // net1248 (G1b.15): тела в домене (регистратор классов, спаунер SDK) - методы *_domain; механизм зовёт их через
+    // object_factory_hooks (указатели на члены, экземпляр - objects/base/domain_hooks.cpp)
+    void register_classes_domain();
+#ifndef MASTER_GOLD
+    void on_tool_frame_domain();
+    void init_spawn_data_domain();
+#endif
 
     inline ClientObjectBaseClass* client_object(const CLASS_ID& clsid) const;
     inline ServerObjectBaseClass* server_object(const CLASS_ID& clsid, LPCSTR section) const;
     inline ServerObjectBaseClass* server_object(const CLASS_ID& clsid, LPCSTR section, bool no_assert) const;
 
     IC int script_clsid(const CLASS_ID& clsid) const;
-    void register_script() const;
-    void register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid);
-    void register_script_class(LPCSTR unknown_class, LPCSTR clsid, LPCSTR script_clsid);
-    void register_script_classes();
+    XRGAMEPLAY_API void register_script() const;
+    XRGAMEPLAY_API void register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid);
+    XRGAMEPLAY_API void register_script_class(LPCSTR unknown_class, LPCSTR clsid, LPCSTR script_clsid);
+    XRGAMEPLAY_API void register_script_classes();
 
 #ifndef MASTER_GOLD
 public:
-    void on_tool_frame() override;
-    void init_spawn_data();
+    XRGAMEPLAY_API void on_tool_frame() override;
+    XRGAMEPLAY_API void init_spawn_data();
 
 private:
     pcstr tool_name() const override { return "Spawner"; }
@@ -98,10 +106,21 @@ private:
 #endif
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_API(XRGAMEPLAY_API); // net1257: узел - в object_factory_script.cpp
 };
 
-extern CObjectFactory* g_object_factory;
+// net1248 (G1b.15)
+struct object_factory_hooks_t
+{
+    void (CObjectFactory::*register_classes)(){};
+#ifndef MASTER_GOLD
+    void (CObjectFactory::*on_tool_frame)(){};
+    void (CObjectFactory::*init_spawn_data)(){};
+#endif
+};
+extern XRGAMEPLAY_DATA object_factory_hooks_t object_factory_hooks;
+
+extern XRGAMEPLAY_DATA CObjectFactory* g_object_factory;
 
 IC const CObjectFactory& object_factory();
 

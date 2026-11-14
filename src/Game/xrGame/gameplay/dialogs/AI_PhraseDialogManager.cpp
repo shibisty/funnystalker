@@ -27,9 +27,10 @@ void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
 
 void CAI_PhraseDialogManager::AnswerPhrase(DIALOG_SHARED_PTR& phrase_dialog)
 {
-    CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(this);
+    CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(dialog_object()); // net1250 (G1b.18)
     THROW(pInvOwner);
-    CGameObject* pOthersGO = smart_cast<CGameObject*>(phrase_dialog->OurPartner(this));
+    CPhraseDialogManager* partner = phrase_dialog->OurPartner(this); // net1250 (G1b.18)
+    CGameObject* pOthersGO = partner ? partner->dialog_object() : nullptr;
     THROW(pOthersGO);
     CInventoryOwner* pOthersIO = smart_cast<CInventoryOwner*>(pOthersGO);
     THROW(pOthersIO);

@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/base/GameObject.h"
 #include "physics/PHShellCreator.h"
 #include "objects/physics/PhysicsShellHolder.h"
-class CPhysicItem : public CPhysicsShellHolder, public CPHShellSimpleCreator
+class XRGAMEPLAY_API CPhysicItem : public CPhysicsShellHolder, public CPHShellSimpleCreator
 {
     typedef CPhysicsShellHolder inherited;
 

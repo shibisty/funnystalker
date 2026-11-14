@@ -1,11 +1,12 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "effects/ActorEffector.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CMonsterEffector
 //////////////////////////////////////////////////////////////////////////
-class CMonsterEffector : public CEffectorPP
+class XRGAMEPLAY_API CMonsterEffector : public CEffectorPP
 {
     typedef CEffectorPP inherited;
 
@@ -25,7 +26,7 @@ public:
 //////////////////////////////////////////////////////////////////////////
 // CMonsterEffectorHit
 //////////////////////////////////////////////////////////////////////////
-class CMonsterEffectorHit : public CEffectorCam
+class XRGAMEPLAY_API CMonsterEffectorHit : public CEffectorCam
 {
     float total;
     float max_amp;

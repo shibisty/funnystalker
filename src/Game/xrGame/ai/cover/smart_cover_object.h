@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 #ifndef SMART_COVER_OBJECT_H_INCLUDED
 #define SMART_COVER_OBJECT_H_INCLUDED
 
@@ -17,7 +18,7 @@ namespace smart_cover
 {
 class cover;
 
-class object : public CGameObject
+class XRGAMEPLAY_API object : public CGameObject
 {
 private:
     typedef CGameObject inherited;

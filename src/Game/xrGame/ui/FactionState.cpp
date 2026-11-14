@@ -54,6 +54,7 @@ void FactionState::ResetStates()
 	}*/
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(FactionState) // net1257
 void FactionState::script_register(lua_State* luaState)
 {
     using namespace luabind;

@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Core/xrCore/common/xr_vector.h"
 #include "Core/xrCore/xr_token.h"
 
-class CScriptTokenList
+class XRGAMEPLAY_API CScriptTokenList
 {
 protected:
     // XXX: tamlin: See if it's possible to place the vector in an impl.

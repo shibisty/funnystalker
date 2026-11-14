@@ -1,23 +1,20 @@
 #include "pch_script.h"
 
-#include "MosquitoBald.h"
-#include "ZoneCampfire.h"
-#include "TorridZone.h"
+#include "CustomZone.h" // net1296: CMosquitoBald/CRadioactiveZone - поведения CCustomZone
 
-void CMosquitoBald::script_register(lua_State* luaState)
+// net1327 (G4.36): CZoneCampfire убран - костёр это CCustomZone с m_campfire; turn_on/turn_off/is_on - у CCustomZone
+// (obj:get_campfire() отдаёт зону-костёр или nil)
+IMPLEMENT_SCRIPT_REGISTER_NODE(CCustomZone, CGameObject) // net1327 (было CZoneCampfire, до net1296 - CMosquitoBald)
+void CCustomZone::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
     module(luaState)
     [
-        class_<CTorridZone, CGameObject>("CTorridZone")
-            .def(constructor<>()),
-        class_<CMosquitoBald, CGameObject>("CMosquitoBald")
-            .def(constructor<>()),
-        class_<CZoneCampfire, CGameObject>("CZoneCampfire")
+        class_<CCustomZone, CGameObject>("CCustomZone") // жарка, кислота, радиация, огненный шар, костёр - zone_kind
             .def(constructor<>())
-            .def("turn_on", &CZoneCampfire::turn_on_script)
-            .def("turn_off", &CZoneCampfire::turn_off_script)
-            .def("is_on", &CZoneCampfire::is_on)
+            .def("turn_on", &CCustomZone::turn_on_script)
+            .def("turn_off", &CCustomZone::turn_off_script)
+            .def("is_on", &CCustomZone::is_on)
     ];
 }

@@ -10,6 +10,7 @@
 
 #include "ai/crow/ai_crow.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CAI_Crow, CGameObject) // net1257
 void CAI_Crow::script_register(lua_State* luaState)
 {
     using namespace luabind;

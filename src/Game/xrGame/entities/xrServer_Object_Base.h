@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "xrServer_Objects_Abstract.h"
 #include "Core/xrCore/common/object_interfaces.h"
@@ -38,7 +39,7 @@ class CSE_ALifeItemPDA;
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
-class CPureServerObject : public IPureServerObject
+class XRGAMEPLAY_API CPureServerObject : public IPureServerObject
 {
     using inherited = IPureServerObject;
 
@@ -53,7 +54,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class CSE_Abstract : public IServerEntity, public CPureServerObject, public CScriptValueContainer
+class XRGAMEPLAY_API CSE_Abstract : public IServerEntity, public CPureServerObject, public CScriptValueContainer
 {
     using inherited1 = IServerEntity;
     using inherited2 = CPureServerObject;
@@ -118,6 +119,10 @@ public:
 
     CSE_Abstract(LPCSTR caSection);
     virtual ~CSE_Abstract();
+    // net1279 (GS4): свойства (данные уровня из all.spawn, конфиг) не хранятся в сейве мира - после загрузки сейва
+    // берутся из объекта реестра спавна (m_tSpawnID) или из нового объекта той же секции
+    virtual bool has_spawn_properties() const { return false; }
+    virtual void copy_spawn_properties(const CSE_Abstract& /*source*/) {}
     virtual void OnEvent(NET_Packet& /*tNetPacket*/, u16 /*type*/, u32 /*time*/, ClientID /*sender*/){}
 
 #ifndef MASTER_GOLD

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Core/xrCore/xr_types.h"
 #include "Core/xrCore/_matrix.h"
 #include "Core/xrCore/xrstring.h"
@@ -19,7 +20,7 @@ class CPhysicsShellHolder;
 class CInventoryItem;
 class IFactoryObject;
 
-class CAttachableItem
+class XRGAMEPLAY_API CAttachableItem
 {
 private:
     CInventoryItem* m_item;

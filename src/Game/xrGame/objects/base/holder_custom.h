@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CInventory;
 class CGameObject;
@@ -57,8 +58,8 @@ public:
     void SetEnterLocked(bool v) { m_bEnterLocked = v; }
     void SetExitLocked(bool v) { m_bExitLocked = v; }
     virtual bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) = 0;
-    virtual bool attach_Actor(CGameObject* actor);
-    virtual void detach_Actor();
+    XRGAMEPLAY_API virtual bool attach_Actor(CGameObject* actor);
+    XRGAMEPLAY_API virtual void detach_Actor();
     virtual bool allowWeapon() const = 0;
     virtual bool HUDView() const = 0;
     virtual Fvector ExitPosition() = 0;
@@ -69,5 +70,5 @@ public:
     virtual void SetParam(int id, Fvector val){};
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_API(XRGAMEPLAY_API); // net1257: узел - в holder_custom_script.cpp
 };

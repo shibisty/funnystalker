@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Car.h"
+#include "car_component.h" // net1272
 //#if 0
 
 #include "effects/ParticlesObject.h"
@@ -170,7 +171,7 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     setVisible(TRUE);
     PKinematics(Visual())->CalculateBones_Invalidate();
     PKinematics(Visual())->CalculateBones(TRUE);
-    m_fSaveMaxRPM = m_max_rpm;
+    m_fSaveMaxRPM = m_cdata->max_rpm;
     SetfHealth(co->health);
 
     if (!g_Alive())
@@ -476,7 +477,7 @@ void CCar::VisualUpdate(float fov)
                     CurrentGameUI()->UIMainIngameWnd->CarPanel().Show(true);
                     CurrentGameUI()->UIMainIngameWnd->CarPanel().SetCarHealth(GetfHealth());
                     CurrentGameUI()->UIMainIngameWnd->CarPanel().SetSpeed(lin_vel.magnitude()/1000.f*3600.f/100.f);
-                    CurrentGameUI()->UIMainIngameWnd->CarPanel().SetRPM(m_current_rpm/m_max_rpm/2.f);
+                    CurrentGameUI()->UIMainIngameWnd->CarPanel().SetRPM(m_current_rpm/m_cdata->max_rpm/2.f);
                 }
         */
     }
@@ -1079,11 +1080,11 @@ void CCar::ParseDefinitions()
 
     ///////////////////////////car properties///////////////////////////////
 
-    m_max_power = ini->r_float("car_definition", "engine_power");
-    m_max_power *= (0.8f * 1000.f);
+    m_cdata->max_power = ini->r_float("car_definition", "engine_power");
+    m_cdata->max_power *= (0.8f * 1000.f);
 
-    m_max_rpm = ini->r_float("car_definition", "max_engine_rpm");
-    m_max_rpm *= (1.f / 60.f * 2.f * M_PI);
+    m_cdata->max_rpm = ini->r_float("car_definition", "max_engine_rpm");
+    m_cdata->max_rpm *= (1.f / 60.f * 2.f * M_PI);
 
     m_min_rpm = ini->r_float("car_definition", "idling_engine_rpm");
     m_min_rpm *= (1.f / 60.f * 2.f * M_PI);
@@ -1115,7 +1116,7 @@ void CCar::ParseDefinitions()
     InitParabola();
 
     m_axle_friction = ini->r_float("car_definition", "axle_friction");
-    m_steering_speed = ini->r_float("car_definition", "steering_speed");
+    m_cdata->steering_speed = ini->r_float("car_definition", "steering_speed");
 
     if (ini->line_exist("car_definition", "break_time"))
     {
@@ -1143,10 +1144,10 @@ void CCar::ParseDefinitions()
     ///////////////////////////////sound///////////////////////////////////////////////////////
     m_car_sound->Init();
     ///////////////////////////////fuel///////////////////////////////////////////////////
-    m_fuel_tank = ini->r_float("car_definition", "fuel_tank");
-    m_fuel = m_fuel_tank;
-    m_fuel_consumption = ini->r_float("car_definition", "fuel_consumption");
-    m_fuel_consumption /= 100000.f;
+    m_cdata->fuel_tank = ini->r_float("car_definition", "fuel_tank");
+    m_fuel = m_cdata->fuel_tank;
+    m_cdata->fuel_consumption = ini->r_float("car_definition", "fuel_consumption");
+    m_cdata->fuel_consumption /= 100000.f;
     if (ini->line_exist("car_definition", "exhaust_particles"))
         m_exhaust_particles = ini->r_string("car_definition", "exhaust_particles");
     ///////////////////////////////lights///////////////////////////////////////////////////
@@ -1164,6 +1165,7 @@ void CCar::ParseDefinitions()
     }
 
     m_damage_particles.Init(this);
+    apply_car_blueprint(); // net1272 (G4.10)
 }
 
 void CCar::CreateSkeleton(CSE_Abstract* po)
@@ -1509,7 +1511,7 @@ void CCar::cb_JoltWheel(CBoneInstance* B)
 void CCar::JoltDrive(float step)
 {
     const float target = e_state_steer == right ? 1.f : (e_state_steer == left ? -1.f : 0.f);
-    const float rate = std::max(m_steering_speed, 0.1f) * 2.f * step;
+    const float rate = std::max(m_cdata->steering_speed, 0.1f) * 2.f * step;
     m_jolt_steer += std::clamp(target - m_jolt_steer, -rate, rate);
     if (!m_vehicle)
         return;
@@ -2087,17 +2089,17 @@ bool CCar::DoorOpen(u16 id)
 void CCar::InitParabola()
 {
     // float t1=(m_power_rpm-m_torque_rpm);
-    // float t2=m_max_power/m_power_rpm;
+    // float t2=m_cdata->max_power/m_power_rpm;
     // m_c = t2* (3.f*m_power_rpm - 4.f*m_torque_rpm)/t1/2.f;
     // t2/=m_power_rpm;
     // m_a = -t2/t1/2.f;
     // m_b = t2*m_torque_rpm/t1;
 
-    // m_c = m_max_power* (3.f*m_power_rpm - 4.f*m_torque_rpm)/(m_power_rpm-m_torque_rpm)/2.f/m_power_rpm;
-    // m_a = -m_max_power/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm/2.f;
-    // m_b = m_max_power*m_torque_rpm/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm;
+    // m_c = m_cdata->max_power* (3.f*m_power_rpm - 4.f*m_torque_rpm)/(m_power_rpm-m_torque_rpm)/2.f/m_power_rpm;
+    // m_a = -m_cdata->max_power/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm/2.f;
+    // m_b = m_cdata->max_power*m_torque_rpm/(m_power_rpm-m_torque_rpm)/m_power_rpm/m_power_rpm;
 
-    m_a = expf((m_power_rpm - m_torque_rpm) / (2.f * m_power_rpm)) * m_max_power / m_power_rpm;
+    m_a = expf((m_power_rpm - m_torque_rpm) / (2.f * m_power_rpm)) * m_cdata->max_power / m_power_rpm;
     m_b = m_torque_rpm;
     m_c = _sqrt(2.f * m_power_rpm * (m_power_rpm - m_torque_rpm));
 }
@@ -2151,7 +2153,7 @@ float CCar::EngineDriveSpeed()
     float calc_rpm = 0.f;
     if (b_transmission_switching)
     {
-        calc_rpm = m_max_rpm;
+        calc_rpm = m_cdata->max_rpm;
         if (m_current_rpm > m_power_rpm)
         {
             b_transmission_switching = false;
@@ -2165,7 +2167,7 @@ float CCar::EngineDriveSpeed()
         {
             calc_rpm = m_min_rpm;
         }
-        limit_above(calc_rpm, m_max_rpm);
+        limit_above(calc_rpm, m_cdata->max_rpm);
     }
     if (calc_rpm > m_current_rpm)
         return (1.f - m_rpm_increment_factor) * m_current_rpm + m_rpm_increment_factor * calc_rpm;
@@ -2181,16 +2183,16 @@ void CCar::UpdateFuel(float time_delta)
     if (!b_engine_on)
         return;
     if (m_current_rpm > m_min_rpm)
-        m_fuel -= time_delta * (m_current_rpm - m_min_rpm) * m_fuel_consumption;
+        m_fuel -= time_delta * (m_current_rpm - m_min_rpm) * m_cdata->fuel_consumption;
     else
-        m_fuel -= time_delta * m_min_rpm * m_fuel_consumption;
+        m_fuel -= time_delta * m_min_rpm * m_cdata->fuel_consumption;
     if (m_fuel < EPS)
         StopEngine();
 }
 
 float CCar::AddFuel(float ammount)
 {
-    float free_space = m_fuel_tank - m_fuel;
+    float free_space = m_cdata->fuel_tank - m_fuel;
     if (ammount < free_space)
     {
         m_fuel += ammount;
@@ -2198,7 +2200,7 @@ float CCar::AddFuel(float ammount)
     }
     else
     {
-        m_fuel = m_fuel_tank;
+        m_fuel = m_cdata->fuel_tank;
         return free_space;
     }
 }
@@ -2498,7 +2500,7 @@ u16 CCar::Initiator()
         return ID();
 }
 
-float CCar::RefWheelMaxSpeed() const { return m_max_rpm / m_current_gear_ratio; }
+float CCar::RefWheelMaxSpeed() const { return m_cdata->max_rpm / m_current_gear_ratio; }
 float CCar::EngineCurTorque() const { return m_current_engine_power / m_current_rpm; }
 float CCar::RefWheelCurTorque()
 {
@@ -2584,23 +2586,23 @@ void CCar::SetfFuel(float fuel)
 // получить и задать размер топливного бака
 float CCar::GetfFuelTank()
 {
-    return m_fuel_tank;
+    return m_cdata->fuel_tank;
 }
 
 void CCar::SetfFuelTank(float fuel_tank)
 {
-    m_fuel_tank = fuel_tank;
+    m_cdata->fuel_tank = fuel_tank;
 }
 
 // получить и задать величину потребление топлива
 float CCar::GetfFuelConsumption()
 {
-    return m_fuel_consumption;
+    return m_cdata->fuel_consumption;
 }
 
 void CCar::SetfFuelConsumption(float fuel_consumption)
 {
-    m_fuel_consumption = fuel_consumption;
+    m_cdata->fuel_consumption = fuel_consumption;
 }
 
 // прибавить или убавить количество топлива
@@ -2612,10 +2614,10 @@ void CCar::ChangefFuel(float fuel)
         return;
     }
 
-    if(fuel < m_fuel_tank - m_fuel)
+    if(fuel < m_cdata->fuel_tank - m_fuel)
         m_fuel += fuel;
     else
-        m_fuel = m_fuel_tank;
+        m_fuel = m_cdata->fuel_tank;
 }
 
 // прибавить или убавить жизней :)
@@ -2640,3 +2642,33 @@ bool CCar::isActiveEngine()
     return b_engine_on;
 }
 /***** added by Ray Twitty (aka Shadows) END *****/
+
+// net1272 (G4.10): компонент `car` - фасад (данные в классе), блюпринт `car.*` в единицах car_definition
+void CCar::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::car_component>(*this);
+    c->data() = *m_cdata; // net1287 (G4.16): данные - в компоненте
+    m_cdata = &c->data();
+    list.add(c);
+}
+
+void CCar::apply_car_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    constexpr float rpm_k = 1.f / 60.f * 2.f * PI;
+    if (pSettings->line_exist(bp, "car.engine_power"))
+        m_cdata->max_power = pSettings->r_float(bp, "car.engine_power") * (0.8f * 1000.f);
+    if (pSettings->line_exist(bp, "car.max_engine_rpm"))
+        m_cdata->max_rpm = pSettings->r_float(bp, "car.max_engine_rpm") * rpm_k;
+    if (pSettings->line_exist(bp, "car.fuel_tank"))
+        m_fuel = m_cdata->fuel_tank = pSettings->r_float(bp, "car.fuel_tank");
+    if (pSettings->line_exist(bp, "car.fuel_consumption"))
+        m_cdata->fuel_consumption = pSettings->r_float(bp, "car.fuel_consumption") / 100000.f;
+    m_cdata->steering_speed = pSettings->read_if_exists<float>(bp, "car.steering_speed", m_cdata->steering_speed);
+    Msg("net1272 car [%s] blueprint [%s]: engine_power %.1f max_rpm %.0f fuel_tank %.1f", cNameSect().c_str(), bp.c_str(),
+        m_cdata->max_power / (0.8f * 1000.f), m_cdata->max_rpm / rpm_k, m_cdata->fuel_tank);
+}

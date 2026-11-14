@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/api/render/Kinematics.h"
 #include "ai/ai_monsters_anims.h"
@@ -16,7 +17,7 @@ class CAI_Stalker;
 
 #define USE_HEAD_BONE_PART_FAKE
 
-class CStalkerAnimationPair
+class XRGAMEPLAY_API CStalkerAnimationPair
 {
 #ifdef USE_HEAD_BONE_PART_FAKE
 public:

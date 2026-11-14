@@ -8,6 +8,8 @@
 
 #include "pch_script.h"
 #include "inventory_item_object.h"
+#include "xrServer_Objects_ALife_Items.h" // net1328: CSE_ALifeItemDocument
+#include "Game/xrGame/entities/xrMessages.h" // net1328: GE_INFO_TRANSFER
 
 CInventoryItemObject::CInventoryItemObject() {}
 CInventoryItemObject::~CInventoryItemObject() {}
@@ -69,6 +71,16 @@ void CInventoryItemObject::OnH_A_Chield()
 {
     CPhysicItem::OnH_A_Chield();
     CInventoryItem::OnH_A_Chield();
+    // net1328: бывший CInfoDocument::OnH_A_Chield - сообщить поднявшему (владельцу инвентаря) информацию документа
+    if (m_doc_info.size() && H_Parent() && H_Parent()->cast_inventory_owner())
+    {
+        NET_Packet P;
+        u_EventGen(P, GE_INFO_TRANSFER, H_Parent()->ID());
+        P.w_u16(ID()); // отправитель
+        P.w_stringZ(m_doc_info); // сообщение
+        P.w_u8(1); // добавление сообщения
+        u_EventSend(P);
+    }
 }
 
 void CInventoryItemObject::UpdateCL()
@@ -88,6 +100,8 @@ bool CInventoryItemObject::net_Spawn(CSE_Abstract* DC)
     CInventoryItem::net_Spawn_install_upgrades(DC);
     BOOL res = CPhysicItem::net_Spawn(DC);
     CInventoryItem::net_Spawn(DC);
+    if (CSE_ALifeItemDocument* doc = smart_cast<CSE_ALifeItemDocument*>(DC)) // net1328: был CInfoDocument
+        m_doc_info = doc->m_wDoc;
     return (res);
 }
 

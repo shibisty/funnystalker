@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 #include "Game/xrAICore/Navigation/game_graph_space.h"
 
-class CSavedGameWrapper
+class XRGAMEPLAY_API CSavedGameWrapper
 {
 public:
     typedef ALife::_TIME_ID _TIME_ID;

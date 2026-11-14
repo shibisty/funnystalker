@@ -1,6 +1,7 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class MagicBox3
+class XRGAMEPLAY_API MagicBox3
 {
 public:
     MagicBox3();

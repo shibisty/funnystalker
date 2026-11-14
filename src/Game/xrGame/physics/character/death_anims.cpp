@@ -1,11 +1,12 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "death_anims.h"
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 #include "objects/base/entity_alive.h"
 #include "Core/xrCore/xr_token.h"
 
 #ifdef DEBUG
-BOOL death_anim_debug = FALSE;
+XRGAMEPLAY_DATA BOOL death_anim_debug = FALSE;
 #endif
 
 rnd_motion::rnd_motion() {}

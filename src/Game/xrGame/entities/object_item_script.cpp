@@ -74,6 +74,7 @@ ObjectFactory::ClientObjectBaseClass* CObjectItemScript::client_object() const
         return (0);
     }
     R_ASSERT(object);
+    object->GetClassId() = clsid(); // net1356: вид монстра (CGenericMonster) нужен уже в _construct
     return (object->_construct());
 }
 

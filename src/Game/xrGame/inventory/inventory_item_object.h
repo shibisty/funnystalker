@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "physic_item.h"
 #include "inventory_item.h"
 
-class CInventoryItemObject : public CInventoryItem, public CPhysicItem
+class XRGAMEPLAY_API CInventoryItemObject : public CInventoryItem, public CPhysicItem
 {
 public:
     CInventoryItemObject();
@@ -78,6 +79,9 @@ public:
 
 protected:
     virtual bool use_parent_ai_locations() const { return CAttachableItem::use_parent_ai_locations(); }
+    // net1328 (G4.37): документ - бывший CInfoDocument: инфопорция из серверного объекта (CSE_ALifeItemDocument::
+    // m_wDoc) передаётся тому, кто поднял предмет
+    shared_str m_doc_info;
 };
 
 #include "inventory_item_object_inline.h"

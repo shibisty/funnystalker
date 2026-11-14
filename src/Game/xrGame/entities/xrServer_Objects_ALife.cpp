@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "game_base_space.h"
@@ -19,6 +20,11 @@
 #endif // AI_COMPILER
 
 #include "Core/xrCore/Animation/Bone.hpp"
+#ifdef XRGAME_EXPORTS // net1281: custom_data из реестра спавна при чтении сейва
+#include "ai/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_spawn_registry.h"
+#endif
 
 #ifndef XRGAME_EXPORTS
 LPCSTR GAME_CONFIG = "game.ltx";
@@ -380,6 +386,16 @@ bool CSE_ALifeObject::move_offline() const { return (!m_flags.test(flOfflineNoMo
 void CSE_ALifeObject::move_offline(bool value) { m_flags.set(flOfflineNoMove, !value ? TRUE : FALSE); }
 bool CSE_ALifeObject::visible_for_map() const { return (!!m_flags.test(flVisibleForMap)); }
 void CSE_ALifeObject::visible_for_map(bool value) { m_flags.set(flVisibleForMap, value ? TRUE : FALSE); }
+// net1280 (GS5): custom_data - из объекта all.spawn (у объектов, созданных в игре, - из секции конструктором)
+void CSE_ALifeObject::copy_spawn_properties(const CSE_Abstract& source)
+{
+    if (source.m_ini_string == m_ini_string)
+        return;
+    m_ini_string = source.m_ini_string;
+    if (m_ini_file)
+        xr_delete(m_ini_file);
+}
+
 void CSE_ALifeObject::STATE_Write(NET_Packet& tNetPacket)
 {
     tNetPacket.w_u16(m_tGraphID);
@@ -387,7 +403,8 @@ void CSE_ALifeObject::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u32(m_bDirectControl);
     tNetPacket.w_u32(m_tNodeID);
     tNetPacket.w_u32(m_flags.get());
-    tNetPacket.w_stringZ(m_ini_string);
+    if (!cse_save_writing) // net1280 (GS5): custom_data - данные уровня/секции, в сейве мира не хранится
+        tNetPacket.w_stringZ(m_ini_string);
     tNetPacket.w_u32(m_story_id);
     tNetPacket.w_u32(m_spawn_story_id);
 }
@@ -448,12 +465,29 @@ void CSE_ALifeObject::STATE_Read(NET_Packet& tNetPacket, u16 size)
         tNetPacket.r_u32(m_flags.flags);
     }
 
-    if (m_wVersion > 57)
+    if (m_wVersion > 57 && m_wVersion < SPAWN_VERSION_SAVE) // net1280: в сейве 129 custom_data нет (из спавна/секции)
     {
         if (m_ini_file)
             xr_delete(m_ini_file);
         tNetPacket.r_stringZ(m_ini_string);
     }
+#ifdef XRGAME_EXPORTS
+    // net1281: custom_data нужен уже здесь - Lua-STATE_read наследников (se_smart_terrain) разбирает его до конца
+    // загрузки; m_tSpawnID прочитан в Spawn_Read раньше состояния, реестр спавна загружен раньше объектов
+    if (m_wVersion >= SPAWN_VERSION_SAVE && m_tSpawnID != ALife::_SPAWN_ID(-1) && ai().get_alife())
+    {
+        if (const auto* vertex = ai().alife().spawns().spawns().vertex(m_tSpawnID))
+        {
+            const CSE_Abstract& spawn = vertex->data()->object();
+            if (!xr_strcmp(spawn.s_name, s_name) && spawn.m_ini_string != m_ini_string)
+            {
+                m_ini_string = spawn.m_ini_string;
+                if (m_ini_file)
+                    xr_delete(m_ini_file);
+            }
+        }
+    }
+#endif
 
     if (m_wVersion > 61)
         tNetPacket.r_u32(m_story_id);
@@ -705,15 +739,23 @@ void CSE_ALifeSpaceRestrictor::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited1::STATE_Read(tNetPacket, size);
     cform_read(tNetPacket);
-    if (m_wVersion > 74)
+    if (m_wVersion > 74 && m_wVersion < SPAWN_VERSION_SAVE) // net1280: тип - свойство
         m_space_restrictor_type = tNetPacket.r_u8();
+}
+
+void CSE_ALifeSpaceRestrictor::copy_spawn_properties(const CSE_Abstract& source) // net1280
+{
+    inherited1::copy_spawn_properties(source);
+    if (const auto* s = dynamic_cast<const CSE_ALifeSpaceRestrictor*>(&source))
+        m_space_restrictor_type = s->m_space_restrictor_type;
 }
 
 void CSE_ALifeSpaceRestrictor::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::STATE_Write(tNetPacket);
     cform_write(tNetPacket);
-    tNetPacket.w_u8(m_space_restrictor_type);
+    if (!cse_save_writing) // net1280
+        tNetPacket.w_u8(m_space_restrictor_type);
 }
 
 void CSE_ALifeSpaceRestrictor::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); }
@@ -758,6 +800,8 @@ CSE_ALifeLevelChanger::~CSE_ALifeLevelChanger()
 void CSE_ALifeLevelChanger::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited::STATE_Read(tNetPacket, size);
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1280: сейв без свойств - куда ведёт переход (из all.spawn)
+        return;
     if (m_wVersion < 34)
     {
         tNetPacket.r_u32();
@@ -785,6 +829,8 @@ void CSE_ALifeLevelChanger::STATE_Read(NET_Packet& tNetPacket, u16 size)
 void CSE_ALifeLevelChanger::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited::STATE_Write(tNetPacket);
+    if (cse_save_writing) // net1280
+        return;
     tNetPacket.w_u16(m_tNextGraphID);
     tNetPacket.w_u32(m_dwNextNodeID);
     tNetPacket.w_float(m_tNextPosition.x);
@@ -794,6 +840,21 @@ void CSE_ALifeLevelChanger::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_stringZ(m_caLevelToChange);
     tNetPacket.w_stringZ(m_caLevelPointToChange);
     tNetPacket.w_u8(m_bSilentMode ? 1 : 0);
+}
+
+void CSE_ALifeLevelChanger::copy_spawn_properties(const CSE_Abstract& source) // net1280
+{
+    inherited::copy_spawn_properties(source);
+    if (const auto* s = dynamic_cast<const CSE_ALifeLevelChanger*>(&source))
+    {
+        m_tNextGraphID = s->m_tNextGraphID;
+        m_dwNextNodeID = s->m_dwNextNodeID;
+        m_tNextPosition = s->m_tNextPosition;
+        m_tAngles = s->m_tAngles;
+        m_caLevelToChange = s->m_caLevelToChange;
+        m_caLevelPointToChange = s->m_caLevelPointToChange;
+        m_bSilentMode = s->m_bSilentMode;
+    }
 }
 
 void CSE_ALifeLevelChanger::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
@@ -865,6 +926,11 @@ void CSE_ALifeObjectPhysic::STATE_Read(NET_Packet& tNetPacket, u16 size)
     if (m_wVersion >= 64)
         inherited2::STATE_Read(tNetPacket, size);
 
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1279: сейв без свойств
+    {
+        set_editor_flag(flVisualAnimationChange);
+        return;
+    }
     tNetPacket.r_u32(type);
     tNetPacket.r_float(mass);
 
@@ -894,9 +960,22 @@ void CSE_ALifeObjectPhysic::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::STATE_Write(tNetPacket);
     inherited2::STATE_Write(tNetPacket);
+    if (cse_save_writing) // net1279
+        return;
     tNetPacket.w_u32(type);
     tNetPacket.w_float(mass);
     tNetPacket.w_stringZ(fixed_bones);
+}
+
+void CSE_ALifeObjectPhysic::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited1::copy_spawn_properties(source); // net1280: custom_data
+    if (const auto* s = dynamic_cast<const CSE_ALifeObjectPhysic*>(&source))
+    {
+        type = s->type;
+        mass = s->mass;
+        fixed_bones = s->fixed_bones;
+    }
 }
 
 const u32 CSE_ALifeObjectPhysic::m_freeze_delta_time = 5000;
@@ -1192,6 +1271,13 @@ void CSE_ALifeObjectHangingLamp::STATE_Read(NET_Packet& tNetPacket, u16 size)
     if (m_wVersion < 32)
         visual_read(tNetPacket, m_wVersion);
 
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1279: сейв - только состояние (здоровье)
+    {
+        tNetPacket.r_float(m_health);
+        set_editor_flag(flVisualAnimationChange);
+        return;
+    }
+
     if (m_wVersion < 49)
     {
         shared_str s_tmp;
@@ -1277,6 +1363,12 @@ void CSE_ALifeObjectHangingLamp::STATE_Write(NET_Packet& tNetPacket)
     inherited1::STATE_Write(tNetPacket);
     inherited2::STATE_Write(tNetPacket);
 
+    if (cse_save_writing) // net1279
+    {
+        tNetPacket.w_float(m_health);
+        return;
+    }
+
     // model
     tNetPacket.w_u32(color);
     tNetPacket.w_float(brightness);
@@ -1302,6 +1394,34 @@ void CSE_ALifeObjectHangingLamp::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_float(m_volumetric_quality);
     tNetPacket.w_float(m_volumetric_intensity);
     tNetPacket.w_float(m_volumetric_distance);
+}
+
+void CSE_ALifeObjectHangingLamp::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited1::copy_spawn_properties(source); // net1280: custom_data
+    const auto* s = dynamic_cast<const CSE_ALifeObjectHangingLamp*>(&source);
+    if (!s)
+        return;
+    color = s->color;
+    brightness = s->brightness;
+    color_animator = s->color_animator;
+    range = s->range;
+    flags = s->flags;
+    startup_animation = s->startup_animation;
+    fixed_bones = s->fixed_bones;
+    m_virtual_size = s->m_virtual_size;
+    m_ambient_radius = s->m_ambient_radius;
+    m_ambient_power = s->m_ambient_power;
+    m_ambient_texture = s->m_ambient_texture;
+    light_texture = s->light_texture;
+    light_main_bone = s->light_main_bone;
+    spot_cone_angle = s->spot_cone_angle;
+    glow_texture = s->glow_texture;
+    glow_radius = s->glow_radius;
+    light_ambient_bone = s->light_ambient_bone;
+    m_volumetric_quality = s->m_volumetric_quality;
+    m_volumetric_intensity = s->m_volumetric_intensity;
+    m_volumetric_distance = s->m_volumetric_distance;
 }
 
 void CSE_ALifeObjectHangingLamp::UPDATE_Read(NET_Packet& tNetPacket)
@@ -1478,8 +1598,8 @@ CSE_ALifeSchedulable::CSE_ALifeSchedulable(LPCSTR caSection)
 }
 
 CSE_ALifeSchedulable::~CSE_ALifeSchedulable() {}
-bool g_alife_online_update = false;
-bool g_alife_online_update_dirty = false;
+XRGAMEPLAY_DATA bool g_alife_online_update = false;
+XRGAMEPLAY_DATA bool g_alife_online_update_dirty = false;
 
 bool CSE_ALifeSchedulable::need_update(CSE_ALifeDynamicObject* object)
 {
@@ -1548,8 +1668,11 @@ void CSE_ALifeHelicopter::STATE_Read(NET_Packet& tNetPacket, u16 size)
     CSE_Motion::motion_read(tNetPacket);
     if (m_wVersion >= 69)
         inherited3::STATE_Read(tNetPacket, size);
-    tNetPacket.r_stringZ(startup_animation);
-    tNetPacket.r_stringZ(engine_sound);
+    if (m_wVersion < SPAWN_VERSION_SAVE) // net1279: сейв без свойств
+    {
+        tNetPacket.r_stringZ(startup_animation);
+        tNetPacket.r_stringZ(engine_sound);
+    }
 
     set_editor_flag(flVisualAnimationChange | flMotionChange);
 }
@@ -1559,8 +1682,20 @@ void CSE_ALifeHelicopter::STATE_Write(NET_Packet& tNetPacket)
     inherited1::STATE_Write(tNetPacket);
     CSE_Motion::motion_write(tNetPacket);
     inherited3::STATE_Write(tNetPacket);
+    if (cse_save_writing) // net1279
+        return;
     tNetPacket.w_stringZ(startup_animation);
     tNetPacket.w_stringZ(engine_sound);
+}
+
+void CSE_ALifeHelicopter::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited1::copy_spawn_properties(source); // net1280: custom_data
+    if (const auto* s = dynamic_cast<const CSE_ALifeHelicopter*>(&source))
+    {
+        startup_animation = s->startup_animation;
+        engine_sound = s->engine_sound;
+    }
 }
 
 void CSE_ALifeHelicopter::UPDATE_Read(NET_Packet& tNetPacket)
@@ -1816,7 +1951,7 @@ void CSE_ALifeObjectClimable::STATE_Read(NET_Packet& tNetPacket, u16 size)
     if (m_wVersion > 99)
         inherited2::STATE_Read(tNetPacket, size);
     cform_read(tNetPacket);
-    if (m_wVersion > 126)
+    if (m_wVersion > 126 && m_wVersion < SPAWN_VERSION_SAVE) // net1279: сейв без свойств
         tNetPacket.r_stringZ(material);
 }
 
@@ -1825,7 +1960,15 @@ void CSE_ALifeObjectClimable::STATE_Write(NET_Packet& tNetPacket)
     // inherited1::STATE_Write       (tNetPacket);
     inherited2::STATE_Write(tNetPacket);
     cform_write(tNetPacket);
-    tNetPacket.w_stringZ(material);
+    if (!cse_save_writing) // net1279
+        tNetPacket.w_stringZ(material);
+}
+
+void CSE_ALifeObjectClimable::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited2::copy_spawn_properties(source); // net1280: custom_data
+    if (const auto* s = dynamic_cast<const CSE_ALifeObjectClimable*>(&source))
+        material = s->material;
 }
 
 void CSE_ALifeObjectClimable::UPDATE_Read(NET_Packet& /*tNetPacket*/)

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "danger_object.h"
 
@@ -17,7 +18,7 @@ struct CSoundObject;
 struct CHitObject;
 };
 
-class CDangerManager
+class XRGAMEPLAY_API CDangerManager
 {
 public:
     typedef xr_vector<CDangerObject> OBJECTS;

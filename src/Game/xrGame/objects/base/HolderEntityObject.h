@@ -1,11 +1,12 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "holder_custom.h"
 #include "objects/physics/PhysicsShellHolder.h"
 
 class CCameraBase;
 
-class CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCustom
+class XRGAMEPLAY_API CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCustom
 {
     typedef CPhysicsShellHolder inheritedPH;
     typedef CHolderCustom inheritedHolder;

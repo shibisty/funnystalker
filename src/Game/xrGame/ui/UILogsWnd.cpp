@@ -6,6 +6,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "UILogsWnd.h"
 #include "UIXmlInit.h"
 #include "Engine/UI/xrUI/ProgressBar/UIProgressBar.h"
@@ -168,7 +169,7 @@ void itemToCache(CUIWindow* w)
     w->SetParent(NULL);
 }
 
-extern CActor* g_actor;
+extern XRGAMEPLAY_DATA CActor* g_actor;
 
 void CUILogsWnd::ReLoadNews()
 {

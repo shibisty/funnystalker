@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "game_base.h"
 #include "alife_space.h"
@@ -113,7 +114,7 @@ public:
 
 inline IServerGameState::~IServerGameState() = default;
 
-class game_sv_GameState : public game_GameState, public IServerGameState
+class XRGAMEPLAY_API game_sv_GameState : public game_GameState, public IServerGameState
 {
     typedef game_GameState inherited;
 

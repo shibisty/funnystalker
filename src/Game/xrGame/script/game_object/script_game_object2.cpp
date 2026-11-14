@@ -183,7 +183,7 @@ void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 
 #pragma todo("Dima to Dima : find out why user defined conversion operators work incorrect")
 
-CScriptGameObject::operator IGameObject*() { return (&object()); }
+// operator IGameObject* - // net1246 (G1b.11): script_game_object_core.cpp (механизм)
 CScriptGameObject* CScriptGameObject::GetBestEnemy()
 {
     const CCustomMonster* monster = smart_cast<const CCustomMonster*>(&object());
@@ -326,7 +326,7 @@ void CScriptGameObject::restore_sound_threshold()
 
 void CScriptGameObject::SetStartDialog(LPCSTR dialog_id)
 {
-    CAI_PhraseDialogManager* pDialogManager = smart_cast<CAI_PhraseDialogManager*>(&object());
+    CAI_PhraseDialogManager* pDialogManager = ai_phrase_dialog_manager(&object());
     if (!pDialogManager)
         return;
     pDialogManager->SetStartDialog(dialog_id);
@@ -334,14 +334,14 @@ void CScriptGameObject::SetStartDialog(LPCSTR dialog_id)
 
 void CScriptGameObject::GetStartDialog()
 {
-    CAI_PhraseDialogManager* pDialogManager = smart_cast<CAI_PhraseDialogManager*>(&object());
+    CAI_PhraseDialogManager* pDialogManager = ai_phrase_dialog_manager(&object());
     if (!pDialogManager)
         return;
     pDialogManager->GetStartDialog();
 }
 void CScriptGameObject::RestoreDefaultStartDialog()
 {
-    CAI_PhraseDialogManager* pDialogManager = smart_cast<CAI_PhraseDialogManager*>(&object());
+    CAI_PhraseDialogManager* pDialogManager = ai_phrase_dialog_manager(&object());
     if (!pDialogManager)
         return;
     pDialogManager->RestoreDefaultStartDialog();

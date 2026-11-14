@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 ////////////////////////////////////////////////////////////////////////////
 //  Module      : xrServer_Objects_ALife_Smartcovers.h
 //  Created     : 17.12.2008
@@ -16,12 +17,13 @@
 
 class CSE_ALifeDynamicObject;
 
-class CSE_SmartCover : public CSE_ALifeDynamicObject, public CSE_Shape
+class XRGAMEPLAY_API CSE_SmartCover : public CSE_ALifeDynamicObject, public CSE_Shape
 {
     using inherited1 = CSE_ALifeDynamicObject;
     using inherited2 = CSE_Shape;
 
 public:
+    void copy_spawn_properties(const CSE_Abstract& source) override; // net1280
     struct SSCDrawHelper
     {
         shared_str string_identifier;

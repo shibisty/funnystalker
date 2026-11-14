@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-struct CParticleParams final
+struct XRGAMEPLAY_API CParticleParams final
 {
     Fvector m_tParticlePosition;
     Fvector m_tParticleAngles;

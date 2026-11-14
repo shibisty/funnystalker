@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "WeaponKnife.h"
 #include "objects/base/Entity.h"
@@ -22,7 +23,7 @@
 
 #ifdef DEBUG
 #include "debug/debug_renderer.h"
-extern BOOL g_bDrawBulletHit;
+extern XRGAMEPLAY_DATA BOOL g_bDrawBulletHit;
 #endif //#ifdef DEBUG
 
 CWeaponKnife::CWeaponKnife()
@@ -303,8 +304,8 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
         pInput->Feedback(CInput::FeedbackTriggers, left ? k_hit : 0.0f, right ? k_hit : 0.0f, 0.1f);
     }
 
-    Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
-        ID(), m_eHitType, fireDistance, cartridge, 1.f, SendHit);
+    Level().BulletManager().AddBullet(pos, dir, m_fire->bullet_speed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
+        ID(), m_eHitType, m_fire->fire_distance, cartridge, 1.f, SendHit);
 }
 
 void CWeaponKnife::OnKnifeStrike(u32 state)
@@ -320,7 +321,7 @@ void CWeaponKnife::OnKnifeStrike(u32 state)
         m_splash_radius = m_Hit1SplashRadius;
         m_hits_count = m_Splash1HitsCount;
         m_perv_hits_count = m_Splash1PerVictimsHCount;
-        fireDistance = m_hit_dist + m_splash_radius;
+        m_fire->fire_distance = m_hit_dist + m_splash_radius;
         break;
     }
     case eFire2:
@@ -332,7 +333,7 @@ void CWeaponKnife::OnKnifeStrike(u32 state)
         m_splash_radius = m_Hit2SplashRadius;
         m_hits_count = m_Splash2HitsCount;
         m_perv_hits_count = 0;
-        fireDistance = m_hit_dist + m_splash_radius;
+        m_fire->fire_distance = m_hit_dist + m_splash_radius;
         break;
     }
     default:
@@ -465,9 +466,9 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
     shared_str s_sHitPower_2;
     shared_str s_sHitPowerCritical_2;
 
-    fvHitPower_1 = fvHitPower;
-    fvHitPowerCritical_1 = fvHitPowerCritical;
-    fHitImpulse_1 = fHitImpulse;
+    fvHitPower_1 = m_fire->hit_power;
+    fvHitPowerCritical_1 = m_fire->hit_power_critical;
+    fHitImpulse_1 = m_fire->hit_impulse;
     m_eHitType_1 = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
 
     // fHitPower_2			= pSettings->r_float	(section,strconcat(full_name, prefix, "hit_power_2"));

@@ -19,7 +19,7 @@ CStateMonsterControlledFollowAbstract::CStateMonsterControlledFollow(_Object* ob
 TEMPLATE_SPECIALIZATION
 void CStateMonsterControlledFollowAbstract::reselect_state()
 {
-    CControlledEntityBase* entity = smart_cast<CControlledEntityBase*>(this->object);
+    CControlledEntityBase* entity = controlled_entity_of(this->object); // net1344
     VERIFY(entity);
     const CEntity* target_object = entity->get_data().m_object;
 
@@ -50,7 +50,7 @@ void CStateMonsterControlledFollowAbstract::setup_substates()
     {
         SStateDataMoveToPointEx data;
 
-        CControlledEntityBase* entity = smart_cast<CControlledEntityBase*>(this->object);
+        CControlledEntityBase* entity = controlled_entity_of(this->object); // net1344
         VERIFY(entity);
         const CEntity* target_object = entity->get_data().m_object;
 

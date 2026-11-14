@@ -52,6 +52,8 @@ void CPureServerObject::save(NET_Packet& tNetPacket) {}
 ////////////////////////////////////////////////////////////////////////////
 // CSE_Abstract
 ////////////////////////////////////////////////////////////////////////////
+XRGAMEPLAY_DATA bool cse_save_writing = false; // net1279 (GS4)
+
 CSE_Abstract::CSE_Abstract(LPCSTR caSection)
 {
     m_editor_flags.zero();
@@ -174,7 +176,7 @@ void CSE_Abstract::Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal)
     else
         tNetPacket.w_u16(u16(s_flags.flags & ~(M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER)));
 
-    tNetPacket.w_u16(SPAWN_VERSION);
+    tNetPacket.w_u16(cse_save_writing ? SPAWN_VERSION_SAVE : SPAWN_VERSION); // net1279
 
     tNetPacket.w_u16(m_gameType.m_GameType.get());
 

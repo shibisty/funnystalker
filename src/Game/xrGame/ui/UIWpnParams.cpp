@@ -177,7 +177,7 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
             m_textAmmoCount2->SetText(str);
         }
 
-        const auto& ammo_types = weapon->m_ammoTypes;
+        const auto& ammo_types = weapon->m_mag->ammo_types;
         if (ammo_types.empty())
             return;
 

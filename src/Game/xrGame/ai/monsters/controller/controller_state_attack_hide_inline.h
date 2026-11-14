@@ -29,7 +29,7 @@ void CStateControllerHideAbstract::execute()
         if (target.position.distance_to(this->object->Position()) < 5.f)
         {
             m_state_fast_run = false;
-            this->object->set_mental_state(CController::eStateDanger);
+            this->object->set_mental_state(CGenericMonster::eStateDanger);
         }
     }
 
@@ -64,14 +64,14 @@ TEMPLATE_SPECIALIZATION
 void CStateControllerHideAbstract::finalize()
 {
     inherited::finalize();
-    this->object->set_mental_state(CController::eStateDanger);
+    this->object->set_mental_state(CGenericMonster::eStateDanger);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerHideAbstract::critical_finalize()
 {
     inherited::finalize();
-    this->object->set_mental_state(CController::eStateDanger);
+    this->object->set_mental_state(CGenericMonster::eStateDanger);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -102,7 +102,7 @@ void CStateControllerHideAbstract::select_target_point()
 
     m_state_fast_run = (target.position.distance_to(this->object->Position()) > 20.f);
     if (m_state_fast_run && (Random.randI(100) < 50))
-        this->object->set_mental_state(CController::eStateIdle);
+        this->object->set_mental_state(CGenericMonster::eStateIdle);
 }
 
 #undef TEMPLATE_SPECIALIZATION

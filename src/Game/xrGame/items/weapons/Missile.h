@@ -67,6 +67,7 @@ protected:
     u32 m_dwStateTime;
     bool m_throw;
     bool m_motion_marks_available{ true };
+    bool m_thrown_by_mark{}; // net1291: бросок уже сделан по метке анимации
 
     //время уничтожения
     u32 m_dwDestroyTime;

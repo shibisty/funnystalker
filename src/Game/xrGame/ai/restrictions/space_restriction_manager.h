@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "space_restriction_holder.h"
 #include "alife_space.h"
@@ -20,7 +21,7 @@ struct CTimeIntrusiveBase;
 template <typename _1, typename _2>
 class intrusive_ptr;
 
-class CSpaceRestrictionManager : public CSpaceRestrictionHolder
+class XRGAMEPLAY_API CSpaceRestrictionManager : public CSpaceRestrictionHolder
 {
     friend class LevelGraphDebugRender;
     struct CClientRestriction;

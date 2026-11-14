@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef PH_SKELETON_H
 #define PH_SKELETON_H
 
@@ -8,7 +9,7 @@ class CSE_ALifePHSkeletonObject;
 class CSE_Abstract;
 class CSE_PHSkeleton;
 class NET_Packet;
-class CPHSkeleton : public CPHDestroyableNotificate
+class XRGAMEPLAY_API CPHSkeleton : public CPHDestroyableNotificate
 {
     bool b_removing;
     static u32 existence_time;

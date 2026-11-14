@@ -296,12 +296,12 @@ void CCar::SWheelSteer::Steer(float angle)
             if (pos_right < 0)
             {
                 pwheel->SetSteerHiLimit(0.f);
-                pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(pwheel->car->m_cdata->steering_speed);
             }
             else
             {
                 pwheel->SetSteerLoLimit(0.f);
-                pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(-pwheel->car->m_cdata->steering_speed);
             }
         }
         else
@@ -309,12 +309,12 @@ void CCar::SWheelSteer::Steer(float angle)
             if (pos_right > 0)
             {
                 pwheel->SetSteerHiLimit(0.f);
-                pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(pwheel->car->m_cdata->steering_speed);
             }
             else
             {
                 pwheel->SetSteerLoLimit(0.f);
-                pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(-pwheel->car->m_cdata->steering_speed);
             }
         }
     }
@@ -325,12 +325,12 @@ void CCar::SWheelSteer::Steer(float angle)
             if (pos_right > 0)
             {
                 pwheel->SetSteerHiLimit(hi_limit * std::abs(angle));
-                pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(pwheel->car->m_cdata->steering_speed);
             }
             else
             {
                 pwheel->SetSteerLoLimit(lo_limit * std::abs(angle));
-                pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(-pwheel->car->m_cdata->steering_speed);
             }
         }
         else // angle < 0.0f
@@ -338,12 +338,12 @@ void CCar::SWheelSteer::Steer(float angle)
             if (pos_right < 0)
             {
                 pwheel->SetSteerHiLimit(hi_limit * std::abs(angle));
-                pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(pwheel->car->m_cdata->steering_speed);
             }
             else
             {
                 pwheel->SetSteerLoLimit(lo_limit * std::abs(angle));
-                pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+                pwheel->ApplySteerAxisVel(-pwheel->car->m_cdata->steering_speed);
             }
         }
     }

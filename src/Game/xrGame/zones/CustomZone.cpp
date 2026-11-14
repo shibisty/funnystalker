@@ -1,6 +1,11 @@
 #include "StdAfx.h"
 #include "Engine/xrEngine/XR_IOConsole.h"
 #include "CustomZone.h"
+#include "entities/clsid_game.h" // net1295
+#include "zone_component.h" // net1239
+#include "physics/character/CharacterPhysicsSupport.h"
+#include "physics/character/PHMovementControl.h"
+#include "objects/base/bp_check.h" // net1302
 #include "physics/Hit.h"
 #include "objects/physics/PHDestroyable.h"
 #include "actor/Actor.h"
@@ -17,6 +22,7 @@
 #include "effects/zone_effector.h"
 #include "objects/physics/BreakableObject.h"
 #include "level/GamePersistent.h"
+#include "Engine/xrEngine/ObjectAnimator.h" // net1316
 
 //////////////////////////////////////////////////////////////////////////
 #define PREFETCHED_ARTEFACTS_NUM 1	//количество предварительно проспавненых артефактов
@@ -27,11 +33,11 @@ CCustomZone::CCustomZone(void)
 {
     m_zone_flags.zero();
 
-    m_fMaxPower = 100.f;
-    m_fAttenuation = 1.f;
-    m_fEffectiveRadius = 1.0f;
+    m_zone_data->max_power = 100.f;
+    m_zone_data->attenuation = 1.f;
+    m_zone_data->effective_radius = 1.0f;
     m_zone_flags.set(eZoneIsActive, FALSE);
-    m_eHitTypeBlowout = ALife::eHitTypeWound;
+    m_zone_data->hit_type = ALife::eHitTypeWound;
     m_pIdleParticles = NULL;
     m_pLight = NULL;
     m_pIdleLight = NULL;
@@ -60,6 +66,11 @@ CCustomZone::CCustomZone(void)
 
 CCustomZone::~CCustomZone(void)
 {
+    xr_delete(m_motion); // net1316
+    destroy_zone_kind(); // net1317
+    campfire_destroy(); // net1327
+    gravi_destroy(); // net1335
+    visual_destroy(); // net1336
     m_idle_sound.destroy();
     m_accum_sound.destroy();
     m_awaking_sound.destroy();
@@ -75,12 +86,23 @@ void CCustomZone::Load(LPCSTR section)
 {
     inherited::Load(section);
 
+    load_zone_kind(section); // net1296
+    campfire_load(); // net1327
+    m_no_gravity = pSettings->read_if_exists<bool>(section, "no_gravity",
+        CLS_ID == CLSID_Z_NOGRAVITY || CLS_ID == xray::make_clsid("ZS_NGRAV")); // net1295
+    if (pSettings->line_exist(section, "blueprint"))
+    {
+        const shared_str bp = pSettings->r_string(section, "blueprint");
+        if (pSettings->section_exist(bp))
+            m_no_gravity = pSettings->read_if_exists<bool>(bp, "zone.no_gravity", m_no_gravity);
+    }
+
     m_iDisableHitTime = pSettings->r_s32(section, "disable_time");
     m_iDisableHitTimeSmall = pSettings->r_s32(section, "disable_time_small");
     m_iDisableIdleTime = pSettings->r_s32(section, "disable_idle_time");
     m_fHitImpulseScale = pSettings->r_float(section, "hit_impulse_scale");
-    m_fEffectiveRadius = pSettings->r_float(section, "effective_radius");
-    m_eHitTypeBlowout = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
+    m_zone_data->effective_radius = pSettings->r_float(section, "effective_radius");
+    m_zone_data->hit_type = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
 
     m_zone_flags.set(eIgnoreNonAlive, pSettings->r_bool(section, "ignore_nonalive"));
     m_zone_flags.set(eIgnoreSmall, pSettings->r_bool(section, "ignore_small"));
@@ -92,6 +114,7 @@ void CCustomZone::Load(LPCSTR section)
     m_StateTime[eZoneStateAwaking] = pSettings->r_s32(section, "awaking_time");
     m_StateTime[eZoneStateBlowout] = pSettings->r_s32(section, "blowout_time");
     m_StateTime[eZoneStateAccumulate] = pSettings->r_s32(section, "accamulate_time");
+    apply_zone_blueprint(); // net1239; net1272: после времён состояний - их тоже переопределяет блюпринт
 
     //////////////////////////////////////////////////////////////////////////
     ISpatial* self = smart_cast<ISpatial*>(this);
@@ -351,8 +374,9 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeCustomZone* Z = smart_cast<CSE_ALifeCustomZone*>(e);
     VERIFY(Z);
 
-    m_fMaxPower = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
-    m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
+    m_zone_data->max_power = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
+    m_zone_data->attenuation = pSettings->r_float(cNameSect(), "attenuation");
+    apply_zone_blueprint(); // net1239: сила/затухание читаются здесь - блюпринт поверх
     m_owner_id = Z->m_owner_id;
     if (m_owner_id != u32(-1))
         m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
@@ -407,11 +431,24 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     {
         m_zone_flags.set(eAlwaysFastmode, spawn_ini()->r_bool("fast_mode", "always_fast"));
     }
+    if (m_gravi) // net1335
+        gravi_spawn();
+    visual_spawn(e); // net1336: зона с моделью (серверный CSE_ALifeZoneVisual)
+    // net1316 (G4.30): путь движения из серверного объекта (бывший CTorridZone::net_Spawn)
+    if (CSE_ALifeTorridZone* torrid = smart_cast<CSE_ALifeTorridZone*>(e))
+    {
+        if (!m_motion)
+            m_motion = xr_new<CObjectAnimator>();
+        m_motion->Load(torrid->get_motion());
+        m_motion->Play(true);
+    }
     return (TRUE);
 }
 
 void CCustomZone::net_Destroy()
 {
+    if (m_gravi) // net1335
+        gravi_net_destroy(true);
     StopIdleParticles();
 
     inherited::net_Destroy();
@@ -431,6 +468,8 @@ void CCustomZone::net_Destroy()
     for (; e != i; ++i)
         exit_Zone(*i);
     m_ObjectInfoMap.clear();
+    if (m_gravi) // net1335
+        gravi_net_destroy(false);
 }
 
 void CCustomZone::net_Import(NET_Packet& P) { inherited::net_Import(P); }
@@ -438,6 +477,8 @@ void CCustomZone::net_Export(NET_Packet& P) { inherited::net_Export(P); }
 bool CCustomZone::IdleState()
 {
     UpdateOnOffState();
+    if (m_gravi) // net1335: в покое неживое покачивается телекинезом
+        gravi_idle();
 
     return false;
 }
@@ -454,6 +495,7 @@ bool CCustomZone::AwakingState()
 
 bool CCustomZone::BlowoutState()
 {
+    bool result = false;
     if (m_iStateTime >= m_StateTime[eZoneStateBlowout])
     {
         SwitchZoneState(eZoneStateAccumulate);
@@ -462,9 +504,34 @@ bool CCustomZone::BlowoutState()
             ZoneDisable();
         }
 
-        return true;
+        result = true;
     }
-    return false;
+    // net1296: бывшие CMosquitoBald::BlowoutState и CRadioactiveZone::BlowoutState
+    if (m_kind == zone_kind::mosquito)
+    {
+        if (!result)
+        {
+            m_bLastBlowoutUpdate = false;
+            UpdateBlowout();
+        }
+        else if (!m_bLastBlowoutUpdate)
+        {
+            m_bLastBlowoutUpdate = true;
+            UpdateBlowout();
+        }
+    }
+    else if ((m_kind == zone_kind::radioactive || m_kind == zone_kind::hairs) && !result) // net1306: и CHairsZone
+        UpdateBlowout();
+    else if (m_kind == zone_kind::ameba) // net1317: бывший CAmebaZone::BlowoutState - бьёт всех внутри каждый такт
+    {
+        if (!result)
+            UpdateBlowout();
+        for (SZoneObjectInfo& it : m_ObjectInfoMap)
+            Affect(&it);
+    }
+    if (m_gravi) // net1335: бывшие CBaseGraviZone::BlowoutState и CMincer::BlowoutState
+        gravi_blowout();
+    return result;
 }
 bool CCustomZone::AccumulateState()
 {
@@ -481,6 +548,28 @@ bool CCustomZone::AccumulateState()
 }
 void CCustomZone::UpdateWorkload(u32 dt)
 {
+    update_workload_states(dt);
+    if (m_motion) // net1316: бывший CTorridZone::UpdateWorkload
+    {
+        m_motion->Update(float(dt) / 1000.f);
+        XFORM().set(m_motion->XFORM());
+        OnMove();
+    }
+    if (m_campfire) // net1327: бывший CZoneCampfire::UpdateWorkload
+        campfire_workload();
+}
+
+void CCustomZone::update_workload_states(u32 dt)
+{
+    check_expectations(); // net1302
+    if (m_kind == zone_kind::radioactive) // net1296: бывший CRadioactiveZone::UpdateWorkload (мультиплеер)
+        radioactive_update_mp(dt);
+    if (m_no_gravity) // net1295: зона невесомости - без цикла состояний (как CNoGravityZone)
+    {
+        for (SZoneObjectInfo& io : m_ObjectInfoMap)
+            switch_gravity(io, false);
+        return;
+    }
     m_iPreviousStateTime = m_iStateTime;
     m_iStateTime += (int)dt;
 
@@ -512,7 +601,7 @@ void CCustomZone::UpdateWorkload(u32 dt)
 
         if (m_actor_effector)
         {
-            m_actor_effector->Update(m_fDistanceToCurEntity, radius, m_eHitTypeBlowout);
+            m_actor_effector->Update(m_fDistanceToCurEntity, radius, m_zone_data->hit_type);
         }
     }
 
@@ -531,11 +620,15 @@ void CCustomZone::UpdateCL()
     inherited::UpdateCL();
     if (m_zone_flags.test(eFastMode))
         UpdateWorkload(Device.dwTimeDelta);
+    if (m_gravi) // net1335: поле для GPU-частиц
+        gravi_update_cl();
 }
 
 // called as usual
 void CCustomZone::shedule_Update(u32 dt)
 {
+    if (m_campfire) // net1327: бывший CZoneCampfire::shedule_Update (до базового)
+        campfire_shedule(dt);
     m_zone_flags.set(eZoneIsActive, FALSE);
 
     if (IsEnabled())
@@ -602,10 +695,31 @@ void CCustomZone::shedule_Update(u32 dt)
         if (Device.dwTimeGlobal > m_ttl)
             DestroyObject();
     }
+    if (m_gravi) // net1335
+        gravi_shedule();
+    if (m_motion) // net1316: звуки за движущейся зоной (бывший CTorridZone::shedule_Update)
+    {
+        for (ref_sound* snd : {&m_idle_sound, &m_blowout_sound, &m_hit_sound, &m_entrance_sound})
+            if (snd->_feedback())
+                snd->set_position(XFORM().c);
+    }
 }
 
 void CCustomZone::CheckForAwaking()
 {
+    if (m_kind == zone_kind::hairs) // net1306: бывший CHairsZone::CheckForAwaking - будит только движение быстрее порога
+    {
+        for (SZoneObjectInfo& io : m_ObjectInfoMap)
+        {
+            CEntityAlive* pEnt = io.object ? smart_cast<CEntityAlive*>(io.object) : nullptr;
+            if (pEnt && pEnt->character_physics_support()->movement()->GetVelocityActual() > m_min_speed_to_react)
+            {
+                SwitchZoneState(eZoneStateAwaking);
+                return;
+            }
+        }
+        return;
+    }
     if (m_zone_flags.test(eZoneIsActive) && eZoneStateIdle == m_eZoneState)
         SwitchZoneState(eZoneStateAwaking);
 }
@@ -641,11 +755,21 @@ void CCustomZone::feel_touch_new(IGameObject* O)
     enter_Zone(object_info);
     m_ObjectInfoMap.push_back(object_info);
 
+    gameplay::component_event ev{gameplay::component_event::zone_enter}; // net1239 (G2.18)
+    ev.other = O;
+    component_event(ev);
+
     if (IsEnabled())
     {
         PlayEntranceParticles(pGameObject);
         PlayObjectIdleParticles(pGameObject);
     }
+    // net1296: бывший CRadioactiveZone::feel_touch_new - в мультиплеере актёру сразу нулевой хит (показ радиации)
+    if (m_kind == zone_kind::radioactive && GameID() != eGameIDSingle && smart_cast<CActor*>(O))
+        CreateHit(O->ID(), ID(), Fvector().set(0, 0, 0), 0.0f, BI_NONE, Fvector().set(0, 0, 0), 0.0f,
+            m_zone_data->hit_type);
+    if (m_gravi) // net1335: вошёл во время выброса - сразу в вихрь
+        gravi_touch_new(O);
 };
 
 void CCustomZone::feel_touch_delete(IGameObject* O)
@@ -662,10 +786,18 @@ void CCustomZone::feel_touch_delete(IGameObject* O)
         exit_Zone(*it);
         m_ObjectInfoMap.erase(it);
     }
+
+    gameplay::component_event ev{gameplay::component_event::zone_exit}; // net1239 (G2.18): уходящий объект - без Lua
+    ev.other = pGameObject->getDestroy() ? nullptr : O;
+    component_event(ev);
 }
 
 bool CCustomZone::feel_touch_contact(IGameObject* O)
 {
+    if (m_kind == zone_kind::radioactive) // net1296: бывший CRadioactiveZone - только актёр
+        return radioactive_feel_touch_contact(O);
+    if (m_gravi && !smart_cast<CPhysicsShellHolder*>(O)) // net1335: бывший CMincer::feel_touch_contact
+        return FALSE;
     if (smart_cast<CCustomZone*>(O))
         return FALSE;
     if (smart_cast<CBreakableObject*>(O))
@@ -689,22 +821,25 @@ bool CCustomZone::feel_touch_contact(IGameObject* O)
 float CCustomZone::RelativePower(float dist, float nearest_shape_radius)
 {
     float radius = effective_radius(nearest_shape_radius);
-    float power = (radius < dist) ? 0 : (1.f - m_fAttenuation * (dist / radius) * (dist / radius));
+    float power = (radius < dist) ? 0 : (1.f - m_zone_data->attenuation * (dist / radius) * (dist / radius));
     return (power < 0.0f) ? 0.0f : power;
 }
 
 float CCustomZone::effective_radius(float nearest_shape_radius)
 {
-    return /*Radius()*/ nearest_shape_radius * m_fEffectiveRadius;
+    return /*Radius()*/ nearest_shape_radius * m_zone_data->effective_radius;
 }
 
 float CCustomZone::Power(float dist, float nearest_shape_radius)
 {
-    return m_fMaxPower * RelativePower(dist, nearest_shape_radius);
+    return m_zone_data->max_power * RelativePower(dist, nearest_shape_radius);
 }
 
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
+    // net1327: костёр - во время разгорания (первые 2 с из 3) не начинает
+    if (m_campfire && !(m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (3000 - 2000)))
+        return;
     m_idle_sound.play_at_pos(0, Position(), true);
 
     if (m_sIdleParticles.c_str())
@@ -720,10 +855,14 @@ void CCustomZone::PlayIdleParticles(bool bIdleLight)
     }
     if (bIdleLight)
         StartIdleLight();
+    if (m_campfire) // net1327
+        campfire_after_play_idle();
 }
 
 void CCustomZone::StopIdleParticles(bool bIdleLight)
 {
+    if (m_campfire && !(m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (3000 - 500))) // net1327: костёр гаснет
+        return;
     m_idle_sound.stop();
 
     if (m_pIdleParticles)
@@ -1075,7 +1214,11 @@ void CCustomZone::AffectObjects()
     for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
     {
         if (!(*it).object->getDestroy())
+        {
+            if (m_kind != zone_kind::gravi) // net1337: gravi бьёт только в момент удара (gravi_affect), до него - тянет
+                (*it).affected = true; // net1305 (bp_expect)
             Affect(&(*it));
+        }
     }
 }
 
@@ -1101,6 +1244,8 @@ void CCustomZone::UpdateBlowout()
         AffectObjects();
         BornArtefact();
     }
+    if (m_visual_anims) // net1336: бывший CVisualZone::UpdateBlowout
+        visual_update_blowout();
 }
 
 void CCustomZone::OnMove()
@@ -1192,6 +1337,8 @@ void CCustomZone::OnEvent(NET_Packet& P, u16 type)
 
 void CCustomZone::OnStateSwitch(EZoneState new_state)
 {
+    if (m_gravi) // net1335: бывший CMincer::OnStateSwitch - вихрь на время выброса
+        gravi_state_switch(new_state);
     if (new_state == eZoneStateDisabled)
         Disable();
     else
@@ -1203,12 +1350,22 @@ void CCustomZone::OnStateSwitch(EZoneState new_state)
     if (new_state == eZoneStateAwaking)
         PlayAwakingParticles();
 
+    const bool blowout = new_state == eZoneStateBlowout && m_eZoneState != eZoneStateBlowout; // net1239
     m_eZoneState = new_state;
+    if (blowout)
+    {
+        gameplay::component_event ev{gameplay::component_event::zone_blowout};
+        component_event(ev);
+    }
     m_iPreviousStateTime = m_iStateTime = 0;
 };
 
 void CCustomZone::SwitchZoneState(EZoneState new_state)
 {
+    if (m_visual_anims) // net1336: бывший CVisualZone::SwitchZoneState
+        visual_switch_state(new_state);
+    if (m_kind == zone_kind::ameba) // net1317
+        ameba_switch_state(new_state);
     if (OnServer())
     {
         // !!! Just single entry for given state !!!
@@ -1237,6 +1394,11 @@ bool CCustomZone::Enable()
         PlayObjectIdleParticles(pObject);
     }
     PlayIdleParticles();
+    if (m_motion) // net1316
+    {
+        m_motion->Stop();
+        m_motion->Play(true);
+    }
     return true;
 };
 
@@ -1408,6 +1570,10 @@ void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, floa
         if (m_owner_id != u32(-1))
             id_from = (u16)m_owner_id;
 
+        for (SZoneObjectInfo& io : m_ObjectInfoMap) // net1302 (bp_expect)
+            if (io.object && io.object->ID() == id_to)
+                io.got_hit = true;
+
         NET_Packet l_P;
         Fvector hdir = hit_dir;
         SHit Hit = SHit(hit_power, hdir, this, bone_id, pos_in_bone, hit_impulse, hit_type, 0.0f, false);
@@ -1435,10 +1601,14 @@ void CCustomZone::net_Relcase(IGameObject* O)
         m_actor_effector->Stop();
 
     inherited::net_Relcase(O);
+    if (m_gravi) // net1335
+        gravi_relcase(O);
 }
 
 void CCustomZone::enter_Zone(SZoneObjectInfo& io)
 {
+    if (m_no_gravity) // net1295
+        switch_gravity(io, false);
     if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
     {
         if (io.object->ID() == Level().CurrentEntity()->ID())
@@ -1448,6 +1618,8 @@ void CCustomZone::enter_Zone(SZoneObjectInfo& io)
 
 void CCustomZone::exit_Zone(SZoneObjectInfo& io)
 {
+    if (m_no_gravity) // net1295
+        switch_gravity(io, true);
     StopObjectIdleParticles(io.object);
 
     if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
@@ -1532,6 +1704,8 @@ void CCustomZone::GoDisabledState()
 
     m_ObjectInfoMap.clear();
     feel_touch.clear();
+    if (m_campfire) // net1327
+        campfire_go_disabled();
 }
 
 void CCustomZone::GoEnabledState()
@@ -1541,6 +1715,8 @@ void CCustomZone::GoEnabledState()
     u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
     P.w_u8(u8(eZoneStateIdle));
     u_EventSend(P);
+    if (m_campfire) // net1327
+        campfire_go_enabled();
 }
 
 bool CCustomZone::feel_touch_on_contact(IGameObject* O)
@@ -1553,6 +1729,10 @@ bool CCustomZone::feel_touch_on_contact(IGameObject* O)
 
 bool CCustomZone::AlwaysTheCrow()
 {
+    if (m_motion) // net1316: движущаяся зона обновляется всегда (как CTorridZone)
+        return true;
+    if (m_campfire && m_turn_time) // net1327: костёр разгорается/гаснет
+        return true;
     bool b_idle = ZoneState() == eZoneStateIdle || ZoneState() == eZoneStateDisabled;
     if (!b_idle || (m_zone_flags.test(eAlwaysFastmode) && IsEnabled()))
         return TRUE;
@@ -1671,4 +1851,84 @@ void CCustomZone::load(IReader& input_packet)
         m_eZoneState = eZoneStateDisabled;
     else
         m_eZoneState = eZoneStateIdle;
+}
+
+// net1239 (G2.17): компонент zone - зона сама добавляет его к объекту; данные переносятся в компонент
+void CCustomZone::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::zone_component>(*this);
+    c->data() = *m_zone_data;
+    m_zone_data = &c->data();
+    list.add(c);
+}
+
+void CCustomZone::apply_zone_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    gameplay::zone_data& d = *m_zone_data;
+    d.max_power = pSettings->read_if_exists<float>(bp, "zone.max_power", d.max_power);
+    d.attenuation = pSettings->read_if_exists<float>(bp, "zone.attenuation", d.attenuation);
+    d.effective_radius = pSettings->read_if_exists<float>(bp, "zone.effective_radius", d.effective_radius);
+    if (pcstr ht = pSettings->read_if_exists<pcstr>(bp, "zone.hit_type", nullptr))
+        d.hit_type = ALife::g_tfString2HitType(ht);
+    // net1272 (G4.9): ритм и отдача (данные пока в классе): времена пробуждения/выброса/накопления (мс), пауза после
+    // удара (мс), доля удара в физический импульс; что зона игнорирует
+    m_StateTime[eZoneStateAwaking] = pSettings->read_if_exists<int>(bp, "zone.awaking_time", m_StateTime[eZoneStateAwaking]);
+    m_StateTime[eZoneStateBlowout] = pSettings->read_if_exists<int>(bp, "zone.blowout_time", m_StateTime[eZoneStateBlowout]);
+    m_StateTime[eZoneStateAccumulate] =
+        pSettings->read_if_exists<int>(bp, "zone.accumulate_time", m_StateTime[eZoneStateAccumulate]);
+    m_iDisableHitTime = pSettings->read_if_exists<int>(bp, "zone.disable_time", m_iDisableHitTime);
+    m_fHitImpulseScale = pSettings->read_if_exists<float>(bp, "zone.hit_impulse_scale", m_fHitImpulseScale);
+    if (pSettings->line_exist(bp, "zone.ignore_nonalive"))
+        m_zone_flags.set(eIgnoreNonAlive, pSettings->r_bool(bp, "zone.ignore_nonalive"));
+    if (pSettings->line_exist(bp, "zone.ignore_artefacts"))
+        m_zone_flags.set(eIgnoreArtefact, pSettings->r_bool(bp, "zone.ignore_artefacts"));
+    Msg("net1272 zone [%s] blueprint [%s]: power %.2f awaking %d blowout %d accumulate %d impulse %.2f", cNameSect().c_str(),
+        bp.c_str(), d.max_power, m_StateTime[eZoneStateAwaking], m_StateTime[eZoneStateBlowout],
+        m_StateTime[eZoneStateAccumulate], m_fHitImpulseScale);
+}
+
+// net1302/1303/1305 (bp_expect): аномалия бьёт в выбросе. Итог по окончании выброса, через который прошёл живой
+// объект: удар зоны (AffectObjects) прошёл при нём, сила по расстоянию заметна (>= 0.02), а ни одного CreateHit по нему
+// нет - ожидаемое следствие не наступило. net1303 судил и тех, кто вошёл после удара выброса, и тех, кто у края слабой
+// зоны (сила меньше порога удара 0.01 - законно без удара) - ложные срабатывания. Невесомость не бьёт - пропуск
+void CCustomZone::check_expectations()
+{
+    if (gameplay::bp_check::g_mode <= 0 || m_no_gravity || !IsEnabled() || m_zone_data->max_power <= 0.f)
+        return;
+    const bool blowout = m_eZoneState == eZoneStateBlowout;
+    Fvector center;
+    XFORM().transform_tiny(center, GetCForm()->getSphere().P);
+    for (SZoneObjectInfo& io : m_ObjectInfoMap)
+    {
+        if (io.zone_ignore || io.nonalive_object || !io.object || io.object->getDestroy())
+            continue;
+        CEntityAlive* alive = smart_cast<CEntityAlive*>(io.object);
+        if (!alive || !alive->g_Alive())
+            continue;
+        if (blowout)
+        {
+            io.saw_blowout = true;
+            continue;
+        }
+        if (!io.saw_blowout) // выброс ещё не прошёл через объект
+            continue;
+        io.saw_blowout = false; // цикл закончен - итог
+        const float dist = std::max(0.f, io.object->Position().distance_to(center) - io.object->Radius());
+        const float power = Power(dist, Radius());
+        if (io.affected && !io.got_hit && power >= 0.02f && !io.expect_reported)
+        {
+            io.expect_reported = true;
+            string256 what;
+            xr_sprintf(what, "alive '%s' was affected in a blowout at power %.3f, but got no hit (kind %d, max_power %.2f)",
+                io.object->cName().c_str(), power, int(m_kind), m_zone_data->max_power);
+            gameplay::bp_check::expect_failed(*this, what);
+        }
+        io.got_hit = false; // следующий цикл - заново
+        io.affected = false;
+    }
 }

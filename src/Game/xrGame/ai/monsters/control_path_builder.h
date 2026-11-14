@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "control_combase.h"
 #include "ai/movement/movement_manager.h"
 
@@ -27,7 +28,7 @@ struct SControlPathBuilderData : public ControlCom::IComData
     u32 game_graph_target_vertex;
 };
 
-class CControlPathBuilder : public CControl_ComPure<SControlPathBuilderData>, public CMovementManager
+class XRGAMEPLAY_API CControlPathBuilder : public CControl_ComPure<SControlPathBuilderData>, public CMovementManager
 {
     typedef CMovementManager inherited;
     typedef CControl_ComPure<SControlPathBuilderData> inherited_com;

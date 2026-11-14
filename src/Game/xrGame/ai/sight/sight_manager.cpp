@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "sight_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/stalker_movement_manager_smart_cover.h"
@@ -75,13 +76,13 @@ void CSightManager::vfValidateAngleDependency(float x1, float& x2, float x3)
 }
 
 #ifdef DEBUG
-BOOL g_ai_dbg_sight = 0;
+XRGAMEPLAY_DATA BOOL g_ai_dbg_sight = 0;
 #endif // #ifdef DEBUG
 
-float g_ai_aim_min_speed = 0.24f; // PI_DIV_8 / 2.f; //Alundaio
-float g_ai_aim_min_angle = PI_DIV_8 / 2.f;
-float g_ai_aim_max_angle = PI_DIV_4;
-BOOL g_ai_aim_use_smooth_aim = 1;
+XRGAMEPLAY_DATA float g_ai_aim_min_speed = 0.24f; // PI_DIV_8 / 2.f; //Alundaio
+XRGAMEPLAY_DATA float g_ai_aim_min_angle = PI_DIV_8 / 2.f;
+XRGAMEPLAY_DATA float g_ai_aim_max_angle = PI_DIV_4;
+XRGAMEPLAY_DATA BOOL g_ai_aim_use_smooth_aim = 1;
 
 static inline float select_speed(
     float const distance, float const speed, float const min_speed, float const min_distance, float const max_distance)

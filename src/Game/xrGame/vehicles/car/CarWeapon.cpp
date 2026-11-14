@@ -122,7 +122,7 @@ void CCarWeapon::UpdateFire()
     if (fShotTimeCounter <= 0)
     {
         OnShot();
-        fShotTimeCounter += fOneShotTime;
+        fShotTimeCounter += m_fire->one_shot_time;
     }
 }
 
@@ -212,7 +212,7 @@ void CCarWeapon::FireEnd()
 
 void CCarWeapon::OnShot()
 {
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase,
+    FireBullet(m_fire_pos, m_fire_dir, m_fire->dispersion_base,
         *m_Ammo, m_object->ID(), m_object->ID(), SendHitAllowed(m_object), ::Random.randI(0,30));
 
     StartShotParticles();

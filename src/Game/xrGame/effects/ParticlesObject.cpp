@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "ParticlesObject.h"
 #include "Engine/xrEngine/defines.h"
@@ -10,7 +11,7 @@
 #include "Core/xrCore/frame_census.h" // net408
 #include "Core/xrCore/Threading/ScopeLock.hpp" // net408
 
-const Fvector zero_vel = {0.f, 0.f, 0.f};
+XRGAMEPLAY_DATA const Fvector zero_vel = {0.f, 0.f, 0.f};
 
 namespace
 {

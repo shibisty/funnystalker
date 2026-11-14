@@ -10,4 +10,11 @@ struct item_data
     float weight{0.f}; // inv_weight
     u32 cost{0}; // cost
 };
+
+// net1235 (G2.12): данные HUD-предмета - владеет компонент `hud_item`; CHudItem смотрит через указатель так же
+struct hud_item_data
+{
+    shared_str hud_sect; // секция HUD-модели (`hud`)
+    u32 animation_slot{u32(-1)}; // слот анимаций рук; -1 - обязателен в секции
+};
 } // namespace gameplay

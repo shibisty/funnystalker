@@ -857,6 +857,7 @@ bool CActorCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const sh
 
     m_curr_medicine_influence = V;
     m_curr_medicine_influence.fTimeCurrent = m_curr_medicine_influence.fTimeTotal;
+    m_curr_medicine_influence.source = sect; // net1278 (GS3)
     return true;
 }
 bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
@@ -880,10 +881,29 @@ bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
         if (it != m_booster_influences.end())
             DisableBoostParameters((*it).second);
 
-        m_booster_influences[B.m_type] = B;
-        BoostParameters(B);
+        SBooster& b = m_booster_influences[B.m_type] = B;
+        if (!b.source.size())
+            b.source = sect; // net1278 (GS3)
+        BoostParameters(b);
     }
     return true;
+}
+
+// net1278 (GS3): действующие эффекты из профиля игрока - значения пересчитаны из секции (и блюпринта) предмета,
+// из профиля - только остаток времени; то, что пришло из сейва мира, снимается
+void CActorCondition::RestoreEffects(const SMedicineInfluenceValues* medicine, const xr_vector<SBooster>& boosters)
+{
+    for (const auto& [type, b] : m_booster_influences)
+        DisableBoostParameters(b);
+    m_booster_influences.clear();
+    m_curr_medicine_influence = SMedicineInfluenceValues();
+    if (medicine)
+        m_curr_medicine_influence = *medicine;
+    for (const SBooster& b : boosters)
+    {
+        m_booster_influences[b.m_type] = b;
+        BoostParameters(b);
+    }
 }
 
 void disable_input();

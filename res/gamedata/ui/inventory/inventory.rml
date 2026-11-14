@@ -15,11 +15,13 @@
             { slot: 5, label: 'Бинокль' },
         ];
         const EMPTY = { id: -1, name: '', desc: '', icon: '', w: '0dp', h: '0dp', weight: 0, cost: 0, condition: 1,
-                        place: '', kind: '', usable: false, can_slot: false, can_belt: false, count: 1, has: false };
+                        place: '', kind: '', usable: false, can_slot: false, can_belt: false, count: 1, has: false,
+                        attach_to: -1, det_scope: false, det_silencer: false, det_gl: false }; // net1262: навесное
         const view = (it) => it ? { id: it.id, name: it.name, desc: it.desc, icon: it.icon,
             w: (it.icon_w * CELL) + 'dp', h: (it.icon_h * CELL) + 'dp', weight: it.weight, cost: it.cost,
             condition: it.condition, place: it.place, kind: it.kind, usable: it.usable, can_slot: it.can_slot,
-            can_belt: it.can_belt, count: it.count, has: true } : Object.assign({}, EMPTY);
+            can_belt: it.can_belt, count: it.count, has: true, attach_to: it.attach_to, det_scope: it.det_scope,
+            det_silencer: it.det_silencer, det_gl: it.det_gl } : Object.assign({}, EMPTY);
         let dragId = -1, dropped = false;
 
         function split(m) {
@@ -47,7 +49,15 @@
             pick(ev, id) { inv.sel = id; split(inv); },
             dragStart(ev, id) { dragId = id; dropped = false; inv.sel = id; split(inv); },
             dragEnd(ev) { dragId = -1; }, // мимо окна - это фон .ground (dropGround)
-            dropSlot(ev, slot) { if (dragId >= 0) { dropped = true; act('slot', { id: dragId, slot }); } },
+            dropSlot(ev, slot) {
+                if (dragId < 0) return;
+                dropped = true;
+                // net1262: навесное, брошенное на оружие в слоте, - поставить на него
+                const it = (inv.items || []).find((x) => x.id === dragId);
+                const w = (inv.items || []).find((x) => x.place === 'slot' && x.slot === slot);
+                if (it && w && it.attach_to === w.id) act('attach', { id: dragId, target: w.id });
+                else act('slot', { id: dragId, slot });
+            },
             dropBelt(ev) { if (dragId >= 0) { dropped = true; act('belt', { id: dragId }); } },
             dropRuck(ev) { if (dragId >= 0) { dropped = true; act('ruck', { id: dragId }); } },
             dropGround(ev) { if (dragId >= 0) { dropped = true; act('drop', { id: dragId }); } },
@@ -64,6 +74,9 @@
             doBelt() { if (inv.sel >= 0) act('belt', { id: inv.sel }); },
             doRuck() { if (inv.sel >= 0) act('ruck', { id: inv.sel }); },
             doDrop() { if (inv.sel >= 0) { act('drop', { id: inv.sel }); inv.sel = -1; } },
+            // net1262: навесное - поставить на оружие в слоте / снять (addon: 0 прицел, 1 глушитель, 2 подствольник)
+            doAttach() { if (inv.sel >= 0 && inv.cur.attach_to >= 0) { act('attach', { id: inv.sel, target: inv.cur.attach_to }); inv.sel = -1; } },
+            doDetach(ev, addon) { if (inv.sel >= 0) act('detach', { id: inv.sel, addon }); },
             close() { act('close'); },
         }, split);
         const actor = ui.game.model('actor', { hp: '0%', sp: '0%', rp: '0%' }, (m) => {
@@ -136,6 +149,10 @@
                     <button data-if="cur.place == 'ruck' &amp;&amp; cur.can_slot" data-event-click="doSlot()">Надеть / в слот</button>
                     <button data-if="cur.can_belt" data-event-click="doBelt()">На пояс</button>
                     <button data-if="cur.place != 'ruck'" data-event-click="doRuck()">В рюкзак</button>
+                    <button data-if="cur.attach_to &gt;= 0" data-event-click="doAttach()">Установить на оружие</button>
+                    <button data-if="cur.det_scope" data-event-click="doDetach(0)">Снять прицел</button>
+                    <button data-if="cur.det_silencer" data-event-click="doDetach(1)">Снять глушитель</button>
+                    <button data-if="cur.det_gl" data-event-click="doDetach(2)">Снять подствольник</button>
                     <button class="danger" data-event-click="doDrop()">Выбросить</button>
                 </div>
             </div>

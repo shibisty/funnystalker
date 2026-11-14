@@ -4,13 +4,14 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/ini_id_loader.h"
 #include "utils/ini_table_loader.h"
 
 #include "character_info_defs.h"
 
-struct COMMUNITY_DATA
+struct XRGAMEPLAY_API COMMUNITY_DATA
 {
     COMMUNITY_DATA(CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY_ID, LPCSTR);
 
@@ -21,7 +22,7 @@ struct COMMUNITY_DATA
 
 class CHARACTER_COMMUNITY;
 
-class CHARACTER_COMMUNITY
+class XRGAMEPLAY_API CHARACTER_COMMUNITY
     : public CIni_IdToIndex<true, COMMUNITY_DATA, CHARACTER_COMMUNITY_ID, CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY>
 {
 private:

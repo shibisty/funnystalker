@@ -7,7 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/frame_census.h" // net224
+#include "stalker_talk.h" // net1250 (G1b.18)
 #include "level/spawn_census.h" // net229
 #include "level/level_game.h" // net1218: SDK (правка на ходу), отладочная метка - домен уровня
 #include "ai_stalker.h"
@@ -86,7 +88,7 @@
 
 using namespace StalkerSpace;
 
-extern int g_AI_inactive_time;
+extern XRGAMEPLAY_DATA int g_AI_inactive_time;
 
 // Шаг 8a. Клиентская сторона сталкера как марионетка.
 //
@@ -104,7 +106,7 @@ extern int g_AI_inactive_time;
 // else, а из CGameObject::shedule_Update, то есть у Remote() он работал и
 // раньше. Две стороны, переключающие секции наперегонки, - ровно то, чего
 // перепись должна не допустить.
-u32 g_ai_stalker_remote = 0;
+XRGAMEPLAY_DATA u32 g_ai_stalker_remote = 0;
 
 namespace
 {
@@ -160,9 +162,9 @@ extern float g_puppet_drift;
 extern u32 g_puppet_anim_ctrl_frames;
 extern u32 g_puppet_dead_frames;
 extern u32 g_cl_update_packets;
-extern u32 g_actor_imports;
-extern u32 g_actor_interp_frames;
-extern u32 g_actor_snap_frames;
+extern XRGAMEPLAY_DATA u32 g_actor_imports;
+extern XRGAMEPLAY_DATA u32 g_actor_interp_frames;
+extern XRGAMEPLAY_DATA u32 g_actor_snap_frames;
 
 namespace stalker_sim
 {
@@ -206,10 +208,12 @@ CAI_Stalker::CAI_Stalker()
     m_registered_in_combat_on_migration = false;
     m_binder_suspended_by_remote = false;
     m_trace_last_action = u32(-1);
+    m_dialogs = stalker_talk::create(*this); // net1250 (G1b.18)
 }
 
 CAI_Stalker::~CAI_Stalker()
 {
+    stalker_talk::destroy(m_dialogs); // net1250 (G1b.18)
     xr_delete(m_pPhysics_support);
     xr_delete(m_animation_manager);
     xr_delete(m_brain);
@@ -881,7 +885,7 @@ void CAI_Stalker::net_Export(NET_Packet& P)
         P.w(&f1, sizeof(f1));
     }
 
-    P.w_stringZ(m_sStartDialog);
+    P.w_stringZ(stalker_talk::start_dialog(m_dialogs)); // net1250 (G1b.18)
 
     // Дискретное состояние движения - для марионетки на другом клиенте.
     P.w_u8(u8(movement().body_state()));
@@ -980,7 +984,11 @@ void CAI_Stalker::net_Import(NET_Packet& P)
     P.r_float();
     P.r_float();
 
-    P.r_stringZ(m_sStartDialog);
+    {
+        shared_str start_dialog; // net1250 (G1b.18)
+        P.r_stringZ(start_dialog);
+        stalker_talk::set_start_dialog(m_dialogs, start_dialog);
+    }
 
     // Марионетка: состояние движения и повороты - с хоста. Планировщик и
     // movement().update() здесь не работают, поэтому текущее = целевое.
@@ -2064,3 +2072,22 @@ void CAI_Stalker::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
         }
     }
 }
+
+// net1249 (G1b.17): методы CAI_Stalker с телами в домене - через stalker_alife_hooks
+bool CAI_Stalker::can_take(CInventoryItem const* item) { return (this->*stalker_alife_hooks.can_take)(item); }
+void CAI_Stalker::on_after_take(const CGameObject* object) { (this->*stalker_alife_hooks.on_after_take)(object); }
+bool CAI_Stalker::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const { return (this->*stalker_alife_hooks.AllowItemToTrade)(item, place); }
+XRGAMEPLAY_DATA stalker_alife_hooks_t stalker_alife_hooks{}; // net1249 (G1b.17): экземпляр (здесь - заголовку сталкера нужен pch_script)
+XRGAMEPLAY_DATA stalker_talk::hooks_t stalker_talk::hooks{}; // net1250 (G1b.18): экземпляр таблицы
+
+#ifdef DEBUG
+// net1251 (G1b.19): отладка сталкера - тела в домене (ai_stalker_debug.cpp), вызов через таблицу
+XRGAMEPLAY_DATA stalker_debug_hooks_t stalker_debug_hooks{};
+void CAI_Stalker::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) { (this->*stalker_debug_hooks.OnHUDDraw)(context_id, hud, root); }
+void CAI_Stalker::OnRender() { (this->*stalker_debug_hooks.OnRender)(); }
+void CAI_Stalker::debug_text() { (this->*stalker_debug_hooks.debug_text)(); }
+void CAI_Stalker::dbg_draw_vision() { (this->*stalker_debug_hooks.dbg_draw_vision)(); }
+void CAI_Stalker::dbg_draw_visibility_rays() { (this->*stalker_debug_hooks.dbg_draw_visibility_rays)(); }
+void restore_actor() { stalker_debug_hooks.restore_actor(); }
+void try_change_current_entity() { stalker_debug_hooks.try_change_current_entity(); }
+#endif

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #ifdef DEBUG
 
 #include "Engine/xrEngine/StatGraph.h"
@@ -24,12 +25,12 @@
 
 #include "Engine/UI/xrUI/ui_base.h"
 
-Flags32 ph_dbg_draw_mask;
-Flags32 ph_dbg_draw_mask1;
+XRGAMEPLAY_DATA Flags32 ph_dbg_draw_mask;
+XRGAMEPLAY_DATA Flags32 ph_dbg_draw_mask1;
 bool draw_frame = 0;
 
 // LPCSTR	dbg_trace_object_name					=NULL;
-string64 s_dbg_trace_obj_name = "none";
+XRGAMEPLAY_DATA string64 s_dbg_trace_obj_name = "none";
 IGameObject* trace_object = NULL;
 u32 dbg_bodies_num = 0;
 u32 dbg_joints_num = 0;
@@ -40,9 +41,9 @@ u32 dbg_saved_tries_for_active_objects = 0;
 u32 dbg_total_saved_tries = 0;
 u32 dbg_reused_queries_per_step = 0;
 u32 dbg_new_queries_per_step = 0;
-float dbg_vel_collid_damage_to_display = 7.f;
+XRGAMEPLAY_DATA float dbg_vel_collid_damage_to_display = 7.f;
 
-float dbg_text_height_scale = 1.f;
+XRGAMEPLAY_DATA float dbg_text_height_scale = 1.f;
 float dbg_text_current_height_scale = 1.f;
 
 PHABS_DBG_V dbg_draw_abstruct0;
@@ -175,8 +176,8 @@ struct SPHDBGDrawLine : public SPHDBGDrawAbsract
     virtual void render() { Level().debug_renderer().draw_line(Fidentity, p[0], p[1], c); }
 };
 
-void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawLine>(p0, p1, c)); }
-void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a /* = 255*/)
+XRGAMEPLAY_API void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawLine>(p0, p1, c)); }
+XRGAMEPLAY_API void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a /* = 255*/)
 {
     Fvector to;
     to.add(m.c, Fvector().mul(m.i, size));
@@ -285,7 +286,7 @@ struct SPHDBGDrawOBB : public SPHDBGDrawAbsract
 };
 
 void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawOBB>(m, h, c)); };
-void DBG_DrawOBB(const Fobb& b, u32 c)
+XRGAMEPLAY_API void DBG_DrawOBB(const Fobb& b, u32 c)
 {
     Fmatrix m;
     b.xform_get(m);
@@ -311,7 +312,7 @@ struct SPHDBGDrawPoint : public SPHDBGDrawAbsract
         Level().debug_renderer().draw_ellipse(m, c);
     }
 };
-void DBG_DrawPoint(const Fvector& p, float size, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawPoint>(p, size, c)); }
+XRGAMEPLAY_API void DBG_DrawPoint(const Fvector& p, float size, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawPoint>(p, size, c)); }
 struct SPHDBGOutText : public SPHDBGDrawAbsract
 {
     string1024 s;
@@ -335,7 +336,7 @@ struct SPHDBGOutText : public SPHDBGDrawAbsract
     }
 };
 
-void _cdecl DBG_OutText(LPCSTR s, ...)
+XRGAMEPLAY_API void _cdecl DBG_OutText(LPCSTR s, ...)
 {
     string1024 t;
     va_list marker;
@@ -352,7 +353,7 @@ struct SPHDBGTextSetColor : public SPHDBGDrawAbsract
     virtual void render() { UI().Font().pFontStat->SetColor(color); }
 };
 
-void DBG_TextSetColor(u32 color) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextSetColor>(color)); }
+XRGAMEPLAY_API void DBG_TextSetColor(u32 color) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextSetColor>(color)); }
 struct SPHDBGTextOutSet : public SPHDBGDrawAbsract
 {
     float x, y;
@@ -361,9 +362,9 @@ struct SPHDBGTextOutSet : public SPHDBGDrawAbsract
     virtual void render() { UI().Font().pFontStat->OutSet(x, y); }
 };
 
-void DBG_TextOutSet(float x, float y) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextOutSet>(x, y)); }
-void DBG_OpenCashedDraw() { dbg_ph_draw_mode = dmCashed; }
-void DBG_ClosedCashedDraw(u32 remove_time)
+XRGAMEPLAY_API void DBG_TextOutSet(float x, float y) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextOutSet>(x, y)); }
+XRGAMEPLAY_API void DBG_OpenCashedDraw() { dbg_ph_draw_mode = dmCashed; }
+XRGAMEPLAY_API void DBG_ClosedCashedDraw(u32 remove_time)
 {
     dbg_ph_draw_mode = dmSecondaryThread;
     cash_draw_remove_time = remove_time + Device.dwTimeGlobal;
@@ -505,7 +506,7 @@ void DBG_PHAbstructClear()
     clear_vector(dbg_draw_simple);
 }
 
-void DBG_CashedClear()
+XRGAMEPLAY_API void DBG_CashedClear()
 {
     clear_vector(dbg_draw_cashed);
     clear_vector(dbg_draw_cashed_secondary);
@@ -679,7 +680,7 @@ bool CFunctionGraph::IsActive()
 
 LPCSTR PH_DBG_ObjectTrackName() { return s_dbg_trace_obj_name; }
 // extern ENGINE_API	IGame_Level*	g_pGameLevel;
-void PH_DBG_SetTrackObject()
+XRGAMEPLAY_API void PH_DBG_SetTrackObject()
 {
     //	xr_strcpy( s_dbg_trace_obj_name,obj);
     //	dbg_trace_object_name=s_dbg_trace_obj_name;
@@ -715,7 +716,7 @@ enum
     dbg_track_obj_blends_dump			= 1<< 10
 };
 */
-Flags32 dbg_track_obj_flags = {u32(-1) & ~dbg_track_obj_blends_dump};
+XRGAMEPLAY_DATA Flags32 dbg_track_obj_flags = {u32(-1) & ~dbg_track_obj_blends_dump};
 void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
 {
     // UI().Font().pFontStat->SetHeight	(20.0f);
@@ -892,7 +893,7 @@ public:
     cphdebug_impl() { ph_debug_render = this; }
 } ph_debug_render_impl;
 
-void DBG_PH_NetRelcase(IGameObject* obj)
+XRGAMEPLAY_API void DBG_PH_NetRelcase(IGameObject* obj)
 {
     if (trace_object == obj)
         trace_object = NULL;

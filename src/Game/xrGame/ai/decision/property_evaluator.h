@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "property_storage.h"
 #include "action_management_config.h"
@@ -42,7 +43,7 @@ public:
 
 using CScriptPropertyEvaluator = CPropertyEvaluator<CScriptGameObject>;
 
-struct CScriptPropertyEvaluatorExport
+struct XRGAMEPLAY_API CScriptPropertyEvaluatorExport
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

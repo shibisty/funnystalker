@@ -35,3 +35,7 @@ protected:
     //список диалогов, на которые нужно ответить
     DIALOG_SHARED_VECTOR m_PendingDialogs;
 };
+
+// net1250 (G1b.18): менеджер диалогов НПС (у сталкера - компонент); gameplay/dialogs/stalker_dialogs.cpp
+CAI_PhraseDialogManager* ai_phrase_dialog_manager(CGameObject* object);
+CAI_PhraseDialogManager* ai_phrase_dialog_manager(CInventoryOwner* owner);

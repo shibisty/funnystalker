@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "CharacterPhysicsSupport.h"
 #include "alife_space.h"
@@ -39,7 +40,7 @@
 // const float default_hinge_friction = 5.f;//gray_wolf comment
 #ifdef DEBUG
 #include "debug/PHDebug.h"
-extern BOOL death_anim_debug;
+extern XRGAMEPLAY_DATA BOOL death_anim_debug;
 #endif // DEBUG
 
 #include "Engine/xrEngine/device.h"
@@ -365,9 +366,9 @@ void CCharacterPhysicsSupport::in_shedule_Update(u32 DT)
 
 #ifdef DEBUG
 string64 sdbg_stalker_death_anim = "none";
-pstr dbg_stalker_death_anim = sdbg_stalker_death_anim;
+XRGAMEPLAY_DATA pstr dbg_stalker_death_anim = sdbg_stalker_death_anim;
 #endif
-BOOL b_death_anim_velocity = TRUE;
+XRGAMEPLAY_DATA BOOL b_death_anim_velocity = TRUE;
 const float cmp_angle = M_PI / 10.f;
 const float cmp_ldisp = 0.1f;
 IC bool cmp(const Fmatrix& f0, const Fmatrix& f1)
@@ -1178,10 +1179,10 @@ IC void CCharacterPhysicsSupport::UpdateDeathAnims()
 void DBG_PhysBones(IGameObject& O);
 void DBG_DrawBones(IGameObject& O);
 void DBG_DrawBind(IGameObject& O);
-BOOL dbg_draw_character_bones = false;
-BOOL dbg_draw_character_physics = false;
-BOOL dbg_draw_character_binds = false;
-BOOL dbg_draw_character_physics_pones = false;
+XRGAMEPLAY_DATA BOOL dbg_draw_character_bones = false;
+XRGAMEPLAY_DATA BOOL dbg_draw_character_physics = false;
+XRGAMEPLAY_DATA BOOL dbg_draw_character_binds = false;
+XRGAMEPLAY_DATA BOOL dbg_draw_character_physics_pones = false;
 
 void dbg_draw_geoms(xr_vector<CODEGeom*>& m_weapon_geoms)
 {
@@ -1507,7 +1508,7 @@ void CCharacterPhysicsSupport::update_animation_collision()
     }
 }
 #ifdef DEBUG
-BOOL dbg_draw_ragdoll_spawn = FALSE;
+XRGAMEPLAY_DATA BOOL dbg_draw_ragdoll_spawn = FALSE;
 #endif
 void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
 {

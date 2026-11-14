@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "objects/base/player.h" // net1182: игрок без CActor
 #include "Core/xrCore/frame_census.h" // net224
 #include "level/level_game.h" // net1220: домен уровня за швом
@@ -61,10 +62,10 @@
 #endif // DEBUG
 
 void SetActorVisibility(u16 who, float value);
-extern int g_AI_inactive_time;
+extern XRGAMEPLAY_DATA int g_AI_inactive_time;
 
 #if defined(DEBUG) || !defined(MASTER_GOLD)
-Flags32 psAI_Flags = {aiObstaclesAvoiding | aiUseSmartCovers};
+XRGAMEPLAY_DATA Flags32 psAI_Flags = {aiObstaclesAvoiding | aiUseSmartCovers};
 #endif // defined(DEBUG) || !defined(MASTER_GOLD)
 
 void CCustomMonster::SAnimState::Create(IKinematicsAnimated* K, LPCSTR base)

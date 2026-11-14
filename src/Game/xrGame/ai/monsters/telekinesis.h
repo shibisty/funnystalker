@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "telekinetic_object.h"
 #include "Engine/Physics/xrPhysics/PHUpdateObject.h"
 
-class CTelekinesis : public CPHUpdateObject
+class XRGAMEPLAY_API CTelekinesis : public CPHUpdateObject
 {
 protected:
     using TELE_OBJECTS = xr_vector<CTelekineticObject*>;

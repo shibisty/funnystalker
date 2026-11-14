@@ -35,6 +35,7 @@ FractionState::~FractionState()
 {
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(FractionState) // net1257
 void FractionState::script_register(lua_State* luaState)
 {
     using namespace luabind;

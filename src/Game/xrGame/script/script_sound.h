@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai_sounds.h"
 
 class CScriptGameObject;
 
-class CScriptSound
+class XRGAMEPLAY_API CScriptSound
 {
     mutable ref_sound m_sound;
     shared_str m_caSoundToPlay;

@@ -215,7 +215,8 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     }
 
     //добавить актерский диалог собеседника
-    CInventoryOwner* pInvOwnerPartner = smart_cast<CInventoryOwner*>(partner);
+    // net1250: у сталкера менеджер диалогов - компонент, объект за ним - dialog_object()
+    CInventoryOwner* pInvOwnerPartner = partner ? smart_cast<CInventoryOwner*>(partner->dialog_object()) : nullptr;
     VERIFY(pInvOwnerPartner);
 
     for (u32 i = 0; i < pInvOwnerPartner->CharacterInfo().ActorDialogs().size(); i++)

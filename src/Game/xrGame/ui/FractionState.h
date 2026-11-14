@@ -63,7 +63,7 @@ private:
 	shared_str		m_location;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 }; // struct FractionState
 
 

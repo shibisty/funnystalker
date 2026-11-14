@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "stalker_animation_pair.h"
 #include "stalker_animation_script.h"
@@ -22,7 +23,7 @@ struct IThrowable;
 class CPropertyStorage;
 class CStalkerAnimationData;
 
-class CStalkerAnimationManager
+class XRGAMEPLAY_API CStalkerAnimationManager
 {
 public:
     typedef xr_deque<CStalkerAnimationScript> SCRIPT_ANIMATIONS;

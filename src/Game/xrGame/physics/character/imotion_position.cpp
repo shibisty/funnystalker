@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "imotion_position.h"
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "Engine/Physics/xrPhysics/MathUtils.h"
@@ -14,10 +15,10 @@
 #endif
 
 #ifdef DEBUG
-BOOL dbg_imotion_draw_skeleton = FALSE;
-BOOL dbg_imotion_draw_velocity = FALSE;
-BOOL dbg_imotion_collide_debug = FALSE;
-float dbg_imotion_draw_velocity_scale = 0.01f;
+XRGAMEPLAY_DATA BOOL dbg_imotion_draw_skeleton = FALSE;
+XRGAMEPLAY_DATA BOOL dbg_imotion_draw_velocity = FALSE;
+XRGAMEPLAY_DATA BOOL dbg_imotion_collide_debug = FALSE;
+XRGAMEPLAY_DATA float dbg_imotion_draw_velocity_scale = 0.01f;
 #endif
 
 namespace detail::imotion_position

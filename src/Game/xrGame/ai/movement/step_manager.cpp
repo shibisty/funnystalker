@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "step_manager.h"
 #include "objects/base/entity_alive.h"
 #include "Engine/xrEngine/api/render/Kinematics.h"
@@ -8,8 +9,8 @@
 #include "ik/IKLimbsController.h"
 
 #ifdef DEBUG
-BOOL debug_step_info = FALSE;
-BOOL debug_step_info_load = FALSE;
+XRGAMEPLAY_DATA BOOL debug_step_info = FALSE;
+XRGAMEPLAY_DATA BOOL debug_step_info_load = FALSE;
 #endif
 
 extern float psHUDStepSoundVolume;

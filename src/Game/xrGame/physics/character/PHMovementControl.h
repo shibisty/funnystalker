@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/Physics/xrPhysics/PhysicsExternalCommon.h"
 #include "Engine/Physics/xrPhysics/MathUtils.h"
@@ -29,7 +30,7 @@ class IPHCapture;
 class IPHCharacter; // net240
 class IPhysicsElement;
 
-class CPHMovementControl : public IPHMovementControl
+class XRGAMEPLAY_API CPHMovementControl : public IPHMovementControl
 {
     collide::rq_results storage;
 
@@ -143,6 +144,8 @@ private:
 public:
     Fvector vExternalImpulse;
     bool bExernalImpulse;
+    Fvector vExternalPull; // net1337
+    bool bExternalPull{};
     BOOL bSleep;
     bool bNonInteractiveMode;
     BOOL gcontact_Was; // Приземление
@@ -249,6 +252,10 @@ public:
         float& precesition // in- tolerance, out - precesition
         );
     void AddControlVel(const Fvector& vel);
+    // net1337: тяга зоны (гравитационная аномалия). У актёра на Jolt внешний толчок из AddControlVel отбрасывался
+    // (net248: толчок ApplyImpulse уже в скорости), и «воронка» не тянула; тяга копится отдельно и в Calculate идёт
+    // в скорость как ускорение min(0.1 * |тяга|, 30) м/с^2. Не Jolt - как было (AddControlVel)
+    void AddPull(const Fvector& vel);
     void SetVelocityLimit(float val);
     float VelocityLimit();
     void PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path

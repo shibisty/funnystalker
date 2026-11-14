@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "UIMMShniaga.h"
 #include "Engine/UI/xrUI/Cursor/UICursor.h"
 #include "Engine/UI/xrUI/Static/UIStatic.h"
@@ -14,7 +15,7 @@
 #include "MainMenu.h"
 #include "UIHelper.h"
 
-extern string_path g_last_saved_game;
+extern XRGAMEPLAY_DATA string_path g_last_saved_game;
 
 CUIMMMagnifer::CUIMMMagnifer() : CUIStatic(CUIMMMagnifer::GetDebugType()) {}
 

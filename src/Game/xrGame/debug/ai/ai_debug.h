@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #ifdef DEBUG
 #define aiDebug (1 << 0)
@@ -45,5 +46,5 @@
 #define aiObstaclesAvoidingStatic (1 << 29)
 #define aiUseSmartCovers (1 << 30)
 #define aiUseSmartCoversAnimationSlot (1 << 31)
-extern Flags32 psAI_Flags;
+extern XRGAMEPLAY_DATA Flags32 psAI_Flags;
 #endif // defined(DEBUG) || !defined(MASTER_GOLD)

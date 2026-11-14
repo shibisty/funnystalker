@@ -1,6 +1,7 @@
 #ifndef _EFFECTOR_BOBBING_H
 #define _EFFECTOR_BOBBING_H
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "CameraEffector.h"
 #include "Engine/xrEngine/CameraManager.h"
@@ -12,10 +13,10 @@ struct ActorStepBob
     float y{}, x{}, roll{}, kick{}; // м, м, рад, рад (уже с затуханием)
 };
 extern ActorStepBob g_actor_step_bob;
-extern int g_cam_bob; // 1 - по шагам, 0 - прежнее по времени
-extern float g_cam_bob_height, g_cam_bob_roll, g_cam_bob_kick, g_hud_bob, g_cam_bob_smooth;
+extern XRGAMEPLAY_DATA int g_cam_bob; // 1 - по шагам, 0 - прежнее по времени
+extern XRGAMEPLAY_DATA float g_cam_bob_height, g_cam_bob_roll, g_cam_bob_kick, g_hud_bob, g_cam_bob_smooth;
 
-class CEffectorBobbing : public CEffectorCam
+class XRGAMEPLAY_API CEffectorBobbing : public CEffectorCam
 {
     float fTime;
     float fYAmplitude;

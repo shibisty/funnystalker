@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 class CPhysicsShell;
 class interactive_motion
@@ -64,5 +65,5 @@ IC void destroy(interactive_motion*& im)
 
 void interactive_motion_diagnostic(LPCSTR message, const MotionID& m, CPhysicsShell* s);
 #ifdef DEBUG
-extern BOOL death_anim_debug;
+extern XRGAMEPLAY_DATA BOOL death_anim_debug;
 #endif

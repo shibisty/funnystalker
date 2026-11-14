@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 
-class CScriptActionCondition final
+class XRGAMEPLAY_API CScriptActionCondition final
 {
 public:
     enum EActionFlags

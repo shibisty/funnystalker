@@ -1,12 +1,13 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "game_base.h"
 #include "ai/ai_space.h"
 #include "Engine/xrEngine/script/script_engine.hpp"
 #include "level/Level.h"
 #include "xrMessages.h"
 
-u64 g_qwStartGameTime = 12 * 60 * 60 * 1000;
-float g_fTimeFactor = 10;
+XRGAMEPLAY_DATA u64 g_qwStartGameTime = 12 * 60 * 60 * 1000;
+XRGAMEPLAY_DATA float g_fTimeFactor = 10;
 u64 g_qwEStartGameTime = 12 * 60 * 60 * 1000;
 
 EGameIDs ParseStringToGameType(LPCSTR str);

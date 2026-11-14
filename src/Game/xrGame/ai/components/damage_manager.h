@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class CDamageManager
+class XRGAMEPLAY_API CDamageManager
 {
 protected:
     float m_default_hit_factor;

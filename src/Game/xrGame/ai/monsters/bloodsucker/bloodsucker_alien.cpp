@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "bloodsucker_alien.h"
-#include "bloodsucker.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "level/Level.h"
 #include "actor/Actor.h"
 #include "effects/ActorEffector.h"
@@ -86,19 +86,19 @@ private:
     Fvector dangle_target;
     Fvector dangle_current;
 
-    CAI_Bloodsucker* monster;
+    CGenericMonster* monster;
 
     float m_current_fov;
     Fmatrix m_prev_eye_matrix;
     float m_inertion;
 
 public:
-    CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj);
+    CAlienEffector(ECamEffectorType type, CGenericMonster* obj);
     virtual bool ProcessCam(SCamEffectorInfo& info);
 };
 
 
-CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : inherited(type, flt_max)
+CAlienEffector::CAlienEffector(ECamEffectorType type, CGenericMonster* obj) : inherited(type, flt_max)
 {
     dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
         angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
@@ -187,7 +187,7 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
 
 CBloodsuckerAlien::CBloodsuckerAlien() { m_object = 0; }
 CBloodsuckerAlien::~CBloodsuckerAlien() {}
-void CBloodsuckerAlien::init_external(CAI_Bloodsucker* obj) { m_object = obj; }
+void CBloodsuckerAlien::init_external(CGenericMonster* obj) { m_object = obj; }
 void CBloodsuckerAlien::reinit()
 {
     m_active = false;
@@ -200,8 +200,8 @@ void CBloodsuckerAlien::activate()
         return;
 
     VERIFY(Actor());
-    m_object->CControlledActor::install(Actor());
-    m_object->CControlledActor::dont_need_turn();
+    m_object->m_ctrl_actor.install(Actor());
+    m_object->m_ctrl_actor.dont_need_turn();
 
     if (!m_object->EnemyMan.get_enemy())
         m_object->EnemyMan.add_enemy(Actor());
@@ -236,7 +236,7 @@ void CBloodsuckerAlien::deactivate()
     if (!m_active)
         return;
 
-    m_object->CControlledActor::release();
+    m_object->m_ctrl_actor.release();
 
     Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
     if (m_crosshair_show)

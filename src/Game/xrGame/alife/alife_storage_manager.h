@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_simulator_base.h"
 
@@ -16,7 +17,7 @@ class NET_Packet;
 // файл (регистрация в FS); wait = true - дождаться (перед загрузкой, новым сохранением, чтением списка сохранений).
 void alife_save_poll(bool wait);
 
-class CALifeStorageManager : public virtual CALifeSimulatorBase
+class XRGAMEPLAY_API CALifeStorageManager : public virtual CALifeSimulatorBase
 {
     friend class CALifeUpdatePredicate;
 
@@ -30,6 +31,7 @@ protected:
 private:
     void prepare_objects_for_save();
     void load(void* buffer, const u32& buffer_size, LPCSTR file_name);
+    void restore_spawn_properties(); // net1279 (GS4)
 
 public:
     IC CALifeStorageManager(IPureServer* server, LPCSTR section);

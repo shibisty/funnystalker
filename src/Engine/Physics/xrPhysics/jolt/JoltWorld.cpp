@@ -2,6 +2,7 @@
 #include "Core/xrCore/common/Common.hpp"
 #include "Core/xrCore/xrCore.h"
 #include "JoltWorld.h"
+#include <cmath> // net1273
 #include "Core/xrCore/Threading/Guards.h" // net770 (E5)
 
 #include <Jolt/Jolt.h>
@@ -1201,11 +1202,35 @@ public:
                 return layers::is_moving(layer) && !layers::has(layer, CollisionFlags::no_collision); // net282
             }
         };
+        // net1273: NaN/огромный ход давал NaN-долю попадания -> JPH_ASSERT в UpdateEarlyOutFraction
+        const auto finite3 = [](const Fvector& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
+        if (!finite3(from) || !finite3(move) || !std::isfinite(radius) || !std::isfinite(half_height) ||
+            move.square_magnitude() > 1.e4f)
+            return false;
         const RefConst<Shape> shape = new CapsuleShape(std::max(half_height, 0.01f), std::max(radius, 0.01f));
         const RShapeCast cast(shape, Vec3::sReplicate(1.f), RMat44::sTranslation(RVec3(from.x, from.y, from.z)),
             to_jolt(move));
         ShapeCastSettings settings;
-        ClosestHitCollisionCollector<CastShapeCollector> collector;
+        // net1273: как ClosestHitCollisionCollector, но попадания с нечисловой долей (тело с NaN-позой) отброшены
+        class SafeClosest final : public CastShapeCollector
+        {
+        public:
+            void AddHit(const ShapeCastResult& in) override
+            {
+                const float f = in.GetEarlyOutFraction();
+                if (!std::isfinite(f) || f > GetEarlyOutFraction())
+                    return;
+                if (!mHadHit || f < mHit.GetEarlyOutFraction())
+                {
+                    UpdateEarlyOutFraction(f);
+                    mHit = in;
+                    mHadHit = true;
+                }
+            }
+            bool HadHit() const { return mHadHit; }
+            ShapeCastResult mHit;
+            bool mHadHit = false;
+        } collector;
         const SpecifiedBroadPhaseLayerFilter bp(bp_layers::moving);
         const Moving ol;
         const IgnoreSingleBodyFilter bf(jolt_id(ignore));

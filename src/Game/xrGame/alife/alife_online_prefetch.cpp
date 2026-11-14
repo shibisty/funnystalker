@@ -1,5 +1,6 @@
 // net918 (RS2): опережающий прогрев ресурсов объектов, подходящих к онлайну - см. alife_online_prefetch.h
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "alife_online_prefetch.h"
 #include "ai/sound/sound_player.h"
@@ -10,7 +11,7 @@
 #include <mutex>
 #include <unordered_set>
 
-float g_res_prefetch_ahead = 1.5f;
+XRGAMEPLAY_DATA float g_res_prefetch_ahead = 1.5f;
 
 namespace alife_online_prefetch
 {

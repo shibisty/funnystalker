@@ -1,5 +1,6 @@
 #pragma once
 #include "inventory/inventory_item_object.h"
+#include "Game/xrGame/items/devices/detector_data.h" // net1284
 #include "Engine/xrEngine/Feel_Touch.h"
 #include "items/hud/HudSound.h"
 #include "zones/CustomZone.h"
@@ -8,6 +9,7 @@
 
 class CCustomZone;
 class CInventoryOwner;
+namespace gameplay { class detector_component; } // net1271
 
 struct ITEM_TYPE
 {
@@ -113,6 +115,16 @@ public:
     int m_af_rank;
 };
 
+class CZoneList : public CDetectList<CCustomZone>
+{
+protected:
+    virtual bool feel_touch_contact(IGameObject* O);
+
+public:
+    CZoneList();
+    virtual ~CZoneList();
+}; // class CZoneList
+
 class CUIArtefactDetectorBase;
 
 class CCustomDetector : public CHudItemObject
@@ -151,31 +163,56 @@ public:
     void ToggleDetector(bool bFastMode);
     void HideDetector(bool bFastMode);
     void ShowDetector(bool bFastMode);
-    float m_fAfDetectRadius;
+    // net1284 (G4.14): радиусы и износ - gameplay::detector_data (m_det->...): своя копия или данные компонента `detector`
+    gameplay::detector_data m_det_unbound;
+    gameplay::detector_data* m_det{&m_det_unbound};
     virtual bool CheckCompatibility(CHudItem* itm);
 
     virtual u32 ef_detector_type() const { return 1; };
+
+    // net1340 (G4.42): вид детектора - данные, а не класс (бывшие CSimpleDetector «Отклик», CAdvancedDetector
+    // «Медведь», CEliteDetector «Велес», CScientificDetector): экран и способ показа артефактов. Ключ `detector_ui`
+    // секции / `detector.ui` блюпринта (simple/advanced/elite/scientific), по умолчанию - класс конфига; старший ранг
+    // видимых артефактов - `af_rank_max` / `detector.af_rank_max` (по умолчанию 1/2/3/3)
+    enum class detector_kind : u8
+    {
+        simple,
+        advanced,
+        elite,
+        scientific,
+    };
+    detector_kind m_det_kind{detector_kind::simple};
+    LPCSTR ui_xml_tag() const { return m_det_kind == detector_kind::scientific ? "scientific" : "elite"; }
+    virtual void on_a_hud_attach();
+    virtual void on_b_hud_detach();
+    virtual void render_item_3d_ui();
+    virtual bool render_item_3d_ui_query();
+
+protected:
+    void update_af_simple();
+    void update_af_advanced();
+    void update_af_elite();
+    void update_scientific();
+    void update_zones();
+    void load_detector_kind(LPCSTR section);
+    CZoneList m_zones; // scientific: аномалии на экране
 protected:
     bool CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate);
     void TurnDetectorInternal(bool b);
     void UpdateNightVisionMode(bool b_off);
     void UpdateVisibility();
-    virtual void UpfateWork();
-    virtual void UpdateAf(){};
-    virtual void CreateUI(){};
+    void UpfateWork();
+    void UpdateAf();
+    void CreateUI();
 
     bool m_bWorking;
-    float m_fAfVisRadius;
-    float m_fDecayRate; //Alundaio
     CAfList m_artefacts;
-};
-
-class CZoneList : public CDetectList<CCustomZone>
-{
-protected:
-    virtual bool feel_touch_contact(IGameObject* O);
 
 public:
-    CZoneList();
-    virtual ~CZoneList();
-}; // class CZoneList
+    // net1271 (G4.8): компонент `detector` (detector_component.h) - фасад; поля detector.* блюпринта поверх секции
+    void add_own_components(gameplay::component_list& list) override;
+    friend class gameplay::detector_component;
+
+protected:
+    void apply_detector_blueprint();
+};

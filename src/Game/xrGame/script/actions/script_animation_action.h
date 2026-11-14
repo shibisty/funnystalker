@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "ai/monsters/common/ai_monster_space.h"
 
-class CScriptAnimationAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptAnimationAction : public CScriptAbstractAction
 {
 public:
     enum EGoalType : u32

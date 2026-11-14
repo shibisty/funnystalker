@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "controller_direction.h"
-#include "controller.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "objects/base/game_object_space.h"
 
 const float _pmt_head_bone_limit = PI_DIV_6;
@@ -11,7 +11,7 @@ const float _pmt_min_speed = deg(10);
 void CControllerDirection::reinit()
 {
     inherited::reinit();
-    m_controller = smart_cast<CController*>(m_object);
+    m_controller = smart_cast<CGenericMonster*>(m_object);
 
     assign_bones();
 

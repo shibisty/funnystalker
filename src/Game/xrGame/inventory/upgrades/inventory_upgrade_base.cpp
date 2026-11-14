@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "inventory_upgrade_base.h"
 #include "inventory_upgrade_manager.h"
 #include "inventory_upgrade_group.h"
 #include "inventory_upgrade.h"
 
-extern int g_upgrades_log;
+extern XRGAMEPLAY_DATA int g_upgrades_log;
 
 namespace inventory
 {

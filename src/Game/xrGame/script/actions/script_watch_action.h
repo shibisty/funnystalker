@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "ai/sight/sight_manager_space.h"
@@ -18,7 +19,7 @@ enum ESightType : u32;
 
 class CScriptGameObject;
 
-class CScriptWatchAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptWatchAction : public CScriptAbstractAction
 {
 public:
     enum EGoalType : u32

@@ -1,13 +1,14 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "level/Level.h"
 #include "xrServer_updates_compressor.h"
 #include "Core/xrCore/Compression/ppmd_compressor.h"
 #include "Core/xrCore/common/object_broker.h"
 #include "xrMessages.h"
 
-BOOL g_sv_write_updates_bin = FALSE;
-Flags8 g_sv_traffic_optimization_level;
-Flags8 g_sv_available_traffic_optimization_level;
+XRGAMEPLAY_DATA BOOL g_sv_write_updates_bin = FALSE;
+XRGAMEPLAY_DATA Flags8 g_sv_traffic_optimization_level;
+XRGAMEPLAY_DATA Flags8 g_sv_available_traffic_optimization_level;
 
 last_updates_cache::last_updates_cache()
 {

@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "specific_character.h"
 
-#include "gameplay/dialogs/PhraseDialog.h"
 
 void CSpecificCharacter::InitXmlIdToIndex()
 {

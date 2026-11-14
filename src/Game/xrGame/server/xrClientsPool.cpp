@@ -1,8 +1,9 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrClientsPool.h"
 #include "xrServer.h"
 
-extern u32 g_sv_Client_Reconnect_Time;
+extern XRGAMEPLAY_DATA u32 g_sv_Client_Reconnect_Time;
 
 xrClientsPool::xrClientsPool() { m_dclients.reserve(MAX_PLAYERS_COUNT); }
 xrClientsPool::~xrClientsPool() { Clear(); }

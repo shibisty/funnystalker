@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "inventory/weapon_api.h" // net1190
 #include "object_handler.h"
 #include "object_handler_space.h"
@@ -308,7 +309,7 @@ void CObjectHandler::detach(CInventoryItem* inventory_item)
     inherited::detach(inventory_item);
 }
 
-extern Flags32 g_uCommonFlags;
+extern XRGAMEPLAY_DATA Flags32 g_uCommonFlags;
 
 bool CObjectHandler::can_use_dynamic_lights()
 {

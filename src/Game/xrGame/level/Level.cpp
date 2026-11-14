@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/frame_census.h" // net224
 #include "mp/protocol/messages.h" // net186
 #include "Engine/xrEngine/FDemoRecord.h"
@@ -47,6 +48,7 @@
 #include "Core/xrCore/net/NET_Messages.h"
 #include "Engine/xrEngine/GameFont.h"
 
+#include "alife/alife_online_prefetch.h" // net918; net1254: вне DEBUG - reset/update зовутся во всех сборках
 #ifdef DEBUG
 #include "debug/level_debug.h"
 #include "ai/stalker/ai_stalker.h"
@@ -54,12 +56,11 @@
 #include "debug/PHDebug.h"
 #include "debug/ai/debug_text_tree.h"
 #include "debug/ai/LevelGraphDebugRender.hpp"
-#include "alife/alife_online_prefetch.h" // net918
 #include "alife/alife_storage_manager.h" // net925
 #endif
 
 
-float g_cl_lvInterp = 0.1;
+XRGAMEPLAY_DATA float g_cl_lvInterp = 0.1;
 u32 lvInterpSteps = 0;
 
 // Шаг 5. Симуляция больше не зовёт уровень по имени - уровень подписывается сам.
@@ -385,7 +386,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 // иначе встаёт одним фризом. Размазываем по кадрам; порядок спавн/событие
 // сохраняется - мы просто останавливаем разбор и продолжаем с того же места
 // следующим кадром.
-int ps_sdk_spawn_budget = 8;
+XRGAMEPLAY_DATA int ps_sdk_spawn_budget = 8;
 
 // net225: имя события для переписи кадра (ведро "event").
 static pcstr census_event_name(u16 type)
@@ -639,8 +640,8 @@ void CLevel::OnFrame()
     // CurrentEntity) остаётся на нём: у бесголового сервера смотреть не на кого.
     if (Server)
     {
-        extern std::atomic<u16> g_alife_actor_handed;
-        extern std::atomic<u16> g_alife_actor_restore;
+        extern XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_handed;
+        extern XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_restore;
         const u16 handed = g_alife_actor_handed.load();
         if (handed != u16(-1) && CurrentControlEntity() && CurrentControlEntity()->ID() == handed)
         {
@@ -878,10 +879,10 @@ void CLevel::OnFrame()
     }
 }
 
-int psLUA_GCSTEP = 100; // 10
-int psLUA_GCTIMEOUT = 1000;
+XRGAMEPLAY_DATA int psLUA_GCSTEP = 100; // 10
+XRGAMEPLAY_DATA int psLUA_GCTIMEOUT = 1000;
 
-u32 ps_lua_gc_method = 1;
+XRGAMEPLAY_DATA u32 ps_lua_gc_method = 1;
 
 void CLevel::script_gc()
 {
@@ -928,7 +929,7 @@ void test_precise_path();
 #endif
 
 #ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 #endif
 
 void CLevel::OnRender()
@@ -1250,7 +1251,7 @@ void CLevel::make_NetCorrectionPrediction()
             // ping - то, что уходит в dTime при расчёте числа шагов (M_UPDATE_OBJECTS
             // берёт GetStatistic().getPing()); wpn_events - GE_WPN_STATE_CHANGE,
             // принятых оружием за секунду (подозреваемый в дрожании HUD).
-            extern u32 g_wpn_state_events;
+            extern XRGAMEPLAY_DATA u32 g_wpn_state_events;
             // ping - то, что уходит в dTime при расчёте числа шагов (M_UPDATE_OBJECTS
             // берёт GetStatistic().getPing()); wpn_events - GE_WPN_STATE_CHANGE,
             // принятых оружием за секунду (подозреваемый в дрожании HUD).
@@ -1448,7 +1449,7 @@ void CLevel::OnAlifeSimulatorLoaded()
 }
 
 void CLevel::OnSessionTerminate(pcstr reason) { level_game::session_terminate(reason); }
-u32 GameID() { return Game().Type(); }
+XRGAMEPLAY_API u32 GameID() { return Game().Type(); }
 CZoneList* CLevel::create_hud_zones_list()
 {
     hud_zones_list = level_game::create_hud_zones(); // net1212: CZoneList (детекторы) - домен

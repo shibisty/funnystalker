@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 // net1182 (G2, game_plan.md правило 2): игрок для механизмов - без класса CActor (домен).
 //
 // Механизмам (память ИИ, монстры, эффекторы, инвентарь, уровень) от игрока нужно немного: кто он как живая сущность
@@ -37,10 +38,10 @@ protected:
 
 // Текущий игрок этого процесса (как g_actor: ставится в net_Spawn актёра, снимается в net_Destroy). Может быть nullptr -
 // до спавна, на выделенном сервере, после смерти с выгрузкой.
-CEntityAlive* Player();
+XRGAMEPLAY_API CEntityAlive* Player();
 IPlayer* PlayerIf();
-void PlayerSet(CEntityAlive* entity, IPlayer* iface); // зовёт только CActor
-IPlayer* AsPlayer(IGameObject* o); // net1211: любой актёр (и удалённый в MP) как IPlayer, иначе nullptr
+XRGAMEPLAY_API void PlayerSet(CEntityAlive* entity, IPlayer* iface); // зовёт только CActor
+XRGAMEPLAY_API IPlayer* AsPlayer(IGameObject* o); // net1211: любой актёр (и удалённый в MP) как IPlayer, иначе nullptr
 
 // net1212: по интерфейсу, не по CLSID - у актёра GetClassId() бывает не CLSID_OBJECT_ACTOR (вылет net1211)
 inline bool IsPlayer(const IGameObject* o) { return AsPlayer(const_cast<IGameObject*>(o)) != nullptr; }

@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "stalker_velocity_holder.h"
 #include "Core/xrCore/common/object_broker.h"
 #include "stalker_velocity_collection.h"
 
-CStalkerVelocityHolder* g_stalker_velocity_holder = 0;
+XRGAMEPLAY_DATA CStalkerVelocityHolder* g_stalker_velocity_holder = 0;
 
 CStalkerVelocityHolder::~CStalkerVelocityHolder() { delete_data(m_collections); }
 const CStalkerVelocityHolder::COLLECTION& CStalkerVelocityHolder::collection(const shared_str& section)

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "items/weapons/firedeps.h"
 
 #include "Engine/xrEngine/api/render/Kinematics.h"
@@ -75,7 +76,7 @@ struct hud_item_measures
     inertion_params m_inertion_params; //--#SM+#--
 };
 
-struct attachable_hud_item
+struct XRGAMEPLAY_API attachable_hud_item
 {
     player_hud* m_parent{};
     CHudItem* m_parent_hud_item{};
@@ -122,7 +123,7 @@ struct attachable_hud_item
     u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
 };
 
-class player_hud
+class XRGAMEPLAY_API player_hud
 {
 public:
     player_hud() = default;
@@ -183,7 +184,7 @@ public:
 private:
 };
 
-extern player_hud* g_player_hud;
+extern XRGAMEPLAY_DATA player_hud* g_player_hud;
 // net922: худ-предмет секции заранее (главный поток; разбор - в precache_tick по одному). Оружие НПС тоже грузит
 // худ-модель: длительность анимации от третьего лица берётся из неё (CHudItem::PlayHUDMotion_noCB → motion_length)
 void hud_precache_request(const shared_str& hud_sect);

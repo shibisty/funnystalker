@@ -18,15 +18,9 @@
 #include "UIMainIngameWnd.h"
 #include "ui/game/UIGameCustom.h"
 #include "inventory/eatable_item_object.h"
-#include "items/weapons/Silencer.h"
-#include "items/weapons/Scope.h"
-#include "items/weapons/GrenadeLauncher.h"
 #include "items/artefacts/Artefact.h"
 #include "inventory/eatable_item.h"
-#include "items/consumables/BottleItem.h"
 #include "items/weapons/WeaponMagazined.h"
-#include "items/consumables/medkit.h"
-#include "items/consumables/antirad.h"
 #include "items/outfit/CustomOutfit.h"
 #include "items/outfit/ActorHelmet.h"
 #include "Engine/UI/xrUI/Cursor/UICursor.h"
@@ -843,12 +837,9 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
     }
     PIItem item = (PIItem)cell_itm->m_pData;
 
-    CBottleItem* pBottleItem = smart_cast<CBottleItem*>(item);
-    CMedkit* pMedkit = smart_cast<CMedkit*>(item);
-    CAntirad* pAntirad = smart_cast<CAntirad*>(item);
-    CEatableItem* pEatableItem = smart_cast<CEatableItem*>(item);
+    CEatableItem* pEatableItem = smart_cast<CEatableItem*>(item); // net1292: аптечка, антирад, бутылка - тоже еда
 
-    if (!(pMedkit || pAntirad || pEatableItem || pBottleItem))
+    if (!pEatableItem)
     {
         return false;
     }
@@ -1107,9 +1098,9 @@ void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
 {
     //присоединение аддонов к активному слоту (2 или 3)
 
-    CScope* pScope = smart_cast<CScope*>(item);
-    CSilencer* pSilencer = smart_cast<CSilencer*>(item);
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(item);
+    PIItem pScope = is_scope_item(item) ? item : nullptr; // net1293
+    PIItem pSilencer = is_silencer_item(item) ? item : nullptr; // net1307
+    PIItem pGrenadeLauncher = is_grenade_launcher_item(item) ? item : nullptr; // net1307
     CInventory* inv = &m_pActorInvOwner->inventory();
 
     PIItem item_in_slot_2 = inv->ItemFromSlot(INV_SLOT_2);
@@ -1204,26 +1195,9 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     }
     else
     {
-        CMedkit* pMedkit = smart_cast<CMedkit*>(item);
-        CAntirad* pAntirad = smart_cast<CAntirad*>(item);
-        CEatableItem * pEatableItem = smart_cast<CEatableItem*>(item);
-        CBottleItem* pBottleItem = smart_cast<CBottleItem*>(item);
-
-        if (pMedkit || pAntirad)
-            act_str = "st_use";
-        else if (pBottleItem)
-            act_str = "st_drink";
-        else if (pEatableItem)
-        {
-            // XXX: Xottab_DUTY: remove this..
-            if (!xr_strcmp(section_name, "vodka") || !xr_strcmp(section_name, "energy_drink"))
-                act_str = "st_drink";
-            else if (!xr_strcmp(section_name, "bread") || !xr_strcmp(section_name, "kolbasa") || !xr_strcmp(
-                section_name, "conserva"))
-                act_str = "st_eat";
-            else
-                act_str = "st_use";
-        }
+        // net1292 (G4.18): надпись - из секции/блюпринта (CEatableItem::UseActionText), а не по классу
+        if (const CEatableItem* pEatableItem = smart_cast<CEatableItem*>(item))
+            act_str = pEatableItem->UseActionText();
         if (act_str)
         {
             m_UIPropertiesBox->AddItem(act_str, nullptr, INVENTORY_EAT_ACTION);

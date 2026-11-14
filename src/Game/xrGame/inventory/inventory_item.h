@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "inventory_space.h"
 #include "objects/base/hit_immunity.h"
@@ -29,6 +30,11 @@ class CSE_Abstract;
 class CUIWindow; // net989
 class CGameObject;
 class CFoodItem;
+// net1293 (G4.19): прицел-аддон - по классу конфига (W_SCOPE/WP_SCOPE), класса CScope больше нет
+XRGAMEPLAY_API bool is_scope_item(const CInventoryItem* item);
+// net1307 (G4.25): глушитель и подствольник - по классу конфига (W_SILENC/WP_SILEN, W_GLAUNC/WP_GLAUN)
+XRGAMEPLAY_API bool is_silencer_item(const CInventoryItem* item);
+XRGAMEPLAY_API bool is_grenade_launcher_item(const CInventoryItem* item);
 class CMissile;
 class CHudItem;
 class CWeaponAmmo;
@@ -62,7 +68,7 @@ struct net_updateInvData
 #include "objects/base/item_data.h" // net1233
 namespace gameplay { class item_component; } // net1232
 
-class CInventoryItem : public CAttachableItem,
+class XRGAMEPLAY_API CInventoryItem : public CAttachableItem,
                        public CHitImmunity
 #ifdef DEBUG
                        ,

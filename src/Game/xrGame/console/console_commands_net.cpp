@@ -4,6 +4,7 @@
 // голосования, баны по cd-key, скриншоты/дампы конфигов, демо MP, настройки
 // режимов и gs_* ушли вместе с режимами.
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Engine/xrEngine/XR_IOConsole.h"
 #include "Engine/xrEngine/xr_ioc_cmd.h"
 #include "level/Level.h"
@@ -19,28 +20,28 @@ namespace detail::console_commands::net
 static constexpr pcstr STRING_KICKED_BY_SERVER = "st_kicked_by_server";
 }
 
-extern float g_cl_lvInterp;
+extern XRGAMEPLAY_DATA float g_cl_lvInterp;
 extern int g_cl_InterpolationType; // 0 - Linear, 1 - BSpline, 2 - HSpline
 extern u32 g_cl_InterpolationMaxPoints;
 extern BOOL g_b_COD_PickUpMode;
 extern int g_iWeaponRemove;
 extern int g_iCorpseRemove;
-extern BOOL g_SV_Disable_Auth_Check;
-extern BOOL g_sv_ignore_version_mismatch;
-extern int g_Dump_Update_Write;
-extern int g_Dump_Update_Read;
-extern u32 g_sv_dwMaxClientPing;
-extern u32 g_sv_Client_Reconnect_Time;
-int g_dwEventDelay = 0; // NET_Queue.h
+extern XRGAMEPLAY_DATA BOOL g_SV_Disable_Auth_Check;
+extern XRGAMEPLAY_DATA BOOL g_sv_ignore_version_mismatch;
+extern XRGAMEPLAY_DATA int g_Dump_Update_Write;
+extern XRGAMEPLAY_DATA int g_Dump_Update_Read;
+extern XRGAMEPLAY_DATA u32 g_sv_dwMaxClientPing;
+extern XRGAMEPLAY_DATA u32 g_sv_Client_Reconnect_Time;
+extern XRGAMEPLAY_DATA int g_dwEventDelay; // NET_Queue.h; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
 
 #ifdef DEBUG
-extern s32 lag_simmulator_min_ping;
-extern s32 lag_simmulator_max_ping;
+extern XRGAMEPLAY_DATA s32 lag_simmulator_min_ping;
+extern XRGAMEPLAY_DATA s32 lag_simmulator_max_ping;
 #endif
 
-extern BOOL g_sv_write_updates_bin;
-extern Flags8 g_sv_traffic_optimization_level;
-extern Flags8 g_sv_available_traffic_optimization_level;
+extern XRGAMEPLAY_DATA BOOL g_sv_write_updates_bin;
+extern XRGAMEPLAY_DATA Flags8 g_sv_traffic_optimization_level;
+extern XRGAMEPLAY_DATA Flags8 g_sv_available_traffic_optimization_level;
 
 void XRCORE_API DumpNetCompressorStats(bool brief);
 extern BOOL XRCORE_API g_net_compressor_enabled;
@@ -289,7 +290,7 @@ bool sdk_camera_to_actor(CActor* A, float smooth)
 } // namespace
 
 // Вызывается каждый кадр из CLevel::OnFrame.
-void sdk_observe_tick()
+void sdk_observe_tick_domain() // net1246 (G1b.12): CLevel зовёт sdk_observe_tick (domain_hooks.cpp)
 {
     if (!g_sdk_follow_on)
         return;

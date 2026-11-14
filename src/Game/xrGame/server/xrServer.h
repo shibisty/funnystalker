@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 // xrServer.h: interface for the xrServer class.
 //
 //////////////////////////////////////////////////////////////////////
@@ -83,7 +84,7 @@ class server_site;
 
 class server_info_uploader;
 
-class xrServer : public IPureServer
+class XRGAMEPLAY_API xrServer : public IPureServer
 {
 private:
     xrS_entities entities;
@@ -315,7 +316,7 @@ enum e_dbg_net_Draw_Flags
     dbg_draw_climbable = (1 << 10),
     dbg_draw_skeleton = (1 << 11)
 };
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 #endif
 
 #endif // !defined(AFX_XRSERVER_H__65728A25_16FC_4A7B_8CCE_D798CA5EC64E__INCLUDED_)

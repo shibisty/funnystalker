@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "visual_memory_params.h"
 #include "memory_space.h"
@@ -21,7 +22,7 @@ class IGameObject;
 class IReader;
 class NET_Packet;
 
-class CVisualMemoryManager
+class XRGAMEPLAY_API CVisualMemoryManager
 {
 #ifdef DEBUG
     friend class CAI_Stalker;

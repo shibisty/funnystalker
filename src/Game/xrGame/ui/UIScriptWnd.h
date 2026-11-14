@@ -33,5 +33,5 @@ public:
     pcstr GetDebugType() override { return "CUIDialogWndEx"; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIDialogWnd, CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CUIDialogWnd, CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

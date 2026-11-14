@@ -5,6 +5,7 @@
 #include "CarWeapon.h"
 #include "script/game_object/script_game_object.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CCar, CGameObject, CHolderCustom) // net1257
 void CCar::script_register(lua_State* luaState)
 {
     using namespace luabind;

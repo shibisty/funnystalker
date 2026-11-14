@@ -16,5 +16,5 @@ public:
     virtual bool register_schedule() const { return true; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

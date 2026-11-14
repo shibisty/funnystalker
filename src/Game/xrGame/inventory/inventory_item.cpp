@@ -7,7 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "inventory_item.h"
+#include "entities/clsid_game.h" // net1293
 #include "objects/base/component_adapters.h" // net1232: состояние в item
 #include "objects/base/component.h" // net1233: блюпринт
 #include "objects/base/GameObject.h"
@@ -32,7 +34,7 @@
 constexpr pcstr INV_NAME_KEY = "inv_name";
 constexpr pcstr INV_NAME_SHORT_KEY = "inv_name_short";
 constexpr pcstr DESCRIPTION_KEY = "description";
-extern int g_normalize_mouse_sens;
+extern XRGAMEPLAY_DATA int g_normalize_mouse_sens;
 
 net_updateInvData* CInventoryItem::NetSync()
 {
@@ -204,6 +206,14 @@ bool CInventoryItem::ActivateItem() { return false; }
 void CInventoryItem::DeactivateItem() {}
 void CInventoryItem::OnH_B_Independent(bool just_before_destroy)
 {
+    // net1321: сначала - у владельца на уровне пояса. Вещь, ни разу не бывшая в руках (появилась сразу в инвентаре -
+    // спавн, профиль, торговля), хранит позицию спавна: UpdateXForm у артефакта/предмета на поясе выходит раньше, и
+    // выброшенная медуза оказывалась за сотни метров (лог: «spawn before wall ... pulled 264 m»)
+    if (auto* parent = object().H_Parent())
+    {
+        object().XFORM().set(parent->XFORM());
+        object().XFORM().c.y += 1.f;
+    }
     UpdateXForm();
     m_ItemCurrPlace.type = eItemPlaceUndefined;
 }
@@ -218,7 +228,7 @@ void CInventoryItem::OnH_A_Independent()
 void CInventoryItem::OnH_B_Chield() { Level().RemoveObject_From_4CrPr(m_object); }
 void CInventoryItem::OnH_A_Chield() { inherited::OnH_A_Chield(); }
 #ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 #endif
 
 void CInventoryItem::UpdateCL()
@@ -956,7 +966,7 @@ void CInventoryItem::PH_A_CrPr()
     ///////////////////////////////////////////////////*/
 };
 /*
-extern	float		g_cl_lvInterp;
+extern XRGAMEPLAY_DATA	float		g_cl_lvInterp;
 
 void CInventoryItem::CalculateInterpolationParams()
 {
@@ -1496,3 +1506,29 @@ void CInventoryItem::SetDropManual(BOOL val)
 }
 
 bool CInventoryItem::has_network_synchronization() const { return false; }
+
+// net1293 (G4.19): см. inventory_item.h
+XRGAMEPLAY_API bool is_scope_item(const CInventoryItem* item)
+{
+    if (!item)
+        return false;
+    const CLASS_ID id = item->object().CLS_ID;
+    return id == CLSID_OBJECT_W_SCOPE || id == xray::make_clsid("WP_SCOPE");
+}
+
+// net1307 (G4.25): см. inventory_item.h
+XRGAMEPLAY_API bool is_silencer_item(const CInventoryItem* item)
+{
+    if (!item)
+        return false;
+    const CLASS_ID id = item->object().CLS_ID;
+    return id == CLSID_OBJECT_W_SILENCER || id == xray::make_clsid("WP_SILEN");
+}
+
+XRGAMEPLAY_API bool is_grenade_launcher_item(const CInventoryItem* item)
+{
+    if (!item)
+        return false;
+    const CLASS_ID id = item->object().CLS_ID;
+    return id == CLSID_OBJECT_W_GLAUNCHER || id == xray::make_clsid("WP_GLAUN");
+}

@@ -3,6 +3,7 @@
 #include "ActorCondition.h"
 #include "objects/base/Wound.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CActorCondition) // net1257
 void CActorCondition::script_register(lua_State* luaState)
 {
     using namespace luabind;

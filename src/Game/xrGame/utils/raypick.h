@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script/game_object/script_game_object.h"
 #include "script/game_object/script_game_object_impl.h"
@@ -31,7 +32,7 @@ struct script_rq_result
 };
 
 // class for performing ray pick
-struct CRayPick
+struct XRGAMEPLAY_API CRayPick
 {
     Fvector start_position;
     Fvector direction;

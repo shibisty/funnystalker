@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #ifdef DEBUG
 #include "stalker_animation_manager.h"
@@ -134,7 +135,7 @@ void show_blends()
             (*i)->first.first.first.c_str(), (*i)->first.first.second.c_str());
 }
 
-void show_animation_stats()
+XRGAMEPLAY_API void show_animation_stats()
 {
 #ifdef DEBUG
     if (g_animation_stats.empty())

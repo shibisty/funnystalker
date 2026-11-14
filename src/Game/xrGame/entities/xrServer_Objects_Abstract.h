@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 ////////////////////////////////////////////////////////////////////////////
 //  Module      : xrServer_Objects_Abstract.h
 //  Created     : 19.09.2002
@@ -39,7 +40,7 @@ public:
 
 inline IServerEntityShape::~IServerEntityShape() = default;
 
-class CSE_Visual
+class XRGAMEPLAY_API CSE_Visual
 {
 public:
     void OnChangeVisual(PropValue* sender);
@@ -74,7 +75,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class CSE_Motion
+class XRGAMEPLAY_API CSE_Motion
 {
 public:
     void OnChangeMotion(PropValue* sender);

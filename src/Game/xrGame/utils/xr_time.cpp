@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "xr_time.h"
 #include "level/level_game.h" // net1224: домен уровня за швом
 #include "level/Level.h"
@@ -13,8 +14,8 @@
 #define day2ms 24 * hour2ms
 
 ALife::_TIME_ID __game_time() { return (ai().get_alife() ? ai().alife().time().game_time() : Level().GetGameTime()); }
-u32 get_time() { return u32(__game_time() & u32(-1)); }
-xrTime get_time_struct() { return xrTime(__game_time()); }
+XRGAMEPLAY_API u32 get_time() { return u32(__game_time() & u32(-1)); }
+XRGAMEPLAY_API xrTime get_time_struct() { return xrTime(__game_time()); }
 LPCSTR xrTime::dateToString(int mode)
 {
     return level_game::date_string(m_time, mode).c_str(); // net1224

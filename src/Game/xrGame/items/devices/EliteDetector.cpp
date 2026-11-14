@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "EliteDetector.h"
+#include "CustomDetector.h"
 #include "items/hud/player_hud.h"
 #include "Engine/xrEngine/api/render/UIRender.h"
 #include "ui/UIXmlInit.h"
@@ -9,19 +9,41 @@
 
 constexpr cpcstr AF_SIGN = "af_sign";
 
-CEliteDetector::CEliteDetector() { m_artefacts.m_af_rank = 3; }
-CEliteDetector::~CEliteDetector() {}
-void CEliteDetector::CreateUI()
+// net1340 (G4.42): классов CEliteDetector/CScientificDetector нет - «Велес» и научный детектор это CCustomDetector с
+// видами elite и scientific (экран-карта; у scientific - свои значки артефактов и аномалии)
+void CCustomDetector::CreateUI()
 {
     R_ASSERT(NULL == m_ui);
-    m_ui = xr_new<CUIArtefactDetectorElite>();
-    ui().construct(this);
+    switch (m_det_kind)
+    {
+    case detector_kind::simple:
+    {
+        auto* ui = xr_new<CUIArtefactDetectorSimple>();
+        m_ui = ui;
+        ui->construct(this);
+        break;
+    }
+    case detector_kind::advanced:
+    {
+        auto* ui = xr_new<CUIArtefactDetectorAdv>();
+        m_ui = ui;
+        ui->construct(this);
+        break;
+    }
+    default:
+    {
+        auto* ui = xr_new<CUIArtefactDetectorElite>();
+        m_ui = ui;
+        ui->construct(this);
+        break;
+    }
+    }
 }
 
-CUIArtefactDetectorElite& CEliteDetector::ui() { return *((CUIArtefactDetectorElite*)m_ui); }
-void CEliteDetector::UpdateAf()
+void CCustomDetector::update_af_elite()
 {
-    ui().Clear();
+    CUIArtefactDetectorElite& ui = *static_cast<CUIArtefactDetectorElite*>(m_ui);
+    ui.Clear();
     if (m_artefacts.m_ItemInfos.size() == 0)
         return;
 
@@ -32,23 +54,29 @@ void CEliteDetector::UpdateAf()
         if (pAf->H_Parent())
             continue;
 
-        ui().RegisterItemToDraw(pAf->Position(), AF_SIGN);
+        ui.RegisterItemToDraw(pAf->Position(), AF_SIGN);
 
         if (pAf->CanBeInvisible())
         {
             float d = detector_pos.distance_to(pAf->Position());
-            if (d < m_fAfVisRadius)
+            if (d < m_det->af_vis_radius)
                 pAf->SwitchVisibility(true);
         }
     }
 }
 
-bool CEliteDetector::render_item_3d_ui_query() { return IsWorking(); }
-void CEliteDetector::render_item_3d_ui()
+bool CCustomDetector::render_item_3d_ui_query()
 {
-    R_ASSERT(HudItemData());
+    return (m_det_kind == detector_kind::elite || m_det_kind == detector_kind::scientific) && IsWorking();
+}
+
+void CCustomDetector::render_item_3d_ui()
+{
     inherited::render_item_3d_ui();
-    ui().Draw();
+    if (m_det_kind != detector_kind::elite && m_det_kind != detector_kind::scientific)
+        return;
+    R_ASSERT(HudItemData());
+    static_cast<CUIArtefactDetectorElite*>(m_ui)->Draw();
     //	Restore cull mode
     GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
 }
@@ -73,7 +101,7 @@ void fix_ws_wnd_size(CUIWindow* w, float kx)
     }
 }
 
-void CUIArtefactDetectorElite::construct(CEliteDetector* p)
+void CUIArtefactDetectorElite::construct(CCustomDetector* p)
 {
     m_parent = p;
     CUIXml uiXml;
@@ -170,7 +198,7 @@ void CUIArtefactDetectorElite::Draw()
         Fvector p = (*it).pos;
         Fvector pt3d;
         M.transform_tiny(pt3d, p);
-        float kz = wrk_sz.y / m_parent->m_fAfDetectRadius;
+        float kz = wrk_sz.y / m_parent->m_det->af_radius;
         pt3d.x *= kz;
         pt3d.z *= kz;
 
@@ -213,17 +241,11 @@ void CUIArtefactDetectorElite::RegisterItemToDraw(const Fvector& p, const shared
     m_items_to_draw.push_back(itm);
 }
 
-CScientificDetector::CScientificDetector() { m_artefacts.m_af_rank = 3; }
-CScientificDetector::~CScientificDetector() { m_zones.destroy(); }
-void CScientificDetector::Load(LPCSTR section)
+// было CScientificDetector::UpfateWork - артефакты своими значками (палитра по секции) и аномалии
+void CCustomDetector::update_scientific()
 {
-    inherited::Load(section);
-    m_zones.load(section, "zone");
-}
-
-void CScientificDetector::UpfateWork()
-{
-    ui().Clear();
+    CUIArtefactDetectorElite& ui = *static_cast<CUIArtefactDetectorElite*>(m_ui);
+    ui.Clear();
 
     Fvector detector_pos = Position();
 
@@ -232,38 +254,18 @@ void CScientificDetector::UpfateWork()
         if (artefact->H_Parent())
             continue;
 
-        ui().RegisterItemToDraw(artefact->Position(), artefact->cNameSect());
+        ui.RegisterItemToDraw(artefact->Position(), artefact->cNameSect());
 
         if (artefact->CanBeInvisible())
         {
             float d = detector_pos.distance_to(artefact->Position());
-            if (d < m_fAfVisRadius)
+            if (d < m_det->af_vis_radius)
                 artefact->SwitchVisibility(true);
         }
     }
 
     for (const auto& [zone, _] : m_zones.m_ItemInfos)
-    {
-        ui().RegisterItemToDraw(zone->Position(), zone->cNameSect());
-    }
+        ui.RegisterItemToDraw(zone->Position(), zone->cNameSect());
 
     m_ui->update();
-}
-
-void CScientificDetector::shedule_Update(u32 dt)
-{
-    inherited::shedule_Update(dt);
-
-    if (!H_Parent())
-        return;
-    Fvector P;
-    P.set(H_Parent()->Position());
-    m_zones.feel_touch_update(P, m_fAfDetectRadius);
-}
-
-void CScientificDetector::OnH_B_Independent(bool just_before_destroy)
-{
-    inherited::OnH_B_Independent(just_before_destroy);
-
-    m_zones.clear();
 }

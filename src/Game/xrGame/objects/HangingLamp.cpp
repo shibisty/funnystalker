@@ -411,6 +411,7 @@ void CHangingLamp::net_Export(NET_Packet& P) { VERIFY(Local()); }
 void CHangingLamp::net_Import(NET_Packet& P) { VERIFY(Remote()); }
 bool CHangingLamp::UsedAI_Locations() { return (FALSE); }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CHangingLamp, CGameObject) // net1257
 void CHangingLamp::script_register(lua_State* luaState)
 {
     luabind::module(luaState)

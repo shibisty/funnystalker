@@ -8,9 +8,11 @@
 
 #include "StdAfx.h"
 #include "eatable_item_object.h"
+#include "xrMessages.h" // net1308
+#include "effects/ParticlesObject.h"
 
 CEatableItemObject::CEatableItemObject() {}
-CEatableItemObject::~CEatableItemObject() {}
+CEatableItemObject::~CEatableItemObject() { sndBreaking.destroy(); } // net1308
 IFactoryObject* CEatableItemObject::_construct()
 {
     CEatableItem::_construct();
@@ -22,6 +24,12 @@ void CEatableItemObject::Load(LPCSTR section)
 {
     CPhysicItem::Load(section);
     CEatableItem::Load(section);
+    // net1308: бутылка - по данным (было CBottleItem::Load)
+    m_breakable = pSettings->line_exist(section, "break_particles") || pSettings->line_exist(section, "break_sound");
+    if (pSettings->line_exist(section, "break_particles"))
+        m_sBreakParticles = pSettings->r_string(section, "break_particles");
+    if (pSettings->line_exist(section, "break_sound"))
+        sndBreaking.create(pSettings->r_string(section, "break_sound"), st_Effect, sg_SourceType);
 }
 
 // void CEatableItemObject::Hit(float P, Fvector &dir,
@@ -54,6 +62,28 @@ void CEatableItemObject::Hit(SHit* pHDS)
     */
     CPhysicItem::Hit(pHDS);
     CEatableItem::Hit(pHDS);
+
+    // net1308: было CBottleItem::Hit - сильный удар бьёт бутылку (через событие, как взрыв)
+    constexpr float break_power = 5.f;
+    if (m_breakable && pHDS->damage() > break_power && Local())
+    {
+        NET_Packet P;
+        u_EventGen(P, GE_GRENADE_EXPLODE, ID());
+        u_EventSend(P);
+    }
+}
+
+// net1308: было CBottleItem::BreakToPieces
+void CEatableItemObject::BreakToPieces()
+{
+    sndBreaking.play_at_pos(0, Position(), false);
+    if (m_sBreakParticles.size())
+    {
+        CParticlesObject* pStaticPG = CParticlesObject::Create(m_sBreakParticles.c_str(), TRUE);
+        pStaticPG->play_at_pos(Position());
+    }
+    if (Local())
+        DestroyObject();
 }
 
 void CEatableItemObject::OnH_A_Independent()
@@ -96,6 +126,8 @@ void CEatableItemObject::OnEvent(NET_Packet& P, u16 type)
 {
     CPhysicItem::OnEvent(P, type);
     CEatableItem::OnEvent(P, type);
+    if (type == GE_GRENADE_EXPLODE && m_breakable) // net1308: бутылка
+        BreakToPieces();
 }
 
 bool CEatableItemObject::net_Spawn(CSE_Abstract* DC)

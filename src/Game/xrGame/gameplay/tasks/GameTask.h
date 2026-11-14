@@ -214,5 +214,5 @@ public:
     SGameTaskObjective* GetObjective_script(TASK_OBJECTIVE_ID objective_id);
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };

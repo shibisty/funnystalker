@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeObjectHangingLamp, CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton) // net1257
 void CSE_ALifeObjectHangingLamp::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -22,6 +23,7 @@ void CSE_ALifeObjectHangingLamp::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeObjectPhysic, CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton) // net1257
 void CSE_ALifeObjectPhysic::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -35,6 +37,7 @@ void CSE_ALifeObjectPhysic::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeSmartZone, CSE_ALifeSpaceRestrictor, CSE_ALifeSchedulable) // net1257
 void CSE_ALifeSmartZone::script_register(lua_State* luaState)
 {
     using namespace luabind;

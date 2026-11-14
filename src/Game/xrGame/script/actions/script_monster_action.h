@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_abstract_action.h"
 #include "ai/monsters/common/ai_monster_space.h"
 
 class CScriptGameObject;
 
-class CScriptMonsterAction : public CScriptAbstractAction
+class XRGAMEPLAY_API CScriptMonsterAction : public CScriptAbstractAction
 {
 public:
     MonsterSpace::EScriptMonsterGlobalAction m_tAction{ MonsterSpace::eGA_None };

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "objects/base/player.h" // net1182: игрок без CActor
 #include "objects/base/Entity.h"
 #include "xrServer_Objects.h"
@@ -34,8 +35,8 @@ pstr remove_version_option(LPCSTR opt_str, pstr new_opt_str, u32 new_opt_str_siz
 }
 
 #ifdef DEBUG
-s32 lag_simmulator_min_ping = 0;
-s32 lag_simmulator_max_ping = 0;
+XRGAMEPLAY_DATA s32 lag_simmulator_min_ping = 0;
+XRGAMEPLAY_DATA s32 lag_simmulator_max_ping = 0;
 static bool SimmulateNetworkLag()
 {
     static u32 max_lag_time = 0;

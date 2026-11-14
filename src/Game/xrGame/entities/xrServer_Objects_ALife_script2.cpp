@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeObjectProjector, CSE_ALifeDynamicObjectVisual) // net1257
 void CSE_ALifeObjectProjector::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -22,6 +23,7 @@ void CSE_ALifeObjectProjector::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeHelicopter, CSE_ALifeDynamicObjectVisual, CSE_Motion, CSE_PHSkeleton) // net1257
 void CSE_ALifeHelicopter::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -33,6 +35,7 @@ void CSE_ALifeHelicopter::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCar, CSE_ALifeDynamicObjectVisual, CSE_PHSkeleton) // net1257
 void CSE_ALifeCar::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -44,6 +47,7 @@ void CSE_ALifeCar::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeObjectBreakable, CSE_ALifeDynamicObjectVisual) // net1257
 void CSE_ALifeObjectBreakable::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -55,6 +59,7 @@ void CSE_ALifeObjectBreakable::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeObjectClimable, CSE_Shape, CSE_Abstract) // net1257
 void CSE_ALifeObjectClimable::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -66,6 +71,7 @@ void CSE_ALifeObjectClimable::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeMountedWeapon, CSE_ALifeDynamicObjectVisual) // net1257
 void CSE_ALifeMountedWeapon::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -77,6 +83,7 @@ void CSE_ALifeMountedWeapon::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeTeamBaseZone, CSE_ALifeSpaceRestrictor) // net1257
 void CSE_ALifeTeamBaseZone::script_register(lua_State* luaState)
 {
     using namespace luabind;

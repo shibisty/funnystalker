@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "EffectorBobbing.h"
 
 #include "objects/base/player.h" // net1211: игрок без CActor
@@ -12,12 +13,12 @@
 
 // net461: покачивание по шагам
 ActorStepBob g_actor_step_bob;
-int g_cam_bob = 1;
-float g_cam_bob_height = 0.03f; // м, ходьба (бег x1,6, присед x0,6)
-float g_cam_bob_roll = 0.6f; // град, крен на опорную ногу
-float g_cam_bob_kick = 0.3f; // град, кивок вниз в момент шага (net463: было 0,5)
-float g_cam_bob_smooth = 0.04f; // net463: сглаживание, с
-float g_hud_bob = 1.f; // худ: доля встречного качания оружия
+XRGAMEPLAY_DATA int g_cam_bob = 1;
+XRGAMEPLAY_DATA float g_cam_bob_height = 0.03f; // м, ходьба (бег x1,6, присед x0,6)
+XRGAMEPLAY_DATA float g_cam_bob_roll = 0.6f; // град, крен на опорную ногу
+XRGAMEPLAY_DATA float g_cam_bob_kick = 0.3f; // град, кивок вниз в момент шага (net463: было 0,5)
+XRGAMEPLAY_DATA float g_cam_bob_smooth = 0.04f; // net463: сглаживание, с
+XRGAMEPLAY_DATA float g_hud_bob = 1.f; // худ: доля встречного качания оружия
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

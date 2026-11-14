@@ -41,5 +41,5 @@ protected:
     ESoundTypes m_eSoundClose;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CWeaponMagazined); // net1257: узел - в .cpp с script_register (домен)
 };

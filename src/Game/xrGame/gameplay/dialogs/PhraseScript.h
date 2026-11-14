@@ -67,5 +67,5 @@ protected:
     INFO_VECTOR m_DontHasInfo;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };

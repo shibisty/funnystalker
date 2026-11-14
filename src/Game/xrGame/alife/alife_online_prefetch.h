@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 // net918 (RS2, doc/resources_plan.md; ai_plan.md AI16): опережающий прогрев ресурсов объектов, подходящих к онлайну.
 // A-Life (поток A-Life или главный) при проверке перехода в онлайн сообщает об офлайн-объекте ближе
 // online_distance x res_prefetch_ahead; главный поток раз в кадр разбирает очередь: модель объекта и худ-модели
@@ -18,4 +19,4 @@ void update();
 void reset();
 } // namespace alife_online_prefetch
 
-extern float g_res_prefetch_ahead; // доля online_distance (0 - выкл)
+extern XRGAMEPLAY_DATA float g_res_prefetch_ahead; // доля online_distance (0 - выкл)

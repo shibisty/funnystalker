@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class IKinematics;
 class CInifile;
 class CGameObject;
-class moving_bones_snd_player
+class XRGAMEPLAY_API moving_bones_snd_player
 {
     u16 bone_id;
     float min_factor;
@@ -26,6 +27,6 @@ private:
     Fmatrix& bone_matrix();
 };
 
-extern moving_bones_snd_player* create_moving_bones_snd_player(CGameObject& O);
+extern XRGAMEPLAY_API moving_bones_snd_player* create_moving_bones_snd_player(CGameObject& O);
 
 IC bool is_active(moving_bones_snd_player* player) { return player && player->is_active(); }

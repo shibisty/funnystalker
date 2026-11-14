@@ -1,8 +1,10 @@
 #pragma once
 #include "objects/base/zone_api.h" // net1217
+#include "zone_component.h" // net1239: gameplay::zone_data
 
 #include "space_restrictor.h"
 #include "Engine/xrEngine/Feel_Touch.h"
+#include "objects/physics/PHDestroyable.h" // net1335: CPHDestroyableNotificator (gravi - разрыв тел)
 
 class CActor;
 class CLAItem;
@@ -28,17 +30,68 @@ struct SZoneObjectInfo
     //время прибывания в зоне
     u32 dw_time_in_zone{};
     float f_time_affected;
+    bool got_hit{}; // net1302 (bp_expect): зона ударила этот объект
+    bool expect_reported{}; // net1302: «без удара» уже записано
+    bool saw_blowout{}; // net1303: объект был в зоне во время выброса
+    bool affected{}; // net1305: удар зоны (AffectObjects) прошёл при объекте
 
     bool operator==(const CGameObject* O) const { return object == O; }
 };
 
-class CCustomZone : public CSpaceRestrictor, public Feel::Touch, public IZone // net1217
+class CObjectAnimator; // net1316
+class ameba_physics; // net1317
+struct gravi_state; // net1335
+struct zone_visual_anims; // net1336
+
+class CCustomZone : public CSpaceRestrictor, public Feel::Touch, public IZone, public ICampfire, // net1217; net1327: ICampfire
+    public CPHDestroyableNotificator // net1335: вихрь gravi сообщает о разорванном теле
 {
     typedef CSpaceRestrictor inherited;
 
 public:
     CSpaceRestrictor& zone_restrictor() override { return *this; } // net1217
-    bool zone_is_radioactive() const override { return false; }
+    // net1296 (G4.22): поведение зоны - данные, а не класс. mosquito - бывший CMosquitoBald (жарка, кислота, «мёртвая»,
+    // костёр), radioactive - бывший CRadioactiveZone; plain - базовое (и все зоны со своим классом). Ключ `zone_kind`
+    // секции / `zone.kind` блюпринта, по умолчанию - класс конфига (zone_kinds.cpp)
+    enum class zone_kind : u8
+    {
+        plain,
+        mosquito,
+        radioactive,
+        hairs, // net1306: бывший CHairsZone (жгучий пух, ржавые волосы) - просыпается от скорости, бьёт по горизонтали
+        ameba, // net1317: бывший CAmebaZone - в выбросе тормозит живых (max_velocity_in_zone), бьёт всех внутри
+        gravi, // net1335: бывший CMincer («трамплин», «воронка», «мясорубка») - тянет к центру, вихрь рвёт неживое
+    };
+    float m_min_speed_to_react{}; // net1306 (hairs): min_speed_to_react
+
+    // net1327 (G4.36): костёр - бывший CZoneCampfire: включается/гасится скриптом (bind_campfire) с разгоранием
+    // за 3 с, огонь - GPU-частицы DG, погас в дождь - пар. Ключ `campfire` секции, по умолчанию - класс Z_CAMPF
+    bool m_campfire{};
+    CParticlesObject* m_pEnablingParticles{};
+    CParticlesObject* m_pDisabledParticles{};
+    ref_sound m_disabled_sound;
+    bool m_turned_on{true};
+    u32 m_turn_time{};
+    u32 m_steam_until{};
+    ICampfire* cast_campfire() override { return m_campfire ? this : nullptr; }
+    CGameObject& campfire_object() override { return *this; }
+    bool campfire_on() override { return is_on(); }
+    void campfire_turn_on() override { turn_on_script(); }
+    void campfire_turn_off() override { turn_off_script(); }
+    void campfire_gpu_emit() override { gpu_emit(); }
+    void turn_on_script();
+    void turn_off_script();
+    bool is_on() { return m_turned_on; }
+    void gpu_emit();
+    void campfire_load();
+    void campfire_destroy();
+    void campfire_shedule(u32 dt);
+    void campfire_workload();
+    void campfire_go_enabled();
+    void campfire_go_disabled();
+    void campfire_after_play_idle();
+    zone_kind m_kind{zone_kind::plain};
+    bool zone_is_radioactive() const override { return m_kind == zone_kind::radioactive; }
     CZoneEffector* m_actor_effector;
 
     CCustomZone();
@@ -58,6 +111,11 @@ public:
     virtual void shedule_Update(u32 dt);
     virtual void enter_Zone(SZoneObjectInfo& io);
     virtual void exit_Zone(SZoneObjectInfo& io);
+    // net1295 (G4.21): невесомость (было CNoGravityZone) - `no_gravity` секции/`zone.no_gravity` блюпринта, по умолчанию -
+    // класс конфига Z_NOGRAV/ZS_NGRAV; такая зона не ведёт цикл состояний, только снимает гравитацию (NoGravityZone.cpp)
+    bool m_no_gravity{};
+    void switch_gravity(SZoneObjectInfo& io, bool val);
+    void check_expectations(); // net1302 (bp_expect): живой объект в активной зоне без удара
     virtual void feel_touch_new(IGameObject* O);
     virtual void feel_touch_delete(IGameObject* O);
     virtual bool feel_touch_contact(IGameObject* O);
@@ -67,8 +125,11 @@ public:
     virtual void net_Relcase(IGameObject* O);
     virtual void OnEvent(NET_Packet& P, u16 type);
 
-    float GetMaxPower() { return m_fMaxPower; }
-    void SetMaxPower(float p) { m_fMaxPower = p; }
+    float GetMaxPower() { return m_zone_data->max_power; }
+    void SetMaxPower(float p) { m_zone_data->max_power = p; }
+    // net1239 (G2.17): компонент zone - данные зоны в нём; состояние для bp_info/Lua
+    u32 zone_state_id() const { return u32(m_eZoneState); }
+    void add_own_components(gameplay::component_list& list) override;
     //вычисление силы хита в зависимости от расстояния до центра зоны
     //относительный размер силы (от 0 до 1)
     float RelativePower(float dist, float nearest_shape_radius);
@@ -76,6 +137,8 @@ public:
     float Power(float dist, float nearest_shape_radius);
 
     virtual CCustomZone* cast_custom_zone() { return this; }
+    void Center(Fvector& C) const override; // net1335: у gravi центр - позиция объекта (было CMincer::Center)
+    void NotificateDestroy(CPHDestroyableNotificate* dn) override; // net1335
     //различные состояния в которых может находиться зона
     typedef enum
     {
@@ -87,7 +150,7 @@ public:
         eZoneStateMax
     } EZoneState;
 
-    IC ALife::EHitType GetHitType() { return m_eHitTypeBlowout; }
+    IC ALife::EHitType GetHitType() { return m_zone_data->hit_type; }
 protected:
     enum EZoneFlags
     {
@@ -117,21 +180,17 @@ protected:
     u32 m_ttl;
     Flags32 m_zone_flags;
 
-    //максимальная сила заряда зоны
-    float m_fMaxPower;
+    // net1239 (G2.17): max_power, attenuation, effective_radius, hit_type - данные компонента zone
+    gameplay::zone_data m_zone_unbound;
+    gameplay::zone_data* m_zone_data{&m_zone_unbound};
+    void apply_zone_blueprint(); // поля zone.* блюпринта поверх секции
+    friend class gameplay::zone_component; // net1272 (G4.9): поля ритма и отдачи - в компоненте
     //сила постоянного небольшого демеджа (для огненных и ядовитых мин)
     float m_fSecondaryHitPower;
 
-    //линейный коэффициент затухания в зависимости от расстояния
-    float m_fAttenuation;
     //процент удара зоны, который пойдет на физический импульс
     float m_fHitImpulseScale;
-    //размер радиуса в процентах от оригинального,
-    //где действует зона
-    float m_fEffectiveRadius;
 
-    //тип наносимого хита
-    ALife::EHitType m_eHitTypeBlowout;
 
     EZoneState m_eZoneState;
 
@@ -159,7 +218,8 @@ protected:
     virtual bool BlowoutState();
     virtual bool AccumulateState();
 
-    virtual void UpdateSecondaryHit(){};
+    virtual void UpdateSecondaryHit(); // net1296: mosquito - вторичный удар
+    bool m_bLastBlowoutUpdate{}; // net1296 (mosquito)
 
     virtual bool Enable();
     virtual bool Disable();
@@ -175,7 +235,52 @@ public:
 
 protected:
     //воздействие зоной на объект
-    virtual void Affect(SZoneObjectInfo* O) {}
+    virtual void Affect(SZoneObjectInfo* O); // net1296: по m_kind
+    // net1296: тела поведений (zone_kinds.cpp)
+    void load_zone_kind(LPCSTR section);
+    void mosquito_affect(SZoneObjectInfo* O);
+    void radioactive_affect(SZoneObjectInfo* O);
+    bool radioactive_feel_touch_contact(IGameObject* O);
+    void radioactive_update_mp(u32 dt);
+    void hairs_affect(SZoneObjectInfo* O); // net1306
+    // net1317 (G4.31): ameba - бывший CAmebaZone; ограничение скорости - в шаге физики (объект-помощник, zone_kinds.cpp)
+    ameba_physics* m_ameba_ph{};
+    float m_ameba_velocity_limit{1.f};
+    void ameba_affect(SZoneObjectInfo* O);
+    void ameba_switch_state(EZoneState new_state);
+    float ameba_distance_to_center(CGameObject* O);
+    void destroy_zone_kind();
+    // net1336 (G4.40): зона с моделью - бывший CVisualZone (пух, волосы, амёба): если серверный объект -
+    // CSE_ALifeZoneVisual, модель видна и играет анимацию покоя, в выбросе - анимацию атаки (attack_animation_start/
+    // _end секции). Тела - zone_kinds.cpp
+    zone_visual_anims* m_visual_anims{};
+    void visual_spawn(CSE_Abstract* e);
+    void visual_destroy();
+    void visual_switch_state(EZoneState new_state);
+    void visual_update_blowout();
+    // net1335 (G4.39): gravi - бывший CMincer (zone_gravi.cpp); состояние (вихрь, параметры) - gravi_state
+    gravi_state* m_gravi{};
+    void gravi_load(LPCSTR section);
+    void gravi_destroy();
+    void gravi_spawn();
+    void gravi_net_destroy(bool before);
+    void gravi_relcase(IGameObject* O);
+    void gravi_shedule();
+    void gravi_update_cl();
+    void gravi_state_switch(EZoneState new_state);
+    void gravi_touch_new(IGameObject* O);
+    void gravi_blowout();
+    void gravi_idle();
+    void gravi_affect(SZoneObjectInfo* O);
+    void gravi_pull(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist);
+    void gravi_throw(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist);
+    float gravi_blowout_radius(CPhysicsShellHolder* GO);
+    void gravi_tele_particles(CGameObject* pObject, bool play);
+    void gravi_fields(xr_vector<gameplay::component_field>& out) const; // net1338: поля компонента zone
+public:
+    void ameba_ph_tune(); // из шага физики
+protected:
+    float nearest_shape_radius(SZoneObjectInfo* O);
     //воздействовать на все объекты в зоне
     void AffectObjects();
 
@@ -290,7 +395,11 @@ protected:
     void PlayObjectIdleParticles(CGameObject* pObject);
     void StopObjectIdleParticles(CGameObject* pObject);
 
-    virtual bool IsVisibleForZones() { return false; }
+    virtual bool IsVisibleForZones() { return m_motion != nullptr; } // net1316: движущаяся зона видна другим зонам
+    // net1316 (G4.30): движение по пути - бывший CTorridZone. Есть, если серверный объект - CSE_ALifeTorridZone (путь
+    // `motion` спавна); зона летит по анимации, звуки следуют за ней
+    CObjectAnimator* m_motion{};
+    void update_workload_states(u32 dt);
 
     //обновление, если зона передвигается
     virtual void OnMove();
@@ -343,6 +452,8 @@ protected:
 public:
     void CalcDistanceTo(const Fvector& P, float& dist, float& radius);
     virtual u32 ef_anomaly_type() const;
+    // net1327: узел Lua-экспорта зон (было у CZoneCampfire)
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject);
     virtual u32 ef_weapon_type() const;
     virtual bool register_schedule() const { return true; }
     // optimization FAST/SLOW mode
@@ -353,5 +464,5 @@ public:
 
     // Lain: added
 private:
-    virtual bool light_in_slow_mode() { return true; }
+    virtual bool light_in_slow_mode() { return m_motion == nullptr; } // net1316: у движущейся - нет
 };

@@ -1,5 +1,6 @@
 #pragma once
 #include "game_cl_base.h"
+#include "game_type.h" // net1242: ESingleGameDifficulty, g_SingleGameDifficulty
 
 class game_cl_Single : public game_cl_GameState
 {
@@ -23,15 +24,5 @@ public:
     void OnDifficultyChanged();
 };
 
-// game difficulty
-enum ESingleGameDifficulty : u32
-{
-    egdNovice = 0,
-    egdStalker = 1,
-    egdVeteran = 2,
-    egdMaster = 3,
-    egdCount
-};
-
-extern ESingleGameDifficulty g_SingleGameDifficulty;
+// game difficulty - ESingleGameDifficulty, g_SingleGameDifficulty: game_type.h (net1242)
 extern const xr_token difficulty_type_token[];

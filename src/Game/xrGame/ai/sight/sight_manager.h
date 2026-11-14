@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai/components/setup_manager.h"
 #include "sight_control_action.h"
@@ -19,7 +20,7 @@ class CLevelVertex;
 
 class CAI_Stalker;
 
-class CSightManager : public CSetupManager<CSightControlAction, CAI_Stalker, u32>
+class XRGAMEPLAY_API CSightManager : public CSetupManager<CSightControlAction, CAI_Stalker, u32>
 {
 public:
     typedef CSetupManager<CSightControlAction, CAI_Stalker, u32> inherited;

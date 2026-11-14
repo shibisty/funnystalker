@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "Actor.h"
 #include "items/weapons/Weapon.h"
-#include "items/artefacts/MercuryBall.h"
+#include "items/artefacts/Artefact.h" // net1294: CMercuryBall убран
 #include "inventory/Inventory.h"
 #include "character_info.h"
 #include "Engine/xrEngine/xr_level_controller.h"
@@ -10,7 +10,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "ui/game/UIGameCustom.h"
 #include "items/weapons/Grenade.h"
-#include "items/weapons/WeaponRPG7.h"
+#include "items/weapons/WeaponCustomPistol.h" // net1342: CWeaponRPG7 убран (net1341)
 #include "items/weapons/ExplosiveRocket.h"
 #include "game/game_cl_base.h"
 #include "level/Level.h"

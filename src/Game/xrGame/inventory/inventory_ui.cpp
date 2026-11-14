@@ -9,7 +9,7 @@
 #include "ui/UIInventoryUtilities.h"
 #include "xrMessages.h"
 
-namespace inventory_ui
+namespace inventory_ui::impl // net1243: тела таблицы inventory_ui::hooks (регистрация - ниже)
 {
 void on_take(CInventoryOwner* owner, CInventoryItem* item)
 {
@@ -47,4 +47,14 @@ bool free_room_in_belt(xr_vector<CInventoryItem*>& belt, CInventoryItem* item, i
 {
     return InventoryUtilities::FreeRoom_inBelt(belt, item, width, height);
 }
-} // namespace inventory_ui
+} // namespace inventory_ui::impl
+
+static const bool s_inventory_ui_hooks = [] // net1243 (G1b.5): регистрация тел в таблице механизма
+{
+    inventory_ui::hooks_t& h = inventory_ui::hooks;
+    h.on_take = &inventory_ui::impl::on_take;
+    h.on_reject = &inventory_ui::impl::on_reject;
+    h.on_eaten = &inventory_ui::impl::on_eaten;
+    h.free_room_in_belt = &inventory_ui::impl::free_room_in_belt;
+    return true;
+}();

@@ -12,8 +12,11 @@
 
 #ifndef MASTER_GOLD
 #define SERVER_ENTITY_EDITOR_METHODS virtual void FillProps(LPCSTR pref, PropItemVec& values);
+// net1257: с макросом экспорта - для классов, экспортируемых по членам (xrGame: XRGAMEPLAY_API)
+#define SERVER_ENTITY_EDITOR_METHODS_API(API) API virtual void FillProps(LPCSTR pref, PropItemVec& values);
 #else
 #define SERVER_ENTITY_EDITOR_METHODS
+#define SERVER_ENTITY_EDITOR_METHODS_API(API)
 #endif
 
 enum EPOType

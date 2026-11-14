@@ -5,6 +5,7 @@
 #include "UIGameCustom.h"
 #include "level/Level.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CUIGameCustom, CDialogHolder) // net1257
 void CUIGameCustom::script_register(lua_State* luaState)
 {
     using namespace luabind;

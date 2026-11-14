@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "team_base_zone.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "physics/Hit.h"
@@ -132,7 +133,7 @@ bool CTeamBaseZone::feel_touch_contact(IGameObject* O)
 }
 
 #ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 void CTeamBaseZone::OnRender()
 {
     if (!bDebug)

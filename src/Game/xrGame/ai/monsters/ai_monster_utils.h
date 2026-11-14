@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 #include "Core/xrCore/_vector3d.h"
 #include "Core/xrCore/common/math_funcs.h"
 #include "Core/xrCore/xrDebug_macros.h"
@@ -82,7 +83,7 @@ IC u32 time() { return Device.dwTimeGlobal; }
 //////////////////////////////////////////////////////////////////////////
 extern Fvector get_bone_position(IGameObject* object, LPCSTR bone_name);
 
-Fvector get_head_position(IGameObject* object);
+XRGAMEPLAY_API Fvector get_head_position(IGameObject* object);
 
 //////////////////////////////////////////////////////////////////////////
 // LTX routines

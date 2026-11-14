@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Core/xrCore/cdb/xr_collide_defs.h"
 
 class CBaseMonster;
@@ -6,7 +7,7 @@ class CEntityAlive;
 
 #define HIT_STACK_SIZE 2
 
-class CMeleeChecker
+class XRGAMEPLAY_API CMeleeChecker
 {
 private:
     collide::rq_results r_res;

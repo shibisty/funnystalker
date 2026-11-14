@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "stalker_animation_data_storage.h"
 #include "stalker_animation_data.h"
 #include "Core/xrCore/common/object_broker.h"
 #include "Engine/xrEngine/api/render/Kinematics.h"
 
-CStalkerAnimationDataStorage* g_stalker_animation_data_storage = 0;
+XRGAMEPLAY_DATA CStalkerAnimationDataStorage* g_stalker_animation_data_storage = 0;
 
 class data_predicate
 {

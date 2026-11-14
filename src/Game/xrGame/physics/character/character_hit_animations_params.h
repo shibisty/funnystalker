@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 struct hit_animation_global_params
 {
@@ -12,5 +13,5 @@ struct hit_animation_global_params
     float reduce_blend;
     float reduce_power_factor;
 };
-extern hit_animation_global_params ghit_anims_params;
-extern int tune_hit_anims;
+extern XRGAMEPLAY_DATA hit_animation_global_params ghit_anims_params;
+extern XRGAMEPLAY_DATA int tune_hit_anims;

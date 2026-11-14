@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Grenade.h"
+#include "Game/xrGame/objects/base/bp_check.h" // net1304
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "objects/base/Entity.h"
 #include "effects/ParticlesObject.h"
@@ -165,7 +166,11 @@ void CGrenade::Throw()
         return;
 
     if (!m_fake_missile)
+    {
+        Msg("! net1290 grenade [%s] #%u: throw without fake missile - not thrown", cNameSect().c_str(), ID());
+        gameplay::bp_check::expect_failed(*this, "throw: no flying grenade (fake missile) - nothing thrown"); // net1304
         return;
+    }
 
     CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile);
     VERIFY(pGrenade);

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/script/script_space_forward.hpp"
 #include "script/script_bind_macroses.h"
@@ -108,7 +109,7 @@ struct STasks;
 class CCar;
 class CDangerObject;
 class CScriptGameObject;
-class CZoneCampfire;
+class CCustomZone; // net1327 (было CZoneCampfire)
 class CPhysicObject;
 class CArtefact;
 
@@ -153,12 +154,12 @@ class object;
 class CScriptGameObject
 {
     mutable CGameObject* m_game_object;
-    CScriptGameObject(CScriptGameObject const& game_object);
+    XRGAMEPLAY_API CScriptGameObject(CScriptGameObject const& game_object);
 
 public:
-    CScriptGameObject(CGameObject* tpGameObject);
-    virtual ~CScriptGameObject();
-    operator IGameObject*();
+    XRGAMEPLAY_API CScriptGameObject(CGameObject* tpGameObject);
+    XRGAMEPLAY_API virtual ~CScriptGameObject();
+    XRGAMEPLAY_API operator IGameObject*(); // net1257
 
     IC CGameObject& object() const;
     CScriptGameObject* Parent() const;
@@ -175,8 +176,8 @@ public:
     _DECLARE_FUNCTION10(getEnabled, BOOL);
     _DECLARE_FUNCTION10(story_id, ALife::_STORY_ID);
 
-    LPCSTR Name() const;
-    shared_str cName() const;
+    XRGAMEPLAY_API LPCSTR Name() const;
+    XRGAMEPLAY_API shared_str cName() const;
     LPCSTR Section() const;
     // net1228 (G2.5): компоненты объекта (objects/base/component.h)
     bool has_component(LPCSTR name) const;
@@ -714,7 +715,7 @@ public:
     u32 group_throw_time_interval() const;
     void group_throw_time_interval(u32 throw_time_interval);
     CArtefact* get_artefact();
-    CZoneCampfire* get_campfire();
+    CCustomZone* get_campfire(); // net1327: было CZoneCampfire*
     CPhysicObject* get_physics_object();
 
     void aim_time(CScriptGameObject* weapon, u32 time);
@@ -791,7 +792,7 @@ public:
     bool death_sound_enabled() const;
 
     void register_door();
-    void unregister_door();
+    XRGAMEPLAY_API void unregister_door();
     void on_door_is_open();
     void on_door_is_closed();
     bool is_door_locked_for_npc() const;
@@ -959,7 +960,7 @@ public:
     doors::door* m_door;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 extern void sell_condition(CScriptIniFile* ini_file, LPCSTR section);

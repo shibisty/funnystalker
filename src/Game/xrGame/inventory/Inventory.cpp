@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Inventory.h"
 #include "objects/base/player.h" // net1211: игрок без CActor
 #include "objects/base/entity_alive.h"
@@ -20,16 +21,16 @@
 #include "items/hud/player_hud.h"
 #include "Core/xrCore/net/NET_Messages.h"
 
-extern int g_hud_fast_switch; // net258, player_hud.cpp
+extern XRGAMEPLAY_DATA int g_hud_fast_switch; // net258, player_hud.cpp
 
 
 // what to block
-u16 INV_STATE_LADDER = (1 << INV_SLOT_3 | 1 << BINOCULAR_SLOT);
-u16 INV_STATE_CAR = INV_STATE_LADDER;
-u16 INV_STATE_BLOCK_ALL = 0xffff;
+XRGAMEPLAY_DATA u16 INV_STATE_LADDER = (1 << INV_SLOT_3 | 1 << BINOCULAR_SLOT);
+XRGAMEPLAY_DATA u16 INV_STATE_CAR = INV_STATE_LADDER;
+XRGAMEPLAY_DATA u16 INV_STATE_BLOCK_ALL = 0xffff;
 u16 INV_STATE_INV_WND = INV_STATE_BLOCK_ALL;
 u16 INV_STATE_BUY_MENU = INV_STATE_BLOCK_ALL;
-int g_auto_ammo_unload = 0;
+XRGAMEPLAY_DATA int g_auto_ammo_unload = 0;
 
 bool defaultSlotActiveness[] =
 {

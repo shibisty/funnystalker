@@ -7,6 +7,7 @@ int CHelicopter::GetMovementState() { return m_movement.type; }
 int CHelicopter::GetHuntState() { return m_enemy.type; }
 int CHelicopter::GetBodyState() { return m_body.type; }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CHelicopter, CGameObject) // net1257
 void CHelicopter::script_register(lua_State* luaState)
 {
     using namespace luabind;

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 
 #include "ActorEffector.h"
 #include "PostprocessAnimator.h"
@@ -7,7 +8,7 @@
 #include "Core/xrCore/common/object_broker.h"
 #include "objects/base/player.h" // net1182
 
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name)
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -43,7 +44,7 @@ void AddEffector(IPlayer* A, int type, const shared_str& sect_name)
     }
 }
 
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, CEffectorController* ec)
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, CEffectorController* ec)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -75,7 +76,7 @@ void AddEffector(IPlayer* A, int type, const shared_str& sect_name, CEffectorCon
     }
 }
 
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC k_func)
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC k_func)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -109,7 +110,7 @@ void AddEffector(IPlayer* A, int type, const shared_str& sect_name, GET_KOEFF_FU
     }
 };
 
-void AddEffector(IPlayer* A, int type, const shared_str& sect_name, float factor)
+XRGAMEPLAY_API void AddEffector(IPlayer* A, int type, const shared_str& sect_name, float factor)
 {
     clamp(factor, 0.001f, 1.5f);
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
@@ -144,7 +145,7 @@ void AddEffector(IPlayer* A, int type, const shared_str& sect_name, float factor
     }
 };
 
-void RemoveEffector(IPlayer* A, int type)
+XRGAMEPLAY_API void RemoveEffector(IPlayer* A, int type)
 {
     A->player_cameras().RemoveCamEffector((ECamEffectorType)type);
     A->player_cameras().RemovePPEffector((EEffectorPPType)type);

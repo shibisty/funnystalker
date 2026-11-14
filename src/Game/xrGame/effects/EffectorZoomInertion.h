@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "CameraEffector.h"
 #include "Engine/xrEngine/CameraManager.h"
 struct IWeapon;
 
-class CEffectorZoomInertion : public CEffectorCam
+class XRGAMEPLAY_API CEffectorZoomInertion : public CEffectorCam
 {
     //коэффициент скорости "покачивания" прицела
     float m_fFloatSpeed;

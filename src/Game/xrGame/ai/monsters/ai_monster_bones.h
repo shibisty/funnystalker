@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CBoneInstance;
 
@@ -30,7 +31,7 @@ struct bonesBone
 };
 
 // управление движениями костей
-class bonesManipulation
+class XRGAMEPLAY_API bonesManipulation
 {
     xr_vector<bonesBone> m_Bones;
     u32 freeze_time;

@@ -209,20 +209,8 @@ void CGamePersistent::OnGameStart()
     UpdateGameType();
 }
 
-LPCSTR GameTypeToString(EGameIDs gt, bool bShort)
-{
-    switch (gt)
-    {
-    case eGameIDSingle:             return "single";
-    case eGameIDDeathmatch:         return (bShort) ? "dm"  : "deathmatch";
-    case eGameIDTeamDeathmatch:     return (bShort) ? "tdm" : "teamdeathmatch";
-    case eGameIDArtefactHunt:       return (bShort) ? "ah"  : "artefacthunt";
-    case eGameIDCaptureTheArtefact: return (bShort) ? "cta" : "capturetheartefact";
-    case eGameIDDominationZone:     return (bShort) ? "dz"  : "dominationzone";
-    case eGameIDTeamDominationZone: return (bShort) ? "tdz" : "teamdominationzone";
-    default: return "---";
-    }
-}
+// GameTypeToString - // net1246 (G1b.11): game/game_type.cpp (механизм)
+LPCSTR GameTypeToString(EGameIDs gt, bool bShort);
 
 LPCSTR GameTypeToStringEx(u32 gt, bool bShort)
 {

@@ -3,13 +3,13 @@
 #include "ai/monsters/ai_monster_defs.h"
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 
-class CController;
+class CGenericMonster;
 
 class CControllerAnimation : public CControlAnimationBase
 {
     typedef CControlAnimationBase inherited;
 
-    CController* m_controller;
+    CGenericMonster* m_controller;
 
 public:
     enum ELegsActionType

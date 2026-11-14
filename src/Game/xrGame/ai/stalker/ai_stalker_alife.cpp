@@ -14,7 +14,7 @@
 #include "inventory/Inventory.h"
 #include "items/pda/PDA.h"
 #include "inventory/eatable_item.h"
-#include "items/consumables/medkit.h"
+#include "inventory/eatable_item_object.h" // net1292: CMedkit убран
 #include "inventory/weapon_api.h" // net1209: IWeapon/IThrowable вместо классов предметов
 // net1209: Grenade.h не нужен
 #include "items/devices/CustomDetector.h"
@@ -278,7 +278,7 @@ bool CAI_Stalker::can_sell(CInventoryItem* item)
     return ((*I).m_new_owner_id != ID());
 }
 
-bool CAI_Stalker::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
+bool CAI_Stalker::AllowItemToTrade_domain(CInventoryItem const* item, const SInvItemPlace& place) const
 {
     if (!g_Alive())
         return (trade_parameters().enabled(CTradeParameters::action_show(0), item->object().cNameSect()));
@@ -346,7 +346,7 @@ bool CAI_Stalker::conflicted(
     return (true);
 }
 
-bool CAI_Stalker::can_take(CInventoryItem const* item)
+bool CAI_Stalker::can_take_domain(CInventoryItem const* item)
 {
     const IWeapon* new_weapon = smart_cast<const IWeapon*>(item);
     if (!new_weapon)
@@ -415,7 +415,7 @@ void CAI_Stalker::update_conflicted(CInventoryItem* item, const IWeapon* new_wea
     item->SetDropManual(TRUE);
 }
 
-void CAI_Stalker::on_after_take(const CGameObject* object)
+void CAI_Stalker::on_after_take_domain(const CGameObject* object)
 {
     if (!g_Alive())
         return;
@@ -430,3 +430,12 @@ void CAI_Stalker::on_after_take(const CGameObject* object)
     for (const auto& item : inventory().m_all)
         update_conflicted(item, new_weapon);
 }
+
+// net1249 (G1b.17): регистрация тел CAI_Stalker в таблице механизма
+static const bool s_stalker_alife_hooks = []
+{
+    stalker_alife_hooks.can_take = &CAI_Stalker::can_take_domain;
+    stalker_alife_hooks.on_after_take = &CAI_Stalker::on_after_take_domain;
+    stalker_alife_hooks.AllowItemToTrade = &CAI_Stalker::AllowItemToTrade_domain;
+    return true;
+}();

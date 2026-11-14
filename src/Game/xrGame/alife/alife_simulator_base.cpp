@@ -18,6 +18,7 @@
 #include "alife_smart_terrain_registry.h"
 #include "alife_group_registry.h"
 #include "alife_registry_container.h"
+#include "alife_registry_factory.h" // net1247
 #include "server/xrServer.h"
 #include "Game/xrAICore/Navigation/level_graph.h"
 #include "inventory/upgrades/inventory_upgrade_manager.h"
@@ -62,7 +63,7 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_story_objects);
     xr_delete(m_smart_terrains);
     xr_delete(m_groups);
-    xr_delete(m_registry_container);
+    alife_registries::destroy(m_registry_container); // net1247 (G1b.13): деструктор реестров - домен
     xr_delete(m_upgrade_manager);
     m_initialized = false;
 
@@ -81,7 +82,7 @@ void CALifeSimulatorBase::reload(LPCSTR section)
     m_story_objects = xr_new<CALifeStoryRegistry>();
     m_smart_terrains = xr_new<CALifeSmartTerrainRegistry>();
     m_groups = xr_new<CALifeGroupRegistry>();
-    m_registry_container = xr_new<CALifeRegistryContainer>();
+    m_registry_container = alife_registries::create(); // net1247 (G1b.13): реестры доменных типов - домен
     m_upgrade_manager = xr_new<inventory::upgrade::Manager>();
     m_initialized = true;
 }

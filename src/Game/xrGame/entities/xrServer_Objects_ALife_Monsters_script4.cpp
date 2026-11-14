@@ -64,6 +64,7 @@ void ForceSetGoodwill(CSE_ALifeMonsterAbstract* self, int goodwill, ALife::_OBJE
 }
 #endif // #ifdef XRGAME_EXPORTS
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeMonsterAbstract, CSE_ALifeCreatureAbstract, CSE_ALifeSchedulable) // net1257
 void CSE_ALifeMonsterAbstract::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -92,6 +93,7 @@ void CSE_ALifeMonsterAbstract::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeHumanAbstract, CSE_ALifeTraderAbstract, CSE_ALifeMonsterAbstract) // net1257
 void CSE_ALifeHumanAbstract::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -108,6 +110,7 @@ void CSE_ALifeHumanAbstract::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifePsyDogPhantom, CSE_ALifeMonsterBase) // net1257
 void CSE_ALifePsyDogPhantom::script_register(lua_State* luaState)
 {
     using namespace luabind;

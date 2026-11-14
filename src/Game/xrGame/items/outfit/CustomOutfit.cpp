@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 
 #include "CustomOutfit.h"
+#include "outfit_component.h" // net1269
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "inventory_space.h"
 #include "inventory/Inventory.h"
@@ -70,7 +71,7 @@ void CCustomOutfit::Load(LPCSTR section)
         section, "physic_strike_protection", m_HitTypeProtection[ALife::eHitTypeStrike]);
     m_HitTypeProtection[ALife::eHitTypeLightBurn] = m_HitTypeProtection[ALife::eHitTypeBurn];
     // net221 (S6): защита слуха от оглушения (0..1, нет строки - 0).
-    m_hearing_protection = pSettings->read_if_exists<float>(section, "hearing_protection", 0.0f);
+    m_out->hearing_protection = pSettings->read_if_exists<float>(section, "hearing_protection", 0.0f);
 
     if (pSettings->line_exist(section, "hit_fraction_actor"))
     {
@@ -97,17 +98,17 @@ void CCustomOutfit::Load(LPCSTR section)
         m_ActorVisual = nullptr;
 
     m_ef_equipment_type = pSettings->r_u32(section, "ef_equipment_type");
-    m_fPowerLoss = READ_IF_EXISTS(pSettings, r_float, section, "power_loss", 1.0f);
-    clamp(m_fPowerLoss, 0.0f, 1.0f);
+    m_out->power_loss = READ_IF_EXISTS(pSettings, r_float, section, "power_loss", 1.0f);
+    clamp(m_out->power_loss, 0.0f, 1.0f);
 
-    m_additional_weight = pSettings->r_float(section, "additional_inventory_weight");
-    m_additional_weight2 = pSettings->r_float(section, "additional_inventory_weight2");
+    m_out->additional_weight = pSettings->r_float(section, "additional_inventory_weight");
+    m_out->additional_weight2 = pSettings->r_float(section, "additional_inventory_weight2");
 
-    m_fHealthRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "health_restore_speed", 0.0f);
-    m_fRadiationRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "radiation_restore_speed", 0.0f);
-    m_fSatietyRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "satiety_restore_speed", 0.0f);
-    m_fPowerRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "power_restore_speed", 0.0f);
-    m_fBleedingRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "bleeding_restore_speed", 0.0f);
+    m_out->restore.health = READ_IF_EXISTS(pSettings, r_float, section, "health_restore_speed", 0.0f);
+    m_out->restore.radiation = READ_IF_EXISTS(pSettings, r_float, section, "radiation_restore_speed", 0.0f);
+    m_out->restore.satiety = READ_IF_EXISTS(pSettings, r_float, section, "satiety_restore_speed", 0.0f);
+    m_out->restore.power = READ_IF_EXISTS(pSettings, r_float, section, "power_restore_speed", 0.0f);
+    m_out->restore.bleeding = READ_IF_EXISTS(pSettings, r_float, section, "bleeding_restore_speed", 0.0f);
 
     m_full_icon_name = pSettings->r_string(section, "full_icon_name");
     m_artefact_count = READ_IF_EXISTS(pSettings, r_u32, section, "artefact_count", 0);
@@ -118,6 +119,7 @@ void CCustomOutfit::Load(LPCSTR section)
 
     // Added by Axel, to enable optional condition use on any item
     m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", true));
+    apply_outfit_blueprint(); // net1269 (G4.4)
 }
 
 void CCustomOutfit::ReloadBonesProtection()
@@ -386,12 +388,12 @@ float CCustomOutfit::GetPowerLoss() const
     // Sorry.
     if (m_boneProtection.m_hitFracType != SBoneProtections::HitFractionActorCOP)
     {
-        if (m_fPowerLoss < 1 && GetCondition() <= 0)
+        if (m_out->power_loss < 1 && GetCondition() <= 0)
         {
             return 1.0f;
         }
     }
-    return m_fPowerLoss;
+    return m_out->power_loss;
 };
 
 bool CCustomOutfit::install_upgrade_impl(LPCSTR section, bool test)
@@ -444,18 +446,18 @@ bool CCustomOutfit::install_upgrade_impl(LPCSTR section, bool test)
         result |= process_if_exists(section, "hit_fraction_actor", &CInifile::r_float, m_boneProtection.m_fHitFrac, test);
     }
 
-    result |= process_if_exists(section, "additional_inventory_weight", &CInifile::r_float, m_additional_weight, test);
+    result |= process_if_exists(section, "additional_inventory_weight", &CInifile::r_float, m_out->additional_weight, test);
     result |=
-        process_if_exists(section, "additional_inventory_weight2", &CInifile::r_float, m_additional_weight2, test);
+        process_if_exists(section, "additional_inventory_weight2", &CInifile::r_float, m_out->additional_weight2, test);
 
-    result |= process_if_exists(section, "health_restore_speed", &CInifile::r_float, m_fHealthRestoreSpeed, test);
-    result |= process_if_exists(section, "radiation_restore_speed", &CInifile::r_float, m_fRadiationRestoreSpeed, test);
-    result |= process_if_exists(section, "satiety_restore_speed", &CInifile::r_float, m_fSatietyRestoreSpeed, test);
-    result |= process_if_exists(section, "power_restore_speed", &CInifile::r_float, m_fPowerRestoreSpeed, test);
-    result |= process_if_exists(section, "bleeding_restore_speed", &CInifile::r_float, m_fBleedingRestoreSpeed, test);
+    result |= process_if_exists(section, "health_restore_speed", &CInifile::r_float, m_out->restore.health, test);
+    result |= process_if_exists(section, "radiation_restore_speed", &CInifile::r_float, m_out->restore.radiation, test);
+    result |= process_if_exists(section, "satiety_restore_speed", &CInifile::r_float, m_out->restore.satiety, test);
+    result |= process_if_exists(section, "power_restore_speed", &CInifile::r_float, m_out->restore.power, test);
+    result |= process_if_exists(section, "bleeding_restore_speed", &CInifile::r_float, m_out->restore.bleeding, test);
 
-    result |= process_if_exists(section, "power_loss", &CInifile::r_float, m_fPowerLoss, test);
-    clamp(m_fPowerLoss, 0.0f, 1.0f);
+    result |= process_if_exists(section, "power_loss", &CInifile::r_float, m_out->power_loss, test);
+    clamp(m_out->power_loss, 0.0f, 1.0f);
 
     result |= process_if_exists(section, "artefact_count", &CInifile::r_u32, m_artefact_count, test);
     clamp(m_artefact_count, (u32)0, (u32)5);
@@ -471,4 +473,39 @@ void CCustomOutfit::AddBonesProtection(LPCSTR bones_section)
 
     if (parent && parent->Visual() && m_BonesProtectionSect.size())
         m_boneProtection.add(bones_section, smart_cast<IKinematics*>(parent->Visual()));
+}
+
+// net1269 (G4.4): компонент `outfit` - фасад (данные в классе), блюпринт `outfit.*`
+void CCustomOutfit::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::outfit_component>(*this);
+    c->data() = *m_out; // net1275 (G4.12): данные - в компоненте
+    m_out = &c->data();
+    list.add(c);
+}
+
+void CCustomOutfit::apply_outfit_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    // те же имена, что у полей компонента: outfit.burn_protection, outfit.power_loss, outfit.additional_weight, ...
+    for (pcstr key : {"burn_protection", "strike_protection", "shock_protection", "wound_protection",
+             "radiation_protection", "telepatic_protection", "chemical_burn_protection", "explosion_protection",
+             "fire_wound_protection", "power_loss", "additional_weight", "health_restore_speed",
+             "radiation_restore_speed", "satiety_restore_speed", "power_restore_speed", "bleeding_restore_speed"})
+    {
+        string64 line;
+        xr_sprintf(line, "outfit.%s", key);
+        if (pSettings->line_exist(bp, line))
+            *gameplay::outfit_float(*this, key) = pSettings->r_float(bp, line);
+    }
+    m_HitTypeProtection[ALife::eHitTypeLightBurn] = m_HitTypeProtection[ALife::eHitTypeBurn];
+    if (pSettings->line_exist(bp, "outfit.artefact_count"))
+        m_artefact_count = std::min(pSettings->r_u32(bp, "outfit.artefact_count"), u32(5));
+    Msg("net1269 outfit [%s] blueprint [%s]: burn %.3f fire_wound %.3f weight %.2f artefacts %u", cNameSect().c_str(),
+        bp.c_str(), m_HitTypeProtection[ALife::eHitTypeBurn], m_HitTypeProtection[ALife::eHitTypeFireWound],
+        m_out->additional_weight, m_artefact_count);
 }

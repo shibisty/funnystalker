@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "ai/ai_space.h"
 #include "object_factory.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
@@ -26,11 +27,11 @@
 #include "gameplay/relations/relation_registry.h"
 #include "script_properties_list_helper.h"
 
-extern CScriptPropertiesListHelper* g_property_list_helper;
+extern XRGAMEPLAY_DATA CScriptPropertiesListHelper* g_property_list_helper;
 
 typedef xr_vector<std::pair<shared_str, int>> STORY_PAIRS;
-extern STORY_PAIRS story_ids;
-extern STORY_PAIRS spawn_story_ids;
+extern XRGAMEPLAY_DATA STORY_PAIRS story_ids;
+extern XRGAMEPLAY_DATA STORY_PAIRS spawn_story_ids;
 
 extern void release_smart_cast_stats();
 extern void InitHudSoundSettings();

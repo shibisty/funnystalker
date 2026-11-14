@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 enum
 {
@@ -19,7 +20,7 @@ enum
     AF_FIRST_PERSON_BODY = (1 << 15), // net451: ноги и тело от первого лица (g_actor_body)
 };
 
-extern Flags32 psActorFlags;
+extern XRGAMEPLAY_DATA Flags32 psActorFlags;
 extern float g_actor_body_shift; // net451: тело от первого лица - сдвиг модели назад, м
 extern int g_actor_body_show; // net462: сколько тела видно снизу вверх, % (0 - нет, 100 - всё, с головой)
 extern int g_actor_body_cut; // net464: 1 - ровный срез (скрытое не рисуется), 0 - сведение в точку (net451)

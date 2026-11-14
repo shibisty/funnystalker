@@ -2,10 +2,9 @@
 
 #include "Torch.h"
 #include "items/pda/PDA.h"
-#include "SimpleDetector.h"
-#include "EliteDetector.h"
-#include "AdvancedDetector.h"
+#include "CustomDetector.h" // net1340: один класс детектора
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CTorch, CGameObject) // net1257
 void CTorch::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -16,13 +15,7 @@ void CTorch::script_register(lua_State* luaState)
             .def(constructor<>()),
         class_<CPda, CGameObject>("CPda")
             .def(constructor<>()),
-        class_<CScientificDetector, CGameObject>("CScientificDetector")
-            .def(constructor<>()),
-        class_<CEliteDetector, CGameObject>("CEliteDetector")
-            .def(constructor<>()),
-        class_<CAdvancedDetector, CGameObject>("CAdvancedDetector")
-            .def(constructor<>()),
-        class_<CSimpleDetector, CGameObject>("CSimpleDetector")
+        class_<CCustomDetector, CGameObject>("CCustomDetector") // net1340: «Отклик», «Медведь», «Велес», научный - detector_ui
             .def(constructor<>())
     ];
 }

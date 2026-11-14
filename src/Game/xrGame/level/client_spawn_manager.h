@@ -7,13 +7,14 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_space.h"
 #include "Engine/xrEngine/script/script_callback_ex.h"
 
 class CGameObject;
 
-class CClientSpawnManager
+class XRGAMEPLAY_API CClientSpawnManager
 {
 public:
     typedef fastdelegate::FastDelegate1<IGameObject*> CALLBACK_TYPE;

@@ -1,11 +1,12 @@
 #include "StdAfx.h"
-#include "poltergeist.h"
+#include "poltergeist_ability.h"
+#include "ai/monsters/generic/generic_monster.h"
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "level/Level.h"
 #include "ai/components/material_manager.h"
 #include "debug/level_debug.h"
 
-CPolterSpecialAbility::CPolterSpecialAbility(CPoltergeist* polter)
+CPolterSpecialAbility::CPolterSpecialAbility(CGenericMonster* polter)
 {
     m_object = polter;
 
@@ -111,8 +112,9 @@ void CPolterSpecialAbility::on_hit(SHit* pHDS)
 #define TRACE_DISTANCE 10.f
 #define TRACE_ATTEMPT_COUNT 3
 
-void CPoltergeist::PhysicalImpulse(const Fvector& position)
+void CGenericMonster::PhysicalImpulse(const Fvector& position)
 {
+    xr_vector<IGameObject*> m_nearest; // раньше - поле базы CTelekinesis
     m_nearest.clear();
     Level().ObjectSpace.GetNearest(m_nearest, position, IMPULSE_RADIUS, NULL);
     // xr_vector<IGameObject*> &m_nearest = Level().ObjectSpace.q_nearest;
@@ -135,7 +137,7 @@ void CPoltergeist::PhysicalImpulse(const Fvector& position)
     E->applyImpulse(dir, IMPULSE * E->getMass());
 }
 
-void CPoltergeist::StrangeSounds(const Fvector& position)
+void CGenericMonster::StrangeSounds(const Fvector& position)
 {
     if (m_strange_sound._feedback())
         return;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 #include "Core/xrCore/common/xr_string.h"
 
 enum EMonsterState
@@ -187,4 +188,4 @@ enum EMonsterState
 #define is_state(state, type) (((state & type) == type) && (state != eStateUnknown))
 
 // Lain: added
-xr_string make_xrstr(EMonsterState state) noexcept;
+XRGAMEPLAY_API xr_string make_xrstr(EMonsterState state) noexcept;

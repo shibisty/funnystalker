@@ -6,6 +6,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "smart_cover_animation_selector.h"
 #include "ai/stalker/ai_stalker.h"
 #include "smart_cover_animation_planner.h"
@@ -19,7 +20,7 @@
 #include "ai/cover/smart_cover.h"
 #include "items/hud/HudItem.h"
 
-float g_smart_cover_animation_speed_factor = 1.f;
+XRGAMEPLAY_DATA float g_smart_cover_animation_speed_factor = 1.f;
 
 namespace smart_cover
 {

@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #ifndef CHARACTER_PHYSICS_SUPPORT
 #define CHARACTER_PHYSICS_SUPPORT
@@ -21,7 +22,7 @@ class CODEGeom;
 class CPhysicsElement;
 class activating_character_delay;
 
-class CCharacterPhysicsSupport : public CPHSkeleton, public CPHDestroyable
+class XRGAMEPLAY_API CCharacterPhysicsSupport : public CPHSkeleton, public CPHDestroyable
 {
 public:
     enum EType

@@ -353,13 +353,13 @@ void CHelicopter::UseFireTrail(bool val)
     m_enemy.bUseFireTrail = val;
     if (val)
     {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_null");
-        fireDispersionBase = deg2rad(fireDispersionBase);
+        m_fire->dispersion_base = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_null");
+        m_fire->dispersion_base = deg2rad(m_fire->dispersion_base);
     }
     else
     {
-        fireDispersionBase = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_base");
-        fireDispersionBase = deg2rad(fireDispersionBase);
+        m_fire->dispersion_base = pSettings->r_float(cNameSect().c_str(), "fire_dispersion_base");
+        m_fire->dispersion_base = deg2rad(m_fire->dispersion_base);
     }
 }
 

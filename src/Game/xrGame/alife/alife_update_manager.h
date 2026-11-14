@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_switch_manager.h"
 #include "alife_surge_manager.h"
@@ -18,7 +19,7 @@ namespace RestrictionSpace
 enum ERestrictorTypes : u32;
 }
 
-class CALifeUpdateManager : public CALifeSwitchManager,
+class XRGAMEPLAY_API CALifeUpdateManager : public CALifeSwitchManager,
                             public CALifeSurgeManager,
                             public CALifeStorageManager,
                             public ScheduledBase

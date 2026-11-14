@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef xrServer_Objects_ALife_MonstersH
 #define xrServer_Objects_ALife_MonstersH
 
@@ -41,10 +42,10 @@ public:
 ////////////////////////////////////////////////////
 // character profile info
 #ifndef AI_COMPILER
-    shared_str character_profile();
-    void set_character_profile(shared_str);
-    shared_str specific_character();
-    void set_specific_character(shared_str);
+    XRGAMEPLAY_API shared_str character_profile();
+    XRGAMEPLAY_API void set_character_profile(shared_str);
+    XRGAMEPLAY_API shared_str specific_character();
+    XRGAMEPLAY_API void set_specific_character(shared_str);
 #endif
 
     CHARACTER_COMMUNITY_INDEX m_community_index;
@@ -58,12 +59,12 @@ public:
 
 #ifdef XRGAME_EXPORTS
     //для работы с relation system
-    u16 object_id() const;
-    CHARACTER_COMMUNITY_INDEX Community() const;
-    LPCSTR CommunityName() const;
-    CHARACTER_RANK_VALUE Rank();
-    CHARACTER_REPUTATION_VALUE Reputation();
-    void SetRank(CHARACTER_RANK_VALUE val);
+    XRGAMEPLAY_API u16 object_id() const;
+    XRGAMEPLAY_API CHARACTER_COMMUNITY_INDEX Community() const;
+    XRGAMEPLAY_API LPCSTR CommunityName() const;
+    XRGAMEPLAY_API CHARACTER_RANK_VALUE Rank();
+    XRGAMEPLAY_API CHARACTER_REPUTATION_VALUE Reputation();
+    XRGAMEPLAY_API void SetRank(CHARACTER_RANK_VALUE val);
 
 #endif
 
@@ -75,34 +76,34 @@ public:
     xr_vector<shared_str> m_DefaultCharacters;
 
 public:
-    CSE_ALifeTraderAbstract(LPCSTR caSection);
-    virtual ~CSE_ALifeTraderAbstract();
+    XRGAMEPLAY_API CSE_ALifeTraderAbstract(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeTraderAbstract();
     // we need this to prevent virtual inheritance :-(
     virtual CSE_Abstract* base() = 0;
     virtual const CSE_Abstract* base() const = 0;
-    virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return nullptr; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     // end of the virtual inheritance dependant code
-    void OnChangeProfile(PropValue* sender);
+    XRGAMEPLAY_API void OnChangeProfile(PropValue* sender);
 
 #ifdef XRGAME_EXPORTS
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 #if 0 // def DEBUG
-            bool                    check_inventory_consistency ();
+            XRGAMEPLAY_API bool                    check_inventory_consistency ();
 #endif
-    void vfInitInventory();
-    virtual void spawn_supplies();
+    XRGAMEPLAY_API void vfInitInventory();
+    XRGAMEPLAY_API virtual void spawn_supplies();
 #endif
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeTrader : public CSE_ALifeDynamicObjectVisual, public CSE_ALifeTraderAbstract
@@ -111,34 +112,34 @@ class CSE_ALifeTrader : public CSE_ALifeDynamicObjectVisual, public CSE_ALifeTra
     using inherited2 = CSE_ALifeTraderAbstract;
 
 public:
-    CSE_ALifeTrader(LPCSTR caSection);
-    virtual ~CSE_ALifeTrader();
-    virtual bool interactive() const /* noexcept */;
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API CSE_ALifeTrader(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeTrader();
+    XRGAMEPLAY_API virtual bool interactive() const /* noexcept */;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
 #ifdef XRGAME_EXPORTS
-    u32 dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem);
-    virtual void spawn_supplies();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API u32 dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem);
+    XRGAMEPLAY_API virtual void spawn_supplies();
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 #endif
 #ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool match_configuration() const /* noexcept */;
 #endif
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     virtual CSE_ALifeTrader* cast_trader() { return this; };
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual, CSE_ALifeTraderAbstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual, CSE_ALifeTraderAbstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCustomZone : public CSE_ALifeSpaceRestrictor
@@ -146,6 +147,8 @@ class CSE_ALifeCustomZone : public CSE_ALifeSpaceRestrictor
     using inherited = CSE_ALifeSpaceRestrictor;
 
 public:
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
     f32 m_maxPower;
     ALife::EHitType m_tHitType;
     u32 m_owner_id;
@@ -153,16 +156,16 @@ public:
     u32 m_disabled_time;
     u32 m_start_time_shift;
 
-    CSE_ALifeCustomZone(LPCSTR caSection);
-    virtual ~CSE_ALifeCustomZone();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeCustomZone(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCustomZone();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_Shape);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObject, CSE_Shape); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeAnomalousZone : public CSE_ALifeCustomZone
@@ -170,39 +173,41 @@ class CSE_ALifeAnomalousZone : public CSE_ALifeCustomZone
     typedef CSE_ALifeCustomZone inherited;
 
 public:
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
     CSE_ALifeItemWeapon* m_tpCurrentBestWeapon;
     float m_offline_interactive_radius;
     u32 m_artefact_position_offset;
     u16 m_artefact_spawn_count;
 
-    CSE_ALifeAnomalousZone(LPCSTR caSection);
-    virtual ~CSE_ALifeAnomalousZone();
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API CSE_ALifeAnomalousZone(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeAnomalousZone();
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeAnomalousZone* cast_anomalous_zone() { return this; };
-    virtual u32 ef_anomaly_type() const;
-    virtual u32 ef_weapon_type() const;
-    virtual u32 ef_creature_type() const;
+    XRGAMEPLAY_API virtual u32 ef_anomaly_type() const;
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API virtual u32 ef_creature_type() const;
 #ifdef XRGAME_EXPORTS
-    void spawn_artefacts();
-    virtual void on_spawn();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
+    XRGAMEPLAY_API void spawn_artefacts();
+    XRGAMEPLAY_API virtual void on_spawn();
+    XRGAMEPLAY_API virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
+    XRGAMEPLAY_API virtual ALife::EMeetActionType tfGetActionType(
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
-    virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual bool keep_saved_data_anyway() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool bfActive();
+    XRGAMEPLAY_API virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
+    XRGAMEPLAY_API virtual bool keep_saved_data_anyway() const /* noexcept */;
 #endif
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCustomZone);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCustomZone); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeTorridZone : public CSE_ALifeCustomZone, public CSE_Motion
@@ -211,17 +216,17 @@ class CSE_ALifeTorridZone : public CSE_ALifeCustomZone, public CSE_Motion
     using inherited2 = CSE_Motion;
 
 public:
-    CSE_ALifeTorridZone(LPCSTR caSection);
-    virtual ~CSE_ALifeTorridZone();
-    virtual CSE_Motion* motion();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeTorridZone(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeTorridZone();
+    XRGAMEPLAY_API virtual CSE_Motion* motion();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCustomZone, CSE_Motion);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCustomZone, CSE_Motion); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeZoneVisual : public CSE_ALifeAnomalousZone, public CSE_Visual
@@ -230,18 +235,20 @@ class CSE_ALifeZoneVisual : public CSE_ALifeAnomalousZone, public CSE_Visual
     using inherited2 = CSE_Visual;
 
 public:
+    bool has_spawn_properties() const override { return true; } // net1279
+    XRGAMEPLAY_API void copy_spawn_properties(const CSE_Abstract& source) override;
     shared_str attack_animation;
-    CSE_ALifeZoneVisual(LPCSTR caSection);
-    virtual ~CSE_ALifeZoneVisual();
-    virtual CSE_Visual* visual();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeZoneVisual(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeZoneVisual();
+    XRGAMEPLAY_API virtual CSE_Visual* visual();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeAnomalousZone, CSE_Visual);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeAnomalousZone, CSE_Visual); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCreatureAbstract : public CSE_ALifeDynamicObjectVisual
@@ -276,40 +283,40 @@ public:
 
     ALife::_TIME_ID m_game_death_time;
 
-    CSE_ALifeCreatureAbstract(LPCSTR caSection);
-    virtual ~CSE_ALifeCreatureAbstract();
-    virtual u8 g_team();
-    virtual u8 g_squad();
-    virtual u8 g_group();
+    XRGAMEPLAY_API CSE_ALifeCreatureAbstract(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCreatureAbstract();
+    XRGAMEPLAY_API virtual u8 g_team();
+    XRGAMEPLAY_API virtual u8 g_squad();
+    XRGAMEPLAY_API virtual u8 g_group();
 
     IC float get_health() const { return fHealth; }
     IC ALife::_OBJECT_ID get_killer_id() const { return m_killer_id; }
-    void set_health(float const health_value);
-    void set_killer_id(ALife::_OBJECT_ID const killer_id);
+    XRGAMEPLAY_API void set_health(float const health_value);
+    XRGAMEPLAY_API void set_killer_id(ALife::_OBJECT_ID const killer_id);
 
     IC bool g_Alive() const { return (get_health() > 0.f); }
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool can_switch_online() const /* noexcept */;
-    virtual bool can_switch_offline() const /* noexcept */;
-    virtual u32 ef_creature_type() const;
-    virtual u32 ef_weapon_type() const;
-    virtual u32 ef_detector_type() const;
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_switch_online() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool can_switch_offline() const /* noexcept */;
+    XRGAMEPLAY_API virtual u32 ef_creature_type() const;
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API virtual u32 ef_detector_type() const;
     virtual CSE_ALifeCreatureAbstract* cast_creature_abstract() { return this; };
 #ifdef XRGAME_EXPORTS
-    virtual void on_death(CSE_Abstract* killer);
-    virtual void on_spawn();
+    XRGAMEPLAY_API virtual void on_death(CSE_Abstract* killer);
+    XRGAMEPLAY_API virtual void on_spawn();
 #endif
 #ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool match_configuration() const /* noexcept */;
 #endif
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObjectVisual);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObjectVisual); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeMonsterAbstract : public CSE_ALifeCreatureAbstract,
@@ -346,71 +353,71 @@ public:
     ALife::_OBJECT_ID m_group_id;
 
 public:
-    CSE_ALifeMonsterAbstract(LPCSTR caSection);
-    virtual ~CSE_ALifeMonsterAbstract();
+    XRGAMEPLAY_API CSE_ALifeMonsterAbstract(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeMonsterAbstract();
     IC float g_MaxHealth() const { return m_fMaxHealthValue; }
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
     virtual CSE_ALifeMonsterAbstract* cast_monster_abstract() { return this; };
     // Сервер шлёт обновления только "относящимся к сети" сущностям; раньше это
     // были одни актёры (в мультиплеере других существ нет). Второму игроку
     // одиночной игры нужны и монстры, и сталкеры хоста.
-    virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
     IC CALifeMonsterBrain& brain() const
     {
         VERIFY(m_brain);
         return (*m_brain);
     }
-    virtual CALifeMonsterBrain* create_brain();
-    virtual u32 ef_creature_type() const;
-    virtual u32 ef_weapon_type() const;
-    virtual u32 ef_detector_type() const;
+    XRGAMEPLAY_API virtual CALifeMonsterBrain* create_brain();
+    XRGAMEPLAY_API virtual u32 ef_creature_type() const;
+    XRGAMEPLAY_API virtual u32 ef_weapon_type() const;
+    XRGAMEPLAY_API virtual u32 ef_detector_type() const;
 
     IC int Rank() { return m_rank; }
 #ifdef XRGAME_EXPORTS
-    void kill();
-    bool has_detector();
+    XRGAMEPLAY_API void kill();
+    XRGAMEPLAY_API bool has_detector();
 #endif // #ifdef XRGAME_EXPORTS
 
 #ifndef XRGAME_EXPORTS
-    virtual void update(){};
+    XRGAMEPLAY_API virtual void update(){};
 #else
-    virtual void update();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
+    XRGAMEPLAY_API virtual void update();
+    XRGAMEPLAY_API virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
+    XRGAMEPLAY_API virtual ALife::EMeetActionType tfGetActionType(
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
-    virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
+    XRGAMEPLAY_API virtual bool bfActive();
+    XRGAMEPLAY_API virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
     virtual void vfDetachAll(bool bFictitious = false){};
-    void vfCheckForPopulationChanges();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-    virtual void on_register();
-    virtual void on_unregister();
-    virtual Fvector draw_level_position() const;
-    virtual bool redundant() const;
-    virtual void on_location_change() const;
+    XRGAMEPLAY_API void vfCheckForPopulationChanges();
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API virtual void on_register();
+    XRGAMEPLAY_API virtual void on_unregister();
+    XRGAMEPLAY_API virtual Fvector draw_level_position() const;
+    XRGAMEPLAY_API virtual bool redundant() const;
+    XRGAMEPLAY_API virtual void on_location_change() const;
     virtual CSE_ALifeDynamicObject const& get_object() const { return *this; }
     virtual CSE_ALifeDynamicObject& get_object() { return *this; }
 
 #endif
-    virtual bool need_update(CSE_ALifeDynamicObject* object);
+    XRGAMEPLAY_API virtual bool need_update(CSE_ALifeDynamicObject* object);
 
 private:
     CALifeMonsterBrain* m_brain;
 
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract, CSE_ALifeSchedulable);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCreatureAbstract, CSE_ALifeSchedulable); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCreatureActor : public CSE_ALifeCreatureAbstract, public CSE_ALifeTraderAbstract, public CSE_PHSkeleton
@@ -437,35 +444,35 @@ public:
     u8 m_BoneDataSize;
     char m_DeadBodyData[1024];
     ///////////////////////////////////////////
-    CSE_ALifeCreatureActor(LPCSTR caSection);
-    virtual ~CSE_ALifeCreatureActor();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
-    virtual CSE_Abstract* init();
-    virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API CSE_ALifeCreatureActor(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCreatureActor();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
     virtual bool can_save() const /* noexcept */ { return true; }
     virtual bool natural_weapon() const { return false; }
     virtual bool natural_detector() const { return false; }
 #ifdef XRGAME_EXPORTS
-    virtual void spawn_supplies();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API virtual void spawn_supplies();
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 #endif
 #ifdef DEBUG
-    virtual bool match_configuration() const /* noexcept */;
+    XRGAMEPLAY_API virtual bool match_configuration() const /* noexcept */;
 #endif
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
 public:
-    virtual BOOL Net_Relevant();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual BOOL Net_Relevant();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract, CSE_ALifeTraderAbstract, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCreatureAbstract, CSE_ALifeTraderAbstract, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCreatureCrow : public CSE_ALifeCreatureAbstract
@@ -473,17 +480,17 @@ class CSE_ALifeCreatureCrow : public CSE_ALifeCreatureAbstract
     using inherited = CSE_ALifeCreatureAbstract;
 
 public:
-    CSE_ALifeCreatureCrow(LPCSTR caSection);
-    virtual ~CSE_ALifeCreatureCrow();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeCreatureCrow(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCreatureCrow();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCreatureAbstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeCreaturePhantom : public CSE_ALifeCreatureAbstract
@@ -491,17 +498,17 @@ class CSE_ALifeCreaturePhantom : public CSE_ALifeCreatureAbstract
     using inherited = CSE_ALifeCreatureAbstract;
 
 public:
-    CSE_ALifeCreaturePhantom(LPCSTR caSection);
-    virtual ~CSE_ALifeCreaturePhantom();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeCreaturePhantom(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeCreaturePhantom();
+    XRGAMEPLAY_API virtual bool used_ai_locations() const /* noexcept */;
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeCreatureAbstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeCreatureAbstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeMonsterRat : public CSE_ALifeMonsterAbstract, public CSE_ALifeInventoryItem
@@ -534,22 +541,22 @@ public:
     float fAttackAngle;
     float fAttackSuccessProbability;
 
-    CSE_ALifeMonsterRat(LPCSTR caSection); // constructor for variable initialization
-    virtual ~CSE_ALifeMonsterRat();
-    virtual bool bfUseful();
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API CSE_ALifeMonsterRat(LPCSTR caSection); // constructor for variable initialization
+    XRGAMEPLAY_API virtual ~CSE_ALifeMonsterRat();
+    XRGAMEPLAY_API virtual bool bfUseful();
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeInventoryItem* cast_inventory_item() { return this; };
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract, CSE_ALifeInventoryItem);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeMonsterAbstract, CSE_ALifeInventoryItem); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeMonsterZombie : public CSE_ALifeMonsterAbstract
@@ -571,16 +578,16 @@ public:
     float fAttackDistance;
     float fAttackAngle;
 
-    CSE_ALifeMonsterZombie(LPCSTR caSection); // constructor for variable initialization
-    virtual ~CSE_ALifeMonsterZombie();
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API CSE_ALifeMonsterZombie(LPCSTR caSection); // constructor for variable initialization
+    XRGAMEPLAY_API virtual ~CSE_ALifeMonsterZombie();
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeMonsterAbstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeMonsterBase : public CSE_ALifeMonsterAbstract, public CSE_PHSkeleton
@@ -600,25 +607,25 @@ public:
     u8 m_puppet_animation_seq[3]{0, 0, 0}; // net151: номера запусков слотов
     float m_puppet_animation_speed{-1.f};
 
-    CSE_ALifeMonsterBase(LPCSTR caSection); // constructor for variable initialization
-    virtual ~CSE_ALifeMonsterBase();
-    virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API CSE_ALifeMonsterBase(LPCSTR caSection); // constructor for variable initialization
+    XRGAMEPLAY_API virtual ~CSE_ALifeMonsterBase();
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual void spawn_supplies(LPCSTR) {}
     virtual void spawn_supplies() {}
 #ifdef XRGAME_EXPORTS
-    virtual void on_spawn();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API virtual void on_spawn();
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 #endif // XRGAME_EXPORTS
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterAbstract, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeMonsterAbstract, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifePsyDogPhantom : public CSE_ALifeMonsterBase
@@ -626,18 +633,18 @@ class CSE_ALifePsyDogPhantom : public CSE_ALifeMonsterBase
     using inherited = CSE_ALifeMonsterBase;
 
 public:
-    CSE_ALifePsyDogPhantom(LPCSTR caSection); // constructor for variable initialization
-    virtual ~CSE_ALifePsyDogPhantom();
+    XRGAMEPLAY_API CSE_ALifePsyDogPhantom(LPCSTR caSection); // constructor for variable initialization
+    XRGAMEPLAY_API virtual ~CSE_ALifePsyDogPhantom();
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual bool bfActive() { return false; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeMonsterBase);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeMonsterBase); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeHumanAbstract : public CSE_ALifeTraderAbstract, public CSE_ALifeMonsterAbstract
@@ -646,11 +653,11 @@ class CSE_ALifeHumanAbstract : public CSE_ALifeTraderAbstract, public CSE_ALifeM
     using inherited2 = CSE_ALifeMonsterAbstract;
 
 public:
-    CSE_ALifeHumanAbstract(LPCSTR caSection);
-    virtual ~CSE_ALifeHumanAbstract();
-    virtual CSE_Abstract* init();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API CSE_ALifeHumanAbstract(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeHumanAbstract();
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeTraderAbstract* cast_trader_abstract() { return this; };
     virtual CSE_ALifeHumanAbstract* cast_human_abstract() { return this; };
@@ -661,38 +668,38 @@ public:
         VERIFY(m_brain);
         return (*m_brain);
     }
-    virtual CALifeMonsterBrain* create_brain();
+    XRGAMEPLAY_API virtual CALifeMonsterBrain* create_brain();
 
 #ifdef XRGAME_EXPORTS
-    virtual void update();
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual bool bfPerformAttack();
-    virtual void vfUpdateWeaponAmmo();
-    virtual void vfProcessItems();
-    virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll);
-    virtual ALife::EMeetActionType tfGetActionType(
+    XRGAMEPLAY_API virtual void update();
+    XRGAMEPLAY_API virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
+    XRGAMEPLAY_API virtual bool bfPerformAttack();
+    XRGAMEPLAY_API virtual void vfUpdateWeaponAmmo();
+    XRGAMEPLAY_API virtual void vfProcessItems();
+    XRGAMEPLAY_API virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll);
+    XRGAMEPLAY_API virtual ALife::EMeetActionType tfGetActionType(
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual void vfDetachAll(bool bFictitious = false);
-    virtual void spawn_supplies();
-    virtual void on_register();
-    virtual void on_unregister();
-    virtual void add_online(const bool& update_registries);
-    virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+    XRGAMEPLAY_API virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
+    XRGAMEPLAY_API virtual void vfDetachAll(bool bFictitious = false);
+    XRGAMEPLAY_API virtual void spawn_supplies();
+    XRGAMEPLAY_API virtual void on_register();
+    XRGAMEPLAY_API virtual void on_unregister();
+    XRGAMEPLAY_API virtual void add_online(const bool& update_registries);
+    XRGAMEPLAY_API virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
 #endif
 
 private:
     CALifeHumanBrain* m_brain;
 
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeTraderAbstract, CSE_ALifeMonsterAbstract);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeTraderAbstract, CSE_ALifeMonsterAbstract); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeHumanStalker : public CSE_ALifeHumanAbstract, public CSE_PHSkeleton
@@ -718,18 +725,18 @@ public:
     u8 m_puppet_attached_count{0};
     u16 m_puppet_attached[4]{};
 
-    CSE_ALifeHumanStalker(LPCSTR caSection);
-    virtual ~CSE_ALifeHumanStalker();
-    virtual void load(NET_Packet& tNetPacket);
+    XRGAMEPLAY_API CSE_ALifeHumanStalker(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeHumanStalker();
+    XRGAMEPLAY_API virtual void load(NET_Packet& tNetPacket);
     virtual CSE_Abstract* cast_abstract() { return this; }
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeHumanAbstract, CSE_PHSkeleton);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeHumanAbstract, CSE_PHSkeleton); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CSE_ALifeOnlineOfflineGroup : public CSE_ALifeDynamicObject,
@@ -741,16 +748,16 @@ class CSE_ALifeOnlineOfflineGroup : public CSE_ALifeDynamicObject,
     using inherited3 = CMovementManagerHolder;
 
 public:
-    CSE_ALifeOnlineOfflineGroup(LPCSTR caSection);
-    virtual ~CSE_ALifeOnlineOfflineGroup();
-    virtual CSE_Abstract* base();
-    virtual const CSE_Abstract* base() const;
-    virtual CSE_Abstract* init();
+    XRGAMEPLAY_API CSE_ALifeOnlineOfflineGroup(LPCSTR caSection);
+    XRGAMEPLAY_API virtual ~CSE_ALifeOnlineOfflineGroup();
+    XRGAMEPLAY_API virtual CSE_Abstract* base();
+    XRGAMEPLAY_API virtual const CSE_Abstract* base() const;
+    XRGAMEPLAY_API virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return this; };
     virtual CSE_ALifeSchedulable* cast_schedulable() { return this; };
     virtual CSE_ALifeOnlineOfflineGroup* cast_online_offline_group() { return this; };
 #ifdef XRGAME_EXPORTS
-    virtual CALifeSmartTerrainTask* get_current_task();
+    XRGAMEPLAY_API virtual CALifeSmartTerrainTask* get_current_task();
 #endif // #ifdef XRGAME_EXPORTS
 
 public:
@@ -773,49 +780,49 @@ public:
     }
 
 public:
-    virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
-    virtual ALife::EMeetActionType tfGetActionType(
+    XRGAMEPLAY_API virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
+    XRGAMEPLAY_API virtual ALife::EMeetActionType tfGetActionType(
         CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
-    virtual bool bfActive();
-    virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual void update();
-    virtual bool need_update(CSE_ALifeDynamicObject* object);
-    void register_member(ALife::_OBJECT_ID member_id);
-    void unregister_member(ALife::_OBJECT_ID member_id);
-    void notify_on_member_death(MEMBER* member);
-    MEMBER* member(ALife::_OBJECT_ID member_id, bool no_assert = false);
-    virtual void on_before_register();
-    void on_after_game_load();
-    virtual bool synchronize_location();
-    virtual void try_switch_online();
-    virtual void try_switch_offline();
-    virtual void switch_online();
-    virtual void switch_offline();
-    virtual bool redundant() const;
-    virtual void on_location_change() const;
+    XRGAMEPLAY_API virtual bool bfActive();
+    XRGAMEPLAY_API virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
+    XRGAMEPLAY_API virtual void update();
+    XRGAMEPLAY_API virtual bool need_update(CSE_ALifeDynamicObject* object);
+    XRGAMEPLAY_API void register_member(ALife::_OBJECT_ID member_id);
+    XRGAMEPLAY_API void unregister_member(ALife::_OBJECT_ID member_id);
+    XRGAMEPLAY_API void notify_on_member_death(MEMBER* member);
+    XRGAMEPLAY_API MEMBER* member(ALife::_OBJECT_ID member_id, bool no_assert = false);
+    XRGAMEPLAY_API virtual void on_before_register();
+    XRGAMEPLAY_API void on_after_game_load();
+    XRGAMEPLAY_API virtual bool synchronize_location();
+    XRGAMEPLAY_API virtual void try_switch_online();
+    XRGAMEPLAY_API virtual void try_switch_offline();
+    XRGAMEPLAY_API virtual void switch_online();
+    XRGAMEPLAY_API virtual void switch_offline();
+    XRGAMEPLAY_API virtual bool redundant() const;
+    XRGAMEPLAY_API virtual void on_location_change() const;
     virtual CSE_ALifeDynamicObject const& get_object() const { return *this; }
     virtual CSE_ALifeDynamicObject& get_object() { return *this; }
-    ALife::_OBJECT_ID commander_id();
-    MEMBERS const& squad_members() const;
-    u32 npc_count() const;
-    void clear_location_types();
-    void add_location_type(LPCSTR mask);
-    void force_change_position(Fvector position);
+    XRGAMEPLAY_API ALife::_OBJECT_ID commander_id();
+    XRGAMEPLAY_API MEMBERS const& squad_members() const;
+    XRGAMEPLAY_API u32 npc_count() const;
+    XRGAMEPLAY_API void clear_location_types();
+    XRGAMEPLAY_API void add_location_type(LPCSTR mask);
+    XRGAMEPLAY_API void force_change_position(Fvector position);
     //void force_change_game_vertex_id(GameGraph::_GRAPH_ID game_vertex_id);
-    virtual void on_failed_switch_online();
+    XRGAMEPLAY_API virtual void on_failed_switch_online();
 #else
 public:
-    virtual void update(){};
+    XRGAMEPLAY_API virtual void update(){};
 #endif
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
-    SERVER_ENTITY_EDITOR_METHODS
+    XRGAMEPLAY_API virtual void UPDATE_Read(NET_Packet& P);
+    XRGAMEPLAY_API virtual void UPDATE_Write(NET_Packet& P);
+    XRGAMEPLAY_API virtual void STATE_Read(NET_Packet& P, u16 size);
+    XRGAMEPLAY_API virtual void STATE_Write(NET_Packet& P);
+    SERVER_ENTITY_EDITOR_METHODS_API(XRGAMEPLAY_API)
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeDynamicObject, CSE_ALifeSchedulable);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CSE_ALifeDynamicObject, CSE_ALifeSchedulable); // net1257: узел - в .cpp с script_register (домен)
 };
 
 #pragma warning(pop)

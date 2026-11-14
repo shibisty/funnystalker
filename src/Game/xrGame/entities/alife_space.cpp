@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 #include "alife_space.h"
 #include "Core/xrCore/xr_token.h"
 
@@ -21,7 +22,7 @@ const xr_token hit_types_token[] =
     {nullptr, 0}
 };
 
-EHitType g_tfString2HitType(LPCSTR caHitType)
+XRGAMEPLAY_API EHitType g_tfString2HitType(LPCSTR caHitType)
 {
     if (!xr_stricmp(caHitType, "burn"))
         return eHitTypeBurn;
@@ -55,7 +56,7 @@ EHitType g_tfString2HitType(LPCSTR caHitType)
 #endif
 }
 
-pcstr g_cafHitType2String(EHitType tHitType)
+XRGAMEPLAY_API pcstr g_cafHitType2String(EHitType tHitType)
 {
     return get_token_name(hit_types_token, tHitType);
 }

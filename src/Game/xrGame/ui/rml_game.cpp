@@ -375,6 +375,22 @@ pcstr build_inventory()
             j.str("kind", kind, false);
             j.boolean("can_slot", it->BaseSlot() != NO_ACTIVE_SLOT && a->inventory().CanPutInSlot(it, it->BaseSlot()));
             j.boolean("can_belt", it->CurrPlace() != eItemPlaceBelt && a->inventory().CanPutInBelt(it));
+            // net1262: навесное (как CUIActorMenu): attach_to - оружие в слоте, на которое ставится; у оружия - что снять
+            int attach_to = -1;
+            for (const u16 s : {INV_SLOT_3, INV_SLOT_2})
+            {
+                PIItem w = a->inventory().ItemFromSlot(s);
+                if (w && w != it && w->CanAttach(it))
+                {
+                    attach_to = w->object_id();
+                    break;
+                }
+            }
+            j.num("attach_to", attach_to);
+            CWeapon* wpn = smart_cast<CWeapon*>(it);
+            j.boolean("det_scope", wpn && wpn->ScopeAttachable() && wpn->IsScopeAttached());
+            j.boolean("det_silencer", wpn && wpn->SilencerAttachable() && wpn->IsSilencerAttached());
+            j.boolean("det_gl", wpn && wpn->GrenadeLauncherAttachable() && wpn->IsGrenadeLauncherAttached());
             j.close('}');
         }
     }
@@ -470,6 +486,46 @@ bool inventory_action(pcstr action, pcstr args)
         if (!a->inventory().CanPutInRuck(it))
             return false;
         send_item_event(GEG_PLAYER_ITEM2RUCK, a->ID(), it->object_id());
+        return true;
+    }
+    if (!xr_strcmp(action, "attach")) // net1262: навесное на оружие (как CUIActorMenu::AttachAddon)
+    {
+        int target = -1;
+        json_int(args, "target", target);
+        PIItem w = held_item(a, target);
+        if (!w || !w->CanAttach(it))
+            return false;
+        if (OnClient())
+        {
+            NET_Packet P;
+            CGameObject::u_EventGen(P, GE_ADDON_ATTACH, w->object().ID());
+            P.w_u16(it->object().ID());
+            CGameObject::u_EventSend(P);
+        }
+        w->Attach(it, true);
+        return true;
+    }
+    if (!xr_strcmp(action, "detach")) // net1262: снять навесное (как CUIActorMenu::DetachAddon); addon: scope/silencer/gl
+    {
+        CWeapon* wpn = smart_cast<CWeapon*>(it);
+        if (!wpn)
+            return false;
+        int kind = -1; // 0 - прицел, 1 - глушитель, 2 - подствольник
+        json_int(args, "addon", kind);
+        shared_str name = kind == 0 && wpn->IsScopeAttached() ? wpn->GetScopeName()
+            : kind == 1 && wpn->IsSilencerAttached() ? wpn->GetSilencerName()
+            : kind == 2 && wpn->IsGrenadeLauncherAttached() ? wpn->GetGrenadeLauncherName() : shared_str();
+        if (!name.size() || !it->CanDetach(name.c_str()))
+            return false;
+        if (OnClient())
+        {
+            NET_Packet P;
+            CGameObject::u_EventGen(P, GE_ADDON_DETACH, it->object().ID());
+            P.w_stringZ(name.c_str());
+            CGameObject::u_EventSend(P);
+            return true;
+        }
+        it->Detach(name.c_str(), true);
         return true;
     }
     Msg("~ [ui] inventory: unknown action '%s'", action);
@@ -829,18 +885,18 @@ pcstr build_hud()
     if (weapon)
     {
         cur = std::to_string(weapon->GetAmmoElapsed()).c_str();
-        if (weapon->unlimited_ammo() || weapon->m_ammoTypes.empty())
+        if (weapon->unlimited_ammo() || weapon->m_mag->ammo_types.empty())
             total = "--";
         else
         {
             int n = 0;
-            for (const shared_str& t : weapon->m_ammoTypes)
+            for (const shared_str& t : weapon->m_mag->ammo_types)
                 n += weapon->GetAmmoCount_forType(t);
             total = std::to_string(n).c_str();
         }
-        if (weapon->m_ammoType < weapon->m_ammoTypes.size())
+        if (weapon->m_ammoType < weapon->m_mag->ammo_types.size())
         {
-            ammo_sect = weapon->m_ammoTypes[weapon->m_ammoType].c_str();
+            ammo_sect = weapon->m_mag->ammo_types[weapon->m_ammoType].c_str();
             if (pSettings->line_exist(ammo_sect.c_str(), "inv_name_short"))
                 ammo_name = StringTable().translate(pSettings->r_string(ammo_sect.c_str(), "inv_name_short")).c_str();
         }

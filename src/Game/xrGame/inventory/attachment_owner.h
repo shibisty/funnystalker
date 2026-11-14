@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CGameObject;
 class CAttachableItem;
 class CInventoryItem;
 
-class CAttachmentOwner
+class XRGAMEPLAY_API CAttachmentOwner
 {
 protected:
     xr_vector<shared_str> m_attach_item_sections;

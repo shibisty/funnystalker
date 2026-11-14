@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "action_management_config.h"
 #include "property_storage.h"
@@ -83,7 +84,7 @@ public:
 
 using CScriptActionBase = CActionBase<CScriptGameObject>;
 
-class CScriptActionBaseExport
+class XRGAMEPLAY_API CScriptActionBaseExport
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

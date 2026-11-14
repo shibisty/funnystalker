@@ -33,18 +33,9 @@ Fvector CScriptGameObject::GetCurrentDirection()
     return obj->GetCurrentDirection();
 }
 
-CScriptGameObject::CScriptGameObject(CGameObject* game_object) : m_game_object(game_object), m_door(0)
-{
-    R_ASSERT2(m_game_object, "Null actual object passed!");
-}
+// конструктор, Name, cName - // net1246 (G1b.11): script_game_object_core.cpp (механизм)
 
-CScriptGameObject::~CScriptGameObject()
-{
-    if (!m_door)
-        return;
-
-    unregister_door();
-}
+// ~CScriptGameObject - net1247: script_game_object_core.cpp (механизм; конструктор ссылается на деструктор)
 
 CScriptGameObject* CScriptGameObject::Parent() const
 {
@@ -56,8 +47,6 @@ CScriptGameObject* CScriptGameObject::Parent() const
 }
 
 int CScriptGameObject::clsid() const { return (object().clsid()); }
-LPCSTR CScriptGameObject::Name() const { return (object().cName().c_str()); }
-shared_str CScriptGameObject::cName() const { return (object().cName()); }
 LPCSTR CScriptGameObject::Section() const { return (object().cNameSect().c_str()); }
 
 // net1228 (G2.5): компоненты объекта для Lua

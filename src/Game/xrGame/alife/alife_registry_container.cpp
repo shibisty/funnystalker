@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_registry_container.h"
+#include "alife_registry_factory.h" // net1247
 #include "Core/xrCore/common/object_interfaces.h"
 #include "alife_space.h"
 #include "Core/xrCore/common/object_type_traits.h"
@@ -55,3 +56,11 @@ void CALifeRegistryContainer::save(IWriter& memory_stream)
     RegistryHelper<CALifeRegistryContainer, TYPE_LIST>::Save(this, memory_stream);
     memory_stream.close_chunk();
 }
+
+// net1247 (G1b.13): создание/удаление контейнера - здесь (домен), симулятор зовёт через alife_registries::hooks
+static const bool s_alife_registries_hooks = []
+{
+    alife_registries::hooks.create = []() -> CALifeRegistryContainer* { return xr_new<CALifeRegistryContainer>(); };
+    alife_registries::hooks.destroy = [](CALifeRegistryContainer*& c) { xr_delete(c); };
+    return true;
+}();

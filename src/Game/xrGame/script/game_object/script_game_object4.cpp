@@ -19,7 +19,7 @@
 #include "ai/sight/sight_control_action.h"
 #include "ai/sight/sight_manager.h"
 #include "objects/InventoryBox.h"
-#include "zones/ZoneCampfire.h"
+#include "zones/CustomZone.h" // net1327: CZoneCampfire убран
 #include "objects/physics/PhysicObject.h"
 #include "items/artefacts/Artefact.h"
 #include "ai/stalker/stalker_sound_data.h"
@@ -34,10 +34,8 @@
 //#include "Artifact.h"
 //#include "medkit.h"
 //#include "antirad.h"
-#include "items/weapons/Scope.h"
-#include "items/weapons/Silencer.h"
+#include "inventory/inventory_item.h" // net1293
 #include "items/devices/Torch.h"
-#include "items/weapons/GrenadeLauncher.h"
 #include "objects/searchlight.h"
 //#include "WeaponAmmo.h"
 //#include "Grenade.h"
@@ -328,7 +326,12 @@ bool CScriptGameObject::inv_box_can_take_status()
     }
 }
 
-CZoneCampfire* CScriptGameObject::get_campfire() { return smart_cast<CZoneCampfire*>(&object()); }
+// net1327: костёр - зона с поведением костра (класса CZoneCampfire нет)
+CCustomZone* CScriptGameObject::get_campfire()
+{
+    CCustomZone* z = smart_cast<CCustomZone*>(&object());
+    return z && z->cast_campfire() ? z : nullptr;
+}
 CArtefact* CScriptGameObject::get_artefact() { return smart_cast<CArtefact*>(&object()); }
 CPhysicObject* CScriptGameObject::get_physics_object() { return smart_cast<CPhysicObject*>(&object()); }
 
@@ -406,9 +409,18 @@ TEST_OBJECT_CLASS(CScriptGameObject::IsWeapon, CWeapon)
 //TEST_OBJECT_CLASS(CScriptGameObject::IsEatableItem, CEatableItem)
 //TEST_OBJECT_CLASS(CScriptGameObject::IsAntirad, CAntirad)
 TEST_OBJECT_CLASS(CScriptGameObject::IsCustomOutfit, CCustomOutfit)
-TEST_OBJECT_CLASS(CScriptGameObject::IsScope, CScope)
-TEST_OBJECT_CLASS(CScriptGameObject::IsSilencer, CSilencer)
-TEST_OBJECT_CLASS(CScriptGameObject::IsGrenadeLauncher, CGrenadeLauncher)
+bool CScriptGameObject::IsScope() const // net1293: по классу конфига
+{
+    return is_scope_item(smart_cast<const CInventoryItem*>(&object()));
+}
+bool CScriptGameObject::IsSilencer() const // net1307: по классу конфига
+{
+    return is_silencer_item(smart_cast<const CInventoryItem*>(&object()));
+}
+bool CScriptGameObject::IsGrenadeLauncher() const // net1307: по классу конфига
+{
+    return is_grenade_launcher_item(smart_cast<const CInventoryItem*>(&object()));
+}
 TEST_OBJECT_CLASS(CScriptGameObject::IsWeaponMagazined, CWeaponMagazined)
 TEST_OBJECT_CLASS(CScriptGameObject::IsSpaceRestrictor, CSpaceRestrictor)
 TEST_OBJECT_CLASS(CScriptGameObject::IsStalker, CAI_Stalker)

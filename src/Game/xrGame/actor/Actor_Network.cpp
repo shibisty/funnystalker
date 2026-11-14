@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Actor.h"
 #include "ui/hud/HUDManager.h"
 #include "Actor_Flags.h"
@@ -55,18 +56,10 @@ int g_cl_InterpolationType = 0;
 u32 g_cl_InterpolationMaxPoints = 0;
 int g_dwInputUpdateDelta = 20;
 BOOL net_cl_inputguaranteed = FALSE;
-int g_start_game_vertex_id = 0;
-Fvector g_start_position{};
-CActor* g_actor = NULL;
+// g_start_game_vertex_id, g_start_position: // net1244 (G1b.8): определение - objects/base/player.cpp (механизм)
+// g_actor - // net1246 (G1b.11): objects/base/player.cpp (механизм)
 
-CActor* Actor()
-{
-    R_ASSERT2(GameID() == eGameIDSingle, "Actor() method invokation must be only in Single Player game!");
-    VERIFY(g_actor);
-    /*if (GameID() != eGameIDSingle)
-        VERIFY	(g_actor == Level().CurrentControlEntity());*/
-    return (g_actor);
-};
+// Actor() - // net1246 (G1b.11): objects/base/player.cpp (механизм)
 
 //--------------------------------------------------------------------
 void CActor::ConvState(u32 mstate_rl, string128* buf)
@@ -313,9 +306,9 @@ void CActor::net_ExportDeadBody(NET_Packet& P)
 // Перепись чужого актёра (второй игрок у хоста, хост у второго игрока):
 // сколько пакетов дошло и чем кончается кадр - интерполяцией по CrPr или
 // прыжком на последнее состояние.
-u32 g_actor_imports = 0;
-u32 g_actor_interp_frames = 0;
-u32 g_actor_snap_frames = 0;
+extern XRGAMEPLAY_DATA u32 g_actor_imports; // net1244 (G1b.8): определение - objects/base/player.cpp (механизм)
+extern XRGAMEPLAY_DATA u32 g_actor_interp_frames;
+extern XRGAMEPLAY_DATA u32 g_actor_snap_frames;
 
 void CActor::net_Import(NET_Packet& P) // import from server
 {
@@ -1113,7 +1106,7 @@ void CActor::PH_A_CrPr()
     mstate_wishful = mstate_real = NET_Last.mstate;
     CalculateInterpolationParams();
 };
-extern float g_cl_lvInterp;
+extern XRGAMEPLAY_DATA float g_cl_lvInterp;
 
 void CActor::CalculateInterpolationParams()
 {
@@ -1478,7 +1471,7 @@ void CActor::load(IReader& input_packet)
 
 #ifdef DEBUG
 
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 void dbg_draw_piramid(Fvector pos, Fvector dir, float size, float xdir, u32 color)
 {
     Fvector p0, p1, p2, p3, p4;

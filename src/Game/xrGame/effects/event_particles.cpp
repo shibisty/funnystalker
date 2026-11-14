@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 // net409-410 (F2/F3, doc/fx_plan.md): частицы событий - см. event_particles.h
 #include "event_particles.h"
 
@@ -18,8 +19,8 @@
 
 namespace fx
 {
-int fx_blood_drops = 1;
-int fx_impact_particles = 1;
+XRGAMEPLAY_DATA int fx_blood_drops = 1;
+XRGAMEPLAY_DATA int fx_impact_particles = 1;
 
 namespace
 {
@@ -586,12 +587,12 @@ Fvector wind_drift(float k)
 } // namespace
 
 // net731 (B1): поток GPU-частиц рендера DG на этот кадр
-bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate)
+XRGAMEPLAY_API bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate)
 {
     return client_with_render() && GEnv.Render && GEnv.Render->particles_stream(p, dir, kind, rate);
 }
 
-bool gpu_fire()
+XRGAMEPLAY_API bool gpu_fire()
 {
     static u32 frame = u32(-1);
     static bool ok = false;
@@ -660,7 +661,7 @@ void emit_embers(const Fvector& ground, float cell_size, float strength, float d
 
 // net727 (A2): живые в 30 м от камеры (до 24) - капсулы: раздвигают частицы и тянут за собой (скорость - по
 // смещению за кадр). Радиус и высота - от размера модели
-void push_force_fields()
+XRGAMEPLAY_API void push_force_fields()
 {
     if (!client_with_render() || !GEnv.Render)
         return;
@@ -696,12 +697,12 @@ namespace
 {
 xr_vector<ICampfire*> g_gpu_campfires;
 }
-void campfire_add(ICampfire* cf) { g_gpu_campfires.push_back(cf); }
-void campfire_remove(ICampfire* cf)
+XRGAMEPLAY_API void campfire_add(ICampfire* cf) { g_gpu_campfires.push_back(cf); }
+XRGAMEPLAY_API void campfire_remove(ICampfire* cf)
 {
     g_gpu_campfires.erase(std::remove(g_gpu_campfires.begin(), g_gpu_campfires.end(), cf), g_gpu_campfires.end());
 }
-void update_campfires_gpu()
+XRGAMEPLAY_API void update_campfires_gpu()
 {
     if (g_gpu_campfires.empty() || !gpu_fire())
         return;
@@ -709,7 +710,7 @@ void update_campfires_gpu()
         cf->campfire_gpu_emit();
 }
 
-void update_event_particles()
+XRGAMEPLAY_API void update_event_particles()
 {
     if (g_alive.empty() && !g_loaded)
         return;

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "memory_space.h"
 
@@ -23,7 +24,7 @@ class CEntityAlive;
 class CCustomMonster;
 class CAI_Stalker;
 
-class CHitMemoryManager
+class XRGAMEPLAY_API CHitMemoryManager
 {
 public:
     typedef MemorySpace::CHitObject CHitObject;

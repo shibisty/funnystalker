@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai/monsters/common/ai_monster_space.h"
 #include "Game/xrAICore/Navigation/graph_engine_space.h"
@@ -67,7 +68,7 @@ struct STravelPathPoint;
 class CLevelPathBuilder;
 class CDetailPathBuilder;
 
-class CMovementManager
+class XRGAMEPLAY_API CMovementManager
 {
 private:
     friend class CLevelPathBuilder;

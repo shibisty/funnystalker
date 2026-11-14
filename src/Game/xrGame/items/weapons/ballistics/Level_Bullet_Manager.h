@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "items/weapons/Cartridge.h" // net1222
 #include "Tracer.h"
@@ -96,7 +97,7 @@ public:
 
 class CLevel;
 
-class CBulletManager
+class XRGAMEPLAY_API CBulletManager
 {
     static float const parent_ignore_distance;
 

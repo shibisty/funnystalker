@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class CCoverPoint
+class XRGAMEPLAY_API CCoverPoint
 {
 public:
     Fvector m_position;

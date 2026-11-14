@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Artefact.h"
+#include "artefact_component.h" // net1269
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "Engine/Physics/xrPhysics/PHItemShell.h" // net272: P_build_ObjectShell
 #include "objects/physics/PhysicsShellHolder.h"
@@ -49,10 +50,20 @@ CArtefact::CArtefact()
     shedule.t_max = 50;
 }
 
-CArtefact::~CArtefact() {}
+CArtefact::~CArtefact() { destroy_af_kind(); } // net1322
 void CArtefact::Load(LPCSTR section)
 {
     inherited::Load(section);
+
+    if (pSettings->line_exist(section, "impulse_min")) // net1294: ртутный шар и подобные - подрагивание на земле
+    {
+        m_jitter_period = pSettings->read_if_exists<u32>(section, "time_to_update", 1000);
+        m_jitter_min = pSettings->r_float(section, "impulse_min");
+        m_jitter_max = pSettings->read_if_exists<float>(section, "impulse_max", m_jitter_min);
+    }
+
+    m_jump_height = pSettings->read_if_exists<float>(section, "jump_height", 0.f); // net1319: было CGraviArtefact::Load
+    load_af_kind(section); // net1322
 
     if (pSettings->line_exist(section, "particles"))
         m_sParticlesName = pSettings->r_string(section, "particles");
@@ -65,11 +76,11 @@ void CArtefact::Load(LPCSTR section)
         m_fTrailLightRange = pSettings->r_float(section, "trail_light_range");
     }
 
-    m_fHealthRestoreSpeed = pSettings->r_float(section, "health_restore_speed");
-    m_fRadiationRestoreSpeed = pSettings->r_float(section, "radiation_restore_speed");
-    m_fSatietyRestoreSpeed = pSettings->r_float(section, "satiety_restore_speed");
-    m_fPowerRestoreSpeed = pSettings->r_float(section, "power_restore_speed");
-    m_fBleedingRestoreSpeed = pSettings->r_float(section, "bleeding_restore_speed");
+    m_art->restore.health = pSettings->r_float(section, "health_restore_speed");
+    m_art->restore.radiation = pSettings->r_float(section, "radiation_restore_speed");
+    m_art->restore.satiety = pSettings->r_float(section, "satiety_restore_speed");
+    m_art->restore.power = pSettings->r_float(section, "power_restore_speed");
+    m_art->restore.bleeding = pSettings->r_float(section, "bleeding_restore_speed");
 
     if (pSettings->section_exist(pSettings->r_string(section, "hit_absorbation_sect")))
     {
@@ -79,7 +90,8 @@ void CArtefact::Load(LPCSTR section)
     }
     m_bCanSpawnZone = !!pSettings->line_exist("artefact_spawn_zones", section);
     m_af_rank = pSettings->read_if_exists<u8>(section, "af_rank", 0);
-    m_additional_weight = pSettings->read_if_exists<float>(section, "additional_inventory_weight", 0.0f);
+    m_art->additional_weight = pSettings->read_if_exists<float>(section, "additional_inventory_weight", 0.0f);
+    apply_artefact_blueprint(); // net1269 (G4.3)
 }
 
 bool CArtefact::net_Spawn(CSE_Abstract* DC)
@@ -99,6 +111,8 @@ bool CArtefact::net_Spawn(CSE_Abstract* DC)
     o_fastmode = FALSE; // start initially with fast-mode enabled
     o_render_frame = 0;
     SetState(eHidden);
+    if (result)
+        af_kind_spawn(); // net1322
 
     return result;
 }
@@ -114,6 +128,7 @@ void CArtefact::net_Destroy()
     CPHUpdateObject::Deactivate();
     xr_delete(m_activationObj);
     xr_delete(m_detectorObj);
+    af_kind_destroy(); // net1323
 }
 
 void CArtefact::OnH_A_Chield()
@@ -147,6 +162,10 @@ void CArtefact::OnH_B_Independent(bool just_before_destroy)
 
     StartLights();
     SwitchAfParticles(true);
+    // net1325: выброшенный артефакт виден ещё 5 с (дальше - как в ЗП: прячется, показывает детектор). Раньше отсчёт
+    // шёл от последнего показа детектором - давно истёкший, и артефакт с рангом пропадал в момент выброса
+    if (m_detectorObj)
+        m_detectorObj->m_switchVisTime = Device.dwTimeGlobal;
 }
 
 void CArtefact::SwitchAfParticles(bool bOn)
@@ -223,6 +242,7 @@ void CArtefact::UpdateWorkload(u32 dt)
 void CArtefact::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
+    af_kind_shedule(); // net1323: bast - кто рядом
 
     //////////////////////////////////////////////////////////////////////////
     // check "fast-mode" border
@@ -250,8 +270,15 @@ void CArtefact::shedule_Update(u32 dt)
 
 void CArtefact::create_physic_shell()
 {
+    // net1332: оболочка собирается в начале координат. P_build_Shell ставит её на XFORM объекта и активирует, потом
+    // Deactivate, а setup_physic_shell активирует ещё раз на XFORM - оболочка Jolt (CJoltShell) складывала обе:
+    // артефакт уровня (не выброшенный) появлялся на удвоенных координатах спавна (лог net1330: сервер 393.79 -4.66
+    // 434.76 -> клиент 787.34 -9.25 869.50) и падал из-под земли - детектор в аномалиях ничего не находил
+    const Fmatrix saved = XFORM();
+    XFORM().identity();
     m_pPhysicsShell = P_build_ObjectShell(this, false, nullptr, nullptr); // net272: Jolt при ph_objects_jolt
     m_pPhysicsShell->Deactivate();
+    XFORM().set(saved);
 }
 
 void CArtefact::StartLights()
@@ -610,4 +637,84 @@ void CArtefact::OnHiddenItem()
     inherited::OnHiddenItem();
     SetState(eHidden);
     SetNextState(eHidden);
+}
+
+// net1269 (G4.3): компонент `artefact` - фасад (данные в классе), блюпринт `artefact.*`
+void CArtefact::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::artefact_component>(*this);
+    c->data() = *m_art; // net1274 (G4.11): данные - в компоненте
+    m_art = &c->data();
+    list.add(c);
+}
+
+void CArtefact::apply_artefact_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    m_art->restore.health = pSettings->read_if_exists<float>(bp, "artefact.health_restore_speed", m_art->restore.health);
+    m_art->restore.radiation =
+        pSettings->read_if_exists<float>(bp, "artefact.radiation_restore_speed", m_art->restore.radiation);
+    m_art->restore.satiety = pSettings->read_if_exists<float>(bp, "artefact.satiety_restore_speed", m_art->restore.satiety);
+    m_art->restore.power = pSettings->read_if_exists<float>(bp, "artefact.power_restore_speed", m_art->restore.power);
+    m_art->restore.bleeding =
+        pSettings->read_if_exists<float>(bp, "artefact.bleeding_restore_speed", m_art->restore.bleeding);
+    m_art->additional_weight = pSettings->read_if_exists<float>(bp, "artefact.additional_weight", m_art->additional_weight);
+    m_af_rank = pSettings->read_if_exists<u8>(bp, "artefact.rank", m_af_rank);
+    m_ArtefactHitImmunities.OverrideImmunities(bp.c_str(), "artefact.", pSettings);
+    Msg("net1269 artefact [%s] blueprint [%s]: health %.5f radiation %.5f weight %.2f", cNameSect().c_str(), bp.c_str(),
+        m_art->restore.health, m_art->restore.radiation, m_art->additional_weight);
+}
+
+// net1294 (G4.20): см. Artefact.h - бывшие CElectricBall (за владельцем) и CMercuryBall (подрагивание)
+void CArtefact::UpdateCLChild()
+{
+    af_kind_update_cl(); // net1322-1323
+    // net1319: бывший CGraviArtefact::UpdateCLChild - на земле подпрыгивает, если ниже jump_height есть опора
+    if (m_jump_height > 0.f && !H_Parent() && getVisible() && m_pPhysicsShell)
+    {
+        Fvector dir;
+        dir.set(0, -1.f, 0);
+        collide::rq_result RQ;
+        if (Level().ObjectSpace.RayPick(Position(), dir, m_jump_height, collide::rqtBoth, RQ, this))
+        {
+            dir.y = 1.f;
+            m_pPhysicsShell->applyImpulse(dir, 30.f * Device.fTimeDelta * m_pPhysicsShell->getMass());
+        }
+    }
+    if (m_jitter_period && !H_Parent() && getVisible() && m_pPhysicsShell)
+    {
+        if (Device.TimerAsync() - m_jitter_last > m_jitter_period)
+        {
+            m_jitter_last = Device.TimerAsync();
+            if (::Random.randF(0.f, 1.0f) > 0.6f)
+            {
+                Fvector dir;
+                dir.set(::Random.randF(-0.5f, 0.5f), 0.0f, ::Random.randF(-0.5f, 0.5f));
+                m_pPhysicsShell->applyImpulse(
+                    dir, ::Random.randF(m_jitter_min, m_jitter_max) * Device.fTimeDelta * m_pPhysicsShell->getMass());
+            }
+        }
+    }
+    else if (H_Parent())
+    {
+        XFORM().set(H_Parent()->XFORM());
+        // net1319: «охота за артефактами» (мультиплеер) - артефакт на кости носителя (было CGraviArtefact)
+        if (GameID() == eGameIDArtefactHunt && m_CarringBoneID != u16(-1))
+        {
+            if (IKinematics* K = smart_cast<IKinematics*>(H_Parent()->Visual()))
+            {
+                K->CalculateBones();
+                Fmatrix Ruck_MTX = K->LL_GetTransform(m_CarringBoneID);
+                Fvector x;
+                x.set(-0.1f, 0.f, -0.3f);
+                Ruck_MTX.translate_add(x);
+                Ruck_MTX.mulA_43(XFORM());
+                XFORM().set(Ruck_MTX);
+            }
+        }
+    }
 }

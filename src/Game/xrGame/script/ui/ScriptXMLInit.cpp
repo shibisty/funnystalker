@@ -224,6 +224,7 @@ CUIProgressBar* CScriptXmlInit::InitProgressBar(LPCSTR path, CUIWindow* parent)
     return pWnd;
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CScriptXmlInit) // net1257
 void CScriptXmlInit::script_register(lua_State* luaState)
 {
     using namespace luabind;

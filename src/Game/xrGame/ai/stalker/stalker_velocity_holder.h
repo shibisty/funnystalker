@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/Containers/AssociativeVector.hpp"
 
 class CStalkerVelocityCollection;
 
-class CStalkerVelocityHolder
+class XRGAMEPLAY_API CStalkerVelocityHolder
 {
 public:
     typedef CStalkerVelocityCollection COLLECTION;
@@ -28,6 +29,6 @@ public:
 
 IC CStalkerVelocityHolder& stalker_velocity_holder();
 
-extern CStalkerVelocityHolder* g_stalker_velocity_holder;
+extern XRGAMEPLAY_DATA CStalkerVelocityHolder* g_stalker_velocity_holder;
 
 #include "stalker_velocity_holder_inline.h"

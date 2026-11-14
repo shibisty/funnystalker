@@ -54,6 +54,8 @@ target_sources(xrGame PRIVATE
     actor/ActorMountedWeapon.cpp
     actor/Actor_Movement.cpp
     actor/Actor_Network.cpp
+    actor/player_profile.cpp
+    actor/player_profile.h
     actor/actor_script.cpp
     actor/Actor_Sleep.cpp
     gameplay/statistics/actor_statistic_defs.h
@@ -62,7 +64,6 @@ target_sources(xrGame PRIVATE
     actor/ActorVehicle.cpp
     actor/Actor_Weapon.cpp
     items/devices/AdvancedDetector.cpp
-    items/devices/AdvancedDetector.h
     ai/agent_manager/agent_corpse_manager.cpp
     ai/agent_manager/agent_corpse_manager.h
     ai/agent_manager/agent_corpse_manager_inline.h
@@ -109,6 +110,7 @@ target_sources(xrGame PRIVATE
     objects/base/ai_obstacle.h
     objects/base/ai_obstacle_inline.h
     gameplay/dialogs/AI_PhraseDialogManager.cpp
+    gameplay/dialogs/stalker_dialogs.cpp
     gameplay/dialogs/AI_PhraseDialogManager.h
     ai/sound/ai_sounds.cpp
     debug/ai/ai_trace.cpp
@@ -209,6 +211,7 @@ target_sources(xrGame PRIVATE
     alife/alife_storage_manager.cpp
     alife/alife_storage_manager.h
     alife/alife_storage_manager_inline.h
+    alife/player_profile_hooks.h
     alife/alife_story_registry.cpp
     alife/alife_story_registry.h
     alife/alife_story_registry_inline.h
@@ -225,8 +228,6 @@ target_sources(xrGame PRIVATE
     alife/objects/alife_trader.cpp
     alife/alife_update_manager.cpp
     alife/alife_update_manager.h
-    zones/AmebaZone.cpp
-    zones/AmebaZone.h
     physics/character/animation_movement_controller.cpp
     physics/character/animation_movement_controller.h
     objects/physics/animation_script_callback.cpp
@@ -235,11 +236,21 @@ target_sources(xrGame PRIVATE
     physics/character/animation_utils.h
     #effects/AnselManager.cpp
     #effects/AnselManager.h
-    items/consumables/antirad.cpp
-    items/consumables/antirad.h
     items/artefacts/artefact_activation.cpp
+    items/artefacts/artefact_kinds.cpp
     items/artefacts/artefact_activation.h
     items/artefacts/Artefact.cpp
+    items/artefacts/artefact_component.cpp
+    items/artefacts/artefact_component.h
+    items/artefacts/artefact_data.h
+    items/outfit/outfit_component.cpp
+    items/outfit/outfit_component.h
+    items/outfit/outfit_data.h
+    items/devices/detector_data.h
+    inventory/eatable_data.h
+    vehicles/car/car_data.h
+    items/outfit/helmet_component.cpp
+    items/outfit/helmet_component.h
     items/artefacts/Artefact.h
     items/artefacts/artefact_script.cpp
     inventory/attachable_item.cpp
@@ -252,19 +263,11 @@ target_sources(xrGame PRIVATE
     level/save/autosave_manager_inline.h
     script/base_client_classes_script.cpp
     script/base_client_classes_wrappers.h
-    items/artefacts/BastArtifact.cpp
-    items/artefacts/BastArtifact.h
-    items/artefacts/BlackDrops.cpp
-    items/artefacts/BlackDrops.h
-    items/artefacts/BlackGraviArtifact.cpp
-    items/artefacts/BlackGraviArtifact.h
     utils/BlockAllocator.h
     items/weapons/Bolt.cpp
     items/weapons/Bolt.h
     items/outfit/BoneProtections.cpp
     items/outfit/BoneProtections.h
-    items/consumables/BottleItem.cpp
-    items/consumables/BottleItem.h
     objects/physics/BreakableObject.cpp
     objects/physics/BreakableObject.h
     effects/CameraEffector.cpp
@@ -277,6 +280,8 @@ target_sources(xrGame PRIVATE
     physics/character/CaptureBoneCallback.h
     vehicles/car/CarCameras.cpp
     vehicles/car/Car.cpp
+    vehicles/car/car_component.cpp
+    vehicles/car/car_component.h
     vehicles/car/CarDamageParticles.cpp
     vehicles/car/CarDamageParticles.h
     vehicles/car/CarDoors.cpp
@@ -314,6 +319,7 @@ target_sources(xrGame PRIVATE
     utils/configs_common.cpp
     utils/configs_common.h
     console/console_commands.cpp
+    console/console_vars.cpp
     console/console_commands_net.cpp
     ui/ContextMenu.cpp
     ui/ContextMenu.h
@@ -330,6 +336,8 @@ target_sources(xrGame PRIVATE
     ai/cover/cover_point_inline.h
     ai/cover/cover_point_script.cpp
     items/devices/CustomDetector.cpp
+    items/devices/detector_component.cpp
+    items/devices/detector_component.h
     items/devices/CustomDetector.h
     ai/monsters/common/CustomMonster.cpp
     ai/monsters/common/CustomMonster.h
@@ -341,7 +349,11 @@ target_sources(xrGame PRIVATE
     items/weapons/CustomRocket.cpp
     items/weapons/CustomRocket.h
     zones/CustomZone.cpp
+    zones/zone_gravi.cpp
+    zones/zone_kinds.cpp
     zones/CustomZone.h
+    zones/zone_component.cpp
+    zones/zone_component.h
     utils/CycleConstStorage.h
     physics/DamagableItem.cpp
     physics/DamagableItem.h
@@ -380,8 +392,6 @@ target_sources(xrGame PRIVATE
     debug/ai/debug_text_tree_inline.h
     objects/DelayedActionFuse.cpp
     objects/DelayedActionFuse.h
-    objects/physics/DestroyablePhysicsObject.cpp
-    objects/physics/DestroyablePhysicsObject.h
     ai/movement/detail_path_builder.h
     ai/movement/detail_path_manager.cpp
     ai/movement/detail_path_manager.h
@@ -395,8 +405,6 @@ target_sources(xrGame PRIVATE
     ai/doors/doors.h
     ai/doors/doors_manager.cpp
     ai/doors/doors_manager.h
-    items/artefacts/DummyArtifact.cpp
-    items/artefacts/DummyArtifact.h
     #effects/DynamicHeightMap.cpp
     #effects/DynamicHeightMap.h
     ai/stalker/dynamic_obstacles_avoider.cpp
@@ -427,10 +435,7 @@ target_sources(xrGame PRIVATE
     ai/eval/ef_storage.h
     ai/eval/ef_storage_inline.h
     ai/eval/ef_storage_script.cpp
-    items/artefacts/ElectricBall.cpp
-    items/artefacts/ElectricBall.h
     items/devices/EliteDetector.cpp
-    items/devices/EliteDetector.h
     gameplay/encyclopedia/encyclopedia_article.cpp
     gameplay/encyclopedia/encyclopedia_article_defs.h
     gameplay/encyclopedia/encyclopedia_article.h
@@ -441,6 +446,7 @@ target_sources(xrGame PRIVATE
     objects/base/world_sound_net.cpp
     objects/base/entity_relations.cpp
     objects/base/component.cpp
+    objects/base/bp_check.cpp
     objects/base/component_adapters.cpp
     objects/base/component_lua_hooks.cpp
     objects/base/component_storage.cpp
@@ -448,6 +454,7 @@ target_sources(xrGame PRIVATE
     objects/base/world_sound_net.h
     objects/base/entity_relations.h
     objects/base/component.h
+    objects/base/bp_check.h
     objects/base/component_adapters.h
     objects/base/item_data.h
     objects/base/entity_alive_inline.h
@@ -455,8 +462,6 @@ target_sources(xrGame PRIVATE
     objects/base/EntityCondition.h
     Entity.cpp
     objects/base/Entity.h
-    items/outfit/ExoOutfit.cpp
-    items/outfit/ExoOutfit.h
     items/explosives/Explosive.cpp
     items/explosives/Explosive.h
     items/explosives/ExplosiveItem.cpp
@@ -464,9 +469,6 @@ target_sources(xrGame PRIVATE
     items/weapons/ExplosiveRocket.cpp
     items/weapons/ExplosiveRocket.h
     items/explosives/ExplosiveScript.cpp
-    items/weapons/F1.h
-    items/artefacts/FadedBall.cpp
-    items/artefacts/FadedBall.h
     server/filetransfer/filereceiver_node.cpp
     server/filetransfer/filereceiver_node.h
     server/filetransfer/filetransfer_common.h
@@ -481,13 +483,7 @@ target_sources(xrGame PRIVATE
     items/weapons/first_bullet_controller.h
     items/devices/flare.cpp
     items/devices/flare.h
-    items/consumables/FoodItem.cpp
-    items/consumables/FoodItem.h
-    zones/FryupZone.cpp
-    zones/FryupZone.h
     script/fs_registrator_script.cpp
-    items/artefacts/GalantineArtifact.cpp
-    items/artefacts/GalantineArtifact.h
     game/game_base.cpp
     game/game_base.h
     game/game_base_kill_type.h
@@ -529,22 +525,13 @@ target_sources(xrGame PRIVATE
     game/game_type.h
     level/GlobalFeelTouch.cpp
     level/GlobalFeelTouch.hpp
-    items/artefacts/GraviArtifact.cpp
-    items/artefacts/GraviArtifact.h
-    zones/GraviZone.cpp
-    zones/GraviZone.h
     items/weapons/Grenade.cpp
     items/weapons/Grenade.h
-    items/weapons/GrenadeLauncher.cpp
-    items/weapons/GrenadeLauncher.h
     ai/hierarchy/group_hierarchy_holder.cpp
     ai/hierarchy/group_hierarchy_holder.h
     ai/hierarchy/group_hierarchy_holder_inline.h
     utils/gsc_dsigned_ltx.cpp
     utils/gsc_dsigned_ltx.h
-    zones/HairsZone.cpp
-    zones/HairsZone.h
-    zones/HairsZone_script.cpp
     objects/HangingLamp.cpp
     objects/HangingLamp.h
     vehicles/heli/Helicopter2.cpp
@@ -607,8 +594,6 @@ target_sources(xrGame PRIVATE
     physics/character/imotion_position.h
     physics/character/imotion_velocity.cpp
     physics/character/imotion_velocity.h
-    items/misc/InfoDocument.cpp
-    items/misc/InfoDocument.h
     gameplay/InfoPortion.cpp
     gameplay/InfoPortion.h
     utils/ini_id_loader.h
@@ -689,6 +674,7 @@ target_sources(xrGame PRIVATE
     ai/movement/level_path_manager.h
     ai/movement/level_path_manager_inline.h
     level/level_game.cpp
+    objects/base/domain_hooks.cpp
     level/level_script.cpp
     level/network/Level_secure_messaging.cpp
     level/save/Level_SLS_Default.cpp
@@ -783,8 +769,6 @@ target_sources(xrGame PRIVATE
     ai/components/material_manager.h
     ai/components/material_manager_inline.h
     utils/matrix_utils.h
-    items/consumables/medkit.cpp
-    items/consumables/medkit.h
     ai/agent_manager/member_corpse.h
     ai/agent_manager/member_corpse_inline.h
     ai/agent_manager/member_enemy.h
@@ -797,13 +781,6 @@ target_sources(xrGame PRIVATE
     ai/memory/memory_space.h
     ai/memory/memory_space_impl.h
     ai/memory/memory_space_script.cpp
-    items/artefacts/MercuryBall.cpp
-    items/artefacts/MercuryBall.h
-    items/outfit/MilitaryOutfit.cpp
-    items/outfit/MilitaryOutfit.h
-    zones/Mincer.cpp
-    zones/Mincer.h
-    zones/mincer_script.cpp
     objects/base/min_obb.cpp
     items/weapons/Missile.cpp
     items/weapons/Missile.h
@@ -811,8 +788,6 @@ target_sources(xrGame PRIVATE
     utils/mixed_delegate_unique_tags.h
     gameplay/relations/monster_community.cpp
     gameplay/relations/monster_community.h
-    zones/MosquitoBald.cpp
-    zones/MosquitoBald.h
     zones/MosquitoBald_script.cpp
     ai/movement/movement_manager.cpp
     ai/movement/movement_manager_game.cpp
@@ -836,11 +811,8 @@ target_sources(xrGame PRIVATE
     ai/moving_objects/moving_objects_inline.h
     ai/moving_objects/moving_objects_static.cpp
     ai/mt_config.h
-    items/artefacts/Needles.cpp
-    items/artefacts/Needles.h
     net/NET_Queue.h
     zones/NoGravityZone.cpp
-    zones/NoGravityZone.h
     ai/object_handler/object_actions.cpp
     ai/object_handler/object_actions.h
     ai/object_handler/object_actions_inline.h
@@ -959,8 +931,6 @@ target_sources(xrGame PRIVATE
     trade/purchase_list_inline.h
     utils/quadtree.h
     utils/quadtree_inline.h
-    zones/RadioactiveZone.cpp
-    zones/RadioactiveZone.h
     utils/Random.cpp
     utils/Random.hpp
     ai/monsters/rats/rat_state_base.cpp
@@ -988,21 +958,14 @@ target_sources(xrGame PRIVATE
     ai/movement/restricted_object_inline.h
     ai/stalker/restricted_object_obstacle.cpp
     ai/stalker/restricted_object_obstacle.h
-    items/weapons/RGD5.h
     items/weapons/RocketLauncher.cpp
     items/weapons/RocketLauncher.h
-    items/artefacts/RustyHairArtifact.cpp
-    items/artefacts/RustyHairArtifact.h
     alife/safe_map_iterator.h
     alife/safe_map_iterator_inline.h
     alife/saved_game_wrapper.cpp
     alife/saved_game_wrapper.h
     alife/saved_game_wrapper_inline.h
     alife/saved_game_wrapper_script.cpp
-    items/outfit/ScientificOutfit.cpp
-    items/outfit/ScientificOutfit.h
-    items/weapons/Scope.cpp
-    items/weapons/Scope.h
     script/actions/script_abstract_action.h
     script/actions/script_action_condition.h
     script/actions/script_action_condition_inline.h
@@ -1060,6 +1023,7 @@ target_sources(xrGame PRIVATE
     script/game_object/script_game_object_trader.cpp
     script/game_object/script_game_object_use2.cpp
     script/game_object/script_game_object_use.cpp
+    script/game_object/script_game_object_core.cpp
     script/script_hit.cpp
     script/script_hit.h
     script/script_hit_inline.h
@@ -1135,10 +1099,7 @@ target_sources(xrGame PRIVATE
     ai/sight/sight_manager_inline.h
     ai/sight/sight_manager_space.h
     ai/sight/sight_manager_target.cpp
-    items/weapons/Silencer.cpp
-    items/weapons/Silencer.h
     items/devices/SimpleDetector.cpp
-    items/devices/SimpleDetector.h
     effects/SleepEffector.cpp
     effects/SleepEffector.h
     ai/cover/smart_cover_action.cpp
@@ -1334,8 +1295,6 @@ target_sources(xrGame PRIVATE
     ai/stalker/stalker_movement_params_inline.h
     ai/stalker/stalker_movement_restriction.h
     ai/stalker/stalker_movement_restriction_inline.h
-    items/outfit/StalkerOutfit.cpp
-    items/outfit/StalkerOutfit.h
     ai/stalker/stalker_planner.cpp
     ai/stalker/stalker_planner.h
     ai/stalker/stalker_planner_inline.h
@@ -1382,13 +1341,9 @@ target_sources(xrGame PRIVATE
     ai/hierarchy/team_hierarchy_holder_inline.h
     ai/monsters/common/TeleWhirlwind.cpp
     ai/monsters/common/TeleWhirlwind.h
-    items/artefacts/ThornArtifact.cpp
-    items/artefacts/ThornArtifact.h
     items/devices/Torch.cpp
     items/devices/Torch.h
     items/devices/torch_script.cpp
-    zones/TorridZone.cpp
-    zones/TorridZone.h
     items/weapons/ballistics/Tracer.cpp
     items/weapons/ballistics/Tracer.h
     trade/trade2.cpp
@@ -1436,8 +1391,6 @@ target_sources(xrGame PRIVATE
     ai/memory/visual_memory_params.h
     items/explosives/wallmark_manager.cpp
     items/explosives/wallmark_manager.h
-    items/weapons/WeaponAK74.cpp
-    items/weapons/WeaponAK74.h
     items/weapons/WeaponAmmo.cpp
     items/weapons/WeaponAmmo.h
     items/weapons/Cartridge.h
@@ -1447,40 +1400,21 @@ target_sources(xrGame PRIVATE
     items/weapons/WeaponBinoculars.h
     items/weapons/WeaponBinocularsVision.cpp
     items/weapons/WeaponBinocularsVision.h
-    items/weapons/weaponBM16.cpp
-    items/weapons/weaponBM16.h
     items/weapons/Weapon.cpp
     items/weapons/WeaponCustomPistol.cpp
     items/weapons/WeaponCustomPistol.h
     items/weapons/WeaponDispersion.cpp
     items/weapons/WeaponFire.cpp
-    items/weapons/WeaponFN2000.cpp
-    items/weapons/WeaponFN2000.h
-    items/weapons/WeaponFORT.h
-    items/weapons/WeaponGroza.cpp
-    items/weapons/WeaponGroza.h
     items/weapons/Weapon.h
-    items/weapons/WeaponHPSA.cpp
-    items/weapons/WeaponHPSA.h
     items/weapons/WeaponHUD.h
     items/weapons/WeaponKnife.cpp
     items/weapons/WeaponKnife.h
-    items/weapons/WeaponLR300.cpp
-    items/weapons/WeaponLR300.h
     items/weapons/WeaponMagazined.cpp
     items/weapons/WeaponMagazined.h
     items/weapons/WeaponMagazinedWGrenade.cpp
     items/weapons/WeaponMagazinedWGrenade.h
-    items/weapons/WeaponPistol.cpp
-    items/weapons/WeaponPistol.h
-    items/weapons/WeaponPM.cpp
-    items/weapons/WeaponPM.h
     items/weapons/WeaponRevolver.cpp
     items/weapons/WeaponRevolver.h
-    items/weapons/WeaponRG6.cpp
-    items/weapons/WeaponRG6.h
-    items/weapons/WeaponRPG7.cpp
-    items/weapons/WeaponRPG7.h
     items/weapons/WeaponScript.cpp
     items/weapons/WeaponShotgun.cpp
     items/weapons/WeaponShotgun.h
@@ -1488,16 +1422,10 @@ target_sources(xrGame PRIVATE
     items/weapons/WeaponStatMgunFire.cpp
     items/weapons/WeaponStatMgun.h
     items/weapons/WeaponStatMgunIR.cpp
-    items/weapons/WeaponSVD.cpp
-    items/weapons/WeaponSVD.h
-    items/weapons/WeaponSVU.h
     items/weapons/WeaponUpgrade.cpp
-    items/weapons/WeaponUSP45.h
-    items/weapons/WeaponVal.cpp
-    items/weapons/WeaponVal.h
-    items/weapons/WeaponVintorez.cpp
-    items/weapons/WeaponVintorez.h
-    items/weapons/WeaponWalther.h
+    items/weapons/weapon_component.cpp
+    items/weapons/weapon_component.h
+    items/weapons/weapon_data.h
     objects/base/Wound.cpp
     objects/base/Wound.h
     ai/decision/wrapper_abstract.h
@@ -1540,14 +1468,8 @@ target_sources(xrGame PRIVATE
     server/xrServer_updates_compressor.h
     utils/xr_time.cpp
     utils/xr_time.h
-    zones/ZoneCampfire.cpp
-    zones/ZoneCampfire.h
     effects/zone_effector.cpp
     effects/zone_effector.h
-    zones/ZoneVisual.cpp
-    zones/ZoneVisual.h
-    items/artefacts/ZudaArtifact.cpp
-    items/artefacts/ZudaArtifact.h
     ai/ai_monsters_anims.h
     ai/ai_monsters_misc.cpp
     ai/ai_monsters_misc.h
@@ -1696,17 +1618,12 @@ target_sources(xrGame PRIVATE
     ai/monsters/bloodsucker/bloodsucker_attack_state_hide.h
     ai/monsters/bloodsucker/bloodsucker_attack_state_hide_inline.h
     ai/monsters/bloodsucker/bloodsucker_attack_state_inline.h
-    ai/monsters/bloodsucker/bloodsucker.cpp
-    ai/monsters/bloodsucker/bloodsucker.h
     ai/monsters/bloodsucker/bloodsucker_predator.h
     ai/monsters/bloodsucker/bloodsucker_predator_inline.h
     ai/monsters/bloodsucker/bloodsucker_predator_lite.h
     ai/monsters/bloodsucker/bloodsucker_predator_lite_inline.h
-    ai/monsters/bloodsucker/bloodsucker_script.cpp
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump_inline.h
-    ai/monsters/bloodsucker/bloodsucker_state_manager.cpp
-    ai/monsters/bloodsucker/bloodsucker_state_manager.h
     ai/monsters/bloodsucker/bloodsucker_vampire_approach.h
     ai/monsters/bloodsucker/bloodsucker_vampire_approach_inline.h
     ai/monsters/bloodsucker/bloodsucker_vampire_effector.cpp
@@ -1717,16 +1634,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/bloodsucker/bloodsucker_vampire_hide.h
     ai/monsters/bloodsucker/bloodsucker_vampire_hide_inline.h
     ai/monsters/bloodsucker/bloodsucker_vampire_inline.h
-    ai/monsters/boar/boar.cpp
-    ai/monsters/boar/boar.h
-    ai/monsters/boar/boar_script.cpp
-    ai/monsters/boar/boar_state_manager.cpp
-    ai/monsters/boar/boar_state_manager.h
-    ai/monsters/burer/burer.cpp
     ai/monsters/burer/burer_fast_gravi.cpp
     ai/monsters/burer/burer_fast_gravi.h
-    ai/monsters/burer/burer.h
-    ai/monsters/burer/burer_script.cpp
     ai/monsters/burer/burer_state_attack_antiaim.h
     ai/monsters/burer/burer_state_attack_antiaim_inline.h
     ai/monsters/burer/burer_state_attack_gravi.h
@@ -1741,45 +1650,14 @@ target_sources(xrGame PRIVATE
     ai/monsters/burer/burer_state_attack_shield_inline.h
     ai/monsters/burer/burer_state_attack_tele.h
     ai/monsters/burer/burer_state_attack_tele_inline.h
-    ai/monsters/burer/burer_state_manager.cpp
-    ai/monsters/burer/burer_state_manager.h
-    ai/monsters/cat/cat.cpp
-    ai/monsters/cat/cat.h
-    ai/monsters/cat/cat_script.cpp
-    ai/monsters/cat/cat_state_manager.cpp
-    ai/monsters/cat/cat_state_manager.h
-    ai/monsters/chimera/chimera_attack_state.h
-    ai/monsters/chimera/chimera_attack_state_inline.h
-    ai/monsters/chimera/chimera.cpp
-    ai/monsters/chimera/chimera.h
-    ai/monsters/chimera/chimera_script.cpp
-    ai/monsters/chimera/chimera_state_hunting_come_out.h
-    ai/monsters/chimera/chimera_state_hunting_come_out_inline.h
-    ai/monsters/chimera/chimera_state_hunting.h
-    ai/monsters/chimera/chimera_state_hunting_inline.h
-    ai/monsters/chimera/chimera_state_hunting_move_to_cover.h
-    ai/monsters/chimera/chimera_state_hunting_move_to_cover_inline.h
-    ai/monsters/chimera/chimera_state_manager.cpp
-    ai/monsters/chimera/chimera_state_manager.h
-    ai/monsters/chimera/chimera_state_threaten.h
-    ai/monsters/chimera/chimera_state_threaten_inline.h
-    ai/monsters/chimera/chimera_state_threaten_roar.h
-    ai/monsters/chimera/chimera_state_threaten_roar_inline.h
-    ai/monsters/chimera/chimera_state_threaten_steal.h
-    ai/monsters/chimera/chimera_state_threaten_steal_inline.h
-    ai/monsters/chimera/chimera_state_threaten_walk.h
-    ai/monsters/chimera/chimera_state_threaten_walk_inline.h
     ai/monsters/controller/controller_animation.cpp
     ai/monsters/controller/controller_animation.h
-    ai/monsters/controller/controller.cpp
     ai/monsters/controller/controller_direction.cpp
     ai/monsters/controller/controller_direction.h
-    ai/monsters/controller/controller.h
     ai/monsters/controller/controller_psy_hit.cpp
     ai/monsters/controller/controller_psy_hit_effector.cpp
     ai/monsters/controller/controller_psy_hit_effector.h
     ai/monsters/controller/controller_psy_hit.h
-    ai/monsters/controller/controller_script.cpp
     ai/monsters/controller/controller_state_attack_camp.h
     ai/monsters/controller/controller_state_attack_camp_inline.h
     ai/monsters/controller/controller_state_attack_fast_move.h
@@ -1796,26 +1674,16 @@ target_sources(xrGame PRIVATE
     ai/monsters/controller/controller_state_attack_moveout_inline.h
     ai/monsters/controller/controller_state_control_hit.h
     ai/monsters/controller/controller_state_control_hit_inline.h
-    ai/monsters/controller/controller_state_manager.cpp
-    ai/monsters/controller/controller_state_manager.h
     ai/monsters/controller/controller_state_panic.h
     ai/monsters/controller/controller_tube.h
     ai/monsters/controller/controller_tube_inline.h
-    ai/monsters/dog/dog.cpp
-    ai/monsters/dog/dog.h
-    ai/monsters/dog/dog_script.cpp
-    ai/monsters/dog/dog_state_manager.cpp
-    ai/monsters/dog/dog_state_manager.h
-    ai/monsters/flesh/flesh.cpp
-    ai/monsters/flesh/flesh.h
-    ai/monsters/flesh/flesh_script.cpp
-    ai/monsters/flesh/flesh_state_manager.cpp
-    ai/monsters/flesh/flesh_state_manager.h
-    ai/monsters/fracture/fracture.cpp
-    ai/monsters/fracture/fracture.h
-    ai/monsters/fracture/fracture_script.cpp
-    ai/monsters/fracture/fracture_state_manager.cpp
-    ai/monsters/fracture/fracture_state_manager.h
+    ai/monsters/generic/generic_monster.cpp
+    ai/monsters/generic/generic_monster.h
+    ai/monsters/generic/generic_monster_script.cpp
+    ai/monsters/generic/zombie_state_attack_run.h
+    ai/monsters/generic/zombie_state_attack_run_inline.h
+    ai/monsters/generic/chimera_attack_state.h
+    ai/monsters/generic/chimera_attack_state_inline.h
     ai/monsters/group_states/group_state_attack.h
     ai/monsters/group_states/group_state_attack_inline.h
     ai/monsters/group_states/group_state_attack_run.h
@@ -1844,40 +1712,20 @@ target_sources(xrGame PRIVATE
     ai/monsters/group_states/group_state_squad_move_to_radius_inline.h
     ai/monsters/group_states/state_adapter.h
     ai/monsters/poltergeist/poltergeist_ability.cpp
-    ai/monsters/poltergeist/poltergeist.cpp
+    ai/monsters/poltergeist/poltergeist_ability.h
     ai/monsters/poltergeist/poltergeist_flame_thrower.cpp
-    ai/monsters/poltergeist/poltergeist.h
     ai/monsters/poltergeist/poltergeist_movement.cpp
     ai/monsters/poltergeist/poltergeist_movement.h
-    ai/monsters/poltergeist/poltergeist_script.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_attack_hidden_inline.h
-    ai/monsters/poltergeist/poltergeist_state_manager.cpp
-    ai/monsters/poltergeist/poltergeist_state_manager.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
     ai/monsters/poltergeist/poltergeist_telekinesis.cpp
-    ai/monsters/pseudodog/pseudodog.cpp
-    ai/monsters/pseudodog/pseudodog.h
-    ai/monsters/pseudodog/pseudodog_psi_effector.cpp
-    ai/monsters/pseudodog/pseudodog_psi_effector.h
-    ai/monsters/pseudodog/pseudodog_script.cpp
-    ai/monsters/pseudodog/pseudodog_state_manager.cpp
-    ai/monsters/pseudodog/pseudodog_state_manager.h
     ai/monsters/pseudodog/psy_dog_aura.cpp
     ai/monsters/pseudodog/psy_dog_aura.h
-    ai/monsters/pseudodog/psy_dog.cpp
-    ai/monsters/pseudodog/psy_dog.h
-    ai/monsters/pseudodog/psy_dog_state_manager.cpp
-    ai/monsters/pseudodog/psy_dog_state_manager.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide_inline.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack_inline.h
-    ai/monsters/pseudogigant/pseudo_gigant.cpp
-    ai/monsters/pseudogigant/pseudo_gigant.h
-    ai/monsters/pseudogigant/pseudogigant_script.cpp
-    ai/monsters/pseudogigant/pseudogigant_state_manager.cpp
-    ai/monsters/pseudogigant/pseudogigant_state_manager.h
     ai/monsters/pseudogigant/pseudo_gigant_step_effector.cpp
     ai/monsters/pseudogigant/pseudo_gigant_step_effector.h
     ai/monsters/rats/ai_rat_animations.cpp
@@ -1894,13 +1742,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/rats/rat_state_activation.cpp
     ai/monsters/rats/rat_state_initialize.cpp
     ai/monsters/rats/rat_state_switch.cpp
-    ai/monsters/snork/snork.cpp
-    ai/monsters/snork/snork.h
-    ai/monsters/snork/snork_jump.cpp
-    ai/monsters/snork/snork_jump.h
-    ai/monsters/snork/snork_script.cpp
-    ai/monsters/snork/snork_state_manager.cpp
-    ai/monsters/snork/snork_state_manager.h
     ai/monsters/states/monster_state_attack_camp.h
     ai/monsters/states/monster_state_attack_camp_inline.h
     ai/monsters/states/monster_state_attack_camp_stealout.h
@@ -2003,18 +1844,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/state_test_look_actor_inline.h
     ai/monsters/states/state_test_state.h
     ai/monsters/states/state_test_state_inline.h
-    ai/monsters/tushkano/tushkano.cpp
-    ai/monsters/tushkano/tushkano.h
-    ai/monsters/tushkano/tushkano_script.cpp
-    ai/monsters/tushkano/tushkano_state_manager.cpp
-    ai/monsters/tushkano/tushkano_state_manager.h
-    ai/monsters/zombie/zombie.cpp
-    ai/monsters/zombie/zombie.h
-    ai/monsters/zombie/zombie_script.cpp
-    ai/monsters/zombie/zombie_state_attack_run.h
-    ai/monsters/zombie/zombie_state_attack_run_inline.h
-    ai/monsters/zombie/zombie_state_manager.cpp
-    ai/monsters/zombie/zombie_state_manager.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -2024,6 +1853,7 @@ target_sources(xrGame PRIVATE
     ai/stalker/ai_stalker_feel.cpp
     ai/stalker/ai_stalker_fire.cpp
     ai/stalker/ai_stalker.h
+    ai/stalker/stalker_talk.h
     ai/stalker/ai_stalker_impl.h
     ai/stalker/ai_stalker_inline.h
     ai/stalker/ai_stalker_misc.cpp
@@ -2348,6 +2178,16 @@ target_sources(xrGame PRIVATE
     entities/xrServer_Space.h
 )
 
+# net1253 (G1b.21): механизмы (разметка tools/deps/game_layers.py: MECH) - статическая цель xrGameplay, xrGame
+# включает её целиком (как xrGameplay.vcxproj + /WHOLEARCHIVE в MSVC-сборке). Список генерирует
+# tools/deps/gameplay_split.py --write-cmake; --check сверяет его с разметкой.
+include(${CMAKE_CURRENT_SOURCE_DIR}/xrGameplay_sources.cmake)
+get_target_property(_xrgame_sources xrGame SOURCES)
+list(REMOVE_ITEM _xrgame_sources ${XRGAMEPLAY_SOURCES})
+set_property(TARGET xrGame PROPERTY SOURCES ${_xrgame_sources})
+# net1257 (G1b.26): при BUILD_SHARED_LIBS - разделяемая (xrGameplay.dll/.so), как xrGame
+add_library(xrGameplay ${XRGAMEPLAY_SOURCES})
+
 target_include_directories(xrGame
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -2389,6 +2229,61 @@ target_precompile_headers(xrGame
     $<$<COMPILE_LANGUAGE:CXX>:pch_script.h>
 )
 
+# net1253 (G1b.21): цель xrGameplay - те же пути, зависимости, определения и PCH, что у xrGame
+target_include_directories(xrGameplay
+    PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/src"
+    "${CMAKE_SOURCE_DIR}/src/xrServerEntities"
+    "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
+    "${CMAKE_SOURCE_DIR}/sdk/include"
+)
+target_link_libraries(xrGameplay
+    PRIVATE
+    xrCore
+    xrResources
+    xrEngine
+    xrImGui
+    xrAICore
+    xrUI
+    xrSound
+    xrPhysics
+)
+target_compile_definitions(xrGameplay
+    PUBLIC
+    DECLARE_SPECIALIZATION
+    PURE_DYNAMIC_CAST
+
+    PRIVATE
+    XRGAME_EXPORTS
+)
+set_target_properties(xrGameplay PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    UNITY_BUILD_BATCH_SIZE 50
+)
+target_precompile_headers(xrGameplay
+    PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:StdAfx.h>
+    $<$<COMPILE_LANGUAGE:CXX>:pch_script.h>
+)
+if (BUILD_SHARED_LIBS)
+    # net1257: экспорт механизмов (XRGAMEPLAY_API/XRGAMEPLAY_DATA), xrGame - импорт
+    target_compile_definitions(xrGameplay PUBLIC XRGAMEPLAY_DLL PRIVATE XRGAMEPLAY_EXPORTS)
+    set_target_properties(xrGameplay PROPERTIES PREFIX "")
+    target_link_libraries(xrGame PRIVATE xrGameplay)
+    install(TARGETS xrGameplay LIBRARY
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    )
+# статически - целиком: в механизмах саморегистрация (Lua-экспорт, консоль, компоненты) - без внешних ссылок
+elseif (CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+    target_link_libraries(xrGame PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,xrGameplay>")
+elseif (MSVC)
+    target_link_libraries(xrGame PRIVATE xrGameplay)
+    target_link_options(xrGame PRIVATE "/WHOLEARCHIVE:xrGameplay")
+else()
+    target_link_libraries(xrGame PRIVATE -Wl,--whole-archive xrGameplay -Wl,--no-whole-archive)
+endif()
+
 if (BUILD_SHARED_LIBS)
     install(TARGETS xrGame LIBRARY
         DESTINATION "${CMAKE_INSTALL_LIBDIR}"
@@ -2397,7 +2292,7 @@ endif()
 
 # net185 (R0): файлы xrGame/mp/** - со строгими флагами (src/CMakeLists.txt).
 get_target_property(XRGAME_SOURCES xrGame SOURCES)
-foreach(src IN LISTS XRGAME_SOURCES)
+foreach(src IN LISTS XRGAME_SOURCES XRGAMEPLAY_SOURCES) # net1253: и механизмы (mp/diag, mp/protocol)
     if (src MATCHES "^mp/.*\\.cpp$")
         set_source_files_properties(${src} PROPERTIES COMPILE_OPTIONS "${XRAY_MP_STRICT_OPTIONS}")
     endif()

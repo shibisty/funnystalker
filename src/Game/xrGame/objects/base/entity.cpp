@@ -5,6 +5,7 @@
 #include "StdAfx.h"
 #include "objects/base/player.h" // net1182: игрок без CActor
 #include "Entity.h"
+#include "objects/base/component.h" // net1237
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "Entity.h"
 #include "level/Level.h"
@@ -108,6 +109,8 @@ void CEntity::Die(IGameObject* who)
 {
     if (!AlreadyDie())
         set_death_time();
+    const bool first_death = !m_death_dispatched; // net1238: см. Entity.h
+    m_death_dispatched = true;
     set_ready_to_save();
     SetfHealth(-1.f);
 
@@ -118,6 +121,13 @@ void CEntity::Die(IGameObject* who)
     }
     else
         m_registered_member = false;
+
+    if (first_death) // net1237 (G2.16): смерть - событие компонентам (Lua on_death(obj, killer))
+    {
+        gameplay::component_event e{gameplay::component_event::death};
+        e.other = who;
+        component_event(e);
+    }
 }
 
 //обновление состояния
@@ -192,6 +202,7 @@ void CEntity::Load(LPCSTR section)
 bool CEntity::net_Spawn(CSE_Abstract* DC)
 {
     m_level_death_time = 0;
+    m_death_dispatched = false; // net1238
     m_game_death_time = 0;
     m_killer_id = ALife::_OBJECT_ID(-1);
 

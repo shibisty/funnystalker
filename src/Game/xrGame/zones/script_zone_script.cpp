@@ -11,6 +11,7 @@
 #include "script_zone.h"
 #include "smart_zone.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CScriptZone, CGameObject) // net1257
 void CScriptZone::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -22,6 +23,7 @@ void CScriptZone::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSmartZone, CGameObject) // net1257
 void CSmartZone::script_register(lua_State* luaState)
 {
     using namespace luabind;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/IRenderResettable.h"
 
@@ -28,7 +29,7 @@ class CPS_Instance;
 //
 // Не закрыто: массивы следов (IWallMarkArray) и динамический свет. И то и другое
 // стреляет только при использовании, а не каждый кадр, поэтому ждёт замера.
-class CRendererSwitchHolder : public IRenderResettable
+class XRGAMEPLAY_API CRendererSwitchHolder : public IRenderResettable
 {
     // Визуал заменяется НАПРЯМУЮ, минуя cNameVisual_set(): та при пустом имени
     // зовёт OnChangeVisual(), а `CPhysicsShellHolder` на визуал == 0 УДАЛЯЕТ

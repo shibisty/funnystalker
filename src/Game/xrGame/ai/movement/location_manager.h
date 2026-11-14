@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Game/xrAICore/Navigation/game_graph_space.h"
 
 class CGameObject;
 
-class CLocationManager
+class XRGAMEPLAY_API CLocationManager
 {
 private:
     GameGraph::TERRAIN_VECTOR m_vertex_types;

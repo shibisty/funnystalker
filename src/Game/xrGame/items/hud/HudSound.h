@@ -1,7 +1,8 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Engine/xrEngine/api/sound/Sound.h"
 
-struct HUD_SOUND_ITEM
+struct XRGAMEPLAY_API HUD_SOUND_ITEM
 {
     HUD_SOUND_ITEM() : m_activeSnd(NULL), m_b_exclusive(false) {}
     static void LoadSound(LPCSTR section, LPCSTR line, ref_sound& hud_snd, int type = sg_SourceType,
@@ -49,7 +50,7 @@ struct HUD_SOUND_ITEM
     bool operator==(LPCSTR alias) const { return 0 == xr_stricmp(m_alias.c_str(), alias); }
 };
 
-class HUD_SOUND_COLLECTION
+class XRGAMEPLAY_API HUD_SOUND_COLLECTION
 {
     //xr_vector<HUD_SOUND_ITEM> m_sound_items;
 
@@ -75,7 +76,7 @@ public:
 };
 
 //Alundaio:
-class HUD_SOUND_COLLECTION_LAYERED
+class XRGAMEPLAY_API HUD_SOUND_COLLECTION_LAYERED
 {
     xr_vector<HUD_SOUND_COLLECTION> m_sound_layered_items;
 

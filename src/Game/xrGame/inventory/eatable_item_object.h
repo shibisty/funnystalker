@@ -7,11 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "physic_item.h"
 #include "eatable_item.h"
 
-class CEatableItemObject : public CEatableItem, public CPhysicItem
+class XRGAMEPLAY_API CEatableItemObject : public CEatableItem, public CPhysicItem
 {
 public:
     CEatableItemObject();
@@ -38,6 +39,11 @@ public:
     virtual void OnH_A_Chield();
     virtual void UpdateCL();
     virtual void OnEvent(NET_Packet& P, u16 type);
+    // net1308 (G4.26): бутылка (была CBottleItem) - бьётся от удара/взрыва, если в секции есть break_particles/break_sound
+    bool m_breakable{};
+    shared_str m_sBreakParticles;
+    ref_sound sndBreaking;
+    void BreakToPieces();
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
     virtual void net_Import(NET_Packet& P); // import from server

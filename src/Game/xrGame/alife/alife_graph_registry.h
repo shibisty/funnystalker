@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "xrServer_Objects_ALife_All.h"
 #include "alife_level_registry.h"
@@ -14,7 +15,7 @@
 class CSE_ALifeCreatureActor;
 class CSE_ALifeInventoryItem;
 
-class CALifeGraphRegistry
+class XRGAMEPLAY_API CALifeGraphRegistry
 {
 public:
     typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject, std::less<ALife::_OBJECT_ID>, false>

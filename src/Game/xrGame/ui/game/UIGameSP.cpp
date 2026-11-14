@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "UIGameSP.h"
 #include "actor/Actor.h"
 #include "level/Level.h"
@@ -409,7 +410,7 @@ bool CChangeLevelWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     return inherited::OnKeyboardAction(dik, keyboard_action);
 }
 
-bool g_block_pause = false;
+extern XRGAMEPLAY_DATA bool g_block_pause; // net1246 (G1b.11): определение - ui/game/UIGameCustom.cpp (механизм)
 
 // Morrey: Не инициализировалась форма, поскольку виртуальная функция отличалась набором аргуметов
 void CChangeLevelWnd::Show(bool status)

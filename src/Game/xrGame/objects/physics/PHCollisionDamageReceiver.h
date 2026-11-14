@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/Physics/xrPhysics/icollisiondamagereceiver.h"
 
@@ -6,7 +7,7 @@ class CPhysicsShellHolder;
 // struct dContact;
 // struct SGameMtl;
 
-class CPHCollisionDamageReceiver : public ICollisionDamageReceiver
+class XRGAMEPLAY_API CPHCollisionDamageReceiver : public ICollisionDamageReceiver
 {
     typedef std::pair<u16, float> SControledBone;
     using DAMAGE_CONTROLED_BONES_V = xr_vector<SControledBone>;

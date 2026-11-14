@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CSpaceRestrictionBridge;
 class CSpaceRestrictor;
@@ -25,7 +26,7 @@ namespace SpaceRestrictionHolder
 typedef intrusive_ptr<CSpaceRestrictionBridge, RestrictionSpace::CTimeIntrusiveBase> CBaseRestrictionPtr;
 };
 
-class CSpaceRestrictionHolder
+class XRGAMEPLAY_API CSpaceRestrictionHolder
 {
 public:
     typedef xr_map<shared_str, CSpaceRestrictionBridge*> RESTRICTIONS;

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "RegistryFuncs.h"
 #include "ui/multiplayer/player_name_modifyer.h"
 
@@ -198,7 +199,7 @@ void WriteRegistry_BinaryValue(LPCSTR rKeyName, u8 const* buffer_src, u32 const 
 #endif
 }
 
-void GetPlayerName_FromRegistry(char* name, u32 const name_size)
+XRGAMEPLAY_API void GetPlayerName_FromRegistry(char* name, u32 const name_size)
 {
     string256 new_name{};
 
@@ -235,7 +236,7 @@ void GetPlayerName_FromRegistry(char* name, u32 const name_size)
     strncpy_s(name, name_size, new_name, player_name_max_length);
 }
 
-void WritePlayerName_ToRegistry(pstr name)
+XRGAMEPLAY_API void WritePlayerName_ToRegistry(pstr name)
 {
     if (xr_strlen(name) > player_name_max_length)
         name[player_name_max_length] = 0;

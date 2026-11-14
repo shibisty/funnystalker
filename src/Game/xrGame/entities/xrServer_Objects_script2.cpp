@@ -3,6 +3,7 @@
 #include "xrServer_Objects.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_PHSkeleton) // net1257
 void CSE_PHSkeleton::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -13,6 +14,7 @@ void CSE_PHSkeleton::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_AbstractVisual, CSE_Visual, CSE_Abstract) // net1257
 void CSE_AbstractVisual::script_register(lua_State* luaState)
 {
     using namespace luabind;

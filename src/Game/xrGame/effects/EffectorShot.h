@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "CameraEffector.h"
 #include "Engine/xrEngine/CameraManager.h"
@@ -11,7 +12,7 @@ class CEntityAlive; // net1211: без Actor.h
 
 struct IWeapon; // net1209
 
-class CWeaponShotEffector
+class XRGAMEPLAY_API CWeaponShotEffector
 {
 protected:
     CameraRecoil m_cam_recoil;
@@ -62,7 +63,7 @@ protected:
     void Relax();
 };
 
-class CCameraShotEffector : public CWeaponShotEffector, public CEffectorCam
+class XRGAMEPLAY_API CCameraShotEffector : public CWeaponShotEffector, public CEffectorCam
 {
 protected:
     CEntityAlive* m_pActor;

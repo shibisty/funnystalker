@@ -2,11 +2,16 @@
 
 #include "PhraseDialogDefs.h"
 
+class CGameObject;
+class CInventoryOwner;
+
 class CPhraseDialogManager
 {
 public:
     CPhraseDialogManager(void);
     virtual ~CPhraseDialogManager(void);
+    // net1250 (G1b.18): объект-собеседник за менеджером (актёр/торговец - сам объект, сталкер - владелец компонента)
+    virtual CGameObject* dialog_object() const;
 
     virtual void InitDialog(CPhraseDialogManager* dialog_partner, DIALOG_SHARED_PTR& phrase_dialog);
     virtual void AddDialog(DIALOG_SHARED_PTR& phrase_dialog);
@@ -38,3 +43,7 @@ protected:
     //список доступных диалогов
     DIALOG_VECTOR m_AvailableDialogs;
 };
+
+// net1250 (G1b.18): менеджер диалогов объекта (у сталкера - компонент); gameplay/dialogs/stalker_dialogs.cpp
+CPhraseDialogManager* phrase_dialog_manager(CGameObject* object);
+CPhraseDialogManager* phrase_dialog_manager(CInventoryOwner* owner);

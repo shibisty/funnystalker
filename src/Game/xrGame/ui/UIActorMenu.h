@@ -438,5 +438,5 @@ public:
     pcstr GetDebugType() override { return "CUIActorMenu"; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIDialogWnd);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CUIDialogWnd); // net1257: узел - в .cpp с script_register (домен)
 }; // class CUIActorMenu

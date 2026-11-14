@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 class CGameObject;
 
@@ -14,4 +15,4 @@ class CGameObject;
 //
 // Последовательность разобрана и выверена в `xrGameNpcSetVisual` (xrGame.cpp);
 // здесь она вынесена, чтобы у неё был один владелец на оба вызова.
-void rebind_after_visual_change(CGameObject* object);
+XRGAMEPLAY_API void rebind_after_visual_change(CGameObject* object);

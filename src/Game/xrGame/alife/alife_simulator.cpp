@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "alife_simulator.h"
 #include "xrServer_Objects_ALife.h"
 #include "ai/ai_space.h"
@@ -129,7 +130,7 @@ IReader const* CALifeSimulator::get_config(shared_str config) const
 
 namespace detail
 {
-bool object_exists_in_alife_registry(u32 id)
+XRGAMEPLAY_API bool object_exists_in_alife_registry(u32 id)
 {
     if (ai().get_alife())
     {

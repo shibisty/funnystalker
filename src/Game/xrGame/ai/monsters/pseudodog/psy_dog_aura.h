@@ -24,19 +24,19 @@ public:
     void switch_off();
 };
 
-class CPsyDog;
+class CGenericMonster;
 class CActor;
 
 class CPsyDogAura : public CPPEffectorCustomController<CPPEffectorPsyDogAura>
 {
-    CPsyDog* m_object;
+    CGenericMonster* m_object;
     CActor* m_actor;
 
     u32 m_time_actor_saw_phantom;
     u32 m_time_phantom_saw_actor;
 
 public:
-    CPsyDogAura(CPsyDog* dog) : m_object(dog) {}
+    CPsyDogAura(CGenericMonster* dog) : m_object(dog) {}
     void reinit();
     void on_death();
     void update_schedule();

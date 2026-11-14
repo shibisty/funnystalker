@@ -1,11 +1,12 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #include "HudSound.h"
 
 float psHUDSoundVolume = 1.0f;
 float psHUDStepSoundVolume = 1.0f;
 
-void InitHudSoundSettings()
+XRGAMEPLAY_API void InitHudSoundSettings()
 {
     psHUDSoundVolume = pSettings->read_if_exists<float>("hud_sound", "hud_sound_vol_k", 1.0f);
     psHUDStepSoundVolume = pSettings->read_if_exists<float>("hud_sound", "hud_step_sound_vol_k", 1.0f);

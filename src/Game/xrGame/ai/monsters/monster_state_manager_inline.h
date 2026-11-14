@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object\
@@ -11,7 +12,7 @@ void CMonsterStateManagerAbstract::reinit() { inherited::reinit(); }
 
 namespace detail
 { // helper function implemented in file alife_simulator.cpp
-bool object_exists_in_alife_registry(u32 id);
+XRGAMEPLAY_API bool object_exists_in_alife_registry(u32 id);
 } // namespace detail
 
 TEMPLATE_SPECIALIZATION

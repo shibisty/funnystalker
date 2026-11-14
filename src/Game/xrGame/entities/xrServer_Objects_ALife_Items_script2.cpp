@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemPDA, CSE_ALifeItem) // net1257
 void CSE_ALifeItemPDA::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -21,6 +22,7 @@ void CSE_ALifeItemPDA::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemDocument, CSE_ALifeItem) // net1257
 void CSE_ALifeItemDocument::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -31,6 +33,7 @@ void CSE_ALifeItemDocument::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemGrenade, CSE_ALifeItem) // net1257
 void CSE_ALifeItemGrenade::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -41,6 +44,7 @@ void CSE_ALifeItemGrenade::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemExplosive, CSE_ALifeItem) // net1257
 void CSE_ALifeItemExplosive::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -51,6 +55,7 @@ void CSE_ALifeItemExplosive::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemBolt, CSE_ALifeItem) // net1257
 void CSE_ALifeItemBolt::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -61,6 +66,7 @@ void CSE_ALifeItemBolt::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemCustomOutfit, CSE_ALifeItem) // net1257
 void CSE_ALifeItemCustomOutfit::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -71,6 +77,7 @@ void CSE_ALifeItemCustomOutfit::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemHelmet, CSE_ALifeItem) // net1257
 void CSE_ALifeItemHelmet::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -81,6 +88,7 @@ void CSE_ALifeItemHelmet::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemWeaponMagazined, CSE_ALifeItemWeapon) // net1257
 void CSE_ALifeItemWeaponMagazined::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -92,6 +100,7 @@ void CSE_ALifeItemWeaponMagazined::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeItemWeaponMagazinedWGL, CSE_ALifeItemWeaponMagazined) // net1257
 void CSE_ALifeItemWeaponMagazinedWGL::script_register(lua_State* luaState)
 {
     using namespace luabind;

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "sound_player.h"
 
@@ -50,7 +51,7 @@ public:
     const SOUND_COLLECTION_PAIR& object(const CSoundCollectionParams& params);
 };
 
-extern CSoundCollectionStorage* g_sound_collection_storage;
+extern XRGAMEPLAY_DATA CSoundCollectionStorage* g_sound_collection_storage;
 
 IC CSoundCollectionStorage& sound_collection_storage();
 

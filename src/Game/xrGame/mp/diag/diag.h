@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 // net194 (R6, doc/refactor_mp.md §3-4): диагностика сетевой игры.
 //
 // Переписи (счётчики, которые раз в секунду печатают, что происходит) по
@@ -114,11 +115,11 @@ struct Parsed
 
 #if XR_DIAG
 // Включён ли канал (ключ -mp_diag разбирается один раз на процесс).
-[[nodiscard]] bool enabled(Channel c);
+[[nodiscard]] XRGAMEPLAY_API bool enabled(Channel c); // net1257
 
 // Строка переписи: "~ diag.<канал>: <текст>". Печатает и при выключенном
 // канале - проверка enabled() на стороне вызова (счётчики тоже не нужны).
-void log(Channel c, pcstr format, ...);
+XRGAMEPLAY_API void log(Channel c, pcstr format, ...);
 #else // net750: Release и Master Gold - переписи не компилируются
 [[nodiscard]] constexpr bool enabled(Channel) noexcept { return false; }
 inline void log(Channel, pcstr, ...) {}

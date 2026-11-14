@@ -132,6 +132,7 @@ void CUIActorMenu::CurModeToScript()
 template<class T>
 class enum_dummy {};
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CUIActorMenu, CUIDialogWnd) // net1257
 void CUIActorMenu::script_register(lua_State* luaState)
 {
     using namespace luabind;

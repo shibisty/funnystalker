@@ -18,10 +18,10 @@
 #include "Game/xrAICore/Navigation/level_graph.h"
 #include "Core/xrCore/net/NET_Messages.h"
 
+#include "alife_online_prefetch.h" // net918 (RS2); net1254: не только DEBUG - прогрев зовётся во всех сборках
+#include "xrServer_Objects_ALife_Monsters.h"
 #ifdef DEBUG
 #include "level/Level.h"
-#include "alife_online_prefetch.h" // net918 (RS2)
-#include "xrServer_Objects_ALife_Monsters.h"
 #endif // DEBUG
 
 using namespace ALife;

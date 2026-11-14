@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "UIGameCustom.h"
 #include "level/Level.h"
 #include "Engine/UI/xrUI/Static/UIStatic.h"
@@ -177,3 +178,20 @@ const xr_vector<MPWeatherDesc>& CMapListHelper::GetGameWeathers()
         Load();
     return m_weathers;
 }
+
+XRGAMEPLAY_DATA bool g_b_ClearGameCaptions = false; // net1244 (G1b.8): флаг сети уровня (Level_network) - очистить подписи; из UIGameCustom_windows.cpp
+XRGAMEPLAY_DATA bool g_block_pause = false; // net1246 (G1b.11): блок паузы (читает ввод уровня) - из UIGameSP.cpp
+
+// net1249 (G1b.17): методы CUIGameCustom с телами в домене - через ui_game_custom_hooks
+StaticDrawableWrapper* CUIGameCustom::AddCustomStatic(const char* id, bool singleInstance, float ttlDefault) { return (this->*ui_game_custom_hooks.AddCustomStatic)(id, singleInstance, ttlDefault); }
+void CUIGameCustom::CommonMessageOut(const char* text) { (this->*ui_game_custom_hooks.CommonMessageOut)(text); }
+void CUIGameCustom::OnConnected() { (this->*ui_game_custom_hooks.OnConnected)(); }
+
+// net1249 (G1b.17): верхний получатель ввода держателя диалогов - из ui/UIDialogHolder.cpp (без домена)
+CUIDialogWnd* CDialogHolder::TopInputReceiver()
+{
+    if (!m_input_receivers.empty())
+        return m_input_receivers.back().m_item;
+    return NULL;
+};
+XRGAMEPLAY_DATA ui_game_custom_hooks_t ui_game_custom_hooks{}; // net1249 (G1b.17): экземпляр таблицы

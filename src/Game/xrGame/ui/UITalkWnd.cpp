@@ -69,8 +69,8 @@ void CUITalkWnd::InitTalkDialog()
     m_pOurInvOwner = smart_cast<CInventoryOwner*>(m_pActor);
     m_pOthersInvOwner = m_pActor->GetTalkPartner();
 
-    m_pOurDialogManager = smart_cast<CPhraseDialogManager*>(m_pOurInvOwner);
-    m_pOthersDialogManager = smart_cast<CPhraseDialogManager*>(m_pOthersInvOwner);
+    m_pOurDialogManager = phrase_dialog_manager(m_pOurInvOwner); // net1250 (G1b.18): у сталкера - компонент
+    m_pOthersDialogManager = phrase_dialog_manager(m_pOthersInvOwner);
 
     //имена собеседников
     UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());

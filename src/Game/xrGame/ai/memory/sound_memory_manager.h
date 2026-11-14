@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "memory_space.h"
 
@@ -24,7 +25,7 @@ enum ESoundTypes : u32;
 class CCustomMonster;
 class CAI_Stalker;
 
-class CSoundMemoryManager
+class XRGAMEPLAY_API CSoundMemoryManager
 {
 public:
     typedef MemorySpace::CSoundObject CSoundObject;

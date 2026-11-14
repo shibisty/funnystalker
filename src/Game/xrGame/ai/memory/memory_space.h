@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #include "ai_sounds.h"
 #include "xrServer_Space.h"
@@ -186,7 +187,7 @@ struct CSoundObject : public CMemoryObject<CGameObject>
     IC int sound_type() const { return (int(m_sound_type)); }
 };
 
-struct CMemoryInfo : public CVisibleObject
+struct XRGAMEPLAY_API CMemoryInfo : public CVisibleObject
 {
     bool m_visual_info;
     bool m_sound_info;

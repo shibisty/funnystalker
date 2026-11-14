@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 // ai_trace: a decision trace for refactoring AI, written to its own file.
 //
@@ -17,8 +18,8 @@ namespace ai_trace
 {
 // Console-controlled. Read it before formatting anything: when tracing is off
 // this is the only cost.
-bool enabled();
-void set_enabled(bool on);
+XRGAMEPLAY_API bool enabled();
+XRGAMEPLAY_API void set_enabled(bool on);
 
 // One decision. 'what' names the decision site (a string literal), the rest is
 // free-form and is what gets diffed.

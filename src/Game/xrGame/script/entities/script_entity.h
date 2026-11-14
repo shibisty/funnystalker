@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "script_entity_space.h"
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 #include "Core/xrCore/common/xr_deque.h"
@@ -20,7 +21,7 @@ class CCustomMonster;
 
 using namespace ScriptEntity;
 
-class CScriptEntity
+class XRGAMEPLAY_API CScriptEntity
 {
 public:
     struct CSavedSound

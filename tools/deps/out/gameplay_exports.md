@@ -1,0 +1,339 @@
+# G1b: что домен берёт из механизмов (экспорт будущей xrGameplay.dll)
+
+Символов механизма, нужных домену: **2418**; классов/пространств имён: **345**; данных (глобалы, статические члены): 15; vtable: 0.
+
+
+## По классам (больше всего символов)
+
+- `<free>` - 107 симв., доменных объектов 83
+- `CGameObject` - 84 симв., доменных объектов 236
+- `CBaseMonster` - 83 симв., доменных объектов 37
+- `CPhysicsShellHolder` - 60 симв., доменных объектов 95
+- `CInventoryItem` - 58 симв., доменных объектов 104
+- `CCustomMonster` - 56 симв., доменных объектов 21
+- `CInventoryOwner` - 55 симв., доменных объектов 52
+- `CEntityAlive` - 52 симв., доменных объектов 22
+- `game_sv_GameState` - 44 симв., доменных объектов 3
+- `CPHMovementControl` - 39 симв., доменных объектов 33
+- `CInventory` - 36 симв., доменных объектов 52
+- `CSE_ALifeOnlineOfflineGroup` - 34 симв., доменных объектов 2
+- `CInventoryItemObject` - 32 симв., доменных объектов 59
+- `CScriptEntity` - 32 симв., доменных объектов 23
+- `CEatableItemObject` - 31 симв., доменных объектов 4
+- `CSE_ALifeMonsterAbstract` - 30 симв., доменных объектов 4
+- `CControlAnimationBase` - 27 симв., доменных объектов 33
+- `CSE_ALifeHumanAbstract` - 25 симв., доменных объектов 2
+- `CEntityCondition` - 23 симв., доменных объектов 10
+- `CHudItem` - 22 симв., доменных объектов 47
+- `CEntity` - 21 симв., доменных объектов 30
+- `CHudItemObject` - 20 симв., доменных объектов 46
+- `stalker_movement_manager_smart_cover` - 20 симв., доменных объектов 2
+- `CSE_ALifeCreatureAbstract` - 20 симв., доменных объектов 6
+- `CAI_Stalker` - 19 симв., доменных объектов 8
+- `CSE_ALifeAnomalousZone` - 19 симв., доменных объектов 3
+- `CSE_Abstract` - 18 симв., доменных объектов 15
+- `CControlManagerCustom` - 17 симв., доменных объектов 19
+- `CSE_ALifeSmartZone` - 17 симв., доменных объектов 2
+- `CLevel` - 16 симв., доменных объектов 28
+- `CALifeSimulatorBase` - 16 симв., доменных объектов 38
+- `CControl_Manager` - 16 симв., доменных объектов 9
+- `CSE_ALifeCreatureActor` - 16 симв., доменных объектов 2
+- `CMovementManager` - 15 симв., доменных объектов 6
+- `CTelekinesis` - 15 симв., доменных объектов 6
+- `CSE_ALifeItemWeapon` - 15 симв., доменных объектов 4
+- `CSE_ALifeDynamicObject` - 15 симв., доменных объектов 11
+- `CSE_ALifeGroupAbstract` - 15 симв., доменных объектов 3
+- `CSE_ALifeTrader` - 15 симв., доменных объектов 2
+- `CSE_ALifeObject` - 15 симв., доменных объектов 11
+- `game_cl_GameState` - 14 симв., доменных объектов 2
+- `CMonsterSquad` - 14 симв., доменных объектов 18
+- `CMonsterHome` - 14 симв., доменных объектов 17
+- `CTelekineticObject` - 14 симв., доменных объектов 4
+- `CSE_ALifeCar` - 13 симв., доменных объектов 2
+- `CCharacterPhysicsSupport` - 12 симв., доменных объектов 5
+- `CPhysicItem` - 12 симв., доменных объектов 38
+- `CRestrictedObject` - 12 симв., доменных объектов 23
+- `inventory::upgrade::Manager` - 12 симв., доменных объектов 6
+- `CSE_ALifeItem` - 12 симв., доменных объектов 3
+- `CSE_ALifeObjectHangingLamp` - 12 симв., доменных объектов 2
+- `CCharacterInfo` - 11 симв., доменных объектов 9
+- `CEatableItem` - 11 симв., доменных объектов 6
+- `CMonsterEnemyManager` - 11 симв., доменных объектов 19
+- `CControlPathBuilder` - 11 симв., доменных объектов 19
+- `CPHSkeleton` - 11 симв., доменных объектов 6
+- `game_GameState` - 11 симв., доменных объектов 4
+- `CSE_ALifeMonsterBase` - 11 симв., доменных объектов 3
+- `CSE_ALifeObjectClimable` - 11 симв., доменных объектов 2
+- `CSE_ALifeObjectPhysic` - 11 симв., доменных объектов 2
+- `CSE_ALifeMonsterRat` - 11 симв., доменных объектов 2
+- `CSE_ALifeHelicopter` - 11 симв., доменных объектов 2
+- `vision_client` - 10 симв., доменных объектов 4
+- `CPHDestroyable` - 10 симв., доменных объектов 4
+- `CALifeUpdateManager` - 10 симв., доменных объектов 3
+- `CSE_ALifeItemBolt` - 10 симв., доменных объектов 2
+- `player_hud` - 9 симв., доменных объектов 7
+- `CParticlesObject` - 9 симв., доменных объектов 19
+- `CAttachableItem` - 9 симв., доменных объектов 66
+- `CObjectHandler` - 9 симв., доменных объектов 5
+- `fx` - 9 симв., доменных объектов 3
+- `CHARACTER_COMMUNITY` - 9 симв., доменных объектов 14
+- `CScriptObject` - 9 симв., доменных объектов 3
+- `CSE_ALifeTraderAbstract` - 9 симв., доменных объектов 7
+- `xrTime` - 9 симв., доменных объектов 1
+- `CSE_ALifeObjectBreakable` - 9 симв., доменных объектов 2
+- `CSE_ALifeItemAmmo` - 9 симв., доменных объектов 2
+- `CSE_ALifeItemCustomOutfit` - 9 симв., доменных объектов 2
+- `CSE_AbstractVisual` - 9 симв., доменных объектов 1
+- `CAttachmentOwner` - 8 симв., доменных объектов 23
+- `I::3U?$_flags` - 8 симв., доменных объектов 23
+- `CWeaponShotEffector` - 8 симв., доменных объектов 3
+- `CSE_ALifeTorridZone` - 8 симв., доменных объектов 2
+- `CSE_ALifeItemGrenade` - 8 симв., доменных объектов 2
+- `CSE_ALifeItemTorch` - 8 симв., доменных объектов 2
+- `CSE_ALifeCreaturePhantom` - 8 симв., доменных объектов 2
+- `CSE_ALifeZoneVisual` - 8 симв., доменных объектов 2
+- `CSE_ALifeItemDetector` - 8 симв., доменных объектов 2
+- `CSE_ALifeObjectProjector` - 8 симв., доменных объектов 2
+- `CSE_ALifeCreatureCrow` - 8 симв., доменных объектов 2
+- `CSE_ALifeItemArtefact` - 8 симв., доменных объектов 2
+- `CSE_ALifeHumanStalker` - 8 симв., доменных объектов 2
+- `CSE_ALifeItemHelmet` - 8 симв., доменных объектов 1
+- `CParticlesPlayer` - 7 симв., доменных объектов 15
+- `CControlPathBuilderBase` - 7 симв., доменных объектов 17
+- `CFunctionGraph` - 7 симв., доменных объектов 2
+- `HUD_SOUND_COLLECTION` - 7 симв., доменных объектов 17
+- `CHARACTER_RANK` - 7 симв., доменных объектов 6
+- `smart_cover::object` - 7 симв., доменных объектов 3
+- `CSE_ALifeCustomZone` - 7 симв., доменных объектов 2
+- `CSE_ALifePsyDogPhantom` - 7 симв., доменных объектов 2
+- `CSE_ALifeItemExplosive` - 7 симв., доменных объектов 2
+- `CSE_ALifeTeamBaseZone` - 7 симв., доменных объектов 2
+- `CSE_ALifeItemWeaponMagazinedWGL` - 7 симв., доменных объектов 2
+- `CSE_ALifeItemWeaponShotGun` - 7 симв., доменных объектов 2
+- `CSE_ALifeItemWeaponMagazined` - 7 симв., доменных объектов 2
+- `doors::manager` - 7 симв., доменных объектов 1
+- `CSE_ALifeItemWeaponAutoShotGun` - 7 симв., доменных объектов 1
+- `CSE_ALifeMonsterZombie` - 7 симв., доменных объектов 1
+- `CSE_ALifeMountedWeapon` - 7 симв., доменных объектов 1
+- `CDamageManager` - 6 симв., доменных объектов 25
+- `CStepManager` - 6 симв., доменных объектов 4
+- `SHit` - 6 симв., доменных объектов 19
+- `CSoundPlayer` - 6 симв., доменных объектов 26
+- `stalker_movement_params` - 6 симв., доменных объектов 4
+- `CControlMovementBase` - 6 симв., доменных объектов 16
+- `CControlDirection` - 6 симв., доменных объектов 19
+- `CDamagableItem` - 6 симв., доменных объектов 3
+- `CControlDirectionBase` - 6 симв., доменных объектов 3
+- `CSE_ALifeSchedulable` - 6 симв., доменных объектов 8
+- `CSE_ALifeItemDocument` - 6 симв., доменных объектов 2
+- `CSE_ALifeItemPDA` - 6 симв., доменных объектов 2
+- `CSpecificCharacter` - 6 симв., доменных объектов 8
+- `CEnergyHolder` - 6 симв., доменных объектов 1
+- `CEnemyManager` - 6 симв., доменных объектов 1
+- `CWound` - 5 симв., доменных объектов 1
+- `SBoneProtections` - 5 симв., доменных объектов 2
+- `CMonsterSquadManager` - 5 симв., доменных объектов 21
+- `CAgentMemberManager` - 5 симв., доменных объектов 2
+- `CMemoryManager` - 5 симв., доменных объектов 4
+- `CVisualMemoryManager` - 5 симв., доменных объектов 8
+- `CPatrolPathManager` - 5 симв., доменных объектов 3
+- `CControlAnimation` - 5 симв., доменных объектов 3
+- `bonesManipulation` - 5 симв., доменных объектов 3
+- `fire_world` - 5 симв., доменных объектов 4
+- `CZoneEffector` - 5 симв., доменных объектов 1
+- `CSE_ALifeSpaceRestrictor` - 5 симв., доменных объектов 7
+- `CSE_ALifeInventoryItem` - 5 симв., доменных объектов 3
+- `CCameraFixedLook` - 4 симв., доменных объектов 1
+- `SndShockEffector` - 4 симв., доменных объектов 2
+- `CCameraLook` - 4 симв., доменных объектов 2
+- `game_PlayerState` - 4 симв., доменных объектов 6
+- `YAXPEAUIPlayer` - 4 симв., доменных объектов 6
+- `CAnimatorCamEffector` - 4 симв., доменных объектов 2
+- `CStalkerAnimationManager` - 4 симв., доменных объектов 2
+- `CLevelDebug` - 4 симв., доменных объектов 19
+- `ai_dbg` - 4 симв., доменных объектов 3
+- `CMonsterHitMemory` - 4 симв., доменных объектов 16
+- `CSavedGameWrapper` - 4 симв., доменных объектов 3
+- `HUD_SOUND_COLLECTION_LAYERED` - 4 симв., доменных объектов 2
+
+## Данные (138) - нужен XRGAMEPLAY_DATA на объявлениях
+
+- `3PEAUCScriptPropertiesListHelper::g_property_list_helper`
+- `3PEAVCAI_Space::g_ai_space`
+- `3PEAVCActor::g_actor`
+- `3PEAVCMonsterSquadManager::g_monster_squad`
+- `3PEAVCObjectFactory::g_object_factory`
+- `3PEAVCSoundCollectionStorage::g_sound_collection_storage`
+- `3PEAVCStalkerAnimationDataStorage::g_stalker_animation_data_storage`
+- `3PEAVCStalkerVelocityHolder::g_stalker_velocity_holder`
+- `3PEAVplayer_hud::g_player_hud`
+- `3Uhit_animation_global_params::ghit_anims_params`
+- `3Uinventory_owner_hooks_t::inventory_owner_hooks`
+- `3Uobject_factory_hooks_t::object_factory_hooks`
+- `3Uspace_restrictor_hooks_t::space_restrictor_hooks`
+- `3Ustalker_alife_hooks_t::stalker_alife_hooks`
+- `3Ustalker_debug_hooks_t::stalker_debug_hooks`
+- `3Uui_game_custom_hooks_t::ui_game_custom_hooks`
+- `3VCRandom32::Random32`
+- `3W4ESingleGameDifficulty::g_SingleGameDifficulty`
+- `CAttachableItem::m_dbgItem`
+- `CCameraLook2::m_cam_offset`
+- `CDB::3P6AXPEAVTRI::ContactShotMark`
+- `CGameObject::render_shift`
+- `CObjectItemScript::s_cpp_bases_only`
+- `E::3U?$_flags::g_sv_available_traffic_optimization_level`
+- `E::3U?$_flags::g_sv_traffic_optimization_level`
+- `I::3U?$_flags::dbg_net_Draw_Flags`
+- `I::3U?$_flags::dbg_track_obj_flags`
+- `I::3U?$_flags::g_mt_config`
+- `I::3U?$_flags::g_uCommonFlags`
+- `I::3U?$_flags::ph_dbg_draw_mask`
+- `I::3U?$_flags::ph_dbg_draw_mask1`
+- `I::3U?$_flags::psAI_Flags`
+- `I::3U?$_flags::psActorFlags`
+- `INV_STATE_BLOCK_ALL`
+- `INV_STATE_CAR`
+- `INV_STATE_LADDER`
+- `M::3U?$_vector3::zero_vel`
+- `M::U?$_vector3::3PAV?$vector::g_hit`
+- `Vshared_str::U?$pair::3V?$vector::spawn_story_ids`
+- `Vshared_str::U?$pair::3V?$vector::story_ids`
+- `air_resistance_epsilon`
+- `alife_registries::hooks`
+- `b_death_anim_velocity`
+- `binder_player::hooks`
+- `dbg_draw_animation_movement_controller`
+- `dbg_draw_character_binds`
+- `dbg_draw_character_bones`
+- `dbg_draw_character_physics`
+- `dbg_draw_character_physics_pones`
+- `dbg_draw_ragdoll_spawn`
+- `dbg_imotion_collide_debug`
+- `dbg_imotion_draw_skeleton`
+- `dbg_imotion_draw_velocity`
+- `dbg_imotion_draw_velocity_scale`
+- `dbg_moving_bones_snd_player`
+- `dbg_stalker_death_anim`
+- `dbg_text_height_scale`
+- `dbg_vel_collid_damage_to_display`
+- `death_anim_debug`
+- `debug_character_material_load`
+- `debug_step_info`
+- `debug_step_info_load`
+- `eatable_item_net::hooks`
+- `entity_relations::hooks`
+- `fire_world::fire_world_enable`
+- `fx::fx_blood_drops`
+- `fx::fx_impact_particles`
+- `g_AI_inactive_time`
+- `g_Dump_Update_Read`
+- `g_Dump_Update_Write`
+- `g_SV_Disable_Auth_Check`
+- `g_actor_imports`
+- `g_actor_interp_frames`
+- `g_actor_snap_frames`
+- `g_ai_aim_max_angle`
+- `g_ai_aim_min_angle`
+- `g_ai_aim_min_speed`
+- `g_ai_aim_use_smooth_aim`
+- `g_ai_dbg_sight`
+- `g_ai_stalker_remote`
+- `g_ai_use_old_vision`
+- `g_aim_predict_time`
+- `g_alife_freecam`
+- `g_alife_on_object_unregister`
+- `g_alife_online_update`
+- `g_alife_online_update_dirty`
+- `g_auto_ammo_unload`
+- `g_bDebugNode`
+- `g_bDisableAllInput`
+- `g_bDrawBulletHit`
+- `g_b_ClearGameCaptions`
+- `g_block_pause`
+- `g_bullet_time_factor`
+- `g_cam_bob`
+- `g_cam_bob_height`
+- `g_cam_bob_kick`
+- `g_cam_bob_roll`
+- `g_cam_bob_smooth`
+- `g_cl_lvInterp`
+- `g_debug_doors`
+- `g_dwDebugNodeDest`
+- `g_dwDebugNodeSource`
+- `g_dwEventDelay`
+- `g_fTimeFactor`
+- `g_hud_bob`
+- `g_hud_fast_switch`
+- `g_hud_precache`
+- `g_hud_reload_speed`
+- `g_hud_switch_speed`
+- `g_last_saved_game`
+- `g_normalize_mouse_sens`
+- `g_normalize_upgrade_mouse_sens`
+- `g_qwStartGameTime`
+- `g_res_prefetch_ahead`
+- `g_smart_cover_animation_speed_factor`
+- `g_smart_cover_factor`
+- `g_snd_defer`
+- `g_sv_Client_Reconnect_Time`
+- `g_sv_dwMaxClientPing`
+- `g_sv_ignore_version_mismatch`
+- `g_sv_write_updates_bin`
+- `g_upgrades_log`
+- `g_wpn_state_events`
+- `inventory_ui::hooks`
+- `lag_simmulator_max_ping`
+- `lag_simmulator_min_ping`
+- `level_game::hooks`
+- `mp::diag::census::hooks`
+- `psLUA_GCSTEP`
+- `psLUA_GCTIMEOUT`
+- `ps_lua_gc_method`
+- `ps_sdk_spawn_budget`
+- `s_dbg_trace_obj_name`
+- `stalker_talk::hooks`
+- `std::G::3U?$atomic::g_alife_actor_handed`
+- `std::G::3U?$atomic::g_alife_actor_restore`
+- `tune_hit_anims`
+- `world_sound_net::hooks`
+
+## Не размечены автоматически (38): пространства имён, свободные функции, шаблоны
+
+- `CDB` (0 определений)
+- `E` (0 определений)
+- `I` (0 определений)
+- `M` (0 определений)
+- `MemorySpace` (0 определений)
+- `Vshared_str` (0 определений)
+- `YAIIMMMMIIIIIIIIPEAVCEntity` (0 определений)
+- `YAPEAUIPlayer` (0 определений)
+- `YAPEAVCActor` (0 определений)
+- `YAPEAVCBlend` (0 определений)
+- `YAPEAVCEntityAlive` (0 определений)
+- `YAPEAVCMainMenu` (0 определений)
+- `YAPEAVCSE_Abstract` (0 определений)
+- `YAPEAVCUIGameCustom` (0 определений)
+- `YAPEAVmoving_bones_snd_player` (0 определений)
+- `YAPEBDW4EGameIDs` (0 определений)
+- `YAXAEBUFmatrix` (0 определений)
+- `YAXPEAUIPlayer` (0 определений)
+- `YAXPEAVCEntityAlive` (0 определений)
+- `YAXPEAVCGameObject` (0 определений)
+- `YAXPEAVIGameObject` (0 определений)
+- `ai_dbg` (0 определений)
+- `ai_trace` (0 определений)
+- `alife_registries` (0 определений)
+- `binder_player` (0 определений)
+- `debug` (0 определений)
+- `detail` (0 определений)
+- `doors` (0 определений)
+- `eatable_item_net` (0 определений)
+- `entity_relations` (0 определений)
+- `fire_world` (0 определений)
+- `fx` (0 определений)
+- `inventory` (0 определений)
+- `inventory_ui` (0 определений)
+- `level_game` (0 определений)
+- `smart_cover` (0 определений)
+- `stalker_talk` (0 определений)
+- `world_sound_net` (0 определений)

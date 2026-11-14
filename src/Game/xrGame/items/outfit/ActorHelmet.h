@@ -1,8 +1,11 @@
 #pragma once
 
 #include "inventory/inventory_item_object.h"
+#include "Game/xrGame/items/outfit/outfit_data.h" // net1283
 
 struct SBoneProtections;
+class CHelmet;
+namespace gameplay { class helmet_component; float* helmet_float(CHelmet&, pcstr); } // net1270
 
 class CHelmet : public CInventoryItemObject
 {
@@ -32,15 +35,11 @@ public:
 
     float HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type);
 
-    float m_fPowerLoss;
-    float m_hearing_protection{}; // net221: защита слуха 0..1 (hearing_protection)
-    float m_fHealthRestoreSpeed;
-    float m_fRadiationRestoreSpeed;
-    float m_fSatietyRestoreSpeed;
-    float m_fPowerRestoreSpeed;
-    float m_fBleedingRestoreSpeed;
+    // net1283 (G4.13): потеря выносливости, защита слуха, восстановления, дальность показа врагов - gameplay::helmet_data
+    // (m_hlm->...): своя копия или данные компонента `helmet` после CHelmet::add_own_components
+    gameplay::helmet_data m_hlm_unbound;
+    gameplay::helmet_data* m_hlm{&m_hlm_unbound};
 
-    float m_fShowNearestEnemiesDistance;
 
     void ReloadBonesProtection();
     void AddBonesProtection(LPCSTR bones_section);
@@ -52,6 +51,15 @@ protected:
 protected:
     virtual bool install_upgrade_impl(LPCSTR section, bool test);
 
+public:
+    // net1270 (G4.5): компонент `helmet` (helmet_component.h) - фасад; поля helmet.* блюпринта поверх секции
+    void add_own_components(gameplay::component_list& list) override;
+    friend class gameplay::helmet_component;
+    friend float* gameplay::helmet_float(CHelmet&, pcstr);
+
+protected:
+    void apply_helmet_blueprint();
+
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

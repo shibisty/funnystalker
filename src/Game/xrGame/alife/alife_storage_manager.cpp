@@ -7,7 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "alife_storage_manager.h"
+#include "player_profile_hooks.h" // net1276 (GS1)
 #include "alife_host_notify.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
@@ -16,6 +18,7 @@
 #include "alife_graph_registry.h"
 #include "alife_group_registry.h"
 #include "alife_registry_container.h"
+#include "xrServer_Objects_ALife_Monsters.h" // net1279
 #include "server/xrServer.h"
 #include "level/Level.h"
 #include "saved_game_wrapper.h"
@@ -28,7 +31,7 @@
 
 using namespace ALife;
 
-extern string_path g_last_saved_game;
+extern XRGAMEPLAY_DATA string_path g_last_saved_game;
 
 namespace
 {
@@ -118,7 +121,16 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         header().save(stream);
         time_manager().save(stream);
         spawns().save(stream);
+        cse_save_writing = true; // net1279 (GS4): объекты мира - без свойств (SPAWN_VERSION_SAVE)
+        // net1282 (GS6): предметы игрока - только в профиле (его пишет домен через player_profile_hooks)
+        objects().m_skip_children_of =
+            player_profile_hooks::hooks.saved && player_profile_hooks::hooks.writes_profile_of && graph().actor() &&
+                player_profile_hooks::hooks.writes_profile_of(graph().actor()->ID) ?
+            graph().actor()->ID :
+            ALife::INVALID_OBJECT_ID;
         objects().save(stream);
+        objects().m_skip_children_of = ALife::INVALID_OBJECT_ID;
+        cse_save_writing = false;
         registry().save(stream);
 
         const u8* src = static_cast<const u8*>(stream.pointer());
@@ -161,8 +173,55 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         funct2((pcstr)m_save_name);
     //-Alundaio
 
+    if (player_profile_hooks::hooks.saved) // net1276 (GS1): профиль игрока - отдельным файлом
+        player_profile_hooks::hooks.saved(m_save_name);
+
     if (!update_name)
         xr_strcpy(m_save_name, saveBackup);
+}
+
+// net1279 (GS4): свойства объектов мира - не из сейва: из объекта реестра спавна той же секции (данные уровня), иначе из
+// нового объекта секции (конфиг). Старые сейвы (SPAWN_VERSION) их ещё несут - перекрываются так же
+void CALifeStorageManager::restore_spawn_properties()
+{
+    CTimer t;
+    t.Start();
+    u32 from_spawn = 0, from_section = 0;
+    u32 old_differs = 0; // net1282 (GS6): старый сейв нёс свойство, отличное от all.spawn/секции
+    for (auto& [id, object] : objects().objects())
+    {
+        // net1280: у всех объектов из all.spawn - custom_data и свойства класса оттуда; созданным в игре свойства уже
+        // дал конструктор по секции (сейв 129 их не перезаписывает) - новый объект секции нужен только для старых сейвов
+        const CSE_Abstract* source = nullptr;
+        CSE_Abstract* fresh = nullptr;
+        if (object->m_tSpawnID != ALife::_SPAWN_ID(-1))
+            if (const auto* vertex = spawns().spawns().vertex(object->m_tSpawnID))
+                if (!xr_strcmp(vertex->data()->object().s_name, object->s_name))
+                    source = &vertex->data()->object();
+        if (source)
+            ++from_spawn;
+        else
+        {
+            if (!object->has_spawn_properties() || object->m_wVersion >= SPAWN_VERSION_SAVE)
+                continue;
+            fresh = F_entity_Create(object->s_name.c_str());
+            source = fresh;
+            ++from_section;
+        }
+        if (source && object->m_wVersion < SPAWN_VERSION_SAVE && source->m_ini_string != object->m_ini_string)
+        {
+            if (old_differs < 5)
+                Msg("~ net1282 save: [%s] '%s' - custom_data in the save differs from %s, replaced", object->name_replace(),
+                    object->s_name.c_str(), fresh ? "section" : "all.spawn");
+            ++old_differs;
+        }
+        if (source)
+            object->copy_spawn_properties(*source);
+        if (fresh)
+            F_entity_Destroy(fresh);
+    }
+    Msg("* net1279 save: spawn properties restored - %u from all.spawn, %u from sections, %u old differed (%.1f ms)",
+        from_spawn, from_section, old_differs, t.GetElapsed_sec() * 1000.f);
 }
 
 void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR file_name)
@@ -179,6 +238,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     spawns().load(source, file_name);
     graph().on_load();
     objects().load(source);
+    restore_spawn_properties(); // net1279 (GS4)
 
     VERIFY(can_register_objects());
     can_register_objects(false);
@@ -286,6 +346,9 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     groups().on_after_game_load();
 
     VERIFY(graph().actor());
+
+    if (player_profile_hooks::hooks.loaded) // net1276 (GS1): сверка профиля игрока с миром - после спавна актёра
+        player_profile_hooks::hooks.loaded(m_save_name);
 
     Msg("* Game %s is successfully loaded from file '%s' (%.3fs)", save_name, file_name, timer.GetElapsed_sec());
 

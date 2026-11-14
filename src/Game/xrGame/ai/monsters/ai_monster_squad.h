@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 // Lain:
 #include "ai/monsters/steering/steering_behaviour.h"
@@ -62,7 +63,7 @@ struct SSquadCommand
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // MonsterSquad Class
-class CMonsterSquad
+class XRGAMEPLAY_API CMonsterSquad
 {
 public:
     using MEMBER_COMMAND_MAP = xr_map<const CEntity*, SSquadCommand>;

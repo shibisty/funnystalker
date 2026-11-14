@@ -397,3 +397,68 @@ void CInventoryOwner::deadbody_closed(bool status)
     P.w_u8((m_deadbody_closed) ? 1 : 0);
     CGameObject::u_EventSend(P);
 }
+
+// net1245 (G1b.9): методы с телами в домене - вызов через inventory_owner_hooks (см. InventoryOwner.h)
+CInventoryOwner::~CInventoryOwner() { (this->*inventory_owner_hooks.destroy)(); }
+bool CInventoryOwner::net_Spawn(CSE_Abstract* DC) { return (this->*inventory_owner_hooks.net_Spawn)(DC); }
+void CInventoryOwner::UpdateInventoryOwner(u32 deltaT) { (this->*inventory_owner_hooks.UpdateInventoryOwner)(deltaT); }
+void CInventoryOwner::StopTalk() { (this->*inventory_owner_hooks.StopTalk)(); }
+float CInventoryOwner::MaxCarryWeight() const { return (this->*inventory_owner_hooks.MaxCarryWeight)(); }
+bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const { return (this->*inventory_owner_hooks.AllowItemToTrade)(item, place); }
+float CInventoryOwner::armor_hit_through(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type) { return (this->*inventory_owner_hooks.armor_hit_through)(hit_power, element, ap, add_wound, hit_type); }
+float CInventoryOwner::armor_power_loss(float power_loss) const { return (this->*inventory_owner_hooks.armor_power_loss)(power_loss); }
+bool CInventoryOwner::outfit_allows_helmet() const { return (this->*inventory_owner_hooks.outfit_allows_helmet)(); }
+u32 CInventoryOwner::outfit_artefact_slots() const { return (this->*inventory_owner_hooks.outfit_artefact_slots)(); }
+float CInventoryOwner::outfit_hit_protection(ALife::EHitType hit_type) const { return (this->*inventory_owner_hooks.outfit_hit_protection)(hit_type); }
+void CInventoryOwner::OnEvent(NET_Packet& P, u16 type) { (this->*inventory_owner_hooks.OnEvent)(P, type); }
+bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const { return (this->*inventory_owner_hooks.OnReceiveInfo)(info_id); }
+void CInventoryOwner::OnDisableInfo(shared_str info_id) const { (this->*inventory_owner_hooks.OnDisableInfo)(info_id); }
+void CInventoryOwner::TransferInfo(shared_str info_id, bool add_info) const { (this->*inventory_owner_hooks.TransferInfo)(info_id, add_info); }
+bool CInventoryOwner::HasInfo(shared_str info_id) const { return (this->*inventory_owner_hooks.HasInfo)(info_id); }
+bool CInventoryOwner::GetInfo(shared_str info_id, INFO_DATA& info_data) const { return (this->*inventory_owner_hooks.GetInfo)(info_id, info_data); }
+
+// net1245: перенесено из InventoryOwner_trade.cpp (домена не касается)
+//нам предлагают поговорить,
+//проверяем наше отношение
+//и если не враг начинаем разговор
+bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
+{
+    if (!IsTalkEnabled())
+        return false;
+
+    //проверить отношение к собеседнику
+    CEntityAlive* pPartnerEntityAlive = smart_cast<CEntityAlive*>(talk_partner);
+    R_ASSERT(pPartnerEntityAlive);
+
+    //	ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(this, talk_partner);
+    //	if(relation == ALife::eRelationTypeEnemy) return false;
+
+    if (!is_alive() || !pPartnerEntityAlive->g_Alive())
+        return false;
+
+    StartTalk(talk_partner);
+
+    return true;
+}
+void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
+{
+    // net173: у НПС собеседников может быть несколько (игроки говорят с ним
+    // одновременно, у каждого - своя сессия на сервере, remote_talk.h);
+    // m_pTalkPartner - последний заговоривший, к нему НПС и повёрнут
+    // (xr_meet: npc:talk_partner()).
+    m_bTalking = true;
+    m_pTalkPartner = talk_partner;
+    m_talk_started = Device.dwTimeGlobal;
+}
+bool CInventoryOwner::IsTalking() { return m_bTalking; }
+LPCSTR CInventoryOwner::trade_section() const
+{
+    const CGameObject* game_object = smart_cast<const CGameObject*>(this);
+    VERIFY(game_object);
+    return (READ_IF_EXISTS(pSettings, r_string, game_object->cNameSect(), "trade_section", "trade"));
+}
+// net1220: броня для CEntityCondition (перенесено из HitOutfitEffect/HitPowerEffect без изменений)
+bool CInventoryOwner::armor_worn() const
+{
+    return inventory().ItemFromSlot(OUTFIT_SLOT) || inventory().ItemFromSlot(HELMET_SLOT);
+}

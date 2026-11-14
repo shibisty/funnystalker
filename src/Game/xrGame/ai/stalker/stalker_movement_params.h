@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef STALKER_MOVEMENT_PARAMS_H_INCLUDED
 #define STALKER_MOVEMENT_PARAMS_H_INCLUDED
 
@@ -39,7 +40,7 @@ class loophole;
 class CGameObject;
 class stalker_movement_manager_smart_cover;
 
-class stalker_movement_params
+class XRGAMEPLAY_API stalker_movement_params
 {
 public:
     typedef MonsterSpace::EBodyState EBodyState;

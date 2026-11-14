@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 enum ETelekineticState
 {
@@ -13,7 +14,7 @@ class CPhysicsShellHolder;
 class CTelekineticObject;
 class CPHUpdateObject;
 class CTelekinesis;
-class CTelekineticObject
+class XRGAMEPLAY_API CTelekineticObject
 {
     ETelekineticState state;
 

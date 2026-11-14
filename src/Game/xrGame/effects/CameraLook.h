@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/CameraBase.h"
 #include "Core/xrCore/_quaternion.h"
 
-class CCameraLook : public CCameraBase
+class XRGAMEPLAY_API CCameraLook : public CCameraBase
 {
     using inherited = CCameraBase;
 
@@ -26,7 +27,7 @@ protected:
     void UpdateDistance(const Fvector& point);
 };
 
-class CCameraLook2 : public CCameraLook
+class XRGAMEPLAY_API CCameraLook2 : public CCameraLook
 {
 public:
     static Fvector m_cam_offset;
@@ -44,7 +45,7 @@ public:
     void Load(pcstr section) override;
 };
 
-class CCameraFixedLook : public CCameraLook
+class XRGAMEPLAY_API CCameraFixedLook : public CCameraLook
 {
     typedef CCameraLook inherited;
 

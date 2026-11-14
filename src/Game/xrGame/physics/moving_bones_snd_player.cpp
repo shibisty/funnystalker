@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "moving_bones_snd_player.h"
 
@@ -26,7 +27,7 @@ Fmatrix& moving_bones_snd_player::bone_matrix()
     return (kinematics->LL_GetTransform(bone_id));
 }
 #ifdef DEBUG
-BOOL dbg_moving_bones_snd_player = FALSE;
+XRGAMEPLAY_DATA BOOL dbg_moving_bones_snd_player = FALSE;
 #endif
 static const float sm_factor = 0.99f;
 static const float play_threthhold = 0.2f;
@@ -101,14 +102,14 @@ void moving_bones_snd_player::stop()
     sound.stop();
 }
 
-moving_bones_snd_player* create_moving_bones_snd_player(CInifile* ini, IKinematics& K, const Fmatrix& obj)
+XRGAMEPLAY_API moving_bones_snd_player* create_moving_bones_snd_player(CInifile* ini, IKinematics& K, const Fmatrix& obj)
 {
     if (!ini || !ini->section_exist("moving_bones_snd_player"))
         return 0;
     return xr_new<moving_bones_snd_player>(&K, ini, "moving_bones_snd_player", obj);
 }
 
-moving_bones_snd_player* create_moving_bones_snd_player(CGameObject& O)
+XRGAMEPLAY_API moving_bones_snd_player* create_moving_bones_snd_player(CGameObject& O)
 {
     IKinematics* K = smart_cast<IKinematics*>(O.Visual());
     VERIFY(K);

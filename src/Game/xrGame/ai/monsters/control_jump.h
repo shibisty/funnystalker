@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "control_combase.h"
 #include "Engine/xrEngine/api/render/KinematicsAnimated.h"
 
@@ -46,7 +47,7 @@ struct SControlJumpData : public ControlCom::IComData
     } state_ground;
 };
 
-class CControlJump : public CControl_ComCustom<SControlJumpData>
+class XRGAMEPLAY_API CControlJump : public CControl_ComCustom<SControlJumpData>
 {
     typedef CControl_ComCustom<SControlJumpData> inherited;
 

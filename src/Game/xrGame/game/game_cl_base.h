@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "game_base.h"
 #include "Core/xrCore/client_id.h"
@@ -9,7 +10,7 @@ class CGameObject;
 class CUIGameCustom;
 class CUIDialogWnd;
 
-struct SZoneMapEntityData
+struct XRGAMEPLAY_API SZoneMapEntityData
 {
     Fvector pos;
     u32 color;
@@ -23,7 +24,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class game_cl_GameState : public game_GameState, public ScheduledBase
+class XRGAMEPLAY_API game_cl_GameState : public game_GameState, public ScheduledBase
 {
     typedef game_GameState inherited;
     shared_str m_game_type_name;

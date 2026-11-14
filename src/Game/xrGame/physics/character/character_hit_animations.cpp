@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "character_hit_animations.h"
 
@@ -11,9 +12,9 @@
 #include "debug/PHDebug.h"
 #endif
 
-hit_animation_global_params ghit_anims_params;
+XRGAMEPLAY_DATA hit_animation_global_params ghit_anims_params;
 
-int tune_hit_anims = 0;
+XRGAMEPLAY_DATA int tune_hit_anims = 0;
 static hit_animation_global_params g_params;
 
 hit_animation_global_params::hit_animation_global_params()

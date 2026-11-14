@@ -30,6 +30,8 @@ public:
     virtual ~CALifeObjectRegistry();
     virtual void save(IWriter& memory_stream);
     void load(IReader& file_stream);
+    // net1282 (GS6): предметы этого объекта (актёр) в сейв мира не пишутся - они в профиле игрока
+    ALife::_OBJECT_ID m_skip_children_of{ALife::INVALID_OBJECT_ID};
     IC void add(CSE_ALifeDynamicObject* object);
     IC void remove(const ALife::_OBJECT_ID& id, bool no_assert = false);
     IC CSE_ALifeDynamicObject* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;

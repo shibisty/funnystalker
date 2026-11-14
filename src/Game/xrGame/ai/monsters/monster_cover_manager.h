@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CCoverPoint;
 class CCoverEvaluator;
 class CBaseMonster;
 
-class CMonsterCoverManager
+class XRGAMEPLAY_API CMonsterCoverManager
 {
     CBaseMonster* m_object;
     CCoverEvaluator* m_ce_best;

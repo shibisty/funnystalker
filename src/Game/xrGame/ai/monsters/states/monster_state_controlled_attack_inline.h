@@ -39,7 +39,7 @@ void CStateMonsterControlledAttackAbstract::critical_finalize()
 TEMPLATE_SPECIALIZATION
 const CEntityAlive* CStateMonsterControlledAttackAbstract::get_enemy()
 {
-    CControlledEntityBase* entity = smart_cast<CControlledEntityBase*>(this->object);
+    CControlledEntityBase* entity = controlled_entity_of(this->object); // net1344
     VERIFY(entity);
     return smart_cast<const CEntityAlive*>(entity->get_data().m_object);
 }

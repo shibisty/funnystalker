@@ -41,6 +41,9 @@ void CALifeObjectRegistry::save(IWriter& memory_stream, CSE_ALifeDynamicObject* 
     memory_stream.w_u16(u16(tNetPacket.B.count));
     memory_stream.w(tNetPacket.B.data, tNetPacket.B.count);
 
+    if (object->ID == m_skip_children_of) // net1282 (GS6)
+        return;
+
     ALife::OBJECT_VECTOR::const_iterator I = object->children.begin();
     ALife::OBJECT_VECTOR::const_iterator E = object->children.end();
     for (; I != E; ++I)

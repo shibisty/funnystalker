@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrMessages.h"
 #include "Core/xrCore/common/xr_deque.h"
 
 extern BOOL g_bCheckTime;
-extern int g_dwEventDelay;
+extern XRGAMEPLAY_DATA int g_dwEventDelay;
 
 class NET_Event
 {

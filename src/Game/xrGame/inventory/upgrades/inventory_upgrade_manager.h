@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: inventory_upgrade_manager.h
 //	Created 	: 19.10.2007
@@ -29,7 +30,7 @@ struct shared_str_predicate
     IC bool operator()(const shared_str& a, const shared_str& b) const { return (a._get() < b._get()); }
 };
 
-class Manager : private Noncopyable
+class XRGAMEPLAY_API Manager : private Noncopyable
 {
 public:
     typedef AssociativeVector<shared_str, Property*, shared_str_predicate> Properties_type;
@@ -115,8 +116,8 @@ private:
 // установленные апгрейды предметов на клиенте не применялись
 // (net_Spawn_install_upgrades выходил без A-Life) - оружие клиента жило с
 // базовыми характеристиками.
-Manager& manager();
-void destroy_client_manager();
+XRGAMEPLAY_API Manager& manager(); // net1257
+XRGAMEPLAY_API void destroy_client_manager();
 
 } // namespace upgrade
 } // namespace inventory

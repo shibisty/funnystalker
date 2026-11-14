@@ -1,5 +1,6 @@
 // net194 (R6): диагностика сетевой игры - см. diag.h
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 
 #include "mp/diag/diag.h"
 #include "mp/diag/hang_watchdog.h"
@@ -19,12 +20,12 @@ namespace
 }
 } // namespace
 
-bool enabled(Channel c)
+XRGAMEPLAY_API bool enabled(Channel c)
 {
     return (parsed().mask & bit(c)) != 0;
 }
 
-void log(Channel c, pcstr format, ...)
+XRGAMEPLAY_API void log(Channel c, pcstr format, ...)
 {
     string4096 text;
     va_list args;

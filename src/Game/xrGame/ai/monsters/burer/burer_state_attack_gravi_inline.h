@@ -86,7 +86,7 @@ void CStateBurerAttackGravi<Object>::execute()
         this->object->m_gravi_object.activate(this->object->EnemyMan.get_enemy(), from_pos, target_pos);
 
         this->object->StopGraviPrepare();
-        this->object->sound().play(CBurer::eMonsterSoundGraviAttack);
+        this->object->sound().play(CGenericMonster::eMonsterSoundGraviAttack);
 
         m_action = ACTION_WAIT_ANIM_END;
         break;

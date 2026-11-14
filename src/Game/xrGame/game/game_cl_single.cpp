@@ -9,7 +9,7 @@
 #include "alife/alife_time_manager.h"
 #include "Core/xrCore/xr_token.h"
 
-ESingleGameDifficulty g_SingleGameDifficulty = egdStalker;
+// net1242: g_SingleGameDifficulty определена в game_type.cpp (механизм)
 
 extern const  xr_token difficulty_type_token[] = {
     {"gd_novice", egdNovice}, {"gd_stalker", egdStalker}, {"gd_veteran", egdVeteran}, {"gd_master", egdMaster}, {0, 0}};

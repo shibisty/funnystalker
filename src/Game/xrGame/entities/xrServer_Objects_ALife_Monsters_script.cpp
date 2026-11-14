@@ -13,6 +13,7 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeTraderAbstract) // net1257
 void CSE_ALifeTraderAbstract::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -43,6 +44,7 @@ void CSE_ALifeTraderAbstract::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeTrader, CSE_ALifeDynamicObjectVisual, CSE_ALifeTraderAbstract) // net1257
 void CSE_ALifeTrader::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -54,6 +56,7 @@ void CSE_ALifeTrader::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeCustomZone, CSE_ALifeDynamicObject, CSE_Shape) // net1257
 void CSE_ALifeCustomZone::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -65,6 +68,7 @@ void CSE_ALifeCustomZone::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeAnomalousZone, CSE_ALifeCustomZone) // net1257
 void CSE_ALifeAnomalousZone::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -75,6 +79,7 @@ void CSE_ALifeAnomalousZone::script_register(lua_State* luaState)
     ];
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CSE_ALifeMonsterRat, CSE_ALifeMonsterAbstract, CSE_ALifeInventoryItem) // net1257
 void CSE_ALifeMonsterRat::script_register(lua_State* luaState)
 {
     using namespace luabind;

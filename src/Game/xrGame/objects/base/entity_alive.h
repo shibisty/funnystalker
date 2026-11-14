@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Entity.h"
 
@@ -12,7 +13,7 @@ class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
 class CBlend;
-class CEntityAlive : public CEntity
+class XRGAMEPLAY_API CEntityAlive : public CEntity
 {
 protected:
     using inherited = CEntity;

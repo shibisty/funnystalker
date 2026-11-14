@@ -77,9 +77,9 @@ bool CPhraseDialog::SayPhrase(DIALOG_SHARED_PTR& phrase_dialog, const shared_str
     bool first_is_speaking = phrase_dialog->FirstIsSpeaking();
     phrase_dialog->m_bFirstIsSpeaking = !phrase_dialog->m_bFirstIsSpeaking;
 
-    const CGameObject* pSpeakerGO1 = smart_cast<const CGameObject*>(phrase_dialog->FirstSpeaker());
+    const CGameObject* pSpeakerGO1 = phrase_dialog->FirstSpeaker() ? phrase_dialog->FirstSpeaker()->dialog_object() : nullptr; // net1250 (G1b.18)
     VERIFY(pSpeakerGO1);
-    const CGameObject* pSpeakerGO2 = smart_cast<const CGameObject*>(phrase_dialog->SecondSpeaker());
+    const CGameObject* pSpeakerGO2 = phrase_dialog->SecondSpeaker() ? phrase_dialog->SecondSpeaker()->dialog_object() : nullptr;
     VERIFY(pSpeakerGO2);
     if (!first_is_speaking)
         std::swap(pSpeakerGO1, pSpeakerGO2);
@@ -158,8 +158,9 @@ LPCSTR CPhraseDialog::GetPhraseText(const shared_str& phrase_id, bool current_sp
     // CPhrase*	ph = phrase_vertex->data();
     CPhrase* ph = GetPhrase(phrase_id);
 
-    CGameObject* pSpeakerGO1 = (current_speaking) ? smart_cast<CGameObject*>(FirstSpeaker()) : NULL;
-    CGameObject* pSpeakerGO2 = (current_speaking) ? smart_cast<CGameObject*>(SecondSpeaker()) : NULL;
+    // net1250 (G1b.18): объект за менеджером (у сталкера менеджер - компонент)
+    CGameObject* pSpeakerGO1 = (current_speaking && FirstSpeaker()) ? FirstSpeaker()->dialog_object() : NULL;
+    CGameObject* pSpeakerGO2 = (current_speaking && SecondSpeaker()) ? SecondSpeaker()->dialog_object() : NULL;
     CGameObject* pSpeakerGO = NULL;
 
     if (smart_cast<CActor*>(pSpeakerGO1))

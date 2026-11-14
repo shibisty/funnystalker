@@ -12,6 +12,7 @@
 #include "ActorCondition.h"
 #include "zones/level_changer.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CActor, CGameObject) // net1257
 void CActor::script_register(lua_State* luaState)
 {
     using namespace luabind;

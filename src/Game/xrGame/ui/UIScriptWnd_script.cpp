@@ -209,6 +209,7 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
     }
 };
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CUIDialogWndEx, CUIDialogWnd, CGameObject) // net1257
 void CUIDialogWndEx::script_register(lua_State* luaState)
 {
     using namespace luabind;

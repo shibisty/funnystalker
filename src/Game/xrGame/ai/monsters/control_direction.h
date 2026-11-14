@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "control_combase.h"
 
@@ -23,7 +24,7 @@ struct SRotationEventData : public ControlCom::IEventData
     u8 angle;
 };
 
-class CControlDirection : public CControl_ComPure<SControlDirectionData>
+class XRGAMEPLAY_API CControlDirection : public CControl_ComPure<SControlDirectionData>
 {
     typedef CControl_ComPure<SControlDirectionData> inherited;
 

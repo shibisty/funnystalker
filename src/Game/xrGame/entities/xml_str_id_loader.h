@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 
 #include "Core/xrCore/common/object_broker.h"
 
@@ -18,7 +19,7 @@ struct ITEM_DATA
 };
 typedef xr_vector<ITEM_DATA> T_VECTOR;
 
-void _destroy_item_data_vector_cont(T_VECTOR* vec);
+XRGAMEPLAY_API void _destroy_item_data_vector_cont(T_VECTOR* vec); // net1257: entities/character_info.cpp
 
 #define TEMPLATE_SPECIALIZATION template <typename T_INIT>
 #define CSXML_IdToIndex CXML_IdToIndex<T_INIT>

@@ -4,13 +4,14 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/ini_id_loader.h"
 #include "utils/ini_table_loader.h"
 
 #include "character_info_defs.h"
 
-struct REPUTATION_DATA
+struct XRGAMEPLAY_API REPUTATION_DATA
 {
     REPUTATION_DATA(int, shared_str, LPCSTR);
 
@@ -21,7 +22,7 @@ struct REPUTATION_DATA
 
 class CHARACTER_REPUTATION;
 
-class CHARACTER_REPUTATION : public CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION>
+class XRGAMEPLAY_API CHARACTER_REPUTATION : public CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION>
 {
 private:
     typedef CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION> inherited;

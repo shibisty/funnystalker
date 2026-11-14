@@ -1,8 +1,9 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer.h"
 #include "xrServer_Objects.h"
 
-int g_Dump_Update_Read = 0;
+XRGAMEPLAY_DATA int g_Dump_Update_Read = 0;
 
 void xrServer::Process_update(NET_Packet& P, ClientID sender)
 {

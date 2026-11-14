@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai_monster_defs.h"
 #include "Engine/xrEngine/api/engine/ai_sounds.h"
@@ -74,7 +75,7 @@ typedef struct tagSoundElement
 
 } SoundElem;
 
-class CMonsterSoundMemory
+class XRGAMEPLAY_API CMonsterSoundMemory
 {
     TTime time_memory; // время хранения звуков
     xr_vector<SoundElem> Sounds;

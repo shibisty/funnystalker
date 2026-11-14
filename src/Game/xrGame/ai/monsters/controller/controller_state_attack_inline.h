@@ -19,9 +19,9 @@
 TEMPLATE_SPECIALIZATION
 CStateControllerAttackAbstract::CStateControllerAttack(_Object* obj) : inherited(obj)
 {
-    this->add_state(eStateAttack_MoveToHomePoint, xr_new<CStateMonsterAttackMoveToHomePoint<CController>>(obj));
-    this->add_state(eStateAttack_Run, xr_new<CStateMonsterAttackRun<CController>>(obj));
-    this->add_state(eStateAttack_Melee, xr_new<CStateMonsterAttackMelee<CController>>(obj));
+    this->add_state(eStateAttack_MoveToHomePoint, xr_new<CStateMonsterAttackMoveToHomePoint<CGenericMonster>>(obj));
+    this->add_state(eStateAttack_Run, xr_new<CStateMonsterAttackRun<CGenericMonster>>(obj));
+    this->add_state(eStateAttack_Melee, xr_new<CStateMonsterAttackMelee<CGenericMonster>>(obj));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -110,14 +110,14 @@ TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::finalize()
 {
     inherited::finalize();
-    // object->set_mental_state(CController::eStateIdle);
+    // object->set_mental_state(CGenericMonster::eStateIdle);
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerAttackAbstract::critical_finalize()
 {
     inherited::critical_finalize();
-    // object->set_mental_state(CController::eStateIdle);
+    // object->set_mental_state(CGenericMonster::eStateIdle);
 }
 
 #undef TEMPLATE_SPECIALIZATION

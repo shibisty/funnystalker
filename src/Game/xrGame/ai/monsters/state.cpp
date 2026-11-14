@@ -1,7 +1,8 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "Game/xrGame/ai/monsters/state.h"
 
-xr_string make_xrstr(EMonsterState state) noexcept
+XRGAMEPLAY_API xr_string make_xrstr(EMonsterState state) noexcept
 {
     switch (state)
     {

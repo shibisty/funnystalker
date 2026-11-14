@@ -13,6 +13,7 @@ SGameTaskObjective* CGameTask::GetObjective_script(TASK_OBJECTIVE_ID objective_i
     return &Objective(objective_id);
 }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CGameTask) // net1257
 void CGameTask::script_register(lua_State* luaState)
 {
     using namespace luabind;

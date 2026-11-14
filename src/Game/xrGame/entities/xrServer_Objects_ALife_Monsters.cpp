@@ -616,6 +616,12 @@ void CSE_ALifeCustomZone::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited::STATE_Read(tNetPacket, size);
 
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1279: сейв - только владелец (свойства - из спавна/секции)
+    {
+        tNetPacket.r_u32(m_owner_id);
+        return;
+    }
+
     tNetPacket.r_float(m_maxPower);
 
     if (m_wVersion < 113)
@@ -646,11 +652,28 @@ void CSE_ALifeCustomZone::STATE_Read(NET_Packet& tNetPacket, u16 size)
 void CSE_ALifeCustomZone::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited::STATE_Write(tNetPacket);
+    if (cse_save_writing) // net1279
+    {
+        tNetPacket.w_u32(m_owner_id);
+        return;
+    }
     tNetPacket.w_float(m_maxPower);
     tNetPacket.w_u32(m_owner_id);
     tNetPacket.w_u32(m_enabled_time);
     tNetPacket.w_u32(m_disabled_time);
     tNetPacket.w_u32(m_start_time_shift);
+}
+
+void CSE_ALifeCustomZone::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited::copy_spawn_properties(source); // net1280: тип рестриктора, custom_data
+    if (const auto* s = dynamic_cast<const CSE_ALifeCustomZone*>(&source))
+    {
+        m_maxPower = s->m_maxPower;
+        m_enabled_time = s->m_enabled_time;
+        m_disabled_time = s->m_disabled_time;
+        m_start_time_shift = s->m_start_time_shift;
+    }
 }
 
 void CSE_ALifeCustomZone::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
@@ -693,6 +716,12 @@ u32 CSE_ALifeAnomalousZone::ef_creature_type() const { return (inherited::ef_wea
 void CSE_ALifeAnomalousZone::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited::STATE_Read(tNetPacket, size);
+
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1279: сейв - только число артефактов к спавну
+    {
+        tNetPacket.r_u16(m_artefact_spawn_count);
+        return;
+    }
 
     if (m_wVersion > 21)
     {
@@ -744,9 +773,24 @@ void CSE_ALifeAnomalousZone::STATE_Read(NET_Packet& tNetPacket, u16 size)
 void CSE_ALifeAnomalousZone::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited::STATE_Write(tNetPacket);
+    if (cse_save_writing) // net1279
+    {
+        tNetPacket.w_u16(m_artefact_spawn_count);
+        return;
+    }
     tNetPacket.w_float(m_offline_interactive_radius);
     tNetPacket.w_u16(m_artefact_spawn_count);
     tNetPacket.w_u32(m_artefact_position_offset);
+}
+
+void CSE_ALifeAnomalousZone::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited::copy_spawn_properties(source);
+    if (const auto* s = dynamic_cast<const CSE_ALifeAnomalousZone*>(&source))
+    {
+        m_offline_interactive_radius = s->m_offline_interactive_radius;
+        m_artefact_position_offset = s->m_artefact_position_offset;
+    }
 }
 
 void CSE_ALifeAnomalousZone::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
@@ -809,16 +853,31 @@ void CSE_ALifeZoneVisual::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited1::STATE_Read(tNetPacket, size);
     visual_read(tNetPacket, m_wVersion);
-    tNetPacket.r_stringZ(startup_animation);
-    tNetPacket.r_stringZ(attack_animation);
+    if (m_wVersion < SPAWN_VERSION_SAVE) // net1279: сейв без свойств
+    {
+        tNetPacket.r_stringZ(startup_animation);
+        tNetPacket.r_stringZ(attack_animation);
+    }
 }
 
 void CSE_ALifeZoneVisual::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::STATE_Write(tNetPacket);
     visual_write(tNetPacket);
+    if (cse_save_writing) // net1279
+        return;
     tNetPacket.w_stringZ(startup_animation);
     tNetPacket.w_stringZ(attack_animation);
+}
+
+void CSE_ALifeZoneVisual::copy_spawn_properties(const CSE_Abstract& source) // net1279
+{
+    inherited1::copy_spawn_properties(source);
+    if (const auto* s = dynamic_cast<const CSE_ALifeZoneVisual*>(&source))
+    {
+        startup_animation = s->startup_animation;
+        attack_animation = s->attack_animation;
+    }
 }
 
 void CSE_ALifeZoneVisual::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); }

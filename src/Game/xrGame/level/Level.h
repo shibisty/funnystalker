@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/IGame_Level.h"
 #include "Engine/xrEngine/IGame_Persistent.h"
@@ -90,7 +91,7 @@ public:
         }
     };
     AIStatistics AIStats;
-    void ClearAllObjects();
+    XRGAMEPLAY_API void ClearAllObjects();
 
 protected:
     typedef IGame_Level inherited;
@@ -157,25 +158,25 @@ public:
     CLevelDebug* m_level_debug = nullptr;
 #endif
     // Network
-    u32 GetInterpolationSteps();
+    XRGAMEPLAY_API u32 GetInterpolationSteps();
     void SetInterpolationSteps(u32 InterpSteps);
-    bool InterpolationDisabled();
-    void ReculcInterpolationSteps();
+    XRGAMEPLAY_API bool InterpolationDisabled();
+    XRGAMEPLAY_API void ReculcInterpolationSteps();
     u32 GetNumCrSteps() const { return m_dwNumSteps; }
-    void SetNumCrSteps(u32 NumSteps);
-    static void PhisStepsCallback(u32 Time0, u32 Time1);
+    XRGAMEPLAY_API void SetNumCrSteps(u32 NumSteps);
+    XRGAMEPLAY_API static void PhisStepsCallback(u32 Time0, u32 Time1);
     bool In_NetCorrectionPrediction() { return m_bIn_CrPr; }
 
-    void OnMessage(void* data, u32 size) override;
-    void OnInvalidHost() override;
-    void OnInvalidPassword() override;
-    void OnSessionFull() override;
-    void OnConnectRejected() override;
+    XRGAMEPLAY_API void OnMessage(void* data, u32 size) override;
+    XRGAMEPLAY_API void OnInvalidHost() override;
+    XRGAMEPLAY_API void OnInvalidPassword() override;
+    XRGAMEPLAY_API void OnSessionFull() override;
+    XRGAMEPLAY_API void OnConnectRejected() override;
 
 private:
-    void OnSecureMessage(NET_Packet& P);
-    void OnSecureKeySync(NET_Packet& P);
-    void SecureSend(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
+    XRGAMEPLAY_API void OnSecureMessage(NET_Packet& P);
+    XRGAMEPLAY_API void OnSecureKeySync(NET_Packet& P);
+    XRGAMEPLAY_API void SecureSend(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
     secure_messaging::key_t m_secret_key;
     bool m_bNeed_CrPr = false;
     u32 m_dwNumSteps = 0;
@@ -187,19 +188,19 @@ private:
     xrServer::EConnect m_connect_server_err = xrServer::ErrNoError;
 
 public:
-    void AddObject_To_Objects4CrPr(CGameObject* pObj);
-    void AddActor_To_Actors4CrPr(CGameObject* pActor);
-    void RemoveObject_From_4CrPr(CGameObject* pObj);
+    XRGAMEPLAY_API void AddObject_To_Objects4CrPr(CGameObject* pObj);
+    XRGAMEPLAY_API void AddActor_To_Actors4CrPr(CGameObject* pActor);
+    XRGAMEPLAY_API void RemoveObject_From_4CrPr(CGameObject* pObj);
     IGameObject* CurrentControlEntity() const { return pCurrentControlEntity; }
     void SetControlEntity(IGameObject* O) { pCurrentControlEntity = O; }
 
 private:
-    void make_NetCorrectionPrediction();
+    XRGAMEPLAY_API void make_NetCorrectionPrediction();
     u32 m_dwDeltaUpdate = 0;
     u32 m_dwLastNetUpdateTime = 0;
-    void UpdateDeltaUpd(u32 LastTime);
-    void BlockCheatLoad();
-    bool Connect2Server(const char* options);
+    XRGAMEPLAY_API void UpdateDeltaUpd(u32 LastTime);
+    XRGAMEPLAY_API void BlockCheatLoad();
+    XRGAMEPLAY_API bool Connect2Server(const char* options);
 
 private:
     bool m_bConnectResultReceived;
@@ -207,8 +208,8 @@ private:
     xr_string m_sConnectResult;
 
 public:
-    void OnBuildVersionChallenge();
-    void OnConnectResult(NET_Packet* P);
+    XRGAMEPLAY_API void OnBuildVersionChallenge();
+    XRGAMEPLAY_API void OnConnectResult(NET_Packet* P);
     // Static particles
     using POVec = xr_vector<CParticlesObject*>;
     POVec m_StaticParticles;
@@ -220,7 +221,7 @@ public:
     xrServer* Server = nullptr;
     GlobalFeelTouch m_feel_deny;
     CZoneList* hud_zones_list = nullptr;
-    CZoneList* create_hud_zones_list();
+    XRGAMEPLAY_API CZoneList* create_hud_zones_list();
 
 private:
     // preload sounds registry
@@ -228,42 +229,42 @@ private:
     SoundRegistryMap sound_registry;
 
 public:
-    void PrefetchSound(const char* name);
+    XRGAMEPLAY_API void PrefetchSound(const char* name);
     // SDK: build+cache an NPC voice sound collection ahead of time (under the
     // loading screen) so the first NPC going online does not build 569 of them
     // mid-frame. Cache key is {sound_prefix, player_prefix, max_count, type}.
-    void PrefetchSoundCollection(const char* sound_prefix, const char* player_prefix, u32 max_count, u32 type);
+    XRGAMEPLAY_API void PrefetchSoundCollection(const char* sound_prefix, const char* player_prefix, u32 max_count, u32 type);
 
 protected:
     bool net_start_result_total;
     bool connected_to_server;
     bool deny_m_spawn; // only for debug...
     bool sended_request_connection_data;
-    void MakeReconnect();
+    XRGAMEPLAY_API void MakeReconnect();
     LevelMapSyncData map_data;
-    bool synchronize_map_data();
-    bool synchronize_client();
-    bool net_start1();
-    bool net_start2();
-    bool net_start3();
-    bool net_start4();
-    bool net_start5();
-    bool net_start6();
-    bool net_start_client1();
-    bool net_start_client2();
-    bool net_start_client3();
-    bool net_start_client4();
-    bool net_start_client5();
-    bool net_start_client6();
-    void net_OnChangeSelfName(NET_Packet* P);
-    void CalculateLevelCrc32();
+    XRGAMEPLAY_API bool synchronize_map_data();
+    XRGAMEPLAY_API bool synchronize_client();
+    XRGAMEPLAY_API bool net_start1();
+    XRGAMEPLAY_API bool net_start2();
+    XRGAMEPLAY_API bool net_start3();
+    XRGAMEPLAY_API bool net_start4();
+    XRGAMEPLAY_API bool net_start5();
+    XRGAMEPLAY_API bool net_start6();
+    XRGAMEPLAY_API bool net_start_client1();
+    XRGAMEPLAY_API bool net_start_client2();
+    XRGAMEPLAY_API bool net_start_client3();
+    XRGAMEPLAY_API bool net_start_client4();
+    XRGAMEPLAY_API bool net_start_client5();
+    XRGAMEPLAY_API bool net_start_client6();
+    XRGAMEPLAY_API void net_OnChangeSelfName(NET_Packet* P);
+    XRGAMEPLAY_API void CalculateLevelCrc32();
 
 public:
-    bool IsChecksumsEqual(u32 check_sum) const;
+    XRGAMEPLAY_API bool IsChecksumsEqual(u32 check_sum) const;
     // Хост одиночной игры контрольную сумму level.geom не считает (ему не с кем
     // сверяться), а второй клиент через /listen её присылает. Считаем лениво,
     // по первому запросу от сервера.
-    void EnsureLevelCrc32();
+    XRGAMEPLAY_API void EnsureLevelCrc32();
 
     // sounds
     xr_vector<ref_sound*> static_Sounds;
@@ -273,73 +274,73 @@ public:
     shared_str m_caClientOptions;
 
     // Starting/Loading
-    bool net_Start(const char* op_server, const char* op_client) override;
-    void net_Load(const char* name) override;
-    void net_Save(const char* name) override;
-    void net_Stop() override;
-    virtual bool net_Start_client(const char* name);
-    void net_Update() override;
-    bool Load_GameSpecific_Before() override;
-    bool Load_GameSpecific_After() override;
-    void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) override;
-    void Load_GameSpecific_CFORM_Serialize(IWriter& writer) override;
-    bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) override;
-    void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) override;
+    XRGAMEPLAY_API bool net_Start(const char* op_server, const char* op_client) override;
+    XRGAMEPLAY_API void net_Load(const char* name) override;
+    XRGAMEPLAY_API void net_Save(const char* name) override;
+    XRGAMEPLAY_API void net_Stop() override;
+    XRGAMEPLAY_API virtual bool net_Start_client(const char* name);
+    XRGAMEPLAY_API void net_Update() override;
+    XRGAMEPLAY_API bool Load_GameSpecific_Before() override;
+    XRGAMEPLAY_API bool Load_GameSpecific_After() override;
+    XRGAMEPLAY_API void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) override;
+    XRGAMEPLAY_API void Load_GameSpecific_CFORM_Serialize(IWriter& writer) override;
+    XRGAMEPLAY_API bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) override;
+    XRGAMEPLAY_API void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) override;
 
     // Events
-    void OnEvent(EVENT E, u64 P1, u64 P2) override;
-    void OnFrame(void) override;
-    void OnRender() override;
-    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
-    void cl_Process_Spawn(NET_Packet& P);
+    XRGAMEPLAY_API void OnEvent(EVENT E, u64 P1, u64 P2) override;
+    XRGAMEPLAY_API void OnFrame(void) override;
+    XRGAMEPLAY_API void OnRender() override;
+    XRGAMEPLAY_API void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
+    XRGAMEPLAY_API void cl_Process_Event(u16 dest, u16 type, NET_Packet& P);
+    XRGAMEPLAY_API void cl_Process_Spawn(NET_Packet& P);
     // budgeted: разбирать очередь спавнов не всю, а по времени-бюджету
     // (sdk_spawn_budget), остальное - следующими кадрами. Ставится только из
     // игрового кадра; все прочие вызовы (загрузка, синхронизация) сливают
     // очередь целиком, как раньше.
-    void ProcessGameEvents(bool budgeted = false);
-    void ProcessGameSpawns();
-    void ProcessCompressedUpdate(NET_Packet& P, const Flags8& compression_type);
+    XRGAMEPLAY_API void ProcessGameEvents(bool budgeted = false);
+    XRGAMEPLAY_API void ProcessGameSpawns();
+    XRGAMEPLAY_API void ProcessCompressedUpdate(NET_Packet& P, const Flags8& compression_type);
 
     // Input
-    void IR_OnKeyboardPress(int key) override;
-    void IR_OnKeyboardRelease(int key) override;
-    void IR_OnKeyboardHold(int key) override;
+    XRGAMEPLAY_API void IR_OnKeyboardPress(int key) override;
+    XRGAMEPLAY_API void IR_OnKeyboardRelease(int key) override;
+    XRGAMEPLAY_API void IR_OnKeyboardHold(int key) override;
 
-    void IR_OnTextInput(pcstr text) override;
+    XRGAMEPLAY_API void IR_OnTextInput(pcstr text) override;
 
-    void IR_OnMousePress(int btn) override;
-    void IR_OnMouseRelease(int btn) override;
-    void IR_OnMouseHold(int btn) override;
-    void IR_OnMouseMove(int, int) override;
-    void IR_OnMouseWheel(float x, float y) override;
+    XRGAMEPLAY_API void IR_OnMousePress(int btn) override;
+    XRGAMEPLAY_API void IR_OnMouseRelease(int btn) override;
+    XRGAMEPLAY_API void IR_OnMouseHold(int btn) override;
+    XRGAMEPLAY_API void IR_OnMouseMove(int, int) override;
+    XRGAMEPLAY_API void IR_OnMouseWheel(float x, float y) override;
 
-    void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
-    void IR_OnControllerRelease(int key, const ControllerAxisState& state) override;
-    void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
+    XRGAMEPLAY_API void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
+    XRGAMEPLAY_API void IR_OnControllerRelease(int key, const ControllerAxisState& state) override;
+    XRGAMEPLAY_API void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
 
-    void IR_OnControllerAttitudeChange(Fvector change) override;
+    XRGAMEPLAY_API void IR_OnControllerAttitudeChange(Fvector change) override;
 
-    void IR_OnActivate() override;
-    void IR_OnDeactivate() override;
+    XRGAMEPLAY_API void IR_OnActivate() override;
+    XRGAMEPLAY_API void IR_OnDeactivate() override;
 
     // Returns respawn point ID
-    int get_RPID(LPCSTR name); // Xottab_DUTY: Seems to be deprecated
+    XRGAMEPLAY_API int get_RPID(LPCSTR name); // Xottab_DUTY: Seems to be deprecated
 
     // Game
-    void InitializeClientGame(NET_Packet& P);
-    void ClientReceive();
-    void ClientSend();
-    void ClientSendProfileData();
-    void ClientSave();
-    u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
-    void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0) override;
-    void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
-    void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
+    XRGAMEPLAY_API void InitializeClientGame(NET_Packet& P);
+    XRGAMEPLAY_API void ClientReceive();
+    XRGAMEPLAY_API void ClientSend();
+    XRGAMEPLAY_API void ClientSendProfileData();
+    XRGAMEPLAY_API void ClientSave();
+    XRGAMEPLAY_API u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
+    XRGAMEPLAY_API void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0) override;
+    XRGAMEPLAY_API void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
+    XRGAMEPLAY_API void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
 
     // Save/Load/State
     void SLS_Load(LPCSTR name); // Game Load
-    void SLS_Default(); // Default/Editor Load
+    XRGAMEPLAY_API void SLS_Default(); // Default/Editor Load
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
     IC CClientSpawnManager& client_spawn_manager();
@@ -347,44 +348,44 @@ public:
 #ifdef DEBUG
     IC CDebugRenderer& debug_renderer();
 #endif
-    void script_gc(); // GC-cycle
+    XRGAMEPLAY_API void script_gc(); // GC-cycle
     IC CPHCommander& ph_commander();
     IC CPHCommander& ph_commander_scripts();
 
-    CLevel();
-    virtual ~CLevel();
+    XRGAMEPLAY_API CLevel();
+    XRGAMEPLAY_API virtual ~CLevel();
     // название текущего уровня
-    shared_str name() const override;
+    XRGAMEPLAY_API shared_str name() const override;
     // this method can be used ONLY from CCC_ChangeGameType
     // XXX nitrocaster: why c_str?
     shared_str version() const { return map_data.m_map_version.c_str(); }
-    void GetLevelInfo(CServerInfo* si) override;
+    XRGAMEPLAY_API void GetLevelInfo(CServerInfo* si) override;
 
     // gets the time from the game simulation
-    ALife::_TIME_ID GetStartGameTime();
-    ALife::_TIME_ID GetGameTime();
+    XRGAMEPLAY_API ALife::_TIME_ID GetStartGameTime();
+    XRGAMEPLAY_API ALife::_TIME_ID GetGameTime();
 
     // возвращает время для энвайронмента в милисекундах относительно начала игры
-    ALife::_TIME_ID GetEnvironmentGameTime() const override;
+    XRGAMEPLAY_API ALife::_TIME_ID GetEnvironmentGameTime() const override;
     static_assert(std::is_same_v<ALife::_TIME_ID, u64>,
         "Please, change return type of GetEnvironmentGameTime in IGame_Level and CGameLevel accordingly");
 
     // игровое время в отформатированном виде
-    void GetGameDateTime(u32& year, u32& month, u32& day, u32& hours, u32& mins, u32& secs, u32& milisecs);
+    XRGAMEPLAY_API void GetGameDateTime(u32& year, u32& month, u32& day, u32& hours, u32& mins, u32& secs, u32& milisecs);
 
-    float GetGameTimeFactor();
-    void SetGameTimeFactor(const float fTimeFactor);
-    void SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTimeFactor);
+    XRGAMEPLAY_API float GetGameTimeFactor();
+    XRGAMEPLAY_API void SetGameTimeFactor(const float fTimeFactor);
+    XRGAMEPLAY_API void SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTimeFactor);
 
-    float GetEnvironmentTimeFactor() const override;
-    void SetEnvironmentTimeFactor(const float fTimeFactor) override;
-    void SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor) override;
+    XRGAMEPLAY_API float GetEnvironmentTimeFactor() const override;
+    XRGAMEPLAY_API void SetEnvironmentTimeFactor(const float fTimeFactor) override;
+    XRGAMEPLAY_API void SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor) override;
 
     // gets current daytime [0..23]
-    u8 GetDayTime();
-    u32 GetGameDayTimeMS();
-    float GetGameDayTimeSec();
-    float GetEnvironmentGameDayTimeSec() const override;
+    XRGAMEPLAY_API u8 GetDayTime();
+    XRGAMEPLAY_API u32 GetGameDayTimeMS();
+    XRGAMEPLAY_API float GetGameDayTimeSec();
+    XRGAMEPLAY_API float GetEnvironmentGameDayTimeSec() const override;
 
 protected:
     // CFogOfWarMngr* m_pFogOfWarMngr;
@@ -394,16 +395,16 @@ protected:
 public:
     CMapManager& MapManager() const { return *m_map_manager; }
     CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
-    void OnAlifeSimulatorLoaded();
-    void OnAlifeSimulatorUnLoaded();
+    XRGAMEPLAY_API void OnAlifeSimulatorLoaded();
+    XRGAMEPLAY_API void OnAlifeSimulatorUnLoaded();
 
 protected:
     CBulletManager* m_pBulletManager;
 
 public:
     IC CBulletManager& BulletManager() { return *m_pBulletManager; }
-    bool IsServer();
-    bool IsClient();
+    XRGAMEPLAY_API bool IsServer();
+    XRGAMEPLAY_API bool IsClient();
     // Второй игрок одиночной игры (/listen): уровень загружен, но ни сервера,
     // ни A-Life у него нет, все объекты - Remote(). Их логика (Lua-биндеры,
     // схемы, спавн артефактов, симуляция фракций) живёт на хосте; здесь
@@ -414,8 +415,8 @@ public:
     // сети это неприемлемо: второй игрок видел бы мир рывками раз в секунду
     // (интерполяция сталкеров не запускается, а его собственный актёр у хоста
     // стоит). Флаг снимается, как только соединение или клиенты сетевые.
-    bool net_MinimizeUpdates() const;
-    CSE_Abstract* spawn_item(
+    XRGAMEPLAY_API bool net_MinimizeUpdates() const;
+    XRGAMEPLAY_API CSE_Abstract* spawn_item(
         LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item = false);
 
 protected:
@@ -426,28 +427,28 @@ protected:
 public:
     virtual u32 GetRealPing() { return m_dwRealPing; }
 public:
-    void remove_objects();
-    void OnSessionTerminate(pcstr reason) override;
+    XRGAMEPLAY_API void remove_objects();
+    XRGAMEPLAY_API void OnSessionTerminate(pcstr reason) override;
     file_transfer::client_site* m_file_transfer = nullptr;
     compression::ppmd_trained_stream* m_trained_stream = nullptr;
     compression::lzo_dictionary_buffer m_lzo_dictionary;
     // aligned to 16 bytes m_lzo_working_buffer
     u8* m_lzo_working_memory = nullptr;
     u8* m_lzo_working_buffer = nullptr;
-    void init_compression();
-    void deinit_compression();
+    XRGAMEPLAY_API void init_compression();
+    XRGAMEPLAY_API void deinit_compression();
 #ifdef DEBUG
     LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
 #endif
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 // XXX nitrocaster: should not cast to inherited
 IC CLevel& Level() { return *(CLevel*)g_pGameLevel; }
 IC game_cl_GameState& Game() { return *Level().game; }
-u32 GameID();
+XRGAMEPLAY_API u32 GameID();
 
 #ifdef DEBUG
 IC CLevelDebug& DBG() { return *(CLevelDebug*)Level().m_level_debug; }

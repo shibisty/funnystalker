@@ -14,6 +14,9 @@
 #include "script/game_object/script_game_object.h"
 #include "stalker_planner.h"
 
+// net1257: узел экспорта - здесь (один на оба модуля), класс экспортируется по членам
+IMPLEMENT_SCRIPT_REGISTER_NODE(CAI_Stalker, CGameObject, CScriptActionPlannerExport)
+
 void CAI_Stalker::script_register(lua_State* luaState)
 {
     using namespace luabind;

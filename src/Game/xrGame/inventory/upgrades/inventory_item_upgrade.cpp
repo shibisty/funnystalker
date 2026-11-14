@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "inventory/inventory_item.h"
 #include "inventory/inventory_item_impl.h"
 
@@ -20,8 +21,8 @@
 #include "level/Level.h"
 #include "inventory/weapon_api.h" // net1209
 
-extern int g_normalize_mouse_sens;
-extern int g_normalize_upgrade_mouse_sens;
+extern XRGAMEPLAY_DATA int g_normalize_mouse_sens;
+extern XRGAMEPLAY_DATA int g_normalize_upgrade_mouse_sens;
 
 bool CInventoryItem::has_upgrade_group(const shared_str& upgrade_group_id)
 {

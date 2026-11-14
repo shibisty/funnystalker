@@ -6,6 +6,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 #include "inventory_upgrade_manager.h"
 #include "inventory_upgrade_base.h"
@@ -16,7 +17,7 @@
 #include "ai/ai_space.h"
 #include "alife/alife_simulator.h"
 
-int g_upgrades_log = 0;
+XRGAMEPLAY_DATA int g_upgrades_log = 0;
 
 namespace inventory
 {
@@ -518,7 +519,7 @@ void Manager::reset_highlight(CInventoryItem& item)
 // net171: см. inventory_upgrade_manager.h
 static Manager* s_client_manager = nullptr;
 
-Manager& manager()
+XRGAMEPLAY_API Manager& manager()
 {
     if (ai().get_alife())
         return ai().alife().inventory_upgrade_manager();
@@ -530,7 +531,7 @@ Manager& manager()
     return *s_client_manager;
 }
 
-void destroy_client_manager() { xr_delete(s_client_manager); }
+XRGAMEPLAY_API void destroy_client_manager() { xr_delete(s_client_manager); }
 
 } // namespace upgrade
 } // namespace inventory

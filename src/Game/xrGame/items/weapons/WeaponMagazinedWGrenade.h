@@ -9,6 +9,7 @@ class CWeaponMagazinedWGrenade : public CWeaponMagazined, public CRocketLauncher
     typedef CWeaponMagazined inherited;
 
 public:
+    bool grenade_launcher_capable() const override { return true; } // net1261 (G3.7)
     CWeaponMagazinedWGrenade(ESoundTypes eSoundType = SOUND_TYPE_WEAPON_SUBMACHINEGUN);
     virtual ~CWeaponMagazinedWGrenade();
 
@@ -79,7 +80,7 @@ public:
     //дополнительные параметры патронов
     //для подствольника
     //-	CWeaponAmmo*			m_pAmmo2;
-    xr_vector<shared_str> m_ammoTypes2;
+    // net1263 (G3.9): гранаты - m_mag->ammo_types2 (gameplay::magazine_data, компонент `weapon`)
     u8 m_ammoType2;
 
     int iMagazineSize2;
@@ -93,5 +94,5 @@ public:
     virtual void UpdateGrenadeVisibility(bool visibility);
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CWeaponMagazined); // net1257: узел - в .cpp с script_register (домен)
 };

@@ -88,7 +88,19 @@ MECH_FILES |= {'objects/physics/' + f for f in (
 # (меню, заставки, погода игры) - знают всё по роли; с блюпринтами уйдут или сожмутся (план §5 G6–G7). Считать их
 # механизмами - значит мерить не то: шов там неустранимый по определению.
 DOMAIN_DIRS = ['script/game_object', 'script/ui']
-FILE_OVERRIDE = {'script/game_object/script_game_object.h': 'MECH', 'script/game_object/script_game_object_impl.h': 'MECH', # тип Lua-обёртки - механизм, его экспорт - домен
+FILE_OVERRIDE = {'script/game_object/script_game_object_core.cpp': 'MECH',  # net1246: ядро обёртки (ctor, имя)
+                 # net1247 (G1b.13): тела контейнера реестров A-Life (load/save/деструкторы доменных типов) - домен;
+                 # симулятор создаёт/удаляет его через alife_registry_factory.h
+                 'alife/alife_registry_container.cpp': 'DOMAIN',
+                 # net1248 (G1b.14): профиль персонажа (данные из xml: имя, сообщество, ранг, репутация, визуал, голос,
+                 # боевые параметры сталкера) - схема данных НПС, как CSE_*; его читают ИИ, баллистика, схема торговца
+                 'entities/specific_character.cpp': 'MECH', 'entities/specific_character.h': 'MECH',
+                 'entities/character_info.cpp': 'MECH', 'entities/character_info.h': 'MECH',
+                 'entities/shared_data.h': 'MECH', 'entities/xml_str_id_loader.h': 'MECH',
+                 'gameplay/relations/character_community.cpp': 'MECH', 'gameplay/relations/character_community.h': 'MECH',
+                 'gameplay/relations/character_rank.cpp': 'MECH', 'gameplay/relations/character_rank.h': 'MECH',
+                 'gameplay/relations/character_reputation.cpp': 'MECH', 'gameplay/relations/character_reputation.h': 'MECH',
+                 'script/game_object/script_game_object.h': 'MECH', 'script/game_object/script_game_object_impl.h': 'MECH', # тип Lua-обёртки - механизм, его экспорт - домен
                  'level/level_script.cpp': 'DOMAIN', 'level/GamePersistent.cpp': 'DOMAIN', 'level/GamePersistent.h': 'DOMAIN',
                  'console/console_commands.cpp': 'DOMAIN', 'console/console_commands_net.cpp': 'DOMAIN',
                  'xrGame.cpp': 'DOMAIN', 'xrGame.h': 'DOMAIN',
@@ -128,7 +140,31 @@ FILE_OVERRIDE = {'script/game_object/script_game_object.h': 'MECH', 'script/game
                  'items/outfit/BoneProtections.h': 'MECH', 'items/outfit/BoneProtections.cpp': 'MECH',
                  # net1213: контракт движения/ввода/сетевой интерполяции игрока (mcFwd…, net_input, InterpData) - без
                  # доменных зависимостей, его читают худ и эффекторы - механизм «игрок», как objects/base/player.h
-                 'actor/actor_defs.h': 'MECH'}  # net1213: окна игрового UI (держатель - механизм)  # net1212: корень композиции домена уровня (тела level_game.h)  # 'путь': 'MECH'|'DOMAIN'
+                 'actor/actor_defs.h': 'MECH',
+                 # net1246: флаги игрока (enum AF_*) - их держит механизм «игрок» (psActorFlags в player.cpp)
+                 'actor/Actor_Flags.h': 'MECH'}  # net1213: окна игрового UI (держатель - механизм)  # net1212: корень композиции домена уровня (тела level_game.h)  # 'путь': 'MECH'|'DOMAIN'
+# net1242 (G1b.3): схема серверных объектов A-Life (CSE_*: тела, пакеты, базовый Lua-экспорт схемы), фабрика
+# объектов (кроме регистратора классов object_factory_register и спаунера SDK object_factory_spawner - домен), мозги
+# A-Life (alife_human_brain, alife_monster_brain), свойства редактора (xrEProps, script_properties_list_helper,
+# gametype_chooser), Lua-обёртки базовых типов (вектор, матрица, цвет, флаги, пакет, reader, ini, токены) - данные
+# границы и механизмы, их тела механизм зовёт напрямую (tools/deps/gameplay_link.py: 224 -> 187)
+_ENT_CORE = ('xrServer_Objects.cpp', 'xrServer_Objects_ALife.cpp', 'xrServer_Objects_ALife_Items.cpp',
+             'xrServer_Objects_ALife_Monsters.cpp', 'xrServer_Objects_Abstract.cpp', 'xrServer_Object_Base.cpp',
+             'xrServer_Objects_Alife_Smartcovers.cpp', 'xrServer_Factory.cpp', 'xrServer_Objects_script.cpp',
+             'xrServer_Objects_ALife_script.cpp', 'xrServer_Objects_Alife_Smartcovers_script.cpp', 'alife_space.cpp',
+             'script_fvector_script.cpp', 'script_fmatrix_script.cpp', 'script_fcolor_script.cpp',
+             'script_flags_script.cpp', 'script_net_packet_script.cpp', 'script_reader_script.cpp',
+             'object_item_script.cpp',
+             'xrServer_Objects_script2.cpp')  # net1257: Lua схемы CSE_PHSkeleton/CSE_AbstractVisual - база MECH-наследников
+_ENT_PREF = ('object_factory', 'script_ini_file', 'script_token_list', 'script_rtoken_list', 'gametype_chooser',
+             'script_properties_list_helper', 'alife_human_brain', 'alife_monster_brain', 'xrEProps',
+             'script_value_wrapper')
+_ENT_KEEP = ('object_factory_register.cpp', 'object_factory_spawner.cpp', 'object_factory_spawner.h')
+_ENT = os.path.join(GAME, 'entities')
+for _f in (os.listdir(_ENT) if os.path.isdir(_ENT) else []):
+    if '.bak' not in _f and _f.endswith(('.cpp', '.h')) and (
+            _f in _ENT_CORE or (_f.startswith(_ENT_PREF) and _f not in _ENT_KEEP)):
+        FILE_OVERRIDE.setdefault('entities/' + _f, 'MECH')
 SKIP_INC = {'stdafx.h', 'pch_script.h', 'pch.h'}
 
 
@@ -175,8 +211,13 @@ ALLOWED = {
     ('ai/stalker/ai_stalker_misc.cpp', 'entities/character_info.h'),
     ('items/weapons/ballistics/Level_bullet_manager_firetrace.cpp', 'entities/character_info.h'),
     ('alife/objects/alife_trader_abstract.cpp', 'entities/specific_character.h'),
+    # net1242: схема торговца CSE_ALifeTraderAbstract хранит профиль - тот же шов «профиль» (G4)
+    ('entities/xrServer_Objects_ALife.cpp', 'entities/character_info.h'),
+    ('entities/xrServer_Objects_ALife_Monsters.cpp', 'entities/character_info.h'),
+    ('entities/xrServer_Objects_ALife_Monsters.cpp', 'entities/specific_character.h'),
+    ('entities/xrServer_Objects_Alife_Smartcovers.cpp', 'entities/character_info.h'),
     # CAI_Stalker наследует менеджер диалогов НПС - компонент «разговор» - G4
-    ('ai/stalker/ai_stalker.h', 'gameplay/dialogs/AI_PhraseDialogManager.h'),
+    # net1250: шов ai_stalker.h -> AI_PhraseDialogManager.h снят (разговор - компонент, ai/stalker/stalker_talk.h)
     # список доменных реестров сохранения A-Life - корень композиции (net1215)
     ('alife/alife_registry_container.h', 'alife/alife_registry_container_composition.h'),
 }

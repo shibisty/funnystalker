@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 // net409-410 (F2/F3, doc/fx_plan.md): частицы событий - капли крови, искры, сколы. Летят по баллистике, путь
 // проверяют лучами Jolt пачкой (ph_particle_rays). Касание: след на статике (кровь), отскок, лежат на полу (сколы).
 // Картинка (net410): визуал старого эффекта как пачка спрайтов (IParticleCustom::SetDrivenParticles); у капель
@@ -14,9 +15,9 @@ struct ICampfire; // net1217: костёр (objects/base/zone_api.h)
 namespace fx
 {
 // fx_blood_drops: 1 - кровь от попадания каплями (net409), 0 - одним следом по лучу попадания, как было
-extern int fx_blood_drops;
+extern XRGAMEPLAY_DATA int fx_blood_drops;
 // fx_impact_particles: 1 - искры о металл и сколы бетона от попаданий пуль (net410), 0 - нет
-extern int fx_impact_particles;
+extern XRGAMEPLAY_DATA int fx_impact_particles;
 
 // Капли крови от попадания: start - точка попадания, dir - направление удара (единичный), power - доля
 // номинального удара (0..), owner - кого ранили (сквозь своё тело капли летят дальше)
@@ -34,17 +35,17 @@ void emit_fire(const Fvector& ground, float cell_size, float intensity, float dt
 void emit_embers(const Fvector& ground, float cell_size, float strength, float dt);
 
 // Стадия particles (до рендера): движение, лучи, последствия
-void update_event_particles();
+XRGAMEPLAY_API void update_event_particles();
 // net727 (A2): тела живых рядом с камерой - силовые поля GPU-частиц рендера (раздвигают дым, пыль, туман)
-void push_force_fields();
+XRGAMEPLAY_API void push_force_fields();
 // net731 (B1): огонь на GPU-частицах DG - вид по имени (configs\fx\gpu_particles.ltx), частота в с; gpu_fire - рендер
 // умеет (виды есть) - тогда старые частицы огня и дыма не нужны
-bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate);
-bool gpu_fire();
+XRGAMEPLAY_API bool gpu_stream(pcstr kind, const Fvector& p, const Fvector& dir, float rate);
+XRGAMEPLAY_API bool gpu_fire();
 // net731: костры - GPU-огонь каждый кадр (список живых костров)
-void campfire_add(::ICampfire* cf); // net1217
-void campfire_remove(::ICampfire* cf);
-void update_campfires_gpu();
+XRGAMEPLAY_API void campfire_add(::ICampfire* cf); // net1217
+XRGAMEPLAY_API void campfire_remove(::ICampfire* cf);
+XRGAMEPLAY_API void update_campfires_gpu();
 
 // Снос уровня: треугольники и тела старого уровня больше недействительны
 void clear_event_particles();

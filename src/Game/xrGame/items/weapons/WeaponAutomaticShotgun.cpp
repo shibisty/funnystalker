@@ -92,7 +92,7 @@ void CWeaponAutomaticShotgun::Reload()
 
 void CWeaponAutomaticShotgun::TriStateReload()
 {
-    if (m_magazine.size() == (u32)iMagazineSize || !HaveCartridgeInInventory(1))
+    if (m_magazine.size() == (u32)m_mag->size || !HaveCartridgeInInventory(1))
         return;
     CWeapon::Reload();
     m_sub_state = eSubstateReloadBegin;
@@ -109,7 +109,7 @@ void CWeaponAutomaticShotgun::OnStateSwitch(u32 S, u32 oldState)
 
     CWeapon::OnStateSwitch(S, oldState);
 
-    if (m_magazine.size() == (u32)iMagazineSize || !HaveCartridgeInInventory(1))
+    if (m_magazine.size() == (u32)m_mag->size || !HaveCartridgeInInventory(1))
     {
         switch2_EndReload();
         m_sub_state = eSubstateReloadEnd;
@@ -178,7 +178,7 @@ bool CWeaponAutomaticShotgun::HaveCartridgeInInventory(u8 cnt)
     u32 ac = GetAmmoCount(m_ammoType);
     if (ac < cnt)
     {
-        for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
+        for (u8 i = 0; i < u8(m_mag->ammo_types.size()); ++i)
         {
             if (m_ammoType == i)
                 continue;
@@ -207,11 +207,11 @@ u8 CWeaponAutomaticShotgun::AddCartridge(u8 cnt)
     if (!HaveCartridgeInInventory(1))
         return 0;
 
-    m_pCurrentAmmo = smart_cast<CWeaponAmmo*>(m_pInventory->GetAny(m_ammoTypes[m_ammoType].c_str()));
+    m_pCurrentAmmo = smart_cast<CWeaponAmmo*>(m_pInventory->GetAny(m_mag->ammo_types[m_ammoType].c_str()));
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType].c_str(), m_ammoType);
+        m_DefaultCartridge.Load(m_mag->ammo_types[m_ammoType].c_str(), m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
     while (cnt)
     {
@@ -260,8 +260,8 @@ void CWeaponAutomaticShotgun::net_Import(NET_Packet& P)
         if (LocalAmmoType == l_cartridge.m_LocalAmmoType)
             continue;
 #ifdef DEBUG
-        Msg("! %s reload to %s", l_cartridge.m_ammoSect.c_str(), m_ammoTypes[LocalAmmoType].c_str());
+        Msg("! %s reload to %s", l_cartridge.m_ammoSect.c_str(), m_mag->ammo_types[LocalAmmoType].c_str());
 #endif
-        l_cartridge.Load(m_ammoTypes[LocalAmmoType].c_str(), LocalAmmoType);
+        l_cartridge.Load(m_mag->ammo_types[LocalAmmoType].c_str(), LocalAmmoType);
     }
 }

@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/base/entity_alive.h"
 #include "script/entities/script_entity.h"
@@ -30,7 +31,7 @@ class CAI_Stalker;
 class CDangerObject;
 class moving_object;
 
-class CCustomMonster : public CEntityAlive,
+class XRGAMEPLAY_API CCustomMonster : public CEntityAlive,
                        public CScriptEntity,
                        public Feel::Vision,
                        public Feel::Sound,
@@ -49,7 +50,7 @@ private:
     u32 m_last_client_update_time;
 
 protected:
-    struct SAnimState
+    struct XRGAMEPLAY_API SAnimState /* net1257 */
     {
         MotionID fwd;
         MotionID back;

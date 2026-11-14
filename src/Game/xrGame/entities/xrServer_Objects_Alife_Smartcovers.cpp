@@ -89,6 +89,12 @@ void CSE_SmartCover::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
     inherited1::STATE_Read(tNetPacket, size);
     cform_read(tNetPacket);
+    if (m_wVersion >= SPAWN_VERSION_SAVE) // net1280: сейв - только боевой режим и стрельба (их меняют скрипты)
+    {
+        m_is_combat_cover = tNetPacket.r_u8();
+        m_can_fire = tNetPacket.r_u8();
+        return;
+    }
     tNetPacket.r_stringZ(m_description);
     m_hold_position_time = tNetPacket.r_float();
     if (m_wVersion >= 120)
@@ -111,10 +117,28 @@ void CSE_SmartCover::STATE_Read(NET_Packet& tNetPacket, u16 size)
     }
 }
 
+void CSE_SmartCover::copy_spawn_properties(const CSE_Abstract& source) // net1280
+{
+    inherited1::copy_spawn_properties(source);
+    if (const auto* s = dynamic_cast<const CSE_SmartCover*>(&source))
+    {
+        m_description = s->m_description;
+        m_hold_position_time = s->m_hold_position_time;
+        m_enter_min_enemy_distance = s->m_enter_min_enemy_distance;
+        m_exit_min_enemy_distance = s->m_exit_min_enemy_distance;
+    }
+}
+
 void CSE_SmartCover::STATE_Write(NET_Packet& tNetPacket)
 {
     inherited1::STATE_Write(tNetPacket);
     cform_write(tNetPacket);
+    if (cse_save_writing) // net1280
+    {
+        tNetPacket.w_u8((u8)m_is_combat_cover);
+        tNetPacket.w_u8((u8)m_can_fire);
+        return;
+    }
     tNetPacket.w_stringZ(m_description);
     tNetPacket.w_float(m_hold_position_time);
     tNetPacket.w_float(m_enter_min_enemy_distance);

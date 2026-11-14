@@ -3753,12 +3753,6 @@
     <ClInclude Include="ai\monsters\common\trajectories.h">
       <Filter>AI\AMonsters\common\trajectories</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker.h">
-      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
-    </ClInclude>
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_effector.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
     </ClInclude>
@@ -3819,20 +3813,8 @@
     <ClInclude Include="ai\Monsters\Bloodsucker\bloodsucker_alien.h">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Alien Feature</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\Boar\boar.h">
-      <Filter>AI\AMonsters\monsters\Boar</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Boar\boar_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Boar</Filter>
-    </ClInclude>
     <ClInclude Include="AI\Crow\ai_crow.h">
       <Filter>AI\AMonsters\monsters\Crow</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Burer\burer.h">
-      <Filter>AI\AMonsters\monsters\Burer</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Burer\burer_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Burer</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Burer\burer_state_attack.h">
       <Filter>AI\AMonsters\monsters\Burer\Attack</Filter>
@@ -3879,70 +3861,13 @@
     <ClInclude Include="ai\Monsters\Burer\burer_fast_gravi.h">
       <Filter>AI\AMonsters\monsters\Burer\Fast Gravi</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera.h">
-      <Filter>AI\AMonsters\monsters\Chimera</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Chimera</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_roar.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_roar_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_steal.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_steal_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_walk.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_threaten_walk_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state threaten</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_come_out.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_come_out_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_move_to_cover.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Chimera\chimera_state_hunting_move_to_cover_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\state hunting</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\PseudoGigant\pseudo_gigant.h">
-      <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
-    </ClInclude>
     <ClInclude Include="ai\Monsters\PseudoGigant\pseudo_gigant_step_effector.h">
       <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\PseudoGigant\pseudogigant_state_manager.h">
-      <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Poltergeist\poltergeist.h">
-      <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
+    <ClInclude Include="ai\Monsters\Poltergeist\poltergeist_ability.h">
+      <Filter>AI\AMonsters\monsters\Poltergeist\Abilities</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Poltergeist\poltergeist_movement.h">
-      <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Poltergeist\poltergeist_state_manager.h">
       <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Poltergeist\poltergeist_state_rest.h">
@@ -3953,39 +3878,6 @@
     </ClInclude>
     <ClInclude Include="ai\Monsters\Poltergeist\poltergeist_state_attack_hidden_inline.h">
       <Filter>AI\AMonsters\monsters\Poltergeist\Hidden Attack</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Zombie\zombie.h">
-      <Filter>AI\AMonsters\monsters\Zombie</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Zombie\zombie_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Zombie</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Zombie\zombie_state_attack_run.h">
-      <Filter>AI\AMonsters\monsters\Zombie\States</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Zombie\zombie_state_attack_run_inline.h">
-      <Filter>AI\AMonsters\monsters\Zombie\States</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Fracture\fracture.h">
-      <Filter>AI\AMonsters\monsters\Fracture</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Fracture\fracture_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Fracture</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Snork\snork.h">
-      <Filter>AI\AMonsters\monsters\Snork</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Snork\snork_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Snork</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Snork\snork_jump.h">
-      <Filter>AI\AMonsters\monsters\Snork\Special Jump</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Controller\controller.h">
-      <Filter>AI\AMonsters\monsters\Controller</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Controller\controller_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Controller</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Controller\controller_state_attack.h">
       <Filter>AI\AMonsters\monsters\Controller\State Attack</Filter>
@@ -4059,26 +3951,11 @@
     <ClInclude Include="ai\Monsters\Controller\controller_psy_hit_effector.h">
       <Filter>AI\AMonsters\monsters\Controller\Psy hit</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\Cat\cat.h">
-      <Filter>AI\AMonsters\monsters\Cat</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Cat\cat_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Cat</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Tushkano\tushkano.h">
-      <Filter>AI\AMonsters\monsters\Tushkano</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Tushkano\tushkano_state_manager.h">
+    <ClInclude Include="ai\monsters\generic\generic_monster.h">
       <Filter>AI\AMonsters\monsters\Tushkano</Filter>
     </ClInclude>
     <ClInclude Include="ai\phantom\phantom.h">
       <Filter>AI\AMonsters\monsters\Phantom</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Dog\dog.h">
-      <Filter>AI\AMonsters\monsters\Dog</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Dog\dog_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Dog</Filter>
     </ClInclude>
     <ClInclude Include="ai\monsters\rats\ai_rat.h">
       <Filter>AI\AMonsters\monsters\Rats</Filter>
@@ -4107,28 +3984,7 @@
     <ClInclude Include="ai\monsters\rats\rat_state_base_inline.h">
       <Filter>AI\AMonsters\monsters\Rats\states\base</Filter>
     </ClInclude>
-    <ClInclude Include="ai\Monsters\Flesh\flesh.h">
-      <Filter>AI\AMonsters\monsters\Flesh</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Flesh\flesh_state_manager.h">
-      <Filter>AI\AMonsters\monsters\Flesh</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Pseudodog\pseudodog.h">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Pseudodog\pseudodog_psi_effector.h">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Pseudodog\pseudodog_state_manager.h">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Pseudodog\psy_dog.h">
-      <Filter>AI\AMonsters\monsters\DogPsy</Filter>
-    </ClInclude>
     <ClInclude Include="ai\Monsters\Pseudodog\psy_dog_aura.h">
-      <Filter>AI\AMonsters\monsters\DogPsy</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\Monsters\Pseudodog\psy_dog_state_manager.h">
       <Filter>AI\AMonsters\monsters\DogPsy</Filter>
     </ClInclude>
     <ClInclude Include="ai\Monsters\Pseudodog\psy_dog_state_psy_attack.h">
@@ -4150,6 +4006,9 @@
       <Filter>AI\AMonsters\humans\trader</Filter>
     </ClInclude>
     <ClInclude Include="Ai\Stalker\ai_stalker.h">
+      <Filter>AI\AMonsters\humans\stalker</Filter>
+    </ClInclude>
+    <ClInclude Include="Ai\Stalker\stalker_talk.h">
       <Filter>AI\AMonsters\humans\stalker</Filter>
     </ClInclude>
     <ClInclude Include="alife\alife_online_prefetch.h">
@@ -4824,9 +4683,6 @@
     <ClInclude Include="objects\physics\PHCollisionDamageReceiver.h">
       <Filter>Core\Client\Objects\physics\CollisionDamageReceiver</Filter>
     </ClInclude>
-    <ClInclude Include="objects\physics\DestroyablePhysicsObject.h">
-      <Filter>Core\Client\Objects\physics\DestroyablePhysicsObject</Filter>
-    </ClInclude>
     <ClInclude Include="objects\physics\animation_script_callback.h">
       <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
     </ClInclude>
@@ -5046,23 +4902,11 @@
     <ClInclude Include="items\weapons\WeaponCustomPistol.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
     </ClInclude>
-    <ClInclude Include="items\weapons\WeaponPistol.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
-    </ClInclude>
     <ClInclude Include="items\weapons\Grenade.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles</Filter>
     </ClInclude>
     <ClInclude Include="items\weapons\Missile.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\Scope.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Scope</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\Silencer.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Silencer</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\GrenadeLauncher.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\GrenadeLauncher</Filter>
     </ClInclude>
     <ClInclude Include="items\weapons\CustomRocket.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher</Filter>
@@ -5079,56 +4923,11 @@
     <ClInclude Include="items\weapons\WeaponMagazinedWGrenade.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
     </ClInclude>
-    <ClInclude Include="items\weapons\WeaponWalther.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Walther 99</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponVintorez.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Vintorez</Filter>
-    </ClInclude>
     <ClInclude Include="items\weapons\WeaponKnife.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
     </ClInclude>
-    <ClInclude Include="items\weapons\WeaponGroza.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Groza</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\RGD5.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RGD5</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponVal.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Val</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponUSP45.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon USP45</Filter>
-    </ClInclude>
     <ClInclude Include="items\weapons\Bolt.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Bolt</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponSVU.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVU</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponRPG7.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RPG7</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\F1.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Grenade F1</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponSVD.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVD</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponAK74.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AK74</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponLR300.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\LR300</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponFN2000.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FN2000</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponHPSA.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\HPSA</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponPM.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\PM</Filter>
     </ClInclude>
     <ClInclude Include="items\weapons\WeaponBinoculars.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular</Filter>
@@ -5138,15 +4937,6 @@
     </ClInclude>
     <ClInclude Include="items\weapons\WeaponShotgun.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Shotgun</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponFORT.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FORT</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\WeaponRG6.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon RG6</Filter>
-    </ClInclude>
-    <ClInclude Include="items\weapons\weaponBM16.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\BM-16</Filter>
     </ClInclude>
     <ClInclude Include="items\weapons\WeaponAutomaticShotgun.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AutomaticShotgun</Filter>
@@ -5160,59 +4950,11 @@
     <ClInclude Include="items\artefacts\artefact_activation.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
     </ClInclude>
-    <ClInclude Include="items\artefacts\GraviArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\GraviArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\BlackDrops.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BlackDrops</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\Needles.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Needles</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\BastArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BastArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\BlackGraviArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BlackGraviArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\DummyArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\DummyArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\ZudaArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\ZudaArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\ThornArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\ThornArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\FadedBall.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\MercuryBall.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball\Mercury Ball</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\ElectricBall.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Electric Ball</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\RustyHairArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\RustyHairArtifact</Filter>
-    </ClInclude>
-    <ClInclude Include="items\artefacts\GalantineArtifact.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\GalantineArtifact</Filter>
-    </ClInclude>
     <ClInclude Include="ui\ArtefactDetectorUI.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors</Filter>
     </ClInclude>
     <ClInclude Include="items\devices\CustomDetector.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors</Filter>
-    </ClInclude>
-    <ClInclude Include="items\devices\SimpleDetector.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors\Simple Detector</Filter>
-    </ClInclude>
-    <ClInclude Include="items\devices\AdvancedDetector.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors\AdvancedDetector</Filter>
-    </ClInclude>
-    <ClInclude Include="items\devices\EliteDetector.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors\EliteDetector</Filter>
     </ClInclude>
     <ClInclude Include="items\devices\Torch.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Devices\Torch</Filter>
@@ -5229,18 +4971,6 @@
     <ClInclude Include="items\pda\PdaMsg.h">
       <Filter>Core\Client\Objects\items &amp; weapons\PDA &amp; information</Filter>
     </ClInclude>
-    <ClInclude Include="items\consumables\antirad.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClInclude>
-    <ClInclude Include="items\consumables\BottleItem.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClInclude>
-    <ClInclude Include="items\consumables\FoodItem.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClInclude>
-    <ClInclude Include="items\consumables\medkit.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClInclude>
     <ClInclude Include="items\outfit\ActorHelmet.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
     </ClInclude>
@@ -5252,21 +4982,6 @@
     </ClInclude>
     <ClInclude Include="items\outfit\CustomOutfit.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClInclude>
-    <ClInclude Include="items\outfit\ExoOutfit.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClInclude>
-    <ClInclude Include="items\outfit\MilitaryOutfit.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClInclude>
-    <ClInclude Include="items\outfit\ScientificOutfit.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClInclude>
-    <ClInclude Include="items\outfit\StalkerOutfit.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClInclude>
-    <ClInclude Include="items\misc\InfoDocument.h">
-      <Filter>Core\Client\Objects\items &amp; weapons\Documents</Filter>
     </ClInclude>
     <ClInclude Include="items\hud\hud_item_object.h">
       <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
@@ -5292,26 +5007,14 @@
     <ClInclude Include="trade\trade.h">
       <Filter>Core\Client\Objects\searchlight\Trade</Filter>
     </ClInclude>
+    <ClInclude Include="zones\zone_component.h">
+      <Filter>Core\Client\Objects\zones\CustomZone</Filter>
+    </ClInclude>
     <ClInclude Include="zones\CustomZone.h">
       <Filter>Core\Client\Objects\zones\CustomZone</Filter>
     </ClInclude>
-    <ClInclude Include="zones\FryupZone.h">
-      <Filter>Core\Client\Objects\zones\FryUpZone</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\GraviZone.h">
-      <Filter>Core\Client\Objects\zones\GraviZone</Filter>
-    </ClInclude>
     <ClInclude Include="zones\level_changer.h">
       <Filter>Core\Client\Objects\zones\LevelChanger</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\Mincer.h">
-      <Filter>Core\Client\Objects\zones\Mincer</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\MosquitoBald.h">
-      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\RadioactiveZone.h">
-      <Filter>Core\Client\Objects\zones\RadioactiveZone</Filter>
     </ClInclude>
     <ClInclude Include="zones\script_zone.h">
       <Filter>Core\Client\Objects\zones\ScriptZone</Filter>
@@ -5319,29 +5022,14 @@
     <ClInclude Include="zones\team_base_zone.h">
       <Filter>Core\Client\Objects\zones\TeamBaseZone</Filter>
     </ClInclude>
-    <ClInclude Include="zones\TorridZone.h">
-      <Filter>Core\Client\Objects\zones\TorridZone</Filter>
-    </ClInclude>
     <ClInclude Include="zones\space_restrictor.h">
       <Filter>Core\Client\Objects\zones\SpaceRestrictor</Filter>
     </ClInclude>
     <ClInclude Include="zones\space_restrictor_inline.h">
       <Filter>Core\Client\Objects\zones\SpaceRestrictor</Filter>
     </ClInclude>
-    <ClInclude Include="zones\HairsZone.h">
-      <Filter>Core\Client\Objects\zones\HairsZone</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\NoGravityZone.h">
-      <Filter>Core\Client\Objects\zones\NoGravityZone</Filter>
-    </ClInclude>
     <ClInclude Include="zones\smart_zone.h">
       <Filter>Core\Client\Objects\zones\SmartZone</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\ZoneVisual.h">
-      <Filter>Core\Client\Objects\zones\ZoneVisual</Filter>
-    </ClInclude>
-    <ClInclude Include="zones\ZoneCampfire.h">
-      <Filter>Core\Client\Objects\zones\campfire</Filter>
     </ClInclude>
     <ClInclude Include="vehicles\car\Car.h">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
@@ -5949,9 +5637,6 @@
     <ClInclude Include="utils\raypick.h">
       <Filter>Core\Common</Filter>
     </ClInclude>
-    <ClInclude Include="zones\AmebaZone.h">
-      <Filter>Core\Client\Objects\zones\Ameba</Filter>
-    </ClInclude>
     <ClInclude Include="ui\UIFactionWarWnd.h">
       <Filter>UI\Common\PDA\FractionWar</Filter>
     </ClInclude>
@@ -6004,12 +5689,6 @@
     <ClInclude Include="ui\UIArtefactPanel.h">
       <Filter>UI\Common\MainIngame</Filter>
     </ClInclude>
-    <ClInclude Include="ai\monsters\chimera\chimera_attack_state.h">
-      <Filter>AI\AMonsters\monsters\Chimera\states</Filter>
-    </ClInclude>
-    <ClInclude Include="ai\monsters\chimera\chimera_attack_state_inline.h">
-      <Filter>AI\AMonsters\monsters\Chimera\states</Filter>
-    </ClInclude>
     <ClInclude Include="items\explosives\Explosive.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Explosives</Filter>
     </ClInclude>
@@ -6057,707 +5736,20 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ai\components\damage_manager.cpp">
-      <Filter>AI\AComponents\DamageManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\action_base_script.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionBase</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\script_action_wrapper.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionBase\ScriptActionWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\action_planner_script.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\script_action_planner_wrapper.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionPlanner\ScriptActionPlannerWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\action_planner_action_script.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\script_action_planner_action_wrapper.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\ActionPlannerAction\ScriptActionPlannerActionWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\property_storage_script.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\PropertyStorage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\property_evaluator_script.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\decision\script_property_evaluator_wrapper.cpp">
-      <Filter>AI\AComponents\DecisionManagement\ActionManagement\WorldPropertyEvaluator\ScriptPropertyEvaluatorWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\components\material_manager.cpp">
-      <Filter>AI\AComponents\MaterialManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\memory_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\memory_space_script.cpp">
-      <Filter>AI\AComponents\MemoryManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\item_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\clsuterized_data_managers\ItemManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\danger_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\danger_object.cpp">
-      <Filter>AI\AComponents\MemoryManager\clsuterized_data_managers\DangerManager\danger_object</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\enemy_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\clsuterized_data_managers\EnemyManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\hit_memory_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\raw_data_managers\HitMemoryManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\sound_memory_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\raw_data_managers\SoundMemoryManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\visual_memory_manager.cpp">
-      <Filter>AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\visual_memory_params.cpp">
-      <Filter>AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\visual_memory_params</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\memory\vision_client.cpp">
-      <Filter>AI\AComponents\MemoryManager\raw_data_managers\VisualMemoryManager\vision_client</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\movement_manager.cpp">
-      <Filter>AI\AComponents\MovementManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\movement_manager_game.cpp">
-      <Filter>AI\AComponents\MovementManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\movement_manager_level.cpp">
-      <Filter>AI\AComponents\MovementManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\movement_manager_patrol.cpp">
-      <Filter>AI\AComponents\MovementManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\movement_manager_physic.cpp">
-      <Filter>AI\AComponents\MovementManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\location_manager.cpp">
-      <Filter>AI\AComponents\MovementManager\LocationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\detail_path_manager.cpp">
-      <Filter>AI\AComponents\MovementManager\PathManagers\DetailPathManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\detail_path_manager_smooth.cpp">
-      <Filter>AI\AComponents\MovementManager\PathManagers\DetailPathManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\patrol_path_manager.cpp">
-      <Filter>AI\AComponents\MovementManager\PathManagers\PatrolPathManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\restricted_object.cpp">
-      <Filter>AI\AComponents\MovementManager\RestrictedObject</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_handler.cpp">
-      <Filter>AI\AComponents\ObjectHandler</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_handler_planner.cpp">
-      <Filter>AI\AComponents\ObjectHandler\planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_handler_planner_missile.cpp">
-      <Filter>AI\AComponents\ObjectHandler\planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_handler_planner_weapon.cpp">
-      <Filter>AI\AComponents\ObjectHandler\planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_actions.cpp">
-      <Filter>AI\AComponents\ObjectHandler\planner\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\object_handler\object_property_evaluators.cpp">
-      <Filter>AI\AComponents\ObjectHandler\planner\properties</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sight\sight_manager.cpp">
-      <Filter>AI\AComponents\SightManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sight\sight_manager_target.cpp">
-      <Filter>AI\AComponents\SightManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sight\sight_action.cpp">
-      <Filter>AI\AComponents\SightManager\sight_action</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sight\aimers_weapon.cpp">
-      <Filter>AI\AComponents\SightManager\aimers\weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sight\aimers_base.cpp">
-      <Filter>AI\AComponents\SightManager\aimers\base</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sound\sound_player.cpp">
-      <Filter>AI\AComponents\SoundPlayer</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sound\sound_collection_storage.cpp">
-      <Filter>AI\AComponents\SoundPlayer\sound_collection_storage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_manager.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestriction</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_holder.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_base.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBase</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_bridge.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionBridge</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_composition.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionComposition</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\restrictions\space_restriction_shape.cpp">
-      <Filter>AI\AComponents\SpaceRestrictionManager\SpaceRestrictionHolder\SpaceRestrictionShape</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\movement\step_manager.cpp">
-      <Filter>AI\AComponents\Step Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\moving_objects.cpp">
-      <Filter>AI\AComponents\moving_objects</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\moving_objects_dynamic.cpp">
-      <Filter>AI\AComponents\moving_objects</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\moving_objects_dynamic_collision.cpp">
-      <Filter>AI\AComponents\moving_objects</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\moving_objects_static.cpp">
-      <Filter>AI\AComponents\moving_objects</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\moving_object.cpp">
-      <Filter>AI\AComponents\moving_objects\moving_object</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\moving_objects\obstacles_query.cpp">
-      <Filter>AI\AComponents\moving_objects\obstacles_query</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\doors\doors_door.cpp">
-      <Filter>AI\AComponents\doors_manager\door</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\doors\doors_actor.cpp">
-      <Filter>AI\AComponents\doors_manager\actor</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\doors\doors_manager.cpp">
-      <Filter>AI\AComponents\doors_manager\manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\cover_manager.cpp">
-      <Filter>AI\ACover</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\cover_point_script.cpp">
-      <Filter>AI\ACover\cover_point</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_storage.cpp">
-      <Filter>AI\ACover\smart_cover\storage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_description.cpp">
-      <Filter>AI\ACover\smart_cover\storage\description</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_loophole.cpp">
-      <Filter>AI\ACover\smart_cover\storage\description\loophole</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_action.cpp">
-      <Filter>AI\ACover\smart_cover\storage\description\loophole\action</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_transition.cpp">
-      <Filter>AI\ACover\smart_cover\storage\description\transitions\transition</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_transition_animation.cpp">
-      <Filter>AI\ACover\smart_cover\storage\description\transitions\animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover.cpp">
-      <Filter>AI\ACover\smart_cover\cover</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_detail.cpp">
-      <Filter>AI\ACover\smart_cover\detail</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_object.cpp">
-      <Filter>AI\ACover\smart_cover\object</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\cover\smart_cover_object_script.cpp">
-      <Filter>AI\ACover\smart_cover\object</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\ai\ai_debug_variables.cpp">
-      <Filter>AI\ADebug</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\ai\dbg_draw_frustum.cpp">
-      <Filter>AI\ADebug</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\ai\debug_text_tree.cpp">
-      <Filter>AI\ADebug</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\eval\ef_primary.cpp">
-      <Filter>AI\AEval\functions\primary</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\eval\ef_pattern.cpp">
-      <Filter>AI\AEval\functions\patterns</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\eval\ef_storage.cpp">
-      <Filter>AI\AEval\storage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\eval\ef_storage_script.cpp">
-      <Filter>AI\AEval\storage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_manager.cpp">
-      <Filter>AI\AGroup\agent_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_corpse_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_corpse_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_enemy_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_enemy_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_explosive_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_explosive_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\danger_explosive.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_explosive_manager\danger_explosive</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_location_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_location_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\danger_location.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_location_manager\danger_location</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\danger_cover_location.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_location_manager\danger_cover_location</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\danger_object_location.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_location_manager\danger_object_location</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_member_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_member_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_memory_manager.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_memory_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_manager_planner.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_manager_actions.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_planner\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\agent_manager\agent_manager_properties.cpp">
-      <Filter>AI\AGroup\agent_manager\agent_planner\properties</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_simulator.cpp">
-      <Filter>AI\ALife</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_simulator_script.cpp">
-      <Filter>AI\ALife</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\alife_space.cpp">
-      <Filter>AI\ALife</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_interaction_manager.cpp">
-      <Filter>AI\ALife\interaction_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_communication_manager.cpp">
-      <Filter>AI\ALife\interaction_manager\communication_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_combat_manager.cpp">
-      <Filter>AI\ALife\interaction_manager\combat_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_simulator_base.cpp">
-      <Filter>AI\ALife\simulator_base</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_simulator_base2.cpp">
-      <Filter>AI\ALife\simulator_base</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_simulator_header.cpp">
-      <Filter>AI\ALife\simulator_base\header</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_graph_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\graph_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_group_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\group_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_object_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\object_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_schedule_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\schedule_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_smart_terrain_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\smart_terrain_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_spawn_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\spawn_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_spawn_registry_spawn.cpp">
-      <Filter>AI\ALife\simulator_base\registries\spawn_registry</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_spawn_registry_header.cpp">
-      <Filter>AI\ALife\simulator_base\registries\spawn_registry\header</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\server_entity_wrapper.cpp">
-      <Filter>AI\ALife\simulator_base\registries\spawn_registry\server_entity_wrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_story_registry.cpp">
-      <Filter>AI\ALife\simulator_base\registries\story_registry</Filter>
-    </ClCompile>
     <ClCompile Include="alife\alife_registry_container.cpp">
       <Filter>AI\ALife\simulator_base\registry_container</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_smart_terrain_task.cpp">
-      <Filter>AI\ALife\simulator_base\smart_terrain_task</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_smart_terrain_task_script.cpp">
-      <Filter>AI\ALife\simulator_base\smart_terrain_task</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_time_manager.cpp">
-      <Filter>AI\ALife\simulator_base\time_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_update_manager.cpp">
-      <Filter>AI\ALife\update_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_storage_manager.cpp">
-      <Filter>AI\ALife\update_manager\storage_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_surge_manager.cpp">
-      <Filter>AI\ALife\update_manager\surge_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_switch_manager.cpp">
-      <Filter>AI\ALife\update_manager\switch_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\saved_game_wrapper.cpp">
-      <Filter>AI\ALife\saved_game_wrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\saved_game_wrapper_script.cpp">
-      <Filter>AI\ALife\saved_game_wrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade_manager.cpp">
-      <Filter>AI\ALife\inventory_upgrade</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade_base.cpp">
-      <Filter>AI\ALife\inventory_upgrade\upgrade_base</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade_group.cpp">
-      <Filter>AI\ALife\inventory_upgrade\upgrade_group</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade.cpp">
-      <Filter>AI\ALife\inventory_upgrade\upgrade</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade_root.cpp">
-      <Filter>AI\ALife\inventory_upgrade\upgrade_root</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_upgrade_property.cpp">
-      <Filter>AI\ALife\inventory_upgrade\property</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_anomalous_zone.cpp">
-      <Filter>AI\ALife\server_entities\anomalous_zone</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_creature_abstract.cpp">
-      <Filter>AI\ALife\server_entities\creature_abstract</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_dynamic_object.cpp">
-      <Filter>AI\ALife\server_entities\dynamic_object</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_human_abstract.cpp">
-      <Filter>AI\ALife\server_entities\human</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\alife_human_brain.cpp">
-      <Filter>AI\ALife\server_entities\human\brain</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_human_brain_script.cpp">
-      <Filter>AI\ALife\server_entities\human\brain</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_human_object_handler.cpp">
-      <Filter>AI\ALife\server_entities\human\object_handler</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_group_abstract.cpp">
-      <Filter>AI\ALife\server_entities\group_abstract</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_abstract.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_base.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\alife_monster_brain.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\brain</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_brain_script.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\brain</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_movement_manager.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_movement_manager_script.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_detail_path_manager.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_detail_path_manager_script.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager\detail_path_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_monster_patrol_path_manager_script.cpp">
-      <Filter>AI\ALife\server_entities\monster_abstract\movement_manager\patrol_path_manager</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_object.cpp">
-      <Filter>AI\ALife\server_entities\object</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_online_offline_group.cpp">
-      <Filter>AI\ALife\server_entities\online_offline_group</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_online_offline_group_brain.cpp">
-      <Filter>AI\ALife\server_entities\online_offline_group\brain</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_smart_zone.cpp">
-      <Filter>AI\ALife\server_entities\smart_zone</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_trader.cpp">
-      <Filter>AI\ALife\server_entities\trader</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\objects\alife_trader_abstract.cpp">
-      <Filter>AI\ALife\server_entities\trader_abstract</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\common\CustomMonster.cpp">
-      <Filter>AI\AMonsters\common\custom</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\common\CustomMonster_VCPU.cpp">
-      <Filter>AI\AMonsters\common\custom</Filter>
-    </ClCompile>
-    <ClCompile Include="AI\ai_monsters_misc.cpp">
-      <Filter>AI\AMonsters\common\miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="script\entities\binder_player.cpp">
       <Filter>AI\AMonsters\common\script\script_binder</Filter>
     </ClCompile>
-    <ClCompile Include="script\entities\script_binder.cpp">
-      <Filter>AI\AMonsters\common\script\script_binder</Filter>
-    </ClCompile>
-    <ClCompile Include="script\entities\script_entity.cpp">
-      <Filter>AI\AMonsters\common\script\script_entity</Filter>
-    </ClCompile>
-    <ClCompile Include="script\entities\script_object.cpp">
-      <Filter>AI\AMonsters\common\script\script_object</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_anim.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_debug.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_feel.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_misc.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_net.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_path.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_script.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_startup.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\BaseMonster\base_monster_think.cpp">
-      <Filter>AI\AMonsters\common\base monster</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_utils.cpp">
-      <Filter>AI\AMonsters\common\components</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\anti_aim_ability.cpp">
-      <Filter>AI\AMonsters\common\components</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\monster_aura.cpp">
-      <Filter>AI\AMonsters\common\components</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_corpse_manager.cpp">
-      <Filter>AI\AMonsters\common\components</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_enemy_manager.cpp">
-      <Filter>AI\AMonsters\common\components</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_bones.cpp">
-      <Filter>AI\AMonsters\common\components\Bones</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_corpse_memory.cpp">
-      <Filter>AI\AMonsters\common\components\Memory</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_enemy_memory.cpp">
-      <Filter>AI\AMonsters\common\components\Memory</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_hit_memory.cpp">
-      <Filter>AI\AMonsters\common\components\Memory</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_sound_memory.cpp">
-      <Filter>AI\AMonsters\common\components\Memory</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_squad.cpp">
-      <Filter>AI\AMonsters\common\components\Squad</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_squad_attack.cpp">
-      <Filter>AI\AMonsters\common\components\Squad</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_squad_rest.cpp">
-      <Filter>AI\AMonsters\common\components\Squad</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_squad_manager.cpp">
-      <Filter>AI\AMonsters\common\components\Squad\Squad Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_motion_stats.cpp">
-      <Filter>AI\AMonsters\common\components\Motion Stats</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\corpse_cover.cpp">
-      <Filter>AI\AMonsters\common\components\Cover</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\telekinesis.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Telekinesis</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\telekinetic_object.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Telekinesis</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\common\TeleWhirlwind.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Telekinesis</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\invisibility.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Invisibility</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\psy_aura.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Psy Aura</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\energy_holder.cpp">
-      <Filter>AI\AMonsters\common\components\Abilities\Energy Holder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_event_manager.cpp">
-      <Filter>AI\AMonsters\common\components\Event Handler</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\melee_checker.cpp">
-      <Filter>AI\AMonsters\common\components\Melee Checker</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_morale.cpp">
-      <Filter>AI\AMonsters\common\components\Morale</Filter>
-    </ClCompile>
     <ClCompile Include="ai\Monsters\controlled_actor.cpp">
       <Filter>AI\AMonsters\common\components\Actor Controller</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_manager.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_manager_custom.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_animation.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Pure Coms\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_direction.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Pure Coms\Direction</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_path_builder.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Pure Coms\Path Builder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_movement.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Pure Coms\Movement</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_animation_base.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_animation_base_accel.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_animation_base_load.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_animation_base_update.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_direction_base.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Direction</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_path_builder_base.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Path Builder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_path_builder_base_path.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Path Builder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_path_builder_base_set.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Path Builder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_path_builder_base_update.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Path Builder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_movement_base.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Base Controllers\Movement</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_sequencer.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Sequencer</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_melee_jump.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Rotation Jump</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_rotation_jump.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Rotation Jump</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\anim_triple.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Triple Animation</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_jump.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Jump</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_run_attack.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Run Attack</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_threaten.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\Threaten</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\control_critical_wound.cpp">
-      <Filter>AI\AMonsters\common\components\Control Manager\Custom\CriticalWound</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\anomaly_detector.cpp">
-      <Filter>AI\AMonsters\common\components\Anomaly Detector</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_cover_manager.cpp">
-      <Filter>AI\AMonsters\common\components\Cover Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\monster_home.cpp">
-      <Filter>AI\AMonsters\common\components\Home</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\steering\steering_behaviour.cpp">
-      <Filter>AI\AMonsters\common\steering behaviours</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\monsters\common\trajectories.cpp">
-      <Filter>AI\AMonsters\common\trajectories</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Bloodsucker\bloodsucker.cpp">
-      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Bloodsucker\bloodsucker_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\Bloodsucker\bloodsucker_vampire_effector.cpp">
       <Filter>AI\AMonsters\monsters\Bloodsucker</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\Bloodsucker\bloodsucker_script.cpp">
-      <Filter>AI\AMonsters\monsters\Bloodsucker\Script</Filter>
-    </ClCompile>
     <ClCompile Include="ai\Monsters\Bloodsucker\bloodsucker_alien.cpp">
       <Filter>AI\AMonsters\monsters\Bloodsucker\Alien Feature</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Boar\boar.cpp">
-      <Filter>AI\AMonsters\monsters\Boar</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Boar\boar_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Boar</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Boar\boar_script.cpp">
-      <Filter>AI\AMonsters\monsters\Boar\Script</Filter>
     </ClCompile>
     <ClCompile Include="AI\Crow\ai_crow.cpp">
       <Filter>AI\AMonsters\monsters\Crow</Filter>
@@ -6765,50 +5757,14 @@
     <ClCompile Include="ai\crow\ai_crow_script.cpp">
       <Filter>AI\AMonsters\monsters\Crow</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\Burer\burer.cpp">
-      <Filter>AI\AMonsters\monsters\Burer</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Burer\burer_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Burer</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Burer\burer_script.cpp">
-      <Filter>AI\AMonsters\monsters\Burer\Script</Filter>
-    </ClCompile>
     <ClCompile Include="ai\Monsters\Burer\burer_fast_gravi.cpp">
       <Filter>AI\AMonsters\monsters\Burer\Fast Gravi</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Chimera\chimera.cpp">
-      <Filter>AI\AMonsters\monsters\Chimera</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Chimera\chimera_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Chimera</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Chimera\chimera_script.cpp">
-      <Filter>AI\AMonsters\monsters\Chimera\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\PseudoGigant\pseudo_gigant.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\PseudoGigant\pseudo_gigant_step_effector.cpp">
       <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\PseudoGigant\pseudogigant_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoGigant</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\PseudoGigant\pseudogigant_script.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoGigant\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Poltergeist\poltergeist.cpp">
-      <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
-    </ClCompile>
     <ClCompile Include="ai\Monsters\Poltergeist\poltergeist_movement.cpp">
       <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Poltergeist\poltergeist_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Poltergeist</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Poltergeist\poltergeist_script.cpp">
-      <Filter>AI\AMonsters\monsters\Poltergeist\Script</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\Poltergeist\poltergeist_ability.cpp">
       <Filter>AI\AMonsters\monsters\Poltergeist\Abilities</Filter>
@@ -6818,45 +5774,6 @@
     </ClCompile>
     <ClCompile Include="ai\Monsters\Poltergeist\poltergeist_telekinesis.cpp">
       <Filter>AI\AMonsters\monsters\Poltergeist\Abilities</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Zombie\zombie.cpp">
-      <Filter>AI\AMonsters\monsters\Zombie</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Zombie\zombie_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Zombie</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Zombie\zombie_script.cpp">
-      <Filter>AI\AMonsters\monsters\Zombie\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Fracture\fracture.cpp">
-      <Filter>AI\AMonsters\monsters\Fracture</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Fracture\fracture_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Fracture</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Fracture\fracture_script.cpp">
-      <Filter>AI\AMonsters\monsters\Fracture\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Snork\snork.cpp">
-      <Filter>AI\AMonsters\monsters\Snork</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Snork\snork_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Snork</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Snork\snork_jump.cpp">
-      <Filter>AI\AMonsters\monsters\Snork\Special Jump</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Snork\snork_script.cpp">
-      <Filter>AI\AMonsters\monsters\Snork\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Controller\controller.cpp">
-      <Filter>AI\AMonsters\monsters\Controller</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Controller\controller_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Controller</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Controller\controller_script.cpp">
-      <Filter>AI\AMonsters\monsters\Controller\Script</Filter>
     </ClCompile>
     <ClCompile Include="ai\Monsters\Controller\controller_animation.cpp">
       <Filter>AI\AMonsters\monsters\Controller\Base Controllers\Animation</Filter>
@@ -6870,35 +5787,14 @@
     <ClCompile Include="ai\Monsters\Controller\controller_psy_hit_effector.cpp">
       <Filter>AI\AMonsters\monsters\Controller\Psy hit</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\Cat\cat.cpp">
-      <Filter>AI\AMonsters\monsters\Cat</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Cat\cat_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Cat</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Cat\cat_script.cpp">
-      <Filter>AI\AMonsters\monsters\Cat\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Tushkano\tushkano.cpp">
+    <ClCompile Include="ai\monsters\generic\generic_monster.cpp">
       <Filter>AI\AMonsters\monsters\Tushkano</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\Tushkano\tushkano_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Tushkano</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Tushkano\tushkano_script.cpp">
+    <ClCompile Include="ai\monsters\generic\generic_monster_script.cpp">
       <Filter>AI\AMonsters\monsters\Tushkano\Script</Filter>
     </ClCompile>
     <ClCompile Include="ai\phantom\phantom.cpp">
       <Filter>AI\AMonsters\monsters\Phantom</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Dog\dog.cpp">
-      <Filter>AI\AMonsters\monsters\Dog</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Dog\dog_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Dog</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Dog\dog_script.cpp">
-      <Filter>AI\AMonsters\monsters\Dog\Script</Filter>
     </ClCompile>
     <ClCompile Include="ai\monsters\rats\ai_rat.cpp">
       <Filter>AI\AMonsters\monsters\Rats</Filter>
@@ -6939,34 +5835,7 @@
     <ClCompile Include="ai\monsters\rats\rat_state_base.cpp">
       <Filter>AI\AMonsters\monsters\Rats\states\base</Filter>
     </ClCompile>
-    <ClCompile Include="ai\Monsters\Flesh\flesh.cpp">
-      <Filter>AI\AMonsters\monsters\Flesh</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Flesh\flesh_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\Flesh</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Flesh\flesh_script.cpp">
-      <Filter>AI\AMonsters\monsters\Flesh\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\pseudodog.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\pseudodog_psi_effector.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\pseudodog_state_manager.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoDog</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\pseudodog_script.cpp">
-      <Filter>AI\AMonsters\monsters\PseudoDog\Script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\psy_dog.cpp">
-      <Filter>AI\AMonsters\monsters\DogPsy</Filter>
-    </ClCompile>
     <ClCompile Include="ai\Monsters\Pseudodog\psy_dog_aura.cpp">
-      <Filter>AI\AMonsters\monsters\DogPsy</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\Pseudodog\psy_dog_state_manager.cpp">
       <Filter>AI\AMonsters\monsters\DogPsy</Filter>
     </ClCompile>
     <ClCompile Include="Ai\Trader\ai_trader.cpp">
@@ -6978,323 +5847,11 @@
     <ClCompile Include="ai\trader\trader_animation.cpp">
       <Filter>AI\AMonsters\humans\trader</Filter>
     </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker.cpp">
-      <Filter>AI\AMonsters\humans\stalker</Filter>
-    </ClCompile>
-    <ClCompile Include="alife\alife_online_prefetch.cpp">
-      <Filter>AI\AMonsters\humans\stalker</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_voice_warmup.cpp">
-      <Filter>AI\AMonsters\humans\stalker</Filter>
-    </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker_script.cpp">
-      <Filter>AI\AMonsters\humans\stalker</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_callbacks.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_global.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_head.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_legs.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_manager.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_manager_debug.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_manager_update.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_script.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_torso.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_data_storage.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager\data_storage</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_data.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager\data_storage\data</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_names.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager\names</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_pair.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager\pair</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_animation_state.cpp">
-      <Filter>AI\AMonsters\humans\stalker\AnimationManager\state</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\cover_evaluators.cpp">
-      <Filter>AI\AMonsters\humans\stalker\CoverEvaluators</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_base_action.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_alife_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\alife</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_alife_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_alife_task_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\alife\task_actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_anomaly_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_anomaly_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\anomaly\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_combat_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_combat_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_combat_action_base.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\actions\base</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_kill_wounded_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_kill_wounded_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\kill_wounded\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_get_distance_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_get_distance_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\get_distance\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_low_cover_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_low_cover_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\low_cover_planner\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_search_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_search_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\combat\search_planner\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_unknown_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_unknown_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\unknown\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_in_direction_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_in_direction_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\in_direction\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_grenade_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_grenade_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\grenade\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_by_sound_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_by_sound_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\actions\by_sound\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_danger_property_evaluators.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\danger\properties</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_death_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\death</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_death_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\actions\death\actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_property_evaluators.cpp">
-      <Filter>AI\AMonsters\humans\stalker\DecisionMaker\properties</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\obstacles</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_obstacles_path.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\obstacles</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\dynamic_obstacles_avoider.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\dynamic</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\static_obstacles_avoider.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\obstacles\obstacle_avoiders\static</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\restricted_object_obstacle.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\obstacles\restricted_object_obstacle</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_fov_range.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_smart_cover_loopholes.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_animation_selector.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_animation_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_planner_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\cover_actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_loophole_planner_actions.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\loophole_actions</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_planner_target_selector.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_planner_target_provider.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\target_provider</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_default_behaviour_planner.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\animation_selector\animation_planner\target_selector\default_behaviour</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\smart_cover_evaluators.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\smart_covers\evaluators</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_manager_base.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\base</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_velocity_collection.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\base\velocity_collection</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_velocity_holder.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\base\velocity_holder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_movement_params.cpp">
-      <Filter>AI\AMonsters\humans\stalker\MovementManager\base\params</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_sound_data_visitor.cpp">
-      <Filter>AI\AMonsters\humans\stalker\SoundDataVisitor</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\stalker_sound_data.cpp">
-      <Filter>AI\AMonsters\humans\stalker\SoundUserData</Filter>
-    </ClCompile>
     <ClCompile Include="ai\stalker\ai_stalker_alife.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\ai_stalker_cover.cpp">
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
     </ClCompile>
     <ClCompile Include="ai\stalker\ai_stalker_debug.cpp">
       <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker_events.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker_feel.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker_fire.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="Ai\Stalker\ai_stalker_misc.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\stalker\ai_stalker_script_entity.cpp">
-      <Filter>AI\AMonsters\humans\stalker\Miscellaneous</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_movement_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_movement_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_movement_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_watch_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_watch_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_watch_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_animation_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\acript_animation_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_sound_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_sound_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_sound_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_particle_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_particle_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_particle_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\particle_params_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_particle_action\particle_params</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_object_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_object_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_object_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_action_condition_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_action_condition</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_monster_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_monster_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_monster_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_entity_action.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\actions\script_entity_action_script.cpp">
-      <Filter>ScriptClasses\ScriptActions\script_entity_action</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_binder_object.cpp">
-      <Filter>ScriptClasses\ScriptBinderObject</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_binder_object_script.cpp">
-      <Filter>ScriptClasses\ScriptBinderObject</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_binder_object_wrapper.cpp">
-      <Filter>ScriptClasses\ScriptBinderObject\ScriptBinderObjectWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_effector.cpp">
-      <Filter>ScriptClasses\ScriptEffector</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_effector_script.cpp">
-      <Filter>ScriptClasses\ScriptEffector</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_effector_wrapper.cpp">
-      <Filter>ScriptClasses\ScriptEffector\ScriptEffectorWrapper</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_flags_script.cpp">
-      <Filter>ScriptClasses\ScriptFlags</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_fmatrix_script.cpp">
-      <Filter>ScriptClasses\ScriptFmatrix</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_fvector_script.cpp">
-      <Filter>ScriptClasses\ScriptFvector</Filter>
     </ClCompile>
     <ClCompile Include="script\game_object\script_game_object.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
@@ -7335,215 +5892,20 @@
     <ClCompile Include="script\game_object\script_game_object_use2.cpp">
       <Filter>ScriptClasses\ScriptGameObject</Filter>
     </ClCompile>
-    <ClCompile Include="script\script_hit.cpp">
-      <Filter>ScriptClasses\ScriptHit</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_hit_script.cpp">
-      <Filter>ScriptClasses\ScriptHit</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_ini_file.cpp">
-      <Filter>ScriptClasses\ScriptIniFile</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_ini_file_script.cpp">
-      <Filter>ScriptClasses\ScriptIniFile</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_token_list.cpp">
-      <Filter>ScriptClasses\ScriptIniFile\ScriptTokenList</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_token_list_script.cpp">
-      <Filter>ScriptClasses\ScriptIniFile\ScriptTokenList</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_rtoken_list_script.cpp">
-      <Filter>ScriptClasses\ScriptIniFile\ScriptRTokenList</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_monster_hit_info_script.cpp">
-      <Filter>ScriptClasses\ScriptMonsterHitInfo</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_net_packet_script.cpp">
-      <Filter>ScriptClasses\ScriptNetPacket</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_sound_info_script.cpp">
-      <Filter>ScriptClasses\ScriptSoundInfo</Filter>
-    </ClCompile>
     <ClCompile Include="script\ui\ScriptXMLInit.cpp">
       <Filter>ScriptClasses\UI</Filter>
     </ClCompile>
     <ClCompile Include="script\ui\ui_export_script.cpp">
       <Filter>ScriptClasses\UI</Filter>
     </ClCompile>
-    <ClCompile Include="entities\script_reader_script.cpp">
-      <Filter>ScriptClasses\ScriptReader</Filter>
-    </ClCompile>
-    <ClCompile Include="script\fs_registrator_script.cpp">
-      <Filter>ScriptClasses\ScriptFS</Filter>
-    </ClCompile>
-    <ClCompile Include="script\base_client_classes_script.cpp">
-      <Filter>ScriptClasses\BaseClientClasses</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_fcolor_script.cpp">
-      <Filter>ScriptClasses\ScriptFcolor</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_particles.cpp">
-      <Filter>ScriptClasses\ScriptParticles</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_particles_script.cpp">
-      <Filter>ScriptClasses\ScriptParticles</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_sound.cpp">
-      <Filter>ScriptClasses\ScriptSound</Filter>
-    </ClCompile>
-    <ClCompile Include="script\script_sound_script.cpp">
-      <Filter>ScriptClasses\ScriptSound</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\sound\ai_sounds.cpp">
-      <Filter>AI\ASound</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\ai_space.cpp">
-      <Filter>AI\ASpace</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\CameraFirstEye.cpp">
-      <Filter>Core\Client\Cameras</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\CameraLook.cpp">
-      <Filter>Core\Client\Cameras</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\ActorEffector.cpp">
-      <Filter>Core\Client\Effectors\Actor</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\ActorEffector_script.cpp">
-      <Filter>Core\Client\Effectors\Actor</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\CameraEffector.cpp">
-      <Filter>Core\Client\Effectors\Actor</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\EffectorBobbing.cpp">
-      <Filter>Core\Client\Effectors\Actor</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\EffectorFall.cpp">
-      <Filter>Core\Client\Effectors\Actor</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\Monsters\ai_monster_effector.cpp">
-      <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\pp_effector_custom.cpp">
-      <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\pp_effector_distance.cpp">
-      <Filter>Core\Client\Effectors\monsters_%3f%3f%3f</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\PostprocessAnimator.cpp">
-      <Filter>Core\Client\Effectors\Postprocess</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\zone_effector.cpp">
-      <Filter>Core\Client\Effectors\Postprocess</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\EffectorShot.cpp">
-      <Filter>Core\Client\Effectors\Weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\EffectorShotX.cpp">
-      <Filter>Core\Client\Effectors\Weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\EffectorZoomInertion.cpp">
-      <Filter>Core\Client\Effectors\Weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\DynamicHeightMap.cpp">
-      <Filter>Core\Client\Effects\Core</Filter>
-    </ClCompile>
     <ClCompile Include="level\GamePersistent.cpp">
       <Filter>Core\Client\Game Persistent</Filter>
-    </ClCompile>
-    <ClCompile Include="level\Level.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\Level_input.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_load.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\level_map_locations.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network_compressed_updates.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network_messages.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network_spawn.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network_start_client.cpp">
-      <Filter>Core\Client\Level</Filter>
     </ClCompile>
     <ClCompile Include="level\level_game.cpp">
       <Filter>Core\Client\Level</Filter>
     </ClCompile>
     <ClCompile Include="level\level_script.cpp">
       <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_secure_messaging.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\save\Level_SLS_Default.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\save\Level_SLS_Load.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\save\Level_SLS_Save.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_start.cpp">
-      <Filter>Core\Client\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\ballistics\Level_Bullet_Manager.cpp">
-      <Filter>Core\Client\Level\Bullet Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\ballistics\Level_bullet_manager_firetrace.cpp">
-      <Filter>Core\Client\Level\Bullet Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\ballistics\Tracer.cpp">
-      <Filter>Core\Client\Level\Bullet Manager</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\hierarchy\seniority_hierarchy_holder.cpp">
-      <Filter>Core\Client\Level\SeniorityHierarchyHolder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\hierarchy\team_hierarchy_holder.cpp">
-      <Filter>Core\Client\Level\SeniorityHierarchyHolder\TeamHierarchyHolder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\hierarchy\squad_hierarchy_holder.cpp">
-      <Filter>Core\Client\Level\SeniorityHierarchyHolder\SquadHierarchyHolder</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\hierarchy\group_hierarchy_holder.cpp">
-      <Filter>Core\Client\Level\SeniorityHierarchyHolder\GroupHierarchyHolder</Filter>
-    </ClCompile>
-    <ClCompile Include="level\client_spawn_manager.cpp">
-      <Filter>Core\Client\Level\ClientSpawnManager</Filter>
-    </ClCompile>
-    <ClCompile Include="level\client_spawn_manager_script.cpp">
-      <Filter>Core\Client\Level\ClientSpawnManager</Filter>
-    </ClCompile>
-    <ClCompile Include="level\save\autosave_manager.cpp">
-      <Filter>Core\Client\Level\AutosaveManager</Filter>
-    </ClCompile>
-    <ClCompile Include="level\level_sounds.cpp">
-      <Filter>Core\Client\Level\Level Sounds</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\debug_renderer.cpp">
-      <Filter>Core\Client\Level\Debug Renderer</Filter>
-    </ClCompile>
-    <ClCompile Include="level\GlobalFeelTouch.cpp">
-      <Filter>Core\Client\Level\GlobalFeelTouch</Filter>
-    </ClCompile>
-    <ClCompile Include="level\network\Level_network_map_sync.cpp">
-      <Filter>Core\Client\Level\LevelMapSync</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\level_debug.cpp">
-      <Filter>Core\Client\Level Debug</Filter>
     </ClCompile>
     <ClCompile Include="actor\Actor.cpp">
       <Filter>Core\Client\Objects\actor\base</Filter>
@@ -7602,95 +5964,20 @@
     <ClCompile Include="actor\actor_memory.cpp">
       <Filter>Core\Client\Objects\actor\base\memory</Filter>
     </ClCompile>
-    <ClCompile Include="objects\base\entity.cpp">
-      <Filter>Core\Client\Objects\base\Entity</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\component_adapters.cpp">
-      <Filter>Core\Client\Objects\base\EntityAlive</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\component.cpp">
-      <Filter>Core\Client\Objects\base\EntityAlive</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\component_storage.cpp">
-      <Filter>Core\Client\Objects\base\EntityAlive</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\component_lua_hooks.cpp">
-      <Filter>Core\Client\Objects\base\EntityAlive</Filter>
-    </ClCompile>
     <ClCompile Include="objects\base\entity_relations.cpp">
       <Filter>Core\Client\Objects\base\EntityAlive</Filter>
     </ClCompile>
     <ClCompile Include="objects\base\world_sound_net.cpp">
       <Filter>Core\Client\Objects\base\EntityAlive</Filter>
     </ClCompile>
-    <ClCompile Include="objects\base\entity_alive.cpp">
-      <Filter>Core\Client\Objects\base\EntityAlive</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\EntityCondition.cpp">
-      <Filter>Core\Client\Objects\base\EntityCondition</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\hit_immunity.cpp">
-      <Filter>Core\Client\Objects\base\EntityCondition</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\Wound.cpp">
-      <Filter>Core\Client\Objects\base\EntityCondition</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\GameObject.cpp">
-      <Filter>Core\Client\Objects\base\GameObject</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\holder_custom.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\Holder</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\player.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\Holder</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\holder_custom_script.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\Holder</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\ParticlesPlayer.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\Holder\ParticlesPlayer</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\ai_obstacle.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\ai_obstacle</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\min_obb.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\ai_obstacle\min_obb</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\magic_box3.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\magic_box</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\base\magic_minimize_1d.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\ai_obstacle\min_obb\minimize_1d</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\PHSkeleton.cpp">
-      <Filter>Core\Client\Objects\physics\PHSkeleton</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\PHDestroyable.cpp">
-      <Filter>Core\Client\Objects\physics\PHDestroyable</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\PHDestroyableNotificate.cpp">
-      <Filter>Core\Client\Objects\physics\PhysicsSkeletonObject</Filter>
-    </ClCompile>
     <ClCompile Include="objects\physics\PhysicsSkeletonObject.cpp">
       <Filter>Core\Client\Objects\physics\PhysicsSkeletonObject</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\PhysicsShellHolder.cpp">
-      <Filter>Core\Client\Objects\physics\PhysicsShellHolder</Filter>
     </ClCompile>
     <ClCompile Include="objects\physics\ClimableObject.cpp">
       <Filter>Core\Client\Objects\physics\Climable</Filter>
     </ClCompile>
     <ClCompile Include="objects\physics\BreakableObject.cpp">
       <Filter>Core\Client\Objects\physics\Breakable</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\PHCollisionDamageReceiver.cpp">
-      <Filter>Core\Client\Objects\physics\CollisionDamageReceiver</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\DestroyablePhysicsObject.cpp">
-      <Filter>Core\Client\Objects\physics\DestroyablePhysicsObject</Filter>
-    </ClCompile>
-    <ClCompile Include="objects\physics\animation_script_callback.cpp">
-      <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
     </ClCompile>
     <ClCompile Include="objects\physics\PhysicObject.cpp">
       <Filter>Core\Client\Objects\physics\PhysicObject</Filter>
@@ -7717,6 +6004,9 @@
       <Filter>Core\Client\Objects\tasks_info_dialogs\encyclopedia</Filter>
     </ClCompile>
     <ClCompile Include="gameplay\dialogs\AI_PhraseDialogManager.cpp">
+      <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
+    </ClCompile>
+    <ClCompile Include="gameplay\dialogs\stalker_dialogs.cpp">
       <Filter>Core\Client\Objects\tasks_info_dialogs\dialogs</Filter>
     </ClCompile>
     <ClCompile Include="gameplay\dialogs\Phrase.cpp">
@@ -7779,12 +6069,6 @@
     <ClCompile Include="mp\diag\census.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
-    <ClCompile Include="mp\diag\diag.cpp">
-      <Filter>Core\Client\Objects\actor</Filter>
-    </ClCompile>
-    <ClCompile Include="mp\diag\hang_watchdog.cpp">
-      <Filter>Core\Client\Objects\actor</Filter>
-    </ClCompile>
     <ClCompile Include="mp\server\intent_guard.cpp">
       <Filter>Core\Client\Objects\actor</Filter>
     </ClCompile>
@@ -7818,35 +6102,8 @@
     <ClCompile Include="actor\player_db_actor.cpp">
       <Filter>Core\Client\Objects\inventory</Filter>
     </ClCompile>
-    <ClCompile Include="inventory\Inventory.cpp">
-      <Filter>Core\Client\Objects\inventory</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\inventory_quickswitch.cpp">
-      <Filter>Core\Client\Objects\inventory</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\attachable_item.cpp">
-      <Filter>Core\Client\Objects\inventory\AttachableItem</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\attachment_owner.cpp">
-      <Filter>Core\Client\Objects\inventory\AttachmentOwner</Filter>
-    </ClCompile>
     <ClCompile Include="inventory\eatable_item_net.cpp">
       <Filter>Core\Client\Objects\inventory\EatableItem</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\eatable_item.cpp">
-      <Filter>Core\Client\Objects\inventory\EatableItem</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\eatable_item_object.cpp">
-      <Filter>Core\Client\Objects\inventory\EatableItemObject</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\inventory_item.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryItem</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\upgrades\inventory_item_upgrade.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryItem</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\inventory_item_object.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryItemObject</Filter>
     </ClCompile>
     <ClCompile Include="inventory\inventory_owner_info.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner</Filter>
@@ -7856,27 +6113,6 @@
     </ClCompile>
     <ClCompile Include="inventory\InventoryOwner_trade.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\InventoryOwner.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner</Filter>
-    </ClCompile>
-    <ClCompile Include="gameplay\relations\character_community.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\character_info.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
-    </ClCompile>
-    <ClCompile Include="gameplay\relations\character_rank.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
-    </ClCompile>
-    <ClCompile Include="gameplay\relations\character_reputation.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
-    </ClCompile>
-    <ClCompile Include="gameplay\relations\monster_community.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\specific_character.cpp">
-      <Filter>Core\Client\Objects\inventory\InventoryOwner\character_info</Filter>
     </ClCompile>
     <ClCompile Include="gameplay\relations\relation_registry.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\relation registry</Filter>
@@ -7892,9 +6128,6 @@
     </ClCompile>
     <ClCompile Include="trade\purchase_list.cpp">
       <Filter>Core\Client\Objects\inventory\InventoryOwner\trade_parameters\purchase_list</Filter>
-    </ClCompile>
-    <ClCompile Include="inventory\physic_item.cpp">
-      <Filter>Core\Client\Objects\inventory\PhysicItem</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\first_bullet_controller.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Weapon Generic</Filter>
@@ -7920,23 +6153,11 @@
     <ClCompile Include="items\weapons\WeaponCustomPistol.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
     </ClCompile>
-    <ClCompile Include="items\weapons\WeaponPistol.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
-    </ClCompile>
     <ClCompile Include="items\weapons\Grenade.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\Missile.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Grenades &amp; Missiles</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\Scope.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Scope</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\Silencer.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\Silencer</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\GrenadeLauncher.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Addons\GrenadeLauncher</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\CustomRocket.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\RocketLauncher</Filter>
@@ -7953,41 +6174,14 @@
     <ClCompile Include="items\weapons\WeaponMagazinedWGrenade.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Automatic</Filter>
     </ClCompile>
-    <ClCompile Include="items\weapons\WeaponVintorez.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Vintorez</Filter>
-    </ClCompile>
     <ClCompile Include="items\weapons\WeaponKnife.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
     </ClCompile>
-    <ClCompile Include="items\weapons\WeaponGroza.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Groza</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponVal.cpp">
+    <ClCompile Include="items\weapons\weapon_component.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Val</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\Bolt.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Bolt</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponRPG7.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\RPG7</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponSVD.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\SVD</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponAK74.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AK74</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponLR300.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\LR300</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponFN2000.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\FN2000</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponHPSA.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\HPSA</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponPM.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\PM</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\WeaponBinoculars.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Binocular</Filter>
@@ -7997,12 +6191,6 @@
     </ClCompile>
     <ClCompile Include="items\weapons\WeaponShotgun.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Shotgun</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\WeaponRG6.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon RG6</Filter>
-    </ClCompile>
-    <ClCompile Include="items\weapons\weaponBM16.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\BM-16</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\WeaponAutomaticShotgun.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon AutomaticShotgun</Filter>
@@ -8016,55 +6204,31 @@
     <ClCompile Include="items\weapons\WeaponStatMgunIR.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\StationaryMgun</Filter>
     </ClCompile>
+    <ClCompile Include="items\outfit\helmet_component.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
+    </ClCompile>
+    <ClCompile Include="items\outfit\outfit_component.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
+    </ClCompile>
+    <ClCompile Include="items\artefacts\artefact_component.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
+    </ClCompile>
     <ClCompile Include="items\artefacts\Artefact.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
     </ClCompile>
     <ClCompile Include="items\artefacts\artefact_activation.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
     </ClCompile>
+    <ClCompile Include="items\artefacts\artefact_kinds.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
+    </ClCompile>
     <ClCompile Include="items\artefacts\artefact_script.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Artifacts</Filter>
     </ClCompile>
-    <ClCompile Include="items\artefacts\GraviArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\GraviArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\BlackDrops.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BlackDrops</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\Needles.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Needles</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\BastArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BastArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\BlackGraviArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\BlackGraviArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\DummyArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\DummyArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\ZudaArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\ZudaArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\ThornArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\ThornArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\FadedBall.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\MercuryBall.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Faded Ball\Mercury Ball</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\ElectricBall.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\Electric Ball</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\RustyHairArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\RustyHairArtifact</Filter>
-    </ClCompile>
-    <ClCompile Include="items\artefacts\GalantineArtifact.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Artifacts\GalantineArtifact</Filter>
-    </ClCompile>
     <ClCompile Include="ui\ArtefactDetectorUI.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors</Filter>
+    </ClCompile>
+    <ClCompile Include="items\devices\detector_component.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Devices\Detectors</Filter>
     </ClCompile>
     <ClCompile Include="items\devices\CustomDetector.cpp">
@@ -8091,59 +6255,14 @@
     <ClCompile Include="items\pda\PDA.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\PDA &amp; information</Filter>
     </ClCompile>
-    <ClCompile Include="items\consumables\antirad.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClCompile>
-    <ClCompile Include="items\consumables\BottleItem.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClCompile>
-    <ClCompile Include="items\consumables\FoodItem.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClCompile>
-    <ClCompile Include="items\consumables\medkit.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Food &amp; Drugs</Filter>
-    </ClCompile>
     <ClCompile Include="items\outfit\ActorHelmet.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
     </ClCompile>
     <ClCompile Include="items\outfit\ActorBackpack.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
     </ClCompile>
-    <ClCompile Include="items\outfit\BoneProtections.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
     <ClCompile Include="items\outfit\CustomOutfit.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
-    <ClCompile Include="items\outfit\ExoOutfit.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
-    <ClCompile Include="items\outfit\MilitaryOutfit.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
-    <ClCompile Include="items\outfit\ScientificOutfit.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
-    <ClCompile Include="items\outfit\StalkerOutfit.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Outfit</Filter>
-    </ClCompile>
-    <ClCompile Include="items\misc\InfoDocument.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\Documents</Filter>
-    </ClCompile>
-    <ClCompile Include="items\hud\hud_item_object.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
-    </ClCompile>
-    <ClCompile Include="items\hud\HudItem.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
-    </ClCompile>
-    <ClCompile Include="items\hud\HudSound.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
-    </ClCompile>
-    <ClCompile Include="items\hud\player_hud.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
-    </ClCompile>
-    <ClCompile Include="items\hud\player_hud_tune.cpp">
-      <Filter>Core\Client\Objects\items &amp; weapons\HudItem</Filter>
     </ClCompile>
     <ClCompile Include="items\explosives\Explosive.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Explosives</Filter>
@@ -8169,29 +6288,14 @@
     <ClCompile Include="zones\CustomZone.cpp">
       <Filter>Core\Client\Objects\zones\CustomZone</Filter>
     </ClCompile>
-    <ClCompile Include="zones\FryupZone.cpp">
-      <Filter>Core\Client\Objects\zones\FryUpZone</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\GraviZone.cpp">
-      <Filter>Core\Client\Objects\zones\GraviZone</Filter>
+    <ClCompile Include="zones\zone_component.cpp">
+      <Filter>Core\Client\Objects\zones\CustomZone</Filter>
     </ClCompile>
     <ClCompile Include="zones\level_changer.cpp">
       <Filter>Core\Client\Objects\zones\LevelChanger</Filter>
     </ClCompile>
-    <ClCompile Include="zones\Mincer.cpp">
-      <Filter>Core\Client\Objects\zones\Mincer</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\mincer_script.cpp">
-      <Filter>Core\Client\Objects\zones\Mincer</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\MosquitoBald.cpp">
-      <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
-    </ClCompile>
     <ClCompile Include="zones\MosquitoBald_script.cpp">
       <Filter>Core\Client\Objects\zones\MosquitoBald</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\RadioactiveZone.cpp">
-      <Filter>Core\Client\Objects\zones\RadioactiveZone</Filter>
     </ClCompile>
     <ClCompile Include="zones\script_zone.cpp">
       <Filter>Core\Client\Objects\zones\ScriptZone</Filter>
@@ -8202,29 +6306,17 @@
     <ClCompile Include="zones\team_base_zone.cpp">
       <Filter>Core\Client\Objects\zones\TeamBaseZone</Filter>
     </ClCompile>
-    <ClCompile Include="zones\TorridZone.cpp">
-      <Filter>Core\Client\Objects\zones\TorridZone</Filter>
-    </ClCompile>
     <ClCompile Include="zones\space_restrictor.cpp">
       <Filter>Core\Client\Objects\zones\SpaceRestrictor</Filter>
     </ClCompile>
     <ClCompile Include="zones\space_restrictor_script.cpp">
       <Filter>Core\Client\Objects\zones\SpaceRestrictor</Filter>
     </ClCompile>
-    <ClCompile Include="zones\HairsZone.cpp">
-      <Filter>Core\Client\Objects\zones\HairsZone</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\HairsZone_script.cpp">
-      <Filter>Core\Client\Objects\zones\HairsZone</Filter>
-    </ClCompile>
     <ClCompile Include="zones\NoGravityZone.cpp">
       <Filter>Core\Client\Objects\zones\NoGravityZone</Filter>
     </ClCompile>
-    <ClCompile Include="zones\ZoneVisual.cpp">
-      <Filter>Core\Client\Objects\zones\ZoneVisual</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\ZoneCampfire.cpp">
-      <Filter>Core\Client\Objects\zones\campfire</Filter>
+    <ClCompile Include="vehicles\car\car_component.cpp">
+      <Filter>Core\Client\Objects\vehicles\Car</Filter>
     </ClCompile>
     <ClCompile Include="vehicles\car\Car.cpp">
       <Filter>Core\Client\Objects\vehicles\Car</Filter>
@@ -8286,47 +6378,17 @@
     <ClCompile Include="objects\InventoryBox.cpp">
       <Filter>Core\Client\Objects\inventory_box</Filter>
     </ClCompile>
-    <ClCompile Include="effects\ParticlesObject.cpp">
-      <Filter>Core\Client\Particles</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\event_particles.cpp">
-      <Filter>Core\Client\Particles</Filter>
-    </ClCompile>
-    <ClCompile Include="effects\world_fire.cpp">
-      <Filter>Core\Client\Particles</Filter>
-    </ClCompile>
     <ClCompile Include="console\console_commands.cpp">
       <Filter>Core\Common\Console Commands</Filter>
     </ClCompile>
     <ClCompile Include="console\console_commands_net.cpp">
       <Filter>Core\Common\Console Commands</Filter>
     </ClCompile>
-    <ClCompile Include="utils\date_time.cpp">
-      <Filter>Core\Common\DateTime</Filter>
-    </ClCompile>
     <ClCompile Include="xrgame_dll_detach.cpp">
       <Filter>Core\Common\Dll Process Detach</Filter>
     </ClCompile>
-    <ClCompile Include="net\traffic_optimization.cpp">
-      <Filter>Core\Common\NET Shared</Filter>
-    </ClCompile>
-    <ClCompile Include="net\secure_messaging.cpp">
-      <Filter>Core\Common\NET Shared\SecureMessages</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\object_factory.cpp">
-      <Filter>Core\Common\ObjectFactory</Filter>
-    </ClCompile>
     <ClCompile Include="entities\object_factory_register.cpp">
       <Filter>Core\Common\ObjectFactory</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\object_factory_script.cpp">
-      <Filter>Core\Common\ObjectFactory</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\object_item_script.cpp">
-      <Filter>Core\Common\ObjectFactory\object_item_script</Filter>
-    </ClCompile>
-    <ClCompile Include="ai\weighted_random.cpp">
-      <Filter>Core\Common\Random\weighted</Filter>
     </ClCompile>
     <ClCompile Include="entities\smart_cast.cpp">
       <Filter>Core\Common\SmartCast</Filter>
@@ -8334,89 +6396,14 @@
     <ClCompile Include="entities\smart_cast_stats.cpp">
       <Filter>Core\Common\SmartCast</Filter>
     </ClCompile>
-    <ClCompile Include="utils\RegistryFuncs.cpp">
-      <Filter>Core\Common\Registry</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\static_cast_checked_test.cpp">
-      <Filter>Core\Common\debug\static_cast_checked</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrClientsPool.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
     <ClCompile Include="xrGame.cpp">
       <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_balance.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_info.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_updates_compressor.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServerMapSync.cpp">
-      <Filter>Core\Server</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_base.cpp">
-      <Filter>Core\Server\Games</Filter>
     </ClCompile>
     <ClCompile Include="game\game_cl_single.cpp">
       <Filter>Core\Server\Games\client\single</Filter>
     </ClCompile>
-    <ClCompile Include="game\game_cl_base.cpp">
-      <Filter>Core\Server\Games\client\base</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\configs_common.cpp">
-      <Filter>Core\Server\Games\client\mp\anticheat</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_sv_event_queue.cpp">
-      <Filter>Core\Server\Games\server</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_sv_item_respawner.cpp">
-      <Filter>Core\Server\Games\server</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\xr_time.cpp">
-      <Filter>Core\Server\Games\server</Filter>
-    </ClCompile>
     <ClCompile Include="game\game_sv_single.cpp">
       <Filter>Core\Server\Games\server\single</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\gsc_dsigned_ltx.cpp">
-      <Filter>Core\Server\Games\PlayerAccounts</Filter>
-    </ClCompile>
-    <ClCompile Include="game\player_account.cpp">
-      <Filter>Core\Server\Games\PlayerAccounts</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\gametype_chooser.cpp">
-      <Filter>Core\Server\ServerEntities</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Factory.cpp">
-      <Filter>Core\Server\ServerEntities</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_Abstract.cpp">
-      <Filter>Core\Server\ServerEntities</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Object_Base.cpp">
-      <Filter>Core\Server\ServerEntities\objects</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects.cpp">
-      <Filter>Core\Server\ServerEntities\objects</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_script.cpp">
-      <Filter>Core\Server\ServerEntities\objects</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_script2.cpp">
-      <Filter>Core\Server\ServerEntities\objects</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_ALife.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_ALife_script.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife</Filter>
     </ClCompile>
     <ClCompile Include="entities\xrServer_Objects_ALife_script2.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife</Filter>
@@ -8424,17 +6411,11 @@
     <ClCompile Include="entities\xrServer_Objects_ALife_script3.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife</Filter>
     </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_ALife_Items.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife_items</Filter>
-    </ClCompile>
     <ClCompile Include="entities\xrServer_Objects_ALife_Items_script.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife_items</Filter>
     </ClCompile>
     <ClCompile Include="entities\xrServer_Objects_ALife_Items_script2.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife_items</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_ALife_Monsters.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife_monsters</Filter>
     </ClCompile>
     <ClCompile Include="entities\xrServer_Objects_ALife_Monsters_script.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife_monsters</Filter>
@@ -8447,84 +6428,6 @@
     </ClCompile>
     <ClCompile Include="entities\xrServer_Objects_ALife_Monsters_script4.cpp">
       <Filter>Core\Server\ServerEntities\objects_alife_monsters</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_Alife_Smartcovers.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife_smartcover</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\xrServer_Objects_Alife_Smartcovers_script.cpp">
-      <Filter>Core\Server\ServerEntities\objects_alife_smartcover</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_GameExport.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_migration.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_RPgen.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_sls_default.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_sls_load.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_sls_save.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_perform_transfer.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_secure_messaging.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_sls_clear.cpp">
-      <Filter>Core\Server\ServerPerform</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_event.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_event_activate.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_event_destroy.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_event_ownership.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_event_reject.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_spawn.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_process_update.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_svclient_validation.cpp">
-      <Filter>Core\Server\ServerProcess</Filter>
-    </ClCompile>
-    <ClCompile Include="server\filetransfer\file_transfer.cpp">
-      <Filter>Core\Server\filetransfer</Filter>
-    </ClCompile>
-    <ClCompile Include="server\filetransfer\filereceiver_node.cpp">
-      <Filter>Core\Server\filetransfer</Filter>
-    </ClCompile>
-    <ClCompile Include="server\filetransfer\filetransfer_node.cpp">
-      <Filter>Core\Server\filetransfer</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_CL_connect.cpp">
-      <Filter>Core\Server\ServerConnect</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_CL_disconnect.cpp">
-      <Filter>Core\Server\ServerConnect</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_Connect.cpp">
-      <Filter>Core\Server\ServerConnect</Filter>
-    </ClCompile>
-    <ClCompile Include="server\xrServer_Disconnect.cpp">
-      <Filter>Core\Server\ServerConnect</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIDialogHolder.cpp">
       <Filter>UI</Filter>
@@ -8733,17 +6636,11 @@
     <ClCompile Include="ui\game\UIGameCustom_windows.cpp">
       <Filter>UI\GameTypes\GameCustom</Filter>
     </ClCompile>
-    <ClCompile Include="ui\game\UIGameCustom.cpp">
-      <Filter>UI\GameTypes\GameCustom</Filter>
-    </ClCompile>
     <ClCompile Include="ui\game\UIGameCustom_script.cpp">
       <Filter>UI\GameTypes\GameCustom</Filter>
     </ClCompile>
     <ClCompile Include="ui\game\UIGameSP.cpp">
       <Filter>UI\GameTypes\Single</Filter>
-    </ClCompile>
-    <ClCompile Include="ui\multiplayer\player_name_modifyer.cpp">
-      <Filter>UI\Multiplayer\MM_MP\CDkey</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIChatWnd.cpp">
       <Filter>UI\Multiplayer\HUD\Chat</Filter>
@@ -8775,152 +6672,11 @@
     <ClCompile Include="ui\UIGameTutorialVideoItem.cpp">
       <Filter>UI\Tutorial</Filter>
     </ClCompile>
-    <ClCompile Include="physics\PHShellCreator.cpp">
-      <Filter>Physics</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\physics_game.cpp">
-      <Filter>Physics</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\PhysicsGamePars.cpp">
-      <Filter>Physics</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\PHDebug.cpp">
-      <Filter>Physics\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\ActivatingCharCollisionDelay.cpp">
-      <Filter>Physics\CharacterSupport</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\animation_utils.cpp">
-      <Filter>Physics\CharacterSupport</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\character_shell_control.cpp">
-      <Filter>Physics\CharacterSupport</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\CharacterPhysicsSupport.cpp">
-      <Filter>Physics\CharacterSupport</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\imotion_position.cpp">
-      <Filter>Physics\CharacterSupport\interactive_motion</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\imotion_velocity.cpp">
-      <Filter>Physics\CharacterSupport\interactive_motion</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\interactive_motion.cpp">
-      <Filter>Physics\CharacterSupport\interactive_motion</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\death_anims.cpp">
-      <Filter>Physics\CharacterSupport\death_anims</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\death_anims_predicates.cpp">
-      <Filter>Physics\CharacterSupport\death_anims</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\character_hit_animations.cpp">
-      <Filter>Physics\CharacterSupport\hit_anims</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\interactive_animation.cpp">
-      <Filter>Physics\CharacterSupport\interactive_anims</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\physics_shell_animated.cpp">
-      <Filter>Physics\CharacterSupport\interactive_anims</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\DamagableItem.cpp">
-      <Filter>Physics\DamagableItem</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\moving_bones_snd_player.cpp">
-      <Filter>Physics\PhysicsSoundPlayer</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\PHSoundPlayer.cpp">
-      <Filter>Physics\PhysicsSoundPlayer</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\Hit.cpp">
-      <Filter>Physics\Hit</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\aint.cxx">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\Dof7control.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\eqn.cxx">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\eulersolver.cxx">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_anim_state.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_calculate_data.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_dbg_matrix.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_foot_collider.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_limb_state.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\ik_object_shift.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\IKFoot.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\IKLimb.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\IKLimbsController.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\jtlimits.cxx">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\limb.cxx">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\math3d.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="Ik\mathTrig.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="ik\pose_extrapolation.cpp">
-      <Filter>Physics\IK</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\animation_movement_controller.cpp">
-      <Filter>Physics\animation_movement_controller</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\poses_blending.cpp">
-      <Filter>Physics\animation_movement_controller</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\PHMovementControl.cpp">
-      <Filter>Physics\MovementControl</Filter>
-    </ClCompile>
-    <ClCompile Include="physics\character\PHMovementDynamicActivate.cpp">
-      <Filter>Physics\MovementControl</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\Random.cpp">
-      <Filter>Core\Common\Random</Filter>
-    </ClCompile>
-    <ClCompile Include="debug\ai\LevelGraphDebugRender.cpp">
-      <Filter>AI\ADebug</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\pch_script.cpp">
-      <Filter>PCH</Filter>
-    </ClCompile>
     <ClCompile Include="StdAfx.cpp">
       <Filter>PCH</Filter>
     </ClCompile>
     <ClCompile Include="items\weapons\WeaponRevolver.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Custom Weapon\Pistol</Filter>
-    </ClCompile>
-    <ClCompile Include="utils\raypick.cpp">
-      <Filter>Core\Common</Filter>
-    </ClCompile>
-    <ClCompile Include="zones\AmebaZone.cpp">
-      <Filter>Core\Client\Objects\zones\Ameba</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIFactionWarWnd.cpp">
       <Filter>UI\Common\PDA\FractionWar</Filter>
@@ -8934,10 +6690,6 @@
     <ClCompile Include="ui\UIWarState.cpp">
       <Filter>UI\Common\PDA\FractionWar</Filter>
     </ClCompile>
-    <ClCompile Include="game\game_type.cpp" />
-    <ClCompile Include="ai\monsters\state.cpp">
-      <Filter>AI\AMonsters\common\components\State</Filter>
-    </ClCompile>
     <ClCompile Include="ui\UILoadingScreen.cpp">
       <Filter>UI\Common\LoadingScreen</Filter>
     </ClCompile>
@@ -8947,29 +6699,11 @@
     <ClCompile Include="ui\UISleepStatic.cpp">
       <Filter>UI\UIWindows\Static</Filter>
     </ClCompile>
-    <ClCompile Include="effects\AnselManager.cpp">
-      <Filter>Core\Client\Ansel</Filter>
-    </ClCompile>
     <ClCompile Include="ui\UIRankFaction.cpp">
       <Filter>UI\Common\PDA\Statistics &amp; Rankings</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIActorInfo.cpp">
       <Filter>UI\Common\PDA\Statistics &amp; Rankings</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_base_script.cpp">
-      <Filter>Core\Server\Games</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_sv_base.cpp">
-      <Filter>Core\Server\Games\server\base</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_sv_base_console_vars.cpp">
-      <Filter>Core\Server\Games\server\base</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_sv_base_script.cpp">
-      <Filter>Core\Server\Games\server\base</Filter>
-    </ClCompile>
-    <ClCompile Include="game\game_cl_base_script.cpp">
-      <Filter>Core\Server\Games\client\base</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIOutfitSlot.cpp">
       <Filter>UI\Common\Inventory</Filter>
@@ -8992,20 +6726,11 @@
     <ClCompile Include="ui\UIMapFilters.cpp">
       <Filter>UI\Common\PDA\Tasks</Filter>
     </ClCompile>
-    <ClCompile Include="objects\base\HolderEntityObject.cpp">
-      <Filter>Core\Client\Objects\base\GameObject\Holder</Filter>
-    </ClCompile>
     <ClCompile Include="ui\UIRankingsCoC.cpp">
       <Filter>UI\Common\PDA\Statistics &amp; Rankings</Filter>
     </ClCompile>
     <ClCompile Include="ui\UIWheelMenu.cpp">
       <Filter>UI\Common\MainIngame</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_properties_list_helper.cpp">
-      <Filter>Core\Server\ServerEntities\scripts\script_properties_list_helper</Filter>
-    </ClCompile>
-    <ClCompile Include="entities\script_properties_list_helper_script.cpp">
-      <Filter>Core\Server\ServerEntities\scripts\script_properties_list_helper</Filter>
     </ClCompile>
     <ClCompile Include="entities\object_factory_spawner.cpp">
       <Filter>Core\Common\ObjectFactory</Filter>

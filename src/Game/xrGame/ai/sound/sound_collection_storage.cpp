@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "sound_collection_storage.h"
 #include "Core/xrCore/common/object_broker.h"
 
-CSoundCollectionStorage* g_sound_collection_storage = 0;
+XRGAMEPLAY_DATA CSoundCollectionStorage* g_sound_collection_storage = 0;
 
 class collection_predicate
 {

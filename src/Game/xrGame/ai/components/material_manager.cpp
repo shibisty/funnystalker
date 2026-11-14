@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "material_manager.h"
 #include "alife_space.h"
 #include "physics/character/PHMovementControl.h"
@@ -28,7 +29,7 @@ CMaterialManager::CMaterialManager(IGameObject* object, CPHMovementControl* move
 
 CMaterialManager::~CMaterialManager() {}
 #ifdef DEBUG
-BOOL debug_character_material_load = FALSE;
+XRGAMEPLAY_DATA BOOL debug_character_material_load = FALSE;
 #endif
 
 void CMaterialManager::Load(LPCSTR section)

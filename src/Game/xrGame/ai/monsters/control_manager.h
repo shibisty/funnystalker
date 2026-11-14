@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "control_com_defs.h"
 
 #include "control_animation.h"
@@ -17,7 +18,7 @@ class text_tree;
 class CBaseMonster;
 class CControl_Com;
 
-class CControl_Manager
+class XRGAMEPLAY_API CControl_Manager
 {
     CBaseMonster* m_object;
     xr_vector<IGameObject*> m_nearest;

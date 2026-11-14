@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 // net1226 (G2.1): компоненты игрового объекта - каркас (game_plan.md G2, blueprint-ak74.svg).
 //
 // Объект собирается из данных: строка `components = a, b, c` в секции объекта (ltx-наследование `[x]:base` работает
@@ -28,6 +29,14 @@ struct component_event
         attach, // стал ребёнком (взят в инвентарь/руки): other - родитель
         detach, // перестаёт быть ребёнком (выброшен): other - родитель
         hud_state, // смена состояния худа (CHudItem::OnStateSwitch): state, old_state
+        shell_on, // net1236 (G2.14): физическая оболочка создана и активна (CPhysicsShellHolder::activate_physic_shell)
+        shell_off, // net1236: оболочка снимается (deactivate_physics_shell) - предмет взят, объект уходит
+        death, // net1237 (G2.16): первая смерть (CEntity::Die): other - убийца (может быть nullptr)
+        zone_enter, // net1239 (G2.18): объект вошёл в зону (feel_touch_new): other - объект
+        zone_exit, // net1239: объект вышел (feel_touch_delete): other - объект, nullptr если уходит с уровня
+        zone_blowout, // net1239: зона перешла в выброс (OnStateSwitch)
+        weapon_shot, // net1258 (G3.3): выстрел (CWeaponMagazined::OnShot)
+        weapon_reload, // net1258: перезарядка завершена (ReloadMagazine): state - патронов в магазине
     } type;
     const SHit* hit_data{};
     IGameObject* other{};
@@ -74,7 +83,7 @@ class component_list;
 // будущих вырезанных компонентов; код пока в классах - перенос по одному без изменения поведения
 void add_class_components(CGameObject& owner, component_list& list);
 
-class component_list
+class XRGAMEPLAY_API component_list
 {
 public:
     ~component_list();

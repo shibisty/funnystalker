@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CMonsterSquad;
 class CEntity;
 
-class CMonsterSquadManager
+class XRGAMEPLAY_API CMonsterSquadManager
 {
     //------------------------------------------------------------------------
     // Monster classification: Team -> Level -> Squad
@@ -34,6 +35,6 @@ public:
 };
 
 IC CMonsterSquadManager& monster_squad();
-extern CMonsterSquadManager* g_monster_squad;
+extern XRGAMEPLAY_DATA CMonsterSquadManager* g_monster_squad;
 
 #include "ai_monster_squad_manager_inline.h"

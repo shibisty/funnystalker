@@ -78,7 +78,9 @@ void CRocketLauncher::DetachRocket(u16 rocket_id, bool bLaunch)
 
     if (It_l != m_launched_rockets.end())
     {
-        (*It)->m_bLaunched = bLaunch;
+        // net1264: было (*It) - итератор m_rockets, к этому моменту уже стёртый erase выше (или end()): в Debug -
+        // «can't dereference invalidated vector iterator» при выстреле из подствольника, в Release - запись мимо
+        (*It_l)->m_bLaunched = bLaunch;
         (*It_l)->H_SetParent(NULL);
         m_launched_rockets.erase(It_l);
     }

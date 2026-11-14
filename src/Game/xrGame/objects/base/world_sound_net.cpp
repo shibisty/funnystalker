@@ -4,7 +4,7 @@
 #include "mp/client/world_sound.h"
 #include "mp/server/world_sound.h"
 
-namespace world_sound_net
+namespace world_sound_net::impl // net1243: тела таблицы world_sound_net::hooks (регистрация - ниже)
 {
 u32 play(source src, const ref_sound& sound, const IGameObject* object, const Fvector& position, pcstr bone, u32 flags,
     float delay, bool feedback, float volume)
@@ -44,4 +44,16 @@ bool suppress_puppet_voice(const IGameObject& object)
         return mp::client::world_sound::suppress_puppet_voice(*client, object);
     return false;
 }
-} // namespace world_sound_net
+} // namespace world_sound_net::impl
+
+static const bool s_world_sound_net_hooks = [] // net1243 (G1b.5): регистрация тел в таблице механизма
+{
+    world_sound_net::hooks_t& h = world_sound_net::hooks;
+    h.play = &world_sound_net::impl::play;
+    h.stop = &world_sound_net::impl::stop;
+    h.set_position = &world_sound_net::impl::set_position;
+    h.set_volume = &world_sound_net::impl::set_volume;
+    h.set_frequency = &world_sound_net::impl::set_frequency;
+    h.suppress_puppet_voice = &world_sound_net::impl::suppress_puppet_voice;
+    return true;
+}();

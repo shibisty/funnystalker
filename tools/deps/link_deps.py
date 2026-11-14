@@ -84,7 +84,7 @@ def demangle_hint(sym):
     if not m:
         return sym
     name, scope = m.group(1), [p for p in m.group(2).split('@') if p]
-    return '::'.join(reversed(scope) + [name]) if scope else name
+    return '::'.join(list(reversed(scope)) + [name]) if scope else name
 
 def main():
     if len(sys.argv) < 3:

@@ -120,6 +120,11 @@ public:
 protected:
     //максимальный размер очереди, которой можно стрельнуть
     int m_iQueueSize;
+    // net1304 (bp_expect): темп автоматической очереди против блюпринта (weapon.rpm) - замер по очереди
+    float m_bp_burst_t0{}, m_bp_burst_last{};
+    u32 m_bp_burst_n{};
+    bool m_bp_burst_auto{};
+    void bp_finish_burst();
     //количество реально выстреляных патронов
     int m_iShotNum;
     //после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
@@ -136,8 +141,7 @@ protected:
     //(даже если очень быстро нажали на курок и вызвалось FireEnd)
     bool m_bFireSingleShot;
     //режимы стрельбы
-    bool m_bHasDifferentFireModes;
-    xr_vector<s8> m_aFireModes;
+    // net1263 (G3.8): режимы огня - m_fire->fire_modes / has_fire_modes (gameplay::fire_data, компонент `weapon`)
     int m_iCurFireMode;
     int m_iPrefferedFireMode;
 
@@ -150,13 +154,13 @@ public:
     virtual void OnZoomOut();
     void OnNextFireMode();
     void OnPrevFireMode();
-    bool HasFireModes() { return m_bHasDifferentFireModes; }
+    bool HasFireModes() { return m_fire->has_fire_modes; }
 
     int GetCurrentFireMode() override
     {
         //AVO: fixed crash due to original GSC assumption that CWeaponMagazined will always have firemodes specified in configs.
         if (HasFireModes())
-            return m_aFireModes[m_iCurFireMode];
+            return m_fire->fire_modes[m_iCurFireMode];
         return 1;
     }
 
@@ -190,5 +194,5 @@ protected:
     //-Alundaio
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CWeapon);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CWeapon); // net1257: узел - в .cpp с script_register (домен)
 };

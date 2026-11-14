@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: inventory_upgrade.h
 //	Created 	: 01.11.2007
@@ -77,7 +78,7 @@ enum EMaxProps
     max_properties_count = 4,
 };
 
-class Upgrade : public UpgradeBase
+class XRGAMEPLAY_API Upgrade : public UpgradeBase
 {
 private:
     typedef UpgradeBase inherited;

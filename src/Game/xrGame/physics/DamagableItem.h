@@ -1,6 +1,7 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
-class CDamagableItem
+class XRGAMEPLAY_API CDamagableItem
 {
 protected:
     u16 m_levels_num;
@@ -20,7 +21,7 @@ protected:
     virtual void ApplyDamage(u16 level);
 };
 
-class CDamagableHealthItem : public CDamagableItem
+class XRGAMEPLAY_API CDamagableHealthItem : public CDamagableItem
 {
     typedef CDamagableItem inherited;
     float m_health;

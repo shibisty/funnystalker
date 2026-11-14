@@ -3,13 +3,10 @@
 #include "items/devices/CustomDetector.h"
 #include "items/weapons/Weapon.h"
 #include "items/artefacts/Artefact.h"
-#include "items/weapons/Scope.h"
-#include "items/weapons/Silencer.h"
-#include "items/weapons/GrenadeLauncher.h"
 #include "inventory/Inventory.h"
 #include "level/Level.h"
 #include "Engine/xrEngine/xr_level_controller.h"
-#include "items/consumables/FoodItem.h"
+#include "inventory/eatable_item_object.h" // net1292: CFoodItem убран
 #include "ActorCondition.h"
 #include "items/weapons/Grenade.h"
 

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "member_order.h"
 #include "ai/memory/memory_space.h"
@@ -14,7 +15,7 @@
 class CAgentManager;
 class CEntity;
 
-class CAgentMemberManager
+class XRGAMEPLAY_API CAgentMemberManager
 {
 public:
     typedef xr_vector<CMemberOrder*> MEMBER_STORAGE;

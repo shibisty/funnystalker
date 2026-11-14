@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/Random.hpp"
 #include "ai_sounds.h"
 #include "Core/xrCore/Containers/AssociativeVector.hpp"
 
-class CSoundPlayer : public CRandom32
+class XRGAMEPLAY_API CSoundPlayer : public CRandom32
 {
 public:
     struct CSoundParams
@@ -52,7 +53,7 @@ public:
         CSound_UserDataPtr m_data;
     };
 
-    struct CSoundCollection : public CRandom32
+    struct XRGAMEPLAY_API CSoundCollection : public CRandom32
     {
         xr_vector<ref_sound*> m_sounds;
         u32 m_last_sound_id;
@@ -156,6 +157,6 @@ public:
     IC const shared_str& sound_prefix() const;
 };
 
-extern int g_snd_defer; // net919 (RS2): snd_defer_load
+extern XRGAMEPLAY_DATA int g_snd_defer; // net919 (RS2): snd_defer_load
 
 #include "sound_player_inline.h"

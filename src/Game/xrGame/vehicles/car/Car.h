@@ -3,6 +3,7 @@
 //#if 0
 
 #include "objects/base/Entity.h"
+#include "Game/xrGame/vehicles/car/car_data.h" // net1287
 
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "Engine/Physics/xrPhysics/PHUpdateObject.h"
@@ -37,6 +38,7 @@ class CCarWeapon;
 
 class CScriptEntityAction;
 class car_memory;
+namespace gameplay { class car_component; } // net1272
 
 class CCar : public CEntity,
              public CScriptEntity,
@@ -137,8 +139,10 @@ public:
 
     u32 m_dwStartTime;
     float m_fuel;
-    float m_fuel_tank;
-    float m_fuel_consumption;
+    // net1287 (G4.16): мощность, обороты, бак, расход, руль - gameplay::car_data (m_cdata->...): своя копия или данные
+    // компонента `car`
+    gameplay::car_data m_cdata_unbound;
+    gameplay::car_data* m_cdata{&m_cdata_unbound};
     u16 m_driver_anim_type;
 
     float m_break_start;
@@ -409,7 +413,6 @@ private:
     float m_doors_torque_factor;
     /////////////////////////////////////////////////////////////
 
-    float m_max_power; // best rpm
     float m_power_increment_factor;
     float m_power_decrement_factor;
     float m_rpm_increment_factor;
@@ -423,12 +426,10 @@ private:
     float m_axle_friction;
 
     float m_fSaveMaxRPM;
-    float m_max_rpm;
     float m_min_rpm;
     float m_power_rpm; // max power
     float m_torque_rpm; // max torque
 
-    float m_steering_speed;
     float m_ref_radius;
     size_t m_current_transmission_num;
     ///////////////////////////////////////////////////
@@ -736,8 +737,13 @@ private:
     virtual CScriptEntity* cast_script_entity() { return this; }
     virtual IDamageSource* cast_IDamageSource() { return this; }
     virtual CHolderCustom* cast_holder_custom() { return this; }
+    // net1272 (G4.10): компонент `car` (car_component.h) - фасад; поля car.* блюпринта поверх UserData модели
+    void add_own_components(gameplay::component_list& list) override;
+    friend class gameplay::car_component;
+
 private:
+    void apply_car_blueprint();
     car_memory* m_memory;
 
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject, CHolderCustom);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject, CHolderCustom); // net1257: узел - в .cpp с script_register (домен)
 };

@@ -331,6 +331,8 @@ bool CPHAICharacter::JoltTryPosition(const Fvector& pos)
     const float disp_mag = displace.magnitude();
     if (fis_zero(disp_mag) || fis_zero(Device.fTimeDelta))
         return true;
+    if (!_valid(pos) || !_valid(current_pos) || !_valid(disp_mag)) // net1273: NaN-цель - не двигаем
+        return false;
     m_try_substeps = 1;
     CPHJoltWorld* world = ph_jolt_world();
     float radius, half_height;

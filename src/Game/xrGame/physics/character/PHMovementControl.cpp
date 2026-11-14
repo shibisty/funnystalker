@@ -67,6 +67,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     vPosition.set(0, 0, 0);
     vExternalImpulse.set(0, 0, 0);
     bExernalImpulse = false;
+    vExternalPull.set(0, 0, 0); // net1337
     fLastMotionMag = 1.f;
     SetPathDir(Fvector().set(0, 0, 1));
     // fAirFriction		= AIR_FRICTION;
@@ -116,6 +117,12 @@ void CPHMovementControl::AddControlVel(const Fvector& vel)
     vExternalImpulse.add(vel);
     bExernalImpulse = true;
 }
+void CPHMovementControl::AddPull(const Fvector& vel) // net1337
+{
+    vExternalPull.add(vel);
+    bExternalPull = true;
+    AddControlVel(vel);
+}
 void CPHMovementControl::ApplyImpulse(const Fvector& dir, const float P)
 {
     VERIFY(m_character);
@@ -163,6 +170,19 @@ void CPHMovementControl::Calculate(
             vAccel.add(vExternalImpulse);
             m_character->ApplyForce(vExternalImpulse);
         }
+        else if (bExternalPull) // net1337: тяга зоны - в скорость (ApplyForce актёра на Jolt: dv = F * шаг / масса)
+        {
+            const float pull = vExternalPull.magnitude();
+            if (pull > EPS)
+            {
+                const float accel = std::min(0.1f * pull, 30.f); // м/с^2
+                Fvector F;
+                F.mul(vExternalPull, accel * Device.fTimeDelta * fMass / (pull * fixed_step));
+                m_character->ApplyForce(F);
+            }
+        }
+        vExternalPull.set(0.f, 0.f, 0.f);
+        bExternalPull = false;
         vExternalImpulse.set(0.f, 0.f, 0.f);
 
         bExernalImpulse = false;
@@ -465,6 +485,8 @@ void CPHMovementControl::Calculate(
         speed /= 10.f;
         vExternalImpulse.set(0.f, 0.f, 0.f);
         bExernalImpulse = false;
+        vExternalPull.set(0.f, 0.f, 0.f); // net1337: у НПС тяга - как было (через AddControlVel)
+        bExternalPull = false;
     }
     /////////////////////////
     // if(!PhysicsOnlyMode()){

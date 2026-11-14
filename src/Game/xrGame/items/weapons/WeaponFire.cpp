@@ -16,41 +16,7 @@
 
 #define FLAME_TIME 0.05f
 
-float _nrand(float sigma)
-{
-#define ONE_OVER_SIGMA_EXP (1.0f / 0.7975f)
-
-    if (sigma == 0)
-        return 0;
-
-    float y;
-    do
-    {
-        y = -logf(Random.randF());
-    } while (Random.randF() > expf(-_sqr(y - 1.0f) * 0.5f));
-    // net97: знак разброса брался из сишного rand() - третьего глобального
-    // потока, который нигде не сеется и который вдобавок сбрасывает srand() из
-    // шума погоды. Величину разброса даёт Random двумя строками выше; берём
-    // оттуда и знак, чтобы у пули был один источник случайности, а не два.
-    if (Random.randI(2))
-        return y * sigma * ONE_OVER_SIGMA_EXP;
-    else
-        return -y * sigma * ONE_OVER_SIGMA_EXP;
-}
-
-void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion)
-{
-    float sigma = dispersion / 3.f;
-    float alpha = clampr(_nrand(sigma), -dispersion, dispersion);
-    float theta = Random.randF(0, PI);
-    float r = tan(alpha);
-    Fvector U, V, T;
-    Fvector::generate_orthonormal_basis(src_dir, U, V);
-    U.mul(r * _sin(theta));
-    V.mul(r * _cos(theta));
-    T.add(U, V);
-    tgt_dir.add(src_dir, T).normalize();
-}
+// _nrand, random_dir - // net1246 (G1b.11): items/weapons/ballistics/Level_bullet_manager_firetrace.cpp (механизм)
 
 float CWeapon::GetWeaponDeterioration() { return conditionDecreasePerShot; };
 void CWeapon::FireTrace(const Fvector& P, const Fvector& D)

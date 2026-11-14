@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "xrServer.h"
 #include "xrMessages.h"
 #include "xrServer_Objects.h"
@@ -189,8 +190,8 @@ void xrServer::SendProfileCreationError(IClient* CL, char const* reason)
     }
 }
 
-BOOL g_SV_Disable_Auth_Check = FALSE;
-BOOL g_sv_ignore_version_mismatch = FALSE;
+XRGAMEPLAY_DATA BOOL g_SV_Disable_Auth_Check = FALSE;
+XRGAMEPLAY_DATA BOOL g_sv_ignore_version_mismatch = FALSE;
 
 bool xrServer::NeedToCheckClient_BuildVersion(IClient* CL)
 {

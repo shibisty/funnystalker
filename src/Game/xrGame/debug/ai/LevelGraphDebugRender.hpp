@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifdef DEBUG
 #include "Core/xrCore/xrCore.h"
 #include "Engine/xrEngine/api/render/DebugShader.h"
@@ -6,7 +7,7 @@ class CGameGraph;
 class CLevelGraph;
 class CCoverPoint;
 
-class LevelGraphDebugRender
+class XRGAMEPLAY_API LevelGraphDebugRender
 {
 private:
     CGameGraph* gameGraph;

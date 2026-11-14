@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
-extern Flags32 g_mt_config;
+extern XRGAMEPLAY_DATA Flags32 g_mt_config;
 
 #define mtLevelPath (1 << 0)
 #define mtDetailPath (1 << 1)

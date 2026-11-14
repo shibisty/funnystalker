@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 // net412 (F7, doc/fx_plan.md): огонь мира в игре - см. world_fire.h
 // net413: запас распространения на поджог, пятна топлива, предел горящих (FireModel.h); у клиента - ближние клетки
 // первыми, дальние реже (LOD), зеркало горящих отдельно от сгоревших.
@@ -29,6 +30,16 @@
 #include "Engine/xrEngine/api/render/WallMarkArray.h"
 #include "Engine/xrEngine/api/render/Kinematics.h" // net416
 #include "objects/base/zone_api.h" // net417/net1217: костёр - ICampfire
+
+namespace
+{
+// net1327: костёр - зона с поведением костра (CCustomZone::cast_campfire), класса CZoneCampfire нет
+ICampfire* as_campfire(IGameObject* O)
+{
+    CGameObject* G = O ? smart_cast<CGameObject*>(O) : nullptr;
+    return G ? G->cast_campfire() : nullptr;
+}
+} // namespace
 #include "objects/base/GameObject.h"
 #include "Engine/xrEngine/IGame_Persistent.h" // net731: SpatialSpace
 #include "Engine/xrEngine/api/render/Render.h" // net530: свет огня
@@ -37,7 +48,7 @@
 
 namespace fire_world
 {
-int fire_world_enable = 1;
+XRGAMEPLAY_DATA int fire_world_enable = 1;
 
 namespace
 {
@@ -601,7 +612,7 @@ void update_campfires(float dt)
     g_campfire_accum = 0.f;
     g_campfires.clear();
     for (u32 i = 0, n = Level().Objects.o_count(); i < n; ++i)
-        if (ICampfire* icf = smart_cast<ICampfire*>(Level().Objects.o_get_by_iterator(i))) // net1217
+        if (ICampfire* icf = as_campfire(Level().Objects.o_get_by_iterator(i))) // net1217
             if (CGameObject* cf = &icf->campfire_object(); !cf->getDestroy())
                 g_campfires.push_back({cf->ID(), cf->Position(), icf->campfire_on()});
     if (g_campfires.empty())
@@ -620,7 +631,7 @@ void update_campfires(float dt)
                 from.y += 0.5f;
                 w.covered = Level().ObjectSpace.RayPick(from, Fvector{0.f, 1.f, 0.f}, 15.f, collide::rqtStatic, r, nullptr) ? 1 : 0;
             }
-            ICampfire* z = smart_cast<ICampfire*>(Level().Objects.net_Find(cf.id));
+            ICampfire* z = as_campfire(Level().Objects.net_Find(cf.id));
             if (!z)
                 continue;
             if (cf.on)
@@ -700,7 +711,7 @@ void update_campfires(float dt)
         }
         if (!light)
             continue;
-        if (ICampfire* z = smart_cast<ICampfire*>(Level().Objects.net_Find(cf.id)))
+        if (ICampfire* z = as_campfire(Level().Objects.net_Find(cf.id)))
         {
             z->campfire_turn_on();
             cf.on = z->campfire_on();
@@ -725,7 +736,7 @@ void update_campfires(float dt)
 }
 } // namespace
 
-void ignite(const Fvector& pos, float radius)
+XRGAMEPLAY_API void ignite(const Fvector& pos, float radius)
 {
     world::fire::Model* m = fire_world_enable ? model() : nullptr;
     if (!m)
@@ -747,7 +758,7 @@ void ignite(const Fvector& pos, float radius)
     ++g_ignitions;
 }
 
-void clear()
+XRGAMEPLAY_API void clear()
 {
     if (!server_side())
         return;
@@ -766,7 +777,7 @@ void clear()
     Msg("* fire: cleared - %u burning put out", u32(burning));
 }
 
-void ignite_explosion(const Fvector& pos, float blast_radius)
+XRGAMEPLAY_API void ignite_explosion(const Fvector& pos, float blast_radius)
 {
     if (!server_side())
         return;
@@ -902,7 +913,7 @@ void on_event(NET_Packet& packet)
         g_body_mirror = msg.objects;
     // net417: костры - зажечь или погасить, если у нас иначе
     for (const Campfire& c : msg.campfires)
-        if (ICampfire* z = smart_cast<ICampfire*>(Level().Objects.net_Find(c.id)))
+        if (ICampfire* z = as_campfire(Level().Objects.net_Find(c.id)))
             if (z->campfire_on() != (c.on != 0))
             {
                 c.on ? z->campfire_turn_on() : z->campfire_turn_off();
@@ -1165,7 +1176,7 @@ void draw_lights(const Fvector& cam)
 }
 } // namespace
 
-void client_update()
+XRGAMEPLAY_API void client_update()
 {
     if (!with_visuals() ||
         (g_mirror.empty() && g_recent_head >= g_recent.size() && g_scorch_pending.empty() && g_body_mirror.empty()))

@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_token_list.h"
 
-class CScriptIniFile : public CInifile
+class XRGAMEPLAY_API CScriptIniFile : public CInifile
 {
 protected:
     using inherited = CInifile;

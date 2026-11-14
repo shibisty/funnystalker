@@ -1,10 +1,11 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef GLOBAL_FEEL_TOUCH_HPP
 #define GLOBAL_FEEL_TOUCH_HPP
 
 #include "Engine/xrEngine/Feel_Touch.h"
 
 // this class implements only denie functionality
-class GlobalFeelTouch : public Feel::Touch
+class XRGAMEPLAY_API GlobalFeelTouch : public Feel::Touch
 {
 public:
     GlobalFeelTouch();

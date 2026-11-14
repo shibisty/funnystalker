@@ -28,11 +28,11 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireAbstract::initialize()
 {
     inherited::initialize();
-    object->set_visibility_state(CAI_Bloodsucker::partial_visibility);
+    object->set_visibility_state(CGenericMonster::partial_visibility);
 
     enemy = object->EnemyMan.get_enemy();
 
-    object->sound().play(CAI_Bloodsucker::eVampireStartHunt);
+    object->sound().play(CGenericMonster::eVampireStartHunt);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -82,8 +82,8 @@ void CStateBloodsuckerVampireAbstract::finalize()
 {
     inherited::finalize();
 
-    object->set_visibility_state(CAI_Bloodsucker::full_visibility);
-    CAI_Bloodsucker::m_time_last_vampire = Device.dwTimeGlobal;
+    object->set_visibility_state(CGenericMonster::full_visibility);
+    CGenericMonster::m_time_last_vampire = Device.dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -91,8 +91,8 @@ void CStateBloodsuckerVampireAbstract::critical_finalize()
 {
     inherited::critical_finalize();
 
-    object->set_visibility_state(CAI_Bloodsucker::full_visibility);
-    CAI_Bloodsucker::m_time_last_vampire = Device.dwTimeGlobal;
+    object->set_visibility_state(CGenericMonster::full_visibility);
+    CGenericMonster::m_time_last_vampire = Device.dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -109,7 +109,7 @@ bool CStateBloodsuckerVampireAbstract::check_start_conditions()
         return false;
     if (!object->EnemyMan.see_enemy_now())
         return false;
-    if (object->CControlledActor::is_controlling())
+    if (object->m_ctrl_actor.is_controlling())
         return false;
 
     const CActor* actor = smart_cast<const CActor*>(enemy);
@@ -117,7 +117,7 @@ bool CStateBloodsuckerVampireAbstract::check_start_conditions()
     if (actor->input_external_handler_installed())
         return false;
 
-    if (CAI_Bloodsucker::m_time_last_vampire + object->m_vampire_min_delay > Device.dwTimeGlobal)
+    if (CGenericMonster::m_time_last_vampire + object->m_vampire_min_delay > Device.dwTimeGlobal)
         return false;
 
     return true;
@@ -135,7 +135,7 @@ bool CStateBloodsuckerVampireAbstract::check_completion()
         return true;
 
     // если актера уже контролит другой кровосос
-    if ((current_substate != eStateVampire_Execute) && object->CControlledActor::is_controlling())
+    if ((current_substate != eStateVampire_Execute) && object->m_ctrl_actor.is_controlling())
         return true;
 
     return false;

@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Engine/xrEngine/Effector.h"
 #include "Engine/xrEngine/CameraManager.h"
 
 //////////////////////////////////////////////////////////////////////////
 
-class CPPEffectorCustom : public CEffectorPP
+class XRGAMEPLAY_API CPPEffectorCustom : public CEffectorPP
 {
     typedef CEffectorPP inherited;
 

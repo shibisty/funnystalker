@@ -4,6 +4,7 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "utils/ini_id_loader.h"
 #include "utils/ini_table_loader.h"
@@ -12,7 +13,7 @@ typedef int MONSTER_COMMUNITY_INDEX;
 typedef shared_str MONSTER_COMMUNITY_ID;
 #define NO_MONSTER_COMMUNITY_INDEX MONSTER_COMMUNITY_INDEX(-1)
 
-struct MONSTER_COMMUNITY_DATA
+struct XRGAMEPLAY_API MONSTER_COMMUNITY_DATA
 {
     MONSTER_COMMUNITY_DATA(MONSTER_COMMUNITY_INDEX, MONSTER_COMMUNITY_ID, LPCSTR);
 
@@ -23,7 +24,7 @@ struct MONSTER_COMMUNITY_DATA
 
 class MONSTER_COMMUNITY;
 
-class MONSTER_COMMUNITY
+class XRGAMEPLAY_API MONSTER_COMMUNITY
     : public CIni_IdToIndex<true, MONSTER_COMMUNITY_DATA, MONSTER_COMMUNITY_ID, MONSTER_COMMUNITY_INDEX, MONSTER_COMMUNITY>
 {
 private:

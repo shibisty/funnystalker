@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/common/LevelGameDef.h"
 #include "Engine/xrEngine/script/script_process.hpp"
 #include "xrServer_Objects_ALife_Monsters.h"
@@ -14,6 +15,12 @@
 #include "Engine/xrEngine/world/World.h" // net372
 
 #include "debug/debug_renderer.h"
+#include <atomic>
+
+// net1242 (G1b.4): передача A-Life-актёра клиенту (net156) - флаги читает CLevel::OnFrame (механизм), пишет
+// game_sv_Single (домен); определения здесь, чтобы механизм не линковался с доменом
+XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_handed{u16(-1)};
+XRGAMEPLAY_DATA std::atomic<u16> g_alife_actor_restore{u16(-1)};
 
 #define MAPROT_LIST_NAME "maprot_list.ltx"
 string_path MAPROT_LIST = "";
@@ -1086,7 +1093,7 @@ void game_sv_GameState::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)
 
 //  [7/5/2005]
 #ifdef DEBUG
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 #endif
 
 void game_sv_GameState::OnRender()

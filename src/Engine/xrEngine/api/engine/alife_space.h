@@ -166,8 +166,19 @@ enum EWeaponAddonStatus
     eAddonAttachable = 2, // can attach/detach
 };
 
-EHitType g_tfString2HitType(LPCSTR caHitType);
-pcstr g_cafHitType2String(EHitType tHitType);
+// net1257: определены в xrGame (entities/alife_space.cpp) - в xrGameplay.dll, отсюда экспорт для xrGame
+// (как XRGAMEPLAY_API из xrGame/objects/base/gameplay_api.h; заголовок движка его не видит). Другим модулям - пусто
+#if defined(XRGAMEPLAY_DLL) && defined(_WIN32) && !defined(XRAY_STATIC_BUILD)
+#    if defined(XRGAMEPLAY_EXPORTS)
+#        define ALIFE_SPACE_GAMEPLAY_API __declspec(dllexport)
+#    else
+#        define ALIFE_SPACE_GAMEPLAY_API __declspec(dllimport)
+#    endif
+#else
+#    define ALIFE_SPACE_GAMEPLAY_API
+#endif
+ALIFE_SPACE_GAMEPLAY_API EHitType g_tfString2HitType(LPCSTR caHitType);
+ALIFE_SPACE_GAMEPLAY_API pcstr g_cafHitType2String(EHitType tHitType);
 
 using INT_VECTOR = xr_vector<int>;
 using OBJECT_VECTOR = xr_vector<_OBJECT_ID>;

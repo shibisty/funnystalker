@@ -1,8 +1,9 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "Core/xrCore/PostProcess/PostProcess.hpp"
 #include "Engine/xrEngine/EffectorPP.h"
 
-class CPostprocessAnimator : public CEffectorPP, public BasicPostProcessAnimator
+class XRGAMEPLAY_API CPostprocessAnimator : public CEffectorPP, public BasicPostProcessAnimator
 {
 public:
     CPostprocessAnimator(int id, bool cyclic);

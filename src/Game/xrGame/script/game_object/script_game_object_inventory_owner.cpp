@@ -1757,13 +1757,7 @@ void CScriptGameObject::register_door()
     //	Msg									( "registering door 0x%-08x", m_door );
 }
 
-void CScriptGameObject::unregister_door()
-{
-    VERIFY2(m_door, make_string("object %s is not a door", m_game_object->cName().c_str()));
-    //	Msg									( "UNregistering door 0x%-08x", m_door );
-    ai().doors().unregister_door(m_door);
-    m_door = 0;
-}
+// unregister_door - net1247: script_game_object_core.cpp (механизм, зовёт деструктор)
 
 void CScriptGameObject::on_door_is_open()
 {
@@ -2069,7 +2063,7 @@ float CScriptGameObject::GetAdditionalMaxWeight() const
     }
 
     if (outfit)
-        return outfit->m_additional_weight2;
+        return outfit->m_out->additional_weight2;
 
     return backpack->m_additional_weight2;
 }
@@ -2086,7 +2080,7 @@ float CScriptGameObject::GetAdditionalMaxWalkWeight() const
     }
 
     if (outfit)
-        return outfit->m_additional_weight2;
+        return outfit->m_out->additional_weight2;
 
     return backpack->m_additional_weight2;
 }
@@ -2103,7 +2097,7 @@ void CScriptGameObject::SetAdditionalMaxWeight(float add_max_weight)
     }
 
     if (outfit)
-        outfit->m_additional_weight2 = add_max_weight;
+        outfit->m_out->additional_weight2 = add_max_weight;
 
     if (backpack)
         backpack->m_additional_weight2 = add_max_weight;
@@ -2121,7 +2115,7 @@ void CScriptGameObject::SetAdditionalMaxWalkWeight(float add_max_walk_weight)
     }
 
     if (outfit)
-        outfit->m_additional_weight = add_max_walk_weight;
+        outfit->m_out->additional_weight = add_max_walk_weight;
 
     if (backpack)
         backpack->m_additional_weight = add_max_walk_weight;

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Game/xrAICore/Navigation/game_graph_space.h"
 #include "xrServer_Space.h"
@@ -17,7 +18,7 @@ class CALifeMonsterMovementManager;
 class CSE_ALifeSmartZone;
 class NET_Packet;
 
-class CALifeMonsterBrain
+class XRGAMEPLAY_API CALifeMonsterBrain
 {
 public:
     typedef CSE_ALifeMonsterAbstract object_type;

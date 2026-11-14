@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "animation_movement_controller.h"
 
 #include "Engine/xrEngine/api/render/Kinematics.h"
@@ -10,7 +11,7 @@
 #include "Core/xrCore/common/Noncopyable.hpp"
 void DBG_DrawBones(const Fmatrix& xform, IKinematics* K);
 #ifdef DEBUG
-BOOL dbg_draw_animation_movement_controller = FALSE;
+XRGAMEPLAY_DATA BOOL dbg_draw_animation_movement_controller = FALSE;
 u16 dbg_frame_count = 0;
 #endif
 

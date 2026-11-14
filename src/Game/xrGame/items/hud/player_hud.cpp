@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "player_hud.h"
 #include "HudItem.h"
 #include "Engine/UI/xrUI/ui_base.h"
@@ -14,7 +15,7 @@
 #include "inventory/inventory_item.h"
 #include "Core/xrCore/resources/Resources.h" // net929
 
-player_hud* g_player_hud = nullptr;
+XRGAMEPLAY_DATA player_hud* g_player_hud = nullptr;
 extern ENGINE_API shared_str current_player_hud_sect;
 
 // --#SM+# Begin--
@@ -31,11 +32,11 @@ constexpr float TENDTO_SPEED_AIM  = 8.f;    // (Для прицеливания)
 // net258: смена оружия как в CS2 - см. doc/roadmap.md. hud_switch_speed множит скорость
 // anm_show*/anm_hide* (достать/убрать), hud_fast_switch 1 - убираемое при переключении
 // на другой слот исчезает сразу, а доставание можно прервать новым выбором.
-float g_hud_switch_speed = 1.5f;
-int g_hud_fast_switch = 1;
+XRGAMEPLAY_DATA float g_hud_switch_speed = 1.5f;
+XRGAMEPLAY_DATA int g_hud_fast_switch = 1;
 // net651: hud_reload_speed множит скорость перезарядки - anm_reload* (магазин, подствольник, осечка), у дробовиков
 // anm_open / anm_add_cartridge / anm_close. Только одиночная игра (как и смена оружия)
-float g_hud_reload_speed = 1.3f;
+XRGAMEPLAY_DATA float g_hud_reload_speed = 1.3f;
 
 static bool is_switch_motion(const shared_str& alias)
 {
@@ -151,7 +152,20 @@ void attachable_hud_item::set_bone_visible(const shared_str& bone_name, BOOL bVi
     }
     const BOOL bVisibleNow = m_model->LL_GetBoneVisible(bone_id);
     if (bVisibleNow != bVisibility)
+    {
         m_model->LL_SetBoneVisible(bone_id, bVisibility, TRUE);
+        return;
+    }
+    // net1313: кость уже скрыта по маске, но матрица не сведена в ноль (поза создана с уже снятым битом - CLBone
+    // скрытые кости не считает, матрица остаётся от создания, и навесное рисуется) - сводим заново
+    if (!bVisibility && m_model->LL_GetBoneInstance(bone_id).mTransform.i.square_magnitude() > EPS_L)
+    {
+        static xr_set<std::pair<const void*, u16>> reported;
+        if (reported.emplace(m_model, bone_id).second)
+            Msg("~ net1313 hud [%s] bone [%s]: hidden by mask but matrix not collapsed - re-hide",
+                m_visual_name.c_str(), bone_name.c_str());
+        m_model->LL_SetBoneVisible(bone_id, FALSE, TRUE);
+    }
 }
 
 void attachable_hud_item::update(bool bForce)
@@ -684,7 +698,7 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
     return 0;
 }
 
-int g_hud_precache = 1; // net921: худ-модели вещей актёра заранее (0 - при смене оружия, как было)
+XRGAMEPLAY_DATA int g_hud_precache = 1; // net921: худ-модели вещей актёра заранее (0 - при смене оружия, как было)
 
 namespace
 {

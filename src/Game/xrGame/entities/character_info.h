@@ -4,6 +4,7 @@
 //////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "character_info_defs.h"
 #include "shared_data.h"
@@ -13,7 +14,7 @@
 #include "specific_character.h"
 #endif
 
-#include "gameplay/dialogs/PhraseDialogDefs.h"
+// net1248: DIALOG_ID_VECTOR - character_info_defs.h (без заголовков диалогов)
 #include "gameplay/relations/character_community.h"
 #include "gameplay/relations/character_rank.h"
 #include "gameplay/relations/character_reputation.h"
@@ -39,7 +40,7 @@ struct SCharacterProfile : CSharedResource
 class CInventoryOwner;
 class CSE_ALifeTraderAbstract;
 
-class CCharacterInfo : public CSharedClass<SCharacterProfile, shared_str, false>, public CXML_IdToIndex<CCharacterInfo>
+class XRGAMEPLAY_API CCharacterInfo : public CSharedClass<SCharacterProfile, shared_str, false>, public CXML_IdToIndex<CCharacterInfo>
 {
 private:
     typedef CSharedClass<SCharacterProfile, shared_str, false> inherited_shared;

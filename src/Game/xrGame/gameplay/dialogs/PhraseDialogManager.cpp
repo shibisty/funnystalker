@@ -15,6 +15,10 @@
 
 CPhraseDialogManager::CPhraseDialogManager() {}
 CPhraseDialogManager::~CPhraseDialogManager() {}
+CGameObject* CPhraseDialogManager::dialog_object() const // net1250 (G1b.18)
+{
+    return smart_cast<CGameObject*>(const_cast<CPhraseDialogManager*>(this));
+}
 const DIALOG_SHARED_PTR& CPhraseDialogManager::GetDialogByID(const shared_str& dialog_id) const
 {
     R_ASSERT2(HaveAvailableDialog(dialog_id), dialog_id.c_str());
@@ -96,9 +100,9 @@ bool CPhraseDialogManager::AddAvailableDialog(shared_str dialog_id, CPhraseDialo
 
     //вызвать скриптовую присоединенную функцию
     //активируется после сказанной фразы
-    const CGameObject* pSpeakerGO1 = smart_cast<const CGameObject*>(this);
+    const CGameObject* pSpeakerGO1 = dialog_object(); // net1250 (G1b.18)
     VERIFY(pSpeakerGO1);
-    const CGameObject* pSpeakerGO2 = smart_cast<const CGameObject*>(partner);
+    const CGameObject* pSpeakerGO2 = partner ? partner->dialog_object() : nullptr; // net1250 (G1b.18)
     VERIFY(pSpeakerGO2);
 
     bool predicate_result = phrase_dialog->Precondition(pSpeakerGO1, pSpeakerGO2);

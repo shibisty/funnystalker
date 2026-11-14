@@ -2,6 +2,9 @@
 
 #include "holder_custom.h"
 
+// net1257: узел экспорта - здесь (один на оба модуля), класс экспортируется по членам
+IMPLEMENT_SCRIPT_REGISTER_NODE(CHolderCustom)
+
 void CHolderCustom::script_register(lua_State* luaState)
 {
     using namespace luabind;

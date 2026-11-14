@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CWound;
 class NET_Packet;
@@ -60,6 +61,7 @@ struct SBooster
     float fBoostTime;
     float fBoostValue;
     EBoostParams m_type;
+    shared_str source; // net1278 (GS3): секция предмета - по ней значение пересчитывается при загрузке профиля
     SBooster() : fBoostTime(-1.0f){};
     void Load(const shared_str& sect, EBoostParams type);
 };
@@ -75,6 +77,7 @@ struct SMedicineInfluenceValues
     float fAlcohol;
     float fTimeTotal;
     float fTimeCurrent;
+    shared_str source; // net1278 (GS3): секция предмета
 
     SMedicineInfluenceValues() : fTimeCurrent(-1.0f) {}
     bool InProcess() { return fTimeCurrent > 0.0f; }
@@ -97,7 +100,7 @@ public:
     IC float& max_health() { return m_fHealthMax; }
 };
 
-class CEntityCondition : public CEntityConditionSimple, public CHitImmunity
+class XRGAMEPLAY_API CEntityCondition : public CEntityConditionSimple, public CHitImmunity
 {
 private:
     bool m_use_limping_state;

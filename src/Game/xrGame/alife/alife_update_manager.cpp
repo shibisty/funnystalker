@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Core/xrCore/frame_census.h" // net224
 #include "alife_update_manager.h"
 #include "debug/ai/ai_trace.h"
@@ -29,11 +30,11 @@
 
 // net492: где летает свободная камера SDK, мир тоже выходит в онлайн (якорь, как у второго игрока net114) -
 // NPC можно смотреть в любой точке уровня, не перенося туда актёра. 0 - только актёр(ы)
-int g_alife_freecam = 1;
+XRGAMEPLAY_DATA int g_alife_freecam = 1;
 
 using namespace ALife;
 
-extern string_path g_last_saved_game;
+extern XRGAMEPLAY_DATA string_path g_last_saved_game;
 
 class CSwitchPredicate
 {

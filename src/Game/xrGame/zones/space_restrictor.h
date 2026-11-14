@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/base/GameObject.h"
 #include "restriction_space.h"
@@ -54,7 +55,11 @@ public:
     virtual ~CSpaceRestrictor();
     virtual bool net_Spawn(CSE_Abstract* data);
     virtual void net_Destroy();
-    bool inside(const Fsphere& sphere) const;
+    XRGAMEPLAY_API bool inside(const Fsphere& sphere) const;
+    // net1249 (G1b.17): тела - домен, механизм зовёт через space_restrictor_hooks (указатели на члены)
+public:
+    bool inside_domain(const Fsphere& sphere) const;
+
     virtual void Center(Fvector& C) const;
     virtual float Radius() const;
     virtual bool UsedAI_Locations();
@@ -70,7 +75,14 @@ public:
 #endif
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };
 
 #include "space_restrictor_inline.h"
+
+// net1249 (G1b.17): таблица тел CSpaceRestrictor в домене (экземпляр - objects/base/domain_hooks.cpp)
+struct space_restrictor_hooks_t
+{
+    bool (CSpaceRestrictor::*inside)(const Fsphere& sphere) const{};
+};
+extern XRGAMEPLAY_DATA space_restrictor_hooks_t space_restrictor_hooks;

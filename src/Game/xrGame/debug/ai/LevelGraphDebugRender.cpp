@@ -8,6 +8,12 @@
 
 #include "StdAfx.h"
 #include "LevelGraphDebugRender.hpp"
+#include "Game/xrGame/objects/base/gameplay_api.h"
+
+// net1257: были в xrAICore/Navigation/level_graph.h (без экспорта); определение - console/console_vars.cpp
+extern XRGAMEPLAY_DATA BOOL g_bDebugNode;
+extern XRGAMEPLAY_DATA u32 g_dwDebugNodeSource;
+extern XRGAMEPLAY_DATA u32 g_dwDebugNodeDest;
 #ifdef DEBUG
 #include "Game/xrAICore/Navigation/game_graph.h"
 #include "Game/xrAICore/Navigation/level_graph.h"

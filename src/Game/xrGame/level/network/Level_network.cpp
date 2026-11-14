@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "level/Level.h"
 #include "level/level_game.h" // net1215: меню, обучение, ПДА, SDK - домен уровня
 #include "items/weapons/ballistics/Level_Bullet_Manager.h"
@@ -27,7 +28,7 @@
 const int max_objects_size = 2 * 1024;
 const int max_objects_size_in_save = 8 * 1024;
 
-extern bool g_b_ClearGameCaptions;
+extern XRGAMEPLAY_DATA bool g_b_ClearGameCaptions;
 
 void CLevel::remove_objects()
 {
@@ -305,7 +306,7 @@ void CLevel::ClientSave()
 }
 
 // extern	XRPHYSICS_API	float		phTimefactor;
-extern BOOL g_SV_Disable_Auth_Check;
+extern XRGAMEPLAY_DATA BOOL g_SV_Disable_Auth_Check;
 
 void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 {

@@ -1,10 +1,11 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #ifndef XRSERVER_UPDATES_COMPRESSOR_INCLUDED
 #define XRSERVER_UPDATES_COMPRESSOR_INCLUDED
 
 #include "net/traffic_optimization.h"
 
-extern Flags8 g_sv_traffic_optimization_level;
-extern Flags8 g_sv_available_traffic_optimization_level;
+extern XRGAMEPLAY_DATA Flags8 g_sv_traffic_optimization_level;
+extern XRGAMEPLAY_DATA Flags8 g_sv_available_traffic_optimization_level;
 
 class last_updates_cache : private Noncopyable
 {

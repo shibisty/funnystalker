@@ -28,7 +28,7 @@
 #include "UIHelper.h"
 #include "Engine/UI/xrUI/ui_defs.h"
 #include "items/weapons/Weapon.h"
-#include "items/weapons/WeaponRPG7.h"
+#include "items/weapons/WeaponCustomPistol.h"
 #include "items/outfit/CustomOutfit.h"
 #include "items/outfit/ActorHelmet.h"
 #include "script/game_object/script_game_object.h" //Alundaio
@@ -110,7 +110,8 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
         {
             is_shader = true;
             m_item->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
-            if (smart_cast<CWeaponRPG7*>(m_inv_item))
+            CWeaponCustomPistol* rocket = smart_cast<CWeaponCustomPistol*>(m_inv_item); // net1341: был CWeaponRPG7
+            if (rocket && rocket->is_rocket_single())
                 m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
         }
         else if (smart_cast<CCustomOutfit*>(m_inv_item) || smart_cast<CHelmet*>(m_inv_item))

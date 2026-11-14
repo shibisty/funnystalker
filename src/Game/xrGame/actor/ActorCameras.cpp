@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "Actor.h"
 #include "Actor_Flags.h" // net916
 #include "Engine/xrEngine/api/render/Kinematics.h" // net916: кость головы
@@ -532,8 +533,8 @@ void CActor::update_camera(CCameraShotEffector* effector)
 
 #ifdef DEBUG
 void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);
-extern Flags32 dbg_net_Draw_Flags;
-extern BOOL g_bDrawBulletHit;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA BOOL g_bDrawBulletHit;
 
 void CActor::OnRender()
 {

@@ -1,9 +1,10 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/Effector.h"
 
 // приседание после падения
-class CEffectorFall : public CEffectorCam
+class XRGAMEPLAY_API CEffectorFall : public CEffectorCam
 {
     float fPower;
     float fPhase;
@@ -13,7 +14,7 @@ public:
     virtual bool ProcessCam(SCamEffectorInfo& info);
 };
 
-class CEffectorDOF : public CEffectorCam
+class XRGAMEPLAY_API CEffectorDOF : public CEffectorCam
 {
     float m_fPhase;
 

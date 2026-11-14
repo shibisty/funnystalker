@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "restricted_object.h"
 #include "detail_path_manager_space.h"
@@ -16,7 +17,7 @@
 
 using namespace DetailPathManager;
 
-class CDetailPathManager
+class XRGAMEPLAY_API CDetailPathManager
 {
 public:
     struct STravelParams

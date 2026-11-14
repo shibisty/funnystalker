@@ -4,6 +4,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "objects/base/player.h" // net1185
 #include "Level_Bullet_Manager.h"
 #include "effects/event_particles.h" // net410
@@ -365,10 +366,45 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
 }
 
 #ifdef DEBUG
-xr_vector<Fvector> g_hit[3];
+XRGAMEPLAY_DATA xr_vector<Fvector> g_hit[3];
 #endif
 
-extern void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion);
+// net1246 (G1b.11): разброс рикошета - из items/weapons/WeaponFire.cpp
+float _nrand(float sigma)
+{
+#define ONE_OVER_SIGMA_EXP (1.0f / 0.7975f)
+
+    if (sigma == 0)
+        return 0;
+
+    float y;
+    do
+    {
+        y = -logf(Random.randF());
+    } while (Random.randF() > expf(-_sqr(y - 1.0f) * 0.5f));
+    // net97: знак разброса брался из сишного rand() - третьего глобального
+    // потока, который нигде не сеется и который вдобавок сбрасывает srand() из
+    // шума погоды. Величину разброса даёт Random двумя строками выше; берём
+    // оттуда и знак, чтобы у пули был один источник случайности, а не два.
+    if (Random.randI(2))
+        return y * sigma * ONE_OVER_SIGMA_EXP;
+    else
+        return -y * sigma * ONE_OVER_SIGMA_EXP;
+}
+
+XRGAMEPLAY_API void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion)
+{
+    float sigma = dispersion / 3.f;
+    float alpha = clampr(_nrand(sigma), -dispersion, dispersion);
+    float theta = Random.randF(0, PI);
+    float r = tan(alpha);
+    Fvector U, V, T;
+    Fvector::generate_orthonormal_basis(src_dir, U, V);
+    U.mul(r * _sin(theta));
+    V.mul(r * _cos(theta));
+    T.add(U, V);
+    tgt_dir.add(src_dir, T).normalize();
+}
 
 bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvector& end_point, collide::rq_result& R,
     u16 target_material, Fvector& hit_normal)
@@ -532,7 +568,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     hit_res->impulse = bullet->hit_param.impulse * speed_factor * energy_lost;
 
 #ifdef DEBUG
-    extern BOOL g_bDrawBulletHit;
+    extern XRGAMEPLAY_DATA BOOL g_bDrawBulletHit;
     if (g_bDrawBulletHit)
     {
         //		g_hit[bullet_state].push_back(dbg_bullet_pos);

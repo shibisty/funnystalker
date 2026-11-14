@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 
 namespace ai_dbg
 {
@@ -18,7 +19,7 @@ struct var
 typedef xr_map<xr_string, var> debug_vars_t;
 static debug_vars_t s_debug_vars;
 
-void set_var(const char* name, float value)
+XRGAMEPLAY_API void set_var(const char* name, float value)
 {
     var new_var;
     new_var.fval = value;
@@ -33,7 +34,7 @@ void set_var(const char* name, float value)
     s_debug_vars.insert(make_pair(xr_string(name), new_var));
 }
 
-bool get_var(const char* name, float& value)
+XRGAMEPLAY_API bool get_var(const char* name, float& value)
 {
     debug_vars_t::iterator it = s_debug_vars.find(xr_string(name));
     if (it == s_debug_vars.end())
@@ -51,7 +52,7 @@ bool get_var(const char* name, float& value)
     return true;
 }
 
-bool get_var(const char* name, u32& value)
+XRGAMEPLAY_API bool get_var(const char* name, u32& value)
 {
     float fval;
     bool res = get_var(name, fval);
@@ -62,7 +63,7 @@ bool get_var(const char* name, u32& value)
     return res;
 }
 
-bool get_var(const char* name, bool& value)
+XRGAMEPLAY_API bool get_var(const char* name, bool& value)
 {
     float fval;
     bool res = get_var(name, fval);
@@ -73,7 +74,7 @@ bool get_var(const char* name, bool& value)
     return res;
 }
 
-void show_var(const char* name)
+XRGAMEPLAY_API void show_var(const char* name)
 {
     debug_vars_t::iterator it = s_debug_vars.find(xr_string(name));
     if (it == s_debug_vars.end())

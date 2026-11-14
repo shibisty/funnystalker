@@ -6,7 +6,7 @@
 #include "items/outfit/CustomOutfit.h"
 #include "items/outfit/ActorHelmet.h"
 #include "inventory/Inventory.h"
-#include "zones/RadioactiveZone.h"
+#include "zones/CustomZone.h" // net1296
 #include "Engine/UI/xrUI/Static/UIStatic.h"
 #include "Engine/UI/xrUI/ProgressBar/UIProgressBar.h"
 #include "Engine/UI/xrUI/ProgressBar/UIProgressShape.h"

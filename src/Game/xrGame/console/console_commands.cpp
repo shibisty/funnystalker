@@ -1,4 +1,6 @@
 #include "pch_script.h"
+#include "objects/base/bp_check.h" // net1301
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "objects/base/component.h" // net1228: bp_info
 #include "objects/base/GameObject.h"
 #include "ui/rml_game.h" // net971
@@ -67,39 +69,39 @@
 #include "Engine/xrEngine/world/World.h" // net372
 extern int g_jump_buffer_ms;         // net374 (actor/Actor_Movement.cpp)
 extern int g_air_crouch;             // net375 (actor/Actor_Movement.cpp)
-extern int g_alife_freecam;          // net492 (alife/alife_update_manager.cpp)
+extern XRGAMEPLAY_DATA int g_alife_freecam;          // net492 (alife/alife_update_manager.cpp)
 #include "mp/core/role.h"          // net372
 #include "mp/client/intents.h"     // net372
 #include "alife/alife_online_prefetch.h" // net918: res_prefetch_ahead
-extern int g_snd_defer; // net919: ai/sound/sound_player.cpp
-extern int g_hud_precache; // net921: items/hud/player_hud.cpp
+extern XRGAMEPLAY_DATA int g_snd_defer; // net919: ai/sound/sound_player.cpp
+extern XRGAMEPLAY_DATA int g_hud_precache; // net921: items/hud/player_hud.cpp
 
-string_path g_last_saved_game;
+extern XRGAMEPLAY_DATA string_path g_last_saved_game; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
 
 #ifdef DEBUG
-extern float air_resistance_epsilon;
+extern XRGAMEPLAY_DATA float air_resistance_epsilon;
 #endif // #ifdef DEBUG
 
 extern void show_smart_cast_stats();
 extern void clear_smart_cast_stats();
 extern void release_smart_cast_stats();
 
-extern u64 g_qwStartGameTime;
+extern XRGAMEPLAY_DATA u64 g_qwStartGameTime;
 extern u64 g_qwEStartGameTime;
 
 ENGINE_API
 extern float psHUD_FOV;
 extern float psSqueezeVelocity;
-extern int psLUA_GCSTEP;
-extern int psLUA_GCTIMEOUT;
-extern u32 ps_lua_gc_method;
-extern int g_auto_ammo_unload;
+extern XRGAMEPLAY_DATA int psLUA_GCSTEP;
+extern XRGAMEPLAY_DATA int psLUA_GCTIMEOUT;
+extern XRGAMEPLAY_DATA u32 ps_lua_gc_method;
+extern XRGAMEPLAY_DATA int g_auto_ammo_unload;
 extern int g_p2_respawn_at_start; // net129, game_sv_single.cpp
 extern float g_sdk_throw_speed;   // net130, xrGame.cpp
-extern float g_hud_switch_speed;  // net258, player_hud.cpp
+extern XRGAMEPLAY_DATA float g_hud_switch_speed;  // net258, player_hud.cpp
 extern int g_cam_trace; // net676, ActorCameras.cpp
-extern float g_hud_reload_speed;  // net651, player_hud.cpp
-extern int g_hud_fast_switch;     // net258, player_hud.cpp
+extern XRGAMEPLAY_DATA float g_hud_reload_speed;  // net651, player_hud.cpp
+extern XRGAMEPLAY_DATA int g_hud_fast_switch;     // net258, player_hud.cpp
 extern int g_net_car_delay;       // net262, Car.cpp
 
 extern int x_m_x;
@@ -112,17 +114,17 @@ extern BOOL g_ShowAnimationInfo;
 #endif // DEBUG
 extern BOOL g_bShowHitSectors;
 // extern	BOOL	g_bDebugDumpPhysicsStep	;
-extern ESingleGameDifficulty g_SingleGameDifficulty;
+extern XRGAMEPLAY_DATA ESingleGameDifficulty g_SingleGameDifficulty;
 //-----------------------------------------------------------
-extern float g_fTimeFactor;
+extern XRGAMEPLAY_DATA float g_fTimeFactor;
 extern BOOL b_toggle_weapon_aim;
 
-extern float g_smart_cover_factor;
-extern int g_upgrades_log;
-extern float g_smart_cover_animation_speed_factor;
+extern XRGAMEPLAY_DATA float g_smart_cover_factor;
+extern XRGAMEPLAY_DATA int g_upgrades_log;
+extern XRGAMEPLAY_DATA float g_smart_cover_animation_speed_factor;
 
-extern BOOL g_ai_use_old_vision;
-float g_aim_predict_time = 0.40f;
+extern XRGAMEPLAY_DATA BOOL g_ai_use_old_vision;
+extern XRGAMEPLAY_DATA float g_aim_predict_time; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
 int g_keypress_on_start = 1;
 
 ENGINE_API extern float g_console_sensitive;
@@ -133,40 +135,39 @@ int g_inv_highlight_equipped = 0;
 //-Alundaio
 
 int g_first_person_death = 0;
-int g_normalize_mouse_sens = 0;
-int g_normalize_upgrade_mouse_sens = 0;
+extern XRGAMEPLAY_DATA int g_normalize_mouse_sens; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
+extern XRGAMEPLAY_DATA int g_normalize_upgrade_mouse_sens;
 
 void register_net_console_commands(); // console_commands_net.cpp
 //-----------------------------------------------------------
 
 BOOL g_bCheckTime = FALSE;
 int net_cl_inputupdaterate = 50;
-Flags32 g_mt_config = {mtLevelPath | mtDetailPath | mtObjectHandler | mtSoundPlayer | mtAiVision | mtBullets |
-    mtLUA_GC | mtLevelSounds | mtALife | mtMap};
+extern XRGAMEPLAY_DATA Flags32 g_mt_config; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
 #ifdef DEBUG
-Flags32 dbg_net_Draw_Flags{};
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 #endif
 
 #ifdef DEBUG
-BOOL g_bDebugNode = FALSE;
-u32 g_dwDebugNodeSource = 0;
-u32 g_dwDebugNodeDest = 0;
-extern BOOL g_bDrawBulletHit;
+extern XRGAMEPLAY_DATA BOOL g_bDebugNode; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
+extern XRGAMEPLAY_DATA u32 g_dwDebugNodeSource;
+extern XRGAMEPLAY_DATA u32 g_dwDebugNodeDest;
+extern XRGAMEPLAY_DATA BOOL g_bDrawBulletHit;
 extern BOOL g_bDrawFirstBulletCrosshair;
 
 float debug_on_frame_gather_stats_frequency = 0.f;
 #endif
 #ifdef DEBUG
-extern pstr dbg_stalker_death_anim;
-extern BOOL b_death_anim_velocity;
-extern BOOL death_anim_debug;
-extern BOOL dbg_imotion_draw_skeleton;
-extern BOOL dbg_imotion_draw_velocity;
-extern BOOL dbg_imotion_collide_debug;
-extern float dbg_imotion_draw_velocity_scale;
+extern XRGAMEPLAY_DATA pstr dbg_stalker_death_anim;
+extern XRGAMEPLAY_DATA BOOL b_death_anim_velocity;
+extern XRGAMEPLAY_DATA BOOL death_anim_debug;
+extern XRGAMEPLAY_DATA BOOL dbg_imotion_draw_skeleton;
+extern XRGAMEPLAY_DATA BOOL dbg_imotion_draw_velocity;
+extern XRGAMEPLAY_DATA BOOL dbg_imotion_collide_debug;
+extern XRGAMEPLAY_DATA float dbg_imotion_draw_velocity_scale;
 #endif
-int g_AI_inactive_time = 0;
-Flags32 g_uCommonFlags;
+extern XRGAMEPLAY_DATA int g_AI_inactive_time; // net1241 (G1b): определение - console/console_vars.cpp (механизм)
+extern XRGAMEPLAY_DATA Flags32 g_uCommonFlags;
 enum E_COMMON_FLAGS
 {
     flAiUseTorchDynamicLights = 1
@@ -201,6 +202,14 @@ static void full_memory_stats()
     dump_file_mappings();
 #endif
 }
+
+// net1301: сводка bp_check (objects/base/bp_check.h)
+class CCC_BpCheckReport : public IConsole_Command
+{
+public:
+    CCC_BpCheckReport(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override { gameplay::bp_check::report(); }
+};
 
 class CCC_MemStats : public IConsole_Command
 {
@@ -640,6 +649,10 @@ public:
     }
 };
 
+// net1267: предмет с онлайновым родителем - как alife():create (alife/alife_simulator_script.cpp)
+CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section, const Fvector& position,
+    u32 level_vertex_id, GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent);
+
 class CCC_Spawn : public IConsole_Command
 {
 public:
@@ -663,6 +676,24 @@ public:
         }
 
         Fvector pos = Actor()->Position();
+        // net1266: предмет инвентаря - сразу в инвентарь актёра через A-Life (как alife():create(..., actor:id())):
+        // раньше ложился актёру под ноги локальным объектом - не видно, и после загрузки сейва пропадал
+        if (pSettings->line_exist(args, "inv_weight") && OnServer() && ai().get_alife())
+        {
+            u32 lvid = Actor()->ai_location().level_vertex_id();
+            if (!ai().level_graph().valid_vertex_id(lvid))
+                lvid = ai().level_graph().vertex_id(pos);
+            if (ai().level_graph().valid_vertex_id(lvid))
+            {
+                const GameGraph::_GRAPH_ID gvid = ai().cross_table().vertex(lvid).game_vertex_id();
+                auto& alife = *const_cast<CALifeSimulator*>(ai().get_alife());
+                // net1267: путь alife():create - у онлайнового родителя spawn_item только завёл бы ребёнка в A-Life, а сервер
+                // о нём не узнал (verify_entity: ребёнок актёра не найден в карте сервера); нужен Process_spawn пакетом
+                CSE_Abstract* e = CALifeSimulator__spawn_item2(&alife, args, pos, lvid, gvid, Actor()->ID());
+                Msg("* g_spawn: [%s] -> actor inventory, id %u", args, e ? u32(e->ID) : u32(-1));
+                return;
+            }
+        }
         Level().g_cl_Spawn(args, 0xff, M_SPAWN_OBJECT_LOCAL, pos);
     }
 
@@ -1413,7 +1444,7 @@ public:
 };
 
 void PH_DBG_SetTrackObject();
-extern string64 s_dbg_trace_obj_name;
+extern XRGAMEPLAY_DATA string64 s_dbg_trace_obj_name;
 class CCC_DbgPhTrackObj : public CCC_String
 {
 public:
@@ -1820,7 +1851,7 @@ public:
 // Шаг 8a. Все сталкеры на клиенте - марионетки: Think() не зовётся, биндер
 // схем приостановлен. Первое состояние шага, нужно для переписи сторон (см.
 // CAI_Stalker::report_side_census), а не для игры: думать за них пока некому.
-extern u32 g_ai_stalker_remote;
+extern XRGAMEPLAY_DATA u32 g_ai_stalker_remote;
 class CCC_AiStalkerRemote : public IConsole_Command
 {
 public:
@@ -1991,7 +2022,7 @@ struct CCC_DbgBullets : public CCC_Integer
 
     virtual void Execute(LPCSTR args)
     {
-        extern xr_vector<Fvector> g_hit[];
+        extern XRGAMEPLAY_DATA xr_vector<Fvector> g_hit[];
         g_hit[0].clear();
         g_hit[1].clear();
         g_hit[2].clear();
@@ -2472,6 +2503,8 @@ void CCC_RegisterCommands()
     // нет (старые окна показываются, только если рендер не рисует RmlUi: GL, -noui_rml - до U7.3)
     CMD4(CCC_Integer, "ui_rml_lua", &rml_game::g_ui_rml_lua, 0, 1); // net988 (U6.3): окна Lua с портом на JS
     CMD4(CCC_Integer, "g_actor_body_show", &g_actor_body_show, 0, 100); // net462: % тела снизу вверх
+    CMD4(CCC_Integer, "bp_check", &gameplay::bp_check::g_mode, 0, 2); // net1301: проверка блюпринтов в игре
+    CMD1(CCC_BpCheckReport, "bp_check_report"); // net1301: сводка проверки
     CMD4(CCC_Integer, "alife_freecam", &g_alife_freecam, 0, 1); // net492: свободная камера SDK - якорь A-Life
     CMD4(CCC_Float, "g_actor_body_upright", &g_actor_body_upright, 0.f, 1.f); // net462: корпус прямо
     CMD4(CCC_Integer, "g_actor_body_cut", &g_actor_body_cut, 0, 1); // net464: ровный срез тела
@@ -2567,7 +2600,7 @@ void CCC_RegisterCommands()
 
     CMD1(CCC_LuaGCMethod, "lua_gc_method");
     CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 1, 1000);
-    extern int ps_sdk_spawn_budget; // SDK: бюджет разбора спавнов в кадре, мс (0 - как в оригинале)
+    extern XRGAMEPLAY_DATA int ps_sdk_spawn_budget; // SDK: бюджет разбора спавнов в кадре, мс (0 - как в оригинале)
     CMD4(CCC_Integer, "sdk_spawn_budget", &ps_sdk_spawn_budget, 0, 200);
     CMD4(CCC_Integer, "lua_gc_timeout", &psLUA_GCTIMEOUT, 1000, 16000);
 
@@ -2821,10 +2854,10 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "dbg_draw_ph_ik_shift_object", &ph_dbg_draw_mask1, phDbgDrawIKSHiftObject);
     CMD3(CCC_Mask, "dbg_draw_ph_ik_blending", &ph_dbg_draw_mask1, phDbgDrawIKBlending);
     CMD1(CCC_DBGDrawCashedClear, "dbg_ph_cashed_clear");
-    extern BOOL dbg_draw_character_bones;
-    extern BOOL dbg_draw_character_physics;
-    extern BOOL dbg_draw_character_binds;
-    extern BOOL dbg_draw_character_physics_pones;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_character_bones;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_character_physics;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_character_binds;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_character_physics_pones;
     extern BOOL ik_cam_shift;
     CMD4(CCC_Integer, "dbg_draw_character_bones", &dbg_draw_character_bones, FALSE, TRUE);
     CMD4(CCC_Integer, "dbg_draw_character_physics", &dbg_draw_character_physics, FALSE, TRUE);
@@ -2852,13 +2885,13 @@ void CCC_RegisterCommands()
         CMD4(CCC_Integer,	"ik_blend_free_foot"			,&ik_blend_free_foot,	0,	1);
         CMD4(CCC_Integer,	"ik_collide_blend"				,&ik_collide_blend,	0,	1);
     */
-    extern BOOL dbg_draw_ragdoll_spawn;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_ragdoll_spawn;
     CMD4(CCC_Integer, "dbg_draw_ragdoll_spawn", &dbg_draw_ragdoll_spawn, FALSE, TRUE);
-    extern BOOL debug_step_info;
-    extern BOOL debug_step_info_load;
+    extern XRGAMEPLAY_DATA BOOL debug_step_info;
+    extern XRGAMEPLAY_DATA BOOL debug_step_info_load;
     CMD4(CCC_Integer, "debug_step_info", &debug_step_info, FALSE, TRUE);
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
-    extern BOOL debug_character_material_load;
+    extern XRGAMEPLAY_DATA BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
     extern XRPHYSICS_API BOOL dbg_draw_camera_collision;
     CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
@@ -2866,7 +2899,7 @@ void CCC_RegisterCommands()
     extern XRPHYSICS_API float camera_collision_character_shift_z;
     CMD4(CCC_FloatBlock, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
     CMD4(CCC_FloatBlock, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
-    extern BOOL dbg_draw_animation_movement_controller;
+    extern XRGAMEPLAY_DATA BOOL dbg_draw_animation_movement_controller;
     CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
 
     /*
@@ -2885,7 +2918,7 @@ void CCC_RegisterCommands()
         dbg_track_obj_blends_dump			= 1<< 10
     };
     */
-    extern Flags32 dbg_track_obj_flags;
+    extern XRGAMEPLAY_DATA Flags32 dbg_track_obj_flags;
     CMD3(CCC_Mask, "dbg_track_obj_blends_bp_0", &dbg_track_obj_flags, dbg_track_obj_blends_bp_0);
     CMD3(CCC_Mask, "dbg_track_obj_blends_bp_1", &dbg_track_obj_flags, dbg_track_obj_blends_bp_1);
     CMD3(CCC_Mask, "dbg_track_obj_blends_bp_2", &dbg_track_obj_flags, dbg_track_obj_blends_bp_2);
@@ -2901,7 +2934,7 @@ void CCC_RegisterCommands()
 
     CMD1(CCC_DbgVar, "dbg_var");
 
-    extern float dbg_text_height_scale;
+    extern XRGAMEPLAY_DATA float dbg_text_height_scale;
     CMD4(CCC_FloatBlock, "dbg_text_height_scale", &dbg_text_height_scale, 0.2f, 5.f);
 #endif
 
@@ -2950,7 +2983,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "inv_upgrades_log", &g_upgrades_log, 0, 1);
     CMD1(CCC_InvDropAllItems, "inv_drop_all_items");
 
-    extern BOOL dbg_moving_bones_snd_player;
+    extern XRGAMEPLAY_DATA BOOL dbg_moving_bones_snd_player;
     CMD4(CCC_Integer, "dbg_bones_snd_player", &dbg_moving_bones_snd_player, FALSE, TRUE);
 #endif
     CMD4(CCC_Float, "con_sensitive", &g_console_sensitive, 0.01f, 1.0f);
@@ -2980,20 +3013,20 @@ void CCC_RegisterCommands()
 #ifdef DEBUG
     // extern BOOL g_use_new_ballistics;
     // CMD4(CCC_Integer,	"use_new_ballistics",	&g_use_new_ballistics, 0, 1);
-    extern float g_bullet_time_factor;
+    extern XRGAMEPLAY_DATA float g_bullet_time_factor;
     CMD4(CCC_Float, "g_bullet_time_factor", &g_bullet_time_factor, 0.f, 10.f);
 #endif
 
 #ifdef DEBUG
-    extern BOOL g_ai_dbg_sight;
+    extern XRGAMEPLAY_DATA BOOL g_ai_dbg_sight;
     CMD4(CCC_Integer, "ai_dbg_sight", &g_ai_dbg_sight, 0, 1);
 #endif // #ifdef DEBUG
 
     //Alundaio: Scoped outside DEBUG
-    extern BOOL g_ai_aim_use_smooth_aim;
+    extern XRGAMEPLAY_DATA BOOL g_ai_aim_use_smooth_aim;
     CMD4(CCC_Integer, "ai_aim_use_smooth_aim", &g_ai_aim_use_smooth_aim, 0, 1);
 
-    extern float g_ai_aim_min_speed;
+    extern XRGAMEPLAY_DATA float g_ai_aim_min_speed;
     CMD4(CCC_Float, "ai_aim_min_speed", &g_ai_aim_min_speed, 0.f, 10.f * PI);
 
     // net700: прицеливание актёра - скорость подъёма к прицелу (x к zoom_rotate_time), первая пуля очереди в центр
@@ -3006,14 +3039,14 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "wpn_aim_diag", &g_wpn_aim_diag, 0, 1); // net701
 #endif
 
-    extern float g_ai_aim_min_angle;
+    extern XRGAMEPLAY_DATA float g_ai_aim_min_angle;
     CMD4(CCC_Float, "ai_aim_min_angle", &g_ai_aim_min_angle, 0.f, 10.f * PI);
 
-    extern float g_ai_aim_max_angle;
+    extern XRGAMEPLAY_DATA float g_ai_aim_max_angle;
     CMD4(CCC_Float, "ai_aim_max_angle", &g_ai_aim_max_angle, 0.f, 10.f * PI);
 
 #ifdef DEBUG
-    extern BOOL g_debug_doors;
+    extern XRGAMEPLAY_DATA BOOL g_debug_doors;
     CMD4(CCC_Integer, "ai_debug_doors", &g_debug_doors, 0, 1);
 #endif // #ifdef DEBUG
 

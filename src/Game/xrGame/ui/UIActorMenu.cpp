@@ -14,9 +14,6 @@
 #include "items/weapons/Weapon.h"
 #include "items/weapons/WeaponMagazinedWGrenade.h"
 #include "items/weapons/WeaponAmmo.h"
-#include "items/weapons/Silencer.h"
-#include "items/weapons/Scope.h"
-#include "items/weapons/GrenadeLauncher.h"
 #include "trade/trade_parameters.h"
 #include "items/outfit/ActorHelmet.h"
 #include "items/outfit/ActorBackpack.h"
@@ -797,14 +794,14 @@ void CUIActorMenu::highlight_ammo_for_weapon(PIItem weapon_item, CUIDragDropList
     {
         return;
     }
-    ammo_types.assign(weapon->m_ammoTypes.begin(), weapon->m_ammoTypes.end());
+    ammo_types.assign(weapon->m_mag->ammo_types.begin(), weapon->m_mag->ammo_types.end());
 
     CWeaponMagazinedWGrenade* wg = smart_cast<CWeaponMagazinedWGrenade*>(weapon_item);
     if (wg)
     {
-        if (wg->IsGrenadeLauncherAttached() && wg->m_ammoTypes2.size())
+        if (wg->IsGrenadeLauncherAttached() && wg->m_mag->ammo_types2.size())
         {
-            ammo_types.insert(ammo_types.end(), wg->m_ammoTypes2.begin(), wg->m_ammoTypes2.end());
+            ammo_types.insert(ammo_types.end(), wg->m_mag->ammo_types2.begin(), wg->m_mag->ammo_types2.end());
         }
     }
 
@@ -870,8 +867,8 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
             continue;
         }
 
-        xr_vector<shared_str>::iterator itb = weapon->m_ammoTypes.begin();
-        xr_vector<shared_str>::iterator ite = weapon->m_ammoTypes.end();
+        xr_vector<shared_str>::iterator itb = weapon->m_mag->ammo_types.begin();
+        xr_vector<shared_str>::iterator ite = weapon->m_mag->ammo_types.end();
         for (; itb != ite; ++itb)
         {
             if (ammo_name._get() == (*itb)._get())
@@ -882,12 +879,12 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
         }
 
         CWeaponMagazinedWGrenade* wg = smart_cast<CWeaponMagazinedWGrenade*>(item);
-        if (!wg || !wg->IsGrenadeLauncherAttached() || !wg->m_ammoTypes2.size())
+        if (!wg || !wg->IsGrenadeLauncherAttached() || !wg->m_mag->ammo_types2.size())
         {
             continue; // for i
         }
-        itb = wg->m_ammoTypes2.begin();
-        ite = wg->m_ammoTypes2.end();
+        itb = wg->m_mag->ammo_types2.begin();
+        ite = wg->m_mag->ammo_types2.end();
         for (; itb != ite; ++itb)
         {
             if (ammo_name._get() == (*itb)._get())
@@ -907,21 +904,21 @@ bool CUIActorMenu::highlight_addons_for_weapon(PIItem weapon_item, CUICellItem* 
         return false;
     }
 
-    CScope* pScope = smart_cast<CScope*>(item);
+    PIItem pScope = is_scope_item(item) ? item : nullptr; // net1293
     if (pScope && weapon_item->CanAttach(pScope))
     {
         ci->m_select_armament = true;
         return true;
     }
 
-    CSilencer* pSilencer = smart_cast<CSilencer*>(item);
+    PIItem pSilencer = is_silencer_item(item) ? item : nullptr; // net1307
     if (pSilencer && weapon_item->CanAttach(pSilencer))
     {
         ci->m_select_armament = true;
         return true;
     }
 
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(item);
+    PIItem pGrenadeLauncher = is_grenade_launcher_item(item) ? item : nullptr; // net1307
     if (pGrenadeLauncher && weapon_item->CanAttach(pGrenadeLauncher))
     {
         ci->m_select_armament = true;
@@ -935,9 +932,9 @@ void CUIActorMenu::highlight_weapons_for_addon(PIItem addon_item, CUIDragDropLis
     VERIFY(addon_item);
     VERIFY(ddlist);
 
-    CScope* pScope = smart_cast<CScope*>(addon_item);
-    CSilencer* pSilencer = smart_cast<CSilencer*>(addon_item);
-    CGrenadeLauncher* pGrenadeLauncher = smart_cast<CGrenadeLauncher*>(addon_item);
+    PIItem pScope = is_scope_item(addon_item) ? addon_item : nullptr; // net1293
+    PIItem pSilencer = is_silencer_item(addon_item) ? addon_item : nullptr; // net1307
+    PIItem pGrenadeLauncher = is_grenade_launcher_item(addon_item) ? addon_item : nullptr; // net1307
 
     if (!pScope && !pSilencer && !pGrenadeLauncher)
     {

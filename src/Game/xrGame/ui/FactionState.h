@@ -97,7 +97,7 @@ private:
 	shared_str		m_war_state_hint_str[war_state_count];
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 }; // struct FactionState
 
 #include "FactionState_inline.h"

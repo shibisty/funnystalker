@@ -350,8 +350,10 @@ void CStalkerAnimationManager::update()
     {
 #ifdef _WIN32
         pcstr anim = nullptr;
+#ifdef DEBUG // net1254: LL_MotionDefName_dbg есть только в DEBUG (IKinematicsAnimated); без него - без имени анимации
         if (!script_animations().empty() && script_animations().front().animation())
             anim = m_skeleton_animated->LL_MotionDefName_dbg(script_animations().front().animation()).first;
+#endif
         if (!stalker_animation_update_guarded(*this, object().cNameVisual().c_str(), object().ID(), anim))
             throw std::runtime_error("stalker animation update fault");
 #else

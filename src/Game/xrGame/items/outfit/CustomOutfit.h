@@ -3,6 +3,10 @@
 #include "inventory/inventory_item_object.h"
 
 #include "BoneProtections.h"
+#include "Game/xrGame/items/outfit/outfit_data.h" // net1275
+
+class CCustomOutfit;
+namespace gameplay { class outfit_component; float* outfit_float(CCustomOutfit&, pcstr); } // net1269
 
 class CCustomOutfit : public CInventoryItemObject
 {
@@ -47,16 +51,10 @@ protected:
     u32 m_artefact_count{};
 
 public:
-    float m_fPowerLoss;
-    float m_hearing_protection{}; // net221: защита слуха 0..1 (hearing_protection)
-    float m_additional_weight;
-    float m_additional_weight2;
-
-    float m_fHealthRestoreSpeed;
-    float m_fRadiationRestoreSpeed;
-    float m_fSatietyRestoreSpeed;
-    float m_fPowerRestoreSpeed;
-    float m_fBleedingRestoreSpeed;
+    // net1275 (G4.12): потеря выносливости, защита слуха, добавки веса, восстановления - gameplay::outfit_data
+    // (m_out->...): своя копия или данные компонента `outfit` после CCustomOutfit::add_own_components
+    gameplay::outfit_data m_out_unbound;
+    gameplay::outfit_data* m_out{&m_out_unbound};
 
     shared_str m_BonesProtectionSect;
     shared_str m_NightVisionSect;
@@ -77,6 +75,15 @@ public:
 protected:
     virtual bool install_upgrade_impl(LPCSTR section, bool test);
 
+public:
+    // net1269 (G4.4): компонент `outfit` (outfit_component.h) - фасад; поля outfit.* блюпринта поверх секции
+    void add_own_components(gameplay::component_list& list) override;
+    friend class gameplay::outfit_component;
+    friend float* gameplay::outfit_float(CCustomOutfit&, pcstr);
+
+protected:
+    void apply_outfit_blueprint();
+
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

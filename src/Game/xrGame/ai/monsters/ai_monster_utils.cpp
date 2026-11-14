@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1257
 #include "ai_monster_utils.h"
 #include "objects/base/Entity.h"
 #include "Game/xrAICore/Navigation/ai_object_location_impl.h"
@@ -37,7 +38,7 @@ Fvector get_bone_position(IGameObject* object, LPCSTR bone_name)
     return (global_transform.c);
 }
 
-Fvector get_head_position(IGameObject* object)
+XRGAMEPLAY_API Fvector get_head_position(IGameObject* object)
 {
     pcstr bone_name = "bip01_head";
     if (CBaseMonster* monster = smart_cast<CBaseMonster*>(object))

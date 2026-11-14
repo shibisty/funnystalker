@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/common/xr_deque.h"
 #include "Core/xrCore/common/xr_vector.h"
@@ -14,7 +15,7 @@
 struct game_PlayerState; // fw
 class NET_Packet;
 
-struct RPoint
+struct XRGAMEPLAY_API RPoint
 {
     Fvector P{};
     Fvector A{};
@@ -39,7 +40,7 @@ struct Bonus_Money_Struct
     Bonus_Money_Struct(s32 M, u8 R, u8 K) : Money(M), Reason(R), Kills(K) {}
 };
 
-struct game_PlayerState
+struct XRGAMEPLAY_API game_PlayerState
 {
     u8 team;
 
@@ -161,7 +162,7 @@ public:
 
 inline IGameState::~IGameState() = default;
 
-class game_GameState : public FactoryObjectBase, public virtual IGameState
+class XRGAMEPLAY_API game_GameState : public FactoryObjectBase, public virtual IGameState
 {
 protected:
     EGameIDs m_type;

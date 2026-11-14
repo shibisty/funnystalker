@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "object_manager.h"
 #include "objects/base/entity_alive.h"
@@ -15,7 +16,7 @@
 
 class CAI_Stalker;
 
-class CEnemyManager : public CObjectManager<const CEntityAlive>
+class XRGAMEPLAY_API CEnemyManager : public CObjectManager<const CEntityAlive>
 {
 public:
     typedef CObjectManager<const CEntityAlive> inherited;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #ifdef DEBUG
 
@@ -8,7 +9,7 @@ namespace debug
 class text_tree;
 }
 
-class CLevelDebug
+class XRGAMEPLAY_API CLevelDebug
 {
 public:
     // Lain: added
@@ -95,9 +96,9 @@ public:
 
     public:
         CObjectInfo() { setup(); }
-        void add_item(LPCSTR text, u32 color, u32 id = u32(-1));
+        XRGAMEPLAY_API void add_item(LPCSTR text, u32 color, u32 id = u32(-1)); // net1257
 
-        void draw_info(float x, float& y);
+        XRGAMEPLAY_API void draw_info(float x, float& y); // net1257
         IC void setup(const Fvector& shift = SHIFT_POS_DEFAULT, float delta = DELTA_HEIGHT_DEFAULT)
         {
             m_shift_pos.set(shift);
@@ -130,8 +131,8 @@ public:
         typedef CItemBase<STextItem> inherited;
 
     public:
-        void add_item(LPCSTR text, float x, float y, u32 color, u32 id = u32(-1));
-        void draw_text();
+        XRGAMEPLAY_API void add_item(LPCSTR text, float x, float y, u32 color, u32 id = u32(-1)); // net1257
+        XRGAMEPLAY_API void draw_text(); // net1257
     };
 
     //////////////////////////////////////////////////////////////////////////
@@ -185,10 +186,10 @@ public:
         typedef CItemBase<SLevelItem> inherited;
 
     public:
-        void add_item(const Fvector& pos, u32 color, u32 id = u32(-1));
-        void add_item(const Fvector& pos1, const Fvector& pos2, u32 color, u32 id = u32(-1));
-        void add_item(const Fvector& pos, float radius, u32 color, u32 id = u32(-1));
-        void draw_info();
+        XRGAMEPLAY_API void add_item(const Fvector& pos, u32 color, u32 id = u32(-1)); // net1257
+        XRGAMEPLAY_API void add_item(const Fvector& pos1, const Fvector& pos2, u32 color, u32 id = u32(-1)); // net1257
+        XRGAMEPLAY_API void add_item(const Fvector& pos, float radius, u32 color, u32 id = u32(-1)); // net1257
+        XRGAMEPLAY_API void draw_info(); // net1257
     };
 
 public:

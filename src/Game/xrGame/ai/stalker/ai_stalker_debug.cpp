@@ -61,7 +61,7 @@
 
 CActor* g_debug_actor = 0;
 
-void try_change_current_entity()
+void try_change_current_entity_domain() // net1251 (G1b.19)
 {
     CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
     VERIFY(actor);
@@ -117,7 +117,7 @@ void try_change_current_entity()
     Engine.Sheduler.Register(nearest_agent, TRUE);
 }
 
-void restore_actor()
+void restore_actor_domain() // net1251 (G1b.19)
 {
     VERIFY(g_debug_actor);
     VERIFY(!smart_cast<CActor*>(Level().CurrentEntity()));
@@ -241,7 +241,7 @@ LPCSTR danger_type(const CDangerObject::EDangerType& danger_type)
 }
 
 void CAI_Stalker::debug_planner(const script_planner* planner) { m_debug_planner = planner; }
-void CAI_Stalker::debug_text()
+void CAI_Stalker::debug_text_domain() // net1251 (G1b.19)
 {
     if (!m_dbg_hud_draw)
         return;
@@ -950,13 +950,13 @@ void CAI_Stalker::debug_text()
     }
 }
 
-void CAI_Stalker::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CAI_Stalker::OnHUDDraw_domain(u32 context_id, CCustomHUD* hud, IRenderable* root) // net1251 (G1b.19)
 {
     inherited::OnHUDDraw(context_id, hud, root);
     m_dbg_hud_draw = true;
 }
 
-void CAI_Stalker::dbg_draw_vision()
+void CAI_Stalker::dbg_draw_vision_domain() // net1251 (G1b.19)
 {
     VERIFY(!!psAI_Flags.is(aiVision));
 
@@ -1108,7 +1108,7 @@ void draw_visiblity_rays(CCustomMonster* self, const IGameObject* object, collid
     Level().debug_renderer().draw_aabb(points.back(), size.x, size.y, size.z, color_xrgb(255, 0, 0));
 }
 
-void CAI_Stalker::dbg_draw_visibility_rays()
+void CAI_Stalker::dbg_draw_visibility_rays_domain() // net1251 (G1b.19)
 {
     if (!g_Alive())
         return;
@@ -1593,7 +1593,7 @@ static void draw_animation_bones(
 #endif // #ifdef DEBUG_RENDER
 }
 
-void CAI_Stalker::OnRender()
+void CAI_Stalker::OnRender_domain() // net1251 (G1b.19)
 {
 #if 0
     IKinematicsAnimated*		kinematics = smart_cast<IKinematicsAnimated*>(Visual());
@@ -1802,4 +1802,18 @@ void CAI_Stalker::OnRender()
 #endif // #if 0
 }
 
+
+// net1251 (G1b.19): регистрация тел отладки в таблице механизма
+static const bool s_stalker_debug_hooks = []
+{
+    stalker_debug_hooks_t& h = stalker_debug_hooks;
+    h.OnHUDDraw = &CAI_Stalker::OnHUDDraw_domain;
+    h.OnRender = &CAI_Stalker::OnRender_domain;
+    h.debug_text = &CAI_Stalker::debug_text_domain;
+    h.dbg_draw_vision = &CAI_Stalker::dbg_draw_vision_domain;
+    h.dbg_draw_visibility_rays = &CAI_Stalker::dbg_draw_visibility_rays_domain;
+    h.restore_actor = &restore_actor_domain;
+    h.try_change_current_entity = &try_change_current_entity_domain;
+    return true;
+}();
 #endif // DEBUG

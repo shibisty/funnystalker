@@ -41,7 +41,7 @@ static_assert(std::size(ErrMsgBoxTemplate) == CMainMenu::ErrMax, "ErrMsgBoxTempl
 
 extern bool b_shniaganeed_pp;
 
-CMainMenu* MainMenu() { return (CMainMenu*)g_pGamePersistent->m_pMainMenu; };
+// MainMenu() - // net1246 (G1b.11): game/game_type.cpp (механизм)
 
 
 CMainMenu::CMainMenu()

@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai_monster_defs.h"
 
 class CBaseMonster;
 
-class CMonsterEnemyMemory
+class XRGAMEPLAY_API CMonsterEnemyMemory
 {
     CBaseMonster* monster;
     TTime time_memory;

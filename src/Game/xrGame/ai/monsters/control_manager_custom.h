@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #include "control_combase.h"
 
 #include "anim_triple.h"
@@ -13,7 +14,7 @@ class CControlThreaten;
 class CControlCriticalWound;
 class CEntityAlive;
 
-class CControlManagerCustom : public CControl_ComBase
+class XRGAMEPLAY_API CControlManagerCustom : public CControl_ComBase
 {
     typedef CControl_ComBase inherited;
 

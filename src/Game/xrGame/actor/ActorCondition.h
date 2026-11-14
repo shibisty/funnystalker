@@ -117,6 +117,9 @@ public:
     float HitSlowmo(SHit* pHDS);
     virtual bool ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& sect);
     virtual bool ApplyBooster(const SBooster& B, const shared_str& sect);
+    // net1278 (GS3): эффекты из профиля игрока (см. player_profile.cpp)
+    void RestoreEffects(const SMedicineInfluenceValues* medicine, const xr_vector<SBooster>& boosters);
+    const SMedicineInfluenceValues& CurMedicineInfluence() const { return m_curr_medicine_influence; }
     float GetMaxPowerRestoreSpeed() const { return m_max_power_restore_speed; };
     float GetMaxWoundProtection() const { return m_max_wound_protection; };
     float GetMaxFireWoundProtection() const { return m_max_fire_wound_protection; };
@@ -176,7 +179,7 @@ protected:
     ref_sound m_use_sound;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(); // net1257: узел - в .cpp с script_register (домен)
 };
 
 class CActorDeathEffector

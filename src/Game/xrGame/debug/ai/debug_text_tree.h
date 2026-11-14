@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: debug_text_tree.h
 //	Created 	: 02.04.2008
@@ -38,7 +39,7 @@ IC xr_string __cdecl make_xrstr(const xr_string& s) { return s; }
 
 namespace debug
 {
-class text_tree
+class XRGAMEPLAY_API text_tree
 {
 public: // START INTERFACE
     text_tree(char separator = ':', int group_id_ = 0) : group_id(group_id_), shown(true),
@@ -101,7 +102,7 @@ void draw_text_tree(text_tree& tree,
     int column_size, // in pixels
     int max_rows, u32 color1, u32 color2);
 
-void log_text_tree(text_tree& tree);
+XRGAMEPLAY_API void log_text_tree(text_tree& tree);
 
 #include "debug_text_tree_inline.h"
 

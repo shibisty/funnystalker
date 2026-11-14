@@ -9,6 +9,7 @@ void CDialogScriptHelper::AddDontHasInfo(LPCSTR str) { m_DontHasInfo.push_back(s
 void CDialogScriptHelper::AddGiveInfo(LPCSTR str) { m_GiveInfo.push_back(str); }
 void CDialogScriptHelper::AddDisableInfo(LPCSTR str) { m_DisableInfo.push_back(str); }
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CDialogScriptHelper) // net1257
 void CDialogScriptHelper::script_register(lua_State* luaState)
 {
     using namespace luabind;

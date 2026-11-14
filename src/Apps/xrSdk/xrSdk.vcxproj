@@ -27,6 +27,7 @@
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
     <Import Project="..\..\xray.props" />
+    <Import Project="..\..\..\Externals\sentry-proj\sentry.props" Condition="$(Configuration.Contains('Master Gold'))" /><!-- net1254: xrCore в Master Gold статический (sentry), как у xr_3da/xrFrame/xrServer -->
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>

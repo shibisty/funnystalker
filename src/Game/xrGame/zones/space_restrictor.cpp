@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "space_restrictor.h"
 #include "xrServer_Objects_ALife.h"
 #include "level/Level.h"
@@ -22,8 +23,8 @@
 #endif
 
 //Alundaio
-#include "RadioactiveZone.h"
-#include "ZoneCampfire.h"
+#include "CustomZone.h" // net1296
+#include "CustomZone.h" // net1327: CZoneCampfire убран
 BOOL g_ai_die_in_anomaly = 0;
 //-Alundaio
 
@@ -61,6 +62,18 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
         }
     }
 
+    // net1339: у серверного объекта нет фигур (зона заспавнена консолью g_spawn, а не из спавна уровня) - сфера по
+    // умолчанию (`$def_sphere` секции - радиус для редактора, иначе 3 м). Без фигуры - падение «space restrictor has no
+    // border» (CSpaceRestrictionShape::build_border)
+    if (se_shape->shapes.empty())
+    {
+        Fsphere def;
+        def.P.set(0.f, 0.f, 0.f);
+        def.R = pSettings->read_if_exists<float>(cNameSect(), "$def_sphere", 3.f);
+        shape->add_sphere(def);
+        Msg("~ net1339 restrictor [%s]: no shapes in the spawn data - default sphere r %.1f", cNameSect().c_str(), def.R);
+    }
+
     shape->ComputeBounds();
 
     BOOL result = inherited::net_Spawn(data);
@@ -70,7 +83,7 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
 
 	//Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
 	CCustomZone* zone = smart_cast<CCustomZone*>(this);
-	if (g_ai_die_in_anomaly == 0 || !zone || smart_cast<CRadioactiveZone*>(zone) || smart_cast<CZoneCampfire*>(zone))
+	if (g_ai_die_in_anomaly == 0 || !zone || zone->zone_is_radioactive() /* net1296 */ || zone->cast_campfire() /* net1327 */)
         spatial.type &= ~STYPE_VISIBLEFORAI;
 
     setEnabled(FALSE);
@@ -99,7 +112,7 @@ void CSpaceRestrictor::net_Destroy()
     Level().space_restriction_manager().unregister_restrictor(this);
 }
 
-bool CSpaceRestrictor::inside(const Fsphere& sphere) const
+bool CSpaceRestrictor::inside_domain(const Fsphere& sphere) const
 {
     if (!actual())
         prepare();
@@ -221,7 +234,7 @@ bool CSpaceRestrictor::prepared_inside(const Fsphere& sphere) const
 #include "CustomZone.h"
 #include "Engine/UI/xrUI/ui_base.h"
 
-extern Flags32 dbg_net_Draw_Flags;
+extern XRGAMEPLAY_DATA Flags32 dbg_net_Draw_Flags;
 
 void CSpaceRestrictor::OnRender()
 {
@@ -319,3 +332,10 @@ void CSpaceRestrictor::OnRender()
     }
 }
 #endif
+
+// net1249 (G1b.17): регистрация тел CSpaceRestrictor в таблице механизма
+static const bool s_space_restrictor_hooks = []
+{
+    space_restrictor_hooks.inside = &CSpaceRestrictor::inside_domain;
+    return true;
+}();

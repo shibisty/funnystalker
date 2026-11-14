@@ -7,10 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 class CAI_Stalker;
 
-class CStalkerSoundData : public CSound_UserData
+class XRGAMEPLAY_API CStalkerSoundData : public CSound_UserData
 {
 private:
     CAI_Stalker* m_object;

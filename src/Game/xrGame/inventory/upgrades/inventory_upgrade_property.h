@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_API
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: inventory_upgrade_property.h
 //	Created 	: 22.11.2007
@@ -15,7 +16,7 @@ namespace inventory
 {
 namespace upgrade
 {
-class Property : private Noncopyable
+class XRGAMEPLAY_API Property : private Noncopyable
 {
 public:
     typedef xr_vector<shared_str> FunctorParams_type;

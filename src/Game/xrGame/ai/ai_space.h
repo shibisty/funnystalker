@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Core/xrCore/common/xr_array.h"
 #include "Core/xrCore/common/xr_smart_pointers.h"
@@ -29,7 +30,7 @@ namespace doors
 class manager;
 } // namespace doors
 
-class CAI_Space : public AISpaceBase
+class XRGAMEPLAY_API CAI_Space : public AISpaceBase
 {
 private:
     friend class CALifeSimulator;
@@ -75,7 +76,8 @@ private:
     void SetupScriptEngine();
 
 public:
-    CAI_Space() = default;
+    // net1257: не в заголовке - dllexport/dllimport определяет конструктор в каждой единице, а unique_ptr неполных типов
+    CAI_Space();
     CAI_Space(const CAI_Space&) = delete;
     CAI_Space& operator=(const CAI_Space&) = delete;
     virtual ~CAI_Space();
@@ -101,6 +103,6 @@ public:
 
 IC CAI_Space& ai();
 
-extern CAI_Space* g_ai_space;
+extern XRGAMEPLAY_DATA CAI_Space* g_ai_space;
 
 #include "ai_space_inline.h"

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "ActorHelmet.h"
+#include "helmet_component.h" // net1270
 #include "actor/Actor.h"
 #include "inventory/Inventory.h"
 #include "items/devices/Torch.h"
@@ -53,21 +54,22 @@ void CHelmet::Load(LPCSTR section)
     else
         m_NightVisionSect = "";
 
-    m_fHealthRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "health_restore_speed", 0.0f);
-    m_fRadiationRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "radiation_restore_speed", 0.0f);
-    m_fSatietyRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "satiety_restore_speed", 0.0f);
-    m_fPowerRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "power_restore_speed", 0.0f);
-    m_fBleedingRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "bleeding_restore_speed", 0.0f);
-    m_fPowerLoss = READ_IF_EXISTS(pSettings, r_float, section, "power_loss", 1.0f);
-    clamp(m_fPowerLoss, 0.0f, 1.0f);
+    m_hlm->restore.health = READ_IF_EXISTS(pSettings, r_float, section, "health_restore_speed", 0.0f);
+    m_hlm->restore.radiation = READ_IF_EXISTS(pSettings, r_float, section, "radiation_restore_speed", 0.0f);
+    m_hlm->restore.satiety = READ_IF_EXISTS(pSettings, r_float, section, "satiety_restore_speed", 0.0f);
+    m_hlm->restore.power = READ_IF_EXISTS(pSettings, r_float, section, "power_restore_speed", 0.0f);
+    m_hlm->restore.bleeding = READ_IF_EXISTS(pSettings, r_float, section, "bleeding_restore_speed", 0.0f);
+    m_hlm->power_loss = READ_IF_EXISTS(pSettings, r_float, section, "power_loss", 1.0f);
+    clamp(m_hlm->power_loss, 0.0f, 1.0f);
 
     m_BonesProtectionSect = READ_IF_EXISTS(pSettings, r_string, section, "bones_koeff_protection", "");
-    m_fShowNearestEnemiesDistance = READ_IF_EXISTS(pSettings, r_float, section, "nearest_enemies_show_dist", 0.0f);
+    m_hlm->nearest_enemies_dist = READ_IF_EXISTS(pSettings, r_float, section, "nearest_enemies_show_dist", 0.0f);
     // net221 (S6): защита слуха от оглушения (0..1, нет строки - 0).
-    m_hearing_protection = READ_IF_EXISTS(pSettings, r_float, section, "hearing_protection", 0.0f);
+    m_hlm->hearing_protection = READ_IF_EXISTS(pSettings, r_float, section, "hearing_protection", 0.0f);
 
     // Added by Axel, to enable optional condition use on any item
     m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", true));
+    apply_helmet_blueprint(); // net1270 (G4.5)
 }
 
 void CHelmet::ReloadBonesProtection()
@@ -202,17 +204,17 @@ bool CHelmet::install_upgrade_impl(LPCSTR section, bool test)
     }
     result |= result2;
 
-    result |= process_if_exists(section, "health_restore_speed", &CInifile::r_float, m_fHealthRestoreSpeed, test);
-    result |= process_if_exists(section, "radiation_restore_speed", &CInifile::r_float, m_fRadiationRestoreSpeed, test);
-    result |= process_if_exists(section, "satiety_restore_speed", &CInifile::r_float, m_fSatietyRestoreSpeed, test);
-    result |= process_if_exists(section, "power_restore_speed", &CInifile::r_float, m_fPowerRestoreSpeed, test);
-    result |= process_if_exists(section, "bleeding_restore_speed", &CInifile::r_float, m_fBleedingRestoreSpeed, test);
+    result |= process_if_exists(section, "health_restore_speed", &CInifile::r_float, m_hlm->restore.health, test);
+    result |= process_if_exists(section, "radiation_restore_speed", &CInifile::r_float, m_hlm->restore.radiation, test);
+    result |= process_if_exists(section, "satiety_restore_speed", &CInifile::r_float, m_hlm->restore.satiety, test);
+    result |= process_if_exists(section, "power_restore_speed", &CInifile::r_float, m_hlm->restore.power, test);
+    result |= process_if_exists(section, "bleeding_restore_speed", &CInifile::r_float, m_hlm->restore.bleeding, test);
 
-    result |= process_if_exists(section, "power_loss", &CInifile::r_float, m_fPowerLoss, test);
-    clamp(m_fPowerLoss, 0.0f, 1.0f);
+    result |= process_if_exists(section, "power_loss", &CInifile::r_float, m_hlm->power_loss, test);
+    clamp(m_hlm->power_loss, 0.0f, 1.0f);
 
     result |= process_if_exists(
-        section, "nearest_enemies_show_dist", &CInifile::r_float, m_fShowNearestEnemiesDistance, test);
+        section, "nearest_enemies_show_dist", &CInifile::r_float, m_hlm->nearest_enemies_dist, test);
 
     result2 = process_if_exists_set(section, "bones_koeff_protection", &CInifile::r_string, str, test);
     if (result2 && !test)
@@ -373,4 +375,35 @@ float CHelmet::HitThroughArmor(float hit_power, s16 element, float ap, bool& add
     } // switch (m_boneProtection->m_hitFracType)
 
     return NewHitPower;
+}
+
+// net1270 (G4.5): компонент `helmet` - фасад (данные в классе), блюпринт `helmet.*`
+void CHelmet::add_own_components(gameplay::component_list& list)
+{
+    inherited::add_own_components(list);
+    auto* c = xr_new<gameplay::helmet_component>(*this);
+    c->data() = *m_hlm; // net1283 (G4.13): данные - в компоненте
+    m_hlm = &c->data();
+    list.add(c);
+}
+
+void CHelmet::apply_helmet_blueprint()
+{
+    const gameplay::component_list* list = components();
+    if (!list || !list->blueprint().size())
+        return;
+    const shared_str& bp = list->blueprint();
+    for (pcstr key : {"burn_protection", "strike_protection", "shock_protection", "wound_protection",
+             "radiation_protection", "telepatic_protection", "chemical_burn_protection", "explosion_protection",
+             "fire_wound_protection", "power_loss", "health_restore_speed", "radiation_restore_speed",
+             "satiety_restore_speed", "power_restore_speed", "bleeding_restore_speed"})
+    {
+        string64 line;
+        xr_sprintf(line, "helmet.%s", key);
+        if (pSettings->line_exist(bp, line))
+            *gameplay::helmet_float(*this, key) = pSettings->r_float(bp, line);
+    }
+    m_HitTypeProtection[ALife::eHitTypeLightBurn] = m_HitTypeProtection[ALife::eHitTypeBurn];
+    Msg("net1270 helmet [%s] blueprint [%s]: fire_wound %.3f telepatic %.3f", cNameSect().c_str(), bp.c_str(),
+        m_HitTypeProtection[ALife::eHitTypeFireWound], m_HitTypeProtection[ALife::eHitTypeTelepatic]);
 }

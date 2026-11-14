@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "ai/movement/restricted_object.h"
 #include "Game/xrAICore/Navigation/game_graph_space.h"
@@ -24,7 +25,7 @@ class cover;
 class loophole;
 };
 
-class CCoverEvaluatorBase
+class XRGAMEPLAY_API CCoverEvaluatorBase
 {
 protected:
     CCoverPoint const* m_selected;

@@ -369,8 +369,8 @@ int CScriptGameObject::GetAmmoCount(u8 type)
     if (!weapon)
         return 0;
 
-    if (type < weapon->m_ammoTypes.size())
-        return weapon->GetAmmoCount_forType(weapon->m_ammoTypes[type]);
+    if (type < weapon->m_mag->ammo_types.size())
+        return weapon->GetAmmoCount_forType(weapon->m_mag->ammo_types[type]);
 
     return 0;
 }
@@ -435,7 +435,7 @@ bool CScriptGameObject::HasAmmoType(u8 type)
     if (!weapon)
         return false;
 
-    return type < weapon->m_ammoTypes.size();
+    return type < weapon->m_mag->ammo_types.size();
 }
 
 u8 CScriptGameObject::GetWeaponSubstate()

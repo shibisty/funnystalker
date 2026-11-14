@@ -20,14 +20,14 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 {
     inherited::initialize();
 
-    this->object->CControlledActor::install();
+    this->object->m_ctrl_actor.install();
 
     look_head();
 
     m_action = eActionPrepare;
     time_vampire_started = 0;
 
-    this->object->set_visibility_state(CAI_Bloodsucker::full_visibility);
+    this->object->set_visibility_state(CGenericMonster::full_visibility);
 
     this->object->m_hits_before_vampire = 0;
     this->object->m_sufficient_hits_before_vampire_random = -1 + (rand() % 3);
@@ -47,7 +47,7 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute()
 {
-    if (!this->object->CControlledActor::is_turning() && !m_effector_activated)
+    if (!this->object->m_ctrl_actor.is_turning() && !m_effector_activated)
     {
         this->object->ActivateVampireEffector();
         m_effector_activated = true;
@@ -124,8 +124,8 @@ void CStateBloodsuckerVampireExecuteAbstract::cleanup()
     if (this->object->com_man().ta_is_active())
         this->object->com_man().ta_deactivate();
 
-    if (this->object->CControlledActor::is_controlling())
-        this->object->CControlledActor::release();
+    if (this->object->m_ctrl_actor.is_controlling())
+        this->object->m_ctrl_actor.release();
 
     show_hud();
 }
@@ -175,7 +175,7 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
     if (!smart_cast<CActor const*>(enemy))
         return false;
 
-    if (this->object->CControlledActor::is_controlling())
+    if (this->object->m_ctrl_actor.is_controlling())
         return false;
 
     const CActor* actor = smart_cast<const CActor*>(enemy);
@@ -198,7 +198,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_prepare()
     this->object->com_man().ta_activate(this->object->anim_triple_vampire);
     time_vampire_started = Device.dwTimeGlobal;
 
-    this->object->sound().play(CAI_Bloodsucker::eVampireGrasp);
+    this->object->sound().play(CGenericMonster::eVampireGrasp);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -214,7 +214,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
         return;
     }
 
-    this->object->sound().play(CAI_Bloodsucker::eVampireSucking);
+    this->object->sound().play(CGenericMonster::eVampireSucking);
 
     // проверить на грави удар
     if (time_vampire_started + VAMPIRE_TIME_HOLD < Device.dwTimeGlobal)
@@ -227,7 +227,7 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_hit()
 {
     this->object->com_man().ta_pointbreak();
-    this->object->sound().play(CAI_Bloodsucker::eVampireHit);
+    this->object->sound().play(CGenericMonster::eVampireHit);
     this->object->SatisfyVampire();
 }
 
@@ -242,7 +242,7 @@ void CStateBloodsuckerVampireExecuteAbstract::look_head()
     Fmatrix global_transform;
     global_transform.mul_43(this->object->XFORM(), bone_transform);
 
-    this->object->CControlledActor::look_point(global_transform.c);
+    this->object->m_ctrl_actor.look_point(global_transform.c);
 }
 
 #undef TEMPLATE_SPECIALIZATION

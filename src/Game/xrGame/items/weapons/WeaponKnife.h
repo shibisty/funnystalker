@@ -182,5 +182,5 @@ private:
     void fill_shots_list(victims_shapes_list_t& victims_shapres, Fsphere const& query, shot_targets_t& dest_shots);
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CWeapon);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CWeapon); // net1257: узел - в .cpp с script_register (домен)
 };

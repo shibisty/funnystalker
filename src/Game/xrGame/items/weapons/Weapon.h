@@ -23,6 +23,7 @@ class CParticlesObject;
 class CUIWindow;
 class CBinocularsVision;
 class CNightVisionEffector;
+namespace gameplay { class weapon_component; } // net1258
 
 #include "inventory/weapon_api.h" // net1189: IWeapon
 
@@ -103,7 +104,7 @@ public:
     CInventoryItem& weapon_item() override { return *this; }
     const CInventoryItem& weapon_item() const override { return *this; }
     CHudItem& weapon_hud() override { return *this; }
-    const xr_vector<shared_str>& ammo_types() const override { return m_ammoTypes; }
+    const xr_vector<shared_str>& ammo_types() const override { return m_mag->ammo_types; }
     const CameraRecoil& weapon_cam_recoil() const override { return cam_recoil; }
     const CameraRecoil& weapon_zoom_cam_recoil() const override { return zoom_cam_recoil; }
     float silencer_cam_dispersion() const override { return cur_silencer_koef.cam_dispersion; }
@@ -143,9 +144,9 @@ public:
     virtual bool ScopeAttachable();
     virtual bool SilencerAttachable();
 
-    ALife::EWeaponAddonStatus get_GrenadeLauncherStatus() const { return m_eGrenadeLauncherStatus; }
-    ALife::EWeaponAddonStatus get_ScopeStatus() const { return m_eScopeStatus; }
-    ALife::EWeaponAddonStatus get_SilencerStatus() const { return m_eSilencerStatus; }
+    ALife::EWeaponAddonStatus get_GrenadeLauncherStatus() const { return m_addons->grenade_launcher_status; }
+    ALife::EWeaponAddonStatus get_ScopeStatus() const { return m_addons->scope_status; }
+    ALife::EWeaponAddonStatus get_SilencerStatus() const { return m_addons->silencer_status; }
     virtual bool UseScopeTexture() { return true; };
     //обновление видимости для косточек аддонов
     void UpdateAddonsVisibility();
@@ -154,15 +155,15 @@ public:
     virtual void InitAddons();
 
     //для отоброажения иконок апгрейдов в интерфейсе
-    int GetScopeX() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_x"); }
-    int GetScopeY() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_y"); }
-    int GetSilencerX() { return m_iSilencerX; }
-    int GetSilencerY() { return m_iSilencerY; }
-    int GetGrenadeLauncherX() { return m_iGrenadeLauncherX; }
-    int GetGrenadeLauncherY() { return m_iGrenadeLauncherY; }
-    const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
-    const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
-    const shared_str& GetSilencerName() const { return m_sSilencerName; }
+    int GetScopeX() { return pSettings->r_s32(m_addons->scopes[m_cur_scope], "scope_x"); }
+    int GetScopeY() { return pSettings->r_s32(m_addons->scopes[m_cur_scope], "scope_y"); }
+    int GetSilencerX() { return m_addons->silencer_x; }
+    int GetSilencerY() { return m_addons->silencer_y; }
+    int GetGrenadeLauncherX() { return m_addons->grenade_launcher_x; }
+    int GetGrenadeLauncherY() { return m_addons->grenade_launcher_y; }
+    const shared_str& GetGrenadeLauncherName() const { return m_addons->grenade_launcher_name; }
+    const shared_str GetScopeName() const { return pSettings->r_string(m_addons->scopes[m_cur_scope], "scope_name"); }
+    const shared_str& GetSilencerName() const { return m_addons->silencer_name; }
     IC void ForceUpdateAmmo() { m_BriefInfo_CalcFrame = 0; }
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
@@ -170,20 +171,10 @@ protected:
     //состояние подключенных аддонов
     u8 m_flagsAddOnState;
 
-    //возможность подключения различных аддонов
-    ALife::EWeaponAddonStatus m_eScopeStatus;
-    ALife::EWeaponAddonStatus m_eSilencerStatus;
-    ALife::EWeaponAddonStatus m_eGrenadeLauncherStatus;
-
-    //названия секций подключаемых аддонов
-    shared_str m_sScopeName;
-    shared_str m_sSilencerName;
-    shared_str m_sGrenadeLauncherName;
-
-    //смещение иконов апгрейдов в инвентаре
-    int m_iScopeX, m_iScopeY;
-    int m_iSilencerX, m_iSilencerY;
-    int m_iGrenadeLauncherX, m_iGrenadeLauncherY;
+    // net1260 (G3.6): что можно поставить (статусы), секции навесного, смещения значков, список прицелов -
+    // gameplay::addons_data (m_addons->...): своя копия или данные компонента `weapon`
+    gameplay::addons_data m_addons_unbound;
+    gameplay::addons_data* m_addons{&m_addons_unbound};
 
 protected:
     struct SZoomParams
@@ -410,7 +401,7 @@ protected:
 
 public:
     IC int GetAmmoElapsed() const { return /*int(m_magazine.size())*/ iAmmoElapsed; }
-    IC int GetAmmoMagSize() const { return iMagazineSize; }
+    IC int GetAmmoMagSize() const { return m_mag->size; }
     int GetSuitableAmmoTotal(bool use_item_to_spawn = false) const;
 
     void SetAmmoElapsed(int ammo_count);
@@ -428,7 +419,7 @@ public:
     float GetFirstBulletDisp() const { return m_first_bullet_controller.get_fire_dispertion(); };
 protected:
     int iAmmoElapsed; // ammo in magazine, currently
-    int iMagazineSize; // size (in bullets) of magazine
+    // net1259 (G3.5): вместимость и секции патронов - gameplay::magazine_data (m_mag->size, m_mag->ammo_types)
 
     //для подсчета в GetSuitableAmmoTotal
     mutable int m_iAmmoCurrentTotal;
@@ -438,7 +429,8 @@ protected:
     virtual bool IsNecessaryItem(const shared_str& item_sect);
 
 public:
-    xr_vector<shared_str> m_ammoTypes;
+    gameplay::magazine_data m_mag_unbound; // net1259 (G3.5)
+    gameplay::magazine_data* m_mag{&m_mag_unbound}; // данные компонента `weapon` после CWeapon::add_own_components
     /*
         struct SScopes
         {
@@ -453,7 +445,7 @@ public:
     */
 
     using SCOPES_VECTOR = xr_vector<shared_str>;
-    SCOPES_VECTOR m_scopes;
+    // net1260: m_addons->scopes - m_addons->scopes
     u8 m_cur_scope;
 
     CWeaponAmmo* m_pCurrentAmmo;
@@ -532,6 +524,18 @@ public:
     virtual void EnableActorNVisnAfterZoom();
 
 
+    // net1258 (G3.2): компонент `weapon` (items/weapons/weapon_component.h) - фасад; поля weapon.* блюпринта поверх секции
+    void add_own_components(gameplay::component_list& list) override;
+    void set_hit_power_master(float value); // сила хита (мастер), остальные сложности - в той же пропорции
+    // net1261 (G3.7): подствольник из блюпринта - только у класса с ним (CWeaponMagazinedWGrenade)
+    virtual bool grenade_launcher_capable() const { return false; }
+    // net1263: откуда читать ключ - блюпринт (`weapon.<key>`, line = "weapon.<key>") или секция (line = key)
+    shared_str weapon_src(LPCSTR section, pcstr key, string64& line) const;
+    friend class gameplay::weapon_component;
+
+protected:
+    void apply_weapon_blueprint();
+
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+    DECLARE_SCRIPT_REGISTER_FUNCTION_EXTERN(CGameObject); // net1257: узел - в .cpp с script_register (домен)
 };

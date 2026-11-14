@@ -4,13 +4,13 @@
 #include "ai/monsters/ai_monster_bones.h"
 #include "ai/monsters/common/ai_monster_space.h"
 
-class CController;
+class CGenericMonster;
 
 class CControllerDirection : public CControlDirectionBase
 {
     typedef CControlDirectionBase inherited;
 
-    CController* m_controller;
+    CGenericMonster* m_controller;
 
     bonesManipulation m_bones;
     CBoneInstance* m_bone_spine;

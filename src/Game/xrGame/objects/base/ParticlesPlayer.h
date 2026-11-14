@@ -4,6 +4,7 @@
 ///////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "effects/ParticlesObject.h"
 #include "Core/xrCore/Animation/Bone.hpp"
@@ -13,7 +14,7 @@ using PARTICLES_PTR_VECTOR = xr_vector<CParticlesObject*>;
 class IGameObject;
 class IKinematics;
 
-class CParticlesPlayer
+class XRGAMEPLAY_API CParticlesPlayer
 {
 public:
     //структура с внутренней информацией о партикле

@@ -1,3 +1,4 @@
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef PH_DEBUG_H
 #define PH_DEBUG_H
 #ifdef DEBUG
@@ -6,8 +7,8 @@ namespace ph { class Contact; } // net237: контакт без типов ODE
 #include "Engine/Physics/xrPhysics/debug_output.h"
 #define DRAW_CONTACTS
 
-extern Flags32 ph_dbg_draw_mask;
-extern Flags32 ph_dbg_draw_mask1;
+extern XRGAMEPLAY_DATA Flags32 ph_dbg_draw_mask;
+extern XRGAMEPLAY_DATA Flags32 ph_dbg_draw_mask1;
 extern bool draw_frame;
 extern u32 dbg_tries_num;
 extern u32 dbg_saved_tries_for_active_objects;
@@ -18,7 +19,7 @@ extern u32 dbg_bodies_num;
 extern u32 dbg_joints_num;
 extern u32 dbg_islands_num;
 extern u32 dbg_contacts_num;
-extern float dbg_vel_collid_damage_to_display;
+extern XRGAMEPLAY_DATA float dbg_vel_collid_damage_to_display;
 extern LPCSTR dbg_trace_object;
 class IGameObject;
 extern IGameObject* trace_object;
@@ -46,27 +47,27 @@ extern PHABS_DBG_V dbg_draw_abstruct1;
 void DBG_DrawStatBeforeFrameStep();
 void DBG_DrawStatAfterFrameStep();
 void DBG_RenderUpdate();
-void DBG_OpenCashedDraw();
-void DBG_ClosedCashedDraw(u32 remove_time);
+XRGAMEPLAY_API void DBG_OpenCashedDraw();
+XRGAMEPLAY_API void DBG_ClosedCashedDraw(u32 remove_time);
 void DBG_DrawPHAbstruct(SPHDBGDrawAbsract* a);
 void DBG_DrawPHObject(const CPHObject* obj);
 void DBG_DrawContact(const ph::Contact& c);
 void DBG_DrawTri(CDB::RESULT* T, u32 c);
 void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c);
-void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c);
+XRGAMEPLAY_API void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c);
 void DBG_DrawAABB(const Fvector& center, const Fvector& AABB, u32 c);
-void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c);
-void DBG_DrawPoint(const Fvector& p, float size, u32 c);
-void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a = 255);
+XRGAMEPLAY_API void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c);
+XRGAMEPLAY_API void DBG_DrawPoint(const Fvector& p, float size, u32 c);
+XRGAMEPLAY_API void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a = 255);
 void DBG_DrawRotationX(
     const Fmatrix& m, float ang0, float ang1, float size, u32 ac, bool solid = false, u32 tessel = 7);
 void DBG_DrawRotationY(
     const Fmatrix& m, float ang0, float ang1, float size, u32 ac, bool solid = false, u32 tessel = 7);
 void DBG_DrawRotationZ(
     const Fmatrix& m, float ang0, float ang1, float size, u32 ac, bool solid = false, u32 tessel = 7);
-void _cdecl DBG_OutText(LPCSTR s, ...);
-void DBG_TextOutSet(float x, float y);
-void DBG_TextSetColor(u32 color);
+XRGAMEPLAY_API void _cdecl DBG_OutText(LPCSTR s, ...);
+XRGAMEPLAY_API void DBG_TextOutSet(float x, float y);
+XRGAMEPLAY_API void DBG_TextSetColor(u32 color);
 void DBG_DrawBind(IGameObject& O);
 void DBG_PhysBones(IGameObject& O);
 void DBG_DrawBones(IGameObject& O);
@@ -77,9 +78,9 @@ LPCSTR PH_DBG_ObjectTrackName();
 ////////////////////////////////////////////////
 
 /////////////////////////////////////////////////
-void DBG_PH_NetRelcase(IGameObject* obj);
+XRGAMEPLAY_API void DBG_PH_NetRelcase(IGameObject* obj);
 
-struct CFunctionGraph
+struct XRGAMEPLAY_API CFunctionGraph
 {
 public:
     typedef fastdelegate::FastDelegate1<float, float> type_function;

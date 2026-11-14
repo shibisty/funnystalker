@@ -27,6 +27,11 @@ public:
         m_update = pSettings->read_if_exists<bool>(section, "lua_hooks.update", false);
     }
     pcstr name() const override { return "lua_hooks"; }
+    void get_fields(xr_vector<component_field>& out) const override // net1314: для bp_check
+    {
+        out.push_back({shared_str("module"), m_module, false});
+        out.push_back({shared_str("update"), shared_str(m_update ? "true" : "false"), false});
+    }
     bool wants_update() const override { return true; } // on_spawn - в первом кадре
 
     void on_update(CGameObject& owner) override
@@ -47,9 +52,14 @@ public:
     }
 
     // net1227 (G2.4): события - <module>.on_hit(obj, power, who), on_use(obj, who), on_attach(obj, parent),
-    // on_detach(obj, parent), on_hud_state(obj, state, old_state)
+    // on_detach(obj, parent), on_hud_state(obj, state, old_state); net1236: on_shell_on(obj), on_shell_off(obj)
     void on_event(CGameObject& owner, const component_event& e) override
     {
+        // net1236: оболочка снимается и после destroy (CPhysicsShellHolder::net_Destroy), создаётся до первого кадра -
+        // до on_spawn / после on_destroy события оболочки скрипту не нужны
+        if (!m_started && (e.type == component_event::shell_on || e.type == component_event::shell_off ||
+                              e.type == component_event::zone_exit)) // net1239: зона чистит касания и после destroy
+            return;
         if (!m_started) // net1230: событие раньше первого кадра (предмет в инвентаре при загрузке) - сначала on_spawn
         {
             m_started = true;
@@ -61,6 +71,14 @@ public:
         case component_event::use: call_obj(owner, "on_use", e.other); break;
         case component_event::attach: call_obj(owner, "on_attach", e.other); break;
         case component_event::detach: call_obj(owner, "on_detach", e.other); break;
+        case component_event::shell_on: call(owner, "on_shell_on", false); break; // net1236
+        case component_event::shell_off: call(owner, "on_shell_off", false); break;
+        case component_event::death: call_obj(owner, "on_death", e.other); break; // net1237: on_death(obj, killer)
+        case component_event::zone_enter: call_obj(owner, "on_zone_enter", e.other); break; // net1239
+        case component_event::zone_exit: call_obj(owner, "on_zone_exit", e.other); break;
+        case component_event::zone_blowout: call(owner, "on_zone_blowout", false); break;
+        case component_event::weapon_shot: call(owner, "on_weapon_shot", false); break; // net1258
+        case component_event::weapon_reload: call(owner, "on_weapon_reload", false); break;
         case component_event::hud_state:
         {
             string256 fn;

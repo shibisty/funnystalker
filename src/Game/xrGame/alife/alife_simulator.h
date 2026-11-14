@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "alife_interaction_manager.h"
 #include "alife_update_manager.h"
@@ -14,7 +15,7 @@
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
-class CALifeSimulator : public CALifeUpdateManager, public CALifeInteractionManager
+class XRGAMEPLAY_API CALifeSimulator : public CALifeUpdateManager, public CALifeInteractionManager
 {
 protected:
     virtual void setup_simulator(CSE_ALifeObject* object);

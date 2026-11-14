@@ -1,4 +1,5 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "objects/base/GameObject.h"
 #include "objects/base/ParticlesPlayer.h"
@@ -14,7 +15,7 @@ class CCharacterPhysicsSupport;
 class ICollisionDamageInfo;
 class CIKLimbsController;
 
-class CPhysicsShellHolder : public CGameObject,
+class XRGAMEPLAY_API CPhysicsShellHolder : public CGameObject,
                             public CParticlesPlayer,
                             public IObjectPhysicsCollision,
                             public IPhysicsShellHolder

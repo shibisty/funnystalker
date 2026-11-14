@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "ai/sound/sound_player.h" // net227
 #include "mp/server/present.h" // net190
 #include "Level.h"
@@ -447,7 +448,7 @@ void remove_calls_for_object(const luabind::object& lua_object)
 
 CEnvironment* environment() { return (g_pGamePersistent->pEnvironment); }
 CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentEnv; }
-extern bool g_bDisableAllInput;
+extern XRGAMEPLAY_DATA bool g_bDisableAllInput;
 void disable_input()
 {
     player_present::forward({.op = player_present::Op::disable_input});
@@ -841,6 +842,7 @@ void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::
 template<typename T>
 struct EnumCallbackType {};
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CLevel) // net1257
 void CLevel::script_register(lua_State* luaState)
 {
     using namespace luabind;

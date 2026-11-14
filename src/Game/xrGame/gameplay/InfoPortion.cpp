@@ -102,17 +102,4 @@ void CInfoPortion::InitXmlIdToIndex()
         file_str = pSettings->r_string("info_portions", "files");
 }
 
-void _destroy_item_data_vector_cont(T_VECTOR* vec)
-{
-    auto it = vec->begin();
-    auto it_e = vec->end();
-
-    xr_vector<XMLDocument*> _tmp;
-    for (; it != it_e; ++it)
-    {
-        auto it_f = std::find(_tmp.begin(), _tmp.end(), (*it)._xml);
-        if (it_f == _tmp.end())
-            _tmp.emplace_back((*it)._xml);
-    }
-    delete_data(_tmp);
-}
+// net1257: _destroy_item_data_vector_cont - в entities/character_info.cpp (механизм: его зовёт шаблон CXML_IdToIndex)

@@ -2,6 +2,7 @@
 
 #include "Explosive.h"
 
+IMPLEMENT_SCRIPT_REGISTER_NODE(CExplosive) // net1257
 void CExplosive::script_register(lua_State* luaState)
 {
     using namespace luabind;

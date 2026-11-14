@@ -1,5 +1,5 @@
 #include "StdAfx.h"
-#include "NoGravityZone.h"
+#include "CustomZone.h" // net1295 (G4.21): класса CNoGravityZone нет - невесомость у CCustomZone (m_no_gravity)
 #include "Engine/Physics/xrPhysics/PhysicsShell.h"
 #include "objects/base/entity_alive.h"
 #include "physics/character/PHMovementControl.h"
@@ -7,23 +7,7 @@
 #include "physics/character/CharacterPhysicsSupport.h"
 // extern CPHWorld	*ph_world;
 #include "Engine/Physics/xrPhysics/IPHWorld.h"
-void CNoGravityZone::enter_Zone(SZoneObjectInfo& io)
-{
-    inherited::enter_Zone(io);
-    switchGravity(io, false);
-}
-void CNoGravityZone::exit_Zone(SZoneObjectInfo& io)
-{
-    switchGravity(io, true);
-    inherited::exit_Zone(io);
-}
-void CNoGravityZone::UpdateWorkload(u32 dt)
-{
-    auto i = m_ObjectInfoMap.begin(), e = m_ObjectInfoMap.end();
-    for (; e != i; ++i)
-        switchGravity(*i, false);
-}
-void CNoGravityZone::switchGravity(SZoneObjectInfo& io, bool val)
+void CCustomZone::switch_gravity(SZoneObjectInfo& io, bool val)
 {
     if (io.object->getDestroy())
         return;

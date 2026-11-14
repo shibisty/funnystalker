@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 #ifndef STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 
@@ -36,7 +37,7 @@ class CScriptCallbackEx;
 
 class CEntityAlive;
 
-class stalker_movement_manager_smart_cover : public stalker_movement_manager_obstacles
+class XRGAMEPLAY_API stalker_movement_manager_smart_cover : public stalker_movement_manager_obstacles
 {
 private:
     typedef stalker_movement_manager_obstacles inherited;

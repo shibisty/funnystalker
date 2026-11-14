@@ -5,6 +5,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 #include "doors_actor.h"
 #include "doors_door.h"
 #include "ai/stalker/ai_stalker.h"
@@ -133,7 +134,7 @@ void actor::process_doors(float const average_speed, doors_type& processed_doors
 }
 
 #ifdef DEBUG
-BOOL g_debug_doors = 1;
+XRGAMEPLAY_DATA BOOL g_debug_doors = 1;
 #endif // #ifdef DEBUG
 
 bool actor::add_new_door(float const average_speed, door* const door, doors_type const& processed_doors,

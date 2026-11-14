@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1256: XRGAMEPLAY_DATA
 
 class CStalkerAnimationData;
 class IKinematicsAnimated;
@@ -28,6 +29,6 @@ public:
 
 IC CStalkerAnimationDataStorage& stalker_animation_data_storage();
 
-extern CStalkerAnimationDataStorage* g_stalker_animation_data_storage;
+extern XRGAMEPLAY_DATA CStalkerAnimationDataStorage* g_stalker_animation_data_storage;
 
 #include "stalker_animation_data_storage_inline.h"

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "script_movement_action.h"
 #include "script_watch_action.h"
@@ -17,7 +18,7 @@
 #include "script_action_condition.h"
 #include "script_monster_action.h"
 
-class CScriptEntityAction final
+class XRGAMEPLAY_API CScriptEntityAction final
 {
 public:
     CScriptMovementAction m_tMovementAction;

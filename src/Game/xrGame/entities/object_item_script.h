@@ -7,12 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "object_factory_space.h"
 #include "object_item_abstract.h"
 #include "Engine/xrEngine/script/Functor.hpp"
 
-class CObjectItemScript : public CObjectItemAbstract
+class XRGAMEPLAY_API CObjectItemScript : public CObjectItemAbstract
 {
 protected:
     typedef CObjectItemAbstract inherited;

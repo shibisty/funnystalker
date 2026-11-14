@@ -37,19 +37,19 @@ bool CWeapon::install_upgrade_ammo_class(LPCSTR section, bool test)
 {
     LPCSTR str;
 
-    bool result = process_if_exists(section, "ammo_mag_size", &CInifile::r_s32, iMagazineSize, test);
+    bool result = process_if_exists(section, "ammo_mag_size", &CInifile::r_s32, m_mag->size, test);
 
     //	ammo_class = ammo_5.45x39_fmj, ammo_5.45x39_ap  // name of the ltx-section of used ammo
     bool result2 = process_if_exists_set(section, "ammo_class", &CInifile::r_string, str, test);
     if (result2 && !test)
     {
-        m_ammoTypes.clear();
+        m_mag->ammo_types.clear();
         string128 ammoItem;
         int count = _GetItemCount(str);
         for (int i = 0; i < count; ++i)
         {
             _GetItem(str, i, ammoItem);
-            m_ammoTypes.push_back(ammoItem);
+            m_mag->ammo_types.push_back(ammoItem);
         }
         m_ammoType = 0;
     }
@@ -62,7 +62,7 @@ bool CWeapon::install_upgrade_disp(LPCSTR section, bool test)
 {
     bool result = process_if_exists(
         section, "fire_dispersion_condition_factor", &CInifile::r_float, fireDispersionConditionFactor, test);
-    result |= process_if_exists(section, "fire_distance", &CInifile::r_float, fireDistance, test);
+    result |= process_if_exists(section, "fire_distance", &CInifile::r_float, m_fire->fire_distance, test);
 
     u8 rm = (cam_recoil.ReturnMode) ? 1 : 0;
     result |= process_if_exists_set(section, "cam_return", &CInifile::r_u8, rm, test);
@@ -72,7 +72,7 @@ bool CWeapon::install_upgrade_disp(LPCSTR section, bool test)
     result |= process_if_exists_set(section, "cam_return_stop", &CInifile::r_u8, rm, test);
     cam_recoil.StopReturn = (rm == 1);
 
-    result |= process_if_exists_deg2rad(section, "fire_dispersion_base", fireDispersionBase, test);
+    result |= process_if_exists_deg2rad(section, "fire_dispersion_base", m_fire->dispersion_base, test);
 
     result |= process_if_exists_deg2rad(section, "cam_relax_speed", cam_recoil.RelaxSpeed, test);
     result |= process_if_exists_deg2rad(section, "cam_relax_speed_ai", cam_recoil.RelaxSpeed_AI, test);
@@ -144,21 +144,21 @@ bool CWeapon::install_upgrade_hit(LPCSTR section, bool test)
     if (result2 && !test)
     {
         string32 buffer;
-        fvHitPower[egdMaster] = (float)atof(_GetItem(s_sHitPower.c_str(), 0, buffer));
-        fvHitPower[egdNovice] = fvHitPower[egdStalker] = fvHitPower[egdVeteran] = fvHitPower[egdMaster];
+        m_fire->hit_power[egdMaster] = (float)atof(_GetItem(s_sHitPower.c_str(), 0, buffer));
+        m_fire->hit_power[egdNovice] = m_fire->hit_power[egdStalker] = m_fire->hit_power[egdVeteran] = m_fire->hit_power[egdMaster];
 
         int num_game_diff_param = _GetItemCount(s_sHitPower.c_str());
         if (num_game_diff_param > 1)
         {
-            fvHitPower[egdVeteran] = (float)atof(_GetItem(s_sHitPower.c_str(), 1, buffer));
+            m_fire->hit_power[egdVeteran] = (float)atof(_GetItem(s_sHitPower.c_str(), 1, buffer));
         }
         if (num_game_diff_param > 2)
         {
-            fvHitPower[egdStalker] = (float)atof(_GetItem(s_sHitPower.c_str(), 2, buffer));
+            m_fire->hit_power[egdStalker] = (float)atof(_GetItem(s_sHitPower.c_str(), 2, buffer));
         }
         if (num_game_diff_param > 3)
         {
-            fvHitPower[egdNovice] = (float)atof(_GetItem(s_sHitPower.c_str(), 3, buffer));
+            m_fire->hit_power[egdNovice] = (float)atof(_GetItem(s_sHitPower.c_str(), 3, buffer));
         }
     }
     result |= result2;
@@ -168,28 +168,28 @@ bool CWeapon::install_upgrade_hit(LPCSTR section, bool test)
     if (result2 && !test)
     {
         string32 buffer;
-        fvHitPowerCritical[egdMaster] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 0, buffer));
-        fvHitPowerCritical[egdNovice] = fvHitPowerCritical[egdStalker] = fvHitPowerCritical[egdVeteran] =
-            fvHitPowerCritical[egdMaster];
+        m_fire->hit_power_critical[egdMaster] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 0, buffer));
+        m_fire->hit_power_critical[egdNovice] = m_fire->hit_power_critical[egdStalker] = m_fire->hit_power_critical[egdVeteran] =
+            m_fire->hit_power_critical[egdMaster];
 
         int num_game_diff_param = _GetItemCount(s_sHitPowerCritical.c_str());
         if (num_game_diff_param > 1)
         {
-            fvHitPowerCritical[egdVeteran] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 1, buffer));
+            m_fire->hit_power_critical[egdVeteran] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 1, buffer));
         }
         if (num_game_diff_param > 2)
         {
-            fvHitPowerCritical[egdStalker] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 2, buffer));
+            m_fire->hit_power_critical[egdStalker] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 2, buffer));
         }
         if (num_game_diff_param > 3)
         {
-            fvHitPowerCritical[egdNovice] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 3, buffer));
+            m_fire->hit_power_critical[egdNovice] = (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 3, buffer));
         }
     }
     result |= result2;
 
-    result |= process_if_exists(section, "hit_impulse", &CInifile::r_float, fHitImpulse, test);
-    result |= process_if_exists(section, "bullet_speed", &CInifile::r_float, m_fStartBulletSpeed, test);
+    result |= process_if_exists(section, "hit_impulse", &CInifile::r_float, m_fire->hit_impulse, test);
+    result |= process_if_exists(section, "bullet_speed", &CInifile::r_float, m_fire->bullet_speed, test);
 
     /*
     silencer_hit_power           = 0.55, 0.55, 0.55, 0.55
@@ -205,12 +205,12 @@ bool CWeapon::install_upgrade_hit(LPCSTR section, bool test)
     }
 
     //	LPCSTR weapon_section = cNameSect().c_str();
-    float rpm = 60.0f / fOneShotTime; // pSettings->r_float( weapon_section, "rpm" ); // fOneShotTime * 60.0f;
+    float rpm = 60.0f / m_fire->one_shot_time; // pSettings->r_float( weapon_section, "rpm" ); // m_fire->one_shot_time * 60.0f;
     result2 = process_if_exists(section, "rpm", &CInifile::r_float, rpm, test);
     if (result2 && !test)
     {
         VERIFY(rpm > 0.0f);
-        fOneShotTime = 60.0f / rpm;
+        m_fire->one_shot_time = 60.0f / rpm;
     }
     result |= result2;
 
@@ -223,19 +223,19 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
     // pcstr weapon_section = cNameSect().c_str();
 
     // 0 - no addon // 1 - permanent // 2 - attachable
-    int temp_int = (int)m_eScopeStatus;
+    int temp_int = (int)m_addons->scope_status;
     bool result2 = process_if_exists_set(section, "scope_status", &CInifile::r_s32, temp_int, test);
     if (result2 && !test)
     {
-        m_eScopeStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eScopeStatus == ALife::eAddonAttachable || m_eScopeStatus == ALife::eAddonPermanent)
+        m_addons->scope_status = (ALife::EWeaponAddonStatus)temp_int;
+        if (m_addons->scope_status == ALife::eAddonAttachable || m_addons->scope_status == ALife::eAddonPermanent)
         {
             result |= process_if_exists(
                 section, "holder_range_modifier", &CInifile::r_float, m_addon_holder_range_modifier, test);
             result |= process_if_exists(
                 section, "holder_fov_modifier", &CInifile::r_float, m_addon_holder_fov_modifier, test);
 
-            if (m_eScopeStatus == ALife::eAddonAttachable)
+            if (m_addons->scope_status == ALife::eAddonAttachable)
             {
                 if (pSettings->line_exist(section, "scopes_sect"))
                 {
@@ -244,18 +244,18 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
                     {
                         string128 scope_section;
                         _GetItem(str, i, scope_section);
-                        m_scopes.push_back(scope_section);
+                        m_addons->scopes.push_back(scope_section);
                     }
                 }
                 else
                 {
-                    m_scopes.push_back(section);
+                    m_addons->scopes.push_back(section);
                 }
             }
             else
             {
-                m_scopes.push_back(section);
-                if (m_eScopeStatus == ALife::eAddonPermanent)
+                m_addons->scopes.push_back(section);
+                if (m_addons->scope_status == ALife::eAddonPermanent)
                     InitAddons();
             }
         }
@@ -269,33 +269,33 @@ bool CWeapon::install_upgrade_addon(LPCSTR section, bool test)
 
     result |= result2;
 
-    temp_int = (int)m_eSilencerStatus;
+    temp_int = (int)m_addons->silencer_status;
     result2 = process_if_exists_set(section, "silencer_status", &CInifile::r_s32, temp_int, test);
     if (result2 && !test)
     {
-        m_eSilencerStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eSilencerStatus == ALife::eAddonAttachable || m_eSilencerStatus == ALife::eAddonPermanent)
+        m_addons->silencer_status = (ALife::EWeaponAddonStatus)temp_int;
+        if (m_addons->silencer_status == ALife::eAddonAttachable || m_addons->silencer_status == ALife::eAddonPermanent)
         {
-            m_sSilencerName = pSettings->r_string(section, "silencer_name");
-            m_iSilencerX = pSettings->r_s32(section, "silencer_x");
-            m_iSilencerY = pSettings->r_s32(section, "silencer_y");
-            if (m_eSilencerStatus == ALife::eAddonPermanent)
+            m_addons->silencer_name = pSettings->r_string(section, "silencer_name");
+            m_addons->silencer_x = pSettings->r_s32(section, "silencer_x");
+            m_addons->silencer_y = pSettings->r_s32(section, "silencer_y");
+            if (m_addons->silencer_status == ALife::eAddonPermanent)
                 InitAddons();
         }
     }
     result |= result2;
 
-    temp_int = (int)m_eGrenadeLauncherStatus;
+    temp_int = (int)m_addons->grenade_launcher_status;
     result2 = process_if_exists_set(section, "grenade_launcher_status", &CInifile::r_s32, temp_int, test);
     if (result2 && !test)
     {
-        m_eGrenadeLauncherStatus = (ALife::EWeaponAddonStatus)temp_int;
-        if (m_eGrenadeLauncherStatus == ALife::eAddonAttachable || m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
+        m_addons->grenade_launcher_status = (ALife::EWeaponAddonStatus)temp_int;
+        if (m_addons->grenade_launcher_status == ALife::eAddonAttachable || m_addons->grenade_launcher_status == ALife::eAddonPermanent)
         {
-            m_sGrenadeLauncherName = pSettings->r_string(section, "grenade_launcher_name");
-            m_iGrenadeLauncherX = pSettings->r_s32(section, "grenade_launcher_x");
-            m_iGrenadeLauncherY = pSettings->r_s32(section, "grenade_launcher_y");
-            if (m_eGrenadeLauncherStatus == ALife::eAddonPermanent)
+            m_addons->grenade_launcher_name = pSettings->r_string(section, "grenade_launcher_name");
+            m_addons->grenade_launcher_x = pSettings->r_s32(section, "grenade_launcher_x");
+            m_addons->grenade_launcher_y = pSettings->r_s32(section, "grenade_launcher_y");
+            if (m_addons->grenade_launcher_status == ALife::eAddonPermanent)
                 InitAddons();
         }
     }

@@ -5,7 +5,7 @@
 #include "mp/core/session.h"
 #include "mp/protocol/item_effect.h"
 
-namespace eatable_item_net
+namespace eatable_item_net::impl // net1243: тела таблицы eatable_item_net::hooks (регистрация - ниже)
 {
 void forward_effect(CEntityAlive* entity_alive, const shared_str& section)
 {
@@ -18,4 +18,11 @@ void forward_effect(CEntityAlive* entity_alive, const shared_str& section)
                 sent ? "" : " - not sent");
         }
 }
-} // namespace eatable_item_net
+} // namespace eatable_item_net::impl
+
+static const bool s_eatable_item_net_hooks = [] // net1243 (G1b.5): регистрация тел в таблице механизма
+{
+    eatable_item_net::hooks_t& h = eatable_item_net::hooks;
+    h.forward_effect = &eatable_item_net::impl::forward_effect;
+    return true;
+}();

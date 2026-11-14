@@ -919,20 +919,7 @@ u32 CActor::SdkAutoLookout()
     return 0;
 }
 
-bool isActorAccelerated(u32 mstate, bool ZoomMode)
-{
-    bool res = false;
-    if (mstate & mcAccel)
-        res = false;
-    else
-        res = true;
-
-    if (mstate & (mcCrouch | mcClimb | mcJump | mcLanding | mcLanding2))
-        return res;
-    if (mstate & mcLookout || ZoomMode)
-        return false;
-    return res;
-}
+// isActorAccelerated - // net1246 (G1b.11): objects/base/player.cpp (механизм)
 
 bool CActor::CanAccelerate()
 {
@@ -1047,7 +1034,7 @@ float CActor::get_additional_weight() const
     CCustomOutfit* outfit = GetOutfit();
     if (outfit)
     {
-        res += outfit->m_additional_weight;
+        res += outfit->m_out->additional_weight;
     }
 
     CBackpack* pBackpack = GetBackpack();

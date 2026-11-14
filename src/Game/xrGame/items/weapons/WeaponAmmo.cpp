@@ -227,8 +227,8 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
         if (!weapon)
             continue;
         xr_vector<shared_str>::const_iterator i =
-            std::find(weapon->m_ammoTypes.begin(), weapon->m_ammoTypes.end(), cNameSect());
-        if (i != weapon->m_ammoTypes.end())
+            std::find(weapon->m_mag->ammo_types.begin(), weapon->m_mag->ammo_types.end(), cNameSect());
+        if (i != weapon->m_mag->ammo_types.end())
             return (weapon);
     }
 

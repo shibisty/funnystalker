@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "inventory/InventoryOwner.h"
 #include "Game/xrAICore/Navigation/graph_engine_space.h"
@@ -22,7 +23,7 @@ class CMissile;
 class CFoodItem;
 class CObjectHandlerPlanner;
 
-class CObjectHandler : public CInventoryOwner
+class XRGAMEPLAY_API CObjectHandler : public CInventoryOwner
 {
 protected:
     typedef CInventoryOwner inherited;

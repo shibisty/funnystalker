@@ -15,6 +15,11 @@
 #include "objects/base/game_object_space.h"
 
 #include "physics/moving_bones_snd_player.h"
+#include "physics/Hit.h" // net1343 (было DestroyablePhysicsObject.cpp)
+#include "entities/clsid_game.h"
+#include "Engine/xrEngine/script/script_callback_ex.h"
+#include "script/game_object/script_game_object.h"
+#include "Engine/Physics/xrPhysics/IPHWorld.h"
 #include "Engine/Physics/xrPhysics/PhysicsGeomData.h" // net238: было ExtendedGeom.h (ODE)
 #ifdef DEBUG
 #include "debug/PHDebug.h"
@@ -31,6 +36,9 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     CSE_ALifeObjectPhysic* po = smart_cast<CSE_ALifeObjectPhysic*>(e);
     R_ASSERT(po);
+    // net1343 (G4.44): разрушаемый - класс конфига, который фабрика (и Lua, O_DSTR_S) отдавали CDestroyablePhysicsObject
+    m_destroyable = pSettings->read_if_exists<bool>(cNameSect(), "destroyable",
+        CLS_ID == CLSID_PHYSICS_DESTROYABLE || CLS_ID == xray::make_clsid("O_DSTR_S"));
     m_type = EPOType(po->type);
     m_mass = po->mass;
     m_collision_hit_callback = NULL;
@@ -78,6 +86,8 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
         DBG_ClosedCashedDraw(50000000);
     }
 #endif
+    if (m_destroyable) // net1343
+        destroyable_spawn(DC);
     return TRUE;
 }
 void CPhysicObject::create_collision_model()
@@ -327,6 +337,11 @@ void CPhysicObject::net_Destroy()
     inherited::net_Destroy();
     CPHSkeleton::RespawnInit();
     xr_delete(bones_snd_player);
+    if (m_destroyable) // net1343: было CDestroyablePhysicsObject::net_Destroy
+    {
+        CPHDestroyable::RespawnInit();
+        CPHCollisionDamageReceiver::Clear();
+    }
 }
 
 void CPhysicObject::net_Save(NET_Packet& P)
@@ -365,6 +380,8 @@ void CPhysicObject::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
     CPHSkeleton::Update(dt);
+    if (m_destroyable) // net1343
+        CPHDestroyable::SheduleUpdate(dt);
 #ifdef DEBUG
     if (dbg_draw_doors)
     {
@@ -500,6 +517,22 @@ bool CPhysicObject::net_SaveRelevant()
 bool CPhysicObject::UsedAI_Locations() { return (FALSE); }
 void CPhysicObject::InitServerObject(CSE_Abstract* D)
 {
+    if (m_destroyable) // net1343: было CDestroyablePhysicsObject::InitServerObject
+    {
+        CSE_PHSkeleton* ps = smart_cast<CSE_PHSkeleton*>(D);
+        R_ASSERT(ps);
+        if (ps->_flags.test(CSE_PHSkeleton::flSpawnCopy))
+        {
+            CPHSkeleton::InitServerObject(D);
+            if (CSE_ALifeObjectPhysic* copy = smart_cast<CSE_ALifeObjectPhysic*>(D))
+                copy->type = u32(m_type);
+        }
+        else
+            CPHDestroyable::InitServerObject(D);
+        if (CSE_ALifeObjectPhysic* PO = smart_cast<CSE_ALifeObjectPhysic*>(D))
+            PO->type = epotSkeleton;
+        return;
+    }
     CPHSkeleton::InitServerObject(D);
     CSE_ALifeObjectPhysic* l_tpALifePhysicObject = smart_cast<CSE_ALifeObjectPhysic*>(D);
     if (!l_tpALifePhysicObject)
@@ -1116,4 +1149,118 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
     // DBG_ClosedCashedDraw( 50000000 );
 
     return true;
+}
+
+// net1343 (G4.44): разрушаемый физобъект - тела бывшего CDestroyablePhysicsObject (только при m_destroyable)
+IFactoryObject* CPhysicObject::_construct()
+{
+    CDamageManager::_construct();
+    return inherited::_construct();
+}
+
+void CPhysicObject::OnChangeVisual()
+{
+    if (m_destroyable && m_pPhysicsShell)
+    {
+        m_pPhysicsShell->Deactivate();
+        xr_delete(m_pPhysicsShell);
+        VERIFY(0 == Visual());
+    }
+    inherited::OnChangeVisual();
+}
+
+void CPhysicObject::destroyable_spawn(CSE_Abstract* DC)
+{
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    CInifile* ini = K->LL_UserData();
+    CPHDestroyable::Init();
+    if (ini && ini->section_exist("destroyed"))
+        CPHDestroyable::Load(ini, "destroyed");
+
+    CDamageManager::reload("damage_section", ini);
+    if (ini)
+    {
+        if (ini->section_exist("immunities"))
+            CHitImmunity::LoadImmunities("immunities", ini);
+        CPHCollisionDamageReceiver::Init();
+        if (ini->section_exist("sound"))
+            m_destroy_sound.create(ini->r_string("sound", "break_sound"), st_Effect, sg_SourceType);
+        if (ini->section_exist("particles"))
+            m_destroy_particles = ini->r_string("particles", "destroy_particles");
+        if (ini->section_exist("hit_from"))
+        {
+            CInifile::Sect& data = ini->r_section("hit_from");
+            for (auto I = data.Data.cbegin(); I != data.Data.cend(); ++I)
+                hit_object_name.push_back(I->first.c_str());
+        }
+    }
+    CParticlesPlayer::LoadParticles(K);
+    RunStartupAnim(DC);
+}
+
+void CPhysicObject::Hit(SHit* pHDS)
+{
+    if (!m_destroyable)
+    {
+        inherited::Hit(pHDS);
+        return;
+    }
+    SHit HDS = *pHDS;
+    IGameObject* who = HDS.who;
+    // On a client the hitter may be unknown ("hitter object is NULL on client").
+    callback(GameObject::eHit)(lua_game_object(), HDS.power, HDS.dir, who ? who->lua_game_object() : nullptr, HDS.bone());
+
+    if (!hit_object_name.empty() &&
+        (!who || std::find(hit_object_name.begin(), hit_object_name.end(), who->Name()) == hit_object_name.end()))
+        return;
+
+    HDS.power = CHitImmunity::AffectHit(HDS.power, HDS.hit_type);
+    float hit_scale = 1.f, wound_scale = 1.f;
+    CDamageManager::HitScale(HDS.bone(), hit_scale, wound_scale);
+    HDS.power *= hit_scale;
+    inherited::Hit(&HDS);
+    m_fHealth -= HDS.power;
+    if (m_fHealth <= 0.f)
+    {
+        CPHDestroyable::SetFatalHit(HDS);
+        if (CPHDestroyable::CanDestroy())
+            destroy_object();
+    }
+}
+
+void CPhysicObject::destroy_object()
+{
+    VERIFY(!physics_world()->Processing());
+    const CGameObject* who_object = smart_cast<const CGameObject*>(FatalHit().initiator());
+    callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
+    CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
+    if (m_destroy_sound._handle())
+        m_destroy_sound.play_at_pos(this, Position());
+    if (m_destroy_particles.c_str())
+    {
+        Fmatrix m;
+        m.identity();
+        m.j.set(0, 1.f, 0);
+
+        Fvector hdir;
+        hdir.set(CPHDestroyable::FatalHit().direction());
+
+        if (fsimilar(_abs(m.j.dotproduct(hdir)), 1.f, EPS_L))
+        {
+            do
+            {
+                hdir.random_dir();
+            } while (fsimilar(_abs(m.j.dotproduct(hdir)), 1.f, EPS_L));
+        }
+        m.i.crossproduct(m.j, hdir);
+        m.i.normalize();
+        m.k.crossproduct(m.i, m.j);
+        StartParticles(m_destroy_particles, m, ID());
+    }
+    SheduleRegister();
+}
+
+bool CPhysicObject::CanRemoveObject()
+{
+    return !m_destroyable || (!CParticlesPlayer::IsPlaying() && !m_destroy_sound._feedback());
 }

@@ -298,6 +298,7 @@ void CMissile::State(u32 state, u32 oldState)
     {
         SetPending(TRUE);
         m_throw = false;
+        m_thrown_by_mark = false; // net1291
         PlayHUDMotion("anm_throw", "anim_throw_act", TRUE, this, GetState());
         // XXX: could check it once at initialization stage (could use something like CHudItem::isHUDAnimationExist())
         m_motion_marks_available = !m_current_motion_def->marks.empty();
@@ -354,12 +355,18 @@ void CMissile::OnAnimationEnd(u32 state)
     break;
     case eThrow:
     {
-        SwitchState(eThrowEnd);
-        if (!m_motion_marks_available && !m_throw)
+        // net1291: у анимации броска гранаты есть метка, но OnMotionMark не пришёл - бросок по концу анимации (иначе
+        // граната оставалась в руке; у болта меток нет - он и раньше бросался здесь). Бросок - до eThrowEnd, как по
+        // метке: CGrenade::State(eThrowEnd) убирает из руки только брошенную (m_thrown)
+        if (!m_throw && !m_thrown_by_mark && H_Parent())
         {
-            if (H_Parent())
-                Throw();
+            if (m_motion_marks_available)
+                Msg("~ net1291 missile [%s] #%u: throw motion mark not received - thrown at animation end",
+                    cNameSect().c_str(), ID());
+            m_thrown_by_mark = true;
+            Throw();
         }
+        SwitchState(eThrowEnd);
     }
     break;
     case eThrowEnd: { SwitchState(eShowing);
@@ -372,10 +379,13 @@ void CMissile::OnAnimationEnd(u32 state)
 void CMissile::OnMotionMark(u32 state, const motion_marks& M)
 {
     inherited::OnMotionMark(state, M);
-    if (state == eThrow && !m_throw)
+    if (state == eThrow && !m_throw && !m_thrown_by_mark)
     {
         if (H_Parent())
+        {
+            m_thrown_by_mark = true; // net1291
             Throw();
+        }
     }
 }
 

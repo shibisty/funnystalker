@@ -1,10 +1,11 @@
 #pragma once
+#include "Game/xrGame/objects/base/gameplay_api.h" // net1255: экспорт механизмов (xrGameplay)
 
 #include "Engine/xrEngine/PS_instance.h"
 
-extern const Fvector zero_vel;
+extern XRGAMEPLAY_DATA const Fvector zero_vel;
 
-class CParticlesObject : public CPS_Instance
+class XRGAMEPLAY_API CParticlesObject : public CPS_Instance
 {
     using inherited = CPS_Instance;
 
