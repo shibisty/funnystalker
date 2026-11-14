@@ -11,6 +11,7 @@ namespace xray::render::RENDER_NAMESPACE
 #if !defined(XR_PLATFORM_WINDOWS) || !defined(XR_ARCHITECTURE_X86)
 void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
 {
+    ZoneScopedN("cpu_skin_1w");
     //	return;
     // Prepare
     int U_Count = vCount / 8;
@@ -101,6 +102,7 @@ void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
 
 void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
 {
+    ZoneScopedN("cpu_skin_2w");
     // Prepare
     int U_Count = vCount;
     vertBoned2W* V = S;
@@ -138,6 +140,7 @@ void Skin2W(vertRender* D, vertBoned2W* S, u32 vCount, CBoneInstance* Bones)
 
 void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
 {
+    ZoneScopedN("cpu_skin_3w");
     // Prepare
     int U_Count = vCount;
     vertBoned3W* V = S;
@@ -186,6 +189,7 @@ void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
 
 void Skin4W(vertRender* D, vertBoned4W* S, u32 vCount, CBoneInstance* Bones)
 {
+    ZoneScopedN("cpu_skin_4w");
     xr_parallel_for(TaskRange<u32>(0, vCount), [&](const TaskRange<u32>& range)
     {
         Fvector P0, N0, P1, N1, P2, N2, P3, N3;

@@ -27,6 +27,25 @@ jobs:
         with:
           submodules: recursive
 
+      # net1358: подмодуль Externals/xrLuaFix закреплён на апстриме, где пути ещё до переноса src/
+      # (Common/Common.hpp, $(SolutionDir)\xrCore). Правки лежат только в локальной копии подмодуля,
+      # поэтому на чистом checkout их применяем здесь. Если подмодуль обновят и шаблоны не найдутся -
+      # шаг падает, а не молча собирает старое.
+      - name: Patch xrLuaFix paths
+        shell: pwsh
+        run: |
+          $d = 'Externals/xrLuaFix'
+          $log = Join-Path $d 'Logger.cpp'
+          $prj = Join-Path $d 'xrLuaFix.vcxproj'
+          $t = Get-Content $log -Raw
+          $n = $t.Replace('"Common/Common.hpp"', '"Core/xrCore/common/Common.hpp"').Replace('"xrCore/xrCore.h"', '"Core/xrCore/xrCore.h"')
+          if ($n -eq $t) { Write-Error 'Logger.cpp: includes not patched'; exit 1 }
+          [IO.File]::WriteAllText((Resolve-Path $log), $n, (New-Object Text.UTF8Encoding($false)))
+          $t = Get-Content $prj -Raw
+          $n = $t.Replace('$(SolutionDir)\xrCore\xrCore.vcxproj', '$(SolutionDir)Core\xrCore\xrCore.vcxproj')
+          if ($n -eq $t) { Write-Error 'xrLuaFix.vcxproj: reference not patched'; exit 1 }
+          [IO.File]::WriteAllText((Resolve-Path $prj), $n, (New-Object Text.UTF8Encoding($false)))
+
       - uses: microsoft/setup-msbuild@v2
 
       - uses: nuget/setup-nuget@v2

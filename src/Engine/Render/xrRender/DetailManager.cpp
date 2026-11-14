@@ -938,6 +938,7 @@ void CDetailManager::dg_ground_h_frame()
 
 void CDetailManager::dg_ground_h_build()
 {
+    ZoneScopedN("dg_ground_h_build");
     const auto t0 = std::chrono::steady_clock::now();
     dg_ground_h_params = {};
     auto make = [&](const DirectX::ScratchImage& img) {
@@ -1106,6 +1107,7 @@ void CDetailManager::dg_ground_h_build()
 // Только слоты с травой; строки слотов - параллельно (свой xrXRC на задачу)
 bool CDetailManager::dg_gpu_build()
 {
+    ZoneScopedN("dg_gpu_build");
     const auto t0 = std::chrono::steady_clock::now();
     const u32 sx = dtH.x_size(), sz = dtH.z_size();
     if (!dtSlots || !sx || !sz || sx * 4 > 16384 || sz * 4 > 16384)
