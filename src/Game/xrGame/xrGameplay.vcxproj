@@ -67,6 +67,10 @@
     <ClCompile Include="entities\alife_human_brain.cpp" />
     <ClCompile Include="entities\alife_monster_brain.cpp" />
     <ClCompile Include="entities\alife_space.cpp" />
+    <!-- net1362: специализации SmartDynamicCast нужны и здесь (Release без PURE_DYNAMIC_CAST), иначе LNK2001 при сборке xrGameplay.dll -->
+    <ClCompile Include="entities\smart_cast.cpp">
+      <ExcludedFromUnityFile>true</ExcludedFromUnityFile>
+    </ClCompile>
     <ClCompile Include="entities\character_info.cpp" />
     <ClCompile Include="entities\gametype_chooser.cpp" />
     <ClCompile Include="entities\object_factory.cpp" />
