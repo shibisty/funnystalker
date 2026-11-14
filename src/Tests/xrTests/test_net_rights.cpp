@@ -1,10 +1,10 @@
 // net1074 (RL1): политика права SDK (xrNetServer/NET_Rights.h).
-#include "tests.h"
 #include "Core/xrCore/net/NET_Rights.h"
+#include "tests.h"
 
-using netrights::SdkGrant;
 using netrights::decide_sdk_grant;
 using netrights::granted;
+using netrights::SdkGrant;
 
 TEST_CASE("sdk right: not requested is denied even on loopback")
 {

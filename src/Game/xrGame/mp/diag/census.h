@@ -11,8 +11,8 @@
 // изменении: "~ diag.events: client ..." и "~ diag.events: server ...".
 //
 // При выключенном канале функции ничего не считают.
-#include "Core/xrCore/xr_types.h"
 #include "Core/xrCore/xr_diag.h" // net750
+#include "Core/xrCore/xr_types.h"
 
 class NET_Packet;
 
@@ -64,19 +64,49 @@ struct hooks_t
     void (*ownership)(Ownership what){};
     void (*server_report)(){};
 };
+
 extern XRGAMEPLAY_DATA hooks_t hooks; // net1257
-inline void client_sent(const NET_Packet& packet) { hooks.client_sent(packet); }
-inline void client_received(u16 type) { hooks.client_received(type); }
-inline void client_unknown_dest() { hooks.client_unknown_dest(); }
-inline void server_event(u16 type, bool has_receiver) { hooks.server_event(type, has_receiver); }
-inline void ownership(Ownership what) { hooks.ownership(what); }
-inline void server_report() { hooks.server_report(); }
-#else // net750: Release и Master Gold - перепись не компилируется
+
+inline void client_sent(const NET_Packet& packet)
+{
+    hooks.client_sent(packet);
+}
+
+inline void client_received(u16 type)
+{
+    hooks.client_received(type);
+}
+
+inline void client_unknown_dest()
+{
+    hooks.client_unknown_dest();
+}
+
+inline void server_event(u16 type, bool has_receiver)
+{
+    hooks.server_event(type, has_receiver);
+}
+
+inline void ownership(Ownership what)
+{
+    hooks.ownership(what);
+}
+
+inline void server_report()
+{
+    hooks.server_report();
+}
+#else  // net750: Release и Master Gold - перепись не компилируется
 inline void client_sent(const NET_Packet&) {}
+
 inline void client_received(u16) {}
+
 inline void client_unknown_dest() {}
+
 inline void server_event(u16, bool) {}
+
 inline void ownership(Ownership) {}
+
 inline void server_report() {}
 #endif // XR_DIAG
 } // namespace mp::diag::census

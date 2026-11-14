@@ -11,8 +11,8 @@
 // Каждая строка переписи начинается одинаково - "~ diag.<канал>: ..." - и её
 // легко найти или вырезать из лога. Сторож зависаний (hang_watchdog.h) -
 // не перепись: он включён всегда (выключить - -no_hang_watchdog).
-#include "Core/xrCore/xr_types.h"
 #include "Core/xrCore/xr_diag.h" // net750
+#include "Core/xrCore/xr_types.h"
 
 #include <algorithm>
 #include <string_view>
@@ -120,8 +120,12 @@ struct Parsed
 // Строка переписи: "~ diag.<канал>: <текст>". Печатает и при выключенном
 // канале - проверка enabled() на стороне вызова (счётчики тоже не нужны).
 XRGAMEPLAY_API void log(Channel c, pcstr format, ...);
-#else // net750: Release и Master Gold - переписи не компилируются
-[[nodiscard]] constexpr bool enabled(Channel) noexcept { return false; }
+#else  // net750: Release и Master Gold - переписи не компилируются
+[[nodiscard]] constexpr bool enabled(Channel) noexcept
+{
+    return false;
+}
+
 inline void log(Channel, pcstr, ...) {}
 #endif // XR_DIAG
 

@@ -1,15 +1,15 @@
 // net190 (R3): диспетчер намерений игрока - см. intents.h
 #include "StdAfx.h"
 
-#include "actor/Actor.h"        // net415
-#include "effects/world_fire.h" // net415
+#include "Engine/xrEngine/world/World.h" // net372
+#include "actor/Actor.h"                 // net415
+#include "effects/world_fire.h"          // net415
 #include "mp/core/player_context.h"
 #include "mp/server/intent_guard.h" // net415
 #include "mp/server/intents.h"
 #include "mp/server/present.h" // net319
 #include "mp/server/talk.h"
 #include "mp/server/upgrade.h"
-#include "Engine/xrEngine/world/World.h" // net372
 
 #include <cmath>
 

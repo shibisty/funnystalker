@@ -1,8 +1,8 @@
 // player_context (net158): "от чьего имени идёт вызов". Закрепляем то, на
 // чём стоит хук db.actor (net172): вложенность с восстановлением и
 // независимость потоков (thread_local, под Lua на игрока в 17.7).
-#include "tests.h"
 #include "Game/xrGame/mp/core/player_context.h"
+#include "tests.h"
 
 #include <thread>
 

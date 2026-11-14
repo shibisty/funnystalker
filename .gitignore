@@ -40,3 +40,4 @@ sdk-python/venv/
 tools/tmp/
 doc/traces/
 NewLauncher/venv/
+traces

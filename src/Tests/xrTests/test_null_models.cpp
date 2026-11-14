@@ -7,9 +7,9 @@
 // test_skeleton.cpp). Без неё тесты сообщают, что пропущены, и проходят.
 #include "tests.h"
 
-#include "Engine/xrEngine/api/engine/EnnumerateVertices.h"
-#include "Engine/Render/xrRenderNull/NullModels.h"
 #include "Core/xrCore/FMesh.hpp"
+#include "Engine/Render/xrRenderNull/NullModels.h"
+#include "Engine/xrEngine/api/engine/EnnumerateVertices.h"
 
 #include <cstdlib>
 #include <fstream>

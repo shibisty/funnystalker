@@ -8,6 +8,7 @@
 #include "mp/protocol/pda.h"
 #include "mp/server/pda.h"
 
+#include "Engine/xrEngine/script/script_engine.hpp"
 #include "actor/Actor.h"
 #include "alife/alife_registry_wrappers.h"
 #include "gameplay/map/map_location.h"
@@ -19,7 +20,6 @@
 #include "inventory/Inventory.h"
 #include "level/Level.h"
 #include "trade/trade.h"
-#include "Engine/xrEngine/script/script_engine.hpp"
 
 namespace mp::server::pda
 {

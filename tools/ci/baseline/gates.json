@@ -1,5 +1,6 @@
 {
   "db_actor": {
+    "res/gamedata/scripts/rml_bridge.script": 1,
     "res/gamedata/scripts/ui_load_dialog.script": 2,
     "res/gamedata/scripts/ui_main_menu.script": 4,
     "res/gamedata/scripts/ui_sleep_dialog.script": 13,
@@ -11,6 +12,7 @@
     "res/games/cop/fixes/gamedata/scripts/sound_theme.script": 6,
     "res/games/cop/fixes/gamedata/scripts/sr_no_weapon.script": 3,
     "res/games/cop/fixes/gamedata/scripts/ui_main_menu.script": 4,
+    "res/games/cop/fixes/gamedata/scripts/xr_conditions.script": 29,
     "res/games/cop/fixes/gamedata/scripts/xr_meet.script": 4,
     "res/games/cop/fixes/gamedata/scripts/xr_motivator.script": 11,
     "res/games/cs/fixes/gamedata/scripts/sr_no_weapon.script": 2,

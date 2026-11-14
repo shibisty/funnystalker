@@ -9,10 +9,10 @@
 // сообщают, что пропущены, и проходят.
 #include "tests.h"
 
+#include "Core/xrCore/_fbox.h"
 #include "Engine/xrEngine/animation/AnimationKeyCalculate.h" // net234: Dequantize - выборка X-Ray для сравнения
 #include "Engine/xrEngine/animation/OzzMotions.h"
 #include "Engine/xrEngine/animation/SkeletonAnimated.h"
-#include "Core/xrCore/_fbox.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -152,6 +152,7 @@ public:
     }
 
     void HostListMotions(pcstr, xr_vector<xr_string>&) override {} // в тесте масок нет
+
     void HostExtraMotions(pcstr, xr_vector<xr_string>&) override {} // net1194: без animation_packs.ltx
 
     // user data моделей сталкеров содержит #include конфигов игры - без FS игры их не

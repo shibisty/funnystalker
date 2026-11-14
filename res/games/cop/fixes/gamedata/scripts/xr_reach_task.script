@@ -257,7 +257,7 @@ function PatrolManager:is_commander_in_meet()
 end
 --' ΐοδεις
 function PatrolManager:update ()
-	if tm_enabled == true then
+	if rawget(_G, "tm_enabled") == true then
 		self.tm:update ()
 	end
 end
@@ -488,7 +488,7 @@ function add_reach_task_action(npc)
 
 	alife_action_planner:remove_action(stalker_ids.action_smart_terrain_task)
 
-	local new_action = action_reach_task_location("reach_task_location", st)
+	local new_action = action_reach_task_location("reach_task_location", storage)
 
 	new_action:add_precondition	(world_property(stalker_ids.property_alife, 			 true))
 

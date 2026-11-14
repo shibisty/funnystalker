@@ -4,8 +4,8 @@
 
 #include "mp/diag/hang_watchdog.h"
 
-#include "Core/xrCore/Debug/StackTrace.h"
 #include "Core/xrCore/CrashReport.h" // net755
+#include "Core/xrCore/Debug/StackTrace.h"
 #include "Core/xrCore/Threading/FlightRecorder.h" // net765
 
 #include <atomic>
@@ -162,11 +162,11 @@ void arm()
     if (strstr(Core.Params, "-no_hang_watchdog") || s_started.exchange(true))
         return;
     // net778: Debug/ASan кадр на большом уровне легко идёт 5-7 с (alife + сеть) - порог втрое выше
-#if defined(__SANITIZE_ADDRESS__)
+#    if defined(__SANITIZE_ADDRESS__)
     u32 threshold = 15000;
-#else
+#    else
     u32 threshold = 5000;
-#endif
+#    endif
     if (pcstr p = strstr(Core.Params, "-hang_dumps "))
         s_dump_budget = std::max(0, atoi(p + 12));
     if (pcstr p = strstr(Core.Params, "-hang_ms "))

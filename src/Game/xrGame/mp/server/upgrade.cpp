@@ -7,6 +7,7 @@
 #include "mp/server/intent_guard.h"
 #include "mp/server/upgrade.h"
 
+#include "Engine/xrEngine/script/script_engine.hpp"
 #include "actor/Actor.h"
 #include "character_info.h"
 #include "inventory/InventoryOwner.h"
@@ -15,7 +16,6 @@
 #include "inventory/upgrades/inventory_upgrade.h"
 #include "inventory/upgrades/inventory_upgrade_manager.h"
 #include "inventory/upgrades/inventory_upgrade_root.h"
-#include "Engine/xrEngine/script/script_engine.hpp"
 
 namespace mp::server::upgrade
 {

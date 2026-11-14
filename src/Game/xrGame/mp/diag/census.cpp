@@ -242,6 +242,7 @@ void server_report_domain()
         o[u8(Ownership::parent_invalid)], o[u8(Ownership::entity_invalid)], o[u8(Ownership::has_parent)], o[u8(Ownership::untrusted)], o[u8(Ownership::dead)],
         o[u8(Ownership::touch_reject)]);
 }
+
 // net1249 (G1b.16): регистрация тел в таблице механизма
 static const bool s_census_hooks = []
 {
@@ -255,5 +256,4 @@ static const bool s_census_hooks = []
     return true;
 }();
 #endif // XR_DIAG
-
 } // namespace mp::diag::census

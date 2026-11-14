@@ -29,12 +29,15 @@ TEST_CASE("exclusive guard: nested entry on one thread, free for another thread 
     guard.leave();
     guard.leave();
     bool other_ok = false;
-    std::thread([&] {
-        guard.assert_free("other thread, guard is free");
-        guard.enter("other");
-        guard.leave();
-        other_ok = true;
-    }).join();
+    std::thread(
+        [&]
+        {
+            guard.assert_free("other thread, guard is free");
+            guard.enter("other");
+            guard.leave();
+            other_ok = true;
+        })
+        .join();
     CHECK(other_ok);
 }
 

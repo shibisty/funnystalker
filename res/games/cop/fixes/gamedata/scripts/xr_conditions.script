@@ -194,6 +194,7 @@ end
 
 function npc_in_zone(actor, npc, p)
 	local zone = db.zone_by_name[p[1]]
+	local npc_obj
 
 	if type(npc.id) ~= "function" then
 		npc_obj = db.storage[npc.id] and db.storage[npc.id].object
@@ -1029,6 +1030,7 @@ function squad_exist(actor, npc, p)
 end
 
 function is_squad_commander(actor, npc)
+	local npc_id
 	if (type(npc.id) == "number") then
 		npc_id = npc.id
 	else
@@ -1041,7 +1043,7 @@ end
 function squad_npc_count_ge(actor, npc, p)
 	local story_id = p[1]
 	if story_id == nil then
-		abort("Wrong parameter squad_id[%s] in 'squad_npc_count_ge' function", tostring(squad_id))
+		abort("Wrong parameter squad_id[%s] in 'squad_npc_count_ge' function", tostring(story_id))
 	end
 	local squad = get_story_squad(story_id)
 

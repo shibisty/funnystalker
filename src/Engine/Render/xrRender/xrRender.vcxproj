@@ -540,7 +540,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="dg\packages.config" />
+    <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup Condition="'$(Platform)'=='x64'">
     <!-- net443: библиотека DLSS - рядом с модулем (NGX ищет её там, dg_dlss.cpp) -->

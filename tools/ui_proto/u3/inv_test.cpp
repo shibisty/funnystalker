@@ -43,7 +43,7 @@ int main() {
   std::this_thread::sleep_for(std::chrono::milliseconds(120)); frames(2);
   CHECK(items().size() == 2);
   g_actor_json.replace(g_actor_json.find("1500"), 4, "1700"); std::this_thread::sleep_for(std::chrono::milliseconds(120)); frames(2);
-  doc->QuerySelectorAll(spans, ".stat"); 
+  doc->QuerySelectorAll(spans, ".stat");
   Rml::ElementList st; doc->QuerySelectorAll(st, ".stat"); std::printf("money stat: %s\n", st[3]->GetInnerRML().c_str());
   CHECK(st[3]->GetInnerRML().find("1700") != std::string::npos);
   Rml::ElementList stt; doc->QuerySelectorAll(stt, ".status"); std::printf("status: %s\n", stt[0]->GetInnerRML().c_str());

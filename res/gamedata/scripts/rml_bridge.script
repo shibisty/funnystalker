@@ -11,8 +11,13 @@ local function enabled()
 	return c and c:get_integer("ui_rml_lua") ~= 0
 end
 
+local function db_actor_get()
+	return db.actor
+end
+
 local function log_line(text)
-	if log1 ~= nil then log1(text) else log(text) end
+	local f = rawget(_G, "log1")
+	if f ~= nil then f(text) else log(text) end
 end
 
 -- ---------------------------------------------------------------- сон (ui_sleep_dialog)
@@ -29,10 +34,11 @@ end
 -- кнопка «Спать»: то же, что sleep_dialog:OnButtonSleep, часы - из окна
 function sleep_go(hours)
 	sleep_hours = math.max(1, math.min(24, tonumber(hours) or 1))
-	xr_effects.disable_ui(db.actor, nil)
+	local actor = db_actor_get()
+	xr_effects.disable_ui(actor, nil)
 	level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "rml_bridge.dream_callback")
 	level.add_pp_effector("sleep_fade.ppe", 11, false)
-	db.actor:give_info_portion("actor_is_sleeping")
+	actor:give_info_portion("actor_is_sleeping")
 	_G.mus_vol = get_console():get_float("snd_volume_music")
 	_G.amb_vol = get_console():get_float("snd_volume_eff")
 	get_console():execute("snd_volume_music 0")
@@ -42,7 +48,7 @@ end
 
 -- «Отмена», Esc, «ОК» у предупреждения (кровотечение/радиация)
 function sleep_cancel()
-	db.actor:give_info_portion("tutorial_sleep")
+	db_actor_get():give_info_portion("tutorial_sleep")
 	disable_info("sleep_active")
 end
 
@@ -55,7 +61,7 @@ function dream_callback()
 		level.stop_weather_fx()
 		level_weathers.get_weather_manager():forced_weather_change()
 	end
-	db.actor.power = 1
+	db_actor_get().power = 1
 	log_line("~ rml_bridge: sleep, time forwarded on " .. tostring(sleep_hours))
 end
 

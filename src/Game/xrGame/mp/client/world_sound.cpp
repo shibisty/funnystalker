@@ -5,9 +5,9 @@
 #include "mp/diag/diag.h"
 #include "mp/protocol/world_sound.h"
 
+#include "Core/xrCore/Animation/Bone.hpp"
 #include "Engine/xrEngine/api/render/Kinematics.h"
 #include "level/Level.h"
-#include "Core/xrCore/Animation/Bone.hpp"
 
 namespace mp::client::world_sound
 {

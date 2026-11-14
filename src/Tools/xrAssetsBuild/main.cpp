@@ -55,11 +55,55 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <chrono>
 #include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
 using namespace xray::assets;
+
+// net1359 (C0 xrCompute): время этапов сборки - для таблицы кандидатов на вынос вычислений. Печатается при выходе.
+namespace stage_log
+{
+using clock = std::chrono::steady_clock;
+struct Entry
+{
+    std::string name;
+    double sec;
+};
+inline std::vector<Entry>& entries()
+{
+    static std::vector<Entry> e;
+    return e;
+}
+inline clock::time_point& last()
+{
+    static clock::time_point t = clock::now();
+    return t;
+}
+inline void reset() { last() = clock::now(); }
+inline void lap(const std::string& name)
+{
+    const auto n = clock::now();
+    entries().push_back({ name, std::chrono::duration<double>(n - last()).count() });
+    last() = n;
+}
+struct Printer
+{
+    ~Printer()
+    {
+        if (entries().empty())
+            return;
+        double total = 0;
+        for (const Entry& e : entries())
+            total += e.sec;
+        std::printf("\n* stage times (net1359), total %.1f s\n", total);
+        for (const Entry& e : entries())
+            std::printf("    %8.2f s  %5.1f%%  %s\n", e.sec, total > 0 ? 100.0 * e.sec / total : 0.0, e.name.c_str());
+    }
+};
+inline Printer printer;
+} // namespace stage_log
 
 namespace
 {
@@ -560,6 +604,7 @@ bool vg_bake_one(const fs::path& dir, float edge_m, float relief_min_m, const fs
 bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_side, bool dry, bool report)
 {
     const std::string name = dir.filename().string();
+    stage_log::reset();
     std::vector<u8> level_bytes, geom_bytes, geomx_bytes;
     if (!read_file(dir / "level", level_bytes) || !read_file(dir / "level.geom", geom_bytes))
     {
@@ -567,6 +612,7 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
         return false;
     }
     const bool has_fast = read_file(dir / "level.geomx", geomx_bytes);
+    stage_log::lap("[" + name + "] read level, level.geom, level.geomx");
 
     std::string error;
     Level level;
@@ -580,8 +626,10 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
     }
 
     BuildStats st;
+    stage_log::lap("[" + name + "] parse level and geometry");
     LevelB3 b3 = build_level_b3(level, geom, has_fast ? &geomx : nullptr, level_bytes.size(), geom_bytes.size(),
         geomx_bytes.size(), options, st);
+    stage_log::lap("[" + name + "] build_level_b3 (proxy, clusters, LODs)");
     std::printf("* %s: %u visuals, proxy for %u (failed %u): %llu -> %llu tris (%.1f%%), max error %.3f m, %.2f s\n",
         name.c_str(), st.visuals, st.proxied, st.failed, (unsigned long long)st.tris,
         (unsigned long long)st.proxy_tris, percent(st.proxy_tris, st.tris), st.max_error, st.seconds);
@@ -624,6 +672,7 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
     MaterialStats ms;
     build_level_materials(level, textures_for_level(dir), file_reader(dir.parent_path().parent_path() / "textures"),
         file_reader(dir), max_side, b3, ms);
+    stage_log::lap("[" + name + "] materials and texture sampling");
     static const char* classes[] = { "opaque", "aref", "foliage", "blend", "emissive", "terrain", "water", "decal",
         "glow", "lightplane", "lod", "other" };
     std::string by;
@@ -640,6 +689,7 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
         std::vector<u8> preview;
         b3.heightmap = build_level_heightmap(level, geom, file_reader(dir.parent_path().parent_path() / "textures"),
             file_reader(dir), 4.f, hs, report ? &preview : nullptr);
+        stage_log::lap("[" + name + "] heightmap");
         if (!b3.heightmap.empty())
         {
             std::printf("    heightmap: %u x %u cells of %.0f m (%.0f x %.0f m), ground %.1f%%, height %.1f .. %.1f m, %u terrain tris, color %s\n",
@@ -661,6 +711,7 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
 
     // Проверка: то, что записали, читается и сходится с уровнем.
     const std::vector<u8> bytes = write_level_b3(b3);
+    stage_log::lap("[" + name + "] write_level_b3 (serialize)");
     LevelB3 back;
     if (!read_level_b3({ bytes.data(), bytes.size() }, back, error))
     {
@@ -672,6 +723,7 @@ bool build_one(const fs::path& dir, const BuildOptions& options, unsigned max_si
         std::printf("! %s: verify: %s\n", name.c_str(), bad.c_str());
         return false;
     }
+    stage_log::lap("[" + name + "] read-back and verify");
     if (report && !back.trees.empty()) // net390
     {
         const std::vector<TreeMaskRow> rows = tree_masks(level, geom, back,
@@ -1548,7 +1600,11 @@ int main(int argc, char** argv)
         std::sort(dirs.begin(), dirs.end());
         int bad = 0;
         for (const fs::path& d : dirs)
+        {
+            stage_log::reset();
             bad += vg_bake_one(d, (vg_edge_cm > 0.f ? vg_edge_cm : vg_bake_cm) / 100.f, vg_min_cm / 100.f, vg_obj, vg_edge_cm > 0.f, vg_out, vg_no_dag) ? 0 : 1;
+            stage_log::lap("level.vg bake and write [" + d.filename().string() + "]");
+        }
         return bad ? 1 : 0;
     }
     if (vg0_edge_cm > 0.f) // net1078
@@ -1564,7 +1620,10 @@ int main(int argc, char** argv)
     if (!textures_gamedata.empty())
     {
         std::printf("xrAssetsBuild: textures.b3, mip <= %u\n", texture_options.max_side);
-        if (!build_textures(textures_gamedata, texture_options, dry, report))
+        stage_log::reset();
+        const bool textures_ok = build_textures(textures_gamedata, texture_options, dry, report);
+        stage_log::lap("textures.b3 (build_textures)");
+        if (!textures_ok)
             return 1;
         if (dirs.empty() && meshes_gamedata.empty())
             return 0;
@@ -1572,7 +1631,10 @@ int main(int argc, char** argv)
     if (!meshes_gamedata.empty()) // net392
     {
         std::printf("xrAssetsBuild: meshes.b3, shadow tolerance %.0f%%\n", 100.f * mesh_options.shadow_tolerance);
-        if (!build_meshes(meshes_gamedata, mesh_options, dry, report))
+        stage_log::reset();
+        const bool meshes_ok = build_meshes(meshes_gamedata, mesh_options, dry, report);
+        stage_log::lap("meshes.b3 (build_meshes)");
+        if (!meshes_ok)
             return 1;
         if (dirs.empty())
             return 0;

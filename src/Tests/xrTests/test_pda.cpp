@@ -3,8 +3,8 @@
 #ifdef _MSC_VER
 #    pragma warning(push, 2)
 #endif
-#include "tests.h"
 #include "Core/xrCore/net_utils.h"
+#include "tests.h"
 #ifdef _MSC_VER
 #    pragma warning(pop)
 #endif
