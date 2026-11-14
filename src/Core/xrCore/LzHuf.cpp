@@ -174,7 +174,7 @@ public:
         }
     }
 };
-static LZfs fs;
+static LZfs g_lz_fs;
 //************************** Internal FS
 IC void InitTree(void) /* initialize trees */
 {
@@ -485,7 +485,7 @@ void EncodeChar(unsigned c)
         j++;
         k = prnt[k];
     } while (k != R);
-    fs.PutCode(j, i);
+    g_lz_fs.PutCode(j, i);
     update(c);
 }
 
@@ -495,10 +495,10 @@ void EncodePosition(unsigned c)
 
     /* output upper 6 bits by table lookup */
     i = c >> 6;
-    fs.PutCode(p_len[i], (unsigned)p_code[i] << 8);
+    g_lz_fs.PutCode(p_len[i], (unsigned)p_code[i] << 8);
 
     /* output lower 6 bits verbatim */
-    fs.PutCode(6, (c & 0x3f) << 10);
+    g_lz_fs.PutCode(6, (c & 0x3f) << 10);
 }
 
 int DecodeChar(void)
@@ -512,7 +512,7 @@ int DecodeChar(void)
     /* the bigger (son[]+1} if 1 */
     while (c < T)
     {
-        c += fs.GetBit();
+        c += g_lz_fs.GetBit();
         c = son[c];
     }
     c -= T;
@@ -525,7 +525,7 @@ int DecodePosition(void)
     unsigned i, j, c;
 
     /* recover upper 6 bits from table */
-    i = fs.GetByte();
+    i = g_lz_fs.GetByte();
     c = (unsigned)d_code[i] << 6;
     j = d_len[i];
 
@@ -533,7 +533,7 @@ int DecodePosition(void)
     j -= 2;
     while (j--)
     {
-        i = (i << 1) + fs.GetBit();
+        i = (i << 1) + g_lz_fs.GetBit();
     }
     return (int)(c | (i & 0x3f));
 }
@@ -543,12 +543,12 @@ void Encode(void) /* compression */
 {
     int i, c, r, s, last_match_length;
 
-    textsize = fs.InputSize();
-    fs.Init_Output(textsize);
-    fs._putb((textsize & 0xff));
-    fs._putb((textsize & 0xff00) >> 8);
-    fs._putb((textsize & 0xff0000L) >> 16);
-    fs._putb((textsize & 0xff000000L) >> 24);
+    textsize = g_lz_fs.InputSize();
+    g_lz_fs.Init_Output(textsize);
+    g_lz_fs._putb((textsize & 0xff));
+    g_lz_fs._putb((textsize & 0xff00) >> 8);
+    g_lz_fs._putb((textsize & 0xff0000L) >> 16);
+    g_lz_fs._putb((textsize & 0xff000000L) >> 24);
     if (textsize == 0)
         return;
     textsize = 0; /* rewind and re-read */
@@ -559,7 +559,7 @@ void Encode(void) /* compression */
     for (i = s; i < r; i++)
         text_buf[i] = 0x20;
     int len = 0;
-    while (len < F && (c = fs._getb()) != EOF)
+    while (len < F && (c = g_lz_fs._getb()) != EOF)
     {
         text_buf[r + len] = (unsigned char)c;
         len++;
@@ -584,7 +584,7 @@ void Encode(void) /* compression */
             EncodePosition(match_position);
         }
         last_match_length = match_length;
-        for (i = 0; i < last_match_length && (c = fs._getb()) != EOF; i++)
+        for (i = 0; i < last_match_length && (c = g_lz_fs._getb()) != EOF; i++)
         {
             DeleteNode(s);
             text_buf[s] = (unsigned char)c;
@@ -604,7 +604,7 @@ void Encode(void) /* compression */
                 InsertNode(r);
         }
     } while (len > 0);
-    fs.PutFlush();
+    g_lz_fs.PutFlush();
 }
 
 bool Decode(int total_size) /* recover */
@@ -612,16 +612,16 @@ bool Decode(int total_size) /* recover */
     int i, j, k, r, c;
     unsigned int count;
 
-    textsize = (fs._getb());
-    textsize |= (fs._getb() << 8);
-    textsize |= (fs._getb() << 16);
-    textsize |= (fs._getb() << 24);
+    textsize = (g_lz_fs._getb());
+    textsize |= (g_lz_fs._getb() << 8);
+    textsize |= (g_lz_fs._getb() << 16);
+    textsize |= (g_lz_fs._getb() << 24);
     if (textsize == 0)
         return false;
     if (total_size != -1 && static_cast<int>(textsize) > total_size)
         return false;
 
-    fs.Init_Output(textsize);
+    g_lz_fs.Init_Output(textsize);
 
     StartHuff();
     for (i = 0; i < N - F; i++)
@@ -632,7 +632,7 @@ bool Decode(int total_size) /* recover */
         c = DecodeChar();
         if (c < 256)
         {
-            fs._putb(c);
+            g_lz_fs._putb(c);
             text_buf[r++] = (unsigned char)c;
             r &= (N - 1);
             count++;
@@ -644,7 +644,7 @@ bool Decode(int total_size) /* recover */
             for (k = 0; k < j; k++)
             {
                 c = text_buf[(i + k) & (N - 1)];
-                fs._putb(c);
+                g_lz_fs._putb(c);
                 text_buf[r++] = (unsigned char)c;
                 r &= (N - 1);
                 count++;
@@ -658,37 +658,37 @@ bool Decode(int total_size) /* recover */
 size_t _writeLZ(int hf, void* d, size_t size)
 {
     u8* start = (u8*)d;
-    fs.Init_Input(start, start + size);
+    g_lz_fs.Init_Input(start, start + size);
 
     // Actual compression
     Encode();
     // Flush cache
-    size_t size_out = fs.OutSize();
+    size_t size_out = g_lz_fs.OutSize();
     if (size_out)
-        _write(hf, fs.OutPointer(), size_out);
-    fs.OutRelease();
+        _write(hf, g_lz_fs.OutPointer(), size_out);
+    g_lz_fs.OutRelease();
     return size_out;
 }
 
 void _compressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz)
 {
     u8* start = (u8*)src;
-    fs.Init_Input(start, start + src_sz);
+    g_lz_fs.Init_Input(start, start + src_sz);
     Encode();
-    *dest = fs.OutPointer();
-    *dest_sz = fs.OutSize();
+    *dest = g_lz_fs.OutPointer();
+    *dest_sz = g_lz_fs.OutSize();
 }
 
 bool _decompressLZ(u8** dest, size_t* dest_sz, void* src, size_t src_sz, size_t total_size /*= -1*/)
 {
     u8* start = (u8*)src;
-    fs.Init_Input(start, start + src_sz);
+    g_lz_fs.Init_Input(start, start + src_sz);
 
     if (!Decode(total_size))
         return false;
 
-    *dest = fs.OutPointer();
-    *dest_sz = fs.OutSize();
+    *dest = g_lz_fs.OutPointer();
+    *dest_sz = g_lz_fs.OutSize();
     return true;
 }
 
@@ -698,15 +698,15 @@ size_t _readLZ(int hf, void*& d, size_t size)
     u8* data = (u8*)xr_malloc(size);
     _read(hf, data, size);
 
-    fs.Init_Input(data, data + size);
+    g_lz_fs.Init_Input(data, data + size);
 
     // Actual compression
     Decode(-1);
 
     // Flush cache
     xr_free(data);
-    d = fs.OutPointer();
-    return fs.OutSize();
+    d = g_lz_fs.OutPointer();
+    return g_lz_fs.OutSize();
 }
 
 #undef N
