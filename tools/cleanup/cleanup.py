@@ -80,7 +80,7 @@ class Plan:
         with io.open(path, 'w', encoding='utf-8') as f:
             for cat in sorted(self.items):
                 for p, s, d in self.items[cat]:
-                    f.write('%s\t%s\t%d\n' % (cat, os.path.relpath(p, ROOT), s))
+                    f.write('%s    %s    %d\n' % (cat, os.path.relpath(p, ROOT), s))
 
     def apply(self):
         done = failed = 0
