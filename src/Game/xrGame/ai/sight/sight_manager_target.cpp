@@ -49,7 +49,7 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
         return (true);
     }
 
-    
+
     if (Player() == object)
     {
         ::aim_target("bip01_head", aim_target, object);
