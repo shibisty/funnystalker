@@ -1355,6 +1355,8 @@ public:
     }
 };
 
+#endif // DEBUG (net1362: bp_info нужен и в Release)
+
 // net1228/1229 (G2): компоненты объектов. `bp_info` - все онлайн-объекты с компонентами (до 40),
 // `bp_info <имя или секция>` - совпадения по имени объекта или по секции (до 40), с компонентами
 class CCC_BlueprintInfo : public IConsole_Command
@@ -1417,6 +1419,8 @@ public:
             *key ? "]" : "");
     }
 };
+
+#ifdef DEBUG
 
 class CCC_ShowMonsterInfo : public IConsole_Command
 {
