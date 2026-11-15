@@ -1,8 +1,9 @@
 // NET_Packet - основа всех сообщений модели 17a. Здесь закрепляется то, на
 // что опирается будущий кодек (R1): порядок и ширина полей, строки, конец
 // пакета. Пакет - 16 КБ, поэтому в куче.
-#include "Core/xrCore/net_utils.h"
 #include "tests.h"
+
+#include "Core/xrCore/net_utils.h"
 
 #include <memory>
 

@@ -1,6 +1,7 @@
 // net1074 (RL1): политика права SDK (xrNetServer/NET_Rights.h).
-#include "Core/xrCore/net/NET_Rights.h"
 #include "tests.h"
+
+#include "Core/xrCore/net/NET_Rights.h"
 
 using netrights::decide_sdk_grant;
 using netrights::granted;
