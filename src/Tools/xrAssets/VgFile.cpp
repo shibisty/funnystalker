@@ -334,6 +334,38 @@ bool vg_add_visual(LevelVg& out, const BakedVisual& baked_in, u32 position_offse
     return true;
 }
 
+bool vg_append_local(LevelVg& out, const LevelVg& local)
+{
+    if (local.visuals.size() != 1)
+        return false;
+    if (out.vertices.size() + local.vertices.size() > 0xFFFFFFFFull)
+        return false; // чанк u32
+    const u32 vertex_bytes = u32(out.vertices.size());
+    const u32 first_index = u32(out.indices.size());
+    const u32 first_cluster = u32(out.clusters.size());
+    const u32 cluster_vertex_base = u32(out.cluster_vertices.size());
+    const u32 cluster_triangle_base = u32(out.cluster_triangles.size());
+    const u32 visual_index = u32(out.visuals.size());
+    out.vertices.insert(out.vertices.end(), local.vertices.begin(), local.vertices.end());
+    out.indices.insert(out.indices.end(), local.indices.begin(), local.indices.end());
+    out.cluster_vertices.insert(out.cluster_vertices.end(), local.cluster_vertices.begin(), local.cluster_vertices.end());
+    out.cluster_triangles.insert(out.cluster_triangles.end(), local.cluster_triangles.begin(), local.cluster_triangles.end());
+    out.dag.insert(out.dag.end(), local.dag.begin(), local.dag.end());
+    for (B3Cluster c : local.clusters)
+    {
+        c.vertex_offset += cluster_vertex_base;
+        c.triangle_offset += cluster_triangle_base;
+        c.visual = visual_index;
+        out.clusters.push_back(c);
+    }
+    VgVisual rec = local.visuals[0];
+    rec.vertex_offset += vertex_bytes;
+    rec.first_index += first_index;
+    rec.first_cluster += first_cluster;
+    out.visuals.push_back(rec);
+    return true;
+}
+
 std::vector<u8> write_level_vg(const LevelVg& vg)
 {
     std::vector<u8> out, body;

@@ -21,6 +21,7 @@ add_executable(xrTests
     test_world.cpp # net370: модель мира
     test_fire.cpp # net411: модель горения (F7)
     test_noise.cpp # net547: процедурный шум (3.13)
+    test_compute.cpp # net1366 (C1): xrCompute, ЦП-эталон
     test_celestial.cpp # net551: солнце и луна
     test_render_logic.cpp # net420: логика рендера без устройства (RT1)
     test_assets.cpp # net378: конвейер ресурсов (прокси статики)

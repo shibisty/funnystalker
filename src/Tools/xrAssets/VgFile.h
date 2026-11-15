@@ -22,6 +22,11 @@ struct LevelVg
 // position_offset - смещение позиции в вершине. false - в сетке нет индексов или индекс за вершинами.
 bool vg_add_visual(LevelVg& out, const BakedVisual& baked, u32 position_offset, const VgVisual& proto, bool dag = true);
 
+// net1367 (C1, xrCompute): запись, собранная vg_add_visual в ПУСТОМ LevelVg (параллельно, по одной на поток), дописывается в
+// общий строго по порядку: смещения пулов сдвигаются, содержимое то же, что при последовательном vg_add_visual.
+// false - в local нет ровно одной записи или переполнен чанк вершин u32 (как в vg_add_visual).
+bool vg_append_local(LevelVg& out, const LevelVg& local);
+
 std::vector<u8> write_level_vg(const LevelVg& vg);
 // Потоковая запись без копии всего файла в памяти (уровни по сотням МБ). false - не открылся / не записался.
 bool write_level_vg_file(const LevelVg& vg, const char* path);

@@ -8,6 +8,7 @@
 
 #include "Core/xrCore/common/Common.hpp"
 #include "Core/xrCore/xrCore.h"
+#include "Core/xrCore/frame_census.h" // net1364: замер RmlUi
 
 #include "html_ui.h" // net990: был xrUI/xrUI.h
 #include "js_bind.h" // net966 (U3)
@@ -638,8 +639,14 @@ void Frame(int width, int height)
         ctx->SetDimensions({width, height});
     // масштаб под разрешение вместо пар *_16.xml: 1 dp = 1 пиксель при высоте 1080
     ctx->SetDensityIndependentPixelRatio(std::clamp(float(height) / 1080.f, 0.5f, 4.f));
-    js::frame(); // net966: таймеры, requestAnimationFrame, задания Promise
-    ctx->Update();
+    {
+        frame_census::Scope z("rml", "js_frame"); // net1364
+        js::frame(); // net966: таймеры, requestAnimationFrame, задания Promise
+    }
+    {
+        frame_census::Scope z("rml", "ctx_update"); // net1364: стили и раскладка RmlUi
+        ctx->Update();
+    }
     js::after_update();
     // net968: свой курсор - виден, пока интерфейс забирает ввод
     if (!s.cursor)
@@ -667,7 +674,10 @@ void Frame(int width, int height)
         return; // нечего рисовать - рендер не трогаем
     IRmlRender* r = s.render.render();
     r->BeginFrame(width, height);
-    ctx->Render();
+    {
+        frame_census::Scope z("rml", "ctx_render"); // net1364: обход дерева и вызовы рендера (команды DG)
+        ctx->Render();
+    }
     r->EndFrame();
     ++s.frames;
 }

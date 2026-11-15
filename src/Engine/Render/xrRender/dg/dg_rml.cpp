@@ -6,6 +6,7 @@
 // Без предкомпилированного заголовка - как dg_diligent.cpp.
 #include "Core/xrCore/common/Common.hpp"
 #include "Core/xrCore/xrCore.h"
+#include "Core/xrCore/frame_census.h" // net1364: замер RmlUi
 
 #include <d3d11.h>
 
@@ -26,6 +27,8 @@ namespace xray::render::dg
 namespace
 {
 using namespace Diligent;
+
+constexpr Uint64 kRingVB = 4u << 20, kRingIB = 2u << 20;
 
 constexpr const char* kRmlVS = R"(
 cbuffer RmlConstants
@@ -76,10 +79,12 @@ float4 main(PS_INPUT i) : SV_Target
 }
 )";
 
+// net1365: сетка - копия в памяти; на GPU уходит при рисовании через общее кольцо динамических буферов
+// (CreateBuffer на сетку стоил ~1.3 мс - до 6 мс/кадр на HUD, замер geom_create)
 struct Geometry
 {
-    RefCntAutoPtr<IBuffer> vb, ib;
-    Uint32 indices{};
+    xr_vector<u8> vtx;
+    xr_vector<u32> idx;
 };
 
 struct Texture
@@ -96,6 +101,9 @@ struct Rml
     RefCntAutoPtr<IShaderResourceBinding> srb;
     IShaderResourceVariable* tex_var{};
     RefCntAutoPtr<IBuffer> cb;
+    RefCntAutoPtr<IBuffer> ring_vb, ring_ib;
+    Uint64 vb_pos{}, ib_pos{};
+    bool vb_fresh{}, ib_fresh{}; // первый Map кадра - DISCARD
     Texture white; // для сеток без текстуры
     std::unordered_set<Geometry*> geometries;
     std::unordered_set<Texture*> textures;
@@ -224,6 +232,21 @@ bool rml_create_objects()
     cbd.BindFlags = Diligent::BIND_UNIFORM_BUFFER;
     cbd.CPUAccessFlags = CPU_ACCESS_WRITE;
     dev->CreateBuffer(cbd, nullptr, &g_rml.cb);
+    {
+        BufferDesc rb;
+        rb.Name = "dg rml ring vb";
+        rb.Usage = USAGE_DYNAMIC;
+        rb.BindFlags = Diligent::BIND_VERTEX_BUFFER;
+        rb.CPUAccessFlags = CPU_ACCESS_WRITE;
+        rb.Size = kRingVB;
+        dev->CreateBuffer(rb, nullptr, &g_rml.ring_vb);
+        rb.Name = "dg rml ring ib";
+        rb.BindFlags = Diligent::BIND_INDEX_BUFFER;
+        rb.Size = kRingIB;
+        dev->CreateBuffer(rb, nullptr, &g_rml.ring_ib);
+        if (!g_rml.ring_vb || !g_rml.ring_ib)
+            return false;
+    }
     if (!g_rml.cb)
         return false;
     if (IShaderResourceVariable* v = g_rml.pso->GetStaticVariableByName(SHADER_TYPE_VERTEX, "RmlConstants"))
@@ -271,6 +294,30 @@ void update_constants(IDeviceContext* ctx, float tx, float ty, bool premultiplie
     ctx->UnmapBuffer(g_rml.cb, MAP_WRITE);
 }
 
+// копирует данные в кольцо; возвращает смещение или ~0
+Uint64 ring_put(IDeviceContext* ctx, IBuffer* buf, Uint64 cap, Uint64& pos, bool& fresh, const void* data, Uint64 size)
+{
+    if (size > cap)
+        return ~Uint64(0);
+    pos = (pos + 15) & ~Uint64(15);
+    MAP_FLAGS fl = MAP_FLAG_NO_OVERWRITE;
+    if (fresh || pos + size > cap)
+    {
+        fl = MAP_FLAG_DISCARD;
+        pos = 0;
+        fresh = false;
+    }
+    void* p = nullptr;
+    ctx->MapBuffer(buf, MAP_WRITE, fl, p);
+    if (!p)
+        return ~Uint64(0);
+    std::memcpy(static_cast<u8*>(p) + pos, data, size);
+    ctx->UnmapBuffer(buf, MAP_WRITE);
+    Uint64 at = pos;
+    pos += size;
+    return at;
+}
+
 void full_scissor(IDeviceContext* ctx)
 {
     Rect r{0, 0, Int32(g_rml.w), Int32(g_rml.h)};
@@ -303,28 +350,12 @@ void rml_shutdown()
 
 u64 rml_geometry(const void* vertices, u32 vertex_count, const int* indices, u32 index_count)
 {
-    IRenderDevice* dev = diligent_device();
-    if (!g_rml.on || !dev || !vertex_count || !index_count)
+    if (!g_rml.on || !vertex_count || !index_count)
         return 0;
+    frame_census::Scope zgeom("rml", "geom_create"); // net1364/1365: теперь только копия в памяти
     Geometry* g = new Geometry;
-    BufferDesc bd;
-    bd.Usage = USAGE_IMMUTABLE;
-    bd.Name = "dg rml vertices";
-    bd.BindFlags = Diligent::BIND_VERTEX_BUFFER;
-    bd.Size = Uint64(vertex_count) * 20;
-    BufferData vd{vertices, bd.Size};
-    dev->CreateBuffer(bd, &vd, &g->vb);
-    bd.Name = "dg rml indices";
-    bd.BindFlags = Diligent::BIND_INDEX_BUFFER;
-    bd.Size = Uint64(index_count) * 4;
-    BufferData id{indices, bd.Size};
-    dev->CreateBuffer(bd, &id, &g->ib);
-    if (!g->vb || !g->ib)
-    {
-        delete g;
-        return 0;
-    }
-    g->indices = index_count;
+    g->vtx.assign(static_cast<const u8*>(vertices), static_cast<const u8*>(vertices) + size_t(vertex_count) * 20);
+    g->idx.assign(reinterpret_cast<const u32*>(indices), reinterpret_cast<const u32*>(indices) + index_count);
     g_rml.geometries.insert(g);
     return reinterpret_cast<u64>(g);
 }
@@ -387,6 +418,7 @@ void rml_release_texture(u64 texture)
 
 void rml_begin(int width, int height)
 {
+    frame_census::Scope zbegin("rml", "begin"); // net1364
     IDeviceContext* ctx = diligent_context();
     g_rml.frame = g_rml.on && ctx && width > 0 && height > 0;
     if (!g_rml.frame)
@@ -402,6 +434,7 @@ void rml_begin(int width, int height)
     g_rml.proj[13] = 1.f;
     g_rml.proj[15] = 1.f;
     g_rml.has_xform = false;
+    g_rml.vb_fresh = g_rml.ib_fresh = true;
 
     // движок ставил состояние D3D11 напрямую - кэш Diligent забыть
     RefCntAutoPtr<IDeviceContextD3D11> d11(ctx, IID_DeviceContextD3D11);
@@ -448,23 +481,37 @@ void rml_draw(u64 geometry, float tx, float ty, u64 texture)
     Texture* t = reinterpret_cast<Texture*>(texture);
     if (!t || !g_rml.textures.count(t))
         t = &g_rml.white;
-    update_constants(ctx, tx, ty, t->premultiplied);
-    IBuffer* vbs[] = {g->vb};
-    const Uint64 offs[] = {0};
-    (state_foreign(), ctx)->SetVertexBuffers(0, 1, vbs, offs, rml_tm(), SET_VERTEX_BUFFERS_FLAG_RESET);
-    (state_foreign(), ctx)->SetIndexBuffer(g->ib, 0, rml_tm());
-    g_rml.tex_var->Set(t->view, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
-    (state_foreign(), ctx)->CommitShaderResources(g_rml.srb, rml_tm());
+    {
+        frame_census::Scope z("rml", "draw_cb"); // net1364: константы (Map DISCARD)
+        update_constants(ctx, tx, ty, t->premultiplied);
+    }
+    {
+        frame_census::Scope z("rml", "draw_state"); // net1364: буферы, текстура, SRB
+        const Uint64 vo = ring_put(ctx, g_rml.ring_vb, kRingVB, g_rml.vb_pos, g_rml.vb_fresh, g->vtx.data(), g->vtx.size());
+        const Uint64 io = ring_put(ctx, g_rml.ring_ib, kRingIB, g_rml.ib_pos, g_rml.ib_fresh, g->idx.data(), g->idx.size() * 4);
+        if (vo == ~Uint64(0) || io == ~Uint64(0))
+            return;
+        IBuffer* vbs[] = {g_rml.ring_vb};
+        const Uint64 offs[] = {vo};
+        (state_foreign(), ctx)->SetVertexBuffers(0, 1, vbs, offs, rml_tm(), SET_VERTEX_BUFFERS_FLAG_RESET);
+        (state_foreign(), ctx)->SetIndexBuffer(g_rml.ring_ib, io, rml_tm());
+        g_rml.tex_var->Set(t->view, SET_SHADER_RESOURCE_FLAG_ALLOW_OVERWRITE);
+        (state_foreign(), ctx)->CommitShaderResources(g_rml.srb, rml_tm());
+    }
     DrawIndexedAttribs a;
-    a.NumIndices = g->indices;
+    a.NumIndices = Uint32(g->idx.size());
     a.IndexType = VT_UINT32;
     a.Flags = DRAW_FLAG_NONE;
-    ctx->DrawIndexed(a);
+    {
+        frame_census::Scope z("rml", "draw_call"); // net1364: DrawIndexed
+        ctx->DrawIndexed(a);
+    }
     ++g_rml.draws;
 }
 
 void rml_end()
 {
+    frame_census::Scope zend("rml", "end"); // net1364
     IDeviceContext* ctx = diligent_context();
     if (g_rml.frame && ctx)
     {

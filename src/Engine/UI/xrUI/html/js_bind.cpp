@@ -16,6 +16,7 @@
 
 #include "Core/xrCore/common/Common.hpp"
 #include "Core/xrCore/xrCore.h"
+#include "Core/xrCore/frame_census.h" // net1364: замер RmlUi (после xrCore.h - нужен XRCORE_API)
 
 #include "js_bind.h"
 #include "html_ui.h" // net990
@@ -1099,13 +1100,18 @@ void game_poll()
         if (!m.watched || !m.builder || now < m.next)
             continue;
         m.next = now + GAME_POLL_S;
-        const char* json = m.builder();
+        const char* json = nullptr;
+        {
+            frame_census::Scope z("rml", "poll_build"); // net1364: сборка снимка модели игры (JSON)
+            json = m.builder();
+        }
         if (!json)
             continue;
         const u64 h = fnv1a(json);
         if (h == m.hash)
             continue;
         m.hash = h;
+        frame_census::Scope zapply("rml", "poll_apply"); // net1364: __gameUpdate (JS и обновление модели), n/с = сколько раз снимок менялся
         JSValue global = JS_GetGlobalObject(g_ctx);
         JSValue fn = JS_GetPropertyStr(g_ctx, global, "__gameUpdate");
         JSValue args[2] = {JS_NewString(g_ctx, name.c_str()), JS_NewString(g_ctx, json)};

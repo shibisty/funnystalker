@@ -2331,6 +2331,9 @@ void CRenderTarget::phase_combine()
     }
     // net539: таблица неба - здесь, до установки целей неба/сборки: проход Diligent (InvalidateState) снимает
     // привязанные цели, а кэш движка (RCache) о них «помнит» - перед небом весь кадр шёл мимо целей (чёрный экран)
+    // net1363: до этого `cb_ao` включал облака (dg_sky_dispatch) и ожидание очереди compute - замер C0 показал
+    // cb_ao = pass_gtao (2,2 мс) + pass_clouds (корреляция 1,00); свой шаг, чтобы AO и небо читались отдельно
+    steps.next("cb_sky_dg");
     dg::clouds_wait(); // net1116: облака запущены на очереди compute рано (dg_sky_early) - графика ждёт здесь
     dg_sky_dispatch();
     // net503 (G4.1): трава на GPU - данные уровня и сверка с кэшем ЦП (раз в 2 с, r__detail_gpu)

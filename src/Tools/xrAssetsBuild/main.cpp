@@ -31,6 +31,7 @@
 #include "Tools/xrAssets/LevelB3.h"
 #include "Tools/xrAssets/Displace.h"
 #include "Tools/xrAssets/Bake.h"
+#include "Engine/xrCompute/Compute.hpp" // net1366 (C1)
 #include "Tools/xrAssets/VgFile.h"
 #include "Tools/xrAssets/VgPaged.h" // net1095
 #include "Tools/xrAssets/Proxy.h" // net1078
@@ -395,6 +396,9 @@ bool vg0_one(const fs::path& dir, float edge_m, float relief_min_m)
 }
 
 // net1081 (VG1b): сухой прогон запекания - считает сетку, проверяет, ничего не пишет (кроме -vg_obj).
+// net1366: потоков запекания (0 - по числу ядер; 1 - последовательно, эталон для сверки файла)
+unsigned g_threads = 0;
+
 bool vg_bake_one(const fs::path& dir, float edge_m, float relief_min_m, const fs::path& obj_path, bool write,
     const std::string& out_suffix, bool no_dag)
 {
@@ -426,6 +430,16 @@ bool vg_bake_one(const fs::path& dir, float edge_m, float relief_min_m, const fs
     BakedVisual biggest;
     LevelVg vg;
     u64 over_limit = 0;
+    // net1366 (C1, xrCompute): bake_visual - чистая функция окна (без общего состояния), поэтому окна запекаются кусками
+    // параллельно на ЦП-пути xrCompute, а результат разбирается строго по порядку - файл тот же бит в бит при любом
+    // числе потоков (проверка: -threads 1 против авто, сравнить level.vg_<имя>).
+    struct BakeJob
+    {
+        const Visual* v;
+        GeomWindow w;
+        const VgSlot* slot;
+    };
+    std::vector<BakeJob> bake_jobs;
     for (const Visual& v : level.visuals)
     {
         if (v.type != VT_NORMAL && v.type != VT_PROGRESSIVE)
@@ -436,49 +450,88 @@ bool vg_bake_one(const fs::path& dir, float edge_m, float relief_min_m, const fs
         const VgSlot& slot = mats.slots[v.shader];
         if (slot.cls != B3M_OPAQUE || !slot.opaque_bump)
             continue;
-        const GeomWindow& w = sw.window;
-        BakedVisual bv;
-        ++visuals;
-        if (!bake_visual(geom.vb[w.vb], geom.ib[w.ib], w, slot, bo, bv))
+        bake_jobs.push_back({ &v, sw.window, &slot });
+    }
+    xr::compute::CpuCompute bake_cpu(g_threads);
+    const size_t bake_chunk = std::max<size_t>(16, 8u * bake_cpu.concurrency()); // окон за раз: предел памяти результатов
+    std::vector<BakedVisual> baked(bake_chunk);
+    std::vector<u8> baked_ok(bake_chunk);
+    std::vector<LevelVg> locals(write ? bake_chunk : 0); // net1367: запись vg, собранная в потоке (vg_add_visual в пустой LevelVg)
+    std::vector<u8> local_ok(bake_chunk);
+    double sec_parallel = 0.0, sec_merge = 0.0;
+    const auto now = [] { return std::chrono::steady_clock::now(); };
+    for (size_t base = 0; base < bake_jobs.size(); base += bake_chunk)
+    {
+        const size_t n = std::min(bake_chunk, bake_jobs.size() - base);
+        const auto tp = now();
+        bake_cpu.run(n, 1, [&](size_t b, size_t e) {
+            for (size_t k = b; k < e; ++k)
+            {
+                const BakeJob& j = bake_jobs[base + k];
+                baked_ok[k] = bake_visual(geom.vb[j.w.vb], geom.ib[j.w.ib], j.w, *j.slot, bo, baked[k]) ? 1 : 0;
+                local_ok[k] = 0;
+                if (write && baked_ok[k])
+                {
+                    locals[k] = LevelVg{};
+                    VgVisual proto{};
+                    proto.visual = j.v->index;
+                    proto.vb = j.w.vb;
+                    proto.hash = window_hash(geom.vb[j.w.vb], geom.ib[j.w.ib], j.w);
+                    proto.src_triangles = u32(baked[k].src_tris);
+                    proto.shader = j.v->shader;
+                    proto.type = j.v->type;
+                    local_ok[k] = vg_add_visual(locals[k], baked[k], geom.vb[j.w.vb].position_offset, proto, !no_dag) ? 1 : 0;
+                }
+            }
+        });
+        const auto tm = now();
+        sec_parallel += std::chrono::duration<double>(tm - tp).count();
+        for (size_t k = 0; k < n; ++k)
         {
-            ++bad_idx;
-            continue;
-        }
-        src += bv.src_tris;
-        dense += bv.indices.size() / 3;
-        vertices += bv.vertices.size() / std::max(bv.stride, 1u);
-        for (u32 i : bv.indices)
-            if (u64(i) * bv.stride >= bv.vertices.size())
+            const BakeJob& j = bake_jobs[base + k];
+            const Visual& v = *j.v;
+            const GeomWindow& w = j.w;
+            BakedVisual& bv = baked[k];
+            ++visuals;
+            if (!baked_ok[k])
             {
                 ++bad_idx;
-                break;
+                continue;
             }
-        if (bv.checks.subdivided)
-            ++baked_visuals;
-        sum.subdivided += bv.checks.subdivided;
-        sum.copied += bv.checks.copied;
-        sum.flipped += bv.checks.flipped;
-        sum.non_finite += bv.checks.non_finite;
-        sum.max_area_err = std::max(sum.max_area_err, bv.checks.max_area_err);
-        sum.max_disp = std::max(sum.max_disp, bv.checks.max_disp);
-        if (write)
-        {
-            VgVisual proto{};
-            proto.visual = v.index;
-            proto.vb = w.vb;
-            proto.hash = window_hash(geom.vb[w.vb], geom.ib[w.ib], w);
-            proto.src_triangles = u32(bv.src_tris);
-            proto.shader = v.shader;
-            proto.type = v.type;
-            if (!vg_add_visual(vg, bv, geom.vb[w.vb].position_offset, proto, !no_dag))
-                ++over_limit;
+            src += bv.src_tris;
+            dense += bv.indices.size() / 3;
+            vertices += bv.vertices.size() / std::max(bv.stride, 1u);
+            for (u32 i : bv.indices)
+                if (u64(i) * bv.stride >= bv.vertices.size())
+                {
+                    ++bad_idx;
+                    break;
+                }
+            if (bv.checks.subdivided)
+                ++baked_visuals;
+            sum.subdivided += bv.checks.subdivided;
+            sum.copied += bv.checks.copied;
+            sum.flipped += bv.checks.flipped;
+            sum.non_finite += bv.checks.non_finite;
+            sum.max_area_err = std::max(sum.max_area_err, bv.checks.max_area_err);
+            sum.max_disp = std::max(sum.max_disp, bv.checks.max_disp);
+            if (write)
+            {
+                (void)v;
+                (void)w;
+                if (!local_ok[k] || !vg_append_local(vg, locals[k]))
+                    ++over_limit;
+                locals[k] = LevelVg{};
+            }
+            if (bv.indices.size() > biggest.indices.size() && bv.indices.size() < 3000000)
+                biggest = std::move(bv);
         }
-        if (bv.indices.size() > biggest.indices.size() && bv.indices.size() < 3000000)
-            biggest = std::move(bv);
+        sec_merge += std::chrono::duration<double>(now() - tm).count();
     }
+    std::printf("    bake threads: parallel part %.1f s, ordered merge %.1f s\n", sec_parallel, sec_merge);
     const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("* %s: bake %s, edge %.1f cm, relief >= %.1f mm (%.1f s)\n", name.c_str(), write ? "write" : "dry run", 100.f * edge_m,
-        1000.f * relief_min_m, sec);
+    std::printf("* %s: bake %s, edge %.1f cm, relief >= %.1f mm (%.1f s, %u thread(s))\n", name.c_str(), write ? "write" : "dry run", 100.f * edge_m,
+        1000.f * relief_min_m, sec, bake_cpu.concurrency());
     std::printf("    %llu visuals (%llu split): %llu tris -> %llu tris, %llu vertices, %.1f MB\n",
         (unsigned long long)visuals, (unsigned long long)baked_visuals, (unsigned long long)src,
         (unsigned long long)dense, (unsigned long long)vertices, vg_bytes(dense) / (1024.0 * 1024.0));
@@ -1439,6 +1492,8 @@ int main(int argc, char** argv)
             options.clusters = false;
         else if (a == "-vg0" && i + 1 < argc) // net1078: перепись запекания, длина ребра в см
             vg0_edge_cm = float(std::atof(argv[++i]));
+        else if (a == "-threads" && i + 1 < argc) // net1366: потоков запекания vg
+            g_threads = unsigned(std::max(0, std::atoi(argv[++i])));
         else if (a == "-vg_bake" && i + 1 < argc) // net1081: сухой прогон запекания
             vg_bake_cm = float(std::atof(argv[++i]));
         else if (a == "-vg_edge" && i + 1 < argc) // net1082: запечь и записать level.vg

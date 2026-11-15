@@ -61,6 +61,7 @@
     <ClCompile Include="test_fire.cpp" />
     <!-- net547 (3.13): процедурный шум (xrCore/Math/Noise.hpp, только заголовок) + сверка с HLSL на WARP -->
     <ClCompile Include="test_noise.cpp" />
+    <ClCompile Include="test_compute.cpp" />
     <!-- net551: небесная механика (xrEngine/world/Celestial.h, только заголовок) -->
     <ClCompile Include="test_celestial.cpp" />
     <ClCompile Include="test_render_logic.cpp" />
