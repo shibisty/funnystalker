@@ -7,16 +7,6 @@ namespace gameplay
 {
 namespace
 {
-void field(xr_vector<component_field>& out, pcstr name, bool writable, pcstr fmt, ...)
-{
-    string128 v;
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(v, sizeof(v), fmt, args);
-    va_end(args);
-    out.push_back({shared_str(name), shared_str(v), writable});
-}
-
 } // namespace
 
 float* artefact_component::restore_field(CArtefact& af, pcstr name)
@@ -39,20 +29,20 @@ float* artefact_component::restore_field(CArtefact& af, pcstr name)
 void artefact_component::get_fields(xr_vector<component_field>& out) const
 {
     const CArtefact& a = m_af;
-    field(out, "health_restore_speed", true, "%.5f", a.m_art->restore.health);
-    field(out, "radiation_restore_speed", true, "%.5f", a.m_art->restore.radiation);
-    field(out, "satiety_restore_speed", true, "%.5f", a.m_art->restore.satiety);
-    field(out, "power_restore_speed", true, "%.5f", a.m_art->restore.power);
-    field(out, "bleeding_restore_speed", true, "%.5f", a.m_art->restore.bleeding);
-    field(out, "additional_weight", true, "%.2f", a.m_art->additional_weight);
-    field(out, "rank", false, "%u", u32(a.m_af_rank));
+    add_field(out, "health_restore_speed", true, "%.5f", a.m_art->restore.health);
+    add_field(out, "radiation_restore_speed", true, "%.5f", a.m_art->restore.radiation);
+    add_field(out, "satiety_restore_speed", true, "%.5f", a.m_art->restore.satiety);
+    add_field(out, "power_restore_speed", true, "%.5f", a.m_art->restore.power);
+    add_field(out, "bleeding_restore_speed", true, "%.5f", a.m_art->restore.bleeding);
+    add_field(out, "additional_weight", true, "%.2f", a.m_art->additional_weight);
+    add_field(out, "rank", false, "%u", u32(a.m_af_rank));
     const std::pair<ALife::EHitType, pcstr> hits[] = {{ALife::eHitTypeBurn, "burn_immunity"},
         {ALife::eHitTypeStrike, "strike_immunity"}, {ALife::eHitTypeShock, "shock_immunity"},
         {ALife::eHitTypeWound, "wound_immunity"}, {ALife::eHitTypeRadiation, "radiation_immunity"},
         {ALife::eHitTypeTelepatic, "telepatic_immunity"}, {ALife::eHitTypeChemicalBurn, "chemical_burn_immunity"},
         {ALife::eHitTypeExplosion, "explosion_immunity"}, {ALife::eHitTypeFireWound, "fire_wound_immunity"}};
     for (const auto& [type, key] : hits)
-        field(out, key, false, "%.3f", a.m_ArtefactHitImmunities.GetHitImmunity(type));
+        add_field(out, key, false, "%.3f", a.m_ArtefactHitImmunities.GetHitImmunity(type));
 }
 
 bool artefact_component::set_field(pcstr name, pcstr value)

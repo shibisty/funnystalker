@@ -7,16 +7,6 @@ namespace gameplay
 {
 namespace
 {
-void field(xr_vector<component_field>& out, pcstr name, bool writable, pcstr fmt, ...)
-{
-    string128 v;
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(v, sizeof(v), fmt, args);
-    va_end(args);
-    out.push_back({shared_str(name), shared_str(v), writable});
-}
-
 // net1338: вид зоны - как пишется в секции (`zone_kind`) и блюпринте (`zone.kind`)
 pcstr kind_name(CCustomZone::zone_kind k)
 {
@@ -47,25 +37,25 @@ pcstr state_name(u32 s)
 
 void zone_component::get_fields(xr_vector<component_field>& out) const
 {
-    field(out, "state", false, "%s", state_name(m_zone.zone_state_id()));
-    field(out, "max_power", true, "%.3f", m_data.max_power);
-    field(out, "attenuation", false, "%.3f", m_data.attenuation);
-    field(out, "effective_radius", false, "%.3f", m_data.effective_radius);
-    field(out, "hit_type", false, "%s", ALife::g_cafHitType2String(m_data.hit_type));
+    add_field(out, "state", false, "%s", state_name(m_zone.zone_state_id()));
+    add_field(out, "max_power", true, "%.3f", m_data.max_power);
+    add_field(out, "attenuation", false, "%.3f", m_data.attenuation);
+    add_field(out, "effective_radius", false, "%.3f", m_data.effective_radius);
+    add_field(out, "hit_type", false, "%s", ALife::g_cafHitType2String(m_data.hit_type));
     // net1272 (G4.9): ритм и отдача (данные в классе)
-    field(out, "awaking_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateAwaking]);
-    field(out, "blowout_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateBlowout]);
-    field(out, "accumulate_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateAccumulate]);
-    field(out, "disable_time", true, "%d", m_zone.m_iDisableHitTime);
-    field(out, "hit_impulse_scale", true, "%.3f", m_zone.m_fHitImpulseScale);
-    field(out, "ignore_nonalive", false, "%s", m_zone.m_zone_flags.test(CCustomZone::eIgnoreNonAlive) ? "true" : "false");
-    field(out, "ignore_artefacts", false, "%s", m_zone.m_zone_flags.test(CCustomZone::eIgnoreArtefact) ? "true" : "false");
+    add_field(out, "awaking_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateAwaking]);
+    add_field(out, "blowout_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateBlowout]);
+    add_field(out, "accumulate_time", true, "%d", m_zone.m_StateTime[CCustomZone::eZoneStateAccumulate]);
+    add_field(out, "disable_time", true, "%d", m_zone.m_iDisableHitTime);
+    add_field(out, "hit_impulse_scale", true, "%.3f", m_zone.m_fHitImpulseScale);
+    add_field(out, "ignore_nonalive", false, "%s", m_zone.m_zone_flags.test(CCustomZone::eIgnoreNonAlive) ? "true" : "false");
+    add_field(out, "ignore_artefacts", false, "%s", m_zone.m_zone_flags.test(CCustomZone::eIgnoreArtefact) ? "true" : "false");
     // net1338 (G4.41): поведение - данные (бывшие классы аномалий): вид, невесомость, костёр, движение по пути, модель
-    field(out, "kind", false, "%s", kind_name(m_zone.m_kind));
-    field(out, "no_gravity", false, "%s", m_zone.m_no_gravity ? "true" : "false");
-    field(out, "campfire", false, "%s", m_zone.m_campfire ? "true" : "false");
-    field(out, "moving", false, "%s", m_zone.m_motion ? "true" : "false");
-    field(out, "model", false, "%s", m_zone.m_visual_anims ? "true" : "false");
+    add_field(out, "kind", false, "%s", kind_name(m_zone.m_kind));
+    add_field(out, "no_gravity", false, "%s", m_zone.m_no_gravity ? "true" : "false");
+    add_field(out, "campfire", false, "%s", m_zone.m_campfire ? "true" : "false");
+    add_field(out, "moving", false, "%s", m_zone.m_motion ? "true" : "false");
+    add_field(out, "model", false, "%s", m_zone.m_visual_anims ? "true" : "false");
     m_zone.gravi_fields(out);
 }
 

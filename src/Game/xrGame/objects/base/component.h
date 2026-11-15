@@ -10,6 +10,8 @@
 // Сохранение (G2.3): блок компонентов между данными класса и скриптовым биндером (net_Save/net_Load), с меткой - сейв без
 // блока (до появления компонентов у секции) читается как раньше.
 #include "Core/xrCore/xrstring.h"
+#include <cstdarg>
+#include <cstdio>
 
 class CGameObject;
 class IGameObject;
@@ -50,6 +52,18 @@ struct component_field
     shared_str value; // текстом: число или строка
     bool writable{};
 };
+
+// net1362: одна на все компоненты (раньше - копия `field` в анонимном пространстве каждого *_component.cpp,
+// в unity-сборке Release они сталкивались: C2084)
+inline void add_field(xr_vector<component_field>& out, pcstr name, bool writable, pcstr fmt, ...)
+{
+    string256 v;
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(v, sizeof(v), fmt, args);
+    va_end(args);
+    out.push_back({shared_str(name), shared_str(v), writable});
+}
 
 class IComponent
 {

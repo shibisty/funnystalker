@@ -1,7 +1,10 @@
 #pragma once
 
+#include <climits>
 #include <cstdint>
 #include <limits>
+
+#include "Core/xrCore/common/Platform.hpp" // net1362: XR_PLATFORM_* нужны ниже (max_path), заголовок включают и до xrCore.h
 
 // Type defs
 using s8 = std::int8_t;
@@ -57,7 +60,11 @@ constexpr double dbl_zero = type_zero<double>;
 constexpr double dbl_eps = type_epsilon<double>;
 
 #if defined(XR_PLATFORM_WINDOWS)
+#ifdef MAX_PATH
 constexpr size_t max_path = MAX_PATH;
+#else
+constexpr size_t max_path = 260; // MAX_PATH Windows, если windows.h ещё не включён
+#endif
 #elif defined(XR_PLATFORM_POSIX)
 constexpr size_t max_path = PATH_MAX;
 #else

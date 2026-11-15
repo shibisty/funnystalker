@@ -7,17 +7,7 @@ namespace gameplay
 {
 namespace
 {
-void field(xr_vector<component_field>& out, pcstr name, bool writable, pcstr fmt, ...)
-{
-    string128 v;
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(v, sizeof(v), fmt, args);
-    va_end(args);
-    out.push_back({shared_str(name), shared_str(v), writable});
-}
-
-constexpr std::pair<ALife::EHitType, pcstr> protections[] = {{ALife::eHitTypeBurn, "burn_protection"},
+constexpr std::pair<ALife::EHitType, pcstr> outfit_protections[] = {{ALife::eHitTypeBurn, "burn_protection"},
     {ALife::eHitTypeStrike, "strike_protection"}, {ALife::eHitTypeShock, "shock_protection"},
     {ALife::eHitTypeWound, "wound_protection"}, {ALife::eHitTypeRadiation, "radiation_protection"},
     {ALife::eHitTypeTelepatic, "telepatic_protection"}, {ALife::eHitTypeChemicalBurn, "chemical_burn_protection"},
@@ -26,7 +16,7 @@ constexpr std::pair<ALife::EHitType, pcstr> protections[] = {{ALife::eHitTypeBur
 
 float* outfit_float(CCustomOutfit& o, pcstr name)
 {
-    for (const auto& [type, key] : protections)
+    for (const auto& [type, key] : outfit_protections)
         if (!xr_strcmp(name, key))
             return &o.m_HitTypeProtection[type];
     if (!xr_strcmp(name, "power_loss"))
@@ -49,17 +39,17 @@ float* outfit_float(CCustomOutfit& o, pcstr name)
 void outfit_component::get_fields(xr_vector<component_field>& out) const
 {
     CCustomOutfit& o = m_outfit;
-    for (const auto& [type, key] : protections)
-        field(out, key, true, "%.3f", o.m_HitTypeProtection[type]);
-    field(out, "power_loss", true, "%.3f", o.m_out->power_loss);
-    field(out, "additional_weight", true, "%.2f", o.m_out->additional_weight);
-    field(out, "health_restore_speed", true, "%.5f", o.m_out->restore.health);
-    field(out, "radiation_restore_speed", true, "%.5f", o.m_out->restore.radiation);
-    field(out, "satiety_restore_speed", true, "%.5f", o.m_out->restore.satiety);
-    field(out, "power_restore_speed", true, "%.5f", o.m_out->restore.power);
-    field(out, "bleeding_restore_speed", true, "%.5f", o.m_out->restore.bleeding);
-    field(out, "artefact_count", false, "%u", o.m_artefact_count);
-    field(out, "hearing_protection", false, "%.3f", o.m_out->hearing_protection);
+    for (const auto& [type, key] : outfit_protections)
+        add_field(out, key, true, "%.3f", o.m_HitTypeProtection[type]);
+    add_field(out, "power_loss", true, "%.3f", o.m_out->power_loss);
+    add_field(out, "additional_weight", true, "%.2f", o.m_out->additional_weight);
+    add_field(out, "health_restore_speed", true, "%.5f", o.m_out->restore.health);
+    add_field(out, "radiation_restore_speed", true, "%.5f", o.m_out->restore.radiation);
+    add_field(out, "satiety_restore_speed", true, "%.5f", o.m_out->restore.satiety);
+    add_field(out, "power_restore_speed", true, "%.5f", o.m_out->restore.power);
+    add_field(out, "bleeding_restore_speed", true, "%.5f", o.m_out->restore.bleeding);
+    add_field(out, "artefact_count", false, "%u", o.m_artefact_count);
+    add_field(out, "hearing_protection", false, "%.3f", o.m_out->hearing_protection);
 }
 
 bool outfit_component::set_field(pcstr name, pcstr value)

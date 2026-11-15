@@ -114,7 +114,7 @@ ITextureView* view_for(ImTextureID id)
     return reinterpret_cast<ITextureView*>(static_cast<intptr_t>(id));
 }
 
-bool create_objects()
+bool imgui_create_objects()
 {
     IRenderDevice* dev = diligent_device();
     if (!dev)
@@ -542,7 +542,7 @@ void imgui_shutdown()
 
 void imgui_new_frame()
 {
-    if (g_im.on && !g_im.pso && !create_objects())
+    if (g_im.on && !g_im.pso && !imgui_create_objects())
         Msg("! dg: ImGui objects were not created by Diligent");
 }
 

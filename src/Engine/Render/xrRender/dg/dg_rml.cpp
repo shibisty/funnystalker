@@ -125,7 +125,7 @@ void mul(const float* a, const float* b, float* c)
         }
 }
 
-bool create_objects()
+bool rml_create_objects()
 {
     IRenderDevice* dev = diligent_device();
     if (!dev)
@@ -285,7 +285,7 @@ bool rml_init()
     if (g_rml.tried || !diligent_device() || !diligent_context())
         return false;
     g_rml.tried = true;
-    g_rml.on = create_objects();
+    g_rml.on = rml_create_objects();
     Msg(g_rml.on ? "* dg: new UI (RmlUi) is rendered by Diligent (dg_rml)" : "! dg: RmlUi objects were not created by Diligent");
     return g_rml.on;
 }
