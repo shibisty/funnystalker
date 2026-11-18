@@ -28,6 +28,9 @@
 #include "dg_gi.h" // net1099: gi_shutdown
 #include "dg_textures.h"
 #include "dg_dlss.h" // net443
+#ifdef XR_RENDER_NG
+#include "Engine/Render/xrRenderNG/ng_cluster_gpu.h" // net1376
+#endif
 
 #include <cstring>
 #include <string> // net467
@@ -1610,6 +1613,231 @@ bool blit(ITexture* src_native, ITexture* dst_native)
     invalidate_state(ctx);
     if (t0)
         frame_census::add_time("dg", "pass_blit", frame_census::now_ns() - t0);
+    return true;
+}
+
+// net1409: разбор кадра - см. dg_passes.h (frame_view)
+namespace
+{
+constexpr char kFrameViewSource[] = R"(
+Texture2D g_color;
+Texture2D g_pos;
+Texture2D g_normal;
+Texture2D g_accum;
+Texture2D g_ao;
+struct VSOut
+{
+    float4 pos : SV_Position;
+    float2 uv  : TEXCOORD0;
+};
+VSOut vs_main(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    o.uv = t;
+    return o;
+}
+// Буферы сцены могут быть меньше итога (dg_render_scale): точка буфера по доле экрана, без сэмплера.
+int3 dg_at(Texture2D t, float2 uv)
+{
+    uint w, h;
+    t.GetDimensions(w, h);
+    int2 size = int2(w, h);
+    return int3(clamp(int2(uv * float2(size)), int2(0, 0), size - 1), 0);
+}
+// Нормаль вида - те же три раскладки, что читает GTAO (dg_normal).
+float3 dg_view_normal(float2 uv)
+{
+#ifdef DG_GBUFFER2
+    float2 f = g_normal.Load(dg_at(g_normal, uv)).xy * 2.0 - 1.0;
+    float3 o = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = saturate(-o.z);
+    o.x += o.x >= 0.0 ? -t : t;
+    o.y += o.y >= 0.0 ? -t : t;
+    return o;
+#elif defined(DG_VIEW_OPT)
+    float2 e = g_pos.Load(dg_at(g_pos, uv)).xy;
+    float3 packed;
+    packed.z = e.x;
+    packed.x = 2.0 * abs(e.y) - 1.0;
+    packed.y = (e.y < 0.0 ? -1.0 : 1.0) * sqrt(abs(1.0 - packed.x * packed.x - packed.z * packed.z));
+    return packed;
+#else
+    return g_normal.Load(dg_at(g_normal, uv)).xyz;
+#endif
+}
+float4 ps_view_albedo(VSOut i) : SV_Target
+{
+    return float4(g_color.Load(dg_at(g_color, i.uv)).rgb, 1.0);
+}
+float4 ps_view_normal(VSOut i) : SV_Target
+{
+    float3 n = dg_view_normal(i.uv);
+    float len = length(n);
+    n = len > 1e-4 ? n / len : float3(0.0, 0.0, 0.0); // небо: нормали нет
+    return float4(n * 0.5 + 0.5, 1.0);
+}
+float4 ps_view_depth(VSOut i) : SV_Target
+{
+    float z = max(DG_POSZ(g_pos.Load(dg_at(g_pos, i.uv))), 0.0);
+    float d = saturate(log2(1.0 + z) / log2(501.0));
+    return float4(d, d, d, 1.0);
+}
+float4 ps_view_gloss(VSOut i) : SV_Target
+{
+    float g = g_color.Load(dg_at(g_color, i.uv)).a;
+    return float4(g, g, g, 1.0);
+}
+float4 ps_view_light(VSOut i) : SV_Target
+{
+    float3 c = max(g_accum.Load(dg_at(g_accum, i.uv)).rgb, 0.0);
+    c = c / (1.0 + c);
+    return float4(pow(c, 1.0 / 2.2), 1.0);
+}
+float4 ps_view_ao(VSOut i) : SV_Target
+{
+    float a = saturate(g_ao.Load(dg_at(g_ao, i.uv)).r);
+    return float4(a, a, a, 1.0);
+}
+)";
+
+struct FrameViewState
+{
+    bool tried{};
+    bool ok{};
+    bool gbuffer2{};
+    bool opt{};
+    RefCntAutoPtr<IShader> vs;
+    RefCntAutoPtr<IShader> ps[kFrameViewModes];
+    struct Pso
+    {
+        TEXTURE_FORMAT format{TEX_FORMAT_UNKNOWN};
+        RefCntAutoPtr<IPipelineState> pso;
+        RefCntAutoPtr<IShaderResourceBinding> srb;
+    };
+    Pso pso[kFrameViewModes];
+};
+FrameViewState g_frame_view;
+
+FrameViewState::Pso* frame_view_pso(IRenderDevice* dev, int index, TEXTURE_FORMAT format)
+{
+    FrameViewState::Pso& p = g_frame_view.pso[index];
+    if (p.pso && p.format == format)
+        return &p;
+    p = FrameViewState::Pso{};
+    GraphicsPipelineStateCreateInfo pci;
+    pci.PSODesc.Name = "dg frame view";
+    pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+    pci.GraphicsPipeline.NumRenderTargets = 1;
+    pci.GraphicsPipeline.RTVFormats[0] = format;
+    pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+    pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+    pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+    pci.pVS = g_frame_view.vs;
+    pci.pPS = g_frame_view.ps[index];
+    pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+    dev->CreateGraphicsPipelineState(pci, &p.pso);
+    if (!p.pso)
+        return nullptr;
+    p.pso->CreateShaderResourceBinding(&p.srb, true);
+    if (!p.srb)
+    {
+        p.pso.Release();
+        return nullptr;
+    }
+    p.format = format;
+    return &p;
+}
+} // namespace
+
+bool frame_view(const FrameViewInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    TextureRegistry* reg = texture_registry();
+    if (!dev || !ctx || !reg || in.mode < 1 || in.mode > kFrameViewModes)
+        return false;
+    // раскладка G-буфера сменилась (конвейер, gbuffer_opt) - шейдеры собрать заново
+    if (g_frame_view.tried && (g_frame_view.gbuffer2 != s_gbuffer2 || g_frame_view.opt != in.gbuffer_opt))
+        g_frame_view = FrameViewState{};
+    if (!g_frame_view.tried)
+    {
+        g_frame_view.tried = true;
+        g_frame_view.gbuffer2 = s_gbuffer2;
+        g_frame_view.opt = in.gbuffer_opt;
+        const std::string src =
+            gbuffer_prefix() + (in.gbuffer_opt ? "#define DG_VIEW_OPT 1\n" : "") + kFrameViewSource;
+        ShaderCreateInfo ci;
+        ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+        ci.Source = src.c_str();
+        ci.Desc.UseCombinedTextureSamplers = true;
+        ci.Desc.ShaderType = SHADER_TYPE_VERTEX;
+        ci.Desc.Name = "dg frame view vs";
+        ci.EntryPoint = "vs_main";
+        dg_create_shader(dev, ci, &g_frame_view.vs);
+        static const char* const entries[kFrameViewModes] = {"ps_view_albedo", "ps_view_normal", "ps_view_depth",
+            "ps_view_gloss", "ps_view_light", "ps_view_ao"};
+        g_frame_view.ok = g_frame_view.vs != nullptr;
+        ci.Desc.ShaderType = SHADER_TYPE_PIXEL;
+        for (int i = 0; i < kFrameViewModes; ++i)
+        {
+            ci.Desc.Name = entries[i];
+            ci.EntryPoint = entries[i];
+            dg_create_shader(dev, ci, &g_frame_view.ps[i]);
+            g_frame_view.ok = g_frame_view.ok && g_frame_view.ps[i] != nullptr;
+        }
+        if (!g_frame_view.ok)
+            Msg("! dg: pass frame view - shaders failed");
+    }
+    if (!g_frame_view.ok)
+        return false;
+
+    ITexture* dst = in.output ? reg->find(in.output) : nullptr;
+    if (!dst)
+        return false;
+    FrameViewState::Pso* p = frame_view_pso(dev, in.mode - 1, dst->GetDesc().Format);
+    ITextureView* rtv = dst->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!p || !rtv)
+        return false;
+
+    // Привязываем то, что шейдер этого вида читает; чего в шейдере нет (выброшено компилятором) - переменной нет.
+    // Буфера, который шейдер читает, в кадре нет (AO выключен, rt_Normal при gbuffer_opt) - вид не рисуем.
+    const struct
+    {
+        const char* name;
+        ITexture* native;
+    } sources[] = {{"g_color", in.color}, {"g_pos", in.position}, {"g_normal", in.normal}, {"g_accum", in.accum},
+        {"g_ao", in.ao}};
+    for (const auto& source : sources)
+    {
+        IShaderResourceVariable* v = p->srb->GetVariableByName(SHADER_TYPE_PIXEL, source.name);
+        if (!v)
+            continue;
+        ITexture* texture = source.native ? reg->find(source.native) : nullptr;
+        ITextureView* srv = texture ? texture->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) : nullptr;
+        if (!srv)
+            return false;
+        v->Set(srv);
+    }
+
+    const u64 t0 = frame_census::enabled() ? frame_census::now_ns() : 0;
+    GpuScope gpu_scope_(ctx, "pass_frame_view");
+    invalidate_state(ctx);
+    const NativeRasterGuard raster(ctx);
+    (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    (::xray::render::dg::state_foreign(), ctx)->SetPipelineState(p->pso);
+    (::xray::render::dg::state_foreign(), ctx)->CommitShaderResources(p->srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    (::xray::render::dg::state_foreign(), ctx)->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    invalidate_state(ctx);
+    if (t0)
+        frame_census::add_time("dg", "pass_frame_view", frame_census::now_ns() - t0);
     return true;
 }
 
@@ -12962,6 +13190,9 @@ bool grass_gpu_draw_info(GrassGpuDraw& out)
 void passes_release()
 {
     gi_shutdown(); // net1099
+#ifdef XR_RENDER_NG
+    ng_cluster_release(); // net1376 (NG2b)
+#endif
     g_gpu_helpers.clear(); // net855
     g_lum = LumState{};
     // net443: NGX - до сноса устройства (нужно родное устройство D3D11)
@@ -12969,6 +13200,7 @@ void passes_release()
         ngx::shutdown(); // net868: NGX D3D11/D3D12 - своё устройство помнит сам
     g_taa = TaaState{}; // net437
     g_blit = BlitState{}; // net444
+    g_frame_view = FrameViewState{}; // net1409
     g_gtao = GtaoState{}; // net448
     g_lin = LinDepthState{}; // net468
     g_ssr = SsrState{}; // net478

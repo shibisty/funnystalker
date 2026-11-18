@@ -119,7 +119,10 @@ void try_change_current_entity_domain() // net1251 (G1b.19)
 
 void restore_actor_domain() // net1251 (G1b.19)
 {
-    VERIFY(g_debug_actor);
+    // net1412: уровень без актёра (сетевая карта из SDK без симуляции) - Alt+ЛКМ приходил сюда с пустой текущей
+    // сущностью и без запомненного актёра: Unregister(nullptr) падал на VERIFY планировщика. Возвращать некого.
+    if (!g_debug_actor || !Level().CurrentEntity())
+        return;
     VERIFY(!smart_cast<CActor*>(Level().CurrentEntity()));
 
     Engine.Sheduler.Unregister(Level().CurrentEntity());

@@ -24,6 +24,7 @@
 
 #include "Core/xrCore/Threading/TaskManager.hpp"
 #include "Core/xrCore/Threading/ParallelFor.hpp" // net346
+#include "Core/xrCore/Math/PriorityFlood.hpp" // net1371: заполнение впадин для карты земли
 
 #if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
@@ -1070,8 +1071,20 @@ void CDetailManager::dg_ground_h_build()
         ymax = std::max(ymax, v);
     }
     const float yr = std::max(ymax - ymin, 1.f);
+    // net1371: заполнение впадин (Priority-Flood, Barnes 2014): глубина = уровень перелива - высота; лужи собираются только в
+    // настоящих впадинах (вода из них некуда стечь), а не везде, где ниже сглаженной земли. Край карты - выход воды
+    const auto tf = std::chrono::steady_clock::now();
+    const xr::terrain::FloodResult flood = xr::terrain::priority_flood(hm.data(), int(W), int(H));
+    const double flood_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tf).count();
+    size_t wet = 0;
+    float depth_top = 0.f;
+    for (float d : flood.depth)
+    {
+        wet += d > 0.01f ? 1 : 0;
+        depth_top = std::max(depth_top, d);
+    }
     DirectX::ScratchImage img;
-    if (FAILED(img.Initialize2D(DXGI_FORMAT_R16_UNORM, W, H, 1, 1)))
+    if (FAILED(img.Initialize2D(DXGI_FORMAT_R16G16_UNORM, W, H, 1, 1)))
     {
         fallback("image not created");
         return;
@@ -1081,7 +1094,11 @@ void CDetailManager::dg_ground_h_build()
     {
         u16* row = reinterpret_cast<u16*>(im.pixels + size_t(j) * im.rowPitch);
         for (u32 i = 0; i < W; ++i)
-            row[i] = u16(std::clamp((hm[size_t(j) * W + i] - ymin) / yr, 0.f, 1.f) * 65535.f + 0.5f);
+        {
+            const size_t k = size_t(j) * W + i;
+            row[i * 2] = u16(std::clamp((hm[k] - ymin) / yr, 0.f, 1.f) * 65535.f + 0.5f);
+            row[i * 2 + 1] = u16(std::clamp(flood.depth[k] / kDgGroundDepthMax, 0.f, 1.f) * 65535.f + 0.5f);
+        }
     }
     DirectX::ScratchImage mips;
     const bool with_mips = SUCCEEDED(DirectX::GenerateMipMaps(*img.GetImage(0, 0, 0), DirectX::TEX_FILTER_BOX, 0, mips));
@@ -1098,8 +1115,11 @@ void CDetailManager::dg_ground_h_build()
     dg_ground_h_params.yrange = yr;
     dg_ground_h_params.cell = cell;
     dg_ground_h_params.valid = true;
+    dg_ground_h_params.has_depth = true;
     const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     Msg("* dg: ground height %ux%u (%.1f m), %u triangles, y %.1f..%.1f, %.0f ms", W, H, cell, used, ymin, ymax, ms);
+    Msg("* dg: ground depressions (Priority-Flood) %.1f%% of cells filled, deepest %.2f m (map keeps up to %.1f m), %.0f ms", 100.0 * double(wet) / double(hm.size()),
+        depth_top, kDgGroundDepthMax, flood_ms);
 }
 
 // net503 (G4.1): карта высот земли под травой - 4x4 текселя на слот (0,5 м), высота - как луч cache_Decompress:

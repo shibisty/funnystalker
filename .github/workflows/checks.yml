@@ -105,6 +105,8 @@ jobs:
 
       - name: Gates
         run: python3 tools/ci/gates.py
+      - name: SDK ABI gate (net1403)
+        run: python3 tools/ci/sdk_abi_gate.py
 
   # net185 (R0): luacheck по res/ (конфиг res/.luacheckrc генерирует
   # tools/lua/gen_luacheckrc.py). Сравнение с tools/ci/baseline/luacheck.txt:

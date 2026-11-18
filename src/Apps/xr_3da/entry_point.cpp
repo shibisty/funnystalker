@@ -45,6 +45,9 @@ RendererModuleList s_render_modules =
 #if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_DG)
     xray::render::render_dg::GetRendererModule(), // net418 (B4): DG, ключ -rdg
 #endif
+#if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_NG)
+    xray::render::render_ng::GetRendererModule(), // net1372 (NG0): рендер нового поколения, ключ -rng
+#endif
 #ifdef XR_WITH_RENDER_NULL
     xray::render::render_null::GetRendererModule(), // net359: сервер по -rnull
 #endif

@@ -3,6 +3,10 @@
 
 #include "xrRender_console.h"
 #include "Engine/Render/xrRender/dg/dg_diligent.h" // net795: dg_resources
+#ifdef XR_RENDER_NG
+#include "Engine/Render/xrRenderNG/ng_frame_graph.h" // net1373 (NG1a): ng_graph
+#include "Engine/Render/xrRenderNG/ng_lights.h" // net1375 (NG2a): ng_cluster_debug
+#endif
 #include "Core/xrCore/xr_token.h"
 #include "Core/xrCore/Animation/SkeletonMotions.hpp"
 #include "Engine/xrEngine/animation/SkeletonPose.h" // net232: psSkeletonUpdate
@@ -217,6 +221,10 @@ Flags32 ps_r2_ls_flags = {R2FLAG_SUN
     //| R3FLAG_MSAA_OPT
     | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
     R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS}; // r2-only
+
+Flags32 ps_r_stage = {0xFFFFFFFFu}; // net1407: этапы кадра - все включены
+Flags32 ps_r_stage2 = {0xFFFFFFFFu}; // net1410: остальные этапы
+int ps_r_view = 0; // net1409: разбор кадра - 0 итог, 1 альбедо, 2 нормали, 3 глубина, 4 блеск, 5 свет, 6 AO
 
 Flags32 ps_r2_ls_flags_ext = {
     /*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA | R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
@@ -561,6 +569,7 @@ float ps_dg_wet_time = 2.f; // net614: часов игры до высыхани
 float ps_dg_cavity = 0.7f; // net1033: впадина рельефа для источников (швы темнее в свете фонаря)
 float ps_dg_wet_relief = 1.f, ps_dg_wet_relief_streaks = 0.6f; // net1026: мокрая кладка по рельефу, подтёки
 float ps_dg_puddles = 0.45f, ps_dg_puddle_size = 4.f; // net614: доля площади под лужами, размер пятен, м
+float ps_dg_puddle_fill = 1.f; // net1371: доля заливки впадин (Priority-Flood) в низине: 0 - как net1053 (сглаживание), 1 - только настоящие впадины
 float ps_dg_puddle_low = 0.8f, ps_dg_puddle_low_radius = 4.f, ps_dg_puddle_low_depth = 0.12f; // net1053: лужи по низинам карты высот земли (сила, радиус сглаживания м, глубина низины м)
 float ps_dg_flow = 0.6f; // net1053: поток по склону террейна (0 - выкл)
 float ps_dg_rain_hemi = 0.4f, ps_dg_rain_hemi_width = 0.2f; // net613: мокро у проёмов по видимости неба (порог, ширина; 0 - выкл)
@@ -1812,6 +1821,17 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::F("dg_puddle_low", &ps_dg_puddle_low, 0.f, 1.f)); // net1053
     CV.push_back(RenderCVar::F("dg_puddle_low_radius", &ps_dg_puddle_low_radius, 1.f, 32.f)); // net1053
     CV.push_back(RenderCVar::F("dg_puddle_low_depth", &ps_dg_puddle_low_depth, 0.02f, 1.f)); // net1053
+    CV.push_back(RenderCVar::F("dg_puddle_fill", &ps_dg_puddle_fill, 0.f, 1.f)); // net1371
+#ifdef XR_RENDER_NG
+    CV.push_back(RenderCVar::I("ng_test_node", &ng::ps_ng_test_node, 0, 1)); // net1374 (NG1b): пробный узел графа
+    CV.push_back(RenderCVar::I("ng_pipeline", &ng::ps_ng_pipeline, 0, 2)); // net1378 (NG3a): 1 - точечные лампы без тени по кластерам
+    CV.push_back(RenderCVar::I("ng_shadow_cache", &ng::ps_ng_shadow_cache, 0, 3)); // net1395: счётчики кэша теней ламп (сухой прогон)
+    CV.push_back(RenderCVar::I("ng_light_stress_shadow", &ng::ps_ng_light_stress_shadow, 0, 1)); // net1394: лампы стенда с тенью
+    CV.push_back(RenderCVar::I("ng_light_stress_spot", &ng::ps_ng_light_stress_spot, 0, 1)); // net1389: лампы стенда - прожекторы
+    CV.push_back(RenderCVar::I("ng_light_stress", &ng::ps_ng_light_stress, 0, 2000)); // net1384: стенд цены света - N фиктивных ламп
+    CV.push_back(RenderCVar::I("ng_cluster_debug", &ng::ps_ng_cluster_debug, 0, 3)); // net1375 (NG2a)
+    CV.push_back(RenderCVar::I("ng_graph", &ng::ps_ng_graph, 0, 2)); // net1373 (NG1a): 1 - описание графа кадра, 2 - сверка привязок целей
+#endif
     CV.push_back(RenderCVar::F("dg_flow", &ps_dg_flow, 0.f, 1.f)); // net1053
     CV.push_back(RenderCVar::F("dg_rain_hemi_width", &ps_dg_rain_hemi_width, 0.01f, 1.f)); // net613
     CV.push_back(RenderCVar::F("dg_clouds_pattern", &ps_dg_clouds_pattern, 0.f, 3.f)); // net588
@@ -2062,6 +2082,40 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::M("r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME));
 #endif
     CV.push_back(RenderCVar::M("r4_light_only", &ps_r2_ls_flags_ext, R2FLAGEXT_LIGHT_ONLY));
+    // net1407: этапы кадра по одному, в порядке кадра (SDK строит по ним список «Этапы кадра»). Не сохраняются.
+    CV.push_back(RenderCVar::I("r_view", &ps_r_view, 0, 6).NoSave()); // net1409: разбор кадра (не сохраняется)
+    CV.push_back(RenderCVar::M("r_stage_rp_hud_ui", &ps_r_stage, RSTAGE_HUD_UI).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_wallmarks", &ps_r_stage, RSTAGE_WALLMARKS).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_sun", &ps_r_stage, RSTAGE_SUN).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_self_illum", &ps_r_stage, RSTAGE_SELF_ILLUM).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_lights", &ps_r_stage, RSTAGE_LIGHTS).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_probe", &ps_r_stage, RSTAGE_PROBE).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_ssgi", &ps_r_stage, RSTAGE_SSGI).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_ssr", &ps_r_stage, RSTAGE_SSR).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_volumetric", &ps_r_stage, RSTAGE_VOLUMETRIC).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_particles", &ps_r_stage, RSTAGE_PARTICLES).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_motes", &ps_r_stage, RSTAGE_MOTES).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_distort", &ps_r_stage, RSTAGE_DISTORT).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_flares", &ps_r_stage, RSTAGE_FLARES).NoSave());
+    // net1410: остальные этапы (кадр без них неполон) - для разбора
+    CV.push_back(RenderCVar::M("r_stage_rp_zprefill", &ps_r_stage2, RSTAGE2_ZPREFILL).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_sync", &ps_r_stage2, RSTAGE2_SYNC).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_scene_prepare", &ps_r_stage2, RSTAGE2_SCENE_PREPARE).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_gbuffer", &ps_r_stage2, RSTAGE2_GBUFFER).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_light_vis", &ps_r_stage2, RSTAGE2_LIGHT_VIS).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_gbuffer_late", &ps_r_stage2, RSTAGE2_GBUFFER_LATE).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_gbuffer_depth", &ps_r_stage2, RSTAGE2_GBUFFER_DEPTH).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_msaa_edges", &ps_r_stage2, RSTAGE2_MSAA_EDGES).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_rain_sync", &ps_r_stage2, RSTAGE2_RAIN_SYNC).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_rp_combine", &ps_r_stage2, RSTAGE2_COMBINE).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_ao", &ps_r_stage2, RSTAGE2_AO).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_fog", &ps_r_stage2, RSTAGE2_FOG).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_sky", &ps_r_stage2, RSTAGE2_SKY).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_combine1", &ps_r_stage2, RSTAGE2_COMBINE1).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_scene_copy", &ps_r_stage2, RSTAGE2_SCENE_COPY).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_forward", &ps_r_stage2, RSTAGE2_FORWARD).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_taa", &ps_r_stage2, RSTAGE2_TAA).NoSave());
+    CV.push_back(RenderCVar::M("r_stage_cb_bloom", &ps_r_stage2, RSTAGE2_BLOOM).NoSave());
     CV.push_back(RenderCVar::M("r4_flat_normals", &ps_r2_ls_flags_ext, R2FLAGEXT_FLAT_NORMALS));
     CV.push_back(RenderCVar::M("r2_steep_parallax", &ps_r2_ls_flags, R2FLAG_STEEP_PARALLAX));
     CV.push_back(RenderCVar::M("r2_detail_bump", &ps_r2_ls_flags, R2FLAG_DETAIL_BUMP));

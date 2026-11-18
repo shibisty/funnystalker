@@ -892,6 +892,10 @@ void dred_check(const char* where)
     if (SUCCEEDED(why) || s_done.exchange(true))
         return;
     Msg("! dg: D3D12 device removed (0x%08X) - noticed at %s", unsigned(why), where);
+    {   // net1396: последний начатый проход DG на этом потоке (точный с -dg_gpu_serial: GPU ждётся на стыке проходов)
+        extern thread_local const char* tl_gpu_scope;
+        Msg("! dg: last DG pass entered on this thread: '%s'", tl_gpu_scope && *tl_gpu_scope ? tl_gpu_scope : "-");
+    }
     debug_queue_drain(); // net1119: сообщения слоя отладки, накопленные до потери устройства (раньше выводились только в конце кадра - до него не доходили)
     static const char* const kOp[] = {"SetMarker", "BeginEvent", "EndEvent", "DrawInstanced", "DrawIndexedInstanced",
         "ExecuteIndirect", "Dispatch", "CopyBufferRegion", "CopyTextureRegion", "CopyResource", "CopyTiles",

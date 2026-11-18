@@ -1,0 +1,42 @@
+# net1389 (NG3a-4): прожекторы без тени через кластеры. Лампы стенда - SPOT (`ng_light_stress_spot 1`), конус 50-80 град, текстура lights_spot01.
+# Сверка картинки: кадр А (DG, объёмы) против кадра Б (NG, кластеры); цена: rp_lights DG против узлов NG.
+#   stand.bat ng_spot
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_light_stress_spot 1
+cmd ng_light_stress 24
+warm 120
+
+cmd ng_pipeline 0
+warm 90
+measure 12 sp24_dg
+cmd ng_pipeline 1
+warm 90
+measure 12 sp24_ng
+
+# три пары на тех же 24 прожекторах (пара с кадром А без света - свойство DG, pair_check.py её помечает)
+cmd ng_pipeline 2
+warm 60
+mark pair_sp24_1
+pair
+warm 60
+mark pair_sp24_2
+pair
+warm 60
+mark pair_sp24_3
+pair
+
+cmd ng_pipeline 0
+cmd ng_light_stress 96
+warm 120
+measure 12 sp96_dg
+cmd ng_pipeline 1
+warm 90
+measure 12 sp96_ng
+
+cmd ng_pipeline 0
+cmd ng_light_stress 0
+cmd ng_light_stress_spot 0
+warm 30
+quit

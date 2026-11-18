@@ -15,11 +15,14 @@ class ENGINE_API CSdkCamera final : public CEffectorCam
     Fvector m_position{};
     Fvector m_hpb{}; // heading, pitch, bank - radians
     float m_fov{ 67.5f };
+    bool m_dead{ false }; // net1413: снята до того, как попала в список менеджера - он удалит её сам
 
 public:
     CSdkCamera();
 
-    bool Valid() override { return true; } // lives until explicitly removed
+    bool Valid() override { return !m_dead; } // lives until explicitly removed
+    void Kill() { m_dead = true; }
+    bool Dead() const { return m_dead; }
     bool AbsolutePositioning() override { return true; }
     bool ProcessCam(SCamEffectorInfo& info) override;
 
@@ -32,6 +35,7 @@ public:
 ENGINE_API bool SdkCameraAttach();
 ENGINE_API void SdkCameraDetach();
 ENGINE_API bool SdkCameraAttached();
+void SdkCameraDriveIdle(); // net1411: кадр без актёра - камеру уровня ведёт свободная камера
 ENGINE_API bool SdkCameraSet(const Fvector& position, const Fvector& hpb, float fov);
 ENGINE_API bool SdkCameraGet(Fvector& position, Fvector& hpb, float& fov);
 

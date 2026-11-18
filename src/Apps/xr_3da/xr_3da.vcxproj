@@ -68,6 +68,9 @@
     <ProjectReference Include="..\..\Engine\Render\xrRender\xrRender.vcxproj" Condition="$(XR_RENDERERS.Contains('DG'))">
       <Project>{d6a1f3c2-7b4e-4e8a-9c1d-3f5b2a8e6d41}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\..\Engine\Render\xrRenderNG\xrRenderNG.vcxproj" Condition="$(XR_RENDERERS.Contains('NG'))"><!-- net1372 (NG0) -->
+      <Project>{a7c5e1d3-4f28-4b96-8e0a-6d93c2b71f58}</Project>
+    </ProjectReference>
     <!-- net359 (B2.5): null-рендер для сервера (-headless -rnull) -->
     <ProjectReference Include="..\..\Engine\Render\xrRenderNull\xrRenderNull.vcxproj" Condition="$(XR_RENDERERS.Contains('Null'))">
       <Project>{76cf0ddd-b01c-42e8-90d4-26bb78d1dc55}</Project>

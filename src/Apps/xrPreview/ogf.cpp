@@ -446,13 +446,37 @@ bool model::load_child(reader& child, std::string& error)
         return false;
     }
     const uint32_t index_count = indices.r_u32();
-    if (index_count == 0 || index_count % 3 != 0 || indices.left() < index_count * 2u)
+    // net1403: сравнение без умножения - index_count * 2 в u32 переполняется (0x80000001 -> 2)
+    if (index_count == 0 || index_count % 3 != 0 || indices.left() / 2u < index_count)
     {
         error = "битый список индексов";
         return false;
     }
     m.indices.resize(index_count);
     indices.read(m.indices.data(), index_count * 2u);
+
+    // net1404: прогрессивная часть (MT_SKELETON_GEOMDEF_PM) хранит в одном списке индексов ВСЕ
+    // уровни детализации - окна скользят по списку (FSlideWindow: смещение, число треугольников,
+    // число вершин). Рисовать нужно одно окно; берём первое - самое подробное. Без этого
+    // сталкер рисовался 15 тысячами треугольников вместо 2 тысяч: все уровни друг в друге.
+    reader swi;
+    if (child.find_chunk(OGF_SWIDATA, swi))
+    {
+        swi.advance(16); // reserved[4]
+        const uint32_t windows = swi.r_u32();
+        const uint32_t offset = swi.r_u32();
+        const uint16_t triangles = swi.r_u16();
+        const uint16_t vertices = swi.r_u16();
+        (void)vertices;
+        const size_t first = offset, count = size_t(triangles) * 3;
+        if (swi.ok() && windows > 0 && count > 0 && first <= m.indices.size() && count <= m.indices.size() - first)
+        {
+            std::vector<uint16_t> window(m.indices.begin() + std::ptrdiff_t(first),
+                m.indices.begin() + std::ptrdiff_t(first + count));
+            m.indices.swap(window);
+        }
+        // битое окно - оставляем список как есть: лишние треугольники лучше пустой модели
+    }
 
     // Индекс за пределами вершин уронил бы рисование в хосте - лучше отбросить
     // такой треугольник здесь, где ещё видно, что происходит.
@@ -605,6 +629,10 @@ bool model::load_motions(reader& file, const std::string& source)
             const auto found = by_name.find(name);
             const uint16_t id = found == by_name.end() ? uint16_t(0xffff) : found->second;
 
+            // net1403: индекс из файла - размер таблицы. Битый файл (0xFFFFFFFF) писал мимо памяти или
+            // просил гигабайты; костей не бывает больше 4096 (см. load_skeleton).
+            if (index >= 4096)
+                return false;
             if (index >= remap.size())
                 remap.resize(index + 1, 0xffff);
             remap[index] = id;

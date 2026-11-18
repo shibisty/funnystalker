@@ -21,7 +21,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, Qt, QTimer, QUrl
+from PyQt6.QtCore import QEvent, QProcess, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices
 from PyQt6.QtWidgets import (
     QApplication, QDockWidget, QLabel, QMainWindow, QMessageBox,
@@ -41,7 +41,10 @@ from sdk import scenario
 from sdk.resource_dialog import ResourceDialog
 from sdk.viewport import ViewportPage
 from sdk.widgets import InputGuard
+from sdk.zones import Zones
+from sdk.stages_menu import FrameStagesButton
 from sdk import localization
+from sdk.loading import store as data_store
 from sdk.search_window import SearchWindow
 from sdk.b3_build import B3Build
 from xray_sdk import Engine
@@ -134,8 +137,12 @@ class MainWindow(QMainWindow):
         self.frame_timer.setInterval(8)
         self.frame_timer.timeout.connect(self._tick)
 
-        if not cfg.restore_layout(self, self.settings):
+        if self.settings.value("window/geometry") is None:
             self.resize(1600, 950)
+        # net1406: раскладка зон - точное состояние из settings.ini, иначе списки [zones], иначе
+        # умолчание. Вкладки, спрятанные в прежней схеме (один док с вкладками), остаются спрятанными.
+        self.zones.restore(extra_hidden=cfg.get_list(self.settings, "resources/hidden_tabs")
+                           + cfg.get_list(self.settings, "console/hidden_tabs"))
         # Размер рендера принадлежит набору ресурсов: Зов Припяти тяжелее и по
         # умолчанию открывается в 720p, остальные — по размеру панели.
         if self.project:
@@ -195,39 +202,26 @@ class MainWindow(QMainWindow):
             self.console.scenario_panel.build_requested.connect(self._scenario_request)
             self.console.scenario_panel.status.connect(self.statusBar().showMessage)
 
-        # objectName — то, по чему saveState/restoreState узнают доки; без него
-        # раскладка молча не восстанавливается.
-        self.dock_steps = self._dock("dock_steps", self.steps, Qt.DockWidgetArea.LeftDockWidgetArea)
-        self.dock_resources = self._dock("dock_resources", self.resources,
-                                         Qt.DockWidgetArea.RightDockWidgetArea)
-        self.dock_console = self._dock("dock_console", self.console,
-                                       Qt.DockWidgetArea.BottomDockWidgetArea)
+        # net1406: зоны окна (sdk/zones.py). Каждая панель - свой док; доки собраны во вкладки по
+        # зонам: слева и справа по две (верхняя и нижняя), внизу одна. Панель перетаскивается в
+        # другую зону за вкладку или заголовок, раскладка сама сохраняется в settings.ini.
+        # ResourcesPanel и ConsolePanel остаются владельцами своих страниц (перевод, смена
+        # движка и набора ресурсов), но сами на экране больше не показываются.
+        self.zones = Zones(self, self.settings)
+        self.zones.add("Steps", self.steps)
+        for owner in (self.resources, self.console):
+            for key, page in owner.take_tabs():
+                # консоль и сценарий - без прокрутки: у них свои списки и строка ввода внизу
+                self.zones.add(key, page, scroll=owner is not self.console)
+            owner.setParent(self)
+            owner.hide()
         # Engine frame breakdown (step 3 groundwork). Hidden by default; the
         # engine gathers statistics only while the dock is visible.
         self.frame_panel = FramePanel(self.engine)
         if self.project:
             self.frame_panel.save_dir = self.project.log_path.parent
-        self.dock_frame = self._dock("dock_frame", self.frame_panel, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.dock_frame.hide()
-        self.docks = (self.dock_steps, self.dock_resources, self.dock_console, self.dock_frame)
-
-    def _dock(self, name: str, widget: QWidget, area) -> QDockWidget:
-        dock = QDockWidget(self)
-        dock.setObjectName(name)
-        # net567: боковые панели - в прокрутке: их минимальная высота (вкладки, формы) иначе
-        # складывается в минимум окна, и окно выше экрана - низ (консоль, строка ввода) под
-        # панелью задач даже развёрнутым
-        if name != "dock_console":
-            from PyQt6.QtWidgets import QFrame, QScrollArea
-            scroll = QScrollArea()
-            scroll.setWidgetResizable(True)
-            scroll.setFrameShape(QFrame.Shape.NoFrame)
-            scroll.setWidget(widget)
-            widget = scroll
-        dock.setWidget(widget)
-        dock.setAllowedAreas(Qt.DockWidgetArea.AllDockWidgetAreas)
-        self.addDockWidget(area, dock)
-        return dock
+        self.dock_frame = self.zones.add("Engine frame", self.frame_panel)
+        self.docks = tuple(self.zones.docks())
 
     def _build_toolbar(self) -> None:
         bar = QToolBar()
@@ -255,18 +249,11 @@ class MainWindow(QMainWindow):
 
         bar.addSeparator()
 
-        self.act_wireframe = QAction(self, checkable=True)
-        self.act_wireframe.toggled.connect(
-            lambda on: self.engine.console(f"r4_wireframe {1 if on else 0}"))
-        bar.addAction(self.act_wireframe)
-
-        # Альбедо гасится, нормали остаются: видно, как свет лепит форму.
-        # Распрямление нормалей есть отдельной командой r4_flat_normals, но в
-        # панель не вынесено - без них картинка перестаёт что-либо показывать.
-        self.act_light_only = QAction(self, checkable=True)
-        self.act_light_only.toggled.connect(
-            lambda on: self.engine.console(f"r4_light_only {1 if on else 0}"))
-        bar.addAction(self.act_light_only)
+        # net1407: этапы кадра одним списком (sdk/stages_menu.py) вместо кнопок «Каркас» и
+        # «Только свет»: у каждого этапа конвейера своя галочка, а оба прежних вида - в том же
+        # списке, ниже этапов. Список строится из переменных движка r_stage_*.
+        self.stages_button = FrameStagesButton(self.engine)
+        bar.addWidget(self.stages_button)
 
         # Одна кнопка на выбор и панель редактора. Раздельными они были ошибкой:
         # выбор без панели показывает рамку и молчит, панель без выбора всегда
@@ -370,23 +357,14 @@ class MainWindow(QMainWindow):
         # Показ и скрытие панелей — здесь, а не на панели инструментов.
         # Центральная вкладка сюда не попадает намеренно: её скрыть нельзя.
         self.menu_windows = menubar.addMenu("")
+        # net1406: панелей много, и половина нужна не всегда - каждая показывается и прячется
+        # своей галочкой. Спрятанный док не уничтожается: списки и фильтры переживают возврат.
+        self.menu_panels = self.menu_windows.addMenu("")
         for dock in self.docks:
-            self.menu_windows.addAction(dock.toggleViewAction())
-
-        # Вкладок ресурсов уже двенадцать, и половина из них нужна не всегда.
-        # Скрытая вкладка не уничтожается — только вынимается из QTabWidget,
-        # поэтому её состояние (списки, фильтры) переживает включение обратно.
-        self.menu_windows.addSeparator()
-        self.menu_resource_tabs = self.menu_windows.addMenu("")
-        self.resource_tab_actions: dict[str, QAction] = {}
-        hidden = set(cfg.get_list(self.settings, "resources/hidden_tabs"))
-        for key in self.resources.tab_keys():
-            act = QAction(tr(key), self, checkable=True)
-            act.setChecked(key not in hidden)
-            act.toggled.connect(lambda on, k=key: self._set_resource_tab(k, on))
-            self.menu_resource_tabs.addAction(act)
-            self.resource_tab_actions[key] = act
-        self.resources.apply_hidden_tabs(hidden)
+            self.menu_panels.addAction(dock.toggleViewAction())
+        self.act_reset_layout = QAction(self)
+        self.act_reset_layout.triggered.connect(self.zones.reset)
+        self.menu_windows.addAction(self.act_reset_layout)
 
         # Консоль тоже стала многовкладочной: там теперь сценарий и сам лог.
         # Своё подменю, а не общее с ресурсами: это разные доки, и «Сценарий»
@@ -398,18 +376,6 @@ class MainWindow(QMainWindow):
         self.act_stallwatch.setChecked(cfg.get(self.settings, "debug/stallwatch", "1") != "0")
         self.act_stallwatch.toggled.connect(self._toggle_stallwatch)
         self.menu_windows.addAction(self.act_stallwatch)
-
-        self.menu_console_tabs = self.menu_windows.addMenu("")
-        self.console_tab_actions: dict[str, QAction] = {}
-        console_hidden = set(cfg.get_list(self.settings, "console/hidden_tabs"))
-        for key in self.console.tab_keys():
-            act = QAction(tr(key), self, checkable=True)
-            act.setChecked(key not in console_hidden)
-            act.toggled.connect(lambda on, k=key: self._set_console_tab(k, on))
-            self.menu_console_tabs.addAction(act)
-            self.console_tab_actions[key] = act
-        self.console.apply_hidden_tabs(console_hidden)
-        self._sync_console_tab_actions()
 
         self.menu_languages = menubar.addMenu("")
         self.lang_group = QActionGroup(self)
@@ -432,6 +398,10 @@ class MainWindow(QMainWindow):
         self.act_resource_manager = QAction(self)
         self.act_resource_manager.triggered.connect(self._open_resource_manager)
         self.menu_resources.addAction(self.act_resource_manager)
+        # net1412: данные вкладок кешируются до изменения gamedata; это - перечитать сейчас.
+        self.act_reread = QAction(self)
+        self.act_reread.triggered.connect(self._reread_gamedata)
+        self.menu_resources.addAction(self.act_reread)
 
         # Docs sit in the menu bar (a clickable top-level item, not a dropdown)
         # and open in a separate window.
@@ -472,12 +442,9 @@ class MainWindow(QMainWindow):
         self.menu_windows.setTitle(tr("Windows"))
         self.act_stallwatch.setText(tr("Stall watch"))
         self.act_stallwatch.setToolTip(tr("Reports in the console who delayed an engine frame"))
-        self.menu_resource_tabs.setTitle(tr("Resource tabs"))
-        for key, act in self.resource_tab_actions.items():
-            act.setText(tr(key))
-        self.menu_console_tabs.setTitle(tr("Console tabs"))
-        for key, act in self.console_tab_actions.items():
-            act.setText(tr(key))
+        self.menu_panels.setTitle(tr("Panels"))
+        self.act_reset_layout.setText(tr("Reset layout"))
+        self.act_reset_layout.setToolTip(tr("Puts every panel back into its default zone"))
         self.menu_languages.setTitle(tr("Languages"))
         self.menu_resources.setTitle(tr("Resources"))
         self.act_docs.setText(tr("Docs"))
@@ -485,6 +452,8 @@ class MainWindow(QMainWindow):
         self.act_open_captures.setText(tr("Open captures folder"))
         self.act_open_captures.setToolTip(str(self._captures_dir()))
         self.act_resource_manager.setText(tr("Resource manager"))
+        self.act_reread.setText(tr("Re-read gamedata"))
+        self.act_reread.setToolTip(tr("Drops the cached lists; panels read the resource set again"))
         self.act_search.setText(tr("Search inside files") + "…")
         self.act_search.setToolTip(tr("Find text inside the resource set"))
         self.act_b3_build.setText(tr("Build render data (B3)"))
@@ -497,8 +466,7 @@ class MainWindow(QMainWindow):
         self.act_record_steps.setText("● " + tr("Record steps"))
         self.act_cam_actor.setText(tr("Camera: actor"))
         self.act_cam_free.setText(tr("Camera: free"))
-        self.act_wireframe.setText("△ " + tr("Wireframe"))
-        self.act_wireframe.setToolTip(tr("Polygon mesh over the main pass only"))
+        self.stages_button.retranslate()
         self.act_select.setText("⬚ " + tr("Edit"))
         self._update_edit_badge()
         self.act_select.setToolTip(
@@ -513,9 +481,6 @@ class MainWindow(QMainWindow):
         self.act_scale.setToolTip(
             tr("Drag up to grow. Visual only: collision and AI keep the old size")
             + "\n" + tr("Available while Edit is on"))
-        self.act_light_only.setText("◐ " + tr("Light only"))
-        self.act_light_only.setToolTip(
-            tr("No textures, normals kept - the light alone shapes the scene"))
         self.act_reload_engine.setText("\U0001f504 " + tr("Reload engine"))
         self.act_reload_engine.setToolTip(
             tr("Restarts the engine in this process, keeping the SDK open"))
@@ -526,35 +491,13 @@ class MainWindow(QMainWindow):
         self.act_set_start.setToolTip(
             tr("Writes the actor position into sdk.ini of this resource set"))
 
-        self.dock_steps.setWindowTitle(tr("Steps"))
-        self.dock_resources.setWindowTitle(tr("Resources"))
-        self.dock_console.setWindowTitle(tr("Console"))
-        self.dock_frame.setWindowTitle(tr("Engine frame"))
+        self.zones.retranslate()   # заголовки доков; пункты меню «Панели» берут текст оттуда же
         self.frame_panel.retranslate()
 
         for panel in (self.steps, self.resources, self.console, self.viewport_page):
             panel.retranslate()
 
         self._on_capture_changed(getattr(getattr(self, "bridge", None), "captured", False))
-
-    def _set_resource_tab(self, key: str, visible: bool) -> None:
-        self.resources.set_tab_visible(key, visible)
-        cfg.set_list(self.settings, "resources/hidden_tabs", self.resources.hidden_tabs())
-
-    def _set_console_tab(self, key: str, visible: bool) -> None:
-        self.console.set_tab_visible(key, visible)
-        cfg.set_list(self.settings, "console/hidden_tabs", self.console.hidden_tabs())
-        # Спрятать последнюю вкладку панель не даёт — пустой док выглядит
-        # поломкой. Отказ надо показать в галочке, иначе меню будет уверять,
-        # что вкладка скрыта, а она на месте.
-        self._sync_console_tab_actions()
-
-    def _sync_console_tab_actions(self) -> None:
-        hidden = set(self.console.hidden_tabs())
-        for key, act in self.console_tab_actions.items():
-            act.blockSignals(True)
-            act.setChecked(key not in hidden)
-            act.blockSignals(False)
 
     def _set_language(self, code: str) -> None:
         i18n.set_language(code)
@@ -595,6 +538,7 @@ class MainWindow(QMainWindow):
             return
 
         localization.forget()
+        data_store().invalidate(gamedata)   # подписи в кеше - на прежнем языке
         self.resources.set_root(gamedata)
         self.statusBar().showMessage(
             f"{tr('game language')}: {wanted} - {tr('restarting the engine')}")
@@ -676,6 +620,7 @@ class MainWindow(QMainWindow):
         self.frame_panel.set_engine(self.engine)
         self.frame_panel.save_dir = self.project.log_path.parent
         self.resources.set_engine(self.engine)
+        self.stages_button.set_engine(self.engine)
         self.resources.set_root(self.project.path / "gamedata")
         if self.resources.saves_panel is not None:
             self.resources.saves_panel.set_dir(self.project.saves_dir)
@@ -910,6 +855,8 @@ class MainWindow(QMainWindow):
 
         self._apply_start_state()
         self._advance_splash()
+        # net1414: на уровне без симуляции движок теперь сам даёт хосту актёра - свободная камера
+        # больше не включается автоматически (она забирала клавиши у «нажмите клавишу» после загрузки).
         # Полёт живёт в кадре хоста, а не в движке: CSdkCamera только принимает
         # позицию, поэтому без этого вызова картинка стоит на месте.
         self.freecam.update(dt)
@@ -1079,6 +1026,23 @@ class MainWindow(QMainWindow):
             self.recorder.stop_recording()
             count = len(self.recorder.recording.steps)
             self.statusBar().showMessage(f"{count} {tr('steps recorded')}")
+
+    def _free_level_camera(self) -> None:
+        """Уровень без симуляции (net1411): актёра нет - сразу свободная камера.
+
+        Ходить там некем, и вид без хозяина просто стоит. Включаем один раз на
+        каждую загрузку: если оператор сам вернул «камеру актёра», не спорим.
+        """
+        level = getattr(self.engine, "free_level", "")
+        if not level:
+            self._free_level_done = ""
+            return
+        if getattr(self, "_free_level_done", "") == level or self.freecam.active:
+            return
+        if (self.engine.level_name() or "") != level or self.engine.actor_ready:
+            return
+        self._free_level_done = level
+        self.act_cam_free.setChecked(True)
 
     def _toggle_free_camera(self, on: bool) -> None:
         if on:
@@ -1696,6 +1660,17 @@ class MainWindow(QMainWindow):
         except OSError:
             pass
 
+    def _reread_gamedata(self) -> None:
+        data_store().invalidate()
+        self.statusBar().showMessage(tr("reading the resource set..."))
+
+    def changeEvent(self, event):  # noqa: N802 - именование Qt
+        super().changeEvent(event)
+        # net1412: окно снова активно - gamedata могли править снаружи (редактор, распаковщик).
+        # Сверка отпечатков идёт в фоне; изменившиеся наборы вкладки перечитают сами.
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            data_store().recheck()
+
     def closeEvent(self, event):  # noqa: N802 - именование Qt
         self._close_t0 = None
         self._close_step("close: begin")
@@ -1734,7 +1709,7 @@ class MainWindow(QMainWindow):
             self.video.stop()
             self._close_step("close: video stopped")
         self.settings.setValue("viewport/preset", self.viewport_page.preset_index())
-        cfg.save_layout(self, self.settings)
+        self.zones.save()
         self.settings.sync()
         self._close_step("close: layout saved, engine stop...")
         self.engine.stop()

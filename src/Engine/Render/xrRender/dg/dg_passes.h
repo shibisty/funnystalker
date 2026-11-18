@@ -363,6 +363,24 @@ bool taa_opaque(Diligent::ITexture* color);
 // net444: растянуть src на весь dst (билинейно) - сцена в пониженном разрешении -> полное (dg_render_scale)
 bool blit(Diligent::ITexture* src, Diligent::ITexture* dst);
 
+// net1409: разбор кадра (консоль r_view, SDK - список «Этапы кадра»): вместо итога показать один из промежуточных
+// буферов. Пишет в output (rt_Generic_0) перед итоговой сборкой, так что картинка дальше идёт обычным путём.
+// mode: 1 - альбедо (rt_Color.rgb), 2 - нормали (вид, n * 0.5 + 0.5), 3 - глубина (лог. шкала до 500 м),
+// 4 - блеск (rt_Color.a), 5 - накопленный свет (rt_Accumulator, сжат до [0, 1]), 6 - AO (rt_ssao_temp).
+constexpr int kFrameViewModes = 6;
+struct FrameViewInputs
+{
+    int mode{};                     // 1..kFrameViewModes
+    Diligent::ITexture* color{};    // rt_Color
+    Diligent::ITexture* position{}; // rt_Position
+    Diligent::ITexture* normal{};   // rt_Normal (может не быть при gbuffer_opt)
+    Diligent::ITexture* accum{};    // rt_Accumulator
+    Diligent::ITexture* ao{};       // rt_ssao_temp (может не быть)
+    Diligent::ITexture* output{};   // rt_Generic_0
+    bool gbuffer_opt{};             // без G-буфера 2: нормаль упакована в rt_Position.xy
+};
+bool frame_view(const FrameViewInputs& in);
+
 // net448: GTAO (по XeGTAO) вместо SSAO/HDAO/HBAO R4 - проход в разрешении сцены по rt_Position (z, нормаль при
 // gbuffer_opt) и глубине (маски худа и неба), затем размытие 3x3 по глубине и (net449) накопление по кадрам -
 // в output (rt_ssao_temp, R16F).

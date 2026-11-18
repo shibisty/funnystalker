@@ -395,10 +395,59 @@ class ModelPreview(QWidget):
         layout.addStretch(1)
         layout.addWidget(self._controls)
 
+        # net1404: рисование на OpenGL (sdk/model_view_gl.py) - уровень картинки gmv. Окно создаётся
+        # при первой модели, которая это умеет (нужна xrPreview.dll с данными для GPU). Не вышло -
+        # старая DLL, нет OpenGL 4.1, не собрался шейдер - остаёмся на QPainter, как раньше.
+        self._gl = None
+        self._gl_broken = False
+        self._gl_active = False
+
         self.setMinimumSize(180, 220)
         self.setToolTip(tr("Drag to turn, wheel to zoom"))
 
     # -- данные ------------------------------------------------------------
+
+    # -- OpenGL (net1404) ----------------------------------------------------
+
+    def _gl_view(self):
+        """Окно OpenGL или None, если им пользоваться нельзя."""
+        if self._gl_broken:
+            return None
+        if self._gl is None:
+            try:
+                from .model_view_gl import ModelViewGL
+
+                view = ModelViewGL(self)
+                view.failed.connect(self._gl_failed)
+                view.setToolTip(tr("Drag to turn, Shift+drag to move, wheel to zoom, right click for options"))
+                self.layout().insertWidget(0, view, 1)
+                view.hide()
+                self._gl = view
+            except Exception as error:
+                print(f"model_preview: OpenGL недоступен, предпросмотр на QPainter: {error}")
+                self._gl_broken = True
+                return None
+        return self._gl
+
+    def _gl_show(self, on: bool) -> None:
+        """Показать окно OpenGL вместо картинки QPainter или вернуть её."""
+        self._gl_active = bool(on)
+        if self._gl is None:
+            return
+        self._gl.setVisible(self._gl_active)
+        # Пружина делит высоту с окном OpenGL - пока оно показано, места ей не нужно.
+        self.layout().setStretch(1, 0 if self._gl_active else 1)
+        self._play.setInterval(16 if self._gl_active else PLAY_INTERVAL)
+
+    def _gl_failed(self, error: str) -> None:
+        """Контекст или шейдеры не поднялись: дальше работаем по-старому."""
+        print(f"model_preview: OpenGL не заработал, предпросмотр на QPainter: {error}")
+        self._gl_broken = True
+        self._gl_show(False)
+        if self._model is not None:
+            self._prepare()
+            self._apply_pose()
+            self.update()
 
     def clear(self) -> None:
         self._close_model()
@@ -410,6 +459,9 @@ class ModelPreview(QWidget):
     def _close_model(self) -> None:
         """Модель из библиотеки держит хэндл в C++ — его надо отдать."""
         self._halt()
+        if self._gl is not None:
+            self._gl.set_model(None)   # окно держит модель и зовёт её в кадре - отдаём до закрытия
+        self._gl_show(False)
         self._generation += 1   # картинки, которые ещё считаются, - выбросить
         self._settled_image, self._settled_key, self._render_key = None, None, None
         close = getattr(self._model, "close", None)
@@ -435,7 +487,14 @@ class ModelPreview(QWidget):
 
         self._model = model
         self._error = ""
-        self._prepare()
+        view = self._gl_view() if getattr(model, "gpu", False) else None
+        if view is not None:
+            # Модель целиком в видеопамяти: списки граней для QPainter не нужны.
+            self._faces, self._coarse, self._defs, self._defs_coarse = [], [], [], []
+            view.set_model(model, self._textures)
+            self._gl_show(True)
+        else:
+            self._prepare()
         self._fill_motions()
         self.update()
         return True
@@ -541,6 +600,8 @@ class ModelPreview(QWidget):
         потерянные кадры, из-за которых грубый набор и появился. Полный
         досчитывается один раз, когда проигрывание остановили.
         """
+        if self._gl_active:
+            return   # рисует видеокарта, грани не собираются
         vertices, normals = self._vertices, self._normals
         self._coarse = [(vertices[m][a], vertices[m][b], vertices[m][c],
                          normals[m][a], normals[m][b], normals[m][c], colour)
@@ -629,7 +690,7 @@ class ModelPreview(QWidget):
         if self._model is None or self._motion < 0:
             self._stop_play()
             return
-        self._time += PLAY_INTERVAL / 1000.0
+        self._time += self._play.interval() / 1000.0
         self._apply_pose()
         self.update()
 
@@ -641,6 +702,10 @@ class ModelPreview(QWidget):
         и не показан, но проверка дешевле, чем разбираться потом.
         """
         model = self._model
+        if self._gl_active:
+            # Кости считает библиотека прямо в кадре, вершины скиннит шейдер.
+            self._gl.set_pose(self._motion, self._time)
+            return
         pose = getattr(model, "pose", None)
         if pose is None:
             return
@@ -890,6 +955,8 @@ class ModelPreview(QWidget):
     def paintEvent(self, _event):  # noqa: N802 - именование Qt
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(26, 26, 30))
+        if self._gl_active:
+            return   # модель рисует дочернее окно OpenGL
 
         if self._error:
             painter.setPen(QColor(190, 120, 120))

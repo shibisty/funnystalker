@@ -392,6 +392,30 @@ static class cl_dg_skin2 : public R_constant_setup
     }
 } binder_dg_skin2;
 
+#ifdef XR_RENDER_NG
+// net1378 (NG3a): константы света для кластерного прохода NG - те же значения, что отдают binder-ы выше (pbr, pbr2, wet, foliage, foliage2, skin, skin2) и pos_decompression_params
+void ng_light_constants(float c[7][4], float pd[4])
+{
+    const bool on = ps_dg_pbr && RImplementation.o.dg_gbuffer;
+    const float v0[4] = {on ? 1.f : 0.f, ps_dg_pbr_rough0, ps_dg_pbr_rough1, ps_dg_pbr_spec};
+    const float v1[4] = {ps_dg_pbr_metal, ps_dg_pbr_metal_diffuse, ps_dg_pbr_env, float(ps_dg_pbr_ref)};
+    const float v2[4] = {ps_dg_ssr_wet, ps_dg_ssr_wet_boost, std::clamp(ps_dg_wet_rough, 0.f, 1.f), std::clamp(ps_dg_wet_film, 0.f, 2.f)};
+    const float fm = RImplementation.o.dg_gbuffer ? float(ps_dg_foliage) : 0.f;
+    const float v3[4] = {fm, ps_dg_foliage_wrap, ps_dg_foliage_trans, ps_dg_foliage_spec};
+    const float v4[4] = {ps_dg_foliage_rough, ps_dg_foliage_diffuse, ps_dg_foliage_ao, 0.f};
+    const float sm = RImplementation.o.dg_gbuffer ? float(ps_dg_skin) : 0.f;
+    const float v5[4] = {sm, ps_dg_skin_wrap, ps_dg_skin_rough, ps_dg_skin_spec};
+    const float v6[4] = {ps_dg_skin_scatter, 0.f, 0.f, 0.f};
+    std::memcpy(c[0], v0, 16); std::memcpy(c[1], v1, 16); std::memcpy(c[2], v2, 16); std::memcpy(c[3], v3, 16);
+    std::memcpy(c[4], v4, 16); std::memcpy(c[5], v5, 16); std::memcpy(c[6], v6, 16);
+    const float vert_tan = -1.0f * tanf(deg2rad(RHost().View().fFOV / 2.0f));
+    const float horz_tan = -vert_tan / RHost().View().fASPECT;
+    pd[0] = horz_tan; pd[1] = vert_tan;
+    pd[2] = (2.0f * horz_tan) / float(RHost().Frame().dwWidth);
+    pd[3] = (2.0f * vert_tan) / float(RHost().Frame().dwHeight);
+}
+#endif
+
 // net491: объёмный туман в сборке 1 - x вкл (итог этого кадра есть), y near, z 1/ln(far/near), w сила
 static class cl_dg_fog : public R_constant_setup
 {
@@ -508,7 +532,8 @@ static class cl_dg_ground : public R_constant_setup
         const auto& p = dg_ground_h_params;
         const bool on = p.valid && ps_dg_wet_time > 0.f;
         const float mip = std::max(std::log2(std::max(ps_dg_puddle_low_radius, 1.f) / std::max(p.cell, 0.1f)), 0.f);
-        cmd_list.set_c(C, on ? std::clamp(ps_dg_puddle_low, 0.f, 1.f) : 0.f, mip, std::max(ps_dg_puddle_low_depth, 0.02f), p.valid ? 1.f : 0.f);
+        cmd_list.set_c(C, on ? std::clamp(ps_dg_puddle_low, 0.f, 1.f) : 0.f, mip, std::max(ps_dg_puddle_low_depth, 0.02f),
+            p.valid ? 1.f + (p.has_depth ? std::clamp(ps_dg_puddle_fill, 0.f, 1.f) : 0.f) : 0.f); // net1371: w - 0 нет карты, 1 + доля заливки впадин
     }
 } binder_dg_ground;
 static class cl_dg_ground2 : public R_constant_setup

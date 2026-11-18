@@ -136,6 +136,20 @@ class KeyedTabs:
         self._tabs.append((key, widget))
         self.addTab(widget, tr(key))
 
+    def take_tabs(self) -> list[tuple[str, QWidget]]:
+        """Вынуть все страницы из QTabWidget и отдать их вместе с ключами (net1406).
+
+        Панели переехали из вкладок одного дока в отдельные доки по зонам окна
+        (sdk/zones.py). Сам объект остаётся владельцем страниц и их логики -
+        перевод, смена движка и набора ресурсов идут через него, как раньше, -
+        но на экране его больше нет.
+        """
+        for _key, widget in self._tabs:
+            index = self.indexOf(widget)
+            if index >= 0:
+                self.removeTab(index)
+        return list(self._tabs)
+
     def tab_keys(self) -> list[str]:
         return [key for key, _ in self._tabs]
 

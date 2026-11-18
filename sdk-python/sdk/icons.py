@@ -24,17 +24,35 @@ ROW_HEIGHT = 24
 class IconCache:
     """Иконки одного набора ресурсов."""
 
-    def __init__(self, gamedata) -> None:
-        self._atlas: Path | None = localization.atlas_path(gamedata)
+    def __init__(self, gamedata, pixels: dict | None = None) -> None:
+        # `pixels` - готовые картинки из кеша (datasets.ICONS): тогда атлас здесь
+        # не читается вовсе, а иконка - это только QImage -> QPixmap.
+        self._pixels = pixels
+        self._atlas: Path | None = None if pixels is not None else localization.atlas_path(gamedata)
         self._cache: dict[str, QIcon] = {}
         # Один раз не смогли — не пробуем снова на каждой из трёхсот секций.
-        self._broken = self._atlas is None
+        self._broken = pixels is None and self._atlas is None
+
+    def by_name(self, name: str) -> QIcon | None:
+        """Иконка секции из готовых картинок. Без них - None: атлас по имени не разобрать."""
+        if name in self._cache:
+            return self._cache[name]
+        found = (self._pixels or {}).get(name)
+        if found is None:
+            return None
+        from .loading import image_from
+
+        icon = QIcon(QPixmap.fromImage(image_from(found)))
+        self._cache[name] = icon
+        return icon
 
     @property
     def available(self) -> bool:
         return not self._broken
 
     def icon(self, section: Section) -> QIcon | None:
+        if self._pixels is not None:
+            return self.by_name(section.name)
         if self._broken or self._atlas is None:
             return None
         if section.name in self._cache:

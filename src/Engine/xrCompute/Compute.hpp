@@ -59,6 +59,32 @@ public:
     }
     bool failed() const { return s_ && s_->failed.load(std::memory_order_acquire); }
 
+    // Для путей исполнения (ЦП, xrJobs, позже GPU/CUDA): забор на `units` единиц работы (кусков или элементов);
+    // каждый путь вызывает complete(n) по мере готовности, fail() - если ядро бросило исключение.
+    static Fence pending(std::size_t units)
+    {
+        Fence f;
+        if (units)
+        {
+            f.s_ = std::make_shared<State>();
+            f.s_->left.store(units, std::memory_order_release);
+        }
+        return f;
+    }
+    void complete(std::size_t units = 1) const
+    {
+        if (s_ && s_->left.fetch_sub(units, std::memory_order_acq_rel) == units)
+        {
+            std::lock_guard<std::mutex> lk(s_->m);
+            s_->cv.notify_all();
+        }
+    }
+    void fail() const
+    {
+        if (s_)
+            s_->failed.store(true, std::memory_order_release);
+    }
+
 private:
     friend class CpuCompute;
     struct State

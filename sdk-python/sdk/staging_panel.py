@@ -36,13 +36,11 @@ from PyQt6.QtWidgets import (
     QSplitter, QVBoxLayout, QWidget,
 )
 
-from . import localization
-from .gamedata import (carriables as carriable_items,
-                       creatures as spawnable_creatures,
-                       scan_sounds, scan_visuals)
+from . import datasets, localization
+from .loading import Binding, BusyBar
 from .i18n import tr
 from .model_preview import ModelPreview
-from .widgets import in_background, searchable
+from .widgets import searchable
 
 
 @dataclass
@@ -106,6 +104,10 @@ class StagingPanel(QWidget):
         spawn_layout.addLayout(radius_row)
         self.section_count = self._note("")
         spawn_layout.addWidget(self.section_count)
+        # net1412: списки моделей, звуков и предметов - из кеша данных, с полосой загрузки.
+        self.busy = BusyBar()
+        spawn_layout.addWidget(self.busy)
+        self._data = Binding(self, datasets.STAGING, self._on_sections_loaded, self.busy, self._on_sections_failed)
 
         # -- список
         self.list = QListWidget()
@@ -330,8 +332,7 @@ class StagingPanel(QWidget):
         self._gamedata = gamedata
         self._sections_loaded = False
         self.preview.set_textures_root(Path(gamedata) / "textures")
-        if self.isVisible():
-            self._load_sections()
+        self._data.set_gamedata(gamedata)
 
     def _load_sections(self) -> None:
         """Всё тяжёлое — в фоне.
@@ -341,34 +342,13 @@ class StagingPanel(QWidget):
         секунд — в обработчике showEvent это ровно сорок секунд неотвечающего
         окна. Панель показывается сразу и наполняется, когда поток закончит.
         """
-        if self._sections_loaded or self._gamedata is None:
-            return
-        self._sections_loaded = True
+        self._data.ensure()
 
-        gamedata = self._gamedata
-        self.section_count.setText(tr("reading the resource set..."))
-
-        def work():
-            # Всё, что трогает диск, — здесь. Обратно уходят готовые списки:
-            # виджеты из чужого потока трогать нельзя.
-            creatures = spawnable_creatures(gamedata)
-            return {
-                "visuals": scan_visuals(gamedata),
-                "sounds": scan_sounds(gamedata),
-                "items": [(localization.labelled(gamedata, i), i.name)
-                          for i in carriable_items(gamedata)],
-                "creatures": [(f"{localization.labelled(gamedata, c)}   ({c.clsid})", c.name)
-                              for c in creatures],
-                "creature_count": len(creatures),
-            }
-
-        self._loader = in_background(work, self._on_sections_loaded)
+    def _on_sections_failed(self, error) -> None:
+        self.section_count.setText(f"{tr('could not read the resource set')}: {error}")
 
     def _on_sections_loaded(self, result) -> None:
-        if isinstance(result, Exception):
-            self.section_count.setText(f"{tr('could not read the resource set')}: {result}")
-            self._sections_loaded = False   # дать повторить при следующем показе
-            return
+        self._sections_loaded = True
 
         # Сигналы гасим: currentTextChanged подключён к предпросмотру, и
         # clear() с addItems() дёргали его дважды - сначала пустым путём, потом

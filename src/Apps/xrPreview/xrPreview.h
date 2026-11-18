@@ -103,6 +103,42 @@ XRPREVIEW_API int xrp_pose(xrp_model model, int motion, float time);
 XRPREVIEW_API int xrp_mesh_geometry(xrp_model model, int mesh,
     float* positions, float* normals, float* uvs, uint16_t* indices);
 
+// --- данные для рисования на GPU (net1404) -----------------------------------
+//
+// Хост с OpenGL/D3D скиннит сам, в вершинном шейдере: ему нужны вершины в позе
+// привязки, номера костей с весами и матрицы костей на кадр. Это дешевле
+// xrp_pose + xrp_mesh_geometry: на кадр считаются только кости, вершины лежат
+// в видеопамяти.
+
+// Имя шейдера части, как в файле ("models\\model", "models\\model_aref" ...). По
+// нему хост решает, резать ли по альфе. Договор о буфере - как у xrp_mesh_texture.
+XRPREVIEW_API int xrp_mesh_shader(xrp_model model, int mesh, char* buffer, int size);
+
+// Вершины части в позе привязки, от позы не зависят. Любой указатель может быть
+// нулевым. positions, normals - по 3 float на вершину; tangents - 4 (xyz и знак
+// бинормали: B = cross(N, T) * w), посчитаны по развёртке; bones - 4 uint16;
+// weights - 4 float, в сумме 1, неиспользуемые связи - вес 0.
+XRPREVIEW_API int xrp_mesh_skin(xrp_model model, int mesh,
+    float* positions, float* normals, float* tangents, uint16_t* bones, float* weights);
+
+// Кость: имя (договор о буфере общий) и номер родителя, -1 у корня и у неверного номера.
+XRPREVIEW_API int xrp_bone_name(xrp_model model, int bone, char* buffer, int size);
+XRPREVIEW_API int xrp_bone_parent(xrp_model model, int bone);
+
+// Поставить в позу только кости, без пересчёта вершин на ЦП. Время заворачивается
+// как в xrp_pose. Геометрия xrp_mesh_geometry при этом остаётся от последнего xrp_pose.
+XRPREVIEW_API int xrp_pose_bones(xrp_model model, int motion, float time);
+
+// Матрицы скиннинга текущей позы: 16 float на кость, раскладка движка (строки -
+// оси, четвёртая строка - перенос, точка умножается слева). Те же 16 чисел,
+// прочитанные по столбцам, - матрица для умножения точки справа (OpenGL), без
+// транспонирования. Возвращает число костей; out может быть нулевым.
+XRPREVIEW_API int xrp_bone_matrices(xrp_model model, float* out16);
+
+// Положения суставов в текущей позе, 3 float на кость, в пространстве модели -
+// чтобы нарисовать скелет линиями кость-родитель. Возвращает число костей.
+XRPREVIEW_API int xrp_bone_positions(xrp_model model, float* out3);
+
 // Последняя ошибка словами. Пустая строка - ошибки не было.
 XRPREVIEW_API const char* xrp_last_error();
 

@@ -2318,13 +2318,13 @@ void CRenderTarget::phase_combine()
             std::memcpy(g.reproject, &reproject, sizeof(g.reproject));
         }
         g.blend = ps_dg_gtao_blend;
-        if (!dg::gtao(g))
+        if (!r_stage2_on(RSTAGE2_AO) || !dg::gtao(g)) // net1410: этап выключен - затенения нет (AO = 1)
             RCache.ClearRT(rt_ssao_temp, Fcolor{1.f, 1.f, 1.f, 1.f});
         RCache.Invalidate(); // кэши состояний движка не знают, что ставил Diligent
     }
     // net491: объёмный туман - сетка фрокселей (Diligent compute) до сборки 1; сборка 1 берёт s_dg_fog
     // net520: туман считается после солнца (dg_fog_dispatch из rp_sun); здесь - если в этом кадре не было
-    if (m_dg_fog_frame != RHost().Frame().dwFrame)
+    if (m_dg_fog_frame != RHost().Frame().dwFrame && r_stage2_on(RSTAGE2_FOG)) // net1410
     {
         steps.next("cb_fog");
         dg_fog_dispatch();
@@ -2384,11 +2384,13 @@ void CRenderTarget::phase_combine()
         // RCache.set_ColorWriteEnable					();
         //	Moved to shader!
         // RCache.set_Z(FALSE);
-        RHost().Environment().RenderSky();
+        if (r_stage2_on(RSTAGE2_SKY)) // net1410
+            RHost().Environment().RenderSky();
 
         //	Igor: Render clouds before compine without Z-test
         //	to avoid siluets. HOwever, it's a bit slower process.
-        RHost().Environment().RenderClouds();
+        if (r_stage2_on(RSTAGE2_SKY))
+            RHost().Environment().RenderClouds();
 
         //	Moved to shader!
         // RCache.set_Z(TRUE);
@@ -2418,7 +2420,7 @@ void CRenderTarget::phase_combine()
     }
 
     // Draw full-screen quad textured with our scene image
-    if (!_menu_pp)
+    if (!_menu_pp && r_stage2_on(RSTAGE2_COMBINE1)) // net1410
     {
         steps.next("cb_combine1"); // освещение + G-буфер -> HDR, MSAA-выборки
         PIX_EVENT(combine_1);
@@ -2559,7 +2561,7 @@ void CRenderTarget::phase_combine()
     }
 
     // net632: зонды отражённого света - до SSGI (SSGI видит уже подсвеченное зондами)
-    if (RImplementation.o.dg_gbuffer && ps_dg_probe > 0.f && !_menu_pp)
+    if (RImplementation.o.dg_gbuffer && ps_dg_probe > 0.f && !_menu_pp && r_stage_on(RSTAGE_PROBE)) // net1407
     {
         steps.next("cb_probe");
         const auto& view = RHost().View();
@@ -2733,7 +2735,7 @@ void CRenderTarget::phase_combine()
         }
     }
     // net630: SSGI - отражённый свет (до SSR: отражения видят уже подсвеченное)
-    if (RImplementation.o.dg_gbuffer && ps_dg_ssgi > 0.f && !_menu_pp)
+    if (RImplementation.o.dg_gbuffer && ps_dg_ssgi > 0.f && !_menu_pp && r_stage_on(RSTAGE_SSGI)) // net1407
     {
         steps.next("cb_ssgi");
         const auto& view = RHost().View();
@@ -2758,7 +2760,7 @@ void CRenderTarget::phase_combine()
             RCache.Invalidate();
     }
     // net478: SSR - отражения непрозрачного в экранном пространстве (G-буфер 2), до прозрачного и снимка TAA
-    if (RImplementation.o.dg_gbuffer && ps_dg_ssr > 0.f && !_menu_pp)
+    if (RImplementation.o.dg_gbuffer && ps_dg_ssr > 0.f && !_menu_pp && r_stage_on(RSTAGE_SSR)) // net1407
     {
         steps.next("cb_ssr");
         const auto& view = RHost().View();
@@ -2904,7 +2906,7 @@ void CRenderTarget::phase_combine()
     const bool gb_seen = ps_r_gb_seen != 0;
     ps_r_gb_seen = 0;
     if (RImplementation.o.dg_gbuffer && (ps_dg_ssr_water > 0.f || ps_dg_water > 0.f || gb_seen) && !_menu_pp &&
-        rt_dg_scene._get())
+        rt_dg_scene._get() && r_stage2_on(RSTAGE2_SCENE_COPY)) // net1410
     {
         steps.next("cb_scene_copy");
         if (dg::blit(rt_Generic_0_r->pSurface, rt_dg_scene->pSurface))
@@ -2926,13 +2928,18 @@ void CRenderTarget::phase_combine()
         RCache.set_ColorWriteEnable();
         //	TODO: DX11: CHeck this!
         // RHost().Environment().RenderClouds	();
+        // net1410: этап выключен - прозрачное проходится без записи цвета (списки чистит их рисование)
+        if (!r_stage2_on(RSTAGE2_FORWARD))
+            RCache.set_ColorWriteEnable(FALSE);
         RImplementation.render_forward();
+        if (!r_stage2_on(RSTAGE2_FORWARD))
+            RCache.set_ColorWriteEnable();
                     RHost().OnRenderPPUI_main(); // PP-UI
     }
 
     //	Igor: for volumetric lights
     //	combine light volume here
-    if (m_bHasActiveVolumetric)
+    if (m_bHasActiveVolumetric && r_stage_on(RSTAGE_VOLUMETRIC)) // net1407
     {
         steps.next("cb_volumetric");
         phase_combine_volumetric();
@@ -2951,7 +2958,7 @@ void CRenderTarget::phase_combine()
 
     bool dg_upscaled = false; // net445: DLSS-SR уже вывел кадр в rt_Generic_0 (полный)
     // net437: TAA на Diligent - кадр (rt_Generic_0: LDR после прозрачного) копится с историей; до bloom и сборки
-    if (RImplementation.taa().on && !_menu_pp)
+    if (RImplementation.taa().on && !_menu_pp && r_stage2_on(RSTAGE2_TAA)) // net1410
     {
         steps.next("cb_taa");
         const auto& taa = RImplementation.taa();
@@ -3041,7 +3048,7 @@ void CRenderTarget::phase_combine()
     steps.next("cb_particles"); // net893: GPU-частицы (брызги дождя, попадания) - отдельно от bloom
     // net721 (F4.0): брызги дождя - GPU-частицы; рождение по карте дождя (только при мокрых поверхностях: карта
     // рисуется лишь тогда), после TAA - как пылинки; net723 (F4.1): и частицы попаданий (следы на статике)
-    if (RImplementation.o.dg_gbuffer && !_menu_pp)
+    if (RImplementation.o.dg_gbuffer && !_menu_pp && r_stage_on(RSTAGE_PARTICLES)) // net1407
     {
         static float hits[64 * 8];
         RImplementation.dg_fx_config(); // net725: виды и классы (раз в секунду - дата файла)
@@ -3148,7 +3155,7 @@ void CRenderTarget::phase_combine()
     steps.next("cb_motes"); // net893: искры и пылинки в лучах
     // net644: искры в луче фонаря и ламп - после TAA (редкие подвижные точки TAA стёр бы), в полном разрешении
     // net719: и пылинки в лучах солнца (без источников кадра)
-    if (RImplementation.o.dg_gbuffer && ps_dg_motes > 0.f && !_menu_pp &&
+    if (RImplementation.o.dg_gbuffer && ps_dg_motes > 0.f && !_menu_pp && r_stage_on(RSTAGE_MOTES) && // net1407
         (!RImplementation.m_dg_fog_lights.empty() || (ps_dg_motes_sun > 0.f && g_dg_plight_ready)))
     {
         const auto& view = RHost().View();
@@ -3245,7 +3252,14 @@ void CRenderTarget::phase_combine()
     }
     // for msaa we need a resolved color buffer - Holger
     steps.next("cb_bloom"); // net893: сам bloom
-    phase_bloom(); // HDR RT invalidated here
+    if (r_stage2_on(RSTAGE2_BLOOM))
+        phase_bloom(); // HDR RT invalidated here
+    else
+    {
+        // net1410: этап выключен - цель bloom чёрная, итоговая сборка ничего не добавит
+        RCache.ClearRT(rt_Bloom_1, {});
+        RCache.ClearRT(rt_Bloom_2, {});
+    }
 
     // RImplementation.rmNormal();
     // u_setrt(rt_Generic_1,0,0,get_base_zb());
@@ -3256,6 +3270,13 @@ void CRenderTarget::phase_combine()
     {
         if ((0 == dsgraph.mapDistort.size()) && !_menu_pp)
             bDistort = FALSE;
+        if (!r_stage_on(RSTAGE_DISTORT)) // net1407
+        {
+            bDistort = FALSE;
+            // net1408: список искажений чистит проход, который его рисует; этап выключен - чистим сами,
+            // иначе список копится по кадрам (VERIFY mapDistort.empty() в конце CRender::Render)
+            dsgraph.mapDistort.clear();
+        }
         if (bDistort)
         {
             steps.next("cb_distort");
@@ -3279,6 +3300,24 @@ void CRenderTarget::phase_combine()
     }
 
     RCache.set_Stencil(FALSE);
+
+    // net1409: разбор кадра (r_view): вместо собранного кадра - один из буферов. Здесь, перед итоговой сборкой:
+    // G-буфер ещё цел (сборка 2 пишет LDR в rt_Color), а rt_Generic_0 - то, что она возьмёт на вход.
+    if (ps_r_view > 0 && !_menu_pp)
+    {
+        steps.next("cb_view");
+        dg::FrameViewInputs view;
+        view.mode = ps_r_view;
+        view.color = rt_Color->pSurface;
+        view.position = rt_Position->pSurface;
+        view.normal = rt_Normal._get() ? rt_Normal->pSurface : nullptr;
+        view.accum = rt_Accumulator->pSurface;
+        view.ao = rt_ssao_temp._get() ? rt_ssao_temp->pSurface : nullptr;
+        view.output = rt_Generic_0->pSurface;
+        view.gbuffer_opt = RImplementation.o.gbuffer_opt;
+        if (dg::frame_view(view))
+            RCache.Invalidate();
+    }
 
     steps.next("cb_combine2"); // итоговая сборка: AA, размытие в движении, DOF, искажения
     // PP enabled ?
@@ -3416,7 +3455,8 @@ void CRenderTarget::phase_combine()
         // net350: в блоке - иначе метка LENS_FLARES оставалась открытой до конца функции и
         // накрывала следующие подфазы (аннотации D3D - стек)
         PIX_EVENT(LENS_FLARES);
-        RHost().Environment().RenderFlares(); // lens-flares
+        if (r_stage_on(RSTAGE_FLARES)) // net1407
+            RHost().Environment().RenderFlares(); // lens-flares
     }
 
     //	PP-if required

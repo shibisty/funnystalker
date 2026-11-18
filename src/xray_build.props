@@ -216,9 +216,11 @@
   <PropertyGroup>
     <!-- net782 (A3.3): по умолчанию без R4 - renderer_r4/-r4 даёт модуль DG с конвейером «классика»; старый R4 для
          сравнения - XR_RENDERERS=R4;DG;GL;Null (режим renderer_r4 тогда за ним) -->
+    <XR_RENDERERS Condition="'$(XR_RENDERERS)'=='' and !$(Configuration.Contains('Master Gold'))">DG;NG;Null</XR_RENDERERS><!-- net1372 (NG0): NG - вторая DLL рендера; в Master Gold рендер статический - там NG не собирается -->
     <XR_RENDERERS Condition="'$(XR_RENDERERS)'==''">DG;Null</XR_RENDERERS><!-- net1170 (F4a): GL и R4 сняты -->
     <XrRendererDefines>XR_RENDERERS_SELECTED</XrRendererDefines>
     <XrRendererDefines Condition="$(XR_RENDERERS.Contains('DG'))">$(XrRendererDefines);XR_WITH_RENDER_DG</XrRendererDefines>
+    <XrRendererDefines Condition="$(XR_RENDERERS.Contains('NG'))">$(XrRendererDefines);XR_WITH_RENDER_NG</XrRendererDefines>
     <XrRendererDefines Condition="$(XR_RENDERERS.Contains('Null'))">$(XrRendererDefines);XR_WITH_RENDER_NULL</XrRendererDefines>
   </PropertyGroup>
 

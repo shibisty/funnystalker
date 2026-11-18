@@ -538,6 +538,7 @@ public:
     void render_forward();
     void render_indirect(light* L) const;
     void render_lights(light_Package& LP);
+    void smap_lamp_cache_copy(bool to_cache, u32 slot); // net1397 (NG4a-2): слой 0 атласа теней ламп <-> слот кэша
 
     render_main r_main;
 #if RENDER != R_R2

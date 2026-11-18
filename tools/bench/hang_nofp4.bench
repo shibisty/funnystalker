@@ -1,0 +1,4 @@
+# net1396: УСТАРЕЛ (cmd не успевает до вылета при загрузке) - используйте stand_hang.bat
+cam actor
+warm 300
+quit

@@ -21,10 +21,20 @@ float	dgg_noise( float2 p )
 				  lerp( dgg_hash( i + float2( 0, 1 ) ), dgg_hash( i + float2( 1, 1 ) ), u.x ), u.y );
 }
 
+// net1371: G карты - глубина заливки впадин (Priority-Flood на ЦП), доля глубины / DG_GROUND_DEPTH_MAX (= kDgGroundDepthMax в DetailManager.h)
+#define DG_GROUND_DEPTH_MAX	2.0
+
 float	dg_ground_sample( float2 xz, float mip )
 {
 	const float2	uv	= float2( xz.x * dg_ground_uv.x + dg_ground_uv.y, xz.y * dg_ground_uv.z + dg_ground_uv.w );
 	return	dg_ground2.x + s_ground_h.SampleLevel( smp_base, uv, mip ).x * dg_ground2.y;
+}
+
+// глубина впадины (м) в точке: 0 на ровном и на склоне, > 0 там, где воде некуда стечь
+float	dg_ground_depression( float2 xz )
+{
+	const float2	uv	= float2( xz.x * dg_ground_uv.x + dg_ground_uv.y, xz.y * dg_ground_uv.z + dg_ground_uv.w );
+	return	s_ground_h.SampleLevel( smp_base, uv, 0.0 ).y * DG_GROUND_DEPTH_MAX;
 }
 
 // низина в -1..1 (>0 - ниже окрестности), 0 - карты нет, точка вне карты или выше/ниже земли карты (этаж, крыша)
@@ -38,7 +48,13 @@ float	dg_ground_low( float3 wp )
 	const float	h0	= dg_ground_sample( wp.xz, 0.0 );
 	const float	hb	= dg_ground_sample( wp.xz, dg_ground.y );
 	const float	own	= saturate( 1.0 - ( abs( h0 - wp.y ) - 0.3 ) / 0.5 );	// чужая высота (этаж, мост) - не считаем
-	return	clamp( ( hb - h0 ) / max( dg_ground.z, 0.01 ), -1.0, 1.0 ) * own;
+	const float	smooth_low	= clamp( ( hb - h0 ) / max( dg_ground.z, 0.01 ), -1.0, 1.0 );
+	// net1371: dg_ground.w - 1 = доля заливки впадин. Плюс (лужа) - из глубины настоящей впадины, минус (сухо на бугре) - из
+	// сглаживания: вода не копится там, где ей есть куда стечь, даже если место ниже окружения
+	const float	fill	= saturate( dg_ground.w - 1.0 );
+	const float	deep_low	= saturate( dg_ground_depression( wp.xz ) / max( dg_ground.z, 0.01 ) );
+	const float	low	= lerp( smooth_low, smooth_low < 0.0 ? smooth_low : deep_low, fill );
+	return	low * own;
 }
 
 // спуск сглаженной земли: xy - единичное направление вниз по склону (мир, xz), z - уклон (м/м); 0 - карты нет

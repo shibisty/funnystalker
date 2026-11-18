@@ -1,0 +1,41 @@
+# NG3b - цена кластерных ламп (doc/ng_plan.md §6f) и сверка картинки, за один запуск:
+#   xrFrame.exe -cop -rng -frame_diag --level zaton --bench tools\bench\ng3b.bench
+# Лог -> python tools\bench\bench_report.py <лог>
+# Места: `cam x,y,z hpb h,p,b [fov F]` или `cam x,y,z look x,y,z`; `cam actor` - у актёра на старте уровня.
+# ЗАМЕНИТЕ точки на свои (где в кадре несколько ламп без тени): координаты пишет `* xrFrame: camera pos` и `* bench: cam pos`.
+cmd r__gpu_passes 1
+cam actor
+warm 180
+
+# ---- место 1: DG (объёмы) / NG (кластеры), по два круга - убрать дрейф
+cmd ng_pipeline 0
+warm 120
+measure 15 p1_dg_a
+cmd ng_pipeline 1
+warm 120
+measure 15 p1_ng_a
+cmd ng_pipeline 0
+warm 120
+measure 15 p1_dg_b
+cmd ng_pipeline 1
+warm 120
+measure 15 p1_ng_b
+
+# ---- картинка: кадр А (объёмы DG) против кадра Б (кластеры); итог - строки `r__step_compare` в логе
+cmd ng_pipeline 2
+warm 60
+mark pair_p1
+pair
+cmd ng_pipeline 0
+
+# ---- место 2 (пример): раскомментируйте и поставьте свою точку
+# cam 10,2,-30 hpb 90,0,0
+# warm 180
+# cmd ng_pipeline 0
+# warm 120
+# measure 15 p2_dg
+# cmd ng_pipeline 1
+# warm 120
+# measure 15 p2_ng
+
+quit

@@ -1,0 +1,36 @@
+# net1389: контроль на чистом DG с прожекторами (ng_pipeline 0 - NG не участвует): пары r__step_pair на 24 прожекторах стенда.
+# Кадр А без света и здесь - значит, виноваты прожекторы/DG, а не кластеры NG. Для сравнения 3 пары на точечных лампах.
+#   stand.bat dg_spot
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_pipeline 0
+cmd ng_light_stress_spot 1
+cmd ng_light_stress 24
+warm 120
+mark dg_spot_1
+pair
+warm 60
+mark dg_spot_2
+pair
+warm 60
+mark dg_spot_3
+pair
+warm 60
+
+cmd ng_light_stress 0
+cmd ng_light_stress_spot 0
+warm 30
+cmd ng_light_stress 24
+warm 120
+mark dg_pt_1
+pair
+warm 60
+mark dg_pt_2
+pair
+warm 60
+mark dg_pt_3
+pair
+cmd ng_light_stress 0
+warm 30
+quit

@@ -22,6 +22,8 @@ add_executable(xrTests
     test_fire.cpp # net411: модель горения (F7)
     test_noise.cpp # net547: процедурный шум (3.13)
     test_compute.cpp # net1366 (C1): xrCompute, ЦП-эталон
+    test_compute_dispatch.cpp # net1370 (C4): диспетчер xrCompute
+    test_priority_flood.cpp # net1371: заполнение впадин и сток для карты земли
     test_celestial.cpp # net551: солнце и луна
     test_render_logic.cpp # net420: логика рендера без устройства (RT1)
     test_assets.cpp # net378: конвейер ресурсов (прокси статики)
@@ -36,6 +38,9 @@ add_executable(xrTests
     test_diag.cpp
     test_world_sound.cpp
     test_net_rights.cpp
+    test_sdk_preview.cpp # net1403: xrPreview (просмотр моделей SDK)
+    ../../Apps/xrPreview/ogf.cpp
+    ../../Apps/xrPreview/xrPreview.cpp
 )
 
 target_include_directories(xrTests
@@ -61,6 +66,7 @@ target_link_libraries(xrTests
 # net421 (RT2): устройство WARP + Diligent - только Windows
 if (WIN32)
     target_sources(xrTests PRIVATE test_render_device.cpp ../../Engine/Render/xrRender/dg/dg_buffers.cpp ../../Engine/Render/xrRender/dg/dg_textures.cpp) # net422/424: + реестры буферов и текстур DG
+    target_sources(xrTests PRIVATE test_gpu_compute.cpp ../../Engine/xrCompute/gpu/GpuCompute.cpp) # net1369 (C2): GPU-путь xrCompute на WARP
     target_link_libraries(xrTests PRIVATE xrDiligent)
 endif()
 

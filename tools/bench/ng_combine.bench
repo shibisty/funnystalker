@@ -1,0 +1,70 @@
+# net1389 (v2): цена проходов по схеме ABA - вкл (a) / выкл (off) / вкл (b), значение возвращается в 1 (умолчание движка).
+# Вклад прохода = off - среднее(a, b); если a и b сильно различаются - сцена дрейфовала, результат ненадёжен.
+#   stand.bat ng_combine
+cmd r__gpu_passes 1
+cam actor
+warm 240
+cmd dg_motes 1
+warm 60
+measure 15 motes_a
+cmd dg_motes 0
+warm 60
+measure 15 motes_off
+cmd dg_motes 1
+warm 60
+measure 15 motes_b
+cmd dg_ssgi 1
+warm 60
+measure 15 ssgi_a
+cmd dg_ssgi 0
+warm 60
+measure 15 ssgi_off
+cmd dg_ssgi 1
+warm 60
+measure 15 ssgi_b
+cmd dg_ssr 1
+warm 60
+measure 15 ssr_a
+cmd dg_ssr 0
+warm 60
+measure 15 ssr_off
+cmd dg_ssr 1
+warm 60
+measure 15 ssr_b
+cmd dg_probe 1
+warm 60
+measure 15 probe_a
+cmd dg_probe 0
+warm 60
+measure 15 probe_off
+cmd dg_probe 1
+warm 60
+measure 15 probe_b
+cmd dg_epi 1
+warm 60
+measure 15 epi_a
+cmd dg_epi 0
+warm 60
+measure 15 epi_off
+cmd dg_epi 1
+warm 60
+measure 15 epi_b
+cmd dg_fog 1
+warm 60
+measure 15 fog_a
+cmd dg_fog 0
+warm 60
+measure 15 fog_off
+cmd dg_fog 1
+warm 60
+measure 15 fog_b
+cmd dg_clouds 1
+warm 60
+measure 15 clouds_a
+cmd dg_clouds 0
+warm 60
+measure 15 clouds_off
+cmd dg_clouds 1
+warm 60
+measure 15 clouds_b
+quit

@@ -99,8 +99,17 @@ def config_root(gamedata) -> Path | None:
     return None
 
 
-def scan_sections(gamedata) -> list[Section]:
-    """Все спавнящиеся секции набора. Результат кешируется по пути."""
+def forget() -> None:
+    """Сбросить кеши модуля - gamedata изменилась (см. loading.Store)."""
+    _cache.clear()
+    _sound_cache.clear()
+
+
+def scan_sections(gamedata, report=None) -> list[Section]:
+    """Все спавнящиеся секции набора. Результат кешируется по пути.
+
+    `report(готово, всего)` - доля для полосы загрузки, по файлам конфигов.
+    """
     root = config_root(gamedata)
     if root is None:
         return []
@@ -112,7 +121,10 @@ def scan_sections(gamedata) -> list[Section]:
     parents: dict[str, list[str]] = {}
     own: dict[str, dict[str, str]] = {}
 
-    for path in sorted(root.rglob("*.ltx")):
+    files = sorted(root.rglob("*.ltx"))
+    for number, path in enumerate(files):
+        if report is not None:
+            report(number, len(files))
         try:
             text = path.read_text(encoding="cp1251", errors="replace")
         except OSError:

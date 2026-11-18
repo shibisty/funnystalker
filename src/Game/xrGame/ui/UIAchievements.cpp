@@ -51,6 +51,10 @@ void CUIAchievements::Update()
         if (!mp::client::pda::achievement(m_functor_str, value))
             return;
     }
+    else if (!ai().get_alife())
+    {
+        return; // net1417: симуляции нет - достижения сюжета спрашивать не у кого
+    }
     else
     {
         luabind::functor<bool> f;

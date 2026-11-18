@@ -106,6 +106,10 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
     // net156: клиенту, получившему A-Life-актёра, свой актёр не нужен.
     if (m_alife_actor_client.value() != 0 && m_alife_actor_client == id_who)
         return;
+    // net1415: хост без симуляции получает тело не здесь, а в Update(), когда уровень готов и клиент подключён:
+    // серверный клиент «подключается» ещё до загрузки уровня.
+    if (m_server->ID_to_client(id_who) == m_server->GetServerClient())
+        return;
     spawn_player_actor(id_who, true);
 }
 
@@ -113,18 +117,30 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
 // кодом пользовался респавн после смерти. at_start = true - подключение, игрок
 // встаёт в стартовую точку игры; false - респавн, игрок встаёт рядом с актёром
 // хоста.
+//
+// net1415 (P1a, «игрок первичен»): это единственное место, где сервер создаёт тело игрока, - для любого
+// клиента, включая хоста. Откуда у игрока тело:
+//   - симуляция есть, игрок - хост: тело уже лежит в A-Life (all.spawn или сейв), она поднимает его сама;
+//     сервер его не создаёт (усыновление существующей записи). Это последний случай, когда игрока
+//     приводит симуляция, - он уйдёт на шаге P1b;
+//   - во всех остальных случаях (второй игрок, респавн, хост на уровне без симуляции) - здесь.
+// Точка появления: стартовая точка игры -> рядом с хостом -> точка возрождения уровня (level.game) -> начало
+// координат. Стартовый набор один для всех, кого создаёт сервер.
 CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
 {
     xrClientData* CL = m_server->ID_to_client(id_who);
-    if (!CL || CL == m_server->GetServerClient())
+    if (!CL)
         return nullptr;
+    const bool is_host = CL == m_server->GetServerClient();
+    if (is_host && ai().get_alife())
+        return nullptr; // тело хоста приводит симуляция
 
     // Второй игрок получает собственного актёра, а не наблюдателя: своё тело,
     // камеру и инвентарь; влияет на мир как хост. Встаёт рядом с актёром хоста
     // (тот - owner серверного клиента) на его же вершинах графов: серверная
     // сущность актёра требует валидных m_tNodeID/m_tGraphID.
     CSE_Abstract* E = spawn_begin("actor");
-    E->set_name_replace(CL->ps ? CL->ps->getName() : "player2");
+    E->set_name_replace(is_host ? "actor" : (CL->ps ? CL->ps->getName() : "player2"));
     E->s_flags.assign(M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER);
 
     // Стартовая позиция игры (см. OnCreate); пока она не известна - рядом с
@@ -167,8 +183,9 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
     // net128: при респавне стартовая точка не годится - игрок должен вернуться
     // к хосту, а не на другой конец уровня. Берём положение актёра хоста; если
     // его почему-то нет - откатываемся на стартовую точку.
-    CSE_ALifeObject* host_actor = host ? smart_cast<CSE_ALifeObject*>(host->owner) : nullptr;
-    pcstr where = "no position";
+    CSE_ALifeObject* host_actor = (host && !is_host) ? smart_cast<CSE_ALifeObject*>(host->owner) : nullptr;
+    pcstr const no_position = "no position";
+    pcstr where = no_position;
 
     if (!at_start && host_actor)
     {
@@ -203,6 +220,24 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
         where = " (next to host)";
     }
 
+    // net1415: ни стартовой точки, ни хоста рядом (уровень без симуляции) - точка возрождения уровня. У сетевых
+    // карт они есть всегда; вершин графов там нет вовсе, базовый код объектов это допускает.
+    if (where == no_position)
+    {
+        E->o_Position.set(0.f, 0.f, 0.f);
+        E->o_Angle.set(0.f, 0.f, 0.f);
+        where = " (level origin - no respawn points in level.game)";
+        for (const auto& team : rpoints)
+        {
+            if (team.empty())
+                continue;
+            E->o_Position.set(team.front().P);
+            E->o_Angle.set(team.front().A);
+            where = " (level respawn point)";
+            break;
+        }
+    }
+
     Msg("* single/listen: actor for client 0x%08x at [%f,%f,%f]%s", id_who.value(), E->o_Position.x,
         E->o_Position.y, E->o_Position.z, where);
     CSE_Abstract* N = spawn_end(E, id_who);
@@ -217,6 +252,11 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
     // обеих сторон событием GE_OWNERSHIP_TAKE, костюм по OnMoveToSlot меняет
     // визуал. A-Life их не видит: родитель вне A-Life (OnCreate).
     const auto spawn_child = [&](pcstr section, u16 elapsed) -> CSE_Abstract* {
+        if (!pSettings->section_exist(section))
+        {
+            Msg("! single/listen: start kit - no section [%s] in this resource set", section);
+            return nullptr;
+        }
         CSE_Abstract* item = spawn_begin(section);
         item->ID_Parent = N->ID;
         item->o_Position.set(N->o_Position);
@@ -243,6 +283,7 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
     // у первого владельца (CPda::OnH_A_Chield: H_Parent()->ID() ==
     // m_idOriginalOwner), поэтому m_original_owner = актёр, как в
     // CInventoryOwner::spawn_supplies.
+    if (pSettings->section_exist("device_pda"))
     {
         CSE_Abstract* pda = spawn_begin("device_pda");
         pda->ID_Parent = N->ID;
@@ -251,8 +292,10 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
             se_pda->m_original_owner = N->ID;
         spawn_end(pda, id_who);
     }
-    const u16 box_size = pSettings->r_u16("ammo_9x18_fmj", "box_size");
-    for (u16 left = 60; left; )
+    const u16 box_size =
+        pSettings->section_exist("ammo_9x18_fmj") && pSettings->line_exist("ammo_9x18_fmj", "box_size") ?
+        pSettings->r_u16("ammo_9x18_fmj", "box_size") : 0;
+    for (u16 left = box_size ? 60 : 0; left;)
     {
         const u16 in_box = std::min(left, box_size);
         spawn_child("ammo_9x18_fmj", in_box);
@@ -349,9 +392,14 @@ void game_sv_Single::schedule_client_respawn(CSE_Abstract* e_dest)
         return;
 
     xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
-    if (!actor->owner || actor->owner == host)
+    // net1420: без симуляции правило одно для всех игроков, включая хоста, - возрождение в точке уровня.
+    // «Game over» одиночной игры предлагает загрузить сейв, а сейвов без A-Life не бывает.
+    const bool simulation = ai().get_alife() != nullptr;
+    if (!actor->owner)
+        return;
+    if (simulation && actor->owner == host)
         return; // актёр хоста: его смерть - обычный game over одиночной игры
-    if (actor->m_bALifeControl)
+    if (simulation && actor->m_bALifeControl)
         return; // актёр второго игрока живёт вне A-Life (см. OnCreate)
 
     for (const SPendingRespawn& p : m_pending_respawn)
@@ -546,6 +594,22 @@ void game_sv_Single::Update()
 {
     inherited::Update();
 
+    // net1414: симуляции нет - актёра хосту даём сами, когда уровень готов и хост подключён. Если level.spawn
+    // уже привёл своего актёра (host->owner), второй не нужен.
+    if (!m_free_actor_done && !ai().get_alife() && !g_headless && g_pGameLevel && g_pGameLevel->bReady)
+    {
+        // net1416: не host->net_Ready - его ставят только сообщения клиента с телом (M_CL_UPDATE и т.п.), а тела
+        // ещё нет: условие не выполнялось никогда, игрок на сетевой карте не появлялся. Признак готовности -
+        // клиент получил конфигурацию игры и очередь загрузки пуста.
+        xrClientData* host = static_cast<xrClientData*>(m_server->GetServerClient());
+        if (host && Level().game_configured && g_loading_events.empty())
+        {
+            m_free_actor_done = true;
+            if (!host->owner)
+                spawn_player_actor(host->ID, true); // net1415: тот же путь, что у любого игрока
+        }
+    }
+
     // net128: отложенные респавны второго игрока. Здесь мы в обычном кадре
     // сервера, а не внутри обработки GE_KILL, поэтому сносить труп и заводить
     // нового актёра безопасно.
@@ -685,7 +749,11 @@ bool game_sv_Single::change_level(NET_Packet& net_packet, ClientID sender)
 void game_sv_Single::save_game(NET_Packet& net_packet, ClientID sender)
 {
     if (!ai().get_alife())
+    {
+        // net1420: сохранение - это сейв симуляции; состояние игрока отдельно пока не сохраняется (план P6).
+        Msg("! save: no simulation on this level - nothing to save");
         return;
+    }
 
     alife().save(net_packet);
 }

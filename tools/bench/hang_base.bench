@@ -1,0 +1,5 @@
+# net1396: отладка зависания GPU на Припяти (DRED: DrawIndexedInstanced, op 58, кадр ~88) - вылет при загрузке, до команд стенда,
+# поэтому выключатели - ключи запуска (-dg_no_capture, -dg_no_fp4, -dg_no_probe), а не `cmd`. Запуск: stand_hang.bat (все варианты подряд) или stand_diag.bat hang_base [ключи]
+cam actor
+warm 300
+quit

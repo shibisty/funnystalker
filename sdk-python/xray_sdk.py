@@ -30,6 +30,8 @@ class Engine:
         # после расстановки сигнатур, см. _load.
         self._call_sink = call_sink
         self._started = False
+        # net1411: имя уровня, открытого без симуляции (load_level_free); пусто - идёт обычная игра.
+        self.free_level = ""
         self._optional: set[str] = set()
 
     def _load(self) -> ctypes.CDLL:
@@ -1109,6 +1111,15 @@ class Engine:
             "db.actor:level_vertex_id(), db.actor:game_vertex_id(), db.actor:id())")
 
     def load_save(self, name: str) -> bool:
+        """Загрузить сейв. После уровня без симуляции - запуском сервера (net1411).
+
+        Консольная `load` работает только при живом A-Life («ALife simulator has not
+        been started yet» - и больше ничего). После load_level_free() его нет, поэтому
+        сейв поднимается так же, как из главного меню: новым сервером с `/alife/load`.
+        """
+        if self.free_level:
+            self.free_level = ""
+            return self.console(f"start server({name}/single/alife/load) client(localhost)")
         return self.console(f"load {name}")
 
     def save_game(self, name: str) -> bool:
@@ -1175,10 +1186,22 @@ class Engine:
         `-start server(all/single/alife) client(localhost)`.
         """
         self.console(f"start server({spawn}/single/alife) client(localhost)")
+        self.free_level = ""
 
     def jump_to_level(self, level: str) -> None:
         """Move an already running game to another level. Needs new_game() first."""
         self.console(f"jump_to_level {level}")
+
+    def load_level_free(self, level: str) -> None:
+        """Загрузить уровень по имени папки, без симуляции (net1406).
+
+        `server(<уровень>/single)` без `/alife`: сервер одиночной игры берёт уровень
+        по имени, а не из графа игры, и не поднимает A-Life. Так открываются сетевые
+        карты (mp_*), которых в графе нет. Сюжета, сейвов и переходов там нет - только
+        пройтись или облететь камерой; назад - обычный запуск игры или загрузка сейва.
+        """
+        self.console(f"start server({level}/single) client(localhost)")
+        self.free_level = level
 
     def disconnect(self) -> None:
         self.console("disconnect")

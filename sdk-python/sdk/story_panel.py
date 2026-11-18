@@ -13,9 +13,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from . import localization, story
+from . import datasets
 from .i18n import tr
-from .widgets import in_background
+from .loading import Binding, BusyBar
 
 
 class StoryPanel(QWidget):
@@ -52,9 +52,13 @@ class StoryPanel(QWidget):
         self.count = QLabel()
         self.count.setStyleSheet("color: palette(mid);")
 
+        self.busy = BusyBar()
+        self._data = Binding(self, datasets.STORY, self._on_loaded, self.busy, self._on_failed)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addLayout(top)
+        layout.addWidget(self.busy)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.count)
 
@@ -63,40 +67,22 @@ class StoryPanel(QWidget):
         self._loaded = False
         self._rows = []
         self.list.clear()
+        self._data.set_gamedata(gamedata)
 
     def showEvent(self, event):  # noqa: N802 - именование Qt
         super().showEvent(event)
         self._load()
 
     def _load(self) -> None:
-        if self._loaded or self._gamedata is None:
-            return
-        self._loaded = True
-        gamedata = self._gamedata
-        self.count.setText(tr("reading the resource set..."))
+        # Подписи собираются в фоне вместе с разбором (datasets.STORY): перевод —
+        # это поиск по таблице строк, а строк тысячи. Здесь остаётся только заполнение.
+        self._data.ensure()
 
-        def work():
-            # Подписи собираем здесь же: перевод — это поиск по таблице строк,
-            # а строк тысячи. В главном потоке остаётся только заполнение.
-            rows = []
-            for dialog in story.scan_dialogs(gamedata):
-                head = dialog.root
-                text = localization.strings(gamedata).get(head.text, "") if head else ""
-                rows.append(("dialog", dialog.id,
-                             f"{dialog.id}    {text[:70]}" if text else dialog.id))
-            for task in story.scan_tasks(gamedata):
-                text = localization.strings(gamedata).get(task.title, task.title)
-                rows.append(("task", task.id,
-                             f"{task.id}    {text[:70]}" if text else task.id))
-            return rows
-
-        self._loader = in_background(work, self._on_loaded)
+    def _on_failed(self, error) -> None:
+        self.count.setText(f"{tr('could not read the resource set')}: {error}")
 
     def _on_loaded(self, result) -> None:
-        if isinstance(result, Exception):
-            self.count.setText(f"{tr('could not read the resource set')}: {result}")
-            self._loaded = False
-            return
+        self._loaded = True
         self._rows = result
         self._rebuild()
 

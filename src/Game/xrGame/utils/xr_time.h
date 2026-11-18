@@ -24,7 +24,16 @@ public:
 
     void add_script(xrTime* other) { add(*other); };
     void sub_script(xrTime* other) { sub(*other); };
-    float diffSec_script(xrTime* other) { return diffSec(*other); };
+    // net1396: nil из скрипта (xrTime.diffSec(nil)) - раньше разыменование nullptr, вылет "segmentation fault" в shedule_Update
+    float diffSec_script(xrTime* other)
+    {
+        if (!other)
+        {
+            Msg("! xrTime.diffSec: argument is nil (script bug), returning 0");
+            return 0.f;
+        }
+        return diffSec(*other);
+    }
     void setHMS(int h, int m, int s);
     void setHMSms(int h, int m, int s, int ms);
     void set(int y, int mo, int d, int h, int mi, int s, int ms);

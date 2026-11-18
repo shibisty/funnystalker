@@ -27,7 +27,9 @@ from PyQt6.QtWidgets import (
     QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from . import datasets
 from .i18n import tr
+from .loading import Binding, BusyBar
 
 # Заголовок в lua_help выглядит как `class object_binder {` или `function foo(...)`.
 LUA_ENTRY = re.compile(r"^\s*(class|function|property|enum)\s+([A-Za-z_][\w:.]*)")
@@ -58,7 +60,12 @@ class DocsPanel(QWidget):
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
+        # net1412: список скриптов набора - в фоне и из кеша.
+        self.busy = BusyBar()
+        self._scripts: list[str] = []
+        self._data = Binding(self, datasets.SCRIPTS, self._on_scripts, self.busy)
         left_layout.addWidget(self.filter)
+        left_layout.addWidget(self.busy)
         left_layout.addWidget(self.list)
 
         self.view = QTextBrowser()
@@ -91,6 +98,8 @@ class DocsPanel(QWidget):
     def set_gamedata(self, gamedata) -> None:
         self._gamedata = Path(gamedata)
         self._loaded = False
+        self._scripts = []
+        self._data.set_gamedata(gamedata)
 
     def showEvent(self, event):  # noqa: N802 - именование Qt
         super().showEvent(event)
@@ -98,7 +107,13 @@ class DocsPanel(QWidget):
 
     # -- сбор --------------------------------------------------------------
 
+    def _on_scripts(self, names) -> None:
+        self._scripts = names
+        self._loaded = False
+        self._load()
+
     def _load(self) -> None:
+        self._data.ensure()
         if self._loaded:
             return
         self._loaded = True
@@ -118,15 +133,16 @@ class DocsPanel(QWidget):
         if self._gamedata is not None:
             scripts = self._gamedata / "scripts"
             lua_help = scripts / "lua_help.script"
-            if lua_help.is_file():
+            if "lua_help.script" in self._scripts:
                 self._docs.append(Doc(tr("Lua API (lua_help)"), lua_help, "lua"))
 
             # Остальные скрипты — по алфавиту, как справочник по практике.
-            if scripts.is_dir():
-                for path in sorted(scripts.glob("*.script")):
-                    if path.name == "lua_help.script":
-                        continue
-                    self._docs.append(Doc(path.name, path, "lua"))
+            # Имена приходят из фонового чтения (datasets.SCRIPTS): до него
+            # список показывает только документы SDK.
+            for name in self._scripts:
+                if name == "lua_help.script":
+                    continue
+                self._docs.append(Doc(name, scripts / name, "lua"))
 
         self._rebuild()
 

@@ -822,6 +822,17 @@ void build(unsigned long long key, const PsoState& s)
 
     char name[48];
     xr_sprintf(name, "xr_pso_%016llx", key);
+    {   // net1396: -d3d_debug - имя PSO -> шейдеры (сообщения слоя отладки называют только "xr_pso_<ключ>")
+        static const bool dbg = strstr(Core.Params, "-d3d_debug") != nullptr;
+        if (dbg)
+        {
+            const auto nm = [](IShader* n) -> const char* {
+                IShader* d = n ? find_shader(n) : nullptr;
+                return d ? d->GetDesc().Name : "-";
+            };
+            Msg("* dg: pso %s: vs %s | ps %s | gs %s | hs %s | ds %s | cs %s", name, nm(s.vs), nm(s.ps), nm(s.gs), nm(s.hs), nm(s.ds), nm(s.cs));
+        }
+    }
 
     if (s.cs)
     {
@@ -1030,6 +1041,20 @@ void build(unsigned long long key, const PsoState& s)
         }
         sigs[0] = sig;
         entry.sig = sig; // net816
+        {   // net1396: -d3d_debug - ресурсы PSO по стадиям (регистр, имя): слоты из сообщений слоя отладки
+            static const bool dbg = strstr(Core.Params, "-d3d_debug") != nullptr;
+            if (dbg)
+            {
+                std::string r;
+                for (const BindRes& b : entry.res)
+                {
+                    char one[96];
+                    xr_sprintf(one, " %c%u:%s", b.stage == SHADER_TYPE_PIXEL ? 'P' : b.stage == SHADER_TYPE_VERTEX ? 'V' : b.stage == SHADER_TYPE_HULL ? 'H' : b.stage == SHADER_TYPE_DOMAIN ? 'D' : 'G', unsigned(b.reg), b.name.c_str());
+                    r += one;
+                }
+                Msg("* dg: pso %s resources:%s", name, r.c_str());
+            }
+        }
         ci.ppResourceSignatures = sigs;
         ci.ResourceSignaturesCount = 1;
         ci.PSODesc.ResourceLayout = PipelineResourceLayoutDesc{}; // с явной сигнатурой раскладка не задаётся
@@ -1129,6 +1154,31 @@ ISampler* default_sampler()
         return r;
     }();
     return s;
+}
+
+// net1396: текстура по умолчанию (1x1, нули) для SRV-слотов, которые движок не заполнил. Раньше в SRB уходил nullptr:
+// на D3D12 дескриптор оставался незаписанным (или указывал на уже освобождённый ресурс прошлого рисования) - слой проверки GPU:
+// "Uninitialized descriptor accessed"/"Invalid resource pointed to by descriptor" (s_mask тесселированной земли Припяти), на железе -
+// зависание адаптера (DXGI_ERROR_DEVICE_HUNG)
+ITextureView* default_srv()
+{
+    static RefCntAutoPtr<ITexture> t = [] {
+        RefCntAutoPtr<ITexture> r;
+        TextureDesc d;
+        d.Name = "dg: default srv";
+        d.Type = RESOURCE_DIM_TEX_2D;
+        d.Width = d.Height = 1;
+        d.Format = TEX_FORMAT_RGBA8_UNORM;
+        d.BindFlags = BIND_SHADER_RESOURCE;
+        d.Usage = USAGE_IMMUTABLE;
+        static const Uint32 zero = 0;
+        TextureSubResData sub{&zero, 4};
+        TextureData data{&sub, 1};
+        if (IRenderDevice* dev = diligent_device())
+            dev->CreateTexture(d, &data, &r);
+        return r;
+    }();
+    return t ? t->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) : nullptr;
 }
 
 bool bind_resources(PsoEntry& e, IDeviceContext* ctx, IDeviceContext* dctx, const BindTable* table, bool warm_srb)
@@ -1261,6 +1311,14 @@ bool bind_resources(PsoEntry& e, IDeviceContext* ctx, IDeviceContext* dctx, cons
                     {
                         native = bv;
                         d = bv;
+                    }
+                    else if (ITextureView* dv = default_srv())
+                    {   // net1396: слот не заполнен движком - вид по умолчанию вместо nullptr
+                        native = dv;
+                        d = dv;
+                        static std::atomic<unsigned> s_logged{0};
+                        if (s_logged.load() < 40 && s_logged.fetch_add(1) < 40)
+                            Msg("~ dg: pso srv slot not bound by the engine -> default 1x1: stage %u reg %u (%s)", unsigned(r.stage), unsigned(reg), r.name.c_str());
                     }
                 }
                 else

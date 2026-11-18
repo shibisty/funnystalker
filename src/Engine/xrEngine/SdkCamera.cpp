@@ -74,11 +74,30 @@ void CSdkCamera::Get(Fvector& position, Fvector& hpb, float& fov) const
 
 namespace
 {
+// net1413: AddCamEffector кладёт эффектор в отложенный список, в рабочий он попадает только из
+// CCameraManager::Update. GetCamEffector отложенных не видит, поэтому сразу после Attach камеры «не было»:
+// на уровне без актёра Update не зовёт никто, и так оставалось навсегда - SdkCameraGet отвечал отказом, хост
+// снимал камеру, а отложенные копии копились. Здесь помним только что созданную, пока менеджер её не примет.
+CSdkCamera* s_pending = nullptr;
+IGame_Level* s_pending_level = nullptr;
+
 CSdkCamera* Current()
 {
     if (!g_pGameLevel)
+    {
+        s_pending = nullptr;
         return nullptr;
-    return static_cast<CSdkCamera*>(g_pGameLevel->Cameras().GetCamEffector(cefSdk));
+    }
+    auto listed = static_cast<CSdkCamera*>(g_pGameLevel->Cameras().GetCamEffector(cefSdk));
+    if (listed)
+    {
+        if (listed == s_pending)
+            s_pending = nullptr; // менеджер принял - дальше она его
+        return listed->Dead() ? nullptr : listed;
+    }
+    if (s_pending && s_pending_level != g_pGameLevel)
+        s_pending = nullptr; // уровень сменился - эффектор ушёл вместе с прежним менеджером
+    return s_pending;
 }
 } // namespace
 
@@ -89,14 +108,40 @@ bool SdkCameraAttach()
     if (Current())
         return true;
 
-    g_pGameLevel->Cameras().AddCamEffector(xr_new<CSdkCamera>());
+    s_pending = xr_new<CSdkCamera>();
+    s_pending_level = g_pGameLevel;
+    g_pGameLevel->Cameras().AddCamEffector(s_pending);
     return true;
 }
 
 void SdkCameraDetach()
 {
-    if (g_pGameLevel)
-        g_pGameLevel->Cameras().RemoveCamEffector(cefSdk);
+    if (!g_pGameLevel)
+        return;
+    // Ещё в отложенном списке - оттуда её не достать: помечаем, менеджер удалит на первом же обновлении.
+    if (CSdkCamera* camera = Current(); camera && camera == s_pending)
+        camera->Kill();
+    s_pending = nullptr;
+    g_pGameLevel->Cameras().RemoveCamEffector(cefSdk);
+}
+
+// net1411: уровень без актёра (сетевая карта, открытая из SDK без симуляции): камеру уровня обычно обновляет актёр,
+// без него эффектор свободной камеры не вызывался и вид стоял. Зовётся из IGame_Level::OnFrame после объектов.
+bool LevelCameraIdleUpdate(const Fvector& P, const Fvector& D, const Fvector& N, float fov); // CameraManager.cpp
+
+void SdkCameraDriveIdle()
+{
+    CSdkCamera* camera = Current();
+    if (!camera)
+        return;
+
+    Fvector position, hpb;
+    float fov = 0.f;
+    camera->Get(position, hpb, fov);
+
+    Fmatrix rotation;
+    rotation.setHPB(hpb.x, hpb.y, hpb.z);
+    LevelCameraIdleUpdate(position, rotation.k, rotation.j, fov);
 }
 
 bool SdkCameraAttached()

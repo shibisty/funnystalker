@@ -107,6 +107,20 @@ void CScriptBinder::reload(LPCSTR section)
         return;
     }
 
+    // net1414: одиночная игра без симуляции (уровень, открытый без /alife - сетевые карты из SDK). Биндеры игры
+    // написаны под A-Life (alife(), sim_board, db.actor с сюжетом) и без него падают в net_spawn; объект живёт
+    // без биндера - как у клиента-марионетки выше.
+    if (IsGameTypeSingle() && !ai().get_alife())
+    {
+        static bool reported = false;
+        if (!reported)
+        {
+            reported = true;
+            Msg("* single without alife: script binders are not created (first: %s)", section);
+        }
+        return;
+    }
+
     // Второй актёр (игрок-клиент) на хосте: bind_stalker написан под одного
     // актёра - его net_spawn пишет db.actor = self.object, net_destroy
     // обнуляет db.actor, update гонит on_actor_update и sim_board. Пока

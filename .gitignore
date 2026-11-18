@@ -37,6 +37,7 @@ _to_delete
 *.bak-*
 _backup/
 sdk-python/venv/
+sdk-python/cache/
 tools/tmp/
 doc/traces/
 NewLauncher/venv/

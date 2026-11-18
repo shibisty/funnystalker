@@ -42,6 +42,12 @@ public:
 
     CSE_Abstract* spawn_player_actor(ClientID id_who, bool at_start);
 
+    // net1414: уровень без симуляции (server(<уровень>/single) без /alife). Актёра хоста обычно поднимает
+    // A-Life из all.spawn; без него на уровне не было никого - ни тела, ни камеры. Хост получает актёра
+    // в точке возрождения уровня (level.game), один раз после готовности уровня - см. Update().
+    // net1415: отдельной функции больше нет - хоста создаёт spawn_player_actor, как любого игрока.
+    bool m_free_actor_done{false};
+
     // net156 (шаг 1b): на бесголовом сервере A-Life-актёр #0 - тот, кого
     // скрипты хоста знают как db.actor, - отдаётся первому живому клиенту.
     // Вызывается из xrServer::OnCL_Connected ДО SendConnectionData, чтобы

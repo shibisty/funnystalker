@@ -26,7 +26,9 @@
 #include "Engine/xrEngine/api/render/xrRender.h"
 #include "Engine/xrEngine/api/render/Render.h"
 #include "Core/xrCore/CrashReport.h"
+#include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -34,6 +36,9 @@
 
 static RendererModuleList s_render_modules = {
     xray::render::render_dg::GetRendererModule(),
+#ifdef XR_WITH_RENDER_NG
+    xray::render::render_ng::GetRendererModule(), // net1382: ключ -rng - NG в xrFrame/стенде
+#endif
 };
 
 struct FrameArgs
@@ -45,6 +50,7 @@ struct FrameArgs
     bool hud = false;
     Fvector pos{0, 0, 0}, hpb{0, 0, 0}, look{0, 0, 0};
     bool has_pos = false, has_hpb = false, has_look = false, software = false;
+    std::string bench; // net1382: --bench <файл> - скрипт стенда (см. tools/bench/README)
     bool serve = false; // net1177: после кадра не выходить - ждать команды консоли `frame ...` из stdin
     float fov = 67.5f;
     int frames = 60;
@@ -84,6 +90,7 @@ static void parse_into(FrameArgs& a, int argc, char* argv[], int first)
         else if (k == "--timeout") { if (v) { a.timeout_s = std::atoi(v); ++i; } }
         else if (k == "--software") a.software = true;
         else if (k == "--serve") a.serve = true;
+        else if (k == "--bench") take(a.bench);
         else
         {
             if (!a.engine.empty()) a.engine += ' ';
@@ -117,7 +124,7 @@ static std::vector<std::string> split_args(pcstr line)
 // Шаги кадра: игра -> уровень -> камера -> прогрев -> снимок -> выход
 class FrameController final : public pureFrame
 {
-    enum class Step { Init, WaitActor, Jump, WaitLevel, Camera, Subject, Warm, Shot, Flush, Idle, Done };
+    enum class Step { Init, WaitActor, Jump, WaitLevel, Camera, Subject, Warm, Shot, Flush, Idle, Done, Bench };
     FrameArgs m_a;
     Step m_step = Step::Init;
     int m_count = 0;
@@ -131,6 +138,16 @@ class FrameController final : public pureFrame
     Fvector m_cam_pos{}, m_cam_hpb{};
     bool m_serving = false; // net1177: первый кадр снят, дальше - по запросам `frame`
     bool m_restored = false; // net1186
+    // net1382: стенд - скрипт команд за один запуск (tools/bench/*.bench), метки `* bench:` разбирает tools/bench/bench_report.py
+    struct BenchCmd { std::string op, arg; };
+    std::vector<BenchCmd> m_bench;
+    size_t m_bi = 0;
+    bool m_bench_loaded = false;
+    int m_bwait_frames = 0;
+    bool m_bwait_time = false, m_bmeasure = false;
+    std::chrono::steady_clock::time_point m_bwait_until, m_blast;
+    std::string m_blabel;
+    std::vector<float> m_bms;
 
 public:
     // net1177: запрос из консоли (`frame --pos ... --out ...`): камера/объект/файл - свои, остальное (уровень, размер,
@@ -201,6 +218,179 @@ public:
         restore();
         ExecuteConsoleCommand("quit");
     }
+    // ---- net1382: стенд ----
+    static std::string trim(const std::string& t)
+    {
+        size_t b = t.find_first_not_of(" \t\r\n"), e = t.find_last_not_of(" \t\r\n");
+        return b == std::string::npos ? std::string() : t.substr(b, e - b + 1);
+    }
+    bool bench_load()
+    {
+        std::ifstream f(m_a.bench);
+        if (!f)
+            return false;
+        std::string line;
+        while (std::getline(f, line))
+        {
+            line = trim(line);
+            if (line.empty() || line[0] == '#')
+                continue;
+            size_t sp = line.find_first_of(" \t");
+            BenchCmd c;
+            c.op = line.substr(0, sp);
+            c.arg = sp == std::string::npos ? std::string() : trim(line.substr(sp + 1));
+            m_bench.push_back(c);
+        }
+        Msg("* bench: script '%s', %zu commands", m_a.bench.c_str(), m_bench.size());
+        return true;
+    }
+    void bench_cam(const std::string& arg)
+    {
+        // cam actor | cam x,y,z hpb h,p,b [fov F] | cam x,y,z look x,y,z [fov F]
+        std::vector<std::string> t = split_args(arg.c_str());
+        Fvector p = m_cam_pos, h = m_cam_hpb;
+        float fov = m_a.fov;
+        if (!t.empty() && t[0] == "actor")
+        {
+            float a3[3] = {}, heading = 0.f;
+            if (xrGameActorGetPosition(a3))
+            {
+                p.set(a3[0], a3[1] + 1.65f, a3[2]);
+                if (xrGameActorGetDirection(&heading))
+                    h.set(heading, 0.f, 0.f);
+            }
+        }
+        else if (t.size() >= 3 && parse3(t[0].c_str(), p))
+        {
+            Fvector v;
+            if (t[1] == "hpb" && parse3(t[2].c_str(), v))
+                h.set(deg2rad(v.x), deg2rad(v.y), deg2rad(v.z));
+            else if (t[1] == "look" && parse3(t[2].c_str(), v))
+            {
+                Fvector d; d.sub(v, p); d.normalize_safe();
+                Fvector yaw; yaw.set(d.x, 0.f, d.z); yaw.normalize_safe();
+                h.x = yaw.x < 0 ? acosf(yaw.z) : 2 * PI - acosf(yaw.z);
+                h.y = asinf(d.y);
+                h.z = 0.f;
+            }
+            for (size_t i = 3; i + 1 < t.size(); ++i)
+                if (t[i] == "fov")
+                    fov = float(std::atof(t[i + 1].c_str()));
+        }
+        else
+        {
+            Msg("! bench: cam: bad arguments '%s'", arg.c_str());
+            return;
+        }
+        SdkCameraSet(p, h, fov);
+        m_cam_pos = p; m_cam_hpb = h;
+        if (t.empty() || t[0] != "actor")
+        {
+            Fvector dir; dir.setHP(h.x, 0.f);
+            Fvector feet; feet.mad(p, dir, -1.0f); // актёр за камерой - онлайн-пузырь A-Life (как в Step::Camera)
+            xrGameActorSetPosition(feet.x, feet.y, feet.z);
+        }
+        Msg("* bench: cam pos (%.2f %.2f %.2f) hpb (%.1f %.1f %.1f) fov %.1f", p.x, p.y, p.z, rad2deg(h.x), rad2deg(h.y), rad2deg(h.z), fov);
+    }
+    void bench_end_measure()
+    {
+        m_bmeasure = false;
+        std::vector<float> v = m_bms;
+        std::sort(v.begin(), v.end());
+        const size_t n = v.size();
+        double sum = 0; for (float x : v) sum += x;
+        auto pc = [&](double q) { return n ? v[std::min(n - 1, size_t(q * double(n)))] : 0.f; };
+        Msg("* bench: end %s frames=%zu ms mean/p50/p95/max %.2f/%.2f/%.2f/%.2f", m_blabel.c_str(), n, n ? sum / double(n) : 0.0, pc(0.5), pc(0.95), n ? v.back() : 0.f);
+    }
+    void bench_tick()
+    {
+        if (!m_bench_loaded)
+        {
+            m_bench_loaded = true;
+            if (!bench_load())
+                return quit("bench script not found - quit (2)");
+        }
+        if (Device.dwPrecacheFrame)
+            return;
+        const auto now = std::chrono::steady_clock::now();
+        if (m_bmeasure)
+        {
+            m_bms.push_back(std::chrono::duration<float, std::milli>(now - m_blast).count());
+            m_blast = now;
+            if (now >= m_bwait_until)
+                bench_end_measure();
+            return;
+        }
+        if (m_bwait_frames > 0)
+        {
+            --m_bwait_frames;
+            return;
+        }
+        if (m_bwait_time)
+        {
+            if (now < m_bwait_until)
+                return;
+            m_bwait_time = false;
+        }
+        while (m_bi < m_bench.size())
+        {
+            const BenchCmd c = m_bench[m_bi++];
+            if (c.op == "cam") bench_cam(c.arg);
+            else if (c.op == "cmd")
+            {
+                // несколько команд через ';'
+                size_t b = 0;
+                while (b <= c.arg.size())
+                {
+                    size_t e = c.arg.find(';', b);
+                    std::string one = trim(c.arg.substr(b, e == std::string::npos ? std::string::npos : e - b));
+                    if (!one.empty())
+                    {
+                        Msg("* bench: cmd %s", one.c_str());
+                        ExecuteConsoleCommand(one.c_str());
+                    }
+                    if (e == std::string::npos) break;
+                    b = e + 1;
+                }
+            }
+            else if (c.op == "warm") { m_bwait_frames = std::atoi(c.arg.c_str()); return; }
+            else if (c.op == "wait") { m_bwait_time = true; m_bwait_until = now + std::chrono::milliseconds(int(std::atof(c.arg.c_str()) * 1000.f)); return; }
+            else if (c.op == "measure")
+            {
+                // measure <секунд> <метка>
+                std::vector<std::string> t = split_args(c.arg.c_str());
+                const float sec = t.empty() ? 10.f : float(std::atof(t[0].c_str()));
+                m_blabel = t.size() > 1 ? t[1] : "stage";
+                m_bms.clear();
+                m_bmeasure = true;
+                m_blast = now;
+                m_bwait_until = now + std::chrono::milliseconds(int(sec * 1000.f));
+                Msg("* bench: begin %s", m_blabel.c_str());
+                return;
+            }
+            else if (c.op == "mark") Msg("* bench: mark %s", c.arg.c_str());
+            else if (c.op == "shot")
+            {
+                SdkScreenshot(IRender::SM_PNG_FILE, c.arg.c_str());
+                Msg("* bench: shot %s", c.arg.c_str());
+                m_bwait_frames = 5;
+                return;
+            }
+            else if (c.op == "pair")
+            {
+                // r__step_pair all: кадр П, кадр А (DG), кадр Б; сравнение само пишет `r__step_compare` в лог
+                Msg("* bench: pair %s", c.arg.c_str());
+                ExecuteConsoleCommand("r__step_pair all");
+                m_bwait_frames = c.arg.empty() ? 150 : std::atoi(c.arg.c_str());
+                return;
+            }
+            else if (c.op == "quit") { result = 0; return quit("bench done (0)"); }
+            else Msg("! bench: unknown command '%s'", c.op.c_str());
+        }
+        result = 0;
+        quit("bench done (0)");
+    }
+
     void OnFrame() override
     {
         if (m_step != Step::Done && m_step != Step::Flush && m_step != Step::Idle && timed_out())
@@ -297,7 +487,7 @@ public:
                     rad2deg(h.x), rad2deg(h.y), rad2deg(h.z), m_a.fov, m_a.frames);
             }
             m_count = 0;
-            m_step = (m_a.npc.empty() && m_a.visual.empty()) ? Step::Warm : Step::Subject;
+            m_step = !m_a.bench.empty() ? Step::Bench : ((m_a.npc.empty() && m_a.visual.empty()) ? Step::Warm : Step::Subject);
             return;
         case Step::Subject:
             // F5.3 (первый шаг): объект игры перед камерой - спавн секции на --dist по направлению взгляда, на уровне
@@ -416,6 +606,9 @@ public:
             return quit("done (0)");
         case Step::Idle:
             return;
+        case Step::Bench:
+            bench_tick();
+            return;
         case Step::Jump:
         case Step::Done:
             return;
@@ -436,6 +629,8 @@ public:
 static int frame_main(int argc, char* argv[])
 {
     FrameArgs a = parse(argc, argv);
+    if (!a.bench.empty() && a.timeout_s == 600)
+        a.timeout_s = 6 * 3600; // net1382: стенд идёт дольше обычного кадра
     std::string cmd = a.engine;
     if (cmd.find("-start") == std::string::npos && cmd.find("-load") == std::string::npos)
         cmd += " -start server(" + a.spawn + "/single/alife) client(localhost)";

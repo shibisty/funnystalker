@@ -39,6 +39,8 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
     dg_cloud_shadow_constants(); // net558
     // Choose normal code-path or filtered
     phase_accumulator(cmd_list);
+    if (!r_stage_on(RSTAGE_SUN)) // net1407: этап rp_sun выключен - накопитель очищен, свет солнца не копится
+        return;
     if (RImplementation.o.sunfilter)
     {
         accum_direct_f(cmd_list, sub_phase);
@@ -354,6 +356,8 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     dg_cloud_shadow_constants(); // net558: тень облаков в sunmask
     // Choose normal code-path or filtered
     phase_accumulator(cmd_list);
+    if (!r_stage_on(RSTAGE_SUN)) // net1407: этап rp_sun выключен - накопитель очищен, свет солнца не копится
+        return;
     if (RImplementation.o.sunfilter)
     {
         accum_direct_f(cmd_list, sub_phase);

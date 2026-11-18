@@ -38,7 +38,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <!-- net1173: модуль рендера один - DG -->
+      <!-- net1173: модуль рендера - DG; net1382: плюс NG по XR_RENDERERS (стенд -rng) -->
+      <PreprocessorDefinitions>$(XrRendererDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ProgramDatabaseFile>$(OutDir)$(ProjectName).pdb</ProgramDatabaseFile>
@@ -64,6 +65,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Engine\Render\xrRender\xrRender.vcxproj">
       <Project>{d6a1f3c2-7b4e-4e8a-9c1d-3f5b2a8e6d41}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Engine\Render\xrRenderNG\xrRenderNG.vcxproj" Condition="$(XR_RENDERERS.Contains('NG'))"><!-- net1382: стенд NG (-rng) -->
+      <Project>{a7c5e1d3-4f28-4b96-8e0a-6d93c2b71f58}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Game\xrGame\xrGame.vcxproj">
       <Project>{200652a6-043e-4634-8837-87983b3bd5e0}</Project>

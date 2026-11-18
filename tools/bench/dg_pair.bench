@@ -1,0 +1,26 @@
+# net1388: контроль на чистом DG (ng_pipeline 0 - NG не участвует): пары r__step_pair на тех же лампах стенда.
+# Если кадр А или Б остаётся без света и здесь - это свойство DG/frame_hold, не NG.
+#   stand.bat dg_pair
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_pipeline 0
+cmd ng_light_stress 32
+warm 120
+mark dg_pair_1
+pair
+warm 60
+mark dg_pair_2
+pair
+warm 60
+mark dg_pair_3
+pair
+warm 60
+mark dg_pair_4
+pair
+warm 60
+mark dg_pair_5
+pair
+cmd ng_light_stress 0
+warm 30
+quit

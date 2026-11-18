@@ -1,0 +1,28 @@
+# net1394 (NG4a-0): цена затенённых ламп DG - N прожекторов стенда с тенью (карта теней на каждый, до 512x512 в атласе пачками).
+# Сцена не нужна: лампы ставятся перед камерой. Без NG (ng_pipeline 0). Смотрим rphase:rp_lights (ЦП) и gpu_rp:rp_lights/rp_sun.
+#   stand.bat ng_shadow
+cmd r__gpu_passes 1
+cam actor
+warm 180
+measure 12 base
+cmd ng_pipeline 0
+cmd ng_light_stress_spot 1
+cmd ng_light_stress_shadow 0
+cmd ng_light_stress 8
+warm 120
+measure 12 sp8_noshadow
+cmd ng_light_stress_shadow 1
+cmd ng_light_stress 8
+warm 120
+measure 12 sp8_shadow
+cmd ng_light_stress 24
+warm 120
+measure 12 sp24_shadow
+cmd ng_light_stress 64
+warm 120
+measure 12 sp64_shadow
+cmd ng_light_stress 0
+cmd ng_light_stress_shadow 0
+cmd ng_light_stress_spot 0
+warm 30
+quit

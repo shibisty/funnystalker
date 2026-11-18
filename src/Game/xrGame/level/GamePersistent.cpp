@@ -457,14 +457,15 @@ void CGamePersistent::game_loaded()
     if (Device.dwPrecacheFrame <= 2)
     {
         m_intro_event = nullptr;
-        if (g_pGameLevel && g_pGameLevel->bReady && g_keypress_on_start &&
-            load_screen_renderer.NeedsUserInput() && m_game_params.m_e_game_type == eGameIDSingle)
+        // net1416: «нажмите клавишу» после загрузки убрано. Мир к этому моменту уже живёт (в сетевой игре -
+        // у всех остальных), и держать его за экраном загрузки до нажатия нельзя: загрузился - показываем.
+        // Раньше здесь заводилась заставка game_loaded (keypress_on_start), и только её закрытие снимало
+        // экран; на уровне без игрока нажатие до неё не доходило, экран оставался навсегда.
+        if (g_pGameLevel && g_pGameLevel->bReady && m_game_params.m_e_game_type == eGameIDSingle)
         {
-            VERIFY(NULL == m_intro);
-            m_intro = xr_new<CUISequencer>();
-            m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_loaded);
-            if (!m_intro->Start("game_loaded"))
-                m_intro->Destroy();
+            load_screen_renderer.Stop();
+            if (!m_intro)
+                start_game_intro(); // вступительный ролик новой игры - как после нажатия раньше
         }
     }
 }

@@ -198,3 +198,114 @@ def thumbnail(path, size: int) -> tuple[int, int, bytes]:
             out[i + 3] = 255
 
     return out_w, out_h, bytes(out)
+
+
+# --- целые текстуры для видеокарты (net1404) ---------------------------------
+#
+# Предпросмотр модели на OpenGL не распаковывает DXT в питоне: блоки уходят в
+# видеопамять как есть, вместе с готовыми мип-уровнями из файла. Здесь только
+# разбор заголовка и нарезка уровней.
+
+class Texture:
+    """Текстура как она лежит в файле: формат и байты каждого мип-уровня."""
+
+    __slots__ = ("width", "height", "format", "mips")
+
+    def __init__(self, width: int, height: int, fmt: str, mips: list) -> None:
+        self.width = width
+        self.height = height
+        self.format = fmt          # "DXT1" | "DXT3" | "DXT5" | "BGRA" | "BGRX" | "BGR"
+        self.mips = mips           # [(ширина, высота, bytes)], от крупного к мелкому
+
+
+_DDPF_ALPHAPIXELS = 0x1
+_DDPF_FOURCC = 0x4
+_DDSCAPS2_CUBEMAP = 0x200
+
+
+def read_texture(path) -> Texture:
+    """Прочитать .dds целиком: DXT1/3/5 и несжатые 24/32 бита, со всеми мипами.
+
+    Кубические карты и объёмные текстуры не читаются (ValueError): моделям они
+    не нужны, а молча отдать первую грань куба как плоскую картинку - это
+    странная текстура без объяснения.
+    """
+    data = Path(path).read_bytes()
+    if len(data) < 128 or data[:4] != b"DDS ":
+        raise ValueError("not a DDS file")
+
+    height, width = struct.unpack_from("<2I", data, 12)
+    mip_count = max(1, struct.unpack_from("<I", data, 28)[0])
+    pf_flags, fourcc, bits = struct.unpack_from("<I4sI", data, 80)
+    alpha_mask = struct.unpack_from("<I", data, 104)[0]
+    caps2 = struct.unpack_from("<I", data, 112)[0]
+    if caps2 & _DDSCAPS2_CUBEMAP:
+        raise ValueError("cube maps are not supported")
+    if width == 0 or height == 0:
+        raise ValueError("empty DDS")
+
+    if pf_flags & _DDPF_FOURCC:
+        if fourcc not in BLOCK_BYTES:
+            raise ValueError(f"unsupported DDS format {fourcc!r}")
+        fmt = fourcc.decode("ascii")
+        block = BLOCK_BYTES[fourcc]
+
+        def level_size(w: int, h: int) -> int:
+            return ((w + 3) // 4) * ((h + 3) // 4) * block
+    elif bits == 32:
+        fmt = "BGRA" if (pf_flags & _DDPF_ALPHAPIXELS) and alpha_mask else "BGRX"
+
+        def level_size(w: int, h: int) -> int:
+            return w * h * 4
+    elif bits == 24:
+        fmt = "BGR"
+
+        def level_size(w: int, h: int) -> int:
+            return w * h * 3
+    else:
+        raise ValueError(f"unsupported DDS pixel format ({bits} bits)")
+
+    mips = []
+    offset = 128
+    w, h = width, height
+    for _level in range(mip_count):
+        size = level_size(w, h)
+        if offset + size > len(data):
+            break   # файл короче, чем обещает заголовок: берём уровни, которые есть
+        mips.append((w, h, data[offset:offset + size]))
+        offset += size
+        if w == 1 and h == 1:
+            break
+        w, h = max(1, w // 2), max(1, h // 2)
+    if not mips:
+        raise ValueError("truncated DDS")
+    return Texture(width, height, fmt, mips)
+
+
+# --- .thm: описание текстуры рядом с .dds ------------------------------------
+
+_THM_CHUNK_BUMP = 0x0817
+
+
+def thm_bump(path) -> str:
+    """Имя карты рельефа из .thm ("act\\\\act_stalker_hero_bump") или пустая строка.
+
+    Чанк 0x0817: высота (float), режим (u32: 1 - нет, 2 - есть), имя с нулём.
+    Файла нет, чанка нет или режим «нет» - пусто: вызывающий пробует "<имя>_bump".
+    """
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return ""
+    offset = 0
+    while offset + 8 <= len(data):
+        chunk, size = struct.unpack_from("<II", data, offset)
+        offset += 8
+        if size > len(data) - offset:
+            break
+        if chunk == _THM_CHUNK_BUMP and size >= 9:
+            mode = struct.unpack_from("<I", data, offset + 4)[0]
+            raw = data[offset + 8:offset + size].split(b"\0", 1)[0]
+            return raw.decode("cp1251", "replace") if mode == 2 else ""
+        offset += size
+    return ""

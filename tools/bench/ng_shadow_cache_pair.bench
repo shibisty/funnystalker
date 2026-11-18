@@ -1,0 +1,21 @@
+# net1398: сверка картинки кэша статического слоя теней ламп: кадр А пары рисует карты сам, кадр Б берёт слой статики из кэша (ng_shadow_cache 3).
+# pair_check.py в отчёте - вклад света в А и Б (отношение сумм ~1, пикселей выше допуска мало); `* ng shadow cache (static layer)` в логе - попадания.
+#   set STAND_LEVEL=pripyat
+#   stand.bat ng_shadow_cache_pair
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_shadow_cache 3
+warm 240
+mark cache_pair_1
+pair
+warm 60
+mark cache_pair_2
+pair
+warm 60
+mark cache_pair_3
+pair
+warm 200
+cmd ng_shadow_cache 0
+warm 30
+quit

@@ -19,6 +19,13 @@
 #    include "Engine/Render/xrRender/blenders/dx11HDAOCSBlender.h"
 #endif
 
+// net1378 (NG3a): накопитель с UAV - кластерный проход NG прибавляет свет compute-шейдером
+#ifdef XR_RENDER_NG
+#define NG_ACC_UAV , { CRT::CreateUAV }
+#else
+#define NG_ACC_UAV
+#endif
+
 namespace xray::render::RENDER_NAMESPACE
 {
 // net444: размер целей сцены (SSAO и др.): у DG - свой (dg_render_scale), иначе - экран
@@ -295,7 +302,7 @@ CRenderTarget::CRenderTarget()
         {
             // NV50
             rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount);
-            rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+            rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount NG_ACC_UAV);
         }
         else
         {
@@ -306,12 +313,12 @@ CRenderTarget::CRenderTarget()
                 if (!options.gbuffer_opt)
                 {
                     rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A16B16G16R16F, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount NG_ACC_UAV);
                 }
                 else
                 {
                     rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount NG_ACC_UAV);
                 }
             }
             else
@@ -319,7 +326,7 @@ CRenderTarget::CRenderTarget()
                 // R4xx, no-fp-blend,-> albedo_wo
                 VERIFY(options.albedo_wo);
                 rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount); // normal
-                rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount NG_ACC_UAV);
                 rt_Accumulator_temp.create(r2_RT_accum_temp, w, h, D3DFMT_A16B16G16R16F, SampleCount);
             }
         }

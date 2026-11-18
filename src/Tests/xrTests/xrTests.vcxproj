@@ -62,6 +62,8 @@
     <!-- net547 (3.13): процедурный шум (xrCore/Math/Noise.hpp, только заголовок) + сверка с HLSL на WARP -->
     <ClCompile Include="test_noise.cpp" />
     <ClCompile Include="test_compute.cpp" />
+    <ClCompile Include="test_compute_dispatch.cpp" />
+    <ClCompile Include="test_priority_flood.cpp" />
     <!-- net551: небесная механика (xrEngine/world/Celestial.h, только заголовок) -->
     <ClCompile Include="test_celestial.cpp" />
     <ClCompile Include="test_render_logic.cpp" />
@@ -77,6 +79,16 @@
     </ClCompile>
     <ClCompile Include="..\..\Engine\Render\xrRender\dg\dg_textures.cpp">
       <!-- net424 (RT2): реестр текстур DG (тот же файл, что в модуле DG) - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="test_gpu_compute.cpp">
+      <!-- net1369 (C2): GPU-путь xrCompute на WARP - определения и пути Diligent -->
+      <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\Engine\xrCompute\gpu\GpuCompute.cpp">
+      <!-- net1369 (C2): GpuCompute (Diligent) - тот же файл, что соберёт движок -->
       <AdditionalIncludeDirectories>$(SolutionDir)..\Externals\DiligentCore\Primitives\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Basic\interface;$(SolutionDir)..\Externals\DiligentCore\Platforms\Win32\interface;$(SolutionDir)..\Externals\DiligentCore\Common\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngine\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsAccessories\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(SolutionDir)..\Externals\DiligentCore\Graphics\GraphicsEngineD3D11\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -100,6 +112,14 @@
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <ClCompile Include="test_net_rights.cpp" />
+    <!-- net1403: xrPreview (просмотр моделей SDK) - исходники библиотеки собираются прямо в тесты, без xrCore -->
+    <ClCompile Include="test_sdk_preview.cpp">
+      <PreprocessorDefinitions>XRPREVIEW_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\Apps\xrPreview\ogf.cpp" />
+    <ClCompile Include="..\..\Apps\xrPreview\xrPreview.cpp">
+      <PreprocessorDefinitions>XRPREVIEW_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="test_protocol.cpp">
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>

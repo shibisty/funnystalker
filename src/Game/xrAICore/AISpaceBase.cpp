@@ -46,6 +46,7 @@ void AISpaceBase::Load(const char* levelName)
     R_ASSERT2(crossHeader.game_guid() == gameHeader.guid(), message);
 
     u32 vertexCount = _max(gameHeader.vertex_count(), levelHeader.vertex_count());
+    xr_delete(m_graph_engine); // net1419: решатель теперь есть всегда - прежний не терять
     m_graph_engine = xr_new<CGraphEngine>(vertexCount);
 
     guid_pair(pair, currentLevel.guid(), levelHeader.guid());
@@ -63,8 +64,11 @@ void AISpaceBase::Unload(bool reload)
         return;
     xr_delete(m_graph_engine);
     xr_delete(m_level_graph);
-    if (!reload && m_game_graph)
-        m_graph_engine = xr_new<CGraphEngine>(game_graph().header().vertex_count());
+    // net1419: решатель графов нужен не только ИИ - на нём работает планировщик действий карты ПДА (CUIMapWnd).
+    // Без графа игры он раньше не создавался вовсе, и на уровне без симуляции открытие ПДА падало на
+    // VERIFY(m_graph_engine). Теперь он есть всегда, как после Initialize().
+    if (!reload)
+        m_graph_engine = xr_new<CGraphEngine>(m_game_graph ? game_graph().header().vertex_count() : 1024);
 }
 
 void AISpaceBase::Initialize()
@@ -281,6 +285,7 @@ void AISpaceBase::SetGameGraph(CGameGraph* gameGraph)
         VERIFY(m_game_graph);
         m_game_graph = nullptr;
         xr_delete(m_graph_engine);
+        m_graph_engine = xr_new<CGraphEngine>(1024); // net1419: граф игры ушёл - решатель остаётся (см. Unload)
     }
 }
 

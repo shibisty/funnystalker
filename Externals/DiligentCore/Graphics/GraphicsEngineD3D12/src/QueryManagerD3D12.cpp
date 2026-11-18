@@ -276,7 +276,12 @@ void QueryManagerD3D12::ReadQueryData(QUERY_TYPE Type, Uint32 Index, void* pData
 
     void* pBufferData = nullptr;
     // The pointer returned by Map is never offset by any values in pReadRange.
-    m_pd3d12ResolveBuffer->Map(0, &ReadRange, &pBufferData);
+    // net1396: устройство снято (DEVICE_HUNG/REMOVED) - Map не удаётся и указатель пуст; раньше memcpy по nullptr ронял процесс
+    if (FAILED(m_pd3d12ResolveBuffer->Map(0, &ReadRange, &pBufferData)) || pBufferData == nullptr)
+    {
+        memset(pDataPtr, 0, QueryDataSize);
+        return;
+    }
     memcpy(pDataPtr, reinterpret_cast<const Uint8*>(pBufferData) + Offset, QueryDataSize);
     m_pd3d12ResolveBuffer->Unmap(0, nullptr);
 }

@@ -9,6 +9,9 @@
 #include "Engine/Render/xrRender/rhi/dx11BindTable.h" // net820
 #include "Engine/Render/xrRender/rhi/dx11RhiOps.h" // net835
 #include "Core/xrCore/frame_census.h" // net884
+#ifdef XR_RENDER_NG
+#include "Engine/Render/xrRenderNG/ng_frame_graph.h" // net1373 (NG1a): запись привязок целей
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -44,6 +47,10 @@ IC void CBackend::set_RT(rhi::RTV* RT, u32 ID)
         stat.target_rt++;
         pRT[ID] = RT;
         m_pso_rt_dirty = true; // net822
+#ifdef XR_RENDER_NG
+        if (ng::g_trace)
+            ng::note_rt(RT); // net1373 (NG1a)
+#endif
         //  Mark RT array dirty
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, 0);
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
@@ -63,6 +70,10 @@ IC void CBackend::set_ZB(rhi::DSV* ZB)
         stat.target_zb++;
         pZB = ZB;
         m_pso_rt_dirty = true; // net822
+#ifdef XR_RENDER_NG
+        if (ng::g_trace)
+            ng::note_zb(ZB); // net1373 (NG1a)
+#endif
         // HW.pDevice->OMSetRenderTargets(0, 0, pZB);
         // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
         //  Reset all RT's here to allow RT to be bounded as input

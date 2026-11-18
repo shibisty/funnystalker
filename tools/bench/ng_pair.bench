@@ -1,0 +1,31 @@
+# net1385: только сверка картинки на N лампах (кадр А - DG, кадр Б - кластеры) и повторяемость пары; строки
+# `* ng pair diag:` - списки ламп в кадрах пары, `pair_check.py` в отчёте - вклад света в А и Б.
+#   stand.bat ng_pair
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_light_stress 32
+warm 120
+cmd ng_pipeline 2
+warm 60
+# три пары подряд на тех же 32 лампах: в какой из них кадр А остаётся без света
+mark pair_s32_1
+pair
+warm 60
+mark pair_s32_2
+pair
+warm 60
+mark pair_s32_3
+pair
+cmd ng_pipeline 0
+warm 30
+cmd ng_light_stress 128
+warm 120
+cmd ng_pipeline 2
+warm 60
+mark pair_s128
+pair
+cmd ng_pipeline 0
+cmd ng_light_stress 0
+warm 30
+quit

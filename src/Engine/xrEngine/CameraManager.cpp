@@ -172,10 +172,27 @@ void CCameraManager::UpdateFromCamera(const CCameraBase* C)
         std::max(g_pGamePersistent->Environment().CurrentEnv.far_plane, psFarMin), C->m_Flags.flags);
 }
 
+// net1411: кадр последнего обновления камеры уровня. На уровне без актёра (карта без симуляции из SDK) её никто не
+// обновляет, и эффекторы - в том числе свободная камера SDK - не отрабатывают; по метке IGame_Level::OnFrame видит,
+// что кадр остался без хозяина, и ведёт камеру сам (LevelCameraIdleUpdate).
+static u32 s_level_camera_frame = u32(-1);
+
+bool LevelCameraIdleUpdate(const Fvector& P, const Fvector& D, const Fvector& N, float fov)
+{
+    if (!g_pGameLevel || s_level_camera_frame == Device.dwFrame)
+        return false;
+    g_pGameLevel->Cameras().Update(P, D, N, fov, 1.f,
+        std::max(g_pGamePersistent->Environment().CurrentEnv.far_plane, psFarMin),
+        CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
+    return true;
+}
+
 void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N, float fFOV_Dest, float fASPECT_Dest,
     float fFAR_Dest, u32 flags)
 {
     ZoneScoped;
+    if (g_pGameLevel && this == &g_pGameLevel->Cameras())
+        s_level_camera_frame = Device.dwFrame; // net1411
 #ifdef DEBUG
     if (!Device.Paused())
     {

@@ -23,10 +23,10 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from . import localization
-from .gamedata import scan_sections
+from . import datasets
 from .i18n import tr
 from .icons import IconCache
+from .loading import Binding, BusyBar
 
 from .widgets import SECTION_MIME as MIME, fill_icons_later
 
@@ -56,9 +56,15 @@ class CatalogPanel(QWidget):
         self.count = QLabel()
         self.count.setStyleSheet("color: palette(mid);")
 
+        # net1412: чтение в фоне, кеш до изменения gamedata.
+        self.busy = BusyBar()
+        self._data = Binding(self, datasets.SECTIONS, self._on_sections, self.busy, self._on_failed)
+        self._icon_data = Binding(self, datasets.ICONS, self._on_icons)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addWidget(self.filter)
+        layout.addWidget(self.busy)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.count)
         layout.addWidget(self._note(
@@ -79,22 +85,29 @@ class CatalogPanel(QWidget):
         self._icons = None
         self._refused.clear()
         self.list.clear()
+        self._data.set_gamedata(gamedata)
+        self._icon_data.set_gamedata(None)
 
     def showEvent(self, event):  # noqa: N802 - именование Qt
         super().showEvent(event)
         self._load()
 
     def _load(self) -> None:
-        if self._loaded or self._gamedata is None:
-            return
+        self._data.ensure()
+        self._icon_data.ensure()
+
+    def _on_sections(self, data) -> None:
         self._loaded = True
-        self._sections = scan_sections(self._gamedata)
-        self._icons = IconCache(self._gamedata)
-        # Подписи считаем один раз. Перевод — это поиск по таблице строк, а
-        # секций под тысячу: пересчитывать их на каждое нажатие в фильтре
-        # означает подвешивать ввод.
-        self._labels = {s.name: localization.labelled(self._gamedata, s)
-                        for s in self._sections}
+        self._sections = data["sections"]
+        self._labels = data["labels"]
+        self._rebuild()
+        self._icon_data.set_gamedata(self._gamedata)
+
+    def _on_failed(self, error) -> None:
+        self.count.setText(f"{tr('could not read the resource set')}: {error}")
+
+    def _on_icons(self, pixels) -> None:
+        self._icons = IconCache(self._gamedata, pixels)
         self._rebuild()
 
     # -- список ------------------------------------------------------------

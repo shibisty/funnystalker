@@ -43,6 +43,9 @@ public:
     using map_PS = xr_map<const char*, SPS*, str_pred>;
     using map_TD = xr_map<const char*, texture_detail, str_pred>;
 
+    // net1373 (NG1a): реестр целей рендера - чтение (сверка графа кадра NG, ng_frame_graph.cpp)
+    const map_RT& rtargets() const { return m_rtargets; }
+
 private:
     // data
     map_Blender m_blenders;

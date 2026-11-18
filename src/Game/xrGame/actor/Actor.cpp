@@ -1004,7 +1004,9 @@ void CActor::Die(IGameObject* who)
         // Правильный вопрос: кончается ли игра ИМЕННО НА ЭТОЙ МАШИНЕ, то есть
         // умер ли актёр, которым здесь играют, и не второй ли это игрок
         // (второго мы возрождаем сами - game_sv_Single::respawn_client).
-        const bool game_over_here = (Level().CurrentControlEntity() == this) && !Level().IsPuppetClient();
+        // net1420: и только при живой симуляции - без неё хоста возрождает сервер, как любого игрока.
+        const bool game_over_here =
+            (Level().CurrentControlEntity() == this) && !Level().IsPuppetClient() && ai().get_alife();
         if (game_over_here)
         {
             CurrentGameUI()->HideShownDialogs();

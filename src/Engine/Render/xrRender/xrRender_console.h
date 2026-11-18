@@ -130,6 +130,56 @@ extern ECORE_API float ps_r2_ssaLOD_B;
 // R2-specific
 extern ECORE_API Flags32 ps_r2_ls_flags; // r2-only
 extern ECORE_API Flags32 ps_r2_ls_flags_ext;
+
+// net1407: этапы кадра, которые можно выключать по одному (SDK: список «Этапы кадра»; консоль: r_stage_<этап> 0|1).
+// Бит установлен - этап идёт. В user.ltx не сохраняется: после запуска все этапы включены.
+// rp_* - фазы кадра (CRender::Render), cb_* - шаги сведения (CRenderTarget::phase_combine).
+enum : u32
+{
+    RSTAGE_HUD_UI = 1u << 0,     // rp_hud_ui: экраны предмета в руках
+    RSTAGE_WALLMARKS = 1u << 1,  // rp_wallmarks: следы попаданий
+    RSTAGE_SUN = 1u << 2,        // rp_sun: свет солнца (карты теней считаются, свет не копится)
+    RSTAGE_SELF_ILLUM = 1u << 3, // rp_self_illum: самосвечение
+    RSTAGE_LIGHTS = 1u << 4,     // rp_lights: источники света
+    RSTAGE_PROBE = 1u << 5,      // cb_probe: зонды отражённого света
+    RSTAGE_SSGI = 1u << 6,       // cb_ssgi
+    RSTAGE_SSR = 1u << 7,        // cb_ssr
+    RSTAGE_VOLUMETRIC = 1u << 8, // cb_volumetric: объёмный свет ламп
+    RSTAGE_PARTICLES = 1u << 9,  // cb_particles: GPU-частицы
+    RSTAGE_MOTES = 1u << 10,     // cb_motes: пылинки и искры
+    RSTAGE_DISTORT = 1u << 11,   // cb_distort: искажения
+    RSTAGE_FLARES = 1u << 12,    // cb_flares: блики объектива
+};
+extern ECORE_API Flags32 ps_r_stage;
+// net1409: разбор кадра - какой буфер показать вместо итога (0 - итог; 1..6 - см. dg::frame_view, dg_passes.h)
+extern ECORE_API int ps_r_view;
+inline bool r_stage_on(u32 stage) { return !!ps_r_stage.test(stage); }
+
+// net1410: остальные этапы - те, без которых кадр неполон или читает старые данные. Выключаются для разбора
+// «что будет без этого»; что именно делает выключение - у каждого своё (см. doc/console_commands.md, r_stage_*).
+enum : u32
+{
+    RSTAGE2_ZPREFILL = 1u << 0,      // rp_zprefill: пропуск фазы
+    RSTAGE2_SYNC = 1u << 1,          // rp_sync: без ожидания GPU (задачи отсечения ждём всегда)
+    RSTAGE2_SCENE_PREPARE = 1u << 2, // rp_scene_prepare: G-буфер не очищается
+    RSTAGE2_GBUFFER = 1u << 3,       // rp_gbuffer: рисуется без записи цвета (списки проходятся, цели пустые)
+    RSTAGE2_LIGHT_VIS = 1u << 4,     // rp_light_vis: источники не проходят проверку видимости - списки пустые
+    RSTAGE2_GBUFFER_LATE = 1u << 5,  // rp_gbuffer_late: как rp_gbuffer
+    RSTAGE2_GBUFFER_DEPTH = 1u << 6, // rp_gbuffer_depth: пропуск фазы
+    RSTAGE2_MSAA_EDGES = 1u << 7,    // rp_msaa_edges: пропуск фазы
+    RSTAGE2_RAIN_SYNC = 1u << 8,     // rp_rain_sync: без захвата куба окружения и запекания (карту дождя ждём)
+    RSTAGE2_COMBINE = 1u << 9,       // rp_combine: сведения нет (прозрачное проходится без записи цвета)
+    RSTAGE2_AO = 1u << 10,           // cb_ao: GTAO не считается, затенение = 1
+    RSTAGE2_FOG = 1u << 11,          // cb_fog: объёмный туман не пересчитывается (остаётся последний)
+    RSTAGE2_SKY = 1u << 12,          // cb_sky: небо и облака не рисуются
+    RSTAGE2_COMBINE1 = 1u << 13,     // cb_combine1: свет и G-буфер не сводятся в HDR
+    RSTAGE2_SCENE_COPY = 1u << 14,   // cb_scene_copy: снимок непрозрачного для воды не обновляется
+    RSTAGE2_FORWARD = 1u << 15,      // cb_forward: прозрачное проходится без записи цвета
+    RSTAGE2_TAA = 1u << 16,          // cb_taa: без TAA / DLSS
+    RSTAGE2_BLOOM = 1u << 17,        // cb_bloom: bloom не считается, цель bloom чёрная
+};
+extern ECORE_API Flags32 ps_r_stage2;
+inline bool r_stage2_on(u32 stage) { return !!ps_r_stage2.test(stage); }
 extern ECORE_API float ps_r2_df_parallax_h; // r2-only
 extern ECORE_API int ps_r_pom_quality; // net825
 extern ECORE_API float ps_r_pom_scale, ps_r_pom_distance; // net825
@@ -329,6 +379,7 @@ extern ECORE_API float ps_dg_rain_cover; // net596
 extern ECORE_API float ps_dg_rain_hemi, ps_dg_rain_hemi_width; // net613
 extern ECORE_API float ps_dg_wet_time, ps_dg_puddles, ps_dg_puddle_size; // net614
 extern ECORE_API float ps_dg_puddle_low, ps_dg_puddle_low_radius, ps_dg_puddle_low_depth, ps_dg_flow; // net1053
+extern ECORE_API float ps_dg_puddle_fill; // net1371
 extern ECORE_API float ps_dg_wet_relief, ps_dg_wet_relief_streaks; // net1026
 extern ECORE_API float ps_dg_wet_rough; // net1030
 extern ECORE_API float ps_dg_cavity; // net1033

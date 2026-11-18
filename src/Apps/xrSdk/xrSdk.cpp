@@ -45,6 +45,9 @@ RendererModuleList s_render_modules =
 #if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_DG)
     xray::render::render_dg::GetRendererModule(), // net418 (B4)
 #endif
+#if defined(XR_PLATFORM_WINDOWS) && defined(XR_WITH_RENDER_NG)
+    xray::render::render_ng::GetRendererModule(), // net1372 (NG0): рендер нового поколения, ключ -rng
+#endif
 };
 
 CApplication* s_app = nullptr;

@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net526: тени прожекторов в тумане
+#ifdef XR_RENDER_NG
+#include "Engine/Render/xrRenderNG/ng_lights.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -99,6 +102,10 @@ void CRender::render_lights(light_Package& LP)
 {
     ZoneScoped;
     light_dump(LP); // net693
+#ifdef XR_RENDER_NG
+    ng::shadow_cache_stats_frame(); // net1397
+#endif
+    u32 d_pt = 0, d_sp = 0, d_in = LP.v_point.size() + LP.v_spot.size(), d_sh = LP.v_shadowed.size(); // net1389: диагностика пары - сколько рисуем
 
     //////////////////////////////////////////////////////////////////////////
     // Refactor order based on ability to pack shadow-maps
@@ -163,6 +170,9 @@ void CRender::render_lights(light_Package& LP)
 
     auto& cmd_list = get_imm_context().cmd_list;
     Target->rt_smap_depth->set_slice_read(0);
+#ifdef XR_RENDER_NG
+    ng::shadow_cache_probe(LP); // net1395: сухой прогон кэша карт теней
+#endif
 
     PIX_EVENT(SHADOWED_LIGHTS);
 
@@ -186,6 +196,9 @@ void CRender::render_lights(light_Package& LP)
         light* L{};
         Task* task{};
         u32 batch_id{};
+        // net1398 (NG4a-3): 0 - вся карта (как раньше); 1 - только статика (корзины GD4, деревья GD5/FP4) - слой для кэша;
+        // 2 - всё, кроме статики GD4 (подвижные и прочее), поверх слоя статики, уже лежащего в атласе
+        int part{};
     };
     static xr_vector<task_data_t> lights_queue{};
     lights_queue.reserve(R__NUM_SUN_CASCADES);
@@ -193,7 +206,7 @@ void CRender::render_lights(light_Package& LP)
     const auto& flush_lights = [&]()
     {
         ZoneScopedN("flush lights");
-        for (const auto& [L, task, batch_id] : lights_queue)
+        for (const auto& [L, task, batch_id, part] : lights_queue)
         {
             if (task)
                 TaskScheduler->Wait(*task);
@@ -202,7 +215,8 @@ void CRender::render_lights(light_Package& LP)
 
             bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
             // net908: статику и деревья тени источника рисуют корзины отбора на GPU - отбор перед картой
-            if (dsgraph.o.gd4_cascade >= 0)
+            // (часть 2: статика уже в атласе из кэша - ни отбора, ни корзин)
+            if (dsgraph.o.gd4_cascade >= 0 && part != 2)
             {
                 RImplementation.Gd4LightCull(L->X.S.combine);
                 dsgraph.cmd_list.Invalidate(); // контекст Diligent сброшен проходом
@@ -210,23 +224,28 @@ void CRender::render_lights(light_Package& LP)
             }
             const bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
                 !dsgraph.mapSorted.empty();
+            if (part == 2)
+                L_spot_s.push_back(L); // карта лампы есть всегда: статика в атласе, даже если дорисовывать нечего
             if (bNormal || bSpecial)
             {
                 PIX_EVENT_CTX(dsgraph.cmd_list, SHADOWED_LIGHT);
 
                 Stats.s_merged++;
-                L_spot_s.push_back(L);
+                if (part != 2)
+                    L_spot_s.push_back(L);
                 Target->phase_smap_spot(dsgraph.cmd_list, L);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(L->X.S.view);
                 dsgraph.cmd_list.set_xform_project(L->X.S.project);
+                if (part == 2)
+                    dsgraph.o.gd4_cascade = -1; // корзины GD4 и деревья GD5/FP4 - в слое статики
                 dsgraph.render_graph(0);
                 // net543: трава в тень прожектора - по замеру 11-12 мс (rp_lights:details, пики rp_lights 13-22 мс):
                 // рисуется вся видимая трава кадра в каждую карту прожектора; по умолчанию выкл (r__detail_spot_shadows)
-                if (ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && ps_r__detail_spot_shadows)
+                if (part != 1 && ps_r2_ls_flags.test(R2FLAG_SUN_DETAILS) && ps_r__detail_spot_shadows)
                     Details->Render(dsgraph.cmd_list);
                 L->X.S.transluent = FALSE;
-                if (bSpecial)
+                if (bSpecial && part != 1)
                 {
                     L->X.S.transluent = TRUE;
                     Target->phase_smap_spot_tsh(dsgraph.cmd_list, L);
@@ -241,31 +260,22 @@ void CRender::render_lights(light_Package& LP)
                 Stats.s_finalclip++;
             }
 
-            L->svis[batch_id].end(); // NOTE(DX11): occqs are fetched here, this should be done on the imm context only
+            if (part != 1)
+                L->svis[batch_id].end(); // NOTE(DX11): occqs are fetched here, this should be done on the imm context only
             RImplementation.release_context(batch_id);
         }
 
         lights_queue.clear();
     };
 
-    while (!LP.v_shadowed.empty())
+    // net1398: один проход рисования карт группы ламп (part - см. task_data_t; clear - очистить атлас перед проходом)
+    const auto draw_group = [&](xr_vector<light*>& group, int part, bool clear)
     {
-        // if (has_spot_shadowed)
-        Stats.s_used++;
-
-        // generate spot shadowmap
-        Target->phase_smap_spot_clear(cmd_list);
-        xr_vector<light*>& source = LP.v_shadowed;
-        light* L = source.back();
-        const u16 sid = L->vis.smap_ID;
-        while (true)
+        if (clear)
+            Target->phase_smap_spot_clear(cmd_list); // generate spot shadowmap
+        for (size_t gi = 0; gi < group.size();)
         {
-            if (source.empty())
-                break;
-            L = source.back();
-            if (L->vis.smap_ID != sid)
-                break;
-
+            light* L = group[gi];
             const auto batch_id = alloc_context(false);
             if (batch_id == R_dsgraph_structure::INVALID_CONTEXT_ID)
             {
@@ -277,21 +287,22 @@ void CRender::render_lights(light_Package& LP)
                     if (!reported)
                     {
                         reported = true;
-                        Msg("! render: no free context for spot shadows (%zu lights skipped this frame)", source.size());
+                        Msg("! render: no free context for spot shadows (%zu lights skipped this frame)", group.size() - gi);
                     }
-                    source.clear();
                     break;
                 }
                 flush_lights();
                 continue;
             }
 
-            source.pop_back();
-            Lights_LastFrame.push_back(L);
+            ++gi;
+            if (part != 1)
+                Lights_LastFrame.push_back(L);
 
             task_data_t data{};
             data.batch_id = batch_id;
             data.L = L;
+            data.part = part;
 
             const auto& calc_lights = [data]
             {
@@ -300,7 +311,8 @@ void CRender::render_lights(light_Package& LP)
                 {
                     auto* L = data.L;
 
-                    L->svis[data.batch_id].begin();
+                    if (data.part != 1)
+                        L->svis[data.batch_id].begin();
 
                     dsgraph.o.phase = PHASE_SMAP;
                     dsgraph.r_pmask(true, RImplementation.o.Tshadows);
@@ -311,7 +323,8 @@ void CRender::render_lights(light_Package& LP)
                     // net908: статику с тенью из GD4 и деревья GD5 обход источника пропускает - их рисуют корзины
                     dsgraph.o.gd4_cascade = RImplementation.gd_lights_on() ? int(dg::kGd4Light) : -1;
 
-                    dsgraph.build_subspace();
+                    if (data.part != 1) // часть 1 - только корзины статики, обход (подвижные) не нужен
+                        dsgraph.build_subspace();
                 }
             };
 
@@ -329,6 +342,52 @@ void CRender::render_lights(light_Package& LP)
         flush_lights(); // in case if something left
 
         cmd_list.Invalidate();
+    };
+
+    while (!LP.v_shadowed.empty())
+    {
+        // if (has_spot_shadowed)
+        Stats.s_used++;
+
+        // группа ламп этой карты (одна smap_ID)
+        xr_vector<light*> group;
+        {
+            const u16 sid = LP.v_shadowed.back()->vis.smap_ID;
+            while (!LP.v_shadowed.empty() && LP.v_shadowed.back()->vis.smap_ID == sid)
+            {
+                group.push_back(LP.v_shadowed.back());
+                LP.v_shadowed.pop_back();
+            }
+        }
+        int slot = -1;
+        bool capture = false;
+#ifdef XR_RENDER_NG
+        // net1398 (NG4a-3): слой статики группы (корзины GD4) в кэше слоя 0 атласа; подвижное рисуется каждый кадр поверх
+        if (ng::ps_ng_shadow_cache >= 2 && gd_lights_on())
+        {
+            slot = ng::shadow_cache_lookup(group);
+            capture = slot < 0 && ng::shadow_cache_capture_wanted(group);
+        }
+#endif
+        if (slot >= 0)
+        {
+            smap_lamp_cache_copy(false, u32(slot)); // слой статики - в атлас (очистка не нужна)
+            cmd_list.Invalidate();
+            draw_group(group, 2, false);
+        }
+        else if (capture)
+        {
+            draw_group(group, 1, true); // только статика
+#ifdef XR_RENDER_NG
+            ng::shadow_cache_store(group); // слой 0 атласа - в кэш
+#endif
+            cmd_list.Invalidate();
+            draw_group(group, 2, false); // подвижное поверх
+        }
+        else
+        {
+            draw_group(group, 0, true);
+        }
 
         PIX_EVENT(UNSHADOWED_LIGHTS);
 
@@ -346,6 +405,7 @@ void CRender::render_lights(light_Package& LP)
             if (L2->vis.visible)
             {
                 Target->accum_point(cmd_list, L2);
+                ++d_pt;
                 render_indirect(L2);
             }
         }
@@ -362,6 +422,7 @@ void CRender::render_lights(light_Package& LP)
             {
                 LR.compute_xf_spot(L2);
                 Target->accum_spot(cmd_list, L2);
+                ++d_sp;
                 render_indirect(L2);
             }
         }
@@ -376,6 +437,7 @@ void CRender::render_lights(light_Package& LP)
             {
                 Target->accum_spot(cmd_list, p_light);
                 render_indirect(p_light);
+                ++d_sp;
             }
 
             PIX_EVENT(ACCUM_VOLUMETRIC);
@@ -421,6 +483,7 @@ void CRender::render_lights(light_Package& LP)
             {
                 render_indirect(p_light);
                 Target->accum_point(cmd_list, p_light);
+                ++d_pt;
             }
         }
         Lvec.clear();
@@ -439,10 +502,13 @@ void CRender::render_lights(light_Package& LP)
                 LR.compute_xf_spot(p_light);
                 render_indirect(p_light);
                 Target->accum_spot(cmd_list, p_light);
+                ++d_sp;
             }
         }
         Lvec.clear();
     }
+    if (step_pair_active())
+        Msg("* dg lights drawn: variant %u frame %u | unshadowed in %u (shadowed %u) -> point %u spot %u accum calls", step_variant(), RHost().Frame().dwFrame, d_in, d_sh, d_pt, d_sp);
 }
 
 void CRender::render_indirect(light* L) const

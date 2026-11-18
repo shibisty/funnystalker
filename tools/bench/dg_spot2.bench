@@ -1,0 +1,27 @@
+# net1389: гаснет ли свет DG ПОСЛЕ первой пары r__step_pair (сам по себе, в обычных кадрах между парами)?
+# Замер до/после каждой пары: gpu_rp:rp_lights (24 прожектора DG рисует ~0.15-0.2 мс; без света ~0.04) и rphase:rp_lights.
+#   stand.bat dg_spot2
+cmd r__gpu_passes 1
+cam actor
+warm 180
+cmd ng_pipeline 0
+cmd ng_light_stress_spot 1
+cmd ng_light_stress 24
+warm 120
+measure 10 pre
+mark dg2_pair1
+pair
+warm 60
+measure 10 after1
+mark dg2_pair2
+pair
+warm 60
+measure 10 after2
+mark dg2_pair3
+pair
+warm 60
+measure 10 after3
+cmd ng_light_stress 0
+cmd ng_light_stress_spot 0
+warm 30
+quit

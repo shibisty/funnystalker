@@ -66,7 +66,10 @@ struct DgGroundH
     float ymin{}, yrange{1.f};
     float cell{1.f}; // м на тексель
     bool valid{};
+    bool has_depth{}; // net1371: второй канал (G) - глубина заливки впадин (Priority-Flood), м / kDgGroundDepthMax
 };
+// net1371: глубина впадины хранится в G R16G16_UNORM как глубина / kDgGroundDepthMax (м); тот же предел - DG_GROUND_DEPTH_MAX в dg_ground.h
+constexpr float kDgGroundDepthMax = 2.f;
 extern DgGroundH dg_ground_h_params;
 
 class ECORE_API CDetailManager

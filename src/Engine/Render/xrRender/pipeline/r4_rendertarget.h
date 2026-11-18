@@ -101,6 +101,7 @@ public:
     // smap
     ref_rt rt_smap_surf; // 32bit,		color
     ref_rt rt_smap_depth; // 24(32) bit,	depth
+    ref_rt rt_smap_lamp_cache; // net1397 (NG4a-2): копии слоя 0 атласа теней ламп (кэш целых групп), создаётся при первом использовании
     ref_rt rt_smap_rain;
     ref_rt rt_smap_depth_minmax; //	is used for min/max sm
 

@@ -337,15 +337,25 @@ LPCSTR get_level_name(const CALifeSimulator* self, int level_id)
     return (result);
 }
 
+// net1417: скрипт может прийти сюда с симулятором, которого уже нет (уровень без симуляции после обычной игры:
+// интерфейс одиночной игры - достижения ПДА - спрашивает has_info каждый кадр; прогон 18.11 11:39, вылет в
+// registry()). Живым считается только текущий симулятор; для любого другого указателя ответ - «ничего нет».
+static bool alive_simulator(const CALifeSimulator* self)
+{
+    return self && self == ai().get_alife();
+}
+
 CSE_ALifeCreatureActor* get_actor(const CALifeSimulator* self)
 {
-    THROW(self);
+    if (!alive_simulator(self))
+        return nullptr;
     return (self->graph().actor());
 }
 
 KNOWN_INFO_VECTOR* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID& id)
 {
-    THROW(self);
+    if (!alive_simulator(self))
+        return nullptr;
     return (self->registry(info_portions).object(id, true));
 }
 

@@ -1,0 +1,39 @@
+ms (mean)                  p1_dg_a       p1_ng_a       p1_dg_b       p1_ng_b
+frame                        72.43         73.44         75.85         80.21
+scene                        66.39         67.93         70.24         74.13
+rp_lights                     0.22          0.20          0.23          0.20
+ng_clustered_light               -          0.16             -          0.16
+ng_cluster_build                 -          0.02             -          0.03
+ng_light_list                 0.03          0.01          0.04          0.01
+rp_gbuffer                    7.00          6.82          6.88          7.14
+rp_sun                       11.68         11.78         12.22         13.00
+rp_combine                   20.65         20.83         21.33         22.51
+
+p1_dg_a        frames=204 ms mean/p50/p95/max 73.74/72.87/80.26/243.40  (окон census: 146)
+p1_ng_a        frames=204 ms mean/p50/p95/max 73.59/73.49/79.23/83.90  (окон census: 142)
+p1_dg_b        frames=198 ms mean/p50/p95/max 76.04/76.01/81.38/83.73  (окон census: 139)
+p1_ng_b        frames=185 ms mean/p50/p95/max 81.42/78.10/97.68/303.14  (окон census: 140)
+
+p1_dg_a vs p1_ng_a: rp_lights DG 0.22 ms -> NG (rp_lights + ng_clustered_light + ng_cluster_build) 0.38 ms (+0.16)
+p1_dg_b vs p1_ng_b: rp_lights DG 0.23 ms -> NG (rp_lights + ng_clustered_light + ng_cluster_build) 0.39 ms (+0.16)
+
+* r__step_compare: step_zaton_1614 vs step_zaton_1615, 17 files, tolerance 0.002
+* r__step_compare: A renderer=dg pipeline=new | B renderer=dg pipeline=new
+! r__step_compare: 02_rp_gbuffer_color.dds - DIFFERS: max 0.1137 at (1547,569), mean 0.000011, psnr 70.7 dB, over 0.907% px, nan 0 (masked by position)
+* r__step_compare: 02_rp_gbuffer_normal.dds - near: max 0.0072 at (2186,686), mean 0.000000, psnr 111.2 dB, over 0.000% px, nan 0
+* r__step_compare: 02_rp_gbuffer_position.dds - same: max 0.0000 at (0,0), mean 0.000000, psnr 999.0 dB, over 0.000% px, nan 0
+! r__step_compare: 04_rp_gbuffer_late_color.dds - DIFFERS: max 0.5449 at (1306,1372), mean 0.000101, psnr 49.0 dB, over 1.054% px, nan 0 (masked by position)
+! r__step_compare: 04_rp_gbuffer_late_normal.dds - DIFFERS: max 0.2173 at (1265,1380), mean 0.000023, psnr 55.4 dB, over 0.091% px, nan 0
+* r__step_compare: 04_rp_gbuffer_late_position.dds - same: max 0.0000 at (0,0), mean 0.000000, psnr 999.0 dB, over 0.000% px, nan 0
+! r__step_compare: 05_rp_wallmarks_color.dds - DIFFERS: max 0.5449 at (1306,1372), mean 0.000101, psnr 49.0 dB, over 1.054% px, nan 0 (masked by position)
+! r__step_compare: 05_rp_wallmarks_normal.dds - DIFFERS: max 0.2173 at (1265,1380), mean 0.000023, psnr 55.4 dB, over 0.091% px, nan 0
+* r__step_compare: 05_rp_wallmarks_position.dds - same: max 0.0000 at (0,0), mean 0.000000, psnr 999.0 dB, over 0.000% px, nan 0
+! r__step_compare: 09_rp_sun_accum.dds - DIFFERS: max 0.0064 at (2221,451), mean 0.000034, psnr 75.4 dB, over 0.386% px, nan 0
+! r__step_compare: 10_rp_self_illum_accum.dds - DIFFERS: max 0.0064 at (2221,451), mean 0.000034, psnr 75.4 dB, over 0.386% px, nan 0
+! r__step_compare: 11_rp_lights_accum.dds - DIFFERS: max 0.7945 at (1914,773), mean 0.000037, psnr 57.7 dB, over 0.387% px, nan 0
+! r__step_compare: 12_rp_combine_final.dds - DIFFERS: max 0.5803 at (1912,770), mean 0.000440, psnr 55.3 dB, over 28.236% px, nan 0
+! r__step_compare: 12_rp_combine_generic_0.dds - DIFFERS: max 0.5764 at (1912,770), mean 0.000439, psnr 55.3 dB, over 28.317% px, nan 0
+* r__step_compare: 12_rp_combine_lum.dds - same: max 0.0000 at (0,0), mean 0.000000, psnr 999.0 dB, over 0.000% px, nan 0
+! r__step_compare: 12_rp_combine_lum64.dds - DIFFERS: max 0.0237 at (49,35), mean 0.000862, psnr 54.7 dB, over 48.633% px, nan 0
+! r__step_compare: 12_rp_combine_lum8.dds - DIFFERS: max 0.0021 at (5,3), mean 0.000289, psnr 67.7 dB, over 1.562% px, nan 0
+~ r__step_compare: same 4, near 1, differ 12, missing 0, broken 0; worst 12_rp_combine_lum64.dds (48.633% px)

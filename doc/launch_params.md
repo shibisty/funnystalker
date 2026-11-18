@@ -57,6 +57,7 @@ xrFrame.exe -cop --level zaton --software --api d3d12 --out z   # програм
 xrFrame.exe -cop --level zaton --npc sim_default_stalker_0 --anim idle_0_idle_0 --dist 3 --out C:\tmp\npc.png   # net1174: модель с анимацией перед камерой, без HUD (--hud оставляет)
 xrFrame.exe -cop --level zaton --visual actors\stalker_neutral\stalker_neutral_2 --anim idle_0_idle_0 --out C:\tmp\model.png   # net1176: сырой .ogf на подставке-секции (--npc; по умолчанию сталкер), .omf - по ссылкам из .ogf
 xrFrame.exe -cop --level zaton --serve --out C:\tmp\first.png   # net1177: после кадра ждёт строк stdin: `frame --pos 10,2,-30 --hpb 90,0,0 --out C:\tmp\2.png`, `frame --visual ... --anim ... --out ...`, `frame quit`; ответ `* xrFrame: done <файл>` / `* xrFrame: ready`
+xrFrame.exe -cop -rng -frame_diag --level zaton --bench tools\bench\ng3b.bench   # net1382: стенд - скрипт (места камеры, смена консольных команд, замер, `r__step_pair`) за один запуск; отчёт: python tools\bench\bench_report.py <лог>; `-rng` - NG
 
 # Загрузить сейв
 xrEngine.exe -cop -start server(<сейв>/single/alife/load) client(localhost)
@@ -166,6 +167,7 @@ client(localhost)`. Режим, спавн, `extra_args` и `listen` берут�
 |---|---|
 | `-r1`, `-r2a`, `-r2`, `-r2.5`, `-r3`, `-r4`, `-rgl` | Рендер при старте: R1, R2 (статика), R2, R2.5, R3, R4 (DX11), OpenGL. Важнее `renderer` из `user.ltx`. |
 | `-rdg` | net782 (A3.3): модуль DG с конвейером «новый» (режим `renderer_dg`); `-r4` — тот же модуль с конвейером «классика» (картинка R4, режим `renderer_r4`), если старый `xrRender_R4` не собран (по умолчанию не собирается; `XR_RENDERERS=R4;DG;GL;Null` — собрать для сравнения, тогда `renderer_r4` за ним). Смена `renderer_r4` ↔ `renderer_dg` в одном модуле — на лету, с уровнем. Прежнее описание: Новый рендер DG (`xrRender_DG`, режим `renderer_dg`, net418; Windows, нужен DX11). Фаза 1: тот же код, что R4, под своим именем — картинка как у R4; смена R4 ↔ DG на лету — `renderer_switch renderer_dg` / `renderer_r4` только из главного меню (с уровнем — отказ, net427: другой модуль). План — `render_plan.md`, B4. |
+| `-rng` | net1372 (NG0): рендер нового поколения - модуль `xrRenderNG` (`renderer_ng`, id 9), пока DG под своим именем: те же исходники, своя DLL, шейдеры `dg`. Собирается при `XR_RENDERERS` с `NG` (по умолчанию в Mixed/Debug/Release, не в Master Gold). Смена DG ↔ NG - между модулями: только из главного меню. План - `ng_plan.md`. |
 | `-dg_no_shader_cache` | DG (net590): без кэша байткода шейдеров — каждый запуск компиляция из исходников (до 8 с на облака). Кэш: `_appdata_/shader_cache/dg/*.dxbc`, очистка — удалить папку. |
 | ~~`-dg_no_diligent`~~ | **Снят в net843**: модуль DG без Diligent не рисует (объекты состояний и сэмплеры — не D3D11); ключ игнорируется с сообщением. Было: DG без Diligent (net421): модуль не подключает Diligent к устройству — DG целиком прежний R4. Для сравнения цены и поиска виноватого. |
 | ~~`-dg_native_buffers`~~ | **Снят в net845** (буферы движка — `IBuffer` Diligent, родного пути нет; ключ игнорируется с сообщением). Было: DG: буферы вершин, индексов и констант создаёт сам D3D11, а не Diligent (net422) — сравнение A/B шага 2.2. |

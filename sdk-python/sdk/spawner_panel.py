@@ -29,9 +29,10 @@ from PyQt6.QtWidgets import (
 
 from . import localization
 from . import gamedata
-from .gamedata import scan_sections
+from . import datasets
 from .i18n import tr
 from .icons import IconCache
+from .loading import Binding, BusyBar
 from .widgets import SECTION_MIME as MIME
 
 # Группы по префиксу серверного класса. Порядок задаёт порядок на экране, а
@@ -102,9 +103,18 @@ class SpawnerPanel(QWidget):
         self.count = QLabel()
         self.count.setStyleSheet("color: palette(mid);")
 
+        # net1412: конфиги и иконки читаются в фоне и кешируются до изменения gamedata.
+        self.busy = BusyBar()
+        self.icon_busy = BusyBar()
+        self._data = Binding(self, datasets.SECTIONS, self._on_sections, self.busy, self._on_failed)
+        self._icon_data = Binding(self, datasets.ICONS, self._on_icons, self.icon_busy,
+                                  text="unpacking item icons...")
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addWidget(self.filter)
+        layout.addWidget(self.busy)
+        layout.addWidget(self.icon_busy)
         layout.addWidget(self.tree, 1)
         layout.addWidget(self.count)
         layout.addWidget(self.button)
@@ -127,25 +137,41 @@ class SpawnerPanel(QWidget):
         self._icons = None
         self._refused.clear()
         self.tree.clear()
+        self.count.setText("")
+        self._data.set_gamedata(gamedata)
+        self._icon_data.set_gamedata(None)   # иконки - после секций, см. _on_sections
 
     def showEvent(self, event):  # noqa: N802 - именование Qt
         super().showEvent(event)
         self._load()
 
     def _load(self) -> None:
-        if self._loaded or self._gamedata is None:
-            return
-        self._loaded = True
+        self._data.ensure()
+        self._icon_data.ensure()
 
-        self._icons = IconCache(self._gamedata)
-        # Подписи считаем один раз: перевод — это поиск по таблице строк, а
+    def _on_sections(self, data) -> None:
+        # Подписи приходят готовыми: перевод — это поиск по таблице строк, а
         # секций под полторы тысячи, и пересчёт на каждую букву в фильтре
         # подвешивал бы ввод.
-        everything = scan_sections(self._gamedata)
-        self._labels = {s.name: localization.labelled(self._gamedata, s)
-                        for s in everything}
-        self._sections = [s for s in everything if self._is_real(s)]
+        self._loaded = True
+        self._labels = data["labels"]
+        self._sections = [s for s in data["sections"] if self._is_real(s)]
         self._rebuild()
+        # Список уже рабочий; иконки доедут следом и лягут на готовые строки.
+        self._icon_data.set_gamedata(self._gamedata)
+
+    def _on_failed(self, error) -> None:
+        self.count.setText(f"{tr('could not read the resource set')}: {error}")
+
+    def _on_icons(self, pixels) -> None:
+        self._icons = IconCache(self._gamedata, pixels)
+        for top in range(self.tree.topLevelItemCount()):
+            head = self.tree.topLevelItem(top)
+            for row in range(head.childCount()):
+                item = head.child(row)
+                icon = self._icons.by_name(item.data(0, Qt.ItemDataRole.UserRole))
+                if icon is not None:
+                    item.setIcon(0, icon)
 
     def _is_real(self, section) -> bool:
         """Есть ли этой секции место в игре, или она осталась от разработки.
@@ -201,7 +227,7 @@ class SpawnerPanel(QWidget):
         item.setData(0, Qt.ItemDataRole.UserRole, section.name)
 
         if self._icons is not None and section.grid is not None:
-            icon = self._icons.icon(section)
+            icon = self._icons.by_name(section.name)
             if icon is not None:
                 item.setIcon(0, icon)
 

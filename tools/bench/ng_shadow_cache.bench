@@ -1,0 +1,21 @@
+# net1395 (NG4a-1): сухой прогон кэша карт теней ламп (ng_shadow_cache 1) на Затоне: естественные лампы кадра и прожекторы стенда с тенью.
+# Рисование не меняется; смотрим строки `* ng shadow cache` в логе (отчёт стенда их не печатает - откройте лог).
+#   stand.bat ng_shadow_cache
+cmd r__gpu_passes 1
+cam actor
+warm 120
+cmd ng_shadow_cache 1
+cmd ng_pipeline 0
+warm 400
+mark natural_end
+cmd ng_light_stress_spot 1
+cmd ng_light_stress_shadow 1
+cmd ng_light_stress 8
+warm 400
+mark stress8_end
+cmd ng_light_stress 0
+cmd ng_light_stress_shadow 0
+cmd ng_light_stress_spot 0
+cmd ng_shadow_cache 0
+warm 30
+quit

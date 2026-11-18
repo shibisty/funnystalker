@@ -66,6 +66,19 @@ def adopt_orig(path) -> bool:
     return True
 
 
+# Кого известить о записи в gamedata: кеш данных вкладок сверяется сразу, а не
+# при следующей смене окна (см. loading.Store.recheck_soon).
+on_write: list = []
+
+
+def _written() -> None:
+    for hook in on_write:
+        try:
+            hook()
+        except Exception:  # noqa: BLE001 - запись уже состоялась, извещение её не отменяет
+            pass
+
+
 def write_text(path, text: str, encoding: str = "cp1251") -> bool:
     """Запись в файл gamedata. Без резервной копии не пишем вовсе."""
     path = Path(path)
@@ -76,6 +89,7 @@ def write_text(path, text: str, encoding: str = "cp1251") -> bool:
         path.write_text(text, encoding=encoding, errors="replace", newline="\r\n")
     except OSError:
         return False
+    _written()
     return True
 
 

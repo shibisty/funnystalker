@@ -38,6 +38,9 @@ class Library:
 
     def __init__(self, bin_dir) -> None:
         path = Path(bin_dir).resolve() / "xrPreview.dll"
+        if not path.exists() and os.name != "nt":
+            # net1404: библиотека собирается и не под Windows (g++) - так её проверяют тесты
+            path = path.with_name("libxrPreview.so")
         if not path.exists():
             raise OSError(f"{path} не найдена — пересоберите xrPreview")
 
@@ -75,6 +78,26 @@ class Library:
             fn.argtypes = args
             fn.restype = res
 
+        # net1404: данные для рисования на GPU. В DLL, собранной до net1404, этих функций
+        # нет - тогда предпросмотр остаётся на прежнем пути (xrp_pose + xrp_mesh_geometry).
+        self.gpu = True
+        for name, args, res in (
+            ("xrp_mesh_shader", [u32, i32, ctypes.c_char_p, i32], i32),
+            ("xrp_mesh_skin", [u32, i32, pf, pf, pf, pu16, pf], i32),
+            ("xrp_bone_name", [u32, i32, ctypes.c_char_p, i32], i32),
+            ("xrp_bone_parent", [u32, i32], i32),
+            ("xrp_pose_bones", [u32, i32, f32], i32),
+            ("xrp_bone_matrices", [u32, pf], i32),
+            ("xrp_bone_positions", [u32, pf], i32),
+        ):
+            try:
+                fn = getattr(lib, name)
+            except AttributeError:
+                self.gpu = False
+                break
+            fn.argtypes = args
+            fn.restype = res
+
         self._lib = lib
 
     def last_error(self) -> str:
@@ -86,7 +109,7 @@ class Library:
                                     str(meshes_root).encode("cp1251") if meshes_root else None)
         if not handle:
             raise PreviewError(self.last_error() or "модель не загрузилась")
-        return Model(self._lib, handle)
+        return Model(self._lib, handle, self.gpu)
 
 
 class Mesh:
@@ -96,11 +119,12 @@ class Mesh:
     библиотека и отдаёт геометрию пачкой, а не по вершине.
     """
 
-    __slots__ = ("texture", "vertex_count", "index_count", "positions", "normals",
+    __slots__ = ("texture", "shader", "vertex_count", "index_count", "positions", "normals",
                  "uvs", "indices")
 
     def __init__(self, texture: str, vertex_count: int, index_count: int) -> None:
         self.texture = texture
+        self.shader = ""   # имя шейдера движка ("models\\model_aref"); пусто у старой DLL
         self.vertex_count = vertex_count
         self.index_count = index_count
         self.positions = (ctypes.c_float * (vertex_count * 3))()
@@ -120,10 +144,24 @@ class Motion:
         self.loops = loops
 
 
+class SkinArrays:
+    """Вершины части в позе привязки для скиннинга на видеокарте (см. xrp_mesh_skin)."""
+
+    __slots__ = ("positions", "normals", "tangents", "bones", "weights")
+
+    def __init__(self, vertex_count: int) -> None:
+        self.positions = (ctypes.c_float * (vertex_count * 3))()
+        self.normals = (ctypes.c_float * (vertex_count * 3))()
+        self.tangents = (ctypes.c_float * (vertex_count * 4))()
+        self.bones = (ctypes.c_uint16 * (vertex_count * 4))()
+        self.weights = (ctypes.c_float * (vertex_count * 4))()
+
+
 class Model:
-    def __init__(self, lib, handle: int) -> None:
+    def __init__(self, lib, handle: int, gpu: bool = False) -> None:
         self._lib = lib
         self._handle = handle
+        self.gpu = bool(gpu)   # есть ли в DLL данные для рисования на GPU (net1404)
 
         box = (ctypes.c_float * 6)()
         lib.xrp_bbox(handle, box)
@@ -139,7 +177,21 @@ class Model:
             mesh = Mesh(buffer.value.decode("cp1251", "replace"),
                         lib.xrp_vertex_count(handle, i),
                         lib.xrp_index_count(handle, i))
+            if self.gpu:
+                lib.xrp_mesh_shader(handle, i, buffer, 512)
+                mesh.shader = buffer.value.decode("cp1251", "replace")
             self.meshes.append(mesh)
+
+        # Скелет: имена и родители - для линий кость-родитель.
+        self.bone_names: list[str] = []
+        self.bone_parents: list[int] = []
+        if self.gpu:
+            for i in range(self.bone_count):
+                lib.xrp_bone_name(handle, i, buffer, 512)
+                self.bone_names.append(buffer.value.decode("cp1251", "replace"))
+                self.bone_parents.append(int(lib.xrp_bone_parent(handle, i)))
+        self._matrices = (ctypes.c_float * (max(1, self.bone_count) * 16))()
+        self._joints = (ctypes.c_float * (max(1, self.bone_count) * 3))()
 
         self.motions: list[Motion] = []
         for i in range(lib.xrp_motion_count(handle)):
@@ -173,6 +225,33 @@ class Model:
         for i, mesh in enumerate(self.meshes):
             self._lib.xrp_mesh_geometry(self._handle, i, mesh.positions, mesh.normals,
                                         None, None)
+
+    # -- рисование на GPU (net1404) ------------------------------------------
+
+    def skin(self, mesh_index: int) -> SkinArrays:
+        """Вершины части в позе привязки, кости и веса. От позы не зависят."""
+        arrays = SkinArrays(self.meshes[mesh_index].vertex_count)
+        if self._handle is not None and self.gpu:
+            self._lib.xrp_mesh_skin(self._handle, int(mesh_index), arrays.positions, arrays.normals,
+                                    arrays.tangents, arrays.bones, arrays.weights)
+        return arrays
+
+    def pose_bones(self, motion: int, time: float):
+        """Поставить в позу только кости и вернуть их матрицы: 16 float на кость.
+
+        Буфер один на модель и переписывается каждым вызовом - его сразу
+        отправляют в видеопамять, хранить его незачем.
+        """
+        if self._handle is not None and self.gpu:
+            self._lib.xrp_pose_bones(self._handle, int(motion), ctypes.c_float(time))
+            self._lib.xrp_bone_matrices(self._handle, self._matrices)
+        return self._matrices
+
+    def joints(self):
+        """Положения суставов в текущей позе: 3 float на кость (тот же договор о буфере)."""
+        if self._handle is not None and self.gpu:
+            self._lib.xrp_bone_positions(self._handle, self._joints)
+        return self._joints
 
     def close(self) -> None:
         if self._handle is not None:

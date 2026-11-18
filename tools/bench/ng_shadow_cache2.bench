@@ -1,0 +1,16 @@
+# net1397 (NG4a-2): кэш карт теней ламп включён (ng_shadow_cache 2). Затенённые лампы Припяти у старта: то же время кадра с кэшем и без него (ABA), в логе `ng shadow cache (active)`.
+#   set STAND_LEVEL=pripyat
+#   stand.bat ng_shadow_cache2
+cmd r__gpu_passes 1
+cam actor
+warm 120
+cmd ng_shadow_cache 0
+warm 300
+mark off1_end
+cmd ng_shadow_cache 2
+warm 300
+mark on_end
+cmd ng_shadow_cache 0
+warm 300
+mark off2_end
+quit

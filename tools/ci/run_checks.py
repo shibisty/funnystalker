@@ -5,6 +5,7 @@ build.yml), без сборки (net185, doc/refactor_mp.md §6).
     python tools/ci/run_checks.py
 
   gates      - tools/ci/gates.py (всегда)
+  sdk_abi    - tools/ci/sdk_abi_gate.py (всегда): xrSdk.h / xrPreview.h против .cpp и ctypes в sdk-python
   luacheck   - tools/ci/luacheck_gate.py, если luacheck есть в PATH
   format     - clang-format --dry-run --Werror по src/xrGame/mp и src/xrTests,
                если clang-format есть в PATH (CI - версия 21)
@@ -44,7 +45,7 @@ def new_code_sources():
 
 def find_tests():
     exe = "xrTests.exe" if os.name == "nt" else "xrTests"
-    for cfg in ("Release", "Debug"):
+    for cfg in ("Mixed", "Release", "Debug"):  # net1405: Mixed - рабочая конфигурация стендов
         p = os.path.join(ROOT, "bin", "x64", cfg, exe)
         if os.path.isfile(p):
             return p
@@ -53,6 +54,8 @@ def find_tests():
 
 def main():
     results = [run("gates", [PY, os.path.join("tools", "ci", "gates.py")])]
+    # net1403: C-граница SDK - заголовки, реализация и привязки ctypes в sdk-python
+    results.append(run("sdk_abi", [PY, os.path.join("tools", "ci", "sdk_abi_gate.py")]))
 
     if shutil.which("luacheck"):
         results.append(run("luacheck", [PY, os.path.join("tools", "ci", "luacheck_gate.py")]))

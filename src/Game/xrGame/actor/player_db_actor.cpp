@@ -81,6 +81,15 @@ static int lua_world_id(lua_State* L)
     return 1;
 }
 
+// net1418 («игрок первичен», P5): симуляции нет - «мирового» актёра у скриптов тоже нет, db.actor был nil, и всё,
+// что интерфейс игрока спрашивает у скриптов (ПДА, инвентарь, параметры оружия), падало на первом обращении.
+// Без A-Life db.actor вне контекста - игрок этого процесса. При живой симуляции ответ прежний (актёр A-Life).
+static int lua_local_id(lua_State* L)
+{
+    lua_pushinteger(L, (!ai().get_alife() && g_actor) ? g_actor->ID() : no_actor);
+    return 1;
+}
+
 // Выполняется в глобальном окружении. `db` - обращение к _G, автозагрузка
 // подтянет db.script, если он ещё не загружен. Модули движка создают
 // окружение файла с метатаблицей {__index = _G} - её __index сохраняется
@@ -90,6 +99,7 @@ local db = db
 if type(db) ~= "table" then return "no db" end
 if rawget(db, "__net172") then return "ok" end
 local acting_id, world_id_of = net172_acting_id, net172_world_id
+local local_id = net1418_local_id
 local object_by_id = level.object_by_id
 local probe = string.find(command_line(), "-dbactor_probe", 1, true) ~= nil
 local getinfo = debug and debug.getinfo
@@ -139,6 +149,12 @@ mt.__index = function(t, k)
                 local key = i.short_src .. ":" .. (i.currentline or 0)
                 sites[key] = (sites[key] or 0) + 1
             end
+        end
+        if world == nil and local_id ~= nil then
+            -- net1418: симуляции нет - игрок этого процесса. Не кешируем: биндера у него нет,
+            -- del_actor не придёт, и запись пережила бы объект.
+            local lid = local_id()
+            if lid ~= NONE then return object_by_id(lid) end
         end
         return world
     end
@@ -239,7 +255,8 @@ static void log_lines(pcstr prefix, const xr_string& text)
 
 void server_update()
 {
-    if (!OnServer() || !ai().get_alife() || !GEnv.ScriptEngine)
+    // net1418: без A-Life крючок тоже ставится - он отдаёт скриптам игрока этого процесса (lua_local_id).
+    if (!OnServer() || !GEnv.ScriptEngine)
         return;
     lua_State* L = GEnv.ScriptEngine->lua();
     if (!L)
@@ -259,6 +276,8 @@ void server_update()
         lua_setglobal(L, "net172_acting_id");
         lua_pushcfunction(L, lua_world_id);
         lua_setglobal(L, "net172_world_id");
+        lua_pushcfunction(L, lua_local_id);
+        lua_setglobal(L, "net1418_local_id");
         xr_string res;
         if (!run(L, "@net172_db_actor", hook_source, res))
         {

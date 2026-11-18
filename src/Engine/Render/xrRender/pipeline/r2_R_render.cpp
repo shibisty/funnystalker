@@ -7,6 +7,9 @@
 #include "Core/xrCore/Threading/TaskManager.hpp"
 #include "Core/xrCore/frame_census.h" // net334: время фаз
 
+#ifdef XR_RENDER_NG
+#include "Engine/Render/xrRenderNG/ng_frame_graph.h" // net1373 (NG1a): граф кадра NG - описание и сверка
+#endif
 #include <filesystem> // net435: снимки r__step
 #include <fstream>
 
@@ -80,6 +83,44 @@ extern u32 g_r;
 // их запускают (rp_cull_*) и дожидаются (rp_sync, rp_rain_sync, rp_sun).
 thread_local pcstr g_rphase = nullptr; // net335, net348 - у каждого потока своя: текущая фаза - семья переписи для операций внутри (RenderPhaseCensus.h)
 
+// net1407: фаза кадра, которую можно выключить (r_stage_<фаза>); 0 - фаза не выключается
+static u32 frame_stage_of(pcstr phase)
+{
+    static const struct
+    {
+        pcstr name;
+        u32 stage;
+    } map[] = {
+        {"rp_hud_ui", RSTAGE_HUD_UI},
+        {"rp_wallmarks", RSTAGE_WALLMARKS},
+        {"rp_self_illum", RSTAGE_SELF_ILLUM},
+        {"rp_lights", RSTAGE_LIGHTS},
+    };
+    for (const auto& m : map)
+        if (0 == xr_strcmp(m.name, phase))
+            return m.stage;
+    return 0;
+}
+
+// net1410: фазы, которые при выключении просто не идут (r_stage_<фаза>, ps_r_stage2); 0 - не из их числа
+static u32 frame_stage2_of(pcstr phase)
+{
+    static const struct
+    {
+        pcstr name;
+        u32 stage;
+    } map[] = {
+        {"rp_zprefill", RSTAGE2_ZPREFILL},
+        {"rp_scene_prepare", RSTAGE2_SCENE_PREPARE},
+        {"rp_gbuffer_depth", RSTAGE2_GBUFFER_DEPTH},
+        {"rp_msaa_edges", RSTAGE2_MSAA_EDGES},
+    };
+    for (const auto& m : map)
+        if (0 == xr_strcmp(m.name, phase))
+            return m.stage;
+    return 0;
+}
+
 void CRender::run_frame_phases(const frame_phase* phases, size_t count)
 {
     for (size_t i = 0; i < count; ++i)
@@ -87,15 +128,61 @@ void CRender::run_frame_phases(const frame_phase* phases, size_t count)
         const frame_phase& phase = phases[i];
         if (phase.enabled && !(this->*phase.enabled)())
             continue;
+        // net1407: этап выключен из консоли/SDK. У фаз света накопитель всё равно должен быть очищен в этом
+        // кадре (его чистит первый phase_accumulator кадра) - иначе сведение взяло бы свет прошлого кадра.
+        if (const u32 stage2 = frame_stage2_of(phase.name); stage2 && !r_stage2_on(stage2)) // net1410
+            continue;
+        if (const u32 stage = frame_stage_of(phase.name); stage && !r_stage_on(stage))
+        {
+            auto& skipped = get_imm_context();
+            if (stage == RSTAGE_SELF_ILLUM || stage == RSTAGE_LIGHTS)
+                Target->phase_accumulator(skipped.cmd_list);
+            // net1408: списки, которые чистит сама выключенная фаза (render_and_clean), - иначе копятся по кадрам
+            if (stage == RSTAGE_SELF_ILLUM)
+            {
+                skipped.mapEmissive.clear();
+                skipped.mapHUDEmissive.clear();
+            }
+            else if (stage == RSTAGE_WALLMARKS)
+                skipped.mapWmark.clear();
+            continue;
+        }
         MarkerBegin(phase.name);
         {
             const pcstr outer = g_rphase;
             g_rphase = phase.name;
             frame_census::Scope census("rphase", phase.name);
+#ifdef XR_RENDER_NG
+            ng::phase_enter(phase.name); // net1373 (NG1a)
+#endif
             (this->*phase.execute)();
+#ifdef XR_RENDER_NG
+            ng::phase_exit();
+#endif
             g_rphase = outer;
         }
         MarkerEnd();
+#ifdef XR_RENDER_NG
+        {
+            // net1374 (NG1b): узлы NG после фазы (граф расширяемый)
+            const ng::Node* nodes[8];
+            const int n = ng::nodes_after(phase.name, nodes, 8);
+            for (int k = 0; k < n; ++k)
+            {
+                MarkerBegin(nodes[k]->decl.name);
+                {
+                    const pcstr outer = g_rphase;
+                    g_rphase = nodes[k]->decl.name;
+                    frame_census::Scope census("rphase", nodes[k]->decl.name);
+                    ng::phase_enter(nodes[k]->decl.name);
+                    nodes[k]->run();
+                    ng::phase_exit();
+                    g_rphase = outer;
+                }
+                MarkerEnd();
+            }
+        }
+#endif
         if (m_step[0])
             step_after(phase.name); // net355: после маркера - чтение целей в захвате не внутри фазы
     }
@@ -224,6 +311,10 @@ void CRender::step_after(pcstr phase)
         }
         Msg("* r__step: %s: %s %ux%u -> %s", phase, targets[i].name, w, h, file);
     }
+    // net1389: снимок = копия + Map контекстом Diligent (WaitForIdle): кэш состояний движка не знает, что цели/состояние
+    // сброшены, и следующая фаза (rp_self_illum, rp_lights) могла рисовать в никуда - в парах 10/11_*_accum выходили
+    // нулевыми при ненулевом 09_rp_sun_accum. Сбросить кэш, как после прочих проходов Diligent
+    get_imm_context().cmd_list.Invalidate();
     // net778: чем снят снимок - r__step_compare печатает это у обеих папок (сравнение «классики» DG с R4 без
     // перезапуска после r_pipeline 0 сравнивало новый конвейер: DLSS 370x278 против 640x480 R4)
     string_path info_rel, info;
@@ -316,7 +407,8 @@ void CRender::rp_sync()
 {
     BasicStats.WaitS.Begin();
     {
-        q_sync_point.Wait(ps_r2_wait_sleep, ps_r2_wait_timeout);
+        if (r_stage2_on(RSTAGE2_SYNC)) // net1410: этап выключен - GPU не ждём (задачи отсечения ниже ждём всегда)
+            q_sync_point.Wait(ps_r2_wait_sleep, ps_r2_wait_timeout);
     }
     BasicStats.WaitS.End();
     q_sync_point.End();
@@ -359,6 +451,9 @@ void CRender::rp_gbuffer()
     auto& dsgraph = get_imm_context();
     Gd3Cull(dsgraph.cmd_list); // net891 (GD3): отбор статики на GPU - до целей G-буфера
     const bool split_the_scene_to_minimize_wait = ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE);
+    // net1410: этап rp_gbuffer выключен - геометрия проходится как обычно (списки чистит рисование), но без записи
+    // цвета: цели G-буфера остаются пустыми. Тот же приём, что у r2_zfill в rp_scene_prepare.
+    const bool hidden = !r_stage2_on(RSTAGE2_GBUFFER);
 
     //
     // Wireframe. OpenGL has always done it right here with glPolygonMode;
@@ -380,12 +475,16 @@ void CRender::rp_gbuffer()
         PIX_EVENT(DEFER_PART0_NO_SPLIT);
         // level, DO NOT SPLIT
         Target->phase_scene_begin();
+        if (hidden)
+            dsgraph.cmd_list.set_ColorWriteEnable(FALSE);
         dsgraph.render_hud();
         dsgraph.render_graph(0);
         Gd3HizPass2(dsgraph.cmd_list); // net904: Hi-Z проход 2 - закрытое в прошлом кадре, открывшееся в этом
         dsgraph.render_lods(true, true);
         if (Details)
             Details->Render(dsgraph.cmd_list);
+        if (hidden)
+            dsgraph.cmd_list.set_ColorWriteEnable();
         Target->phase_scene_end();
     }
     else
@@ -401,10 +500,14 @@ void CRender::rp_gbuffer()
             if (gpu_split)
                 MarkerEnd();
         }
+        if (hidden)
+            dsgraph.cmd_list.set_ColorWriteEnable(FALSE);
         dsgraph.render_graph(0);
         Gd3HizPass2(dsgraph.cmd_list); // net904
         Target->disable_aniso();
     }
+    if (hidden)
+        dsgraph.cmd_list.set_ColorWriteEnable();
     if (wireframe)
         dsgraph.cmd_list.set_FillModeOverride(false, D3DFILL_SOLID);
 }
@@ -454,6 +557,8 @@ void CRender::rp_light_vis()
         count = _max(count, LP.v_point.size());
         count = _max(count, LP.v_spot.size());
         count = _max(count, LP.v_shadowed.size());
+        if (!r_stage2_on(RSTAGE2_LIGHT_VIS)) // net1410: этап выключен - источники не проверяются, списки кадра пустые
+            count = 0;
         for (size_t it = 0; it < count; it++)
         {
             if (it < LP.v_point.size())
@@ -668,10 +773,15 @@ void CRender::rp_gbuffer_late()
 
     // level
     Target->phase_scene_begin();
+    const bool hidden = !r_stage2_on(RSTAGE2_GBUFFER_LATE); // net1410: как rp_gbuffer - без записи цвета
+    if (hidden)
+        dsgraph.cmd_list.set_ColorWriteEnable(FALSE);
     dsgraph.render_hud();
     dsgraph.render_lods(true, true);
     if (Details)
         Details->Render(dsgraph.cmd_list);
+    if (hidden)
+        dsgraph.cmd_list.set_ColorWriteEnable();
     Target->phase_scene_end();
 }
 
@@ -815,8 +925,47 @@ bool CRender::dg_capture_face(const Fvector& at, int f, void* rtp, float& calc_m
     return ok;
 }
 
+namespace
+{
+// net1396: ключи запуска для отладки зависания GPU на Припяти: настройки применяются до первого кадра (команды стенда `cmd` и user.ltx в обычном клиенте
+// не успевают - вылет раньше): -dg_no_capture (захват кубов отражений), -dg_no_fp4 (импосторы деревьев), -dg_no_probe (зонды)
+void dg_apply_off_keys()
+{
+    static const bool no_capture = strstr(Core.Params, "-dg_no_capture") != nullptr;
+    static const bool no_fp4 = strstr(Core.Params, "-dg_no_fp4") != nullptr;
+    static const bool no_probe = strstr(Core.Params, "-dg_no_probe") != nullptr;
+    if (no_capture)
+        ps_dg_rcube_capture = 0;
+    if (no_fp4)
+        ps_dg_fp4 = 0;
+    if (no_probe)
+        ps_dg_probe = 0.f;
+}
+} // namespace
+
+// net1397 (NG4a-2): кэш карт теней ламп - копия всего слоя 0 атласа (глубина копируется только целым подресурсом) в слот
+// массива и обратно. Слотов kLampCacheSlots; цель создаётся при первом обращении
+void CRender::smap_lamp_cache_copy(bool to_cache, u32 slot)
+{
+    constexpr u32 kLampCacheSlots = 8;
+    if (!o.HW_smap || !Target->rt_smap_depth._get() || slot >= kLampCacheSlots)
+        return;
+    auto& cache = Target->rt_smap_lamp_cache;
+    if (!cache._get())
+        cache.create("$user$ng_smap_lamp_cache", Target->rt_smap_depth->dwWidth, Target->rt_smap_depth->dwHeight,
+            Target->rt_smap_depth->fmt, 1, kLampCacheSlots, Flags32{});
+    if (!cache._get() || !cache->pSurface)
+        return;
+    auto* ictx = HW.get_context(CHW::IMM_CTX_ID);
+    if (to_cache)
+        dg_copy_region(ictx, cache->pSurface, slot, 0, 0, 0, Target->rt_smap_depth->pSurface, 0, nullptr);
+    else
+        dg_copy_region(ictx, Target->rt_smap_depth->pSurface, 0, 0, 0, 0, cache->pSurface, slot, nullptr);
+}
+
 void CRender::dg_capture()
 {
+    dg_apply_off_keys();
     if (!RHost().HasLevel())
     {
         g_cap.face = -1;
@@ -1184,6 +1333,7 @@ void CRender::Fp4Draw(CBackend& cmd_list, u32 region)
 
 void CRender::fp4_bake()
 {
+    dg_apply_off_keys();
     if (ps_dg_fp4 <= 0 || !RHost().HasLevel() || fp4_species.empty() || fp4_next >= fp4_species.size())
         return;
     if (!g_fp4_rt.z._get())
@@ -1339,6 +1489,8 @@ void CRender::fp4_bake()
 void CRender::rp_rain_sync()
 {
     r_rain.sync();
+    if (!r_stage2_on(RSTAGE2_RAIN_SYNC)) // net1410: карту дождя ждём всегда (задача уже идёт), остальное - нет
+        return;
     dg_capture(); // net694
     fp4_bake(); // net939 (FP4.1)
 }
@@ -1400,7 +1552,8 @@ void CRender::rp_sun()
         r_sun_old.sync();
     Target->accum_direct_blend(dsgraph.cmd_list);
     // net520: объёмный туман - пока тени прожекторов (rp_lights) не затёрли слой 0 карт солнца (ближний каскад)
-    Target->dg_fog_dispatch();
+    if (r_stage2_on(RSTAGE2_FOG)) // net1410
+        Target->dg_fog_dispatch();
 }
 
 // накопитель света и самосвечение
@@ -1447,6 +1600,17 @@ void CRender::rp_lights()
 void CRender::rp_combine()
 {
     PIX_EVENT(DEFER_LIGHT_COMBINE);
+    if (!r_stage2_on(RSTAGE2_COMBINE))
+    {
+        // net1410: сведения нет. Списки прозрачного и искажений чистит их рисование - прозрачное проходим без
+        // записи цвета, искажения сбрасываем; на экране остаётся то, что было (итог кадра не пишется).
+        Target->u_setrt(RCache, Target->rt_Generic_0_r, nullptr, nullptr, Target->rt_MSAADepth);
+        RCache.set_ColorWriteEnable(FALSE);
+        render_forward();
+        RCache.set_ColorWriteEnable();
+        get_imm_context().mapDistort.clear();
+        return;
+    }
     Target->phase_combine();
 }
 
@@ -1532,6 +1696,9 @@ void CRender::Render()
         ps_r__step[0] = 0;
         m_step_index = 0;
     }
+#ifdef XR_RENDER_NG
+    ng::frame_begin(); // net1373 (NG1a): ng_graph 1 - описание, 2 - сверка привязок целей за кадр
+#endif
     dg_scene_frame(true); // net444: сцена - в своём разрешении (до растяжки в phase_combine)
     // net508 (G4.2): трава с GPU - экземпляры кадра до фаз (запись травы в G-буфер идёт позже, в т.ч. на воркере -
     // отложенный контекст исполняется после этого вычисления)
@@ -1549,6 +1716,9 @@ void CRender::Render()
     run_frame_phases(phases, std::size(phases));
     dg_scene_frame(false); // net444: на случай, если до растяжки не дошли
     taa_end(); // net437: проекция без дрожания, прошлый кадр
+#ifdef XR_RENDER_NG
+    ng::frame_end(); // net1373 (NG1a)
+#endif
     compare_frame(); // net785: шторка (итог кадра готов, интерфейс ещё не нарисован)
     m_step[0] = 0;
     if (m_step_pair == 5)

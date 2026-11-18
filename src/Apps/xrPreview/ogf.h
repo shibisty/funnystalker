@@ -23,6 +23,7 @@ enum : uint32_t
     OGF_TEXTURE = 2,
     OGF_VERTICES = 3,
     OGF_INDICES = 4,
+    OGF_SWIDATA = 6,
     OGF_CHILDREN = 9,
     OGF_S_BONE_NAMES = 13,
     OGF_S_MOTIONS = 14,

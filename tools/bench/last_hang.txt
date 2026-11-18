@@ -1,0 +1,11 @@
+hang runs
+base: ЗАВИС (device removed)
+! dg: last DG pass entered on this thread: 'pass_linear_depth'
+no_capture: ЗАВИС (device removed)
+! dg: last DG pass entered on this thread: 'pass_linear_depth'
+no_probe: ЗАВИС (device removed)
+! dg: last DG pass entered on this thread: 'pass_linear_depth'
+no_fp4: ЗАВИС (device removed)
+! dg: last DG pass entered on this thread: 'pass_motes'
+all_off: ЗАВИС (device removed)
+! dg: last DG pass entered on this thread: 'pass_motes'

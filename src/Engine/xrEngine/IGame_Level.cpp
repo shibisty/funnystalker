@@ -8,6 +8,7 @@
 #include "GameFont.h"
 #include "Core/xrCore/common/LevelStructure.hpp"
 #include "CameraManager.h"
+#include "SdkCamera.h" // net1411
 #include "xr_object.h"
 #include "Feel_Sound.h"
 #include "Engine/xrEngine/api/engine/ai_sounds.h" // net195: SOUND_TYPE_*
@@ -234,6 +235,7 @@ void IGame_Level::OnFrame()
     // Update all objects
     VERIFY(bReady);
     Objects.Update(false);
+    SdkCameraDriveIdle(); // net1411: актёра нет - свободная камера SDK ведёт камеру уровня сама
     pHUD->OnFrame();
 
     // Ambience

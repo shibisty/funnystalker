@@ -1,0 +1,49 @@
+# net1384: цена света при многих лампах - DG (объёмы) против NG (кластеры) на одном и том же наборе ламп.
+#   stand.bat ng_stress
+# `ng_light_stress N` ставит N настоящих точечных ламп без тени перед камерой (в кадре, где команда выдана), обе схемы
+# видят их одинаково. NG берёт до 512 ламп за кадр (остальные остаются на DG) - N выше 512 не имеет смысла.
+# Место: `cam actor` или своя точка (`cam x,y,z hpb h,p,b`); ставьте камеру на вид с землёй/стенами - иначе лампы светят в небо.
+cmd r__gpu_passes 1
+cam actor
+warm 180
+
+cmd ng_light_stress 32
+warm 90
+cmd ng_pipeline 0
+warm 90
+measure 12 s32_dg
+cmd ng_pipeline 1
+warm 90
+measure 12 s32_ng
+
+cmd ng_light_stress 128
+warm 90
+cmd ng_pipeline 0
+warm 90
+measure 12 s128_dg
+cmd ng_pipeline 1
+warm 90
+measure 12 s128_ng
+
+cmd ng_light_stress 400
+warm 90
+cmd ng_pipeline 0
+warm 90
+measure 12 s400_dg
+cmd ng_pipeline 1
+warm 90
+measure 12 s400_ng
+
+# картинка на 128 лампах: кадр А (DG) против кадра Б (NG)
+cmd ng_light_stress 128
+warm 90
+cmd ng_pipeline 2
+warm 60
+mark pair_s128
+pair
+cmd ng_pipeline 0
+
+# погасить лампы стенда до выхода (ref_light не должен пережить рендер)
+cmd ng_light_stress 0
+warm 30
+quit

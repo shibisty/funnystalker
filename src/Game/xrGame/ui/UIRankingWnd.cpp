@@ -286,6 +286,10 @@ void CUIRankingWnd::update_info()
     // net169: у клиента-марионетки значения Lua (pda.script: xr_statistic,
     // db.actor) приходят с сервера (раздел stats проекции ПДА) - сами функции
     // здесь не зовутся.
+    // net1417: хост без симуляции (уровень без /alife) - рейтинг, статистика и достижения считаются скриптами
+    // сюжета (pda.script, xr_statistic) поверх A-Life и db.actor; без неё спрашивать не у кого.
+    if (!Level().IsPuppetClient() && !ai().get_alife())
+        return;
     for (const auto& achievement : m_achieves_vec)
         achievement->Update();
 
