@@ -195,26 +195,25 @@ public:
     }
     virtual void Info(TInfo& I)
     {
-        auto available_size = (std::intptr_t)std::size(I) - 1;
+        // net1435: было - в остатке буфера не учитывались разделители "/" и хвост "...": длинный перечень имён
+        // переполнял TInfo (test_engine_console.cpp). Теперь место под "/..." держится в запасе всегда.
+        const size_t capacity = std::size(I) - 1;
+        size_t used = 0;
 
         I[0] = 0;
-        const xr_token* tok = GetToken();
-        while (tok->name)
+        for (const xr_token* tok = GetToken(); tok->name; ++tok)
         {
-            if (I[0])
-                xr_strcat(I, "/");
-
-            const auto name_size = (std::intptr_t)xr_strlen(tok->name);
-            if (name_size > available_size)
+            const size_t need = xr_strlen(tok->name) + (used ? 1 : 0);
+            if (used + need + 4 > capacity)
             {
-                if (available_size >= 3)
-                    xr_strcat(I, "...");
+                xr_strcat(I, used ? "/..." : "...");
                 break; // don't just crash there, come in
             }
 
+            if (used)
+                xr_strcat(I, "/");
             xr_strcat(I, tok->name);
-            available_size -= name_size;
-            tok++;
+            used += need;
         }
     }
     virtual const xr_token* GetToken() noexcept { return tokens; }

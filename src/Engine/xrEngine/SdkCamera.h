@@ -74,6 +74,7 @@ ENGINE_API pcstr SdkWeatherCurrent();
 // False for a name the environment does not know: CEnvironment::SetWeather()
 // asserts on one, and an SDK dropdown is exactly where a stale name shows up.
 ENGINE_API bool SdkWeatherSet(pcstr name, bool forced);
+ENGINE_API bool SdkWeatherManual(); // net1429: погоду на этом уровне выбрал оператор SDK - скрипты её не меняют
 ENGINE_API float SdkRainFactor();
 ENGINE_API int SdkEnvGet(float* out, int count);
 ENGINE_API int SdkEnvSet(const float* in, int count);

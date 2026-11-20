@@ -447,6 +447,40 @@ public:
     void Execute(pcstr) override { xray::ui::Reload(); }
 };
 
+// net1438 (UI2b): перечень экранов из gamedata\ui\screens.ltx
+class CCC_UiScreens : public IConsole_Command
+{
+public:
+    CCC_UiScreens(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override { xray::ui::LogScreens(); }
+};
+
+// net1439: открыть и закрыть экран по имени из описаний - для стенда (stand_ui.bat) и отладки
+class CCC_UiScreen : public IConsole_Command
+{
+public:
+    CCC_UiScreen(pcstr N) : IConsole_Command(N) {}
+    void Execute(pcstr args) override
+    {
+        const bool open = xray::ui::OpenScreen(args);
+        Msg("%s [ui] screen '%s': %s", open ? "*" : "!", args, open ? "open" : "not opened");
+        update_input();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "screen name from gamedata\\ui\\screens.ltx, e.g. inventory"); }
+};
+
+class CCC_UiScreenClose : public IConsole_Command
+{
+public:
+    CCC_UiScreenClose(pcstr N) : IConsole_Command(N) {}
+    void Execute(pcstr args) override
+    {
+        xray::ui::CloseScreen(args);
+        update_input();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "screen name from gamedata\\ui\\screens.ltx"); }
+};
+
 class CCC_UiDebugger : public IConsole_Command
 {
 public:
@@ -525,6 +559,9 @@ void register_commands()
     CMD1(CCC_UiOpen, "ui_open");
     CMD1(CCC_UiClose, "ui_close");
     CMD1(CCC_UiReload, "ui_reload");
+    CMD1(CCC_UiScreens, "ui_screens");
+    CMD1(CCC_UiScreen, "ui_screen");
+    CMD1(CCC_UiScreenClose, "ui_screen_close");
     CMD1(CCC_UiDebugger, "ui_debugger");
 }
 } // namespace xray::ui::link

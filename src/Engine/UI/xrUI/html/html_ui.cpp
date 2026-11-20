@@ -12,6 +12,7 @@
 
 #include "html_ui.h" // net990: был xrUI/xrUI.h
 #include "js_bind.h" // net966 (U3)
+#include "Engine/UI/xrUI/screen/screen_blueprint.h" // net1438 (UI2b): блюпринты экранов
 #include "Engine/xrEngine/api/render/RmlRender.h" // net965 (U2)
 
 #include <chrono>
@@ -383,6 +384,11 @@ u32 load_fonts()
 
 } // namespace
 
+namespace
+{
+bool game_access(Rml::ElementDocument* doc, const char* name, bool action); // net1443: ниже, у реестра экранов
+}
+
 bool Initialize()
 {
     if (g_state)
@@ -425,6 +431,7 @@ bool Initialize()
         return false;
     }
 
+    js::set_game_access(game_access); // net1443 (UI2c): права документов - по описаниям экранов
     s.info.init_ms = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
     s.info.active = true;
     Msg("* [ui] RmlUi %s, QuickJS-ng %s: %u font face(s), %.1f ms", s.info.rmlui, s.info.quickjs, s.info.fonts, s.info.init_ms);
@@ -536,12 +543,16 @@ int modifier_of(int sc)
     }
 }
 
+pcstr g_opening_path = nullptr; // net1443: документ, чьи скрипты выполняются при загрузке (в списке открытых его ещё нет)
+
 Rml::ElementDocument* open(pcstr path)
 {
     Rml::Context* ctx = context();
     if (!ctx)
         return nullptr;
+    g_opening_path = path;
     Rml::ElementDocument* doc = ctx->LoadDocument(path);
+    g_opening_path = nullptr;
     if (!doc)
     {
         Msg("! [ui] document '%s' failed to load", path);
@@ -570,6 +581,7 @@ void close_doc(Rml::ElementDocument* doc)
             docs.erase(it);
             break;
         }
+    js::document_closed(doc); // net1442: таймеры и подписки на модели игры уходят вместе с документом
     doc->Close();
 }
 } // namespace
@@ -721,6 +733,7 @@ void Reload()
         close_doc(g_state->documents.back().second);
     g_state->context->Update(); // закрытые документы уходят на Update
     js::reset(); // net966: модели, таймеры, модули - заново
+    ReloadScreens(); // net1438: и описания экранов
     Rml::Factory::ClearStyleSheetCache();
     Rml::Factory::ClearTemplateCache();
     for (const xr_string& p : paths)
@@ -884,6 +897,141 @@ bool HandleGameAction(pcstr action)
         return false;
     run_document_action(doc, doc->GetAttribute<Rml::String>(attr, "none"));
     return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// net1438 (UI2b): экраны по описаниям. Реализатор не знает ни одного экрана по имени - только то, что прочитано.
+namespace
+{
+screen::Registry g_screens;
+bool g_screens_loaded = false;
+xr_vector<shared_str> g_screens_missing; // имена, о которых уже сказано в логе (экран зовут каждый кадр)
+
+const screen::Blueprint* find_screen(pcstr name)
+{
+    if (!g_screens_loaded)
+        ReloadScreens();
+    const screen::Blueprint* found = g_screens.find(name);
+    if (found || !name)
+        return found;
+    for (const shared_str& known : g_screens_missing)
+        if (0 == xr_strcmp(known.c_str(), name))
+            return nullptr;
+    g_screens_missing.push_back(name);
+    Msg("! [ui] no screen blueprint '%s' in gamedata\\ui\\screens.ltx", name);
+    return nullptr;
+}
+// net1443 (UI2c): может ли документ читать модель (action = false) или слать намерения пространства (true).
+// Права - в описании экрана этого документа. Не проверяются: код не из документа и документ без описания
+// (открытый по пути командой ui_open - отладочный).
+bool game_access(Rml::ElementDocument* doc, const char* name, bool action)
+{
+    if (!doc || !g_state)
+        return true;
+    pcstr path = nullptr;
+    for (auto& [p, d] : g_state->documents)
+        if (d == doc)
+            path = p.c_str();
+    if (!path)
+        path = g_opening_path;
+    if (!path)
+        return true;
+    if (!g_screens_loaded)
+        ReloadScreens();
+    const screen::Blueprint* blueprint = g_screens.by_document(path);
+    if (!blueprint)
+        return true;
+    if (action ? blueprint->may_send(name) : blueprint->reads(name))
+        return true;
+    Msg("! [ui] screen '%s' (%s) has no right to %s '%s': add it to '%s' in gamedata\\ui\\screens.ltx",
+        blueprint->name.c_str(), path, action ? "send actions" : "read model", name, action ? "actions" : "models");
+    return false;
+}
+} // namespace
+
+void ReloadScreens()
+{
+    constexpr pcstr file_name = "screens.ltx";
+    g_screens.clear();
+    g_screens_missing.clear();
+    g_screens_loaded = true;
+    if (!FS.path_exist(UI_ALIAS) || !FS.exist(UI_ALIAS, file_name))
+    {
+        Msg("! [ui] no screen blueprints: gamedata\\ui\\%s is missing - screens will not open", file_name);
+        return;
+    }
+    IReader* reader = FS.r_open(UI_ALIAS, file_name);
+    if (!reader)
+    {
+        Msg("! [ui] cannot read gamedata\\ui\\%s", file_name);
+        return;
+    }
+    xr_vector<xr_string> problems;
+    u32 count = 0;
+    {
+        CInifile ini(reader);
+        count = g_screens.load(ini, problems);
+    }
+    FS.r_close(reader);
+    for (const xr_string& line : problems)
+        Msg("! [ui] %s", line.c_str());
+    Msg("* [ui] %u screen blueprint(s), %u rejected", count, u32(problems.size()));
+}
+
+bool OpenScreen(pcstr name)
+{
+    const screen::Blueprint* blueprint = find_screen(name);
+    if (!blueprint)
+        return false;
+    if (IsDocumentOpen(blueprint->document.c_str()))
+        return true;
+    return ToggleDocument(blueprint->document.c_str());
+}
+
+void CloseScreen(pcstr name)
+{
+    const screen::Blueprint* blueprint = find_screen(name);
+    if (blueprint && IsDocumentOpen(blueprint->document.c_str()))
+        ToggleDocument(blueprint->document.c_str());
+}
+
+bool IsScreenOpen(pcstr name)
+{
+    const screen::Blueprint* blueprint = find_screen(name);
+    return blueprint && IsDocumentOpen(blueprint->document.c_str());
+}
+
+void LogScreens()
+{
+    if (!g_screens_loaded)
+        ReloadScreens();
+    Msg("* [ui] screens: %u", u32(g_screens.screens().size()));
+    for (const screen::Blueprint& blueprint : g_screens.screens())
+    {
+        xr_string models, actions;
+        for (const shared_str& model : blueprint.models)
+            models += (models.empty() ? "" : ",") + xr_string(model.c_str());
+        for (const shared_str& action : blueprint.actions)
+            actions += (actions.empty() ? "" : ",") + xr_string(action.c_str());
+        Msg("  %-14s %-8s %-7s %s %s | models: %s | actions: %s", blueprint.name.c_str(), screen::layer_name(blueprint.layer),
+            blueprint.passive ? "passive" : "cursor", IsDocumentOpen(blueprint.document.c_str()) ? "[open]" : "[    ]",
+            blueprint.document.c_str(), models.empty() ? "-" : models.c_str(), actions.empty() ? "-" : actions.c_str());
+    }
+    // net1443: сверка описаний с тем, что зарегистрировала игра (опечатка в имени модели, экран под механизм,
+    // которого в этой сборке нет)
+    std::vector<std::string> model_names, action_names;
+    js::game_names(model_names, action_names);
+    xr_vector<shared_str> known_models, known_actions;
+    for (const std::string& item : model_names)
+        known_models.push_back(item.c_str());
+    for (const std::string& item : action_names)
+        known_actions.push_back(item.c_str());
+    xr_vector<xr_string> problems;
+    const u32 unknown = g_screens.check(known_models, known_actions, problems);
+    for (const xr_string& line : problems)
+        Msg("! [ui] %s", line.c_str());
+    Msg("* [ui] screens checked against %u model(s) and %u action namespace(s): %u problem(s)", u32(known_models.size()),
+        u32(known_actions.size()), unknown);
 }
 
 void SetCommandHandler(CommandHandler handler)

@@ -496,8 +496,12 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
 
         VERIFY(Actor());
         GraphEngineSpace::CGameVertexParams params(Actor()->locations().vertex_types(), flt_max);
-        bool res = ai().graph_engine().search(
-            ai().game_graph(), Actor()->ai_location().game_vertex_id(), dest_graph_id, &map_point_path, params);
+        // net1426: путь по графу игры ищем, только если у актёра и у цели вершины годные (на уровне без ИИ-сетки
+        // вершина актёра раньше не выставлялась - VERIFY в CGameGraph::accessible)
+        const bool res = ai().game_graph().valid_vertex_id(Actor()->ai_location().game_vertex_id()) &&
+            ai().game_graph().valid_vertex_id(dest_graph_id) &&
+            ai().graph_engine().search(
+                ai().game_graph(), Actor()->ai_location().game_vertex_id(), dest_graph_id, &map_point_path, params);
 
         if (res)
         {

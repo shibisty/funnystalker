@@ -23,6 +23,7 @@ class XRAICORE_API AISpaceBase
 protected:
     CGameGraph* m_game_graph = nullptr; // not owned by AISpaceBase
     CLevelGraph* m_level_graph = nullptr;
+    bool m_level_has_ai = false; // net1425: у загруженного уровня есть ячейки ИИ-сетки (см. get_level_graph)
     CGraphEngine* m_graph_engine = nullptr;
     CPatrolPathStorage* m_patrol_path_storage = nullptr;
 
@@ -64,7 +65,10 @@ inline CLevelGraph& AISpaceBase::level_graph() const
     return *m_level_graph;
 }
 
-inline const CLevelGraph* AISpaceBase::get_level_graph() const { return m_level_graph; }
+// net1425: «есть ли ИИ-сетка». На уровне без ИИ (пустая сетка, doc/world_layers_plan.md) ответ - нет: весь код,
+// написанный под сетевую игру, уже спрашивает именно так и обходит привязку объектов к ячейкам. Сама пустая сетка
+// доступна через level_graph() - у неё спрашивают номер загруженного уровня.
+inline const CLevelGraph* AISpaceBase::get_level_graph() const { return m_level_has_ai ? m_level_graph : nullptr; }
 inline CGraphEngine& AISpaceBase::graph_engine() const
 {
     VERIFY(m_graph_engine);

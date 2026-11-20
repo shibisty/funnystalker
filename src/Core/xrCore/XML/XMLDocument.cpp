@@ -202,6 +202,10 @@ bool XMLDocument::Set(pcstr text, bool fatal)
     m_root = nullptr;
     m_pLocalRoot = nullptr;
 
+    // net1435: Parse() дописывает узлы к уже имеющимся. Без очистки повторный Set()/Load() того же объекта оставлял
+    // корнем ПЕРВЫЙ документ: новый текст разбирался, но все чтения шли по старому (test_core_xml.cpp).
+    m_Doc.Clear();
+
     m_Doc.Parse(&m_Doc, text);
 
     if (m_Doc.Error())

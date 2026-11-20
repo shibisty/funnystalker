@@ -361,6 +361,15 @@ pcstr SdkWeatherCurrent()
     return buffer;
 }
 
+// net1429: на каком уровне оператор SDK выбрал погоду руками (вкладка «Мир»). Пока уровень тот же, погода его -
+// скрипты игры её не трогают; уровень сменился - погодой снова управляет мир (level.set_weather из скриптов).
+static const IGame_Level* s_weather_manual_level = nullptr;
+
+bool SdkWeatherManual()
+{
+    return g_pGameLevel && s_weather_manual_level == g_pGameLevel;
+}
+
 bool SdkWeatherSet(pcstr name, bool forced)
 {
     CEnvironment* env = Env();
@@ -371,6 +380,7 @@ bool SdkWeatherSet(pcstr name, bool forced)
         return false;
 
     env->SetWeather(name, forced);
+    s_weather_manual_level = g_pGameLevel; // net1429
     return true;
 }
 

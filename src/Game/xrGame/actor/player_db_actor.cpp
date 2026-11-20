@@ -262,6 +262,37 @@ void server_update()
     if (!L)
         return;
     const u32 now = Device.dwTimeGlobal;
+
+    // net1427 (doc/world_layers_plan.md, шаг 2): такт слоя «мир». Погоду раньше обновлял только биндер актёра
+    // (bind_stalker: weather_manager:update) - без игрока на уровне она стояла. Раз в секунду сервер зовёт
+    // world_layer.update() (gamedata/scripts/world_layer.script); нет скрипта или он упал - такт выключается до
+    // следующей загрузки скриптов, погоду по-прежнему ведёт биндер актёра.
+    {
+        static u32 s_world_next = 0;
+        static lua_State* s_world_state = nullptr;
+        static bool s_world_off = false;
+        if (L != s_world_state)
+        {
+            s_world_state = L;
+            s_world_off = false;
+        }
+        if (!s_world_off && g_pGameLevel && g_pGameLevel->bReady && now >= s_world_next)
+        {
+            s_world_next = now + 1000;
+            xr_string res;
+            const bool ok = run(L, "@net1427_world_layer",
+                "local w = world_layer\n"
+                "if type(w) == 'table' and type(w.update) == 'function' then w.update() return 'ok' end\n"
+                "return 'missing'", res);
+            if (!ok || res != "ok")
+            {
+                s_world_off = true;
+                Msg("%s world layer: update is off (%s) - weather is driven by the actor binder only", ok ? "*" : "!",
+                    res.c_str());
+            }
+        }
+    }
+
     // Метка установки - в реестре этого состояния Lua: A-Life перезапускает
     // скриптовый движок (новая игра), и адрес нового состояния может совпасть.
     lua_getfield(L, LUA_REGISTRYINDEX, "net172");

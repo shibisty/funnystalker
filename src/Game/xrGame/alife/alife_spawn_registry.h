@@ -42,6 +42,9 @@ private:
     IReader* m_file;
     IReader* m_chunk;
     CGameGraph* m_game_graph;
+    // net1423: граф игры, дополненный уровнями с диска, - копия в памяти (см. world_levels_augment_graph)
+    IReader* m_extended_graph = nullptr;
+    u8* m_extended_buffer = nullptr;
 
 protected:
     void save_updates(IWriter& stream);
@@ -81,3 +84,8 @@ public:
 };
 
 #include "alife_spawn_registry_inline.h"
+
+// net1423 (doc/world_layers_plan.md, шаг 1): дополнить граф игры уровнями с диска, которых в нём нет.
+// Возвращает поток дополненного графа (его память - в buffer, освобождает вызывающий: xr_delete потока,
+// xr_free буфера) или nullptr, если добавлять нечего; поток chunk остаётся на прежней позиции.
+IReader* world_levels_augment_graph(IReader& chunk, u8*& buffer);

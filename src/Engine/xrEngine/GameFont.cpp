@@ -207,10 +207,14 @@ std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
         {
             static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
             ++s;
-            const EGameActions actionId = static_cast<EGameActions>(s[0]);
-
-            cpcstr binding = GetActionBinding(actionId);
-            length += xr_strlen(binding);
+            // net1440: метка в конце строки или номер вне таблицы действий (в строку попал посторонний байт 27 -
+            // например, в красный текст ошибок из лога) - не действие; раньше читалась память за таблицей привязок.
+            if (!s[0])
+                break;
+            const u8 actionId = static_cast<u8>(s[0]);
+            cpcstr binding = actionId < kLASTACTION ? GetActionBinding(static_cast<EGameActions>(actionId)) : nullptr;
+            if (binding)
+                length += xr_strlen(binding);
             ++count;
         }
         ++s;

@@ -22,6 +22,7 @@ void Collector::add_face_D(const Fvector& v0, const Fvector& v1, const Fvector& 
     )
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = verts.size();
     T.verts[1] = verts.size() + 1;
     T.verts[2] = verts.size() + 2;
@@ -36,6 +37,7 @@ void Collector::add_face_D(const Fvector& v0, const Fvector& v1, const Fvector& 
 void Collector::add_face(const Fvector& v0, const Fvector& v1, const Fvector& v2, u16 material, u16 sector)
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = verts.size();
     T.verts[1] = verts.size() + 1;
     T.verts[2] = verts.size() + 2;
@@ -53,6 +55,7 @@ void Collector::add_face_packed(const Fvector& v0, const Fvector& v1, const Fvec
     float eps)
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = VPack(v0, eps);
     T.verts[1] = VPack(v1, eps);
     T.verts[2] = VPack(v2, eps);
@@ -65,6 +68,7 @@ void Collector::add_face_packed_D(const Fvector& v0, const Fvector& v1, const Fv
     u32 dummy, float eps)
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = VPack(v0, eps);
     T.verts[1] = VPack(v1, eps);
     T.verts[2] = VPack(v2, eps);
@@ -316,6 +320,7 @@ void CollectorPacked::add_face(const Fvector& v0, const Fvector& v1, const Fvect
     )
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = VPack(v0);
     T.verts[1] = VPack(v1);
     T.verts[2] = VPack(v2);
@@ -330,6 +335,7 @@ void CollectorPacked::add_face_D(const Fvector& v0, const Fvector& v1, const Fve
     )
 {
     TRI T;
+    T.dummy = 0; // net1435: material/sector - только часть слова; без обнуления остальные биты были мусором со стека
     T.verts[0] = VPack(v0);
     T.verts[1] = VPack(v1);
     T.verts[2] = VPack(v2);

@@ -14,6 +14,8 @@
 #include "Core/xrCore/net/NET_Messages.h"
 #include "Game/xrGame/entities/xrServer_Objects_ALife_Items.h"
 #include "alife/alife_spawn_registry.h"
+#include "actor/player_profile.h" // net1431
+#include "player_spawn_place.h" // net1435: выбор источника точки появления - без зависимостей, под тестами
 #include <atomic> // net156
 
 // net129: куда возрождать второго игрока - 0 рядом с хостом, 1 в стартовую
@@ -126,7 +128,7 @@ void game_sv_Single::OnPlayerConnect(ClientID id_who)
 //   - во всех остальных случаях (второй игрок, респавн, хост на уровне без симуляции) - здесь.
 // Точка появления: стартовая точка игры -> рядом с хостом -> точка возрождения уровня (level.game) -> начало
 // координат. Стартовый набор один для всех, кого создаёт сервер.
-CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
+CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start, bool entering)
 {
     xrClientData* CL = m_server->ID_to_client(id_who);
     if (!CL)
@@ -140,7 +142,8 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
     // (тот - owner серверного клиента) на его же вершинах графов: серверная
     // сущность актёра требует валидных m_tNodeID/m_tGraphID.
     CSE_Abstract* E = spawn_begin("actor");
-    E->set_name_replace(is_host ? "actor" : (CL->ps ? CL->ps->getName() : "player2"));
+    const shared_str player_name = is_host ? "actor" : (CL->ps ? CL->ps->getName() : "player2");
+    E->set_name_replace(player_name.c_str());
     E->s_flags.assign(M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER);
 
     // Стартовая позиция игры (см. OnCreate); пока она не известна - рядом с
@@ -184,11 +187,17 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
     // к хосту, а не на другой конец уровня. Берём положение актёра хоста; если
     // его почему-то нет - откатываемся на стартовую точку.
     CSE_ALifeObject* host_actor = (host && !is_host) ? smart_cast<CSE_ALifeObject*>(host->owner) : nullptr;
-    pcstr const no_position = "no position";
-    pcstr where = no_position;
-
-    if (!at_start && host_actor)
+    // net1435: выбор источника - player_spawn::choose (проверяется тестами); здесь - только заполнение сущности.
+    // net1415: ни стартовой точки, ни хоста рядом (уровень без симуляции) - точка возрождения уровня. У сетевых
+    // карт они есть всегда; вершин графов там нет вовсе, базовый код объектов это допускает.
+    bool has_respawn_point = false;
+    for (const auto& team : rpoints)
+        has_respawn_point = has_respawn_point || !team.empty();
+    const player_spawn::place spawn_place =
+        player_spawn::choose(at_start, host_actor != nullptr, m_start_known && player != nullptr, has_respawn_point);
+    switch (spawn_place)
     {
+    case player_spawn::place::next_to_host:
         E->o_Position.set(host_actor->o_Position);
         E->o_Position.x += 1.5f;
         E->o_Angle.set(host_actor->o_Angle);
@@ -197,44 +206,39 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
             player->m_tNodeID = host_actor->m_tNodeID;
             player->m_tGraphID = host_actor->m_tGraphID;
         }
-        where = " (next to host)";
-    }
-    else if (m_start_known && player)
-    {
+        break;
+    case player_spawn::place::start_position:
         E->o_Position.set(m_start_position);
         E->o_Angle.set(m_start_angle);
         player->m_tNodeID = m_start_node;
         player->m_tGraphID = m_start_graph;
-        where = " (start position)";
-    }
-    else if (host_actor)
-    {
-        E->o_Position.set(host_actor->o_Position);
-        E->o_Position.x += 1.5f;
-        E->o_Angle.set(host_actor->o_Angle);
-        if (player)
-        {
-            player->m_tNodeID = host_actor->m_tNodeID;
-            player->m_tGraphID = host_actor->m_tGraphID;
-        }
-        where = " (next to host)";
-    }
-
-    // net1415: ни стартовой точки, ни хоста рядом (уровень без симуляции) - точка возрождения уровня. У сетевых
-    // карт они есть всегда; вершин графов там нет вовсе, базовый код объектов это допускает.
-    if (where == no_position)
-    {
-        E->o_Position.set(0.f, 0.f, 0.f);
-        E->o_Angle.set(0.f, 0.f, 0.f);
-        where = " (level origin - no respawn points in level.game)";
+        break;
+    case player_spawn::place::respawn_point:
         for (const auto& team : rpoints)
         {
             if (team.empty())
                 continue;
             E->o_Position.set(team.front().P);
             E->o_Angle.set(team.front().A);
-            where = " (level respawn point)";
             break;
+        }
+        break;
+    case player_spawn::place::level_origin:
+        E->o_Position.set(0.f, 0.f, 0.f);
+        E->o_Angle.set(0.f, 0.f, 0.f);
+        break;
+    }
+    pcstr where = player_spawn::describe(spawn_place);
+
+    // net1431 (doc/world_layers_plan.md, шаг 4): игрок помнит своё место сам. Входит в мир на том же уровне, где
+    // сохранялся, - встаёт туда, откуда ушёл.
+    if (entering)
+    {
+        Fvector saved;
+        if (player_profile::saved_place(player_name.c_str(), Level().name().c_str(), saved))
+        {
+            E->o_Position.set(saved);
+            where = " (player profile)";
         }
     }
 
@@ -245,6 +249,19 @@ CSE_Abstract* game_sv_Single::spawn_player_actor(ClientID id_who, bool at_start)
         return nullptr;
     if (CL->ps)
         CL->ps->SetGameID(N->ID);
+
+    // net1431: вещи и состояние - из профиля игрока, если он есть; стартовый набор - только новому игроку и
+    // после смерти.
+    if (entering && player_profile::enter_from_profile(player_name.c_str(), N->ID,
+            [&](pcstr section, const std::function<void(CSE_Abstract&)>& fill) -> u16 {
+                CSE_Abstract* item = spawn_begin(section);
+                item->ID_Parent = N->ID;
+                item->o_Position.set(N->o_Position);
+                fill(*item);
+                CSE_Abstract* made = spawn_end(item, id_who);
+                return made ? made->ID : u16(-1);
+            }))
+        return N;
 
     // Стартовый набор второго игрока (решение 10 сентября): ПМ с полным
     // магазином, 60 патронов 9x18 и костюм новичка - дети актёра, спавнятся
@@ -357,7 +374,11 @@ void game_sv_Single::OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID)
 
     if (E && host && smart_cast<CSE_ALifeCreatureActor*>(E) && E != host->owner && !E->m_bALifeControl)
     {
-        Msg("* single/listen: actor #%u of client 0x%08x destroyed", u32(GameID), id_who.value());
+        // net1432 (doc/world_layers_plan.md, шаг 4): игрок сохраняет себя сам - при выходе, без сохранения мира.
+        // Тело ещё на уровне (сносится ниже), профиль пишется с него; мёртвый игрок прежний профиль не затирает.
+        const bool saved = player_profile::save_player(GameID);
+        Msg("* single/listen: actor #%u of client 0x%08x destroyed (profile %s)", u32(GameID), id_who.value(),
+            saved ? "saved" : "not saved");
         reown_entity_tree(*m_server, E, host);
         NET_Packet P;
         u_EventGen(P, GE_DESTROY, GameID);
@@ -422,7 +443,7 @@ void game_sv_Single::respawn_client(ClientID id_who, u16 dead_id)
     // M_SPAWN_OBJECT_ASPLAYER переключает у клиента CurrentEntity на нового
     // (Level_network_spawn.cpp:117), и к моменту GE_DESTROY труп уже не
     // является управляемой сущностью - клиент не остаётся без неё ни на кадр.
-    CSE_Abstract* N = spawn_player_actor(id_who, g_p2_respawn_at_start != 0);
+    CSE_Abstract* N = spawn_player_actor(id_who, g_p2_respawn_at_start != 0, false); // net1431: возрождение - не вход в мир
     if (!N)
     {
         Msg("! single/listen: respawn for client 0x%08x failed - no actor spawned", id_who.value());
@@ -607,6 +628,20 @@ void game_sv_Single::Update()
             m_free_actor_done = true;
             if (!host->owner)
                 spawn_player_actor(host->ID, true); // net1415: тот же путь, что у любого игрока
+        }
+    }
+
+    // net1433 (doc/world_layers_plan.md, шаг 4): профили удалённых игроков - раз в пять минут, без сохранения
+    // мира. Пока клиент один (сам хост), писать некого.
+    {
+        static u32 s_players_saved_at = 0;
+        constexpr u32 period_ms = 5 * 60 * 1000;
+        if (Device.dwTimeGlobal - s_players_saved_at >= period_ms)
+        {
+            s_players_saved_at = Device.dwTimeGlobal;
+            if (m_server->GetClientsCount() > 1)
+                if (const u32 saved = player_profile::save_remote_players())
+                    Msg("* single/listen: %u remote player profile(s) saved", saved);
         }
     }
 

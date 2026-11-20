@@ -12,7 +12,22 @@
 #include "patrol_point.h"
 #include "Core/xrCore/common/LevelGameDef.h"
 
-CPatrolPathStorage::~CPatrolPathStorage() { delete_data(m_registry); }
+// net1435: add_alias_if_exist кладёт один путь под двумя именами, поэтому удалять пути «по записям» нельзя -
+// каждый путь удаляется один раз.
+static void delete_paths(CPatrolPathStorage::PATROL_REGISTRY& registry)
+{
+    xr_vector<CPatrolPath*> paths;
+    paths.reserve(registry.size());
+    for (const auto& item : registry)
+        paths.push_back(item.second);
+    std::sort(paths.begin(), paths.end());
+    paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
+    registry.clear();
+    for (CPatrolPath*& path : paths)
+        delete_data(path);
+}
+
+CPatrolPathStorage::~CPatrolPathStorage() { delete_paths(m_registry); }
 void CPatrolPathStorage::load_raw(
     const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph, IReader& stream)
 {
@@ -50,7 +65,7 @@ void CPatrolPathStorage::load(IReader& stream)
     const u32 size = chunk->r_u32();
     chunk->close();
 
-    m_registry.clear();
+    delete_paths(m_registry); // net1435: повторная загрузка теряла прежние пути (clear без удаления)
 
     chunk = stream.open_chunk(1);
     for (u32 i = 0; i < size; ++i)
@@ -118,6 +133,8 @@ const CPatrolPath* CPatrolPathStorage::add_alias_if_exist(shared_str patrol_name
     if (it == patrol_paths().end())
         return nullptr;
 
-    m_registry.emplace(duplicate_name, it->second );
-    return it->second;
+    // net1435: вставка сдвигает (или переносит) записи - итератор после неё не годен, путь берём до неё
+    CPatrolPath* path = it->second;
+    m_registry.emplace(duplicate_name, path);
+    return path;
 }

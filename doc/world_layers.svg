@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1078" viewBox="0 0 1680 1078" font-family="Inter, Segoe UI, sans-serif">
+<style>.bg{fill:#12151a}.row{fill:#191d24}.lay{fill:#e6e9ee;font-size:17px;font-weight:700}.need{fill:#8b94a3;font-size:12px}.box{fill:#232a34;stroke:#39424f;stroke-width:1}.mode{fill:#221d2b;stroke:#6d5591;stroke-width:1}.nm{fill:#e6e9ee;font-size:13px;font-weight:600}.fc{fill:#8b94a3;font-size:11px}.ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.note{fill:#8b94a3;font-size:12px}.warn{fill:#e0a458;font-size:12px;font-weight:600}.bad{fill:#e07a6a;font-size:12px;font-weight:600}.glue{stroke:#c98a3e;stroke-width:1.6;fill:none}.gluem{stroke:#8f6fc0;stroke-width:1.6;fill:none}.cnt{fill:#e0a458;font-size:12px;font-weight:700}.cntm{fill:#b39ddb;font-size:12px;font-weight:700}.th{fill:#8b94a3;font-size:11px;font-weight:600;letter-spacing:.04em}.td{fill:#e6e9ee;font-size:12px}.ok{fill:#5fb37a;font-size:12px;font-weight:600}</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a3e"/></marker><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8f6fc0"/></marker></defs>
+<rect class="bg" x="0" y="0" width="1680" height="1078"/>
+<text class="ttl" x="28" y="44">Слои игры: что есть в коде и где слои склеены</text>
+<text class="warn" x="28" y="66">Нижний слой включает заголовки верхнего: 442 включений в 198 файлах. Слои тянут режим игры: 151 включений.</text>
+<text class="note" x="28" y="84">Должно быть: слой существует без верхних и ничего о них не знает; режим игры пользуется слоями, слои о нём не знают.</text>
+<rect class="row" x="28" y="96" width="1010" height="160" rx="7"/>
+<text class="lay" x="42" y="122">Игрок</text>
+<text class="fc" x="110" y="122">349 файлов</text>
+<text class="need" x="42" y="140">массив игроков · нужен мир; симуляцией и сюжетом может пользоваться, может нет</text>
+<rect class="box" x="42" y="150" width="178" height="42" rx="5"/>
+<text class="nm" x="51" y="168">интерфейс (ui)</text>
+<text class="fc" x="51" y="183">222</text>
+<rect class="box" x="228" y="150" width="189" height="42" rx="5"/>
+<text class="nm" x="237" y="168">сессии и намерения (mp)</text>
+<text class="fc" x="237" y="183">60</text>
+<rect class="box" x="426" y="150" width="160" height="42" rx="5"/>
+<text class="nm" x="435" y="168">тело и ввод (actor)</text>
+<text class="fc" x="435" y="183">36</text>
+<rect class="box" x="594" y="150" width="153" height="42" rx="5"/>
+<text class="nm" x="603" y="168">камеры и эффекторы</text>
+<text class="fc" x="603" y="183">19</text>
+<rect class="box" x="755" y="150" width="182" height="42" rx="5"/>
+<text class="nm" x="764" y="168">худ оружия (items/hud)</text>
+<text class="fc" x="764" y="183">10</text>
+<rect class="box" x="42" y="200" width="124" height="42" rx="5"/>
+<text class="nm" x="51" y="218">учётная запись</text>
+<text class="fc" x="51" y="233">2</text>
+<rect class="row" x="28" y="270" width="1010" height="160" rx="7"/>
+<text class="lay" x="42" y="296">Симуляция</text>
+<text class="fc" x="155" y="296">1592 файлов</text>
+<text class="need" x="42" y="314">объекты, триггеры, смарт-террейны, НПС · нужен мир, игроки не нужны</text>
+<rect class="box" x="42" y="324" width="313" height="42" rx="5"/>
+<text class="nm" x="51" y="342">НПС и монстры (ai)</text>
+<text class="fc" x="51" y="357">896</text>
+<rect class="box" x="363" y="324" width="142" height="42" rx="5"/>
+<text class="nm" x="372" y="342">A-Life</text>
+<text class="fc" x="372" y="357">119</text>
+<rect class="box" x="514" y="324" width="153" height="42" rx="5"/>
+<text class="nm" x="523" y="342">серверные сущности</text>
+<text class="fc" x="523" y="357">109</text>
+<rect class="box" x="675" y="324" width="136" height="42" rx="5"/>
+<text class="nm" x="684" y="342">предметы</text>
+<text class="fc" x="684" y="357">105</text>
+<rect class="box" x="819" y="324" width="131" height="42" rx="5"/>
+<text class="nm" x="828" y="342">физика объектов</text>
+<text class="fc" x="828" y="357">82</text>
+<rect class="box" x="42" y="374" width="125" height="42" rx="5"/>
+<text class="nm" x="51" y="392">объекты мира</text>
+<text class="fc" x="51" y="407">81</text>
+<rect class="box" x="175" y="374" width="109" height="42" rx="5"/>
+<text class="nm" x="184" y="392">инвентарь</text>
+<text class="fc" x="184" y="407">52</text>
+<rect class="box" x="292" y="374" width="131" height="42" rx="5"/>
+<text class="nm" x="301" y="392">сервер объектов</text>
+<text class="fc" x="301" y="407">41</text>
+<rect class="box" x="431" y="374" width="100" height="42" rx="5"/>
+<text class="nm" x="440" y="392">эффекты</text>
+<text class="fc" x="440" y="407">39</text>
+<rect class="box" x="539" y="374" width="91" height="42" rx="5"/>
+<text class="nm" x="548" y="392">транспорт</text>
+<text class="fc" x="548" y="407">27</text>
+<rect class="box" x="638" y="374" width="131" height="42" rx="5"/>
+<text class="nm" x="647" y="392">пространство ИИ</text>
+<text class="fc" x="647" y="407">21</text>
+<rect class="box" x="777" y="374" width="131" height="42" rx="5"/>
+<text class="nm" x="786" y="392">зоны и триггеры</text>
+<text class="fc" x="786" y="407">20</text>
+<rect class="row" x="28" y="444" width="1010" height="110" rx="7"/>
+<text class="lay" x="42" y="470">Мир</text>
+<text class="fc" x="87" y="470">53 файлов</text>
+<text class="need" x="42" y="488">время, погода, перечень уровней · нужны уровни</text>
+<rect class="box" x="42" y="498" width="189" height="42" rx="5"/>
+<text class="nm" x="51" y="516">состояние режима (база)</text>
+<text class="fc" x="51" y="531">18</text>
+<rect class="box" x="239" y="498" width="117" height="42" rx="5"/>
+<text class="nm" x="248" y="516">погода и небо</text>
+<text class="fc" x="248" y="531">15</text>
+<rect class="box" x="364" y="498" width="124" height="42" rx="5"/>
+<text class="nm" x="373" y="516">мир на клиенте</text>
+<text class="fc" x="373" y="531">6</text>
+<rect class="box" x="496" y="498" width="226" height="42" rx="5"/>
+<text class="nm" x="505" y="516">перечень уровней (граф игры)</text>
+<text class="fc" x="505" y="531">6</text>
+<rect class="box" x="730" y="498" width="182" height="42" rx="5"/>
+<text class="nm" x="739" y="516">состояние мира (world)</text>
+<text class="fc" x="739" y="531">5</text>
+<rect class="box" x="920" y="498" width="88" height="42" rx="5"/>
+<text class="nm" x="929" y="516">часы мира</text>
+<text class="fc" x="929" y="531">3</text>
+<rect class="row" x="28" y="568" width="1010" height="110" rx="7"/>
+<text class="lay" x="42" y="594">Уровень</text>
+<text class="fc" x="132" y="594">136 файлов</text>
+<text class="need" x="42" y="612">чтобы существовать, не нужно ничего</text>
+<rect class="box" x="42" y="622" width="131" height="42" rx="5"/>
+<text class="nm" x="51" y="640">ИИ-сетка уровня</text>
+<text class="fc" x="51" y="655">67</text>
+<rect class="box" x="181" y="622" width="175" height="42" rx="5"/>
+<text class="nm" x="190" y="640">уровень игры (CLevel)</text>
+<text class="fc" x="190" y="655">35</text>
+<rect class="box" x="364" y="622" width="124" height="42" rx="5"/>
+<text class="nm" x="373" y="640">уровень движка</text>
+<text class="fc" x="373" y="655">31</text>
+<rect class="box" x="496" y="622" width="189" height="42" rx="5"/>
+<text class="nm" x="505" y="640">материалы и звук уровня</text>
+<text class="fc" x="505" y="655">3</text>
+<rect class="mode" x="1368" y="96" width="284" height="582" rx="7"/>
+<text class="lay" x="1382" y="122">Режим игры: сюжет</text>
+<text class="fc" x="1382" y="140">69 файлов в движке, остальное - скрипты</text>
+<rect class="box" x="1382" y="158" width="256" height="42" rx="5"/>
+<text class="nm" x="1391" y="176">сюжет: задания, диалоги, новости</text>
+<text class="fc" x="1391" y="191">48</text>
+<rect class="box" x="1382" y="208" width="256" height="42" rx="5"/>
+<text class="nm" x="1391" y="226">торговля</text>
+<text class="fc" x="1391" y="241">17</text>
+<rect class="box" x="1382" y="258" width="256" height="42" rx="5"/>
+<text class="nm" x="1391" y="276">правила режима</text>
+<text class="fc" x="1391" y="291">4</text>
+<text class="need" x="1382" y="324">один режим при любом числе игроков</text>
+<polyline class="glue" style="stroke-width:4.6" marker-end="url(#ah)" points="1038,292 1064,292 1064,234 1041,234"/>
+<text class="cnt" x="1059" y="263" transform="rotate(-90 1059 263)" text-anchor="middle">185</text>
+<polyline class="glue" style="stroke-width:2.0" marker-end="url(#ah)" points="1038,466 1098,466 1098,408 1041,408"/>
+<text class="cnt" x="1093" y="437" transform="rotate(-90 1093 437)" text-anchor="middle">38</text>
+<polyline class="glue" style="stroke-width:2.0" marker-end="url(#ah)" points="1038,590 1132,590 1132,532 1041,532"/>
+<text class="cnt" x="1127" y="561" transform="rotate(-90 1127 561)" text-anchor="middle">37</text>
+<polyline class="glue" style="stroke-width:3.4" marker-end="url(#ah)" points="1038,606 1166,606 1166,392 1041,392"/>
+<text class="cnt" x="1161" y="499" transform="rotate(-90 1161 499)" text-anchor="middle">98</text>
+<polyline class="glue" style="stroke-width:2.0" marker-end="url(#ah)" points="1038,482 1200,482 1200,218 1041,218"/>
+<text class="cnt" x="1195" y="350" transform="rotate(-90 1195 350)" text-anchor="middle">34</text>
+<polyline class="glue" style="stroke-width:2.3" marker-end="url(#ah)" points="1038,622 1234,622 1234,202 1041,202"/>
+<text class="cnt" x="1229" y="412" transform="rotate(-90 1229 412)" text-anchor="middle">50</text>
+<line class="gluem" x1="1272" y1="629" x2="1365" y2="629" marker-end="url(#am)"/>
+<line class="gluem" x1="1038" y1="629" x2="1272" y2="629" stroke-dasharray="3 4"/>
+<text class="cntm" x="1320" y="623" text-anchor="middle">6</text>
+<line class="gluem" x1="1272" y1="505" x2="1365" y2="505" marker-end="url(#am)"/>
+<line class="gluem" x1="1038" y1="505" x2="1272" y2="505" stroke-dasharray="3 4"/>
+<text class="cntm" x="1320" y="499" text-anchor="middle">5</text>
+<line class="gluem" x1="1272" y1="356" x2="1365" y2="356" marker-end="url(#am)"/>
+<line class="gluem" x1="1038" y1="356" x2="1272" y2="356" stroke-dasharray="3 4"/>
+<text class="cntm" x="1320" y="350" text-anchor="middle">36</text>
+<line class="gluem" x1="1272" y1="182" x2="1365" y2="182" marker-end="url(#am)"/>
+<line class="gluem" x1="1038" y1="182" x2="1272" y2="182" stroke-dasharray="3 4"/>
+<text class="cntm" x="1320" y="176" text-anchor="middle">104</text>
+<text class="lay" x="28" y="718">Склейки по убыванию</text>
+<text class="th" x="28" y="740">ОТКУДА → КУДА</text>
+<text class="th" x="278" y="740">ВКЛЮЧЕНИЙ</text>
+<text class="th" x="368" y="740">ФАЙЛОВ</text>
+<text class="th" x="448" y="740">КТО ТЯНЕТ</text>
+<text class="th" x="1028" y="740">ЧТО ТЯНУТ</text>
+<text class="td" x="28" y="759">Симуляция → Игрок</text>
+<text class="cnt" x="278" y="759">185</text>
+<text class="td" x="368" y="759">114</text>
+<text class="note" x="448" y="759">generic_monster.cpp 5, controller_psy_hit.cpp 4, WeaponMagazined.cpp 4</text>
+<text class="note" x="1028" y="759">Actor.h 53, CameraBase.h 12, player_hud.h 12</text>
+<text class="td" x="28" y="778">Игрок → Режим игры</text>
+<text class="cntm" x="278" y="778">104</text>
+<text class="td" x="368" y="778">41</text>
+<text class="note" x="448" y="778">actor_communication.cpp 8, pda.cpp 7, rml_game.cpp 6</text>
+<text class="note" x="1028" y="778">GametaskManager.h 12, map_manager.h 12, map_location.h 11</text>
+<text class="td" x="28" y="797">Уровень → Симуляция</text>
+<text class="cnt" x="278" y="797">98</text>
+<text class="td" x="368" y="797">25</text>
+<text class="note" x="448" y="797">Level.cpp 19, Level_network.cpp 11, level_script.cpp 10</text>
+<text class="note" x="1028" y="797">xrServer.h 11, ai_space.h 10, xrMessages.h 5</text>
+<text class="td" x="28" y="816">Уровень → Игрок</text>
+<text class="cnt" x="278" y="816">50</text>
+<text class="td" x="368" y="816">16</text>
+<text class="note" x="448" y="816">level_script.cpp 14, Level.cpp 9, Level_input.cpp 5</text>
+<text class="note" x="1028" y="816">XR_IOConsole.h 6, UIGameCustom.h 5, GameFont.h 4</text>
+<text class="td" x="28" y="835">Мир → Симуляция</text>
+<text class="cnt" x="278" y="835">38</text>
+<text class="td" x="368" y="835">11</text>
+<text class="note" x="448" y="835">GamePersistent.cpp 15, level_game.cpp 9, game_base.h 3</text>
+<text class="note" x="1028" y="835">game_base_space.h 3, ai_space.h 3, xrServer_Objects_ALife_Monsters.h 2</text>
+<text class="td" x="28" y="854">Уровень → Мир</text>
+<text class="cnt" x="278" y="854">37</text>
+<text class="td" x="368" y="854">25</text>
+<text class="note" x="448" y="854">Level.cpp 4, level_script.cpp 3, renderer_switch_holder.cpp 3</text>
+<text class="note" x="1028" y="854">IGame_Persistent.h 12, level_game.h 5, game_cl_base.h 4</text>
+<text class="td" x="28" y="873">Симуляция → Режим игры</text>
+<text class="cntm" x="278" y="873">36</text>
+<text class="td" x="368" y="873">21</text>
+<text class="note" x="448" y="873">InventoryOwner_trade.cpp 5, character_info.h 3</text>
+<text class="note" x="1028" y="873">monster_community.h 4, relation_registry.h 4, game_cl_single.h 4</text>
+<text class="td" x="28" y="892">Мир → Игрок</text>
+<text class="cnt" x="278" y="892">34</text>
+<text class="td" x="368" y="892">7</text>
+<text class="note" x="448" y="892">level_game.cpp 15, GamePersistent.cpp 12, IGame_Persistent.cpp 3</text>
+<text class="note" x="1028" y="892">UIGameCustom.h 3, XR_IOConsole.h 3, HUDManager.h 2</text>
+<text class="td" x="28" y="911">Уровень → Режим игры</text>
+<text class="cntm" x="278" y="911">6</text>
+<text class="td" x="368" y="911">1</text>
+<text class="note" x="448" y="911">level_script.cpp 6</text>
+<text class="note" x="1028" y="911">game_cl_single.h 1, game_sv_single.h 1, map_manager.h 1</text>
+<text class="td" x="28" y="930">Мир → Режим игры</text>
+<text class="cntm" x="278" y="930">5</text>
+<text class="td" x="368" y="930">2</text>
+<text class="note" x="448" y="930">level_game.cpp 4, GamePersistent.cpp 1</text>
+<text class="note" x="1028" y="930">map_manager.h 1, map_location.h 1, GametaskManager.h 1</text>
+<text class="lay" x="28" y="964">Обращения по имени из слоёв, которым они не положены</text>
+<text class="td" x="28" y="984">актёр (g_actor / Actor())</text>
+<text class="bad" x="328" y="984">уровень 18 (файлов: 1) · мир 21 (файлов: 1) · симуляция 128 (файлов: 20)</text>
+<text class="td" x="28" y="1004">симулятор (alife() / get_alife())</text>
+<text class="bad" x="328" y="1004">уровень 14 (файлов: 4) · игрок 17 (файлов: 9)</text>
+<text class="note" x="28" y="1034">Число в блоке - файлов. Оранжевая стрелка - нижний слой включает заголовки верхнего (число включений); фиолетовая - слой включает заголовки режима игры.</text>
+<text class="note" x="28" y="1052">Разметка по каталогам; каркас (скриптовый движок, сеть, консоль, отладка, устройство) в счёт не идёт. Пересобирается: python3 tools/deps/world_layers.py</text>
+</svg>

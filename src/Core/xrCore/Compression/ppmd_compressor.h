@@ -11,6 +11,11 @@ class stream;
 }
 }
 
+// net1435: PPMd var.I (Model.cpp, SubAlloc.hpp) хранит указатели прямо в ячейках распределителя по 12 байт
+// (UNIT_SIZE). На x64 контекст с двумя указателями занимает 20 байт: первая же запись выходит за ячейку и портит память.
+// Пока код не перенесён на смещения, ppmd на x64 выключен: сервер его не предлагает, вызов ppmd_* - R_ASSERT.
+constexpr bool ppmd_supported = sizeof(void*) == 4;
+
 XRCORE_API u32 ppmd_compress(
     void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer, const u32& source_buffer_size);
 XRCORE_API u32 ppmd_trained_compress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,

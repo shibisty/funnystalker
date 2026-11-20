@@ -35,8 +35,13 @@ public:
     }
     void Signal(u64 P1, u64 P2)
     {
-        for (u32 I = 0; I < Handlers.size(); I++)
-            Handlers[I]->OnEvent(this, P1, P2);
+        // net1435: обход по снимку. Было - по номерам в самом списке: получатель, снявший себя (или другого)
+        // в обработчике, сдвигал список, и следующий получатель событие пропускал (test_engine_events.cpp).
+        // Снятый во время рассылки и ещё не вызванный получатель не зовётся.
+        const xr_vector<IEventReceiver*> snapshot = Handlers;
+        for (IEventReceiver* handler : snapshot)
+            if (std::find(Handlers.begin(), Handlers.end(), handler) != Handlers.end())
+                handler->OnEvent(this, P1, P2);
     }
 };
 //-----------------------------------------
@@ -111,7 +116,12 @@ void CEventAPI::Handler_Detach(EVENT& E, IEventReceiver* H)
 void CEventAPI::Signal(EVENT E, u64 P1, u64 P2)
 {
     CS.Enter();
+    // net1435: на время рассылки событие держит сама рассылка - иначе последний получатель, снявший себя
+    // в обработчике, удалял событие прямо под обходом
+    E->dwRefCount++;
     E->Signal(P1, P2);
+    EVENT held = E;
+    Destroy(held);
     CS.Leave();
 }
 void CEventAPI::Signal(pcstr N, u64 P1, u64 P2)

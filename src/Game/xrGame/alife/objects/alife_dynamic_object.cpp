@@ -99,6 +99,10 @@ void CSE_ALifeDynamicObject::add_offline(
 
 bool CSE_ALifeDynamicObject::synchronize_location()
 {
+    // net1424: уровень без ИИ-сетки (пустая сетка, doc/world_layers_plan.md) - привязывать объект не к чему
+    if (!ai().level_graph().header().vertex_count())
+        return (true);
+
     if (!ai().level_graph().valid_vertex_position(o_Position) ||
         ai().level_graph().inside(ai().level_graph().vertex(m_tNodeID), o_Position))
         return (true);

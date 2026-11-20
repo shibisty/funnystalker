@@ -3,6 +3,8 @@
 
 #include "stdafx.h"
 #pragma hdrstop
+// net1435: without this header the functions were not exported from xrCore.dll (XRCORE_API is on the declarations)
+#include "lzhuf.h"
 #if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
 #endif

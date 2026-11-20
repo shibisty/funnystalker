@@ -12,28 +12,36 @@ extern compression::ppmd::stream* trained_model;
 
 void _STDCALL PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile) {}
 
-static xr_unique_ptr<Lock> PPMD_Lock; // XXX: can cause crashes on launch/exit due to alloc/free
+// net1435: было - блокировку создавала ppmd_initialize(), а каждая функция захватывала её ДО вызова ppmd_initialize():
+// первое в процессе сжатие ppmd обращалось к пустому указателю (test_core_compress.cpp). Теперь блокировка создаётся
+// при первом обращении к ней. Не разрушается намеренно: порядок освобождения памяти на выходе (прежнее XXX).
+static Lock& ppmd_lock()
+{
+    static Lock* lock = xr_new<Lock>();
+    return *lock;
+}
 
 static void PPMd_Lock()
 {
-    PPMD_Lock->Enter();
+    ppmd_lock().Enter();
 }
 
 static void PPMd_Unlock()
 {
-    PPMD_Lock->Leave();
+    ppmd_lock().Leave();
 }
 
 void ppmd_initialize()
 {
+    // net1435: см. ppmd_supported в заголовке - на x64 вместо порчи памяти понятный отказ
+    R_ASSERT2(ppmd_supported, "PPMd is 32-bit only: a context does not fit the 12-byte allocator unit on x64");
+
     if (trained_model)
         trained_model->rewind();
 
     static bool initialized = false;
     if (initialized)
         return;
-
-    PPMD_Lock = xr_make_unique<Lock>();
 
     initialized = true;
     if (StartSubAllocator(suballocator_size))

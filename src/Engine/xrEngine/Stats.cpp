@@ -352,7 +352,16 @@ void CStats::OnDeviceDestroy()
 void CStats::FilteredLog(const char* s)
 {
     if (s && s[0] == '!' && s[1] == ' ')
-        errors.push_back(shared_str(s));
+    {
+        // net1440: строка лога - не строка шрифта: управляющие байты (27 - метка игрового действия у CGameFont)
+        // заменяются пробелом, иначе красный текст ошибок разбирал их как действия.
+        string1024 clean;
+        size_t n = 0;
+        for (; s[n] && n + 1 < sizeof(clean); ++n)
+            clean[n] = static_cast<unsigned char>(s[n]) < 32 ? ' ' : s[n];
+        clean[n] = 0;
+        errors.push_back(shared_str(clean));
+    }
 }
 
 void CStats::OnRender()

@@ -65,7 +65,7 @@ void dxFontRender::OnRender(IGameFont& font, GameFontData& data)
         while ((i + count) < data.strings.size())
         {
             u32 L = font.smart_strlen(data.strings[i + count].string);
-            auto [aC, aL] = font.get_actions_text_length(data.strings[i].string);
+            auto [aC, aL] = font.get_actions_text_length(data.strings[i + count].string); // net1440: было [i] - длина не той строки
             L += aL - aC * 2;
 
             if ((L + length) < MAX_MB_CHARS)

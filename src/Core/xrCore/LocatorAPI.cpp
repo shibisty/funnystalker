@@ -242,7 +242,13 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     string_path folder;
     while (temp[0])
     {
+        // net1435: path здесь - буква диска. Было: наверх по папкам шли по folder, то есть уже без буквы диска - с ней
+        // заносилась только ближайшая папка файла, а её родители получали имена вида "\users\..." (мусорные записи).
+        // Файл, записанный в новую папку глубиной больше одного уровня, не попадал в file_list по верхней папке до
+        // повторного обхода (test_core_fs.cpp). Теперь буква диска сохраняется до корня.
         _splitpath(temp, path, folder, nullptr, nullptr);
+        if (path[0] && !folder[0])
+            break; // дошли до буквы диска
         xr_strcat(path, folder);
         if (!exist(path))
         {
@@ -259,7 +265,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
                 "second is the file that prevented the insertion.";
             R_ASSERT4(I2.second, failureDescription, path, I2.first->name);
         }
-        xr_strcpy(temp, sizeof temp, folder);
+        xr_strcpy(temp, sizeof temp, path);
         if (xr_strlen(temp))
             temp[xr_strlen(temp) - 1] = 0;
     }

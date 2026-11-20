@@ -12,6 +12,149 @@
 #include "game/game_base.h"
 #include "ai/ai_space.h"
 #include "Game/xrAICore/Navigation/game_graph.h"
+#include "Core/xrCore/common/LevelGameDef.h" // net1423: точки возрождения из level.game
+#include "Game/xrAICore/Navigation/game_graph_extend.h" // net1434: вставка уровней в поток графа
+
+// ---------------------------------------------------------------------------------------------------------------
+// net1423 (doc/world_layers_plan.md, шаг 1): уровень существует сам.
+//
+// Перечень уровней мира был заголовком графа игры внутри файла спавна: уровень, которого компилятор спавна не
+// включил в граф (сетевые карты), для симуляции не существовал - на него нельзя перейти, на нём нет сейвов и
+// сюжетных скриптов. Здесь граф дополняется при загрузке: каждый уровень с диска ($game_levels$/<имя>/level),
+// которого в графе нет, получает запись уровня, одну вершину графа (в точке возрождения из level.game) и таблицу
+// соответствия без ячеек - признак «ИИ-сетки нет» (AISpaceBase::Load). Файл спавна не меняется; идентификаторы
+// графа и спавна прежние, вершины только дописываются в конец - сейвы остаются годными.
+//
+// Раскладка потока графа (game_graph_inline.h): заголовок, вершины, рёбра, точки смерти, таблицы соответствия по
+// возрастанию номера уровня. Смещения рёбер и точек в вершине - от начала массива вершин, поэтому при вставке
+// новых вершин все они сдвигаются на размер вставки.
+namespace
+{
+struct ExtraLevel
+{
+    xr_string name;
+    Fvector point;
+};
+
+// Первая точка возрождения актёра из level.game; нет файла или точек - начало координат.
+bool level_spawn_point(pcstr name, Fvector& point)
+{
+    string_path file, relative;
+    strconcat(sizeof(relative), relative, name, "\\level.game");
+    if (!FS.exist(file, "$game_levels$", relative))
+        return false;
+    IReader* F = FS.r_open(file);
+    if (!F)
+        return false;
+
+    bool found = false;
+    if (IReader* O = F->open_chunk(RPOINT_CHUNK))
+    {
+        for (int id = 0; !found && O->find_chunk(id); ++id)
+        {
+            Fvector position, angle;
+            O->r_fvector3(position);
+            O->r_fvector3(angle);
+            O->r_u8(); // команда
+            if (O->r_u8() == rptActorSpawn)
+            {
+                point = position;
+                found = true;
+            }
+        }
+        O->close();
+    }
+    FS.r_close(F);
+    return found;
+}
+
+// Уровни с диска ($game_levels$/<имя>/level), которых нет в графе.
+void collect_extra_levels(const game_graph_extend::layout& graph, xr_vector<ExtraLevel>& out)
+{
+    xr_vector<char*>* folders = FS.file_list_open("$game_levels$", FS_ListFolders | FS_RootOnly);
+    if (!folders)
+        return;
+    for (pcstr folder : *folders)
+    {
+        string_path name;
+        xr_strcpy(name, folder);
+        size_t length = xr_strlen(name);
+        while (length && (name[length - 1] == '\\' || name[length - 1] == '/'))
+            name[--length] = 0;
+        if (!length)
+            continue;
+        xr_strlwr(name);
+        if (game_graph_extend::has_level(graph, name))
+            continue;
+
+        string_path file, relative;
+        strconcat(sizeof(relative), relative, name, "\\level");
+        if (!FS.exist(file, "$game_levels$", relative))
+            continue;
+
+        ExtraLevel extra;
+        extra.name = name;
+        extra.point.set(0.f, 0.f, 0.f);
+        level_spawn_point(name, extra.point);
+        out.push_back(extra);
+    }
+    FS.file_list_close(folders);
+    // По имени: номера новых уровней и вершин зависят только от состава папок, а не от порядка обхода диска.
+    std::sort(out.begin(), out.end(), [](const ExtraLevel& a, const ExtraLevel& b) { return a.name < b.name; });
+}
+} // namespace
+
+// net1434: сама вставка - game_graph_extend.h (чистая работа с байтами, покрыта xrTests: test_game_graph_extend.cpp);
+// здесь только то, что требует движка, - перечень уровней на диске и точки возрождения.
+IReader* world_levels_augment_graph(IReader& chunk, u8*& buffer)
+{
+    buffer = nullptr;
+    const u8* const begin = static_cast<const u8*>(chunk.pointer());
+    const size_t total = chunk.elapsed();
+    if (!total || begin[0] < XRAI_VERSION_PRIQUEL) // у графа ТЧ таблицы соответствия лежат отдельными файлами
+        return nullptr;
+
+    game_graph_extend::layout graph;
+    if (!game_graph_extend::parse(begin, total, graph))
+    {
+        Msg("! world: game graph layout is not what was expected - levels from disk are not added");
+        return nullptr;
+    }
+
+    xr_vector<ExtraLevel> extra;
+    collect_extra_levels(graph, extra);
+    if (extra.empty())
+        return nullptr;
+
+    std::vector<game_graph_extend::new_level> wanted;
+    for (const ExtraLevel& level : extra)
+    {
+        game_graph_extend::new_level add;
+        add.name = level.name.c_str();
+        add.point[0] = level.point.x;
+        add.point[1] = level.point.y;
+        add.point[2] = level.point.z;
+        wanted.push_back(add);
+    }
+    std::vector<u8> extended;
+    const size_t added = game_graph_extend::extend(begin, total, wanted, extended);
+    if (!added)
+    {
+        Msg("! world: %u level(s) on disk are not in the game graph and could not be added", u32(extra.size()));
+        return nullptr;
+    }
+
+    xr_string names;
+    for (size_t i = 0; i < added; ++i)
+        names += (names.empty() ? "" : ", ") + extra[i].name;
+    Msg("* world: %u level(s) from disk added to the game graph (levels %u -> %u, vertices %u -> %u): %s", u32(added),
+        u32(graph.levels.size()), u32(graph.levels.size() + added), graph.vertex_count,
+        u32(graph.vertex_count + added), names.c_str());
+
+    buffer = xr_alloc<u8>(extended.size());
+    std::memcpy(buffer, extended.data(), extended.size());
+    return xr_new<IReader>(buffer, extended.size());
+}
 
 CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {
@@ -25,6 +168,8 @@ CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 CALifeSpawnRegistry::~CALifeSpawnRegistry()
 {
     xr_delete(m_game_graph);
+    xr_delete(m_extended_graph); // net1423
+    xr_free(m_extended_buffer);
     m_chunk->close();
     FS.r_close(m_file);
 }
@@ -120,7 +265,9 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
     R_ASSERT2(m_chunk, "Spawn version mismatch - REBUILD SPAWN!");
 
     VERIFY(!m_game_graph);
-    m_game_graph = xr_new<CGameGraph>(*m_chunk);
+    // net1423: уровни с диска, которых нет в графе, дописываются в его копию в памяти
+    m_extended_graph = world_levels_augment_graph(*m_chunk, m_extended_buffer);
+    m_game_graph = xr_new<CGameGraph>(m_extended_graph ? *m_extended_graph : *m_chunk);
     ai().SetGameGraph(m_game_graph);
 
     R_ASSERT2((header().graph_guid() == ai().game_graph().header().guid()) || ignore_save_incompatibility(),

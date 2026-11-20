@@ -112,6 +112,36 @@
       <AdditionalOptions>$(xrMpStrictOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <ClCompile Include="test_net_rights.cpp" />
+    <!-- net1434: дополнение графа игры уровнями с диска - заголовок без зависимостей, doctest напрямую -->
+    <ClCompile Include="test_game_graph_extend.cpp" />
+    <!-- net1435: нижний слой, xrCore: строки-списки, ini, потоки в памяти -->
+    <ClCompile Include="test_core_strings.cpp" />
+    <ClCompile Include="test_core_ini.cpp" />
+    <ClCompile Include="test_core_streams.cpp" />
+    <ClCompile Include="test_core_compress.cpp" />
+    <ClCompile Include="test_core_fs.cpp" />
+    <ClCompile Include="test_core_xml.cpp" />
+    <ClCompile Include="test_core_cdb.cpp" />
+    <!-- net1435: слой xrEngine -->
+    <ClCompile Include="test_engine_console.cpp" />
+    <ClCompile Include="test_engine_runtime.cpp" />
+    <ClCompile Include="test_engine_events.cpp" />
+    <ClCompile Include="test_engine_input.cpp" />
+    <!-- net1435: слой xrAICore - классы целиком в заголовках, xrAICore.dll не нужна -->
+    <ClCompile Include="test_ai_game_graph.cpp" />
+    <ClCompile Include="test_ai_level_graph.cpp" />
+    <ClCompile Include="test_ai_path_search.cpp" />
+    <ClCompile Include="test_ai_patrol.cpp" />
+    <ClCompile Include="test_ai_solver.cpp" />
+    <!-- net1435: слой xrGame вне mp/ - только заголовки без зависимостей, xrGame.dll не нужна -->
+    <ClCompile Include="test_game_player.cpp" />
+    <ClCompile Include="test_game_utils.cpp" />
+    <ClCompile Include="test_game_tables.cpp" />
+    <!-- net1435: xrRenderNG - геометрия сетки кластеров света (заголовок без зависимостей от рендера) -->
+    <ClCompile Include="test_render_ng.cpp" />
+    <ClCompile Include="test_render_smap.cpp" />
+    <!-- net1437: xrUI - блюпринты экранов (заголовок без зависимостей от RmlUi) -->
+    <ClCompile Include="test_ui_screen.cpp" />
     <!-- net1403: xrPreview (просмотр моделей SDK) - исходники библиотеки собираются прямо в тесты, без xrCore -->
     <ClCompile Include="test_sdk_preview.cpp">
       <PreprocessorDefinitions>XRPREVIEW_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -144,6 +174,15 @@
   <ItemGroup>
     <ClInclude Include="tests.h" />
     <ClInclude Include="..\..\Engine\Render\xrRenderNull\NullModels.h" />
+    <ClInclude Include="ai_test_data.h" />
+    <ClInclude Include="ai_test_space.h" />
+    <ClInclude Include="..\..\Game\xrGame\actor\player_profile_format.h" />
+    <ClInclude Include="..\..\Game\xrGame\game\player_spawn_place.h" />
+    <ClInclude Include="..\..\Game\xrGame\level\script_weather_rule.h" />
+    <ClInclude Include="..\..\Game\xrGame\utils\date_time_math.h" />
+    <ClInclude Include="..\..\Engine\Render\xrRenderNG\ng_cluster_math.h" />
+    <ClInclude Include="..\..\Engine\Render\xrRenderNG\ng_shadow_cache_math.h" />
+    <ClInclude Include="..\..\Engine\UI\xrUI\screen\screen_blueprint.h" />
     <ClInclude Include="..\..\Game\xrGame\mp\core\expect.h" />
     <ClInclude Include="..\..\Game\xrGame\mp\core\ids.h" />
     <ClInclude Include="..\..\Game\xrGame\mp\server\rules.h" />
@@ -185,6 +224,9 @@
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)Engine\xrEngine\xrEngine.vcxproj"><!-- net1168: xrAnimation теперь в xrEngine -->
       <Project>{2578c6d8-660d-48ae-9322-7422f8664f06}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(SolutionDir)Game\xrAICore\xrAICore.vcxproj"><!-- net1435: CLevelGraph (test_ai_level_graph.cpp) -->
+      <Project>{5cb057d8-4464-40a6-af10-c26b826d1d90}</Project>
     </ProjectReference>
     <ProjectReference Include="$(SolutionDir)Engine\Sound\xrSound\xrSound.vcxproj"><!-- net1175: модуль звука приложения -->
       <Project>{ccca7859-eb86-493e-9b53-c4235f45b3c5}</Project>

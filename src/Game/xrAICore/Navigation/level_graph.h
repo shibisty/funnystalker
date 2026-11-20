@@ -79,9 +79,15 @@ public:
 
 private:
     void Initialize(const char* filePath);
+    void Setup(); // net1423: общая часть после открытия потока
+    u8* m_own_data = nullptr; // net1423: память пустой сетки (уровень без ИИ) - поток не из файла
 
 public:
     CLevelGraph();
+    // net1423 (doc/world_layers_plan.md, шаг 1): уровень без level.ai. Сетка из нуля ячеек: вопросы
+    // «какой уровень загружен» (level_id) и «годна ли вершина» (всегда нет) отвечают, файла не нужно.
+    struct no_ai_tag {};
+    explicit CLevelGraph(no_ai_tag);
     // for ai compiler
     CLevelGraph(const char* fileName);
     virtual ~CLevelGraph();

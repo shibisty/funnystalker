@@ -1,0 +1,127 @@
+# net1439: стенд интерфейса - каждый экран из gamedata\ui\screens.ltx открывается, живёт 30 кадров, снимается и
+# закрывается; проверка - tools\bench\ui_check.py по логу (экран открылся, ошибок RmlUi и JS нет).
+#   stand_ui.bat
+# HUD открывает сама игра (актёр на уровне), главное меню - команда main_menu; остальные - ui_screen <имя>.
+cam actor
+warm 180
+mark ui begin
+cmd ui_screens
+
+mark screen hud
+warm 30
+cmd ui_screens
+shot ui_hud.png
+
+mark screen inventory
+cmd ui_screen inventory
+warm 30
+cmd ui_screens
+shot ui_inventory.png
+cmd ui_screen_close inventory
+warm 10
+
+mark screen pda
+cmd ui_screen pda
+warm 30
+cmd ui_screens
+shot ui_pda.png
+cmd ui_screen_close pda
+warm 10
+
+mark screen talk
+cmd ui_screen talk
+warm 30
+cmd ui_screens
+shot ui_talk.png
+cmd ui_screen_close talk
+warm 10
+
+mark screen trade
+cmd ui_screen trade
+warm 30
+cmd ui_screens
+shot ui_trade.png
+cmd ui_screen_close trade
+warm 10
+
+mark screen upgrade
+cmd ui_screen upgrade
+warm 30
+cmd ui_screens
+shot ui_upgrade.png
+cmd ui_screen_close upgrade
+warm 10
+
+mark screen message_box
+cmd ui_screen message_box
+warm 30
+cmd ui_screens
+shot ui_message_box.png
+cmd ui_screen_close message_box
+warm 10
+
+mark screen sleep
+cmd ui_screen sleep
+warm 30
+cmd ui_screens
+shot ui_sleep.png
+cmd ui_screen_close sleep
+warm 10
+
+mark screen numpad
+cmd ui_screen numpad
+warm 30
+cmd ui_screens
+shot ui_numpad.png
+cmd ui_screen_close numpad
+warm 10
+
+mark screen loading
+cmd ui_screen loading
+warm 30
+cmd ui_screens
+shot ui_loading.png
+cmd ui_screen_close loading
+warm 10
+
+mark screen menu_options
+cmd ui_screen menu_options
+warm 30
+cmd ui_screens
+shot ui_menu_options.png
+cmd ui_screen_close menu_options
+warm 10
+
+mark screen menu_saves
+cmd ui_screen menu_saves
+warm 30
+cmd ui_screens
+shot ui_menu_saves.png
+cmd ui_screen_close menu_saves
+warm 10
+
+mark screen test
+cmd ui_screen test
+warm 30
+cmd ui_screens
+shot ui_test.png
+cmd ui_screen_close test
+warm 10
+
+# главное меню - настоящим путём игры (CMainMenu -> rml_game::menu_open -> экран menu_main)
+mark screen menu_main
+cmd main_menu on
+warm 60
+cmd ui_screens
+shot ui_menu_main.png
+cmd main_menu off
+warm 30
+
+# перечитать описания и документы: открытое должно открыться заново, закрытое - остаться закрытым
+mark ui reload
+cmd ui_reload
+warm 30
+cmd ui_screens
+
+mark ui end
+quit

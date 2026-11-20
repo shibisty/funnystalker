@@ -576,6 +576,14 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
             }
         }
     }
+    else if (ai().get_game_graph())
+    {
+        // net1426: уровень без ИИ-сетки, но в графе игры (doc/world_layers_plan.md). Ячейки нет, а вершина графа у
+        // объекта есть - её дала симуляция; по ней работают метки карты, переходы и скрипты (game_vertex_id).
+        const CSE_ALifeObject* const alife_object = smart_cast<CSE_ALifeObject*>(E);
+        if (alife_object && ai().game_graph().valid_vertex_id(alife_object->m_tGraphID))
+            ai_location().game_vertex(alife_object->m_tGraphID);
+    }
     //
     PositionStack.clear();
     VERIFY(_valid(renderable.xform));

@@ -23,7 +23,7 @@ void to_acting(const ServerAuthority& server, const protocol::PresentCmd& cmd)
 {
     CActor* target = player_context::acting();
     if (!target)
-        target = Actor();
+        target = g_actor; // net1428: не Actor() - игрока может не быть вовсе (такт мира до появления актёра)
     if (target)
         to_owner(server, *target, cmd);
 }

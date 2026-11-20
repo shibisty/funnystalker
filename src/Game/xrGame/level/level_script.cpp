@@ -13,6 +13,8 @@
 #include "Level.h"
 #include "xrGame.h"
 #include "actor/Actor.h"
+#include "Engine/xrEngine/SdkCamera.h" // net1429: SdkWeatherManual
+#include "script_weather_rule.h" // net1435: само правило - без зависимостей, под тестами
 #include "mp/core/player_context.h" // net158
 #include "mp/core/session.h" // net320
 #include "script/game_object/script_game_object.h"
@@ -172,15 +174,25 @@ CScriptGameObject* get_object_by_id(u16 id)
 }
 
 LPCSTR get_weather() { return g_pGamePersistent->Environment().GetWeather().c_str(); }
+
+// net1429: может ли скрипт игры менять погоду. Во встроенном редакторе - нет, погода его. Под SDK редактор открыт
+// всегда, и скриптовая погода не применялась ни на одном уровне (в логах weather=[default] и на Затоне, и на
+// сетевых картах) - SDK показывал мир не таким, каким он будет в игре. Теперь под SDK скрипты ведут погоду, пока
+// оператор не выбрал её руками на этом уровне (SdkWeatherManual).
+static bool script_weather_allowed()
+{
+    return script_weather::allowed(Device.editor_mode(), SdkMode, SdkWeatherManual());
+}
+
 void set_weather(pcstr const weather_name, const bool forced)
 {
-    if (!Device.editor_mode())
+    if (script_weather_allowed())
         g_pGamePersistent->Environment().SetWeather(weather_name, forced);
 }
 
 bool set_weather_fx(pcstr const weather_name)
 {
-    if (!Device.editor_mode())
+    if (script_weather_allowed())
         return g_pGamePersistent->Environment().SetWeatherFX(weather_name);
 
     return false;
@@ -188,7 +200,7 @@ bool set_weather_fx(pcstr const weather_name)
 
 bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 {
-    if (!Device.editor_mode())
+    if (script_weather_allowed())
         return g_pGamePersistent->Environment().StartWeatherFXFromTime(weather_name, time);
 
     return false;
@@ -590,6 +602,8 @@ void remove_complex_effector(int id)
 void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 {
     player_present::forward({.op = player_present::Op::add_pp_effector, .name = fn, .id = id, .flag = cyclic});
+    if (!g_actor)
+        return; // net1428: показывать некому - эффектор принадлежит игроку, а не миру
     CPostprocessAnimator* pp = xr_new<CPostprocessAnimator>(id, cyclic);
     pp->Load(fn);
     Actor()->Cameras().AddPPEffector(pp);
@@ -598,6 +612,8 @@ void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 void remove_pp_effector(int id)
 {
     player_present::forward({.op = player_present::Op::remove_pp_effector, .id = id});
+    if (!g_actor)
+        return; // net1428: игрока нет - снимать не у кого
     CPostprocessAnimator* pp = smart_cast<CPostprocessAnimator*>(Actor()->Cameras().GetPPEffector((EEffectorPPType)id));
 
     if (pp)

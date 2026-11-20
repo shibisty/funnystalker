@@ -25,10 +25,39 @@ CLevelGraph::CLevelGraph()
     Initialize(filePath);
 }
 
+// net1423: сетка уровня без ИИ - один заголовок, ноль ячеек. Раскладка заголовка (hdrNODES): версия u32,
+// число ячеек u32, размер ячейки float, размер по высоте float, границы Fbox, идентификатор xrGUID.
+CLevelGraph::CLevelGraph(no_ai_tag) : m_level_id(GameGraph::_LEVEL_ID(-1))
+{
+    static_assert(sizeof(CHeader) == 4 + 4 + 4 + 4 + sizeof(Fbox) + sizeof(xrGUID),
+        "hdrNODES layout changed - update the empty level graph header");
+    m_own_data = xr_alloc<u8>(sizeof(CHeader));
+    std::memset(m_own_data, 0, sizeof(CHeader));
+    const u32 version = u32(XRAI_CURRENT_VERSION);
+    const float cell = 0.7f, cell_y = 1.f;
+    std::memcpy(m_own_data, &version, sizeof(version));
+    std::memcpy(m_own_data + 8, &cell, sizeof(cell));
+    std::memcpy(m_own_data + 12, &cell_y, sizeof(cell_y));
+    // net1424: границы не нулевые. По ним строятся деревья укрытий, движущихся объектов и дверей (CAI_Space::load),
+    // и вырожденный ящик ронял первое же (VERIFY(m_radius > min_cell_size)). +-1024 м покрывают любой уровень,
+    // а число ячеек по стороне (2048 / 0.7) ещё укладывается в упаковку координат ячейки.
+    Fbox box;
+    box.vMin.set(-1024.f, -1024.f, -1024.f);
+    box.vMax.set(1024.f, 1024.f, 1024.f);
+    std::memcpy(m_own_data + 16, &box, sizeof(box));
+    m_reader = xr_new<IReader>(m_own_data, sizeof(CHeader));
+    Setup();
+}
+
 void CLevelGraph::Initialize(const char* filePath)
 {
     m_reader = FS.r_open(filePath);
     R_ASSERT3(m_reader, "Please, compile AI for the level.", filePath);
+    Setup();
+}
+
+void CLevelGraph::Setup()
+{
     // m_header & data
     m_header = (CHeader*)m_reader->pointer();
     ASSERT_XRAI_VERSION_MATCH(header().version(), "Level graph");
@@ -41,7 +70,16 @@ void CLevelGraph::Initialize(const char* filePath)
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
 }
 
-CLevelGraph::~CLevelGraph() { FS.r_close(m_reader); }
+CLevelGraph::~CLevelGraph()
+{
+    if (m_own_data) // net1423: пустая сетка - поток и память свои
+    {
+        xr_delete(m_reader);
+        xr_free(m_own_data);
+    }
+    else
+        FS.r_close(m_reader);
+}
 u32 CLevelGraph::vertex(const Fvector& position) const
 {
     CLevelGraph::CPosition _node_position;

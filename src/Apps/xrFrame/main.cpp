@@ -642,7 +642,7 @@ static int frame_main(int argc, char* argv[])
     desc.console = xr::EngineDesc::Console::Stdio;
     desc.sound = false;
     desc.input = false;
-    desc.ui = false;
+    desc.ui = a.hud; // net1441: с --hud поднимается и новый интерфейс (RmlUi) - стенд stand_ui.bat; без --hud кадр без интерфейса
     desc.api = a.api.empty() ? nullptr : a.api.c_str();
     desc.command_line = cmd.c_str();
 

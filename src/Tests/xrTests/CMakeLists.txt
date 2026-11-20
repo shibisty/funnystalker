@@ -39,6 +39,29 @@ add_executable(xrTests
     test_world_sound.cpp
     test_net_rights.cpp
     test_sdk_preview.cpp # net1403: xrPreview (просмотр моделей SDK)
+    test_game_graph_extend.cpp # net1434: дополнение графа игры уровнями с диска
+    test_core_strings.cpp # net1435: xrCore - строки-списки (xr_trims)
+    test_core_ini.cpp # net1435: xrCore - CInifile из памяти
+    test_core_streams.cpp # net1435: xrCore - CMemoryWriter, IReader, блоки
+    test_core_compress.cpp # net1435: xrCore - сжатие (LZ, lzo, ppmd), crc32, strhash, xr_token
+    test_core_fs.cpp # net1435: xrCore - CLocatorAPI на временной папке (только Windows)
+    test_core_xml.cpp # net1435: xrCore - XMLDocument из строки, журнал (Msg/Log, подписчик)
+    test_core_cdb.cpp # net1435: xrCore - CDB: модель, луч, ящик, сборщики граней
+    test_engine_console.cpp # net1435: xrEngine - команды консоли и разбор строки команды
+    test_engine_runtime.cpp # net1435: xrEngine - планировщик объектов, диспетчер камеры и эффекторы
+    test_engine_events.cpp # net1435: xrEngine - подписчики кадра (MessageRegistry), события ядра (CEventAPI)
+    test_engine_input.cpp # net1435: xrEngine - таблицы действий и клавиш, привязки, FrameProfile
+    test_ai_game_graph.cpp # net1435: xrAICore - CGameGraph из потока, дополненный граф, CGraphAbstract
+    test_ai_level_graph.cpp # net1435: xrAICore - CLevelGraph (только Windows: нужна xrAICore.dll)
+    test_ai_path_search.cpp # net1435: xrAICore - CGraphEngine по сетке уровня и графу игры (только Windows)
+    test_ai_patrol.cpp # net1435: xrAICore - патрульные пути: точка, путь, хранилище (только Windows)
+    test_ai_solver.cpp # net1435: xrAICore - планировщик действий CProblemSolver (только Windows)
+    test_game_player.cpp # net1435: xrGame - формат профиля игрока, точка появления, правило погоды под SDK
+    test_game_utils.cpp # net1435: xrGame - календарь игрового времени, дерево квадрантов, кольцевое хранилище
+    test_game_tables.cpp # net1435: xrGame - списки имён и таблицы из ltx (группировки, отношения), сравнение положений
+    test_render_ng.cpp # net1435: xrRenderNG - сетка кластеров света: срезы, AABB, лампа против кластера
+    test_render_smap.cpp # net1435: xrRender - раскладка карт теней ламп по атласу (SMAP_Allocator)
+    test_ui_screen.cpp # net1437: xrUI - блюпринты экранов: разбор описаний, реестр, права экрана
     ../../Apps/xrPreview/ogf.cpp
     ../../Apps/xrPreview/xrPreview.cpp
 )

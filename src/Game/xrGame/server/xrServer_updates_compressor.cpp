@@ -127,7 +127,8 @@ server_updates_compressor::~server_updates_compressor()
 
 void server_updates_compressor::init_compression()
 {
-    const bool ppmd_available = compression::init_ppmd_trained_stream(m_trained_stream);
+    // net1435: на x64 ppmd неработоспособен (ppmd_supported) - не предлагать его, даже если файл модели есть
+    const bool ppmd_available = ppmd_supported && compression::init_ppmd_trained_stream(m_trained_stream);
     const bool lzo_available  = compression::init_lzo(m_lzo_working_memory, m_lzo_working_buffer, m_lzo_dictionary);
     g_sv_available_traffic_optimization_level.set(eto_ppmd_compression, ppmd_available);
     g_sv_available_traffic_optimization_level.set(eto_lzo_compression, lzo_available);

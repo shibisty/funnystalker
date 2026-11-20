@@ -1,6 +1,7 @@
 #include "pch_script.h"
 // net1276 (GS1): профиль игрока - см. player_profile.h
 #include "player_profile.h"
+#include "player_profile_format.h" // net1435: имена файлов и разбор ltx - без актёра, под тестами
 #include "alife/player_profile_hooks.h"
 #include "Actor.h"
 #include "ActorCondition.h"
@@ -32,21 +33,13 @@ u32 s_pending_frames = 0;
 
 // net1277 (GS2): инвентарь из профиля. Кадр 100 - сверка и снятие предметов сейва мира, кадр 110 - создание предметов по
 // описаниям (состояние - в пакете спавна), дальше - место (слот/пояс/рюкзак), дозы, активный слот на клиенте
-struct placement
-{
-    u16 place{};
-    u16 slot{};
-    int uses{-1};
-};
+using placement = format::placement; // net1435: описание - в player_profile_format.h
 CInifile* s_profile = nullptr;
 xr_map<u16, placement> s_placing; // id нового предмета -> куда положить
 u32 s_place_frames = 0;
 u16 s_active_slot = NO_ACTIVE_SLOT;
 
-int read_int(const CInifile& ini, pcstr S, pcstr key, int def)
-{
-    return ini.line_exist(S, key) ? atoi(ini.r_string(S, key)) : def;
-}
+using format::read_int; // net1435
 
 // net1285: предмет по описанию создаётся на сервере при загрузке сейва - до того, как уровень и скрипты его увидят
 // (net1282 убрал предметы из сейва мира, и сцены на первых кадрах не находили фонарь актёра). Состояние - в объекте до
@@ -66,17 +59,7 @@ u16 spawn_described(CALifeSimulator& alife, const CSE_ALifeDynamicObject& actor,
     if (auto* inv = smart_cast<CSE_ALifeInventoryItem*>(e))
     {
         inv->m_fCondition = ini.read_if_exists<float>(S, "condition", inv->m_fCondition);
-        inv->m_upgrades.clear();
-        if (ini.line_exist(S, "upgrades"))
-        {
-            const pcstr list = ini.r_string(S, "upgrades");
-            const int count = _GetItemCount(list);
-            for (int i = 0; i < count; ++i)
-            {
-                string128 u;
-                inv->m_upgrades.push_back(_GetItem(list, i, u));
-            }
-        }
+        format::read_upgrades(ini, S, inv->m_upgrades); // net1435
     }
     if (auto* w = smart_cast<CSE_ALifeItemWeapon*>(e))
     {
@@ -161,17 +144,14 @@ void inventory_from_profile(const CInifile& ini)
     for (u32 i = 0; i < n; ++i)
     {
         string32 S;
-        xr_sprintf(S, "item_%03u", i);
+        format::item_section(S, i);
         if (!ini.section_exist(S))
             continue;
         const u16 id = spawn_described(*alife, *actor, ini, S);
         if (id == u16(-1))
             continue;
         ++made;
-        placement& p = s_placing[id];
-        p.place = u16(read_int(ini, S, "place", eItemPlaceRuck));
-        p.slot = u16(read_int(ini, S, "slot", NO_ACTIVE_SLOT));
-        p.uses = read_int(ini, S, "uses", -1);
+        s_placing[id] = format::read_placement(ini, S, u16(eItemPlaceRuck), u16(NO_ACTIVE_SLOT)); // net1435
     }
     s_active_slot = u16(read_int(ini, "player", "active_slot", NO_ACTIVE_SLOT));
     s_place_frames = 0;
@@ -239,11 +219,172 @@ pcstr blueprint_of(const shared_str& section)
 void profile_path(string_path& out, pcstr save_file)
 {
     string_path base;
-    xr_strcpy(base, save_file);
-    if (char* dot = strrchr(base, '.'))
-        *dot = 0;
-    xr_strcat(base, ".player.ltx");
+    format::save_profile_name(base, save_file); // net1435
     FS.update_path(out, "$game_saves$", base);
+}
+
+// net1430 (doc/world_layers_plan.md, шаг 4): игрок сохраняет себя в мире. Профиль каждого игрока на уровне -
+// отдельным файлом по имени игрока, `$game_saves$/players/<имя>.player.ltx`, независимо от имени сейва мира.
+// Пока пишется вместе с сохранением мира (другого повода сохранить игрока в движке ещё нет) и только пишется:
+// чтение при входе игрока в мир - следующий шаг. Профиль рядом с сейвом мира (<сейв>.player.ltx) остаётся.
+void player_path(string_path& out, pcstr player_name)
+{
+    string_path relative;
+    format::player_profile_name(relative, player_name); // net1435
+    FS.update_path(out, "$game_saves$", relative);
+}
+
+void write_all_players()
+{
+    if (!g_pGameLevel || !OnServer())
+        return;
+    const u32 count = Level().Objects.o_count();
+    for (u32 i = 0; i < count; ++i)
+    {
+        CActor* actor = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(i));
+        if (!actor || !actor->g_Alive())
+            continue;
+        string_path path;
+        player_path(path, actor->cName().c_str());
+        write(*actor, path);
+    }
+}
+
+// net1431: игрок, вошедший в мир из профиля, - что ещё нужно сделать, когда его тело появится на уровне
+struct joined
+{
+    u16 actor{u16(-1)};
+    bool applied{false};
+    u32 frames{0};
+    u32 money{0};
+    float health{-1.f}, power{-1.f}, radiation{-1.f}, psy_health{-1.f}, satiety{-1.f};
+    u16 active_slot{NO_ACTIVE_SLOT};
+    xr_map<u16, placement> items;
+    CInifile* ini{}; // net1433: профиль до применения - из него эффекты и инфопорции
+};
+xr_vector<joined> s_joined;
+
+CInifile* open_player(pcstr player_name)
+{
+    string_path path;
+    player_path(path, player_name);
+    IReader* file = FS.r_open(path);
+    if (!file)
+        return nullptr;
+    CInifile* ini = xr_new<CInifile>(file, path);
+    FS.r_close(file);
+    return ini;
+}
+
+// состояние предмета из описания - в серверную сущность до спавна (то же, что делает spawn_described)
+void apply_description(CSE_Abstract& e, const CInifile& ini, pcstr S)
+{
+    if (auto* inv = smart_cast<CSE_ALifeInventoryItem*>(&e))
+    {
+        inv->m_fCondition = ini.read_if_exists<float>(S, "condition", inv->m_fCondition);
+        format::read_upgrades(ini, S, inv->m_upgrades); // net1435
+    }
+    if (auto* w = smart_cast<CSE_ALifeItemWeapon*>(&e))
+    {
+        w->a_elapsed = u16(read_int(ini, S, "ammo_elapsed", w->a_elapsed));
+        w->ammo_type = u8(read_int(ini, S, "ammo_type", w->ammo_type));
+        w->m_addon_flags.assign(u8(read_int(ini, S, "addons", w->m_addon_flags.get())));
+        w->a_elapsed_grenades.grenades_count = u8(read_int(ini, S, "ammo2_elapsed", w->a_elapsed_grenades.grenades_count));
+        w->a_elapsed_grenades.grenades_type = u8(read_int(ini, S, "ammo2_type", w->a_elapsed_grenades.grenades_type));
+    }
+    if (auto* a = smart_cast<CSE_ALifeItemAmmo*>(&e))
+        a->a_elapsed = u16(read_int(ini, S, "box_curr", a->a_elapsed));
+}
+
+// тело игрока из профиля появилось: деньги и состояние - один раз; место предметов - по мере их прихода
+void joined_tick(CActor& actor)
+{
+    for (auto it = s_joined.begin(); it != s_joined.end(); ++it)
+    {
+        if (it->actor != actor.ID())
+            continue;
+        joined& j = *it;
+        if (!actor.g_Alive())
+            return;
+        if (!j.applied)
+        {
+            j.applied = true;
+            actor.set_money(j.money, true);
+            CActorCondition& c = actor.conditions();
+            if (j.health > 0.f)
+                c.SetHealth(j.health);
+            if (j.power >= 0.f)
+                c.SetPower(j.power);
+            if (j.radiation >= 0.f)
+                c.ChangeRadiation(j.radiation - c.GetRadiation());
+            if (j.psy_health >= 0.f)
+                c.ChangePsyHealth(j.psy_health - c.GetPsyHealth());
+            if (j.satiety >= 0.f)
+                c.ChangeSatiety(j.satiety - c.GetSatiety());
+            // net1433: личный прогресс и действующие препараты - тоже часть игрока. Инфопорции выдаются только
+            // те, которых у тела ещё нет; эффекты - секцией предмета и остатком времени, как при загрузке сейва.
+            u32 infos = 0;
+            if (j.ini)
+            {
+                const u32 info_count = j.ini->read_if_exists<u32>("player", "info_count", 0);
+                for (u32 i = 0; i < info_count; ++i)
+                {
+                    string16 key;
+                    xr_sprintf(key, "%u", i);
+                    if (!j.ini->line_exist("info", key))
+                        continue;
+                    const shared_str info = j.ini->r_string_wb("info", key);
+                    if (info.size() && !actor.HasInfo(info))
+                    {
+                        actor.TransferInfo(info, true);
+                        ++infos;
+                    }
+                }
+                restore_effects(actor, *j.ini);
+                xr_delete(j.ini);
+            }
+            Msg("* net1433 player_profile: actor #%u - %u info portions from the profile", u32(actor.ID()), infos);
+            Msg("* net1431 player_profile: actor #%u [%s] - money %u, health %.2f from the profile", u32(actor.ID()),
+                actor.cName().c_str(), j.money, j.health);
+        }
+        // Место в слотах и на поясе - только у игрока этого процесса: инвентарь удалённого игрока раскладывает его
+        // клиент, отсюда его слоты не трогаем (предметы у него лягут в рюкзак).
+        if (&actor == g_actor)
+        {
+            for (auto p = j.items.begin(); p != j.items.end();)
+            {
+                auto* obj = smart_cast<CGameObject*>(Level().Objects.net_Find(p->first));
+                auto* item = obj ? smart_cast<CInventoryItem*>(obj) : nullptr;
+                if (!item || obj->H_Parent() != &actor)
+                {
+                    ++p;
+                    continue;
+                }
+                if (p->second.uses >= 0)
+                    if (auto* e = smart_cast<CEatableItem*>(obj))
+                        e->SetRemainingUses(u8(std::min(p->second.uses, int(e->GetMaxUses()))));
+                CInventory& inv = actor.inventory();
+                if (p->second.place == eItemPlaceSlot && p->second.slot != NO_ACTIVE_SLOT)
+                {
+                    if (PIItem other = inv.ItemFromSlot(p->second.slot); other && other != item)
+                        inv.Ruck(other, true);
+                    inv.Slot(p->second.slot, item, true, true);
+                }
+                else if (p->second.place == eItemPlaceBelt)
+                    inv.Belt(item, true);
+                p = j.items.erase(p);
+            }
+        }
+        else
+            j.items.clear();
+        if (j.items.empty() || ++j.frames > 600)
+        {
+            if (&actor == g_actor && j.active_slot != NO_ACTIVE_SLOT)
+                actor.inventory().Activate(j.active_slot);
+            s_joined.erase(it);
+        }
+        return;
+    }
 }
 
 void on_saved(pcstr save_file)
@@ -256,6 +397,7 @@ void on_saved(pcstr save_file)
     string_path path;
     profile_path(path, save_file);
     write(*actor, path);
+    write_all_players(); // net1430
 }
 
 void on_loaded(pcstr save_file)
@@ -308,11 +450,22 @@ void write(CActor& actor, pcstr path)
     put(ini, P, "satiety", "%.4f", c.GetSatiety());
     put(ini, P, "alcohol", "%.4f", c.GetAlcohol());
     put(ini, P, "active_slot", "%u", u32(actor.inventory().GetActiveSlot()));
-    for (int i = 0; i < 4; ++i)
+    if (&actor == g_actor) // net1430: быстрые слоты - настройка этого процесса, у других игроков их здесь нет
+        for (int i = 0; i < 4; ++i)
+        {
+            string32 key;
+            xr_sprintf(key, "quick_slot_%d", i);
+            put(ini, P, key, "%s", g_quick_use_slots[i]);
+        }
+
+    // net1430: место игрока в мире - уровень, позиция, направление взгляда. Игрок помнит, где он, сам, а не
+    // через запись актёра в сейве симуляции.
     {
-        string32 key;
-        xr_sprintf(key, "quick_slot_%d", i);
-        put(ini, P, key, "%s", g_quick_use_slots[i]);
+        const Fvector position = actor.Position();
+        const Fvector direction = actor.Direction();
+        put(ini, "place", "level", "%s", Level().name().c_str());
+        put(ini, "place", "position", "%.3f,%.3f,%.3f", position.x, position.y, position.z);
+        put(ini, "place", "direction", "%.4f,%.4f,%.4f", direction.x, direction.y, direction.z);
     }
 
     // net1278 (GS3): действующие эффекты - секция предмета и остаток времени; значения при загрузке - из секции и блюпринта
@@ -350,7 +503,7 @@ void write(CActor& actor, pcstr path)
         if (!item)
             continue;
         string32 S;
-        xr_sprintf(S, "item_%03u", n++);
+        format::item_section(S, n++);
         CGameObject& obj = item->object();
         put(ini, S, "section", "%s", obj.cNameSect().c_str());
         put(ini, S, "blueprint", "%s", blueprint_of(obj.cNameSect()));
@@ -436,7 +589,7 @@ bool check(CActor& actor, pcstr path)
     for (u32 i = 0; i < n; ++i)
     {
         string32 S;
-        xr_sprintf(S, "item_%03u", i);
+        format::item_section(S, i);
         if (ini.section_exist(S) && ini.line_exist(S, "section"))
             ++count[ini.r_string(S, "section")];
     }
@@ -467,8 +620,108 @@ bool check(CActor& actor, pcstr path)
     return ok;
 }
 
+// net1433: профили всех игроков уровня, кроме игрока этого процесса при симуляции (он живёт в сейве мира)
+u32 save_remote_players()
+{
+    if (!g_pGameLevel || !OnServer())
+        return 0;
+    u32 saved = 0;
+    const u32 count = Level().Objects.o_count();
+    for (u32 i = 0; i < count; ++i)
+    {
+        CActor* actor = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(i));
+        if (!actor || actor == g_actor || !actor->g_Alive())
+            continue;
+        string_path path;
+        player_path(path, actor->cName().c_str());
+        write(*actor, path);
+        ++saved;
+    }
+    return saved;
+}
+
+bool save_player(u16 actor_id)
+{
+    if (!g_pGameLevel || !OnServer())
+        return false;
+    CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+    if (!actor || !actor->g_Alive())
+        return false;
+    string_path path;
+    player_path(path, actor->cName().c_str());
+    write(*actor, path);
+    return true;
+}
+
+bool saved_place(pcstr player_name, pcstr level_name, Fvector& position)
+{
+    CInifile* ini = open_player(player_name);
+    if (!ini)
+        return false;
+    const bool found = format::read_place(*ini, level_name, position); // net1435
+    xr_delete(ini);
+    return found;
+}
+
+bool enter_from_profile(pcstr player_name, u16 actor_id, const item_spawner& spawn)
+{
+    CInifile* ini = open_player(player_name);
+    if (!ini)
+        return false;
+
+    const format::vitals vitals = format::read_vitals(*ini, u16(NO_ACTIVE_SLOT)); // net1435
+    joined j;
+    j.actor = actor_id;
+    j.money = vitals.money;
+    j.health = vitals.health;
+    j.power = vitals.power;
+    j.radiation = vitals.radiation;
+    j.psy_health = vitals.psy_health;
+    j.satiety = vitals.satiety;
+    j.active_slot = vitals.active_slot;
+
+    const u32 n = vitals.item_count;
+    u32 made = 0;
+    for (u32 i = 0; i < n; ++i)
+    {
+        string32 S;
+        format::item_section(S, i);
+        if (!ini->section_exist(S))
+            continue;
+        const shared_str section = ini->r_string_wb(S, "section");
+        if (!pSettings->section_exist(section))
+        {
+            Msg("! net1431 player_profile: [%s] section '%s' not found - skipped", S, section.c_str());
+            continue;
+        }
+        const u16 id = spawn(section.c_str(), [&](CSE_Abstract& e) { apply_description(e, *ini, S); });
+        if (id == u16(-1))
+            continue;
+        ++made;
+        j.items[id] = format::read_placement(*ini, S, u16(eItemPlaceRuck), u16(NO_ACTIVE_SLOT)); // net1435
+    }
+    Msg("* net1431 player_profile: '%s' enters the world from the profile - actor #%u, %u of %u items, money %u",
+        player_name, u32(actor_id), made, n, j.money);
+    // net1433: прежняя запись с тем же id (тело так и не появилось) - убрать вместе с её профилем
+    for (auto it = s_joined.begin(); it != s_joined.end();)
+    {
+        if (it->actor == actor_id)
+        {
+            xr_delete(it->ini);
+            it = s_joined.erase(it);
+        }
+        else
+            ++it;
+    }
+    j.ini = ini; // освобождается после применения (joined_tick)
+    s_joined.push_back(j);
+    return true;
+}
+
 void tick(CActor& actor)
 {
+    if (!s_joined.empty() && OnServer()) // net1431
+        joined_tick(actor);
     if (&actor != Actor())
         return;
     if (s_profile && actor.g_Alive()) // эффекты - после загрузки состояния актёра (net_Spawn)

@@ -18,8 +18,24 @@ void AISpaceBase::Load(const char* levelName)
 {
     ZoneScoped;
     const CGameGraph::SLevel& currentLevel = game_graph().header().level(levelName);
-    m_level_graph = xr_new<CLevelGraph>();
     game_graph().set_current_level(currentLevel.id());
+
+    // net1423 (doc/world_layers_plan.md, шаг 1): уровень без ИИ-сетки. Таблица соответствия с нулём ячеек -
+    // признак уровня, добавленного в граф игры из перечня уровней на диске (world_levels_augment_graph): у него
+    // нет level.ai, и сверять идентификаторы не с чем. Сетка - пустая, уровень для мира такой же, как прочие.
+    if (cross_table().header().level_vertex_count() == 0)
+    {
+        m_level_graph = xr_new<CLevelGraph>(CLevelGraph::no_ai_tag{});
+        m_level_has_ai = false; // net1425
+        xr_delete(m_graph_engine);
+        m_graph_engine = xr_new<CGraphEngine>(game_graph().header().vertex_count());
+        level_graph().level_id(currentLevel.id());
+        Msg("* ai space: level '%s' has no AI map - empty level graph", levelName);
+        return;
+    }
+
+    m_level_graph = xr_new<CLevelGraph>();
+    m_level_has_ai = true; // net1425
     auto& crossHeader = cross_table().header();
     auto& levelHeader = level_graph().header();
     auto& gameHeader = game_graph().header();
@@ -64,6 +80,7 @@ void AISpaceBase::Unload(bool reload)
         return;
     xr_delete(m_graph_engine);
     xr_delete(m_level_graph);
+    m_level_has_ai = false; // net1425
     // net1419: решатель графов нужен не только ИИ - на нём работает планировщик действий карты ПДА (CUIMapWnd).
     // Без графа игры он раньше не создавался вовсе, и на уровне без симуляции открытие ПДА падало на
     // VERIFY(m_graph_engine). Теперь он есть всегда, как после Initialize().

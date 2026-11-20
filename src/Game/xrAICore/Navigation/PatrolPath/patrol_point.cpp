@@ -72,6 +72,9 @@ CPatrolPoint::CPatrolPoint(const CLevelGraph* level_graph, const CGameLevelCross
     m_position = position;
     m_level_vertex_id = level_vertex_id;
     m_flags = flags;
+    // net1435: без сетки или с негодной клеткой correct_position выходит раньше, чем назначит вершину графа -
+    // поле оставалось незаполненным и таким уходило в save и в game_vertex_id().
+    m_game_vertex_id = GameGraph::_GRAPH_ID(-1);
 #ifdef DEBUG
     m_initialized = true;
 #endif

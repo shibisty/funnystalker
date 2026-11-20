@@ -55,6 +55,20 @@ Rml::Context* g_rml = nullptr;
 Clock::time_point g_deadline{};
 bool g_has_deadline = false;
 Rml::ElementDocument* g_loading_doc = nullptr; // документ, чей скрипт сейчас выполняется
+// net1442: документ-владелец кода, который выполняется сейчас (скрипт документа, обработчик его события, его таймер,
+// его подписка на модель игры). Таймеры и подписки, созданные в это время, принадлежат ему и уходят вместе с ним
+// (forget_document). Раньше они жили до ui_reload: после закрытия окна его таймеры и обработчики моделей продолжали
+// срабатывать («element is dead»), а модели закрытых окон - собираться 10 раз в секунду.
+Rml::ElementDocument* g_owner_doc = nullptr;
+struct OwnerScope
+{
+    Rml::ElementDocument* prev;
+    explicit OwnerScope(Rml::ElementDocument* doc) : prev(g_owner_doc) { g_owner_doc = doc; }
+    ~OwnerScope() { g_owner_doc = prev; }
+    OwnerScope(const OwnerScope&) = delete;
+    OwnerScope& operator=(const OwnerScope&) = delete;
+};
+std::vector<Rml::ElementDocument*> g_closed_docs; // закрытые в этом кадре: их уже снятые в снимок таймеры не зовутся
 u32 g_script_counter = 0;
 
 double now_s()
@@ -663,6 +677,7 @@ struct JsListener final : Rml::EventListener
     {
         if (!g_ctx)
             return;
+        OwnerScope owner(ev.GetCurrentElement() ? ev.GetCurrentElement()->GetOwnerDocument() : nullptr); // net1442
         JSValue o = make_event(g_ctx, ev);
         JSValue self = wrap(g_ctx, ev.GetCurrentElement());
         JSValue r = call(fn, self, 1, &o, ("event " + type).c_str());
@@ -1043,12 +1058,14 @@ JSValue js_dirty(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 struct GameModel
 {
     GameModelBuilder builder{};
+    Rml::ElementDocument* owner{}; // net1442: документ, который подписался последним (nullptr - не из документа)
     bool watched{};
     u64 hash{};
     double next{}; // время следующего опроса
 };
 std::map<std::string, GameModel> g_game_models;
 std::map<std::string, GameActionHandler> g_game_actions;
+GameAccess g_game_access = nullptr; // net1443 (UI2c): права документа по описанию его экрана
 constexpr double GAME_POLL_S = 0.1;
 
 u64 fnv1a(const char* s)
@@ -1062,13 +1079,17 @@ u64 fnv1a(const char* s)
 // __gameGet(name) -> JSON или null (и модель начинает опрашиваться)
 JSValue js_game_get(JSContext* ctx, JSValueConst, int, JSValueConst* argv)
 {
-    auto it = g_game_models.find(to_string(ctx, argv[0]).c_str());
+    const xr_string model_name = to_string(ctx, argv[0]);
+    if (g_game_access && !g_game_access(g_owner_doc, model_name.c_str(), false)) // net1443
+        return JS_ThrowTypeError(ctx, "ui.game.model: this screen has no right to read model '%s'", model_name.c_str());
+    auto it = g_game_models.find(model_name.c_str());
     if (it == g_game_models.end() || !it->second.builder)
         return JS_NULL;
     const char* json = it->second.builder();
     if (!json)
         return JS_NULL;
     it->second.watched = true;
+    it->second.owner = g_owner_doc; // net1442
     it->second.hash = fnv1a(json);
     it->second.next = now_s() + GAME_POLL_S;
     return JS_NewString(ctx, json);
@@ -1083,6 +1104,8 @@ JSValue js_game_act(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
     if (dot == xr_string::npos)
         return JS_ThrowTypeError(ctx, "ui.game.act: 'ns.action' expected, got '%s'", full.c_str());
     const std::string ns(full.c_str(), dot);
+    if (g_game_access && !g_game_access(g_owner_doc, ns.c_str(), true)) // net1443
+        return JS_ThrowTypeError(ctx, "ui.game.act: this screen has no right to send '%s' actions", ns.c_str());
     auto it = g_game_actions.find(ns);
     if (it == g_game_actions.end() || !it->second)
         return JS_ThrowTypeError(ctx, "ui.game.act: no actions '%s'", ns.c_str());
@@ -1115,6 +1138,7 @@ void game_poll()
         JSValue global = JS_GetGlobalObject(g_ctx);
         JSValue fn = JS_GetPropertyStr(g_ctx, global, "__gameUpdate");
         JSValue args[2] = {JS_NewString(g_ctx, name.c_str()), JS_NewString(g_ctx, json)};
+        OwnerScope owner(m.owner); // net1442: таймеры из обработчика модели - того же документа
         JSValue r = call(fn, JS_UNDEFINED, 2, args, "ui.game update");
         JS_FreeValue(g_ctx, r);
         JS_FreeValue(g_ctx, args[0]);
@@ -1127,7 +1151,10 @@ void game_poll()
 void game_unwatch_all()
 {
     for (auto& [n, m] : g_game_models)
+    {
         m.watched = false;
+        m.owner = nullptr;
+    }
 }
 
 // ------------------------------------------------------------------------------------------- консоль, тексты (U5.2)
@@ -1165,6 +1192,7 @@ struct Timer
     double due, interval; // interval < 0 - один раз
     JSValue fn;
     bool frame; // requestAnimationFrame
+    Rml::ElementDocument* owner; // net1442: документ, чей код завёл таймер (nullptr - ничей)
 };
 std::vector<Timer> g_timers;
 u32 g_timer_id = 0;
@@ -1178,7 +1206,7 @@ JSValue add_timer(JSContext* ctx, int argc, JSValueConst* argv, bool repeat, boo
         JS_ToFloat64(ctx, &ms, argv[1]);
     ms = std::max(ms, 0.0);
     const u32 id = ++g_timer_id;
-    g_timers.push_back({id, now_s() + ms / 1000.0, repeat ? std::max(ms, 1.0) / 1000.0 : -1.0, JS_DupValue(ctx, argv[0]), frame});
+    g_timers.push_back({id, now_s() + ms / 1000.0, repeat ? std::max(ms, 1.0) / 1000.0 : -1.0, JS_DupValue(ctx, argv[0]), frame, g_owner_doc});
     return JS_NewUint32(ctx, id);
 }
 JSValue js_set_timeout(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) { return add_timer(ctx, argc, argv, false, false); }
@@ -1318,6 +1346,8 @@ constexpr char kBootstrap[] = R"JS(
     for (const k in data) m[k] = data[k];
     if (gameHooks[name]) gameHooks[name](m);
   };
+  // net1442: документ, подписанный на модель, закрыт - его обработчик и его поля модели больше не нужны
+  globalThis.__gameForget = function (name) { delete gameModels[name]; delete gameHooks[name]; };
 })();
 )JS";
 
@@ -1483,6 +1513,7 @@ void run_document_script(Rml::ElementDocument* doc, const xr_string& code, const
     const std::string full = "const document = __doc(); " + std::string(code.c_str(), code.size());
     Rml::ElementDocument* prev = g_loading_doc;
     g_loading_doc = doc;
+    OwnerScope owner(doc); // net1442
     if (!g_has_deadline)
         enter();
     g_deadline = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(JS_CALL_LIMIT_S));
@@ -1505,10 +1536,54 @@ void run_document_script(Rml::ElementDocument* doc, const xr_string& code, const
     g_loading_doc = prev;
 }
 
+// net1442: документ закрывается - его таймеры снимаются, модели игры, на которые он подписан, перестают опрашиваться,
+// обработчики этих моделей в JS забываются. Повторный вызов для того же документа ничего не делает.
+void forget_document(Rml::ElementDocument* doc, bool closing_now)
+{
+    if (!doc)
+        return;
+    for (auto it = g_timers.begin(); it != g_timers.end();)
+    {
+        if (it->owner != doc)
+        {
+            ++it;
+            continue;
+        }
+        if (g_ctx)
+            JS_FreeValue(g_ctx, it->fn);
+        it = g_timers.erase(it);
+    }
+    for (auto& [name, m] : g_game_models)
+    {
+        if (m.owner != doc)
+            continue;
+        m.owner = nullptr;
+        m.watched = false;
+        if (!g_ctx)
+            continue;
+        JSValue global = JS_GetGlobalObject(g_ctx);
+        JSValue fn = JS_GetPropertyStr(g_ctx, global, "__gameForget");
+        if (JS_IsFunction(g_ctx, fn))
+        {
+            JSValue arg = JS_NewString(g_ctx, name.c_str());
+            JSValue r = call(fn, JS_UNDEFINED, 1, &arg, "ui.game forget");
+            JS_FreeValue(g_ctx, r);
+            JS_FreeValue(g_ctx, arg);
+        }
+        JS_FreeValue(g_ctx, fn);
+        JS_FreeValue(g_ctx, global);
+    }
+    // Отметка «закрыт в этом кадре» - только при закрытии: при разрушении документа его память уже уходит, и новый
+    // документ может получить тот же адрес раньше, чем отметка будет снята.
+    if (closing_now && std::find(g_closed_docs.begin(), g_closed_docs.end(), doc) == g_closed_docs.end())
+        g_closed_docs.push_back(doc);
+}
+
 class JsDocument final : public Rml::ElementDocument
 {
 public:
     using Rml::ElementDocument::ElementDocument;
+    ~JsDocument() override { forget_document(this, false); } // net1442: закрыт не через xrUI (сам RmlUi, сброс контекста)
 
 protected:
     void LoadInlineScript(const Rml::String& content, const Rml::String& source_path, int source_line) override
@@ -1551,6 +1626,7 @@ struct InlineListener final : Rml::EventListener
     {
         if (!g_ctx || JS_IsUndefined(fn))
             return;
+        OwnerScope owner(ev.GetCurrentElement() ? ev.GetCurrentElement()->GetOwnerDocument() : nullptr); // net1442
         JSValue args[2] = {make_event(g_ctx, ev), wrap(g_ctx, ev.GetCurrentElement() ? ev.GetCurrentElement()->GetOwnerDocument() : nullptr)};
         JSValue self = wrap(g_ctx, ev.GetCurrentElement());
         JSValue r = call(fn, self, 2, args, "inline handler");
@@ -1625,6 +1701,7 @@ void shutdown()
 void reset()
 {
     game_unwatch_all(); // net969: модели игры - заново по ui.game.model
+    g_closed_docs.clear(); // net1442
     clear_child_refs();
     free_models(true);
     free_timers();
@@ -1638,6 +1715,8 @@ void reset()
 }
 
 void set_context(Rml::Context* context) { g_rml = context; }
+
+void document_closed(Rml::ElementDocument* doc) { forget_document(doc, true); } // net1442
 
 void frame()
 {
@@ -1664,11 +1743,18 @@ void frame()
             ++it;
     for (Timer& t : due)
     {
-        JSValue arg = JS_NewFloat64(g_ctx, now * 1000.0);
-        JSValue r = call(t.fn, JS_UNDEFINED, t.frame ? 1 : 0, &arg, t.frame ? "requestAnimationFrame" : "timer");
-        JS_FreeValue(g_ctx, r);
+        // net1442: документ закрыт раньше в этом же кадре (другим таймером) - его таймер из снимка не зовётся
+        const bool closed = t.owner && std::find(g_closed_docs.begin(), g_closed_docs.end(), t.owner) != g_closed_docs.end();
+        if (!closed)
+        {
+            OwnerScope owner(t.owner);
+            JSValue arg = JS_NewFloat64(g_ctx, now * 1000.0);
+            JSValue r = call(t.fn, JS_UNDEFINED, t.frame ? 1 : 0, &arg, t.frame ? "requestAnimationFrame" : "timer");
+            JS_FreeValue(g_ctx, r);
+        }
         JS_FreeValue(g_ctx, t.fn);
     }
+    g_closed_docs.clear();
     game_poll(); // net969
     run_jobs();
 }
@@ -1710,6 +1796,7 @@ void run_code(const Rml::String& code, Rml::Element* self)
 {
     if (!g_ctx)
         return;
+    OwnerScope owner(self ? self->GetOwnerDocument() : nullptr); // net1443: код data-escape - тоже код документа
     if (!g_has_deadline)
         enter();
     const std::string src = "(function (event, document) {\n" + std::string(code.c_str()) + "\n})";
@@ -1727,6 +1814,18 @@ void run_code(const Rml::String& code, Rml::Element* self)
     JS_FreeValue(g_ctx, args[1]);
     JS_FreeValue(g_ctx, fn);
     run_jobs();
+}
+
+void set_game_access(GameAccess access) { g_game_access = access; } // net1443
+
+void game_names(std::vector<std::string>& models, std::vector<std::string>& actions)
+{
+    for (const auto& [name, model] : g_game_models)
+        if (model.builder)
+            models.push_back(name);
+    for (const auto& [name, handler] : g_game_actions)
+        if (handler)
+            actions.push_back(name);
 }
 
 void game_touch(const char* name)

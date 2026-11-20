@@ -189,7 +189,9 @@ public:
     void Resort()
     {
         if (!messages.empty()) {
-            std::sort(std::begin(messages), std::end(messages),
+            // net1435: stable_sort - подписчики одного приоритета остаются в порядке регистрации. std::sort порядок
+            // равных не сохраняет: при нескольких десятках подписчиков он менялся после любого Add/Remove.
+            std::stable_sort(std::begin(messages), std::end(messages),
                 [](const auto& a, const auto& b) { return a.Prio > b.Prio; });
         }
 

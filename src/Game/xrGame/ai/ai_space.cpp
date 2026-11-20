@@ -214,6 +214,11 @@ void CAI_Space::unload(bool reload)
 
 // Game graph из файла спавна, без A-Life. Повторяет CALifeSpawnRegistry::load:
 // у спавнов CS/CoP граф лежит в чанке 4, у SoC - отдельным game.graph.
+// net1423: дополненный граф клиента без A-Life (см. world_levels_augment_graph) - один на процесс, как m_own_game_graph
+IReader* world_levels_augment_graph(IReader& chunk, u8*& buffer); // alife/alife_spawn_registry.cpp
+static IReader* s_own_extended_graph = nullptr;
+static u8* s_own_extended_buffer = nullptr;
+
 void CAI_Space::load_game_graph(LPCSTR spawn_name)
 {
     VERIFY(!m_game_graph);
@@ -225,7 +230,11 @@ void CAI_Space::load_game_graph(LPCSTR spawn_name)
     m_own_graph_file = FS.r_open(file_name);
     m_own_graph_chunk = m_own_graph_file->open_chunk(4);
     if (m_own_graph_chunk)
-        m_own_game_graph = xr_new<CGameGraph>(*m_own_graph_chunk);
+    {
+        // net1423: тот же дополненный граф, что у хоста (уровни с диска), - иначе номера вершин и уровней разойдутся
+        s_own_extended_graph = world_levels_augment_graph(*m_own_graph_chunk, s_own_extended_buffer);
+        m_own_game_graph = xr_new<CGameGraph>(s_own_extended_graph ? *s_own_extended_graph : *m_own_graph_chunk);
+    }
     else
     {
         FS.r_close(m_own_graph_file);
@@ -244,6 +253,8 @@ void CAI_Space::unload_game_graph()
     VERIFY(m_game_graph == m_own_game_graph);
     SetGameGraph(nullptr);
     xr_delete(m_own_game_graph);
+    xr_delete(s_own_extended_graph); // net1423
+    xr_free(s_own_extended_buffer);
     if (m_own_graph_chunk)
     {
         m_own_graph_chunk->close();

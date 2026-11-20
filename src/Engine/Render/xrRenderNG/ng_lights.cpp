@@ -4,6 +4,8 @@
 #include "Engine/Render/xrRenderNG/ng_frame_graph.h"
 #include "Engine/Render/xrRender/light.h"
 #include "Engine/Render/xrRenderNG/ng_cluster_gpu.h"
+#include "Engine/Render/xrRenderNG/ng_cluster_math.h" // net1435: геометрия сетки - без зависимостей, под тестами
+#include "Engine/Render/xrRenderNG/ng_shadow_cache_math.h" // net1435: ключ группы ламп и слоты кэша - под тестами
 #include "Engine/Render/xrRender/pipeline/r4_rendertarget.h"
 #include "Engine/xrEngine/api/engine/IRenderable.h"
 #include "Engine/xrEngine/api/render/RenderVisual.h"
@@ -55,64 +57,26 @@ void add_package(const light_Package& P, u32 extra)
         add(L, extra);
 }
 
-struct Grid
-{
-    float znear, zscale, zbias, tan_x, tan_y;
-};
+// net1435: геометрия сетки (срезы, AABB кластера, сфера и конус против AABB) вынесена в ng_cluster_math.h и
+// проверяется тестами; здесь - привязка к размерам сетки и к состоянию рендера.
+using Grid = ::xray::render::ng_cluster::Grid;
 
 Grid make_grid()
 {
-    Grid g;
-    g.znear = VIEWPORT_NEAR;
-    const float zfar = _max(RHost().Environment().Descriptor().far_plane, g.znear * 2.f);
-    g.zscale = float(CLUSTER_Z) / logf(zfar / g.znear);
-    g.zbias = -logf(g.znear) * g.zscale;
-    g.tan_y = tanf(deg2rad(RHost().View().fFOV) * 0.5f);
-    g.tan_x = g.tan_y / RHost().View().fASPECT; // fASPECT = высота/ширина (как HorzTan в pos_decompression_params у DG)
-    return g;
+    // fASPECT = высота/ширина (как HorzTan в pos_decompression_params у DG)
+    return ::xray::render::ng_cluster::make_grid(VIEWPORT_NEAR, RHost().Environment().Descriptor().far_plane,
+        RHost().View().fFOV, RHost().View().fASPECT, CLUSTER_Z);
 }
 
-// AABB кластера (view-пространство X-Ray: x вправо, y вверх, z вперёд) - по Spartan cluster_view_space_aabb
 void cluster_aabb(const Grid& g, u32 cx, u32 cy, u32 cz, Fvector& mn, Fvector& mx)
 {
-    const float inv = 1.f / g.zscale;
-    const float zn = _max(expf((float(cz) - g.zbias) * inv), g.znear);
-    const float zf = expf((float(cz) + 1.f - g.zbias) * inv);
-    const float x0 = (float(cx) / CLUSTER_X * 2.f - 1.f) * g.tan_x, x1 = (float(cx + 1) / CLUSTER_X * 2.f - 1.f) * g.tan_x;
-    const float y0 = (1.f - float(cy + 1) / CLUSTER_Y * 2.f) * g.tan_y, y1 = (1.f - float(cy) / CLUSTER_Y * 2.f) * g.tan_y;
-    mn.set(_min(_min(x0 * zn, x0 * zf), _min(x1 * zn, x1 * zf)), _min(_min(y0 * zn, y0 * zf), _min(y1 * zn, y1 * zf)), zn);
-    mx.set(_max(_max(x0 * zn, x0 * zf), _max(x1 * zn, x1 * zf)), _max(_max(y0 * zn, y0 * zf), _max(y1 * zn, y1 * zf)), zf);
-}
-
-bool sphere_aabb(const Fvector& c, float r, const Fvector& mn, const Fvector& mx)
-{
-    const Fvector q = {_max(mn.x, _min(c.x, mx.x)), _max(mn.y, _min(c.y, mx.y)), _max(mn.z, _min(c.z, mx.z))};
-    Fvector d = {c.x - q.x, c.y - q.y, c.z - q.z};
-    return d.x * d.x + d.y * d.y + d.z * d.z <= r * r;
-}
-
-// конус против сферы (Real-Time Rendering, 4-е изд., гл. 22) - по Spartan cone_intersects_sphere
-bool cone_sphere(const Fvector& apex, const Fvector& dir, float range, float cos_h, float sin_h, const Fvector& c, float r)
-{
-    const Fvector v = {c.x - apex.x, c.y - apex.y, c.z - apex.z};
-    const float axial = v.x * dir.x + v.y * dir.y + v.z * dir.z;
-    if (axial - r > range || axial + r < 0.f)
-        return false;
-    const float perp = sqrtf(_max(0.f, v.x * v.x + v.y * v.y + v.z * v.z - axial * axial));
-    return cos_h * perp - sin_h * axial <= r;
+    ::xray::render::ng_cluster::cluster_aabb(g, CLUSTER_X, CLUSTER_Y, cx, cy, cz, mn, mx);
 }
 
 bool light_hits(const NgLight& l, const Fvector& pos_v, const Fvector& dir_v, const Fvector& mn, const Fvector& mx)
 {
-    if (!sphere_aabb(pos_v, l.range, mn, mx))
-        return false;
-    if (!(l.flags & NGL_SPOT))
-        return true;
-    const Fvector c = {(mn.x + mx.x) * 0.5f, (mn.y + mx.y) * 0.5f, (mn.z + mx.z) * 0.5f};
-    const Fvector e = {mx.x - mn.x, mx.y - mn.y, mx.z - mn.z};
-    const float rad = 0.5f * sqrtf(e.x * e.x + e.y * e.y + e.z * e.z);
-    const float a = _max(l.cone_half, 1e-3f);
-    return cone_sphere(pos_v, dir_v, l.range, cosf(a), sinf(a), c, rad);
+    return ::xray::render::ng_cluster::light_hits(
+        pos_v, dir_v, l.range, (l.flags & NGL_SPOT) != 0, l.cone_half, mn, mx);
 }
 
 // счётчики ламп по кластерам на ЦП (эталон); pv/dv - лампы в view-пространстве
@@ -636,13 +600,7 @@ void shadow_cache_probe(const light_Package& LP)
 namespace
 {
 constexpr u32 kCacheSlots = 8;
-struct CacheEntry
-{
-    u64 hash{};
-    u32 last_used{};
-    bool valid{};
-};
-CacheEntry g_cache[kCacheSlots];
+::xray::render::ng_shadow_cache::SlotCache<kCacheSlots> g_cache; // net1435: учёт слотов - ng_shadow_cache_math.h
 xr_unordered_map<u32, u64> g_cache_prev; // smap_ID -> хеш группы в прошлый раз (стоит ли группа на месте)
 struct CacheStats
 {
@@ -651,25 +609,22 @@ struct CacheStats
 };
 CacheStats g_cs;
 
-u64 fnv(u64 h, const void* p, size_t n)
-{
-    const u8* b = static_cast<const u8*>(p);
-    for (size_t i = 0; i < n; ++i)
-        h = (h ^ b[i]) * 1099511628211ull;
-    return h;
-}
-int q(float v, float s) { return int(v * s + (v >= 0.f ? 0.5f : -0.5f)); }
-
+// net1435: сам хеш (округление значений, порядок полей) - ng_shadow_cache_math.h, проверяется тестами
 u64 batch_hash(const xr_vector<light*>& batch)
 {
-    u64 h = 1469598103934665603ull;
+    u64 h = ::xray::render::ng_shadow_cache::fnv_seed;
     for (const light* L : batch)
     {
-        const int k[12] = {q(L->position.x, 1000.f), q(L->position.y, 1000.f), q(L->position.z, 1000.f), q(L->direction.x, 2000.f),
-            q(L->direction.y, 2000.f), q(L->direction.z, 2000.f), q(L->cone, 10000.f), q(L->range, 1000.f), int(L->X.S.size),
-            int(L->X.S.posX), int(L->X.S.posY), int(L->flags.type)};
-        h = fnv(h, &L, sizeof(L));
-        h = fnv(h, k, sizeof(k));
+        ::xray::render::ng_shadow_cache::LampKey key;
+        key.position = L->position;
+        key.direction = L->direction;
+        key.cone = L->cone;
+        key.range = L->range;
+        key.size = int(L->X.S.size);
+        key.atlas_x = int(L->X.S.posX);
+        key.atlas_y = int(L->X.S.posY);
+        key.type = int(L->flags.type);
+        h = ::xray::render::ng_shadow_cache::hash_lamp(h, L, key);
     }
     return h;
 }
@@ -679,10 +634,7 @@ namespace
 {
 int cache_find(u64 h)
 {
-    for (u32 i = 0; i < kCacheSlots; ++i)
-        if (g_cache[i].valid && g_cache[i].hash == h)
-            return int(i);
-    return -1;
+    return g_cache.find(h);
 }
 } // namespace
 
@@ -699,7 +651,7 @@ int shadow_cache_lookup(const xr_vector<light*>& batch)
     // режим 3 (сверка картинки парой кадров): кэш заполняется всегда, но берётся только в кадре Б пары (вариант 1)
     if (ps_ng_shadow_cache == 3 && RImplementation.step_variant() != 1)
         return -1;
-    g_cache[i].last_used = RHost().Frame().dwFrame;
+    g_cache.touch(i, RHost().Frame().dwFrame);
     ++g_cs.hits;
     g_cs.lamps_hit += u32(batch.size());
     return i;
@@ -718,11 +670,7 @@ bool shadow_cache_capture_wanted(const xr_vector<light*>& batch)
         g_cache_prev[batch.front()->vis.smap_ID] = h;
         return RImplementation.step_variant() == 0;
     }
-    const u32 id = batch.front()->vis.smap_ID;
-    const auto it = g_cache_prev.find(id);
-    const bool still = it != g_cache_prev.end() && it->second == h;
-    g_cache_prev[id] = h;
-    return still;
+    return ::xray::render::ng_shadow_cache::still_since_last(g_cache_prev, u32(batch.front()->vis.smap_ID), h);
 }
 
 void shadow_cache_store(const xr_vector<light*>& batch)
@@ -730,19 +678,9 @@ void shadow_cache_store(const xr_vector<light*>& batch)
     if (ps_ng_shadow_cache < 2 || batch.empty())
         return;
     const u64 h = batch_hash(batch);
-    u32 slot = 0;
-    for (u32 i = 0; i < kCacheSlots; ++i)
-    {
-        if (!g_cache[i].valid)
-        {
-            slot = i;
-            break;
-        }
-        if (g_cache[i].last_used < g_cache[slot].last_used)
-            slot = i;
-    }
+    const u32 slot = g_cache.victim();
     RImplementation.smap_lamp_cache_copy(true, slot);
-    g_cache[slot] = {h, RHost().Frame().dwFrame, true};
+    g_cache.put(slot, h, RHost().Frame().dwFrame);
     ++g_cs.captures;
 }
 
@@ -762,8 +700,7 @@ void shadow_cache_stats_frame()
 
 void stress_release()
 {
-    for (CacheEntry& e : g_cache) // net1397: кэш карт теней - смена уровня/окружения
-        e.valid = false;
+    g_cache.clear(); // net1397: кэш карт теней - смена уровня/окружения
     g_cache_prev.clear();
     for (auto& l : g_stress)
     {

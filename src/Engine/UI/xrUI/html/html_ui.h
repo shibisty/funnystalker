@@ -99,6 +99,15 @@ XRUI_API bool HandleEscape();
 XRUI_API bool HandleGameAction(pcstr action);
 // Открыт ли документ (путь, как в ToggleDocument).
 XRUI_API bool IsDocumentOpen(pcstr path);
+
+// net1438 (UI2b, doc/ui_split_plan.md): экраны - блюпринты из gamedata\ui\screens.ltx (screen/screen_blueprint.h).
+// Игра открывает экран по имени; какой документ за ним стоит, знает только описание. Описания читаются при первом
+// обращении и перечитываются по ui_reload. Экрана с таким именем нет - отказ и одна строка в лог на имя.
+XRUI_API bool OpenScreen(pcstr name);   // открыть, если ещё не открыт; true - открыт после вызова
+XRUI_API void CloseScreen(pcstr name);  // закрыть, если открыт
+XRUI_API bool IsScreenOpen(pcstr name);
+XRUI_API void ReloadScreens();          // перечитать описания
+XRUI_API void LogScreens();             // консоль ui_screens: перечень экранов и что из них открыто
 // net971: рендер рисует новый интерфейс (DG) и он поднят - иначе меню и окна - старые
 XRUI_API bool CanRender();
 

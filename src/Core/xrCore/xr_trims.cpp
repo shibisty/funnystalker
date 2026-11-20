@@ -20,10 +20,12 @@ pstr _TrimLeft(pstr str, char whatToTrim /*= ' '*/)
 
 pstr _TrimRight(pstr str, char whatToTrim /*= ' '*/)
 {
+    // net1435: было - счёт начинался с завершающего нуля и ноль писался в СЛЕДУЮЩИЙ байт: от строки из одних пробелов
+    // оставался пробел, у пустой строки портился байт за её концом (test_core_strings.cpp)
     pstr p = str + xr_strlen(str);
-    while ((p != str) && (u8(*p) <= u8(whatToTrim)))
+    while ((p != str) && (u8(*(p - 1)) <= u8(whatToTrim)))
         p--;
-    *(++p) = 0;
+    *p = 0;
     return str;
 }
 

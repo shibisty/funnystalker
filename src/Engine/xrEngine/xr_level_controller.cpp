@@ -666,7 +666,8 @@ game_action* ActionNameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context /*= EKeyContext::Undefined*/)
 {
-    if (action_id >= kNOTBINDED)
+    // net1435: таблица привязок - kLASTACTION элементов; было ">= kNOTBINDED" - номер kLASTACTION читал за её концом
+    if (action_id >= kLASTACTION)
         return false;
 
     key_binding* binding = &g_key_bindings[action_id];
@@ -681,7 +682,8 @@ bool IsBinded(EGameActions action_id, int dik, EKeyContext context /*= EKeyConte
 
 int GetActionDik(EGameActions action_id, int idx)
 {
-    if (action_id >= kNOTBINDED)
+    // net1435: таблица привязок - kLASTACTION элементов; было ">= kNOTBINDED" - номер kLASTACTION читал за её концом
+    if (action_id >= kLASTACTION)
         return SDL_SCANCODE_UNKNOWN;
 
     key_binding* binding = &g_key_bindings[action_id];
@@ -797,6 +799,8 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
 
 ENGINE_API pcstr GetActionBinding(EGameActions action)
 {
+    if (u32(action) >= u32(kLASTACTION)) // net1440: номер приходит из текста (метка действия в строке шрифта)
+        return "";
     auto& binding = g_action_bindings[action];
 
     switch (pInput->GetCurrentInputType())

@@ -40,7 +40,9 @@ public:
     // Пауза перед респавном: камера смерти отыгрывает несколько секунд.
     static constexpr u32 s_respawn_delay_ms = 5000;
 
-    CSE_Abstract* spawn_player_actor(ClientID id_who, bool at_start);
+    // net1431: entering - игрок входит в мир (подключение), а не возрождается после смерти: только тогда его
+    // место и вещи берутся из профиля игрока
+    CSE_Abstract* spawn_player_actor(ClientID id_who, bool at_start, bool entering = true);
 
     // net1414: уровень без симуляции (server(<уровень>/single) без /alife). Актёра хоста обычно поднимает
     // A-Life из all.spawn; без него на уровне не было никого - ни тела, ни камеры. Хост получает актёра

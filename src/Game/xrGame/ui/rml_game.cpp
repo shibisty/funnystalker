@@ -561,7 +561,7 @@ struct ShownBox
 };
 xr_vector<ShownBox> g_boxes;
 u32 g_box_seq = 0;
-constexpr pcstr MSGBOX_DOC = "dialogs/message_box.rml";
+constexpr pcstr MSGBOX_SCREEN = "message_box"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 
 pcstr style_name(CUIMessageBox::E_MESSAGEBOX_STYLE s)
 {
@@ -675,7 +675,7 @@ bool msgbox_action(pcstr action, pcstr args)
 }
 
 // ------------------------------------------------------------------ hud (net975, U5.3)
-constexpr pcstr HUD_DOC = "hud/hud.rml";
+constexpr pcstr HUD_SCREEN = "hud"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 
 // значок по имени текстуры интерфейса (описания ui\textures_descr): файл и прямоугольник для <img src rect>
 void ui_texture(Json& j, pcstr key_src, pcstr key_rect, pcstr name)
@@ -1023,7 +1023,7 @@ pcstr build_hud()
 }
 
 // ------------------------------------------------------------------ pda (net977, U5.4)
-constexpr pcstr PDA_DOC = "pda/pda.rml";
+constexpr pcstr PDA_SCREEN = "pda"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 bool g_pda_shown = false;     // новый ПДА открыт (модель собирается только тогда)
 
 xr_string game_time_text(ALife::_TIME_ID t)
@@ -1180,7 +1180,7 @@ pcstr build_pda()
 }
 
 // ------------------------------------------------------------------ talk (net978, U5.5)
-constexpr pcstr TALK_DOC = "talk/talk.rml";
+constexpr pcstr TALK_SCREEN = "talk"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 CUITalkDialogWnd* g_talk = nullptr;
 
 Json g_talk_json;
@@ -1268,7 +1268,7 @@ bool talk_action(pcstr action, pcstr args)
 // ------------------------------------------------------------------ trade (net980, U5.6 ч. 2)
 // Торговля и обыск. Снимок списков собирается в кадре игры (game_frame) - списки старого окна меняет только поток
 // игры; модель отдаёт готовую строку.
-constexpr pcstr TRADE_DOC = "trade/trade.rml";
+constexpr pcstr TRADE_SCREEN = "trade"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 CUIActorMenu* g_trade = nullptr;
 std::string g_trade_cache = "{\"present\":false}";
 bool g_trade_first = true;
@@ -1358,7 +1358,7 @@ pcstr build_trade() { return g_trade_cache.c_str(); }
 
 // ------------------------------------------------------------------ upgrade (net982, U5.7)
 // Апгрейд у механика: снимок в кадре игры не чаще 2 раз в секунду (проверки ячеек - скрипты Lua) и сразу после действия.
-constexpr pcstr UPGRADE_DOC = "upgrade/upgrade.rml";
+constexpr pcstr UPGRADE_SCREEN = "upgrade"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 std::string g_upgrade_cache = "{\"present\":false}";
 u32 g_upgrade_next = 0;
 
@@ -1681,9 +1681,10 @@ bool pda_action(pcstr action, pcstr args)
 
 void msgbox_sync_document()
 {
-    const bool open = xray::ui::IsDocumentOpen(MSGBOX_DOC);
-    if (!g_boxes.empty() != open)
-        xray::ui::ToggleDocument(MSGBOX_DOC);
+    if (g_boxes.empty())
+        xray::ui::CloseScreen(MSGBOX_SCREEN);
+    else
+        xray::ui::OpenScreen(MSGBOX_SCREEN);
     xray::ui::TouchGameModel("msgbox");
 }
 } // namespace
@@ -1694,17 +1695,15 @@ bool menu_enabled() { return g_ui_rml_menu != 0 && xray::ui::CanRender(); }
 
 void menu_open()
 {
-    if (!xray::ui::IsDocumentOpen("menu/main.rml"))
-        xray::ui::ToggleDocument("menu/main.rml");
+    xray::ui::OpenScreen("menu_main"); // net1438
     xray::ui::TouchGameModel("menu");
 }
 
 void menu_close()
 {
     // net973: только документы меню - окно сообщения (если показано) остаётся
-    for (pcstr doc : {"menu/options.rml", "menu/saves.rml", "menu/main.rml"}) // net1001: и сохранения
-        if (xray::ui::IsDocumentOpen(doc))
-            xray::ui::ToggleDocument(doc);
+    for (pcstr screen : {"menu_options", "menu_saves", "menu_main"}) // net1001: и сохранения
+        xray::ui::CloseScreen(screen);
 }
 
 // ------------------------------------------------------------------ target (net988)
@@ -1736,16 +1735,20 @@ bool hud_enabled() { return g_ui_rml_hud != 0 && xray::ui::CanRender(); }
 void hud_frame()
 {
     const bool want = hud_enabled() && g_pGameLevel && actor();
-    if (want != xray::ui::IsDocumentOpen(HUD_DOC))
-        xray::ui::ToggleDocument(HUD_DOC);
+    if (want != xray::ui::IsScreenOpen(HUD_SCREEN))
+    {
+        if (want)
+            xray::ui::OpenScreen(HUD_SCREEN);
+        else
+            xray::ui::CloseScreen(HUD_SCREEN);
+    }
     if (want)
         xray::ui::TouchGameModel("hud"); // каждый кадр: патроны, здоровье - без задержки опроса 10 Гц
 }
 
 void hud_close()
 {
-    if (xray::ui::IsDocumentOpen(HUD_DOC))
-        xray::ui::ToggleDocument(HUD_DOC);
+    xray::ui::CloseScreen(HUD_SCREEN);
     g_news.clear();
 }
 
@@ -1773,16 +1776,14 @@ void pda_show()
     g_pda_shown = true;
     map_snapshot(); // net985: карта - до открытия документа (поток игры: CUIPdaWnd::Show)
     g_map_next = Device.dwTimeGlobal + 200;
-    if (!xray::ui::IsDocumentOpen(PDA_DOC))
-        xray::ui::ToggleDocument(PDA_DOC);
+    xray::ui::OpenScreen(PDA_SCREEN);
     xray::ui::TouchGameModel("pda");
 }
 
 void pda_hide()
 {
     g_pda_shown = false;
-    if (xray::ui::IsDocumentOpen(PDA_DOC))
-        xray::ui::ToggleDocument(PDA_DOC);
+    xray::ui::CloseScreen(PDA_SCREEN);
     xray::ui::TouchGameModel("pda");
 }
 
@@ -2061,8 +2062,7 @@ bool talk_enabled() { return g_ui_rml_talk != 0 && xray::ui::CanRender(); }
 void talk_show(CUITalkDialogWnd* wnd)
 {
     g_talk = wnd;
-    if (!xray::ui::IsDocumentOpen(TALK_DOC))
-        xray::ui::ToggleDocument(TALK_DOC);
+    xray::ui::OpenScreen(TALK_SCREEN);
     xray::ui::TouchGameModel("talk");
 }
 
@@ -2071,8 +2071,7 @@ void talk_hide(CUITalkDialogWnd* wnd)
     if (g_talk != wnd)
         return;
     g_talk = nullptr;
-    if (xray::ui::IsDocumentOpen(TALK_DOC))
-        xray::ui::ToggleDocument(TALK_DOC);
+    xray::ui::CloseScreen(TALK_SCREEN);
     xray::ui::TouchGameModel("talk");
 }
 
@@ -2090,9 +2089,7 @@ void trade_show(CUIActorMenu* menu)
         upgrade_snapshot(true);
     else
         trade_snapshot();
-    const pcstr doc = upgrade ? UPGRADE_DOC : TRADE_DOC;
-    if (!xray::ui::IsDocumentOpen(doc))
-        xray::ui::ToggleDocument(doc);
+    xray::ui::OpenScreen(upgrade ? UPGRADE_SCREEN : TRADE_SCREEN);
 }
 
 void trade_hide(CUIActorMenu* menu)
@@ -2102,16 +2099,15 @@ void trade_hide(CUIActorMenu* menu)
     g_trade = nullptr;
     g_trade_cache = "{\"present\":false}";
     g_upgrade_cache = "{\"present\":false}";
-    for (pcstr doc : {TRADE_DOC, UPGRADE_DOC})
-        if (xray::ui::IsDocumentOpen(doc))
-            xray::ui::ToggleDocument(doc);
+    for (pcstr screen : {TRADE_SCREEN, UPGRADE_SCREEN})
+        xray::ui::CloseScreen(screen);
 }
 
 // ------------------------------------------------------------------ loading (net983)
 int g_ui_rml_loading = 1;
 namespace
 {
-constexpr pcstr LOADING_DOC = "loading/loading.rml";
+constexpr pcstr LOADING_SCREEN = "loading"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 struct LoadingState
 {
     float progress{};
@@ -2180,7 +2176,7 @@ bool loading_draw()
 {
     if (!g_ui_rml_loading || !xray::ui::CanRender())
         return false;
-    if (!xray::ui::IsDocumentOpen(LOADING_DOC) && !xray::ui::ToggleDocument(LOADING_DOC))
+    if (!xray::ui::OpenScreen(LOADING_SCREEN))
         return false;
     xray::ui::TouchGameModel("loading");
     xray::ui::Frame(int(Device.dwWidth), int(Device.dwHeight));
@@ -2189,30 +2185,27 @@ bool loading_draw()
 
 void loading_hide()
 {
-    if (xray::ui::IsDocumentOpen(LOADING_DOC))
-        xray::ui::ToggleDocument(LOADING_DOC);
+    xray::ui::CloseScreen(LOADING_SCREEN);
     g_loading = LoadingState{};
     loading_rebuild();
 }
 
 // ------------------------------------------------------------------ inventory (net979)
 int g_ui_rml_inventory = 1;
-constexpr pcstr INVENTORY_DOC = "inventory/inventory.rml";
+constexpr pcstr INVENTORY_SCREEN = "inventory"; // net1438: экран по имени, документ - в gamedata\ui\screens.ltx
 
 bool inventory_enabled() { return g_ui_rml_inventory != 0 && xray::ui::CanRender(); }
 
 void inventory_show()
 {
-    if (!xray::ui::IsDocumentOpen(INVENTORY_DOC))
-        xray::ui::ToggleDocument(INVENTORY_DOC);
+    xray::ui::OpenScreen(INVENTORY_SCREEN);
     xray::ui::TouchGameModel("inventory");
     xray::ui::TouchGameModel("actor");
 }
 
 void inventory_hide()
 {
-    if (xray::ui::IsDocumentOpen(INVENTORY_DOC))
-        xray::ui::ToggleDocument(INVENTORY_DOC);
+    xray::ui::CloseScreen(INVENTORY_SCREEN);
 }
 
 // ------------------------------------------------------------------ msgbox (net973)

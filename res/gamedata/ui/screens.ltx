@@ -1,0 +1,108 @@
+; net1437 (UI2a, doc/ui_split_plan.md): блюпринты экранов интерфейса.
+;
+; Секция с ключом document - экран; секция без него - заготовка, от которой наследуют ([inventory]:kind_game).
+;   document - документ RmlUi, путь от gamedata\ui
+;   models   - модели показа, которые документ вправе читать (ui.game.model)
+;   actions  - пространства намерений, которые документ вправе слать (ui.game.act "пространство.действие")
+;   layer    - hud | game | dialog | menu | loading: что поверх чего
+;   input    - cursor (курсор и клавиши у документа) | passive (ввод не берёт)
+;   title    - пояснение для SDK и журнала
+; Новый экран - секция здесь, документ и его JS; C++ не трогается.
+
+[kind_hud]
+layer = hud
+input = passive
+
+[kind_game]
+layer = game
+input = cursor
+
+[kind_dialog]
+layer = dialog
+input = cursor
+
+[kind_menu]
+layer = menu
+input = cursor
+
+[kind_loading]
+layer = loading
+input = passive
+
+[hud]:kind_hud
+document = hud/hud.rml
+models   = hud, minimap, statics
+title    = "HUD: состояние, мини-карта, прицел, сообщения"
+
+[loading]:kind_loading
+document = loading/loading.rml
+models   = loading
+title    = "экран загрузки уровня"
+
+[message_box]:kind_dialog
+document = dialogs/message_box.rml
+models   = msgbox
+actions  = msgbox
+title    = "окно сообщения"
+
+[inventory]:kind_game
+document = inventory/inventory.rml
+models   = actor, inventory
+actions  = inventory
+title    = "инвентарь"
+
+[pda]:kind_game
+document = pda/pda.rml
+models   = pda, map
+actions  = pda
+title    = "ПДА"
+
+[talk]:kind_game
+document = talk/talk.rml
+models   = talk
+actions  = talk
+title    = "разговор"
+
+[trade]:kind_game
+document = trade/trade.rml
+models   = trade
+actions  = trade
+title    = "торговля, обыск, ящик"
+
+[upgrade]:kind_game
+document = upgrade/upgrade.rml
+models   = upgrade
+actions  = upgrade
+title    = "ремонт и апгрейд"
+
+[sleep]:kind_game
+document = sleep/sleep.rml
+models   = sleep
+actions  = lua
+title    = "сон (окно Lua с портом на JS)"
+
+[numpad]:kind_game
+document = numpad/numpad.rml
+actions  = lua
+title    = "кодовый замок (окно Lua с портом на JS)"
+
+[menu_main]:kind_menu
+document = menu/main.rml
+models   = menu
+title    = "главное меню"
+
+[menu_options]:kind_menu
+document = menu/options.rml
+models   = keybinds
+actions  = keybinds
+title    = "настройки"
+
+[menu_saves]:kind_menu
+document = menu/saves.rml
+models   = saves
+actions  = saves
+title    = "сохранения"
+
+[test]:kind_menu
+document = test/test.rml
+title    = "проверочный документ (консоль: ui_test)"

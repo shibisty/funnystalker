@@ -62,6 +62,10 @@ CCameraManager::~CCameraManager()
     for (auto it = m_EffectorsCam.begin(); it != m_EffectorsCam.end(); ++it)
         xr_delete(*it);
 
+    // net1435: было - добавленные, но ещё не принятые эффекторы не удалялись (утечка)
+    for (auto it = m_EffectorsCam_added_deffered.begin(); it != m_EffectorsCam_added_deffered.end(); ++it)
+        xr_delete(*it);
+
     for (auto it = m_EffectorsPP.begin(); it != m_EffectorsPP.end(); ++it)
         xr_delete(*it);
 }
@@ -84,7 +88,11 @@ CEffectorCam* CCameraManager::AddCamEffector(CEffectorCam* ef)
 
 void CCameraManager::UpdateDeffered()
 {
-    for (auto& effector : m_EffectorsCam_added_deffered)
+    // net1435: список ожидающих сначала забирается целиком - RemoveCamEffector теперь чистит и его (см. ниже)
+    EffectorCamVec added;
+    added.swap(m_EffectorsCam_added_deffered);
+
+    for (auto& effector : added)
     {
         RemoveCamEffector(effector->eType);
 
@@ -93,12 +101,23 @@ void CCameraManager::UpdateDeffered()
         else
             m_EffectorsCam.push_back(effector);
     }
-
-    m_EffectorsCam_added_deffered.clear();
 }
 
 void CCameraManager::RemoveCamEffector(ECamEffectorType type)
 {
+    // net1435: было - просматривался только список действующих. Эффектор, добавленный и снятый до обновления
+    // камеры, оставался среди ожидающих и включался на следующем обновлении (test_engine_runtime.cpp).
+    for (auto it = m_EffectorsCam_added_deffered.begin(); it != m_EffectorsCam_added_deffered.end();)
+    {
+        if ((*it)->eType == type)
+        {
+            OnEffectorReleased(*it);
+            it = m_EffectorsCam_added_deffered.erase(it);
+        }
+        else
+            ++it;
+    }
+
     for (auto it = m_EffectorsCam.begin(); it != m_EffectorsCam.end(); ++it)
         if ((*it)->eType == type)
         {
