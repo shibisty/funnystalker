@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1024" viewBox="0 0 1680 1024" font-family="Inter, Segoe UI, sans-serif">
 <style>.bg{fill:#12151a}.row{fill:#191d24}.lay{fill:#7f8a99;font-size:13px;font-weight:600;letter-spacing:.04em}.box{fill:#232a34;stroke:#39424f;stroke-width:1}.hot{fill:#2b2436;stroke:#6d5591}.nm{fill:#e6e9ee;font-size:13px;font-weight:600}.fc{fill:#8b94a3;font-size:11px}.ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.note{fill:#8b94a3;font-size:12px}.ok{fill:#5fb37a;font-size:12px;font-weight:600}.warn{fill:#c98a3e;font-size:12px;font-weight:600}.same{stroke:#6d5591;stroke-width:2;fill:none}</style>
 <rect class="bg" x="0" y="0" width="1680" height="1024"/>
-<text class="ttl" x="28" y="44">Слои сборки: 22 проектов, 3855 файлов</text>
+<text class="ttl" x="28" y="44">Слои сборки: 24 проектов, 3954 файлов</text>
 <text class="ok" x="28" y="64">Восходящих зависимостей нет</text>
 <rect class="row" x="146" y="64" width="1506" height="120" rx="7"/>
 <text class="lay" x="28" y="128">инструменты</text>
@@ -21,24 +21,24 @@
 <text class="lay" x="28" y="814">платформа</text>
 <rect class="row" x="146" y="848" width="1506" height="64" rx="7"/>
 <text class="lay" x="28" y="884">внешние</text>
-<rect class="box" x="160" y="74" width="535" height="44" rx="5"/>
-<text class="nm" x="169" y="93">Tools/xrAssets</text>
-<text class="fc" x="169" y="108">33</text>
-<rect class="box" x="707" y="74" width="485" height="44" rx="5"/>
-<text class="nm" x="716" y="93">Tests/xrTests</text>
-<text class="fc" x="716" y="108">30</text>
-<rect class="box" x="1204" y="74" width="96" height="44" rx="5"/>
-<text class="nm" x="1213" y="93">xrCompress</text>
-<text class="fc" x="1213" y="108">5</text>
-<rect class="box" x="1312" y="74" width="96" height="44" rx="5"/>
-<text class="nm" x="1321" y="93">Apps/xrSdk</text>
-<text class="fc" x="1321" y="108">4</text>
-<rect class="box" x="1420" y="74" width="96" height="44" rx="5"/>
-<text class="nm" x="1429" y="93">Tools</text>
-<text class="fc" x="1429" y="108">1</text>
-<rect class="box" x="1528" y="74" width="96" height="44" rx="5"/>
-<text class="nm" x="1537" y="93">xrAssetsBuild</text>
-<text class="fc" x="1537" y="108">1</text>
+<rect class="box" x="160" y="74" width="671" height="44" rx="5"/>
+<text class="nm" x="169" y="93">Tests/xrTests</text>
+<text class="fc" x="169" y="108">60</text>
+<rect class="box" x="843" y="74" width="364" height="44" rx="5"/>
+<text class="nm" x="852" y="93">Tools/xrAssets</text>
+<text class="fc" x="852" y="108">33</text>
+<rect class="box" x="1219" y="74" width="96" height="44" rx="5"/>
+<text class="nm" x="1228" y="93">xrCompress</text>
+<text class="fc" x="1228" y="108">5</text>
+<rect class="box" x="1327" y="74" width="96" height="44" rx="5"/>
+<text class="nm" x="1336" y="93">Apps/xrSdk</text>
+<text class="fc" x="1336" y="108">4</text>
+<rect class="box" x="1435" y="74" width="96" height="44" rx="5"/>
+<text class="nm" x="1444" y="93">Tools</text>
+<text class="fc" x="1444" y="108">1</text>
+<rect class="box" x="1543" y="74" width="96" height="44" rx="5"/>
+<text class="nm" x="1552" y="93">xrAssetsBuild</text>
+<text class="fc" x="1552" y="108">1</text>
 <rect class="box" x="160" y="130" width="96" height="44" rx="5"/>
 <text class="nm" x="169" y="149">xrLC_Light</text>
 <text class="fc" x="169" y="164">1</text>
@@ -56,16 +56,16 @@
 <text class="fc" x="1380" y="290">3</text>
 <rect class="box hot" x="160" y="326" width="1480" height="44" rx="5"/>
 <text class="nm" x="169" y="345">Game/xrGame</text>
-<text class="fc" x="169" y="360">2326</text>
+<text class="fc" x="169" y="360">2377</text>
 <rect class="box" x="160" y="396" width="1480" height="44" rx="5"/>
 <text class="nm" x="169" y="415">Game/xrAICore</text>
-<text class="fc" x="169" y="430">96</text>
-<rect class="box" x="160" y="466" width="832" height="44" rx="5"/>
+<text class="fc" x="169" y="430">97</text>
+<rect class="box" x="160" y="466" width="830" height="44" rx="5"/>
 <text class="nm" x="169" y="485">Engine/Render/xrRender</text>
 <text class="fc" x="169" y="500">435</text>
-<rect class="box" x="1004" y="466" width="228" height="44" rx="5"/>
-<text class="nm" x="1013" y="485">Engine/UI/xrUI</text>
-<text class="fc" x="1013" y="500">124</text>
+<rect class="box" x="1002" y="466" width="230" height="44" rx="5"/>
+<text class="nm" x="1011" y="485">Engine/UI/xrUI</text>
+<text class="fc" x="1011" y="500">125</text>
 <rect class="box" x="1244" y="466" width="197" height="44" rx="5"/>
 <text class="nm" x="1253" y="485">Engine/Physics/xrPhysics</text>
 <text class="fc" x="1253" y="500">108</text>
@@ -83,7 +83,7 @@
 <text class="fc" x="169" y="752">67</text>
 <rect class="box" x="160" y="788" width="1480" height="44" rx="5"/>
 <text class="nm" x="169" y="807">Core/xrCore</text>
-<text class="fc" x="169" y="822">305</text>
+<text class="fc" x="169" y="822">306</text>
 <rect class="box" x="160" y="858" width="96" height="44" rx="5"/>
 <text class="nm" x="169" y="877">Externals</text>
 <text class="fc" x="169" y="892">0</text>

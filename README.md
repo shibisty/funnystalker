@@ -10,11 +10,23 @@ the project has followed its own path and is no longer a fork of OpenXRay in
 the usual sense: the runtime architecture, networking, build and several
 subsystems have been rewritten around a single goal.
 
-Documentation (`doc/`) and commit history are in Russian.
+Documentation: [`doc/en`](doc/en/README.md) (English, main),
+[`doc/ru`](doc/ru/README.md), [`doc/ua`](doc/ua/README.md); the detailed working
+plans and the change log in `doc/` are in Russian. Commit messages are in
+English.
 
 This is a hobby project and is not affiliated with GSC Game World. Mods and
 builds based on it must follow the GSC [EULA](https://www.gsc-game.com/eula/)
 and [fan content guidelines](https://www.gsc-game.com/guidelines/).
+
+## Related projects
+
+* **Game resource viewer** – [Game Model Viewer](https://chromewebstore.google.com/detail/game-model-viewer/fekpkhcdiimdfjhiamaadhpmfiikknof?authuser=0&hl=en) (Chrome extension)
+* **Game save viewer** – [shibisty/ext-gs](https://github.com/shibisty/ext-gs)
+* **Render museum** – [shibisty/blender-xray](https://github.com/shibisty/blender-xray)
+* **X-Ray 1.0 development history** – [shibisty/xray-vss-archive](https://github.com/shibisty/xray-vss-archive)
+
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
 
 ## Goal
 
@@ -90,7 +102,7 @@ xrEngine            IRender, frame phases rp_*/cb_* with GPU timings
   → xrRender, xrRender_R2   level loading, sectors/HOM, dsgraph, shaders per pipeline
   → xrRenderDX11      CBackend, StateManager, rhi::* types (Diligent objects in DG)
   → xrRenderPC_DG     PSO/SRB cache, indirect draws, compute passes, bindless tables
-  → Diligent Engine   D3D12 (default) | D3D11 (fallback) | Vulkan, WebGPU (planned)
+  → Diligent Engine   D3D12 (default) | Vulkan (V4 in progress) | D3D11 (fallback, to be dropped) | WebGPU (planned)
 ```
 
 * **One render module, two pipelines.** "Classic" reproduces the R4 image
@@ -114,87 +126,94 @@ xrEngine            IRender, frame phases rp_*/cb_* with GPU timings
 |---|---|
 | `xrCore` | memory, strings, file system, `xrJobs` – the frame graph with stages and dependencies |
 | `xrEngine` | device, frame, console, level, input; render contracts in `Include/` |
-| `Layers/` | renderers: **DG** (one module: the "classic" pipeline = R4 image, `-r4`; the "new" pipeline, `-rdg`), GL, null (server); switching on a loaded level (`doc/renderer-hot-switch.md`). DG runs on Diligent Engine – D3D12 by default, D3D11 as a fallback – with GPU culling and bindless materials for level geometry; the "new" pipeline has its own shader set `gamedata/shaders/dg`: G-buffer with linear depth, TAA, DLSS-SR/DLAA, GTAO, AgX and histogram exposure, PBR-lite (GGX, metal), SSR, water with absorption and caustics, 4 cached sun cascades and contact shadows, Hillaire atmosphere, volumetric clouds, volumetric fog and epipolar light shafts, irradiance probes and SSGI (`doc/dg_plan.md`) |
+| `Engine/Render` | renderers: **DG** (one module: the "classic" pipeline = R4 image, `-r4`; the "new" pipeline, `-rdg`), GL, null (server); switching on a loaded level (`doc/renderer-hot-switch.md`). DG runs on Diligent Engine – D3D12 by default, Vulkan (V4 in progress), D3D11 as a fallback – with GPU culling and bindless materials for level geometry; the "new" pipeline has its own shader set `gamedata/shaders/dg`: G-buffer with linear depth, TAA, DLSS-SR/DLAA, GTAO, AgX and histogram exposure, PBR-lite (GGX, metal), SSR, water with absorption and caustics, 4 cached sun cascades and contact shadows, Hillaire atmosphere, volumetric clouds, volumetric fog and epipolar light shafts, irradiance probes and SSGI (`doc/dg_plan.md`) |
+| `Engine/Render/xrRenderNG` | NG, the next-generation renderer prototype (`-rng`, net1199+): clustered point and spot lights, static-layer shadow cache for lamps; reference – the Godot fork for Mariner and Spartan Engine (`doc/ng_plan.md`) |
+| `Engine/xrCompute` | computations in several paths (CPU jobs, GPU compute) behind one interface; first consumer – Priority-Flood for puddles (`doc/libs_plan.md` §3b) |
 | `xrNetServer` | transport on GameNetworkingSockets (reliable and unreliable channels), protocol client and server |
-| `xrGame` | the game: A-Life, AI, actor, inventory, UI; `mp/` – the multiplayer model |
+| `xrGame` | the game: A-Life, AI, actor, inventory, UI; `mp/` – the multiplayer model; mechanisms are built as `xrGameplay.dll`, and items, zones and monsters are assembled from blueprints (`doc/game_plan.md`) |
 | `xrSound` | sound: miniaudio with a custom mixer (OpenAL removed, net626); without a device – null (server, sends world sound to clients); `.ogg`, `.wav`, `.flac`, `.mp3`, output up to 7.1; listener environment from geometry – reverb, echo, occlusion, deafening (`doc/sound_plan.md`, `doc/modding_sound.md`) |
 | `xrPhysics` | physics on Jolt only (ODE removed from the project, net744): items, joints, ragdolls and knockdowns, vehicles, destruction; actor and NPCs use `CharacterVirtual` with Source-style rules (steps, ground snapping, ladders) (`doc/physics_plan.md`, `doc/modding_physics.md`) |
 | `xrEngine/animation` | skeleton and pose without a GPU, ozz-animation (inside xrEngine since net1168) |
 | `xrEngine/world` | the world without a renderer: weather and conditions at a point, indoor/outdoor, wind – identical on server and clients (`doc/world_plan.md`) |
-| `xrUI` | the whole interface module (xrUICore renamed, net1169): windows and widgets, plus the new RmlUi + QuickJS-ng + FreeType presentation (`doc/ui_plan.md`) |
+| `xrUI` | the whole interface module (xrUICore renamed, net1169): windows and widgets, plus the new RmlUi + QuickJS-ng + FreeType presentation (`doc/ui_plan.md`); screens are described by blueprints in `gamedata/ui/screens.ltx` (`doc/ui_split_plan.md`) |
 | `xrCore/cdb`, `xrCore/net`, `xrCore/resources`, `xrEngine/{script,particles,materials}`, `xrGame/entities`, `xrAICore` | collision, network transport and protocol, resource queue, Lua (LuaJIT + luabind), particles, materials, server objects, navigation — folded into xrCore / xrEngine / xrGame by the framework plan (`doc/framework_plan.md`, net1166–1169) |
 | `xrServer` | the server as a console application (net1172): same engine and game as `xrEngine.exe -headless`, no window, null renderer, log to stdout, console commands from stdin, Ctrl+C quits; built on the embedding API `xrEngine/embed` (`doc/framework_plan.md` §3.5–3.6) |
 | `xrFrame` | a frame on demand from the console, no screen (net1173): hidden window, DG renderer, `--level --pos --hpb --fov --frames --out`, `--software` for a machine without a GPU (WARP); `--npc/--visual/--anim` put a game object or a raw `.ogf` with an animation in front of the camera (net1174/1176); `--serve` keeps the level loaded and renders further frames from `frame ...` lines on stdin (net1177); like Godot `--headless` + a screenshot |
 | `xrSdk`, `sdk-python/`, `editors/` | SDK: the engine inside a PyQt6 window (`sdk-python`, `xrSdk.dll` via ctypes) – object selection and moving, spawning, weather, time, capture; weather editor |
-| `xrTests` | unit tests (doctest): protocol, PDA, intent rules, roles, strings, diagnostics, physics, sound formats |
+| `xrTests` | unit tests (doctest), bottom-up by layer: core, engine, AI, game outside `mp/`, protocol, PDA, intent rules, physics, sound formats, render math, UI blueprints (`doc/test_plan.md`) |
 
 ## Status
 
-As of October 16, 2026 (changes up to net896; summary in
-[`doc/status-2026-10-16.md`](doc/status-2026-10-16.md)):
+As of December 10, 2026 (log up to net1443, November 20). The full checkpoint –
+current focus, every area's done / in progress / next, unverified steps – is
+[`doc/en/TODO.md`](doc/en/TODO.md).
 
-* **World and networking.** A `-headless` server (null renderer, no window or
-  sound device) and a client on the same machine – tested on CoP and SoC;
-  co-op (`/listen`): vehicles, healing, sleep, doors. NPCs and monsters on the
-  client are puppets; combat, dialogue, trade, upgrades and the PDA go through
-  the server. The network layer refactoring (R0–R6) is complete.
-* **Physics** – Jolt only, on both server and client; ODE has been removed from
-  the project (plan P9). **Sound** – miniaudio with environmental acoustics.
-  **Interface** – the `xrUI` module (RmlUi + QuickJS) is built; moving the game
-  UI to it is next.
-* **Renderer** – the main current work. One DG module with the "classic" and
-  "new" pipelines, everything created and drawn through Diligent, D3D12 by
-  default. The "new" pipeline has stages 1–3 and 5 of `dg_plan.md` (G-buffer,
-  TAA/DLSS, GTAO, PBR-lite, physical sky and volumetric clouds, volumetric fog,
-  light shafts, probes, SSR/SSGI) and GPU particles. GPU-driven steps GD0–GD3
-  are done: Zaton went from 27–30 to 35–39 fps, CPU culling 5 → 1 ms and G-buffer
-  submission 5.6 → ~1 ms. GD4 (sun shadows culled on the GPU) is written and
-  awaits a test run.
-* **Debugging** – Debug/ASan builds, Crashpad + Sentry crash reports, a flight
-  recorder, lockdep, Tracy and TSan builds; third-party libraries are git
-  submodules.
+* **Now: interface split.** All game screens already run on RmlUi + QuickJS
+  (menu, HUD, PDA with map, dialogue, inventory, trade, mechanic, load/save).
+  Screens are now described by blueprints (`gamedata/ui/screens.ltx`): a
+  document reads only the game models and sends only the intents its blueprint
+  allows (UI0–UI2c, `stand_ui.bat` 17/17). Next: RmlUi on GL (UI2d), the fate of
+  the 114 old screen units (UI1), moving the remaining screens (UI3), then
+  removing the old windows ([`doc/en/ui.md`](doc/en/ui.md)).
+* **World and networking.** A `-headless` server (also as the console app
+  `xrServer`) and puppet clients; co-op (`/listen`); combat, dialogue, trade,
+  upgrades and the PDA go through the server. In progress: "player first" and
+  game layers – every player has a profile, weather and the world tick belong to
+  the world, the simulation must not wait for a player, mp maps become world
+  levels ([`doc/en/network.md`](doc/en/network.md), [`doc/en/world.md`](doc/en/world.md)).
+* **Game into blueprints.** Gameplay mechanisms live in `xrGameplay.dll`; items,
+  zones and monsters are assembled from blueprints (G0–G4, G5 partly)
+  ([`doc/en/game.md`](doc/en/game.md)).
+* **Renderer.** DG on Diligent: D3D12 by default, Vulkan renders the game (V3
+  done, V4–V6 next, then D3D11 is dropped). GPU-driven static geometry
+  (GD0–GD5), baked virtual geometry `level.vg` (VG0–VG5), far plane with tree
+  imposters and terrain beyond the level edge (FP1–FP6), parallax on all
+  materials; SDF GI (G1–G6) is written and awaits in-game checks. **NG**
+  (`-rng`), the next-generation prototype: clustered lights and a static shadow
+  cache for lamps (Jupiter `rp_lights` CPU 10 → 2.4 ms)
+  ([`doc/en/render.md`](doc/en/render.md)).
+* **Physics** – Jolt only (ODE removed); **sound** – miniaudio with acoustics
+  from geometry; **animation** – ozz. These areas are stable; destruction
+  (plan D) is at the census stage.
+* **Quality** – `xrTests` grows bottom-up through the module layers (19 test
+  packages in net1435), benches and `stand*.bat` runs, CI with gates; Debug/ASan
+  builds, Crashpad + Sentry, flight recorder, lockdep, Tracy, TSan
+  ([`doc/en/tools.md`](doc/en/tools.md)).
 
-Next – see [`doc/roadmap.md`](doc/roadmap.md) and
-[`doc/gpu_driven_plan.md`](doc/gpu_driven_plan.md): test GD4, two-pass Hi-Z
-occlusion, alpha-tested and progressive geometry on the GPU path, light-source
-shadows on the GPU (the frame is now bound by the GPU and by light-source
-shadows on the CPU), trees (GD5), then cluster LOD and page streaming (GD6) for
-large worlds; Vulkan and WebGPU backends after that. On the game side: the
-player as a context in world scripts (`actor_binder`), the locomotion
-blend-space, AI avoidance (`doc/ai_plan.md`). Known issue: on the ladder to the
-barge hatch (Zaton) the walls behind a sector portal disappear for a frame or
-two – postponed.
+Known issues: `FATAL: Too many lmap-textures` loading Jupiter, a DG leak on exit,
+walls behind a sector portal on the ladder to the Zaton barge hatch flicker for a
+frame.
 
 ## Documentation
 
-All documents are in Russian.
+Every area has one document with the same sections (summary, code map, done, in
+progress, planned, known issues, how to verify, detailed documents, notes for AI
+agents). English is the source; Russian and Ukrainian are translations.
 
-| File | About |
-|---|---|
-| [`doc/roadmap.md`](doc/roadmap.md) | roadmap and change log (`netNNN`): measurement, cause, fix |
-| [`doc/status-2026-10-16.md`](doc/status-2026-10-16.md) | summary as of 16.10: everything done so far, current architecture, what is left (previous – [`10-08`](doc/status-2026-10-08.md), [`10-01`](doc/status-2026-10-01.md), [`09-23`](doc/status-2026-09-23.md)) |
-| [`doc/architecture_plan.md`](doc/architecture_plan.md), [`doc/modules.md`](doc/modules.md) | layers and modules, one render module, Diligent and backends (A, H), error catching in threads (E), WASM (G) |
-| [`doc/gpu_driven_plan.md`](doc/gpu_driven_plan.md) | GPU-driven rendering: geometry pages, bindless materials, GPU culling (GD0–GD6), large worlds |
-| [`doc/dg_plan.md`](doc/dg_plan.md) | DG renderer: what is outdated, what to add, stage order, progress |
-| [`doc/render_pipelines.md`](doc/render_pipelines.md), [`doc/rhi_inventory.md`](doc/rhi_inventory.md) | "classic" vs "new" differences; inventory of direct D3D11 use (closed) |
-| [`doc/vegetation_plan.md`](doc/vegetation_plan.md) | trees, reeds and forests (plan V, not started) |
-| [`doc/render_plan.md`](doc/render_plan.md) | rendering: frame phases, asset pipeline (B3), move to Diligent (B4) |
-| [`doc/diligent_components.md`](doc/diligent_components.md) | what Diligent Core/FX/Samples offer and what to take |
-| [`doc/physics_plan.md`](doc/physics_plan.md), [`doc/modding_physics.md`](doc/modding_physics.md) | physics on Jolt: plan and tuning for mods |
-| [`doc/world_plan.md`](doc/world_plan.md) | world without a renderer: weather, light, wind, cloud field |
-| [`doc/fx_plan.md`](doc/fx_plan.md), [`doc/modding_fire.md`](doc/modding_fire.md) | effects and fire |
-| [`doc/assets_plan.md`](doc/assets_plan.md), [`doc/modding_assets.md`](doc/modding_assets.md) | asset pipeline (`xrAssets`, `*.b3`) |
-| [`doc/modding_sound.md`](doc/modding_sound.md) | sound for mods: environments, parameters, diagnostics |
-| [`doc/ai_plan.md`](doc/ai_plan.md) | AI: avoiding physics objects and bodies, crowd avoidance, shelter from rain |
-| [`doc/threads_plan.md`](doc/threads_plan.md), [`doc/ui_plan.md`](doc/ui_plan.md), [`doc/xrgame_layout.md`](doc/xrgame_layout.md) | threads, interface, `xrGame` layout by domain |
-| [`doc/console_commands.md`](doc/console_commands.md), [`doc/launch_params.md`](doc/launch_params.md) | console commands and launch parameters |
-| [`sdk-python/README.md`](sdk-python/README.md) | the PyQt6 SDK: installation, launch, tools |
-| [`doc/refactor_mp.md`](doc/refactor_mp.md) | the multiplayer model and its refactoring (R0–R7) |
-| [`doc/step3-network-plan.md`](doc/step3-network-plan.md) | networking: transport, channels, clocks |
-| [`doc/sound_plan.md`](doc/sound_plan.md) | sound: backends, formats, acoustics (S0–S7) |
-| [`doc/renderer-hot-switch.md`](doc/renderer-hot-switch.md) | switching renderers on the fly: invariants |
-| [`Externals/README.md`](Externals/README.md) | third-party libraries: submodules, pinned versions, local changes |
-| `doc/procedure/` | code, comment and commit rules |
+| Area | English | Русский | Українська |
+|---|---|---|---|
+| Checkpoint and TODO | [TODO](doc/en/TODO.md) | [TODO](doc/ru/TODO.md) | [TODO](doc/ua/TODO.md) |
+| Core, framework, threading | [core](doc/en/core.md) | [core](doc/ru/core.md) | [core](doc/ua/core.md) |
+| Render | [render](doc/en/render.md) | [render](doc/ru/render.md) | [render](doc/ua/render.md) |
+| Physics and destruction | [physics](doc/en/physics.md) | [physics](doc/ru/physics.md) | [physics](doc/ua/physics.md) |
+| Animation | [animation](doc/en/animation.md) | [animation](doc/ru/animation.md) | [animation](doc/ua/animation.md) |
+| Audio | [audio](doc/en/audio.md) | [audio](doc/ru/audio.md) | [audio](doc/ua/audio.md) |
+| Network and multiplayer | [network](doc/en/network.md) | [network](doc/ru/network.md) | [network](doc/ua/network.md) |
+| AI and A-Life | [ai](doc/en/ai.md) | [ai](doc/ru/ai.md) | [ai](doc/ua/ai.md) |
+| Game | [game](doc/en/game.md) | [game](doc/ru/game.md) | [game](doc/ua/game.md) |
+| World | [world](doc/en/world.md) | [world](doc/ru/world.md) | [world](doc/ua/world.md) |
+| UI | [ui](doc/en/ui.md) | [ui](doc/ru/ui.md) | [ui](doc/ua/ui.md) |
+| Effects | [fx](doc/en/fx.md) | [fx](doc/ru/fx.md) | [fx](doc/ua/fx.md) |
+| Assets, import, modding | [assets](doc/en/assets.md) | [assets](doc/ru/assets.md) | [assets](doc/ua/assets.md) |
+| Tools, SDK, tests, CI | [tools](doc/en/tools.md) | [tools](doc/ru/tools.md) | [tools](doc/ua/tools.md) |
+
+Detailed working documents (Russian) stay in `doc/`: the change log
+[`doc/roadmap.md`](doc/roadmap.md) (`netNNN`: measurement, cause, fix), per-track
+plans `doc/*_plan.md`, modder references `doc/modding_*.md`, console commands and
+launch parameters ([`doc/console_commands.md`](doc/console_commands.md),
+[`doc/launch_params.md`](doc/launch_params.md)), the SDK
+([`sdk-python/README.md`](sdk-python/README.md)) and third-party libraries
+([`Externals/README.md`](Externals/README.md)).
 
 ## Building
 
@@ -384,3 +403,9 @@ example, miniaudio – public domain or MIT No Attribution).
   * Also included as copies: [Diligent Engine](https://github.com/DiligentGraphics/DiligentCore) (DG renderer), [NVIDIA DLSS](https://github.com/NVIDIA/DLSS), [Tracy](https://github.com/wolfpld/tracy), [ozz-animation](https://github.com/guillaumeblanc/ozz-animation), [meshoptimizer](https://github.com/zeux/meshoptimizer), [doctest](https://github.com/doctest/doctest), OPCODE by Pierre Terdiman, Discord Game SDK.
 
 If your work is being used in this project and you are not mentioned here or in the [OpenXRay contributors page](https://github.com/OpenXRay/xray-16/graphs/contributors), please open an issue or send a pull request adding yourself to this list.
+
+---
+
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
+
+If this project helps you, consider supporting its development on Patreon ❤️

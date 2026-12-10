@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1652" viewBox="0 0 1680 1652" font-family="Inter, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1768" viewBox="0 0 1680 1768" font-family="Inter, Segoe UI, sans-serif">
 <style>
 .bg{fill:#12151a}.col{fill:#191d24;stroke:#2a313c;stroke-width:1}
 .ttl{fill:#e6e9ee;font-size:19px;font-weight:700}.sub{fill:#8b94a3;font-size:12px}
@@ -10,9 +10,9 @@
 .note{fill:#8b94a3;font-size:12px}.nx{fill:#c4cad4;font-size:12px}
 </style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b94a3"/></marker></defs>
-<rect class="bg" width="1680" height="1652"/>
-<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 1 ноября 2026</text>
-<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net1141.</text>
+<rect class="bg" width="1680" height="1768"/>
+<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 10 декабря 2026</text>
+<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net1443.</text>
 
 <rect class="box ok" x="1180" y="30" width="14" height="14" rx="3"/>
 <text class="fc" x="1200" y="42">работает</text>
@@ -22,15 +22,15 @@
 <text class="fc" x="1396" y="42">план</text>
 <rect class="box tmp" x="1446" y="30" width="14" height="14" rx="3"/>
 <text class="fc" x="1466" y="42">узкое место / долг</text>
-<rect class="col" x="28" y="84" width="520" height="956" rx="8"/>
+<rect class="col" x="28" y="84" width="520" height="1072" rx="8"/>
 <text class="h" x="44" y="110">СИМУЛЯЦИЯ — сервер -headless (процесс мира)</text>
 <text class="hs" x="44" y="127">xr_3da -headless: xrEngine + xrGame + null-рендер; 94 fps, без окна</text>
-<rect class="col" x="572" y="84" width="420" height="956" rx="8"/>
+<rect class="col" x="572" y="84" width="420" height="1072" rx="8"/>
 <text class="h" x="588" y="110">ТРАНСПОРТ — xrNetServer (GNS)</text>
 <text class="hs" x="588" y="127">два канала; протокол игрока — mp/protocol</text>
-<rect class="col" x="1016" y="84" width="636" height="956" rx="8"/>
+<rect class="col" x="1016" y="84" width="636" height="1072" rx="8"/>
 <text class="h" x="1032" y="110">КЛИЕНТ — проигрывание, рендер, ввод</text>
-<text class="hs" x="1032" y="127">xr_3da: xrEngine + xrGame + DG на D3D12 (Vulkan — в работе); Затон, «новый»: 35–39 fps (16.10)</text>
+<text class="hs" x="1032" y="127">xr_3da: xrEngine + xrGame + DG на D3D12 (Vulkan V4 — в работе), NG — прототип; Затон, «новый»: 35–39 fps (16.10)</text>
 <rect class="box ok" x="42" y="140" width="492" height="64" rx="5"/>
 <text class="nm" x="52" y="158">xrServer + game_sv_single — авторитет мира</text>
 <text class="fc" x="52" y="172">спавн и уничтожение, A-Life онлайн/офлайн, время; звук мира — клиентам</text>
@@ -179,10 +179,11 @@
 <text class="fc" x="1349" y="562">SDK, DLSS); D3D11 снимается после Vulkan</text>
 <text class="fc" x="1349" y="576">(net1111)</text>
 <rect class="box wip" x="1030" y="602" width="299" height="94" rx="5"/>
-<text class="nm" x="1040" y="620">Vulkan V3 (A3.5.4.5, net1122–1141)</text>
-<text class="fc" x="1040" y="634">DXC → SPIR-V, устройство и swapchain есть,</text>
-<text class="fc" x="1040" y="648">UI и солнце рисуются, сцена тёмная — слои</text>
-<text class="fc" x="1040" y="662">заднего буфера; дальше V4–V6</text>
+<text class="nm" x="1040" y="620">Vulkan: V3 сделан, дальше V4</text>
+<text class="nm" x="1040" y="636">(vulkan_plan)</text>
+<text class="fc" x="1040" y="650">DXC → SPIR-V, Затон рисуется со скоростью</text>
+<text class="fc" x="1040" y="664">около D3D12 (net1159–1160); V4 состояния и</text>
+<text class="fc" x="1040" y="678">очереди, V5 DLSS, V6 паритет</text>
 <rect class="box ok" x="1339" y="602" width="299" height="94" rx="5"/>
 <text class="nm" x="1349" y="620">«Новый»: dg_plan ступени 1–3, 5;</text>
 <text class="nm" x="1349" y="636">материалы</text>
@@ -200,20 +201,32 @@
 <text class="fc" x="1349" y="736">SDF-каскады, кэш излучения, экранные зонды,</text>
 <text class="fc" x="1349" y="750">отражения — написано, ждёт прогона в игре</text>
 <text class="fc" x="1349" y="764">(net1098–1107, 1121)</text>
-<rect class="box tmp" x="1030" y="804" width="608" height="64" rx="5"/>
-<text class="nm" x="1040" y="822">Узкие места (замер 16.10): GPU кадра 21–30 мс, rp_lights ЦП 10–12 мс</text>
-<text class="fc" x="1040" y="836">тени источников на ЦП; после VG/GI не перемерялось; GL-модуль отстаёт; два пути статики</text>
-<text class="fc" x="1040" y="850">(level.vg и normal) живут параллельно</text>
-<rect class="plan" x="1030" y="876" width="608" height="64" rx="5"/>
-<text class="nm" x="1040" y="894">Дальше: Vulkan V4–V6 → снятие D3D11; VG6–VG8; O3–O6</text>
-<text class="fc" x="1040" y="908">тени источников на GPU, visibility buffer / mesh-шейдеры, WebGPU / WebGL2 (G), Metal (A3.7),</text>
-<text class="fc" x="1040" y="922">RT: тени → AO → отражения → DDGI</text>
-<text class="h" x="1032" y="964">Анимация дальше</text>
-<rect class="plan" x="1030" y="974" width="299" height="50" rx="5"/>
-<text class="nm" x="1040" y="992">Blend-space локомоции (M3 = A3)</text>
-<text class="fc" x="1040" y="1006">марионеткам хватит позиции и курса</text>
-<rect class="plan" x="1339" y="974" width="299" height="50" rx="5"/>
-<text class="nm" x="1349" y="992">IK на ozz (M4), рэгдолл из позы (M5)</text>
+<rect class="box wip" x="1030" y="804" width="299" height="108" rx="5"/>
+<text class="nm" x="1040" y="822">NG (-rng): рендер нового поколения</text>
+<text class="nm" x="1040" y="838">(ng_plan)</text>
+<text class="fc" x="1040" y="852">кластерный свет точечных ламп и прожекторов</text>
+<text class="fc" x="1040" y="866">(NG3a), кэш статического слоя теней ламп</text>
+<text class="fc" x="1040" y="880">(NG4a): Юпитер rp_lights ЦП 10 → 2,4 мс</text>
+<text class="fc" x="1040" y="894">(net1378–1401)</text>
+<rect class="plan" x="1339" y="804" width="299" height="108" rx="5"/>
+<text class="nm" x="1349" y="822">NG дальше: NG3b Forward+, NG4b–NG7</text>
+<text class="fc" x="1349" y="836">сравнение с Forward+, отсечение и мешлеты,</text>
+<text class="fc" x="1349" y="850">GI и ReSTIR, пост-обработка; xrCompute —</text>
+<text class="fc" x="1349" y="864">вычисления в несколько путей</text>
+<rect class="box tmp" x="1030" y="920" width="608" height="64" rx="5"/>
+<text class="nm" x="1040" y="938">Узкие места (замер 16.10): GPU кадра 21–30 мс, rp_lights ЦП 10–12 мс</text>
+<text class="fc" x="1040" y="952">тени источников на ЦП; после VG/GI не перемерялось; GL-модуль отстаёт; два пути статики</text>
+<text class="fc" x="1040" y="966">(level.vg и normal) живут параллельно</text>
+<rect class="plan" x="1030" y="992" width="608" height="64" rx="5"/>
+<text class="nm" x="1040" y="1010">Дальше: Vulkan V4–V6 → снятие D3D11; VG6–VG8; O3–O6</text>
+<text class="fc" x="1040" y="1024">тени источников на GPU, visibility buffer / mesh-шейдеры, WebGPU / WebGL2 (G), Metal (A3.7),</text>
+<text class="fc" x="1040" y="1038">RT: тени → AO → отражения → DDGI</text>
+<text class="h" x="1032" y="1080">Анимация дальше</text>
+<rect class="plan" x="1030" y="1090" width="299" height="50" rx="5"/>
+<text class="nm" x="1040" y="1108">Blend-space локомоции (M3 = A3)</text>
+<text class="fc" x="1040" y="1122">марионеткам хватит позиции и курса</text>
+<rect class="plan" x="1339" y="1090" width="299" height="50" rx="5"/>
+<text class="nm" x="1349" y="1108">IK на ozz (M4), рэгдолл из позы (M5)</text>
 <path class="arr" d="M550,159 L570,159" marker-end="url(#a)" marker-start="url(#a)"/>
 <text class="arrl" text-anchor="middle" x="560.0" y="154">позы</text>
 <path class="arr" d="M550,224 L570,224" marker-end="url(#a)" marker-start="url(#a)"/>
@@ -222,42 +235,42 @@
 <text class="arrl" text-anchor="middle" x="1004.0" y="154">позы</text>
 <path class="arr" d="M994,224 L1014,224" marker-end="url(#a)"/>
 <text class="arrl" text-anchor="middle" x="1004.0" y="219">спавн</text>
-<rect class="col" x="28" y="1060" width="1624" height="190" rx="8"/>
-<text class="h" x="44" y="1086">КАДР И ПОТОКИ — xrJobs (оба процесса)</text>
-<text class="hs" x="44" y="1103">замер 16.10, Затон, DG «новый», D3D12: ЦП rp_cull_main ~1 мс, rp_gbuffer ~1 мс, rp_lights 10–12 мс; GPU кадра 21–30 мс — кадр упирается в GPU и тени источников</text>
-<rect class="box ok" x="42" y="1116" width="793" height="64" rx="5"/>
-<text class="nm" x="52" y="1134">xrJobs: граф кадра (T0–T3)</text>
-<text class="fc" x="52" y="1148">стадии, уровни, сродство MainThread, рельсы AssertMainThreadStage; логика → poses → particles → рендер</text>
-<rect class="box ok" x="845" y="1116" width="793" height="64" rx="5"/>
-<text class="nm" x="855" y="1134">Запись рендера в потоки; очередь compute</text>
-<text class="fc" x="855" y="1148">отложенные контексты со своим учётом состояний (net865–866); -dg_async: вторая очередь, заборы, облака на compute (O2,</text>
-<text class="fc" x="855" y="1162">net1110–1120; на Vulkan — V4)</text>
-<rect class="plan" x="42" y="1188" width="793" height="50" rx="5"/>
-<text class="nm" x="52" y="1206">T4–T6: снимок мира рендера</text>
-<text class="fc" x="52" y="1220">render N ∥ game N+1; запись G-буфера и теней источников пачками</text>
-<rect class="plan" x="845" y="1188" width="793" height="50" rx="5"/>
-<text class="nm" x="855" y="1206">T2 Jolt на xrJobs (P6), T3 позы пачкой (M2.2)</text>
-<text class="fc" x="855" y="1220">опора для снимка рендера и для сервера</text>
-<rect class="col" x="28" y="1270" width="1624" height="176" rx="8"/>
-<text class="h" x="44" y="1296">ИНСТРУМЕНТЫ И КАЧЕСТВО</text>
-<text class="hs" x="44" y="1313">слои сборки — doc/architecture-layers.svg (35 проектов, 3857 файлов, восходящих зависимостей 0)</text>
-<rect class="box ok" x="42" y="1326" width="793" height="50" rx="5"/>
-<text class="nm" x="52" y="1344">SDK = клиент с привилегиями</text>
-<text class="fc" x="52" y="1358">sdk-python (PyQt6) + xrSdk.dll: движок внутри; спавн, сцены, захват, меню B3</text>
-<rect class="box ok" x="845" y="1326" width="793" height="50" rx="5"/>
-<text class="nm" x="855" y="1344">xrTests (doctest) и CI, ворота</text>
-<text class="fc" x="855" y="1358">слои 0 вверх, ODE не возвращается, db.actor не растёт; внешние библиотеки — подмодули (net745)</text>
-<rect class="box ok" x="42" y="1384" width="793" height="50" rx="5"/>
-<text class="nm" x="52" y="1402">Ловля ошибок (E0–E6)</text>
-<text class="fc" x="52" y="1416">Crashpad + Sentry, Debug/ASan, самописец, lockdep, Tracy, TSan (net750–771)</text>
-<rect class="box ok" x="845" y="1384" width="793" height="50" rx="5"/>
-<text class="nm" x="855" y="1402">Переписи и замеры</text>
-<text class="fc" x="855" y="1416">frame_census (rp_*/cb_*/gd*), -frame_diag_all, r_pso_census, RenderDoc, r__step_pair</text>
-<rect class="col" x="28" y="1466" width="1624" height="166" rx="8"/>
-<text class="h" x="44" y="1494">Что дальше — порядок из doc/roadmap.md и планов</text>
-<text class="nx" x="44" y="1518">1. Vulkan: V3 (тёмная сцена, s_smap, сэмплеры, форматы) → V4 состояния и очереди → V5 DLSS → V6 паритет с D3D12 → снятие D3D11, решение по R4 и GL. Параллельно: прогон GI G4–G6, замер облаков на compute.</text>
-<text class="nx" x="44" y="1538">2. Рендер дальше: VG6–VG8 (DAG в рисовании, стриминг, visibility buffer / mesh-шейдеры), O3–O6 (тени источников на GPU), WebGPU через Dawn → браузер (G), Metal (A3.7).</text>
-<text class="nx" x="44" y="1558">3. Мир и сеть: 17.6 (actor_binder) → blend-space M3 (A3) → кодек 8 + ID 5b (A4) → свет NPC W5 (A5) → xrAiHost, сейв-снимок (A6).</text>
-<text class="nx" x="44" y="1578">4. Эффекты и ИИ: туман и пар D, аномалии E, бочки H, вода F; ИИ AI0–AI3. Модули: звук A4, физика A5, перенос папок A6 — последним.</text>
-<text class="note" x="44" y="1606">Сводка — doc/status-2026-11-01.md. Содержание правится руками в tools/deps/render_runtime.py; пересобирается: python3 tools/deps/render_runtime.py</text>
+<rect class="col" x="28" y="1176" width="1624" height="190" rx="8"/>
+<text class="h" x="44" y="1202">КАДР И ПОТОКИ — xrJobs (оба процесса)</text>
+<text class="hs" x="44" y="1219">замер 16.10, Затон, DG «новый», D3D12: ЦП rp_cull_main ~1 мс, rp_gbuffer ~1 мс, rp_lights 10–12 мс; GPU кадра 21–30 мс — кадр упирается в GPU и тени источников</text>
+<rect class="box ok" x="42" y="1232" width="793" height="64" rx="5"/>
+<text class="nm" x="52" y="1250">xrJobs: граф кадра (T0–T3)</text>
+<text class="fc" x="52" y="1264">стадии, уровни, сродство MainThread, рельсы AssertMainThreadStage; логика → poses → particles → рендер</text>
+<rect class="box ok" x="845" y="1232" width="793" height="64" rx="5"/>
+<text class="nm" x="855" y="1250">Запись рендера в потоки; очередь compute</text>
+<text class="fc" x="855" y="1264">отложенные контексты со своим учётом состояний (net865–866); -dg_async: вторая очередь, заборы, облака на compute (O2,</text>
+<text class="fc" x="855" y="1278">net1110–1120; на Vulkan — V4)</text>
+<rect class="plan" x="42" y="1304" width="793" height="50" rx="5"/>
+<text class="nm" x="52" y="1322">T4–T6: снимок мира рендера</text>
+<text class="fc" x="52" y="1336">render N ∥ game N+1; запись G-буфера и теней источников пачками</text>
+<rect class="plan" x="845" y="1304" width="793" height="50" rx="5"/>
+<text class="nm" x="855" y="1322">T2 Jolt на xrJobs (P6), T3 позы пачкой (M2.2)</text>
+<text class="fc" x="855" y="1336">опора для снимка рендера и для сервера</text>
+<rect class="col" x="28" y="1386" width="1624" height="176" rx="8"/>
+<text class="h" x="44" y="1412">ИНСТРУМЕНТЫ И КАЧЕСТВО</text>
+<text class="hs" x="44" y="1429">слои сборки — doc/architecture-layers.svg (восходящих зависимостей 0; число проектов и файлов — на самой схеме)</text>
+<rect class="box ok" x="42" y="1442" width="793" height="50" rx="5"/>
+<text class="nm" x="52" y="1460">SDK = клиент с привилегиями</text>
+<text class="fc" x="52" y="1474">sdk-python (PyQt6) + xrSdk.dll: движок внутри; спавн, сцены, захват, меню B3</text>
+<rect class="box ok" x="845" y="1442" width="793" height="50" rx="5"/>
+<text class="nm" x="855" y="1460">xrTests (doctest) и CI, ворота</text>
+<text class="fc" x="855" y="1474">слои 0 вверх, ODE не возвращается, db.actor не растёт; внешние библиотеки — подмодули (net745)</text>
+<rect class="box ok" x="42" y="1500" width="793" height="50" rx="5"/>
+<text class="nm" x="52" y="1518">Ловля ошибок (E0–E6)</text>
+<text class="fc" x="52" y="1532">Crashpad + Sentry, Debug/ASan, самописец, lockdep, Tracy, TSan (net750–771)</text>
+<rect class="box ok" x="845" y="1500" width="793" height="50" rx="5"/>
+<text class="nm" x="855" y="1518">Переписи и замеры</text>
+<text class="fc" x="855" y="1532">frame_census (rp_*/cb_*/gd*), -frame_diag_all, r_pso_census, RenderDoc, r__step_pair</text>
+<rect class="col" x="28" y="1582" width="1624" height="166" rx="8"/>
+<text class="h" x="44" y="1610">Что дальше — порядок из doc/roadmap.md и планов</text>
+<text class="nx" x="44" y="1634">1. Сейчас — интерфейс (ui_split_plan): блюпринты экранов UI0–UI2c сделаны (net1436–1443) → UI2d RmlUi на GL → UI1 ч.2 (судьба 114 старых экранов) → UI3 перенос оставшихся экранов → UI4–UI6 снятие старого.</text>
+<text class="nx" x="44" y="1654">2. Слои игры и игрок первичен (world_layers_plan): профили всех игроков сделаны (net1430–1433) → симуляция не ждёт игрока → карты mp как уровни мира; сеть: RL1 проверка → RL2–RL3, кодек поз (8).</text>
+<text class="nx" x="44" y="1674">3. Рендер: Vulkan V4–V6 → снятие D3D11; GI G4–G6 прогон → G7–G9; VG6–VG8; O3–O6; NG3b. Тесты: прогон всех уровней × DG/NG, стенды как регрессия.</text>
+<text class="nx" x="44" y="1694">4. Игра и ИИ: G5a способности монстров компонентами, G6 события в Lua, G9 линтер контента; ИИ AI0–AI3; разрушения D0.2–D3; эффекты F5, аномалии, бочки.</text>
+<text class="note" x="44" y="1722">Сводка и чекпоинт — doc/en/TODO.md (ru/, ua/ — переводы). Содержание правится руками в tools/deps/render_runtime.py; пересобирается: python3 tools/deps/render_runtime.py</text>
 </svg>

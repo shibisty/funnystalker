@@ -1,4 +1,4 @@
-# net399, обновлено net897, net1142: схема времени выполнения (doc/architecture-runtime.svg). Содержание правится здесь руками
+# net399, обновлено net897, net1142, 2026-12-10 (состояние net1443): схема времени выполнения (doc/architecture-runtime.svg). Содержание правится здесь руками
 # вместе с doc/roadmap.md и doc/status-*.md; запуск: python3 tools/deps/render_runtime.py
 import html, textwrap
 W = 1680
@@ -100,10 +100,12 @@ cl_pairs = [
 render = [
  (("ok", "Один модуль рендера DG", ["конвейеры «классика» (= R4, -r4) и «новый» (-rdg), смена r_pipeline на лету (A3, net776–790)"]),
   ("ok", "Всё через Diligent, бэкенд при запуске", ["D3D12 по умолчанию (DXC 6.6–6.8, Agility SDK, DLSS); D3D11 снимается после Vulkan (net1111)"])),
- (("wip", "Vulkan V3 (A3.5.4.5, net1122–1141)", ["DXC → SPIR-V, устройство и swapchain есть, UI и солнце рисуются, сцена тёмная — слои заднего буфера; дальше V4–V6"]),
+ (("wip", "Vulkan: V3 сделан, дальше V4 (vulkan_plan)", ["DXC → SPIR-V, Затон рисуется со скоростью около D3D12 (net1159–1160); V4 состояния и очереди, V5 DLSS, V6 паритет"]),
   ("ok", "«Новый»: dg_plan ступени 1–3, 5; материалы", ["G-буфер, TAA/DLSS, GTAO, атмосфера и облака, туман, зонды, SSR/SSGI; параллакс и мокрость по рельефу (§3.20)"])),
  (("ok", "GPU-driven GD0–GD5 + VG0–VG5", ["level.vg: запечённая статика кластерами, DAG LOD, поток страниц; отбор и тени солнца на GPU; деревья и импосторы; дальний план FP1–FP6"]),
   ("wip", "GI по SDF, G1–G6 (gi_plan)", ["SDF-каскады, кэш излучения, экранные зонды, отражения — написано, ждёт прогона в игре (net1098–1107, 1121)"])),
+ (("wip", "NG (-rng): рендер нового поколения (ng_plan)", ["кластерный свет точечных ламп и прожекторов (NG3a), кэш статического слоя теней ламп (NG4a): Юпитер rp_lights ЦП 10 → 2,4 мс (net1378–1401)"]),
+  ("plan", "NG дальше: NG3b Forward+, NG4b–NG7", ["сравнение с Forward+, отсечение и мешлеты, GI и ReSTIR, пост-обработка; xrCompute — вычисления в несколько путей"])),
 ]
 dg = [
  ("tmp", "Узкие места (замер 16.10): GPU кадра 21–30 мс, rp_lights ЦП 10–12 мс", ["тени источников на ЦП; после VG/GI не перемерялось; GL-модуль отстаёт; два пути статики (level.vg и normal) живут параллельно"]),
@@ -145,7 +147,7 @@ H1 = max(ys, yt, yc) - TOP + 8
 body = o; o = []
 col(SX, TOP, SW, H1, "СИМУЛЯЦИЯ — сервер -headless (процесс мира)", "xr_3da -headless: xrEngine + xrGame + null-рендер; 94 fps, без окна")
 col(TX, TOP, TW, H1, "ТРАНСПОРТ — xrNetServer (GNS)", "два канала; протокол игрока — mp/protocol")
-col(CX, TOP, CW, H1, "КЛИЕНТ — проигрывание, рендер, ввод", "xr_3da: xrEngine + xrGame + DG на D3D12 (Vulkan — в работе); Затон, «новый»: 35–39 fps (16.10)")
+col(CX, TOP, CW, H1, "КЛИЕНТ — проигрывание, рендер, ввод", "xr_3da: xrEngine + xrGame + DG на D3D12 (Vulkan V4 — в работе), NG — прототип; Затон, «новый»: 35–39 fps (16.10)")
 cols = o; o = body
 def arr(x1, x2, yy, lab, back=False):
     o.append(f'<path class="arr" d="M{x1},{yy} L{x2},{yy}" marker-end="url(#a)"' + (' marker-start="url(#a)"' if back else '') + '/>')
@@ -181,10 +183,10 @@ for a, b in tools:
     _save = o; o = []; _y = pair(GX + 14, 0, GW - 28, a, b); o = _save; Ht += _y
 Y4 = Y3 + Ht + 20
 nxt = [
- "1. Vulkan: V3 (тёмная сцена, s_smap, сэмплеры, форматы) → V4 состояния и очереди → V5 DLSS → V6 паритет с D3D12 → снятие D3D11, решение по R4 и GL. Параллельно: прогон GI G4–G6, замер облаков на compute.",
- "2. Рендер дальше: VG6–VG8 (DAG в рисовании, стриминг, visibility buffer / mesh-шейдеры), O3–O6 (тени источников на GPU), WebGPU через Dawn → браузер (G), Metal (A3.7).",
- "3. Мир и сеть: 17.6 (actor_binder) → blend-space M3 (A3) → кодек 8 + ID 5b (A4) → свет NPC W5 (A5) → xrAiHost, сейв-снимок (A6).",
- "4. Эффекты и ИИ: туман и пар D, аномалии E, бочки H, вода F; ИИ AI0–AI3. Модули: звук A4, физика A5, перенос папок A6 — последним.",
+ "1. Сейчас — интерфейс (ui_split_plan): блюпринты экранов UI0–UI2c сделаны (net1436–1443) → UI2d RmlUi на GL → UI1 ч.2 (судьба 114 старых экранов) → UI3 перенос оставшихся экранов → UI4–UI6 снятие старого.",
+ "2. Слои игры и игрок первичен (world_layers_plan): профили всех игроков сделаны (net1430–1433) → симуляция не ждёт игрока → карты mp как уровни мира; сеть: RL1 проверка → RL2–RL3, кодек поз (8).",
+ "3. Рендер: Vulkan V4–V6 → снятие D3D11; GI G4–G6 прогон → G7–G9; VG6–VG8; O3–O6; NG3b. Тесты: прогон всех уровней × DG/NG, стенды как регрессия.",
+ "4. Игра и ИИ: G5a способности монстров компонентами, G6 события в Lua, G9 линтер контента; ИИ AI0–AI3; разрушения D0.2–D3; эффекты F5, аномалии, бочки.",
 ]
 Hn = 56 + 20 * len(nxt) + 30
 H = Y4 + Hn + 20
@@ -202,8 +204,8 @@ hdr = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 </style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b94a3"/></marker></defs>
 <rect class="bg" width="{W}" height="{H}"/>
-<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 1 ноября 2026</text>
-<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net1141.</text>
+<text class="ttl" x="28" y="42">Архитектура времени выполнения: где стоим 10 декабря 2026</text>
+<text class="sub" x="28" y="62">Целевая модель: весь A-Life живёт в симуляции, клиент проигрывает и рисует. Два процесса на одной машине; последняя правка — net1443.</text>
 '''
 leg = []
 lx = 1180
@@ -224,7 +226,7 @@ out += o
 o = []
 o.append(f'<rect class="col" x="{GX}" y="{Y3}" width="{GW}" height="{Ht}" rx="8"/>')
 o.append(f'<text class="h" x="{GX+16}" y="{Y3+26}">ИНСТРУМЕНТЫ И КАЧЕСТВО</text>')
-o.append(f'<text class="hs" x="{GX+16}" y="{Y3+43}">слои сборки — doc/architecture-layers.svg (35 проектов, 3857 файлов, восходящих зависимостей 0)</text>')
+o.append(f'<text class="hs" x="{GX+16}" y="{Y3+43}">слои сборки — doc/architecture-layers.svg (восходящих зависимостей 0; число проектов и файлов — на самой схеме)</text>')
 y = Y3 + 56
 for a, b in tools: y = pair(GX + 14, y, GW - 28, a, b)
 out += o
@@ -234,7 +236,7 @@ o.append(f'<text class="h" x="{GX+16}" y="{Y4+28}">Что дальше — по�
 yy = Y4 + 52
 for t in nxt:
     o.append(f'<text class="nx" x="{GX+16}" y="{yy}">{esc(t)}</text>'); yy += 20
-o.append(f'<text class="note" x="{GX+16}" y="{yy+8}">Сводка — doc/status-2026-11-01.md. Содержание правится руками в tools/deps/render_runtime.py; пересобирается: python3 tools/deps/render_runtime.py</text>')
+o.append(f'<text class="note" x="{GX+16}" y="{yy+8}">Сводка и чекпоинт — doc/en/TODO.md (ru/, ua/ — переводы). Содержание правится руками в tools/deps/render_runtime.py; пересобирается: python3 tools/deps/render_runtime.py</text>')
 out += o
 out.append('</svg>')
 open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', '..', 'doc', 'architecture-runtime.svg'), 'w', encoding='utf-8').write('\n'.join(out))
