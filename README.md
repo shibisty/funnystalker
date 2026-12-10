@@ -1,5 +1,7 @@
 # xray-1.7
 
+## Status: experimental
+
 An engine for the S.T.A.L.K.E.R. games (Shadow of Chernobyl, Clear Sky, Call
 of Pripyat). It is based on X-Ray 1.6.02 as maintained by
 [OpenXRay](https://github.com/OpenXRay/xray-16), by way of the
