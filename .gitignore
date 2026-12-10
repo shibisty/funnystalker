@@ -42,3 +42,6 @@ tools/tmp/
 doc/traces/
 NewLauncher/venv/
 traces
+
+# Логи прогонов стендов (stand.bat / tools/bench) - вывод, не исходники; не в git (не UTF-8, хвостовые пробелы)
+tools/bench/last_*.txt

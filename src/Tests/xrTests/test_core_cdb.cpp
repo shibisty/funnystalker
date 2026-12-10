@@ -218,7 +218,7 @@ TEST_SUITE("core_cdb")
         // Без OPT_FULL_TEST проверка грубая: сравниваются ящик запроса и ящик треугольника, плюс его плоскость.
         // Второй треугольник пола ящик не задевает, но его собственный ящик - весь квадрат, поэтому он тоже в ответе.
         collider.box_query(0, &scene.model, vec(2, 0, 5), vec(0.5f, 0.5f, 0.5f));
-        CHECK(ids(collider) == std::vector<int>{0, 1});
+        CHECK(ids(collider) == std::vector<int>{ 0, 1 });
     }
 
     TEST_CASE("collector: faces as given, packed vertices, adjacency, duplicates")
