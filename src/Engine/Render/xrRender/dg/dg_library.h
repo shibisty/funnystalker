@@ -44,6 +44,10 @@ void set_log(void (*line)(const char* text));
 //   stat                строка состояния сейчас
 //   draw [0|1]          рисовать ли мир (mm8; по умолчанию 1, без видеокарты ничего не меняет)
 //   cull [ccw|cw|none]  какие грани отбрасывать у односторонних материалов (mm8; по умолчанию ccw, как у движка)
+//   tex [сторона] [МБ]  текстуры (mm9): наибольшая сторона (0 - без текстур; по умолчанию 512) и сколько мегабайт
+//                       видеопамяти можно занять их массивами (по умолчанию 1024); со следующего lw_open
+//   accept [мс]         сколько времени кадра можно тратить на приём прочитанного и запись в буферы (mm9; по
+//                       умолчанию 2): больше - мир появляется быстрее, кадры при этом длиннее; со следующего lw_open
 void command(const char* name, const char* args);
 
 // ---- сторона видеокарты (mm8, LW3d)
@@ -54,6 +58,11 @@ struct Gpu
 {
     bool (*resize)(int pool, std::uint32_t units) = nullptr;
     void (*write)(int pool, std::uint32_t at, const void* data, std::uint32_t count) = nullptr;
+    // Текстуры (mm9): массив слоёв одного формата (1 - BC1, 3 - BC3) и размера - завести; уровень слоя - записать.
+    // Номера массивов идут подряд с нуля и живут до release.
+    bool (*tex_array)(int array, int format, std::uint32_t width, std::uint32_t height, std::uint32_t mips, std::uint32_t layers) = nullptr;
+    void (*tex_write)(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data,
+        std::uint32_t bytes) = nullptr;
     void (*flush)() = nullptr;   // конец frame(): записи кадра сделаны - буферы привести в состояние чтения
     void (*release)() = nullptr; // мир закрыт: буферы больше не нужны
 };
@@ -70,7 +79,8 @@ struct DrawItem
     std::uint32_t base_instance = 0;     // первая матрица
     float offset[3] = { 0.f, 0.f, 0.f }; // угол ячейки в координатах мира движка
     float tint = 0.f;                    // цвет по имени материала (LibraryStream.hpp: StreamTint)
-    float layer = 0.f;                   // слой в массиве текстур (пока не нужен)
+    int array = -1;                      // массив текстур (mm9); -1 - текстуры нет или ещё нет: цвет по виду материала
+    float layer = 0.f;                   // слой в массиве текстур
     float alpha = 0.f;                   // порог вырезания (0 - нет)
     float lod = 0.f;
     bool two_sided = false; // грани не отбрасывать

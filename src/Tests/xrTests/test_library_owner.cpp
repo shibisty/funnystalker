@@ -255,6 +255,33 @@ TEST_CASE("library owner: a job is read and parsed anywhere (mm4)")
     res = lib::run_job(job, w.read);
     REQUIRE(res.ok);
     CHECK(res.file.size() > 4);
+    // mm9: со стороной текстуры задание делает из файла картинку рендеру там же, в своём потоке
+    std::vector<std::uint8_t> dds(128, 0); // 16 x 16, DXT1, один уровень
+    std::memcpy(dds.data(), "DDS ", 4);
+    dds[4] = 124;
+    dds[12] = dds[16] = 16;
+    dds[28] = 1;
+    dds[76] = 32;
+    dds[80] = 4;
+    std::memcpy(dds.data() + 84, "DXT1", 4);
+    dds.resize(128 + 16 * 8, 0x5A);
+    const lib::ReadFile real = [&dds](const std::string&, std::vector<std::uint8_t>& out)
+    {
+        out = dds;
+        return true;
+    };
+    job.texture_side = 8;
+    res = lib::run_job(job, real);
+    REQUIRE(res.ok);
+    CHECK(res.file.empty());
+    CHECK(res.image.format == lib::TEX_BC1);
+    CHECK(res.image.width == 8);
+    CHECK(res.image.mips.size() == 2);
+    CHECK(res.read_bytes == dds.size());
+    // а файл, который текстурой не является, - не удался: рендер получит заглушку
+    res = lib::run_job(job, w.read);
+    CHECK_FALSE(res.ok);
+    CHECK(res.image.mips.empty());
 }
 
 TEST_CASE("library owner: everything around a camera arrives and every command points at what lies in the buffers (mm4)")

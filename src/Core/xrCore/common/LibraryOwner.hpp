@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "LibraryStream.hpp"
+#include "LibraryTexture.hpp"
 
 namespace xray::library
 {
@@ -236,6 +237,8 @@ struct LoadJob
     int lod = -1;     // Mesh: уровень
     int texture = -1; // Texture: номер текстуры в потоке
     std::string rel;  // файл от корня части библиотеки ("" - читать нечего)
+    // Texture: не 0 - в потоке чтения сделать из файла картинку рендеру не больше этой стороны (LibraryTexture.hpp)
+    std::uint32_t texture_side = 0;
 };
 
 struct LoadResult
@@ -247,7 +250,8 @@ struct LoadResult
     int lod = 0;                    // какой уровень прочитан
     MeshLod level;                  // его вершины (как лягут в буфер) и индексы
     std::vector<IndexRange> ranges; // индексы частей внутри уровня
-    std::vector<std::uint8_t> file; // Texture: байты файла
+    std::vector<std::uint8_t> file; // Texture: байты файла (job.texture_side == 0)
+    TextureImage image;             // Texture: картинка рендеру (job.texture_side > 0)
     std::uint64_t read_bytes = 0;   // сколько байт файла прочитано (и распаковано) ради этого
     double ms = 0.0;                // сколько заняло задание в своём потоке
 };
@@ -290,8 +294,16 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
         break;
     }
     case LoadKind::Texture:
-        res.file = std::move(data);
-        res.ok = true;
+        if (job.texture_side)
+        {
+            std::string error;
+            res.ok = make_texture(data.data(), data.size(), job.texture_side, res.image, error);
+        }
+        else
+        {
+            res.file = std::move(data);
+            res.ok = true;
+        }
         break;
     }
     return timed();
@@ -317,6 +329,12 @@ struct OwnerSink
     // Файл текстуры (DDS). true - положена: array и layer - куда; false - её не будет (рисуется заглушка).
     virtual bool put_texture(int texture, const std::string& ref, const std::vector<std::uint8_t>& file, int& array, int& layer) = 0;
 
+    // То же готовой картинкой (OwnerLimits::texture_side > 0): слои массивов по формату и размеру.
+    virtual bool put_image(int /*texture*/, const std::string& /*ref*/, const TextureImage& /*image*/, int& /*array*/, int& /*layer*/)
+    {
+        return false;
+    }
+
     virtual void drop_texture(int /*texture*/) {}
 };
 
@@ -328,7 +346,8 @@ struct OwnerLimits
     std::uint32_t instances = 1u << 18, instances_most = 16u << 20;
     // сколько заданий каждого вида может быть в работе сразу: не больше, чем скоро ляжет на видеокарту
     std::size_t cells = 8, models = 24, meshes = 24, textures = 16;
-    std::int64_t idle_age = 30; // уровни, не рисованные столько отборов, уступают место новым
+    std::uint32_t texture_side = 0; // не 0 - текстуры приходят рендеру картинками не больше этой стороны (put_image)
+    std::int64_t idle_age = 30;     // уровни, не рисованные столько отборов, уступают место новым
     // Чему не нашлось места, заново читается, только когда место появилось; уровень модели - ещё и когда прошло
     // столько отборов и простаивающие уровни занимают не меньше, чем ему нужно.
     std::int64_t retry = 30;
@@ -448,6 +467,7 @@ public:
             job.texture = t.first;
             job.key = m_stream.texture_ref(t.first);
             job.rel = texture_path(job.key);
+            job.texture_side = m_limits.texture_side;
             jobs.push_back(std::move(job));
         }
         return jobs;
@@ -700,7 +720,9 @@ private:
         const int t = res.job.texture;
         m_busy_textures.erase(t);
         int array = -1, layer = 0;
-        if (!res.ok || !m_sink->put_texture(t, res.job.key, res.file, array, layer) || array < 0)
+        const bool put = res.ok &&
+            (res.job.texture_side ? m_sink->put_image(t, res.job.key, res.image, array, layer) : m_sink->put_texture(t, res.job.key, res.file, array, layer));
+        if (!put || array < 0)
         {
             m_stream.tex_loaded(t, -1, 0);
             return true;

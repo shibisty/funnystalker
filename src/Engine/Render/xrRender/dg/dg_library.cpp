@@ -70,6 +70,41 @@ struct CountingSink : lib::OwnerSink
     {
         return false;
     }
+
+    // mm9: текстуры приходят готовыми картинками (OwnerLimits::texture_side) и ложатся слоями массивов видеокарты
+    lib::TextureArrays arrays;
+    std::uint64_t tex_put = 0, tex_refused = 0, tex_bytes = 0;
+    bool tex_failed = false; // массив на видеокарте не создался: дальше без текстур
+
+    bool put_image(int texture, const std::string&, const lib::TextureImage& image, int& array, int& layer) override
+    {
+        if (!gpu || !gpu->tex_array || !gpu->tex_write || gpu_failed || tex_failed)
+            return false;
+        bool created = false;
+        if (!arrays.place(texture, image, array, layer, created))
+        {
+            ++tex_refused; // бюджет видеопамяти исчерпан
+            return false;
+        }
+        const lib::TextureArrays::Array& a = arrays.arrays()[static_cast<std::size_t>(array)];
+        if (created && !gpu->tex_array(array, a.format, a.width, a.height, a.mips, a.layers))
+        {
+            arrays.release(texture);
+            tex_failed = true;
+            return false;
+        }
+        std::uint32_t w = a.width, h = a.height;
+        for (std::uint32_t m = 0; m < a.mips; ++m, w /= 2, h /= 2)
+            gpu->tex_write(array, static_cast<std::uint32_t>(layer), m, w, h, image.mips[m].data(), static_cast<std::uint32_t>(image.mips[m].size()));
+        ++tex_put;
+        tex_bytes += image.bytes();
+        return true;
+    }
+
+    void drop_texture(int texture) override
+    {
+        arrays.release(texture);
+    }
 };
 
 struct State
@@ -86,6 +121,10 @@ struct State
     bool was_settled = false;
     double since_open_ms = 0.0;
     std::chrono::steady_clock::time_point opened;
+    // mm9: текстуры и приём
+    std::uint32_t tex_side = 512;       // наибольшая сторона текстуры (0 - без текстур)
+    std::uint64_t tex_budget_mb = 1024; // сколько видеопамяти можно занять массивами текстур
+    double accept_ms = 2.0;             // доля кадра на приём
     // mm8: рисование
     bool draw = true;
     int cull = 0;                // 0 - ccw, 1 - cw, 2 - не отбрасывать
@@ -230,6 +269,15 @@ void stat_line(State& s, const char* why)
         why, s.draw ? 1 : 0, card, s.items.size(), static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn,
         static_cast<unsigned long long>(s.drawn_triangles), static_cast<unsigned long long>(s.sink.units[0]), static_cast<unsigned long long>(s.sink.units[1]),
         static_cast<unsigned long long>(s.sink.units[2]), static_cast<unsigned long long>(s.sink.resizes));
+    std::size_t textured = 0;
+    for (const DrawItem& it : s.items)
+        textured += it.array >= 0 ? 1u : 0u;
+    say("* [LW] %s: textures side %u: %zu in %zu arrays, %.1f MB of %llu MB (put %llu, %.1f MB of blocks; no room %llu%s); calls with a texture %zu of %zu; "
+        "accept share %.1f ms",
+        why, s.options.limits.texture_side, s.sink.arrays.textures(), s.sink.arrays.arrays().size(), static_cast<double>(s.sink.arrays.bytes()) / 1048576.0,
+        static_cast<unsigned long long>(s.sink.arrays.budget >> 20), static_cast<unsigned long long>(s.sink.tex_put),
+        static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
+        s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
 }
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
@@ -264,6 +312,7 @@ void build_items(State& s)
             for (int a = 0; a < 3; ++a)
                 it.offset[a] = r.offset[a];
             it.tint = r.tint;
+            it.array = run.texture_array;
             it.layer = r.layer;
             it.alpha = r.alpha;
             it.lod = r.lod;
@@ -324,7 +373,20 @@ void open_world(State& s, const std::vector<std::string>& w)
     s.sink.gpu = g_gpu.resize && g_gpu.write ? &g_gpu : nullptr;
     s.told_failed = false;
     s.options.limits.queue_for(s.options.threads, s.queue);
-    s.options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
+    const bool textures = s.sink.gpu && s.sink.gpu->tex_array && s.sink.gpu->tex_write && s.tex_side > 0;
+    if (!textures)
+        s.options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
+    s.options.limits.texture_side = textures ? s.tex_side : 0;
+    s.sink.arrays.budget = s.tex_budget_mb << 20;
+    s.options.accept_ms = s.accept_ms;
+    const lib::OwnerLimits fresh;
+    s.options.limits.vertices = fresh.vertices;
+    s.options.limits.indices = fresh.indices;
+    if (s.sink.gpu) // с видеокартой буферы сразу большие: рост - это копия буфера и пауза в кадре (mm8: 11 раз до покоя)
+    {
+        s.options.limits.vertices = (std::min)(fresh.vertices_most, 8u << 20);
+        s.options.limits.indices = (std::min)(fresh.indices_most, 24u << 20);
+    }
     const auto t0 = std::chrono::steady_clock::now();
     if (!s.world.open(worlds[pick], s.sink, error, s.options))
     {
@@ -429,6 +491,21 @@ void command(const char* name, const char* args)
             if (!w.empty() && w[0] == names[k])
                 s.cull = k;
         say("* [LW] cull: %s", names[s.cull]);
+    }
+    else if (what == "tex")
+    {
+        if (one && v[0] >= 0.0 && v[0] <= 4096.0)
+            s.tex_side = static_cast<std::uint32_t>(v[0]);
+        if (one && w.size() >= 2 && number(w[1], v[1]) && v[1] >= 16.0 && v[1] <= 65536.0)
+            s.tex_budget_mb = static_cast<std::uint64_t>(v[1]);
+        say("* [LW] tex: side %u%s, up to %llu MB of video memory (from the next lw_open)", s.tex_side, s.tex_side ? "" : " - no textures",
+            static_cast<unsigned long long>(s.tex_budget_mb));
+    }
+    else if (what == "accept")
+    {
+        if (one && v[0] >= 0.1 && v[0] <= 100.0)
+            s.accept_ms = v[0];
+        say("* [LW] accept: up to %.1f ms of a frame (from the next lw_open)", s.accept_ms);
     }
     else if (what == "stat")
         stat_line(s, "stat");

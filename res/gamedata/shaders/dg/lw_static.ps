@@ -1,8 +1,11 @@
 #include "common.h"
 
-// mm8 (doc/library_plan.md LW3d): мир библиотеки мувимейкера - G-буфер. Текстур пока нет: цвет - по виду материала
-// (lw_mat.x, xrCore/common/LibraryStream.hpp: StreamTint), вырезаемое по альфе (lw_mat.z > 0) - зелёным, как листва.
-uniform float4	lw_mat;	// x - вид материала, y - слой текстур, z - порог вырезания, w - уровень модели
+// mm8, mm9 (doc/library_plan.md LW3d, LW3e): мир библиотеки мувимейкера - G-буфер.
+// Текстура - слой массива lw_tex (массивы по формату и размеру, ставит lw_draw в t7); порог вырезания по альфе -
+// lw_mat.z. Пока текстуры нет (слой < 0), цвет - по виду материала (lw_mat.x, xrCore/common/LibraryStream.hpp:
+// StreamTint), вырезаемое - зелёным, как листва.
+Texture2DArray	lw_tex : register(t7);
+uniform float4	lw_mat;	// x - вид материала, y - слой текстуры (< 0 - нет), z - порог вырезания, w - уровень модели
 
 struct lw_p
 {
@@ -22,7 +25,14 @@ f_deffer main( lw_p I )
 		c	= float3( 0.10, 0.10, 0.10 );	// провода
 	else if ( lw_mat.x > 0.5 )
 		c	= float3( 0.10, 0.22, 0.26 );	// вода
-	if ( lw_mat.z > 0.0 )
+
+	float4	t	= lw_tex.Sample( smp_base, float3( I.tc, max( lw_mat.y, 0.0 ) ) );
+	if ( lw_mat.y >= 0.0 )
+	{
+		clip( t.a - lw_mat.z );
+		c	= t.rgb;
+	}
+	else if ( lw_mat.z > 0.0 )
 		c	= float3( 0.20, 0.30, 0.12 );
 
 	float4	Ne	= float4( normalize( I.N ), I.position.w );

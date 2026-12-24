@@ -11,6 +11,7 @@ namespace Diligent
 {
 struct IBuffer;
 struct IBufferView;
+struct ITextureView;
 } // namespace Diligent
 
 namespace xray::render::dg
@@ -26,4 +27,12 @@ void lw_gpu_release();
 [[nodiscard]] Diligent::IBufferView* lw_gpu_instances();
 // Меняется, когда объект буфера заменён (рост, закрытие мира): геометрию движка (ref_geom) надо собрать заново.
 [[nodiscard]] unsigned lw_gpu_generation();
+
+// mm9 (LW3e): текстуры - массивы слоёв одного формата (1 - BC1, 3 - BC3) и размера с полной цепочкой уровней.
+// Массив заводится целиком; уровень слоя пишется блоками (UpdateTexture немедленного контекста).
+bool lw_gpu_tex_array(int array, int format, unsigned width, unsigned height, unsigned mips, unsigned layers);
+void lw_gpu_tex_write(int array, unsigned layer, unsigned mip, unsigned width, unsigned height, const void* data, unsigned bytes);
+// Вид массива пиксельному шейдеру (Texture2DArray). Нет такого массива - заглушка 4 x 4 (real = false); nullptr -
+// нет и заглушки (буферы мира ещё не заведены).
+[[nodiscard]] Diligent::ITextureView* lw_gpu_texture(int array, bool& real);
 } // namespace xray::render::dg

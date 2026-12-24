@@ -26,6 +26,9 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -noshaders    не копировать шейдеры мира в каталог игры (gamedata\\shaders\\dg)
   -noshot       без снимков кадра
   -nodraw       мир не рисовать (lw_draw 0): только поток данных, как до mm8
+  -tex N        наибольшая сторона текстур (lw_tex; 0 - без текстур; без ключа - как решит движок, 512)
+  -texmb N      сколько мегабайт видеопамяти можно занять текстурами мира (без ключа - 1024)
+  -accept MS    сколько миллисекунд кадра можно тратить на приём прочитанного (lw_accept; без ключа - 2)
 Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
 import glob
 import os
@@ -51,7 +54,7 @@ class Usage(Exception):
 
 def parse(argv):
     o = {"project": os.environ.get("XR_LW_PROJECT", ""), "world": "", "at": (6350.0, 12.0, 3556.0), "range": 160.0, "secs": 25.0,
-         "threads": 0, "queue": 0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
+         "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
          "exe": "", "extra": [], "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
@@ -78,12 +81,12 @@ def parse(argv):
                 o["at"] = tuple(float(v) for v in take(3))
             except ValueError:
                 raise Usage("-at x y z: нужны три числа")
-        elif a in ("-range", "-secs"):
+        elif a in ("-range", "-secs", "-accept"):
             try:
                 o[a[1:]] = float(take()[0])
             except ValueError:
                 raise Usage("%s: нужно число" % a)
-        elif a in ("-threads", "-budget", "-queue"):
+        elif a in ("-threads", "-budget", "-queue", "-tex", "-texmb"):
             try:
                 o[a[1:]] = int(take()[0])
             except ValueError:
@@ -115,6 +118,9 @@ def bench_text(o):
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
              "cmd lw_queue %d" % o["queue"] if o["queue"] else "cmd lw_queue",
+             ("cmd lw_tex %d %d" % (max(o["tex"], 0), o["texmb"]) if o["texmb"] else "cmd lw_tex %d" % o["tex"]) if o["tex"] >= 0
+             else ("cmd lw_tex 512 %d" % o["texmb"] if o["texmb"] else "cmd lw_tex"),
+             "cmd lw_accept %g" % o["accept"] if o["accept"] else "cmd lw_accept",
              "cmd lw_range %g" % o["range"],
              "cmd lw_budget %d" % o["budget"],
              "cmd lw_anchor %.3f %.3f %.3f" % anchor,

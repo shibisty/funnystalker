@@ -4,6 +4,7 @@
 #include "doctest/doctest.h"
 
 #include "Core/xrCore/common/LibraryArchive.hpp"
+#include "Core/xrCore/common/LibraryRuntime.hpp"
 #include "Engine/Render/xrRender/dg/dg_library.h"
 
 #include "library_stream_test_data.h"
@@ -208,8 +209,18 @@ struct MemoryCard
     std::vector<std::uint8_t> data[3];
     std::vector<bool> written[3];
     int resizes = 0, releases = 0, flushes = 0;
-    std::uint64_t outside = 0; // записей мимо буфера
-    bool refuse = false;       // буферы не создаются
+
+    struct Array // mm9: массив текстур
+    {
+        int format = 0;
+        std::uint32_t width = 0, height = 0, mips = 0, layers = 0;
+        std::vector<int> written; // сколько уровней записано в слой
+    };
+
+    std::vector<Array> arrays;
+    std::uint64_t tex_outside = 0; // записей мимо массива или не того размера
+    std::uint64_t outside = 0;     // записей мимо буфера
+    bool refuse = false;           // буферы не создаются
 };
 
 MemoryCard g_card;
@@ -237,6 +248,44 @@ void card_write(int pool, std::uint32_t at, const void* data, std::uint32_t coun
         g_card.written[pool][at + k] = true;
 }
 
+bool card_tex_array(int array, int format, std::uint32_t width, std::uint32_t height, std::uint32_t mips, std::uint32_t layers)
+{
+    if (g_card.refuse || array != static_cast<int>(g_card.arrays.size())) // номера идут подряд
+        return false;
+    MemoryCard::Array a;
+    a.format = format;
+    a.width = width;
+    a.height = height;
+    a.mips = mips;
+    a.layers = layers;
+    a.written.assign(layers, 0);
+    g_card.arrays.push_back(a);
+    return true;
+}
+
+void card_tex_write(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data, std::uint32_t bytes)
+{
+    if (array < 0 || static_cast<std::size_t>(array) >= g_card.arrays.size())
+    {
+        ++g_card.tex_outside;
+        return;
+    }
+    MemoryCard::Array& a = g_card.arrays[static_cast<std::size_t>(array)];
+    const bool ok = data &&
+        layer < a.layers &&
+        mip < a.mips &&
+        width == (a.width >> mip) &&
+        height == (a.height >> mip) &&
+        bytes == lib::bc_bytes(a.format, width, height) &&
+        static_cast<int>(mip) == a.written[layer]; // уровни - по порядку
+    if (!ok)
+    {
+        ++g_card.tex_outside;
+        return;
+    }
+    ++a.written[layer];
+}
+
 void card_flush()
 {
     ++g_card.flushes;
@@ -250,6 +299,7 @@ void card_release()
         g_card.data[pool].clear();
         g_card.written[pool].clear();
     }
+    g_card.arrays.clear();
 }
 
 lw::Gpu card()
@@ -257,6 +307,8 @@ lw::Gpu card()
     lw::Gpu gpu;
     gpu.resize = card_resize;
     gpu.write = card_write;
+    gpu.tex_array = card_tex_array;
+    gpu.tex_write = card_tex_write;
     gpu.flush = card_flush;
     gpu.release = card_release;
     return gpu;
@@ -384,5 +436,134 @@ TEST_CASE("library render: with a video card connected the frame's calls read on
 
     lw::shutdown();
     lw::set_gpu(lw::Gpu()); // прочим тестам видеокарта не нужна
+    lw::set_log(nullptr);
+}
+
+namespace
+{
+// DDS 16 x 16 в DXT1 или DXT5, один уровень: сплошной цвет, у DXT5 левая половина прозрачна.
+std::vector<std::uint8_t> small_dds(bool alpha)
+{
+    std::vector<lib::Rgba> px(16 * 16);
+    for (std::size_t i = 0; i < px.size(); ++i)
+        px[i] = lib::Rgba{ 200, 120, 40, static_cast<std::uint8_t>(alpha && i % 16 < 8 ? 0 : 255) };
+    std::vector<std::uint8_t> blocks, file(128, 0);
+    lib::encode_level(alpha ? lib::TEX_BC3 : lib::TEX_BC1, px, 16, 16, blocks);
+    std::memcpy(file.data(), "DDS ", 4);
+    file[4] = 124;
+    file[12] = file[16] = 16;
+    file[28] = 1;
+    file[76] = 32;
+    file[80] = 4;
+    std::memcpy(file.data() + 84, alpha ? "DXT5" : "DXT1", 4);
+    file.insert(file.end(), blocks.begin(), blocks.end());
+    return file;
+}
+
+// Положить файл россыпью поверх архива библиотеки (папка rawdata читается первой).
+void put_loose(const Project& p, const std::string& prefix, const std::string& rel, const std::vector<std::uint8_t>& data)
+{
+    const std::string path = p.root + "/moviedata_ab12cd34/rawdata/" + prefix + rel;
+    std::error_code ec;
+    std::filesystem::create_directories(lib::fs_path(path).parent_path(), ec);
+    std::ofstream f(lib::fs_path(path), std::ios::binary);
+    f.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+}
+} // namespace
+
+TEST_CASE("library render: textures are made no bigger than asked and laid into arrays of the video card; calls name the array and the layer (mm9)")
+{
+    Project p("xr_library_render_textures");
+    const std::vector<lib::WorldPlace> worlds = lib::find_worlds(lib::library_dir(p.root));
+    REQUIRE_FALSE(worlds.empty());
+    const std::string prefix = worlds[0].prefix.empty() ? std::string() : worlds[0].prefix + "/";
+    // настоящие текстуры вместо файлов-пустышек мира теста: две без альфы, две с ней; пятая остаётся пустышкой
+    put_loose(p, prefix, lib::texture_path("/t/wall"), small_dds(false));
+    put_loose(p, prefix, lib::texture_path("/t/wood_ab"), small_dds(false));
+    put_loose(p, prefix, lib::texture_path("/Game/_Stalker_2/T/Leaf#1f"), small_dds(true));
+    put_loose(p, prefix, lib::texture_path("/t/grass_a"), small_dds(true));
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card());
+    unsigned frame = 0;
+    lw::command("tex", "8 64");
+    CHECK(said("tex: side 8, up to 64 MB"));
+    lw::command("accept", "4");
+    CHECK(said("accept: up to 4.0 ms"));
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(g_card.outside == 0);
+    CHECK(g_card.tex_outside == 0);
+
+    // два вида массивов: BC1 и BC3, 8 x 8 с двумя уровнями; у каждого занятого слоя записаны оба уровня
+    REQUIRE(g_card.arrays.size() == 2);
+    int formats = 0, layers_written = 0;
+    for (const MemoryCard::Array& a : g_card.arrays)
+    {
+        formats |= a.format == lib::TEX_BC1 ? 1 : a.format == lib::TEX_BC3 ? 2 : 4;
+        CHECK(a.width == 8);
+        CHECK(a.height == 8);
+        CHECK(a.mips == 2);
+        CHECK(a.layers == 8);
+        for (int n : a.written)
+        {
+            CHECK((n == 0 || n == 2));
+            layers_written += n == 2 ? 1 : 0;
+        }
+    }
+    CHECK(formats == 3);
+    CHECK(layers_written == 4);
+
+    lw::DrawFrame f;
+    REQUIRE(lw::draw_frame(frame, f));
+    std::size_t textured = 0, cut = 0;
+    for (const lw::DrawItem& it : f.items)
+    {
+        if (it.array < 0)
+            continue;
+        ++textured;
+        REQUIRE(static_cast<std::size_t>(it.array) < g_card.arrays.size());
+        const MemoryCard::Array& a = g_card.arrays[static_cast<std::size_t>(it.array)];
+        REQUIRE(it.layer >= 0.f);
+        REQUIRE(static_cast<std::size_t>(it.layer) < a.written.size());
+        CHECK(a.written[static_cast<std::size_t>(it.layer)] == 2); // вызов смотрит в записанный слой
+        if (it.alpha > 0.f)
+        {
+            ++cut;
+            CHECK(a.format == lib::TEX_BC3); // вырезаемое по альфе - из массива с альфой
+            CHECK(it.two_sided);
+        }
+    }
+    CHECK(textured > 0);
+    CHECK(cut > 0);
+    CHECK(textured < f.items.size()); // у части материалов текстуры нет: цвет по виду материала
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("textures side 8: 4 in 2 arrays", from));
+    CHECK(said("accept share 4.0 ms", from));
+
+    // без текстур: их файлы не читаются, массивов нет
+    const int releases = g_card.releases;
+    lw::command("tex", "0");
+    lw::command("open", p.root.c_str());
+    CHECK(g_card.releases == releases + 1);
+    CHECK(g_card.arrays.empty());
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(g_card.arrays.empty());
+    REQUIRE(lw::draw_frame(frame, f));
+    for (const lw::DrawItem& it : f.items)
+        CHECK(it.array < 0);
+    from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("textures side 0: 0 in 0 arrays", from));
+
+    lw::command("tex", "512 1024"); // как было - прочим тестам
+    lw::command("accept", "2");
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);
 }

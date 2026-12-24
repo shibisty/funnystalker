@@ -42,6 +42,7 @@ public:
     {
         IBlender::Compile(C);
         C.r_Pass("lw_static", "lw_static", false, TRUE, TRUE);
+        C.r_dx11Sampler("smp_base"); // mm9: текстуры мира (массив в t7 ставит lw_draw)
         C.r_End();
     }
 };
@@ -53,6 +54,8 @@ VertexElement lw_decl[] = {
     { 0, 16,  D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0 },
     D3DDECL_END()
 };
+
+constexpr u32 kLwTexSlot = 7; // регистр lw_tex в lw_static.ps
 
 ref_shader g_lw_sh;
 ref_geom g_lw_geom;
@@ -71,6 +74,16 @@ void lw_gpu_write_cb(int pool, std::uint32_t at, const void* data, std::uint32_t
     dg::lw_gpu_write(pool, at, data, count);
 }
 
+bool lw_gpu_tex_array_cb(int array, int format, std::uint32_t width, std::uint32_t height, std::uint32_t mips, std::uint32_t layers)
+{
+    return dg::lw_gpu_tex_array(array, format, width, height, mips, layers);
+}
+
+void lw_gpu_tex_write_cb(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data, std::uint32_t bytes)
+{
+    dg::lw_gpu_tex_write(array, layer, mip, width, height, data, bytes);
+}
+
 void lw_gpu_flush_cb()
 {
     dg::lw_gpu_flush();
@@ -87,6 +100,8 @@ void lw_draw_connect()
     lw::Gpu gpu;
     gpu.resize = lw_gpu_resize_cb;
     gpu.write = lw_gpu_write_cb;
+    gpu.tex_array = lw_gpu_tex_array_cb;
+    gpu.tex_write = lw_gpu_tex_write_cb;
     gpu.flush = lw_gpu_flush_cb;
     gpu.release = lw_gpu_release_cb;
     lw::set_gpu(gpu);
@@ -158,6 +173,10 @@ void lw_draw(CBackend& cmd_list)
     const u32 one_sided = cull_of[g_lw_list.cull >= 0 && g_lw_list.cull < 3 ? g_lw_list.cull : 0];
     u32 cull = u32(-1), draws = 0;
     u64 triangles = 0;
+    // mm9: массив текстур прохода - пиксельному шейдеру в t7 (Texture2DArray lw_tex); вызовы идут проходами по
+    // массивам, так что смен немного. Нет массива - заглушка и цвет по виду материала (слой < 0).
+    int array = -2;
+    bool textured = false;
     for (const lw::DrawItem& it : g_lw_list.items)
     {
         const u32 want = it.two_sided ? CULL_NONE : one_sided;
@@ -166,8 +185,13 @@ void lw_draw(CBackend& cmd_list)
             cmd_list.set_CullMode(want);
             cull = want;
         }
+        if (it.array != array)
+        {
+            array = it.array;
+            cmd_list.SRVSManager.SetPSResource(kLwTexSlot, dg::lw_gpu_texture(array, textured));
+        }
         cmd_list.set_c(s_lw_rec, Fvector4{ it.offset[0], it.offset[1], it.offset[2], float(it.base_instance) });
-        cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, it.layer, it.alpha, it.lod });
+        cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, textured ? it.layer : -1.f, it.alpha, it.lod });
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;
         triangles += u64(it.count / 3) * it.instances;
@@ -175,6 +199,7 @@ void lw_draw(CBackend& cmd_list)
     dg::pso_index32(false);
     rhi::BufferSRV* none[1] = { nullptr };
     bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, none);
+    cmd_list.SRVSManager.SetPSResource(kLwTexSlot, nullptr);
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);
     lw::draw_done(frame, draws, triangles);

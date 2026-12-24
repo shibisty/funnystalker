@@ -11,6 +11,8 @@
 #include "dg_internal.h"
 #include "dg_library_gpu.h"
 
+#include <vector>
+
 namespace xray::render::dg
 {
 using namespace Diligent;
@@ -25,10 +27,43 @@ struct LwPool
 
 LwPool g_lw_pool[3];
 unsigned g_lw_generation = 0;
-bool g_lw_dirty = false; // были записи или новый буфер: перед рисованием вернуть состояния чтения
+bool g_lw_dirty = false;                       // были записи или новый буфер: перед рисованием вернуть состояния чтения
+std::vector<RefCntAutoPtr<ITexture>> g_lw_tex; // mm9: массивы текстур по номерам модуля мира
+std::vector<bool> g_lw_tex_dirty;              // в массив писали: перед рисованием вернуть состояние чтения
+RefCntAutoPtr<ITexture> g_lw_tex_none;         // заглушка: один белый блок
 constexpr Uint32 kLwStride[3] = { 24, 4, 48 };
 const char* const kLwName[3] = { "lw vertices", "lw indices", "lw matrices" };
 } // namespace
+
+// Заглушка текстуры - заводится вместе с первым буфером (поток рендера), чтобы рисованию не пришлось создавать её.
+static void lw_gpu_tex_none(IRenderDevice* dev, IDeviceContext* ctx)
+{
+    if (g_lw_tex_none)
+        return;
+    TextureDesc td;
+    td.Name = "lw texture none";
+    td.Type = RESOURCE_DIM_TEX_2D_ARRAY;
+    td.Width = td.Height = 4;
+    td.ArraySize = 1;
+    td.MipLevels = 1;
+    td.Format = TEX_FORMAT_BC1_UNORM;
+    td.Usage = USAGE_DEFAULT;
+    td.BindFlags = BIND_SHADER_RESOURCE;
+    dev->CreateTexture(td, nullptr, &g_lw_tex_none);
+    if (!g_lw_tex_none)
+    {
+        Msg("! [LW] gpu: the stand-in texture was not made");
+        return;
+    }
+    static const Uint8 white[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0 };
+    const Box box{ 0, 4, 0, 4, 0, 1 };
+    TextureSubResData sub;
+    sub.pData = white;
+    sub.Stride = 8;
+    ctx->UpdateTexture(g_lw_tex_none, 0, 0, box, sub, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    StateTransitionDesc tr{ g_lw_tex_none.RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE };
+    ctx->TransitionResourceStates(1, &tr);
+}
 
 bool lw_gpu_resize(int pool, unsigned units)
 {
@@ -62,6 +97,7 @@ bool lw_gpu_resize(int pool, unsigned units)
         Msg("! [LW] gpu: buffer '%s' of %.1f MB was not made", kLwName[pool], double(bytes) / 1048576.0);
         return false;
     }
+    lw_gpu_tex_none(dev, ctx);
     if (p.buffer && p.bytes) // прежнее содержимое остаётся на своих местах
         ctx->CopyBuffer(p.buffer, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, fresh, 0, p.bytes, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     state_foreign(); // состояния ресурсов меняли мимо пути рисования движка
@@ -104,7 +140,75 @@ void lw_gpu_flush()
             tr[n++] = StateTransitionDesc{ g_lw_pool[k].buffer.RawPtr(), RESOURCE_STATE_UNKNOWN, want[k], STATE_TRANSITION_FLAG_UPDATE_STATE };
     if (n)
         ctx->TransitionResourceStates(n, tr);
+    for (std::size_t k = 0; k < g_lw_tex.size(); ++k)
+        if (g_lw_tex_dirty[k] && g_lw_tex[k])
+        {
+            g_lw_tex_dirty[k] = false;
+            StateTransitionDesc one{ g_lw_tex[k].RawPtr(), RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE };
+            ctx->TransitionResourceStates(1, &one);
+        }
     state_foreign();
+}
+
+bool lw_gpu_tex_array(int array, int format, unsigned width, unsigned height, unsigned mips, unsigned layers)
+{
+    IRenderDevice* dev = diligent_device();
+    if (array < 0 || array > 4095 || !dev || api_d3d11() || !width || !height || !mips || !layers)
+        return false;
+    TextureDesc td;
+    td.Name = "lw textures";
+    td.Type = RESOURCE_DIM_TEX_2D_ARRAY;
+    td.Width = width;
+    td.Height = height;
+    td.ArraySize = layers;
+    td.MipLevels = mips;
+    td.Format = format == 1 ? TEX_FORMAT_BC1_UNORM : TEX_FORMAT_BC3_UNORM;
+    td.Usage = USAGE_DEFAULT;
+    td.BindFlags = BIND_SHADER_RESOURCE;
+    RefCntAutoPtr<ITexture> tex;
+    dev->CreateTexture(td, nullptr, &tex);
+    if (!tex)
+    {
+        Msg("! [LW] gpu: texture array %d (%s %ux%u, %u levels, %u layers) was not made", array, format == 1 ? "BC1" : "BC3", width, height, mips, layers);
+        return false;
+    }
+    if (g_lw_tex.size() <= static_cast<std::size_t>(array))
+    {
+        g_lw_tex.resize(static_cast<std::size_t>(array) + 1);
+        g_lw_tex_dirty.resize(static_cast<std::size_t>(array) + 1, false);
+    }
+    g_lw_tex[static_cast<std::size_t>(array)] = tex;
+    g_lw_tex_dirty[static_cast<std::size_t>(array)] = true;
+    g_lw_dirty = true;
+    return true;
+}
+
+void lw_gpu_tex_write(int array, unsigned layer, unsigned mip, unsigned width, unsigned height, const void* data, unsigned bytes)
+{
+    IDeviceContext* ctx = diligent_context();
+    if (array < 0 || static_cast<std::size_t>(array) >= g_lw_tex.size() || !g_lw_tex[static_cast<std::size_t>(array)] || !ctx || !data)
+        return;
+    ITexture* tex = g_lw_tex[static_cast<std::size_t>(array)];
+    const TextureDesc& td = tex->GetDesc();
+    const Uint32 block = td.Format == TEX_FORMAT_BC1_UNORM ? 8u : 16u;
+    const Uint64 row = Uint64((width + 3) / 4) * block;
+    if (layer >= td.ArraySize || mip >= td.MipLevels || Uint64(bytes) < row * ((height + 3) / 4))
+        return;
+    const Box box{ 0, width, 0, height, 0, 1 };
+    TextureSubResData sub;
+    sub.pData = data;
+    sub.Stride = row;
+    ctx->UpdateTexture(tex, mip, layer, box, sub, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    state_foreign();
+    g_lw_tex_dirty[static_cast<std::size_t>(array)] = true;
+    g_lw_dirty = true;
+}
+
+Diligent::ITextureView* lw_gpu_texture(int array, bool& real)
+{
+    real = array >= 0 && static_cast<std::size_t>(array) < g_lw_tex.size() && g_lw_tex[static_cast<std::size_t>(array)];
+    ITexture* tex = real ? g_lw_tex[static_cast<std::size_t>(array)].RawPtr() : g_lw_tex_none.RawPtr();
+    return tex ? tex->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) : nullptr;
 }
 
 void lw_gpu_release()
@@ -116,6 +220,10 @@ void lw_gpu_release()
         p.buffer.Release();
         p.bytes = 0;
     }
+    any = any || !g_lw_tex.empty() || g_lw_tex_none;
+    g_lw_tex.clear();
+    g_lw_tex_dirty.clear();
+    g_lw_tex_none.Release();
     g_lw_dirty = false;
     if (any)
     {
