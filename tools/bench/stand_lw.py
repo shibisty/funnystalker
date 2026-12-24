@@ -5,7 +5,9 @@
 
 Запускает xrFrame на уровне игры, открывает мир библиотеки командами lw_* (dg/dg_library.h), ждёт, пока он
 прочитается вокруг камеры, и собирает из лога движка строки [LW] в tools/bench/last_lw.txt (весь лог - рядом,
-last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_baseline_log.txt). Картинки на этом шаге нет: мир только течёт и считает, что положил бы на видеокарту.
+last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_baseline_log.txt). С mm8 мир рисуется: стенд кладёт
+шейдеры мира (res/gamedata/shaders/dg/lw_*) в каталог шейдеров игры и снимает три кадра в tools/bench: last_lw_shot0.png -
+до открытия мира, last_lw_shot1.png - мир из той же точки, last_lw_shot2.png - сверху. Раньше: мир только течёт и считает, что положил бы на видеокарту.
 
   проект        файл .smm, папка проекта или moviedata_<id>; без него - переменная XR_LW_PROJECT
   -world имя    мир библиотеки, если их несколько (по умолчанию первый)
@@ -21,6 +23,9 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -game папка   каталог игры (STAND_GAME или C:\\games\\stalker\\Call of Pripyat)
   -exe файл     другой xrFrame
   -baseline     тот же прогон без мира библиотеки (ни одной команды lw_*): с чем сравнивать код возврата движка
+  -noshaders    не копировать шейдеры мира в каталог игры (gamedata\\shaders\\dg)
+  -noshot       без снимков кадра
+  -nodraw       мир не рисовать (lw_draw 0): только поток данных, как до mm8
 Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
 import glob
 import os
@@ -34,6 +39,7 @@ BENCH = os.path.join(ROOT, "tools", "bench")
 SUMMARY = os.path.join(BENCH, "last_lw.txt")
 LOG_COPY = os.path.join(BENCH, "last_lw_log.txt")
 SCRIPT = os.path.join(BENCH, "last_lw_bench.txt")
+SHOT = os.path.join(BENCH, "last_lw_shot%d.png")       # снимки кадра: 0 - до мира, 1 - мир, 2 - сверху
 CAMERA = (0.0, 60.0, 0.0)                                # где камера стоит в мире движка
 NT_STATUS = {0xC0000005: "нарушение доступа", 0xC0000135: "не найдена DLL", 0xC0000409: "переполнение стека или abort",
              0xC000001D: "недопустимая инструкция", 0x80000003: "точка останова (assert)", 0xC00000FD: "переполнение стека"}
@@ -48,7 +54,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "baseline": False}
+         "exe": "", "extra": [], "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -65,8 +71,8 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a == "-baseline":
-            o["baseline"] = True
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw"):
+            o[a[1:]] = True
         elif a == "-at":
             try:
                 o["at"] = tuple(float(v) for v in take(3))
@@ -102,9 +108,11 @@ def bench_text(o):
                           "cam %g,%g,%g hpb 0,-10,0" % CAMERA, "warm 30", "wait %g" % o["secs"], "quit"]) + "\n"
     anchor = tuple(o["at"][k] - CAMERA[k] for k in range(3))
     world = ' "" %s' % o["world"] if o["world"] else ""
+    shot = (lambda k: ["shot %s" % SHOT % k]) if not o["noshot"] else (lambda k: [])
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % CAMERA,
-             "warm 30",
+             "warm 30"] + shot(0) + [
+             "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
              "cmd lw_queue %d" % o["queue"] if o["queue"] else "cmd lw_queue",
              "cmd lw_range %g" % o["range"],
@@ -113,10 +121,46 @@ def bench_text(o):
              "cmd lw_log 600",
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
              "wait %g" % o["secs"],
-             "cmd lw_stat",
+             "cmd lw_stat"] + shot(1) + ([
+             "cam %g,%g,%g hpb 0,-40,0" % (CAMERA[0], CAMERA[1] + 90.0, CAMERA[2]),     # тот же участок сверху
+             "wait 8",
+             "cmd lw_stat"] + shot(2) if not o["noshot"] else []) + [
              "cmd lw_close",
              "quit"]
     return "\n".join(lines) + "\n"
+
+
+def put_shaders(game, out):
+    """шейдеры мира - в каталог шейдеров игры (движок читает их из $game_shaders$\\dg). -> можно ли рисовать"""
+    src = sorted(glob.glob(os.path.join(ROOT, "res", "gamedata", "shaders", "dg", "lw_*")))
+    dst = os.path.join(game, "gamedata", "shaders", "dg")
+    if not src:
+        out.append("шейдеры мира: нет res/gamedata/shaders/dg/lw_* в движке")
+        return False
+    if not os.path.isdir(dst):
+        out.append("шейдеры мира: нет каталога %s - движок берёт шейдеры из другого места, скопируйте lw_* туда сами" % dst)
+        return False
+    copied, same = [], []
+    for p in src:
+        to = os.path.join(dst, os.path.basename(p))
+        with open(p, "rb") as f:
+            data = f.read()
+        try:
+            with open(to, "rb") as f:
+                if f.read() == data:
+                    same.append(os.path.basename(p))
+                    continue
+        except OSError:
+            pass
+        try:
+            with open(to, "wb") as f:
+                f.write(data)
+        except OSError as e:
+            out.append("шейдеры мира: %s не записан: %s" % (to, e))
+            return False
+        copied.append(os.path.basename(p))
+    out.append("шейдеры мира в %s: скопированы %s; уже были те же %s" % (dst, ", ".join(copied) or "-", ", ".join(same) or "-"))
+    return True
 
 
 def newest_log(game, since):
@@ -138,8 +182,13 @@ def read_lines(path):
 def digest(lines):
     """что из лога идёт в сводку: строки мира, ход скрипта, признаки падения"""
     world, bench, trouble, quit_seen = [], [], [], False
-    for ln in lines:
+    shader = []                                           # строки о шейдерах мира и то, что компилятор сказал над ними
+    for n, ln in enumerate(lines):
         s = ln.strip()
+        if "lw_static" in s and "[LW]" not in s and not s.startswith("* bench:"):
+            for prev in lines[max(0, n - 14):n + 1]:
+                if prev.strip() and prev.strip() not in shader:
+                    shader.append(prev.strip())
         if "[LW]" in s:
             world.append(s)
         elif s.startswith("* bench:") or s.startswith("! bench:"):
@@ -147,9 +196,10 @@ def digest(lines):
         elif "KERNEL:QUIT" in s:
             quit_seen = True
         elif any(k in s for k in ("FATAL ERROR", "stack trace:", "Unhandled exception", "Expression    :", "Description   :", "device removed",
-                                  "! SDK-only command:  lw_", "! Unknown command:  lw_")):
+                                  "! SDK-only command:  lw_", "! Unknown command:  lw_", "DEVICE_REMOVED", "DXGI_ERROR",
+                                  "! screenshot:", "Failed to make a screenshot")):
             trouble.append(s)
-    return world, bench, trouble, quit_seen
+    return world, bench, trouble, quit_seen, shader
 
 
 def verdict(world):
@@ -211,6 +261,14 @@ def main(argv):
         project = os.path.abspath(o["project"])
         if not os.path.exists(project):
             return finish(2, "нет проекта %s" % project)
+    if not o["baseline"] and not o["nodraw"] and not o["noshaders"]:
+        put_shaders(o["game"], out)
+    shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
+    for p in shots:                                       # прежние снимки не выдать за новые
+        try:
+            os.replace(p, p[:-4] + "_prev.png")
+        except OSError:
+            pass
     with open(script, "w", encoding="utf-8", newline="\n") as f:
         f.write(bench_text(o))
     cmd = [exe, o["mode"], o["render"], "-frame_diag", "--level", o["level"], "--bench", script] + o["extra"]
@@ -240,11 +298,17 @@ def main(argv):
         shutil.copyfile(log, log_copy)
     except OSError as e:
         out.append("копия лога не записана: %s" % e)
-    world, bench, trouble, quit_seen = digest(read_lines(log))
+    world, bench, trouble, quit_seen, shader = digest(read_lines(log))
     opened, settled, reported, failed = verdict(world)
     if not o["baseline"]:
         out.append("--- мир библиотеки (%d строк)" % len(world))
         out.extend(world[:200])
+        if shader:
+            out.append("--- шейдеры мира в логе (%d строк)" % len(shader))
+            out.extend(s[:400] for s in shader[:80])
+        if shots:
+            out.append("--- снимки: " + "; ".join("%s %s" % (os.path.basename(p), "%d КБ" % (os.path.getsize(p) >> 10) if os.path.isfile(p)
+                                                                 else "НЕТ") for p in shots))
     out.append("--- скрипт стенда (%d строк)" % len(bench))
     out.extend(bench[:60])
     if trouble:

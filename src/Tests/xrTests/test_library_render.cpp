@@ -10,6 +10,8 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -194,5 +196,193 @@ TEST_CASE("library render: shutting down with reading in flight is clean, and th
     lw::command("open", p.root.c_str());
     lw::command("anchor", "0 0 0");
     CHECK(frames_until_settled(20.f, 6.f, 20.f, frame));
+    lw::set_log(nullptr);
+}
+
+namespace
+{
+// mm8: видеокарта в памяти - три буфера (вершины 24 байта, индексы 4, матрицы 48), как их держит dg_library_gpu.cpp
+struct MemoryCard
+{
+    static constexpr std::uint32_t stride[3] = { 24, 4, 48 };
+    std::vector<std::uint8_t> data[3];
+    std::vector<bool> written[3];
+    int resizes = 0, releases = 0, flushes = 0;
+    std::uint64_t outside = 0; // записей мимо буфера
+    bool refuse = false;       // буферы не создаются
+};
+
+MemoryCard g_card;
+
+bool card_resize(int pool, std::uint32_t units)
+{
+    if (g_card.refuse)
+        return false;
+    ++g_card.resizes;
+    g_card.data[pool].resize(static_cast<std::size_t>(units) * MemoryCard::stride[pool]); // прежнее остаётся на местах
+    g_card.written[pool].resize(units, false);
+    return true;
+}
+
+void card_write(int pool, std::uint32_t at, const void* data, std::uint32_t count)
+{
+    if (static_cast<std::size_t>(at) + count > g_card.written[pool].size())
+    {
+        ++g_card.outside;
+        return;
+    }
+    std::memcpy(g_card.data[pool].data() + static_cast<std::size_t>(at) * MemoryCard::stride[pool], data,
+        static_cast<std::size_t>(count) * MemoryCard::stride[pool]);
+    for (std::uint32_t k = 0; k < count; ++k)
+        g_card.written[pool][at + k] = true;
+}
+
+void card_flush()
+{
+    ++g_card.flushes;
+}
+
+void card_release()
+{
+    ++g_card.releases;
+    for (int pool = 0; pool < 3; ++pool)
+    {
+        g_card.data[pool].clear();
+        g_card.written[pool].clear();
+    }
+}
+
+lw::Gpu card()
+{
+    lw::Gpu gpu;
+    gpu.resize = card_resize;
+    gpu.write = card_write;
+    gpu.flush = card_flush;
+    gpu.release = card_release;
+    return gpu;
+}
+
+// Сколько вызовов читают то, чего в буферах видеокарты нет (индексы, вершины по ним, матрицы).
+std::uint64_t broken_items(const lw::DrawFrame& f, std::uint64_t& triangles)
+{
+    std::uint64_t bad = 0;
+    triangles = 0;
+    for (const lw::DrawItem& it : f.items)
+    {
+        bool ok = it.count &&
+            it.count % 3 == 0 &&
+            it.instances &&
+            it.base_vertex >= 0 &&
+            static_cast<std::size_t>(it.first) + it.count <= g_card.written[1].size() &&
+            static_cast<std::size_t>(it.base_instance) + it.instances <= g_card.written[2].size();
+        for (std::uint32_t k = 0; ok && k < it.instances; ++k)
+            ok = g_card.written[2][it.base_instance + k];
+        for (std::uint32_t k = 0; ok && k < it.count; ++k)
+        {
+            std::uint32_t index = 0;
+            ok = g_card.written[1][it.first + k];
+            std::memcpy(&index, g_card.data[1].data() + static_cast<std::size_t>(it.first + k) * 4, 4);
+            const std::size_t vertex = static_cast<std::size_t>(it.base_vertex) + index;
+            ok = ok && vertex < g_card.written[0].size() && g_card.written[0][vertex];
+        }
+        bad += ok ? 0 : 1;
+        triangles += static_cast<std::uint64_t>(it.count / 3) * it.instances;
+    }
+    return bad;
+}
+} // namespace
+
+TEST_CASE("library render: with a video card connected the frame's calls read only what was put into its buffers (mm8)")
+{
+    Project p("xr_library_render_card");
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card());
+    unsigned frame = 0;
+    lw::DrawFrame f;
+    CHECK_FALSE(lw::draw_frame(0, f)); // мира нет
+
+    lw::command("open", p.root.c_str());
+    CHECK(said("open: video card connected"));
+    CHECK(g_card.resizes >= 3);
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(g_card.outside == 0);
+    CHECK(g_card.flushes == static_cast<int>(frame)); // раз в кадр, после записей
+
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK_FALSE(f.items.empty());
+    CHECK(f.cull == 0);
+    std::uint64_t triangles = 0;
+    CHECK(broken_items(f, triangles) == 0);
+    CHECK(triangles > 0);
+    bool solid = false, open_faces = false;
+    for (const lw::DrawItem& it : f.items)
+    {
+        solid = solid || !it.two_sided;
+        open_faces = open_faces || it.two_sided;
+        CHECK(it.tint >= 0.f);
+    }
+    CHECK(solid);
+    CHECK(open_faces); // в мире теста есть двустороннее (трава)
+    // места - в координатах движка: якорь (20, 0, 20) вычтен из углов ячеек
+    lw::DrawFrame moved;
+    lw::command("anchor", "120 0 20");
+    lw::Camera cam;
+    cam.pos[0] = -100.f; // та же точка мира библиотеки
+    cam.pos[1] = 6.f;
+    cam.frame = ++frame;
+    lw::frame(cam);
+    REQUIRE(lw::draw_frame(frame, moved));
+    REQUIRE(moved.items.size() == f.items.size());
+    for (std::size_t k = 0; k < f.items.size(); ++k)
+    {
+        CHECK(moved.items[k].offset[0] == doctest::Approx(f.items[k].offset[0] - 100.f));
+        CHECK(moved.items[k].offset[2] == doctest::Approx(f.items[k].offset[2]));
+        CHECK(moved.items[k].base_instance == f.items[k].base_instance);
+    }
+
+    CHECK_FALSE(lw::draw_frame(frame + 1, f)); // кадра с таким номером не было
+    lw::draw_done(frame, 7, 1234);
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("draw 1, video card connected", from));
+    CHECK(said("drawn in frame", from));
+    CHECK(said("7 calls, 1234 triangles", from));
+
+    lw::command("cull", "none");
+    CHECK(said("cull: none"));
+    lw::command("draw", "0");
+    cam.frame = ++frame;
+    lw::frame(cam);
+    CHECK_FALSE(lw::draw_frame(frame, f));
+    lw::command("draw", "1");
+    cam.frame = ++frame;
+    lw::frame(cam);
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK(f.cull == 2);
+    lw::command("cull", "ccw");
+
+    const int releases = g_card.releases;
+    lw::command("close", "");
+    CHECK(g_card.releases == releases + 1);
+    CHECK_FALSE(lw::draw_frame(frame, f));
+
+    // видеокарта не дала буферы: мир читается, как без неё, и говорит об этом; рисовать нечего
+    g_card = MemoryCard();
+    g_card.refuse = true;
+    from = g_lines.size();
+    lw::command("open", p.root.c_str());
+    CHECK(said("its buffers were not made", from));
+    REQUIRE(frames_until_settled(-100.f, 6.f, 0.f, frame));
+    CHECK_FALSE(lw::draw_frame(frame, f));
+    lw::command("stat", "");
+    CHECK(said("video card buffers failed", from));
+
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu()); // прочим тестам видеокарта не нужна
     lw::set_log(nullptr);
 }

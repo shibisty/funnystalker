@@ -1784,6 +1784,10 @@ int pso_draw_apply(unsigned long long key, const PsoState& s, IDeviceContext* ct
     return bound ? 1 : 2; // net816/820/821
 }
 
+// mm8 (LW3d): индексы 32 бита - сетки мира библиотеки (pipeline/r2_lw_draw.cpp); флаг потока на время его вызовов
+static thread_local bool tl_index32 = false;
+void pso_index32(bool on) { tl_index32 = on; }
+
 void pso_draw_indexed(IDeviceContext* ctx, unsigned index_count, unsigned start_index, int base_vertex,
     unsigned instances)
 {
@@ -1794,7 +1798,7 @@ void pso_draw_indexed(IDeviceContext* ctx, unsigned index_count, unsigned start_
         return;
     DrawIndexedAttribs a;
     a.NumIndices = index_count;
-    a.IndexType = VT_UINT16; // индексы движка - 16 бит (CBackend::set_Indices)
+    a.IndexType = tl_index32 ? VT_UINT32 : VT_UINT16; // индексы движка - 16 бит (CBackend::set_Indices); mm8: мир библиотеки - 32
     a.FirstIndexLocation = start_index;
     a.BaseVertex = Uint32(base_vertex);
     a.NumInstances = instances;

@@ -4,6 +4,7 @@
 #include "xrRender_console.h"
 #include "Engine/Render/xrRender/dg/dg_diligent.h" // net795: dg_resources
 #include "Engine/Render/xrRender/dg/dg_library.h" // mm5 (LW3c): команды lw_* - мир библиотеки мувимейкера
+#include "Engine/Render/xrRender/lw_draw.h" // mm8 (LW3d): lw_draw_connect
 #ifdef XR_RENDER_NG
 #include "Engine/Render/xrRenderNG/ng_frame_graph.h" // net1373 (NG1a): ng_graph
 #include "Engine/Render/xrRenderNG/ng_lights.h" // net1375 (NG2a): ng_cluster_debug
@@ -1307,6 +1308,8 @@ static void lw_threads_action(pcstr args) { lw::command("threads", args); }
 static void lw_queue_action(pcstr args) { lw::command("queue", args); } // mm6
 static void lw_log_action(pcstr args) { lw::command("log", args); }
 static void lw_stat_action(pcstr args) { lw::command("stat", args); }
+static void lw_draw_action(pcstr args) { lw::command("draw", args); } // mm8
+static void lw_cull_action(pcstr args) { lw::command("cull", args); } // mm8
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
@@ -1355,6 +1358,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_queue", lw_queue_action)); // mm6
     CV.push_back(RenderCVar::A("lw_log", lw_log_action));
     CV.push_back(RenderCVar::A("lw_stat", lw_stat_action));
+    CV.push_back(RenderCVar::A("lw_draw", lw_draw_action)); // mm8
+    CV.push_back(RenderCVar::A("lw_cull", lw_cull_action)); // mm8
+    lw_draw_connect(); // mm8 (LW3d): буферы мира библиотеки - на видеокарту (dg_library_gpu.cpp)
 
 #ifdef DEBUG
 #if RENDER != R_R1

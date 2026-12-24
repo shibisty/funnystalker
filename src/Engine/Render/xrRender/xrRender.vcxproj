@@ -243,6 +243,8 @@
     <ClInclude Include="dg\dg_diligent.h" />
     <ClInclude Include="dg\dg_buffers.h" />
     <ClInclude Include="dg\dg_library.h" />
+    <ClInclude Include="dg\dg_library_gpu.h" />
+    <ClInclude Include="lw_draw.h" />
     <ClInclude Include="dg\dg_textures.h" />
     <ClInclude Include="dg\dg_passes.h" />
     <ClInclude Include="dg\dg_gi.h" />
@@ -486,6 +488,19 @@
     <ClCompile Include="dg\dg_library.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <ClCompile Include="dg\dg_library_gpu.cpp">
+      <!-- mm8 (LW3d): буферы мира библиотеки на Diligent - как dg_gi.cpp -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>$(xrExternals)DiligentCore\Primitives\interface;$(xrExternals)DiligentCore\Platforms\interface;$(xrExternals)DiligentCore\Platforms\Basic\interface;$(xrExternals)DiligentCore\Platforms\Win32\interface;$(xrExternals)DiligentCore\Common\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngine\interface;$(xrExternals)DiligentCore\Graphics\GraphicsAccessories\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3DBase\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D11\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineD3D12\interface;$(xrExternals)DiligentCore\Graphics\GraphicsEngineVulkan\interface;$(xrExternals)DiligentCore\Graphics\GraphicsTools\interface;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=1;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <!-- mm8 (LW3d): рисование мира библиотеки в G-буфер -->
+    <ClCompile Include="pipeline\r2_lw_draw.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <TreatWarningAsError>false</TreatWarningAsError>
     </ClCompile>
     <!-- mm5: распаковщик Zstandard одним файлом для архивов библиотеки (сторонний код на C, без предупреждений) -->
     <ClCompile Include="..\..\..\..\Externals\zstd\zstddeclib.c">

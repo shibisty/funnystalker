@@ -7,6 +7,7 @@
 #include "FBasicVisual.h"
 #include "FVisual.h"
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net891: gd3_buffers
+#include "Engine/Render/xrRender/lw_draw.h" // mm8 (LW3d): lw_draw
 #include "SkeletonCustom.h"
 #include "FLOD.h"
 #include "FTreeVisual.h" // net471
@@ -471,6 +472,9 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             if (gd0)
                 gd0_take(kGdNormal, gc0, gp0, gt0);
         }
+        // mm8 (LW3d): мир библиотеки мувимейкера - раз в кадр, в главном проходе G-буфера (lw_draw.h)
+        if (o.phase == CRender::PHASE_NORMAL && o.is_main_pass && _priority == 0)
+            lw_draw(cmd_list);
         // net891 (GD3): корзины отбора на GPU - раз в кадр (аргументы и счётчики записал cs_gd3_cull в rp_gbuffer)
         if (gd_main && RImplementation.gd3_on() && RImplementation.gd3_frame != RHost().Frame().dwFrame)
         {

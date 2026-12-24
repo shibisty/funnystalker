@@ -16,6 +16,7 @@
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net467: dg::set_gbuffer2
 #include "Engine/Render/xrRender/dg/dg_diligent.h" // net1054: dg::tess_patches_last
 #include "Engine/Render/xrRender/dg/dg_library.h" // mm5 (LW3c): lw::shutdown
+#include "Engine/Render/xrRender/lw_draw.h" // mm8 (LW3d): lw_draw_release
 #include "Engine/Render/xrRender/SkeletonCustom.h"
 #include "Engine/Render/xrRender/dxWallMarkArray.h"
 #include "Engine/Render/xrRender/dxUIShader.h"
@@ -1341,6 +1342,7 @@ void fp4_release(); // net941: r2_R_render.cpp
 
 void CRender::destroy()
 {
+    lw_draw_release(); // mm8 (LW3d): шейдер и геометрия мира библиотеки
     lw::shutdown(); // mm5 (LW3c): мир библиотеки - остановить его потоки чтения до сноса рендера
 #if defined(USE_DX11)
     CTexture::AsyncShutdown(); // net921: фоновые текстуры и заглушка - до сноса устройства

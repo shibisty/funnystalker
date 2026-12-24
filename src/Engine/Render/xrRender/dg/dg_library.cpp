@@ -26,34 +26,44 @@ namespace
 {
 namespace lib = xray::library;
 
-// Пока рисования нет, место видеокарты занимает счёт: сколько владелец положил бы в буферы. Текстуры не читаются.
+// Счёт того, что владелец кладёт в буферы, и (mm8) передача на видеокарту, если она подключена (set_gpu).
+// Текстуры пока не читаются.
 struct CountingSink : lib::OwnerSink
 {
     std::uint32_t size[3] = { 0, 0, 0 };
     std::uint64_t resizes = 0, writes = 0, units[3] = { 0, 0, 0 };
+    const Gpu* gpu = nullptr;
+    bool gpu_failed = false; // буфер не создался: дальше только счёт
 
     void resize(lib::OwnerPool pool, std::uint32_t count) override
     {
         size[static_cast<int>(pool)] = count;
         ++resizes;
+        if (gpu && gpu->resize && !gpu_failed && !gpu->resize(static_cast<int>(pool), count))
+            gpu_failed = true;
     }
 
-    void write_vertices(std::uint32_t, const lib::MeshVertex*, std::uint32_t count) override
+    void put(int pool, std::uint32_t at, const void* data, std::uint32_t count)
     {
-        units[0] += count;
+        units[pool] += count;
         ++writes;
+        if (gpu && gpu->write && !gpu_failed && count)
+            gpu->write(pool, at, data, count);
     }
 
-    void write_indices(std::uint32_t, const std::uint32_t*, std::uint32_t count) override
+    void write_vertices(std::uint32_t at, const lib::MeshVertex* data, std::uint32_t count) override
     {
-        units[1] += count;
-        ++writes;
+        put(0, at, data, count);
     }
 
-    void write_instances(std::uint32_t, const float*, std::uint32_t count) override
+    void write_indices(std::uint32_t at, const std::uint32_t* data, std::uint32_t count) override
     {
-        units[2] += count;
-        ++writes;
+        put(1, at, data, count);
+    }
+
+    void write_instances(std::uint32_t at, const float* data, std::uint32_t count) override
+    {
+        put(2, at, data, count);
     }
 
     bool put_texture(int, const std::string&, const std::vector<std::uint8_t>&, int&, int&) override
@@ -76,6 +86,15 @@ struct State
     bool was_settled = false;
     double since_open_ms = 0.0;
     std::chrono::steady_clock::time_point opened;
+    // mm8: рисование
+    bool draw = true;
+    int cull = 0;                // 0 - ccw, 1 - cw, 2 - не отбрасывать
+    std::vector<DrawItem> items; // вызовы кадра frame
+    std::uint64_t skipped = 0;   // команд кадра, которые пока не рисуются (полупрозрачное)
+    unsigned drawn_frame = 0;    // что сообщил рендер о последнем нарисованном кадре
+    std::uint32_t drawn = 0;
+    std::uint64_t drawn_triangles = 0;
+    bool told_failed = false;
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -83,6 +102,7 @@ struct State
 State* g_state = nullptr;
 std::mutex g_guard; // команды консоли и кадр могут прийти из разных потоков
 void (*g_log)(const char*) = nullptr;
+Gpu g_gpu; // mm8: сторона видеокарты (пусто - только счёт)
 
 void say(const char* format, ...)
 {
@@ -204,6 +224,60 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(st.frame.triangles), st.ask_ms, st.accept_ms, st.frame_ms, st.worst_ms, pv.used(), pv.size(), pi.used(), pi.size(),
         pm.used(), pm.size(), static_cast<unsigned long long>(owner.budget.triangles), owner.budget.grass, owner.budget.min_scale, s.view.cam[0], s.view.cam[1],
         s.view.cam[2], s.view.range);
+    const char* card = !s.sink.gpu ? "not connected" : s.sink.gpu_failed ? "buffers failed" : "connected";
+    say("* [LW] %s: draw %d, video card %s; to draw %zu calls (not drawn yet %llu), drawn in frame %u: %u calls, %llu triangles; "
+        "written to buffers: vertices %llu, indices %llu, matrices %llu, resized %llu times",
+        why, s.draw ? 1 : 0, card, s.items.size(), static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn,
+        static_cast<unsigned long long>(s.drawn_triangles), static_cast<unsigned long long>(s.sink.units[0]), static_cast<unsigned long long>(s.sink.units[1]),
+        static_cast<unsigned long long>(s.sink.units[2]), static_cast<unsigned long long>(s.sink.resizes));
+}
+
+// mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
+// двустороннее и вырезаемое рисуется без отбрасывания граней.
+void build_items(State& s)
+{
+    s.items.clear();
+    s.skipped = 0;
+    if (!s.draw || !s.sink.gpu || s.sink.gpu_failed)
+        return;
+    const std::vector<lib::DrawCommand>& commands = s.world.commands();
+    const std::vector<lib::DrawRecord>& records = s.world.records();
+    s.items.reserve(commands.size());
+    for (const lib::DrawRun& run : s.world.runs())
+        for (std::uint32_t k = run.first; k < run.first + run.count && k < commands.size() && k < records.size(); ++k)
+        {
+            const lib::DrawCommand& c = commands[k];
+            const lib::DrawRecord& r = records[k];
+            if (!c.count || !c.instances || r.tint < 0.f)
+                continue;
+            if (run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER)
+            {
+                ++s.skipped;
+                continue;
+            }
+            DrawItem it;
+            it.count = c.count;
+            it.instances = c.instances;
+            it.first = c.first;
+            it.base_vertex = c.base_vertex;
+            it.base_instance = c.base_instance;
+            for (int a = 0; a < 3; ++a)
+                it.offset[a] = r.offset[a];
+            it.tint = r.tint;
+            it.layer = r.layer;
+            it.alpha = r.alpha;
+            it.lod = r.lod;
+            it.two_sided = run.pass != lib::PASS_SOLID;
+            s.items.push_back(it);
+        }
+}
+
+void close_world(State& s)
+{
+    s.world.close();
+    s.items.clear();
+    if (s.sink.gpu && s.sink.gpu->release)
+        s.sink.gpu->release();
 }
 
 void open_world(State& s, const std::vector<std::string>& w)
@@ -245,7 +319,10 @@ void open_world(State& s, const std::vector<std::string>& w)
         return;
     }
     std::string error;
+    close_world(s); // прежний мир и его буферы
     s.sink = CountingSink();
+    s.sink.gpu = g_gpu.resize && g_gpu.write ? &g_gpu : nullptr;
+    s.told_failed = false;
     s.options.limits.queue_for(s.options.threads, s.queue);
     s.options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
     const auto t0 = std::chrono::steady_clock::now();
@@ -260,6 +337,10 @@ void open_world(State& s, const std::vector<std::string>& w)
     say("* [LW] open: '%s' part '%s' world '%s': %zu cells, %zu layers, %u threads, in work at once up to %zu models, %zu levels, %zu cells, opened in %.0f ms",
         dir.c_str(), worlds[pick].prefix.c_str(), worlds[pick].world.c_str(), s.world.stats().cells_total, s.world.index().layers.size(), s.options.threads,
         s.options.limits.models, s.options.limits.meshes, s.options.limits.cells, std::chrono::duration<double, std::milli>(s.opened - t0).count());
+    say("* [LW] open: video card %s",
+        !s.sink.gpu           ? "not connected - the world is only counted" :
+            s.sink.gpu_failed ? "connected, but its buffers were not made - the world is only counted" :
+                                "connected");
 }
 } // namespace
 
@@ -282,7 +363,7 @@ void command(const char* name, const char* args)
     else if (what == "close")
     {
         const bool was = s.world.is_open();
-        s.world.close();
+        close_world(s);
         say("* [LW] close: %s", was ? "closed" : "no world was open");
     }
     else if (what == "anchor")
@@ -335,6 +416,20 @@ void command(const char* name, const char* args)
             s.log_every = static_cast<unsigned>(v[0]);
         say("* [LW] log: every %u frames", s.log_every);
     }
+    else if (what == "draw")
+    {
+        if (one)
+            s.draw = v[0] != 0.0;
+        say("* [LW] draw: %d", s.draw ? 1 : 0);
+    }
+    else if (what == "cull")
+    {
+        static const char* const names[3] = { "ccw", "cw", "none" };
+        for (int k = 0; k < 3; ++k)
+            if (!w.empty() && w[0] == names[k])
+                s.cull = k;
+        say("* [LW] cull: %s", names[s.cull]);
+    }
     else if (what == "stat")
         stat_line(s, "stat");
     else
@@ -365,6 +460,14 @@ void frame(const Camera& camera)
     // начало координат кадра - начало координат мира движка: записи команд несут места в его координатах
     s.world.step(s.view, planes.data(), 5, s.anchor);
     s.frame = camera.frame;
+    build_items(s);
+    if (s.sink.gpu && s.sink.gpu->flush && !s.sink.gpu_failed)
+        s.sink.gpu->flush();
+    if (s.sink.gpu_failed && !s.told_failed)
+    {
+        s.told_failed = true;
+        say("! [LW] video card: a buffer was not made - the world goes on being read, but is not drawn");
+    }
     s.since_open_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s.opened).count();
     const bool settled = s.world.stats().settled;
     if (settled && !s.was_settled)
@@ -379,8 +482,35 @@ void shutdown()
     std::lock_guard<std::mutex> lock(g_guard);
     if (!g_state)
         return;
-    g_state->world.close();
+    close_world(*g_state);
     delete g_state;
     g_state = nullptr;
+}
+
+void set_gpu(const Gpu& gpu)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    g_gpu = gpu;
+}
+
+bool draw_frame(unsigned frame, DrawFrame& out)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    out.items.clear();
+    if (!g_state || !g_state->world.is_open() || g_state->frame != frame || g_state->items.empty())
+        return false;
+    out.items = g_state->items;
+    out.cull = g_state->cull;
+    return true;
+}
+
+void draw_done(unsigned frame, std::uint32_t draws, std::uint64_t triangles)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    if (!g_state)
+        return;
+    g_state->drawn_frame = frame;
+    g_state->drawn = draws;
+    g_state->drawn_triangles = triangles;
 }
 } // namespace xray::render::lw

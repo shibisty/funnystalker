@@ -1,0 +1,30 @@
+#include "common.h"
+
+// mm8 (doc/library_plan.md LW3d): мир библиотеки мувимейкера - G-буфер. Текстур пока нет: цвет - по виду материала
+// (lw_mat.x, xrCore/common/LibraryStream.hpp: StreamTint), вырезаемое по альфе (lw_mat.z > 0) - зелёным, как листва.
+uniform float4	lw_mat;	// x - вид материала, y - слой текстур, z - порог вырезания, w - уровень модели
+
+struct lw_p
+{
+	float2	tc			: TEXCOORD0;
+	float4	position	: TEXCOORD1;
+	float3	N			: TEXCOORD2;
+};
+
+f_deffer main( lw_p I )
+{
+	float3	c	= float3( 0.50, 0.50, 0.48 );
+	if ( lw_mat.x > 3.5 )
+		c	= float3( 0.34, 0.30, 0.22 );	// земля
+	else if ( lw_mat.x > 2.5 )
+		c	= float3( 0.35, 0.45, 0.50 );	// стекло
+	else if ( lw_mat.x > 1.5 )
+		c	= float3( 0.10, 0.10, 0.10 );	// провода
+	else if ( lw_mat.x > 0.5 )
+		c	= float3( 0.10, 0.22, 0.26 );	// вода
+	if ( lw_mat.z > 0.0 )
+		c	= float3( 0.20, 0.30, 0.12 );
+
+	float4	Ne	= float4( normalize( I.N ), I.position.w );
+	return pack_gbuffer( Ne, float4( I.position.xyz + Ne.xyz * def_virtualh * 0.5, 0.125 ), float4( c, def_gloss ) );
+}

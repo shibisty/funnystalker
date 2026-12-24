@@ -376,6 +376,7 @@ int pso_draw_apply(unsigned long long key, const PsoState& s, Diligent::IDeviceC
 void pso_draw_indexed(Diligent::IDeviceContext* ctx, unsigned index_count, unsigned start_index, int base_vertex,
     unsigned instances);
 void pso_draw(Diligent::IDeviceContext* ctx, unsigned vertex_count, unsigned start_vertex);
+void pso_index32(bool on); // mm8 (LW3d): pso_draw_indexed этого потока - с индексами 32 бита (мир библиотеки)
 // net1054 (T6): цена тесселяции - рисование с HS/DS: вызовов и патчей (треугольников исходной сетки) за кадр; прошлый кадр - tess_patches_last()
 void tess_note(unsigned patches);
 unsigned long long tess_patches_last();

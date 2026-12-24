@@ -1,0 +1,182 @@
+#include "stdafx.h"
+// mm8 (doc/library_plan.md LW3d): мир библиотеки мувимейкера - первая картинка.
+//
+// Что рисуется: сетки уровней моделей мира (один буфер вершин, один буфер индексов по 32 бита), каждая со своими
+// расстановками подряд в буфере матриц. Данные кадра - список вызовов lw::draw_frame (dg_library.cpp), буферы -
+// dg_library_gpu.cpp. Шейдеры lw_static.vs / .ps (каталог шейдеров рендера) пишут G-буфер, как статика уровня;
+// текстур пока нет - цвет по виду материала. Вызов на команду: место ячейки и первая матрица - константой lw_rec.
+// Следующий шаг (doc/library_plan.md) - один multi-draw на проход и текстуры.
+#include "Engine/Render/xrRender/Blender.h"
+#include "Engine/Render/xrRender/dg/dg_library.h"
+#include "Engine/Render/xrRender/dg/dg_library_gpu.h"
+#include "Engine/Render/xrRender/lw_draw.h"
+
+namespace xray::render::RENDER_NAMESPACE
+{
+namespace
+{
+class CBlender_lw_static : public IBlender
+{
+public:
+    CBlender_lw_static()
+    {
+        description.CLS = 0;
+    }
+
+    virtual LPCSTR getComment()
+    {
+        return "INTERNAL: library world, static";
+    }
+
+    virtual BOOL canBeDetailed()
+    {
+        return FALSE;
+    }
+
+    virtual BOOL canBeLMAPped()
+    {
+        return FALSE;
+    }
+
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("lw_static", "lw_static", false, TRUE, TRUE);
+        C.r_End();
+    }
+};
+
+// xrCore/common/LibraryWorld.hpp: MeshVertex - место, нормаль байтами со знаком (/ 127), uv
+VertexElement lw_decl[] = {
+    { 0,  0,  D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
+    { 0, 12, D3DDECLTYPE_UBYTE4N, D3DDECLMETHOD_DEFAULT,   D3DDECLUSAGE_NORMAL, 0 },
+    { 0, 16,  D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0 },
+    D3DDECL_END()
+};
+
+ref_shader g_lw_sh;
+ref_geom g_lw_geom;
+unsigned g_lw_gen = ~0u;
+u32 g_lw_frame = u32(-1);
+bool g_lw_off = false; // шейдеров нет или не собрались - не пробовать каждый кадр
+lw::DrawFrame g_lw_list;
+
+bool lw_gpu_resize_cb(int pool, std::uint32_t units)
+{
+    return dg::lw_gpu_resize(pool, units);
+}
+
+void lw_gpu_write_cb(int pool, std::uint32_t at, const void* data, std::uint32_t count)
+{
+    dg::lw_gpu_write(pool, at, data, count);
+}
+
+void lw_gpu_flush_cb()
+{
+    dg::lw_gpu_flush();
+}
+
+void lw_gpu_release_cb()
+{
+    dg::lw_gpu_release();
+}
+} // namespace
+
+void lw_draw_connect()
+{
+    lw::Gpu gpu;
+    gpu.resize = lw_gpu_resize_cb;
+    gpu.write = lw_gpu_write_cb;
+    gpu.flush = lw_gpu_flush_cb;
+    gpu.release = lw_gpu_release_cb;
+    lw::set_gpu(gpu);
+}
+
+void lw_draw_release()
+{
+    g_lw_geom.destroy();
+    g_lw_sh.destroy();
+    g_lw_gen = ~0u;
+    g_lw_off = false;
+}
+
+void lw_draw(CBackend& cmd_list)
+{
+    const u32 frame = RHost().Frame().dwFrame;
+    if (g_lw_off || g_lw_frame == frame)
+        return;
+    if (!lw::draw_frame(frame, g_lw_list))
+        return;
+    g_lw_frame = frame;
+    rhi::Buffer* vb = dg::lw_gpu_vertices();
+    rhi::Buffer* ib = dg::lw_gpu_indices();
+    rhi::BufferSRV* inst = dg::lw_gpu_instances();
+    if (!vb || !ib || !inst)
+        return;
+    if (!g_lw_sh._get())
+    {
+        // без файла движок подставил бы заглушку или остановился - проверить самим
+        string_path vs, ps;
+        xr_sprintf(vs, "%slw_static.vs", RImplementation.getShaderPath());
+        xr_sprintf(ps, "%slw_static.ps", RImplementation.getShaderPath());
+        if (!FS.exist("$game_shaders$", vs) || !FS.exist("$game_shaders$", ps))
+        {
+            g_lw_off = true;
+            Msg("! [LW] draw: no shader files '%s' and '%s' in $game_shaders$ (they lie in res/gamedata/shaders of the engine; "
+                "stand_lw.bat copies them) - the world is not drawn",
+                vs, ps);
+            return;
+        }
+        CBlender_lw_static b;
+        g_lw_sh.create(&b, "lw_static");
+        const bool ok = g_lw_sh._get() && g_lw_sh->E[0]._get();
+        Msg("%s [LW] draw: shader lw_static %s", ok ? "*" : "!", ok ? "ready" : "failed - the world is not drawn");
+        if (!ok)
+        {
+            g_lw_off = true;
+            return;
+        }
+    }
+    const unsigned gen = dg::lw_gpu_generation();
+    if (gen != g_lw_gen || !g_lw_geom._get())
+    {
+        g_lw_geom.destroy();
+        g_lw_geom.create(lw_decl, vb, ib);
+        g_lw_gen = gen;
+    }
+    if (!g_lw_geom._get())
+        return;
+    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat");
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_Element(g_lw_sh->E[0]);
+    cmd_list.set_Geometry(g_lw_geom);
+    // матрицы расстановок - вершинному шейдеру в t8 (как буферы травы у RenderIndirectDG)
+    rhi::BufferSRV* srv[1] = { inst };
+    bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
+    dg::pso_index32(true); // индексы мира - 32 бита
+    static const u32 cull_of[3] = { CULL_CCW, CULL_CW, CULL_NONE };
+    const u32 one_sided = cull_of[g_lw_list.cull >= 0 && g_lw_list.cull < 3 ? g_lw_list.cull : 0];
+    u32 cull = u32(-1), draws = 0;
+    u64 triangles = 0;
+    for (const lw::DrawItem& it : g_lw_list.items)
+    {
+        const u32 want = it.two_sided ? CULL_NONE : one_sided;
+        if (want != cull)
+        {
+            cmd_list.set_CullMode(want);
+            cull = want;
+        }
+        cmd_list.set_c(s_lw_rec, Fvector4{ it.offset[0], it.offset[1], it.offset[2], float(it.base_instance) });
+        cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, it.layer, it.alpha, it.lod });
+        cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
+        ++draws;
+        triangles += u64(it.count / 3) * it.instances;
+    }
+    dg::pso_index32(false);
+    rhi::BufferSRV* none[1] = { nullptr };
+    bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, none);
+    cmd_list.set_CullMode(CULL_CCW);
+    cmd_list.set_xform_world(Fidentity);
+    lw::draw_done(frame, draws, triangles);
+}
+} // namespace xray::render::RENDER_NAMESPACE

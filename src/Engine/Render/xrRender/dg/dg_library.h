@@ -5,9 +5,14 @@
 // Мир библиотеки (worlds/<мир> в moviedata_<id>, см. doc/formats/world_format.md) - не уровень X-Ray: он открывается
 // командой консоли поверх любого загруженного уровня и живёт своим потоком данных (xrCore/common/LibraryRuntime.hpp):
 // ячейки по расстоянию от камеры, модели и уровни детализации по запросу, чтение в своих рабочих потоках.
-// На этом шаге рисования нет - мир только течёт и считает, что положил бы на видеокарту; счёт идёт в лог.
+// Рисование (mm8, LW3d): буферы видеокарты держит dg_library_gpu.cpp (Diligent), вызовы делает pipeline/r2_lw_draw.cpp
+// (блендер, шейдеры lw_static). Этот модуль отдаёт им данные через set_gpu и draw_frame; без set_gpu мир только течёт
+// и считает, что положил бы на видеокарту.
 //
 // Заголовок и dg_library.cpp не знают о движке: камера приходит числами, строки лога уходят через set_log.
+#include <cstdint>
+#include <vector>
+
 namespace xray::render::lw
 {
 // Камера кадра, как её знает рендер (координаты мира движка).
@@ -37,7 +42,51 @@ void set_log(void (*line)(const char* text));
 //   queue [n]           сколько моделей и уровней может быть в работе на каждый поток (со следующего open)
 //   log [кадров]        строка состояния раз в столько кадров (0 - только когда мир успокоился и по stat)
 //   stat                строка состояния сейчас
+//   draw [0|1]          рисовать ли мир (mm8; по умолчанию 1, без видеокарты ничего не меняет)
+//   cull [ccw|cw|none]  какие грани отбрасывать у односторонних материалов (mm8; по умолчанию ccw, как у движка)
 void command(const char* name, const char* args);
+
+// ---- сторона видеокарты (mm8, LW3d)
+// Буферы потока данных: 0 - вершины (24 байта), 1 - индексы (u32), 2 - матрицы расстановок (12 float).
+// Зовутся из frame(), то есть из потока рендера. resize: буфер должен вместить столько единиц, прежнее содержимое
+// остаётся на местах; false - буфера нет (мир течёт дальше, но не рисуется).
+struct Gpu
+{
+    bool (*resize)(int pool, std::uint32_t units) = nullptr;
+    void (*write)(int pool, std::uint32_t at, const void* data, std::uint32_t count) = nullptr;
+    void (*flush)() = nullptr;   // конец frame(): записи кадра сделаны - буферы привести в состояние чтения
+    void (*release)() = nullptr; // мир закрыт: буферы больше не нужны
+};
+
+void set_gpu(const Gpu& gpu);
+
+// Один вызов рисования кадра: сетка уровня модели и её расстановки подряд в буфере матриц.
+struct DrawItem
+{
+    std::uint32_t count = 0;             // индексов
+    std::uint32_t instances = 0;         // расстановок
+    std::uint32_t first = 0;             // первый индекс
+    std::int32_t base_vertex = 0;        // первая вершина
+    std::uint32_t base_instance = 0;     // первая матрица
+    float offset[3] = { 0.f, 0.f, 0.f }; // угол ячейки в координатах мира движка
+    float tint = 0.f;                    // цвет по имени материала (LibraryStream.hpp: StreamTint)
+    float layer = 0.f;                   // слой в массиве текстур (пока не нужен)
+    float alpha = 0.f;                   // порог вырезания (0 - нет)
+    float lod = 0.f;
+    bool two_sided = false; // грани не отбрасывать
+};
+
+struct DrawFrame
+{
+    std::vector<DrawItem> items;
+    int cull = 0; // 0 - ccw, 1 - cw, 2 - не отбрасывать
+};
+
+// Что рисовать в кадре frame (номер из Camera::frame). false - нечего: мир закрыт, рисование выключено, буферов нет
+// или frame() этого кадра не было. Можно звать из другого потока, чем frame().
+bool draw_frame(unsigned frame, DrawFrame& out);
+// Сколько вызовов и треугольников ушло на видеокарту в этом кадре - для строки состояния.
+void draw_done(unsigned frame, std::uint32_t draws, std::uint64_t triangles);
 
 // Раз в кадр, из потока рендера. Мир не открыт - ничего не делает.
 void frame(const Camera& camera);

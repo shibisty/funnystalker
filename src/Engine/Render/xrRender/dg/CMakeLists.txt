@@ -22,6 +22,8 @@ target_sources(xrRender PRIVATE
     dg_buffers.h
     dg_library.cpp # mm5 (LW3c): мир библиотеки мувимейкера - команды lw_*, кадр потока данных
     dg_library.h
+    dg_library_gpu.cpp # mm8 (LW3d): буферы мира библиотеки на видеокарте
+    dg_library_gpu.h
     ../../../../../Externals/zstd/zstddeclib.c # mm5: распаковщик Zstandard для архивов библиотеки
     dg_textures.cpp # net424: текстуры в обёртках Diligent
     dg_textures.h
@@ -78,7 +80,7 @@ if (BUILD_SHARED_LIBS)
 endif()
 
 # net421: dg_diligent.cpp - без PCH, с определениями Diligent (их даёт xrDiligent PUBLIC)
-set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_pso.cpp dg_bindless.cpp dg_imgui.cpp dg_passes.cpp dg_gi.cpp dg_dlss.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_pso.cpp dg_bindless.cpp dg_imgui.cpp dg_passes.cpp dg_gi.cpp dg_dlss.cpp dg_library_gpu.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # net443: nvngx_dlss.dll - рядом с модулем
 add_custom_command(TARGET xrRender POST_BUILD
