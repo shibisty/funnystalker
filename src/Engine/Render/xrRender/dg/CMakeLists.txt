@@ -20,6 +20,9 @@ target_sources(xrRender PRIVATE
     dg_diligent.h
     dg_buffers.cpp # net422: буферы движка через Diligent
     dg_buffers.h
+    dg_library.cpp # mm5 (LW3c): мир библиотеки мувимейкера - команды lw_*, кадр потока данных
+    dg_library.h
+    ../../../../../Externals/zstd/zstddeclib.c # mm5: распаковщик Zstandard для архивов библиотеки
     dg_textures.cpp # net424: текстуры в обёртках Diligent
     dg_textures.h
     dg_pso.cpp # net805: теневой кэш PSO (A3.5.2.1)
@@ -81,4 +84,10 @@ set_source_files_properties(dg_diligent.cpp dg_buffers.cpp dg_textures.cpp dg_ps
 add_custom_command(TARGET xrRender POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_SOURCE_DIR}/Externals/DLSS/redist/nvngx_dlss.dll" "$<TARGET_FILE_DIR:xrRender>"
+)
+
+# mm5: сторонний файл на C - без предупреждений (как в xrTests)
+set_source_files_properties(../../../../../Externals/zstd/zstddeclib.c PROPERTIES
+    COMPILE_OPTIONS "/W0;/WX-"
+    SKIP_PRECOMPILE_HEADERS ON
 )

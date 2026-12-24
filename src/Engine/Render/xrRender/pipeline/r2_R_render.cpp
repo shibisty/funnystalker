@@ -16,6 +16,7 @@
 
 #include "Engine/Render/xrRender/FBasicVisual.h"
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net468: dg::linear_depth
+#include "Engine/Render/xrRender/dg/dg_library.h" // mm5 (LW3c): lw::frame
 #include "Engine/Render/xrRender/Blender.h" // net942 (FP4.2): блендер импостора
 #include "Engine/Render/xrRender/FVF.h"
 
@@ -1635,6 +1636,25 @@ void CRender::Render()
     }
     VgStreamFrame(); // net1096 (VG5): страницы запечённой статики - в самом начале кадра, до отбора GD3/GD4 и записи теневых списков
     GiFrame(); // net1099 (GI G2a)
+    {
+        // mm5 (library_plan.md LW3c): мир библиотеки мувимейкера - кадр его потока данных (пока без рисования)
+        const auto& lw_view = RHost().View();
+        const auto lw_set = [](float* to, const Fvector& from) {
+            to[0] = from.x;
+            to[1] = from.y;
+            to[2] = from.z;
+        };
+        lw::Camera lw_cam;
+        lw_set(lw_cam.pos, lw_view.vCameraPosition);
+        lw_set(lw_cam.dir, lw_view.vCameraDirection);
+        lw_set(lw_cam.top, lw_view.vCameraTop);
+        lw_set(lw_cam.right, lw_view.vCameraRight);
+        lw_cam.fov_y = lw_view.fFOV;
+        lw_cam.aspect = lw_view.fASPECT;
+        lw_cam.height = RHost().Frame().dwHeight;
+        lw_cam.frame = RHost().Frame().dwFrame;
+        lw::frame(lw_cam);
+    }
 
     if (m_bFirstFrameAfterReset)
     {

@@ -148,6 +148,10 @@
     <ClCompile Include="test_library_stream.cpp" />
     <!-- mm4 (LW3a): владелец потока без видеокарты - задания на чтение, место в буферах, вытеснение, бюджет треугольников -->
     <ClCompile Include="test_library_owner.cpp" />
+    <!-- mm5 (LW3b, LW3c): мир в работе (рабочие потоки, приём по времени кадра) и мир в рендере (команды lw_*); модуль рендера dg_library.cpp не знает о движке и собирается прямо в тесты -->
+    <ClCompile Include="test_library_runtime.cpp" />
+    <ClCompile Include="test_library_render.cpp" />
+    <ClCompile Include="..\..\Engine\Render\xrRender\dg\dg_library.cpp" />
     <!-- mm1: распаковщик Zstandard одним файлом для LibraryArchive.hpp (сторонний код на C, без предупреждений) -->
     <ClCompile Include="..\..\..\Externals\zstd\zstddeclib.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -193,6 +197,9 @@
     <ClInclude Include="..\..\Core\xrCore\common\LibraryWorld.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryStream.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryOwner.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryRuntime.hpp" />
+    <ClInclude Include="..\..\Engine\Render\xrRender\dg\dg_library.h" />
+    <ClInclude Include="library_owner_test_sink.h" />
     <ClInclude Include="library_stream_replay.h" />
     <ClInclude Include="library_stream_test_data.h" />
     <ClInclude Include="..\..\Game\xrGame\actor\player_profile_format.h" />

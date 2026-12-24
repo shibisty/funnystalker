@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""mm5 (doc/library_plan.md LW3c): стенд мира библиотеки мувимейкера одной командой.
+
+    stand_lw.bat [проект] [ключи] [-- ключи движка]
+
+Запускает xrFrame на уровне игры, открывает мир библиотеки командами lw_* (dg/dg_library.h), ждёт, пока он
+прочитается вокруг камеры, и собирает из лога движка строки [LW] в tools/bench/last_lw.txt (весь лог - рядом,
+last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_baseline_log.txt). Картинки на этом шаге нет: мир только течёт и считает, что положил бы на видеокарту.
+
+  проект        файл .smm, папка проекта или moviedata_<id>; без него - переменная XR_LW_PROJECT
+  -world имя    мир библиотеки, если их несколько (по умолчанию первый)
+  -at x y z     точка мира библиотеки, из которой смотрит камера (по умолчанию 6350 12 3556)
+  -range м      дальность (160)
+  -secs с       сколько ждать после открытия (25)
+  -threads n    рабочих потоков чтения (2)
+  -budget n     бюджет треугольников кадра (6000000)
+  -level имя    уровень игры (STAND_LEVEL или zaton)
+  -render ключ  -rng или -rdg (STAND_RENDER или -rng)
+  -cfg имя      конфигурация сборки (STAND_CFG или Mixed)
+  -game папка   каталог игры (STAND_GAME или C:\\games\\stalker\\Call of Pripyat)
+  -exe файл     другой xrFrame
+  -baseline     тот же прогон без мира библиотеки (ни одной команды lw_*): с чем сравнивать код возврата движка
+Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BENCH = os.path.join(ROOT, "tools", "bench")
+SUMMARY = os.path.join(BENCH, "last_lw.txt")
+LOG_COPY = os.path.join(BENCH, "last_lw_log.txt")
+SCRIPT = os.path.join(BENCH, "last_lw_bench.txt")
+CAMERA = (0.0, 60.0, 0.0)                                # где камера стоит в мире движка
+NT_STATUS = {0xC0000005: "нарушение доступа", 0xC0000135: "не найдена DLL", 0xC0000409: "переполнение стека или abort",
+             0xC000001D: "недопустимая инструкция", 0x80000003: "точка останова (assert)", 0xC00000FD: "переполнение стека"}
+
+
+class Usage(Exception):
+    pass
+
+
+def parse(argv):
+    o = {"project": os.environ.get("XR_LW_PROJECT", ""), "world": "", "at": (6350.0, 12.0, 3556.0), "range": 160.0, "secs": 25.0,
+         "threads": 2, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
+         "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
+         "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
+         "exe": "", "extra": [], "baseline": False}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+
+        def take(n=1):
+            nonlocal i
+            if i + n >= len(argv):
+                raise Usage("ключу %s нужно значений: %d" % (a, n))
+            got = argv[i + 1:i + 1 + n]
+            i += n
+            return got
+        if a == "--":
+            o["extra"] = argv[i + 1:]
+            break
+        if a in ("-h", "--help", "/?"):
+            raise Usage("")
+        if a == "-baseline":
+            o["baseline"] = True
+        elif a == "-at":
+            try:
+                o["at"] = tuple(float(v) for v in take(3))
+            except ValueError:
+                raise Usage("-at x y z: нужны три числа")
+        elif a in ("-range", "-secs"):
+            try:
+                o[a[1:]] = float(take()[0])
+            except ValueError:
+                raise Usage("%s: нужно число" % a)
+        elif a in ("-threads", "-budget"):
+            try:
+                o[a[1:]] = int(take()[0])
+            except ValueError:
+                raise Usage("%s: нужно целое" % a)
+        elif a in ("-world", "-level", "-cfg", "-game", "-exe"):
+            o[a[1:]] = take()[0]
+        elif a == "-render":
+            v = take()[0]
+            o["render"] = v if v.startswith("-") else "-" + v
+        elif a.startswith("-"):
+            raise Usage("неизвестный ключ %s" % a)
+        else:
+            o["project"] = a
+        i += 1
+    return o
+
+
+def bench_text(o):
+    """скрипт стенда xrFrame (tools/bench/README.md): камера, команды lw_*, ожидание, отчёт"""
+    if o["baseline"]:
+        return "\n".join(["# написан tools/bench/stand_lw.py (-baseline): прогон без мира библиотеки",
+                          "cam %g,%g,%g hpb 0,-10,0" % CAMERA, "warm 30", "wait %g" % o["secs"], "quit"]) + "\n"
+    anchor = tuple(o["at"][k] - CAMERA[k] for k in range(3))
+    world = ' "" %s' % o["world"] if o["world"] else ""
+    lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
+             "cam %g,%g,%g hpb 0,-10,0" % CAMERA,
+             "warm 30",
+             "cmd lw_threads %d" % o["threads"],
+             "cmd lw_range %g" % o["range"],
+             "cmd lw_budget %d" % o["budget"],
+             "cmd lw_anchor %.3f %.3f %.3f" % anchor,
+             "cmd lw_log 600",
+             "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
+             "wait %g" % o["secs"],
+             "cmd lw_stat",
+             "cmd lw_close",
+             "quit"]
+    return "\n".join(lines) + "\n"
+
+
+def newest_log(game, since):
+    logs = [p for p in glob.glob(os.path.join(game, "_appdata_", "logs", "openxray_*.log")) if os.path.getmtime(p) >= since - 2]
+    return max(logs, key=os.path.getmtime) if logs else ""
+
+
+def read_lines(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    for enc in ("utf-8", "cp1251"):
+        try:
+            return data.decode(enc).splitlines()
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", "replace").splitlines()
+
+
+def digest(lines):
+    """что из лога идёт в сводку: строки мира, ход скрипта, признаки падения"""
+    world, bench, trouble, quit_seen = [], [], [], False
+    for ln in lines:
+        s = ln.strip()
+        if "[LW]" in s:
+            world.append(s)
+        elif s.startswith("* bench:") or s.startswith("! bench:"):
+            bench.append(s)
+        elif "KERNEL:QUIT" in s:
+            quit_seen = True
+        elif any(k in s for k in ("FATAL ERROR", "stack trace:", "Unhandled exception", "Expression    :", "Description   :", "device removed",
+                                  "! SDK-only command:  lw_", "! Unknown command:  lw_")):
+            trouble.append(s)
+    return world, bench, trouble, quit_seen
+
+
+def verdict(world):
+    opened = any(s.startswith("* [LW] open:") and "cells" in s for s in world)
+    settled = any("settled 1" in s for s in world)
+    reported = any(s.startswith("* [LW] stat:") and "view commands" in s for s in world)
+    failed = [s for s in world if s.startswith("! [LW]")]
+    return opened, settled, reported, failed
+
+
+def settle_seconds(world):
+    """за сколько секунд после открытия мир прочитался вокруг камеры (первая строка settled)"""
+    for s in world:
+        if s.startswith("* [LW] settled:") and " s since open" in s:
+            try:
+                return float(s.split(" s since open")[0].split(",")[-1])
+            except ValueError:
+                return None
+    return None
+
+
+def exit_text(code):
+    if code in (0, None):
+        return "0"
+    u = code & 0xFFFFFFFF
+    return "%d (0x%08X%s)" % (code, u, ", " + NT_STATUS[u] if u in NT_STATUS else "")
+
+
+def main(argv):
+    try:
+        o = parse(argv)
+    except Usage as e:
+        print(__doc__)
+        if str(e):
+            print("stand_lw: %s" % e)
+        return 2
+    out = ["stand_lw %s" % time.strftime("%Y-%m-%d %H:%M:%S")]
+    # базовый прогон пишет в свои файлы: его итог нужен рядом с итогом прогона с миром
+    summary, log_copy, script = (p.replace("last_lw", "last_lw_baseline") if o["baseline"] else p for p in (SUMMARY, LOG_COPY, SCRIPT))
+
+    def finish(code, *more):
+        out.extend(more)
+        os.makedirs(BENCH, exist_ok=True)
+        with open(summary, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(out) + "\n")
+        print("\n".join(out))
+        print("сводка: %s" % os.path.relpath(summary, ROOT))
+        return code
+
+    exe = o["exe"] or os.path.join(ROOT, "bin", "x64", o["cfg"], "xrFrame.exe")
+    if not os.path.isfile(exe):
+        return finish(2, "нет %s - соберите: stand_build.bat frame" % exe)
+    if not os.path.isdir(o["game"]):
+        return finish(2, "нет каталога игры %s - задайте STAND_GAME или ключ -game" % o["game"])
+    project = ""
+    if not o["baseline"]:
+        if not o["project"]:
+            return finish(2, "не задан проект: stand_lw.bat <файл .smm | папка проекта | moviedata_<id>> или переменная XR_LW_PROJECT")
+        project = os.path.abspath(o["project"])
+        if not os.path.exists(project):
+            return finish(2, "нет проекта %s" % project)
+    with open(script, "w", encoding="utf-8", newline="\n") as f:
+        f.write(bench_text(o))
+    cmd = [exe, o["mode"], o["render"], "-frame_diag", "--level", o["level"], "--bench", script] + o["extra"]
+    env = dict(os.environ)
+    if o["baseline"]:
+        out.append("базовый прогон: без мира библиотеки")
+    else:
+        env["XR_LW_PROJECT"] = project
+        out.append("проект: %s" % project)
+        out.append("камера в мире библиотеки: %g %g %g, дальность %g м, потоков %d, бюджет %d" % (o["at"] + (o["range"], o["threads"], o["budget"])))
+    out.append("запуск: %s" % " ".join('"%s"' % c if " " in c else c for c in cmd))
+    started = time.time()
+    try:
+        code = subprocess.run(cmd, cwd=o["game"], env=env, timeout=o["secs"] + 900).returncode
+    except subprocess.TimeoutExpired:
+        code = None
+        out.append("xrFrame не завершился за %d с - остановлен" % int(o["secs"] + 900))
+    except OSError as e:
+        return finish(2, "xrFrame не запустился: %s" % e)
+    out.append("xrFrame: код %s, %d с" % (exit_text(code), int(time.time() - started)))
+    log = newest_log(o["game"], started)
+    if not log:
+        return finish(1, "лог не найден в %s" % os.path.join(o["game"], "_appdata_", "logs"))
+    out.append("лог: %s" % log)
+    try:
+        shutil.copyfile(log, log_copy)
+    except OSError as e:
+        out.append("копия лога не записана: %s" % e)
+    world, bench, trouble, quit_seen = digest(read_lines(log))
+    opened, settled, reported, failed = verdict(world)
+    if not o["baseline"]:
+        out.append("--- мир библиотеки (%d строк)" % len(world))
+        out.extend(world[:200])
+    out.append("--- скрипт стенда (%d строк)" % len(bench))
+    out.extend(bench[:60])
+    if trouble:
+        out.append("--- признаки падения (%d строк)" % len(trouble))
+        out.extend(trouble[:40])
+    # код возврата после того, как движок сам дошёл до конца (KERNEL:QUIT в логе), - это уже выгрузка процесса
+    if code == 0:
+        how = "чисто"
+    elif quit_seen:
+        how = "движок дошёл до конца своего завершения (KERNEL:QUIT в логе), код %s - уже при выгрузке процесса" % exit_text(code)
+    else:
+        how = "движок НЕ дошёл до конца: код %s" % exit_text(code)
+    out.append("выход: %s" % how)
+    if o["baseline"]:
+        return finish(0 if quit_seen else 1, "ИТОГО (базовый прогон): %s" % ("движок отработал до конца" if quit_seen else "НЕ ПРОШЛО"))
+    secs = settle_seconds(world)
+    ok = opened and reported and not failed and (code == 0 or quit_seen)
+    return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s)" % (
+        "ok" if ok else "НЕ ПРОШЛО", "да" if opened else "нет", "да" if settled else "нет", " за %.1f с" % secs if secs is not None else "",
+        "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else ""))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

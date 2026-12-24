@@ -65,6 +65,9 @@ add_executable(xrTests
     test_library_world.cpp # mm1 (LW1, doc/library_plan.md): библиотека мувимейкера - архивы rawdata<N>.zstd, файлы мира
     test_library_stream.cpp # mm3 (LW2): поток мира библиотеки - отбор ячеек, уровней и команд кадра, сверка с редактором
     test_library_owner.cpp # mm4 (LW3a): владелец потока - задания на чтение, место в буферах, вытеснение, бюджет треугольников
+    test_library_runtime.cpp # mm5 (LW3b): мир в работе - поиск библиотеки и миров, рабочие потоки, приём по времени кадра
+    test_library_render.cpp # mm5 (LW3c): мир в рендере - команды lw_*, кадр, строки состояния
+    ../../Engine/Render/xrRender/dg/dg_library.cpp # mm5: модуль рендера без заголовков движка - собирается и в тесты
     ../../../Externals/zstd/zstddeclib.c # mm1: распаковщик Zstandard одним файлом (нужен LibraryArchive.hpp)
     ../../Apps/xrPreview/ogf.cpp
     ../../Apps/xrPreview/xrPreview.cpp

@@ -3,6 +3,7 @@
 
 #include "xrRender_console.h"
 #include "Engine/Render/xrRender/dg/dg_diligent.h" // net795: dg_resources
+#include "Engine/Render/xrRender/dg/dg_library.h" // mm5 (LW3c): команды lw_* - мир библиотеки мувимейкера
 #ifdef XR_RENDER_NG
 #include "Engine/Render/xrRenderNG/ng_frame_graph.h" // net1373 (NG1a): ng_graph
 #include "Engine/Render/xrRenderNG/ng_lights.h" // net1375 (NG2a): ng_cluster_debug
@@ -1294,6 +1295,18 @@ xr_vector<RenderCVar> s_cvars;
 void r_step_compare_action(pcstr args) { step_compare_impl(args); }
 bool r_step_compare(pcstr args) { return step_compare_impl(args); } // net435
 
+// mm5 (library_plan.md LW3c): мир библиотеки мувимейкера - команды lw_* (dg/dg_library.h); строки состояния - в лог
+static void lw_log_line(const char* text) { Msg("%s", text); }
+static void lw_open_action(pcstr args) { lw::command("open", args); }
+static void lw_close_action(pcstr args) { lw::command("close", args); }
+static void lw_anchor_action(pcstr args) { lw::command("anchor", args); }
+static void lw_range_action(pcstr args) { lw::command("range", args); }
+static void lw_budget_action(pcstr args) { lw::command("budget", args); }
+static void lw_grass_action(pcstr args) { lw::command("grass", args); }
+static void lw_threads_action(pcstr args) { lw::command("threads", args); }
+static void lw_log_action(pcstr args) { lw::command("log", args); }
+static void lw_stat_action(pcstr args) { lw::command("stat", args); }
+
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
 {
@@ -1328,6 +1341,18 @@ void xrRender_initconsole()
 
     // Common
     CV.push_back(RenderCVar::A("screenshot", screenshot_action, false));
+
+    // mm5 (library_plan.md LW3c): мир библиотеки мувимейкера
+    lw::set_log(lw_log_line);
+    CV.push_back(RenderCVar::A("lw_open", lw_open_action));
+    CV.push_back(RenderCVar::A("lw_close", lw_close_action));
+    CV.push_back(RenderCVar::A("lw_anchor", lw_anchor_action));
+    CV.push_back(RenderCVar::A("lw_range", lw_range_action));
+    CV.push_back(RenderCVar::A("lw_budget", lw_budget_action));
+    CV.push_back(RenderCVar::A("lw_grass", lw_grass_action));
+    CV.push_back(RenderCVar::A("lw_threads", lw_threads_action));
+    CV.push_back(RenderCVar::A("lw_log", lw_log_action));
+    CV.push_back(RenderCVar::A("lw_stat", lw_stat_action));
 
 #ifdef DEBUG
 #if RENDER != R_R1

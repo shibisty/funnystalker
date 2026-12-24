@@ -244,6 +244,7 @@
     <ClInclude Include="..\xrRender\dg\stdafx.h" />
     <ClInclude Include="..\xrRender\dg\dg_diligent.h" />
     <ClInclude Include="..\xrRender\dg\dg_buffers.h" />
+    <ClInclude Include="..\xrRender\dg\dg_library.h" />
     <ClInclude Include="..\xrRender\dg\dg_textures.h" />
     <ClInclude Include="..\xrRender\dg\dg_passes.h" />
     <ClInclude Include="..\xrRender\dg\dg_gi.h" />
@@ -494,6 +495,18 @@
       <!-- net443: DLSS через NGX - свои заголовки (Externals/DLSS/include), без PCH -->
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <AdditionalIncludeDirectories>$(xrExternals)DLSS\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <!-- mm5 (library_plan.md LW3c): мир библиотеки мувимейкера - только стандартная библиотека, без PCH и заголовков движка -->
+    <ClCompile Include="..\xrRender\dg\dg_library.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+    </ClCompile>
+    <!-- mm5: распаковщик Zstandard одним файлом для архивов библиотеки (сторонний код на C, без предупреждений) -->
+    <ClCompile Include="..\..\..\..\Externals\zstd\zstddeclib.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
     </ClCompile>
     <ClCompile Include="..\xrRender\dg\dg_buffers.cpp">
       <!-- net422: буферы через Diligent - как dg_diligent.cpp: определения и пути Diligent, без PCH -->

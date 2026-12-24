@@ -315,7 +315,9 @@ def build_lib(o, rep, env, msvc):
     ext, exe = (".obj", os.path.join(out, "xrLibraryTests.exe")) if msvc else (".o", os.path.join(out, "xrLibraryTests"))
     inc = [os.path.join(ROOT, "src"), os.path.join(ROOT, "Externals")]
     zstd = os.path.join(ROOT, "Externals", "zstd", "zstddeclib.c")
-    units = [(zstd, True)] + [(t, False) for t in tests] + [(main, False)]
+    # модули движка без движка: только стандартная библиотека, их ведут те же тесты (test_library_render.cpp)
+    modules = [m for m in (os.path.join(ROOT, "src", "Engine", "Render", "xrRender", "dg", "dg_library.cpp"),) if os.path.isfile(m)]
+    units = [(zstd, True)] + [(t, False) for t in tests + modules] + [(main, False)]
     objs, failed = [], 0
     for src, is_c in units:
         obj = os.path.join(out, os.path.splitext(os.path.basename(src))[0] + ext)
