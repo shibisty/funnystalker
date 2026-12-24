@@ -24,7 +24,8 @@
 
 Копии в репозитории (с правками или частью дерева — подмодуль не нужен): `DiligentCore` (правка net424,
 `DiligentCore/XRAY.md`), `DLSS` (`DLSS/XRAY.md`), `tracy` (правка OpenXRay в `TracyLua.hpp`), `ozz-animation`,
-`meshoptimizer`, `doctest`, `OPCODE`, `DiscordGameSDK`, `renderdoc`.
+`meshoptimizer`, `doctest`, `OPCODE`, `DiscordGameSDK`, `renderdoc`, `zstd` (mm1: только распаковщик Zstandard 1.5.7
+одним файлом, `zstd/XRAY.md`).
 
 Обновление подмодуля: `cd Externals/<каталог> && git fetch && git checkout <тег>`, затем `git add
 Externals/<каталог>` в основном репозитории и поправить таблицу.

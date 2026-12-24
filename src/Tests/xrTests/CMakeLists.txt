@@ -62,6 +62,8 @@ add_executable(xrTests
     test_render_ng.cpp # net1435: xrRenderNG - сетка кластеров света: срезы, AABB, лампа против кластера
     test_render_smap.cpp # net1435: xrRender - раскладка карт теней ламп по атласу (SMAP_Allocator)
     test_ui_screen.cpp # net1437: xrUI - блюпринты экранов: разбор описаний, реестр, права экрана
+    test_library_world.cpp # mm1 (LW1, doc/library_plan.md): библиотека мувимейкера - архивы rawdata<N>.zstd, файлы мира
+    ../../../Externals/zstd/zstddeclib.c # mm1: распаковщик Zstandard одним файлом (нужен LibraryArchive.hpp)
     ../../Apps/xrPreview/ogf.cpp
     ../../Apps/xrPreview/xrPreview.cpp
 )
@@ -99,6 +101,11 @@ set_source_files_properties(test_mp_core.cpp test_protocol.cpp test_intent_rules
 # net200: реализация miniaudio - сторонний код, без предупреждений.
 set_source_files_properties(../../Engine/Sound/xrSound/SoundRender_Miniaudio.cpp PROPERTIES
     COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>"
+)
+
+# mm1: распаковщик Zstandard - сторонний код на C, без предупреждений.
+set_source_files_properties(../../../Externals/zstd/zstddeclib.c PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/W0,-w>"
 )
 
 add_test(NAME xrTests COMMAND xrTests)

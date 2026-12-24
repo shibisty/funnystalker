@@ -142,6 +142,13 @@
     <ClCompile Include="test_render_smap.cpp" />
     <!-- net1437: xrUI - блюпринты экранов (заголовок без зависимостей от RmlUi) -->
     <ClCompile Include="test_ui_screen.cpp" />
+    <!-- mm1 (LW1, doc/library_plan.md): библиотека мувимейкера - архивы rawdata<N>.zstd и файлы мира; заголовки без зависимостей от xrCore, doctest напрямую -->
+    <ClCompile Include="test_library_world.cpp" />
+    <!-- mm1: распаковщик Zstandard одним файлом для LibraryArchive.hpp (сторонний код на C, без предупреждений) -->
+    <ClCompile Include="..\..\..\Externals\zstd\zstddeclib.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
     <!-- net1403: xrPreview (просмотр моделей SDK) - исходники библиотеки собираются прямо в тесты, без xrCore -->
     <ClCompile Include="test_sdk_preview.cpp">
       <PreprocessorDefinitions>XRPREVIEW_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -176,6 +183,10 @@
     <ClInclude Include="..\..\Engine\Render\xrRenderNull\NullModels.h" />
     <ClInclude Include="ai_test_data.h" />
     <ClInclude Include="ai_test_space.h" />
+    <ClInclude Include="library_test_data.h" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryJson.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryArchive.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryWorld.hpp" />
     <ClInclude Include="..\..\Game\xrGame\actor\player_profile_format.h" />
     <ClInclude Include="..\..\Game\xrGame\game\player_spawn_place.h" />
     <ClInclude Include="..\..\Game\xrGame\level\script_weather_rule.h" />
