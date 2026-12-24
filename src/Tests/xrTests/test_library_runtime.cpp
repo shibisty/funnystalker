@@ -135,6 +135,19 @@ TEST_CASE("library runtime: a world opens, loads in its threads and settles to t
     CHECK(st.refused == 0);
     CHECK(st.missing > 0); // у мира теста есть модель и текстуры без файлов
     CHECK(st.bytes > 10000);
+    CHECK(st.read_bytes >= st.bytes / 2); // файлы читаются целиком
+    CHECK(st.unpacked_bytes > 0);         // мир теста лежит в архиве
+    CHECK(st.job_ms >= 0.0);
+    CHECK(st.selects > 2);
+    {
+        // покой: камера стоит, кадры идут - отбор больше не делается
+        const double still[3] = { 0.0, 0.0, 0.0 };
+        for (int k = 0; k < 8; ++k)
+            world.step(view, nullptr, 0, still);
+        CHECK(world.stats().selects == st.selects);
+        CHECK(world.stats().settled);
+        CHECK(world.stats().frame.triangles == st.frame.triangles);
+    }
     CHECK(st.levels > 3);
     CHECK_FALSE(sink.overrun);
     CHECK(st.frame.commands > 50);

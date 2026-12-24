@@ -523,3 +523,92 @@ TEST_CASE("library owner: the budget thins the picture and a switched-off grass 
     CHECK(owner.cells() == with_grass - 1);
     CHECK(frame_of(owner, view).stats.instances < full.instances);
 }
+
+TEST_CASE("library owner: the selection is repeated only when there is a reason (mm6)")
+{
+    World w("xr_library_owner_reselect");
+    MemorySink sink;
+    lib::OwnerLimits limits;
+    limits.reselect_asks = 12;
+    lib::WorldOwner owner(w.index, w.materials, sink, limits);
+    owner.budget.triangles = 1000000000;
+    lib::OwnerView view = view_at(20.0, 6.0, 20.0);
+    REQUIRE(settle(owner, view, w.read).done);
+    const lib::FrameStats still = frame_of(owner, view).stats;
+    // камера стоит, ничего не пришло - отбора нет, заданий нет, картинка та же
+    std::int64_t tick = owner.stream().tick();
+    for (int k = 0; k < 5; ++k)
+        CHECK(owner.ask(view).empty());
+    CHECK(owner.stream().tick() == tick);
+    CHECK(frame_of(owner, view).stats.triangles == still.triangles);
+    // камера сдвинулась на шаг меньше порога - тоже нет; на метр - есть
+    view.cam[0] += 0.2;
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick);
+    view.cam[0] += 1.0;
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 1);
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 1);
+    // сменилась настройка вида или ручка бюджета - отбор
+    view.range = 140.0;
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 2);
+    owner.budget.grass = 0.5;
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 3);
+    owner.budget.grass = 1.0;
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 4);
+    // и не реже раза в reselect_asks вызовов
+    tick = owner.stream().tick();
+    for (int k = 0; k < 11; ++k)
+        owner.ask(view);
+    CHECK(owner.stream().tick() == tick);
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 1);
+    // что-то принято - следующий ask отбирает заново: камера далеко, приходят новые ячейки
+    view = view_at(360.0, 20.0, 410.0, 100.0);
+    std::vector<lib::LoadJob> jobs = owner.ask(view);
+    REQUIRE_FALSE(jobs.empty());
+    tick = owner.stream().tick();
+    CHECK(owner.ask(view).empty()); // всё выдано, ничего не изменилось
+    CHECK(owner.stream().tick() == tick);
+    for (const lib::LoadJob& j : jobs)
+        owner.accept(lib::run_job(j, w.read));
+    owner.ask(view);
+    CHECK(owner.stream().tick() == tick + 1);
+}
+
+TEST_CASE("library owner: how much may be in work follows the number of threads; a job says what it cost (mm6)")
+{
+    lib::OwnerLimits limits;
+    limits.queue_for(6);
+    CHECK(limits.models == 192);
+    CHECK(limits.meshes == 192);
+    CHECK(limits.cells == 96);
+    CHECK(limits.textures == 48);
+    CHECK(limits.max_requests == 192);
+    limits.queue_for(1, 8); // меньше прежних пределов не становится
+    CHECK(limits.models == 24);
+    CHECK(limits.cells == 8);
+    CHECK(limits.textures == 16);
+    CHECK(limits.max_requests == 64);
+    limits.queue_for(0);
+    CHECK(limits.models == 32);
+
+    World w("xr_library_owner_cost");
+    lib::LoadJob job;
+    job.kind = lib::LoadKind::Model;
+    job.key = "aaaa000011112222";
+    job.rel = lib::mesh_path(job.key);
+    lib::LoadResult res = lib::run_job(job, w.read);
+    REQUIRE(res.ok);
+    CHECK(res.read_bytes > 1000); // файл модели читается целиком
+    CHECK(res.ms >= 0.0);
+    job.key = "dddd000011112222"; // файла нет - читать было нечего
+    job.rel = lib::mesh_path(job.key);
+    res = lib::run_job(job, w.read);
+    CHECK_FALSE(res.ok);
+    CHECK(res.read_bytes == 0);
+}

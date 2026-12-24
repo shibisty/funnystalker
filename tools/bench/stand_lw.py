@@ -12,7 +12,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -at x y z     точка мира библиотеки, из которой смотрит камера (по умолчанию 6350 12 3556)
   -range м      дальность (160)
   -secs с       сколько ждать после открытия (25)
-  -threads n    рабочих потоков чтения (2)
+  -threads n    рабочих потоков чтения (по умолчанию решает движок: половина логических ядер, от 2 до 8)
+  -queue n      сколько моделей и уровней может быть в работе на каждый поток (32)
   -budget n     бюджет треугольников кадра (6000000)
   -level имя    уровень игры (STAND_LEVEL или zaton)
   -render ключ  -rng или -rdg (STAND_RENDER или -rng)
@@ -44,7 +45,7 @@ class Usage(Exception):
 
 def parse(argv):
     o = {"project": os.environ.get("XR_LW_PROJECT", ""), "world": "", "at": (6350.0, 12.0, 3556.0), "range": 160.0, "secs": 25.0,
-         "threads": 2, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
+         "threads": 0, "queue": 0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
          "exe": "", "extra": [], "baseline": False}
@@ -76,7 +77,7 @@ def parse(argv):
                 o[a[1:]] = float(take()[0])
             except ValueError:
                 raise Usage("%s: нужно число" % a)
-        elif a in ("-threads", "-budget"):
+        elif a in ("-threads", "-budget", "-queue"):
             try:
                 o[a[1:]] = int(take()[0])
             except ValueError:
@@ -104,7 +105,8 @@ def bench_text(o):
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % CAMERA,
              "warm 30",
-             "cmd lw_threads %d" % o["threads"],
+             "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
+             "cmd lw_queue %d" % o["queue"] if o["queue"] else "cmd lw_queue",
              "cmd lw_range %g" % o["range"],
              "cmd lw_budget %d" % o["budget"],
              "cmd lw_anchor %.3f %.3f %.3f" % anchor,
@@ -218,7 +220,8 @@ def main(argv):
     else:
         env["XR_LW_PROJECT"] = project
         out.append("проект: %s" % project)
-        out.append("камера в мире библиотеки: %g %g %g, дальность %g м, потоков %d, бюджет %d" % (o["at"] + (o["range"], o["threads"], o["budget"])))
+        out.append("камера в мире библиотеки: %g %g %g, дальность %g м, потоков %s, бюджет %d" % (
+            o["at"] + (o["range"], o["threads"] or "сколько решит движок", o["budget"])))
     out.append("запуск: %s" % " ".join('"%s"' % c if " " in c else c for c in cmd))
     started = time.time()
     try:

@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace xray::render::lw
@@ -70,6 +71,7 @@ struct State
     double anchor[3] = { 0.0, 0.0, 0.0 }; // точка мира библиотеки в начале координат мира движка
     std::uint64_t budget = 6000000;       // треугольников в кадре
     unsigned log_every = 0;
+    unsigned queue = 32; // заданий «в работе» на рабочий поток (модели и уровни)
     unsigned frame = 0;
     bool was_settled = false;
     double since_open_ms = 0.0;
@@ -99,6 +101,9 @@ State& state()
     if (!g_state)
     {
         g_state = new State();
+        // рабочих потоков - половина логических ядер (у движка свои потоки), от двух до восьми
+        const unsigned cores = std::thread::hardware_concurrency();
+        g_state->options.threads = (std::min)((std::max)(cores / 2, 2u), 8u);
         g_state->options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
     }
     return *g_state;
@@ -189,6 +194,9 @@ void stat_line(State& s, const char* why)
         why, s.frame, s.since_open_ms / 1000.0, st.settled ? 1 : 0, st.cells, st.cells_total, st.models, st.unknown, st.levels, st.in_work, st.waiting,
         st.ready, static_cast<unsigned long long>(st.jobs), static_cast<unsigned long long>(st.accepted), static_cast<unsigned long long>(st.refused),
         static_cast<unsigned long long>(st.missing), static_cast<double>(st.bytes) / 1048576.0);
+    say("* [LW] %s: files read %.1f MB (unpacked from archives %.1f MB) in %.2f thread-s; selections %lld in %llu frames", why,
+        static_cast<double>(st.read_bytes) / 1048576.0, static_cast<double>(st.unpacked_bytes) / 1048576.0, st.job_ms / 1000.0,
+        static_cast<long long>(st.selects), static_cast<unsigned long long>(st.steps));
     say("* [LW] %s: view commands %llu, instances %llu, triangles %llu; ms ask %.2f, accept %.2f, commands %.2f, worst step %.1f; "
         "buffers: vertices %u of %u, indices %u of %u, matrices %u of %u; budget %llu: grass %.2f, min size x%.2f; "
         "camera in the library (%.1f, %.1f, %.1f), range %.0f",
@@ -238,6 +246,8 @@ void open_world(State& s, const std::vector<std::string>& w)
     }
     std::string error;
     s.sink = CountingSink();
+    s.options.limits.queue_for(s.options.threads, s.queue);
+    s.options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
     const auto t0 = std::chrono::steady_clock::now();
     if (!s.world.open(worlds[pick], s.sink, error, s.options))
     {
@@ -247,9 +257,9 @@ void open_world(State& s, const std::vector<std::string>& w)
     s.world.owner().budget.triangles = s.budget;
     s.opened = std::chrono::steady_clock::now();
     s.was_settled = false;
-    say("* [LW] open: '%s' part '%s' world '%s': %zu cells, %zu layers, %u threads, opened in %.0f ms", dir.c_str(), worlds[pick].prefix.c_str(),
-        worlds[pick].world.c_str(), s.world.stats().cells_total, s.world.index().layers.size(), s.options.threads,
-        std::chrono::duration<double, std::milli>(s.opened - t0).count());
+    say("* [LW] open: '%s' part '%s' world '%s': %zu cells, %zu layers, %u threads, in work at once up to %zu models, %zu levels, %zu cells, opened in %.0f ms",
+        dir.c_str(), worlds[pick].prefix.c_str(), worlds[pick].world.c_str(), s.world.stats().cells_total, s.world.index().layers.size(), s.options.threads,
+        s.options.limits.models, s.options.limits.meshes, s.options.limits.cells, std::chrono::duration<double, std::milli>(s.opened - t0).count());
 }
 } // namespace
 
@@ -312,6 +322,12 @@ void command(const char* name, const char* args)
         if (one && v[0] >= 1.0 && v[0] <= 32.0)
             s.options.threads = static_cast<unsigned>(v[0]);
         say("* [LW] threads: %u (from the next lw_open)", s.options.threads);
+    }
+    else if (what == "queue")
+    {
+        if (one && v[0] >= 1.0 && v[0] <= 1024.0)
+            s.queue = static_cast<unsigned>(v[0]);
+        say("* [LW] queue: up to %u models and levels in work for each thread (from the next lw_open)", s.queue);
     }
     else if (what == "log")
     {

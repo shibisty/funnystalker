@@ -138,6 +138,10 @@ struct RuntimeStats
     std::uint64_t refused = 0;                            // из них не нашлось места
     std::uint64_t missing = 0;                            // файла нет или он испорчен
     std::uint64_t bytes = 0;                              // принято данных, байт
+    std::uint64_t read_bytes = 0;                         // прочитано файлов ради этого, байт
+    std::uint64_t unpacked_bytes = 0;                     // распаковано из архивов: у файла в общем кадре - весь кадр
+    double job_ms = 0.0;                                  // время заданий в рабочих потоках, в сумме
+    std::int64_t selects = 0;                             // сколько раз делался отбор (не каждый кадр: reselect в LibraryOwner.hpp)
     std::size_t waiting = 0, ready = 0;                   // заданий ждёт потока, результатов ждёт приёма
     std::size_t in_work = 0;                              // выдано и ещё не принято
     std::size_t cells = 0, cells_total = 0;               // ячеек в памяти, ячеек в мире
@@ -257,6 +261,8 @@ public:
             const std::uint64_t size =
                 r.file.size() + r.level.vertices.size() * sizeof(MeshVertex) + r.level.indices.size() * 4 + r.cell.mats.size() * sizeof(float);
             m_stats.missing += r.ok ? 0u : 1u;
+            m_stats.read_bytes += r.read_bytes;
+            m_stats.job_ms += r.ms;
             if (m_owner->accept(std::move(r)))
                 m_stats.bytes += size;
             else
@@ -301,6 +307,8 @@ public:
         m_stats.levels = m_owner->meshes();
         m_stats.models = m_owner->stream().stats().models;
         m_stats.unknown = m_owner->stream().stats().unknown;
+        m_stats.selects = m_owner->stream().tick();
+        m_stats.unpacked_bytes = m_library.unpacked_bytes();
         // просьбы, которым нет места в буферах, остаются просьбами - но читать по ним нечего: это тоже покой
         m_stats.settled = nothing_asked && m_stats.in_work == 0;
         m_stats.worst_ms = (std::max)(m_stats.worst_ms, ms(start));

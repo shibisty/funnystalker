@@ -103,10 +103,12 @@ TEST_CASE("library render: console commands open a world, frames load it, the lo
     // путь в кавычках, название мира - в любом регистре
     std::size_t from = g_lines.size();
     lw::command("threads", "3");
+    lw::command("queue", "16");
+    CHECK(said("queue: up to 16 models and levels in work for each thread"));
     lw::command("open", ("\"" + p.root + "\" ZONE").c_str());
     CHECK(said("world 'zone' in part 'extra/s2'", from));
     CHECK(said("11 cells", from));
-    CHECK(said("3 threads", from));
+    CHECK(said("3 threads, in work at once up to 48 models, 48 levels, 24 cells", from));
 
     // начало координат движка стоит в точке (20, 0, 20) мира библиотеки: камера движка в (0, 6, 0) - это (20, 6, 20)
     lw::command("anchor", "20 0 20");
@@ -117,6 +119,9 @@ TEST_CASE("library render: console commands open a world, frames load it, the lo
     REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
     CHECK(said("settled 1; cells 8 of 11", from));
     CHECK(said("no room 0", from));
+    CHECK(said("settled: files read", from));
+    CHECK(said("thread-s; selections", from));
+    CHECK(said("(unpacked from archives", from));
     CHECK(said("camera in the library (20.0, 6.0, 20.0), range 150", from));
     CHECK_FALSE(said("view commands 0,", from)); // что-то в кадре есть
 

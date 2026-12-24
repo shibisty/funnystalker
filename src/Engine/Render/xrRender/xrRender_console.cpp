@@ -1304,6 +1304,7 @@ static void lw_range_action(pcstr args) { lw::command("range", args); }
 static void lw_budget_action(pcstr args) { lw::command("budget", args); }
 static void lw_grass_action(pcstr args) { lw::command("grass", args); }
 static void lw_threads_action(pcstr args) { lw::command("threads", args); }
+static void lw_queue_action(pcstr args) { lw::command("queue", args); } // mm6
 static void lw_log_action(pcstr args) { lw::command("log", args); }
 static void lw_stat_action(pcstr args) { lw::command("stat", args); }
 
@@ -1351,6 +1352,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_budget", lw_budget_action));
     CV.push_back(RenderCVar::A("lw_grass", lw_grass_action));
     CV.push_back(RenderCVar::A("lw_threads", lw_threads_action));
+    CV.push_back(RenderCVar::A("lw_queue", lw_queue_action)); // mm6
     CV.push_back(RenderCVar::A("lw_log", lw_log_action));
     CV.push_back(RenderCVar::A("lw_stat", lw_stat_action));
 

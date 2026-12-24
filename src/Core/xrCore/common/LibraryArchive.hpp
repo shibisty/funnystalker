@@ -9,6 +9,9 @@
 // zstd-кадр, его место - в хвосте (последние 48 байт файла).
 // Стандартная библиотека и распаковщик Zstandard (Externals/zstd/zstddeclib.c). Пути - UTF-8.
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -107,7 +110,9 @@ public:
         {
             std::lock_guard<std::mutex> lock(m_cache);
             m_blocks.clear();
+            m_block_bytes = 0;
         }
+        m_unpacked = 0;
         m_in = std::make_unique<std::ifstream>(fs_path(file), std::ios::binary);
         if (!*m_in)
             return fail("cannot open");
@@ -193,6 +198,19 @@ public:
         return it == m_index.end() ? nullptr : &m_entries[it->second];
     }
 
+    // Сколько байт распаковано с открытия: у файла в общем кадре распаковывается весь кадр (если его нет в памяти).
+    std::uint64_t unpacked_bytes() const
+    {
+        return m_unpacked.load();
+    }
+
+    // Сколько байт распакованных общих кадров держать в памяти (по умолчанию 32 МиБ).
+    void set_block_cache(std::size_t bytes)
+    {
+        std::lock_guard<std::mutex> lock(m_cache);
+        m_block_cache = bytes;
+    }
+
     // Содержимое файла. Можно звать из нескольких потоков: чтение с диска под замком, распаковка - вне его.
     // check - сверить crc32 с оглавлением.
     bool read(const ArchiveEntry& e, std::vector<std::uint8_t>& out, bool check = false) const
@@ -213,6 +231,7 @@ public:
             const std::size_t got = ZSTD_decompress(out.data(), out.size(), pk.data(), pk.size());
             if (ZSTD_isError(got) || got != out.size())
                 return false;
+            m_unpacked += out.size();
         }
         else if (e.method == ARCHIVE_BLOCK)
         {
@@ -255,32 +274,59 @@ private:
         return static_cast<std::size_t>(m_in->gcount()) == n;
     }
 
-    // Общий кадр мелких файлов: последние несколько распакованных держатся (соседние файлы читают подряд).
+    // Общий кадр мелких файлов. Распакованные кадры держатся, пока их байт не больше block_cache (последние
+    // использованные); кадр, который уже распаковывает другой поток, ждут, а не распаковывают второй раз.
     std::shared_ptr<const std::vector<std::uint8_t>> block(const ArchiveEntry& e) const
     {
+        std::unique_lock<std::mutex> lock(m_cache);
+        for (;;)
         {
-            std::lock_guard<std::mutex> lock(m_cache);
-            for (auto& b : m_blocks)
-                if (b.first == e.offset)
-                    return b.second;
+            for (std::size_t k = 0; k < m_blocks.size(); ++k)
+                if (m_blocks[k].first == e.offset)
+                {
+                    auto found = m_blocks[k];
+                    m_blocks.erase(m_blocks.begin() + static_cast<std::ptrdiff_t>(k));
+                    m_blocks.push_back(found); // последний использованный - в конец
+                    return found.second;
+                }
+            if (std::find(m_loading.begin(), m_loading.end(), e.offset) == m_loading.end())
+                break;
+            m_loaded.wait(lock);
         }
+        m_loading.push_back(e.offset);
+        lock.unlock();
+        std::shared_ptr<std::vector<std::uint8_t>> out;
         std::vector<std::uint8_t> pk(static_cast<std::size_t>(e.packed));
-        if (!at(e.offset, pk.data(), pk.size()))
-            return nullptr;
-        unsigned long long n = ZSTD_getFrameContentSize(pk.data(), pk.size());
-        if (n == ZSTD_CONTENTSIZE_ERROR)
-            return nullptr;
-        if (n == ZSTD_CONTENTSIZE_UNKNOWN)
-            n = 8u << 20; // блок - около 4 МиБ мелких файлов
-        auto out = std::make_shared<std::vector<std::uint8_t>>(static_cast<std::size_t>(n));
-        const std::size_t got = ZSTD_decompress(out->data(), out->size(), pk.data(), pk.size());
-        if (ZSTD_isError(got))
-            return nullptr;
-        out->resize(got);
-        std::lock_guard<std::mutex> lock(m_cache);
-        m_blocks.emplace_back(e.offset, out);
-        if (m_blocks.size() > 4)
-            m_blocks.erase(m_blocks.begin());
+        if (at(e.offset, pk.data(), pk.size()))
+        {
+            unsigned long long n = ZSTD_getFrameContentSize(pk.data(), pk.size());
+            if (n == ZSTD_CONTENTSIZE_UNKNOWN)
+                n = 8u << 20; // кадр - около 4 МиБ мелких файлов
+            if (n != ZSTD_CONTENTSIZE_ERROR && n <= archive_max_file)
+            {
+                out = std::make_shared<std::vector<std::uint8_t>>(static_cast<std::size_t>(n));
+                const std::size_t got = ZSTD_decompress(out->data(), out->size(), pk.data(), pk.size());
+                if (ZSTD_isError(got))
+                    out.reset();
+                else
+                    out->resize(got);
+            }
+        }
+        lock.lock();
+        m_loading.erase(std::find(m_loading.begin(), m_loading.end(), e.offset));
+        if (out)
+        {
+            m_unpacked += out->size();
+            m_blocks.emplace_back(e.offset, out);
+            m_block_bytes += out->size();
+            while (m_blocks.size() > 1 && m_block_bytes > m_block_cache)
+            {
+                m_block_bytes -= m_blocks.front().second->size();
+                m_blocks.erase(m_blocks.begin());
+            }
+        }
+        lock.unlock();
+        m_loaded.notify_all();
         return out;
     }
 
@@ -289,7 +335,12 @@ private:
     std::unordered_map<std::string, std::size_t> m_index;
     mutable std::unique_ptr<std::ifstream> m_in;
     mutable std::mutex m_io, m_cache;
+    mutable std::condition_variable m_loaded;     // кадр, которого ждали, распакован (или не вышел)
+    mutable std::vector<std::uint64_t> m_loading; // кадры, которые сейчас распаковывают
     mutable std::vector<std::pair<std::uint64_t, std::shared_ptr<const std::vector<std::uint8_t>>>> m_blocks;
+    mutable std::size_t m_block_bytes = 0;
+    std::size_t m_block_cache = 32u << 20;
+    mutable std::atomic<std::uint64_t> m_unpacked{ 0 };
 };
 
 // Библиотека проекта: папка rawdata/ поверх архивов rawdata<N>.zstd, больший номер первым.
@@ -339,6 +390,15 @@ public:
     const std::vector<std::unique_ptr<Archive>>& archives() const
     {
         return m_archives;
+    }
+
+    // Сколько байт распаковано из архивов с открытия (Archive::unpacked_bytes по всем).
+    std::uint64_t unpacked_bytes() const
+    {
+        std::uint64_t n = 0;
+        for (const auto& a : m_archives)
+            n += a->unpacked_bytes();
+        return n;
     }
 
     const std::vector<std::string>& skipped() const

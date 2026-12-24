@@ -12,6 +12,7 @@
 // движка (resources_plan.md, RS4-RS5), а в тестах выполнять на месте. Только стандартная библиотека.
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -247,6 +248,8 @@ struct LoadResult
     MeshLod level;                  // его вершины (как лягут в буфер) и индексы
     std::vector<IndexRange> ranges; // индексы частей внутри уровня
     std::vector<std::uint8_t> file; // Texture: байты файла
+    std::uint64_t read_bytes = 0;   // сколько байт файла прочитано (и распаковано) ради этого
+    double ms = 0.0;                // сколько заняло задание в своём потоке
 };
 
 // Файл части библиотеки по пути от её корня; false - файла нет.
@@ -255,11 +258,19 @@ using ReadFile = std::function<bool(const std::string& rel, std::vector<std::uin
 // Работа задания: прочитать и разобрать. Общих данных не трогает - зовётся из любого потока.
 inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
 {
+    using clock = std::chrono::steady_clock;
+    const clock::time_point start = clock::now();
     LoadResult res;
     res.job = job;
+    const auto timed = [&]() -> LoadResult&&
+    {
+        res.ms = std::chrono::duration<double, std::milli>(clock::now() - start).count();
+        return std::move(res);
+    };
     std::vector<std::uint8_t> data;
     if (job.rel.empty() || !read(job.rel, data) || data.empty())
-        return res;
+        return timed();
+    res.read_bytes = data.size();
     switch (job.kind)
     {
     case LoadKind::Cell: res.ok = load_cell(data.data(), data.size(), res.cell); break;
@@ -283,7 +294,7 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
         res.ok = true;
         break;
     }
-    return res;
+    return timed();
 }
 
 // ---------------------------------------------------------------------------------------------- рендер
@@ -322,6 +333,21 @@ struct OwnerLimits
     // столько отборов и простаивающие уровни занимают не меньше, чем ему нужно.
     std::int64_t retry = 30;
     std::size_t max_requests = 64;
+    // Отбор (самая дорогая часть ask) повторяется, только когда есть зачем: камера сдвинулась на столько метров,
+    // изменились настройки вида или бюджет, что-то принято или отпущено; и не реже раза в столько вызовов ask.
+    double reselect_move = 0.5;
+    std::int64_t reselect_asks = 30;
+
+    // Пределы «в работе» по числу рабочих потоков: очередь пополняется раз в кадр, и при коротких пределах скорость
+    // чтения упирается в частоту кадров, а не в потоки.
+    void queue_for(unsigned threads, unsigned per_thread = 32)
+    {
+        const std::size_t t = threads ? threads : 1u;
+        models = meshes = (std::max)(static_cast<std::size_t>(24), t * per_thread);
+        cells = (std::max)(static_cast<std::size_t>(8), t * (per_thread / 2 ? per_thread / 2 : 1u)); // с ячеек всё начинается
+        textures = (std::max)(static_cast<std::size_t>(16), t * (per_thread / 4 ? per_thread / 4 : 1u));
+        max_requests = (std::max)(static_cast<std::size_t>(64), models);
+    }
 };
 
 struct OwnerView // откуда смотрим и как отбираем
@@ -353,19 +379,31 @@ public:
     std::vector<LoadJob> ask(const OwnerView& view)
     {
         std::vector<LoadJob> jobs;
-        std::vector<int> want, drop;
         ++m_asks;
-        // выключенная трава: её ячейки не берутся и отпускаются тем же шагом
-        for (std::size_t li = 0; li < m_index->layers.size(); ++li)
-            m_index->hidden[li] = (m_index->layers[li].kind == "grass" && !view.grass) ? 1 : 0;
-        m_stream.want_cells(view.cam[0], view.cam[2], view.range, want, drop);
-        for (int i : drop)
-            drop_cell(i);
-        for (int i : want)
+        if (reselect(view))
+        {
+            std::vector<int> drop;
+            m_want.clear();
+            // выключенная трава: её ячейки не берутся и отпускаются тем же шагом
+            for (std::size_t li = 0; li < m_index->layers.size(); ++li)
+                m_index->hidden[li] = (m_index->layers[li].kind == "grass" && !view.grass) ? 1 : 0;
+            m_stream.want_cells(view.cam[0], view.cam[2], view.range, m_want, drop);
+            for (int i : drop)
+                drop_cell(i);
+            m_requests =
+                m_stream.select(view.cam, view.tan_pixel, view.err_px, view.min_px * budget.min_scale, m_limits.max_requests, view.grass_range, budget.grass);
+            m_selected = view;
+            m_selected_scale = budget.min_scale;
+            m_selected_grass = budget.grass;
+            m_selected_ask = m_asks;
+            m_changed = false;
+        }
+        // задания - по последнему отбору: пределы «в работе» могли освободиться и без него
+        for (int i : m_want)
         {
             if (m_busy_cells.size() >= m_limits.cells)
                 break;
-            if (cell_waits(i) || !m_busy_cells.insert(i).second)
+            if (m_cells.count(i) || cell_waits(i) || !m_busy_cells.insert(i).second)
                 continue;
             LoadJob job;
             job.kind = LoadKind::Cell;
@@ -373,8 +411,6 @@ public:
             job.rel = m_index->rel(static_cast<std::size_t>(i));
             jobs.push_back(std::move(job));
         }
-        m_requests = m_stream
-                         .select(view.cam, view.tan_pixel, view.err_px, view.min_px * budget.min_scale, m_limits.max_requests, view.grass_range, budget.grass);
         for (const auto& m : m_requests.models)
         {
             if (m_busy_models.size() >= m_limits.models)
@@ -421,6 +457,7 @@ public:
     // результат пропал, поток попросит это снова.
     bool accept(LoadResult&& res)
     {
+        m_changed = true; // что бы ни пришло - следующий ask отбирает заново
         switch (res.job.kind)
         {
         case LoadKind::Cell:    return accept_cell(std::move(res));
@@ -443,6 +480,7 @@ public:
     // Отпустить текстуру (место под неё понадобилось рендеру): поток попросит её снова, когда она будет нужна.
     void drop_texture(int texture)
     {
+        m_changed = true;
         m_stream.tex_dropped(texture);
         m_sink->drop_texture(texture);
     }
@@ -523,6 +561,21 @@ private:
         return at;
     }
 
+    // Нужен ли новый отбор: первый раз; что-то принято или отпущено; камера сдвинулась; изменились настройки вида
+    // или ручки бюджета; давно не было.
+    bool reselect(const OwnerView& v) const
+    {
+        if (m_changed || m_selected_ask < 0 || m_asks - m_selected_ask >= m_limits.reselect_asks)
+            return true;
+        const OwnerView& w = m_selected;
+        const double dx = v.cam[0] - w.cam[0], dy = v.cam[1] - w.cam[1], dz = v.cam[2] - w.cam[2];
+        if (dx * dx + dy * dy + dz * dz >= m_limits.reselect_move * m_limits.reselect_move)
+            return true;
+        if (v.range != w.range || v.tan_pixel != w.tan_pixel || v.err_px != w.err_px || v.min_px != w.min_px || v.grass_range != w.grass_range || v.grass != w.grass)
+            return true;
+        return budget.min_scale != m_selected_scale || budget.grass != m_selected_grass;
+    }
+
     // Ячейке не нашлось места под матрицы: читать её заново есть смысл, только когда место появилось.
     bool cell_waits(int i) const
     {
@@ -570,6 +623,7 @@ private:
         m_indices.release(it->second[2], it->second[3]);
         m_meshes.erase(it);
         m_stream.mesh_dropped(model, lod);
+        m_changed = true;
     }
 
     void drop_cell(int i)
@@ -580,6 +634,7 @@ private:
         m_instances.release(it->second.first, it->second.second);
         m_cells.erase(it);
         m_stream.drop_cell(i);
+        m_changed = true;
     }
 
     bool accept_cell(LoadResult&& res)
@@ -672,7 +727,13 @@ private:
         std::uint32_t vertices = 0, indices = 0;
     };
 
-    std::int64_t m_asks = 0, m_idle_tick = -1; // номер отбора; за какой отбор посчитано простаивающее
+    // последний отбор: с какого вида и ручек бюджета он сделан, какие ячейки хотел, менялось ли что-то с тех пор
+    OwnerView m_selected;
+    double m_selected_scale = 1.0, m_selected_grass = 1.0;
+    std::int64_t m_selected_ask = -1;
+    bool m_changed = true;
+    std::vector<int> m_want;
+    std::int64_t m_asks = 0, m_idle_tick = -1; // номер вызова ask; за какой вызов посчитано простаивающее
     std::uint64_t m_idle_vertices = 0, m_idle_indices = 0;
     std::map<int, std::uint32_t> m_wait_cells; // ячейка -> сколько матриц ей не нашлось
     std::map<std::pair<int, int>, MeshWait> m_wait_meshes;

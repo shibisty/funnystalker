@@ -12,11 +12,15 @@
 
 #include "library_test_data.h"
 
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 namespace lib = xray::library;
@@ -302,6 +306,73 @@ TEST_CASE("library: an archive - the three ways a file is kept (mm1)")
     CHECK_FALSE(b.open(dir + "/broken.zstd"));
     CHECK_FALSE(b.error().empty());
     CHECK_FALSE(b.open(dir + "/absent.zstd"));
+    std::error_code ec;
+    std::filesystem::remove_all(lib::fs_path(dir), ec);
+}
+
+TEST_CASE("library: a shared frame of small files is unpacked once - kept, and waited for by other threads (mm7)")
+{
+    const std::string dir = temp_dir("xr_library_frame_test");
+    put(dir + "/rawdata3.zstd", td::archive3, sizeof(td::archive3));
+    std::uint64_t frame = 0;
+    {
+        lib::Archive a;
+        REQUIRE_MESSAGE(a.open(dir + "/rawdata3.zstd"), a.error());
+        std::vector<const lib::ArchiveEntry*> small;
+        std::uint64_t sizes = 0;
+        for (const lib::ArchiveEntry& e : a.entries())
+            if (e.method == lib::ARCHIVE_BLOCK)
+            {
+                small.push_back(&e);
+                sizes += e.size;
+            }
+        REQUIRE(small.size() >= 2);
+        CHECK(a.unpacked_bytes() == 0);
+        std::vector<std::uint8_t> data;
+        REQUIRE(a.read(*small[0], data, true));
+        frame = a.unpacked_bytes();
+        CHECK(frame >= sizes); // ради одного мелкого файла распакован весь кадр
+        // соседи по кадру и тот же файл снова - без новой распаковки
+        for (int round = 0; round < 3; ++round)
+            for (const lib::ArchiveEntry* e : small)
+                REQUIRE(a.read(*e, data, true));
+        CHECK(a.unpacked_bytes() == frame);
+        a.set_block_cache(0); // последний кадр держится всегда
+        REQUIRE(a.read(*small[1], data, true));
+        CHECK(a.unpacked_bytes() == frame);
+        // файл в своём кадре стоит своего размера
+        const lib::ArchiveEntry* big = a.find("extra/s2/big.bin");
+        REQUIRE(big);
+        REQUIRE(a.read(*big, data, true));
+        CHECK(a.unpacked_bytes() == frame + 300000);
+    }
+    {
+        // восемь потоков разом за файлами одного кадра: распаковывает один, остальные ждут
+        lib::Archive b;
+        REQUIRE(b.open(dir + "/rawdata3.zstd"));
+        std::atomic<int> wrong{ 0 };
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 8; ++t)
+            threads.emplace_back(
+                [&]
+                {
+                    std::vector<std::uint8_t> data;
+                    for (int round = 0; round < 20; ++round)
+                        for (const lib::ArchiveEntry& e : b.entries())
+                            if (e.method == lib::ARCHIVE_BLOCK && !b.read(e, data, true))
+                                ++wrong;
+                });
+        for (std::thread& t : threads)
+            t.join();
+        CHECK(wrong.load() == 0);
+        CHECK(b.unpacked_bytes() == frame);
+        lib::Library library;
+        REQUIRE(library.open(dir));
+        CHECK(library.unpacked_bytes() == 0);
+        std::vector<std::uint8_t> data;
+        REQUIRE(library.read("extra/s2/big.bin", data));
+        CHECK(library.unpacked_bytes() == 300000);
+    }
     std::error_code ec;
     std::filesystem::remove_all(lib::fs_path(dir), ec);
 }
