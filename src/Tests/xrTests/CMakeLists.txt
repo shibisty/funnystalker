@@ -63,6 +63,7 @@ add_executable(xrTests
     test_render_smap.cpp # net1435: xrRender - раскладка карт теней ламп по атласу (SMAP_Allocator)
     test_ui_screen.cpp # net1437: xrUI - блюпринты экранов: разбор описаний, реестр, права экрана
     test_library_world.cpp # mm1 (LW1, doc/library_plan.md): библиотека мувимейкера - архивы rawdata<N>.zstd, файлы мира
+    test_library_stream.cpp # mm3 (LW2): поток мира библиотеки - отбор ячеек, уровней и команд кадра, сверка с редактором
     ../../../Externals/zstd/zstddeclib.c # mm1: распаковщик Zstandard одним файлом (нужен LibraryArchive.hpp)
     ../../Apps/xrPreview/ogf.cpp
     ../../Apps/xrPreview/xrPreview.cpp

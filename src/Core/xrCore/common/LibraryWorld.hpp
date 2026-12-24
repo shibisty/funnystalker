@@ -20,6 +20,11 @@
 
 #include "LibraryJson.hpp"
 
+#if defined(_MSC_VER)
+// mm3: проекты собираются с /fp:fast, а числа ячейки (трава из 8 байт) должны выходить те же, что у редактора.
+#    pragma float_control(precise, on, push)
+#endif
+
 namespace xray::library
 {
 constexpr std::uint32_t world_version = 0;
@@ -258,7 +263,7 @@ struct MeshLodInfo
 struct MeshHead
 {
     std::string key, name;
-    float box[2][3] = {};
+    double box[2][3] = {}; // как в файле: радиус модели поток считает из него в double
     std::vector<MeshPart> parts;
     std::vector<MeshLodInfo> lods; // от точного к грубому
 };
@@ -284,7 +289,7 @@ inline bool read_mesh_head(const std::uint8_t* data, std::size_t n, MeshHead& ou
     out.name = h["name"].str();
     for (std::size_t a = 0; a < 2; ++a)
         for (std::size_t k = 0; k < 3; ++k)
-            out.box[a][k] = float(h["box"][a][k].num());
+            out.box[a][k] = h["box"][a][k].num();
     std::size_t pi = 0;
     for (const Json& p : h["parts"].array)
     {
@@ -589,3 +594,7 @@ inline bool read_manifest(std::string_view ltx, std::string_view cells_json, Man
     return true;
 }
 } // namespace xray::library
+
+#if defined(_MSC_VER)
+#    pragma float_control(pop)
+#endif

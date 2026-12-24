@@ -1,0 +1,284 @@
+// mm3 (doc/library_plan.md LW2): поток мира библиотеки (xrCore/common/LibraryStream.hpp) - какие ячейки нужны
+// камере, группы расстановок, уровень модели по экранной ошибке, запросы на чтение и команды кадра.
+//
+// Главная проверка - сверка с редактором: library_stream_test_data.h несёт архив с маленьким миром и записью того,
+// что поток мувимейкера отвечал владельцу из шести положений камеры (scripts/engine_fixtures.py). Тот же владелец
+// (library_stream_replay.h) проигрывает запись с потоком движка: читать и отпускать ячейки, запросы, каждая команда
+// кадра, её запись и прогоны должны совпасть. Заголовки от xrCore не зависят - doctest напрямую, не tests.h.
+#include "doctest/doctest.h"
+
+#include "Core/xrCore/common/LibraryArchive.hpp"
+#include "Core/xrCore/common/LibraryStream.hpp"
+
+#include "library_stream_replay.h"
+#include "library_stream_test_data.h"
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace lib = xray::library;
+namespace sd = library_stream_test_data;
+
+namespace
+{
+// Архив теста во временной папке, открытый как часть библиотеки.
+struct World
+{
+    std::string dir;
+    lib::Library library;
+
+    explicit World(const char* name)
+    {
+        const auto path = std::filesystem::temp_directory_path() / name;
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+        std::filesystem::create_directories(path, ec);
+        dir = lib::fs_utf8(path);
+        std::ofstream f(lib::fs_path(dir + "/rawdata7.zstd"), std::ios::binary);
+        f.write(reinterpret_cast<const char*>(sd::archive), static_cast<std::streamsize>(sizeof(sd::archive)));
+        f.close();
+        library.open(dir, "extra/s2");
+    }
+
+    ~World()
+    {
+        library = lib::Library(); // закрыть файл архива до удаления папки
+        std::error_code ec;
+        std::filesystem::remove_all(lib::fs_path(dir), ec);
+    }
+
+    std::vector<std::uint8_t> file(const std::string& rel) const
+    {
+        std::vector<std::uint8_t> data;
+        library.read(rel, data);
+        return data;
+    }
+
+    lib::Manifest manifest() const
+    {
+        const std::vector<std::uint8_t> ltx = file("worlds/zone/world.ltx"), cells = file("worlds/zone/cells.json");
+        lib::Manifest m;
+        lib::read_manifest(std::string_view(reinterpret_cast<const char*>(ltx.data()), ltx.size()),
+            std::string_view(reinterpret_cast<const char*>(cells.data()), cells.size()), m);
+        return m;
+    }
+};
+} // namespace
+
+TEST_CASE("library stream: a material with no texture is drawn by its name (mm3)")
+{
+    CHECK(lib::tint_of("/game/m/MI_Water_Lake") == lib::TINT_WATER);
+    CHECK(lib::tint_of("/m/cable_long") == lib::TINT_WIRE);
+    CHECK(lib::tint_of("/m/Glass_Pane") == lib::TINT_GLASS);
+    CHECK(lib::tint_of("/m/ground_mud") == lib::TINT_GROUND);
+    CHECK(lib::tint_of("/fx/VFX_smoke") == lib::TINT_HIDDEN); // не поверхность: не рисуется
+    CHECK(lib::tint_of("/water/m/plain") == lib::TINT_NONE);  // судит по имени, а не по папке
+    CHECK(lib::tint_of("") == lib::TINT_NONE);
+}
+
+TEST_CASE("library stream: grass is put in no order by a number of its own (mm3)")
+{
+    // те же числа даёт редактор (world_stream.scatter): по ним трава ячейки редеет одинаково у обоих
+    CHECK(lib::scatter(0, 0) == 0ull);
+    CHECK(lib::scatter(1, 0) == 0xE220A8397B1DCDAFull);
+    CHECK(lib::scatter(0, 7919) == lib::scatter(7919, 0));
+    CHECK(lib::scatter(12345, 0xFFFFFFFFull) == 0x0684806278E548D6ull);
+}
+
+TEST_CASE("library stream: which cells a camera needs (mm3)")
+{
+    World w("xr_library_stream_cells");
+    const lib::Manifest manifest = w.manifest();
+    REQUIRE(manifest.layers.size() == 4);
+    lib::CellIndex index;
+    index.build(manifest);
+    REQUIRE(index.layers.size() == 3); // дальний слой (far) потоку не нужен
+    CHECK(index.size() == 11);
+    CHECK(index.rel(0) == "worlds/zone/cells/props/L0/X0Y0.cell");
+    CHECK(index.share[0] == doctest::Approx(0.5)); // радиус слоя 100 против наибольшего 200
+    CHECK(index.share[1] == doctest::Approx(1.0));
+    // расстояние до коробки ячейки: внутри - ноль
+    CHECK(index.distance(0, 20.0, 20.0) == 0.0);
+    CHECK(index.distance(0, 67.0, 68.0) == doctest::Approx(5.0));
+    // крупная ячейка берётся дальше: вдвое на уровень, но не больше чем в восемь раз
+    std::size_t big = 0;
+    for (std::size_t i = 0; i < index.size(); ++i)
+        if (index.cells[i].level == 2)
+            big = i;
+    CHECK(index.cells[big].box[2] - index.cells[big].box[0] == 256.0);
+    CHECK(index.reach(big, 100.0) == doctest::Approx(400.0));
+    CHECK(index.reach(0, 100.0) == doctest::Approx(50.0));
+    // ближайшая первой; выключенный слой не берётся вовсе
+    std::vector<double> distances;
+    const std::vector<int> all = index.nearby(20.0, 20.0, 150.0, 1.0, &distances);
+    REQUIRE(all.size() == 8);
+    for (std::size_t i = 1; i < distances.size(); ++i)
+        CHECK(distances[i - 1] <= distances[i]);
+    index.hidden[2] = 1; // трава
+    CHECK(index.nearby(20.0, 20.0, 150.0).size() == 7);
+}
+
+TEST_CASE("library stream: a cell in groups - model by square of 32 m (mm3)")
+{
+    World w("xr_library_stream_groups");
+    const std::vector<std::uint8_t> data = w.file("worlds/zone/cells/props/L0/X0Y0.cell");
+    lib::LoadedCell cell;
+    REQUIRE(lib::load_cell(data.data(), data.size(), cell));
+    CHECK(cell.n == 40);
+    CHECK_FALSE(cell.grass);
+    CHECK(cell.mats.size() == 40 * 12);
+    REQUIRE(cell.groups() > 7); // семь записей моделей на четырёх квадратах
+    std::int32_t total = 0;
+    for (std::size_t g = 0; g < cell.groups(); ++g)
+    {
+        CHECK(cell.g_start[g] == total); // группы лежат подряд
+        total += cell.g_count[g];
+        if (g)
+            CHECK(cell.g_entry[g] >= cell.g_entry[g - 1]); // сначала по модели
+        CHECK(cell.g_spread[g] < 46.0f);                   // не шире диагонали квадрата
+        CHECK(cell.g_scale[g] >= 0.5f);
+        CHECK(cell.g_scale[g] <= 2.0001f);
+    }
+    CHECK(total == 40);
+    // трава: по 8 байт, внутри группы - без порядка
+    const std::vector<std::uint8_t> grass = w.file("worlds/zone/cells/grass/L0/X0Y0.cell");
+    lib::LoadedCell gc;
+    REQUIRE(lib::load_cell(grass.data(), grass.size(), gc));
+    CHECK(gc.grass);
+    CHECK(gc.n == 600);
+    CHECK(gc.groups() == 16); // одна модель, квадраты 4 x 4
+    // пустая ячейка и не ячейка
+    const std::vector<std::uint8_t> empty = w.file("worlds/zone/cells/props/L0/X1Y1.cell");
+    REQUIRE(lib::load_cell(empty.data(), empty.size(), cell));
+    CHECK(cell.groups() == 0);
+    CHECK_FALSE(lib::load_cell(data.data(), data.size() / 2, cell));
+}
+
+TEST_CASE("library stream: the same answers as the editor's stream (mm3)")
+{
+    World w("xr_library_stream_replay");
+    const std::vector<std::uint8_t> trace = w.file("trace.bin");
+    REQUIRE(!trace.empty());
+    const auto read = [&w](const std::string& rel, std::vector<std::uint8_t>& out)
+    {
+        return w.library.read(rel, out);
+    };
+    const library_stream_replay::Result res = library_stream_replay::replay(read, "zone", trace.data(), trace.size());
+    CHECK_MESSAGE(res.ok(), res.error);
+    CHECK(res.rounds == sd::trace_rounds);
+    CHECK(res.selects == sd::trace_selects);
+    CHECK(res.commands == sd::trace_commands);
+    CHECK(res.requests > 20); // модели, уровни и текстуры просились, и повторно - после того как их отпустили
+    WARN(res.inexact == 0);   // расстояния в запросах - до бита (иначе - в пределах 1e-12)
+    // сверка кусается: одно изменённое число записи - расхождение
+    std::vector<std::uint8_t> other = trace;
+    other[other.size() / 2] ^= 0x10;
+    CHECK_FALSE(library_stream_replay::replay(read, "zone", other.data(), other.size()).ok());
+    other = trace;
+    other.resize(other.size() - 9);
+    CHECK_FALSE(library_stream_replay::replay(read, "zone", other.data(), other.size()).ok());
+}
+
+TEST_CASE("library stream: nothing is drawn until it is given, then by distance (mm3)")
+{
+    World w("xr_library_stream_steps");
+    lib::CellIndex index;
+    index.build(w.manifest());
+    lib::StreamMaterials materials;
+    const std::vector<std::uint8_t> mj = w.file("worlds/zone/materials.json");
+    REQUIRE(lib::read_materials(std::string_view(reinterpret_cast<const char*>(mj.data()), mj.size()), materials));
+    CHECK(materials.size() == 3); // пустая запись материалом не считается
+    CHECK(materials.at("/m/gone").hidden);
+    lib::Stream stream(index, materials);
+
+    const double cam[3] = { 20.0, 6.0, 20.0 }, origin[3] = { 0.0, 0.0, 0.0 };
+    const double forward[3] = { 1.0, 0.0, 0.0 }, right[3] = { 0.0, 0.0, -1.0 }, up[3] = { 0.0, 1.0, 0.0 };
+    const auto planes = lib::frustum_planes(forward, right, up, 100.0, 100.0, 1000.0); // вид во все стороны вперёд
+    std::vector<int> want, drop;
+    stream.want_cells(cam[0], cam[2], 150.0, want, drop);
+    CHECK(want.size() == 8);
+    CHECK(drop.empty());
+    const std::vector<std::uint8_t> data = w.file(index.rel(0));
+    lib::LoadedCell cell;
+    REQUIRE(lib::load_cell(data.data(), data.size(), cell));
+    stream.add_cell(0, cell, 1000);
+    stream.want_cells(cam[0], cam[2], 150.0, want, drop);
+    CHECK(want.size() == 7); // прочитанную больше не просит
+
+    // 1: модели неизвестны - просит их заголовки, рисовать нечего
+    lib::StreamRequests req = stream.select(cam, 0.001);
+    CHECK(req.models.size() == 4);
+    CHECK(req.meshes.empty());
+    std::vector<lib::DrawCommand> commands;
+    std::vector<lib::DrawRecord> records;
+    std::vector<lib::DrawRun> runs;
+    CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
+    for (std::size_t i = 1; i < req.models.size(); ++i)
+        CHECK(req.models[i - 1].second <= req.models[i].second); // ближайшая первой
+    std::vector<lib::MeshHead> heads(stream.models());
+    for (const auto& m : req.models)
+    {
+        const std::vector<std::uint8_t> mesh = w.file(lib::mesh_path(m.first));
+        lib::MeshHead head;
+        const bool there = !mesh.empty() && lib::read_mesh_head(mesh.data(), mesh.size(), head);
+        const int id = stream.model_head(m.first, there ? &head : nullptr);
+        if (there)
+            heads[static_cast<std::size_t>(id)] = head;
+        CHECK(stream.model_state(id) == (there ? 1 : 2)); // у одной модели файла нет - поток это терпит
+    }
+    // 2: заголовки есть - просит уровни; рисовать всё ещё нечего
+    req = stream.select(cam, 0.001);
+    CHECK(req.models.empty());
+    REQUIRE(req.meshes.size() == 3);
+    CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
+    std::int64_t vertex = 0, first = 0;
+    for (const lib::MeshRequest& q : req.meshes)
+    {
+        const lib::MeshLodInfo& level = heads[static_cast<std::size_t>(q.model)].lods[static_cast<std::size_t>(q.lod)];
+        std::vector<lib::IndexRange> ranges;
+        for (const lib::MeshRange& r : level.ranges)
+            ranges.push_back({ r.part, r.first * 3, r.count * 3 });
+        stream.mesh_loaded(q.model, q.lod, vertex, first, ranges);
+        CHECK(stream.mesh_is_loaded(q.model, q.lod));
+        vertex += level.points;
+        first += std::int64_t(level.triangles) * 3;
+    }
+    // 3: уровни лежат - команды есть, текстуры просит; без текстур рисует заглушкой (массив -1)
+    req = stream.select(cam, 0.001);
+    CHECK(req.meshes.empty());
+    CHECK(req.textures.size() == 4);
+    const lib::FrameStats fs = stream.frame(cam, planes.data(), 5, origin, commands, records, runs);
+    REQUIRE(fs.commands > 10);
+    CHECK(commands.size() == records.size());
+    std::uint32_t in_runs = 0;
+    for (const lib::DrawRun& r : runs)
+    {
+        CHECK(r.texture_array == -1);
+        CHECK(r.first == in_runs); // прогоны покрывают команды подряд
+        in_runs += r.count;
+    }
+    CHECK(in_runs == commands.size());
+    for (const lib::DrawCommand& c : commands)
+    {
+        CHECK(c.count % 3 == 0);
+        CHECK(c.instances >= 1);
+        CHECK(c.base_instance >= 1000); // матрицы ячейки лежат с того места, которое назвал владелец
+        CHECK(c.base_instance < 1040);
+    }
+    for (const lib::DrawRecord& r : records)
+        CHECK(r.offset[1] == 0.0f); // угол ячейки минус начало координат кадра
+    // камера за спиной у всего - команд нет, отбор тот же
+    const double back[3] = { -1.0, 0.0, 0.0 }, back_right[3] = { 0.0, 0.0, 1.0 };
+    const auto behind = lib::frustum_planes(back, back_right, up, 0.5, 0.5, 1000.0);
+    const double outside[3] = { -500.0, 6.0, 20.0 };
+    CHECK(stream.frame(outside, behind.data(), 5, origin, commands, records, runs).commands == 0);
+    // ячейку отпустили - рисовать нечего, и её снова просят
+    CHECK(stream.drop_cell(0));
+    stream.select(cam, 0.001);
+    CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
+    stream.want_cells(cam[0], cam[2], 150.0, want, drop);
+    CHECK(want.size() == 8);
+}

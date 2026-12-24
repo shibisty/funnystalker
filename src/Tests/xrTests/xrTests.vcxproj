@@ -144,6 +144,8 @@
     <ClCompile Include="test_ui_screen.cpp" />
     <!-- mm1 (LW1, doc/library_plan.md): библиотека мувимейкера - архивы rawdata<N>.zstd и файлы мира; заголовки без зависимостей от xrCore, doctest напрямую -->
     <ClCompile Include="test_library_world.cpp" />
+    <!-- mm3 (LW2): поток мира библиотеки - отбор ячеек, уровней и команд кадра; сверка ответ за ответом с записью потока редактора -->
+    <ClCompile Include="test_library_stream.cpp" />
     <!-- mm1: распаковщик Zstandard одним файлом для LibraryArchive.hpp (сторонний код на C, без предупреждений) -->
     <ClCompile Include="..\..\..\Externals\zstd\zstddeclib.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -187,6 +189,9 @@
     <ClInclude Include="..\..\Core\xrCore\common\LibraryJson.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryArchive.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryWorld.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryStream.hpp" />
+    <ClInclude Include="library_stream_replay.h" />
+    <ClInclude Include="library_stream_test_data.h" />
     <ClInclude Include="..\..\Game\xrGame\actor\player_profile_format.h" />
     <ClInclude Include="..\..\Game\xrGame\game\player_spawn_place.h" />
     <ClInclude Include="..\..\Game\xrGame\level\script_weather_rule.h" />
