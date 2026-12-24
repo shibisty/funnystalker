@@ -55,7 +55,7 @@ ALIASES = {
 CL_CXX = ["/nologo", "/c", "/std:c++20", "/permissive-", "/W2", "/WX", "/EHsc", "/MD", "/O2", "/fp:fast", "/GR",
           "/wd4201", "/wd4251", "/wd4275", "/wd4458", "/DNDEBUG", "/DWIN32", "/DMSVC"]
 CL_C = ["/nologo", "/c", "/W0", "/O2", "/MD", "/DNDEBUG"]
-GNU_CXX = ["-c", "-std=c++20", "-O1", "-Wall", "-Wextra", "-Wconversion", "-Werror"]
+GNU_CXX = ["-c", "-std=c++20", "-O1", "-pthread", "-Wall", "-Wextra", "-Wconversion", "-Werror"]
 GNU_C = ["-c", "-O2", "-w"]
 
 
@@ -337,7 +337,8 @@ def build_lib(o, rep, env, msvc):
         failed += code != 0
     if failed:
         return 1
-    cmd = [cc, "/nologo", "/Fe" + exe] + objs if msvc else [cc, "-o", exe] + objs  # cl сам зовёт свой link
+    # cl сам зовёт свой link; потоки (тест владельца) у g++ - ключом
+    cmd = [cc, "/nologo", "/Fe" + exe] + objs if msvc else [cc, "-pthread", "-o", exe] + objs
     code, lines = stream(cmd, env, ROOT, FULL)
     COMPILER_OUTPUT.extend(lines)
     rep.say("  линковка: %s" % ("ok" if code == 0 else "ОШИБКА, код %d" % code))

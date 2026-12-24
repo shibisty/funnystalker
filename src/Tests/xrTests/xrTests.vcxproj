@@ -146,6 +146,8 @@
     <ClCompile Include="test_library_world.cpp" />
     <!-- mm3 (LW2): поток мира библиотеки - отбор ячеек, уровней и команд кадра; сверка ответ за ответом с записью потока редактора -->
     <ClCompile Include="test_library_stream.cpp" />
+    <!-- mm4 (LW3a): владелец потока без видеокарты - задания на чтение, место в буферах, вытеснение, бюджет треугольников -->
+    <ClCompile Include="test_library_owner.cpp" />
     <!-- mm1: распаковщик Zstandard одним файлом для LibraryArchive.hpp (сторонний код на C, без предупреждений) -->
     <ClCompile Include="..\..\..\Externals\zstd\zstddeclib.c">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -190,6 +192,7 @@
     <ClInclude Include="..\..\Core\xrCore\common\LibraryArchive.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryWorld.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryStream.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryOwner.hpp" />
     <ClInclude Include="library_stream_replay.h" />
     <ClInclude Include="library_stream_test_data.h" />
     <ClInclude Include="..\..\Game\xrGame\actor\player_profile_format.h" />
