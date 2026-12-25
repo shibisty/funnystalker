@@ -572,3 +572,54 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);
 }
+
+TEST_CASE("library render: an open, drawn world is the location - the game level under it is not to be drawn (mm11)")
+{
+    Project p("xr_library_render_level");
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    CHECK_FALSE(lw::level_hidden()); // мира нет
+
+    // без видеокарты мир только считается: уровень игры остаётся в кадре
+    lw::command("open", p.root.c_str());
+    CHECK_FALSE(lw::level_hidden());
+    lw::command("close", "");
+
+    lw::set_gpu(card());
+    lw::command("level", "");
+    CHECK(said("level: 0"));
+    CHECK_FALSE(lw::level_hidden()); // мир закрыт
+    lw::command("open", p.root.c_str());
+    CHECK(lw::level_hidden());
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("game level not drawn", from));
+
+    lw::command("level", "1"); // уровень игры и мир вместе
+    CHECK(said("level: 1"));
+    CHECK_FALSE(lw::level_hidden());
+    from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("game level drawn", from));
+    lw::command("level", "0");
+    CHECK(lw::level_hidden());
+
+    lw::command("draw", "0"); // мир не рисуется - не прятать и уровень
+    CHECK_FALSE(lw::level_hidden());
+    lw::command("draw", "1");
+    CHECK(lw::level_hidden());
+
+    unsigned frame = 0;
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(lw::level_hidden());
+
+    lw::command("close", "");
+    CHECK_FALSE(lw::level_hidden());
+    lw::command("open", p.root.c_str());
+    CHECK(lw::level_hidden());
+    lw::shutdown();
+    CHECK_FALSE(lw::level_hidden());
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}

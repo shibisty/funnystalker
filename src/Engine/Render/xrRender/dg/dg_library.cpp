@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdarg>
@@ -134,6 +135,7 @@ struct State
     std::uint32_t drawn = 0;
     std::uint64_t drawn_triangles = 0;
     bool told_failed = false;
+    bool level = false; // mm11: рисовать ли уровень игры, пока мир открыт и рисуется (нет - мир и есть локация)
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -142,6 +144,8 @@ State* g_state = nullptr;
 std::mutex g_guard; // команды консоли и кадр могут прийти из разных потоков
 void (*g_log)(const char*) = nullptr;
 Gpu g_gpu; // mm8: сторона видеокарты (пусто - только счёт)
+// mm11: уровень игры под миром не рисуется. Читают потоки рендера каждый кадр, поэтому без замка; пишет sync_level.
+std::atomic<bool> g_level_hidden{ false };
 
 void say(const char* format, ...)
 {
@@ -236,6 +240,12 @@ bool number(const std::string& word, double& out)
     return true;
 }
 
+// mm11: мир открыт, рисуется на видеокарте и уровень игры не просили - рендер его не собирает и не рисует.
+void sync_level(const State& s)
+{
+    g_level_hidden.store(s.world.is_open() && s.draw && s.sink.gpu && !s.sink.gpu_failed && !s.level, std::memory_order_relaxed);
+}
+
 void stat_line(State& s, const char* why)
 {
     if (!s.world.is_open())
@@ -264,9 +274,9 @@ void stat_line(State& s, const char* why)
         pm.used(), pm.size(), static_cast<unsigned long long>(owner.budget.triangles), owner.budget.grass, owner.budget.min_scale, s.view.cam[0], s.view.cam[1],
         s.view.cam[2], s.view.range);
     const char* card = !s.sink.gpu ? "not connected" : s.sink.gpu_failed ? "buffers failed" : "connected";
-    say("* [LW] %s: draw %d, video card %s; to draw %zu calls (not drawn yet %llu), drawn in frame %u: %u calls, %llu triangles; "
+    say("* [LW] %s: draw %d, video card %s, game level %s; to draw %zu calls (not drawn yet %llu), drawn in frame %u: %u calls, %llu triangles; "
         "written to buffers: vertices %llu, indices %llu, matrices %llu, resized %llu times",
-        why, s.draw ? 1 : 0, card, s.items.size(), static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn,
+        why, s.draw ? 1 : 0, card, g_level_hidden.load(std::memory_order_relaxed) ? "not drawn" : "drawn", s.items.size(), static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn,
         static_cast<unsigned long long>(s.drawn_triangles), static_cast<unsigned long long>(s.sink.units[0]), static_cast<unsigned long long>(s.sink.units[1]),
         static_cast<unsigned long long>(s.sink.units[2]), static_cast<unsigned long long>(s.sink.resizes));
     std::size_t textured = 0;
@@ -512,10 +522,21 @@ void command(const char* name, const char* args)
             s.accept_ms = v[0];
         say("* [LW] accept: up to %.1f ms of a frame (from the next lw_open)", s.accept_ms);
     }
+    else if (what == "level")
+    {
+        if (one)
+            s.level = v[0] != 0.0;
+        say("* [LW] level: %d - while a world is open and drawn, the game level is %s", s.level ? 1 : 0,
+            s.level ? "drawn too" : "not drawn (the world is the location; sky and weather stay)");
+    }
     else if (what == "stat")
+    {
+        sync_level(s);
         stat_line(s, "stat");
+    }
     else
         say("! [LW] unknown command '%s'", what.c_str());
+    sync_level(s);
 }
 
 void frame(const Camera& camera)
@@ -550,6 +571,7 @@ void frame(const Camera& camera)
         s.told_failed = true;
         say("! [LW] video card: a buffer was not made - the world goes on being read, but is not drawn");
     }
+    sync_level(s); // mm11: буфера не стало - уровень игры снова виден
     s.since_open_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s.opened).count();
     const bool settled = s.world.stats().settled;
     if (settled && !s.was_settled)
@@ -567,6 +589,7 @@ void shutdown()
     close_world(*g_state);
     delete g_state;
     g_state = nullptr;
+    g_level_hidden.store(false, std::memory_order_relaxed);
 }
 
 void set_gpu(const Gpu& gpu)
@@ -584,6 +607,11 @@ bool draw_frame(unsigned frame, DrawFrame& out)
     out.items = g_state->items;
     out.cull = g_state->cull;
     return true;
+}
+
+bool level_hidden()
+{
+    return g_level_hidden.load(std::memory_order_relaxed);
 }
 
 void draw_done(unsigned frame, std::uint32_t draws, std::uint64_t triangles)

@@ -43,6 +43,11 @@ public:
         IBlender::Compile(C);
         C.r_Pass("lw_static", "lw_static", false, TRUE, TRUE);
         C.r_dx11Sampler("smp_base"); // mm9: текстуры мира (массив в t7 ставит lw_draw)
+        // mm11: метка «геометрия» в трафарете, как у статики уровня (blender_deffer_*, Blender_BmmD_deferred). Без неё
+        // точки мира для сведения кадра - небо: свет на них не считается, туман ложится как на даль, а то, что
+        // рисуется по небу, ложится поверх мира (голубые плоскости mm9-mm10, серый мир mm11).
+        C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        C.r_StencilRef(0x01);
         C.r_End();
     }
 };

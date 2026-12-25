@@ -4,7 +4,8 @@
     stand_lw.bat [проект] [ключи] [-- ключи движка]
 
 Запускает xrFrame на уровне игры, открывает мир библиотеки командами lw_* (dg/dg_library.h), ждёт, пока он
-прочитается вокруг камеры, и собирает из лога движка строки [LW] в tools/bench/last_lw.txt (весь лог - рядом,
+прочитается вокруг камеры (с mm11 мир - локация: уровень игры под ним не рисуется, от движка в кадре небо и погода; ключ
+-over - рисовать и уровень), и собирает из лога движка строки [LW] в tools/bench/last_lw.txt (весь лог - рядом,
 last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_baseline_log.txt). С mm8 мир рисуется: стенд кладёт
 шейдеры мира (res/gamedata/shaders/dg/lw_*) в каталог шейдеров игры и снимает три кадра в tools/bench: last_lw_shot0.png -
 до открытия мира, last_lw_shot1.png - мир из той же точки, last_lw_shot2.png - сверху. Раньше: мир только течёт и считает, что положил бы на видеокарту.
@@ -12,6 +13,7 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   проект        файл .smm, папка проекта или moviedata_<id>; без него - переменная XR_LW_PROJECT
   -world имя    мир библиотеки, если их несколько (по умолчанию первый)
   -at x y z     точка мира библиотеки, из которой смотрит камера (по умолчанию 6350 12 3556)
+  -over         рисовать и уровень игры под миром (lw_level 1), как было до mm11
   -lift м       поднять мир библиотеки над уровнем игры на столько метров (камера движка выше на столько же, вид на мир
                 тот же): проверить, что на снимке от уровня игры (его вода, земля), а что от мира
   -range м      дальность (160)
@@ -25,6 +27,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -game папка   каталог игры (STAND_GAME или C:\\games\\stalker\\Call of Pripyat)
   -exe файл     другой xrFrame
   -baseline     тот же прогон без мира библиотеки (ни одной команды lw_*): с чем сравнивать код возврата движка
+  -probe        после снимка мира - по снимку на каждый выключенный этап кадра движка (last_lw_probe_<этап>.png):
+                видно, какой проход рисует то, чего в мире нет. Этапы включаются обратно, в настройки игры не пишутся
   -noshaders    не копировать шейдеры мира в каталог игры (gamedata\\shaders\\dg)
   -noshot       без снимков кадра
   -nodraw       мир не рисовать (lw_draw 0): только поток данных, как до mm8
@@ -45,6 +49,26 @@ SUMMARY = os.path.join(BENCH, "last_lw.txt")
 LOG_COPY = os.path.join(BENCH, "last_lw_log.txt")
 SCRIPT = os.path.join(BENCH, "last_lw_bench.txt")
 SHOT = os.path.join(BENCH, "last_lw_shot%d.png")       # снимки кадра: 0 - до мира, 1 - мир, 2 - сверху
+PROBE_SHOT = os.path.join(BENCH, "last_lw_probe_%s.png")  # -probe: снимок с выключенным этапом кадра
+# -probe: (имя снимка, команда, команда обратно). r_view и этапы r_stage_* в настройки игры не сохраняются
+# (NoSave); dg_water_debug - отладочный вид воды движка (обычно 0); lw_draw 0 - тот же миг без мира.
+PROBES = [("view_depth", "r_view 3", "r_view 0"),          # разбор кадра движка: глубина, альбедо, нормали, свет
+          ("view_albedo", "r_view 1", "r_view 0"),
+          ("view_normal", "r_view 2", "r_view 0"),
+          ("view_light", "r_view 5", "r_view 0"),
+          ("forward", "r_stage_cb_forward 0", "r_stage_cb_forward 1"),
+          ("scene_copy", "r_stage_cb_scene_copy 0", "r_stage_cb_scene_copy 1"),
+          ("ssr", "r_stage_cb_ssr 0", "r_stage_cb_ssr 1"),
+          ("fog", "r_stage_cb_fog 0", "r_stage_cb_fog 1"),
+          ("sky", "r_stage_cb_sky 0", "r_stage_cb_sky 1"),
+          ("distort", "r_stage_cb_distort 0", "r_stage_cb_distort 1"),
+          ("volumetric", "r_stage_cb_volumetric 0", "r_stage_cb_volumetric 1"),
+          ("wallmarks", "r_stage_rp_wallmarks 0", "r_stage_rp_wallmarks 1"),
+          ("gbuffer_depth", "r_stage_rp_gbuffer_depth 0", "r_stage_rp_gbuffer_depth 1"),
+          ("taa", "r_stage_cb_taa 0", "r_stage_cb_taa 1"),
+          ("water_debug1", "dg_water_debug 1", "dg_water_debug 0"),
+          ("water_debug3", "dg_water_debug 3", "dg_water_debug 0"),
+          ("no_world", "lw_draw 0", "lw_draw 1")]
 CAMERA = (0.0, 60.0, 0.0)                                # где камера стоит в мире движка
 NT_STATUS = {0xC0000005: "нарушение доступа", 0xC0000135: "не найдена DLL", 0xC0000409: "переполнение стека или abort",
              0xC000001D: "недопустимая инструкция", 0x80000003: "точка останова (assert)", 0xC00000FD: "переполнение стека"}
@@ -59,7 +83,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "lift": 0.0, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "lift": 0.0, "probe": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -76,7 +100,7 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over"):
             o[a[1:]] = True
         elif a == "-at":
             try:
@@ -115,10 +139,16 @@ def bench_text(o):
     anchor = tuple(o["at"][k] - camera[k] for k in range(3))
     world = ' "" %s' % o["world"] if o["world"] else ""
     shot = (lambda k: ["shot %s" % SHOT % k]) if not o["noshot"] else (lambda k: [])
+    probe = []
+    if o["probe"] and not o["noshot"]:
+        for name, on, back in PROBES:
+            probe += ["cmd %s" % on, "wait 1.5", "shot %s" % PROBE_SHOT % name, "cmd %s" % back]
+        probe += ["wait 1.5"]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % camera,
              "warm 30"] + shot(0) + [
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
+             "cmd lw_level %d" % (1 if o["over"] else 0),      # mm11: 0 - мир и есть локация
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
              "cmd lw_queue %d" % o["queue"] if o["queue"] else "cmd lw_queue",
              ("cmd lw_tex %d %d" % (max(o["tex"], 0), o["texmb"]) if o["texmb"] else "cmd lw_tex %d" % o["tex"]) if o["tex"] >= 0
@@ -130,7 +160,7 @@ def bench_text(o):
              "cmd lw_log 600",
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
              "wait %g" % o["secs"],
-             "cmd lw_stat"] + shot(1) + ([
+             "cmd lw_stat"] + shot(1) + probe + ([
              "cam %g,%g,%g hpb 0,-40,0" % (camera[0], camera[1] + 90.0, camera[2]),     # тот же участок сверху
              "wait 8",
              "cmd lw_stat"] + shot(2) if not o["noshot"] else []) + [
@@ -273,9 +303,14 @@ def main(argv):
     if not o["baseline"] and not o["nodraw"] and not o["noshaders"]:
         put_shaders(o["game"], out)
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
+    if shots and o["probe"]:
+        shots += [PROBE_SHOT % name for name, _on, _back in PROBES]
     for p in shots:                                       # прежние снимки не выдать за новые
         try:
-            os.replace(p, p[:-4] + "_prev.png")
+            if os.path.basename(p).startswith("last_lw_probe_"):
+                os.remove(p)                              # снимков этапов много: прежние не храним
+            else:
+                os.replace(p, p[:-4] + "_prev.png")
         except OSError:
             pass
     with open(script, "w", encoding="utf-8", newline="\n") as f:

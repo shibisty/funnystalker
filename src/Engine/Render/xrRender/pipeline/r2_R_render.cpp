@@ -334,7 +334,7 @@ void CRender::step_after(pcstr phase)
 bool CRender::rp_zprefill_on() const { return ps_r2_ls_flags.test(R2FLAG_ZFILL); }
 bool CRender::rp_split_on() const { return ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE); }
 bool CRender::rp_hud_ui_on() const { return RHost().HUD() && RHost().HUD()->RenderActiveItemUIQuery(); }
-bool CRender::rp_wallmarks_on() const { return Wallmarks != nullptr; }
+bool CRender::rp_wallmarks_on() const { return Wallmarks != nullptr && !lw::level_hidden(); } // mm11: мир - локация
 // net468 (GB2): гибрид глубины - G-буфер 2 и dg_gbuffer_depth 1
 bool CRender::rp_gbuffer_depth_on() const
 {

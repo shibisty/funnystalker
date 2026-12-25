@@ -9,6 +9,7 @@
 #include "Engine/Render/xrRender/FVisual.h"
 #include "Engine/Render/xrRender/FProgressive.h" // net901: уровни SWI для GD3/GD4
 #include "Core/xrCore/frame_census.h" // net906
+#include "Engine/Render/xrRender/dg/dg_library.h" // mm11 (LW7a): lw::level_hidden
 #include <tuple>
 #include <functional>
 #include <bit> // net1095 (VG5)
@@ -783,7 +784,7 @@ extern float r_ssaDISCARD, r_ssaGLOD_start, r_ssaGLOD_end, r_ssaLOD_A; // r__dsg
 // net891 (GD3 шаг 1, gpu_driven_plan.md): отбор статики на GPU. Экземпляр - видимый normal (не progressive), у
 // которого оба элемента (HQ, LQ) - однопроходные, приоритета 0 и с bindless-проходом; корзина - (bindless-проход,
 // геометрия). Основной проход такие видимые (и иерархии из одних таких) не обходит - их рисуют корзины (dg_gd 3)
-bool CRender::gd3_on() const { return gd3_active && ps_dg_gd >= 3; }
+bool CRender::gd3_on() const { return gd3_active && ps_dg_gd >= 3 && !lw::level_hidden(); } // mm11: мир - локация
 
 void CRender::Gd3Build()
 {
@@ -1124,7 +1125,7 @@ void CRender::Gd3Cull(CBackend& cmd_list)
 // у которого элемент теней однопроходный, приоритета 0, без текстур (непрозрачная тень) и без тесселяции. Геометрия
 // как у Fvisual::Render при тени: вариант 0 - быстрый путь (m_fast) или полная, вариант 1 - прокси level.b3 (m_proxy),
 // нет прокси - вариант 0. Каскады солнца такую статику не обходят (o.gd4_cascade), её рисуют корзины (dg_gd_sun 1)
-bool CRender::gd4_on() const { return gd4_active && ps_dg_gd_sun > 0; }
+bool CRender::gd4_on() const { return gd4_active && ps_dg_gd_sun > 0 && !lw::level_hidden(); } // mm11
 
 void CRender::Gd3Draw(CBackend& cmd_list, u32 region)
 {

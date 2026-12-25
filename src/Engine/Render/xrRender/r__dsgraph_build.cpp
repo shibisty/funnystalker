@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include <atomic>
 #include "Engine/Render/xrRender/RenderPhaseCensus.h" // net335
+#include "Engine/Render/xrRender/dg/dg_library.h" // mm11 (LW7a): lw::level_hidden
 
 #include "FHierrarhyVisual.h"
 #include "SkeletonCustom.h"
@@ -813,6 +814,9 @@ void R_dsgraph_structure::build_subspace()
     } build_guard(*this);
 
     marker++; // !!! critical here
+    // mm11 (LW7a): мир библиотеки - локация: уровень игры под ним не собирается (статика, динамика, свет)
+    if (lw::level_hidden())
+        return;
 
     if (o.precise_portals && RImplementation.rmPortals)
     {

@@ -1312,6 +1312,7 @@ static void lw_draw_action(pcstr args) { lw::command("draw", args); } // mm8
 static void lw_cull_action(pcstr args) { lw::command("cull", args); } // mm8
 static void lw_tex_action(pcstr args) { lw::command("tex", args); } // mm9
 static void lw_accept_action(pcstr args) { lw::command("accept", args); } // mm9
+static void lw_level_action(pcstr args) { lw::command("level", args); } // mm11
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
@@ -1364,6 +1365,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_cull", lw_cull_action)); // mm8
     CV.push_back(RenderCVar::A("lw_tex", lw_tex_action)); // mm9
     CV.push_back(RenderCVar::A("lw_accept", lw_accept_action)); // mm9
+    CV.push_back(RenderCVar::A("lw_level", lw_level_action)); // mm11
     lw_draw_connect(); // mm8 (LW3d): буферы мира библиотеки - на видеокарту (dg_library_gpu.cpp)
 
 #ifdef DEBUG

@@ -12,6 +12,7 @@
 #include "Engine/Render/xrRender/dg/dg_diligent.h"
 #include "Engine/Render/xrRender/rhi/dx11ResourceCreateImage.h" // net797
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net503
+#include "Engine/Render/xrRender/dg/dg_library.h" // mm11 (LW7a): lw::level_hidden
 #include "Engine/xrEngine/materials/GameMtlLib.h" // net503: проходимые материалы - мимо, как в cache_Decompress
 #include <atomic>
 #include <chrono>
@@ -628,6 +629,8 @@ bool CDetailManager::UseVS() const
 void CDetailManager::Render(CBackend& cmd_list)
 {
     RPHASE_CENSUS_DRAW("details", cmd_list); // net335, net336: + вызовы
+    if (lw::level_hidden()) // mm11 (LW7a): мир библиотеки - локация, травы уровня игры под ним нет
+        return;
 #ifndef _EDITOR
     if (nullptr == dtFS)
         return;
