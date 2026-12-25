@@ -18,6 +18,7 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -436,6 +437,38 @@ public:
             if (a->find(full))
                 return true;
         return false;
+    }
+
+    // mm12: имена файлов одной папки библиотеки (от её корня или от prefix) с данным расширением - из россыпи и из
+    // архивов, без повторов, по алфавиту. Имена - ключами (нижний регистр); вложенные папки не просматриваются.
+    std::vector<std::string> list(std::string_view folder, std::string_view ext) const
+    {
+        std::string dir = m_prefix + std::string(folder);
+        while (!dir.empty() && (dir.back() == '/' || dir.back() == '\\'))
+            dir.pop_back();
+        const std::string under = path_key(dir) + "/", tail = path_key(ext);
+        std::set<std::string> names;
+        const auto take = [&](std::string name)
+        {
+            if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0)
+                names.insert(std::move(name));
+        };
+        std::error_code ec;
+        const std::filesystem::path loose = fs_path(m_dir + "/rawdata/" + dir);
+        if (std::filesystem::is_directory(loose, ec))
+            for (const auto& it : std::filesystem::directory_iterator(loose, ec))
+                if (it.is_regular_file(ec))
+                    take(path_key(fs_utf8(it.path().filename())));
+        for (const auto& a : m_archives)
+            for (const ArchiveEntry& e : a->entries())
+            {
+                if (e.path.size() <= under.size())
+                    continue;
+                const std::string key = path_key(e.path);
+                if (key.compare(0, under.size(), under) == 0 && key.find('/', under.size()) == std::string::npos)
+                    take(key.substr(under.size()));
+            }
+        return std::vector<std::string>(names.begin(), names.end());
     }
 
 private:

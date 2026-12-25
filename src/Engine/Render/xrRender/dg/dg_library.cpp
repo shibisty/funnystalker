@@ -276,9 +276,10 @@ void stat_line(State& s, const char* why)
     const char* card = !s.sink.gpu ? "not connected" : s.sink.gpu_failed ? "buffers failed" : "connected";
     say("* [LW] %s: draw %d, video card %s, game level %s; to draw %zu calls (not drawn yet %llu), drawn in frame %u: %u calls, %llu triangles; "
         "written to buffers: vertices %llu, indices %llu, matrices %llu, resized %llu times",
-        why, s.draw ? 1 : 0, card, g_level_hidden.load(std::memory_order_relaxed) ? "not drawn" : "drawn", s.items.size(), static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn,
-        static_cast<unsigned long long>(s.drawn_triangles), static_cast<unsigned long long>(s.sink.units[0]), static_cast<unsigned long long>(s.sink.units[1]),
-        static_cast<unsigned long long>(s.sink.units[2]), static_cast<unsigned long long>(s.sink.resizes));
+        why, s.draw ? 1 : 0, card, g_level_hidden.load(std::memory_order_relaxed) ? "not drawn" : "drawn", s.items.size(),
+        static_cast<unsigned long long>(s.skipped), s.drawn_frame, s.drawn, static_cast<unsigned long long>(s.drawn_triangles),
+        static_cast<unsigned long long>(s.sink.units[0]), static_cast<unsigned long long>(s.sink.units[1]), static_cast<unsigned long long>(s.sink.units[2]),
+        static_cast<unsigned long long>(s.sink.resizes));
     std::size_t textured = 0;
     for (const DrawItem& it : s.items)
         textured += it.array >= 0 ? 1u : 0u;
@@ -288,6 +289,10 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(s.sink.arrays.budget >> 20), static_cast<unsigned long long>(s.sink.tex_put),
         static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
         s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
+    // mm12: земля
+    say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles", why,
+        s.view.ground ? 1 : 0, s.view.ground_range, st.ground.loaded, st.ground.tiles, st.ground.pieces, static_cast<unsigned long long>(st.ground.drawn),
+        static_cast<unsigned long long>(st.ground.triangles));
 }
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
@@ -474,6 +479,14 @@ void command(const char* name, const char* args)
         if (one)
             s.view.grass = v[0] != 0.0;
         say("* [LW] grass: %d", s.view.grass ? 1 : 0);
+    }
+    else if (what == "ground")
+    {
+        if (one)
+            s.view.ground = v[0] != 0.0;
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 50.0 && v[1] <= 20000.0)
+            s.view.ground_range = v[1];
+        say("* [LW] ground: %d, within %.0f m", s.view.ground ? 1 : 0, s.view.ground_range);
     }
     else if (what == "threads")
     {

@@ -150,6 +150,7 @@ struct RuntimeStats
     double ask_ms = 0.0, accept_ms = 0.0, frame_ms = 0.0; // последний кадр
     double worst_ms = 0.0;                                // самый долгий step
     FrameStats frame;                                     // команды последнего кадра
+    WorldOwner::GroundStats ground;                       // mm12: земля - плиток в мире, лежит, нарисовано в последнем кадре
     bool settled = false;                                 // читать больше нечего: всё, что просит камера, лежит
 };
 
@@ -199,6 +200,7 @@ public:
         m_stats = RuntimeStats();
         m_stats.cells_total = m_index.size();
         m_owner = std::make_unique<WorldOwner>(m_index, std::move(materials), sink, options.limits);
+        open_ground(root, place.world, manifest);
         m_stop = false;
         const unsigned threads = (std::max)(options.threads, 1u);
         for (unsigned k = 0; k < threads; ++k)
@@ -258,8 +260,12 @@ public:
         while (taken < ready.size() && (taken == 0 || ms(start) < m_options.accept_ms))
         {
             LoadResult& r = ready[taken++];
-            const std::uint64_t size =
-                r.file.size() + r.level.vertices.size() * sizeof(MeshVertex) + r.level.indices.size() * 4 + r.cell.mats.size() * sizeof(float);
+            const std::uint64_t size = r.file.size() +
+                r.level.vertices.size() * sizeof(MeshVertex) +
+                r.level.indices.size() * 4 +
+                r.cell.mats.size() * sizeof(float) +
+                r.ground.vertices.size() * sizeof(MeshVertex) +
+                r.ground.indices.size() * 4;
             m_stats.missing += r.ok ? 0u : 1u;
             m_stats.read_bytes += r.read_bytes;
             m_stats.job_ms += r.ms;
@@ -308,6 +314,7 @@ public:
         m_stats.models = m_owner->stream().stats().models;
         m_stats.unknown = m_owner->stream().stats().unknown;
         m_stats.selects = m_owner->stream().tick();
+        m_stats.ground = m_owner->ground_stats();
         m_stats.unpacked_bytes = m_library.unpacked_bytes();
         // просьбы, которым нет места в буферах, остаются просьбами - но читать по ним нечего: это тоже покой
         m_stats.settled = nothing_asked && m_stats.in_work == 0;
@@ -360,6 +367,27 @@ private:
     static std::string_view text_of(const std::vector<std::uint8_t>& data)
     {
         return { reinterpret_cast<const char*>(data.data()), data.size() };
+    }
+
+    // mm12: земля мира - список плиток папки terrain и одна прочитанная плитка-образец: по ней видна общая сетка
+    // (LibraryGround.hpp). Нет плиток или образец не читается - мир без земли.
+    void open_ground(const std::string& root, const std::string& world, const Manifest& manifest)
+    {
+        std::vector<std::pair<int, int>> tiles;
+        for (const std::string& name : m_library.list(root + "terrain", ".hf"))
+        {
+            int bx = 0, by = 0;
+            if (parse_tile_name(name, bx, by))
+                tiles.emplace_back(bx, by);
+        }
+        GroundGrid grid;
+        std::vector<std::uint8_t> data;
+        Tile sample;
+        for (std::size_t k = 0; k < tiles.size() && k < 4 && !grid.valid(); ++k) // первая читаемая из первых
+            if (m_library.read(tile_path(world, tiles[k].first, tiles[k].second), data) && read_tile(data.data(), data.size(), sample))
+                grid.from(sample);
+        if (grid.valid())
+            m_owner->set_ground(world, grid, tiles, manifest.bounds);
     }
 
     void work() // рабочий поток: взять задание, прочитать и разобрать, положить результат

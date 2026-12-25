@@ -623,3 +623,111 @@ TEST_CASE("library render: an open, drawn world is the location - the game level
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);
 }
+
+TEST_CASE("library render: the world's ground goes into the frame's calls with the models and lw_ground switches it (mm12)")
+{
+    Project p("xr_library_render_ground");
+    // плитки земли россыпью в библиотеке проекта: 4 x 4 плитки по 10 м под миром теста, ровные, на высоте 5 м
+    const auto put32 = [](std::string& out, std::uint32_t v)
+    {
+        for (int k = 0; k < 4; ++k)
+            out.push_back(static_cast<char>(static_cast<std::uint8_t>(v >> (8 * k))));
+    };
+    const std::string folder = p.root + "/moviedata_ab12cd34/rawdata/extra/s2/worlds/zone/terrain";
+    std::error_code ec;
+    std::filesystem::create_directories(lib::fs_path(folder), ec);
+    for (int bx = 0; bx < 40; bx += 10)
+        for (int by = 0; by < 40; by += 10)
+        {
+            const std::string head = "{\"magic\":\"SMWT\",\"version\":0,\"bx\":" +
+                std::to_string(bx) +
+                ",\"by\":" +
+                std::to_string(by) +
+                ",\"quads\":10,\"origin\":[" +
+                std::to_string(by) +
+                ".0,0.0," +
+                std::to_string(bx) +
+                ".0],\"ax\":[0.0,0.0,1.0],\"ay\":[1.0,0.0,0.0],\"up\":[0.0,1.0,0.0],\"scale\":0.0078125,\"bias\":-256.0}";
+            std::string file;
+            put32(file, lib::LW_HEAD);
+            put32(file, static_cast<std::uint32_t>(head.size()));
+            file += head;
+            put32(file, lib::LW_PLACEMENTS);
+            put32(file, 11 * 11 * 2);
+            const std::uint32_t raw = (5 + 256) * 128; // высота 5 м в единицах файла
+            for (int k = 0; k < 11 * 11; ++k)
+                for (int b = 0; b < 2; ++b)
+                    file.push_back(static_cast<char>(static_cast<std::uint8_t>(raw >> (8 * b))));
+            std::ofstream f(lib::fs_path(folder + "/X" + std::to_string(bx) + "Y" + std::to_string(by) + ".hf"), std::ios::binary);
+            f.write(file.data(), static_cast<std::streamsize>(file.size()));
+        }
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card());
+    unsigned frame = 0;
+    lw::command("ground", "1 300");
+    CHECK(said("ground: 1, within 300 m"));
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(g_card.outside == 0);
+
+    // плитка шага 1: 10 x 10 клеток по два треугольника и юбка (4 края x 10 полос x 4) - 360 треугольников
+    const auto tiles_in = [](const lw::DrawFrame& f)
+    {
+        std::size_t n = 0;
+        for (const lw::DrawItem& it : f.items)
+            n += (it.count == 360u * 3u && it.instances == 1 && static_cast<int>(it.tint) == lib::TINT_GROUND && !it.two_sided) ? 1u : 0u;
+        return n;
+    };
+    lw::DrawFrame f;
+    REQUIRE(lw::draw_frame(frame, f));
+    const std::size_t seen = tiles_in(f); // те из шестнадцати, что перед камерой
+    CHECK(seen >= 4);
+    CHECK(seen <= 16);
+    CHECK(f.items.size() > seen); // и модели мира тут же
+    std::uint64_t triangles = 0;
+    CHECK(broken_items(f, triangles) == 0);
+    for (const lw::DrawItem& it : f.items)
+        if (it.count == 360u * 3u && it.instances == 1)
+        {
+            CHECK(it.array == -1);        // карты цвета в мире теста нет: земля ровным цветом
+            CHECK(it.offset[0] >= -20.f); // углы плиток 0..30 минус якорь 20
+            CHECK(it.offset[0] <= 10.f);
+        }
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("ground 1 within 300 m: tiles 16 of 16 in the buffers", from));
+    CHECK(said(("in the frame " + std::to_string(seen) + " tiles, " + std::to_string(seen * 360) + " triangles").c_str(), from));
+
+    lw::command("ground", "0");
+    CHECK(said("ground: 0, within 300 m"));
+    for (int k = 0; k < 3; ++k)
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+    }
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK(tiles_in(f) == 0);
+    CHECK_FALSE(f.items.empty());
+    CHECK(broken_items(f, triangles) == 0);
+    from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("ground 0 within 300 m: tiles 0 of 16 in the buffers", from));
+
+    lw::command("ground", "1");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK(tiles_in(f) == seen);
+    CHECK(broken_items(f, triangles) == 0);
+    CHECK(g_card.outside == 0);
+    lw::command("ground", "1 640"); // как было
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}

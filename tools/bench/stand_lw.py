@@ -20,7 +20,10 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -secs с       сколько ждать после открытия (25)
   -threads n    рабочих потоков чтения (по умолчанию решает движок: половина логических ядер, от 2 до 8)
   -queue n      сколько моделей и уровней может быть в работе на каждый поток (32)
-  -budget n     бюджет треугольников кадра (6000000)
+  -budget n     бюджет треугольников кадра (25000000: при 6000000 движок выбрасывает по размеру на экране четыре
+                объекта из пяти - замер mm11 в doc/library_plan.md)
+  -ground м     дальность земли мира до края плитки (640)
+  -noground     без земли (lw_ground 0), как до mm12
   -level имя    уровень игры (STAND_LEVEL или zaton)
   -render ключ  -rng или -rdg (STAND_RENDER или -rng)
   -cfg имя      конфигурация сборки (STAND_CFG или Mixed)
@@ -80,7 +83,7 @@ class Usage(Exception):
 
 def parse(argv):
     o = {"project": os.environ.get("XR_LW_PROJECT", ""), "world": "", "at": (6350.0, 12.0, 3556.0), "range": 160.0, "secs": 25.0,
-         "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
+         "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
          "exe": "", "extra": [], "lift": 0.0, "probe": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
@@ -100,14 +103,14 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over", "-noground"):
             o[a[1:]] = True
         elif a == "-at":
             try:
                 o["at"] = tuple(float(v) for v in take(3))
             except ValueError:
                 raise Usage("-at x y z: нужны три числа")
-        elif a in ("-range", "-secs", "-accept", "-lift"):
+        elif a in ("-range", "-secs", "-accept", "-lift", "-ground"):
             try:
                 o[a[1:]] = float(take()[0])
             except ValueError:
@@ -156,6 +159,7 @@ def bench_text(o):
              "cmd lw_accept %g" % o["accept"] if o["accept"] else "cmd lw_accept",
              "cmd lw_range %g" % o["range"],
              "cmd lw_budget %d" % o["budget"],
+             "cmd lw_ground %d %g" % (0 if o["noground"] else 1, o["ground"]),   # mm12: земля мира
              "cmd lw_anchor %.3f %.3f %.3f" % anchor,
              "cmd lw_log 600",
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен

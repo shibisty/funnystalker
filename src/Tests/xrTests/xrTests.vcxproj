@@ -152,6 +152,7 @@
     <ClCompile Include="test_library_runtime.cpp" />
     <ClCompile Include="test_library_render.cpp" />
     <ClCompile Include="test_library_texture.cpp" /><!-- mm9 (LW3e): текстуры мира для рендера -->
+    <ClCompile Include="test_library_ground.cpp" /><!-- mm12 (LW5): земля мира -->
     <ClCompile Include="..\..\Engine\Render\xrRender\dg\dg_library.cpp" />
     <!-- mm1: распаковщик Zstandard одним файлом для LibraryArchive.hpp (сторонний код на C, без предупреждений) -->
     <ClCompile Include="..\..\..\Externals\zstd\zstddeclib.c">
@@ -200,6 +201,7 @@
     <ClInclude Include="..\..\Core\xrCore\common\LibraryOwner.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryRuntime.hpp" />
     <ClInclude Include="..\..\Core\xrCore\common\LibraryTexture.hpp" />
+    <ClInclude Include="..\..\Core\xrCore\common\LibraryGround.hpp" />
     <ClInclude Include="..\..\Engine\Render\xrRender\dg\dg_library.h" />
     <ClInclude Include="library_owner_test_sink.h" />
     <ClInclude Include="library_stream_replay.h" />

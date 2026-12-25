@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -24,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "LibraryGround.hpp"
 #include "LibraryStream.hpp"
 #include "LibraryTexture.hpp"
 
@@ -223,10 +225,11 @@ inline std::string texture_path(std::string_view ref)
 // ---------------------------------------------------------------------------------------------- задания
 enum class LoadKind : int
 {
-    Cell = 0,   // ячейка: расстановки группами
-    Model = 1,  // модель, о которой ещё ничего не известно: заголовок и самый грубый уровень
-    Mesh = 2,   // уровень известной модели
-    Texture = 3 // файл текстуры как есть
+    Cell = 0,    // ячейка: расстановки группами
+    Model = 1,   // модель, о которой ещё ничего не известно: заголовок и самый грубый уровень
+    Mesh = 2,    // уровень известной модели
+    Texture = 3, // файл текстуры как есть
+    Ground = 4   // mm12: плитка земли - её сетка с шагом lod (LibraryGround.hpp); cell - номер плитки у владельца
 };
 
 struct LoadJob
@@ -239,6 +242,7 @@ struct LoadJob
     std::string rel;  // файл от корня части библиотеки ("" - читать нечего)
     // Texture: не 0 - в потоке чтения сделать из файла картинку рендеру не больше этой стороны (LibraryTexture.hpp)
     std::uint32_t texture_side = 0;
+    GroundColour ground_colour; // Ground: куда на карту цвета попадают точки плитки
 };
 
 struct LoadResult
@@ -252,6 +256,7 @@ struct LoadResult
     std::vector<IndexRange> ranges; // индексы частей внутри уровня
     std::vector<std::uint8_t> file; // Texture: байты файла (job.texture_side == 0)
     TextureImage image;             // Texture: картинка рендеру (job.texture_side > 0)
+    GroundMesh ground;              // Ground: сетка плитки
     std::uint64_t read_bytes = 0;   // сколько байт файла прочитано (и распаковано) ради этого
     double ms = 0.0;                // сколько заняло задание в своём потоке
 };
@@ -305,6 +310,16 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
             res.ok = true;
         }
         break;
+    case LoadKind::Ground:
+    {
+        Tile tile;
+        if (!read_tile(data.data(), data.size(), tile))
+            break;
+        build_ground_mesh(tile, job.lod, job.ground_colour, res.ground);
+        res.lod = job.lod;
+        res.ok = true;
+        break;
+    }
     }
     return timed();
 }
@@ -357,6 +372,10 @@ struct OwnerLimits
     double reselect_move = 0.5;
     std::int64_t reselect_asks = 30;
 
+    // mm12: земля
+    std::size_t ground = 4;                   // плиток земли в работе сразу
+    std::uint32_t ground_texture_side = 1024; // сторона куска карты цвета земли (при texture_side > 0)
+
     // Пределы «в работе» по числу рабочих потоков: очередь пополняется раз в кадр, и при коротких пределах скорость
     // чтения упирается в частоту кадров, а не в потоки.
     void queue_for(unsigned threads, unsigned per_thread = 32)
@@ -378,6 +397,9 @@ struct OwnerView // откуда смотрим и как отбираем
     double min_px = 2.0;       // меньше этого на экране не рисуется (до бюджета)
     double grass_range = 70.0; // дальность травы, м
     bool grass = true;         // трава включена
+
+    bool ground = true;          // mm12: земля включена
+    double ground_range = 640.0; // mm12: дальность земли, м (до края плитки)
 };
 
 class WorldOwner
@@ -411,6 +433,7 @@ public:
                 drop_cell(i);
             m_requests =
                 m_stream.select(view.cam, view.tan_pixel, view.err_px, view.min_px * budget.min_scale, m_limits.max_requests, view.grass_range, budget.grass);
+            select_ground(view);
             m_selected = view;
             m_selected_scale = budget.min_scale;
             m_selected_grass = budget.grass;
@@ -470,6 +493,7 @@ public:
             job.texture_side = m_limits.texture_side;
             jobs.push_back(std::move(job));
         }
+        ask_ground(jobs);
         return jobs;
     }
 
@@ -484,6 +508,7 @@ public:
         case LoadKind::Model:
         case LoadKind::Mesh:    return accept_mesh(std::move(res));
         case LoadKind::Texture: return accept_texture(std::move(res));
+        case LoadKind::Ground:  return accept_ground(std::move(res));
         }
         return false;
     }
@@ -492,9 +517,57 @@ public:
     FrameStats frame(const double cam[3], const double* planes, std::size_t plane_count, const double origin[3], std::vector<DrawCommand>& commands,
         std::vector<DrawRecord>& records, std::vector<DrawRun>& runs)
     {
-        const FrameStats fs = m_stream.frame(cam, planes, plane_count, origin, commands, records, runs);
-        budget.update(fs.triangles);
+        FrameStats fs = m_stream.frame(cam, planes, plane_count, origin, commands, records, runs);
+        budget.update(fs.triangles); // земля в бюджет не идёт: его ручки её не трогают
+        frame_ground(cam, planes, plane_count, origin, commands, records, runs, fs);
         return fs;
+    }
+
+    // mm12: земля мира. world - имя мира (для путей), grid - общая сетка плиток, tiles - номера (bx, by) плиток,
+    // что есть в библиотеке, bounds - границы мира (по ним карта цвета ложится на землю). Зовётся раз, до первого ask.
+    void set_ground(std::string world, const GroundGrid& grid, const std::vector<std::pair<int, int>>& tiles, const double bounds[4])
+    {
+        m_ground_world = std::move(world);
+        m_grid = grid;
+        for (int k = 0; k < 4; ++k)
+            m_colour.bounds[k] = bounds[k];
+        m_tiles.clear();
+        if (!grid.valid())
+            return;
+        m_tiles.reserve(tiles.size());
+        for (const auto& t : tiles)
+        {
+            GroundTile g;
+            g.bx = t.first;
+            g.by = t.second;
+            grid.tile_box(g.bx, g.by, g.box);
+            m_tiles.push_back(g);
+        }
+        if (m_identity == RangePool::none && !m_tiles.empty())
+        {
+            m_identity = room(OwnerPool::Instances, 1); // одна единичная матрица на все плитки
+            static const float one[12] = { 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f };
+            if (m_identity != RangePool::none)
+                m_sink->write_instances(m_identity, one, 1);
+        }
+        m_changed = true;
+    }
+
+    struct GroundStats
+    {
+        std::size_t tiles = 0, loaded = 0, pieces = 0; // плиток в мире, лежит в буферах, кусков карты цвета на видеокарте
+        std::uint64_t drawn = 0, triangles = 0;        // плиток и треугольников в последнем кадре
+    };
+
+    GroundStats ground_stats() const
+    {
+        GroundStats g = m_ground_frame;
+        g.tiles = m_tiles.size();
+        for (const GroundTile& t : m_tiles)
+            g.loaded += t.step > 0 ? 1u : 0u;
+        for (const auto& p : m_pieces)
+            g.pieces += p.second.state == 2 ? 1u : 0u;
+        return g;
     }
 
     // Отпустить текстуру (место под неё понадобилось рендеру): поток попросит её снова, когда она будет нужна.
@@ -527,7 +600,7 @@ public:
 
     std::size_t in_work() const
     {
-        return m_busy_cells.size() + m_busy_models.size() + m_busy_meshes.size() + m_busy_textures.size();
+        return m_busy_cells.size() + m_busy_models.size() + m_busy_meshes.size() + m_busy_textures.size() + m_ground_busy + m_pieces_busy;
     }
 
     std::size_t cells() const
@@ -592,6 +665,8 @@ private:
         if (dx * dx + dy * dy + dz * dz >= m_limits.reselect_move * m_limits.reselect_move)
             return true;
         if (v.range != w.range || v.tan_pixel != w.tan_pixel || v.err_px != w.err_px || v.min_px != w.min_px || v.grass_range != w.grass_range || v.grass != w.grass)
+            return true;
+        if (v.ground != w.ground || v.ground_range != w.ground_range)
             return true;
         return budget.min_scale != m_selected_scale || budget.grass != m_selected_grass;
     }
@@ -715,9 +790,209 @@ private:
         return true;
     }
 
+    // ---- mm12: земля
+    struct GroundTile
+    {
+        int bx = 0, by = 0;
+        double box[4] = {};      // x0, z0, x1, z1
+        int step = 0, asked = 0; // шаг сетки, что лежит в буферах (0 - не лежит); шаг, что сейчас читается
+        std::uint32_t v0 = 0, nv = 0, i0 = 0, ni = 0;
+        double origin[3] = {}, centre[3] = {}, radius = 0.0;
+        std::uint32_t triangles = 0;
+        int piece = -1;         // кусок карты цвета над серединой плитки
+        std::int64_t until = 0; // сетке не нашлось места: раньше этого вызова ask не читать
+    };
+
+    struct GroundPiece
+    {
+        int state = 0; // 0 - не просили, 1 - читается, 2 - лежит, 3 - нет и не будет
+        int array = -1, layer = 0;
+    };
+
+    void drop_ground(GroundTile& t)
+    {
+        if (t.step <= 0)
+            return;
+        m_vertices.release(t.v0, t.nv);
+        m_indices.release(t.i0, t.ni);
+        t.step = 0;
+        t.nv = t.ni = 0;
+    }
+
+    // Какие плитки нужны с этого места (ближние первыми); дальние отпускаются.
+    void select_ground(const OwnerView& view)
+    {
+        m_ground_want.clear();
+        const bool on = view.ground && m_grid.valid();
+        for (std::size_t i = 0; i < m_tiles.size(); ++i)
+        {
+            GroundTile& t = m_tiles[i];
+            const double d = on ? ground_distance(t.box, view.cam[0], view.cam[2]) : 1e300;
+            if (d <= view.ground_range)
+                m_ground_want.emplace_back(d, static_cast<int>(i));
+            else if (t.step > 0 && (!on || d > view.ground_range * 1.25))
+                drop_ground(t);
+        }
+        std::stable_sort(m_ground_want.begin(), m_ground_want.end());
+    }
+
+    void ask_ground(std::vector<LoadJob>& jobs)
+    {
+        for (const auto& w : m_ground_want)
+        {
+            GroundTile& t = m_tiles[static_cast<std::size_t>(w.second)];
+            // кусок карты цвета - когда рендеру вообще нужны текстуры
+            if (t.piece < 0)
+                t.piece = m_colour.piece(0.5 * (t.box[0] + t.box[2]), 0.5 * (t.box[1] + t.box[3]));
+            if (t.piece >= 0 && m_limits.texture_side > 0 && m_pieces_busy < 2)
+            {
+                GroundPiece& p = m_pieces[t.piece];
+                if (p.state == 0)
+                {
+                    p.state = 1;
+                    ++m_pieces_busy;
+                    LoadJob job;
+                    job.kind = LoadKind::Texture;
+                    job.texture = ground_texture_base + t.piece;
+                    job.key = "ground";
+                    job.rel = m_colour.path(m_ground_world, t.piece);
+                    job.texture_side = m_limits.ground_texture_side;
+                    jobs.push_back(std::move(job));
+                }
+            }
+            const int step = ground_step(w.first, t.step);
+            if (step == t.step || t.asked != 0 || m_asks < t.until || m_ground_busy >= m_limits.ground)
+                continue;
+            t.asked = step;
+            ++m_ground_busy;
+            LoadJob job;
+            job.kind = LoadKind::Ground;
+            job.cell = w.second;
+            job.lod = step;
+            job.rel = tile_path(m_ground_world, t.bx, t.by);
+            job.ground_colour = m_colour;
+            jobs.push_back(std::move(job));
+        }
+    }
+
+    bool accept_ground(LoadResult&& res)
+    {
+        if (res.job.cell < 0 || static_cast<std::size_t>(res.job.cell) >= m_tiles.size())
+            return true;
+        GroundTile& t = m_tiles[static_cast<std::size_t>(res.job.cell)];
+        t.asked = 0;
+        if (m_ground_busy)
+            --m_ground_busy;
+        if (!res.ok)
+        {
+            t.until = (std::numeric_limits<std::int64_t>::max)(); // файла нет или он испорчен: больше не просить
+            return true;
+        }
+        const std::uint32_t nv = static_cast<std::uint32_t>(res.ground.vertices.size()), ni = static_cast<std::uint32_t>(res.ground.indices.size());
+        const std::uint32_t v0 = room(OwnerPool::Vertices, nv);
+        const std::uint32_t i0 = v0 == RangePool::none ? RangePool::none : room(OwnerPool::Indices, ni);
+        if (v0 == RangePool::none || i0 == RangePool::none)
+        {
+            if (v0 != RangePool::none)
+                m_vertices.release(v0, nv);
+            t.until = m_asks + m_limits.retry;
+            return false;
+        }
+        m_sink->write_vertices(v0, res.ground.vertices.data(), nv);
+        m_sink->write_indices(i0, res.ground.indices.data(), ni);
+        drop_ground(t); // прежний шаг уходит, когда новый уже лежит
+        t.step = res.lod;
+        t.v0 = v0;
+        t.nv = nv;
+        t.i0 = i0;
+        t.ni = ni;
+        t.radius = res.ground.radius;
+        t.triangles = res.ground.triangles;
+        for (int k = 0; k < 3; ++k)
+        {
+            t.origin[k] = res.ground.origin[k];
+            t.centre[k] = res.ground.centre[k];
+        }
+        return true;
+    }
+
+    bool accept_piece(LoadResult&& res)
+    {
+        GroundPiece& p = m_pieces[res.job.texture - ground_texture_base];
+        if (m_pieces_busy)
+            --m_pieces_busy;
+        int array = -1, layer = 0;
+        const bool put = res.ok && res.job.texture_side && m_sink->put_image(res.job.texture, res.job.key, res.image, array, layer);
+        p.state = (put && array >= 0) ? 2 : 3;
+        p.array = p.state == 2 ? array : -1;
+        p.layer = p.state == 2 ? layer : 0;
+        return true;
+    }
+
+    // Плитки, что лежат и видны, - командами в конец кадра: проход сплошного, прогоны по массиву текстур.
+    void frame_ground(const double cam[3], const double* planes, std::size_t plane_count, const double origin[3], std::vector<DrawCommand>& commands,
+        std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, FrameStats& fs)
+    {
+        m_ground_frame = GroundStats();
+        if (m_identity == RangePool::none || !m_selected.ground)
+            return;
+        m_ground_draw.clear();
+        for (const auto& w : m_ground_want)
+        {
+            const GroundTile& t = m_tiles[static_cast<std::size_t>(w.second)];
+            if (t.step <= 0)
+                continue;
+            const double r0 = t.centre[0] - cam[0], r1 = t.centre[1] - cam[1], r2 = t.centre[2] - cam[2];
+            bool visible = true;
+            for (std::size_t k = 0; k < plane_count && visible; ++k)
+            {
+                const double* pl = planes + k * 4;
+                visible = r0 * pl[0] + r1 * pl[1] + r2 * pl[2] + pl[3] >= -t.radius;
+            }
+            if (!visible)
+                continue;
+            const auto p = t.piece >= 0 ? m_pieces.find(t.piece) : m_pieces.end();
+            const bool tex = p != m_pieces.end() && p->second.state == 2;
+            m_ground_draw.push_back({ tex ? p->second.array : -1, w.second });
+        }
+        std::stable_sort(m_ground_draw.begin(), m_ground_draw.end(),
+            [](const std::pair<int, int>& a, const std::pair<int, int>& b)
+            {
+                return a.first < b.first;
+            });
+        int last = -2;
+        for (const auto& d : m_ground_draw)
+        {
+            const GroundTile& t = m_tiles[static_cast<std::size_t>(d.second)];
+            if (d.first != last)
+            {
+                runs.push_back({ static_cast<int>(PASS_SOLID), d.first, static_cast<std::uint32_t>(commands.size()), 0 });
+                last = d.first;
+            }
+            ++runs.back().count;
+            commands.push_back({ t.ni, 1u, t.i0, static_cast<std::int32_t>(t.v0), m_identity });
+            DrawRecord rec;
+            for (int k = 0; k < 3; ++k)
+                rec.offset[k] = static_cast<float>(t.origin[k] - origin[k]);
+            rec.layer = d.first >= 0 ? static_cast<float>(m_pieces[t.piece].layer) : 0.0f;
+            rec.alpha = 0.0f;
+            rec.lod = static_cast<float>(t.step);
+            rec.tint = static_cast<float>(TINT_GROUND);
+            rec.pad = 0.0f;
+            records.push_back(rec);
+            ++m_ground_frame.drawn;
+            m_ground_frame.triangles += t.ni / 3;
+        }
+        fs.commands = commands.size();
+        fs.instances += m_ground_frame.drawn;
+        fs.triangles += m_ground_frame.triangles;
+    }
+
     bool accept_texture(LoadResult&& res)
     {
         const int t = res.job.texture;
+        if (t >= ground_texture_base)
+            return accept_piece(std::move(res));
         m_busy_textures.erase(t);
         int array = -1, layer = 0;
         const bool put = res.ok &&
@@ -759,5 +1034,16 @@ private:
     std::uint64_t m_idle_vertices = 0, m_idle_indices = 0;
     std::map<int, std::uint32_t> m_wait_cells; // ячейка -> сколько матриц ей не нашлось
     std::map<std::pair<int, int>, MeshWait> m_wait_meshes;
+    // mm12: земля
+    std::string m_ground_world;
+    GroundGrid m_grid;
+    GroundColour m_colour;
+    std::vector<GroundTile> m_tiles;
+    std::unordered_map<int, GroundPiece> m_pieces;
+    std::vector<std::pair<double, int>> m_ground_want; // (расстояние, плитка), ближние первыми
+    std::vector<std::pair<int, int>> m_ground_draw;    // (массив текстур, плитка) кадра
+    std::size_t m_ground_busy = 0, m_pieces_busy = 0;
+    std::uint32_t m_identity = RangePool::none;
+    GroundStats m_ground_frame;
 };
 } // namespace xray::library
