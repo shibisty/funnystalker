@@ -44,7 +44,9 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
                 (last_lw_sky_<имя>.png, список - SWEEP в этом файле): одна сборка и один прогон вместо нескольких
   -rt           трассировка лучей (mm16): когда мир прочитался - построить структуры ускорения его сеток (lw_rt 1),
                 дождаться и записать в сводку, что умеет устройство, сколько структур построено, сколько видеопамяти
-                они заняли и за сколько секунд; снимок после этого - last_lw_rt.png (картинка та же, что на shot1)
+                они заняли и за сколько секунд; снимок после этого - last_lw_rt.png (картинка та же, что на shot1).
+                mm19: затем - мир лучами (lw_rt_view 1-4) и рядом то же из G-буфера (r_view 1-3): снимки last_lw_rt_<вид>.png
+                и last_lw_rt_<вид>_raster.png; доля точек, где луч и G-буфер сошлись, - в сводке
   -rtbudget N   сколько треугольников строить за шаг мира (без ключа - как решит движок, 400000)
   -rtsecs с     сколько ждать построения (20)
   -level имя    уровень игры (STAND_LEVEL или zaton)
@@ -80,6 +82,8 @@ SHOT = os.path.join(BENCH, "last_lw_shot%d.png")       # снимки кадра
 PROBE_SHOT = os.path.join(BENCH, "last_lw_probe_%s.png")  # -probe: снимок с выключенным этапом кадра
 SKY_SHOT = os.path.join(BENCH, "last_lw_sky_%s.png")      # -sweep: снимок с настройками света облаков
 RT_SHOT = os.path.join(BENCH, "last_lw_rt.png")            # -rt: снимок после построения структур ускорения
+RT_VIEW_SHOT = os.path.join(BENCH, "last_lw_rt_%s.png")    # -rt (mm19): проверочные виды лучами и те же виды G-буфера
+RT_VIEWS = [("colour", 1), ("normals", 2), ("depth", 3), ("difference", 4)]   # lw_rt_view N; r_view N - то же без лучей (кроме 4)
 # -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
 # сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
 SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
@@ -238,6 +242,11 @@ def bench_text(o):
     if o["rt"]:                                           # mm16: структуры ускорения сеток - когда мир уже прочитан
         rt = ["cmd lw_rt 1 %d" % o["rtbudget"] if o["rtbudget"] > 0 else "cmd lw_rt 1", "wait %g" % o["rtsecs"], "cmd lw_stat"]
         rt += [] if o["noshot"] else ["shot %s" % RT_SHOT]
+        for name, n in RT_VIEWS:                          # mm19: вид лучами и тот же вид из G-буфера
+            if n < 4 and not o["noshot"]:
+                rt += ["cmd lw_rt_view 0", "cmd r_view %d" % n, "wait 1.5", "shot %s" % RT_VIEW_SHOT % (name + "_raster"), "cmd r_view 0"]
+            rt += ["cmd lw_rt_view %d" % n, "wait 4"] + ([] if o["noshot"] else ["shot %s" % RT_VIEW_SHOT % name])
+        rt += ["cmd lw_rt_view 0", "wait 1.5", "cmd lw_stat"]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % camera,
              "warm 30"] + weather + shot(0) + probe0 + [
@@ -378,6 +387,10 @@ def settle_seconds(world):
     return None
 
 
+def rt_view_shots():
+    return [RT_VIEW_SHOT % (name + tail) for name, n in RT_VIEWS for tail in (("_raster", "") if n < 4 else ("",))]
+
+
 def exit_text(code):
     if code in (0, None):
         return "0"
@@ -407,7 +420,7 @@ def main(argv):
         print("сводка: %s" % os.path.relpath(summary, ROOT))
         if o["tag"]:                                      # -tag: копии итога под своим именем
             kept = []
-            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
+            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + rt_view_shots() + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
                 dst = os.path.join(BENCH, os.path.basename(src).replace("last_lw", "last_lw_" + o["tag"], 1))
                 try:
                     if os.path.isfile(src) and os.path.getmtime(src) >= begun - 1.0:
@@ -438,14 +451,14 @@ def main(argv):
             return finish(2, "команды мира не записаны в консоль движка (xrRender_console.cpp, RenderCVar::A): %s - прогон не начат" % ", ".join(missing))
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
     if shots and o["rt"]:
-        shots += [RT_SHOT]
+        shots += [RT_SHOT] + rt_view_shots()
     if shots and o["sweep"]:
         shots += [SKY_SHOT % v[0] for v in SWEEP]
     if shots and (o["probe"] or o["probe0"]):
         shots += [PROBE_SHOT % v[0] for v in PROBES if not (o["probe0"] and v[0] == "no_world")]
     for p in shots:                                       # прежние снимки не выдать за новые
         try:
-            if os.path.basename(p).startswith(("last_lw_probe_", "last_lw_sky_")):
+            if os.path.basename(p).startswith(("last_lw_probe_", "last_lw_sky_", "last_lw_rt_")):
                 os.remove(p)                              # снимков этапов много: прежние не храним
             else:
                 os.replace(p, p[:-4] + "_prev.png")
@@ -525,6 +538,12 @@ def main(argv):
         else:
             traced = "; трассировка: движок о ней ничего не сказал (нет строк [LW] rt)"
         ok = ok and bool(built)
+        agree = [s for s in world if s.startswith("* [LW] rt view: ")]      # mm19: сколько точек сошлось с G-буфером
+        if agree:
+            traced += "; лучи и G-буфер: " + agree[-1][len("* [LW] rt view: "):].split(";")[0]
+        elif device and "with ray query" in device[0]:
+            traced += "; проверочный вид лучами НЕ нарисован"
+            ok = False
     return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s%s)" % (
         "ok" if ok else "НЕ ПРОШЛО", "да" if opened else "нет", "да" if settled else "нет", " за %.1f с" % secs if secs is not None else "",
         "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else "", traced))

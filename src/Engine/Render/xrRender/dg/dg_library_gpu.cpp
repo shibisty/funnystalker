@@ -11,6 +11,7 @@
 
 #include "dg_internal.h"
 #include "dg_library_gpu.h"
+#include "dg_library_rt.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -125,7 +126,10 @@ bool lw_gpu_resize(int pool, unsigned units)
     d.Usage = USAGE_DEFAULT;
     d.BindFlags = pool == 0 ? BIND_VERTEX_BUFFER : (pool == 1 ? BIND_INDEX_BUFFER : BIND_SHADER_RESOURCE);
     if (pool < 2 && lw_rt_on(dev))
-        d.BindFlags |= BIND_RAY_TRACING; // mm16: вход структур ускорения
+    {
+        d.BindFlags |= BIND_RAY_TRACING | BIND_SHADER_RESOURCE; // mm16: вход структур ускорения; mm19: и чтение шейдером луча
+        d.Mode = BUFFER_MODE_RAW;
+    }
     if (pool == 2)
     {
         d.Mode = BUFFER_MODE_STRUCTURED;
@@ -314,6 +318,25 @@ void lw_gpu_blas_drop(unsigned long long id)
     g_lw_blas.erase(id);
 }
 
+unsigned long long lw_gpu_blas_address(unsigned long long id)
+{
+    const auto it = g_lw_blas.find(id);
+    if (it == g_lw_blas.end() || !it->second)
+        return 0;
+    ID3D12Resource* native = reinterpret_cast<ID3D12Resource*>(static_cast<std::uintptr_t>(it->second->GetNativeHandle()));
+    return native ? native->GetGPUVirtualAddress() : 0;
+}
+
+void lw_gpu_touch()
+{
+    g_lw_dirty = true;
+}
+
+int lw_gpu_texture_arrays()
+{
+    return static_cast<int>(g_lw_tex.size());
+}
+
 void lw_gpu_flush()
 {
     g_lw_scratch_used = 0; // mm16: память построения структур ускорения - со следующего шага снова с начала
@@ -440,6 +463,7 @@ void lw_gpu_release()
         p.bytes = 0;
     }
     any = any || !g_lw_tex.empty() || g_lw_tex_none;
+    lw_rt_scene_drop(); // mm19: сцена держит адреса структур
     g_lw_blas.clear(); // mm16
     g_lw_scratch.Release();
     g_lw_scratch_size = g_lw_scratch_used = 0;

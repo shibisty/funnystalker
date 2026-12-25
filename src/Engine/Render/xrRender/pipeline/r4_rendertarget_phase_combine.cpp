@@ -3,6 +3,7 @@
 #include "Engine/Render/xrRender/dxEnvironmentRender.h"
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net437: TAA на Diligent
 #include "Engine/Render/xrRender/dg/dg_daylight.h" // mm15: свет дня под облачностью
+#include "Engine/Render/xrRender/lw_draw.h" // mm19: проверочный вид мира лучами
 #include "Engine/Render/xrRender/DetailManager.h" // net503
 #include "Core/xrCore/Threading/TaskManager.hpp" // net635: зонды в фоне
 #include "Engine/xrEngine/materials/GameMtlLib.h" // net643: вода (flLiquid) - дымка над водой
@@ -3343,6 +3344,18 @@ void CRenderTarget::phase_combine()
         view.output = rt_Generic_0->pSurface;
         view.gbuffer_opt = RImplementation.o.gbuffer_opt;
         if (dg::frame_view(view))
+            RCache.Invalidate();
+    }
+    // mm19 (LW12b): мир библиотеки лучами - сверка с G-буфером (lw_rt_view)
+    if (!_menu_pp)
+    {
+        steps.next("cb_lw_rays");
+        LwRayTargets rays;
+        rays.color = rt_Color->pSurface;
+        rays.position = rt_Position->pSurface;
+        rays.normal = rt_Normal._get() ? rt_Normal->pSurface : nullptr;
+        rays.output = rt_Generic_0->pSurface;
+        if (lw_draw_rays(rays))
             RCache.Invalidate();
     }
 

@@ -26,6 +26,7 @@
 #include "dg_diligent.h" // net867: dxc_mode, ступень шейдеров
 #include "dg_passes.h"
 #include "dg_gi.h" // net1099: gi_shutdown
+#include "dg_library_rt.h" // mm19: lw_rt_release
 #include "dg_textures.h"
 #include "dg_dlss.h" // net443
 #ifdef XR_RENDER_NG
@@ -13284,6 +13285,7 @@ bool grass_gpu_draw_info(GrassGpuDraw& out)
 void passes_release()
 {
     gi_shutdown(); // net1099
+    lw_rt_release(); // mm19
 #ifdef XR_RENDER_NG
     ng_cluster_release(); // net1376 (NG2b)
 #endif
@@ -14972,6 +14974,35 @@ bool pass_create_cs(Diligent::IRenderDevice* dev, const char* name, const char* 
     }
     *out = cs.Detach();
     return true;
+}
+
+// mm19 (LW12b): шейдер с лучами (RayQuery - модель 6.5) из исходника; для dg_library_rt.cpp
+bool pass_create_ray_shader(Diligent::IRenderDevice* dev, unsigned stage, const char* name, const char* entry, const char* source, Diligent::IShader** out)
+{
+    ShaderCreateInfo ci;
+    ci.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL;
+    ci.Source = source;
+    ci.Desc.ShaderType = static_cast<SHADER_TYPE>(stage);
+    ci.Desc.UseCombinedTextureSamplers = false;
+    ci.Desc.Name = name;
+    ci.EntryPoint = entry;
+    ci.ShaderCompiler = SHADER_COMPILER_DXC;
+    ci.HLSLVersion = {6, 5};
+    RefCntAutoPtr<IDataBlob> log;
+    RefCntAutoPtr<IShader> shader;
+    dg_create_shader(dev, ci, &shader, &log);
+    if (!shader)
+    {
+        Msg("! dg: ray shader '%s' failed: %s", name, log && log->GetSize() ? static_cast<const char*>(log->GetConstDataPtr()) : "(no log)");
+        return false;
+    }
+    *out = shader.Detach();
+    return true;
+}
+
+bool pass_gbuffer2()
+{
+    return s_gbuffer2;
 }
 
 bool gd4_upload(const Gd4Instance* inst, unsigned n, const unsigned* sw, unsigned sw_rows, const unsigned* bucket_base,

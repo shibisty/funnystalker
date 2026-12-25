@@ -40,6 +40,12 @@ void lw_gpu_release();
 [[nodiscard]] unsigned lw_gpu_rt_caps(unsigned* limits);
 [[nodiscard]] int lw_gpu_blas_build(unsigned long long id, unsigned v0, unsigned nv, const unsigned* parts, unsigned count, unsigned long long* bytes);
 void lw_gpu_blas_drop(unsigned long long id);
+// mm19: адрес структуры сетки в видеопамяти (D3D12); 0 - структуры нет. Лучи читают вершины и индексы как буферы шейдера -
+// они заводятся годными для этого вместе с трассировкой
+[[nodiscard]] unsigned long long lw_gpu_blas_address(unsigned long long id);
+// Состояния буферов мира меняли мимо этого файла (проход лучей): lw_gpu_flush следующего шага вернёт их
+void lw_gpu_touch();
+[[nodiscard]] int lw_gpu_texture_arrays(); // сколько массивов текстур заведено
 
 // mm9 (LW3e): текстуры - массивы слоёв одного формата (1 - BC1, 3 - BC3, 7 - BC7) и размера с полной цепочкой уровней.
 // Массив заводится целиком; уровень слоя пишется блоками (UpdateTexture немедленного контекста).

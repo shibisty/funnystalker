@@ -48,6 +48,10 @@ void dred_check(const char* where);
 void passes_release();
 // net1099 (GI G2): compute-шейдер из исходника (DXC / кэш, как у проходов DG); false - не собрался (причина в логе)
 bool pass_create_cs(Diligent::IRenderDevice* dev, const char* name, const char* entry, const char* source, Diligent::IShader** out);
+// mm19: шейдер ступени stage (SHADER_TYPE) для лучей (ray query) - всегда DXC и модель не ниже 6.5; семплеры - отдельно от
+// текстур. Кэш байткода - общий. pass_gbuffer2 - раскладка G-буфера (dg::set_gbuffer2)
+bool pass_create_ray_shader(Diligent::IRenderDevice* dev, unsigned stage, const char* name, const char* entry, const char* source, Diligent::IShader** out);
+[[nodiscard]] bool pass_gbuffer2();
 
 // net805 (A3.5.2.1, dg_pso.cpp): теневой кэш PSO
 std::uint16_t tex_format_from_dxgi(int dxgi); // dg_textures.cpp: TEXTURE_FORMAT, 0 - не знаем

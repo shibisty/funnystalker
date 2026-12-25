@@ -116,6 +116,7 @@ struct CountingSink : lib::OwnerSink
     {
         std::uint32_t v0 = 0, nv = 0, i0 = 0, ni = 0;
         std::vector<lib::GeometryPart> parts;
+        std::vector<std::uint32_t> traced; // mm19: части, что ушли в структуру, по порядку - места в parts
         std::uint64_t triangles = 0;
         int state = 0;                     // 0 - структуры нет, 1 - построена, 2 - построить не удалось
         std::uint64_t bytes = 0, kept = 0; // сколько занимает структура и сколько видеокарта держит под неё
@@ -124,6 +125,7 @@ struct CountingSink : lib::OwnerSink
     std::unordered_map<std::uint64_t, Geometry> geometry;
     std::deque<std::uint64_t> rt_wait; // очередь на построение; ушедшие и уже построенные пропускаются
     std::uint64_t rt_built = 0, rt_triangles = 0, rt_bytes = 0, rt_kept = 0, rt_failed = 0, rt_builds = 0, rt_drops = 0;
+    std::unordered_map<std::uint32_t, std::uint64_t> at_vertex; // mm19: чья сетка начинается с этой вершины (команды кадра называют её)
     std::uint64_t rt_small = 0; // построенных структур меньше 64 КБ (страницы, которыми видеокарта их держит)
 
     void rt_forget(Geometry& g, std::uint64_t id)
@@ -147,6 +149,7 @@ struct CountingSink : lib::OwnerSink
     {
         Geometry& g = geometry[id];
         rt_forget(g, id); // имя занято прежней сеткой: её структура больше не годится
+        forget_vertex(g, id);
         g = Geometry();
         g.v0 = v0;
         g.nv = nv;
@@ -156,7 +159,17 @@ struct CountingSink : lib::OwnerSink
         for (const lib::GeometryPart& part : g.parts)
             g.triangles += part.count / 3;
         if (g.triangles)
+        {
             rt_wait.push_back(id);
+            at_vertex[v0] = id;
+        }
+    }
+
+    void forget_vertex(const Geometry& g, std::uint64_t id)
+    {
+        const auto at = at_vertex.find(g.v0);
+        if (at != at_vertex.end() && at->second == id)
+            at_vertex.erase(at);
     }
 
     void geometry_dropped(std::uint64_t id) override
@@ -165,6 +178,7 @@ struct CountingSink : lib::OwnerSink
         if (it == geometry.end())
             return;
         rt_forget(it->second, id);
+        forget_vertex(it->second, id);
         geometry.erase(it);
     }
 
@@ -172,6 +186,7 @@ struct CountingSink : lib::OwnerSink
     void rt_closed()
     {
         geometry.clear();
+        at_vertex.clear();
         rt_wait.clear();
         rt_built = rt_triangles = rt_bytes = rt_kept = rt_failed = rt_small = 0;
     }
@@ -223,6 +238,37 @@ struct State
     bool rt_busy = false; // структуры строятся: когда очередь опустеет - строка о том, сколько их и сколько это заняло
     std::chrono::steady_clock::time_point rt_since;
     std::uint64_t rt_steps = 0; // шагов с построениями с начала этой очереди
+    // mm19 (LW12b): общая сцена для лучей
+    struct Scene
+    {
+        bool built = false, failed = false;
+        unsigned frame = 0;          // в каком кадре собрана
+        std::uint64_t builds = 0;    // сколько раз собиралась
+        std::uint64_t sum = 0;       // сумма того, из чего собрана: отбор повторился и дал то же - видеокарту не трогать
+        // из чего собрана: сменилось - собирается заново
+        std::int64_t selects = -1;
+        std::uint64_t rt_builds = 0, rt_drops = 0, tex_put = 0;
+        int cull = 0;
+        double anchor[3] = { 0.0, 0.0, 0.0 };
+        // последняя сборка
+        std::uint32_t instances = 0, left_out = 0; // расстановок; не вошли - больше предела
+        std::size_t groups = 0, waiting = 0;       // групп; групп, чьей сетке структура ещё не построена
+        std::size_t rows = 0, rows_raw = 0, asked = 0; // строк таблицы материалов, было до сведения одинаковых; групп, где луч спрашивает
+        std::uint64_t triangles = 0, bytes = 0;
+        double ms = 0.0, worst_ms = 0.0;
+        bool told = false; // о сцене устоявшегося мира уже сказано
+        // рабочие списки: память между сборками остаётся
+        std::vector<lib::DrawCommand> commands;
+        std::vector<lib::DrawRecord> records;
+        std::vector<lib::DrawRun> runs;
+        std::vector<lib::WorldOwner::GroundDraw> ground;
+        std::vector<RtGroup> list;
+        std::vector<RtRow> raw, table;
+        std::vector<RtGround> grounds;
+    } scene;
+    std::uint32_t scene_most = 1u << 20; // больше расстановок в сцену не берётся
+    double rt_ms = 0.0, rt_worst_ms = 0.0; // mm19: сколько занял шаг построения структур сеток
+    int rt_view = 0;                       // проверочный вид лучами
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -234,6 +280,7 @@ Gpu g_gpu; // mm8: сторона видеокарты (пусто - тольк�
 // mm11: уровень игры под миром не рисуется. Читают потоки рендера каждый кадр, поэтому без замка; пишет sync_level.
 std::atomic<bool> g_level_hidden{ false };
 std::atomic<bool> g_shadow_wanted{ false }; // mm14
+std::atomic<int> g_rt_view{ 0 };            // mm19
 
 void say(const char* format, ...)
 {
@@ -334,6 +381,7 @@ void sync_level(const State& s)
     const bool drawn = s.world.is_open() && s.draw && s.sink.gpu && !s.sink.gpu_failed;
     g_level_hidden.store(drawn && !s.level, std::memory_order_relaxed);
     g_shadow_wanted.store(drawn && s.shadows, std::memory_order_relaxed);
+    g_rt_view.store(drawn && s.rt && s.scene.built ? s.rt_view : 0, std::memory_order_relaxed);
 }
 
 // mm16: шаг трассировки - структуры ускорения сеток, которые ждут очереди, в пределах бюджета шага. Зовётся из
@@ -372,6 +420,7 @@ void rt_step(State& s)
     }
     if (!s.rt || !(s.rt_caps & 1u) || !k.gpu->blas_build)
         return;
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     std::uint64_t left = s.rt_budget;
     while (!k.rt_wait.empty())
     {
@@ -386,10 +435,13 @@ void rt_step(State& s)
         if (s.rt_step_built && g.triangles > left)
             break; // бюджет шага; первая сетка шага строится любой величины
         s.rt_parts.clear();
-        for (const lib::GeometryPart& part : g.parts)
+        g.traced.clear();
+        for (std::uint32_t p = 0; p < g.parts.size() && g.traced.size() < rt_parts_most; ++p)
         {
+            const lib::GeometryPart& part = g.parts[p];
             if (part.count < 3 || part.first + part.count > g.ni)
                 continue;
+            g.traced.push_back(p); // mm19: по этому порядку луч называет часть (GeometryIndex)
             s.rt_parts.push_back(g.i0 + part.first);
             s.rt_parts.push_back(part.count - part.count % 3);
             s.rt_parts.push_back(part.kind == 0 ? 1u : 0u); // вырезанное и полупрозрачное луч проверяет сам
@@ -426,17 +478,292 @@ void rt_step(State& s)
             s.rt_steps = 0;
         }
         ++s.rt_steps;
+        s.rt_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        s.rt_worst_ms = (std::max)(s.rt_worst_ms, s.rt_ms);
     }
     if (s.rt_busy && k.rt_wait.empty())
     {
         s.rt_busy = false;
         say("* [LW] rt: built - %llu acceleration structures for %zu meshes in the buffers: %llu triangles, %.1f MB (the video card keeps %.1f MB; %llu "
-            "are smaller than 64 KB), not built %llu; the last %llu steps with building took %.2f s",
+            "are smaller than 64 KB), not built %llu; the last %llu steps with building took %.2f s (the processor's part of a step - up to %.1f ms)",
             static_cast<unsigned long long>(k.rt_built), k.geometry.size(), static_cast<unsigned long long>(k.rt_triangles),
             static_cast<double>(k.rt_bytes) / 1048576.0, static_cast<double>(k.rt_kept) / 1048576.0, static_cast<unsigned long long>(k.rt_small),
             static_cast<unsigned long long>(k.rt_failed), static_cast<unsigned long long>(s.rt_steps),
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - s.rt_since).count());
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - s.rt_since).count(), s.rt_worst_ms);
     }
+}
+
+// mm19 (LW12b): общая сцена мира для лучей. Собирается из последнего отбора без пирамиды камеры: луч летит и туда, куда
+// камера не смотрит. Уровни моделей и расстановки - те же, что рисует кадр (и трава), материал части - та же строка, что
+// у вызова рисования. Команды одной группы расстановок (общая первая матрица и сетка) - один экземпляр сцены на
+// расстановку; какой части команда - по первому индексу.
+void scene_drop(State& s)
+{
+    if (s.scene.built && s.sink.gpu && s.sink.gpu->scene_drop)
+        s.sink.gpu->scene_drop();
+    s.scene.built = false;
+    s.scene.selects = -1;
+    s.scene.told = false;
+}
+
+void scene_step(State& s)
+{
+    CountingSink& k = s.sink;
+    State::Scene& c = s.scene;
+    const bool can = s.rt && s.draw && k.gpu && !k.gpu_failed && k.gpu->scene_build && (s.rt_caps & 2u);
+    if (!can)
+    {
+        scene_drop(s);
+        return;
+    }
+    if (c.failed)
+        return;
+    const std::int64_t selects = s.world.stats().selects;
+    const bool gone = c.rt_drops != k.rt_drops; // структура какой-то сетки отпущена: прежняя сцена на неё ссылается
+    const bool other = gone || c.rt_builds != k.rt_builds || !c.built; // структуры не те, что были
+    const bool changed = gone || c.selects != selects || c.rt_builds != k.rt_builds || c.tex_put != k.tex_put || c.cull != s.cull ||
+        c.anchor[0] != s.anchor[0] || c.anchor[1] != s.anchor[1] || c.anchor[2] != s.anchor[2];
+    if (!changed)
+        return;
+    // пока мир читается, меняется он каждый кадр: сцена поспевает за ним раз в несколько кадров
+    if (c.built && !gone && (!s.world.stats().settled || !k.rt_wait.empty()) && s.frame - c.frame < 8)
+        return;
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    s.world.frame_for(s.anchor, nullptr, 0, s.anchor, c.commands, c.records, c.runs, c.ground);
+    c.list.clear();
+    c.raw.clear();
+    c.table.clear();
+    c.grounds.clear();
+    c.waiting = c.asked = 0;
+    c.triangles = 0;
+    c.left_out = 0;
+    const std::size_t ground_first = c.ground.empty() ? c.commands.size() : c.ground.front().command;
+    const std::uint32_t most = s.rt_limits[0] ? (std::min)(s.scene_most, s.rt_limits[0]) : s.scene_most;
+    std::unordered_map<std::uint64_t, std::uint32_t> group_of; // (первая матрица, первая вершина) -> место в c.list; ~0 - не вошла
+    group_of.reserve(c.commands.size());
+    std::vector<const CountingSink::Geometry*> meshes; // сетка группы
+    std::uint32_t total = 0;
+    for (const lib::DrawRun& run : c.runs)
+        for (std::uint32_t n = run.first; n < run.first + run.count && n < c.commands.size() && n < c.records.size(); ++n)
+        {
+            const lib::DrawCommand& d = c.commands[n];
+            const lib::DrawRecord& r = c.records[n];
+            if (!d.count || !d.instances)
+                continue;
+            const std::uint64_t name = (static_cast<std::uint64_t>(d.base_instance) << 32) | static_cast<std::uint32_t>(d.base_vertex);
+            const auto [at, fresh] = group_of.emplace(name, ~0u);
+            if (fresh)
+            {
+                const auto mesh = k.at_vertex.find(static_cast<std::uint32_t>(d.base_vertex));
+                const auto g = mesh == k.at_vertex.end() ? k.geometry.end() : k.geometry.find(mesh->second);
+                if (g == k.geometry.end() || g->second.state != 1)
+                {
+                    ++c.waiting; // структура ещё не построена - расстановки войдут, когда будет
+                    continue;
+                }
+                if (d.instances > most - total)
+                {
+                    c.left_out += d.instances;
+                    continue;
+                }
+                RtGroup group;
+                group.geometry = g->first;
+                group.matrix = d.base_instance;
+                group.instances = d.instances;
+                group.first = total;
+                group.row = static_cast<std::uint32_t>(c.raw.size());
+                for (int a = 0; a < 3; ++a)
+                    group.offset[a] = r.offset[a];
+                group.flags = r.no_shadow > 0.f ? 0u : static_cast<std::uint32_t>(RT_GROUP_SHADOW);
+                at->second = static_cast<std::uint32_t>(c.list.size());
+                c.list.push_back(group);
+                meshes.push_back(&g->second);
+                total += d.instances;
+                c.triangles += g->second.triangles * d.instances;
+                // строки всех частей структуры; о какой команды нет - та в этих материалах не рисуется
+                for (const std::uint32_t p : g->second.traced)
+                {
+                    RtRow row;
+                    row.first = g->second.i0 + g->second.parts[p].first;
+                    row.vertex = g->second.v0;
+                    c.raw.push_back(row);
+                }
+            }
+            if (at->second == ~0u)
+                continue;
+            const RtGroup& group = c.list[at->second];
+            const std::size_t parts = meshes[at->second]->traced.size();
+            RtRow* row = nullptr;
+            for (std::size_t p = 0; p < parts && !row; ++p)
+                if (c.raw[group.row + p].first == d.first)
+                    row = &c.raw[group.row + p];
+            if (!row || r.tint < 0.f)
+                continue;
+            row->array = run.texture_array;
+            row->layer = r.layer;
+            row->alpha = r.alpha;
+            row->tint = r.tint;
+            row->flags = (run.pass != lib::PASS_SOLID || s.cull == 2) ? static_cast<std::uint32_t>(RT_ROW_TWO_SIDED) : 0u;
+            // что из этого видно в G-буфере - то же правило, что у items_of
+            const bool blend = run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER;
+            if (blend)
+                row->flags |= RT_ROW_BLEND;
+            else if (!(r.alpha > 0.f && run.texture_array < 0))
+                row->flags |= RT_ROW_DRAWN;
+            if (n >= ground_first && n - ground_first < c.ground.size() && c.ground[n - ground_first].command == n)
+            {
+                const lib::WorldOwner::GroundDraw& g = c.ground[n - ground_first];
+                RtGround t;
+                t.uv[0] = g.uv0[0];
+                t.uv[1] = g.uv0[1];
+                t.uv[2] = g.duv[0];
+                t.uv[3] = g.duv[1];
+                t.detail[0] = g.detail0[0];
+                t.detail[1] = g.detail0[1];
+                t.detail[2] = g.inv_repeat;
+                t.detail[3] = g.detail_array >= 0 ? 1.f : 0.f;
+                for (int a = 0; a < 4; ++a)
+                {
+                    t.layers[a] = g.layers[a];
+                    t.normals[a] = g.normals[a];
+                }
+                t.world[0] = g.world[0];
+                t.world[1] = g.world[1];
+                t.world[2] = static_cast<float>(g.detail_array);
+                row->flags |= RT_ROW_GROUND;
+                row->ground = static_cast<std::uint32_t>(c.grounds.size());
+                c.grounds.push_back(t);
+            }
+        }
+    c.rows_raw = c.raw.size();
+    // одинаковые наборы строк (та же сетка в тех же материалах - в сотнях ячеек) - один раз
+    std::unordered_multimap<std::uint64_t, std::pair<std::uint32_t, std::uint32_t>> known; // сумма набора -> (первая строка, строк)
+    known.reserve(c.list.size());
+    for (std::size_t n = 0; n < c.list.size(); ++n)
+    {
+        RtGroup& group = c.list[n];
+        const CountingSink::Geometry& mesh = *meshes[n];
+        const std::uint32_t parts = static_cast<std::uint32_t>(mesh.traced.size());
+        const RtRow* rows = c.raw.data() + group.row;
+        // свойства экземпляра: стороны граней у него одни на все части, поэтому, где части разные, решает тот, кто
+        // пускает луч, - по строке
+        bool one = false, two = false, plain = true, ask = false;
+        for (std::uint32_t p = 0; p < parts; ++p)
+        {
+            const bool drawn = (rows[p].flags & RT_ROW_DRAWN) != 0;
+            const bool solid = drawn && !(rows[p].alpha > 0.f);
+            plain = plain && solid;
+            ask = ask || (!solid && mesh.parts[mesh.traced[p]].kind == 0); // в структуре часть помечена непрозрачной
+            if (rows[p].flags)
+                ((rows[p].flags & RT_ROW_TWO_SIDED) ? two : one) = true;
+        }
+        if (two)
+            group.flags |= RT_GROUP_NO_CULL;
+        if (one && two)
+        {
+            ask = true;
+            plain = false;
+        }
+        group.flags |= plain ? static_cast<std::uint32_t>(RT_GROUP_PLAIN) : (ask ? static_cast<std::uint32_t>(RT_GROUP_ASK) : 0u);
+        if (s.cull == 1)
+            group.flags |= RT_GROUP_CCW;
+        c.asked += plain ? 0u : 1u;
+        std::uint64_t sum = 1469598103934665603ull;
+        const unsigned char* bytes = reinterpret_cast<const unsigned char*>(rows);
+        for (std::size_t b = 0; b < parts * sizeof(RtRow); ++b)
+            sum = (sum ^ bytes[b]) * 1099511628211ull;
+        std::uint32_t found = ~0u;
+        const auto same = known.equal_range(sum);
+        for (auto it = same.first; it != same.second && found == ~0u; ++it)
+            if (it->second.second == parts && std::memcmp(c.table.data() + it->second.first, rows, parts * sizeof(RtRow)) == 0)
+                found = it->second.first;
+        if (found == ~0u)
+        {
+            found = static_cast<std::uint32_t>(c.table.size());
+            c.table.insert(c.table.end(), rows, rows + parts);
+            known.emplace(sum, std::make_pair(found, parts));
+        }
+        group.row = found;
+    }
+    c.selects = selects;
+    c.rt_builds = k.rt_builds;
+    c.rt_drops = k.rt_drops;
+    c.tex_put = k.tex_put;
+    c.cull = s.cull;
+    for (int a = 0; a < 3; ++a)
+        c.anchor[a] = s.anchor[a];
+    c.frame = s.frame;
+    c.instances = total;
+    c.groups = c.list.size();
+    c.rows = c.table.size();
+    if (c.list.empty()) // мира рядом ещё нет или структуры его сеток не построены
+    {
+        const std::int64_t seen = c.selects;
+        scene_drop(s);
+        c.selects = seen;
+        return;
+    }
+    std::uint64_t sum = 1469598103934665603ull;
+    const auto mix = [&sum](const void* data, std::size_t bytes)
+    {
+        const unsigned char* p = static_cast<const unsigned char*>(data);
+        for (std::size_t b = 0; b + 8 <= bytes; b += 8)
+        {
+            std::uint64_t word = 0;
+            std::memcpy(&word, p + b, 8);
+            sum = (sum ^ word) * 0x9E3779B97F4A7C15ull;
+            sum ^= sum >> 32;
+        }
+    };
+    static_assert(sizeof(RtGroup) == 40, "no gaps: the sum takes the bytes as they are");
+    mix(c.list.data(), c.list.size() * sizeof(RtGroup));
+    mix(c.table.data(), c.table.size() * sizeof(RtRow));
+    mix(c.grounds.data(), c.grounds.size() * sizeof(RtGround));
+    const auto took = [&]
+    {
+        c.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        c.worst_ms = (std::max)(c.worst_ms, c.ms);
+    };
+    // раз, когда мир прочитан и все структуры построены: последний отбор мог дать ту же сцену, что уже собрана
+    const auto tell = [&]
+    {
+        if (!c.told && s.world.stats().settled && k.rt_wait.empty() && !c.waiting)
+        {
+            c.told = true;
+            say("* [LW] rt scene: %u instances in %zu groups (%zu ask the ray's sender), %zu rows of materials (%zu before the same ones were joined), "
+                "%zu ground tiles, %llu triangles, %.1f MB; left out %u; the processor's part %.1f ms (up to %.1f ms, builds %llu)",
+                c.instances, c.groups, c.asked, c.rows, c.rows_raw, c.grounds.size(), static_cast<unsigned long long>(c.triangles),
+                static_cast<double>(c.bytes) / 1048576.0, c.left_out, c.ms, c.worst_ms, static_cast<unsigned long long>(c.builds));
+        }
+    };
+    if (!other && sum == c.sum)
+    {
+        took();
+        tell();
+        return;
+    }
+    c.sum = sum;
+    RtScene scene;
+    scene.groups = c.list.data();
+    scene.rows = c.table.data();
+    scene.grounds = c.grounds.data();
+    scene.group_count = static_cast<std::uint32_t>(c.list.size());
+    scene.row_count = static_cast<std::uint32_t>(c.table.size());
+    scene.ground_count = static_cast<std::uint32_t>(c.grounds.size());
+    scene.instances = total;
+    scene.ground_blend = s.gblend;
+    scene.ground_relief = s.grelief;
+    c.bytes = 0;
+    c.built = k.gpu->scene_build(scene, &c.bytes);
+    took();
+    if (!c.built)
+    {
+        c.failed = true;
+        say("! [LW] rt scene: not built - no rays into the world (lw_rt 0 and 1 to try again)");
+        return;
+    }
+    ++c.builds;
+    tell();
 }
 
 void stat_line(State& s, const char* why)
@@ -501,6 +828,12 @@ void stat_line(State& s, const char* why)
         static_cast<double>(s.sink.rt_bytes) / 1048576.0, static_cast<double>(s.sink.rt_kept) / 1048576.0, static_cast<unsigned long long>(s.sink.rt_small),
         static_cast<unsigned long long>(rt_waiting), static_cast<unsigned long long>(s.sink.rt_failed), static_cast<unsigned long long>(s.sink.rt_builds),
         static_cast<unsigned long long>(s.sink.rt_drops), s.rt_step_built, static_cast<unsigned long long>(s.rt_budget));
+    // mm19: общая сцена для лучей
+    say("* [LW] %s: rt scene %s: instances %u in %zu groups (%zu ask), material rows %zu of %zu, ground tiles %zu, %llu triangles, %.1f MB; left out %u, "
+        "groups waiting for a structure %zu; built %llu times, last in frame %u in %.1f ms, worst %.1f ms; view %d",
+        why, s.scene.built ? "ready" : (s.scene.failed ? "failed" : "none"), s.scene.instances, s.scene.groups, s.scene.asked, s.scene.rows, s.scene.rows_raw,
+        s.scene.grounds.size(), static_cast<unsigned long long>(s.scene.triangles), static_cast<double>(s.scene.bytes) / 1048576.0, s.scene.left_out,
+        s.scene.waiting, static_cast<unsigned long long>(s.scene.builds), s.scene.frame, s.scene.ms, s.scene.worst_ms, s.rt_view);
     // mm12: земля
     say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles; "
         "layers %d: tiles with a mask %zu, layer textures %zu of %zu, in the frame with layers %llu tiles",
@@ -590,6 +923,8 @@ void close_world(State& s)
 {
     s.world.close();
     s.items.clear();
+    scene_drop(s); // mm19
+    s.scene = State::Scene();
     if (s.sink.gpu && s.sink.gpu->release)
         s.sink.gpu->release();
     s.sink.rt_closed(); // mm16
@@ -753,12 +1088,28 @@ void command(const char* name, const char* args)
             const bool on = v[0] != 0.0;
             if (s.rt && !on)
                 s.rt_reset = true; // построенное отпустит ближайший шаг мира
+            if (!on)
+                s.scene.failed = false; // mm19: включат снова - сцена соберётся заново
             s.rt = on;
         }
         if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 1.0 && v[1] <= 1e9)
             s.rt_budget = static_cast<std::uint64_t>(v[1]);
-        say("* [LW] rt: %d - acceleration structures of the meshes in the buffers %s built, up to %llu triangles a step", s.rt ? 1 : 0,
-            s.rt ? "are" : "are not", static_cast<unsigned long long>(s.rt_budget));
+        if (w.size() >= 3 && number(w[2], v[2]) && v[2] >= 1.0 && v[2] <= 16777216.0)
+        {
+            s.scene_most = static_cast<std::uint32_t>(v[2]);
+            s.scene.selects = -1; // mm19: сцена - заново под новый предел
+        }
+        say("* [LW] rt: %d - acceleration structures of the meshes in the buffers %s built, up to %llu triangles a step; the scene for rays takes up to %u "
+            "instances",
+            s.rt ? 1 : 0, s.rt ? "are" : "are not", static_cast<unsigned long long>(s.rt_budget), s.scene_most);
+    }
+    else if (what == "rt_view") // mm19
+    {
+        static const char* const names[5] = { "the frame as it is", "colour", "normals", "depth", "difference from the G-buffer" };
+        if (one && v[0] >= 0.0 && v[0] <= 4.0)
+            s.rt_view = static_cast<int>(v[0]);
+        s.rt = s.rt || s.rt_view > 0;
+        say("* [LW] rt_view: %d - %s%s", s.rt_view, names[s.rt_view], s.rt_view ? " by rays" : "");
     }
     else if (what == "gdetail")
     {
@@ -865,6 +1216,7 @@ void frame(const Camera& camera)
     rt_step(s); // mm16: структуры ускорения сеток, пришедших в буферы
     if (s.sink.gpu && s.sink.gpu->flush && !s.sink.gpu_failed)
         s.sink.gpu->flush();
+    scene_step(s); // mm19: общая сцена для лучей - из отбора этого шага
     if (s.sink.gpu_failed && !s.told_failed)
     {
         s.told_failed = true;
@@ -890,6 +1242,7 @@ void shutdown()
     g_state = nullptr;
     g_level_hidden.store(false, std::memory_order_relaxed);
     g_shadow_wanted.store(false, std::memory_order_relaxed);
+    g_rt_view.store(0, std::memory_order_relaxed);
 }
 
 void set_gpu(const Gpu& gpu)
@@ -919,6 +1272,11 @@ bool level_hidden()
 bool shadow_wanted()
 {
     return g_shadow_wanted.load(std::memory_order_relaxed);
+}
+
+int rt_view()
+{
+    return g_rt_view.load(std::memory_order_relaxed);
 }
 
 bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, DrawFrame& out)

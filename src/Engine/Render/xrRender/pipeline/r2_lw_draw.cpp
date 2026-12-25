@@ -10,6 +10,7 @@
 #include "Engine/Render/xrRender/dg/dg_daylight.h"
 #include "Engine/Render/xrRender/dg/dg_library.h"
 #include "Engine/Render/xrRender/dg/dg_library_gpu.h"
+#include "Engine/Render/xrRender/dg/dg_library_rt.h" // mm19: сцена для лучей, проверочный вид
 #include "Engine/Render/xrRender/lw_draw.h"
 
 #include <atomic>
@@ -228,6 +229,20 @@ void lw_gpu_blas_drop_cb(std::uint64_t id)
 {
     dg::lw_gpu_blas_drop(id);
 }
+
+// mm19: общая сцена мира для лучей
+bool lw_gpu_scene_build_cb(const lw::RtScene& scene, std::uint64_t* bytes)
+{
+    unsigned long long size = 0;
+    const bool done = dg::lw_rt_scene_build(scene, &size);
+    *bytes = size;
+    return done;
+}
+
+void lw_gpu_scene_drop_cb()
+{
+    dg::lw_rt_scene_drop();
+}
 } // namespace
 
 void lw_draw_connect()
@@ -242,6 +257,8 @@ void lw_draw_connect()
     gpu.rt_caps = lw_gpu_rt_caps_cb; // mm16
     gpu.blas_build = lw_gpu_blas_build_cb;
     gpu.blas_drop = lw_gpu_blas_drop_cb;
+    gpu.scene_build = lw_gpu_scene_build_cb; // mm19
+    gpu.scene_drop = lw_gpu_scene_drop_cb;
     lw::set_gpu(gpu);
 }
 
@@ -469,6 +486,45 @@ void lw_draw(CBackend& cmd_list)
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);
     lw::draw_done(frame, draws, triangles);
+}
+
+// mm19: проверочный вид лучами вместо кадра (lw_rt_view) - см. lw_draw.h
+bool lw_draw_rays(const LwRayTargets& targets)
+{
+    dg::LwRtViewInputs in;
+    in.mode = lw::rt_view();
+    if (in.mode <= 0)
+        return false;
+    in.color = targets.color;
+    in.position = targets.position;
+    in.normal = targets.normal;
+    in.output = targets.output;
+    in.gbuffer_opt = RImplementation.o.gbuffer_opt;
+    const auto& view = RHost().View();
+    const Fmatrix& iv = view.mInvView;
+    const Fmatrix& pr = view.mProject;
+    const float rows[4][3] = { { iv._11, iv._12, iv._13 }, { iv._21, iv._22, iv._23 }, { iv._31, iv._32, iv._33 }, { iv._41, iv._42, iv._43 } };
+    std::memcpy(in.right, rows[0], sizeof(in.right));
+    std::memcpy(in.up, rows[1], sizeof(in.up));
+    std::memcpy(in.fwd, rows[2], sizeof(in.fwd));
+    std::memcpy(in.cam, rows[3], sizeof(in.cam));
+    in.proj[0] = pr._11;
+    in.proj[1] = pr._22;
+    in.proj[2] = pr._31;
+    in.proj[3] = pr._32;
+    // плоскости отсечения - из проекции: луч видит то же, что растеризатор между ними
+    if (pr._33 > 1.f && pr._43 < 0.f)
+    {
+        in.tmin = -pr._43 / pr._33;
+        in.tmax = pr._43 / (1.f - pr._33);
+    }
+    in.anisotropy = ps_r__tf_Anisotropic;
+    in.mip_bias = ps_r__tf_Mipbias + dg_mip_bias_extra + (dg_mip_bias_dlss ? ps_dg_dlss_mip : 0.f); // как у SSManager кадра
+    // шейдеры G-буфера сдвигают точку вдоль нормали (def_virtualh * 0.5), но при dg_gbuffer_depth 1 глубину пишет проход
+    // rp_gbuffer_depth из буфера глубины - без сдвига
+    in.normal_shift = RImplementation.o.dg_gbuffer && ps_dg_gbuffer_depth ? 0.f : 0.025f;
+    in.frame = RHost().Frame().dwFrame;
+    return dg::lw_rt_view(in);
 }
 
 bool lw_shadow_wanted()

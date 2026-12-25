@@ -243,6 +243,14 @@ struct MemoryCard
     std::uint32_t step_room = 0xFFFFFFFFu;                 // сколько построений берёт шаг (дальше - "в следующем шаге")
     std::uint64_t rt_later = 0;                            // сколько раз так ответили
     bool rt_fail = false;                                  // построение не удаётся
+
+    // mm19: общая сцена для лучей
+    bool scene = false, scene_fail = false;
+    std::vector<lw::RtGroup> groups;
+    std::vector<lw::RtRow> rows;
+    std::vector<lw::RtGround> grounds;
+    std::uint32_t instances = 0;
+    std::uint64_t scene_builds = 0, scene_asked = 0, scene_drops = 0, scene_bad = 0; // scene_bad - сцен из того, чего на видеокарте нет
 };
 
 MemoryCard g_card;
@@ -395,6 +403,83 @@ void card_release()
     }
     g_card.arrays.clear();
     g_card.blas.clear();
+    g_card.scene = false;
+}
+
+// mm19: сцена собирается только из того, что есть: структуры сеток построены, матрицы записаны, строка материала - на
+// каждую часть структуры и о той же части, номера расстановок - подряд. И свойства экземпляра не спорят с его строками.
+bool scene_is_right(const lw::RtScene& s)
+{
+    std::uint32_t next = 0;
+    for (std::uint32_t n = 0; n < s.group_count; ++n)
+    {
+        const lw::RtGroup& g = s.groups[n];
+        const auto it = g_card.blas.find(g.geometry);
+        if (it == g_card.blas.end() || !g.instances || g.first != next)
+            return false;
+        next += g.instances;
+        for (std::uint32_t k = 0; k < g.instances; ++k)
+            if (static_cast<std::size_t>(g.matrix) + k >= g_card.written[2].size() || !g_card.written[2][g.matrix + k])
+                return false;
+        const MemoryCard::Blas& b = it->second;
+        const std::size_t parts = b.parts.size() / 3;
+        if (!parts || g.row + parts > s.row_count)
+            return false;
+        bool all_solid = true, asks = false, one = false, two = false;
+        for (std::size_t p = 0; p < parts; ++p)
+        {
+            const lw::RtRow& r = s.rows[g.row + p];
+            if (r.first != b.parts[p * 3] || r.vertex != b.v0)
+                return false;
+            if (r.array >= 0 && (static_cast<std::size_t>(r.array) >= g_card.arrays.size() || r.layer >= static_cast<float>(g_card.arrays[static_cast<std::size_t>(r.array)].layers)))
+                return false;
+            if ((r.flags & lw::RT_ROW_GROUND) && r.ground >= s.ground_count)
+                return false;
+            const bool solid = (r.flags & lw::RT_ROW_DRAWN) && !(r.alpha > 0.f);
+            all_solid = all_solid && solid;
+            asks = asks || (!solid && b.parts[p * 3 + 2] == 1u);
+            if (r.flags)
+                ((r.flags & lw::RT_ROW_TWO_SIDED) ? two : one) = true;
+        }
+        const bool ask = (g.flags & lw::RT_GROUP_ASK) != 0, plain = (g.flags & lw::RT_GROUP_PLAIN) != 0;
+        if ((asks || (one && two)) && !ask) // непрозрачная часть, что здесь не сплошная, или разные стороны граней
+            return false;
+        if (plain && (!all_solid || (one && two) || ask))
+            return false;
+        if (two != ((g.flags & lw::RT_GROUP_NO_CULL) != 0))
+            return false;
+    }
+    return next == s.instances;
+}
+
+bool card_scene_build(const lw::RtScene& s, std::uint64_t* bytes)
+{
+    ++g_card.scene_asked;
+    *bytes = 0;
+    g_card.scene = false;
+    if (g_card.scene_fail)
+        return false;
+    if (g_card.step_triangles || g_card.step_builds || !scene_is_right(s)) // структуры этого шага ещё не сданы (flush) - рано
+    {
+        ++g_card.scene_bad;
+        return false;
+    }
+    g_card.groups.assign(s.groups, s.groups + s.group_count);
+    g_card.rows.assign(s.rows, s.rows + s.row_count);
+    g_card.grounds.assign(s.grounds, s.grounds + s.ground_count);
+    g_card.instances = s.instances;
+    ++g_card.scene_builds;
+    g_card.scene = true;
+    *bytes = s.instances * 128ull;
+    return true;
+}
+
+void card_scene_drop()
+{
+    if (!g_card.scene)
+        ++g_card.scene_bad;
+    g_card.scene = false;
+    ++g_card.scene_drops;
 }
 
 lw::Gpu card()
@@ -416,6 +501,59 @@ lw::Gpu card_rt()
     gpu.blas_build = card_blas_build;
     gpu.blas_drop = card_blas_drop;
     return gpu;
+}
+
+lw::Gpu card_scene()
+{
+    lw::Gpu gpu = card_rt();
+    gpu.scene_build = card_scene_build;
+    gpu.scene_drop = card_scene_drop;
+    return gpu;
+}
+
+// Сколько вызовов кадра в сцене для лучей не те же: нет такой группы расстановок, их число, угол ячейки или материал
+// части другие.
+std::uint64_t unlike_scene(const lw::DrawFrame& f)
+{
+    std::map<std::pair<std::uint32_t, std::uint32_t>, const lw::RtGroup*> at;
+    for (const lw::RtGroup& g : g_card.groups)
+        at[{ g.matrix, g_card.rows[g.row].vertex }] = &g;
+    std::uint64_t bad = 0;
+    for (const lw::DrawItem& it : f.items)
+    {
+        const auto found = at.find({ it.base_instance, static_cast<std::uint32_t>(it.base_vertex) });
+        if (found == at.end())
+        {
+            ++bad;
+            continue;
+        }
+        const lw::RtGroup& g = *found->second;
+        bool ok = g.instances == it.instances && g.offset[0] == it.offset[0] && g.offset[1] == it.offset[1] && g.offset[2] == it.offset[2];
+        const lw::RtRow* row = nullptr;
+        for (std::size_t p = 0; p < g_card.blas[g.geometry].parts.size() / 3; ++p)
+            if (g_card.rows[g.row + p].first == it.first)
+                row = &g_card.rows[g.row + p];
+        ok = ok &&
+            row &&
+            (row->flags & lw::RT_ROW_DRAWN) &&
+            row->array == it.array &&
+            row->layer == it.layer &&
+            row->alpha == it.alpha &&
+            row->tint == it.tint &&
+            ((row->flags & lw::RT_ROW_TWO_SIDED) != 0) == it.two_sided &&
+            ((row->flags & lw::RT_ROW_GROUND) != 0) == it.ground;
+        if (ok && it.ground)
+        {
+            const lw::RtGround& t = g_card.grounds[row->ground];
+            ok = static_cast<int>(t.world[2]) == it.gdetail_array && (t.detail[3] > 0.5f) == (it.gdetail_array >= 0) && t.detail[2] == it.gdetail[2];
+            for (int k = 0; ok && k < 4; ++k)
+                ok = t.uv[k] == it.guv[k] && t.layers[k] == it.glayers[k] && t.normals[k] == it.gnormals[k];
+            for (int k = 0; ok && k < 2; ++k)
+                ok = t.world[k] == it.gworld[k] && t.detail[k] == it.gdetail[k];
+        }
+        bad += ok ? 0 : 1;
+    }
+    return bad;
 }
 
 // Числа из последней строки состояния о трассировке: "acceleration structures A of B meshes ... waiting W, not built N"
@@ -1437,6 +1575,159 @@ TEST_CASE("library render: ray tracing - a device without it builds nothing, a f
     CHECK(meshes == all);
     lw::command("rt", "0"); // как было - прочим тестам
     lw::command("rt", "0 400000");
+    lw::command("close", "");
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: the scene for rays holds everything the frame draws, wherever the camera looks, with the same materials (mm19)")
+{
+    Project p("xr_library_render_scene");
+    ground_tiles(p.root);
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card_scene());
+    unsigned frame = 0;
+    const auto look = [&](float x, float z, int count = 1) // камера в середине мира смотрит в эту сторону
+    {
+        for (int k = 0; k < count; ++k)
+        {
+            lw::Camera cam;
+            cam.pos[1] = 6.f;
+            cam.dir[0] = x;
+            cam.dir[2] = z;
+            cam.right[0] = z;
+            cam.right[2] = -x;
+            cam.frame = ++frame;
+            lw::frame(cam);
+        }
+    };
+    lw::command("ground", "1 300");
+    lw::command("tex", "64");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    look(0.f, 1.f, 3);
+    CHECK(g_card.scene_asked == 0); // лучей не просили - сцены нет
+    CHECK(lw::rt_view() == 0);
+
+    // вид лучами включает и построение; сам он - только когда сцена есть
+    lw::command("rt_view", "4");
+    CHECK(said("[LW] rt_view: 4 - difference from the G-buffer by rays"));
+    CHECK(lw::rt_view() == 0);
+    look(0.f, 1.f, 200);
+    REQUIRE(g_card.scene);
+    CHECK(lw::rt_view() == 4);
+    CHECK(g_card.scene_bad == 0);
+    CHECK(said("[LW] rt scene: "));
+    CHECK(g_card.instances > 20);
+    CHECK(g_card.rows.size() < g_card.groups.size() * 4);
+
+    // куда бы камера ни смотрела, всё нарисованное есть в сцене с тем же материалом - и сцена ради этого не меняется
+    std::uint64_t seen = 0;
+    std::size_t most = 0;
+    for (const auto& to : { std::pair<float, float>{ 0.f, 1.f }, { 1.f, 0.f }, { 0.f, -1.f }, { -1.f, 0.f } })
+    {
+        look(to.first, to.second);
+        lw::DrawFrame f;
+        if (!lw::draw_frame(frame, f))
+            continue;
+        CHECK(unlike_scene(f) == 0);
+        seen += f.items.size();
+        most = (std::max)(most, f.items.size());
+    }
+    CHECK(seen > 16);
+    std::size_t rows_drawn = 0, ground = 0, blend = 0, cut = 0;
+    for (const lw::RtGroup& g : g_card.groups)
+        for (std::size_t k = 0; k < g_card.blas[g.geometry].parts.size() / 3; ++k)
+        {
+            const lw::RtRow& r = g_card.rows[g.row + k];
+            rows_drawn += (r.flags & lw::RT_ROW_DRAWN) ? 1u : 0u;
+            ground += (r.flags & lw::RT_ROW_GROUND) ? 1u : 0u;
+            blend += (r.flags & lw::RT_ROW_BLEND) ? 1u : 0u;
+            cut += r.alpha > 0.f ? 1u : 0u;
+        }
+    CHECK(ground == 16);       // вся земля вокруг, не только перед камерой
+    CHECK(rows_drawn >= most); // и не меньше, чем рисует кадр в самую населённую сторону
+    MESSAGE("drawn " << rows_drawn << ", translucent " << blend << ", cut out " << cut << ", groups " << g_card.groups.size() << ", rows " << g_card.rows.size());
+
+    // стоим на месте: отбор повторяется, но сцена та же - видеокарту не трогают
+    const std::uint64_t builds = g_card.scene_builds;
+    look(0.f, 1.f, 100);
+    CHECK(g_card.scene_builds == builds);
+
+    // плитки земли ушли вместе со своими структурами: сцена собрана без них в том же шаге
+    lw::command("ground", "0");
+    look(0.f, 1.f, 3);
+    CHECK(g_card.scene);
+    CHECK(g_card.scene_bad == 0);
+    CHECK(g_card.scene_builds > builds);
+    for (const lw::RtGroup& g : g_card.groups)
+        CHECK(g_card.blas.count(g.geometry) == 1);
+    CHECK(g_card.grounds.empty());
+
+    // предел числа расстановок: лишние не вошли, о них сказано
+    const std::uint32_t full = g_card.instances;
+    lw::command("rt", "1 400000 5");
+    look(0.f, 1.f, 3);
+    CHECK(g_card.instances <= 5);
+    CHECK(g_card.scene_bad == 0);
+    lw::command("stat", "");
+    CHECK_FALSE(said("left out 0, groups waiting", g_lines.size() - 12));
+    lw::command("rt", "1 400000 1048576");
+    look(0.f, 1.f, 3);
+    CHECK(g_card.instances == full);
+
+    // грани без отбрасывания (lw_cull none): всё двустороннее, и сцена об этом знает
+    lw::command("cull", "none");
+    look(0.f, 1.f, 3);
+    for (const lw::RtGroup& g : g_card.groups)
+        CHECK((g.flags & lw::RT_GROUP_NO_CULL) != 0);
+    CHECK(g_card.scene_bad == 0);
+    lw::command("cull", "ccw");
+    look(0.f, 1.f, 3);
+
+    // выключено - сцены нет, вида нет; не вышло собрать - сказано раз и не спрашивается каждый кадр
+    lw::command("rt", "0");
+    look(0.f, 1.f, 2);
+    CHECK_FALSE(g_card.scene);
+    CHECK(lw::rt_view() == 0);
+    CHECK(g_card.scene_bad == 0);
+    g_card.scene_fail = true;
+    const std::uint64_t asked = g_card.scene_asked;
+    lw::command("rt", "1");
+    look(0.f, 1.f, 200);
+    CHECK(g_card.scene_asked == asked + 1);
+    CHECK(said("[LW] rt scene: not built"));
+    CHECK(lw::rt_view() == 0);
+    g_card.scene_fail = false;
+    lw::command("rt", "0");
+    lw::command("rt", "1");
+    look(0.f, 1.f, 200);
+    CHECK(g_card.scene);
+    CHECK(lw::rt_view() == 4);
+
+    // мир закрыт - сцены нет
+    lw::command("close", "");
+    CHECK_FALSE(g_card.scene);
+    CHECK(lw::rt_view() == 0);
+    CHECK(g_card.scene_bad == 0);
+
+    // лучи только из своих шейдеров (без ray query): структуры сеток строятся, сцена - нет
+    g_card = MemoryCard();
+    g_card.rt_caps = 1;
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    look(0.f, 1.f, 100);
+    CHECK(g_card.rt_builds > 0);
+    CHECK(g_card.scene_asked == 0);
+    lw::command("rt_view", "0");
+    lw::command("rt", "0 400000");
+    lw::command("ground", "1 640");
     lw::command("close", "");
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);

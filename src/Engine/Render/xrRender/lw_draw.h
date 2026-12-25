@@ -3,6 +3,10 @@
 // mm8 (doc/library_plan.md LW3d): мир библиотеки мувимейкера - рисование в G-буфер (pipeline/r2_lw_draw.cpp).
 // Подключать после stdafx.h рендера (нужен RENDER_NAMESPACE).
 class CFrustum; // Core/xrCore/cdb/Frustum.h
+namespace Diligent
+{
+struct ITexture;
+}
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -20,6 +24,16 @@ void lw_draw(CBackend& cmd_list);
 // даже когда списки уровня пусты.
 bool lw_shadow_wanted();
 void lw_draw_shadow(CBackend& cmd_list, const CFrustum& frustum);
+// mm19 (LW12b): проверочный вид мира лучами вместо кадра (команда lw_rt_view): пишет в output перед итоговой сборкой, как
+// разбор кадра r_view. false - вид не просили или сцены для лучей нет.
+struct LwRayTargets
+{
+    Diligent::ITexture* color{};    // rt_Color
+    Diligent::ITexture* position{}; // rt_Position
+    Diligent::ITexture* normal{};   // rt_Normal, может не быть
+    Diligent::ITexture* output{};   // rt_Generic_0
+};
+bool lw_draw_rays(const LwRayTargets& targets);
 // Перед сносом рендера: шейдер и геометрия.
 void lw_draw_release();
 } // namespace xray::render::RENDER_NAMESPACE
