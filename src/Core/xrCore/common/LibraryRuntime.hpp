@@ -338,6 +338,18 @@ public:
         return m_runs;
     }
 
+    // mm14: команды того же отбора для другой пирамиды (каскад тени солнца); кадр камеры не трогает. Зовётся из
+    // любого потока, но не одновременно со step (вызывающий держит свой замок).
+    FrameStats frame_for(const double cam[3], const double* planes, std::size_t plane_count, const double origin[3], std::vector<DrawCommand>& commands,
+        std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, std::vector<WorldOwner::GroundDraw>& extra) const
+    {
+        commands.clear();
+        records.clear();
+        runs.clear();
+        extra.clear();
+        return m_owner ? m_owner->frame_for(cam, planes, plane_count, origin, commands, records, runs, extra) : FrameStats();
+    }
+
     // mm13: плитки земли последнего кадра - что о каждой нужно шейдеру земли (команды земли идут в конце кадра подряд).
     const std::vector<WorldOwner::GroundDraw>& ground_draws() const
     {

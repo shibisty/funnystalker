@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "Core/xrCore/Threading/TaskManager.hpp"
+#include "Engine/Render/xrRender/lw_draw.h" // mm14 (LW3е): lw_frame_step
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -96,6 +97,10 @@ void CRender::Calculate()
 #else
     o.mt_render     = 0; // OpenGL does not support parallel draw calls
 #endif
+
+    // mm14 (LW3е): шаг мира библиотеки - до фаз: rp_cull_sun запускает задачи каскадов солнца, они рисуют мир в карты
+    // тени рабочими потоками, а шаг меняет буферы мира (r2_lw_draw.cpp)
+    lw_frame_step();
 
     if (m_bFirstFrameAfterReset)
         return;

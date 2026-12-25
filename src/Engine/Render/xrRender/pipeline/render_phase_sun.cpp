@@ -3,6 +3,7 @@
 #include "r2_R_sun_support.h"
 #include "Core/xrCore/frame_census.h" // net453: перепись кэша каскадов
 #include "Core/xrCore/Threading/ParallelFor.hpp"
+#include "Engine/Render/xrRender/lw_draw.h" // mm14 (LW3е): lw_shadow_wanted, lw_draw_shadow
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -477,6 +478,9 @@ void render_sun::render()
             bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
             if (dsgraph.o.gd4_cascade >= 0) // net896 (GD4): статику каскада рисуют корзины отбора на GPU
                 bNormal = true;
+            // mm14 (LW3е): мир библиотеки рисуется в карту каскада и при пустых списках уровня (каскад из кэша не трогаем)
+            if (lw_shadow_wanted() && !m_sun_cascades[cascade_ind].skip)
+                bNormal = true;
             bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
                 !dsgraph.mapSorted.empty();
             if (bNormal || bSpecial)
@@ -486,6 +490,7 @@ void render_sun::render()
                 dsgraph.cmd_list.set_xform_view(Fidentity);
                 dsgraph.cmd_list.set_xform_project(sun->X.D[cascade_ind].combine);
                 dsgraph.render_graph(0);
+                lw_draw_shadow(dsgraph.cmd_list, dsgraph.o.view_frustum); // mm14 (LW3е): мир библиотеки - в карту тени каскада
                 // net512: трава - только в ближних каскадах (r2_sun_details_cascades): тень травы вдали - доли пикселя
                 // карты, а рисовать её в каждый каскад - те же сотни тысяч кустов x4
                 if (sun_details && int(cascade_ind) < ps_r2_sun_details_cascades) // net803

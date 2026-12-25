@@ -3,6 +3,7 @@
 #include "Core/xrCore/common/Common.hpp"
 #include "Core/xrCore/xrCore.h"
 
+#include <atomic>
 #include <d3d12.h>
 #include "DeviceContextD3D12.h"
 #include "RefCntAutoPtr.hpp"
@@ -26,7 +27,27 @@ struct LwPool
 };
 
 LwPool g_lw_pool[3];
-unsigned g_lw_generation = 0;
+std::atomic<unsigned> g_lw_generation{ 0 }; // читают и потоки каскадов тени (mm14)
+// mm14: прежний буфер после роста (и прежний массив текстур после замены) живёт ещё несколько кадров. Списки команд
+// каскадов тени пишут рабочие потоки и исполняются позже в том же кадре; если такой список всё же записан с прежним
+// объектом, объект обязан дожить до исполнения. Порядок в кадре (шаг мира - до задач каскадов, lw_frame_step) этого
+// не допускает; запас - на случай задачи, пережившей свой кадр.
+const unsigned kLwOldFrames = 4;
+
+struct LwOldBuffer
+{
+    RefCntAutoPtr<IBuffer> buffer;
+    unsigned frames = 0;
+};
+
+struct LwOldTexture
+{
+    RefCntAutoPtr<ITexture> texture;
+    unsigned frames = 0;
+};
+
+std::vector<LwOldBuffer> g_lw_old;
+std::vector<LwOldTexture> g_lw_old_tex;
 bool g_lw_dirty = false;                       // были записи или новый буфер: перед рисованием вернуть состояния чтения
 std::vector<RefCntAutoPtr<ITexture>> g_lw_tex; // mm9: массивы текстур по номерам модуля мира
 std::vector<bool> g_lw_tex_dirty;              // в массив писали: перед рисованием вернуть состояние чтения
@@ -102,6 +123,13 @@ bool lw_gpu_resize(int pool, unsigned units)
         ctx->CopyBuffer(p.buffer, 0, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, fresh, 0, p.bytes, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     state_foreign(); // состояния ресурсов меняли мимо пути рисования движка
     Msg("* [LW] gpu: buffer '%s' - %.1f MB (was %.1f MB)", kLwName[pool], double(bytes) / 1048576.0, double(p.bytes) / 1048576.0);
+    if (p.buffer) // mm14: отпускается в lw_gpu_flush через kLwOldFrames кадров
+    {
+        LwOldBuffer old;
+        old.buffer = p.buffer;
+        old.frames = kLwOldFrames;
+        g_lw_old.push_back(old);
+    }
     p.buffer = fresh;
     p.bytes = bytes;
     ++g_lw_generation;
@@ -126,6 +154,27 @@ void lw_gpu_write(int pool, unsigned at, const void* data, unsigned count)
 
 void lw_gpu_flush()
 {
+    // mm14: раз в кадр (конец шага мира) - отпустить прежние буферы и массивы, пережившие свой срок
+    for (std::size_t k = 0; k < g_lw_old.size();)
+    {
+        if (g_lw_old[k].frames > 1)
+        {
+            --g_lw_old[k].frames;
+            ++k;
+        }
+        else
+            g_lw_old.erase(g_lw_old.begin() + static_cast<std::ptrdiff_t>(k));
+    }
+    for (std::size_t k = 0; k < g_lw_old_tex.size();)
+    {
+        if (g_lw_old_tex[k].frames > 1)
+        {
+            --g_lw_old_tex[k].frames;
+            ++k;
+        }
+        else
+            g_lw_old_tex.erase(g_lw_old_tex.begin() + static_cast<std::ptrdiff_t>(k));
+    }
     if (!g_lw_dirty)
         return;
     g_lw_dirty = false;
@@ -177,6 +226,13 @@ bool lw_gpu_tex_array(int array, int format, unsigned width, unsigned height, un
         g_lw_tex.resize(static_cast<std::size_t>(array) + 1);
         g_lw_tex_dirty.resize(static_cast<std::size_t>(array) + 1, false);
     }
+    if (g_lw_tex[static_cast<std::size_t>(array)]) // mm14: прежний массив под этим номером - как прежний буфер
+    {
+        LwOldTexture old;
+        old.texture = g_lw_tex[static_cast<std::size_t>(array)];
+        old.frames = kLwOldFrames;
+        g_lw_old_tex.push_back(old);
+    }
     g_lw_tex[static_cast<std::size_t>(array)] = tex;
     g_lw_tex_dirty[static_cast<std::size_t>(array)] = true;
     g_lw_dirty = true;
@@ -221,6 +277,8 @@ void lw_gpu_release()
         p.bytes = 0;
     }
     any = any || !g_lw_tex.empty() || g_lw_tex_none;
+    g_lw_old.clear();
+    g_lw_old_tex.clear();
     g_lw_tex.clear();
     g_lw_tex_dirty.clear();
     g_lw_tex_none.Release();
@@ -249,6 +307,6 @@ Diligent::IBufferView* lw_gpu_instances()
 
 unsigned lw_gpu_generation()
 {
-    return g_lw_generation;
+    return g_lw_generation.load(std::memory_order_acquire);
 }
 } // namespace xray::render::dg

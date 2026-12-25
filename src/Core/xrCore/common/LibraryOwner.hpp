@@ -528,7 +528,7 @@ public:
     {
         FrameStats fs = m_stream.frame(cam, planes, plane_count, origin, commands, records, runs);
         budget.update(fs.triangles); // земля в бюджет не идёт: его ручки её не трогают
-        frame_ground(cam, planes, plane_count, origin, commands, records, runs, fs);
+        frame_ground(cam, planes, plane_count, origin, commands, records, runs, fs, m_ground_frame, m_ground_extra);
         return fs;
     }
 
@@ -590,6 +590,17 @@ public:
     const std::vector<GroundDraw>& ground_draws() const
     {
         return m_ground_extra;
+    }
+
+    // mm14: те же команды последнего отбора, но для другой пирамиды (каскад тени солнца): ничего не меняет - ни
+    // бюджет, ни счётчики кадра камеры. extra - что нужно шейдеру земли о плитках этого списка.
+    FrameStats frame_for(const double cam[3], const double* planes, std::size_t plane_count, const double origin[3], std::vector<DrawCommand>& commands,
+        std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, std::vector<GroundDraw>& extra) const
+    {
+        FrameStats fs = m_stream.frame(cam, planes, plane_count, origin, commands, records, runs);
+        GroundStats stats;
+        frame_ground(cam, planes, plane_count, origin, commands, records, runs, fs, stats, extra);
+        return fs;
     }
 
     GroundStats ground_stats() const
@@ -1041,14 +1052,15 @@ private:
     }
 
     // Плитки, что лежат и видны, - командами в конец кадра: проход сплошного, прогоны по массиву текстур.
+    // stats и extra - счётчики кадра и то, что нужно шейдеру земли (mm13); свои у кадра камеры и у кадра теней (mm14).
     void frame_ground(const double cam[3], const double* planes, std::size_t plane_count, const double origin[3], std::vector<DrawCommand>& commands,
-        std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, FrameStats& fs)
+        std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, FrameStats& fs, GroundStats& stats, std::vector<GroundDraw>& extra) const
     {
-        m_ground_frame = GroundStats();
-        m_ground_extra.clear();
+        stats = GroundStats();
+        extra.clear();
         if (m_identity == RangePool::none || !m_selected.ground)
             return;
-        m_ground_draw.clear();
+        std::vector<std::array<int, 3>> draw; // (массив текстур, слой, плитка) кадра
         for (const auto& w : m_ground_want)
         {
             const GroundTile& t = m_tiles[static_cast<std::size_t>(w.second)];
@@ -1065,35 +1077,35 @@ private:
                 continue;
             const auto p = t.piece >= 0 ? m_pieces.find(t.piece) : m_pieces.end();
             const bool tex = p != m_pieces.end() && p->second.state == 2;
-            m_ground_draw.push_back({ tex ? p->second.array : -1, w.second });
+            draw.push_back({ tex ? p->second.array : -1, tex ? p->second.layer : 0, w.second });
         }
-        std::stable_sort(m_ground_draw.begin(), m_ground_draw.end(),
-            [](const std::pair<int, int>& a, const std::pair<int, int>& b)
+        std::stable_sort(draw.begin(), draw.end(),
+            [](const std::array<int, 3>& a, const std::array<int, 3>& b)
             {
-                return a.first < b.first;
+                return a[0] < b[0];
             });
         int last = -2;
-        for (const auto& d : m_ground_draw)
+        for (const auto& d : draw)
         {
-            const GroundTile& t = m_tiles[static_cast<std::size_t>(d.second)];
-            if (d.first != last)
+            const GroundTile& t = m_tiles[static_cast<std::size_t>(d[2])];
+            if (d[0] != last)
             {
-                runs.push_back({ static_cast<int>(PASS_SOLID), d.first, static_cast<std::uint32_t>(commands.size()), 0 });
-                last = d.first;
+                runs.push_back({ static_cast<int>(PASS_SOLID), d[0], static_cast<std::uint32_t>(commands.size()), 0 });
+                last = d[0];
             }
             ++runs.back().count;
             commands.push_back({ t.ni, 1u, t.i0, static_cast<std::int32_t>(t.v0), m_identity });
             DrawRecord rec;
             for (int k = 0; k < 3; ++k)
                 rec.offset[k] = static_cast<float>(t.origin[k] - origin[k]);
-            rec.layer = d.first >= 0 ? static_cast<float>(m_pieces[t.piece].layer) : 0.0f;
+            rec.layer = static_cast<float>(d[1]);
             rec.alpha = 0.0f;
             rec.lod = static_cast<float>(t.step);
             rec.tint = static_cast<float>(TINT_GROUND);
             rec.pad = 0.0f;
             records.push_back(rec);
-            ++m_ground_frame.drawn;
-            m_ground_frame.triangles += t.ni / 3;
+            ++stats.drawn;
+            stats.triangles += t.ni / 3;
             // mm13: что нужно шейдеру земли
             GroundDraw g;
             g.command = static_cast<std::uint32_t>(commands.size() - 1);
@@ -1116,13 +1128,13 @@ private:
                 for (int k = 0; k < 4; ++k) // весу без своего слоя (их меньше четырёх) - слой первого: вес там нулевой
                     g.layers[k] = static_cast<float>(m_details[static_cast<std::size_t>(t.layer_ids[k < t.nlayers ? k : 0])].layer);
                 g.detail_array = m_detail_array;
-                ++m_ground_frame.sharp;
+                ++stats.sharp;
             }
-            m_ground_extra.push_back(g);
+            extra.push_back(g);
         }
         fs.commands = commands.size();
-        fs.instances += m_ground_frame.drawn;
-        fs.triangles += m_ground_frame.triangles;
+        fs.instances += stats.drawn;
+        fs.triangles += stats.triangles;
     }
 
     bool accept_texture(LoadResult&& res)
@@ -1178,7 +1190,6 @@ private:
     std::vector<GroundTile> m_tiles;
     std::unordered_map<int, GroundPiece> m_pieces;
     std::vector<std::pair<double, int>> m_ground_want; // (расстояние, плитка), ближние первыми
-    std::vector<std::pair<int, int>> m_ground_draw;    // (массив текстур, плитка) кадра
     std::size_t m_ground_busy = 0, m_pieces_busy = 0;
     std::uint32_t m_identity = RangePool::none;
     GroundStats m_ground_frame;

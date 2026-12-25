@@ -11,6 +11,8 @@
 #include "Engine/Render/xrRender/dg/dg_library_gpu.h"
 #include "Engine/Render/xrRender/lw_draw.h"
 
+#include <atomic>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -88,6 +90,40 @@ public:
     }
 };
 
+// mm14 (LW3е): мир в карту тени солнца - только глубина (как shadow_direct_base у статики уровня); вырезаемое - по
+// альфе своей текстуры (массив в t7).
+class CBlender_lw_shadow : public IBlender
+{
+public:
+    CBlender_lw_shadow()
+    {
+        description.CLS = 0;
+    }
+
+    virtual LPCSTR getComment()
+    {
+        return "INTERNAL: library world, sun shadow";
+    }
+
+    virtual BOOL canBeDetailed()
+    {
+        return FALSE;
+    }
+
+    virtual BOOL canBeLMAPped()
+    {
+        return FALSE;
+    }
+
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("lw_shadow", "lw_shadow", false, TRUE, TRUE, FALSE);
+        C.r_dx11Sampler("smp_base");
+        C.r_End();
+    }
+};
+
 // xrCore/common/LibraryWorld.hpp: MeshVertex - место, нормаль байтами со знаком (/ 127), uv
 VertexElement lw_decl[] = {
     { 0,  0,  D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -101,11 +137,38 @@ constexpr u32 kLwDetSlot = 9; // регистр lw_det в lw_ground.ps (mm13)
 
 ref_shader g_lw_sh;
 ref_shader g_lw_gsh;      // mm13: шейдер земли
+ref_shader g_lw_ssh;      // mm14: шейдер карты тени
 bool g_lw_gtried = false; // пробовали собрать; не вышло - земля рисуется ровным цветом шейдером lw_static
 ref_geom g_lw_geom;
-unsigned g_lw_gen = ~0u;
+ref_geom g_lw_geom_old; // mm14: прежняя геометрия доживает до следующей смены буферов
+// mm14: поколение буферов, под которое собрана g_lw_geom (~0u - не собрана или как раз меняется). Читают и потоки
+// каскадов тени: не сошлось с dg::lw_gpu_generation() - геометрию не трогать.
+std::atomic<unsigned> g_lw_gen{ ~0u };
+std::atomic<bool> g_lw_shadow_ready{ false }; // mm14: шейдер карты тени собран (читают потоки каскадов)
 u32 g_lw_frame = u32(-1);
-bool g_lw_off = false; // шейдеров нет или не собрались - не пробовать каждый кадр
+u32 g_lw_step = u32(-1); // mm14: кадр, в котором lw_frame_step уже отработал
+bool g_lw_off = false;   // шейдеров нет или не собрались - не пробовать каждый кадр
+
+// mm14: геометрия под нынешние буферы мира. Только главный поток. Буферы меняет только шаг мира (lw::frame), так что
+// настоящая смена бывает сразу после него (lw_frame_step), когда задачи каскадов солнца этого кадра ещё не запущены;
+// вызов из lw_draw - на случай кадра без такого шага - обычно ничего не делает.
+void lw_geom_sync()
+{
+    rhi::Buffer* vb = dg::lw_gpu_vertices();
+    rhi::Buffer* ib = dg::lw_gpu_indices();
+    if (!vb || !ib)
+        return;
+    const unsigned gen = dg::lw_gpu_generation();
+    if (gen == g_lw_gen.load(std::memory_order_relaxed) && g_lw_geom._get())
+        return;
+    g_lw_gen.store(~0u, std::memory_order_release);
+    g_lw_geom_old = g_lw_geom;
+    g_lw_geom.destroy();
+    g_lw_geom.create(lw_decl, vb, ib);
+    if (g_lw_geom._get())
+        g_lw_gen.store(gen, std::memory_order_release);
+}
+
 lw::DrawFrame g_lw_list;
 
 bool lw_gpu_resize_cb(int pool, std::uint32_t units)
@@ -153,12 +216,49 @@ void lw_draw_connect()
 
 void lw_draw_release()
 {
+    g_lw_shadow_ready.store(false, std::memory_order_release);
+    g_lw_gen.store(~0u, std::memory_order_release);
     g_lw_geom.destroy();
+    g_lw_geom_old.destroy();
     g_lw_sh.destroy();
     g_lw_gsh.destroy();
+    g_lw_ssh.destroy();
     g_lw_gtried = false;
-    g_lw_gen = ~0u;
+    g_lw_step = u32(-1);
     g_lw_off = false;
+}
+
+// mm14: шаг мира в кадре - до задач каскадов солнца. Зовётся из CRender::Calculate перед фазами отсечения: фаза
+// rp_cull_sun при r2_mt_render запускает задачи, которые тут же пишут карты тени рабочими потоками (lw_draw_shadow), а
+// шаг мира меняет буферы видеокарты - растит, дописывает. Шаг в начале CRender::Render (как было до mm14) шёл уже
+// во время этих задач: буфер индексов вырос, прежний был отпущен, а поток каскада поставил его в вызов - падение.
+// Вызов lw::frame в CRender::Render остался: в том же кадре он ничего не делает (номер кадра тот же).
+void lw_frame_step()
+{
+    if (!RHost().HasLevel() || RHost().MainMenuCanSkipSceneRendering())
+        return; // как в CRender::Render: без уровня и под главным меню сцена не рисуется
+    const u32 frame = RHost().Frame().dwFrame;
+    if (g_lw_step == frame)
+        return;
+    g_lw_step = frame;
+    const auto& view = RHost().View();
+    const auto put = [](float* to, const Fvector& from)
+    {
+        to[0] = from.x;
+        to[1] = from.y;
+        to[2] = from.z;
+    };
+    lw::Camera cam;
+    put(cam.pos, view.vCameraPosition);
+    put(cam.dir, view.vCameraDirection);
+    put(cam.top, view.vCameraTop);
+    put(cam.right, view.vCameraRight);
+    cam.fov_y = view.fFOV;
+    cam.aspect = view.fASPECT;
+    cam.height = RHost().Frame().dwHeight;
+    cam.frame = frame;
+    lw::frame(cam);
+    lw_geom_sync(); // буферы могли смениться - геометрию под них сразу, до потоков каскадов
 }
 
 void lw_draw(CBackend& cmd_list)
@@ -198,14 +298,8 @@ void lw_draw(CBackend& cmd_list)
             return;
         }
     }
-    const unsigned gen = dg::lw_gpu_generation();
-    if (gen != g_lw_gen || !g_lw_geom._get())
-    {
-        g_lw_geom.destroy();
-        g_lw_geom.create(lw_decl, vb, ib);
-        g_lw_gen = gen;
-    }
-    if (!g_lw_geom._get())
+    lw_geom_sync(); // обычно уже сделано в lw_frame_step
+    if (!g_lw_geom._get() || dg::lw_gpu_generation() != g_lw_gen.load(std::memory_order_relaxed))
         return;
     if (!g_lw_gtried) // mm13: шейдер земли - один раз; без него земля рисуется ровным цветом
     {
@@ -223,6 +317,21 @@ void lw_draw(CBackend& cmd_list)
             Msg("%s [LW] draw: shader lw_ground %s", ok ? "*" : "!", ok ? "ready" : "failed - the ground is drawn in a flat colour");
             if (!ok)
                 g_lw_gsh.destroy();
+        }
+        // mm14: шейдер карты тени - тоже один раз и здесь, в главном проходе (каскады рисуются и рабочими потоками)
+        xr_sprintf(vs, "%slw_shadow.vs", RImplementation.getShaderPath());
+        xr_sprintf(ps, "%slw_shadow.ps", RImplementation.getShaderPath());
+        if (!FS.exist("$game_shaders$", vs) || !FS.exist("$game_shaders$", ps))
+            Msg("! [LW] draw: no shader files '%s' and '%s' in $game_shaders$ - the world casts no shadows", vs, ps);
+        else
+        {
+            CBlender_lw_shadow b;
+            g_lw_ssh.create(&b, "lw_shadow");
+            const bool ok = g_lw_ssh._get() && g_lw_ssh->E[0]._get();
+            Msg("%s [LW] draw: shader lw_shadow %s", ok ? "*" : "!", ok ? "ready" : "failed - the world casts no shadows");
+            if (!ok)
+                g_lw_ssh.destroy();
+            g_lw_shadow_ready.store(ok, std::memory_order_release);
         }
     }
     const bool ground_ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
@@ -293,5 +402,78 @@ void lw_draw(CBackend& cmd_list)
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);
     lw::draw_done(frame, draws, triangles);
+}
+
+bool lw_shadow_wanted()
+{
+    return lw::shadow_wanted() && g_lw_shadow_ready.load(std::memory_order_acquire);
+}
+
+// mm14: мир в карту тени каскада. Зовётся из потока, который пишет каскад (cmd_list - его список команд), обычно
+// рабочего, пока главный поток уже рисует кадр. Опора - порядок в кадре: шаг мира и геометрия под буферы сделаны в
+// lw_frame_step до запуска задач каскадов, шейдер собран главным проходом одного из прошлых кадров; до конца кадра
+// буферы мира не меняются. lw::shadow_frame отдаёт список только для кадра, чей шаг уже прошёл.
+void lw_draw_shadow(CBackend& cmd_list, const CFrustum& frustum)
+{
+    if (g_lw_off || !lw_shadow_wanted())
+        return;
+    const u32 frame = RHost().Frame().dwFrame;
+    float planes[FRUSTUM_MAXPLANES * 4];
+    const u32 count = u32(frustum.p_count < FRUSTUM_MAXPLANES ? frustum.p_count : FRUSTUM_MAXPLANES);
+    for (u32 k = 0; k < count; ++k)
+    {
+        planes[k * 4 + 0] = frustum.planes[k].n.x;
+        planes[k * 4 + 1] = frustum.planes[k].n.y;
+        planes[k * 4 + 2] = frustum.planes[k].n.z;
+        planes[k * 4 + 3] = frustum.planes[k].d;
+    }
+    lw::DrawFrame list;
+    if (!lw::shadow_frame(frame, planes, count, list))
+        return;
+    // после списка, не до него: между проверкой и списком шаг мира мог бы сменить буферы
+    rhi::BufferSRV* inst = dg::lw_gpu_instances();
+    if (!inst || !g_lw_geom._get() || dg::lw_gpu_generation() != g_lw_gen.load(std::memory_order_acquire))
+        return;
+    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat");
+    cmd_list.set_xform_world(Fidentity);
+    cmd_list.set_Element(g_lw_ssh->E[0]);
+    cmd_list.set_Geometry(g_lw_geom);
+    rhi::BufferSRV* srv[1] = { inst };
+    bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
+    dg::pso_index32(true);
+    static const u32 cull_of[3] = { CULL_CCW, CULL_CW, CULL_NONE };
+    const u32 one_sided = cull_of[list.cull >= 0 && list.cull < 3 ? list.cull : 0];
+    u32 cull = u32(-1), draws = 0;
+    u64 triangles = 0;
+    int array = -2;
+    bool textured = false;
+    for (const lw::DrawItem& it : list.items)
+    {
+        const u32 want = it.two_sided ? CULL_NONE : one_sided;
+        if (want != cull)
+        {
+            cmd_list.set_CullMode(want);
+            cull = want;
+        }
+        // текстура нужна только вырезаемому; у земли в вершинах нет места на текстуре
+        const int want_array = (it.alpha > 0.f && !it.ground) ? it.array : -1;
+        if (want_array != array)
+        {
+            array = want_array;
+            cmd_list.SRVSManager.SetPSResource(kLwTexSlot, dg::lw_gpu_texture(array, textured));
+        }
+        cmd_list.set_c(s_lw_rec, Fvector4{ it.offset[0], it.offset[1], it.offset[2], float(it.base_instance) });
+        cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, textured ? it.layer : -1.f, it.alpha, it.lod });
+        cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
+        ++draws;
+        triangles += u64(it.count / 3) * it.instances;
+    }
+    dg::pso_index32(false);
+    rhi::BufferSRV* none[1] = { nullptr };
+    bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, none);
+    cmd_list.SRVSManager.SetPSResource(kLwTexSlot, nullptr);
+    cmd_list.set_CullMode(CULL_CCW);
+    cmd_list.set_xform_world(Fidentity);
+    lw::shadow_done(frame, draws, triangles);
 }
 } // namespace xray::render::RENDER_NAMESPACE

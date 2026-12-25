@@ -25,7 +25,11 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -ground м     дальность земли мира до края плитки (640)
   -noground     без земли (lw_ground 0), как до mm12
   -nodetail     земля без слоёв по маскам (lw_gdetail 0), как в mm12
+  -noshadow     мир не рисуется в карты тени солнца (lw_shadow 0), как до mm14
   -gdetail К Р  сила слоёв земли и рельефа (lw_gdetail 1 К Р; без ключа - как решит движок: 3 и 0.035)
+  -weather имя  погода игры на время прогона (default_clear, default_cloudy, default_rain, default_thunder): без ключа
+                игра выбирает её сама, от прогона к прогону разную, и тени солнца в пасмурную не видны. Ставится
+                командой run_string level.set_weather(...) - в настройки игры не пишется
   -level имя    уровень игры (STAND_LEVEL или zaton)
   -render ключ  -rng или -rdg (STAND_RENDER или -rng)
   -cfg имя      конфигурация сборки (STAND_CFG или Mixed)
@@ -85,10 +89,10 @@ class Usage(Exception):
 
 def parse(argv):
     o = {"project": os.environ.get("XR_LW_PROJECT", ""), "world": "", "at": (6350.0, 12.0, 3556.0), "range": 160.0, "secs": 25.0,
-         "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "level": os.environ.get("STAND_LEVEL") or "zaton",
+         "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "lift": 0.0, "probe": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "lift": 0.0, "weather": "", "probe": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -105,7 +109,7 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over", "-noground", "-nodetail"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over", "-noground", "-nodetail", "-noshadow"):
             o[a[1:]] = True
         elif a == "-at":
             try:
@@ -129,6 +133,10 @@ def parse(argv):
                 raise Usage("%s: нужно целое" % a)
         elif a in ("-world", "-level", "-cfg", "-game", "-exe"):
             o[a[1:]] = take()[0]
+        elif a == "-weather":
+            o["weather"] = take()[0]
+            if not o["weather"].replace("_", "").isalnum():   # имя уходит в строку скрипта игры
+                raise Usage("-weather: имя погоды - буквы, цифры и подчёркивания")
         elif a == "-render":
             v = take()[0]
             o["render"] = v if v.startswith("-") else "-" + v
@@ -143,9 +151,11 @@ def parse(argv):
 def bench_text(o):
     """скрипт стенда xrFrame (tools/bench/README.md): камера, команды lw_*, ожидание, отчёт"""
     camera = (CAMERA[0], CAMERA[1] + o["lift"], CAMERA[2])   # -lift: мир и камера выше над уровнем игры
+    # -weather: погода прогона - до снимков; несколько секунд на то, чтобы небо и облака движка сошлись к ней
+    weather = ['cmd run_string level.set_weather("%s", true)' % o["weather"], "wait 6"] if o["weather"] else []
     if o["baseline"]:
         return "\n".join(["# написан tools/bench/stand_lw.py (-baseline): прогон без мира библиотеки",
-                          "cam %g,%g,%g hpb 0,-10,0" % camera, "warm 30", "wait %g" % o["secs"], "quit"]) + "\n"
+                          "cam %g,%g,%g hpb 0,-10,0" % camera, "warm 30"] + weather + ["wait %g" % o["secs"], "quit"]) + "\n"
     anchor = tuple(o["at"][k] - camera[k] for k in range(3))
     world = ' "" %s' % o["world"] if o["world"] else ""
     shot = (lambda k: ["shot %s" % SHOT % k]) if not o["noshot"] else (lambda k: [])
@@ -156,7 +166,7 @@ def bench_text(o):
         probe += ["wait 1.5"]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % camera,
-             "warm 30"] + shot(0) + [
+             "warm 30"] + weather + shot(0) + [
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_level %d" % (1 if o["over"] else 0),      # mm11: 0 - мир и есть локация
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
@@ -167,6 +177,7 @@ def bench_text(o):
              "cmd lw_range %g" % o["range"],
              "cmd lw_budget %d" % o["budget"],
              "cmd lw_ground %d %g" % (0 if o["noground"] else 1, o["ground"]),   # mm12: земля мира
+             "cmd lw_shadow %d" % (0 if o["noshadow"] else 1),                    # mm14: мир в картах тени солнца
              ("cmd lw_gdetail %d %g %g" % ((0 if o["nodetail"] else 1,) + o["gdetail"])) if o["gdetail"]
              else "cmd lw_gdetail %d" % (0 if o["nodetail"] else 1),              # mm13: слои земли по маскам
              "cmd lw_anchor %.3f %.3f %.3f" % anchor,
@@ -237,7 +248,7 @@ def digest(lines):
     shader = []                                           # строки о шейдерах мира и то, что компилятор сказал над ними
     for n, ln in enumerate(lines):
         s = ln.strip()
-        if ("lw_static" in s or "lw_ground" in s) and "[LW]" not in s and not s.startswith("* bench:"):
+        if ("lw_static" in s or "lw_ground" in s or "lw_shadow" in s) and "[LW]" not in s and not s.startswith("* bench:"):
             for prev in lines[max(0, n - 14):n + 1]:
                 if prev.strip() and prev.strip() not in shader:
                     shader.append(prev.strip())

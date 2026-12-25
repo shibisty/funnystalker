@@ -1,0 +1,19 @@
+#include "common.h"
+
+// mm14 (doc/library_plan.md LW3е): мир библиотеки мувимейкера в карту тени солнца. Пишется только глубина; у
+// вырезаемого (lw_mat.z > 0, слой текстуры lw_mat.y >= 0) точки под порогом альфы в карту не идут.
+Texture2DArray	lw_tex : register(t7);
+uniform float4	lw_mat;	// y - слой текстуры (< 0 - нет), z - порог вырезания
+
+struct lw_sp
+{
+	float2	tc	: TEXCOORD0;
+};
+
+float4 main( lw_sp I ) : SV_Target
+{
+	float4	t	= lw_tex.Sample( smp_base, float3( I.tc, max( lw_mat.y, 0.0 ) ) );
+	float	cut	= step( 0.0, lw_mat.y ) * step( 0.0001, lw_mat.z );
+	clip( lerp( 1.0, t.a - lw_mat.z, cut ) );
+	return float4( 0.0, 0.0, 0.0, 0.0 );
+}

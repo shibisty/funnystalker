@@ -121,6 +121,7 @@ struct State
     unsigned log_every = 0;
     unsigned queue = 32; // заданий «в работе» на рабочий поток (модели и уровни)
     unsigned frame = 0;
+    bool stepped = false; // mm14: шаг кадра frame уже сделан - второй вызов frame() с тем же номером ничего не делает
     bool was_settled = false;
     double since_open_ms = 0.0;
     std::chrono::steady_clock::time_point opened;
@@ -137,6 +138,10 @@ struct State
     std::uint32_t drawn = 0;
     std::uint64_t drawn_triangles = 0;
     bool told_failed = false;
+    bool shadows = true;       // mm14: рисовать ли мир в карты тени солнца
+    unsigned shadow_frame = 0; // что сообщил рендер о тенях последнего кадра: списков (каскадов), вызовов, треугольников
+    std::uint32_t shadow_lists = 0, shadow_draws = 0;
+    std::uint64_t shadow_triangles = 0;
     bool level = false; // mm11: рисовать ли уровень игры, пока мир открыт и рисуется (нет - мир и есть локация)
 };
 
@@ -148,6 +153,7 @@ void (*g_log)(const char*) = nullptr;
 Gpu g_gpu; // mm8: сторона видеокарты (пусто - только счёт)
 // mm11: уровень игры под миром не рисуется. Читают потоки рендера каждый кадр, поэтому без замка; пишет sync_level.
 std::atomic<bool> g_level_hidden{ false };
+std::atomic<bool> g_shadow_wanted{ false }; // mm14
 
 void say(const char* format, ...)
 {
@@ -245,7 +251,9 @@ bool number(const std::string& word, double& out)
 // mm11: мир открыт, рисуется на видеокарте и уровень игры не просили - рендер его не собирает и не рисует.
 void sync_level(const State& s)
 {
-    g_level_hidden.store(s.world.is_open() && s.draw && s.sink.gpu && !s.sink.gpu_failed && !s.level, std::memory_order_relaxed);
+    const bool drawn = s.world.is_open() && s.draw && s.sink.gpu && !s.sink.gpu_failed;
+    g_level_hidden.store(drawn && !s.level, std::memory_order_relaxed);
+    g_shadow_wanted.store(drawn && s.shadows, std::memory_order_relaxed);
 }
 
 void stat_line(State& s, const char* why)
@@ -291,6 +299,9 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(s.sink.arrays.budget >> 20), static_cast<unsigned long long>(s.sink.tex_put),
         static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
         s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
+    // mm14: тени
+    say("* [LW] %s: shadow %d: in frame %u - %u lists, %u calls, %llu triangles", why, s.shadows ? 1 : 0, s.shadow_frame, s.shadow_lists, s.shadow_draws,
+        static_cast<unsigned long long>(s.shadow_triangles));
     // mm12: земля
     say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles; "
         "layers %d: tiles with a mask %zu, layer textures %zu of %zu, in the frame with layers %llu tiles",
@@ -301,32 +312,30 @@ void stat_line(State& s, const char* why)
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
 // двустороннее и вырезаемое рисуется без отбрасывания граней; вырезаемое ждёт свою текстуру (mm10).
-void build_items(State& s)
+// shadow (mm14) - список для карты тени: без полупрозрачного.
+void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<lib::DrawRecord>& records, const std::vector<lib::DrawRun>& runs,
+    const std::vector<lib::WorldOwner::GroundDraw>& ground, bool shadow, std::vector<DrawItem>& items, std::uint64_t& skipped)
 {
-    s.items.clear();
-    s.skipped = 0;
-    if (!s.draw || !s.sink.gpu || s.sink.gpu_failed)
-        return;
-    const std::vector<lib::DrawCommand>& commands = s.world.commands();
-    const std::vector<lib::DrawRecord>& records = s.world.records();
-    const std::vector<lib::WorldOwner::GroundDraw>& ground = s.world.ground_draws(); // mm13: команды земли - в конце кадра подряд
-    const std::size_t ground_first = ground.empty() ? commands.size() : ground.front().command;
-    s.items.reserve(commands.size());
-    for (const lib::DrawRun& run : s.world.runs())
+    items.clear();
+    skipped = 0;
+    const std::size_t ground_first = ground.empty() ? commands.size() : ground.front().command; // mm13: команды земли - в конце кадра подряд
+    items.reserve(commands.size());
+    for (const lib::DrawRun& run : runs)
         for (std::uint32_t k = run.first; k < run.first + run.count && k < commands.size() && k < records.size(); ++k)
         {
             const lib::DrawCommand& c = commands[k];
             const lib::DrawRecord& r = records[k];
             if (!c.count || !c.instances || r.tint < 0.f)
                 continue;
-            if (run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER)
+            // в карту тени полупрозрачное не идёт вовсе (и вода тоже)
+            if (run.pass == lib::PASS_BLEND && (shadow || static_cast<int>(r.tint) != lib::TINT_WATER))
             {
-                ++s.skipped;
+                ++skipped;
                 continue;
             }
             if (r.alpha > 0.f && run.texture_array < 0) // mm10: вырезаемое без своей текстуры - сплошная плоскость; не рисуем
             {
-                ++s.skipped;
+                ++skipped;
                 continue;
             }
             DrawItem it;
@@ -360,8 +369,17 @@ void build_items(State& s)
                     it.glayers[a] = g.layers[a];
                 it.gdetail_array = g.detail_array;
             }
-            s.items.push_back(it);
+            items.push_back(it);
         }
+}
+
+void build_items(State& s)
+{
+    s.items.clear();
+    s.skipped = 0;
+    if (!s.draw || !s.sink.gpu || s.sink.gpu_failed)
+        return;
+    items_of(s.world.commands(), s.world.records(), s.world.runs(), s.world.ground_draws(), false, s.items, s.skipped);
 }
 
 void close_world(State& s)
@@ -511,6 +529,12 @@ void command(const char* name, const char* args)
             s.view.ground_range = v[1];
         say("* [LW] ground: %d, within %.0f m", s.view.ground ? 1 : 0, s.view.ground_range);
     }
+    else if (what == "shadow")
+    {
+        if (one)
+            s.shadows = v[0] != 0.0;
+        say("* [LW] shadow: %d - the world %s drawn into the sun's shadow maps", s.shadows ? 1 : 0, s.shadows ? "is" : "is not");
+    }
     else if (what == "gdetail")
     {
         if (one)
@@ -591,6 +615,9 @@ void frame(const Camera& camera)
     if (!g_state || !g_state->world.is_open())
         return;
     State& s = *g_state;
+    if (s.stepped && s.frame == camera.frame)
+        return; // mm14: движок зовёт кадр дважды (до задач каскадов солнца и в начале рисования) - шаг один
+    s.stepped = true;
     lib::RuntimeCamera cam;
     for (int k = 0; k < 3; ++k)
     {
@@ -636,6 +663,7 @@ void shutdown()
     delete g_state;
     g_state = nullptr;
     g_level_hidden.store(false, std::memory_order_relaxed);
+    g_shadow_wanted.store(false, std::memory_order_relaxed);
 }
 
 void set_gpu(const Gpu& gpu)
@@ -660,6 +688,59 @@ bool draw_frame(unsigned frame, DrawFrame& out)
 bool level_hidden()
 {
     return g_level_hidden.load(std::memory_order_relaxed);
+}
+
+bool shadow_wanted()
+{
+    return g_shadow_wanted.load(std::memory_order_relaxed);
+}
+
+bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, DrawFrame& out)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    out.items.clear();
+    if (!g_state ||
+        !g_state->world.is_open() ||
+        g_state->frame != frame ||
+        !g_state->draw ||
+        !g_state->shadows ||
+        !g_state->sink.gpu ||
+        g_state->sink.gpu_failed ||
+        !planes)
+        return false;
+    State& s = *g_state;
+    // плоскости движка смотрят наружу и заданы в его мире; потоку - внутрь и от точки, что стоит в начале мира движка
+    std::vector<double> pl(static_cast<std::size_t>(plane_count) * 4);
+    for (std::size_t k = 0; k < pl.size(); ++k)
+        pl[k] = -static_cast<double>(planes[k]);
+    std::vector<lib::DrawCommand> commands;
+    std::vector<lib::DrawRecord> records;
+    std::vector<lib::DrawRun> runs;
+    std::vector<lib::WorldOwner::GroundDraw> ground;
+    s.world.frame_for(s.anchor, pl.data(), plane_count, s.anchor, commands, records, runs, ground);
+    std::uint64_t skipped = 0;
+    items_of(commands, records, runs, ground, true, out.items, skipped);
+    out.cull = s.cull;
+    out.ground_contrast = s.gcontrast;
+    out.ground_bump = s.gbump;
+    return !out.items.empty();
+}
+
+void shadow_done(unsigned frame, std::uint32_t draws, std::uint64_t triangles)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    if (!g_state)
+        return;
+    State& s = *g_state;
+    if (s.shadow_frame != frame)
+    {
+        s.shadow_frame = frame;
+        s.shadow_lists = s.shadow_draws = 0;
+        s.shadow_triangles = 0;
+    }
+    ++s.shadow_lists;
+    s.shadow_draws += draws;
+    s.shadow_triangles += triangles;
 }
 
 void draw_done(unsigned frame, std::uint32_t draws, std::uint64_t triangles)

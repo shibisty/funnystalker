@@ -9,12 +9,14 @@
 
 #include "library_stream_test_data.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -759,6 +761,186 @@ TEST_CASE("library render: the world's ground goes into the frame's calls with t
     CHECK(broken_items(f, triangles) == 0);
     CHECK(g_card.outside == 0);
     lw::command("ground", "1 640"); // как было
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: the list for a sun shadow cascade is the same selection cut by the cascade's planes, without the translucent (mm14)")
+{
+    Project p("xr_library_render_shadow");
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    CHECK_FALSE(lw::shadow_wanted()); // мира нет
+    lw::set_gpu(card());
+    unsigned frame = 0;
+    lw::command("open", p.root.c_str());
+    CHECK(lw::shadow_wanted());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    lw::DrawFrame f, all, none, half;
+    REQUIRE(lw::draw_frame(frame, f));
+
+    // плоскости - как у пирамиды движка: нормаль наружу, внутри n . x + d <= 0
+    const float everything[4] = { 0.f, 1.f, 0.f, -1000000.f }; // всё, что ниже миллиона метров
+    REQUIRE(lw::shadow_frame(frame, everything, 1, all));
+    std::uint64_t triangles = 0;
+    CHECK(broken_items(all, triangles) == 0);
+    CHECK(triangles > 0);
+    // список без пирамиды камеры не меньше кадра камеры, из которого убрано полупрозрачное (в мире теста - вода)
+    std::size_t solid_in_frame = 0;
+    for (const lw::DrawItem& it : f.items)
+        solid_in_frame += static_cast<int>(it.tint) == lib::TINT_WATER ? 0u : 1u;
+    CHECK(all.items.size() >= solid_in_frame);
+    for (const lw::DrawItem& it : all.items)
+        CHECK(static_cast<int>(it.tint) != lib::TINT_WATER);
+    const float nothing[4] = { 0.f, 1.f, 0.f, 1000000.f }; // ниже минус миллиона метров ничего нет
+    CHECK_FALSE(lw::shadow_frame(frame, nothing, 1, none));
+    CHECK(none.items.empty());
+    // половина мира: x движка <= 0 - углы ячеек нарисованного не правее шара группы
+    const float left[4] = { 1.f, 0.f, 0.f, 0.f };
+    REQUIRE(lw::shadow_frame(frame, left, 1, half));
+    CHECK(half.items.size() < all.items.size());
+    CHECK(broken_items(half, triangles) == 0);
+    CHECK_FALSE(lw::shadow_frame(frame + 1, everything, 1, none)); // не тот кадр
+    CHECK_FALSE(lw::shadow_frame(frame, nullptr, 0, none));
+
+    // кадр камеры от списков теней не меняется
+    lw::DrawFrame again;
+    REQUIRE(lw::draw_frame(frame, again));
+    CHECK(again.items.size() == f.items.size());
+
+    // сколько ушло в карты тени - в строке состояния, по спискам кадра
+    lw::shadow_done(frame, 5, 20);
+    lw::shadow_done(frame, 2, 10);
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said(("shadow 1: in frame " + std::to_string(frame) + " - 2 lists, 7 calls, 30 triangles").c_str(), from));
+
+    lw::command("shadow", "0");
+    CHECK(said("shadow: 0"));
+    CHECK_FALSE(lw::shadow_wanted());
+    CHECK_FALSE(lw::shadow_frame(frame, everything, 1, none));
+    lw::command("shadow", "1");
+    CHECK(lw::shadow_wanted());
+    lw::command("draw", "0"); // мир не рисуется - и теней от него нет
+    CHECK_FALSE(lw::shadow_wanted());
+    lw::command("draw", "1");
+    CHECK(lw::shadow_wanted());
+    lw::command("close", "");
+    CHECK_FALSE(lw::shadow_wanted());
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: one step a frame number; cascade lists asked from other threads while frames load the world (mm14)")
+{
+    // Так рисует движок: задачи каскадов солнца идут рабочими потоками, пока главный поток ведёт кадр. Список каскада
+    // отдаётся только для кадра, чей шаг уже прошёл, и называет только то, что к этому шагу лежит в буферах.
+    Project p("xr_library_render_threads");
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card());
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    const float everything[4] = { 0.f, 1.f, 0.f, -1000000.f };
+
+    std::atomic<unsigned> now{ 0 }; // номер кадра, чей шаг закончен
+    std::atomic<bool> stop{ false };
+    std::atomic<std::uint64_t> asked{ 0 }, given{ 0 }, early_given{ 0 };
+    std::mutex kept_guard;
+    std::vector<lw::DrawFrame> kept; // списки, взятые посреди загрузки, - проверяются после неё
+    const auto cascade = [&]()
+    {
+        std::uint64_t mine = 0;
+        while (!stop.load(std::memory_order_acquire))
+        {
+            const unsigned n = now.load(std::memory_order_acquire);
+            lw::DrawFrame list;
+            ++asked;
+            if (lw::shadow_frame(n, everything, 1, list))
+            {
+                ++given;
+                lw::shadow_done(n, static_cast<std::uint32_t>(list.items.size()), 0);
+                if (++mine % 8 == 1)
+                {
+                    std::lock_guard<std::mutex> lock(kept_guard);
+                    if (kept.size() < 64)
+                        kept.push_back(std::move(list));
+                }
+            }
+            // список кадра, шага которого ещё не было, не отдаётся никогда
+            lw::DrawFrame early;
+            if (lw::shadow_frame(n + 1000000u, everything, 1, early))
+                ++early_given;
+        }
+    };
+    std::thread first(cascade), second(cascade);
+
+    unsigned frame = 0;
+    bool settled = false;
+    lw::DrawFrame f;
+    for (int k = 0; k < 4000 && !settled; ++k)
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+        now.store(frame, std::memory_order_release);
+        if (lw::draw_frame(frame, f))
+            lw::draw_done(frame, static_cast<std::uint32_t>(f.items.size()), 0);
+        settled = said("[LW] settled");
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    // ещё немного кадров уже загруженного мира - потоки берут списки и после загрузки
+    for (int k = 0; k < 20; ++k)
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+        now.store(frame, std::memory_order_release);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    stop.store(true, std::memory_order_release);
+    first.join();
+    second.join();
+    REQUIRE(settled);
+    CHECK(asked.load() > 0);
+    CHECK(given.load() > 0);
+    CHECK(early_given.load() == 0);
+    CHECK(g_card.outside == 0);
+    REQUIRE_FALSE(kept.empty());
+    // камера стояла на месте - ничего не выгружалось: всё, что называли списки посреди загрузки, лежит в буферах
+    std::uint64_t triangles = 0, bad = 0;
+    for (const lw::DrawFrame& list : kept)
+        bad += broken_items(list, triangles);
+    CHECK(bad == 0);
+
+    // шаг - один на номер кадра: движок зовёт кадр дважды (до задач каскадов и в начале рисования)
+    const int flushes = g_card.flushes;
+    lw::Camera cam;
+    cam.pos[1] = 6.f;
+    cam.frame = frame;
+    lw::frame(cam);
+    CHECK(g_card.flushes == flushes);
+    cam.frame = ++frame;
+    lw::frame(cam);
+    CHECK(g_card.flushes == flushes + 1);
+    lw::frame(cam);
+    lw::frame(cam);
+    CHECK(g_card.flushes == flushes + 1);
+    lw::DrawFrame list;
+    CHECK(lw::shadow_frame(frame, everything, 1, list));
+    CHECK_FALSE(lw::shadow_frame(frame + 1, everything, 1, list)); // шага этого кадра ещё не было
+
     lw::shutdown();
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);

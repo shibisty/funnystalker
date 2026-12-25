@@ -910,3 +910,54 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
     CHECK(plain.ground_stats().sharp == 0);
     CHECK(bare.details.empty());
 }
+
+TEST_CASE("library ground: the ground of another frustum (a shadow cascade) is listed without touching the camera's frame (mm14)")
+{
+    Files files;
+    files.mask(30, 30, { "Sand", "Clay", "Moss", "Ash" });
+    GroundSink sink;
+    lib::Manifest manifest;
+    manifest.bounds[2] = manifest.bounds[3] = 80.0;
+    lib::CellIndex index;
+    index.build(manifest);
+    lib::OwnerLimits limits;
+    limits.texture_side = 64;
+    limits.ground_texture_side = 16;
+    limits.ground_detail_side = 16;
+    lib::WorldOwner owner(index, lib::StreamMaterials(), sink, limits);
+    owner.set_ground("w", grid_of_test(), files.tiles(), manifest.bounds, layers_of_test());
+    lib::OwnerView view = view_at(40.0, 20.0, 40.0);
+    view.ground_range = 200.0;
+    const double origin[3] = { 0.0, 0.0, 0.0 };
+    CHECK(settle(owner, view, files.read) < 200);
+    // кадр камеры: пирамида вдоль +z
+    const double forward[3] = { 0.0, 0.0, 1.0 }, right[3] = { 1.0, 0.0, 0.0 }, up[3] = { 0.0, 1.0, 0.0 };
+    const std::array<double, 20> planes = lib::frustum_planes(forward, right, up, 0.5, 0.5, 500.0);
+    GroundFrame f;
+    f.stats = owner.frame(view.cam, planes.data(), 5, origin, f.commands, f.records, f.runs);
+    const lib::WorldOwner::GroundStats before = owner.ground_stats();
+    const std::size_t extra_before = owner.ground_draws().size();
+    CHECK(before.drawn < 64);
+
+    // другой отбор: без плоскостей - все плитки
+    GroundFrame all;
+    std::vector<lib::WorldOwner::GroundDraw> extra;
+    all.stats = owner.frame_for(view.cam, nullptr, 0, origin, all.commands, all.records, all.runs, extra);
+    CHECK(all.commands.size() == 64);
+    CHECK(extra.size() == 64);
+    CHECK(all.stats.triangles > f.stats.triangles);
+    CHECK(check_ground(sink, all, origin, 4.0) > 1000);
+    // и тот же, что у камеры, - те же команды
+    GroundFrame same;
+    same.stats = owner.frame_for(view.cam, planes.data(), 5, origin, same.commands, same.records, same.runs, extra);
+    REQUIRE(same.commands.size() == f.commands.size());
+    CHECK(std::memcmp(same.commands.data(), f.commands.data(), f.commands.size() * sizeof(lib::DrawCommand)) == 0);
+    CHECK(std::memcmp(same.records.data(), f.records.data(), f.records.size() * sizeof(lib::DrawRecord)) == 0);
+    CHECK(extra.size() == f.commands.size());
+    // кадр камеры остался как был
+    const lib::WorldOwner::GroundStats after = owner.ground_stats();
+    CHECK(after.drawn == before.drawn);
+    CHECK(after.triangles == before.triangles);
+    CHECK(after.sharp == before.sharp);
+    CHECK(owner.ground_draws().size() == extra_before);
+}
