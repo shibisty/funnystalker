@@ -162,14 +162,14 @@ bool lw_gpu_tex_array(int array, int format, unsigned width, unsigned height, un
     td.Height = height;
     td.ArraySize = layers;
     td.MipLevels = mips;
-    td.Format = format == 1 ? TEX_FORMAT_BC1_UNORM : TEX_FORMAT_BC3_UNORM;
+    td.Format = format == 1 ? TEX_FORMAT_BC1_UNORM : (format == 7 ? TEX_FORMAT_BC7_UNORM : TEX_FORMAT_BC3_UNORM); // mm10: BC7 - уровни файла как есть
     td.Usage = USAGE_DEFAULT;
     td.BindFlags = BIND_SHADER_RESOURCE;
     RefCntAutoPtr<ITexture> tex;
     dev->CreateTexture(td, nullptr, &tex);
     if (!tex)
     {
-        Msg("! [LW] gpu: texture array %d (%s %ux%u, %u levels, %u layers) was not made", array, format == 1 ? "BC1" : "BC3", width, height, mips, layers);
+        Msg("! [LW] gpu: texture array %d (BC%d %ux%u, %u levels, %u layers) was not made", array, format, width, height, mips, layers);
         return false;
     }
     if (g_lw_tex.size() <= static_cast<std::size_t>(array))

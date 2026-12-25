@@ -540,7 +540,9 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
     }
     CHECK(textured > 0);
     CHECK(cut > 0);
-    CHECK(textured < f.items.size()); // у части материалов текстуры нет: цвет по виду материала
+    CHECK(textured < f.items.size());      // у части материалов текстуры нет: цвет по виду материала
+    for (const lw::DrawItem& it : f.items) // mm10: вырезаемое рисуется только со своей текстурой
+        CHECK((it.alpha == 0.f || it.array >= 0));
     std::size_t from = g_lines.size();
     lw::command("stat", "");
     CHECK(said("textures side 8: 4 in 2 arrays", from));
@@ -556,7 +558,10 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
     CHECK(g_card.arrays.empty());
     REQUIRE(lw::draw_frame(frame, f));
     for (const lw::DrawItem& it : f.items)
+    {
         CHECK(it.array < 0);
+        CHECK(it.alpha == 0.f); // и вырезаемого без текстур в кадре нет
+    }
     from = g_lines.size();
     lw::command("stat", "");
     CHECK(said("textures side 0: 0 in 0 arrays", from));

@@ -12,6 +12,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   проект        файл .smm, папка проекта или moviedata_<id>; без него - переменная XR_LW_PROJECT
   -world имя    мир библиотеки, если их несколько (по умолчанию первый)
   -at x y z     точка мира библиотеки, из которой смотрит камера (по умолчанию 6350 12 3556)
+  -lift м       поднять мир библиотеки над уровнем игры на столько метров (камера движка выше на столько же, вид на мир
+                тот же): проверить, что на снимке от уровня игры (его вода, земля), а что от мира
   -range м      дальность (160)
   -secs с       сколько ждать после открытия (25)
   -threads n    рабочих потоков чтения (по умолчанию решает движок: половина логических ядер, от 2 до 8)
@@ -57,7 +59,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 6000000, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "lift": 0.0, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -81,7 +83,7 @@ def parse(argv):
                 o["at"] = tuple(float(v) for v in take(3))
             except ValueError:
                 raise Usage("-at x y z: нужны три числа")
-        elif a in ("-range", "-secs", "-accept"):
+        elif a in ("-range", "-secs", "-accept", "-lift"):
             try:
                 o[a[1:]] = float(take()[0])
             except ValueError:
@@ -106,14 +108,15 @@ def parse(argv):
 
 def bench_text(o):
     """скрипт стенда xrFrame (tools/bench/README.md): камера, команды lw_*, ожидание, отчёт"""
+    camera = (CAMERA[0], CAMERA[1] + o["lift"], CAMERA[2])   # -lift: мир и камера выше над уровнем игры
     if o["baseline"]:
         return "\n".join(["# написан tools/bench/stand_lw.py (-baseline): прогон без мира библиотеки",
-                          "cam %g,%g,%g hpb 0,-10,0" % CAMERA, "warm 30", "wait %g" % o["secs"], "quit"]) + "\n"
-    anchor = tuple(o["at"][k] - CAMERA[k] for k in range(3))
+                          "cam %g,%g,%g hpb 0,-10,0" % camera, "warm 30", "wait %g" % o["secs"], "quit"]) + "\n"
+    anchor = tuple(o["at"][k] - camera[k] for k in range(3))
     world = ' "" %s' % o["world"] if o["world"] else ""
     shot = (lambda k: ["shot %s" % SHOT % k]) if not o["noshot"] else (lambda k: [])
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
-             "cam %g,%g,%g hpb 0,-10,0" % CAMERA,
+             "cam %g,%g,%g hpb 0,-10,0" % camera,
              "warm 30"] + shot(0) + [
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
@@ -128,7 +131,7 @@ def bench_text(o):
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
              "wait %g" % o["secs"],
              "cmd lw_stat"] + shot(1) + ([
-             "cam %g,%g,%g hpb 0,-40,0" % (CAMERA[0], CAMERA[1] + 90.0, CAMERA[2]),     # тот же участок сверху
+             "cam %g,%g,%g hpb 0,-40,0" % (camera[0], camera[1] + 90.0, camera[2]),     # тот же участок сверху
              "wait 8",
              "cmd lw_stat"] + shot(2) if not o["noshot"] else []) + [
              "cmd lw_close",
@@ -286,6 +289,8 @@ def main(argv):
         out.append("проект: %s" % project)
         out.append("камера в мире библиотеки: %g %g %g, дальность %g м, потоков %s, бюджет %d" % (
             o["at"] + (o["range"], o["threads"] or "сколько решит движок", o["budget"])))
+        if o["lift"]:
+            out.append("мир поднят над уровнем игры на %g м (ключ -lift)" % o["lift"])
     out.append("запуск: %s" % " ".join('"%s"' % c if " " in c else c for c in cmd))
     started = time.time()
     try:

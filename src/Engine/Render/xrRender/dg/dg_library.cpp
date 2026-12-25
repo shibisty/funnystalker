@@ -281,7 +281,7 @@ void stat_line(State& s, const char* why)
 }
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
-// двустороннее и вырезаемое рисуется без отбрасывания граней.
+// двустороннее и вырезаемое рисуется без отбрасывания граней; вырезаемое ждёт свою текстуру (mm10).
 void build_items(State& s)
 {
     s.items.clear();
@@ -299,6 +299,11 @@ void build_items(State& s)
             if (!c.count || !c.instances || r.tint < 0.f)
                 continue;
             if (run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER)
+            {
+                ++s.skipped;
+                continue;
+            }
+            if (r.alpha > 0.f && run.texture_array < 0) // mm10: вырезаемое без своей текстуры - сплошная плоскость; не рисуем
             {
                 ++s.skipped;
                 continue;

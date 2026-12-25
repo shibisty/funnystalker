@@ -284,6 +284,108 @@ TEST_CASE("library texture: a file becomes a picture no bigger than asked, with 
     CHECK_FALSE(error.empty());
 }
 
+TEST_CASE("library texture: a file that has the wanted levels itself gives them as they are, block for block (mm10)")
+{
+    lib::TextureImage im;
+    std::string error;
+    // 32, 16, 8, 4 - полная цепочка: декомпилятор пишет все уровни игры ниже предела набора
+    const std::vector<std::uint8_t> l32 = blocks_of(lib::TEX_BC1, picture(32, 32, false), 32, 32), l16 = blocks_of(lib::TEX_BC1, picture(16, 16, false), 16, 16),
+                                    l8 = blocks_of(lib::TEX_BC1, picture(8, 8, false), 8, 8), l4 = blocks_of(lib::TEX_BC1, picture(4, 4, false), 4, 4);
+    std::vector<std::uint8_t> chain = l32;
+    chain.insert(chain.end(), l16.begin(), l16.end());
+    chain.insert(chain.end(), l8.begin(), l8.end());
+    chain.insert(chain.end(), l4.begin(), l4.end());
+    std::vector<std::uint8_t> f = dds(lib::TEX_BC1, 32, 32, 4, chain);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 16, im, error));
+    CHECK(im.format == lib::TEX_BC1);
+    CHECK(im.width == 16);
+    REQUIRE(im.mips.size() == 3);
+    CHECK(im.mips[0] == l16); // те же байты
+    CHECK(im.mips[1] == l8);
+    CHECK(im.mips[2] == l4);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 4096, im, error)); // просят больше, чем есть: вся цепочка файла
+    CHECK(im.width == 32);
+    REQUIRE(im.mips.size() == 4);
+    CHECK(im.mips[0] == l32);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 4, im, error)); // один блок - тоже как есть
+    CHECK(im.width == 4);
+    REQUIRE(im.mips.size() == 1);
+    CHECK(im.mips[0] == l4);
+
+    // BC7 остаётся BC7 (массивы видеокарты бывают и такими): блоки не раскрываются
+    std::vector<std::uint8_t> seven(td::bc7_blocks, td::bc7_blocks + 4 * 16);
+    seven.insert(seven.end(), td::bc7_blocks + 4 * 16, td::bc7_blocks + 5 * 16);
+    f = dds(lib::TEX_BC7, 8, 8, 2, seven);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 512, im, error));
+    CHECK(im.format == lib::TEX_BC7);
+    CHECK(im.alpha);
+    REQUIRE(im.mips.size() == 2);
+    CHECK(im.mips[0].size() == 64);
+    CHECK(std::memcmp(im.mips[1].data(), td::bc7_blocks + 4 * 16, 16) == 0);
+
+    // цепочка в файле коротка (нет уровня 4 x 4) - картинка делается здесь, со всеми уровнями
+    std::vector<std::uint8_t> cut = l32;
+    cut.insert(cut.end(), l16.begin(), l16.end());
+    cut.insert(cut.end(), l8.begin(), l8.end());
+    f = dds(lib::TEX_BC1, 32, 32, 3, cut);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 16, im, error));
+    CHECK(im.width == 16);
+    CHECK(im.mips.size() == 3);
+    CHECK(im.mips[2].size() == lib::bc_bytes(lib::TEX_BC1, 4, 4));
+}
+
+TEST_CASE("library texture: what is cut out by alpha does not thin out on smaller levels (mm10)")
+{
+    // «листва»: непрозрачна каждая четвёртая точка по обеим осям - покрытие 1/16; усреднение 2 x 2 даёт альфу 64 там,
+    // где точка была, - ниже порога 90, и без выравнивания на втором уровне не осталось бы ничего
+    const std::uint32_t side = 64;
+    std::vector<lib::Rgba> px(static_cast<std::size_t>(side) * side);
+    for (std::uint32_t y = 0; y < side; ++y)
+        for (std::uint32_t x = 0; x < side; ++x)
+            px[static_cast<std::size_t>(y) * side + x] = lib::Rgba{ 40, 160, 30, static_cast<std::uint8_t>(x % 4 == 1 && y % 4 == 2 ? 255 : 0) };
+    CHECK(lib::alpha_coverage(px, 90, 1.0) == doctest::Approx(1.0 / 16.0));
+    std::vector<lib::Rgba> half;
+    lib::halve(px, side, side, half);
+    CHECK(lib::alpha_coverage(half, 90, 1.0) == 0.0); // вот оно
+    lib::keep_coverage(half, 90, 1.0 / 16.0);
+    CHECK(lib::alpha_coverage(half, 90, 1.0) >= 1.0 / 16.0);
+    CHECK(lib::alpha_coverage(half, 90, 1.0) <= 0.26); // точек с альфой на уровне - четверть: больше стать не может
+
+    // пёстрая альфа: усреднение собирает её к середине и покрытие растёт - выравнивание возвращает его к исходному
+    for (std::uint32_t y = 0; y < side; ++y)
+        for (std::uint32_t x = 0; x < side; ++x)
+            px[static_cast<std::size_t>(y) * side + x].a = static_cast<std::uint8_t>((x * x * 31 + y * y * 17 + x * y * 7 + x * 5) % 256);
+    const double want = lib::alpha_coverage(px, 90, 1.0);
+    lib::halve(px, side, side, half);
+    lib::keep_coverage(half, 90, want);
+    CHECK(lib::alpha_coverage(half, 90, 1.0) >= want);
+    CHECK(lib::alpha_coverage(half, 90, 1.0) < want + 0.05);
+
+    // весь путь: у каждого уровня готовой картинки покрытие не меньше, чем у первого (с запасом на сжатие альфы)
+    for (std::uint32_t y = 0; y < side; ++y)
+        for (std::uint32_t x = 0; x < side; ++x)
+            px[static_cast<std::size_t>(y) * side + x].a = static_cast<std::uint8_t>(x % 4 == 1 && y % 4 == 2 ? 255 : 0);
+    const std::vector<std::uint8_t> f = dds(lib::TEX_BC3, side, side, 1, blocks_of(lib::TEX_BC3, px, side, side));
+    lib::TextureImage im;
+    std::string error;
+    REQUIRE(lib::make_texture(f.data(), f.size(), side, im, error));
+    REQUIRE(im.format == lib::TEX_BC3);
+    REQUIRE(im.mips.size() == 5);
+    std::vector<lib::Rgba> level;
+    std::uint32_t w = 0, h = 0;
+    for (std::size_t m = 0; m < im.mips.size(); ++m)
+    {
+        lib::decode_reduced(im.format, im.mips[m].data(), side >> m, side >> m, 1, level, w, h);
+        CHECK(lib::alpha_coverage(level, 90, 1.0) >= 0.05);
+    }
+    // без альфы вырезать нечего: BC1, как было
+    for (lib::Rgba& p : px)
+        p.a = 255;
+    const std::vector<std::uint8_t> g = dds(lib::TEX_BC1, side, side, 1, blocks_of(lib::TEX_BC1, px, side, side));
+    REQUIRE(lib::make_texture(g.data(), g.size(), side, im, error));
+    CHECK(im.format == lib::TEX_BC1);
+}
+
 TEST_CASE("library texture: layers of arrays are handed out by format and size, within the memory allowed (mm9)")
 {
     const auto image = [](int format, std::uint32_t side)

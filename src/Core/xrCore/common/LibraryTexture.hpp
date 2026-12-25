@@ -3,14 +3,16 @@
 //
 // Декомпилятор кладёт текстуры как есть: DDS со сжатием блоками (DXT1, DXT5, BC7), размером до предела набора (до
 // 4096) и часто с одним уровнем. Рендеру нужна картинка не больше заданной стороны, с полной цепочкой уровней и в
-// одном из двух форматов, чтобы текстуры одного размера лежали слоями одного массива. make_texture делает это на
+// одном из немногих форматов, чтобы текстуры одного размера лежали слоями одного массива. make_texture делает это на
 // процессоре, в потоке чтения: блоки исходного уровня раскрываются сразу в уменьшенном виде (при уменьшении в 8 раз
 // и больше читается не каждый блок), уровни строятся усреднением 2 x 2 (цвет - с весом по альфе), результат сжимается
-// в BC1 (без альфы) или BC3. TextureArrays раздаёт слои массивов.
+// в BC1 (без альфы) или BC3. Файл, в котором нужные уровни уже есть (mm10: их пишет декомпилятор), идёт без всего
+// этого - блоками как есть. TextureArrays раздаёт слои массивов.
 //
 // Только стандартная библиотека. Таблицы BC7 сняты с эталонного декодера пробными блоками; декодеры сверены с ним
 // на случайных блоках всех режимов; в тесте движка - готовые образцы (library_texture_test_data.h).
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -803,7 +805,7 @@ inline void encode_alpha(const Rgba px[16], std::uint8_t* out)
 // ---------------------------------------------------------------------------------------------- картинка рендеру
 struct TextureImage
 {
-    int format = TEX_NONE; // TEX_BC1 или TEX_BC3
+    int format = TEX_NONE; // TEX_BC1 или TEX_BC3; TEX_BC7 - когда уровни взяты из файла как есть
     std::uint32_t width = 0, height = 0;
     bool alpha = false;
     std::vector<std::vector<std::uint8_t>> mips; // блоки уровней, от большого к малому
@@ -946,15 +948,62 @@ inline void pad4(std::vector<Rgba>& px, std::uint32_t& w, std::uint32_t& h)
     std::vector<Rgba> out(static_cast<std::size_t>(nw) * nh);
     for (std::uint32_t y = 0; y < nh; ++y)
         for (std::uint32_t x = 0; x < nw; ++x)
-            out[static_cast<std::size_t>(y) * nw + x] = px[static_cast<std::size_t>(std::min(y, h - 1)) * w + (std::min)(x, w - 1)];
+            out[static_cast<std::size_t>(y) * nw + x] = px[static_cast<std::size_t>((std::min)(y, h - 1)) * w + (std::min)(x, w - 1)];
     px.swap(out);
     w = nw;
     h = nh;
 }
 
-// Файл текстуры -> картинка рендеру: не больше side по большей стороне, полная цепочка уровней (пока обе стороны
-// делятся и остаются кратны 4), BC1 без альфы или BC3 с ней. false - файл не подходит (error говорит чем).
-inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32_t side, TextureImage& out, std::string& error)
+// Доля точек уровня, которые проходят вырезание по альфе с порогом ref, если альфу умножить на scale.
+inline double alpha_coverage(const std::vector<Rgba>& px, std::uint32_t ref, double scale)
+{
+    if (px.empty())
+        return 0.0;
+    std::size_t n = 0;
+    for (const Rgba& p : px)
+        n += static_cast<double>(p.a) * scale >= static_cast<double>(ref) ? 1u : 0u;
+    return static_cast<double>(n) / static_cast<double>(px.size());
+}
+
+// Мелкие уровни вырезаемой текстуры меняют густоту: альфа усредняется и уходит под порог (листва издали - голые
+// ветки) или, наоборот, вся оказывается над ним (сплошные пятна). Альфа уровня умножается на наименьшее число
+// (от 1/16 до 16), при котором вырезание оставляет не меньше точек, чем на уровне 0.
+inline void keep_coverage(std::vector<Rgba>& px, std::uint32_t ref, double want)
+{
+    if (want <= 0.0)
+        return;
+    double lo = 1.0 / 16.0, hi = 16.0;
+    if (alpha_coverage(px, ref, hi) >= want) // иначе и наибольшего мало (у уровня почти нет альфы) - сколько можем
+        for (int k = 0; k < 16; ++k)
+        {
+            const double mid = std::sqrt(lo * hi);
+            (alpha_coverage(px, ref, mid) >= want ? hi : lo) = mid;
+        }
+    for (Rgba& p : px)
+        p.a = static_cast<std::uint8_t>((std::min)(255.0, static_cast<double>(p.a) * hi + 0.5));
+}
+
+// Сколько уровней у картинки w x h: пока обе стороны делятся пополам и остаются кратны 4.
+inline std::uint32_t chain_levels(std::uint32_t w, std::uint32_t h)
+{
+    std::uint32_t n = 1;
+    while (w >= 8 && h >= 8 && (w / 2) % 4 == 0 && (h / 2) % 4 == 0)
+    {
+        w /= 2;
+        h /= 2;
+        ++n;
+    }
+    return n;
+}
+
+// Файл текстуры -> картинка рендеру: не больше side по большей стороне, с полной цепочкой уровней (chain_levels).
+//
+// Если в файле есть свои уровни от нужного размера до конца цепочки - они берутся как есть, блоками (формат файла,
+// BC7 в том числе): ни раскрытия, ни сжатия. Иначе (у файла один уровень или цепочка коротка) картинка делается
+// здесь: уровень файла раскрывается сразу уменьшенным, уровни строятся усреднением, альфа мелких уровней
+// выравнивается по покрытию при пороге alpha_ref (keep_coverage), результат - BC1 без альфы или BC3 с ней.
+// false - файл не подходит (error говорит чем).
+inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32_t side, TextureImage& out, std::string& error, std::uint32_t alpha_ref = 90)
 {
     out = TextureImage();
     DdsInfo dds;
@@ -964,6 +1013,35 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
         return false;
     }
     side = (std::max)(4u, side);
+    // свои уровни файла: первый, который не больше side, и все за ним до конца цепочки
+    {
+        std::uint32_t first = 0;
+        std::size_t from = dds.data;
+        while (first < dds.mips && (std::max)(dds.width >> first, dds.height >> first) > side)
+        {
+            from += bc_bytes(dds.format, (std::max)(1u, dds.width >> first), (std::max)(1u, dds.height >> first));
+            ++first;
+        }
+        if (first < dds.mips)
+        {
+            const std::uint32_t w0 = dds.width >> first, h0 = dds.height >> first;
+            const std::uint32_t need = chain_levels(w0, h0);
+            if (w0 >= 4 && h0 >= 4 && w0 % 4 == 0 && h0 % 4 == 0 && first + need <= dds.mips)
+            {
+                out.format = dds.format;
+                out.width = w0;
+                out.height = h0;
+                out.alpha = dds.format != TEX_BC1; // не раскрывали - считаем, что есть
+                for (std::uint32_t k = 0; k < need; ++k)
+                {
+                    const std::size_t bytes = bc_bytes(dds.format, w0 >> k, h0 >> k);
+                    out.mips.emplace_back(file + from, file + from + bytes);
+                    from += bytes;
+                }
+                return true;
+            }
+        }
+    }
     std::uint32_t m = 0; // самый мелкий уровень файла, который ещё не меньше нужного
     std::size_t at = dds.data;
     while (m + 1 < dds.mips && (std::max)(dds.width >> (m + 1), dds.height >> (m + 1)) >= side)
@@ -973,9 +1051,9 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
     }
     const std::uint32_t sw = (std::max)(1u, dds.width >> m), sh = (std::max)(1u, dds.height >> m);
     std::uint32_t reduce = 1;
-    while (std::max(sw, sh) / reduce > side)
+    while ((std::max)(sw, sh) / reduce > side)
         reduce *= 2;
-    std::vector<Rgba> px, next;
+    std::vector<Rgba> px, next, scaled;
     std::uint32_t w = 0, h = 0;
     decode_reduced(dds.format, file + at, sw, sh, reduce, px, w, h);
     pad4(px, w, h);
@@ -988,10 +1066,18 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
     out.format = out.alpha ? TEX_BC3 : TEX_BC1;
     out.width = w;
     out.height = h;
+    const double covered = out.alpha ? alpha_coverage(px, alpha_ref, 1.0) : 0.0;
     for (;;)
     {
         out.mips.emplace_back();
-        encode_level(out.format, px, w, h, out.mips.back());
+        if (out.alpha && out.mips.size() > 1 && covered > 0.0 && covered < 1.0)
+        {
+            scaled = px;
+            keep_coverage(scaled, alpha_ref, covered);
+            encode_level(out.format, scaled, w, h, out.mips.back());
+        }
+        else
+            encode_level(out.format, px, w, h, out.mips.back());
         if (w < 8 || h < 8 || (w / 2) % 4 || (h / 2) % 4)
             break;
         halve(px, w, h, next);

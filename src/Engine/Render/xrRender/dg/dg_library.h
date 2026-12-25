@@ -58,7 +58,7 @@ struct Gpu
 {
     bool (*resize)(int pool, std::uint32_t units) = nullptr;
     void (*write)(int pool, std::uint32_t at, const void* data, std::uint32_t count) = nullptr;
-    // Текстуры (mm9): массив слоёв одного формата (1 - BC1, 3 - BC3) и размера - завести; уровень слоя - записать.
+    // Текстуры (mm9): массив слоёв одного формата (1 - BC1, 3 - BC3, 7 - BC7) и размера - завести; уровень слоя - записать.
     // Номера массивов идут подряд с нуля и живут до release.
     bool (*tex_array)(int array, int format, std::uint32_t width, std::uint32_t height, std::uint32_t mips, std::uint32_t layers) = nullptr;
     void (*tex_write)(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data,
