@@ -201,6 +201,12 @@ struct State
     double anchor[3] = { 0.0, 0.0, 0.0 };  // точка мира библиотеки в начале координат мира движка
     std::uint64_t budget = 6000000;        // треугольников в кадре
     float gblend = 12.f, grelief = 1.f; // mm18: смешивание слоёв земли по высоте и сила их нормалей
+    // mm21: материалы. materials - снимок таблицы потока данных с учётом команды mat; списки кадра и теней берут его, не копируя
+    bool mat = true;
+    float relief = 1.f;
+    bool mat_stale = true; // команда mat или другой мир: снимок сделать заново
+    std::uint64_t mat_made = 0;
+    std::shared_ptr<const std::vector<MaterialRow>> materials;
     unsigned log_every = 0;
     unsigned queue = 32; // заданий «в работе» на рабочий поток (модели и уровни)
     unsigned frame = 0;
@@ -247,7 +253,7 @@ struct State
         std::uint64_t sum = 0;       // сумма того, из чего собрана: отбор повторился и дал то же - видеокарту не трогать
         // из чего собрана: сменилось - собирается заново
         std::int64_t selects = -1;
-        std::uint64_t rt_builds = 0, rt_drops = 0, tex_put = 0;
+        std::uint64_t rt_builds = 0, rt_drops = 0, tex_put = 0, mat_made = 0;
         int cull = 0;
         double anchor[3] = { 0.0, 0.0, 0.0 };
         // последняя сборка
@@ -532,7 +538,7 @@ void scene_step(State& s)
     const std::int64_t selects = s.world.stats().selects;
     const bool gone = c.rt_drops != k.rt_drops; // структура какой-то сетки отпущена: прежняя сцена на неё ссылается
     const bool other = gone || c.rt_builds != k.rt_builds || !c.built; // структуры не те, что были
-    const bool changed = gone || c.selects != selects || c.rt_builds != k.rt_builds || c.tex_put != k.tex_put || c.cull != s.cull ||
+    const bool changed = gone || c.selects != selects || c.rt_builds != k.rt_builds || c.tex_put != k.tex_put || c.mat_made != s.mat_made || c.cull != s.cull ||
         c.anchor[0] != s.anchor[0] || c.anchor[1] != s.anchor[1] || c.anchor[2] != s.anchor[2];
     if (!changed)
         return;
@@ -614,6 +620,11 @@ void scene_step(State& s)
             row->layer = r.layer;
             row->alpha = r.alpha;
             row->tint = r.tint;
+            row->normal_array = static_cast<int>(r.normal[0]); // mm21
+            row->normal_layer = r.normal[1];
+            row->mask_array = static_cast<int>(r.mask[0]);
+            row->mask_layer = r.mask[1];
+            row->ground = static_cast<std::uint32_t>(r.material); // у земли ниже - её запись
             row->flags = (run.pass != lib::PASS_SOLID || s.cull == 2) ? static_cast<std::uint32_t>(RT_ROW_TWO_SIDED) : 0u;
             // что из этого видно в G-буфере - то же правило, что у items_of
             const bool blend = run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER;
@@ -700,6 +711,7 @@ void scene_step(State& s)
     c.rt_builds = k.rt_builds;
     c.rt_drops = k.rt_drops;
     c.tex_put = k.tex_put;
+    c.mat_made = s.mat_made;
     c.cull = s.cull;
     for (int a = 0; a < 3; ++a)
         c.anchor[a] = s.anchor[a];
@@ -730,6 +742,7 @@ void scene_step(State& s)
     mix(c.list.data(), c.list.size() * sizeof(RtGroup));
     mix(c.table.data(), c.table.size() * sizeof(RtRow));
     mix(c.grounds.data(), c.grounds.size() * sizeof(RtGround));
+    mix(s.materials->data(), s.materials->size() * sizeof(MaterialRow));
     const auto took = [&]
     {
         c.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
@@ -761,6 +774,8 @@ void scene_step(State& s)
     scene.group_count = static_cast<std::uint32_t>(c.list.size());
     scene.row_count = static_cast<std::uint32_t>(c.table.size());
     scene.ground_count = static_cast<std::uint32_t>(c.grounds.size());
+    scene.materials = s.materials->data();
+    scene.material_count = static_cast<std::uint32_t>(s.materials->size());
     scene.instances = total;
     scene.ground_blend = s.gblend;
     scene.ground_relief = s.grelief;
@@ -820,6 +835,15 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(s.sink.arrays.budget >> 20), static_cast<unsigned long long>(s.sink.tex_put),
         static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
         s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
+    // mm21: материалы
+    std::size_t reliefs = 0, masks = 0;
+    for (const DrawItem& it : s.items)
+    {
+        reliefs += it.normal_array >= 0 ? 1u : 0u;
+        masks += it.mask_array >= 0 ? 1u : 0u;
+    }
+    say("* [LW] %s: materials %d, relief %.2f: %zu in the table; calls with a relief map %zu, with a mask %zu", why, s.mat ? 1 : 0,
+        static_cast<double>(s.relief), s.materials ? s.materials->size() : std::size_t(0), reliefs, masks);
     // mm14: тени
     say("* [LW] %s: shadow %d: in frame %u - %u lists, %u calls, %llu triangles", why, s.shadows ? 1 : 0, s.shadow_frame, s.shadow_lists, s.shadow_draws,
         static_cast<unsigned long long>(s.shadow_triangles));
@@ -898,6 +922,11 @@ void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<l
             it.alpha = r.alpha;
             it.lod = r.lod;
             it.two_sided = run.pass != lib::PASS_SOLID;
+            it.normal_array = static_cast<int>(r.normal[0]); // mm21
+            it.normal_layer = r.normal[1];
+            it.mask_array = static_cast<int>(r.mask[0]);
+            it.mask_layer = r.mask[1];
+            it.material = static_cast<std::uint32_t>(r.material);
             if (k >= ground_first && k - ground_first < ground.size() && ground[k - ground_first].command == k)
             {
                 const lib::WorldOwner::GroundDraw& g = ground[k - ground_first];
@@ -922,6 +951,36 @@ void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<l
         }
 }
 
+// mm21: снимок чисел материалов потока данных. Таблица только растёт, поэтому прежний снимок годится, пока её длина та же.
+// lw_mat 0 - цвет, его повтор и множитель остаются, остальное - как у материала без карт.
+void sync_materials(State& s)
+{
+    const std::vector<lib::MaterialNumbers>& table = s.world.owner().stream().material_table();
+    if (s.materials && !s.mat_stale && s.materials->size() == table.size())
+        return;
+    auto fresh = std::make_shared<std::vector<MaterialRow>>(table.size());
+    static_assert(sizeof(MaterialRow) == sizeof(lib::MaterialNumbers), "the same twenty numbers");
+    for (std::size_t k = 0; k < table.size(); ++k)
+    {
+        const lib::MaterialNumbers& from = table[k];
+        MaterialRow& to = (*fresh)[k];
+        if (s.mat)
+        {
+            std::memcpy(to.v, &from, sizeof(to.v));
+            to.v[7] *= s.relief;
+            // изнанка: 1 - нормаль наоборот; 2 - лист: отражается в его плоскости, так что нормаль травы, поднятая вверх,
+            // остаётся (свет листвы - lmodel.h - ждёт нормаль со стороны глаза)
+            to.v[18] = static_cast<int>(from.shade) == lib::SHADE_LEAF ? 2.f : 1.f;
+            to.v[19] = 0.f;
+        }
+        else
+            std::memcpy(to.v, &from, 7 * sizeof(float)); // повторы и множитель цвета
+    }
+    s.materials = std::move(fresh);
+    s.mat_stale = false;
+    ++s.mat_made;
+}
+
 void build_items(State& s)
 {
     s.items.clear();
@@ -935,6 +994,8 @@ void close_world(State& s)
 {
     s.world.close();
     s.items.clear();
+    s.materials.reset(); // mm21
+    s.mat_stale = true;
     scene_drop(s); // mm19
     s.scene = State::Scene();
     if (s.sink.gpu && s.sink.gpu->release)
@@ -1093,6 +1154,16 @@ void command(const char* name, const char* args)
             s.shadows = v[0] != 0.0;
         say("* [LW] shadow: %d - the world %s drawn into the sun's shadow maps", s.shadows ? 1 : 0, s.shadows ? "is" : "is not");
     }
+    else if (what == "mat") // mm21
+    {
+        if (one)
+            s.mat = v[0] != 0.0;
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 0.0 && v[1] <= 4.0)
+            s.relief = static_cast<float>(v[1]);
+        s.mat_stale = true;
+        say("* [LW] mat: %d - %s, relief %.2f", s.mat ? 1 : 0, s.mat ? "relief maps, gloss, metal and occlusion of the materials" : "colour only",
+            static_cast<double>(s.relief));
+    }
     else if (what == "rt")
     {
         if (one)
@@ -1117,8 +1188,9 @@ void command(const char* name, const char* args)
     }
     else if (what == "rt_view") // mm19
     {
-        static const char* const names[5] = { "the frame as it is", "colour", "normals", "depth", "difference from the G-buffer" };
-        if (one && v[0] >= 0.0 && v[0] <= 4.0)
+        static const char* const names[6] = { "the frame as it is", "colour", "normals", "depth", "difference from the G-buffer",
+            "roughness, metal and occlusion" };
+        if (one && v[0] >= 0.0 && v[0] <= 5.0)
             s.rt_view = static_cast<int>(v[0]);
         s.rt = s.rt || s.rt_view > 0;
         say("* [LW] rt_view: %d - %s%s", s.rt_view, names[s.rt_view], s.rt_view ? " by rays" : "");
@@ -1241,6 +1313,7 @@ void frame(const Camera& camera)
     // начало координат кадра - начало координат мира движка: записи команд несут места в его координатах
     s.world.step(s.view, planes.data(), 5, s.anchor);
     s.frame = camera.frame;
+    sync_materials(s); // mm21
     build_items(s);
     rt_step(s); // mm16: структуры ускорения сеток, пришедших в буферы
     if (s.sink.gpu && s.sink.gpu->flush && !s.sink.gpu_failed)
@@ -1288,6 +1361,7 @@ bool draw_frame(unsigned frame, DrawFrame& out)
     if (!g_state || !g_state->world.is_open() || g_state->frame != frame || g_state->items.empty())
         return false;
     out.items = g_state->items;
+    out.materials = g_state->materials;
     out.cull = g_state->cull;
     out.ground_blend = g_state->gblend;
     out.ground_relief = g_state->grelief;
@@ -1343,6 +1417,7 @@ bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, Dra
     s.world.frame_for(s.anchor, pl.data(), plane_count, s.anchor, commands, records, runs, ground);
     std::uint64_t skipped = 0;
     items_of(commands, records, runs, ground, true, out.items, skipped);
+    out.materials = s.materials;
     out.cull = s.cull;
     out.ground_blend = s.gblend;
     out.ground_relief = s.grelief;

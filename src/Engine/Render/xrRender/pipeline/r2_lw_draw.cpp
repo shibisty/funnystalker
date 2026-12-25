@@ -183,6 +183,8 @@ VertexElement lw_decl[] = {
 
 constexpr u32 kLwTexSlot = 7; // регистр lw_tex в lw_static.ps и lw_ground.ps
 constexpr u32 kLwDetSlot = 9; // регистр lw_det в lw_ground.ps (mm13)
+constexpr u32 kLwRelSlot = 10; // mm21: регистр lw_rel в lw_static.ps - карты нормалей
+constexpr u32 kLwMskSlot = 11; // mm21: и lw_msk - маски (шероховатость, металл или высота, затенение)
 
 ref_shader g_lw_sh;
 ref_shader g_lw_gsh;      // mm13: шейдер земли
@@ -223,6 +225,16 @@ void lw_geom_sync()
 }
 
 lw::DrawFrame g_lw_list;
+
+// mm21: числа материала - константы lw_m0..lw_m4 (lw::MaterialRow); шейдер берёт из них, что ему нужно.
+void lw_set_material(CBackend& cmd_list, const lw::DrawFrame& list, u32 material)
+{
+    static const shared_str names[5] = { "lw_m0", "lw_m1", "lw_m2", "lw_m3", "lw_m4" };
+    static const lw::MaterialRow none;
+    const lw::MaterialRow& row = list.materials && material < list.materials->size() ? (*list.materials)[material] : none;
+    for (int k = 0; k < 5; ++k)
+        cmd_list.set_c(names[k], Fvector4{ row.v[k * 4], row.v[k * 4 + 1], row.v[k * 4 + 2], row.v[k * 4 + 3] });
+}
 
 bool lw_gpu_resize_cb(int pool, std::uint32_t units)
 {
@@ -471,7 +483,7 @@ void lw_draw(CBackend& cmd_list)
         }
     }
     const bool ground_ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
-    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat");
+    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat"), s_lw_map("lw_map");
     static const shared_str s_lw_gnd0("lw_gnd0"), s_lw_gnd1("lw_gnd1"), s_lw_gnd2("lw_gnd2"), s_lw_gnd3("lw_gnd3"), s_lw_gnd4("lw_gnd4"), s_lw_gnd5("lw_gnd5");
     cmd_list.set_xform_world(Fidentity);
     // матрицы расстановок - вершинному шейдеру в t8 (как буферы травы у RenderIndirectDG)
@@ -485,6 +497,9 @@ void lw_draw(CBackend& cmd_list)
     // массивам, так что смен немного. Нет массива - заглушка и цвет по виду материала (слой < 0).
     int array = -2, detail = -2, element = -1; // element: 0 - lw_static, 1 - lw_ground (mm13)
     bool textured = false, layered = false;
+    int relief = -2, mask = -2; // mm21: массивы карт материала и строка его чисел
+    bool relieved = false, masked = false;
+    u32 material = u32(-1);
     for (const lw::DrawItem& it : g_lw_list.items)
     {
         const int want_element = (it.ground && ground_ok) ? 1 : 0;
@@ -496,7 +511,8 @@ void lw_draw(CBackend& cmd_list)
             bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
             element = want_element;
             cull = u32(-1);
-            array = detail = -2;
+            array = detail = relief = mask = -2;
+            material = u32(-1);
         }
         const u32 want = it.two_sided ? CULL_NONE : one_sided;
         if (want != cull)
@@ -527,6 +543,25 @@ void lw_draw(CBackend& cmd_list)
             cmd_list.set_c(s_lw_gnd4, Fvector4{ it.gworld[0], it.gworld[1], 0.f, 0.f });
             cmd_list.set_c(s_lw_gnd5, Fvector4{ it.gnormals[0], it.gnormals[1], it.gnormals[2], it.gnormals[3] }); // mm18
         }
+        else // mm21: карты и числа материала
+        {
+            if (it.normal_array != relief)
+            {
+                relief = it.normal_array;
+                cmd_list.SRVSManager.SetPSResource(kLwRelSlot, dg::lw_gpu_texture(relief, relieved));
+            }
+            if (it.mask_array != mask)
+            {
+                mask = it.mask_array;
+                cmd_list.SRVSManager.SetPSResource(kLwMskSlot, dg::lw_gpu_texture(mask, masked));
+            }
+            if (it.material != material)
+            {
+                material = it.material;
+                lw_set_material(cmd_list, g_lw_list, material);
+            }
+            cmd_list.set_c(s_lw_map, Fvector4{ relieved ? it.normal_layer : -1.f, masked ? it.mask_layer : -1.f, it.two_sided ? 1.f : 0.f, 0.f });
+        }
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;
         triangles += u64(it.count / 3) * it.instances;
@@ -536,6 +571,8 @@ void lw_draw(CBackend& cmd_list)
     bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, none);
     cmd_list.SRVSManager.SetPSResource(kLwTexSlot, nullptr);
     cmd_list.SRVSManager.SetPSResource(kLwDetSlot, nullptr);
+    cmd_list.SRVSManager.SetPSResource(kLwRelSlot, nullptr);
+    cmd_list.SRVSManager.SetPSResource(kLwMskSlot, nullptr);
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);
     lw::draw_done(frame, draws, triangles);
@@ -583,6 +620,8 @@ bool lw_draw_rays(const LwRayTargets& targets)
     in.mip_bias = ps_r__tf_Mipbias + dg_mip_bias_extra + (dg_mip_bias_dlss ? ps_dg_dlss_mip : 0.f); // как у SSManager кадра
     // шейдеры G-буфера сдвигают точку вдоль нормали (def_virtualh * 0.5), но при dg_gbuffer_depth 1 глубину пишет проход
     // rp_gbuffer_depth из буфера глубины - без сдвига
+    in.rough[0] = ps_dg_pbr_rough0; // mm21
+    in.rough[1] = ps_dg_pbr_rough1;
     in.normal_shift = RImplementation.o.dg_gbuffer && ps_dg_gbuffer_depth ? 0.f : 0.025f;
     in.frame = RHost().Frame().dwFrame;
     return dg::lw_rt_view(in);
@@ -691,6 +730,7 @@ void lw_draw_shadow(CBackend& cmd_list, const CFrustum& frustum)
     u64 triangles = 0;
     int array = -2;
     bool textured = false;
+    u32 material = u32(-1); // mm21: повтор картинки - у вырезаемого от него зависит, где дыры
     for (const lw::DrawItem& it : list.items)
     {
         const u32 want = it.two_sided ? CULL_NONE : one_sided;
@@ -708,6 +748,11 @@ void lw_draw_shadow(CBackend& cmd_list, const CFrustum& frustum)
         }
         cmd_list.set_c(s_lw_rec, Fvector4{ it.offset[0], it.offset[1], it.offset[2], float(it.base_instance) });
         cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, textured ? it.layer : -1.f, it.alpha, it.lod });
+        if (it.alpha > 0.f && it.material != material)
+        {
+            material = it.material;
+            lw_set_material(cmd_list, list, material);
+        }
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;
         triangles += u64(it.count / 3) * it.instances;

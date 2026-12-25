@@ -34,7 +34,7 @@ std::vector<std::uint8_t> dds(int format, std::uint32_t w, std::uint32_t h, std:
     put32(file, 28, mips);
     put32(file, 76, 32);
     put32(file, 80, 4);
-    std::memcpy(file.data() + 84, format == lib::TEX_BC1 ? "DXT1" : format == lib::TEX_BC3 ? "DXT5" : "DX10", 4);
+    std::memcpy(file.data() + 84, format == lib::TEX_BC1 ? "DXT1" : format == lib::TEX_BC3 ? "DXT5" : format == lib::TEX_BC5 ? "ATI2" : "DX10", 4);
     put32(file, 108, 0x1000);
     if (format == lib::TEX_BC7)
     {
@@ -141,6 +141,9 @@ TEST_CASE("library texture: a DDS head is read, and what is not a flat BC1 / BC3
     CHECK(d.data == 148);
 
     std::vector<std::uint8_t> bad = f;
+    put32(bad, 128, 83); // mm21: BC5 - рельеф
+    REQUIRE(lib::read_dds(bad.data(), bad.size(), d));
+    CHECK(d.format == lib::TEX_BC5);
     put32(bad, 128, 95); // BC6H
     CHECK_FALSE(lib::read_dds(bad.data(), bad.size(), d));
     bad = f;
@@ -282,6 +285,44 @@ TEST_CASE("library texture: a file becomes a picture no bigger than asked, with 
     const char text[] = "DDS /t/wall/t/wall/t/wall";
     CHECK_FALSE(lib::make_texture(reinterpret_cast<const std::uint8_t*>(text), sizeof(text), 64, im, error));
     CHECK_FALSE(error.empty());
+}
+
+TEST_CASE("library texture: a relief map stays two numbers a point (mm21)")
+{
+    lib::TextureImage im;
+    std::string error;
+    const std::vector<lib::Rgba> px = picture(32, 32, false);
+    const std::vector<std::uint8_t> l32 = blocks_of(lib::TEX_BC5, px, 32, 32);
+    CHECK(l32.size() == lib::bc_bytes(lib::TEX_BC5, 32, 32));
+    lib::Rgba back[16];
+    lib::bc::decode_block(lib::TEX_BC5, l32.data() + 16 * 9, back); // второй ряд блоков, второй в нём
+    for (int i = 0; i < 16; ++i)
+    {
+        const lib::Rgba& want = px[static_cast<std::size_t>((4 + i / 4) * 32 + 4 + i % 4)];
+        CHECK(std::abs(int(back[i].r) - int(want.r)) <= 2);
+        CHECK(std::abs(int(back[i].g) - int(want.g)) <= 2);
+        CHECK(int(back[i].a) == 255);
+    }
+    // один уровень: остальные делаются здесь, тоже BC5
+    std::vector<std::uint8_t> f = dds(lib::TEX_BC5, 32, 32, 1, l32);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 16, im, error));
+    CHECK(im.format == lib::TEX_BC5);
+    CHECK_FALSE(im.alpha);
+    CHECK(im.width == 16);
+    REQUIRE(im.mips.size() == 3);
+    CHECK(im.mips[2].size() == 16);
+    // своя цепочка - как есть
+    std::vector<std::uint8_t> chain = l32;
+    const std::vector<std::uint8_t> l16 = blocks_of(lib::TEX_BC5, picture(16, 16, false), 16, 16), l8 = blocks_of(lib::TEX_BC5, picture(8, 8, false), 8, 8),
+                                    l4 = blocks_of(lib::TEX_BC5, picture(4, 4, false), 4, 4);
+    chain.insert(chain.end(), l16.begin(), l16.end());
+    chain.insert(chain.end(), l8.begin(), l8.end());
+    chain.insert(chain.end(), l4.begin(), l4.end());
+    f = dds(lib::TEX_BC5, 32, 32, 4, chain);
+    REQUIRE(lib::make_texture(f.data(), f.size(), 16, im, error));
+    CHECK(im.format == lib::TEX_BC5);
+    CHECK(im.mips[0] == l16);
+    CHECK(im.mips[2] == l4);
 }
 
 TEST_CASE("library texture: a file that has the wanted levels itself gives them as they are, block for block (mm10)")

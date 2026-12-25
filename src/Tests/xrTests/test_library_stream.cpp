@@ -265,8 +265,28 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     lib::StreamMaterials materials;
     const std::vector<std::uint8_t> mj = w.file("worlds/zone/materials.json");
     REQUIRE(lib::read_materials(std::string_view(reinterpret_cast<const char*>(mj.data()), mj.size()), materials));
-    CHECK(materials.size() == 3); // пустая запись материалом не считается
+    CHECK(materials.size() == 6); // пустая запись материалом не считается
     CHECK(materials.at("/m/gone").hidden);
+    // mm21: картинки и числа материала; чего в записи нет - по умолчанию
+    const lib::StreamMaterial& wall = materials.at("/m/wall");
+    CHECK(wall.normal == "/t/wall_n");
+    CHECK(wall.mask == "/t/wall_mask");
+    CHECK(wall.numbers.tile[1] == 4.f);
+    CHECK(wall.numbers.tile_normal[0] == 8.f);
+    CHECK(wall.numbers.tint[2] == 1.25f);
+    CHECK(wall.numbers.relief == 1.5f);
+    CHECK(wall.numbers.rough[1] == 0.25f);
+    CHECK(wall.numbers.rough[3] == 0.125f);
+    CHECK(wall.numbers.metal[1] == 0.5f);
+    CHECK(wall.numbers.ao[0] == 0.75f);
+    CHECK(wall.numbers.height == 1.f);
+    CHECK(wall.numbers.shade == static_cast<float>(lib::SHADE_PLAIN));
+    CHECK(materials.at("/m/leaf").numbers.tile_normal[0] == 3.f); // не сказано - как у цвета
+    CHECK(materials.at("/m/leaf").numbers.shade == static_cast<float>(lib::SHADE_LEAF));
+    CHECK(materials.at("/m/wood").numbers.shade == static_cast<float>(lib::SHADE_PLAIN)); // слово из будущего
+    CHECK(materials.at("/m/water_x").numbers.shade == static_cast<float>(lib::SHADE_WATER));
+    CHECK(materials.at("/m/red").numbers.rough[3] == 0.85f);
+    CHECK(materials.at("/m/red").numbers.relief == 1.f);
     lib::Stream stream(index, materials);
 
     const double cam[3] = { 20.0, 6.0, 20.0 }, origin[3] = { 0.0, 0.0, 0.0 };
@@ -343,8 +363,15 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
         CHECK(c.base_instance >= 1000); // матрицы ячейки лежат с того места, которое назвал владелец
         CHECK(c.base_instance < 1040);
     }
+    CHECK(stream.material_table().size() > 1); // mm21: родные материалы - тоже в таблице
     for (const lib::DrawRecord& r : records)
+    {
         CHECK(r.offset[1] == 0.0f); // угол ячейки минус начало координат кадра
+        CHECK(r.normal[0] == -1.f); // текстур ещё нет
+        CHECK(r.mask[0] == -1.f);
+        CHECK(r.material >= 0.f);
+        CHECK(r.material < static_cast<float>(stream.material_table().size()));
+    }
     // камера за спиной у всего - команд нет, отбор тот же
     const double back[3] = { -1.0, 0.0, 0.0 }, back_right[3] = { 0.0, 0.0, 1.0 };
     const auto behind = lib::frustum_planes(back, back_right, up, 0.5, 0.5, 1000.0);

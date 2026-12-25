@@ -211,6 +211,7 @@ TEST_CASE("library owner: where a texture's file lies (mm4)")
     CHECK(lib::texture_path("/Game/_Stalker_2/props/general/books/Textures/T_gar_book_pack_01_D#395cdb6c8d56b6b2") ==
         "textures/s2/props/general/books/textures/t_gar_book_pack_01_d.dds");
     CHECK(lib::texture_path("mat:/Game/_Stalker_2/Mats/MI Wall-01.red@512") == "textures/s2/mat/mats/mi_wall_01_red.dds");
+    CHECK(lib::texture_path("mask:/Game/_Stalker_2/Mats/MI Wall-01.red@512") == "textures/s2/mask/mats/mi_wall_01_red.dds"); // mm21
     CHECK(lib::texture_path("/t/wall") == "textures/s2/t/wall.dds");
     CHECK(lib::texture_path("/Game/Other/A  B--C.png#x") == "textures/s2/other/a_b_c_png.dds");
     CHECK(lib::texture_path("T_Plain") == "textures/s2/t_plain.dds");

@@ -28,6 +28,7 @@ enum TextureFormat : int
     TEX_NONE = 0,
     TEX_BC1 = 1,
     TEX_BC3 = 3,
+    TEX_BC5 = 5, // mm21: два числа на точку - наклон нормали (карты рельефа)
     TEX_BC7 = 7,
 };
 
@@ -50,7 +51,7 @@ struct DdsInfo
     std::size_t data = 0;                          // где начинается уровень 0
 };
 
-// Заголовок DDS плоской текстуры в BC1 / BC3 / BC7. false - не DDS, другой формат, куб или объём, обрезанный файл.
+// Заголовок DDS плоской текстуры в BC1 / BC3 / BC5 / BC7. false - не DDS, другой формат, куб или объём, обрезанный файл.
 inline bool read_dds(const std::uint8_t* file, std::size_t size, DdsInfo& out)
 {
     out = DdsInfo();
@@ -75,12 +76,14 @@ inline bool read_dds(const std::uint8_t* file, std::size_t size, DdsInfo& out)
         out.format = TEX_BC1;
     else if (std::memcmp(file + 84, "DXT5", 4) == 0)
         out.format = TEX_BC3;
+    else if (std::memcmp(file + 84, "ATI2", 4) == 0 || std::memcmp(file + 84, "BC5U", 4) == 0)
+        out.format = TEX_BC5;
     else if (std::memcmp(file + 84, "DX10", 4) == 0)
     {
         if (size < 148)
             return false;
         const std::uint32_t dxgi = u32(128);
-        out.format = (dxgi == 71 || dxgi == 72) ? TEX_BC1 : (dxgi == 77 || dxgi == 78) ? TEX_BC3 : (dxgi == 98 || dxgi == 99) ? TEX_BC7 : TEX_NONE;
+        out.format = (dxgi == 71 || dxgi == 72) ? TEX_BC1 : (dxgi == 77 || dxgi == 78) ? TEX_BC3 : (dxgi == 82 || dxgi == 83) ? TEX_BC5 : (dxgi == 98 || dxgi == 99) ? TEX_BC7 : TEX_NONE;
         if (u32(132) != 3 || u32(140) > 1) // плоская, не массив
             return false;
         out.data = 148;
@@ -676,6 +679,19 @@ inline void decode_block(int format, const std::uint8_t* s, Rgba out[16])
         decode_color(s + 8, out, true);
         decode_alpha(s, out);
     }
+    else if (format == TEX_BC5) // mm21: две половины вида «альфа BC3»: красный и зелёный
+    {
+        Rgba half[16];
+        decode_alpha(s, half);
+        for (int i = 0; i < 16; ++i)
+        {
+            out[i] = Rgba();
+            out[i].r = half[i].a;
+        }
+        decode_alpha(s + 8, half);
+        for (int i = 0; i < 16; ++i)
+            out[i].g = half[i].a;
+    }
     else
         decode_bc7(s, out);
 }
@@ -805,7 +821,7 @@ inline void encode_alpha(const Rgba px[16], std::uint8_t* out)
 // ---------------------------------------------------------------------------------------------- картинка рендеру
 struct TextureImage
 {
-    int format = TEX_NONE; // TEX_BC1 или TEX_BC3; TEX_BC7 - когда уровни взяты из файла как есть
+    int format = TEX_NONE; // TEX_BC1, TEX_BC3 или TEX_BC5; TEX_BC7 - когда уровни взяты из файла как есть
     std::uint32_t width = 0, height = 0;
     bool alpha = false;
     std::vector<std::vector<std::uint8_t>> mips; // блоки уровней, от большого к малому
@@ -835,6 +851,16 @@ inline void encode_level(int format, const std::vector<Rgba>& px, std::uint32_t 
             std::uint8_t* dst = out.data() + (static_cast<std::size_t>(by) * bw + bx) * block;
             if (format == TEX_BC1)
                 bc::encode_color(cell, dst);
+            else if (format == TEX_BC5)
+            {
+                Rgba half[16];
+                for (int i = 0; i < 16; ++i)
+                    half[i].a = cell[i].r;
+                bc::encode_alpha(half, dst);
+                for (int i = 0; i < 16; ++i)
+                    half[i].a = cell[i].g;
+                bc::encode_alpha(half, dst + 8);
+            }
             else
             {
                 bc::encode_alpha(cell, dst);
@@ -1001,7 +1027,8 @@ inline std::uint32_t chain_levels(std::uint32_t w, std::uint32_t h)
 // Если в файле есть свои уровни от нужного размера до конца цепочки - они берутся как есть, блоками (формат файла,
 // BC7 в том числе): ни раскрытия, ни сжатия. Иначе (у файла один уровень или цепочка коротка) картинка делается
 // здесь: уровень файла раскрывается сразу уменьшенным, уровни строятся усреднением, альфа мелких уровней
-// выравнивается по покрытию при пороге alpha_ref (keep_coverage), результат - BC1 без альфы или BC3 с ней.
+// выравнивается по покрытию при пороге alpha_ref (keep_coverage), результат - BC1 без альфы или BC3 с ней; из BC5
+// (рельеф, mm21) - снова BC5.
 // false - файл не подходит (error говорит чем).
 // height (mm13): альфа картинки - не прозрачность, а высота (текстуры слоёв земли): всегда BC3 (чтобы все такие
 // картинки одного размера легли в один массив), покрытие альфы по уровням не подгоняется; уровни файла берутся, только
@@ -1013,7 +1040,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
     DdsInfo dds;
     if (!read_dds(file, size, dds))
     {
-        error = "not a DDS in BC1, BC3 or BC7";
+        error = "not a DDS in BC1, BC3, BC5 or BC7";
         return false;
     }
     side = (std::max)(4u, side);
@@ -1036,7 +1063,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
                 out.format = dds.format;
                 out.width = w0;
                 out.height = h0;
-                out.alpha = dds.format != TEX_BC1; // не раскрывали - считаем, что есть
+                out.alpha = dds.format != TEX_BC1 && dds.format != TEX_BC5; // не раскрывали - считаем, что есть
                 for (std::uint32_t k = 0; k < need; ++k)
                 {
                     const std::size_t bytes = bc_bytes(dds.format, w0 >> k, h0 >> k);
@@ -1069,7 +1096,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
             break;
         }
     out.alpha = out.alpha || height;
-    out.format = out.alpha ? TEX_BC3 : TEX_BC1;
+    out.format = out.alpha ? TEX_BC3 : (dds.format == TEX_BC5 ? TEX_BC5 : TEX_BC1);
     out.width = w;
     out.height = h;
     const double covered = (out.alpha && !height) ? alpha_coverage(px, alpha_ref, 1.0) : 0.0;

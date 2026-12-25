@@ -68,18 +68,46 @@ struct DrawCommand // 20 байт: аргументы косвенного вы�
     std::uint32_t base_instance; // первая матрица группы в общем буфере
 };
 
-struct DrawRecord // 32 байта: запись команды для шейдера
+struct DrawRecord // 64 байта: запись команды для шейдера
 {
-    float offset[3]; // угол ячейки минус начало координат кадра
-    float layer;     // слой в массиве текстур
-    float alpha;     // порог вырезания (0 - нет)
-    float lod;       // какой уровень модели рисуется
-    float tint;      // StreamTint
-    float no_shadow; // mm17: 1 - в игре тени не отбрасывает: в список карты тени не идёт
+    float offset[3] = {}; // угол ячейки минус начало координат кадра
+    float layer = 0.f;     // слой в массиве текстур
+    float alpha = 0.f;     // порог вырезания (0 - нет)
+    float lod = 0.f;       // какой уровень модели рисуется
+    float tint = 0.f;      // StreamTint
+    float no_shadow = 0.f; // mm17: 1 - в игре тени не отбрасывает: в список карты тени не идёт
+    float normal[2] = { -1.f, 0.f }; // mm21: рельеф - массив текстур и слой; массив -1 - нет (или ещё нет)
+    float mask[2] = { -1.f, 0.f };   // гладкость, металл или высота, затенение - так же
+    float material = 0.f;  // строка Stream::material_table
+    float pad[3] = {};
+};
+
+// mm21: числа материала, как их читает шейдер (docs/formats: materials.json; suu/core/world_stream.py: MATERIAL).
+struct MaterialNumbers // 80 байт
+{
+    float tile[2] = { 1.f, 1.f };        // повтор картинок цвета и маски
+    float tile_normal[2] = { 1.f, 1.f }; // повтор рельефа
+    float tint[3] = { 1.f, 1.f, 1.f };   // множитель цвета (как он лежит в картинке)
+    float relief = 1.f;                  // сила рельефа
+    float rough[4] = { 0.f, 0.f, 0.f, 0.85f }; // шероховатость = маска.r * x + светлота цвета * y + рельеф.a * z + w
+    float metal[2] = { 0.f, 0.f };             // металл = маска.g * x + y
+    float ao[2] = { 0.f, 0.f };                // затенение: доля от маска.b и от рельеф.b
+    float shade = 0.f;                         // MaterialShade
+    float height = 0.f;                        // 1 - маска.g - высота (для объёмного рельефа)
+    float pad[2] = { 0.f, 0.f };
+};
+
+enum MaterialShade : int
+{
+    SHADE_PLAIN = 0,
+    SHADE_LEAF = 1, // лист: свет проходит насквозь
+    SHADE_SKIN = 2,
+    SHADE_WATER = 3,
+    SHADE_UNLIT = 4
 };
 
 #pragma pack(pop)
-static_assert(sizeof(DrawCommand) == 20 && sizeof(DrawRecord) == 32, "layout");
+static_assert(sizeof(DrawCommand) == 20 && sizeof(DrawRecord) == 64 && sizeof(MaterialNumbers) == 80, "layout");
 
 struct DrawRun // команды подряд с одним проходом и одним массивом текстур
 {
@@ -422,11 +450,42 @@ struct StreamMaterial
     int kind = 0; // 0 непрозрачный, 1 вырезанный, 2 полупрозрачный
     bool two_sided = false;
     bool hidden = false; // слот под этим материалом не рисуется
+    // mm21: картинки рельефа и маски ("" - нет) и числа
+    std::string normal, mask;
+    MaterialNumbers numbers;
 };
 
 using StreamMaterials = std::unordered_map<std::string, StreamMaterial>;
 
-// worlds/<мир>/materials.json: материалы, которые ячейки ставят на модели вместо родных.
+namespace detail
+{
+// Числа материала из записи materials.json; чего в ней нет - по умолчанию.
+inline MaterialNumbers material_numbers(const Json& v)
+{
+    MaterialNumbers m;
+    const auto take = [](const Json& from, float* to, std::size_t n)
+    {
+        for (std::size_t i = 0; i < n && from.size() == n; ++i)
+            to[i] = static_cast<float>(from[i].num(to[i]));
+    };
+    take(v["tile"], m.tile, 2);
+    m.tile_normal[0] = m.tile[0]; // не сказано - как у цвета
+    m.tile_normal[1] = m.tile[1];
+    take(v["tile_normal"], m.tile_normal, 2);
+    take(v["tint"], m.tint, 3);
+    m.relief = static_cast<float>(v["relief"].num(1.0));
+    take(v["rough"], m.rough, 4);
+    take(v["metal"], m.metal, 2);
+    take(v["ao"], m.ao, 2);
+    const std::string shade = v["shade"].str();
+    m.shade = static_cast<float>(shade == "leaf" ? SHADE_LEAF : shade == "skin" ? SHADE_SKIN : shade == "water" ? SHADE_WATER : shade == "unlit" ? SHADE_UNLIT : SHADE_PLAIN);
+    m.height = static_cast<float>(v["height"].num());
+    return m;
+}
+} // namespace detail
+
+// worlds/<мир>/materials.json: материалы мира - родные у моделей (mm21) и те, что ячейки ставят вместо них. Запись таблицы
+// важнее того, что о материале сказано в части модели.
 inline bool read_materials(std::string_view json, StreamMaterials& out)
 {
     out.clear();
@@ -445,6 +504,9 @@ inline bool read_materials(std::string_view json, StreamMaterials& out)
         m.kind = static_cast<int>(v["kind"].integer());
         m.two_sided = v["two_sided"].flag();
         m.hidden = v["hidden"].flag();
+        m.normal = v["normal"].str();
+        m.mask = v["mask"].str();
+        m.numbers = detail::material_numbers(v);
         out.emplace(j.keys[i], std::move(m));
     }
     return true;
@@ -485,7 +547,10 @@ class Stream
 public:
     using Lods = std::array<std::int64_t, stream_max_lod>;
 
-    explicit Stream(const CellIndex& index, StreamMaterials materials = {}) : m_index(&index), m_materials(std::move(materials)) {}
+    explicit Stream(const CellIndex& index, StreamMaterials materials = {}) : m_index(&index), m_materials(std::move(materials))
+    {
+        m_table.emplace_back(); // строка 0 - материал, которого в таблице мира нет
+    }
 
     // ---- что пришло
     // Ячейки, которые пора прочитать (ближайшая первой), и те, что можно отпустить (дальше дальности с запасом).
@@ -662,6 +727,12 @@ public:
         return m_tstate[static_cast<std::size_t>(t)];
     } // 0 не просили, 1 лежит, 2 нет
 
+    // mm21: числа материалов, что встретились, - строка на материал (DrawRecord::material); только растёт.
+    const std::vector<MaterialNumbers>& material_table() const
+    {
+        return m_table;
+    }
+
     const std::vector<int>& cells_in_memory() const
     {
         return m_order;
@@ -784,7 +855,7 @@ public:
         {
             std::size_t group, row;
             int lod;
-            std::int64_t count, key;
+            std::int64_t count, key, order;
             int tex, arr;
         };
 
@@ -804,15 +875,29 @@ public:
             const std::size_t ti = static_cast<std::size_t>(tex);
             const int arr = m_tarray[ti];
             m_tused[ti] = m_tick;
-            if (m_tstate[ti] == 0)
+            // mm21: сначала цвет; рельеф и маску просим, когда он уже лежит (или его нет)
+            const bool waits = m_tstate[ti] == 0;
+            if (waits)
             {
                 tex_best[ti] = (std::min)(tex_best[ti], d[g]);
                 tex_need = true;
             }
+            const std::size_t maps[2] = { static_cast<std::size_t>(m_rnormal[r]), static_cast<std::size_t>(m_rmask[r]) };
+            for (const std::size_t t : maps)
+            {
+                m_tused[t] = m_tick;
+                if (!waits && m_tstate[t] == 0)
+                {
+                    tex_best[t] = (std::min)(tex_best[t], d[g]);
+                    tex_need = true;
+                }
+            }
             const int pass = (m_gmirror[g] && m_rpass[r] == PASS_SOLID) ? static_cast<int>(PASS_TWO_SIDED) : m_rpass[r];
             // проход и массив текстур (0 - заглушка): команды с одним ключом идут подряд
             const std::int64_t key = static_cast<std::int64_t>(pass) * 4096 + (std::max)(arr, -1) + 1;
-            items.push_back({ g, r, lod, count, key, tex, arr });
+            // внутри прогона подряд идут те, у кого общие и два других массива
+            const std::int64_t order = (key * 4096 + (std::max)(m_tarray[maps[0]], -1) + 1) * 4096 + (std::max)(m_tarray[maps[1]], -1) + 1;
+            items.push_back({ g, r, lod, count, key, order, tex, arr });
         }
         if (tex_need)
             for (std::size_t i : nearest(tex_best, max_requests))
@@ -821,7 +906,7 @@ public:
         std::stable_sort(items.begin(), items.end(),
             [](const Item& a, const Item& b)
             {
-                return a.key < b.key;
+                return a.order < b.order;
             });
         m_sel.clear();
         m_sel.reserve(items.size());
@@ -846,6 +931,15 @@ public:
             s.lod = static_cast<float>(it.lod);
             s.tint = m_rtint[r];
             s.no_shadow = m_gno_shadow[g] ? 1.0f : 0.0f;
+            const auto put = [this](float* to, int tex)
+            {
+                const int arr = (std::max)(m_tarray[static_cast<std::size_t>(tex)], -1);
+                to[0] = static_cast<float>(arr);
+                to[1] = arr >= 0 ? static_cast<float>(m_tlayer[static_cast<std::size_t>(tex)]) : 0.0f;
+            };
+            put(s.normal, m_rnormal[r]);
+            put(s.mask, m_rmask[r]);
+            s.material = static_cast<float>(m_rmat[r]);
             m_sel.push_back(s);
         }
         m_stats.groups = groups;
@@ -897,6 +991,12 @@ public:
             rec.lod = s.lod;
             rec.tint = s.tint;
             rec.no_shadow = s.no_shadow;
+            for (int k = 0; k < 2; ++k)
+            {
+                rec.normal[k] = s.normal[k];
+                rec.mask[k] = s.mask[k];
+            }
+            rec.material = s.material;
             records.push_back(rec);
             st.instances += s.command.instances;
             st.triangles += static_cast<std::uint64_t>(s.command.count / 3) * s.command.instances;
@@ -951,6 +1051,7 @@ private:
         DrawCommand command;
         double center[3], corner[3], bound;
         float layer, alpha, lod, tint, no_shadow;
+        float normal[2], mask[2], material; // mm21
     };
 
     // Номера по возрастанию значения, равные - по номеру; не больше limit.
@@ -1034,6 +1135,14 @@ private:
         return i;
     }
 
+    int numbers(const std::string& name, const MaterialNumbers& row)
+    {
+        const auto [at, fresh] = m_mat_of.emplace(name, static_cast<int>(m_table.size()));
+        if (fresh)
+            m_table.push_back(row);
+        return at->second;
+    }
+
     // Строки вида, когда заголовок его модели известен: строка на часть, которая рисуется.
     void rows_of(int look_index)
     {
@@ -1049,18 +1158,24 @@ private:
             int kind = p.kind;
             bool two = p.two_sided;
             const std::size_t slot = static_cast<std::size_t>(p.slot);
+            // mm21: и о родном материале части говорит таблица мира, если он в ней есть
+            auto o = m_materials.end();
             if (p.slot >= 0 && slot < ovr.size() && !ovr[slot].empty())
             {
-                const auto o = m_materials.find(ovr[slot]);
+                o = m_materials.find(ovr[slot]);
                 if (o != m_materials.end())
-                {
-                    if (o->second.hidden)
-                        continue;
-                    tex = o->second.texture;
-                    kind = o->second.kind;
-                    two = o->second.two_sided;
                     mat = ovr[slot];
-                }
+            }
+            if (o == m_materials.end())
+                o = m_materials.find(mat);
+            const StreamMaterial* look = o != m_materials.end() ? &o->second : nullptr;
+            if (look)
+            {
+                if (look->hidden)
+                    continue;
+                tex = look->texture;
+                kind = look->kind;
+                two = look->two_sided;
             }
             int tint = TINT_NONE;
             if (tex.empty())
@@ -1078,6 +1193,9 @@ private:
             m_rpass.push_back(pass);
             m_ralpha.push_back(kind == 1 ? 0.35f : 0.0f);
             m_rtint.push_back(static_cast<float>(tint));
+            m_rnormal.push_back(texture(look ? look->normal : std::string()));
+            m_rmask.push_back(texture(look ? look->mask : std::string()));
+            m_rmat.push_back(look ? numbers(mat, look->numbers) : 0);
         }
         m_lrow0[l] = static_cast<std::int64_t>(row0);
         m_lrows[l] = static_cast<std::int64_t>(m_rmodel.size() - row0);
@@ -1178,6 +1296,9 @@ private:
     std::vector<std::int64_t> m_rpart;
     std::vector<int> m_rtex, m_rpass;
     std::vector<float> m_ralpha, m_rtint;
+    std::vector<int> m_rnormal, m_rmask, m_rmat; // mm21: текстуры рельефа и маски, строка m_table
+    std::unordered_map<std::string, int> m_mat_of;
+    std::vector<MaterialNumbers> m_table;
     // текстуры
     std::unordered_map<std::string, int> m_tex_of;
     std::vector<std::string> m_trefs;

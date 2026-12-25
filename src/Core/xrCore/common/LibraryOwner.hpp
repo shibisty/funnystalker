@@ -201,12 +201,13 @@ inline std::string texture_path(std::string_view ref)
     std::string p(ref.substr(0, ref.find('#')));
     for (char& c : p)
         c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
-    if (p.compare(0, 4, "mat:") == 0) // запечённый вид материала
+    const std::size_t baked = p.compare(0, 4, "mat:") == 0 ? 4 : (p.compare(0, 5, "mask:") == 0 ? 5 : 0);
+    if (baked) // запечённый вид материала; mm21: его гладкость, металл и затенение
     {
-        std::string q = p.substr(4);
+        std::string q = p.substr(baked);
         q = q.substr(0, q.find('@'));
         strip(q);
-        p = "mat/" + q;
+        p = (baked == 4 ? "mat/" : "mask/") + q;
     }
     strip(p);
     std::string key;

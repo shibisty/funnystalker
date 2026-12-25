@@ -50,6 +50,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -sun [N]      тень от солнца лучами (mm20, lw_rt_sun): та же точка с тенью от карт и лучами (N лучей на пиксель; без числа -
                 1) - кадр и только свет (r_view 5): снимки last_lw_rt_sun_maps.png, last_lw_rt_sun_rays.png и те же с
                 _light; время лучей - в сводке. Структуры ускорения строятся и без -rt
+  -mats         материалы (mm21, lw_mat): та же точка без карт материалов и с ними - кадр, нормали, блеск и свет (r_view 2,
+                4, 5): снимки last_lw_rt_mats_off.png, last_lw_rt_mats_on.png и те же с _normals, _gloss, _light
   -hpb Г Н      куда смотрит камера: поворот и наклон в градусах (без ключа - 0 и -10)
   -rtbudget N   сколько треугольников строить за шаг мира (без ключа - как решит движок, 400000)
   -rtsecs с     сколько ждать построения (20)
@@ -72,6 +74,7 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
 Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,8 +90,10 @@ PROBE_SHOT = os.path.join(BENCH, "last_lw_probe_%s.png")  # -probe: снимок
 SKY_SHOT = os.path.join(BENCH, "last_lw_sky_%s.png")      # -sweep: снимок с настройками света облаков
 RT_SHOT = os.path.join(BENCH, "last_lw_rt.png")            # -rt: снимок после построения структур ускорения
 RT_VIEW_SHOT = os.path.join(BENCH, "last_lw_rt_%s.png")    # -rt (mm19): проверочные виды лучами и те же виды G-буфера
-RT_VIEWS = [("colour", 1), ("normals", 2), ("depth", 3), ("difference", 4)]   # lw_rt_view N; r_view N - то же без лучей (кроме 4)
+RT_VIEWS = [("colour", 1), ("normals", 2), ("depth", 3), ("difference", 4), ("material", 5)]   # lw_rt_view N; r_view N - то же без лучей (кроме 4 и 5)
 SUN_SHOTS = ["sun_%s%s" % (how, what) for how in ("maps", "rays") for what in ("", "_light")]   # -sun (mm20): last_lw_rt_<имя>.png
+MAT_VIEWS = [("", 0), ("_normals", 2), ("_gloss", 4), ("_light", 5)]                            # -mats (mm21): r_view N
+MAT_SHOTS = ["mats_%s%s" % (how, what) for how in ("off", "on") for what, _n in MAT_VIEWS]
 # -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
 # сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
 SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
@@ -136,7 +141,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "hpb": (0.0, -10.0), "sun": 0, "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "hpb": (0.0, -10.0), "sun": 0, "mats": False, "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -153,7 +158,7 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-probe0", "-over", "-noground", "-nodetail", "-noshadow", "-oldclouds", "-sweep", "-rt"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-probe0", "-over", "-noground", "-nodetail", "-noshadow", "-oldclouds", "-sweep", "-rt", "-mats"):
             o[a[1:]] = True
         elif a == "-at":
             try:
@@ -215,11 +220,27 @@ def parse(argv):
     return o
 
 
+def game_setting(o, name, default):
+    """значение настройки игры из _appdata_/user.ltx; default - нет файла или строки"""
+    try:
+        with open(os.path.join(o["game"], "_appdata_", "user.ltx"), encoding="cp1251", errors="replace") as f:
+            for s in f:
+                w = s.split()
+                if len(w) == 2 and w[0] == name and re.fullmatch(r"-?[0-9.]+", w[1]):
+                    return w[1]
+    except OSError:
+        pass
+    return default
+
+
 def bench_text(o):
     """скрипт стенда xrFrame (tools/bench/README.md): камера, команды lw_*, ожидание, отчёт"""
     camera = (CAMERA[0], CAMERA[1] + o["lift"], CAMERA[2])   # -lift: мир и камера выше над уровнем игры
     # -weather: погода прогона - до снимков; несколько секунд на то, чтобы небо и облака движка сошлись к ней
     weather = ['cmd run_string level.set_weather("%s", true)' % o["weather"], "wait 8"] if o["weather"] else []
+    # mm21: погода до этого была случайной - дождь при старте оставлял бы всё мокрым (цвет G-буфера темнее в 0,7 раза);
+    # при dg_wet_time 0 мокро только под дождём. Настройка сохраняется игрой - сразу вернуть прежнюю
+    weather += ["cmd dg_wet_time 0", "wait 1", "cmd dg_wet_time %s" % game_setting(o, "dg_wet_time", "2")] if weather else []
     # mm15: свет облаков движка (настройки не сохраняются): как до mm15 или свои числа - до погоды и снимков
     clouds = (0.0, 0.0) if o["oldclouds"] else o["clouds"]
     day = (0.0, 0.3) if o["oldclouds"] else o["day"]
@@ -269,6 +290,12 @@ def bench_text(o):
             rt += [] if o["noshot"] else ["shot %s" % RT_VIEW_SHOT % ("sun_" + how), "cmd r_view 5", "wait 1.5",
                                           "shot %s" % RT_VIEW_SHOT % ("sun_%s_light" % how), "cmd r_view 0"]
         rt += ["cmd lw_stat", "cmd lw_rt_sun 0"]
+    if o["mats"] and not o["noshot"]:                     # mm21: одна точка без карт материалов и с ними
+        for how in ("off", "on"):
+            rt += ["cmd lw_mat %d" % (how == "on"), "wait 3"]
+            for what, n in MAT_VIEWS:
+                rt += ["cmd r_view %d" % n, "wait 1.5", "shot %s" % RT_VIEW_SHOT % ("mats_" + how + what)]
+            rt += ["cmd r_view 0"]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb %g,%g,0" % (camera + o["hpb"]),
              "warm 30"] + weather + shot(0) + probe0 + [
@@ -410,7 +437,11 @@ def settle_seconds(world):
 
 
 def rt_view_shots():
-    return [RT_VIEW_SHOT % (name + tail) for name, n in RT_VIEWS for tail in (("_raster", "") if n < 4 else ("",))] + [RT_VIEW_SHOT % n for n in SUN_SHOTS]
+    return [RT_VIEW_SHOT % (name + tail) for name, n in RT_VIEWS for tail in (("_raster", "") if n < 4 else ("",))]
+
+
+def pair_shots(names):
+    return [RT_VIEW_SHOT % n for n in names]
 
 
 def exit_text(code):
@@ -442,7 +473,7 @@ def main(argv):
         print("сводка: %s" % os.path.relpath(summary, ROOT))
         if o["tag"]:                                      # -tag: копии итога под своим именем
             kept = []
-            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + rt_view_shots() + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
+            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + rt_view_shots() + pair_shots(SUN_SHOTS + MAT_SHOTS) + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
                 dst = os.path.join(BENCH, os.path.basename(src).replace("last_lw", "last_lw_" + o["tag"], 1))
                 try:
                     if os.path.isfile(src) and os.path.getmtime(src) >= begun - 1.0:
@@ -473,9 +504,11 @@ def main(argv):
             return finish(2, "команды мира не записаны в консоль движка (xrRender_console.cpp, RenderCVar::A): %s - прогон не начат" % ", ".join(missing))
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
     if shots and o["rt"]:
-        shots += [RT_SHOT] + rt_view_shots()[:-len(SUN_SHOTS)]
+        shots += [RT_SHOT] + rt_view_shots()
     if shots and o["sun"]:
-        shots += rt_view_shots()[-len(SUN_SHOTS):]
+        shots += pair_shots(SUN_SHOTS)
+    if shots and o["mats"]:
+        shots += pair_shots(MAT_SHOTS)
     if shots and o["sweep"]:
         shots += [SKY_SHOT % v[0] for v in SWEEP]
     if shots and (o["probe"] or o["probe0"]):

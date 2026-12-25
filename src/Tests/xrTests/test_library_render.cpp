@@ -249,6 +249,7 @@ struct MemoryCard
     std::vector<lw::RtGroup> groups;
     std::vector<lw::RtRow> rows;
     std::vector<lw::RtGround> grounds;
+    std::vector<lw::MaterialRow> looks; // mm21
     std::uint32_t instances = 0;
     std::uint64_t scene_builds = 0, scene_asked = 0, scene_drops = 0, scene_bad = 0; // scene_bad - сцен из того, чего на видеокарте нет
 };
@@ -435,6 +436,13 @@ bool scene_is_right(const lw::RtScene& s)
                 return false;
             if ((r.flags & lw::RT_ROW_GROUND) && r.ground >= s.ground_count)
                 return false;
+            if (!(r.flags & lw::RT_ROW_GROUND) && r.ground >= s.material_count) // mm21
+                return false;
+            const int maps[2] = { r.normal_array, r.mask_array };
+            const float layers[2] = { r.normal_layer, r.mask_layer };
+            for (int k = 0; k < 2; ++k)
+                if (maps[k] >= 0 && (static_cast<std::size_t>(maps[k]) >= g_card.arrays.size() || layers[k] >= static_cast<float>(g_card.arrays[static_cast<std::size_t>(maps[k])].layers)))
+                    return false;
             const bool solid = (r.flags & lw::RT_ROW_DRAWN) && !(r.alpha > 0.f);
             all_solid = all_solid && solid;
             asks = asks || (!solid && b.parts[p * 3 + 2] == 1u);
@@ -467,6 +475,7 @@ bool card_scene_build(const lw::RtScene& s, std::uint64_t* bytes)
     g_card.groups.assign(s.groups, s.groups + s.group_count);
     g_card.rows.assign(s.rows, s.rows + s.row_count);
     g_card.grounds.assign(s.grounds, s.grounds + s.ground_count);
+    g_card.looks.assign(s.materials, s.materials + s.material_count);
     g_card.instances = s.instances;
     ++g_card.scene_builds;
     g_card.scene = true;
@@ -540,6 +549,14 @@ std::uint64_t unlike_scene(const lw::DrawFrame& f)
             row->layer == it.layer &&
             row->alpha == it.alpha &&
             row->tint == it.tint &&
+            row->normal_array == it.normal_array &&
+            row->normal_layer == it.normal_layer &&
+            row->mask_array == it.mask_array &&
+            row->mask_layer == it.mask_layer &&
+            (it.ground ||
+                (row->ground == it.material &&
+                    it.material < f.materials->size() &&
+                    std::memcmp(&g_card.looks[row->ground], &(*f.materials)[it.material], sizeof(lw::MaterialRow)) == 0)) &&
             ((row->flags & lw::RT_ROW_TWO_SIDED) != 0) == it.two_sided &&
             ((row->flags & lw::RT_ROW_GROUND) != 0) == it.ground;
         if (ok && it.ground)
@@ -726,6 +743,22 @@ TEST_CASE("library render: with a video card connected the frame's calls read on
 
 namespace
 {
+// DDS 16 x 16 в BC5 (рельеф, mm21), один уровень.
+std::vector<std::uint8_t> small_relief()
+{
+    std::vector<std::uint8_t> blocks, file(128, 0);
+    lib::encode_level(lib::TEX_BC5, std::vector<lib::Rgba>(16 * 16, lib::Rgba{ 160, 100, 0, 255 }), 16, 16, blocks);
+    std::memcpy(file.data(), "DDS ", 4);
+    file[4] = 124;
+    file[12] = file[16] = 16;
+    file[28] = 1;
+    file[76] = 32;
+    file[80] = 4;
+    std::memcpy(file.data() + 84, "ATI2", 4);
+    file.insert(file.end(), blocks.begin(), blocks.end());
+    return file;
+}
+
 // DDS 16 x 16 в DXT1 или DXT5, один уровень: сплошной цвет, у DXT5 левая половина прозрачна.
 std::vector<std::uint8_t> small_dds(bool alpha)
 {
@@ -853,6 +886,115 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
 
     lw::command("tex", "512 1024"); // как было - прочим тестам
     lw::command("accept", "2");
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: a call and a ray's row carry the material whole - relief, mask, numbers; lw_mat 0 leaves the colour (mm21)")
+{
+    Project p("xr_library_render_materials");
+    const std::vector<lib::WorldPlace> worlds = lib::find_worlds(lib::library_dir(p.root));
+    REQUIRE_FALSE(worlds.empty());
+    const std::string prefix = worlds[0].prefix.empty() ? std::string() : worlds[0].prefix + "/";
+    put_loose(p, prefix, lib::texture_path("/t/wall"), small_dds(false));
+    put_loose(p, prefix, lib::texture_path("/Game/_Stalker_2/T/Leaf#1f"), small_dds(true));
+    put_loose(p, prefix, lib::texture_path("/t/wall_n"), small_relief());
+    put_loose(p, prefix, lib::texture_path("/t/leaf_norm"), small_relief());
+    put_loose(p, prefix, lib::texture_path("/t/wall_mask"), small_dds(false));
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card_scene());
+    unsigned frame = 0;
+    lw::command("tex", "8 64");
+    lw::command("rt", "1 1000000000");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(g_card.tex_outside == 0);
+    int reliefs = 0;
+    for (const MemoryCard::Array& a : g_card.arrays)
+        reliefs += a.format == lib::TEX_BC5 ? 1 : 0;
+    CHECK(reliefs == 1); // оба рельефа - слои одного массива
+
+    lw::DrawFrame f;
+    const auto step = [&]
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+        REQUIRE(lw::draw_frame(frame, f));
+    };
+    for (int k = 0; k < 20; ++k)
+        step();
+    REQUIRE(f.materials);
+    // стена: повтор 2 x 4, рельеф 1.5, гладкость и затенение - из маски; лист: метка листвы, изнанка не поворачивается
+    const lw::DrawItem *wall = nullptr, *leaf = nullptr;
+    for (const lw::DrawItem& it : f.items)
+    {
+        REQUIRE(it.material < f.materials->size());
+        const lw::MaterialRow& m = (*f.materials)[it.material];
+        if (m.v[1] == 4.f)
+            wall = &it;
+        else if (m.v[16] == static_cast<float>(lib::SHADE_LEAF))
+            leaf = &it;
+    }
+    REQUIRE(wall);
+    REQUIRE(leaf);
+    REQUIRE(wall->normal_array >= 0);
+    REQUIRE(wall->mask_array >= 0);
+    CHECK(g_card.arrays[static_cast<std::size_t>(wall->normal_array)].format == lib::TEX_BC5);
+    CHECK(g_card.arrays[static_cast<std::size_t>(wall->normal_array)].written[static_cast<std::size_t>(wall->normal_layer)] == 2);
+    CHECK(g_card.arrays[static_cast<std::size_t>(wall->mask_array)].format == lib::TEX_BC1);
+    const lw::MaterialRow stone = (*f.materials)[wall->material];
+    CHECK(stone.v[7] == 1.5f);
+    CHECK(stone.v[9] == 0.25f);
+    CHECK(stone.v[14] == 0.75f);
+    CHECK(stone.v[18] == 1.f);
+    CHECK(leaf->normal_array == wall->normal_array);
+    CHECK(leaf->normal_layer != wall->normal_layer);
+    CHECK(leaf->mask_array == -1);
+    CHECK((*f.materials)[leaf->material].v[18] == 2.f);
+    REQUIRE(g_card.scene);
+    CHECK(g_card.scene_bad == 0);
+    CHECK(unlike_scene(f) == 0);
+    std::size_t from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("materials 1, relief 1.00", from));
+
+    // сила рельефа - сразу и кадру, и лучам; 0 - только цвет, его повтор и множитель
+    const std::uint64_t builds = g_card.scene_builds;
+    lw::command("mat", "1 2");
+    CHECK(said("mat: 1 - relief maps, gloss, metal and occlusion of the materials, relief 2.00"));
+    const std::shared_ptr<const std::vector<lw::MaterialRow>> before = f.materials;
+    const std::uint32_t at = wall->material;
+    step();
+    CHECK((*f.materials)[at].v[7] == 3.f);
+    CHECK((*before)[at].v[7] == 1.5f); // у кого прежний список, у того и прежние числа
+    CHECK(g_card.scene_builds == builds + 1);
+    CHECK(unlike_scene(f) == 0);
+    step();
+    CHECK(g_card.scene_builds == builds + 1);
+    lw::command("mat", "0");
+    CHECK(said("mat: 0 - colour only"));
+    step();
+    const lw::MaterialRow plain = (*f.materials)[at];
+    for (int k = 0; k < 7; ++k)
+        CHECK(plain.v[k] == stone.v[k]);
+    CHECK(plain.v[7] == 0.f);
+    CHECK(plain.v[8] == 0.f);
+    CHECK(plain.v[11] == 0.85f);
+    CHECK(plain.v[14] == 0.f);
+    CHECK(plain.v[18] == 0.f);
+    CHECK(unlike_scene(f) == 0);
+
+    lw::command("mat", "1 1"); // как было - прочим тестам
+    lw::command("rt", "0 400000");
+    lw::command("tex", "512 1024");
     lw::shutdown();
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);

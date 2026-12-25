@@ -11,6 +11,7 @@ struct lw_inst_t
 };
 StructuredBuffer<lw_inst_t>	lw_inst : register(t8);
 uniform float4	lw_rec;
+uniform float4	lw_m0;	// mm21: xy - повтор картинки цвета (дыры вырезаемого - по ней же)
 
 struct lw_vin
 {
@@ -33,6 +34,6 @@ lw_sv2p main( lw_vin I, uint iid : SV_InstanceID )
 
 	lw_sv2p	O;
 	O.hpos		= mul( m_WVP, pw );
-	O.tc		= I.tc;
+	O.tc		= I.tc * lw_m0.xy;
 	return O;
 }

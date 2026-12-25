@@ -29,7 +29,7 @@ using namespace Diligent;
 
 namespace
 {
-constexpr Uint32 kLwRayTextures = 96; // массивов текстур в шейдере луча (LW_TEXTURES); у мира их 30-40
+constexpr Uint32 kLwRayTextures = 192; // массивов текстур в шейдере луча (LW_TEXTURES); у мира с картами материалов (mm21) их 60-100
 
 // ---- описания экземпляров сцены: D3D12_RAYTRACING_INSTANCE_DESC, 64 байта на расстановку
 const char* const kLwSceneSource = R"(
@@ -84,6 +84,14 @@ struct LwRow // lw::RtRow
     uint first, vertex_at, flags, ground;
     int tex;
     float layer, alpha, tint;
+    int relief; // массив и слой карты нормалей и маски; массив -1 - нет
+    float relief_layer;
+    int mask;
+    float mask_layer;
+};
+struct LwMaterial // lw::MaterialRow
+{
+    float4 tile, tint, rough, metal, look;
 };
 #define LW_DRAWN 1u
 #define LW_TWO_SIDED 2u
@@ -96,6 +104,7 @@ struct LwGround // lw::RtGround
 RaytracingAccelerationStructure g_scene;
 StructuredBuffer<LwRow> g_rows;
 StructuredBuffer<LwGround> g_grounds;
+StructuredBuffer<LwMaterial> g_materials;
 ByteAddressBuffer g_vertices;
 ByteAddressBuffer g_indices;
 Texture2DArray g_textures[LW_TEXTURES];
@@ -158,8 +167,9 @@ bool lw_stops(LwRow r, uint prim, float2 bc, bool front, float t, float3 dir, fl
     LwVertex a, b, c;
     lw_triangle(r, prim, a, b, c);
     float4 f = lw_footprint(a.p, b.p, c.p, dir, dx, dy, t);
-    float2 u1 = b.uv - a.uv, u2 = c.uv - a.uv;
-    return lw_sample(r.tex, r.layer, a.uv + u1 * bc.x + u2 * bc.y, u1 * f.x + u2 * f.y, u1 * f.z + u2 * f.w).a >= r.alpha;
+    float2 tile = g_materials[r.ground].tile.xy;
+    float2 u1 = (b.uv - a.uv) * tile, u2 = (c.uv - a.uv) * tile;
+    return lw_sample(r.tex, r.layer, a.uv * tile + u1 * bc.x + u2 * bc.y, u1 * f.x + u2 * f.y, u1 * f.z + u2 * f.w).a >= r.alpha;
 }
 
 struct LwHit
@@ -211,7 +221,23 @@ const char* const kLwRaySurface = R"(
 struct LwSurface
 {
     float3 colour, normal;
+    float rough, metal, ao; // mm21
 };
+
+// mm21: нормаль с рельефом - то же, что lw_relief в lw_static.ps. p1, p2 - два сдвига по поверхности, u1, u2 - сдвиги места на
+// текстуре вдоль них: у растеризатора это соседние пиксели, здесь - стороны треугольника, ответ один.
+float3 lw_relief(float3 n, float3 p1, float3 p2, float2 u1, float2 u2, float3 bump)
+{
+    float3 c2 = cross(p2, n), c1 = cross(n, p1);
+    float side = dot(p1, c2) < 0.0 ? -1.0 : 1.0;
+    float3 tu = (c2 * u1.x + c1 * u2.x) * side, tv = (c2 * u1.y + c1 * u2.y) * side;
+    float l = dot(tu, tu);
+    if (l < 1e-30)
+        return n;
+    float3 t = tu / sqrt(l), b = cross(n, t);
+    b = dot(b, tv) < 0.0 ? -b : b;
+    return normalize(t * bump.x + b * bump.y + n * bump.z);
+}
 
 float lw_hash(float2 p)
 {
@@ -257,14 +283,35 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
             s.colour = float3(0.10, 0.10, 0.10);
         else if (r.tint > 0.5)
             s.colour = float3(0.10, 0.22, 0.26);
+        LwMaterial k = g_materials[r.ground];
+        float2 u1 = b.uv - a.uv, u2 = c.uv - a.uv;
+        float2 uv = a.uv + u1 * h.bc.x + u2 * h.bc.y, gx = u1 * f.x + u2 * f.y, gy = u1 * f.z + u2 * f.w;
         if (r.tex >= 0)
+            s.colour = saturate(lw_sample(r.tex, r.layer, uv * k.tile.xy, gx * k.tile.xy, gy * k.tile.xy).rgb * k.tint.rgb);
+        // mm21: карт ещё нет - числа, при которых их нет и на вид
+        float4 mk = float4(0.8, 0.0, 1.0, 1.0), nm = float4(0.0, 0.0, 1.0, 0.8);
+        if (r.mask >= 0)
+            mk = lw_sample(r.mask, r.mask_layer, uv * k.tile.xy, gx * k.tile.xy, gy * k.tile.xy);
+        if (r.relief >= 0)
         {
-            float2 u1 = b.uv - a.uv, u2 = c.uv - a.uv;
-            s.colour = lw_sample(r.tex, r.layer, a.uv + u1 * h.bc.x + u2 * h.bc.y, u1 * f.x + u2 * f.y, u1 * f.z + u2 * f.w).rgb;
+            nm = lw_sample(r.relief, r.relief_layer, uv * k.tile.zw, gx * k.tile.zw, gy * k.tile.zw);
+            nm.xy = nm.xy * 2.0 - 1.00392;
         }
-        s.normal = normalize(n);
+        s.rough = clamp(mk.r * k.rough.x + dot(pow(s.colour, 2.2), float3(0.2126, 0.7152, 0.0722)) * k.rough.y + nm.a * k.rough.z + k.rough.w, 0.04, 1.0);
+        s.metal = saturate(mk.g * k.metal.x + k.metal.y);
+        s.ao = saturate(1.0 - k.metal.z * (1.0 - mk.b) - k.metal.w * (1.0 - (r.relief >= 0 ? nm.b : 1.0)));
+        n = normalize(n);
+        float3 e1 = mul(m, b.p - a.p), e2 = mul(m, c.p - a.p), g = cross(e1, e2);
+        s.normal = n;
+        if (r.relief >= 0)
+            s.normal = lw_relief(n, e1, e2, u1, u2, float3(nm.xy * k.tint.w, sqrt(saturate(1.0 - dot(nm.xy, nm.xy)))));
+        if (k.look.z > 0.5 && (r.flags & LW_TWO_SIDED) != 0u && dot(n, g) * dot(mul(m, h.dir), g) > 0.0) // изнанка двусторонней
+            s.normal = k.look.z > 1.5 ? reflect(s.normal, normalize(g)) : -s.normal;
         return s;
     }
+    s.rough = 0.85;
+    s.metal = 0.0;
+    s.ao = 1.0;
     LwGround g = g_grounds[r.ground];
     float3 p = a.p * w.x + b.p * w.y + c.p * w.z, e1 = b.p - a.p, e2 = c.p - a.p;
     float3 px = e1 * f.x + e2 * f.y, py = e1 * f.z + e2 * f.w; // сдвиг точки на пиксель вправо и вниз
@@ -338,6 +385,7 @@ cbuffer LwView
     float4 g_fwd;    // w - считать ли сошедшиеся пиксели
     float4 g_proj;   // _11, _22, _31, _32
     float4 g_params; // x - вид, y, z - смешивание слоёв земли и сила нормалей, w - сдвиг глубины G-буфера вдоль нормали, м
+    float4 g_gloss;  // x, y - шероховатость при блеске 0 и 1 (dg_pbr)
 };
 Texture2D g_color;
 RWByteAddressBuffer g_count;
@@ -379,8 +427,7 @@ float4 ps_lw_view(VSOut i) : SV_Target
     LwHit hit;
     bool found = lw_trace(ray, 0xFFu, hit);
     LwSurface s;
-    s.colour = 0.0;
-    s.normal = 0.0;
+    s = (LwSurface)0;
     float z = 0.0;
     float3 nv = 0.0;
     if (found)
@@ -412,6 +459,9 @@ float4 ps_lw_view(VSOut i) : SV_Target
             lw_count(8u, uint(saturate(1.0 - dot(normalize(nr + 1e-9), nv)) * 255.0 + 0.5));
             if (diff > 0.05)
                 lw_count(9u, 1u);
+            float gd = g_gloss.y - g_gloss.x; // mm21: блеск G-буфера - из той же шероховатости
+            float gl = saturate((s.rough - g_gloss.x) / (abs(gd) < 0.001 ? 0.001 : gd));
+            lw_count(10u, uint(abs(gl - g_color.Load(at).a) * 255.0 + 0.5));
         }
         else
             lw_count(z < zr ? 5u : 6u, 1u);
@@ -426,6 +476,8 @@ float4 ps_lw_view(VSOut i) : SV_Target
         float d = saturate(log2(1.0 + max(z, 0.0)) / log2(501.0));
         return float4(d, d, d, 1.0);
     }
+    if (mode == 5)
+        return float4(s.rough, s.metal, s.ao, 1.0);
     // 4: серый - сошлось и по глубине, и по цвету (чем желтее, тем дальше цвет); красный - луч ближе, синий - дальше;
     // пурпурный - в кадре есть, у луча нет; зелёный - наоборот; чёрный - небо у обоих
     if (!found && !raster)
@@ -542,7 +594,7 @@ struct RtState
     RefCntAutoPtr<IPipelineState> build;
     RefCntAutoPtr<IShaderResourceBinding> build_srb;
     RefCntAutoPtr<IBuffer> build_cb;
-    RefCntAutoPtr<IBuffer> groups, rows, grounds; // таблицы сцены
+    RefCntAutoPtr<IBuffer> groups, rows, grounds, looks; // таблицы сцены; looks - числа материалов (mm21)
     RefCntAutoPtr<IBuffer> descs, scratch;        // описания экземпляров, рабочая память построения
     RefCntAutoPtr<ITopLevelAS> scene;
     Uint32 capacity{};
@@ -685,7 +737,8 @@ bool lw_rt_scene_build(const lw::RtScene& scene, unsigned long long* bytes)
     }
     if (!upload(dev, ctx, "lw rt groups", g_rt.list.data(), sizeof(SceneGroup), scene.group_count, g_rt.groups) ||
         !upload(dev, ctx, "lw rt materials", scene.rows, sizeof(lw::RtRow), scene.row_count, g_rt.rows) ||
-        !upload(dev, ctx, "lw rt ground", scene.grounds, sizeof(lw::RtGround), scene.ground_count, g_rt.grounds))
+        !upload(dev, ctx, "lw rt ground", scene.grounds, sizeof(lw::RtGround), scene.ground_count, g_rt.grounds) ||
+        !upload(dev, ctx, "lw rt material numbers", scene.materials, sizeof(lw::MaterialRow), scene.material_count, g_rt.looks))
         return false;
     // структура сцены и память под неё - с запасом, чтобы не заводить их заново с каждым шагом камеры
     if (!g_rt.scene || g_rt.capacity < scene.instances)
@@ -778,7 +831,7 @@ bool lw_rt_scene_build(const lw::RtScene& scene, unsigned long long* bytes)
     g_rt.blend = scene.ground_blend;
     g_rt.relief = scene.ground_relief;
     g_rt.ready = true;
-    for (IBuffer* b : { g_rt.groups.RawPtr(), g_rt.rows.RawPtr(), g_rt.grounds.RawPtr(), g_rt.descs.RawPtr(), g_rt.scratch.RawPtr() })
+    for (IBuffer* b : { g_rt.groups.RawPtr(), g_rt.rows.RawPtr(), g_rt.grounds.RawPtr(), g_rt.looks.RawPtr(), g_rt.descs.RawPtr(), g_rt.scratch.RawPtr() })
         *bytes += b->GetDesc().Size;
     *bytes += target->GetDesc().Width;
     return true;
@@ -836,6 +889,7 @@ bool bind_scene(IShaderResourceBinding* srb, SHADER_TYPE stage)
     bind(srb, stage, "g_scene", g_rt.scene);
     bind(srb, stage, "g_rows", g_rt.rows->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
     bind(srb, stage, "g_grounds", g_rt.grounds->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    bind(srb, stage, "g_materials", g_rt.looks->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
     bind(srb, stage, "g_vertices", vertices);
     bind(srb, stage, "g_indices", indices);
     if (IShaderResourceVariable* v = srb->GetVariableByName(stage, "g_textures"))
@@ -900,7 +954,7 @@ bool view_init(IRenderDevice* dev, const LwRtViewInputs& in, TEXTURE_FORMAT form
     if (g_rt.view)
         g_rt.view->CreateShaderResourceBinding(&g_rt.view_srb, true);
     g_rt.view_ok = g_rt.view_srb &&
-        make(dev, "lw rt view constants", 96, BIND_UNIFORM_BUFFER, BUFFER_MODE_UNDEFINED, 0, g_rt.view_cb, USAGE_DYNAMIC, CPU_ACCESS_WRITE) &&
+        make(dev, "lw rt view constants", 112, BIND_UNIFORM_BUFFER, BUFFER_MODE_UNDEFINED, 0, g_rt.view_cb, USAGE_DYNAMIC, CPU_ACCESS_WRITE) &&
         make(dev, "lw rt view count", 64, BIND_UNORDERED_ACCESS, BUFFER_MODE_RAW, 0, g_rt.count) &&
         make(dev, "lw rt view count read", 64, BIND_NONE, BUFFER_MODE_UNDEFINED, 0, g_rt.count_read, USAGE_STAGING, CPU_ACCESS_READ);
     if (g_rt.view_ok && !g_rt.view_time && dev->GetDeviceInfo().Features.TimestampQueries == DEVICE_FEATURE_STATE_ENABLED)
@@ -918,7 +972,7 @@ void view_report(IDeviceContext* ctx, unsigned frame)
     ctx->MapBuffer(g_rt.count_read, MAP_READ, MAP_FLAG_DO_NOT_WAIT, p);
     if (!p)
         return;
-    Uint32 n[10];
+    Uint32 n[11];
     std::memcpy(n, p, sizeof(n));
     ctx->UnmapBuffer(g_rt.count_read, MAP_READ);
     if (!n[0])
@@ -931,9 +985,9 @@ void view_report(IDeviceContext* ctx, unsigned frame)
     g_rt.told_share = share;
     Msg("* [LW] rt view: %.2f%% of %u pixels agree with the G-buffer by depth (surface %.2f%%, sky %.2f%%); the ray hits nearer %.2f%%, farther %.2f%%, only the "
         "ray hits %.2f%%, only the G-buffer has a surface %.2f%%; where they agree the colour differs by %.4f on average (more than 0.05 in %.2f%%), the "
-        "normal's 1 - cos is %.4f; video card: rays of the view %.2f ms, the scene's build %.2f ms",
+        "normal's 1 - cos is %.4f, the gloss differs by %.4f; video card: rays of the view %.2f ms, the scene's build %.2f ms",
         share, n[0], 100.0 * n[4] / all, 100.0 * n[1] / all, 100.0 * n[5] / all, 100.0 * n[6] / all, 100.0 * n[2] / all, 100.0 * n[3] / all,
-        n[7] / both / 255.0, 100.0 * n[9] / both, n[8] / both / 255.0, g_rt.view_ms, g_rt.build_ms);
+        n[7] / both / 255.0, 100.0 * n[9] / both, n[8] / both / 255.0, n[10] / both / 255.0, g_rt.view_ms, g_rt.build_ms);
 }
 } // namespace
 
@@ -941,7 +995,7 @@ bool lw_rt_view(const LwRtViewInputs& in)
 {
     IRenderDevice* dev = diligent_device();
     IDeviceContext* ctx = diligent_context();
-    if (!dev || !ctx || !g_rt.ready || !in.output || !in.position || !in.color || in.mode < 1 || in.mode > 4)
+    if (!dev || !ctx || !g_rt.ready || !in.output || !in.position || !in.color || in.mode < 1 || in.mode > 5)
         return false;
     if (!view_init(dev, in, in.output->GetDesc().Format))
         return false;
@@ -955,9 +1009,9 @@ bool lw_rt_view(const LwRtViewInputs& in)
         ctx->MapBuffer(g_rt.view_cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
         if (!p)
             return false;
-        const float c[24] = { in.cam[0], in.cam[1], in.cam[2], in.tmin, in.right[0], in.right[1], in.right[2], in.tmax, in.up[0], in.up[1], in.up[2],
+        const float c[28] = { in.cam[0], in.cam[1], in.cam[2], in.tmin, in.right[0], in.right[1], in.right[2], in.tmax, in.up[0], in.up[1], in.up[2],
             std::exp2(in.mip_bias), in.fwd[0], in.fwd[1], in.fwd[2], measure ? 1.f : 0.f, in.proj[0], in.proj[1], in.proj[2], in.proj[3], float(in.mode),
-            g_rt.blend, g_rt.relief, in.normal_shift };
+            g_rt.blend, g_rt.relief, in.normal_shift, in.rough[0], in.rough[1], 0.f, 0.f };
         std::memcpy(p, c, sizeof(c));
         ctx->UnmapBuffer(g_rt.view_cb, MAP_WRITE);
     }

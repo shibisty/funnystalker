@@ -397,7 +397,7 @@ bool lw_gpu_tex_array(int array, int format, unsigned width, unsigned height, un
     td.Height = height;
     td.ArraySize = layers;
     td.MipLevels = mips;
-    td.Format = format == 1 ? TEX_FORMAT_BC1_UNORM : (format == 7 ? TEX_FORMAT_BC7_UNORM : TEX_FORMAT_BC3_UNORM); // mm10: BC7 - уровни файла как есть
+    td.Format = format == 1 ? TEX_FORMAT_BC1_UNORM : (format == 7 ? TEX_FORMAT_BC7_UNORM : (format == 5 ? TEX_FORMAT_BC5_UNORM : TEX_FORMAT_BC3_UNORM)); // mm10: BC7 - уровни файла как есть; mm21: BC5 - рельеф
     td.Usage = USAGE_DEFAULT;
     td.BindFlags = BIND_SHADER_RESOURCE;
     RefCntAutoPtr<ITexture> tex;

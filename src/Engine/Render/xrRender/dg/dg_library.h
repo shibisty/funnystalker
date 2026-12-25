@@ -14,6 +14,7 @@
 //
 // Заголовок и dg_library.cpp не знают о движке: камера приходит числами, строки лога уходят через set_log.
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace xray::render::lw
@@ -57,12 +58,15 @@ void set_log(void (*line)(const char* text));
 //   shadow [0|1]        рисовать ли мир в карты тени солнца (mm14; по умолчанию 1)
 //   gdetail [0|1] [смешивание] [рельеф] слои земли по маскам плиток (mm13); насколько высота слоя решает, какой виден на
 //                                       границе (0 - плавно по весам), и сила нормалей (mm18; по умолчанию 1, 12 и 1)
+//   mat [0|1] [рельеф]  материалы (mm21; по умолчанию 1 и 1): карты нормалей, гладкость, металл, затенение, метка листвы;
+//                       0 - только цвет, как до них; рельеф - во сколько раз усилить карты нормалей (0..4)
 //   rt [0|1] [треуг.] [расст.]  трассировка лучей (mm16; по умолчанию 0): строить ли структуры ускорения сеток, лежащих в
 //                       буферах (уровни моделей, плитки земли), и сколько треугольников строить за шаг мира (по
 //                       умолчанию 400000). 0 - построенные отпускаются. mm19: с ними - и общая сцена для лучей;
 //                       третье число - сколько расстановок она берёт самое большее (по умолчанию 1048576)
-//   rt_view [0..4]      проверочный вид лучами вместо кадра (mm19): 1 - цвет, 2 - нормали, 3 - глубина (как r_view 1-3, но
-//                       пиксель находит луч), 4 - расхождение с G-буфером; 0 - обычный кадр. Включает и rt
+//   rt_view [0..5]      проверочный вид лучами вместо кадра (mm19): 1 - цвет, 2 - нормали, 3 - глубина (как r_view 1-3, но
+//                       пиксель находит луч), 4 - расхождение с G-буфером, 5 - материал (mm21): красный - шероховатость,
+//                       зелёный - металл, синий - затенение; 0 - обычный кадр. Включает и rt
 //   rt_sun [0|1] [лучей] [размер] [всё]  тень от солнца лучами вместо карт тени (mm20; по умолчанию 0): лучей на пиксель кадра
 //                       (1..64, по умолчанию 1 - шум сводит TAA) и во сколько раз солнце шире настоящих 0,53 градуса
 //                       (0..20, по умолчанию 1; 0 - край без полутени); всё: 1 (по умолчанию) - тень отбрасывает и то, что
@@ -84,14 +88,29 @@ enum RtRowFlags : std::uint32_t
     RT_ROW_BLEND = 8      // полупрозрачная: в G-буфер не идёт (стекло), решает тот, кто пускает луч
 };
 
-struct RtRow // 32 байта: материал части - то же, что у вызова рисования (DrawItem)
+struct RtRow // 48 байт: материал части - то же, что у вызова рисования (DrawItem)
 {
     std::uint32_t first = 0;  // первый индекс части в буфере индексов
     std::uint32_t vertex = 0; // первая вершина сетки
     std::uint32_t flags = 0;  // RtRowFlags
-    std::uint32_t ground = 0;
+    std::uint32_t ground = 0; // плитка земли - номер RtGround; иначе (mm21) - номер MaterialRow
     std::int32_t array = -1; // массив текстур; -1 - цвет по виду материала
     float layer = 0.f, alpha = 0.f, tint = 0.f;
+    std::int32_t normal_array = -1; // mm21: рельеф и маска; -1 - нет или ещё нет
+    float normal_layer = 0.f;
+    std::int32_t mask_array = -1;
+    float mask_layer = 0.f;
+};
+
+// mm21: числа материала, как их берут шейдеры (lw_static.ps, шейдеры лучей): пять четвёрок.
+//   0: повтор картинок цвета и маски (x, y), повтор рельефа (z, w)
+//   1: множитель цвета (x, y, z), сила рельефа (w)
+//   2: шероховатость = маска.r * x + светлота цвета * y + рельеф.a * z + w
+//   3: металл = маска.g * x + y; затенение: доля от маска.b - z, от рельеф.b - w
+//   4: вид света (MaterialShade), высота, изнанка (0 - как есть, 1 - нормаль наоборот, 2 - отразить в плоскости листа), 0
+struct MaterialRow // 80 байт
+{
+    float v[20] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.85f };
 };
 
 struct RtGround // 80 байт: плитка земли - то же, что у шейдера lw_ground
@@ -123,14 +142,15 @@ struct RtGroup // расстановки одной сетки, лежащие �
     std::uint32_t flags = 0;             // RtGroupFlags
 };
 
-static_assert(sizeof(RtRow) == 32 && sizeof(RtGround) == 80, "layout: the ray shaders read these as they are");
+static_assert(sizeof(RtRow) == 48 && sizeof(MaterialRow) == 80 && sizeof(RtGround) == 80, "layout: the ray shaders read these as they are");
 
 struct RtScene
 {
     const RtGroup* groups = nullptr;
     const RtRow* rows = nullptr;
     const RtGround* grounds = nullptr;
-    std::uint32_t group_count = 0, row_count = 0, ground_count = 0;
+    const MaterialRow* materials = nullptr; // mm21
+    std::uint32_t group_count = 0, row_count = 0, ground_count = 0, material_count = 0;
     std::uint32_t instances = 0; // расстановок во всех группах
     float ground_blend = 12.f, ground_relief = 1.f;
 };
@@ -143,7 +163,7 @@ struct Gpu
 {
     bool (*resize)(int pool, std::uint32_t units) = nullptr;
     void (*write)(int pool, std::uint32_t at, const void* data, std::uint32_t count) = nullptr;
-    // Текстуры (mm9): массив слоёв одного формата (1 - BC1, 3 - BC3, 7 - BC7) и размера - завести; уровень слоя - записать.
+    // Текстуры (mm9): массив слоёв одного формата (1 - BC1, 3 - BC3, 5 - BC5, 7 - BC7) и размера - завести; уровень слоя - записать.
     // Номера массивов идут подряд с нуля и живут до release.
     bool (*tex_array)(int array, int format, std::uint32_t width, std::uint32_t height, std::uint32_t mips, std::uint32_t layers) = nullptr;
     void (*tex_write)(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data,
@@ -196,6 +216,10 @@ struct DrawItem
     float alpha = 0.f;                   // порог вырезания (0 - нет)
     float lod = 0.f;
     bool two_sided = false; // грани не отбрасывать
+    // mm21: рельеф и маска (массив -1 - нет или ещё нет) и строка DrawFrame::materials
+    int normal_array = -1, mask_array = -1;
+    float normal_layer = 0.f, mask_layer = 0.f;
+    std::uint32_t material = 0;
     // mm13: плитка земли - рисуется шейдером lw_ground (вершины несут веса слоёв, а не место на текстуре)
     bool ground = false;
     float guv[4] = { 0.f, 0.f, 0.f, 0.f };     // карта цвета: uv в углу плитки и прирост на метр вдоль z и вдоль x
@@ -209,6 +233,7 @@ struct DrawItem
 struct DrawFrame
 {
     std::vector<DrawItem> items;
+    std::shared_ptr<const std::vector<MaterialRow>> materials; // mm21: числа материалов; пусто не бывает, если есть items
     int cull = 0;                                      // 0 - ccw, 1 - cw, 2 - не отбрасывать
     float ground_blend = 12.f, ground_relief = 1.f;    // mm18: смешивание слоёв земли по высоте и сила их нормалей (lw_gdetail)
 };

@@ -1,10 +1,23 @@
+#define DG_AREF	// mm21: метка листвы у точки G-буфера (pack_gbuffer) - ставится по материалу, hemi + 2
 #include "common.h"
 
 // mm8, mm9 (doc/library_plan.md LW3d, LW3e): мир библиотеки мувимейкера - G-буфер.
 // Текстура - слой массива lw_tex (массивы по формату и размеру, ставит lw_draw в t7); порог вырезания по альфе -
 // lw_mat.z. Пока текстуры нет (слой < 0), цвет - по виду материала (lw_mat.x, xrCore/common/LibraryStream.hpp:
 // StreamTint), вырезаемое - зелёным, как листва.
+//
+// mm21 (LW15b): материал целиком - карта нормалей, маска (шероховатость, металл или высота, затенение) и числа к ним
+// (docs/formats: materials.json; dg/dg_library.h: MaterialRow). Та же арифметика у луча - dg_library_rt.cpp, lw_surface:
+// правка здесь требует правки там.
 Texture2DArray	lw_tex : register(t7);
+Texture2DArray	lw_rel : register(t10);
+Texture2DArray	lw_msk : register(t11);
+uniform float4	lw_map;	// x - слой карты нормалей, y - слой маски (< 0 - нет), z - двусторонняя ли часть
+uniform float4	lw_m0;	// повтор: xy - цвета и маски, zw - нормалей
+uniform float4	lw_m1;	// rgb - множитель цвета, w - сила рельефа
+uniform float4	lw_m2;	// шероховатость = маска.r * x + светлота цвета * y + нормаль.a * z + w
+uniform float4	lw_m3;	// металл = маска.g * x + y; затенение: доля от маска.b - z, от нормаль.b - w
+uniform float4	lw_m4;	// x - вид света (1 - лист), y - высота, z - изнанка: 1 - нормаль наоборот, 2 - лист, нормаль отражается в его плоскости
 uniform float4	lw_mat;	// x - вид материала, y - слой текстуры (< 0 - нет), z - порог вырезания, w - уровень модели
 
 struct lw_p
@@ -13,6 +26,24 @@ struct lw_p
 	float4	position	: TEXCOORD1;
 	float3	N			: TEXCOORD2;
 };
+
+// Нормаль с рельефом. Осей вдоль текстуры у вершин нет: их дают сдвиги места (p1, p2) и uv (u1, u2) между соседними
+// пикселями. bump.xy - наклон вдоль u и v (v - вниз по картинке), bump.z - вдоль нормали.
+float3 lw_relief( float3 n, float3 p1, float3 p2, float2 u1, float2 u2, float3 bump )
+{
+	float3	c2	= cross( p2, n );
+	float3	c1	= cross( n, p1 );
+	float	side	= dot( p1, c2 ) < 0.0 ? -1.0 : 1.0;
+	float3	tu	= ( c2 * u1.x + c1 * u2.x ) * side;
+	float3	tv	= ( c2 * u1.y + c1 * u2.y ) * side;
+	float	l	= dot( tu, tu );
+	if ( l < 1e-30 )
+		return n;
+	float3	t	= tu / sqrt( l );
+	float3	b	= cross( n, t );
+	b			= dot( b, tv ) < 0.0 ? -b : b;
+	return normalize( t * bump.x + b * bump.y + n * bump.z );
+}
 
 f_deffer main( lw_p I )
 {
@@ -26,15 +57,41 @@ f_deffer main( lw_p I )
 	else if ( lw_mat.x > 0.5 )
 		c	= float3( 0.10, 0.22, 0.26 );	// вода
 
-	float4	t	= lw_tex.Sample( smp_base, float3( I.tc, max( lw_mat.y, 0.0 ) ) );
+	float2	uv	= I.tc * lw_m0.xy;
+	float4	t	= lw_tex.Sample( smp_base, float3( uv, max( lw_mat.y, 0.0 ) ) );
 	if ( lw_mat.y >= 0.0 )
 	{
 		clip( t.a - lw_mat.z );
-		c	= t.rgb;
+		c	= saturate( t.rgb * lw_m1.rgb );
 	}
 	else if ( lw_mat.z > 0.0 )
 		c	= float3( 0.20, 0.30, 0.12 );
 
-	float4	Ne	= float4( normalize( I.N ), I.position.w );
-	return pack_gbuffer( Ne, float4( I.position.xyz + Ne.xyz * def_virtualh * 0.5, 0.125 ), float4( c, def_gloss ) );
+	// карт ещё нет - числа, при которых их нет и на вид
+	float4	mk	= lw_msk.Sample( smp_base, float3( uv, max( lw_map.y, 0.0 ) ) );
+	mk			= lw_map.y >= 0.0 ? mk : float4( 0.8, 0.0, 1.0, 1.0 );
+	float4	nm	= lw_rel.Sample( smp_base, float3( I.tc * lw_m0.zw, max( lw_map.x, 0.0 ) ) );
+	nm			= lw_map.x >= 0.0 ? float4( nm.xy * 2.0 - 1.00392, nm.zw ) : float4( 0.0, 0.0, 1.0, 0.8 );
+	float	rough	= clamp( mk.r * lw_m2.x + dot( pow( c, 2.2 ), float3( 0.2126, 0.7152, 0.0722 ) ) * lw_m2.y + nm.a * lw_m2.z + lw_m2.w, 0.04, 1.0 );
+	float	metal	= saturate( mk.g * lw_m3.x + lw_m3.y );
+	float	ao		= saturate( 1.0 - lw_m3.z * ( 1.0 - mk.b ) - lw_m3.w * ( 1.0 - nm.b ) );
+
+	float3	n	= normalize( I.N );
+	float3	p1	= ddx( I.position.xyz );
+	float3	p2	= ddy( I.position.xyz );
+	float3	g	= cross( p1, p2 );
+	float3	nr	= n;
+	if ( lw_map.x >= 0.0 )
+		nr	= lw_relief( n, p1, p2, ddx( I.tc ), ddy( I.tc ), float3( nm.xy * lw_m1.w, sqrt( saturate( 1.0 - dot( nm.xy, nm.xy ) ) ) ) );
+	if ( lw_m4.z > 0.5 && lw_map.z > 0.5 && dot( n, g ) * dot( I.position.xyz, g ) > 0.0 )	// изнанка двусторонней части
+		nr	= lw_m4.z > 1.5 ? reflect( nr, normalize( g ) ) : -nr;
+
+	// шероховатость и металл - числами G-буфера: блеск между dg_pbr.y и dg_pbr.z, металл - через материал (dg_metal)
+	float	gd		= dg_pbr.z - dg_pbr.y;
+	float	gloss	= saturate( ( rough - dg_pbr.y ) / ( abs( gd ) < 0.001 ? 0.001 : gd ) );
+	float	mtl		= metal > 0.05 ? ( 2.5 + metal ) * 0.25 + 0.5 * 1.333333333 / 31.0 : 0.125;
+	float	hemi	= I.position.w * ao;
+	if ( abs( lw_m4.x - 1.0 ) < 0.25 )
+		hemi	= DG_FOLIAGE_HEMI( hemi );
+	return pack_gbuffer( float4( nr, hemi ), float4( I.position.xyz + nr * def_virtualh * 0.5, mtl ), float4( c, gloss ) );
 }
