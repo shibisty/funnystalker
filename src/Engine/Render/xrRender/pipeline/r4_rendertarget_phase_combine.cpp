@@ -2,6 +2,7 @@
 #include "Core/xrCore/frame_census.h" // net879
 #include "Engine/Render/xrRender/dxEnvironmentRender.h"
 #include "Engine/Render/xrRender/dg/dg_passes.h" // net437: TAA на Diligent
+#include "Engine/Render/xrRender/dg/dg_daylight.h" // mm15: свет дня под облачностью
 #include "Engine/Render/xrRender/DetailManager.h" // net503
 #include "Core/xrCore/Threading/TaskManager.hpp" // net635: зонды в фоне
 #include "Engine/xrEngine/materials/GameMtlLib.h" // net643: вода (flLiquid) - дымка над водой
@@ -1698,6 +1699,21 @@ void CRenderTarget::dg_sky_dispatch()
     }
     s.env_mix = mix * ps_dg_sky_ambient;
     s.tone = std::clamp(ps_dg_sky_tone * dg_world_mult(&ps_dg_skyw[0][2], 3), 0.f, 1.f) * (1.f - night); // net1038: тон ЗП по времени и погоде
+    // mm15: под облачностью яркость неба - от солнца времени суток, а не от солнца ключа погоды (dg/dg_daylight.h):
+    // ключи пасмурной погоды гасят солнце под нарисованные облака, облака DG гасят его сами. Нужно истинное солнце
+    // (env_celestial); покрытие - как у облаков ниже (cvar >= 0 перекрывает погоду только при dg_clouds_manual 1)
+    {
+        const bool lw_manual = ps_dg_clouds_manual != 0;
+        const auto lw_wc = [&](float cvar, int field) {
+            return lw_manual && cvar >= 0.f ? cvar : std::clamp(env.dg_clouds[field], 0.f, 1.f);
+        };
+        const bool lw_clouds = env.celestial && ps_dg_clouds > 0.f && mix > 0.f && t_dg_clouds._get();
+        s.brightness *= daylight::frame(lw_clouds ? ps_dg_clouds_day : 0.f, ps_dg_clouds_under, sun_lum, to_sun.y,
+                                        lw_wc(ps_dg_clouds_cover, EnvDescriptorData::dgc_cover),
+                                        lw_wc(ps_dg_clouds_nimbo, EnvDescriptorData::dgc_nimbo), ps_dg_clouds_floor,
+                                        ps_dg_clouds_tone)
+                            .air;
+    }
     rhi::Resource* tex = dg::sky(s);
     if (cube0)
         _RELEASE(cube0);
@@ -1886,6 +1902,17 @@ void CRenderTarget::dg_sky_dispatch()
             }
             const float dt_wind = std::max(fr.fTimeDelta, 0.f) + world_jump;
             c.cache_reset = world_jump != 0.f; // net587: небо другое - кеш облаков сбросить
+            // mm15: свет облаков - «потолок темноты», уровень погоды, свет дня (посчитан выше, до таблиц неба).
+            // Вспышка молнии задана в единицах прежней яркости неба - остаётся какой была; смена настроек света или
+            // прыжок света дня - кеш облаков сбросить
+            {
+                const daylight::Light& lw_day = daylight::last();
+                c.dark_floor = ps_dg_clouds_floor;
+                c.weather_tone = ps_dg_clouds_tone;
+                c.gain = lw_day.gain;
+                c.flash /= lw_day.gain * lw_day.air;
+                c.cache_reset = c.cache_reset || lw_day.reset;
+            }
             // net585: ветер - мира (в ключах ЗП 0: облака стояли), иначе ключа
             const float wind_speed = env.world_wind_speed > 0.f ? env.world_wind_speed : env.wind_velocity;
             const float wind_dir = env.world_wind_speed > 0.f ? env.world_wind_dir : env.wind_direction;

@@ -365,6 +365,8 @@ extern ECORE_API float ps_dg_clouds, ps_dg_clouds_cover, ps_dg_clouds_type, ps_d
 extern ECORE_API float ps_dg_clouds_bottom, ps_dg_clouds_thick, ps_dg_clouds_wind, ps_dg_clouds_ambient, ps_dg_clouds_haze;
 extern ECORE_API int ps_dg_clouds_steps, ps_dg_clouds_res, ps_dg_async_clouds; // net1116
 extern ECORE_API float ps_dg_clouds_sun; // net550
+extern ECORE_API float ps_dg_clouds_floor, ps_dg_clouds_tone; // mm15: свет облаков под сплошной облачностью
+extern ECORE_API float ps_dg_clouds_day, ps_dg_clouds_under; // mm15: свет дня под облачностью
 extern ECORE_API float ps_dg_clouds_shadow, ps_dg_clouds_shadow_size, g_dg_cshadow[12]; // net558
 extern ECORE_API int ps_dg_clouds_env; // net560
 extern ECORE_API float ps_dg_clouds_scale, ps_dg_clouds_detail, ps_dg_clouds_erosion; // net561

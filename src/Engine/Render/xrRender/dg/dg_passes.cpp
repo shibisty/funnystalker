@@ -10504,6 +10504,9 @@ cbuffer DGClouds
     float4 g_ccirrus3; // net570: верхний ярус - x пелена (перисто-слоистые) 0..1, y рябь (перисто-кучевые) 0..1,
                        // z сила гало, w - ярус есть (любой вид > 0)
     float4 g_cshaft;   // net581: сумеречные лучи - x сила (0 - нет)
+                       // mm15: y - «потолок темноты» света в облаке (dg_clouds_floor, 0 - нет), z - доля уровня
+                       // погоды в свете низа облаков (dg_clouds_tone, 0 - нет), w - свет дня: во сколько раз
+                       // свет облаков ярче воздуха под ними (dg_daylight.h; 1 и меньше - как было)
     float4 g_cchk;     // net578: шахматка - x вкл, y смещение 0..3 этого кадра, zw размер сырого кадра (четверть)
     float4 g_ccache;   // net587: кеш неба - x сила (0 нет), y срок (кадров), z номер кадра кеша, w кадр сброса
 };
@@ -10931,11 +10934,39 @@ float cl_shafts(float3 d, float jit)
     return 1.0 - saturate(k * shade * mie * path * 0.6);
 }
 
+// mm15: уровень погоды для низа облаков. Небо без облаков держится за кубы погоды (тон ЗП, cs_tone: отношение «куб /
+// атмосфера» по поясам высоты), свет облаков шёл мимо него. x - доля (0 - нет): тон неба включён (ночью он выключен)
+// и облачность сплошная (ясное небо не меняется); y - яркость куба погоды в поясе луча, в единицах света точки
+// облака (таблица вида до множителя света дня g_cshaft.w)
+float2 cl_weather_level(float3 d)
+{
+    const float k = saturate(g_cshaft.z) * saturate(g_tone2.w * 8.0) * smoothstep(0.35, 0.75, max(g_clayer.z, g_cstorm.z));
+    if (k <= 0.0)
+        return float2(0.0, 0.0);
+    const float lat = asin(clamp(d.y, 0.0, 1.0));
+    const float c = sqrt(lat / (kPi * 0.5));
+    const float3 r = g_tonelut.SampleLevel(g_tonelut_sampler, float2(c, 0.25), 0).rgb;
+    const float3 avg = g_tonelut.SampleLevel(g_tonelut_sampler, float2(c, 0.75), 0).rgb;
+    return float2(k, dot(r * avg, float3(0.2126, 0.7152, 0.0722)) / max(g_cshaft.w, 1.0));
+}
+
+// mm15: свет дымки под сплошным слоем: яркость - уровень погоды (cl_weather_level().y), цвет - всего света, что упал
+// на верх слоя (солнце и небо)
+float3 cl_weather_haze(float level)
+{
+    const float3 L = normalize(g_sun.xyz);
+    const float3 top = transmittance(kBottom + g_clayer.x + g_clayer.y, L.y) * max(L.y, 0.0) + kPi * cl_sky();
+    return top * (level / max(dot(top, float3(0.2126, 0.7152, 0.0722)), 1e-6));
+}
+
+// mm15: следующий кусок литерала (C2026: кусок с cl_march со вставками mm15 вырос бы за 16 КБ)
+)" R"(
 // net560: луч через слой облаков из камеры в направлении d - rgb свет (единицы таблицы вида), a пропускание;
 // cs_clouds (экран) и куб окружения (cs_env с DG_ENV_CLOUDS: окружающий свет и отражения с облаками)
 float4 cl_march(float3 d, uint steps, float jit, bool detail)
 {
     float4 res = float4(0.0, 0.0, 0.0, 1.0);
+    const float2 wlv = cl_weather_level(d); // mm15: уровень погоды для низа облаков и дымки под слоем
     const float bottom = g_clayer.x, thick = g_clayer.y;
     const float r0 = kBottom + g_cwind.y;
     const float rb = kBottom + bottom, rt = rb + max(thick, g_cstorm.y); // net571: башни грозы выше слоя
@@ -11015,6 +11046,44 @@ float4 cl_march(float3 d, uint steps, float jit, bool detail)
                 ms *= lerp(1.0, powder, 0.7 * saturate(0.5 + 0.5 * -cth) + 0.15);
                 // net550: небо изотропно - рассеянный им свет = sig x L (фаза интегрируется в 1), без 1/4pi
                 float3 S = sig * (sun_atm * ms * g_clayer2.x + sky * amb * lerp(0.6, 1.0, saturate(h)));
+                // mm15: под толстым слоем от солнца не оставалось ничего (октавы гаснут экспонентой, самая медленная -
+                // exp(-0,043 od)), а от неба - 0,12 его голубого света: низ сплошной облачности тёмный и синий, вместе
+                // с ним - куб окружения и свет сцены. Как в облаках Terra (cloud_layers.gdshaderinc): рассеянный свет
+                // солнца сквозь толщу спадает степенно, а не экспонентой - добавка там, где октавы уже погасли (толща
+                // больше ~40), к солнцу сильнее; и «потолок темноты» на весь свет точки - мягкий максимум (колено 3) с
+                // долей изотропно освещённого облака и неба: светлое почти не меняется, тёмное не темнее порога.
+                // Цвет потолка и света неба в глубине слоя - цвет всего, что упало на верх слоя (солнце и небо; днём
+                // почти белый): свет, прошедший толщу, не голубой. Яркость света неба прежняя
+                if (g_cshaft.y > 0.0)
+                {
+                    const float3 lw = float3(0.2126, 0.7152, 0.0722);
+                    const float3 top = sun_atm * max(dot(P / rP, L), 0.0) + kPi * sky;
+                    const float topy = max(dot(top, lw), 1e-6);
+                    const float3 deep = top * (dot(sky, lw) / topy);
+                    const float bare = saturate((amb - 0.2) / 0.8); // 1 - над точкой облака нет, 0 - толща
+                    const float fwc = 0.25 * (1.0 + cth) * (1.0 + cth);
+                    const float dfw = 0.7 + 1.3 * fwc * fwc * fwc;
+                    const float dk = 1.0 + 0.14 * od;
+                    const float diff = 0.12 * dfw * od * od / ((od * od + 1600.0) * dk * dk);
+                    float3 lit = sun_atm * ((ms + diff) * g_clayer2.x) + lerp(deep, sky, bare) * (amb * lerp(0.6, 1.0, saturate(h)));
+                    const float fy = g_cshaft.y * (0.05 * dot(sun_atm, lw) + 0.7 * dot(sky, lw));
+                    const float ry = dot(lit, lw) / max(fy, 1e-6);
+                    lit += top * (fy / topy) * (pow(ry * ry * ry + 1.0, 1.0 / 3.0) - ry);
+                    // уровень погоды: тёмный низ сплошного слоя (свет точки около порога fy) выходит на яркость куба
+                    // погоды в этом поясе неба - окружающий свет сцены в пасмурный день тот, под который ключ
+                    // погоды писал свой свет неба. Прибавка насыщается (не больше двух разниц): освещённые солнцем
+                    // места почти не меняются, порядок яркостей сохраняется, рисунок низа - тоже
+                    if (wlv.x > 0.0)
+                    {
+                        const float ly = dot(lit, lw);
+                        const float add = 2.0 * wlv.x * (max(wlv.y, 0.6 * fy) - fy) * ly / max(ly + fy, 1e-8);
+                        if (add >= 0.0)
+                            lit += top * (add / topy);
+                        else
+                            lit *= 1.0 + add / max(ly, 1e-8);
+                    }
+                    S = sig * lit;
+                }
                 // net575: молния в облаке - точечный источник внутри объёма; свет расходится диффузией (облако
                 // оптически толстое): свечение ~ exp(-r / радиус) / (r² + 0,3), изотропно
                 if (g_cflash.w > 0.0)
@@ -11033,7 +11102,14 @@ float4 cl_march(float3 d, uint steps, float jit, bool detail)
             // дальние облака - в дымку: пропускание к 1, свет к 0
             const float f = exp(-t0 / g_cwind.w);
             res = float4(C * f, lerp(1.0, T, f));
+            // mm15: под сплошной облачностью дальние облака уходят не в ясную атмосферу (она за слоем и светит
+            // слабее облаков: тёмная полоса у горизонта, пятно к солнцу), а в дымку под слоем - её яркость равна
+            // уровню погоды в поясе луча; непрозрачность облака с расстоянием не теряется
+            if (wlv.x > 0.0)
+                res = float4(res.rgb + cl_weather_haze(wlv.y) * (wlv.x * (1.0 - f) * (1.0 - T)), lerp(res.a, T, wlv.x));
         }
+        else if (t0 >= 80.0 && wlv.x > 0.0) // mm15: дальше 80 км облака не считаются - там та же дымка
+            res = float4(cl_weather_haze(wlv.y) * wlv.x, 1.0 - wlv.x);
     }
     // net565: перистые - выше, за кучевыми: видны сквозь их пропускание; net569: между ними - средний ярус
     const float4 ci = cl_cirrus(d);
@@ -11043,9 +11119,14 @@ float4 cl_march(float3 d, uint steps, float jit, bool detail)
     // net571: полосы дождя - ближе облаков (под ними)
     const float4 rn = cl_rain(d, jit);
     // net581: сумеречные лучи - затенённый облаками воздух гасит часть неба за собой
+    // mm15: свет дня - на свет всех ярусов и полос дождя (пропускание не трогаем): облака освещены солнцем над ними
+    if (g_cshaft.w > 1.0)
+        return float4((rn.rgb + rn.a * sky_c.rgb) * g_cshaft.w, rn.a * sky_c.a * cl_shafts(d, jit));
     return float4(rn.rgb + rn.a * sky_c.rgb, rn.a * sky_c.a * cl_shafts(d, jit));
 }
 
+// mm15: следующий кусок литерала - запас куску с cl_march
+)" R"(
 [numthreads(8, 8, 1)]
 void cs_clouds(uint3 id : SV_DispatchThreadID)
 {
@@ -11361,7 +11442,15 @@ bool clouds_create(IRenderDevice* dev)
     pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers;
     pci.PSODesc.ResourceLayout.NumImmutableSamplers = 4;
     pci.pCS = g_clouds.cs;
+    // mm15: cs_clouds читает таблицу тона погоды (g_tonelut, cl_weather_level) - ей нужен сэмплер; дальше pci берут
+    // другие входы того же исходника, им возвращается прежний набор
+    const ImmutableSamplerDesc samplers_tone[] = {{SHADER_TYPE_COMPUTE, "g_trans", lin}, {SHADER_TYPE_COMPUTE, "g_view", lin},
+        {SHADER_TYPE_COMPUTE, "g_cshape", wrap}, {SHADER_TYPE_COMPUTE, "g_cdetail", wrap}, {SHADER_TYPE_COMPUTE, "g_tonelut", lin}};
+    pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers_tone;
+    pci.PSODesc.ResourceLayout.NumImmutableSamplers = 5;
     dev->CreateComputePipelineState(pci, &g_clouds.pso);
+    pci.PSODesc.ResourceLayout.ImmutableSamplers = samplers; // mm15
+    pci.PSODesc.ResourceLayout.NumImmutableSamplers = 4;
     if (!g_clouds.pso)
         return false;
     g_clouds.pso->CreateShaderResourceBinding(&g_clouds.srb, true);
@@ -11915,6 +12004,9 @@ ITexture* clouds(const CloudsInputs& in)
         }
         // net578: шахматка - порядок Байера 2x2 по кадрам: (0,0), (1,1), (1,0), (0,1)
         c.cshaft[0] = std::max(in.shafts, 0.f); // net581
+        c.cshaft[1] = std::clamp(in.dark_floor, 0.f, 1.f); // mm15
+        c.cshaft[2] = std::clamp(in.weather_tone, 0.f, 1.f);
+        c.cshaft[3] = std::clamp(in.gain, 1.f, 32.f);
         static constexpr float kBayer[4] = {0.f, 3.f, 1.f, 2.f};
         c.cchk[0] = chk ? 1.f : 0.f;
         c.cchk[1] = kBayer[in.frame & 3u];
@@ -11982,6 +12074,8 @@ ITexture* clouds(const CloudsInputs& in)
     set("g_view", g_sky.view->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_cshape", g_cnoise.shape->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_cdetail", g_cnoise.detail->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    if (g_sky.tone) // mm15: уровень погоды для облаков (cl_weather_level); таблицу этого кадра уже посчитал sky()
+        set("g_tonelut", g_sky.tone->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     set("g_out", g_clouds.out->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
     cx()->CommitShaderResources(g_clouds.srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     cc_->DispatchCompute(DispatchComputeAttribs{(rw + 7) / 8, (rh + 7) / 8, 1}); // net578: шахматка - четверть

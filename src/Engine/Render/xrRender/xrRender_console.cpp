@@ -584,6 +584,15 @@ int ps_dg_clouds_env = 1; // net560: облака в кубе окружения
 float ps_dg_clouds_shadow = 0.85f; // net558: тень облаков на земле (сила)
 float ps_dg_clouds_shadow_size = 16.f; // net558: область карты тени вокруг камеры, км
 float g_dg_cshadow[12] = {}; // net558: строки вид -> uv карты тени (2 x float4), x[8] - сила (0 - нет)
+// mm15: свет облаков под сплошной облачностью (dg_passes.cpp, cl_march): «потолок темноты» - ниже этой доли
+// изотропно освещённого облака и неба точка облака не темнеет (0 - как было до mm15); доля уровня погоды (кубов
+// неба ЗП) в свете низа облаков (0 - как было). Свет дня (dg/dg_daylight.h): доля солнца времени суток в яркости
+// облаков и неба под облачностью (0 - как было: от солнца ключа погоды) и доля света дня, что остаётся воздуху под
+// сплошным слоем. Пока подбираются - в настройки не сохраняются
+float ps_dg_clouds_floor = 0.15f;
+float ps_dg_clouds_tone = 1.f;
+float ps_dg_clouds_day = 1.f;
+float ps_dg_clouds_under = 0.3f;
 float ps_dg_clouds_sun = 2.f; // net550: сила солнца в облаках (толстое облако отражает ~0,25 освещённости - октавы дают ~0,1)
 // net575: молния ЗП этого кадра (dxThunderboltRender) - xyz центр (мир, м), w фаза 0..1, [4] - кадр
 float g_dg_bolt[5] = {};
@@ -1761,6 +1770,10 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::I("dg_async_clouds", &ps_dg_async_clouds, 0, 2)); // net1116
     CV.push_back(RenderCVar::F("dg_clouds_haze", &ps_dg_clouds_haze, 5.f, 200.f));
     CV.push_back(RenderCVar::F("dg_clouds_sun", &ps_dg_clouds_sun, 0.f, 8.f)); // net550
+    CV.push_back(RenderCVar::F("dg_clouds_floor", &ps_dg_clouds_floor, 0.f, 1.f).NoSave()); // mm15
+    CV.push_back(RenderCVar::F("dg_clouds_tone", &ps_dg_clouds_tone, 0.f, 1.f).NoSave()); // mm15
+    CV.push_back(RenderCVar::F("dg_clouds_day", &ps_dg_clouds_day, 0.f, 1.f).NoSave()); // mm15
+    CV.push_back(RenderCVar::F("dg_clouds_under", &ps_dg_clouds_under, 0.f, 1.f).NoSave()); // mm15
     CV.push_back(RenderCVar::F("dg_clouds_shadow", &ps_dg_clouds_shadow, 0.f, 1.f)); // net558
     CV.push_back(RenderCVar::I("dg_clouds_env", &ps_dg_clouds_env, 0, 1)); // net560
     CV.push_back(RenderCVar::F("dg_clouds_scale", &ps_dg_clouds_scale, 1.f, 40.f)); // net561

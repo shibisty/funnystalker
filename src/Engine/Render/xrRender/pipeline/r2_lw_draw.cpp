@@ -7,11 +7,14 @@
 // текстур пока нет - цвет по виду материала. Вызов на команду: место ячейки и первая матрица - константой lw_rec.
 // Следующий шаг (doc/library_plan.md) - один multi-draw на проход и текстуры.
 #include "Engine/Render/xrRender/Blender.h"
+#include "Engine/Render/xrRender/dg/dg_daylight.h"
 #include "Engine/Render/xrRender/dg/dg_library.h"
 #include "Engine/Render/xrRender/dg/dg_library_gpu.h"
 #include "Engine/Render/xrRender/lw_draw.h"
 
 #include <atomic>
+#include <cmath>
+#include <cstring>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -228,6 +231,40 @@ void lw_draw_release()
     g_lw_off = false;
 }
 
+// mm15: раз в 300 кадров, пока мир рисуется, - строки о погоде кадра: чем ключ погоды и настройки неба гасят или
+// поднимают свет. Нужны сводке стенда, чтобы картинку пасмурного дня разбирать по числам, а не на глаз. После смены
+// настроек света облаков (dg_clouds_*) - ещё раз через два кадра: свет дня кадра считает сборка, уже после этого места.
+static void lw_env_note(u32 frame)
+{
+    static float s_tuned[4] = { -1.f, -1.f, -1.f, -1.f };
+    static u32 s_due = 0;
+    const float tuned[4] = { ps_dg_clouds_floor, ps_dg_clouds_tone, ps_dg_clouds_day, ps_dg_clouds_under };
+    if (std::memcmp(s_tuned, tuned, sizeof(tuned)) != 0)
+    {
+        std::memcpy(s_tuned, tuned, sizeof(tuned));
+        s_due = frame + 2;
+    }
+    if (!(lw::level_hidden() || lw::shadow_wanted()) || (frame % 300 != 150 && frame != s_due))
+        return;
+    const auto& e = RHost().Environment().Descriptor();
+    const float sun_lum = 0.3f * e.sun_color.x + 0.59f * e.sun_color.y + 0.11f * e.sun_color.z;
+    const int minutes = int(std::fmod(e.world_seconds, 86400.0) / 60.0);
+    Msg("* [LW] env: %02d:%02d, sun height %.2f, sun colour %.3f %.3f %.3f (lum %.3f), sky colour %.3f %.3f %.3f, hemi %.3f %.3f %.3f, "
+        "ambient %.3f %.3f %.3f, rain %.2f, fog %.2f",
+        minutes / 60, minutes % 60, -e.sun_dir.y, e.sun_color.x, e.sun_color.y, e.sun_color.z, sun_lum, e.sky_color.x, e.sky_color.y, e.sky_color.z,
+        e.hemi_color.x, e.hemi_color.y, e.hemi_color.z, e.ambient.x, e.ambient.y, e.ambient.z, e.rain_density, e.fog_density);
+    Msg("* [LW] env: clouds cover %.2f, type %.2f, alto %.2f, nimbo %.2f, storm %.2f; dg_sky_mix %.2f, dg_sky_scale %.2f, dg_sky_tone %.2f, "
+        "dg_clouds_floor %.2f, dg_clouds_tone %.2f",
+        e.dg_clouds[EnvDescriptorData::dgc_cover], e.dg_clouds[EnvDescriptorData::dgc_type], e.dg_clouds[EnvDescriptorData::dgc_alto],
+        e.dg_clouds[EnvDescriptorData::dgc_nimbo], e.dg_clouds[EnvDescriptorData::dgc_storm], ps_dg_sky_mix, ps_dg_sky_scale, ps_dg_sky_tone,
+        ps_dg_clouds_floor, ps_dg_clouds_tone);
+    // свет дня под облачностью (dg/dg_daylight.h) - что посчитала сборка прошлого кадра
+    const daylight::Light& d = daylight::last();
+    Msg("* [LW] env: daylight - overcast %.2f, sun of a clear day %.3f, sun for the clouds %.3f, for the air under them %.3f; sky brightness x%.2f, "
+        "cloud light x%.2f; dg_clouds_day %.2f, dg_clouds_under %.2f",
+        d.over, d.sun_clear, d.sun_cloud, d.sun_air, d.air, d.gain, ps_dg_clouds_day, ps_dg_clouds_under);
+}
+
 // mm14: шаг мира в кадре - до задач каскадов солнца. Зовётся из CRender::Calculate перед фазами отсечения: фаза
 // rp_cull_sun при r2_mt_render запускает задачи, которые тут же пишут карты тени рабочими потоками (lw_draw_shadow), а
 // шаг мира меняет буферы видеокарты - растит, дописывает. Шаг в начале CRender::Render (как было до mm14) шёл уже
@@ -258,7 +295,8 @@ void lw_frame_step()
     cam.height = RHost().Frame().dwHeight;
     cam.frame = frame;
     lw::frame(cam);
-    lw_geom_sync(); // буферы могли смениться - геометрию под них сразу, до потоков каскадов
+    lw_geom_sync();     // буферы могли смениться - геометрию под них сразу, до потоков каскадов
+    lw_env_note(frame); // mm15
 }
 
 void lw_draw(CBackend& cmd_list)

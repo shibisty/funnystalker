@@ -5,12 +5,14 @@
 
 #include "Core/xrCore/common/LibraryArchive.hpp"
 #include "Core/xrCore/common/LibraryRuntime.hpp"
+#include "Engine/Render/xrRender/dg/dg_daylight.h"
 #include "Engine/Render/xrRender/dg/dg_library.h"
 
 #include "library_stream_test_data.h"
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -944,4 +946,106 @@ TEST_CASE("library render: one step a frame number; cascade lists asked from oth
     lw::shutdown();
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);
+}
+
+// mm15: свет дня под облачностью (dg/dg_daylight.h) - только арифметика, без мира библиотеки. Имя начинается с
+// library, чтобы случай шёл в обычном прогоне stand_build.bat tests -run "library*"
+TEST_CASE("library render: daylight - under solid cloud the sky is lit by the sun of the hour, not by the sun of the weather key (mm15)")
+{
+    namespace dl = xray::render::daylight;
+    const float noon = 0.53f; // синус высоты солнца: 32 градуса, утро стенда
+    // ясный ключ погоды игры при этой высоте - 0,84: кривая подобрана по нему
+    CHECK(dl::sun_clear(noon) == doctest::Approx(0.84f).epsilon(0.02));
+    CHECK(dl::sun_clear(0.9f) > dl::sun_clear(noon));
+    CHECK(dl::sun_clear(0.1f) < 0.5f * dl::sun_clear(noon));
+    CHECK(dl::sun_clear(0.f) < 0.01f);
+    CHECK(dl::sun_clear(-0.5f) < 0.01f);
+
+    // ясная погода (покрытие ниже порога): ничего не меняется, каким бы ни было солнце ключа
+    for (const float key : { 0.f, 0.3f, 0.84f, 1.5f })
+    {
+        const dl::Light l = dl::solve(1.f, 0.3f, key, noon, 0.25f, 0.f);
+        CHECK(l.over == 0.f);
+        CHECK(l.air == 1.f);
+        CHECK(l.gain == 1.f);
+    }
+
+    // дождь днём: солнце ключа 0. Облака освещены солнцем ясного дня, воздух под слоем - его долей
+    const dl::Light rain = dl::solve(1.f, 0.3f, 0.f, noon, 0.85f, 0.8f);
+    CHECK(rain.over == 1.f);
+    CHECK(rain.sun_cloud == doctest::Approx(dl::sun_clear(noon)));
+    CHECK(rain.sun_air == doctest::Approx(0.3f * dl::sun_clear(noon)));
+    CHECK(rain.air == doctest::Approx(rain.sun_air / 0.05f)); // было: нижний предел 0,05
+    CHECK(rain.gain == doctest::Approx(1.f / 0.3f));
+    CHECK(rain.air * rain.gain * 0.05f == doctest::Approx(dl::sun_clear(noon))); // вместе - солнце ясного дня
+    // вполовину облачно - оба множителя посередине по степени: вместе корень из полного
+    const dl::Light half = dl::solve(1.f, 0.3f, 0.f, noon, 0.55f, 0.f);
+    CHECK(half.over == doctest::Approx(0.5f));
+    CHECK(half.air * half.gain == doctest::Approx(std::sqrt(rain.air * rain.gain)));
+    CHECK(half.gain == doctest::Approx(std::sqrt(rain.gain)));
+    // доля света дня работает как облачность: половина доли при сплошной облачности - то же
+    const dl::Light part = dl::solve(0.5f, 0.3f, 0.f, noon, 0.85f, 0.8f);
+    CHECK(part.gain == doctest::Approx(half.gain));
+    CHECK(part.air == doctest::Approx(half.air));
+
+    // настройка 0 - как было: всё от солнца ключа
+    const dl::Light off = dl::solve(0.f, 0.3f, 0.f, noon, 0.85f, 0.8f);
+    CHECK(off.air == 1.f);
+    CHECK(off.gain == 1.f);
+
+    // ночь и сумерки: солнце под горизонтом - ничего не добавляется (свет луны остаётся за ключом)
+    for (const float h : { -0.9f, -0.2f, -0.02f })
+    {
+        const dl::Light night = dl::solve(1.f, 0.3f, 0.f, h, 0.85f, 0.8f);
+        CHECK(night.air == 1.f);
+        CHECK(night.gain == 1.f);
+    }
+
+    // только вверх: ключ ярче ясного дня не гасится; ключ ярче доли воздуха - воздух прежний, облака ярче
+    const dl::Light bright = dl::solve(1.f, 0.3f, 1.5f, noon, 0.85f, 0.f);
+    CHECK(bright.air == 1.f);
+    CHECK(bright.gain == 1.f);
+    const dl::Light cloudy = dl::solve(1.f, 0.3f, 0.4f, noon, 0.85f, 0.f);
+    CHECK(cloudy.air == 1.f);
+    CHECK(cloudy.gain == doctest::Approx(dl::sun_clear(noon) / 0.4f));
+
+    // по мере облачности - плавно и не убывая; свет облаков не меньше воздуха и не больше предела
+    float air = 1.f, gain = 1.f;
+    for (int k = 0; k <= 100; ++k)
+    {
+        const float cover = float(k) * 0.01f;
+        const dl::Light l = dl::solve(1.f, 0.3f, 0.f, noon, cover, 0.f);
+        CHECK(l.air >= air);
+        CHECK(l.gain >= gain);
+        CHECK(l.air <= air * 1.08f); // без скачков: шаг покрытия 0,01 - не больше нескольких процентов
+        CHECK(l.gain <= gain * 1.08f);
+        CHECK(l.gain <= 32.f);
+        air = l.air, gain = l.gain;
+    }
+    // доля воздуха 0: воздух остаётся на нижнем пределе, весь свет дня - облакам; предел множителя держится
+    const dl::Light none = dl::solve(1.f, 0.f, 0.f, 1.f, 1.f, 1.f);
+    CHECK(none.air == 1.f);
+    CHECK(none.gain == doctest::Approx(dl::sun_clear(1.f) / 0.05f));
+    CHECK(none.gain <= 32.f);
+
+    // кадр: смена настроек и прыжок света облаков сбрасывают кеш неба, плавный ход - нет
+    CHECK(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.15f, 1.f).reset); // первый кадр: настройки новые
+    CHECK_FALSE(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.15f, 1.f).reset);
+    CHECK(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.3f, 1.f).reset); // dg_clouds_floor
+    CHECK_FALSE(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.3f, 1.f).reset);
+    CHECK(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.3f, 0.f).reset);  // dg_clouds_tone
+    CHECK(dl::frame(1.f, 0.5f, 0.f, noon, 0.25f, 0.f, 0.3f, 0.f).reset);  // dg_clouds_under
+    CHECK(dl::frame(0.5f, 0.5f, 0.f, noon, 0.25f, 0.f, 0.3f, 0.f).reset); // dg_clouds_day
+    CHECK_FALSE(dl::frame(0.5f, 0.5f, 0.f, noon, 0.25f, 0.f, 0.3f, 0.f).reset);
+    CHECK(dl::frame(1.f, 0.3f, 0.f, noon, 0.25f, 0.f, 0.15f, 1.f).reset);
+    // погода сменилась разом (стенд: set_weather) - свет облаков прыгнул
+    CHECK(dl::frame(1.f, 0.3f, 0.f, noon, 0.85f, 0.8f, 0.15f, 1.f).reset);
+    CHECK(dl::last().gain == doctest::Approx(1.f / 0.3f));
+    CHECK_FALSE(dl::frame(1.f, 0.3f, 0.f, noon, 0.85f, 0.8f, 0.15f, 1.f).reset);
+    // погода расходится (покрытие по сотой за кадр - в игре в сотни раз медленнее) - кеш живёт
+    int resets = 0;
+    for (int k = 85; k >= 25; --k)
+        resets += dl::frame(1.f, 0.3f, 0.f, noon, float(k) * 0.01f, 0.f, 0.15f, 1.f).reset ? 1 : 0;
+    CHECK(resets == 0);
+    CHECK(dl::last().gain == 1.f);
 }

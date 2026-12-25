@@ -30,6 +30,17 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -weather имя  погода игры на время прогона (default_clear, default_cloudy, default_rain, default_thunder): без ключа
                 игра выбирает её сама, от прогона к прогону разную, и тени солнца в пасмурную не видны. Ставится
                 командой run_string level.set_weather(...) - в настройки игры не пишется
+  -tag имя      сохранить итог прогона под именем: сводка, лог и снимки копируются в tools/bench/last_lw_<имя>.txt,
+                last_lw_<имя>_log.txt, last_lw_<имя>_shot<N>.png - несколько прогонов подряд не затирают друг друга
+  -oldclouds    свет облаков движка как до mm15 (dg_clouds_floor 0, dg_clouds_tone 0, dg_clouds_day 0): с чем сравнивать
+                пасмурный кадр
+  -clouds П Т   «потолок темноты» света в облаке и доля уровня погоды в свете низа облаков (dg_clouds_floor П,
+                dg_clouds_tone Т; без ключа - как решит движок: 0.15 и 1)
+  -day Д В      свет дня под облачностью: доля солнца времени суток в яркости облаков и неба и доля света дня, что
+                остаётся воздуху под сплошным слоем (dg_clouds_day Д, dg_clouds_under В; без ключа - 1 и 0.3).
+                Все четыре настройки в файл настроек игры не сохраняются
+  -sweep        после снимка мира - серия снимков той же точки с разными настройками света облаков
+                (last_lw_sky_<имя>.png, список - SWEEP в этом файле): одна сборка и один прогон вместо нескольких
   -level имя    уровень игры (STAND_LEVEL или zaton)
   -render ключ  -rng или -rdg (STAND_RENDER или -rng)
   -cfg имя      конфигурация сборки (STAND_CFG или Mixed)
@@ -38,6 +49,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -baseline     тот же прогон без мира библиотеки (ни одной команды lw_*): с чем сравнивать код возврата движка
   -probe        после снимка мира - по снимку на каждый выключенный этап кадра движка (last_lw_probe_<этап>.png):
                 видно, какой проход рисует то, чего в мире нет. Этапы включаются обратно, в настройки игры не пишутся
+  -probe0       те же снимки, но до открытия мира - на уровне игры (после снимка last_lw_shot0.png): чей проход
+                рисует то, что видно в небе и над горизонтом и без мира
   -noshaders    не копировать шейдеры мира в каталог игры (gamedata\\shaders\\dg)
   -noshot       без снимков кадра
   -nodraw       мир не рисовать (lw_draw 0): только поток данных, как до mm8
@@ -59,6 +72,17 @@ LOG_COPY = os.path.join(BENCH, "last_lw_log.txt")
 SCRIPT = os.path.join(BENCH, "last_lw_bench.txt")
 SHOT = os.path.join(BENCH, "last_lw_shot%d.png")       # снимки кадра: 0 - до мира, 1 - мир, 2 - сверху
 PROBE_SHOT = os.path.join(BENCH, "last_lw_probe_%s.png")  # -probe: снимок с выключенным этапом кадра
+SKY_SHOT = os.path.join(BENCH, "last_lw_sky_%s.png")      # -sweep: снимок с настройками света облаков
+# -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
+# сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
+SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
+         ("floor", 0.15, 0.0, 0.0, 0.3),       # только «потолок темноты» и диффузия сквозь толщу
+         ("day", 0.15, 0.0, 1.0, 0.3),         # + свет дня: облака освещены солнцем времени суток
+         ("day_tone_half", 0.15, 0.5, 1.0, 0.3),   # + низ облаков наполовину к уровню куба погоды
+         ("floor30", 0.3, 0.0, 1.0, 0.3),      # свет дня и порог вдвое выше, без уровня погоды
+         ("under10", 0.15, 1.0, 1.0, 0.1),     # воздуху под слоем - десятая света дня
+         ("under100", 0.15, 1.0, 1.0, 1.0),    # воздуху под слоем - весь свет дня
+         ("engine", 0.15, 1.0, 1.0, 0.3)]      # как решит движок: свет дня и уровень погоды целиком
 # -probe: (имя снимка, команда, команда обратно). r_view и этапы r_stage_* в настройки игры не сохраняются
 # (NoSave); dg_water_debug - отладочный вид воды движка (обычно 0); lw_draw 0 - тот же миг без мира.
 PROBES = [("view_depth", "r_view 3", "r_view 0"),          # разбор кадра движка: глубина, альбедо, нормали, свет
@@ -77,7 +101,11 @@ PROBES = [("view_depth", "r_view 3", "r_view 0"),          # разбор кад
           ("taa", "r_stage_cb_taa 0", "r_stage_cb_taa 1"),
           ("water_debug1", "dg_water_debug 1", "dg_water_debug 0"),
           ("water_debug3", "dg_water_debug 3", "dg_water_debug 0"),
-          ("no_world", "lw_draw 0", "lw_draw 1")]
+          ("no_world", "lw_draw 0", "lw_draw 1"),
+          # mm15: свет облаков движка - как до mm15 и без уровня погоды (настройки NoSave; ждать дольше: облака
+          # сходятся к настройке несколько секунд)
+          ("clouds_before_mm15", "dg_clouds_floor 0|dg_clouds_tone 0|dg_clouds_day 0", "dg_clouds_floor 0.15|dg_clouds_tone 1|dg_clouds_day 1", 6.0),
+          ("clouds_no_weather_level", "dg_clouds_tone 0", "dg_clouds_tone 1", 6.0)]
 CAMERA = (0.0, 60.0, 0.0)                                # где камера стоит в мире движка
 NT_STATUS = {0xC0000005: "нарушение доступа", 0xC0000135: "не найдена DLL", 0xC0000409: "переполнение стека или abort",
              0xC000001D: "недопустимая инструкция", 0x80000003: "точка останова (assert)", 0xC00000FD: "переполнение стека"}
@@ -92,7 +120,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "lift": 0.0, "weather": "", "probe": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -109,13 +137,23 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-over", "-noground", "-nodetail", "-noshadow"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-probe0", "-over", "-noground", "-nodetail", "-noshadow", "-oldclouds", "-sweep"):
             o[a[1:]] = True
         elif a == "-at":
             try:
                 o["at"] = tuple(float(v) for v in take(3))
             except ValueError:
                 raise Usage("-at x y z: нужны три числа")
+        elif a == "-clouds":
+            try:
+                o["clouds"] = tuple(float(v) for v in take(2))
+            except ValueError:
+                raise Usage("-clouds потолок тон: нужны два числа")
+        elif a == "-day":
+            try:
+                o["day"] = tuple(float(v) for v in take(2))
+            except ValueError:
+                raise Usage("-day доля под_слоем: нужны два числа")
         elif a == "-gdetail":
             try:
                 o["gdetail"] = tuple(float(v) for v in take(2))
@@ -133,6 +171,10 @@ def parse(argv):
                 raise Usage("%s: нужно целое" % a)
         elif a in ("-world", "-level", "-cfg", "-game", "-exe"):
             o[a[1:]] = take()[0]
+        elif a == "-tag":
+            o["tag"] = take()[0]
+            if not o["tag"].replace("_", "").isalnum():       # имя идёт в имена файлов
+                raise Usage("-tag: имя - буквы, цифры и подчёркивания")
         elif a == "-weather":
             o["weather"] = take()[0]
             if not o["weather"].replace("_", "").isalnum():   # имя уходит в строку скрипта игры
@@ -152,21 +194,42 @@ def bench_text(o):
     """скрипт стенда xrFrame (tools/bench/README.md): камера, команды lw_*, ожидание, отчёт"""
     camera = (CAMERA[0], CAMERA[1] + o["lift"], CAMERA[2])   # -lift: мир и камера выше над уровнем игры
     # -weather: погода прогона - до снимков; несколько секунд на то, чтобы небо и облака движка сошлись к ней
-    weather = ['cmd run_string level.set_weather("%s", true)' % o["weather"], "wait 6"] if o["weather"] else []
+    weather = ['cmd run_string level.set_weather("%s", true)' % o["weather"], "wait 8"] if o["weather"] else []
+    # mm15: свет облаков движка (настройки не сохраняются): как до mm15 или свои числа - до погоды и снимков
+    clouds = (0.0, 0.0) if o["oldclouds"] else o["clouds"]
+    day = (0.0, 0.3) if o["oldclouds"] else o["day"]
+    if day:
+        weather = ["cmd dg_clouds_day %g" % day[0], "cmd dg_clouds_under %g" % day[1]] + weather
+    if clouds:
+        weather = ["cmd dg_clouds_floor %g" % clouds[0], "cmd dg_clouds_tone %g" % clouds[1]] + weather
     if o["baseline"]:
         return "\n".join(["# написан tools/bench/stand_lw.py (-baseline): прогон без мира библиотеки",
                           "cam %g,%g,%g hpb 0,-10,0" % camera, "warm 30"] + weather + ["wait %g" % o["secs"], "quit"]) + "\n"
     anchor = tuple(o["at"][k] - camera[k] for k in range(3))
     world = ' "" %s' % o["world"] if o["world"] else ""
     shot = (lambda k: ["shot %s" % SHOT % k]) if not o["noshot"] else (lambda k: [])
+    sweep = []
+    if o["sweep"] and not o["noshot"]:                    # mm15: та же точка, разные настройки света облаков
+        for name, floor, tone, dayk, under in SWEEP:
+            sweep += ["cmd dg_clouds_floor %g" % floor, "cmd dg_clouds_tone %g" % tone, "cmd dg_clouds_day %g" % dayk,
+                      "cmd dg_clouds_under %g" % under, "wait 6", "shot %s" % SKY_SHOT % name]
+        if clouds or day:                                 # серия кончается настройками движка: вернуть свои
+            sweep += ["cmd dg_clouds_floor %g" % (clouds or (0.15, 1.0))[0], "cmd dg_clouds_tone %g" % (clouds or (0.15, 1.0))[1],
+                      "cmd dg_clouds_day %g" % (day or (1.0, 0.3))[0], "cmd dg_clouds_under %g" % (day or (1.0, 0.3))[1], "wait 2"]
     probe = []
-    if o["probe"] and not o["noshot"]:
-        for name, on, back in PROBES:
-            probe += ["cmd %s" % on, "wait 1.5", "shot %s" % PROBE_SHOT % name, "cmd %s" % back]
+    if (o["probe"] or o["probe0"]) and not o["noshot"]:
+        for name, on, back, *rest in PROBES:              # несколько команд - через |, четвёртое поле - сколько ждать
+            if o["probe0"] and name == "no_world":
+                continue                                  # мира ещё нет
+            wait = rest[0] if rest else 1.5
+            probe += ["cmd %s" % c for c in on.split("|")] + ["wait %g" % wait, "shot %s" % PROBE_SHOT % name] + ["cmd %s" % c for c in back.split("|")]
+            if wait > 1.5:
+                probe += ["wait %g" % wait]               # и обратно сойтись - до следующего снимка
         probe += ["wait 1.5"]
+    probe0, probe = (probe, []) if o["probe0"] else ([], probe)
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % camera,
-             "warm 30"] + weather + shot(0) + [
+             "warm 30"] + weather + shot(0) + probe0 + [
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_level %d" % (1 if o["over"] else 0),      # mm11: 0 - мир и есть локация
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
@@ -184,7 +247,7 @@ def bench_text(o):
              "cmd lw_log 600",
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
              "wait %g" % o["secs"],
-             "cmd lw_stat"] + shot(1) + probe + ([
+             "cmd lw_stat"] + shot(1) + sweep + probe + ([
              "cam %g,%g,%g hpb 0,-40,0" % (camera[0], camera[1] + 90.0, camera[2]),     # тот же участок сверху
              "wait 8",
              "cmd lw_stat"] + shot(2) if not o["noshot"] else []) + [
@@ -260,7 +323,10 @@ def digest(lines):
             quit_seen = True
         elif any(k in s for k in ("FATAL ERROR", "stack trace:", "Unhandled exception", "Expression    :", "Description   :", "device removed",
                                   "! SDK-only command:  lw_", "! Unknown command:  lw_", "DEVICE_REMOVED", "DXGI_ERROR",
-                                  "! screenshot:", "Failed to make a screenshot")):
+                                  "! screenshot:", "Failed to make a screenshot",
+                                  # mm15: шейдеры облаков движка не собрались, настройки облаков или погода стенда не приняты
+                                  "! dg: shader 'cs_c", "! dg: shader 'cs_env", "! Unknown command:  dg_clouds_", "! SDK-only command:  dg_clouds_",
+                                  "! Unknown command:  run_string", "! SDK-only command:  run_string")):
             trouble.append(s)
     return world, bench, trouble, quit_seen, shader
 
@@ -300,6 +366,7 @@ def main(argv):
             print("stand_lw: %s" % e)
         return 2
     out = ["stand_lw %s" % time.strftime("%Y-%m-%d %H:%M:%S")]
+    begun = time.time()
     # базовый прогон пишет в свои файлы: его итог нужен рядом с итогом прогона с миром
     summary, log_copy, script = (p.replace("last_lw", "last_lw_baseline") if o["baseline"] else p for p in (SUMMARY, LOG_COPY, SCRIPT))
 
@@ -310,6 +377,17 @@ def main(argv):
             f.write("\n".join(out) + "\n")
         print("\n".join(out))
         print("сводка: %s" % os.path.relpath(summary, ROOT))
+        if o["tag"]:                                      # -tag: копии итога под своим именем
+            kept = []
+            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
+                dst = os.path.join(BENCH, os.path.basename(src).replace("last_lw", "last_lw_" + o["tag"], 1))
+                try:
+                    if os.path.isfile(src) and os.path.getmtime(src) >= begun - 1.0:
+                        shutil.copyfile(src, dst)
+                        kept.append(os.path.basename(dst))
+                except OSError:
+                    pass
+            print("под именем %s: %s" % (o["tag"], ", ".join(kept) if kept else "нечего сохранять"))
         return code
 
     exe = o["exe"] or os.path.join(ROOT, "bin", "x64", o["cfg"], "xrFrame.exe")
@@ -327,11 +405,13 @@ def main(argv):
     if not o["baseline"] and not o["nodraw"] and not o["noshaders"]:
         put_shaders(o["game"], out)
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
-    if shots and o["probe"]:
-        shots += [PROBE_SHOT % name for name, _on, _back in PROBES]
+    if shots and o["sweep"]:
+        shots += [SKY_SHOT % v[0] for v in SWEEP]
+    if shots and (o["probe"] or o["probe0"]):
+        shots += [PROBE_SHOT % v[0] for v in PROBES if not (o["probe0"] and v[0] == "no_world")]
     for p in shots:                                       # прежние снимки не выдать за новые
         try:
-            if os.path.basename(p).startswith("last_lw_probe_"):
+            if os.path.basename(p).startswith(("last_lw_probe_", "last_lw_sky_")):
                 os.remove(p)                              # снимков этапов много: прежние не храним
             else:
                 os.replace(p, p[:-4] + "_prev.png")
