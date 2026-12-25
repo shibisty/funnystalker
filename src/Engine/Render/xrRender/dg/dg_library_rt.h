@@ -47,4 +47,25 @@ struct LwRtViewInputs
     unsigned frame{};
 };
 bool lw_rt_view(const LwRtViewInputs& in);
+
+// mm20 (LW12c): тень от солнца лучами. Из каждой точки G-буфера - rays лучей к диску солнца; в output (R16F с записью из
+// шейдера) - доля солнца, что до точки дошла: 1 - светит целиком, 0 - закрыто. Полутень получается сама: у края тени закрыта
+// часть диска. Шум меняется по пикселю и кадру, кадры сводит TAA. После прохода output - в состоянии чтения шейдером.
+struct LwRtSunInputs
+{
+    Diligent::ITexture* position{}; // rt_Position
+    Diligent::ITexture* normal{};   // rt_Normal (может не быть при gbuffer_opt)
+    Diligent::ITexture* output{};
+    bool gbuffer_opt{};
+    float cam[3]{}, right[3]{}, up[3]{}, fwd[3]{}; // камера в мире движка
+    float proj[4]{};                               // _11, _22, _31, _32 проекции (с дрожанием)
+    float to_sun[3]{};                             // к солнцу, в мире движка, единичной длины
+    int rays{1};
+    float spread{}; // тангенс половины углового размера солнца
+    bool all{true}; // тень отбрасывает всё видимое; false - только то, что отбрасывает её в игре (низкая трава - нет)
+    int anisotropy{8};
+    float mip_bias{};
+    unsigned frame{};
+};
+bool lw_rt_sun(const LwRtSunInputs& in);
 } // namespace xray::render::dg

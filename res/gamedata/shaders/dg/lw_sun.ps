@@ -1,0 +1,25 @@
+#undef MSAA_OPTIMIZATION
+
+#include "common.h"
+#include "lmodel.h"
+#include "shadow.h"
+
+// mm20 (doc/library_plan.md LW12c): свет солнца на весь экран, когда тень посчитана лучами (dg_library_rt.cpp,
+// cs_lw_sun). То же, что accum_sun_near.ps и accum_sun_far.ps, но доля солнца - из s_lw_sun, а не из карт каскадов:
+// ни стыков, ни дальности карты, ни контактных теней по глубине экрана - луч видит и щель, и дом за ней.
+Texture2D<float>	s_lw_sun;	// 1 - солнце светит целиком, 0 - закрыто
+
+float4 main( v2p_TL2uv I ) : SV_Target
+{
+	gbuffer_data gbd = gbuffer_load_data( GLD_P( I.Tex0, I.HPos, ISAMPLE ) );
+	float4	_P	= float4( gbd.P, gbd.mtl );
+	float4	_N	= float4( gbd.N, gbd.hemi );
+
+	float	m	= xmaterial;
+#ifndef USE_R2_STATIC_SUN
+	m	= _P.w;
+#endif
+	float4	light	= plight_infinity( m, _P.xyz, _N.xyz, Ldynamic_dir.xyz );
+	float	s	= sunmask( float4( _P.xyz, 1.0 ) ) * s_lw_sun.Load( int3( I.HPos.xy, 0 ) );
+	return	blend( Ldynamic_color * light * s, I.Tex0 );
+}

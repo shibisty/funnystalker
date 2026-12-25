@@ -34,6 +34,19 @@ struct LwRayTargets
     Diligent::ITexture* output{};   // rt_Generic_0
 };
 bool lw_draw_rays(const LwRayTargets& targets);
+// mm20 (LW12c): тень от солнца лучами (команда lw_rt_sun). lw_sun_rays - один проход в начале накопления света солнца
+// (render_sun::flush, главный поток, G-буфер готов): sun_dir - куда светит солнце. lw_sun_ready - тень этого кадра готова:
+// накопление (accum_direct_cascade) вместо каскадов один раз рисует весь экран шейдером lw_sun, карты тени остаются туману и
+// прочим, кто их читает.
+struct LwSunTargets
+{
+    Diligent::ITexture* position{}; // rt_Position
+    Diligent::ITexture* normal{};   // rt_Normal, может не быть
+    u32 width{}, height{};          // их размер
+};
+void lw_sun_rays(const LwSunTargets& targets, const Fvector3& sun_dir);
+bool lw_sun_ready();
+ShaderElement* lw_sun_element();
 // Перед сносом рендера: шейдер и геометрия.
 void lw_draw_release();
 } // namespace xray::render::RENDER_NAMESPACE

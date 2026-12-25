@@ -47,6 +47,10 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
                 они заняли и за сколько секунд; снимок после этого - last_lw_rt.png (картинка та же, что на shot1).
                 mm19: затем - мир лучами (lw_rt_view 1-4) и рядом то же из G-буфера (r_view 1-3): снимки last_lw_rt_<вид>.png
                 и last_lw_rt_<вид>_raster.png; доля точек, где луч и G-буфер сошлись, - в сводке
+  -sun [N]      тень от солнца лучами (mm20, lw_rt_sun): та же точка с тенью от карт и лучами (N лучей на пиксель; без числа -
+                1) - кадр и только свет (r_view 5): снимки last_lw_rt_sun_maps.png, last_lw_rt_sun_rays.png и те же с
+                _light; время лучей - в сводке. Структуры ускорения строятся и без -rt
+  -hpb Г Н      куда смотрит камера: поворот и наклон в градусах (без ключа - 0 и -10)
   -rtbudget N   сколько треугольников строить за шаг мира (без ключа - как решит движок, 400000)
   -rtsecs с     сколько ждать построения (20)
   -level имя    уровень игры (STAND_LEVEL или zaton)
@@ -84,6 +88,7 @@ SKY_SHOT = os.path.join(BENCH, "last_lw_sky_%s.png")      # -sweep: снимок
 RT_SHOT = os.path.join(BENCH, "last_lw_rt.png")            # -rt: снимок после построения структур ускорения
 RT_VIEW_SHOT = os.path.join(BENCH, "last_lw_rt_%s.png")    # -rt (mm19): проверочные виды лучами и те же виды G-буфера
 RT_VIEWS = [("colour", 1), ("normals", 2), ("depth", 3), ("difference", 4)]   # lw_rt_view N; r_view N - то же без лучей (кроме 4)
+SUN_SHOTS = ["sun_%s%s" % (how, what) for how in ("maps", "rays") for what in ("", "_light")]   # -sun (mm20): last_lw_rt_<имя>.png
 # -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
 # сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
 SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
@@ -131,7 +136,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "hpb": (0.0, -10.0), "sun": 0, "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -155,6 +160,15 @@ def parse(argv):
                 o["at"] = tuple(float(v) for v in take(3))
             except ValueError:
                 raise Usage("-at x y z: нужны три числа")
+        elif a == "-hpb":
+            try:
+                o["hpb"] = tuple(float(v) for v in take(2))
+            except ValueError:
+                raise Usage("-hpb поворот наклон: нужны два числа")
+        elif a == "-sun":                                     # mm20: число лучей можно не называть
+            o["sun"] = 1
+            if i + 1 < len(argv) and argv[i + 1].isdigit():
+                o["sun"] = max(1, min(int(take()[0]), 64))
         elif a == "-clouds":
             try:
                 o["clouds"] = tuple(float(v) for v in take(2))
@@ -247,8 +261,16 @@ def bench_text(o):
                 rt += ["cmd lw_rt_view 0", "cmd r_view %d" % n, "wait 1.5", "shot %s" % RT_VIEW_SHOT % (name + "_raster"), "cmd r_view 0"]
             rt += ["cmd lw_rt_view %d" % n, "wait 4"] + ([] if o["noshot"] else ["shot %s" % RT_VIEW_SHOT % name])
         rt += ["cmd lw_rt_view 0", "wait 1.5", "cmd lw_stat"]
+    if o["sun"]:                                          # mm20: одна точка, тень от карт и лучами: кадр и только свет
+        if not o["rt"]:
+            rt = ["cmd lw_rt 1 %d" % o["rtbudget"] if o["rtbudget"] > 0 else "cmd lw_rt 1", "wait %g" % o["rtsecs"]]
+        for how in ("maps", "rays"):
+            rt += ["cmd lw_rt_sun %d %d" % (how == "rays", o["sun"]), "wait %d" % (10 if how == "rays" else 3)]
+            rt += [] if o["noshot"] else ["shot %s" % RT_VIEW_SHOT % ("sun_" + how), "cmd r_view 5", "wait 1.5",
+                                          "shot %s" % RT_VIEW_SHOT % ("sun_%s_light" % how), "cmd r_view 0"]
+        rt += ["cmd lw_stat", "cmd lw_rt_sun 0"]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
-             "cam %g,%g,%g hpb 0,-10,0" % camera,
+             "cam %g,%g,%g hpb %g,%g,0" % (camera + o["hpb"]),
              "warm 30"] + weather + shot(0) + probe0 + [
              "cmd lw_draw %d" % (0 if o["nodraw"] else 1),
              "cmd lw_level %d" % (1 if o["over"] else 0),      # mm11: 0 - мир и есть локация
@@ -346,7 +368,7 @@ def digest(lines):
     shader = []                                           # строки о шейдерах мира и то, что компилятор сказал над ними
     for n, ln in enumerate(lines):
         s = ln.strip()
-        if ("lw_static" in s or "lw_ground" in s or "lw_shadow" in s) and "[LW]" not in s and not s.startswith("* bench:"):
+        if any(k in s for k in ("lw_static", "lw_ground", "lw_shadow", "lw_sun")) and "[LW]" not in s and not s.startswith("* bench:"):
             for prev in lines[max(0, n - 14):n + 1]:
                 if prev.strip() and prev.strip() not in shader:
                     shader.append(prev.strip())
@@ -388,7 +410,7 @@ def settle_seconds(world):
 
 
 def rt_view_shots():
-    return [RT_VIEW_SHOT % (name + tail) for name, n in RT_VIEWS for tail in (("_raster", "") if n < 4 else ("",))]
+    return [RT_VIEW_SHOT % (name + tail) for name, n in RT_VIEWS for tail in (("_raster", "") if n < 4 else ("",))] + [RT_VIEW_SHOT % n for n in SUN_SHOTS]
 
 
 def exit_text(code):
@@ -451,7 +473,9 @@ def main(argv):
             return finish(2, "команды мира не записаны в консоль движка (xrRender_console.cpp, RenderCVar::A): %s - прогон не начат" % ", ".join(missing))
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
     if shots and o["rt"]:
-        shots += [RT_SHOT] + rt_view_shots()
+        shots += [RT_SHOT] + rt_view_shots()[:-len(SUN_SHOTS)]
+    if shots and o["sun"]:
+        shots += rt_view_shots()[-len(SUN_SHOTS):]
     if shots and o["sweep"]:
         shots += [SKY_SHOT % v[0] for v in SWEEP]
     if shots and (o["probe"] or o["probe0"]):
@@ -500,7 +524,7 @@ def main(argv):
     if not o["baseline"]:
         out.append("--- мир библиотеки (%d строк)" % len(world))
         out.extend(world[:200])
-        if o["rt"]:                                       # mm16: строки о трассировке - отдельно, они в конце прогона
+        if o["rt"] or o["sun"]:                           # mm16: строки о трассировке - отдельно, они в конце прогона
             rt_lines = [s for s in world if "[LW] rt" in s or ": rt " in s]
             out.append("--- трассировка лучей (%d строк)" % len(rt_lines))
             out.extend(rt_lines[-40:])
@@ -544,6 +568,10 @@ def main(argv):
         elif device and "with ray query" in device[0]:
             traced += "; проверочный вид лучами НЕ нарисован"
             ok = False
+    if o["sun"]:                                          # mm20: нарисована ли тень лучами и сколько она стоит
+        timed = [s for s in world if s.startswith("* [LW] rt sun: ") and " rays a pixel at " in s]
+        traced += "; тень от солнца лучами: " + timed[-1][len("* [LW] rt sun: "):] if timed else "; тень от солнца лучами НЕ нарисована"
+        ok = ok and bool(timed)
     return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s%s)" % (
         "ok" if ok else "НЕ ПРОШЛО", "да" if opened else "нет", "да" if settled else "нет", " за %.1f с" % secs if secs is not None else "",
         "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else "", traced))

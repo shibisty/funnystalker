@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "Engine/Render/xrRender/lw_draw.h" // mm20: lw_sun_ready
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -460,6 +461,11 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         }
     }
 
+    // mm20 (LW12c): тень посчитана лучами - весь экран освещает один проход, на месте последнего каскада
+    const bool lw_rays = lw_sun_ready();
+    if (lw_rays && sub_phase != SE_SUN_FAR)
+        return;
+
     // recalculate d_Z, to perform depth-clipping
     Fvector center_pt;
     center_pt.mad(RHost().View().vCameraPosition, RHost().View().vCameraDirection, ps_r2_sun_near);
@@ -627,7 +633,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         }
 
         // setup
-        cmd_list.set_Element(s_accum_direct->E[uiElementIndex]);
+        cmd_list.set_Element(lw_rays ? lw_sun_element() : s_accum_direct->E[uiElementIndex]._get()); // mm20
         cmd_list.set_c("m_texgen", m_Texgen);
         cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
         cmd_list.set_c("Ldynamic_color", L_clr.x, L_clr.y, L_clr.z, L_spec);
@@ -713,8 +719,25 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             st_pass = D3DSTENCILOP_KEEP;
         }
 
+        // mm20 (LW12c): весь экран - квадом; объём каскада (его вершины - в Offset) остаётся лучам солнца ниже
+        if (lw_rays)
+        {
+            u32 at;
+            FVF::TL2uv* quad = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, at);
+            quad++->set(-1, -1, d_Z, d_W, C, 0, 1, 0, 1);
+            quad++->set(-1, 1, d_Z, d_W, C, 0, 0, 0, 0);
+            quad++->set(1, -1, d_Z, d_W, C, 1, 1, 1, 1);
+            quad->set(1, 1, d_Z, d_W, C, 1, 0, 1, 0);
+            RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
+            cmd_list.set_Geometry(g_combine_2UV);
+            cmd_list.set_CullMode(CULL_NONE);
+            cmd_list.set_ZFunc(D3DCMP_ALWAYS);
+            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.Render(D3DPT_TRIANGLELIST, at, 0, 4, 0, 2);
+            cmd_list.set_Geometry(g_combine_cuboid);
+        }
         // setup stencil
-        if (!RImplementation.o.msaa)
+        else if (!RImplementation.o.msaa)
         {
             // cmd_list.set_Stencil	(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
             cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, st_mask,

@@ -128,6 +128,51 @@ public:
     }
 };
 
+// mm20 (LW12c): свет солнца на весь экран с тенью, посчитанной лучами, - вместо каскадов. Цели, трафарет и накопление - как
+// у прохода дальнего каскада (blender_light_direct.cpp, SE_SUN_FAR), вершины - квад.
+constexpr pcstr kLwSunTexture = "$user$lw_sun";
+
+class CBlender_lw_sun : public IBlender
+{
+public:
+    CBlender_lw_sun()
+    {
+        description.CLS = 0;
+    }
+
+    virtual LPCSTR getComment()
+    {
+        return "INTERNAL: library world, sun light with a ray traced shadow";
+    }
+
+    virtual BOOL canBeDetailed()
+    {
+        return FALSE;
+    }
+
+    virtual BOOL canBeLMAPped()
+    {
+        return FALSE;
+    }
+
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("stub_notransform_2uv", "lw_sun", false, TRUE, FALSE, FALSE, D3DBLEND_ONE, D3DBLEND_ZERO);
+        C.r_CullMode(D3DCULL_NONE);
+        C.r_dx11Texture("s_position", r2_RT_P);
+        C.r_dx11Texture("s_normal", r2_RT_N);
+        C.r_dx11Texture("s_material", r2_material);
+        C.r_dx11Texture("s_accumulator", r2_RT_accum);
+        C.r_dx11Texture("s_lmap", r2_sunmask);
+        C.r_dx11Texture("s_lw_sun", kLwSunTexture);
+        C.r_dx11Sampler("smp_nofilter");
+        C.r_dx11Sampler("smp_material");
+        C.r_dx11Sampler("smp_linear");
+        C.r_End();
+    }
+};
+
 // xrCore/common/LibraryWorld.hpp: MeshVertex - место, нормаль байтами со знаком (/ 127), uv
 VertexElement lw_decl[] = {
     { 0,  0,  D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -152,6 +197,10 @@ std::atomic<bool> g_lw_shadow_ready{ false }; // mm14: шейдер карты �
 u32 g_lw_frame = u32(-1);
 u32 g_lw_step = u32(-1); // mm14: кадр, в котором lw_frame_step уже отработал
 bool g_lw_off = false;   // шейдеров нет или не собрались - не пробовать каждый кадр
+ref_shader g_lw_sun_sh;     // mm20: свет солнца с тенью лучами
+ref_rt g_lw_sun_rt;         // доля солнца, дошедшая до точки кадра
+bool g_lw_sun_off = false;  // шейдера нет или не собрался - тень остаётся от карт
+u32 g_lw_sun_frame = u32(-1); // кадр, чья тень посчитана
 
 // mm14: геометрия под нынешние буферы мира. Только главный поток. Буферы меняет только шаг мира (lw::frame), так что
 // настоящая смена бывает сразу после него (lw_frame_step), когда задачи каскадов солнца этого кадра ещё не запущены;
@@ -271,6 +320,10 @@ void lw_draw_release()
     g_lw_sh.destroy();
     g_lw_gsh.destroy();
     g_lw_ssh.destroy();
+    g_lw_sun_sh.destroy(); // mm20
+    g_lw_sun_rt.destroy();
+    g_lw_sun_off = false;
+    g_lw_sun_frame = u32(-1);
     g_lw_gtried = false;
     g_lw_step = u32(-1);
     g_lw_off = false;
@@ -488,18 +541,10 @@ void lw_draw(CBackend& cmd_list)
     lw::draw_done(frame, draws, triangles);
 }
 
-// mm19: проверочный вид лучами вместо кадра (lw_rt_view) - см. lw_draw.h
-bool lw_draw_rays(const LwRayTargets& targets)
+// Камера кадра для лучей: строки обратной матрицы вида и нужные числа проекции.
+template <class Inputs>
+static void lw_ray_camera(Inputs& in)
 {
-    dg::LwRtViewInputs in;
-    in.mode = lw::rt_view();
-    if (in.mode <= 0)
-        return false;
-    in.color = targets.color;
-    in.position = targets.position;
-    in.normal = targets.normal;
-    in.output = targets.output;
-    in.gbuffer_opt = RImplementation.o.gbuffer_opt;
     const auto& view = RHost().View();
     const Fmatrix& iv = view.mInvView;
     const Fmatrix& pr = view.mProject;
@@ -512,6 +557,22 @@ bool lw_draw_rays(const LwRayTargets& targets)
     in.proj[1] = pr._22;
     in.proj[2] = pr._31;
     in.proj[3] = pr._32;
+}
+
+// mm19: проверочный вид лучами вместо кадра (lw_rt_view) - см. lw_draw.h
+bool lw_draw_rays(const LwRayTargets& targets)
+{
+    dg::LwRtViewInputs in;
+    in.mode = lw::rt_view();
+    if (in.mode <= 0)
+        return false;
+    in.color = targets.color;
+    in.position = targets.position;
+    in.normal = targets.normal;
+    in.output = targets.output;
+    in.gbuffer_opt = RImplementation.o.gbuffer_opt;
+    lw_ray_camera(in);
+    const Fmatrix& pr = RHost().View().mProject;
     // плоскости отсечения - из проекции: луч видит то же, что растеризатор между ними
     if (pr._33 > 1.f && pr._43 < 0.f)
     {
@@ -525,6 +586,66 @@ bool lw_draw_rays(const LwRayTargets& targets)
     in.normal_shift = RImplementation.o.dg_gbuffer && ps_dg_gbuffer_depth ? 0.f : 0.025f;
     in.frame = RHost().Frame().dwFrame;
     return dg::lw_rt_view(in);
+}
+
+// mm20: тень от солнца лучами - см. lw_draw.h
+void lw_sun_rays(const LwSunTargets& targets, const Fvector3& sun_dir)
+{
+    const lw::RtSun want = lw::rt_sun();
+    if (want.rays <= 0 || g_lw_off || g_lw_sun_off || RImplementation.o.msaa || RImplementation.o.oldshadowcascades || !targets.position)
+        return;
+    if (!g_lw_sun_rt._get() || g_lw_sun_rt->dwWidth != targets.width || g_lw_sun_rt->dwHeight != targets.height)
+    {
+        g_lw_sun_rt.destroy();
+        g_lw_sun_rt.create(kLwSunTexture, targets.width, targets.height, D3DFMT_R16F, 1, 1, { CRT::CreateUAV });
+    }
+    if (!g_lw_sun_sh._get())
+    {
+        string_path ps;
+        xr_sprintf(ps, "%slw_sun.ps", RImplementation.getShaderPath());
+        bool ok = false;
+        if (g_lw_sun_rt->pSurface && FS.exist("$game_shaders$", ps))
+        {
+            CBlender_lw_sun b;
+            g_lw_sun_sh.create(&b, "lw_sun");
+            ok = g_lw_sun_sh._get() && g_lw_sun_sh->E[0]._get();
+        }
+        Msg("%s [LW] draw: shader lw_sun %s", ok ? "*" : "!", ok ? "ready" : "failed or has no file - the sun's shadow stays from the shadow maps");
+        if (!ok)
+        {
+            g_lw_sun_off = true;
+            return;
+        }
+    }
+    dg::LwRtSunInputs in;
+    in.position = targets.position;
+    in.normal = targets.normal;
+    in.output = g_lw_sun_rt->pSurface;
+    in.gbuffer_opt = RImplementation.o.gbuffer_opt;
+    lw_ray_camera(in);
+    Fvector3 to_sun;
+    to_sun.invert(sun_dir).normalize_safe();
+    in.to_sun[0] = to_sun.x;
+    in.to_sun[1] = to_sun.y;
+    in.to_sun[2] = to_sun.z;
+    in.rays = want.rays;
+    in.spread = 0.004625f * want.size; // tg половины 0,53 градуса
+    in.all = want.all;
+    in.anisotropy = ps_r__tf_Anisotropic;
+    in.mip_bias = ps_r__tf_Mipbias + dg_mip_bias_extra + (dg_mip_bias_dlss ? ps_dg_dlss_mip : 0.f);
+    in.frame = RHost().Frame().dwFrame;
+    if (dg::lw_rt_sun(in))
+        g_lw_sun_frame = in.frame;
+}
+
+bool lw_sun_ready()
+{
+    return g_lw_sun_frame == RHost().Frame().dwFrame;
+}
+
+ShaderElement* lw_sun_element()
+{
+    return g_lw_sun_sh->E[0]._get();
 }
 
 bool lw_shadow_wanted()

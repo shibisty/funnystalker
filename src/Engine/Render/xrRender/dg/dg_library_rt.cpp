@@ -301,36 +301,10 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
 }
 )";
 
-// ---- проверочный вид
-const char* const kLwViewSource = R"(
-cbuffer LwView
-{
-    float4 g_cam;    // xyz - камера, w - ближняя плоскость
-    float4 g_right;  // w - дальняя плоскость
-    float4 g_up;     // w - во сколько раз пятно пикселя больше (сдвиг уровня текстур)
-    float4 g_fwd;    // w - считать ли сошедшиеся пиксели
-    float4 g_proj;   // _11, _22, _31, _32
-    float4 g_params; // x - вид, y, z - смешивание слоёв земли и сила нормалей, w - сдвиг глубины G-буфера вдоль нормали, м
-};
-Texture2D g_color;
+// ---- точка G-буфера: общее у проверочного вида и тени от солнца
+const char* const kLwRasterSource = R"(
 Texture2D g_pos;
 Texture2D g_normal;
-RWByteAddressBuffer g_count;
-
-struct VSOut
-{
-    float4 pos : SV_Position;
-    float2 uv : TEXCOORD0;
-};
-VSOut vs_lw_view(uint id : SV_VertexID)
-{
-    float2 t = float2((id << 1) & 2, id & 2);
-    VSOut o;
-    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
-    o.uv = t;
-    return o;
-}
-
 // нормаль вида - раскладки те же, что у dg::frame_view
 float3 lw_raster_normal(int3 at)
 {
@@ -351,6 +325,35 @@ float3 lw_raster_normal(int3 at)
 #else
     return g_normal.Load(at).xyz;
 #endif
+}
+)";
+
+// ---- проверочный вид
+const char* const kLwViewSource = R"(
+cbuffer LwView
+{
+    float4 g_cam;    // xyz - камера, w - ближняя плоскость
+    float4 g_right;  // w - дальняя плоскость
+    float4 g_up;     // w - во сколько раз пятно пикселя больше (сдвиг уровня текстур)
+    float4 g_fwd;    // w - считать ли сошедшиеся пиксели
+    float4 g_proj;   // _11, _22, _31, _32
+    float4 g_params; // x - вид, y, z - смешивание слоёв земли и сила нормалей, w - сдвиг глубины G-буфера вдоль нормали, м
+};
+Texture2D g_color;
+RWByteAddressBuffer g_count;
+
+struct VSOut
+{
+    float4 pos : SV_Position;
+    float2 uv : TEXCOORD0;
+};
+VSOut vs_lw_view(uint id : SV_VertexID)
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    VSOut o;
+    o.pos = float4(t * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    o.uv = t;
+    return o;
 }
 
 void lw_count(uint slot, uint value)
@@ -438,6 +441,91 @@ float4 ps_lw_view(VSOut i) : SV_Target
 }
 )";
 
+// ---- mm20: тень от солнца
+const char* const kLwSunSource = R"(
+cbuffer LwSun
+{
+    float4 g_cam;   // xyz - камера, w - номер кадра (0..63): шум меняется
+    float4 g_right; // w - лучей на пиксель
+    float4 g_up;    // w - во сколько раз пятно пикселя больше (сдвиг уровня текстур)
+    float4 g_fwd;   // w - тангенс половины углового размера солнца
+    float4 g_proj;  // _11, _22, _31, _32
+    float4 g_sun;   // xyz - к солнцу, w - дальность луча
+    float4 g_who;   // x - маска экземпляров, что держат свет: 1 - всё видимое, 2 - только с тенью в игре
+};
+RWTexture2D<float> g_out;
+
+// Закрыто ли солнце: довольно первого попадания. Свет держат обе стороны грани (стена изнутри - тоже стена), вырезанное и
+// полупрозрачное его пропускает, как и то, чего нет в маске. u, v - поперёк луча; пятно луча на заслоне -
+// размер пикселя на освещаемой точке и часть диска солнца, что растёт с расстоянием: по нему уровень текстуры выреза.
+bool lw_blocked(float3 origin, float3 dir, float3 u, float3 v, float tmin, float tmax, float spot, float cone)
+{
+    RayDesc d;
+    d.Origin = origin;
+    d.Direction = dir;
+    d.TMin = tmin;
+    d.TMax = tmax;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
+    q.TraceRayInline(g_scene, RAY_FLAG_NONE, uint(g_who.x), d);
+    while (q.Proceed())
+    {
+        if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE)
+            continue;
+        float t = q.CandidateTriangleRayT();
+        float k = spot / max(t, 1e-3) + cone; // lw_footprint умножает на t
+        float3x3 to_mesh = (float3x3)q.CandidateWorldToObject3x4();
+        if (lw_stops(g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()], q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), true, t,
+                q.CandidateObjectRayDirection(), mul(to_mesh, u) * k, mul(to_mesh, v) * k))
+            q.CommitNonOpaqueTriangleHit();
+    }
+    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
+float lw_noise(float2 p) // interleaved gradient noise, как dg_sun_noise
+{
+    return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
+}
+
+[numthreads(8, 8, 1)]
+void cs_lw_sun(uint3 id : SV_DispatchThreadID)
+{
+    uint w, h;
+    g_pos.GetDimensions(w, h);
+    if (id.x >= w || id.y >= h)
+        return;
+    int3 at = int3(id.xy, 0);
+    float z = DG_POSZ(g_pos.Load(at));
+    if (z <= 0.01) // небо
+    {
+        g_out[id.xy] = 1.0;
+        return;
+    }
+    float2 px = float2(id.xy) + 0.5;
+    float2 nd = px / float2(w, h) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    float3 dir = g_right.xyz * ((nd.x - g_proj.z) / g_proj.x) + g_up.xyz * ((nd.y - g_proj.w) / g_proj.y) + g_fwd.xyz;
+    float3 nv = normalize(lw_raster_normal(at) + 1e-9);
+    float3 n = g_right.xyz * nv.x + g_up.xyz * nv.y + g_fwd.xyz * nv.z;
+    float3 sun = g_sun.xyz;
+    // Луч выходит чуть над поверхностью, с той её стороны, где солнце: лист, освещённый сзади, сам себя не закрывает.
+    float away = 0.004 + 0.0006 * z;
+    float3 origin = g_cam.xyz + dir * z + n * (dot(n, sun) < 0.0 ? -away : away);
+    float3 u = normalize(cross(abs(sun.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0), sun)), v = cross(sun, u);
+    uint rays = uint(g_right.w + 0.5);
+    float spot = z * 2.0 / float(h) / g_proj.y * g_up.w;
+    float2 seed = float2(lw_noise(px), lw_noise(px.yx + 113.0));
+    float lit = 0.0;
+    for (uint i = 0u; i < rays; ++i)
+    {
+        // точка диска солнца: последовательность R2 по лучам и кадрам, сдвинутая своим шумом пикселя
+        float2 xi = frac(seed + (g_cam.w * float(rays) + float(i)) * float2(0.7548776662, 0.5698402910));
+        float r = sqrt(xi.x) * g_fwd.w, a = 6.2831853 * xi.y;
+        float3 to = normalize(sun + u * (r * cos(a)) + v * (r * sin(a)));
+        lit += lw_blocked(origin, to, u, v, away * 0.5, g_sun.w, spot, g_fwd.w * 0.25) ? 0.0 : 1.0;
+    }
+    g_out[id.xy] = lit / float(rays);
+}
+)";
+
 struct SceneGroup // LwGroup шейдера
 {
     Uint32 blas[2];
@@ -474,6 +562,16 @@ struct RtState
     unsigned measured{}; // кадр, чей счёт ждёт чтения (0 - не ждёт)
     unsigned measure_last{}, told{};
     double told_share{-1.0};
+    // mm20: тень от солнца
+    bool sun_tried{}, sun_ok{}, sun_gbuffer2{}, sun_opt{};
+    int sun_anisotropy{};
+    RefCntAutoPtr<IPipelineState> sun;
+    RefCntAutoPtr<IShaderResourceBinding> sun_srb;
+    RefCntAutoPtr<IBuffer> sun_cb;
+    std::unique_ptr<DurationQueryHelper> sun_time;
+    double sun_ms{};
+    unsigned sun_said{}, sun_ran{};
+    int sun_rays{};
 };
 RtState g_rt;
 
@@ -708,6 +806,57 @@ Diligent::ITopLevelAS* lw_rt_scene()
 // ---------------------------------------------------------------------------------------------- проверочный вид
 namespace
 {
+// Общее у шейдеров, пускающих лучи из точек G-буфера: начало исходника под его раскладку, выборка текстур, привязка сцены.
+std::string ray_source(bool gbuffer2, bool opt)
+{
+    return "#define LW_TEXTURES " + std::to_string(kLwRayTextures) + "\n" +
+        (gbuffer2 ? "#define DG_GBUFFER2 1\n#define DG_POSZ(v) ((v).x)\n" : "#define DG_POSZ(v) ((v).z)\n") + (opt ? "#define DG_VIEW_OPT 1\n" : "") +
+        kLwRayCommon + kLwRasterSource;
+}
+
+ImmutableSamplerDesc ray_sampler(SHADER_TYPE stage, int aniso) // как smp_base у шейдеров G-буфера
+{
+    ImmutableSamplerDesc smp;
+    smp.ShaderStages = stage;
+    smp.SamplerOrTextureName = "g_smp";
+    smp.Desc.MinFilter = smp.Desc.MagFilter = smp.Desc.MipFilter = aniso > 1 ? FILTER_TYPE_ANISOTROPIC : FILTER_TYPE_LINEAR;
+    smp.Desc.MaxAnisotropy = static_cast<Uint32>(aniso);
+    smp.Desc.AddressU = smp.Desc.AddressV = smp.Desc.AddressW = TEXTURE_ADDRESS_WRAP;
+    return smp;
+}
+
+bool bind_scene(IShaderResourceBinding* srb, SHADER_TYPE stage)
+{
+    IBuffer* vb = lw_gpu_vertices();
+    IBuffer* ib = lw_gpu_indices();
+    IBufferView* vertices = vb ? vb->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE) : nullptr;
+    IBufferView* indices = ib ? ib->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE) : nullptr;
+    if (!vertices || !indices || !g_rt.ready || !g_rt.scene)
+        return false;
+    bind(srb, stage, "g_scene", g_rt.scene);
+    bind(srb, stage, "g_rows", g_rt.rows->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    bind(srb, stage, "g_grounds", g_rt.grounds->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    bind(srb, stage, "g_vertices", vertices);
+    bind(srb, stage, "g_indices", indices);
+    if (IShaderResourceVariable* v = srb->GetVariableByName(stage, "g_textures"))
+    {
+        IDeviceObject* views[kLwRayTextures];
+        for (Uint32 k = 0; k < kLwRayTextures; ++k)
+        {
+            bool real = false;
+            views[k] = lw_gpu_texture(static_cast<int>(k), real); // нет такого массива - заглушка
+        }
+        v->SetArray(views, 0, kLwRayTextures);
+    }
+    static bool s_told = false;
+    if (!s_told && lw_gpu_texture_arrays() > static_cast<int>(kLwRayTextures))
+    {
+        s_told = true;
+        Msg("! [LW] rt: %d texture arrays, the ray shader sees only the first %u", lw_gpu_texture_arrays(), kLwRayTextures);
+    }
+    return true;
+}
+
 bool view_init(IRenderDevice* dev, const LwRtViewInputs& in, TEXTURE_FORMAT format)
 {
     const int aniso = (std::min)((std::max)(in.anisotropy, 1), 16);
@@ -727,9 +876,7 @@ bool view_init(IRenderDevice* dev, const LwRtViewInputs& in, TEXTURE_FORMAT form
     g_rt.opt = in.gbuffer_opt;
     g_rt.format = format;
     g_rt.anisotropy = aniso;
-    const std::string src = "#define LW_TEXTURES " + std::to_string(kLwRayTextures) + "\n" +
-        (g_rt.gbuffer2 ? "#define DG_GBUFFER2 1\n#define DG_POSZ(v) ((v).x)\n" : "#define DG_POSZ(v) ((v).z)\n") +
-        (in.gbuffer_opt ? "#define DG_VIEW_OPT 1\n" : "") + kLwRayCommon + kLwRaySurface + kLwViewSource;
+    const std::string src = ray_source(g_rt.gbuffer2, in.gbuffer_opt) + kLwRaySurface + kLwViewSource;
     if (!pass_create_ray_shader(dev, SHADER_TYPE_VERTEX, "vs_lw_view", "vs_lw_view", src.c_str(), &g_rt.vs) ||
         !pass_create_ray_shader(dev, SHADER_TYPE_PIXEL, "ps_lw_view", "ps_lw_view", src.c_str(), &g_rt.ps))
         return false;
@@ -745,12 +892,7 @@ bool view_init(IRenderDevice* dev, const LwRtViewInputs& in, TEXTURE_FORMAT form
     pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
     pci.pVS = g_rt.vs;
     pci.pPS = g_rt.ps;
-    ImmutableSamplerDesc smp; // как smp_base у шейдеров G-буфера
-    smp.ShaderStages = SHADER_TYPE_PIXEL;
-    smp.SamplerOrTextureName = "g_smp";
-    smp.Desc.MinFilter = smp.Desc.MagFilter = smp.Desc.MipFilter = aniso > 1 ? FILTER_TYPE_ANISOTROPIC : FILTER_TYPE_LINEAR;
-    smp.Desc.MaxAnisotropy = static_cast<Uint32>(aniso);
-    smp.Desc.AddressU = smp.Desc.AddressV = smp.Desc.AddressW = TEXTURE_ADDRESS_WRAP;
+    const ImmutableSamplerDesc smp = ray_sampler(SHADER_TYPE_PIXEL, aniso);
     pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
     pci.PSODesc.ResourceLayout.ImmutableSamplers = &smp;
     pci.PSODesc.ResourceLayout.NumImmutableSamplers = 1;
@@ -799,16 +941,12 @@ bool lw_rt_view(const LwRtViewInputs& in)
 {
     IRenderDevice* dev = diligent_device();
     IDeviceContext* ctx = diligent_context();
-    IBuffer* vb = lw_gpu_vertices();
-    IBuffer* ib = lw_gpu_indices();
-    if (!dev || !ctx || !g_rt.ready || !g_rt.scene || !vb || !ib || !in.output || !in.position || !in.color || in.mode < 1 || in.mode > 4)
+    if (!dev || !ctx || !g_rt.ready || !in.output || !in.position || !in.color || in.mode < 1 || in.mode > 4)
         return false;
     if (!view_init(dev, in, in.output->GetDesc().Format))
         return false;
     ITextureView* rtv = in.output->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
-    IBufferView* vertices = vb->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE);
-    IBufferView* indices = ib->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE);
-    if (!rtv || !vertices || !indices)
+    if (!rtv || !bind_scene(g_rt.view_srb, SHADER_TYPE_PIXEL))
         return false;
     view_report(ctx, in.frame);
     const bool measure = !g_rt.measured && in.frame - g_rt.measure_last >= 20;
@@ -831,32 +969,11 @@ bool lw_rt_view(const LwRtViewInputs& in)
     IShaderResourceBinding* srb = g_rt.view_srb;
     const auto put = [&](const char* name, IDeviceObject* object) { bind(srb, SHADER_TYPE_PIXEL, name, object); };
     put("LwView", g_rt.view_cb);
-    put("g_scene", g_rt.scene);
-    put("g_rows", g_rt.rows->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
-    put("g_grounds", g_rt.grounds->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
-    put("g_vertices", vertices);
-    put("g_indices", indices);
     put("g_count", g_rt.count->GetDefaultView(BUFFER_VIEW_UNORDERED_ACCESS));
     put("g_color", in.color->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     put("g_pos", in.position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
     if (in.normal)
         put("g_normal", in.normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
-    if (IShaderResourceVariable* v = srb->GetVariableByName(SHADER_TYPE_PIXEL, "g_textures"))
-    {
-        IDeviceObject* views[kLwRayTextures];
-        for (Uint32 k = 0; k < kLwRayTextures; ++k)
-        {
-            bool real = false;
-            views[k] = lw_gpu_texture(static_cast<int>(k), real); // нет такого массива - заглушка
-        }
-        v->SetArray(views, 0, kLwRayTextures);
-    }
-    static bool s_told = false;
-    if (!s_told && lw_gpu_texture_arrays() > static_cast<int>(kLwRayTextures))
-    {
-        s_told = true;
-        Msg("! [LW] rt: %d texture arrays, the ray shader sees only the first %u", lw_gpu_texture_arrays(), kLwRayTextures);
-    }
     invalidate_state(ctx);
     if (g_rt.view_time)
         g_rt.view_time->Begin(ctx);
@@ -883,6 +1000,107 @@ bool lw_rt_view(const LwRtViewInputs& in)
     state_foreign();
     pso_raster_restore(ctx);
     lw_gpu_touch(); // буферы вершин и индексов ушли в состояние чтения шейдером - шаг мира вернёт
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------- mm20: тень от солнца
+namespace
+{
+bool sun_init(IRenderDevice* dev, const LwRtSunInputs& in)
+{
+    const int aniso = (std::min)((std::max)(in.anisotropy, 1), 16);
+    if (g_rt.sun_tried && g_rt.sun_gbuffer2 == pass_gbuffer2() && g_rt.sun_opt == in.gbuffer_opt && g_rt.sun_anisotropy == aniso)
+        return g_rt.sun_ok;
+    g_rt.sun_tried = true; // первый раз, либо раскладка G-буфера или выборка сменились
+    g_rt.sun_ok = false;
+    g_rt.sun.Release();
+    g_rt.sun_srb.Release();
+    g_rt.sun_gbuffer2 = pass_gbuffer2();
+    g_rt.sun_opt = in.gbuffer_opt;
+    g_rt.sun_anisotropy = aniso;
+    const std::string src = ray_source(g_rt.sun_gbuffer2, in.gbuffer_opt) + kLwSunSource;
+    RefCntAutoPtr<IShader> cs;
+    if (pass_create_ray_shader(dev, SHADER_TYPE_COMPUTE, "cs_lw_sun", "cs_lw_sun", src.c_str(), &cs))
+    {
+        const ImmutableSamplerDesc smp = ray_sampler(SHADER_TYPE_COMPUTE, aniso);
+        ComputePipelineStateCreateInfo pci;
+        pci.PSODesc.Name = "lw rt sun";
+        pci.PSODesc.PipelineType = PIPELINE_TYPE_COMPUTE;
+        pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+        pci.PSODesc.ResourceLayout.ImmutableSamplers = &smp;
+        pci.PSODesc.ResourceLayout.NumImmutableSamplers = 1;
+        pci.pCS = cs;
+        dev->CreateComputePipelineState(pci, &g_rt.sun);
+        if (g_rt.sun)
+            g_rt.sun->CreateShaderResourceBinding(&g_rt.sun_srb, true);
+        g_rt.sun_ok = g_rt.sun_srb &&
+            (g_rt.sun_cb || make(dev, "lw rt sun constants", 112, BIND_UNIFORM_BUFFER, BUFFER_MODE_UNDEFINED, 0, g_rt.sun_cb, USAGE_DYNAMIC, CPU_ACCESS_WRITE));
+    }
+    if (g_rt.sun_ok && !g_rt.sun_time && dev->GetDeviceInfo().Features.TimestampQueries == DEVICE_FEATURE_STATE_ENABLED)
+        g_rt.sun_time = std::make_unique<DurationQueryHelper>(dev, 4, 16);
+    Msg("%s [LW] rt sun: the pass %s", g_rt.sun_ok ? "*" : "!", g_rt.sun_ok ? "ready" : "failed - the sun's shadow stays from the shadow maps");
+    return g_rt.sun_ok;
+}
+} // namespace
+
+bool lw_rt_sun(const LwRtSunInputs& in)
+{
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    if (!dev || !ctx || !g_rt.ready || !in.position || !in.output || in.rays < 1 || !sun_init(dev, in))
+        return false;
+    ITextureView* uav = in.output->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS);
+    if (!uav || !bind_scene(g_rt.sun_srb, SHADER_TYPE_COMPUTE))
+        return false;
+    {
+        void* p = nullptr;
+        ctx->MapBuffer(g_rt.sun_cb, MAP_WRITE, MAP_FLAG_DISCARD, p);
+        if (!p)
+            return false;
+        const float c[28] = { in.cam[0], in.cam[1], in.cam[2], float(in.frame % 64u), in.right[0], in.right[1], in.right[2], float(in.rays), in.up[0], in.up[1],
+            in.up[2], std::exp2(in.mip_bias), in.fwd[0], in.fwd[1], in.fwd[2], in.spread, in.proj[0], in.proj[1], in.proj[2], in.proj[3], in.to_sun[0],
+            in.to_sun[1], in.to_sun[2], 2000.f, in.all ? 1.f : 2.f, 0.f, 0.f, 0.f };
+        std::memcpy(p, c, sizeof(c));
+        ctx->UnmapBuffer(g_rt.sun_cb, MAP_WRITE);
+    }
+    const auto put = [](const char* name, IDeviceObject* object) { bind(g_rt.sun_srb, SHADER_TYPE_COMPUTE, name, object); };
+    put("LwSun", g_rt.sun_cb);
+    put("g_pos", in.position->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    if (in.normal)
+        put("g_normal", in.normal->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE));
+    put("g_out", uav);
+    const TextureDesc& size = in.position->GetDesc();
+    invalidate_state(ctx);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE); // G-буфер мог остаться целью
+    if (g_rt.sun_time)
+        g_rt.sun_time->Begin(ctx);
+    ctx->SetPipelineState(g_rt.sun);
+    ctx->CommitShaderResources(g_rt.sun_srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->DispatchCompute(DispatchComputeAttribs{(size.Width + 7) / 8, (size.Height + 7) / 8, 1});
+    if (g_rt.sun_time)
+    {
+        double sec = 0.0;
+        if (g_rt.sun_time->End(ctx, sec))
+            g_rt.sun_ms = sec * 1000.0;
+    }
+    const StateTransitionDesc read{in.output, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE};
+    ctx->TransitionResourceStates(1, &read);
+    invalidate_state(ctx);
+    state_foreign();
+    pso_raster_restore(ctx);
+    lw_gpu_touch();
+    // время лучей: через полсотни кадров после включения (или смены числа лучей) и дальше изредка
+    if (g_rt.sun_rays != in.rays)
+    {
+        g_rt.sun_rays = in.rays;
+        g_rt.sun_ran = g_rt.sun_said = 0;
+    }
+    if (++g_rt.sun_ran >= 50 && (!g_rt.sun_said || g_rt.sun_ran - g_rt.sun_said >= 600))
+    {
+        g_rt.sun_said = g_rt.sun_ran;
+        Msg("* [LW] rt sun: %d rays a pixel at %ux%u, the sun %.2f degrees wide - %.2f ms of the video card", in.rays, size.Width, size.Height,
+            2.0 * std::atan(double(in.spread)) * 57.29578, g_rt.sun_ms);
+    }
     return true;
 }
 } // namespace xray::render::dg

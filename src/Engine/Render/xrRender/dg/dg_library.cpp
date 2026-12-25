@@ -269,6 +269,10 @@ struct State
     std::uint32_t scene_most = 1u << 20; // больше расстановок в сцену не берётся
     double rt_ms = 0.0, rt_worst_ms = 0.0; // mm19: сколько занял шаг построения структур сеток
     int rt_view = 0;                       // проверочный вид лучами
+    bool rt_sun = false;                   // mm20: тень от солнца лучами
+    int rt_sun_rays = 1;                   // лучей на пиксель
+    float rt_sun_size = 1.f;               // во сколько раз солнце шире настоящего
+    bool rt_sun_all = true;                // тень и от низкой травы, которой в игре её не положено
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -281,6 +285,9 @@ Gpu g_gpu; // mm8: сторона видеокарты (пусто - тольк�
 std::atomic<bool> g_level_hidden{ false };
 std::atomic<bool> g_shadow_wanted{ false }; // mm14
 std::atomic<int> g_rt_view{ 0 };            // mm19
+std::atomic<int> g_rt_sun{ 0 };             // mm20: лучей на пиксель, 0 - тень от карт
+std::atomic<float> g_rt_sun_size{ 1.f };
+std::atomic<bool> g_rt_sun_all{ true };
 
 void say(const char* format, ...)
 {
@@ -381,7 +388,11 @@ void sync_level(const State& s)
     const bool drawn = s.world.is_open() && s.draw && s.sink.gpu && !s.sink.gpu_failed;
     g_level_hidden.store(drawn && !s.level, std::memory_order_relaxed);
     g_shadow_wanted.store(drawn && s.shadows, std::memory_order_relaxed);
-    g_rt_view.store(drawn && s.rt && s.scene.built ? s.rt_view : 0, std::memory_order_relaxed);
+    const bool rays = drawn && s.rt && s.scene.built;
+    g_rt_view.store(rays ? s.rt_view : 0, std::memory_order_relaxed);
+    g_rt_sun_size.store(s.rt_sun_size, std::memory_order_relaxed); // mm20
+    g_rt_sun_all.store(s.rt_sun_all, std::memory_order_relaxed);
+    g_rt_sun.store(rays && s.rt_sun && !s.level ? s.rt_sun_rays : 0, std::memory_order_relaxed);
 }
 
 // mm16: шаг трассировки - структуры ускорения сеток, которые ждут очереди, в пределах бюджета шага. Зовётся из
@@ -830,10 +841,11 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(s.sink.rt_drops), s.rt_step_built, static_cast<unsigned long long>(s.rt_budget));
     // mm19: общая сцена для лучей
     say("* [LW] %s: rt scene %s: instances %u in %zu groups (%zu ask), material rows %zu of %zu, ground tiles %zu, %llu triangles, %.1f MB; left out %u, "
-        "groups waiting for a structure %zu; built %llu times, last in frame %u in %.1f ms, worst %.1f ms; view %d",
+        "groups waiting for a structure %zu; built %llu times, last in frame %u in %.1f ms, worst %.1f ms; view %d; sun's shadow %s",
         why, s.scene.built ? "ready" : (s.scene.failed ? "failed" : "none"), s.scene.instances, s.scene.groups, s.scene.asked, s.scene.rows, s.scene.rows_raw,
         s.scene.grounds.size(), static_cast<unsigned long long>(s.scene.triangles), static_cast<double>(s.scene.bytes) / 1048576.0, s.scene.left_out,
-        s.scene.waiting, static_cast<unsigned long long>(s.scene.builds), s.scene.frame, s.scene.ms, s.scene.worst_ms, s.rt_view);
+        s.scene.waiting, static_cast<unsigned long long>(s.scene.builds), s.scene.frame, s.scene.ms, s.scene.worst_ms, s.rt_view,
+        g_rt_sun.load(std::memory_order_relaxed) ? "by rays" : "from the shadow maps");
     // mm12: земля
     say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles; "
         "layers %d: tiles with a mask %zu, layer textures %zu of %zu, in the frame with layers %llu tiles",
@@ -1111,6 +1123,23 @@ void command(const char* name, const char* args)
         s.rt = s.rt || s.rt_view > 0;
         say("* [LW] rt_view: %d - %s%s", s.rt_view, names[s.rt_view], s.rt_view ? " by rays" : "");
     }
+    else if (what == "rt_sun") // mm20
+    {
+        if (one)
+            s.rt_sun = v[0] != 0.0;
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 1.0 && v[1] <= 64.0)
+            s.rt_sun_rays = static_cast<int>(v[1]);
+        if (w.size() >= 3 && number(w[2], v[2]) && v[2] >= 0.0 && v[2] <= 20.0)
+            s.rt_sun_size = static_cast<float>(v[2]);
+        double all = 0.0;
+        if (w.size() >= 4 && number(w[3], all))
+            s.rt_sun_all = all != 0.0;
+        s.rt = s.rt || s.rt_sun;
+        say("* [LW] rt_sun: %d - the sun's shadow %s, %d rays a pixel, the sun %.2f times its real size, %s%s", s.rt_sun ? 1 : 0,
+            s.rt_sun ? "by rays" : "from the shadow maps", s.rt_sun_rays, static_cast<double>(s.rt_sun_size),
+            s.rt_sun_all ? "low grass casts it too" : "low grass casts none, as in the game",
+            s.rt_sun && s.level ? "; the game's level is drawn (lw_level 1) and rays do not see it - the shadow maps stay" : "");
+    }
     else if (what == "gdetail")
     {
         if (one)
@@ -1243,6 +1272,7 @@ void shutdown()
     g_level_hidden.store(false, std::memory_order_relaxed);
     g_shadow_wanted.store(false, std::memory_order_relaxed);
     g_rt_view.store(0, std::memory_order_relaxed);
+    g_rt_sun.store(0, std::memory_order_relaxed);
 }
 
 void set_gpu(const Gpu& gpu)
@@ -1277,6 +1307,15 @@ bool shadow_wanted()
 int rt_view()
 {
     return g_rt_view.load(std::memory_order_relaxed);
+}
+
+RtSun rt_sun()
+{
+    RtSun out;
+    out.rays = g_rt_sun.load(std::memory_order_relaxed);
+    out.size = g_rt_sun_size.load(std::memory_order_relaxed);
+    out.all = g_rt_sun_all.load(std::memory_order_relaxed);
+    return out;
 }
 
 bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, DrawFrame& out)

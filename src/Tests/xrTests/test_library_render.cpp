@@ -1623,6 +1623,40 @@ TEST_CASE("library render: the scene for rays holds everything the frame draws, 
     CHECK(lw::rt_view() == 4);
     CHECK(g_card.scene_bad == 0);
     CHECK(said("[LW] rt scene: "));
+
+    // mm20: тень от солнца лучами - по той же сцене; пока не просили - от карт, и карты мир рисует как раньше
+    CHECK(lw::rt_sun().rays == 0);
+    lw::command("rt_sun", "1 4 2.5");
+    CHECK(said("[LW] rt_sun: 1 - the sun's shadow by rays, 4 rays a pixel, the sun 2.50 times its real size, low grass casts it too"));
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().rays == 4);
+    CHECK(lw::rt_sun().size == doctest::Approx(2.5f));
+    CHECK(lw::shadow_wanted());
+    lw::command("stat", "");
+    CHECK(said("sun's shadow by rays"));
+    CHECK(lw::rt_sun().all);
+    lw::command("rt_sun", "1 4 2.5 0");
+    look(0.f, 1.f);
+    CHECK_FALSE(lw::rt_sun().all);
+    lw::command("rt_sun", "1 65 21 1"); // чужие числа - прежние остаются
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().all);
+    CHECK(lw::rt_sun().rays == 4);
+    CHECK(lw::rt_sun().size == doctest::Approx(2.5f));
+    lw::command("level", "1"); // уровень игры рисуется, а в сцене его нет: тень - от карт
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().rays == 0);
+    lw::command("rt_sun", "1");
+    CHECK(said("rays do not see it - the shadow maps stay"));
+    lw::command("level", "0");
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().rays == 4);
+    lw::command("rt_sun", "0");
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().rays == 0);
+    lw::command("rt_sun", "1 1 1");
+    look(0.f, 1.f);
+    CHECK(lw::rt_sun().rays == 1);
     CHECK(g_card.instances > 20);
     CHECK(g_card.rows.size() < g_card.groups.size() * 4);
 
@@ -1695,6 +1729,7 @@ TEST_CASE("library render: the scene for rays holds everything the frame draws, 
     look(0.f, 1.f, 2);
     CHECK_FALSE(g_card.scene);
     CHECK(lw::rt_view() == 0);
+    CHECK(lw::rt_sun().rays == 0); // mm20
     CHECK(g_card.scene_bad == 0);
     g_card.scene_fail = true;
     const std::uint64_t asked = g_card.scene_asked;
@@ -1711,10 +1746,13 @@ TEST_CASE("library render: the scene for rays holds everything the frame draws, 
     CHECK(lw::rt_view() == 4);
 
     // мир закрыт - сцены нет
+    CHECK(lw::rt_sun().rays == 1); // mm20: сцена вернулась - вернулась и тень лучами
     lw::command("close", "");
     CHECK_FALSE(g_card.scene);
     CHECK(lw::rt_view() == 0);
+    CHECK(lw::rt_sun().rays == 0);
     CHECK(g_card.scene_bad == 0);
+    lw::command("rt_sun", "0");
 
     // лучи только из своих шейдеров (без ray query): структуры сеток строятся, сцена - нет
     g_card = MemoryCard();

@@ -531,6 +531,16 @@ void render_sun::flush()
 
     if (RImplementation.o.support_rt_arrays)
     {
+        // mm20 (LW12c): тень от солнца лучами - до накопления; не вышло или не просили - накопление идёт по картам
+        {
+            const auto& target = *RImplementation.Target;
+            LwSunTargets t;
+            t.position = target.rt_Position->pSurface;
+            t.normal = target.rt_Normal._get() ? target.rt_Normal->pSurface : nullptr;
+            t.width = target.rt_Position->dwWidth;
+            t.height = target.rt_Position->dwHeight;
+            lw_sun_rays(t, sun->direction);
+        }
         // net453: время GPU по каскадам (-frame_diag, семья gpu_sun): список каскада (его карта + min/max +
         // накопление) исполняется на немедленном контексте в submit() внутри accumulate_cascade - метки вокруг
         static constexpr pcstr span_names[] = { "sn:c0", "sn:c1", "sn:c2", "sn:c3", "sn:c4", "sn:c5", "sn:c6", "sn:c7" };
