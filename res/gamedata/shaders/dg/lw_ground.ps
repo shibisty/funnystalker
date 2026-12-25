@@ -1,16 +1,18 @@
 #include "common.h"
 
-// mm13 (doc/library_plan.md LW5б): мир библиотеки мувимейкера - земля в G-буфер. Цвет - карта цвета земли (слой
-// массива lw_tex в t7, метр на точку), резкость - текстуры слоёв земли (массив lw_det в t9: цвет вокруг своего
-// среднего в RGB, высота в альфе), положенные с повтором и смешанные по весам вершины (маска плитки) - как террейн
-// X-Ray и как просмотрщик мувимейкера (suu/ui/world_view.py, GROUND_FS). По высоте слоёв - рельеф: наклон нормали.
-// Плитка без маски или без текстур слоёв (lw_gnd1.w = 0) - с зерном по месту в мире.
+// mm13, mm18 (doc/library_plan.md LW5б, LW15а): мир библиотеки мувимейкера - земля в G-буфер, как её рисует игра и
+// просмотрщик мувимейкера (suu/ui/world_view.py, GROUND_FS - та же арифметика). Вблизи - слои земли: у каждого в массиве
+// lw_det (t9) цвет с высотой (альфа) и нормаль, положенные с повтором; сколько какого слоя - веса вершины (маска
+// плитки), а там, где два встречаются, проступает тот, что выше. Вдали - карта цвета земли (слой массива lw_tex в t7,
+// метр на точку): в игре она - земля дальше 254 м, вблизи от неё берётся только «светлее - темнее» по месту.
+// Плитка без маски или без текстур слоёв (lw_gnd1.w = 0) - карта цвета с зерном по месту в мире.
 Texture2DArray	lw_tex : register(t7);
 Texture2DArray	lw_det : register(t9);
 uniform float4	lw_mat;		// x - вид материала (земля), y - слой карты цвета (< 0 - нет), w - шаг сетки плитки
 uniform float4	lw_gnd1;	// w - 1: слои есть
-uniform float4	lw_gnd2;	// слои массива lw_det для четырёх весов
-uniform float4	lw_gnd3;	// x - сила слоёв, y - сила рельефа
+uniform float4	lw_gnd2;	// слои массива lw_det для четырёх весов: цвет с высотой
+uniform float4	lw_gnd3;	// x - насколько высота решает, какой слой виден, y - сила нормалей
+uniform float4	lw_gnd5;	// слои массива lw_det для четырёх весов: нормали
 
 struct lw_gp
 {
@@ -38,52 +40,35 @@ float lw_noise( float2 p )
 	return lerp( a, b, f.y );
 }
 
-// Слой: то, чем его текстура отличается от своего среднего (самого мелкого уровня), усиленное - цвет и высота.
-float4 lw_layer( float2 uv, float layer )
-{
-	float4	t	= lw_det.Sample( smp_base, float3( uv, layer ) ) - lw_det.SampleLevel( smp_base, float3( 0.5, 0.5, layer ), 16.0 );
-	float	l	= dot( t.rgb, float3( 0.3333, 0.3333, 0.3333 ) );
-	return float4( float3( 0.5, 0.5, 0.5 ) + ( t.rgb - l ) + l * lw_gnd3.x, 0.5 + t.a * lw_gnd3.x );
-}
-
 f_deffer main( lw_gp I )
 {
-	float3	c	= float3( 0.34, 0.30, 0.22 );
-	float4	t	= lw_tex.Sample( smp_base, float3( I.tc, max( lw_mat.y, 0.0 ) ) );
-	c			= lerp( c, t.rgb, step( 0.0, lw_mat.y ) );
+	float	has	= step( 0.0, lw_mat.y );
+	float3	c	= lerp( float3( 0.34, 0.30, 0.22 ), lw_tex.Sample( smp_base, float3( I.tc, max( lw_mat.y, 0.0 ) ) ).rgb, has );
 	float	dist	= length( I.position.xyz );
+	float2	uv	= I.duv.xy;
 
-	// слои по весам; выше лежащий слой проступает первым там, где два встречаются
-	float4	d0	= lw_layer( I.duv.xy, lw_gnd2.x );
-	float4	d1	= lw_layer( I.duv.xy, lw_gnd2.y );
-	float4	d2	= lw_layer( I.duv.xy, lw_gnd2.z );
-	float4	d3	= lw_layer( I.duv.xy, lw_gnd2.w );
-	float4	w	= I.w * clamp( 0.5 + float4( d0.a, d1.a, d2.a, d3.a ), 0.05, 2.0 );
+	// слои по весам и по высоте
+	float4	c0	= lw_det.Sample( smp_base, float3( uv, lw_gnd2.x ) );
+	float4	c1	= lw_det.Sample( smp_base, float3( uv, lw_gnd2.y ) );
+	float4	c2	= lw_det.Sample( smp_base, float3( uv, lw_gnd2.z ) );
+	float4	c3	= lw_det.Sample( smp_base, float3( uv, lw_gnd2.w ) );
+	float4	w	= I.w * exp( lw_gnd3.x * ( float4( c0.a, c1.a, c2.a, c3.a ) - 0.502 ) );
 	float	ws	= dot( w, float4( 1.0, 1.0, 1.0, 1.0 ) );
 	w			= w / max( ws, 0.0001 );
-	float4	dm	= d0 * w.x + d1 * w.y + d2 * w.z + d3 * w.w;
 	float	sharp	= lw_gnd1.w * step( 0.0001, ws );
+	// цвет лежит вдвое ярче; ещё 1.25 - чтобы слои были той же яркости, что карта цвета
+	float3	cl	= ( c0.rgb * w.x + c1.rgb * w.y + c2.rgb * w.z + c3.rgb * w.w ) * 0.625;
+	// средняя светлота карты S.T.A.L.K.E.R. 2 - 0.261
+	cl			= cl * lerp( 1.0, clamp( dot( c, float3( 0.3333, 0.3333, 0.3333 ) ) / 0.261, 0.5, 1.6 ), 0.35 * has );
+	cl			= lerp( cl, c, has * smoothstep( 250.0, 600.0, dist ) );
+	float2	tl	= lw_det.Sample( smp_base, float3( uv, lw_gnd5.x ) ).ag * w.x + lw_det.Sample( smp_base, float3( uv, lw_gnd5.y ) ).ag * w.y
+				+ lw_det.Sample( smp_base, float3( uv, lw_gnd5.z ) ).ag * w.z + lw_det.Sample( smp_base, float3( uv, lw_gnd5.w ) ).ag * w.w;
+	tl			= ( tl - 0.502 ) * 2.0 * lw_gnd3.y * sharp;
 
 	// без слоёв - зерно по месту в мире, гаснет с расстоянием
 	float	g	= 0.22 * ( lw_noise( I.duv.zw * 1.7 ) - 0.5 ) + 0.20 * ( lw_noise( I.duv.zw * 7.3 ) - 0.5 ) + 0.16 * ( lw_noise( I.duv.zw * 29.0 ) - 0.5 );
-	g			= g * ( 1.0 - smoothstep( 60.0, 220.0, dist ) );
-	float4	dn	= float4( 0.5 + g, 0.5 + g, 0.5 + g, 0.5 + 1.6 * g );
-	float4	d	= lerp( dn, dm, sharp );
-
-	c			= c * max( d.rgb * 2.0, 0.0 );
-
-	// рельеф: наклон высоты слоёв по земле, на метр
-	float2	gx	= ddx( I.duv.zw );
-	float2	gy	= ddy( I.duv.zw );
-	float	hx	= ddx( d.a );
-	float	hy	= ddy( d.a );
-	float	det	= gx.x * gy.y - gx.y * gy.x;
-	float	ok	= step( 0.0000000001, abs( det ) );
-	float2	grad	= float2( hx * gy.y - hy * gx.y, hy * gx.x - hx * gy.x ) / ( det + ( 1.0 - ok ) );
-	grad		= clamp( grad * ok, -30.0, 30.0 );
-	float	k	= lw_gnd3.y * ( 1.0 - smoothstep( 50.0, 200.0, dist ) );
-	float3	n	= normalize( I.N - k * ( grad.x * I.T + grad.y * I.B ) );
-	c			= c * ( 0.78 + 0.44 * d.a );
+	c			= lerp( c * ( 1.0 + 0.8 * g * ( 1.0 - smoothstep( 60.0, 220.0, dist ) ) ), cl, sharp );
+	float3	n	= normalize( I.N + tl.x * I.T + tl.y * I.B );
 
 	float4	Ne	= float4( n, I.position.w );
 	return pack_gbuffer( Ne, float4( I.position.xyz + Ne.xyz * def_virtualh * 0.5, 0.125 ), float4( c, def_gloss ) );

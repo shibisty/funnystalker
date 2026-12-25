@@ -26,7 +26,8 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -noground     без земли (lw_ground 0), как до mm12
   -nodetail     земля без слоёв по маскам (lw_gdetail 0), как в mm12
   -noshadow     мир не рисуется в карты тени солнца (lw_shadow 0), как до mm14
-  -gdetail К Р  сила слоёв земли и рельефа (lw_gdetail 1 К Р; без ключа - как решит движок: 3 и 0.035)
+  -gdetail С Р  смешивание слоёв земли по высоте и сила их нормалей (lw_gdetail 1 С Р; без ключа - как решит движок:
+                12 и 1)
   -weather имя  погода игры на время прогона (default_clear, default_cloudy, default_rain, default_thunder): без ключа
                 игра выбирает её сама, от прогона к прогону разную, и тени солнца в пасмурную не видны. Ставится
                 командой run_string level.set_weather(...) - в настройки игры не пишется
@@ -164,7 +165,7 @@ def parse(argv):
             try:
                 o["gdetail"] = tuple(float(v) for v in take(2))
             except ValueError:
-                raise Usage("-gdetail контраст рельеф: нужны два числа")
+                raise Usage("-gdetail смешивание рельеф: нужны два числа")
         elif a in ("-range", "-secs", "-accept", "-lift", "-ground", "-rtsecs"):
             try:
                 o[a[1:]] = float(take()[0])

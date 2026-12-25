@@ -33,7 +33,7 @@ inline constexpr int ground_pieces = 8;             // кусков карты �
 inline constexpr int ground_texture_base = 1 << 28; // номера текстур земли у рендера: дальше любых номеров потока
 inline constexpr int ground_detail_base = ground_texture_base + (1 << 16); // mm13: с этого номера - текстуры слоёв земли
 inline constexpr int ground_detail_group = 1;                              // их группа массивов рендера (TextureArrays::place): один свой массив
-inline constexpr int ground_detail_layers = 16;                            // на столько слоёв
+inline constexpr int ground_detail_layers = 32;                            // на столько слоёв: у слоя земли их два (mm18)
 
 // Имя файла плитки "X<bx>Y<by>.hf" (регистр любой) -> номера; false - не плитка.
 inline bool parse_tile_name(std::string_view name, int& bx, int& by)
@@ -184,11 +184,14 @@ struct GroundColour
     }
 };
 
-// mm13: слои земли мира (terrain/layers.json): текстура деталей слоя (цвет вокруг своего среднего в RGB, высота в альфе)
-// и сколько метров занимает один её повтор. Порядок - по именам: номер слоя в этом списке и есть его номер у рендера.
+// mm13: слои земли мира (terrain/layers.json) и сколько метров занимает один повтор их текстур. Порядок - по именам:
+// номер слоя в этом списке и есть его номер у рендера.
+// mm18: у слоя две картинки: colour - цвет (в RGB, вдвое ярче) и высота (в альфе, 128 - середина), normal - наклон
+// нормали (вдоль x в альфе, вдоль z в RGB, 128 - ровно). texture - откуда они взяты в игре; самой её в наборе может не
+// быть. Слой без картинок (набор до mm18) не рисуется: плитка остаётся с картой цвета и зерном.
 struct GroundLayer
 {
-    std::string name, texture;
+    std::string name, texture, colour, normal;
     double tile = 4.0;
 };
 
@@ -203,6 +206,8 @@ inline bool read_ground_layers(std::string_view json, std::vector<GroundLayer>& 
         GroundLayer l;
         l.name = j.keys[k];
         l.texture = j.values[k]["texture"].str();
+        l.colour = j.values[k]["colour"].str();
+        l.normal = j.values[k]["normal"].str();
         l.tile = j.values[k]["tile"].num(4.0);
         if (!(l.tile > 0.0))
             l.tile = 4.0;

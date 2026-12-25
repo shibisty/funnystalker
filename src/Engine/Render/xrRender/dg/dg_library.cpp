@@ -185,7 +185,7 @@ struct State
     lib::OwnerView view;                   // дальность, пороги отбора, трава
     double anchor[3] = { 0.0, 0.0, 0.0 };  // точка мира библиотеки в начале координат мира движка
     std::uint64_t budget = 6000000;        // треугольников в кадре
-    float gcontrast = 3.f, gbump = 0.035f; // mm13: сила слоёв земли и рельефа
+    float gblend = 12.f, grelief = 1.f; // mm18: смешивание слоёв земли по высоте и сила их нормалей
     unsigned log_every = 0;
     unsigned queue = 32; // заданий «в работе» на рабочий поток (модели и уровни)
     unsigned frame = 0;
@@ -511,7 +511,7 @@ void stat_line(State& s, const char* why)
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
 // двустороннее и вырезаемое рисуется без отбрасывания граней; вырезаемое ждёт свою текстуру (mm10).
-// shadow (mm14) - список для карты тени: без полупрозрачного.
+// shadow (mm14) - список для карты тени: без полупрозрачного и без того, что в игре тени не отбрасывает (mm17).
 void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<lib::DrawRecord>& records, const std::vector<lib::DrawRun>& runs,
     const std::vector<lib::WorldOwner::GroundDraw>& ground, bool shadow, std::vector<DrawItem>& items, std::uint64_t& skipped)
 {
@@ -525,6 +525,8 @@ void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<l
             const lib::DrawCommand& c = commands[k];
             const lib::DrawRecord& r = records[k];
             if (!c.count || !c.instances || r.tint < 0.f)
+                continue;
+            if (shadow && r.no_shadow > 0.f) // mm17: низкая трава в игре тени не отбрасывает
                 continue;
             // в карту тени полупрозрачное не идёт вовсе (и вода тоже)
             if (run.pass == lib::PASS_BLEND && (shadow || static_cast<int>(r.tint) != lib::TINT_WATER))
@@ -565,7 +567,10 @@ void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<l
                 it.gdetail[1] = g.detail0[1];
                 it.gdetail[2] = g.inv_repeat;
                 for (int a = 0; a < 4; ++a)
+                {
                     it.glayers[a] = g.layers[a];
+                    it.gnormals[a] = g.normals[a];
+                }
                 it.gdetail_array = g.detail_array;
             }
             items.push_back(it);
@@ -759,11 +764,11 @@ void command(const char* name, const char* args)
     {
         if (one)
             s.view.ground_detail = v[0] != 0.0;
-        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 0.0 && v[1] <= 20.0)
-            s.gcontrast = static_cast<float>(v[1]);
-        if (w.size() >= 3 && number(w[2], v[2]) && v[2] >= 0.0 && v[2] <= 1.0)
-            s.gbump = static_cast<float>(v[2]);
-        say("* [LW] gdetail: %d, contrast %.2f, relief %.3f", s.view.ground_detail ? 1 : 0, static_cast<double>(s.gcontrast), static_cast<double>(s.gbump));
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 0.0 && v[1] <= 40.0)
+            s.gblend = static_cast<float>(v[1]);
+        if (w.size() >= 3 && number(w[2], v[2]) && v[2] >= 0.0 && v[2] <= 4.0)
+            s.grelief = static_cast<float>(v[2]);
+        say("* [LW] gdetail: %d, blending %.1f, relief %.2f", s.view.ground_detail ? 1 : 0, static_cast<double>(s.gblend), static_cast<double>(s.grelief));
     }
     else if (what == "threads")
     {
@@ -901,8 +906,8 @@ bool draw_frame(unsigned frame, DrawFrame& out)
         return false;
     out.items = g_state->items;
     out.cull = g_state->cull;
-    out.ground_contrast = g_state->gcontrast;
-    out.ground_bump = g_state->gbump;
+    out.ground_blend = g_state->gblend;
+    out.ground_relief = g_state->grelief;
     return true;
 }
 
@@ -942,8 +947,8 @@ bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, Dra
     std::uint64_t skipped = 0;
     items_of(commands, records, runs, ground, true, out.items, skipped);
     out.cull = s.cull;
-    out.ground_contrast = s.gcontrast;
-    out.ground_bump = s.gbump;
+    out.ground_blend = s.gblend;
+    out.ground_relief = s.grelief;
     return !out.items.empty();
 }
 

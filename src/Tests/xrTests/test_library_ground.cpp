@@ -139,11 +139,18 @@ std::vector<std::uint8_t> mask_file(int bx, int by, const std::vector<std::strin
     return out;
 }
 
-// Слои земли мира теста: четыре с текстурами, у пятого файла текстуры нет.
+// Слои земли мира теста: у четырёх обе картинки, у пятого файла нормали нет.
 const char* const layers_json =
-    "{\"Sand\":{\"texture\":\"/Game/_Stalker_2/ground/T_sand_DP\",\"tile\":4.0},\"Clay\":{\"texture\":\"/Game/_Stalker_2/ground/T_clay_DP\",\"tile\":4.0},"
-    "\"Moss\":{\"texture\":\"/Game/_Stalker_2/ground/T_moss_DP\",\"tile\":4.0},\"Ash\":{\"texture\":\"/Game/_Stalker_2/ground/T_ash_DP\",\"tile\":4.0},"
-    "\"Lost\":{\"texture\":\"/Game/_Stalker_2/ground/T_lost_DP\",\"tile\":2.0}}";
+    "{\"Sand\":{\"texture\":\"/Game/_Stalker_2/ground/T_sand_DP\",\"tile\":4.0,\"colour\":\"/Game/_Stalker_2/ground/T_sand_DP@colour\","
+    "\"normal\":\"/Game/_Stalker_2/ground/T_sand_DP@normal\"},"
+    "\"Clay\":{\"texture\":\"/Game/_Stalker_2/ground/T_clay_DP\",\"tile\":4.0,\"colour\":\"/Game/_Stalker_2/ground/T_clay_DP@colour\","
+    "\"normal\":\"/Game/_Stalker_2/ground/T_clay_DP@normal\"},"
+    "\"Moss\":{\"texture\":\"/Game/_Stalker_2/ground/T_moss_DP\",\"tile\":4.0,\"colour\":\"/Game/_Stalker_2/ground/T_moss_DP@colour\","
+    "\"normal\":\"/Game/_Stalker_2/ground/T_moss_DP@normal\"},"
+    "\"Ash\":{\"texture\":\"/Game/_Stalker_2/ground/T_ash_DP\",\"tile\":4.0,\"colour\":\"/Game/_Stalker_2/ground/T_ash_DP@colour\","
+    "\"normal\":\"/Game/_Stalker_2/ground/T_ash_DP@normal\"},"
+    "\"Lost\":{\"texture\":\"/Game/_Stalker_2/ground/T_lost_DP\",\"tile\":2.0,\"colour\":\"/Game/_Stalker_2/ground/T_lost_DP@colour\","
+    "\"normal\":\"/Game/_Stalker_2/ground/T_lost_DP@normal\"}}";
 
 std::vector<lib::GroundLayer> layers_of_test()
 {
@@ -168,8 +175,10 @@ struct Files
         lib::GroundColour c;
         for (int p = 0; p < c.pieces * c.pieces; ++p)
             files[lib::path_key(c.path("w", p))] = colour_file();
-        for (const char* name : { "sand", "clay", "moss", "ash" }) // текстуры слоёв: у «Lost» файла нет
-            files["textures/s2/ground/t_" + std::string(name) + "_dp.dds"] = colour_file();
+        for (const char* name : { "sand", "clay", "moss", "ash", "lost" }) // картинки слоёв: у «Lost» нет нормали
+            for (const char* what : { "colour", "normal" })
+                if (std::string(name) != "lost" || std::string(what) != "normal")
+                    files["textures/s2/ground/t_" + std::string(name) + "_dp_" + what + ".dds"] = colour_file();
         read = [this](const std::string& rel, std::vector<std::uint8_t>& out)
         {
             ++reads;
@@ -763,6 +772,13 @@ TEST_CASE("library ground: a tile's mask goes into its vertices as layer weights
     CHECK(layers[2].tile == doctest::Approx(2.0));
     CHECK(layers[4].name == "Sand");
     CHECK(layers[4].texture == "/Game/_Stalker_2/ground/T_sand_DP");
+    CHECK(layers[4].colour == "/Game/_Stalker_2/ground/T_sand_DP@colour"); // mm18
+    CHECK(layers[4].normal == "/Game/_Stalker_2/ground/T_sand_DP@normal");
+    std::vector<lib::GroundLayer> before; // набор до mm18: картинок у слоя нет
+    REQUIRE(lib::read_ground_layers("{\"Sand\":{\"texture\":\"/a/b\",\"tile\":4.0}}", before));
+    REQUIRE(before.size() == 1);
+    CHECK(before[0].colour.empty());
+    CHECK(before[0].normal.empty());
     std::vector<lib::GroundLayer> none;
     CHECK_FALSE(lib::read_ground_layers("[1, 2]", none));
     CHECK(lib::read_ground_layers("{}", none));
@@ -780,6 +796,23 @@ TEST_CASE("library ground: layer textures are pictures with height in alpha and 
     CHECK(height.format == lib::TEX_BC3); // высота в альфе: всегда BC3
     CHECK(height.width == 16);
     CHECK(height.mips.size() == plain.mips.size());
+
+    // mm18: картинки слоёв лежат в BC3 со своими уровнями - они берутся как есть, без раскрытия и сжатия
+    std::vector<std::uint8_t> ready(file.begin(), file.begin() + 128);
+    ready[84 + 3] = '5'; // DXT5
+    ready[12] = ready[16] = 32;
+    ready[28] = 4;
+    for (std::uint32_t side = 32; side >= 4; side /= 2)
+        for (std::uint32_t k = 0; k < side * side; ++k)
+            ready.push_back(static_cast<std::uint8_t>(side + k * 7));
+    lib::TextureImage kept;
+    REQUIRE(lib::make_texture(ready.data(), ready.size(), 16, kept, error, 90, true));
+    CHECK(kept.format == lib::TEX_BC3);
+    CHECK(kept.width == 16);
+    REQUIRE(kept.mips.size() == 3); // 16, 8, 4
+    CHECK(kept.mips[0].size() == 256);
+    CHECK(std::memcmp(kept.mips[0].data(), ready.data() + 128 + 32 * 32, 256) == 0);
+    CHECK(std::memcmp(kept.mips[2].data(), ready.data() + ready.size() - 16, 16) == 0);
 
     lib::TextureArrays arrays;
     int array = -1, layer = -1;
@@ -814,7 +847,7 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
     Files files;
     files.mask(30, 30, { "Sand", "Clay", "Moss", "Ash" });
     files.mask(30, 40, { "Moss" });
-    files.mask(40, 30, { "Sand", "Lost" });    // у слоя «Lost» нет текстуры
+    files.mask(40, 30, { "Sand", "Lost" });    // у слоя «Lost» нет нормали
     files.mask(40, 40, { "Sand", "Nowhere" }); // а такого слоя нет в мире
     GroundSink sink;
     lib::Manifest manifest;
@@ -835,9 +868,9 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
     lib::WorldOwner::GroundStats gs = owner.ground_stats();
     CHECK(gs.layers == 5);
     CHECK(gs.masked == 4);
-    CHECK(gs.details == 4); // Sand, Clay, Moss, Ash; у Lost файла нет
+    CHECK(gs.details == 4); // Sand, Clay, Moss, Ash; у Lost лежит только цвет
     CHECK(gs.sharp == 2);   // плитки (30, 30) и (30, 40): все их слои лежат
-    CHECK(sink.details.size() == 4);
+    CHECK(sink.details.size() == 9); // по две картинки у четырёх слоёв и цвет пятого
     CHECK(sink.detail_format == lib::TEX_BC3);
     CHECK(check_ground(sink, f, origin, 4.0) > 1000);
     const std::vector<lib::WorldOwner::GroundDraw>& draws = owner.ground_draws();
@@ -853,6 +886,10 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
     const auto layer_of = [&](const char* name) // слой массива, в который рендер положил текстуру слоя земли
     {
         return float(sink.details.at(lib::ground_detail_base + id_of(name)));
+    };
+    const auto normal_of = [&](const char* name) // и слой с его нормалью (mm18)
+    {
+        return float(sink.details.at(lib::ground_detail_base + int(layers.size()) + id_of(name)));
     };
     int seen = 0;
     for (std::size_t k = 0; k < draws.size(); ++k)
@@ -874,6 +911,11 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
             CHECK(g.layers[1] == layer_of("Clay"));
             CHECK(g.layers[2] == layer_of("Moss"));
             CHECK(g.layers[3] == layer_of("Ash"));
+            CHECK(g.normals[0] == normal_of("Sand"));
+            CHECK(g.normals[1] == normal_of("Clay"));
+            CHECK(g.normals[2] == normal_of("Moss"));
+            CHECK(g.normals[3] == normal_of("Ash"));
+            CHECK(g.normals[0] != g.layers[0]);
             CHECK(double(g.inv_repeat) == doctest::Approx(0.25));
             CHECK(double(g.detail0[0]) == doctest::Approx(0.5)); // 30 м при повторе 4 м
             CHECK(double(g.detail0[1]) == doctest::Approx(0.5));
@@ -883,10 +925,13 @@ TEST_CASE("library ground: tiles with masks are drawn with their layers once the
             ++seen;
             CHECK(g.detail_array == 5);
             for (int a = 0; a < 4; ++a)
+            {
                 CHECK(g.layers[a] == layer_of("Moss"));
+                CHECK(g.normals[a] == normal_of("Moss"));
+            }
         }
         else
-            CHECK(g.detail_array == -1); // без маски; со слоем без текстуры; со слоем, которого нет
+            CHECK(g.detail_array == -1); // без маски; со слоем без нормали; со слоем, которого нет
     }
     CHECK(seen == 2);
 

@@ -297,7 +297,7 @@ TEST_CASE("library owner: everything around a camera arrives and every command p
     CHECK(s.refused == 0);
     CHECK(s.jobs > 20);
     CHECK(owner.in_work() == 0);
-    CHECK(owner.cells() == 8);
+    CHECK(owner.cells() == 10);
     CHECK_FALSE(sink.overrun);
     CHECK(sink.textures.size() == 2); // у двух текстур из пяти есть файлы; остальные рисуются заглушкой
     const Frame f = frame_of(owner, view);
@@ -441,9 +441,9 @@ TEST_CASE("library owner: not more in work at once than allowed (mm4)")
         for (const lib::LoadJob& j : jobs)
             owner.accept(lib::run_job(j, w.read));
     }
-    CHECK(rounds > 4); // по малу за раз - много раундов (одних ячеек восемь, по две за раз)
+    CHECK(rounds > 4); // по малу за раз - много раундов (одних ячеек десять, по две за раз)
     CHECK(rounds < 200);
-    CHECK(owner.cells() == 8);
+    CHECK(owner.cells() == 10);
     const Frame f = frame_of(owner, view);
     CHECK(f.stats.commands > 50);
     CHECK(broken_commands(owner, sink, f) == 0);
@@ -512,6 +512,12 @@ TEST_CASE("library owner: the budget thins the picture and a switched-off grass 
     owner.budget.triangles = 1000000000;
     settle(owner, view, w.read);
     const lib::FrameStats full = frame_of(owner, view).stats;
+    view.grass = false;
+    settle(owner, view, w.read);
+    const lib::FrameStats bare = frame_of(owner, view).stats; // без травы
+    view.grass = true;
+    settle(owner, view, w.read);
+    CHECK(frame_of(owner, view).stats.triangles == full.triangles);
     // бюджет чуть меньше картинки: редеет трава, и этого хватает - мелкое остаётся на месте
     owner.budget.triangles = full.triangles - 200;
     lib::FrameStats fs = full;
@@ -523,8 +529,8 @@ TEST_CASE("library owner: the budget thins the picture and a switched-off grass 
     CHECK(fs.triangles <= owner.budget.triangles);
     CHECK(owner.budget.grass < 1.0);
     CHECK(owner.budget.min_scale == 1.0);
-    // бюджет ещё меньше: трава ушла до своей наименьшей доли, дальше уступает мелкое
-    owner.budget.triangles = full.triangles - 1000;
+    // бюджет меньше картинки без травы: трава ушла до своей наименьшей доли, дальше уступает мелкое
+    owner.budget.triangles = bare.triangles - 200;
     for (int k = 0; k < 120 && fs.triangles > owner.budget.triangles; ++k)
     {
         owner.ask(view);
@@ -547,7 +553,7 @@ TEST_CASE("library owner: the budget thins the picture and a switched-off grass 
     const std::size_t with_grass = owner.cells();
     view.grass = false;
     settle(owner, view, w.read);
-    CHECK(owner.cells() == with_grass - 1);
+    CHECK(owner.cells() == with_grass - 3); // трава и две ячейки дальней (mm17)
     CHECK(frame_of(owner, view).stats.instances < full.instances);
 }
 

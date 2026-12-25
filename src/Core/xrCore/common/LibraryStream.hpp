@@ -35,6 +35,9 @@ namespace xray::library
 {
 constexpr int stream_max_lod = 6;   // уровней модели, которые поток различает (остальные - как последний)
 constexpr double stream_bin = 32.0; // м: расстановки ячейки группируются по модели и по квадрату с такой стороной
+// mm17: м: дальность травы, о которой ячейка не говорит; расстояния, взятые из игры, при ней верны как есть и
+// растут и убывают вместе с ней
+constexpr double stream_grass_range = 70.0;
 
 enum StreamPass : int
 {
@@ -72,7 +75,7 @@ struct DrawRecord // 32 байта: запись команды для шейд�
     float alpha;     // порог вырезания (0 - нет)
     float lod;       // какой уровень модели рисуется
     float tint;      // StreamTint
-    float pad;
+    float no_shadow; // mm17: 1 - в игре тени не отбрасывает: в список карты тени не идёт
 };
 
 #pragma pack(pop)
@@ -299,7 +302,7 @@ inline std::uint64_t scatter(std::uint64_t index, std::uint64_t seed)
     return x;
 }
 
-inline bool load_cell(const std::uint8_t* data, std::size_t size, LoadedCell& out, double bin_side = stream_bin)
+inline bool load_cell(const std::uint8_t* data, std::size_t size, LoadedCell& out, double bin_side = 0.0)
 {
     Cell cell;
     if (!read_cell(data, size, cell))
@@ -317,6 +320,8 @@ inline bool load_cell(const std::uint8_t* data, std::size_t size, LoadedCell& ou
     if (!n)
         return true;
     const std::vector<Placement>& p = cell.placements;
+    if (bin_side <= 0.0) // mm17: сторона квадрата - как сказано в ячейке
+        bin_side = cell.bin > 0.0 ? cell.bin : stream_bin;
     // квадрат расстановки и ключ группы: модель, затем квадрат
     const float bin = static_cast<float>(bin_side);
     std::vector<std::int64_t> sx(n), sz(n), key(n);
@@ -673,8 +678,11 @@ public:
     }
 
     // ---- что рисовать
-    // Что стоит рисовать с места камеры. tan_pixel - тангенс угла одного пикселя. Трава судится не по размеру:
-    // рисуется в пределах grass_range, с расстоянием реже (доля расстановок каждой группы, grass_share у ног).
+    // Что стоит рисовать с места камеры. tan_pixel - тангенс угла одного пикселя. Трава судится не по размеру, а по
+    // тому, где её показывает игра (mm17): доля расстановок каждой группы - по расстоянию до её середины: между
+    // первыми двумя расстояниями ячейки трава появляется (карточки, что стоят вместо дальней травы), между
+    // последними двумя пропадает; всё - в grass_range / stream_grass_range раз дальше; из этого рисуется grass_share.
+    // Трава без расстояний рисуется в пределах grass_range, с расстоянием реже.
     StreamRequests select(const double cam[3], double tan_pixel, double err_px = 1.0, double min_px = 2.0, std::size_t max_requests = 64,
         double grass_range = 70.0, double grass_share = 1.0)
     {
@@ -688,6 +696,7 @@ public:
         std::vector<char> ok(groups);
         std::vector<std::int64_t> shown(groups);
         std::vector<int> want(groups), draw(groups);
+        const double farther = (std::max)(grass_range / stream_grass_range, 0.01);
         StreamRequests req;
         for (std::size_t g = 0; g < groups; ++g)
         {
@@ -699,9 +708,19 @@ public:
             d[g] = (std::max)(dc[g] - static_cast<double>(bound[g]), 0.0);
             const bool known = m_state[m] == 1;
             const bool grass = m_ggrass[g] != 0;
-            bool good = known && (grass ? d[g] <= grass_range : static_cast<double>(size) >= d[g] * (tan_pixel * min_px));
+            const std::array<double, 4>& at = m_gshown[g];
+            const bool own = grass && at[3] > 0.0; // mm17: ячейка говорит, где её показывать
+            bool good = known && (grass ? own || d[g] <= grass_range : static_cast<double>(size) >= d[g] * (tan_pixel * min_px));
             const double part = d[g] / (std::max)(grass_range, 1.0);
-            const double share = (std::min)((std::max)(1.0 - part * part, 0.0), 1.0) * grass_share;
+            double share = (std::min)((std::max)(1.0 - part * part, 0.0), 1.0);
+            if (own)
+            {
+                const double x = dc[g] / farther;
+                const double come = x >= at[1] ? 1.0 : (x <= at[0] ? 0.0 : (x - at[0]) / (at[1] > at[0] ? at[1] - at[0] : 1.0));
+                const double gone = x < at[2] ? 1.0 : (x >= at[3] ? 0.0 : (at[3] - x) / (at[3] > at[2] ? at[3] - at[2] : 1.0));
+                share = come * gone;
+            }
+            share = share * grass_share;
             shown[g] = grass ? static_cast<std::int64_t>(std::ceil(static_cast<double>(m_gcount[g]) * share)) : m_gcount[g];
             good = good && shown[g] > 0;
             const double want_err = (std::max)(d[g], 0.5) * (tan_pixel * err_px);
@@ -826,6 +845,7 @@ public:
             s.alpha = m_ralpha[r];
             s.lod = static_cast<float>(it.lod);
             s.tint = m_rtint[r];
+            s.no_shadow = m_gno_shadow[g] ? 1.0f : 0.0f;
             m_sel.push_back(s);
         }
         m_stats.groups = groups;
@@ -876,7 +896,7 @@ public:
             rec.alpha = s.alpha;
             rec.lod = s.lod;
             rec.tint = s.tint;
-            rec.pad = 0.0f;
+            rec.no_shadow = s.no_shadow;
             records.push_back(rec);
             st.instances += s.command.instances;
             st.triangles += static_cast<std::uint64_t>(s.command.count / 3) * s.command.instances;
@@ -930,7 +950,7 @@ private:
         std::int64_t key;
         DrawCommand command;
         double center[3], corner[3], bound;
-        float layer, alpha, lod, tint;
+        float layer, alpha, lod, tint, no_shadow;
     };
 
     // Номера по возрастанию значения, равные - по номеру; не больше limit.
@@ -1094,6 +1114,8 @@ private:
         m_gscale.clear();
         m_gmirror.clear();
         m_ggrass.clear();
+        m_gshown.clear();
+        m_gno_shadow.clear();
         m_cgroup.clear();
         m_crow.clear();
         for (int i : m_order)
@@ -1114,6 +1136,9 @@ private:
                 m_gscale.push_back(c.g_scale[g]);
                 m_gmirror.push_back(c.g_mirror[g]);
                 m_ggrass.push_back(c.grass ? 1 : 0);
+                const CellModel& e = c.entries[static_cast<std::size_t>(c.g_entry[g])];
+                m_gshown.push_back({ e.show[0], e.show[1], e.show[2], e.show[3] });
+                m_gno_shadow.push_back(e.shadow ? 0 : 1);
                 const std::size_t group = m_glook.size() - 1;
                 for (std::int64_t k = 0; k < m_lrows[li]; ++k)
                 {
@@ -1164,7 +1189,8 @@ private:
     std::vector<std::int64_t> m_gbase, m_gcount;
     std::vector<std::array<double, 3>> m_gcenter, m_gcorner;
     std::vector<float> m_gspread, m_gscale;
-    std::vector<char> m_gmirror, m_ggrass;
+    std::vector<char> m_gmirror, m_ggrass, m_gno_shadow;
+    std::vector<std::array<double, 4>> m_gshown; // mm17: CellModel::show
     std::vector<std::size_t> m_cgroup, m_crow;
     std::vector<Selected> m_sel;
     StreamStats m_stats;

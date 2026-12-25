@@ -122,12 +122,12 @@ TEST_CASE("library runtime: a world opens, loads in its threads and settles to t
     CHECK(error.empty());
     CHECK(world.is_open());
     world.owner().budget.triangles = 1000000000;
-    CHECK(world.stats().cells_total == 11);
+    CHECK(world.stats().cells_total == 14);
     const int steps = run(world, view);
     CHECK(steps > 2);
     const lib::RuntimeStats st = world.stats();
     CHECK(st.settled);
-    CHECK(st.cells == 8);
+    CHECK(st.cells == 10);
     CHECK(st.in_work == 0);
     CHECK(st.waiting == 0);
     CHECK(st.ready == 0);
@@ -204,7 +204,7 @@ TEST_CASE("library runtime: a world opens, loads in its threads and settles to t
     CHECK(world.stats().cells < 8);
     CHECK(broken_commands(world.owner(), sink, world.commands()) == 0);
     CHECK(run(world, view) > 0);
-    CHECK(world.stats().cells == 8);
+    CHECK(world.stats().cells == 10);
     CHECK(world.stats().jobs > jobs_before);
     CHECK(world.stats().frame.commands == st.frame.commands);
     CHECK(world.stats().frame.triangles == st.frame.triangles);
@@ -243,7 +243,7 @@ TEST_CASE("library runtime: no more is accepted in a frame than its time allows,
     CHECK(most_ready > 0);                                              // готовое ждало своей очереди
     CHECK(static_cast<std::uint64_t>(steps) >= world.stats().accepted); // по одному за кадр
     CHECK(world.stats().jobs == world.stats().accepted);
-    CHECK(world.stats().cells == 8);
+    CHECK(world.stats().cells == 10);
     CHECK(broken_commands(world.owner(), sink, world.commands()) == 0);
 }
 
@@ -270,7 +270,7 @@ TEST_CASE("library runtime: a world that is not there says so, and closing with 
     // и снова в работу после всего этого
     REQUIRE(world.open(p.place(), sink, error));
     CHECK(run(world, view_at(20.0, 6.0, 20.0)) > 0);
-    CHECK(world.stats().cells == 8);
+    CHECK(world.stats().cells == 10);
 }
 
 TEST_CASE("library runtime: the camera of the renderer gives the stream its pixel and its planes (mm5)")

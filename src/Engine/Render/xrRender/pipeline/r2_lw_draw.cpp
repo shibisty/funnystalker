@@ -402,7 +402,7 @@ void lw_draw(CBackend& cmd_list)
     }
     const bool ground_ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
     static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat");
-    static const shared_str s_lw_gnd0("lw_gnd0"), s_lw_gnd1("lw_gnd1"), s_lw_gnd2("lw_gnd2"), s_lw_gnd3("lw_gnd3"), s_lw_gnd4("lw_gnd4");
+    static const shared_str s_lw_gnd0("lw_gnd0"), s_lw_gnd1("lw_gnd1"), s_lw_gnd2("lw_gnd2"), s_lw_gnd3("lw_gnd3"), s_lw_gnd4("lw_gnd4"), s_lw_gnd5("lw_gnd5");
     cmd_list.set_xform_world(Fidentity);
     // матрицы расстановок - вершинному шейдеру в t8 (как буферы травы у RenderIndirectDG)
     rhi::BufferSRV* srv[1] = { inst };
@@ -453,8 +453,9 @@ void lw_draw(CBackend& cmd_list)
             cmd_list.set_c(s_lw_gnd0, Fvector4{ it.guv[0], it.guv[1], it.guv[2], it.guv[3] });
             cmd_list.set_c(s_lw_gnd1, Fvector4{ it.gdetail[0], it.gdetail[1], it.gdetail[2], layered ? 1.f : 0.f });
             cmd_list.set_c(s_lw_gnd2, Fvector4{ it.glayers[0], it.glayers[1], it.glayers[2], it.glayers[3] });
-            cmd_list.set_c(s_lw_gnd3, Fvector4{ g_lw_list.ground_contrast, g_lw_list.ground_bump, 0.f, 0.f });
+            cmd_list.set_c(s_lw_gnd3, Fvector4{ g_lw_list.ground_blend, g_lw_list.ground_relief, 0.f, 0.f });
             cmd_list.set_c(s_lw_gnd4, Fvector4{ it.gworld[0], it.gworld[1], 0.f, 0.f });
+            cmd_list.set_c(s_lw_gnd5, Fvector4{ it.gnormals[0], it.gnormals[1], it.gnormals[2], it.gnormals[3] }); // mm18
         }
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;

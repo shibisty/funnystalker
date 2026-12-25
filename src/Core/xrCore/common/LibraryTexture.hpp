@@ -1003,8 +1003,9 @@ inline std::uint32_t chain_levels(std::uint32_t w, std::uint32_t h)
 // здесь: уровень файла раскрывается сразу уменьшенным, уровни строятся усреднением, альфа мелких уровней
 // выравнивается по покрытию при пороге alpha_ref (keep_coverage), результат - BC1 без альфы или BC3 с ней.
 // false - файл не подходит (error говорит чем).
-// height (mm13): альфа картинки - не прозрачность, а высота (текстуры слоёв земли): всегда BC3 своими уровнями (чтобы
-// все такие картинки одного размера легли в один массив), покрытие альфы по уровням не подгоняется.
+// height (mm13): альфа картинки - не прозрачность, а высота (текстуры слоёв земли): всегда BC3 (чтобы все такие
+// картинки одного размера легли в один массив), покрытие альфы по уровням не подгоняется; уровни файла берутся, только
+// если он сам BC3 (mm18).
 inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32_t side, TextureImage& out, std::string& error, std::uint32_t alpha_ref = 90,
     bool height = false)
 {
@@ -1017,7 +1018,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
     }
     side = (std::max)(4u, side);
     // свои уровни файла: первый, который не больше side, и все за ним до конца цепочки
-    if (!height)
+    if (!height || dds.format == TEX_BC3)
     {
         std::uint32_t first = 0;
         std::size_t from = dds.data;

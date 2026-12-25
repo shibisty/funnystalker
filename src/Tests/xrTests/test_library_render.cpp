@@ -115,7 +115,7 @@ TEST_CASE("library render: console commands open a world, frames load it, the lo
     CHECK(said("queue: up to 16 models and levels in work for each thread"));
     lw::command("open", ("\"" + p.root + "\" ZONE").c_str());
     CHECK(said("world 'zone' in part 'extra/s2'", from));
-    CHECK(said("11 cells", from));
+    CHECK(said("14 cells", from));
     CHECK(said("3 threads, in work at once up to 48 models, 48 levels, 24 cells", from));
 
     // начало координат движка стоит в точке (20, 0, 20) мира библиотеки: камера движка в (0, 6, 0) - это (20, 6, 20)
@@ -125,7 +125,7 @@ TEST_CASE("library render: console commands open a world, frames load it, the lo
     lw::command("budget", "1000000000");
     from = g_lines.size();
     REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
-    CHECK(said("settled 1; cells 8 of 11", from));
+    CHECK(said("settled 1; cells 10 of 14", from));
     CHECK(said("no room 0", from));
     CHECK(said("settled: files read", from));
     CHECK(said("thread-s; selections", from));
@@ -160,14 +160,14 @@ TEST_CASE("library render: console commands open a world, frames load it, the lo
     // камера ушла: мир читает заново и снова говорит, когда успокоился
     from = g_lines.size();
     REQUIRE(frames_until_settled(340.f, 20.f, 390.f, frame));
-    CHECK_FALSE(said("cells 8 of 11", from));
+    CHECK_FALSE(said("cells 10 of 14", from));
 
     // трава выключена - её ячеек нет
     lw::command("grass", "0");
     from = g_lines.size();
     lw::command("anchor", "20 0 20"); // тот же якорь: повод сказать ещё раз, когда успокоится
     REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
-    CHECK(said("cells 7 of 11", from));
+    CHECK(said("cells 7 of 14", from));
     lw::command("grass", "1");
 
     lw::command("nonsense", "1 2 3");
@@ -871,10 +871,10 @@ TEST_CASE("library render: the world's ground goes into the frame's calls with t
         CHECK(it.gdetail_array == -1);
     }
     CHECK(marked == seen);
-    CHECK(f.ground_contrast == doctest::Approx(3.0));
-    CHECK(f.ground_bump == doctest::Approx(0.035));
-    lw::command("gdetail", "0 2.5 0.05");
-    CHECK(said("gdetail: 0, contrast 2.50, relief 0.050"));
+    CHECK(f.ground_blend == doctest::Approx(12.0)); // mm18
+    CHECK(f.ground_relief == doctest::Approx(1.0));
+    lw::command("gdetail", "0 2.5 0.5");
+    CHECK(said("gdetail: 0, blending 2.5, relief 0.50"));
     {
         lw::Camera cam;
         cam.pos[1] = 6.f;
@@ -882,13 +882,13 @@ TEST_CASE("library render: the world's ground goes into the frame's calls with t
         lw::frame(cam);
     }
     REQUIRE(lw::draw_frame(frame, f));
-    CHECK(f.ground_contrast == doctest::Approx(2.5));
-    CHECK(f.ground_bump == doctest::Approx(0.05));
+    CHECK(f.ground_blend == doctest::Approx(2.5));
+    CHECK(f.ground_relief == doctest::Approx(0.5));
     from = g_lines.size();
     lw::command("stat", "");
     CHECK(said("layers 0: tiles with a mask 0, layer textures 0 of 0", from));
-    lw::command("gdetail", "1 3 0.035"); // как было
-    CHECK(said("gdetail: 1, contrast 3.00, relief 0.035"));
+    lw::command("gdetail", "1 12 1"); // как было
+    CHECK(said("gdetail: 1, blending 12.0, relief 1.00"));
 
     lw::command("ground", "0");
     CHECK(said("ground: 0, within 300 m"));
@@ -943,13 +943,25 @@ TEST_CASE("library render: the list for a sun shadow cascade is the same selecti
     std::uint64_t triangles = 0;
     CHECK(broken_items(all, triangles) == 0);
     CHECK(triangles > 0);
-    // список без пирамиды камеры не меньше кадра камеры, из которого убрано полупрозрачное (в мире теста - вода)
-    std::size_t solid_in_frame = 0;
+    // список без пирамиды камеры не меньше кадра камеры, из которого убрано полупрозрачное (в мире теста - вода) и
+    // низкая трава, которая в игре тени не отбрасывает (mm17; в мире теста 18 треугольников только у неё)
+    const auto low_grass = [](const lw::DrawItem& it)
+    {
+        return it.count == 18u * 3u;
+    };
+    std::size_t solid_in_frame = 0, low_in_frame = 0;
     for (const lw::DrawItem& it : f.items)
-        solid_in_frame += static_cast<int>(it.tint) == lib::TINT_WATER ? 0u : 1u;
+    {
+        low_in_frame += low_grass(it) ? 1u : 0u;
+        solid_in_frame += static_cast<int>(it.tint) == lib::TINT_WATER || low_grass(it) ? 0u : 1u;
+    }
+    CHECK(low_in_frame > 0);
     CHECK(all.items.size() >= solid_in_frame);
     for (const lw::DrawItem& it : all.items)
+    {
         CHECK(static_cast<int>(it.tint) != lib::TINT_WATER);
+        CHECK_FALSE(low_grass(it));
+    }
     const float nothing[4] = { 0.f, 1.f, 0.f, 1000000.f }; // ниже минус миллиона метров ничего нет
     CHECK_FALSE(lw::shadow_frame(frame, nothing, 1, none));
     CHECK(none.items.empty());

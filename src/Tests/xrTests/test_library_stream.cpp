@@ -92,11 +92,11 @@ TEST_CASE("library stream: which cells a camera needs (mm3)")
 {
     World w("xr_library_stream_cells");
     const lib::Manifest manifest = w.manifest();
-    REQUIRE(manifest.layers.size() == 4);
+    REQUIRE(manifest.layers.size() == 5);
     lib::CellIndex index;
     index.build(manifest);
-    REQUIRE(index.layers.size() == 3); // дальний слой (far) потоку не нужен
-    CHECK(index.size() == 11);
+    REQUIRE(index.layers.size() == 4); // дальний слой (far) потоку не нужен
+    CHECK(index.size() == 14);
     CHECK(index.rel(0) == "worlds/zone/cells/props/L0/X0Y0.cell");
     CHECK(index.share[0] == doctest::Approx(0.5)); // радиус слоя 100 против наибольшего 200
     CHECK(index.share[1] == doctest::Approx(1.0));
@@ -114,10 +114,12 @@ TEST_CASE("library stream: which cells a camera needs (mm3)")
     // ближайшая первой; выключенный слой не берётся вовсе
     std::vector<double> distances;
     const std::vector<int> all = index.nearby(20.0, 20.0, 150.0, 1.0, &distances);
-    REQUIRE(all.size() == 8);
+    REQUIRE(all.size() == 10);
     for (std::size_t i = 1; i < distances.size(); ++i)
         CHECK(distances[i - 1] <= distances[i]);
     index.hidden[2] = 1; // трава
+    CHECK(index.nearby(20.0, 20.0, 150.0).size() == 9);
+    index.hidden[3] = 1; // дальняя трава (mm17)
     CHECK(index.nearby(20.0, 20.0, 150.0).size() == 7);
 }
 
@@ -155,6 +157,79 @@ TEST_CASE("library stream: a cell in groups - model by square of 32 m (mm3)")
     REQUIRE(lib::load_cell(empty.data(), empty.size(), cell));
     CHECK(cell.groups() == 0);
     CHECK_FALSE(lib::load_cell(data.data(), data.size() / 2, cell));
+}
+
+TEST_CASE("library stream: grass is shown where the game shows it (mm17)")
+{
+    World w("xr_library_stream_shown");
+    // ячейка низкой травы: одна модель с двумя расстояниями, вторая - без них; квадраты групп по 16 м
+    std::vector<std::uint8_t> data = w.file("worlds/zone/cells/grass/L0/X1Y0.cell");
+    lib::LoadedCell cell, wide;
+    REQUIRE(lib::load_cell(data.data(), data.size(), cell));
+    REQUIRE(cell.entries.size() == 3);
+    CHECK(cell.entries[0].key == cell.entries[2].key);
+    CHECK(cell.entries[0].show[2] == 19.8);
+    CHECK(cell.entries[0].show[3] == 33.0);
+    CHECK_FALSE(cell.entries[0].shadow);
+    CHECK(cell.entries[1].show[3] == 0.0); // не сказано
+    CHECK(cell.entries[1].shadow);
+    CHECK(cell.entries[2].show[3] == 45.0);
+    REQUIRE(lib::load_cell(data.data(), data.size(), wide, 32.0));
+    CHECK(cell.groups() > wide.groups());
+
+    // дальняя трава: карточек у камеры нет, потом видны все, дальше своего расстояния нет ничего
+    lib::CellIndex index;
+    index.build(w.manifest());
+    lib::Stream stream(index, lib::StreamMaterials());
+    const std::string far_cell = "worlds/zone/cells/grass_far/L0/X1Y1.cell";
+    data = w.file(far_cell);
+    REQUIRE(lib::load_cell(data.data(), data.size(), cell));
+    std::int64_t planted = 0;
+    for (std::int32_t n : cell.g_count)
+        planted += n;
+    CHECK(planted == 200);
+    const double middle[3] = { cell.corner[0] + cell.g_center[0], cell.corner[1] + cell.g_center[1], cell.corner[2] + cell.g_center[2] };
+    const std::int64_t first_group = cell.g_count[0];
+    const std::string card = cell.entries[0].key;
+    int number = -1;
+    for (std::size_t i = 0; i < index.size(); ++i)
+        if (index.rel(i) == far_cell)
+            number = static_cast<int>(i);
+    REQUIRE(number >= 0);
+    stream.add_cell(number, cell, 0);
+    data = w.file(lib::mesh_path(card));
+    lib::MeshHead head;
+    REQUIRE(lib::read_mesh_head(data.data(), data.size(), head));
+    const int m = stream.model_head(card, &head);
+    stream.mesh_loaded(m, 0, 0, 0, { { 0, 0, head.lods[0].triangles * 3 } });
+    std::vector<lib::DrawCommand> commands;
+    std::vector<lib::DrawRecord> records;
+    std::vector<lib::DrawRun> runs;
+    // сколько расстановок первой группы рисуется, когда камера стоит прямо над её серединой на высоте up
+    const auto drawn = [&](double up, double range, double share)
+    {
+        const double cam[3] = { middle[0], middle[1] + up, middle[2] };
+        stream.select(cam, 0.001, 1.0, 2.0, 64, range, share);
+        stream.frame(cam, nullptr, 0, cam, commands, records, runs);
+        std::int64_t n = 0;
+        for (std::size_t k = 0; k < commands.size(); ++k)
+        {
+            CHECK(records[k].no_shadow == 0.0f); // карточки тень отбрасывают
+            if (commands[k].base_instance == 0)
+                n += commands[k].instances;
+        }
+        return n;
+    };
+    CHECK(drawn(1.0, 70.0, 1.0) == 0);
+    CHECK(drawn(23.0, 70.0, 1.0) == 0);
+    const std::int64_t some = drawn(39.25, 70.0, 1.0); // на полпути от 23.5 до 55
+    CHECK(some >= first_group / 2);
+    CHECK(some <= first_group / 2 + 2);
+    CHECK(drawn(60.0, 70.0, 1.0) == first_group);
+    CHECK(drawn(60.0, 70.0, 0.5) <= first_group / 2 + 1);
+    CHECK(drawn(161.0, 70.0, 1.0) == 0);
+    CHECK(drawn(161.0, 140.0, 1.0) == first_group); // вдвое дальше, чем в игре
+    CHECK(drawn(46.0, 140.0, 1.0) == 0);
 }
 
 TEST_CASE("library stream: the same answers as the editor's stream (mm3)")
@@ -199,14 +274,14 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     const auto planes = lib::frustum_planes(forward, right, up, 100.0, 100.0, 1000.0); // вид во все стороны вперёд
     std::vector<int> want, drop;
     stream.want_cells(cam[0], cam[2], 150.0, want, drop);
-    CHECK(want.size() == 8);
+    CHECK(want.size() == 10);
     CHECK(drop.empty());
     const std::vector<std::uint8_t> data = w.file(index.rel(0));
     lib::LoadedCell cell;
     REQUIRE(lib::load_cell(data.data(), data.size(), cell));
     stream.add_cell(0, cell, 1000);
     stream.want_cells(cam[0], cam[2], 150.0, want, drop);
-    CHECK(want.size() == 7); // прочитанную больше не просит
+    CHECK(want.size() == 9); // прочитанную больше не просит
 
     // 1: модели неизвестны - просит их заголовки, рисовать нечего
     lib::StreamRequests req = stream.select(cam, 0.001);
@@ -280,5 +355,5 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     stream.select(cam, 0.001);
     CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
     stream.want_cells(cam[0], cam[2], 150.0, want, drop);
-    CHECK(want.size() == 8);
+    CHECK(want.size() == 10);
 }

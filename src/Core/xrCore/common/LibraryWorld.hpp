@@ -112,6 +112,10 @@ struct CellModel
 {
     std::string key;              // ключ модели: assets/mesh/<kk>/<key>.mesh
     std::vector<std::string> ovr; // материал на слот вместо своего ("" - свой); пусто - всё своё
+    // mm17: где игра показывает растение, м от камеры: начинает появляться, видно всё, начинает пропадать, пропало;
+    // show[3] = 0 - в ячейке не сказано
+    double show[4] = {};
+    bool shadow = true; // mm17: отбрасывает тень
 };
 
 struct CellLight
@@ -132,6 +136,7 @@ struct Cell
     std::vector<Placement> placements;
     std::vector<CellLight> lights;
     bool compact = false; // расстановка лежала по 8 байт (трава): номеров и наклона нет
+    double bin = 0.0;     // mm17: сторона квадрата группы, м (0 - как у потока)
 };
 
 inline std::string cell_path(std::string_view world, std::string_view layer, int level, int ix, int iy, std::string_view tag = {})
@@ -157,12 +162,18 @@ inline bool read_cell(const std::uint8_t* data, std::size_t n, Cell& out)
     out.iy = int(h["iy"].integer());
     for (int k = 0; k < 3; ++k)
         out.corner[k] = h["corner"][std::size_t(k)].num();
+    out.bin = h["bin"].num(); // mm17
     for (const Json& m : h["models"].array)
     {
         CellModel cm;
         cm.key = m["key"].str();
         for (const Json& o : m["ovr"].array)
             cm.ovr.push_back(o.str());
+        const Json& show = m["show"]; // mm17
+        if (show.array.size() == 4 && show[std::size_t(3)].num() > 0.0)
+            for (std::size_t k = 0; k < 4; ++k)
+                cm.show[k] = show[k].num();
+        cm.shadow = m["shadow"].flag(true);
         out.models.push_back(std::move(cm));
     }
     for (const Json& l : h["lights"].array)
