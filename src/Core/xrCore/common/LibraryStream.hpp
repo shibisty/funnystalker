@@ -117,6 +117,19 @@ inline int tint_of(std::string_view material)
     return TINT_NONE;
 }
 
+// mm16: вид части модели в её собственных материалах (без замен ячейки): -1 - часть не рисуется, 0 непрозрачная,
+// 1 вырезанная по альфе, 2 полупрозрачная. Правило то же, что у строк рисования (Stream::rows_of): у части без
+// текстуры вид решает имя материала.
+inline int part_kind(const MeshPart& p)
+{
+    if (!p.texture.empty())
+        return p.kind;
+    const int tint = tint_of(p.material);
+    if (tint == TINT_HIDDEN)
+        return -1;
+    return (tint == TINT_WATER || tint == TINT_GLASS) ? 2 : p.kind;
+}
+
 // ---------------------------------------------------------------------------------------------- ячейки мира
 struct IndexedCell
 {

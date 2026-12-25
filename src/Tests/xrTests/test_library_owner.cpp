@@ -639,3 +639,116 @@ TEST_CASE("library owner: how much may be in work follows the number of threads;
     CHECK_FALSE(res.ok);
     CHECK(res.read_bytes == 0);
 }
+
+TEST_CASE("library owner: every mesh level in the buffers is announced for ray tracing with its parts, and so is its leaving (mm16)")
+{
+    // вид части - по собственным материалам модели: у части без текстуры его решает имя материала
+    lib::MeshPart part;
+    part.texture = "t/wall_d";
+    part.material = "m/MI_Water_Lake"; // текстура есть - имя материала ничего не решает
+    part.kind = 1;
+    CHECK(lib::part_kind(part) == 1);
+    part.texture.clear();
+    part.kind = 0;
+    CHECK(lib::part_kind(part) == 2);
+    part.material = "m/MI_Glass_Dirty";
+    CHECK(lib::part_kind(part) == 2);
+    part.material = "m/VFX_Fog_Card"; // такое не рисуется - и луч его не видит
+    CHECK(lib::part_kind(part) == -1);
+    part.material = "m/MI_Concrete";
+    CHECK(lib::part_kind(part) == 0);
+    CHECK(lib::geometry_id_mesh(3, 2) != lib::geometry_id_mesh(2, 3));
+    CHECK(lib::geometry_id_mesh(0, 0) != lib::geometry_id_ground(0));
+    CHECK(lib::geometry_id_mesh(0x7FFFFFFF, 7) != lib::geometry_id_ground(0x7FFFFFFF));
+
+    World w("xr_library_owner_rt");
+    MemorySink sink;
+    lib::OwnerLimits limits;
+    limits.vertices = 16;
+    limits.vertices_most = 200; // всем уровням места не хватит: простаивающие будут уступать
+    limits.indices = 16;
+    limits.indices_most = 100000;
+    limits.instances = 8;
+    limits.instances_most = 100000;
+    limits.idle_age = 0;
+    limits.retry = 5;
+    lib::WorldOwner owner(w.index, w.materials, sink, limits);
+    owner.budget.triangles = 1000000000;
+
+    // Всё, о чём сообщено и что не ушло, - ровно уровни моделей в буферах, на своих местах; всё нарисованное -
+    // целая часть одной из этих сеток.
+    const auto agree = [&](const Frame& f)
+    {
+        CHECK(sink.geometry_errors == 0);
+        CHECK(sink.placed.size() == owner.meshes());
+        std::size_t parts = 0;
+        for (const auto& [id, p] : sink.placed)
+        {
+            const auto* mp = owner.mesh_place(static_cast<int>(id >> 8), static_cast<int>(id & 0xFFu));
+            REQUIRE(mp);
+            CHECK((*mp)[0] == p.v0);
+            CHECK((*mp)[1] == p.nv);
+            CHECK((*mp)[2] == p.i0);
+            CHECK((*mp)[3] == p.ni);
+            const std::vector<lib::MeshPart>& own = owner.stream().model_parts(static_cast<int>(id >> 8));
+            for (const lib::GeometryPart& g : p.parts)
+            {
+                REQUIRE(g.part < own.size());
+                CHECK(g.kind == lib::part_kind(own[g.part]));
+            }
+            parts += p.parts.size();
+        }
+        std::size_t untraced = 0;
+        for (const lib::DrawCommand& c : f.commands)
+        {
+            bool found = false;
+            for (const auto& [id, p] : sink.placed)
+            {
+                if (static_cast<std::int64_t>(p.v0) != c.base_vertex)
+                    continue;
+                for (const lib::GeometryPart& g : p.parts)
+                    found = found || (p.i0 + g.first == c.first && g.count == c.count);
+            }
+            untraced += found ? 0u : 1u;
+        }
+        CHECK(untraced == 0);
+        return parts;
+    };
+    // в данных теста есть модель с частью, которая в собственных материалах не рисуется (VFX), а с заменой материала
+    // ячейки - рисуется: в структуре она есть, но непрозрачной не считается
+    const auto hidden_own = [&]
+    {
+        std::size_t n = 0;
+        for (const auto& [id, p] : sink.placed)
+            for (const lib::GeometryPart& g : p.parts)
+                n += g.kind < 0 ? 1u : 0u;
+        return n;
+    };
+
+    const lib::OwnerView here = view_at(20.0, 6.0, 20.0, 100.0);
+    settle(owner, here, w.read, 80);
+    Frame f = frame_of(owner, here);
+    REQUIRE(f.stats.commands > 20);
+    CHECK(agree(f) >= owner.meshes()); // у каждой сетки хотя бы одна часть
+    CHECK(hidden_own() > 0);
+    CHECK(owner.meshes() > 3);
+    const int placed_here = sink.placements;
+    CHECK(placed_here >= static_cast<int>(owner.meshes()));
+
+    // далеко отсюда: уровни прежних моделей уступают место - о каждом ушедшем сказано
+    const lib::OwnerView there = view_at(360.0, 20.0, 410.0, 100.0);
+    settle(owner, there, w.read, 80);
+    f = frame_of(owner, there);
+    CHECK(f.stats.commands > 0);
+    agree(f);
+    CHECK(sink.leavings > 0);
+    CHECK(sink.placements > placed_here);
+    CHECK(sink.placements - sink.leavings == static_cast<int>(owner.meshes()));
+
+    // и обратно
+    settle(owner, here, w.read, 80);
+    f = frame_of(owner, here);
+    agree(f);
+    CHECK(sink.placements - sink.leavings == static_cast<int>(owner.meshes()));
+    CHECK_FALSE(sink.overrun);
+}

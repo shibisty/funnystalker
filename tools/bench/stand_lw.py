@@ -41,6 +41,11 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
                 Все четыре настройки в файл настроек игры не сохраняются
   -sweep        после снимка мира - серия снимков той же точки с разными настройками света облаков
                 (last_lw_sky_<имя>.png, список - SWEEP в этом файле): одна сборка и один прогон вместо нескольких
+  -rt           трассировка лучей (mm16): когда мир прочитался - построить структуры ускорения его сеток (lw_rt 1),
+                дождаться и записать в сводку, что умеет устройство, сколько структур построено, сколько видеопамяти
+                они заняли и за сколько секунд; снимок после этого - last_lw_rt.png (картинка та же, что на shot1)
+  -rtbudget N   сколько треугольников строить за шаг мира (без ключа - как решит движок, 400000)
+  -rtsecs с     сколько ждать построения (20)
   -level имя    уровень игры (STAND_LEVEL или zaton)
   -render ключ  -rng или -rdg (STAND_RENDER или -rng)
   -cfg имя      конфигурация сборки (STAND_CFG или Mixed)
@@ -73,6 +78,7 @@ SCRIPT = os.path.join(BENCH, "last_lw_bench.txt")
 SHOT = os.path.join(BENCH, "last_lw_shot%d.png")       # снимки кадра: 0 - до мира, 1 - мир, 2 - сверху
 PROBE_SHOT = os.path.join(BENCH, "last_lw_probe_%s.png")  # -probe: снимок с выключенным этапом кадра
 SKY_SHOT = os.path.join(BENCH, "last_lw_sky_%s.png")      # -sweep: снимок с настройками света облаков
+RT_SHOT = os.path.join(BENCH, "last_lw_rt.png")            # -rt: снимок после построения структур ускорения
 # -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
 # сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
 SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
@@ -120,7 +126,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -137,7 +143,7 @@ def parse(argv):
             break
         if a in ("-h", "--help", "/?"):
             raise Usage("")
-        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-probe0", "-over", "-noground", "-nodetail", "-noshadow", "-oldclouds", "-sweep"):
+        if a in ("-baseline", "-noshaders", "-noshot", "-nodraw", "-probe", "-probe0", "-over", "-noground", "-nodetail", "-noshadow", "-oldclouds", "-sweep", "-rt"):
             o[a[1:]] = True
         elif a == "-at":
             try:
@@ -159,12 +165,12 @@ def parse(argv):
                 o["gdetail"] = tuple(float(v) for v in take(2))
             except ValueError:
                 raise Usage("-gdetail контраст рельеф: нужны два числа")
-        elif a in ("-range", "-secs", "-accept", "-lift", "-ground"):
+        elif a in ("-range", "-secs", "-accept", "-lift", "-ground", "-rtsecs"):
             try:
                 o[a[1:]] = float(take()[0])
             except ValueError:
                 raise Usage("%s: нужно число" % a)
-        elif a in ("-threads", "-budget", "-queue", "-tex", "-texmb"):
+        elif a in ("-threads", "-budget", "-queue", "-tex", "-texmb", "-rtbudget"):
             try:
                 o[a[1:]] = int(take()[0])
             except ValueError:
@@ -227,6 +233,10 @@ def bench_text(o):
                 probe += ["wait %g" % wait]               # и обратно сойтись - до следующего снимка
         probe += ["wait 1.5"]
     probe0, probe = (probe, []) if o["probe0"] else ([], probe)
+    rt = []
+    if o["rt"]:                                           # mm16: структуры ускорения сеток - когда мир уже прочитан
+        rt = ["cmd lw_rt 1 %d" % o["rtbudget"] if o["rtbudget"] > 0 else "cmd lw_rt 1", "wait %g" % o["rtsecs"], "cmd lw_stat"]
+        rt += [] if o["noshot"] else ["shot %s" % RT_SHOT]
     lines = ["# написан tools/bench/stand_lw.py - не править: перезаписывается каждым запуском",
              "cam %g,%g,%g hpb 0,-10,0" % camera,
              "warm 30"] + weather + shot(0) + probe0 + [
@@ -247,7 +257,7 @@ def bench_text(o):
              "cmd lw_log 600",
              "cmd lw_open%s" % world,                      # путь - из XR_LW_PROJECT: консоли он не нужен
              "wait %g" % o["secs"],
-             "cmd lw_stat"] + shot(1) + sweep + probe + ([
+             "cmd lw_stat"] + shot(1) + rt + sweep + probe + ([
              "cam %g,%g,%g hpb 0,-40,0" % (camera[0], camera[1] + 90.0, camera[2]),     # тот же участок сверху
              "wait 8",
              "cmd lw_stat"] + shot(2) if not o["noshot"] else []) + [
@@ -289,6 +299,21 @@ def put_shaders(game, out):
     return True
 
 
+def unregistered_commands():
+    """команды lw_*, которые модуль мира понимает, а консоль движка не знает (нет строки RenderCVar::A в
+    xrRender_console.cpp): такая команда в прогоне даст Unknown command - так было с lw_rt в первом прогоне mm16"""
+    render = os.path.join(ROOT, "src", "Engine", "Render", "xrRender")
+    try:
+        with open(os.path.join(render, "dg", "dg_library.cpp"), encoding="utf-8", errors="replace") as f:
+            module = f.read()
+        with open(os.path.join(render, "xrRender_console.cpp"), encoding="utf-8", errors="replace") as f:
+            console = f.read()
+    except OSError:
+        return []
+    names = sorted(set(part.split('"')[0] for part in module.split('what == "')[1:]))
+    return ["lw_" + n for n in names if 'RenderCVar::A("lw_%s"' % n not in console]
+
+
 def newest_log(game, since):
     logs = [p for p in glob.glob(os.path.join(game, "_appdata_", "logs", "openxray_*.log")) if os.path.getmtime(p) >= since - 2]
     return max(logs, key=os.path.getmtime) if logs else ""
@@ -326,7 +351,9 @@ def digest(lines):
                                   "! screenshot:", "Failed to make a screenshot",
                                   # mm15: шейдеры облаков движка не собрались, настройки облаков или погода стенда не приняты
                                   "! dg: shader 'cs_c", "! dg: shader 'cs_env", "! Unknown command:  dg_clouds_", "! SDK-only command:  dg_clouds_",
-                                  "! Unknown command:  run_string", "! SDK-only command:  run_string")):
+                                  "! Unknown command:  run_string", "! SDK-only command:  run_string",
+                                  # mm16: Diligent о структурах ускорения (строки не модуля мира)
+                                  "BLAS", "acceleration structure", "BIND_RAY_TRACING")):
             trouble.append(s)
     return world, bench, trouble, quit_seen, shader
 
@@ -379,7 +406,7 @@ def main(argv):
         print("сводка: %s" % os.path.relpath(summary, ROOT))
         if o["tag"]:                                      # -tag: копии итога под своим именем
             kept = []
-            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
+            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
                 dst = os.path.join(BENCH, os.path.basename(src).replace("last_lw", "last_lw_" + o["tag"], 1))
                 try:
                     if os.path.isfile(src) and os.path.getmtime(src) >= begun - 1.0:
@@ -404,7 +431,13 @@ def main(argv):
             return finish(2, "нет проекта %s" % project)
     if not o["baseline"] and not o["nodraw"] and not o["noshaders"]:
         put_shaders(o["game"], out)
+    if not o["baseline"]:
+        missing = unregistered_commands()
+        if missing:
+            return finish(2, "команды мира не записаны в консоль движка (xrRender_console.cpp, RenderCVar::A): %s - прогон не начат" % ", ".join(missing))
     shots = [] if o["baseline"] or o["noshot"] else [SHOT % k for k in range(3)]
+    if shots and o["rt"]:
+        shots += [RT_SHOT]
     if shots and o["sweep"]:
         shots += [SKY_SHOT % v[0] for v in SWEEP]
     if shots and (o["probe"] or o["probe0"]):
@@ -453,6 +486,10 @@ def main(argv):
     if not o["baseline"]:
         out.append("--- мир библиотеки (%d строк)" % len(world))
         out.extend(world[:200])
+        if o["rt"]:                                       # mm16: строки о трассировке - отдельно, они в конце прогона
+            rt_lines = [s for s in world if "[LW] rt" in s or ": rt " in s]
+            out.append("--- трассировка лучей (%d строк)" % len(rt_lines))
+            out.extend(rt_lines[-40:])
         if shader:
             out.append("--- шейдеры мира в логе (%d строк)" % len(shader))
             out.extend(s[:400] for s in shader[:80])
@@ -476,9 +513,20 @@ def main(argv):
         return finish(0 if quit_seen else 1, "ИТОГО (базовый прогон): %s" % ("движок отработал до конца" if quit_seen else "НЕ ПРОШЛО"))
     secs = settle_seconds(world)
     ok = opened and reported and not failed and (code == 0 or quit_seen)
-    return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s)" % (
+    traced = ""
+    if o["rt"]:                                           # mm16: чем кончилось построение структур ускорения
+        built = [s for s in world if s.startswith("* [LW] rt: built - ")]
+        device = [s for s in world if s.startswith("* [LW] rt: device")]
+        if built:
+            traced = "; трассировка: " + built[0][len("* [LW] rt: built - "):]
+        elif device:
+            traced = "; трассировка: структуры НЕ построены (" + device[0][len("* [LW] rt: "):] + ")"
+        else:
+            traced = "; трассировка: движок о ней ничего не сказал (нет строк [LW] rt)"
+        ok = ok and bool(built)
+    return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s%s)" % (
         "ok" if ok else "НЕ ПРОШЛО", "да" if opened else "нет", "да" if settled else "нет", " за %.1f с" % secs if secs is not None else "",
-        "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else ""))
+        "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else "", traced))
 
 
 if __name__ == "__main__":

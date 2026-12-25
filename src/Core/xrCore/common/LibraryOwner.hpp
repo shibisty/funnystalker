@@ -340,6 +340,27 @@ enum class OwnerPool : int
 };
 
 // Сторона рендера: буферы видеокарты и текстуры. Все вызовы приходят из потока, в котором зовут WorldOwner.
+// mm16: часть сетки для структуры ускорения лучей - диапазон индексов от начала сетки и вид поверхности
+struct GeometryPart
+{
+    std::uint32_t first = 0, count = 0; // первый индекс от начала сетки; индексов (по три на треугольник)
+    std::uint32_t part = 0;             // номер части модели (MeshHead::parts): по нему - материал того, во что попал луч
+    // Вид в собственных материалах модели (part_kind): 0 непрозрачная, 1 вырезанная по альфе, 2 полупрозрачная,
+    // -1 не рисуется. Замены материалов ячейки могут дать расстановке другой вид - это решает тот, кто пускает луч
+    int kind = 0;
+};
+
+// Имя сетки для структур ускорения: уровень модели или плитка земли
+inline std::uint64_t geometry_id_mesh(int model, int lod)
+{
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(model)) << 8) | static_cast<std::uint64_t>(static_cast<std::uint32_t>(lod) & 0xFFu);
+}
+
+inline std::uint64_t geometry_id_ground(int tile)
+{
+    return (std::uint64_t(1) << 62) | static_cast<std::uint64_t>(static_cast<std::uint32_t>(tile));
+}
+
 struct OwnerSink
 {
     virtual ~OwnerSink() = default;
@@ -358,6 +379,16 @@ struct OwnerSink
     }
 
     virtual void drop_texture(int /*texture*/) {}
+
+    // mm16: сетка (уровень модели или плитка земли) легла в буферы - вершины v0..v0+nv и индексы i0..i0+ni уже
+    // записаны, индексы считают вершины от v0; затем - ушла из буферов (её место может занять другая). Рендеру,
+    // который трассирует лучи, это повод построить и отпустить её структуру ускорения. Закрытие мира отдельно о
+    // каждой сетке не сообщает.
+    virtual void geometry_placed(std::uint64_t /*id*/, std::uint32_t /*v0*/, std::uint32_t /*nv*/, std::uint32_t /*i0*/, std::uint32_t /*ni*/,
+        const GeometryPart* /*parts*/, std::uint32_t /*count*/)
+    {}
+
+    virtual void geometry_dropped(std::uint64_t /*id*/) {}
 };
 
 struct OwnerLimits
@@ -767,6 +798,7 @@ private:
         m_indices.release(it->second[2], it->second[3]);
         m_meshes.erase(it);
         m_stream.mesh_dropped(model, lod);
+        m_sink->geometry_dropped(geometry_id_mesh(model, lod)); // mm16
         m_changed = true;
     }
 
@@ -836,6 +868,16 @@ private:
         m_sink->write_indices(i0, res.level.indices.data(), ni);
         m_meshes[{ m, res.lod }] = { v0, nv, i0, ni };
         m_stream.mesh_loaded(m, res.lod, v0, i0, res.ranges);
+        // mm16: части уровня - рендеру для структуры ускорения. Идут все части с треугольниками, и та, что в
+        // собственных материалах модели не рисуется: замена материала в ячейке может её показать (и наоборот), а
+        // структура у модели одна на все расстановки. Вид - по собственным материалам
+        const std::vector<MeshPart>& own = m_stream.model_parts(m);
+        std::vector<GeometryPart> parts;
+        parts.reserve(res.ranges.size());
+        for (const IndexRange& r : res.ranges)
+            if (r.count >= 3 && r.first + r.count <= ni)
+                parts.push_back({ r.first, r.count, r.part, r.part < own.size() ? part_kind(own[r.part]) : -1 });
+        m_sink->geometry_placed(geometry_id_mesh(m, res.lod), v0, nv, i0, ni, parts.data(), static_cast<std::uint32_t>(parts.size()));
         return true;
     }
 
@@ -868,6 +910,7 @@ private:
         m_vertices.release(t.v0, t.nv);
         m_indices.release(t.i0, t.ni);
         t.step = 0;
+        m_sink->geometry_dropped(geometry_id_ground(static_cast<int>(&t - m_tiles.data()))); // mm16
         t.nv = t.ni = 0;
     }
 
@@ -989,6 +1032,11 @@ private:
         t.nv = nv;
         t.i0 = i0;
         t.ni = ni;
+        if (ni >= 3) // mm16: плитка - одна непрозрачная часть
+        {
+            const GeometryPart whole{ 0, ni - ni % 3, 0, 0 };
+            m_sink->geometry_placed(geometry_id_ground(res.job.cell), v0, nv, i0, ni, &whole, 1);
+        }
         t.radius = res.ground.radius;
         t.triangles = res.ground.triangles;
         t.nlayers = static_cast<int>((std::min)(res.ground.layers.size(), std::size_t(4)));

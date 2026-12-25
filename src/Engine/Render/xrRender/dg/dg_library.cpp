@@ -15,10 +15,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace xray::render::lw
@@ -107,6 +109,72 @@ struct CountingSink : lib::OwnerSink
     {
         arrays.release(texture);
     }
+
+    // mm16: сетки, лежащие в буферах (уровни моделей, плитки земли), - что нужно структурам ускорения лучей. Счёт
+    // ведётся всегда; строятся структуры шагом мира (rt_step), когда трассировка включена (lw_rt 1)
+    struct Geometry
+    {
+        std::uint32_t v0 = 0, nv = 0, i0 = 0, ni = 0;
+        std::vector<lib::GeometryPart> parts;
+        std::uint64_t triangles = 0;
+        int state = 0;                     // 0 - структуры нет, 1 - построена, 2 - построить не удалось
+        std::uint64_t bytes = 0, kept = 0; // сколько занимает структура и сколько видеокарта держит под неё
+    };
+
+    std::unordered_map<std::uint64_t, Geometry> geometry;
+    std::deque<std::uint64_t> rt_wait; // очередь на построение; ушедшие и уже построенные пропускаются
+    std::uint64_t rt_built = 0, rt_triangles = 0, rt_bytes = 0, rt_kept = 0, rt_failed = 0, rt_builds = 0, rt_drops = 0;
+    std::uint64_t rt_small = 0; // построенных структур меньше 64 КБ (страницы, которыми видеокарта их держит)
+
+    void rt_forget(Geometry& g, std::uint64_t id)
+    {
+        if (g.state != 1)
+            return;
+        if (gpu && gpu->blas_drop)
+            gpu->blas_drop(id);
+        --rt_built;
+        rt_triangles -= g.triangles;
+        rt_bytes -= g.bytes;
+        rt_kept -= g.kept;
+        rt_small -= g.bytes && g.bytes < 65536 ? 1u : 0u;
+        ++rt_drops;
+        g.state = 0;
+        g.bytes = g.kept = 0;
+    }
+
+    void geometry_placed(std::uint64_t id, std::uint32_t v0, std::uint32_t nv, std::uint32_t i0, std::uint32_t ni, const lib::GeometryPart* parts,
+        std::uint32_t count) override
+    {
+        Geometry& g = geometry[id];
+        rt_forget(g, id); // имя занято прежней сеткой: её структура больше не годится
+        g = Geometry();
+        g.v0 = v0;
+        g.nv = nv;
+        g.i0 = i0;
+        g.ni = ni;
+        g.parts.assign(parts, parts + count);
+        for (const lib::GeometryPart& part : g.parts)
+            g.triangles += part.count / 3;
+        if (g.triangles)
+            rt_wait.push_back(id);
+    }
+
+    void geometry_dropped(std::uint64_t id) override
+    {
+        const auto it = geometry.find(id);
+        if (it == geometry.end())
+            return;
+        rt_forget(it->second, id);
+        geometry.erase(it);
+    }
+
+    // Мир закрыт: буферы и все структуры видеокарта отпускает разом (Gpu::release) - счёт начинается заново
+    void rt_closed()
+    {
+        geometry.clear();
+        rt_wait.clear();
+        rt_built = rt_triangles = rt_bytes = rt_kept = rt_failed = rt_small = 0;
+    }
 };
 
 struct State
@@ -143,6 +211,18 @@ struct State
     std::uint32_t shadow_lists = 0, shadow_draws = 0;
     std::uint64_t shadow_triangles = 0;
     bool level = false; // mm11: рисовать ли уровень игры, пока мир открыт и рисуется (нет - мир и есть локация)
+    // mm16: трассировка лучей
+    bool rt = false;                  // строить ли структуры ускорения сеток
+    bool rt_reset = false;            // lw_rt 0: построенные отпустить ближайшим шагом (в потоке рендера)
+    std::uint64_t rt_budget = 400000; // треугольников за шаг мира
+    unsigned rt_caps = 0;             // что умеет устройство (Gpu::rt_caps); спрашивается шагом мира
+    std::uint32_t rt_limits[3] = { 0, 0, 0 };
+    bool rt_asked = false;
+    std::uint32_t rt_step_built = 0; // сколько структур построил последний шаг
+    std::vector<std::uint32_t> rt_parts;
+    bool rt_busy = false; // структуры строятся: когда очередь опустеет - строка о том, сколько их и сколько это заняло
+    std::chrono::steady_clock::time_point rt_since;
+    std::uint64_t rt_steps = 0; // шагов с построениями с начала этой очереди
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -256,6 +336,109 @@ void sync_level(const State& s)
     g_shadow_wanted.store(drawn && s.shadows, std::memory_order_relaxed);
 }
 
+// mm16: шаг трассировки - структуры ускорения сеток, которые ждут очереди, в пределах бюджета шага. Зовётся из
+// frame() после шага мира (вершины и индексы сеток уже записаны) и до Gpu::flush.
+void rt_step(State& s)
+{
+    CountingSink& k = s.sink;
+    s.rt_step_built = 0;
+    if (!k.gpu || k.gpu_failed)
+        return;
+    if (!s.rt_asked && k.gpu->rt_caps)
+    {
+        s.rt_asked = true;
+        s.rt_caps = k.gpu->rt_caps(s.rt_limits);
+        if (s.rt_caps & 1u)
+            say("* [LW] rt: device - ray tracing %s; a mesh's acceleration structure takes up to %u triangles in up to %u parts, the scene's - up to %u meshes",
+                (s.rt_caps & 2u) ? "with ray query (rays from any shader)" : "without ray query (ray shaders only)", s.rt_limits[1], s.rt_limits[2],
+                s.rt_limits[0]);
+        else
+            say("* [LW] rt: device has no ray tracing (or it was started with -no_rt)");
+    }
+    if (s.rt_reset)
+    {
+        s.rt_reset = false;
+        for (auto& [id, g] : k.geometry)
+        {
+            const bool had = g.state == 1;
+            k.rt_forget(g, id);
+            if (had || g.state == 2)
+            {
+                g.state = 0;
+                k.rt_wait.push_back(id); // включат снова - построится заново
+            }
+        }
+        k.rt_failed = 0;
+    }
+    if (!s.rt || !(s.rt_caps & 1u) || !k.gpu->blas_build)
+        return;
+    std::uint64_t left = s.rt_budget;
+    while (!k.rt_wait.empty())
+    {
+        const std::uint64_t id = k.rt_wait.front();
+        const auto it = k.geometry.find(id);
+        if (it == k.geometry.end() || it->second.state != 0)
+        {
+            k.rt_wait.pop_front(); // сетка ушла или её структура уже есть
+            continue;
+        }
+        CountingSink::Geometry& g = it->second;
+        if (s.rt_step_built && g.triangles > left)
+            break; // бюджет шага; первая сетка шага строится любой величины
+        s.rt_parts.clear();
+        for (const lib::GeometryPart& part : g.parts)
+        {
+            if (part.count < 3 || part.first + part.count > g.ni)
+                continue;
+            s.rt_parts.push_back(g.i0 + part.first);
+            s.rt_parts.push_back(part.count - part.count % 3);
+            s.rt_parts.push_back(part.kind == 0 ? 1u : 0u); // вырезанное и полупрозрачное луч проверяет сам
+        }
+        std::uint64_t bytes[2] = { 0, 0 };
+        const int done = s.rt_parts.empty() ? 0 : k.gpu->blas_build(id, g.v0, g.nv, s.rt_parts.data(), static_cast<std::uint32_t>(s.rt_parts.size() / 3), bytes);
+        if (done < 0)
+            break; // рабочей памяти построения в этом шаге больше нет
+        k.rt_wait.pop_front();
+        if (done == 0)
+        {
+            g.state = 2;
+            ++k.rt_failed;
+            continue;
+        }
+        g.state = 1;
+        g.bytes = bytes[0];
+        g.kept = (std::max)(bytes[0], bytes[1]);
+        ++k.rt_built;
+        ++k.rt_builds;
+        k.rt_triangles += g.triangles;
+        k.rt_bytes += g.bytes;
+        k.rt_kept += g.kept;
+        k.rt_small += g.bytes && g.bytes < 65536 ? 1u : 0u;
+        left -= (std::min)(left, g.triangles);
+        ++s.rt_step_built;
+    }
+    if (s.rt_step_built)
+    {
+        if (!s.rt_busy)
+        {
+            s.rt_busy = true;
+            s.rt_since = std::chrono::steady_clock::now();
+            s.rt_steps = 0;
+        }
+        ++s.rt_steps;
+    }
+    if (s.rt_busy && k.rt_wait.empty())
+    {
+        s.rt_busy = false;
+        say("* [LW] rt: built - %llu acceleration structures for %zu meshes in the buffers: %llu triangles, %.1f MB (the video card keeps %.1f MB; %llu "
+            "are smaller than 64 KB), not built %llu; the last %llu steps with building took %.2f s",
+            static_cast<unsigned long long>(k.rt_built), k.geometry.size(), static_cast<unsigned long long>(k.rt_triangles),
+            static_cast<double>(k.rt_bytes) / 1048576.0, static_cast<double>(k.rt_kept) / 1048576.0, static_cast<unsigned long long>(k.rt_small),
+            static_cast<unsigned long long>(k.rt_failed), static_cast<unsigned long long>(s.rt_steps),
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - s.rt_since).count());
+    }
+}
+
 void stat_line(State& s, const char* why)
 {
     if (!s.world.is_open())
@@ -302,6 +485,22 @@ void stat_line(State& s, const char* why)
     // mm14: тени
     say("* [LW] %s: shadow %d: in frame %u - %u lists, %u calls, %llu triangles", why, s.shadows ? 1 : 0, s.shadow_frame, s.shadow_lists, s.shadow_draws,
         static_cast<unsigned long long>(s.shadow_triangles));
+    // mm16: трассировка лучей
+    std::uint64_t rt_waiting = 0;
+    for (const auto& [id, g] : s.sink.geometry)
+        rt_waiting += g.state == 0 && g.triangles ? 1u : 0u;
+    say("* [LW] %s: rt %d: device %s; acceleration structures %llu of %zu meshes in the buffers - %llu triangles, %.1f MB (the video card keeps %.1f MB for "
+        "them; %llu are smaller than 64 KB); waiting %llu, not built %llu; built %llu and dropped %llu since open, in the last step %u (budget %llu "
+        "triangles a step)",
+        why, s.rt ? 1 : 0,
+        !s.rt_asked           ? "not asked yet" :
+            !(s.rt_caps & 1u) ? "has no ray tracing" :
+            (s.rt_caps & 2u)  ? "ray tracing with ray query" :
+                                "ray tracing without ray query",
+        static_cast<unsigned long long>(s.sink.rt_built), s.sink.geometry.size(), static_cast<unsigned long long>(s.sink.rt_triangles),
+        static_cast<double>(s.sink.rt_bytes) / 1048576.0, static_cast<double>(s.sink.rt_kept) / 1048576.0, static_cast<unsigned long long>(s.sink.rt_small),
+        static_cast<unsigned long long>(rt_waiting), static_cast<unsigned long long>(s.sink.rt_failed), static_cast<unsigned long long>(s.sink.rt_builds),
+        static_cast<unsigned long long>(s.sink.rt_drops), s.rt_step_built, static_cast<unsigned long long>(s.rt_budget));
     // mm12: земля
     say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles; "
         "layers %d: tiles with a mask %zu, layer textures %zu of %zu, in the frame with layers %llu tiles",
@@ -388,6 +587,9 @@ void close_world(State& s)
     s.items.clear();
     if (s.sink.gpu && s.sink.gpu->release)
         s.sink.gpu->release();
+    s.sink.rt_closed(); // mm16
+    s.rt_busy = false;
+    s.rt_step_built = 0;
 }
 
 void open_world(State& s, const std::vector<std::string>& w)
@@ -433,6 +635,10 @@ void open_world(State& s, const std::vector<std::string>& w)
     s.sink = CountingSink();
     s.sink.gpu = g_gpu.resize && g_gpu.write ? &g_gpu : nullptr;
     s.told_failed = false;
+    s.rt_asked = false; // mm16: возможности устройства спросит первый шаг мира
+    s.rt_reset = false;
+    s.rt_step_built = 0;
+    s.rt_busy = false;
     s.options.limits.queue_for(s.options.threads, s.queue);
     const bool textures = s.sink.gpu && s.sink.gpu->tex_array && s.sink.gpu->tex_write && s.tex_side > 0;
     if (!textures)
@@ -534,6 +740,20 @@ void command(const char* name, const char* args)
         if (one)
             s.shadows = v[0] != 0.0;
         say("* [LW] shadow: %d - the world %s drawn into the sun's shadow maps", s.shadows ? 1 : 0, s.shadows ? "is" : "is not");
+    }
+    else if (what == "rt")
+    {
+        if (one)
+        {
+            const bool on = v[0] != 0.0;
+            if (s.rt && !on)
+                s.rt_reset = true; // построенное отпустит ближайший шаг мира
+            s.rt = on;
+        }
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 1.0 && v[1] <= 1e9)
+            s.rt_budget = static_cast<std::uint64_t>(v[1]);
+        say("* [LW] rt: %d - acceleration structures of the meshes in the buffers %s built, up to %llu triangles a step", s.rt ? 1 : 0,
+            s.rt ? "are" : "are not", static_cast<unsigned long long>(s.rt_budget));
     }
     else if (what == "gdetail")
     {
@@ -637,6 +857,7 @@ void frame(const Camera& camera)
     s.world.step(s.view, planes.data(), 5, s.anchor);
     s.frame = camera.frame;
     build_items(s);
+    rt_step(s); // mm16: структуры ускорения сеток, пришедших в буферы
     if (s.sink.gpu && s.sink.gpu->flush && !s.sink.gpu_failed)
         s.sink.gpu->flush();
     if (s.sink.gpu_failed && !s.told_failed)

@@ -18,6 +18,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -225,6 +226,23 @@ struct MemoryCard
     std::uint64_t tex_outside = 0; // записей мимо массива или не того размера
     std::uint64_t outside = 0;     // записей мимо буфера
     bool refuse = false;           // буферы не создаются
+
+    // mm16: структуры ускорения сеток
+    struct Blas
+    {
+        std::uint32_t v0 = 0, nv = 0;
+        std::vector<std::uint32_t> parts; // тройки: первый индекс, индексов, непрозрачная ли
+        std::uint64_t triangles = 0;
+    };
+
+    std::map<std::uint64_t, Blas> blas;
+    unsigned rt_caps = 3;                                  // трассировка и лучи из любого шейдера
+    std::uint64_t rt_builds = 0, rt_drops = 0, rt_bad = 0; // rt_bad - построений из того, чего в буферах нет, и лишних вызовов
+    std::uint64_t step_triangles = 0, step_builds = 0;     // с прошлого flush
+    std::uint64_t step_most = 0;                           // наибольшее число треугольников шага, в котором сеток больше одной
+    std::uint32_t step_room = 0xFFFFFFFFu;                 // сколько построений берёт шаг (дальше - "в следующем шаге")
+    std::uint64_t rt_later = 0;                            // сколько раз так ответили
+    bool rt_fail = false;                                  // построение не удаётся
 };
 
 MemoryCard g_card;
@@ -293,6 +311,78 @@ void card_tex_write(int array, std::uint32_t layer, std::uint32_t mip, std::uint
 void card_flush()
 {
     ++g_card.flushes;
+    if (g_card.step_builds > 1 && g_card.step_triangles > g_card.step_most)
+        g_card.step_most = g_card.step_triangles;
+    g_card.step_triangles = g_card.step_builds = 0;
+}
+
+// mm16: трассировка лучей
+unsigned card_rt_caps(std::uint32_t* limits)
+{
+    if (limits)
+    {
+        limits[0] = 1u << 24;
+        limits[1] = 1u << 29;
+        limits[2] = 1u << 24;
+    }
+    return g_card.rt_caps;
+}
+
+int card_blas_build(std::uint64_t id, std::uint32_t v0, std::uint32_t nv, const std::uint32_t* parts, std::uint32_t count, std::uint64_t* bytes)
+{
+    bytes[0] = bytes[1] = 0;
+    if (!(g_card.rt_caps & 1u) || !parts || !count || !nv || g_card.blas.count(id))
+    {
+        ++g_card.rt_bad; // без трассировки, пустая или уже построенная сетка
+        return 0;
+    }
+    if (g_card.rt_fail)
+        return 0;
+    if (g_card.step_builds >= g_card.step_room)
+    {
+        ++g_card.rt_later;
+        return -1;
+    }
+    MemoryCard::Blas b;
+    b.v0 = v0;
+    b.nv = nv;
+    bool ok = static_cast<std::size_t>(v0) + nv <= g_card.written[0].size();
+    for (std::uint32_t k = 0; ok && k < nv; ++k)
+        ok = g_card.written[0][v0 + k];
+    for (std::uint32_t p = 0; ok && p < count; ++p)
+    {
+        const std::uint32_t first = parts[p * 3], n = parts[p * 3 + 1];
+        ok = n >= 3 && n % 3 == 0 && parts[p * 3 + 2] <= 1 && static_cast<std::size_t>(first) + n <= g_card.written[1].size();
+        for (std::uint32_t k = 0; ok && k < n; ++k)
+        {
+            std::uint32_t index = 0;
+            ok = g_card.written[1][first + k];
+            std::memcpy(&index, g_card.data[1].data() + static_cast<std::size_t>(first + k) * 4, 4);
+            ok = ok && index < nv; // индексы считают вершины от v0
+        }
+        b.triangles += n / 3;
+    }
+    if (!ok)
+    {
+        ++g_card.rt_bad;
+        return 0;
+    }
+    b.parts.assign(parts, parts + static_cast<std::size_t>(count) * 3);
+    bytes[0] = b.triangles * 64 + 1024;            // как будто столько занимает структура
+    bytes[1] = (bytes[0] + 65535) / 65536 * 65536; // а держит видеокарта под неё целыми страницами по 64 КБ
+    g_card.step_triangles += b.triangles;
+    ++g_card.step_builds;
+    ++g_card.rt_builds;
+    g_card.blas[id] = b;
+    return 1;
+}
+
+void card_blas_drop(std::uint64_t id)
+{
+    if (g_card.blas.erase(id))
+        ++g_card.rt_drops;
+    else
+        ++g_card.rt_bad; // отпускают то, чего не строили
 }
 
 void card_release()
@@ -304,6 +394,7 @@ void card_release()
         g_card.written[pool].clear();
     }
     g_card.arrays.clear();
+    g_card.blas.clear();
 }
 
 lw::Gpu card()
@@ -316,6 +407,58 @@ lw::Gpu card()
     gpu.flush = card_flush;
     gpu.release = card_release;
     return gpu;
+}
+
+lw::Gpu card_rt()
+{
+    lw::Gpu gpu = card();
+    gpu.rt_caps = card_rt_caps;
+    gpu.blas_build = card_blas_build;
+    gpu.blas_drop = card_blas_drop;
+    return gpu;
+}
+
+// Числа из последней строки состояния о трассировке: "acceleration structures A of B meshes ... waiting W, not built N"
+bool rt_stat(std::uint64_t& built, std::uint64_t& meshes, std::uint64_t& waiting, std::uint64_t& failed)
+{
+    for (std::size_t k = g_lines.size(); k-- > 0;)
+    {
+        const std::string& line = g_lines[k];
+        const std::size_t a = line.find("acceleration structures ");
+        const std::size_t w = line.find("; waiting ");
+        const std::size_t n = line.find(", not built ");
+        if (a == std::string::npos || w == std::string::npos || n == std::string::npos || line.find(": rt ") == std::string::npos)
+            continue;
+        const std::size_t of = line.find(" of ", a);
+        built = std::stoull(line.substr(a + 24));
+        meshes = std::stoull(line.substr(of + 4));
+        waiting = std::stoull(line.substr(w + 10));
+        failed = std::stoull(line.substr(n + 12));
+        return true;
+    }
+    return false;
+}
+
+// Сколько вызовов кадра рисуют то, чего в структурах ускорения нет: та же часть (первый индекс, число индексов) от той
+// же первой вершины. Непрозрачность части тут не сверяется: у расстановки с заменой материала она своя.
+std::uint64_t untraced_items(const lw::DrawFrame& f)
+{
+    std::uint64_t bad = 0;
+    for (const lw::DrawItem& it : f.items)
+    {
+        bool found = false;
+        for (const auto& [id, b] : g_card.blas)
+        {
+            if (static_cast<std::int64_t>(b.v0) != it.base_vertex)
+                continue;
+            for (std::size_t p = 0; !found && p + 2 < b.parts.size(); p += 3)
+                found = b.parts[p] == it.first && b.parts[p + 1] == it.count;
+            if (found)
+                break;
+        }
+        bad += found ? 0 : 1;
+    }
+    return bad;
 }
 
 // Сколько вызовов читают то, чего в буферах видеокарты нет (индексы, вершины по ним, матрицы).
@@ -628,16 +771,17 @@ TEST_CASE("library render: an open, drawn world is the location - the game level
     lw::set_log(nullptr);
 }
 
-TEST_CASE("library render: the world's ground goes into the frame's calls with the models and lw_ground switches it (mm12)")
+namespace
 {
-    Project p("xr_library_render_ground");
-    // плитки земли россыпью в библиотеке проекта: 4 x 4 плитки по 10 м под миром теста, ровные, на высоте 5 м
+// Плитки земли россыпью в библиотеке проекта: 4 x 4 плитки по 10 м под миром теста, ровные, на высоте 5 м
+void ground_tiles(const std::string& root)
+{
     const auto put32 = [](std::string& out, std::uint32_t v)
     {
         for (int k = 0; k < 4; ++k)
             out.push_back(static_cast<char>(static_cast<std::uint8_t>(v >> (8 * k))));
     };
-    const std::string folder = p.root + "/moviedata_ab12cd34/rawdata/extra/s2/worlds/zone/terrain";
+    const std::string folder = root + "/moviedata_ab12cd34/rawdata/extra/s2/worlds/zone/terrain";
     std::error_code ec;
     std::filesystem::create_directories(lib::fs_path(folder), ec);
     for (int bx = 0; bx < 40; bx += 10)
@@ -665,6 +809,13 @@ TEST_CASE("library render: the world's ground goes into the frame's calls with t
             std::ofstream f(lib::fs_path(folder + "/X" + std::to_string(bx) + "Y" + std::to_string(by) + ".hf"), std::ios::binary);
             f.write(file.data(), static_cast<std::streamsize>(file.size()));
         }
+}
+} // namespace
+
+TEST_CASE("library render: the world's ground goes into the frame's calls with the models and lw_ground switches it (mm12)")
+{
+    Project p("xr_library_render_ground");
+    ground_tiles(p.root);
     g_lines.clear();
     g_card = MemoryCard();
     lw::set_log(take_line);
@@ -1048,4 +1199,233 @@ TEST_CASE("library render: daylight - under solid cloud the sky is lit by the su
         resets += dl::frame(1.f, 0.3f, 0.f, noon, float(k) * 0.01f, 0.f, 0.15f, 1.f).reset ? 1 : 0;
     CHECK(resets == 0);
     CHECK(dl::last().gain == 1.f);
+}
+
+TEST_CASE(
+    "library render: ray tracing - each mesh in the buffers gets its acceleration structure once, within the step's budget, and loses it on leaving (mm16)")
+{
+    Project p("xr_library_render_rt");
+    ground_tiles(p.root);
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card_rt());
+    unsigned frame = 0;
+    std::uint64_t built = 0, meshes = 0, waiting = 0, failed = 0;
+    // Кадры, пока структур ждут сетки (не больше стольких); -> сколько кадров ушло
+    const auto frames_until_built = [&](int most)
+    {
+        for (int k = 0; k < most; ++k)
+        {
+            lw::Camera cam;
+            cam.pos[1] = 6.f;
+            cam.frame = ++frame;
+            lw::frame(cam);
+            lw::command("stat", "");
+            if (!rt_stat(built, meshes, waiting, failed))
+                return most + 2; // строки о трассировке нет вовсе
+            if (!waiting)
+                return k + 1;
+        }
+        return most + 1;
+    };
+    const auto ground_structures = []
+    {
+        std::size_t n = 0;
+        for (const auto& [id, b] : g_card.blas)
+            n += (id >> 62) == 1u ? 1u : 0u;
+        return n;
+    };
+
+    lw::command("ground", "1 300");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+
+    // пока не включено - ничего не строится, но сетки сосчитаны и устройство спрошено
+    lw::command("stat", "");
+    REQUIRE(rt_stat(built, meshes, waiting, failed));
+    CHECK(said(": rt 0: device ray tracing with ray query;"));
+    CHECK(built == 0);
+    CHECK(meshes > 16); // шестнадцать плиток земли и уровни моделей
+    CHECK(waiting == meshes);
+    CHECK(g_card.blas.empty());
+    CHECK(g_card.rt_builds == 0);
+    const std::uint64_t all = meshes;
+
+    // включено: за шаг - не больше 400 треугольников (плитка земли - 360: по одной), пока не построено всё
+    lw::command("rt", "1 400");
+    CHECK(said("[LW] rt: 1 - acceleration structures of the meshes in the buffers are built, up to 400 triangles a step"));
+    const int steps = frames_until_built(2000);
+    CHECK(steps > 16); // не всё одним шагом
+    CHECK(steps < 2000);
+    CHECK(built == all);
+    CHECK(failed == 0);
+    CHECK(g_card.blas.size() == all);
+    CHECK(said("[LW] rt: device - ray tracing with ray query (rays from any shader); a mesh's acceleration structure takes up to 536870912 triangles"));
+    CHECK(said(("[LW] rt: built - " + std::to_string(all) + " acceleration structures for " + std::to_string(all) + " meshes in the buffers").c_str()));
+    CHECK(g_card.rt_builds == all); // каждая - один раз
+    CHECK(g_card.rt_bad == 0);      // и только из того, что лежит в буферах
+    CHECK(g_card.step_most > 0);
+    CHECK(g_card.step_most <= 400);
+    CHECK(ground_structures() == 16);
+    for (const auto& [id, b] : g_card.blas)
+        if ((id >> 62) == 1u)
+        {
+            REQUIRE(b.parts.size() == 3); // плитка - одна непрозрачная часть
+            CHECK(b.parts[1] == 360u * 3u);
+            CHECK(b.parts[2] == 1u);
+        }
+    // всё, что рисуется, есть и в структурах
+    lw::DrawFrame f;
+    REQUIRE(lw::draw_frame(frame, f));
+    REQUIRE(f.items.size() > 16);
+    CHECK(untraced_items(f) == 0);
+    CHECK(said(("acceleration structures " + std::to_string(all) + " of " + std::to_string(all) + " meshes in the buffers").c_str()));
+
+    // построенное не строится заново
+    for (int k = 0; k < 20; ++k)
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+    }
+    CHECK(g_card.rt_builds == all);
+
+    // земля выключена: плитки ушли из буферов - и их структуры с ними
+    lw::command("ground", "0");
+    for (int k = 0; k < 3; ++k)
+        frames_until_built(1);
+    CHECK(ground_structures() == 0);
+    CHECK(g_card.rt_drops == 16);
+    CHECK(built == all - 16);
+    CHECK(meshes == all - 16);
+    CHECK(g_card.rt_bad == 0);
+    // и включена: плитки прочитаны и легли снова (ждём покоя мира - читают их рабочие потоки), им строятся новые
+    lw::command("ground", "1");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    CHECK(frames_until_built(2000) <= 2000);
+    CHECK(ground_structures() == 16);
+    CHECK(built == all);
+    CHECK(g_card.rt_builds == all + 16);
+
+    // выключено: всё построенное отпущено ближайшим шагом; включено - строится заново
+    lw::command("rt", "0");
+    CHECK(said("[LW] rt: 0 - acceleration structures of the meshes in the buffers are not built"));
+    frames_until_built(1);
+    CHECK(g_card.blas.empty());
+    CHECK(built == 0);
+    CHECK(waiting == all);
+    CHECK(g_card.rt_drops == 16 + all);
+    lw::command("rt", "1 1000000");
+    CHECK(frames_until_built(200) <= 3); // большой бюджет - за шаг-другой
+    CHECK(g_card.blas.size() == all);
+    CHECK(g_card.rt_bad == 0);
+
+    // закрытие мира отпускает всё разом
+    lw::command("close", "");
+    CHECK(g_card.blas.empty());
+    CHECK(g_card.rt_bad == 0);
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: ray tracing - a device without it builds nothing, a full step is retried, a failed mesh is not asked again (mm16)")
+{
+    Project p("xr_library_render_rt_limits");
+    g_lines.clear();
+    g_card = MemoryCard();
+    g_card.rt_caps = 0; // устройство без трассировки
+    lw::set_log(take_line);
+    lw::set_gpu(card_rt());
+    unsigned frame = 0;
+    std::uint64_t built = 0, meshes = 0, waiting = 0, failed = 0;
+    const auto frames = [&](int count)
+    {
+        for (int k = 0; k < count; ++k)
+        {
+            lw::Camera cam;
+            cam.pos[0] = 20.f;
+            cam.pos[1] = 6.f;
+            cam.pos[2] = 20.f;
+            cam.frame = ++frame;
+            lw::frame(cam);
+        }
+        lw::command("stat", "");
+        built = meshes = waiting = failed = ~std::uint64_t(0); // строки о трассировке нет - числа не сойдутся ни с чем
+        rt_stat(built, meshes, waiting, failed);
+    };
+    lw::command("rt", "1 1000000");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "0 0 0");
+    REQUIRE(frames_until_settled(20.f, 6.f, 20.f, frame));
+    frames(10);
+    CHECK(said(": rt 1: device has no ray tracing;"));
+    CHECK(said("[LW] rt: device has no ray tracing (or it was started with -no_rt)"));
+    CHECK_FALSE(said("[LW] rt: built"));
+    CHECK(meshes > 3);
+    CHECK(built == 0);
+    CHECK(g_card.rt_builds == 0);
+    CHECK(g_card.rt_bad == 0); // его и не просили
+    const std::uint64_t all = meshes;
+    lw::command("close", "");
+
+    // устройство с трассировкой, но за шаг его рабочей памяти хватает на две сетки: остальные - следующими шагами
+    g_card = MemoryCard();
+    g_card.step_room = 2;
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "0 0 0");
+    REQUIRE(frames_until_settled(20.f, 6.f, 20.f, frame));
+    for (int k = 0; k < 400 && (k == 0 || waiting); ++k)
+        frames(1);
+    CHECK(meshes == all);
+    CHECK(built == all);
+    CHECK(failed == 0);
+    CHECK(g_card.rt_later > 0);
+    CHECK(g_card.rt_builds == all);
+    CHECK(g_card.rt_bad == 0);
+    lw::command("close", "");
+
+    // построение не удаётся: сетка считается непостроенной и больше не спрашивается; после lw_rt 0 / 1 - новая попытка
+    g_card = MemoryCard();
+    g_card.rt_fail = true;
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "0 0 0");
+    REQUIRE(frames_until_settled(20.f, 6.f, 20.f, frame));
+    frames(20);
+    CHECK(built == 0);
+    CHECK(failed == all);
+    CHECK(waiting == 0);
+    CHECK(g_card.rt_builds == 0);
+    g_card.rt_fail = false;
+    frames(20);
+    CHECK(built == 0); // сама по себе не повторяется
+    lw::command("rt", "0");
+    frames(1);
+    lw::command("rt", "1");
+    for (int k = 0; k < 50 && (k == 0 || waiting); ++k)
+        frames(1);
+    CHECK(built == all);
+    CHECK(failed == 0);
+    CHECK(g_card.rt_bad == 0);
+
+    // видеокарта без функций трассировки вовсе (как до mm16): мир живёт как жил
+    lw::command("close", "");
+    g_card = MemoryCard();
+    lw::set_gpu(card());
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "0 0 0");
+    REQUIRE(frames_until_settled(20.f, 6.f, 20.f, frame));
+    frames(5);
+    CHECK(said(": rt 1: device not asked yet;"));
+    CHECK(built == 0);
+    CHECK(meshes == all);
+    lw::command("rt", "0"); // как было - прочим тестам
+    lw::command("rt", "0 400000");
+    lw::command("close", "");
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
 }

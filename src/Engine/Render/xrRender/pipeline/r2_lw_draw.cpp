@@ -203,6 +203,31 @@ void lw_gpu_release_cb()
 {
     dg::lw_gpu_release();
 }
+
+// mm16: трассировка лучей - возможности устройства и структуры ускорения сеток
+unsigned lw_gpu_rt_caps_cb(std::uint32_t* limits)
+{
+    unsigned l[3] = { 0, 0, 0 };
+    const unsigned caps = dg::lw_gpu_rt_caps(l);
+    for (int k = 0; limits && k < 3; ++k)
+        limits[k] = l[k];
+    return caps;
+}
+
+int lw_gpu_blas_build_cb(std::uint64_t id, std::uint32_t v0, std::uint32_t nv, const std::uint32_t* parts, std::uint32_t count, std::uint64_t* bytes)
+{
+    static_assert(sizeof(std::uint32_t) == sizeof(unsigned), "the world's part triples are passed as they are");
+    unsigned long long size[2] = { 0, 0 };
+    const int done = dg::lw_gpu_blas_build(id, v0, nv, reinterpret_cast<const unsigned*>(parts), count, size);
+    bytes[0] = size[0];
+    bytes[1] = size[1];
+    return done;
+}
+
+void lw_gpu_blas_drop_cb(std::uint64_t id)
+{
+    dg::lw_gpu_blas_drop(id);
+}
 } // namespace
 
 void lw_draw_connect()
@@ -214,6 +239,9 @@ void lw_draw_connect()
     gpu.tex_write = lw_gpu_tex_write_cb;
     gpu.flush = lw_gpu_flush_cb;
     gpu.release = lw_gpu_release_cb;
+    gpu.rt_caps = lw_gpu_rt_caps_cb; // mm16
+    gpu.blas_build = lw_gpu_blas_build_cb;
+    gpu.blas_drop = lw_gpu_blas_drop_cb;
     lw::set_gpu(gpu);
 }
 

@@ -74,6 +74,47 @@ struct MemorySink : lib::OwnerSink
         textures.erase(texture);
         ++dropped;
     }
+
+    // mm16: сетки, о которых владелец сообщил для структур ускорения лучей
+    struct Placed
+    {
+        std::uint32_t v0 = 0, nv = 0, i0 = 0, ni = 0;
+        std::vector<lib::GeometryPart> parts;
+    };
+
+    std::map<std::uint64_t, Placed> placed;
+    int placements = 0, leavings = 0;
+    int geometry_errors = 0; // сообщений о том, чего в буферах нет, повторных и о неизвестном
+
+    void geometry_placed(std::uint64_t id, std::uint32_t v0, std::uint32_t nv, std::uint32_t i0, std::uint32_t ni, const lib::GeometryPart* parts,
+        std::uint32_t count) override
+    {
+        ++placements;
+        bool ok = !placed.count(id) && nv && ni && std::size_t(v0) + nv <= vertices.size() && std::size_t(i0) + ni <= indices.size();
+        Placed p;
+        p.v0 = v0;
+        p.nv = nv;
+        p.i0 = i0;
+        p.ni = ni;
+        for (std::uint32_t k = 0; ok && k < count; ++k)
+        {
+            const lib::GeometryPart& part = parts[k];
+            ok = part.count >= 3 && part.count % 3 == 0 && std::uint64_t(part.first) + part.count <= ni && part.kind >= -1 && part.kind <= 2;
+            for (std::uint32_t j = 0; ok && j < part.count; ++j)
+                ok = indices[std::size_t(i0) + part.first + j] < nv; // индексы считают вершины от v0
+            for (std::uint32_t j = 0; ok && j < k; ++j)              // части не перекрываются
+                ok = part.first >= parts[j].first + parts[j].count || parts[j].first >= part.first + part.count;
+            p.parts.push_back(part);
+        }
+        geometry_errors += ok ? 0 : 1;
+        placed[id] = p;
+    }
+
+    void geometry_dropped(std::uint64_t id) override
+    {
+        ++leavings;
+        geometry_errors += placed.erase(id) ? 0 : 1;
+    }
 };
 
 struct Frame

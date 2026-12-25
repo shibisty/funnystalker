@@ -961,3 +961,75 @@ TEST_CASE("library ground: the ground of another frustum (a shadow cascade) is l
     CHECK(after.sharp == before.sharp);
     CHECK(owner.ground_draws().size() == extra_before);
 }
+
+TEST_CASE("library ground: every tile in the buffers is announced for ray tracing as one opaque part, and so is its leaving (mm16)")
+{
+    Files files;
+    GroundSink sink;
+    lib::Manifest manifest;
+    manifest.bounds[2] = manifest.bounds[3] = 80.0;
+    lib::CellIndex index;
+    index.build(manifest);
+    lib::WorldOwner owner(index, lib::StreamMaterials(), sink);
+    owner.set_ground("w", grid_of_test(), files.tiles(), manifest.bounds);
+    lib::OwnerView view = view_at(35.0, 30.0, 35.0);
+    view.ground_range = 18.0;
+    const auto agree = [&]
+    {
+        CHECK(sink.geometry_errors == 0);
+        CHECK(sink.placed.size() == owner.ground_stats().loaded);
+        CHECK(sink.placements - sink.leavings == static_cast<int>(sink.placed.size()));
+        for (const auto& [id, p] : sink.placed)
+        {
+            CHECK((id >> 62) == 1u); // имя плитки - не имя уровня модели
+            REQUIRE(p.parts.size() == 1);
+            CHECK(p.parts[0].first == 0u);
+            CHECK(p.parts[0].count == p.ni);
+            CHECK(p.parts[0].kind == 0);
+        }
+    };
+    CHECK(settle(owner, view, files.read) < 100);
+    REQUIRE(owner.ground_stats().loaded > 12);
+    agree();
+    const int placed_here = sink.placements;
+
+    // камера ушла: дальние плитки отпущены, новые легли
+    view = view_at(65.0, 30.0, 65.0);
+    view.ground_range = 18.0;
+    CHECK(settle(owner, view, files.read) < 100);
+    agree();
+    CHECK(sink.leavings > 0);
+    CHECK(sink.placements > placed_here);
+
+    // камера далеко в стороне, а дальность земли большая: те же плитки нужны более грубым шагом - прежняя сетка
+    // плитки ушла, новая легла под тем же именем
+    view = view_at(35.0, 30.0, 35.0);
+    view.ground_range = 2000.0;
+    CHECK(settle(owner, view, files.read) < 400);
+    agree();
+    const std::size_t all = sink.placed.size();
+    CHECK(all == owner.ground_stats().tiles);
+    std::uint32_t fine = 0;
+    for (const auto& [id, p] : sink.placed)
+        fine += p.ni;
+    const int before = sink.placements, left = sink.leavings;
+    view = view_at(435.0, 30.0, 35.0);
+    view.ground_range = 2000.0;
+    CHECK(settle(owner, view, files.read) < 400);
+    agree();
+    CHECK(sink.placed.size() == all);
+    CHECK(sink.placements - before == static_cast<int>(all)); // каждая плитка заменена
+    CHECK(sink.leavings - left == static_cast<int>(all));
+    std::uint32_t coarse = 0;
+    for (const auto& [id, p] : sink.placed)
+        coarse += p.ni;
+    CHECK(coarse < fine);
+
+    // земля выключена: все плитки ушли
+    view.ground = false;
+    settle(owner, view, files.read);
+    CHECK(owner.ground_stats().loaded == 0);
+    CHECK(sink.placed.empty());
+    CHECK(sink.geometry_errors == 0);
+    CHECK(sink.placements == sink.leavings);
+}

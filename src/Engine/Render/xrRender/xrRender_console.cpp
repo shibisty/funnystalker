@@ -1325,6 +1325,7 @@ static void lw_level_action(pcstr args) { lw::command("level", args); } // mm11
 static void lw_ground_action(pcstr args) { lw::command("ground", args); } // mm12
 static void lw_gdetail_action(pcstr args) { lw::command("gdetail", args); } // mm13
 static void lw_shadow_action(pcstr args) { lw::command("shadow", args); } // mm14
+static void lw_rt_action(pcstr args) { lw::command("rt", args); } // mm16
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
@@ -1381,6 +1382,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_ground", lw_ground_action)); // mm12
     CV.push_back(RenderCVar::A("lw_gdetail", lw_gdetail_action)); // mm13
     CV.push_back(RenderCVar::A("lw_shadow", lw_shadow_action)); // mm14
+    CV.push_back(RenderCVar::A("lw_rt", lw_rt_action)); // mm16
     lw_draw_connect(); // mm8 (LW3d): буферы мира библиотеки - на видеокарту (dg_library_gpu.cpp)
 
 #ifdef DEBUG

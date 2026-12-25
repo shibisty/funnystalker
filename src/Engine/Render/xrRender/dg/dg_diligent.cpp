@@ -530,6 +530,10 @@ void common_info(CI& ci, bool debug, unsigned count)
     ci.Features.OcclusionQueries = Diligent::DEVICE_FEATURE_STATE_OPTIONAL; // net829: запросы движка - IQuery
     ci.Features.TimestampQueries = Diligent::DEVICE_FEATURE_STATE_OPTIONAL;
     ci.Features.BindlessResources = Diligent::DEVICE_FEATURE_STATE_OPTIONAL; // net887 (GD2.3): таблица материалов статики
+    // mm16 (LW12a): трассировка лучей - структуры ускорения и лучи из любого шейдера (ray query), если устройство
+    // умеет: без запроса Diligent её не включает. Ключ запуска -no_rt - устройство как до mm16
+    if (!strstr(Core.Params, "-no_rt"))
+        ci.Features.RayTracing = Diligent::DEVICE_FEATURE_STATE_OPTIONAL;
     ci.NumDeferredContexts = count;
 }
 } // namespace

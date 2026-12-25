@@ -12,6 +12,10 @@
 #include "dg_internal.h"
 #include "dg_library_gpu.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace xray::render::dg
@@ -54,6 +58,20 @@ std::vector<bool> g_lw_tex_dirty;              // в массив писали: 
 RefCntAutoPtr<ITexture> g_lw_tex_none;         // заглушка: один белый блок
 constexpr Uint32 kLwStride[3] = { 24, 4, 48 };
 const char* const kLwName[3] = { "lw vertices", "lw indices", "lw matrices" };
+
+// mm16: структуры ускорения сеток (уровень модели, плитка земли) по именам модуля мира
+std::unordered_map<Uint64, RefCntAutoPtr<IBottomLevelAS>> g_lw_blas;
+RefCntAutoPtr<IBuffer> g_lw_scratch; // рабочая память построения: за шаг мира раздаётся подряд
+Uint64 g_lw_scratch_size = 0, g_lw_scratch_used = 0;
+std::vector<std::string> g_lw_part_names; // имена частей структуры: Diligent сверяет описание и данные по именам
+bool g_lw_rt_told = false;
+constexpr Uint32 kLwBlasParts = 256; // частей в одной структуре сетки (больше - остальные не входят)
+constexpr Uint64 kLwScratchStart = 64u << 20, kLwScratchMost = 512u << 20;
+
+bool lw_rt_on(IRenderDevice* dev)
+{
+    return dev && !api_d3d11() && dev->GetDeviceInfo().Features.RayTracing == DEVICE_FEATURE_STATE_ENABLED;
+}
 } // namespace
 
 // Заглушка текстуры - заводится вместе с первым буфером (поток рендера), чтобы рисованию не пришлось создавать её.
@@ -106,6 +124,8 @@ bool lw_gpu_resize(int pool, unsigned units)
     d.Size = bytes;
     d.Usage = USAGE_DEFAULT;
     d.BindFlags = pool == 0 ? BIND_VERTEX_BUFFER : (pool == 1 ? BIND_INDEX_BUFFER : BIND_SHADER_RESOURCE);
+    if (pool < 2 && lw_rt_on(dev))
+        d.BindFlags |= BIND_RAY_TRACING; // mm16: вход структур ускорения
     if (pool == 2)
     {
         d.Mode = BUFFER_MODE_STRUCTURED;
@@ -152,8 +172,151 @@ void lw_gpu_write(int pool, unsigned at, const void* data, unsigned count)
     g_lw_dirty = true;
 }
 
+unsigned lw_gpu_rt_caps(unsigned* limits)
+{
+    if (limits)
+        limits[0] = limits[1] = limits[2] = 0;
+    IRenderDevice* dev = diligent_device();
+    if (!lw_rt_on(dev))
+        return 0;
+    const RayTracingProperties& rt = dev->GetAdapterInfo().RayTracing;
+    if (limits)
+    {
+        limits[0] = rt.MaxInstancesPerTLAS;
+        limits[1] = rt.MaxPrimitivesPerBLAS;
+        limits[2] = rt.MaxGeometriesPerBLAS;
+    }
+    unsigned caps = 1;
+    if ((rt.CapFlags & RAY_TRACING_CAP_FLAG_INLINE_RAY_TRACING) != RAY_TRACING_CAP_FLAG_NONE)
+        caps |= 2;
+    if ((rt.CapFlags & RAY_TRACING_CAP_FLAG_STANDALONE_SHADERS) != RAY_TRACING_CAP_FLAG_NONE)
+        caps |= 4;
+    return caps;
+}
+
+int lw_gpu_blas_build(unsigned long long id, unsigned v0, unsigned nv, const unsigned* parts, unsigned count, unsigned long long* bytes)
+{
+    bytes[0] = bytes[1] = 0;
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    IBuffer* vb = g_lw_pool[0].buffer;
+    IBuffer* ib = g_lw_pool[1].buffer;
+    if (!lw_rt_on(dev) || !ctx || !vb || !ib || !parts || !count || !nv)
+        return 0;
+    if ((vb->GetDesc().BindFlags & BIND_RAY_TRACING) == 0 || (ib->GetDesc().BindFlags & BIND_RAY_TRACING) == 0)
+        return 0; // буферы заведены без трассировки
+    if (Uint64(v0) + nv > g_lw_pool[0].bytes / kLwStride[0])
+        return 0;
+    if (count > kLwBlasParts)
+    {
+        if (!g_lw_rt_told)
+            Msg("~ [LW] gpu: a mesh of %u parts - only the first %u go into its acceleration structure", count, kLwBlasParts);
+        g_lw_rt_told = true;
+        count = kLwBlasParts;
+    }
+    while (g_lw_part_names.size() < count)
+        g_lw_part_names.push_back("p" + std::to_string(g_lw_part_names.size()));
+    std::vector<BLASTriangleDesc> descs(count);
+    std::vector<BLASBuildTriangleData> data(count);
+    for (unsigned k = 0; k < count; ++k)
+    {
+        const unsigned first = parts[k * 3], n = parts[k * 3 + 1];
+        if (n < 3 || Uint64(first) + n > g_lw_pool[1].bytes / kLwStride[1])
+            return 0;
+        const char* name = g_lw_part_names[k].c_str();
+        BLASTriangleDesc& d = descs[k];
+        d.GeometryName = name;
+        d.MaxVertexCount = nv;
+        d.VertexValueType = VT_FLOAT32;
+        d.VertexComponentCount = 3;
+        d.MaxPrimitiveCount = n / 3;
+        d.IndexType = VT_UINT32;
+        BLASBuildTriangleData& t = data[k];
+        t.GeometryName = name;
+        t.pVertexBuffer = vb;
+        t.VertexOffset = Uint64(v0) * kLwStride[0]; // место вершины - первые три float записи
+        t.VertexStride = kLwStride[0];
+        t.VertexCount = nv;
+        t.VertexValueType = VT_FLOAT32;
+        t.VertexComponentCount = 3;
+        t.PrimitiveCount = n / 3;
+        t.pIndexBuffer = ib;
+        t.IndexOffset = Uint64(first) * kLwStride[1];
+        t.IndexType = VT_UINT32;
+        t.Flags = parts[k * 3 + 2] ? RAYTRACING_GEOMETRY_FLAG_OPAQUE : RAYTRACING_GEOMETRY_FLAG_NONE;
+    }
+    BottomLevelASDesc bd;
+    bd.Name = "lw blas";
+    bd.pTriangles = descs.data();
+    bd.TriangleCount = count;
+    bd.Flags = RAYTRACING_BUILD_AS_PREFER_FAST_TRACE; // сетки мира не меняются: строится один раз
+    RefCntAutoPtr<IBottomLevelAS> as;
+    dev->CreateBLAS(bd, &as);
+    if (!as)
+        return 0;
+    const Uint64 need = as->GetScratchBufferSizes().Build;
+    const Uint64 align = (std::max)(Uint64(dev->GetAdapterInfo().RayTracing.ScratchBufferAlignment), Uint64(256));
+    Uint64 at = (g_lw_scratch_used + align - 1) / align * align;
+    if (!g_lw_scratch || need > g_lw_scratch_size)
+    {
+        // рабочей памяти нет или она мала для этой сетки - новая, больше; прежняя доживает как прежние буферы
+        const Uint64 size = (std::max)((need + (Uint64(1) << 20) - 1) >> 20 << 20, (std::max)(g_lw_scratch_size, kLwScratchStart));
+        if (size > kLwScratchMost)
+            return 0;
+        BufferDesc sd;
+        sd.Name = "lw blas scratch";
+        sd.Size = size;
+        sd.Usage = USAGE_DEFAULT;
+        sd.BindFlags = BIND_RAY_TRACING;
+        RefCntAutoPtr<IBuffer> fresh;
+        dev->CreateBuffer(sd, nullptr, &fresh);
+        if (!fresh)
+            return 0;
+        if (g_lw_scratch)
+        {
+            LwOldBuffer old;
+            old.buffer = g_lw_scratch;
+            old.frames = kLwOldFrames;
+            g_lw_old.push_back(old);
+        }
+        g_lw_scratch = fresh;
+        g_lw_scratch_size = size;
+        g_lw_scratch_used = 0;
+        at = 0;
+    }
+    else if (at + need > g_lw_scratch_size)
+        return -1; // в этом шаге память построения занята - в следующем
+    BuildBLASAttribs a;
+    a.pBLAS = as;
+    a.BLASTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+    a.GeometryTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+    a.pTriangleData = data.data();
+    a.TriangleDataCount = count;
+    a.pScratchBuffer = g_lw_scratch;
+    a.ScratchBufferOffset = at;
+    a.ScratchBufferTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+    ctx->BuildBLAS(a);
+    state_foreign();
+    g_lw_scratch_used = at + need;
+    g_lw_dirty = true; // буферы вершин и индексов ушли в состояние входа построения - lw_gpu_flush вернёт
+    if (dev->GetDeviceInfo().Type == RENDER_DEVICE_TYPE_D3D12)
+        if (ID3D12Resource* native = reinterpret_cast<ID3D12Resource*>(static_cast<std::uintptr_t>(as->GetNativeHandle())))
+        {
+            bytes[0] = native->GetDesc().Width;
+            bytes[1] = (bytes[0] + 65535) / 65536 * 65536; // свой ресурс у каждой структуры - целыми страницами по 64 КБ
+        }
+    g_lw_blas[id] = as;
+    return 1;
+}
+
+void lw_gpu_blas_drop(unsigned long long id)
+{
+    g_lw_blas.erase(id);
+}
+
 void lw_gpu_flush()
 {
+    g_lw_scratch_used = 0; // mm16: память построения структур ускорения - со следующего шага снова с начала
     // mm14: раз в кадр (конец шага мира) - отпустить прежние буферы и массивы, пережившие свой срок
     for (std::size_t k = 0; k < g_lw_old.size();)
     {
@@ -277,6 +440,9 @@ void lw_gpu_release()
         p.bytes = 0;
     }
     any = any || !g_lw_tex.empty() || g_lw_tex_none;
+    g_lw_blas.clear(); // mm16
+    g_lw_scratch.Release();
+    g_lw_scratch_size = g_lw_scratch_used = 0;
     g_lw_old.clear();
     g_lw_old_tex.clear();
     g_lw_tex.clear();
