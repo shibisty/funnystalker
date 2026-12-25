@@ -52,6 +52,42 @@ public:
     }
 };
 
+// mm13 (LW5б): земля мира - свой шейдер lw_ground (карта цвета, слои земли по весам вершины, рельеф). Массив текстур
+// слоёв ставит lw_draw в t9.
+class CBlender_lw_ground : public IBlender
+{
+public:
+    CBlender_lw_ground()
+    {
+        description.CLS = 0;
+    }
+
+    virtual LPCSTR getComment()
+    {
+        return "INTERNAL: library world, ground";
+    }
+
+    virtual BOOL canBeDetailed()
+    {
+        return FALSE;
+    }
+
+    virtual BOOL canBeLMAPped()
+    {
+        return FALSE;
+    }
+
+    virtual void Compile(CBlender_Compile& C)
+    {
+        IBlender::Compile(C);
+        C.r_Pass("lw_ground", "lw_ground", false, TRUE, TRUE);
+        C.r_dx11Sampler("smp_base");
+        C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP); // метка «геометрия», как у lw_static
+        C.r_StencilRef(0x01);
+        C.r_End();
+    }
+};
+
 // xrCore/common/LibraryWorld.hpp: MeshVertex - место, нормаль байтами со знаком (/ 127), uv
 VertexElement lw_decl[] = {
     { 0,  0,  D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -60,9 +96,12 @@ VertexElement lw_decl[] = {
     D3DDECL_END()
 };
 
-constexpr u32 kLwTexSlot = 7; // регистр lw_tex в lw_static.ps
+constexpr u32 kLwTexSlot = 7; // регистр lw_tex в lw_static.ps и lw_ground.ps
+constexpr u32 kLwDetSlot = 9; // регистр lw_det в lw_ground.ps (mm13)
 
 ref_shader g_lw_sh;
+ref_shader g_lw_gsh;      // mm13: шейдер земли
+bool g_lw_gtried = false; // пробовали собрать; не вышло - земля рисуется ровным цветом шейдером lw_static
 ref_geom g_lw_geom;
 unsigned g_lw_gen = ~0u;
 u32 g_lw_frame = u32(-1);
@@ -116,6 +155,8 @@ void lw_draw_release()
 {
     g_lw_geom.destroy();
     g_lw_sh.destroy();
+    g_lw_gsh.destroy();
+    g_lw_gtried = false;
     g_lw_gen = ~0u;
     g_lw_off = false;
 }
@@ -166,13 +207,30 @@ void lw_draw(CBackend& cmd_list)
     }
     if (!g_lw_geom._get())
         return;
+    if (!g_lw_gtried) // mm13: шейдер земли - один раз; без него земля рисуется ровным цветом
+    {
+        g_lw_gtried = true;
+        string_path vs, ps;
+        xr_sprintf(vs, "%slw_ground.vs", RImplementation.getShaderPath());
+        xr_sprintf(ps, "%slw_ground.ps", RImplementation.getShaderPath());
+        if (!FS.exist("$game_shaders$", vs) || !FS.exist("$game_shaders$", ps))
+            Msg("! [LW] draw: no shader files '%s' and '%s' in $game_shaders$ - the ground is drawn in a flat colour", vs, ps);
+        else
+        {
+            CBlender_lw_ground b;
+            g_lw_gsh.create(&b, "lw_ground");
+            const bool ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
+            Msg("%s [LW] draw: shader lw_ground %s", ok ? "*" : "!", ok ? "ready" : "failed - the ground is drawn in a flat colour");
+            if (!ok)
+                g_lw_gsh.destroy();
+        }
+    }
+    const bool ground_ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
     static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat");
+    static const shared_str s_lw_gnd0("lw_gnd0"), s_lw_gnd1("lw_gnd1"), s_lw_gnd2("lw_gnd2"), s_lw_gnd3("lw_gnd3"), s_lw_gnd4("lw_gnd4");
     cmd_list.set_xform_world(Fidentity);
-    cmd_list.set_Element(g_lw_sh->E[0]);
-    cmd_list.set_Geometry(g_lw_geom);
     // матрицы расстановок - вершинному шейдеру в t8 (как буферы травы у RenderIndirectDG)
     rhi::BufferSRV* srv[1] = { inst };
-    bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
     dg::pso_index32(true); // индексы мира - 32 бита
     static const u32 cull_of[3] = { CULL_CCW, CULL_CW, CULL_NONE };
     const u32 one_sided = cull_of[g_lw_list.cull >= 0 && g_lw_list.cull < 3 ? g_lw_list.cull : 0];
@@ -180,23 +238,49 @@ void lw_draw(CBackend& cmd_list)
     u64 triangles = 0;
     // mm9: массив текстур прохода - пиксельному шейдеру в t7 (Texture2DArray lw_tex); вызовы идут проходами по
     // массивам, так что смен немного. Нет массива - заглушка и цвет по виду материала (слой < 0).
-    int array = -2;
-    bool textured = false;
+    int array = -2, detail = -2, element = -1; // element: 0 - lw_static, 1 - lw_ground (mm13)
+    bool textured = false, layered = false;
     for (const lw::DrawItem& it : g_lw_list.items)
     {
+        const int want_element = (it.ground && ground_ok) ? 1 : 0;
+        if (want_element != element)
+        {
+            // смена шейдера: состояние прохода ставится заново - матрицы, грани и текстуры тоже
+            cmd_list.set_Element(want_element ? g_lw_gsh->E[0] : g_lw_sh->E[0]);
+            cmd_list.set_Geometry(g_lw_geom);
+            bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
+            element = want_element;
+            cull = u32(-1);
+            array = detail = -2;
+        }
         const u32 want = it.two_sided ? CULL_NONE : one_sided;
         if (want != cull)
         {
             cmd_list.set_CullMode(want);
             cull = want;
         }
-        if (it.array != array)
+        // земля без своего шейдера: в её вершинах нет места на текстуре - рисуется ровным цветом
+        const int want_array = (it.ground && !ground_ok) ? -1 : it.array;
+        if (want_array != array)
         {
-            array = it.array;
+            array = want_array;
             cmd_list.SRVSManager.SetPSResource(kLwTexSlot, dg::lw_gpu_texture(array, textured));
         }
         cmd_list.set_c(s_lw_rec, Fvector4{ it.offset[0], it.offset[1], it.offset[2], float(it.base_instance) });
         cmd_list.set_c(s_lw_mat, Fvector4{ it.tint, textured ? it.layer : -1.f, it.alpha, it.lod });
+        if (element == 1)
+        {
+            if (it.gdetail_array != detail)
+            {
+                detail = it.gdetail_array;
+                cmd_list.SRVSManager.SetPSResource(kLwDetSlot, dg::lw_gpu_texture(detail, layered));
+            }
+            cmd_list.set_c(s_lw_gnd0, Fvector4{ it.guv[0], it.guv[1], it.guv[2], it.guv[3] });
+            cmd_list.set_c(s_lw_gnd1, Fvector4{ it.gdetail[0], it.gdetail[1], it.gdetail[2], layered ? 1.f : 0.f });
+            cmd_list.set_c(s_lw_gnd2, Fvector4{ it.glayers[0], it.glayers[1], it.glayers[2], it.glayers[3] });
+            cmd_list.set_c(s_lw_gnd3, Fvector4{ g_lw_list.ground_contrast, g_lw_list.ground_bump, 0.f, 0.f });
+            cmd_list.set_c(s_lw_gnd4, Fvector4{ it.gworld[0], it.gworld[1], 0.f, 0.f });
+        }
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;
         triangles += u64(it.count / 3) * it.instances;
@@ -205,6 +289,7 @@ void lw_draw(CBackend& cmd_list)
     rhi::BufferSRV* none[1] = { nullptr };
     bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, none);
     cmd_list.SRVSManager.SetPSResource(kLwTexSlot, nullptr);
+    cmd_list.SRVSManager.SetPSResource(kLwDetSlot, nullptr);
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);
     lw::draw_done(frame, draws, triangles);

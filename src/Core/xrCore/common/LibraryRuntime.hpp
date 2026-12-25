@@ -338,6 +338,13 @@ public:
         return m_runs;
     }
 
+    // mm13: плитки земли последнего кадра - что о каждой нужно шейдеру земли (команды земли идут в конце кадра подряд).
+    const std::vector<WorldOwner::GroundDraw>& ground_draws() const
+    {
+        static const std::vector<WorldOwner::GroundDraw> none;
+        return m_owner ? m_owner->ground_draws() : none;
+    }
+
     const RuntimeStats& stats() const
     {
         return m_stats;
@@ -386,8 +393,12 @@ private:
         for (std::size_t k = 0; k < tiles.size() && k < 4 && !grid.valid(); ++k) // первая читаемая из первых
             if (m_library.read(tile_path(world, tiles[k].first, tiles[k].second), data) && read_tile(data.data(), data.size(), sample))
                 grid.from(sample);
-        if (grid.valid())
-            m_owner->set_ground(world, grid, tiles, manifest.bounds);
+        if (!grid.valid())
+            return;
+        std::vector<GroundLayer> layers; // mm13: слои земли - по ним плитки с масками рисуются резко
+        if (m_library.read(root + "terrain/layers.json", data))
+            read_ground_layers(text_of(data), layers);
+        m_owner->set_ground(world, grid, tiles, manifest.bounds, std::move(layers));
     }
 
     void work() // рабочий поток: взять задание, прочитать и разобрать, положить результат

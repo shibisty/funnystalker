@@ -1003,7 +1003,10 @@ inline std::uint32_t chain_levels(std::uint32_t w, std::uint32_t h)
 // здесь: уровень файла раскрывается сразу уменьшенным, уровни строятся усреднением, альфа мелких уровней
 // выравнивается по покрытию при пороге alpha_ref (keep_coverage), результат - BC1 без альфы или BC3 с ней.
 // false - файл не подходит (error говорит чем).
-inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32_t side, TextureImage& out, std::string& error, std::uint32_t alpha_ref = 90)
+// height (mm13): альфа картинки - не прозрачность, а высота (текстуры слоёв земли): всегда BC3 своими уровнями (чтобы
+// все такие картинки одного размера легли в один массив), покрытие альфы по уровням не подгоняется.
+inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32_t side, TextureImage& out, std::string& error, std::uint32_t alpha_ref = 90,
+    bool height = false)
 {
     out = TextureImage();
     DdsInfo dds;
@@ -1014,6 +1017,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
     }
     side = (std::max)(4u, side);
     // свои уровни файла: первый, который не больше side, и все за ним до конца цепочки
+    if (!height)
     {
         std::uint32_t first = 0;
         std::size_t from = dds.data;
@@ -1063,10 +1067,11 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
             out.alpha = true;
             break;
         }
+    out.alpha = out.alpha || height;
     out.format = out.alpha ? TEX_BC3 : TEX_BC1;
     out.width = w;
     out.height = h;
-    const double covered = out.alpha ? alpha_coverage(px, alpha_ref, 1.0) : 0.0;
+    const double covered = (out.alpha && !height) ? alpha_coverage(px, alpha_ref, 1.0) : 0.0;
     for (;;)
     {
         out.mips.emplace_back();
@@ -1101,6 +1106,7 @@ public:
         std::uint32_t width = 0, height = 0, mips = 0, layers = 0, used = 0;
         std::uint64_t layer_bytes = 0;
         std::vector<int> owner; // текстура слоя, -1 - свободен
+        int group = 0;          // mm13: не 0 - свой массив группы (слои земли): в общие он не идёт и другие в него не идут
     };
 
     std::uint64_t budget = 1024ull << 20; // сколько байт массивов можно завести
@@ -1123,7 +1129,9 @@ public:
 
     // Место текстуре. created - массив только что заведён (рендер должен создать его на видеокарте до записи).
     // false - бюджет исчерпан или текстура уже лежит.
-    bool place(int texture, const TextureImage& image, int& array, int& layer, bool& created)
+    // group (mm13): не 0 - текстура группы: у группы один массив на reserve слоёв, заводится по первой картинке; false
+    // - картинка другого вида, чем у массива группы, или в нём нет места.
+    bool place(int texture, const TextureImage& image, int& array, int& layer, bool& created, int group = 0, std::uint32_t reserve = 0)
     {
         created = false;
         if (image.mips.empty() || m_where.count(texture))
@@ -1133,8 +1141,14 @@ public:
         for (std::size_t k = 0; k < m_arrays.size(); ++k)
         {
             Array& a = m_arrays[k];
-            if (a.format != image.format || a.width != image.width || a.height != image.height || a.mips != mips)
+            if (a.group != group)
                 continue;
+            if (a.format != image.format || a.width != image.width || a.height != image.height || a.mips != mips)
+            {
+                if (group)
+                    return false;
+                continue;
+            }
             ++same;
             if (a.used == a.layers)
                 continue;
@@ -1155,8 +1169,11 @@ public:
         a.height = image.height;
         a.mips = mips;
         a.layer_bytes = image.bytes();
-        std::uint64_t layers = 8ull << (std::min<std::uint32_t>)(same, 5u);
-        while (layers > 8 && layers * a.layer_bytes > chunk)
+        if (group && same)
+            return false; // массив группы полон
+        a.group = group;
+        std::uint64_t layers = group ? (std::max<std::uint64_t>)(reserve, 1u) : 8ull << (std::min<std::uint32_t>)(same, 5u);
+        while (!group && layers > 8 && layers * a.layer_bytes > chunk)
             layers /= 2;
         if (m_bytes + layers * a.layer_bytes > budget)
             return false;

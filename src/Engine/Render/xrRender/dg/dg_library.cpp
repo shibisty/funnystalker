@@ -82,7 +82,8 @@ struct CountingSink : lib::OwnerSink
         if (!gpu || !gpu->tex_array || !gpu->tex_write || gpu_failed || tex_failed)
             return false;
         bool created = false;
-        if (!arrays.place(texture, image, array, layer, created))
+        const bool detail = texture >= lib::ground_detail_base; // mm13: текстуры слоёв земли - в свой массив
+        if (!arrays.place(texture, image, array, layer, created, detail ? lib::ground_detail_group : 0, detail ? lib::ground_detail_layers : 0))
         {
             ++tex_refused; // бюджет видеопамяти исчерпан
             return false;
@@ -113,9 +114,10 @@ struct State
     CountingSink sink;
     lib::WorldRuntime world;
     lib::RuntimeOptions options;
-    lib::OwnerView view;                  // дальность, пороги отбора, трава
-    double anchor[3] = { 0.0, 0.0, 0.0 }; // точка мира библиотеки в начале координат мира движка
-    std::uint64_t budget = 6000000;       // треугольников в кадре
+    lib::OwnerView view;                   // дальность, пороги отбора, трава
+    double anchor[3] = { 0.0, 0.0, 0.0 };  // точка мира библиотеки в начале координат мира движка
+    std::uint64_t budget = 6000000;        // треугольников в кадре
+    float gcontrast = 3.f, gbump = 0.035f; // mm13: сила слоёв земли и рельефа
     unsigned log_every = 0;
     unsigned queue = 32; // заданий «в работе» на рабочий поток (модели и уровни)
     unsigned frame = 0;
@@ -290,9 +292,11 @@ void stat_line(State& s, const char* why)
         static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
         s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
     // mm12: земля
-    say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles", why,
-        s.view.ground ? 1 : 0, s.view.ground_range, st.ground.loaded, st.ground.tiles, st.ground.pieces, static_cast<unsigned long long>(st.ground.drawn),
-        static_cast<unsigned long long>(st.ground.triangles));
+    say("* [LW] %s: ground %d within %.0f m: tiles %zu of %zu in the buffers, colour pieces %zu; in the frame %llu tiles, %llu triangles; "
+        "layers %d: tiles with a mask %zu, layer textures %zu of %zu, in the frame with layers %llu tiles",
+        why, s.view.ground ? 1 : 0, s.view.ground_range, st.ground.loaded, st.ground.tiles, st.ground.pieces, static_cast<unsigned long long>(st.ground.drawn),
+        static_cast<unsigned long long>(st.ground.triangles), s.view.ground_detail ? 1 : 0, st.ground.masked, st.ground.details, st.ground.layers,
+        static_cast<unsigned long long>(st.ground.sharp));
 }
 
 // mm8: команды кадра - в вызовы рисования. Полупрозрачное в G-буфер не идёт (кроме воды - её видно как поверхность);
@@ -305,6 +309,8 @@ void build_items(State& s)
         return;
     const std::vector<lib::DrawCommand>& commands = s.world.commands();
     const std::vector<lib::DrawRecord>& records = s.world.records();
+    const std::vector<lib::WorldOwner::GroundDraw>& ground = s.world.ground_draws(); // mm13: команды земли - в конце кадра подряд
+    const std::size_t ground_first = ground.empty() ? commands.size() : ground.front().command;
     s.items.reserve(commands.size());
     for (const lib::DrawRun& run : s.world.runs())
         for (std::uint32_t k = run.first; k < run.first + run.count && k < commands.size() && k < records.size(); ++k)
@@ -337,6 +343,23 @@ void build_items(State& s)
             it.alpha = r.alpha;
             it.lod = r.lod;
             it.two_sided = run.pass != lib::PASS_SOLID;
+            if (k >= ground_first && k - ground_first < ground.size() && ground[k - ground_first].command == k)
+            {
+                const lib::WorldOwner::GroundDraw& g = ground[k - ground_first];
+                it.ground = true;
+                it.guv[0] = g.uv0[0];
+                it.guv[1] = g.uv0[1];
+                it.guv[2] = g.duv[0];
+                it.guv[3] = g.duv[1];
+                it.gworld[0] = g.world[0];
+                it.gworld[1] = g.world[1];
+                it.gdetail[0] = g.detail0[0];
+                it.gdetail[1] = g.detail0[1];
+                it.gdetail[2] = g.inv_repeat;
+                for (int a = 0; a < 4; ++a)
+                    it.glayers[a] = g.layers[a];
+                it.gdetail_array = g.detail_array;
+            }
             s.items.push_back(it);
         }
 }
@@ -488,6 +511,16 @@ void command(const char* name, const char* args)
             s.view.ground_range = v[1];
         say("* [LW] ground: %d, within %.0f m", s.view.ground ? 1 : 0, s.view.ground_range);
     }
+    else if (what == "gdetail")
+    {
+        if (one)
+            s.view.ground_detail = v[0] != 0.0;
+        if (w.size() >= 2 && number(w[1], v[1]) && v[1] >= 0.0 && v[1] <= 20.0)
+            s.gcontrast = static_cast<float>(v[1]);
+        if (w.size() >= 3 && number(w[2], v[2]) && v[2] >= 0.0 && v[2] <= 1.0)
+            s.gbump = static_cast<float>(v[2]);
+        say("* [LW] gdetail: %d, contrast %.2f, relief %.3f", s.view.ground_detail ? 1 : 0, static_cast<double>(s.gcontrast), static_cast<double>(s.gbump));
+    }
     else if (what == "threads")
     {
         if (one && v[0] >= 1.0 && v[0] <= 32.0)
@@ -619,6 +652,8 @@ bool draw_frame(unsigned frame, DrawFrame& out)
         return false;
     out.items = g_state->items;
     out.cull = g_state->cull;
+    out.ground_contrast = g_state->gcontrast;
+    out.ground_bump = g_state->gbump;
     return true;
 }
 

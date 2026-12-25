@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -242,7 +243,9 @@ struct LoadJob
     std::string rel;  // файл от корня части библиотеки ("" - читать нечего)
     // Texture: не 0 - в потоке чтения сделать из файла картинку рендеру не больше этой стороны (LibraryTexture.hpp)
     std::uint32_t texture_side = 0;
-    GroundColour ground_colour; // Ground: куда на карту цвета попадают точки плитки
+    GroundColour ground_colour;  // Ground: куда на карту цвета попадают точки плитки
+    std::string rel2;            // Ground (mm13): файл маски слоёв плитки ("" или файла нет - без маски)
+    bool texture_height = false; // Texture (mm13): альфа - высота (текстура слоя земли): make_texture(..., height)
 };
 
 struct LoadResult
@@ -302,7 +305,7 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
         if (job.texture_side)
         {
             std::string error;
-            res.ok = make_texture(data.data(), data.size(), job.texture_side, res.image, error);
+            res.ok = make_texture(data.data(), data.size(), job.texture_side, res.image, error, 90, job.texture_height);
         }
         else
         {
@@ -315,7 +318,11 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
         Tile tile;
         if (!read_tile(data.data(), data.size(), tile))
             break;
-        build_ground_mesh(tile, job.lod, job.ground_colour, res.ground);
+        std::vector<std::uint8_t> mdata;
+        Mask mask;
+        const bool masked = !job.rel2.empty() && read(job.rel2, mdata) && read_mask(mdata.data(), mdata.size(), mask);
+        res.read_bytes += mdata.size();
+        build_ground_mesh(tile, job.lod, job.ground_colour, res.ground, masked ? &mask : nullptr);
         res.lod = job.lod;
         res.ok = true;
         break;
@@ -375,6 +382,7 @@ struct OwnerLimits
     // mm12: земля
     std::size_t ground = 4;                   // плиток земли в работе сразу
     std::uint32_t ground_texture_side = 1024; // сторона куска карты цвета земли (при texture_side > 0)
+    std::uint32_t ground_detail_side = 1024;  // mm13: сторона текстуры слоя земли
 
     // Пределы «в работе» по числу рабочих потоков: очередь пополняется раз в кадр, и при коротких пределах скорость
     // чтения упирается в частоту кадров, а не в потоки.
@@ -400,6 +408,7 @@ struct OwnerView // откуда смотрим и как отбираем
 
     bool ground = true;          // mm12: земля включена
     double ground_range = 640.0; // mm12: дальность земли, м (до края плитки)
+    bool ground_detail = true;   // mm13: слои земли по маскам плиток (резкость)
 };
 
 class WorldOwner
@@ -525,10 +534,15 @@ public:
 
     // mm12: земля мира. world - имя мира (для путей), grid - общая сетка плиток, tiles - номера (bx, by) плиток,
     // что есть в библиотеке, bounds - границы мира (по ним карта цвета ложится на землю). Зовётся раз, до первого ask.
-    void set_ground(std::string world, const GroundGrid& grid, const std::vector<std::pair<int, int>>& tiles, const double bounds[4])
+    // layers (mm13) - слои земли мира (terrain/layers.json), по именам: по ним плитки с масками рисуются резко.
+    void set_ground(std::string world, const GroundGrid& grid, const std::vector<std::pair<int, int>>& tiles, const double bounds[4],
+        std::vector<GroundLayer> layers = {})
     {
         m_ground_world = std::move(world);
         m_grid = grid;
+        m_layers = std::move(layers);
+        m_details.assign(m_layers.size(), GroundPiece());
+        m_detail_array = -1;
         for (int k = 0; k < 4; ++k)
             m_colour.bounds[k] = bounds[k];
         m_tiles.clear();
@@ -555,9 +569,28 @@ public:
 
     struct GroundStats
     {
-        std::size_t tiles = 0, loaded = 0, pieces = 0; // плиток в мире, лежит в буферах, кусков карты цвета на видеокарте
-        std::uint64_t drawn = 0, triangles = 0;        // плиток и треугольников в последнем кадре
+        std::size_t tiles = 0, loaded = 0, pieces = 0;   // плиток в мире, лежит в буферах, кусков карты цвета на видеокарте
+        std::uint64_t drawn = 0, triangles = 0;          // плиток и треугольников в последнем кадре
+        std::size_t masked = 0, layers = 0, details = 0; // mm13: лежащих плиток с маской; слоёв земли в мире; их текстур на видеокарте
+        std::uint64_t sharp = 0;                         // плиток последнего кадра, нарисованных со слоями
     };
+
+    // mm13: что шейдеру земли нужно знать о плитке кадра сверх записи команды.
+    struct GroundDraw
+    {
+        std::uint32_t command = 0;      // номер команды кадра
+        float uv0[2] = {}, duv[2] = {}; // карта цвета: в углу плитки и на метр вдоль z и вдоль x
+        float world[2] = {};            // угол плитки в мире, x и z по модулю 4096 м (зерно плиток без маски)
+        float detail0[2] = {};          // текстуры слоёв: uv в углу плитки (доля повтора)
+        float inv_repeat = 0.25f;       // 1 / метров на повтор
+        float layers[4] = {};           // слои массива текстур слоёв для четырёх весов вершины
+        int detail_array = -1;          // массив текстур слоёв; -1 - без слоёв (нет маски или её текстур)
+    };
+
+    const std::vector<GroundDraw>& ground_draws() const
+    {
+        return m_ground_extra;
+    }
 
     GroundStats ground_stats() const
     {
@@ -567,6 +600,11 @@ public:
             g.loaded += t.step > 0 ? 1u : 0u;
         for (const auto& p : m_pieces)
             g.pieces += p.second.state == 2 ? 1u : 0u;
+        for (const GroundTile& t : m_tiles)
+            g.masked += (t.step > 0 && t.nlayers > 0) ? 1u : 0u;
+        g.layers = m_layers.size();
+        for (const GroundPiece& d : m_details)
+            g.details += d.state == 2 ? 1u : 0u;
         return g;
     }
 
@@ -666,7 +704,7 @@ private:
             return true;
         if (v.range != w.range || v.tan_pixel != w.tan_pixel || v.err_px != w.err_px || v.min_px != w.min_px || v.grass_range != w.grass_range || v.grass != w.grass)
             return true;
-        if (v.ground != w.ground || v.ground_range != w.ground_range)
+        if (v.ground != w.ground || v.ground_range != w.ground_range || v.ground_detail != w.ground_detail)
             return true;
         return budget.min_scale != m_selected_scale || budget.grass != m_selected_grass;
     }
@@ -801,6 +839,9 @@ private:
         std::uint32_t triangles = 0;
         int piece = -1;         // кусок карты цвета над серединой плитки
         std::int64_t until = 0; // сетке не нашлось места: раньше этого вызова ask не читать
+        // mm13: маска - сколько у плитки слоёв (0 - маски нет) и их номера в списке слоёв мира (-1 - такого слоя нет)
+        int nlayers = 0, layer_ids[4] = { -1, -1, -1, -1 };
+        double uv0[2] = {}, duv[2] = {};
     };
 
     struct GroundPiece
@@ -870,8 +911,39 @@ private:
             job.cell = w.second;
             job.lod = step;
             job.rel = tile_path(m_ground_world, t.bx, t.by);
+            job.rel2 = tile_path(m_ground_world, t.bx, t.by, true);
             job.ground_colour = m_colour;
             jobs.push_back(std::move(job));
+        }
+        // mm13: текстуры слоёв, которые называют маски лежащих плитк
+        if (!m_selected.ground_detail || m_limits.texture_side == 0)
+            return;
+        for (const auto& w : m_ground_want)
+        {
+            const GroundTile& t = m_tiles[static_cast<std::size_t>(w.second)];
+            for (int k = 0; t.step > 0 && k < t.nlayers; ++k)
+            {
+                const int id = t.layer_ids[k];
+                if (id < 0 || m_details[static_cast<std::size_t>(id)].state != 0 || m_pieces_busy >= 2)
+                    continue;
+                GroundPiece& d = m_details[static_cast<std::size_t>(id)];
+                const std::string rel = texture_path(m_layers[static_cast<std::size_t>(id)].texture);
+                if (rel.empty())
+                {
+                    d.state = 3;
+                    continue;
+                }
+                d.state = 1;
+                ++m_pieces_busy;
+                LoadJob job;
+                job.kind = LoadKind::Texture;
+                job.texture = ground_detail_base + id;
+                job.key = "ground layer";
+                job.rel = rel;
+                job.texture_side = m_limits.ground_detail_side;
+                job.texture_height = true;
+                jobs.push_back(std::move(job));
+            }
         }
     }
 
@@ -908,6 +980,19 @@ private:
         t.ni = ni;
         t.radius = res.ground.radius;
         t.triangles = res.ground.triangles;
+        t.nlayers = static_cast<int>((std::min)(res.ground.layers.size(), std::size_t(4)));
+        for (int k = 0; k < 4; ++k)
+        {
+            t.layer_ids[k] = -1;
+            for (std::size_t l = 0; k < t.nlayers && l < m_layers.size(); ++l)
+                if (m_layers[l].name == res.ground.layers[static_cast<std::size_t>(k)])
+                    t.layer_ids[k] = static_cast<int>(l);
+        }
+        for (int k = 0; k < 2; ++k)
+        {
+            t.uv0[k] = res.ground.uv0[k];
+            t.duv[k] = res.ground.duv[k];
+        }
         for (int k = 0; k < 3; ++k)
         {
             t.origin[k] = res.ground.origin[k];
@@ -916,8 +1001,34 @@ private:
         return true;
     }
 
+    // mm13: текстура слоя земли - в свой массив рендера; все слои должны лежать в одном массиве
+    bool accept_detail(LoadResult&& res)
+    {
+        const std::size_t id = static_cast<std::size_t>(res.job.texture - ground_detail_base);
+        if (m_pieces_busy)
+            --m_pieces_busy;
+        if (id >= m_details.size())
+            return true;
+        GroundPiece& d = m_details[id];
+        int array = -1, layer = 0;
+        bool put = res.ok && res.job.texture_side && m_sink->put_image(res.job.texture, res.job.key, res.image, array, layer) && array >= 0;
+        if (put && m_detail_array >= 0 && array != m_detail_array)
+        {
+            m_sink->drop_texture(res.job.texture);
+            put = false;
+        }
+        if (put)
+            m_detail_array = array;
+        d.state = put ? 2 : 3;
+        d.array = put ? array : -1;
+        d.layer = put ? layer : 0;
+        return true;
+    }
+
     bool accept_piece(LoadResult&& res)
     {
+        if (res.job.texture >= ground_detail_base)
+            return accept_detail(std::move(res));
         GroundPiece& p = m_pieces[res.job.texture - ground_texture_base];
         if (m_pieces_busy)
             --m_pieces_busy;
@@ -934,6 +1045,7 @@ private:
         std::vector<DrawRecord>& records, std::vector<DrawRun>& runs, FrameStats& fs)
     {
         m_ground_frame = GroundStats();
+        m_ground_extra.clear();
         if (m_identity == RangePool::none || !m_selected.ground)
             return;
         m_ground_draw.clear();
@@ -982,6 +1094,31 @@ private:
             records.push_back(rec);
             ++m_ground_frame.drawn;
             m_ground_frame.triangles += t.ni / 3;
+            // mm13: что нужно шейдеру земли
+            GroundDraw g;
+            g.command = static_cast<std::uint32_t>(commands.size() - 1);
+            for (int k = 0; k < 2; ++k)
+            {
+                g.uv0[k] = static_cast<float>(t.uv0[k]);
+                g.duv[k] = static_cast<float>(t.duv[k]);
+            }
+            g.world[0] = static_cast<float>(std::fmod(t.origin[0], 4096.0));
+            g.world[1] = static_cast<float>(std::fmod(t.origin[2], 4096.0));
+            bool sharp = m_selected.ground_detail && t.nlayers > 0 && m_detail_array >= 0;
+            for (int k = 0; sharp && k < t.nlayers; ++k)
+                sharp = t.layer_ids[k] >= 0 && m_details[static_cast<std::size_t>(t.layer_ids[k])].state == 2;
+            if (sharp)
+            {
+                const double repeat = m_layers[static_cast<std::size_t>(t.layer_ids[0])].tile;
+                g.inv_repeat = static_cast<float>(1.0 / repeat);
+                g.detail0[0] = static_cast<float>(std::fmod(t.origin[0], repeat) / repeat);
+                g.detail0[1] = static_cast<float>(std::fmod(t.origin[2], repeat) / repeat);
+                for (int k = 0; k < 4; ++k) // весу без своего слоя (их меньше четырёх) - слой первого: вес там нулевой
+                    g.layers[k] = static_cast<float>(m_details[static_cast<std::size_t>(t.layer_ids[k < t.nlayers ? k : 0])].layer);
+                g.detail_array = m_detail_array;
+                ++m_ground_frame.sharp;
+            }
+            m_ground_extra.push_back(g);
         }
         fs.commands = commands.size();
         fs.instances += m_ground_frame.drawn;
@@ -1045,5 +1182,10 @@ private:
     std::size_t m_ground_busy = 0, m_pieces_busy = 0;
     std::uint32_t m_identity = RangePool::none;
     GroundStats m_ground_frame;
+    // mm13: слои земли
+    std::vector<GroundLayer> m_layers;
+    std::vector<GroundPiece> m_details; // текстура слоя: состояние и место в массиве
+    int m_detail_array = -1;
+    std::vector<GroundDraw> m_ground_extra;
 };
 } // namespace xray::library

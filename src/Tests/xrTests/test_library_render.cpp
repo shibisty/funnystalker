@@ -703,6 +703,38 @@ TEST_CASE("library render: the world's ground goes into the frame's calls with t
     CHECK(said("ground 1 within 300 m: tiles 16 of 16 in the buffers", from));
     CHECK(said(("in the frame " + std::to_string(seen) + " tiles, " + std::to_string(seen * 360) + " triangles").c_str(), from));
 
+    // mm13: плитка в кадре помечена как земля и несёт то, что нужно её шейдеру; масок в мире теста нет - без слоёв
+    std::size_t marked = 0;
+    for (const lw::DrawItem& it : f.items)
+    {
+        if (!it.ground)
+            continue;
+        ++marked;
+        CHECK(it.count == 360u * 3u);
+        CHECK(it.guv[2] > 0.f); // прирост места на карте цвета на метр
+        CHECK(it.guv[3] > 0.f);
+        CHECK(it.gdetail_array == -1);
+    }
+    CHECK(marked == seen);
+    CHECK(f.ground_contrast == doctest::Approx(3.0));
+    CHECK(f.ground_bump == doctest::Approx(0.035));
+    lw::command("gdetail", "0 2.5 0.05");
+    CHECK(said("gdetail: 0, contrast 2.50, relief 0.050"));
+    {
+        lw::Camera cam;
+        cam.pos[1] = 6.f;
+        cam.frame = ++frame;
+        lw::frame(cam);
+    }
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK(f.ground_contrast == doctest::Approx(2.5));
+    CHECK(f.ground_bump == doctest::Approx(0.05));
+    from = g_lines.size();
+    lw::command("stat", "");
+    CHECK(said("layers 0: tiles with a mask 0, layer textures 0 of 0", from));
+    lw::command("gdetail", "1 3 0.035"); // как было
+    CHECK(said("gdetail: 1, contrast 3.00, relief 0.035"));
+
     lw::command("ground", "0");
     CHECK(said("ground: 0, within 300 m"));
     for (int k = 0; k < 3; ++k)

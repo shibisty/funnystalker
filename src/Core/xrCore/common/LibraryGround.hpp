@@ -6,12 +6,14 @@
 // где лежит каждая плитка, достаточно списка имён и одной прочитанной плитки-образца.
 //
 // Здесь: сетка плиток (GroundGrid), шаг сетки по расстоянию (ground_step), сетка плитки для буферов мира
-// (build_ground_mesh: те же вершины по 24 байта, что у моделей, - земля рисуется тем же проходом и шейдером) и
-// кусок карты цвета над плиткой (terrain/colour/L0_X<tx>Y<ty>.dds). Владелец (LibraryOwner.hpp) держит плитки в
-// тех же буферах, что и модели.
+// (build_ground_mesh: вершины того же вида, что у моделей, по 24 байта - плитки лежат в тех же буферах), кусок карты
+// цвета над плиткой (terrain/colour/L0_X<tx>Y<ty>.dds) и слои земли (mm13): веса слоёв из маски плитки (.wm) лежат в
+// её вершинах, текстуры слоёв (terrain/layers.json) - в своём массиве рендера; смешивает их шейдер земли lw_ground.
+// Владелец (LibraryOwner.hpp) держит плитки в тех же буферах, что и модели.
 //
 // Только стандартная библиотека.
 
+#include "LibraryJson.hpp"
 #include "LibraryWorld.hpp"
 
 #include <algorithm>
@@ -29,6 +31,9 @@ namespace xray::library
 {
 inline constexpr int ground_pieces = 8;             // кусков карты цвета уровня 0 вдоль стороны мира (8128 м S.T.A.L.K.E.R. 2 - 1016 м кусок)
 inline constexpr int ground_texture_base = 1 << 28; // номера текстур земли у рендера: дальше любых номеров потока
+inline constexpr int ground_detail_base = ground_texture_base + (1 << 16); // mm13: с этого номера - текстуры слоёв земли
+inline constexpr int ground_detail_group = 1;                              // их группа массивов рендера (TextureArrays::place): один свой массив
+inline constexpr int ground_detail_layers = 16;                            // на столько слоёв
 
 // Имя файла плитки "X<bx>Y<by>.hf" (регистр любой) -> номера; false - не плитка.
 inline bool parse_tile_name(std::string_view name, int& bx, int& by)
@@ -179,26 +184,83 @@ struct GroundColour
     }
 };
 
+// mm13: слои земли мира (terrain/layers.json): текстура деталей слоя (цвет вокруг своего среднего в RGB, высота в альфе)
+// и сколько метров занимает один её повтор. Порядок - по именам: номер слоя в этом списке и есть его номер у рендера.
+struct GroundLayer
+{
+    std::string name, texture;
+    double tile = 4.0;
+};
+
+inline bool read_ground_layers(std::string_view json, std::vector<GroundLayer>& out)
+{
+    out.clear();
+    Json j;
+    if (!parse_json(json, j) || j.type != Json::Type::Object)
+        return false;
+    for (std::size_t k = 0; k < j.keys.size() && k < j.values.size(); ++k)
+    {
+        GroundLayer l;
+        l.name = j.keys[k];
+        l.texture = j.values[k]["texture"].str();
+        l.tile = j.values[k]["tile"].num(4.0);
+        if (!(l.tile > 0.0))
+            l.tile = 4.0;
+        out.push_back(std::move(l));
+    }
+    std::sort(out.begin(), out.end(),
+        [](const GroundLayer& a, const GroundLayer& b)
+        {
+            return a.name < b.name;
+        });
+    return true;
+}
+
+// Веса четырёх слоёв в узле - одним числом в первой координате текстуры вершины (целое до 2^24 float хранит точно):
+// w0 * 65536 + w1 * 256 + w2; четвёртый вес - во второй координате. Шейдер земли раскрывает их в вершине.
+inline float ground_pack_weights(std::uint32_t w0, std::uint32_t w1, std::uint32_t w2)
+{
+    return static_cast<float>((w0 & 255u) * 65536u + (w1 & 255u) * 256u + (w2 & 255u));
+}
+
 struct GroundMesh
 {
-    std::vector<MeshVertex> vertices; // места - от угла плитки
+    // места - от угла плитки; нормаль; в координатах текстуры - веса слоёв земли в узле (ground_pack_weights), нули -
+    // маски нет. Место на карте цвета шейдер считает сам: uv0 + (z, x вершины) * duv.
+    std::vector<MeshVertex> vertices;
     std::vector<std::uint32_t> indices;
-    double origin[3] = {}; // угол плитки в мире
-    double centre[3] = {}; // середина плитки в мире и радиус шара вокруг неё - для отсечения по пирамиде вида
+    double uv0[2] = {}, duv[2] = {}; // карта цвета: в углу плитки и на метр вдоль z и вдоль x (GroundColour::uv)
+    std::vector<std::string> layers; // слои маски - до четырёх имён, в порядке весов; пусто - маски нет
+    double origin[3] = {};           // угол плитки в мире
+    double centre[3] = {};           // середина плитки в мире и радиус шара вокруг неё - для отсечения по пирамиде вида
     double radius = 0.0;
     std::uint32_t triangles = 0; // без юбки
 };
 
 // Сетка плитки с шагом step клеток. Вершина: место от угла плитки, нормаль по соседним высотам (на краю плитки -
-// по одной стороне), координаты текстуры - место на карте цвета (GroundColour::uv). Треугольники обходятся так, что
+// по одной стороне), в координатах текстуры - веса слоёв маски в узле (mask того же размера, что сетка высот; нет -
+// нули). Треугольники обходятся так, что
 // (p1 - p0) x (p2 - p0) смотрит вдоль up, - как у моделей мира. По краям плитки - юбка вниз на skirt метров (с обеих
 // сторон; по умолчанию 4 м и не меньше полутора шагов): между плитками с разным шагом нет щелей, и закрыты стыки, где
 // у соседних плиток высоты на общем краю расходятся (в паке S.T.A.L.K.E.R. 2 таких 25 из 1984, обычно меньше метра).
 // Если quads не делится на step, последняя полоса уже.
-inline void build_ground_mesh(const Tile& t, int step, const GroundColour& colour, GroundMesh& out, double skirt = -1.0)
+inline void build_ground_mesh(const Tile& t, int step, const GroundColour& colour, GroundMesh& out, const Mask* mask = nullptr, double skirt = -1.0)
 {
     out = GroundMesh();
     const int q = t.quads;
+    if (mask && (mask->size != q + 1 || mask->layers.empty() || mask->weights.size() != std::size_t(q + 1) * std::size_t(q + 1) * 4))
+        mask = nullptr;
+    if (mask)
+        out.layers.assign(mask->layers.begin(), mask->layers.begin() + static_cast<std::ptrdiff_t>((std::min)(mask->layers.size(), std::size_t(4))));
+    {
+        // карта цвета: u зависит только от z мира, v - только от x
+        double u1 = 0.0, v1 = 0.0, u2 = 0.0, v2 = 0.0;
+        colour.uv(t.origin[0], t.origin[2], out.uv0[0], out.uv0[1]);
+        colour.uv(t.origin[0], t.origin[2] + 1.0, u1, v1);
+        colour.uv(t.origin[0] + 1.0, t.origin[2], u2, v2);
+        out.duv[0] = u1 - out.uv0[0];
+        out.duv[1] = v2 - out.uv0[1];
+    }
     step = (std::max)(1, (std::min)(step, q));
     if (skirt < 0.0)
         skirt = (std::max)(4.0, 1.5 * double(step));
@@ -240,10 +302,13 @@ inline void build_ground_mesh(const Tile& t, int step, const GroundColour& colou
         for (int k = 0; k < 3; ++k)
             v.nor[k] = static_cast<std::int8_t>(std::lround((len > 0.0 ? nr[k] / len : t.up[k]) * 127.0));
         v.nor[3] = 0;
-        double u, w;
-        colour.uv(t.origin[0] + p[0], t.origin[2] + p[2], u, w);
-        v.uv[0] = static_cast<float>(u);
-        v.uv[1] = static_cast<float>(w);
+        v.uv[0] = v.uv[1] = 0.0f;
+        if (mask)
+        {
+            const std::uint8_t* w = mask->weights.data() + (std::size_t(j) * std::size_t(q + 1) + std::size_t(i)) * 4;
+            v.uv[0] = ground_pack_weights(w[0], w[1], w[2]);
+            v.uv[1] = static_cast<float>(w[3]);
+        }
         if (drop == 0.0)
         {
             const double y = h; // вдоль up
