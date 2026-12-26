@@ -7,12 +7,14 @@
 // кадра, её запись и прогоны должны совпасть. Заголовки от xrCore не зависят - doctest напрямую, не tests.h.
 #include "doctest/doctest.h"
 
+#include "Core/xrCore/common/ExrFile.hpp"
 #include "Core/xrCore/common/LibraryArchive.hpp"
 #include "Core/xrCore/common/LibraryStream.hpp"
 
 #include "library_stream_replay.h"
 #include "library_stream_test_data.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -67,6 +69,16 @@ struct World
     }
 };
 } // namespace
+
+TEST_CASE("library stream: where a part is cut out - a baked picture at the game's own clip value (mm22)")
+{
+    CHECK(lib::cut_of(0, "mat:/m/a@1") == 0.f);
+    CHECK(lib::cut_of(2, "/t/a") == 0.f);
+    CHECK(lib::cut_of(1, "/t/a") == 0.35f);
+    CHECK(lib::cut_of(1, "") == 0.35f);
+    CHECK(lib::cut_of(1, "mat:/m/a@1") > 97.f / 255.f); // пустота дальней кроны
+    CHECK(lib::cut_of(1, "mat:/m/a@1") <= 128.f / 255.f);
+}
 
 TEST_CASE("library stream: a material with no texture is drawn by its name (mm3)")
 {
@@ -383,4 +395,95 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
     stream.want_cells(cam[0], cam[2], 150.0, want, drop);
     CHECK(want.size() == 10);
+}
+
+TEST_CASE("library stream: the lamps that reach the camera, the nearest first (mm22)")
+{
+    lib::CellIndex index;
+    lib::Stream stream(index, lib::StreamMaterials());
+    const auto lamp = [](double x, float range, float intensity)
+    {
+        lib::CellLight l;
+        l.kind = "point";
+        l.pos[0] = x;
+        l.range = range;
+        l.intensity = intensity;
+        return l;
+    };
+    lib::LoadedCell first, second;
+    first.lights = { lamp(50.0, 5.f, 1.f), lamp(-10.0, 5.f, 2.f), lamp(8.0, 5.f, 0.f) }; // последняя не светит
+    second.lights = { lamp(120.0, 100.f, 3.f), lamp(300.0, 5.f, 4.f) };
+    stream.add_cell(0, first, 0);
+    stream.add_cell(1, second, 0);
+    const double cam[3] = { 0.0, 0.0, 0.0 };
+    const auto powers = [&](double range, std::size_t most)
+    {
+        std::vector<float> out;
+        for (const lib::CellLight* l : stream.lights_near(cam, range, most))
+            out.push_back(l->intensity);
+        return out;
+    };
+    CHECK(powers(1000.0, 10) == std::vector<float>{ 2.f, 3.f, 1.f, 4.f }); // дальняя, но широкая - раньше ближней: её свет ближе
+    CHECK(powers(30.0, 10) == std::vector<float>{ 2.f, 3.f });
+    CHECK(powers(1000.0, 1) == std::vector<float>{ 2.f });
+    CHECK(powers(1.0, 10).empty());
+    stream.drop_cell(1);
+    CHECK(powers(1000.0, 10) == std::vector<float>{ 2.f, 1.f });
+}
+
+TEST_CASE("library: a picture in linear light is written as OpenEXR (mm22)")
+{
+    CHECK(lib::half_number(0x3C00) == 1.f);
+    CHECK(lib::half_number(0xC000) == -2.f);
+    CHECK(lib::half_number(0x0001) == doctest::Approx(5.9604645e-8f));
+    CHECK(lib::half_number(0x7BFF) == 65504.f);
+    CHECK(std::isinf(lib::half_number(0x7C00)));
+    // две точки в ширину, три в высоту; число точки говорит, где она и какой это канал
+    std::vector<std::uint16_t> pixels;
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 2; ++x)
+            for (int c = 0; c < 4; ++c)
+                pixels.push_back(static_cast<std::uint16_t>(0x100 * y + 0x10 * x + c));
+    const std::vector<std::uint8_t> file = lib::exr_file(pixels.data(), 2, 3);
+    const auto number = [&](std::size_t at, int bytes)
+    {
+        std::uint64_t v = 0;
+        for (int k = 0; k < bytes; ++k)
+            v |= static_cast<std::uint64_t>(file[at + k]) << (8 * k);
+        return v;
+    };
+    CHECK(number(0, 4) == 20000630);
+    CHECK(number(4, 4) == 2);
+    // заголовок: имя, вид, величина, данные - до пустого имени
+    std::size_t at = 8;
+    std::vector<std::string> names;
+    while (file[at])
+    {
+        const std::string name(reinterpret_cast<const char*>(&file[at]));
+        at += name.size() + 1;
+        const std::string kind(reinterpret_cast<const char*>(&file[at]));
+        at += kind.size() + 1;
+        const std::size_t size = static_cast<std::size_t>(number(at, 4));
+        at += 4;
+        if (name == "dataWindow")
+        {
+            CHECK(number(at + 8, 4) == 1);
+            CHECK(number(at + 12, 4) == 2);
+        }
+        names.push_back(name);
+        at += size;
+    }
+    ++at;
+    for (const char* needed : { "channels", "compression", "dataWindow", "displayWindow", "lineOrder", "pixelAspectRatio", "screenWindowCenter", "screenWindowWidth" })
+        CHECK(std::find(names.begin(), names.end(), needed) != names.end());
+    for (int y = 0; y < 3; ++y)
+    {
+        const std::size_t line = static_cast<std::size_t>(number(at + y * 8, 8));
+        CHECK(number(line, 4) == static_cast<std::uint64_t>(y));
+        CHECK(number(line + 4, 4) == 12);
+        for (int c = 0; c < 3; ++c) // в файле каналы B, G, R
+            for (int x = 0; x < 2; ++x)
+                CHECK(number(line + 8 + (c * 2 + x) * 2, 2) == static_cast<std::uint64_t>(0x100 * y + 0x10 * x + (2 - c)));
+    }
+    CHECK(file.size() == at + 3 * 8 + 3 * (8 + 12));
 }

@@ -271,6 +271,7 @@ struct State
         std::vector<RtGroup> list;
         std::vector<RtRow> raw, table;
         std::vector<RtGround> grounds;
+        std::vector<RtLamp> lamps; // mm22
     } scene;
     std::uint32_t scene_most = 1u << 20; // больше расстановок в сцену не берётся
     double rt_ms = 0.0, rt_worst_ms = 0.0; // mm19: сколько занял шаг построения структур сеток
@@ -279,6 +280,12 @@ struct State
     int rt_sun_rays = 1;                   // лучей на пиксель
     float rt_sun_size = 1.f;               // во сколько раз солнце шире настоящего
     bool rt_sun_all = true;                // тень и от низкой травы, которой в игре её не положено
+    // mm22: кадр лучами
+    bool path = false; // показывать его вместо обычного
+    RtPath path_as;    // настройки
+    unsigned shot = 0, shots = 0; // заказанный снимок (0 - нет) и сколько их было
+    unsigned shot_samples = 256, shot_scale = 1;
+    std::string shot_file;
 };
 
 // Живёт от первой команды до shutdown. Не статический объект: у него потоки, а статические деструкторы DLL идут под
@@ -294,6 +301,7 @@ std::atomic<int> g_rt_view{ 0 };            // mm19
 std::atomic<int> g_rt_sun{ 0 };             // mm20: лучей на пиксель, 0 - тень от карт
 std::atomic<float> g_rt_sun_size{ 1.f };
 std::atomic<bool> g_rt_sun_all{ true };
+std::atomic<bool> g_rt_path{ false }; // mm22
 
 void say(const char* format, ...)
 {
@@ -399,6 +407,38 @@ void sync_level(const State& s)
     g_rt_sun_size.store(s.rt_sun_size, std::memory_order_relaxed); // mm20
     g_rt_sun_all.store(s.rt_sun_all, std::memory_order_relaxed);
     g_rt_sun.store(rays && s.rt_sun && !s.level ? s.rt_sun_rays : 0, std::memory_order_relaxed);
+    g_rt_path.store(rays && (s.path || s.shot), std::memory_order_relaxed); // mm22
+}
+
+// mm22: лампы вокруг камеры - сцене лучей, в мире движка.
+void lamps_of(State& s, std::vector<RtLamp>& out)
+{
+    out.clear();
+    constexpr double degrees = 3.14159265358979 / 180.0;
+    for (const lib::CellLight* l : s.world.owner().stream().lights_near(s.view.cam, (std::min)(s.view.range, 300.0), rt_lamps_most))
+    {
+        RtLamp q;
+        for (int a = 0; a < 3; ++a)
+        {
+            q.at[a] = static_cast<float>(l->pos[a] - s.anchor[a]);
+            q.colour[a] = l->color[a] * l->intensity;
+        }
+        const double length = std::sqrt(l->dir[0] * l->dir[0] + l->dir[1] * l->dir[1] + l->dir[2] * l->dir[2]);
+        for (int a = 0; a < 3 && length > 1e-6; ++a)
+            q.dir[a] = static_cast<float>(l->dir[a] / length);
+        q.range = l->range;
+        q.shadow = l->shadows ? 1.f : 0.f;
+        if (l->kind == "spot")
+        {
+            q.kind = 1.f;
+            const double outer = (std::min)((std::max)(static_cast<double>(l->cone[1]), 1.0), 89.0);
+            q.cone = static_cast<float>(std::cos(outer * degrees));
+            q.inner = static_cast<float>(std::cos((std::min)((std::max)(static_cast<double>(l->cone[0]), 0.0), outer) * degrees));
+        }
+        else if (l->kind == "rect")
+            q.kind = 2.f;
+        out.push_back(q);
+    }
 }
 
 // mm16: шаг трассировки - структуры ускорения сеток, которые ждут очереди, в пределах бюджета шага. Зовётся из
@@ -743,6 +783,8 @@ void scene_step(State& s)
     mix(c.table.data(), c.table.size() * sizeof(RtRow));
     mix(c.grounds.data(), c.grounds.size() * sizeof(RtGround));
     mix(s.materials->data(), s.materials->size() * sizeof(MaterialRow));
+    lamps_of(s, c.lamps); // mm22
+    mix(c.lamps.data(), c.lamps.size() * sizeof(RtLamp));
     const auto took = [&]
     {
         c.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
@@ -755,8 +797,8 @@ void scene_step(State& s)
         {
             c.told = true;
             say("* [LW] rt scene: %u instances in %zu groups (%zu ask the ray's sender), %zu rows of materials (%zu before the same ones were joined), "
-                "%zu ground tiles, %llu triangles, %.1f MB; left out %u; the processor's part %.1f ms (up to %.1f ms, builds %llu)",
-                c.instances, c.groups, c.asked, c.rows, c.rows_raw, c.grounds.size(), static_cast<unsigned long long>(c.triangles),
+                "%zu ground tiles, %zu lamps, %llu triangles, %.1f MB; left out %u; the processor's part %.1f ms (up to %.1f ms, builds %llu)",
+                c.instances, c.groups, c.asked, c.rows, c.rows_raw, c.grounds.size(), c.lamps.size(), static_cast<unsigned long long>(c.triangles),
                 static_cast<double>(c.bytes) / 1048576.0, c.left_out, c.ms, c.worst_ms, static_cast<unsigned long long>(c.builds));
         }
     };
@@ -776,6 +818,8 @@ void scene_step(State& s)
     scene.ground_count = static_cast<std::uint32_t>(c.grounds.size());
     scene.materials = s.materials->data();
     scene.material_count = static_cast<std::uint32_t>(s.materials->size());
+    scene.lamps = c.lamps.data();
+    scene.lamp_count = static_cast<std::uint32_t>(c.lamps.size());
     scene.instances = total;
     scene.ground_blend = s.gblend;
     scene.ground_relief = s.grelief;
@@ -1212,6 +1256,60 @@ void command(const char* name, const char* args)
             s.rt_sun_all ? "low grass casts it too" : "low grass casts none, as in the game",
             s.rt_sun && s.level ? "; the game's level is drawn (lw_level 1) and rays do not see it - the shadow maps stay" : "");
     }
+    else if (what == "path") // mm22
+    {
+        double more[3] = { 0.0, 0.0, 0.0 };
+        if (one)
+            s.path = v[0] != 0.0;
+        if (w.size() >= 2 && number(w[1], more[0]) && more[0] >= 0.0 && more[0] <= 32.0)
+            s.path_as.bounces = static_cast<int>(more[0]);
+        if (w.size() >= 3 && number(w[2], more[1]) && more[1] >= 1.0 && more[1] <= 1500.0)
+            s.path_as.ms = static_cast<float>(more[1]);
+        if (w.size() >= 4 && number(w[3], more[2]) && more[2] >= 1.0 && more[2] <= 65536.0)
+            s.path_as.samples = static_cast<unsigned>(more[2]);
+        s.rt = s.rt || s.path;
+        say("* [LW] path: %d - %s; %d bounces, %.0f ms of the video card a frame, a pixel is ready at %u paths%s", s.path ? 1 : 0,
+            s.path ? "the frame by rays, it gathers while the camera stands still" : "the usual frame", s.path_as.bounces, static_cast<double>(s.path_as.ms),
+            s.path_as.samples, s.path && s.level ? "; the game's level (lw_level 1) is not in it" : "");
+    }
+    else if (what == "path_light") // mm22
+    {
+        double n[6] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
+        const auto at = [&](std::size_t k, double low, double high) { return w.size() > k && number(w[k], n[k]) && n[k] >= low && n[k] <= high; };
+        if (at(0, 0.0, 100.0))
+            s.path_as.sky = static_cast<float>(n[0]);
+        if (at(1, 0.0, 1000.0))
+            s.path_as.lamps = static_cast<float>(n[1]);
+        if (at(2, 0.01, 1e6))
+            s.path_as.limit = static_cast<float>(n[2]);
+        if (at(3, 0.0, 1.0))
+            s.path_as.sharp = n[3] != 0.0;
+        if (at(4, 0.0, 4.0))
+            s.path_as.spot = static_cast<float>(n[4]);
+        if (at(5, 0.0, 100.0))
+            s.path_as.sun = static_cast<float>(n[5]);
+        say("* [LW] path_light: the sun x%.3f, the sky x%.3f, lamps x%.5f, one reflected contribution up to %.2f of the sun, cut-outs by %s, a texture takes %.2f of a pixel",
+            static_cast<double>(s.path_as.sun), static_cast<double>(s.path_as.sky), static_cast<double>(s.path_as.lamps), static_cast<double>(s.path_as.limit),
+            s.path_as.sharp ? "the sharpest texture" : "the pixel's size", static_cast<double>(s.path_as.spot));
+    }
+    else if (what == "shot") // mm22
+    {
+        double n[2] = { 0.0, 0.0 };
+        if (w.empty())
+            say("* [LW] shot: %s", s.shot ? ("waiting for " + s.shot_file).c_str() : "nothing is asked for (lw_shot <file.png|file.exr> [paths] [times larger])");
+        else if (!s.world.is_open())
+            say("! [LW] shot: no world is open");
+        else
+        {
+            s.shot_file = w[0];
+            s.shot_samples = w.size() >= 2 && number(w[1], n[0]) && n[0] >= 1.0 && n[0] <= 65536.0 ? static_cast<unsigned>(n[0]) : 256u;
+            s.shot_scale = w.size() >= 3 && number(w[2], n[1]) && n[1] >= 1.0 && n[1] <= 4.0 ? static_cast<unsigned>(n[1]) : 1u;
+            s.shot = ++s.shots;
+            s.rt = true;
+            say("* [LW] shot: %s - %u paths a pixel, %u times the window's size; it starts when the world around the camera is read", s.shot_file.c_str(),
+                s.shot_samples, s.shot_scale);
+        }
+    }
     else if (what == "gdetail")
     {
         if (one)
@@ -1346,6 +1444,7 @@ void shutdown()
     g_shadow_wanted.store(false, std::memory_order_relaxed);
     g_rt_view.store(0, std::memory_order_relaxed);
     g_rt_sun.store(0, std::memory_order_relaxed);
+    g_rt_path.store(false, std::memory_order_relaxed);
 }
 
 void set_gpu(const Gpu& gpu)
@@ -1390,6 +1489,41 @@ RtSun rt_sun()
     out.size = g_rt_sun_size.load(std::memory_order_relaxed);
     out.all = g_rt_sun_all.load(std::memory_order_relaxed);
     return out;
+}
+
+RtPath rt_path()
+{
+    RtPath out;
+    if (!g_rt_path.load(std::memory_order_relaxed))
+        return out;
+    std::lock_guard<std::mutex> lock(g_guard);
+    if (!g_state)
+        return out;
+    const State& s = *g_state;
+    out = s.path_as;
+    out.on = s.path;
+    // снимок - только с мира, который прочитан весь, со всеми структурами
+    if (s.shot && s.scene.told && s.world.stats().settled)
+    {
+        out.on = true;
+        out.shot = s.shot;
+        out.file = s.shot_file;
+        out.samples = s.shot_samples;
+        out.scale = s.shot_scale;
+        out.ms = (std::max)(out.ms, 400.f); // окно в это время никто не смотрит
+    }
+    return out;
+}
+
+void shot_done(unsigned shot, const char* text)
+{
+    std::lock_guard<std::mutex> lock(g_guard);
+    if (g_state && g_state->shot == shot)
+    {
+        g_state->shot = 0;
+        sync_level(*g_state);
+    }
+    say("%s", text);
 }
 
 bool shadow_frame(unsigned frame, const float* planes, unsigned plane_count, DrawFrame& out)

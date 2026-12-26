@@ -1799,6 +1799,47 @@ TEST_CASE("library render: the scene for rays holds everything the frame draws, 
     lw::command("rt_sun", "1 1 1");
     look(0.f, 1.f);
     CHECK(lw::rt_sun().rays == 1);
+
+    // mm22: кадр лучами - пока не просили, обычный; числа вне границ не берутся; снимок сам включает кадр и сам его отпускает
+    CHECK_FALSE(lw::rt_path().on);
+    lw::command("path", "1 4 50 32");
+    CHECK(said("[LW] path: 1 - the frame by rays"));
+    CHECK(lw::rt_path().on);
+    CHECK(lw::rt_path().bounces == 4);
+    CHECK(lw::rt_path().ms == doctest::Approx(50.f));
+    CHECK(lw::rt_path().samples == 32);
+    CHECK(lw::rt_path().sun == doctest::Approx(1.6f));
+    lw::command("path", "1 33 0 70000");
+    CHECK(lw::rt_path().bounces == 4);
+    CHECK(lw::rt_path().ms == doctest::Approx(50.f));
+    CHECK(lw::rt_path().samples == 32);
+    lw::command("path_light", "2 0.5 4 0 0.25 3");
+    CHECK(said("[LW] path_light: the sun x3.000, the sky x2.000, lamps x0.50000, one reflected contribution up to 4.00 of the sun, cut-outs by the pixel's size, a texture takes 0.25"));
+    lw::command("path_light", "-1 -1 0 2 5 -1");
+    CHECK(lw::rt_path().sky == doctest::Approx(2.f));
+    CHECK(lw::rt_path().lamps == doctest::Approx(0.5f));
+    CHECK(lw::rt_path().limit == doctest::Approx(4.f));
+    CHECK_FALSE(lw::rt_path().sharp);
+    CHECK(lw::rt_path().spot == doctest::Approx(0.25f));
+    CHECK(lw::rt_path().sun == doctest::Approx(3.f));
+    CHECK(lw::rt_path().shot == 0);
+    lw::command("path", "0");
+    CHECK_FALSE(lw::rt_path().on);
+    lw::command("shot", "one.exr 77 2");
+    look(0.f, 1.f, 200);
+    lw::RtPath photo = lw::rt_path();
+    CHECK(photo.on);
+    CHECK(photo.shot != 0);
+    CHECK(photo.file == "one.exr");
+    CHECK(photo.samples == 77);
+    CHECK(photo.scale == 2);
+    CHECK(photo.ms >= 400.f);
+    lw::shot_done(photo.shot + 1, "* somebody else's"); // чужой номер снимок не отпускает
+    CHECK(lw::rt_path().shot == photo.shot);
+    lw::shot_done(photo.shot, "* [LW] shot: done");
+    CHECK(said("[LW] shot: done"));
+    CHECK(lw::rt_path().shot == 0);
+    CHECK_FALSE(lw::rt_path().on);
     CHECK(g_card.instances > 20);
     CHECK(g_card.rows.size() < g_card.groups.size() * 4);
 

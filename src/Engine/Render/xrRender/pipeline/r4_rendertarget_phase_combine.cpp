@@ -2390,6 +2390,38 @@ void CRenderTarget::phase_combine()
         }
     }
 
+    // mm22 (LW12d): кадр лучами начинается заново - его небо: то же, что ниже, но на весь кадр и до кривой экрана
+    if (!_menu_pp && lw_path_step(rt_Generic_0_r->dwWidth, rt_Generic_0_r->dwHeight))
+    {
+        steps.next("cb_lw_path_sky");
+        const ref_rt& sky = lw_path_sky_target();
+        const int tone = ps_dg_tonemap;
+        ps_dg_tonemap = 0; // sky2.ps тогда отдаёт сам свет
+        RCache.Invalidate();
+        RCache.ClearRT(sky->pRT, {});
+        u_setrt(RCache, sky->dwWidth, sky->dwHeight, sky->pRT, nullptr, nullptr, nullptr);
+        RCache.set_CullMode(CULL_NONE);
+        RCache.set_Stencil(FALSE);
+        RHost().Environment().RenderSky();
+        RHost().Environment().RenderClouds();
+        ps_dg_tonemap = tone;
+        RCache.Invalidate();
+        LwPathWorld world;
+        ID3DBaseTexture* exposure = t_LUM_dest->surface_get();
+        world.exposure = exposure;
+        world.env = dg::sky_env();
+        if (m_dg_cshadow_valid && ps_dg_clouds_shadow > 0.f && g_dg_clouds[0] > 0.f) // dg_cloud_shadow_constants
+        {
+            world.clouds = dg::clouds_shadow();
+            world.cloud_at[0] = m_dg_cshadow_center.x;
+            world.cloud_at[1] = m_dg_cshadow_center.y;
+            world.cloud_size = m_dg_cshadow_size;
+        }
+        lw_path_begin(world);
+        _RELEASE(exposure);
+        RCache.Invalidate();
+    }
+
     steps.next("cb_sky"); // цели low/hi, небо и облака, трафарет, матрицы размытия в движении
     // low/hi RTs
     {
@@ -3072,6 +3104,18 @@ void CRenderTarget::phase_combine()
         RImplementation.dg_scene_frame(false);
         RCache.Invalidate();
         steps.next("cb_bloom");
+    }
+    // mm22 (LW12d): кадр лучами - вместо собранного, до частиц и сияния: сияние считается уже с него
+    if (!_menu_pp)
+    {
+        steps.next("cb_lw_path");
+        ID3DBaseTexture* fog = g_dg_fog_ready ? t_dg_fog->surface_get() : nullptr;
+        ID3DBaseTexture* exposure = t_LUM_dest->surface_get();
+        if (lw_path_draw(rt_Generic_0->pSurface, rt_Generic_1->pSurface, fog, exposure))
+            RCache.Invalidate();
+        _RELEASE(exposure);
+        if (fog)
+            _RELEASE(fog);
     }
     steps.next("cb_particles"); // net893: GPU-частицы (брызги дождя, попадания) - отдельно от bloom
     // net721 (F4.0): брызги дождя - GPU-частицы; рождение по карте дождя (только при мокрых поверхностях: карта

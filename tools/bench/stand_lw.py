@@ -52,6 +52,12 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
                 _light; время лучей - в сводке. Структуры ускорения строятся и без -rt
   -mats         материалы (mm21, lw_mat): та же точка без карт материалов и с ними - кадр, нормали, блеск и свет (r_view 2,
                 4, 5): снимки last_lw_rt_mats_off.png, last_lw_rt_mats_on.png и те же с _normals, _gloss, _light
+  -path [N]     кадр лучами с накоплением (mm22, lw_path, lw_shot): N путей на пиксель (без числа - 128). Рядом обычный кадр той
+                же точки (last_lw_rt_path_raster.png), кадр лучами в файлы last_lw_rt_path.png и .exr, он же с вырезом
+                по уровню размером с пиксель (last_lw_rt_path_hard.png), эталон - по самым подробным текстурам, вчетверо
+                больше путей (last_lw_rt_path_exact.png), и он же в окне (last_lw_rt_path_window.png)
+  -cmd "строка"  консольная команда движка перед снимками лучами (можно несколько раз); настройку игры, которую она меняет,
+                стенд обратно не ставит
   -hpb Г Н      куда смотрит камера: поворот и наклон в градусах (без ключа - 0 и -10)
   -rtbudget N   сколько треугольников строить за шаг мира (без ключа - как решит движок, 400000)
   -rtsecs с     сколько ждать построения (20)
@@ -72,12 +78,14 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -texmb N      сколько мегабайт видеопамяти можно занять текстурами мира (без ключа - 1024)
   -accept MS    сколько миллисекунд кадра можно тратить на приём прочитанного (lw_accept; без ключа - 2)
 Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
+import filecmp
 import glob
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -94,6 +102,8 @@ RT_VIEWS = [("colour", 1), ("normals", 2), ("depth", 3), ("difference", 4), ("ma
 SUN_SHOTS = ["sun_%s%s" % (how, what) for how in ("maps", "rays") for what in ("", "_light")]   # -sun (mm20): last_lw_rt_<имя>.png
 MAT_VIEWS = [("", 0), ("_normals", 2), ("_gloss", 4), ("_light", 5)]                            # -mats (mm21): r_view N
 MAT_SHOTS = ["mats_%s%s" % (how, what) for how in ("off", "on") for what, _n in MAT_VIEWS]
+PATH_SHOTS = ["path_raster", "path", "path_hard", "path_exact", "path_window"]                                # -path (mm22)
+PATH_WAIT = 600                                                                                 # столько секунд ждать один кадр лучами
 # -sweep (mm15): (имя снимка, dg_clouds_floor, dg_clouds_tone, dg_clouds_day, dg_clouds_under). Настройки не
 # сохраняются (NoSave); после серии возвращаются значения движка - последняя строка списка.
 SWEEP = [("old", 0.0, 0.0, 0.0, 0.3),          # как до mm15: свет облаков и яркость неба от солнца ключа погоды
@@ -141,7 +151,7 @@ def parse(argv):
          "threads": 0, "queue": 0, "tex": -1, "texmb": 0, "accept": 0.0, "budget": 25000000, "ground": 640.0, "noground": False, "nodetail": False, "gdetail": None, "noshadow": False, "level": os.environ.get("STAND_LEVEL") or "zaton",
          "render": os.environ.get("STAND_RENDER") or "-rng", "cfg": os.environ.get("STAND_CFG") or "Mixed",
          "game": os.environ.get("STAND_GAME") or r"C:\games\stalker\Call of Pripyat", "mode": os.environ.get("STAND_MODE") or "-cop",
-         "exe": "", "extra": [], "hpb": (0.0, -10.0), "sun": 0, "mats": False, "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
+         "exe": "", "extra": [], "hpb": (0.0, -10.0), "sun": 0, "path": 0, "cmd": [], "mats": False, "rt": False, "rtbudget": 0, "rtsecs": 20.0, "lift": 0.0, "weather": "", "tag": "", "oldclouds": False, "clouds": None, "day": None, "sweep": False, "probe": False, "probe0": False, "over": False, "baseline": False, "noshaders": False, "noshot": False, "nodraw": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -174,6 +184,12 @@ def parse(argv):
             o["sun"] = 1
             if i + 1 < len(argv) and argv[i + 1].isdigit():
                 o["sun"] = max(1, min(int(take()[0]), 64))
+        elif a == "-path":                                    # mm22: и число путей
+            o["path"] = 128
+            if i + 1 < len(argv) and argv[i + 1].isdigit():
+                o["path"] = max(1, min(int(take()[0]), 65536))
+        elif a == "-cmd":
+            o["cmd"].append(take()[0])
         elif a == "-clouds":
             try:
                 o["clouds"] = tuple(float(v) for v in take(2))
@@ -290,6 +306,21 @@ def bench_text(o):
             rt += [] if o["noshot"] else ["shot %s" % RT_VIEW_SHOT % ("sun_" + how), "cmd r_view 5", "wait 1.5",
                                           "shot %s" % RT_VIEW_SHOT % ("sun_%s_light" % how), "cmd r_view 0"]
         rt += ["cmd lw_stat", "cmd lw_rt_sun 0"]
+    if o["path"] and not o["noshot"]:                     # mm22: обычный кадр и кадр лучами: в файлы и в окне
+        if not (o["rt"] or o["sun"]):
+            rt = ["cmd lw_rt 1 %d" % o["rtbudget"] if o["rtbudget"] > 0 else "cmd lw_rt 1", "wait %g" % o["rtsecs"]]
+        at = lambda name: RT_VIEW_SHOT % name
+        exr = at("path")[:-4] + ".exr"
+        rt += ["cmd %s" % c for c in o["cmd"]] + (["wait 4"] if o["cmd"] else [])
+        rt += ["shot %s" % at("path_raster"),
+               'cmd lw_shot "%s" %d' % (at("path"), o["path"]), "file %d %s" % (PATH_WAIT, at("path")),
+               "cmd lw_path_light 1 0.003 8 0",
+               'cmd lw_shot "%s" %d' % (at("path_hard"), o["path"]), "file %d %s" % (PATH_WAIT, at("path_hard")),
+               "cmd lw_path_light 1 0.003 8 1 0",
+               'cmd lw_shot "%s" %d' % (at("path_exact"), 4 * o["path"]), "file %d %s" % (PATH_WAIT, at("path_exact")),
+               "cmd lw_path_light 1 0.003 8 1 0.5",
+               'cmd lw_shot "%s" 16' % exr, "file %d %s" % (PATH_WAIT, exr),
+               "cmd lw_path 1", "wait 8", "shot %s" % at("path_window"), "cmd lw_stat", "cmd lw_path 0", "wait 1"]
     if o["mats"] and not o["noshot"]:                     # mm21: одна точка без карт материалов и с ними
         for how in ("off", "on"):
             rt += ["cmd lw_mat %d" % (how == "on"), "wait 3"]
@@ -373,6 +404,32 @@ def unregistered_commands():
     return ["lw_" + n for n in names if 'RenderCVar::A("lw_%s"' % n not in console]
 
 
+def keep_game(game):
+    """настройки и сохранения игры - в сторону: переход на другой уровень делает автосохранение поверх прежнего (mm22). ->
+    (временная папка, [(файл игры, его копия)])"""
+    root = os.path.join(game, "_appdata_")
+    aside, kept = tempfile.mkdtemp(prefix="stand_lw_keep_"), []
+    files = [os.path.join(root, "user.ltx")] + glob.glob(os.path.join(root, "savedgames", "**", "*.*"), recursive=True)
+    for src in files:
+        if os.path.isfile(src):
+            dst = os.path.join(aside, os.path.relpath(src, root))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+            kept.append((src, dst))
+    return aside, kept
+
+
+def give_back(aside, kept):
+    """вернуть то, что прогон изменил; новых файлов не трогает. -> имена возвращённых"""
+    back = []
+    for src, dst in kept:
+        if not os.path.isfile(src) or not filecmp.cmp(src, dst, shallow=False):
+            shutil.copy2(dst, src)
+            back.append(os.path.basename(src))
+    shutil.rmtree(aside, ignore_errors=True)
+    return back
+
+
 def newest_log(game, since):
     logs = [p for p in glob.glob(os.path.join(game, "_appdata_", "logs", "openxray_*.log")) if os.path.getmtime(p) >= since - 2]
     return max(logs, key=os.path.getmtime) if logs else ""
@@ -395,7 +452,7 @@ def digest(lines):
     shader = []                                           # строки о шейдерах мира и то, что компилятор сказал над ними
     for n, ln in enumerate(lines):
         s = ln.strip()
-        if any(k in s for k in ("lw_static", "lw_ground", "lw_shadow", "lw_sun")) and "[LW]" not in s and not s.startswith("* bench:"):
+        if any(k in s for k in ("lw_static", "lw_ground", "lw_shadow", "lw_sun", "cs_lw_", "ps_lw_", "vs_lw_")) and "[LW]" not in s and not s.startswith("* bench:"):
             for prev in lines[max(0, n - 14):n + 1]:
                 if prev.strip() and prev.strip() not in shader:
                     shader.append(prev.strip())
@@ -473,7 +530,7 @@ def main(argv):
         print("сводка: %s" % os.path.relpath(summary, ROOT))
         if o["tag"]:                                      # -tag: копии итога под своим именем
             kept = []
-            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + rt_view_shots() + pair_shots(SUN_SHOTS + MAT_SHOTS) + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
+            for src in [summary, log_copy] + [SHOT % k for k in range(3)] + [RT_SHOT] + rt_view_shots() + pair_shots(SUN_SHOTS + MAT_SHOTS + PATH_SHOTS) + [RT_VIEW_SHOT[:-4] % "path" + ".exr"] + [SKY_SHOT % v[0] for v in SWEEP] + [PROBE_SHOT % v[0] for v in PROBES]:
                 dst = os.path.join(BENCH, os.path.basename(src).replace("last_lw", "last_lw_" + o["tag"], 1))
                 try:
                     if os.path.isfile(src) and os.path.getmtime(src) >= begun - 1.0:
@@ -509,6 +566,8 @@ def main(argv):
         shots += pair_shots(SUN_SHOTS)
     if shots and o["mats"]:
         shots += pair_shots(MAT_SHOTS)
+    if shots and o["path"]:
+        shots += pair_shots(PATH_SHOTS) + [RT_VIEW_SHOT[:-4] % "path" + ".exr"]
     if shots and o["sweep"]:
         shots += [SKY_SHOT % v[0] for v in SWEEP]
     if shots and (o["probe"] or o["probe0"]):
@@ -535,6 +594,7 @@ def main(argv):
         if o["lift"]:
             out.append("мир поднят над уровнем игры на %g м (ключ -lift)" % o["lift"])
     out.append("запуск: %s" % " ".join('"%s"' % c if " " in c else c for c in cmd))
+    aside, kept = keep_game(o["game"])
     started = time.time()
     try:
         code = subprocess.run(cmd, cwd=o["game"], env=env, timeout=o["secs"] + 900).returncode
@@ -543,6 +603,14 @@ def main(argv):
         out.append("xrFrame не завершился за %d с - остановлен" % int(o["secs"] + 900))
     except OSError as e:
         return finish(2, "xrFrame не запустился: %s" % e)
+    finally:
+        try:
+            back = give_back(aside, kept)
+        except OSError as e:                              # копия цела - сказать, где она
+            back = []
+            out.append("! настройки и сохранения игры не возвращены (%s), их копия: %s" % (e, aside))
+    if back:
+        out.append("вернул как было до прогона: %s" % ", ".join(back))
     out.append("xrFrame: код %s, %d с" % (exit_text(code), int(time.time() - started)))
     log = newest_log(o["game"], started)
     if not log:
@@ -557,8 +625,8 @@ def main(argv):
     if not o["baseline"]:
         out.append("--- мир библиотеки (%d строк)" % len(world))
         out.extend(world[:200])
-        if o["rt"] or o["sun"]:                           # mm16: строки о трассировке - отдельно, они в конце прогона
-            rt_lines = [s for s in world if "[LW] rt" in s or ": rt " in s]
+        if o["rt"] or o["sun"] or o["path"]:              # mm16: строки о трассировке - отдельно, они в конце прогона
+            rt_lines = [s for s in world if "[LW] rt" in s or ": rt " in s or "[LW] path" in s or "[LW] shot" in s]
             out.append("--- трассировка лучей (%d строк)" % len(rt_lines))
             out.extend(rt_lines[-40:])
         if shader:
@@ -605,6 +673,11 @@ def main(argv):
         timed = [s for s in world if s.startswith("* [LW] rt sun: ") and " rays a pixel at " in s]
         traced += "; тень от солнца лучами: " + timed[-1][len("* [LW] rt sun: "):] if timed else "; тень от солнца лучами НЕ нарисована"
         ok = ok and bool(timed)
+    if o["path"]:                                         # mm22: кадр лучами - написан ли и сколько стоил
+        written = [s for s in world if s.startswith("* [LW] shot: ") and " written - " in s]
+        ready = [s for s in world if s.startswith("* [LW] path: ready - ")]
+        traced += "; кадр лучами: " + ready[0][len("* [LW] path: ready - "):] if ready else "; кадр лучами НЕ посчитан"
+        ok = ok and len(written) == 4
     return finish(0 if ok else 1, "ИТОГО: %s (мир открылся: %s, прочитался до покоя: %s%s, отчитался: %s%s%s)" % (
         "ok" if ok else "НЕ ПРОШЛО", "да" if opened else "нет", "да" if settled else "нет", " за %.1f с" % secs if secs is not None else "",
         "да" if reported else "нет", ", ошибок мира: %d" % len(failed) if failed else "", traced))

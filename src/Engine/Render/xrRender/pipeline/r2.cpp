@@ -669,6 +669,30 @@ static class cl_dg_skylight3 : public R_constant_setup
             on ? std::clamp(ps_dg_skylight_light, 0.f, 1.f) : 0.f, 0.f, 0.f);
     }
 } binder_dg_skylight3;
+
+// mm22: кадру лучами - те же числа, что binder_dg_fog, _fog2, _skylight и _skylight2 дают сборке кадра (lw_draw.h)
+void lw_path_numbers(float fog[4], float fog2[2], float tint[4], float grade[4])
+{
+    constexpr float near_z = 0.5f;
+    fog[0] = g_dg_fog_ready ? 1.f : 0.f;
+    fog[1] = near_z;
+    fog[2] = 1.f / std::log(std::max(ps_dg_fog_far, 2.f * near_z) / near_z);
+    fog[3] = ps_dg_fog_strength;
+    fog2[0] = ps_dg_fog_aerial * dg_world_mult(&ps_dg_fogw[0][4], 5);
+    fog2[1] = std::clamp(ps_dg_fog_aerial_sat, 0.f, 1.f);
+    float v[6];
+    dg_skylight_values(v);
+    const float l = std::max(0.2126f * v[0] + 0.7152f * v[1] + 0.0722f * v[2], 1e-3f);
+    const bool on = ps_dg_skylight != 0;
+    tint[0] = v[0] / l;
+    tint[1] = v[1] / l;
+    tint[2] = v[2] / l;
+    tint[3] = v[3];
+    grade[0] = v[4];
+    grade[1] = v[5];
+    grade[2] = on ? std::clamp(ps_dg_skylight_dome, 0.f, 1.f) : 0.f;
+    grade[3] = on ? std::clamp(ps_dg_skylight_fog, 0.f, 1.f) : 0.f;
+}
 // net556: луна в небе - dg_moon: xyz - на луну (мир), w - яркость диска (0 - нет: днём, за горизонтом, механика
 // выкл); dg_moon_sun: xyz - на солнце (сторона освещения - фаза), w - угловой радиус диска, рад
 static class cl_dg_moon : public R_constant_setup

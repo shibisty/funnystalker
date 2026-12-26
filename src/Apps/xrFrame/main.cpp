@@ -145,6 +145,7 @@ class FrameController final : public pureFrame
     bool m_bench_loaded = false;
     int m_bwait_frames = 0;
     bool m_bwait_time = false, m_bmeasure = false;
+    std::string m_bwait_file; // mm22: команда file - ждать, пока файл появится
     std::chrono::steady_clock::time_point m_bwait_until, m_blast;
     std::string m_blabel;
     std::vector<float> m_bms;
@@ -332,6 +333,14 @@ public:
                 return;
             m_bwait_time = false;
         }
+        if (!m_bwait_file.empty())
+        {
+            const bool here = std::ifstream(m_bwait_file, std::ios::binary).good();
+            if (!here && now < m_bwait_until)
+                return;
+            Msg("%s bench: file %s %s", here ? "*" : "!", m_bwait_file.c_str(), here ? "is here" : "has not appeared");
+            m_bwait_file.clear();
+        }
         while (m_bi < m_bench.size())
         {
             const BenchCmd c = m_bench[m_bi++];
@@ -355,6 +364,13 @@ public:
             }
             else if (c.op == "warm") { m_bwait_frames = std::atoi(c.arg.c_str()); return; }
             else if (c.op == "wait") { m_bwait_time = true; m_bwait_until = now + std::chrono::milliseconds(int(std::atof(c.arg.c_str()) * 1000.f)); return; }
+            else if (c.op == "file") // mm22: file <секунд> <путь>
+            {
+                const size_t space = c.arg.find(' ');
+                m_bwait_file = space == std::string::npos ? std::string() : trim(c.arg.substr(space + 1));
+                m_bwait_until = now + std::chrono::milliseconds(int(std::atof(c.arg.c_str()) * 1000.f));
+                return;
+            }
             else if (c.op == "measure")
             {
                 // measure <секунд> <метка>

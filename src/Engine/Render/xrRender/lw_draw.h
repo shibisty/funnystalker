@@ -47,6 +47,23 @@ struct LwSunTargets
 void lw_sun_rays(const LwSunTargets& targets, const Fvector3& sun_dir);
 bool lw_sun_ready();
 ShaderElement* lw_sun_element();
+// mm22 (LW12d): кадр лучами с накоплением (команды lw_path, lw_shot).
+// lw_path_step - перед небом кадра: нужен ли кадр лучами и начинается ли накопление заново (камера, мир или настройки не те,
+// что были). true - начинается: нарисовать небо в lw_path_sky_target() (до кривой экрана, на весь кадр) и позвать
+// lw_path_begin. width, height - размер кадра окна. lw_path_draw - после обычной сборки: досчитать, сколько положено за
+// кадр, и показать накопленное вместо неё; false - кадра лучами нет.
+struct LwPathWorld
+{
+    Diligent::ITexture* exposure{}; // t_LUM_dest: с чем нарисовано небо
+    Diligent::ITexture* env{};      // dg::sky_env, может не быть
+    Diligent::ITexture* clouds{};   // dg::clouds_shadow, может не быть
+    float cloud_at[2]{}, cloud_size{};
+};
+bool lw_path_step(u32 width, u32 height);
+const ref_rt& lw_path_sky_target();
+void lw_path_begin(const LwPathWorld& world);
+bool lw_path_draw(Diligent::ITexture* low, Diligent::ITexture* high, Diligent::ITexture* fog, Diligent::ITexture* exposure);
+void lw_path_numbers(float fog[4], float fog2[2], float tint[4], float grade[4]); // r2.cpp
 // Перед сносом рендера: шейдер и геометрия.
 void lw_draw_release();
 } // namespace xray::render::RENDER_NAMESPACE

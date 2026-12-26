@@ -128,6 +128,14 @@ inline bool has_any(const std::string& lower, std::initializer_list<const char*>
 }
 } // namespace detail
 
+// mm22: порог вырезания части (0 - не вырезается). У картинки с запечённой прозрачностью (mat:) перенос кладёт порог
+// материала игры на 128 из 255; при 0,35 листом считалась и пустота между листьями дальних крон (97) - крона стояла
+// сплошным каркасом.
+inline float cut_of(int kind, const std::string& texture)
+{
+    return kind != 1 ? 0.0f : texture.compare(0, 4, "mat:") == 0 ? 0.5f : 0.35f;
+}
+
 // Цвет части без текстуры по имени её материала (последняя часть пути, без учёта регистра).
 inline int tint_of(std::string_view material)
 {
@@ -599,6 +607,29 @@ public:
     {
         const auto it = m_cells.find(i);
         return it == m_cells.end() ? nullptr : &it->second;
+    }
+
+    // mm22: лампы лежащих ячеек, что достают до шара range вокруг cam, ближние первыми, не больше most. Место лампы - в мире
+    // библиотеки. Указатели живут, пока ячейки на месте.
+    std::vector<const CellLight*> lights_near(const double* cam, double range, std::size_t most) const
+    {
+        std::vector<std::pair<double, const CellLight*>> found;
+        for (int i : m_order)
+            for (const CellLight& l : m_cells.at(i).lights)
+            {
+                const double d[3] = { l.pos[0] - cam[0], l.pos[1] - cam[1], l.pos[2] - cam[2] };
+                const double far_by = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - static_cast<double>(l.range);
+                if (l.intensity > 0.f && l.range > 0.f && far_by <= range)
+                    found.push_back({ far_by, &l });
+            }
+        std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        if (found.size() > most)
+            found.resize(most);
+        std::vector<const CellLight*> out;
+        out.reserve(found.size());
+        for (const auto& f : found)
+            out.push_back(f.second);
+        return out;
     }
 
     // Заголовок модели прочитан (nullptr - файла нет). -> номер модели
@@ -1191,7 +1222,7 @@ private:
             m_rpart.push_back(m_part0[mi] + static_cast<std::int64_t>(pi));
             m_rtex.push_back(texture(tex));
             m_rpass.push_back(pass);
-            m_ralpha.push_back(kind == 1 ? 0.35f : 0.0f);
+            m_ralpha.push_back(cut_of(kind, tex));
             m_rtint.push_back(static_cast<float>(tint));
             m_rnormal.push_back(texture(look ? look->normal : std::string()));
             m_rmask.push_back(texture(look ? look->mask : std::string()));

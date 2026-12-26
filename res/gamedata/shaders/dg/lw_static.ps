@@ -1,5 +1,6 @@
 #define DG_AREF	// mm21: метка листвы у точки G-буфера (pack_gbuffer) - ставится по материалу, hemi + 2
 #include "common.h"
+#include "lw_cut.h"
 
 // mm8, mm9 (doc/library_plan.md LW3d, LW3e): мир библиотеки мувимейкера - G-буфер.
 // Текстура - слой массива lw_tex (массивы по формату и размеру, ставит lw_draw в t7); порог вырезания по альфе -
@@ -61,7 +62,7 @@ f_deffer main( lw_p I )
 	float4	t	= lw_tex.Sample( smp_base, float3( uv, max( lw_mat.y, 0.0 ) ) );
 	if ( lw_mat.y >= 0.0 )
 	{
-		clip( t.a - lw_mat.z );
+		clip( t.a * lw_keep( lw_tex, uv ) - lw_mat.z );	// mm22
 		c	= saturate( t.rgb * lw_m1.rgb );
 	}
 	else if ( lw_mat.z > 0.0 )

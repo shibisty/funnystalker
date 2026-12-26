@@ -1329,6 +1329,9 @@ static void lw_shadow_action(pcstr args) { lw::command("shadow", args); } // mm1
 static void lw_rt_action(pcstr args) { lw::command("rt", args); } // mm16
 static void lw_rt_view_action(pcstr args) { lw::command("rt_view", args); } // mm19
 static void lw_rt_sun_action(pcstr args) { lw::command("rt_sun", args); } // mm20
+static void lw_path_action(pcstr args) { lw::command("path", args); } // mm22
+static void lw_path_light_action(pcstr args) { lw::command("path_light", args); } // mm22
+static void lw_shot_action(pcstr args) { lw::command("shot", args); } // mm22
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
@@ -1389,6 +1392,9 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_rt", lw_rt_action)); // mm16
     CV.push_back(RenderCVar::A("lw_rt_view", lw_rt_view_action)); // mm19
     CV.push_back(RenderCVar::A("lw_rt_sun", lw_rt_sun_action)); // mm20
+    CV.push_back(RenderCVar::A("lw_path", lw_path_action)); // mm22
+    CV.push_back(RenderCVar::A("lw_path_light", lw_path_light_action)); // mm22
+    CV.push_back(RenderCVar::A("lw_shot", lw_shot_action)); // mm22
     lw_draw_connect(); // mm8 (LW3d): буферы мира библиотеки - на видеокарту (dg_library_gpu.cpp)
 
 #ifdef DEBUG

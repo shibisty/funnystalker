@@ -16,9 +16,11 @@
 #include "dg_library_rt.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -157,6 +159,26 @@ float4 lw_sample(int tex, float layer, float2 uv, float2 gx, float2 gy)
     return g_textures[NonUniformResourceIndex(uint(tex))].SampleGrad(g_smp, float3(uv, layer), gx, gy);
 }
 
+#ifdef LW_SHARP
+// mm22 (LW16): вырез - по самому подробному уровню текстуры, каким бы далёким лист ни был. Кадр, что копится, сглаживает край
+// сам: сотни путей на пиксель попадают в разные места листа, и среднее - настоящая доля закрытого. Уровень размером с пиксель
+// (как у растеризатора) и тем более его прозрачность как покрытие (AA1 сборки Godot) от неё отходят - измерено в mm22.
+static bool g_sharp = false;
+#endif
+// mm22 (LW16): на уменьшенных уровнях текстуры прозрачность тонкого листа - среднее с пустотой вокруг, и порог съедает его целиком:
+// дальняя трава пропадала. Прозрачность растёт с уровнем: a * (1 + уровень * LW_KEEP). То же у lw_static.ps и lw_shadow.ps:
+// lw_cut.h - там и откуда взято число.
+#define LW_KEEP 0.04
+float lw_keep(int tex, float2 gx, float2 gy)
+{
+    float3 size;
+    g_textures[NonUniformResourceIndex(uint(tex))].GetDimensions(size.x, size.y, size.z);
+    gx *= size.xy;
+    gy *= size.xy;
+    float x = dot(gx, gx), y = dot(gy, gy);
+    return 1.0 + max(0.5 * log2(max(max(min(x, y), max(x, y) / 256.0), 1e-12)), 0.0) * LW_KEEP; // уровень - по узкой стороне пятна (анизотропия 16)
+}
+
 // Останавливает ли луч попадание, о котором структура спрашивает: рисуется ли часть, та ли сторона, не вырезано ли.
 bool lw_stops(LwRow r, uint prim, float2 bc, bool front, float t, float3 dir, float3 dx, float3 dy)
 {
@@ -167,9 +189,13 @@ bool lw_stops(LwRow r, uint prim, float2 bc, bool front, float t, float3 dir, fl
     LwVertex a, b, c;
     lw_triangle(r, prim, a, b, c);
     float4 f = lw_footprint(a.p, b.p, c.p, dir, dx, dy, t);
+#ifdef LW_SHARP
+    if (g_sharp)
+        f = 0.0;
+#endif
     float2 tile = g_materials[r.ground].tile.xy;
-    float2 u1 = (b.uv - a.uv) * tile, u2 = (c.uv - a.uv) * tile;
-    return lw_sample(r.tex, r.layer, a.uv * tile + u1 * bc.x + u2 * bc.y, u1 * f.x + u2 * f.y, u1 * f.z + u2 * f.w).a >= r.alpha;
+    float2 u1 = (b.uv - a.uv) * tile, u2 = (c.uv - a.uv) * tile, gx = u1 * f.x + u2 * f.y, gy = u1 * f.z + u2 * f.w;
+    return lw_sample(r.tex, r.layer, a.uv * tile + u1 * bc.x + u2 * bc.y, gx, gy).a * lw_keep(r.tex, gx, gy) >= r.alpha;
 }
 
 struct LwHit
@@ -213,6 +239,32 @@ bool lw_trace(LwRay ray, uint mask, out LwHit hit)
     hit.dy = mul(w2o, ray.dy);
     return true;
 }
+
+// Закрыт ли свет: довольно первого попадания. Свет держат обе стороны грани (стена изнутри - тоже стена), вырезанное и
+// полупрозрачное его пропускает, как и то, чего нет в маске экземпляров. u, v - поперёк луча; пятно луча на заслоне -
+// размер пикселя на освещаемой точке и часть диска солнца, что растёт с расстоянием: по нему уровень текстуры выреза.
+bool lw_blocked(float3 origin, float3 dir, float3 u, float3 v, float tmin, float tmax, float spot, float cone, uint mask)
+{
+    RayDesc d;
+    d.Origin = origin;
+    d.Direction = dir;
+    d.TMin = tmin;
+    d.TMax = tmax;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
+    q.TraceRayInline(g_scene, RAY_FLAG_NONE, mask, d);
+    while (q.Proceed())
+    {
+        if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE)
+            continue;
+        float t = q.CandidateTriangleRayT();
+        float k = spot / max(t, 1e-3) + cone; // lw_footprint умножает на t
+        float3x3 to_mesh = (float3x3)q.CandidateWorldToObject3x4();
+        if (lw_stops(g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()], q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), true, t,
+                q.CandidateObjectRayDirection(), mul(to_mesh, u) * k, mul(to_mesh, v) * k))
+            q.CommitNonOpaqueTriangleHit();
+    }
+    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
 )";
 
 // Поверхность в точке попадания: та же арифметика, что у шейдеров G-буфера lw_static.ps и lw_ground.ps
@@ -222,6 +274,8 @@ struct LwSurface
 {
     float3 colour, normal;
     float rough, metal, ao; // mm21
+    float3 at, face;        // mm22: точка в мире и нормаль самой грани (в какую сторону - как вышло)
+    float kind;             // вид света (MaterialShade)
 };
 
 // mm21: нормаль с рельефом - то же, что lw_relief в lw_static.ps. p1, p2 - два сдвига по поверхности, u1, u2 - сдвиги места на
@@ -272,6 +326,9 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
     LwSurface s;
     float3 n = normalize(mul(m, a.n) + 1e-9) * w.x + normalize(mul(m, b.n) + 1e-9) * w.y + normalize(mul(m, c.n) + 1e-9) * w.z;
     float4 f = lw_footprint(a.p, b.p, c.p, h.dir, h.dx, h.dy, h.t);
+    s.at = mul(h.to_world, float4(a.p * w.x + b.p * w.y + c.p * w.z, 1.0));
+    s.face = normalize(cross(mul(m, b.p - a.p), mul(m, c.p - a.p)) + 1e-20);
+    s.kind = 0.0;
     if ((r.flags & LW_GROUND) == 0u)
     {
         s.colour = float3(0.50, 0.50, 0.48);
@@ -284,6 +341,7 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
         else if (r.tint > 0.5)
             s.colour = float3(0.10, 0.22, 0.26);
         LwMaterial k = g_materials[r.ground];
+        s.kind = r.tint > 0.5 && r.tint < 1.5 ? 3.0 : k.look.x; // вода - и там, где материал о ней не говорит
         float2 u1 = b.uv - a.uv, u2 = c.uv - a.uv;
         float2 uv = a.uv + u1 * h.bc.x + u2 * h.bc.y, gx = u1 * f.x + u2 * f.y, gy = u1 * f.z + u2 * f.w;
         if (r.tex >= 0)
@@ -507,32 +565,6 @@ cbuffer LwSun
 };
 RWTexture2D<float> g_out;
 
-// Закрыто ли солнце: довольно первого попадания. Свет держат обе стороны грани (стена изнутри - тоже стена), вырезанное и
-// полупрозрачное его пропускает, как и то, чего нет в маске. u, v - поперёк луча; пятно луча на заслоне -
-// размер пикселя на освещаемой точке и часть диска солнца, что растёт с расстоянием: по нему уровень текстуры выреза.
-bool lw_blocked(float3 origin, float3 dir, float3 u, float3 v, float tmin, float tmax, float spot, float cone)
-{
-    RayDesc d;
-    d.Origin = origin;
-    d.Direction = dir;
-    d.TMin = tmin;
-    d.TMax = tmax;
-    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
-    q.TraceRayInline(g_scene, RAY_FLAG_NONE, uint(g_who.x), d);
-    while (q.Proceed())
-    {
-        if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE)
-            continue;
-        float t = q.CandidateTriangleRayT();
-        float k = spot / max(t, 1e-3) + cone; // lw_footprint умножает на t
-        float3x3 to_mesh = (float3x3)q.CandidateWorldToObject3x4();
-        if (lw_stops(g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()], q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), true, t,
-                q.CandidateObjectRayDirection(), mul(to_mesh, u) * k, mul(to_mesh, v) * k))
-            q.CommitNonOpaqueTriangleHit();
-    }
-    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
-}
-
 float lw_noise(float2 p) // interleaved gradient noise, как dg_sun_noise
 {
     return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
@@ -572,9 +604,520 @@ void cs_lw_sun(uint3 id : SV_DispatchThreadID)
         float2 xi = frac(seed + (g_cam.w * float(rays) + float(i)) * float2(0.7548776662, 0.5698402910));
         float r = sqrt(xi.x) * g_fwd.w, a = 6.2831853 * xi.y;
         float3 to = normalize(sun + u * (r * cos(a)) + v * (r * sin(a)));
-        lit += lw_blocked(origin, to, u, v, away * 0.5, g_sun.w, spot, g_fwd.w * 0.25) ? 0.0 : 1.0;
+        lit += lw_blocked(origin, to, u, v, away * 0.5, g_sun.w, spot, g_fwd.w * 0.25, uint(g_who.x)) ? 0.0 : 1.0;
     }
     g_out[id.xy] = lit / float(rays);
+}
+)";
+
+// ---- mm22 (LW12d): кадр лучами с накоплением
+// Всё считается в линейном свете. Кадр движка живёт в «гамме»: цвет = цвет поверхности x свет, и только перед кривой экрана
+// результат возводится в 2,2. Поэтому сюда всё, что в его числах (цвет поверхности, солнце, небо), входит возведённым в 2,2:
+// поверхность лицом к солнцу выходит той же яркости, что у растеризатора, а складывается свет уже как настоящий.
+const char* const kLwPathSource = R"(
+cbuffer LwPath
+{
+    float4 g_cam;    // xyz - камера, w - ближняя плоскость
+    float4 g_right;  // w - дальность луча
+    float4 g_up;     // w - во сколько раз пятно пикселя больше
+    float4 g_fwd;    // w - тангенс половины углового размера солнца
+    float4 g_proj;   // _11, _22; z - отскоков, w - предел яркости одного отражённого вклада
+    float4 g_sun;    // xyz - к солнцу, w - ламп
+    float4 g_light;  // rgb - свет солнца, w - сила ламп
+    float4 g_dome;   // rgb - множитель куба неба (до степени), w - сила света неба
+    float4 g_tint;   // цвет неба по времени суток: dg_skylight
+    float4 g_grade;  // dg_skylight2
+    float4 g_cloud;  // карта тени облаков: центр (x, z), 1 / размер, есть ли
+    float4 g_fog;    // dg_fog
+    float4 g_far;    // x, y - dg_fog2; z, w - дальний туман: множитель расстояния и сдвиг
+    float4 g_haze;   // rgb - цвет тумана погоды, w - доля атмосферы в нём
+    float4 g_blend;  // x, y - смешивание слоёв земли и сила нормалей, z - вырез по самой подробной текстуре, w - 0
+    uint4 g_area;    // первый ряд и рядов этого прохода; размер кадра
+};
+struct LwLamp // lw::RtLamp
+{
+    float3 at;
+    float range;
+    float3 colour;
+    float kind; // 0 - во все стороны, 1 - конус, 2 - площадка
+    float3 dir;
+    float cone; // косинус края конуса
+    float inner, shadow; // косинус, с которого конус в полную силу; закрывают ли его тени
+    float2 pad;
+};
+StructuredBuffer<LwLamp> g_lamps;
+TextureCube<float4> g_env;       // куб неба (dg::sky_env)
+Texture2D<float> g_clouds;       // тень облаков
+Texture2D<float4> g_sky;         // небо кадра до кривой экрана, но уже с экспозицией
+Texture2D<float> g_exposure;     // экспозиция, с которой оно нарисовано
+Texture3D<float4> g_volume;      // объёмный туман кадра
+SamplerState g_linear;
+RWTexture2D<float4> g_sum;       // свет поверхностей и сколько путей до них дошло
+RWTexture2D<float4> g_sum_sky;   // свет неба там, где поверхности нет; всего путей
+RWTexture2D<float4> g_sum_fog;   // туман перед поверхностями: рассеяние и пропускание
+
+// Числа пути: последовательность Соболя со скремблированием Оуэна (Burley, 2020). Каждая пара измерений - своя перестановка:
+// по первым 2^n путям пиксель покрыт ровно, а пары между собой не связаны.
+static uint g_pixel = 0u, g_index = 0u, g_pair = 0u;
+uint lw_mix(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+uint lw_owen(uint x, uint seed)
+{
+    x = reversebits(x) + seed;
+    x ^= x * 0x6c50b47cu;
+    x ^= x * 0xb82f1e52u;
+    x ^= x * 0xc7afe638u;
+    x ^= x * 0x8d22f6e6u;
+    return reversebits(x);
+}
+float2 lw_random()
+{
+    uint seed = lw_mix(g_pixel + 0x9e3779b9u * ++g_pair);
+    uint i = lw_owen(g_index, seed), y = 0u, k = i;
+    for (uint v = 1u << 31u; k != 0u; k >>= 1u, v ^= v >> 1u)
+        if (k & 1u)
+            y ^= v;
+    uint2 p = uint2(lw_owen(reversebits(i), lw_mix(seed ^ 0x51633e2du)), lw_owen(y, lw_mix(seed ^ 0x68bc21ebu)));
+    return float2(p >> 8u) / 16777216.0; // всегда меньше единицы
+}
+
+float lw_luma(float3 c)
+{
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 lw_lin(float3 c)
+{
+    return pow(max(c, 0.0), 2.2);
+}
+// dg_sky_grade (common_functions.h): цвет неба по времени суток и погоде
+float3 lw_grade(float3 c, float share)
+{
+    float l = lw_luma(c);
+    float3 m = max(lerp(float3(l, l, l), c, g_grade.x), 0.0);
+    m = lerp(m, l * g_tint.rgb, saturate(g_grade.y)) * g_tint.w;
+    return lerp(c, m, saturate(share));
+}
+// Небо как источник света, в числах кадра, без экспозиции. Ниже горизонта земли у него нет: там тот же цвет, темнее - земля
+// за краем мира. У солнца в кубе неба (32 точки на грань) лежит ореол, в разы ярче единицы; степень 2,2 делала из него второе
+// солнце, размытое на полнеба: ясный день выходил пасмурным, а редкие лучи в ореол - яркими точками. Само солнце уже посчитано
+// (lw_sources), поэтому ярче единицы или полутора зенитов небо не светит.
+float3 lw_sky(float3 d, float share)
+{
+    float3 c = lw_grade(g_env.SampleLevel(g_linear, normalize(float3(d.x, max(d.y, 0.0), d.z) + float3(0.0, 1e-4, 0.0)), 0).rgb * g_dome.rgb, share);
+    float3 z = lw_grade(g_env.SampleLevel(g_linear, float3(0.0, 1.0, 0.0), 5).rgb * g_dome.rgb, share);
+    float most = max(1.0, 1.5 * max(max(z.r, z.g), z.b)), m = max(max(c.r, c.g), c.b);
+    return c * (m > most ? most / m : 1.0) * lerp(1.0, 0.4, saturate(-d.y * 4.0));
+}
+// Туман перед поверхностью, как в сборке кадра (combine_1.ps): rgb - рассеяние, a - пропускание. z - глубина, away - расстояние
+float4 lw_haze(float2 uv, float z, float3 dir, float away)
+{
+    float ft = 1.0;
+    float3 fins = 0.0;
+    float rest = saturate(away * g_far.z + g_far.w);
+    if (g_fog.x > 0.5 && z > 0.2)
+    {
+        float w = log(max(z, g_fog.y) / g_fog.y) * g_fog.z - 0.5 / 64.0;
+        float4 v = g_volume.SampleLevel(g_linear, float3(uv, clamp(w, 0.5 / 64.0, 1.0 - 0.5 / 64.0)), 0);
+        ft = lerp(1.0, v.a, saturate(g_fog.w));
+        fins = v.rgb * g_fog.w;
+        float reach = g_fog.y * exp(1.0 / max(g_fog.z, 1e-4));
+        float near_part = saturate(min(away, reach) * g_far.z + g_far.w);
+        rest = saturate(1.0 - (1.0 - rest) / max(1.0 - near_part, 1e-3));
+    }
+    float3 c = lerp(g_haze.rgb, g_env.SampleLevel(g_linear, normalize(float3(dir.x, max(dir.y, 0.0) + 1e-4, dir.z)), 0).rgb * g_dome.rgb, g_haze.w);
+    c = lw_grade(c, g_grade.w);
+    float3 aerial = lerp(dot(c, float3(0.3, 0.59, 0.11)).xxx, c, g_far.y);
+    fins += max(aerial * ((1.0 - ft) * g_far.x) - fins, 0.0);
+    return float4(lerp(fins, c, rest), ft * (1.0 - rest));
+}
+float lw_cloud(float3 p)
+{
+    if (g_cloud.w < 0.5)
+        return 1.0;
+    float2 uv = (p.xz - g_cloud.xy) * g_cloud.z + 0.5;
+    float edge = saturate(min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)) * 10.0);
+    return lerp(1.0, g_clouds.SampleLevel(g_linear, uv, 0).r, edge);
+}
+
+)"
+    R"(
+// Поверхность для света: v - к глазу, n - нормаль с рельефом, face - нормаль грани, обе со стороны глаза.
+struct LwBody
+{
+    float3 v, n, face, base, through, f0;
+    float rough, a2, p_spec, p_through;
+};
+void lw_across(float3 n, out float3 u, out float3 v)
+{
+    u = normalize(cross(abs(n.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0), n));
+    v = cross(n, u);
+}
+float3 lw_fresnel(float3 f0, float c)
+{
+    float k = 1.0 - saturate(c), k2 = k * k;
+    return f0 + (1.0 - f0) * (k2 * k2 * k);
+}
+LwBody lw_body(LwSurface s, float3 v, float least_rough)
+{
+    LwBody b;
+    b.v = v;
+    b.face = dot(s.face, v) < 0.0 ? -s.face : s.face;
+    b.n = s.normal;
+    float side = dot(b.n, b.face);
+    if (side < 0.0) // нормаль с другой стороны грани: отразить в её плоскости
+        b.n -= 2.0 * side * b.face;
+    float nv = dot(b.n, v);
+    if (nv < 0.02) // рельеф отвернулся от глаза
+        b.n = normalize(b.n + v * (0.02 - nv));
+    float3 c = lw_lin(s.colour);
+    b.rough = s.rough;
+    b.through = 0.0;
+    if (s.kind > 0.5 && s.kind < 1.5) // лист: часть света проходит насквозь, блик слабый и широкий
+    {
+        b.rough = max(b.rough, 0.45);
+        b.through = c * 0.8;
+        float most = max(max(c.r, c.g), c.b) * 1.8;
+        float k = most > 0.92 ? 0.92 / most : 1.0;
+        c *= k;
+        b.through *= k;
+    }
+    else if (s.kind > 2.5 && s.kind < 3.5) // вода: гладкая, сама почти чёрная (пока без волн - LW14)
+    {
+        b.rough = 0.05;
+        c *= 0.25;
+    }
+    b.rough = max(b.rough, least_rough);
+    float a = b.rough * b.rough;
+    b.a2 = max(a * a, 1e-6);
+    b.f0 = lerp(float3(0.04, 0.04, 0.04), c, s.metal);
+    b.base = c * (1.0 - s.metal);
+    float ls = lw_luma(lw_fresnel(b.f0, dot(b.n, v))), ld = lw_luma(b.base), lt = lw_luma(b.through);
+    b.p_spec = ld + lt > 1e-4 ? clamp(ls / (ls + ld + lt), 0.08, 0.92) : 1.0;
+    b.p_through = lt > 0.0 ? (1.0 - b.p_spec) * lt / (ld + lt) : 0.0;
+    return b;
+}
+// Сколько света, пришедшего вдоль -l, уходит к глазу: для источника, что даёт на белую поверхность лицом к себе единицу.
+float3 lw_reply(LwBody b, float3 l)
+{
+    float nl = dot(b.n, l);
+    if (dot(b.face, l) <= 0.0)
+        return b.through * abs(nl);
+    if (nl <= 0.0)
+        return b.p_through > 0.0 ? b.base * -nl : float3(0.0, 0.0, 0.0);
+    float3 h = normalize(b.v + l);
+    float nv = max(dot(b.n, b.v), 1e-3), nh = saturate(dot(b.n, h));
+    float d = nh * nh * (b.a2 - 1.0) + 1.0;
+    float vis = 0.5 / max(nl * sqrt(b.a2 + (1.0 - b.a2) * nv * nv) + nv * sqrt(b.a2 + (1.0 - b.a2) * nl * nl), 1e-6);
+    return (b.base + lw_fresnel(b.f0, dot(b.v, h)) * (b.a2 / (d * d) * vis)) * nl; // 1 / pi блика ушло в единицу источника
+}
+// Направление следующего луча; k - на сколько умножить всё, что он принесёт; false - путь кончился.
+bool lw_next(LwBody b, float ao, out float3 l, out float3 k, out float cone)
+{
+    float3 u, v;
+    lw_across(b.n, u, v);
+    l = b.n;
+    k = 0.0;
+    cone = 0.0;
+    float pick = lw_random().x;
+    float2 xi = lw_random();
+    if (pick < b.p_spec)
+    {
+        // GGX по видимым нормалям (Dupuy, Benyoub, 2023)
+        float a = b.rough * b.rough;
+        float3 e = float3(dot(b.v, u), dot(b.v, v), dot(b.v, b.n));
+        float3 w = normalize(float3(a * e.xy, max(e.z, 1e-3)));
+        float phi = 6.2831853 * xi.x, z = (1.0 - xi.y) * (1.0 + w.z) - w.z, r = sqrt(saturate(1.0 - z * z));
+        float3 m = float3(r * cos(phi), r * sin(phi), z) + w;
+        m = normalize(float3(a * m.xy, max(m.z, 1e-4)));
+        float3 h = u * m.x + v * m.y + b.n * m.z;
+        l = reflect(-b.v, h);
+        float nl = dot(b.n, l), nv = max(e.z, 1e-3);
+        if (nl <= 1e-4)
+            return false;
+        float sl = sqrt(b.a2 + (1.0 - b.a2) * nl * nl), sv = sqrt(b.a2 + (1.0 - b.a2) * nv * nv);
+        k = lw_fresnel(b.f0, dot(b.v, h)) * (nl * (nv + sv) / max(nl * sv + nv * sl, 1e-6)) / b.p_spec; // G2 / G1
+        cone = 0.002 + 0.3 * a;
+    }
+    else
+    {
+        float r = sqrt(xi.x), phi = 6.2831853 * xi.y;
+        float3 d = u * (r * cos(phi)) + v * (r * sin(phi)) + b.n * sqrt(saturate(1.0 - xi.x));
+        bool through = pick >= 1.0 - b.p_through;
+        l = through ? -d : d;
+        k = (through ? b.through / max(b.p_through, 1e-6) : b.base / max(1.0 - b.p_spec - b.p_through, 1e-6)) * ao;
+        cone = 0.15;
+        if (through)
+        {
+            float s = dot(l, b.face);
+            if (s > 0.0) // нормаль рельефа и грань расходятся: луч должен выйти с той стороны листа
+                l -= 2.0 * s * b.face;
+            return true;
+        }
+    }
+    float s = dot(l, b.face);
+    if (s <= 1e-4) // ушёл бы под поверхность
+        l = normalize(l + b.face * (1e-3 - 2.0 * s));
+    return true;
+}
+
+float lw_lamp(LwLamp q, float3 p, out float3 l, out float away)
+{
+    float3 d = q.at - p;
+    float d2 = max(dot(d, d), 1e-4);
+    away = sqrt(d2);
+    l = d / away;
+    float x = d2 / max(q.range * q.range, 1e-4), fade = saturate(1.0 - x * x);
+    float w = fade * fade / max(d2, 0.01);
+    if (q.kind > 0.5)
+    {
+        float c = dot(-l, q.dir);
+        w *= q.kind > 1.5 ? saturate(c) : smoothstep(q.cone, max(q.inner, q.cone + 1e-3), c);
+    }
+    return w;
+}
+
+// Свет источников в точке: солнце - случайная точка его диска, лампы - одна из всех, взятая по вкладу.
+float3 lw_sources(LwBody b, float3 p, float off, float spot)
+{
+    float3 sum = 0.0;
+    float2 xi = lw_random();
+    float3 su, sv;
+    lw_across(g_sun.xyz, su, sv);
+    float r = sqrt(xi.x) * g_fwd.w, phi = 6.2831853 * xi.y;
+    float3 l = normalize(g_sun.xyz + su * (r * cos(phi)) + sv * (r * sin(phi)));
+    float3 k = lw_reply(b, l) * g_light.rgb;
+    if (lw_luma(k) > 1e-6)
+    {
+        k *= lw_cloud(p);
+        if (!lw_blocked(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, g_right.w, spot, g_fwd.w * 0.25, 1u))
+            sum += k;
+    }
+    uint lamps = uint(g_sun.w + 0.5);
+    float all = 0.0, taken = 0.0, u = lw_random().x;
+    uint best = 0u;
+    for (uint n = 0u; n < lamps; ++n)
+    {
+        LwLamp q = g_lamps[n];
+        float away;
+        float w = lw_lamp(q, p, l, away);
+        if (w <= 0.0 || (b.p_through <= 0.0 && dot(b.face, l) <= 0.0))
+            continue;
+        w *= lw_luma(q.colour);
+        all += w;
+        float share = w / all;
+        if (u < share)
+        {
+            best = n;
+            taken = w;
+            u /= share;
+        }
+        else
+            u = (u - share) / max(1.0 - share, 1e-6);
+    }
+    if (taken > 0.0)
+    {
+        LwLamp q = g_lamps[best];
+        float away;
+        float w = lw_lamp(q, p, l, away);
+        k = lw_reply(b, l) * q.colour * (w * g_light.w * all / taken);
+        if (lw_luma(k) > 1e-6)
+        {
+            lw_across(l, su, sv);
+            if (q.shadow < 0.5 || !lw_blocked(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, max(away - 0.12, 0.0), spot, 0.002, 1u))
+                sum += k;
+        }
+    }
+    return sum;
+}
+
+float3 lw_limit(float3 c, bool first)
+{
+    if (any(isnan(c)) || any(isinf(c)))
+        return 0.0;
+    float m = max(max(c.r, c.g), c.b);
+    return first || m <= g_proj.w ? c : c * (g_proj.w / m);
+}
+
+[numthreads(8, 8, 1)]
+void cs_lw_path(uint3 id : SV_DispatchThreadID)
+{
+    uint2 px = uint2(id.x, id.y + g_area.x);
+    if (px.x >= g_area.z || id.y >= g_area.y || px.y >= g_area.w)
+        return;
+    float4 sky_sum = g_sum_sky[px];
+    g_index = uint(sky_sum.a + 0.5);
+    g_pixel = lw_mix(px.x + 65536u * px.y);
+    // точка внутри пикселя - шатром шириной в два пикселя: край поверхности сглаживает само накопление
+    float2 j = lw_random() * 2.0 - 1.0;
+    j = sign(j) * (1.0 - sqrt(1.0 - abs(j)));
+    float2 size = float2(g_area.zw), uv = (float2(px) + 0.5 + j) / size, nd = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    LwRay ray;
+    ray.origin = g_cam.xyz;
+    ray.dir = g_right.xyz * (nd.x / g_proj.x) + g_up.xyz * (nd.y / g_proj.y) + g_fwd.xyz;
+    ray.dx = g_right.xyz * (2.0 / size.x / g_proj.x * g_up.w);
+    ray.dy = g_up.xyz * (-2.0 / size.y / g_proj.y * g_up.w);
+    ray.tmin = g_cam.w;
+    ray.tmax = g_right.w;
+    float cone = 2.0 / size.y / g_proj.y * g_up.w, least = 0.0;
+    float3 light = 0.0, k = 1.0;
+    float4 haze = float4(0.0, 0.0, 0.0, 1.0);
+    float solid = 0.0; // доля этого пути, что пришлась на поверхность, а не на небо
+    uint most = uint(g_proj.z + 0.5);
+    g_sharp = g_blend.z > 0.5;
+    for (uint bounce = 0u; bounce <= most; ++bounce)
+    {
+        LwHit hit;
+        if (!lw_trace(ray, 1u, hit))
+        {
+            if (bounce > 0u)
+                light += lw_limit(k * lw_lin(lw_sky(ray.dir, g_grade.z)) * g_dome.w, false);
+            break;
+        }
+        float reach = hit.t * length(ray.dir);
+        LwSurface s = lw_surface(hit, bounce == 0u ? reach : distance(ray.origin + ray.dir * hit.t, g_cam.xyz), g_blend.xy);
+        float3 v = -normalize(ray.dir);
+        if (bounce == 0u)
+        {
+            haze = lw_haze(uv, hit.t, -v, reach);
+            solid = 1.0 - saturate((saturate(reach * g_far.z + g_far.w) - 0.97) / 0.03); // у края тумана поверхность уходит в небо
+        }
+        if (s.kind > 3.5) // светится сама
+        {
+            light += lw_limit(k * lw_lin(s.colour), bounce == 0u);
+            break;
+        }
+        LwBody b = lw_body(s, v, least);
+        float off = 0.0015 + 0.0002 * reach;
+        light += lw_limit(k * lw_sources(b, s.at, off, hit.t * cone), bounce == 0u);
+        if (bounce == most)
+            break;
+        float3 l, take;
+        float wide;
+        if (!lw_next(b, s.ao, l, take, wide))
+            break;
+        k *= take;
+        if (bounce >= 2u) // дальше путь продолжается с вероятностью, равной тому, что он ещё несёт
+        {
+            float stay = min(max(max(k.r, k.g), k.b), 0.95);
+            if (lw_random().x >= stay)
+                break;
+            k /= stay;
+        }
+        least = max(least, 0.5 * b.rough); // после шероховатой поверхности зеркало не ловит солнце отдельными точками
+        cone = max(cone, wide);
+        ray.origin = s.at + b.face * (dot(b.face, l) < 0.0 ? -off : off);
+        ray.dir = l;
+        ray.tmin = 0.0;
+        float3 su, sv;
+        lw_across(l, su, sv);
+        ray.dx = su * cone;
+        ray.dy = sv * cone;
+    }
+    float3 sky = 0.0;
+    if (solid < 1.0)
+        sky = lw_lin(max(g_sky.SampleLevel(g_linear, uv, 0).rgb, 0.0) / max(g_exposure.Load(int3(0, 0, 0)), 1e-4));
+    if (any(isnan(sky)) || any(isinf(sky)))
+        sky = 0.0;
+    if (any(isnan(haze)) || any(isinf(haze)))
+        haze = float4(0.0, 0.0, 0.0, 1.0);
+    g_sum[px] += float4(light, 1.0) * solid;
+    g_sum_sky[px] = sky_sum + float4(sky * (1.0 - solid), 1.0);
+    g_sum_fog[px] += haze * solid;
+}
+)";
+
+// Из накопленного - картинка: туман, экспозиция, кривая экрана (common_functions.h: dg_agx, tonemap_scene).
+const char* const kLwPathShow = R"(
+cbuffer LwShow
+{
+    float4 g_tone; // x - 0 кривая R4, 1 AgX; y - экспозиция перед AgX; z - точек накопления на пиксель вывода по стороне; w - 1: линейный свет
+    float4 g_size; // размер вывода
+};
+Texture2D<float4> g_sum;
+Texture2D<float4> g_sum_sky;
+Texture2D<float4> g_sum_fog;
+Texture2D<float> g_exposure;
+RWTexture2D<float4> g_file;
+
+float3 dg_agx_contrast(float3 x)
+{
+    float3 x2 = x * x, x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+float3 dg_agx(float3 lin)
+{
+    const float3x3 agx_in = float3x3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336,
+        0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const float3x3 agx_out = float3x3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+        -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    float3 v = clamp(log2(mul(max(lin, 1e-10), agx_in)), -12.47393, 4.026069);
+    v = dg_agx_contrast((v + 12.47393) / 16.499999);
+    return saturate(mul(v, agx_out));
+}
+// линейный свет с экспозицией в точке вывода
+float3 lw_light(int2 at)
+{
+    int n = max(int(g_tone.z + 0.5), 1);
+    float4 a = 0.0, s = 0.0, f = 0.0;
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x)
+        {
+            int3 p = int3(at * n + int2(x, y), 0);
+            a += g_sum.Load(p);
+            s += g_sum_sky.Load(p);
+            f += g_sum_fog.Load(p);
+        }
+    float paths = max(s.a, 1.0), solid = a.a / paths;
+    float3 c = s.rgb / paths;
+    if (a.a > 0.0) // туман движок кладёт в своих числах - и здесь так же, на готовое среднее
+        c += pow(max(pow(max(a.rgb / a.a, 0.0), 1.0 / 2.2) * (f.a / a.a) + f.rgb / a.a, 0.0), 2.2) * solid;
+    return c * pow(max(g_exposure.Load(int3(0, 0, 0)), 1e-4), 2.2);
+}
+float3 lw_screen(float3 lin)
+{
+    if (g_tone.x > 0.5)
+        return dg_agx(lin * g_tone.y);
+    float3 c = pow(max(lin, 0.0), 1.0 / 2.2);
+    return saturate(c * (1.0 + c / (1.7 * 1.7)) / (c + 1.0));
+}
+struct VSOut
+{
+    float4 pos : SV_Position;
+};
+VSOut vs_lw_show(uint id : SV_VertexID)
+{
+    VSOut o;
+    o.pos = float4(float2((id << 1) & 2, id & 2) * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+struct PSOut
+{
+    float4 low : SV_Target0;  // кадр на экран
+    float4 high : SV_Target1; // то, из чего движок делает сияние
+};
+PSOut ps_lw_show(VSOut i)
+{
+    if (g_sum_sky.Load(int3(int2(i.pos.xy) * max(int(g_tone.z + 0.5), 1), 0)).a < 0.5)
+        discard; // сюда лучи ещё не дошли - остаётся обычный кадр
+    float3 lin = lw_light(int2(i.pos.xy));
+    PSOut o;
+    o.low = float4(lw_screen(lin), 1.0);
+    o.high = float4(pow(max(lin, 0.0), 1.0 / 2.2) / 9.0, 1.0); // def_hdr
+    return o;
+}
+[numthreads(8, 8, 1)]
+void cs_lw_show(uint3 id : SV_DispatchThreadID)
+{
+    if (float(id.x) >= g_size.x || float(id.y) >= g_size.y)
+        return;
+    float3 lin = lw_light(int2(id.xy));
+    g_file[id.xy] = float4(g_tone.w > 0.5 ? lin : lw_screen(lin), 1.0);
 }
 )";
 
@@ -624,6 +1167,32 @@ struct RtState
     double sun_ms{};
     unsigned sun_said{}, sun_ran{};
     int sun_rays{};
+    // mm22: кадр лучами
+    unsigned version{}; // сборок сцены
+    RefCntAutoPtr<IBuffer> lamps;
+    Uint32 lamp_count{};
+    struct Path
+    {
+        bool tried{}, ok{}, going{};
+        int anisotropy{};
+        RefCntAutoPtr<IPipelineState> trace, show, file;
+        RefCntAutoPtr<IShaderResourceBinding> trace_srb, show_srb, file_srb;
+        TEXTURE_FORMAT low{TEX_FORMAT_UNKNOWN}, high{TEX_FORMAT_UNKNOWN};
+        RefCntAutoPtr<IBuffer> cb, show_cb;
+        RefCntAutoPtr<ITexture> sum, sum_sky, sum_fog;   // накопление
+        RefCntAutoPtr<ITexture> env, clouds, exposure, sky; // чем кадр освещён: копии на время накопления (sky - сама картинка)
+        RefCntAutoPtr<ITexture> no_fog;
+        float c[64]{};      // постоянные прохода; последние четыре - целые, своё у каждой полосы
+        float tone[2]{1.f, 1.f};
+        unsigned width{}, height{}, scale{1};
+        unsigned band{}, passes{}; // следующая полоса (kPathRows рядов); сделано полных проходов
+        std::unique_ptr<DurationQueryHelper> time;
+        std::deque<std::pair<unsigned, unsigned>> asked; // замеры, что ещё не прочитаны: первая полоса и сколько их
+        std::vector<double> cost;                        // миллисекунд видеокарты на полосу; 0 - ещё не известно
+        unsigned cost_width{};
+        std::chrono::steady_clock::time_point since;
+        double seconds{};
+    } path;
 };
 RtState g_rt;
 
@@ -738,8 +1307,10 @@ bool lw_rt_scene_build(const lw::RtScene& scene, unsigned long long* bytes)
     if (!upload(dev, ctx, "lw rt groups", g_rt.list.data(), sizeof(SceneGroup), scene.group_count, g_rt.groups) ||
         !upload(dev, ctx, "lw rt materials", scene.rows, sizeof(lw::RtRow), scene.row_count, g_rt.rows) ||
         !upload(dev, ctx, "lw rt ground", scene.grounds, sizeof(lw::RtGround), scene.ground_count, g_rt.grounds) ||
-        !upload(dev, ctx, "lw rt material numbers", scene.materials, sizeof(lw::MaterialRow), scene.material_count, g_rt.looks))
+        !upload(dev, ctx, "lw rt material numbers", scene.materials, sizeof(lw::MaterialRow), scene.material_count, g_rt.looks) ||
+        !upload(dev, ctx, "lw rt lamps", scene.lamps, sizeof(lw::RtLamp), scene.lamp_count, g_rt.lamps))
         return false;
+    g_rt.lamp_count = scene.lamp_count;
     // структура сцены и память под неё - с запасом, чтобы не заводить их заново с каждым шагом камеры
     if (!g_rt.scene || g_rt.capacity < scene.instances)
     {
@@ -831,6 +1402,7 @@ bool lw_rt_scene_build(const lw::RtScene& scene, unsigned long long* bytes)
     g_rt.blend = scene.ground_blend;
     g_rt.relief = scene.ground_relief;
     g_rt.ready = true;
+    ++g_rt.version;
     for (IBuffer* b : { g_rt.groups.RawPtr(), g_rt.rows.RawPtr(), g_rt.grounds.RawPtr(), g_rt.looks.RawPtr(), g_rt.descs.RawPtr(), g_rt.scratch.RawPtr() })
         *bytes += b->GetDesc().Size;
     *bytes += target->GetDesc().Width;
@@ -854,6 +1426,11 @@ void lw_rt_release()
 Diligent::ITopLevelAS* lw_rt_scene()
 {
     return g_rt.ready ? g_rt.scene.RawPtr() : nullptr;
+}
+
+unsigned lw_rt_scene_version()
+{
+    return g_rt.version;
 }
 
 // ---------------------------------------------------------------------------------------------- проверочный вид
@@ -1156,5 +1733,493 @@ bool lw_rt_sun(const LwRtSunInputs& in)
             2.0 * std::atan(double(in.spread)) * 57.29578, g_rt.sun_ms);
     }
     return true;
+}
+
+// ---------------------------------------------------------------------------------------------- mm22: кадр лучами
+namespace
+{
+constexpr unsigned kPathRows = 32; // рядов в одном вызове видеокарты: короткие вызовы не дают Windows счесть её зависшей
+
+bool path_texture(IRenderDevice* dev, const char* name, unsigned w, unsigned h, TEXTURE_FORMAT format, Diligent::BIND_FLAGS bind, RefCntAutoPtr<ITexture>& out)
+{
+    if (out && out->GetDesc().Width == w && out->GetDesc().Height == h && out->GetDesc().Format == format)
+        return true;
+    out.Release();
+    TextureDesc d;
+    d.Name = name;
+    d.Type = RESOURCE_DIM_TEX_2D;
+    d.Width = w;
+    d.Height = h;
+    d.Format = format;
+    d.BindFlags = bind;
+    dev->CreateTexture(d, nullptr, &out);
+    if (!out)
+        Msg("! [LW] path: texture '%s' of %ux%u was not made", name, w, h);
+    return out != nullptr;
+}
+
+// Своя копия картинки кадра - такая же, со всеми уровнями и гранями.
+bool path_copy(IRenderDevice* dev, IDeviceContext* ctx, const char* name, ITexture* from, RefCntAutoPtr<ITexture>& to)
+{
+    const TextureDesc& s = from->GetDesc();
+    if (!to || to->GetDesc().Width != s.Width || to->GetDesc().Height != s.Height || to->GetDesc().Format != s.Format || to->GetDesc().Type != s.Type ||
+        to->GetDesc().MipLevels != s.MipLevels || to->GetDesc().ArraySize != s.ArraySize)
+    {
+        to.Release();
+        TextureDesc d = s;
+        d.Name = name;
+        d.BindFlags = BIND_SHADER_RESOURCE;
+        d.Usage = USAGE_DEFAULT;
+        d.CPUAccessFlags = CPU_ACCESS_NONE;
+        d.MiscFlags = MISC_TEXTURE_FLAG_NONE;
+        dev->CreateTexture(d, nullptr, &to);
+        if (!to)
+            return false;
+    }
+    for (Uint32 slice = 0; slice < s.GetArraySize(); ++slice)
+        for (Uint32 mip = 0; mip < s.MipLevels; ++mip)
+        {
+            CopyTextureAttribs a{ from, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, to, RESOURCE_STATE_TRANSITION_MODE_TRANSITION };
+            a.SrcMipLevel = a.DstMipLevel = mip;
+            a.SrcSlice = a.DstSlice = slice;
+            ctx->CopyTexture(a);
+        }
+    const StateTransitionDesc back{ from, RESOURCE_STATE_UNKNOWN, RESOURCE_STATE_SHADER_RESOURCE, STATE_TRANSITION_FLAG_UPDATE_STATE };
+    ctx->TransitionResourceStates(1, &back);
+    return true;
+}
+
+// Картинка из одной точки - там, где у кадра своей нет.
+bool path_dot(IRenderDevice* dev, const char* name, RESOURCE_DIMENSION type, TEXTURE_FORMAT format, const void* texel, Uint32 bytes, RefCntAutoPtr<ITexture>& out)
+{
+    out.Release();
+    TextureDesc d;
+    d.Name = name;
+    d.Type = type;
+    d.Width = d.Height = 1;
+    if (type == RESOURCE_DIM_TEX_CUBE)
+        d.ArraySize = 6;
+    d.Format = format;
+    d.Usage = USAGE_IMMUTABLE;
+    d.BindFlags = BIND_SHADER_RESOURCE;
+    TextureSubResData sub[6];
+    for (TextureSubResData& s : sub)
+    {
+        s.pData = texel;
+        s.Stride = s.DepthStride = bytes;
+    }
+    TextureData data;
+    data.pSubResources = sub;
+    data.NumSubresources = type == RESOURCE_DIM_TEX_CUBE ? 6 : 1;
+    dev->CreateTexture(d, &data, &out);
+    return out != nullptr;
+}
+
+ImmutableSamplerDesc path_linear()
+{
+    ImmutableSamplerDesc smp;
+    smp.ShaderStages = SHADER_TYPE_COMPUTE;
+    smp.SamplerOrTextureName = "g_linear";
+    smp.Desc.MinFilter = smp.Desc.MagFilter = smp.Desc.MipFilter = FILTER_TYPE_LINEAR;
+    smp.Desc.AddressU = smp.Desc.AddressV = smp.Desc.AddressW = TEXTURE_ADDRESS_CLAMP;
+    return smp;
+}
+
+bool path_init(IRenderDevice* dev, int anisotropy)
+{
+    RtState::Path& p = g_rt.path;
+    const int aniso = (std::min)((std::max)(anisotropy, 1), 16);
+    if (p.tried && p.anisotropy == aniso)
+        return p.ok;
+    p.tried = true;
+    p.ok = false;
+    p.anisotropy = aniso;
+    p.trace.Release();
+    p.trace_srb.Release();
+    p.file.Release();
+    p.file_srb.Release();
+    const std::string src = "#define LW_TEXTURES " + std::to_string(kLwRayTextures) + "\n#define LW_SHARP 1\n" + kLwRayCommon + kLwRaySurface + kLwPathSource;
+    RefCntAutoPtr<IShader> trace, file;
+    if (pass_create_ray_shader(dev, SHADER_TYPE_COMPUTE, "cs_lw_path", "cs_lw_path", src.c_str(), &trace) &&
+        pass_create_ray_shader(dev, SHADER_TYPE_COMPUTE, "cs_lw_show", "cs_lw_show", kLwPathShow, &file))
+    {
+        const ImmutableSamplerDesc smp[2] = { ray_sampler(SHADER_TYPE_COMPUTE, aniso), path_linear() };
+        ComputePipelineStateCreateInfo pci;
+        pci.PSODesc.PipelineType = PIPELINE_TYPE_COMPUTE;
+        pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+        pci.PSODesc.Name = "lw path";
+        pci.PSODesc.ResourceLayout.ImmutableSamplers = smp;
+        pci.PSODesc.ResourceLayout.NumImmutableSamplers = 2;
+        pci.pCS = trace;
+        dev->CreateComputePipelineState(pci, &p.trace);
+        pci.PSODesc.Name = "lw path to a file";
+        pci.PSODesc.ResourceLayout.ImmutableSamplers = nullptr;
+        pci.PSODesc.ResourceLayout.NumImmutableSamplers = 0;
+        pci.pCS = file;
+        dev->CreateComputePipelineState(pci, &p.file);
+        if (p.trace)
+            p.trace->CreateShaderResourceBinding(&p.trace_srb, true);
+        if (p.file)
+            p.file->CreateShaderResourceBinding(&p.file_srb, true);
+        const float fog[4] = { 0.f, 0.f, 0.f, 1.f };
+        p.ok = p.trace_srb && p.file_srb &&
+            (p.cb || make(dev, "lw path constants", 256, BIND_UNIFORM_BUFFER, BUFFER_MODE_UNDEFINED, 0, p.cb, USAGE_DYNAMIC, CPU_ACCESS_WRITE)) &&
+            (p.show_cb || make(dev, "lw path show constants", 32, BIND_UNIFORM_BUFFER, BUFFER_MODE_UNDEFINED, 0, p.show_cb, USAGE_DYNAMIC, CPU_ACCESS_WRITE)) &&
+            (p.no_fog || path_dot(dev, "lw path no fog", RESOURCE_DIM_TEX_3D, TEX_FORMAT_RGBA32_FLOAT, fog, sizeof(fog), p.no_fog));
+    }
+    if (p.ok && !p.time && dev->GetDeviceInfo().Features.TimestampQueries == DEVICE_FEATURE_STATE_ENABLED)
+        p.time = std::make_unique<DurationQueryHelper>(dev, 4, 16);
+    Msg("%s [LW] path: the pass %s", p.ok ? "*" : "!", p.ok ? "ready" : "failed - no frame by rays");
+    return p.ok;
+}
+
+ITextureView* path_srv(ITexture* t)
+{
+    return t ? t->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE) : nullptr;
+}
+
+void path_done(IDeviceContext* ctx)
+{
+    invalidate_state(ctx);
+    state_foreign();
+    pso_raster_restore(ctx);
+    lw_gpu_touch();
+}
+
+bool path_show_constants(IDeviceContext* ctx, bool linear, unsigned per_pixel, unsigned width, unsigned height)
+{
+    void* m = nullptr;
+    ctx->MapBuffer(g_rt.path.show_cb, MAP_WRITE, MAP_FLAG_DISCARD, m);
+    if (!m)
+        return false;
+    const float c[8] = { g_rt.path.tone[0], g_rt.path.tone[1], float(per_pixel), linear ? 1.f : 0.f, float(width), float(height), 0.f, 0.f };
+    std::memcpy(m, c, sizeof(c));
+    ctx->UnmapBuffer(g_rt.path.show_cb, MAP_WRITE);
+    return true;
+}
+
+// exposure - нынешняя экспозиция кадра, а не та, с которой снято небо: глаз привыкает к показанной картинке, и с
+// застывшей яркость качалась бы от одного накопления к другому.
+void path_bind_sums(IShaderResourceBinding* srb, SHADER_TYPE stage, ITexture* exposure)
+{
+    RtState::Path& p = g_rt.path;
+    bind(srb, stage, "LwShow", p.show_cb);
+    bind(srb, stage, "g_sum", path_srv(p.sum));
+    bind(srb, stage, "g_sum_sky", path_srv(p.sum_sky));
+    bind(srb, stage, "g_sum_fog", path_srv(p.sum_fog));
+    bind(srb, stage, "g_exposure", path_srv(exposure ? exposure : p.exposure.RawPtr()));
+}
+} // namespace
+
+bool lw_rt_path_begin(const LwRtPathInputs& in)
+{
+    RtState::Path& p = g_rt.path;
+    p.going = false;
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    if (!dev || !ctx || !g_rt.ready || !in.sky || !in.exposure || !in.width || !in.height || !path_init(dev, in.anisotropy))
+        return false;
+    const Diligent::BIND_FLAGS both = BIND_SHADER_RESOURCE | BIND_UNORDERED_ACCESS | BIND_RENDER_TARGET;
+    if (!path_texture(dev, "lw path sum", in.width, in.height, TEX_FORMAT_RGBA32_FLOAT, both, p.sum) ||
+        !path_texture(dev, "lw path sky sum", in.width, in.height, TEX_FORMAT_RGBA32_FLOAT, both, p.sum_sky) ||
+        !path_texture(dev, "lw path fog sum", in.width, in.height, TEX_FORMAT_RGBA32_FLOAT, both, p.sum_fog))
+        return false;
+    const float zero[4] = {};
+    for (ITexture* t : { p.sum.RawPtr(), p.sum_sky.RawPtr(), p.sum_fog.RawPtr() })
+    {
+        ITextureView* rtv = t->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+        ctx->SetRenderTargets(1, &rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        ctx->ClearRenderTarget(rtv, zero, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    }
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    const float dark[4] = { in.haze[0], in.haze[1], in.haze[2], 1.f };
+    const float lit = 1.f;
+    const bool cloudy = in.clouds && in.cloud_size > 0.f;
+    if (!path_copy(dev, ctx, "lw path exposure", in.exposure, p.exposure) ||
+        !(in.env ? path_copy(dev, ctx, "lw path sky cube", in.env, p.env) :
+                   path_dot(dev, "lw path no sky", RESOURCE_DIM_TEX_CUBE, TEX_FORMAT_RGBA32_FLOAT, dark, sizeof(dark), p.env)) ||
+        !(cloudy ? path_copy(dev, ctx, "lw path clouds", in.clouds, p.clouds) :
+                   path_dot(dev, "lw path no clouds", RESOURCE_DIM_TEX_2D, TEX_FORMAT_R32_FLOAT, &lit, sizeof(lit), p.clouds)))
+    {
+        path_done(ctx);
+        return false;
+    }
+    p.sky = in.sky;
+    const auto lin = [](float v) { return std::pow((std::max)(v, 0.f), 2.2f); };
+    const float sun[3] = { lin(in.sun[0]) * in.sun_power, lin(in.sun[1]) * in.sun_power, lin(in.sun[2]) * in.sun_power };
+    const float brightest = (std::max)({ sun[0], sun[1], sun[2], 0.05f });
+    const float dome = in.env ? 1.f : 0.f;
+    const float c[60] = {
+        in.cam[0], in.cam[1], in.cam[2], in.tmin,                                                         // g_cam
+        in.right[0], in.right[1], in.right[2], 6000.f,                                                    // g_right
+        in.up[0], in.up[1], in.up[2], in.spot,                                                            // g_up
+        in.fwd[0], in.fwd[1], in.fwd[2], in.spread,                                                       // g_fwd
+        in.proj[0], in.proj[1], float((std::max)(in.bounces, 0)), in.limit * brightest,                   // g_proj
+        in.to_sun[0], in.to_sun[1], in.to_sun[2], in.lamp_power > 0.f ? float(g_rt.lamp_count) : 0.f,     // g_sun
+        sun[0], sun[1], sun[2], in.lamp_power,                                                            // g_light
+        in.env ? in.dome[0] : 1.f, in.env ? in.dome[1] : 1.f, in.env ? in.dome[2] : 1.f, in.sky_power,    // g_dome
+        in.tint[0], in.tint[1], in.tint[2], in.tint[3],                                                   // g_tint
+        in.grade[0], in.grade[1], in.grade[2], in.grade[3],                                               // g_grade
+        in.cloud_at[0], in.cloud_at[1], cloudy ? 1.f / in.cloud_size : 0.f, cloudy ? 1.f : 0.f,           // g_cloud
+        in.fog[0], in.fog[1], in.fog[2], in.fog[3],                                                       // g_fog
+        in.fog2[0], in.fog2[1], in.fog_far[0], in.fog_far[1],                                             // g_far
+        in.haze[0], in.haze[1], in.haze[2], in.haze[3] * dome,                                            // g_haze
+        g_rt.blend, g_rt.relief, in.sharp ? 1.f : 0.f, 0.f,                                               // g_blend
+    };
+    std::memcpy(p.c, c, sizeof(c));
+    p.tone[0] = in.tone[0];
+    p.tone[1] = in.tone[1];
+    p.width = in.width;
+    p.height = in.height;
+    p.scale = (std::max)(in.scale, 1u);
+    p.band = p.passes = 0;
+    // цена полос - с прошлого раза, но не ниже средней: там, где было небо, теперь может быть лес
+    const std::size_t bands = (p.height + kPathRows - 1) / kPathRows;
+    if (p.cost.size() != bands || p.cost_width != p.width)
+    {
+        p.cost.assign(bands, 0.0);
+        p.cost_width = p.width;
+        for (auto& a : p.asked)
+            a.second = 0; // замеры прежнего размера - мимо
+    }
+    double all = 0.0;
+    for (double v : p.cost)
+        all += v;
+    for (double& v : p.cost)
+        v = (std::max)(v, all / double(bands));
+    p.seconds = 0.0;
+    p.since = std::chrono::steady_clock::now();
+    p.going = true;
+    path_done(ctx);
+    return true;
+}
+
+unsigned lw_rt_path_trace(ITexture* fog, float budget_ms, unsigned samples)
+{
+    RtState::Path& p = g_rt.path;
+    IDeviceContext* ctx = diligent_context();
+    if (!ctx || !p.going || !p.ok)
+        return 0;
+    p.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - p.since).count();
+    if (p.passes >= samples || !bind_scene(p.trace_srb, SHADER_TYPE_COMPUTE))
+        return p.passes;
+    const auto put = [&p](const char* name, IDeviceObject* object) { bind(p.trace_srb, SHADER_TYPE_COMPUTE, name, object); };
+    put("LwPath", p.cb);
+    put("g_lamps", g_rt.lamps->GetDefaultView(BUFFER_VIEW_SHADER_RESOURCE));
+    put("g_env", path_srv(p.env));
+    put("g_clouds", path_srv(p.clouds));
+    put("g_sky", path_srv(p.sky));
+    put("g_exposure", path_srv(p.exposure));
+    put("g_volume", path_srv(fog ? fog : p.no_fog.RawPtr()));
+    put("g_sum", p.sum->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
+    put("g_sum_sky", p.sum_sky->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
+    put("g_sum_fog", p.sum_fog->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
+    // Сколько полос на этот кадр - по цене каждой: полоса неба в сотню раз дешевле полосы леса, а работа видеокарты дольше
+    // двух секунд для Windows - зависание. О которой ещё не известно, та стоит восьмую часть отпущенного.
+    const unsigned bands = static_cast<unsigned>(p.cost.size()), first = p.band;
+    const std::uint64_t left = std::uint64_t(samples - p.passes) * bands - first;
+    double most = double(budget_ms) / 8.0, sum = 0.0;
+    for (double v : p.cost)
+        most = (std::max)(most, v);
+    unsigned count = 0;
+    for (; count < left && count < bands * 16u; ++count)
+    {
+        const double v = p.cost[(first + count) % bands];
+        sum += v > 0.0 ? v : most;
+        if (count && sum > double(budget_ms))
+            break;
+    }
+    invalidate_state(ctx);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    if (p.time)
+        p.time->Begin(ctx);
+    ctx->SetPipelineState(p.trace);
+    // Привязки - одни на все полосы кадра: каждая новая занимала бы в общей куче описаний место под все текстуры мира, и её
+    // не хватило бы. Меняются только постоянные - их адрес Diligent ставит перед каждым вызовом сам.
+    for (unsigned k = 0; k < count; ++k)
+    {
+        const unsigned row = p.band * kPathRows;
+        void* m = nullptr;
+        ctx->MapBuffer(p.cb, MAP_WRITE, MAP_FLAG_DISCARD, m);
+        if (!m)
+            break;
+        const Uint32 area[4] = { row, (std::min)(kPathRows, p.height - row), p.width, p.height };
+        std::memcpy(m, p.c, 60 * sizeof(float));
+        std::memcpy(static_cast<float*>(m) + 60, area, sizeof(area));
+        ctx->UnmapBuffer(p.cb, MAP_WRITE);
+        if (!k)
+            ctx->CommitShaderResources(p.trace_srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+        else if (!p.band) // новый проход читает то, что записал прошлый
+        {
+            StateTransitionDesc wait[3];
+            wait[0] = StateTransitionDesc{ p.sum.RawPtr(), RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS, STATE_TRANSITION_FLAG_NONE };
+            wait[1] = StateTransitionDesc{ p.sum_sky.RawPtr(), RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS, STATE_TRANSITION_FLAG_NONE };
+            wait[2] = StateTransitionDesc{ p.sum_fog.RawPtr(), RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS, STATE_TRANSITION_FLAG_NONE };
+            ctx->TransitionResourceStates(3, wait);
+        }
+        ctx->DispatchCompute(DispatchComputeAttribs{ (p.width + 7) / 8, (area[1] + 7) / 8, 1 });
+        if (++p.band >= bands)
+        {
+            p.band = 0;
+            ++p.passes;
+        }
+    }
+    if (p.time)
+    {
+        p.asked.push_back({ first, count });
+        double sec = 0.0;
+        if (p.time->End(ctx, sec) && !p.asked.empty()) // замер - самого давнего из ещё не прочитанных
+        {
+            const auto [from, of] = p.asked.front();
+            p.asked.pop_front();
+            if (of && sec > 0.0)
+            {
+                // измерена сумма: каждая из её полос дорожает или дешевеет во столько же раз
+                const double even = sec * 1000.0 / of;
+                double guess = 0.0;
+                for (unsigned k = 0; k < of; ++k)
+                {
+                    double& v = p.cost[(from + k) % bands];
+                    if (v <= 0.0)
+                        v = even;
+                    guess += v;
+                }
+                const double times = std::clamp(sec * 1000.0 / guess, 0.25, 4.0);
+                for (unsigned k = 0; k < (std::min)(of, bands); ++k)
+                    p.cost[(from + k) % bands] *= times;
+            }
+        }
+    }
+    p.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - p.since).count();
+    path_done(ctx);
+    return p.passes;
+}
+
+bool lw_rt_path_show(ITexture* low, ITexture* high, ITexture* exposure)
+{
+    RtState::Path& p = g_rt.path;
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    if (!dev || !ctx || !p.going || !low || !high)
+        return false;
+    if (!p.show || p.low != low->GetDesc().Format || p.high != high->GetDesc().Format)
+    {
+        p.show.Release();
+        p.show_srb.Release();
+        p.low = low->GetDesc().Format;
+        p.high = high->GetDesc().Format;
+        RefCntAutoPtr<IShader> vs, ps;
+        if (!pass_create_ray_shader(dev, SHADER_TYPE_VERTEX, "vs_lw_show", "vs_lw_show", kLwPathShow, &vs) ||
+            !pass_create_ray_shader(dev, SHADER_TYPE_PIXEL, "ps_lw_show", "ps_lw_show", kLwPathShow, &ps))
+            return false;
+        GraphicsPipelineStateCreateInfo pci;
+        pci.PSODesc.Name = "lw path show";
+        pci.PSODesc.PipelineType = PIPELINE_TYPE_GRAPHICS;
+        pci.PSODesc.ResourceLayout.DefaultVariableType = SHADER_RESOURCE_VARIABLE_TYPE_DYNAMIC;
+        pci.GraphicsPipeline.NumRenderTargets = 2;
+        pci.GraphicsPipeline.RTVFormats[0] = p.low;
+        pci.GraphicsPipeline.RTVFormats[1] = p.high;
+        pci.GraphicsPipeline.DSVFormat = TEX_FORMAT_UNKNOWN;
+        pci.GraphicsPipeline.PrimitiveTopology = PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        pci.GraphicsPipeline.RasterizerDesc.CullMode = CULL_MODE_NONE;
+        pci.GraphicsPipeline.DepthStencilDesc.DepthEnable = False;
+        pci.GraphicsPipeline.DepthStencilDesc.DepthWriteEnable = False;
+        pci.pVS = vs;
+        pci.pPS = ps;
+        dev->CreateGraphicsPipelineState(pci, &p.show);
+        if (p.show)
+            p.show->CreateShaderResourceBinding(&p.show_srb, true);
+    }
+    ITextureView* rtv[2] = { low->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET), high->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET) };
+    if (!p.show_srb || !rtv[0] || !rtv[1] || !path_show_constants(ctx, false, p.scale, 0, 0))
+        return false;
+    path_bind_sums(p.show_srb, SHADER_TYPE_PIXEL, exposure);
+    invalidate_state(ctx);
+    ctx->SetRenderTargets(2, rtv, nullptr, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->SetViewports(1, nullptr, 0, 0);
+    ctx->SetPipelineState(p.show);
+    ctx->CommitShaderResources(p.show_srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    DrawAttribs da;
+    da.NumVertices = 3;
+    ctx->Draw(da);
+    ctx->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+    path_done(ctx);
+    return true;
+}
+
+bool lw_rt_path_read(bool linear, ITexture* exposure, LwRtPathImage& out)
+{
+    RtState::Path& p = g_rt.path;
+    IRenderDevice* dev = diligent_device();
+    IDeviceContext* ctx = diligent_context();
+    if (!dev || !ctx || !p.going || !p.file_srb)
+        return false;
+    RefCntAutoPtr<ITexture> picture, near_cpu;
+    if (!path_texture(dev, "lw path picture", p.width, p.height, TEX_FORMAT_RGBA16_FLOAT, BIND_UNORDERED_ACCESS | BIND_SHADER_RESOURCE, picture))
+        return false;
+    TextureDesc d;
+    d.Name = "lw path picture for reading";
+    d.Type = RESOURCE_DIM_TEX_2D;
+    d.Width = p.width;
+    d.Height = p.height;
+    d.Format = TEX_FORMAT_RGBA16_FLOAT;
+    d.Usage = USAGE_STAGING;
+    d.CPUAccessFlags = CPU_ACCESS_READ;
+    dev->CreateTexture(d, nullptr, &near_cpu);
+    if (!near_cpu || !path_show_constants(ctx, linear, 1, p.width, p.height))
+        return false;
+    path_bind_sums(p.file_srb, SHADER_TYPE_COMPUTE, exposure);
+    bind(p.file_srb, SHADER_TYPE_COMPUTE, "g_file", picture->GetDefaultView(TEXTURE_VIEW_UNORDERED_ACCESS));
+    invalidate_state(ctx);
+    ctx->SetPipelineState(p.file);
+    ctx->CommitShaderResources(p.file_srb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    ctx->DispatchCompute(DispatchComputeAttribs{ (p.width + 7) / 8, (p.height + 7) / 8, 1 });
+    ctx->CopyTexture(CopyTextureAttribs{ picture, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, near_cpu, RESOURCE_STATE_TRANSITION_MODE_TRANSITION });
+    ctx->WaitForIdle();
+    MappedTextureSubresource m;
+    ctx->MapTextureSubresource(near_cpu, 0, 0, MAP_READ, MAP_FLAG_DO_NOT_WAIT, nullptr, m);
+    const bool got = m.pData != nullptr;
+    if (got)
+    {
+        out.width = p.width;
+        out.height = p.height;
+        out.half.resize(std::size_t(p.width) * p.height * 4);
+        for (unsigned y = 0; y < p.height; ++y)
+            std::memcpy(out.half.data() + std::size_t(y) * p.width * 4, static_cast<const char*>(m.pData) + std::size_t(y) * m.Stride, std::size_t(p.width) * 8);
+        ctx->UnmapTextureSubresource(near_cpu, 0, 0);
+    }
+    else
+        Msg("! [LW] path: the picture was not read back");
+    path_done(ctx);
+    return got;
+}
+
+LwRtPathState lw_rt_path_state()
+{
+    const RtState::Path& p = g_rt.path;
+    LwRtPathState s;
+    if (!p.going)
+        return s;
+    s.samples = p.passes;
+    s.width = p.width;
+    s.height = p.height;
+    s.seconds = p.seconds;
+    for (double v : p.cost)
+        s.gpu_ms += v;
+    s.lamps = g_rt.lamp_count;
+    return s;
+}
+
+void lw_rt_path_drop()
+{
+    RtState::Path& p = g_rt.path;
+    p.going = false;
+    p.sum.Release();
+    p.sum_sky.Release();
+    p.sum_fog.Release();
+    p.env.Release();
+    p.clouds.Release();
+    p.exposure.Release();
+    p.sky.Release();
 }
 } // namespace xray::render::dg
