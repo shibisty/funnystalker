@@ -484,14 +484,72 @@ TEST_CASE("library texture: layers of arrays are handed out by format and size, 
     const lib::TextureImage d = image(lib::TEX_BC3, 128);
     CHECK_FALSE(arrays.place(20, d, array, layer, created));
     CHECK(arrays.place(21, b, array, layer, created));
-    // большой слой: массив не больше chunk, но не меньше 8 слоёв
+    // большой слой: массив не больше chunk (mm24: и меньше 8 слоёв)
     lib::TextureArrays big;
     big.chunk = 4 * d.bytes();
     for (int t = 0; t < 9; ++t)
         REQUIRE(big.place(t, d, array, layer, created));
-    CHECK(big.arrays().size() == 2);
-    CHECK(big.arrays()[1].layers == 8);
+    CHECK(big.arrays().size() == 3);
+    CHECK(big.arrays()[1].layers == 4);
     big.clear();
     CHECK(big.bytes() == 0);
     CHECK(big.textures() == 0);
+}
+
+TEST_CASE("library texture: a layer changes its size, empty arrays give their memory to others (mm24)")
+{
+    const auto image = [](std::uint32_t side)
+    {
+        lib::TextureImage im;
+        im.format = lib::TEX_BC7;
+        im.width = im.height = side;
+        for (std::uint32_t s = side; s >= 4; s /= 2)
+            im.mips.emplace_back(lib::bc_bytes(lib::TEX_BC7, s, s), std::uint8_t(0));
+        return im;
+    };
+    const lib::TextureImage small = image(64), big = image(256);
+    lib::TextureArrays arrays;
+    arrays.least = 64 * small.bytes();
+    arrays.chunk = 4 * big.bytes();
+    arrays.budget = 64 * small.bytes() + 4 * big.bytes();
+    int array = -1, layer = -1;
+    bool created = false;
+    REQUIRE(arrays.place(1, small, array, layer, created));
+    CHECK(arrays.arrays()[0].layers == 64); // мелкие - помногу сразу
+    // та же текстура крупнее: новое место, прежнее свободно
+    REQUIRE(arrays.place(1, big, array, layer, created, 0, 0, true));
+    CHECK(created);
+    CHECK(array == 1);
+    CHECK(arrays.textures() == 1);
+    CHECK(arrays.arrays()[0].used == 0);
+    for (int t = 2; t < 5; ++t)
+        REQUIRE(arrays.place(t, big, array, layer, created));
+    CHECK(arrays.take_dropped().empty());
+    // массив полон, бюджет выбран: пустой массив мелких уходит, но его памяти мало на четыре слоя - берётся сколько есть
+    arrays.budget += big.bytes() - small.bytes();
+    REQUIRE(arrays.place(5, big, array, layer, created));
+    CHECK(array == 0); // номер ушедшего занят снова - отпускать его рендеру не надо
+    CHECK(arrays.take_dropped().empty());
+    CHECK(arrays.arrays()[0].layers >= 1);
+    CHECK(arrays.bytes() <= arrays.budget);
+    while (arrays.place(static_cast<int>(arrays.textures()) + 1, big, array, layer, created)) {}
+    const int count = static_cast<int>(arrays.textures());
+    CHECK(count >= 5);
+    // не нашлось места - прежняя остаётся
+    const lib::TextureImage huge = image(1024);
+    CHECK_FALSE(arrays.place(1, huge, array, layer, created, 0, 0, true));
+    CHECK(static_cast<int>(arrays.textures()) == count);
+    // кого отпустить: никто не простаивает - некого
+    CHECK(arrays.room(big, [](int) { return std::int64_t(-1); }).empty());
+    // место того же вида - самая давняя
+    const std::vector<int> one = arrays.room(big, [](int t) { return t == 3 ? std::int64_t(9) : t == 2 ? std::int64_t(4) : std::int64_t(-1); });
+    CHECK(one == std::vector<int>{ 3 });
+    // другого вида - целый массив, в котором нужных нет
+    const std::vector<int> whole = arrays.room(small, [](int t) { return t >= 1 && t <= 4 ? std::int64_t(t) : std::int64_t(-1); });
+    CHECK(whole.size() == 4);
+    for (const int t : whole)
+        REQUIRE(arrays.release(t));
+    REQUIRE(arrays.place(100, small, array, layer, created));
+    CHECK(array == 1);
+    CHECK(arrays.bytes() <= arrays.budget);
 }

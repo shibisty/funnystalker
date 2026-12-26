@@ -31,7 +31,7 @@ using namespace Diligent;
 
 namespace
 {
-constexpr Uint32 kLwRayTextures = 192; // массивов текстур в шейдере луча (LW_TEXTURES); у мира с картами материалов (mm21) их 60-100
+constexpr Uint32 kLwRayTextures = 512; // массивов текстур в шейдере луча (LW_TEXTURES); у мира с размерами по нужде (mm24) их 150-300
 
 // ---- описания экземпляров сцены: D3D12_RAYTRACING_INSTANCE_DESC, 64 байта на расстановку
 const char* const kLwSceneSource = R"(
@@ -90,15 +90,21 @@ struct LwRow // lw::RtRow
     float relief_layer;
     int mask;
     float mask_layer;
+    int detail; // mm24: плитка основы под запечённым цветом
+    float detail_layer;
+    int shape; // рельеф самой вещи
+    float shape_layer;
 };
 struct LwMaterial // lw::MaterialRow
 {
-    float4 tile, tint, rough, metal, look;
+    float4 tile, tint, rough, metal, look, world;
 };
 #define LW_DRAWN 1u
 #define LW_TWO_SIDED 2u
 #define LW_GROUND 4u
 #define LW_BLEND 8u
+#define LW_GLASS 16u
+#define LW_CLOSED 32u
 struct LwGround // lw::RtGround
 {
     float4 uv, detail, layers, normals, world;
@@ -159,11 +165,49 @@ float4 lw_sample(int tex, float layer, float2 uv, float2 gx, float2 gy)
     return g_textures[NonUniformResourceIndex(uint(tex))].SampleGrad(g_smp, float3(uv, layer), gx, gy);
 }
 
-#ifdef LW_SHARP
+#ifdef LW_PATH // кадр лучами (cs_lw_path)
 // mm22 (LW16): вырез - по самому подробному уровню текстуры, каким бы далёким лист ни был. Кадр, что копится, сглаживает край
 // сам: сотни путей на пиксель попадают в разные места листа, и среднее - настоящая доля закрытого. Уровень размером с пиксель
 // (как у растеризатора) и тем более его прозрачность как покрытие (AA1 сборки Godot) от неё отходят - измерено в mm22.
 static bool g_sharp = false;
+
+// Числа пути: последовательность Соболя со скремблированием Оуэна (Burley, 2020). Каждая пара измерений - своя перестановка:
+// по первым 2^n путям пиксель покрыт ровно, а пары между собой не связаны.
+static uint g_pixel = 0u, g_index = 0u, g_pair = 0u;
+uint lw_mix(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+uint lw_owen(uint x, uint seed)
+{
+    x = reversebits(x) + seed;
+    x ^= x * 0x6c50b47cu;
+    x ^= x * 0xb82f1e52u;
+    x ^= x * 0xc7afe638u;
+    x ^= x * 0x8d22f6e6u;
+    return reversebits(x);
+}
+float2 lw_random()
+{
+    uint seed = lw_mix(g_pixel + 0x9e3779b9u * ++g_pair);
+    uint i = lw_owen(g_index, seed), y = 0u, k = i;
+    for (uint v = 1u << 31u; k != 0u; k >>= 1u, v ^= v >> 1u)
+        if (k & 1u)
+            y ^= v;
+    uint2 p = uint2(lw_owen(reversebits(i), lw_mix(seed ^ 0x51633e2du)), lw_owen(y, lw_mix(seed ^ 0x68bc21ebu)));
+    return float2(p >> 8u) / 16777216.0; // всегда меньше единицы
+}
+// mm23: число для одного полупрозрачного треугольника на дороге луча. У каждого своя последовательность: стёкла друг за
+// другом решают независимо, а каждое - ровно по своей доле.
+float lw_random_of(uint name)
+{
+    uint seed = lw_mix(lw_mix(name) ^ (g_pixel + 0x9e3779b9u * g_pair));
+    return float(lw_owen(reversebits(lw_owen(g_index, seed)), lw_mix(seed ^ 0x51633e2du)) >> 8u) / 16777216.0;
+}
 #endif
 // mm22 (LW16): на уменьшенных уровнях текстуры прозрачность тонкого листа - среднее с пустотой вокруг, и порог съедает его целиком:
 // дальняя трава пропадала. Прозрачность растёт с уровнем: a * (1 + уровень * LW_KEEP). То же у lw_static.ps и lw_shadow.ps:
@@ -189,7 +233,7 @@ bool lw_stops(LwRow r, uint prim, float2 bc, bool front, float t, float3 dir, fl
     LwVertex a, b, c;
     lw_triangle(r, prim, a, b, c);
     float4 f = lw_footprint(a.p, b.p, c.p, dir, dx, dy, t);
-#ifdef LW_SHARP
+#ifdef LW_PATH
     if (g_sharp)
         f = 0.0;
 #endif
@@ -205,7 +249,73 @@ struct LwHit
     float2 bc;
     float3x4 to_world;
     float3 dir, dx, dy; // луч в координатах сетки
+#ifdef LW_PATH
+    float3 hue; // mm23: во что окрасили свет стёкла, сквозь которые луч сюда прошёл; верно и без попадания
+    uint what;  // 0 - обычная поверхность, 1 - наклейка или грязь на стекле, 2 - луч отразился от стекла
+#endif
 };
+
+)"
+    R"(
+#ifdef LW_PATH
+// ---- mm23 (LW17a): полупрозрачное. В обычном кадре его нет вовсе, здесь луч решает его сам, пока идёт: каждая такая грань
+// либо останавливает луч (краской плаката, грязью на стекле), либо отражает его, либо пропускает - с теми же вероятностями,
+// с какими делит свет. Среднее по путям и есть смесь, а порядок граней не важен: остановит ближайшая из остановивших.
+struct LwPane
+{
+    float cover, mirror; // доли луча: остановлена непрозрачным, отражена стеклом; остаток идёт дальше
+    float3 hue;          // цвет, что остаток приобрёл
+};
+// Картинка - лист из нескольких видов (грязь по краям стекла - четыре): какой достался вещи, решает её место в мире.
+float2 lw_sheet(LwMaterial k, float3x4 to_world)
+{
+    if (k.look.z < 2.5)
+        return 0.0;
+    int3 c = int3(round(float3(to_world._14, to_world._24, to_world._34) * 16.0));
+    uint h = lw_mix(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u);
+    uint2 n = uint2(max(round(1.0 / max(abs(k.tile.xy), 0.01)), 1.0));
+    return float2(uint2(h, h >> 12u) % n) * k.tile.xy;
+}
+LwPane lw_pane(LwRow r, uint prim, float2 bc, float t, float3 dir, float3 dx, float3 dy, float3x4 to_world)
+{
+    LwPane q;
+    q.cover = q.mirror = 0.0;
+    q.hue = 1.0;
+    bool glass = (r.flags & LW_GLASS) != 0u;
+    if (r.tex < 0 && !glass)
+        return q; // свечения и прочее без картинки поверхностью не служит
+    LwMaterial k = g_materials[r.ground];
+    LwVertex a, b, c;
+    lw_triangle(r, prim, a, b, c);
+    float seen = 1.0;
+    if (r.tex >= 0 && (!glass || k.look.w > 0.0))
+    {
+        float4 f = lw_footprint(a.p, b.p, c.p, dir, dx, dy, t);
+        float2 u1 = (b.uv - a.uv) * k.tile.xy, u2 = (c.uv - a.uv) * k.tile.xy;
+        seen = lw_sample(r.tex, r.layer, a.uv * k.tile.xy + lw_sheet(k, to_world) + u1 * bc.x + u2 * bc.y, u1 * f.x + u2 * f.y, u1 * f.z + u2 * f.w).a;
+    }
+    if (!glass)
+    {
+        q.cover = seen;
+        return q;
+    }
+    q.cover = saturate(k.look.w < 0.0 ? -k.look.w : k.look.w * seen);
+    float3x3 m = (float3x3)to_world;
+    float3 n = cross(mul(m, b.p - a.p), mul(m, c.p - a.p)), d = mul(m, dir);
+    float x = 1.0 - saturate(abs(dot(n, d)) / sqrt(max(dot(n, n) * dot(d, d), 1e-30))), x2 = x * x;
+    float f1 = 0.04 + 0.96 * x2 * x2 * x; // Френель одной грани
+    q.hue = pow(max(k.tint.rgb, 0.0), 2.2);
+    if ((r.flags & LW_CLOSED) != 0u) // пластина с двумя гранями: на каждую - половина и грязи, и цвета
+    {
+        q.cover = 1.0 - sqrt(1.0 - q.cover);
+        q.hue = sqrt(q.hue);
+    }
+    else
+        f1 = 2.0 * f1 / (1.0 + f1); // одна плоскость отвечает за обе грани, со всеми отражениями между ними
+    q.mirror = (1.0 - q.cover) * f1;
+    return q;
+}
+#endif
 
 bool lw_trace(LwRay ray, uint mask, out LwHit hit)
 {
@@ -217,20 +327,52 @@ bool lw_trace(LwRay ray, uint mask, out LwHit hit)
     d.TMax = ray.tmax;
     RayQuery<RAY_FLAG_NONE> q;
     q.TraceRayInline(g_scene, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, mask, d);
+#ifdef LW_PATH
+    float4 passed[8]; // стёкла, сквозь которые луч прошёл: цвет и дальность - часть их может оказаться за попаданием
+    uint panes = 0u, what = 0u;
+#endif
     while (q.Proceed())
     {
         if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE)
             continue;
         float3x3 to_mesh = (float3x3)q.CandidateWorldToObject3x4();
+#ifdef LW_PATH
+        LwRow r = g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()];
+        if ((r.flags & LW_BLEND) != 0u)
+        {
+            float t = q.CandidateTriangleRayT();
+            LwPane a = lw_pane(r, q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), t, q.CandidateObjectRayDirection(), mul(to_mesh, ray.dx),
+                mul(to_mesh, ray.dy), q.CandidateObjectToWorld3x4());
+            float u = lw_random_of(q.CandidateInstanceIndex() * 0x9e3779b1u ^ q.CandidateGeometryIndex() << 24u ^ q.CandidatePrimitiveIndex());
+            if (u < a.cover + a.mirror)
+            {
+                what = u < a.cover ? 1u : 2u; // спрашивают только о том, что ближе уже найденного: последнее и есть ближайшее
+                q.CommitNonOpaqueTriangleHit();
+            }
+            else if ((r.flags & LW_GLASS) != 0u && panes < 8u)
+                passed[panes++] = float4(a.hue, t);
+            continue;
+        }
+#endif
         if (lw_stops(g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()], q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(),
                 q.CandidateTriangleFrontFace(), q.CandidateTriangleRayT(), q.CandidateObjectRayDirection(), mul(to_mesh, ray.dx), mul(to_mesh, ray.dy)))
             q.CommitNonOpaqueTriangleHit();
     }
-    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
+    bool found = q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+#ifdef LW_PATH
+    hit.hue = 1.0;
+    for (uint n = 0u; n < panes; ++n)
+        if (!found || passed[n].w < q.CommittedRayT())
+            hit.hue *= passed[n].rgb;
+#endif
+    if (!found)
         return false;
     float3x3 w2o = (float3x3)q.CommittedWorldToObject3x4();
     hit.t = q.CommittedRayT();
     hit.row = q.CommittedInstanceID() + q.CommittedGeometryIndex();
+#ifdef LW_PATH
+    hit.what = (g_rows[hit.row].flags & LW_BLEND) != 0u ? what : 0u;
+#endif
     hit.prim = q.CommittedPrimitiveIndex();
     hit.bc = q.CommittedTriangleBarycentrics();
     hit.to_world = q.CommittedObjectToWorld3x4();
@@ -239,6 +381,44 @@ bool lw_trace(LwRay ray, uint mask, out LwHit hit)
     hit.dy = mul(w2o, ray.dy);
     return true;
 }
+
+#ifdef LW_PATH
+// Сколько света доходит (mm23): непрозрачное его не пускает, стекло окрашивает и ослабляет, наклейки тени не дают - они лежат
+// на том, что её уже отбросило. Стороны граней, u, v, spot и cone - как у lw_blocked ниже.
+float3 lw_lit(float3 origin, float3 dir, float3 u, float3 v, float tmin, float tmax, float spot, float cone, uint mask)
+{
+    RayDesc d;
+    d.Origin = origin;
+    d.Direction = dir;
+    d.TMin = tmin;
+    d.TMax = tmax;
+    float3 lit = 1.0;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
+    q.TraceRayInline(g_scene, RAY_FLAG_NONE, mask, d);
+    while (q.Proceed())
+    {
+        if (q.CandidateType() != CANDIDATE_NON_OPAQUE_TRIANGLE)
+            continue;
+        LwRow r = g_rows[q.CandidateInstanceID() + q.CandidateGeometryIndex()];
+        if ((r.flags & (LW_BLEND | LW_GLASS)) == LW_BLEND)
+            continue;
+        float t = q.CandidateTriangleRayT();
+        float k = spot / max(t, 1e-3) + cone;
+        float3x3 to_mesh = (float3x3)q.CandidateWorldToObject3x4();
+        float3 way = q.CandidateObjectRayDirection(), du = mul(to_mesh, u) * k, dv = mul(to_mesh, v) * k;
+        if ((r.flags & LW_GLASS) != 0u)
+        {
+            LwPane a = lw_pane(r, q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), t, way, du, dv, q.CandidateObjectToWorld3x4());
+            lit *= a.hue * max(1.0 - a.cover - a.mirror, 0.0);
+            if (max(max(lit.r, lit.g), lit.b) < 0.002)
+                q.CommitNonOpaqueTriangleHit();
+        }
+        else if (lw_stops(r, q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), true, t, way, du, dv))
+            q.CommitNonOpaqueTriangleHit();
+    }
+    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.0 : lit;
+}
+#endif
 
 // Закрыт ли свет: довольно первого попадания. Свет держат обе стороны грани (стена изнутри - тоже стена), вырезанное и
 // полупрозрачное его пропускает, как и то, чего нет в маске экземпляров. u, v - поперёк луча; пятно луча на заслоне -
@@ -315,6 +495,32 @@ float4 lw_weights(float2 tc)
     return float4(w0, w1, floor(pk - w1 * 256.0), tc.y) / 255.0;
 }
 
+// mm24: то же, что lw_axis, lw_project и lw_ripple в lw_static.ps - там и пояснения.
+float lw_axis(float3 n, float u)
+{
+    float3 w = n * n;
+    w *= w;
+    w *= w;
+    w /= max(w.x + w.y + w.z, 1e-20);
+    return u < w.x ? 0.0 : (u < w.x + w.y ? 1.0 : 2.0);
+}
+float2 lw_project(float3 p, float axis)
+{
+    return axis < 0.5 ? -p.zy : (axis < 1.5 ? -p.zx : -p.xy);
+}
+float lw_ripple(LwRow r, float2 uv, float2 tile, float2 gx, float2 gy)
+{
+    float3 size, baked;
+    g_textures[NonUniformResourceIndex(uint(r.detail))].GetDimensions(size.x, size.y, size.z);
+    g_textures[NonUniformResourceIndex(uint(r.tex))].GetDimensions(baked.x, baked.y, baked.z);
+    float2 per = size.xy * tile / baked.xy, sx = gx * tile * size.xy, sy = gy * tile * size.xy;
+    float seen = min(dot(sx, sx), dot(sy, sy)), level = max(log2(max(max(per.x, per.y), 1.0)), 0.5 * log2(max(seen, 1.0)));
+    float3 at = float3(uv * tile, r.detail_layer);
+    float fine = dot(lw_sample(r.detail, r.detail_layer, at.xy, gx * tile, gy * tile).rgb, 0.3333);
+    float soft = dot(g_textures[NonUniformResourceIndex(uint(r.detail))].SampleLevel(g_smp, at, level).rgb, 0.3333);
+    return clamp((fine + 0.02) / (soft + 0.02), 0.4, 2.5);
+}
+
 // blend: x - насколько высота решает, какой слой земли виден, y - сила их нормалей; distance_to - метров до точки
 LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
 {
@@ -343,9 +549,29 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
         LwMaterial k = g_materials[r.ground];
         s.kind = r.tint > 0.5 && r.tint < 1.5 ? 3.0 : k.look.x; // вода - и там, где материал о ней не говорит
         float2 u1 = b.uv - a.uv, u2 = c.uv - a.uv;
-        float2 uv = a.uv + u1 * h.bc.x + u2 * h.bc.y, gx = u1 * f.x + u2 * f.y, gy = u1 * f.z + u2 * f.w;
+        float2 uv = a.uv + u1 * h.bc.x + u2 * h.bc.y, sheet = 0.0;
+        if (k.world.x > 0.0) // mm24: картинка лежит по месту в мире
+        {
+#ifdef LW_PATH
+            float side = lw_axis(normalize(n), lw_random_of(h.prim ^ 0x5bd1e995u));
+#else
+            float side = lw_axis(normalize(n), 0.5);
+#endif
+            uv = lw_project(s.at * k.world.x + k.world.yzw, side);
+            u1 = lw_project(mul(m, b.p - a.p) * k.world.x, side);
+            u2 = lw_project(mul(m, c.p - a.p) * k.world.x, side);
+        }
+        float2 gx = u1 * f.x + u2 * f.y, gy = u1 * f.z + u2 * f.w;
+#ifdef LW_PATH
+        sheet = lw_sheet(k, h.to_world);
+#endif
         if (r.tex >= 0)
-            s.colour = saturate(lw_sample(r.tex, r.layer, uv * k.tile.xy, gx * k.tile.xy, gy * k.tile.xy).rgb * k.tint.rgb);
+        {
+            s.colour = lw_sample(r.tex, r.layer, uv * k.tile.xy + sheet, gx * k.tile.xy, gy * k.tile.xy).rgb * k.tint.rgb;
+            if (r.detail >= 0)
+                s.colour *= lw_ripple(r, uv, k.tile.zw, gx, gy);
+            s.colour = saturate(s.colour);
+        }
         // mm21: карт ещё нет - числа, при которых их нет и на вид
         float4 mk = float4(0.8, 0.0, 1.0, 1.0), nm = float4(0.0, 0.0, 1.0, 0.8);
         if (r.mask >= 0)
@@ -361,8 +587,12 @@ LwSurface lw_surface(LwHit h, float distance_to, float2 blend)
         n = normalize(n);
         float3 e1 = mul(m, b.p - a.p), e2 = mul(m, c.p - a.p), g = cross(e1, e2);
         s.normal = n;
-        if (r.relief >= 0)
-            s.normal = lw_relief(n, e1, e2, u1, u2, float3(nm.xy * k.tint.w, sqrt(saturate(1.0 - dot(nm.xy, nm.xy)))));
+        // mm24: мелкий рельеф плитки ложится на рельеф самой вещи - наклоны складываются
+        float2 sh = 0.0;
+        if (r.shape >= 0)
+            sh = (lw_sample(r.shape, r.shape_layer, uv * k.tile.xy, gx * k.tile.xy, gy * k.tile.xy).xy * 2.0 - 1.00392) * k.world.y;
+        if (r.relief >= 0 || r.shape >= 0)
+            s.normal = lw_relief(n, e1, e2, u1, u2, float3(nm.xy * k.tint.w + sh, sqrt(saturate(1.0 - dot(nm.xy, nm.xy)) * saturate(1.0 - dot(sh, sh)))));
         if (k.look.z > 0.5 && (r.flags & LW_TWO_SIDED) != 0u && dot(n, g) * dot(mul(m, h.dir), g) > 0.0) // изнанка двусторонней
             s.normal = k.look.z > 1.5 ? reflect(s.normal, normalize(g)) : -s.normal;
         return s;
@@ -643,7 +873,8 @@ struct LwLamp // lw::RtLamp
     float3 dir;
     float cone; // косинус края конуса
     float inner, shadow; // косинус, с которого конус в полную силу; закрывают ли его тени
-    float2 pad;
+    float indirect;      // mm24: помощник - только в отражённый свет
+    float pad;
 };
 StructuredBuffer<LwLamp> g_lamps;
 TextureCube<float4> g_env;       // куб неба (dg::sky_env)
@@ -655,37 +886,6 @@ SamplerState g_linear;
 RWTexture2D<float4> g_sum;       // свет поверхностей и сколько путей до них дошло
 RWTexture2D<float4> g_sum_sky;   // свет неба там, где поверхности нет; всего путей
 RWTexture2D<float4> g_sum_fog;   // туман перед поверхностями: рассеяние и пропускание
-
-// Числа пути: последовательность Соболя со скремблированием Оуэна (Burley, 2020). Каждая пара измерений - своя перестановка:
-// по первым 2^n путям пиксель покрыт ровно, а пары между собой не связаны.
-static uint g_pixel = 0u, g_index = 0u, g_pair = 0u;
-uint lw_mix(uint x)
-{
-    x ^= x >> 16u;
-    x *= 0x7feb352du;
-    x ^= x >> 15u;
-    x *= 0x846ca68bu;
-    return x ^ (x >> 16u);
-}
-uint lw_owen(uint x, uint seed)
-{
-    x = reversebits(x) + seed;
-    x ^= x * 0x6c50b47cu;
-    x ^= x * 0xb82f1e52u;
-    x ^= x * 0xc7afe638u;
-    x ^= x * 0x8d22f6e6u;
-    return reversebits(x);
-}
-float2 lw_random()
-{
-    uint seed = lw_mix(g_pixel + 0x9e3779b9u * ++g_pair);
-    uint i = lw_owen(g_index, seed), y = 0u, k = i;
-    for (uint v = 1u << 31u; k != 0u; k >>= 1u, v ^= v >> 1u)
-        if (k & 1u)
-            y ^= v;
-    uint2 p = uint2(lw_owen(reversebits(i), lw_mix(seed ^ 0x51633e2du)), lw_owen(y, lw_mix(seed ^ 0x68bc21ebu)));
-    return float2(p >> 8u) / 16777216.0; // всегда меньше единицы
-}
 
 float lw_luma(float3 c)
 {
@@ -883,7 +1083,8 @@ float lw_lamp(LwLamp q, float3 p, out float3 l, out float away)
 }
 
 // Свет источников в точке: солнце - случайная точка его диска, лампы - одна из всех, взятая по вкладу.
-float3 lw_sources(LwBody b, float3 p, float off, float spot)
+// seen: поверхность видна прямо - помощники (mm24) её не освещают.
+float3 lw_sources(LwBody b, float3 p, float off, float spot, bool seen)
 {
     float3 sum = 0.0;
     float2 xi = lw_random();
@@ -895,8 +1096,7 @@ float3 lw_sources(LwBody b, float3 p, float off, float spot)
     if (lw_luma(k) > 1e-6)
     {
         k *= lw_cloud(p);
-        if (!lw_blocked(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, g_right.w, spot, g_fwd.w * 0.25, 1u))
-            sum += k;
+        sum += k * lw_lit(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, g_right.w, spot, g_fwd.w * 0.25, 1u);
     }
     uint lamps = uint(g_sun.w + 0.5);
     float all = 0.0, taken = 0.0, u = lw_random().x;
@@ -905,7 +1105,7 @@ float3 lw_sources(LwBody b, float3 p, float off, float spot)
     {
         LwLamp q = g_lamps[n];
         float away;
-        float w = lw_lamp(q, p, l, away);
+        float w = seen && q.indirect > 0.5 ? 0.0 : lw_lamp(q, p, l, away);
         if (w <= 0.0 || (b.p_through <= 0.0 && dot(b.face, l) <= 0.0))
             continue;
         w *= lw_luma(q.colour);
@@ -929,8 +1129,9 @@ float3 lw_sources(LwBody b, float3 p, float off, float spot)
         if (lw_luma(k) > 1e-6)
         {
             lw_across(l, su, sv);
-            if (q.shadow < 0.5 || !lw_blocked(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, max(away - 0.12, 0.0), spot, 0.002, 1u))
-                sum += k;
+            if (q.shadow > 0.5)
+                k *= lw_lit(p + b.face * (dot(b.face, l) < 0.0 ? -off : off), l, su, sv, 0.0, max(away - 0.12, 0.0), spot, 0.002, 1u);
+            sum += k;
         }
     }
     return sum;
@@ -968,12 +1169,17 @@ void cs_lw_path(uint3 id : SV_DispatchThreadID)
     float3 light = 0.0, k = 1.0;
     float4 haze = float4(0.0, 0.0, 0.0, 1.0);
     float solid = 0.0; // доля этого пути, что пришлась на поверхность, а не на небо
+    float3 behind = 1.0; // mm23: цвет стёкол, сквозь которые камера видит небо
     uint most = uint(g_proj.z + 0.5);
     g_sharp = g_blend.z > 0.5;
     for (uint bounce = 0u; bounce <= most; ++bounce)
     {
         LwHit hit;
-        if (!lw_trace(ray, 1u, hit))
+        bool found = lw_trace(ray, 1u, hit);
+        k *= hit.hue;
+        if (bounce == 0u)
+            behind = hit.hue;
+        if (!found)
         {
             if (bounce > 0u)
                 light += lw_limit(k * lw_lin(lw_sky(ray.dir, g_grade.z)) * g_dome.w, false);
@@ -987,6 +1193,23 @@ void cs_lw_path(uint3 id : SV_DispatchThreadID)
             haze = lw_haze(uv, hit.t, -v, reach);
             solid = 1.0 - saturate((saturate(reach * g_far.z + g_far.w) - 0.97) / 0.03); // у края тумана поверхность уходит в небо
         }
+        if (hit.what == 2u) // отражение от стекла: доля Френеля уже в том, как часто сюда попадают
+        {
+            s.colour = 1.0;
+            s.metal = s.ao = 1.0;
+            s.kind = 0.0;
+            if (g_materials[g_rows[hit.row].ground].look.x < 4.5) // стекло, о котором таблица материалов молчит
+                s.rough = max(least, 0.1);
+        }
+        else if ((g_rows[hit.row].flags & LW_GLASS) != 0u) // грязь на стекле: матовая, и свет с той стороны проходит сквозь неё
+        {
+            if (g_rows[hit.row].tex < 0)
+                s.colour = 0.5 * g_materials[g_rows[hit.row].ground].tint.rgb;
+            s.rough = max(s.rough, 0.6);
+            s.metal = 0.0;
+            s.ao = 1.0;
+            s.kind = 1.0;
+        }
         if (s.kind > 3.5) // светится сама
         {
             light += lw_limit(k * lw_lin(s.colour), bounce == 0u);
@@ -994,7 +1217,7 @@ void cs_lw_path(uint3 id : SV_DispatchThreadID)
         }
         LwBody b = lw_body(s, v, least);
         float off = 0.0015 + 0.0002 * reach;
-        light += lw_limit(k * lw_sources(b, s.at, off, hit.t * cone), bounce == 0u);
+        light += lw_limit(k * lw_sources(b, s.at, off, hit.t * cone, bounce == 0u), bounce == 0u);
         if (bounce == most)
             break;
         float3 l, take;
@@ -1027,7 +1250,7 @@ void cs_lw_path(uint3 id : SV_DispatchThreadID)
     if (any(isnan(haze)) || any(isinf(haze)))
         haze = float4(0.0, 0.0, 0.0, 1.0);
     g_sum[px] += float4(light, 1.0) * solid;
-    g_sum_sky[px] = sky_sum + float4(sky * (1.0 - solid), 1.0);
+    g_sum_sky[px] = sky_sum + float4(sky * behind * (1.0 - solid), 1.0);
     g_sum_fog[px] += haze * solid;
 }
 )";
@@ -1838,7 +2061,7 @@ bool path_init(IRenderDevice* dev, int anisotropy)
     p.trace_srb.Release();
     p.file.Release();
     p.file_srb.Release();
-    const std::string src = "#define LW_TEXTURES " + std::to_string(kLwRayTextures) + "\n#define LW_SHARP 1\n" + kLwRayCommon + kLwRaySurface + kLwPathSource;
+    const std::string src = "#define LW_TEXTURES " + std::to_string(kLwRayTextures) + "\n#define LW_PATH 1\n" + kLwRayCommon + kLwRaySurface + kLwPathSource;
     RefCntAutoPtr<IShader> trace, file;
     if (pass_create_ray_shader(dev, SHADER_TYPE_COMPUTE, "cs_lw_path", "cs_lw_path", src.c_str(), &trace) &&
         pass_create_ray_shader(dev, SHADER_TYPE_COMPUTE, "cs_lw_show", "cs_lw_show", kLwPathShow, &file))

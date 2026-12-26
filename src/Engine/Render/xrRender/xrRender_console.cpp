@@ -1331,6 +1331,7 @@ static void lw_rt_view_action(pcstr args) { lw::command("rt_view", args); } // m
 static void lw_rt_sun_action(pcstr args) { lw::command("rt_sun", args); } // mm20
 static void lw_path_action(pcstr args) { lw::command("path", args); } // mm22
 static void lw_path_light_action(pcstr args) { lw::command("path_light", args); } // mm22
+static void lw_lamps_action(pcstr args) { lw::command("lamps", args); } // mm24
 static void lw_shot_action(pcstr args) { lw::command("shot", args); } // mm22
 
 //-----------------------------------------------------------------------
@@ -1394,6 +1395,7 @@ void xrRender_initconsole()
     CV.push_back(RenderCVar::A("lw_rt_sun", lw_rt_sun_action)); // mm20
     CV.push_back(RenderCVar::A("lw_path", lw_path_action)); // mm22
     CV.push_back(RenderCVar::A("lw_path_light", lw_path_light_action)); // mm22
+    CV.push_back(RenderCVar::A("lw_lamps", lw_lamps_action)); // mm24
     CV.push_back(RenderCVar::A("lw_shot", lw_shot_action)); // mm22
     lw_draw_connect(); // mm8 (LW3d): буферы мира библиотеки - на видеокарту (dg_library_gpu.cpp)
 

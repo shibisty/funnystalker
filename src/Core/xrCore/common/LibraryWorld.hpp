@@ -10,6 +10,7 @@
 // Пространство - X-Ray (метры, y вверх), матрицы - строками (точка * M); место расстановки считается от угла
 // ячейки (угол - в заголовке, double), поэтому float хватает при любом размере мира.
 // Здесь только разбор из памяти: откуда взять байты (россыпь, архив) - LibraryArchive.hpp. Стандартная библиотека.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -125,7 +126,50 @@ struct CellLight
     float color[3] = { 1, 1, 1 };
     float intensity = 0, range = 0, cone[2] = {};
     bool shadows = false;
+    float temperature = 0; // mm24: цветовая температура, К; 0 - не сказана
+    bool indirect = false; // помощник: светит только в отражённый свет
+    std::string of;        // светильник, к которому лампа относится: BP_L_ind_lamp_02
 };
+
+constexpr double lamp_warm = 2700.0; // нить накала: такими делаются белые лампы светильников (lw_lamps)
+
+// Линейный цвет температуры, яркость 1 - как у Unreal (FLinearColor::MakeFromColorTemperature); то же - lamps.kelvin
+// мувимейкера.
+inline void kelvin_colour(double t, double out[3])
+{
+    t = (std::min)((std::max)(t, 1000.0), 15000.0);
+    const double u = (0.860117757 + 1.54118254e-4 * t + 1.28641212e-7 * t * t) / (1 + 8.42420235e-4 * t + 7.08145163e-7 * t * t);
+    const double v = (0.317398726 + 4.22806245e-5 * t + 4.20481691e-8 * t * t) / (1 - 2.89741816e-5 * t + 1.61456053e-7 * t * t);
+    const double x = 3 * u / (2 * u - 8 * v + 4), y = 2 * v / (2 * u - 8 * v + 4), a = x / y, c = (1 - x - y) / y;
+    out[0] = (std::max)(3.2404542 * a - 1.5371385 - 0.4985314 * c, 0.0);
+    out[1] = (std::max)(-0.9692660 * a + 1.8760108 + 0.0415560 * c, 0.0);
+    out[2] = (std::max)(0.0556434 * a - 0.2040259 + 1.0572252 * c, 0.0);
+}
+
+// Линейный цвет лампы без её силы: свой цвет на цвет температуры. warm: белая лампа светильника светит как нить накала
+// такой температуры - так светят лампы первых игр; 0 - как в самой игре. Холодные нарочно (от 6600 К) и цветные не
+// трогаются.
+inline void lamp_colour(const CellLight& l, double warm, double out[3])
+{
+    double tint[3], most = 0.0, least = 1.0;
+    for (int k = 0; k < 3; ++k)
+    {
+        tint[k] = (std::min)((std::max)(static_cast<double>(l.color[k]), 0.0), 1.0);
+        most = (std::max)(most, tint[k]);
+        least = (std::min)(least, tint[k]);
+    }
+    std::string name = l.of;
+    for (char& c : name)
+        c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    const bool white = most > 0.0 && most - least <= 0.12 * most && (l.temperature <= 0.f || (l.temperature >= 4500.f && l.temperature <= 6600.f));
+    if (warm > 0.0 && white && name.find("lamp") != std::string::npos)
+        return kelvin_colour(warm, out);
+    out[0] = out[1] = out[2] = 1.0;
+    if (l.temperature > 0.f)
+        kelvin_colour(l.temperature, out);
+    for (int k = 0; k < 3; ++k)
+        out[k] *= std::pow(tint[k], 2.2);
+}
 
 struct Cell
 {
@@ -191,6 +235,9 @@ inline bool read_cell(const std::uint8_t* data, std::size_t n, Cell& out)
         cl.cone[0] = float(l["cone"][std::size_t(0)].num());
         cl.cone[1] = float(l["cone"][std::size_t(1)].num());
         cl.shadows = l["shadows"].flag();
+        cl.temperature = float(l["temperature"].num());
+        cl.indirect = l["indirect"].flag();
+        cl.of = l["of"].str();
         out.lights.push_back(std::move(cl));
     }
     const std::size_t count = std::size_t(h["instances"].integer());

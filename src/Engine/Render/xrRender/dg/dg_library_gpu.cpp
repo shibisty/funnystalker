@@ -247,7 +247,10 @@ int lw_gpu_blas_build(unsigned long long id, unsigned v0, unsigned nv, const uns
         t.pIndexBuffer = ib;
         t.IndexOffset = Uint64(first) * kLwStride[1];
         t.IndexType = VT_UINT32;
-        t.Flags = parts[k * 3 + 2] ? RAYTRACING_GEOMETRY_FLAG_OPAQUE : RAYTRACING_GEOMETRY_FLAG_NONE;
+        // mm23: 2 - стекло и наклейки: о каждом треугольнике луч спрашивают один раз, иначе свет прошёл бы его дважды
+        t.Flags = parts[k * 3 + 2] == 1u ? RAYTRACING_GEOMETRY_FLAG_OPAQUE :
+            parts[k * 3 + 2] == 2u       ? RAYTRACING_GEOMETRY_FLAG_NO_DUPLICATE_ANY_HIT_INVOCATION :
+                                           RAYTRACING_GEOMETRY_FLAG_NONE;
     }
     BottomLevelASDesc bd;
     bd.Name = "lw blas";
@@ -444,6 +447,24 @@ void lw_gpu_tex_write(int array, unsigned layer, unsigned mip, unsigned width, u
     state_foreign();
     g_lw_tex_dirty[static_cast<std::size_t>(array)] = true;
     g_lw_dirty = true;
+}
+
+void lw_gpu_tex_drop(int array) // mm24
+{
+    if (array < 0 || static_cast<std::size_t>(array) >= g_lw_tex.size() || !g_lw_tex[static_cast<std::size_t>(array)])
+        return;
+    LwOldTexture old;
+    old.texture = g_lw_tex[static_cast<std::size_t>(array)];
+    old.frames = kLwOldFrames;
+    g_lw_old_tex.push_back(old);
+    g_lw_tex[static_cast<std::size_t>(array)].Release();
+    g_lw_tex_dirty[static_cast<std::size_t>(array)] = false;
+}
+
+unsigned long long lw_gpu_memory() // mm24
+{
+    IRenderDevice* dev = diligent_device();
+    return dev ? static_cast<unsigned long long>(dev->GetAdapterInfo().Memory.LocalMemory) : 0ull;
 }
 
 Diligent::ITextureView* lw_gpu_texture(int array, bool& real)

@@ -17,6 +17,8 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -85,7 +87,12 @@ struct CountingSink : lib::OwnerSink
             return false;
         bool created = false;
         const bool detail = texture >= lib::ground_detail_base; // mm13: текстуры слоёв земли - в свой массив
-        if (!arrays.place(texture, image, array, layer, created, detail ? lib::ground_detail_group : 0, detail ? lib::ground_detail_layers : 0))
+        const bool placed = arrays.place(texture, image, array, layer, created, detail ? lib::ground_detail_group : 0,
+            detail ? lib::ground_detail_layers : 0, !detail);
+        for (const int gone : arrays.take_dropped()) // mm24: опустевшие массивы уступили память
+            if (gpu->tex_drop)
+                gpu->tex_drop(gone);
+        if (!placed)
         {
             ++tex_refused; // бюджет видеопамяти исчерпан
             return false;
@@ -108,6 +115,28 @@ struct CountingSink : lib::OwnerSink
     void drop_texture(int texture) override
     {
         arrays.release(texture);
+        ++tex_put; // mm24: слой может достаться другой - сцене лучей собраться заново
+    }
+
+    // mm24: место под новую картинку и сколько его всего у текстур мира: слои земли и её карта цвета - вне счёта, и немного
+    // остаётся на неполные массивы
+    std::vector<int> room_for(const lib::TextureImage& image, const std::function<std::int64_t(int)>& idle) override
+    {
+        return tex_failed ? std::vector<int>() : arrays.room(image, idle);
+    }
+
+    std::uint64_t texture_budget() const override
+    {
+        std::uint64_t ground = 0;
+        for (const lib::TextureArrays::Array& a : arrays.arrays())
+        {
+            if (a.group)
+                ground += a.layers * a.layer_bytes;
+            else
+                for (const int t : a.owner)
+                    ground += t >= lib::ground_texture_base ? a.layer_bytes : 0u;
+        }
+        return (std::max)((arrays.budget - (std::min)(arrays.budget, ground)) * 4 / 5, std::uint64_t(16) << 20);
     }
 
     // mm16: сетки, лежащие в буферах (уровни моделей, плитки земли), - что нужно структурам ускорения лучей. Счёт
@@ -215,8 +244,9 @@ struct State
     double since_open_ms = 0.0;
     std::chrono::steady_clock::time_point opened;
     // mm9: текстуры и приём
-    std::uint32_t tex_side = 512;       // наибольшая сторона текстуры (0 - без текстур)
-    std::uint64_t tex_budget_mb = 1024; // сколько видеопамяти можно занять массивами текстур
+    std::uint32_t tex_side = 4096;      // наибольшая сторона текстуры (0 - без текстур); mm24: сколько взять - по нужде
+    std::uint64_t tex_budget_mb = 0;    // сколько видеопамяти можно занять массивами текстур; 0 - четверть памяти видеокарты
+    double tex_texels = 2.0;            // mm24: точек картинки на пиксель у только что прочитанной; 0 - все одной стороны
     double accept_ms = 2.0;             // доля кадра на приём
     // mm8: рисование
     bool draw = true;
@@ -283,6 +313,7 @@ struct State
     // mm22: кадр лучами
     bool path = false; // показывать его вместо обычного
     RtPath path_as;    // настройки
+    double lamp_warm = lib::lamp_warm; // mm24: температура белых ламп; 0 - как в игре
     unsigned shot = 0, shots = 0; // заказанный снимок (0 - нет) и сколько их было
     unsigned shot_samples = 256, shot_scale = 1;
     std::string shot_file;
@@ -418,11 +449,14 @@ void lamps_of(State& s, std::vector<RtLamp>& out)
     for (const lib::CellLight* l : s.world.owner().stream().lights_near(s.view.cam, (std::min)(s.view.range, 300.0), rt_lamps_most))
     {
         RtLamp q;
+        double colour[3];
+        lib::lamp_colour(*l, s.lamp_warm, colour);
         for (int a = 0; a < 3; ++a)
         {
             q.at[a] = static_cast<float>(l->pos[a] - s.anchor[a]);
-            q.colour[a] = l->color[a] * l->intensity;
+            q.colour[a] = static_cast<float>(colour[a]) * l->intensity;
         }
+        q.indirect = l->indirect ? 1.f : 0.f;
         const double length = std::sqrt(l->dir[0] * l->dir[0] + l->dir[1] * l->dir[1] + l->dir[2] * l->dir[2]);
         for (int a = 0; a < 3 && length > 1e-6; ++a)
             q.dir[a] = static_cast<float>(l->dir[a] / length);
@@ -501,7 +535,7 @@ void rt_step(State& s)
             g.traced.push_back(p); // mm19: по этому порядку луч называет часть (GeometryIndex)
             s.rt_parts.push_back(g.i0 + part.first);
             s.rt_parts.push_back(part.count - part.count % 3);
-            s.rt_parts.push_back(part.kind == 0 ? 1u : 0u); // вырезанное и полупрозрачное луч проверяет сам
+            s.rt_parts.push_back(part.kind == 0 ? 1u : part.kind == 2 ? 2u : 0u); // вырезанное и полупрозрачное луч проверяет сам
         }
         std::uint64_t bytes[2] = { 0, 0 };
         const int done = s.rt_parts.empty() ? 0 : k.gpu->blas_build(id, g.v0, g.nv, s.rt_parts.data(), static_cast<std::uint32_t>(s.rt_parts.size() / 3), bytes);
@@ -664,13 +698,26 @@ void scene_step(State& s)
             row->normal_layer = r.normal[1];
             row->mask_array = static_cast<int>(r.mask[0]);
             row->mask_layer = r.mask[1];
+            row->detail_array = static_cast<int>(r.detail[0]); // mm24
+            row->detail_layer = r.detail[1];
+            row->shape_array = static_cast<int>(r.shape[0]);
+            row->shape_layer = r.shape[1];
             row->ground = static_cast<std::uint32_t>(r.material); // у земли ниже - её запись
             row->flags = (run.pass != lib::PASS_SOLID || s.cull == 2) ? static_cast<std::uint32_t>(RT_ROW_TWO_SIDED) : 0u;
             // что из этого видно в G-буфере - то же правило, что у items_of
             const bool blend = run.pass == lib::PASS_BLEND && static_cast<int>(r.tint) != lib::TINT_WATER;
-            if (blend)
-                row->flags |= RT_ROW_BLEND;
-            else if (!(r.alpha > 0.f && run.texture_array < 0))
+            // mm23: стекло; осколки обычный кадр рисует непрозрачными (settle_shards), а луч - стеклом
+            const std::size_t look = static_cast<std::size_t>(row->ground);
+            const bool glass = (blend && static_cast<int>(r.tint) == lib::TINT_GLASS) ||
+                (look < s.materials->size() && static_cast<int>((*s.materials)[look].v[16]) == lib::SHADE_GLASS);
+            if (blend || glass)
+            {
+                row->flags |= RT_ROW_BLEND | (glass ? RT_ROW_GLASS : 0);
+                const CountingSink::Geometry& mesh = *meshes[at->second];
+                if (mesh.parts[mesh.traced[static_cast<std::size_t>(row - &c.raw[group.row])]].closed)
+                    row->flags |= RT_ROW_CLOSED;
+            }
+            if (!blend && !(r.alpha > 0.f && run.texture_array < 0))
                 row->flags |= RT_ROW_DRAWN;
             if (n >= ground_first && n - ground_first < c.ground.size() && c.ground[n - ground_first].command == n)
             {
@@ -713,7 +760,7 @@ void scene_step(State& s)
         for (std::uint32_t p = 0; p < parts; ++p)
         {
             const bool drawn = (rows[p].flags & RT_ROW_DRAWN) != 0;
-            const bool solid = drawn && !(rows[p].alpha > 0.f);
+            const bool solid = drawn && !(rows[p].alpha > 0.f) && !(rows[p].flags & RT_ROW_BLEND);
             plain = plain && solid;
             ask = ask || (!solid && mesh.parts[mesh.traced[p]].kind == 0); // в структуре часть помечена непрозрачной
             if (rows[p].flags)
@@ -879,6 +926,20 @@ void stat_line(State& s, const char* why)
         static_cast<unsigned long long>(s.sink.arrays.budget >> 20), static_cast<unsigned long long>(s.sink.tex_put),
         static_cast<double>(s.sink.tex_bytes) / 1048576.0, static_cast<unsigned long long>(s.sink.tex_refused),
         s.sink.tex_failed ? "; ARRAY NOT MADE - textures are off" : "", textured, s.items.size(), s.options.accept_ms);
+    if (s.world.is_open() && s.options.limits.texture_texels > 0.0 && s.options.limits.texture_side) // mm24
+    {
+        const lib::Stream& stream = s.world.owner().stream();
+        std::map<std::uint32_t, unsigned> sides;
+        for (std::size_t t = 0; t < stream.textures(); ++t)
+            if (stream.texture_state(static_cast<int>(t)) == 1)
+                ++sides[stream.texture_side(static_cast<int>(t))];
+        std::string list;
+        for (const auto& side : sides)
+            list += (list.empty() ? "" : ", ") + std::to_string(side.first) + " x" + std::to_string(side.second);
+        say("* [LW] %s: textures by need: those in sight ask for %.1f MB, needs cut to %.2f to fit %.1f MB; sides: %s", why,
+            static_cast<double>(stream.texture_wish()) / 1048576.0, stream.texture_share(), static_cast<double>(s.sink.texture_budget()) / 1048576.0,
+            list.c_str());
+    }
     // mm21: материалы
     std::size_t reliefs = 0, masks = 0;
     for (const DrawItem& it : s.items)
@@ -970,6 +1031,10 @@ void items_of(const std::vector<lib::DrawCommand>& commands, const std::vector<l
             it.normal_layer = r.normal[1];
             it.mask_array = static_cast<int>(r.mask[0]);
             it.mask_layer = r.mask[1];
+            it.detail_array = static_cast<int>(r.detail[0]); // mm24
+            it.detail_layer = r.detail[1];
+            it.shape_array = static_cast<int>(r.shape[0]);
+            it.shape_layer = r.shape[1];
             it.material = static_cast<std::uint32_t>(r.material);
             if (k >= ground_first && k - ground_first < ground.size() && ground[k - ground_first].command == k)
             {
@@ -1003,22 +1068,38 @@ void sync_materials(State& s)
     if (s.materials && !s.mat_stale && s.materials->size() == table.size())
         return;
     auto fresh = std::make_shared<std::vector<MaterialRow>>(table.size());
-    static_assert(sizeof(MaterialRow) == sizeof(lib::MaterialNumbers), "the same twenty numbers");
+    static_assert(sizeof(MaterialRow) == sizeof(lib::MaterialNumbers), "the same numbers");
     for (std::size_t k = 0; k < table.size(); ++k)
     {
         const lib::MaterialNumbers& from = table[k];
         MaterialRow& to = (*fresh)[k];
         if (s.mat)
         {
-            std::memcpy(to.v, &from, sizeof(to.v));
+            std::memcpy(to.v, &from, 20 * sizeof(float));
             to.v[7] *= s.relief;
             // изнанка: 1 - нормаль наоборот; 2 - лист: отражается в его плоскости, так что нормаль травы, поднятая вверх,
             // остаётся (свет листвы - lmodel.h - ждёт нормаль со стороны глаза)
             to.v[18] = static_cast<int>(from.shade) == lib::SHADE_LEAF ? 2.f : 1.f;
-            to.v[19] = 0.f;
         }
         else
             std::memcpy(to.v, &from, 7 * sizeof(float)); // повторы и множитель цвета
+        to.v[19] = 0.f;
+        if (static_cast<int>(from.shade) == lib::SHADE_GLASS) // mm23: стекло остаётся стеклом и без карт материала
+        {
+            to.v[11] = from.rough[3];
+            to.v[16] = from.shade;
+            to.v[18] = from.scatter > 0.f ? 3.f : 1.f;
+            to.v[19] = from.opacity;
+        }
+        // mm24: картинки по месту в мире - в мире библиотеки, поэтому начало координат движка в него попадает долей повтора
+        to.v[20] = from.world > 0.f ? 1.f / from.world : 0.f;
+        for (int a = 0; a < 3; ++a)
+        {
+            const double turns = from.world > 0.f ? s.anchor[a] / static_cast<double>(from.world) : 0.0;
+            to.v[21 + a] = static_cast<float>(turns - std::floor(turns));
+        }
+        if (from.world <= 0.f)
+            to.v[21] = s.mat ? from.shape_relief * s.relief : 0.f; // сила рельефа самой вещи
     }
     s.materials = std::move(fresh);
     s.mat_stale = false;
@@ -1101,7 +1182,10 @@ void open_world(State& s, const std::vector<std::string>& w)
     if (!textures)
         s.options.limits.textures = 0; // текстуры без рендера не нужны - их файлы не читаются
     s.options.limits.texture_side = textures ? s.tex_side : 0;
-    s.sink.arrays.budget = s.tex_budget_mb << 20;
+    s.options.limits.texture_texels = s.tex_texels; // mm24
+    s.sink.arrays.least = s.tex_texels > 0.0 ? 1ull << 20 : 0;
+    const std::uint64_t memory = textures && s.sink.gpu->memory ? s.sink.gpu->memory() : 0;
+    s.sink.arrays.budget = s.tex_budget_mb ? s.tex_budget_mb << 20 : (std::min)((std::max)(memory / 4, 1024ull << 20), 8192ull << 20);
     s.options.accept_ms = s.accept_ms;
     const lib::OwnerLimits fresh;
     s.options.limits.vertices = fresh.vertices;
@@ -1159,6 +1243,7 @@ void command(const char* name, const char* args)
             for (int k = 0; k < 3; ++k)
                 s.anchor[k] = v[k];
             s.was_settled = false;
+            s.mat_stale = true; // mm24
         }
         say("* [LW] anchor: the engine's origin stands at (%.2f, %.2f, %.2f) of the library's world", s.anchor[0], s.anchor[1], s.anchor[2]);
     }
@@ -1292,6 +1377,15 @@ void command(const char* name, const char* args)
             static_cast<double>(s.path_as.sun), static_cast<double>(s.path_as.sky), static_cast<double>(s.path_as.lamps), static_cast<double>(s.path_as.limit),
             s.path_as.sharp ? "the sharpest texture" : "the pixel's size", static_cast<double>(s.path_as.spot));
     }
+    else if (what == "lamps") // mm24
+    {
+        if (one && (v[0] == 0.0 || (v[0] >= 1000.0 && v[0] <= 15000.0)))
+            s.lamp_warm = v[0];
+        if (s.lamp_warm > 0.0)
+            say("* [LW] lamps: the white ones shine at %.0f K, the rest as in the game", s.lamp_warm);
+        else
+            say("* [LW] lamps: all as in the game");
+    }
     else if (what == "shot") // mm22
     {
         double n[2] = { 0.0, 0.0 };
@@ -1358,8 +1452,14 @@ void command(const char* name, const char* args)
             s.tex_side = static_cast<std::uint32_t>(v[0]);
         if (one && w.size() >= 2 && number(w[1], v[1]) && v[1] >= 16.0 && v[1] <= 65536.0)
             s.tex_budget_mb = static_cast<std::uint64_t>(v[1]);
-        say("* [LW] tex: side %u%s, up to %llu MB of video memory (from the next lw_open)", s.tex_side, s.tex_side ? "" : " - no textures",
-            static_cast<unsigned long long>(s.tex_budget_mb));
+        else if (one && w.size() >= 2 && v[1] == 0.0) // mm24
+            s.tex_budget_mb = 0;
+        if (one && w.size() >= 3 && number(w[2], v[2]) && v[2] >= 0.0 && v[2] <= 16.0)
+            s.tex_texels = v[2];
+        char room[64];
+        std::snprintf(room, sizeof(room), s.tex_budget_mb ? "up to %llu MB" : "up to a quarter", static_cast<unsigned long long>(s.tex_budget_mb));
+        say("* [LW] tex: side %u%s, %s of video memory, %s (from the next lw_open)", s.tex_side, s.tex_side ? " at most" : " - no textures", room,
+            s.tex_texels > 0.0 ? "each as big as its distance asks for" : "all of one size");
     }
     else if (what == "accept")
     {

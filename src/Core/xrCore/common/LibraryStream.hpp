@@ -79,11 +79,13 @@ struct DrawRecord // 64 байта: запись команды для шейд�
     float normal[2] = { -1.f, 0.f }; // mm21: рельеф - массив текстур и слой; массив -1 - нет (или ещё нет)
     float mask[2] = { -1.f, 0.f };   // гладкость, металл или высота, затенение - так же
     float material = 0.f;  // строка Stream::material_table
+    float detail[2] = { -1.f, 0.f }; // mm24: плитка, чья мелкая рябь ложится на запечённый цвет, - так же
+    float shape[2] = { -1.f, 0.f };  // mm24: рельеф самой вещи (швы, вмятины, кромки): лежит, как цвет, под мелким рельефом плитки
     float pad[3] = {};
 };
 
 // mm21: числа материала, как их читает шейдер (docs/formats: materials.json; suu/core/world_stream.py: MATERIAL).
-struct MaterialNumbers // 80 байт
+struct MaterialNumbers // 96 байт
 {
     float tile[2] = { 1.f, 1.f };        // повтор картинок цвета и маски
     float tile_normal[2] = { 1.f, 1.f }; // повтор рельефа
@@ -94,7 +96,14 @@ struct MaterialNumbers // 80 байт
     float ao[2] = { 0.f, 0.f };                // затенение: доля от маска.b и от рельеф.b
     float shade = 0.f;                         // MaterialShade
     float height = 0.f;                        // 1 - маска.g - высота (для объёмного рельефа)
-    float pad[2] = { 0.f, 0.f };
+    // mm23: полупрозрачное. scatter 1 - картинка цвета это лист из нескольких видов (tile - доля листа на один вид), и какой
+    // достался вещи, решает её место. opacity - какую долю закрывает то, что на стекле (грязь, краска): больше нуля - столько
+    // от прозрачности картинки цвета, меньше нуля - ровно -opacity, картинка ни при чём.
+    float scatter = 0.f, opacity = 0.f;
+    // mm24: больше нуля - картинки лежат по месту в мире, повтор на столько метров; uv сетки и tile ни при чём
+    float world = 0.f;
+    float shape_relief = 1.f; // mm24: сила рельефа самой вещи
+    float pad[2] = {};
 };
 
 enum MaterialShade : int
@@ -103,11 +112,12 @@ enum MaterialShade : int
     SHADE_LEAF = 1, // лист: свет проходит насквозь
     SHADE_SKIN = 2,
     SHADE_WATER = 3,
-    SHADE_UNLIT = 4
+    SHADE_UNLIT = 4,
+    SHADE_GLASS = 5 // mm23: прозрачное стекло; tint - во что оно красит прошедший свет
 };
 
 #pragma pack(pop)
-static_assert(sizeof(DrawCommand) == 20 && sizeof(DrawRecord) == 64 && sizeof(MaterialNumbers) == 80, "layout");
+static_assert(sizeof(DrawCommand) == 20 && sizeof(DrawRecord) == 80 && sizeof(MaterialNumbers) == 96, "layout");
 
 struct DrawRun // команды подряд с одним проходом и одним массивом текстур
 {
@@ -126,6 +136,16 @@ inline bool has_any(const std::string& lower, std::initializer_list<const char*>
             return true;
     return false;
 }
+
+// последняя часть пути, без учёта регистра
+inline std::string lower_name(std::string_view material)
+{
+    const std::size_t slash = material.rfind('/');
+    std::string name(slash == std::string_view::npos ? material : material.substr(slash + 1));
+    for (char& c : name)
+        c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
+    return name;
+}
 } // namespace detail
 
 // mm22: порог вырезания части (0 - не вырезается). У картинки с запечённой прозрачностью (mat:) перенос кладёт порог
@@ -139,10 +159,7 @@ inline float cut_of(int kind, const std::string& texture)
 // Цвет части без текстуры по имени её материала (последняя часть пути, без учёта регистра).
 inline int tint_of(std::string_view material)
 {
-    const std::size_t slash = material.rfind('/');
-    std::string name(slash == std::string_view::npos ? material : material.substr(slash + 1));
-    for (char& c : name)
-        c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
+    const std::string name = detail::lower_name(material);
     if (detail::has_any(name, { "vfx", "bloom", "aurora", "flare", "shaft", "godray", "fake_interior", "volum", "fog" }))
         return TINT_HIDDEN;
     if (detail::has_any(name, { "water", "river", "lake", "pond", "swamp", "duckweed" }))
@@ -317,6 +334,7 @@ struct LoadedCell
     std::vector<char> g_mirror;
     // выставляет Stream::add_cell
     std::uint32_t base = 0; // где матрицы ячейки лежат в общем буфере
+    std::vector<float> places; // mm24: места расстановок от угла ячейки, по три числа (у травы их нет): кто ближе к камере
     std::vector<int> looks; // вид (модель под набором материалов) каждой записи
 
     std::size_t groups() const
@@ -460,6 +478,8 @@ struct StreamMaterial
     bool hidden = false; // слот под этим материалом не рисуется
     // mm21: картинки рельефа и маски ("" - нет) и числа
     std::string normal, mask;
+    std::string detail; // mm24: плитка основы слоистого материала; повторяется, как рельеф (tile_normal)
+    std::string shape;  // mm24: рельеф самой вещи; лежит, как цвет
     MaterialNumbers numbers;
 };
 
@@ -467,6 +487,43 @@ using StreamMaterials = std::unordered_map<std::string, StreamMaterial>;
 
 namespace detail
 {
+// mm23: стекло, о котором библиотека не говорит ничего: гладкое, чуть голубоватое, немного пыльное.
+inline void plain_glass(MaterialNumbers& m, bool picture)
+{
+    m.shade = static_cast<float>(SHADE_GLASS);
+    m.opacity = picture ? 0.7f : -0.12f;
+    if (picture)
+        return;
+    m.tint[0] = 0.97f;
+    m.tint[1] = 0.99f;
+    m.rough[3] = 0.1f;
+}
+
+// Полупрозрачное в библиотеке, перенесённой до 26.12.2026: что из него стекло, там не сказано (решает имя материала), а
+// наклейке без маски (трещина, песок, плакат) досталась гладкость стекла.
+inline void settle_blend(const std::string& name, StreamMaterial& m)
+{
+    if (m.kind != 2 || m.numbers.shade != static_cast<float>(SHADE_PLAIN))
+        return;
+    if (tint_of(name) == TINT_GLASS)
+        plain_glass(m.numbers, !m.texture.empty());
+    else if (!m.texture.empty() && m.mask.empty() && m.numbers.rough[0] == 0.f && m.numbers.rough[1] == 0.f && m.numbers.rough[2] == 0.f)
+        m.numbers.rough[3] = (std::max)(m.numbers.rough[3], 0.8f);
+}
+
+// Осколки на земле и в рамах в самой игре непрозрачны: чёрная глянцевая картинка только изображает стекло. Обычный кадр
+// такими их и рисует, а для луча это стекло (dg_library.cpp, RT_ROW_GLASS).
+inline void settle_shards(const std::string& name, StreamMaterial& m)
+{
+    if (m.kind != 0 || m.numbers.shade != static_cast<float>(SHADE_PLAIN) || !has_any(lower_name(name), { "glass_broken" }))
+        return;
+    m.numbers.shade = static_cast<float>(SHADE_GLASS);
+    m.numbers.opacity = -0.1f;
+    m.numbers.tint[0] = 0.97f;
+    m.numbers.tint[1] = 0.99f;
+    m.numbers.tint[2] = 1.f;
+}
+
 // Числа материала из записи materials.json; чего в ней нет - по умолчанию.
 inline MaterialNumbers material_numbers(const Json& v)
 {
@@ -486,8 +543,14 @@ inline MaterialNumbers material_numbers(const Json& v)
     take(v["metal"], m.metal, 2);
     take(v["ao"], m.ao, 2);
     const std::string shade = v["shade"].str();
-    m.shade = static_cast<float>(shade == "leaf" ? SHADE_LEAF : shade == "skin" ? SHADE_SKIN : shade == "water" ? SHADE_WATER : shade == "unlit" ? SHADE_UNLIT : SHADE_PLAIN);
+    m.shade = static_cast<float>(shade == "leaf" ? SHADE_LEAF : shade == "skin" ? SHADE_SKIN : shade == "water" ? SHADE_WATER : shade == "unlit" ? SHADE_UNLIT :
+            shade == "glass"                         ? SHADE_GLASS :
+                                                       SHADE_PLAIN);
     m.height = static_cast<float>(v["height"].num());
+    m.scatter = v["scatter"].num() > 0.0 ? 1.f : 0.f;
+    m.opacity = static_cast<float>(v["opacity"].num());
+    m.world = static_cast<float>((std::max)(v["world"].num(), 0.0)); // mm24
+    m.shape_relief = static_cast<float>(v["shape_relief"].num(1.0));
     return m;
 }
 } // namespace detail
@@ -514,7 +577,14 @@ inline bool read_materials(std::string_view json, StreamMaterials& out)
         m.hidden = v["hidden"].flag();
         m.normal = v["normal"].str();
         m.mask = v["mask"].str();
+        m.detail = v["detail"].str();
+        m.shape = v["shape"].str();
         m.numbers = detail::material_numbers(v);
+        if (v["opacity"].is_null()) // mm23
+        {
+            detail::settle_blend(j.keys[i], m);
+            detail::settle_shards(j.keys[i], m);
+        }
         out.emplace(j.keys[i], std::move(m));
     }
     return true;
@@ -528,17 +598,54 @@ struct MeshRequest
     double distance;
 };
 
+struct TextureRequest // номер текстуры (Stream::texture_ref), расстояние и (mm24) какой стороны она нужна; 0 - как у владельца
+{
+    int first;
+    double second;
+    std::uint32_t side;
+};
+
+// mm24: размер текстуры - по нужде. Сколько точек картинки приходится на пиксель, известно: расстояние до вещи, сколько
+// метров на ней занимает картинка (IndexRange::density, MaterialNumbers::world). Ближняя вещь получает картинку целиком,
+// дальняя - уменьшенную; подошли ближе - читается крупнее, прежняя служит, пока новая не легла.
+struct TextureSizes
+{
+    std::uint32_t most = 0;    // наибольшая сторона; 0 - размером ведает владелец, он один на все
+    std::uint32_t least = 128; // и наименьшая
+    double texels = 2.0;       // точек картинки на пиксель у только что прочитанной; читается заново, когда их меньше одной
+    std::uint64_t budget = 0;  // байт на все нужные; не помещаются - все нужды уменьшаются поровну (0 - не считать)
+};
+
 struct StreamRequests // что прочитать, ближайшее первым
 {
     std::vector<std::pair<std::string, double>> models; // модели, заголовка которых ещё нет: ключ, расстояние
     std::vector<MeshRequest> meshes;                    // уровни моделей
-    std::vector<std::pair<int, double>> textures;       // номер текстуры (Stream::texture_ref), расстояние
+    std::vector<TextureRequest> textures;
 };
 
 struct IndexRange // диапазон индексов части в уровне модели
 {
     std::uint32_t part, first, count;
+    float density = 0.f; // mm24: сколько повторов картинки на метр поверхности (part_density); 0 - неизвестно
 };
+
+// mm24: сколько единиц uv на метр поверхности: корень из отношения площадей.
+inline float part_density(const MeshVertex* vertices, const std::uint32_t* indices, std::size_t count)
+{
+    double metres = 0.0, turns = 0.0;
+    for (std::size_t k = 0; k + 3 <= count; k += 3)
+    {
+        const MeshVertex& a = vertices[indices[k]];
+        const MeshVertex& b = vertices[indices[k + 1]];
+        const MeshVertex& c = vertices[indices[k + 2]];
+        const double u[3] = { double(b.pos[0]) - a.pos[0], double(b.pos[1]) - a.pos[1], double(b.pos[2]) - a.pos[2] };
+        const double v[3] = { double(c.pos[0]) - a.pos[0], double(c.pos[1]) - a.pos[1], double(c.pos[2]) - a.pos[2] };
+        const double n[3] = { u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0] };
+        metres += std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        turns += std::fabs((double(b.uv[0]) - a.uv[0]) * (double(c.uv[1]) - a.uv[1]) - (double(b.uv[1]) - a.uv[1]) * (double(c.uv[0]) - a.uv[0]));
+    }
+    return metres > 0.0 ? static_cast<float>(std::sqrt(turns / metres)) : 0.f;
+}
 
 struct StreamStats
 {
@@ -658,6 +765,7 @@ public:
         zero.fill(0);
         m_first.resize(m_first.size() + head->parts.size(), zero);
         m_count.resize(m_count.size() + head->parts.size(), zero);
+        m_density.resize(m_density.size() + head->parts.size(), 0.f);
         m_state[mi] = 1;
         for (int l : m_looks[mi])
             rows_of(l);
@@ -677,6 +785,8 @@ public:
         {
             m_first[p0 + r.part][li] = first_index + static_cast<std::int64_t>(r.first);
             m_count[p0 + r.part][li] = static_cast<std::int64_t>(r.count);
+            if (r.density > 0.f)
+                m_density[p0 + r.part] = r.density; // mm24
         }
         m_base_vertex[mi][li] = base_vertex;
         m_loaded[mi][li] = 1;
@@ -691,19 +801,70 @@ public:
     }
 
     // Текстура лежит в массиве текстур (array < 0: её нет - рисуется заглушка).
-    void tex_loaded(int t, int array, int layer)
+    // mm24: side - какой стороны просили, full - какая у файла, bytes - сколько байт легло.
+    void tex_loaded(int t, int array, int layer, std::uint32_t side = 0, std::uint32_t full = 0, std::uint64_t bytes = 0)
     {
         const std::size_t ti = static_cast<std::size_t>(t);
         m_tstate[ti] = array >= 0 ? 1 : 2;
         m_tarray[ti] = array;
         m_tlayer[ti] = layer;
         m_tused[ti] = m_tick;
+        TextureNeed& n = m_tneed[ti];
+        n.side = full ? (std::min)(side, full) : side;
+        n.full = full;
+        const double real = static_cast<double>((std::min)(side, full));
+        if (bytes && real > 0.0)
+            n.unit = static_cast<double>(bytes) / (real * real);
     }
 
     void tex_dropped(int t)
     {
         m_tstate[static_cast<std::size_t>(t)] = 0;
         m_tarray[static_cast<std::size_t>(t)] = -1;
+        m_tneed[static_cast<std::size_t>(t)].side = 0;
+    }
+
+    // mm24: размеры текстур - по нужде (select).
+    void texture_sizes(const TextureSizes& sizes)
+    {
+        m_sizes = sizes;
+    }
+
+    const TextureSizes& texture_sizes() const
+    {
+        return m_sizes;
+    }
+
+    // Текстуре (или её новому размеру) не нашлось места: какое-то время её не просят, а те, что крупнее нужного, просят
+    // уменьшить. broken - файл не читается: прежняя остаётся навсегда.
+    void tex_refused(int t, bool broken = false)
+    {
+        m_tneed[static_cast<std::size_t>(t)].wait = broken ? (std::numeric_limits<std::int64_t>::max)() : m_tick + refused_ticks;
+        if (!broken)
+            m_tight = m_tick + 2 * refused_ticks;
+    }
+
+    // Сколько отборов текстура никому не нужна; -1 - нужна.
+    std::int64_t tex_idle(int t) const
+    {
+        const std::int64_t age = m_tick - m_tused[static_cast<std::size_t>(t)];
+        return age >= 2 ? age : -1;
+    }
+
+    // Во сколько раз нужды уменьшены, чтобы поместиться (1 - не уменьшены), и сколько байт заняли бы все нужные.
+    double texture_share() const
+    {
+        return m_share;
+    }
+
+    std::uint64_t texture_wish() const
+    {
+        return static_cast<std::uint64_t>(m_wish_bytes);
+    }
+
+    std::uint32_t texture_side(int t) const
+    {
+        return m_tneed[static_cast<std::size_t>(t)].side;
     }
 
     // ---- справки для владельца
@@ -893,6 +1054,9 @@ public:
         std::vector<Item> items;
         std::vector<double> tex_best(m_trefs.size(), inf);
         bool tex_need = false;
+        const bool sized = m_sizes.most > 0; // mm24
+        std::vector<double> close(sized ? groups : 0, -1.0);
+        m_wished.clear();
         for (std::size_t c = 0; c < m_cgroup.size(); ++c)
         {
             const std::size_t g = m_cgroup[c], r = m_crow[c];
@@ -923,6 +1087,38 @@ public:
                     tex_need = true;
                 }
             }
+            const std::size_t more[2] = { static_cast<std::size_t>(m_rdetail[r]), static_cast<std::size_t>(m_rshape[r]) }; // mm24
+            for (const std::size_t t : more)
+            {
+                m_tused[t] = m_tick;
+                if (!waits && m_tstate[t] == 0)
+                {
+                    tex_best[t] = (std::min)(tex_best[t], d[g]);
+                    tex_need = true;
+                }
+            }
+            if (sized)
+            {
+                if (close[g] < 0.0)
+                    close[g] = closest(g, cam, d[g], dc[g]);
+                const MaterialNumbers& look = m_table[static_cast<std::size_t>(m_rmat[r])];
+                const float density = m_density[static_cast<std::size_t>(m_rpart[r])];
+                // метров поверхности на картинку: у цвета и маски, у рельефа и плитки
+                const auto metres = [&](const float tile[2])
+                {
+                    if (look.world > 0.f)
+                        return static_cast<double>(look.world);
+                    const double turns = static_cast<double>((std::min)(std::fabs(tile[0]), std::fabs(tile[1])));
+                    return density > 0.f && turns > 0.0 ? static_cast<double>(m_gscale[g]) / (static_cast<double>(density) * turns) : 0.0;
+                };
+                const double pixel = (std::max)(close[g], stream_eye) * tan_pixel;
+                const double flat = metres(look.tile) / pixel, fine = metres(look.tile_normal) / pixel;
+                wish(ti, flat, close[g]);
+                wish(maps[1], flat, close[g]);
+                wish(maps[0], fine, close[g]);
+                wish(more[0], fine, close[g]);
+                wish(more[1], flat, close[g]);
+            }
             const int pass = (m_gmirror[g] && m_rpass[r] == PASS_SOLID) ? static_cast<int>(PASS_TWO_SIDED) : m_rpass[r];
             // проход и массив текстур (0 - заглушка): команды с одним ключом идут подряд
             const std::int64_t key = static_cast<std::int64_t>(pass) * 4096 + (std::max)(arr, -1) + 1;
@@ -930,10 +1126,12 @@ public:
             const std::int64_t order = (key * 4096 + (std::max)(m_tarray[maps[0]], -1) + 1) * 4096 + (std::max)(m_tarray[maps[1]], -1) + 1;
             items.push_back({ g, r, lod, count, key, order, tex, arr });
         }
-        if (tex_need)
+        if (sized)
+            size_textures(tex_best, max_requests, req.textures);
+        else if (tex_need)
             for (std::size_t i : nearest(tex_best, max_requests))
                 if (tex_best[i] < inf)
-                    req.textures.emplace_back(static_cast<int>(i), tex_best[i]);
+                    req.textures.push_back({ static_cast<int>(i), tex_best[i], 0 });
         std::stable_sort(items.begin(), items.end(),
             [](const Item& a, const Item& b)
             {
@@ -970,6 +1168,8 @@ public:
             };
             put(s.normal, m_rnormal[r]);
             put(s.mask, m_rmask[r]);
+            put(s.detail, m_rdetail[r]); // mm24
+            put(s.shape, m_rshape[r]);
             s.material = static_cast<float>(m_rmat[r]);
             m_sel.push_back(s);
         }
@@ -1026,6 +1226,8 @@ public:
             {
                 rec.normal[k] = s.normal[k];
                 rec.mask[k] = s.mask[k];
+                rec.detail[k] = s.detail[k];
+                rec.shape[k] = s.shape[k];
             }
             rec.material = s.material;
             records.push_back(rec);
@@ -1083,7 +1285,121 @@ private:
         double center[3], corner[3], bound;
         float layer, alpha, lod, tint, no_shadow;
         float normal[2], mask[2], material; // mm21
+        float detail[2], shape[2];          // mm24
     };
+
+    // mm24: что известно о нужном размере текстуры
+    struct TextureNeed
+    {
+        double wish = 0.0, near_by = 0.0; // точек по стороне, чтобы на пиксель пришлась одна; расстояние - в последнем отборе
+        std::int64_t seen = -1;           // отбор, когда считалось
+        std::uint32_t side = 0;           // какой стороны просили ту, что лежит
+        std::uint32_t full = 0;           // какая у файла (0 - ещё не известно)
+        double unit = 4.0 / 3.0;          // байт на точку, с уровнями
+        std::int64_t wait = 0;            // раньше этого отбора не просить
+    };
+
+    static constexpr std::int64_t refused_ticks = 60;
+    static constexpr double stream_eye = 0.4; // ближе этого к вещам не присматриваются, м
+
+    // Расстояние до ближайшей вещи группы: группа - это до 32 метров одинаковых вещей, и по её шару ближними выходили бы все.
+    double closest(std::size_t g, const double cam[3], double d, double dc) const
+    {
+        const float* at = m_gplace[g];
+        if (!at || m_gcount[g] < 2 || dc > 4.0 * static_cast<double>(m_gspread[g]) + 8.0)
+            return d;
+        double best = std::numeric_limits<double>::infinity();
+        for (std::int64_t i = 0; i < m_gcount[g]; ++i, at += 3)
+        {
+            const double x = m_gcorner[g][0] + static_cast<double>(at[0]) - cam[0], y = m_gcorner[g][1] + static_cast<double>(at[1]) - cam[1],
+                         z = m_gcorner[g][2] + static_cast<double>(at[2]) - cam[2];
+            best = (std::min)(best, x * x + y * y + z * z);
+        }
+        return (std::max)(std::sqrt(best) - static_cast<double>(m_radius[static_cast<std::size_t>(m_gmodel[g])] * m_gscale[g]), d);
+    }
+
+    void wish(std::size_t t, double points, double distance)
+    {
+        TextureNeed& n = m_tneed[t];
+        if (n.seen != m_tick)
+        {
+            n.seen = m_tick;
+            n.wish = 0.0;
+            n.near_by = distance;
+            m_wished.push_back(t);
+        }
+        n.wish = (std::max)(n.wish, points);
+        n.near_by = (std::min)(n.near_by, distance);
+    }
+
+    // Сторона, которой хватает на столько точек: наименьшая, удваиваясь, но не больше, чем есть в файле и чем разрешено.
+    std::uint32_t side_for(const TextureNeed& n, double points) const
+    {
+        const std::uint32_t top = n.full ? (std::min)(n.full, m_sizes.most) : m_sizes.most;
+        std::uint32_t side = (std::max)(m_sizes.least, 4u);
+        while (static_cast<double>(side) < points && side < top)
+            side *= 2;
+        return (std::min)(side, top);
+    }
+
+    // Просьбы о текстурах с размерами: сперва те, которых нет, затем те, что мелки, затем - когда места не хватает - те, что
+    // крупнее нужного.
+    void size_textures(const std::vector<double>& missing, std::size_t limit, std::vector<TextureRequest>& out)
+    {
+        m_share = 1.0;
+        for (;;)
+        {
+            double all = 0.0;
+            for (const std::size_t t : m_wished)
+            {
+                const TextureNeed& n = m_tneed[t];
+                const double side = m_tstate[t] == 2 ? 0.0 : static_cast<double>(side_for(n, n.wish * m_sizes.texels * m_share));
+                all += side * side * n.unit;
+            }
+            m_wish_bytes = all;
+            if (!m_sizes.budget || all <= static_cast<double>(m_sizes.budget) || m_share < 0.01)
+                break;
+            m_share *= 0.8;
+        }
+        const auto side_of = [&](std::size_t t) { return side_for(m_tneed[t], m_tneed[t].wish * m_sizes.texels * m_share); };
+        const auto take = [&](const std::vector<double>& value)
+        {
+            for (const std::size_t i : nearest(value, limit))
+                if (value[i] < std::numeric_limits<double>::infinity() && out.size() < limit)
+                    out.push_back({ static_cast<int>(i), value[i], side_of(i) });
+        };
+        constexpr double inf = std::numeric_limits<double>::infinity();
+        std::vector<double> list(m_trefs.size(), inf);
+        bool any = false;
+        for (const std::size_t t : m_wished)
+            if (missing[t] < inf && m_tneed[t].wait <= m_tick)
+            {
+                list[t] = missing[t];
+                any = true;
+            }
+        if (any)
+            take(list);
+        for (int turn = 0; turn < 2 && out.size() < limit; ++turn)
+        {
+            if (turn && m_tick > m_tight)
+                break;
+            list.assign(m_trefs.size(), inf);
+            any = false;
+            for (const std::size_t t : m_wished)
+            {
+                const TextureNeed& n = m_tneed[t];
+                if (m_tstate[t] != 1 || n.wait > m_tick)
+                    continue;
+                if (turn == 0 ? n.side < side_for(n, n.wish * m_share) : n.side > side_of(t))
+                {
+                    list[t] = turn == 0 ? n.near_by : -n.near_by; // уменьшать - с дальних
+                    any = true;
+                }
+            }
+            if (any)
+                take(list);
+        }
+    }
 
     // Номера по возрастанию значения, равные - по номеру; не больше limit.
     static std::vector<std::size_t> nearest(const std::vector<double>& value, std::size_t limit)
@@ -1163,6 +1479,7 @@ private:
         m_tarray.push_back(-1);
         m_tlayer.push_back(0);
         m_tused.push_back(0);
+        m_tneed.emplace_back();
         return i;
     }
 
@@ -1226,6 +1543,8 @@ private:
             m_rtint.push_back(static_cast<float>(tint));
             m_rnormal.push_back(texture(look ? look->normal : std::string()));
             m_rmask.push_back(texture(look ? look->mask : std::string()));
+            m_rdetail.push_back(texture(look ? look->detail : std::string())); // mm24
+            m_rshape.push_back(texture(look ? look->shape : std::string()));
             m_rmat.push_back(look ? numbers(mat, look->numbers) : 0);
         }
         m_lrow0[l] = static_cast<std::int64_t>(row0);
@@ -1264,6 +1583,7 @@ private:
         m_gmirror.clear();
         m_ggrass.clear();
         m_gshown.clear();
+        m_gplace.clear();
         m_gno_shadow.clear();
         m_cgroup.clear();
         m_crow.clear();
@@ -1285,6 +1605,7 @@ private:
                 m_gscale.push_back(c.g_scale[g]);
                 m_gmirror.push_back(c.g_mirror[g]);
                 m_ggrass.push_back(c.grass ? 1 : 0);
+                m_gplace.push_back(c.places.empty() ? nullptr : c.places.data() + static_cast<std::size_t>(c.g_start[g]) * 3);
                 const CellModel& e = c.entries[static_cast<std::size_t>(c.g_entry[g])];
                 m_gshown.push_back({ e.show[0], e.show[1], e.show[2], e.show[3] });
                 m_gno_shadow.push_back(e.shadow ? 0 : 1);
@@ -1317,6 +1638,7 @@ private:
     std::vector<std::array<int, stream_max_lod>> m_resolve;
     std::vector<std::int64_t> m_part0; // где части модели начинаются в m_first / m_count
     std::vector<Lods> m_first, m_count;
+    std::vector<float> m_density; // mm24: IndexRange::density
     // виды
     std::map<std::pair<std::string, std::vector<std::string>>, int> m_look_of;
     std::vector<int> m_lmodel;
@@ -1328,6 +1650,7 @@ private:
     std::vector<int> m_rtex, m_rpass;
     std::vector<float> m_ralpha, m_rtint;
     std::vector<int> m_rnormal, m_rmask, m_rmat; // mm21: текстуры рельефа и маски, строка m_table
+    std::vector<int> m_rdetail, m_rshape;        // mm24
     std::unordered_map<std::string, int> m_mat_of;
     std::vector<MaterialNumbers> m_table;
     // текстуры
@@ -1336,6 +1659,11 @@ private:
     std::vector<std::int8_t> m_tstate;
     std::vector<int> m_tarray, m_tlayer;
     std::vector<std::int64_t> m_tused;
+    std::vector<TextureNeed> m_tneed; // mm24
+    std::vector<std::size_t> m_wished; // текстуры последнего отбора
+    TextureSizes m_sizes;
+    double m_share = 1.0, m_wish_bytes = 0.0;
+    std::int64_t m_tight = -1; // до этого отбора места не хватает: крупнее нужного - уменьшать
     // группы ячеек в памяти
     std::vector<int> m_glook, m_gmodel;
     std::vector<std::int64_t> m_gbase, m_gcount;
@@ -1343,6 +1671,7 @@ private:
     std::vector<float> m_gspread, m_gscale;
     std::vector<char> m_gmirror, m_ggrass, m_gno_shadow;
     std::vector<std::array<double, 4>> m_gshown; // mm17: CellModel::show
+    std::vector<const float*> m_gplace;          // mm24: LoadedCell::places группы
     std::vector<std::size_t> m_cgroup, m_crow;
     std::vector<Selected> m_sel;
     StreamStats m_stats;

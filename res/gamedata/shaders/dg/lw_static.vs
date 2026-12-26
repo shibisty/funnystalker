@@ -25,6 +25,8 @@ struct lw_v2p
 	float2	tc			: TEXCOORD0;
 	float4	position	: TEXCOORD1;	// точка в виде, w - hemi
 	float3	N			: TEXCOORD2;	// нормаль в виде
+	float3	wp			: TEXCOORD3;	// mm24: точка и нормаль в мире движка - картинке, что лежит по месту в мире
+	float3	wn			: TEXCOORD4;
 	float4	hpos		: SV_Position;
 };
 
@@ -44,5 +46,7 @@ lw_v2p main( lw_vin I, uint iid : SV_InstanceID )
 	O.position	= float4( mul( m_V, pw ), 0.75 );
 	O.N			= mul( (float3x3)m_V, nw );
 	O.tc		= I.tc;
+	O.wp		= pw.xyz;
+	O.wn		= nw;
 	return O;
 }

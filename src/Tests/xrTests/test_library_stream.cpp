@@ -18,6 +18,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -299,6 +300,40 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     CHECK(materials.at("/m/water_x").numbers.shade == static_cast<float>(lib::SHADE_WATER));
     CHECK(materials.at("/m/red").numbers.rough[3] == 0.85f);
     CHECK(materials.at("/m/red").numbers.relief == 1.f);
+    // mm23: полупрозрачное - стекло и наклейки. Библиотека до 26.12.2026 о стекле молчит: решает имя, числа - самого
+    // простого стекла; наклейке без маски чужой гладкости не достаётся
+    {
+        lib::StreamMaterials m;
+        REQUIRE(lib::read_materials(R"({
+            "/m/MI_window": {"texture": "mat:/m/MI_window", "kind": 2, "rough": [0, 0, 0, 0.1], "tile": [0.5, 0.5], "shade": "glass", "scatter": 1.0, "opacity": 1.0},
+            "/m/MI_lamp_b": {"texture": "", "kind": 2, "rough": [0, 0, 0, 0.1], "shade": "glass", "opacity": -0.25},
+            "/m/MI_old_glass": {"texture": "", "kind": 2, "rough": [0, 0, 0, 0.1]},
+            "/m/MI_old_glass_d": {"texture": "/t/g_d", "kind": 2, "mask": "/t/g_rma", "rough": [1, 0, 0, 0]},
+            "/m/MI_crack": {"texture": "/t/crack", "kind": 2, "rough": [0, 0, 0, 0.1]},
+            "/m/MI_crack_new": {"texture": "/t/crack", "kind": 2, "rough": [0, 0, 0, 0.1], "opacity": 1.0},
+            "/m/MI_glass_block": {"texture": "", "kind": 0, "rough": [0, 0, 0, 0.8]},
+            "/m/MI_gar_glass_broken_01": {"texture": "/t/black", "kind": 0, "mask": "/t/rma", "rough": [0.05, 0, 0, 0], "tint": [0.7, 0.7, 0.7]}})", m));
+        const auto shade = [&m](const char* name) { return static_cast<int>(m.at(name).numbers.shade); };
+        CHECK(shade("/m/MI_window") == lib::SHADE_GLASS);
+        CHECK(m.at("/m/MI_window").numbers.scatter == 1.f);
+        CHECK(m.at("/m/MI_window").numbers.opacity == 1.f);
+        CHECK(m.at("/m/MI_window").numbers.tint[0] == 1.f);
+        CHECK(m.at("/m/MI_lamp_b").numbers.opacity == -0.25f);
+        CHECK(shade("/m/MI_old_glass") == lib::SHADE_GLASS);
+        CHECK(m.at("/m/MI_old_glass").numbers.opacity < 0.f); // картинки нет - доля одна на всё стекло
+        CHECK(m.at("/m/MI_old_glass").numbers.scatter == 0.f);
+        CHECK(shade("/m/MI_old_glass_d") == lib::SHADE_GLASS);
+        CHECK(m.at("/m/MI_old_glass_d").numbers.opacity > 0.f); // от прозрачности картинки
+        CHECK(shade("/m/MI_crack") == lib::SHADE_PLAIN);
+        CHECK(m.at("/m/MI_crack").numbers.rough[3] == 0.8f);
+        CHECK(m.at("/m/MI_crack_new").numbers.rough[3] == 0.1f); // новой библиотеке верят на слово
+        const lib::StreamMaterial& shard = m.at("/m/MI_gar_glass_broken_01"); // чёрная картинка, что изображает стекло
+        CHECK(static_cast<int>(shard.numbers.shade) == lib::SHADE_GLASS);
+        CHECK(shard.kind == 0); // в обычном кадре осколок остаётся непрозрачным
+        CHECK(shard.numbers.opacity == -0.1f);
+        CHECK(shard.numbers.rough[0] == 0.05f);
+        CHECK(shade("/m/MI_glass_block") == lib::SHADE_PLAIN);   // непрозрачное стекло игры так и рисуется
+    }
     lib::Stream stream(index, materials);
 
     const double cam[3] = { 20.0, 6.0, 20.0 }, origin[3] = { 0.0, 0.0, 0.0 };
@@ -395,6 +430,124 @@ TEST_CASE("library stream: nothing is drawn until it is given, then by distance 
     CHECK(stream.frame(cam, planes.data(), 5, origin, commands, records, runs).commands == 0);
     stream.want_cells(cam[0], cam[2], 150.0, want, drop);
     CHECK(want.size() == 10);
+}
+
+TEST_CASE("library stream: a texture is as big as its distance asks for (mm24)")
+{
+    World w("xr_library_stream_sizes");
+    lib::CellIndex index;
+    index.build(w.manifest());
+    const std::vector<std::uint8_t> json = w.file("worlds/zone/materials.json"), data = w.file(index.rel(0));
+    lib::StreamMaterials materials;
+    REQUIRE(lib::read_materials(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), materials));
+    CHECK(materials.at("/m/red").numbers.world == 3.5f);
+    CHECK(materials.at("/m/wood").detail == "/t/wall");
+    CHECK(materials.at("/m/wood").shape == "/t/wall_n");
+    CHECK(materials.at("/m/wood").numbers.shape_relief == 0.5f);
+    CHECK(materials.at("/m/wall").shape.empty());
+    CHECK(materials.at("/m/wall").numbers.shape_relief == 1.f);
+    CHECK(materials.at("/m/wall").numbers.world == 0.f);
+    lib::Stream stream(index, materials);
+    lib::LoadedCell cell;
+    REQUIRE(lib::load_cell(data.data(), data.size(), cell));
+    for (std::size_t k = 0; k < cell.n; ++k)
+        for (std::size_t c = 0; c < 3; ++c)
+            cell.places.push_back(cell.mats[k * 12 + c * 4 + 3]);
+    // над самой первой вещью
+    double at[3];
+    for (int k = 0; k < 3; ++k)
+        at[k] = cell.corner[k] + static_cast<double>(cell.places[static_cast<std::size_t>(k)]);
+    const std::vector<lib::CellModel> entries = cell.entries;
+    stream.add_cell(0, std::move(cell), 0);
+    for (const lib::CellModel& e : entries)
+    {
+        const std::vector<std::uint8_t> mesh = w.file(lib::mesh_path(e.key));
+        lib::MeshHead head;
+        const bool there = !mesh.empty() && lib::read_mesh_head(mesh.data(), mesh.size(), head);
+        const int m = stream.model_head(e.key, there ? &head : nullptr);
+        for (std::size_t j = 0; there && j < head.lods.size(); ++j)
+        {
+            std::vector<lib::IndexRange> ranges;
+            for (const lib::MeshRange& r : head.lods[j].ranges)
+                ranges.push_back({ r.part, r.first * 3, r.count * 3, 0.25f }); // картинка на четыре метра
+            stream.mesh_loaded(m, static_cast<int>(j), 0, 0, ranges);
+        }
+    }
+    lib::TextureSizes sizes;
+    sizes.most = 4096;
+    sizes.least = 16;
+    sizes.texels = 2.0;
+    stream.texture_sizes(sizes);
+    const auto sides = [&](double up)
+    {
+        const double cam[3] = { at[0], at[1] + up, at[2] };
+        std::map<std::string, std::uint32_t> out;
+        for (const lib::TextureRequest& t : stream.select(cam, 0.001, 1.0, 0.0).textures)
+            out[stream.texture_ref(t.first)] = t.side;
+        return out;
+    };
+    const auto lay = [&](const std::map<std::string, std::uint32_t>& want, std::uint32_t full)
+    {
+        for (const auto& [ref, side] : want)
+            for (int t = 0; t < static_cast<int>(stream.textures()); ++t)
+                if (stream.texture_ref(t) == ref)
+                    stream.tex_loaded(t, 0, t, side, full, std::uint64_t((std::min)(side, full)) * (std::min)(side, full) * 4 / 3);
+    };
+    // издалека - мелкие, рядом - крупнее; повторов на картинке больше - нужна мельче
+    const std::map<std::string, std::uint32_t> far_away = sides(400.0);
+    REQUIRE(far_away.count("/t/wall") == 1);
+    CHECK(far_away.count("/t/wall_n") == 0); // сперва цвет
+    CHECK(far_away.at("/t/wall") <= 64);
+    lay(far_away, 2048);
+    const std::map<std::string, std::uint32_t> maps = sides(400.0);
+    CHECK(maps.count("/t/wall") == 0);
+    CHECK(maps.count("/t/wall_n") == 1);
+    lay(maps, 2048);
+    CHECK(sides(400.0).empty()); // всё есть, и того размера
+    CHECK(sides(395.0).empty());
+    const std::map<std::string, std::uint32_t> close_by = sides(4.0);
+    REQUIRE(close_by.count("/t/wall") == 1);
+    CHECK(close_by.at("/t/wall") > far_away.at("/t/wall"));
+    CHECK(close_by.at("/t/wall") <= 2048); // крупнее, чем в файле, не просит
+    lay(close_by, 2048);
+    CHECK(sides(4.0).empty());
+    CHECK(sides(400.0).empty()); // места хватает - крупную держат
+    // места не нашлось: какое-то время не просит, а что крупнее нужного, просит уменьшить
+    int wall = -1;
+    for (int t = 0; t < static_cast<int>(stream.textures()); ++t)
+        wall = stream.texture_ref(t) == "/t/wall" ? t : wall;
+    REQUIRE(wall >= 0);
+    stream.tex_refused(wall);
+    const std::map<std::string, std::uint32_t> less = sides(400.0);
+    CHECK(less.count("/t/wall") == 0);
+    CHECK_FALSE(less.empty());
+    for (const auto& [ref, side] : less)
+        CHECK(side < close_by.at(ref));
+    // бюджет: нужды уменьшаются поровну, пока не поместятся
+    CHECK(stream.texture_share() == 1.0);
+    sides(4.0);
+    sizes.budget = stream.texture_wish() / 4;
+    stream.texture_sizes(sizes);
+    sides(4.0);
+    CHECK(stream.texture_share() < 1.0);
+    CHECK(stream.texture_wish() <= sizes.budget);
+    CHECK(stream.tex_idle(wall) == -1); // нужна
+}
+
+TEST_CASE("library stream: how many times a picture repeats on a metre (mm24)")
+{
+    lib::MeshVertex v[4] = {};
+    const float corner[4][2] = { { 0.f, 0.f }, { 2.f, 0.f }, { 0.f, 2.f }, { 2.f, 2.f } };
+    for (int k = 0; k < 4; ++k)
+    {
+        v[k].pos[0] = corner[k][0];
+        v[k].pos[1] = corner[k][1];
+        v[k].uv[0] = corner[k][0] * 3.f;
+        v[k].uv[1] = corner[k][1] * 3.f;
+    }
+    const std::uint32_t quad[6] = { 0, 1, 2, 2, 1, 3 };
+    CHECK(lib::part_density(v, quad, 6) == doctest::Approx(3.f));
+    CHECK(lib::part_density(v, quad, 0) == 0.f);
 }
 
 TEST_CASE("library stream: the lamps that reach the camera, the nearest first (mm22)")

@@ -74,8 +74,9 @@ last_lw_log.txt; у прогона -baseline - last_lw_baseline.txt и last_lw_b
   -noshaders    не копировать шейдеры мира в каталог игры (gamedata\\shaders\\dg)
   -noshot       без снимков кадра
   -nodraw       мир не рисовать (lw_draw 0): только поток данных, как до mm8
-  -tex N        наибольшая сторона текстур (lw_tex; 0 - без текстур; без ключа - как решит движок, 512)
-  -texmb N      сколько мегабайт видеопамяти можно занять текстурами мира (без ключа - 1024)
+  -tex N        наибольшая сторона текстур (lw_tex; 0 - без текстур; без ключа - как решит движок, 4096); сколько нужно каждой,
+                движок решает сам по расстоянию (mm24)
+  -texmb N      сколько мегабайт видеопамяти можно занять текстурами мира (без ключа - четверть видеопамяти)
   -accept MS    сколько миллисекунд кадра можно тратить на приём прочитанного (lw_accept; без ключа - 2)
 Код возврата: 0 - мир открылся и отчитался (с -baseline - движок дошёл до конца); 1 - нет; 2 - стенд не запустился."""
 import filecmp
@@ -335,7 +336,7 @@ def bench_text(o):
              "cmd lw_threads %d" % o["threads"] if o["threads"] else "cmd lw_threads",
              "cmd lw_queue %d" % o["queue"] if o["queue"] else "cmd lw_queue",
              ("cmd lw_tex %d %d" % (max(o["tex"], 0), o["texmb"]) if o["texmb"] else "cmd lw_tex %d" % o["tex"]) if o["tex"] >= 0
-             else ("cmd lw_tex 512 %d" % o["texmb"] if o["texmb"] else "cmd lw_tex"),
+             else ("cmd lw_tex 4096 %d" % o["texmb"] if o["texmb"] else "cmd lw_tex"),
              "cmd lw_accept %g" % o["accept"] if o["accept"] else "cmd lw_accept",
              "cmd lw_range %g" % o["range"],
              "cmd lw_budget %d" % o["budget"],

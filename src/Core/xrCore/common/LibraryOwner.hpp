@@ -244,6 +244,7 @@ struct LoadJob
     std::string rel;  // файл от корня части библиотеки ("" - читать нечего)
     // Texture: не 0 - в потоке чтения сделать из файла картинку рендеру не больше этой стороны (LibraryTexture.hpp)
     std::uint32_t texture_side = 0;
+    bool texture_sized = false;  // mm24: сторона выбрана по нужде (TextureSizes)
     GroundColour ground_colour;  // Ground: куда на карту цвета попадают точки плитки
     std::string rel2;            // Ground (mm13): файл маски слоёв плитки ("" или файла нет - без маски)
     bool texture_height = false; // Texture (mm13): альфа - высота (текстура слоя земли): make_texture(..., height)
@@ -298,7 +299,12 @@ inline LoadResult run_job(const LoadJob& job, const ReadFile& read)
         if (!read_mesh_lod(data.data(), data.size(), res.head, li, res.level))
             break;
         for (const MeshRange& r : res.head.lods[li].ranges)
+        {
             res.ranges.push_back({ r.part, r.first * 3, r.count * 3 });
+            if (std::size_t(r.first + r.count) * 3 <= res.level.indices.size()) // mm24
+                res.ranges.back().density =
+                    part_density(res.level.vertices.data(), res.level.indices.data() + std::size_t(r.first) * 3, std::size_t(r.count) * 3);
+        }
         res.ok = true;
         break;
     }
@@ -349,7 +355,29 @@ struct GeometryPart
     // Вид в собственных материалах модели (part_kind): 0 непрозрачная, 1 вырезанная по альфе, 2 полупрозрачная,
     // -1 не рисуется. Замены материалов ячейки могут дать расстановке другой вид - это решает тот, кто пускает луч
     int kind = 0;
+    // mm23: у полупрозрачной части есть толщина - луч сквозь неё проходит две грани (part_closed)
+    bool closed = false;
 };
+
+// mm23: замкнута ли поверхность: стекло окна в играх - то пластина с двумя гранями, то одна плоскость. У замкнутой
+// площади граней, взятые с их сторонами, в сумме дают ноль, у плоскости - всю площадь.
+inline bool part_closed(const MeshVertex* vertices, const std::uint32_t* indices, std::size_t count)
+{
+    double sum[3] = { 0.0, 0.0, 0.0 }, all = 0.0;
+    for (std::size_t k = 0; k + 3 <= count; k += 3)
+    {
+        const float* a = vertices[indices[k]].pos;
+        const float* b = vertices[indices[k + 1]].pos;
+        const float* c = vertices[indices[k + 2]].pos;
+        const double u[3] = { double(b[0]) - a[0], double(b[1]) - a[1], double(b[2]) - a[2] };
+        const double v[3] = { double(c[0]) - a[0], double(c[1]) - a[1], double(c[2]) - a[2] };
+        const double n[3] = { u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0] };
+        for (int q = 0; q < 3; ++q)
+            sum[q] += n[q];
+        all += std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    }
+    return all > 0.0 && std::sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]) < 0.25 * all;
+}
 
 // Имя сетки для структур ускорения: уровень модели или плитка земли
 inline std::uint64_t geometry_id_mesh(int model, int lod)
@@ -379,6 +407,18 @@ struct OwnerSink
         return false;
     }
 
+    // mm24: put_image кладёт и текстуру, что уже лежит другим размером (новая вместо прежней; false - прежняя осталась).
+    // Кого отпустить, чтобы картинке нашлось место (idle - TextureArrays::room); сколько байт есть у текстур мира (0 - без счёта).
+    virtual std::vector<int> room_for(const TextureImage& /*image*/, const std::function<std::int64_t(int)>& /*idle*/)
+    {
+        return {};
+    }
+
+    virtual std::uint64_t texture_budget() const
+    {
+        return 0;
+    }
+
     virtual void drop_texture(int /*texture*/) {}
 
     // mm16: сетка (уровень модели или плитка земли) легла в буферы - вершины v0..v0+nv и индексы i0..i0+ni уже
@@ -401,6 +441,8 @@ struct OwnerLimits
     // сколько заданий каждого вида может быть в работе сразу: не больше, чем скоро ляжет на видеокарту
     std::size_t cells = 8, models = 24, meshes = 24, textures = 16;
     std::uint32_t texture_side = 0; // не 0 - текстуры приходят рендеру картинками не больше этой стороны (put_image)
+    double texture_texels = 0.0;    // mm24: не 0 - размер каждой по нужде (TextureSizes::texels), texture_side - наибольший
+    std::uint64_t texture_bytes = 192ull << 20; // mm24: сколько байт картинок может быть в работе сразу
     std::int64_t idle_age = 30;     // уровни, не рисованные столько отборов, уступают место новым
     // Чему не нашлось места, заново читается, только когда место появилось; уровень модели - ещё и когда прошло
     // столько отборов и простаивающие уровни занимают не меньше, чем ему нужно.
@@ -472,6 +514,15 @@ public:
             m_stream.want_cells(view.cam[0], view.cam[2], view.range, m_want, drop);
             for (int i : drop)
                 drop_cell(i);
+            if (m_limits.texture_texels > 0.0 && m_limits.texture_side) // mm24
+            {
+                TextureSizes sizes;
+                sizes.most = m_limits.texture_side;
+                sizes.least = (std::min)(sizes.least, sizes.most);
+                sizes.texels = m_limits.texture_texels;
+                sizes.budget = m_sink->texture_budget();
+                m_stream.texture_sizes(sizes);
+            }
             m_requests =
                 m_stream.select(view.cam, view.tan_pixel, view.err_px, view.min_px * budget.min_scale, m_limits.max_requests, view.grass_range, budget.grass);
             select_ground(view);
@@ -524,14 +575,19 @@ public:
         {
             if (m_busy_textures.size() >= m_limits.textures)
                 break;
+            const std::uint64_t bytes = std::uint64_t(t.side) * t.side * 4 / 3; // mm24
+            if (m_busy_bytes && m_busy_bytes + bytes > m_limits.texture_bytes)
+                break;
             if (!m_busy_textures.insert(t.first).second)
                 continue;
+            m_busy_bytes += bytes;
             LoadJob job;
             job.kind = LoadKind::Texture;
             job.texture = t.first;
             job.key = m_stream.texture_ref(t.first);
             job.rel = texture_path(job.key);
-            job.texture_side = m_limits.texture_side;
+            job.texture_side = t.side ? t.side : m_limits.texture_side;
+            job.texture_sized = t.side != 0;
             jobs.push_back(std::move(job));
         }
         ask_ground(jobs);
@@ -836,6 +892,13 @@ private:
         m_wait_cells.erase(i);
         drop_cell(i); // пришла повторно: прежнее место возвращается
         m_cells[i] = { at, n };
+        if (!res.cell.grass && n) // mm24: места остаются - по ним видно, какая из одинаковых вещей ближе
+        {
+            res.cell.places.resize(std::size_t(n) * 3);
+            for (std::size_t k = 0; k < n; ++k)
+                for (std::size_t c = 0; c < 3; ++c)
+                    res.cell.places[k * 3 + c] = res.cell.mats[k * 12 + c * 4 + 3];
+        }
         res.cell.mats = std::vector<float>(); // матрицы теперь на видеокарте
         m_stream.add_cell(i, std::move(res.cell), at);
         return true;
@@ -878,7 +941,11 @@ private:
         parts.reserve(res.ranges.size());
         for (const IndexRange& r : res.ranges)
             if (r.count >= 3 && r.first + r.count <= ni)
+            {
                 parts.push_back({ r.first, r.count, r.part, r.part < own.size() ? part_kind(own[r.part]) : -1 });
+                if (parts.back().kind == 2 || (r.part < own.size() && tint_of(own[r.part].material) == TINT_GLASS)) // mm23
+                    parts.back().closed = part_closed(res.level.vertices.data(), res.level.indices.data() + r.first, r.count);
+            }
         m_sink->geometry_placed(geometry_id_mesh(m, res.lod), v0, nv, i0, ni, parts.data(), static_cast<std::uint32_t>(parts.size()));
         return true;
     }
@@ -1210,6 +1277,36 @@ private:
             return accept_piece(std::move(res));
         m_busy_textures.erase(t);
         int array = -1, layer = 0;
+        if (res.job.texture_sized) // mm24
+        {
+            m_busy_bytes -= (std::min)(m_busy_bytes, std::uint64_t(res.job.texture_side) * res.job.texture_side * 4 / 3);
+            const bool lies = m_stream.texture_state(t) == 1;
+            if (!res.ok)
+            {
+                if (lies)
+                    m_stream.tex_refused(t, true);
+                else
+                    m_stream.tex_loaded(t, -1, 0);
+                return true;
+            }
+            bool done = m_sink->put_image(t, res.job.key, res.image, array, layer) && array >= 0;
+            if (!done)
+            {
+                const auto idle = [this, t](int k)
+                {
+                    return k == t || k >= ground_texture_base ? std::int64_t(-1) : m_stream.tex_idle(k);
+                };
+                const std::vector<int> old = m_sink->room_for(res.image, idle);
+                for (const int k : old)
+                    drop_texture(k);
+                done = !old.empty() && m_sink->put_image(t, res.job.key, res.image, array, layer) && array >= 0;
+            }
+            if (done)
+                m_stream.tex_loaded(t, array, layer, res.job.texture_side, res.image.full, res.image.bytes());
+            else
+                m_stream.tex_refused(t);
+            return done;
+        }
         const bool put = res.ok &&
             (res.job.texture_side ? m_sink->put_image(t, res.job.key, res.image, array, layer) : m_sink->put_texture(t, res.job.key, res.file, array, layer));
         if (!put || array < 0)
@@ -1230,6 +1327,7 @@ private:
     std::unordered_map<int, std::pair<std::uint32_t, std::uint32_t>> m_cells; // ячейка -> (первая матрица, число)
     std::map<std::pair<int, int>, std::array<std::uint32_t, 4>> m_meshes;     // (модель, уровень) -> место
     std::set<int> m_busy_cells, m_busy_textures;                              // что сейчас в работе
+    std::uint64_t m_busy_bytes = 0; // mm24: байт картинок в работе
     std::set<std::string> m_busy_models;
     std::set<std::pair<int, int>> m_busy_meshes;
 

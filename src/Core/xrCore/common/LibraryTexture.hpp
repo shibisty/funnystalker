@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -824,6 +825,7 @@ struct TextureImage
     int format = TEX_NONE; // TEX_BC1, TEX_BC3 или TEX_BC5; TEX_BC7 - когда уровни взяты из файла как есть
     std::uint32_t width = 0, height = 0;
     bool alpha = false;
+    std::uint32_t full = 0; // mm24: наибольшая сторона картинки в файле - крупнее этого её не бывает
     std::vector<std::vector<std::uint8_t>> mips; // блоки уровней, от большого к малому
 
     std::uint64_t bytes() const
@@ -1044,6 +1046,7 @@ inline bool make_texture(const std::uint8_t* file, std::size_t size, std::uint32
         return false;
     }
     side = (std::max)(4u, side);
+    out.full = (std::max)(dds.width, dds.height);
     // свои уровни файла: первый, который не больше side, и все за ним до конца цепочки
     if (!height || dds.format == TEX_BC3)
     {
@@ -1131,7 +1134,7 @@ public:
     struct Array
     {
         int format = TEX_NONE;
-        std::uint32_t width = 0, height = 0, mips = 0, layers = 0, used = 0;
+        std::uint32_t width = 0, height = 0, mips = 0, layers = 0, used = 0; // layers 0 (mm24) - номер свободен
         std::uint64_t layer_bytes = 0;
         std::vector<int> owner; // текстура слоя, -1 - свободен
         int group = 0;          // mm13: не 0 - свой массив группы (слои земли): в общие он не идёт и другие в него не идут
@@ -1139,6 +1142,7 @@ public:
 
     std::uint64_t budget = 1024ull << 20; // сколько байт массивов можно завести
     std::uint64_t chunk = 48ull << 20;    // предел одного массива
+    std::uint64_t least = 0;              // mm24: мелкие слои заводятся помногу сразу - до стольких байт на массив (до 64 слоёв)
 
     const std::vector<Array>& arrays() const
     {
@@ -1159,17 +1163,21 @@ public:
     // false - бюджет исчерпан или текстура уже лежит.
     // group (mm13): не 0 - текстура группы: у группы один массив на reserve слоёв, заводится по первой картинке; false
     // - картинка другого вида, чем у массива группы, или в нём нет места.
-    bool place(int texture, const TextureImage& image, int& array, int& layer, bool& created, int group = 0, std::uint32_t reserve = 0)
+    // replace (mm24): текстура может уже лежать - другим размером: новой находится место, прежнее освобождается; не нашлось -
+    // прежняя остаётся.
+    // Опустевшие массивы уступают память новым; их номера заново раздаются, а ушедшие называет take_dropped.
+    bool place(int texture, const TextureImage& image, int& array, int& layer, bool& created, int group = 0, std::uint32_t reserve = 0,
+        bool replace = false)
     {
         created = false;
-        if (image.mips.empty() || m_where.count(texture))
+        if (image.mips.empty() || (!replace && m_where.count(texture)))
             return false;
         const std::uint32_t mips = static_cast<std::uint32_t>(image.mips.size());
         std::uint32_t same = 0;
         for (std::size_t k = 0; k < m_arrays.size(); ++k)
         {
             Array& a = m_arrays[k];
-            if (a.group != group)
+            if (a.group != group || !a.layers)
                 continue;
             if (a.format != image.format || a.width != image.width || a.height != image.height || a.mips != mips)
             {
@@ -1183,6 +1191,7 @@ public:
             for (std::uint32_t l = 0; l < a.layers; ++l)
                 if (a.owner[l] < 0)
                 {
+                    release(texture);
                     a.owner[l] = texture;
                     ++a.used;
                     array = static_cast<int>(k);
@@ -1201,17 +1210,34 @@ public:
             return false; // массив группы полон
         a.group = group;
         std::uint64_t layers = group ? (std::max<std::uint64_t>)(reserve, 1u) : 8ull << (std::min<std::uint32_t>)(same, 5u);
-        while (!group && layers > 8 && layers * a.layer_bytes > chunk)
+        while (!group && layers < 64 && layers * 2 * a.layer_bytes <= least)
+            layers *= 2;
+        while (!group && layers > 1 && layers * a.layer_bytes > chunk) // mm24: и меньше восьми - слой 4096 точек это 22 МБ
+            layers /= 2;
+        for (std::size_t k = 0; k < m_arrays.size() && m_bytes + layers * a.layer_bytes > budget; ++k)
+            if (m_arrays[k].layers && !m_arrays[k].used && !m_arrays[k].group)
+                drop_array(k);
+        while (!group && layers > 1 && m_bytes + layers * a.layer_bytes > budget)
             layers /= 2;
         if (m_bytes + layers * a.layer_bytes > budget)
             return false;
+        release(texture);
         a.layers = static_cast<std::uint32_t>(layers);
         a.owner.assign(a.layers, -1);
         a.owner[0] = texture;
         a.used = 1;
         m_bytes += layers * a.layer_bytes;
-        m_arrays.push_back(std::move(a));
-        array = static_cast<int>(m_arrays.size() - 1);
+        std::size_t at = 0;
+        while (at < m_arrays.size() && m_arrays[at].layers)
+            ++at;
+        if (at == m_arrays.size())
+            m_arrays.push_back(std::move(a));
+        else
+        {
+            m_arrays[at] = std::move(a);
+            m_dropped.erase(std::remove(m_dropped.begin(), m_dropped.end(), static_cast<int>(at)), m_dropped.end());
+        }
+        array = static_cast<int>(at);
         layer = 0;
         m_where[texture] = { array, layer };
         created = true;
@@ -1231,15 +1257,88 @@ public:
         return true;
     }
 
+    // mm24: номера массивов, которых больше нет (и никто их ещё не занял), - рендеру, чтобы отпустил память.
+    std::vector<int> take_dropped()
+    {
+        std::vector<int> out;
+        out.swap(m_dropped);
+        return out;
+    }
+
+    // mm24: кого отпустить, чтобы картинке нашлось место: idle(текстура) - насколько давно она никому не нужна, меньше нуля -
+    // нужна. Сперва - слой в массиве того же вида, затем целые массивы без единой нужной; дольше всех простаивающие первыми.
+    // Пусто - так места не найти.
+    template <class Idle>
+    std::vector<int> room(const TextureImage& image, const Idle& idle) const
+    {
+        std::vector<int> out;
+        const std::uint32_t mips = static_cast<std::uint32_t>(image.mips.size());
+        std::int64_t oldest = -1;
+        struct Whole
+        {
+            std::int64_t age;
+            std::size_t at;
+        };
+        std::vector<Whole> whole;
+        for (std::size_t k = 0; k < m_arrays.size(); ++k)
+        {
+            const Array& a = m_arrays[k];
+            if (a.group || !a.layers || !a.used)
+                continue;
+            const bool same = a.format == image.format && a.width == image.width && a.height == image.height && a.mips == mips;
+            std::int64_t least_age = (std::numeric_limits<std::int64_t>::max)();
+            for (const int t : a.owner)
+                if (t >= 0)
+                {
+                    const std::int64_t age = idle(t);
+                    least_age = (std::min)(least_age, age);
+                    if (same && age > oldest)
+                    {
+                        oldest = age;
+                        out.assign(1, t);
+                    }
+                }
+            if (least_age >= 0)
+                whole.push_back({ least_age, k });
+        }
+        if (oldest >= 0)
+            return out;
+        out.clear();
+        std::stable_sort(whole.begin(), whole.end(), [](const Whole& a, const Whole& b) { return a.age > b.age; });
+        std::uint64_t freed = 0;
+        for (const Whole& w : whole)
+        {
+            const Array& a = m_arrays[w.at];
+            for (const int t : a.owner)
+                if (t >= 0)
+                    out.push_back(t);
+            freed += a.layers * a.layer_bytes;
+            if (m_bytes - freed + image.bytes() <= budget)
+                return out;
+        }
+        out.clear();
+        return out;
+    }
+
     void clear()
     {
         m_arrays.clear();
         m_where.clear();
+        m_dropped.clear();
         m_bytes = 0;
     }
 
 private:
+    void drop_array(std::size_t k)
+    {
+        Array& a = m_arrays[k];
+        m_bytes -= a.layers * a.layer_bytes;
+        a = Array();
+        m_dropped.push_back(static_cast<int>(k));
+    }
+
     std::vector<Array> m_arrays;
+    std::vector<int> m_dropped;
     std::unordered_map<int, std::pair<int, int>> m_where;
     std::uint64_t m_bytes = 0;
 };

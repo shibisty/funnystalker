@@ -361,7 +361,7 @@ int card_blas_build(std::uint64_t id, std::uint32_t v0, std::uint32_t nv, const 
     for (std::uint32_t p = 0; ok && p < count; ++p)
     {
         const std::uint32_t first = parts[p * 3], n = parts[p * 3 + 1];
-        ok = n >= 3 && n % 3 == 0 && parts[p * 3 + 2] <= 1 && static_cast<std::size_t>(first) + n <= g_card.written[1].size();
+        ok = n >= 3 && n % 3 == 0 && parts[p * 3 + 2] <= 2 && static_cast<std::size_t>(first) + n <= g_card.written[1].size();
         for (std::uint32_t k = 0; ok && k < n; ++k)
         {
             std::uint32_t index = 0;
@@ -806,7 +806,7 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
     lw::set_gpu(card());
     unsigned frame = 0;
     lw::command("tex", "8 64");
-    CHECK(said("tex: side 8, up to 64 MB"));
+    CHECK(said("tex: side 8 at most, up to 64 MB of video memory, each as big as its distance asks for"));
     lw::command("accept", "4");
     CHECK(said("accept: up to 4.0 ms"));
     lw::command("open", p.root.c_str());
@@ -826,7 +826,7 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
         CHECK(a.width == 8);
         CHECK(a.height == 8);
         CHECK(a.mips == 2);
-        CHECK(a.layers == 8);
+        CHECK(a.layers == 64); // mm24: мелкие - помногу сразу
         for (int n : a.written)
         {
             CHECK((n == 0 || n == 2));
@@ -886,6 +886,132 @@ TEST_CASE("library render: textures are made no bigger than asked and laid into 
 
     lw::command("tex", "512 1024"); // как было - прочим тестам
     lw::command("accept", "2");
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: a ray's row tells glass from a sticker, and neither is drawn into the frame (mm23)")
+{
+    Project p("xr_library_render_glass");
+    const std::vector<lib::WorldPlace> worlds = lib::find_worlds(lib::library_dir(p.root));
+    REQUIRE_FALSE(worlds.empty());
+    const std::string prefix = worlds[0].prefix.empty() ? std::string() : worlds[0].prefix + "/";
+    const std::string looks = R"({
+        "/m/wall": {"texture": "/t/wall", "kind": 2, "tile": [0.5, 0.5], "tint": [0.5, 1, 1], "rough": [0, 0, 0, 0.1], "shade": "glass", "scatter": 1, "opacity": 0.5},
+        "/m/leaf": {"texture": "/t/wall", "kind": 2, "rough": [0, 0, 0, 0.8], "opacity": 1.0}})";
+    put_loose(p, prefix, "worlds/zone/materials.json", std::vector<std::uint8_t>(looks.begin(), looks.end()));
+    put_loose(p, prefix, lib::texture_path("/t/wall"), small_dds(true));
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card_scene());
+    unsigned frame = 0;
+    lw::command("tex", "8 64");
+    lw::command("rt", "1 1000000000");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    lw::DrawFrame f;
+    const auto count = [&](int& glass, int& sticker)
+    {
+        for (int k = 0; k < 20; ++k)
+        {
+            lw::Camera cam;
+            cam.pos[1] = 6.f;
+            cam.frame = ++frame;
+            lw::frame(cam);
+        }
+        if (lw::draw_frame(frame, f))
+            CHECK(unlike_scene(f) == 0);
+        REQUIRE(g_card.scene);
+        CHECK(g_card.scene_bad == 0);
+        glass = sticker = 0;
+        for (const lw::RtRow& r : g_card.rows)
+        {
+            if (!(r.flags & lw::RT_ROW_BLEND))
+            {
+                CHECK_FALSE((r.flags & (lw::RT_ROW_GLASS | lw::RT_ROW_CLOSED)) != 0);
+                continue;
+            }
+            CHECK_FALSE((r.flags & lw::RT_ROW_DRAWN) != 0);
+            const lw::MaterialRow& m = g_card.looks[r.ground];
+            if (!(r.flags & lw::RT_ROW_GLASS))
+            {
+                CHECK(m.v[16] != static_cast<float>(lib::SHADE_GLASS));
+                ++sticker;
+            }
+            else if (m.v[4] == 0.5f) // стекло из таблицы материалов
+            {
+                CHECK(r.array >= 0);
+                CHECK(m.v[0] == 0.5f);
+                CHECK(m.v[11] == 0.1f);
+                CHECK(m.v[16] == static_cast<float>(lib::SHADE_GLASS));
+                CHECK(m.v[18] == 3.f); // картинка - лист из четырёх видов
+                CHECK(m.v[19] == 0.5f);
+                ++glass;
+            }
+        }
+    };
+    int glass = 0, sticker = 0;
+    count(glass, sticker);
+    CHECK(glass > 0);
+    CHECK(sticker > 0);
+    lw::command("mat", "0"); // без карт материала стекло остаётся стеклом
+    int glass0 = 0, sticker0 = 0;
+    count(glass0, sticker0);
+    CHECK(glass0 == glass);
+    CHECK(sticker0 == sticker);
+    lw::command("mat", "1 1");
+    lw::command("rt", "0 400000 1048576");
+    lw::command("tex", "512 1024");
+    lw::shutdown();
+    lw::set_gpu(lw::Gpu());
+    lw::set_log(nullptr);
+}
+
+TEST_CASE("library render: shards are solid for the frame and glass for a ray (mm23)")
+{
+    Project p("xr_library_render_shards");
+    const std::vector<lib::WorldPlace> worlds = lib::find_worlds(lib::library_dir(p.root));
+    REQUIRE_FALSE(worlds.empty());
+    const std::string prefix = worlds[0].prefix.empty() ? std::string() : worlds[0].prefix + "/";
+    const std::string looks = R"({"/m/wall": {"texture": "/t/wall", "kind": 0, "rough": [0.05, 0, 0, 0], "shade": "glass", "opacity": -0.1}})";
+    put_loose(p, prefix, "worlds/zone/materials.json", std::vector<std::uint8_t>(looks.begin(), looks.end()));
+    put_loose(p, prefix, lib::texture_path("/t/wall"), small_dds(false));
+    g_lines.clear();
+    g_card = MemoryCard();
+    lw::set_log(take_line);
+    lw::set_gpu(card_scene());
+    unsigned frame = 0;
+    lw::command("tex", "8 64");
+    lw::command("rt", "1 1000000000");
+    lw::command("open", p.root.c_str());
+    lw::command("anchor", "20 0 20");
+    lw::command("range", "150");
+    lw::command("budget", "1000000000");
+    REQUIRE(frames_until_settled(0.f, 6.f, 0.f, frame));
+    lw::DrawFrame f;
+    REQUIRE(lw::draw_frame(frame, f));
+    CHECK(unlike_scene(f) == 0); // в кадре и у луча - одно и то же
+    REQUIRE(g_card.scene);
+    CHECK(g_card.scene_bad == 0);
+    int shards = 0;
+    for (const lw::RtRow& r : g_card.rows)
+        if (g_card.looks[r.ground].v[19] == -0.1f && !(r.flags & lw::RT_ROW_GROUND))
+        {
+            CHECK((r.flags & lw::RT_ROW_GLASS) != 0);
+            CHECK((r.flags & lw::RT_ROW_BLEND) != 0);
+            CHECK((r.flags & lw::RT_ROW_DRAWN) != 0);
+            ++shards;
+        }
+        else // окно той же модели - стекло и для кадра
+            CHECK((r.flags & (lw::RT_ROW_GLASS | lw::RT_ROW_DRAWN)) != (lw::RT_ROW_GLASS | lw::RT_ROW_DRAWN));
+    CHECK(shards > 0);
+    lw::command("rt", "0 400000 1048576");
+    lw::command("tex", "512 1024");
     lw::shutdown();
     lw::set_gpu(lw::Gpu());
     lw::set_log(nullptr);
@@ -1815,6 +1941,12 @@ TEST_CASE("library render: the scene for rays holds everything the frame draws, 
     CHECK(lw::rt_path().samples == 32);
     lw::command("path_light", "2 0.5 4 0 0.25 3");
     CHECK(said("[LW] path_light: the sun x3.000, the sky x2.000, lamps x0.50000, one reflected contribution up to 4.00 of the sun, cut-outs by the pixel's size, a texture takes 0.25"));
+    lw::command("lamps", "0"); // mm24
+    CHECK(said("[LW] lamps: all as in the game"));
+    lw::command("lamps", "300");
+    lw::command("lamps", "2850");
+    CHECK(said("[LW] lamps: the white ones shine at 2850 K, the rest as in the game"));
+    lw::command("lamps", "2700");
     lw::command("path_light", "-1 -1 0 2 5 -1");
     CHECK(lw::rt_path().sky == doctest::Approx(2.f));
     CHECK(lw::rt_path().lamps == doctest::Approx(0.5f));

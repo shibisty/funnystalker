@@ -83,6 +83,46 @@ TEST_CASE("library: crc32 is zlib's (mm1)")
     CHECK(lib::crc32_ieee("", 0) == 0u);
 }
 
+TEST_CASE("library world: a lamp's colour is its own times its temperature's; white lamps glow like a filament (mm24)")
+{
+    double k[3];
+    lib::kelvin_colour(6500.0, k); // дневной - почти белый
+    for (int a = 0; a < 3; ++a)
+        CHECK(k[a] == doctest::Approx(1.0).epsilon(0.05));
+    lib::kelvin_colour(2700.0, k);
+    CHECK(k[0] == doctest::Approx(1.933).epsilon(0.002)); // те же числа у мувимейкера (tests/test_unreal5_lamps.py)
+    CHECK(k[1] == doctest::Approx(0.804).epsilon(0.002));
+    CHECK(k[2] == doctest::Approx(0.190).epsilon(0.005));
+    CHECK(0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2] == doctest::Approx(1.0).epsilon(0.001)); // яркость та же
+    const auto colour = [](float r, float g, float b, float kelvin, const char* of, double warm)
+    {
+        lib::CellLight l;
+        l.color[0] = r;
+        l.color[1] = g;
+        l.color[2] = b;
+        l.temperature = kelvin;
+        l.of = of;
+        std::vector<double> out(3);
+        lib::lamp_colour(l, warm, out.data());
+        return out;
+    };
+    const std::vector<double> bulb(k, k + 3);
+    CHECK(colour(1.f, 0.97f, 0.93f, 5000.f, "BP_L_ind_lamp_02", 2700.0) == bulb); // белая - ламповая
+    CHECK(colour(1.f, 1.f, 1.f, 0.f, "BP_L_ele_wall_LAMP", 2700.0) == bulb);
+    CHECK(colour(1.f, 0.97f, 0.93f, 5000.f, "BP_L_ind_lamp_02", 0.0) != bulb);   // как в игре
+    CHECK(colour(1.f, 1.f, 1.f, 5000.f, "", 2700.0) != bulb);                    // не светильник
+    CHECK(colour(1.f, 1.f, 1.f, 8000.f, "BP_L_ele_lamp", 2700.0) != bulb);       // холодная нарочно
+    CHECK(colour(1.f, 0.6f, 0.58f, 5000.f, "BP_L_ele_lamp", 2700.0) != bulb);    // цветная
+    const std::vector<double> warm = colour(1.f, 1.f, 1.f, 3500.f, "BP_L_gen_kerosene_lamp", 2700.0);
+    CHECK(warm != bulb); // тёплая уже
+    CHECK(warm[0] > warm[1]);
+    CHECK(warm[1] > warm[2]);
+    const std::vector<double> plain = colour(1.f, 0.5f, 0.f, 0.f, "", 2700.0); // температуры нет - свой цвет, линейный
+    CHECK(plain[0] == doctest::Approx(1.0));
+    CHECK(plain[1] == doctest::Approx(std::pow(0.5, 2.2)));
+    CHECK(plain[2] == 0.0);
+}
+
 TEST_CASE("library: a cell - placements, models with overrides, a lamp (mm1)")
 {
     lib::Cell c;
@@ -117,6 +157,9 @@ TEST_CASE("library: a cell - placements, models with overrides, a lamp (mm1)")
     CHECK(c.lights[0].cone[1] == doctest::Approx(30.0f));
     CHECK(c.lights[0].shadows);
     CHECK(c.lights[0].pos[0] == doctest::Approx(td::cell_corner[0] + 1.0));
+    CHECK(c.lights[0].temperature == 5000.f); // mm24
+    CHECK(c.lights[0].of == "BP_L_ind_lamp_02");
+    CHECK_FALSE(c.lights[0].indirect);
     // обрезанный файл и чужой файл - отказ, а не мусор
     CHECK_FALSE(lib::read_cell(td::cell, sizeof(td::cell) - 10, c));
     CHECK_FALSE(lib::read_cell(td::mesh, sizeof(td::mesh), c));

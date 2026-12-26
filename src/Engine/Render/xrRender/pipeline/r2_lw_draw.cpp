@@ -192,6 +192,7 @@ VertexElement lw_decl[] = {
 constexpr u32 kLwTexSlot = 7; // регистр lw_tex в lw_static.ps и lw_ground.ps
 constexpr u32 kLwDetSlot = 9; // регистр lw_det в lw_ground.ps (mm13)
 constexpr u32 kLwRelSlot = 10; // mm21: регистр lw_rel в lw_static.ps - карты нормалей
+constexpr u32 kLwShpSlot = 12; // mm24: регистр lw_shp в lw_static.ps - рельеф самой вещи
 constexpr u32 kLwMskSlot = 11; // mm21: и lw_msk - маски (шероховатость, металл или высота, затенение)
 
 ref_shader g_lw_sh;
@@ -247,13 +248,13 @@ void lw_geom_sync()
 
 lw::DrawFrame g_lw_list;
 
-// mm21: числа материала - константы lw_m0..lw_m4 (lw::MaterialRow); шейдер берёт из них, что ему нужно.
+// mm21: числа материала - константы lw_m0..lw_m5 (lw::MaterialRow); шейдер берёт из них, что ему нужно.
 void lw_set_material(CBackend& cmd_list, const lw::DrawFrame& list, u32 material)
 {
-    static const shared_str names[5] = { "lw_m0", "lw_m1", "lw_m2", "lw_m3", "lw_m4" };
+    static const shared_str names[6] = { "lw_m0", "lw_m1", "lw_m2", "lw_m3", "lw_m4", "lw_m5" };
     static const lw::MaterialRow none;
     const lw::MaterialRow& row = list.materials && material < list.materials->size() ? (*list.materials)[material] : none;
-    for (int k = 0; k < 5; ++k)
+    for (int k = 0; k < 6; ++k)
         cmd_list.set_c(names[k], Fvector4{ row.v[k * 4], row.v[k * 4 + 1], row.v[k * 4 + 2], row.v[k * 4 + 3] });
 }
 
@@ -275,6 +276,16 @@ bool lw_gpu_tex_array_cb(int array, int format, std::uint32_t width, std::uint32
 void lw_gpu_tex_write_cb(int array, std::uint32_t layer, std::uint32_t mip, std::uint32_t width, std::uint32_t height, const void* data, std::uint32_t bytes)
 {
     dg::lw_gpu_tex_write(array, layer, mip, width, height, data, bytes);
+}
+
+void lw_gpu_tex_drop_cb(int array) // mm24
+{
+    dg::lw_gpu_tex_drop(array);
+}
+
+std::uint64_t lw_gpu_memory_cb()
+{
+    return dg::lw_gpu_memory();
 }
 
 void lw_gpu_flush_cb()
@@ -334,6 +345,8 @@ void lw_draw_connect()
     gpu.write = lw_gpu_write_cb;
     gpu.tex_array = lw_gpu_tex_array_cb;
     gpu.tex_write = lw_gpu_tex_write_cb;
+    gpu.tex_drop = lw_gpu_tex_drop_cb; // mm24
+    gpu.memory = lw_gpu_memory_cb;
     gpu.flush = lw_gpu_flush_cb;
     gpu.release = lw_gpu_release_cb;
     gpu.rt_caps = lw_gpu_rt_caps_cb; // mm16
@@ -506,7 +519,7 @@ void lw_draw(CBackend& cmd_list)
         }
     }
     const bool ground_ok = g_lw_gsh._get() && g_lw_gsh->E[0]._get();
-    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat"), s_lw_map("lw_map");
+    static const shared_str s_lw_rec("lw_rec"), s_lw_mat("lw_mat"), s_lw_map("lw_map"), s_lw_own("lw_own");
     static const shared_str s_lw_gnd0("lw_gnd0"), s_lw_gnd1("lw_gnd1"), s_lw_gnd2("lw_gnd2"), s_lw_gnd3("lw_gnd3"), s_lw_gnd4("lw_gnd4"), s_lw_gnd5("lw_gnd5");
     cmd_list.set_xform_world(Fidentity);
     // матрицы расстановок - вершинному шейдеру в t8 (как буферы травы у RenderIndirectDG)
@@ -521,7 +534,8 @@ void lw_draw(CBackend& cmd_list)
     int array = -2, detail = -2, element = -1; // element: 0 - lw_static, 1 - lw_ground (mm13)
     bool textured = false, layered = false;
     int relief = -2, mask = -2; // mm21: массивы карт материала и строка его чисел
-    bool relieved = false, masked = false;
+    int shape = -2; // mm24
+    bool relieved = false, masked = false, shaped = false;
     u32 material = u32(-1);
     for (const lw::DrawItem& it : g_lw_list.items)
     {
@@ -534,7 +548,7 @@ void lw_draw(CBackend& cmd_list)
             bind_note_bsrv(cmd_list.context_id, bs_vs, 8, 1, srv);
             element = want_element;
             cull = u32(-1);
-            array = detail = relief = mask = -2;
+            array = detail = relief = mask = shape = -2;
             material = u32(-1);
         }
         const u32 want = it.two_sided ? CULL_NONE : one_sided;
@@ -583,7 +597,19 @@ void lw_draw(CBackend& cmd_list)
                 material = it.material;
                 lw_set_material(cmd_list, g_lw_list, material);
             }
-            cmd_list.set_c(s_lw_map, Fvector4{ relieved ? it.normal_layer : -1.f, masked ? it.mask_layer : -1.f, it.two_sided ? 1.f : 0.f, 0.f });
+            if (it.detail_array != detail) // mm24: плитка основы - в том же месте, где у земли её слои
+            {
+                detail = it.detail_array;
+                cmd_list.SRVSManager.SetPSResource(kLwDetSlot, dg::lw_gpu_texture(detail, layered));
+            }
+            if (it.shape_array != shape)
+            {
+                shape = it.shape_array;
+                cmd_list.SRVSManager.SetPSResource(kLwShpSlot, dg::lw_gpu_texture(shape, shaped));
+            }
+            cmd_list.set_c(s_lw_own, Fvector4{ shaped ? it.shape_layer : -1.f, 0.f, 0.f, 0.f });
+            cmd_list.set_c(s_lw_map,
+                Fvector4{ relieved ? it.normal_layer : -1.f, masked ? it.mask_layer : -1.f, it.two_sided ? 1.f : 0.f, layered ? it.detail_layer : -1.f });
         }
         cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, u32(it.base_vertex), 0, 0, it.first, it.count / 3, it.instances);
         ++draws;
@@ -595,6 +621,7 @@ void lw_draw(CBackend& cmd_list)
     cmd_list.SRVSManager.SetPSResource(kLwTexSlot, nullptr);
     cmd_list.SRVSManager.SetPSResource(kLwDetSlot, nullptr);
     cmd_list.SRVSManager.SetPSResource(kLwRelSlot, nullptr);
+    cmd_list.SRVSManager.SetPSResource(kLwShpSlot, nullptr);
     cmd_list.SRVSManager.SetPSResource(kLwMskSlot, nullptr);
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_xform_world(Fidentity);

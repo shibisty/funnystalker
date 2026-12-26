@@ -664,6 +664,16 @@ TEST_CASE("library owner: every mesh level in the buffers is announced for ray t
     CHECK(lib::part_kind(part) == -1);
     part.material = "m/MI_Concrete";
     CHECK(lib::part_kind(part) == 0);
+    // mm23: у пластины стекла две грани, у листа - одна; лампа без дна ближе к листу
+    const float at[8][3] = { { 0, 0, 0 }, { 1, 0, 0 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 0, 0.005f }, { 1, 0, 0.005f }, { 1, 1, 0.005f }, { 0, 1, 0.005f } };
+    lib::MeshVertex v[8] = {};
+    for (int k = 0; k < 8; ++k)
+        std::copy(at[k], at[k] + 3, v[k].pos);
+    const std::uint32_t plate[12] = { 0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6 };
+    CHECK(lib::part_closed(v, plate, 12));
+    CHECK_FALSE(lib::part_closed(v, plate, 6));
+    CHECK_FALSE(lib::part_closed(v, plate, 9));
+    CHECK_FALSE(lib::part_closed(v, plate, 0));
     CHECK(lib::geometry_id_mesh(3, 2) != lib::geometry_id_mesh(2, 3));
     CHECK(lib::geometry_id_mesh(0, 0) != lib::geometry_id_ground(0));
     CHECK(lib::geometry_id_mesh(0x7FFFFFFF, 7) != lib::geometry_id_ground(0x7FFFFFFF));

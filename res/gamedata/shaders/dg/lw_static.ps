@@ -13,12 +13,16 @@
 Texture2DArray	lw_tex : register(t7);
 Texture2DArray	lw_rel : register(t10);
 Texture2DArray	lw_msk : register(t11);
-uniform float4	lw_map;	// x - слой карты нормалей, y - слой маски (< 0 - нет), z - двусторонняя ли часть
+Texture2DArray	lw_det : register(t9);	// mm24: плитка основы под запечённым цветом (тот же регистр, что у слоёв земли)
+Texture2DArray	lw_shp : register(t12);	// mm24: рельеф самой вещи (швы, вмятины, кромки), лежит, как цвет
+uniform float4	lw_own;	// x - его слой (< 0 - нет)
+uniform float4	lw_map;	// x - слой карты нормалей, y - слой маски (< 0 - нет), z - двусторонняя ли часть, w - слой плитки
 uniform float4	lw_m0;	// повтор: xy - цвета и маски, zw - нормалей
 uniform float4	lw_m1;	// rgb - множитель цвета, w - сила рельефа
 uniform float4	lw_m2;	// шероховатость = маска.r * x + светлота цвета * y + нормаль.a * z + w
 uniform float4	lw_m3;	// металл = маска.g * x + y; затенение: доля от маска.b - z, от нормаль.b - w
 uniform float4	lw_m4;	// x - вид света (1 - лист), y - высота, z - изнанка: 1 - нормаль наоборот, 2 - лист, нормаль отражается в его плоскости
+uniform float4	lw_m5;	// mm24: x - 1 / метров на повтор картинок, что лежат по месту в мире (0 - по uv сетки); yzw - сдвиг, доля повтора; по uv: y - сила рельефа самой вещи
 uniform float4	lw_mat;	// x - вид материала, y - слой текстуры (< 0 - нет), z - порог вырезания, w - уровень модели
 
 struct lw_p
@@ -26,7 +30,44 @@ struct lw_p
 	float2	tc			: TEXCOORD0;
 	float4	position	: TEXCOORD1;
 	float3	N			: TEXCOORD2;
+	float3	wp			: TEXCOORD3;
+	float3	wn			: TEXCOORD4;
+	float4	hpos		: SV_Position;
 };
+
+// mm24: место на картинке, лежащей по месту в мире: вдоль той оси, к которой повёрнута поверхность. У ребра между осями
+// какая достанется пикселю, решает случай u: два вида переходят один в другой зерном. То же у луча - lw_axis, lw_project
+// в dg_library_rt.cpp.
+float lw_axis( float3 n, float u )
+{
+	float3	w	= n * n;
+	w			*= w;
+	w			*= w;
+	w			/= max( w.x + w.y + w.z, 1e-20 );
+	return u < w.x ? 0.0 : ( u < w.x + w.y ? 1.0 : 2.0 );
+}
+float2 lw_project( float3 p, float axis )
+{
+	return axis < 0.5 ? -p.zy : ( axis < 1.5 ? -p.zx : -p.xy );
+}
+
+// mm24: насколько плитка здесь светлее или темнее того, что от неё осталось в запечённой картинке: запечённая хранит плитку,
+// уменьшенную до своих точек, - сравниваем с тем же уровнем. Издалека обе размыты одинаково, и выходит единица.
+float lw_ripple( float2 uv, float2 tile, float2 gx, float2 gy )
+{
+	float3	size, baked;
+	lw_det.GetDimensions( size.x, size.y, size.z );
+	lw_tex.GetDimensions( baked.x, baked.y, baked.z );
+	float2	per		= size.xy * tile / baked.xy;
+	float2	sx		= gx * tile * size.xy;
+	float2	sy		= gy * tile * size.xy;
+	float	seen	= min( dot( sx, sx ), dot( sy, sy ) );
+	float	level	= max( log2( max( max( per.x, per.y ), 1.0 ) ), 0.5 * log2( max( seen, 1.0 ) ) );
+	float3	at		= float3( uv * tile, lw_map.w );
+	float	fine	= dot( lw_det.SampleGrad( smp_base, at, gx * tile, gy * tile ).rgb, 0.3333 );
+	float	soft	= dot( lw_det.SampleLevel( smp_base, at, level ).rgb, 0.3333 );
+	return clamp( ( fine + 0.02 ) / ( soft + 0.02 ), 0.4, 2.5 );
+}
 
 // Нормаль с рельефом. Осей вдоль текстуры у вершин нет: их дают сдвиги места (p1, p2) и uv (u1, u2) между соседними
 // пикселями. bump.xy - наклон вдоль u и v (v - вниз по картинке), bump.z - вдоль нормали.
@@ -58,20 +99,37 @@ f_deffer main( lw_p I )
 	else if ( lw_mat.x > 0.5 )
 		c	= float3( 0.10, 0.22, 0.26 );	// вода
 
-	float2	uv	= I.tc * lw_m0.xy;
-	float4	t	= lw_tex.Sample( smp_base, float3( uv, max( lw_mat.y, 0.0 ) ) );
+	float2	tc	= I.tc;
+	float2	gx	= ddx( I.tc );
+	float2	gy	= ddy( I.tc );
+	float3	wx	= ddx( I.wp ) * lw_m5.x;
+	float3	wy	= ddy( I.wp ) * lw_m5.x;
+	if ( lw_m5.x > 0.0 )	// mm24
+	{
+		float	axis	= lw_axis( normalize( I.wn ), frac( 52.9829189 * frac( dot( I.hpos.xy, float2( 0.06711056, 0.00583715 ) ) ) ) );
+		tc	= lw_project( I.wp * lw_m5.x + lw_m5.yzw, axis );
+		gx	= lw_project( wx, axis );
+		gy	= lw_project( wy, axis );
+	}
+	float2	uv	= tc * lw_m0.xy;
+	float2	ux	= gx * lw_m0.xy;
+	float2	uy	= gy * lw_m0.xy;
+	float4	t	= lw_tex.SampleGrad( smp_base, float3( uv, max( lw_mat.y, 0.0 ) ), ux, uy );
 	if ( lw_mat.y >= 0.0 )
 	{
 		clip( t.a * lw_keep( lw_tex, uv ) - lw_mat.z );	// mm22
-		c	= saturate( t.rgb * lw_m1.rgb );
+		c	= t.rgb * lw_m1.rgb;
+		if ( lw_map.w >= 0.0 )
+			c	*= lw_ripple( tc, lw_m0.zw, gx, gy );	// mm24
+		c	= saturate( c );
 	}
 	else if ( lw_mat.z > 0.0 )
 		c	= float3( 0.20, 0.30, 0.12 );
 
 	// карт ещё нет - числа, при которых их нет и на вид
-	float4	mk	= lw_msk.Sample( smp_base, float3( uv, max( lw_map.y, 0.0 ) ) );
+	float4	mk	= lw_msk.SampleGrad( smp_base, float3( uv, max( lw_map.y, 0.0 ) ), ux, uy );
 	mk			= lw_map.y >= 0.0 ? mk : float4( 0.8, 0.0, 1.0, 1.0 );
-	float4	nm	= lw_rel.Sample( smp_base, float3( I.tc * lw_m0.zw, max( lw_map.x, 0.0 ) ) );
+	float4	nm	= lw_rel.SampleGrad( smp_base, float3( tc * lw_m0.zw, max( lw_map.x, 0.0 ) ), gx * lw_m0.zw, gy * lw_m0.zw );
 	nm			= lw_map.x >= 0.0 ? float4( nm.xy * 2.0 - 1.00392, nm.zw ) : float4( 0.0, 0.0, 1.0, 0.8 );
 	float	rough	= clamp( mk.r * lw_m2.x + dot( pow( c, 2.2 ), float3( 0.2126, 0.7152, 0.0722 ) ) * lw_m2.y + nm.a * lw_m2.z + lw_m2.w, 0.04, 1.0 );
 	float	metal	= saturate( mk.g * lw_m3.x + lw_m3.y );
@@ -82,8 +140,11 @@ f_deffer main( lw_p I )
 	float3	p2	= ddy( I.position.xyz );
 	float3	g	= cross( p1, p2 );
 	float3	nr	= n;
-	if ( lw_map.x >= 0.0 )
-		nr	= lw_relief( n, p1, p2, ddx( I.tc ), ddy( I.tc ), float3( nm.xy * lw_m1.w, sqrt( saturate( 1.0 - dot( nm.xy, nm.xy ) ) ) ) );
+	// mm24: мелкий рельеф плитки ложится на рельеф самой вещи - наклоны складываются
+	float2	sh	= ( lw_shp.SampleGrad( smp_base, float3( uv, max( lw_own.x, 0.0 ) ), ux, uy ).xy * 2.0 - 1.00392 ) * lw_m5.y;
+	sh			= lw_own.x >= 0.0 ? sh : float2( 0.0, 0.0 );
+	if ( lw_map.x >= 0.0 || lw_own.x >= 0.0 )
+		nr	= lw_relief( n, p1, p2, gx, gy, float3( nm.xy * lw_m1.w + sh, sqrt( saturate( 1.0 - dot( nm.xy, nm.xy ) ) * saturate( 1.0 - dot( sh, sh ) ) ) ) );
 	if ( lw_m4.z > 0.5 && lw_map.z > 0.5 && dot( n, g ) * dot( I.position.xyz, g ) > 0.0 )	// изнанка двусторонней части
 		nr	= lw_m4.z > 1.5 ? reflect( nr, normalize( g ) ) : -nr;
 
